@@ -479,7 +479,7 @@ holds_by_count(type: Term) as bool := {
 }
 reads_count(n: Node) as bool := match n {
 	Symbol(name) => name != IT_WORD
-	Call(called, arguments) => text(called) == PLACE_WORD and #arguments == 1 or direct_parts(n).all(reads_count)
+	Call(called, arguments) => text(called) == PLACE_WORD and #arguments == 1 and text(arguments#1) == IT_WORD or direct_parts(n).all(reads_count)
 	_ => direct_parts(n).all(reads_count)
 }
 # a value as it is where it is stored away, refused when it is a shared list (shared)
