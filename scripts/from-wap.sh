@@ -102,6 +102,45 @@ perl -CS -Mutf8 -MFile::Find -e '
 		$text =~ s{^# wap.s GitHub wiki.*\nwiki/\n}{}m if $path eq ".gitignore";   # the wiki is a folder here
 		return join "", map { /^(?:$kept)$/ ? $_ : renamed($_) } split /($kept)/, $text;
 	}
+	# what a file says of this one machine, said in general or read from the machine'\''s own file (scripts/lib/platform.sh)
+	my %general = (
+		"scripts/lib/platform.sh" => [
+			[qq{if [ "\$(uname)" = Darwin ]; then slot_store=\${WARP_COMPILER_STORE:-/Volumes/Build/compilers}\n},
+				qq{# what is so on this machine only, set in its own file, where there is one: MACHINE_SLOT_STORE, the folder of the job\n# slots; MACHINE_BUILD_VOLUME, the volume of the trees and the compilers they share; MACHINE_LANDING_TREES=(…)\nMACHINE_FILE=\$HOME/.config/wap/machine.sh\n[ ! -f "\$MACHINE_FILE" ] || source "\$MACHINE_FILE"\nif [ -n "\${MACHINE_SLOT_STORE:-}" ]; then slot_store=\${WARP_COMPILER_STORE:-\$MACHINE_SLOT_STORE}\n}],
+			[qr{^INTEGRATION_TREES=\(.*\)$}m, q{INTEGRATION_TREES=(${MACHINE_LANDING_TREES[@]+"${MACHINE_LANDING_TREES[@]}"})}],
+			[q{for tree in "${INTEGRATION_TREES[@]}"}, q{for tree in ${INTEGRATION_TREES[@]+"${INTEGRATION_TREES[@]}"}}],
+			["WAP_STORE_VOLUME=/Volumes/Worktrees\n", "WAP_STORE_VOLUME=\${MACHINE_BUILD_VOLUME:-}\n"],
+			[q{[ "$(uname)" = Darwin ] || return 1}, q{[ "$(uname)" = Darwin ] && [ -n "$WAP_STORE_VOLUME" ] || return 1}],
+		],
+		"scripts/install.sh" => [
+			[q{INSTALLED=$HOME/dev/bin/wap}, q{INSTALLED=$(command -v wap) || { echo "install: no native wap on PATH to replace" >&2; exit 2; }}],
+			[q{MAIN_CHECKOUT=$HOME/dev/angles/wap}, q{MAIN_CHECKOUT=$(git -C "$(dirname "$0")" worktree list --porcelain | sed -n "1s/^worktree //p")}],
+			["TREE=/Volumes/Worktrees/wap-install\nSTATE=\$MAIN_CHECKOUT/data/install\n", "STATE=\$MAIN_CHECKOUT/data/install\nTREE=\$STATE/tree\n"],
+		],
+		"scripts/branches.sh" => [
+			["# trees that are never removed: the shared checkout and cowtree\x{27}s donor\n", "# the tree that is never removed: the shared checkout\n"],
+			[q{ /Volumes/Worktrees/wap)}, ")"],
+		],
+		"scripts/vitals.py" => [
+			[q{NATIVE = os.path.expanduser("~/dev/bin/wap")}, q{NATIVE = shutil.which("wap") or "wap"}],
+			[q{os.path.expanduser("~/dev/bin/wap-seed/program-*.cwasm")}, q{os.path.join(os.path.dirname(os.path.realpath(NATIVE)), "wap-seed/program-*.cwasm")}],
+		],
+		"samples/graphics/gallery/render.sh" => [
+			["WAP_TREE=\${WAP_TREE:-\$HOME/dev/angles/wap}\ncd \"\$(dirname \"\$0\")\"\n", "cd \"\$(dirname \"\$0\")\"\nWAP_TREE=\$(git rev-parse --show-toplevel)\n"],
+		],
+	);
+	# files keeping this machine'\''s paths: the working rules of the sessions here
+	my $own_paths = qr{^(?:notes/|AGENTS\.md$)};
+	sub generalized {
+		my ($path, $text) = @_;
+		for my $change (@{$general{$path} // []}) {
+			my ($from, $to) = @$change;
+			$from = quotemeta $from unless ref $from;
+			$text =~ s/$from/$to/ or die "from-wap: $path no longer says $from: mend %general\n";
+		}
+		$text =~ s{(?:(?:~|/Users/\w+)/(?:dev/(?:(?:bin|apps|script|angles)/)?|Documents/notes/|(?=wasp/))|/Volumes/Worktrees/)(?=\w)}{}g unless $path =~ $own_paths;
+		return $text;
+	}
 	my @paths;
 	finddepth({ no_chdir => 1, wanted => sub { push @paths, $File::Find::name if $_ ne $root } }, $root);
 	for my $path (@paths) {
@@ -111,7 +150,7 @@ perl -CS -Mutf8 -MFile::Find -e '
 			$bytes //= "";
 			my $text = $bytes =~ /\0/ ? undef : eval { decode("UTF-8", $bytes, Encode::FB_CROAK | Encode::LEAVE_SRC) };
 			if (defined $text) {
-				my $new = encode("UTF-8", text_renamed($inside, $text));
+				my $new = encode("UTF-8", text_renamed($inside, generalized($inside, $text)));
 				if ($new ne $bytes) { open my $out, ">:raw", $path or die "$path: $!"; print $out $new; close $out }
 			} elsif ($bytes =~ /(?<![a-z])wap(?![a-z])/) { print STDERR "from-wap: $inside is no UTF-8 text and names wap: unchanged\n" }
 		}
@@ -121,6 +160,9 @@ perl -CS -Mutf8 -MFile::Find -e '
 		$wanted eq $name or rename $path, "$folder/$wanted" or die "$path: $!";
 	}
 ' "$staging"
+
+# the line endings the commit hook gives Markdown, given before the comparison, so a run changing nothing commits nothing
+! command -v md-line-breaks >/dev/null || find "$staging" -name '*.md' -type f -exec md-line-breaks {} + >/dev/null
 
 only=$(printf '%s\n' "${WAX_ONLY[@]}")
 # listed: the files of a list standing on its input, but Wax's own
