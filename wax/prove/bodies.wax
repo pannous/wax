@@ -286,8 +286,9 @@ typing_settled(conditions: list<Condition>, own: list<TypedFunction>, s: TypingS
 	# the obligations next, so a function enters with the checks they settle gone: `Box.one(3)` of a field `b: nat` is Pure
 	obligations_entered(by_key, s)
 	/* a proof asked outside every law, a call's `by` or chain, is judged here, whoever read it first: its refusal, or
-	   that it stays open, ends the compile, as a function it stands in would only be assumed; a law's is its law's verdict */
-	for asked in (s.functions.flat_map(typed => typed.pending) + s.late).filter(waits => asks_proof(waits.node) and not proves_law(waits.gamma.whose, by_key)) {
+	   that it stays open, ends the compile, as a function it stands in would only be assumed; a law's is its law's verdict,
+	   a refused function's its refusal */
+	for asked in (s.functions.filter(typed => typed.define is Define).flat_map(typed => typed.pending) + s.late).filter(waits => asks_proof(waits.node) and not proves_law(waits.gamma.whose, by_key)) {
 		proof = try entry_resumed(asked.local.variable, proving_reading(asked.gamma, by_key)) catch (e: text) {
 			raise warning_of(asked.node, e.message)
 		}

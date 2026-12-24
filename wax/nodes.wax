@@ -3,6 +3,23 @@
    Meta node's data is its Metadata: where it was written and the facts stages learned. A list's items are typed
    list<Node>. */
 
+/* A node's text as warp's runtime prints it (core/runtime/show.warp node_text): a word, a text or a character itself,
+   a number its digits, a key `a: 1`, `f(x)`, `a+b`, `a and b`, a list between its brackets, its items as code; before the enum,
+   whose text of a case would be read first */
+@read text(n: Node) as text := match n {
+	True => "yes"
+	False => "no"
+	Empty => "ø"
+	Number(value) => number_text(value)
+	Text(value) => value
+	Symbol(name) => name
+	Error(node) => text(node)
+	Data(value) => DATA_TEXT
+	Meta(node, data) => text(node)
+	Metadata(line, column, facts) => text(List([Number(line), Number(column)] + facts, Square, Comma))
+	_ => (CODE_WORDS.written ?? return parts_text(n))(n)
+}
+
 enum Node {
 	True
 	False
@@ -93,21 +110,6 @@ unwrapped(n: Node) as Node := match n {
 	_ => n
 }
 
-/* A node's text as warp's runtime prints it (core/runtime/show.warp node_text): a word, a text or a character itself,
-   a number its digits, a key `a: 1`, `f(x)`, `a+b`, `a and b`, a list between its brackets, its items as code */
-text(n: Node) as text := match n {
-	True => "yes"
-	False => "no"
-	Empty => "ø"
-	Number(value) => number_text(value)
-	Text(value) => value
-	Symbol(name) => name
-	Error(node) => text(node)
-	Data(value) => DATA_TEXT
-	Meta(node, data) => text(node)
-	Metadata(line, column, facts) => text(List([Number(line), Number(column)] + facts, Square, Comma))
-	_ => (CODE_WORDS.written ?? return parts_text(n))(n)
-}
 # how a program that reads code writes a node of several parts, `(1 + 2) * x` (lib/code.wax); ø: part by part
 class CodeWords { written: ((Node) -> text)? = ø }
 CODE_WORDS: CodeWords = CodeWords()

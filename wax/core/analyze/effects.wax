@@ -633,12 +633,15 @@ claim_typed(n: Node, arguments: list, s: TypingState, f: TypeFrame, expected: Te
 	with_fact(typed_form(arguments#1, s, f, expected), CLAIMED, arguments#2)
 }
 /* each typed function whose body claims its effects, refused where it has one the claim leaves out, naming the calls
-   down to the function that does it itself; a foreign function's claim is its effects, never checked */
+   down to the function that does it itself, or uses a function value it is given or a field holds, whose effects nothing
+   here knows (a proof takes only functions that compute); a foreign function's claim is its effects, never checked */
 claims_checked(s: TypingState, joining: Joining) := {
 	claimed = s.functions.filter(typed => fact_of(body_of(typed), CLAIMED) != ø and not is_foreign(body_of(typed)))
 	for typed in claimed {
 		body = body_of(typed)
 		key = instance_key(typed)
+		called = if annotation(typed.define, Proof) != ø then ø else ([body] + own_of(key, joining).values.map(value => body_of(joining.by_key[value.key]))).flat_map(nodes_in).find(part => is_function_type(value_type(part)) and (part is Get or parameter_at(part, own_of(key, joining)) > 0))
+		if called != ø { refused(called!, "${REFUSED}${EFFECT}: ${typed.function.name} is declared ! ${fact_of(body, CLAIMED)!} but ${text(if called! is Get then direct_parts(called!).last else called!)}'s effects are unknown: write them on its type") }
 		# a proof may rest on an axiom: Noncomputable is no effect past a proof's claim; an ending is a proof, so a build
 		# leaves a claim over Div to wax verify
 		beyond = shown_of(key, joining).filter(effect => not claimed_effects(body).contains(effect) and not (effect == Effect.Noncomputable and annotation(typed.define, Proof) != ø) and (TYPES.proving or effect != Effect.Div))

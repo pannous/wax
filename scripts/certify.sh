@@ -97,12 +97,13 @@ if [[ -n $check ]]; then
 fi
 
 given=()
-# certified <file> <program>…: the programs verified in turn into the file, each given the ones the file holds so far
+# certified <file> <program>…: the programs verified in turn into the file, each given the ones the file holds so far;
+# where none answered a question, the first failure is said
 certified() {
-	local file=$1 program; shift
+	local file=$1 program said failure=; shift
 	rm -f "$file" "$file$KEPT_ENDING"
-	for program; do "$wax" --seconds "$VERIFY_SECONDS" "$seed/verify.wasm" --seed "$seed" --certificates "${given[@]}" --certify "$file" "$program" >/dev/null 2>&1 || true; done
-	[[ -f $file ]]
+	for program; do said=$("$wax" --seconds "$VERIFY_SECONDS" "$seed/verify.wasm" --seed "$seed" --certificates "${given[@]}" --certify "$file" "$program" 2>&1) || failure=${failure:-$program: $(tail -n 3 <<<"$said")}; done
+	[[ -f $file ]] || { echo "$failure" | indented >&2; return 1; }
 }
 # signed <signature> <file>…: the files, one after the other, signed by one signature, checked as wax verify checks it
 signed() {

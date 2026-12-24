@@ -40,3 +40,9 @@ check("an append of two vectors runs as a vector of the lengths' sum", ran("vect
 check("a result reading its parameter adds to an int, at top level and in a function", ran("result_reads_parameter", "up(n: int): int where it < n := n - 1\nk = 5\nprint up(k) + 1\nshown(j: int) := print up(j) + 1\nshown(7)"), "5\n7")
 # wiki/type.md "Proved or checked": a condition the compiler computes to no is refused at once, one joined by and too
 check("a value a joined condition refuses is refused while compiling", refused_by(compiled("joined_refused", "type small = int where it > 0 and it < 10\nx: small = 50").out), "refused by condition")
+# wiki/dependent.md: a class whose field's type names an earlier field, its values checked together
+RANGED = "class Pair { low: int; high: int where it >= low }\np = Pair(1, 2)\n"
+check("a field whose condition reads an earlier field is made, read and set", ran("field_dependent", RANGED + "p.high = 5\nq: Pair = Pair{high: 9, low: 8}\nprint p\nprint q.high + p.low"), "Pair{low: 1, high: 5}\n10")
+check("a field's type of an earlier field's length holds a list of that length", ran("field_sized", "class Sized { n: nat; items: n * int }\nzeros(n: nat): n * int := (n * int)()\nprint Sized(3, zeros(3)).items"), "[0, 0, 0]")
+check("a value that breaks a condition reading an earlier field is refused, made, set, left out or known for another", ["print Pair(3, 2)", "print Pair{low: 3, high: 2}", "k = 7\nprint Pair(k, 3)", "k = 0\np.high = k", "class Late { low: int; high: int where it >= low = 5 }\nprint Late(1).high\nprint Late(7).high", "moved(low: int, p: Pair) := Pair(low, p.high)\nprint moved(9, p)"].map(broken => lines_with(ran("field_broken", RANGED + broken), "refused by condition: it >= low") > 0), [yes, yes, yes, yes, yes, yes])
+check("a field a later field's condition reads keeps its value", lines_with(ran("field_read_set", RANGED + "p.low = 0"), "make a new Pair with both values"), 1)

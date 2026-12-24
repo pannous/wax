@@ -40,6 +40,9 @@ emitted(event: text, data: any) as any := {
 	result
 }
 
+# a function's value given after the listeners of its end, `after save { … }`, as the compiler writes a heard function (extensions/listeners.wax)
+told_after(event: text, given: any, run: () -> T) as T := { result = run(); emitted(event, given); result }
+
 # a list's item added or taken out with no listener told, as a module telling them (lib/signals.wax) does it first
 added(xs: list<T>, item: T) := xs.add(item)
 put(xs: list<T>, item: T, at: int) := xs.insert(item, at)

@@ -9,6 +9,7 @@ check("a function in an any is no map", held.map(value => value is map), [no, no
 class Spot { x: int; y: int; total() := x + y; scaled(k: int) as int := k * x }
 spot = Spot(3, 4)
 check("an instance's methods and dir", [spot.methods, dir(spot)], [["total", "scaled"], ["x", "y", "total", "scaled"]])
+check("a class lists its methods and fields as its instances do", [Spot.methods, methods of Spot, methods(Spot), Spot.fields], [["total", "scaled"], ["total", "scaled"], ["total", "scaled"], ["x", "y"]])
 # the area of a rectangle
 area(width: int, height: int) := width * height
 check("a function knows its name, parameters, signature and result type", [area.name, area.params, area.signature, area.return_type], ["area", ["width", "height"], "(width:int, height:int) -> int", "int"])

@@ -240,6 +240,10 @@ check("a used file's proof proves the law another used file states", verified("j
 check("a proof naming no law of the program or of a used file is refused", refused_by(verified("lawless_proof", "use \"states_four.wax\"\nproof five: refl")), "refused by proof")
 # wiki/law.md: a verdict per law
 check("a false law over an exists is said and not Proved", (said = verified("false_over_exists", "use logic\nlaw bad(h: Exists(int, (x: int) => x == 1)): 1 == 2 := refl"); said.starts_with("bad: ") and not said.contains("Proved")), yes)
+check("a law over the values a predicate holds of is Proved by its hypothesis", verified("exists_kept", "use logic\nlaw kept(h: Exists(int, (x: int) => x == 1)): Exists(int, (x: int) => x == 1) := h"), "kept: Proved")
+check("a law giving another predicate than its hypothesis is not Proved", (said = verified("exists_changed", "use logic\nlaw bad(h: Exists(int, (x: int) => x == 1)): Exists(int, (x: int) => x == 2) := h"); said.starts_with("bad: ") and not said.contains("Proved")), yes)
+check("a law over a hypothesis at computed values is Proved by it", verified("equal_kept", "use logic\nlaw kept(n: nat, h: Equal(nat, n + 1, 2)): Equal(nat, n + 1, 2) := h"), "kept: Proved")
+check("a law giving other values than its hypothesis is not Proved", (said = verified("equal_changed", "use logic\nlaw bad(n: nat, h: Equal(nat, n + 1, 2)): Equal(nat, n + 1, 3) := h"); said.starts_with("bad: ") and not said.contains("Proved")), yes)
 check("a law without a name is said and not Proved", (said = verified("unnamed_false", "square(x: int) as int := x * x\nlaw square(3) == 10"); said.contains("square(3) == 10: ") and not said.contains("Proved")), yes)
 check("a law's function typing leaves out is said and not Proved", (said = verified("direct_function", "use logic\nlaw_direct(e: Exists(int, (y: int) => y == 1)) := 1 == 2"); said.starts_with("direct: ") and not said.contains("Proved")), yes)
 check("a word of a law as a variable states none", verified("claim_variable", "claim = 3\ndouble(x: int) as int := x + x\nlaw doubled: double(3) == 6\ndouble(claim)"), "doubled: Proved")

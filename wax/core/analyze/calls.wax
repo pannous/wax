@@ -51,9 +51,9 @@ SYMBOL_CASE := "Symbol"
 /* the compiler's answer to a question by one of its own words (types/questions.wax QUESTION_WORDS): `type of x` the
    static type of x, `effects of f` what f may do (core/analyze/effects.wax) */
 answered(n: Node, word: text, of: Node, s: TypingState, f: TypeFrame) as Node := with_fact(if word == TYPE_OF_WORD then type_of_typed(n, of, s, f) else if word == EFFECTS_OF_WORD then effects_of_typed(n, of, s, f) else axioms_of_typed(n, of, s), ANSWERED, of)
-# `f.body` of a function with parameters and one definition, where nothing defines the word: a constant the compiler writes
+# `f.body` of a function with parameters and one definition, where only instances of classes have the word: a constant the compiler writes
 reflected(n: Node, subject: Node, key: Node, s: TypingState, f: TypeFrame) as Node? := {
-	if not (key is text and names_definitions(subject)) or holds_value(subject) or definitions_named(text(key), s) is not empty then ø else self_told(n, scoped_definitions(subject, s)#1, key, no, s, f)
+	if not (key is text and names_definitions(subject)) or holds_value(subject) or own_word(key, s, parameter => record_named(s.records, type_given(parameter)) == ø) then ø else self_told(n, scoped_definitions(subject, s)#1, key, no, s, f)
 }
 # what one definition with parameters says of itself, or a class by its constructor of an instance
 self_told(n: Node, told: list<Signature>, key: Node, instance: bool, s: TypingState, f: TypeFrame) as Node? := {
@@ -157,6 +157,9 @@ call_typed(n: Node, called: Node, arguments: list, s: TypingState, f: TypeFrame,
 	levelled = level_written_call(called)
 	if levelled != ø { return call_typed(n, levelled!, arguments, s, f, expected) }
 	if holds_value(called) { return value_call_typed(n, called, arguments, s, f, expected) }
+	# `methods(P)` is `P.methods`
+	told = if #arguments == 1 then reflected(n, arguments#1, Text(text(called)), s, f) else ø
+	if told != ø { return told! }
 	scopes = scoped_definitions(called, s)
 	candidates = owned(scopes.flat_map(scope => scope), called, s)
 	if not owners(scopes.flat_map(scope => scope), called, s) is empty { arguments = arguments.drop(1) }
@@ -439,21 +442,22 @@ arranged_arguments(n: Node, called: Node, arguments: list, candidates: list<Sign
 	arrangements#1
 }
 /* the arguments in a definition's parameter order, or a case's field order, ø when a name is none of its parameters
-   or a parameter gets none */
+   or a parameter gets none; a block after a call is the last parameter's, whatever its name */
 arranged(definition: Signature, arguments: list, s: TypingState) as list? := arranged_in(parameters_in(definition, s), arguments)
 arranged_in(parameters: list<Node>, arguments: list) as list? := {
 	positional = arguments.filter(argument => not is_named(argument))
 	named = arguments.filter(is_named)
-	if #positional > #parameters or not named.all(argument => parameters.drop(#positional).any(parameter => same_name(parameter, argument))) {
+	if #positional > #parameters or not named.all(argument => parameters.drop(#positional).any(parameter => same_name(parameter, argument) or trails(argument, parameter, parameters))) {
 		return ø
 	}
 	placed = positional
 	for parameter in parameters.drop(#positional) {
-		given = named.filter(argument => same_name(argument, parameter))
+		given = named.filter(argument => same_name(argument, parameter) or trails(argument, parameter, parameters))
 		placed += [if given then named_value(given#1) else if defaulted(parameter) then parameter_default(parameter) else return ø]
 	}
 	placed
 }
+trails(argument: Node, parameter: Node, parameters: list<Node>) as bool := text(declared_name(argument)) == BLOCK_WORD and same_object(parameter, parameters.last) and (is_function_type(type_given(parameter)) or type_given(parameter) in [BLOCK_TERM, FUNCTION_TERM])
 named_value(argument: Node) as Node := match argument {
 	Key(name, Colon, value) => value
 	_ => refused(argument, "a named argument is written name: value")
@@ -467,10 +471,14 @@ parameter_default(parameter: Node) as Node := fact_of(parameter, DEFAULT) ?? ref
    hypothesis's, `nonzero: b != 0 = by auto`, as its statement holds at the arguments given */
 defaults_given(definition: Signature, given: list, s: TypingState, f: TypeFrame) as list := {
 	parameters = parameters_in(definition, s)
-	(#given + 1 to #parameters).list().map(at => {
-		wanted = held_at(definition, at, given, s, f) ?? type_given(parameters#at)
-		as_wanted(typed_form(parameter_default(parameters#at), s, f, wanted), wanted, s, f)
-	})
+	made: list<Node> = []
+	for at in #given + 1 to #parameters {
+		before = given + made
+		wanted = type_given(parameters#at)
+		held = held_at(definition, at, before, s, f) ?? if subset_condition(wanted) != ø then wanted else ø
+		made += [held_fitted(typed_form(parameter_default(parameters#at), s, f, if held == ø then wanted else parent_type(held)), held, wanted, s, f, earlier(wanted ?? EMPTY_TERM, parameter_texts(definition, s), before))]
+	}
+	made
 }
 /* a held place's type at a call (is_held_place): typed once in the definition's frame, read at the arguments given,
    the kernel's Π instantiated, `7 != 0` of `divided(7, 2)`; ø for a type read as written */
@@ -600,8 +608,10 @@ arguments_fitted(n: Node, definition: Signature, given: list, s: TypingState, f:
 	binding = () => letters_bound(definition, binding_types(definition, given, s), s, denoted_types(given), written)
 	letters = taken_back(s.el, binding) ?? refused(n, "${definition.name}'s arguments give one letter two types")
 	wanted = opened(definition, letters, s)
-	(1 to #given).map(at => if counted(value_type(given#at), wanted#at) then with_type_of(placed_like(Prim(symbol(COUNTING), [given#at]), given#at), wanted#at) else held_fitted(given#at, held_at(definition, at, given, s, f ?? TypeFrame()), wanted#at, s, f, earlier(definition.parameters#at ?? EMPTY_TERM, parameter_texts(definition, s), given)))
+	(1 to #given).map(at => if counted(value_type(given#at), wanted#at) then bool_counted(n, given#at) else held_fitted(given#at, held_at(definition, at, given, s, f ?? TypeFrame()), wanted#at, s, f, earlier(definition.parameters#at ?? EMPTY_TERM, parameter_texts(definition, s), given)))
 }
+# a yes or no as the 1 or 0 an int parameter takes, in brackets only: `fact 5 == 120` is (fact 5) == 120 (wiki/function.md)
+bool_counted(n: Node, given: Node) as Node := if has_fact(n, Fact.Phrased) then refused(n, "a yes or no is no number in a call without brackets: write them around what it takes") else with_type_of(placed_like(Prim(symbol(COUNTING), [given]), given), INT_TERM)
 /* an argument as its parameter wants it; at a held place, refused where it is not of the type there, a condition
    there reading the arguments before it */
 held_fitted(argument: Node, held: Term?, wanted: Term?, s: TypingState, f: TypeFrame?, before: list<Node>) as Node := if held == ø then as_wanted(argument, wanted, s, f) else converted(argument, held!, s, argument, FUNCTION_TAKES, f, before)

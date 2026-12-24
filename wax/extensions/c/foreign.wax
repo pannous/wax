@@ -14,7 +14,7 @@ rule ($name($parameters...): $result from $library) => ($name((c_parameter $para
 # The import's name is the C name followed by marks that the hosts read (extensions/native/host_words.wax, glue.awk): a
 # struct given by value last, `40⋅byte`, placed as C passes such a struct; Device for a function that opens a window or
 # a sound device, `@Device InitWindow(…): void from 'raylib'` (wiki/c.md), refused under --no-window.
-rule c_import_name $name [$before..., ($parameter: $size * byte)] $library => "$name $size*byte"
+rule c_import_name $name [$before..., ($parameter: ($size * byte))] $library => "$name $size*byte"
 rule c_import_name $name $parameters (device $library) => "$name Device"
 rule c_import_name $name $parameters $library => "$name"
 # (the annotation held with the library, where the import's name is written; void's line too, which a plain line of

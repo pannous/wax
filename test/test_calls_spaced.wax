@@ -22,3 +22,11 @@ check("an assert takes its message after a comma", try {
 	"held"
 } catch e { e.message }, "boo")
 assert 1 == 1, "never said"
+# a comparison after a spaced call compares what the call gives, in a condition too (wiki/function.md)
+double(n: int): int := n * 2
+check("a condition compares what a spaced call gives", [if double 3 == 6 then "right" else "wrong", if count [1 2] > 1 { "more" } else { "fewer" }], ["right", "more"])
+class Spot { x: int; y: int }
+p = Spot(3, 4)
+both = p.x p.y
+check("two fields side by side stay two values", both, [3, 4])
+check("a method takes its block without parentheses", [1 2].map { it * 10 }, [10, 20])

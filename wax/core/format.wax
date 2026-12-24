@@ -3,6 +3,7 @@
    and a reading that spacing decided spelled out: `[a -1]` prints as `[a, -1]`, `print -x` as `print (-x)`. */
 
 use core.parse.operators
+use core.parse.keys
 use core.parse.cascade
 use folder
 use kernel.forms
@@ -220,7 +221,7 @@ list_text(language: Language, items: list, bracket: Bracket, separator: Separato
 	spaced_sign = separator == Space and (1 to #items).any(at => spaced_signed(language, items, at))
 	shown = []
 	for i in 1 to #items {
-		shown += [phrase_item_text(language, items#i, i == #items, separator == Space, spaced_sign and bracket == Bracket.None and spaced_signed(language, items, i))]
+		shown += [phrase_item_text(language, items#i, i == #items, separator == Space, spaced_sign and bracket == Bracket.None and spaced_signed(language, items, i), rule_led(language, items))]
 	}
 	if spaced_sign and bracket != Bracket.None { separator = Comma }
 	# Braces on one line surround their items with spaces, `{ a: 1 }`; other brackets keep them close, `f(a)`, `[1, 2]`.
@@ -312,12 +313,13 @@ blocked(lines: list<text>) as list<text> := {
 # A line's own comment follows its code, then comments on lines of their own follow it.
 trailing_text(lines: list<text>, indent: text) as text := if lines is empty then "" else (if lines#1 == "" then "" else " " + lines#1) + comment_lines(lines.drop(1), indent).map(line => "\n" + line).join("")
 
-# an item of a list; in a phrase a key before the last item is tight (a hole's key takes one item anyway), a sign-led item bracketed when asked
-phrase_item_text(language: Language, n: Node, last: bool, in_phrase: bool, sign_bracketed: bool) as text := {
+# an item of a list; in a phrase a key before the last item is tight (a hole's key takes one item anyway), a sign-led item bracketed when asked;
+# what a block-taking word leads runs to its colon, `if x > 1: print x`
+phrase_item_text(language: Language, n: Node, last: bool, in_phrase: bool, sign_bracketed: bool, led: bool) as text := {
 	if sign_bracketed { return "(" + formatted(language, n) + ")" }
-	if in_phrase and not last {
+	if in_phrase and (led or not last) {
 		match n {
-			Key(left, Colon, right) => if not is_hole_word(left) { return annotations_text(language, n) + tight_key_text(language, left, right) }
+			Key(left, Colon, right) => if last { return formatted(language, left) + ": " + formatted(language, right) } else if not is_hole_word(left) { return annotations_text(language, n) + tight_key_text(language, left, right) }
 			_ => ø
 		}
 	}
