@@ -65,8 +65,8 @@ coursed(typed: TypedFunction, place: int, taken: Term, wrap: (Term) -> Term, bod
 	# a case where the body takes nothing apart holds no call of itself once its choices compute
 	plain = Course(instance_key(typed), place, (value: Term) => value, by_equations, wrap)
 	split = taken_apart_into(domain, motive, (id, r) => minor_of(id, ø, r, value => ø, x, (inside, value, fields) => {
-		none: list<Local> = []
-		known = riding.fold(none, (met: list<Local>, variable: Term) => met + entered(x.c, NO_BINDER, all_replaced(type_of(x.c, variable), [taken] + riding, [value] + variables(met))))
+		before: list<Local> = []
+		known = riding.fold(before, (met: list<Local>, variable: Term) => met + entered(x.c, NO_BINDER, all_replaced(type_of(x.c, variable), [taken] + riding, [value] + variables(met))))
 		at_case = (t: Term) => all_replaced(t, [taken] + riding, [value] + variables(known))
 		within = inside.under(known, known.map(each => NO_BINDER))
 		cased = at_case(body)
