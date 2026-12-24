@@ -258,3 +258,7 @@ check("a value the program defines stands for itself", verified("short_defined",
 check("a binder without a type is shown with the type it got", verified("binder_untyped", "law same(x): x == x"), "same, for every x: int: Proved")
 check("a misspelled word of a law is hinted at", lines_with(verified("short_hinted", "total = 2\nlaw 1 + 1 == totl"), "did you mean total?"), 1)
 check("a value a library defines keeps its meaning in a law", lines_with(verified("short_library", "law pi == pi"), "for every"), 0)
+# wiki/proof.md "By induction": two values of an enum are equal where they are the same case of equal fields
+TREES := "enum Tree { leaf, branch(left: Tree, right: Tree) }\nmirror(tree: Tree): Tree := match tree { leaf => Tree.leaf; branch(left, right) => Tree.branch(mirror(right), mirror(left)) }\n"
+check("a tree mirrored twice is the tree", verified("mirrored_twice", TREES + "law mirrored_twice(tree: Tree): mirror(mirror(tree)) == tree"), "mirrored_twice: Proved")
+check("a tree mirrored once is not every tree", unproved(verified("mirrored_once", TREES + "law mirrored_once(tree: Tree): mirror(tree) == tree"), "mirrored_once"), yes)
