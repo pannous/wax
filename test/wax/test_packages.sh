@@ -66,7 +66,7 @@ python3 "$tree/test/wax/registry_server.py" "$served" "$certificate" >"$stage/po
 server=$!
 trap 'kill $server; rm -rf "$stage"' EXIT
 for _ in $(seq 100); do [ -s "$stage/port" ] && break; sleep 0.1; done
-export GIT_SSL_CAINFO="$certificate.public" GIT_CONFIG_COUNT=1 GIT_CONFIG_VALUE_0=https://github.com/pannous/wax-packages
+export no_proxy=127.0.0.1 GIT_SSL_CAINFO="$certificate.public" GIT_CONFIG_COUNT=1 GIT_CONFIG_VALUE_0=https://github.com/pannous/wax-packages
 export GIT_CONFIG_KEY_0="url.https://127.0.0.1:$(cat "$stage/port")/wax-packages.insteadOf"
 
 tools_built >/dev/null

@@ -11,6 +11,8 @@ BACKEND = os.path.join(subprocess.check_output(["git", "--exec-path"], text=True
 
 
 class Repositories(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"  # an answer ends by its length: a git with OpenSSL takes a closed connection as an error
+
     def do_GET(self):
         path, _, query = self.path.partition("?")
         size = int(self.headers.get("Content-Length", 0))
@@ -21,7 +23,7 @@ class Repositories(http.server.BaseHTTPRequestHandler):
                        "GIT_PROTOCOL": self.headers.get("Git-Protocol", "")}
         answer = subprocess.run([BACKEND], input=self.rfile.read(size), env=os.environ | environment, stdout=subprocess.PIPE).stdout
         head, _, body = answer.partition(b"\r\n\r\n")
-        fields = dict(line.split(": ", 1) for line in head.decode().split("\r\n"))
+        fields = dict(line.split(": ", 1) for line in head.decode().split("\r\n")) | {"Content-Length": str(len(body))}
         self.send_response(int(fields.pop("Status", "200").split()[0]))
         for name, value in fields.items():
             self.send_header(name, value)

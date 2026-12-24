@@ -13,7 +13,7 @@ skipped=$(printf '%s|' $NOT_HEADLESS)
 tools_built >/dev/null || exit 1
 check "the samples' packages are fetched" "$($wax "$(dirname "$compiler")/fetch.wasm" program "$samples/modules/use_package.wax" 2>&1 | grep -v '^fetched\|^to keep')" ""
 failed=""
-for program in $(cd "$samples" && find . -name '*.wax' | grep -v -E "^\./(${skipped%|})/" | sort); do
+for program in $(cd "$samples" && find . -name '*.wax' | grep -v -E "^\./(${skipped%|})/|/packages/" | sort); do
 	said=$($wax "$compiler" "$samples/$program" "$stage/sample.wasm" 2>&1 >/dev/null) || failed+="$(echo "$said" | grep -v '^hint' | head -1 | sed "s|$samples/\./||")"$'\n'
 done
 check "every headless sample compiles" "$failed" ""
