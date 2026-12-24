@@ -34,6 +34,8 @@ rule var $declared => let $declared
 # DEBT: wax shows every definition, though the wiki keeps an untyped library word private unless it is public
 #   (wiki/function.md, keyword.md), so `public` changes nothing yet. Fix: untyped words are private unless public.
 rule public $definition => $definition
+# `export f(x) := …`: a program using its module exports f too, under its plain name (wiki/keyword.md export)
+rule (export $head := $body) => (@exported $head := $body)
 # DONE (card rule-word-set) one rule `where $word in function_modifieres [global, public, const, def]` once a rule's where takes more than one word, via alias mechanism fn fun function?
 enum Modifier { global, public, def, const }
 rule ($word: Modifier $head := $body) => ($head := $body)

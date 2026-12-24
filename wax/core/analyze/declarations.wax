@@ -34,11 +34,10 @@ use kernel.terms
 
 # A program exports each name it defines with `export` and each exported name of a used module, as a Text.
 EXPORTS := "exports"
-# These words bring in or give out a module's words: `use name`, `include "path"`, `export f(…) := …`.
+# These words bring in or give out a module's words: `use name`, `include "path"`.
 enum ModuleWord {
 	Use = "use",
 	Include = "include",
-	Export = "export",
 	/* `use folder`: the source files beside the using file, by their endings; `use name`: the module of that name beside
 	   the using file, else in the standard library's folder beside the compiler, its source, else the module compiled from
 	   it (a seed folder holds no source) */
@@ -51,25 +50,13 @@ UNBUILT_SCOPES := ["package", "project"]
 # A top-level statement that declares nothing receives this message.
 NO_DECLARATION := "a module declares a name with its signature, or a type"
 
-declared_program(written: Node) as Node := costed(Stage.Declare, () => {
-	program = refitted(rebuilt_statements(written, top_level_statements(written).map(statement => unexported(statement) ?? statement)), written)
+declared_program(program: Node) as Node := costed(Stage.Declare, () => {
 	ids = definers_of(program)
 	statements = top_level_statements(program).map(statement => names_identified(statement, ids))
-	declared = with_fact(refitted(rebuilt_statements(program, statements), program), EXPORTS, data_list(exported_names(written)))
+	declared = with_fact(refitted(rebuilt_statements(program, statements), program), EXPORTS, data_list(exported_names(program)))
 	with_definers(with_fact(declared, USES, data_list(used_files(program).map(file => Text(file)))), ids)
 })
-/* `export f(…) := …`: the definition, which a program using its module exports too, under its plain name (wiki
-   keyword.md); ø for any other statement */
-unexported(statement: Node) as Node? := match statement {
-	Call(called, arguments) => if Op.Define == text(called) then refitted(Call(called, [export_stripped(arguments#1) ?? return ø, arguments#2]), statement) else ø
-	_ => ø
-}
-export_stripped(head: Node) as Node? := match head {
-	List(items, Bracket.None, Space) => if #items == 2 and items#1 == symbol(text(ModuleWord.Export)) then items#2 else ø
-	Key(left, op, right) => Key(export_stripped(left) ?? return ø, op, right)
-	_ => ø
-}
-exported_names(program: Node) as list<Node> := top_level_statements(program).map(unexported).compact().map(statement => Text(text(declaration_name(declaration_of(statement)!))))
+exported_names(program: Node) as list<Node> := top_level_statements(program).filter(statement => annotation(statement, Exported) != ø).map(statement => Text(text(declaration_name(declaration_of(statement)!))))
 /* the files a program's `use` lines name, each once however often named, resolved against its own folder: plain
    notation, readable before any stage */
 used_files(program: Node) as list := files_named(program, ModuleWord.Use).unique
