@@ -31,6 +31,8 @@ OPERATION_EFFECT = operation_effects()
 COMPUTING_EFFECTS := [Effect.Allocation, Effect.Div, Effect.Fail]
 # The top level's code is keyed as the instance of no function.
 PROGRAM_KEY := ""
+# the one operation writing into a list that keeps how many items it has
+ITEM_SETTING := "list_set"
 
 operation_effects() as map<text, Effect> := {
 	effects: map<text, Effect> = {}
@@ -55,6 +57,8 @@ class Own {
 	divisors: list<int>? = []
 	assigned: list<int> = []
 	written: list<int> = []
+	# the parameters among them whose items it adds or takes off, not only sets
+	resized: list<int> = []
 	made: list<text> = []
 	given: list<text> = []
 	captured: list<text> = []
@@ -348,7 +352,7 @@ effects_in(n: Node, caught: bool, own: Own, x: Joining) := match n {
 		} else if Primitive.Foreign == name {
 			effect_added(if text(arguments#1) == WASI then Effect.IO else Effect.FFI, caught, own)
 		} else {
-			if STATE_OPERATIONS.contains(name) { written_into(arguments#1, caught, own, x) }
+			if STATE_OPERATIONS.contains(name) { written_into(arguments#1, caught, own, x, name != ITEM_SETTING) }
 			effect_added(OPERATION_EFFECT.get(name), caught, own)
 		}
 	}
@@ -367,7 +371,7 @@ effects_in(n: Node, caught: bool, own: Own, x: Joining) := match n {
 		match unwrapped(n) { Set(place, value) => {
 			own.assigned += [parameter_at(place, own)]
 			match place {
-				Get(subject, key) => written_into(subject, caught, own, x)
+				Get(subject, key) => written_into(subject, caught, own, x, no)
 				_ => if is_bound(place, Capture) then effect_added(Effect.State, caught, own) else {
 					local_set(place, value, own, x)
 				}
@@ -392,17 +396,18 @@ writes_passed(group: list<text>, x: Joining) := {
 		changed = no
 		for member in group {
 			own = own_of(member, x)
-			before = #own.written + #own.captured
+			before = #own.written + #own.resized + #own.captured
 			for pass in own.passes {
-				for at in own_of(pass.key, x).written {
-					if at <= #pass.arguments { written_into(pass.arguments#at, pass.caught, own, x) }
+				callee = own_of(pass.key, x)
+				for at in callee.written {
+					if at <= #pass.arguments { written_into(pass.arguments#at, pass.caught, own, x, callee.resized.contains(at)) }
 				}
 			}
 			for value in own.values {
 				if own_of(value.key, x).written is not empty { effect_added(Effect.State, value.caught, own) }
 			}
 			for call in own.calls { captures_given(own_of(call.key, x), own) }
-			if round and #own.written + #own.captured != before { changed = yes }
+			if round and #own.written + #own.resized + #own.captured != before { changed = yes }
 		}
 	}
 }
@@ -439,13 +444,16 @@ divisor_met(divisor: Node, caught: bool, own: Own) as bool := {
    into that value itself, never one into a value it holds (`ys = [p]; ys#1.n = 1` writes into p), but one into a part
    it made whole with it (`r = Runs([], []); r.starts.add(1)`) until a write into the local itself may give it another;
    any other is State */
-written_into(target: Node, caught: bool, own: Own, x: Joining) := {
+written_into(target: Node, caught: bool, own: Own, x: Joining, resizes: bool) := {
 	own.writes = yes
 	root = written_root(target, 0, own, x, yes) ?? return effect_added(Effect.State, caught, own)
-	if root.shared != ø { added_once(own.shared, root.shared!) }
+	if root.shared != ø and breaks_sharing(root.shared!, resizes) { added_once(own.shared, root.shared!) }
 	if root.fresh { return if root.steps > 0 { effect_added(Effect.State, caught, own) } }
 	at = parameter_at(root.name, own)
-	if at > 0 { return added_once(own.written, at) }
+	if at > 0 {
+		if resizes and root.steps == 0 { added_once(own.resized, at) }
+		return added_once(own.written, at)
+	}
 	key = local_key(root.name)
 	if root.steps == 0 and is_bound(root.name, Capture) { return added_once(own.captured, key) }
 	reach = if own.whole.contains(key) then 1 else 0
@@ -639,11 +647,14 @@ claims_checked(s: TypingState, joining: Joining) := {
 		}
 	}
 }
+# whether a write into a shared list may break what its own type holds of it (fits.wax ITEMS_SET)
+breaks_sharing(value: Node, resizes: bool) as bool := has_fact(value, SHARED_AS) and (resizes or not has_fact(value, ITEMS_SET))
 /* a list shared as one of wider parts (fits.wax shared) is refused where it is written into: given to a callee that
    writes into it, written through a name, or stored away */
 shares_checked(bodies: list<Own>, joining: Joining) := for own in bodies {
 	for pass in own.passes {
-		for at in own_of(pass.key, joining).written.filter(at => at <= #pass.arguments and has_fact(pass.arguments#at, SHARED_AS)) {
+		callee = own_of(pass.key, joining)
+		for at in callee.written.filter(at => at <= #pass.arguments and breaks_sharing(pass.arguments#at, callee.resized.contains(at))) {
 			added_once(own.shared, pass.arguments#at)
 		}
 	}

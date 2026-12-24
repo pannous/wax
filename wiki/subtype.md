@@ -117,6 +117,16 @@ checked where it is given.
 <!-- TODO can as list also CAST? e.g. ys as list<float> ?? -->  
 A list written out in place fits either way: `[1, 2]` is a list<positive> or a list<int>, as the place wants. The same holds for every subtype and every class: a list<Cat> fits where a list<Animal> is read, and `cats as list<Animal>` copies it for a function that changes it. You can't put a dog into a cat list in some general animal modification function.  
 
+A list held under a condition is changed only through a copy, `xs as list<int>`, as adding or taking off an item could  
+break the condition. An item may still be set where the condition reads only the count:  
+
+```wax
+v: 2 * int = [1, 2]
+v#1 = 9                 // still two items
+longer = v as list<int>
+longer.add(3)           // v keeps its two
+```
+
 # A new type from an old one  
 
 `type Color < int` makes a new type whose values are ints. A Color converts to an int wherever an int is wanted, and  
