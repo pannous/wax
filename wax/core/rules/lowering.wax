@@ -33,6 +33,7 @@ use core.errors
 use core.stage
 use core.bindings
 use core.type_notation
+use types.questions
 use kernel.forms
 use kernel.surface
 use core.parse.cascade
@@ -220,10 +221,10 @@ sign_over_call(language: Language, items: list, n: Node) as Node? := match items
 # a phrase a rule's hole took, `count xs > 1` in `if count xs > 1 { … }`, knows its other reading as one the reader joined does (core/analyze/calls.wax readings_typed)
 extent_kept(call: Node, n: Node, last: Node) as Node := match last { Call(operator, operands) => if #operands == 2 then with_facts_of(call, with_fact(with_fact(n, CALL_EXTENT, operator), READINGS_WRITTEN, n)) else call; _ => call }
 /* a phrase headed by a word, a call of the word; a number glued to what follows multiplies it, `2x` is 2 * x
-   (wiki/significant-whitespace.md); spaced, `5 m`, they are a list */
+   (wiki/significant-whitespace.md); spaced, `5 m`, they are a list; `by f, g` is given each law of its row */
 phrase_lowered(language: Language, items: list, n: Node) as Node := {
 	first = items#1
-	if first is symbol then Call(first, call_arguments_lowered(language, first, colon_body(language, first, items[1 ..])))
+	if first is symbol then Call(first, call_arguments_lowered(language, first, colon_body(language, first, if text(first) == BY_WORD then items[1 ..].flat_map(row_items) else items[1 ..])))
 	else if items.all(item => tag_items(item) != ø) then data_list(all_lowered(language, items))
 	else if first is number and #items == 2 then Call(symbol("*"), all_lowered(language, items))
 	else if #items == 2 then block_given(language, first, items#2, n)
