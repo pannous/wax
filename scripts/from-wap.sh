@@ -14,6 +14,7 @@ WAX_ONLY=(
 	wax/certificates/allowed_signers     # the key Wax's certificates are signed with
 	web/playground/candle.svg            # the icon, and the pictures drawn from it
 	web/playground/apple-touch-icon.png
+	editors/                             # Sublime Text's package
 )
 # each repository: its folder in wap, its main branch, the folder it becomes here
 REPOSITORIES=(".:origin/main:." "samples:origin/main:samples" "wiki:origin/master:wiki")
@@ -164,9 +165,8 @@ perl -CS -Mutf8 -MFile::Find -e '
 # the line endings the commit hook gives Markdown, given before the comparison, so a run changing nothing commits nothing
 ! command -v md-line-breaks >/dev/null || find "$staging" -name '*.md' -type f -exec md-line-breaks {} + >/dev/null
 
-only=$(printf '%s\n' "${WAX_ONLY[@]}")
-# listed: the files of a list standing on its input, but Wax's own
-listed() { grep -vxF "$only" || true; }
+# listed: the files of a list standing on its input, but Wax's own, a folder's files too
+listed() { awk -v only="${WAX_ONLY[*]}" 'BEGIN { count = split(only, own, " ") } { for (i = 1; i <= count; i++) if ($0 == own[i] || (own[i] ~ /\/$/ && index($0, own[i]) == 1)) next; print }'; }
 (cd "$staging" && find . \( -type f -o -type l \) | sed 's|^\./||' | listed | LC_ALL=C sort) >"$staging.new"
 git -C "$wax" -c core.quotepath=off ls-files | listed | LC_ALL=C sort >"$staging.old"
 trap 'rm -rf "$staging" "$staging.new" "$staging.old"' EXIT

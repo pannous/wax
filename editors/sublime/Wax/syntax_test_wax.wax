@@ -1,0 +1,348 @@
+# SYNTAX TEST "Packages/Wax/Wax.sublime-syntax"
+
+// a line comment
+# <- comment.line.wax punctuation.definition.comment.wax
+#^^^^^^^^^^^^^^^^ comment.line.wax
+
+# a hash comment at a line start
+# <- comment.line.wax
+
+/* block /* nested */ still comment */ x
+# <- comment.block.wax
+#                     ^^^^^^^^^^^^^^^^ comment.block.wax
+#                                      ^ - comment
+
+/# hash block #/ y
+# <- comment.block.wax
+#                ^ - comment
+
+x = 7//2 // floor division, then a comment
+#    ^^ keyword.operator.arithmetic.wax
+#        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ comment.line.wax
+
+y = 7 //half
+#     ^^ keyword.operator.arithmetic.wax - comment
+
+z = [1, 2] # a hash comment after code, as wax's parser reads it
+#          ^^^^^^^^^^^^^^^^ comment.line.wax
+#        ^ - comment
+
+	# an indented hash comment
+#^ comment.line.wax punctuation.definition.comment.wax
+
+// todo highlight to do, TODO: and FIXME but not todos
+#  ^^^^ comment.line.wax keyword.other.todo.wax
+#                 ^^^^^ - keyword.other.todo
+#                        ^^^^ keyword.other.todo.wax
+#                                  ^^^^^ keyword.other.todo.wax
+#                                                ^^^^^ - keyword.other.todo
+
+/* TODO in a block */
+#  ^^^^ comment.block.wax keyword.other.todo.wax
+
+url = "http://wasp.pannous.com"
+#     ^^^^^^^^^^^^^^^^^^^^^^^^^ string.quoted.double.wax - comment
+
+greeting = "hello $name and ${1+2} or \(it) \n"
+#          ^ string.quoted.double.wax punctuation.definition.string.begin.wax
+#                 ^^^^^ string.quoted.double.wax - variable - meta.interpolation
+#                           ^^^^^^ meta.interpolation.wax - string
+#                             ^ constant.numeric.wax
+#                                     ^^^^^ meta.interpolation.wax
+#                                       ^^ variable.language.wax
+#                                           ^^ constant.character.escape.wax
+
+others = "$(1+2) \{3} done"
+#         ^^^^^^ meta.interpolation.wax - string
+#           ^ constant.numeric.wax
+#                ^^^^ meta.interpolation.wax - string
+#                  ^ constant.numeric.wax
+#                     ^^^^ string.quoted.double.wax - meta.interpolation
+
+single = 'no $holes here\t'
+#        ^^^^^^^^^^^^^^^^^^ string.quoted.single.wax
+#            ^^^^^^ - variable
+#                       ^^ constant.character.escape.wax
+
+letter = 'a' + "b" + '\n'
+#        ^^^ string.quoted.single.wax constant.character.codepoint.wax
+#              ^^^ string.quoted.double.wax constant.character.codepoint.wax
+#                    ^^^^ constant.character.codepoint.wax
+
+name = alice's name
+#           ^^ keyword.operator.possessive.wax
+#              ^^^^ - string
+
+quoted = «guillemets»
+#        ^^^^^^^^^^^^ string.quoted.other.wax
+
+n = 42 + 3.14 + 1e9 + 0xFF + 1_000
+#   ^^ constant.numeric.wax
+#        ^^^^ constant.numeric.wax
+#               ^^^ constant.numeric.wax
+#                     ^^^^ constant.numeric.wax
+#                            ^^^^^ constant.numeric.wax
+
+sleep 1000 ms
+# <- support.function.builtin.wax
+#     ^^^^ constant.numeric.wax
+#          ^^ keyword.other.unit.wax
+
+d = 3km + 2 minutes + 1st
+#   ^ constant.numeric.wax
+#    ^^ keyword.other.unit.wax
+#           ^^^^^^^ keyword.other.unit.wax
+#                     ^ constant.numeric.wax
+#                      ^^ constant.numeric.suffix.ordinal.wax
+
+m = 3
+# <- - keyword.other.unit
+
+flags = [true, false, ø, nil, yes, π, ∞]
+#        ^^^^ constant.language.wax
+#              ^^^^^ constant.language.wax
+#                     ^ constant.language.wax
+#                        ^^^ constant.language.wax
+#                             ^^^ constant.language.wax
+#                                  ^ constant.language.wax
+#                                     ^ constant.language.wax
+
+if x > 1 then print "big" else print "small"
+# <- keyword.control.wax
+#        ^^^^ keyword.control.wax
+#             ^^^^^ support.function.builtin.wax
+#                         ^^^^ keyword.control.wax
+
+while i < 10 do i++
+# <- keyword.control.wax
+#            ^^ keyword.control.wax
+#                ^^ keyword.operator.arithmetic.wax
+
+for item in items { print item }
+# <- keyword.control.wax
+#        ^^ keyword.control.wax
+#                 ^^^^^^^^^^^^^^ meta.block.wax
+#           ^^^^^ - entity.name.tag
+
+job = go fetch_data()
+#     ^^ keyword.control.wax
+#        ^^^^^^^^^^ variable.function.wax
+result = await job
+#        ^^^^^ keyword.control.wax
+
+try risky() catch e: print e
+# <- keyword.control.wax
+#           ^^^^^ keyword.control.wax
+
+def square x := x * x
+# <- keyword.declaration.function.wax
+#   ^^^^^^ entity.name.function.wax
+#            ^^ keyword.operator.definition.wax
+
+fn double(x) = x * 2
+# <- keyword.declaration.function.wax
+#  ^^^^^^ entity.name.function.wax
+
+area := width * height
+# <- entity.name.function.wax
+#    ^^ keyword.operator.definition.wax
+
+f(x) := x + 1
+# <- entity.name.function.wax
+
+use math
+# <- keyword.control.import.wax
+
+global counter = 0
+# <- storage.modifier.wax
+
+nonlocal total
+# <- storage.modifier.wax
+
+data a+b
+# <- keyword.declaration.wax
+
+class Point { x: int y: float }
+# <- keyword.declaration.wax
+#     ^^^^^ entity.name.type.wax
+#             ^ entity.name.key.wax
+#                ^^^ storage.type.wax
+#                       ^^^^^ storage.type.wax
+
+Person {
+# <- entity.name.tag.wax
+    name: "Alice"
+#   ^^^^ entity.name.key.wax
+#       ^ punctuation.separator.key-value.wax
+    age: 30
+    red-hair: "\u{200D}🦰"
+#   ^^^^^^^^ entity.name.key.wax
+#           ^ punctuation.separator.key-value.wax
+    *one-way: 1
+#   ^^^^^^^^ entity.name.key.wax
+    for-each: 2
+#   ^^^^^^^^ entity.name.key.wax
+    hobbies: [ "reading", 'hiking' ]
+#                         ^^^^^^^^ string.quoted.single.wax
+}
+
+t = text(42) + int("3") as float
+#   ^^^^ storage.type.wax
+#              ^^^ storage.type.wax
+#                       ^^ keyword.operator.word.wax
+#                          ^^^^^ storage.type.wax
+
+ok = a and b or not c xor d
+#      ^^^ keyword.operator.word.wax
+#            ^^ keyword.operator.word.wax
+#               ^^^ keyword.operator.word.wax
+#                     ^^^ keyword.operator.word.wax
+
+r = √9 + 3² + a ≈ b
+#   ^ keyword.operator.wax
+#         ^ keyword.operator.wax
+#               ^ keyword.operator.wax
+
+words = "a b".split(" ").map(upper) | join ","
+#             ^^^^^ support.function.builtin.wax
+#                        ^^^ support.function.builtin.wax
+#                            ^^^^^ support.function.builtin.wax
+#                                   ^ keyword.operator.pipe.wax
+#                                     ^^^^ support.function.builtin.wax
+
+s = " padded ".trim() + "x".strip() + now()
+#              ^^^^ support.function.builtin.wax
+#                           ^^^^^ support.function.builtin.wax
+#                                     ^^^ support.function.builtin.wax
+
+block := x + y
+run = block!
+#          ^ keyword.operator.run.wax
+same = a != b
+#        ^^ keyword.operator.comparison.wax
+
+value = maybe?.field ?? $0 + @attr
+#            ^^ keyword.operator.wax
+#                    ^^ keyword.operator.wax
+#                       ^^ variable.parameter.wax
+#                            ^^^^^ entity.other.attribute-name.wax
+
+xs#1
+# ^ keyword.operator.wax
+
+oops = )
+#      ^ invalid.illegal.stray-bracket-end.wax
+
+whenever x > 1 { emit alarm }
+# <- keyword.other.soft.wax
+#                ^^^^ keyword.other.soft.wax
+
+nums where it > 2
+#    ^^^^^ keyword.other.soft.wax
+#          ^^ variable.language.wax
+
+effects of f; p.fields; undo x
+# <- keyword.other.soft.wax
+#               ^^^^^^ keyword.other.soft.wax
+#                       ^^^^ keyword.other.soft.wax
+
+total = self.n + result
+#       ^^^^ variable.language.wax
+#                ^^^^^^ variable.language.wax
+
+on change x { print old; signal ping }
+#  ^^^^^^ keyword.other.soft.wax
+#                   ^^^ variable.language.wax
+#                        ^^^^^^ keyword.other.soft.wax
+
+8 divided by 2 is at least 4; assert check
+# ^^^^^^^ keyword.operator.word.wax
+#                 ^^ keyword.operator.word.wax
+#                    ^^^^^ keyword.operator.word.wax
+#                                    ^^^^^ keyword.control.wax
+
+ok = ⊤ and not ❌
+#    ^ constant.language.wax
+#              ^ constant.language.wax
+
+enum Node { Empty }
+# <- keyword.declaration.wax
+#    ^^^^ entity.name.type.wax
+
+type Name = text
+# <- keyword.declaration.wax
+#    ^^^^ entity.name.type.wax
+
+x = type value
+#   ^^^^ support.function
+#        ^^^^^ - entity.name.type
+
+try_name(role: text, number: int): Node := fresh_name("try·" + role, number)
+# <- entity.name.function.wax
+#        ^^^^ variable.parameter.wax - entity.name
+#              ^^^^ support.type.wax
+
+refitted(built: Node, original: Node) as Node := { with_facts_of(positioned_like(built, original), original) }
+#        ^^^^^ meta.parameters.wax variable.parameter.wax
+#               ^^^^ meta.parameters.wax support.type.wax
+#                                                                         ^^^^^ - variable.parameter
+
+person = {name: "Alice"}
+#         ^^^^ entity.name.key.wax
+#                                  ^^^^ - entity.name
+
+items(xs: list<Node>, f: (int)->int): [Node]? := xs
+# <- entity.name.function.wax
+
+extended_sum(a: Node, b: Node): Node from runtime
+# <- entity.name.function.wax
+
+Key(name, Op.Colon, value): { if name then Key(name) else item }
+# <- - entity.name.function
+
+enum Shape {
+#    ^^^^^ entity.name.type.wax
+    Empty
+#   ^^^^^ entity.name.constant.enum-case.wax
+    Circle(radius: float)
+#   ^^^^^^ entity.name.constant.enum-case.wax
+#          ^^^^^^ - entity.name.constant
+    // a comment
+#      ^ comment.line.wax - entity.name.constant
+    Add, Sub, If
+#   ^^^ entity.name.constant.enum-case.wax
+#        ^^^ entity.name.constant.enum-case.wax
+#             ^^ entity.name.constant.enum-case.wax
+}
+#<- punctuation.section.block.end.wax
+after = Add
+#       ^^^ - entity.name.constant
+
+enum Pair { At(moment: Moment), Lasting(span: Span) }
+#           ^^ entity.name.constant.enum-case.wax
+#                               ^^^^^^^ entity.name.constant.enum-case.wax
+#                                                   ^ punctuation.section.block.end.wax
+
+difference = x-1 - a-b
+#            ^ - entity.name.key
+#             ^ keyword.operator.arithmetic.wax
+#                   ^ keyword.operator.arithmetic.wax
+#                    ^ - entity.name.key
+
+// paths without quotes are strings: ./ ../ ~/ / ^/ •/ @/ ://, not division
+img = load ./evening.bmp
+#          ^^^^^^^^^^^^^ string.unquoted.path.wax
+cat ~/notes.txt ../up/a.wav /etc/hosts
+#   ^^^^^^^^^^^ string.unquoted.path.wax
+#               ^^^^^^^^^^^ string.unquoted.path.wax
+#                           ^^^^^^^^^^ string.unquoted.path.wax
+ls ~/
+#  ^^ string.unquoted.path.wax
+x = f(./a, ^/b, •/c, @/d, ://e)
+#     ^^^ string.unquoted.path.wax
+#          ^^^ string.unquoted.path.wax
+#               ^^^ string.unquoted.path.wax
+#                    ^^^ string.unquoted.path.wax
+#                         ^^^^ string.unquoted.path.wax
+half = a / b + xs./2 + c/d + xs ./ 2
+#      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ - string

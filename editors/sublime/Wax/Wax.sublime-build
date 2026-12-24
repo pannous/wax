@@ -1,0 +1,8 @@
+{
+	// wax says a failure as "<file>:<line>:<column> <message>"
+	"cmd": ["wax", "$file_name"],
+	"working_dir": "$file_path",
+	"path": "$HOME/bin:$HOME/dev/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin",
+	"selector": "source.wax",
+	"file_regex": "^([^\\s:]+\\.wax):(\\d+):(\\d+):? (.*)$"
+}

@@ -1,0 +1,11 @@
+{
+	// merged into the user's Breakers scheme (Sublime Text 4 combines color schemes of the same name):
+	// wax's soft and contextual keywords in a lighter tone of the keyword color
+	"rules": [
+		{"name": "wax soft keyword", "scope": "keyword.other.soft.wax", "foreground": "hsl(300, 40%, 52%)"},
+		// `:` `,` `.` between every pair of words: quiet grey instead of a row of bright spikes
+		{"name": "wax separators", "scope": "source.wax punctuation.separator, source.wax punctuation.accessor", "foreground": "hsl(0, 0%, 52%)"},
+		// todo and fixme in comments stand out of the grey
+		{"name": "wax todo", "scope": "keyword.other.todo.wax", "foreground": "hsl(28, 100%, 42%)", "font_style": "bold"}
+	]
+}
