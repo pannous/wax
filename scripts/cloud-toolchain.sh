@@ -39,7 +39,12 @@ PYTHON_PATH_FILE=wax-toolchain.pth
 
 usage() { sed -n '2,8s/^# \{0,1\}//p' "$0"; }
 fail() { echo "cloud-toolchain: $*" >&2; exit 1; }
-fetched() { curl -fsSL --retry 3 "$1" -o "$2" || fail "the download of $1 failed"; }
+# fetched <address of a release's asset> <file>: by gh where it is signed in, which reads a private repository's too
+fetched() {
+	local asset=${1##*/} release=${1%/*}
+	if gh auth status >/dev/null 2>&1; then gh release download "${release##*/}" --repo "$REPOSITORY" --pattern "$asset" --output "$2" --clobber
+	else curl -fsSL --retry 3 "$1" -o "$2"; fi || fail "the download of $1 failed"
+}
 
 # missing <package:command>…: the packages whose command is not there (a path is checked as a file: `time` is a keyword)
 missing() {

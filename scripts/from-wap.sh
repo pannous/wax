@@ -11,6 +11,7 @@ WAX_ONLY=(
 	scripts/from-wap.sh
 	notes/from-wap.md                    # what still stands under the old name, and why
 	wax-seed.lock                        # Wax's own seed
+	.github/workflows/suite.yml          # the full suite in the cloud
 	wax/certificates/allowed_signers     # the key Wax's certificates are signed with
 	web/playground/candle.svg            # the icon, and the pictures drawn from it
 	web/playground/apple-touch-icon.png
@@ -126,6 +127,12 @@ perl -CS -Mutf8 -MFile::Find -e '
 			[q{NATIVE = os.path.expanduser("~/dev/bin/wap")}, q{NATIVE = shutil.which("wap") or "wap"}],
 			[q{os.path.expanduser("~/dev/bin/wap-seed/program-*.cwasm")}, q{os.path.join(os.path.dirname(os.path.realpath(NATIVE)), "wap-seed/program-*.cwasm")}],
 		],
+		# the releases of a private repository are read with the token gh has
+		"scripts/cloud-toolchain.sh" => [
+			[q{fetched() { curl -fsSL --retry 3 "$1" -o "$2" || fail "the download of $1 failed"; }},
+				qq{# fetched <address of a release\x{27}s asset> <file>: by gh where it is signed in, which reads a private repository\x{27}s too\nfetched() {\n\tlocal asset=\${1##*/} release=\${1%/*}\n\tif gh auth status >/dev/null 2>&1; then gh release download "\${release##*/}" --repo "\$REPOSITORY" --pattern "\$asset" --output "\$2" --clobber\n\telse curl -fsSL --retry 3 "\$1" -o "\$2"; fi || fail "the download of \$1 failed"\n}}],
+		],
+		".github/workflows/cloud-toolchain.yml" => [["sudo bash scripts/cloud-toolchain.sh", "sudo -E bash scripts/cloud-toolchain.sh"]],
 		"samples/graphics/gallery/render.sh" => [
 			["WAP_TREE=\${WAP_TREE:-\$HOME/dev/angles/wap}\ncd \"\$(dirname \"\$0\")\"\n", "cd \"\$(dirname \"\$0\")\"\nWAP_TREE=\$(git rev-parse --show-toplevel)\n"],
 		],

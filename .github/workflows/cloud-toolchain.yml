@@ -184,7 +184,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
     - uses: actions/checkout@v4
-    - run: sudo bash scripts/cloud-toolchain.sh "$PWD"
+    - run: sudo -E bash scripts/cloud-toolchain.sh "$PWD"
     - run: . /etc/profile.d/wax-toolchain.sh && cc -std=gnu23 -x c -c /dev/null -o /dev/null && llvm-dwarfdump --version | grep -F "$LLVM" && bash test/wax/test_hello.sh
     # the archive's own copies answer, not the runner's
     - run: . /etc/profile.d/wax-toolchain.sh && [ "$(command -v wasm-opt)" = "$ROOT/binaryen/bin/wasm-opt" ] && [ "$(command -v rsync)" = "$ROOT/bin/rsync" ] && [ "$(command -v ssh-keygen)" = "$ROOT/bin/ssh-keygen" ] && wasm-opt --version && rsync --version && /usr/bin/time true

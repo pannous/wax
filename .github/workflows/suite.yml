@@ -1,0 +1,89 @@
+# The full suite, by hand: the tree's compiler built once, then every test in one of PARTS shares on a runner of its own,
+# then the outputs of all tests in one file, as test/results.txt holds them, and the sum in the run's page.
+name: suite
+on:
+  workflow_dispatch:
+
+env:
+  # a runner's two cores hold one compile of wax at a time
+  JOB_SLOTS: 1
+  # the archive of the built compiler, and the tests' outputs (test/wax/run.sh)
+  BUILT: built.tar
+  OUTPUTS: data/wax-tests
+  GH_TOKEN: ${{ github.token }}
+
+permissions:
+  contents: read
+
+jobs:
+  compiler:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v4
+    - &toolchain
+      name: the toolchain, the seed and the count of job slots
+      run: |
+        sudo -E bash scripts/cloud-toolchain.sh "$PWD"
+        source scripts/lib/platform.sh
+        mkdir -p "$slot_store/job-slots" && echo "$JOB_SLOTS" >"$slot_store/job-slots/count"
+    - name: the tree's compiler and native wax say hello
+      run: . /etc/profile.d/wax-toolchain.sh && bash test/wax/test_hello.sh
+    - run: tar -cf "$BUILT" "$OUTPUTS"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: compiler
+        path: ${{ env.BUILT }}
+        retention-days: 1
+
+  tests:
+    needs: compiler
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+    - uses: actions/checkout@v4
+    - *toolchain
+    - uses: actions/download-artifact@v4
+      with:
+        name: compiler
+    - name: the part's tests
+      run: |
+        . /etc/profile.d/wax-toolchain.sh
+        tar -xf "$BUILT" && rm "$BUILT"
+        mapfile -t tests < <(ls "$PWD"/test/test_*.wax "$PWD"/test/wax/test_*.wax "$PWD"/test/wax/test_*.sh | awk -v part=${{ matrix.part }} -v parts=${{ strategy.job-total }} 'NR % parts == part')
+        # a red check is the tests' news, read from the outputs: only a run without its summary fails here
+        WARP_WINDOW=0 WARP_SOUND=0 test/wax/run.sh --wait "${tests[@]}" | tee run.txt || true
+        grep -q '^wax tests: ' run.txt
+        { echo '```'; cut -c1-300 run.txt; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: outputs-${{ matrix.part }}
+        path: |
+          ${{ env.OUTPUTS }}/test_*.txt
+          ${{ env.OUTPUTS }}/wax/test_*.txt
+
+  results:
+    needs: tests
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: outputs-*
+        path: outputs
+        merge-multiple: true
+    - name: every test's lines under its name
+      run: |
+        cd outputs
+        for output in test_*.txt wax/test_*.txt; do echo "== ${output%.txt}"; cat "$output"; done >../results.txt
+        count() { grep -c "^$1" ../results.txt || true; }
+        echo "wax tests: $(count ✓) ✓, $(count ✗) ✗, $(count ⊘) ⊘ skipped in $(count '== ') tests" | tee -a ../results.txt "$GITHUB_STEP_SUMMARY"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: results
+        path: results.txt
