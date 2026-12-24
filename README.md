@@ -139,4 +139,4 @@ The compiler has five layers:
 Feedback and issue reports are welcome.  
 
 ## License  
-The compiler is licensed under the [GNU AGPL v3 or later](LICENSE) with [an exception](LICENSE-EXCEPTION.md), so your programs are yours. Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).  
+The compiler is licensed under the [GNU AGPL with exception](LICENSE) so your programs are yours. Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).  
