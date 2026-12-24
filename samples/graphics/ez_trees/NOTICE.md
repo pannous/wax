@@ -24,7 +24,7 @@ Pine Medium and Aspen Medium keep that preset's seed and skeleton and use more, 
 published preset (pine 64 cards at size 2.4, aspen 40 at size 3.6), because the published cards read as a  
 thin crown. Oak Medium and Ash Medium are unchanged. Each species also has a `*_coarse.eztree` (leaf stride 3)  
 so the forest can draw more of the near row inside the triangle budget. `*_far.eztree` is the same skeleton  
-one card in eight (single-sided), which is the stride the million-tree view instances. The coarse and far files are geometry only. `samples/graphics/tree_study.warp` draws the full medium meshes.  
+one card in eight (single-sided), which is the stride the million-tree view instances. The coarse and far files are geometry only. `samples/graphics/tree_study.wax` draws the full medium meshes.  
 `ash.rgba` and `grove.rgba` are raw RGBA atlases, top scanline  
 first, built by scripts/ez_tree/atlas.py from the textures below. The ash atlas is 1280×1024: the ash leaf at  
 (0, 0) in its own 1024×1024, Bark001 colour at (1024, 0) and its normal at (1024, 512), each 256×512. The grove  

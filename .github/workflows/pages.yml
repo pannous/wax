@@ -64,7 +64,7 @@ jobs:
         source "$GITHUB_WORKSPACE/scripts/lib/wax-host.sh" && wasmtime_wax_written "$native/wax"
         echo "$native" >>"$GITHUB_PATH"
     - name: The samples' tree meshes and textures, which their repository ignores
-      run: curl -fsSL https://github.com/pannous/warp/releases/download/assets/samples_graphics_ez_trees.tar.gz | tar -xz -C samples/graphics/ez_trees
+      run: scripts/sample-assets.sh fetch
     - name: Build the compiler folder and samples.js
       run: web/playground/build.sh
     - name: Collect the site
