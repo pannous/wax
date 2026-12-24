@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # What circle do a sphere and a plane cut? Its centre is the foot of the sphere's centre on the plane, its radius
 # √(r² - d²) for the centre's distance d from the plane (card pga-visualization, lib/pga_draw.warp)
 use pga

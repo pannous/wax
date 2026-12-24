@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 // Rust crates from warp: build the shims once with
 //   warp build crate lib/crates/regex.warp lib/crates/sha2.warp
 // then run it under warp-host, which finds them in ~/.cache/warp/crates

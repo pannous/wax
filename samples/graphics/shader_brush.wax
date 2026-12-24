@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # DONE On the Mac, I can see beautiful colors. Unfortunately, they are not anchored correctly at the mouse. They're like scaled The mouse position is like scaled by a factor of twenty, but the trace is still very fat  (card mac-mouse: a painting in a window now takes the window's size, not the terminal's)
 
 # a brush drawn by a WGSL fragment shader itself: the pointer is the hole $mouse, the button $mouse_down, and $time

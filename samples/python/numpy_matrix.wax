@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 // numpy from wax (needs python3-numpy): an array, its product with itself, its determinant
 use python numpy
 a: PythonObject = numpy.array([[1, 2], [3, 4]])

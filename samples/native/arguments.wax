@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 @primitive
 # each word of the command line after the program's path, natively: `warp build native arguments.wax; ./arguments a b`
 for i in 1..arg_count() { print arg(i) }

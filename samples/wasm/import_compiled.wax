@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # A module warp compiled is imported like any WebAssembly module, here one compiled by
 #   warp build --module wasm/shapes.wax
 # Texts, lists and instances cross between the two modules as values

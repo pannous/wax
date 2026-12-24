@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Seven objects of NVIDIA's USDCraft-10K (Apache-2.0, samples/physics/usdcraft.NOTICE) dropped onto a floor: a fruit
 # crate, a hex dumbbell, a jewelry box with a drawer and a lid, a drinks can, a toy car and two toy bricks, each at its
 # authored mass and friction. scripts/usdcraft-bodies.py baked their USD collision shapes into the spheres drawn here

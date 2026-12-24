@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Mail merge: a CSV of recipients filled into one combined HTML letter batch, with a short summary table (csv, html, tables)
 use csv
 use html

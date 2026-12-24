@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Shaders that pass fields to each other: paint of named fields and the shader shown runs them in order each frame, each but the last
 # drawing the field of its name, which any of them reads as $name(at). ink keeps the strokes the pointer draws: it reads spread,
 # which comes after it, so it sees last frame's. spread blurs this frame's ink a little, and shown colors it.

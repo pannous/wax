@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Pattern clauses: a function written as several definitions whose parameters are patterns tries them in order
 
 # literals first, the general case last

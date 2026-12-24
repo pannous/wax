@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # A transaction: every write of its block lands, or none does
 use storage
 class Account{owner: text; balance: int}

@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # insertion sort and merge sort over a list of integers in the `:=` style: while loops, sorting in place
 
 insertion_sort(items) := {

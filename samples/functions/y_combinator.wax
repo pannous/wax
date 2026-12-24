@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Recursion: a function calls itself by name. (The Y combinator, recursion without a name, needs a function applied
 # to itself, x(x), a value no type describes: wax types every function, so it names its recursion instead.)
 fact(n: int): int := if n < 2 then 1 else n * fact(n - 1)

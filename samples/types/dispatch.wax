@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # One function, many methods: a definition for a class adds a method, the library's sorted stays for lists
 class Deck{cards: int}
 class Animal{name: text}

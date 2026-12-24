@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 use math
 use wgsl
 # simple-most shader: assign a color to each pixel 

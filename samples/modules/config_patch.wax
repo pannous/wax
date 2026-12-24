@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # A config changed by overrides, shown as a unified diff, and the patch applied to the old text (map, diff)
 use map
 use diff

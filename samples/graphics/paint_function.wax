@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 use wgsl
 # paint(f, width, height) of a function: f(column, row) inks each pixel; on the GPU as a fragment shader where there
 # is one (`paint_on_gpu = no` paints on the CPU). mandelbrot_canvas.wax loops over the pixels itself

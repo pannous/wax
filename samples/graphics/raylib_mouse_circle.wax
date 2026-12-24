@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Raylib FFI Example - Draw persistent trace with mouse
 # Demonstrates using raylib graphics library via FFI with mouse drawing.
 # raylib draws into two buffers in turn, so a picture kept by not clearing flickers between them: each frame clears

@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # A service config in TOML checked against a JSON Schema: every problem named by its JSON Pointer, then the
 # defaults filled in and the result shown as JSON (toml, json, json_tools)
 use toml

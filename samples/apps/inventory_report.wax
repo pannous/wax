@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Warehouse stock from a CSV export: stock value per SKU and per location, then the items at or below their
 # reorder level exported back as CSV for purchasing (csv, tables)
 use csv

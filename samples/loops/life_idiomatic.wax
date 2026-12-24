@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Conway's Game of Life: a glider on an 8x8 grid, 4 generations; checksum = sum of r*10+c over live cells (glider moved by (1,1))
 # written with := definitions, inclusive `to` ranges and flat cell indices instead of (r, c) tuples
 # (samples/loops/life_kotlin_ranges.warp: the same glider with fun and ranges)

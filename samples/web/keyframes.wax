@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # CSS keyframes: a new item pops in through the style sheet's @keyframes, overshooting a little;
 # `leave:` plays it backwards before the item is removed. Run it in the playground and click add and remove.
 items = ["first"]

@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # A synth voice: a resonant lowpass filter, vibrato, tremolo, detuned unison voices and stereo pan.
 
 use sound

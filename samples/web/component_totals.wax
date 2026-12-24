@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Reading a component's state from outside it: `counters`
 # are its instances in page order. `counters#1.count` is the first one's
 # count, `counters.map(c => c.count)` every one's.

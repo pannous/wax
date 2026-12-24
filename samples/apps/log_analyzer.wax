@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # An access-log analyzer: regex pulls the fields, list statistics sum them up, tables print the report (regex, list, tables)
 use regex
 use list

@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Timers: `on every …` runs its block at each period once the program's main is done, natively as in the page
 
 use timers

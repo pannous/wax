@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # floats in half the bytes: a GPU list [f16] holds two-byte floats, which a shader reads and writes as array<f16>
 # after `enable f16` (a GPU that offers f16; f16 reaches only 65504, three decimal digits)
 use shaders

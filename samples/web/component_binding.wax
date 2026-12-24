@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # A bound field inside a component: each Greeter keeps its own name, so typing into one
 # changes only its greeting. Run it in the playground, or `warp samples/web/component_binding.warp` for its HTML.
 Greeter(start) as html := {

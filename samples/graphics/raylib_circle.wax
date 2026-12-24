@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Raylib FFI: a window with a circle and colorful shapes for five seconds
 # `import raylib` offers all of raylib's functions and colors. A window shows what is drawn only while its frames are
 # drawn: on the Mac a window whose program sleeps or waits never appears, so the frame is drawn again until the time is

@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # How far is a point from a line? The plane through the point square to the line (inner) meets the line in the foot;
 # the distance is from the point to the foot (card pga-visualization, lib/pga_draw.warp)
 use pga

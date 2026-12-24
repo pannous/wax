@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Music by beats: note names with sharps and flats in any octave, durations in beats and bars at a tempo.
 
 use sound

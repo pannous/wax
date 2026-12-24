@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # a million floats doubled on the GPU: `@gpu` compiles the lambda to a compute kernel over every item at once (in f32),
 # no shader text, no explicit GPU call; without a GPU adapter the same line runs on the CPU
 n = 1000000

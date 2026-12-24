@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # host: native: a browser runs no shell commands (os.exec)
 # The cron table, read only: `warp samples/system/crontab.warp` shows it in a window (its value is an html page).
 # A job is its schedule (five fields, or one like @reboot) and the command after it; comments and settings (PATH=…) are no jobs.

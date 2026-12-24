@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # A forest of SIDE * SIDE trees, 10,000 to begin with; SIDE = 1000 is the full million on a 4 km square.
 # The opening value is [total, candidate, submitted, scenery] for the camera below.
 # Drag the pointer to look. W A S D and the arrows walk.

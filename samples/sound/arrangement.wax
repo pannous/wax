@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # An arrangement on the beat clock: `at` places a part at its time, counted from the first sound; the parts overlap.
 
 use sound

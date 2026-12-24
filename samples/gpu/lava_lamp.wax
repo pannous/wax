@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # A lava lamp: seven blobs of wax rise and sink, melting into each other where they meet.
 # Press to add a blob under the pointer; the wheel adds wax or takes it away.
 # A WGSL fragment shader: paint colors every pixel on the GPU, frame after frame; $time, $mouse, $mouse_down,

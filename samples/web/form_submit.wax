@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # A form handled on the page: `on submit` gets the form's named fields as event.fields,
 # a number field's value as a number. Run it in the playground, or `warp samples/web/form_submit.warp` for its HTML.
 guests = []

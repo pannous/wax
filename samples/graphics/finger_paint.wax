@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # DONE native, NOT DONE, still TODO: This is abysmally slow in browser
 # We had the same problem in Rust where we spent excessive amounts to tune this. Hopefully we can learn from there without bloating anything too much We already have ./samples/graphics/shader_brush.warp Which kind of works (card finger-paint-slow)
 

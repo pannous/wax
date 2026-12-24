@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Where is a point's mirror image in a plane? The plane's sandwich m·p·m̃, m.reflect(p), reflects it; the segment
 # between the two is square to the mirror and halved by it (card pga-visualization, lib/pga_draw.warp)
 use pga

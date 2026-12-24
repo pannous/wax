@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # The page's elements by id: an id of the program's markup is a name, `who` the element and `$who`
 # its value, what was typed into it; `document` and `window` are the page's own. Run it in the playground.
 # check: type "name" "Ann", click "Greet" → Hello Ann

@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Projective geometric algebra drawn (card pga-visualization, lib/pga_draw.warp): two planes, a line, a sphere and
 # where they meet. The ground and a slope meet in a line; the line meets the ground in a point; the ground cuts the
 # sphere in a circle; the line pierces the sphere in two points. The camera orbits; drag the mouse to turn it yourself.

@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # A red sea bream swimming. The mesh, the pose and the ray test live in samples/gpu/fish_mesh.warp (notes/fish.md).
 # samples/gpu/madai.fish is the Fish Kit's low mesh with a colour baked on each vertex. There is no vertex
 # stage, so this frame poses the mesh once and the shader ray-tests those triangles. Part ids are the kit's:

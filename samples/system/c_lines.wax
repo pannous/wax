@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # lib/c.warp's sorted C surface (`use c`), plus a function it has no line of declared in the program:
 # `name(parameter: type…): result from 'library'`, the C function's own shape.
 # Process ids as run-stable facts, not raw ids that differ per run and host.

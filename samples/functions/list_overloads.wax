@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Overloads by the item type of a list: play(notes) and play(files) are different variants
 class note{pitch: int}
 class file{name: text}

@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Transitions are CSS: a removed item fades out towards its starting style, then the items after
 # it glide up into its space instead of jumping; keyed items that change places glide too.
 # Run it in the playground and click rotate or remove.

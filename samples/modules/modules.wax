@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Modules in warp: `use` brings in the definitions of a module, each module once
 
 # a standard module written in warp

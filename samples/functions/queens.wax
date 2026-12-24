@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # N-Queens: count placements of n mutually non-attacking queens (backtracking)
 def is_safe(queens, row, col) {
 	for r in 0..row {

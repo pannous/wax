@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # The Julia set z → z² + c until |z| > 2, colored by the escape count through a cosine palette;
 # c (real and imaginary parts) and zoom are sliders (card slider-ui). The playground shows the
 # controls and reruns with the new value; natively the start values paint the window, headless one frame.

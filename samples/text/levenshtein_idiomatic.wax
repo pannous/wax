@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Levenshtein edit distance via dynamic programming (two-row variant), 1-based `#` indexing
 levenshtein(a, b) := {
 	s = a

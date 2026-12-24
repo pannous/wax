@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # a Winamp-style visualizer: a tune plays while bars show how loud each frequency band sounds at
 # that moment, painted frame after frame with falling peaks (natively a window, in the playground the canvas)
 use sound

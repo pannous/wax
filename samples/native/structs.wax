@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 @primitive
 use primitive
 # a struct in a primitive file is a fixed (auto-padded!) layout in linear memory,

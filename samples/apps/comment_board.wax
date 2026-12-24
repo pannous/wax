@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # User comments rendered safely into an HTML page: markup in the text is escaped, entities typed by users decode
 # once, and the page round-trips (html)
 use html

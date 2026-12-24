@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Factorial - recursive
 factorial(n: int): int := if n <= 1 then 1 else n * factorial(n - 1)
 

@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # a raylib window animated for two seconds, frame by frame, paced by sleep with a unit
 # Only the raylib functions it names are imported, one by one; `use units` gives `16ms`
 use raylib

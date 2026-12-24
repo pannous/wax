@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # A siren's wave drawn as a graph over its first π seconds, then played (lib/draw.warp plot(f, from, to))
 use sound
 use draw
