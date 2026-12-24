@@ -36,7 +36,7 @@ wax_library_laws() { (cd "$1" && grep -rlE "$WAX_LAW_LINE" "$WAX_LIBRARY" --incl
 # the compiler built (wax_compiler_key)
 WAX_BUILD_INPUTS=(-name '*.wax' -o -name '*.warp' -o -name '*.c' -o -name '*.h' -o -name '*.sh' -o -name '*.awk')
 WAX_KEY_DIGITS=16
-WAX_BUILD_HELPERS=(test/wax/compile.sh test/native/checks.sh scripts/lib/wax-beside.sh scripts/lib/wax-host.sh scripts/lib/platform.sh scripts/lib/slots.sh scripts/job-slot.sh scripts/guarded.sh wax/certificates/sources)
+WAX_BUILD_HELPERS=(test/wax/compile.sh test/native/checks.sh scripts/lib/wax-beside.sh scripts/lib/wax-host.sh scripts/lib/platform.sh scripts/lib/slots.sh scripts/job-slot.sh scripts/guarded.sh wax/certificates/{sources,allowed_signers})
 # the library module `wax verify`'s trials use (prove/laws.wax TRIALS_USE), which the proofs read with the files stating
 # laws; a red check of one that test/reds.txt does not know refuses the seed, any other library red is a check line only
 WAX_LIBRARY_TRIALS=laws.wax
