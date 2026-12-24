@@ -1,0 +1,10 @@
+# Joining two chains of beads: the length is the sum of the two lengths, whatever is on them.
+enum Chain { empty, bead(color: int, rest: Chain) }
+
+length(chain: Chain): nat := match chain { empty => 0; bead(color, rest) => length(rest) + 1 }
+joined(a: Chain, b: Chain): Chain := match a { empty => b; bead(color, rest) => Chain.bead(color, joined(rest, b)) }
+
+law nothing_added(chain: Chain): joined(chain, Chain.empty) == chain
+law lengths_add(a: Chain, b: Chain): length(joined(a, b)) == length(a) + length(b)
+
+length(joined(Chain.bead(1, Chain.empty), Chain.bead(2, Chain.empty)))

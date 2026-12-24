@@ -1,0 +1,9 @@
+# A tree always has one leaf more than it has branches.
+enum Tree { leaf, branch(left: Tree, right: Tree) }
+
+leaves(tree: Tree): nat := match tree { leaf => 1; branch(left, right) => leaves(left) + leaves(right) }
+branches(tree: Tree): nat := match tree { leaf => 0; branch(left, right) => branches(left) + branches(right) + 1 }
+
+law one_more_leaf(tree: Tree): leaves(tree) == branches(tree) + 1
+
+leaves(Tree.branch(Tree.branch(Tree.leaf, Tree.leaf), Tree.leaf))

@@ -1,0 +1,6 @@
+# Facts about larger and smaller, for all whole numbers. A parameter such as `h: a <= b` is something taken as given.
+theorem widened(a: int, b: int, h: a <= b): a <= b + 1 := by arithmetic
+theorem in_a_row(a: int, b: int, c: int, ab: a < b, bc: b < c): a + 1 < c := by arithmetic
+theorem between(x: int, low: 0 < x, high: x < 2): x == 1 := by arithmetic
+
+[3 <= 4, 3 <= 4 + 1]

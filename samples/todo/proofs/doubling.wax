@@ -1,0 +1,6 @@
+# Two ways to double a number, counting up by twos and adding it to itself, agree for every number.
+double(n: nat): nat := match n { zero => 0; successor(k) => double(k) + 2 }
+
+law double(n) == n + n
+
+double(21)

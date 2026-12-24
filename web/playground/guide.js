@@ -41,7 +41,10 @@ function inline(text) {
 }
 
 // `welcome, "element events"` → ["welcome", "element events"]
-const exampleNames = list => list.split(", ").map(name => name.trim().replace(/^"|"$/g, "")).filter(Boolean);
+const exampleNames = list => list.split(", ").map(name => name.trim().replace(/^"|"$/g, "")).filter(Boolean).flatMap(samplesNamed);
+
+// `proofs/` → every sample of samples/proofs/, so a new file there shows by itself; any other name is itself
+const samplesNamed = name => name.endsWith("/") ? Object.keys(SAMPLE_FILES).filter(sample => SAMPLE_FILES[sample].startsWith(`samples/${name}`)) : [name];
 
 function exampleLinks(line, chapter) {
 	// a sample the page does not have (native only, or in samples/todo) gets no link

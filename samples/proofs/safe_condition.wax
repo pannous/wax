@@ -1,0 +1,8 @@
+# A type may carry a condition, and a law about it may rely on it.
+type natural = int where it >= 0
+
+law never_negative(a: natural): a >= 0
+law next_is_positive(a: natural): a + 1 > 0
+
+number: natural = 7
+number + 1

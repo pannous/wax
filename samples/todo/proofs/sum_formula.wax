@@ -1,0 +1,6 @@
+# Young Gauss's sum: 1 + 2 + … + n is n * (n + 1) / 2, for every n, not only the hundred he was given.
+sum_to(n: nat): nat := match n { zero => 0; successor(k) => sum_to(k) + k + 1 }
+
+law gauss(n: nat): 2 * sum_to(n) == n * (n + 1)
+
+sum_to(100)

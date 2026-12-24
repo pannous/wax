@@ -1,0 +1,8 @@
+# A tree mirrored twice is the tree itself, whatever its size and shape.
+enum Tree { leaf, branch(left: Tree, right: Tree) }
+
+mirror(tree: Tree): Tree := match tree { leaf => Tree.leaf; branch(left, right) => Tree.branch(mirror(right), mirror(left)) }
+
+law mirrored_twice(tree: Tree): mirror(mirror(tree)) == tree
+
+mirror(Tree.branch(Tree.branch(Tree.leaf, Tree.leaf), Tree.leaf))

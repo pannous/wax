@@ -1,0 +1,4 @@
+# The proof of "p implies q" is a function: given a proof of p, it gives a proof of q.
+theorem itself(p: Prop): p implies p := h => h
+theorem applied(p: Prop, q: Prop, rule: p implies q, a: p): q := rule(a)
+theorem chained(p: Prop, q: Prop, r: Prop, first: p implies q, second: q implies r): p implies r := a => second(first(a))

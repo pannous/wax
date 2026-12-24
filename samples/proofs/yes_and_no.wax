@@ -1,0 +1,6 @@
+# Laws of yes and no: there are only two values, so wax proves them by trying both.
+law twice_not(a: bool): (not not a) == a
+law de_morgan(a: bool, b: bool): (not (a and b)) == (not a or not b)
+law either_way(a: bool): a or not a
+
+not (yes and no)

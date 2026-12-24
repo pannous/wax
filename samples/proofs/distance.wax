@@ -1,0 +1,6 @@
+# Facts about the size of a number, proved by looking at both cases, below zero and not.
+law never_negative(x: int): 0 <= abs(x)
+law same_for_minus(x: int): abs(-x) == abs(x)
+law at_least_x(x: int): x <= abs(x)
+
+abs(-12)

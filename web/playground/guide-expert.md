@@ -270,7 +270,8 @@ Programs compile to WebAssembly GC; Rust and C code is called alike.
 
 ## Laws  
 
-`law` states a property that is proved with Lean when it is installed.  
+`law` states a property for all values, `theorem` one with its proof; `wax verify <file>` proves or refuses them, a run  
+skips them.  
 
 ```wax => 9
 square(x) := x * x; law square(-x) == square(x); square(3)

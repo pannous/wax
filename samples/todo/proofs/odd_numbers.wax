@@ -1,0 +1,6 @@
+# The first n odd numbers add up to n squared: 1 + 3 + 5 == 3 * 3.
+sum_of_odds(n: nat): nat := match n { zero => 0; successor(k) => sum_of_odds(k) + 2 * k + 1 }
+
+law square_of_odds(n: nat): sum_of_odds(n) == n * n
+
+sum_of_odds(12)

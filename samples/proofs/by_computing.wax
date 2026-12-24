@@ -1,0 +1,8 @@
+# A theorem is a statement with its proof after := . When both sides come to the same value, `refl` (equal to itself)
+# is the whole proof. `wax verify by_computing.wax` checks it.
+double(n: int): int := n * 2
+
+theorem four: 2 + 2 == 4 := refl
+theorem double_three: double(3) == 6 := refl
+
+double(3)

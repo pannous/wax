@@ -1,0 +1,9 @@
+# Proof by cases: a hand is one of three, so wax looks at each. Three steps bring every hand back to itself.
+enum Hand { rock, paper, scissors }
+
+beaten_by(hand: Hand): Hand := match hand { rock => Hand.paper; paper => Hand.scissors; scissors => Hand.rock }
+
+law around(hand: Hand): beaten_by(beaten_by(beaten_by(hand))) == hand
+law no_draw(hand: Hand): beaten_by(hand) != hand
+
+beaten_by(Hand.rock)

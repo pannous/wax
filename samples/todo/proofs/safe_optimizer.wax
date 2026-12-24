@@ -1,0 +1,13 @@
+# A tiny compiler with a proof: it simplifies a formula, and the result never changes.
+enum Formula { number(value: nat), plus(a: Formula, b: Formula) }
+
+value_of(f: Formula): nat := match f { number(value) => value; plus(a, b) => value_of(a) + value_of(b) }
+
+# `x + 0` becomes `x`, everywhere in the formula
+added(a: Formula, b: Formula): Formula := match b { number(n) => (match n { zero => a; successor(k) => Formula.plus(a, b) }); plus(c, d) => Formula.plus(a, b) }
+simplified(f: Formula): Formula := match f { number(n) => f; plus(a, b) => added(simplified(a), simplified(b)) }
+
+law added_right(a: Formula, b: Formula): value_of(added(a, b)) == value_of(a) + value_of(b)
+law same_value(f: Formula): value_of(simplified(f)) == value_of(f)
+
+value_of(simplified(Formula.plus(Formula.number(5), Formula.number(0))))

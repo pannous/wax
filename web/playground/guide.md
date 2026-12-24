@@ -1097,17 +1097,12 @@ Bigger programs that put the chapters together: a neural net, a ray tracer, a ga
 
 Examples: "kitchen sink"; samples: neural_net, raytracer, snake, test  
 
-# Under the hood  
-
-## WebAssembly  
-
-wax turns wax into WebAssembly, which runs in every browser. Code from Rust or C can be called alike.  
-
-Examples: ; samples: wasm_interop, import_compiled, component_reflection  
+# Proofs  
 
 ## Laws  
 
-A law is a rule that must always hold. wax checks it for you (only if [Lean](https://github.com/leanprover/lean4) is installed.)  
+A law is a rule that must always hold, written beside the function it is about. `law square(-x) == square(x)` speaks  
+about every x, not only the ones you try.  
 
 ```wax => 9
 square(x) := x * x
@@ -1115,10 +1110,33 @@ law square(-x) == square(x)
 square(3)
 ```
 
-This way, you can prove that your program always does the correct thing.  
+A run does not check laws, so they cost nothing. On your computer `wax verify square.wax` does: it looks for a proof,  
+and answers Proved, or FAILED with a value that breaks the law.  
 
-Examples: "kitchen sink"; samples: laws, kitchensink, basic_laws, project_laws  
+Examples: ; samples: laws/  
 
+## Theorems  
+
+A theorem is a statement with its proof after `:=`. `refl` is a proof by computing: both sides come to  
+the same. Others go by arithmetic, or in steps as on paper, each `by` the law it follows from.  
+
+```wax => 42
+double(n: int): int := n * 2
+theorem double_three: double(3) == 6 := refl
+double(21)
+```
+
+Load a proof, change it, and check it on your computer: `wax verify <file>` refuses a proof that does not hold.  
+
+Examples: ; samples: proofs/  
+
+# Under the hood  
+
+## WebAssembly  
+
+wax turns wax into WebAssembly, which runs in every browser. Code from Rust or C can be called alike.  
+
+Examples: ; samples: wasm_interop, import_compiled, component_reflection  
 
 ## Wax reads itself  
 

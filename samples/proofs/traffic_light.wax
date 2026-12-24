@@ -1,0 +1,10 @@
+# A traffic light that can never go from green straight to red: wax checks every state.
+enum Light { red, green, yellow }
+
+next(light: Light): Light := match light { red => Light.green; green => Light.yellow; yellow => Light.red }
+
+law round(light: Light): next(next(next(light))) == light
+law always_changes(light: Light): next(light) != light
+law warned_first: next(Light.green) == Light.yellow
+
+next(Light.green)

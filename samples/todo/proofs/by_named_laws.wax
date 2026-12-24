@@ -1,0 +1,8 @@
+# A proof can name the laws it follows from; wax puts them together itself.
+law add_zero(a: int): a + 0 == a
+law add_commutes(a: int, b: int): a + b == b + a
+
+theorem again(a: int): a + 0 + 0 == a := by add_zero
+theorem swap(a: int, b: int): a + b + 0 == b + a := by add_zero, add_commutes
+
+3 + 4 + 0

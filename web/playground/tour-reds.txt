@@ -7,7 +7,6 @@ Firefox: (a program reads the clipboard)
 Firefox: (members listed after a dot)
 Firefox: kitchen sink
 # these samples fail natively with the same message
-Any: samples/helpers
 Any: samples/kitchensink
 # the runner's software GPU offers no f16
 Chrome: samples/gpu_f16

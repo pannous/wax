@@ -1,6 +1,7 @@
 # The little laws √2_irrational.wax cites, one for each kind of step. Each is an axiom until wax's provers prove it;
 # its comment says the fact. Each is shaped as its step reads, so `by` finds every value it needs in the step itself
 # and in the facts above it.
+# host: none: the laws √2_irrational.wax uses, no program of its own
 use logic
 
 # d divides n: n is d times some whole number

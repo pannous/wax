@@ -1,0 +1,10 @@
+# A proof written as on paper: a line for each step, each `by` the law it follows from.
+law add_zero(a: int): a + 0 == a
+law add_commutes(a: int, b: int): a + b == b + a
+
+theorem swap_steps(a: int, b: int): a + b + 0 == b + a :=
+	a + b + 0 == a + b by add_zero
+	a + b == b + a by add_commutes
+	a + b + 0 == b + a by equal_transitive
+
+3 + 4 + 0

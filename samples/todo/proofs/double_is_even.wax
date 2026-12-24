@@ -1,0 +1,12 @@
+# Proof by induction: a proof about every number is a function that calls itself, just as `double` does.
+enum nat { zero, successor(n: nat) }
+
+# zero is even, and so is the second number after an even one: nothing else is
+enum Even: nat -> Prop { zero: Even(nat.zero), step(e: Even(n)): Even(nat.successor(nat.successor(n))) }
+
+double(n: nat): nat := match n { zero => nat.zero; successor(k) => nat.successor(nat.successor(double(k))) }
+
+# for zero the proof is `Even.zero`; for the number after k it is one step more than the proof for k
+law double_even(n: nat): Even(double(n)) := match n { zero => Even.zero; successor(k) => Even.step(double_even(k)) }
+
+double(nat.successor(nat.zero))
