@@ -577,7 +577,7 @@ function_named(n: Node, x: Entering) as Term? := {
    One read in its own body as it enters is its promise, which its recursion takes away (prove/bodies.wax body_defined) */
 callee_constant(typed: TypedFunction, x: Entering) as Term? := {
 	name = instance_key(typed)
-	if not x.typing and (x.whose == ø or (x.whose!)() != name) { return instance_entered(typed, x.by_key, x.s) }
+	if not x.typing and not is_own(name, x) { return instance_entered(typed, x.by_key, x.s) }
 	if not typed.define is Define { return ø }
 	if named_id(TYPES.environment, name) == ø {
 		signature = kernel_signature(typed, x.by_key, x.s) ?? return ø
@@ -592,7 +592,7 @@ held_term(n: Node, x: Entering, resumed: (Term) -> Term = (written: Term) => wri
 	written = resumed(term_written(n) ?? return ø)
 	bound = bound_in(written, x)
 	term = renamed(written, x.entered, x.variables)
-	if bound and (x.typing or callees_kept(term, x)) then headed_read(term, n, x) else ø
+	if bound and (x.typing or callees_kept(term, x, own => is_own(own, x))) then headed_read(term, n, x) else ø
 }
 # whether each local a term reads is bound in Γ
 bound_in(term: Term, x: Entering) as bool := free_variables(term).all(id => {
@@ -605,7 +605,9 @@ bound_in(term: Term, x: Entering) as bool := free_variables(term).all(id => {
 /* each function a term names that the kernel holds only as typing's promise, entered, each one even past one that is
    not, so a body calling itself still computes by the others; no for one not entered yet, the function itself while its own body is read: a definition through its own promise
    would make a recursion that may not end a value; a function value's type word is no callee, opaque till its function fills it */
-callees_kept(term: Term, x: Entering) as bool := constants_in(term).filter(callee => function_value_key(callee) == ø).map(constant_name).filter(name => not name.starts_with(GLOBAL_NAME) and promise_of(TYPES.environment, name) != ø).map(name => instance_entered(x.by_key.get(name) ?? one_typed([name], x) ?? return no, x.by_key, x.s) != ø).all(kept => kept)
+callees_kept(term: Term, x: Entering, but: (text) -> bool = name => no) as bool := constants_in(term).filter(callee => function_value_key(callee) == ø).map(constant_name).filter(name => not name.starts_with(GLOBAL_NAME) and not but(name) and promise_of(TYPES.environment, name) != ø).map(name => instance_entered(x.by_key.get(name) ?? one_typed([name], x) ?? return no, x.by_key, x.s) != ø).all(kept => kept)
+# whether this names the function whose body is read, which stands there as its promise till its recursion is compiled
+is_own(name: text, x: Entering) as bool := x.whose != ø and (x.whose!)() == name
 # whether a term typing wrote in a function's Define, its close's or a part's of its body, names the function itself
 calls_itself(typed: TypedFunction) as bool := nodes_in(typed.define).map(term_written).compact.any(written => names_constant(written, instance_key(typed)))
 # whether a term names the constant of this name
@@ -679,7 +681,7 @@ value_closed(typed: TypedFunction, body: Node, given: Term, wanted: Term, x: Ent
 	narrowed = typed.result != ø and subset_condition(typed.result) != ø
 	fitted = if narrowed then fitted_to(term_of(settled_node(value) ?? value, x) ?? return ø, wanted, x) else fitted_into(term_of(value, x) ?? return ø, given, wanted, x)
 	term = lambdas(typed.locals, fitted ?? return ø)
-	if free_variables(term) is empty and (narrowed or callees_kept(term, x)) then term else ø
+	if free_variables(term) is empty and callees_kept(term, x) then term else ø
 }
 # a local still waiting: at the kernel's entry, or for its function's close or the late unknowns
 waits_on(id: int, s: TypingState) as bool := s.at_entry.has(id) or pending_open(id, s)
