@@ -1,5 +1,5 @@
 #!/usr/bin/env wax
-# expected failure: deliberate parse errors, the errors warp reports
+# expected failure: this bracket closes no open bracket
 {
   "errors can be disabled by setting:": "bool throwing=true;// otherwise fallover beautiful-soup style generous parsing",
   dasf }{SFd][sdaf][]{}{sdfa][fds]a[]as[f][asdf][dasf][fsda][fsda][}{}{]asd[f][asdf][asdf][]}]
