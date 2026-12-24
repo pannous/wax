@@ -89,7 +89,7 @@ cases_proved(goal: Goal, value: Term, type: Term, recursor: Declaration, recursi
 valued(el: Elaboration, hole: Term, value: Term, type: Term) as bool := unified(el, type_of(el.c, hole), type) and unified(el, hole, value)
 /* This proves a case's premise under its fields and hypotheses, with a proof that is a function of them, the facts its
    hypotheses hold known too. A case of a type that holds no value of itself, the int in a nat, the count in an int, is
-   taken on along its own fields as deep as it was. */
+   taken on along its own fields as deep as it was where the goal calls a recursion. */
 case_proved(goal: Goal, premise: Term, recursive: bool) as bool := {
 	el = goal.el
 	case = goal_of(el, filled(el, type_of(el.c, premise)), goal.named)
@@ -97,9 +97,14 @@ case_proved(goal: Goal, premise: Term, recursive: bool) as bool := {
 	held = binders.flat_map(binder => facts_held(el, binder)).filter(fact => variable_id(fact) == 0)
 	known = held.map(fact => scoped(el, GIVEN_FACT, type_of(el.c, fact)))
 	at_depth = (depth: int) => Goal(el, goal.parameters + case.parameters + known, case.statement, goal.named, depth)
-	proof = (if recursive then ø else along_any(at_depth(goal.depth), binders)) ?? first_proof(at_depth(goal.depth + 1), case_provers(at_depth(goal.depth + 1))) ?? return no
+	proof = (if recursive or not calls_recursion(el.c.environment, case.statement) then ø else along_any(at_depth(goal.depth), binders)) ?? first_proof(at_depth(goal.depth + 1), case_provers(at_depth(goal.depth + 1))) ?? return no
 	unified(el, premise, closed_filled(el, apply_all(closed_filled(el, proof, known, yes), held), binders, yes))
 }
+# whether a statement calls a function a course defines, a recursion
+calls_recursion(e: Environment, statement: Term) as bool := constants_in(statement).any(called => match (declared_at(e, constant_id(called)) ?? return no).kind {
+	Defined(value) => constants_in(value).any(part => constant_id(part) in e.courses)
+	_ => no
+})
 /* the facts a fact holds: a pair's both parts, the one value of the unit type none, and what a premise that computes
    gives, `natural(j) >= 0` of the goal at a nat below */
 facts_held(el: Elaboration, fact: Term) as list<Term> := {
