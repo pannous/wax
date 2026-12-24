@@ -87,6 +87,7 @@ entry_resumed(term: Term, x: Entering) as Term := {
 		allowed = x.entered + p.over
 		gamma = if asks_proof(p.node) then scoped_gamma(p.gamma, allowed) else p.gamma
 		read = try answered_read(p.node, proving_reading(gamma, x.by_key), x.s) catch (e: text) { x.s.resumed[id] = error(e.message); ø }
+		if read != ø { eprint "DBG resumed at entry ${id} free ${free_variables(read!)} entered ${gamma.entered.map(variable_id)} variables ${gamma.variables.map(variable_id)} over ${p.over.map(variable_id)} waiting ${free_variables(read!).filter(i => x.s.at_entry.has(i))} filled ${free_variables(entry_resumed(read!, x))}" }
 		if read != ø { x.s.resumed[id] = pending_filled(p, entry_resumed(read!, x)) }
 	}
 	for id in free_variables(opened) { kept_refusal_raised(x.s.resumed.get(id), x) }

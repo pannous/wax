@@ -22,9 +22,10 @@ use prove.recursion
 
 /* a `match` with every arm's result of its type: on a defined enum, a minor premise for each case of its recursor, on
    whole numbers a chain of choices. Its motive is the match's type, over the subject where that names it: a proof
-   `match n { … }` of Even(double(n)) proves Even(double(zero)) in the zero arm */
-match_term(n: Node, subject: Node, arms: list, x: Entering) as Term? := {
-	type = kernel_value(n, x) ?? return ø
+   `match n { … }` of Even(double(n)) proves Even(double(zero)) in the zero arm; one whose value is put into another
+   type, a body's into its result, puts each arm's into it (wanted) */
+match_term(n: Node, subject: Node, arms: list, x: Entering, wanted: Term? = ø) as Term? := {
+	type = wanted ?? kernel_value(n, x) ?? return ø
 	# a subject of a subtype is matched as its parent's value
 	domain = letters_under(erased(value_type(subject)) ?? return ø, x)
 	/* arms of other types need a motive over the subject, which only a name can be; an arm that jumps, the

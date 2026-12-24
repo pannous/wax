@@ -29,6 +29,7 @@ use core.analyze.variables
 use prove.bodies
 use prove.recursion
 use prove.loops
+use prove.matches
 
 # These binders name the join, the rounds left and the walk after a round; no program writes them.
 JOIN_BINDER := "·join"
@@ -64,6 +65,7 @@ body_term(body: Node, x: Entering, result: Term, meets: list<Obligation> = []) a
 # the value a path ends with: a block's statements read in order, `return { held = a ?? return 0; twice(held) }` too
 ended_with(value: Node, x: Entering, flow: Flow) as Term? := match unwrapped(value) {
 	Block(statements) => block_term(statements, x, flow, ø)
+	Case(subject, arms) => (if not x.typing and { eprint "DBG case returns ${flow.returns} subject ${term_of(subject, x) != ø}"; no } then ø else if flow.returns then match_term(value, subject, arms, x, flow.result) else ø) ?? valued(value, x, flow)
 	_ => valued(value, x, flow)
 }
 /* A block's statements are read in order, each under the bindings left by the preceding statements. The block calls

@@ -29,19 +29,14 @@ GUARD_DEPTH := 4
 # A choice's condition may compute this many more steps; one on a large number gives up and leaves no course.
 GUARD_STEPS := 100000
 
-/* the closed term of a function that calls itself, ø for any other: a call in it may have waited for the proof of its
-   argument's condition, `f(n - 1)` of a nat, and names the function once that proof is there */
-recursive_term(typed: TypedFunction, x: Entering) as Term? := {
-	held = closed_term(typed, x) ?? return ø
-	if names_constant(held, instance_key(typed)) then held else ø
-}
 /* A structural recursion compiled from the term typing wrote of its body (bodies.wax closed_define), its calls of itself
    applications of the instance's promised constant: the course of the parameter the body takes apart, or that a choice
    in it waits on, its step the body at the step's value, each call of itself on a value below that value's hypothesis
    given the other arguments; ø for a body that calls itself on a value below none (x: the reading under the
    function's parameters, the variables of the body's term its Define holds) */
-course_compiled(typed: TypedFunction, x: Entering) as Term? := {
-	body = beta(recursive_term(typed, x) ?? return ø, x.variables)
+course_compiled(typed: TypedFunction, held: Term, x: Entering) as Term? := {
+	if not names_constant(held, instance_key(typed)) { return ø }
+	body = beta(held, x.variables)
 	by_equations = equating(x.c)
 	taken = taken_value(body, by_equations) ?? return ø
 	place = x.variables.index_where(variable => same(variable, taken))
@@ -320,8 +315,7 @@ waiting_on(c: Checker, t: Term) as Term? := {
    function's. The premise that the function's measure is below the bound rides each value taken apart that it reads,
    so a call in a case proves its measure below the case's: interleave(a, b) on `s(m)` of a */
 class Measured { measure: Term; below: Term; bound: Term; result: Term }
-measured_compiled(typed: TypedFunction, x: Entering) as Term? := {
-	term = recursive_term(typed, x) ?? return ø
+measured_compiled(typed: TypedFunction, held: Term, x: Entering) as Term? := {
 	result = kernel_result(typed, x.by_key, x.s) ?? return ø
 	locals = typed.locals
 	sizes = sizes_known(TYPES.environment, locals)
@@ -339,7 +333,7 @@ measured_compiled(typed: TypedFunction, x: Entering) as Term? := {
 	premise = entered(x.c, MEASURE_PREMISE, at_most_yes(start, successor_of(TYPES.environment, bound.variable)))
 	course = Course(instance_key(typed), 0, value => value, equating(x.c), measured: Measured(measure, below.variable, bound.variable, result))
 	known = locals.map(local => Known(local.variable, premise.variable))
-	body = compiled(beta(term, variables(locals)), Compiling(course, known, [], 0), x.under([bound, below, premise], [NO_BINDER, NO_BINDER, NO_BINDER])) ?? return ø
+	body = compiled(beta(held, variables(locals)), Compiling(course, known, [], 0), x.under([bound, below, premise], [NO_BINDER, NO_BINDER, NO_BINDER])) ?? return ø
 	at_step = lambdas([bound, below] + locals + [premise], body)
 	# the levels the result and the recursion's motive live at, so a proof or a function of types is read too
 	recursion = apply_all(named_constant(recursor_name(COUNT), [level_of(x.c, bounded(k.variable))]), [lambdas([k], bounded(k.variable)), at_zero, at_step, start])

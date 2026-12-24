@@ -17,6 +17,7 @@ use kernel.environment
 use kernel.typing
 use kernel.recursors
 use kernel.equality
+use kernel.show
 use core.analyze.types
 use core.analyze.terms
 use core.analyze.calls
@@ -144,11 +145,18 @@ body_defined(typed: TypedFunction, body: Node, given: Term, wanted: Term, inside
 	# a body's value enters a subtype result where each path ends, the result's condition what its loops keep
 	meets = if typed.result == ø or subset_condition(typed.result) == ø then [] else [Obligation("", body, typed.result!, typed)]
 	# a function closed after its typing holds its term fitted into its result (closed_define), taken as it is where its callees are entered
+	eprint "DBG body of ${instance_key(typed)}"
 	closed = closed_term(typed, inside) ?? EMPTY_TERM
+	w = term_written(typed.define)
+	eprint "DBG closed read of ${instance_key(typed)} written ${if w == ø then "none" else shown_by(inside.c, w!)} free ${if w == ø then [] else free_variables(entry_resumed(w!, inside))}"
 	if closed != EMPTY_TERM and callees_kept(closed, inside) and meets is empty { return closed }
-	# a body calling itself is no term of its own: the kernel has no constant of the function before its definition; one whose result has no condition is what its close holds
-	plain = if calls_itself(typed) or names_constant(closed, instance_key(typed)) or meets is empty then ø else body_term(body, inside, wanted, meets)
-	value = lambdas(typed.locals, plain ?? fitted_into(found_within_budget(() => course_compiled(typed, inside)) ?? measured_compiled(typed, inside) ?? return ø, given, wanted, inside) ?? return ø)
+	# the body's term, each path's end put into the result where that has a condition; one calling itself is no term of its own: the kernel has no constant of the function before its definition
+	ending = if meets is empty then ø else body_term(body, inside, wanted, meets)
+	if meets is not empty { eprint "DBG ${instance_key(typed)} closed ${closed != EMPTY_TERM} ending ${ending != ø} calls ${calls_itself(typed)} names ${ending != ø and names_constant(ending!, instance_key(typed))}" }
+	held = if ending == ø then closed else lambdas(typed.locals, ending!)
+	plain = if ending == ø or calls_itself(typed) or names_constant(held, instance_key(typed)) then ø else ending
+	value = lambdas(typed.locals, plain ?? fitted_into(found_within_budget(() => course_compiled(typed, held, inside)) ?? measured_compiled(typed, held, inside) ?? return ø, if ending == ø then given else wanted, wanted, inside) ?? return ø)
+	if meets is not empty { eprint "DBG value ${value.holds_free} kept ${callees_kept(value, inside)}" }
 	# a value through a promise, the function's own or one its value is part of, would be a recursion that may not end
 	if value.holds_free or not callees_kept(value, inside) then ø else value
 }
@@ -181,7 +189,9 @@ settled_term(n: Node, x: Entering) as Term? := {
 	decided = (settling_obligations(n) ?? return ø).all(kept => kept.settled or given.contains(kept.argument) and obligation_entered(kept, x.by_key, x.s, x))
 	# while typing, which decides nothing, it waits for the kernel's entry to decide them
 	if not decided { return if x.typing then waiting(x.s, proof: yes) else ø }
-	value = term_of(settled_node(n)!, x) ?? return ø
+	settled = term_of(settled_node(n)!, x)
+	eprint "DBG settled term ${settled != ø}"
+	value = settled ?? return ø
 	typed_read(value, n, x)
 }
 /* the proof TYPES.prove finds of a statement from the laws named, over every binder around it, a binder a split took
