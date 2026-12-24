@@ -10,12 +10,15 @@
 <!-- wave WebAssembly ...  -->  
 <!-- W∃∀L  ⩖∃∀⌊ ω∃∀𝓁 𝗐∃∀𝗅  ∃∀  ∃∀  ∃∀  ∃∀  𝕨∃∀𝕝   𝔴∃∀𝔩  𝖜∃∀𝖑    common weal = wealth ++  weal ≈ real uwu ;) -->  
 
-A data format that is also a programming language, compiled straight to Wasm GC.  
+A formal data format that is also a programming language, compiled straight to Wasm GC.  
 
 ```wax
+axiom contact.age > 0
 contact{ name: James  age: 33 }
-assert contact.age + 1 == 34
+law contact.age + 1 = 34  
 ```
+
+[[axiom]]s and [[law]]s are enforced, theorems are proven or trusted by [[certificate]].
 
 The same notation holds your config, your markup and your program. Wax compiles it to WebAssembly GC structs (no linear-memory runtime, no JS glue), and the wax compiler is itself a WebAssembly module [written in wax itself](#self-hosted)!  
 
