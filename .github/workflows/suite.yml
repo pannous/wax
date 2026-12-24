@@ -54,6 +54,8 @@ jobs:
         . /etc/profile.d/wax-toolchain.sh
         # the tests that commit in a repository of their own need an author
         git config --global user.name suite && git config --global user.email suite@localhost
+        # test_job_slot needs a landing tree named, as each machine names its own (scripts/lib/platform.sh)
+        mkdir -p ~/.config/wax && echo 'MACHINE_LANDING_TREES=(/landing)' >~/.config/wax/machine.sh
         tar -xf "$BUILT" && rm "$BUILT"
         mapfile -t tests < <(ls "$PWD"/test/test_*.wax "$PWD"/test/wax/test_*.wax "$PWD"/test/wax/test_*.sh | awk -v part=${{ matrix.part }} -v parts=${{ strategy.job-total }} 'NR % parts == part')
         # a red check is the tests' news, read from the outputs: only a run without its summary fails here

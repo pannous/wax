@@ -178,7 +178,7 @@ print(if name == "wax" then "same" else "other")')" "hello wax
 hello wax has 9 bytes
 same"
 # a text pattern compares the value's bytes, never its address in the memory (wiki/pattern-matching.md, `match "bob" { "alice" => … }`)
-check "a native program matches a text it built against a literal" "$(native_ran text_match 'name = "w" + "ap"
+check "a native program matches a text it built against a literal" "$(native_ran text_match 'name = "w" + "ax"
 print(match name { "wax" => "matched"; _ => "missed" })')" "matched"
 # lists in a native program, held in its memory (types/memory_lists.wax): literals, #, items, add, a loop,
 # lists of texts and of ints passed between functions

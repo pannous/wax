@@ -21,9 +21,12 @@ PROFILE=/etc/profile.d/wax-toolchain.sh
 # mirrors are out of its network gets a warning)
 # test_self measures with the time command at its usual place, which a bare box lacks
 TIME_COMMAND=/usr/bin/time
+# Python's C library as Ubuntu names it, and the name the native wax finds it by (lib/native/libraries.h)
+PYTHON_C_LIBRARY=/usr/lib/x86_64-linux-gnu/libpython3.12.so.1.0
+PYTHON_C_LINK=/usr/lib/x86_64-linux-gnu/libpython3.so
 REQUIRED_PACKAGES=(clang:clang)
 OPTIONAL_PACKAGES=(rsync:rsync binaryen:wasm-opt time:$TIME_COMMAND openssh-client:ssh-keygen lldb:lldb
-	libpython3.12t64:/usr/lib/x86_64-linux-gnu/libpython3.12.so.1.0)
+	libpython3.12t64:$PYTHON_C_LIBRARY)
 # the lines of apt's output that say why a package did not come, and how many of them a warning quotes
 APT_ERROR_LINES='^(E|W|Err):'
 APT_REASONS=3
@@ -117,6 +120,7 @@ toolchain_present || toolchain_installed
 . "$PROFILE"
 [ -x "$TIME_COMMAND" ] || ln -s "$ROOT/bin/time" "$TIME_COMMAND"
 packages_installed
+[ ! -e "$PYTHON_C_LIBRARY" ] || [ -e "$PYTHON_C_LINK" ] || ln -s "$PYTHON_C_LIBRARY" "$PYTHON_C_LINK"
 python_library_named
 ln -sf "$(command -v clang)" "$ROOT/bin/cc"
 if [ $# -eq 1 ]; then
