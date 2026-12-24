@@ -2,6 +2,8 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 SCANNER=${1:-$ROOT/scripts/branches.sh}
+# holds <name> <command>...: the outcome named, once the command finds it; the first that fails ends the test, red
+holds() { local name=$1; shift; "$@" >/dev/null && echo "✓ $name" || { echo "✗ $name"; exit 1; }; }
 mkdir -p "$ROOT/data/branch-review"
 RUN=$(mktemp -d "$ROOT/data/branch-review/run.XXXXXX")
 git init -q --bare "$RUN/origin.git"
@@ -24,13 +26,13 @@ printf 'committed proof\n' > "$RUN/detached commit/kept.lean"
 git -C "$RUN/detached commit" add kept.lean
 git -C "$RUN/detached commit" commit -qm 'test: preserve a detached proof'
 (cd "$RUN/main" && bash "$SCANNER") > "$RUN/report.txt"
-grep -F "REVIEW fresh  $RUN/fresh worker: uncommitted source" "$RUN/report.txt"
-grep -F '?? example.wax' "$RUN/report.txt"
-grep -F "REVIEW detached  $RUN/detached worker: uncommitted source" "$RUN/report.txt"
-grep -F '?? proof.lean' "$RUN/report.txt"
-grep -F 'REVIEW local-only  +1: commits not on main' "$RUN/report.txt"
-grep -F "  +1  $RUN/detached commit: commits not on main" "$RUN/report.txt"
-test -f "$RUN/fresh worker/example.wax"
-test -f "$RUN/detached worker/proof.lean"
-git -C "$RUN/main" show-ref --verify --quiet refs/heads/local-only
-printf 'branch review outcomes passed; fixtures retained in %s\n' "$RUN"
+holds "a branch with uncommitted source is listed for review" grep -F "REVIEW fresh  $RUN/fresh worker: uncommitted source" "$RUN/report.txt"
+holds "its untracked file is named" grep -F '?? example.wax' "$RUN/report.txt"
+holds "a detached worktree with uncommitted source is listed for review" grep -F "REVIEW detached  $RUN/detached worker: uncommitted source" "$RUN/report.txt"
+holds "the detached worktree's untracked file is named" grep -F '?? proof.lean' "$RUN/report.txt"
+holds "a branch with commits not on main is listed for review" grep -F 'REVIEW local-only  +1: commits not on main' "$RUN/report.txt"
+holds "a detached commit not on main is listed" grep -F "  +1  $RUN/detached commit: commits not on main" "$RUN/report.txt"
+holds "the branch's uncommitted file is kept" test -f "$RUN/fresh worker/example.wax"
+holds "the detached worktree's uncommitted file is kept" test -f "$RUN/detached worker/proof.lean"
+holds "the local branch is kept" git -C "$RUN/main" show-ref --verify --quiet refs/heads/local-only
+printf 'fixtures retained in %s\n' "$RUN"
