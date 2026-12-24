@@ -1,0 +1,3 @@
+# a file test_module_types.wax uses, whose rule names a type of the module primitive
+use primitive
+rule uu => u32

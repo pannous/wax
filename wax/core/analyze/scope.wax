@@ -253,9 +253,10 @@ parts_named_bound(type: Node, scope: Scope) as Node := match type {
 		meant = types_named(scope, name)
 		named = named_type(meant, name, scope)
 		if named != ø { return named! }
-		# A case word narrows the enum in scope, regardless of cases with the same name in other enums.
+		/* A case word narrows the enum in scope, regardless of cases with the same name in other enums; a type of a
+		   standard module, `u32`, brings that module, as its functions do (wiki/use.md) */
 		if meant is empty {
-			return with_fact(type, NARROWS, type_named_bound(symbol((case_owner(scope, name) ?? return type).name), scope))
+			return with_fact(type, NARROWS, type_named_bound(symbol((case_owner(scope, name) ?? return (if scope.standard.has(name) then standard_word_bound(type, scope) else type)).name), scope))
 		}
 		with_fact(type, DECLARED_BY, record_declared(meant#1.definer))
 	}
