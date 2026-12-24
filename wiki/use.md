@@ -90,7 +90,7 @@ repositories are outside every scope. Inline code (`wax "use folder; area(3)"`) 
 ## packages  
 
 A name without a local module (`name.wasp` in `.`, `include`, `lib`, `src`, …) is a package of the default registry  
-[wap-packages](https://github.com/pannous/warp-packages): fetched once into `packages/<name>`, its `<name>.wax` loaded.  
+[wax-packages](https://github.com/pannous/wax-packages): fetched once into `packages/<name>`, its `<name>.wax` loaded.  
 
 ```wax
 use colors
