@@ -14,13 +14,15 @@ QUOTE := 34
 NEWLINE := 10
 MODULE_ENDING := ".wax"
 PROGRAM_CACHE := "program"
-/* the tool fetching packages (extensions/packages/fetch.wax): `wax fetch [name…]`, and for a program naming a module that is
-   neither beside it, in the library nor in a folder packages/ above it */
+/* the tool fetching packages (extensions/packages/fetch.wax): `wax fetch [name…]`, and before the compile of a program
+   naming a module that is neither beside it nor in the library: it fetches a package not there and checks the pin of
+   one there in packages.wax */
 FETCH_PART := "fetch.wasm"
 FETCH_COMMAND := "fetch"
 PROGRAM_FETCHED := "program"
 PACKAGES_FOLDER := "packages"
-module_missing = no
+PINS_FILE := "packages.wax"
+package_named = no
 # The real paths of the files hashed so far.
 hashed_files: list<text> = []
 
@@ -28,11 +30,12 @@ hashed_files: list<text> = []
    the run's module file and its machine code kept; 0 where it was not, said */
 program_module(program: text, compiler_hash: int, code: text = "") as int := {
 	global module_file
+	global package_named
 	cache = program_cache(compiler_hash, program, code)
 	# a compile given options runs anew, so it says what they ask for
 	cached = if compile_options is empty then deserialized(cache) else 0
 	if cached != 0 { return cached }
-	if module_missing {
+	if package_named {
 		if not fetch_ran([PROGRAM_FETCHED, source_named(program, code)], code) { return 0 }
 		cache = program_cache(compiler_hash, program, code)
 	}
@@ -58,8 +61,11 @@ compiled_collecting(program: text, code: text) as bool := {
 # The hash covers the program's source, whether given as code or in a file, and the files it uses.
 program_hashed(hash: int, program: text, code: text) as int := {
 	global hashed_files
+	global package_named
 	hashed_files = []
-	if code is empty then sources_hashed(hash, program_path(program)) else bytes_hashed(hash, STANDARD_INPUT_PATH, host_of(c_text(code)), byte_count(code))
+	sources = if code is empty then sources_hashed(hash, program_path(program)) else bytes_hashed(hash, STANDARD_INPUT_PATH, host_of(c_text(code)), byte_count(code))
+	# the pins of the packages it names, which a changed packages.wax has checked again
+	if package_named then sources_hashed(sources, found_above(source_named(program, code), PINS_FILE)) else sources
 }
 /* The hash covers the file's real path and bytes because its module names that path in errors. It also covers each
    file named after a use or an include, once per real path: files that use each other are hashed once,
@@ -98,18 +104,23 @@ named_hashed(hash: int, path: text, bytes: int, size: int, mark: text) as int :=
 	}
 	gone_on
 }
-/* the file a module's name means from a path: beside it, else the package of that name in the nearest folder above; ""
-   where neither is, noted when the library has none either */
+/* the file a module's name means from a path: beside it, else the package of that name in the nearest folder above, noted
+   where the library has none; "" where neither is */
 module_named(path: text, file: text) as text := {
-	global module_missing
+	global package_named
 	if access(beside(path, file), EXISTS) == 0 { return beside(path, file) }
+	if access(seed_part(LIBRARY_PART + "/" + file), EXISTS) == 0 { return "" }
+	package_named = yes
+	name = bytes_between(file, 0, byte_count(file) - byte_count(MODULE_ENDING))
+	found_above(path, PACKAGES_FOLDER + "/" + name + "/" + file)
+}
+# the file of that name in the nearest folder from a path's own up to the root, "" where none holds it
+found_above(path: text, name: text) as text := {
 	above = realpath(folder_part(path), 0)
 	while byte_count(above) > 1 {
-		package = above + "/" + PACKAGES_FOLDER + "/" + bytes_between(file, 0, byte_count(file) - byte_count(MODULE_ENDING)) + "/" + file
-		if access(package, EXISTS) == 0 { return package }
+		if access(above + "/" + name, EXISTS) == 0 { return above + "/" + name }
 		above = folder_of(above)
 	}
-	if access(seed_part(LIBRARY_PART + "/" + file), EXISTS) != 0 { module_missing = yes }
 	""
 }
 # A module name gives its file's path, with dots for folders: "shapes.round" is "shapes/round.wax".

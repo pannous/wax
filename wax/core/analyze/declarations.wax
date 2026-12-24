@@ -138,7 +138,11 @@ modules_found(name: text, file: text) as list<text> := {
 	# The library's modules come first; its folders supply other names (wiki/use.md "Library folders").
 	at_root = sources_named(name, own ?? library)
 	if at_root is not empty { return [at_root#1] }
-	listed_in(library).filter(entry => not entry.contains(".")).flat_map(entry => sources_named(name, library + "/" + entry))
+	in_folders = listed_in(library).filter(entry => not entry.contains(".")).flat_map(entry => sources_named(name, library + "/" + entry))
+	if in_folders is not empty { return in_folders }
+	# A package answers last, for a fetched package's file one beside that package (wiki/use.md "packages").
+	packaged = folder => sources_named(name, "${folder}/${PACKAGES_FOLDER}/${name}")
+	packaged(holding_above(package_of(file) ?? file, folder => packaged(folder) is not empty) ?? return [])
 }
 # the modules of that name in a folder, the first ending first; of the names listed in it, when they are known
 sources_named(name: text, folder: text) as list<text> := named_in(name, folder, listed_in(folder))
