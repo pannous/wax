@@ -36,7 +36,7 @@ rule $then... if $c => If($c, $then, ø)
 # so 0, "" and [] are values; on a bool? refused, as both readings fit; on a bool the logical or.
 rule $a and $b => If($a, $b, no)
 # (the typed rules fire once a is typed, before b, so what a finds holds in b: `x == ø or x.size == 0`)
-rule $a or $b => { held = $a; If(held, held, $b) }
+rule $a or $b => { held = chain_of($a); If(held, held, $b) }
 rule If(truthy($a: bool?), $a, $b) => refuse "or on a bool? reads two ways: write (flag ?? no) for its value, missing as no, or (flag ?? no) or other for the logical or"
 rule If(truthy($a: T?), $a, $b) => { value = $a; If(present(value), value, $b) }
 # `a implies b` (wiki/law.md) is no only when a holds and b does not; b runs only when a holds, as with `and`.
@@ -56,7 +56,12 @@ rule If($a: Prop, $b, True()) => $a -> $b
 rule and($parts...) => refuse "and decides by truthiness and is not overloaded: write a and b"
 rule or($parts...) => refuse "or decides by truthiness and is not overloaded: write a or b"
 # `a ?? b` gives a's value when it holds one, neither missing nor failed, else b, which runs only then; a runs once, held under a fresh name.
-rule $a ?? $b => { held = $a; If(present(held), held, $b) }
+rule $a ?? $b => { held = chain_of($a); If(present(held), held, $b) }
+# Directly left of `or` and `??` a chain of fields ends at its first missing link: `person.address.city or "none"`.
+rule chain_of(($x.$g).$f) => { link = chain_of($x.$g); If(linked(link), link.$f, no) }
+rule chain_of($a) => $a
+rule If(linked($a: T?), $read, False()) => If(present($a), $read, Empty())
+rule If(linked($a: value), $read, $none) => $read
 # A chain of comparisons, `a < b < c < d` (core/parse/operators.wax chained_call), compares each two neighbours until
 # one says no and computes each value once; a chain of truth values reads two ways, `p == q == r` a chain or `(p == q) == r`.
 rule comparison_chain($a, $op, $b) => $op($a, $b)

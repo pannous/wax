@@ -1,0 +1,14 @@
+use test.check
+class City { name: text; zip: int? = ø }
+class Address { city: City? = ø; street: text = "Main" }
+class Person { address: Address? = ø; name: text = "Ann"; tall: bool = no }
+full = Person(Address(City("Ulm", 0)))
+nobody = Person()
+half = Person(Address())
+check("a chain with every link there gives its value", full.address.city.name or "default", "Ulm")
+check("a missing first link gives the default", nobody.address.city.name or "default", "default")
+check("a missing second link gives the default", half.address.city.name or "default", "default")
+check("a field after one missing link gives the default", [nobody.address.street or "none", half.address.street or "none"], ["none", "Main"])
+check("a 0 at the chain's end is kept", full.address.city.zip or 7, 0)
+check("?? reads the chain too", nobody.address.city.name ?? "default", "default")
+check("a class's bool field keeps the logical or", [nobody.tall or yes, nobody.tall or no], [yes, no])
