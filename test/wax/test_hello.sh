@@ -35,4 +35,12 @@ check "print takes any value" "$(ran print_any 'print 1 + 2')" "3"
 # an assert, `check` its alias, shows nothing as the last statement (wiki/assert.md)
 check "a script may end with an assert" "$(ran asserted 'print "a"
 check 2 > 1')" "a"
+check "a list nothing was put in and a call that gives nothing are printed and shown" "$(ran unsettled 'xs = []
+print xs
+r = print "a"
+print r
+r')" "[]
+a
+ø
+ø"
 exit $((failures > 0))

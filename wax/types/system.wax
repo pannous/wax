@@ -212,6 +212,9 @@ input_rest() as text := {
 /* what a program prints for its last value: the value shown, a function of one value applied to what is piped in,
    `wax "2+2" | wax "square"` is 16 (wiki/cli.md "Exit status") */
 shown_answer(x: T) := show(x)
+# their text whatever they hold, so a value whose item type nothing settled, `xs = []`, is shown
+shown_answer(x: T?) as text := show(x)
+shown_answer(xs: list<T>) as text := show(xs)
 shown_answer(f: (A) -> U) as text := if arguments() is empty then show(f) else show(f(input_rest().trim() as A))
 # a function is shown as its type, `(text) -> text`
 show(f: (A) -> U) as text := "(${A}) -> ${U}"

@@ -20,7 +20,7 @@ WORD32_VALUES := 4294967296
 # a text written to the standard output, then a line end
 print(t: text) := write(t, STANDARD_OUTPUT, yes)
 # any other value printed as its text: `print 1 + 2` prints 3
-print(x: T) := print(text(x))
+print(x: T) as ø := print(text(x))
 # a text written to the standard output, no line end after it (wiki/Features.md)
 puts(t: text) := write(t, STANDARD_OUTPUT, no)
 # a text written to the standard error, then a line end; the program goes on
