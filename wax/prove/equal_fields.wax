@@ -1,0 +1,48 @@
+/* Proof by equal fields (wiki/proof.md "Ways to prove"): two values of an enum are equal where both compute to the
+   same case and each field of the one is equal to the other's: by computing, by a hypothesis, or by its own fields in
+   turn. So `joined(bead(c, r), empty) == bead(c, r)` holds by `joined(r, empty) == r`, the hypothesis at r. */
+use kernel.terms
+use kernel.inductive
+use kernel.typing
+use kernel.compute
+use kernel.equal
+use kernel.equality
+use core.analyze.holes
+use core.analyze.unify
+use prove.goals
+
+by_equal_fields(goal: Goal) as Term? := {
+	el = goal.el
+	wanted = filled(el, goal.statement)
+	if open(el, wanted) { return ø }
+	known = goal.parameters.map(parameter => equation_known(el, parameter)).compact()
+	tested = bridged_equation(el, wanted)
+	if tested != ø { return truth_proved(tested!, fields_proof(el.c, known, tested!.bridge.type, tested!.left, tested!.right) ?? return ø) }
+	equation = equation_of(el.c, wanted) ?? return ø
+	fields_proof(el.c, known, equation.type, equation.left, equation.right)
+}
+fields_proof(c: Checker, known: list<Identity>, type: Term, left: Term, right: Term) as Term? := (values_equal(c, known, type, left, right) ?? return ø).proof
+# the equation a hypothesis states, a truth `(a == b) == yes` by its type's bridge; ø for any other
+equation_known(el: Elaboration, h: Term) as Identity? := {
+	instance = bridged_instance(el, LawInstance(h, [], filled(el, type_of(el.c, h))))
+	equation = equation_of(el.c, instance.conclusion) ?? return ø
+	Identity(equation.type, equation.left, equation.right, instance.proof)
+}
+# (a number as written has no fields here: it is equal by computing or not at all)
+values_equal(c: Checker, known: list<Identity>, type: Term, left: Term, right: Term) as Identity? := {
+	if equal(c, left, right) { return Identity(type, left, right, itself(c, type, left).proof) }
+	given = known.find(each => equal(c, each.left, left) and equal(c, each.right, right))
+	if given != ø { return Identity(type, left, right, (given!).proof) }
+	facts = recursor_facts(c.environment, (case_recursor(c, computed(c, type)) ?? return ø).name)!
+	from = computed(c, left)
+	to = computed(c, right)
+	if case_place(facts, from) == 0 or not same(head(from), head(to)) { return ø }
+	mine = arguments(from)
+	theirs = arguments(to)
+	steps: list<Identity> = []
+	for at in facts.parameters + 1 to #mine {
+		field = values_equal(c, known, type_of(c, mine#at), mine#at, theirs#at) ?? return ø
+		steps += [mapped(c, type, value => apply_all(head(from), theirs.take(at - 1) + [value] + mine.drop(at)), field)]
+	}
+	followed(c, steps)
+}
