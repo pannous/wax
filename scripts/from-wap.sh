@@ -17,6 +17,10 @@ WAX_ONLY=(
 	wax-seed.lock                        # Wax's own seed
 	.github/workflows/suite.yml          # the full suite in the cloud
 	.github/workflows/wiki.yml           # wiki/ shown as the GitHub wiki
+	wiki/certificate.md
+	LICENSE
+	LICENSE-EXCEPTION.md                 # programs built with Wax are free of it
+	CONTRIBUTING.md
 	wax/certificates/allowed_signers     # the key Wax's certificates are signed with
 	web/playground/candle.svg            # the icon, and the pictures drawn from it
 	web/playground/apple-touch-icon.png
@@ -95,6 +99,7 @@ named_anew() { perl -CS -Mutf8 -MFile::Find -e '
 		$text =~ s/\x{1F300} ?(?=Wap\b)/\x{1F56F} /g;
 		if ($path eq "README.md") {
 			$text =~ s{^# 𖣲 Wap *$}{# <img src="web/playground/candle.svg" alt="" height="40"> Wap  }m or unmended "from-wap: README.md has no title line to put the candle in\n";
+			$text =~ s{the runtime `crates/wap-runtime`, which goes into every program built with wap, under the \[MIT license\]\(crates/wap-runtime/LICENSE\)}{what goes into every program built with wap, the folders `lib/`, `wap/types/` and `wap/extensions/native/`, with [an exception](LICENSE-EXCEPTION.md)} or unmended "from-wap: README.md names no crates/wap-runtime\n";
 			$text =~ s/^\*\*WebAssembly Programming language\*\* *\n//m;   # Wax is a plain name
 		}
 		$text =~ s/𖣲 (?=Wap\b)//g if $path eq "wiki/Home.md";
@@ -119,7 +124,7 @@ named_anew() { perl -CS -Mutf8 -MFile::Find -e '
 		return join "", map { /^(?:$kept)$/ ? $_ : renamed($_) } split /($kept)/, $text;
 	}
 	# what a file says of this one machine, said in general or read from the machine'\''s own file (scripts/lib/platform.sh)
-	my $samples_cloned = [qr{ The samples, a repository of their own that test/wap/test_samples\.sh compiles and runs, go into the checkout: `\[ -d samples \] \|\| git clone [^`]*`;}, " The samples are in the checkout;"];
+	my $samples_cloned = [qr{ The samples, a repository of their own that test/wap/test_samples\.sh compiles and runs, go into the checkout: `\[ -d samples \] \|\| git clone [^`]*`; if the clone fails, go on without them(?:, and[^`]*`[^`]*`)?\.}, " The samples are in the checkout."];
 	my %general = (
 		"scripts/lib/platform.sh" => [
 			[qq{if [ "\$(uname)" = Darwin ]; then slot_store=\${WARP_COMPILER_STORE:-/Volumes/Build/compilers}\n},
@@ -179,7 +184,7 @@ named_anew() { perl -CS -Mutf8 -MFile::Find -e '
 			[qr{ Respect the samples repository boundary and use its own cowtree when changing it\.}, ""],
 		],
 		"notes/agents/handbook.md" => [[qr{\(`wiki/` in the main checkout, its own repo pannous/warp\.wiki, branch master only: `git push origin\s+HEAD:master`\)}, "(`wiki/`, in the tree like all else)"]],
-		"AGENTS.md" => [["`samples/` (its own repository)", "`samples/`"]],
+		"AGENTS.md" => [["`samples/` (its own repository)", "`samples/`"], ["wap\x{27}s successor", "warp\x{27}s successor"]],
 		"scripts/compiler-growth.sh" => [
 			[qr{# the wiki is its own clone in the main checkout only.*?\n(?=\[ "\$used_by")}s, qq{[ -n "\$spec" ] && git cat-file -e "\$tip:\$spec" 2>/dev/null && exit 0\n}],
 			[q{is no page of $wiki_home/wiki (its own clone, pannous/wap.wiki)}, q{is no page of the wiki}],

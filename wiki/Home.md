@@ -1,4 +1,4 @@
-# Wax : WebAssembly Axioms  
+# Wax : WebAssembly Axioms
 
 **Wax** is a new unified notation for both data and code.  
 
@@ -6,7 +6,7 @@
 
 Library guides with runnable examples: [[library reference|library-reference]] (all modules: [[standard library|standard-library]]).  
 
-# Examples  
+# Examples
 
 Hello World is just  
 `"Hello World"`  
