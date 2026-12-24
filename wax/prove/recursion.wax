@@ -65,17 +65,19 @@ coursed(typed: TypedFunction, place: int, taken: Term, wrap: (Term) -> Term, bod
 	# a case where the body takes nothing apart holds no call of itself once its choices compute
 	plain = Course(instance_key(typed), place, (value: Term) => value, by_equations, wrap)
 	split = taken_apart_into(domain, motive, (id, r) => minor_of(id, ø, r, value => ø, x, (inside, value, fields) => {
-		known: list<Local> = []
-		at_case = (t: Term) => (1 to #known).list().fold(replaced_by(t, variable_id(taken), value), (read, at) => replaced_by(read, variable_id(riding#at), known#at.variable))
-		for variable in riding { known += [entered(x.c, NO_BINDER, at_case(type_of(x.c, variable)))] }
+		none: list<Local> = []
+		known = riding.fold(none, (met: list<Local>, variable: Term) => met + entered(x.c, NO_BINDER, all_replaced(type_of(x.c, variable), [taken] + riding, [value] + variables(met))))
+		at_case = (t: Term) => all_replaced(t, [taken] + riding, [value] + variables(known))
 		within = inside.under(known, known.map(each => NO_BINDER))
 		cased = at_case(body)
 		next = taken_value(cased, by_equations)
-		read = if next == ø or not holds_variable(value, next!) then compiled(cased, Compiling(plain, [], [], GUARD_DEPTH), within) else coursed(typed, place, next!, (v: Term) => replaced_by(at_case(wrap(taken)), variable_id(next!), v), cased, within, by_equations)
-		lambdas(known, read ?? return ø)
+		case = if next == ø or not holds_variable(value, next!) then compiled(cased, Compiling(plain, [], [], GUARD_DEPTH), within) else coursed(typed, place, next!, (v: Term) => replaced_by(at_case(wrap(taken)), variable_id(next!), v), cased, within, by_equations)
+		lambdas(known, case ?? return ø)
 	}), taken, x) ?? return ø
 	apply_all(split, riding)
 }
+# a term with each of the first variables replaced by the value at its place
+all_replaced(t: Term, replaced: list<Term>, values: list<Term>) as Term := (1 to #values).list().fold(t, (so_far: Term, at: int) => replaced_by(so_far, variable_id(replaced#at), values#at))
 /* the value a term takes apart where it is made: its recursor's major premise, or the free variable a choice's
    condition waits on */
 taken_value(t: Term, c: Checker) as Term? := {
