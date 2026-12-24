@@ -59,14 +59,22 @@ coursed(typed: TypedFunction, place: int, taken: Term, wrap: (Term) -> Term, bod
 	result = kernel_result(typed, x.by_key, x.s) ?? return ø
 	parameter = variable_id(x.variables#place)
 	y = entered(x.c, "y", domain)
+	# what is known of the value rides into each case, stated of the case: the proof a nat is no negative int
+	riding = x.variables.filter(variable => holds_variable(type_of(x.c, variable), taken))
+	motive = lambdas([y], replaced_by(closed_over(x.c, replaced_by(result, parameter, wrap(taken)), riding, no), variable_id(taken), y.variable))
 	# a case where the body takes nothing apart holds no call of itself once its choices compute
 	plain = Course(instance_key(typed), place, (value: Term) => value, by_equations, wrap)
-	taken_apart_into(domain, lambdas([y], replaced_by(result, parameter, wrap(y.variable))), (id, r) => minor_of(id, ø, r, value => ø, x, (inside, value, fields) => {
-		cased = replaced_by(body, variable_id(taken), value)
+	split = taken_apart_into(domain, motive, (id, r) => minor_of(id, ø, r, value => ø, x, (inside, value, fields) => {
+		known: list<Local> = []
+		at_case = (t: Term) => (1 to #known).list().fold(replaced_by(t, variable_id(taken), value), (read, at) => replaced_by(read, variable_id(riding#at), known#at.variable))
+		for variable in riding { known += [entered(x.c, NO_BINDER, at_case(type_of(x.c, variable)))] }
+		within = inside.under(known, known.map(each => NO_BINDER))
+		cased = at_case(body)
 		next = taken_value(cased, by_equations)
-		if next == ø or not holds_variable(value, next!) { return compiled(cased, Compiling(plain, [], [], GUARD_DEPTH), inside) }
-		coursed(typed, place, next!, (v: Term) => wrap(replaced_by(value, variable_id(next!), v)), cased, inside, by_equations)
-	}), taken, x)
+		read = if next == ø or not holds_variable(value, next!) then compiled(cased, Compiling(plain, [], [], GUARD_DEPTH), within) else coursed(typed, place, next!, (v: Term) => replaced_by(at_case(wrap(taken)), variable_id(next!), v), cased, within, by_equations)
+		lambdas(known, read ?? return ø)
+	}), taken, x) ?? return ø
+	apply_all(split, riding)
 }
 /* the value a term takes apart where it is made: its recursor's major premise, or the free variable a choice's
    condition waits on */
@@ -267,6 +275,7 @@ waiting_on(c: Checker, t: Term) as Term? := {
 	stuck = computed(c, t)
 	match head(stuck).shape {
 		Free(id) => if arguments(stuck) is empty then stuck else ø
+		Projection(structure, field, value) => waiting_on(c, value)
 		_ => waiting_on(c, major_of(stuck, c) ?? return ø)
 	}
 }
