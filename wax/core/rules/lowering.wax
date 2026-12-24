@@ -161,6 +161,9 @@ lowered_form(language: Language, n: Node) as Node := match n {
 	List(items, Bracket.None, Comma) => {
 		# a row of definitions, `a = 1, b = 2`, is each definition; one led by a bare item is a statement taking values apart (taken_apart), refused anywhere else
 		if not defines(language, items#1) and items.any(item => defines(language, item)) { return refused(n, "a row with an = inside reads as a list holding one assignment, not as names taking values apart: write one assignment a line") }
+		# the values after a phrase's comma are its call's too where its function takes them all, `cp from, to` (wiki/script.md)
+		led = phrase_items(items#1)
+		if #led > 1 and declared_taking(language, led#1, #led + #items - 2) is not empty { return lowered(language, placed_like(phrase_list(led + items.drop(1)), n)) }
 		data_list(all_lowered(language, items))
 	}
 	/* an enum's cases are declarations (analyze/declarations.wax cases_lowered), each field's type and its result as
