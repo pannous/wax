@@ -139,3 +139,4 @@ course_made(b: Built, major: Major) as Declaration := {
 }
 # A chain holds the values below a case's value and their type.
 class Chain { value: Term; type: Term }
+traced(e: Environment, line: text) := { e.core["DBG ${#e.core.keys} ${line}"] = 1 }

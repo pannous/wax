@@ -573,10 +573,11 @@ function_named(n: Node, x: Entering) as Term? := {
    One the kernel only assumes is a sound constant too, applied to its arguments though it does not compute: what it
    may do beyond computing, not ending (Div) or failing (Fail), is deterministic, so equal arguments give equal calls
    (a partial correctness reading), and a proposition it states is never assumed so; one that acts (IO, State, FFI) is
-   refused where a term enters a type or a law (effects.wax conditions_computing, calls.wax statement_held) */
+   refused where a term enters a type or a law (effects.wax conditions_computing, calls.wax statement_held)
+   One read in its own body as it enters is its promise, which its recursion takes away (prove/bodies.wax body_defined) */
 callee_constant(typed: TypedFunction, x: Entering) as Term? := {
 	name = instance_key(typed)
-	if not x.typing { return instance_entered(typed, x.by_key, x.s) }
+	if not x.typing and (x.whose == ø or (x.whose!)() != name) { return instance_entered(typed, x.by_key, x.s) }
 	if not typed.define is Define { return ø }
 	if named_id(TYPES.environment, name) == ø {
 		signature = kernel_signature(typed, x.by_key, x.s) ?? return ø

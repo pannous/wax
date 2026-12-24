@@ -104,6 +104,7 @@ try {
 	for law in laws { names[kernel_name(law)] = law.name }
 	barred = barred_axioms(typed.front.modules)
 	verdicts = laws.map(law => verdict(law, unproven, names, barred))
+	for line in TYPES.environment.core.keys.filter(key => key.starts_with("DBG")) { print line }
 	for answer in typed.answers + typed.asked.map(name => axioms_said(name, laws, names)) { print answer }
 	for shown in verdicts { print shown.said }
 	if unran != "" and verdicts.any(shown => shown.said.contains(": ${UNTESTED}")) {
