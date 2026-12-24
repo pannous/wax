@@ -4,3 +4,5 @@ use lib.host.native.window
 use lib.host.window_state
 
 window(): Window := host_window()
+# whether a window can open: not under `--no-window`, nor where the system has no screen
+possible(window: Window): bool := window_possible()

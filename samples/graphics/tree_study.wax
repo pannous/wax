@@ -12,7 +12,7 @@ use math
 use meshlets
 use os
 use shaders
-use lib.host.native.window
+use window
 
 ASH_HEIGHT = 83.6902
 PINE_HEIGHT = 52.3259
@@ -310,7 +310,7 @@ if "hd" in args {
 }
 focal = (height / 2.0) / tangent(STUDY_FOV / 2.0)
 centre = [width / 2.0, height / 2.0]
-if "still" in args or window_possible() {
+if "still" in args or window.possible {
 	paint(study, int(width), int(height), {depth: 1, instances: 1 + mesh_count})
 }
 [mesh_count, count(vertices), atlas_w * atlas_h]

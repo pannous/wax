@@ -2,6 +2,7 @@
 use test.check
 use draw
 use png
+use window
 use color
 use file
 
@@ -22,3 +23,7 @@ check("save writes the canvas as a PNG", png_picture(read_bytes("${temp_folder()
 canvas(40, 40)
 plot(x => x, 0, 1)
 check("plot draws a function's graph from its lowest value to its highest", [[3, 36], [19, 20], [36, 3], [3, 3], [36, 36]].map(at => canvas().pixels[at[1] * 40 + at[0]] == ink), [yes, yes, yes, no, no])
+check("window.possible tells that a run without a window opens none", window.possible, no)
+mask = text_mask("hi", 20)
+check("text_mask gives a width, a height and a number for each pixel", #mask, 2 + mask[0] * mask[1])
+check("and the words cover some of them", mask[2 ..].any(it > 0), yes)

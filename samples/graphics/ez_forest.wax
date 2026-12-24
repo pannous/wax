@@ -22,7 +22,6 @@ use keys
 use meshlets
 use os
 use shaders
-use lib.host.native.window
 use time
 use window
 
@@ -645,7 +644,7 @@ on frame {
 	if held == Key.d or held == Key.right { side = WALK }
 	if held == Key.a or held == Key.left { side = -WALK }
 	walk(ahead, side)
-	if window_possible() or not ("still" in args) { view = painted(window.width, window.height) }
+	if window.possible or not ("still" in args) { view = painted(window.width, window.height) }
 }
 
 // The near band is the medium preset tree_study draws. Birch is aspen, autumn is ash.
@@ -759,7 +758,7 @@ paint_grove(wide: float, high: float) := {
 
 painted(wide: float, high: float) := {
 	view = show(wide, high)
-	if window_possible() or ("still" in args) {
+	if window.possible or ("still" in args) {
 		paint_grove(wide, high)
 		paint_grove(wide, high)
 	}

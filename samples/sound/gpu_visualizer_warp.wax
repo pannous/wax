@@ -4,8 +4,8 @@
 # tune.mp3 plays. Vectors are lists of 2 to 4 numbers, .+ .- .* ./ .^ their element-wise math, p.x p.zy their
 # components; the functions read the program's levels, bass, treble and time
 use sound
+use window
 use wgsl
-use lib.host.native.window
 use math
 use os
 use keys
@@ -138,7 +138,7 @@ song_seconds = sound_seconds(song)
 seconds = if count(args) > 0 then args#1 as number else song_seconds
 started = clock()
 plays = 0
-while time < seconds or (count(args) == 0 and window_open()) {
+while time < seconds or (count(args) == 0 and window.open_now) {
 	frame_started = clock()
 	if time >= plays * song_seconds {
 		play song

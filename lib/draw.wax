@@ -110,10 +110,13 @@ segment_distance(col: int, row: int, x1: float, y1: float, x2: float, y2: float)
 	hypotenuse(col - x1 - share * ahead, row - y1 - share * aside)
 }
 
+# the pixels words cover, set as label sets them: [width, height, then how much each pixel is covered, 0 to 255, row by row]
+text_mask(words: text, size: int = 12, font: text = ""): list<int> := text_coverage(words, size, font)
+
 # label(x, y, words, color, size): words set in the system's sans-serif font `size` pixels high from their top left
 # corner, their edges mixed with what is below; `font: ./my.ttf` names a font file instead
 label(x: float, y: float, words: text, color: Color, size: int = 12, font: text = "") := {
-	covered = text_coverage(words, size, font)
+	covered = text_mask(words, size, font)
 	across = covered[0]
 	for at in 0 .. across * covered[1] { shade(cell(x) + at % across, cell(y) + at ÷ across, color, covered[at + 2] / BRIGHTEST) }
 }
