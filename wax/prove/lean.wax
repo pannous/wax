@@ -5,7 +5,7 @@
    Equal and quotients use Lean's Nat, Eq and Quot, so number literals stay literals. The file omits their declarations,
    and Lean refuses uses that differ from Lean's shape. The file leaves out declarations that hold a text literal,
    or use one that does, and names them in a comment at the end. With `--questions` each question the provers left open
-   follows the declarations as a theorem to prove, named by the sha256 a certificate of its answer holds. */
+   follows the declarations as a theorem to prove, named by the digest a record of its answer holds (answers.wax). */
 use kernel.terms
 use kernel.environment
 use kernel.magnitude
@@ -15,6 +15,7 @@ use kernel.equality
 use kernel.quotients
 use kernel.show
 use prove.certificates
+use prove.answers
 
 # Lean's options allow a type in any universe, as Lean's PUnit is, and disable lints for explicit terms.
 LEAN_HEADER := "set_option autoImplicit false\nset_option bootstrap.inductiveCheckResultingUniverse false\nset_option linter.all false\nnamespace Wax\n"
@@ -53,10 +54,10 @@ class LeanExport {
 lean_exported(e: Environment, questions: map<text, Question>) as LeanExport := {
 	x = LeanExport(e)
 	for id in 1 to #e.log { needs_written(e, x, id) }
-	for digest in questions.keys { question_written(x, question_name(digest), questions[digest]) }
+	for question in questions.values { question_written(x, question_name(e, question), question) }
 	x
 }
-question_name(digest: text) as text := "${QUESTION_WORD} ${digest}"
+question_name(e: Environment, question: Question) as text := "${QUESTION_WORD} ${question_digest(e, question.statement)}"
 # The Lean file of an export, what it leaves out in comments at its end.
 lean_file(x: LeanExport) as text := {
 	left = x.left_out.keys.map(name => "-- left out: ${name}, ${x.left_out[name]}\n").join("")

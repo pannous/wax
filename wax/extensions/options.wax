@@ -11,6 +11,8 @@ enum CommandOption {
 	Lean = "--lean",
 	# `--questions`: the Lean file also states each question the provers left open, for Lean to prove.
 	Questions = "--questions",
+	# `--answers <file>`: signed records of such questions proved elsewhere, which prove the laws they answer (prove/answers.wax).
+	Answers = "--answers",
 	/* `--certificates`: a build proves what it compiles, with the certificates that still hold, writing the certificates of
 	   all of it as wax verify does; `--signed <file>`: a certificate file in the wax folder the native wax found signed
 	   by wax's key; `--certify <file>`: the file the verify tool writes, in place of the program's own (scripts/certify.sh)

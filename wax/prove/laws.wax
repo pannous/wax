@@ -40,6 +40,7 @@ use prove.steps
 use extensions.extended
 use extensions.proof_steps
 use prove.certificates
+use prove.answers
 use prove.bodies
 use core.analyze.holes
 use core.analyze.modules
@@ -521,9 +522,10 @@ statement_proved(e: Environment, name: text, statement: Term) as bool := {
 	if theorem_given(e, name, statement) { return yes }
 	asked = if QUESTIONS.kept then theorem_asked(e, name, statement) else ø
 	if asked != ø { asked_openly(asked!, Question(statement, law: name)) }
-	proof = proof_found(elaboration(e, []), statement, []) ?? return no
+	proof = proof_found(elaboration(e, []), statement, [])
+	if proof == ø and not record_answers(e, name, statement) { return no }
 	if asked != ø { answered(asked!) }
-	declared(e, Declaration(name, [], statement, Theorem(proof)))
+	if proof != ø { declared(e, Declaration(name, [], statement, Theorem(proof!))) }
 	yes
 }
 # the kernel's constant of a declaration by its name, ø for a name it holds none of
