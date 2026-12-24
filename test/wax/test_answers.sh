@@ -24,6 +24,20 @@ cat >"$folder/other.wax" <<'EOF'
 squared(n: nat): nat := (n + 1) * (n + 1) * 0
 law root(a: nat, b: nat): squared(a) != 2 * squared(b)
 EOF
+# the same law and the same numbers, the result's condition another, which a proof inside the statement proves
+cat >"$folder/positive.wax" <<'EOF'
+squared(n: nat): int where it > 0 := (n + 1) * (n + 1)
+law root(a: nat, b: nat): squared(a) != 2 * squared(b)
+EOF
+# a law of a function whose result is a nat by an axiom
+cat >"$folder/assuming.wax" <<'EOF'
+axiom bounded(a: int): a * a * a * a + a * a * a - a >= -100
+stepped(a: int): nat := {
+	bounded(a)
+	a * a * a * a + a * a * a - a + 100
+}
+law root(a: int, b: nat): (stepped(a) + 1) * (stepped(a) + 1) != 2 * ((b + 1) * (b + 1))
+EOF
 # the first program again, at other lines of another file
 cat >"$folder/moved/again.wax" <<'EOF'
 # a comment, and a word before it
@@ -31,7 +45,7 @@ other(n: nat): nat := n + 7
 
 squared(n: nat): nat := (n + 1) * (n + 1)
 law root(a: nat, b: nat): squared(a) != 2 * squared(b)
-law rooted(a: nat): squared(a) != 2 * squared(3) := by root
+law rooted(a: nat): squared(a) != 2 * squared(a) := by root
 EOF
 # what verify says of a program: its verdicts and what stands beside them, the closing list left out
 said() { "$folder/bin/wax" verify "$@" 2>&1 | grep -vE '^rests on|^certificates:'; }
@@ -48,11 +62,14 @@ record() {
 }
 asked=$(question "$folder/root")
 check "a law the provers leave open is one question" "${#asked}" "64"
+check "a question asked again, its proofs kept by the run before, is the same question" "$(question "$folder/root")" "$asked"
 check "the law of the same word defined otherwise is another question" "$([ "$(question "$folder/other")" != "$asked" ] && echo another)" "another"
+check "a law whose function's result has another condition is another question" "$(question "$folder/positive" | grep -vc "$asked")" "1"
 answers=$(record answers "$asked")
 check "a law a signed record answers is Proved, its checkers and classical choice named" "$(verdicts --answers "$answers" "$folder/root.wax")" "root: Proved, rests on wean, lean, Classical.choice"
 check "the same definitions in another file have the same question, and a law by it rests on the same" "$(verdicts --answers "$answers" "$folder/moved/again.wax")" "root: Proved, rests on wean, lean, Classical.choice
 rooted: Proved, rests on wean, lean, Classical.choice"
+check "a law a record answers rests on the axiom a proof inside its statement uses" "$(verdicts --answers "$(record assumed "$(question "$folder/assuming")")" "$folder/assuming.wax" | grep -o bounded | sort -u)" "bounded"
 check "without the records the law is not proved, whatever a run with them left beside it" "$(said "$folder/root.wax" | grep -c Proved)" "0"
 other=$(said --answers "$answers" "$folder/other.wax")
 check "a false law is not proved by the record of a true one of its name" "$(grep -c Proved <<<"$other") $(grep -c 'are of no question' <<<"$other")" "0 1"

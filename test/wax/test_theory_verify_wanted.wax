@@ -28,3 +28,5 @@ check("a case whose field is a value proves its enum", verified("value_field_cas
 check("a refused proof shows its statement as written", lines_with(verified("statement_shown", "law bad: Equal(nat, 1 + 1, 3) := Equal.refl"), "gives Equal(nat, 1 + 1, 3)"), 1)
 # a case's field whose type names a field before it, as Exists.intro(w, h: p(w)) of wiki/proposition.md
 check("a case's field may name the fields before it", verified("field_names_field", "enum Some: Prop { witness(n: nat, e: Equal(nat, n + n, 4)): Some }\nlaw s: Some := Some.witness(2, Equal.refl(nat, 4))"), "s: Proved")
+# an equality of types turns a value of one into the same value of the other (wiki/decidability.md "Data from a proof")
+check("a proof that two types are equal casts a value of one to the other", verified("cast_kept", "cast(e: A == B, x: A): B := match e { refl => x }\nlaw kept(a: int): cast(refl, a) == a"), "kept: Proved")
