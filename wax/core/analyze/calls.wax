@@ -651,10 +651,10 @@ owned_first(called: Node, given: list, scopes: list, s: TypingState) as list := 
 	own = own_words(called, given, scopes, s)
 	with_last_scope([own] + scopes.map(scope => scope.filter(definition => not own.any(word => word.key == definition.key))), boxed_words(called, given, s))
 }
-/* An any may hold a value of every record, so the words taking a record there are tested for it too, outermost: the
+/* An any or a union may hold a value of a record, so the words taking a record there are tested for it too, outermost: the
    library's show of a list<any> finds a program's show(p: P) */
 boxed_words(called: Node, given: list, s: TypingState) as list<Signature> := {
-	boxed = (1 to #given).filter(at => value_type(given#at) == ANY_TERM)
+	boxed = (1 to #given).filter(at => held_boxed(value_type(given#at)))
 	if boxed is empty or is_closed_word(called) { return [] }
 	definitions_named(text(called), s).filter(definition => #given <= #definition.parameters and not s.lambdas.has(definition.key) and boxed.any(at => record_named(s.records, base_or_self(definition.parameters#at)) != ø))
 }

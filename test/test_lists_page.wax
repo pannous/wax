@@ -114,3 +114,7 @@ check("a slice from one place up to another", (([3, -1, 4]) where it > 0).slice(
 class Shown { x: int }
 mixed: list<any> = [Shown(1), 2]
 check("a list of any shows each value as its own type shows it", text(mixed), "[Shown{x: 1}, 2]")
+check("so does a list whose items' types are found", ["${["a", Shown(1)]}", text([Shown(2), 3])], ["[\"a\", Shown{x: 1}]", "[Shown{x: 2}, 3]"])
+either: Shown or text = Shown(4)
+check("and a value of one type or another", printed_as(either), "Shown{x: 4}")
+printed_as(x: T) as text := show(x)
