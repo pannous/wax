@@ -7,6 +7,10 @@
 # stderr. Maps and catches of a text are in its memory too; `any`, `number` and the enum cases holding them stay GC
 # values it cannot use.
 #   wax/extensions/native/build.sh [--standalone] [--fast] [--wax <executable>] <compiler.wasm> <program.wax> <executable> [<C compiler arguments>…]
+#   wax/extensions/native/build.sh --module <module.wasm> <executable> [<C compiler arguments>…]
+# --module: a program compiled already, with its values garbage collected, by `wax build` (driver.wax built): any program,
+# where the form above takes one of no GC value. Its wasm2c is wax's own wabt with garbage collection (wabt.sh),
+# its entry program.c
 # --standalone: the parts of the compiler's seed folder (scripts/lib/wax-beside.sh WAX_PARTS) built into the executable,
 # which the native wax unpacks once into its cache folder (main.c wax_seed, linking.wax seed_folder_found) in place of
 # a wax-seed/ folder beside it; and each library -l<name> whose static library lib<name>.a is in a -L folder linked
@@ -32,21 +36,27 @@ STANDALONE_OPTION=--standalone
 FAST_OPTION=--fast
 # the seed's name: the first digits of its parts' contents hashed, so a seed built again unchanged finds its unpacked folder
 SEED_NAME_DIGITS=12
+# how many hex digits name wasm2c's runtime compiled, kept in wax's cache folder (wabt.sh KEPT_FOLDER)
+RUNTIME_KEY_DIGITS=16
 # the main thread's stack, 256 MB (lib/native/wasi.c PROGRAM_STACK_BYTES, the thread it gives elsewhere)
 MAIN_STACK_BYTES=0x10000000
 
 # spelled the same in wax/extensions/native/driver.wax WAX_OPTION, which passes it
 WAX_OPTION=--wax
-standalone="" wax_executable="" fast=()
+# spelled the same in driver.wax MODULE_OPTION, which passes it
+MODULE_OPTION=--module
+standalone="" wax_executable="" fast=() module=""
 while true; do
 	case ${1-} in
 		"$STANDALONE_OPTION") standalone=1; shift ;;
 		"$FAST_OPTION") fast=("$FAST_OPTION"); shift ;;
 		"$WAX_OPTION") wax_executable=${2-}; shift $(($# > 1 ? 2 : 1)) ;;
+		"$MODULE_OPTION") module=${2-}; shift $(($# > 1 ? 2 : 1)) ;;
 		*) break ;;
 	esac
 done
-[ $# -ge 3 ] || { echo "usage: $0 [$STANDALONE_OPTION] [$FAST_OPTION] [$WAX_OPTION <executable>] <compiler.wasm> <program.wax> <executable> [<C compiler arguments>…]" >&2; exit 2; }
+[ -z "$module" ] || set -- "" "" "$@"
+[ $# -ge 3 ] || { echo "usage: $0 [$STANDALONE_OPTION] [$FAST_OPTION] [$WAX_OPTION <executable>] <compiler.wasm> <program.wax> <executable> [<C compiler arguments>…], or $0 $MODULE_OPTION <module.wasm> <executable> [<C compiler arguments>…]" >&2; exit 2; }
 compiler=$1 program=$2 executable=$3
 shift 3
 # whole_archive <static library>: the linker's arguments that link all of it
@@ -87,6 +97,47 @@ here="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # the C headers travel with this script, never with the compiler: the seed folder's lib/ (two folders up) or the tree's (three)
 library=$(for up in ../.. ../../..; do [ -d "$here/$up/lib/native" ] && { cd -P "$here/$up/lib" && pwd -P; break; }; done)
 [ -n "$library" ] || { echo "build.sh: no lib/native beside this script ($here)" >&2; exit 1; }
+source "$here/wabt.sh"
+# the C compiler's and the linker's arguments that leave out what a program of --module does not reach, its functions
+# hidden (HIDDEN) but those found by name
+HIDDEN=-fvisibility=hidden
+unused_dropped() {
+	case $(uname -s) in
+		Darwin) echo "-Wl,-dead_strip -Wl,-x" ;;
+		*) echo "-Wl,--gc-sections -Wl,-s" ;;
+	esac
+}
+# compiled <C file> <object> [<flag>…]
+compiled() {
+	local file=$1 object=$2
+	shift 2
+	"$C_COMPILER" $C_FLAGS -ffunction-sections -fdata-sections -I"$building" -I"$wabt/$WASM2C_RUNTIME" -I"$wabt/$WABT_HEADERS" -I"$library" -c "$file" -o "$object" "$@"
+}
+# runtime_compiled: the folder of the wabt's runtime compiled, kept for its sources, the C compiler and its flags
+runtime_compiled() {
+	local kept making part
+	kept=$KEPT_FOLDER/wasm2c-runtime-$({ cat "$wabt/$WASM2C_RUNTIME"/* "$wabt/$WABT_HEADERS"/wasm-rt*.h; "$C_COMPILER" --version; echo "$C_FLAGS"; } | shasum | cut -c1-$RUNTIME_KEY_DIGITS)
+	if [ ! -d "$kept" ]; then
+		making=$kept.$$
+		mkdir -p "$making"
+		for part in impl mem-impl exceptions-impl gc-impl; do compiled "$wabt/$WASM2C_RUNTIME/wasm-rt-$part.c" "$making/$part.o" $HIDDEN || return 1; done
+		if [ -d "$kept" ]; then rm -rf "$making"; else mv "$making" "$kept"; fi
+	fi
+	echo "$kept"
+}
+if [ -n "$module" ]; then
+	wabt=$(wabt_folder "$here/../../..")
+	building="$executable.build"
+	mkdir -p "$building" && building="$(cd -P "$building" && pwd -P)"
+	"$wabt/bin/wasm2c" --enable-gc "$module" -n "$MODULE_NAME" -o "$building/$MODULE_NAME.c"
+	awk -f "$here/glue.awk" "$building/$MODULE_NAME.h" >"$building/glue.c"
+	runtime=$(runtime_compiled)
+	compiled "$building/$MODULE_NAME.c" "$building/$MODULE_NAME.o" $HIDDEN
+	compiled "$here/program.c" "$building/entry.o"
+	"$C_COMPILER" $C_FLAGS $(system_linked) $(unused_dropped) -o "$executable" "$building/$MODULE_NAME.o" "$building/entry.o" "$runtime"/*.o -lm "$@"
+	rm -rf "$building"
+	exit
+fi
 # wax_compiled <arguments>: the compiler run by the wax given, else by the host
 if [ -n "$wax_executable" ]; then wax_compiled() { "$wax_executable" "$@"; }
 else source "$here/../../../scripts/lib/wax-host.sh"; wax_compiled() { wax_ran "$@"; }; fi

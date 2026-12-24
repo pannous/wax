@@ -38,7 +38,7 @@ TRIM_PASSES := { "unused": "--closed-world --remove-unused-module-elements", "no
 UNREAD_DROPPED := "--ignore-implicit-traps --vacuum --remove-unused-module-elements"
 # The program itself is merged under this name, which nothing imports.
 PROGRAM_NAME := "program"
-BINARYEN_MISSING := "wax build --wasm: linking or trimming failed; it runs Binaryen's wasm-merge, wasm-metadce and wasm-opt (brew install binaryen)"
+BINARYEN_MISSING := "wax build: linking or trimming failed; it runs Binaryen's wasm-merge, wasm-metadce and wasm-opt (brew install binaryen)"
 
 /* the path of the module a name names, beside the importing module unless it starts at the root, else the file of
    its name beside the importer (a seed's tools and its modules move together), else in the folder of the library a
