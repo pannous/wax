@@ -102,10 +102,12 @@ certified_or(by: ByHole, answer: (ByHole) -> Term?) as Term? := {
 }
 # Answer a question, its statement closed and its bytes given, by a certificate, else by a search.
 certified_by(by: ByHole, answer: (ByHole) -> Term?, statement: Term, asked: text) as Term? := {
-	if CERTIFICATES.file == "" { return answer(by) }
+	e = by.c.environment
+	/* what a function's body states of its own calls is proved by a term, whose calls its recursion compiles with the
+	   body's; a theorem would speak of the promise the recursion takes away */
+	if CERTIFICATES.file == "" or constants_in(statement).any(used => e.promised.has(constant_id(used))) { return answer(by) }
 	key = hashed(asked, CERTIFIED_HASHES)
 	name = CERTIFIED_PREFIX + "${key}"
-	e = by.c.environment
 	# the laws a search declares first are what a certificate may rest on, so they are there for a hit too
 	integer_laws_ready(e)
 	if declaration(e, name) == ø {
@@ -128,6 +130,8 @@ searched_for(by: ByHole, answer: (ByHole) -> Term?, statement: Term, asked: text
 		if by.quiet { UNPROVED.found[digest] = yes }
 		return ø
 	}
+	# asked before what it computes by was declared, it failed then: the next run searches it
+	UNPROVED.found.remove(digest)
 	closed = try closed_over(by.c, proof, by.context, yes) catch (e: text) { return proof }
 	CERTIFICATES.written.add(try certificate_made(e, key, asked, statement, closed) catch (unnamed: text) { return proof })
 	proof

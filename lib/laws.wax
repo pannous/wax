@@ -34,11 +34,11 @@ class LawTrial { holds: () -> bool; values: list<text> }
 law_trial(holds: () -> bool, values: list<text>): LawTrial := LawTrial(holds, values)
 # the binder's value as a trial shows it: `x = 0`, `t = "a"`
 trial_shown(binder: text, value: T): text := "${binder} = ${show(value)}"
-/* Tested when every trial holds, FAILED with the first one that breaks, its values the counterexample; Untested where a
+/* Tested when every trial holds, FAILED with the first one that breaks or raises, its values the counterexample; Untested where a
    binder's type gives no values to try. The trials are judged one by one up to the first that breaks, the shortest
    written values first, so a value too large to compute with hides no smaller counterexample */
 UNTRIED := "Untested, no values of its binders' types to try"
 law_tried(name: text, trials: list<LawTrial>) := {
-	broken = trials.sorted(by: trial => #trial.values.join("")).find(trial => not trial.holds())
+	broken = trials.sorted(by: trial => #trial.values.join("")).find(trial => not (try trial.holds() catch (raised: text) { no }))
 	print "${name}: " + (if trials is empty then UNTRIED else if broken is ø then "Tested" else if broken!.values is empty then "FAILED" else "FAILED, counterexample " + broken!.values.join(", "))
 }

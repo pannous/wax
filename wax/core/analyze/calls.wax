@@ -108,7 +108,13 @@ statement_term(written: Node, frame: TypeFrame, reading: Entering, s: TypingStat
 	/* typed in the frame of its function under its Γ, so the calls it makes hold their terms; while its locals are
 	   being entered, a hypothesis's, under the reading that reads it, the parameters before it */
 	held = typed_form(written, s, frame, ø)
-	term = term_of(held, reading) ?? denoted_held(held, frame.typed_function, reading, s) ?? return equality_stated(held, reading)
+	found = term_of(held, reading) ?? denoted_held(held, frame.typed_function, reading, s)
+	# a call in it that waits for a proof, `f(n + 1)` of a nat, is decided here, a type being read before the body
+	if found == ø and TYPES.proving and frame.gamma != ø and (frame.gamma!).typing {
+		frame.gamma = proving_reading(frame.gamma!, instances_keyed(s.functions))
+		return statement_term(written, frame, reading, s)
+	}
+	term = found ?? return equality_stated(held, reading)
 	level = universe_level(type_of(reading.c, term))
 	if level == ø then proposition_of(TYPES.environment, term) else if level! == TYPE_LEVEL then type_computed(written, term, reading, s) else term
 }
