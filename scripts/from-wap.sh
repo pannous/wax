@@ -152,6 +152,19 @@ named_anew() { perl -CS -Mutf8 -MFile::Find -e '
 				qq{# fetched <address of a release\x{27}s asset> <file>: by gh where it is signed in, which reads a private repository\x{27}s too\nfetched() {\n\tlocal asset=\${1##*/} release=\${1%/*}\n\tif gh auth status >/dev/null 2>&1; then gh release download "\${release##*/}" --repo "\$REPOSITORY" --pattern "\$asset" --output "\$2" --clobber\n\telse curl -fsSL --retry 3 "\$1" -o "\$2"; fi || fail "the download of \$1 failed"\n}}],
 		],
 		".github/workflows/cloud-toolchain.yml" => [["sudo bash scripts/cloud-toolchain.sh", "sudo -E bash scripts/cloud-toolchain.sh"]],
+		# a run that failed is a report by itself: its error stands for a comment left empty
+		"web/playground/playground.js" => [
+			[qq~function bugReport() {\n~, qq~function bugReport() {\n\tconst sourceIncluded = \$("bug-source").checked;\n~],
+			[q{const source = $("bug-source").checked ?}, q{const source = sourceIncluded ?}],
+			[q{comment: $("bug-comment").value, express}, q{comment: $("bug-comment").value.trim() || (sourceIncluded ? errorShown() : ""), express}],
+			["// unticked \"include source\" sends the comment alone", qq~// the error the last run shows, its value or its first diagnostic; empty where it shows none\nconst errorShown = () => \$("output").querySelector("#value.error, .diagnostics li.error")?.innerText.trim() ?? "";\n\n// unticked "include source" sends the comment alone~],
+			["if (!report.comment.trim()) return showBugStatus(\"write what went wrong first\", true);", "if (!report.comment) return showBugStatus(\"the program shows no error: write what went wrong\", true);"],
+		],
+		"web/playground/test_in_browser.py" => [
+			["REPORT_PRINTED = \"reported\"\n", "REPORT_PRINTED = \"reported\"\nFAILING_REPORT_CODE = \x{27}raise \"broken on purpose\"\x{27}\nFAILING_REPORT_ERROR = \"broken on purpose\"\n"],
+			["	open_page(page_url)\n	wait_for_isolation()\n	report = shown[\"report\"]\n", qq~	uncommented = \{\}\n	for name, program in (("failing", FAILING_REPORT_CODE), ("sound", REPORT_CODE)):\n		run_code(program)\n		said = browser("eval", """(() => \{ document.getElementById("bug-comment").value = ""; document.getElementById("bug-source").checked = true; return playground.bugReport().comment; \})()""")\n		uncommented[name] = json.loads(said) if said.startswith(\x{27}"\x{27}) else said\n	open_page(page_url)\n	wait_for_isolation()\n	report = shown["report"]\n~],
+			["	wrong += [] if \"refused\" in shown[\"status\"]", qq~	wrong += [] if FAILING_REPORT_ERROR in uncommented["failing"] else [f"a failed run is no report by itself: \{uncommented[\x{27}failing\x{27}]!r\}"]\n	wrong += [] if uncommented["sound"] == "" else [f"a sound run reports an error: \{uncommented[\x{27}sound\x{27}]!r\}"]\n	wrong += [] if "refused" in shown["status"]~],
+		],
 		# samples/ and wiki/ come with the checkout
 		"notes/cloud/landing-suite.md" => [$samples_cloned],
 		"notes/cloud/full-suite.md" => [$samples_cloned],

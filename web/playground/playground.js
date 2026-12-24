@@ -1568,11 +1568,15 @@ function startBugButton() {
 	};
 }
 
+// the error the last run shows, its value or its first diagnostic; empty where it shows none
+const errorShown = () => $("output").querySelector("#value.error, .diagnostics li.error")?.innerText.trim() ?? "";
+
 // unticked "include source" sends the comment alone: no program, no output (the version and page still go along)
 function bugReport() {
+	const sourceIncluded = $("bug-source").checked;
 	const run = reportedRun();
-	const source = $("bug-source").checked ? { code: run.code, output: run.output } : { code: "", output: "" };
-	return { ...run, ...source, comment: $("bug-comment").value, express: $("bug-express").checked, quick: $("bug-quick").checked, console: consoleReport(), project: BUG_PROJECT,
+	const source = sourceIncluded ? { code: run.code, output: run.output } : { code: "", output: "" };
+	return { ...run, ...source, comment: $("bug-comment").value.trim() || (sourceIncluded ? errorShown() : ""), express: $("bug-express").checked, quick: $("bug-quick").checked, console: consoleReport(), project: BUG_PROJECT,
 		token: $("bug-token").value.trim() || stored(BUG_TOKEN_KEY) || BUG_TOKEN };
 }
 
@@ -1588,7 +1592,7 @@ const askBugToken = () => {
 
 async function sendBugReport() {
 	const report = bugReport();
-	if (!report.comment.trim()) return showBugStatus("write what went wrong first", true);
+	if (!report.comment) return showBugStatus("the program shows no error: write what went wrong", true);
 	showBugStatus("sending…");
 	try {
 		const answer = await serviceFetch(BUG_REPORT_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(report) });
