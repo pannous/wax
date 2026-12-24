@@ -1,0 +1,3 @@
+# a module of colors, for test_colors_elsewhere.wax: the program names words of draw, whose modules use color too
+use color
+warm() := orange

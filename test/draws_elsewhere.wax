@@ -1,0 +1,3 @@
+# a module that draws, for test_draw_elsewhere.wax: the program using it names show() without a use of its own
+use draw
+dot_drawn() := circle(5, 5, 3, red)

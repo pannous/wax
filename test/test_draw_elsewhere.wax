@@ -1,0 +1,7 @@
+# a word of a standard module that only a used module names in its `use` works in the program too (wiki/use.md "Library folders")
+use test.check
+use test.draws_elsewhere
+
+dot_drawn()
+show()
+check("show() shows the canvas a used module drew on", canvas.pixels[5 * canvas.width + 5], red)

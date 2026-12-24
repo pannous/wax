@@ -1,0 +1,6 @@
+# a standard module brought in for a word shares the modules a used module already uses (wiki/use.md "Library folders")
+use test.check
+use test.colors_elsewhere
+
+clear(warm())
+check("clear(warm()) paints the canvas in a used module's color", canvas.pixels[0], warm())
