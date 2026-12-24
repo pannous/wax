@@ -514,9 +514,11 @@ takes_map(parameter: Node) as bool := {
 }
 /* a field's value read as its holder's type has it: a field of a parameter's type, `item: T`, holds any value (its
    write boxed it, fits.wax field_checked), so its read is checked into the type the holder gives it, `int` of a
-   Box<int>; inside generic code, where that type is still a letter, it stays the any it is */
+   Box<int>; inside generic code, where that type is still a letter, it stays the any it is; a list whose condition
+   reads earlier fields, `items: n * int`, is shared as its parent, so its count stays (fits.wax shared) */
 field_read(read: Node, field: Node, holder: Term, record: Node, s: TypingState, f: TypeFrame?) as Node := {
 	type = field_type_in(field, holder, record)
+	if reads_fields(field) { return with_type_of(shared(with_type_of(read, reading_type_in(field, holder, record)), type, s), type) }
 	if type == ø or has_letters(type) or not letter_field(field, record) { return with_type_of(read, type) }
 	converted(with_type_of(read, ANY_TERM), type!, s, read, FIELD_HOLDS, f)
 }

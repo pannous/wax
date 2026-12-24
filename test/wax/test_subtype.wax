@@ -46,5 +46,9 @@ check("a value a joined condition refuses is refused while compiling", refused_b
 RANGED = "class Pair { low: int; high: int where it >= low }\np = Pair(1, 2)\n"
 check("a field whose condition reads an earlier field is made, read and set", ran("field_dependent", RANGED + "p.high = 5\nq: Pair = Pair{high: 9, low: 8}\nprint p\nprint q.high + p.low"), "Pair{low: 1, high: 5}\n10")
 check("a field's type of an earlier field's length holds a list of that length", ran("field_sized", "class Sized { n: nat; items: n * int }\nzeros(n: nat): n * int := (n * int)()\nprint Sized(3, zeros(3)).items"), "[0, 0, 0]")
+# wiki/subtype.md: a list held under a condition keeps its count, so it fits where another condition on the count holds
+SIZED = "class Sized { n: nat; items: n * int }\ntotal(n: nat, items: n * int): int := items.sum\nthree: 3 * int = [1, 2, 3]\ns = Sized(3, three)\n"
+check("a list held by its count is given where a parameter or a field wants that count", ran("count_held_again", SIZED + "print s.items\nprint total(3, three) + total(s.n, s.items)"), "[1, 2, 3]\n12")
+check("a list read from a field that holds its count refuses a new item", lines_with(ran("count_field_grown", SIZED + "s.items.add(4)"), "for a copy that may change"), 1)
 check("a value that breaks a condition reading an earlier field is refused, made, set, left out or known for another", ["print Pair(3, 2)", "print Pair{low: 3, high: 2}", "k = 7\nprint Pair(k, 3)", "k = 0\np.high = k", "class Late { low: int; high: int where it >= low = 5 }\nprint Late(1).high\nprint Late(7).high", "moved(low: int, p: Pair) := Pair(low, p.high)\nprint moved(9, p)"].map(broken => lines_with(ran("field_broken", RANGED + broken), "refused by condition: it >= low") > 0), [yes, yes, yes, yes, yes, yes])
 check("a field a later field's condition reads keeps its value", lines_with(ran("field_read_set", RANGED + "p.low = 0"), "make a new Pair with both values"), 1)

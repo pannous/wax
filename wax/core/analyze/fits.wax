@@ -106,6 +106,8 @@ type_held(n: Node) as Term? := fact_type(fact_of(n, TYPE)) ?? fact_type(fact_of(
 field_type(field: Node) as Term := written_type(declared_type(field)) ?? refused(field, "a field has a type")
 # whether a field's type reads earlier fields, `high: int where it >= low`
 reads_fields(field: Node) as bool := reads_others(written_type(declared_type(field)))
+# such a type in its holder, its record's letters given
+reading_type_in(field: Node, holder: Term, record: Node) as Term := letters_given(field_type(field), letters_filled(record, holder))
 /* a field's type in a value of its record's type: its constructor's Π applied to the type's parts, `item: T` of a
    Boxed<int> an int; in a Boxed<any>, which every Boxed fits as it is, `items: list<T>` is the any it is held as */
 field_type_in(field: Node, holder: Term, record: Node) as Term := if is_any_instance(holder) and letter_field(field, record) then ANY_TERM else case_kernel(record, case_holding(record, field), letters_filled(record, holder))#field_place(record, field)
@@ -228,7 +230,7 @@ letter_field(field: Node, record: Node) as bool := varies_with(written_type(decl
    a condition reading earlier fields reads them in `fields`, the instance's in their order; a value known to meet it for
    others is checked for these */
 field_checked(given: Node, field: Node, holder: Term, record: Node, value: Node, s: TypingState, f: TypeFrame?, wanted: Term? = ø, fields: list<Node> = []) as Node := {
-	type = if reads_fields(field) then letters_given(field_type(field), letters_filled(record, holder)) else wanted ?? field_type_in(field, holder, record)
+	type = if reads_fields(field) then reading_type_in(field, holder, record) else wanted ?? field_type_in(field, holder, record)
 	before = earlier(type, fields_of(record).map(each => text(declared_name(each))), fields)
 	known = not reads_fields(field) or ([given] + before).all(each => is_bound(each, DefinitionKind.Parameter)) and before.map(each => text(each)) == condition_reads(subset_condition(type)!).map(each => text(each))
 	fitting = converted(if known then given else with_type_of(given, parent_type(value_type(given)!)), type, s, value, FIELD_HOLDS, f, before)
@@ -363,6 +365,8 @@ held_trait(type: Term, s: TypingState) as Node? := annotated(record_declared(rec
    a value narrowed, by the narrowing's own call, its parent's narrowing first */
 narrowing_converted(n: Node, given: Term, wanted: Term, s: TypingState, at: Node, place: text, f: TypeFrame?, before: list<Node>) as Node := {
 	part = narrowed_part(given, wanted, s)
+	# a list held by its count alone is held under another condition as it is, a `3 * int` where an `n * int` is: neither lets its count change
+	if part == ø and has_fact(shared(n, narrowed_type(wanted)!, s), ITEMS_SET) { return narrowed_call(term_converted(with_type_of(without_attribute(n, SHARED_AS), narrowed_type(wanted)!), n), wanted, at, s, f, before) }
 	if part == ø then narrowed_call(converted(n, narrowed_type(wanted)!, s, at, place, f), wanted, at, s, f, before) else converted(narrowed_call(n, part!, at, s, f), wanted, s, at, place, f, before)
 }
 # whether a value of the given type enters the wanted one by a narrowing's call
