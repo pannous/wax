@@ -708,7 +708,7 @@ read_lettered(read: Read, given: Term, wanted: Term) as Read? := {
 }
 /* the types whose values pass an any's test for a type: its own and those declared below it and read as it, a range for a list<int> (stage.wax passes); a number has
    no box of its own, its values are ints and floats */
-passing_types(type: Term, declared: list<Read>) as list<Term> := if is_union(type) then union_parts(type).flat_map(part => passing_types(part, declared)) else if same(type, NUMBER_TERM) then [INT_TERM, FLOAT_TERM] else [type] + declared.filter(read => read.passes and same(read.read, type)).map(read => read.given)
+passing_types(type: Term, declared: list<Read>) as list<Term> := if is_union(type) then union_parts(type).flat_map(part => passing_types(part, declared)) else (if same(type, NUMBER_TERM) then [INT_TERM, FLOAT_TERM] else [type]) + declared.filter(read => read.passes and same(read.read, type)).map(read => read.given)
 /* the declared reads toward a type that make a new value, `float(n: int)`: a value of their given types can be one, read
    so, where it reads back as itself (core/analyze/conditions.wax read_back) */
 new_reads(type: Term, declared: list<Read>) as list<Read> := declared.filter(read => not read.passes and type_word(read.read) == type_word(type))

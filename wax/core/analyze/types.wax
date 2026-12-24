@@ -507,7 +507,7 @@ form_typed(n: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := ma
 	# a proof's word, `refl`, also where it names a library case, as Equal.refl, wherever its enum is not the type wanted
 	Symbol(name) => if PROOF_WORDS.contains(name) and (question_word(n, name) or expected != ø and is_bound(n, DefinitionKind.Case) and expected_holder(enum_declaring(s.records, n), expected) == ø) then proof_typed(n, name, expected) else name_typed(n, s, f, expected)
 	# a narrow float wanted is made of the numeral by its own word: `x: float32 = 1.5` (wiki/primitive.md)
-	Number(value) => if expected != ø and WORD_LAYOUTS.get(type_text(expected!)) == F32 then word_called(n, type_text(expected!), [typed_form(n, s, f, ø)], expected, s, f) else with_type_of(n, if value is int then whole_type(n, value, expected) else if fact_of(n, WHOLE_DIGITS) != ø then INT_TERM else FLOAT_TERM)
+	Number(value) => if expected != ø and WORD_LAYOUTS.get(type_text(expected!)) == F32 then word_called(n, type_text(expected!), [typed_form(n, s, f, ø)], expected, s, f) else if value is int or has_fact(n, WHOLE_DIGITS) then with_type_of(n, if value is int then whole_type(n, value, expected) else INT_TERM) else if expected == FLOAT_TERM then with_type_of(n, FLOAT_TERM) else decimal_typed(n, s, f)
 	/* a type as a value, typed already (type_value), stays the type it denotes when a statement in a type's place is
 	   typed again as the kernel reads it (core/analyze/calls.wax statement_term) */
 	Text(value) => if has_fact(n, DENOTES) then n else if #value == 1 and expected != ø and type_text(expected!) == CODEPOINT_TYPE then with_type_of(refitted(Number(ord(value.codepoints#1)), n), CODEPOINT_TERM) else with_type_of(n, TEXT_TERM)
@@ -516,6 +516,16 @@ form_typed(n: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := ma
 	Empty => with_type_of(n, EMPTY_TERM)
 	# a type written where a value stands, `vector(int, 3)`, is the type as a value
 	_ => if is_type_written(n) then written_type_value(n, s, f) else refused(n, "the typing stage reads only kernel forms")
+}
+/* a decimal literal is the exact number it writes, `0.1` decimal(1, 1), made by the types module's word (types/exact.wax)
+   and holding the literal, which a float wanted takes in its place (calls.wax as_read); `1e-7` is a float (wiki/number.md) */
+DECIMAL_WORD := "decimal"
+DECIMAL := "decimal literal"
+decimal_typed(n: Node, s: TypingState, f: TypeFrame) as Node := {
+	written = (text_of(fact_of(n, WRITTEN)) ?? "${n}").replace("_", "")
+	if written.contains("e") or written.contains("E") { return with_type_of(n, FLOAT_TERM) }
+	halves = written.split(".")
+	with_fact(word_called(n, DECIMAL_WORD, [whole(halves.join("")), Number(#(halves#2))].map(part => typed_form(placed_like(part, n), s, f, INT_TERM)), ø, s, f), DECIMAL, n)
 }
 # a whole numeral's type: the whole word wanted, `x: i32 = 5`, else int; refused where it does not fit the word's bits
 whole_type(n: Node, value: int, expected: Term?) as Term := {

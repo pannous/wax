@@ -574,6 +574,8 @@ as_read(n: Node, wanted: Term, s: TypingState, f: TypeFrame?) as Node := {
 		return with_type_of(refitted(with_items(n, items_of(n).map(item => converted(item, item_type(wanted)!, s, item, LIST_HOLDS, f))), n), wanted)
 	}
 	read = read_type(given, wanted, s) ?? refused(n, "this value reads as no other type")
+	# a decimal literal read as a float is the float it writes, a constant
+	if read == FLOAT_TERM and has_fact(n, DECIMAL) { return with_type_of(fact_of(n, DECIMAL)!, FLOAT_TERM) }
 	/* a read a word declared @read gives is a call of that word, by its key: a program's own text(c: codepoint) takes no
 	   read, an atom where a Node is wanted is its case by Node(t: text) (nodes.wax); the type wanted settles the call's
 	   own letters, `R` of `quotient(a: T): quotient(T, R)` where a rational is */
