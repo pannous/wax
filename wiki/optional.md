@@ -82,6 +82,8 @@ Only a missing value takes the right side: `0`, `""` and `[]` are values. On `bo
 word for it, which `wax format` writes as `or` wherever `or` reads only one way; `default` also replaces an  
 error ([[keyword]]).  
 
+`person.address.city or "unknown"` is `"unknown"` when the person has no address, or the address no city.  
+
 See [[monad]] for abstract extension and [[pipe]] for simple syntax.  
 
 ## Optional results  
