@@ -14,6 +14,13 @@ QUOTE := 34
 NEWLINE := 10
 MODULE_ENDING := ".wax"
 PROGRAM_CACHE := "program"
+/* the tool fetching packages (extensions/packages/fetch.wax): `wax fetch [name…]`, and for a program naming a module that is
+   neither beside it, in the library nor in a folder packages/ above it */
+FETCH_PART := "fetch.wasm"
+FETCH_COMMAND := "fetch"
+PROGRAM_FETCHED := "program"
+PACKAGES_FOLDER := "packages"
+module_missing = no
 # The real paths of the files hashed so far.
 hashed_files: list<text> = []
 
@@ -21,16 +28,24 @@ hashed_files: list<text> = []
    the run's module file and its machine code kept; 0 where it was not, said */
 program_module(program: text, compiler_hash: int, code: text = "") as int := {
 	global module_file
-	cache = cache_named(seed_part(PROGRAM_CACHE), program_hashed(compiler_hash, program, code))
+	cache = program_cache(compiler_hash, program, code)
 	# a compile given options runs anew, so it says what they ask for
 	cached = if compile_options is empty then deserialized(cache) else 0
 	if cached != 0 { return cached }
+	if module_missing {
+		if not fetch_ran([PROGRAM_FETCHED, source_named(program, code)], code) { return 0 }
+		cache = program_cache(compiler_hash, program, code)
+	}
 	if not compiled_collecting(program, code) { return 0 }
 	module = module_compiled(module_file)
 	# an uncertified program's machine code is not kept, so each run says so until wax verify certifies it
 	if module != 0 and uncertified_note(module_file) == "" { cache_written(module, cache) }
 	module
 }
+# where the machine code of the program as its files are now is kept
+program_cache(compiler_hash: int, program: text, code: text) as text := cache_named(seed_part(PROGRAM_CACHE), program_hashed(compiler_hash, program, code))
+# the fetching tool run in this process, its words handed over as they are
+fetch_ran(words: list<text>, code: text = "") as bool := module_ran(module_loaded(seed_part(FETCH_PART)), [seed_part(FETCH_PART)] + words, seed_part(FETCH_PART), code)
 /* the program compiled to the run's module file by the compiler on an engine with wasmtime's own collector: `--no-gc`
    is the program's, and the compiler compiling it collects, its machine code that of every run */
 compiled_collecting(program: text, code: text) as bool := {
@@ -78,10 +93,24 @@ named_hashed(hash: int, path: text, bytes: int, size: int, mark: text) as int :=
 		ends = memchr(start, if quoted then QUOTE else NEWLINE, bytes + size - start)
 		end = if ends == 0 then bytes + size else ends
 		written = c_copied(start, end - start)
-		gone_on = sources_hashed(gone_on, beside(path, if quoted then written else module_path(written)))
+		gone_on = sources_hashed(gone_on, if quoted then beside(path, written) else module_named(path, module_path(written)))
 		found = memmem(end, bytes + size - end, c_text(mark), byte_count(mark))
 	}
 	gone_on
+}
+/* the file a module's name means from a path: beside it, else the package of that name in the nearest folder above; ""
+   where neither is, noted when the library has none either */
+module_named(path: text, file: text) as text := {
+	global module_missing
+	if access(beside(path, file), EXISTS) == 0 { return beside(path, file) }
+	above = realpath(folder_part(path), 0)
+	while byte_count(above) > 1 {
+		package = above + "/" + PACKAGES_FOLDER + "/" + bytes_between(file, 0, byte_count(file) - byte_count(MODULE_ENDING)) + "/" + file
+		if access(package, EXISTS) == 0 { return package }
+		above = folder_of(above)
+	}
+	if access(seed_part(LIBRARY_PART + "/" + file), EXISTS) != 0 { module_missing = yes }
+	""
 }
 # A module name gives its file's path, with dots for folders: "shapes.round" is "shapes/round.wax".
 module_path(name: text) as text := name.trim().split(" ")#1.replace(".", "/") + MODULE_ENDING

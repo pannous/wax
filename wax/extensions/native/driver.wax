@@ -570,6 +570,7 @@ ran(action: Action, words: list<text>) := match action {
 	Action.Fix => fix_ran(words)
 	Action.Apply => applied(words)
 	Action.Optimize => compiler_ran(OPTIMIZE_COMMAND, words)
+	Action.Fetch => exit(if fetch_ran([FETCH_COMMAND] + words.drop(1)) then 0 else 1)
 	Action.Proved => proved_ran(words)
 	Action.Module => module_file_ran(words)
 	Action.Program => program_ran(words)

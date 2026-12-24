@@ -44,7 +44,7 @@ WAX_LIBRARY_TRIALS=laws.wax
 WAX_LIBRARY_TEST=wax/test_library.sh
 # the tools the native wax runs beside its compiler, each a program of wax/ compiled once wherever a seed folder is made:
 # its module's name there, then its source (`wax verify`, wax/extensions/native/driver.wax)
-WAX_TOOLS=(verify.wasm:wax/prove/verify.wax check.wasm:wax/prove/check.wax usage.wasm:wax/extensions/usage/usage.wax fix.wasm:wax/extensions/usage/fix.wax parse.wasm:wax/extensions/reading/parse.wax)
+WAX_TOOLS=(verify.wasm:wax/prove/verify.wax check.wasm:wax/prove/check.wax usage.wasm:wax/extensions/usage/usage.wax fix.wasm:wax/extensions/usage/fix.wax parse.wasm:wax/extensions/reading/parse.wax fetch.wasm:wax/extensions/packages/fetch.wax)
 # the lock file beside a compiler that its tools build under, so runs at once wait for one build, never each make their own
 WAX_TOOLS_LOCK=.tools.lock
 # the ending of the file beside a compiler that holds a tool's failed compile, its error: the runs after it fail at once
