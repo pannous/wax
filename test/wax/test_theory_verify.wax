@@ -258,3 +258,9 @@ check("a value the program defines stands for itself", verified("short_defined",
 check("a binder without a type is shown with the type it got", verified("binder_untyped", "law same(x): x == x"), "same, for every x: int: Proved")
 check("a misspelled word of a law is hinted at", lines_with(verified("short_hinted", "total = 2\nlaw 1 + 1 == totl"), "did you mean total?"), 1)
 check("a value a library defines keeps its meaning in a law", lines_with(verified("short_library", "law pi == pi"), "for every"), 0)
+
+# a proof past a value that may be missing (wiki/proof.md "What a proof rests on"): it names Fail where no value of the type is known
+BELOW := "type below = int where it < it\nsmall(n: int): below := n\n"
+check("a proof that needs a value of a type without any names Fail", lines_with(verified("rests_fail", BELOW + "law hidden(n: int, h: n == 987654321): small(n) < small(n)"), "hidden: Proved, rests on Fail"), 1)
+check("a law about a remainder rests on nothing", verified("remainder", "law kept(n: int): n % 7 < 7"), "kept: Proved")
+check("Fail proves no law by itself", unproved(verified("fail_no_lemma", BELOW + "law wrong(n: int, h: n == 987654321): n == 7"), "wrong"), yes)
