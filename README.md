@@ -1,5 +1,5 @@
-# <img src="web/playground/candle.svg" alt="" height="40"> Wax  
-
+# 🕯 Wax  
+<!-- # <img src="web/playground/candle.svg" alt="" height="40">  -->  
 <!-- Other potential names:  vale, wade, Wage, wage, wail, wake, waler, Wales, walk, wall, wane, ware, wave, weal, whale, wile wallie waf? wag waft, waif -->  
 <!-- wax way warrant waw 𐪅 ! ﻭ و ﻮ ࢱ ܘ  waver waft waka wadi warbler 🐦 wawa 💦 💧 🌊 🌢 🜄 -->  
 <!-- 𓈞 well 𓈟 well wag wat watt wand 🪄 𓂦  -->  
@@ -10,7 +10,7 @@
 <!-- wave WebAssembly ...  -->  
 <!-- W∃∀L  ⩖∃∀⌊ ω∃∀𝓁 𝗐∃∀𝗅  ∃∀  ∃∀  ∃∀  ∃∀  𝕨∃∀𝕝   𝔴∃∀𝔩  𝖜∃∀𝖑    common weal = wealth ++  weal ≈ real uwu ;) -->  
 
-A formal data format that is also a programming language, compiled straight to Wasm GC.  
+A formal data format and programming language, compiled straight to Wasm GC.  
 
 ```wax
 axiom contact.age > 0
@@ -18,7 +18,7 @@ contact{ name: James  age: 33 }
 law contact.age + 1 = 34  
 ```
 
-[[axiom]]s and [[law]]s are enforced, theorems are proven or trusted by [[certificate]].  
+[[axiom]]s and [[law]]s are enforced and verified, theorems are proven or trusted by [[certificate]].  
 
 The same notation holds your config, your markup and your program. Wax compiles it to WebAssembly GC structs (no linear-memory runtime, no JS glue), and the wax compiler is itself a WebAssembly module [written in wax itself](#self-hosted)!  
 
