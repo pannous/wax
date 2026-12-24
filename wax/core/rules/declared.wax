@@ -15,7 +15,9 @@ use core.bindings
 declared_rewritten(language: Language, module: Module, library: list<Signature>) as Node := costed(Stage.DeclaredRules, () => {
 	in_force = module.signatures + library
 	language.declarations.by_name = declarations_by_name(in_force)
-	language.declarations.cases = in_force.filter(signature => signature.record != ø).flat_map(signature => cases_of(signature.record!)).map(case_text)
+	# a name both a class and an enum's case is the one declared nearer: the program's, then a used module's
+	classes = in_force.filter(signature => signature.record != ø)
+	language.declarations.cases = (1 to #classes).flat_map(at => cases_of((classes#at).record!).map(case_text).filter(case => not (language.declarations.by_name.has(case) and classes.take(at - 1).any(nearer => nearer.name == case))))
 	/* A class the rules write is available to them again, `class C extends B` where B extends A: their output is
 	   declared and rewritten once more. The returned code is the rules' rewrite of a declared program. */
 	code = with_facts_of(rewritten_by(language, language.grammar.declared_rules, module.code), module.code)
