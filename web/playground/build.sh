@@ -294,7 +294,8 @@ for fixture in test/fixtures/compiled/*.wax; do
 done
 write_repository_served_files
 
-# a folder per guide chapter (notes/samples.md); golf/ and wit/ hold no menu samples, native/ only natively built ones
+# a folder per guide chapter (notes/samples.md); golf/ and wit/ hold no menu samples, native/ only natively built ones,
+# todo/<chapter>/ the ones that do not work
 python3 - "$page/samples.js" $(ls samples/*/*.wax | grep -v '^samples/\(golf\|wit\|native\)/') <<'PYTHON'
 import collections, glob, json, os, re, sys
 # a sample a browser cannot run says so on a line of its own, `# host: native: <why>` (or none), and stays out of the

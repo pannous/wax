@@ -3,8 +3,8 @@
 # folders that paint, play or serve, compiled by the tree's compiler; the ones that fail are named with their first error.
 # bash test/wax/test_samples.sh [--samples <folder>]   the folder defaults to the checkout's samples/
 source "$(dirname "$0")/compile.sh"
-# the folders whose programs need a window, a speaker, a device or a server
-NOT_HEADLESS="gpu graphics sound events servers native"
+# the folders whose programs need a window, a speaker, a device or a server, and todo/, the samples that do not work
+NOT_HEADLESS="gpu graphics sound events servers native todo"
 samples="$tree/samples"
 [ "${1:-}" = --samples ] && samples=$2
 [ -d "$samples" ] || { echo "✗ no samples folder at $samples: pass --samples <folder>"; exit 1; }

@@ -44,7 +44,9 @@ function inline(text) {
 const exampleNames = list => list.split(", ").map(name => name.trim().replace(/^"|"$/g, "")).filter(Boolean);
 
 function exampleLinks(line, chapter) {
-	const [tour, samples = ""] = line.slice(EXAMPLES_PREFIX.length).split(SAMPLES_SEPARATOR);
+	// a sample the page does not have (native only, or in samples/todo) gets no link
+	const [tour, samples] = line.slice(EXAMPLES_PREFIX.length).split(SAMPLES_SEPARATOR)
+		.map(list => exampleNames(list).filter(name => exampleSource(name) !== undefined));
 	const link = name => {
 		if (!chapterOfExample.has(name)) {
 			chapterOfExample.set(name, chapter);
@@ -58,9 +60,8 @@ function exampleLinks(line, chapter) {
 	};
 	const links = names => names.flatMap((name, index) => index ? [", ", link(name)] : [link(name)]);
 	// (a chapter of samples alone, Raylib and SDL, names no tour example)
-	const tourNames = exampleNames(tour);
-	const parts = tourNames.length ? [element("strong", {}, "Examples: "), ...links(tourNames)] : [];
-	if (samples) parts.push(parts.length ? " · samples/: " : element("strong", {}, "samples/: "), ...links(exampleNames(samples)));
+	const parts = tour.length ? [element("strong", {}, "Examples: "), ...links(tour)] : [];
+	if (samples?.length) parts.push(parts.length ? " · samples/: " : element("strong", {}, "samples/: "), ...links(samples));
 	return element("p", { className: "guide-examples" }, ...parts);
 }
 
@@ -207,7 +208,7 @@ function groupExamplesByChapter() {
 	const group = (label, names) => element("optgroup", { label }, ...names.map(option));
 	const chosen = $("examples").value;
 	const others = [...Object.keys(EXAMPLES), ...Object.keys(SAMPLES).sort()].filter(name => !chapterOfExample.has(name));
-	const chapters = [...examplesOfChapter].map(([chapter, names]) => group(chapter, names.filter(name => exampleSource(name) !== undefined)));
+	const chapters = [...examplesOfChapter].map(([chapter, names]) => group(chapter, names));
 	// a sample no chapter links yet: guide.md should give it a chapter, Advanced at the latest
 	$("examples").replaceChildren(...chapters, ...(others.length ? [group(MORE_SAMPLES, others)] : []));
 	$("examples").value = chosen;

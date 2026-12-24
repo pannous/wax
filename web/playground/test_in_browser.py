@@ -400,7 +400,7 @@ GUIDE_PLACES_CLICKED = ["guide-part-web", "guide-servers", "guide-logic"]  # a p
 GUIDE_PLACES_OPENED = ["guide-part-sound", "guide-servers", "guide-wax-reads-wax"]
 # card compiler-reload-per-example: picking examples in the menu reuses the page's worker and its loaded compiler
 EXAMPLE_SWITCH = "(picking examples in the menu keeps the page and its loaded compiler: no reload, no new worker, no stage of loading)"
-EXAMPLE_SWITCH_NAMES = ["sound_features", "hello", "circle", "hello"]
+EXAMPLE_SWITCH_NAMES = ["synth", "hello", "circle", "hello"]
 EXAMPLE_SWITCH_RUN_MS = 15000  # each example's run ends by then
 EXAMPLE_SWITCH_LOADING = "compiler|database|loading its scripts|downloading"  # a stage that means a start or a load
 GUIDE_PARTS_SHOWN = {"parts": ["Basics", "Numbers", "Text", "Data", "Events and tasks", "Web", "Graphics", "Sound", "Bigger programs", "Under the hood"], "part": "Graphics", "opened": True}
