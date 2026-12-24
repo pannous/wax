@@ -39,6 +39,8 @@ SYMBOL_NAMES := "∞∅€"
 # This is the largest int; an int's digits never pass it.
 LARGEST_INT := "9223372036854775807"
 SMALLEST_INT_DIGITS := "9223372036854775808"
+# A fraction's glyph ends the numeral it is glued to: `3½` is 3.5 (wiki/number.md).
+GLYPH_DECIMALS := { "½": ".5", "¼": ".25", "¾": ".75" }
 # A blank, a bracket, a separator or a quote ends a URL.
 URL_ENDS := " \t\n\r()[]{},;\"'`"
 # A name ending in `!` glued to its `(` calls a function that changes its argument (wiki/function.md).
@@ -109,7 +111,7 @@ number_read(r: Reader) := {
 		written += "." + (if fraction > end then slice_of(r, end, fraction) else "0")
 		end = fraction
 		is_float = yes
-	}
+	} else if GLYPH_DECIMALS.has(peek_at(r, end)) and name_end(r, end) == end + 1 { written += GLYPH_DECIMALS[peek_at(r, end)]; end += 1; is_float = yes }
 	if end + 1 < r.n and (r.code[end] == 'e' or r.code[end] == 'E') {
 		exponent_sign = r.code[end + 1]
 		signed = (exponent_sign == '-' or exponent_sign == '+') and end + 2 < r.n and is_digit(r.code[end + 2])

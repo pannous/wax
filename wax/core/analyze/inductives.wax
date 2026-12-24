@@ -74,7 +74,7 @@ enum_cases(record: Node, letters: list<Term>) as list<CaseTyped> := record_cases
 	allowed = letters + found.map(each => each.word) + case_fields(case).map(field => named_word(text(declared_name(field))))
 	written = case_result(case)
 	result = if written == ø then ø else closed_type(written_type(written), allowed)
-	CaseTyped(text(case_name(case)), place_key(case_name(case)), case_fields(case).map(field => text(declared_name(field))), case_fields(case).map(field => closed_type(written_type(declared_type(field)), allowed)), found, result, written != ø and result == ø, case)
+	CaseTyped(text(case_name(case)), place_key(case_name(case)), case_fields(case).map(field => text(declared_name(field))), case_fields(case).map(field => closed_type(kernel_type(written_type(declared_type(field))), allowed)), found, result, written != ø and result == ø, case)
 })
 # an enum's cases, a class's its one case, its constructor taking its fields (C1b: a class is a one-case block)
 record_cases(record: Node) as list<Node> := if is_structure(record) then [refitted(Call(record_declared(record), fields_of(record)), record)] else cases_of(record)
@@ -131,10 +131,16 @@ case_indexed(case: CaseTyped, letters: list<Term>, s: TypingState) as CaseTyped 
 	definers = values.map(each => found_definer(each.word, node))
 	# Read after typing an index has reached the functions it calls.
 	reading = () => fresh_reading(c, instances_keyed(s.functions), s).under(locals, definers.map(place_key))
-	read = (written: Node?) => closed_type(kernel_type(case_read(written, letters, values, definers, reading, s)), allowed, locals.map(local => local.variable))
+	read = (written: Node?) => closed_type(field_depending(written) ?? kernel_type(case_read(written, letters, values, definers, reading, s)), allowed, locals.map(local => local.variable))
 	written = case_result(node)
 	result = if written == ø then ø else read(written)
 	CaseTyped(case.name, case.definer, case.binders, case_fields(node).map(field => read(declared_type(field))), found, result, written != ø and result == ø, node)
+}
+/* a field's type whose condition reads earlier fields as the kernel holds it, a parameter's (terms.wax held_read): the
+   subtype's word applied to them, `high: int where it >= low` at low; ø for any other */
+field_depending(written: Node?) as Term? := {
+	type = written_type(written)
+	if reads_others(type) then apply_all(type!, condition_reads(subset_condition(type)!).map(word => parent_read(named_word(text(word)), reading_type(word)))) else ø
 }
 /* a type a case writes as the kernel holds it: a family applied to values reads each value, its enum's own parameter
    as the letter the block's parameter takes, a function type is the kernel's Π over its parts read so (`Even(n) ->
@@ -349,9 +355,9 @@ found_solved(el: Elaboration, id: int, constructor: Declaration, parameters: lis
 	}
 	apply_all(apply_all(constant(id, constructor.name, []), parameters + solved), values)
 }
-/* the type a constructor gives for these values, each of its field's own type as the kernel reads a value's; ø where
-   they are other values */
+/* the type a constructor gives for these values, each of its field's own type as the kernel reads a value's, one reading
+   earlier fields checked as it is applied; ø where they are other values */
 fields_given(type: Term, arguments: list, x: Entering) as Term? := match type.shape {
-	Pi(binder, domain, body) => if arguments is not empty and same(returns_dropped(kernel_value(arguments#1, x) ?? return ø), domain) then fields_given(body, arguments.drop(1), x) else ø
+	Pi(binder, domain, body) => if arguments is not empty and (domain.loose > 0 or same(returns_dropped(kernel_value(arguments#1, x) ?? return ø), domain)) then fields_given(body, arguments.drop(1), x) else ø
 	_ => if arguments is empty then type else ø
 }

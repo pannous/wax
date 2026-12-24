@@ -107,13 +107,10 @@ machine_code_copied() {
 }
 # tools_built: the native wax with the tools beside it (scripts/lib/wax-beside.sh WAX_TOOLS), for a script that runs
 # them (`wax verify`, `wax usage`): each compiled the first time a script asks, into the compiler's seed folder, which
-# every native wax built from then on copies, and copied beside this one; prints the native wax. With no wasm2c the
+# every native wax built from then on copies, and copied beside this one (wax_tools_beside); prints the native wax. With no wasm2c the
 # installed wax runs the modules, its own tools beside it
 tools_built() {
-	local module
-	command -v wasm2c >/dev/null || { echo "$wax"; return; }
-	wax_tools_built "$tree" "$seed_folder/wax.wasm" || return 1
-	for module in "${WAX_TOOLS[@]%%:*}"; do tree_copied "$seed_folder/$module" "$(dirname "$compiler")/$module" || return 1; done
+	! command -v wasm2c >/dev/null || wax_tools_beside "$wax" || return 1
 	echo "$wax"
 }
 # native_wax_built <folder> [--standalone]: the tree's native wax (wax/extensions/native/driver.wax) built into the

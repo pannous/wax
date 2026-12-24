@@ -1,11 +1,15 @@
 # Calls have other forms (notes/agents/wax-owner.md sugar/): `x.f(y)` is f(x, y), for any function and value, and
 # `x.f` is x's part named f, either a field or f(x) (kernel/forms.wax Get). A chain reads in order: `xs.map(f).sum`
 rule $x.$f($arguments...) => $f($x, $arguments...)
+# a block after a method call is its last argument, `xs.fold(0) { … }` (wiki/it.md)
+rule $x.$f($arguments...) $block: Braces => $f($x, $arguments..., $block)
 # An item after a part or a method call, `g.names["b"]`, `line.split(" ")[1][1:]`, takes the part or call first,
 # then its items: the reader joins the brackets to the name.
 rule $x.$part[$key] => ($x.$part)[$key]
 # A call of that item, `b.handlers["a"]("x")`, calls the item, never f on x.
 rule $x.$f[$key]($arguments...) => Get($x, "$f")[$key]($arguments...)
+# A number is never called: `fs#1(0)` calls the item.
+rule $xs#(($at: Number)($arguments...)) => ($xs#$at)($arguments...)
 rule $x.$f => Get($x, "$f")
 # A value piped into a call is its first argument, `photo |> blur(1)`; into a name, the one that takes it (wiki/sound.md).
 rule ($x |> $f($arguments...)) => $f($x, $arguments...)

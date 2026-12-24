@@ -101,7 +101,14 @@ form_bound(n: Node, scope: Scope, depth: int) as Node := match n {
 		# a class's or an enum's name is a function too, so it keeps which one it names, `Point` of `same(Point, p)`
 		if names_function(meant) and record_meant(scope, name) != ø then type_named_bound(meant, scope) else meant
 	}
-	Block(statements) => refitted(Block(all_bound(statements, block_scope(n, statements, scope, depth), depth)), n)
+	/* a function inside a function that reads the variables around it is the function value it writes, `added(n) := n + x`
+	   the same as `added = n => n + x` (wiki/function.md) */
+	Block(statements) => {
+		inner = block_scope(n, statements, scope, depth)
+		reading = if depth > PROGRAM_DEPTH then statements.find(statement => statement is Define and captures_of(bound(statement, inner, depth)) is not empty) else ø
+		if reading == ø { return refitted(Block(all_bound(statements, inner, depth)), n) }
+		form_bound(refitted(Block(statements.map(statement => if same_object(statement, reading!) then value_written(statement, bound(statement, inner, depth)) else statement)), n), scope, depth)
+	}
 	/* a definition giving a type, `vector(T, n: nat): Type := list<T> where #it == n`: a body standing as a type is bound as
 	   one, a body computing the type, `same(A: Sort(u), B: Sort(u)): Sort(u) := A`, as code */
 	Define(name, parameters, body) => with_captures(refitted(Define(defined_bound(name, parameters, scope, depth), parameters_bound(parameters, scope, depth), if defines_type(n) and stands_as_type(body, scope) then type_bound(body, body_scope(parameters, scope, depth, declared_type(name)), depth + 1) else body_bound(parameters, body, scope, depth, declared_type(name))), n), scope, depth)
@@ -122,7 +129,7 @@ form_bound(n: Node, scope: Scope, depth: int) as Node := match n {
 	# A function name glued to a map calls it, `style{a: 1}` style({a: 1}) (wiki/significant-whitespace.md).
 	Key(head, Op.None, List(items, Curly, separator)) => if names_function_in(head, scope) then bound(refitted(Call(head, [refitted(List(items, Curly, separator), n)]), n), scope, depth) else refitted(Key(type_named_bound(head, scope), Op.None, List(arguments_bound(items, scope, depth), Curly, separator)), n)
 	List(items, Curly, separator) => with_items(n, items.map(field => field_bound(field, scope, depth)))
-	Record(name, fields, variants) => refitted(Record(header_bound(name, scope), with_items(fields, items_of(fields).map(field => field_bound(field, scope))), with_items(variants, items_of(variants).map(variant => field_bound(variant, found_scope(variant, n, scope))))), n)
+	Record(name, fields, variants) => refitted(Record(header_bound(name, scope), with_items(fields, all_depending(parameters_unfolded(items_of(fields), scope)).map(field => field_bound(field, scope))), with_items(variants, items_of(variants).map(variant => field_bound(variant, found_scope(variant, n, scope))))), n)
 	# A type with parts where a value stands, `pair_type(…) := Pair<A, B>`, is that type, a value (wiki/type.md).
 	Key(head, Op.None, List(items, Less, separator)) => type_named_bound(n, scope)
 	# Any other kernel form, list value or atom has its parts bound in its scope.
@@ -490,14 +497,10 @@ parameters_scope(parameters: List, scope: Scope, depth: int) as Scope := within(
 parameters_bound(parameters: List, scope: Scope, depth: int) as Node := {
 	inner = parameters_scope(parameters, scope, depth)
 	typed = letters_filled(parameters_unfolded(items_of(parameters), inner), inner)
-	with_items(parameters, (1 to #typed).map(at => default_bound(bound(depending(typed#at, typed.take(at - 1)), inner, depth + 1), scope, depth)))
+	with_items(parameters, all_depending(typed).map(each => default_bound(bound(each, inner, depth + 1), scope, depth)))
 }
 parameters_unfolded(parameters: list<Node>, scope: Scope) as list<Node> := parameters.map(parameter => parameter_retyped(parameter, type => unfolded(type, scope)))
 unfolded(type: Node, scope: Scope) as Node := unfolded(applied_written(type, scope) ?? return type, scope)
-parameter_retyped(parameter: Node, retyped: (Node) -> Node) as Node := match parameter {
-	Key(name, Colon, type) => refitted(Key(name, Colon, retyped(type)), parameter)
-	_ => parameter
-}
 /* A letter, a one-letter name nothing defines, `n` of `dot(a: vector(number, n), b: vector(number, n))`, is what the
    first parameter whose condition is `side == n` makes of its value: that parameter is of the parent type, its condition
    only naming the letter; every other parameter and the result read that side of it, `#a` (wiki/type.md "Dependent Types") */
@@ -561,6 +564,12 @@ receiver_fields(parameters: List, scope: Scope, depth: int) as list<Definition> 
 }
 parameter_definitions(parameters: List, depth: int) as list<Definition> := items_of(parameters).map(p => Definition(text(parameter_name(p)), DefinitionKind.Parameter, parameter_name(p), depth))
 
+# the function value a function writes, its name's written result kept as binding found it
+value_written(function: Node, known: Node) as Node := match function {
+	Define(name, parameters, body) => refitted(Set(declared_name(name), with_fact(refitted(Fn(parameters, body), function), HEADER, header_of(known))), function)
+	_ => function
+}
+header_of(function: Node) as Node := match function { Define(name, parameters, body) => name; _ => function }
 /* A function with the fact `captures`: the names of the functions around it that its body reads, a nested function's
    reads included (the function passes them on), each defining name once in the order first read; [] when it captures
    nothing. A closure is built from them (core/emit/closures.wax). */

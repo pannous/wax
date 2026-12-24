@@ -19,6 +19,8 @@ rule unless $c $body => If($c, ø, $body)
 rule try $body... catch $error $handler: Braces => Try($body, $error => $handler)
 rule try $body... catch $handler: Braces => Try($body, _ => $handler)
 rule try $body... else $otherwise... => Try($body, _ => $otherwise)
+# a name given inside the try takes the otherwise too (wiki/try.md)
+rule try ($name = $value) else $otherwise... => $name = (try $value else $otherwise)
 # `finally` runs after the try either way, the try's value kept (wiki/keyword.md); a bare `try` keeps the raised Error
 # as its value
 rule try $body... catch $error $handler: Braces finally $last: Braces => { held = try $body catch $error $handler; $last; held }

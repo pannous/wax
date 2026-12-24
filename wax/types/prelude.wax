@@ -82,6 +82,9 @@ int_of_digits(written: text) as int := int_of_text(written)
 # the bits of two ints combined (wiki/function.md): `5 | 3` is 7, `5 & 3` is 1
 |(a: int, b: int) as int := prim int.or(a, b)
 &(a: int, b: int) as int := prim int.and(a, b)
+# of two truth values the logical or and and: `yes & no` is no (wiki/operator.md)
+|(a: bool, b: bool) as bool := a or b
+&(a: bool, b: bool) as bool := a and b
 |>(x: T, f: (T) -> R) as R := f(x)
 |(x: T, f: (T) -> R) as R := x |> f
 # exclusive or: of two ints bit by bit, `5 xor 3` is 6; of two bools yes when they differ

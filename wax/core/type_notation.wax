@@ -502,6 +502,8 @@ parents_in(type: Term?, dropped: (Node) -> bool) as Term? := if type == ø then 
    `Equal(nat, 2 + 2, 4)`; the types inside it as the rest of the type, `Equal(list<nat>, …)` in the kernel; any other
    type as it is */
 as_made(type: Term, dropped: (Node) -> bool = condition => yes) as Term := if takes_own_values(head(type)) then apply_all(head(type), arguments(type).map(part => parents_in(parent_type(part), dropped) ?? part)) else type
+# a value of a type read out of every subtype it is, the int of a nat
+parent_read(value: Term, type: Term) as Term := if subset_condition(type) == ø then value else parent_read(projection(subset_structure(), 1, value), narrowed_type(type)!)
 # a type out of every subtype it is, `int` of a nat
 parent_type(type: Term) as Term := if subset_condition(type) == ø then type else parent_type(narrowed_type(type) ?? return type)
 takes_own_values(family: Term) as bool := own_valued((declared_at(TYPES.environment, constant_id(family)) ?? return no).type)

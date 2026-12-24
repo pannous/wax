@@ -1,7 +1,8 @@
 /* Listeners (wiki/signal.md): `on change total { … }`, `on set x { … }`, `whenever x > 5 { … }` and `once x == 5 { … }` hear
    the writes of plain variables and fields. Each listener is given the names its expression reads, through the program's
    `:=` values and functions too, and each write of such a name is followed by the word telling its listeners
-   (lib/signals.wax). The variables stay plain, so a copy copies, and a program without listeners is left as it is. */
+   (lib/signals.wax). `before save { … }` and `after save(row) { … }` hear the calls of a function of the program
+   (wiki/aspect.md): events its definition emits (lib/events.wax). The variables stay plain, so a copy copies, and a program without listeners is left as it is. */
 use kernel.forms
 use kernel.surface
 use core.stage
@@ -19,6 +20,13 @@ LISTENING := ["on change", SET_WORDS, "whenever", "once"]
 # the words hearing a list's items, functions of the library, whose lists' `xs += 3` tells the item too
 ADDING_WORDS := "on add"
 ITEM_LISTENING := [ADDING_WORDS, "on remove"]
+# the words hearing a function's calls, and the library's words that add their listeners, tell them before the body, and after it
+BEFORE_WORD := "before"
+AFTER_WORD := "after"
+CALL_LISTENING := [BEFORE_WORD, AFTER_WORD]
+ON_WORD := "on"
+EMITTED_WORD := "emitted"
+ENDED_WORD := "told_after"
 # the library's words that add a listener and that tell the listeners of a name written
 HEARD_WORD := "heard"
 ANNOUNCED_WORD := "announced"
@@ -32,9 +40,11 @@ VALUE_WORD := "value"
 class Listener { words: text; watched: Node; act: Node }
 # what a program with listeners defines and writes: its definitions' bodies by name, the names it writes, its classes' fields, the variables of the function at hand and the fields of the object it is a method of
 class Told { bodies: map<text, list<Node>> = {}; written: list<text> = []; records: map<text, list<text>> = {}; own: list<text> = []; fields: list<text> = []; grown: list<text> = [] }
+# the calls of one function heard: the event telling them, its definition, the names the listener gives the arguments
+class HeardCalls { event: text; defined: list<Node>; names: list<Node> }
 
 # The shape rules part `if c then x = 1` into its condition and its write, so listeners are made of a program shaped already.
-listeners_shaped(language: Language) := language.build.shapers.add(program => if anywhere(program, n => listener_in(n, LISTENING + ITEM_LISTENING) != ø) then listening(rewritten_by(language, language.grammar.shape_rules, program)) else program)
+listeners_shaped(language: Language) := language.build.shapers.add(program => if anywhere(program, n => listener_in(n, LISTENING + ITEM_LISTENING + CALL_LISTENING) != ø) then listening(rewritten_by(language, language.grammar.shape_rules, program)) else program)
 
 listener_in(n: Node, words_heard: list<text> = LISTENING) as Listener? := match n {
 	List(items, Bracket.None, Space) => {
@@ -46,7 +56,8 @@ listener_in(n: Node, words_heard: list<text> = LISTENING) as Listener? := match 
 spelled(items: list<Node>, count: int) as text := items.take(count).map(item => text(item)).join(" ")
 single_phrase(words: list<Node>) as Node := if #words == 1 then words#1 else phrase_list(words)
 
-listening(program: Node) as Node := {
+listening(written: Node) as Node := {
+	program = calls_told(written, nodes_in(written).filter(n => operands(n, Op.Define) is not empty).map(n => operands(n, Op.Define)))
 	told = Told()
 	for n in nodes_in(program) { noticed(n, told) }
 	unused = nodes_in(program).find(n => listener_in(n, ITEM_LISTENING) != ø)
@@ -61,6 +72,53 @@ noticed(n: Node, told: Told) := {
 	defined = operands(n, Op.Define)
 	if defined is not empty { told.bodies[head_word(defined#1)] = (told.bodies.get(head_word(defined#1)) ?? []) + [defined#2] }
 	told.written = told.written + places_written(n).flat_map(place => [place_word(place), field_word(place_word(place))])
+}
+# a program's code with each heard function telling its calls, and their listeners made
+calls_told(program: Node, definitions: list<list<Node>>) as Node := {
+	heard = nodes_in(program).map(n => heard_calls(n, definitions)).compact()
+	if heard is empty then program else call_told(program, definitions, heard.map(calls => calls.event).unique)
+}
+call_told(n: Node, definitions: list<list<Node>>, events: list<text>) as Node := {
+	calls = heard_calls(n, definitions)
+	inside = rebuilt(n, part => call_told(part, definitions, events))
+	if calls != ø { return call_listener(calls!, items_of(inside).last, n) }
+	defined = operands(inside, Op.Define)
+	if defined is empty { return inside }
+	names = parameters_written(defined#1).map(parameter => symbol(head_word(parameter)))
+	given = if #names == 1 then names#1 else data_list(names)
+	event = word => Text("${word} ${head_word(defined#1)}")
+	body = if text(event(AFTER_WORD)) in events then library_call(ENDED_WORD, [event(AFTER_WORD), given, read_later(defined#2)], n) else defined#2
+	if text(event(BEFORE_WORD)) in events { body = refitted(List([library_call(EMITTED_WORD, [event(BEFORE_WORD), given], n)] + (if is_block(body) then items_of(body) else [body]), Curly, Newline), body) }
+	refitted(Call(symbol(text(Op.Define)), [defined#1, body]), n)
+}
+# `before save(row) { … }` of a function the program defines with as many parameters
+heard_calls(n: Node, definitions: list<list<Node>>) as HeardCalls? := {
+	listener = listener_in(n, CALL_LISTENING) ?? return ø
+	word = names_used(listener.watched).take(1).join("")
+	names = parameters_written(listener.watched)
+	named = definitions.filter(each => head_word(each#1) == word)
+	if names is not empty and #named > 1 { refused(n, "this program defines ${word} ${#named} times, and ${listener.words} ${text(listener.watched)} names the arguments of one: write ${listener.words} ${word} { … }, which hears them all, `it` the argument") }
+	defined = named.find(each => names is empty or #names == #parameters_written(each#1))
+	if defined != ø { return HeardCalls("${listener.words} ${word}", defined!, names.map(name => symbol(head_word(name)))) }
+	# a function of the program's own named before or after takes its blocks itself
+	if word != "" and not definitions.any(each => head_word(each#1) == listener.words) { refused(n, "${listener.words} hears the calls of a function this program defines, and it defines no ${text(listener.watched)}") }
+	ø
+}
+# the listener of a call's event, its names variables of the block: each the argument, of its parameter's type; `it` is the one argument, or the list of them
+call_listener(calls: HeardCalls, act: Node, n: Node) as Node := {
+	parameters = parameters_written(calls.defined#1)
+	named = (1 to #calls.names).map(at => {
+		argument = if #calls.names == 1 then symbol(IT_WORD) else Call(symbol("#"), [symbol(IT_WORD), Number(at)])
+		typed = match parameters#at { Key(name, Colon, type) => Call(symbol(RESULT_WORD), [argument, type]); _ => argument }
+		placed_like(Call(symbol(text(Op.Assign)), [Variable(calls.names#at, symbol(kind_word(DefinitionKind.Local))), typed]), n)
+	})
+	library_call(ON_WORD, [Text(calls.event), refitted(List(named + items_of(act), Curly, Newline), act)], n)
+}
+# the parameters a definition's head writes, `a: int` and `b` of `f(a: int, b): int`
+parameters_written(head: Node) as list<Node> := match head {
+	Key(name, Op.None, List(parameters, Round, separator)) => parameters
+	Key(inner, op, type) => parameters_written(inner)
+	_ => []
 }
 # the two sides of a definition or an assignment, none of any other code
 operands(n: Node, sign: Op) as list<Node> := match n { Call(called, parts) => if text(called) == text(sign) then parts else []; _ => [] }

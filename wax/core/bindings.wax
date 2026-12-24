@@ -65,6 +65,8 @@ CLOSED_CHOICE := "closed choice"
 SHARED_CASE := "shared case"
 # A function's CAPTURES holds the defining names it reads from enclosing functions (a closure's fields).
 CAPTURES := "captures"
+# a function value written as a function, `added(n) as int := n + x`: its written name with its result
+HEADER := "header"
 /* A function value read as a function type, `inc` in a list<(int) -> int>, keeps its own type as FUNCTION_VALUE:
    its function's word applied to its capture types. ADAPTED names the function typed for that type. */
 FUNCTION_VALUE := "function_value"
@@ -102,12 +104,16 @@ class Lettered { names: list<text>; domains: list<Term>; parameters: list<Term?>
    parameter that parameter: a family applied to one is read under them (core/analyze/terms.wax held_read) */
 signature_from(name: Node, parameters: list<Node>, result: Node?, read: (Node?) -> Term? = written_type) as Signature := {
 	marked = (type: Node?) => read(if type == ø then ø else parameters_marked(type!, parameters))
-	Signature(text(name), place_key(name), DefinitionKind.Function, name, (1 to #parameters).map(at => type_given(depending(parameters#at, parameters.take(at - 1)), marked)), marked(type_depending(result, parameters)), file_of(name) ?? "")
+	Signature(text(name), place_key(name), DefinitionKind.Function, name, all_depending(parameters).map(each => type_given(each, marked)), marked(type_depending(result, parameters)), file_of(name) ?? "")
 }
 /* A parameter whose subtype's condition names earlier parameters reads them by those words, each marked as that
    parameter: they bind as the condition's own first parameters where it is read (core/rules/typed.wax written_bound). */
-depending(parameter: Node, earlier: list<Node>) as Node := match parameter {
-	Key(name, Colon, type) => refitted(Key(name, Colon, type_depending(type, earlier)!), parameter)
+depending(parameter: Node, earlier: list<Node>) as Node := parameter_retyped(parameter, type => type_depending(type, earlier)!)
+# a function's parameters, or a class's fields, each reading those before it
+all_depending(parameters: list<Node>) as list<Node> := (1 to #parameters).list().map(at => depending(parameters#at, parameters.take(at - 1)))
+parameter_retyped(parameter: Node, retyped: (Node) -> Node) as Node := match parameter {
+	Key(name, Colon, type) => refitted(Key(name, Colon, retyped(type)), parameter)
+	Set(place, value) => refitted(Set(parameter_retyped(place, retyped), value), parameter)
 	_ => parameter
 }
 # A parameter's or result's type marks the words of its condition that name earlier parameters.

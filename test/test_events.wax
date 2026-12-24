@@ -65,3 +65,16 @@ on "bell": colons.add("quoted")
 emit fire alarm{level: 3}
 emit bell
 check("a handler's code may follow a colon", colons, ["one line", "indented 3", "twice", "quoted"])
+# `before` and `after` hear a function's calls, each run beside its body, which stays as written (wiki/aspect.md)
+class Row { name: text }
+steps: list<text> = []
+save(row: Row): int := { steps.add("save"); if row.name == "b" { return 1 }; 2 }
+last_saved = ""
+before save(row) { last_saved = row.name }
+after save { steps.add("after ${it.name}") }
+check("before is given the call's argument, after runs past a return, the value stays", [save(Row("a")), save(Row("b")), steps, last_saved], [2, 1, ["save", "after a", "save", "after b"], "b"])
+move(x: int, y: int) := x + y
+moved: list<any> = []
+before move(across, up) { moved.add(across * up) }
+before move { moved.add(it) }
+check("several arguments are named each, or it is their list", [move(3, 4), "${moved}"], [7, "[12, [3, 4]]"])

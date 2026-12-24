@@ -115,6 +115,10 @@ to welcomed a name:
 	"hello " + name
 to shouted a text word { word + "!" }
 check("a definition after to needs no brackets: its last word names the parameter, the word before it the type", [text(squarish(3)), text(twofold(4)), welcomed("Ann"), shouted("hey")], ["9", "8", "hello Ann", "hey!"])
+to moved piece from a to b := piece + a - b
+to scaled number a, number b as number: a * b
+to face value of coin in cents: coin * 10
+check("prepositions and commas part a head's parameters and stand in its calls; a word its body never reads is the function's", [moved 1 from 10 to 3, moved(1, 10, 3), scaled(2, 3), face value of 2 in cents], [8, 8, 6, 20])
 class Guest { name: text }
 to seated a Guest visitor { "seat for " + visitor.name }
 to phoned a phone number: number + 1

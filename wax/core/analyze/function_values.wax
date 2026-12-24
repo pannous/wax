@@ -48,7 +48,8 @@ lambda_of(n: Node, parameters: Node, body: Node, s: TypingState, f: TypeFrame) a
 # A function value has one function key for each instance of the function around it.
 lambda_keys(n: Node, s: TypingState) as list<text> := s.lambdas_at.get(place_key(name_for(LAMBDA_NAME, n))) ?? []
 lambda_made(name: Node, n: Node, parameters: Node, body: Node, s: TypingState) as Signature := {
-	lambda = refitted(Define(name, with_items(parameters, [name_for(CLOSURE_NAME, n)] + items_of(parameters)), body), n)
+	result = if fact_of(n, HEADER) == ø then ø else declared_type(fact_of(n, HEADER)!)
+	lambda = refitted(Define(if result == ø then name else placed_like(Key(name, Colon, result!), name), with_items(parameters, [name_for(CLOSURE_NAME, n)] + items_of(parameters)), body), n)
 	s.lambdas[place_key(name)] = lambda
 	function_added(lambda, s)
 }

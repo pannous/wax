@@ -104,6 +104,8 @@ letters_unified(el: Elaboration, held: Term, wanted: Term) as bool := {
 type_held(n: Node) as Term? := fact_type(fact_of(n, TYPE)) ?? fact_type(fact_of(fact_of(n, DEFINED_AT) ?? return ø, SIGNATURE))
 # Every field writes its type.
 field_type(field: Node) as Term := written_type(declared_type(field)) ?? refused(field, "a field has a type")
+# whether a field's type reads earlier fields, `high: int where it >= low`
+reads_fields(field: Node) as bool := reads_others(written_type(declared_type(field)))
 /* a field's type in a value of its record's type: its constructor's Π applied to the type's parts, `item: T` of a
    Boxed<int> an int; in a Boxed<any>, which every Boxed fits as it is, `items: list<T>` is the any it is held as */
 field_type_in(field: Node, holder: Term, record: Node) as Term := if is_any_instance(holder) and letter_field(field, record) then ANY_TERM else case_kernel(record, case_holding(record, field), letters_filled(record, holder))#field_place(record, field)
@@ -179,6 +181,8 @@ constructor_of(record: Node, case: Node?) as int := {
    Πs without the mark of what a call returns, `T -> T`, and one of no parameters, `() -> T`, where the kernel holds its
    result (type_notation.wax returns_dropped); one holding the mark already stays so */
 listed_like(type: Term, written: Term?) as Term := {
+	# a condition reading other fields is of one instance, so a field read is of its parent
+	if reads_others(written) and head(type) == head(written!) { return narrowed_type(type)! }
 	function = function_parts(written) ?? return parts_listed(type, written)
 	count = #function.parameters
 	if function_parts(type) != ø or (count > 0 and #arrow_parts(type) <= count) { return parts_listed(type, written) }
@@ -220,9 +224,14 @@ holder_bound(record: Node, case: Node?, made: Signature, bound: list<Binding>, c
 letter_field(field: Node, record: Node) as bool := varies_with(written_type(declared_type(field)), record)
 /* a value given to a field as the field's type has it in its holder, refused when it cannot get there; value is the
    code that gave it
-   a field varying with a parameter holds any value, `item: T`, its value boxed once it fits its type in the holder */
-field_checked(given: Node, field: Node, holder: Term, record: Node, value: Node, s: TypingState, f: TypeFrame?, wanted: Term? = ø) as Node := {
-	fitting = converted(given, wanted ?? field_type_in(field, holder, record) ?? field_type(field), s, value, FIELD_HOLDS, f)
+   a field varying with a parameter holds any value, `item: T`, its value boxed once it fits its type in the holder
+   a condition reading earlier fields reads them in `fields`, the instance's in their order; a value known to meet it for
+   others is checked for these */
+field_checked(given: Node, field: Node, holder: Term, record: Node, value: Node, s: TypingState, f: TypeFrame?, wanted: Term? = ø, fields: list<Node> = []) as Node := {
+	type = if reads_fields(field) then letters_given(field_type(field), letters_filled(record, holder)) else wanted ?? field_type_in(field, holder, record)
+	before = earlier(type, fields_of(record).map(each => text(declared_name(each))), fields)
+	known = not reads_fields(field) or ([given] + before).all(each => is_bound(each, DefinitionKind.Parameter)) and before.map(each => text(each)) == condition_reads(subset_condition(type)!).map(each => text(each))
+	fitting = converted(if known then given else with_type_of(given, parent_type(value_type(given)!)), type, s, value, FIELD_HOLDS, f, before)
 	if letter_field(field, record) then converted(fitting, ANY_TERM, s, value, FIELD_HOLDS, f) else fitting
 }
 /* What `x as T` does where nothing is written (wiki/conversion.md "Fitting" and "Repacking"): checked is the cast,
@@ -501,11 +510,13 @@ unboxed(n: Node) as Node := match n {
 }
 /* a value as the type wanted has it, where it needs no check: a character where a text is wanted read as its text,
    `if c then 'a' else ""`, an empty `[]` or `{}` where a settled list or map is wanted that, `m.get(k) ?? {}`, a plain value where a
-   reference is wanted boxed, any other value as it is */
+   reference is wanted boxed, a whole numeral where a machine word is of that word, `x * 2` of an i32 x, any other value as it is */
 as_wanted(n: Node, wanted: Term?, s: TypingState, f: TypeFrame?) as Node := {
 	if wanted == ø or jumps(n) { return n }
 	if empty_written(n) and settled_container(wanted, n, s) { return termed(with_type_of(n, wanted), s, f) }
-	repacked(n, conversion(value_type(n), wanted, s) ?? return n, wanted, s, f)
+	way = conversion(value_type(n), wanted, s)
+	if way == ø { return if int_in(n) == ø then n else with_type_of(n, whole_type(n, int_in(n)!, wanted)) }
+	repacked(n, way!, wanted, s, f)
 }
 empty_written(n: Node) as bool := match n { List(items, bracket, separator) => (bracket == Bracket.Square or bracket == Curly) and items is empty; Arm(pattern, result) => empty_written(result); _ => no }
 # a list or map type with its item types known, the type an empty `[]` or `{}` of the same kind can take
