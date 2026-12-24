@@ -7,7 +7,7 @@ mkdir -p "$tree/data/build-identity"
 scratch=$(mktemp -d "$tree/data/build-identity/run.XXXXXX") || exit 1
 first="$scratch/first tree"
 second="$scratch/second tree"
-helpers=(test/wax/compile.sh test/native/checks.sh scripts/lib/wax-beside.sh scripts/lib/wax-host.sh scripts/lib/platform.sh scripts/lib/slots.sh scripts/job-slot.sh scripts/guarded.sh wax/certificates/sources)
+helpers=("${WAX_BUILD_HELPERS[@]}")
 mkdir -p "$first/wax" "$scratch/seed" "$first/lib" "$first/laws" "$first/proofs"
 for file in "${helpers[@]}"; do mkdir -p "$first/$(dirname "$file")"; cp "$tree/$file" "$first/$file"; done
 printf 'print 1\n' >"$first/wax/one.wax"
