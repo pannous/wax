@@ -15,3 +15,5 @@ p = {dist: 0m}
 p.dist += 250m
 check("a field keeps its unit", text(p.dist), "250m")
 check("a glued unit beats a number suffix", text(2L), "2L")
+mm = 4
+check("a unit glued to its number stays the unit beside a variable of its name", [text(3mm), text(3 * mm)], ["3mm", "12"])

@@ -214,7 +214,7 @@ library_module_compiled() {
 }
 # wax_tools_beside <native wax>: the tools `wax verify` reads, present beside that wax's compiler before it
 # runs one. A build of them may hold their locks (compile.sh tools_built) in the compiler's seed folder, the parent of
-# bin/; this waits for that build and copies them beside this wax. A wax whose seed is the only one builds them there.
+# bin/; this waits for that build and copies them, with the library module they link, beside this wax. A wax whose seed is the only one builds them there.
 # A path that is no wax is left alone, so a missing verifier still reports itself
 wax_tools_beside() {
 	local beside seed module
@@ -223,8 +223,8 @@ wax_tools_beside() {
 	if [ -f "$seed/wax.wasm" ] && [ ! "$seed/wax.wasm" -ef "$beside/wax.wasm" ]; then
 		wax_tools_built "$WAX_SCRIPTS_TREE" "$seed/wax.wasm" || return 1
 		mkdir -p "$beside"
-		for module in "${WAX_TOOLS[@]%%:*}"; do
-			[ -f "$seed/$module" ] || return 1
+		for module in "${WAX_TOOLS[@]%%:*}" $(cd "$seed" && echo $WAX_LIBRARY_LINKED); do
+			[ -f "$seed/$module" ] || { echo "wax-beside: no $module in $seed" >&2; return 1; }
 			cmp -s "$seed/$module" "$beside/$module" || { cp "$seed/$module" "$beside/$module.$$" && mv -f "$beside/$module.$$" "$beside/$module"; } || return 1
 		done
 	elif [ -f "$beside/wax.wasm" ]; then

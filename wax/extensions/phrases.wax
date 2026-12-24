@@ -1,27 +1,40 @@
 /* Definitions that read like English (wiki/matching.md "The rule", wiki/assignment.md): `to square a number: number * number`
    is `square(number) := number * number`, and `to greet a Person guest as text { … }` is `greet(guest: Person): text := { … }`.
-   After the function's name the last word names the parameter, a type before it its type, an article left out. */
+   After the function's name the last word names the parameter, a type before it its type, an article left out.
+   Prepositions and commas part a head, `to join number a to number b: a + b`, and stand in its calls, `join 1 to 2`; a
+   word alone in its part that the body never reads is one of the function's name: `to get value of coin in cents: …` is
+   `get-value-cents(coin) := …`, called `get value of Dime in cents`. */
 use kernel.forms
 use core.stage
 use core.bindings
 use core.errors
 use core.language
 use core.parse.cascade
+use core.parse.operators
 use core.analyze.declarations
 use core.rules.stages
 use core.type_notation
 use core.analyze.scope
 use extensions.clauses
 use extensions.names
+use extensions.spaced_names
 
 PHRASE_WORD := "to"
 ARTICLES := ["a", "an", "the"]
+COMMA := ","
+# the words that part a head
+PARTING := [COMMA, "to", "of", "from", "with", "in", "into", "at", "by", "for", "on"]
 
 # the words after `to`, a result type among them, and the body after them
 class Worded { words: list<Node>; body: Node }
+# a part of a head: the word parting it from the one before, its own words, and the hole of a parameter in its calls
+class Part { parting: list<Node>; words: list<Node>; hole: Node? = ø }
 
-# The language reads phrases before its other rules, which then see plain definitions.
-phrases_shaped(language: Language) := language.build.shapers.add(program => phrases_defined(language, program))
+# The language parts phrases before their `to` and `in` are read as operators, and types them before its other rules, which then see plain definitions.
+phrases_shaped(language: Language) := {
+	language.build.readers.add(program => if top_level_statements(program).any(is_worded) then refitted(List(top_level_statements(program).flat_map(phrase_parted), Bracket.None, Newline), program) else program)
+	language.build.shapers.add(program => phrases_defined(language, program))
+}
 
 phrases_defined(language: Language, program: Node) as Node := {
 	statements = top_level_statements(program)
@@ -31,36 +44,53 @@ phrases_defined(language: Language, program: Node) as Node := {
 }
 # whether a statement starts with `to` and another word; an operator among its words stands above them
 is_worded(statement: Node) as bool := match statement {
-	List(items, Bracket.None, Space) => items#1 == symbol(PHRASE_WORD) or is_worded(items#1)
+	List(items, Bracket.None, separator) => items#1 == symbol(PHRASE_WORD) or is_worded(items#1)
+	Key(head, op, body) => is_worded(head)
 	Call(called, parts) => parts is not empty and is_worded(parts#1)
 	_ => no
 }
-phrase_defined(statement: Node, types: list<text>) as Node := {
-	worded = worded_of(statement) ?? return unreadable(statement)
-	resulting = resulting_last(worded.words)
-	words = if resulting == ø then worded.words else worded.words[0 .. #worded.words - 1] + [(resulting!)#1]
-	if words is empty or not words.all(word => word is symbol) { return unreadable(statement) }
-	definition(statement, words#1, parameters_worded(words[1 ..], types), if resulting == ø then ø else (resulting!)#2, worded.body)
+phrase_defined(statement: Node, types: list<text>) as Node := match statement {
+	Call(called, parts) => {
+		clause = clause_of(Call(called, [phrase_items(parts#1).last] + parts.drop(1))) ?? return unreadable(statement)
+		definition(statement, clause.name, clause.parameters.flat_map(parameter => parameters_worded(phrase_items(parameter), types)), clause.result, clause.body)
+	}
+	_ => unreadable(statement)
 }
-unreadable(statement: Node) := refused(statement, "after `to` stand a function's name, the words of one parameter, `as` and a result type if you like, and the body: write any other head with brackets, `name(a, b) := …`")
+unreadable(statement: Node) := refused(statement, "after `to` stand a function's name, the words of its parameters, `as` and a result type if you like, and the body: write any other head with brackets, `name(a, b) := …`")
+/* `to join number a to number b as number: …` as `to join(number a, number b) as number := …`, after the rule its calls
+   are read by, `rule join $1 to $2 => join($1, $2)`; a phrase no words and body make stays, to be refused */
+phrase_parted(statement: Node) as list<Node> := {
+	worded = (if is_worded(statement) then worded_of(statement) else ø) ?? return [statement]
+	end = (2 to #worded.words).find(at => text(worded.words#at) == RESULT_WORD) ?? #worded.words + 1
+	words = worded.words[1 .. end - 1]
+	if words is empty or not words.all(word => word is symbol) { return [statement] }
+	parts = parts_of(words[1 ..], nodes_in(statement))
+	taking = parts.filter(part => part.hole != ø)
+	name = symbol(([words#1] + parts.filter(part => part.hole == ø).flat_map(part => part.words)).join(NAME_JOINER))
+	head = [worded.words#1, Key(name, Op.None, List(taking.map(part => phrase_list(part.words)), Round, Comma))] + worded.words[end - 1 ..]
+	said = parts.flat_map(part => part.parting + (if part.hole == ø then part.words else [part.hole!]))
+	rule = phrase_list([symbol(text(Keyword.Rule)), phrase_list([words#1] + said), symbol(ARM_SIGN), Key(name, Op.None, List(taking.map(part => part.hole!), Round, Comma))])
+	(if #said < 2 or said.contains(symbol(COMMA)) then [] else [placed_like(rule, statement)]) + [placed_like(Key(phrase_list(head), Op.Define, worded.body), statement)]
+}
 # the body follows `:=`, a colon after the last word or nothing
 worded_of(statement: Node) as Worded? := match statement {
-	Call(called, parts) => if text(called) == text(Op.Define) and is_phrase(parts#1) then Worded(items_of(parts#1)[1 ..], parts#2) else ø
+	Key(head, Op.Define, body) => Worded(items_of(head), body)
+	Key(head, op, value) => { worded = worded_of(head) ?? return ø; Worded(worded.words, placed_like(Key(worded.body, op, value), statement)) }
+	List(items, Bracket.None, Comma) => worded_of(phrase_list(items.flat_map(item => [symbol(COMMA)] + phrase_items(item)).drop(1)))
 	List(items, Bracket.None, Space) => match items.last {
-		Key(last, Colon, body) => Worded(items[1 .. #items - 1] + [last], body)
-		List(body, Curly, separator) => Worded(items[1 .. #items - 1], items.last)
-		Call(called, parts) => match parts.last {
-			Key(type, Colon, body) => Worded(items[1 .. #items - 1] + [placed_like(Call(called, [parts#1, type]), items.last)], body)
-			_ => ø
-		}
+		Key(last, op, body) => if op == Op.None then ø else Worded(items[0 .. #items - 1] + [last], body)
+		List(body, Curly, separator) => Worded(items[0 .. #items - 1], items.last)
 		_ => ø
 	}
 	_ => ø
 }
-# the word and the type of `text as pdf`, the last of the words
-resulting_last(words: list<Node>) as list<Node>? := if words is empty then ø else match words.last {
-	Call(called, parts) => if text(called) == RESULT_WORD then parts else ø
-	_ => ø
+# the parts of the words after a function's name: a parameter has several words, one the body reads, or is the only part
+parts_of(words: list<Node>, written: list<Node>) as list<Part> := {
+	parts = [Part([], [])]
+	for word in words { if text(word) in PARTING { parts.add(Part([word], [])) } else { parts.last.words.add(word) } }
+	parts = parts.filter(part => part.parting + part.words is not empty)
+	for at in 1 to #parts { if #parts#at.words > 1 or #parts == 1 or #written.filter(word => [word] == parts#at.words) > 1 { parts#at.hole = symbol("${HOLE_SIGN}${at}") } }
+	parts
 }
 # The last word names the parameter, a type before it is its type, `a Person guest`; other words before it only describe it.
 parameters_worded(words: list<Node>, types: list<text>) as list<Node> := {

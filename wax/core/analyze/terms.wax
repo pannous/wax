@@ -234,7 +234,7 @@ held_read(written: Node?, earlier: list<Node>, typed: TypedFunction, typed_type:
 	reads = written_reads(marked)
 	if reads is not empty {
 		# the subtype as typing holds it, its letters this instance's, a named one its definition: `list<int> where #it == #a + #b`
-		values = reads.map(word => value_term(word, frame, reading, s)!)
+		values = reads.map(word => parent_read(value_term(word, frame, reading, s)!, reading_type(word)))
 		return apply_all(head(typed_type ?? return ø), arguments(reads_left_out(typed_type!, values)).map(each => entered_type(each, as_written, reading().c, s)) + values)
 	}
 	if not reads_values(marked) { return ø }
@@ -263,10 +263,11 @@ truths_of(given: Term, wanted: Term, c: Checker, under: list<Local> = []) as Ter
 family_term(call: list<Node>, frame: TypeFrame, reading: () -> Entering, s: TypingState) as Term? := lettered_parents(family_read(call, item => word_given(item) ?? value_term(item, frame, reading, s), item => { read_item = if is_family_call(item) then family_term(call_written(item)!, frame, reading, s) ?? type_term(item) else if item is Call and not is_type_written(item) then value_term(item, frame, reading, s) ?? type_term(item) else type_term(item); kernel_type(if own_valued(family_type(call#1)) then parent_type(read_item) else read_item)! }, (item, read) => type_of(reading().c, read)) ?? return ø, reading())
 /* a family's value at a place of its own letter, `a` of `Equal(T, a: T, b: T)`, fitted into the letter's type as made
    (type_notation.wax as_made), as an argument is fitted into its parameter's: `twice(2)` of `Equal(nat, twice(2), 4)`
-   read out of nat, `3` of `Equal(int?, 3, 3)` its some */
+   read out of nat, `3` of `Equal(int?, 3, 3)` its some; a predicate written there states its truths (relations_stated) */
 lettered_parents(family: Term, x: Entering) as Term := {
-	domains = domains_of((declared_at(TYPES.environment, constant_id(head(family))) ?? return family).type)
-	given = arguments(family)
+	type = (declared_at(TYPES.environment, constant_id(head(family))) ?? return family).type
+	domains = domains_of(type)
+	given = if arguments(family).any(each => each.shape is Lambda) then relations_stated(type, arguments(family), x.c) else arguments(family)
 	apply_all(head(family), (1 to #given).list().map(at => if at <= #domains and binder_index(domains#at) != ø then fitted_to(given#at, parent_type(given#(at - 1 - binder_index(domains#at)!)), x) ?? given#at else given#at))
 }
 /* a value as a term, its unknowns as settled so far, `Stack.empty` a Stack<nat> in `Stack.item(nat.zero, Stack.empty)`;
@@ -719,7 +720,10 @@ field_term(receiver: Node, field: Node, x: Entering) as Term? := {
 	record = record_named(x.s.records, type) ?? return ø
 	if one_case_facts(TYPES.environment, head(type)) == ø { return ø }
 	at = fields_of(record).index_where(each => text(declared_name(each)) == text(field))
-	if at <= 0 then ø else projection(head(type), at, term_of(receiver, x) ?? return ø)
+	if at <= 0 { return ø }
+	read = projection(head(type), at, term_of(receiver, x) ?? return ø)
+	# one whose condition reads other fields is typed as its parent (fits.wax listed_like)
+	if reads_fields(fields_of(record)#at) then projection(subset_structure(), 1, read) else read
 }
 /* a class block's record literal, `Point{x: 1, y: 2}`, is its constructor applied to the fields in their order, so the
    constructor function is a definition and field_of computes */
@@ -1320,8 +1324,8 @@ obligation_statement(obligation: Obligation, reading: Entering, argument: Term) 
 	# a reading while typing enters nothing: the obligation entered its condition as it was made (dispatch.wax obliged)
 	if not reading.typing { condition_entered(obligation.type, reading.s, reading.by_key) }
 	before: list<Term> = []
-	for each in obligation.before { before += [term_of(each, reading) ?? return ø] }
-	# A condition whose parent is a subtype takes the argument as a value of that subtype.
+	# each value the condition reads and its argument as the condition takes them, the int of a nat or a value of its parent subtype
+	for each in obligation.before { before += [fitted_to(term_of(each, reading) ?? return ø, condition_parent(obligation.type, before) ?? return ø, reading) ?? return ø] }
 	fit = fitted_to(argument, condition_parent(obligation.type, before) ?? return ø, reading) ?? return ø
 	reading.lets_unfolded(condition_at(obligation.type, before + [fit]) ?? return ø)
 }

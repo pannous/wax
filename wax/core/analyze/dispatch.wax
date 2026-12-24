@@ -46,8 +46,8 @@ class Obligation {
 	settled: bool = no
 }
 obligations: list<Obligation> = []
-# an obligation is one per line and argument: one made again at its place, proved there, settles the one listed
-same_obligation(obligation: Obligation, line: text, argument: Node) as bool := obligation.line == line and obligation.argument == argument
+# an obligation is one per line, argument and values its condition reads, a default's at each call: one made again at its place, proved there, settles the one listed
+same_obligation(one: Obligation, other: Obligation) as bool := one.line == other.line and one.argument == other.argument and one.before == other.before
 OBLIGATION_LEFT := "is checked when the program runs"
 
 /* The dispatching function a call of these definitions with arguments of these types means; ø when no argument is an
@@ -467,7 +467,7 @@ obliged(at: Node, argument: Node, type: Term, s: TypingState, f: TypeFrame?, bef
 	line = warning_of(at, "${if condition == ø then type_text(type) else condition_shown(condition!)} ${OBLIGATION_LEFT}")
 	made = Obligation(line, argument, type, s.within, before: before, gamma: if f == ø then ø else f!.gamma)
 	# made again by a body typed again, the one listed is read as that typing left it: its argument under its Γ, to be decided again
-	listed = obligations.index_where(kept => same_obligation(kept, line, argument))
+	listed = obligations.index_where(kept => same_obligation(kept, made))
 	if listed == 0 { obligations.add(made) } else if obligations#listed.settled { obligations#listed = made } else {
 		obligations#listed.argument = argument
 		obligations#listed.within = made.within

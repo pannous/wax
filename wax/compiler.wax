@@ -110,15 +110,15 @@ compiled(file: text) as list := {
 }
 
 /* `format <program>`: the program in canonical warp, each reading typing decided spelled out (core/format.wax); code
-   typing refuses, a fragment or data, as it reads, in its own grammar. Without the definitions of the signatures gone */
-formatted(file: text, gone: list<Signature> = []) as text := {
+   typing refuses, a fragment or data, as it reads, in its own grammar. Without the statements gone, each named by a node where it stands */
+formatted(file: text, gone: list<Node> = []) as text := {
 	try { typed_modules(language, declared_modules(language, file), types, file) } catch (e: text) { ø }
 	code = read_notation(language, file)
 	# a file of comments alone has no code to lay out
 	if code == List([], Bracket.None, Newline) { return comments_laid(file) }
 	read_in(language, file, () => {
 		words_known(language, code)
-		program = groupings_written(language, read_as_typed(without_definitions(operated_program(language, code, aliases_kept: yes), gone)))
+		program = groupings_written(language, read_as_typed(without_statements(operated_program(language, code, aliases_kept: yes), gone)))
 		kept_meaning(language, file, code, program, statements_text(language, [program], Bracket.None), gone is empty)
 	})
 }
@@ -129,25 +129,40 @@ uncalled(modules: list<Module>) as list<Signature> := {
 	typed = typed_names(modules)
 	modules.last.signatures.filter(signature => signature.kind == DefinitionKind.Function and not typed.contains(signature.name))
 }
+/* the program's own `use` lines nothing needs: no word of the modules each brings is named there or typed, and none of
+   them runs a statement or declares a rule */
+unneeded_uses(modules: list<Module>) as list<Node> := {
+	program = modules.last
+	if not runs_statements(program.code) { return [] }
+	named = typed_names(modules) + nodes_in(program.code).filter(n => n is symbol or n is text).map(n => text(n))
+	top_level_statements(program.code).filter(statement => is_use(statement) and not files_named(statement, ModuleWord.Use).any(file => is_needed(file, named, modules)))
+}
+# whether code naming these words needs the module of a file: one of its words, what it or a module it uses runs or declares, or what it holds unseen
+is_needed(file: text, named: list<text>, modules: list<Module>) as bool := {
+	module = module_of(file, modules)
+	module.code is Empty or runs_statements(module.code) or grammar_of(language, file).declares or module.signatures.any(signature => signature.name in named) or module.uses.any(used => is_needed(used, [], modules))
+}
 # a file with each run of two or more comment lines in one block, all else as written
 comments_laid(file: text) as text := blocked(read(file).trim().split("\n")).join("\n")
 # Typing reaches these functions in a program and the modules it uses.
 typed_names(modules: list<Module>) as list<text> := statements_in(typed_modules(language, modules, types, "")).filter(statement => statement is Define).map(define => text(defined_name(define)))
-/* a program without the statements defining these signatures, each written where its name is; the others stay, those
+/* a program without the statements where these nodes stand, a definition written where its name is; the others stay, those
    on their lines too */
-without_definitions(program: Node, gone: list<Signature>) as Node := if gone is empty then program else with_facts_of(List(top_level_statements(program).filter(statement => not gone.any(signature => same_place(statement, signature.definer))), Bracket.None, Newline), program)
+without_statements(program: Node, gone: list<Node>) as Node := if gone is empty then program else with_facts_of(List(top_level_statements(program).filter(statement => not gone.any(each => same_place(statement, each))), Bracket.None, Newline), program)
 # The other wax files in a file's folder call the functions typing reaches in each file that uses it.
 called_beside(file: text) as list<text> := {
 	folder = folder_of(file)
 	users = list_files(folder).filter(name => name.ends_with(SOURCE_ENDING) and name != file_name(file)).map(name => in_folder(folder, name)).filter(user => used_files(read_notation(language, user)).contains(in_folder(folder, file_name(file))))
 	users.flat_map(user => typed_names(declared_modules(language, user)))
 }
-# `optimize <program>` writes the file without functions nothing calls there or beside it, and prints each one.
+# `optimize <program>` writes the file without functions nothing calls there or beside it and uses nothing needs, and prints each one.
 optimized(file: text) := {
 	beside = called_beside(file)
-	gone = uncalled(declared_modules(language, file)).filter(signature => not beside.contains(signature.name))
-	write(file, formatted(file, gone))
-	for signature in gone { print "removed: ${signature.name}" }
+	modules = declared_modules(language, file)
+	gone = uncalled(modules).filter(signature => not beside.contains(signature.name))
+	uses = unneeded_uses(modules)
+	write(file, formatted(file, gone.map(signature => signature.definer) + uses))
+	for name in gone.map(signature => signature.name) + uses.map(statement => statements_text(language, [statement], Bracket.None)) { print "removed: ${name}" }
 }
 # `format --comments <file>` prints the file with each run of two or more comment lines in one block.
 if given#1 == FORMAT_COMMAND {

@@ -176,13 +176,17 @@ lowered_form(language: Language, n: Node) as Node := match n {
 	List(items, Round, separator) => {
 		kernel_form = (separator == Space or #items == 1) and names_pattern(language, items#1)
 		if kernel_form then List([items#1] + all_lowered(language, items[1 ..]), Round, separator)
+		# rows of values are the matrix they are in square brackets, `(1 2; 3 4)` (wiki/list.md)
+		else if separator == Semicolon and items.all(is_row) then data_list(all_lowered(language, items))
 		else group_lowered(language, statements_of(List(items, Bracket.None, separator)))
 	}
 	# Values separated by blanks form a list, `(1 2)`, `v = 1 2 3` or `5 m`; a phrase headed by a word calls it.
 	List(items, Bracket.None, Space) => {
+		# a method called without parentheses, `xs.insert 4`, is insert(xs, 4) (wiki/function.md "Methods")
+		items = match items#1 { Get(subject, Text(word)) => [placed_like(symbol(word), items#1), subject] + items.drop(1); _ => items }
 		if parted_map(items) then parted(language, items, n)
-		else if is_value(items#1) then List(all_lowered(language, items), Square, Space)
-		else with_fact(phrase_lowered(language, items, n), Fact.Phrased, True)
+		else if is_value(items#1) then sign_over_call(language, items, n) ?? List(all_lowered(language, items), Square, Space)
+		else with_fact(extent_kept(phrase_lowered(language, items, n), n, items.last), Fact.Phrased, True)
 	}
 	# A word written against what follows it, `...rest`, forms a phrase; an optional type, `nat?`, stays as one.
 	List(items, Bracket.None, Separator.None) => if written_parts(n) != ø then n else phrase_lowered(language, items, n)
@@ -208,6 +212,10 @@ operator_lowered(language: Language, n: Node, spelling: text, arguments: list) a
 	}
 }
 
+# a sign before a function's name and the values it takes, `-sin 0`, is the call's: -(sin 0) (wiki/call.md)
+sign_over_call(language: Language, items: list, n: Node) as Node? := match items#1 { Call(sign, operands) => if #operands == 1 and declared_taking(language, operands#1, #items - 1) is not empty then lowered(language, placed_like(Call(sign, [placed_like(phrase_list(operands + items.drop(1)), n)]), n)) else ø; _ => ø }
+# a phrase a rule's hole took, `count xs > 1` in `if count xs > 1 { … }`, knows its other reading as one the reader joined does (core/analyze/calls.wax readings_typed)
+extent_kept(call: Node, n: Node, last: Node) as Node := match last { Call(operator, operands) => if #operands == 2 then with_facts_of(call, with_fact(with_fact(n, CALL_EXTENT, operator), READINGS_WRITTEN, n)) else call; _ => call }
 /* a phrase headed by a word, a call of the word; a number glued to what follows multiplies it, `2x` is 2 * x
    (wiki/significant-whitespace.md); spaced, `5 m`, they are a list */
 phrase_lowered(language: Language, items: list, n: Node) as Node := {
@@ -229,6 +237,7 @@ block_given(language: Language, call: Node, block: Node, n: Node) as Node := mat
 	Key(head, Op.None, List(items, Round, separator)) => if head is symbol then Call(head, call_arguments_lowered(language, head, arguments_of(List(items, Round, separator)) + [block])) else not_lowered(n)
 	_ => not_lowered(n)
 }
+is_row(n: Node) as bool := match n { List(items, Bracket.None, separator) => separator in [Space, Comma] and is_value(items#1); _ => no }
 # A value is neither a word nor a call that a phrase could continue: `g(2) { … }` gives its call a block.
 is_value(n: Node) as bool := match n {
 	Symbol(name) => no
@@ -368,8 +377,10 @@ call_arguments_lowered(language: Language, head: Node, arguments: list) as list<
 	# `print twice { 4 }`: the block is of the word before it that takes code there
 	run_later = is_deferred(argument) and takes_code(language, head, at, count, 0, is_code_block(argument)) or is_code_block(argument) and (1 to place - 1).any(word => takes_code(language, arguments#word, place - word, place - word, 0, yes))
 	named = if is_code_block(argument) then named_in(language, head, at, count, argument) else []
-	if named is not empty or run_later then Fn(parameter_list(language, List(named.map(symbol), Round, Comma)), caller_written(lowered(language, argument)))
-	else if names_it(argument) and takes_code(language, head, at, count, 1, no) then it_function(language, argument)
+	# a block after a call is the last parameter's, the ones before it left to their defaults: `p { "hello" }` of p(set: map = {}, content: block)
+	trailing = place == #arguments and is_code_block(argument) and not run_later and declared_taking(language, head, count + 1).any(signature => wants_code(signature.parameters.last, 0))
+	if named is not empty or run_later or trailing then { code = Fn(parameter_list(language, List(named.map(symbol), Round, Comma)), caller_written(lowered(language, argument))); if trailing then Key(symbol(BLOCK_WORD), Colon, code) else code }
+	else if names_it(argument) and takes_code(language, head, at, count, 1, is_code_block(argument)) then it_function(language, argument)
 	else argument_lowered(language, argument)
 })
 /* the names a declaration's function type gives its parameters at this place, `on(press: Press, body: (key: Key) ->
@@ -398,7 +409,7 @@ takes_code(language: Language, head: Node, at: int, count: int, taking: int, bra
 	wanting = declared.filter(signature => wants_code(signature.parameters#at, taking))
 	wanting is not empty and (braced or #wanting == #declared)
 }
-declared_taking(language: Language, head: Node, count: int) as list<Signature> := (if head is symbol then language.declarations.by_name.get(text(head)) ?? [] else []).filter(signature => #signature.parameters >= count)
+declared_taking(language: Language, head: Node, count: int) as list<Signature> := (if head is symbol then language.declarations.by_name.get(text(head)) ?? language.declarations.by_name.get(word_aliased(text(head))) ?? [] else []).filter(signature => #signature.parameters >= count)
 wants_code(type: Term?, taking: int) as bool := {
 	block_wanted = taking == 0 and type == BLOCK_TERM
 	block_wanted or #((function_parts(type) ?? return no).parameters) == taking

@@ -40,3 +40,11 @@ HALF := 4294967296
 axiom i64_add_wraps(a: i64, b: i64): a + b == wrapped(int(a) + int(b), 64)
 axiom i64_sub_wraps(a: i64, b: i64): a - b == wrapped(int(a) - int(b), 64)
 axiom i64_mul_wraps(a: i64, b: i64): a * b == wrapped(int(a) * int(b), 64)
+# the same on 32 bits: the low half of the 64-bit word's result
+low_word(n: i64) as i32 := prim i32.wrap_i64(n)
++(a: i32, b: i32) as i32 := low_word(i64(int(a)) + i64(int(b)))
+-(a: i32, b: i32) as i32 := low_word(i64(int(a)) - i64(int(b)))
+*(a: i32, b: i32) as i32 := low_word(i64(int(a)) * i64(int(b)))
+axiom i32_add_wraps(a: i32, b: i32): a + b == wrapped(int(a) + int(b), 32)
+axiom i32_sub_wraps(a: i32, b: i32): a - b == wrapped(int(a) - int(b), 32)
+axiom i32_mul_wraps(a: i32, b: i32): a * b == wrapped(int(a) * int(b), 32)

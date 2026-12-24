@@ -180,6 +180,9 @@ tokens_read(language: Language, tokens: list) as Node := {
 		token = tokens#i
 		next = if i < #tokens then tokens#(i + 1) else ø
 		after = if i + 1 < #tokens then tokens#(i + 2) else ø
+		# a sign on a numeral binds weaker than a power, as on a name: `-2 ^ 2` is -(2 ^ 2) (wiki/Footguns.md)
+		power = if expecting_operand and next != ø and has_fact(token.item, SIGNED) then operator_after_operand(language, next!, after) else ø
+		if power != ø and (power!).group != glue_group and binds_tighter(language, (power!).group, "unary") { tokens = tokens[.. i - 1] + glued_tokens(language, items_of(fact_of(token.item, SIGNED)!)) + tokens.drop(i); continue }
 		# `x is not in xs`: the two words after `is` are one first
 		joined = if expecting_operand or after == ø then ø else two_words(next!, after!)
 		if joined != ø { tokens = tokens[.. i] + [joined!] + tokens.drop(i + 2); continue }

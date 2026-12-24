@@ -12,6 +12,7 @@ use core.parse.cascade
 use core.parse.reader
 use core.pipeline
 use core.type_notation
+use core.rules.stages
 use core.analyze.types
 use core.analyze.calls
 use core.analyze.function_values
@@ -26,12 +27,15 @@ READS_WORD := "reads"
 INSTANCE_WORD := "help"
 # `f.effects`: what a call of f does besides computing, the answer of `effects of f`
 EFFECTS_WORD := "effects"
+# what a class lists of itself as its instances do, `P.methods`, by the words its class rule defines (sugar/records.wax)
+CLASS_LISTS := ["fields", "methods"]
 functions_reflected(language: Language) := { REFLECTION.answer = (definition: Signature, word: text, instance: bool, s: TypingState) => if instance and word != INSTANCE_WORD then ø else answer(language, definition, word, s) }
 
 answer(language: Language, definition: Signature, word: text, s: TypingState) as Node? := {
 	if word == KERNEL_WORD { return Text(lines_of(functions_reached(definition, s).map(reached => code(names_quoted(define_of(reached, s)))))) }
 	if word == READS_WORD { return List(values_read(functions_reached(definition, s), s).map(name => Key(symbol(text(name)), Colon, name)), Curly, Comma) }
 	if word == EFFECTS_WORD { return Call(symbol(EFFECTS_OF_WORD), [with_fact(with_binding(symbol(definition.name), DefinitionKind.Function), DEFINED_AT, definition.definer)]) }
+	if CLASS_LISTS.contains(word) { return marked_typed(with_type_of(data_list((listed_texts(definition, word, s) ?? return ø).map(name => with_type_of(name, TEXT_TERM))), list_type(TEXT_TERM))) }
 	written = written_definition(language, definition.definer) ?? return ø
 	doc = doc_of(written).split("\n").filter(line => line != "")
 	source = () => Text(written_from(written, written.statement))
@@ -74,11 +78,15 @@ of_library(function: Signature) as bool := {
 	file = file_of(function.definer) ?? return yes
 	[program.folder, library_of(program.folder)].any(folder => file.starts_with(folder + "/"))
 }
-# a class by its constructor: its name, then the words its class rule lists as `fields` and `methods` (sugar/records.wax)
+# the names a class lists by one of its words, ø of a function that makes no class
+listed_texts(constructor: Signature, word: text, s: TypingState) as list<Node>? := {
+	lister = definitions_named(word, s).find(d => #d.parameters == 1 and type_text(d.parameters#1) == constructor.name) ?? return ø
+	nodes_in(body_written(define_of(lister, s))).filter(n => n is Text)
+}
+# a class by its constructor: its name, then its lists
 class_lines(constructor: Signature, s: TypingState) as list<text> := {
-	listed = ["fields", "methods"].map(word => {
-		lister = definitions_named(word, s).find(d => #d.parameters == 1 and type_text(d.parameters#1) == constructor.name)
-		names = if lister == ø then [] else nodes_in(body_written(define_of(lister!, s))).filter(n => n is Text).map(n => text(n))
+	listed = CLASS_LISTS.map(word => {
+		names = (listed_texts(constructor, word, s) ?? []).map(n => text(n))
 		if names is empty then "" else "${word}: ${names.join(" ")}"
 	})
 	["class ${constructor.name}"] + listed.filter(line => line != "")

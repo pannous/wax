@@ -15,13 +15,34 @@ UNITS_NOTE := "NAMES_UNITS"
 FRACTION_SIGN := "/"
 AS_WORD := "as"
 IN_WORD := "in"
+# the word that reads a unit by its name (lib/units.wax)
+UNIT_WORD := "quantity"
 
-spaced_units_read(language: Language) := language.build.readers.add(code => { units = units_known(language, code); if units is empty then code else units_glued(units, code) })
+spaced_units_read(language: Language) := language.build.readers.add(code => {
+	units = units_known(language, code)
+	hidden = unit_names(language, code)
+	if hidden is not empty { own = names_defined(code); hidden = hidden.filter(unit => unit in own) }
+	read = if hidden is empty then code else units_kept(hidden, code)
+	if units is empty then read else units_glued(units, read)
+})
+/* a unit glued to its number stays the unit where the file names a value like it: with `m = 4`, `3m` is three metres,
+   read by the unit's name as data is */
+units_kept(hidden: list<text>, n: Node) as Node := match n {
+	List(items, Bracket.None, Separator.None) => refitted(List((1 to #items).list().map(at => {
+		if at == 1 or not items#(at - 1) is Number or not items#at is symbol or not text(items#at) in hidden { return units_kept(hidden, items#at) }
+		written = "${items#(at - 1)}${items#at}"
+		eprint("got it: ${written} is in the unit ${items#at}, not times the value ${items#at}: write ${items#(at - 1)} * ${items#at} for that")
+		refitted(Key(symbol(UNIT_WORD), Op.None, List([Number(1), Text(text(items#at))], Bracket.Round, Comma)), items#at)
+	}), Bracket.None, Separator.None), n)
+	_ => rebuilt(n, part => units_kept(hidden, part))
+}
 units_known(language: Language, code: Node) as list<text> := {
 	following = language.grammar.operators.filter(operator => operator.postfix != "" and not is_glyph(operator.spelling#1)).map(operator => operator.spelling)
-	units = following + used_files(code).flat_map(file => units_named(top_level_statements(language.operated[file].code)))
-	if units is empty then units else { own = nodes_in(code).flat_map(named_by); units.filter(unit => not unit in own) }
+	units = following + unit_names(language, code)
+	if units is empty then units else { own = names_defined(code); units.filter(unit => not unit in own) }
 }
+names_defined(code: Node) as list<text> := nodes_in(code).flat_map(named_by)
+unit_names(language: Language, code: Node) as list<text> := used_files(code).flat_map(file => units_named(top_level_statements(language.operated[file].code)))
 units_named(statements: list<Node>) as list<text> := if statements.any(statement => defined_with(Op.Define, statement) == UNITS_NOTE) then statements.map(statement => defined_with(Op.Assign, statement)).compact() else []
 # the name a statement whose operators are read defines with an operator, `m = …`
 defined_with(op: Op, statement: Node) as text? := match statement {

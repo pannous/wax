@@ -7,3 +7,11 @@ check("a call with a blank before its empty brackets", f (), 7)
 # a function's name glued to a map calls it with the map (decision spaced-is-two); spaced, the two are two items
 entries(m: map<text, int>) := #m
 check("a function glued to a map is called with it", entries{a: 1, b: 2}, 2)
+# a comparison after a spaced call compares what the call gives, in a condition too (wiki/function.md)
+double(n: int): int := n * 2
+check("a condition compares what a spaced call gives", [if double 3 == 6 then "right" else "wrong", if count [1 2] > 1 { "more" } else { "fewer" }], ["right", "more"])
+class Spot { x: int; y: int }
+p = Spot(3, 4)
+both = p.x p.y
+check("two fields side by side stay two values", both, [3, 4])
+check("a method takes its block without parentheses", [1 2].map { it * 10 }, [10, 20])

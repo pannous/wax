@@ -668,9 +668,9 @@ alone_typed(statement: Define, s: TypingState) as bool := {
 }
 /* A definition's parameter types for every letter at once: each level letter at Type, each type letter a type of its
    own that nothing else is, so what holds of it holds for each (a proof's binders, wiki/proof.md); ø where a parameter
-   has no type */
+   has no type, one read under those before it (typed_held) aside */
 letters_fixed(definition: Signature, s: TypingState) as list<Term?>? := {
-	if definition.parameters.any(type => type == ø) { return ø }
+	if (1 to #definition.parameters).any(at => definition.parameters#at == ø and not typed_held(parameters_in(definition, s), at)) { return ø }
 	levels = level_names(definition)
 	fixed = lettered(definition, s).names.map(letter => Binding(letter, own_letter(parameters_in(definition, s).find(each => text(declared_name(each)) == letter)) ?? word_keyed(letter, "${definition.key} ${letter}")))
 	opened(definition, fixed + levels_bound(levels, levels.map(name => level_above(Zero, 1))), s)
@@ -801,7 +801,7 @@ set_typed(n: Node, place: Node, value: Node, s: TypingState, f: TypeFrame, expec
 		setter_called(n, held, key, value, s, f) ?? signal_set(n, part_got(place, held, key, s, f, ø), value, s, f) ?? varying_set(n, held, key, value, s, f) ?? item_set_typed(n, part_got(place, held, key, s, f, ø), value, s, f)
 	}
 	Item(subject, key) => item_set_typed(n, typed_form(place, s, f, ø), value, s, f)
-	_ => if is_bound(place, DefinitionKind.Field) then item_set_typed(n, typed_form(receiver_field(place), s, f, ø), value, s, f) else name_set_typed(n, place, value, s, f, expected)
+	_ => if is_bound(place, DefinitionKind.Field) then varying_set(n, typed_form(receiver_of(place), s, f, ø), Text(text(place)), value, s, f) ?? item_set_typed(n, typed_form(receiver_field(place), s, f, ø), value, s, f) else name_set_typed(n, place, value, s, f, expected)
 }
 # a variable or field holding a signal is written by its set, `count += 1`; ø for one given another signal and any other
 signal_set(n: Node, read: Node, value: Node, s: TypingState, f: TypeFrame) as Node? := {
@@ -810,20 +810,22 @@ signal_set(n: Node, read: Node, value: Node, s: TypingState, f: TypeFrame) as No
 	if record_named(s.records, value_type(given)) == record_named(s.records, value_type(read)) then ø else word_called(n, SET_WORD, [given, read], ø, s, f)
 }
 /* a field varying with a parameter, `item: T`, `items: list<T>`, given a value of its type in its holder, boxed as a
-   construction gives it (fits.wax field_checked); ø for any other field and where the class has a get or a set */
+   construction gives it (fits.wax field_checked), and a field whose condition reads others checked against theirs; one
+   that such a condition reads keeps its value; ø for any other field and where the class has a get or a set */
 varying_set(n: Node, held: Node, key: Node, value: Node, s: TypingState, f: TypeFrame) as Node? := {
 	holder = value_type(held)
 	record = record_named(s.records, holder) ?? return ø
 	field = field_named(record, key) ?? return ø
-	if not letter_field(field, record) or [GETTER_WORD, SET_WORD].any(word => hooked(word, holder, s, f)) { return ø }
-	given = typed_form(value, s, f, field_type_in(field, holder!, record))
-	refitted(Set(with_type_of(refitted(Get(held, key), n), ANY_TERM), field_checked(given, field, holder!, record, value, s, f)), n)
+	reader = fields_of(record).find(each => written_reads(declared_type(each) ?? Empty).any(word => same_name(word, key)))
+	if reader != ø { refused(n, "the condition of ${declared_name(reader!)} reads ${text(key)}: make a new ${record_name(record)} with both values") }
+	if not letter_field(field, record) and not reads_fields(field) or [GETTER_WORD, SET_WORD].any(word => hooked(word, holder, s, f)) { return ø }
+	wanted = field_type_in(field, holder!, record)
+	given = typed_form(value, s, f, wanted)
+	refitted(Set(with_type_of(refitted(Get(held, key), n), if letter_field(field, record) then ANY_TERM else wanted), field_checked(given, field, holder!, record, value, s, f, fields: fields_of(record).map(each => typed_form(placed_like(Get(held, Text(text(declared_name(each)))), n), s, f, ø)))), n)
 }
 # a receiver's field named bare in a method, `c`, as the Get `self.c` (core/analyze/scope.wax receiver_fields)
-receiver_field(name: Node) as Node := {
-	receiver = with_fact(with_binding(symbol(SELF_WORD), DefinitionKind.Parameter), DEFINED_AT, fact_of(name, DEFINED_AT) ?? refused(name, "a receiver's field is bound"))
-	placed_like(Get(receiver, Text(text(name))), name)
-}
+receiver_field(name: Node) as Node := placed_like(Get(receiver_of(name), Text(text(name))), name)
+receiver_of(name: Node) as Node := with_fact(with_binding(symbol(SELF_WORD), DefinitionKind.Parameter), DEFINED_AT, fact_of(name, DEFINED_AT) ?? refused(name, "a receiver's field is bound"))
 name_set_typed(n: Node, place: Node, value: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 	name = declared_name(place)
 	# a local written `any` holds the type of what it is given (a later other type retypes it), a global the program changes, any
@@ -1000,9 +1002,6 @@ name_typed(n: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 		if place_key(defined_at(n)) in s.unset and not read_late(n, f) { f.late += [n] }
 	}
 	n = read_bound(n, f)
-	if type == ø and is_bound(n, Capture) {
-		refused(n, "a named function inside a function reads no variables around it: a function value `x => …` does")
-	}
 	if f.gamma != ø { current_checked(n, f.gamma!) }
 	typed = with_type_of(n, type ?? refused(n, "this name is read before any value is given to it"))
 	as_found(n, termed(typed, s, f), s, f)

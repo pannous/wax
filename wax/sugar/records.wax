@@ -45,7 +45,7 @@ rule instances $name [$members...] => Record($name, [(member_as "field" $members
    `init(v) := { x = v * 2 }`, then the fields init does not name, each field given its value, then init run on the
    instance; the data it and copy write are `@made`, which run no init; any other class by its fields */
 rule constructed $name [$before..., (init($parameters...) := $body), $after...] => (@made $name($parameters..., (member_as (beside [$parameters...] $before) $before)..., (member_as (beside [$parameters...] $after) $after)...): $name := { instance = @made $name{(member_as "given" $before)..., (member_as "given" $after)...}; init(instance, (named_part $parameters)...); instance })
-rule constructed $name [$members...] => ($name((member_as "field" $members)...) := $name{(member_as "given" $members)...})
+rule constructed $name [$members...] => ($name((member_as "field" $members)...) := @made $name{(member_as "given" $members)...})
 # What a class's member writes in each part of the class rule: a method its function, a field with a default its
 # parameter as written, any other field what member_named writes for that part; a member a part does not take writes
 # nothing
@@ -119,6 +119,9 @@ rule typed_or_any $n => any
 rule abstract ($head := $body) => ()
 rule abstract ($field: $type) => ()
 rule abstract $member => refuse "a protocol holds words, `area()`, their default bodies and fields, `terms: list<int>`, never a value: a class doing it gives the values"
+# two fields run together, `x: int y: int`, read as a field whose type a key follows
+pattern RunTogether = $type $next: Key
+rule member_as $part $field: RunTogether($type, $next) => refuse "fields stand apart by ; or a new line: `x: int; y: int`"
 # an optional field may be left out, it is missing then (wiki/constructor.md)
 rule member_as $part ($field: $type?) => member_as $part ($field: $type? = ø)
 rule member_as "default" ($field: $type = $default) => $field: $default
