@@ -24,6 +24,14 @@ law twice_doubles:
 twice 4    // 8
 ```
 
+A law takes a proof too, with a name or without one. `by` gives its steps ([[proof]]), `:=` any proof:  
+
+```wax
+fibonacci(n: nat): nat := if n < 2 then 1 else fibonacci(n - 1) + fibonacci(n - 2)
+law fibonacci(n) > 0 by induction
+law grows(n: nat): fibonacci(n + 1) >= fibonacci(n) := by induction
+```
+
 A proof can live apart from its law. `law k: 2 + 2 == 4` states it, and `proof k: reflexivity`, anywhere in the  
 program or in a module it uses, proves it by the law's name. A law has at most one proof, and a `proof` that names no  
 law is refused, naming the law it looks for. A build that leaves the proof module out still runs: each law is then  
