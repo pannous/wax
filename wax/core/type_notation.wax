@@ -252,8 +252,7 @@ core_environment() as Environment := {
 core_declared(e: Environment, core: CoreWord) := {
 	header = kind_of(core.parts)
 	if core.cases is empty {
-		# an opaque word of core's own is the trusted base, no axiom a proof rests on (wiki/proof.md "What a proof rests on")
-		rests_on(e, word_declared(e, core.word, header, PROMISED_WORDS.contains(core.word)), [header], no)
+		word_declared(e, core.word, header, PROMISED_WORDS.contains(core.word))
 		return
 	}
 	inductive_declared(e, InductiveBlock([], core.parts, [BlockType(core.word, header, (1 to #core.cases).map(at => WrittenCase(case_constructed(core.word, core.cases#at), pi(core.word, header, core.shapes()#at))))]), yes)
@@ -297,8 +296,9 @@ literals_declared(e: Environment) := {
 	e.literals = Literals(INT_TERM, TEXT_TERM, BOOL_TERM, truths#2, truths#1)
 }
 /* a type word declared, an opaque type of this type, a function of its parts giving its sort, or promised its declaration
-   (a record's, which its block keeps); its id, its place in the environment */
-word_declared(e: Environment, key: text, type: Term, promised: bool = no) as int := axiom_added(e, key, type, yes, promised)
+   (a record's, which its block keeps); its id, its place in the environment. A type states nothing, a law's letter `T`
+   neither, so it is no axiom a proof rests on (wiki/proof.md "What a proof rests on") */
+word_declared(e: Environment, key: text, type: Term, promised: bool = no) as int := { id = axiom_added(e, key, type, yes, promised); rests_on(e, id, [type], no); id }
 # the type of a word of parts that are data, giving data or this sort
 kind_of(parts: int, sort: Term = DATA_TERM) as Term := (1 to parts).fold(sort, (kind, at) => pi("_", DATA_TERM, kind))
 /* an axiom added, its level letters its level parameters: a word of core's own checked by the kernel, in core's scope,

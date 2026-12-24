@@ -194,8 +194,9 @@ sources_beside(folder: text) as list<text> := ([folder] + listed_in(folder).filt
    axiom; the compiler's answers to the questions the program asks at its top, and the names it asks the axioms of
    (wiki/proof.md "What a proof rests on"), answered once the laws are proved. A law, or a definition,
    typing refuses is a failed verdict of its own, `bad: refused by value type: …`, after the others; one refused for a
-   function it rests on names that function, whose own reason and module are said once a run */
-class LawsTyped { laws: list<TypedLaw>; answers: list<text>; asked: list<text>; front: ProgramTyped }
+   function it rests on names that function, whose own reason and module are said once a run; the keys of the laws
+   left unproven, those of the modules it uses too */
+class LawsTyped { laws: list<TypedLaw>; answers: list<text>; asked: list<text>; front: ProgramTyped; unproven: list<text> }
 laws_typed(wax_folder: text, program: text, tried: bool = no) as LawsTyped := {
 	front = program_typed(wax_folder, program, tried: tried)
 	split = front.split
@@ -258,7 +259,7 @@ laws_typed(wax_folder: text, program: text, tried: bool = no) as LawsTyped := {
 	for law in laws { law.unproved = resting_on(kernel_name(law)).find(axiom => refused.contains(axiom)) }
 	order = defines.map(function_key)
 	ordered = laws.sorted(by: law => if order.contains(law.key) then order.index_of(law.key) else #order + 1)
-	LawsTyped(ordered, statements_in(front.typed).map(answer_in).filter(answer => has_fact(answer, ANSWERED)).map(answer => text(answer)), split.asked, front)
+	LawsTyped(ordered, statements_in(front.typed).map(answer_in).filter(answer => has_fact(answer, ANSWERED)).map(answer => text(answer)), split.asked, front, defines.filter(statement => is_unproven(proof_of(statement))).map(function_key))
 }
 /* a refused verdict for each law the program writes on a line no judged statement comes from, whatever lost it on the
    way: named by its function, or by its words where no rule made one of it */

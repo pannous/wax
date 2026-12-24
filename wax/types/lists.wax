@@ -16,8 +16,6 @@ set_at_index(to: any, held: T, key: any) := set(to, held, position_of_index(key)
 # A vector is a list of n items of T (wiki/type.md "Dependent Types"): `[1, 2, 3]` is a vector(int, 3).
 type vector(T, n: nat) = n * T
 
-# A list's count of items is never below zero.
-law count_natural(xs: list<T>): #xs >= 0 := unproven
 # whether every item of a list fits a test, any item does, a list holds an item: `xs.all(x => x > 0)`, `xs.contains(3)`
 @on_items(xs) all(xs: list<T>, fits: (T) -> bool) as bool := xs.index_where(x => not fits(x)) == 0
 @on_items(xs) any(xs: list<T>, fits: (T) -> bool) as bool := xs.index_where(fits) > 0

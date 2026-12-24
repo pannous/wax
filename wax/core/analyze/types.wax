@@ -351,7 +351,7 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 	if TYPES.proving {
 		reached: map<text, bool> = {}
 		for each in s.functions { reached[each.function.name] = yes }
-		for law in defines.filter(statement => annotation(statement, Proof) != ø and nodes_in(statement).any(n => n is symbol and reached.has(text(n)))) {
+		for law in defines.filter(statement => (annotation(statement, Proof) != ø or is_axiom(statement)) and nodes_in(statement).any(n => n is symbol and reached.has(text(n)))) {
 			law_tried(law, s)
 		}
 	}
