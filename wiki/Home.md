@@ -1,4 +1,4 @@
-# Wax : Wasm Programming (Language)  
+# Wax : WebAssembly Axioms  
 
 **Wax** is a new unified notation for both data and code.  
 
