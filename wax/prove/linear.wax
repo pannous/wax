@@ -92,7 +92,7 @@ arithmetic(goal: Goal, s: Sums, premises: list<Stated>, rounds: list<Stated>, wa
 	met = (found: list<Term>) => (goal.named + laws_meeting(goal, s, found)).unique().flat_map(law => found.filter(atom => goal.named.contains(law) or triggered(goal, law, atom)).flat_map(atom => law_instance(goal, s, law, atom)))
 	# Try the bounds first: instances of laws widen the search, which may then give up where the bounds suffice.
 	# what a value read from a subset carries, `fibonacci(n) >= 0` of a nat, where the goal holds it only once unfolded
-	carried = bounded(atoms.flat_map(carried_proofs).map(proof => Stated(type_of(s.c, proof), proof)))
+	carried = bounded(atoms.map(subset_value).compact().map(value => { proof = projection(subset_structure(), 2, value); Stated(type_of(s.c, proof), proof) }))
 	instances = met(atoms) + carried
 	known = given + facts
 	# each proof takes the bounds linked to its goal, a case's cut linking more of them
