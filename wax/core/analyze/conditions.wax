@@ -245,4 +245,4 @@ known_tested(typed: Node, holds: bool, n: Node, s: TypingState, f: TypeFrame) as
 boxed_tested(held: Node, type: Term, at: Node) as Node := with_fact(with_type_of(placed_like(Prim(symbol(text(BoxedTest)), [held]), at), BOOL_TERM), TESTED, type_fact(type))
 /* A type test's word names a type if it is built in, a record's or a generic letter; a written compound type,
    `list<int>` or `int where it > 0`, is also a type. */
-names_type(tested: Node, s: TypingState) as bool := if not tested is symbol then is_type_written(tested) else TYPE_WORDS.contains(text(tested)) or WORD_LAYOUTS.has(text(tested)) or record_named(s.records, type_term(tested)) != ø or is_letter(type_term(tested)) or universe_written(tested) != ø
+names_type(tested: Node, s: TypingState) as bool := if not tested is symbol then is_type_written(tested) else is_type_word(text(tested)) or record_named(s.records, type_term(tested)) != ø or is_letter(type_term(tested)) or universe_written(tested) != ø

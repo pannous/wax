@@ -177,12 +177,18 @@ of_type(m: Matcher, n: Node) as bool := {
 }
 
 is_type_hole(m: Matcher) as bool := spelling_written(m.type) == TYPE_HOLE
-# A type's name is a type word, a class or a type named for another (`type Long = int`) among the
-# declarations in force; a name that is an enum's case too, `Equal`, is the case.
+# A type is written with arguments or signs, `list<int>`, `int?`, as a union of types, or is a letter or a type's name:
+# a type word, a class or an enum, or a type named for another (`type Long = int`) among the declarations in force; one
+# that is an enum's case too, `Equal`, `Type(level)`, is the case where no nearer class has the name.
 is_type_name(m: Matcher, n: Node) as bool := {
-	word = spelling_written(n)
+	written = ungrouped(n)
+	parts = union_written(written)
+	if parts != ø { return parts!.all(part => is_type_name(m, part)) }
+	word = spelling_written((call_written(written) ?? [written])#1)
+	is_case = m.declarations.cases.contains(word)
+	if not is_name(written) { return (word is empty or not is_case) and is_type_written(written) }
 	declared = m.declarations.by_name.get(word) ?? []
-	is_name(n) and (TYPE_WORDS.contains(word) or declared.any(signature => signature.kind == DefinitionKind.Record or universe_level(signature.result) != ø) and not m.declarations.cases.contains(word))
+	is_type_word(word) or is_letter_text(word) or declared.any(signature => signature.kind == DefinitionKind.Record or universe_level(signature.result) != ø) and not is_case
 }
 /* A declaration hole asks for the declaration of a function, a test of one
    value with result bool, or none written where it takes no type (`greet(x) := …` does), or a class; the lookup returns ø when the code is no such name. */

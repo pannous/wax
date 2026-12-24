@@ -4,6 +4,7 @@
 use core.stage
 use core.bindings
 use core.type_notation
+use core.rules.patterns
 use kernel.forms
 
 /* What a name refers to: its kind as seen from the function that defined it, and the defining name itself
@@ -96,4 +97,4 @@ LEXICAL_KINDS := [DefinitionKind.Local, DefinitionKind.Parameter, Capture, Globa
 # a value right of `is`, `3 is 3`, or a variable's name, `x is y`, asks equality; a type's name or notation tests the type
 VALUE_KINDS := LEXICAL_KINDS + [DefinitionKind.Field]
 # (a definition of the program that takes nothing and gives no type is a value too, `four_is_even: Even(4) := …`)
-names_value(tested: Node, scope: Scope) as bool := if tested is symbol then definitions_meant(text(tested), scope).any(definition => VALUE_KINDS.contains(definition.kind) or definition.kind == DefinitionKind.Function and definition.fields == 0 and not definition.types) else not is_type_written(tested)
+names_value(tested: Node, scope: Scope) as bool := if tested is symbol then text(hole_type(tested)) != TYPE_HOLE and definitions_meant(text(tested), scope).any(definition => VALUE_KINDS.contains(definition.kind) or definition.kind == DefinitionKind.Function and definition.fields == 0 and not definition.types) else not is_type_written(tested)
