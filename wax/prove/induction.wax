@@ -22,6 +22,8 @@ use prove.introduction
 use prove.apart
 use prove.linear
 use prove.integers.difference
+use prove.courses
+use prove.recursion
 use kernel.counting
 
 # These provers prove a case's premise.
@@ -39,37 +41,75 @@ CASE_FACT := "·case"
 NEGATION_FACT := "·negation"
 GIVEN_FACT := "·given"
 
-by_induction(goal: Goal) as Term? := {
-	for parameter in goal.parameters {
+by_induction(goal: Goal) as Term? := along_any(goal, goal.parameters)
+along_any(goal: Goal, parameters: list<Term>) as Term? := {
+	for parameter in parameters {
 		proof = along(goal, parameter)
 		if proof is not ø { return proof }
 	}
 	ø
 }
-/* the goal proved by the recursor of a parameter's type, the parameter its value and the goal over it its motive, the
-   hypotheses about the parameter its premises again, so each case has them at its own value; ø for a parameter the
-   goal does not use, a type of no enum, of several naming each other, or with indices */
+/* the goal proved along a parameter's type, the parameter its value and the goal over it its motive, the hypotheses
+   about the parameter its premises again, so each case has them at its own value; ø for a parameter the goal does not
+   use, a type of no enum, of several naming each other, or with indices */
 along(goal: Goal, value: Term) as Term? := {
 	el = goal.el
 	type = computed(el.c, type_of(el.c, value))
 	recursor = case_recursor(el.c, type) ?? return ø
-	facts = recursor_facts(el.c.environment, recursor.name)!
 	about = binders_among(goal.parameters.drop(goal.parameters.index_where(parameter => same(parameter, value))).filter(parameter => uses(filled(el, type_of(el.c, parameter)), value)))
-	reverted = Goal(el, goal.parameters, closed_filled(el, goal.statement, about, no), goal.named, goal.depth)
+	reverted = restated(goal, closed_filled(el, goal.statement, about, no))
 	if not uses(reverted.statement, value) { return ø }
-	motive = closed_filled(el, reverted.statement, [value], yes)
-	proof = applied_law(reverted, recursor, instance => unified(el, instance.holes#(facts.parameters + 1), motive) and valued(el, instance.holes.last, value, type), premise => case_proved(goal, premise)) ?? return ø
-	apply_all(proof, about)
+	apply_all(below_proved(reverted, value, type, recursor) ?? return ø, about)
+}
+# a goal with another statement, under the same binders
+restated(goal: Goal, statement: Term) as Goal := Goal(goal.el, goal.parameters, statement, goal.named, goal.depth)
+/* the goal at a value whose type holds itself, by its course (courses.wax): each case has the goal at every value below
+   its own, `fibonacci(n - 1)` and `fibonacci(n - 2)`, not only at its fields; at a value of any other type by its cases */
+below_proved(goal: Goal, value: Term, type: Term, recursor: Declaration) as Term? := {
+	el = goal.el
+	e = el.c.environment
+	if not recursive_enum(type) { return cases_proved(goal, value, type, recursor, no) }
+	name = enum_key(type)
+	course = match course_of(e, name) { Through(course) => course; Without(reason) => return cases_proved(goal, value, type, recursor, yes) }
+	motive = closed_filled(el, goal.statement, [value], yes)
+	at_motive = (definition: text) => apply_all(constant_of(e, definition, [Level.Zero] + constant_levels(head(type))), arguments(type) + [motive])
+	below = hypothesis(el.c, BELOW_VALUE, apply(at_motive(name + BELOW_SUFFIX), value))
+	step = cases_proved(restated(goal, closed_filled(el, goal.statement, [below], no)), value, type, recursor, yes) ?? return ø
+	apply_all(at_motive(course), [closed_filled(el, step, [value], yes), value])
+}
+# the goal by the recursor of the value's type, each case's premise proved
+cases_proved(goal: Goal, value: Term, type: Term, recursor: Declaration, recursive: bool) as Term? := {
+	el = goal.el
+	facts = recursor_facts(el.c.environment, recursor.name)!
+	motive = closed_filled(el, goal.statement, [value], yes)
+	applied_law(goal, recursor, instance => unified(el, instance.holes#(facts.parameters + 1), motive) and valued(el, instance.holes.last, value, type), premise => case_proved(goal, premise, recursive))
 }
 # This gives a hole a value of the type supplied for it.
 valued(el: Elaboration, hole: Term, value: Term, type: Term) as bool := unified(el, type_of(el.c, hole), type) and unified(el, hole, value)
-# This proves a case's premise under its fields and hypotheses, with a proof that is a function of them.
-case_proved(goal: Goal, premise: Term) as bool := {
+/* This proves a case's premise under its fields and hypotheses, with a proof that is a function of them, the facts its
+   hypotheses hold known too. A case of a type that holds no value of itself, the int in a nat, the count in an int, is
+   taken on along its own fields as deep as it was. */
+case_proved(goal: Goal, premise: Term, recursive: bool) as bool := {
 	el = goal.el
 	case = goal_of(el, filled(el, type_of(el.c, premise)), goal.named)
-	within = Goal(el, goal.parameters + case.parameters, case.statement, goal.named, goal.depth + 1)
-	proof = first_proof(within, case_provers(within)) ?? return no
-	unified(el, premise, closed_filled(el, proof, binders_among(case.parameters), yes))
+	binders = binders_among(case.parameters)
+	held = binders.flat_map(binder => facts_held(el, binder)).filter(fact => variable_id(fact) == 0)
+	known = held.map(fact => scoped(el, GIVEN_FACT, type_of(el.c, fact)))
+	at_depth = (depth: int) => Goal(el, goal.parameters + case.parameters + known, case.statement, goal.named, depth)
+	proof = (if recursive then ø else along_any(at_depth(goal.depth), binders)) ?? first_proof(at_depth(goal.depth + 1), case_provers(at_depth(goal.depth + 1))) ?? return no
+	unified(el, premise, closed_filled(el, apply_all(closed_filled(el, proof, known, yes), held), binders, yes))
+}
+/* the facts a fact holds: a pair's both parts, the one value of the unit type none, and what a premise that computes
+   gives, `natural(j) >= 0` of the goal at a nat below */
+facts_held(el: Elaboration, fact: Term) as list<Term> := {
+	type = computed(el.c, filled(el, type_of(el.c, fact)))
+	products = el.c.environment.products!
+	if is_constant(head(type), products.pair) { return [1, 2].flat_map(at => facts_held(el, projection(products.pair, at, fact))) }
+	if is_constant(head(type), products.unit) { return [] }
+	match type.shape {
+		Pi(binder, domain, body) => if is_proposition(el.c, domain) then facts_held(el, apply(fact, by_computing(Goal(el, [], domain, [])) ?? return [fact])) else [fact]
+		_ => [fact]
+	}
 }
 # These provers prove a case's goal, using induction again only below its depth limit.
 case_provers(goal: Goal) as list<(Goal) -> Term?> := if goal.depth < INDUCTION_DEPTH then CASE_PROVERS + by_induction else CASE_PROVERS
