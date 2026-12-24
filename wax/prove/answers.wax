@@ -25,7 +25,7 @@ RECURSOR_WORD := "recursor"
 
 /* What a closed statement means, as a sha256: the statement and every declaration it reaches, by content. A constant is
    written as its place in the order they are met, so neither its name, its file nor its line counts; an axiom's word
-   does. A theorem's proof is left out: only what it states can be used. */
+   does. Every proof is left out, a theorem's and one inside a term (without_proofs). */
 question_digest(e: Environment, statement: Term) as text := {
 	places: map<int, int> = {}
 	met: list<int> = []
@@ -36,17 +36,18 @@ question_digest(e: Environment, statement: Term) as text := {
 		}
 		"${places[id]}"
 	}
-	digests = [sha256(term_bytes(statement, placed))]
+	digests = [sha256(term_bytes(without_proofs(checker(e, []), statement), placed))]
 	at = 0
 	while at < #met {
 		at += 1
-		digests.add(sha256(meaning_bytes(declared_at(e, met#at) ?? raise "a statement names a constant that is declared no more", placed)))
+		digests.add(sha256(meaning_bytes(e, declared_at(e, met#at) ?? raise "a statement names a constant that is declared no more", placed)))
 	}
 	sha256(digests.join(" "))
 }
 # A declaration's bytes: its kind, its levels, its type and what a proof may read of it, each constant as `placed` writes it.
-meaning_bytes(d: Declaration, placed: (text, int) -> text) as text := {
-	bytes_of = (t: Term) => sha256(term_bytes(t, placed))
+meaning_bytes(e: Environment, d: Declaration, placed: (text, int) -> text) as text := {
+	c = checker(e, d.levels)
+	bytes_of = (t: Term) => sha256(term_bytes(without_proofs(c, t), placed))
 	held = match d.kind {
 		Axiom => [key_word(d.name)]
 		Defined(value) => [bytes_of(value)]
@@ -58,6 +59,20 @@ meaning_bytes(d: Declaration, placed: (text, int) -> text) as text := {
 		_ => []
 	}
 	([kind_word(d.kind), d.levels.join(","), bytes_of(d.type)] + held).join(" ")
+}
+/* A closed term with PROP in the place of each proof in it, and the value of a `let` in the place of its name. Which
+   proof the provers wrote says nothing of what is asked: any two proofs of a statement are equal. What a proof states
+   needs no writing either, what stays fixes it. A proof is an argument, stated by the domain of the function before it
+   at the arguments before it, or a declaration's whole value, stated by its type. Data computed from a proof is a call
+   of a recursor, its parameters, motive and indices arguments too, and no data is projected out of a proof
+   (projection_rule). */
+without_proofs(c: Checker, t: Term) as Term := {
+	read = (part: Term) => without_proofs(c, part)
+	match t.shape {
+		LetIn(binder, type, value, body) => read(instantiated(body, value))
+		# a binder's body is typed under its domain as written, its proofs in place
+		_ => if is_proposition(c, type_of(c, t)) then PROP else rebuilt(t, read, (binder, domain, body) => body_read(c, binder, parts(t)#1, body, read))
+	}
 }
 
 # The records' answers of a run: by their questions' digests, the names each rests on; those that answered a question.
