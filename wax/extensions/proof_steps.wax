@@ -35,9 +35,10 @@ proof_steps_shaped(language: Language) := language.build.shapers.add(proof_steps
 class SplitStep { statement: Node; reason: Node }
 # `a, b: T body`, its body the words written after the type
 class BoundStatement { binders: list<Node>; type: Node; body: list<Node> }
-class UnnamedLaws { labels: map<text, text> = {}; count: int = 0 }
+# The laws without a name, each named by its place and shown by its statement; asked where the compile proves
+class UnnamedLaws { asked: bool = no; labels: map<text, text> = {}; count: int = 0 }
 UNNAMED_LAWS := UnnamedLaws()
-unnamed_laws_reset() := { UNNAMED_LAWS.labels = {}; UNNAMED_LAWS.count = 0 }
+unnamed_laws_reset() := { UNNAMED_LAWS.asked = yes; UNNAMED_LAWS.labels = {}; UNNAMED_LAWS.count = 0 }
 
 # The words of a phrase or call, its head first; none of any other node
 words_of(node: Node) as list<Node> := match node {
@@ -55,24 +56,34 @@ proof_steps_desugared(code: Node) as Node := match code {
 	_ => statement_desugared(code)
 }
 
-# A law's proof stands after its statement, `(law a) := proof`, or inside it, `law (a := proof)`.
+/* A law's proof stands after its statement, `(law a) := proof`, or inside it, `law (a := proof)`. A build proves nothing
+   and no code can call a law without a name: there it is its statement alone */
 statement_desugared(statement: Node) as Node := match words_of(statement) {
 	[head, stated] if LAW_HEAD_WORDS.contains(text(head)) => match words_of(stated) {
-		[defines, claim, body] if text(defines) == DEFINES_SIGN => reworded(statement, [head, reworded(stated, [defines] + law_desugared(claim, body))])
+		[defines, claim, body] if text(defines) == DEFINES_SIGN => reworded(statement, [head, if is_dropped(claim) then claim else reworded(stated, [defines] + law_desugared(claim, body))])
 		_ => law_named(statement)
 	}
 	[head, stated] if AXIOM_HEAD_WORDS.contains(text(head)) => reworded(statement, [head, axiom_desugared(stated)])
 	[defines, head, body] if text(defines) == DEFINES_SIGN => {
 		law = law_peeled(head) ?? return statement
+		if is_dropped(law#2) { return refitted(phrase_list(law), statement) }
 		proven = law_desugared(law#2, body)
 		reworded(statement, [defines, refitted(phrase_list([law#1, proven#1]), head), proven#2])
 	}
 	_ => law_named(statement)
 }
-# `law square(-x) == square(x)`, a law without a name or a proof, named by its statement; any other statement as it is
+/* `law square(-x) == square(x)`, a law without a name or a proof, named by its statement; `law square(x) >= 0 by auto`,
+   its proof after `by`, is `law square(x) >= 0 := by auto`; any other statement as it is */
 law_named(statement: Node) as Node := {
 	law = law_peeled(statement) ?? return statement
+	proven = claim_split(law#2)
+	if proven != ø { return statement_desugared(refitted(Call(symbol(DEFINES_SIGN), [refitted(phrase_list([law#1, proven!.statement]), statement), refitted(Call(symbol(BY_WORD), [proven!.reason]), statement)]), statement)) }
 	if is_colon_key(law#2) or words_of(law#2).any(is_colon_key) then statement else refitted(phrase_list([law#1, claim_named(law#2)]), statement)
+}
+# A claim and the steps its `by` names, `twice(n) == 2 * n by auto`, with a name before it or none
+claim_split(claim: Node) as SplitStep? := match claim {
+	Key(name, Op.Colon, stated) => last_split([stated], kept => refitted(Key(name, Op.Colon, kept#1), claim))
+	_ => split_by(claim)
 }
 claim_named(claim: Node) as Node := refitted(Key(symbol(unnamed_law_id(claim)), Op.Colon, claim), claim)
 
@@ -83,6 +94,8 @@ axiom_desugared(head: Node) as Node := match head {
 }
 
 is_colon_key(node: Node) as bool := match node { Key(_, Op.Colon, _) => yes; _ => no }
+
+is_dropped(claim: Node) as bool := not (UNNAMED_LAWS.asked or is_colon_key(claim))
 
 # Peel a leading `law` / `theorem` off the left spine of an infix statement like `law 2 + 2 == 4`.
 law_peeled(node: Node) as list<Node>? := match words_of(node) {
