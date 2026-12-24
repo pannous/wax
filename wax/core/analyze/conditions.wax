@@ -190,14 +190,13 @@ type_test_typed(n: Node, arguments: list, s: TypingState, f: TypeFrame) as Node 
 	# A shape, `n is Record`, is tested by its pattern (core/analyze/shapes.wax).
 	held = shaped(type_term(tested), s)
 	written = type_term(held_trait(held, s) ?? written_of(held))
-	# A subtype's condition tests only a value its parent takes: `65 is char` is no because an int is not a text.
-	if subset_condition(written) != ø {
-		given = typed_form(subject, s, f, ø)
-		if conversion(base_or_self(value_type(given)), narrowed_type(written), s) == ø { return known_tested(given, no, n, s, f) }
+	if narrowed_type(written) != ø {
 		# The test uses the typed value so it knows when the value is boxed (core/analyze/shapes.wax narrowing_tested).
-		subject = with_fact(given, Fact.TypedHole, True)
+		given = typed_form(subject, s, f, ø)
+		# A subtype's condition tests only a value its parent takes: `65 is char` is no because an int is not a text.
+		if subset_condition(written) != ø and conversion(base_or_self(value_type(given)), narrowed_type(written), s) == ø { return known_tested(given, no, n, s, f) }
+		return typed_form(narrowing_test(with_fact(given, Fact.TypedHole, True), written, n, s), s, f, ø)
 	}
-	if narrowed_type(written) != ø { return typed_form(narrowing_test(subject, written, n, s), s, f, ø) }
 	if is_bound(tested, DefinitionKind.Case) {
 		return typed_form(placed_like(Case(subject, [Arm(tested, True), Arm(symbol(WILDCARD), False)]), n), s, f, ø)
 	}
