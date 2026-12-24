@@ -176,6 +176,7 @@ looped(body: Node, known: list<Finding>, s: TypingState, f: TypeFrame) as Node :
 		before = definer_in(bound.name, entry)
 		type = definer_type(bound.name, before, s, f)
 		if definer_type(bound.name, bound.definer, s, f) != type {
+			widened(bound.name, [type, definer_type(bound.name, bound.definer, s, f)], bound.definer, s)
 			refused(bound.definer, "${bound.name} is given a value of another type in this loop than it holds before it: give it that type before the loop, or use another name")
 		}
 		typed = ended(typed, copied(bound.name, bound.definer, before, type, s, f, bound.definer), s, EMPTY_TERM)
@@ -188,11 +189,12 @@ loop_entered(loop: Node, f: TypeFrame) := for part in nodes_in(loop) { match par
 # This path creates a binding that its starting bindings do not hold.
 rebound_since(bound: Bound, entry: list<Bound>) as bool := place_key(definer_in(bound.name, entry)) != place_key(bound.definer)
 # A break or continue leaves the round with the bindings the loop began it with.
-jump_checked(n: Node, f: TypeFrame) := bindings_kept(n, f.loop_entry, f, "before this jump out of the loop's round")
+jump_checked(n: Node, s: TypingState, f: TypeFrame) := bindings_kept(n, f.loop_entry, s, f, "before this jump out of the loop's round")
 # A try's body can raise anywhere, so its handler and the code after it read the bindings it began with.
-try_checked(n: Node, entry: list<Bound>, f: TypeFrame) := bindings_kept(n, entry, f, "inside this try")
-bindings_kept(n: Node, entry: list<Bound>, f: TypeFrame, place: text) := for bound in f.bound {
+try_checked(n: Node, entry: list<Bound>, s: TypingState, f: TypeFrame) := bindings_kept(n, entry, s, f, "inside this try")
+bindings_kept(n: Node, entry: list<Bound>, s: TypingState, f: TypeFrame, place: text) := for bound in f.bound {
 	if rebound_since(bound, entry) {
+		widened(bound.name, [definer_type(bound.name, definer_in(bound.name, entry), s, f), definer_type(bound.name, bound.definer, s, f)], bound.definer, s)
 		refused(n, "${bound.name} is given a value of another type ${place}: give it that type before, or use another name")
 	}
 }

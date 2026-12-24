@@ -136,3 +136,16 @@ check("a for loop walks a list an any holds", [walked_through([1, 2]), walked_th
 # a loop over keys and values is a block's one statement
 pairs_told(ages: map) := { told = []; if ages { for name, age in ages { told.add("${name} ${age}") } }; told }
 check("a loop over keys and values is all a block holds", pairs_told({Ada: 36, Alan: 41}), ["Ada 36", "Alan 41"])
+# a name a loop gives a value of another type holds the type both join in, from before the loop (wiki/type.md)
+sum_of(xs: list<float>) := { total = 0; for v in xs { total += v }; total }
+check("a sum that starts at 0 adds floats", [sum_of([1.5, 2.5]), sum_of([]) + 1, sum_of([1.5, 2.5]) / 2], [4, 1, 2])
+sum_over(xs: list<float>, limit: float) := { total = 0; for v in xs { total += v; if total > limit { break } }; total }
+check("a break leaves the loop with the sum so far", sum_over([1.5, 2.5, 8.0], 3), 4)
+sum_skipping(xs: list<float>) := { total = 0; for v in xs { total += v; if v > 2 { continue }; total += 0.5 }; total }
+check("a continue goes on with the sum so far", sum_skipping([1.5, 2.5]), 4.5)
+grown(from: int) := { n = from; while n < 10 { n = n * 1.5 }; n }
+check("a while's condition reads the number its body makes a float", grown(4), 13.5)
+products(xs: list<float>) := { total = 0; for a in xs { for b in xs { for c in xs { for d in xs { total += a * b * c * d } } } }; total }
+check("a sum in nested loops adds floats", products([0.5, 1.5]), 16)
+last_word(words: list<text>) := { last = 0; for word in words { last = word }; last }
+check("a number a loop replaces by a text is either", [last_word(["a", "b"]) == "b", last_word([]) == 0], [yes, yes])

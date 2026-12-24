@@ -30,7 +30,10 @@ at each call and make a fitting version, `f(x: any)` takes every value as a [[no
 runs. See [[function]] "Untyped and `any` parameters".  
 
 A name can be given a value of another type; from there on it holds that type, and where an if or a loop joins two  
-types, their union. A name declared with `let`, `const` or a written type keeps that type:  
+types, their union. A type guessed from the first value grows when a loop or a list needs it: after  
+`xs = [1, 2]; xs.add(1.5)`, `xs` is a list of floats, and after `xs.add("a")` a list of any. A written type never  
+grows: after `ys: list<int> = [1]`, `ys.add(1.5)` is refused. A name declared with `let`, `const` or a written type  
+keeps that type:  
 
 ```wax
 x = 1
@@ -82,8 +85,7 @@ int == int       // yes
 
 A type can take other types: `list<int>`, `map<text, int>`. `list of int` and `ints` say the same as `list<int>`.  
 
-A list whose items differ holds their union: `[1, "a"]` is a `list<int or text>`. `any` holds every value, and only  
-where it is written.  
+A list whose items differ holds their union: `[1, "a"]` is a `list<int or text>`. `any` holds every value.  
 
 # Dependent Types  
 Types that depend on values  
