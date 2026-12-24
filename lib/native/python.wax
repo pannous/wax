@@ -226,10 +226,11 @@ python_method_call(target: int, name: text, arguments: list, keywords: map<text,
 	python_checked(result)
 }
 
-# a wax list holding what its Python twin holds now, in place, so every alias sees it
+# a wax list holding what its Python twin holds now, in place, so every alias sees it; one Python left as it was stays untouched
 python_copied_back(value: any, twin: int) := {
 	if value is list {
 		now = python_value(twin)
+		if now == python_result(python_object(value)) { return }
 		clear(value)
 		for item in now { value.add(item) }
 	}

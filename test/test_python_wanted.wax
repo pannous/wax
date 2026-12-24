@@ -7,6 +7,7 @@ check("names python_exec defines python_eval sees", { python_exec("y = 5"); pyth
 check("a module's object shown as Python shows it", python_text(python_call(python_import("fractions"), "Fraction", [3, 4])), "3/4")
 check("a Python list comes back as a list", python_eval("[1, 2, 3]"), [1, 2, 3])
 check("a list and a map reach Python as its own", python_call(python_import("json"), "dumps", [[1, "a", {b: 2.5}]]), "[1, \"a\", {\"b\": 2.5}]")
+check("a list of lists reaches Python as its own", python_call(python_import("json"), "dumps", [[[1, 2], [3, 4]]]), "[[1, 2], [3, 4]]")
 check("a module's attribute is its value", python_get(python_import("math"), "pi"), 3.141592653589793)
 check("a Python exception is an error", try python_eval("1 / 0") else "caught", "caught")
 # a module of Python by its name: its functions and attributes are its members, also where wax has a word of that name
