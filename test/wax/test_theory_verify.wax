@@ -50,6 +50,7 @@ check("a law is proved from a hypothesis parameter", verified("below", "law belo
 check("a law from a hypothesis parameter, as the wiki shows it", verified("widened", "law widened(a: int, b: int, h: a <= b): a <= b + 1"), "widened: Proved")
 # a proof written after the statement (wiki/proof.md "Ways to prove"): refl by computing, by with the laws it follows from
 check("a theorem proved by computing its two sides is Proved", verified("refl_computed", "theorem four: 2 + 2 == 4 := refl\ndouble(n: int): int := n * 2\ntheorem double_three: double(3) == 6 := refl"), "four: Proved\ndouble_three: Proved")
+check("a function named raised, as the compiler names what it exports for a raise, is a program's like any other", verified("named_raised", "raised(n: int): int := n + 1\nlaw up(n: int): raised(n) > n"), "up: Proved")
 check("refl of two sides that compute apart is refused", refused_by(verified("refl_apart", "theorem five: 2 + 2 == 5 := refl")), "refused by value type")
 check("by hands the statement to the provers with the laws it names", verified("by_named", "law add_zero(a: int): a + 0 == a\ntheorem again(a: int): a + 0 + 0 == a := by add_zero"), "add_zero: Proved\nagain: Proved")
 # an unproven takes the statement as an axiom; a proof of no form is refused, its statement in wax's spelling

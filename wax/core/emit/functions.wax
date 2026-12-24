@@ -222,7 +222,7 @@ export_names(definition: Define, own: list<Node>) as list<text> := {
 	name = plain_word(definition)
 	if has_fact(defined_name(definition), EXPORTED_AS) { return [name] }
 	only_one = #own.filter(other => plain_word(other) == name) == 1
-	alone = only_one and not [MAIN_EXPORT, INIT_EXPORT, MEMORY_EXPORT].contains(name)
+	alone = only_one and not [MAIN_EXPORT, RAISED_EXPORT, INIT_EXPORT, MEMORY_EXPORT].contains(name)
 	(if alone then [name] else []) + [header_line(definition)]
 }
 # A definition's plain export word is its name; a dispatcher's is the word it dispatches.
