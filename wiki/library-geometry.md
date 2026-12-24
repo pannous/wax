@@ -35,4 +35,14 @@ segment_intersection [0, 0] [4, 4] [0, 4] [4, 0]
 ```
 → `[2, 2]`  
 
+```wax
+perimeter(rectangle([0, 0], 4, 3))
+```
+→ `14`  
+
+```wax
+regular_polygon([0, 0], 1, 6).count
+```
+→ `6`  
+
 Source: [lib/geometry.wax](https://github.com/pannous/wax/blob/main/lib/geometry.wax). Back to the [[library reference|library-reference]].  

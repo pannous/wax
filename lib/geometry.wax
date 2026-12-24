@@ -1,61 +1,71 @@
-# The standard module geometry (wiki/library-geometry.md): points and vectors as lists of numbers ([x, y] or
-# [x, y, z]), polygons as lists of [x, y] points (open: the last point is not repeated), geographic points as
-# [latitude, longitude] in degrees.
+/* The standard module geometry (wiki/library-geometry.md): points and vectors as lists of numbers ([x, y] or
+   [x, y, z]), polygons as lists of [x, y] points (open: the last point is not repeated), geographic points as
+   [latitude, longitude] in degrees. */
 use math
 
 # how close two values count as equal: a point this near an edge lies on it, segments this near parallel are parallel
 TOLERANCE := 0.000000001
 EARTH_RADIUS_KM := 6371.0
 
-vec_add(u: list<float>, v: list<float>): list<float> := (0 upto #u).map(i => u[i] + v[i])
-vec_sub(u: list<float>, v: list<float>): list<float> := (0 upto #u).map(i => u[i] - v[i])
-vec_scale(u: list<float>, k: float): list<float> := u.map(x => x * k)
-vec_dot(u: list<float>, v: list<float>): float := (0 upto #u).map(i => u[i] * v[i]).sum
-vec_norm(u: list<float>): float := sqrt(vec_dot(u, u))
+vec_add(u: list<float>, v: list<float>) as list<float> := (0 .. #u).map(i => u[i] + v[i])
+vec_sub(u: list<float>, v: list<float>) as list<float> := (0 .. #u).map(i => u[i] - v[i])
+vec_scale(u: list<float>, k: float) as list<float> := u.map(x => x * k)
+vec_dot(u: list<float>, v: list<float>) as float := (0 .. #u).map(i => u[i] * v[i]).sum
+vec_norm(u: list<float>) as float := sqrt(vec_dot(u, u))
 # u scaled to length 1
-vec_unit(u: list<float>): list<float> := vec_scale(u, 1 / vec_norm(u))
-geo_distance(a: list<float>, b: list<float>): float := vec_norm(vec_sub(b, a))
+vec_unit(u: list<float>) as list<float> := vec_scale(u, 1 / vec_norm(u))
+geo_distance(a: list<float>, b: list<float>) as float := vec_norm(vec_sub(b, a))
 # the 3D cross product, a vector
-vec_cross(u: list<float>, v: list<float>): list<float> := cross(u, v)
+vec_cross(u: list<float>, v: list<float>) as list<float> := cross(u, v)
 # the 2D cross product, the number u.x·v.y - u.y·v.x: positive when v turns counter-clockwise from u
-vec_cross2(u: list<float>, v: list<float>): float := u[0] * v[1] - u[1] * v[0]
+vec_cross2(u: list<float>, v: list<float>) as float := u[0] * v[1] - u[1] * v[0]
 # the angle between two vectors in radians, 0 … π
-vec_angle(u: list<float>, v: list<float>): float := atan2(abs(vec_cross2(u, v)), vec_dot(u, v))
+vec_angle(u: list<float>, v: list<float>) as float := atan2(abs(vec_cross2(u, v)), vec_dot(u, v))
 # a 2D vector turned counter-clockwise
-vec_rotate(v: list<float>, radians: float): list<float> := [v[0] * cos(radians) - v[1] * sin(radians), v[0] * sin(radians) + v[1] * cos(radians)]
+vec_rotate(v: list<float>, radians: float) as list<float> := [v[0] * cos(radians) - v[1] * sin(radians), v[0] * sin(radians) + v[1] * cos(radians)]
 # a 3D vector turned about an axis (of any length) by the right-hand rule, Rodrigues' formula
-rotated_about(v: list<float>, axis: list<float>, radians: float): list<float> := {
+rotated_about(v: list<float>, axis: list<float>, radians: float) as list<float> := {
 	k = vec_scale(axis, 1 / vec_norm(axis))
 	vec_add(vec_add(vec_scale(v, cos(radians)), vec_scale(vec_cross(k, v), sin(radians))), vec_scale(k, vec_dot(k, v) * (1 - cos(radians))))
 }
 # [the lowest corner, the highest corner]: each coordinate's least and greatest over the points
-bounding_box(points: list<list<float>>): list<list<float>> := {
-	coordinates = (0 upto #points[0]).map(i => points.map(p => p[i]))
+bounding_box(points: list<list<float>>) as list<list<float>> := {
+	coordinates = (0 .. #points[0]).map(i => points.map(p => p[i]))
 	[coordinates.map(xs => xs.min), coordinates.map(xs => xs.max)]
 }
 
 # the polygon's edges, each [from, to], the last closing it back to the first point
-edges(polygon: list<list<float>>): list<list<list<float>>> := (0 upto #polygon).map(i => [polygon[i], polygon[(i + 1) % #polygon]])
+edges(polygon: list<list<float>>) as list<list<list<float>>> := (0 .. #polygon).map(i => [polygon[i], polygon[(i + 1) % #polygon]])
+# the length of the polygon's border
+perimeter(polygon: list<list<float>>) as float := edges(polygon).map(edge => geo_distance(edge[0], edge[1])).sum
+# the corners of a regular polygon around a center, counter-clockwise, the first one straight right of it
+regular_polygon(center: list<float>, radius: float, sides: int) as list<list<float>> := {
+	(0 .. sides).map(at => vec_add(center, vec_rotate([radius, 0.0], 2 * pi * at / sides)))
+}
+# the corners of a rectangle, counter-clockwise from its lowest corner
+rectangle(corner: list<float>, width: float, height: float) as list<list<float>> := {
+	[[0.0, 0.0], [width, 0.0], [width, height], [0.0, height]].map(offset => vec_add(corner, offset))
+}
 # the shoelace area: positive when the points run counter-clockwise
-polygon_signed_area(polygon: list<list<float>>): float := edges(polygon).map(e => vec_cross2(e[0], e[1])).sum / 2
-polygon_area(polygon: list<list<float>>): float := abs(polygon_signed_area(polygon))
+polygon_signed_area(polygon: list<list<float>>) as float := edges(polygon).map(e => vec_cross2(e[0], e[1])).sum / 2
+polygon_area(polygon: list<list<float>>) as float := abs(polygon_signed_area(polygon))
 # the polygon's area centroid
-polygon_centroid(polygon: list<list<float>>): list<float> := {
+polygon_centroid(polygon: list<list<float>>) as list<float> := {
 	weighted = edges(polygon).map(e => vec_scale(vec_add(e[0], e[1]), vec_cross2(e[0], e[1])))
 	sum = weighted.fold([0.0, 0.0], vec_add)
 	vec_scale(sum, 1 / (6 * polygon_signed_area(polygon)))
 }
 
 # whether p lies on the segment from a to b
-on_segment(p: list<float>, a: list<float>, b: list<float>): bool := abs(vec_cross2(vec_sub(b, a), vec_sub(p, a))) <= TOLERANCE * (1 + geo_distance(a, b)) and vec_dot(vec_sub(p, a), vec_sub(p, b)) <= TOLERANCE
-# whether p lies in the polygon, its edges and corners counting as inside: a ray to the right crosses the edges an odd
-# number of times
-point_in_polygon(p: list<float>, polygon: list<list<float>>): bool := {
+on_segment(p: list<float>, a: list<float>, b: list<float>) as bool := abs(vec_cross2(vec_sub(b, a), vec_sub(p, a))) <= TOLERANCE * (1 + geo_distance(a, b)) and vec_dot(vec_sub(p, a), vec_sub(p, b)) <= TOLERANCE
+/* whether p lies in the polygon, its edges and corners counting as inside: a ray to the right crosses the edges an odd
+   number of times */
+point_in_polygon(p: list<float>, polygon: list<list<float>>) as bool := {
 	if edges(polygon).any(e => on_segment(p, e[0], e[1])) then yes
-	else edges(polygon).filter(e => (e[0][1] > p[1]) != (e[1][1] > p[1]) and p[0] < e[0][0] + (p[1] - e[0][1]) * (e[1][0] - e[0][0]) / (e[1][1] - e[0][1])).count % 2 == 1
+	else edges(polygon).filter(e => e[0][1] > p[1] != e[1][1] > p[1] and p[0] < e[0][0] + (p[1] - e[0][1]) * (e[1][0] - e[0][0]) / (e[1][1] - e[0][1])).count % 2 == 1
 }
 # where the segment a-b crosses the segment c-d, ø when they do not cross (parallel ones never do)
-segment_intersection(a: list<float>, b: list<float>, c: list<float>, d: list<float>): list<float>? := {
+segment_intersection(a: list<float>, b: list<float>, c: list<float>, d: list<float>) as list<float>? := {
 	r = vec_sub(b, a)
 	s = vec_sub(d, c)
 	across = vec_cross2(r, s)
@@ -66,10 +76,10 @@ segment_intersection(a: list<float>, b: list<float>, c: list<float>, d: list<flo
 }
 
 # how b turns from a, seen from o: positive counter-clockwise, 0 in line
-turn(o: list<float>, a: list<float>, b: list<float>): float := vec_cross2(vec_sub(a, o), vec_sub(b, o))
-# one half of a hull: the points kept while each next one turns counter-clockwise, without the last (the next half's
-# first)
-half_hull(points: list<list<float>>): list<list<float>> := {
+turn(o: list<float>, a: list<float>, b: list<float>) as float := vec_cross2(vec_sub(a, o), vec_sub(b, o))
+/* one half of a hull: the points kept while each next one turns counter-clockwise, without the last (the next half's
+   first) */
+half_hull(points: list<list<float>>) as list<list<float>> := {
 	hull: list<list<float>> = []
 	for p in points {
 		while #hull >= 2 and turn(hull[#hull - 2], hull[#hull - 1], p) <= 0 { hull = hull.take(#hull - 1) }
@@ -77,20 +87,20 @@ half_hull(points: list<list<float>>): list<list<float>> := {
 	}
 	hull.take(#hull - 1)
 }
-# the convex hull by Andrew's monotone chain: counter-clockwise from the lowest x (then lowest y), points in line on an
-# edge left out; fewer than 3 distinct points come back as they are, sorted
-convex_hull(points: list<list<float>>): list<list<float>> := {
-	ordered = points.unique.sorted(before: (p, q) => p[0] < q[0] or (p[0] == q[0] and p[1] < q[1]))
+/* the convex hull by Andrew's monotone chain: counter-clockwise from the lowest x (then lowest y), points in line on an
+   edge left out; fewer than 3 distinct points come back as they are, sorted */
+convex_hull(points: list<list<float>>) as list<list<float>> := {
+	ordered = points.unique.sorted(before: (p, q) => p[0] < q[0] or p[0] == q[0] and p[1] < q[1])
 	if #ordered < 3 then ordered else half_hull(ordered) + half_hull(ordered.reverse)
 }
 
 # the great-circle distance between two [latitude, longitude] points in km
-haversine_km(a: list<float>, b: list<float>): float := {
+haversine_km(a: list<float>, b: list<float>) as float := {
 	h = sin(to_radians(b[0] - a[0]) / 2) ^ 2 + cos(to_radians(a[0])) * cos(to_radians(b[0])) * sin(to_radians(b[1] - a[1]) / 2) ^ 2
 	2 * EARTH_RADIUS_KM * atan2(sqrt(h), sqrt(1 - h))
 }
 # the direction to set out from a toward b, in degrees clockwise from north, 0 up to 360
-initial_bearing(a: list<float>, b: list<float>): float := {
+initial_bearing(a: list<float>, b: list<float>) as float := {
 	from = to_radians(a[0])
 	to = to_radians(b[0])
 	across = to_radians(b[1] - a[1])
