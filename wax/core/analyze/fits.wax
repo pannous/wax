@@ -463,9 +463,24 @@ repacked(n: Node, way: Conversion, wanted: Term, s: TypingState, f: TypeFrame?) 
    with the type it is read as, for it may only be read there (wiki/subtype.md "Lists of a subtype"); a write into it,
    by a callee, through a local name (effects.wax) or once stored away (converted), is refused */
 SHARED_AS := "shared_as"
+# on a shared list whose items may be set: its conditions read only how many there are, `xs#1 = 4` of `xs: 3 * int`
+ITEMS_SET := "items_set"
 shared(n: Node, wanted: Term, s: TypingState) as Node := {
-	given = parent_type(value_type(n) ?? return n)
-	if given != wanted and path_key(n) != ø and parts_as_they_are(given, wanted, s) then with_fact(n, SHARED_AS, Text(type_text(wanted))) else n
+	given = value_type(n) ?? return n
+	parent = parent_type(given)
+	if given == wanted or path_key(n) == ø or not parts_as_they_are(parent, wanted, s) { return n }
+	marked = with_fact(n, SHARED_AS, Text(type_text(wanted)))
+	if parent == wanted and type_word(parent) == LIST_TYPE and holds_by_count(given) then with_fact(marked, ITEMS_SET, Empty) else marked
+}
+# whether each condition of a list's type reads the list only by its count
+holds_by_count(type: Term) as bool := {
+	condition = subset_condition(type) ?? return yes
+	reads_count(condition_of(condition)) and holds_by_count(narrowed_type(type)!)
+}
+reads_count(n: Node) as bool := match n {
+	Symbol(name) => name != IT_WORD
+	Call(called, arguments) => text(called) == PLACE_WORD and #arguments == 1 or direct_parts(n).all(reads_count)
+	_ => direct_parts(n).all(reads_count)
 }
 # a value as it is where it is stored away, refused when it is a shared list (shared)
 stored_checked(fitted: Node, at: Node, place: text) as Node := {
