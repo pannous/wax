@@ -119,9 +119,6 @@ rule typed_or_any $n => any
 rule abstract ($head := $body) => ()
 rule abstract ($field: $type) => ()
 rule abstract $member => refuse "a protocol holds words, `area()`, their default bodies and fields, `terms: list<int>`, never a value: a class doing it gives the values"
-# two fields run together, `x: int y: int`, read as a field whose type a key follows
-pattern RunTogether = $type $next: Key
-rule member_as $part $field: RunTogether($type, $next) => refuse "fields stand apart by ; or a new line: `x: int; y: int`"
 # an optional field may be left out, it is missing then (wiki/constructor.md)
 rule member_as $part ($field: $type?) => member_as $part ($field: $type? = ø)
 rule member_as "default" ($field: $type = $default) => $field: $default

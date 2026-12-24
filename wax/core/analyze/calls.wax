@@ -503,7 +503,7 @@ statement_at(statement: Term, typed: TypedFunction, given: list, s: TypingState,
 }
 /* a value's own word, a function of that name taking one parameter as takes has it: a map's, `m.keys`, beside its
    entries, `m.name` (wiki/map.md); an any's, `e.message` of a caught value, before the field of a record of that name */
-own_word(key: Node, s: TypingState, takes: (Node) -> bool) as bool := definitions_named(text(key), s).any(definition => is_of_one(definition, s) and takes(parameters_in(definition, s)#1))
+own_word(key: Node, s: TypingState, takes: (Node) -> bool) as bool := definitions_named(text(key), s).any(definition => s.defines.has(definition.key) and is_of_one(definition, s) and takes(parameters_in(definition, s)#1))
 # whether a word is said of one value: a tag, `a(set = {}, …)`, is called of none, so it leaves `m.a` the map's entry
 is_of_one(definition: Signature, s: TypingState) as bool := takes_count(definition, 1, s) and not takes_count(definition, 0, s)
 takes_map(parameter: Node) as bool := {
