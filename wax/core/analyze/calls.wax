@@ -180,8 +180,10 @@ call_typed(n: Node, called: Node, arguments: list, s: TypingState, f: TypeFrame,
 		return typed_form(refitted(Call(called, [receiver!] + placed), n), s, f, expected)
 	}
 	/* a word whose parameterless definition gives a function, called with arguments, calls that function: `double := n =>
-	   n*2; double(3)`, `root_sum := sum | sqrt` (wiki/charged.md) */
-	if by_count is empty and candidates.any(definition => takes_count(definition, 0, s)) {
+	   n*2; double(3)`, `root_sum := sum | sqrt` (wiki/charged.md), before a function of its name farther out, a library's
+	   (wiki/use.md) */
+	hides = placed is not empty and #scopes > 1 and scopes#1.all(nearest => nearest.parameters is empty) and is_function_type(value_type(typed_form(called, s, f, ø)))
+	if hides or by_count is empty and candidates.any(definition => takes_count(definition, 0, s)) {
 		return value_call_typed(n, called, arguments, s, f, expected)
 	}
 	hints = (1 to #placed).map(at => if #by_count == 1 and not has_letters(parameter_type_at(by_count#1, at)) then parameter_type_at(by_count#1, at) else result_wanted(placed#at, at, by_count, s))
