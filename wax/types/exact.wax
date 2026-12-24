@@ -21,6 +21,8 @@ decimal(digits: int, places: int) as Exact := exact_of(digits, 10 ^ places, yes)
 @read Exact(n: int) as Exact := Exact(n, 1)
 @read float(x: Exact) as float := float(x.top) / float(x.bottom)
 @read number(x: Exact) as number := x
+# the very number a float holds, `Exact(0.5)` 1/2
+Exact(x: float) as Exact := if float(int(x)) == x then Exact(int(x)) else Exact(2.0 * x) / 2
 
 +(a: Exact, b: Exact) as Exact := exact_of(a.top * b.bottom + b.top * a.bottom, a.bottom * b.bottom, a.decimal or b.decimal)
 -(a: Exact, b: Exact) as Exact := a + -b
