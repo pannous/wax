@@ -23,7 +23,7 @@ compile_options: list<text> = []
    compiler reads on standard input. A refusal is reported, and so is a file with laws wax verify has not certified
    (extensions/certified.wax). */
 compiled(compiler: int, program: text, module: text, code: text = "") as bool := {
-	done = module_ran(compiler, [compiler_path] + (if code is empty then [(CommandOption.Certified as text)] else []) + [source_named(program, code), module] + compile_options, compiler_path, code)
+	done = module_ran(compiler, [compiler_path] + (if code is empty then [text(CommandOption.Certified)] else []) + [source_named(program, code), module] + compile_options, compiler_path, code)
 	said = if done then uncertified_note(module) else ""
 	if said != "" { eprint(said) }
 	done

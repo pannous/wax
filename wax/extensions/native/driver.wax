@@ -166,7 +166,7 @@ check_status(arguments: list<text>) as int := system("'${executable_path}' '${se
    leave is proved, else refused by the check, naming the first one left; built as `wax verify <program> <module>`
    builds it, without the run checks of the conditions proved */
 proved_ran(words: list<text>) := {
-	if check_status([(Strict as text), words#2]) != 0 { exit(1) }
+	if check_status([Strict, words#2]) != 0 { exit(1) }
 	built = run_begun(words#2)
 	if laws_checked(words#2, built: built).refused { exit(1) }
 	built_ran(module_compiled(built), words, code_of(words#2))
@@ -177,7 +177,7 @@ proved_ran(words: list<text>) := {
    kernel claims (each a function whose body the kernel's definition must agree with) and the kernel's files, which
    check every proof. The run exits 1 where a law fails, and with --strict where anything is left unproved */
 verified(words: list<text>) := {
-	strict = words.contains(Strict as text)
+	strict = words.contains(Strict)
 	answers = option_taken(words, [Answers])
 	forwarded = forwarded_options(answers.rest.filter(word => not VERIFY_FLAGS.any(flag => flag == word)), VERIFY_FORWARDED)
 	given = forwarded.rest
@@ -187,7 +187,7 @@ verified(words: list<text>) := {
 	   run checks of the conditions it proved */
 	module = if #given > 2 and given.last.ends_with(MODULE_SUFFIX) then given.last else ""
 	# `--all`: then each module of source the program uses, in turn, its laws' verdicts named after it, `logic.swapped: Proved`
-	used = if words.contains(All as text) then temporary_made(VERDICTS_TEMPLATE, VERDICTS_SUFFIX) else ""
+	used = if words.contains(All) then temporary_made(VERDICTS_TEMPLATE, VERDICTS_SUFFIX) else ""
 	checked = if #given < 2 then LawsChecked([], [], no) else laws_checked(given#2, forwarded.value, module, certificates_given(words) + answers_given(answers.value) + (if used == "" then "" else " ${CommandOption.Used} '${used}'"))
 	modules = if used == "" then [] else lines_of(file_text(used)).filter(file => file != "")
 	if used != "" { unlink(used) }
@@ -198,7 +198,7 @@ verified(words: list<text>) := {
 	# a program typing refused has no run to leave conditions to, and its refusals are said once, above
 	failed = checked.refused or verdicts.any(verdict => verdict.said.starts_with(FAILED))
 	# the check certifies the program where no law is refused or FAILED (extensions/certified.wax)
-	left = #given >= 2 and not checked.refused and check_status((if strict then [(CommandOption.Strict as text)] else []) + (if failed then [] else [(CommandOption.Certified as text)]) + [given#2]) != 0
+	left = #given >= 2 and not checked.refused and check_status((if strict then [text(CommandOption.Strict)] else []) + (if failed then [] else [text(CommandOption.Certified)]) + [given#2]) != 0
 	claims = seed_listed("grep -o '${KERNEL_CLAIM}[^)]*)' ${TYPES_FOLDER}/*${WAX_SUFFIX}").map(claim => "${claim.split(KERNEL_CLAIM).last.split(")")#1} (${claim.split(":")#1})")
 	kernel = seed_listed("ls ${KERNEL_FOLDER}/*${WAX_SUFFIX}")
 	if kernel is empty { eprint("wax verify: ${seed_part("")} holds no kernel sources to list") }
@@ -217,7 +217,7 @@ forwarded_options(words: list<text>, options: list<CommandOption>) as Taken := o
 certificates_given(words: list<text>) as text := {
 	sets = [[TYPES_CERTIFIED + SIGNATURE_SUFFIX, TYPES_CERTIFIED] + seed_listed("ls ${TYPES_DECLARATIONS} 2>/dev/null"), [LIBRARY_SIGNATURE] + seed_listed(LIBRARY_CERTIFIED)]
 	files = sets.filter(signed_files => #signed_files > 1).flat_map(signed_files => certificates_signed(seed_part(signed_files[0]), signed_files[1 ..].map(seed_part)))
-	([CommandOption.Certificates as text] + TOOL_FLAGS.filter(flag => words.contains(flag as text)).map(flag => flag as text) + files.map(file => "${CommandOption.Signed} '${file}'")).join(" ")
+	([text(CommandOption.Certificates)] + TOOL_FLAGS.filter(flag => words.contains(flag)).map(flag => text(flag)) + files.map(file => "${CommandOption.Signed} '${file}'")).join(" ")
 }
 # A set's files: one missing is said by name, and a failing signature names the set by its one file or by its signature.
 certificates_signed(signature: text, files: list<text>) as list<text> := {
@@ -269,7 +269,7 @@ usage_ran(action: Action, words: list<text>) := {
 	given = words.drop(1)
 	told: list<text> = []
 	if #given >= 2 and CommandOption.At == given#1 {
-		told = [(CommandOption.At as text), given#2]
+		told = [CommandOption.At, given#2]
 		given = given.drop(2)
 	}
 	taken = if action == Action.Rename then 2 else 1
@@ -277,8 +277,8 @@ usage_ran(action: Action, words: list<text>) := {
 	if stray != ø or #given < taken or #given > taken + 1 { usage_refused(action, stray) }
 	files = place_files(if #given > taken then given#(taken + 1) else DEFAULT_PLACE)
 	if files is empty { eprint("wax: no ${WAX_SUFFIX} file in ${given#(taken + 1)}"); exit(2) }
-	renamed = if action == Action.Rename then [(CommandOption.Rename as text), given#2] else []
-	command = [executable_path, seed_part(USAGE_PART), (Seed as text), seed_part("")] + told + renamed + [given#1] + files
+	renamed: list<text> = if action == Action.Rename then [CommandOption.Rename, given#2] else []
+	command: list<text> = [executable_path, seed_part(USAGE_PART), Seed, seed_part("")] + told + renamed + [given#1] + files
 	tool_ran(command)
 }
 # Run a tool's command with each word quoted; wax exits with 1 on any failure.
@@ -302,7 +302,7 @@ fix_ran(words: list<text>) := {
 	exit(if fixed and laid.all(ok => ok) then 0 else 1)
 }
 # Build fix.wasm's command line with the rule file's option, check's option, then the files.
-fix_command(rules: list<text>, checking: bool, files: list<text>) as list<text> := [executable_path, seed_part(FIX_PART), (Seed as text), seed_part("")] + rules + (if checking then [(Check as text)] else []) + files
+fix_command(rules: list<text>, checking: bool, files: list<text>) as list<text> := [executable_path, seed_part(FIX_PART), Seed, seed_part("")] + rules + (if checking then [text(Check)] else []) + files
 # `wax fix rules …` is `wax apply …`, said with a got-it note; `wax format rules …` is apply and then the layout
 rules_aliased(command: text, words: list<text>, checking: bool) := {
 	laid = command == FORMAT_COMMAND
@@ -319,7 +319,7 @@ applied(words: list<text>, laid: bool = no) := {
 	listing = checking or #given == 1
 	files = place_files(if #given == 1 then DEFAULT_PLACE else given#2)
 	if files is empty { eprint("wax: no ${WAX_SUFFIX} file in ${given#2}"); exit(2) }
-	ruled = succeeded(fix_command([(CommandOption.Rules as text), given#1], listing, files))
+	ruled = succeeded(fix_command([CommandOption.Rules, given#1], listing, files))
 	layout = if not laid then [] else files.map(file => if listing then not layout_listed(file) else layout_written(file))
 	clean = ruled and layout.all(ok => ok)
 	if #given == 1 and not clean {
@@ -428,7 +428,7 @@ formatted_in_place(file: text) as bool := {
    would, else 0. `--since <ref>` checks only the lines git diff shows changed since that ref, `--since origin/main`
    a branch's own lines */
 format_checked(given: list<text>) := {
-	since = #given > 0 and given#1 == CommandOption.Since as text
+	since = #given > 0 and given#1 == CommandOption.Since
 	if #given != (if since then 3 else 1) {
 		eprint("wax: it is ${FORMAT_CHECK_WRITTEN}")
 		exit(2)
@@ -481,14 +481,14 @@ built(words: list<text>) := {
 	if not program.ends_with(WAX_SUFFIX) { eprint("wax build takes a .wax file: wax build app.wax makes app"); exit(2) }
 	base = bytes_between(program, 0, byte_count(program) - byte_count(WAX_SUFFIX))
 	# `--certificates`: the build proves what it compiles with the certificates that still hold, writing the rest (wiki/cli.md)
-	certified = if options.contains(Certificates as text) then certificates_given([]) else ""
-	if options.contains(Wasm as text) {
-		return wasm_built(program, base, trim_passes(options), options.filter(option => option == Debug as text), certified)
+	certified = if options.contains(Certificates) then certificates_given([]) else ""
+	if options.contains(Wasm) {
+		return wasm_built(program, base, trim_passes(options), options.filter(option => option == Debug), certified)
 	}
 	# (its garbage collected values are not tried on Windows yet: a program of none, in the module's memory)
 	if getenv("OS") == WINDOWS {
-		if options.contains(Certificates as text) { laws_checked(program, certificates: certified) }
-		script_ran(quoted([seed_part(BUILD_PART), (Wax as text), executable_path, compiler_path, program, base]))
+		if options.contains(Certificates) { laws_checked(program, certificates: certified) }
+		script_ran(quoted([seed_part(BUILD_PART), Wax, executable_path, compiler_path, program, base]))
 	}
 	building = base + BUILDING_ENDING
 	system("mkdir -p '${building}'")
@@ -534,8 +534,8 @@ wasm_built(program: text, base: text, passes: text, compiling: list<text>, certi
 }
 # wasm-opt's passes for the build's --trim, all of them where it has none
 trim_passes(options: list<text>) as text := {
-	trim = options.find(option => option.starts_with(Trim as text)) ?? return TRIMMED
-	passes = TRIM_PASSES.get(trim[byte_count(Trim as text) ..])
+	trim = options.find(option => option.starts_with(Trim)) ?? return TRIMMED
+	passes = TRIM_PASSES.get(trim[byte_count(Trim) ..])
 	if passes == ø {
 		eprint("wax build --wasm trims all by default, or --trim=${TRIM_PASSES.keys.join(" or --trim=")}: ${trim}")
 		exit(2)

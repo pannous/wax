@@ -14,7 +14,7 @@ class Usage { written: text, meaning: text, words: list<text> = [], action: Acti
 # This spelling of `wax format check` appears in its row and its refusal of other arguments.
 FORMAT_CHECK_WRITTEN := "wax format check [--since <ref>] <file.wax>"
 # These options show the whole help on their own or a command's usage after the command.
-HELP_OPTIONS := [CommandOption.Help as text, HelpShort as text]
+HELP_OPTIONS: list<text> = [CommandOption.Help, HelpShort]
 # wax's version appears on the first line of `wax version`, the console's start and the help.
 WAX_VERSION := "0.1.0" # todo increment minor on each compile
 /* scripts/refresh-seed.sh appends this stamp to the seed it installs, in a custom section with lines for wax's commit
@@ -27,7 +27,7 @@ commands() as list<Usage> := [
 	Usage("wax <file|code> [arguments…]", "Run a program: a .wax file, or code given in its place"),
 	Usage("wax run <file|code> [arguments…]", "The same", ["run"], Action.Program),
 	Usage("wax release <file|code> [arguments…]", "Run it in the release build mode: its errors name no place (wiki/cli.md)", ["release"], Action.Program),
-	Usage("wax fast <file|code> [arguments…]", "Run it in the fast build mode: every int a machine word wrapping at 64 bits, no run-time checks (wiki/fast.md)", ["fast"], Action.Program, [(Fast as text)]),
+	Usage("wax fast <file|code> [arguments…]", "Run it in the fast build mode: every int a machine word wrapping at 64 bits, no run-time checks (wiki/fast.md)", ["fast"], Action.Program, [Fast]),
 	Usage("wax proved <file.wax> [arguments…]", "Run it in the proved build mode: only once every condition its types leave is proved, else refused naming the first left (wax verify --strict)", ["proved"], Action.Proved),
 	Usage("wax <module.wasm> [arguments…]", "Run a compiled module as it is", [], Action.Module),
 	Usage("wax repl", "The console: each line run, its value shown (wax alone too)", ["repl"], Console),
@@ -46,7 +46,7 @@ commands() as list<Usage> := [
 	Usage("wax apply check <rules.wax> [<file|folder>]", "Each line the rule file would change; exit 1 if any would", [], Action.Apply),
 	Usage("wax optimize <file.wax>", "The file written again without the functions, constants and uses nothing needs, each removed one said", ["optimize"], Action.Optimize),
 	Usage("wax fetch [name…]", "Packages downloaded into packages/, all that packages.wax names without a name, nothing of them run (wiki/use.md)", ["fetch"], Action.Fetch),
-	Usage("wax version", "Show version", ["version", CommandOption.Version as text], Action.Version),
+	Usage("wax version", "Show version", ["version", CommandOption.Version], Action.Version),
 	Usage("wax help", "Show this help (also --help, -h); a command followed by --help or -h shows its own usage", ["help"] + HELP_OPTIONS, Action.Help)
 ]
 # Each option comes before the command or file: `wax --seconds 5 slow.wax`.
@@ -54,21 +54,21 @@ options() as list<Usage> := [
 	Usage("${CommandOption.MemoryGb} <n>", "The run's memory cap in GB (default ${memory_cap_gb})"),
 	Usage("${CommandOption.Seconds} <n>", "The time cap in seconds of a run and of each law a check runs (default ${time_cap_seconds})"),
 	Usage("${CommandOption.HeapMb} <n>", "The GC heap in MB, one size that never grows (default ${heap_mb}): a run whose live data outgrows half of it stops"),
-	Usage(NoGc as text, "No garbage collector: the run stops once it has allocated the whole heap"),
-	Usage(Backtrace as text, "The functions running when the time cap ends the run are listed; its machine code runs slower"),
-	Usage(NoWindow as text, "No window opens: a program that paints runs headless, one that opens a window or a sound device itself is stopped"),
-	Usage(Mute as text, "No sound plays (also --muted)"),
-	Usage(StageCosts as text, "What each stage of the program's compile cost, the program compiled anew")
+	Usage(NoGc, "No garbage collector: the run stops once it has allocated the whole heap"),
+	Usage(Backtrace, "The functions running when the time cap ends the run are listed; its machine code runs slower"),
+	Usage(NoWindow, "No window opens: a program that paints runs headless, one that opens a window or a sound device itself is stopped"),
+	Usage(Mute, "No sound plays (also --muted)"),
+	Usage(StageCosts, "What each stage of the program's compile cost, the program compiled anew")
 ]
 # Each alternative spelling of an option is accepted with a note naming the canonical spelling.
-OPTION_ALIASES := { (Muted as text): Mute as text }
+OPTION_ALIASES := { (text(Muted)): text(Mute) }
 # Each alternative command word is accepted with a note: `wax check` and `wax trust` are `wax verify`.
 COMMAND_ALIASES := { "check": "verify", "trust": "verify" }
-is_cap_option(word: text) as bool := [(MemoryGb as text), (Seconds as text), (HeapMb as text)].contains(word)
+is_cap_option(word: text) as bool := [MemoryGb, Seconds, HeapMb].any(option => option == word)
 # The program can request a supplied option by name (lib/os.wax run_option).
-is_told_option(word: text) as bool := [(NoWindow as text), (Mute as text), (NoGc as text), (Backtrace as text)].contains(canonical_option(word))
+is_told_option(word: text) as bool := [NoWindow, Mute, NoGc, Backtrace].any(option => option == canonical_option(word))
 # The program's compile is given the option.
-is_compile_option(word: text) as bool := [(StageCosts as text), (Fast as text)].contains(word)
+is_compile_option(word: text) as bool := [StageCosts, Fast].any(option => option == word)
 # Return an option's canonical spelling.
 canonical_option(word: text) as text := OPTION_ALIASES.get(word) ?? word
 /* The word picks the row naming it, or a module or program by its form; an option no row names
