@@ -1,0 +1,7 @@
+#!/usr/bin/env wax
+/* Packages: `use colors` finds no module of that name here or in the library, so the first run fetches the package from
+   the registry github.com/pannous/wax-packages into packages/ beside this program */
+# host: native: a browser runs no git to fetch the package with
+use colors
+print to_hex(mix(from_hex("#ff0000"), from_hex("#0000ff"), 0.5)) # #800080
+print [to_hex(color) for color in triad(from_hex("#ff8800"))]

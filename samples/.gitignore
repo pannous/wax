@@ -7,6 +7,8 @@
 # the prebuilt component wasm/component_reflection.wax uses (shapes.wasm, which wasm/import_compiled.wax imports,
 # is built from wasm/shapes.wax: warp's scripts/samples.sh builds it)
 !wasm/rust_demo.wasm
+# the packages a sample's first run fetches
+packages/
 # what samples write beside themselves: database tables (storage/orm), stored values (storage/store), pictures
 # (graphics/load_bmp, make_image), a tune (sound)
 **/*.database.sqlite
