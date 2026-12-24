@@ -26,9 +26,13 @@ class KindRules { language: Language; scope: Scope; uses: map<text, list<text>> 
 /* Typed rules fire as the bound program is typed (one shows a script's value, sugar/calls.wax).
    Definitions are checked against the words every program has; a file of definitions only is a library, which may
    replace one, as a module a program uses may. */
-typed_by_rules(language: Language, program: Block, library: list<Signature>, types: Library, signatures: list<Signature>, written: list<Signature>, runs: bool, uses: map<text, list<text>>) as Block := costed(Stage.Type, () => {
+typed_by_rules(language: Language, program: Block, library: list<Signature>, types: Library, signatures: list<Signature>, written: list<Signature>, runs: bool, uses: map<text, list<text>>, widened: Widenings = Widenings()) as Block := costed(Stage.Type, () => {
 	scope = block_scope(program, statements_in(program), scope_around(library, []), PROGRAM_DEPTH)
-	typed_program(program, types, KindRules(language, scope, uses), signatures, library, written, runs)
+	known = #widened.found
+	try typed_program(program, types, KindRules(language, scope, uses), signatures, library, written, runs, widened) catch (e: text) {
+		if #widened.found == known { raise e.message }
+		typed_by_rules(language, program, library, types, signatures, written, runs, uses, widened)
+	}
 })
 /* A matching typed rule rewrites typed code. What the rule writes is bound and typed in its place; the names it
    defines get their ids first, `held = $a`. Typed rules never fire on what a rule wrote, so it is typed once. */
