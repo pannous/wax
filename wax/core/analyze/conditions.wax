@@ -79,7 +79,7 @@ sought(n: Node, typing: () -> Node, s: TypingState, f: TypeFrame) as Node := {
 found(condition: Node, tested: Node, s: TypingState, f: TypeFrame) as list<Finding> := {
 	held = f.held.find(held => held.key == path_key(condition) ?? "")
 	if held != ø { return (held!).findings }
-	match condition { Call(called, arguments) => { if text(called) == NOT_WORD and #arguments == 1 { return found(arguments#1, first_argument(tested), s, f).map(flipped) } }; _ => {} }
+	match condition { Call(called, arguments) => { if text(called) == NOT_WORD and #arguments == 1 { return found(arguments#1, first_argument(tested), s, f).map(flipped) } }; _ => ø }
 	parts = both_parts(condition)
 	typed_parts = both_parts(tested)
 	if parts != ø and typed_parts != ø and type_tested(condition) == ø {
