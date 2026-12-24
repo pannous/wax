@@ -25,6 +25,7 @@ WAX_ONLY=(
 	wax/certificates/allowed_signers     # the key Wax's certificates are signed with
 	web/playground/candle.svg            # the icon, and the pictures drawn from it
 	web/playground/apple-touch-icon.png
+	probes/reset/                        # the modules test_modules.wax runs
 	editors/                             # Sublime Text's package
 )
 # each repository: its folder in wap, its main branch, the folder it becomes here

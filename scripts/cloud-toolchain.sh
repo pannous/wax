@@ -16,12 +16,14 @@ ROOT=/opt/wax-toolchain
 PROFILE=/etc/profile.d/wax-toolchain.sh
 # the commands wax's runs take from the system, as <apt package>:<command>: clang required, from apt when missing;
 # rsync for scripts/refresh-seed.sh and the tools' copies, binaryen for `wax build --wasm`, time for test_self's
-# measures, ssh-keygen for wax verify's check of the certificates' signatures, which the archive carries, apt asked
-# only for one still missing (a box whose apt mirrors are out of its network gets a warning)
+# measures, ssh-keygen for wax verify's check of the certificates' signatures, which the archive carries, lldb
+# for test_debug and Python's C library for `use python`; apt is asked only for one still missing (a box whose apt
+# mirrors are out of its network gets a warning)
 # test_self measures with the time command at its usual place, which a bare box lacks
 TIME_COMMAND=/usr/bin/time
 REQUIRED_PACKAGES=(clang:clang)
-OPTIONAL_PACKAGES=(rsync:rsync binaryen:wasm-opt time:$TIME_COMMAND openssh-client:ssh-keygen)
+OPTIONAL_PACKAGES=(rsync:rsync binaryen:wasm-opt time:$TIME_COMMAND openssh-client:ssh-keygen lldb:lldb
+	libpython3.12t64:/usr/lib/x86_64-linux-gnu/libpython3.12.so.1.0)
 # the lines of apt's output that say why a package did not come, and how many of them a warning quotes
 APT_ERROR_LINES='^(E|W|Err):'
 APT_REASONS=3
@@ -51,7 +53,7 @@ missing() {
 	local entry command
 	for entry in "$@"; do
 		command=${entry#*:}
-		if [[ $command == /* ]]; then [ -x "$command" ]; else command -v "$command" >/dev/null; fi || echo "${entry%%:*}"
+		if [[ $command == /* ]]; then [ -e "$command" ]; else command -v "$command" >/dev/null; fi || echo "${entry%%:*}"
 	done
 }
 # the apt packages missing, installed; a required one apt cannot give fails the run, an optional one is named, each

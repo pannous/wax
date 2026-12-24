@@ -293,6 +293,7 @@ done
 programs="$(cd -P "$here/.." && pwd -P)"
 shopt -s nullglob
 tests=()
+named=" $* "
 for test in "$@"; do
 	case $test in
 		*/*) tests+=("$test") ;;
@@ -304,7 +305,8 @@ done
 # each test once, though two areas name it, `subtype_lists subtype_lists_wanted`: two runs would write one output
 [ ${#tests[@]} -gt 0 ] && mapfile -t tests < <(printf '%s\n' "${tests[@]}" | awk '!seen[$0]++')
 if [ $# -gt 0 ]; then all=no; set -- "${tests[@]}"; else all=yes; set -- "$programs"/test_*.wax "$here"/test_*.wax "$here"/test_*.sh; fi
-if [ $all = no ] && [[ " $* " == *" $NATIVE_TEST "* ]] && native_unseen; then
+# an area's native test runs only where a change touches what it sees; named by its own path, it is meant
+if [ $all = no ] && [[ " $* " == *" $NATIVE_TEST "* && $named != *" $NATIVE_TEST "* ]] && native_unseen; then
 	echo "test_native.sh not run: nothing under ${NATIVE_SEEN[*]} changed since origin/main (a run of all tests runs it)"
 	mapfile -t tests < <(printf '%s\n' "$@" | grep -vxF "$NATIVE_TEST")
 	[ ${#tests[@]} -gt 0 ] || exit 0
