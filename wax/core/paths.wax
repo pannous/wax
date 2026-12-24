@@ -13,14 +13,13 @@ beside(file: text, used: text) as text := {
 	if not may_read(file, path) { raise "${file}: a package reads only the files of its own folder, not ${used}" }
 	in_place(path)
 }
-# The folder a project's packages lie in, each in a folder of its name (wiki/use.md "packages").
+# A fetched package lies in packages/<name>/ and holds the record of its origin (extensions/packages/fetch.wax).
 PACKAGES_FOLDER := "packages"
-# whether a file may read a path while it is compiled: a package's file only below the package's own folder
-may_read(file: text, path: text) as bool := {
-	parts = normalized_path(absolute_path(file)).split("/")
-	at = (1 to #parts - 2).list().filter(n => parts#n == PACKAGES_FOLDER)
-	at is empty or (normalized_path(absolute_path(path)) + "/").starts_with(parts[.. at.last + 1].join("/") + "/")
-}
+FETCHED_RECORD := ".fetched"
+# the folder of the innermost fetched package a file lies in; ø for a project's own file
+package_of(file: text) as text? := prefixes_joined(normalized_path(absolute_path(file)).split("/")).reverse.find(folder => folder_of(folder).ends_with("/" + PACKAGES_FOLDER) and exists("${folder}/${FETCHED_RECORD}"))
+# whether a file may read a path while it is compiled: a fetched package's file only below the package's folder
+may_read(file: text, path: text) as bool := (normalized_path(absolute_path(path)) + "/").starts_with((package_of(file) ?? return yes) + "/")
 /* Find the file `use` names beside its file, or in the compiler's folder, the types module's folder, so a library
    file's `use "types/host.wax"` reads it in a seed's folder and in the tree alike. */
 used_path(file: text, used: text) as text := {

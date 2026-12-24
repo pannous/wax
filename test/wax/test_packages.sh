@@ -2,9 +2,10 @@
 # packages, the folders packages/<name>/ of a project (wiki/use.md "packages")
 source "$(dirname "$0")/compile.sh"
 
-# while it is compiled a package reads only the files of its own folder, `reads` the line of the package's file
+# while it is compiled a fetched package reads only the files of its own folder, `reads` the line of the package's file
 project="$stage/project"
 mkdir -p "$project/packages/colors" "$project/tools"
+touch "$project/packages/colors/.fetched"
 echo 'word := "outside"' | tee "$project/outside.wax" >"$project/tools/secrets.wax"
 echo 'word := "own"' >"$project/packages/colors/own.wax"
 reads() {
@@ -32,4 +33,10 @@ a package reads only
 a package reads only
 a package reads only
 cannot read'
+# a project's own code in packages/ is no fetched package, and its folders use each other
+mkdir -p "$project/packages/a" "$project/packages/b"
+echo 'word := "b"' >"$project/packages/b/b.wax"
+printf 'use "../b/b.wax"\nfound := word\n' >"$project/packages/a/a.wax"
+check "a project's own folders in packages/ use each other" "$(ran project/own 'use "packages/a/a.wax"
+print found')" "b"
 exit $((failures > 0))
