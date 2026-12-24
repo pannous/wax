@@ -1,0 +1,39 @@
+name: Wiki
+# The folder wiki/ shown as the GitHub wiki, where its [[links]] work: written anew after each push that changes it.
+# The folder is the source: a page edited in the GitHub wiki itself stops the run, which names the edit, and nothing is
+# overwritten. GitHub makes the wiki's repository only when its first page is saved by hand; that one is replaced.
+on:
+  push:
+    branches: [main]
+    paths: [wiki/**, .github/workflows/wiki.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: wiki
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      MARK: "docs: wiki/ of " # begins the message of each commit made here
+      GH_TOKEN: ${{ github.token }}
+    steps:
+    - uses: actions/checkout@v7
+    - name: wiki/ becomes the GitHub wiki
+      run: |
+        gh auth setup-git
+        git clone "https://github.com/$GITHUB_REPOSITORY.wiki.git" shown ||
+          { echo "::error::no GitHub wiki yet: save a first page at https://github.com/$GITHUB_REPOSITORY/wiki/_new"; exit 1; }
+        last=$(git -C shown log -1 --format=%H --fixed-strings --grep="$MARK")
+        edits=$([ -z "$last" ] || git -C shown log --format='%h %an: %s' "$last..HEAD")
+        [ -z "$edits" ] || { echo "::error::edited in the GitHub wiki, bring it into wiki/ first: $edits"; exit 1; }
+        git -C shown rm -rq --ignore-unmatch .
+        git archive "HEAD:wiki" | tar -x -C shown
+        cd shown
+        git add -A
+        git diff --cached --quiet && { echo "the wiki shows it already"; exit 0; }
+        git -c user.name="$GITHUB_REPOSITORY_OWNER" -c user.email="$GITHUB_REPOSITORY_OWNER@users.noreply.github.com" commit -qm "$MARK${GITHUB_SHA:0:8}"
+        git push -q

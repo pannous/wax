@@ -16,6 +16,7 @@ WAX_ONLY=(
 	notes/from-wap.md                    # what still stands under the old name, and why
 	wax-seed.lock                        # Wax's own seed
 	.github/workflows/suite.yml          # the full suite in the cloud
+	.github/workflows/wiki.yml           # wiki/ shown as the GitHub wiki
 	wax/certificates/allowed_signers     # the key Wax's certificates are signed with
 	web/playground/candle.svg            # the icon, and the pictures drawn from it
 	web/playground/apple-touch-icon.png
