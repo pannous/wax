@@ -715,6 +715,13 @@ definition_keyed(key: text, s: TypingState) as Signature? := {
 	if keyed is empty then ø else reached(keyed#1, s)
 }
 
+/* the type of the item a call adds to its first argument, `xs.add(1.5)`, `xs += ["a"]`: a definition changing a list
+   gives nothing, or the list a compound assignment keeps; ø for any other */
+item_given(definition: Signature, types: list, compound: bool) as Term? := {
+	item = if #definition.parameters == #types and (compound or definition.result == ø) then item_type(definition.parameters#1) else ø
+	at = (2 to #types).list().find(at => is_letter(item) and item in [definition.parameters#at, item_type(definition.parameters#at)]) ?? return ø
+	if definition.parameters#at == item then types#at else item_type(types#at)
+}
 /* The one definition that takes these typed arguments, by their types, then by the type expected; none or several
    refused. A literal that reads both ways fits either: `"!"` a char or a text parameter. */
 chosen_definition(n: Node, called: Node, scopes: list, given: list, expected: Term?, s: TypingState, f: TypeFrame?, written: Written = UNWRITTEN) as Signature := {
@@ -739,6 +746,7 @@ chosen_definition(n: Node, called: Node, scopes: list, given: list, expected: Te
 	if fitting is empty {
 		lacking = words_missing(candidates, types, s, written)
 		why = if lacking is empty then "no ${called} takes (${types_text(types)}); the nearest:${candidates_text(nearest(candidates, given, s), s)}\ndefine ${called}(${parameters_proposed(types)}) to take them" else lacks_text(lacking, "${called}")
+		if given is not empty { items_widened(given#1, candidates.map(definition => item_given(definition, types, has_fact(n, COMPOUND))).find(item => item != ø) ?? ø, n, s) }
 		said = rule_text(ARGUMENT_TYPE, why)
 		s.lacked = Lacked(warning_of(n, said), lacking)
 		refused_for(n, called, said, s)
@@ -1030,8 +1038,8 @@ types_at(definition: Signature, types: list, s: TypingState) as bool := tried(s,
 /* what a trial adds to the typing state, taken back where it fails: the conformances answered, the instances typed,
    half typed ones among them, so no later call finds one, the refusals, so the definition's other instances type, the
    retyping hints and the places function values captured, each list counted, as they are added in place (`+=`) */
-class Trial { conforming: list<text>; functions: int; refusals: int; retypings: int; captured: int }
-trial_taken(s: TypingState) as Trial := Trial(s.conforming.keys, #s.functions, #s.refusals, #s.retypings, #s.captured)
+class Trial { conforming: list<text>; functions: int; refusals: int; retypings: int; captured: int; widened: int }
+trial_taken(s: TypingState) as Trial := Trial(s.conforming.keys, #s.functions, #s.refusals, #s.retypings, #s.captured, #s.widened)
 # a test run as a trial, one that raises fails: what it added taken back where it fails
 tried(s: TypingState, test: () -> bool) as bool := {
 	trial = trial_taken(s)
@@ -1048,6 +1056,7 @@ trial_undone(trial: Trial, s: TypingState) := {
 	s.refusals = s.refusals.take(trial.refusals)
 	s.retypings = s.retypings.take(trial.retypings)
 	s.captured = s.captured.take(trial.captured)
+	while #s.widened > trial.widened { s.widened.pop() }
 	s.joined = ø
 }
 /* The parameter types a function nothing calls is typed at, its untyped parameters found as a protocol's are (wiki/
