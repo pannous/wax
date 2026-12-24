@@ -3,7 +3,7 @@
 # prebuilt archive of warp (with `wax` beside it), wasmtime, wabt, llvm-dwarfdump, lean, node 26 (`node26`) and Pillow (.github/workflows/
 # cloud-toolchain.yml) under /opt, python3 told where Pillow is, `cc` as clang (wax's C needs -std=gnu23, which Ubuntu's
 # gcc lacks), PATH set for login shells, then the seed wax-seed.lock of the checkout names, beside the native wax, where
-# the tests find it (scripts/refresh-seed.sh). Each part is installed once: a second run checks them in a second.
+# the tests find it (scripts/refresh-seed.sh), and the samples' assets (scripts/sample-assets.sh). Each part is installed once: a second run checks them in a second.
 # usage: scripts/cloud-toolchain.sh [<checkout>]   (no checkout: the toolchain only, the seed on a later run)
 # then, in a shell started before it: . /etc/profile.d/wax-toolchain.sh
 set -euo pipefail
@@ -129,6 +129,7 @@ if [ $# -eq 1 ]; then
 	# the builds of a tree's compiler run on wasmtime's command with the native wax's heap, until the tree's own native wax
 	# is there; the archive's warp gives only the wasmtime library that one links
 	(source "$checkout/scripts/lib/wax-host.sh" && wasmtime_wax_written "$ROOT/warp/wax")
+	"$checkout/scripts/sample-assets.sh" fetch || echo "cloud-toolchain: WARNING no sample assets, so the samples needing them fail" >&2
 fi
 # under sudo, the toolchain belongs to the user it was installed for, who writes machine code beside the seed
 [ -z "${SUDO_USER-}" ] || chown -R "$SUDO_USER" "$ROOT"
