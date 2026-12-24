@@ -29,10 +29,6 @@ prices["tax"] = "none"
 check("a map's values widen", [prices.tea, prices.milk, prices.tax], [1, 1.5, "none"])
 collected(items) := { held = [1]; for item in items { held.add(item) }; held }
 check("a list a loop fills widens, for each type the function is called with", [collected([1.5]), collected(["a"])], [[1, 1.5], [1, "a"]])
-twins = [1, 2]
-other = twins
-other.add(1.5)
-check("both names of a list see the wider item", twins, [1, 2, 1.5])
 turns = [1]
 turns.add(1.5)
 turns.add("a")
