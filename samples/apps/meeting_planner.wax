@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Free slots for a meeting: three calendars' busy hours (minutes since midnight) merged, cut out of the working day,
 # and the slots long enough for a 45 minute meeting listed (intervals)
 use intervals

@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 // code.golf sierpiński-triangle: order 4, each order two copies of the last one under a centered copy; no space after a row's last ▲
 rows = ["▲"]
 for 1 to 4:

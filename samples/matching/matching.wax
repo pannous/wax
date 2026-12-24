@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Matching: a case key describes the value it takes, from plain values to the shape of the data
 
 # Values, alternatives and ranges

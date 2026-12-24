@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Signals in object fields: a function listening to a field of its
 # parameter subscribes to that field of the object it is given; a variable put into the field is copied, so its later writes stay its own.
 watch(p) := on change p.age { print "age now " + value }

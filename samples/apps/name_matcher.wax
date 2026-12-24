@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Duplicate contacts found although typed differently: composed and decomposed accents, the ﬁ ligature, full-width
 # letters and German ß all compare equal after NFKC and case folding (unicode, tables)
 use unicode

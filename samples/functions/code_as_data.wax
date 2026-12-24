@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Code as data: data(…) quotes code instead of running it; patterns with $holes take it apart and rewrite it
 
 simplify(code) := match code {

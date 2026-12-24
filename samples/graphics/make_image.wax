@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 // Make a picture from nothing: each pixel's color is a function of its column and row. A sun on a sky that fades
 // from blue to orange, saved as a BMP and shown.
 use image

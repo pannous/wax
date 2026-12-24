@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 // load a photo, change it, save the result and show it
 use image
 photo = image(./photo.jpg)

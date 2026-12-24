@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Text patterns: pieces and holes cut a text, a hole's type reads or classifies its part
 
 # a prefix or a suffix binds the rest

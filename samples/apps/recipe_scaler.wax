@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # A recipe scaled from 4 servings to 6 and to 1 with exact fractions: "1 1/2 cups" stays exact, never 1.4999
 # (fractions, tables)
 use fractions

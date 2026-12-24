@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Binary Search Tree
 # Classic data structure with insert, search, traverse
 

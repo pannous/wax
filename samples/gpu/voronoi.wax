@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Worley's cellular noise: in each cell one random point, each pixel shaded by its distance to the nearest
 use math
 use wgsl

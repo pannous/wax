@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # A sales CSV turned into a markdown table with a total per region (csv, tables)
 use csv
 use tables

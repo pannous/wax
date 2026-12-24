@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Wikipedia as it is written: the recent changes of English Wikipedia, live from Wikimedia's public event stream
 # (server-sent events, no key). A feed gives its events one at a time; take(n) the next n
 # output: live: the edits of this moment

@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Reflection: a program looks at its own classes and functions
 
 class Point {

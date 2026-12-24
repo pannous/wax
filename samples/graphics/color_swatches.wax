@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # One full-height band per named color (lib/color.wax NAMED_COLORS), left to right.
 # paint compiles ink to a shader. That shader reads a program list with #, the form test/web/test_shader_of
 # pins. xs[i] is kept as a subscript_offset mark and quoted back as the operator `:`, which WGSL has not.

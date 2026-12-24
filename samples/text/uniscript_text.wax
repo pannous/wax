@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Uniscript: ASCII names for Unicode characters, and back (wiki/uniscript.md)
 use uniscript
 print uniscript("<:alpha> <:fracture A> <:infinity>")   # α 𝔄 ∞

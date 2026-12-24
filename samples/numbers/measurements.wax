@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Measurements with uncertainty: x ± r is an interval that flows through arithmetic
 use uncertain
 # the tolerance written with its unit, so 0.3 can't read as a share of the value

@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 @primitive
 # a primitive file: plain MVP wasm, no GC, so wasm2c and cc make it a native program
 # (test/native/test_native.sh)

@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # lists what the sound module offers, with the help of each word
 use sound
 

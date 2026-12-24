@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Named deadlines checked against a fixed reference instant: overdue, due soon (within 2 days) or later,
 # with the time remaining, as a table (time, tables)
 use time

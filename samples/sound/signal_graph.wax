@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # The signal graph: every sound passes distortion → delay → reverb on its way from the voice to the output.
 # The settings at the time of `play` are that sound's sends.
 

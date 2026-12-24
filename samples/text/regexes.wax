@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # does a text match a regular expression?
 use regex
 print "abc" matches "a.c"

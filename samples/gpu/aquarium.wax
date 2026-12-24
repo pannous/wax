@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # A swimming reef: sand, kelp, rocks, bubbles and a school of red sea bream, lit through waves.
 # This file is the picture. The window keeps painting; without one
 # (--no-window) this frame runs once and that paint is the still.

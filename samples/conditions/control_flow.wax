@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Control flow in warp
 # Expressions over statements
 a = 3

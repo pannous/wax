@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # A WebAssembly module's exports, read off its binary when the program compiles: natively and in the page.
 # rust_demo is a Rust crate built as a plain WebAssembly module
 use "rust_demo.wasm"

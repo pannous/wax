@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Greatest common divisor - Euclidean algorithm
 gcd(a, b) := if b == 0 then a else gcd(b, a % b)
 

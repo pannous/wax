@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # e-means against k-means (notes/emeans.md): the same points, the same random start, clustered side by side for the
 # same work, 3 epochs (passes over the points). Left Lloyd's k-means moves its centres once per pass; right e-means
 # moves them after every small batch, as moving averages whose step shrinks over time, so it settles in the epochs

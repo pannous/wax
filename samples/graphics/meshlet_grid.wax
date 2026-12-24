@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # A flat 8 by 6 heightfield and a 2 by 2 peak, then one real oak (samples/graphics/ez_trees/oak.eztree).
 # The value is counts, not a rendered frame:
 # flat fine triangles, flat coarse triangles, the two flat cluster sizes, peak coarse error,

@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 // Python's modules from warp: use one, call its functions, get its values back as warp values
 use python math
 print math.sqrt(16)

@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # A 3D model from a Wavefront .obj text, spun and shaded on the GPU. warp reads the model (`v x y z` corners, `f a b c …`
 # faces, a face of more corners split into triangles), viewer casts a ray through every pixel against the triangles,
 # the nearest one hit is lit by its normal. viewer is plain warp: paint compiles it to a shader, its lists of 3 numbers

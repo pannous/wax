@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # warp functions compiled to a GPU shader: paint(tunnel, width, height) turns tunnel and the functions it calls into one
 # WGSL fragment shader, which raymarches 16 glowing frequency bars around a pulsing gem frame after frame while
 # tune.mp3 plays. Vectors are lists of 2 to 4 numbers, .+ .- .* ./ .^ their element-wise math, p.x p.zy their

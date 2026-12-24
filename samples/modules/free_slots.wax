@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # The free slots of a 9:00-17:00 workday between meetings, at least 30 minutes each (intervals, time durations)
 use intervals
 use time

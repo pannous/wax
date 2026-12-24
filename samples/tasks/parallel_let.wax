@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 use tasks
 # Two calls side by side: `go` starts one as a task, the program computes the other, `await` takes the task's value.
 

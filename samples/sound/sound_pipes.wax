@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Sounds as values: an oscillator's signal piped through nodes to the output.
 # A signal is the list of its amplitudes, so mix adds several the way a bus does.
 

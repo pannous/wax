@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Solve x² + 2x + 5 = 0: its discriminant is negative, so its two roots are complex, -1 + 2i and -1 - 2i
 # (samples/numbers/quadratic.warp solves one with real roots)
 use complex

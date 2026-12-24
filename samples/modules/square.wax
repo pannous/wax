@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # module fixture for `use square`
 answer = 42
 square(x) := x * x

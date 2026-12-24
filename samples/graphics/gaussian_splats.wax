@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Gaussian splatting (Kerbl et al. 2023, "3D Gaussian Splatting for Real-Time Radiance Field Rendering"): a scene made
 # of fuzzy 3D ellipsoids, each a position, a scale and a rotation (its covariance), a color and an opacity: here a
 # capture, a .splat file (lib/splats.warp): the one given, --full for the whole bee (bee.splat.md, scripts/bee-full.sh),

@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # host: native: the browser has no home folder and no programs to list
 # use script: the basic Unix commands as warp words, their results lists and maps (wiki/script.md)
 use script

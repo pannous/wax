@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Collatz conjecture as a bar chart: one bar per number, its height the steps to reach 1
 collatz(n: int) as int := if n == 1 then 0 else 1 + collatz(if n % 2 == 0 then n /! 2 else 3 * n + 1)
 

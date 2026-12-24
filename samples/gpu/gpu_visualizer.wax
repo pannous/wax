@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # a WebGPU music visualizer: a tune plays while a WGSL fragment shader raymarches a tunnel of 16 glowing frequency
 # bars around a pulsing gem, every pixel on the GPU, frame after frame (natively a window, in the playground the
 # canvas). The shader reads warp's variables through `$name`: $levels (16 bands, the spectrum at this moment),

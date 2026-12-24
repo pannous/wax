@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # a function that takes a block of code and runs it n times
 repeats(n: int, block) := {
 	for i in 1...n {

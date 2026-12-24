@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Effect handlers: a function asks with `emit`, the program answers with `on …`
 
 # price asks for the tax rate instead of knowing it

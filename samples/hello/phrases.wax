@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Phrases: a `to` definition reads like English, a class may be named by several words,
 # and `as` picks the definition by its result type
 

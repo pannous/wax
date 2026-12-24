@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # paint_text.wax's picture painted on the GPU: one fragment shader colors every pixel, the shapes by testing where the
 # pixel lies and "hello" by how much the system font's letters cover it (text_coverage, which label uses too), given
 # to the shader as $glyph, three pixels to a number (a float holds 24 bits exactly, and a shader's values hold 4096

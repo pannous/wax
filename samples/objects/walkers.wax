@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Traits: what a trait does every class of it does too; what the class writes itself wins
 trait Walker { name: text; walk() := name + " walks" }
 class Duck: Walker { name: text }

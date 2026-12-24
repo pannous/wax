@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # plays the mp3 file beside this program
 use sound
 use file

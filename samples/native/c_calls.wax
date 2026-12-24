@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 @primitive
 # host: native: C calls need the native warp
 # C functions of lib/c.warp and lib/math.warp: `GREETING=Hi warp c_calls.wax`, or natively

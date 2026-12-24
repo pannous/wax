@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # A full-stack todo list from one source: `warp serve samples/storage/todo_app.warp`, then open http://localhost:8080/.
 # The server keeps the table in todo_app.database.sqlite; the playground runs it as one page,
 # the table in its memory

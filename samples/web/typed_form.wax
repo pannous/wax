@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Fields checked by their variables' declared types: an int is a number field the browser refuses
 # 2.5 in, a float takes any step, a bool is a checkbox. Run it in the playground, or `warp samples/web/typed_form.warp`.
 guests: int = 2

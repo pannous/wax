@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 // Load a JPEG, make it gray, blur it, cut out its middle and show the result. The photo is a baseline JPEG, as
 // cameras and most programs write them; lib/image.warp reads it in plain warp.
 use image

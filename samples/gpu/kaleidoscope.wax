@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # a kaleidoscope as a WGSL fragment shader: paint colors every pixel on the GPU, frame after frame. Each pixel is folded
 # into one wedge of the circle and mirrored, so shards of colored glass drifting through that wedge repeat all around.
 # The pointer runs it: left to right gives 3 to 12 mirrors, up and down zooms; a press holds the tube up to the light,

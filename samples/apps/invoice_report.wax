@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # Expenses from a CSV export turned into a report per category, exact money in two currencies, a VAT line and a
 # three-way split of the bill (csv, money, tables)
 use csv

@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 # one function, a variant per parameter type: the argument's type picks it
 # (return_polymorphism.wax picks a variant by its result type instead)
 use tests

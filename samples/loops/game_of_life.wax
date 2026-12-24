@@ -1,4 +1,4 @@
-#!/usr/bin/env warp
+#!/usr/bin/env wax
 use units
 use terminal
 # Conway's Game of Life
