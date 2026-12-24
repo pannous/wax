@@ -171,6 +171,8 @@ enum Annotation {
 	EnumSort = "inductive",
 	# the annotation of a definition taken as given: its written type, no body, `@axiom f: A`
 	Axiomatic = "axiom",
+	# the annotation of a definition a program using its module exports too, `export f(…) := …` (wiki/keyword.md)
+	Exported = "exported",
 	# This annotation names the letters of a generic record.
 	Parameters = "parameters",
 	# This annotation marks a law's or a theorem's proof (sugar/laws.wax).
