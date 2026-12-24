@@ -19,8 +19,9 @@ WAX_ONLY=(
 )
 # each repository: its folder in wap, its main branch, the folder it becomes here
 REPOSITORIES=(".:origin/main:." "samples:origin/main:samples" "wiki:origin/master:wiki")
-# what stays behind, by the old paths: work folders, warp's old files, the task of the move, the action cloning samples
-LEFT_BEHIND='^(data|probes|OLD|notes/OLD|\.github/actions/samples)/|^notes/wax-move\.md$|\.warp(\.bak)?$|\.log$'
+# what stays behind, by the old paths: work folders, warp's old files, the task of the move, the action cloning samples,
+# strays of the wiki
+LEFT_BEHIND='^(data|probes|OLD|notes/OLD|\.github/actions/samples)/|^notes/wax-move\.md$|^wiki/(test\.wasm|git_commit\.sh|wasp_wiki\.sublime-project)$|\.warp(\.bak)?$|\.log$'
 # names that say warp but are wap's own programs, in use: they come along under Wax's ending
 WAP_PROGRAMS='scripts/wap-(census|size)\.warp'
 # a file whose name ends in a quote is a stray of a shell mishap: left behind, said
