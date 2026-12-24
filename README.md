@@ -8,6 +8,7 @@
 <!-- **WebAssembly language**    weal vs wheal   wale / wail vs whale ≈ wile while  wane vs vane -->  
 <!-- ware WebAssembly reasoning -->  
 <!-- wave WebAssembly ...  -->  
+<!-- wax axioms -->  
 <!-- W∃∀L  ⩖∃∀⌊ ω∃∀𝓁 𝗐∃∀𝗅  ∃∀  ∃∀  ∃∀  ∃∀  𝕨∃∀𝕝   𝔴∃∀𝔩  𝖜∃∀𝖑    common weal = wealth ++  weal ≈ real uwu ;) -->  
 
 A formal data format and programming language, compiled straight to Wasm GC.  
@@ -18,7 +19,7 @@ contact{ name: James  age: 33 }
 law contact.age + 1 = 34  
 ```
 
-[[axiom]]s and [[law]]s are enforced and verified, theorems are proven or trusted by [[certificate]].  
+[[axiom]]s and [[law]]s are enforced and verified, theorems are proven or trusted by [certificate](https://github.com/pannous/wax/wiki/certificate).  
 
 The same notation holds your config, your markup and your program. Wax compiles it to WebAssembly GC structs (no linear-memory runtime, no JS glue), and the wax compiler is itself a WebAssembly module [written in wax itself](#self-hosted)!  
 
