@@ -64,10 +64,11 @@ CARRIAGE_RETURN := 13
 LINE_FEED := 10
 
 /* what the host's byte words and texts' + give: a joined text holds both sides' bytes, a made text the count of bytes
-   asked, each byte one of 256 */
-law joined_bytes(a: text, b: text): byte_count(a + b) == byte_count(a) + byte_count(b) := unproven
-law made_bytes(count: int, held: count >= 0): byte_count(text_made(count)) == count := unproven
-law byte_held(t: text, at: int): byte_at(t, at) <= 255 := unproven
+   asked, each byte one of 256. They are axioms, as a text's bytes are the machine's array, which the kernel holds no
+   definition of */
+axiom joined_bytes(a: text, b: text): byte_count(a + b) == byte_count(a) + byte_count(b)
+axiom made_bytes(count: int, held: count >= 0): byte_count(text_made(count)) == count
+axiom byte_held(t: text, at: int, from: at >= 0, below: at < byte_count(t)): byte_at(t, at) <= 255
 # texts: equal when their bytes are (at once when they are one text), joined by +; a new text of the bytes from `start` up to `stop`
 ==(a: text, b: text) as bool := prim text.equal(a, b)
 # the comparison's bytes, the emitter's call for =='s row (kernel/primitives.wax TEXT_EQUALITY)
