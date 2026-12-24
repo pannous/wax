@@ -169,7 +169,7 @@ class TypingState {
 	   keeps at their type, by key (wiki/type.md "Writing a type") */
 	retypings: list<text> = []
 	fixed: list<text> = []
-	widened: list<Widening> = []
+	widened: list<WiderType> = []
 	# The globals given values of other types, indexed by key, and the functions' reads of globals.
 	rebound_globals: list<text> = []
 	# The globals some code gives another value than their first, by place key: none is a constant of the kernel (terms.wax global_constant).
@@ -320,7 +320,7 @@ class TypeFrame {
 /* the program typed, after the library's records and the types module's functions it calls, each definition shaped and
    bound when typing first reaches it (core/analyze/calls.wax reached), the typed rules firing as it is typed; its
    definitions and those of the modules it uses first checked against the functions every program has (words) */
-typed_program(program: Block, from: Library, rules: KindRules, declared: list<Signature>, words: list<Signature>, defined: list<Signature>, runs: bool, widened: list<Widening>) as Block := {
+typed_program(program: Block, from: Library, rules: KindRules, declared: list<Signature>, words: list<Signature>, defined: list<Signature>, runs: bool, widened: list<WiderType>) as Block := {
 	s = TypingState(kind_rules: rules, library_scopes: from.scopes, widened: widened)
 	# a message shows a program's variable and hole by its name (type_notation.wax kernel_text)
 	TYPES.variables = s.el.c.hypotheses
@@ -829,15 +829,15 @@ receiver_field(name: Node) as Node := placed_like(Get(receiver_of(name), Text(te
 receiver_of(name: Node) as Node := with_fact(with_binding(symbol(SELF_WORD), DefinitionKind.Parameter), DEFINED_AT, fact_of(name, DEFINED_AT) ?? refused(name, "a receiver's field is bound"))
 /* A type a later line gives a name whose type wax guessed from its first value: the program is typed again, the name
    holding it from that first value on (core/rules/typed.wax, wiki/type.md). */
-class Widening { key: text; type: Term; at: Node }
-widening_of(name: Node, s: TypingState) as Widening? := s.widened.reverse.find(each => each.key == place_key(defined_at(name)))
+class WiderType { key: text; type: Term; at: Node }
+widening_of(name: Node, s: TypingState) as WiderType? := s.widened.reverse.find(each => each.key == place_key(defined_at(name)))
 widened_type(name: Node, s: TypingState) as Term? := (widening_of(name, s) ?? return ø).type
 # the name holds the type these join in, any where that is a union, or the collection it holds has items of it
 widened(name: Node, types: list<Term?>, at: Node, s: TypingState, collection: Term? = ø) := {
 	joined = filled(s.el, joined_all(types, s) ?? return ø)
 	item = if is_union(joined) then ANY_TERM else joined
 	type = if collection == ø then item else apply_all(head(collection!), arguments(collection!).take(#arguments(collection!) - 1) + [item])
-	if not place_key(defined_at(name)) in s.fixed and not has_unknowns(type, s.el) and widened_type(name, s) != type { s.widened.add(Widening(place_key(defined_at(name)), type, at)) }
+	if not place_key(defined_at(name)) in s.fixed and not has_unknowns(type, s.el) and widened_type(name, s) != type { s.widened.add(WiderType(place_key(defined_at(name)), type, at)) }
 }
 items_widened(held: Node, given: Term?, at: Node, s: TypingState) := if is_variable(held) and type_word(value_type(held)!) in COLLECTION_WORDS then widened(held, [arguments(value_type(held)!).last, given], at, s, value_type(held))
 name_set_typed(n: Node, place: Node, value: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
