@@ -1,0 +1,39 @@
+use test.check
+# a type wax guessed from a name's first value widens to hold a later one (wiki/type.md)
+global n = 1
+halved() := { global n; n = 1.5 }
+halved()
+check("a function gives a global a wider number", n, 1.5)
+xs = [1, 2]
+xs.add(1.5)
+check("a list of ints is given a float", xs, [1, 2, 1.5])
+mixed = [1, 2]
+mixed.add("a")
+check("a list of ints is given a text", mixed, [1, 2, "a"])
+grown = [1, 2]
+grown += ["a"]
+check("+= adds the items of another list", grown, [1, 2, "a"])
+placed = [1, 2]
+placed[0] = 1.5
+check("an item is given a wider value", placed, [1.5, 2])
+fronted = [1, 2]
+fronted.insert("a", 1)
+check("insert puts in an item of another type", fronted.contains("a"), yes)
+empty = []
+empty.add(1)
+empty.add(1.5)
+check("an empty list takes an int and then a float", empty, [1, 1.5])
+prices = {tea: 1}
+prices.milk = 1.5
+prices["tax"] = "none"
+check("a map's values widen", [prices.tea, prices.milk, prices.tax], [1, 1.5, "none"])
+collected(items) := { held = [1]; for item in items { held.add(item) }; held }
+check("a list a loop fills widens, for each type the function is called with", [collected([1.5]), collected(["a"])], [[1, 1.5], [1, "a"]])
+twins = [1, 2]
+other = twins
+other.add(1.5)
+check("both names of a list see the wider item", twins, [1, 2, 1.5])
+turns = [1]
+turns.add(1.5)
+turns.add("a")
+check("a list takes a float and then a text", turns, [1, 1.5, "a"])
