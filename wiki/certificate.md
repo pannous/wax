@@ -2,7 +2,7 @@
 
 Once we have a [[proof]] for a theorem (building on axioms), we never have to prove that theorem again because we write the result into a certificate, unless any of the assumptions or used types change, then we need to generate/check parts of the proof again. If a corollary or law uses identical types and assumptions, the certificate will be accepted immediately without reproving.  
 
-A certificate says: *this statement was checked, it need not be proven again*. It holds the statement, not the proof.  
+A certificate says: *this statement was checked, it need not be proven again*. It need not carry the proof.  
 
 ## What it holds for  
 
