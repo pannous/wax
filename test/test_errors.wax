@@ -92,3 +92,11 @@ check("a variable of optional type holds an Error it is given later", [later_ref
 # wiki/Error.md "Errors are values": a value followed by the name of a yes/no function of one value is that test
 held_test = sign_refused(0 - 1)
 check("a held value followed by failed is that test", [if held_test failed then 1 else 2, if held_value failed then 1 else 2], [1, 2])
+# wiki/Error.md "Errors are values": an any holding an Error is one where a test says so
+told(x: any) := if x is Error then x.message else "none"
+check("a value found to be an Error is read as one", [told(error "a"), told(3)], ["a", "none"])
+sort_of(e: Error) := "error"
+sort_of(x: T) := "other"
+sort_held(x: any) := sort_of(x)
+sort_node(x: Node) := sort_of(x)
+check("a function for errors and one for any value are chosen between for each kind of argument", [sort_held(3), sort_held(error "a"), sort_node(Text("a")), sort_node(error "a")], ["other", "error", "other", "error"])

@@ -82,7 +82,7 @@ found(condition: Node, tested: Node, s: TypingState, f: TypeFrame) as list<Findi
 	match condition { Call(called, arguments) => { if text(called) == NOT_WORD and #arguments == 1 { return found(arguments#1, first_argument(tested), s, f).map(flipped) } }; _ => {} }
 	parts = both_parts(condition)
 	typed_parts = both_parts(tested)
-	if parts != ø and typed_parts != ø {
+	if parts != ø and typed_parts != ø and type_tested(condition) == ø {
 		return (found(parts.first, typed_parts.first, s, f) + found(parts.second, typed_parts.second, s, f)).filter(finding => finding.arm == parts.arm)
 	}
 	# a test typing writes anew, a subtype's condition called, keeps what it tests on the code as written
@@ -118,8 +118,8 @@ type_tested(tested: Node) as Finding? := {
 	type = fact_type(fact_of(tested, TESTED)) ?? return ø
 	subject = match tested {
 		Prim(operation, arguments) => arguments#1
-		# a boxed value's test, its holding tested first, finds nothing
-		If(condition, then_part, else_part) => return ø
+		# a boxed value's test, its holding tested first
+		If(holding, then_part, else_part) => match holding { Prim(operation, arguments) => arguments#1; _ => return ø }
 		Case(value, arms) => value
 		Call(called, arguments) => arguments.last
 		_ => return ø

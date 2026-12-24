@@ -1041,7 +1041,7 @@ as_found(n: Node, read: Node, s: TypingState, f: TypeFrame) as Node := {
 	# a value found of a subtype that is no value of its parent yet is converted to the parent, `list<int>` to `list<nat>` of `vector(nat, 3)`
 	parent = narrowed_type(known)
 	if parent != ø and not held_boxed(value_type(present)) and value_type(present) != parent { return with_type_of(converted(present, parent!, s, n, NAME_HOLDS, f), known) }
-	tested_reads(present, known, with_closed_term(unboxed(present, known, n), [present], s, f), n, s, f)
+	tested_reads(present, known, with_type_of(with_closed_term(unboxed(present, parent ?? known, n), [present], s, f), known), n, s, f)
 }
 # a path known present as the optional it was declared, with `by_rule` only a name a rule holds, any other read as it is
 as_declared(read: Node, by_rule: bool = no) as Node := match read { Prim(operation, given) => if OptionalValue == text(operation) and wraps(value_type(given#1), value_type(read)) and (not by_rule or fact_of(given#1, FRESH) != ø) then given#1 else read; _ => read }
