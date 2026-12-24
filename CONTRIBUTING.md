@@ -1,5 +1,8 @@
 # Contributing to Wax  
 
+## AI  
+Completely AI generated contributions are very welcome under the condition that they come fully formalized, that is they contain the axioms, the laws and the proof that these are correct, together with one last human supervision that checks that the laws state what they claim to proof.  
+
 ## Licenses  
 - Wax is licensed under the GNU Affero General Public License, version 3 or later: [LICENSE](LICENSE).  
 - What goes into every program built with wax, the folders `lib/`, `wax/types/` and `wax/extensions/native/`, is under  

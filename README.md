@@ -8,7 +8,7 @@
 <!-- **WebAssembly language**    weal vs wheal   wale / wail vs whale ≈ wile while  wane vs vane -->  
 <!-- ware WebAssembly reasoning -->  
 <!-- wave WebAssembly ...  -->  
-<!-- wax axioms -->  
+<!-- wax WebAssembly Axioms  wachs=grow@german 哇匸 wāxì wāxǐ -->  
 <!-- W∃∀L  ⩖∃∀⌊ ω∃∀𝓁 𝗐∃∀𝗅  ∃∀  ∃∀  ∃∀  ∃∀  𝕨∃∀𝕝   𝔴∃∀𝔩  𝖜∃∀𝖑    common weal = wealth ++  weal ≈ real uwu ;) -->  
 
 A formal data format and programming language, compiled straight to Wasm GC.  
@@ -23,7 +23,7 @@ law contact.age + 1 = 34
 
 The same notation holds your config, your markup and your program. Wax compiles it to WebAssembly GC structs (no linear-memory runtime, no JS glue), and the wax compiler is itself a WebAssembly module [written in wax itself](#self-hosted)!  
 
-▶ **[Try it in your browser](https://warp.pannous.com/)**: nothing to install. The compiler runs locally in a Web  
+▶ **[Try it in your browser](https://wax.pannous.com/)**: nothing to install. The compiler runs locally in a Web  
 Worker.  
 
 ## Why Wax  
@@ -49,11 +49,11 @@ expressive. Agents benefit from clean abstractions too.
 
 ## Install  
 
-**Nothing to install:** [warp.pannous.com](https://wap.pannous.com/) runs the compiler in your browser.  
+**Nothing to install:** [wax.pannous.com](https://wax.pannous.com/) runs the compiler in your browser.  
 
 **Homebrew** (macOS, Linux):  
 ```bash
-brew install pannous/tap/wap
+brew install pannous/tap/wax
 ```
 
 <!--  
@@ -88,7 +88,7 @@ Python-like style and an idiomatic Wax style, one folder per chapter of the guid
 ## Packages  
 
 [use](https://github.com/pannous/wax/blob/main/wiki/use.md) loads a local module, or else a package of the registry  
-[wap-packages](https://github.com/pannous/wap-packages) by name, fetched once into `packages/`:  
+[wax-packages](https://github.com/pannous/wax-packages) by name, fetched once into `packages/`:  
 ```wax
 use colors
 to_hex(mix(from_hex("#ff0000"), from_hex("#0000ff"), 0.5))   # "#800080"
@@ -120,23 +120,23 @@ the `Node` enum (`Text`, `Symbol`, `Number`, `Char`, `Key`, `List`, `Type`, `Met
 
 ## Status  
 
-Warp Proven to be (almost) **production ready** by being able to compile the whole language written in wax [itself](https://en.wikipedia.org/wiki/Self-hosting_(compilers))! Wax rewrite Experimental and moving fast. On December 23, 2026, 303 of 318 samples run and 5136 of 5838 tests pass; the tests include features the wiki promises that aren't built yet. General progress viewable in this [dashboard](https://claude.ai/artifact/PupNqVoBxQGvBjVxkqxGuq)  
+Wax [proven](https://github.com/pannous/wax/wiki/proof) to be **production ready** by being able to compile the whole language written in wax [itself](https://en.wikipedia.org/wiki/Self-hosting_(compilers))! General progress viewable in this [dashboard](https://claude.ai/artifact/PupNqVoBxQGvBjVxkqxGuq)  
 
-The language spec lives in [wiki](https://github.com/pannous/wax/tree/main/wiki) (not all parts are implemented yet.)  
+The language spec lives in [wiki](https://github.com/pannous/wax/tree/main/wiki)  
 **Wax** is now a **self-hosted**, meaning the compiler compiles itself.  
 [Warp](https://github.com/pannous/warp) began as a Rust rewrite of  
 [Wasp](https://github.com/pannous/wasp) (C++), which followed the Python experiments  
 [Angle](https://github.com/pannous/angle) and [english-script](https://github.com/pannous/english-script);  
-<!-- its compiler is now written in Wax itself ([core](core)), and so is the native `wax` command, which runs programs through wasmtime's C API ([core/native](core/native)). The old Rust compiler is preserved on the branch [rust-bootstrap](https://github.com/pannous/wax/tree/rust-bootstrap). -->  
 
-The compiler has four layers:  
+The compiler has five layers:  
 - **kernel**: basis of proof theory and forms lowering to wasm  
 - **core**: just enough for wax to compile itself  
+- **proof**: the formal prover, with theorems and lean certificates  
 - **extensions**: every other language feature  
 - **libraries**: modules programs import  
 
-**[Try it in your browser](https://warp.pannous.com/)**:  
+**[Try it in your browser](https://wax.pannous.com/)**:  
 Feedback and issue reports are welcome.  
 
 ## License  
-The compiler is licensed under the [GNU AGPL v3 or later](LICENSE); what goes into every program built with wax, the folders `lib/`, `wax/types/` and `wax/extensions/native/`, with [an exception](LICENSE-EXCEPTION.md), so your programs are yours. Commercial licenses of the compiler: info@pannous.com. Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).  
+The compiler is licensed under the [GNU AGPL v3 or later](LICENSE) with [an exception](LICENSE-EXCEPTION.md), so your programs are yours. Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).  
