@@ -118,7 +118,7 @@ instance_entered(typed: TypedFunction, by_key: map<text, TypedFunction>, s: Typi
 		# one whose result is a subtype claims its condition, so a proof of that condition rests on it
 		assumed_type = signature ?? type
 		result_checker = checker(TYPES.environment, term_levels(assumed_type))
-		claims = value == ø and subset_parts(result_of(assumed_type), result_checker) != ø
+		claims = value == ø and subset_parts((binders_opened(assumed_type, binders_counted(assumed_type), (at, binder, domain) => entered(result_checker, binder, domain).variable)!).type, result_checker) != ø
 		rests_on(TYPES.environment, named_id(TYPES.environment, name)!, [assumed_type], stated or claims)
 		TYPES.assumed += 1
 	}

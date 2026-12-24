@@ -90,4 +90,5 @@ check("a law about a name the program sets a second time is tested, never proved
 check("a law about a name set twice on one line is tested, never proved", verdicts("set_twice_on_a_line", "n = 1; n = 2\nlaw last: n == 2"), "last: Tested")
 # a law states its equality with ==, or with = as Lean does (wiki/law.md)
 check("a law written with = fails as the one written with == does", verdicts("law_assigns", "law r: 2 + 2 = 5"), "r: FAILED")
+check("a law holds beside a function that raises where its result's condition reads a parameter", verdicts("raises_beside", "keep(n: int): (int where it > n) := raise \"no\"\nlaw plain(n: int): n + 0 == n"), "plain: Proved")
 check("a law and a theorem written with = hold as with ==", verdicts("equal_laws", "law k: 2 + 2 = 4\ntheorem four: 2 + 2 = 4 := refl\nlaw zero_right(n: int): n + 0 = n"), "k: Proved\nfour: Proved\nzero_right: Proved")
