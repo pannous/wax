@@ -1,0 +1,10 @@
+# a name of the program's own always wins over the library's word of that name (wiki/use.md)
+use test.check
+
+joined := (xs => "mine")
+check("a function given as a value wins over the library's word", [joined(["a", "b"]), joined ["a", "b"]], ["mine", "mine"])
+check("so it does after a pipe", ["a", "b"] | joined, "mine")
+last := x => 7
+check("so does one without parentheses", last([1, 2]), 7)
+first = xs => 8
+check("so does a variable", first([1, 2]), 8)
