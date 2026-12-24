@@ -24,6 +24,7 @@ class DoorArguments {
 	built: text = ""
 	lean: text = ""
 	questions: bool = no
+	answers: text = ""
 	certificates: bool = no
 	certify: text = ""
 	signed: list<text> = []
@@ -39,12 +40,13 @@ door_arguments(given: list<text>) as DoorArguments := {
 	module = option_taken(given.filter(word => not DOOR_FLAGS.any(flag => flag == word)), [CommandOption.Module])
 	built = option_taken(module.rest, [Built])
 	lean = option_taken(built.rest, [Lean])
-	certify = option_taken(lean.rest, [Certify])
+	answers = option_taken(lean.rest, [Answers])
+	certify = option_taken(answers.rest, [Certify])
 	used = option_taken(certify.rest, [Used])
 	signed = options_taken(used.rest, Signed)
 	folder = wax_folder_taken(signed.rest, NO_TREE)
 	if flagged(Questions) and lean.value == "" { raise "${CommandOption.Questions} writes into the file ${CommandOption.Lean} names: give both" }
-	DoorArguments(folder.value, folder.rest, module.value, flagged(Strict), built.value, lean.value, flagged(Questions), flagged(Certificates), certify.value, signed.values, flagged(Again), used.value, flagged(Certified), flagged(StageCosts))
+	DoorArguments(folder.value, folder.rest, module.value, flagged(Strict), built.value, lean.value, flagged(Questions), answers.value, flagged(Certificates), certify.value, signed.values, flagged(Again), used.value, flagged(Certified), flagged(StageCosts))
 }
 /* The arguments name a wax folder, a tree's wax/ by `--tree <root>` or a seed by `--seed <folder>`. The remaining
    arguments cannot be options; the tool reports its usage otherwise. */

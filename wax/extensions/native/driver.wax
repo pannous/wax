@@ -81,6 +81,9 @@ LIBRARY_SIGNATURE := "${LIBRARY_PART}/library${CERTIFICATES_EXTENSION}${SIGNATUR
 SIGNERS_PART := "certificates/allowed_signers"
 CERTIFICATE_SIGNER := "wax"
 CERTIFICATE_NAMESPACE := "wax-certificate"
+# who signs the answers to open questions (`wax verify --answers`, prove/answers.wax), with a key of its own in the same file
+ANSWERS_SIGNER := "wean"
+ANSWERS_NAMESPACE := "wean-certificate"
 # the command that checks a certificate set's signature
 SIGNATURE_CHECKER := "ssh-keygen"
 # wax verify hands these options on to the verify tool, each with its value.
@@ -162,14 +165,15 @@ proved_ran(words: list<text>) := {
 	if laws_checked(words#2, built: built).refused { exit(1) }
 	built_ran(module_compiled(built), words, code_of(words#2))
 }
-/* `wax verify [--strict] [--lean <file.lean> [--questions]] [<file.wax>]` (wiki/cli.md "Proofs"): each law's verdict (laws_checked),
+/* `wax verify [--strict] [--lean <file.lean> [--questions]] [--answers <file>] [<file.wax>]` (wiki/cli.md "Proofs"): each law's verdict (laws_checked),
    what was said beside them on standard error; then the conditions the program's types leave to the run, a line each
    (the check tool, wax/prove/check.wax); then what the verdicts rest on, the axioms they name, the library's
    kernel claims (each a function whose body the kernel's definition must agree with) and the kernel's files, which
    check every proof. The run exits 1 where a law fails, and with --strict where anything is left unproved */
 verified(words: list<text>) := {
 	strict = words.contains(Strict as text)
-	forwarded = forwarded_options(words.filter(word => not VERIFY_FLAGS.any(flag => flag == word)), VERIFY_FORWARDED)
+	answers = option_taken(words, [Answers])
+	forwarded = forwarded_options(answers.rest.filter(word => not VERIFY_FLAGS.any(flag => flag == word)), VERIFY_FORWARDED)
 	given = forwarded.rest
 	stray = given.drop(1).find(word => word.starts_with(OPTION_START))
 	if stray != ø or #given < 2 or #given > 3 { usage_refused(Action.Verify, stray) }
@@ -178,7 +182,7 @@ verified(words: list<text>) := {
 	module = if #given > 2 and given.last.ends_with(MODULE_SUFFIX) then given.last else ""
 	# `--all`: then each module of source the program uses, in turn, its laws' verdicts named after it, `logic.swapped: Proved`
 	used = if words.contains(All as text) then temporary_made(VERDICTS_TEMPLATE, VERDICTS_SUFFIX) else ""
-	checked = if #given < 2 then LawsChecked([], [], no) else laws_checked(given#2, forwarded.value, module, certificates_given(words) + (if used == "" then "" else " ${CommandOption.Used} '${used}'"))
+	checked = if #given < 2 then LawsChecked([], [], no) else laws_checked(given#2, forwarded.value, module, certificates_given(words) + answers_given(answers.value) + (if used == "" then "" else " ${CommandOption.Used} '${used}'"))
 	modules = if used == "" then [] else lines_of(file_text(used)).filter(file => file != "")
 	if used != "" { unlink(used) }
 	shown = checked.verdicts + modules.flat_map(file => laws_checked(file, certificates: certificates_given(words)).verdicts.map(verdict => "${file.split("/").last.split(WAX_SUFFIX)#1}.${verdict}"))
@@ -215,10 +219,20 @@ certificates_signed(signature: text, files: list<text>) as list<text> := {
 	if missing != ø { return certificates_unused("${missing!} is missing") }
 	if system("command -v ${SIGNATURE_CHECKER} >/dev/null 2>&1") != 0 { return certificates_unused("no ${SIGNATURE_CHECKER} checks the signature ${signature}") }
 	named = if #files == 1 then "${files[0]} is" else "the ${#files} certificate files ${signature} covers are"
-	if system("cat ${files.map(file => "'${file}'").join(" ")} | ${SIGNATURE_CHECKER} -Y verify -f '${seed_part(SIGNERS_PART)}' -I ${CERTIFICATE_SIGNER} -n ${CERTIFICATE_NAMESPACE} -s '${signature}' >/dev/null 2>&1") != 0 {
+	if not is_signed(files, signature, CERTIFICATE_SIGNER, CERTIFICATE_NAMESPACE) {
 		return certificates_unused("${named} not signed by the key ${seed_part(SIGNERS_PART)} names")
 	}
 	files
+}
+# Whether a signature over these files, in their order, is by the key the allowed signers file names for this signer.
+is_signed(files: list<text>, signature: text, signer: text, namespace: text) as bool := system("cat ${files.map(file => "'${file}'").join(" ")} | ${SIGNATURE_CHECKER} -Y verify -f '${seed_part(SIGNERS_PART)}' -I ${signer} -n ${namespace} -s '${signature}' >/dev/null 2>&1") == 0
+/* The verify tool's option for a file of answers, none for one whose signature beside it is not by wean's key: it is
+   said in a line, and the questions stay open */
+answers_given(file: text) as text := {
+	if file == "" { return "" }
+	if is_signed([file], file + SIGNATURE_SUFFIX, ANSWERS_SIGNER, ANSWERS_NAMESPACE) { return " ${CommandOption.Answers} '${file}'" }
+	eprint("wax verify: ${file} is not signed by the key ${seed_part(SIGNERS_PART)} names for ${ANSWERS_SIGNER}: its answers are not taken")
+	""
 }
 certificates_unused(why: text) as list<text> := {
 	eprint("wax verify: ${why}: their proofs are searched")

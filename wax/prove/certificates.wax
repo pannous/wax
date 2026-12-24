@@ -32,6 +32,7 @@ use extensions.typed_cache
 use extensions.certified
 use hash
 use prove.verify_warm
+use prove.answers
 
 /* A certificate is found by a short hash of its question, of this many values; what it holds is trusted only by sha256,
    its question's, its kernel's and each constant's it rests on, which no one can make another text share. */
@@ -69,7 +70,7 @@ class Certificates {
 }
 CERTIFICATES: Certificates = Certificates()
 
-/* The questions the provers were asked and have not answered, by the sha256 a certificate of the answer would hold, kept
+/* The questions the provers were asked and have not answered, by the bytes they are asked by, kept
    where the Lean export states them (lean.wax): a question is open from where it is asked to where it is answered. A quiet one
    is no law anyone states and is left out. A question is a law's, by its name, or a `by`'s, whose refusal says what is
    left to prove. */
@@ -80,12 +81,12 @@ questions_kept(folder: text) := {
 	lasting_in(folder)
 	QUESTIONS.kept = yes
 }
-asked_openly(asked: text, question: Question) := if QUESTIONS.kept { QUESTIONS.open[sha256(asked)] = question }
-answered(asked: text) := if QUESTIONS.kept { QUESTIONS.open.remove(sha256(asked)) }
+asked_openly(asked: text, question: Question) := if QUESTIONS.kept { QUESTIONS.open[asked] = question }
+answered(asked: text) := if QUESTIONS.kept { QUESTIONS.open.remove(asked) }
 
 # Answer a `by` by a given certificate, else by `answer`, writing a certificate for the proof it finds.
 certified_or(by: ByHole, answer: (ByHole) -> Term?) as Term? := {
-	if CERTIFICATES.file == "" and not QUESTIONS.kept { return answer(by) }
+	if CERTIFICATES.file == "" and not QUESTIONS.kept and ANSWERS.given is empty { return answer(by) }
 	# A statement holding a hole or a variable from outside its binders has no certificate.
 	statement = try closed_over(by.c, by.type, by.context, no) catch (e: text) { return answer(by) }
 	asked = try term_bytes(statement, lasting(by.c.environment)) catch (e: text) { return answer(by) }
@@ -95,10 +96,21 @@ certified_or(by: ByHole, answer: (ByHole) -> Term?) as Term? := {
 	if not by.quiet { asked_openly(asked, question) }
 	proof = try certified_by(by, answer, statement, asked) catch (refusal: text) {
 		question.refusal = refusal.message
-		raise refusal.message
+		ø
 	}
+	if proof == ø and not by.quiet { proof = record_proof(by, statement) }
+	if proof == ø and question.refusal != "" { raise question.refusal }
 	if proof != ø { answered(asked) }
 	proof
+}
+# A declared proof of a `by`'s closed statement, applied to the `by`'s context.
+over_context(by: ByHole, name: text) as Term := apply_all(constant(named_id(by.c.environment, name)!, name, []), by.context)
+# The proof of a `by` that a signed record answers, ø where none does.
+record_proof(by: ByHole, statement: Term) as Term? := {
+	e = by.c.environment
+	name = "${ANSWERED_MARK}${question_digest(e, statement)}"
+	if declaration(e, name) == ø and not record_answers(e, name, statement) { return ø }
+	over_context(by, name)
 }
 # Answer a question, its statement closed and its bytes given, by a certificate, else by a search.
 certified_by(by: ByHole, answer: (ByHole) -> Term?, statement: Term, asked: text) as Term? := {
@@ -111,7 +123,7 @@ certified_by(by: ByHole, answer: (ByHole) -> Term?, statement: Term, asked: text
 	if declaration(e, name) == ø {
 		taken(e, name, statement, (certificate_held(e, asked, constants_in(statement).map(used => e.log#constant_id(used).name)) ?? return searched_for(by, answer, statement, asked, key)).axioms)
 	}
-	apply_all(constant(named_id(e, name)!, name, []), by.context)
+	over_context(by, name)
 }
 # Search for a `by`'s proof, writing its certificate where a file is asked for.
 searched_for(by: ByHole, answer: (ByHole) -> Term?, statement: Term, asked: text, key: int) as Term? := {

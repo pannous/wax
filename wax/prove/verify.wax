@@ -11,6 +11,7 @@ use prove.options
 use prove.verdicts
 use prove.lean
 use prove.certificates
+use prove.answers
 use extensions.wasm.modules
 use core.paths
 use core.type_notation
@@ -27,11 +28,11 @@ RESTS_ON := ", rests on "
    module is refused, naming it */
 CONSTRUCTIVE := "constructive"
 CLASSICAL := "classical"
-# the axioms a program's proofs may not rest on: the classical module's, where the program uses constructive
+# the axioms a program's proofs may not rest on: the classical module's and Lean's choice, where the program uses constructive
 barred_axioms(modules: list<Module>) as list<text> := {
 	named = (module: Module, word: text) => file_module_name(module.file) == word
 	if not modules.any(module => named(module, CONSTRUCTIVE)) { return [] }
-	modules.filter(module => named(module, CLASSICAL)).flat_map(module => module.signatures.map(each => each.key))
+	[ANSWERED_MARK + CLASSICAL_CHOICE] + modules.filter(module => named(module, CLASSICAL)).flat_map(module => module.signatures.map(each => each.key))
 }
 /* A law's printed verdict or its refusal, and whether it fails the run: a broken law or a typing refusal fails it;
    a proved law resting on an unproven one is Unproven, and one resting on axioms names them
@@ -68,11 +69,8 @@ axioms_said(name: text, laws: list<TypedLaw>, names: map<text, text>) as text :=
 /* why a stated law is not in the Lean file, ø where it is: as a declaration the kernel accepted, or as the question its
    own provers or its `by` left open */
 unexported(law: TypedLaw, x: LeanExport) as text? := {
-	digest = QUESTIONS.open.keys.find(digest => {
-		question = QUESTIONS.open[digest]
-		question.law == law.name or question.refusal != "" and (law.refused ?? "").contains(question.refusal)
-	})
-	if digest != ø { return x.left_out.get(question_name(digest!)) }
+	question = QUESTIONS.open.values.find(question => question.law == law.name or question.refusal != "" and (law.refused ?? "").contains(question.refusal))
+	if question != ø { return x.left_out.get(question_name(x.e, question!)) }
 	if law.refused != ø { return "it is refused" }
 	if TYPES.environment.ids.has(kernel_name(law)) { return x.left_out.get(kernel_name(law)) }
 	if law.assumed != ø then "it calls ${law.assumed!}, which the kernel only assumes" else "the kernel cannot prove it by computing, and its provers were not asked"
@@ -85,6 +83,7 @@ try {
 	stage_costs.on = arguments.costs
 	if arguments.certificates { certificates_taken(arguments.wax_folder, door_program(arguments), arguments.certify, arguments.signed, arguments.again) }
 	if arguments.questions { questions_kept(arguments.wax_folder) }
+	if arguments.answers != "" { answers_taken(arguments.answers, arguments.wax_folder) }
 	typed = laws_typed(arguments.wax_folder, door_program(arguments), tried: arguments.module != "")
 	laws = typed.laws
 	/* the modules of source the program uses, for `wax verify --all` to check in turn: the program's own is the last, the
@@ -122,6 +121,7 @@ try {
 	}
 	certificates_written()
 	lookups_said()
+	answers_said()
 	# the build carries the laws proved as theorems, which close the conditions they state in the programs using it
 	TYPES.theorems += proved.map(kernel_name)
 	if arguments.built != "" { write_bytes(arguments.built, program_module(typed, tried: no)) }

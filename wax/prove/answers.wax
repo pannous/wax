@@ -1,0 +1,110 @@
+/* The questions wax's provers leave open, answered elsewhere (`wax verify --lean --questions`, `--answers`): wean proves
+   a question of the Lean export, wean and Lean check the proof, and wean signs a record of it. A record names its
+   question by a digest of everything the question means, so it answers that question in every program that asks it
+   and no other. The native wax checks the signature against wax's own copy of wean's key (native/driver.wax); reading a
+   record proves nothing again. A law it answers rests on its checkers, by name, and on Classical.choice where the
+   proof used it. */
+use kernel.terms
+use kernel.environment
+use kernel.typing
+use extensions.term_bytes
+use extensions.lasting
+use hash
+use json
+
+# The records' format this wax reads; a digest that covers something else makes another.
+RECORD_FORMAT := 2
+# Lean's own axioms, on which a proof may rest, and the one of them that verify says a law rests on.
+CLASSICAL_CHOICE := "Classical.choice"
+LEAN_AXIOMS := ["propext", "Quot.sound", CLASSICAL_CHOICE]
+# What a record's law rests on is an axiom of this mark and its name, which a verdict shows without the mark (key_word).
+ANSWERED_MARK := "answered "
+# The kinds of declaration whose bytes a digest writes after these words, besides those of kind_word.
+CASE_WORD := "case"
+RECURSOR_WORD := "recursor"
+
+/* What a closed statement means, as a sha256: the statement and every declaration it reaches, by content. A constant is
+   written as its place in the order they are met, so neither its name, its file nor its line counts; an axiom's word
+   does. A theorem's proof is left out: only what it states can be used. */
+question_digest(e: Environment, statement: Term) as text := {
+	places: map<int, int> = {}
+	met: list<int> = []
+	placed = (name: text, id: int) => {
+		if not places.has(id) {
+			met.add(id)
+			places[id] = #met
+		}
+		"${places[id]}"
+	}
+	digests = [sha256(term_bytes(statement, placed))]
+	at = 0
+	while at < #met {
+		at += 1
+		digests.add(sha256(meaning_bytes(declared_at(e, met#at) ?? raise "a statement names a constant that is declared no more", placed)))
+	}
+	sha256(digests.join(" "))
+}
+# A declaration's bytes: its kind, its levels, its type and what a proof may read of it, each constant as `placed` writes it.
+meaning_bytes(d: Declaration, placed: (text, int) -> text) as text := {
+	bytes_of = (t: Term) => sha256(term_bytes(t, placed))
+	held = match d.kind {
+		Axiom => [key_word(d.name)]
+		Defined(value) => [bytes_of(value)]
+		Opaque(value) => [bytes_of(value)]
+		Inductive(facts) => ["${type_names(facts.block).index_of(d.name)} ${facts.block.parameters}"] + facts.block.types.flat_map(type => [bytes_of(type.type)] + type.cases.map(case => bytes_of(case.type)))
+		Constructor(of, place, fields) => [CASE_WORD, bytes_of(of), "${place}"]
+		Recursor(facts) => [RECURSOR_WORD, bytes_of(facts.of)]
+		Quotient(part) => [text(part)]
+		_ => []
+	}
+	([kind_word(d.kind), d.levels.join(","), bytes_of(d.type)] + held).join(" ")
+}
+
+# The records' answers of a run: by their questions' digests, the names each rests on; those that answered a question.
+class Answers { file: text = ""; given: map<text, list<text>> = {}; used: map<text, bool> = {} }
+ANSWERS: Answers = Answers()
+answers_taken(file: text, folder: text) := {
+	lasting_in(folder)
+	ANSWERS.file = file
+	lines = read(file).split("\n")
+	for at in 1 to #lines {
+		if lines#at != "" { try answer_read(lines#at) catch (refusal: text) { eprint "${file} line ${at} is refused: ${refusal.message}" } }
+	}
+}
+# A record this wax takes is kept by its question's digest; any other raises why it is refused.
+answer_read(line: text) := {
+	record = try parse_json(line) as map<text, any> catch (e: text) { raise "it is no JSON object" }
+	format = "${record.get("format")}"
+	if format != "${RECORD_FORMAT}" { raise "its format is ${format}, this wax reads ${RECORD_FORMAT}" }
+	if names_in(record, "uses") is not empty { raise "its proof is built on other records" }
+	axioms = names_in(record, "axioms")
+	foreign = axioms.find(axiom => not LEAN_AXIOMS.contains(axiom))
+	if foreign != ø { raise "its proof rests on the axiom ${foreign!}" }
+	checkers = names_in(record, "checkers")
+	if checkers is empty { raise "it names no checker" }
+	ANSWERS.given["${record.get("question")}"] = checkers.unique + axioms.filter(axiom => axiom == CLASSICAL_CHOICE)
+}
+# The names a record's list holds, each a text or an object with a name.
+names_in(record: map<text, any>, field: text) as list<text> := {
+	held = record.get(field) ?? raise "it has no ${field}"
+	(held as list<any>).map(each => if is_map(each) then "${(each as map<text, any>).get("name")}" else "${each}")
+}
+
+/* The theorem of a statement a record answers comes in under this name, resting on what the record says; no where none
+   does. The search comes first, so a law wax proves itself rests on no record. */
+record_answers(e: Environment, name: text, statement: Term) as bool := {
+	if ANSWERS.given is empty { return no }
+	digest = question_digest(e, statement)
+	rests = ANSWERS.given.get(digest) ?? return no
+	ANSWERS.used[digest] = yes
+	for each in rests { if declaration(e, ANSWERED_MARK + each) == ø { declared(e, Declaration(ANSWERED_MARK + each, [], HOLDS_ALREADY, Axiom)) } }
+	taken(e, name, statement, rests.map(each => ANSWERED_MARK + each))
+	yes
+}
+# What a checker's axiom states: a truth, so nothing follows from it.
+HOLDS_ALREADY := pi("p", PROP, pi("_", bound(0), bound(1)))
+# The records that answered no question of this run, said in a line.
+answers_said() := {
+	idle = #ANSWERS.given.keys().filter(digest => not ANSWERS.used.has(digest))
+	if idle > 0 { eprint "${ANSWERS.file}: ${idle} of its ${#ANSWERS.given.keys()} answers are of no question this program leaves open" }
+}
