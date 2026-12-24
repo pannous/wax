@@ -428,7 +428,7 @@ changed_said(given: Term, wanted: Term, at: Node, s: TypingState) as text := {
 	if changed is empty or type_text(given) != type_text(wanted) then "" else ": ${changed.join(", ")} changed since ${at} was given its value"
 }
 # the names read here that a later line made hold another type than their first value's
-widened_said(at: Node, s: TypingState) as text := nodes_in(at).filter(n => n is symbol and has_fact(n, DEFINED_AT)).map(name => { late = widening_of(place_key(defined_at(name)), s); if late == ø then "" else ": ${name} holds ${type_text(late!.type)} from its first value on, as line ${line_of(late!.at)} gives it one" }).unique().join("")
+widened_said(at: Node, s: TypingState) as text := nodes_in(at).filter(n => n is symbol and has_fact(n, DEFINED_AT)).map(name => { late = widening_of(name, s); if late == ø then "" else ": ${name} holds ${type_text(late!.type)} from its first value on, as line ${line_of(late!.at)} gives it one" }).unique().join("")
 # the command whose compile loads the term maker, which reads every function's body (wax/prove)
 VERIFY_COMMAND := "wax verify"
 /* said where a build refuses a fit of types naming functions it knows by their types alone, each body more than one

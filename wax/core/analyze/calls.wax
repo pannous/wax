@@ -712,11 +712,9 @@ definition_keyed(key: text, s: TypingState) as Signature? := {
 /* the type of the item a call adds to its first argument, `xs.add(1.5)`, `xs += ["a"]`: a definition changing a list
    gives nothing, or the list a compound assignment keeps; ø for any other */
 item_given(definition: Signature, types: list, compound: bool) as Term? := {
-	held = definition.parameters
-	item = if #held == #types and (compound or definition.result == ø) then item_type(held#1) else ø
-	if not is_letter(item) { return ø }
-	for at in 2 to #types { if held#at == item { return types#at }; if item_type(held#at) == item and item_type(types#at) != ø { return item_type(types#at) } }
-	ø
+	item = if #definition.parameters == #types and (compound or definition.result == ø) then item_type(definition.parameters#1) else ø
+	at = (2 to #types).list().find(at => is_letter(item) and item in [definition.parameters#at, item_type(definition.parameters#at)]) ?? return ø
+	if definition.parameters#at == item then types#at else item_type(types#at)
 }
 /* The one definition that takes these typed arguments, by their types, then by the type expected; none or several
    refused. A literal that reads both ways fits either: `"!"` a char or a text parameter. */
@@ -1035,7 +1033,7 @@ types_at(definition: Signature, types: list, s: TypingState) as bool := tried(s,
    half typed ones among them, so no later call finds one, the refusals, so the definition's other instances type, the
    retyping hints and the places function values captured, each list counted, as they are added in place (`+=`) */
 class Trial { conforming: list<text>; functions: int; refusals: int; retypings: int; captured: int; widened: int }
-trial_taken(s: TypingState) as Trial := Trial(s.conforming.keys, #s.functions, #s.refusals, #s.retypings, #s.captured, #s.widened.found)
+trial_taken(s: TypingState) as Trial := Trial(s.conforming.keys, #s.functions, #s.refusals, #s.retypings, #s.captured, #s.widened)
 # a test run as a trial, one that raises fails: what it added taken back where it fails
 tried(s: TypingState, test: () -> bool) as bool := {
 	trial = trial_taken(s)
@@ -1052,7 +1050,7 @@ trial_undone(trial: Trial, s: TypingState) := {
 	s.refusals = s.refusals.take(trial.refusals)
 	s.retypings = s.retypings.take(trial.retypings)
 	s.captured = s.captured.take(trial.captured)
-	s.widened.found = s.widened.found.take(trial.widened)
+	while #s.widened > trial.widened { s.widened.pop() }
 	s.joined = ø
 }
 /* The parameter types a function nothing calls is typed at, its untyped parameters found as a protocol's are (wiki/
