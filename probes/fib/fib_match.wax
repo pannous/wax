@@ -1,0 +1,2 @@
+f(n: nat): nat := match n { zero => 1; successor(zero) => 1; successor(successor(k)) => f(k + 1) + f(k) }
+law five: f(5) == 8 := refl

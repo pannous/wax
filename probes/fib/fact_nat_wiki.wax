@@ -1,0 +1,2 @@
+fact(n: nat): nat := match n { zero => 1; successor(k) => (k + 1) * fact(k) }
+law positive(n: nat): fact(n) > 0 := by induction

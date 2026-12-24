@@ -1,0 +1,4 @@
+twice(n: int): int := n + n
+law twice(n) == 2 * n by auto
+law same(n: int): twice(n) == 2 * n by auto
+twice(5)

@@ -1,0 +1,2 @@
+f(n: nat): nat := if n == 0 then 1 else n * f(n - 1)
+law positive(n: nat): f(n) > 0 := by induction

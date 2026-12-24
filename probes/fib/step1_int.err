@@ -1,0 +1,25 @@
+error while executing at wasm backtrace:
+    0: <unknown>!f(n: int) → int
+    1:   0x4730 - <unknown>!f(n: int) → int
+    2:   0x4730 - <unknown>!f(n: int) → int
+    3:   0x4730 - <unknown>!f(n: int) → int
+    4:   0x4730 - <unknown>!f(n: int) → int
+    5:   0x4730 - <unknown>!f(n: int) → int
+    6:   0x4730 - <unknown>!f(n: int) → int
+    7:   0x4730 - <unknown>!f(n: int) → int
+    8:   0x4730 - <unknown>!f(n: int) → int
+    9:   0x4730 - <unknown>!f(n: int) → int
+   10:   0x4730 - <unknown>!f(n: int) → int
+   11:   0x4730 - <unknown>!f(n: int) → int
+   12:   0x4730 - <unknown>!f(n: int) → int
+   13:   0x4730 - <unknown>!f(n: int) → int
+   14:   0x4730 - <unknown>!f(n: int) → int
+   15:   0x4730 - <unknown>!f(n: int) → int
+   16:   0x4730 - <unknown>!f(n: int) → int
+   17:   0x4730 - <unknown>!f(n: int) → int
+   18:   0x4730 - <unknown>!f(n: int) → int
+   19:   0x4730 - <unknown>!f(n: int) → int
+
+Caused by:
+    wasm trap: call stack exhausted
+

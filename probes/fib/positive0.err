@@ -1,0 +1,25 @@
+error while executing at wasm backtrace:
+    0: <unknown>!fibonacci(number: nat) → nat
+    1:   0x49d7 - <unknown>!fibonacci(number: nat) → nat
+    2:   0x49d7 - <unknown>!fibonacci(number: nat) → nat
+    3:   0x49d7 - <unknown>!fibonacci(number: nat) → nat
+    4:   0x49d7 - <unknown>!fibonacci(number: nat) → nat
+    5:   0x49d7 - <unknown>!fibonacci(number: nat) → nat
+    6:   0x49d7 - <unknown>!fibonacci(number: nat) → nat
+    7:   0x49d7 - <unknown>!fibonacci(number: nat) → nat
+    8:   0x49d7 - <unknown>!fibonacci(number: nat) → nat
+    9:   0x49d7 - <unknown>!fibonacci(number: nat) → nat
+   10:   0x49d7 - <unknown>!fibonacci(number: nat) → nat
+   11:   0x49d7 - <unknown>!fibonacci(number: nat) → nat
+   12:   0x49d7 - <unknown>!fibonacci(number: nat) → nat
+   13:   0x49d7 - <unknown>!fibonacci(number: nat) → nat
+   14:   0x49d7 - <unknown>!fibonacci(number: nat) → nat
+   15:   0x49d7 - <unknown>!fibonacci(number: nat) → nat
+   16:   0x49d7 - <unknown>!fibonacci(number: nat) → nat
+   17:   0x49d7 - <unknown>!fibonacci(number: nat) → nat
+   18:   0x49d7 - <unknown>!fibonacci(number: nat) → nat
+   19:   0x49d7 - <unknown>!fibonacci(number: nat) → nat
+
+Caused by:
+    wasm trap: call stack exhausted
+

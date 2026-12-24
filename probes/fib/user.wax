@@ -1,0 +1,2 @@
+fibonacci(number: nat): nat := if number < 2 then 1 else fibonacci(number - 1) + fibonacci(number - 2)
+law fibonacci number > fibonacci number - 1 by induction

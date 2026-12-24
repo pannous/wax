@@ -89,11 +89,14 @@ coursed(typed: TypedFunction, place: int, taken: Term, wrap: (Term) -> Term, bod
 		cased = at_case(body)
 		next = taken_value(cased, by_equations)
 		case = if next == ø or not holds_variable(value, next!) then compiled(cased, Compiling(plain, [], [], GUARD_DEPTH), within) else coursed(typed, place, next!, (v: Term) => replaced_by(at_case(wrap(taken)), variable_id(next!), v), cased, within, by_equations)
-		traced(TYPES.environment, "case ${shown(value)} next ${next != ø} known ${#known} done ${case != ø}: ${shown(cased)}")
-		lambdas(known, case ?? return ø)
+		lambdas(known, case ?? impossible(known, at_case(replaced_by(result, parameter, wrap(taken))), x.c) ?? return ø)
 	}), taken, x) ?? return ø
 	apply_all(split, riding)
 }
+# a value of any type from a fact that computes to no == yes, `negative(c) >= 0` of a nat; ø where none does
+impossible(known: list<Local>, type: Term, c: Checker) as Term? := absurd(type, (known.find(fact => equal(c, fact.domain, truth_stated(TYPES.environment, (TYPES.environment.literals!).no_case))) ?? return ø).variable, c)
+# a value of any type from a proof of no == yes
+absurd(type: Term, proof: Term, c: Checker) as Term := apply_all(named_constant(FALSE_ELIM, [level_of(c, type)]), [type, apply(named_constant(NO_IS_NOT_YES), proof)])
 # the variables whose types read a value, what is known of it
 facts_riding(value: Term, x: Entering) as list<Term> := x.variables.filter(variable => holds_variable(type_of(x.c, variable), value))
 # a term with each of the first variables replaced by the value at its place
@@ -333,7 +336,7 @@ measured_compiled(typed: TypedFunction, x: Entering) as Term? := {
 	count = named_constant(COUNT)
 	k = entered(x.c, "k", count)
 	zero_premise = entered(x.c, MEASURE_PREMISE, at_most_yes(start, named_constant(COUNT_ZERO)))
-	at_zero = lambdas(locals + [zero_premise], apply_all(named_constant(FALSE_ELIM, [level_of(x.c, result)]), [result, apply(named_constant(NO_IS_NOT_YES), zero_premise.variable)]))
+	at_zero = lambdas(locals + [zero_premise], absurd(result, zero_premise.variable, x.c))
 	bound = entered(x.c, "k", count)
 	below = entered(x.c, "below", bounded(bound.variable))
 	premise = entered(x.c, MEASURE_PREMISE, at_most_yes(start, successor_of(TYPES.environment, bound.variable)))

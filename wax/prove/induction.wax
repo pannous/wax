@@ -96,8 +96,10 @@ case_proved(goal: Goal, premise: Term, recursive: bool) as bool := {
 	held = binders.flat_map(binder => facts_held(el, binder)).filter(fact => variable_id(fact) == 0)
 	known = held.map(fact => scoped(el, GIVEN_FACT, type_of(el.c, fact)))
 	at_depth = (depth: int) => Goal(el, goal.parameters + case.parameters + known, case.statement, goal.named, depth)
-	proof = (if recursive then ø else along_any(at_depth(goal.depth), binders)) ?? first_proof(at_depth(goal.depth + 1), case_provers(at_depth(goal.depth + 1))) ?? return no
-	unified(el, premise, closed_filled(el, apply_all(closed_filled(el, proof, known, yes), held), binders, yes))
+	proof = (if recursive then ø else along_any(at_depth(goal.depth), binders)) ?? first_proof(at_depth(goal.depth + 1), case_provers(at_depth(goal.depth + 1)))
+	traced(el.c.environment, "IND ${goal.depth} ${proof != ø} ${shown(filled(el, case.statement))} computed ${shown(computed(el.c, filled(el, case.statement)))} known ${known.map(k => shown(filled(el, type_of(el.c, k))))} binders ${binders.map(k => shown(filled(el, type_of(el.c, k))))}")
+	if proof == ø { return no }
+	unified(el, premise, closed_filled(el, apply_all(closed_filled(el, proof!, known, yes), held), binders, yes))
 }
 /* the facts a fact holds: a pair's both parts, the one value of the unit type none, and what a premise that computes
    gives, `natural(j) >= 0` of the goal at a nat below */

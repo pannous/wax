@@ -1,0 +1,3 @@
+twice(n: int): int := n + n
+law twice n >= twice n - 1 by auto
+twice(5)

@@ -1,0 +1,2 @@
+f(n: int): int := if n <= 0 then 1 else f(n - 1) + f(n - 1)
+law positive(n: int): f(n) > 0 := by induction
