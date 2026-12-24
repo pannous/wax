@@ -27,16 +27,16 @@ axiom multiplication(c: int, n: int, a: int, h: n == a² / c): a² == n * c
 
 # --- whole numbers
 # twice a number is even
-axiom two_x_is_even(x: int, y: int, h: x == 2 * y): even(x)
+theorem two_x_is_even(x: int, y: int, h: x == 2 * y): even(x) := by arithmetic
 # a number whose square is even is even
 axiom even_square(x: int, h: even(x²)): even(x)
 # an even number is twice some number
 axiom definition_of_even(n: int, h: even(n)): Exists(int, (k: int) => Equal(bool, n == 2 * k, yes))
 # a = 2k put into a² = y gives 4k² = y
-axiom substitution(y: int, k: int, a: int, h: a² == y, hk: a == 2 * k): 4 * k² == y
+theorem substitution(y: int, k: int, a: int, h: a² == y, hk: a == 2 * k): 4 * k² == y := by arithmetic
 # the common factor 2 of 4y = 2x cancels: x = 2y
 axiom cancellation(c: int, x: int, y: int, h: c * c * y == c * x, nonzero: c != 0): x == c * y
 # 2 divides an even number
-axiom even_divisor(n: int, h: even(n)): 2 ∣ n
+theorem even_divisor(n: int, h: even(n)): 2 ∣ n := by arithmetic
 # numbers in lowest terms have no common factor 2
 axiom common_factor(a: int, b: int, h: coprime(a, b), ha: 2 ∣ a, hb: 2 ∣ b): False

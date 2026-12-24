@@ -254,3 +254,5 @@ check("a value the program defines stands for itself", verified("short_defined",
 check("a binder without a type is shown with the type it got", verified("binder_untyped", "law same(x): x == x"), "same, for every x: int: Proved")
 check("a misspelled word of a law is hinted at", lines_with(verified("short_hinted", "total = 2\nlaw 1 + 1 == totl"), "did you mean total?"), 1)
 check("a value a library defines keeps its meaning in a law", lines_with(verified("short_library", "law pi == pi"), "for every"), 0)
+write(staged("evens.wax"), "theorem twice_is_even(x: int, y: int, h: x == 2 * y): even(x) := by arithmetic\n")
+check("a proof by a used module's theorem that has a hypothesis is Proved and rests on nothing", verified("module_theorem", "use \"evens.wax\"\nlaw four_times(k: int, x: int, h: x == 2 * k): even(x) := by twice_is_even"), "four_times: Proved")

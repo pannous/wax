@@ -148,6 +148,8 @@ call_typed(n: Node, called: Node, arguments: list, s: TypingState, f: TypeFrame,
 	if QUESTION_WORDS.any(word => question_word(called, word)) { return answered(n, text(called), arguments#1, s, f) }
 	# a proof's `by f, g` is of the statement wanted, which its laws make hold (wiki/proof.md); a step's `b by f`, a value before its laws, states nothing outside its chain
 	if question_word(called, BY_WORD) and arguments.any(law => law is Call or VARIABLE_KINDS.any(kind => is_bound(law, kind))) { refused(n, "a by step stands in a chain; state it as a law: law …: … == ${written_span(arguments#1) ?? text(arguments#1)} := by ${arguments.drop(1).map(law => text(law)).join(", ")}") }
+	# verify reaches each law a `by` names as a call reaches its function: a used module's is typed for it alone
+	if TYPES.proving and question_word(called, BY_WORD) { for law in arguments.flat_map(law => definitions_named(text(match law { Get(_, name) => name; _ => law }), s)).filter(law => instances_of(law.key, s) is empty) { alone_typed(define_of(law, s), s) } }
 	if question_word(called, BY_WORD) { return termed(proof_typed(refitted(Call(called, arguments.map(law => match law { Get(subject, name) => refitted(Get(typed_form(subject, s, f, ø), name), law); _ => law })), n), BY_WORD, expected), s, f) }
 	if question_word(called, EQUAL_CHAIN_WORD) {
 		return termed(proof_typed(refitted(Call(called, arguments.map(step => step_typed(step, s, f))), n), EQUAL_CHAIN_WORD, expected), s, f)
