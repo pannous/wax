@@ -345,8 +345,12 @@ laws_checked(program: text, lean: text = "", built: text = "", certificates: tex
 	trapped = if laws == 0 then [] else laws_ran(laws, program, ran)
 	engine_back(run_engine)
 	kernel = lines_of(file_text(proved))
-	shown = verdicts_joined(kernel, run_verdicts(lines_of(file_text(ran)), trapped))
-	said = kernel.filter(line => verdict_read(line) == ø)
+	refusals = kernel.filter(line => verdict_read(line) == ø)
+	# a law whose proof is refused was tried too: its counterexample says more than the refusal, a value that holds less
+	refusal_of = (trial: Verdict) => refusals.filter(line => line.starts_with(trial.law + LAW_SEPARATOR))
+	tried = run_verdicts(lines_of(file_text(ran)), trapped).filter(trial => trial.said.starts_with(FAILED) or refusal_of(trial) is empty)
+	shown = verdicts_joined(kernel, tried)
+	said = refusals.filter(line => not tried.any(trial => line in refusal_of(trial)))
 	used = if laws == 0 then [] else imported_modules(laws).map(name => module_path(name, program))
 	stamped = used.filter(path => path != "" and not path.starts_with(seed_part(""))).flat_map(stamps_of)
 	for path in [proved, ran, module] { unlink(path) }

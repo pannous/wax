@@ -146,10 +146,10 @@ program_typed(wax_folder: text, program: text, tried: bool = no, rules: text = "
 }
 /* the program as typed, as a module's bytes (extensions/wasm/library.wax module_written), so the laws typing kept run:
    all its statements, a statement that gives no value (`print`) too, but the trial of a law typing refused, which that
-   law's verdict judges */
+   law's verdict judges; one whose proof alone is refused is tried, so a false law names its counterexample */
 program_module(typed: LawsTyped, tried: bool = yes) as list<int> := {
 	front = typed.front
-	trials = typed.laws.filter(law => law.refused != ø or not tried).map(law => TRIAL_FUNCTION + key_word(law.key))
+	trials = typed.laws.filter(law => not tried or law.refused != ø and not law.refused!.contains(REFUSED + PROOF_REFUSED)).map(law => TRIAL_FUNCTION + key_word(law.key))
 	# the library the module's raises share their tag with, typing having read its source (extensions/wasm/library.wax raise_module)
 	library_held(front.folder, LIBRARY)
 	kept = statements_in(front.typed).filter(statement => not statement is Define or not trials.contains(text(defined_name(statement))))
@@ -413,10 +413,10 @@ laws_quantified(code: Node, modules: list<Module>, types: Module, language: Lang
 		stated = (if law.proved then law.result else law.body) ?? return statement
 		binders = items_of(law.arguments).map(binder => ungrouped(binder))
 		written = names_used(law.arguments) + nodes_in(stated).flat_map(words_introduced)
-		free = names_used(stated).unique.filter(name => not written.contains(name) and names_nothing(name, scope) and never_a_value(name, language) and not is_type_written(symbol(name)) and not PROOF_SPELLINGS.contains(name) and declaration(TYPES.environment, name) == ø)
+		free = names_used(stated).unique.filter(name => not written.contains(name) and (stands_for_value(name, stated, modules) or names_nothing(name, scope) and never_a_value(name, language) and not is_type_written(symbol(name)) and not PROOF_SPELLINGS.contains(name) and declaration(TYPES.environment, name) == ø))
 		assumed = (binders.filter(binder => declared_type(binder) == ø).map(binder => text(binder)) + free).map(name => refitted(Key(symbol(name), Op.Colon, type_asked(name, stated, modules) ?? symbol(INT_TYPE)), stated))
 		if assumed is empty { return statement }
-		for name in free {
+		for name in free.filter(name => not is_type_word(name)) {
 			near = near_said(symbol(name), every_definition(scope).map(definition => definition.name))
 			if near != "" { hint(place_of(stated) + nothing_defines(symbol(name)) + near) }
 		}
@@ -439,15 +439,25 @@ words_introduced(n: Node) as list<text> := (match n { List(items, Round, Space) 
 }
 # the type written for the parameter a name is passed to in this code, where the innermost module defining the function writes one alone
 type_asked(name: text, code: Node, modules: list<Module>) as Node? := {
-	for call in nodes_in(code) {
-		words = match call { Call(called, given) => [called] + given; Key(called, Op.None, given) => [called] + items_of(given); _ => [] }
-		at = (2 to #words).list().find(at => words#at is symbol and text(words#at) == name) ?? continue
-		asked = modules.reverse.map(module => parameters_at(module, text(words#1), at - 1, #words - 1)).find(types => types is not empty) ?? continue
-		if #(asked.map(type => text(type)).unique) == 1 { return asked#1 }
-	}
-	ø
+	asked = parameters_met(name, code, modules).map(declared_type).compact()
+	if #(asked.map(type => text(type)).unique) == 1 then asked#1 else ø
 }
-parameters_at(module: Module, function: text, at: int, count: int) as list<Node> := top_level_statements(module.code).map(statement => declaration_of(statement)).compact().filter(declared => declares_function(declared) and text(declared_name(declared)) == function and #declared_parameters(declared) == count).map(declared => declared_type(declared_parameters(declared)#at)).compact()
+# whether a type's name is passed where a function takes a value, `number` of `fibonacci(number)`, so it is the law's letter
+stands_for_value(name: text, code: Node, modules: list<Module>) as bool := {
+	if not is_type_word(name) { return no }
+	met = parameters_met(name, code, modules)
+	met is not empty and not met.any(parameter => universe_written(declared_type(parameter) ?? parameter) != ø)
+}
+# the parameters a name is passed to in this code, in either reading of a call without parentheses, of the innermost module defining the first function it is passed to
+parameters_met(name: text, code: Node, modules: list<Module>) as list<Node> := {
+	for call in nodes_in(code).flat_map(each => [each] + (if fact_of(each, READINGS_WRITTEN) != ø then nodes_in(other_written(each)) else [])) {
+		words = match call { Call(called, given) => [called] + given; Key(called, Op.None, given) => [called] + items_of(given); List(items, Bracket.None, Space) => items; _ => [] }
+		at = (2 to #words).list().find(at => words#at is symbol and text(words#at) == name) ?? continue
+		return modules.reverse.map(module => parameters_at(module, text(words#1), at - 1, #words - 1)).find(met => met is not empty) ?? continue
+	}
+	[]
+}
+parameters_at(module: Module, function: text, at: int, count: int) as list<Node> := top_level_statements(module.code).map(statement => declaration_of(statement)).compact().filter(declared => declares_function(declared) and text(declared_name(declared)) == function and #declared_parameters(declared) == count).map(declared => declared_parameters(declared)#at)
 hypotheses_apart(statement: Node, split: Split) as list := {
 	law = law_read(statement) ?? return [statement]
 	binders = items_of(law.arguments)
