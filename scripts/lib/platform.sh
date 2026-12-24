@@ -6,7 +6,7 @@ MACHINE_FILE=$HOME/.config/wax/machine.sh
 [ ! -f "$MACHINE_FILE" ] || source "$MACHINE_FILE"
 if [ -n "${MACHINE_SLOT_STORE:-}" ]; then slot_store=${WARP_COMPILER_STORE:-$MACHINE_SLOT_STORE}
 elif [ -d /workspace/warp-store ]; then slot_store=${WARP_COMPILER_STORE:-/workspace/warp-store}  # the box's, shared by its agents
-else slot_store=${WARP_COMPILER_STORE:-$HOME/.cache/warp/compilers}; fi
+else slot_store=${WARP_COMPILER_STORE:-$HOME/.cache/wax/compilers}; fi
 # the integrator's landing trees, warp's and wax's: their runs may take one more job slot, which no other run takes, so
 # a landing never starves (a tree whose name only starts the same, integrate2, is no landing tree), and run all their
 # tests at once
@@ -20,7 +20,7 @@ landing_run() {
 # how many tests one run starts at once: on the Mac a worker's tree runs one at a time, its heavy runs going to the
 # cloud (notes/agents/procedure.md); a landing tree, and any other machine, uses all cores but FREE_CORES
 test_runners() {
-	if [ "$(uname)" = Darwin ] && ! landing_run "$@"; then echo 1; else echo $(( $(getconf _NPROCESSORS_ONLN) - FREE_CORES )); fi
+	if [ "$(uname)" = Darwin ] && ! landing_run "$@"; then echo 1; else job_cores; fi
 }
 # the compilers built from wax's tree, shared by every tree on this Mac, each in a folder named by the hash of its
 # inputs (test/wax/compile.sh); its volume is the worktrees', so a tree copies from it by clones
@@ -79,6 +79,8 @@ placed() {
 # run.wax heap_mb, and peaks at 4.3 GB), or
 # <store>/job-slots/count when present (43 parallel test runs of ten workers drove the load to 106)
 FREE_CORES=2
+# the cores jobs may take: all but FREE_CORES, at least one; 0 where their number cannot be read
+job_cores() { local cores=$(getconf _NPROCESSORS_ONLN); echo $(( cores > FREE_CORES ? cores - FREE_CORES : cores > 0 )); }
 JOB_PEAK_MEMORY=$((4608 * 1024 * 1024))
 # the memory kept free: on the Mac, where people work beside the jobs, more than on a box that only runs jobs
 [ "$(uname)" = Darwin ] && RESERVED_GB=8 || RESERVED_GB=2
@@ -111,7 +113,7 @@ MEMORY_TO_STOP=$JOB_PEAK_MEMORY
 memory_below() { [ "$(memory_free_bytes)" -lt "$1" ]; }
 job_slots() {
 	cat "$slot_store/job-slots/count" 2>/dev/null && return
-	local by_cores=$(( $(getconf _NPROCESSORS_ONLN) - FREE_CORES )) by_memory=$(( ($(memory_bytes) - MEMORY_RESERVED) / JOB_PEAK_MEMORY ))
+	local by_cores=$(job_cores) by_memory=$(( ($(memory_bytes) - MEMORY_RESERVED) / JOB_PEAK_MEMORY ))
 	local slots=$(( by_cores < by_memory ? by_cores : by_memory ))
 	[ "$slots" -ge 1 ] || { echo "job_slots: $slots job slots (cores $by_cores, memory $by_memory): memory_bytes or getconf read nothing; write a count to $slot_store/job-slots/count" >&2; return 1; }
 	echo "$slots"

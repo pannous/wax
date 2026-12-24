@@ -5,8 +5,6 @@ on:
   workflow_dispatch:
 
 env:
-  # a runner's two cores hold one compile of wax at a time
-  JOB_SLOTS: 1
   # the archive of the built compiler, and the tests' outputs (test/wax/run.sh)
   BUILT: built.tar
   OUTPUTS: data/wax-tests
@@ -22,11 +20,8 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - &toolchain
-      name: the toolchain, the seed and the count of job slots
-      run: |
-        sudo -E bash scripts/cloud-toolchain.sh "$PWD"
-        source scripts/lib/platform.sh
-        mkdir -p "$slot_store/job-slots" && echo "$JOB_SLOTS" >"$slot_store/job-slots/count"
+      name: the toolchain and the seed
+      run: sudo -E bash scripts/cloud-toolchain.sh "$PWD"
     - name: the tree's compiler and native wax say hello
       run: . /etc/profile.d/wax-toolchain.sh && bash test/wax/test_hello.sh
     - run: tar -cf "$BUILT" "$OUTPUTS"

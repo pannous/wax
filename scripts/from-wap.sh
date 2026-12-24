@@ -126,6 +126,11 @@ named_anew() { perl -CS -Mutf8 -MFile::Find -e '
 			[qr{^INTEGRATION_TREES=\(.*\)$}m, q{INTEGRATION_TREES=(${MACHINE_LANDING_TREES[@]+"${MACHINE_LANDING_TREES[@]}"})}],
 			[q{for tree in "${INTEGRATION_TREES[@]}"}, q{for tree in ${INTEGRATION_TREES[@]+"${INTEGRATION_TREES[@]}"}}],
 			["WAP_STORE_VOLUME=/Volumes/Worktrees\n", "WAP_STORE_VOLUME=\${MACHINE_BUILD_VOLUME:-}\n"],
+			# Its own folder, and at least one job on a machine of two cores, as the runner of a private repository is
+			[q{$HOME/.cache/warp/compilers}, q{$HOME/.cache/wap/compilers}],
+			["else echo \$(( \$(getconf _NPROCESSORS_ONLN) - FREE_CORES )); fi", "else job_cores; fi"],
+			["FREE_CORES=2\n", qq{FREE_CORES=2\n# the cores jobs may take: all but FREE_CORES, at least one; 0 where their number cannot be read\njob_cores() { local cores=\$(getconf _NPROCESSORS_ONLN); echo \$(( cores > FREE_CORES ? cores - FREE_CORES : cores > 0 )); }\n}],
+			[q{local by_cores=$(( $(getconf _NPROCESSORS_ONLN) - FREE_CORES )) by_memory}, q{local by_cores=$(job_cores) by_memory}],
 			[q{[ "$(uname)" = Darwin ] || return 1}, q{[ "$(uname)" = Darwin ] && [ -n "$WAP_STORE_VOLUME" ] || return 1}],
 		],
 		"scripts/install.sh" => [
