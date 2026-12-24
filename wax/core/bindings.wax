@@ -132,6 +132,8 @@ parameters_marked(type: Node, earlier: list<Node>) as Node := {
 }
 # A parameter holds a type when its declared type is a universe.
 is_type_parameter(parameter: Node) as bool := declared_type(parameter) != ø and universe_written(declared_type(parameter)!) != ø
+# a parameter of a type's name takes a type when it is bare, `T`, or holds one, `T: Type`
+takes_type(parameter: Node) as bool := declared_type(parameter) == ø or is_type_parameter(parameter)
 # This returns the name a definition declares, `f` of `f(x) := …`.
 defined_name(form: Define) as Node := match form { Define(name, parameters, body) => declared_name(name) }
 /* whether a definition names a value, `zero: nat := 0`, written without parentheses: a program's own one shadows it, a

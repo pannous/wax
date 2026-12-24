@@ -332,7 +332,7 @@ sized(type: Node, row: (Node) -> Node) as Node? := match type {
 sized_of(item: Node, row: (Node) -> Node) as Node := sized(item, row) ?? row(item)
 /* an argument as a type's parameter takes it: a type parameter (bare, or `T: Type`) only a written type, a value
    parameter any value, which its condition reads as written in */
-argument_given(parameter: Node, argument: Node, name: text, scope: Scope) as Node := if declared_type(parameter) != ø and universe_written(declared_type(parameter)!) == ø or is_type_written(argument) or argument is symbol or returns_type(argument, scope) then argument else refused(argument, "${name}'s ${text(parameter_name(parameter))} is a type, and this is a value")
+argument_given(parameter: Node, argument: Node, name: text, scope: Scope) as Node := if not takes_type(parameter) or is_type_written(argument) or argument is symbol or returns_type(argument, scope) then argument else refused(argument, "${name}'s ${text(parameter_name(parameter))} is a type, and this is a value")
 returns_type(n: Node, scope: Scope) as bool := match n {
 	Call(called, arguments) => definitions_meant(text(called), scope).any(definition => definition.types)
 	List(items, Round, separator) => #items == 1 and returns_type(items#1, scope)

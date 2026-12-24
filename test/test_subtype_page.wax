@@ -107,3 +107,7 @@ class Parcel { weight: int }
 check("a class's text stands beside a variable text", [text, text(Parcel(3))], ["ab", "Parcel{weight: 3}"])
 text = "cd"
 check("a variable text beside a class changes like any other", doubled text, "cdcd")
+wrong(claim: bool) as bool := not claim
+three = 3
+N = 3
+check("a yes/no function before a value written with a sign or a word is a call", [odd three * 3, odd 2 * N, odd N, wrong not three, wrong three is not 4], [yes, no, yes, yes, no])

@@ -184,12 +184,18 @@ is_type_name(m: Matcher, n: Node) as bool := {
 	written = ungrouped(n)
 	parts = union_written(written)
 	if parts != ø { return parts!.all(part => is_type_name(m, part)) }
-	word = spelling_written((call_written(written) ?? [written])#1)
+	call = call_written(written) ?? [written]
+	word = spelling_written(call#1)
 	is_case = m.declarations.cases.contains(word)
 	declared = m.declarations.by_name.get(word) ?? []
-	types = declared.filter(signature => universe_level(signature.result) != ø)
-	if not is_name(written) { return (word is empty or not is_case) and (is_type_written(written) or types.any(type => type.parameters is not empty)) }
-	is_type_word(word) or is_letter_text(word) or (types is not empty or declared.any(signature => signature.kind == DefinitionKind.Record)) and not is_case
+	if not is_name(written) { return (word is empty or not is_case) and (is_type_written(written) or declared.any(signature => applies_type(m, signature, call.drop(1)))) }
+	is_type_word(word) or is_letter_text(word) or declared.any(signature => signature.kind == DefinitionKind.Record or universe_level(signature.result) != ø) and not is_case
+}
+/* A type declared with parameters is applied where each that takes a type is given one: `3 * int` is a type, `3 * 4`,
+   `not yes` and `3 * N`, whose letter may be a variable, are values. */
+applies_type(m: Matcher, signature: Signature, given: list<Node>) as bool := match fact_of(signature.definer, TYPE_NAMED) ?? Empty {
+	Fn(parameters, body) => #given == #items_of(parameters) and (1 to #given).all(at => not takes_type(items_of(parameters)#at) or is_type_name(m, given#at) and not is_letter_text(spelling_written(given#at)))
+	_ => no
 }
 /* A declaration hole asks for the declaration of a function, a test of one
    value with result bool, or none written where it takes no type (`greet(x) := …` does), or a class; the lookup returns ø when the code is no such name. */
