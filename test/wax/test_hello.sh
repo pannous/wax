@@ -21,6 +21,8 @@ check "a negative int" "$(ran negative '-3')" "-3"
 check "the value is the last statement's" "$(ran last 'print "a"
 7')" "a
 7"
+check "a list set as another item type is the last statement's value" "$(ran last_list 'xs: list<any> = [1, 2]
+ys: list<int> = xs')" "[1, 2]"
 # every kind of literal has its wasm value: a char, a text, ø, a float, then an int shown
 check "literals of every kind run" "$(ran kinds "'a'
 \"text\"
