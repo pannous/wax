@@ -14,6 +14,7 @@ use core.stage
 use types.questions
 use core.bindings
 use core.rules.patterns
+use core.rules.typed
 use core.type_notation
 use kernel.environment
 use kernel.forms
@@ -509,6 +510,22 @@ field_read(read: Node, field: Node, holder: Term, record: Node, s: TypingState, 
 	type = field_type_in(field, holder, record)
 	if type == ø or has_letters(type) or not letter_field(field, record) { return with_type_of(read, type) }
 	converted(with_type_of(read, ANY_TERM), type!, s, read, FIELD_HOLDS, f)
+}
+/* A chain directly left of `or`, `p.address.city.name or "none"`: a field of a missing link is ø, as is a map's missing
+   key; any other part is read as anywhere (sugar/conditions.wax) */
+LINKS := "links"
+LINK := "link_read"
+link_typed(n: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := match n {
+	Get(subject, key) => {
+		held = with_fact(link_typed(subject, s, f, ø), Fact.TypedHole, True)
+		type = value_type(held)
+		link = base_of_optional(type) ?? type
+		keyed = key is text and key_type(link) != ø and not own_word(key, s, takes_map)
+		record = record_named(s.records, link)
+		if link != type and (keyed or record != ø and field_named(record!, key) != ø) { return rule_rewritten(placed_like(Call(symbol(LINK), [held, key]), n), s, f, expected) ?? typed_form(refitted(Get(held, key), n), s, f, expected) }
+		if keyed then word_called(n, GETTER_WORD, [held, typed_form(key, s, f, TEXT_TERM)], ø, s, f) else typed_form(refitted(Get(held, key), n), s, f, expected)
+	}
+	_ => typed_form(n, s, f, expected)
 }
 /* A value's part by a text key, `x.f`: a field of x's record type, a hole of x's declared pattern, else a call of the
    function f that takes x alone, `f(x)`; a map's value by its key (core/analyze/data.wax); on an any or a union, the

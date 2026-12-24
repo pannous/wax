@@ -474,7 +474,7 @@ form_typed(n: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := ma
 	Define(name, parameters, body) => n
 	Set(place, value) => set_typed(n, place, value, s, f, expected)
 	Call(called, arguments) => call_typed(n, called, arguments, s, f, expected)
-	Prim(operation, arguments) => prim_typed(n, operation, arguments, s, f, expected)
+	Prim(operation, arguments) => if text(operation) == LINKS then link_typed(arguments#1, s, f, expected) else prim_typed(n, operation, arguments, s, f, expected)
 	While(condition, body) => {
 		given_anew(given_in(n, s), f)
 		if f.gamma != ø { s.gamma_at[loop_place(if f.typed_function == ø then PROGRAM_KEY else instance_key(f.typed_function!), n)] = f.gamma! }

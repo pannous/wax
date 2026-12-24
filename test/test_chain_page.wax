@@ -1,0 +1,20 @@
+use test.check
+class City { name: text; zip: int? = ø }
+class Address { city: City? = ø; street: text = "Main" }
+class Person { address: Address? = ø; name: text = "Ann"; tall: bool = no }
+full = Person(Address(City("Ulm", 0)))
+none = Person()
+half = Person(Address())
+check("a chain with every link there gives its value", full.address.city.name or "default", "Ulm")
+check("a missing first link gives the default", none.address.city.name or "default", "default")
+check("a missing second link gives the default", half.address.city.name or "default", "default")
+check("a field after one missing link gives the default", [none.address.street or "none", half.address.street or "none"], ["none", "Main"])
+check("a 0 at the chain's end is kept", full.address.city.zip or 7, 0)
+check("?? reads the chain too", none.address.city.name ?? "default", "default")
+check("a class's bool field keeps the logical or", [none.tall or yes, none.tall or no], [yes, no])
+m = {x: {b: {c: 1}}}
+check("a chain of map keys gives its value", m.x.b.c or 5, 1)
+check("a missing first key gives the default", m.y.b.c or 5, 5)
+check("a missing last key gives the default", m.x.b.d or 5, 5)
+data: any = {x: {b: {c: 1}}}
+check("keys of an any", [data.x.b.c or 5, data.y.b.c or 5], [1, 5])
