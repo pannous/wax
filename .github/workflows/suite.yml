@@ -8,6 +8,7 @@ env:
   # the archive of the built compiler, and the tests' outputs (test/wax/run.sh)
   BUILT: built.tar
   OUTPUTS: data/wax-tests
+  MORE_SWAP: 24G
   GH_TOKEN: ${{ github.token }}
 
 permissions:
@@ -45,6 +46,9 @@ jobs:
     - uses: actions/download-artifact@v4
       with:
         name: compiler
+    # a runner out of memory is lost with its results: a test that takes too much gets slow instead
+    - name: more swap
+      run: sudo fallocate -l "$MORE_SWAP" /mnt/swap && sudo chmod 600 /mnt/swap && sudo mkswap /mnt/swap && sudo swapon /mnt/swap && free -g
     - name: the part's tests
       run: |
         . /etc/profile.d/wax-toolchain.sh
