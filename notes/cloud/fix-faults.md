@@ -4,7 +4,7 @@ You fix real faults of wax, unattended, and never wait for input. What tests, wi
 
 THE PART: your prompt names a sorted file, `git show origin/cloud-results/reds-<part>:part.md`, and which of its `## FAULT:` groups are yours. The other classes (DROP, FORM, TEST, HOST) are not yours. The causes and line counts in it are estimates by a reader: check them.  
 
-TOOLS: `bash scripts/cloud-toolchain.sh "$PWD"`, then start each Bash call with `. /etc/profile.d/wax-toolchain.sh &&`. Run tests detached and read them with a bounded loop: no Bash call may last over 9 minutes. The wiki is its own repository, for reading: https://github.com/pannous/wax.wiki.git.  
+TOOLS: `bash scripts/cloud-toolchain.sh "$PWD"`, then start each Bash call with `. /etc/profile.d/wax-toolchain.sh &&`. Run tests detached and read them with a bounded loop: no Bash call may last over 9 minutes. The wiki is the folder wiki/.  
 
 ORDER: first what accepts something false or gives a wrong value without a word, then crashes, then refusals; within these, what frees the most checks for the fewest lines.  
 

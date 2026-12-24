@@ -57,14 +57,12 @@ Beside a map, as an if's other arm or after `??`, it is of that map's type: `m.g
 
 The map [[functor]] of other programing languages is not necessary because it is a first class citizen:  
 
-All functions are automatically [[broadcasting]] on [[list]]s and [[pair]] values:  
+All functions are automatically [[broadcasting]] on [[list]]s:  
 
 ```text
 # backticks are text with ${…} interpolation, not shell commands: run() runs one
 square number=number*number
 square [1 2 3] == [1 4 9]
-
-square [a:1 b:2 c:3] == [a:1 b:4 c:9]
 
 delete file := run `rm $file.name`
 delete all files in ls /   # 🧐

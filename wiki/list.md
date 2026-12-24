@@ -178,7 +178,7 @@ xs = [1 2]
 
 `a = []` and `b = {}` start empty, and Python's list and dict words work as aliases: `xs.pop(i)`, `xs.clear()`,  
 `xs.extend(ys)`, `reversed(xs)`, `tuple(xs)`, `m.pop(k)`, `m.update(n)`, `m.setdefault(k, d)`,  
-`m.items()`, `dict.fromkeys(ks, v)` <!-- not yet, waiting for a pair type -->. `xs.index(x)` counts from 0 as in Python; wax's own `xs.index_of(x)` is the position, from 1.  
+`m.items()`, `dict.fromkeys(ks, v)` after `use python` <!-- not yet, waiting for a pair type -->. `xs.index(x)` counts from 0 as in Python; wax's own `xs.index_of(x)` is the position, from 1.  
 
 # Typed lists  
 Lists of objects are denoted by semantic plural 's'.  

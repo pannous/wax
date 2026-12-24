@@ -165,7 +165,7 @@ case_bound(name: Node, enum: Term, s: TypingState) as Node := with_binding(in_en
    as a shape (wiki/Footguns.md "Tiny surprises"); ø where the value is of no enum or no case is named so */
 kind_named(word: Node, type: Term?, s: TypingState) as Term? := {
 	enum = record_named(s.records, base_or_self(type)) ?? return ø
-	named = cases_of(enum).filter(case => lower(text(case_name(case))) == text(word))
+	named = cases_of(enum).filter(case => ascii_lower(text(case_name(case))) == text(word))
 	if named is empty then ø else case_term_of(text(case_name(named#1)), enum)
 }
 /* Code tests whether a value belongs to a narrowing: `match x { List(_, _, _) => yes; _ => no }` for a shape,

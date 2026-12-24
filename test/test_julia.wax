@@ -1,0 +1,9 @@
+# Julia's short function (lib/extra/julia.wax)
+use test.check
+use julia
+
+square_assigned(n)=n*n
+check("a definition written with = after a head", square_assigned(3), 9)
+xs = [1, 2]
+xs#1 = 5
+check("an assignment stays one", xs, [5, 2])

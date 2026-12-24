@@ -25,9 +25,6 @@ emit alarm{level:3}
 check("level", level, 3)
 ex = 5
 check("if ex < 3 {'a'} elif ex < 6 {'b'} else {'c'}", if ex < 3 {'a'} elif ex < 6 {'b'} else {'c'}, "b")
-dx = 0
-while dx < 2 do dx += 1 end
-check("dx", dx, 2)
 sx = 2
 check("switch sx { 1: 'one' 2: 'two' default: 'many' }", switch sx { 1: 'one' 2: 'two' default: 'many' }, "two")
 mx = 7
@@ -62,11 +59,9 @@ check("0.1 + 0.2 circa 0.3", 0.1 + 0.2 circa 0.3, yes)
 held_code = data 6*7
 check("interpret held_code", interpret held_code, 42)
 check("3 is an int", 3 is an int, yes)
+check("an article after is, before a type, says nothing: \"a\" is a number", "a" is a number, no)
 neg = error "neg"
 check("if neg failed then 1 else 2", if neg failed then 1 else 2, 1)
-xs = [1, 2]
-add 3 to xs
-check("xs", xs, [1, 2, 3])
 added(a, b) := a + b
 check("added(all [1, 2], 10)", added(all [1, 2], 10), [11, 12])
 gf(x):=x*2
@@ -87,7 +82,6 @@ x2 = 2
 check("var x = 1; x = 2; x", x2, 2)
 # wiki/keyword.md test and expect: soft checks every run counts and goes on from, its summary at the run's end
 test 1 + 1 == 2
-expect 30 10+20
 # wiki/keyword.md it: a handler's event is its it, event the same with a note
 alarm_level = 0
 on alarm { alarm_level = it.level }

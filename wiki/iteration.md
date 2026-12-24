@@ -1,10 +1,8 @@
-Iteration is often implicit since all functions are automatically [[broadcast]]ed on [[list]]s and pair values:  
+Iteration is often implicit since all functions are automatically [[broadcast]]ed on [[list]]s:  
 
 ```wasp
 to square number := number * number
 square [1 2 3] == [1 4 9]
-
-square [a:1 b:2 c:3] == [a:1 b:4 c:9]
 ```
 
 The [[all]] keyword takes a [[block]] on the left or right making it a [[functor]] similar to [[map]]:  
@@ -45,19 +43,9 @@ nums=[1,2,3,4]
 print nums that are even
 ```
 
-The keywords, functions or functors `each` `any`  and `all` are reserved. On lists, `each` / `all` as `for`-like forms run<!-- today; English set filters do not yet -->:  
+The keywords, functions or functors `each` `any`  and `all` are reserved.  
 
-```wasp
-each [1,2,3]: print it
-all [1,2,3]: print it
-```
-
-<!-- not yet: `all numbers > 2` as a filtered iteration (card all-filter-iteration) -->  
-```text
-all numbers > 2: print it
-```
-
-The last example may seem difficult, but it is just the `>` operator acting on the whole set via [[broadcasting]]  
+After `use spoken`, `each xs: …` and `all xs: …` are loops, and `all numbers > 2: print it` walks the numbers above 2.  
 
 [[Question]] when and why would `for` `for each` `for any` and `for all` ever differ?  
 

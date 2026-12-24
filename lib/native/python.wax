@@ -291,3 +291,13 @@ call(of: PythonObject): any := {
 }
 call(of: PythonObject, one: any): any := python_call(of, "__call__", [one])
 call(of: PythonObject, one: any, two: any): any := python_call(of, "__call__", [one, two])
+
+# Python's word for a map: `dict.fromkeys(["a", "b"], 0)` is {a: 0, b: 0}
+enum PythonType { dict }
+fromkeys(type: PythonType, keys: list<K>, value: V): map<K, V> := {
+	made: map<K, V> = {}
+	for key in keys { made[key] = value }
+	made
+}
+# only `use python` brings these in, so a program's free `dict` stays refused
+USED_ONLY := ["dict", "fromkeys", "PythonType"]

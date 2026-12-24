@@ -37,6 +37,15 @@ WRITE_FAILED_MESSAGE := "a write failed or took nothing: the program stops\n"
    110xxxxx, four of 1110xxxx, three of 11110xxx; each continuation byte keeps six */
 LEAD_BITS := [128, 32, 16, 8]
 CONTINUATION_BITS := 64
+# the codes two and three continuation bytes hold
+TWO_CONTINUATIONS := 4096
+THREE_CONTINUATIONS := 262144
+# the first codes that take three and four bytes, and the lead bytes' marks: 110, 1110, 11110
+THREE_BYTES_FROM := 2048
+FOUR_BYTES_FROM := 65536
+TWO_BYTES_MARK := 192
+THREE_BYTES_MARK := 224
+FOUR_BYTES_MARK := 240
 /* the code points that join the character before them into one grapheme (UAX #29 abridged): combining marks of the
    common scripts (Latin, Cyrillic, Hebrew, Arabic, Devanagari, the general blocks), the joiners, variation selectors,
    skin tones and tags, each range its first and last code point */
@@ -120,20 +129,14 @@ bytes_text(bytes: list<int>) as text := {
 	for at in (0) .. #bytes { set_text_byte(t, at, bytes[at]) }
 	t
 }
-/* a code's UTF-8 bytes: the fewest that hold it, from `count` bytes up, scale the part of the code below the lead byte's
-   bits; the lead byte marked by its count, then the continuation bytes */
-encoded(code: int, count: int, scale: int) as text := {
-	leads = LEAD_BITS
-	lead = leads#count
-	fits = code < lead * scale or count == #leads
-	if fits then byte_text(256 - 2 * lead + code ÷ scale) + continuation_bytes(code, scale ÷ CONTINUATION_BITS)
-	else encoded(code, count + 1, scale * CONTINUATION_BITS)
+/* a code's UTF-8 bytes: the lead byte marked by how many bytes there are, then a continuation byte for each six bits */
+encoded(code: int) as text := {
+	if code < CONTINUATION_FROM then byte_text(code)
+	else if code < THREE_BYTES_FROM then byte_text(TWO_BYTES_MARK + code ÷ CONTINUATION_BITS) + continuation_byte(code)
+	else if code < FOUR_BYTES_FROM then byte_text(THREE_BYTES_MARK + code ÷ TWO_CONTINUATIONS) + continuation_byte(code ÷ CONTINUATION_BITS) + continuation_byte(code)
+	else byte_text(FOUR_BYTES_MARK + code ÷ THREE_CONTINUATIONS) + continuation_byte(code ÷ TWO_CONTINUATIONS) + continuation_byte(code ÷ CONTINUATION_BITS) + continuation_byte(code)
 }
-# the continuation bytes of a code from the one holding `scale`'s six bits down to the last
-continuation_bytes(code: int, scale: int) as text := {
-	if scale == 0 then ""
-	else byte_text(CONTINUATION_FROM + code ÷ scale rem CONTINUATION_BITS) + continuation_bytes(code, scale ÷ CONTINUATION_BITS)
-}
+continuation_byte(code: int) as text := byte_text(CONTINUATION_FROM + code rem CONTINUATION_BITS)
 
 is_continuation_byte(b: int) as bool := b >= CONTINUATION_FROM and b < CONTINUATION_UNTIL
 # the byte offset after the character at offset `at`

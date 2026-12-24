@@ -5,7 +5,7 @@
 use test.check
 use test.wax.scripted
 
-check("an untyped function's type is found from its call", elaborated("square_call", "square(x) := x*x\ntype of square(3)"), "nat")
-check("an untyped function called with two kinds is one version per kind", elaborated("twice_kinds", "twice(x) := x + x\ntype of twice(2)\ntype of twice(\"a\")"), "nat\ntext")
+check("an untyped function's type is found from its call", elaborated("square_call", "square(x) := x*x\ntype of square(3)"), "int")
+check("an untyped function called with two kinds is one version per kind", elaborated("twice_kinds", "twice(x) := x + x\ntype of twice(2)\ntype of twice(\"a\")"), "int\ntext")
 check("a law's for line is its parameter", verified("for_doubled", "law doubled:\n  for n: nat\n  n + n == 2 * n"), "doubled: Proved")
 check("a whole number is an integer where one is wanted", elaborated("int_plus", "k(x: int): int := x + 1\ntype of k"), "int -> int")

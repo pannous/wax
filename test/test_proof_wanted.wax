@@ -59,15 +59,6 @@ check("a joined condition the run can compute is checked when the program runs",
 class Spot { x: int; y: int }
 law spot_x: Spot{x: 1, y: 2}.x == 1 := refl
 check("axioms of a law over a class", axioms of spot_x, [])
-law zero_added: ∀ nat: it + 0 == it
-check("a for over a type without a name binds it", axioms of zero_added, [])
-type Z5 = 0 ... 4
-law one_neutral: ∀ Z5: it * 1 == it := refl
-check("a law over a finite type whose proof is refl is proved by running it", axioms of one_neutral, [])
-check("a statement over a finite type runs", ∀ Z5: it * 1 == it, yes)
-class Pair5 { a: Z5; b: Z5 }
-law swapped_sum: ∀ Pair5: it.a + it.b == it.b + it.a
-check("a law over a class of finite fields is proved without a written proof", axioms of swapped_sum, [])
 # a case's shape holds its enum's values of that case, a condition only the run decides and never an axiom: a law over it rests on nothing
 enum Figure { Circle(radius: int), Square(side: int) }
 sides(c: Circle): int := 0

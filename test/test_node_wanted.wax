@@ -2,7 +2,7 @@
 use test.check
 
 pair = data (x: 3)
-check("a quoted pair's parts: key, value, operator and name", [pair.key, pair.value, pair.op, pair.name], data [x 3 ":" "x"])
+check("a quoted pair's parts: key, value, operator and name", "${[pair.key, pair.value, pair.op, pair.name]}", "[x, 3, \":\", \"x\"]")
 call = data f(1, 2)
 check("a quoted call keeps its bracket", call.bracket, "(")
 commas = data [a, b]

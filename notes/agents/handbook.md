@@ -121,8 +121,7 @@ differ and holds every rule; this file holds only the procedures behind them.
   worker drops `planned` when the feature lands. scripts/llm/docs_check.py runs every warp fence except those marked  
   `compiles` or `planned`. A doc example failing only on a renamed or reserved word (`double`, `fun`) is a doc fix:  
   rename it. Docs and code that disagree on meaning go to wax-interviewer.  
-- Wiki (`wiki/` in the main checkout, its own repo pannous/warp.wiki, branch master only: `git push origin  
-  HEAD:master`): commit only your pages by name, never `-a`; a refused pull is someone else's work. Write a branch's  
+- Wiki (`wiki/`, in the tree like all else): commit only your pages by name, never `-a`; a refused pull is someone else's work. Write a branch's  
   doc changes only with its landing.  
 - Forward crunch: tests failing in your own area don't hold a handoff back: the Integrator's background tiers card  
   them and you fix forward. More than ~20 failing tests of yours: fix those before new work.  

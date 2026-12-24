@@ -19,9 +19,6 @@ check("a type word as key tests and names the value", "${describe(3)} ${describe
 mixed(v: any) := match v { 0 or text => "zero or text"; _ => "other" }
 check("types mix with values in a case", mixed("s"), "zero or text")
 check("a comparison after a switch compares its value", switch 3 {1: "one"; 3: "three"} == "three", yes)
-i = 0
-check("a while loop's value is its last body value", while i < 3 { i = i + 1 }, 3)
-
 check("Kotlin's when is a match", when 1 { 1 -> "one"; else -> "many" }, "one")
 class Disc { r: int }
 spin(v: Disc or int) := match v { Disc => "disc"; _ => "other" }

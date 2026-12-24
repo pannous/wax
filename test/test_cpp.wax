@@ -1,0 +1,13 @@
+# C++'s spellings (lib/extra/cpp.wax)
+use test.check
+use cpp
+
+class Plain { name: text }
+check("new before a class call builds what the call builds", (new Plain("joe")).name, "joe")
+x: unsigned int = 3
+check("unsigned int is C's uint32", x + 1, 4)
+y: long long = 3
+check("long long is C's int64", y + 1, 4)
+check("0.1f + 0.2 ≈ 0.30000000000000004", 0.1f + 0.2 ≈ 0.30000000000000004, yes)
+f(n) := n + 1
+check("a function named f is called beside the suffix", f(2), 3)

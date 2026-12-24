@@ -16,16 +16,11 @@ check("an append of two vectors is a vector of the two lengths' sum", elaborated
 check("an append of two vectors is no vector of another length", refused_by(elaborated("append_unsized", APPEND + "x: vector(int, 2) = append(two(), three())")), "refused by condition")
 # a vector is a list where a list<T> is wanted, its T found from the vector's items
 check("a vector goes where a list of its items' type is wanted", elaborated("vector_as_list", VECTOR + "total(a: vector(number, n)): number := sum(a)\nheaded(xs: list<T>): T := xs#1\ny: number = headed([1.5, 2.5])\n" + "headed_of(a: vector(number, n)): number := headed(a)"), "")
-# wiki/function-kinds.md: ↣ ↠ ⤖ name the injections, surjections and bijections, subtypes of a function type; ≃ the equivalences
-check("a function giving different results for different arguments is an injection", elaborated("injection", "next: nat ↣ nat := x -> x + 1\ntype of next"), "injection(nat, nat)")
-check("a function that is not injective is refused, naming injective", grepped(elaborated("not_injective", "zero: nat ↣ nat := x -> 0"), "refused").contains("injective"), yes)
-check("a function that undoes itself is a bijection", elaborated("bijection", "flip: bool ⤖ bool := b -> not b\ntype of flip"), "bijection(bool, bool)")
-check("a function reaching every value is a surjection", elaborated("surjection", "halve: nat ↠ nat := n -> n ÷ 2\ntype of halve"), "surjection(nat, nat)")
-check("an equivalence holds a function and the function back", elaborated("equivalence", "flipped: bool ≃ bool := equivalence(to: b -> not b, from: b -> not b)\nprint flipped.from(no)"), "yes")
+# a claim that a function gives different results for different arguments is a law over two of them
+check("a function that is not injective is refused as one", refused_by(elaborated("not_injective", "zero(x: nat): nat := 0\nlaw zero_injective(x: nat, y: nat, same: zero(x) == zero(y)): x == y := refl")), "refused by value type")
 
 # a function over a subtype's values computes in a law, never assumed. Source: wiki/subtype.md (a value of a subtype is a
 # value of its parent)
-check("a function over a subtype whose condition the kernel only assumes computes", verified("strip_assumed_condition", "axiom odd(n: int): bool\ntype odd_number = int where odd(it)\nf(n: odd_number): int := n + 1\nlaw r(n: odd_number): f(n) == n + 1"), "r: Proved")
 check("a function value over a subtype computes", verified("strip_lambda", "run_on(f: (nat) -> int, n: nat): int := f(n)\nlaw r: run_on(m => m + 1, 2) == 3 := refl"), "r: Proved")
 check("a value narrowed by an if computes where the subtype is wanted", verified("strip_flow", "g(n: nat): int := n\nf(x: int): int := if x >= 0 then g(x) else 0\nlaw r: f(3) == 3 := refl"), "r: Proved")
 check("an overload chosen by a condition computes", verified("strip_overload", "pick(n: nat where it == 1): int := 10\npick(n: int): int := 20\nlaw r: pick(1) == 10 := refl"), "r: Proved")

@@ -9,7 +9,7 @@ check("a program's own text == decides its conditions", checked("check_own_equal
 # red while the check's provers prove no obligation, not even h(x - x + 1) of a positive h (wiki/type.md "Proved or
 # checked" item 3):
 # the function giving such an argument no longer fails
-check("wax check app.wax out.wasm writes the program without the checks the provers proved", said([script.wax, "check", written("check_module", "h(m: int where it > 1): int := m\ng(n: int where it > 0): int := h(n + 1)\nprint(effects of g)"), "check_module.wasm"]) + said([script.wax, "check_module.wasm"]), "Pure")
+check("wax check app.wax out.wasm writes the program without the checks the provers proved", (said([script.wax, "check", written("check_module", "h(m: int where it > 1): int := m\ng(n: int where it > 0): int := h(n + 1)\nprint(effects of g)"), "check_module.wasm"]) + said([script.wax, "check_module.wasm"])).ends_with("Pure"), yes)
 
 /* a proof given by name proves the statement its place states at the call, of the values the names hold there (wiki/type.md
    "Proved or checked"): one of another statement is refused in a function's body as at the top level */

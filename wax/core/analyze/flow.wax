@@ -160,10 +160,8 @@ held_name(part: Node, s: TypingState) as Node := {
 
 /* A loop's body reads what its condition finds, `while n != ø` n's value, and is typed from the bindings before the loop: a name given its own binding of the same type gives
    its value to the binding before the loop at the end, so the next round reads it; a name given another type or a
-   break or continue after such a binding, is refused. What tests found of a place the body gives a value ends before
-   the first round, as every later one starts after it. */
+   break or continue after such a binding, is refused. */
 looped(body: Node, known: list<Finding>, s: TypingState, f: TypeFrame) as Node := {
-	for part in nodes_in(body) { match part { Set(place, value) => forgotten(path_key(place) ?? "", f); _ => ø } }
 	entry = f.bound
 	outer = f.loop_entry
 	f.loop_entry = entry
@@ -184,6 +182,9 @@ looped(body: Node, known: list<Finding>, s: TypingState, f: TypeFrame) as Node :
 	}
 	typed
 }
+/* What is known of a place a loop gives a value ends before its condition is read, as every later round starts after
+   the value given */
+loop_entered(loop: Node, f: TypeFrame) := for part in nodes_in(loop) { match part { Set(place, value) => forgotten(path_key(place) ?? "", f); _ => ø } }
 # This path creates a binding that its starting bindings do not hold.
 rebound_since(bound: Bound, entry: list<Bound>) as bool := place_key(definer_in(bound.name, entry)) != place_key(bound.definer)
 # A break or continue leaves the round with the bindings the loop began it with.

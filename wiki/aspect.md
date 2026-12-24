@@ -7,7 +7,7 @@ written on whatever can be watched:
 ```wax
 on change p.age { print "now {it}" }            # a field: get, set, change
 on add team.players { it.team = team }          # a list: add, remove
-before save(row) { check row }                  # a function: before, after, around
+before save(row) { check row }                  # a function: before, after
 on key Key.escape { quit }                      # the system: keys, frames, timers, files
 ```
 

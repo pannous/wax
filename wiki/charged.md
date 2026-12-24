@@ -78,7 +78,7 @@ z              // 16: a getter reads the current y
 ```
 
 Not getters: `f := {…}` (a block), `f := x => …` and `f := it*2` (functions), and a name applied to arguments later  
-(`sum := fold +; sum [1 2 3]`, a function value).  
+(after `use haskell`, `total := fold +; total [1 2 3]`, a function value).  
 
 A function value on the right of `:=` is bound as that function, as with `=`: `double := x => x*2` gives  
 `double(3)` 6, and `rootSum := sum | sqrt` (a composition, `|` or `&`) gives `rootSum [1 3 5]` 3. The bare name of a  

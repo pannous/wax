@@ -40,7 +40,7 @@ instance_typed(n: Node, head: Node, items: list, separator: Separator, s: Typing
    in order (wiki/data.md) */
 tag_typed(n: Node, head: Node, items: list, s: TypingState, f: TypeFrame) as Node := {
 	if not head is symbol { refused(head, "no class has this name") }
-	if LETTERS.contains(text(head)#1) { refused(head, "no class ${head}; data with a free name is written small: ${lower(text(head))}{…}${near_said(head, s.records.items.map(record_name))}") }
+	if LETTERS.contains(text(head)#1) { refused(head, "no class ${head}; data with a free name is written small: ${ascii_lower(text(head))}{…}${near_said(head, s.records.items.map(record_name))}") }
 	parts = [placed_like(Text(text(head)), head), List(items.filter(is_named), Curly, Comma), List(items.filter(item => not is_named(item)), Square, Comma)]
 	typed_form(named_call(TAG_WORD, definitions_named(TAG_WORD, s), parts.map(part => placed_like(part, n)), n, s), s, f, ø)
 }
@@ -129,14 +129,14 @@ spread_typed(n: Node, items: list, separator: Separator, s: TypingState, f: Type
 	typed = parts.map(part => typed_form(part, s, f, expected))
 	typed[1 ..].fold(typed#1, (joined, part) => word_called(n, PLUS, [joined, part], ø, s, f))
 }
-/* Typed values share the wanted type when each fits it, or the first of their types that each fits. A char reads
+/* Typed values share the wanted type when each fits it, or the first of their types that each fits untested. A char reads
    as its text beside texts, `["ab", "c"]` a list<text>. A settled type is tried before one holding an unknown, so
    `[[1], []]` is a list<list<int>> and settles the empty list's item type. */
 common_type(values: list, wanted: Term?, s: TypingState) as Term? := {
 	if wanted != ø and all_fit(values, wanted, s) { return wanted }
 	types = values.map(value_type).compact()
 	for type in types.filter(type => not has_unknowns(type, s.el)) + types.filter(type => has_unknowns(type, s.el)) {
-		if all_fit(values, type, s) { return type }
+		if all_fit(values, type, s) and not types.any(other => items_tested(other, type, s)) { return type }
 	}
 	if types is empty { return ø }
 	# joined_type gives ø only when a type is missing, and none of these types is missing.

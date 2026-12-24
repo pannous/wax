@@ -13,8 +13,6 @@ check("a declared scalar parameter broadcasts over a list", doubled([1.0, 2.0]),
 quoted(x: int) := "int"
 quoted(x: text) := "text"
 check("a name with several definitions used as a value is its overload set", [1, 2].map(quoted), ["int", "int"])
-square_assigned(n)=n*n
-check("a definition written with = after a head", square_assigned(3), 9)
 to square_to x := x*x
 to add_to a b := a + b
 check("after to a definition head needs no parentheses", [square_to 3, add_to 1 2], [9, 3])

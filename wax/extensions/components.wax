@@ -32,7 +32,7 @@ component_kept(component: Clause, program: Node) as list<Node> := {
 	kept = items_of(component.body).flat_map(item => operands(item, Op.Assign).take(1)).flat_map(places_in).filter(place => text(place) in changed)
 	body = rebuilt(component.body, item => variable_kept(item, prefix, kept))
 	made = replaced(component.statement, component.body, body)
-	plural = text(component.name).lower() + PLURAL_ENDING
+	plural = text(component.name).ascii_lower() + PLURAL_ENDING
 	if kept is empty or not plural in names_used(program) or top_level_statements(program).flat_map(places_written).any(place => text(place) == plural) { return [made] }
 	state = symbol(text(component.name) + STATE_ENDING)
 	written_as = (word: text, parts: list<Node>) => placed_like(phrase_list([symbol(word)] + parts), component.statement)

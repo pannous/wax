@@ -3,7 +3,6 @@
    line and column they were written at. Go to definition and hover find a name's definition in the open file, then in
    the files of its folder, then in the modules it `use`s, where the compiler finds them. */
 use file
-use json
 use os
 use path
 use url
@@ -198,12 +197,23 @@ symbol_name(n: Node) as text := match unwrapped(n) {
 	Symbol(name) => name
 	_ => ""
 }
+# the word that heads an operator's application, `a := 1` parsed as `(Call := a 1)`
+APPLIED := "Call"
 /* the nodes from a definition down to its name; a head before a block defines it, `def f(x) {…}`, a call before
    anything else does not, `print twice(3)` */
 defined_path(statement: Node) as list<Node> := match unwrapped(statement) {
-	Key(left, op, right) => if DEFINING_OPERATORS.contains(op) then named_path(head_path(left), right) else []
-	List(items, bracket, separator) => if #items == 2 and is_block(items[1]) then named_path(head_path(items[0]), items[1]) else []
+	List(items, bracket, separator) => {
+		if #items == 4 and symbol_name(items[0]) == APPLIED then (if DEFINING_OPERATORS.any(op => op as text == symbol_name(items[1])) then defining_path(items[2]) else [])
+		else if #items > 1 and is_block(items.last) and (#items == 2 or DEFINING_WORDS.contains(symbol_name(items[0]))) then named_path(head_path(items[0]), items[1])
+		else []
+	}
+	Key(left, Op.Colon, type) => head_path(left)
 	_ => []
+}
+# the left side of a definition, `square(x)`, `n: int`, or a defining word's before its name, `global g`
+defining_path(left: Node) as list<Node> := match unwrapped(left) {
+	List(items, bracket, separator) => named_path(head_path(left), items.last)
+	_ => head_path(left)
 }
 is_block(n: Node) as bool := match unwrapped(n) {
 	List(items, Bracket.Curly, separator) => yes

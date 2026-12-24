@@ -19,8 +19,10 @@ Any: samples/sound_features
 Chrome: samples/gpu_f16
 # a frame of 1920×1080 raymarched takes the runner's software GPU longer than 10 s; at 320×180 it paints
 Chrome: samples/gpu_visualizer_warp
-# a million trees, their meshes picked by compute passes, take the runner's software GPU longer than 10 s (not tried on a real GPU)
+# a million trees, their meshes picked by compute passes, take the runner's software GPU longer than 10 s and nearly 1 GB
+# more of the browser's memory, which can pass the tour's 3 GB first (not tried on a real GPU)
 Chrome: samples/ez_forest
+Firefox: samples/ez_forest
 # the runner's Safari has no GPU adapter: they compile and say so
 Safari: samples/shader_trails
 Safari: samples/webgpu

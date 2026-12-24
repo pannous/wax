@@ -181,10 +181,10 @@ call_typed(n: Node, called: Node, arguments: list, s: TypingState, f: TypeFrame,
 	if by_count is empty and candidates.any(definition => takes_count(definition, 0, s)) {
 		return value_call_typed(n, called, arguments, s, f, expected)
 	}
-	hints = if #by_count == 1 then by_count#1.parameters.map(type => if has_letters(type) then ø else type) else (1 to #placed).map(at => result_wanted(placed#at, at, by_count, s))
+	hints = (1 to #placed).map(at => if #by_count == 1 and not has_letters(parameter_type_at(by_count#1, at)) then parameter_type_at(by_count#1, at) else result_wanted(placed#at, at, by_count, s))
 	given: list<Node> = []
 	for at in 1 to #placed {
-		given.add(empty_given(typed_form(placed#at, s, f, (if #by_count == 1 then held_at(by_count#1, at, given, s, f) else ø) ?? hints#at ?? shared_hint(by_count, at, given, s))))
+		given.add(empty_given(typed_form(placed#at, s, f, (if #by_count == 1 then held_at(by_count#1, at, given, s, f) else ø) ?? hints#at ?? shared_hint(by_count, at, given, s) ?? functions_beside(placed#at, at, by_count, given))))
 	}
 	/* an argument that never finishes ends the call there, the code after it never runs: `pick(a, return 7)` is
 	   `{ a; return 7 }` */
@@ -353,8 +353,8 @@ settled_directly(call: Node, lone: Signature, called: Node, given: list, taken: 
 }
 # whether a value is of a record its class reads through `get(of: Signal)`, a generic one too, `get(of: Kept<T>)`
 got_from(argument: Node, s: TypingState) as bool := methods_named(GETTER_WORD, record_named(s.records, value_type(argument)), s).any(method => #method.parameters == 1) or cases_listed(argument, s) is not empty
-# an enum's cases in their written order, the list the enum's name is where no word takes a type, `#Op` (wiki/enum.md)
-cases_listed(argument: Node, s: TypingState) as list<Node> := cases_of(record_named(s.records, fact_type(fact_of(argument, DENOTES))) ?? return []).map(case => case_bound(case_name(case), fact_type(fact_of(argument, DENOTES))!, s))
+# an enum's cases in their written order, bool's no and yes, the list the enum's name is where no word takes a type, `#Op` (wiki/enum.md)
+cases_listed(argument: Node, s: TypingState) as list<Node> := if fact_type(fact_of(argument, DENOTES)) == BOOL_TERM then [False, True] else cases_of(record_named(s.records, fact_type(fact_of(argument, DENOTES))) ?? return []).map(case => case_bound(case_name(case), fact_type(fact_of(argument, DENOTES))!, s))
 # a word's functions whose first parameter is of the record
 methods_named(word: text, record: Node?, s: TypingState) as list<Signature> := if record == ø then [] else definitions_named(word, s).filter(definition => definition.parameters is not empty and record_named(s.records, definition.parameters#1 ?? ANY_TERM) == record)
 /* whether a field of the value's class is read or written through its word, `get(of: Row, name: text)` or
@@ -417,6 +417,8 @@ shared_hint(definitions: list<Signature>, at: int, given: list<Node>, s: TypingS
 	earlier = (1 to #given).find(place => shares_place(definitions.filter(definition => takes_as_given(definition, place, value_type(given#place), s)), at, place)) ?? return ø
 	value_type(given#earlier)
 }
+# a list written beside a list of a function type is one where a definition takes two alike: `steps + [square]` (wiki/list.md)
+functions_beside(argument: Node, at: int, definitions: list<Signature>, given: list<Node>) as Term? := if list_pattern_items(argument) == ø then ø else value_type(given#((1 to #given).find(place => function_parts(item_type(value_type(given#place))) != ø and shares_place(definitions.filter(each => item_type(parameter_type_at(each, at)) != ø), at, place)) ?? return ø))
 shares_place(definitions: list<Signature>, at: int, place: int) as bool := definitions and definitions.all(definition => parameter_type_at(definition, at) == parameter_type_at(definition, place))
 takes_as_given(definition: Signature, place: int, type: Term?, s: TypingState) as bool := {
 	wanted = parameter_type_at(definition, place) ?? return no
@@ -758,14 +760,15 @@ preferred(definitions: list<Signature>, test: (Signature) -> bool) as list<Signa
 passed_types(given: list) as list<Term> := given.map(argument => value_of(argument, "to pass"))
 candidates_of(called: Node, scopes: list, s: TypingState) as list<Signature> := owned(scopes.flat_map(scope => scope).map(definition => reached(definition, s)), called, s)
 /* a word called through a type takes only the definitions (shaped, so their parameter types read alike) with a
-   parameter or result of exactly that type; where none has one, the type is the call's first argument, `print(Long)` */
+   parameter or result of exactly that type; where none has one, or the first parameter takes a type, the type is the
+   call's first argument, `print(Long)` */
 owned(definitions: list<Signature>, called: Node, s: TypingState) as list<Signature> := {
 	kept = owners(definitions, called, s)
 	if kept is empty then definitions else kept
 }
 owners(definitions: list<Signature>, called: Node, s: TypingState) as list<Signature> := {
 	owner = text_of(fact_of(called, OWNER)) ?? return []
-	definitions.map(definition => reached(definition, s)).filter(definition => (definition.parameters + [definition.result]).any(type => type_text(type) == owner))
+	definitions.map(definition => reached(definition, s)).filter(definition => (definition.parameters + [definition.result]).any(type => type_text(type) == owner) and not definition.parameters.take(1).any(type => universe_level(type) != ø))
 }
 # the types the arguments are where they are types, `int` of `identity(int, 3)`; ø for other values
 denoted_types(given: list) as list<Term?> := given.map(argument => fact_type(fact_of(argument, DENOTES)))

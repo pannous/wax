@@ -31,6 +31,9 @@ MODULE_TEMPLATE := "/wax-XXXXXX.wasm"
 # the module starting those a build links (linking.wax modules_starting), in WebAssembly's text
 STARTING_TEMPLATE := "/wax-starting-XXXXXX.wat"
 STARTING_SUFFIX := ".wat"
+# the exports a build's trim keeps (linking.wax exports_kept)
+KEPT_TEMPLATE := "/wax-kept-XXXXXX.json"
+KEPT_SUFFIX := ".json"
 # `wax test [<area>…]`: wax's tests of the tree the current folder is in, test/wax/run.sh, all of them or those of each area
 TESTS_SCRIPT := "test/wax/run.sh"
 # the option that tells a program its own file, which storage keeps its values beside (lib/storage.wax)
@@ -385,6 +388,7 @@ lines_of(t: text) as list<text> := t.split("\n").filter(line => not line is empt
 # `wax format app.wax samples`: each program file written in its canonical layout in place (wiki/cli.md); other words are
 # the compiler's own command of that name
 FORMAT_COMMAND := "format"
+OPTIMIZE_COMMAND := "optimize"
 CHECK_COMMAND := "check"
 compiler_ran(command: text, words: list<text>) := module_file_ran([words#1, compiler_path, command] + words.drop(1))
 /* `wax format check <file.wax>` lists the lines the format would change, the file formatted into a temporary file of
@@ -478,14 +482,22 @@ wasm_built(program: text, base: text, passes: text, compiling: list<text>, certi
 	# the program first, so its exports (main, warp/start, memory) keep their names; a module's clashing ones are renamed
 	merged = ([Linked(module, PROGRAM_NAME)] + used + [Linked(starting, STARTING_NAME)]).map(linked => "'${linked.path}' '${linked.name}'").join(" ")
 	full = base + FULL_ENDING
-	if system("wasm-merge ${BINARYEN_FEATURES} -g ${merged} --rename-export-conflicts -o '${full}'") != 0 or system("wasm-opt ${BINARYEN_FEATURES} -g ${passes} '${full}' -o '${base}${MODULE_SUFFIX}'") != 0 {
+	trimmed = base + MODULE_SUFFIX
+	kept = temporary_made(KEPT_TEMPLATE, KEPT_SUFFIX)
+	file_written(kept, "wb", exports_kept(module))
+	linking = "wasm-merge ${BINARYEN_FEATURES} -g ${merged} --rename-export-conflicts -o '${full}'"
+	reached = "wasm-metadce ${BINARYEN_FEATURES} -g '${full}' --graph-file '${kept}' -o '${trimmed}' >/dev/null"
+	optimized = [passes, UNREAD_DROPPED].map(each => "wasm-opt ${BINARYEN_FEATURES} -g ${each} '${trimmed}' -o '${trimmed}'").join(" && ")
+	trimming = if passes == "" then "cp '${full}' '${trimmed}'" else "${reached} && ${optimized}"
+	if system("${linking} && ${trimming}") != 0 {
 		eprint(BINARYEN_MISSING)
 		exit(1)
 	}
 	unlink(starting)
-	section_added(base + MODULE_SUFFIX, LAWS_SECTION, checked.verdicts.join("\n"))
+	unlink(kept)
+	section_added(trimmed, LAWS_SECTION, checked.verdicts.join("\n"))
 	# A linked module imports no module, so it names no folder to find one in.
-	for linked in [full, base + MODULE_SUFFIX] {
+	for linked in [full, trimmed] {
 		section_dropped(linked, LIBRARY_SECTION)
 		section_dropped(linked, DECLARED_SECTION)
 	}
@@ -557,6 +569,7 @@ ran(action: Action, words: list<text>) := match action {
 	Action.Rename => usage_ran(action, words)
 	Action.Fix => fix_ran(words)
 	Action.Apply => applied(words)
+	Action.Optimize => compiler_ran(OPTIMIZE_COMMAND, words)
 	Action.Proved => proved_ran(words)
 	Action.Module => module_file_ran(words)
 	Action.Program => program_ran(words)

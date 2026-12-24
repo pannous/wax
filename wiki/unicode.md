@@ -6,10 +6,7 @@ Wasp is unicode first:
 # uniscript  
 
 Wasp uses [[uniscript]] when entering code and when parsing code,  
-that is \infinity is equivalent to the symbol ∞.  
-
-as in Lean you can use many shortcuts:  
-`\nat => ℕ`  
+after `use tex`, `\infinity` is ∞.  
 
 For entity names also see [[alias]] chains like `< ⭠ less ⭠ smaller ⭠ lower`  
 

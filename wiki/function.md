@@ -2,12 +2,12 @@ Functions can be defined in the following natural ways:
 ```
 def square(n: number) { n*n }
 to square a number: return it * it
-square(n)=n*n
+square(n):=n*n
 square:=it*it
 ```
 <!-- parked: the C-style typed parameter, `square(number n)=n*n` -->  
 The parser should differentiate between [[variable]]s and functions via these heuristics:  
-1. functions have braces left of the assignment `square(n)=n*n` or  
+1. functions have braces left of `:=`: `square(n) := n*n` (`use julia` also takes `square(n) = n*n`) or  
 2. functions have blocks right of `:=`: `square := {it*it}` or  
 3. functions use `:=` for the assignment `square:=it*it`, `it` the parameter  
 
@@ -147,7 +147,7 @@ This is a convention, not enforced.
 <!-- - (`2.0 | square | sqrt` is 2; *not yet* from an int, `2 | square | sqrt`),  -->  
 - Named arguments may come in any order, `f(b: 1, a: 5)`  
 <!-- - (*not yet* spaced, `f b: 1 a: 5`);  -->  
-- a preposition kewyord labelling an argument takes a colon `move 1 from: 2 to: 3`.  
+- A parameter may be named by a preposition: `move(piece, from, to)` is called `move(1, from: 2, to: 3)`.  
 - `infix operator ⊕ := left + right` declares an operator (see [[operator]]).  
 ### (Internal) Specifics  
 - Minus binds weaker than a call: `-f x` is `-(f x)`, so `1 + -floor(2.5)` is -1.  
@@ -159,8 +159,6 @@ This is a convention, not enforced.
   <!-- parked: a C-style typed parameter `f(double x)`, with the result form `f(type x) as type := …` -->  
 - A name with several definitions used as a value is its overload set: `[1, 2].map(quoted)` dispatches each call. A  
   bare name of an overloaded function with a nullary variant calls that variant (`f() := 3; f(x) := x; f + 1` is 4).  
-- A call with more arguments than parameters whose last parameter is a list gathers the rest into it:  
-  `total(xs: numbers) := sum(xs); total 1 2 3` is 6.  
 - Beside `f(g: function)`, a function-type parameter `f(g: (int, int) -> any)` is more specific and wins.  
 - A function type is written as its signature prints: `(float) -> float`, `(int, int) -> int`, and `float -> float` for one  
   parameter. `=>` belongs to lambdas and rules, never to a type.  

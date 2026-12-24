@@ -61,22 +61,22 @@ while i < len(keys):
 decomp_text = ";".join(out)
 excl = sorted(int(l.split()[0], 16) for l in lines("CompositionExclusions.txt"))
 excl_text = " ".join(str(x) for x in excl)
-# a case mapping as runs of its one-to-one mappings (gap from the last run's last code point, count, stride, delta),
-# then its mappings to several code points (code point, those)
+# a case mapping as the rows types/characters.wax searches: a run's first and last code point, six digits each, its
+# stride and what its first becomes; a code point becoming several is a row of its own, stride 0, then where their
+# bytes start in the second text and, as the last digit, how many they are
 def mapping_texts(mapping):
-    runs = []
-    for cp in sorted(c for c in mapping if len(mapping[c]) == 1):
-        d = mapping[cp][0] - cp
+    runs = []; several = ""
+    for cp, to in sorted(mapping.items()):
+        if len(to) > 1:
+            characters = "".join(map(chr, to))
+            runs.append([cp, cp, 0, len(several.encode()) * 10 + len(characters.encode())]); several += characters; continue
         if runs:
-            s, n, stride, delta = runs[-1]
-            if delta == d and (n == 1 and cp - s <= 2 or n > 1 and cp == s + n * stride):
-                if n == 1: runs[-1][2] = cp - s
-                runs[-1][1] += 1; continue
-        runs.append([cp, 1, 1, d])
-    out = []; end = 0
-    for s, n, stride, d in runs: out.append("%d %d %d %d" % (s - end, n, stride, d)); end = s + (n - 1) * stride
-    multi = ";".join("%d %s" % (cp, " ".join(str(x) for x in t)) for cp, t in sorted(mapping.items()) if len(t) > 1)
-    return " ".join(out), multi
+            first, last, stride, target = runs[-1]
+            step = cp - last
+            if stride and to[0] - cp == target - first and (step == stride or first == last and step <= 2):
+                runs[-1][1:3] = [cp, step]; continue
+        runs.append([cp, cp, 1, to[0]])
+    return "".join("%06d%06d%d%06d" % tuple(run) for run in runs), several
 # case folding: CaseFolding.txt's statuses C and F
 folding = {}
 for l in lines("CaseFolding.txt"):
@@ -97,24 +97,27 @@ lower_text, lower_multi_text = mapping_texts(lower)
 data = '''# Written by scripts/gen-unicode-tables.py (Unicode %s), do not edit: the tables of lib/unicode.wax, texts of
 # decimal numbers it reads when it loads. ccc: runs (gap from the last run's end, length, class). decompositions:
 # entries (gap from the last code point, 1 when compatibility, its code points) split by ;, a run of keys each one
-# code point at one distance written "gap flag *count distance". exclusions: CompositionExclusions.txt. folding: runs
-# (gap from the last run's last code point, count, stride, delta) of CaseFolding.txt's one-to-one C+F mappings, then
-# its F mappings to several code points (code point, those). upper and lower: the full case mappings the same way,
-# UnicodeData.txt's simple ones and SpecialCasing.txt's unconditional ones. letters: runs (gap from the last run's
-# end, length) of the code points of categories L*
+# code point at one distance written "gap flag *count distance". exclusions: CompositionExclusions.txt. folding:
+# CaseFolding.txt's C and F mappings as the rows types/characters.wax searches (CASE_ROW_DIGITS), then the characters
+# of those to several. letters: runs (gap from the last run's end, length) of the code points of categories L*
 unicode_version := "%s"
 unicode_ccc_text(): text := "%s"
 unicode_decomposition_text(): text := "%s"
 unicode_exclusion_text(): text := "%s"
 unicode_folding_text(): text := "%s"
 unicode_folding_multi_text(): text := "%s"
-unicode_upper_text(): text := "%s"
-unicode_upper_multi_text(): text := "%s"
-unicode_lower_text(): text := "%s"
-unicode_lower_multi_text(): text := "%s"
 unicode_letter_text(): text := "%s"
-''' % (VERSION, VERSION, ccc_text, decomp_text, excl_text, fold_text, multi_text, upper_text, upper_multi_text, lower_text, lower_multi_text, letter_text)
+''' % (VERSION, VERSION, ccc_text, decomp_text, excl_text, fold_text, multi_text, letter_text)
 open(os.path.join(root, "lib", "unicode_data.wax"), "w", encoding="utf-8").write(data)
+case_data = '''# Written by scripts/gen-unicode-tables.py (Unicode %s), do not edit: the full upper and lower case mappings,
+# UnicodeData.txt's simple ones and SpecialCasing.txt's unconditional ones, as the rows types/characters.wax searches
+# (CASE_ROW_DIGITS), then the characters of those to several
+upper_case_rows() as text := "%s"
+upper_case_several() as text := "%s"
+lower_case_rows() as text := "%s"
+lower_case_several() as text := "%s"
+''' % (VERSION, upper_text, upper_multi_text, lower_text, lower_multi_text)
+open(os.path.join(root, "wax", "types", "case_data.wax"), "w", encoding="utf-8").write(case_data)
 print("lib/unicode_data.wax", len(data.encode()), "bytes;", len(runs), "ccc runs,", len(decomp), "decompositions,", len(folding), "foldings,", len(upper), "upper,", len(lower), "lower")
 
 # --- the sampled test: NormalizationTest.txt's Part 0 whole, every SPARSE-th line of the other parts, the Hangul

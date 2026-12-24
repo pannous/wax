@@ -14,7 +14,6 @@ one-fit settles 1
 one-fit tested_fit 1
 long-file wax/core/analyze/calls.wax 1
 long-file wax/core/analyze/types.wax 1
-repeated-code wax/core/analyze/data.wax 1
 # a refused call's nearest definitions are no dispatch ranking: calls.wax nearest names them by how many of its
 # arguments they take (wiki/function.md), the definitions no ranking holds as fitting
 one-ranking wax/core/analyze/calls.wax 1

@@ -6,7 +6,7 @@ use extensions.native.linking
 use extensions.options
 
 # A command's action tells driver.wax what to run: a case with no fields has only its tag in the native build.
-enum Action { Program, Proved, Module, Console, Build, Test, Verify, Format, Uses, Rename, Fix, Apply, Version, Help }
+enum Action { Program, Proved, Module, Console, Build, Test, Verify, Format, Uses, Rename, Fix, Apply, Optimize, Version, Help }
 /* Help shows how a command or option is written and what it does; any of a command's words picks it and its action.
    A row without words is picked by the argument's form: a module by its suffix, otherwise a program; a build mode's row
    hands its compile options to the program's compile. */
@@ -44,6 +44,7 @@ commands() as list<Usage> := [
 	Usage("wax fix check [<file|folder>]", "Each line the fix would change; exit 1 if any would", [], Action.Fix),
 	Usage("wax apply <rules.wax> [<file|folder>]", "Only the rule file's rules (rule <old> => <new>, canonical words, canonical uses), in place, comments and layout kept; without a place only the project's changes listed", ["apply"], Action.Apply),
 	Usage("wax apply check <rules.wax> [<file|folder>]", "Each line the rule file would change; exit 1 if any would", [], Action.Apply),
+	Usage("wax optimize <file.wax>", "The file written again without the functions, constants and uses nothing needs, each removed one said", ["optimize"], Action.Optimize),
 	Usage("wax version", "Show version", ["version", CommandOption.Version as text], Action.Version),
 	Usage("wax help", "Show this help (also --help, -h); a command followed by --help or -h shows its own usage", ["help"] + HELP_OPTIONS, Action.Help)
 ]

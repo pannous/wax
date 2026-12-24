@@ -659,15 +659,15 @@ depths_of(definitions: list) as list := definitions.map(definition => definition
 /* A word named by the type it gives, a case by its enum, `Side.Right`, a function by its result, `quotient.of(a)`:
    bound as the bare name would be, to that definition alone, even where a case of another enum has the enum's name
    (LexemeKind.Separator beside the enum Separator) or a function does (the case a text spells, `"error" as Level`); ø
-   for any other part of a value */
-qualified_case(n: Node, subject: Node, key: Node, scope: Scope) as Node? := {
+   for any other part of a value, and for a function taking all the arguments given, the type among them: `f(int)` */
+qualified_case(n: Node, subject: Node, key: Node, scope: Scope, given: int = 0) as Node? := {
 	if not subject is symbol or not key is text or not definitions_meant(text(subject), scope).all(definition => definition.kind in [DefinitionKind.Case, DefinitionKind.Function, DefinitionKind.Library]) {
 		return ø
 	}
 	# The innermost enum the scope sees by that name: a case of another enum so named does not belong to it.
 	meant = record_meant(scope, text(subject))
 	for definition in named_in(scope, text(key)) {
-		if definition.owner == text(subject) and (meant == ø or file_of(definition.definer) == file_of((meant!).definer)) {
+		if definition.owner == text(subject) and (definition.kind == DefinitionKind.Case or definition.fields != given) and (meant == ø or file_of(definition.definer) == file_of((meant!).definer)) {
 			return with_fact(with_binding(placed_like(symbol(text(key)), n), definition.kind), DEFINED_AT, definition.definer)
 		}
 	}

@@ -29,7 +29,7 @@ check("a name both parts give is seen after the choice", elaborated("statements_
 check("choices in a row each see the one before", elaborated("statements_in_a_row", "f(n: nat): nat := {\n s = n\n if s == 0 { s = 1 }\n if s == 0 { s = 2 }\n if s == 0 { s = 3 }\n s\n}\nlaw a: f(0) == 1 := refl"), "")
 check("a choice inside a choice joins too", elaborated("statements_nested", "f(n: nat): nat := {\n s = 1\n if n == 0 { if s == 0 { s = 2 } else { s = 3 } }\n s + 1\n}\nlaw a: f(0) == 4 := refl\nlaw b: f(5) == 2 := refl"), "")
 check("a wrong value after a choice is refused", refused_by(elaborated("statements_join_wrong", "f(n: nat): nat := {\n s = n\n if n == 0 { s = 5 }\n s\n}\nlaw a: f(0) == 0 := refl")), "refused by value type")
-check("a part of a value is never given a value as if it were a name", refused_by(elaborated("statements_part", "f(n: nat): nat := {\n s = n\n s#1 = n\n s\n}")), "refused by statement")
+check("a part of a value is never given a value as if it were a name", refused_by(elaborated("statements_part", "f(n: nat): nat := {\n s = n\n s#1 = n\n s\n}")), "refused by argument type")
 
 # walks within walks and choices: what a loop gives is seen by the loop or choice around it, in the order of its rounds
 computes(name: text, program: text, call: text, value: text): text := elaborated(name, program + "\nlaw r: ${call} == ${value} := refl")

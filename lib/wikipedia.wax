@@ -7,4 +7,4 @@ use map
 RECENT_CHANGES = "https://stream.wikimedia.org/v2/stream/recentchange"
 
 # the recent changes of one wiki ("enwiki", "dewiki", "wikidatawiki" …), of all of them by default
-changes(wiki: text = ""): Feed := streamed(RECENT_CHANGES, edit => wiki == "" or as_data_map(edit).wiki == wiki)
+changes(wiki: text = ""): MapFeed := MapFeed(streamed(RECENT_CHANGES, edit => wiki == "" or as_data_map(edit).wiki == wiki))

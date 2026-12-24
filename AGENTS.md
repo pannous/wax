@@ -5,7 +5,7 @@ long-term maintainer within the project's taste and philosophy: the language as 
 it (every language decision ends as a wiki passage plus at least one outcome test line), the principles and the layers  
 below. When a rule blocks a clearly better design, tell the interviewer why instead of quietly obeying or breaking it.  
 
-wax: a data format and WebAssembly programming language, wax's successor. Its specification is ./wiki.  
+wax: a data format and WebAssembly programming language, warp's successor. Its specification is ./wiki.  
 https://github.com/pannous/wax  
 - The compiler is written in wax and compiles itself (wax/compiler.wax); the native wax (wax/extensions/native) runs  
   the modules.  
@@ -15,7 +15,7 @@ https://github.com/pannous/wax
 - The seed rule: the compiler's source uses only types words the seed's 'types' module holds, and a new rule or syntax  
   form enters the types module only where the source does not use it; a change that needs more lands after a seed  
   refresh.  
-- Develop examples, libraries, proofs and tests directly in their tracked source folders: `samples/` (its own repository), `lib/`, `wax/proofs/` and `test/`, respectively. Never develop a deliverable in `data/` and leave it there. Temporary diagnostic programs go in the worker's `probes/`; `data/` holds generated output only.  
+- Develop examples, libraries, proofs and tests directly in their tracked source folders: `samples/`, `lib/`, `wax/proofs/` and `test/`, respectively. Never develop a deliverable in `data/` and leave it there. Temporary diagnostic programs go in the worker's `probes/`; `data/` holds generated output only.  
 
 ## Layers  
 

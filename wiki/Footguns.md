@@ -605,7 +605,7 @@ Declarations are checked before emission (`analyzer::diagnose`) and lowered to a
 <!-- Wax before: `if "" {1} else {2}` and `if [] {1} else {2}` → compiler panic; `if 0.5 {1} else {2} → 2`, `if 2^32 {1} else {2} → 2` (condition truncated to i32). -->  
 Wax: `if "" …`, `if [] …`, `if ø …`, `x="";if x …` → else branch; `if "0" …`, `if 0.5 …`, `if 2^32 …` → then branch. One rule  
 ([wiki/truthiness.md](wiki/truthiness.md)): `false`, `0`, `0.0`, `ø` and empty text/lists are falsy, everything else is truthy; it is defined  
-once (`Node::is_falsy`, the `is_truthy` runtime) and used by `if`, `while`, `?:`, `and`, `or`.  
+once (`Node::is_falsy`, the `is_truthy` runtime) and used by `if`, `while`, `and`, `or`.  
 (`test_empty_condition_does_not_panic`, `test_empty_values_are_falsy`)  
 <!-- Decision: keep "empty is falsy", uniformly (alternatives: (b) only `bool` is a condition, `if ""` a type error with fix-it  
 `if not empty ""` (Rust, Swift, Go); (c) empty is truthy except `ø`/`false` (Ruby, Lua)). Reasons: the wiki specifies it and  
@@ -829,7 +829,7 @@ integers stay exact. Wax: `(0.1+0.2)+0.3 == 0.1+(0.2+0.3) → no`, with the warn
 Names: `exact` (alias `real`, strictly ℚ plus π, ℯ and roots, not all of ℝ) and `float` (aliases `fast`, `f64`, `double`).  
 Spellings: `exact x=3.3`, `x:exact=3.3`, `x=3.3 as exact`; `fast x=3.3`, `x:float=3.3`, `x=3.3 as float`.  
 `as` converts the whole expression to its left (`2 * 1.5 as int → 3`, with a warning offering both readings); the tight form sits  
-on the literal: `1.5:int`, `0.1:float` and the C/Java/C# suffixes `0.1f`/`0.1d` (float), `0.1l` (exact).  
+on the literal: `1.5:int`, `0.1:float` and, after `use cpp`, the suffix `0.1f` (float).  
 
 ### Guessing intent  
 `if fib 3 = 5` ([wiki/Bad.md](wiki/Bad.md)): no parser can know whether `=` means assignment, definition or comparison.  

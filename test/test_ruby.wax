@@ -1,0 +1,15 @@
+# Ruby's loops (lib/extra/ruby.wax)
+use test.check
+use ruby
+
+dx = 0
+while dx < 2 do dx += 1 end
+check("dx", dx, 2)
+rubyish = 0
+for x in 0..3 do rubyish += x end
+until rubyish > 9 do rubyish += 5 end
+check("for and until take do and end, one after the other", rubyish, 13)
+counted(limit) := { n = 0; while n < limit do n += 1 end; n }
+check("a loop in a function's block", counted(4), 4)
+for x in [1, 2] { rubyish += x }
+check("a loop in braces stays", rubyish, 16)

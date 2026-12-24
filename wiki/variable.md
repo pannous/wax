@@ -24,7 +24,7 @@ integrate parent properties alphabetically or separate by degree of inheritance.
 variables are different to [[function]]s  
 
 <!-- The parser should differentiate between variables and functions via these heuristics:  
-1. functions have braces left of the assignment `square(n)=n*n` or  
+1. functions have braces left of `:=`: `square(n):=n*n` or  
 2. functions have blocks right of the assignment `square = {it*it}` or  
 3. functions use `:=` for the assignment `square:=it*it` -->  
 
@@ -63,12 +63,13 @@ any other main-level variable a function changes asks for `global`.
 
 `x!` unwraps an optional (`x: int? = 5; x! * 2` is 10); a plain value is itself, and a block runs only by a call,  
 `x()` (`x!` of a block is refused with that fix). After a method  
-`!` changes the receiver in place: `xs.sort!`. `def f(n, i=2) = n + i` takes `i = 2` as a default parameter, and  
+`!` changes the receiver in place: `xs.sort!`. `def f(n, i=2) := n + i` takes `i = 2` as a default parameter; `use kotlin` also takes `=` there,  
+and `fun` for `def`.  
 `p. b` reads as `p.b`. `twice` and `thrice` are prelude words over a block or a value: `twice "ab"` is "abab".  
 
 ## Inside functions  
 
 - `n = 1; f() := { n = 2 }` is refused, naming `let n = …` (f's own n) and `global n = …` (main's).  
 - `let n = 2` inside a function hides main's n; `global n = 2` changes it.  
-- `x = 1, 2` makes x the list [1, 2]; `x:2; x` at main or block level binds x to 2.  
+- `x = 1, 2` makes x the list [1, 2].  
 - `x = ø; x += 3` refuses: "ø has no +: start the sum at 0 (x = 0)".  

@@ -1,0 +1,6 @@
+# TeX's names of signs (lib/extra/tex.wax)
+use test.check
+use tex
+
+check("a backslash name enters its symbol", \infinity, ∞)
+check("∞ is above every number", ∞ > 2^100, yes)

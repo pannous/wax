@@ -124,8 +124,8 @@ Question: how is value indexing done in english? `property=color; get this prope
 
 <!-- cat$x // red later -->  
 
-car(list)=list#1  
-cdr(list)=rest of list=list…  
+car(list):=list#1  
+cdr(list):=rest of list=list…  
 
 
 ### Evaluation time  

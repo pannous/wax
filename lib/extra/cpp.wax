@@ -1,0 +1,9 @@
+/* C++'s spellings, most of them C's and Java's too: `use cpp`
+   `new Plain("joe")` is `Plain("joe")` */
+rule new $made => $made
+# `x: unsigned int = 3`, refused outside 0 … 4294967295, and `y: long long = 3`
+type unsigned_int = int where it >= 0 and it < 2 ^ 32
+rule unsigned int => unsigned_int
+rule long long => i64
+# `0.1f` is the float 0.1
+suffix operator f(x: float) := x

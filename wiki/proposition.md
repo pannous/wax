@@ -79,8 +79,8 @@ law doubled:
 ```
 
 `for n: nat` before a statement is the same as a parameter: `law doubled(n: nat): n + n == 2 * n` says it too  
-Without a name the item is `it`, as in `for 1..10: print it`; `∀` is another word for `for`:
-`law zero_added: ∀ nat: it + 0 == it`  
+Without a name the item of a loop is `it`, as in `for 1..10: print it`. A law names its parameter:  
+`law zero_added(n: nat): n + 0 == n`.  
 
 # Equality
 

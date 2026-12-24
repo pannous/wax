@@ -1,0 +1,8 @@
+/* Kotlin's spellings: `use kotlin`
+   `x ?: 1` is x unless it is missing, wax's `x ?? 1` */
+rule $value (?: $fallback) => $value ?? $fallback
+rule Int => int
+rule Int($value) => int($value)
+# `fun f(n, i = 2) = n + i`, a function of one expression, `def` its other word
+rule def ($name($parameters...) = $body) => ($name($parameters...) := $body)
+rule (fun $name($parameters...) = $body) => ($name($parameters...) := $body)

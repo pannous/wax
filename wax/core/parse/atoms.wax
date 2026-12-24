@@ -96,7 +96,7 @@ number_read(r: Reader) := {
 	end = r.at
 	sign = ""
 	if r.code[end] == '-' or r.code[end] == '+' { sign = slice_of(r, end, end + 1); end += 1 }
-	base = radix(peek_at(r, end + 1).lower())
+	base = radix(peek_at(r, end + 1).ascii_lower())
 	if r.code[end] == '0' and base > 0 { return radix_read(r, sign, end + 2, base) }
 	digits = digits_end(r, end)
 	written = if digits > end then slice_of(r, end, digits) else "0"
@@ -273,7 +273,7 @@ entity_escaped(r: Reader, at: int) as Escape? := {
 digits_value(digits: text, base: int = 16) as int := {
 	value = 0
 	for digit in digits {
-		place = "0123456789abcdef".find(digit.lower()) - 1
+		place = "0123456789abcdef".find(digit.ascii_lower()) - 1
 		value = if place < base then value * base + place else raise "${digit} is no digit of base ${base}: 0b takes 0 and 1, 0x 0 to f"
 	}
 	value

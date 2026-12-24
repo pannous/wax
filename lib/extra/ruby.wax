@@ -1,0 +1,9 @@
+/* Ruby's loops, `while n < 3 do n += 1 end` and `for x in 0..3 do sum += x end`: `use ruby`. One line and one statement
+   before the `end`; a longer body is a block, `for x in 0..3 { … }`. */
+enum Loop { while, until, for }
+rule $loop: Loop $head... do $body... end $rest... => $loop $head... { $body... }; line_after $rest...
+/* a line ending in a word of its phrase, `end`, takes the next line with it, as one ending in `then` does: that line
+   stands after the loop */
+rule line_after => ()
+rule line_after $statement => $statement
+rule line_after $word $next $more... => $word $next $more...

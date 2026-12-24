@@ -1,6 +1,6 @@
 # folding  
 
-See [[broadcasting]]; `fold +` folds a list with an operator.  
+See [[broadcasting]]; after `use haskell`, `total := fold +` is a function that adds up a list.  
 
 <!-- hidden, a broken sketch:  
 fold list binary_operator default := fold list++ binary_operator(default,list#1)  

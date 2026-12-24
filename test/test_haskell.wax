@@ -1,0 +1,11 @@
+# Haskell's order (lib/extra/haskell.wax)
+use test.check
+use haskell
+
+square(x) := x * x
+check("&f passes a function", map &square [1 2 3], [1, 4, 9])
+total := fold +
+check("fold + makes a sum", total [1 2 3], 6)
+dashed := fold ((a, b) => a + "-" + b)
+check("fold takes any function of two values", dashed ["a", "b"], "a-b")
+check("wax's own fold stays", [1, 2].fold(10, (a, b) => a + b), 13)

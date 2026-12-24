@@ -1,0 +1,18 @@
+# Phrases as people say them: `use spoken`
+use tests
+
+# `10%` is 1/10, and `50 % of 200` is 100
+suffix operator %(n) := n / 100
+rule ($part% of $whole) => $part * $whole / 100
+
+# `each xs: print it` and `all xs: print it` are loops, and `all xs > 2: print it` walks the items above 2
+rule each $items $body: Braces => for $items $body
+rule all $items $body: Braces => for kept($items) $body
+rule kept($items < $bound) => filter($items, it => it < $bound)
+rule kept($items > $bound) => filter($items, it => it > $bound)
+rule kept($items <= $bound) => filter($items, it => it <= $bound)
+rule kept($items >= $bound) => filter($items, it => it >= $bound)
+rule kept($items) => $items
+
+# `expect 30 10+20` is `test 10+20 == 30`
+expect(expected: T, value: T) as text := test(value == expected)

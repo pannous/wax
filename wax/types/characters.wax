@@ -33,7 +33,37 @@ bytes_mapped(t: text, mapped: (int) -> int) as text := {
 	for at in (first) .. byte_count(t) { set_text_byte(result, at, mapped(byte_at(t, at))) }
 	result
 }
-/* DEBT: lower and upper change ASCII letters only; the full Unicode mapping (wiki/Footguns.md "Case mapping",
-   uniscript) requires on-use linking so only programs calling them link uniscript. */
-lower(t: text) as text := ascii_lower(t)
-upper(t: text) as text := ascii_upper(t)
+/* The full Unicode mapping, the same in every language (wiki/Footguns.md "Case mapping"): `upper("straße")` is
+   "STRASSE". A text of ASCII letters needs no table (types/case_data.wax). */
+lower(t: text) as text := if is_ascii_text(t) then ascii_lower(t) else mapped_by_case(t, lower_case_rows(), lower_case_several())
+upper(t: text) as text := if is_ascii_text(t) then ascii_upper(t) else mapped_by_case(t, upper_case_rows(), upper_case_several())
+is_ascii_text(t: text) as bool := {
+	for at in (0) .. byte_count(t) { if byte_at(t, at) >= CONTINUATION_FROM { return no } }
+	yes
+}
+/* A case table is a text of rows of digits, one for each run of characters changed alike, in order, so a character's
+   row is found in it by halves and no table is built: the run's first and last code point, its stride and what its first
+   becomes. A row of stride 0 is one character that becomes several, bytes of the second text: where they start, then how many. */
+CODE_DIGITS := 6
+CASE_ROW_DIGITS := 19
+CASE_ROW_JUMPS := [256, 128, 64, 32, 16, 8, 4, 2, 1]
+mapped_by_case(t: text, rows: text, several: text) as text := t.codepoints.map(c => case_changed(c, rows, several)).join("")
+case_changed(c: codepoint, rows: text, several: text) as text := {
+	row = 0
+	for jump in CASE_ROW_JUMPS {
+		ahead = row + jump * CASE_ROW_DIGITS
+		if ahead < byte_count(rows) and digits_value(rows, ahead, CODE_DIGITS) <= ord(c) { row = ahead }
+	}
+	past = ord(c) - digits_value(rows, row, CODE_DIGITS)
+	stride = digits_value(rows, row + 2 * CODE_DIGITS, 1)
+	target = digits_value(rows, row + 2 * CODE_DIGITS + 1, CODE_DIGITS)
+	if past < 0 or ord(c) > digits_value(rows, row + CODE_DIGITS, CODE_DIGITS) or stride == 2 and past rem 2 == 1 then text(c)
+	else if stride == 0 then bytes_between(several, target ÷ 10, target ÷ 10 + target rem 10)
+	else text(codepoint(past + target))
+}
+# the number `count` digits of a text write from a place on
+digits_value(t: text, from: int, count: int) as int := {
+	value = 0
+	for at in (from) .. from + count { value = value * 10 + byte_at(t, at) - ZERO_BYTE }
+	value
+}

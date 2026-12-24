@@ -28,13 +28,17 @@ FULL_ENDING := ".full.wasm"
 /* Binaryen's features; its compact import section and custom descriptors left out, which wasmtime does not read yet
    (drop each once it does) */
 BINARYEN_FEATURES := "--all-features --disable-compact-imports --disable-custom-descriptors"
-/* app.wasm's trim, wasm-opt's passes: all of them by default, `--trim=unused` only drops what nothing reaches,
-   `--trim=none` keeps the module as linked */
-TRIMMED := "-O2"
-TRIM_PASSES := { "unused": "--remove-unused-module-elements", "none": "" }
+/* app.wasm's trim, wasm-opt's passes over what the kept exports reach (exports_kept): all of them by default,
+   `--trim=unused` only drops what nothing reaches, `--trim=none` keeps the module as linked. The linked module is whole,
+   so a function value no call of its type can reach is dropped too (closed world) */
+TRIMMED := "-O2 --closed-world"
+TRIM_PASSES := { "unused": "--closed-world --remove-unused-module-elements", "none": "" }
+/* then a value nothing reads is dropped even where making it could trap, such as the text constants the start makes for
+   functions already dropped. These passes only delete: with ignored traps, -O2 would move a read before what sets it */
+UNREAD_DROPPED := "--ignore-implicit-traps --vacuum --remove-unused-module-elements"
 # The program itself is merged under this name, which nothing imports.
 PROGRAM_NAME := "program"
-BINARYEN_MISSING := "wax build --wasm: linking or trimming failed; it runs Binaryen's wasm-merge and wasm-opt (brew install binaryen)"
+BINARYEN_MISSING := "wax build --wasm: linking or trimming failed; it runs Binaryen's wasm-merge, wasm-metadce and wasm-opt (brew install binaryen)"
 
 /* the path of the module a name names, beside the importing module unless it starts at the root, else the file of
    its name beside the importer (a seed's tools and its modules move together), else in the folder of the library a
@@ -133,4 +137,10 @@ modules_starting(modules: list<Linked>) as text := {
 	imports = started.map(linked => "(import \"${linked.name}\" \"${INIT_NAME}\" (func))")
 	calls = (1 to #started).list().map(at => "(call ${at - 1})")
 	"(module ${imports.join(" ")} (func ${calls.join(" ")}) (start ${#started}))"
+}
+/* the exports a trimmed module keeps, as wasm-metadce reads them: those of the program itself, and what its run's end
+   calls; the linked modules' own are reached through the program or dropped */
+exports_kept(program: text) as text := {
+	names = export_names_of(module_compiled(program)) + [FINISHED_NAME]
+	"[" + names.map(name => "{\"name\": ${show(name)}, \"export\": ${show(name)}, \"root\": true}").join(", ") + "]"
 }

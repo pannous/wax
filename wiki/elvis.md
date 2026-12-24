@@ -1,6 +1,2 @@
-The elvis operators `?:` and `?.` are safe navigation operators.  
-
-However they are serve opposite situations:  
-
-If a value is **absent**, `?:` takes the **default** to the right, as `??` does: `ø?:1 == 1`  
-If a value is **available**, `?.` proceeds to the right property. `{a:1}?.a == 1`  
+`??` or `or` give the default for a missing value: `ø ?? 1 == 1`, and after `x: int? = ø`, `x or 5` is 5.  
+`use kotlin` spells it `?:`.  

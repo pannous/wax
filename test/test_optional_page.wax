@@ -80,3 +80,20 @@ check("and reads a bool found present before by its value", [early_and(no), earl
 # a value a rule holds is still known present: `size as int` of an int? that is there
 present_as(size: int?, n: int) as bool := size == ø or (size as int) % 7 == n
 check("as takes a value the first part of an or found present", [present_as(8, 1), present_as(9, 1), present_as(ø, 1)], [yes, no, yes])
+# a name that may be missing is known to hold the value it was just given (wiki/Footguns.md "Null: optional types")
+x: int? = ø
+x = 4
+check("a declared optional given a number is that number", x + 1, 5)
+later = ø
+later = 3
+check("a name that starts as ø and is given a number is that number", later + 1, 4)
+emptied(from: int) as int? := { n: int? = from; while n != ø { n = ø }; n }
+zero: int? = ø
+zero = 0
+check("or keeps a 0 the name was just given", zero or 5, 0)
+off: bool? = ø
+off = no
+check("a bool the name was just given is read by its value", if off then "on" else "off", "off")
+check("a loop that empties the name ends, the name then missing", emptied(4), ø)
+last_long(words: list<text>) as text := { found: text? = ø; for word in words { if #word > 1 { found = word } }; found ?? "none" }
+check("a name given a value in a loop's round may still be missing after it", [last_long(["a", "bb"]), last_long(["a"])], ["bb", "none"])

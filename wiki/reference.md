@@ -11,31 +11,16 @@ see [[Variable]]s for now
 Wasp as data language can represent cyclic graphs through references independent of the consuming programming language (  
 like [[Wax]]).  
 
-A node can refer back to an enclosing node by name with the prefix `$`, or by its `id` [[attribute]] with the prefix  
-`@`; in words `ref a` and `ref 1`. A reference stays a name, so a cyclic graph prints without looping, and a path  
-follows it:  
+A node can refer back to an enclosing node by its plain name; in words `ref a` (a variable or function you name `ref`  
+wins). A reference stays a name, so a cyclic graph prints without looping, and a path follows it:  
 
 ```
 x = a{
 	b: 2
-	c{ parent=$a }
+	c{ parent: a }
 }
 x.c.parent.b   # 2
 ```
-
-```
-x = a[id=1]{
-	b: 2
-	c{ parent=@1 }
-}
-x.c.parent.b   # 2
-```
-
-`a[id=1]{…}` is `a{@id:1 …}`: attributes in brackets before a body are its [[meta]] entries.  
-`ref a` / `ref 1` say the same in words (a variable or function you name `ref` wins).  
-
-`$1` is never an id: `$0`, `$1` are the positional parameters of a closure (`{ $0 + $1 }`) and of a compiled function.  
-Writing `$1` where an enclosing node has id 1 gives a got-it note naming `@1`.  
 
 <!-- open: Variables are referenceIndices to values.  
 peter=person#2  

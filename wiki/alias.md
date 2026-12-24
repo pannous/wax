@@ -104,9 +104,3 @@ Wax takes care of the semantics.
 Ugly workaround: `(export "_alias_log₁₀__log10")`  
  -->  
 <!-- # Todo how to norm? -->  
-
-<!-- Todo check It works, even on these keywords: -->  
-```
-alias trust => :unproven
-alias believe => :unproven
-```

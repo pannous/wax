@@ -78,7 +78,7 @@ module_word(n: Node, subject: Node, key: text, scope: Scope) as Node? := {
    ø for any other call */
 module_call(n: Node, called: Node, arguments: list, scope: Scope, depth: int) as Node? := {
 	if not called is symbol or arguments is empty { return ø }
-	word = module_word(called, arguments#1, text(called), scope) ?? qualified_case(called, arguments#1, Text(text(called)), scope) ?? type_word(called, arguments#1, scope, depth) ?? return ø
+	word = module_word(called, arguments#1, text(called), scope) ?? qualified_case(called, arguments#1, Text(text(called)), scope, #arguments) ?? type_word(called, arguments#1, scope, depth) ?? return ø
 	refitted(Call(word, arguments_bound(if has_fact(word, OWNER) then arguments else arguments.drop(1), scope, depth)), n)
 }
 

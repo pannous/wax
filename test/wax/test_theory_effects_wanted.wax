@@ -1,12 +1,7 @@
-# effects through the elaborator's door as wiki/effect.md writes them: a host operation is IO, and a law of a
-# computation is tested by running it
+# effects through the elaborator's door as wiki/effect.md writes them: a loop that ends is no Div
 # Source: wiki/effect.md, notes/coc-plan.md 3.8 and 9.3 (E5)
 use test.check
 use test.wax.scripted
-
-AWAY := "away(n: nat): nat := if n == 0 then 1 else away(n + 1)\n"
-
-check("the other branch runs no computation: it is the computation of its value alone", verified("effects_other_branch", AWAY + "f(b: bool): nat := if b then away(1) else 0\nlaw other: Equal(Eff[1](diverging, nat), f(bool.no), pure[1](diverging, nat, 0))"), "other: Tested")
 
 # a loop that returns early ends the computation with that value: the early exit is the loop's result, no effect
 # (wiki/effect.md "Div": a loop's ending is proved by its measure)

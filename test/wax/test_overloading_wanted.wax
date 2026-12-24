@@ -4,7 +4,8 @@ use test.wax.scripted
 
 # both fit summed(1000000, 0): the first with c's default, the second exactly
 TWO_SUMMED := "summed(a: int, b: int = 10, c: int = 100) := a + b + c\nsummed(n: int, total: int) := n + total\n"
-check("a call two functions fit equally is refused as ambiguous, naming both", lines_with(ran("ambiguous", TWO_SUMMED + "print summed(1000000, 0)"), "is ambiguous"), 1)
+ambiguous = ran("ambiguous", TWO_SUMMED + "print summed(1000000, 0)")
+check("a call two functions fit equally is refused as ambiguous, naming both", ["this reads as a call of each of", "summed(a: int, b: int = 10, c: int = 100)", "summed(n: int, total: int)"].map(part => lines_with(ambiguous, part)), [1, 1, 1])
 
 # a program may not replace a word the language already has (wiki/function.md): the refusal names the word and says to choose another name
 refusal_names(name: text, program: text, word: text): bool := {

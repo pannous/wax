@@ -2,6 +2,5 @@
 use test.check
 
 check("and gives its first operand when it is falsy", 0 and "hi", 0)
-# a typed optional given ø is refused as "no place to assign" (`x: int? = ø`)
-absent: int? = ø
-check("or gives a default for a missing value", absent or 3, 3)
+missing: int? = ø
+check("or gives a default for a missing value", missing or 3, 3)

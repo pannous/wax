@@ -6,9 +6,4 @@ the signed 64-bit fast number.
 
 ## C's type names  
 
-C's type names of several words are the fixed width they mean in C, with a note naming wax's word:  
-
-    x: unsigned int = 3     // uint32: 0 … 4294967295, an error outside  
-    y: long long = 3        // int64  
-
-`unsigned short` is uint16, `unsigned long` uint64, `unsigned char` byte. A single `int` or `long` stays wax's int.  
+`use cpp` brings `unsigned int`, 0 … 4294967295 and refused outside, and `long long`, wax's i64.  

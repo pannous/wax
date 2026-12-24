@@ -80,7 +80,7 @@ scripts/update_words.py fails when a keyword of wax's sources is missing here --
 | every | | repeat on a schedule | `on every(1000 ms) { print 'tick' }` |  
 | whenever | | run each time a condition becomes true | `x=0; hits=0; whenever x>1 {hits+=1}; x=1; x=2; x=3; x=0; hits` → `1` |  
 | init | constructor, initialize | a class's constructor | `class P { x=0; init(v) := { x = v * 2 } }; P(3).x` → `6` |  
-| new | | make an instance (other languages' spelling) | `new Point(1, 2)` |  
+| new | | `use cpp`: `new Point(1, 2)` is `Point(1, 2)` | `new Point(1, 2)` |  
 | root | | the page's root element | `root.add(p{'hi'})` |  
 | listeners | | the handlers of an event | `on alarm {1}; on alarm {2}; count alarm.listeners` → `2` |  
 | stored | | a variable kept across runs | `stored visits default 0; visits += 1` → 1, then 2 on the next run |  
@@ -96,8 +96,8 @@ scripts/update_words.py fails when a keyword of wax's sources is missing here --
 | unless | | `if not` | |  
 | until | | `while not` | `x = 0; until x >= 3 { x += 1 }; x` → `3` |  
 | elif | elsif, elseif | else if | `x = 5; if x < 3 {'a'} elif x < 6 {'b'} else {'c'}` → `'b'` |  
-| do | | `do … end` blocks | `x = 0; while x < 2 do x += 1 end; x` → `2` |  
-| end | | closes `do` / `then` (Ruby, Lua) | |  
+| do | | `use ruby`: `while x < 2 do x += 1 end`, one statement on one line | `use ruby; x = 0; while x < 2 do x += 1 end; x` → `2` |  
+| end | | closes `do` (`use ruby`) | |  
 | loop | | loop forever | `x = 0; loop { x += 1; if x == 4 { break } }; x` → `4` |  
 | times | | repeat n times | `3 times { print 'hi' }` |  
 | switch | match, when | pick a branch by value (`when x { 1 -> … }`, Kotlin's) | `x = 2; switch x { 1: 'one' 2: 'two' default: 'many' }` → `"two"` |  
@@ -107,10 +107,10 @@ scripts/update_words.py fails when a keyword of wax's sources is missing here --
 | catch | except | handle the error of `try`; `catch e` names the raised value | `try { raise 'oops' } catch e { e }` → `"oops"` |  
 | finally | | runs after try either way | |  
 | raise | throw, fail, panic | make an error | `throw 'bad'` → `Error("bad")` |  
-| warning | warn | report a problem and continue (an error under `use strict`; levels: [[warning]]) | `warn "careful"; 1` → `warning: careful`, then `1` |  
+| warning | warn | report a problem and continue (levels: [[warning]]) | `warn "careful"; 1` → `warning: careful`, then `1` |  
 | assert | check | stop when false | `assert 1 + 1 == 2` |  
 | test | | a soft check: every run checks it, counts it and goes on; the run ends with the summary | `test 1 + 1 == 2` → `✓ 1 test passed` |  
-| expect | | `expect V C` is `test C == V` | `expect 30 10+20` → under `wax test`: `✓ 1 test passed` |  
+| expect | | `use spoken`: `expect V C` is `test C == V` | `expect 30 10+20` → under `wax test`: `✓ 1 test passed` |  
 | once | | run when a condition first becomes true | `x=0; hits=0; once x==5 {hits+=1}; for i in 1..10 { x = i }; hits` → `1` |  
 
 #### Tests in a program  
@@ -210,8 +210,7 @@ local, native, atomic, synchronized, transient, volatile, thread_local, constexp
 |---|---|---|---|  
 | where | | filter | `[1, 2, 3, 4] where it > 2` → `[3 4]` |  
 | sort … by: | | sort by a key function | `["bbb", "a", "cc"].sort(by: it => it.length)` → `["a", "cc", "bbb"]` |  
-| add … to | | append | `xs = [1, 2]; add 3 to xs; xs` → `[1 2 3]` |  
-| all | | apply to every item | `added(a, b) := a + b; added(all [1, 2], 10)` → `[11 12]` |  
+| all | | apply to every item | `double(x) := x * 2; double all [1, 2]` → `[2 4]` |  
 | each | for each | loop over items, `each` is the item | `s = 0; for each in [1, 2] { s = s + each }; s` → `3` |  
 | for … if | | comprehension | `[x * 2 for x in 1..4 if x > 1]` → `[4 6]` |  
 
@@ -251,7 +250,6 @@ local, native, atomic, synchronized, transient, volatile, thread_local, constexp
 | dir | keys | the names a value or module has | `dir {a: 1, b: 2}` |  
 | body, definition, doc | | a function's code and its comment | |  
 | exports, functions, classes | | what a module holds | |  
-| meta | `@name` | meta information on a value | |  
 | ref | | a node of the same data, by its name | `x = a{ b:2 c{ parent: a } }; x.c.parent.b` → `2` |  
 
 ### Server and database  

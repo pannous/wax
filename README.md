@@ -18,7 +18,7 @@ contact{ name: James  age: 33 }
 law contact.age + 1 = 34  
 ```
 
-[[axiom]]s and [[law]]s are enforced, theorems are proven or trusted by [[certificate]].
+[[axiom]]s and [[law]]s are enforced, theorems are proven or trusted by [[certificate]].  
 
 The same notation holds your config, your markup and your program. Wax compiles it to WebAssembly GC structs (no linear-memory runtime, no JS glue), and the wax compiler is itself a WebAssembly module [written in wax itself](#self-hosted)!  
 
@@ -138,4 +138,4 @@ The compiler has four layers:
 Feedback and issue reports are welcome.  
 
 ## License  
-The compiler is licensed under the [GNU AGPL v3 or later](LICENSE); the runtime `crates/wax-runtime`, which goes into every program built with wax, under the [MIT license](crates/wax-runtime/LICENSE), so your programs are yours. Commercial licenses of the compiler: info@pannous.com. Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).  
+The compiler is licensed under the [GNU AGPL v3 or later](LICENSE); what goes into every program built with wax, the folders `lib/`, `wax/types/` and `wax/extensions/native/`, with [an exception](LICENSE-EXCEPTION.md), so your programs are yours. Commercial licenses of the compiler: info@pannous.com. Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).  

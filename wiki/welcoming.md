@@ -18,24 +18,22 @@ nothing asks which reading was meant and no answer is remembered (no context-sen
 declares its fallback: a warning (take the default reading, shown until the user says "got it") or an error naming the  
 explicit forms (too dangerous to guess). Changing the code to the intended form is a separate action (fixes, below).  
 
-## Duck typing and `like` (central philosophy)  
+## Duck typing (central philosophy)  
 
 Truly unknown values are duck typed, as in Python; a value of a known different type that happens to have the fields  
-is an error that teaches the keyword `like`. What a place declared `photo` accepts, a parameter `keep(p:photo)` and a  
+is an error. What a place declared `photo` accepts, a parameter `keep(p:photo)` and a  
 typed variable `p:photo = …` alike (assignments to typed variables are checked):  
 
 | value | result |  
 |---|---|  
-| a photo, or a value of a type declared `like photo` | accepted |  
+| a photo, or a value of a class extending it | accepted |  
 | a value of unknown type (an untyped parameter passed on) | duck typed: accepted, judged by the fields its uses read; a missing field fails loudly ("no field height") |  
-| written data: an ad hoc name `pic{width:3}` (no `class pic`, so the name is only a label, D4) or a map `{width:3}` | accepted as data without its label; its fields are compared with photo's: a required field it lacks or a field it has extra is a warning ("pic{width:3} lacks field height of photo"), an error under `use strict` |  
-| a value of a known other type (`image{…}`) | compile error that teaches the keyword: "image is not a photo; fix: declare `image like photo` to use it as one" |  
+| written data: an ad hoc name `pic{width:3}` (no `class pic`, so the name is only a label, D4) or a map `{width:3}` | accepted as data without its label; its fields are compared with photo's: a required field it lacks or a field it has extra is a warning ("pic{width:3} lacks field height of photo") |  
+| a value of a known other type (`image{…}`) | compile error naming the definitions there are: "no area takes (image)" |  
 | a known non-object (`3`, `"x"`) | compile error: "keep needs a photo for parameter p, got 3 (an Int)" |  
 
-`image like photo` declares that an image may stand wherever a photo is expected. It is a promise, not a conversion:  
-the image is still judged by its uses, so a field it lacks fails loudly where it is read. Unknown values get the benefit  
-of the doubt (a newcomer's untyped code runs), known types never mix silently (two declared types that happen to share  
-fields are a decision the writer states once, in one line). wiki/like.md, test/operators/test_like_known_type_mismatch.warp.  
+Unknown values get the benefit of the doubt (a newcomer's untyped code runs), known types never mix silently, even when  
+two declared types happen to share fields.  
 
 ## Forms newcomers write  
 Samples of standard algorithms written in Python/JS style sit next to idiomatic ones (samples/<name>.warp,  
@@ -95,7 +93,7 @@ else `pi` stays the constant. errors.data constant_assignment, test/welcoming/te
 
 ## Warning levels (decisions warning-levels, hints-are-warnings)  
 Three levels: error, warning, hint (core/analysis/errors.data, warnings.data, hints.data). Hints are shown unless the  
-run asks for none (`--no-hints`, `use relaxed`, `use script`; wiki/warning.md). Hints never fail.  
-The Rust compiler's weak/severe levels, `--warnings=<level>` and failing on warnings under `--strict` are not ported  
-(`use strict` is a numbers and JSON mode, core/passes/modes.data); the playground's "show … and up" select still  
+run asks for none (`use relaxed`, `use script`; wiki/warning.md). Hints never fail.  
+The Rust compiler's weak/severe levels and failing on warnings under `--strict` are not ported;  
+the playground's "show … and up" select still  
 names hint/weak/normal/severe.  

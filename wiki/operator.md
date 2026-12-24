@@ -78,7 +78,7 @@ less smaller <
 exp / to the power ^ ↑ : `9^½ is 3;  2↑3 is 8`;  
 <!-- ↑ takes a whole exponent (`2↑0.5` is refused, naming ^) todo why? just overload?? -->  
 log to a base ↓ ⌟ : `8↓2` is 3, log base 2 of 8; `b⌞x` puts the base first.  
-  `log(1000, 10)` is exactly 3 (bases 10 and 2 use log10 and log2); `log([1 100], 10)` is `[0 2]`  
+  `log(1000, 10)` is exactly 3 (bases 10 and 2 use log10 and log2)  
   ↑ and ↓ are typed infix operators of numbers (lib/prelude.wax); another type overloads them beside the numbers:  
   `infix operator ↑(v: V, n: int) := V(v.x * n)`  
 square_root √ sqrt  
@@ -141,8 +141,6 @@ A function that takes one item also takes a list, and gives the list of its resu
 `[1, 2, 3] ./ 2` is `[0.5 1 1.5]`. Without the dot an operator has its own meaning for lists: `+` appends an item and concatenates a list, `[1 2 3] + 4` is `[1 2 3 4]` ([[list]]), and  
 `==` compares whole lists. `*` on a list reads two ways, multiply each item or repeat the list, so `[1, 2] * 2` is  
 refused, naming both.  
-
-A map broadcasts over its values: `square {a: 1, b: 2}` is `{a: 1, b: 4}`.  
 
 So wherever an item fits, a list of such items fits too.  
 

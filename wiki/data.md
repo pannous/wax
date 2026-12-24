@@ -48,25 +48,12 @@ does not parse is an Error that `try` catches:
 try parse("(1 2") else "bad"    // "bad"
 ```
 
-Quoted code remembers where it was written and the comment above it, or the one ending its line:  
+Quoted code remembers where it was written:  
 
 ```wax
 code = data (n * 1)
 code.line          // 1
 code.column        // 14
-settings = data {
-	// how many
-	count: 3
-}
-settings#1.comment // how many
-```
-
-```wax
-settings = data {
-	count: 3 // how many
-	size: 4
-}
-settings#1.comment // how many
 ```
 
 ## Words in data  

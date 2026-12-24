@@ -130,6 +130,10 @@ jobs:
     continue-on-error: *trial
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/4, 2/4, 3/4, 4/4]
     steps:
     - uses: actions/checkout@v7
     - uses: actions/download-artifact@v8
@@ -139,7 +143,7 @@ jobs:
     - name: Software Vulkan for Firefox's WebGPU (lavapipe)
       run: sudo apt-get update -q && sudo apt-get install -y -q mesa-vulkan-drivers
     - name: The tour in headless Firefox
-      # a run takes about 3 minutes; a stuck one fails loudly instead of holding the deploy (card deploy-firefox-hang)
+      # a part takes about 7 minutes; a stuck one fails loudly instead of holding the deploy (card deploy-firefox-hang)
       # a failed first attempt runs again once, loudly (card tour-firefox-stall: an intermittent worker-start stall in
       # Firefox); a real bug fails both
       timeout-minutes: 25
@@ -149,7 +153,7 @@ jobs:
         FIREFOX_PREFS: "{'dom.webgpu.enabled': true, 'gfx.webgpu.ignore-blocklist': true}"
       run: |
         set -o pipefail
-        tour() { python3 web/playground/test_in_browser.py --examples --firefox --site _site 2>&1 | tee "$1"; }
+        tour() { python3 web/playground/test_in_browser.py --examples --firefox --part ${{ matrix.part }} --site _site 2>&1 | tee "$1"; }
         tour first-attempt.log && exit 0
         # `|| true`: under the step's bash -e and pipefail, a first attempt without a stall line (grep finds nothing)
         # ended the step here, so the second attempt never ran (Playground run 38856999410)

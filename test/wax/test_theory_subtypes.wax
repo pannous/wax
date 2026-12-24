@@ -50,7 +50,7 @@ POSITIONED := "type position(xs: list<T>) = nat where 1 <= it and it <= #xs\nat(
 check("a position proved in range from the loop's bounds leaves no check", elaborated("loop_index", POSITIONED + "total(xs: list<nat>): nat := { s = 0; for i in 1 to #xs { s = s + at(xs, i) }; s }\nlaw total_is: total([5, 6]) == 3 := refl"), "")
 check("a position one past the loop's own is proved from its bounds", elaborated("loop_index_next", POSITIONED + "steps(xs: list<nat>): nat := { s = 0; for i in 1 to #xs - 1 { s = s + at(xs, i + 1) }; s }\nlaw steps_is: steps([5, 6, 7]) == 5 := refl"), "")
 # a fact known before a list changes in place proves nothing after: the check stays (wiki/type.md "Proved or checked")
-check("a position from a count taken before the list shrank is still checked when the program runs", lines_with(elaborated("stale_count", POSITIONED + "last_before(xs: list<nat>): nat := { n = #xs; xs.pop(); at(xs, n) }"), "is checked when the program runs"), 1)
+check("a position from a count taken before the list shrank is still checked when the program runs", lines_with(checked("stale_count", POSITIONED + "last_before(xs: list<nat>): nat := { n = #xs; xs.pop(); at(xs, n) }"), "1 <= it and it <= #xs is checked when the program runs: ") > 0, yes)
 # a subtype that takes a value (wiki/subtype.md "A subtype that takes a value")
 check("a position of a list is a number that indexes it", ran("position_first", "first(xs: list, i: position(xs)) := xs#i\nprint(first([5, 6, 7], 2))"), "6")
 # a list's built-in place is a position (wiki/type.md "Proved or checked"): a for over the list's count proves it

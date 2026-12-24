@@ -18,6 +18,7 @@ WAX_ONLY=(
 	.github/workflows/suite.yml          # the full suite in the cloud
 	.github/workflows/wiki.yml           # wiki/ shown as the GitHub wiki
 	wiki/certificate.md
+	wiki/README.md                       # a link to README.md
 	LICENSE
 	LICENSE-EXCEPTION.md                 # programs built with Wax are free of it
 	CONTRIBUTING.md

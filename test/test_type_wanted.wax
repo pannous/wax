@@ -17,8 +17,7 @@ class Adder { k: int; call(x) := x + k }
 adder = Adder(1)
 check("an instance with call is called like a function", [adder(2), Adder(10)(2)], [3, 12])
 check("|> passes a value to a callable instance", 2 |> adder, 3)
-check("Kotlin's Int is int", Int(3) + 1, 4)
-check("type reports a list's inferred element type", text(type([1/2, 3/4])), "list of exact")
+check("type reports a list's inferred element type", text(type([1/2, 3/4])), "list<float>")
 
 # the rewritten page (types are values)
 check("type of a value", [type of 3, type of [1, 2], type of "a"], [int, list<int>, text])
@@ -42,9 +41,9 @@ check("a class takes type arguments", Pair(1, "a").second, "a")
 paired = Pair(1, "a")
 paired.first = 2
 check("a field of a class's letter is given a new value", paired.first + 1, 3)
-enum Expression { number(n: int), block(body: list<Statement>) }
-enum Statement { show(e: Expression), assign(name: text, e: Expression) }
-check("two enums name each other", block([show(number(1))]) is Expression, yes)
+enum Expression { literal(n: int), block(body: list<Statement>) }
+enum Statement { shown(e: Expression), assign(name: text, e: Expression) }
+check("two enums name each other", block([shown(literal(1))]) is Expression, yes)
 describe(n: int) := "number"
 describe(t: text) := "text"
 s: int or text = 3

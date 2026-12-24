@@ -23,5 +23,7 @@ for kind in plain proved; do
 done
 check "a call proved by the module's law runs" "$($wax "$stage/proved/app.ran.wasm" 2>&1)" "50"
 check "a call without a proved law runs" "$($wax "$stage/plain/app.ran.wasm" 2>&1)" "50"
-check "the proved call carries no test" "$([ "$(wc -c <"$stage/proved/app.mod.wasm")" -lt "$(wc -c <"$stage/plain/app.mod.wasm")" ] && echo smaller)" "smaller"
+# the condition a module's call tests as it runs, named in it once
+tests_carried() { grep -ao "it > 0, wanted at" "$stage/$1/app.mod.wasm" | wc -l | tr -d " "; }
+check "the proved call carries no test" "$(tests_carried plain) $(tests_carried proved)" "1 0"
 exit $((failures > 0))

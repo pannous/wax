@@ -1,0 +1,2 @@
+# Julia's short function, `f(n) = n * n`: `use julia`
+rule ($name($parameters...) = $body) => ($name($parameters...) := $body)

@@ -46,3 +46,7 @@ check("a dot call's argument may be an if-expression", picked, [1, 2])
 # a braceless call takes the comparison after it as its argument where only that reading types: print x > 4
 logged(x: T) as int? := 1
 check("a braceless call takes a > after it into its argument", logged 5 > 4, 1)
+# a block parameter of an open type takes a function without parameters by its name, as one of a written type does
+once(act: () -> T): list<T> := [act()]
+three() as int := 3
+check("a function without parameters is given by its name where any result is taken", once(three), [3])

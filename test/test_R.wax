@@ -6,3 +6,8 @@ check("sapply maps a function over a list", sapply([1, 2, 3], x => x * 2), [2, 4
 check("lapply maps too", lapply(["a", "b"], t => t + "!"), ["a!", "b!"])
 check("c of a list is the list", c([4, 5]), [4, 5])
 check("vapply maps a function over a list", vapply([4, 9], x => x * x), [16, 81])
+arrowed <- 3
+check("R's <- assigns", arrowed, 3)
+summed <- 3 + 4
+check("<- takes the whole value to its right", summed, 7)
+check("< before a negative number stays a comparison", summed < -3, no)

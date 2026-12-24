@@ -32,8 +32,6 @@ From loosest to strictest; each one that holds makes every looser one hold too.
 
 Furthermore, our proof system uses  
 Equal(T,a,a) enum as the atom for reflexivity (2+2==4 => 4==4)  
-Equivalence ≃ and  
-Isomorphism ≅  
 
 `==` is the soft comparison: it compares values, not types, so `3 == 3.0` is yes, and a class decides  
 what equal means for it. A class that defines only one of `similar` and `approximately` uses it for both `~` and `≈`.  

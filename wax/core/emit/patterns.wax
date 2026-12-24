@@ -105,15 +105,17 @@ pattern_test(pattern: Node, written: list<int>, p: Emission, f: Frame) as list<i
 # the test of a case pattern's tag or a list pattern's count, ø for any other pattern
 shape_test(pattern: Node, value: list<int>, p: Emission) as list<int>? := {
 	if has_fact(pattern, INVERSE) { return value + missing_tested(p.m) + I32_EQZ }
-	# A missing value, an optional's ø, is no case.
+	# A missing value, an optional's ø, is no case, and no list of a union's part.
 	if is_case(case_name(pattern)) {
 		tag_test = value + tagged(p.m) + i32_const(tag_of(case_name(pattern), p)) + I32_EQ
-		return if plain_enums(p.m) then tag_test else value + REF_IS_NULL + IF + I32 + i32_const(0) + ELSE + tag_test + END
+		return if plain_enums(p.m) then tag_test else present_tested(value, tag_test)
 	}
 	items = list_pattern_items(pattern) ?? return ø
 	fixed = #fixed_items(items)
-	value + count_in(type_of(pattern), ø, p) + i32_const(fixed) + (if fixed < #items then I32_GE_U else I32_EQ)
+	count_test = value + count_in(type_of(pattern), ø, p) + i32_const(fixed) + (if fixed < #items then I32_GE_U else I32_EQ)
+	if has_fact(pattern, Fact.UnionPart) then present_tested(value, count_test) else count_test
 }
+present_tested(value: list<int>, test: list<int>) as list<int> := value + REF_IS_NULL + IF + I32 + i32_const(0) + ELSE + test + END
 # A pattern's names are bound to their parts of the value after every test fits; the code leaves nothing. _ binds none.
 names_held(pattern: Node, value: list<int>, type: list<int>, p: Emission, f: Frame) as list<int> := {
 	if text(pattern) == WILDCARD { return [] }

@@ -39,9 +39,9 @@ don't need braces.
 
 Inverse dot: `a.b is b of a`  
 Also works in assignments and definitions:  
-`square of number = it*it`  
+`square of number := it*it`  
 Which is just the bracket less version of:  
-`square(number) = it*it`  
+`square(number) := it*it`  
 
 In fact this is the preferred way to define (property) methods out of scope. In scope it would look like this:  
 
@@ -171,7 +171,7 @@ Since Wax is inspired by English, each type declaration generates a plural form 
 peter's friend == friend of peter == peter[friend]  
 
 ### universal broadcasting  
-All functions are automatically broadcasting on lists and pair values:  
+All functions are automatically broadcasting on lists:  
 Use [[all]]all keyword and polymorphism if fine-grained behavior is required:  
 
 

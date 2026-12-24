@@ -31,7 +31,8 @@ class Person {
 The constructor is called `init`. The constructor names of other languages work too, with a note naming `init`:  
 `value` (its first wasp name), `constructor` (JavaScript), `__init__` (Python), `initialize` (Ruby), `__construct` (PHP),  
 `New` (VB.NET), `Create` (Delphi), `new` (Rust) and a method named like its class (C++, Java, C#). A name the program  
-also calls as a method (`p.new(2)`) stays a method. `new person()` builds what `person()` builds: `new` is superfluous.  
+also calls as a method (`p.new(2)`) stays a method. `new` is superfluous; after `use cpp`,  
+`new person()` is `person()`.  
 
 In general, this special logic is to be avoided and it is often a sign of bad style.  
 

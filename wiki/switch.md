@@ -86,5 +86,4 @@ runs only the case it picks, and falls back to its catch-all where the map fails
 - A comparison after a switch or match compares its value: `switch 3 {1: "one" 3: "three"} == "three"` is yes.  
 - `1 | 2`, `1 or 2` and `1, 2` as case keys mean either; `int or text` tests the type; `other` catches the rest.  
 - `if c {1} else 3+1`: the else takes the whole `3+1`.  
-- A while loop's value is its last body value (`i = 0; while i < 3 { i = i + 1 }` is 3).  
 - `for x in Countdown(3)` iterates an instance of a program class by its next() until ø.  

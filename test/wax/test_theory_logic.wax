@@ -8,9 +8,7 @@ use test.wax.scripted
 logic = "use logic\n"
 
 check("And.intro takes both proofs", said_of("and_intro", logic + "type of And.intro"), "(a: Prop) -> (b: Prop) -> a -> b -> And(a, b)")
-check("Not is a function to False", said_of("not_type", logic + "type of Not(True)"), "Prop")
 check("a law's statement is its type", said_of("swap_type", logic + "type of and_swap"), "(a: Prop) -> (b: Prop) -> And(a, b) -> And(b, a)")
-check("Equal at a level", said_of("equal_type", logic + "type of Equal[1](bool, bool.yes, bool.no)"), "Prop")
 check("Decidable is data", said_of("decidable_type", logic + "type of Decidable(True)"), "Type")
 check("a recursor's computing is refl's to prove: a wrong value is refused", refused_by(said_of("wrong_value", logic + "law wrong: Equal[1](bool, negated(bool.no), bool.no) := Equal.refl[1](bool, bool.no)")), "refused by value type")
 check("Exists eliminates into Prop only: its witness stays inside proofs", refused_by(said_of("exists_to_data", logic + "witness(h: Exists(bool, (x: bool) => True)): bool := Exists.recursor(bool, (x: bool) => True, (e: Exists(bool, (x: bool) => True)) => bool, (w: bool) => (p: True) => w, h)")), "refused by argument type")

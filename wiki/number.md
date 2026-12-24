@@ -156,11 +156,11 @@ A power of exact numbers stays exact; <!-- the float power runs only for floats.
 An element-wise operator applies to a plain number too (`3 .* 3` is 9).  
 
 `round` rounds halves away from zero (`round(2.5)` is 3), `⌊x⌋` floors, `⌈x⌉` ceils and `x as int` truncates toward  
-zero (`-2.7 as int` is -2). `x /= y` is exactly `x = x / y`, and an `x: int` keeps a whole number (`x: int = 7;  
-x /= 2` gives 3). A fraction reaching a declared int result is an error: declare number, or truncate with `as int`.  
+zero (`-2.7 as int` is -2). `x /= y` is exactly `x = x / y`. A fraction reaching a declared int is an  
+error (`x: int = 7; x /= 2`): declare number, truncate with `as int`, or divide whole with `x ÷= 2`, which gives 3.  
 
 Exact numbers raise divide by zero, which `try` catches (`try 1 / 0 else 7` is 7); computed floats give ∞ and NaN as  
-IEEE says. `10%` is 1/10 and `50 % of 200` is 100, while infix `%` stays the remainder. English number words are  
+IEEE says. Infix `%` is the remainder; after `use spoken`, `10%` is 1/10 and `50 % of 200` is 100. English number words are  
 numbers where nothing of that name is bound: `one plus two` is 3. `x ↑ n` is the power of a whole n and `x ↓ b` the log base b.  
 
 # Uncertain values  

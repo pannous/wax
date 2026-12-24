@@ -70,7 +70,7 @@ named_by_type(part: Node, type: text) as Node := {
 }
 # the type an optional one marks, `Email` of `Email?` and of `Email optional`; any other part itself
 type_alone(part: Node) as Node := if #direct_parts(part) == 2 and OPTIONAL_MARKS.contains(text(direct_parts(part)#2)) then direct_parts(part)#1 else part
-small_name(word: text) as text := lower(word[0 .. 1]) + word[1 ..]
+small_name(word: text) as text := ascii_lower(word[0 .. 1]) + word[1 ..]
 # the type of a function that calls itself and names none: the one its parameters' names say
 result_named(clause: Clause, types: list<text>) as Node? := {
 	named = clause.parameters.filter(parameter => parameter is symbol and small_name(text(parameter)) == text(parameter) and types.contains(text(parameter)))

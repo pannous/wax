@@ -4,3 +4,7 @@ sapply(xs: list<T>, f: (T) -> U): list<U> := xs.map(f)
 lapply(xs: list<T>, f: (T) -> U): list<U> := xs.map(f)
 vapply(xs: list<T>, f: (T) -> U): list<U> := xs.map(f)
 c(xs: list<T>): list<T> := xs
+# `x <- 3` assigns, R's arrow; without `use R` it is refused
+infix operator <-(name, value) := value
+operator <- has precedence below implies
+rule ($name <- $value) => ($name = $value)

@@ -7,6 +7,7 @@ use json
 use text
 use units
 use list
+use map
 
 # how long one curl window of a server-sent event stream stays open
 STREAM_WINDOW_SECONDS = 3
@@ -38,6 +39,11 @@ next(feed: Feed): any := {
 	}
 }
 take(feed: Feed, n: int): list<any> := [feed.next() for i in 1 to n]
+
+# a feed that never ends, each event a map: `edit.title` reads its entry
+class MapFeed { events: Feed }
+next(feed: MapFeed): map<text, any> := as_data_map(feed.events.next())
+take(feed: MapFeed, n: int): list<map<text, any>> := feed.events.take(n).map(event => as_data_map(event))
 
 kept_all(event: any): bool := yes
 

@@ -13,8 +13,8 @@ FLOORS = [4.5, 2.5, 1.0]
 QUAKE_PERIOD = 60s
 
 # the last day's quakes of at least the magnitude, then each new one
-quakes(magnitude: float = 2.5, every: Quantity = QUAKE_PERIOD): Feed :=
-	polled(every, () => quakes_now(magnitude), quake => text(as_data_map(quake).url))
+quakes(magnitude: float = 2.5, every: Quantity = QUAKE_PERIOD): MapFeed :=
+	MapFeed(polled(every, () => quakes_now(magnitude), quake => text(as_data_map(quake).url)))
 
 # the day's quakes of at least the magnitude, as the USGS lists them now
 quakes_now(magnitude: float): list<any> := {

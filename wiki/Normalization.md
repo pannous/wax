@@ -95,10 +95,6 @@ law widened(a: nat, b: nat, h: a < b): a < b + 1
 law widened(a∈ℕ, b∈ℕ): a < b  ⇒ a < b + 1  
 
 
-## Hint Modes  
-
-`--no-hints` turns the hints off (see [[cli]]).  
-
 ## Hint Output Format  
 
 Hints are emitted to stderr with colored output:  

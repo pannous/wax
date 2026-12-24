@@ -19,3 +19,9 @@ bar = 3
 check("a variable named as an operator of music is the program's", [bar, bar + 1], [3, 4])
 cancel(job: Task): text := "mine"
 check("the program's function wins over the module's with the same types", cancel(go { 1 }), "mine")
+# the words of the modules for other languages (use kotlin, cpp, python …) are the program's own without their use
+new = 3
+dict = {a: 1}
+percent(n) := n % 4
+unsigned = 5
+check("other languages' words name a program's own values", [new, dict.a, percent 7, unsigned], [3, 1, 3, 5])

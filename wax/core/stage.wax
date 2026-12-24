@@ -536,10 +536,10 @@ HOLE_SIGN := "$"
 # the word a failure written by the compiler calls, `raise "…"`
 RAISE_WORD := "raise"
 REST_MARK := "..."
-/* A list pattern, `[]`, `[first, ...rest]`: its items' patterns, a last `...name` naming the items after them; ø for
-   any other pattern */
-list_pattern_items(pattern: Node) as list? := match pattern {
-	List(items, Square, separator) => items
+/* A list pattern, `[]`, `[first, ...rest]`: its items' patterns, a last `...name` naming the items after them, a last
+   `...[a, b]` a list pattern of them, whose items follow; ø for any other pattern */
+list_pattern_items(pattern: Node) as list<Node>? := match pattern {
+	List(items, Square, separator) => items.flat_map(item => list_pattern_items(rest_named(item) ?? Empty) ?? [item])
 	_ => ø
 }
 # A list pattern's `...name` gives the rest this name; any other item gives ø.

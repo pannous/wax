@@ -7,5 +7,3 @@ doubled_plus_one := doubled | plus_one
 check(":= with a pipe of functions binds their composition", doubled_plus_one(4), 9)
 name, age, source = "Crystal, 123, GitHub".split(", ")
 check("names parted by commas take a list's items", source, "GitHub")
-arrowed <- 3
-check("R's <- assigns", arrowed, 3)

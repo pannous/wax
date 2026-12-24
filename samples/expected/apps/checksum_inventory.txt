@@ -1,5 +1,5 @@
 manifest of 3 files:
-  readme.txt  14 bytes  sha256 81f53fa1e9f4…  crc32 4110198690
+  readme.txt  14 bytes  sha256 d27e20485c70…  crc32 4075868508
   notes.txt  18 bytes  sha256 93e7f286e52c…  crc32 520320620
   data.csv  15 bytes  sha256 970f9a8e919c…  crc32 541711722
 empty text sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855

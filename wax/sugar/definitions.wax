@@ -44,7 +44,8 @@ pattern Bodied = $type $body
 rule def ($head -> $result) => def $head: $result
 rule def $head: Bodied($type, $body: Braces) => ($head: $type := $body)
 # rule def $head : $body: Braces => ($head := $body) todo this block pattern should be caught by parser, same as indent!?
-rule const ($name = $value) => ($name := $value) # todo lost semantics!
+enum Immutable { const, val, final }
+rule $word: Immutable ($name = $value) => ($name := $value) # todo lost semantics!
 # a property of a value (decision property-accessors): `canvas.width := canvas_width` the getter width(canvas), read
 # as canvas.width; `canvas.width(w) := …` the setter width(canvas, w), called as canvas.width(w)
 rule ($subject.$name := $body) => ($name($subject) := $body)

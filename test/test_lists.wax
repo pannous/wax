@@ -249,3 +249,4 @@ class Shop { place: text }
 class Shop list { owner: text }
 errands: Shop list = Shop list("Ann")
 check("a class the program names `Shop list` is that class", errands.owner, "Ann")
+check("a list's items join in a type each fits, whichever comes first", show([[1], [2, "a"]]), "[[1], [2, \"a\"]]")

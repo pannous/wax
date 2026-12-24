@@ -37,6 +37,8 @@ rule $a ∉ $b => not ($a in $b)
 # A predicate after `is` is called on the value: `xs is empty` is empty(xs); a
 # type's name stays a type test. This declaration rule checks how the word after `is` is declared.
 rule $x is $p: predicate => $p($x)
+rule ($x is a $type: type) => $x is $type
+rule ($x is an $type: type) => $x is $type
 # `are` is the plural of `is` (wiki/all.md): `all xs are even` asks it of every item, `xs that are even` keeps the
 # items it holds for
 rule all $items... are $property... => all($items, item => item is $property...)

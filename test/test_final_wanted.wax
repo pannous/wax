@@ -3,3 +3,5 @@ use test.check
 
 final kept = 3
 check("a final name reads its value, as a const one does", kept, 3)
+val held = 8
+check("a val name reads its value, as a const one does", held, 8)

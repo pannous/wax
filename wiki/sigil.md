@@ -24,7 +24,7 @@ and most importantly the second representation is the canonical way to input cod
 similarly as for brackets and braces there is always an equivalent [[keyword]] for sigil operators:  
 
 & [[sigil]] for [[function pointer]]  
-`map &square [1 2 3] == [1 4 9]`  
+`[1 2 3].map(&square) == [1 4 9]`  
 can be written without '&' as  
 `map function square on [1 2 3] == [1 4 9]`  
 or just as  

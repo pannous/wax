@@ -22,7 +22,7 @@ others look things up here when a task needs them.
   outside wax/core and wax/kernel a change of about 10 lines lands at once and is reviewed afterwards.  
 - Commit and push your branch's progress all the time, notes, handovers and WIP included: a box or session can  
   disappear. Before and after a task `git status` shows a clean tree, up to date with origin/main.  
-- Deliverable source starts in its proper tracked folder: examples in the samples repository, libraries in lib/, compiler proofs in wax/proofs/, outcome tests in test/. Never develop these in data/ for later promotion. Temporary diagnostic source belongs in probes/. Respect the samples repository boundary and use its own cowtree when changing it.  
+- Deliverable source starts in its proper tracked folder: examples in samples/, libraries in lib/, compiler proofs in wax/proofs/, outcome tests in test/. Never develop these in data/ for later promotion. Temporary diagnostic source belongs in probes/.  
 - Generated output (logs, dumps, builds) goes in your own worktree's data/. Logs that must outlive your session:  
   /Users/me/dev/angles/wax/data/logs/<role or card>/. Nothing goes under ~/Library: all data stays local in the repo.  
 - Whoever meets the user's uncommitted edits integrates them at once: complete, run, commit as "(user)", push.  

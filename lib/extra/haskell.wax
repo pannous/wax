@@ -1,0 +1,4 @@
+/* Haskell's order, the function first: `use haskell`. `map &square xs` is `xs.map(square)`, and a fold without its list
+   is a function, `total := fold +` */
+map(f: (T) -> U, xs: list<T>) as list<U> := xs.map(f)
+rule fold $f => xs => xs.drop(1).fold(xs#1, $f)

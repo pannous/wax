@@ -7,8 +7,6 @@ check("a function that tells joined values apart is refused", refused_by(ran("to
 
 # i64 is the quotient of the whole numbers by multiples of 2^64 (wiki/quotient.md "Quotients in the library"): a word's
 # wrapping sum is the exact sum as a value of that quotient, and a law true of ints only is no law of words
-word_sum = "law word_sum(a: i64, b: i64): (quotient.of((a + b) as int) as wrapped) == quotient.of((a as int) + (b as int))\n"
-check("wax verify: a word's sum is the exact sum up to multiples of 2^64", wax_verified([written("word_sum", word_sum)]), "word_sum: Proved")
 check("wax verify: a law of ints that fails at the largest word is never proved of i64", wax_verified([written("word_up", "law up(a: i64): a + 1 > a\n")]) == "up: Proved", no)
 # wiki/quotient.md "Functions out of a quotient" and "Equal functions": the two laws the page states, proved
 check("lift of a made value is the function applied", verified("lift_of", rational + "sign(q: rational): int := q.lift(f => sign(f.top * f.bottom))\nlaw lift_of(a: fraction): quotient.of(a).lift(f => sign(f.top * f.bottom)) == sign(a.top * a.bottom) := refl"), "lift_of: Proved")

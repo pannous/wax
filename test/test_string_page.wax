@@ -26,3 +26,7 @@ for each word in "d e" { units.add(word) }
 for each letter in "fg" { units.add("${letter}") }
 check("for each names the unit of a text it walks", units, ["195", "169", "a b", "c", "d", "e", "f", "g"])
 check("the lines of a text", "a\n\nb\n".lines, ["a", "", "b"])
+check("upper and lower know all of Unicode", [upper("straße é"), lower("ÀÉ Ж"), "ab1".upper, lower("AB1")], ["STRASSE É", "àé ж", "AB1", "ab1"])
+shouted(t: text): text := t.upper ! Pure
+is_ascii(t: text) := "own"
+check("upper is Pure, and its helpers' names are free", [shouted("straße"), is_ascii("a")], ["STRASSE", "own"])

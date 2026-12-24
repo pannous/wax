@@ -1,0 +1,17 @@
+# Phrases as people say them (lib/extra/spoken.wax)
+use test.check
+use spoken
+
+check("10%", 10%, 1/10)
+check("50 % of 200", 50 % of 200, 100)
+check("% between two numbers stays the remainder", 7 % 4, 3)
+walked = []
+each [1,2,3]: walked.add(it)
+all [1,2,3]: walked.add(it)
+check("each and all walk a list as for does", walked, [1, 2, 3, 1, 2, 3])
+numbers = [1 2 3 4]
+above = []
+all numbers > 2: above.add(it)
+check("all walks the items a comparison keeps", above, [3, 4])
+check("all are stays a test", all [2, 4] are even, yes)
+check("expect counts as a test does", expect 30 10+20, "✓ 1 test passed")

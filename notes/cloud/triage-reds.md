@@ -7,7 +7,7 @@ THE PART: your prompt names it as `PART <k> of <kind>`. Take the lines of `test/
 - `rest`: all others; three parts.  
 Sort the file names (LC_ALL=C) and cut them into the parts one after the other, whole files, so that each part holds about the same number of lines. State your first and last file and your count.  
 
-TOOLS: `bash scripts/cloud-toolchain.sh "$PWD"`, then start each Bash call with `. /etc/profile.d/wax-toolchain.sh &&`. Build once with `test/wax/run.sh --wait hello` (detached, read with a bounded loop: no Bash call may last over 9 minutes). The wiki, the specification, is its own repository: clone https://github.com/pannous/wax.wiki.git beside it, for reading. The samples are pannous/samples.  
+TOOLS: `bash scripts/cloud-toolchain.sh "$PWD"`, then start each Bash call with `. /etc/profile.d/wax-toolchain.sh &&`. Build once with `test/wax/run.sh --wait hello` (detached, read with a bounded loop: no Bash call may last over 9 minutes). The wiki, the specification, is the folder wiki/. The samples are the folder samples/.  
 
 FOR EACH CHECK: find it in its test file, run its program alone, note what wax gives now and what is expected. Then look for the form in the wiki and count the samples, lib and wax files that use it, or would clearly read better with it. Put it in one class:  
 - `GREEN`: passes now; the list is out of date.  

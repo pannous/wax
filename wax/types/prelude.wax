@@ -159,8 +159,9 @@ show(e: enum) as text := prim case_name(e)
 text(type: Sort(u)) as text := prim as_is(type)
 show(type: Sort(u)) as text := text(type)
 ==(a: Sort(u), b: Sort(u)) as bool := text(a) == text(b)
-# a value's type as a value (wiki/function.md, wiki/value.md): `type(3)` is int
+# a value's type as a value (wiki/function.md, wiki/value.md): `type(3)` is int; `p.class` asks it too (wiki/reflection.md)
 type(x: T) := type of x
+class(x: T) := type of x
 /* the number of the case at an index among cases written with numbers (sugar/records.wax numbered): its own, else one
    more than the case before it, the first's 0 */
 case_value(numbers: list<int?>, index: int) as int := numbers.take(index + 1).fold(-1, (before, number) => number ?? before + 1)
@@ -188,7 +189,7 @@ text(t: text = "") as text := t
 int(n: int = 0) as int := n
 float(x: float = 0.0) as float := x
 bool(b: bool = no) as bool := b
-@read text(c: codepoint) as text := encoded(ord(c), 1, 1)
+@read text(c: codepoint) as text := encoded(ord(c))
 show(c: codepoint) as text := show(text(c))
 text(b: bool) as text := if b then "yes" else "no"
 # an optional's text: its value's, or ø when it is missing

@@ -95,13 +95,14 @@ pattern_typed(pattern: Node, type: Term, s: TypingState, f: TypeFrame) as Node :
 	named = shape_named(pattern, s)
 	narrows = narrowed_type(named)
 	if named != ø and narrows != ø and narrows == type { holes_remembered(pattern, named, s, f) }
-	if list_pattern_items(pattern) != ø { return list_pattern_typed(pattern, type, s, f) }
+	listing = list_pattern_items(pattern) != ø
 	# A case of an optional's value, `Text(name)`, fits a Node? holding a text node, never ø.
 	base = base_of_optional(type)
 	if base != ø and (pattern is Call or is_case_name(pattern)) { return pattern_typed(pattern, base, s, f) }
-	# A case of an enum a union holds, `red` on a Light or int, fits where the value is of that enum: the part's optional
-	part = if is_union(type) then union_parts(type).find(each => case_named(each, case_name(pattern), s) != ø) else ø
-	if part != ø { return with_fact(pattern_typed(pattern, optional_type(part!), s, f), Fact.UnionPart, True) }
+	# A case of an enum a union holds, `red` on a Light or int, or a list it holds, `[x]` on an int or list<int>, fits where the value is of that part: the part's optional
+	part = if is_union(type) then union_parts(type).find(each => if listing then item_type(each) != ø else case_named(each, case_name(pattern), s) != ø) else ø
+	if part != ø { return with_fact(pattern_typed(pattern, if listing then part! else optional_type(part!), s, f), Fact.UnionPart, True) }
+	if listing { return list_pattern_typed(pattern, type, s, f) }
 	written = if pattern is Call then case_pattern_typed(pattern, type, s, f) else if is_case_name(pattern) or names_subject_case(pattern, type, s) then case_in_enum_typed(case_bound(pattern, type, s), s, type) else as_wanted(typed_form(pattern, s, f, type), type, s, f)
 	# a text is a reference as it is, so on an any no box says its type
 	tested = if boxed_fit(value_type(written) ?? type, type, s.reads) then with_type_of(written, type) else written

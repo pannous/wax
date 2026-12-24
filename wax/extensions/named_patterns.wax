@@ -86,4 +86,4 @@ names_type(value: Node) as bool := match value {
 	Key(called, Op.None, List(arguments, Less, separator)) => yes
 	_ => no
 }
-is_capitalised(name: text) as bool := is_alpha(name[0 .. 1]) and name[0 .. 1] == upper(name[0 .. 1])
+is_capitalised(name: text) as bool := is_alpha(name[0 .. 1]) and name[0 .. 1] == ascii_upper(name[0 .. 1])

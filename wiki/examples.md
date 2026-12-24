@@ -46,10 +46,11 @@ Behavior can be refined via [[overloading]]
 
 ## folding (left associative)  
 ```wax
-sum := fold +; sum [1 2 3]
+use haskell
+total := fold +; total [1 2 3]   // 6
 ```
 
-`fold +` takes one list argument (result `6`).  
+After `use haskell`, `total := fold +` is a function that adds up a list.  
 ## similarity operator  
 `1/3 ≈ 0.33333`  
 

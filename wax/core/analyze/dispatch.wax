@@ -139,8 +139,8 @@ dispatching_named(name: Node, called: Node, counted: list<Signature>, types: lis
    DEBT: a dispatcher links the types module (for its refusal and its char-to-text reads), so a host calling a module's
      export without the types module beside it traps at instantiation. Fix: the dispatcher's refusal and reads are the module's own code. */
 exported_dispatchers(defined: list<Signature>, s: TypingState) := {
-	# a definition giving a type, or a law, is no function a dispatcher can choose at run time
-	own = defined.filter(definition => computes(definition) and not is_law(definition, s))
+	# a definition giving a type, a law or an axiom is no function a dispatcher can choose at run time
+	own = defined.filter(definition => computes(definition) and not is_law(definition, s) and not is_axiom(define_of(definition, s)))
 	for word in own.map(definition => definition.name).unique {
 		overloads = own.filter(definition => definition.name == word).map(definition => reached(definition, s))
 		types = overloads#1.parameters.map(type => ANY_TERM)
@@ -369,9 +369,9 @@ tested_taking(definition: Signature, types: list, s: TypingState) as bool := {
 	tested = tested_places(definition, types, s)
 	tested != [] and (1 to #types).all(at => tested.contains(at) or takes_held(types#at, definition.parameters#at, s))
 }
-/* whether a place takes a value as it is held, binds its letters to it, or is a function type taking a function value:
+/* whether a place takes a value as it is held, has no type written, binds its letters to it, or is a function type taking a function value:
    `recursor(base: T, step: (nat, T) -> T, …)` takes 0 and a function literal, `pumped(done: () -> bool, …)` a named function */
-takes_held(given: Term?, wanted: Term?, s: TypingState) as bool := has_letters(wanted) or function_parts(wanted) != ø or converts_freely(given, wanted, s)
+takes_held(given: Term?, wanted: Term?, s: TypingState) as bool := wanted == ø or has_letters(wanted) or function_parts(wanted) != ø or converts_freely(given, wanted, s)
 /* a part of a union, or the type a shape among its parts narrows, `Node` of an `int or Error`, is tested for; a value
    read into what a narrowing narrows is not, as a test reads it as it is held: a codepoint is no char's test */
 tested_fit(wanted: Term, given: Term, s: TypingState) as bool := wanted != given and (tested_when_run(wanted, given, s.records) or is_union(given) and union_parts(given).any(part => narrowed_type(part) == wanted)) or conversion(given, wanted, s) == Narrowed and conversion(given, narrowed_type(wanted) ?? wanted, s) != Conversion.Read
