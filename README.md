@@ -11,7 +11,7 @@
 <!-- wax WebAssembly Axioms  wachs=grow@german 哇匸 wāxì wāxǐ -->  
 <!-- W∃∀L  ⩖∃∀⌊ ω∃∀𝓁 𝗐∃∀𝗅  ∃∀  ∃∀  ∃∀  ∃∀  𝕨∃∀𝕝   𝔴∃∀𝔩  𝖜∃∀𝖑    common weal = wealth ++  weal ≈ real uwu ;) -->  
 
-A formal data format and programming language, compiled straight to Wasm GC.  
+**Wax** is a new formal notation for both data and code.  
 
 ```wax
 axiom contact.age > 0
