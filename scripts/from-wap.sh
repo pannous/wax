@@ -3,7 +3,11 @@
 # track on their origin's main branch (as those folders last fetched it: they are only read), gives files, folders and
 # text the new name, puts the result in place of what the run before made, and commits it as "update from wap <sha8>".
 # What only Wax has (WAX_ONLY) stays. No renamed file is edited by hand: what comes out wrong is mended here.
+# With --branch, an unfinished branch of wap comes over as a branch here of the same name: the commit it left main at
+# and its tip are renamed alike, and what lies between them is put on Wax's main as one commit. Where main has changed
+# the same lines, the branch holds both with conflict marks, the files are named, and the exit is 1.
 # usage: scripts/from-wap.sh [--no-commit] <wap folder> <wax folder>
+#        scripts/from-wap.sh --branch [samples:|wiki:]<branch of origin> <wap folder> <wax folder>
 set -euo pipefail
 
 # files only Wax has, by their path here; the run leaves them alone, and wap's file of the same new name stays out
@@ -27,34 +31,42 @@ WAP_PROGRAMS='scripts/wap-(census|size)\.warp'
 # a file whose name ends in a quote is a stray of a shell mishap: left behind, said
 STRAY="[\"']\$"
 
-commit=1
-[ "${1-}" != --no-commit ] || { commit=; shift; }
+commit=1 branch=
+case ${1-} in
+	--no-commit) commit=; shift ;;
+	--branch) branch=${2-}; shift 2 ;;
+esac
 [ $# = 2 ] || { sed -n '2,/^set /p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 2; }
 wap=$(cd "$1" && pwd) wax=$(cd "$2" && pwd)
 [ "$wap" != "$wax" ] || { echo "from-wap: wap and Wax are the same folder" >&2; exit 2; }
 [ -d "$wax/.git" ] || git -C "$wax" init -q -b main
-[ -z "$commit" ] || [ -z "$(git -C "$wax" diff --name-only HEAD 2>/dev/null)" ] || { echo "from-wap: $wax has uncommitted changes; commit them first" >&2; exit 1; }
+[ -z "$commit$branch" ] || [ -n "$branch" ] || [ -z "$(git -C "$wax" diff --name-only HEAD 2>/dev/null)" ] || { echo "from-wap: $wax has uncommitted changes; commit them first" >&2; exit 1; }
 
-staging=$(mktemp -d "$wax/.git/from-wap.XXXXXX")
-trap 'rm -rf "$staging"' EXIT
-from=()
-for repository in "${REPOSITORIES[@]}"; do
-	IFS=: read -r folder branch place <<<"$repository"
-	mkdir -p "$staging/$place"
-	git -C "$wap/$folder" archive "$branch" | tar -xf - -C "$staging/$place"
-	from+=("$(basename "$(cd -P "$wap/$folder" && pwd)") $(git -C "$wap/$folder" rev-parse --short=8 "$branch")")
-done
+work=$(mktemp -d "$wax/.git/from-wap.XXXXXX")
+trap 'rm -rf "$work"' EXIT
 
-(cd "$staging" && find . \( -type f -o -type l \) | sed 's|^\./||' | LC_ALL=C sort) | while IFS= read -r file; do
-	if [[ $file =~ $STRAY ]]; then echo "from-wap: stray left behind: $file" >&2; rm "$staging/$file"
-	elif [[ $file =~ $LEFT_BEHIND && ! $file =~ ^$WAP_PROGRAMS$ ]]; then rm "$staging/$file"; fi
-done
-find "$staging" -type d -empty -delete
-
+# unpacked <folder in wap> <commit> <staging folder>: what the commit tracks
+unpacked() { mkdir -p "$3" && git -C "$wap/$1" archive "$2" | tar -xf - -C "$3"; }
+# mended <staging folder> <strict: 1 or "">: what stays behind removed, the rest given the new name; strict: a text a
+# mend looks for and does not find stops the run, else (an older commit's text) it is said
+mended() {
+	left_behind "$1"
+	named_anew "$1" "$2"
+	# the line endings the commit hook gives Markdown, given before the comparison, so a run changing nothing commits nothing
+	! command -v md-line-breaks >/dev/null || find "$1" -name '*.md' -type f -exec md-line-breaks {} + >/dev/null
+}
+left_behind() {
+	(cd "$1" && find . \( -type f -o -type l \) | sed 's|^\./||' | LC_ALL=C sort) | while IFS= read -r file; do
+		if [[ $file =~ $STRAY ]]; then echo "from-wap: stray left behind: $file" >&2; rm "$1/$file"
+		elif [[ $file =~ $LEFT_BEHIND && ! $file =~ ^$WAP_PROGRAMS$ ]]; then rm "$1/$file"; fi
+	done
+	find "$1" -mindepth 1 -type d -empty -delete
+}
 # the new name in every path and text of the folder; a file holding a zero byte is no text: said when it names wap
-perl -CS -Mutf8 -MFile::Find -e '
+named_anew() { perl -CS -Mutf8 -MFile::Find -e '
 	use strict; use warnings; use Encode;
-	my $root = shift;
+	my ($root, $strict) = @ARGV;
+	sub unmended { $strict ? die @_ : warn @_ }
 	# wap as a word, or a part of a name between _ - . / digits and capitals (wap1, WAP_SEED, WapValues); a letter before
 	# it makes another word (swap), but for an escape in a text (\nwap) and a C definition (-DWAP_SEED)
 	my $starts = qr/(?:(?<![A-Za-z])|(?<=\\[nrt]))/;
@@ -81,18 +93,18 @@ perl -CS -Mutf8 -MFile::Find -e '
 		# the candle is the icon
 		$text =~ s/\x{1F300} ?(?=Wap\b)/\x{1F56F} /g;
 		if ($path eq "README.md") {
-			$text =~ s{^# 𖣲 Wap *$}{# <img src="web/playground/candle.svg" alt="" height="40"> Wap  }m or die "from-wap: README.md has no title line to put the candle in\n";
+			$text =~ s{^# 𖣲 Wap *$}{# <img src="web/playground/candle.svg" alt="" height="40"> Wap  }m or unmended "from-wap: README.md has no title line to put the candle in\n";
 			$text =~ s/^\*\*WebAssembly Programming language\*\* *\n//m;   # Wax is a plain name
 		}
 		$text =~ s/𖣲 (?=Wap\b)//g if $path eq "wiki/Home.md";
 		if ($path eq "web/playground/index.html") {
 			$text =~ s{<!-- inline, so no favicon.ico request fails in the console -->}{<!-- named, so no favicon.ico request fails in the console -->};
-			$text =~ s{<link rel="icon" href="data:image/svg[^\n]*">}{<link rel="icon" type="image/svg+xml" href="candle.svg">} or die "from-wap: index.html has no page icon to replace\n";
+			$text =~ s{<link rel="icon" href="data:image/svg[^\n]*">}{<link rel="icon" type="image/svg+xml" href="candle.svg">} or unmended "from-wap: index.html has no page icon to replace\n";
 			$text =~ s{the same \x{1F300} as a picture}{the same candle as a picture};
-			$text =~ s{<h1>\x{1F300}}{<h1><img src="candle.svg" alt="" class="candle">} or die "from-wap: index.html has no title icon to replace\n";
+			$text =~ s{<h1>\x{1F300}}{<h1><img src="candle.svg" alt="" class="candle">} or unmended "from-wap: index.html has no title icon to replace\n";
 		}
 		if ($path eq "web/playground/build.sh") {
-			$text =~ s{\bapple-touch-icon\.png\b}{candle.svg apple-touch-icon.png} or die "from-wap: build.sh ships no icon\n";
+			$text =~ s{\bapple-touch-icon\.png\b}{candle.svg apple-touch-icon.png} or unmended "from-wap: build.sh ships no icon\n";
 			$text =~ s{^DOMAIN=wap\.}{DOMAIN=wax.}m;
 		}
 		if ($path eq "web/playground/playground.css") { $text .= "h1 .candle { height: 1.1em; vertical-align: -0.15em; }\n" }
@@ -106,6 +118,7 @@ perl -CS -Mutf8 -MFile::Find -e '
 		return join "", map { /^(?:$kept)$/ ? $_ : renamed($_) } split /($kept)/, $text;
 	}
 	# what a file says of this one machine, said in general or read from the machine'\''s own file (scripts/lib/platform.sh)
+	my $samples_cloned = [qr{ The samples, a repository of their own that test/wap/test_samples\.sh compiles and runs, go into the checkout: `\[ -d samples \] \|\| git clone [^`]*`;}, " The samples are in the checkout;"];
 	my %general = (
 		"scripts/lib/platform.sh" => [
 			[qq{if [ "\$(uname)" = Darwin ]; then slot_store=\${WARP_COMPILER_STORE:-/Volumes/Build/compilers}\n},
@@ -134,6 +147,31 @@ perl -CS -Mutf8 -MFile::Find -e '
 				qq{# fetched <address of a release\x{27}s asset> <file>: by gh where it is signed in, which reads a private repository\x{27}s too\nfetched() {\n\tlocal asset=\${1##*/} release=\${1%/*}\n\tif gh auth status >/dev/null 2>&1; then gh release download "\${release##*/}" --repo "\$REPOSITORY" --pattern "\$asset" --output "\$2" --clobber\n\telse curl -fsSL --retry 3 "\$1" -o "\$2"; fi || fail "the download of \$1 failed"\n}}],
 		],
 		".github/workflows/cloud-toolchain.yml" => [["sudo bash scripts/cloud-toolchain.sh", "sudo -E bash scripts/cloud-toolchain.sh"]],
+		# samples/ and wiki/ come with the checkout
+		"notes/cloud/landing-suite.md" => [$samples_cloned],
+		"notes/cloud/full-suite.md" => [$samples_cloned],
+		"notes/cloud/fix-faults.md" => [["The wiki is its own repository, for reading: https://github.com/pannous/wap.wiki.git.", "The wiki is the folder wiki/."]],
+		"notes/cloud/triage-reds.md" => [
+			["The wiki, the specification, is its own repository: clone https://github.com/pannous/wap.wiki.git beside it, for reading.", "The wiki, the specification, is the folder wiki/."],
+			["The samples are pannous/samples.", "The samples are the folder samples/."],
+		],
+		"notes/agents/procedure.md" => [
+			["examples in the samples repository", "examples in samples/"],
+			[qr{ Respect the samples repository boundary and use its own cowtree when changing it\.}, ""],
+		],
+		"notes/agents/handbook.md" => [[qr{\(`wiki/` in the main checkout, its own repo pannous/warp\.wiki, branch master only: `git push origin\s+HEAD:master`\)}, "(`wiki/`, in the tree like all else)"]],
+		"AGENTS.md" => [["`samples/` (its own repository)", "`samples/`"]],
+		"scripts/compiler-growth.sh" => [
+			[qr{# the wiki is its own clone in the main checkout only.*?\n(?=\[ "\$used_by")}s, qq{[ -n "\$spec" ] && git cat-file -e "\$tip:\$spec" 2>/dev/null && exit 0\n}],
+			[q{is no page of $wiki_home/wiki (its own clone, pannous/wap.wiki)}, q{is no page of the wiki}],
+		],
+		"test/wap/test_samples.sh" => [
+			["the samples repository\x{27}s .wap files", "the .wap files of samples/"],
+			["the folder defaults to the checkout\x{27}s samples link", "the folder defaults to the checkout\x{27}s samples/"],
+			["link the samples repository there or pass", "pass"],
+		],
+		# the checksum of a text that holds the name
+		"samples/expected/apps/checksum_inventory.txt" => [["sha256 81f53fa1e9f4…  crc32 4110198690", "sha256 d27e20485c70…  crc32 4075868508"]],
 		"samples/graphics/gallery/render.sh" => [
 			["WAP_TREE=\${WAP_TREE:-\$HOME/dev/angles/wap}\ncd \"\$(dirname \"\$0\")\"\n", "cd \"\$(dirname \"\$0\")\"\nWAP_TREE=\$(git rev-parse --show-toplevel)\n"],
 		],
@@ -145,7 +183,7 @@ perl -CS -Mutf8 -MFile::Find -e '
 		for my $change (@{$general{$path} // []}) {
 			my ($from, $to) = @$change;
 			$from = quotemeta $from unless ref $from;
-			$text =~ s/$from/$to/ or die "from-wap: $path no longer says $from: mend %general\n";
+			$text =~ s/$from/$to/ or unmended "from-wap: $path no longer says $from: mend %general\n";
 		}
 		$text =~ s{(?:(?:~|/Users/\w+)/(?:dev/(?:(?:bin|apps|script|angles)/)?|Documents/notes/|(?=wasp/))|/Volumes/Worktrees/)(?=\w)}{}g unless $path =~ $own_paths;
 		return $text;
@@ -168,16 +206,54 @@ perl -CS -Mutf8 -MFile::Find -e '
 		$wanted = renamed($wanted);
 		$wanted eq $name or rename $path, "$folder/$wanted" or die "$path: $!";
 	}
-' "$staging"
-
-# the line endings the commit hook gives Markdown, given before the comparison, so a run changing nothing commits nothing
-! command -v md-line-breaks >/dev/null || find "$staging" -name '*.md' -type f -exec md-line-breaks {} + >/dev/null
+' "$1" "$2"; }
 
 # listed: the files of a list standing on its input, but Wax's own, a folder's files too
 listed() { awk -v only="${WAX_ONLY[*]}" 'BEGIN { count = split(only, own, " ") } { for (i = 1; i <= count; i++) if ($0 == own[i] || (own[i] ~ /\/$/ && index($0, own[i]) == 1)) next; print }'; }
-(cd "$staging" && find . \( -type f -o -type l \) | sed 's|^\./||' | listed | LC_ALL=C sort) >"$staging.new"
+# files <staging folder>: its files but Wax's own, sorted
+files() { (cd "$1" && find . \( -type f -o -type l \) | sed 's|^\./||' | listed | LC_ALL=C sort); }
+
+if [ -n "$branch" ]; then
+	folder=.
+	case $branch in samples:* | wiki:*) folder=${branch%%:*} ;; esac
+	name=${branch#"$folder":}
+	for repository in "${REPOSITORIES[@]}"; do [ "${repository%%:*}" != "$folder" ] || IFS=: read -r _ main place <<<"$repository"; done
+	tip=$(git -C "$wap/$folder" rev-parse --verify -q "origin/$name^{commit}") || { echo "from-wap: no branch origin/$name in $wap/$folder" >&2; exit 2; }
+	! git -C "$wax" rev-parse --verify -q "refs/heads/$name" >/dev/null || { echo "from-wap: $wax has a branch $name already" >&2; exit 2; }
+	left=$(git -C "$wap/$folder" merge-base "$main" "$tip")
+	# renamed_commit <commit of wap> <parent option…>: a commit here of its renamed files
+	renamed_commit() {
+		local staging=$work/$1 at=$1
+		shift
+		unpacked "$folder" "$at" "$staging/$place" && mended "$staging" "" || return 1
+		export GIT_INDEX_FILE=$work/index
+		rm -f "$GIT_INDEX_FILE"
+		files "$staging" | git --git-dir="$wax/.git" --work-tree="$staging" add -f --pathspec-from-file=- || return 1
+		git -C "$wax" commit-tree "$(git --git-dir="$wax/.git" write-tree)" "$@" -m "$at"
+		unset GIT_INDEX_FILE
+	}
+	base=$(renamed_commit "$left") && head=$(renamed_commit "$tip" -p "$base")
+	conflicts=
+	merged=$(git -C "$wax" merge-tree --write-tree --name-only --no-messages --merge-base="$base" main "$head") || conflicts=$(tail -n +2 <<<"$merged")
+	subjects=$(git -C "$wap/$folder" log --reverse --no-merges --format='- %s' "$left..$tip" | perl -pe 's/(?<![A-Za-z])wap(?![a-z])/wax/g')
+	made=$(git -C "$wax" commit-tree "$(head -1 <<<"$merged")" -p main -m "chore: unfinished work of the branch $name" -m "$subjects" ${conflicts:+-m "Conflicts with main to settle:
+$conflicts"})
+	git -C "$wax" branch "$name" "$made"
+	git -C "$wax" --no-pager log --oneline --stat -1 "$name"
+	[ -z "$conflicts" ] || { printf 'from-wap: %s conflicts with main in:\n%s\n' "$name" "$conflicts" >&2; exit 1; }
+	exit 0
+fi
+
+staging=$work/all
+from=()
+for repository in "${REPOSITORIES[@]}"; do
+	IFS=: read -r folder main place <<<"$repository"
+	unpacked "$folder" "$main" "$staging/$place"
+	from+=("$(basename "$(cd -P "$wap/$folder" && pwd)") $(git -C "$wap/$folder" rev-parse --short=8 "$main")")
+done
+mended "$staging" 1
+files "$staging" >"$staging.new"
 git -C "$wax" -c core.quotepath=off ls-files | listed | LC_ALL=C sort >"$staging.old"
-trap 'rm -rf "$staging" "$staging.new" "$staging.old"' EXIT
 (cd "$wax" && LC_ALL=C comm -13 "$staging.new" "$staging.old" | tr '\n' '\0' | xargs -0 rm -f)
 rsync -a --checksum --no-times --files-from="$staging.new" "$staging/" "$wax/"
 echo "from-wap: $(wc -l <"$staging.new" | tr -d ' ') files of ${from[*]}"
