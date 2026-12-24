@@ -20,7 +20,6 @@ use prove.facts
 use prove.rewriting
 use prove.introduction
 use prove.apart
-use prove.equal_fields
 use prove.linear
 use prove.integers.difference
 use prove.courses
@@ -28,7 +27,7 @@ use prove.recursion
 use kernel.counting
 
 # These provers prove a case's premise.
-CASE_PROVERS: list<(Goal) -> Term?> := [by_computing, by_cases_apart, by_fact, by_rewriting, by_equal_fields, by_introduction, by_linear_arithmetic, by_branching]
+CASE_PROVERS: list<(Goal) -> Term?> := [by_computing, by_cases_apart, by_fact, by_rewriting, by_introduction, by_linear_arithmetic, by_branching]
 /* how deep a case is taken apart again, along another parameter, before the search gives up on it: `x * y > 0`
    from `x > 0 and y > 0` takes x apart and then y */
 INDUCTION_DEPTH := 2

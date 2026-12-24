@@ -1128,13 +1128,7 @@ typed_read(value: Term, n: Node, x: Entering) as Term? := if value_type(n) == AN
 fitted_to(value: Term, wanted: Term, x: Entering) as Term? := fitted_into(value, computed_folded(x.c, type_of(x.c, value)), wanted, x)
 /* a part's term fitted into the type its whole gives it: a list's item, or an arm's result where its case is known, so an
    arm entering a subtype is proved under its own case (wiki/subtype.md); one that jumps, `raise "negative"`, is Fail there */
-part_term(result: Node, wanted: Term, x: Entering) as Term? := if jumps(result) then failed(wanted, x.c) else {
-	term = term_of(result, x)
-	if not x.typing { eprint "DBG part term ${if term == ø then "none" else shown_by(x.c, term!)} wanted ${shown_by(x.c, wanted)}" }
-	fitted = fitted_to(term ?? return ø, wanted, x)
-	if not x.typing { eprint "DBG fitted ${fitted != ø}" }
-	fitted
-}
+part_term(result: Node, wanted: Term, x: Entering) as Term? := if jumps(result) then failed(wanted, x.c) else fitted_to(term_of(result, x) ?? return ø, wanted, x)
 /* a term of the type given as the place wanting another type takes it: as it is where the two are one, where a subtype
    is wanted fitted into its parent and put into the subset with the proof that it meets the condition, a value read out
    of that subtype given back as it was; a subtype's value where its parent is wanted read out of the subset (wiki/subtype.md);
@@ -1285,12 +1279,8 @@ obligation_entered(obligation: Obligation, by_key: map<text, TypedFunction>, s: 
 	reading = (if at != ø or TERMS.renews == ø then gamma else (TERMS.renews!)(gamma)) ?? return no
 	if not same_object(reading.s, s) { return no }
 	locals = if typed == ø then globals_read([obligation.argument]).map(global => global_local(global, s)) else (typed!).locals
-	tried = term_of(obligation.argument, reading)
-	if typed != ø { eprint "DBG obligation in ${instance_key(typed!)} at ${at != ø} argument ${if tried == ø then "none" else shown_by(reading.c, tried!)}" }
-	argument = tried ?? return no
-	stated = obligation_statement(obligation, reading, argument)
-	if typed != ø { eprint "DBG statement ${if stated == ø then "none" else shown_by(reading.c, stated!)}" }
-	statement = stated ?? return no
+	argument = term_of(obligation.argument, reading) ?? return no
+	statement = obligation_statement(obligation, reading, argument) ?? return no
 	# past the machine's word the run wraps: the kernel's exact no is said now, `x: i64 = 2^70`; the rest waits for the run
 	if past_word(argument) and (free_variables(statement) is not empty or closed_answer(statement) != no) { return no }
 	# the law listed is over the parameters and whatever else its statement reads, a body's own name; a place's reading holds names of its own
@@ -1305,7 +1295,6 @@ obligation_entered(obligation: Obligation, by_key: map<text, TypedFunction>, s: 
 	if free_variables(statement) is empty { return closed_obligation_holds(obligation, statement) }
 	# a build computes a closed obligation and proves none (wiki/effect.md): one reading the parameters is wax verify's
 	found = (TERMS.meets ?? return no)(obligation, statement, reading)
-	if typed != ø { eprint "DBG met ${found}" }
 	# proved where it stands, under what its place knows, it is settled: the parameters alone know less
 	if found and at != ø { obligation.settled = yes }
 	found
