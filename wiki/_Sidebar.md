@@ -2,25 +2,27 @@
 
 [[Philosophy]] [•](https://github.com/pannous/hieros/wiki/carry)  
 
-[[data]] & [[code]] [[block]]s  
+[[keyword]]s  
 
-[[features]]  
+[[data]] & [[code]]  
 
+[[examples]]  
+
+[[library reference]]  
+
+[[features]] :  
+
+<-  
 [[inventions]]  
+->  
 
 [[evaluation]]  
 
 [[reflection]]  
 
-[[keyword]]s  
-
-[[standard library|standard-library]] and the [[library reference|library-reference]]  
-
-[[use]] modules & [[cargo]] crates, [[script]] mode, [[extension hooks|Extension-hooks]]  
-
 [[iteration]]  
 
-[[switch]] & [[pattern matching|pattern-matching]]  
+[[switch]] & [[pattern matching]]  
 
 [[warning]]s & [[strict]]  
 
@@ -30,10 +32,6 @@
 
 [[html]] pages  
 
-[[the wax command|cli]]  
-
-[[examples]]  
+[[wax command|cli]]  
 
 [[bad]] [[ideas]] and open [[questions]]  
-
-⚠️ specification and progress are out of sync  
