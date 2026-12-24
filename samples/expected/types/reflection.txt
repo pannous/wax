@@ -1,0 +1,24 @@
+fields ["x", "y"], methods ["length"]
+["x", "y", "length"]
+class Point
+fields: x y
+methods: length
+class Point
+fields: x y
+methods: length
+area takes ["width", "height"]: (width:int, height:int) -> int
+width * height
+OK
+area(width: int, height: int) := width * height
+["name", "params", "signature", "return_type", "doc", "body", "definition", "dump", "full", "help"]
+function
+["name", "params", "signature", "return_type", "doc", "body", "definition", "dump", "full", "help"]
+function
+width * height
+the area of a rectangle
+the area of a rectangle
+int
+int
+area(width: int, height: int) := width * height
+# the area of a rectangle
+area(width: int, height: int) := width * height

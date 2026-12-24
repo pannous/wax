@@ -1,0 +1,4 @@
+# `on every day at 9:00 { … }` (wiki/signal.md) is on(every(day, 9:00), { … }), a timer of lib/timers.wax: the phrase is one row of words
+rule on every $unit at $time $body: Braces => on (every($unit, $time)) $body
+# `on exit { … }` listens to the run's end whatever module is used: a bare exit is a call that ends the run (wiki/signal.md)
+rule on exit $body: Braces => listen(EXIT_EVENT, ended => $body, yes)

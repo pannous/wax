@@ -1,0 +1,48 @@
+# Sound in the page: what lib/host/native/sound.wax does over SDL3 and CoreMIDI, answered by the page's audio and its
+# Web MIDI (web/playground/host-sound.js, host-page.js), which build.sh lays over it
+use foreign
+use bits
+
+SAMPLE_BYTES := 2
+INT_BYTES := 4
+
+# 16-bit samples, the channels interleaved, queued on the page's voice
+samples_sounded(samples: list<int32>, count: i64, rate: i64, channels: i64): ø from 'page'
+sound_played(pcm: list<int>, rate: int, channels: int): bool := {
+	count = #pcm ÷ SAMPLE_BYTES
+	samples: list<int32> = []
+	for at in 0 upto count { samples.add(signed(pcm[SAMPLE_BYTES * at] + (pcm[SAMPLE_BYTES * at + 1] << 8), 16) as int32) }
+	samples_sounded(samples, count, rate, channels)
+	yes
+}
+# the page goes on sounding what the run queued
+sounds_heard_out() := ø
+
+# a sound decoded: its rate, its channels and its 16-bit values, the channels interleaved
+class Decoded { rate: int, channels: int, values: list<int> }
+file_sounded(path: text): ø from 'page'
+sound_file_played(path: text): bool := {
+	file_sounded(path)
+	yes
+}
+# the file decoded by the page, how many values it has; then its facts and values read
+file_decoded(path: text, rate: i64, channels: i64): i64 from 'page'
+decoded_filled(format: list<int32>, values: list<int32>): ø from 'page'
+sound_file_decoded(path: text, rate: int, channels: int): Decoded := {
+	count = file_decoded(path, rate, channels) as int
+	format: list<int32> = [0 as int32, 0 as int32]
+	values: list<int32> = []
+	for at in 0 upto count { values.add(0 as int32) }
+	decoded_filled(format, values)
+	Decoded(format[0] as int, format[1] as int, [value as int for value in values])
+}
+
+enum MidiSent { Sent, NoOutput, Failed, Unsupported }
+message_sent(port: text, message: list<int32>, count: i64): ø from 'page'
+midi_sent(port: text, message: list<int>): MidiSent := {
+	bytes: list<int32> = []
+	for byte in message { bytes.add(byte as int32) }
+	message_sent(port, bytes, #message)
+	Sent
+}
+midi_ports(inputs: int): text? := raise "the page owns the MIDI devices and a program cannot wait for their list; midi_on and midi_send use the first output"

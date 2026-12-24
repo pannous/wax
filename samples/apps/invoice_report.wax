@@ -1,0 +1,46 @@
+#!/usr/bin/env warp
+# Expenses from a CSV export turned into a report per category, exact money in two currencies, a VAT line and a
+# three-way split of the bill (csv, money, tables)
+use csv
+use money
+use fractions
+use tables
+
+export = "date,category,description,amount,currency
+2026-10-02,travel,Train Berlin–Hamburg,49.90,EUR
+2026-10-03,food,Team lunch,\"1,234.50\",EUR
+2026-10-03,travel,Taxi,23.10,EUR
+2026-10-07,software,Hosting,19.99,USD
+2026-10-09,food,Coffee beans,12.35,EUR
+2026-10-12,software,Domain,12.00,USD
+2026-10-15,office,Desk lamp,0.10,EUR
+2026-10-15,office,Cables,0.20,EUR"
+
+rows = csv_maps(export)
+print("${#rows} expenses")
+
+amount_of(row: map<text, text>): Money := money_parse("${row["amount"]} ${row["currency"]}")
+summed(items: list<map<text, text>>, code: text): Money := items.map(amount_of).fold(money_of(0, code), (a, b) => a + b)
+having(items: list<map<text, text>>, field: text, value: text): list<map<text, text>> := items.filter(row => row[field] == value)
+
+# the totals per currency, then per category in each currency
+for code in unique(rows.map(row => row["currency"])) {
+	mine = having(rows, "currency", code)
+	total = summed(mine, code)
+	lines = unique(mine.map(row => row["category"])).map(category => [category, #having(mine, "category", category), money_format(summed(having(mine, "category", category), code))])
+	print("")
+	print("${code}:")
+	print(table_text(lines + [["total", #mine, money_format(total)]], headers: ["category", "items", "amount"]))
+	print("in German: ${money_format(total, "de")}")
+	if code == "EUR" {
+		# the net amount and the 19% VAT inside a gross total, rounded half-even to the cent
+		net = money_times(total, fraction(100, 119), HalfEven)
+		print("net ${money_format(net)} + VAT ${money_format(total - net)}")
+		shares = money_split(total, 3)
+		print("split three ways: ${shares.map(share => money_format(share)).join(", ")} (sum ${money_format(shares[0] + shares[1] + shares[2])})")
+	}
+}
+
+# amounts are whole cents: 0.10 + 0.20 is exactly 0.30
+print("")
+print("0.10 + 0.20 = ${money_format(money_of(0.10, "EUR") + money_of(0.20, "EUR"))}")

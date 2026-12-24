@@ -1,0 +1,6 @@
+#!/usr/bin/env wax
+# Version numbers compare part by part, as whole numbers: 1.9 comes before 1.10
+use version
+print version 1.2.3 < version 1.10.0   # yes
+print version 1.9 < version 1.10       # yes
+print(version 1.2.0 == version 1.2)     # yes, a missing part counts as 0

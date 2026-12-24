@@ -1,0 +1,78 @@
+$ todo list
+nothing to do
+$ todo add buy milk
+added #1: buy milk
+$ todo add write the report
+added #2: write the report
+$ todo add call Ada
+added #3: call Ada
+$ todo done 2
+done #2
+$ todo done 7
+no todo #7
+$ todo list
+[ ] 1. buy milk
+[x] 2. write the report
+[ ] 3. call Ada
+2 open, 1 done
+$ todo frobnicate
+cli: unknown command frobnicate (add, done, list, clear)
+usage: todo [-h] [--file FILE] {add,done,list,clear} ...
+
+commands:
+  add                   add a todo
+  done                  mark a todo done
+  list                  show the todos
+  clear                 remove every todo
+
+options:
+  -h, --help            show this help
+  -f, --file FILE       the JSON file of the todos (else wax_todo_demo.json in the temp folder)
+$ todo --color list
+cli: unknown option --color
+usage: todo [-h] [--file FILE] {add,done,list,clear} ...
+
+commands:
+  add                   add a todo
+  done                  mark a todo done
+  list                  show the todos
+  clear                 remove every todo
+
+options:
+  -h, --help            show this help
+  -f, --file FILE       the JSON file of the todos (else wax_todo_demo.json in the temp folder)
+$ todo done two
+cli: id wants an int, not two
+usage: todo [-h] [--file FILE] {add,done,list,clear} ...
+
+commands:
+  add                   add a todo
+  done                  mark a todo done
+  list                  show the todos
+  clear                 remove every todo
+
+options:
+  -h, --help            show this help
+  -f, --file FILE       the JSON file of the todos (else wax_todo_demo.json in the temp folder)
+$ todo add --help
+usage: todo add [-h] [title ...]
+
+positional arguments:
+  title
+
+options:
+  -h, --help            show this help
+$ todo --help
+usage: todo [-h] [--file FILE] {add,done,list,clear} ...
+
+commands:
+  add                   add a todo
+  done                  mark a todo done
+  list                  show the todos
+  clear                 remove every todo
+
+options:
+  -h, --help            show this help
+  -f, --file FILE       the JSON file of the todos (else wax_todo_demo.json in the temp folder)
+stored: [{"id":1,"title":"buy milk","done":false},{"id":2,"title":"write the report","done":true},{"id":3,"title":"call Ada","done":false}]
+demo file removed: yes

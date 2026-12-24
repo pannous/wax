@@ -1,0 +1,1 @@
+int60 is a [[smart pointer]] 0xB000.... in which 7 of the 8 hexes are used for the numeric value and the first [[hex]] 0xB is used to denote the type  

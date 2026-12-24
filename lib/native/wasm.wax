@@ -1,0 +1,160 @@
+# Other WebAssembly modules run beside the program, by wasmtime's C API, which the native wax holds: `use wasm`.
+#   m = load("twice.wasm")
+#   wasm_call(m, "twice", [21])     42; the module's path stands for it too, loaded once per run
+#   wasm_exports(m)                 {twice: "func(i64) -> i64"}
+# A module gets WASI, its output the program's. Its numbers are ints and floats; no result is ø, several are a list. A
+# trap or a module that does not load is an error, `wasm: …`, caught with try.
+use c
+use bits
+wasm_config_new(): handle from 'c'
+wasmtime_config_wasm_gc_set(config: handle, enabled: i32): void from 'c'
+wasmtime_config_wasm_function_references_set(config: handle, enabled: i32): void from 'c'
+wasmtime_config_wasm_exceptions_set(config: handle, enabled: i32): void from 'c'
+wasm_engine_new_with_config(config: handle): handle from 'c'
+wasmtime_store_new(engine: handle, data: handle, finalizer: handle): handle from 'c'
+wasmtime_store_context(store: handle): handle from 'c'
+wasi_config_new(): handle from 'c'
+wasi_config_inherit_stdout(config: handle): void from 'c'
+wasi_config_inherit_stderr(config: handle): void from 'c'
+wasmtime_context_set_wasi(context: handle, config: handle): handle from 'c'
+wasmtime_linker_new(engine: handle): handle from 'c'
+wasmtime_linker_define_wasi(linker: handle): handle from 'c'
+wasmtime_module_new(engine: handle, code: bytes, size: length, module_at: handle): handle from 'c'
+wasmtime_module_exports(module: handle, exports_at: handle): void from 'c'
+wasmtime_linker_instantiate(linker: handle, context: handle, module: handle, instance_at: handle, trap_at: handle): handle from 'c'
+wasmtime_instance_export_get(context: handle, instance_at: handle, name: text, size: i64, item_at: handle): i32 from 'c'
+wasmtime_func_call(context: handle, function_at: handle, arguments_at: handle, count: i64, results_at: handle, results_count: i64, trap_at: handle): handle from 'c'
+wasmtime_error_message(error: handle, message_at: handle): void from 'c'
+wasm_trap_message(trap: handle, message_at: handle): void from 'c'
+wasm_exporttype_name(exported: handle): handle from 'c'
+wasm_exporttype_type(exported: handle): handle from 'c'
+wasm_externtype_as_functype_const(type: handle): handle from 'c'
+wasm_externtype_kind(type: handle): i32 from 'c'
+wasm_functype_params(type: handle): handle from 'c'
+wasm_functype_results(type: handle): handle from 'c'
+wasm_valtype_kind(type: handle): i32 from 'c'
+
+# wasmtime's C structs: a vector is a count and its items' address, a value or an export its kind and what it holds, a
+# function two words; no struct is larger than STRUCT_BYTES
+POINTER := 8
+VECTOR_ITEMS := 8
+HELD := 8
+VALUE_BYTES := 32
+STRUCT_BYTES := 64
+FUNCTION_WORDS := 2
+# the kinds of a value and of an export by C's numbers for them (wasm_valkind_t, wasm_externkind_t), counted from 0;
+# C returns them as a byte, the bits above it any
+KIND_BYTE := 256
+I32_KIND := 0
+I64_KIND := 1
+F32_KIND := 2
+F64_KIND := 3
+VALUE_KINDS := ["i32", "i64", "f32", "f64"]
+EXPORT_KINDS := ["func", "global", "table", "memory"]
+FUNCTION_EXPORT := 0
+
+# what a module exports: its kind, a function's parameters and results by their kinds
+class WasmExport { kind: int; parameters: list<int>; results: list<int> }
+kind_named(kinds: list<text>, kind: int): text := if kind < #kinds then kinds[kind] else "reference"
+kinds_text(kinds: list<int>): text := kinds.map(kind => kind_named(VALUE_KINDS, kind)).join(", ")
+text(e: WasmExport): text := if e.kind != FUNCTION_EXPORT then kind_named(EXPORT_KINDS, e.kind) else "func(" + kinds_text(e.parameters) + ")" + if e.results is empty then "" else " -> " + kinds_text(e.results)
+# a module loaded: the store it runs in, its instance there and its exports by their names
+class WasmModule { path: text; context: int; instance: int; exports: map<text, WasmExport> }
+wasm_modules: map<text, WasmModule> = {}
+
+# the module at the path, compiled and instantiated once per run
+load(path: text): WasmModule := {
+	global wasm_modules
+	if not wasm_modules.has(path) { wasm_modules[path] = wasm_loaded(path) }
+	wasm_modules#path!
+}
+# the exports of a module, each name with its type
+wasm_exports(module: WasmModule): map<text, text> := {
+	types: map<text, text> = {}
+	for name, exported in module.exports { types[name] = text(exported) }
+	types
+}
+wasm_exports(path: text): map<text, text> := wasm_exports(load(path))
+# an exported function called with the arguments as its types want them
+wasm_call(path: text, name: text, arguments: list<any>): any := wasm_call(load(path), name, arguments)
+wasm_call(module: WasmModule, name: text, arguments: list<any>): any := {
+	if not module.exports.has(name) { raise "wasm: ${module.path} exports no ${name}, it exports ${module.exports.keys.join(", ")}" }
+	called = module.exports#name!
+	if #arguments != #called.parameters { raise "wasm: ${name} is ${text(called)}, given ${#arguments} arguments" }
+	item = calloc(1, STRUCT_BYTES)
+	wasmtime_instance_export_get(module.context, module.instance, name, byte_count(name), item)
+	function = calloc(1, STRUCT_BYTES)
+	for word in 0 upto FUNCTION_WORDS { set_field_i64(function, word * POINTER, field_i64(item, HELD + word * POINTER)) }
+	given = calloc(#arguments + 1, VALUE_BYTES)
+	for i in 0 upto #arguments { wasm_value_set(given, i * VALUE_BYTES, called.parameters[i], arguments[i]) }
+	results = calloc(#called.results + 1, VALUE_BYTES)
+	trap = calloc(1, POINTER)
+	wasm_checked(name, wasmtime_func_call(module.context, function, given, #arguments, results, #called.results, trap), trap)
+	values = (0 upto #called.results).map(i => wasm_value(results, i * VALUE_BYTES, called.results[i]))
+	for block in [item, function, given, results, trap] { free(block) }
+	if values is empty then ø else if #values == 1 then values#1 else values
+}
+
+wasm_loaded(path: text): WasmModule := {
+	engine = wasm_engine()
+	trap = calloc(1, POINTER)
+	compiled = calloc(1, POINTER)
+	wasm_checked(path, wasmtime_module_new(engine, read_bytes(path), compiled), trap)
+	module = field_pointer(compiled, 0)
+	context = wasmtime_store_context(wasmtime_store_new(engine, 0, 0))
+	output = wasi_config_new()
+	wasi_config_inherit_stdout(output)
+	wasi_config_inherit_stderr(output)
+	wasm_checked(path, wasmtime_context_set_wasi(context, output), trap)
+	linker = wasmtime_linker_new(engine)
+	wasm_checked(path, wasmtime_linker_define_wasi(linker), trap)
+	instance = calloc(1, STRUCT_BYTES)
+	wasm_checked(path, wasmtime_linker_instantiate(linker, context, module, instance, trap), trap)
+	WasmModule(path, context, instance, wasm_exports_read(module))
+}
+# an engine taking modules with garbage-collected values, function references and exceptions, as compilers write them
+wasm_engine(): int := {
+	config = wasm_config_new()
+	wasmtime_config_wasm_gc_set(config, 1)
+	wasmtime_config_wasm_function_references_set(config, 1)
+	wasmtime_config_wasm_exceptions_set(config, 1)
+	wasm_engine_new_with_config(config)
+}
+wasm_exports_read(module: int): map<text, WasmExport> := {
+	exports: map<text, WasmExport> = {}
+	vector = calloc(1, STRUCT_BYTES)
+	wasmtime_module_exports(module, vector)
+	for exported in wasm_items(vector) {
+		type = wasm_exporttype_type(exported)
+		kind = wasm_externtype_kind(type) % KIND_BYTE
+		function = wasm_externtype_as_functype_const(type)
+		exports[wasm_text(wasm_exporttype_name(exported))] = if kind == FUNCTION_EXPORT then WasmExport(kind, value_kinds(wasm_functype_params(function)), value_kinds(wasm_functype_results(function))) else WasmExport(kind, [], [])
+	}
+	exports
+}
+value_kinds(vector: int): list<int> := wasm_items(vector).map(value => wasm_valtype_kind(value) % KIND_BYTE)
+# the items of a C vector, and the text of a vector of bytes
+wasm_items(vector: int): list<int> := (0 upto field_i64(vector, 0)).map(i => field_pointer(field_pointer(vector, VECTOR_ITEMS), i * POINTER))
+wasm_text(vector: int): text := strndup(field_pointer(vector, VECTOR_ITEMS), field_i64(vector, 0))
+# a value of wasmtime's written and read at the offset, by its kind
+wasm_value_set(values: int, at: int, kind: int, value: any) := {
+	set_field_i32(values, at, kind)
+	if kind == F64_KIND { set_field_f64(values, at + HELD, value as float) }
+	else if kind == F32_KIND { set_field_bytes(values, at + HELD, float_bytes(value as float, 32, ByteOrder.little)) }
+	else { set_field_i64(values, at + HELD, value as int) }
+}
+wasm_value(values: int, at: int, kind: int): any := {
+	if kind == I32_KIND { return field_i32(values, at + HELD) }
+	if kind == I64_KIND { return field_i64(values, at + HELD) }
+	if kind == F32_KIND { return field_f32(values, at + HELD) }
+	if kind == F64_KIND { return field_f64(values, at + HELD) }
+	raise "wasm: a ${kind_named(VALUE_KINDS, kind)} is no wax value"
+}
+# an error or a trap of wasmtime's raised with its message, naming the module or the function called
+wasm_checked(place: text, error: int, trap_at: int) := {
+	trap = field_pointer(trap_at, 0)
+	if error == 0 and trap == 0 { return }
+	message = calloc(1, STRUCT_BYTES)
+	if error != 0 { wasmtime_error_message(error, message) } else { wasm_trap_message(trap, message) }
+	raise "wasm: ${place}: ${wasm_text(message)}"
+}

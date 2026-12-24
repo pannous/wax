@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>wax's compiler on the page's own thread</title>
+<!-- the scripts of worker.js in a frame, whose thread is the page's: its stack holds the compiles that overflow a
+     Worker's, Safari's above all (task-workers.js compiledOnPage) -->
+<script>
+	// in order, each of the page's build (host.js ofThisBuild)
+	const loaded = files => Promise.all(files.map(file => new Promise((resolve, reject) => document.head.append(Object.assign(document.createElement("script"),
+		{ src: file + location.search, async: false, onload: resolve, onerror: () => reject(new Error(`${file} did not load`)) })))));
+
+	// the program compiled as its Worker would (driver.js compiledProgram): { said, compiled }
+	async function compiledHere(program) {
+		const { code, file, programFile, valueAsData, written } = structuredClone(program); // values of this frame's own classes
+		await loaded(["imports.js", "js-members.js", "std.js", "host.js"]);
+		await loaded([...HOST_PART_FILES, "components.js", "served-files.js", "wasi.js", "driver.js"]);
+		Object.assign(self, { programFile, valueAsData });
+		written.forEach(([path, content]) => writtenFiles.set(path, content));
+		await loadDriverCompiler();
+		return withSource(code, file, () => compiledSaying(file));
+	}
+</script>

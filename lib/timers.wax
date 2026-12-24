@@ -1,0 +1,78 @@
+# The standard module timers (wiki/signal.md "Signals from outside"): `on every(500ms) { … }` runs its block at each
+# period. A handler never runs in the middle of main: the timers run once the run's main is over, each at its beat, and
+# keep the run going until one ends it with exit(code).
+use units
+use time
+use c
+use list
+use events
+
+# when a timer is due, on the wall clock, and when it is due next once it ran, ø for never again
+class Timing { due: int, next: (due: int, now: int) -> int? }
+# a started timer: its timing and what it runs
+class Timer { timing: Timing, handler: () -> any }
+
+# the program's timers, in the order they started
+timers: list<Timer> = []
+
+# a timer keeps its beat; one fallen behind by more than its period goes on from now
+every(interval: Quantity): Timing := {
+	milliseconds = round(interval / ms)
+	if milliseconds <= 0 { raise "every(${interval}): a timer's period is longer than no time" }
+	Timing(wall_clock_ms() + milliseconds, (due: int, now: int) => if due + milliseconds > now then due + milliseconds else now + milliseconds)
+}
+# `every day at 9:00`
+every(interval: Quantity, time: LocalTime): Timing := if interval == day then Timing(next_shown(time, wall_clock_ms()), (due: int, now: int) => next_shown(time, now)) else raise("every ${interval} at ${time}: a time comes once a day")
+
+# the days `every friday at 17:00` names
+monday := Weekday.monday
+tuesday := Weekday.tuesday
+wednesday := Weekday.wednesday
+thursday := Weekday.thursday
+friday := Weekday.friday
+saturday := Weekday.saturday
+sunday := Weekday.sunday
+# `every friday at 17:00`
+every(weekday: Weekday, time: LocalTime): Timing := {
+	coming = (due: int, now: int) => next_shown(time, now, weekday)
+	Timing(coming(0, wall_clock_ms()), coming)
+}
+
+on(timing: Timing, handler: () -> any) := { timers.add(Timer(timing, handler)); ø }
+# `at 21:30 { … }` runs once, at the next 21:30
+at(time: LocalTime, handler: () -> any) := on(Timing(next_shown(time, wall_clock_ms()), (due: int, now: int) => ø), handler)
+
+# C's calendar, struct tm, at most 64 bytes: 32 bit numbers, the second, minute, hour and day of the month first
+localtime_r(seconds: handle, calendar: handle): handle from 'c'
+mktime(calendar: handle): i64 from 'c'
+enum CalendarField { Day = 12, Weekday = 24, SummerTime = 32 }
+calendar = calloc(1, 64)
+# the next moment after now at which the local clock shows the time, on that day of the week if one is given, in
+# milliseconds since 1970
+next_shown(time: LocalTime, now: int, weekday: Weekday? = ø) as int := {
+	set_field_i64(calendar, 0, now ÷ 1000)
+	localtime_r(calendar, calendar)
+	today = field_i32(calendar, CalendarField.Day as int)
+	for date in today to today + 7 {
+		for place, value in [0, time.minute, time.hour, date] { set_field_i32(calendar, (place - 1) * 4, value) }
+		# -1: C finds out whether it is summer time that day
+		set_field_i32(calendar, CalendarField.SummerTime as int, -1)
+		moment = mktime(calendar) * 1000
+		falls = weekday == ø or (weekday as int) % 7 == field_i32(calendar, CalendarField.Weekday as int)
+		if falls and moment > now { return moment }
+	}
+	raise "no day of the week shows ${time}"
+}
+
+# the run's end: the timers fire in turn, the one due first next
+timers_run() := {
+	while timers is not empty {
+		next = timers.min_by(timer => timer.timing.due)
+		wait = next.timing.due - wall_clock_ms()
+		if wait > 0 { sleep_ms(wait) }
+		later = (next.timing.next)(next.timing.due, wall_clock_ms())
+		if later == ø { timers.remove_at(timers.index_where(timer => same_object(timer, next)) - 1) } else { next.timing.due = later! }
+		next.handler()
+	}
+}
+listen(RUN_END, ended => timers_run(), yes)

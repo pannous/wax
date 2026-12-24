@@ -1,0 +1,1 @@
+the point is 2.5 from the line, its foot [1, 0, 0]

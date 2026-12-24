@@ -1,0 +1,37 @@
+# Bubbles packed by geometric algebra: random places, each bubble as big as it can be without touching another; the
+# distance between two places is the norm of the line that joins them
+use pga
+use draw
+use color
+use random
+
+SIZE := 512
+TRIES := 900
+SMALLEST := 2.5
+LARGEST := 60.0
+canvas(SIZE, SIZE)
+clear(color(0x08131F))
+seed(11)
+
+class Bubble { at: Multivector, radius: float }
+# how far apart two places are: their joining line's norm, for points of weight one
+apart(a: Multivector, b: Multivector): float := norm(a ⋎ b)
+# the room a bubble at that place has, up to the edge of the canvas and the nearest bubble
+room(at: Multivector, bubbles: list<Bubble>): float := {
+	place = coordinates(at)
+	edge = min(min(place[0], SIZE - place[0]), min(place[1], SIZE - place[1]))
+	(bubbles.map(b => apart(at, b.at) - b.radius - 1) + [edge, LARGEST]).min
+}
+
+bubbles: list<Bubble> = []
+for try in 0 upto TRIES {
+	at = point(random(0.0, SIZE), random(0.0, SIZE))
+	radius = room(at, bubbles)
+	if radius >= SMALLEST { bubbles = bubbles + [Bubble(at, radius)] }
+}
+for b in bubbles {
+	place = coordinates(b.at)
+	circle(place[0], place[1], b.radius, hsv(170 + b.radius * 2.5, 0.65, 0.95))
+	circle(place[0] - b.radius / 3, place[1] - b.radius / 3, b.radius / 4, with_alpha(white, 0.35))
+}
+show()

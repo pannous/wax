@@ -1,0 +1,4 @@
+# `x default y` is y when x raises or is missing, else x, a falsy x kept (wiki/Error.md): `m["a"] default 0`
+rule $value default $fallback => (try $value else ø) ?? $fallback
+# `assert x > 0 else "x must be positive"` raises the text after else (wiki/Error.md)
+rule assert $condition... else $message... => assert($condition, $message)

@@ -1,0 +1,7 @@
+graph = data {a:b b:c c:d a:d}
+directed_graph = data {a→b b→c c→d a→d}
+print directed_graph
+# TODO: Bigger graphs, better examples, Standard algorithms, Put into a library 
+# algorithm bisect(graph g)as [graph]{
+
+# }

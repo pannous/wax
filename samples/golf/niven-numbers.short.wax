@@ -1,0 +1,1 @@
+use math;for 1…100: if it%digits(it).sum()<1: print it

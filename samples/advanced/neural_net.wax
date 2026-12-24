@@ -1,0 +1,51 @@
+#!/usr/bin/env wax
+# A small neural network learns XOR: 2 inputs, 4 hidden neurons and 1 output, trained by backpropagation
+use math
+use random
+INPUTS = 2
+HIDDEN = 4
+LEARNING_RATE = 0.5
+EPOCHS = 10000
+
+sigmoid(x: float): float := 1.0 / (1.0 + exp(-x))
+# the sigmoid's slope where its value is y
+slope(y: float): float := y * (1.0 - y)
+
+class Network { hidden_weights: list<list<float>>, hidden_bias: list<float>, output_weights: list<float>, output_bias: float }
+# what one input makes of the network: the hidden neurons' values and the output
+class Activation { hidden: list<float>, output: float }
+class Example { input: list<float>, target: float }
+
+# seeded, every run learns alike
+seed(42)
+weight(): float := random() * 2 - 1
+weights(n: int): list<float> := [weight() for j in 0 .. n]
+net = Network([weights(HIDDEN) for i in 0 .. INPUTS], weights(HIDDEN), weights(HIDDEN), weight())
+
+forward(net: Network, input: list<float>): Activation := {
+	hidden = [sigmoid(net.hidden_bias[j] + sum([input[i] * net.hidden_weights[i][j] for i in 0 .. INPUTS])) for j in 0 .. HIDDEN]
+	Activation(hidden, sigmoid(net.output_bias + sum([hidden[j] * net.output_weights[j] for j in 0 .. HIDDEN])))
+}
+
+# one step down the error's slope for one example
+train(net: Network, example: Example) := {
+	seen = forward(net, example.input)
+	output_delta = (example.target - seen.output) * slope(seen.output)
+	hidden_deltas = [output_delta * net.output_weights[j] * slope(seen.hidden[j]) for j in 0 .. HIDDEN]
+	for j in 0 .. HIDDEN {
+		net.output_weights[j] += LEARNING_RATE * output_delta * seen.hidden[j]
+		net.hidden_bias[j] += LEARNING_RATE * hidden_deltas[j]
+		for i in 0 .. INPUTS { net.hidden_weights[i][j] += LEARNING_RATE * hidden_deltas[j] * example.input[i] }
+	}
+	net.output_bias += LEARNING_RATE * output_delta
+}
+
+examples = [Example([0.0, 0.0], 0.0), Example([0.0, 1.0], 1.0), Example([1.0, 0.0], 1.0), Example([1.0, 1.0], 0.0)]
+for epoch in 1 to EPOCHS {
+	for example in examples { train(net, example) }
+}
+
+print "XOR Neural Network Results:"
+for example in examples {
+	print "\(example.input) => \(round(forward(net, example.input).output, 3)) (expected \(example.target))"
+}

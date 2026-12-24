@@ -1,0 +1,10 @@
+#!/usr/bin/env warp
+# A serverless function: `warp deploy samples/servers/worker.warp` puts these routes on Cloudflare Workers (wrangler logs you
+# in the first time), `warp deploy --dev samples/servers/worker.warp` runs them on this machine. A text answers as text, any
+# other value as JSON; the program's variables live as long as the Worker's instance.
+use router
+
+visits = 0
+get "/" { "hello from warp" }
+get "/square/:n:int" { {n: it.n, square: it.n * it.n} }
+get "/visits" { visits += 1; visits }

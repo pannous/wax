@@ -1,0 +1,3 @@
+# broadcast  
+
+see [[broadcasting]]  

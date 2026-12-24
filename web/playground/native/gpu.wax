@@ -1,0 +1,79 @@
+# The GPU in the page: what lib/host/native/gpu.wax does over wgpu, answered by the browser's WebGPU
+# (web/playground/host-gpu.js), which build.sh lays over it. A shader's values cross as JSON
+use foreign
+use color
+use json
+use bits
+use lib.host.native.window
+
+VALUES_NAME := "values"
+FIELD_PREFIX := "field_"
+NAME_BYTES := "_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+# the start of a text made of the allowed characters
+leading(t: text, allowed: text): text := {
+	length = 0
+	while length < #t and allowed.contains(t[length .. length + 1]) { length += 1 }
+	t[0 .. length]
+}
+gpu_ready(): i64 from 'page'
+device_ready(): bool := gpu_ready() != 0
+
+# pixels are color words, 0xAARRGGBB row by row
+picture_painted(pixels: list<int32>, width: i64, height: i64): ø from 'page'
+shader_painted(shader: text, width: i64, height: i64, values: text): ø from 'page'
+shader_rendered(shader: text, width: i64, height: i64, values: text, pixels: list<int32>): ø from 'page'
+no_pixels(width: int, height: int): list<int32> := {
+	pixels: list<int32> = []
+	for at in 0 ..< width * height { pixels.add(0 as int32) }
+	pixels
+}
+color_words(pixels: list<int32>): list<int> := pixels.map(word => (word as int) & 0xFFFFFFFF)
+# a picture among a shader's values, as host-gpu.js makes a texture of it
+to_json(picture: Picture): text := to_json({width: picture.width, height: picture.height, pixels: picture.pixels.map(color => color.argb)})
+
+picture_shown(picture: Picture): int := {
+	events_taken()
+	pixels: list<int32> = []
+	for color in picture.pixels { pixels.add(signed(color.argb, 32) as int32) }
+	picture_painted(pixels, picture.width, picture.height)
+	1
+}
+host_shader_shown(shader: text, width: int, height: int, values: any): int := {
+	events_taken()
+	shader_painted(shader, width, height, to_json(values))
+	1
+}
+host_gpu_render(shader: text, width: int, height: int, values: any): list<int> := {
+	pixels = no_pixels(width, height)
+	shader_rendered(shader, width, height, to_json(values), pixels)
+	color_words(pixels)
+}
+
+# fields: images that stay on the GPU, each pass of a frame drawn into one
+fields_made(width: i64, height: i64, names: text): i64 from 'page'
+pass_recorded(shader: text, fields: i64, into: text, values: text): i64 from 'page'
+fields_shown(shader: text, fields: i64, width: i64, height: i64, values: text): ø from 'page'
+fields_pictured(shader: text, fields: i64, width: i64, height: i64, values: text, pixels: list<int32>): ø from 'page'
+fields_narrow(): i64 from 'page'
+host_gpu_fields_format(): text := if fields_narrow() != 0 then "rgba8unorm" else "rgba16float"
+host_gpu_fields(width: int, height: int, given: list<text>): int := fields_made(width, height, to_json(given)) as int
+host_gpu_pass_recorded(shader: text, id: int, name: text, given: any): int := pass_recorded(shader, id, name, to_json(given)) as int
+host_gpu_show_sized(shader: text, id: int, width: int, height: int, given: any): int := {
+	events_taken()
+	fields_shown(shader, id, width, height, to_json(given))
+	1
+}
+host_gpu_picture_sized(shader: text, id: int, width: int, height: int, given: any): list<int> := {
+	pixels = no_pixels(width, height)
+	fields_pictured(shader, id, width, height, to_json(given), pixels)
+	color_words(pixels)
+}
+
+# a compute shader over a list of numbers or a map of named lists: what it left in them
+arrays_computed(shader: text, arrays: text, workgroups: i64): i64 from 'page'
+answer_filled(codes: list<int32>): ø from 'page'
+host_gpu_computed(shader: text, arrays: any, workgroups: int): any := {
+	codes = no_pixels(arrays_computed(shader, to_json(arrays), workgroups) as int, 1)
+	answer_filled(codes)
+	parse_json(codes.map(code => text(codepoint(code as int))).join(""))
+}

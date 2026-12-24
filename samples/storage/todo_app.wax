@@ -1,0 +1,51 @@
+#!/usr/bin/env warp
+# A full-stack todo list from one source: `warp serve samples/storage/todo_app.warp`, then open http://localhost:8080/.
+# The server keeps the table in todo_app.database.sqlite; the playground runs it as one page,
+# the table in its memory
+use storage
+use markup
+use router
+
+class Todo{title: text; done: bool}
+stored todos: [Todo]                           # the table todos, one row per Todo
+
+# data for anyone: GET /api/todos, GET /api/open
+get "/api/todos" { todos.map(shown) }
+get "/api/open" { (todos where not it.done).map(shown) }       # a filter is SQL where SQL says the same
+box(todo: Todo) := if todo.done then "☑" else "☐"
+shown(todo: Todo) := {title: todo.title, done: todo.done}
+
+# an HTML form POSTs its fields, request().form gives one by its name
+post "/todos" {
+	todo = Todo(request().form["title"], no)
+	todos.add(todo)
+	shown(todo)
+}
+
+# a path parameter, as a page's route has: POST /todos/2/toggle
+post "/todos/:id:int/toggle" {
+	row = it.id
+	todo = (todos where it.id == row)#1
+	todo.done = not todo.done                  # written through to its row
+	shown(todo)
+}
+
+get "/" {
+	header "Content-Type" "text/html; charset=utf-8"
+	to_html(html{
+		h1{ "Todos" }
+		form{ method: "post" action: "/todos"           # the route it sends to
+			input{ name: "title" aria-label: "new todo" placeholder: "what next?" }
+			button{ "add" }
+		}
+		ul{ for todo in todos {
+			li{
+				form{ method: "post" action: "/todos/${todo.id}/toggle"
+					button{ box(todo) }
+				}
+				todo.title
+			}
+		} }
+		p{ count(todos where not it.done) + " open" }
+	})
+}

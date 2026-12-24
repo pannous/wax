@@ -1,0 +1,8 @@
+#!/usr/bin/env warp
+# Blog titles as slugs, each the path of its post's markdown file (slugs, path)
+use slugs
+use path
+titles = ["Crème Brûlée: A Recipe!", "Why HTTPServer Beats  the Rest", "Größe & Gewicht", "10 Tips for parseURL2Text"]
+posts = "content/posts/2026"
+post_line(title: text): text := "${path_join(posts, slug(ascii_fold_german(title)) + ".md")}  #${snake_case(ascii_fold(title))}"
+print(titles.map(post_line).join("\n"))

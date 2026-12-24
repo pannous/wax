@@ -1,0 +1,41 @@
+# The little laws √2_irrational.wax cites, one for each kind of step. Each is an axiom until wax's provers prove it;
+# its comment says the fact. Each is shaped as its step reads, so `by` finds every value it needs in the step itself
+# and in the facts above it.
+use logic
+
+# d divides n: n is d times some whole number
+infix operator ∣(d: int, n: int): bool := n % d == 0
+# a and b share no factor but 1: a fraction a/b in lowest terms
+axiom coprime(a: int, b: int): Prop
+
+# --- the reals: only what the proof needs of them, a/b of whole numbers a fraction
+axiom Real: Type
+enum NumberSet { ℕ, ℤ, ℚ, ℝ }
+axiom in(x: Real, set: NumberSet): Prop
+axiom √(n: int): Real
+axiom /(a: int, b: int): Real
+axiom ==(a: Real, b: Real): bool
+axiom ==(a: int, b: Real): bool
+
+# a rational number is a fraction of whole numbers in lowest terms
+axiom reduced_fraction(x: Real, h: x ∈ ℚ): Exists(int, (a: int) => Exists(int, (b: int) => And(Equal(bool, x == a / b, yes), coprime(a, b))))
+# squaring both sides of √x = a/b gives x = a²/b²
+axiom squaring(n: int, a: int, b: int, h: √n == a / b): n == a² / b²
+# multiplying both sides of n = a²/b² by b² clears the fraction
+axiom multiplication(c: int, n: int, a: int, h: n == a² / c): a² == n * c
+
+# --- whole numbers
+# twice a number is even
+axiom two_x_is_even(x: int, y: int, h: x == 2 * y): even(x)
+# a number whose square is even is even
+axiom even_square(x: int, h: even(x²)): even(x)
+# an even number is twice some number
+axiom definition_of_even(n: int, h: even(n)): Exists(int, (k: int) => Equal(bool, n == 2 * k, yes))
+# a = 2k put into a² = y gives 4k² = y
+axiom substitution(y: int, k: int, a: int, h: a² == y, hk: a == 2 * k): 4 * k² == y
+# the common factor 2 of 4y = 2x cancels: x = 2y
+axiom cancellation(c: int, x: int, y: int, h: c * c * y == c * x, nonzero: c != 0): x == c * y
+# 2 divides an even number
+axiom even_divisor(n: int, h: even(n)): 2 ∣ n
+# numbers in lowest terms have no common factor 2
+axiom common_factor(a: int, b: int, h: coprime(a, b), ha: 2 ∣ a, hb: 2 ∣ b): False

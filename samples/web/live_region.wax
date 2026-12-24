@@ -1,0 +1,15 @@
+#!/usr/bin/env wax
+# Content that changes is announced: the list is a live region, aria-live: "polite", so a screen reader reads it once
+# it is in.
+use net
+use markup
+people = fetch "https://api.github.com/repos/pannous/warp/contributors"
+html{
+	main{
+		h1{ "Contributors" }
+		ul{
+			aria-live: "polite"
+			for person in people { li{ person.login } }
+		}
+	}
+}

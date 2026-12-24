@@ -1,0 +1,73 @@
+# The window in the page: what lib/host/native/window.wax does over SDL3, answered by the playground's canvas
+# (web/playground/canvas.js, host.js system_value), which build.sh lays over it. The canvas is the window, open from the
+# start. Each painting and each reading of window_open takes the pointer and the keys in as they are now
+use foreign
+use units
+use lib.host.window_state
+
+# a value of the page by its name (host.js system_value), and one the program sets
+system_value(name: text): i64 from 'page'
+set_system_value(name: text, value: i64): ø from 'page'
+page_value(name: text): int := system_value(name) as int
+
+# the time from one frame to the next of a program that waits for none itself
+FRAME_MS := 16
+
+global window = Window(open_now: yes)
+# when the last frame began (window_open)
+global frame_ms = 0
+# the window's width (across), else its height, in points
+window_side(across: bool): int := page_value(if across then "window_width" else "window_height")
+
+# the pointer as it is now; the page counts the wheel's steps
+events_taken() := {
+	window.mouse_x = page_value("mouse_x")
+	window.mouse_y = page_value("mouse_y")
+	window.down_x = page_value("mouse_down_x")
+	window.down_y = page_value("mouse_down_y")
+	window.mouse_down = page_value("mouse_down") != 0
+	window.wheel = page_value("mouse_wheel")
+	size_kept()
+}
+# read once a frame by a program's loop: the rest of the frame's time waited out
+window_open(): bool := {
+	if window.open_now {
+		rest = frame_ms + FRAME_MS - wall_clock_ms()
+		if rest > 0 { sleep_ms(rest) }
+		frame_ms = wall_clock_ms()
+		events_taken()
+	}
+	window.open_now
+}
+window_possible(): bool := yes
+window_open_set(open: bool) := { window.open_now = open }
+window_size_set(width: int, height: int) := {
+	size_taken(width, height)
+	window.sized_by_program = yes
+	set_system_value("window_width", width)
+	set_system_value("window_height", height)
+}
+window_fullscreen(): bool := page_value("window_fullscreen") != 0
+window_fullscreen_set(full: bool) := set_system_value("window_fullscreen", if full then 1 else 0)
+paint_scale_set(scale: int) := set_system_value("paint_scale", scale)
+dark_mode(): bool := page_value("dark mode") != 0
+display_now(): Display := Display(page_value("display_width"), page_value("display_height"), float(page_value("display_dpi")))
+
+# the keys held, the first pressed first, 0 for none; how many went down so far and the last of them
+key_held(slot: int): int := page_value("held ${slot}")
+key_code_held(): int := page_value("key code held")
+key_down(): bool := key_code_held() != 0
+keys_pressed(): int := page_value("keys pressed")
+key_code_pressed(): int := page_value("key code pressed")
+
+# [width, height, then how much each pixel is covered from 0 to 255, row by row] of words set on one line in the page's
+# sans-serif: the page measures them, then fills the list
+coverage_size(words: text, size: i64): i64 from 'page'
+coverage_filled(words: text, size: i64, covered: list<int32>): ø from 'page'
+text_coverage(words: text, size: int, font: text): list<int> := {
+	if font != "" { raise "label: the font file ${font} is read natively only; the page sets labels in its sans-serif" }
+	cells = coverage_size(words, size) as int
+	covered: list<int32> = [0 as int32 for at in 0 ..< cells]
+	coverage_filled(words, size, covered)
+	covered.map(cell => cell as int)
+}

@@ -1,0 +1,21 @@
+# the forms wiki/cli.md shows that wax does not build yet: each red line is a to-do, fixed by building the form
+use test.check
+use test.wax.scripted
+
+app = written("app", "print \"hi\"")
+check("a build mode before the program: wax release", wax_said(["release", app]), "hi")
+check("wax format check lists what would change and exits 0 when nothing would", wax_ran(["format", "check", written("formatted", "x = 1")]).status, 0)
+built = wax_ran(["build", "app.wax"], folder: script.stage)
+check("wax build makes an executable that runs without wax", if built.status == 0 then said(["./app"], folder: script.stage) else "", "hi")
+check("--no-window runs a program", wax_said(["--no-window", app]), "hi")
+check("exec runs a command and gives what it printed", wax_ran(["exec(\"sh\", \"echo hi\")"]).out, "\"hi\"")
+check("wax --sandbox refuses a process", lines_with(wax_said(["--sandbox", written("exec", "exec(\"sh\", \"echo hi\")")]), "capability denied"), 1)
+answered = wax_ran([written("answer", "42")])
+check("a whole-number result is printed and the run exits 0", [answered.out, "${answered.status}"], ["42", "0"])
+unformatted = written("unformatted", "x=1+2")
+wax_ran(["format", unformatted])
+check("wax format writes a file's canonical layout in place", read(unformatted), "x = 1 + 2\n")
+# a run's value is shown as it ends (wiki/cli.md), a class value with a function in a field too
+check("a run whose value is a class holding a function ends well", ran_status("function_field", "class Job { act: () -> int }\nJob(() => 1)"), 0)
+# the debug build mode, the default, names an error's file and line, as `wax release` does not (wiki/cli.md "Build modes")
+check("an error in the debug build mode names its file and line", wax_said([written("fails", "xs = [1, 2]\n\n\n\nprint xs[5]")]).contains("fails.wax:5:"), yes)

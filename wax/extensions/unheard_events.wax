@@ -1,0 +1,61 @@
+/* `on clik { … }` of a name that no file of the program emits and that is no word the library's `on` takes, `click`,
+   never runs, so compiling says it (wiki/signal.md). A program emitting a name found at run time is told nothing. */
+use kernel.forms
+use core.stage
+use core.pipeline
+use core.type_notation
+use core.parse.cascade
+use core.bindings
+use core.language
+use core.errors
+use core.analyze.modules
+
+ON_WORD := "on"
+EMIT_WORD := "emit"
+EMITTED_WORD := "emitted"
+# the run's end, heard by the word of the types module that ends it, which is compiled and lists no words here
+EXIT_WORD := "exit"
+
+unheard_said(language: Language) := language.build.shapers.add(program => {
+	handlers = nodes_in(program).filter(n => event_heard(n) != "")
+	if handlers is not empty { unemitted_said(handlers, language) }
+	program
+})
+event_heard(handler: Node) as text := events_after(ON_WORD, handler).find(event => event != "") ?? ""
+names_of(event: text) as list<text> := ["", event, event.split(" ")#1]
+unemitted_said(handlers: list<Node>, language: Language) := {
+	standard = language.build.standard
+	taken = [EXIT_WORD] + standard.keys.filter(word => standard[word].any(file => file in standard[ON_WORD]))
+	own = language.operated.keys.filter(file => not standard.values.any(modules => file in modules)).map(file => language.operated[file])
+	emitted = own.flat_map(file => nodes_in(file.code)).flat_map(n => events_after(EMIT_WORD, n) + events_called(n))
+	heard = emitted + taken + language.operated.values.flat_map(file => enum_words(file.code))
+	known = heard + own.flat_map(file => file.words)
+	unheard = handlers.filter(handler => not names_of(event_heard(handler)).any(name => name in known))
+	if unheard is empty { return ø }
+	# the modules the program's words come from, the page's of `html{ … on submit { … } }`, read once for all handlers
+	brought = ([ON_WORD] + own.flat_map(file => nodes_in(file.code)).filter(n => n is symbol).map(n => text(n))).unique.flat_map(word => standard.get(word) ?? []).unique
+	reading = base_language()
+	cases = brought.flat_map(file => enum_words(read_notation(reading, file)))
+	for handler in unheard {
+		event = event_heard(handler)
+		if not names_of(event).any(name => name in cases) {
+			hint(warning_of(handler, "nothing emits ${event}${near_said(symbol(event), heard + cases)}"))
+		}
+	}
+}
+# the words of a module's enums, `escape` of `enum Key { escape, … }`, which its `on` takes bare
+enum_words(code: Node) as list<text> := top_level_statements(code).filter(statement => match statement {
+	List(items, Bracket.None, Space) => text(items#1) == ENUM_TYPE
+	_ => no
+}).flat_map(nodes_in).filter(n => n is symbol).map(n => text(n))
+# the event's name after this word, `stop the machine` of `emit stop the machine{ … }`, "" for no plain words
+events_after(word: text, n: Node) as list<text> := match n {
+	List(items, bracket, Space) => if text(items#1) == word then [items[1 ..].map(name_word).filter(name => name != "").join(" ")] else []
+	_ => []
+}
+name_word(item: Node) as text := match item { List(items, bracket, separator) => ""; Key(name, Op.None, data) => text(name); _ => text(item) }
+# the name `emitted("alarm", data)` gives, "" where the run finds it
+events_called(n: Node) as list<text> := match n {
+	Key(called, Op.None, List(given, Round, separator)) => if text(called) == EMITTED_WORD and given is not empty then [match given#1 { Text(event) => event; _ => "" }] else []
+	_ => []
+}

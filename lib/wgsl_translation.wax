@@ -1,0 +1,594 @@
+/* The standard module wgsl_translation (wiki/graphics.md "Shaders written in wax"): the fragment shader a wax function f(x, y) giving
+   a color [r, g, b] translates to, with the functions of the program it calls and the values it reads. On the GPU every
+   number is an f32; a list of 2 to 4 numbers is a vecNf, `.+ .- .* ./ .^` its element-wise math, `p.x` and `p.xz` its
+   components; a Complex is a vec2f whose + - * / ^ are the complex ones. The translator reads the code as the compiler
+   lowers it, `f.kernel` (wiki/reflection.md), so every spelling a program writes reaches it as one of the forms of
+   Code. A form WGSL has none of is an error naming the function and the form. */
+use code
+use gpu_passes
+use color
+use complex
+use math
+
+# --- the code read ---
+
+# a function's code: a number, yes or no, a name, a list, `of.part`, `of[at]` counted from `first`, a call, a choice, …
+enum Code {
+	Real(value: float)
+	Truth(on: bool)
+	Named(name: text)
+	Vector(items: list<Code>)
+	Part(of: Code, name: text)
+	Cell(of: Code, at: Code, first: int)
+	Applied(word: text, arguments: list<Code>)
+	Chosen(test: Code, then: Code, other: Code)
+	Steps(statements: list<Code>)
+	Assigned(place: Code, value: Code)
+	Counted(name: text, count: Code, body: Code)
+	Repeated(test: Code, body: Code)
+	Given(value: Code)
+	Left
+	Skipped
+	Nothing
+	Unknown(form: text)
+}
+class Definition { name: text, parameters: list<text>, body: Code }
+
+definitions_read(kernel: text) as list<Definition> := kernel.split("\n").map(line => definition_read(parse(line)))
+definition_read(define: Node) as Definition := match define {
+	List([_, name, parameters, body], Round, _) => Definition(word_of(name), items_in(parameters).map(parameter_name), code_read(body))
+	_ => raise "a function's code is one Define, not ${define}"
+}
+items_in(n: Node) as list<Node> := match n { List(items, _, _) => items; _ => [] }
+parameter_name(n: Node) as text := match n { Key(name, _, _) => word_of(name); _ => word_of(n) }
+word_of(n: Node) as text := match n { Text(word) => word; Symbol(word) => word; _ => "" }
+code_read(n: Node) as Code := match n {
+	Number(value) => Real(float(value))
+	Text(name) => Named(name)
+	Symbol(word) => if word == "yes" then Truth(yes) else if word == "no" then Truth(no) else Nothing
+	List(items, Square, _) => Vector(items.map(code_read))
+	List(items, Round, _) => form_read(word_of(items#1), items.drop(1), n)
+	_ => Unknown("${n}")
+}
+form_read(form: text, parts: list<Node>, n: Node) as Code := match form {
+	# `xs#n = value` is a call, set(value, xs, n)
+	"Call" => if word_of(parts#1) == "set" and #parts == 4 then Assigned(Cell(code_read(parts#3), code_read(parts#4), 1), code_read(parts#2)) else call_read(parts#1, parts.drop(1).map(code_read))
+	"Get" => if is_text(parts#2) then Part(code_read(parts#1), word_of(items_in(parts#2)#2)) else Cell(code_read(parts#1), code_read(parts#2), 1)
+	"Item" => Cell(code_read(parts#1), code_read(parts#2), 0)
+	"Block" => Steps(parts.map(code_read))
+	"Set" => Assigned(code_read(parts#1), code_read(parts#2))
+	"For" => Counted(word_of(parts#1), code_read(parts#2), code_read(parts#3))
+	"While" => Repeated(code_read(parts#1), code_read(parts#2))
+	"Return" => Given(if #parts == 0 then Nothing else code_read(parts#1))
+	"Break" => Left
+	"Continue" => Skipped
+	"Case" => chosen_read(code_read(parts#1), parts.drop(1))
+	_ => Unknown("${form}: ${n}")
+}
+# `x.word(y)` calls word(x, y)
+call_read(called: Node, arguments: list<Code>) as Code := {
+	got = items_in(called)
+	if #got == 3 and word_of(got#1) == "Get" and is_text(got#3) then Applied(word_of(items_in(got#3)#2), [code_read(got#2)] + arguments) else Applied(word_of(called), arguments)
+}
+is_text(n: Node) as bool := match n { List([Symbol("Text"), _], Round, _) => yes; _ => no }
+# `match`, `if`, `and` … : the arms in order, each tested where it is no `_`
+chosen_read(subject: Code, arms: list<Node>) as Code := {
+	if #arms == 0 { return Nothing }
+	arm = items_in(arms#1)
+	pattern = code_read(arm#2)
+	body = code_read(arm#3)
+	others = arms.drop(1)
+	match pattern {
+		Truth(on) => if on then Chosen(subject, body, chosen_read(subject, others)) else body
+		Nothing => body
+		Real(value) => Chosen(Applied("==", [subject, pattern]), body, chosen_read(subject, others))
+		_ => Unknown("a pattern ${arm#2}")
+	}
+}
+
+# --- what the shader is told of a value ---
+
+# the shape of a value on the GPU: yes or no, 1 to 4 numbers, a complex number, a list of items of 1 to 4 numbers
+enum Shape {
+	Flag
+	Numbers(count: int)
+	ComplexNumber
+	Row(count: int)
+}
+NUMBER := Numbers(1)
+COLOR := Numbers(3)
+MOST_NUMBERS := 4
+VECTOR_TYPES := ["f32", "vec2f", "vec3f", "vec4f"]
+COMPLEX_TYPE := "vec2f"
+wgsl_type(shape: Shape) as text := match shape {
+	Flag => "bool"
+	Numbers(count) => VECTOR_TYPES#count
+	ComplexNumber => COMPLEX_TYPE
+	Row(count) => raise "a list of the program's is read item by item"
+}
+said(shape: Shape) as text := match shape {
+	Flag => "yes or no"
+	Numbers(count) => if count == 1 then "a number" else "a vector of ${count}"
+	ComplexNumber => "a complex number"
+	Row(count) => "a list"
+}
+# a program's value as the shader reads it: a color its channels, a complex number [re, im], yes and no 1 and 0
+given_to_shader(value: any) as any := if value is bool then (if value == yes then 1.0 else 0.0) else if value is Color then channels(value) else if value is Complex then [value.re, value.im] else value
+shape_of(value: any) as Shape? := {
+	if value is Color { return COLOR }
+	if value is Complex { return ComplexNumber }
+	if value is bool { return Flag }
+	if value is number { return NUMBER }
+	if not (value is list) or #value == 0 { return ø }
+	if #value in 2 to MOST_NUMBERS and value.all(item => item is number) { return Numbers(#value) }
+	match shape_of(value[0]) { Numbers(count) => Row(count); _ => ø }
+}
+
+# --- the names of the shader ---
+
+VALUES_NAME := "values"
+# the words WGSL keeps or reserves, and those the shader uses: a program's name among them gets a `_` after it
+WGSL_TAKEN := [
+	"var let fn if else for while loop break continue return struct const true false override alias switch case",
+	"default discard enable requires diagnostic array bool f32 f16 i32 u32 vec2f vec3f vec4f ptr sampler texture",
+	"sample filter self type module main position values length distance step select mix clamp min max dot cross",
+	"normalize reflect floor ceil fract sign abs sqrt pow exp log exp2 log2 sin cos tan asin acos atan atan2",
+	"smoothstep round trunc radians degrees inverseSqrt saturate all any const_assert continuing NULL Self",
+	"abstract active alignas alignof as asm asm_fragment async attribute auto await become binding_array cast",
+	"catch class co_await co_return co_yield coherent column_major common compile compile_fragment concept",
+	"const_cast consteval constexpr constinit crate debugger decltype delete demote demote_to_helper do",
+	"dynamic_cast enum explicit export extends extern external fallthrough final finally friend from fxgroup get",
+	"goto groupshared highp impl implements import inline instanceof interface layout lowp macro macro_rules",
+	"match mediump meta mod move mut mutable namespace new nil noexcept noinline nointerpolation noperspective",
+	"null nullptr of operator package packoffset partition pass patch pixelfragment precise precision premerge",
+	"priv protected pub public readonly ref regardless register reinterpret_cast require resource restrict set",
+	"shared sizeof smooth snorm static static_assert static_cast std subroutine super target template this",
+	"thread_local throw trait try typedef typeid typename typeof union unless unorm unsafe unsized use using",
+	"varying virtual volatile wgsl where with writeonly yield"
+].join(" ").split(" ")
+IDENTIFIER_LETTERS := "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
+# a letter WGSL's names lack is its code point between `_`, so two names stay two
+wgsl_name(name: text) as text := {
+	spelled = name.codepoints.map(c => if IDENTIFIER_LETTERS.contains(text(c)) then text(c) else "_${ord(c)}_").join("")
+	if spelled in WGSL_TAKEN then spelled + "_" else spelled
+}
+
+# --- the words of WGSL ---
+
+# how a word's arguments combine: all of one shape and the result too (a number broadcasts), the third a weight of the
+# first two, vectors to a number
+enum Combining { Each, Weighed, ToOne }
+class Word { wgsl: text, combining: Combining = Each }
+WGSL_WORDS := {sine: Word("sin"), cosine: Word("cos"), tangent: Word("tan"), sin: Word("sin"), cos: Word("cos"),
+	tan: Word("tan"), arc_sine: Word("asin"), arc_cosine: Word("acos"), arc_tangent: Word("atan"), asin: Word("asin"),
+	acos: Word("acos"), atan: Word("atan"), atan2: Word("atan2"), sqrt: Word("sqrt"), square_root: Word("sqrt"),
+	"√": Word("sqrt"), abs: Word("abs"),
+	floor: Word("floor"), ceil: Word("ceil"), fract: Word("fract"), sign: Word("sign"), trunc: Word("trunc"),
+	exponential: Word("exp"), exp: Word("exp"), natural_log: Word("log"), ln: Word("log"), log: Word("log"),
+	binary_log: Word("log2"), log2: Word("log2"), exp2: Word("exp2"), to_radians: Word("radians"),
+	to_degrees: Word("degrees"), radians: Word("radians"), degrees: Word("degrees"), min: Word("min"),
+	max: Word("max"), clamp: Word("clamp"), smoothstep: Word("smoothstep"), step: Word("step"), power: Word("pow"), pow: Word("pow"),
+	sinh: Word("sinh"), cosh: Word("cosh"), tanh: Word("tanh"), normalize: Word("normalize"), cross: Word("cross"),
+	reflect: Word("reflect"),
+	mix: Word("mix", Weighed), lerp: Word("mix", Weighed), dot: Word("dot", ToOne), distance: Word("distance", ToOne),
+	norm: Word("length", ToOne), "‖": Word("length", ToOne), complex_abs: Word("length", ToOne), hash: Word("hash", ToOne)}
+# words WGSL lacks or gives another meaning, written out, $1 and $2 the arguments: wax's round takes halves away from
+# zero, WGSL's to even; % is never negative, WGSL's takes the sign of the left number
+CUBE_ROOT := "sign($1) * exp(log(abs($1)) / 3.0)"
+WGSL_MEANINGS := {round: "sign($1) * floor(abs($1) + 0.5)", rem: "$1 - $2 * trunc($1 / $2)",
+	"%": "$1 - abs($2) * floor($1 / abs($2))", "÷": "floor($1 / $2)", hypot: "sqrt($1 * $1 + $2 * $2)",
+	int: "trunc($1)", float: "$1", cbrt: CUBE_ROOT, cube_root: CUBE_ROOT,
+	"∛": CUBE_ROOT, log10: "log($1) * 0.4342944819"}
+ARITHMETIC := ["+", "-", "*", "/"]
+COMPARISONS := ["<", ">", "<=", ">=", "==", "!="]
+ELEMENT_WISE := {".+": "+", ".-": "-", ".*": "*", "./": "/", ".^": "^"}
+COUNTING_WORDS := ["length", "count", "size", "#"]
+# functions the shader defines where it calls them
+COMPLEX_TIMES := "complex_times"
+COMPLEX_OVER := "complex_over"
+HSV := "hsv_rgb"
+HELPERS := {
+	complex_times: "fn complex_times(a: vec2f, b: vec2f) -> vec2f {\n\treturn vec2f(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);\n}",
+	complex_over: "fn complex_over(a: vec2f, b: vec2f) -> vec2f {\n\treturn vec2f(a.x * b.x + a.y * b.y, a.y * b.x - a.x * b.y) / dot(b, b);\n}",
+	hsv_rgb: "fn hsv_rgb(h: f32, s: f32, v: f32) -> vec3f {\n\tlet turned = abs(fract(vec3f(h / 360.0) + vec3f(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - vec3f(3.0));\n\treturn mix(vec3f(1.0), saturate(turned - vec3f(1.0)), s) * v;\n}"
+}
+
+# --- the translation in progress ---
+
+# a translated expression
+class Wgsl { code: text, shape: Shape }
+# the program's functions and values, the WGSL functions written so far, each by its name and the shapes of its
+# arguments, the values read, and the functions being written, the innermost last
+class Program { definitions: list<Definition>, values: map<text, any>, functions: list<text> = [], written: map<text, Wgsl> = {}, names: list<text> = [], reads: list<text> = [], writing: list<text> = [] }
+# a function being written: the shapes of its variables, those to declare, its parameters and those it assigns, the
+# shape it gives, its lines and their depth, the choices written as an `if`
+class Scope { program: Program, name: text, shapes: map<text, Shape>, parameters: list<text>, locals: list<text> = [], assigned: list<text> = [], given: Shape? = ø, lines: list<text> = [], depth: int = 1, choices: int = 0 }
+
+refusal(scope: Scope, why: text) as text := "${scope.name} has no shader: ${why}"
+line(scope: Scope, written: text) := { scope.lines += ["\t" * scope.depth + written] }
+deeper(scope: Scope, write: () -> any) := {
+	scope.depth += 1
+	write()
+	scope.depth -= 1
+}
+# the value in this shape: a number repeated into a vector, a number as the complex re + 0i
+shaped(value: Wgsl, shape: Shape, scope: Scope) as text := {
+	if value.shape == shape { return value.code }
+	if value.shape != NUMBER or shape == Flag { raise refusal(scope, "${said(value.shape)} where ${said(shape)} belongs") }
+	if shape == ComplexNumber then "${COMPLEX_TYPE}(${value.code}, 0.0)" else "${wgsl_type(shape)}(${value.code})"
+}
+# the one shape the values combine to, a number beside vectors broadcasting
+common_shape(values: list<Wgsl>) as Shape := {
+	wider = values.filter(value => value.shape != NUMBER)
+	if wider is empty then NUMBER else wider#1.shape
+}
+float_literal(x: float) as text := {
+	spelled = "${x}"
+	if spelled.contains(".") or spelled.contains("e") then spelled else spelled + ".0"
+}
+
+# --- expressions ---
+
+expression(code: Code, scope: Scope) as Wgsl := match code {
+	Real(value) => Wgsl(float_literal(value), NUMBER)
+	Truth(on) => Wgsl(if on then "true" else "false", Flag)
+	Named(name) => named(name, scope)
+	Vector(items) => vector(items.map(item => expression(item, scope)), scope)
+	Part(of, name) => component(expression(of, scope), name, scope)
+	Cell(of, at, first) => item(expression(of, scope), at, first, scope)
+	Applied(word, arguments) => applied(word, arguments, scope)
+	Chosen(test, then, other) => selected(condition(test, scope), then, other, scope)
+	Steps(statements) => {
+		if statements is empty { raise refusal(scope, "an empty block gives no value") }
+		for each in statements.take(#statements - 1) { statement(each, scope) }
+		expression(statements.last, scope)
+	}
+	Assigned(Named(name), value) => {
+		plain_statement(code, scope)
+		named(name, scope)
+	}
+	Unknown(form) => raise refusal(scope, "WGSL has nothing for ${form}")
+	_ => raise refusal(scope, "a statement where a value belongs")
+}
+condition(code: Code, scope: Scope) as text := {
+	value = expression(code, scope)
+	if value.shape != Flag { raise refusal(scope, "a condition is yes or no, not ${said(value.shape)}") }
+	value.code
+}
+# `c ? a : b`: WGSL's select, both sides computed; where a side takes statements, a variable set in an `if`
+selected(test: text, then: Code, other: Code, scope: Scope) as Wgsl := {
+	picked = side_of(then, scope)
+	otherwise = side_of(other, scope)
+	shape = common_shape([picked.value, otherwise.value])
+	if picked.lines is empty and otherwise.lines is empty { return Wgsl("select(${shaped(otherwise.value, shape, scope)}, ${shaped(picked.value, shape, scope)}, ${test})", shape) }
+	scope.choices += 1
+	chosen = "chosen_${scope.choices}_"
+	line(scope, "var ${chosen}: ${wgsl_type(shape)};")
+	line(scope, "if (${test}) {")
+	side_set(chosen, picked, shape, scope)
+	line(scope, "} else {")
+	side_set(chosen, otherwise, shape, scope)
+	line(scope, "}")
+	Wgsl(chosen, shape)
+}
+# a side of a choice: the lines it runs first, then its value
+class Side { lines: list<text>, value: Wgsl }
+side_of(code: Code, scope: Scope) as Side := {
+	before = scope.lines
+	scope.lines = []
+	scope.depth += 1
+	value = expression(code, scope)
+	scope.depth -= 1
+	side = Side(scope.lines, value)
+	scope.lines = before
+	side
+}
+side_set(chosen: text, side: Side, shape: Shape, scope: Scope) := {
+	scope.lines += side.lines
+	deeper(scope, () => line(scope, "${chosen} = ${shaped(side.value, shape, scope)};"))
+}
+vector(items: list<Wgsl>, scope: Scope) as Wgsl := {
+	count = items.map(item => numbers_in(item, scope)).sum()
+	if count < 2 or count > MOST_NUMBERS { raise refusal(scope, "a list of ${count} numbers; a vector has 2 to 4") }
+	Wgsl("${VECTOR_TYPES#count}(${codes(items)})", Numbers(count))
+}
+numbers_in(value: Wgsl, scope: Scope) as int := match value.shape { Numbers(count) => count; _ => raise refusal(scope, "${said(value.shape)} in a vector") }
+codes(values: list<Wgsl>) as text := values.map(value => value.code).join(", ")
+
+COMPONENTS := ["x", "y", "z", "w"]
+COLOR_COMPONENTS := ["r", "g", "b", "a"]
+COMPLEX_PARTS := {re: "x", im: "y"}
+# `p.x`, `p.xz`, `color.r`, `z.re`
+component(of: Wgsl, letters: text, scope: Scope) as Wgsl := {
+	if of.shape == ComplexNumber and COMPLEX_PARTS.has(letters) { return Wgsl("${of.code}.${COMPLEX_PARTS[letters]}", NUMBER) }
+	Wgsl("${of.code}.${components(letters, of.shape, scope)}", Numbers(#letters))
+}
+# the letters as x y z w, each within the vector
+components(letters: text, shape: Shape, scope: Scope) as text := {
+	count = match shape { Numbers(count) => count; _ => 0 }
+	places = letters.codepoints.map(c => max(COMPONENTS.index_of(text(c)), COLOR_COMPONENTS.index_of(text(c))))
+	if places.any(place => place < 1 or place > count) or #letters > MOST_NUMBERS { raise refusal(scope, "${said(shape)} has no .${letters}") }
+	places.map(place => COMPONENTS#place).join("")
+}
+# `p[i]`, `levels#n`: the item of a vector or of a list of the program's, its place counted from `first`
+item(of: Wgsl, at: Code, first: int, scope: Scope) as Wgsl := {
+	place = expression(at, scope)
+	index = if first == 0 then "i32(${place.code})" else "(i32(${place.code}) - ${first})"
+	match of.shape {
+		Row(1) => Wgsl("${of.code}[${index} / 4][${index} % 4]", NUMBER)
+		Row(count) => Wgsl("${of.code}[${index}].${COMPONENTS.take(count).join("")}", Numbers(count))
+		Numbers(count) => Wgsl("${of.code}[${index}]", NUMBER)
+		_ => raise refusal(scope, "an item of ${said(of.shape)}")
+	}
+}
+
+applied(word: text, arguments: list<Code>, scope: Scope) as Wgsl := {
+	# a function of no parameters is a value the program computes, as a constant is
+	if arguments is empty { return named(word, scope) }
+	if word == "^" or word == ".^" { return power(expression(arguments#1, scope), arguments#2, scope) }
+	if POWERS_WRITTEN.has(word) { return power(expression(arguments#1, scope), Real(POWERS_WRITTEN[word]), scope) }
+	if word == "is" { return typed(expression(arguments#1, scope), arguments#2, scope) }
+	values = arguments.map(argument => expression(argument, scope))
+	if word == "not" { return Wgsl("!(${condition(arguments#1, scope)})", Flag) }
+	if word == "-" and #values == 1 { return negated(values#1, scope) }
+	if ELEMENT_WISE.has(word) { return infix(values, ELEMENT_WISE[word], scope) }
+	if word in COMPARISONS { return compared(values, word, scope) }
+	if word in ARITHMETIC { return calculated(values, word, scope) }
+	field = field_size(scope.program.values.get(word))
+	if field != ø { return field_read(word, field!, values, scope) }
+	if scope.program.definitions.any(defined => defined.name == word) { return called(word, values, scope) }
+	if WGSL_MEANINGS.has(word) { return meant(word, WGSL_MEANINGS[word], values, scope) }
+	if WGSL_WORDS.has(word) { return built_in(WGSL_WORDS[word], values, scope) }
+	if word == HSV { return helped(HSV, values, NUMBER, COLOR, scope) }
+	if word == "Complex" { return Wgsl("${COMPLEX_TYPE}(${codes(values)})", ComplexNumber) }
+	if word in COUNTING_WORDS { raise refusal(scope, "${word}(v) counts the numbers of v; a vector's magnitude is norm(v)") }
+	raise refusal(scope, "WGSL has no word ${word}")
+}
+# `x is float`, `x is int`: every number of a shader is a float, a whole one an int
+typed(value: Wgsl, type: Code, scope: Scope) as Wgsl := match type {
+	Named("float") => Wgsl("true", Flag)
+	Named("int") => Wgsl("(${value.code} == trunc(${value.code}))", Flag)
+	_ => raise refusal(scope, "a test of another type than float and int")
+}
+negated(value: Wgsl, scope: Scope) as Wgsl := {
+	if value.shape != NUMBER and value.shape != ComplexNumber { raise refusal(scope, "- negates a number; a vector's opposite is v .* -1") }
+	Wgsl("-(${value.code})", value.shape)
+}
+compared(values: list<Wgsl>, word: text, scope: Scope) as Wgsl := {
+	if values.any(value => value.shape != NUMBER) and not (values.all(value => value.shape == Flag) and word in ["==", "!="]) { raise refusal(scope, "${word} compares two numbers, not ${values.map(value => said(value.shape)).join(" and ")}") }
+	Wgsl("(${values#1.code} ${word} ${values#2.code})", Flag)
+}
+calculated(values: list<Wgsl>, word: text, scope: Scope) as Wgsl := match common_shape(values) {
+	ComplexNumber => complex_calculated(values, word, scope)
+	Numbers(1) => infix(values, word, scope)
+	_ => raise refusal(scope, "${word} of a list; a vector's element-wise math is .+ .- .* ./")
+}
+# WGSL's own + - on complex numbers and * / by a number are the complex ones
+complex_calculated(values: list<Wgsl>, word: text, scope: Scope) as Wgsl := {
+	both = values.all(value => value.shape == ComplexNumber)
+	if word == "*" and both { return helped(COMPLEX_TIMES, values, ComplexNumber, ComplexNumber, scope) }
+	if word == "/" and values#2.shape == ComplexNumber { return helped(COMPLEX_OVER, values, ComplexNumber, ComplexNumber, scope) }
+	if word == "*" or word == "/" { return Wgsl("(${values#1.code} ${word} ${values#2.code})", ComplexNumber) }
+	Wgsl("(${values.map(value => shaped(value, ComplexNumber, scope)).join(" ${word} ")})", ComplexNumber)
+}
+infix(values: list<Wgsl>, operator: text, scope: Scope) as Wgsl := {
+	shape = common_shape(values)
+	for value in values { shaped(value, shape, scope) }
+	Wgsl("(${values#1.code} ${operator} ${values#2.code})", shape)
+}
+MULTIPLIED_OUT := [2.0, 3.0, 4.0]
+POWERS_WRITTEN := {"²": 2.0, "³": 3.0, square: 2.0}
+# a small whole power is multiplied out, any other WGSL's pow
+power(base: Wgsl, exponent: Code, scope: Scope) as Wgsl := {
+	times = match exponent { Real(value) => if value in MULTIPLIED_OUT then int(value) else 0; _ => 0 }
+	if base.shape == ComplexNumber {
+		if times == 0 { raise refusal(scope, "a complex number's power is 2, 3 or 4") }
+		product = base
+		for i in 2 to times { product = helped(COMPLEX_TIMES, [product, base], ComplexNumber, ComplexNumber, scope) }
+		return product
+	}
+	if times > 0 { return Wgsl("(${list_of(times, base.code).join(" * ")})", base.shape) }
+	built_in(WGSL_WORDS["pow"], [base, expression(exponent, scope)], scope)
+}
+list_of(times: int, code: text) as list<text> := (1 to times).map(i => code)
+# a call of one of HELPERS, which the shader then defines
+helped(word: text, values: list<Wgsl>, takes: Shape, gives: Shape, scope: Scope) as Wgsl := {
+	if HELPERS[word] not in scope.program.functions { scope.program.functions += [HELPERS[word]] }
+	Wgsl("${word}(${values.map(value => shaped(value, takes, scope)).join(", ")})", gives)
+}
+built_in(word: Word, values: list<Wgsl>, scope: Scope) as Wgsl := {
+	shape = common_shape(values)
+	if shape == ComplexNumber {
+		if word.wgsl in ["abs", "length"] { return Wgsl("length(${codes(values)})", NUMBER) }
+		raise refusal(scope, "${word.wgsl} of a complex number")
+	}
+	weighed = word.combining == Weighed and values.last.shape == NUMBER
+	written = values.map(value => shaped(value, shape, scope))
+	if weighed { written = written.take(#written - 1) + [values.last.code] }
+	Wgsl("${word.wgsl}(${written.join(", ")})", if word.combining == ToOne then NUMBER else shape)
+}
+meant(word: text, meaning: text, values: list<Wgsl>, scope: Scope) as Wgsl := {
+	shape = common_shape(values)
+	if shape == ComplexNumber { raise refusal(scope, "${word} of a complex number") }
+	written = meaning
+	for i in 1 to #values { written = written.replace("$" + "${i}", "(${shaped(values#i, shape, scope)})") }
+	Wgsl("(${written})", shape)
+}
+
+# a variable of the function, a function of no parameters, else a value of the program
+named(name: text, scope: Scope) as Wgsl := {
+	if scope.shapes.has(name) { return Wgsl(wgsl_name(name), scope.shapes[name]) }
+	program = scope.program
+	if not program.values.has(name) { return called(name, [], scope) }
+	shape = shape_of(program.values[name]) ?? raise refusal(scope, "${name} is no number, no vector and no list of them")
+	if name not in program.reads { program.reads += [name] }
+	read = "${VALUES_NAME}.${wgsl_name(name)}"
+	Wgsl(if shape == Flag then "(${read} > 0.5)" else read, shape)
+}
+
+# a field's size, none where the value is no field
+field_size(value: any) as FieldSize? := if value is GpuField then value.size else ø
+# a field at a cell, `ink(x, y)` or `ink(p)`: its first numbers, filtered between the cells' centers
+VECTOR_PARTS := "xyzw"
+field_read(name: text, field: FieldSize, at: list<Wgsl>, scope: Scope) as Wgsl := {
+	cell = if #at == 1 then at#1 else vector(at, scope)
+	if cell.shape != Numbers(2) { raise refusal(scope, "${name} is read at a cell, ${name}(x, y) or ${name}(p), not at ${said(cell.shape)}") }
+	Wgsl("${VALUES_NAME}.${name}(${cell.code} + 0.5).${VECTOR_PARTS[0 .. field.width]}", Numbers(field.width))
+}
+
+# --- functions ---
+
+# a call of a function of the program, written once for each shapes of its arguments: `f`, then `f_2` …
+called(word: text, arguments: list<Wgsl>, scope: Scope) as Wgsl := {
+	program = scope.program
+	signature = "${word} ${arguments.map(argument => said(argument.shape)).join(", ")}"
+	if not program.written.has(signature) {
+		if word in program.writing { raise refusal(scope, "${word} calls itself, which no WGSL function may") }
+		fitting = program.definitions.filter(defined => defined.name == word and #defined.parameters == #arguments)
+		if #fitting != 1 { raise refusal(scope, "${#fitting} functions ${word} of ${#arguments} values") }
+		program.writing += [word]
+		program.written[signature] = function_written(fitting#1, arguments.map(argument => argument.shape), program)
+		program.writing = program.writing.take(#program.writing - 1)
+	}
+	function = program.written[signature]
+	Wgsl("${function.code}(${codes(arguments)})", function.shape)
+}
+function_written(defined: Definition, shapes: list<Shape>, program: Program) as Wgsl := {
+	plain = wgsl_name(defined.name)
+	earlier = program.names.count(plain)
+	program.names += [plain]
+	spelled = if earlier == 0 then plain else "${plain}_${earlier + 1}"
+	scope = Scope(program, defined.name, {}, defined.parameters)
+	for i in 1 to #shapes { scope.shapes[defined.parameters#i] = shapes#i }
+	statement(defined.body, scope, gives: yes)
+	parameters = defined.parameters.map(name => "${wgsl_name(name)}${if name in scope.assigned then "_in" else ""}: ${wgsl_type(scope.shapes[name])}")
+	copies = scope.assigned.map(name => "\tvar ${wgsl_name(name)} = ${wgsl_name(name)}_in;")
+	locals = scope.locals.map(name => "\tvar ${wgsl_name(name)}: ${wgsl_type(scope.shapes[name])};")
+	given = scope.given ?? raise refusal(scope, "it gives no value")
+	program.functions += [(["fn ${spelled}(${parameters.join(", ")}) -> ${wgsl_type(given)} {"] + copies + locals + scope.lines + ["}"]).join("\n")]
+	Wgsl(spelled, given)
+}
+
+# --- statements ---
+
+# the code as a statement; `gives`: its last value is the function's
+statement(code: Code, scope: Scope, gives: bool = no) := match code {
+	Steps(statements) => {
+		if gives and statements is empty { raise refusal(scope, "an empty block gives no value") }
+		for i in 1 to #statements { statement(statements#i, scope, gives and i == #statements) }
+	}
+	Chosen(test, then, other) => {
+		line(scope, "if (${condition(test, scope)}) {")
+		deeper(scope, () => statement(then, scope, gives))
+		if gives or other != Nothing {
+			line(scope, "} else {")
+			deeper(scope, () => statement(other, scope, gives))
+		}
+		line(scope, "}")
+	}
+	Given(value) => returned(expression(value, scope), scope)
+	_ => {
+		if not is_statement(code) {
+			value = expression(code, scope)
+			if gives { returned(value, scope) } else { line(scope, "_ = ${value.code};") }
+		} else {
+			if gives { raise refusal(scope, "it can end without a value") }
+			plain_statement(code, scope)
+		}
+	}
+}
+is_statement(code: Code) as bool := match code {
+	Assigned(place, value) => yes
+	Counted(name, count, body) => yes
+	Repeated(test, body) => yes
+	Left => yes
+	Skipped => yes
+	Nothing => yes
+	_ => no
+}
+plain_statement(code: Code, scope: Scope) := match code {
+	Assigned(Named(name), value) => assigned(name, expression(value, scope), scope)
+	Assigned(Part(Named(name), letters), value) => components_assigned(name, letters, expression(value, scope), scope)
+	Assigned(Cell(Named(name), at, first), value) => {
+		changed(name, scope)
+		line(scope, "${item(named(name, scope), at, first, scope).code} = ${shaped(expression(value, scope), NUMBER, scope)};")
+	}
+	Assigned(place, value) => raise refusal(scope, "an assignment to more than a variable or a part of one")
+	Counted(name, count, body) => {
+		at = wgsl_name(name)
+		line(scope, "for (var ${at}_count = ${shaped(expression(count, scope), NUMBER, scope)}; ${at} < ${at}_count;) {")
+		deeper(scope, () => line(scope, "${at} += 1.0;"))
+		deeper(scope, () => statement(body, scope))
+		line(scope, "}")
+	}
+	Repeated(test, body) => {
+		line(scope, "loop {")
+		deeper(scope, () => {
+			line(scope, "if (!(${condition(test, scope)})) { break; }")
+			statement(body, scope)
+		})
+		line(scope, "}")
+	}
+	Left => line(scope, "break;")
+	Skipped => line(scope, "continue;")
+	_ => ø
+}
+returned(value: Wgsl, scope: Scope) := {
+	given = scope.given ?? value.shape
+	scope.given = given
+	line(scope, "return ${shaped(value, given, scope)};")
+}
+# WGSL's parameters are constant, so one the function changes is copied into a variable
+changed(name: text, scope: Scope) := { if name in scope.parameters and name not in scope.assigned { scope.assigned += [name] } }
+# a new variable is declared at the function's top, as wax's outlive the block that sets them
+assigned(name: text, value: Wgsl, scope: Scope) := {
+	changed(name, scope)
+	if not scope.shapes.has(name) {
+		scope.shapes[name] = value.shape
+		scope.locals += [name]
+	}
+	line(scope, "${wgsl_name(name)} = ${shaped(value, scope.shapes[name], scope)};")
+}
+# `p.z = 1`, `p.xy = q`: one component at a time, as WGSL assigns no two at once
+components_assigned(name: text, letters: text, value: Wgsl, scope: Scope) := {
+	changed(name, scope)
+	of = named(name, scope)
+	places = components(letters, of.shape, scope)
+	parts = shaped(value, Numbers(#places), scope)
+	if #places == 1 { line(scope, "${of.code}.${places} = ${parts};") } else {
+		line(scope, "{")
+		deeper(scope, () => {
+			line(scope, "let ${of.code}_parts = ${parts};")
+			for i in 1 to #places { line(scope, "${of.code}.${text(places#i)} = ${of.code}_parts.${COMPONENTS#i};") }
+		})
+		line(scope, "}")
+	}
+}
+
+# --- the shader ---
+
+# a function's fragment shader and the names of the program's values it reads
+class Translated { wgsl: text, reads: list<text> }
+# the pixel's column and row: WGSL's position is the pixel's center, in the pixels of the window
+PIXEL := ["position.x / values.pixel_scale - 0.5", "position.y / values.pixel_scale - 0.5"]
+CELL := ["position.x - 0.5", "position.y - 0.5"]
+# a painted function gives a color, one that draws a field the 1 to 4 numbers of a cell
+translated(kernel: text, values: map<text, any>, into_field: bool = no) as Translated := {
+	definitions = definitions_read(kernel)
+	painted = definitions#1.name
+	program = Program(definitions, values)
+	color = called(painted, (if into_field then CELL else PIXEL).map(at => Wgsl(at, NUMBER)), Scope(program, painted, {}, []))
+	if color.shape != COLOR and not into_field { raise "${painted} has no shader: it gives ${said(color.shape)}, not a color of three numbers [r, g, b]" }
+	Translated(program.functions.join("\n\n") + "\n\n@fragment fn main(@builtin(position) position: vec4f) -> @location(0) vec4f {\n\treturn vec4f(${filled_up(color, program, painted)});\n}\n", program.reads)
+}
+# the four numbers a shader gives: a color's or a field's, filled up with ones (a color is opaque)
+filled_up(value: Wgsl, program: Program, painted: text) as text := {
+	numbers = numbers_in(value, Scope(program, painted, {}, []))
+	([value.code] + list_of(MOST_NUMBERS - numbers, "1.0")).join(", ")
+}
+# the values the shader reads, as they are now
+values_read(shader: Translated, values: map<text, any>) as map<text, any> := {
+	read: map<text, any> = {}
+	for name in shader.reads { read[wgsl_name(name)] = given_to_shader(values[name]) }
+	read
+}

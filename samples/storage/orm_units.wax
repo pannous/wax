@@ -1,0 +1,37 @@
+#!/usr/bin/env wax
+# A table keeps plain numbers, so a row holds its distance in meters and its time in minutes; a method gives the number
+# its unit back, and from there on units are checked and converted. An optional field (`climb: int?`) is a nullable
+# column: a run may have no climb (ø).
+use storage
+use units
+
+class Run{meters: int; note: text; climb: int?}
+distance(run: Run): Quantity := run.meters * m
+stored runs: [Run]
+
+if count(runs) == 0 {
+	runs.add(Run(5000, "park", 120))
+	runs.add(Run(1500, "track", ø))
+	runs.add(Run(12000, "river", 80))
+}
+
+total = 0km
+for run in runs { total += run.distance }
+print "total: ${total}"
+print total.to(km)  # the same amount in another unit
+print "or ${total.to(mi)}"  # a text shows the unit too
+print "average: ${(total / count(runs)).to(km)}"
+print "flat runs: ${count(runs where it.climb == ø)}"
+print runs.map(run => run.distance).max.to(km)
+print count(runs where it.meters > 5000)  # the filter compares the stored numbers
+
+# a speed is a distance over a time
+class Ride{meters: int; minutes: int; grams: int}
+stored rides: [Ride]
+if count(rides) == 0 {
+	rides.add(Ride(10000, 50, 3000))
+	rides.add(Ride(2000, 20, 500))
+}
+for ride in rides { print ((ride.meters * m) / (ride.minutes * min)).to(km/h) }  # a speed in a compound unit
+print (rides.map(ride => ride.grams).sum * g).to(kg)
+print runs#2.distance

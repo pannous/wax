@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# the time cap of the native wax, --seconds <n> (wiki/cli.md): a program past it ends with status 1, what it printed out;
+# a law past it is FAILED and wax verify goes on. Run it with bash test/wax/test_time_cap.sh
+source "$(dirname "$0")/compile.sh"
+native_wax=$(tools_built) || exit 1
+cd "$stage" || exit 1
+printf '%s\n' 'print("before")' 'n = 0' 'while yes { n = n + 1 }' >looping.wax
+ended=$("$native_wax" --seconds 1 looping.wax 2>&1; echo "status $?")
+check "an endless loop ends at the cap, what it printed out" "$(echo "$ended" | grep -E '^(before|status|wax: )')" "before
+wax: looping.wax ran past the time cap of 1 s (--seconds <n> before the program changes it, --backtrace shows where it was)
+status 1"
+printf '%s\n' 'spinning(n: int) as int := { m = n' 'while yes { m = m + 1 }' 'm }' 'print(spinning(1))' >lost.wax
+check "--backtrace shows the function the cap ended" "$("$native_wax" --backtrace --seconds 1 lost.wax 2>&1 | grep -oE 'spinning|ran past the time cap' | sort -u)" "ran past the time cap
+spinning"
+printf '%s\n' 'spin(n: int) as int := { m = n' 'while yes { m = m + 1 }' 'm }' 'law forever(a: int): spin(a) == 1' 'law after(a: int): a * a >= 0' >laws.wax
+verdicts=$("$native_wax" --seconds 1 verify laws.wax 2>/dev/null)
+check "a law past the cap is FAILED, the law after it keeps its verdict" "$(echo "$verdicts" | grep -oE '^(forever: FAILED|after: (Proved|Tested))' | sed -E 's/Proved|Tested/held/')" "forever: FAILED
+after: held"
+exit $failures

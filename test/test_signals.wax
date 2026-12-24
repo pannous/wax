@@ -1,0 +1,140 @@
+# a value whose writes its listeners hear, `x = signal(0)` (wiki/signal.md; the user's decision on class setters,
+# card class-setter)
+use test.check
+use signals
+
+edged = signal(0)
+edges = 0
+whenever edged > 5 { global edges += 1 }
+edged = 6
+edged = 7
+edged = 3
+edged = 8
+check("whenever runs each time the condition comes to hold", edges, 2)
+changed = signal(0)
+changes = 0
+on change changed { global changes += 1 }
+changed = 6
+changed = 6
+changed = 3
+check("on change runs after a write that changed the value", changes, 2)
+written = signal(1)
+writes = 0
+on set written { global writes += 1 }
+written = 1
+written = 2
+check("on set runs after each write", writes, 2)
+halfway = signal(10)
+said = 0
+once halfway == 5 { global said += 1 }
+for n in 1 to 10 { halfway = 10 - n }
+check("once runs the first time the condition holds", said, 1)
+looped = signal(0)
+on change looped { global looped = 7 }
+looped = 5
+check("a listener writing what it hears does not loop", looped.value, 7)
+read = signal(4)
+check("a signal reads as its value where no word takes the signal itself", read > 3 and read + 1 == 5, yes)
+original = signal(1)
+shared = original
+original = 2
+check("a plain copy shares the signal, so it follows", shared.value, 2)
+typed: int = original
+valued = original.value
+original = 3
+check("a typed copy copies the value, and does not follow", typed, 2)
+check("the value copies, and does not follow", valued == 2, yes)
+# listeners on plain variables and fields
+class Person { age: int }
+ann = Person(30)
+bob = Person(40)
+birthdays = 0
+on set ann.age { birthdays += 1 }
+bob.age = 41
+ann.age = 31
+check("a listener on one object's field hears that object only", birthdays, 1)
+steps = 1
+step_writes = 0
+on set steps { step_writes += 1 }
+doubled(n: int) := { let steps = n; steps = steps * 2; steps }
+doubled(4)
+steps = 2
+check("a function's own variable is not the program's", step_writes, 1)
+last_age = 0
+follow(p: Person) := on change p.age { last_age = it }
+follow(bob)
+bob.age = 42
+check("a function's listener hears its parameter's field", last_age, 42)
+seen_ages: list<any> = []
+watch(p) := on change p.age { seen_ages.add(it) }
+birthday = 30
+person = {name: "Alice", age: birthday}
+watch person
+birthday = 31
+person.age = 32
+check("a listener on a map's field hears that field, not the variable it was made from", seen_ages, [32])
+class Tree { rings: int
+	grow() := { rings = rings + 1 }
+}
+oak = Tree(100)
+elm = Tree(50)
+growths = 0
+on set oak.rings { growths += 1 }
+elm.grow()
+oak.grow()
+check("a method's write of its field is its own object's", growths, 1)
+class Player { name: text; team: text = "" }
+class Team { name: text; players: list<Player> = [] }
+reds = Team("red")
+sizes = []
+on add reds.players { it.team = reds.name }
+on change reds.players { sizes += #it }
+bo = Player("Bo")
+reds.players.add(bo)
+check("on add runs with the item added", bo.team, "red")
+check("on change hears an item added", sizes, [1])
+marks = [1, 2, 3]
+removed = 0
+mark_changes = 0
+on remove marks { removed += it }
+on change marks { mark_changes += 1 }
+marks.pop()
+marks.remove_at(0)
+marks[0] = 9
+other_marks = [5]
+other_marks.pop()
+check("on remove runs with each item removed from that list", removed, 4)
+check("on change hears items removed and written", mark_changes, 3)
+cy = Player("Cy")
+reds.players += cy
+check("on add hears an item added by +=", cy.team, "red")
+additions = []
+on add marks { additions += it }
+made = 0
+next_mark() := { global made += 1; made * 10 }
+marks += next_mark()
+marks += [6, 7]
+marks.insert(8, 0)
+marks.extend([9])
+check("on add hears each item added once, in order", additions, [10, 6, 7, 8, 9])
+check("what += adds is worked out once", made, 1)
+# a signal a function gives, its value any, written with += there and in a block
+holding(start: any) as Signal := signal(start)
+run(work: block) := work()
+counted() := { count = holding(3); count += 1; run({ count += 1 }); count.value }
+check("a signal is written with += in a function and in its block", counted(), 5)
+
+warmth = 20
+alarms = 0
+alarm = whenever warmth > 30 { alarms += 1 }
+warmth = 35
+remove alarm
+warmth = 20
+warmth = 40
+check("a removed listener hears no more", alarms, 1)
+visitors = signal(1)
+visitors += 1
+check("a signal in a text is its value", ["${visitors} here", text(visitors)], ["2 here", "2"])
+counts: map<text, int> = {a: 1, b: 2}
+counts.remove("a")
+check("a map's remove works beside a listener's", counts.keys, ["b"])

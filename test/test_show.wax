@@ -1,0 +1,21 @@
+# wax's shown values (wax/types numbers, texts, lists): a value in warp notation, as old warp shows a program's
+# result: texts in quotes with their quote and backslash escaped, characters as one-character texts, lists of shown items
+# Source: wiki/text.md
+use test.check
+
+check("numbers and bools shown: show(3)", show(3), "3")
+check("numbers and bools shown: show(3.5)", show(3.5), "3.5")
+check("numbers and bools shown: show(yes)", show(yes), "yes")
+check("a text shown in quotes, escaped", show("a\"b\\c"), "\"a\\\"b\\\\c\"")
+check("a character is a one-character text, shown in double quotes", show('c'), "\"c\"")
+check("a list shown item by item: show([\"ab\", \"c d\"])", show(["ab", "c d"]), '["ab", "c d"]')
+check("a list shown item by item: show([1, 2])", show([1, 2]), "[1, 2]")
+check("a list of mixed values shows a missing one as ø", show([1, "b", ø]), '[1, "b", ø]')
+missing: any = ø
+check("a missing value an any holds shown as ø", show(missing), "ø")
+# an optional shows as its value, ø where it is missing (wiki/null.md)
+positive(n: int): int? := if n > 0 then n else ø
+check("an optional shows as its value or ø", [show(positive(3)), show(positive(0)), show([positive(3), positive(0)])], ["3", "ø", "[3, ø]"])
+# a machine word shows as the int it holds (wiki/number.md)
+word: i64 = 3
+check("an i64 shows as its int, computed or in a list too", [show(word), text(word), "${word * -4}", show([word])], ["3", "3", "-12", "[3]"])

@@ -1,0 +1,11 @@
+#!/usr/bin/env warp
+# A pattern with a name: find takes it written out or by its name, and its bare names bind what they match.
+
+page = {top: {logo: {type: "image", src: "logo.png"}}, body: [{type: "text"}, {type: "image", src: "cat.jpg"}]}
+
+print page find {type: "image", src}
+print count(page find {type: "text"})
+
+# the same pattern, named once and used wherever a pattern stands
+pattern Image = {type: "image", src}
+print page find Image

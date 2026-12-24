@@ -1,0 +1,44 @@
+/* What a class owns (wiki/class.md): `Point.names := ["x", "y"]` defines a name of its own, `Point.names`, which both
+   `Point.names` and `names(Point)` read, a.f and f(a) being one. No other value answers to it. */
+use kernel.forms
+use core.stage
+use core.bindings
+use core.language
+use core.parse.cascade
+use core.analyze.declarations
+use extensions.clauses
+use extensions.names
+use extensions.warm
+
+# the rules of static.wax define a static member, `static fleet = 7`
+STATIC_WORD := "static"
+
+# The language names what classes own after names gave heads their types, so `names(Point) := …` is no read of Point's.
+words_owned(language: Language) := language.build.shapers.add(program => {
+	types = types_declared(program)
+	owned = top_level_statements(program).flat_map(words_defined).filter(word => small_name(word) != word or types.contains(word.split(".")[0]))
+	if owned is empty then program else owned_read(program, owned)
+})
+# the words a statement defines for a class: `Point.names` of `Point.names: list := …` or of `static names = …` in its body
+words_defined(statement: Node) as list<text> := match statement {
+	Call(called, parts) => if text(called) == text(Op.Define) and type_dropped(parts#1) is not symbol then [word_read(type_dropped(parts#1), no)] else []
+	List(items, Bracket.None, Space) => if TYPE_DECLARERS.contains(text(items#1)) then type_headed(items).flat_map(owner => nodes_in(statement).flat_map(part => static_word(part, owner))) else []
+	_ => []
+}
+# `Ship.fleet` of the member `static fleet = 7` of Ship
+static_word(part: Node, owner: text) as list<text> := match part { List([kept, place], Bracket.None, Space) => if text(kept) == STATIC_WORD then ["${owner}.${text(argument_dropped(type_dropped(place)))}"] else []; _ => [] }
+# the class's word that `Point.origin`, `Point.origin(3)` or, not in a definition's head, `origin(Point)` reads
+word_read(n: Node, called: bool = yes) as text := match n {
+	Call(sign, parts) => if text(sign) == text(Op.Dot) then "${parts#1}.${text(argument_dropped(parts#2))}" else ""
+	Key(name, Op.None, List(given, Round, separator)) => if called and #given == 1 then "${given#1}.${name}" else ""
+	_ => ""
+}
+argument_dropped(word: Node) as Node := match word { Key(name, Op.None, given) => name; _ => word }
+# `Point.origin` with the arguments of `origin(3)`
+argument_kept(word: Node, called: Node) as Node := match called { Key(name, Op.None, given) => Key(word, Op.None, given); _ => word }
+owned_read(n: Node, owned: list<text>) as Node := {
+	read = rebuilt(n, part => owned_read(part, owned))
+	word = symbol(word_read(n))
+	if not owned.contains(text(word)) { return read }
+	refitted(match read { Call(sign, parts) => argument_kept(word, parts#2); _ => word }, n)
+}

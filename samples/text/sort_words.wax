@@ -1,0 +1,3 @@
+#!/usr/bin/env warp
+# put words in alphabetical order
+print words("the quick brown fox").sorted

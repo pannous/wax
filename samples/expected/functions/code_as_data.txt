@@ -1,0 +1,6 @@
+n
+n * 2
+*
+yes
+does not parse
+line 19, column 16

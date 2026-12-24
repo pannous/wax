@@ -1,0 +1,5 @@
+#!/usr/bin/env wax
+# a typed declaration, then a little arithmetic with π
+use math
+x: float = 3
+x * x + 2π

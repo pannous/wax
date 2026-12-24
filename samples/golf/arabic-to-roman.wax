@@ -1,0 +1,14 @@
+// code.golf arabic-to-roman: each argument, 1 to 3999, in roman numerals: the largest symbol that fits, again and again
+use os
+class Numeral { value: int, symbol: text }
+numerals = [Numeral(1000, "M"), Numeral(900, "CM"), Numeral(500, "D"), Numeral(400, "CD"), Numeral(100, "C"), Numeral(90, "XC"),
+	Numeral(50, "L"), Numeral(40, "XL"), Numeral(10, "X"), Numeral(9, "IX"), Numeral(5, "V"), Numeral(4, "IV"), Numeral(1, "I")]
+def roman(n: int)
+	written = ""
+	for numeral in numerals:
+		while n >= numeral.value:
+			written += numeral.symbol
+			n -= numeral.value
+	written
+for argument in args:
+	print roman(int(argument))

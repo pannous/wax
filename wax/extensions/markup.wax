@@ -1,0 +1,70 @@
+# Markup (wiki/html.md): a page written inside `html{…}` is code of the standard module markup (lib/markup.wax). Each
+# item in an element's block runs in order inside it: `tag{ … }` is an element, `name: value` its attribute (at the
+# page's top a fact of the page), any other item what the element says, its text; a loop or an if makes its items each
+# time it runs them, a handler, `on click { … }`, is code as written.
+# (loops, conditions and handlers are named patterns, so that `for`, `if` and `on` stay words leading their own lines)
+use sugar.conditions
+pattern Looping = for $each in $items $body: Braces
+pattern Choosing = if $condition $body: Braces
+pattern Branching = if $condition $body: Braces else $others: Braces
+pattern Deciding = if $condition then $item else $other
+pattern Handling = on $event $body: Braces
+# A word a rule writes brings in every module that defines it, so what each page writes, `spoken` and `heeds`, is
+# defined in markup alone.
+# what an input takes, `input{ type: email }`; submit, reset and button are a button's types too
+enum InputType { button, checkbox, color, date, email, file, hidden, image, month, number, password, radio, range, reset, search, submit, tel, text, time, url, week }
+# a page's markup is its body's; an id in it names its element in the page's code, `who`, and `$who` its value
+rule html{ $items... } => html({}, { (markup_ids element_named $items)...; (markup_ids value_named $items)...; markup_item body{ $items... }; ø })
+# a page of the site is markup too, its block given the path's parameters as `it`
+rule route $pattern { $items... } => route($pattern, it => { markup_body { $items... }; ø })
+rule element_named $id => (@node(Symbol("$id")) let Symbol("$id") = IdentifiedElement("$id"))
+rule value_named $id => (let Symbol("$$id") = value_of("$id"))
+rule markup_ids $word ($tag{ $inner... }) => (markup_ids $word $inner)...
+rule markup_ids $word (id: $id) => $word $id
+rule markup_ids $word (id: $id $rest...) => $word $id
+rule markup_ids $word ($key : $value $item $rest...) => markup_ids $word ($item $rest...)
+rule markup_ids $word $other => ()
+# a function typed html makes markup, `bold() as html := b{"bold"}`: its element, in the element it is called in
+rule ($head as html := { $items... }) => ($head as Element := { (markup_item $items)... })
+rule ($head as html := $tag{ $items... }) => ($head as Element := markup_item $tag{ $items... })
+# a component's instances, `counters` of Counter, whose fields are its kept variables (wax/extensions/components.wax)
+rule kept_class $state [$first, $others...] => class $state { at: int; ($first: any = ø); ($others: any = ø)... }
+rule kept_read $state $prefix => (get(of: $state, field: text): any := states($prefix + field)#(of.at).value)
+rule kept_write $state $prefix => (set(to: any, of: $state, field: text) := { states($prefix + field)#(of.at).value = to })
+rule kept_list $plural $state $first => ($plural := (1 to #states($first)).map(at => $state(at)))
+rule markup_item ($tag{ $items... }) => element("$tag", {}, { markup_body { $items... }; ø })
+rule markup_item Looping($each, $items, $body) => for $each in $items { markup_body $body; ø }
+rule markup_item Choosing($condition, $body) => if $condition { markup_body $body; ø }
+rule markup_item Branching($condition, $body, $others) => if $condition { markup_body $body; ø } else { markup_body $others; ø }
+rule markup_item Deciding($condition, $item, $other) => if $condition { markup_item $item; ø } else { markup_item $other; ø }
+rule markup_item Handling($event, $body) => heeds(PageEvent.$event, $body)
+rule markup_body { $items... } => (markup_item $items)...
+# a loop, condition or handler leading the one row of its braces, `button{ on click { … } "Greet" }`: the reader reads the
+# row as one phrase, which a second row keeps whole
+rule markup_body { for $each in $items $body: Braces $rest... } => markup_body { for $each in $items $body; ø; $rest... }
+rule markup_body { if $condition then $item else $other } => markup_body { if $condition then $item else $other; ø }
+rule markup_body { if $condition $body: Braces else $others: Braces } => markup_body { if $condition $body else $others; ø }
+rule markup_body { if $condition $body: Braces $rest... } => markup_body { if $condition $body; ø; $rest... }
+rule markup_body { on $event $body: Braces $rest... } => markup_body { on $event $body; ø; $rest... }
+# an animation is its name and its length, `animation: pop 400ms leave: pop 400ms reverse item`, the rest more items
+rule markup_item (animation: $said...) => motion (animation: $said...)
+rule markup_item (leave: $said...) => motion (leave: $said...)
+rule motion ($key : $name $length reverse $rest...) => { attribute("$key", "$name $length reverse"); (markup_item $rest)...; ø }
+rule motion ($key : $name $length $rest...) => { attribute("$key", "$name $length"); (markup_item $rest)...; ø }
+rule motion ($key : $value) => attribute("$key", $value)
+# `input{ bind: name }`: the field shows the variable's value and writes it, which a function given the value could not
+rule markup_item (bind: $name: Symbol) => attribute("bind", bound($name, typed => $name = typed))
+# a word that is no input type is the program's own, `input{ type: kind }`
+rule markup_item (type: $type: InputType) => attribute("type", "$type")
+# `class: "intro" id: "first" "hello"`: a key takes the rest of its phrase as its value, whose first item is the key's
+# value and the rest more items
+rule markup_item ($key : $value $item $rest...) => { markup_item ($key : $value); markup_item $item; (markup_item $rest)... }
+rule markup_item ($name : $value) => attribute("$name", $value)
+# a kebab key, `aria-label: "fruit"`
+rule markup_item ($first - $second : $said...) => markup_item (Symbol("$first-$second") : $said...)
+# a computed tag, `("h" + level): title`: the element of the tag its value names
+pattern Computed = ($tag)
+rule markup_item (Computed($tag) : $value) => element(text($tag), {}, { markup_item $value; ø })
+# an assignment in markup is code, `count = start`
+rule markup_item ($name = $value) => $name = $value
+rule markup_item $said => spoken($said)

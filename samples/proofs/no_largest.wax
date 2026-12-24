@@ -1,0 +1,2 @@
+# There is no largest natural number: every n has n + 1 above it.
+theorem no_largest(n: nat): n + 1 > n := by arithmetic

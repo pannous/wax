@@ -1,0 +1,4 @@
+["Eve", "Cal", "Ada"]
+[1100, 1200, 1500]
+Eve's place: 1, the lowest score 90
+[["apple", "fig", "pear"], ["apple", "fig", "kiwi", "pear"], yes, ["apple", "pear"], ["apple", "date", "fig", "pear"]]

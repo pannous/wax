@@ -1,0 +1,1 @@
+<!doctype html><html><head></head><body><div><button>+1</button><button>reset</button><p>count: 0</p></div></body></html>

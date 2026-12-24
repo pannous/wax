@@ -1,0 +1,1 @@
+The preferred term for the neologism REPL should be shell or [[console]].  

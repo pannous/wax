@@ -1,0 +1,2 @@
+# a file test_use_page.wax uses, reading a standard module's word after a dot without its use
+letter_count(t: text) := #t.letters

@@ -1,0 +1,29 @@
+# A flower turned by rotors: each ring is one petal, and every next petal the last one turned by the same rotor
+use pga
+use draw
+use color
+
+SIZE := 512
+STEPS := 64
+canvas(SIZE, SIZE)
+clear(color(0x101820))
+middle = SIZE / 2.0
+
+# a leaf from the middle outward, length by width, as a closed loop of points
+petal(length: float, width: float): list<Multivector> :=
+	[point(middle + length * sin(pi * i / STEPS) ** 2, middle + width * sin(2 * pi * i / STEPS)) for i in 0 to STEPS]
+
+# count petals around the middle, their colors running from hue on
+bloom(leaf: list<Multivector>, count: int, hue: float, width: float) := {
+	turn = rotor(2 * pi / count, middle, middle)
+	for n in 0 upto count {
+		polyline(leaf.map(coordinates), hsv(hue + 40.0 * n / count, 0.55, 1.0), width)
+		leaf = leaf.map(p => apply(turn, p))
+	}
+}
+
+bloom(petal(220, 50), 16, 280, 1.5)
+bloom(petal(150, 40), 10, 320, 2.0)
+bloom(petal(80, 26), 6, 20, 2.5)
+circle(middle, middle, 12, color(0xFFD166))
+show()

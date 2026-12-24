@@ -1,0 +1,3 @@
+["logo.png", "cat.jpg"]
+1
+["logo.png", "cat.jpg"]

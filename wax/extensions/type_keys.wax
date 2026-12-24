@@ -1,0 +1,3 @@
+# A type or a class as a match's key takes the values of it, `match v { Disc => "disc"; text => "text"; _ => "other" }`
+# (wiki/switch.md "Types"): declarations say which names are types, when a match is a Case already
+rule (Case $subject $before... (Arm ($kind: type) $result) $after...) => { held = $subject; Case(held, $before..., Arm(_, If(held is $kind, $result, Case(held, $after...)))) }

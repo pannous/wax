@@ -1,0 +1,4 @@
+/* The rules a build loads beyond every program's (wax/types/rules.wax), which wax verify does not: the foreign lines a
+   library binds C by, and the laws, which verify alone tests and proves */
+use extensions.c.foreign
+use extensions.laws

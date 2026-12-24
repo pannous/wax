@@ -1,0 +1,38 @@
+# A kaleidoscope of PGA reflections: a handful of random beads, mirrored in two lines through the middle that meet at
+# a sixth of a turn; reflecting again and again in both fills the circle with the twelve images of the dihedral group
+use pga
+use draw
+use color
+use random
+
+SIZE := 512
+BEADS := 40
+MIRROR_ANGLE := pi / 6
+canvas(SIZE, SIZE)
+clear(color(0x0B0B1A))
+seed(7)
+middle = SIZE / 2.0
+
+# the line through the middle at that angle: sin·x - cos·y + c = 0
+mirror(angle: float): Multivector := line(sin(angle), -cos(angle), cos(angle) * middle - sin(angle) * middle)
+mirrors = [mirror(0), mirror(MIRROR_ANGLE)]
+
+class Bead { at: Multivector, radius: float, color: Color }
+# beads in the wedge between the two mirrors
+bead(): Bead := {
+	angle = random(0.0, MIRROR_ANGLE)
+	reach = random(10.0, 230.0)
+	Bead(point(middle + reach * cos(angle), middle + reach * sin(angle)), random(3.0, 14.0), hsv(random(170.0, 330.0), 0.7, 1.0))
+}
+beads = [bead() for i in 0 upto BEADS]
+
+# each image of the wedge: the beads reflected in the mirrors alternately, six times each way
+images = [beads]
+for step in 1 upto 12 { images = images + [images.last.map(b => Bead(reflect(mirrors[step % 2], b.at), b.radius, b.color))] }
+for image in images {
+	for b in image {
+		place = coordinates(b.at)
+		circle(place[0], place[1], b.radius, with_alpha(b.color, 0.75))
+	}
+}
+show()

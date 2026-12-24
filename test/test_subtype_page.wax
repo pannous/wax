@@ -1,0 +1,109 @@
+# the examples of wiki/subtype.md that wax builds, each as the page writes it
+use test.check
+
+check("a text of length 1 is a char", "a" is char, yes)
+check("a longer text is no char", "ab" is char, no)
+c: char = "a"
+check("a char place takes a one-character text", c, "a")
+shout(t: text) := t.upper + "!"
+check("every text word takes a char", shout(c), "A!")
+check("a char joined to a text is a text", c + "b", "ab")
+line = "x"
+f = line as char
+check("as converts to a subtype, checked when the program runs", f, "x")
+type positive = int where it > 0
+check("where names the values that meet a condition", [3 is positive, 0 is positive], [yes, no])
+class person { name: text; age: int }
+type adult = person where it.age >= 18
+check("a condition may read a field", [person("Ann", 40) is adult, person("Bo", 9) is adult], [yes, no])
+
+# a subtype of int is an int: every int word takes it (wiki/subtype.md "A char is a text")
+grown(a: positive): int := a + 1
+check("every int word takes a value of an int subtype", grown(2), 3)
+# an optional of a subtype holds its value as an optional of the parent does, shown by its value (wiki/subtype.md, wiki/optional.md)
+kept(n: positive): positive? := n
+check("an optional of a subtype holds its value", text(kept(2)), "2")
+# a subtype of a list is a list: every list word takes it, show too (wiki/subtype.md "Using a subtype as its type")
+type pair = list<int> where #it == 2
+p: pair = [1, 2]
+check("every list word takes a value of a list subtype", [show(p), show(p.map(x => x + 1))], ["[1, 2]", "[2, 3]"])
+# a type names the failure a value not meeting it raises, after else: the error starts with it, then the condition
+type age = int where it >= 0 else "an age is never negative"
+aged(n: int): age := n
+failure(given: () -> text): text := try given() catch e { e.message }
+check("a value not meeting a subtype raises the failure its type names, then the condition", failure(() => { a = aged(0 - 1); "met" }).starts_with("an age is never negative: it >= 0 fails, wanted at"), yes)
+natural(n: int): nat := n
+check("a type of the same condition keeps its own failure", failure(() => { n = natural(0 - 1); "met" }).contains("never negative"), no)
+# `is` asks whether a value meets the condition: a value an any holds meets it only as a value of the parent type
+held_char(x: any) := x is char
+check("an int an any holds is no char", held_char(1), no)
+check("a one-letter text an any holds is a char", held_char("a"), yes)
+# the compiler sees a condition holds by computing it, also for an argument given inside another function
+next_of(n: nat) as int := n + 1
+shifted(k: int) as int := next_of(3) + k
+check("a nat argument the compiler computes, given inside another function: shifted(1)", shifted(1), 5)
+# a place in the types module is named from the compiler's folder, as the module names its source files, wherever it was built
+check("a value refused in the types module names its file from the compiler's folder", failure(() => { joined = char("a" + "b"); "met" }).contains(", wanted at types/texts.wax:"), yes)
+# a condition joined by and or or is named as written
+type digit = int where it >= 0 and it < 10
+digit_of(n: int): digit := n
+type far = int where it > 5 or it < -5
+far_of(n: int): far := n
+check("a failed condition joined by and or or is named as written", [failure(() => { d = digit_of(12); "met" }).starts_with("refused by condition: it >= 0 and it < 10,"), failure(() => { x = far_of(1); "met" }).starts_with("refused by condition: it > 5 or it < -5,")], [yes, yes])
+# a value of a subtype of a class is a value of the class: its fields are read by name (wiki/subtype.md "Using a subtype as its type")
+named(a: adult): text := a.name
+class seat { taken: adult?; row: int }
+check("a subtype of a class has the class's fields", [named(person("Ann", 40)), seat(person("Bo", 30), 1).taken!.name], ["Ann", "Bo"])
+check("an optional field of a class's subtype may be missing", [seat(person("Bo", 30), 1), seat(ø, 2)].filter(each => each.taken == ø).map(each => each.row), [2])
+# a missing value beside a field whose condition is checked
+class entry { count: positive; limit: positive?; row: int }
+check("ø is given beside a value whose condition is checked", [entry(1, ø, 3).limit ?? 0, entry(1, 2, 3).limit ?? 0], [0, 2])
+# a type may have the name of a word every list has
+type length = person where it.age >= 18
+check("a list's length is read beside a type named length", ["ab".length, person("Ann", 40) is length], [2, yes])
+# the arguments beside one whose condition is checked are given as their parameters want them
+counted(a: positive, b: int?, c: any, d: float) as text := "${a} ${b ?? 0} ${c} ${d}"
+check("an argument beside a checked one is converted too", [counted(1, 2, 3, 4), counted(1, ø, "x", 0.5)], ["1 2 3 4", "1 0 x 0.5"])
+# an optional parameter whose value is checked takes a value or ø
+given_or(n: nat?): int := n ?? 7
+five = 5
+check("an optional of a subtype takes a plain value", [given_or(2), given_or(five), given_or(ø)], [2, 5, 7])
+# a yes/no function before a type is the type of the values it says yes for: `even int` is `int where even(it)`
+half(n: even int) := n + 2
+check("a place of a type narrowed by a yes/no function takes a value it says yes for", half(4), 6)
+halved(n: int) := half(n)
+check("a value the function says no for is refused", failure(() => { h = halved(3); "met" }).starts_with("half: refused by condition: even(it),"), yes)
+check("is asks whether a value is of the narrowed type", [4 is even int, 3 is even int], [yes, no])
+grown_up(p: person) as bool := p.age >= 18
+greet(p: grown_up person) := "hello " + p.name
+check("a class narrowed by a yes/no function keeps its fields", greet(person("Ann", 40)), "hello Ann")
+type evens = even int
+check("a narrowed type has a name of its own", [4 is evens, 3 is evens], [yes, no])
+type even_number = int where even it
+check("a condition may call its function without brackets", [4 is even_number, 3 is even_number], [yes, no])
+check("where keeps the items a function called without brackets says yes for", [1, 2, 3, 4] where even it, [2, 4])
+# a function that writes no result is a test where it gives a bool
+of_age(p: person) := p.age >= 18
+welcome(p: of_age person) := "hello " + p.name
+check("a function that writes no result and gives a bool narrows a type", welcome(person("Ann", 40)), "hello Ann")
+check("is asks whether a value is of a type such a function narrows", [person("Ann", 40) is of_age person, person("Bo", 9) is of_age person], [yes, no])
+# a name the program gives a value is that value, whatever type has the name too, and a written type stays the type
+doubled(t: text) := t + t
+doubled_word(word: text) := doubled word
+text = "ab"
+number = 3
+twice_number(n: int) := n + n
+six = twice_number number
+said = ""
+for word in ["a", "b"] { said += doubled word }
+check("a call without brackets takes a variable named like a type", [doubled text, doubled_word("c"), said], ["abab", "cc", "aabb"])
+check("a call without brackets takes a number named number", six, 6)
+length_of(t: text) := count(t)
+check("beside a variable text, the type text is written as ever", length_of("abc"), 3)
+kept_even(int: int) := { n: even int = 4; n + int }
+check("a parameter named int leaves the type of its own function's variables", kept_even(1), 5)
+check("a parameter named int in one function leaves even int in another", half(4), 6)
+class Parcel { weight: int }
+check("a class's text stands beside a variable text", [text, text(Parcel(3))], ["ab", "Parcel{weight: 3}"])
+text = "cd"
+check("a variable text beside a class changes like any other", doubled text, "cdcd")

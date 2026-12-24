@@ -1,0 +1,21 @@
+#!/usr/bin/env warp
+use tasks
+# Two calls side by side: `go` starts one as a task, the program computes the other, `await` takes the task's value.
+
+# the sum of 0 … 1023, split in halves down to single numbers
+sum(depth: int, x: int): int := {
+	if depth == 0 { return x }
+	left = go sum(depth - 1, x * 2)
+	right = sum(depth - 1, x * 2 + 1)
+	await(left) + right
+}
+print "sum of 0 … 1023: ${sum(10, 0)}"
+
+# two different calls side by side
+square(n) := n * n
+cube(n) := n * n * n
+squared = go square(12)
+c = cube(5)
+s = await squared
+print "12² = ${s}, 5³ = ${c}"
+s + c

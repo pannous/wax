@@ -1,0 +1,11 @@
+/* `wax verify` prints these verdicts after a law's name (verify.wax). The native driver reads them and joins them with
+   the run's verdicts (native/driver.wax). */
+PROVED := "Proved"
+TESTED := "Tested"
+UNTESTED := "Untested"
+UNPROVEN := "Unproven"
+AXIOM := "Axiom"
+FAILED := "FAILED"
+# what a law's trial prints before it runs, its verdict where a trap ends it before the next one
+STARTED := UNTESTED + ", its trial started"
+VERDICT_WORDS := [PROVED, TESTED, FAILED, UNTESTED, UNPROVEN, AXIOM]

@@ -1,0 +1,14 @@
+# lib/os.wax's words, as wiki/script.md and wiki/standard-library.md (os) show them
+use test.check
+use os
+
+check("command gives what a sh line printed", command("echo hi | tr h H"), "Hi")
+check("exec gives what the command printed", exec(["echo", "x  y"]), "x  y")
+check("a failing command raises its status", try { command("exit 2") } catch e { e.message.starts_with("sh -c exit 2 failed (exit status: 2)") }, yes)
+check("setenv sets what env reads", setenv("WAX_OS_CHECK", "fast") and env("WAX_OS_CHECK") == "fast", yes)
+check("the commands a program runs see what setenv set", command("echo $WAX_OS_CHECK"), "fast")
+check("an unset variable is missing", env("WAX_OS_CHECK_UNSET") ?? "none", "none")
+check("cd changes the folder commands start in", [cd("/"), cwd(), command("pwd")].join(" "), "/ / /")
+check("exec sh runs a command written as sh writes it", exec sh "echo hi", "hi")
+# wiki/cli.md "Other programs": the line runs without a shell, so its signs are plain words
+check("exec of a sh line runs it, its words split at blanks, without a shell", exec("sh", "echo hi ; ls"), "hi ; ls")

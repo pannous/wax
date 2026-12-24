@@ -1,0 +1,1 @@
+use os;V=[1000,900,500,400,100,90,50,40,10,9,5,4,1];S=["M","CM","D","CD","C","XC","L","XL","X","IX","V","IV","I"];for args:{n=int(it);r="";for i in 0…12: while n>=V[i]: {r+=S[i];n-=V[i]};print r}

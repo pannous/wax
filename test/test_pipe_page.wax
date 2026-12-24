@@ -1,0 +1,11 @@
+# the examples of wiki/pipe.md, each as the page writes it
+use test.check
+
+sq(x) := x * x
+inc(x) := x + 1
+check("x|f|g is g(f(x))", 3|sq|inc, 10)
+scaled(x: int, by: int) := x * by
+twice(x: int) := x * 2
+twice(t: text) := t + t
+check("a value piped into a call is its first argument", 3 |> scaled(4) |> scaled(2), 24)
+check("a value piped into a name picks the definition taking it", ["ab" |> twice, "${4 |> twice}"], ["abab", "8"])

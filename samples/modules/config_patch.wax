@@ -1,0 +1,13 @@
+#!/usr/bin/env warp
+# A config changed by overrides, shown as a unified diff, and the patch applied to the old text (map, diff)
+use map
+use diff
+config_text(c: map<text, any>): text := keys(c).map(key => "${key} = ${c[key]}").join("\n")
+base: map<text, any> = {host: "localhost", port: 8080, debug: yes, workers: 2}
+production = deep_merge(base, {host: "example.com", debug: no})
+production = set_path(production, ["workers"], 8)
+old = config_text(base)
+new = config_text(production)
+patch = unified_diff(old, new)
+if patched(old, patch) != new { raise "the patch did not apply" }
+print(patch + "similarity ${round_to(similarity(old, new), 2)}")

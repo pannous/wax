@@ -1,0 +1,30 @@
+# the forms of the logic of the types module through `wax verify`, as the plan's
+# track L writes it: False, True, And, Or, Not, Equal, Exists, bool, Decidable, and laws proved by their recursors.
+# Source: notes/coc-plan.md 3.5 and 7, notes/theory.md "The door", wiki/proposition.md.
+use test.check
+use test.wax.scripted
+
+# the logic's own words come with `use logic` (lib/logic.wax)
+logic = "use logic\n"
+
+check("And.intro takes both proofs", said_of("and_intro", logic + "type of And.intro"), "(a: Prop) -> (b: Prop) -> a -> b -> And(a, b)")
+check("Not is a function to False", said_of("not_type", logic + "type of Not(True)"), "Prop")
+check("a law's statement is its type", said_of("swap_type", logic + "type of and_swap"), "(a: Prop) -> (b: Prop) -> And(a, b) -> And(b, a)")
+check("Equal at a level", said_of("equal_type", logic + "type of Equal[1](bool, bool.yes, bool.no)"), "Prop")
+check("Decidable is data", said_of("decidable_type", logic + "type of Decidable(True)"), "Type")
+check("a recursor's computing is refl's to prove: a wrong value is refused", refused_by(said_of("wrong_value", logic + "law wrong: Equal[1](bool, negated(bool.no), bool.no) := Equal.refl[1](bool, bool.no)")), "refused by value type")
+check("Exists eliminates into Prop only: its witness stays inside proofs", refused_by(said_of("exists_to_data", logic + "witness(h: Exists(bool, (x: bool) => True)): bool := Exists.recursor(bool, (x: bool) => True, (e: Exists(bool, (x: bool) => True)) => bool, (w: bool) => (p: True) => w, h)")), "refused by argument type")
+check("the axiom is the only door to an unproved statement", refused_by(said_of("no_proof", logic + "law anything(a: Prop): a := proposition_extensionality(a, a, (x: a) => x, (x: a) => x)")), "refused by value type")
+check("not is a function to a proposition", said_of("not_prop", logic + "type of not(True)"), "Prop")
+# an exists is proved by an x and a proof of the property for it (wiki/proposition.md "a proof of it is")
+check("an exists is proved by its witness and a proof for it", said_of("exists_witness", logic + "law some_sum: exists n: nat where n + n == 4 := Exists.witness(2, refl)"), "")
+check("Exists.intro is another name of Exists.witness", said_of("exists_intro", logic + "law some_sum: exists n: nat where n + n == 4 := Exists.intro(2, refl)"), "")
+# a proof over any propositions: a case built, its fields read, a match on it (wiki/proposition.md)
+verdicts(name: text, program: text): text := verdicts_said(verified(name, logic + program))
+check("and's two proofs change places", verdicts("and_swapped", "law swapped(P: Prop, Q: Prop, h: And(P, Q)): And(Q, P) := And.intro(h.right, h.left)"), "swapped: Proved")
+check("or's cases change places", verdicts("or_swapped", "law swapped(a: Prop, b: Prop, h: Or(a, b)): Or(b, a) := match h { left(l) => Or.right(l); right(r) => Or.left(r) }"), "swapped: Proved")
+check("a match takes the proof it names and leaves the other out", verdicts("and_second", "law second(a: Prop, b: Prop, h: And(a, b)): b := match h { intro(_, r) => r }"), "second: Proved")
+check("a proof of one proposition is none of another", refused_by(verdicts("and_unswapped", "law wrong(a: Prop, b: Prop, h: And(a, b)): And(b, a) := h")), "refused by value type")
+check("the proofs of an and stand in its order", refused_by(verdicts("and_twice", "law wrong(a: Prop, b: Prop, h: a): And(a, b) := And.intro(h, h)")), "refused by value type")
+# a function matching a case with a part left out computes in a law
+check("a match leaving a field out computes", verdicts("field_out", "enum Pair { pair(a: int, b: int) }\nfirst(p: Pair) as int := match p { pair(a, _) => a }\nlaw same(n: int, m: int): first(Pair.pair(n, m)) == n := refl"), "same: Proved")

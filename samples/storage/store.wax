@@ -1,0 +1,6 @@
+#!/usr/bin/env warp
+# a value stored across runs: each run counts a up by one
+use storage
+stored a default 1
+a++
+print(storage)

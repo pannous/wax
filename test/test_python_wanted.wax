@@ -1,0 +1,17 @@
+# what lib/native/python.wax promises that wax does not compile yet: each red line is a to-do
+use python
+use test.check
+
+check("a Python expression's value", python_eval("6 * 7"), 42)
+check("names python_exec defines python_eval sees", { python_exec("y = 5"); python_eval("y + 1") }, 6)
+check("a module's object shown as Python shows it", python_text(python_call(python_import("fractions"), "Fraction", [3, 4])), "3/4")
+check("a Python list comes back as a list", python_eval("[1, 2, 3]"), [1, 2, 3])
+check("a list and a map reach Python as its own", python_call(python_import("json"), "dumps", [[1, "a", {b: 2.5}]]), "[1, \"a\", {\"b\": 2.5}]")
+check("a module's attribute is its value", python_get(python_import("math"), "pi"), 3.141592653589793)
+check("a Python exception is an error", try python_eval("1 / 0") else "caught", "caught")
+# a module of Python by its name: its functions and attributes are its members, also where wax has a word of that name
+use python math
+check("a module's function is called as its member", math.sqrt(16), 4.0)
+check("a module's attribute is read as its member", math.pi, 3.141592653589793)
+use python fractions
+check("a function of a Python object is called without arguments", fractions.Fraction("3/4").conjugate().numerator, 3)

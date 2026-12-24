@@ -1,0 +1,23 @@
+/* Keys listed before one arrow (wiki/switch.md "Alternatives"): an arm `1, 2 => "small"` among a match's arms reads as a
+   list whose last item is the arm, and is the arm of the keys joined by or, `1 or 2 => "small"`. */
+use kernel.forms
+use core.stage
+use core.language
+use extensions.clauses
+
+ALTERNATIVE_WORD := "or"
+
+# The language joins listed keys before its match rules.
+keys_listed(language: Language) := language.build.shapers.add(keys_joined)
+
+keys_joined(n: Node) as Node := match rebuilt(n, keys_joined) {
+	List(arms, Curly, separator) => refitted(List(arms.map(arm_joined), Curly, separator), n)
+	other => other
+}
+arm_joined(arm: Node) as Node := match arm {
+	List(items, Bracket.None, Comma) => match items.last {
+		Call(sign, parts) => if text(sign) == ARM_SIGN then placed_like(Call(sign, [(items[1 .. #items - 1] + [parts#1]).fold(items#1, (keys, key) => Call(symbol(ALTERNATIVE_WORD), [keys, key])), parts#2]), arm) else arm
+		_ => arm
+	}
+	_ => arm
+}

@@ -1,0 +1,62 @@
+#!/usr/bin/env warp
+# Functions in warp
+# Multiple styles for different use cases
+
+# Pure function with := (single expression)
+def square := it * it
+def twice := it * 2
+add(a: int, b: int) := a + b
+
+# Named parameters
+greet(name) := "Hello, " + name + "!"
+
+# Multi-line function with block
+factorial(n) := {
+	if n <= 1 { return 1 }
+	return n * factorial(n - 1)
+}
+
+# Higher-order functions (no map needed: a function of one item applies to a whole list, see below)
+kept(list, predicate: function) := {
+	result = []
+	for item in list {
+		if predicate(item) {
+			result.push(item)
+		}
+	}
+	return result
+}
+
+combined(list, fn: function, initial) := {
+	acc = initial
+	for item in list {
+		acc = fn(acc, item)
+	}
+	return acc
+}
+
+# Composition and piping
+numbers = [1, 2, 3, 4, 5]
+
+# Method chaining style: square applies to all numbers (broadcasting, no map needed)
+result = (square all numbers).filter(x => x > 5).fold(0, (a, b) => a + b)
+
+# Nested calls read inside out
+result = sum(kept(square numbers, x => x > 5))
+
+# Partial application
+increment = add(1, _)  # partial: increment(x) = add(1, x)
+
+# Closures
+class Counter {
+	count: int
+	next() := { count = count + 1; count }
+}
+
+print greet("Ann")      # Hello, Ann!
+print factorial(5)      # 120
+print result            # 50: 9 + 16 + 25
+print increment(41)     # 42
+counter = Counter(0)
+counter.next()
+print counter.next()            # 2

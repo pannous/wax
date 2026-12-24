@@ -1,0 +1,14 @@
+max 7, x is negative
+computed something
+-42 is negative
+1
+2
+3
+processing apple
+processing pear
+processing 4
+processing 5
+handled 2 events
+Error caught
+cleanup
+parsed 0

@@ -1,0 +1,55 @@
+# The window a program's paintings show in: its state, and what follows from it alone. The host's own calls are in
+# lib/host/native/window.wax, over SDL3 natively, over the canvas in the playground (web/playground/native/window.wax)
+use lib.host.native.window
+
+DEFAULT_WIDTH := 640
+DEFAULT_HEIGHT := 480
+
+class Window {
+	open_now: bool = no
+	sized_by_program: bool = no
+	width: int = DEFAULT_WIDTH
+	height: int = DEFAULT_HEIGHT
+	# the size the window has: a width or height the program wrote differs from it until the window takes it (size_kept)
+	taken_width: int = DEFAULT_WIDTH
+	taken_height: int = DEFAULT_HEIGHT
+	# the last painting's size in points: the pointer is told in them
+	painted_width: int = 0
+	painted_height: int = 0
+	# the pixels the next painting has to a point across (system value paint_scale): lib/draw.warp paints at the
+	# display's own pixels, a Retina display's two to a point, and is shown and pointed at in points
+	paint_scale: int = 1
+	mouse_x: float = 0.0
+	mouse_y: float = 0.0
+	wheel: float = 0.0
+	mouse_down: bool = no
+	# where the button last went down, in the window's points: a stroke starts there (mouse_down_x, mouse_down_y)
+	down_x: float = 0.0
+	down_y: float = 0.0
+	# samples/graphics/gaussian_splats.warp --times sets this. The upload and the draw then print their milliseconds
+	paint_timing: bool = no
+}
+# the module window's `window`, its size the one it has now
+host_window(): Window := {
+	size_kept()
+	window
+}
+# the window's size as it is now: its painting's, where the program gave it none, or the one its user dragged it to
+size_taken(width: int, height: int) := {
+	window.width = width
+	window.height = height
+	window.taken_width = width
+	window.taken_height = height
+}
+# `window.width = 800` resizes the window, and the fields follow a window its user drags
+size_kept() := {
+	if window.width != window.taken_width or window.height != window.taken_height { window_size_set(window.width, window.height) }
+	else if window.open_now { size_taken(window_side(yes), window_side(no)) }
+}
+# the open window's size as its user made it, in points (a painting without a size follows it); before it opens, the
+# size the program set
+window_width(): int := host_window().width
+window_height(): int := host_window().height
+
+# the primary display: its sides in pixels and its density
+class Display { width: int, height: int, dpi: float }

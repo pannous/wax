@@ -1,0 +1,51 @@
+# the examples of wiki/trait.md, each as the page writes it
+use test.check
+
+check("sort orders Comparable values", sort ["b" "a"], ["a", "b"])
+class person {name:text}
+text(p:person) := "P " + p.name
+x = person{name:"a"}
+check("a type's own text serves interpolation", "is \(x)", "is P a")
+# a type's own operator comes before its trait's (wiki/trait.md "Conforming")
+class reversed {n:int}
+compare(a:reversed, b:reversed) := a.n - b.n
+<(a:reversed, b:reversed) := a.n > b.n
+check("a type's own < comes before its trait's", reversed(2) < reversed(1), yes)
+# interface, protocol, typeclass … are other languages' words for trait (wiki/trait.md)
+protocol summed { terms: list<int>; sum_of(): int := self.terms.sum }
+class Sum { terms: list<int> }
+check("a protocol is a trait: sum_of(Sum([1, 2, 3]))", sum_of(Sum([1, 2, 3])), 6)
+
+# a type that says what widens to it takes that on either side of its operators
+class polar_pair{x:float; y:float}
++(a:polar_pair, b:polar_pair) := polar_pair(a.x + b.x, a.y + b.y)
+-(a:polar_pair, b:polar_pair) := polar_pair(a.x - b.x, a.y - b.y)
+<(a:polar_pair, b:polar_pair) := a.x < b.x
+widen(like:polar_pair, n:float) := polar_pair(n, 0.0)
+one_two = polar_pair(1.0, 2.0)
+check("a widened number on either side", [(one_two + 3.0).x, (3 + one_two).x, (3 - one_two).y], [4.0, 4.0, -2.0])
+check("a widened number is compared", [polar_pair(1.0, 0.0) == 1, one_two == 1, one_two < 2, one_two > 2], [yes, no, yes, no])
+# each value of a trait's list takes its own class's word, a word's name as a value too (wiki/trait.md "Dispatch")
+trait plot { extent() }
+class square_plot {side: int}
+extent(p: square_plot) := p.side * p.side
+class strip_plot {w: int; h: int}
+extent(p: strip_plot) := p.w * p.h
+plots: list<plot> = [square_plot(2), strip_plot(3, 1)]
+check("a trait's list maps by a word each class defines", plots.map(extent), [4, 3])
+# a trait's list shows and compares the values it holds
+same_plots: list<plot> = [square_plot(2), strip_plot(3, 1)]
+check("a trait's list is printed as its values", ["${plots}", "${plots#2}"], ["[square_plot{side: 2}, strip_plot{w: 3, h: 1}]", "strip_plot{w: 3, h: 1}"])
+check("a trait's values are compared as themselves", [plots == same_plots, plots#1 == square_plot(3), plots#1 == square_plot(2)], [yes, no, yes])
+# a trait is written as the type of a variable, a field and a result as in a list: each value keeps its own class's words
+plotted: plot = square_plot(2)
+first_extent = plotted.extent()
+plotted = strip_plot(3, 4)
+check("a trait's variable takes a value of each class", [first_extent, plotted.extent()], [4, 12])
+class plot_page { main: plot }
+check("a trait's field holds a value of each class", [plot_page(square_plot(3)), plot_page(strip_plot(2, 3))].map(page => page.main.extent()), [9, 6])
+plot_made(wide: bool): plot := if wide then strip_plot(5, 2) else square_plot(1)
+check("a trait's result is a value of each class", [plot_made(yes).extent(), plot_made(no).extent()], [10, 1])
+plots.add(square_plot(5))
+plots.add(strip_plot(6, 1))
+check("a trait's list takes a value of each class", plots.map(extent), [4, 3, 25, 6])

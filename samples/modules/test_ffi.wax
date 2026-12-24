@@ -1,0 +1,4 @@
+#!/usr/bin/env warp
+# Test FFI imports
+use m
+cbrt(8.0)

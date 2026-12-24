@@ -1,0 +1,3 @@
+# `square all numbers` calls a function on every item (wiki/all.md): `double all [1, 2]` is [2, 4], and `await all jobs`
+# waits for each. An action is any function; `all xs are even`, which no action leads, is a test (sugar/types.wax).
+rule $action: function all $items... => map($items, $action)

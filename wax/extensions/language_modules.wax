@@ -1,0 +1,16 @@
+/* `use python math` uses the module python, then says `python math`, which that module's own rule reads (wiki/use.md):
+   any module whose rule takes a name after its own word brings in another language's modules so. */
+use kernel.forms
+use core.stage
+use core.language
+use core.parse.cascade
+use core.parse.operators
+use core.analyze.declarations
+use core.rules.patterns
+
+language_modules_shaped(language: Language) := language.build.shapers.add(program => rebuilt_statements(program, top_level_statements(program).flat_map(use_split)))
+use_split(statement: Node) as list<Node> := {
+	words = phrase_items(statement)
+	if #words != 3 or not words.all(is_name) or text(words#1) != text(ModuleWord.Use) { return [statement] }
+	[placed_like(phrase_list(words.take(2)), statement), placed_like(phrase_list(words.drop(1)), statement)]
+}

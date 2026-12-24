@@ -1,0 +1,12 @@
+#!/usr/bin/env wax
+# a filled circle as large as the window lets it be: row after row, black ink inside, white paper outside
+use image
+use window
+INK = 0xff000000
+PAPER = 0xffffffff
+width = window.width
+height = window.height
+radius = min(width, height) / 3
+inside(x: int, y: int): bool := (y - height / 2)^2 + (x - width / 2)^2 < radius^2
+pixels = [if inside(x, y) then INK else PAPER for y in 0 .. height for x in 0 .. width]
+paint(pixels, width, height)

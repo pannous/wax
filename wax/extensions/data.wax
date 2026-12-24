@@ -1,0 +1,90 @@
+/* Quoted code (wiki/data.md "data inside a program", wiki/pattern-matching.md "Code"): `data(n * 1)`, `data f(1, "a")`
+   is the code that builds its node, as a named pattern's builder writes it (core/rules/patterns.wax shape_code), written
+   before any shape rule rewrites what it quotes. A hole `$a` is the variable a: the code bound to it is built in, and in
+   an arm's pattern a takes the code at its place. */
+use kernel.forms
+use core.stage
+use core.analyze.variables
+use core.language
+use core.parse.cascade
+use core.rules.lowering
+use core.rules.patterns
+use extensions.clauses
+
+DATA_WORD := "data"
+GUARD_WORD := "if"
+AND_WORD := "and"
+
+# a quoted value passes through this function with the line and column it was written at; its module prints it as the
+# code it stands for (lib/code.wax)
+QUOTED_VALUE := "quoted_code"
+
+# The language quotes data before its shape rules.
+data_quoted(language: Language) := language.build.shapers.add(n => quotes_built(n, value_built))
+
+# `data (1 + 2)` and `data (3 times { f })` quote what their brackets hold, one item or one phrase
+unbracketed(code: Node) as Node := match code {
+	List([item], Round, separator) => item
+	List(items, Round, Space) => phrase_list(items)
+	_ => code
+}
+value_built(code: Node) as Node := {
+	start = beginning(code)
+	Key(with_fact(symbol(QUOTED_VALUE), DERIVED, True), Op.None, List([code_built(code), Number(start.line), Number(start.column)], Round, Comma))
+}
+# where code begins: an operator's call stands at its operator, after its left side
+beginning(code: Node) as Position := {
+	first = nodes_in(code).filter(part => position_of(part) != ø).fold(code, (first, part) => if written_before(part, first) then part else first)
+	position_of(first) ?? Position(NO_LINE, NO_LINE)
+}
+code_built(code: Node) as Node := {
+	computed: map<text, Node> = {}
+	shape = computed_named(rest_parted(code), computed)
+	shape_code(shape, hole => computed.get(hole) ?? symbol(hole_variable(hole)))
+}
+# each `$(expr)` a hole of its own name, which is written as the expression: its value is spliced
+computed_named(n: Node, computed: map<text, Node>) as Node := match n {
+	Key(Symbol("$"), Op.None, List([expression], Round, separator)) => {
+		hole = HOLE_SIGN + text(fresh_symbol("computed"))
+		computed[hole] = expression
+		placed_like(symbol(hole), n)
+	}
+	_ => rebuilt(n, part => computed_named(part, computed))
+}
+# arguments that are one rest hole, `f($rest...)`, are parted by commas, as the arguments it stands for
+rest_parted(n: Node) as Node := match n {
+	List([part], Round, Separator.None) => if is_rest_hole(part) then replaced(n, List([part], Round, Comma)) else rebuilt(n, rest_parted)
+	_ => rebuilt(n, rest_parted)
+}
+/* n with each `data(code)` in it, and each phrase led by data, `data [a, b]`, replaced by what `built` makes of its code */
+quotes_built(n: Node, built: (Node) -> Node) as Node := match n {
+	Key(Symbol(name), Op.None, List(items, Round, separator)) => if name == DATA_WORD and (#items == 1 or separator == Space) then replaced(n, built(unbracketed(List(items, Round, separator)))) else parts_quoted(n, built)
+	List([Symbol(name), code], bracket, Space) => {
+		if name != DATA_WORD { return parts_quoted(n, built) }
+		made = built(unbracketed(code))
+		replaced(n, if bracket == Bracket.None then made else List([made], bracket, Separator.None))
+	}
+	Call(called, parts) => if text(called) == ARM_SIGN and #parts == 2 then arm_quoted(n, parts#1, parts#2, built) else parts_quoted(n, built)
+	_ => parts_quoted(n, built)
+}
+parts_quoted(n: Node, built: (Node) -> Node) as Node := rebuilt(n, part => quotes_built(part, built))
+
+/* An arm whose pattern names a hole twice takes equal code at both places: each later one takes its part under a name of
+   its own, which the arm's guard compares, `data($f($x, $x)) => r` as `data($f($x, $y)) if x == y => r` */
+arm_quoted(arm: Node, pattern: Node, result: Node, built: (Node) -> Node) as Node := {
+	guards: list<Node> = []
+	taken = quotes_built(holes_once(pattern, [], guards), code_built)
+	written = quotes_built(result, built)
+	if guards is empty { return refitted(Call(symbol(ARM_SIGN), [taken, written]), arm) }
+	condition = guards[1 ..].fold(guards#1, (all, guard) => Call(symbol(AND_WORD), [all, guard]))
+	placed_like(phrase_list([taken, symbol(GUARD_WORD), Call(symbol(ARM_SIGN), [condition, written])]), arm)
+}
+# the pattern with each hole named once, the guards comparing the later ones with the first added
+holes_once(n: Node, seen: list<text>, guards: list<Node>) as Node := {
+	if not is_hole_word(n) { return rebuilt(n, part => holes_once(part, seen, guards)) }
+	name = hole_variable(text(n))
+	if not seen.contains(name) { seen.add(name); return n }
+	again = fresh_symbol(name)
+	guards.add(Call(symbol(EQUALITY_WORD), [symbol(name), again]))
+	placed_like(symbol(HOLE_SIGN + text(again)), n)
+}

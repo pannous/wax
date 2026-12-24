@@ -1,0 +1,3 @@
+after 30: Al 70, Bo 30
+Al cannot pay 500
+after the refused 500: Al 70, stored 70

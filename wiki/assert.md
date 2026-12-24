@@ -1,0 +1,2 @@
+- **`assert`** (also `check`): computes a condition when the program runs, stops it when false; after it, the  
+  condition is known ([[decidability]])  alias: require, disappears in optimized builds! Also used as proof by type checker  

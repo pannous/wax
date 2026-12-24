@@ -1,0 +1,56 @@
+#!/usr/bin/env wax
+# A report on a batch of links, as a crawler's first pass sees them (url)
+#   each link parsed into its parts, grouped by host, its query read as a map, relative links resolved
+#   against the page they came from, and a search link built back with its values percent-encoded
+use url
+
+page = "https://shop.example.com/catalog/shoes/index.html"
+links = [
+	"https://shop.example.com/cart?item=42&qty=2",
+	"../hats/?color=red+blue&size=m",
+	"/search?q=caf%C3%A9%20au%20lait",
+	"https://user@docs.example.org:8443/guide#install",
+	"sale.html#top",
+	"http://shop.example.com/catalog/./shoes/../boots/",
+	"mailto:help@example.com",
+	"https://cdn.example.net/img/logo.png?v=3"
+]
+
+print "links on ${page}:"
+for link in links {
+	kind = if parse_url(link).scheme is empty then "relative" else "absolute"
+	print "  ${kind}  ${link}"
+	print "      -> ${resolve_url(page, link)}"
+}
+
+# each link as the page means it: relative ones resolved against the page
+urls = links.map(link => parse_url(resolve_url(page, link)))
+
+# hosts and how many links each has, in first-seen order
+print "hosts:"
+for host in urls.map(u => u.host).filter(host => host != "").unique() {
+	n = #urls.filter(u => u.host == host)
+	print "  ${host}: ${n} link${if n == 1 then "" else "s"}"
+}
+print "  (no host): ${urls.filter(u => u.host == "").map(url_text).join(", ")}"
+
+print "queries:"
+for u in urls.filter(u => u.query != "") {
+	fields = query_map(u.query)
+	print "  ${u.path}  ${fields.keys().map(key => "${key} = ${fields[key]}").join(", ")}"
+}
+
+print "ports and fragments:"
+for u in urls.filter(u => u.port != 0 or u.fragment != "") {
+	port = if u.port == 0 then "" else ":${u.port}"
+	fragment = if u.fragment == "" then "" else "  #${u.fragment}"
+	print "  ${u.host}${port}${fragment}"
+}
+
+# a search link built back: the values encoded, parsed again to the same map
+wanted = {q: "wax & wasm", lang: "de", page: "2"}
+built = "https://shop.example.com/search?" + query_text(wanted)
+print "built: ${built}"
+print "round trip: ${query_map(parse_url(built).query) == wanted}"
+print "encoded: ${url_encode("Grüße, 100%")}  decoded: ${url_decode(url_encode("Grüße, 100%"))}"
+print "malformed kept: ${url_decode("100%zz")}"

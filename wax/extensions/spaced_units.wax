@@ -1,0 +1,51 @@
+/* A unit after a space (wiki/unit.md): `5 m` is read as `5m` and `100 km/h` as `100km/h`, before the operators are read,
+   so `print 2 hours + 30min` prints one sum. A fraction of two written numbers without spaces is one number, `1/2 hour`
+   is 0.5hour. The units are the names defined with `=` at the top of a used module that says so, `NAMES_UNITS := yes`
+   (lib/units.wax), and the words declared to follow their operand, `suffix operator beat` (lib/sound.wax); a name the
+   file itself defines is its own, `m = 3` leaves `5 m` a list. A quantity `as` a unit is that quantity in the unit, `2500m as km`. */
+use kernel.forms
+use core.stage
+use core.language
+use core.parse.atoms
+use core.parse.cascade
+use core.parse.operator_table
+use core.analyze.declarations
+
+UNITS_NOTE := "NAMES_UNITS"
+FRACTION_SIGN := "/"
+AS_WORD := "as"
+IN_WORD := "in"
+
+spaced_units_read(language: Language) := language.build.readers.add(code => { units = units_known(language, code); if units is empty then code else units_glued(units, code) })
+units_known(language: Language, code: Node) as list<text> := {
+	following = language.grammar.operators.filter(operator => operator.postfix != "" and not is_glyph(operator.spelling#1)).map(operator => operator.spelling)
+	units = following + used_files(code).flat_map(file => units_named(top_level_statements(language.operated[file].code)))
+	if units is empty then units else { own = nodes_in(code).flat_map(named_by); units.filter(unit => not unit in own) }
+}
+units_named(statements: list<Node>) as list<text> := if statements.any(statement => defined_with(Op.Define, statement) == UNITS_NOTE) then statements.map(statement => defined_with(Op.Assign, statement)).compact() else []
+# the name a statement whose operators are read defines with an operator, `m = …`
+defined_with(op: Op, statement: Node) as text? := match statement {
+	Call(called, parts) => if text(called) == text(op) and parts#1 is symbol then text(parts#1) else ø
+	_ => ø
+}
+
+units_glued(units: list<text>, n: Node) as Node := match n {
+	List(items, bracket, Space) => {
+		glued: list<Node> = []
+		for item in items.map(each => units_glued(units, each)) {
+			parts = match item { List(run, Bracket.None, Separator.None) => run; _ => [item] }
+			if glued is not empty and text(glued.last) == AS_WORD and text(item) in units { glued.add(refitted(symbol(IN_WORD), glued.pop())) }
+			amount = if glued is not empty and text(parts#1) in units then number_written(glued.last) else ø
+			if amount == ø { glued.add(item) }
+			else { glued.pop(); glued.add(refitted(List([amount!] + parts, Bracket.None, Separator.None), item)) }
+		}
+		if #glued == 1 and bracket == Bracket.None then glued#1 else refitted(List(glued, bracket, Space), n)
+	}
+	_ => rebuilt(n, part => units_glued(units, part))
+}
+# a number, or a fraction of two written without spaces, `1/2`
+number_written(n: Node) as Node? := match n {
+	Number(value) => n
+	List([Number(over), Symbol(sign), Number(under)], Bracket.None, Separator.None) => if sign == FRACTION_SIGN then Number(float(over) / float(under)) else ø
+	_ => ø
+}

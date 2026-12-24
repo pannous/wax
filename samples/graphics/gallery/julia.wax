@@ -1,0 +1,23 @@
+# A Julia set: each pixel a complex number z, squared plus c until it escapes; the pixel's color says how soon
+use image
+use color
+
+SIZE := 512
+LIMIT := 80
+C := [-0.8, 0.156]
+SCALE := 3.0 / SIZE
+
+# how many steps z = z² + c takes to leave the circle of radius 2, smoothed
+escape(x: float, y: float): float := {
+	steps = 0
+	while x * x + y * y < 4 and steps < LIMIT {
+		next_x = x * x - y * y + C[0]
+		y = 2 * x * y + C[1]
+		x = next_x
+		steps += 1
+	}
+	if steps == LIMIT then -1.0 else steps - log(log(x * x + y * y) / 2) / log(2)
+}
+shade(k: float): Color := if k < 0 then color(0x0A0A14) else hsv(220 + 6 * k, 0.75, min(1.0, k / 18))
+picture = image(SIZE, SIZE, (col, row) => shade(escape((col - SIZE / 2) * SCALE, (row - SIZE / 2) * SCALE)))
+paint(picture)

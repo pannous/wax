@@ -1,0 +1,7 @@
+# wax's texts with holes (wiki/string.md "templates interpolation"), as `wax format` prints them; their values are
+# test/test_interpolation.wax
+use test.check
+use test.wax.scripted
+
+# wax format prints a text with holes as it was written
+format_check("print \"n is \${n + 1}, \\(m)\"", "print \"n is \${n + 1}, \\(m)\"")

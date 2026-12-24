@@ -1,0 +1,136 @@
+# the examples of wiki/type.md, each as the page writes it
+use test.check
+
+i:integer=7
+check("a type after a colon types a variable", i, 7)
+class Leaf {name: text?; v:int}
+check("a field typed with ? may hold ø", Leaf(ø, 3).v, 3)
+letters: list of char = ['a', 'b']
+check("list of types a list", #letters, 2)
+fib(n: int) as int := if n < 2 then n else fib(n - 1) + fib(n - 2)
+check("a typed argument names its type after a colon", fib(10), 55)
+class Address{street: text; city: text?}
+class Contact{name: text; email: text?; address: Address}
+ann = Contact("Ann", ø, Address("Main", ø))
+check("typed classes nest, an optional field last", ann.address.street, "Main")
+
+# the rewritten page (types are values)
+check("is tests a value's type", 3 is int, yes)
+k = 7 as int
+check("as types a value", k, 7)
+typed_fib(n: int): int := if n < 2 then n else typed_fib(n - 1) + typed_fib(n - 2)
+check("a result type after a colon", typed_fib(10), 55)
+class Point { x: int; y: int }
+check("a class is a type with fields", Point(1, 2).y, 2)
+enum Tree { leaf(value: int), branch(children: list<Tree>) }
+check("an enum may nest itself under a list", branch([leaf(1)]) is Tree, yes)
+held: any = [1, "a"]
+taken: int = held#1
+check("the way from any to a type is a check", taken, 1)
+# a type before the name declares it (wiki/type.md "Writing a type": `int j = 7`)
+int j7 = 7
+check("int j = 7", j7, 7)
+class Spot { x: int; y: int }
+Spot spot = Spot(1, 2)
+check("a class before the name: Point p = Point(1, 2)", spot.x, 1)
+text t9 = "a"
+check("text t = \"a\"", t9 + "b", "ab")
+bool b9 = yes
+check("bool b = yes", b9, yes)
+# type of gives a value's type, as the compiler knows it ("The type of a value"); a type's type is Type
+check("type of gives a value's type", ["${type of 3}", "${type of [1, 2]}"], ["int", "list<int>"])
+check("a type has a type: type of int is Type", "${type of int}", "Type")
+either: int or text = 3
+check("a union holds a value of either type", either, 3)
+worded: int | text = "three"
+check("| writes a union too", worded, "three")
+check("is tests a union", 3 is (int or text), yes)
+described(n: int) := "number"
+described(t: text) := "text"
+check("a call on a union picks the definition that takes the value", described(either), "number")
+check("a call on a union picks the definition that takes the value, a text", described(worded), "text")
+check("a type's condition may keep a private cache, a global only its function reads and writes: char holds", char("a"), "a")
+check("a function type is a value too", text((n: int) -> text), "(n: int) -> text")
+# a list whose items differ holds their union (wiki/type.md "A list whose items differ")
+mixed_items: list<int or text> = [1, "a"]
+check("a list of a union is written list<int or text>", #mixed_items, 2)
+# a type before the name declares a derived value too (wiki/type.md "Writing a type")
+int j8 := 8
+check("int j := 8", j8 + 1, 9)
+# a type named for another declares like it, before the name (wiki/type.md "Writing a type", alias)
+type Long = int
+Long long_one = 3
+check("type Long = int; Long l = 3", long_one + 1, 4)
+# wiki/type.md: `[Seat]` spells a list of Seat wherever a type is written
+class Seat { x: int }
+class Seats { all: [Seat] }
+first_x(seats: [Seat]) as int := seats#1.x
+check("[Seat] spells a list of Seat in a field and a parameter", first_x(Seats([Seat(4)]).all), 4)
+# brackets after a type: `T[]` is a list of T, `T[n]` is n * T (wiki/type.md)
+scores: float[] = [1.5]
+grid: int[][] = [[1 2] [3]]
+class Track { points: int[]; ends: int[2] }
+check("int[] is a list of int, in a name and a field", [#scores, #grid, #Track([1 2 3], [4 5]).points], [1, 2, 3])
+table: int[2][3] = [[1 2 3] [4 5 6]]
+check("int[2][3] is two rows of three", [#table, #table[0]], [2, 3])
+rows: 2 * (3 * int) = table
+check("a counted type is shown as n * T", text(type of table), "2 * (3 * int)")
+check("and the same type as 2 * (3 * int)", rows, [[1, 2, 3], [4, 5, 6]])
+started: int[3]
+started#2 = 7
+check("a name declared int[3] starts as three zeros, as 3 * int does", started, [0, 7, 0])
+empty_table: int[2][3]
+check("and int[2][3] as two rows of three", empty_table, [[0, 0, 0], [0, 0, 0]])
+class Bundle { weight: int }
+heavy(Bundle) := bundle.weight > 10
+check("a big parameter name is the type and the small name the variable", [heavy(Bundle(20)), heavy(Bundle(3))], [yes, no])
+plusone Number := number + 1
+check("a big parameter name that is no class is the built-in type", plusone 3, 4)
+fibbing number := if number < 2 then number else fibbing(number - 1) + fibbing(number - 2)
+check("a small parameter name that is a type gives the result type of a function calling itself", fibbing 10, 55)
+class Peg { x: int; y: int }
+Peg.names := ["x", "y"]
+names(Peg) := [peg.x, peg.y]
+check("a class's own value and a function taking its instance share a name", [Peg.names, names(Peg)], [["x", "y"], ["x", "y"]])
+check("a function taking an instance reads it by the small name", names(Peg(3, 4)), [3, 4])
+label(T: Type) := "the class"
+label(Peg) := "at ${peg.x}"
+check("a class and its instance each pick their definition", [label(Peg), label(Peg(3, 4))], ["the class", "at 3"])
+matched(Peg, Peg) := "two pegs"
+matched(a: int, b: int) := "two ints"
+check("a big name gives its type where the body reads no small name", [matched(Peg(1, 2), Peg(3, 4)), matched(1, 2)], ["two pegs", "two ints"])
+countdown(Bundle) as int := if bundle.weight < 1 then 0 else countdown(Bundle(bundle.weight - 1)) + 1
+check("a function calling itself takes a big parameter name", countdown(Bundle(4)), 4)
+bundle = "a variable"
+check("a parameter's small name hides a variable of that name only inside its function", [text(heavy(Bundle(20))), bundle], ["yes", "a variable"])
+class Crate{weight: int}
+weighty(Crate) := crate.weight > 10
+check("a class written against its fields is a type a parameter names", weighty(Crate(20)), yes)
+class Person {}
+class Dog {}
+to kill a Person { "BYE!" }
+to kill a Dog { "WUF!" }
+check("to … a class dispatches on the class", kill Dog(), "WUF!")
+# an optional is of a type where it is present and the value it holds is, and in the branch it is that value
+type above_zero = int where it > 0
+class Hound { called: text }
+shouted(o: text?) as text := if o is text then o + "!" else "none"
+following(n: int?) as int := if n is int then n + 1 else 0
+name_of(h: Hound?) as text := if h is Hound then h.called else "none"
+is_above(n: int?) as bool := n is above_zero
+check("an optional text is a text where it is present", [shouted("a"), shouted(ø)], ["a!", "none"])
+check("an optional int is an int where it is present", [following(3), following(ø)], [4, 0])
+check("an optional class value is of its class where it is present", [name_of(Hound("Rex")), name_of(ø)], ["Rex", "none"])
+check("an optional list is a list", { items: list<int>? = [1]; items is list }, yes)
+check("an optional meets a type's condition by the value it holds", [is_above(3), is_above(-3), is_above(ø)], [yes, no, no])
+maybe_text: text? = "a"
+held_any: any = maybe_text
+check("an any given an optional is of the type of its value", held_any is text, yes)
+check("an optional is an any, and taken as one keeps its value", [maybe_text is any, maybe_text as any], [yes, "a"])
+# a list or map whose items differ is shown beside one of any, whichever the program holds first
+any_shown(x: any) := "${x}"
+check("any shows a list whose items differ, then a list of any", [any_shown([[1], {b: 2}]), any_shown([3, "a"] as list<any>)], ["[[1], {b: 2}]", "[3, \"a\"]"])
+parts_first = any_shown({a: {b: 1}, c: [2]})
+settings: map<text, any> = {}
+settings["port"] = 80
+check("any shows a map whose values differ, then a map of any", [parts_first, any_shown(settings)], ["{a: {b: 1}, c: [2]}", "{port: 80}"])

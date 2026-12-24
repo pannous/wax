@@ -1,0 +1,4 @@
+process ok yes
+parent distinct yes
+GREETING is hi
+errno 2 is No such file or directory

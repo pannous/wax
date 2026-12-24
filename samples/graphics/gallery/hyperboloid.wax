@@ -1,0 +1,23 @@
+# A hyperboloid of straight lines: one line of space, joined from two points, turned around the z axis by a rotor
+# again and again; the lines sweep a curved surface though each of them is straight
+use pga
+use pga_draw
+use draw
+use color
+
+LINES := 36
+canvas(560, 560)
+clear(color(0x0E1116))
+orbit(0.3, 0.35)
+zoom(70)
+reach = 2.6
+
+turn = rotor(2 * pi / LINES, 0.0, 0.0, 1.0)
+straight = point(2.0, -1.2, -2.0) ⋎ point(2.0, 1.2, 2.0)
+for n in 0 upto LINES {
+	sketch(straight, hsv(190 + 120.0 * n / LINES, 0.6, 1.0))
+	# (a line is a bivector: its grade-2 part keeps it one when rounding leaves a trace of e0123)
+	straight = grade(apply(turn, straight), 2)
+}
+sketch(sphere(origin, 1.2), with_alpha(color(0xFFD166), 0.8))
+show()

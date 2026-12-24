@@ -1,0 +1,97 @@
+# the examples of wiki/class.md: receivers and defaults
+use test.check
+
+class Counter { c: int; inc() := { c = c + 1 } }
+counted = Counter(1)
+counted.inc()
+check("inside a method bare field names write the receiver", counted.c, 2)
+class Shared { pi = 3 }
+check("a plain value in a class body is a per-instance default", Shared().pi, 3)
+class Shape { x: int }
+class Square extends Shape { side: int }
+check("a class extending another has its fields, then its own", Square(1, 4).side, 4)
+class Tile < Shape {}
+check("class B < A inherits A's fields", Tile(5).x, 5)
+class Cube extends Square { depth: int }
+check("a class extending one that extends another has the fields of both", Cube(1, 2, 3).x, 1)
+class Plank: Shape { long: int }
+check("class B: A inherits A's fields", Plank(2, 9).x, 2)
+class Stepper { step: (Stepper) -> int; start: int }
+class Ticker extends Stepper { label: text }
+check("a class extending one with a function field taking it has the base's fields", Ticker(c => 1, 7, "t").start, 7)
+class Doubled { x: int; twice() := x * 2 }
+class Wider extends Doubled { z: int }
+check("a class extending another takes its methods", Wider(3, 4).twice(), 6)
+class Widest extends Wider {}
+doubled_x(d: Doubled) := d.x
+check("a value of a class two steps down fits a place typed by the first", doubled_x(Widest(4, 5)), 4)
+class Trunk { next: Branch? }
+class Branch extends Trunk {}
+check("a class extending one whose field names it", Branch(Branch(ø)).next != ø, yes)
+
+class Animal { name: text }
+class Dog extends Animal { }
+names(xs: list<Animal>) := xs.map(it.name)
+check("a list of a subclass passes where a list of its parent is wanted", names([Dog("Rex")]), ["Rex"])
+class Unit { size: int }
+check("a class of the program may take any name, Unit too", Unit(3).size, 3)
+class Oak { height: int }
+class Elm { height: int }
+Oak.tally := 7
+Elm.tally := 8
+check("two classes each own a name", [Oak.tally, Elm.tally, tally(Elm)], [7, 8, 8])
+Oak.parts := ["root", "crown"]
+parts(oak: Oak) := [oak.height]
+check("a class's own name stands beside a function taking its instance", [text(Oak.parts), text(parts(Oak)), text(parts(Oak(3)))], ["[\"root\", \"crown\"]", "[\"root\", \"crown\"]", "[3]"])
+Oak.sprout() := Oak(0)
+Oak.grown(height: int) := Oak(height)
+check("a class's own function makes an instance", [Oak.sprout().height, Oak.grown(4).height], [0, 4])
+Oak.count := 9
+check("a class may own a name every program has", [Oak.count, count([1, 2])], [9, 2])
+class fir { height: int }
+fir.tally := 3
+tally(n) := n + 1
+check("a class named small owns its names too", [fir.tally, 3.tally], [3, 4])
+# a static member belongs to the class, no instance holds it (wiki/class.md)
+class Ship { static fleet = 7; decks: int; static motto: text = "ahoy"; launch() := { Ship.fleet += 1 }; static tall(decks: int) := Ship(decks * 2) }
+check("a static member is read on its class", [text(Ship.fleet), Ship.motto], ["7", "ahoy"])
+check("an instance is made of its own fields alone", Ship(3).decks, 3)
+Ship.fleet += 1
+Ship(3).launch()
+check("a static member changes for the whole program", Ship.fleet, 9)
+check("a static function is called on its class", Ship.tall(3).decks, 6)
+# a class named by several words, one name wherever its words stand side by side (wiki/class.md "Names of several words")
+class full name { given: text; family: text }
+to greet a full name: "hello " + full name.given
+ann = full name{given: "Ann", family: "Lee"}
+check("a class named by several words makes an instance", [ann.given, ann.family], ["Ann", "Lee"])
+check("its name is printed with a hyphen", "${type of ann}", "full-name")
+check("its words name a parameter's type", greet(ann), "hello Ann")
+# a function with the first word's name leaves the words the class's, where the second names no value
+full(count: int) := count + 1
+check("a function named by the first word is called as before", ["${full(1)}", full name{given: "Ed", family: "Day"}.given], ["2", "Ed"])
+# a definition without parentheses is a getter, read anew each time (wiki/class.md)
+class Panel { width: float; height: float
+	area := width * height
+	half: float := self.area / 2
+	third: float := area / 3
+	doubled() := area * 2
+	word := "${width} wide"
+}
+panel = Panel(2.0, 3.0)
+check("a getter is read without parentheses", [panel.area, panel.half], [6.0, 3.0])
+check("a class reads its own getter by the bare name", [panel.third, panel.doubled()], [2.0, 12.0])
+check("a getter may be named like a type", panel.word, "2 wide")
+panel.width = 4.0
+check("a getter reads the fields as they are now", panel.area, 12.0)
+# a word named like a type is read with a dot, as it is called
+double(n: int) := n * 2
+check("a function named like a type is read with a dot", [4.double, double(4)], [8, 8])
+class Gauge { v: int; double() := v * 2; fast(): int := v * 3 }
+check("a method named like a type is read after a dot", [Gauge(4).double, Gauge(4).fast, Gauge(4).double()], [8, 12, 8])
+# a program's own Node is its own class, whatever the language's Node is
+class Node { v: int; next: Node? = ø }
+summed(node: Node) as int := node.v + (if node.next == ø then 0 else summed(node.next!))
+check("a program's own class may be named Node", [summed(Node(1, Node(2))), text(Node(3))], [3, "Node{v: 3, next: ø}"])
+class Tag { value: int }
+check("a program's class named as one of the language's shows its own fields", "${[Tag(1)]}", "[Tag{value: 1}]")

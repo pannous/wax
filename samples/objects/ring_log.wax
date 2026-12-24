@@ -1,0 +1,7 @@
+#!/usr/bin/env wax
+# The last three readings. A fourth drops the oldest. 90 is 20 + 30 + 40.
+use collections
+
+log = Ring(3)
+for reading in [10, 20, 30, 40] { log.push(reading) }
+print log.to_list().map(reading => reading as int).sum()

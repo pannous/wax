@@ -1,0 +1,44 @@
+# Every night, on main's newest commit: proven laws and proved programs with one small change each, given to the prover
+# (scripts/mutants.wax laws). Red only where a false law is shown Proved or a proved program runs otherwise than the
+# plain one; the run's page names the law or program, its change and the roll, with which the search is made again.
+name: mutants
+on:
+  workflow_dispatch:
+    inputs:
+      roll:
+        description: the first roll of a search to make again
+        required: false
+  schedule:
+  - cron: "17 1 * * *"
+
+env:
+  MINUTES: 120
+
+permissions:
+  contents: read
+
+jobs:
+  laws:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+    - uses: actions/checkout@v4
+    - run: sudo bash scripts/cloud-toolchain.sh "$PWD"
+    - name: the tree's own wax searches
+      env:
+        # a new roll each night and part, unless one is asked for
+        ROLL: ${{ inputs.roll || format('{0}{1}', github.run_number, matrix.part) }}
+      run: |
+        . /etc/profile.d/wax-toolchain.sh
+        source test/wax/compile.sh
+        wax=$(tools_built)
+        set -o pipefail
+        "$wax" scripts/mutants.wax laws --wax "$wax" --roll "$ROLL" --minutes "$MINUTES" 2>&1 | tee search.txt
+    - name: the report
+      if: always()
+      run: |
+        { echo '```'; cat search.txt; echo '```'; } >>"$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,5 @@
+#!/usr/bin/env warp
+# the number of words, and the length of each word
+sentence = words("the quick brown fox")
+print #sentence
+print sentence.map(word => #word)

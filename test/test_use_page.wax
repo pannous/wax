@@ -1,0 +1,22 @@
+# the examples of wiki/use.md, each as the page writes it
+use test.check
+use test.words_elsewhere
+import math
+
+check("import is another spelling of use", floor 2.5, 2.0)
+version = 2
+check("version is a plain name where no version follows", version + 1, 3)
+clamp(x) := 0
+check("a definition with another number of arguments adds to the module's word", clamp(5, 1, 3), 3)
+# a standard module's words work without its `use`: naming hex_encode brings encoding in
+check("a standard module's word works without its use", hex_encode([255, 1]), "ff01")
+sent = []
+signup_page = html{ form{ on submit { sent += [event.fields.name] } input{ name: "name" value: "Ann" } } }
+submit(signup_page)
+check("a module's word named without its use brings the names its blocks read, event of on", sent, ["Ann"])
+check("a module's function read as a word after a dot needs no use either", ["a1 b!".letters, letters of "c2"], [["a", "b"], ["c"]])
+class Song { letters: int }
+check("a class's field and a map's key of that name win", [Song(3).letters, {letters: 9}.letters], [3, 9])
+check("so does one in a file the program uses", letter_count("a1 b!"), 2)
+check("so does a library's word where the built-in word of its name takes other values", [digits(1234), [1, 2, 3].split(1)#2], [[1, 2, 3, 4], [2, 3]])
+check("first of a list and of a text need no use", ["${[3, 1].first} ${first([4, 5])}", "zoë".first], ["3 4", "z"])

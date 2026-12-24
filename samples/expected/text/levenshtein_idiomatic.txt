@@ -1,0 +1,5 @@
+"kitten" → "sitting": 3 edits
+"flaw" → "lawn": 2 edits
+"" → "abc": 3 edits
+"abc" → "abc": 0 edits
+"saturday" → "sunday": 3 edits

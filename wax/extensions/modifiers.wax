@@ -1,0 +1,38 @@
+/* Other languages' modifiers (wiki/keyword.md Modifiers) mean nothing in wax: `private bonus = 8` is refused, saying to
+   leave the word out. They stay names of the program's own: `private = 3`, `open(door)`. `abstract` has a meaning of
+   its own. */
+use kernel.forms
+use core.stage
+use core.bindings
+use core.errors
+use core.language
+use core.rules.matcher
+use extensions.names
+
+FOREIGN_MODIFIERS := ["private", "protected", "internal", "fileprivate", "open", "sealed", "override", "virtual", "inline", "extern", "external", "local", "native", "atomic", "synchronized", "transient", "volatile", "thread_local", "constexpr"]
+# the words that lead a definition written without a sign, `fun f(x) { … }`, `class P { … }`
+DECLARING_WORDS := ["def", "class", "enum"]
+DEFINING_SIGNS := [text(Op.Define), text(Op.Assign)]
+
+# The language refuses them before any other rule reads the definitions.
+modifiers_refused(language: Language) := language.build.shapers.add(program => {
+	for n in nodes_in(program) { for word in modifiers_in(n) { refused(word, "${word} has no meaning in wax, leave it out") } }
+	program
+})
+# the foreign modifier leading a definition, `private bonus = 8`, a declaration, `private class P { … }`, or a class's typed field
+modifiers_in(n: Node) as list<Node> := match n {
+	Call(sign, parts) => if #parts == 2 and DEFINING_SIGNS.contains(text(sign)) and not takes_parameter(sign, parts#1, parts#2) then leading_modifier(parts#1) else []
+	List([word, declared, ...rest], Bracket.None, Space) => if is_typed(declared) or DECLARING_WORDS.contains(canonical_word(text(declared))) then leading_modifier(n) else []
+	_ => []
+}
+is_typed(member: Node) as bool := match member { Key(name, Colon, type) => yes; _ => no }
+leading_modifier(phrase: Node) as list<Node> := match phrase {
+	List([word, ...rest], Bracket.None, Space) => if word is symbol and FOREIGN_MODIFIERS.contains(text(word)) then [word] else []
+	Key(head, Colon, type) => leading_modifier(head)
+	_ => []
+}
+# `open door := "open " + door` defines a function open: its body reads the name after it, as no value reads itself
+takes_parameter(sign: Node, head: Node, body: Node) as bool := match head {
+	List([word, parameter], Bracket.None, Space) => parameter is symbol and text(sign) == text(Op.Define) and reads(body, text(parameter))
+	_ => no
+}

@@ -1,0 +1,82 @@
+# the examples of wiki/optional.md, each as the page writes it
+use test.check
+
+class car { name: text; year: int? }
+beetle = car("vw", ø)
+check("an optional field may be missing", if beetle.year then 1 else 2, 2)
+parsed = "12" as int?
+check("parsing as an optional gives the number when it parses", if parsed then parsed! else 0, 12)
+unparsed = "x" as int?
+check("parsing as an optional gives a missing number when it does not", if no unparsed then 1 else 2, 1)
+widened = 3 as float?
+check("a value as an optional type converts as plain as does: 3 as float?", if widened then widened! else 0.0, 3.0)
+# `!` throws where the value is missing (wiki/optional.md), so a try catches it
+unwrapped(o: int?): int := try o! else 7
+check("! throws where the value is missing, and a try catches it", unwrapped(ø), 7)
+check("! gives the value where there is one", unwrapped(3), 3)
+# a function value converts into an optional of its function type as into the function type (wiki/optional.md, wiki/lambda.md)
+class Hook { answer: ((int) -> int)? = ø }
+hook = Hook()
+hook.answer = (n: int) => n + 1
+check("a lambda assigned straight to an optional function field is that function", (hook.answer!)(2), 3)
+# an optional's value or a return, read as a list whose items a function calling itself is given
+parts_named(word: text, n: int) as list<int>? := if word == "or" and n > 1 then [n - 1, n - 2] else ø
+leaves(n: int) as list<int> := (parts_named("or", n) ?? return [n]).flat_map(leaves)
+check("a value found or returned is the list a recursion through its items reads", leaves(4), [1, 0, 1, 1, 0])
+# only the conversion is tried: what the value itself raises is raised on
+raising_text() as text := raise "no text"
+check("an optional conversion raises what its value raises", try { raising_text() as int?; "converted" } catch e { e.message }, "no text")
+or_none(n: number?) := if n is missing then "none" else "${n!}"
+check("an optional number takes an int, a float and none", [or_none(3), or_none(2.5), or_none(ø)], ["3", "2.5", "none"])
+halved(x: float?) := (x ?? 1.0) / 2
+check("an optional float takes an int", [halved(3), halved(ø)], [1.5, 0.5])
+class Reading { value: number? }
+check("an optional number field takes an int", Reading(3).value!, 3)
+# a value taken out of a map of functions is found present before the functions' type is settled
+said(word: text) as text? := { answers = {a: () => "x", b: () => "y"}; held = answers.get(word); told = if held != ø then held else return ø; told() }
+check("a function found present in a map is called, a missing one gives ø", [said("a"), said("c")], ["x", ø])
+# `or` on an optional keeps a value that counts as no, 0 or an empty list (wiki/optional.md "A value unless missing")
+numbered(o: int?) as int := o or 7
+listed(o: list<int>?) as list<int> := o or [9]
+check("or gives an optional's value unless it is missing", [numbered(ø), numbered(0), #listed(ø), #listed([])], [7, 0, 1, 0])
+# a function given where one may be missing, its default a function too
+type Step = (int) -> int
+class Key { press: (() -> int)? = ø }
+stepped(f: Step?, x: int) as int := (f ?? (n => n + 1))(x)
+stepped_or(f: Step?, x: int) as int := { step = f or (n => n + 1); step(x) }
+seven() as int := 7
+pressed(act: (() -> int)?) as int := if act then (act!)() else 0
+check("an optional function takes a function, a function's name or none", [pressed(() => 7), pressed(seven), pressed(ø)], [7, 7, 0])
+check("an optional function's default is a function", [stepped(ø, 3), stepped(n => n * 2, 3), stepped_or(ø, 3), stepped_or(n => n * 2, 3)], [4, 6, 4, 6])
+check("a field holds a function or none", [(Key(() => 5).press!)(), if Key().press is ø then 0 else 1], [5, 0])
+pressed(n: int) as int := n * 100
+check("a number picks the definition taking a number beside an optional function's", [pressed(7), pressed(() => 7)], [700, 7])
+# a name given only ø takes the type of the first value it is given
+largest(xs: list<int>) as int? := { best = ø; for x in xs { if x > 3 { best = x; break } }; best }
+started = ø
+started = 2.5
+known = ø
+if #"ab" == 2 { known = yes }
+check("a name that starts as ø holds the number or bool it is given", [largest([1, 5, 9]) ?? 0, largest([1]) ?? 0, started ?? 0, if known == yes then 1 else 0], [5, 0, 2.5, 1])
+# a while's condition tells its body what it finds, as an if's does
+class Link { value: int; next: Link? = ø }
+values_of(first: Link?) as list<int> := { n: Link? = first; seen: list<int> = []; while n != ø { seen.add(n.value); n = n.next }; seen }
+check("a while tests that a name holds a value and its body reads it", [values_of(Link(1, Link(2, Link(3)))), values_of(ø)], [[1, 2, 3], []])
+counted_down(from: int?) as int := { n: int? = from; steps = 0; while n != ø { steps += n + 1; n = if n > 0 then n - 1 else ø }; steps }
+check("a number that may be missing counts down in a while", counted_down(2), 6)
+# the loop may end without a round, so what its condition finds is its body's alone
+after_loop(given: int?) as int := { n: int? = given; while n != ø { break }; n ?? 7 }
+check("after a while its condition's finding is not taken as known", [after_loop(ø), after_loop(3)], [7, 3])
+# only a missing value takes the right side of `or`, whatever a test before it found (wiki/optional.md "A value unless missing")
+checked_or(a: int?) as int := { if a != ø { return a or 5 }; 7 }
+early_or(a: int?) as int := { if a == ø { return 7 }; a or 5 }
+said_or(t: text?) as text := { if t != ø { return t or "none" }; "missing" }
+check("or keeps a 0 or an empty text found present before", [checked_or(0), checked_or(ø), early_or(0), #said_or("")], [0, 7, 0, 0])
+# a bool found present is read by its value (wiki/truthiness.md)
+checked_if(b: bool?) as text := { if b != ø { if b { return "on" } else { return "off" } }; "none" }
+early_and(b: bool?) as bool := { if b == ø { return no }; b and yes }
+check("a bool found present before is no where it holds no", [checked_if(no), checked_if(yes), checked_if(ø)], ["off", "on", "none"])
+check("and reads a bool found present before by its value", [early_and(no), early_and(yes)], [no, yes])
+# a value a rule holds is still known present: `size as int` of an int? that is there
+present_as(size: int?, n: int) as bool := size == ø or (size as int) % 7 == n
+check("as takes a value the first part of an or found present", [present_as(8, 1), present_as(9, 1), present_as(ø, 1)], [yes, no, yes])

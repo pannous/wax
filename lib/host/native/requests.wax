@@ -1,0 +1,11 @@
+# The requests of `use net`, made by curl, run by its argument vector, so no shell sees the URL; in a page the browser makes
+# them (web/playground/native/requests.wax)
+use os
+
+# curl's words for every request: silent but for its errors, following redirects, an error answer a failure
+CURL := ["curl", "-sSL", "--fail-with-body"]
+
+got(url: text, headers: list<text>): text := curled(url, headers, [])
+posted(url: text, headers: list<text>, body: text): text := curled(url, headers, ["--data-binary", body])
+# each header, then the request's own words, the URL last
+curled(url: text, headers: list<text>, request: list<text>): text := exec(CURL + headers.flat_map(line => ["-H", line]) + request + [url])

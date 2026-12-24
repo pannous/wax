@@ -1,0 +1,5 @@
+# The browser page a program runs in (web/playground/native/page.wax answers it there): none natively, so nothing is told
+# and an answer goes nowhere
+in_browser_page(): bool := no
+page_told(): text := "{}"
+page_answered(answer: text) := ø

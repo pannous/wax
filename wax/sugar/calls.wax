@@ -1,0 +1,23 @@
+# Calls have other forms (notes/agents/wax-owner.md sugar/): `x.f(y)` is f(x, y), for any function and value, and
+# `x.f` is x's part named f, either a field or f(x) (kernel/forms.wax Get). A chain reads in order: `xs.map(f).sum`
+rule $x.$f($arguments...) => $f($x, $arguments...)
+# An item after a part or a method call, `g.names["b"]`, `line.split(" ")[1][1:]`, takes the part or call first,
+# then its items: the reader joins the brackets to the name.
+rule $x.$part[$key] => ($x.$part)[$key]
+# A call of that item, `b.handlers["a"]("x")`, calls the item, never f on x.
+rule $x.$f[$key]($arguments...) => Get($x, "$f")[$key]($arguments...)
+rule $x.$f => Get($x, "$f")
+# A value piped into a call is its first argument, `photo |> blur(1)`; into a name, the one that takes it (wiki/sound.md).
+rule ($x |> $f($arguments...)) => $f($x, $arguments...)
+rule ($x |> $f: Symbol) => $f($x)
+# A `_` as a function's argument leaves it open, `add(1, _)` is `x => add(1, x)` (wiki/function.md); in a pattern,
+# `Circle(_)`, it stays the hole that fits every value.
+rule ($f: function)($before..., _, $between..., _, $after...) => ((first, second) => $f($before..., first, $between..., second, $after...))
+rule ($f: function)($before..., _, $after...) => (opened => $f($before..., opened, $after...))
+# `function floor`, or `&floor`, names the function without calling it, as `floor` alone does when a value is wanted (wiki/lambda.md).
+rule function $name: Symbol => $name
+rule &$name => $name
+# A script shows its last value, if it gives one: `1 + 2` alone prints 3.
+# (the value held first, then shown by a statement marked shown: a module a program uses runs all but that, its
+# warp/start, core/emit/emitter.wax)
+rule (Block $statements... $last: value) where script => { $statements...; shown_value = $last; Prim(shown, print(shown_answer(shown_value))) }

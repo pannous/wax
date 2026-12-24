@@ -1,0 +1,7 @@
+# The browser page a program runs in (web/playground/host-page.js): what it tells the program as JSON, an event or a
+# request, and the answer it takes, which build.sh lays over the native module
+use foreign
+
+in_browser_page(): bool := yes
+page_told(): text from 'page'
+page_answered(answer: text): ø from 'page'

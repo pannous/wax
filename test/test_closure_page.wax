@@ -1,0 +1,17 @@
+# the examples of wiki/closure.md: lambdas, blocks of it and named functions as values
+use test.check
+
+added = (x,y)=>{x+y}
+check("a lambda has parameters", added(2, 3), 5)
+check("a block with the implicit parameter it is a function", map [1 2 3] {it*it}, [1, 4, 9])
+squared(n: int) := n*n
+check("a named function works as a lambda", map [1 2 3] squared, [1, 4, 9])
+times_itself = (x)=>x*x
+check("a lambda assigned to a name is called by it", times_itself(3), 9)
+# a function inside a function calls itself, one beside it and is called in a function value (wiki/closure.md)
+factorial_inside(n: int) as int := { product(k: int) as int := if k < 2 then 1 else k * product(k - 1); product(n) }
+check("a function inside a function calls itself", factorial_inside(4), 24)
+two_inside(n: int) as int := { next(k: int) as int := k + 1; doubled(k: int) as int := next(k) * 2; doubled(n) }
+check("a function inside a function calls the one beside it", two_inside(4), 10)
+each_inside(xs: list<int>) as list<int> := { tripled(k: int) as int := k * 3; xs.map(x => tripled(x) + 1) }
+check("a function value calls the function beside it", each_inside([1, 2]), [4, 7])

@@ -1,0 +1,9 @@
+#!/usr/bin/env warp
+# one name, two definitions: the type the result is asked as chooses which runs
+sample() as int := 7
+sample() as text := "seven"
+
+print "hi " + (sample() as text)   # hi seven
+print "hi " + (sample() as int)    # hi 7
+x: int = sample()
+x + 1                              # 8

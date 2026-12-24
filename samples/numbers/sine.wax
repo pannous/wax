@@ -1,0 +1,20 @@
+#!/usr/bin/env wax
+# the sine computed by hand from its Taylor series
+# the Taylor series' coefficients: ±1/n! for the odd n from 3 to 13
+S1 = -1 / 6
+S2 = 1 / 120
+S3 = -1 / 5040
+S4 = 1 / 362880
+S5 = -1 / 39916800
+S6 = 1 / 6227020800
+
+taylor_sine(x: float): float := {
+	if x < 0 { return -taylor_sine(-x) }
+	x = x % τ # it repeats every 2π, and the series loses precision the further x is from zero
+	z = x * x
+	w = z * z
+	r = S2 + z * (S3 + z * S4) + z * w * (S5 + z * S6)
+	x + z * x * (S1 + z * r)
+}
+
+taylor_sine(π / 2) ≈ 1 # almost precise!

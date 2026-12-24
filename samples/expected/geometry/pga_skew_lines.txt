@@ -1,0 +1,2 @@
+the lines are skew, 1.5 apart
+closest points [1, 0, 0] and [1, 0, 1.5]

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+	<!-- the flame, its warm heart, the wick -->
+	<path fill="#f4511e" d="M32 1C35 10 44 14 44 23.5A12 11.5 0 0 1 20 23.5C20 14 29 10 32 1Z"/>
+	<path fill="#ffc928" d="M32 13C33.5 18 38 20 38 25A6 6 0 0 1 26 25C26 20 30.5 18 32 13Z"/>
+	<path stroke="#5d2f0c" stroke-width="3" stroke-linecap="round" d="M32 27V37"/>
+	<!-- the candle of honey-coloured wax, its shaded side, the melted rim with one drop running down -->
+	<path fill="#eda52f" d="M16 40H48V59A4 4 0 0 1 44 63H20A4 4 0 0 1 16 59Z"/>
+	<path fill="#c97a16" d="M40 40H48V59A4 4 0 0 1 44 63H40Z"/>
+	<path fill="#ffd77a" d="M14 40A5 5 0 0 1 19 35H45A5 5 0 0 1 45 45H29V52A4 4 0 0 1 21 52V45H19A5 5 0 0 1 14 40Z"/>
+</svg>

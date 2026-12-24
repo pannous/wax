@@ -1,0 +1,47 @@
+#!/usr/bin/env wax
+# A server and its page in one source: `wax samples/servers/server.wax`, then open http://localhost:8080/
+use router
+use web
+use storage
+class User{name: text}
+stored users: [User]                       # the table users, kept beside the program in server.database.sqlite
+if count(users) == 0 { users.add(User("Ann")); users.add(User("Bo")) }
+
+# what the api tells of a user
+told(user: User) := {id: user.id, name: user.name}
+
+get "/api/users" { users.map(told) }       # data for anyone: GET /api/users
+# a user from the request: after `curl -d Cy localhost:8080/api/users` the list has Cy
+post "/api/users" { users.add(User(request.body)); "added" }
+# a typed parameter: GET /api/users/2 is {"id":2,"name":"Bo"}, a user nobody has is a 404
+get "/api/users/:id:int" {
+	if id > count(users) {
+		status 404
+		return "no user ${id}"
+	}
+	told(users#id)
+}
+get "/api/newest" { users.drop(count(users) - 2).map(told) }      # the two users added last
+
+route "/" {
+	div{
+		h1{ "Users: " + count(users) }
+		ul{
+			li{ a{ href: "/users/1" "the first" } }
+			li{ a{ href: "/users/2" "the second" } }
+		}
+	}
+}
+
+# the page of one user, made anew for each request; nothing of the table but this name reaches the browser
+route "/users/:id:int" {
+	div{
+		h1{ "User " + users#id.name }
+		a{ href: "/" "all users" }
+	}
+}
+
+# any other path, /users/abc too, shows this page
+route "*" { p{ "no such page" } }
+
+serve()

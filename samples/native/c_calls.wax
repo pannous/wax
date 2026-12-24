@@ -1,0 +1,11 @@
+#!/usr/bin/env warp
+@primitive
+# host: native: C calls need the native warp
+# C functions of lib/c.warp and lib/math.warp: `GREETING=Hi warp c_calls.wax`, or natively
+# `warp build native c_calls.wax`, then `GREETING=Hi ./c_calls`
+use c
+use m
+greeting = getenv("GREETING")
+print greeting
+print strlen(greeting)
+print round(hypot(3.0, 4.0))

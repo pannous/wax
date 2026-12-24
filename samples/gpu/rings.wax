@@ -1,0 +1,52 @@
+#!/usr/bin/env wax
+# Concentric rings from the distance to the centre, sliding outward with time. Their colours are sampled from two
+# generated pictures, noise on the rings and haze between them. Move the window, or paint one still with --no-window.
+# More of them: https://github.com/pannous/shaders (folder warp/compute_toys)
+use image
+use shaders
+use keys
+use frames
+use window
+
+# a hashed colour field the rings pick from as they travel
+noise_at(x: int, y: int) as Color := {
+	n = (x * 374761393 + y * 668265263) % 2147483647
+	if n < 0 { n = 0 - n }
+	return rgb(n % 256, (n /! 256) % 256, (n /! 65536) % 256)
+}
+
+# a slower, smoother tint, so the gaps between rings are not the same as the bands
+haze_at(x: int, y: int) as Color := {
+	return rgb((x * 2) % 256, 40 + (y * 3) % 180, 160 + (x + y) % 80)
+}
+
+noise = image(128, 128, noise_at)
+haze = image(64, 64, haze_at)
+rings = shader {
+	@fragment fn main(@builtin(position) at: vec4f) -> @location(0) vec4f {
+		// coordinates with the origin at the centre, y up, one unit = half the short side
+		let mid = 0.5 * $size;
+		let p = (at.xy - mid) * vec2f(1.0, -1.0) / mid.y;
+		let radius = length(p);
+		let angle = atan2(p.y, p.x);
+
+		// bright bands where a sine of the radius, travelling outward, is high
+		let traveling = radius * 16.0 - $time * 1.25;
+		let band = 0.5 + 0.5 * sin(traveling);
+		let on_ring = smoothstep(0.35, 0.8, band);
+
+		// colour along each ring from the noise (polar wrap so the texture follows the circle)
+		let along = vec2f(angle / 6.2831853, radius - $time * 0.12);
+		let ring = textureSampleLevel(values.noise, bilinear_repeat, along, 0.0).rgb;
+
+		// the space between rings takes a slower sample from the haze
+		let behind = p * 0.35 + 0.5;
+		let gap = textureSampleLevel(values.haze, bilinear_repeat, behind, 0.0).rgb;
+
+		// a little light in the middle so the origin of the rings is visible
+		let glow = vec3f(0.18, 0.14, 0.12) * exp(-radius * 4.0);
+		return vec4f(mix(gap * 0.28, ring, on_ring) + glow, 1.0);
+	}
+}
+on frame { paint(rings, window.width, window.height, {noise: noise, haze: haze}) }
+on key { exit }

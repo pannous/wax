@@ -1,0 +1,34 @@
+# JSON read and written, lib/json.wax (wiki/json.md, wiki/standard-library.md "json", wiki/use.md)
+use json
+use test.check
+
+check("an object written", to_json({a: 1, b: [yes, ø, "xy"], c: 1.5}), "{\"a\":1,\"b\":[true,null,\"xy\"],\"c\":1.5}")
+check("a list written", to_json([1, 2]), "[1,2]")
+check("JSON read", to_json(parse_json("{\"a\": [1, 2.5, true, null, \"h\\u00e9\"]}")), "{\"a\":[1,2.5,true,null,\"hé\"]}")
+check("JSON5 read", to_json(parse_json("{a: 'x y', // a comment\n /* another */ n: +1, m: .5, t: [1, 2,],}")), "{\"a\":\"x y\",\"n\":1,\"m\":0.5,\"t\":[1,2]}")
+check("a slash read from \\/ and written as itself", to_json(parse_json("[\"a\\/b\"]")), "[\"a/b\"]")
+check("parse after use json", to_json(parse "[1, 2]"), "[1,2]")
+check("a text of one character written", to_json(["a"]), "[\"a\"]")
+check("∞ has no JSON form", try to_json(1.0 / 0.0) else "error", "error")
+check("x.json writes x", [1, 2].json, "[1,2]")
+check("a map written by .json", {a:1, b:"x"}.json, "{\"a\":1,\"b\":\"x\"}")
+check("a map's .json is the function, not an entry", {json: 5}.json, "{\"json\":5}")
+url_of(x: any): text := text(x["url"])
+check("a parsed map's field read by key in a function", url_of(parse_json("{\"url\": \"https://a.b\"}")), "https://a.b")
+check("a parsed map's field read by key in a function value", [parse_json("{\"url\": \"https://a.b\"}")].map(x => text(x["url"])), ["https://a.b"])
+# the module's name qualifies its word, though json is also a function of the module (wiki/use.md)
+check("json.parse reads with the json module's parse", to_json(json.parse("[1, 2]")), "[1,2]")
+# json's parse and signals' on are both words only their use brings in
+use signals
+heard = []
+level = 1
+on change level { heard += [it] }
+level = 2
+check("json and signals are used side by side", to_json(heard), "[2]")
+check("json reads a text and writes any other value", [json("[1, 2]") is list, json([1, 2]) == "[1,2]", json({a: "x"}) == "{\"a\":\"x\"}"], [yes, yes, yes])
+# x.json writes any value (wiki/json.md), an instance of a class by its fields
+class Pet { name: text }
+class Owner { name: text; age: int?; pets: list<Pet>; hello() := "hi ${name}" }
+check("an instance of a class is written by its fields", to_json(Pet("Rex")), "{\"name\":\"Rex\"}")
+check("an instance's lists, instances and missing values are written too", Owner("Ann", ø, [Pet("Rex")]).json, "{\"name\":\"Ann\",\"age\":null,\"pets\":[{\"name\":\"Rex\"}]}")
+check("instances in a list and a map are written by their fields", [[Pet("Rex")].json, {pet: Pet("Rex")}.json], ["[{\"name\":\"Rex\"}]", "{\"pet\":{\"name\":\"Rex\"}}"])

@@ -1,0 +1,1 @@
+<!doctype html><html><head></head><body><form><label>Guests <input type="number" step="1" value="2"></label><label>Budget <input type="number" step="any" value="12.5"></label><label>Vegetarian <input type="checkbox"></label><p>2 guests, 12.5 each</p></form></body></html>

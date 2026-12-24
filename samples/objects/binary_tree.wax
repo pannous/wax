@@ -1,0 +1,68 @@
+#!/usr/bin/env warp
+# Binary Search Tree
+# Classic data structure with insert, search, traverse
+
+# trees are values: insert returns the tree with the value added; an empty tree is ø
+class Tree {
+	value: int
+	left: Tree?
+	right: Tree?
+}
+
+node(value: int): Tree := Tree(value, ø, ø)
+
+insert(tree: Tree?, value: int): Tree := {
+	if tree == ø { return node(value) }
+	if value < tree.value {
+		tree.left = insert(tree.left, value)
+	} else if value > tree.value {
+		tree.right = insert(tree.right, value)
+	}
+	return tree
+}
+
+search(tree: Tree?, value: int): bool := {
+	if tree == ø { return false }
+	if value == tree.value { return true }
+	if value < tree.value { return search(tree.left, value) }
+	return search(tree.right, value)
+}
+
+inorder(tree: Tree?): list<int> := {
+	if tree == ø { return [] }
+	return inorder(tree.left) + [tree.value] + inorder(tree.right)
+}
+
+preorder(tree: Tree?): list<int> := {
+	if tree == ø { return [] }
+	return [tree.value] + preorder(tree.left) + preorder(tree.right)
+}
+
+height(tree: Tree?): int := {
+	if tree == ø { return 0 }
+	return 1 + max(height(tree.left), height(tree.right))
+}
+
+print_tree(tree: Tree?, prefix: text, is_left: bool) := {
+	if tree == ø { return }
+	print prefix + (if is_left then "├── " else "└── ") + tree.value
+	new_prefix = prefix + (if is_left then "│   " else "    ")
+	print_tree(tree.left, new_prefix, true)
+	print_tree(tree.right, new_prefix, false)
+}
+
+# Build tree
+values = [50, 30, 70, 20, 40, 60, 80, 15, 25]
+tree = ø
+for v in values {
+	tree = insert(tree, v)
+}
+
+print "Tree structure:"
+print_tree(tree, "", false)
+print "Inorder:  " + text(inorder(tree))
+print "Preorder: " + text(preorder(tree))
+print "Height:   " + text(height(tree))
+print "Contains 40? " + text(search(tree, 40))
+print "Contains 42? " + text(search(tree, 42))
+height(tree) * 100 + count(inorder(tree))

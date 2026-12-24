@@ -1,0 +1,138 @@
+# wax's dynamic typing (warp's notes/first_principles.md: "dynamic where we can't infer the type", "any is the dynamic
+# type, and inference falls back to it", "any list fits a bare list", "one function that ranks the definitions of a
+# word"): a value whose type nothing settles is an any, and a program means the same whether its types are known
+use test.check
+
+describe(x: int) := "a number"
+describe(x: text) := "a text"
+describe(x: T?) := "maybe something"
+
+mixed = ["ab", 1]
+check("items of two types make a list of anything", #mixed, 2)
+xs = ["ab", 3]
+check("a known and an unknown value choose the same definition: describe(3)", describe(3), "a number")
+check("a known and an unknown value choose the same definition: describe(xs#2)", describe(xs#2), "a number")
+check("an unknown value chooses by what it is", describe(xs#1), "a text")
+three = ["ab", 3, 4]
+check("an operator of two unknown values", text(three#2 + three#3), "7")
+size(ys: list) := #ys
+check("a list of anything fits a parameter typed list", size(["ab", 1]), 2)
+class Pen { name: text }
+pens = [Pen("blue"), 3]
+check("a field read on an unknown value", text(pens#1.name), "blue")
+n: int = xs#2
+check("an unknown value given to a typed name is checked there", n + 1, 4)
+e: any = 2.5
+check("an unknown value beside a known one chooses by both: e == 2.5", e == 2.5, yes)
+check("an unknown value beside a known one chooses by both: e == 3.5", e == 3.5, no)
+kinds(x: any) as text := if x is map then "map" else if x is list then "list" else if x is text then "text" else "other"
+check("an any tells a map, a list and a text apart, whatever their item types: kinds({\"a\": 1})", kinds({"a": 1}), "map")
+check("an any tells a map, a list and a text apart, whatever their item types: kinds({\"a\": \"b\"})", kinds({"a": "b"}), "map")
+check("an any tells a map, a list and a text apart, whatever their item types: kinds([1])", kinds([1]), "list")
+check("an any tells a map, a list and a text apart, whatever their item types: kinds(\"st\")", kinds("st"), "text")
+check("an any tells a map, a list and a text apart, whatever their item types: kinds(2)", kinds(2), "other")
+# a character is a text too (wiki/Footguns.md: 'A' is text → yes), held by an any as well
+letter: any = "z"
+check("a one-character text an any holds is a text", letter is text, yes)
+# a map's value read out of an any is the map's own, whichever map of one shape came first
+key_of(m: any) as any := m["k"]
+check("a value read from maps held as any, a yes/no's map and a character's", [text(key_of({k: yes})), text(key_of({k: "N"}))], ["yes", "N"])
+# two anys holding the same character are equal, as two holding the same text are
+equal_anys(a: any, b: any) as bool := a == b
+check("two anys holding one character are equal", equal_anys("a", "a"), yes)
+# two lists or two instances an any holds are equal as they are without the any: by their items, by their fields
+class Spot { x: int }
+check("two lists anys hold are equal by their items", [equal_anys([1], [1]), equal_anys([1], [2])], [yes, no])
+check("two instances anys hold are equal by their fields", equal_anys(Spot{x: 1}, Spot{x: 1}), yes)
+class Point { x: int; y: int }
+class Size { x: int; y: int }
+check("two instances of classes of one shape anys hold differ", equal_anys(Point(1, 2), Size(1, 2)), no)
+# a dispatcher never re-enters itself through its last case: lists holding lists, a map's any (wax-lead)
+check("lists holding lists compare item by item", [[1, 2], 3] == [[1, 2], 3], yes)
+held: map<text, any> = {k: "NN"}
+check("an any read from a map compared with no", held["k"] == no, no)
+# an any found a list or a map by a bare `is list`, `is map` stays an any: its calls reach the definitions for what it
+# holds when the program runs
+some_big(v: any): bool := { if v is list { return v.any(x => x > 1) }; no }
+check("an any found a list by is reaches the list's words: any", some_big([1, 2]), yes)
+counted(v: any): int := { if v is list { return #v }; 0 }
+check("an any found a list by is has a count", counted([1, 2, 3]), 3)
+# a function reading a map held as any without a written result: maps of different value types reach it
+read_ab(m: any) := m["ab"]
+check("a value read from maps held as any, whatever the maps' value types", [text(read_ab({ab: 1})), text(read_ab({ab: "x"}))], ["1", "x"])
+# a block ending in a class value where its function gives any, the two functions calling each other
+class Alternate { options: list<any> }
+steps_of(n: int): list<any> := if n == 0 then [1] else [one(n - 1)]
+one(n: int): any := {
+	steps = steps_of(n)
+	if #steps == 1 then steps[0] else Alternate(steps)
+}
+check("a block giving a class value or an item where any is wanted, through functions calling each other", text(one(2)), "1")
+# a list or a map held in an any with the item, place or key held in an any too: the write reaches the value itself
+add_any(value: any, item: any) := { if value is list { value.add(item) } }
+sevens = [5]
+add_any(sevens, 7)
+check("an item an any holds is added to the list an any holds", sevens, [5, 7])
+read_any(value: any, key: any): any := value[key]
+check("a list and a map anys hold are read by a place or key an any holds", [text(read_any([4, 5, 6], 1)), text(read_any({a: 1}, "a"))], ["5", "1"])
+put_any(value: any, key: any, item: any) := { value[key] = item }
+letters_held = {a: 1}
+put_any(letters_held, "b", 2)
+check("an entry anys hold is written to the map an any holds", letters_held, {a: 1, b: 2})
+# a map with whole-number keys held in an any is read and written by its key, a list by its index
+by_number: map<int, text> = {}
+by_number[5] = "five"
+by_number[6] = "six"
+fifth(value: any): any := value[5]
+check("a map an any holds is read by its whole-number key", [text(read_any(by_number, 5)), text(fifth(by_number))], ["five", "five"])
+put_any(by_number, 5, "cinq")
+check("a map an any holds is written by its whole-number key", [by_number[5], by_number[6]], ["cinq", "six"])
+# a union that holds lists of one type reaches a generic definition beside lists of another type elsewhere
+both_of(items: list<T>, others: list<T>) as list<T> := others
+both_of(t: text, u: text) as text := u
+listed_or_text = ["ab", [1], [2]]
+check("two unknown values, lists or texts, given to a generic definition", text(both_of(listed_or_text#2, listed_or_text#3)), "[2]")
+# a list or a map of a known type takes an item, place or key that an any holds, checked when the program runs
+held_any(x: any): any := x
+people: map<text, any> = {}
+people[held_any("who")] = "Ada"
+check("a map of texts is written and read by a key an any holds", [text(people["who"]), text(people[held_any("who")])], ["Ada", "Ada"])
+ages: map<text, int> = {Ada: 36}
+ages[held_any("Ada")] = 37
+check("an int is written into a map of ints by a key an any holds", ages, {Ada: 37})
+eights = [1, 2]
+eights.add(held_any(5))
+eights#(held_any(2)) = 8
+check("a list of ints is changed by an item and a place an any holds", eights, [1, 8, 5])
+# a function mapped over what an any holds is made for the lists it can read, whatever other lists the program holds in an any
+answered(said: text) as any := {parts: [{said: said}, {said: "there"}]}
+joined_parts(said: text) as text := {
+	answer = answered(said)
+	answer["parts"].map(part => text(part["said"])).join(" ")
+}
+held_any([1, 2])
+check("a function is mapped over a list of maps an any holds", joined_parts("hello"), "hello there")
+said_twice(said: text) as int := {
+	answer = answered(said)
+	#answer["parts"].filter(part => part["said"] == said)
+}
+check("a list of maps an any holds is filtered", said_twice("there"), 2)
+# a test of a value's type holds after a guard that leaves for every other type
+keys_or_none(x: any) := { if x is not map { return [] }; x.keys }
+check("the keys of an any found a map", keys_or_none({a: 1, b: 2}), ["a", "b"])
+count_of_list(x: any) := { if x is list { return x.count }; 0 }
+check("the count of an any found a list", count_of_list([4, 5, 6]), 3)
+upper_text(x: any) := { if not (x is text) { return "no text" }; x.upper }
+check("an any is a text after a guard against every other type", [upper_text("ab"), upper_text(3)], ["AB", "no text"])
+sum_of_ints(x: any, y: any) := { if not (x is int and y is int) { return 0 }; x + y }
+check("two anys are ints after one guard", sum_of_ints(4, 5), 9)
+# an any holding a value of one enum or class is no value of another that looks the same (wiki/type.md)
+enum Flavour { sweet, sour }
+enum Weather { sunny, rainy }
+class Marker { x: int }
+class Extent { x: int }
+class WideExtent extends Extent { y: int }
+kind_held(v: any) as text := if v is Flavour then "flavour" else if v is Weather then "weather" else if v is Marker then "marker" else if v is Extent then "extent" else "none"
+check("an any is of the enum or class its value was made of", [Weather.rainy, Flavour.sour, Extent(3), Marker(3), 1].map(v => kind_held(v)), ["weather", "flavour", "extent", "marker", "none"])
+marker_held(v: any) as text := try { at: Marker = v; "marker at ${at.x}" } catch { "no marker" }
+check("an any gives its value only as the class it was made of", [marker_held(Marker(4)), marker_held(Extent(4))], ["marker at 4", "no marker"])

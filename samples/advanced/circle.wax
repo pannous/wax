@@ -1,0 +1,11 @@
+#!/usr/bin/env wax
+# paints a filled circle into a 400×400 pixel picture: black ink inside, white paper outside
+use image
+INK = 0xff000000
+PAPER = 0xffffffff
+size = 400
+radius = 50
+center = size / 2
+inside(x: int, y: int): bool := (y - center)^2 + (x - center)^2 < radius^2
+pixels = [if inside(x, y) then INK else PAPER for y in 0 .. size for x in 0 .. size]
+paint(pixels, size, size)

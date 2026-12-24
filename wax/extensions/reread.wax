@@ -1,0 +1,84 @@
+/* What `wax format` wrote is read again before anyone gets it: the lines of the file the new text says otherwise, or
+   whose comment it lost (wiki/cli.md "Formatting"). A file with such a line stays as it is. */
+
+use core.language
+use core.stage
+use core.bindings
+use core.analyze.declarations
+use core.pipeline
+use core.format
+use core.parse.lexemes
+use core.parse.reader
+use core.parse.operators
+use core.rules.patterns
+use core.rules.stages
+use extensions.rule_words
+use kernel.forms
+
+COMMENT_MARKS := ["#", "//", "/*", "*/", "/#", "#/"]
+UNLIKE_SHOWN := 12
+
+/* the text written for a file, refused where it reads otherwise than the program it was written from or lost a
+   comment of the code; `whole` is no where definitions were left out, their comments with them */
+kept_meaning(language: Language, file: text, code: Node, program: Node, written: text, whole: bool) as text := {
+	unlike = try {
+		again = noted_afresh(language, file, written)
+		(if whole then comments_lost(code, again) else []) + changed_lines(said(language, program), said(language, read_afresh(language, file, again)), 0)
+	} catch (e: text) { raise "wax format leaves ${file} as it is, what it would write does not read: ${e.message}" }
+	if unlike is empty { return written }
+	lines = read(file).split("\n")
+	shown = unlike.unique().sorted().take(UNLIKE_SHOWN).map(line => if line == 0 then "" else "\n${file} line ${line}: ${(lines#line).trim()}")
+	raise "wax format leaves ${file} as it is, these lines would read otherwise:" + shown.join("")
+}
+# a text's notation, read as the file's first reading was: its unread words known only from its own lines on
+noted_afresh(language: Language, file: text, source: text) as Node := {
+	language.unparsed[file] = {}
+	readable(notation(source, file, line => line_told(language, file, line, source)))
+}
+read_afresh(language: Language, file: text, code: Node) as Node := {
+	read_in_own(language, file, used_files(with_led_uses(language, code)), () => operated_program(language, code, aliases_kept: yes))
+	read_in(language, file, () => groupings_written(language, language.operated[file].code))
+}
+# the lines whose comment has a word the other code's comments lack
+comments_lost(code: Node, again: Node) as list<int> := {
+	kept: map<text, bool> = {}
+	for part in nodes_in(again) { for word in comment_words(part) { kept[word] = yes } }
+	nodes_in(code).filter(part => comment_words(part).any(word => not kept.has(word))).map(part => line_of(part) ?? 0)
+}
+comment_words(part: Node) as list<text> := [COMMENT, TRAILING].flat_map(fact => match fact_of(part, fact) {
+	Text(lines) => lines.replace("\n", " ").split(" ").filter(word => word != "" and not COMMENT_MARKS.contains(word))
+	_ => []
+})
+# code in the one spelling of what it says: one item without its brackets or list, a result type after `as`, a statement a line
+said(language: Language, n: Node) as Node := match n {
+	Call(called, arguments) => {
+		defines = #arguments == 2 and formatted(language, called) == text(Op.Define)
+		rebuilt(if defines then refitted(Call(called, [definition_head(language, arguments#1), arguments#2]), n) else n, part => said(language, part))
+	}
+	List([item], Round, separator) => said(language, item)
+	List([item], Bracket.None, separator) => said(language, item)
+	List(items, Round, Space) => said(language, List(items, Bracket.None, Space))
+	List(items, Bracket.None, Space) => said_phrase(language, items)
+	List(items, Bracket.Curly, Space) => said(language, List([List(items, Bracket.None, Space)], Bracket.Curly, Newline))
+	Key(head, Op.None, List(arguments, Round, separator)) => said(language, Call(head, arguments))
+	List(items, bracket, separator) => {
+		same = if STATEMENT_SEPARATORS.contains(separator) or bracket == Bracket.Curly and (separator == Comma or #items == 1) then Newline else if bracket == Square then Comma else separator
+		refitted(List(items.map(item => said(language, item)), bracket, same), n)
+	}
+	_ => rebuilt(n, part => said(language, part))
+}
+# a phrase; a result type's condition belongs to the type, `f(x) as (T where …)`
+said_phrase(language: Language, items: list) as Node := match items#1 {
+	Call(called, parts) => if #items > 1 and text(called) == RESULT_WORD then said(language, Call(called, [parts#1, List([parts#2] + items.drop(1), Bracket.None, Space)])) else phrase_said(language, items)
+	_ => phrase_said(language, items)
+}
+phrase_said(language: Language, items: list) as Node := List(items.map(item => said(language, item)), Bracket.None, Space)
+# the lines of the smallest parts that read otherwise in the other code, a part without a place at the line around it
+changed_lines(n: Node, other: Node, around: int) as list<int> := {
+	if n == other { return [] }
+	line = nodes_in(n).map(line_of).find(at => at != ø) ?? around
+	parts = direct_parts(n)
+	others = direct_parts(other)
+	inner: list<int> = if #parts == #others then (1 to #parts).flat_map(at => changed_lines(parts#at, others#at, line)) else []
+	if inner is empty then [line] else inner
+}

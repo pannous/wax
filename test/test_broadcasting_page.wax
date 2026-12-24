@@ -1,0 +1,11 @@
+# the examples of wiki/broadcasting.md: map and blocks where operators do not broadcast
+use test.check
+
+check("map with a block applies it to each item", map [1,2,3] {it+1}, [2, 3, 4])
+check("+ of a list and an item appends it", [1,2,3]+4, [1, 2, 3, 4])
+doubled(x) := x * 2
+check("a function whose parameter has no written type is applied to each item where it takes no list", doubled([1, 2, 3]), [2, 4, 6])
+counted(x) := #x
+check("a function that takes a list is given the list", counted([1, 2, 3]), 3)
+greeting(name: text) := "hi ${name}"
+check("a function of one text is applied to each text", greeting ["Ann", "Bob"], ["hi Ann", "hi Bob"])

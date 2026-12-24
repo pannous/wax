@@ -1,0 +1,8 @@
+as of 2026-11-05T14:00:00Z (14h since midnight): 2 of 4 shops open
+
+shop         hours      status
+-----------  ---------  ------
+Bakery       6h - 13h   closed
+Post office  9h - 17h   open
+Supermarket  8h - 22h   open
+Night club   22h - 24h  closed

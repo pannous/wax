@@ -1,0 +1,58 @@
+/* `wax verify [--strict] program.wax`, its conditions left to the run (wiki/type.md "Proved or checked", wiki/cli.md), run as `check.wasm --seed <seed
+   folder> program.wax` by the native wax or with `--tree <root>` (options.wax): the obligations the program's types
+   leave, a warning each, once the laws it proves are facts. An obligation the provers prove, as a law of its function
+   under the laws proved before it, is not listed (notes/theory.md "The door"); `--strict` refuses the first one left, and a theorem
+   left `unproven`. */
+use prove.laws
+use prove.options
+use prove.certificates
+use core.analyze.dispatch
+use core.analyze.terms
+use core.emit.erasure
+use kernel.forms
+use core.stage
+use core.errors
+use types.questions
+use core.type_notation
+use kernel.environment
+
+UNPROVED_CONDITION := "refused by ${UNPROVED_CONDITION_RULE}: "
+# An obligation's statement is declared under this name followed by its place in the list.
+OBLIGATION_LAW := "obligation "
+
+/* The provers check an obligation's statement for every value of its function's parameters. An obligation with no
+   kernel term is left to the run. */
+obligation_proved(obligation: Obligation, at: int) as bool := {
+	type = obligation.function_type ?? return no
+	value = obligation.value ?? return no
+	statement_proved(TYPES.environment, "${OBLIGATION_LAW}${at}", law_statement(TYPES.environment, type, value, []))
+}
+
+/* A proof whose code may fail, `assert(c)`, proves c only by running: the call, as written, is a condition left to
+   the run (wiki/decidability.md "Data from a proof"). */
+proofs_run(program: Block) as list<text> := {
+	failing = failing_keys(program)
+	nodes_in(program).filter(n => n is Call and proves(n) and acts(n, failing)).map(n => warning_of(n, "${written_span(n) ?? code_shown(n)} ${OBLIGATION_LEFT}"))
+}
+
+try {
+	arguments = door_arguments(args)
+	typed = laws_typed(arguments.wax_folder, door_program(arguments))
+	laws = typed.laws
+	# wax verify asks for the program's certificate where it found no law refused or FAILED
+	if arguments.certified { program_certified(door_program(arguments), arguments.wax_folder) }
+	# Each law's verdict declares the proved laws as theorems, the facts used to prove the obligations.
+	for law in laws {
+		if law.refused != ø {
+			eprint "law ${law.name}: ${law.refused!}"
+		} else {
+			try typed_verdict(law) catch (refusal: text) { refusal_only(refusal.message) }
+		}
+	}
+	proved = (1 to #obligations).map(at => obligations#at.settled or obligation_proved(obligations#at, at))
+	left = ((1 to #obligations).filter(at => not proved#at).map(at => obligations#at.line) + proofs_run(typed.front.typed)).unique
+	# a theorem the program leaves open proves none of the conditions it is built without
+	unmet = left + laws.filter(law => is_unproven(law.proof)).map(law => "the theorem ${law.name} is ${UNPROVEN_WORD}")
+	if arguments.strict and unmet is not empty { raise UNPROVED_CONDITION + unmet#1 }
+	for line in left { print line }
+} catch (refusal: text) { stopped_by(refusal.message) }

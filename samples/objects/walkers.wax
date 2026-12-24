@@ -1,0 +1,9 @@
+#!/usr/bin/env warp
+# Traits: what a trait does every class of it does too; what the class writes itself wins
+trait Walker { name: text; walk() := name + " walks" }
+class Duck: Walker { name: text }
+class Penguin: Walker { name: text; walk() := name + " waddles" }
+swim(duck: Duck) := duck.name + " swims"
+print Duck("Don").walk()       # Don walks
+print Duck("Don").swim()       # Don swims
+print Penguin("Pingu").walk()  # Pingu waddles

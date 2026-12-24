@@ -1,0 +1,8 @@
+# wax optimize strips the uses nothing reaches too (wiki/cli.md)
+use test.check
+use test.wax.scripted
+
+helper = written("helper", "twice(x: int) as int := x * 2")
+uses = written("uses", "use \"helper.wax\"\nprint 1")
+check("optimize says each use nothing reaches", optimized(uses), "removed: use \"helper.wax\"")
+check("optimize writes the program without it", file_text(uses), "print 1")

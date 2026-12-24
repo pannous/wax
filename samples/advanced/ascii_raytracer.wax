@@ -1,0 +1,70 @@
+#!/usr/bin/env wax
+# A simple ray tracer: spheres lit by one light, rendered in ASCII
+SHADES = " .:-=+*#%@"
+FAR = 1.0e10
+MISSED = -1.0
+
+class Vec3 { x: float, y: float, z: float }
++(a: Vec3, b: Vec3): Vec3 := Vec3(a.x + b.x, a.y + b.y, a.z + b.z)
+-(a: Vec3, b: Vec3): Vec3 := Vec3(a.x - b.x, a.y - b.y, a.z - b.z)
+*(v: Vec3, s: float): Vec3 := Vec3(v.x * s, v.y * s, v.z * s)
+dot(a: Vec3, b: Vec3): float := a.x * b.x + a.y * b.y + a.z * b.z
+length(v: Vec3): float := √dot(v, v)
+normalized(v: Vec3): Vec3 := v * (1.0 / length(v))
+
+class Sphere { center: Vec3, radius: float, color: Vec3 }
+class Ray { origin: Vec3, direction: Vec3 }
+
+# how far along the ray it enters the sphere, MISSED where it passes by
+intersect(ray: Ray, sphere: Sphere): float := {
+	oc = ray.origin - sphere.center
+	a = dot(ray.direction, ray.direction)
+	b = 2.0 * dot(oc, ray.direction)
+	c = dot(oc, oc) - sphere.radius * sphere.radius
+	disc = b * b - 4.0 * a * c
+	if disc < 0.0 then MISSED else (-b - √disc) / (2.0 * a)
+}
+
+# the scene: three balls on a huge grey one, lit from the upper right
+sky = Vec3(0.2, 0.3, 0.5)
+spheres = [
+	Sphere(Vec3(0.0, 0.0, 5.0), 1.0, Vec3(1.0, 0.0, 0.0)),
+	Sphere(Vec3(2.0, 0.0, 6.0), 1.0, Vec3(0.0, 1.0, 0.0)),
+	Sphere(Vec3(-2.0, 0.0, 6.0), 1.0, Vec3(0.0, 0.0, 1.0)),
+	Sphere(Vec3(0.0, -101.0, 5.0), 100.0, Vec3(0.5, 0.5, 0.5))
+]
+light = normalized(Vec3(1.0, 1.0, -1.0))
+
+# the color the ray sees: the nearest sphere it hits, shaded by its angle to the light, else the sky
+trace(ray: Ray): Vec3 := {
+	closest = FAR
+	hit: Sphere? = ø
+	for sphere in spheres {
+		t = intersect(ray, sphere)
+		if t > 0.0 and t < closest {
+			closest = t
+			hit = sphere
+		}
+	}
+	if no hit { return sky }
+	point = ray.origin + ray.direction * closest
+	normal = normalized(point - hit!.center)
+	hit!.color * (0.2 + 0.8 * max(0.0, dot(normal, light)))
+}
+
+width = 80
+height = 40
+shades = 0 # the sum of all shade levels: a checksum of the picture
+for y in 0 .. height {
+	line = ""
+	for x in 0 .. width {
+		u = (x - width / 2) / width * 2
+		v = (height / 2 - y) / height
+		color = trace(Ray(Vec3(0.0, 0.0, 0.0), normalized(Vec3(u, v, 1.0))))
+		shade = int((color.x + color.y + color.z) / 3 * 9)
+		shades += shade
+		line += SHADES[shade]
+	}
+	print line
+}
+shades

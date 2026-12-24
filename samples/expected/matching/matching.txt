@@ -1,0 +1,11 @@
+teen
+yes
+42
+hi!
+6
+2
+Ann
+server error
+10
+21
+12

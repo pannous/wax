@@ -1,0 +1,176 @@
+# Markup written inside html{…} (wiki/html.md): elements, attributes, the page's facts, loops, conditions, handlers
+use markup
+use router
+use test.check
+
+PAGE_START := "<!doctype html><html><head></head><body>"
+PAGE_END := "</body></html>"
+fruits = ["apple", "pear"]
+n = 1
+check("elements nest and say their texts", to_html(html{ div{ h1{"Fruit"} p{ "Fresh " b{"pears"} " today" } } }), PAGE_START + "<div><h1>Fruit</h1><p>Fresh <b>pears</b> today</p></div>" + PAGE_END)
+check("a key at the page's top is a fact of the page, inside an element its attribute", to_html(html{ lang: "en" title: "Shop" p{ class: "intro" id: "first" "hi" } }), "<!doctype html><html lang=\"en\"><head><title>Shop</title></head><body><p class=\"intro\" id=\"first\">hi</p>" + PAGE_END)
+check("a loop makes its items each round", to_html(html{ ul{ for f in fruits { li{ f } } } }), PAGE_START + "<ul><li>apple</li><li>pear</li></ul>" + PAGE_END)
+check("a condition makes its items when it holds", to_html(html{
+	p{ "n" }
+	if n > 0 { i{ n } }
+	if n > 5 { i{ "many" } }
+}), PAGE_START + "<p>n</p><i>1</i>" + PAGE_END)
+counter = html{ button{ "+1", on click { n += 1 } } }
+check("a handler is code, not content", to_html(counter), PAGE_START + "<button>+1</button>" + PAGE_END)
+press(counter, "+1")
+check("a handler runs when its event comes", n, 2)
+check("a page's one row may be a loop", to_html(html{ for f in fruits { p{ f } } }), PAGE_START + "<p>apple</p><p>pear</p>" + PAGE_END)
+check("a handler may lead its element's items", to_html(html{ button{ on click { n += 1 } "Greet" class: "big" } }), PAGE_START + "<button class=\"big\">Greet</button>" + PAGE_END)
+outline = [{level: 1, title: "Fruit"}, {level: 2, title: "Pears"}]
+check("a computed tag is the element its value names", to_html(html{ for section in outline { ("h" + section.level): section.title } }), PAGE_START + "<h1>Fruit</h1><h2>Pears</h2>" + PAGE_END)
+check("a tag's name as a key is an element, any other key an attribute", to_html(html{ article{ h2: "Hello" a{ title: "tip" href: "/" "home" } } }), PAGE_START + "<article><h2>Hello</h2><a title=\"tip\" href=\"/\">home</a></article>" + PAGE_END)
+check("a style's keys are its rules", to_html(html{ style{ ".card": { padding: "8px" } "@keyframes pop": { from: { opacity: 0 } } } }), PAGE_START + "<style>.card{padding:8px;}@keyframes pop{from{opacity:0;}}</style>" + PAGE_END)
+bold(word: text) as html := b{ word }
+greeting(name: text) as html := {
+	shown = "Hello " + name
+	p{ shown }
+}
+check("a function typed html makes its element where it is called", to_html(html{ div{ bold("fresh") greeting("Ann") } }), PAGE_START + "<div><b>fresh</b><p>Hello Ann</p></div>" + PAGE_END)
+check("a kebab key is an attribute", to_html(html{ input{ id: "who" aria-label: "name" } }), PAGE_START + "<input id=\"who\" aria-label=\"name\">" + PAGE_END)
+guests = []
+signup = html{ form{ on submit { guests += [event.fields.name] } input{ name: "name" } } }
+fill(signup, "name", "Ann")
+submit(signup)
+check("a submit handler gets the form's named fields as event.fields", guests, ["Ann"])
+said_hello = ""
+greeter = html{ input{ id: "who" } button{ on click { said_hello = "Hello " + $who } "Greet" } }
+fill(greeter, "who", "Ann")
+press(greeter, "Greet")
+check("an id of the markup names its element in the page's code, $ its value", said_hello, "Hello Ann")
+check("a kebab key takes one value of its row, as any key", to_html(html{ button{ aria-label: "add" class: "big" "Add" } }), PAGE_START + "<button aria-label=\"add\" class=\"big\">Add</button>" + PAGE_END)
+left = 1
+check("if and else make the items of the one that holds", to_html(html{ div{
+	if left > 3 { p{"many"} } else { p{"few"} }
+	if left == 1 then b{"one"} else i{"more"}
+} }), PAGE_START + "<div><p>few</p><b>one</b></div>" + PAGE_END)
+check("an if and else alone in an element", to_html(html{ div{ if left > 3 then p{"many"} else p{"few"} } }), PAGE_START + "<div><p>few</p></div>" + PAGE_END)
+check("an animation is its name and its length, the rest of its row more items", to_html(html{ li{ animation: pop 400ms leave: pop 400ms reverse "item" } }), PAGE_START + "<li style=\"animation:pop 400ms;\">item</li>" + PAGE_END)
+check("an element's transition joins its style, a text or a map", to_html(html{ li{ transition: "opacity 1s" style: "color:red" "a" } li{ style: { color: "red" } transition: "opacity 1s" "b" } }), PAGE_START + "<li style=\"transition:opacity 1s;color:red\">a</li><li style=\"transition:opacity 1s;color:red;\">b</li>" + PAGE_END)
+route "/double/:n:int" { p{ it.n * 2 } }
+check("a page route's :n:int parameter is an int", to_html(page_at("/double/21")), PAGE_START + "<p>42</p>" + PAGE_END)
+route "/triple/:n:int" { p{ n * 3 } }
+check("a page route's parameter is a name in its block", to_html(page_at("/triple/4")), PAGE_START + "<p>12</p>" + PAGE_END)
+eater = "Ann"
+chairs: int = 2
+booking = html{ form{ input{ id: "by" bind: eater } input{ id: "seats" bind: chairs } p{ "${eater}: ${chairs}" } } }
+fill(booking, "by", "Bo")
+fill(booking, "seats", 5)
+check("a bound field shows its variable and writes it", [to_html(booking), "${eater}: ${chairs + 1}"], [PAGE_START + "<form><input id=\"by\" value=\"Bo\"><input id=\"seats\" type=\"number\" step=\"1\" value=\"5\"><p>Bo: 5</p></form>" + PAGE_END, "Bo: 6"])
+tagged = {a: 1, b: {a: 5}}
+check("a map's entry named as a tag is the entry", [tagged.a, tagged.b.a], [1, 5])
+Counter(start) as html := {
+	count = start
+	div{ button{ on click { count += 1 }, "+" } p{ "n " + count } }
+}
+totals = html{
+	Counter(0)
+	Counter(10)
+	button{ on click { counters#1.count = 5 }, "Set the first" }
+	p{ "sum " + sum(counters.map(c => c.count)) }
+}
+shown_totals(first: int, sum: int) as text := "${PAGE_START}<div><button>+</button><p>n ${first}</p></div><div><button>+</button><p>n 10</p></div><button>Set the first</button><p>sum ${sum}</p>${PAGE_END}"
+press(totals, "+")
+check("a component keeps its variable, each instance its own", to_html(totals), shown_totals(1, 11))
+press(totals, "Set the first")
+check("a component's lower-case plural lists its instances, read and written from outside", to_html(totals), shown_totals(5, 15))
+Tally(name) as html := {
+	count = 0
+	button{ on click { count += 1 }, name + " " + count }
+}
+fruits = ["apples", "bread"]
+rows = html{
+	for fruit in fruits { div{ key: fruit, Tally(fruit) } }
+	button{ on click { fruits = fruits.reverse() }, "Reverse" }
+}
+press(rows, "apples 0")
+press(rows, "Reverse")
+check("a row's key: keeps its state with the item when the list changes order", to_html(rows), PAGE_START + "<div><button>bread 0</button></div><div><button>apples 1</button></div><button>Reverse</button>" + PAGE_END)
+Greeter(start) as html := {
+	name = start
+	p{ input{ id: start bind: name } "Hi " + name }
+}
+greeters = html{ Greeter("Ann") Greeter("Bob") }
+fill(greeters, "Bob", "Bo")
+check("a bound field writes its component's variable", to_html(greeters), PAGE_START + "<p><input id=\"Ann\" value=\"Ann\">Hi Ann</p><p><input id=\"Bob\" value=\"Bo\">Hi Bo</p>" + PAGE_END)
+Shopping() as html := {
+	items = []
+	div{ button{ on click { items.add("milk") }, "add" } p{ "n " + #items } }
+}
+lists = html{ Shopping() Shopping() }
+press(lists, "add")
+press(lists, "add")
+check("a component keeps a list a handler adds to, each instance its own", to_html(lists), PAGE_START + "<div><button>add</button><p>n 2</p></div><div><button>add</button><p>n 0</p></div>" + PAGE_END)
+check("a one is a value of an attribute, no is none", to_html(html{ input{ tabindex: 1 min: 0 disabled: no } }), PAGE_START + "<input tabindex=\"1\" min=\"0\">" + PAGE_END)
+visits = []
+visited(what: text) := {
+	global visits
+	visits += [what]
+}
+fruit(name: text) as html := {
+	on mount { visited("hello " + name) }
+	on cleanup { visited("bye " + name) }
+	span{ name }
+}
+with_pears = yes
+basket = html{
+	button{ on click { with_pears = no }, "eat" }
+	fruit("apples")
+	if with_pears { fruit("pears") }
+}
+press(basket, "eat")
+check("mount runs as a component comes to the page, cleanup as it leaves", visits, ["hello apples", "hello pears", "bye pears"])
+check("a page's route answers a request with its HTML", answer_of(Request("GET", "/double/4")).body, PAGE_START + "<p>8</p>" + PAGE_END)
+printed_by = ""
+noted(word: text) := { global printed_by; printed_by = word }
+noter = html{ button{ on click { noted "pears" } "note" } }
+press(noter, "note")
+check("a handler on one row calls with a space as any code does", printed_by, "pears")
+class Chore { name: text, done: bool = no }
+Chores(first) as html := {
+	chores: list<Chore> = []
+	div{
+		button{ on click { chores.add(Chore(first)) }, "add " + first }
+		for chore in chores {
+			button{ on click { chore.done = yes }, chore.name }
+			if chore.done { b{"done"} }
+		}
+	}
+}
+rooms = html{ Chores("wash") Chores("cook") }
+press(rooms, "add wash")
+press(rooms, "add cook")
+press(rooms, "cook")
+check("a component keeps what a handler changes in an item of its list", to_html(rooms), PAGE_START + "<div><button>add wash</button><button>wash</button></div><div><button>add cook</button><button>cook</button><b>done</b></div>" + PAGE_END)
+lone = html{
+	ul{
+		for row in [[1, 2], [3]] {
+			for number in row {
+				if number > 1 {
+					b{ "x" }
+					p{ "n ${number}" }
+				}
+			}
+		}
+	}
+}
+check("a loop alone in a loop and an if alone in one make their markup", to_html(lone), PAGE_START + "<ul><b>x</b><p>n 2</p><b>x</b><p>n 3</p></ul>" + PAGE_END)
+check("an input's type text leaves the word text", text(4), "4")
+kind = "email"
+field(sort: text) as html := input{ type: sort }
+check("an input's type from a variable and from a component's parameter", to_html(html{ input{ type: kind } field("password") }), PAGE_START + "<input type=\"email\"><input type=\"password\">" + PAGE_END)
+# plain words are an attribute's value: an id names its element, a type is one of HTML's (wiki/html.md "Interactive pages")
+plain = html{ label{ for: email "Email" } input{ type: email id: email } input{ id: pwd type: password } button{ type: submit "Send" } }
+check("an id, a for and a type take plain words", to_html(plain), PAGE_START + "<label for=\"email\">Email</label><input type=\"email\" id=\"email\"><input id=\"pwd\" type=\"password\"><button type=\"submit\">Send</button>" + PAGE_END)
+by_plain_id = html{ input{ id: nickname } button{ on click { nickname.focus() } "Go" } }
+check("an id written as a plain word is a name in the page's code", to_html(by_plain_id).contains("id=\"nickname\""), yes)
+# the page's words, `value(element)` of markup, leave the names of a trait's own code alone (wiki/trait.md)
+trait Walker { walk(): text }
+class Dog { called: text }
+walk(dog: Dog) := dog.called + " walks"
+walkers: list<Walker> = [Dog("Rex")]
+check("a trait beside markup holds its values", walkers#1.walk(), "Rex walks")

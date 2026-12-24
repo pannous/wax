@@ -1,0 +1,46 @@
+# n * T, the type of lists of exactly n items of T (wiki/array.md)
+use test.check
+
+check("(n * T)() is n defaults of T", [(3 * int)(), (2 * float)()], [[0, 0, 0], [0.0, 0.0]])
+xs: 3 * int = (3 * int)()
+xs#1 = 4
+check("n defaults read and write like any other list", [xs, #xs], [[4, 0, 0], 3])
+check("n * text is n empty texts, n * bool n noes", [(2 * text)(), (2 * bool)()], [["", ""], [no, no]])
+million = (1_000_000 * float)()
+check("a million floats start as 0.0, the first and the last", [#million, million#1 == 0.0, million#1000000 == 0.0], [1000000, yes, yes])
+one_set = (3 * float)()
+one_set#2 = 1.5
+check("writing one item leaves the others", one_set, [0.0, 1.5, 0.0])
+one_added = (2 * int)()
+one_added.add(7)
+check("a list of defaults grows", one_added, [0, 0, 7])
+check("no items is an empty list", #(0 * int)(), 0)
+# each item of n * T is a T of its own (wiki/array.md)
+own_rows = (2 * (2 * int))()
+check("(n * (m * T))() is n rows of m defaults", own_rows, [[0, 0], [0, 0]])
+own_rows#1#2 = 7
+check("a row of (n * (m * T))() is written alone", own_rows, [[0, 7], [0, 0]])
+check("n * T is a type, n times a number a number", 2 * 3, 6)
+# a type given as an argument is the instance's own: the same function gives an int, then a float
+zero(kind: Type) as kind := kind()
+check("a function given int, then float, gives an int, then a float", "${type(zero(int))} ${type(zero(float))}", "int float")
+# a name declared with the type and no value
+ys: 3 * int
+ys#1 = 4
+check("a name declared n * int starts as n zeros", ys, [4, 0, 0])
+total(items: list<int>) := items.sum
+check("declared zeros go to a function, and count", [total(ys), #ys], [4, 3])
+k = 2
+halves() := { hs: k * float; hs#2 = 0.5; hs }
+check("a name declared in a function starts as zeros at each call, its count a value", [halves(), halves()], [[0.0, 0.5], [0.0, 0.5]])
+vs: vector(int, 2)
+check("a name declared vector(T, n) starts as n defaults", vs, [0, 0])
+double(count: int) := count * 2
+halved() := { a: 3 * 4, b: double(3) }
+check("a name before a call is an entry in a map, no declaration", [{ a: double(3), b: 2 }, { a: double(3) }, halved()], [{ a: 6, b: 2 }, { a: 6 }, { a: 12, b: 6 }])
+# a byte is a number from 0 to 255, 0 where nothing is given (wiki/number.md, wiki/list.md "Counted lists")
+my_bytes: 3·byte
+check("a name declared n·byte is n zero bytes", [#my_bytes, my_bytes#1, my_bytes#3], [3, 0, 0])
+check("byte makes a byte of a number, byte() is 0", [byte(65), byte()], [65, 0])
+my_bytes#2 = byte(200)
+check("a byte is written into a declared n·byte", my_bytes, [0, 200, 0])

@@ -1,0 +1,6 @@
+["logo.png", "cat.jpg"]
+1
+yes
+red
+yes
+{port: 80, host: "x"}

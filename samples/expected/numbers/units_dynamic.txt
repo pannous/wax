@@ -1,0 +1,4 @@
+run: 7550m, in metres 7550m
+pace: about 10.1 km/h
+yes
+distance and time do not add

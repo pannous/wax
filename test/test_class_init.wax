@@ -1,0 +1,30 @@
+# A class's constructor init (wiki/class.md "init is the constructor", wiki/keyword.md init): a call of the class runs
+# its init with the arguments
+use test.check
+use random
+
+class P { x: int = 0
+	init(v: int) := { x = v * 2 }
+}
+check("init runs for a call of the class", P(3).x, 6)
+class Q { x: int = 0
+	init(v: text) := { x = #v }
+}
+check("init takes arguments other than the fields", Q("abcd").x, 4)
+class Doubling { x=0; init(v) := { x = v * 2 } }
+check("init's parameter needs no type", Doubling(3).x, 6)
+class Shouted { name: text; age: int = 3; init(name) := { self.name = name + "!" } }
+check("a parameter named like a field gives the field its value first", Shouted("joe").name, "joe!")
+check("the other fields are given beside init's parameters", Shouted("joe", age: 5).age, 5)
+class Numbered { name: text; id: int = 0; init() := { id = 7 } }
+numbered = Numbered(name: "Joe")
+check("an init without parameters runs on the fields given", [numbered.name, text(numbered.id)], ["Joe", "7"])
+# wiki/constructor.md: braces and brackets both build a person through its init
+check("init runs for an instance written in braces", Numbered{name: "Joe"}.id, 7)
+class Person { id: float = 0; name: text = ""; init() := { id = random() + 1 } }
+check("init gives an id to a person of no data", Person{}.id >= 1 and Person().id >= 1, yes)
+class Named { name: text; init(name) := { self.name = name.upper } }
+check("init changes the name given, in braces and in brackets", [Named{name: "joe"}.name, Named(name: "joe").name, Named("joe").name], ["JOE", "JOE", "JOE"])
+class Counted { n: int = 0; init() := { n = n + 1 } }
+counted = Counted{n: 4}
+check("a copy keeps its fields as they are", [counted.n, copy(counted).n], [5, 5])

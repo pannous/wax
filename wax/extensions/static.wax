@@ -1,0 +1,5 @@
+# a static member (wiki/class.md) is the class's own, no instance holds it: `static fleet = 7` in Ship is a variable of
+# the program named `Ship.fleet` (owned.wax), a function so defined is one of that name
+rule class $name { $before... (static $member: $type = $value) $after... } => class $name { $before... $after... }; global Symbol("$name.$member"): $type = $value
+rule class $name { $before... (static $member = $value) $after... } => class $name { $before... $after... }; global Symbol("$name.$member") = $value
+rule class $name { $before... (static ($member($parameters...)) := $value) $after... } => class $name { $before... $after... }; Symbol("$name.$member")($parameters...) := $value

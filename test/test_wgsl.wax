@@ -1,0 +1,42 @@
+/* Shaders written in wax (lib/wgsl.wax; wiki/graphics.md): a function f(x, y) giving a color paints as a fragment shader. */
+use wgsl
+use shaders
+use test.check
+
+f(x, y) := [x / 96, y / 54, 0.5]
+check("a wax function is a fragment shader", shader_of(f).contains("fn f(x: f32, y: f32) -> vec3f {\n\treturn vec3f((x / 96.0), (y / 54.0), 0.5);\n}"), yes)
+brightness = 1.0
+ring(x, y) := {
+	light = 0.0
+	for step in 1 to 3 { light += if x == step then brightness else 0.0 }
+	color = [light, 0.0, 0.0]
+	color#2 = y
+	[color.x, color.xy.y, color.g]
+}
+check("the same function runs on the CPU", rendered(ring, 2, 2), [0xFF000000, 0xFFFF0000, 0xFF00FFFF, 0xFFFFFFFF])
+dye() := [brightness / 2, 0.25, 1]
+dyed(x, y) := dye() .* x
+# passes of functions (wiki/graphics.md "Fields and passes"): each list shares the fields the program declares
+ink = field 1 4 1
+wind = field(2, 4, 1)
+stir(x, y) := if x == 1 then 1 else 0
+soften(x, y) := (ink(x - 1, y) + ink(x + 1, y)) / 2
+blow(x, y) := [ink(x, y), x / 3]
+shown(x, y) := [ink(x, y), wind(x, y).x, wind([x, y]).y]
+windy = yes
+edge(x, y) := [if windy then step(2, x) else 0.5, 0, 0]
+if gpu_paints() {
+	check("a wax function gives the graphics card the pixels it gives the CPU", rendered(translated_shader(ring.kernel, ring.reads), 2, 2), rendered(ring, 2, 2))
+	check("a function of no parameters is a value the shader reads", rendered(translated_shader(dyed.kernel, dyed.reads), 2, 1), rendered(dyed, 2, 1))
+	squared(x, y) := {
+		z = x + y * ⅈ
+		[‖z² + 1‖ / 4, 0, 0]
+	}
+	check("a complex number squares on the graphics card as on the CPU", rendered(translated_shader(squared.kernel, squared.reads), 2, 2), rendered(squared, 2, 2))
+	check("a function draws a field that the last one reads", rendered([ink: stir, shown], 4, 1), [0xFF000000, 0xFFFF0000, 0xFF000000, 0xFF000000])
+	paint([ink: soften, wind: blow])
+	check("the next list reads the fields as they were left, one of vectors too", rendered([shown], 4, 1), [0xFF808000, 0xFF000055, 0xFF8080AA, 0xFF0000FF])
+	red = shader { return vec4f(1.0, 0.0, 0.0, 1.0); }
+	check("a list of one shader, which reads no field, shows it", rendered([red], 2, 1), [0xFFFF0000, 0xFFFF0000])
+	check("a shader reads a yes or no of the program", rendered([edge], 4, 1), [0xFF000000, 0xFF000000, 0xFFFF0000, 0xFFFF0000])
+}

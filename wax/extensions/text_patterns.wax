@@ -1,0 +1,52 @@
+/* A text pattern cuts a text into pieces and holes (wiki/pattern-matching.md "Texts"). The reader takes a hole's type
+   up to the arrow, `"/users/" + id: (int + "/posts/" + post: (int => id))`, so the pattern is put in order here,
+   `text_pieces(["/users/", id: int, "/posts/", post: int, ""]) => id`, for the match rules of text_pieces.wax. */
+use kernel.forms
+use core.stage
+use core.bindings
+use core.errors
+use core.language
+use core.rules.patterns
+use core.rules.lowering
+use types.questions
+use extensions.clauses
+
+# the class words, hole types in a text pattern only, each with the test of its characters; no rule holds them, so a
+# program names its variables by them
+CHARACTERS := {digit: "is_digit", digits: "is_digit", letter: "is_alpha", letters: "is_alpha", hex: "is_hex_digit", space: "is_space", word: "is_alphanumeric"}
+# the class words that name a type elsewhere, so a hole of one is a text pattern only beside a text
+TYPE_NAMES := ["hex", "word"]
+
+# The language orders text patterns before its match rules.
+texts_cut(language: Language) := language.build.shapers.add(texts_ordered)
+
+texts_ordered(n: Node) as Node := {
+	parts = chained(n)
+	if #parts > 2 and parts#(#parts - 1) == symbol(ARM_SIGN) and is_cutting(parts[0 .. #parts - 2]) { return refitted(Call(parts#(#parts - 1), [pieces_of(parts[0 .. #parts - 2]), texts_ordered(parts.last)]), n) }
+	read = rebuilt(n, texts_ordered)
+	match read { Call(sign, operands) => if text(sign) == TYPE_TEST_WORD and #operands == 2 and is_cutting(chained(operands#2)) then refitted(Call(sign, [operands#1, pieces_tested(chained(operands#2))]), n) else read; _ => read }
+}
+# A text beside a hole cuts, and so does a hole of characters alone, `n: digits`.
+is_cutting(parts: list<Node>) as bool := parts.any(part => match part { Key(name, Colon, kind) => CHARACTERS.has(text(kind)) and not TYPE_NAMES.contains(text(kind)); _ => #parts > 1 and part is Text })
+# the operands of a chain of `+` in order, an arrow after them and what it gives: `"v", n: int, =>, n`
+chained(n: Node) as list<Node> := match n {
+	Call(sign, parts) => if #parts < 2 then [n] else if text(sign) == JOIN_SIGN then parts.flat_map(chained) else if text(sign) == ARM_SIGN then chained(parts#1) + [sign, parts#2] else [n]
+	Key(before, Colon, type) => {
+		parts = chained(before)
+		parts[0 .. #parts - 1] + [Key(parts.last, Colon, chained(type)#1)] + chained(type)[1 ..]
+	}
+	_ => [n]
+}
+# the pieces after `is`, whose last operand holds the words after it too, `"v" + (n then print n)`
+pieces_tested(parts: list<Node>) as Node := match parts.last { List(words, Bracket.None, Space) => List([pieces_of(parts[0 .. #parts - 1] + [words#1])] + words[1 ..], Bracket.None, Space); _ => pieces_of(parts) }
+# A piece stands first and last, "" beside a hole there, and between two holes.
+pieces_of(parts: list<Node>) as Node := {
+	ordered = (if parts#1 is Text then [] else [Text("")]) + parts.map(hole_typed) + (if parts.last is Text then [] else [Text("")])
+	for at in 2 to #ordered { if (ordered#at is Text) == (ordered#(at - 1) is Text) { refused(ordered#at, "two parts of a text pattern need one text between them, `a + \", \" + b`") } }
+	called_with("text_pieces", [List(ordered, Square, Comma)])
+}
+# a hole with its type, a class word as `characters(is_digit)`, a hole without one a text
+hole_typed(part: Node) as Node := match part {
+	Key(name, Colon, kind) => if CHARACTERS.has(text(kind)) then Key(name, Colon, called_with("characters", [symbol(CHARACTERS[text(kind)])])) else part
+	_ => if part is symbol then Key(part, Colon, symbol("text")) else part
+}

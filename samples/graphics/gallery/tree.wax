@@ -1,0 +1,23 @@
+# A tree grown by motors: each branch is the trunk moved by a motor, a rotor then a translator; composing the motors
+# down the branches places every twig, and the same two motors make the whole tree
+use pga
+use draw
+use color
+
+SIZE := 512
+DEPTH := 9
+SHRINK := 0.72
+canvas(SIZE, SIZE)
+clear(color(0x0F1A14))
+
+# a branch from the foot to the tip, in the frame its motor places
+draw_branch(frame: Multivector, length: float, depth: int) := {
+	foot = coordinates(apply(frame, point(0.0, 0.0)))
+	tip = coordinates(apply(frame, point(0.0, -length)))
+	line(foot[0], foot[1], tip[0], tip[1], hsv(30 + 90.0 * (DEPTH - depth) / DEPTH, 0.6, 0.45 + 0.06 * (DEPTH - depth)), 0.6 * depth + 0.5)
+	if depth == 0 { return }
+	up = translator(0.0, -length)
+	for bend in [-0.42, 0.33] { draw_branch(frame * up * rotor(bend, 0.0, 0.0), length * SHRINK, depth - 1) }
+}
+draw_branch(translator(SIZE / 2.0, SIZE - 20.0), 110.0, DEPTH)
+show()

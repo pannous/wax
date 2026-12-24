@@ -1,0 +1,97 @@
+/* A standard module's word works without its `use` (wiki/use.md): one leading a rule, `shared n = 0`, an operator,
+   `2 beat`, and a unit after a number and a space or after `as`, `5 m`, `1day as h`, bring their module as if its `use`
+   were written, so its grammar is there when the file's operators are read. A word the file binds itself, or a file it
+   uses defines, is that one. A word of two modules is refused, naming both. The library's own files write their uses. */
+use kernel.forms
+use core.stage
+use core.language
+use core.paths
+use core.errors
+use core.pipeline
+use core.parse.cascade
+use core.parse.operators
+use core.parse.operator_table
+use core.rules.patterns
+use core.analyze.declarations
+use core.analyze.modules
+use extensions.spaced_units
+
+ARROW := "=>"
+
+uses_led(language: Language) := language.build.openers.add(code => with_led_uses(language, code))
+with_led_uses(language: Language, code: Node) as Node := {
+	library = library_of(program.folder) + "/"
+	if file_of(code)!.starts_with(library) { return code }
+	uses = used_files(code)
+	brings = word => language.build.ruled.has(word) and not (language.build.ruled[word] + (language.build.standard.get(word) ?? [])).any(source => source in uses)
+	ruled = words_in_phrases(code).filter(brings).unique
+	units = words_measured(code).filter(word => brings(measured(word))).unique
+	if ruled is empty and units is empty { return code }
+	bound = words_bound(code) + words_known(language, code)
+	open = (ruled + units).unique.filter(word => not word in bound)
+	if open is empty { return code }
+	files = uses.filter(file => file.ends_with(SOURCE_ENDING) and not file.starts_with(library))
+	beyond = files.flat_map(file => words_known(language, read_notation(language, file)))
+	free = word => word in open and not word in beyond
+	led = ruled.filter(free)
+	for word in led.filter(word => #language.build.ruled[word] > 1) {
+		sources = language.build.ruled[word].map(file_module_name)
+		refused(nodes_in(code).find(part => spelling_written(part) == word)!, "${word} comes from ${sources.join(" and ")}: write ${sources.map(source => "use " + source).join(" or ")}")
+	}
+	brought = (led + units.filter(free).map(measured)).flat_map(word => language.build.ruled[word]).unique
+	if brought is empty { return code }
+	refitted(List(brought.map(source => placed_like(phrase_list([symbol(text(ModuleWord.Use)), Text(source)]), code)) + top_level_statements(code), Bracket.None, Newline), code)
+}
+# the words a file defines, those leading its rules and operators too
+words_known(language: Language, code: Node) as list<text> := words_named(code) + ruled_words(language, code)
+# the words after a number and a space, `5 m`, `100 km/h`, and after `as`; one written against its number, `5m`, is found when its name is bound
+words_measured(n: Node) as list<text> := match n {
+	List(items, bracket, separator) => {
+		measured = if #items < 2 or separator != Space then [] else (2 to #items).filter(at => number_written(items#(at - 1)) != ø or spelling_written(items#(at - 1)) == AS_WORD).map(at => spelling_written(match items#at { List(run, Bracket.None, Separator.None) => run#1; _ => items#at }))
+		measured + items.flat_map(words_measured)
+	}
+	_ => direct_parts(n).flat_map(words_measured)
+}
+# the words standing in the code's phrases, those after a dot left out: a field's name leads nothing
+words_in_phrases(n: Node) as list<text> := match n {
+	List(items, bracket, separator) => {
+		words = if #items < 2 or not separator in [Space, Separator.None] then [] else (1 to #items).filter(at => at == 1 or items#(at - 1) != symbol(text(Op.Dot))).map(at => spelling_written(items#at)).filter(word => word != "")
+		words + items.flat_map(words_in_phrases)
+	}
+	_ => direct_parts(n).flat_map(words_in_phrases)
+}
+/* the names the code binds anywhere: what its definitions and keys name, a function's and a lambda's parameters, a
+   loop's names, each by the word before `in` */
+words_bound(n: Node) as list<text> := {
+	bound = match n {
+		Key(left, Op.None, right) => []
+		Key(left, op, right) => names_of(left) + parameter_names(left)
+		List(items, bracket, Space) => (2 to #items).filter(at => spelling_written(items#at) == IN_WORD or arrow_written(items#at)).flat_map(at => names_listed(items#(at - 1)))
+		_ => []
+	}
+	bound + direct_parts(n).flat_map(words_bound)
+}
+parameter_names(side: Node) as list<text> := match side {
+	Key(head, Op.None, List(items, Round, separator)) => items.flat_map(names_of)
+	Key(head, Colon, type) => parameter_names(head)
+	_ => []
+}
+names_listed(n: Node) as list<text> := match n { List(items, bracket, separator) => items.flat_map(names_of); _ => names_of(n) }
+# `=>` as the reader leaves it, a glued run of its two signs
+arrow_written(n: Node) as bool := match n { List(items, Bracket.None, Separator.None) => items.map(spelling_written).join("") == ARROW; _ => no }
+
+# what brings a module in when it stands in a phrase: the words leading its rules and operators, and its units measured
+bringing_words(language: Language, code: Node) as list<text> := ruled_words(language, code) + units_defined(code).map(measured)
+# a unit as it stands after a number, `1 km`: the word alone brings nothing in
+measured(unit: text) as text := "1 " + unit
+# the units of a module that names units (extensions/spaced_units.wax)
+units_defined(code: Node) as list<text> := if not UNITS_NOTE in words_named(code) then [] else top_level_statements(code).flat_map(statement => match statement { Key(name, op, amount) => if op == Op.Assign then names_of(name) else []; _ => [] })
+# the words leading a file's rules and operators, `shared` of `rule shared ($name = $value)`, `beat` of `suffix operator beat(count: float)`
+ruled_words(language: Language, code: Node) as list<text> := top_level_statements(code).map(statement => leading_word(language, statement)).compact().unique
+# the word a rule's pattern starts with, `stored` of `rule stored $name default $value => …`, or the operator a statement declares; ø for any other
+leading_word(language: Language, statement: Node) as text? := {
+	items = nodes_in(statement).map(phrase_items).find(items => #items > 1) ?? return ø
+	declaring = declaration_words(language, items)
+	if declaring is not empty { return declaring#2 }
+	if spelling_written(items#1) == Keyword.Rule and is_name(items#2) and not is_operator(items#2) then text(items#2) else ø
+}

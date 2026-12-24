@@ -1,0 +1,10 @@
+#!/usr/bin/env warp
+# Factorial - recursive
+factorial(n: int): int := if n <= 1 then 1 else n * factorial(n - 1)
+
+# a number's `!` means nothing until a program says so: postfix `!` is an operator to overload
+postfix operator !(n: int) := factorial(n)
+
+test factorial(1000) > 10 ^ 2500
+
+5!

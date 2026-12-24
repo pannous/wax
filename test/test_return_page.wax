@@ -1,0 +1,20 @@
+# the examples of wiki/return.md, each as the page writes it
+use test.check
+
+def calculated(a: int, b: float) as float { return a + b * 2.0 }
+check("the result type after the parameters is written with as", calculated(1, 2.0), 5.0)
+
+# every result type goes with every body, `def f(…) … { … }` as `f(…) … := …`
+def arrow_block(a: int, b: float) -> float { return a + b * 2.0 }
+check("-> before a block", arrow_block(1, 2.0), 5.0)
+fun colon_block(a: int, b: float): float { return a + b * 2.0 }
+check(": before a block", colon_block(1, 2.0), 5.0)
+arrow_value(a: int) -> int := a + 1
+check("-> before :=", arrow_value(1), 2)
+unicode_arrow(a: int) → int := a + 1
+check("→ is ->", unicode_arrow(1), 2)
+def union_block(x: int): int or text { if x > 0 { return x }; "neg" }
+check("a union before a block, one of its types", union_block(3), 3)
+check("a union before a block, the other", union_block(-1), "neg")
+def union_arrow(x: int) -> int or text { if x > 0 { return x }; "neg" }
+check("a union after ->", union_arrow(-1), "neg")

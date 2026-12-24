@@ -1,0 +1,639 @@
+test_agnostic_wanted.wax: an indented block after a colon is the braced one
+test_agnostic_wanted.wax: example:
+test_ampersand_wanted.wax: &f passes a function
+test_ampersand_wanted.wax: & between two functions composes them in reading order
+test_app_wanted.wax: a check line's steps are done and the page's text compared
+test_app_wanted.wax: a page is read in the web view
+test_argument_wanted.wax: after to, a preposition in the head labels an argument
+test_argument_wanted.wax: as labels an argument
+test_argument_wanted.wax: extra arguments gather into a last list parameter
+test_argument_wanted.wax: extra texts gather into a last list of texts
+test_argument_wanted.wax: for labels an argument
+test_argument_wanted.wax: labelled arguments come in any order
+test_argument_wanted.wax: play(tone, for duration) := tone * duration
+test_argument_wanted.wax: saved(made, as file) := made + file
+test_argument_wanted.wax: shifted(x, from a, to b) := x + a - b
+test_argument_wanted.wax: to move piece from a to b := piece + a - b
+test_assignment_wanted.wax: := with a pipe of functions binds their composition
+test_assignment_wanted.wax: R's <- assigns
+test_assignment_wanted.wax: arrowed <- 3
+test_assignment_wanted.wax: doubled_plus_one := doubled | plus_one
+test_async_wanted.wax: a task put into a place typed as a value is awaited
+test_async_wanted.wax: awaited: int = go { tripled(3) }
+test_broadcasting_wanted.wax: a function of one number broadcasts over a map's values
+test_call_wanted.wax: a minus before a call negates it
+test_char_wanted.wax: # sets a character safely
+test_char_wanted.wax: count graphemes of a text counts the characters a reader sees
+test_char_wanted.wax: replaced#2 = 'β'
+test_charged_wanted.wax: a function made in a loop keeps that iteration's value
+test_charged_wanted.wax: data keeps a call as a list
+test_charged_wanted.wax: global reads the variable as it is when called
+test_charged_wanted.wax: in braces : gives data and := a getter
+test_charged_wanted.wax: interpret runs a block fully
+test_charged_wanted.wax: o = {s1: a+b, s2 := a+b}
+test_charged_wanted.wax: def read_global(): global squared_global; squared_global*squared_global
+test_class_wanted.wax: a conversion to the class fits a place typed by it
+test_class_wanted.wax: a field given a value declares its default
+test_class_wanted.wax: a map with all the fields fits a class extending none
+test_class_wanted.wax: an instance built by position reads by position
+test_class_wanted.wax: class Animal { name: "?" }
+test_class_wanted.wax: measured(d: Length) := d
+test_constructor_wanted.wax: JavaScript's constructor names the init
+test_constructor_wanted.wax: Python's __init__ names the init
+test_constructor_wanted.wax: new before a class call builds what the call builds
+test_crystal_wanted.wax: a map with number keys needs no commas
+test_crystal_wanted.wax: numbered = {1:2 3:4}
+test_data_wanted.wax: quoted data keeps the comment above an entry
+test_data_wanted.wax: quoted data keeps the comment ending an entry's line
+test_dev_wanted.wax: and the version is served
+test_dev_wanted.wax: the page is answered with the dev script
+test_dev_wanted.wax: the program is built into a version
+test_dev_wanted.wax: the state says the version
+test_dsl_wanted.wax: a data parameter keeps bare words as symbols
+test_dsl_wanted.wax: a data parameter keeps the structure
+test_dsl_wanted.wax: a raw block keeps its foreign text verbatim
+test_dsl_wanted.wax: asked = query {select: [name age], from: people}
+test_dsl_wanted.wax: glow = shader {
+test_dsl_wanted.wax: query(q: data) := q
+test_each_wanted.wax: each used as a value maps
+test_elvis_wanted.wax: ?. reads the property of a value that is there
+test_elvis_wanted.wax: ?: keeps a value that is there
+test_elvis_wanted.wax: ?: takes the default to the right of an absent value
+[Darwin] test_elvis_wanted.wax: present: int? = 3
+test_equality_wanted.wax: an int is of a type it can become
+test_equality_wanted.wax: functions are equal when they give equal results for every argument
+test_equality_wanted.wax: is between types is the subtype test
+test_equality_wanted.wax: ~ asks the class's similar
+test_errors_wanted.wax: effects of a function that can fail name Fail, try removes it
+test_errors_wanted.wax: try X except Y is the same fallback
+test_evaluation_wanted.wax: eval runs its text as a separate program, values given explicitly
+test_examples_wanted.wax: fold + makes a sum
+test_examples_wanted.wax: total := fold +
+test_fast_ints_wanted.wax: a law over i64 is violated where the square wraps: square_word(3037000500)
+test_fields_wanted.wax: class aged { age as int }
+test_final_wanted.wax: a final name reads its value, as a const one does
+test_final_wanted.wax: final kept = 3
+test_interpret_wanted.wax: interpret runs a block fully
+test_interpret_wanted.wax: interpret runs a text as code
+test_interpret_wanted.wax: with: names the values the code sees
+test_interpret_wanted.wax: use interpret
+test_it_wanted.wax: $0 and $1 are a block's positional parameters
+test_it_wanted.wax: it belongs to the innermost block
+test_it_wanted.wax: it is the last result at the top level
+test_it_wanted.wax: it is the last statement's value
+test_it_wanted.wax: last_doubled = it * 2
+test_it_wanted.wax: positional = { $0 + $1 }
+test_iteration_wanted.wax: a function of a number given a map maps its values
+test_iteration_wanted.wax: all [1,2,3]: walked.add(it)
+test_iteration_wanted.wax: all numbers > 2: above.add(it)
+test_iteration_wanted.wax: all walks the items a comparison keeps
+test_iteration_wanted.wax: each [1,2,3]: walked.add(it)
+test_iteration_wanted.wax: each and all walk a list as for does
+test_julia_wanted.wax: each applies a function to every item
+test_kotlin_wanted.wax: ⋁ and ∧ are or and and, ∧ binding tighter
+test_lambda_wanted.wax: sort by a block of it orders by its value
+test_like_wanted.wax: a type declared like another stands for it
+test_like_wanted.wax: image like photo
+test_like_wanted.wax: like changes no value: a thumb kept as a photo is read by its uses
+test_like_wanted.wax: thumb like photo
+test_list_join_wanted.wax: a written list of a function joins a list of functions
+test_list_join_wanted.wax: joined = steps + [square]
+test_lsp_wanted.wax: a file that does not compile has a diagnostic
+test_lsp_wanted.wax: found = to_json(answer(at_call))
+test_lsp_wanted.wax: go to definition finds where a name is defined
+test_lsp_wanted.wax: hover shows the definition's line
+test_maps_wanted.wax: a single entry in braces is a pair
+test_maps_wanted.wax: set "a" of: held to: 1
+test_maps_wanted.wax: set … of: … to: writes an entry
+test_markup_wanted.wax: a handler writes a signal and the page shows it
+test_markup_wanted.wax: a list a block ends in is its content in order
+test_markup_wanted.wax: a loop in a block makes an element each round
+test_markup_wanted.wax: a tag's block is its content
+test_markup_wanted.wax: a text is escaped
+test_markup_wanted.wax: attributes are named arguments
+test_markup_wanted.wax: page = html(title: "Counter") {
+test_markup_wanted.wax: press(page, "+1")
+test_markup_wanted.wax: tags nest by their blocks
+test_node_wanted.wax: a built list equals the written one: bracketed
+test_node_wanted.wax: a built list equals the written one: separated
+test_node_wanted.wax: a quoted pair's parts: key, value, operator and name
+test_pair_wanted.wax: a group of pairs in round brackets is a named tuple
+test_pair_wanted.wax: named = (a:1 b:2 c:3)
+test_pipe_wanted.wax: (f|g)(x) is g(f(x))
+test_pipe_wanted.wax: piping into the library words: 2|square|root is root(square(2))
+test_primitive_wanted.wax: @primitive sq(x: i32) as i32 := x * x
+test_primitive_wanted.wax: a function marked @primitive is called like any other
+test_proof_wanted.wax: a by in a let proves the statement its name is declared
+test_proof_wanted.wax: a by names a law the program does not define
+test_proof_wanted.wax: a call's proof may name a letter its arguments' types give
+test_proof_wanted.wax: a chain of steps proves its statement, each step by its own law
+test_proof_wanted.wax: a law's proof is a function giving a proof for each value
+test_proof_wanted.wax: a proved law is used by calling it
+test_proof_wanted.wax: a recursor called through its type is that type's, with another enum's in scope
+test_proof_wanted.wax: an i64 law proved through i64_add_wraps without a `by`
+test_proof_wanted.wax: at_index(xs: vector(int, n), i: int, inside: i < n = by auto): int := xs#i
+test_proof_wanted.wax: axioms of a law proved without any
+test_proof_wanted.wax: law double_even(n: nat): Even(double(n)) :=
+test_proof_wanted.wax: law swap(a: int, b: int): a + b + 0 == b + a := by add_zero, add_commutes
+test_proof_wanted.wax: law swap_held(a: int, b: int): a + b + 0 == b + a := {
+test_proof_wanted.wax: law swapped(a: Prop, b: Prop, h: And(a, b)): And(b, a) := by and_swap
+test_proof_wanted.wax: second_of_three(): int := at_index([5, 6, 7], 2)
+test_proposition_page.wax: a implies b between propositions is proved by a function from a's proofs to b's
+test_proposition_wanted.wax: True has its proof
+test_proposition_wanted.wax: a statement over every n is a proposition
+test_random_wanted.wax: random bool is a bool
+test_reference_wanted.wax: a node refers back to an enclosing node by name with $
+test_reference_wanted.wax: x = a{
+test_return_wanted.wax: a phrase head names its result type after as
+test_return_wanted.wax: a union result type with or, in a := definition
+test_return_wanted.wax: a union result type with or, in a def
+test_return_wanted.wax: def either(x) as int or text { if x > 0 { return x }; "neg" }
+test_return_wanted.wax: either_short(x) as int or text := if x > 0 then x else "neg"
+test_return_wanted.wax: to calculate number a, number b as real:
+test_signature_wanted.wax: a phrase head with types and a result type
+test_signature_wanted.wax: to join number a to number b as number: a+b
+test_string_wanted.wax: 3 times a text repeats it
+test_string_wanted.wax: names.upper is upper names
+test_string_wanted.wax: upper knows all of Unicode
+test_subtype_lists_wanted.wax: a filtered list of a subtype is a list of ints where one is wanted
+test_subtype_lists_wanted.wax: a filtered list of a subtype written as a list of ints is a copy
+test_subtype_lists_wanted.wax: a list of a subclass is shared where a list of its parent is only read
+test_subtype_lists_wanted.wax: an any's value as an optional subtype is the value
+test_subtype_lists_wanted.wax: an int added to a list of a subtype is checked and added
+test_subtype_lists_wanted.wax: positives.add(k)
+test_subtype_lists_wanted.wax: rename_all(cats as list<Animal>)
+test_truthiness_wanted.wax: absent: int? = ø
+test_truthiness_wanted.wax: and gives its first operand when it is falsy
+test_unicode_wanted.wax: a backslash name enters its symbol
+test_universe_wanted.wax: the type of a proposition is Prop
+test_unsigned_wanted.wax: long long is C's int64
+test_unsigned_wanted.wax: unsigned int is C's uint32
+test_unsigned_wanted.wax: x: unsigned int = 3
+test_unsigned_wanted.wax: y: long long = 3
+test_use_wanted.wax: a missing part of a version is 0
+test_use_wanted.wax: versions compare part by part
+test_variable_wanted.wax: a method's ! changes the receiver in place
+test_variable_wanted.wax: def f(n, i=2) = n + i
+test_variable_wanted.wax: def takes a default parameter
+test_variable_wanted.wax: y:2
+test_variable_wanted.wax: y:2 at main level binds y
+test_world_wanted.wax: an edit is a map with a title
+wax/test_check_wanted.wax: wax check app.wax out.wasm writes the program without the checks the provers proved
+wax/test_cli_wanted.wax: an error in the debug build mode names its file and line
+wax/test_effects.wax: a function whose effects are asked early is still computed by a law
+wax/test_kernel_pitfalls_wanted.wax: a host operation does not unfold in a proof
+wax/test_kernel_pitfalls_wanted.wax: a proof is not taken out of an any
+wax/test_kernel_pitfalls_wanted.wax: a two-case type in any sort gives no data
+wax/test_kernel_pitfalls_wanted.wax: a type depends on no reading of the world
+wax/test_kernel_pitfalls_wanted.wax: the witness of an exists is not projected
+[Linux] wax/test_kernel_pitfalls_wanted.wax: a term too large to compute gives up, and is no proof
+wax/test_modules_wanted.wax: a pattern's rest part is matched by a list pattern
+wax/test_proof_refusals_wanted.wax: a theorem proved by a chain of steps is Proved
+wax/test_proof_refusals_wanted.wax: wax verify: a by in a recursive proof's arm is answered
+wax/test_quotient_refusals_wanted.wax: wax verify: a word's sum is the exact sum up to multiples of 2^64
+[Darwin] wax/test_samples.sh: every headless sample compiles
+wax/test_theory.wax: a definition's levels are found where it is used
+wax/test_theory.wax: a proof is never taken apart into data
+wax/test_theory.wax: an enum's case is declared under its type's name
+wax/test_theory.wax: enums that name each other are one block
+wax/test_theory.wax: one definition at two levels: a type
+wax/test_theory.wax: one definition at two levels: a value
+wax/test_theory.wax: the axioms a law rests on
+wax/test_theory.wax: two proofs of one proposition are equal
+wax/test_theory.wax: yes is not no
+wax/test_theory_arithmetic.wax: a bound no hypothesis gives is not Proved
+wax/test_theory_arithmetic.wax: a list whose type says it holds an item has a position in range
+wax/test_theory_arithmetic.wax: an index in its range keeps its predecessor in range, Proved
+wax/test_theory_connectives.wax: a choice by a comparison is a choice of data
+wax/test_theory_connectives.wax: a goal stated with not is proved by a law concluding False
+wax/test_theory_connectives.wax: an overload taking the value's own type wins over one reached through a conversion
+wax/test_theory_connectives.wax: and joins two propositions nothing decides
+wax/test_theory_connectives.wax: both of two propositions hold, a proof of each
+wax/test_theory_connectives.wax: not of a bool is a bool
+wax/test_theory_connectives.wax: not of a proposition is a proposition
+wax/test_theory_connectives.wax: one of two propositions holds, a proof of it
+wax/test_theory_connectives.wax: or joins two propositions nothing decides
+wax/test_theory_connectives.wax: the page's square law, its x a whole number, is Proved
+wax/test_theory_connectives_wanted.wax: fact(n) > 0 is Proved with its helper law first, both Proved
+wax/test_theory_effects.wax: a computation reading a let's name runs inside the let
+wax/test_theory_effects.wax: a law of a computation is never proved
+wax/test_theory_effects.wax: a law of a definition that gives nothing is never proved
+wax/test_theory_effects.wax: a law of a function into a computation type named by a definition is never proved
+wax/test_theory_effects.wax: a loop's round runs the computation in it
+wax/test_theory_effects.wax: a type with effects is a type
+wax/test_theory_effects.wax: a word that is no effect is refused
+wax/test_theory_effects.wax: an effect bound on a value that is no function is misplaced
+wax/test_theory_effects.wax: an effect's word in any case is that effect, with a note
+wax/test_theory_effects.wax: several effects are written with commas
+wax/test_theory_induction.wax: a law over a number is proved by induction, its step by an earlier law and the hypothesis
+wax/test_theory_induction.wax: fact(n) > 0 alone stays Tested
+wax/test_theory_induction.wax: fact(n) > 0 is proved along fact's own recursion with its helper law, left unproven here
+wax/test_theory_logic.wax: And.intro takes both proofs
+wax/test_theory_logic.wax: an exists is proved by its witness and a proof for it
+wax/test_theory_logic.wax: Equal at a level
+wax/test_theory_logic.wax: Exists.intro is another name of Exists.witness
+wax/test_theory_logic.wax: not is a function to a proposition
+wax/test_theory_logic.wax: Not is a function to False
+wax/test_theory_logic.wax: a law's statement is its type
+wax/test_theory_logic.wax: a recursor's computing is refl's to prove: a wrong value is refused
+wax/test_theory_logic.wax: the axiom is the only door to an unproved statement
+wax/test_theory_measures.wax: a recursion choosing by an operator's comparison toward its bound computes
+wax/test_theory_measures.wax: a recursion moving a number down by one toward its guarded bound computes
+wax/test_theory_measures.wax: a recursion moving a number down by two toward its guarded bound computes
+wax/test_theory_measures.wax: an arm of a recursion's match reads the parameter as the value it took apart
+wax/test_theory_nested.wax: a block nested under a container whose index lies in the block is refused
+wax/test_theory_nested.wax: a nested type takes its parameters first
+wax/test_theory_nested.wax: a tree holding a list of trees has a recursor with a motive for the list
+wax/test_theory_nested.wax: the recursor computes through the children: a node with one leaf counts two
+wax/test_theory_overloads.wax: a call giving every binder, the found ones too, leaves a function result alone
+wax/test_theory_overloads.wax: a chain of twelve overloaded operators is read as the one type they keep
+wax/test_theory_overloads.wax: a conversion's second declaration is chosen by the type wanted
+wax/test_theory_overloads.wax: a prelude function finds the type of the list it is given
+wax/test_theory_overloads.wax: a prelude function given every binder finds none
+wax/test_theory_overloads.wax: an operator declared for two types is chosen by the values given: a list
+wax/test_theory_overloads.wax: an operator declared for two types is chosen by the values given: nat
+wax/test_theory_overloads.wax: an operator's second declaration is chosen by the values given: int
+wax/test_theory_prelude_checked.wax: a bottom of zero is refused
+wax/test_theory_prelude_checked.wax: a rational, a set and a map are data
+wax/test_theory_prelude_checked.wax: a text of one code point is a char
+wax/test_theory_prelude_checked.wax: a text of two code points is no char: refused
+wax/test_theory_prelude_checked.wax: half is not two thirds: refused
+wax/test_theory_prelude_checked_wanted.wax: a set equal to itself in another order
+wax/test_theory_prelude_checked_wanted.wax: half is two quarters: 1/2 == 2/4
+wax/test_theory_quotients_wanted.wax: induct proves a property of every value from the made ones
+wax/test_theory_quotients_wanted.wax: lift on a made value computes: refl proves it
+wax/test_theory_recursors_wanted.wax: Even and Odd name each other: one block, each recursor taking both motives
+wax/test_theory_recursors_wanted.wax: False, And, Or and Exists are accepted with their recursors
+wax/test_theory_recursors_wanted.wax: a proof of Equal computes by K
+wax/test_theory_recursors_wanted.wax: a recursor on a case computes: two and two make four by refl
+wax/test_theory_recursors_wanted.wax: list's recursor takes the parameter first
+wax/test_theory_recursors_wanted.wax: nat is accepted with its recursor
+wax/test_theory_recursors_wanted.wax: vector is accepted: its recursor takes the index before the value
+wax/test_theory_statements.wax: a block's names are lets
+wax/test_theory_statements.wax: a break outside a loop leaves nothing
+wax/test_theory_statements.wax: a name both parts give is seen after the choice
+wax/test_theory_statements.wax: a name written with its type holds a value of it
+wax/test_theory_statements.wax: a part of a value is never given a value as if it were a name
+wax/test_theory_statements.wax: a range walk is a function of its bound
+wax/test_theory_untyped.wax: a whole number is an integer where one is wanted
+wax/test_theory_untyped.wax: an untyped function called with two kinds is one version per kind
+wax/test_theory_untyped.wax: an untyped function's type is found from its call
+wax/test_theory_verify_wanted.wax: a parameter of a family over a computed index reads its index with the program's functions
+wax/test_theory_verify_wanted.wax: an implication in unicode proves a bound widened by one, as the named hypothesis does
+wax/test_theory_verify_wanted.wax: by runs the laws it names as steps, one after the other
+wax/test_usage.sh: apply of style.wax flattens a one-statement if block, the comment kept
+wax/test_warning_wanted.wax: --no-hints shows warnings from weak up
+wax/test_words_wanted.wax: test_words_wanted.wax compiled and ran
+test_data_wanted.wax: a word in data is a symbol: data [red green blue]
+[Linux] wax/test_c.wax: a C struct given by value
+wax/test_proof_refusals_wanted.wax: wax verify: a law with its proof is Proved
+test_mutability_wanted.wax: a call ending in ! changes its value in place: x.upper! is x = x.upper()
+test_template.wax: test_template.wax compiled and ran
+test_world.wax: test_world.wax compiled and ran
+wax/test_cli_wanted.wax: wax --sandbox refuses a process
+wax/test_guardrails.wax: copied-growth
+wax/test_guardrails.wax: in-tree
+wax/test_guardrails.wax: long-file
+wax/test_guardrails.wax: one-fit
+wax/test_guardrails.wax: one-owner
+wax/test_guardrails.wax: repeated-code
+wax/test_guardrails.wax: same-shape
+wax/test_modules.wax: a compiled module and the program using it share the values of a file both use
+wax/test_optimize_wanted.wax: optimize says each use nothing reaches
+wax/test_optimize_wanted.wax: optimize writes the program without it
+wax/test_overloading_wanted.wax: a call two functions fit equally is refused as ambiguous, naming both
+wax/test_overloading_wanted.wax: a program's own case none, a word for ø, is refused, naming none
+wax/test_overloading_wanted.wax: a program's own True := 0 replacing the language's word is refused, naming True
+wax/test_overloading_wanted.wax: a program's own refl() replacing the language's word is refused, naming refl
+wax/test_proof_refusals_wanted.wax: a match that misses a case proves nothing
+wax/test_proof_refusals_wanted.wax: a tested law proves nothing
+wax/test_proof_refusals_wanted.wax: an axiom is reported
+wax/test_proposition_refusals_wanted.wax: False has no proof
+wax/test_proposition_refusals_wanted.wax: a proof decides no data
+wax/test_proposition_refusals_wanted.wax: a while on a proposition nobody can decide is refused too
+wax/test_proposition_refusals_wanted.wax: an if on a proposition nobody can decide is refused
+wax/test_proposition_refusals_wanted.wax: excluded middle needs no use
+wax/test_proposition_refusals_wanted.wax: use constructive refuses a proof resting on excluded middle
+wax/test_quotient_refusals_wanted.wax: a function that tells joined values apart is refused
+wax/test_quotient_refusals_wanted.wax: lift of a made value is the function applied
+wax/test_quotient_refusals_wanted.wax: values the relation joins give equal quotient values, resting on quotient_sound
+wax/test_theory_connectives_wanted.wax: a proposition a function gives is read as its call inside a type
+wax/test_theory_effects_wanted.wax: the other branch runs no computation: it is the computation of its value alone
+wax/test_theory_prelude_checked_wanted.wax: the largest i64 plus one is the smallest
+wax/test_theory_statements_wanted.wax: a part of a value written with a type is never given a value as if it were a name
+wax/test_warning_wanted.wax: --warnings=severe shows only severe warnings
+wax/test_proof_refusals_wanted.wax: a proof apart from its law proves it
+wax/test_proof_refusals_wanted.wax: a proof in a module the program uses proves its law
+wax/test_proof_refusals_wanted.wax: a law whose proof module is left out is Tested
+wax/test_proof_refusals_wanted.wax: wax verify: a law over nat is proved by induction
+wax/test_theory_verify_wanted.wax: a case's field may name the fields before it
+wax/test_traits.wax: a type a generic word's trial cannot type does not do the trait, and the trial leaves no hint
+wax/test_effects.wax: a function changing a list it made itself stays pure
+test_effects_wanted.wax: ! Pure stands in the signature after the result type
+test_effects_wanted.wax: doubled_purely(x): int ! Pure := x * 2
+wax/test_raise.wax: a raise names its line and column
+wax/test_records.wax: fields run together are refused, the fix separating them
+test_for_wanted.wax: Ruby's for … end works too
+test_for_wanted.wax: a loop variable named like a type takes every item
+test_for_wanted.wax: for friend in [foe("Ann"), friend("Bob")]: everyone += 1
+test_for_wanted.wax: for x in 0..3; rubyish += x; end
+test_for_wanted.wax: for x in [1, 2] { named += it }
+test_for_wanted.wax: in for x in xs the variable is also it
+test_graphics_wanted.wax: a field drawn on the graphics card is read back on the CPU
+test_draw_wanted.wax: writing canvas.width and canvas.height makes a canvas of that many pixels
+test_indexing_wanted.wax: a declared index holds the value counted its way
+test_indexing_wanted.wax: a position meeting brackets is converted to an index
+[Darwin] test_indexing_wanted.wax: a range of positions takes a slice
+test_indexing_wanted.wax: a wanted index makes find count from 0
+test_indexing_wanted.wax: a wanted position makes find count from 1
+test_indexing_wanted.wax: arithmetic keeps a position a position
+test_indexing_wanted.wax: index i = find "b" in: "abc"
+test_indexing_wanted.wax: position p = find "b" in: "abc"
+[Darwin] test_indexing_wanted.wax: … is a range too
+wax/test_indexing_wanted.wax: an untyped find is an ambiguity error naming both readings
+wax/test_operators_wanted.wax: format brackets the reading taken inside a call's brackets once
+test_broadcasting_wanted.wax: an operator with no meaning of its own for lists broadcasts
+test_R_wanted.wax: c gathers its arguments into a list
+test_earthquakes_wanted.wax: a day's quakes are listed with their place
+test_earthquakes_wanted.wax: the first quake of the feed has a magnitude
+test_python_wanted.wax: a Python list comes back as a list
+[Linux] test_polymarket.wax: test_polymarket.wax compiled and ran
+[Linux] test_wikipedia.wax: test_wikipedia.wax compiled and ran
+[Linux] wax/test_c.wax: test_c.wax ran to its end
+test_proposition_page.wax: test_proposition_page.wax compiled and ran
+wax/test_subtype_laws.sh: the proved call carries no test
+test_proof_wanted.wax: a for over a type without a name binds it
+test_proof_wanted.wax: a law calling a function of a case's shape with a value of that case is proved by refl
+test_proof_wanted.wax: a law over a class of finite fields is proved without a written proof
+test_proof_wanted.wax: a law over a finite type whose proof is refl is proved by running it
+test_proof_wanted.wax: a statement over a finite type runs
+test_proof_wanted.wax: class Pair5 { a: Z5; b: Z5 }
+test_proof_wanted.wax: law circle_area: area(Circle(2)) == 4 := refl
+test_proof_wanted.wax: law one_neutral: ∀ Z5: it * 1 == it := refl
+test_proof_wanted.wax: law swapped_sum: ∀ Pair5: it.a + it.b == it.b + it.a
+test_proof_wanted.wax: law zero_added: ∀ nat: it + 0 == it
+test_equality_wanted.wax: is a asks the type only
+test_iteration_wanted.wax: all are puts the item left of an operator
+wax/test_operators_wanted.wax: a parameter of kind type takes a type, as one of Type does
+wax/test_operators_wanted.wax: a type named after a universe is that universe
+wax/test_theory_logic.wax: Exists eliminates into Prop only: its witness stays inside proofs
+wax/test_warning_wanted.wax: a getter whose body has effects gets a got-it warning at its definition (wiki/charged.md)
+wax/test_theory_excluded_middle_wanted.wax: a law resting on excluded middle is Proved
+wax/test_theory_excluded_middle_wanted.wax: excluded middle written a or not a is an axiom
+[Linux] wax/test_playground.sh: the page loads
+wax/test_theory_effects_wanted.wax: a loop that returns early computes without acting, so a law reads its function's value
+wax/test_effects.wax: ! Pure on an untyped function nothing calls is checked at each type its body takes
+wax/test_theory_verify.wax: a broken law shows its counterexample
+wax/test_theory_verify.wax: a dividend is its Euclidean quotient times the divisor plus its remainder
+wax/test_theory_verify.wax: a dividend is its truncated quotient times the divisor plus its remainder
+wax/test_theory_verify.wax: a law is proved by rewriting both sides with earlier laws that shrink them
+wax/test_theory_verify.wax: a law nobody proved, every tried value holding it, is Tested
+wax/test_theory_verify.wax: a law rebuilding a class that extends a number is not proved
+wax/test_theory_verify.wax: a law the provers proved proves the laws after it
+wax/test_theory_verify.wax: a law whose two sides compute to the same is Proved without a proof
+wax/test_theory_verify.wax: a law with its proof is Proved
+wax/test_theory_verify.wax: a proof that uses an axiom is Proved and names what it rests on
+wax/test_theory_verify.wax: a proposition implies itself by the function giving its proof
+wax/test_theory_verify.wax: a refused function is said once a run
+wax/test_theory_verify.wax: a theorem is proved by the law its `by` names
+wax/test_theory_verify.wax: a theorem is proved by the laws `by` names in parentheses
+wax/test_theory_verify.wax: a theorem is proved by the laws its `by` names, one after the other
+wax/test_theory_verify.wax: an alias of unproven leaves a proof open: Unproven
+wax/test_theory_verify.wax: assume a: p, then assume the opposite, proves p implies not not p
+wax/test_theory_verify.wax: axioms of lists the unproven law a law rests on
+wax/test_theory_verify.wax: each law resting on a refused function names it
+wax/test_theory_verify.wax: laws `by` names that rewrite without end are refused
+wax/test_theory_verify.wax: the Euclidean remainder is below the divisor's distance from zero
+wax/test_theory_verify.wax: the Euclidean remainder is never negative
+wax/test_theory_verify.wax: a bool implies itself by the function giving its proof
+wax/test_theory_verify.wax: a law of a function calling a function value it is given is run, never proved from the list as it was given
+wax/test_theory_verify.wax: a law of a function whose callee grows its list is run, never proved from the list as it was given
+wax/test_theory_verify.wax: a proof matches an Equal proof by refl: the equation turned
+wax/test_theory_verify.wax: a proof matches an Equal proof by refl: two equations chained
+wax/test_theory_elaborate.wax: `other` stands for the cases left out
+wax/test_theory_elaborate.wax: a call no declaration fits names why each does not, a refusal inside an argument included
+wax/test_theory_elaborate.wax: a call no declaration of its operator fits is refused
+wax/test_theory_elaborate.wax: a call on a union of a bool takes the bool's declaration
+wax/test_theory_elaborate.wax: a call on a union of a number takes the number's declaration
+wax/test_theory_elaborate.wax: a call on a union of three parts takes nothing's declaration
+wax/test_theory_elaborate.wax: a call on two unions takes the declaration of both values
+wax/test_theory_elaborate.wax: a call that nothing tells the letter of says which
+wax/test_theory_elaborate.wax: a case has one arm
+wax/test_theory_elaborate.wax: a choice by a bool computes
+wax/test_theory_elaborate.wax: a choice by a proposition matches its decision
+wax/test_theory_elaborate.wax: a choice by a proposition nothing decides is refused
+wax/test_theory_elaborate.wax: a class is an enum of one case
+wax/test_theory_elaborate.wax: a count is a number
+wax/test_theory_elaborate.wax: a decision is built from the decisions of its parts
+wax/test_theory_elaborate.wax: a function's binder takes its type from the one wanted
+wax/test_theory_elaborate.wax: a hole nothing answers cannot be found
+wax/test_theory_elaborate.wax: a host's operation giving a type that may be a proposition proves nothing
+wax/test_theory_elaborate.wax: a letter given nothing to find it from cannot be found
+wax/test_theory_elaborate.wax: a list's item at a place nothing proves in range is refused
+wax/test_theory_elaborate.wax: a match has one arm for the cases left out
+wax/test_theory_elaborate.wax: a match takes apart one of two enums that name each other
+wax/test_theory_elaborate.wax: a match's patterns are cases
+wax/test_theory_elaborate.wax: a parameter that stays meets a result that is a function
+wax/test_theory_elaborate.wax: a pattern inside a pattern computes
+wax/test_theory_elaborate.wax: a pattern inside a pattern falls to the next arm
+wax/test_theory_elaborate.wax: a pattern names each field once
+wax/test_theory_elaborate.wax: a proof by cases on its subject
+wax/test_theory_elaborate.wax: a proof by cases two patterns deep
+wax/test_theory_elaborate.wax: a proof by induction
+wax/test_theory_elaborate.wax: a proof by induction with the products bound
+wax/test_theory_elaborate.wax: a proposition two declarations decide is refused naming both
+wax/test_theory_elaborate.wax: a proposition's letter is found
+wax/test_theory_elaborate.wax: a recursor called takes its motive from the type wanted
+wax/test_theory_elaborate.wax: a recursor takes apart its own type
+wax/test_theory_elaborate.wax: a refusal shows a list type as a program writes it, Stack<nat>
+wax/test_theory_elaborate.wax: a text's letter is read by its place
+wax/test_theory_elaborate.wax: a trait's operation at a letter's type is the definition's to be given
+wax/test_theory_elaborate.wax: a type without the trait's operation is refused naming the trait
+wax/test_theory_elaborate.wax: a type's own definitions are its instance, and sort computes with them
+wax/test_theory_elaborate.wax: a union holds each type once
+wax/test_theory_elaborate.wax: a union of one type is that type
+wax/test_theory_elaborate.wax: a value of no part of an optional is refused
+wax/test_theory_elaborate.wax: an enum's parameter is found from its cases
+wax/test_theory_elaborate.wax: an item of a list is read by its place, the place proved in range from the list's type
+wax/test_theory_elaborate.wax: an operation two traits have is refused naming both
+wax/test_theory_elaborate.wax: an operation two traits have is the declaration of its name that fits
+wax/test_theory_elaborate.wax: an optional type as a call's last argument
+wax/test_theory_elaborate.wax: any holds a list of anys
+wax/test_theory_elaborate.wax: any holds a number
+wax/test_theory_elaborate.wax: any holds a text
+wax/test_theory_elaborate.wax: any holds nothing
+wax/test_theory_elaborate.wax: letters whose types depend on each other are found
+wax/test_theory_elaborate.wax: only the language every program gets names the host's operations: a program's would be believed unproved
+wax/test_theory_elaborate.wax: two modules that each declare the same name are both accepted
+wax/test_theory_elaborate.wax: two types joined by or are their union, one of the two written either way round
+wax/test_theory_elaborate.wax: ø where an optional value is wanted is the value missing
+wax/test_theory_subtypes.wax: a condition written with operators
+wax/test_theory_subtypes.wax: a definition whose condition names it is a type
+wax/test_theory_subtypes.wax: a name a function's body sets is no constant, a set inside a branch too
+wax/test_theory_subtypes.wax: a text of two characters is no char
+wax/test_theory_subtypes.wax: an overload whose condition computes to no does not fit
+wax/test_theory_subtypes_wanted.wax: a function giving different results for different arguments is an injection
+wax/test_theory_subtypes_wanted.wax: a function over a subtype whose condition the kernel only assumes computes
+wax/test_theory_subtypes_wanted.wax: a function reaching every value is a surjection
+wax/test_theory_subtypes_wanted.wax: a function that is not injective is refused, naming injective
+wax/test_theory_subtypes_wanted.wax: a function that undoes itself is a bijection
+wax/test_theory_subtypes_wanted.wax: a recursive function over a subtype computes
+wax/test_theory_subtypes_wanted.wax: an append of two vectors is no vector of another length
+wax/test_theory_subtypes_wanted.wax: an equivalence holds a function and the function back
+wax/test_theory_subtypes_wanted.wax: an overload chosen by a condition computes
+wax/test_theory_subtypes.wax: a position from a count taken before the list shrank is still checked when the program runs
+wax/test_theory_subtypes.wax: a position of a list is a number that indexes it
+wax/test_theory_subtypes_wanted.wax: a parameter's condition proves the value made of it
+wax/test_theory_subtypes_wanted.wax: two vectors of one length
+wax/test_effects_refusals_wanted.wax: a block parameter's condition reads the list before it
+wax/test_effects_refusals_wanted.wax: a function names the events it emits
+wax/test_effects_refusals_wanted.wax: a function of a C library brought in with use is FFI
+wax/test_effects_refusals_wanted.wax: a function value it is given is called with effects nothing knows: no Pure is claimed past it
+wax/test_effects_refusals_wanted.wax: a limit that names the event allows its emit
+wax/test_effects_refusals_wanted.wax: a list written in a function is Allocation
+wax/test_effects_refusals_wanted.wax: a recursion on a number divided by 2 under a guard ends
+wax/test_effects_refusals_wanted.wax: a while stepping a machine word may wrap and run on: Div
+wax/test_effects_refusals_wanted.wax: an emit nobody handles does nothing and warns
+wax/test_effects_refusals_wanted.wax: an emit used as a value without a handler is refused
+wax/test_effects_refusals_wanted.wax: exec runs a process: IO
+wax/test_effects_refusals_wanted.wax: gcd falls in the measure @decreasing names, so it ends
+wax/test_effects_refusals_wanted.wax: running code given at run time is Eval
+wax/test_effects_refusals_wanted.wax: starting and awaiting a task is Async
+wax/test_effects_refusals_wanted.wax: the math library is Pure
+wax/test_multi_value_wanted.wax: names taking a call's values apart are as many as it gives, or the build refuses
+test_functions_wanted.wax: To square_english a number: return it times it
+test_functions_wanted.wax: a definition written with = after a head
+test_functions_wanted.wax: a method call needs no parentheses
+test_functions_wanted.wax: after to a definition head needs no parentheses
+test_functions_wanted.wax: an English To definition, as to defines
+test_functions_wanted.wax: grown.add 4
+test_functions_wanted.wax: square_assigned(n)=n*n
+test_lists_wanted.wax: Python's fromkeys gives each key one value
+test_lists_wanted.wax: a semicolon parts the rows of a matrix
+test_meta_wanted.wax: a glued @ reads a meta key
+test_meta_wanted.wax: a meta key is never a field: # does not count it
+test_meta_wanted.wax: a meta key is never a field: == ignores it
+test_meta_wanted.wax: a meta key is written as a field is
+test_meta_wanted.wax: a meta key read by its name
+test_meta_wanted.wax: a meta key written in front of a value
+test_meta_wanted.wax: a meta key written inside the literal
+test_meta_wanted.wax: p = point{x:1 y:2 @source:"gps"}
+test_meta_wanted.wax: p.@source = "manual"
+test_meta_wanted.wax: p.source falls back to the meta key @source
+test_meta_wanted.wax: under use comments a binding carries its comment
+test_meta_wanted.wax: use comments
+test_optional_wanted.wax: a plain result type that can answer ø is read as optional, with a warning
+test_optional_wanted.wax: def half(x: int) as int { if x < 0 { return ø }; x / 2 }
+test_quotient_wanted.wax: a bool relation's quotient is the one its joined proposition makes
+test_quotient_wanted.wax: a set is a list up to order and repeats
+test_quotient_wanted.wax: functions equal for every argument are equal
+test_quotient_wanted.wax: law joined_values(a: fraction, b: fraction, h: same_value(a, b)): (quotient.of(a) as rational) == quotient.of(b) := quot
+test_quotient_wanted.wax: law lift_of(a: fraction): quotient.of(a).lift(f => sign(f.top * f.bottom)) == sign(a.top * a.bottom) := refl
+test_quotient_wanted.wax: law same: add_one == one_more := function_extensionality(n => add_commutes(n, 1))
+test_quotient_wanted.wax: made_set: set<int> = quotient.of([2, 1, 2])
+test_quotient_wanted.wax: quotient.of finds each relation from the type wanted
+test_strict_wanted.wax: under use strict a warning is an error
+test_strict_wanted.wax: use strict
+test_subtype_wanted.wax: < with a condition makes a new type of the values that meet it
+test_subtype_wanted.wax: the type of i names the argument before it
+test_try_wanted.wax: guarded_sign(n: int): int := {
+test_try_wanted.wax: try … else gives a missing value's fallback to the name
+test_type_wanted.wax: Kotlin's Int is int
+test_type_wanted.wax: a nested function's value is its own in each instance
+test_type_wanted.wax: a parameter named like a type is of that type
+test_type_wanted.wax: a result type computed from the arguments' types
+test_type_wanted.wax: a type computes: vector(int, 2 + 1) is vector(int, 3)
+test_type_wanted.wax: boxed(x) := {
+test_type_wanted.wax: enum Expression { number(n: int), block(body: list<Statement>) }
+test_type_wanted.wax: enum Statement { show(e: Expression), assign(name: text, e: Expression) }
+test_type_wanted.wax: fibonacci number := if number < 2 then number else fibonacci(number - 1) + fibonacci(number - 2)
+test_type_wanted.wax: two enums name each other
+test_type_wanted.wax: type of a value
+test_type_wanted.wax: type reports a list's inferred element type
+test_unit_wanted.wax: a glued unit wins over a variable
+wax/test_subtype_wanted.wax: a list<int> given where a list<nat> is wanted is refused, naming as list<nat>
+wax/test_theory_elaborate_wanted.wax: a case that nothing tells the letter of says which, over the language's nat
+wax/test_theory_elaborate_wanted.wax: a family over a program's function of a nat is read, Even(z(n))
+test_variants.wax: a Node equals the case it names
+test_quotient_wanted.wax: type rational = quotient(fraction, same_value)
+test_subtype_wanted.wax: a subtype may give its own text
+test_subtype_wanted.wax: type Port < int where 0 <= it and it < 65536
+wax/test_subtype_wanted.wax: a failed run-time check names the condition
+wax/test_subtype_wanted.wax: a list<int> given where a list of a subtype is wanted, with no as, is refused with a fix-it naming as
+wax/test_subtype_wanted.wax: a literal that does not fit its declared word is refused while compiling (wiki/number.md)
+wax/test_subtype_wanted.wax: a parameter's type reads an earlier parameter: an index of the list given
+wax/test_subtype_wanted.wax: a type holds a sized list of itself
+wax/test_theory_elaborate_wanted.wax: a law computes a comparison of a list's item
+wax/test_theory_elaborate_wanted.wax: a law computes a list's item at a position
+wax/test_type_wanted.wax: a list is no int or text
+wax/test_type_wanted.wax: a loop that gives a name another type: each round reads what the round before gave it
+wax/test_type_wanted.wax: a unit mismatch is found when compiling
+wax/test_type_wanted.wax: in debug mode wax check lists the obligations left to the run
+wax/test_type_wanted.wax: two vectors of different lengths
+test_block_wanted.wax: code before an expression keeps it as a block
+test_hex_wanted.wax: a hex value equals its number
+wax/test_trait_wanted.wax: a parameter asks for a list of values that conform to a trait
+test_storage_wanted.wax: a stored table gives its rows back as instances
+test_storage_wanted.wax: stored_save("users", [User("Ada", 36), User("Bo", 20)])
+test_dynamic_wanted.wax: texts held as any sort
+test_number_wanted.wax: 0.1f + 0.2 ≈ 0.30000000000000004
+test_number_wanted.wax: 0.3̅ * 3
+test_number_wanted.wax: 3½
+test_number_wanted.wax: a unary minus binds weaker than ^: -2^2
+test_number_wanted.wax: 10%
+test_number_wanted.wax: 3 .* 3
+test_number_wanted.wax: 50 % of 200
+test_number_wanted.wax: a division of two int parameters stays exact: halved(1, 3) + halved(1, 3)
+test_number_wanted.wax: denominator(-1/3)
+test_number_wanted.wax: divisions of integers are exact
+test_number_wanted.wax: i32 wraps as the machine does
+test_number_wanted.wax: numerator(6/8)
+test_number_wanted.wax: text((1/3) as decimal)
+test_number_wanted.wax: text(real_x / 3)
+test_number_wanted.wax: x7
+test_number_wanted.wax: x7 /= 2
+test_conversion_wanted.wax: as! forces a value by the wanted type's lossy rule: an int wraps into a byte
+test_conversion_wanted.wax: as! wraps 2^63 into an i64
+test_conversion_wanted.wax: as! wraps an int into an i32: 2^31
+test_conversion_wanted.wax: as! wraps an int into an i32: 2^40
+test_channels_wanted.wax: channel "chat" is the machine-wide channel of that name, listening from its assignment on
+test_channels_wanted.wax: chat = channel "chat"
+test_channels_wanted.wax: chat.send("hi")
+test_keyword_wanted.wax: 3 is an int
+test_keyword_wanted.wax: Q.methods
+test_keyword_wanted.wax: add 3 to xs
+test_keyword_wanted.wax: added(all [1, 2], 10)
+test_keyword_wanted.wax: count ring.listeners
+test_keyword_wanted.wax: dx
+test_keyword_wanted.wax: expect 30 10+20
+test_keyword_wanted.wax: interpret held_code
+test_keyword_wanted.wax: match mx { 1: 'one' _: 'many' }
+test_keyword_wanted.wax: on ring {1}
+test_keyword_wanted.wax: on ring {2}
+test_keyword_wanted.wax: result
+test_keyword_wanted.wax: switch sx { 1: 'one' 2: 'two' default: 'many' }
+test_keyword_wanted.wax: while dx < 2 do dx += 1 end
+test_keyword_wanted.wax: xs
+test_matching_wanted.wax: a phrase head of a type name matches an enum's cases
+test_matching_wanted.wax: a phrase head's type words name its parameters: assign a photo to a contact
+test_matching_wanted.wax: assign "me.png" to ann
+test_matching_wanted.wax: cents = get value of Dime in cents
+test_matching_wanted.wax: in each part of a head the last word names the parameter, the words before it its type
+test_matching_wanted.wax: to assign a photo to a contact: contact.image = photo
+test_matching_wanted.wax: to get value of coin in cents:
+test_matching_wanted.wax: to plus number a to number b: a+b
+test_operator_wanted.wax: a binder a∈ℕ is a: nat
+test_operator_wanted.wax: a list plus a text shows the list
+test_operator_wanted.wax: length of characters in "hello"
+test_operator_wanted.wax: log([1, 100], 10)
+test_operator_wanted.wax: names of people2
+test_operator_wanted.wax: people.names
+test_operator_wanted.wax: yes & no
+test_operator_wanted.wax: yes ≈ 2
+test_pattern_matching_wanted.wax: [[1, 2], [3, [1, 5]]] find [1, x]
+test_pattern_matching_wanted.wax: match [1, [2, [3]]] { [outer, [middle, [inner]]] => outer + middle + inner; _ => 0 }
+test_pattern_matching_wanted.wax: match [4, 5, 6] { [a, ...rest] => value.length }
+test_reflection_wanted.wax: dir({a: 1, b: 2})
+test_reflection_wanted.wax: f.name
+test_reflection_wanted.wax: p4.class == Point4
+test_switch_wanted.wax: a while loop's value is its last body value

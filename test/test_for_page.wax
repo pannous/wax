@@ -1,0 +1,53 @@
+# the examples of wiki/for.md, each as the page writes it
+use test.check
+bound = 3
+rounds = 0
+for i in 0..bound { bound = 10; rounds += 1 }
+check("the end of a range is read once, before the first round", rounds, 3)
+excluded = 0
+for 1..4 : excluded += it
+check("for over a range without a name gives each number as it, .. excluding the end", excluded, 6)
+included = 0
+for 1...4 : included += it
+check("... includes the end", included, 10)
+upto = 0
+for 1 upto 4 : upto += it
+check("upto excludes the end", upto, 6)
+# a list a function's loop adds to with +=
+gathered(xs: list<int>): list<int> := { found: list<int> = []; for x in xs { found += [x * 2] }; found }
+check("a function's loop adds to its list with +=", gathered([1, 2]), [2, 4])
+
+total = 0
+for [1, 2, 3] { total += it }
+check("a for loop without a name gives it", total, 6)
+each_sum = 0
+for each n in [1, 2, 3] { each_sum = each_sum + n }
+check("for each names its item", each_sum, 6)
+each_letters = ""
+for each letter in chars("añ")
+	each_letters = letter + each_letters
+check("for each walks the units a word gives", each_letters, "ña")
+each_keys = ""
+for each key in {a: 1, b: 2}: each_keys = each_keys + key
+check("for each walks a map by its keys", each_keys, "ab")
+# a comprehension walks whatever a loop walks
+check("a comprehension over a text gives its characters", [[c for c in "a1b2" if is_digit(c)], [upper(c) for c in "abc"], ["${r}${c}" for r in 1 to 2 for c in "xy"]], [["1", "2"], ["A", "B", "C"], ["1x", "1y", "2x", "2y"]])
+walked_map = {a: 1, b: 2}
+check("a comprehension over a map gives its keys", [k for k in walked_map if walked_map[k] > 1], ["b"])
+class WalkedBag { items: list<int> }
+walked(b: WalkedBag) := b.items
+check("a comprehension walks a program's own class as a loop does", [x * 2 for x in WalkedBag([4, 5])], [8, 10])
+big = []
+for x in [1, 2, 3] where it > 1 { big += [x] }
+check("where after a loop's list takes the items its condition holds for", big, [2, 3])
+class Foe { name: text }
+class Friend { name: text }
+friendly = ""
+for x in [Foe("Ann"), Friend("Bob"), Foe("Cy"), Friend("Di")] where it is Friend: friendly += x.name
+check("where after a loop's list takes the items of a class", friendly, "BobDi")
+evens = 0
+for n in 1 to 6 where it % 2 == 0 { evens += n }
+check("where after a loop's range takes the numbers its condition holds for", evens, 12)
+letters_only = ""
+for c in "a1b" where it != "1": letters_only += c
+check("where after a loop's text takes the characters its condition holds for", letters_only, "ab")

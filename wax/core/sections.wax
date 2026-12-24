@@ -1,0 +1,6 @@
+# These names identify the custom sections of a compiled module that more than one program reads or writes.
+
+/* The custom section of a module compiled for others by wax build --wasm contains its laws' verdicts, one per line,
+   as wax verify prints them, and each proved law's statement as written, `law <name>: <function>`. */
+LAWS_SECTION := "wax.laws"
+# todo use `embedded wax.laws`  syntax word Wherever this data is used, and completely get rid of this file

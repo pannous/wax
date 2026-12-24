@@ -1,0 +1,46 @@
+/* A class named by several words (wiki/class.md "Names of several words"): `class full name { … }` is the class
+   `full-name`, and wherever its words stand side by side they are that name, as in `full name{given: "Ann"}`. */
+use kernel.forms
+use core.stage
+use core.bindings
+use core.errors
+use core.language
+use core.parse.cascade
+use core.rules.lowering
+use core.rules.matcher
+use extensions.clauses
+use extensions.names
+use extensions.owned
+use extensions.warm
+
+NAME_JOINER := "-"
+
+# The language joins these names before its other rules, which then see one word.
+names_joined(language: Language) := language.build.shapers.add(program => top_level_statements(program).map(name_words).filter(words => #words > 1).fold(program, (joined, words) => name_joined(language, joined, words)))
+/* Words that mean something without the class too, `full` a function and `name` a value where they stand, are refused,
+   not guessed. A function `full` alone leaves them the class's: `full(name)` says nothing where no `name` is given. */
+name_joined(language: Language, program: Node, words: list<Node>) as Node := {
+	joined = (2 to #words).fold(program, (joined, at) => words_joined(joined, symbol(words[0 .. at - 1].join(NAME_JOINER)), words#at))
+	shared = modules_seen(language, joined).flat_map(module => top_level_statements(module)).flat_map(statement => names_given(statement, side => [argument_dropped(type_dropped(side))]))
+	both = top_level_statements(joined).find(statement => nodes_in(statement).contains(symbol(words.join(NAME_JOINER))) and (shared + nodes_in(statement).flat_map(part => names_given(part, nodes_in))).contains(words#2))
+	if both == ø or not language.operated.values.flat_map(file => top_level_statements(file.code)).any(statement => (clause_of(statement) ?? return no).name == words#1) { return joined }
+	refused(both!, "`${words.join(" ")}` reads two ways: the class ${words.join(NAME_JOINER)}, or ${words#1}(${words[1 ..].join(" ")}): give one of them another name")
+}
+# the names that a definition or a function without a name gives, read from its left side, `full` and `x` of `full(x) := …`
+names_given(n: Node, read: (Node) -> list<Node>) as list<Node> := match n { Call(sign, parts) => if [text(Op.Define), text(Op.Assign), ARM_SIGN].contains(text(sign)) then read(parts#1) else []; _ => [] }
+# the words naming a class, `full` and `name` of `class full name { … }`, up to its body or what it extends
+name_words(statement: Node) as list<Node> := match statement {
+	List(items, Bracket.None, Space) => if TYPE_DECLARERS.contains(text(items#1)) then items[1 .. ((2 to #items).find(at => items#at is not symbol or canonical_word(text(items#at)) == text(Annotation.Extends)) ?? 2) - 1] else []
+	_ => []
+}
+words_joined(n: Node, first: Node, second: Node) as Node := {
+	items = match rebuilt(n, part => words_joined(part, first, second)) { List(items, Bracket.None, Space) => items; read => return read }
+	joined: list<Node> = []
+	for item in items {
+		led = led_by(item, second, symbol("${first}${NAME_JOINER}${second}"))
+		if led != item and joined is not empty and joined.last == first then joined#(#joined) = led else joined.add(item)
+	}
+	if #joined == 1 then joined#1 else refitted(List(joined, Bracket.None, Space), n)
+}
+# an operand whose first word is replaced, `name{…}` and `name.given` as `full-name{…}` and `full-name.given`
+led_by(n: Node, word: Node, name: Node) as Node := match n { Key(head, op, value) => refitted(Key(led_by(head, word, name), op, value), n); Call(sign, parts) => refitted(Call(sign, [led_by(parts#1, word, name)] + parts[1 ..]), n); _ => if n == word then placed_like(name, n) else n }

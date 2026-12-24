@@ -1,0 +1,20 @@
+# lib/text.wax's words, as wiki/standard-library.md lists them under text
+use test.check
+use text
+
+check("remove_prefix takes the start a text begins with", remove_prefix("Error: boom", "Error: "), "boom")
+check("remove_prefix leaves a text that begins otherwise", remove_prefix("boom", "Error: "), "boom")
+check("remove_suffix takes the end a text ends with", remove_suffix("page.html", ".html"), "page")
+check("repeat gives the text n times over", [repeat("ab", 3), "ab".repeat(2)], ["ababab", "abab"])
+check("format fills each {} with the next value", format("{} has {} items", ["cart", 3]), "cart has 3 items")
+check("pad_left, pad_right and center fill a width with blanks, a longer text stays", [pad_left("7", 3), pad_right("7", 3), "1234".pad_left(3), center("ab", 5)], ["  7", "7  ", "1234", " ab  "])
+check("capitalize and title start a text or each word upper case", [capitalize("ann"), capitalize(""), title("ann lee")], ["Ann", "", "Ann Lee"])
+check("truncate keeps a width, the last character an …", [truncate("abcdef", 4), truncate("abc", 3)], ["abc…", "abc"])
+check("is_palindrome reads letters and digits alone, in either case", [is_palindrome("Never odd or even"), is_palindrome("ab")], [yes, no])
+check("is_upper and is_lower want a letter", [is_upper("AB1"), is_upper("12"), is_lower("ab"), is_lower("aB")], [yes, no, yes, no])
+check("is_numeric takes a whole or decimal number with its sign", ["12.5", "-3", "1.2.3", "", "x"].map(is_numeric), [yes, yes, no, no, no])
+check("is_blank takes blanks and line breaks alone", [is_blank(" \t\n"), is_blank(" a")], [yes, no])
+check("word_count counts the words", word_count(" a b  c "), 3)
+check("indent moves each line", indent("a\nb", 2), "  a\n  b")
+check("between gives what stands inside the first pair of marks", [between("a(b)c", "(", ")"), between("a(b", "(", ")")], ["b", ""])
+check("wrap lays the words in lines of a width", wrap("aa bb cc dddddddd e", 5), "aa bb\ncc\ndddddddd\ne")

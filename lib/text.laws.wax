@@ -1,0 +1,4 @@
+# The laws of the text module (text.wax), read by `wax verify`.
+use text
+
+law repeat_zero(t: text): repeat(t, 0) == ""

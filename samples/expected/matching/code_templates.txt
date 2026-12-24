@@ -1,0 +1,5 @@
+yes
+g(2, 3)
+yes
+yes
+yes

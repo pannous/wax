@@ -1,0 +1,12 @@
+#!/usr/bin/env wax
+# A leaderboard kept by score (lib/sorted.wax): place, the top of the board, a score band
+use sorted
+
+board = sorted_map([[980, "Bea"], [1200, "Ada"], [1500, "Cal"], [1100, "Dee"], [1750, "Eve"], [90, "Fay"]])
+n = board.size()
+top = [board.at(n), board.at(n - 1), board.at(n - 2)]
+print top.map(score => board.get(score))
+print board.between(1000, 1500)
+print "Eve's place: ${n - board.rank(1750) + 1}, the lowest score ${board.min()}"
+s = sorted_set(["pear", "apple", "fig"])
+print [s.items, s.add("kiwi").items, s.has("fig"), s.remove("fig").items, s.union(sorted_set(["date"])).items]

@@ -1,0 +1,10 @@
+# what wax does not build yet of a value held as any (test/test_dynamic.wax): each red line is a to-do
+use test.check
+
+# texts an any holds order as texts do (red: `<` over anys has no text case)
+ys: list<any> = ["b", "a"]
+check("texts held as any sort", "${ys.sorted()}", "[\"a\", \"b\"]")
+# an any found a list or a map by a bare `is list`, `is map` stays an any: its calls reach the definitions for what it
+# holds when the program runs
+keys_of(given: any) := { if given is map { return given.keys }; [] }
+check("an any found a map by is reaches the map's words: keys", keys_of({one: 1}), ["one"])

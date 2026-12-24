@@ -1,0 +1,8 @@
+shuffled 52 cards
+shuffled 3 cards
+[1, 2, 3]
+Kitty makes a sound
+Rex barks
+Ark hits a rock
+Ark bumps Bee
+Ark hits a rock

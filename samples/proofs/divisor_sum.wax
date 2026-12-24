@@ -1,0 +1,3 @@
+# A common divisor of two numbers divides their sum: a = d·k and b = d·m make a + b = d·(k + m).
+# arithmetic puts the values of a and b into the sum and spreads d over k + m.
+theorem divisor_sum(d: int, a: int, b: int, k: int, m: int, ha: a == d * k, hb: b == d * m): a + b == d * (k + m) := by arithmetic

@@ -1,0 +1,22 @@
+# A harmonograph: two pendulums swing the pen, two the table; each is a damped sine, and the pen draws their sum
+use draw
+use color
+
+SIZE := 512
+STEPS := 8000
+DURATION := 200.0
+canvas(SIZE, SIZE)
+clear(color(0xF6F1E7))
+
+class Pendulum { amplitude: float, frequency: float, phase: float, damping: float }
+swing(p: Pendulum, t: float): float := p.amplitude * sin(p.frequency * t + p.phase) * exp(-p.damping * t)
+
+across = [Pendulum(120, 2.0, 0.0, 0.004), Pendulum(90, 3.002, pi / 3, 0.006)]
+along = [Pendulum(120, 2.001, pi / 2, 0.005), Pendulum(90, 3.0, pi, 0.004)]
+pen(t: float): list<float> := [SIZE / 2 + across.map(p => swing(p, t)).sum(), SIZE / 2 + along.map(p => swing(p, t)).sum()]
+
+path = [pen(DURATION * i / STEPS) for i in 0 to STEPS]
+for i in 0 upto STEPS {
+	line(path[i][0], path[i][1], path[i + 1][0], path[i + 1][1], hsv(200 + 140.0 * i / STEPS, 0.7, 0.6))
+}
+show()

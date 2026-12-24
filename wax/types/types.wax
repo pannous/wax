@@ -1,0 +1,20 @@
+/* The standard language every program gets (AGENTS.md "Layers"): its word files, included in place, so their
+   definitions are one library
+   DEBT: types/ writes its uses file by file, not `use folder`, since a folder use would bring in again the files this one includes.
+     Fix: `use folder` leaves out a file a sibling already includes. */
+include "text_bytes.wax"
+include "list_items.wax"
+include "prelude.wax"
+include "system.wax"
+include "lists.wax"
+include "maps.wax"
+include "tags.wax"
+include "cells.wax"
+include "texts.wax"
+include "characters.wax"
+include "numbers.wax"
+include "words.wax"
+include "traits.wax"
+include "equality.wax"
+include "quotients.wax"
+include "../nodes.wax"

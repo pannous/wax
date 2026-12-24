@@ -1,0 +1,8 @@
+# The requests of `use net` in the page: what lib/host/native/requests.wax does by curl, made by the browser (host-page.js),
+# which build.sh lays over it. The header lines cross as one text
+use foreign
+
+url_got(url: text, headers: text): text from 'page'
+url_posted(url: text, headers: text, body: text): text from 'page'
+got(url: text, headers: list<text>): text := url_got(url, headers.join("\n"))
+posted(url: text, headers: list<text>, body: text): text := url_posted(url, headers.join("\n"), body)

@@ -1,0 +1,14 @@
+#!/usr/bin/env wax
+use tests
+# Powers: a recursive pow, and superscript digits, which are a power where no operator of that name is defined
+pow(base: int, exp: int): int := if exp == 0 then 1 else base * pow(base, exp - 1)
+# ³ is a program's own word, as wiki/operator.md defines it
+suffix operator ³ := it*it*it
+
+print [2⁰ 2¹ 2² 2³ 2⁴ 2⁵ 2⁶ 2⁷ 2⁸ 2⁹ 2¹⁰]
+# an int's negative power is no int: a float's is its inverse
+print 2.0⁻¹
+
+test pow(2, 10) == 2 ^ 10
+
+pow(2, 10)

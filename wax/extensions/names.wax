@@ -1,0 +1,79 @@
+/* A parameter's name says its type (wiki/matching.md "The rule"): `heavy(Parcel) := parcel.weight > 10` is
+   `heavy(parcel: Parcel) := …`, a big word naming a class of the program or of a module it uses, else the built-in type,
+   `Parcel?` an optional one. A class's field is named so too (wiki/class.md): `class Order { id: int, Parcel }`.
+   Two parameters sharing the small name leave it unknown: a body reading it is refused. A small name takes any value;
+   it only gives a function that calls itself and names no result type that type:
+   `fibonacci number := … fibonacci(number - 1) …` returns a number. */
+use kernel.forms
+use core.stage
+use core.bindings
+use core.errors
+use core.language
+use core.pipeline
+use core.parse.cascade
+use core.parse.operator_table
+use core.analyze.declarations
+use core.rules.lowering
+use core.type_notation
+use extensions.clauses
+use extensions.warm
+
+FIELD_DECLARERS := ["class", "trait"]
+OPTIONAL_MARKS := [OPTIONAL_MARK, "optional"]
+
+# The language types bare names after phrases gave each definition its head, before its other rules.
+names_typed(language: Language) := language.build.shapers.add(program => heads_typed(language, fields_typed(program)))
+
+heads_typed(language: Language, program: Node) as Node := {
+	statements = top_level_statements(program)
+	if not statements.any(statement => (clause_of(statement) ?? return no).parameters.any(parameter => type_alone(parameter) is symbol)) { return program }
+	types = types_known(language, program)
+	rebuilt_statements(program, statements.map(statement => head_typed(statement, types)))
+}
+fields_typed(program: Node) as Node := match program {
+	List(items, Bracket.None, separator) => if is_run(separator) then rebuilt(program, fields_typed) else if FIELD_DECLARERS.contains(word_aliased(text(items#1))) then members_typed(program) else program
+	_ => program
+}
+members_typed(part: Node) as Node := rebuilt(part, match part { List(members, Curly, separator) => member_typed; _ => members_typed })
+# a field named like a built-in type is of that type, `Text` as `text: text`, any other of the type it writes
+member_typed(member: Node) as Node := {
+	word = text(type_alone(member))
+	named_by_type(member, if TYPE_WORDS.contains(small_name(word)) then small_name(word) else word)
+}
+# the types a program names: the built-in ones, its own and those of the modules it uses
+types_known(language: Language, program: Node) as list<text> := TYPE_WORDS + modules_seen(language, program).flat_map(module => types_declared(module))
+# a program and the modules it uses
+modules_seen(language: Language, program: Node) as list<Node> := [program] + used_files(program).map(file => operated_file(language, text(file)))
+# A head whose names say nothing stays as written: `int j := 7` is no function.
+head_typed(statement: Node, types: list<text>) as Node := {
+	clause = clause_of(statement) ?? return statement
+	parameters = clause.parameters.map(parameter => parameter_typed(parameter, clause, types))
+	result = clause.result ?? result_named(clause, types)
+	if parameters == clause.parameters and result == clause.result { return statement }
+	definition(statement, clause.name, parameters, result, clause.body)
+}
+parameter_typed(parameter: Node, clause: Clause, types: list<text>) as Node := {
+	word = text(type_alone(parameter))
+	variable = small_name(word)
+	type = [word, variable].find(name => types.contains(name)) ?? return parameter
+	typed = named_by_type(parameter, type)
+	shared = #clause.parameters.filter(other => small_name(text(type_alone(type_dropped(other)))) == variable) > 1
+	if typed == parameter or not shared { return typed }
+	if reads(clause.body, variable) { refused(parameter, "${variable} could be either parameter: give them names, `a: ${type}, b: ${type}`") }
+	placed_like(Key(fresh_symbol(GIVEN), Colon, declared_type(typed)!), parameter)
+}
+# a big word written alone named by its type, `Email` as `email: Email`, `Email?` as `email: Email?`; anything else as it is
+named_by_type(part: Node, type: text) as Node := {
+	word = type_alone(part)
+	if not word is symbol or small_name(text(word)) == text(word) { return part }
+	placed_like(Key(symbol(small_name(text(word))), Colon, if part is symbol then symbol(type) else List([symbol(type), symbol(OPTIONAL_MARK)], Bracket.None, Separator.None)), part)
+}
+# the type an optional one marks, `Email` of `Email?` and of `Email optional`; any other part itself
+type_alone(part: Node) as Node := if #direct_parts(part) == 2 and OPTIONAL_MARKS.contains(text(direct_parts(part)#2)) then direct_parts(part)#1 else part
+small_name(word: text) as text := lower(word[0 .. 1]) + word[1 ..]
+# the type of a function that calls itself and names none: the one its parameters' names say
+result_named(clause: Clause, types: list<text>) as Node? := {
+	named = clause.parameters.filter(parameter => parameter is symbol and small_name(text(parameter)) == text(parameter) and types.contains(text(parameter)))
+	if #named == 1 and reads(clause.body, text(clause.name)) then named#1 else ø
+}
+reads(body: Node, name: text) as bool := nodes_in(body).any(part => part == symbol(name))

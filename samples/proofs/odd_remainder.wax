@@ -1,0 +1,3 @@
+# One more than twice a number is odd, and an odd number leaves 1 over 2.
+theorem twice_plus_one_is_odd(x: int, y: int, h: x == 2 * y + 1): odd(x) := by arithmetic
+theorem odd_remainder(a: int, h: odd(a)): a % 2 == 1 := by arithmetic

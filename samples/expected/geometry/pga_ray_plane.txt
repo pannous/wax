@@ -1,0 +1,1 @@
+the ray hits the ground at [2, 1, 0], ahead of its start

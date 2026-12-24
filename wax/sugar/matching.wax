@@ -1,0 +1,53 @@
+# A guard adds a condition to an arm (wiki/switch.md): `x if x < 0 => "negative"` takes the arm only when the pattern fits
+# and the condition holds, else the arms after it, which see none of its names; a bare name fits every value
+rule arm_tested $held [$before...] $test $result [$after...] => match $held { $before...; _ => if $test then $result else match $held { $after... } }
+rule match $subject... { $before...; $name: Symbol if ($condition => $result); $after... } => { held = $subject...; arm_tested held [$before...] (match held { $name => $condition }) (match held { $name => $result }) [$after...] }
+rule match $subject... { $before...; $pattern if ($condition => $result); $after... } => { held = $subject...; arm_tested held [$before...] (match held { $pattern => $condition; _ => no }) (match held { $pattern => $result; _ => raise "the pattern fits" }) [$after...] }
+# A map pattern names the fields it needs, `{status: 200, user: {name}}` (wiki/pattern-matching.md "Maps"): `{name}` is
+# `{name: name}`, and each field in turn is a match of what the map holds there. All fields are tried before the names
+# are bound, as a guard is, so the arms after it are written once. A bare name fits every value, so no arm follows it
+rule match $subject... { $before...; ({ $name: Symbol, $rest... } => $result); $after... } => match $subject... { $before...; { $name: $name, $rest... } => $result; $after... }
+rule match $subject... { $before...; ({ ($key: Symbol): $pattern, $rest... } => $result); $after... } => { held = $subject...; arm_tested held [$before...] (map_arm held [($key: $pattern), $rest...] yes [_ => no]) (map_arm held [($key: $pattern), $rest...] $result [_ => raise "the fields fit"]) [$after...] }
+rule field_of $held $key => { whole: any = $held; if whole is map then whole.get($key) else ø }
+rule map_arm $held [] $result [$after...] => $result
+rule map_arm $held [$name: Symbol, $rest...] $result [$after...] => map_arm $held [($name: $name), $rest...] $result [$after...]
+rule map_arm $held [($key: ($name: Symbol)), $rest...] $result [$after...] => { field = field_of $held "$key"; if field == ø then (match $held { $after... }) else match field { $name => map_arm $held [$rest...] $result [$after...] } }
+rule map_arm $held [($key: $pattern), $rest...] $result [$after...] => { field = field_of $held "$key"; if field == ø then (match $held { $after... }) else match field { $pattern => map_arm $held [$rest...] $result [$after...]; _ => match $held { $after... } } }
+# `page find {type: "image", src}` matches a map pattern at every depth (wiki/pattern-matching.md "At any depth: find") and
+# lists what each match bound: its one name's value, or the matched map where the pattern names nothing
+rule $held find $pattern: Braces => found_within($held, whole => match whole { $pattern => pattern_bound $pattern whole; _ => ø })
+rule pattern_bound { $before..., $name: Symbol, $between..., $other: Symbol, $after... } $whole => refuse "find gives the value of one name, and this pattern binds several: name one of them"
+rule pattern_bound { $before..., $name: Symbol, $after... } $whole => $name
+rule pattern_bound $pattern $whole => $whole
+# Keys that test a value (wiki/switch.md): alternatives are an arm each, a range takes the ints in it,
+# `>= 18` the values it holds of, `ø` a missing value, and `i: int` names a value of its type
+rule match $subject... { $before...; ($first | $second => $result); $after... } => match $subject... { $before...; $first => $result; $second => $result; $after... }
+rule match $subject... { $before...; ($first or $second => $result); $after... } => match $subject... { $before...; $first => $result; $second => $result; $after... }
+rule match $subject... { $before...; ($low .. $high => $result); $after... } => { held = $subject...; arm_tested held [$before...] (held in ($low .. $high)) $result [$after...] }
+rule match $subject... { $before...; ($low to $high => $result); $after... } => { held = $subject...; arm_tested held [$before...] (held in ($low to $high)) $result [$after...] }
+rule match $subject... { $before...; (< $bound => $result); $after... } => { held = $subject...; arm_tested held [$before...] (held < $bound) $result [$after...] }
+rule match $subject... { $before...; (> $bound => $result); $after... } => { held = $subject...; arm_tested held [$before...] (held > $bound) $result [$after...] }
+rule match $subject... { $before...; (<= $bound => $result); $after... } => { held = $subject...; arm_tested held [$before...] (held <= $bound) $result [$after...] }
+rule match $subject... { $before...; (>= $bound => $result); $after... } => { held = $subject...; arm_tested held [$before...] (held >= $bound) $result [$after...] }
+rule match $subject... { $before...; (ø => $result); $after... } => { held = $subject...; arm_tested held [$before...] (held == ø) $result [$after...] }
+rule match $subject... { $before...; (($name: Symbol): $type => $result); $after... } => { held = $subject...; arm_tested held [$before...] (held is $type) { $name = held as $type; $result } [$after...] }
+# A pattern match becomes Case (wax/kernel/forms.wax; wiki/pattern-matching.md): `match x { 1 => "one"; _ => "other" }`
+rule match $subject... { ($pattern => $result)... } => Case($subject, Arm($pattern, $result)...)
+# `is` tests one pattern outside a match, its names the then branch's (wiki/pattern-matching.md "is"). A list is a
+# pattern there or where it holds a wildcard, else a value to compare with
+rule if $x... is [$parts...] then $then... else $else... => match $x { [$parts...] => $then; _ => $else }
+rule if $x... is $pattern: Braces then $then... else $else... => match $x { $pattern => $then; _ => $else }
+rule $x is [$before..., _, $after...] => match $x { [$before..., _, $after...] => yes; _ => no }
+rule $x is $pattern: Braces => match $x { $pattern => yes; _ => no }
+rule $x is ($low .. $high) => $x in ($low .. $high)
+rule $x is ($low to $high) => $x in ($low to $high)
+# Arms written as keys, `match coin { Penny: 1; Dime: 10 }` (wiki/matching.md), become arms like `Penny => 1`.
+rule match $subject... { ($pattern: $result)... } => match $subject { ($pattern => $result)... }
+# A rest written without a name, `[.., last]`, becomes the unnamed rest `..._` (wiki/pattern-matching.md).
+rule [$before..., .., $after...] => [$before..., Symbol("...")(_), $after...]
+# `switch` and Kotlin's `when … { k -> v }` are match (wiki/switch.md); `case` may stand before any key, as in C
+rule switch $subject... $arms: Braces => match $subject... $arms
+rule when $subject... { ($pattern -> $result)... } => match $subject... { ($pattern => $result)... }
+# an arrow takes the one operand before it, so `case 1 => "a"` reads as case (1 => "a"): each such arm is unwrapped
+rule match $subject... { $before...; case $arm; $after... } => match $subject... { $before...; $arm; $after... }
+rule match $subject... { $before...; (case $key): $result; $after... } => match $subject... { $before...; $key: $result; $after... }

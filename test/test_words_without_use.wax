@@ -1,0 +1,21 @@
+# a standard module's words work without its `use` (wiki/use.md "Library folders"): this file names none of the modules
+use test.check
+
+# a word that starts a rule
+shared total = 0
+await_all((1 to 3).map(i => go { total += i }))
+check("shared makes a variable every task reaches", total, 6)
+check("a date literal is a date", (date 2024-03-10) - (date 2024-03-01), 9)
+# an operator
+check("a word of music after its amount is that long", 2 beat, beat(2))
+check("matches tests a text by a pattern", "abc" matches "a.c", yes)
+# a unit after its number
+check("a unit after a space", text(5 m + 1km), "1005m")
+check("as converts to a unit", text(1day as h), "24h")
+# a function
+check("a function of math", is_prime(7), yes)
+# a name of the program's own wins, also with the types of the module's own function
+bar = 3
+check("a variable named as an operator of music is the program's", [bar, bar + 1], [3, 4])
+cancel(job: Task): text := "mine"
+check("the program's function wins over the module's with the same types", cancel(go { 1 }), "mine")

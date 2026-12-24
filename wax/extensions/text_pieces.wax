@@ -1,0 +1,10 @@
+# A text pattern, `"/users/" + id: int` (wiki/pattern-matching.md "Texts"), its texts and holes in order as
+# text_patterns.wax gives them: each hole takes the text up to the next piece, as its type
+rule match $subject... { $before...; (text_pieces([$first, $more...]) => $result); $after... } => { held = $subject...; arm_tested held [$before...] (held.starts_with($first) and text_arm (held[#$first ..]) [$more...] yes no) (text_arm (held[#$first ..]) [$more...] $result (raise "the pieces fit")) [$after...] }
+rule text_arm $rest [] $result $otherwise => if $rest == "" then $result else $otherwise
+rule text_arm $rest [($name: $type), $piece, $more...] $result $otherwise => { cut = cut_once($rest, $piece); part = if cut is empty then ø else hole_part (cut#1) $type; if part == ø then $otherwise else { $name = part!; text_arm (cut#2) [$more...] $result $otherwise } }
+rule if $text... is text_pieces($pieces) then $then... else $else... => match $text { text_pieces($pieces) => $then; _ => $else }
+rule $text is text_pieces($pieces) => match $text { text_pieces($pieces) => yes; _ => no }
+# a hole's part as its type, ø where it is none; a hole of characters takes a text of them
+rule hole_part $part characters($test) => made_of($part, $test)
+rule hole_part $part $type => try $type($part) else ø

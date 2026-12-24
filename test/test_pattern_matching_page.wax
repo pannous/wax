@@ -1,0 +1,132 @@
+# the examples of wiki/pattern-matching.md, each as the page writes it
+use test.check
+use code
+use json
+
+fib(0) := 0
+fib(1) := 1
+fib(n): int := fib(n - 1) + fib(n - 2)
+check("clauses are tried in order", fib(10), 55)
+mul(0, y) := 0
+mul(x, y) := x * y
+check("a clause takes a literal beside a name", [mul(0, 7), mul(3, 7)], [0, 21])
+summed([]) := 0
+summed([first, ...rest]): int := first + summed(rest)
+check("clauses take a list apart", summed([1, 2, 3]), 6)
+depth = 5
+rest = [9]
+kind(0) := "zero"
+kind(depth) := "other"
+check("a clause's names are its own, whatever the program's variables are named", [kind(0), kind(4), text(summed([1, 2]))], ["zero", "other", "3"])
+pair_sum([a, b]) := a + b
+check("a parameter is a list pattern", pair_sum([3, 4]), 7)
+
+check("match [\"\", \"x\", \"\"] { [\"\", middle, \"\"] => middle + \"!\"; _ => \"never mind\" }", match ["", "x", ""] { ["", middle, ""] => middle + "!"; _ => "never mind" }, "x!")
+check("match (1, 2) { (1, t) => t; _ => 0 }", match (1, 2) { (1, t) => t; _ => 0 }, 2)
+check("match (3, 4) { (a, b) => a + b }", match (3, 4) { (a, b) => a + b }, 7)
+check("match [3, \"b\"] { [int, x] => x; _ => \"no\" }", match [3, "b"] { [int, x] => x; _ => "no" }, "b")
+xs = [1, 2]
+check("match xs { [a, b] => xs.length }", match xs { [a, b] => xs.length }, 2)
+check("match \"bob\" { \"alice\" => \"hi Al\"; name => \"hi \" + name }", match "bob" { "alice" => "hi Al"; name => "hi " + name }, "hi bob")
+check("match [1, 2, 3] { [.., last] => last }", match [1, 2, 3] { [.., last] => last }, 3)
+response = {status: 200, data: {user: {name: "Ann"}}}
+check("a map pattern takes a field at any depth", match response { {status: 404} => "gone"; {status: 200, data: {user: {name}}} => name; _ => "?" }, "Ann")
+picture = {type: "image", src: "cat.jpg", width: 3}
+check("a map pattern names only the fields it needs, by a value, a new name or its own", match picture { {type: "text", src} => src; {type: "image", width: w, src} => "${src} ${w}"; _ => "?" }, "cat.jpg 3")
+check("a map pattern naming a missing field does not fit", match picture { {height} => "high"; _ => "?" }, "?")
+check("a map pattern fits no value but a map", match 5 { {status: s} => s; n => n + 1 }, 6)
+shown_kind(v: any) := match v { "image" => "a text"; 3 => "a number"; _ => "?" }
+check("a text pattern fits the text an any holds", [shown_kind("image"), shown_kind(3), shown_kind("sound")], ["a text", "a number", "?"])
+labelled: list<any> = ["image", 7]
+check("a text pattern fits the text a list of any holds", match labelled { ["text", x] => 0; ["image", x] => x; _ => 1 }, 7)
+state(v: any) := match v { {status} if status == 3 => "three"; {status: 404} => "gone"; _ => "?" }
+check("a guarded map pattern stands beside a plain one", [state({status: 3}), state({status: 404}), state(7)], ["three", "gone", "?"])
+sized(n: int) := match n { < 0 => "negative"; 0 => "none"; <= 9 => "digit"; > 1000 => "huge"; _ => "some" }
+check("a comparison stands for the values it holds of", [sized(-3), sized(0), sized(9), sized(2000), sized(50)], ["negative", "none", "digit", "huge", "some"])
+grown(person) := match person { {age: >= 18} => "adult"; {age: < 18} => "child"; _ => "unknown" }
+check("a comparison in a map pattern's field", [grown({age: 20}), grown({age: 3})], ["adult", "child"])
+couple = [3, 4]
+check("is names a list's parts for the then branch", [if couple is [a, b] then a * b else 0, if couple is [a] then a else 0], [12, 0])
+check("is with a wildcard tests the pattern", [couple is [_, 4], couple is [_, 5], couple is [_]], [yes, no, no])
+counted(xs: list<int>) := if xs is [] { "none" } else if xs is [one] { "one ${one}" } else { "many" }
+check("is patterns chain through else if", [counted([]), counted([5]), counted([5, 6])], ["none", "one 5", "many"])
+pattern Sides = [$width: int, $height: int]
+area(sides: Sides) := sides.width * sides.height
+check("a parameter of a list pattern's type reads its parts by name", [area(Sides(3, 4)), area([5, 6])], [12, 30])
+check("a list of another count is no value of the pattern's type", try { "${area([1, 2, 3])}" } catch (e: text) { "refused" }, "refused")
+ada = {age: 7, name: "Ada"}
+check("is names a map's fields for the then branch", [if ada is {age} then age else 0, if ada is {height} then height else 0], [7, 0])
+check("is tests a map's fields by their values", [ada is {age: 7}, ada is {age: 8}, ada is {height}], [yes, no, no])
+check("is tests a range", [4 is 1..9, 4 is 1..3, 4 is 4 to 6], [yes, no, yes])
+check("a pattern is tested in a call's only argument", [text(if ada is {age} then age else 0), text(match 5 { 1..9 => "digit"; _ => "more" })], ["7", "digit"])
+sections = {top: {logo: {type: "image", src: "logo.png"}}, body: [{type: "text"}, {type: "image", src: "cat.jpg"}]}
+check("find gives a named field of every match, at any depth", sections find {type: "image", src}, ["logo.png", "cat.jpg"])
+check("find gives the matches themselves where the pattern names nothing", count(sections find {type: "text"}), 1)
+paired = ""
+if [1, 2] is [a, b] then paired = "${a} and ${b}"
+check("a list pattern after is names its parts for a then branch without else", paired, "1 and 2")
+
+simplify_all = rules { data($a * 1) => a; data($a + 0) => a }
+check("a rule set rewrites at any depth until none fits", simplify_all(data(y * 1 * 1 + k * 1)), data(y + k))
+turning = rules { data($a * 1) => a; data($a + $b) => data($b + $a) }
+check("a rule set that never settles names the rule that keeps firing", (try "${turning(data(x + y))}" catch e { e.message }).contains("rule 2"), yes)
+rounds(c) := match c { data($n times $body) => data(for i in 0..$n $body); _ => c }
+check("a phrase is quoted whole, its holes filled", rounds(data(3 times {print 1})), data(for i in 0..3 {print 1}))
+check("a computed value is spliced into a template", data(m.pop($("wi" + "dth"))), data(m.pop("width")))
+# pieces and holes cut a text, a hole's type converting its part (wiki/pattern-matching.md "Texts")
+route(path: text) := match path {
+	"/users/" + id: int + "/posts/" + post: int => "post ${post + 1} of ${id}"
+	"/users/" + id: int => "user ${id + 1000}"
+	name + ".html" => "page ${name}"
+	_ => "none"
+}
+check("a text pattern's holes take the parts between its texts", ["/users/7/posts/9", "/users/7", "about.html"].map(route), ["post 10 of 7", "user 1007", "page about"])
+check("a part that is no value of its hole's type doesn't match", route("/users/me"), "none")
+base_of(literal: text) := match literal { "0x" + h: hex => "hex ${h}"; "0b" + b: digits => "binary ${b}"; n: digits => "plain ${n}"; _ => "none" }
+check("the class words are types of a hole", ["0xff", "0b101", "0xyz"].map(base_of), ["hex ff", "binary 101", "none"])
+class Load { weight: int }
+Load(t: text) as Load := Load(int(t))
+check("a class made of a text is a hole's type", match "load 7" { "load " + l: Load => l.weight; _ => 0 }, 7)
+check("a text is a text pattern", ["v12" is "v" + n, "w12" is "v" + n], [yes, no])
+check("a text pattern after is names its parts for the then branch", if "v12" is "v" + n then "version ${n}" else "none", "version 12")
+class Note { body: text }
+Note letter = Note("a letter")
+int space = 3
+check("a class word names a variable outside a text pattern", [letter.body, "${space}"], ["a letter", "3"])
+pattern Adult = {age: >= 18}
+check("a named map pattern is tested by its name", [{age: 20} is Adult, {age: 12} is Adult], [yes, no])
+pattern Labelled = ["tag", $label, ..]
+label_of(xs) := match xs { Labelled => label; _ => "none" }
+check("a named list pattern's hole is its name in the arm", [label_of(["tag", "red", "x"]), label_of(["x", "red"])], ["red", "none"])
+pattern Photo = {type: "photo", src}
+album = {cover: {type: "photo", src: "a.png"}, pages: [{type: "note"}, {type: "photo", src: "b.png"}]}
+check("find takes a pattern by its name", album find Photo, ["a.png", "b.png"])
+pattern Setting = {port: int, host: text, debug?: bool}
+check("a schema tests each field's type, one with a ? only where it is given", [{port: 80, host: "x"} is Setting, {port: "80", host: "x"} is Setting, {port: 80, host: "x", debug: 3} is Setting, {port: 80, host: "x", debug: yes} is Setting], [yes, no, no, yes])
+pattern Post = {title: text, tags: list<text>}
+check("a schema's field is a list of a type", [{title: "a", tags: ["b"]} is Post, {title: "a", tags: [1]} is Post], [yes, no])
+pattern Address = {city: text}
+pattern Resident = {name: text, home: Address}
+check("a schema names another for a part", [{name: "Ann", home: {city: "Bonn"}} is Resident, {name: "Ann", home: {city: 3}} is Resident], [yes, no])
+check("as makes each field its type", "${{port: "80", host: "x"} as Setting}", "{port: 80, host: \"x\"}")
+check("as names the field that does not convert", try { "${{port: "abc", host: "x"} as Setting}" } catch (e: text) { e }, "port of Setting takes an int, got \"abc\"")
+pattern Place = {zip: int}
+pattern Guest = {name: text, home: Place}
+guest = {name: "Ann", home: {zip: "53"}} as Guest
+check("as reads a schema's part by its own schema", guest.home.zip, 53)
+check("as reads JSON by a schema, its fields ready to use", (parse_json("{\"port\": \"8080\", \"host\": \"x\"}") as Setting).port + 1, 8081)
+check("as names a missing part", try { "${{name: "Ann"} as Guest}" } catch (e: text) { e }, "home of Guest is missing")
+check("as names a wrong value inside a part", try { "${{name: "Ann", home: {zip: "no"}} as Guest}" } catch (e: text) { e }, "zip of home of Guest takes an int, got \"no\"")
+check("a type in a list pattern tests the value", match [3, "b"] { [text, x] => x; _ => "no" }, "no")
+check("a type in a map pattern tests the value", match {port: 80} { {port: text} => "text"; {port: int} => "int"; _ => "no" }, "int")
+check("types tell list patterns apart", [[3, "b"], [3, 4]].map(pair => match pair { [int, text] => "number and text"; [int, int] => "two numbers"; _ => "?" }), ["number and text", "two numbers"])
+check("is tests the types in a pattern", [[3, "b"] is [int, text], [3, 4] is [int, text], {port: 80} is {port: int}, {port: "80"} is {port: int}], [yes, no, yes, no])
+# a class before braces takes an instance's fields (wiki/pattern-matching.md "Instances and enum cases", "In parameters")
+class Corner { x: int; y: int }
+class Wheel { radius: int }
+corner = Corner(3, 4)
+check("a class's pattern names the fields it reads, .. leaves the others out", match corner { Corner{x, ..} => x }, 3)
+wheel_area(shape) := match shape { Wheel{radius} => radius * radius; Corner{x: width, y: height} => { half = width * height ÷ 2; half }; _ => 0 }
+check("a class's pattern takes only its instances, a field under another name too", [wheel_area(Wheel(3)), wheel_area(corner), wheel_area(5)], [9, 6, 0])
+corner_sum(Corner{x, y}) := x + y
+check("a parameter is a class's pattern", corner_sum(Corner(2, 5)), 7)

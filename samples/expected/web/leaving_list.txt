@@ -1,0 +1,1 @@
+<!doctype html><html><head></head><body><div><button>rotate</button><button>remove</button><ul><li style="transition:opacity 300ms, transform 300ms;">milk</li><li style="transition:opacity 300ms, transform 300ms;">eggs</li><li style="transition:opacity 300ms, transform 300ms;">tea</li></ul></div></body></html>

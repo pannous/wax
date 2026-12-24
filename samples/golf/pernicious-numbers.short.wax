@@ -1,0 +1,1 @@
+use math;for 0…50: if is_prime(bit_count(it)): print it

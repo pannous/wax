@@ -1,0 +1,37 @@
+/* The parameters of a route's path are names in its block (wiki/html.md "Routes"): the block of `get "/square/:n:int"`
+   begins with `let n: int = it.n`. An optional part, `:id?`, and a rest, `:path*`, are read as `it.id`. */
+use kernel.forms
+use core.stage
+use core.bindings
+use core.language
+use core.parse.atoms
+use core.parse.cascade
+use core.parse.operators
+use core.analyze.declarations
+use extensions.clauses
+use extensions.listeners
+
+PATH_MARK := "/"
+PARAMETER_MARK := ":"
+GIVEN_WORD := "it"
+LET_WORD := "let"
+TEXT_WORD := "text"
+
+# The language names routes' parameters before the shape rules read the blocks.
+routes_shaped(language: Language) := language.build.shapers.add(program => rebuilt_statements(program, top_level_statements(program).map(parameters_named)))
+parameters_named(statement: Node) as Node := match statement {
+	List([word, path, body], Bracket.None, Space) => if path is Text and text(path).starts_with(PATH_MARK) and is_block(body) then with_parameters(statement, text(path), body) else statement
+	_ => statement
+}
+with_parameters(route: Node, path: text, body: Node) as Node := {
+	named = path.split(PATH_MARK).filter(part => part.starts_with(PARAMETER_MARK)).map(part => part.split(PARAMETER_MARK).drop(1)).filter(words => words.all(word => word.chars.all(is_name_char))).map(parameter_named)
+	if named is empty { return route }
+	rows = match body { List(items, bracket, Space) => [phrase_list(items)]; _ => items_of(body) }
+	replaced(route, body, placed_like(List(named.map(each => placed_like(each, route)) + rows, Curly, Semicolon), body))
+}
+# `let n: int = it.n` of the words `n` and `int`, a part without a type a text
+parameter_named(words: list<text>) as Node := {
+	name = symbol(words#1)
+	type = symbol(if #words > 1 then words#2 else TEXT_WORD)
+	Call(symbol(text(Op.Assign)), [phrase_list([symbol(LET_WORD), Key(name, Colon, type)]), Call(symbol(text(Op.Dot)), [symbol(GIVEN_WORD), name])])
+}

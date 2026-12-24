@@ -1,0 +1,611 @@
+/* The native wax command (wax/extensions/native, built by build.sh to ~/dev/bin/wax): `wax hello.wax [arguments…]`
+   compiles the program with wax.wasm, wax's compiler in wax-seed/ beside this executable with its types module and
+   kernel, then runs the module it wrote with the arguments, each a wasm module run by wasmtime's C API with WASI (the
+   program's arguments, standard input and output, the current folder and the root). Its exit status is the program's.
+   `wax m.wasm [arguments…]` runs a compiled module as it is; `wax test [<area>…]` runs wax's tests instead (tested,
+   below); an argument naming no program file is code (program_of); `wax` alone is the console (console.wax). The
+   commands and options are one table, commands.wax, which `wax help` lists */
+use foreign
+use extensions.native.c
+use types.host
+use extensions.native.run
+use extensions.native.linking
+use core.sections
+use extensions.wasm.sections
+use extensions.native.compiler
+use extensions.native.console
+use extensions.native.programs
+use extensions.native.host_words
+use extensions.native.commands
+use prove.verdicts
+use extensions.options
+
+/* a C function a module the command runs imports, called through wasmtime (host_words.wax); exported here, as only
+   the program's own functions are exports */
+host_word(word: int, caller: int, given: int, count: int, results: int, results_count: int) := host_word_answered(word, caller, given, count, results, results_count)
+/* C calling back a function the module handed it (lib/native/callbacks.h's trampolines call this export, which a
+   program built natively answers itself, lib/callbacks.wax) */
+c_callback_fired(slot: int, a: int, b: int, c: int, d: int, e: int, f: int) as int := callback_answered(slot, a, b, c, d, e, f)
+# A program compiles to a temporary file with this template and its suffix kept.
+MODULE_TEMPLATE := "/wax-XXXXXX.wasm"
+# the module starting those a build links (linking.wax modules_starting), in WebAssembly's text
+STARTING_TEMPLATE := "/wax-starting-XXXXXX.wat"
+STARTING_SUFFIX := ".wat"
+# `wax test [<area>…]`: wax's tests of the tree the current folder is in, test/wax/run.sh, all of them or those of each area
+TESTS_SCRIPT := "test/wax/run.sh"
+# the option that tells a program its own file, which storage keeps its values beside (lib/storage.wax)
+PROGRAM_OPTION := "program"
+/* `wax build <program.wax>`: the program as a native executable named as it, by the build script in the seed folder, run
+   by this wax, from any folder; it builds programs that use no GC value */
+BUILD_PART := "extensions/native/build.sh"
+/* spelled the same in build.sh, which reads it
+   `wax verify <program.wax>`: the verify tool in the seed folder, run by this wax on the program, told the seed folder,
+   whose wax folder it reads (wax/prove/options.wax) */
+VERIFY_PART := "verify.wasm"
+# The check tool runs the same way and lists the conditions left to the run.
+CHECK_PART := "check.wasm"
+# the line of what the verdicts rest on: the axioms, the kernel claims and the kernel files, each after the one before
+REST_HEADING := "rests on:"
+REST_SEPARATOR := ", "
+/* the verdicts of the kernel and of the run each written to a temporary file of this template, and how a verdict line
+   reads; the verify program's option naming where it writes the program compiled, its laws' trial callers exported */
+VERDICTS_TEMPLATE := "/wax-verdicts-XXXXXX.txt"
+VERDICTS_SUFFIX := ".txt"
+/* the verify program's option naming where it writes the program's module, each law's trial caller exported for the
+   run (spelled the same in verify/options.wax)
+   `wax verify --lean <file.lean> <program.wax>`: the verify program's option naming where it writes what the kernel
+   accepted as a Lean file (spelled the same in prove/options.wax)
+   how a verdict names the axioms it rests on (prove/verify.wax), and the kernel's folder in the seed
+   folder */
+RESTS_ON := ", rests on "
+KERNEL_FOLDER := "kernel"
+/* the types module's folder in the seed folder, and how a library function claims the kernel's definition of it agrees
+   with its body (`@kernel(list.count)`) */
+TYPES_FOLDER := "types"
+/* The certificates wax verify hands the verify tool (prove/certificates.wax), in the seed folder, each set
+   used only where its one signature is by the key the allowed signers file names under this identity and namespace
+   (ssh-keygen -Y): the types module's, signed by the file's name with this suffix, and the library modules' own,
+   <module>.certs in each folder the sources file names (lib, laws, proofs), signed together in the order their listing gives. */
+CERTIFICATES_EXTENSION := ".certs"
+SIGNATURE_SUFFIX := ".sig"
+TYPES_CERTIFIED := "types/types${CERTIFICATES_EXTENSION}"
+# the declarations a certificates file keeps beside it (typed_cache.wax), signed with it where it is there
+TYPES_DECLARATIONS := TYPES_CERTIFIED + ".declarations"
+# the folders of source a seed holds beside its compiler, whose certificates scripts/certify.sh signs, one list both read
+SOURCES_PART := "certificates/sources"
+LIBRARY_CERTIFIED := "find $(cat ${SOURCES_PART}) -name '*${CERTIFICATES_EXTENSION}' | LC_ALL=C sort"
+LIBRARY_SIGNATURE := "${LIBRARY_PART}/library${CERTIFICATES_EXTENSION}${SIGNATURE_SUFFIX}"
+SIGNERS_PART := "certificates/allowed_signers"
+CERTIFICATE_SIGNER := "wax"
+CERTIFICATE_NAMESPACE := "wax-certificate"
+# the command that checks a certificate set's signature
+SIGNATURE_CHECKER := "ssh-keygen"
+# wax verify hands these options on to the verify tool, each with its value.
+VERIFY_FORWARDED: list<CommandOption> = [Lean]
+# the options wax verify hands on to the verify tool as given: trusting no certificate, and stating the open questions in the Lean file
+TOOL_FLAGS: list<CommandOption> = [Again, Questions]
+# wax verify's options without a value, which the tool is not handed as given
+VERIFY_FLAGS: list<CommandOption> = [Strict, All] + TOOL_FLAGS
+/* `wax usage <word> [<file|folder>]`, `wax rename <word> <new> [<file|folder>]`: the usage tool beside it, run the same way
+   on the files of the place (the current folder by default), `--at <file:line:col>` told to it; its words, then the word
+   arguments each takes before the place, and the option naming the new word */
+USAGE_PART := "usage.wasm"
+FIX_PART := "fix.wasm"
+# `wax fix rules <file>`: the rule file it applies, alone, instead of the default rules
+RULES_WORD := "rules"
+APPLY_COMMAND := "apply"
+FIX_COMMAND := "fix"
+DEFAULT_PLACE := "."
+KERNEL_CLAIM := "@kernel("
+# said beside a run's failure of a law the kernel proved: the two judges disagree
+DISAGREEMENT := " (the kernel proved it, the run failed it)"
+# what an option word starts with, long (`--wasm`) or short (`-g`); the program's file is the word without it
+OPTION_START := "-"
+WAX_SUFFIX := ".wax"
+# A wait status stores its exit code in the byte above its signal.
+STATUS_UNIT := 256
+
+/* the command line by WASI: the command, the program, its arguments, read into new memory of their own (system.wax's
+   arguments() reads them from the Bytes cell, into the words run.wax keeps past it, and maps, which a native
+   build takes not) */
+command_line() as list<text> := {
+	count_at = out_cell(OutCell.ArgumentCount)
+	bytes_count_at = out_cell(OutCell.ArgumentBytesCount)
+	args_sizes_get(count_at, bytes_count_at)
+	addresses = text_address(text_made(4 * memory_word(count_at)))
+	args_get(addresses, text_address(text_made(memory_word(bytes_count_at))))
+	words: list<text> = []
+	for i in (0) .. memory_word(count_at) {
+		words.add(c_text_from(host_of(c_address(memory_word(addresses + 4 * i)))))
+	}
+	words
+}
+# The result contains the text followed by the list's items from item `from` (from 1) on.
+followed(first: text, xs: list<text>, from: int) as list<text> := {
+	joined = [first]
+	for i in (from) .. #xs + 1 { joined.add(xs#i) }
+	joined
+}
+
+# a new file in the temporary folder by the template, `suffix_bytes` of it kept; its path
+temporary_made(template: text, suffix: text) as text := {
+	path = temporary_path(template)
+	close(mkstemps(path, byte_count(suffix)))
+	path
+}
+/* a program file, as warp tells one (core/native/warp.warp is_warp_file): its name ends in .wax or .warp, or a file of
+   that name is there; any other argument is code */
+is_program_file(name: text) as bool := name.ends_with(WAX_SUFFIX) or name.ends_with(".warp") or realpath(name, 0) != ""
+/* the code an argument gives in place of a program file, which the compiler reads on its standard input: standard
+   input's own for `-`; "" for a file */
+code_of(argument: text) as text := if argument == STANDARD_INPUT_PATH then input_rest() else if is_program_file(argument) then "" else argument
+
+# the tests of the areas named after `test`, run by test/wax/run.sh; its exit status is this run's
+tested(words: list<text>) := {
+	tree = tree_above(realpath(".", 0))
+	if tree == "" { eprint("wax test runs in wax's tree: no ${TESTS_SCRIPT} in this folder or above it"); exit(2) }
+	script_ran(followed("'${tree}/${TESTS_SCRIPT}' ${CommandOption.Wait}", words, 2))
+}
+# Return the folder or its nearest ancestor that holds the tests' script, or "" if none does.
+tree_above(folder: text) as text := if folder == "" then "" else if access(folder + "/" + TESTS_SCRIPT, EXISTS) == 0 then folder else tree_above(folder_of(folder))
+# the check tool run on these arguments, its lines and refusal the run's: its exit status
+check_status(arguments: list<text>) as int := system("'${executable_path}' '${seed_part(CHECK_PART)}' ${CommandOption.Seed} '${seed_part("")}' ${arguments.map(word => "'${word}'").join(" ")}")
+/* `wax proved <program> [arguments…]` (wiki/cli.md "Build modes"): the program run only once every condition its types
+   leave is proved, else refused by the check, naming the first one left; built as `wax verify <program> <module>`
+   builds it, without the run checks of the conditions proved */
+proved_ran(words: list<text>) := {
+	if check_status([(Strict as text), words#2]) != 0 { exit(1) }
+	built = run_begun(words#2)
+	if laws_checked(words#2, built: built).refused { exit(1) }
+	built_ran(module_compiled(built), words, code_of(words#2))
+}
+/* `wax verify [--strict] [--lean <file.lean> [--questions]] [<file.wax>]` (wiki/cli.md "Proofs"): each law's verdict (laws_checked),
+   what was said beside them on standard error; then the conditions the program's types leave to the run, a line each
+   (the check tool, wax/prove/check.wax); then what the verdicts rest on, the axioms they name, the library's
+   kernel claims (each a function whose body the kernel's definition must agree with) and the kernel's files, which
+   check every proof. The run exits 1 where a law fails, and with --strict where anything is left unproved */
+verified(words: list<text>) := {
+	strict = words.contains(Strict as text)
+	forwarded = forwarded_options(words.filter(word => not VERIFY_FLAGS.any(flag => flag == word)), VERIFY_FORWARDED)
+	given = forwarded.rest
+	stray = given.drop(1).find(word => word.starts_with(OPTION_START))
+	if stray != ø or #given < 2 or #given > 3 { usage_refused(Action.Verify, stray) }
+	/* a module path after the program, `wax verify app.wax out.wasm`: the program built there by the check, without the
+	   run checks of the conditions it proved */
+	module = if #given > 2 and given.last.ends_with(MODULE_SUFFIX) then given.last else ""
+	# `--all`: then each module of source the program uses, in turn, its laws' verdicts named after it, `logic.swapped: Proved`
+	used = if words.contains(All as text) then temporary_made(VERDICTS_TEMPLATE, VERDICTS_SUFFIX) else ""
+	checked = if #given < 2 then LawsChecked([], [], no) else laws_checked(given#2, forwarded.value, module, certificates_given(words) + (if used == "" then "" else " ${CommandOption.Used} '${used}'"))
+	modules = if used == "" then [] else lines_of(file_text(used)).filter(file => file != "")
+	if used != "" { unlink(used) }
+	shown = checked.verdicts + modules.flat_map(file => laws_checked(file, certificates: certificates_given(words)).verdicts.map(verdict => "${file.split("/").last.split(WAX_SUFFIX)#1}.${verdict}"))
+	for line in checked.said { eprint(line) }
+	for line in shown { print line }
+	verdicts = shown.map(verdict_read).compact()
+	# a program typing refused has no run to leave conditions to, and its refusals are said once, above
+	failed = checked.refused or verdicts.any(verdict => verdict.said.starts_with(FAILED))
+	# the check certifies the program where no law is refused or FAILED (extensions/certified.wax)
+	left = #given >= 2 and not checked.refused and check_status((if strict then [(CommandOption.Strict as text)] else []) + (if failed then [] else [(CommandOption.Certified as text)]) + [given#2]) != 0
+	claims = seed_listed("grep -o '${KERNEL_CLAIM}[^)]*)' ${TYPES_FOLDER}/*${WAX_SUFFIX}").map(claim => "${claim.split(KERNEL_CLAIM).last.split(")")#1} (${claim.split(":")#1})")
+	kernel = seed_listed("ls ${KERNEL_FOLDER}/*${WAX_SUFFIX}")
+	if kernel is empty { eprint("wax verify: ${seed_part("")} holds no kernel sources to list") }
+	print "${REST_HEADING} ${(shown.flat_map(rested_on).unique() + claims + kernel).join(REST_SEPARATOR)}"
+	unproved = left or verdicts.any(verdict => not (verdict.said.starts_with(PROVED) or verdict.said == AXIOM))
+	if failed or strict and unproved { exit(1) }
+}
+# The options among the words, each as the verify tool is handed it, and the words without them.
+forwarded_options(words: list<text>, options: list<CommandOption>) as Taken := options.fold(Taken("", words), (forwarded, option) => {
+	taken = option_taken(forwarded.rest, [option])
+	Taken(if taken.value == "" then forwarded.value else "${forwarded.value} ${option} '${taken.value}'", taken.rest)
+})
+/* The certificate options for the verify tool: certificates used and written, with the flags among the words, and each
+   set of certificate files in the seed folder whose signature is by wax's key; a set missing or whose signature fails
+   is said in a line and left out, and the proofs it would have certified are searched. */
+certificates_given(words: list<text>) as text := {
+	sets = [[TYPES_CERTIFIED + SIGNATURE_SUFFIX, TYPES_CERTIFIED] + seed_listed("ls ${TYPES_DECLARATIONS} 2>/dev/null"), [LIBRARY_SIGNATURE] + seed_listed(LIBRARY_CERTIFIED)]
+	files = sets.filter(signed_files => #signed_files > 1).flat_map(signed_files => certificates_signed(seed_part(signed_files[0]), signed_files[1 ..].map(seed_part)))
+	([CommandOption.Certificates as text] + TOOL_FLAGS.filter(flag => words.contains(flag as text)).map(flag => flag as text) + files.map(file => "${CommandOption.Signed} '${file}'")).join(" ")
+}
+# A set's files: one missing is said by name, and a failing signature names the set by its one file or by its signature.
+certificates_signed(signature: text, files: list<text>) as list<text> := {
+	missing = files.find(file => system("test -f '${file}'") != 0)
+	if missing != ø { return certificates_unused("${missing!} is missing") }
+	if system("command -v ${SIGNATURE_CHECKER} >/dev/null 2>&1") != 0 { return certificates_unused("no ${SIGNATURE_CHECKER} checks the signature ${signature}") }
+	named = if #files == 1 then "${files[0]} is" else "the ${#files} certificate files ${signature} covers are"
+	if system("cat ${files.map(file => "'${file}'").join(" ")} | ${SIGNATURE_CHECKER} -Y verify -f '${seed_part(SIGNERS_PART)}' -I ${CERTIFICATE_SIGNER} -n ${CERTIFICATE_NAMESPACE} -s '${signature}' >/dev/null 2>&1") != 0 {
+		return certificates_unused("${named} not signed by the key ${seed_part(SIGNERS_PART)} names")
+	}
+	files
+}
+certificates_unused(why: text) as list<text> := {
+	eprint("wax verify: ${why}: their proofs are searched")
+	[]
+}
+# Return the lines a shell command prints in the seed folder (the native code has no folder listing of its own).
+seed_listed(command: text) as list<text> := command_listed("cd '${seed_part("")}' && ${command}")
+command_listed(command: text) as list<text> := {
+	listing = temporary_made(VERDICTS_TEMPLATE, VERDICTS_SUFFIX)
+	system("${command} >'${listing}' 2>/dev/null")
+	lines = lines_of(file_text(listing))
+	unlink(listing)
+	lines
+}
+# whether a place is a folder, asked of the host's shell: the driver runs on its own host words, not the types module's
+names_folder(place: text) as bool := system("test -d '${place}'") == 0
+is_place(name: text) as bool := system("test -e '${name}'") == 0
+# the program files of a place, the file itself or the .wax files in a folder, the folders' own order kept
+place_files(place: text) as list<text> := if names_folder(place) then command_listed("find '${place}' -name '*${WAX_SUFFIX}' | sed 's#^[.]/##' | sort") else [place]
+# A command's words refused with its usage, naming the word that is no option of it; exit status 2.
+usage_refused(action: Action, stray: text? = ø) := {
+	eprint("wax: ${if stray != ø then "${stray!} is no option of this command; it is " else "it is "}${row_doing(action).written}")
+	exit(2)
+}
+/* `wax usage` and `wax rename`: the words they take (a word, and the new word for a rename) then the place, `--at
+   <file:line:col>` before them, refused with the command's usage when they are not given */
+usage_ran(action: Action, words: list<text>) := {
+	given = words.drop(1)
+	told: list<text> = []
+	if #given >= 2 and CommandOption.At == given#1 {
+		told = [(CommandOption.At as text), given#2]
+		given = given.drop(2)
+	}
+	taken = if action == Action.Rename then 2 else 1
+	stray = given.find(word => word.starts_with(OPTION_START))
+	if stray != ø or #given < taken or #given > taken + 1 { usage_refused(action, stray) }
+	files = place_files(if #given > taken then given#(taken + 1) else DEFAULT_PLACE)
+	if files is empty { eprint("wax: no ${WAX_SUFFIX} file in ${given#(taken + 1)}"); exit(2) }
+	renamed = if action == Action.Rename then [(CommandOption.Rename as text), given#2] else []
+	command = [executable_path, seed_part(USAGE_PART), (Seed as text), seed_part("")] + told + renamed + [given#1] + files
+	tool_ran(command)
+}
+# Run a tool's command with each word quoted; wax exits with 1 on any failure.
+tool_ran(command: list<text>) := exit(if succeeded(command) then 0 else 1)
+# Check whether a command exits 0 when each word is quoted.
+succeeded(command: list<text>) as bool := system(command.map(word => "'${word}'").join(" ")) == 0
+/* `wax fix [check] [--rules <file>] [<file|folder>]`: fix.wasm over the place's files, `check` listing what it would
+   change (extensions/usage/fix.wax) */
+fix_ran(words: list<text>) := {
+	checking = #words > 1 and words#2 == CHECK_COMMAND
+	given = words.drop(if checking then 2 else 1)
+	if given is not empty and given#1 == RULES_WORD { rules_aliased(FIX_COMMAND, words, checking) }
+	if #given > 1 or given.any(word => word.starts_with(OPTION_START)) { usage_refused(Action.Fix) }
+	files = place_files(if given is empty then DEFAULT_PLACE else given#1)
+	if files is empty { eprint("wax: no ${WAX_SUFFIX} file in ${given#1}"); exit(2) }
+	# Apply the default rules, then the whole layout as wax format writes it.
+	fixed = succeeded(fix_command([], checking, files))
+	laid = files.map(file => if checking then not layout_listed(file) else layout_written(file))
+	exit(if fixed and laid.all(ok => ok) then 0 else 1)
+}
+# Build fix.wasm's command line with the rule file's option, check's option, then the files.
+fix_command(rules: list<text>, checking: bool, files: list<text>) as list<text> := [executable_path, seed_part(FIX_PART), (Seed as text), seed_part("")] + rules + (if checking then [(Check as text)] else []) + files
+# `wax fix rules …` is `wax apply …`, said with a got-it note; `wax format rules …` is apply and then the layout
+rules_aliased(command: text, words: list<text>, checking: bool) := {
+	laid = command == FORMAT_COMMAND
+	if not laid { eprint("got it: wax ${command} ${RULES_WORD} is wax ${APPLY_COMMAND}") }
+	applied([words#1] + (if checking then [CHECK_COMMAND] else []) + words.drop(if checking then 3 else 2), laid)
+}
+/* `wax apply [check] <rule file> [<file|folder>]`: only the rule file's rules, in place, comments and layout kept, or
+   then the whole layout as well (wax format rules); without a place nothing is written: the project's changes are
+   listed, and how to write them (name `.`) */
+applied(words: list<text>, laid: bool = no) := {
+	checking = #words > 1 and words#2 == CHECK_COMMAND
+	given = words.drop(if checking then 2 else 1)
+	if given is empty or #given > 2 or given.any(word => word.starts_with(OPTION_START)) { usage_refused(Action.Apply) }
+	listing = checking or #given == 1
+	files = place_files(if #given == 1 then DEFAULT_PLACE else given#2)
+	if files is empty { eprint("wax: no ${WAX_SUFFIX} file in ${given#2}"); exit(2) }
+	ruled = succeeded(fix_command([(CommandOption.Rules as text), given#1], listing, files))
+	layout = if not laid then [] else files.map(file => if listing then not layout_listed(file) else layout_written(file))
+	clean = ruled and layout.all(ok => ok)
+	if #given == 1 and not clean {
+		eprint("wax: nothing written; to write these, name the place: wax ${if laid then "${FORMAT_COMMAND} ${RULES_WORD}" else APPLY_COMMAND} ${given#1} .")
+	}
+	exit(if clean then 0 else 1)
+}
+# a file written in wax's canonical layout, left as it is where that is its layout already; whether the format took it
+layout_written(file: text) as bool := {
+	canonical = temporary_made(FORMATTED_TEMPLATE, WAX_SUFFIX)
+	took = system("${formatted_into(file, canonical)} && { cmp -s '${canonical}' '${file}' || cat '${canonical}' >'${file}'; }") == 0
+	unlink(canonical)
+	took
+}
+# Return the axioms a verdict rests on: an axiom itself, or those its law names (`uses_given: Proved, rests on given`).
+rested_on(verdict: text) as list<text> := {
+	read = verdict_read(verdict) ?? return []
+	if read.said == AXIOM then [read.law] else if verdict.contains(RESTS_ON) then verdict.split(RESTS_ON).last.split(", ") else []
+}
+/* What checking a program's laws found: the verify program's verdicts, the kernel's, joined with those of the laws run
+   (the module the verify program wrote of the same typing, its laws' trial callers called, run.wax laws_ran, never its
+   main), then the laws of each module it uses by their stamps (wax build --wasm writes them); what was said beside, the
+   theory's refusal; each law's statement the kernel proved, where the run broke none of them;
+   and whether the verify program itself exited failing (prove/options.wax FAILED_EXIT) */
+class LawsChecked { verdicts: list<text>; said: list<text>; refused: bool }
+# the laws checked, and the program built into `built` where one is named, a file the check removes first
+laws_checked(program: text, lean: text = "", built: text = "", certificates: text = "") as LawsChecked := {
+	global collector
+	proved = temporary_made(VERDICTS_TEMPLATE, VERDICTS_SUFFIX)
+	ran = temporary_made(VERDICTS_TEMPLATE, VERDICTS_SUFFIX)
+	module = temporary_made(MODULE_TEMPLATE, MODULE_SUFFIX)
+	building = if built == "" then "" else "${CommandOption.Built} '${built}'"
+	if built != "" { unlink(built) }
+	refused = system("'${executable_path}' '${seed_part(VERIFY_PART)}' ${CommandOption.Seed} '${seed_part("")}' ${CommandOption.Module} '${module}' ${building} ${lean} ${certificates} '${program}' >'${proved}'") != 0
+	run_engine = engine_changed(collector, INTERRUPTED)
+	laws = if file_text(module) is empty then 0 else module_compiled(module)
+	trapped = if laws == 0 then [] else laws_ran(laws, program, ran)
+	engine_back(run_engine)
+	kernel = lines_of(file_text(proved))
+	shown = verdicts_joined(kernel, run_verdicts(lines_of(file_text(ran)), trapped))
+	said = kernel.filter(line => verdict_read(line) == ø)
+	used = if laws == 0 then [] else imported_modules(laws).map(name => module_path(name, program))
+	stamped = used.filter(path => path != "" and not path.starts_with(seed_part(""))).flat_map(stamps_of)
+	for path in [proved, ran, module] { unlink(path) }
+	LawsChecked(shown + stamped, said, refused)
+}
+/* the run's verdicts: a law prints its start (prove/verdicts.wax STARTED) before its verdict, so a start no verdict
+   follows is a trapped law's and takes that law's verdict; any other line is the program's own */
+run_verdicts(lines: list<text>, trapped: list<text>) as list<Verdict> := {
+	read = lines.map(verdict_read).compact()
+	stopped = 0
+	verdicts: list<Verdict> = []
+	for at in 1 to #read {
+		if (read#at).said != STARTED { verdicts += [read#at] }
+		else if at == #read or (read#(at + 1)).said == STARTED {
+			stopped += 1
+			verdicts += [Verdict((read#at).law, trapped#stopped)]
+		}
+	}
+	verdicts
+}
+/* the laws of a module the program uses, one of its own and not wax's (the library in the seed folder), by their
+   stamps, its section's lines; a module without the section was never checked, so its laws are Untested */
+stamps_of(path: text) as list<text> := {
+	stamps = section_text(path, LAWS_SECTION)
+	if stamps is empty then [path.split("/").last + LAW_SEPARATOR + UNTESTED] else lines_of(stamps)
+}
+# A law's verdict has the form `wax verify` prints, `positive: Tested`.
+class Verdict { law: text; said: text }
+# Return the verdict a line states, or ø for a line that states none, a refusal.
+verdict_read(line: text) as Verdict? := {
+	parts = line.split(LAW_SEPARATOR)
+	at = (2 to #parts).list().find(at => VERDICT_WORDS.any(word => (parts#at).starts_with(word))) ?? return ø
+	Verdict(parts.take(at - 1).join(LAW_SEPARATOR), parts.drop(at - 1).join(LAW_SEPARATOR))
+}
+/* the kernel's verdict of each law, and beside it the run's: a run that failed says so whatever the kernel says (a
+   Proved law that fails when it runs shows its translation is wrong), one that held makes an Untested law Tested; a law
+   only the run gave a verdict, the theory having refused it, keeps its place. In the program's order, the run's, then
+   the laws only the kernel gave a verdict */
+verdicts_joined(kernel: list<text>, tried: list<Verdict>) as list<text> := {
+	proved = kernel.map(verdict_read).compact()
+	shown = tried.map(trial => Verdict(trial.law, verdict_beside(proved.find(verdict => verdict.law == trial.law), trial)))
+	(shown + proved.filter(verdict => not tried.any(trial => trial.law == verdict.law))).map(verdict => verdict.law + LAW_SEPARATOR + verdict.said)
+}
+verdict_beside(proved: Verdict?, tried: Verdict) as text := if proved != ø and (proved!).said.starts_with(PROVED) and tried.said.starts_with(FAILED) then tried.said + DISAGREEMENT else if proved is ø or tried.said.starts_with(FAILED) or (proved!).said.starts_with(UNTESTED) or (proved!).said == TESTED then tried.said else (proved!).said
+# Return the lines of a text, leaving out empty lines.
+lines_of(t: text) as list<text> := t.split("\n").filter(line => not line is empty)
+# `wax format app.wax samples`: each program file written in its canonical layout in place (wiki/cli.md); other words are
+# the compiler's own command of that name
+FORMAT_COMMAND := "format"
+CHECK_COMMAND := "check"
+compiler_ran(command: text, words: list<text>) := module_file_ran([words#1, compiler_path, command] + words.drop(1))
+/* `wax format check <file.wax>` lists the lines the format would change, the file formatted into a temporary file of
+   this template */
+FORMATTED_TEMPLATE := "/wax-formatted-XXXXXX.wax"
+formatted(words: list<text>) := if words#2 == RULES_WORD or #words > 2 and words#2 == CHECK_COMMAND and words#3 == RULES_WORD then rules_aliased(FORMAT_COMMAND, words, words#2 == CHECK_COMMAND) else if words#2 == CHECK_COMMAND then format_checked(words.drop(2)) else if words.drop(1).all(is_place) then exit(if words.drop(1).flat_map(place_files).map(formatted_in_place).all(took => took) then 0 else 1) else compiler_ran(FORMAT_COMMAND, words)
+# a file laid out in place, named on stderr where that changed it; whether the format took it
+formatted_in_place(file: text) as bool := {
+	before = file_text(file)
+	took = layout_written(file)
+	if file_text(file) != before { eprint("formatted ${file}") }
+	took
+}
+/* each line of the file the format would change, `app.wax:3: layout: <the line formatted>`; the run exits 1 if any
+   would, else 0. `--since <ref>` checks only the lines git diff shows changed since that ref, `--since origin/main`
+   a branch's own lines */
+format_checked(given: list<text>) := {
+	since = #given > 0 and given#1 == CommandOption.Since as text
+	if #given != (if since then 3 else 1) {
+		eprint("wax: it is ${FORMAT_CHECK_WRITTEN}")
+		exit(2)
+	}
+	exit(if layout_listed(given.last, if since then changed_lines(given.last, given#2) else ø) then 1 else 0)
+}
+# git's unified diff without context: a hunk `@@ -a,b +c,d @@` names the lines a to a + b - 1 of the old file that the
+# lines c to c + d - 1 of the new one replace
+DIFF_TEMPLATE := "/wax-diff-XXXXXX.txt"
+HUNK_START := "@@ "
+# Return the spans [a, b, c, d] of each hunk of the git diff the arguments ask; git's refusal the run's.
+hunks_of(arguments: text) as list<list<int>> := {
+	diff = temporary_made(DIFF_TEMPLATE, ".txt")
+	refused = system("git diff --no-color -U0 ${arguments} >'${diff}' || test $? = 1") != 0
+	hunks = lines_of(file_text(diff)).filter(line => line.starts_with(HUNK_START))
+	unlink(diff)
+	if refused { exit(2) }
+	hunks.map(hunk => span_of(hunk.split(" ")#2) + span_of(hunk.split(" ")#3))
+}
+# Return a hunk's span `-a,b` or `+c,d` as [a, b], its count 1 where git leaves it out.
+span_of(field: text) as list<int> := {
+	parts = field[1 ..].split(",")
+	[int(parts#1), if #parts > 1 then int(parts#2) else 1]
+}
+# the lines of the file, counted from 1, that git diff shows changed since a ref
+changed_lines(file: text, ref: text) as list<int> := hunks_of("'${ref}' -- '${file}'").flat_map(hunk => ((hunk#3) .. hunk#3 + hunk#4).list())
+# Return the shell command that writes a file in wax's canonical layout into another file.
+formatted_into(file: text, canonical: text) as text := "'${executable_path}' '${compiler_path}' ${FORMAT_COMMAND} '${file}' >'${canonical}'"
+/* each line of the file the layout would change, of the given lines (counted from 1) where some are, printed with its
+   formatted line, "" where the layout drops it; the lines a hunk adds beyond those it replaces go with its last line.
+   Whether any would, or the format refused the file */
+layout_listed(file: text, only: list<int>? = ø) as bool := {
+	canonical = temporary_made(FORMATTED_TEMPLATE, WAX_SUFFIX)
+	refused = system(formatted_into(file, canonical)) != 0
+	wanted = file_text(canonical).split("\n")
+	hunks = if refused then [] else hunks_of("--no-index -- '${file}' '${canonical}'")
+	unlink(canonical)
+	if refused { return yes }
+	listed = hunks.flat_map(hunk => ((0) .. max(hunk#2, hunk#4)).list().filter(at => only == ø or (only!).contains(hunk_line(hunk, at))).map(at => "${file}:${hunk_line(hunk, at)}: layout: ${if at < hunk#4 then wanted[hunk#3 + at - 1] else ""}"))
+	for line in listed { print line }
+	listed is not empty
+}
+# Return the file's line, counted from 1, that a hunk's line at the place rewrites.
+hunk_line(hunk: list<int>, at: int) as int := max(hunk#1 + max(min(at, hunk#2 - 1), 0), 1)
+# the program built by the compiler this wax runs
+built(words: list<text>) := {
+	given = words.drop(1)
+	options = given.filter(word => word.starts_with(OPTION_START))
+	program = given.find(word => not word.starts_with(OPTION_START)) ?? ""
+	if not program.ends_with(WAX_SUFFIX) { eprint("wax build takes a .wax file: wax build app.wax makes app"); exit(2) }
+	base = bytes_between(program, 0, byte_count(program) - byte_count(WAX_SUFFIX))
+	# `--certificates`: the build proves what it compiles with the certificates that still hold, writing the rest (wiki/cli.md)
+	certified = if options.contains(Certificates as text) then certificates_given([]) else ""
+	if options.contains(Wasm as text) {
+		return wasm_built(program, base, trim_passes(options), options.filter(option => option == Debug as text), certified)
+	}
+	if options.contains(Certificates as text) { laws_checked(program, certificates: certified) }
+	script_ran([seed_part(BUILD_PART), (Wax as text), executable_path, compiler_path, program, base])
+}
+# the program compiled into app.mod.wasm (with the compiler options given, `-g`), linked with the modules it uses into app.full.wasm, trimmed into app.wasm
+wasm_built(program: text, base: text, passes: text, compiling: list<text>, certificates: text) := {
+	module = base + MOD_ENDING
+	/* app.wasm, compiled for others to use, carries its laws' verdicts, checked once here: a use never checks them again.
+	   The check builds it, each condition it proved without its run check and each law it proved carried as a theorem
+	   for the programs using it; a build given compiler options, or one the check could not build, is compiled */
+	checked = laws_checked(program, built: if compiling is empty then module else "", certificates: certificates)
+	if (compiling is not empty or access(module, EXISTS) != 0) and not module_ran(module_loaded(compiler_path), [compiler_path] + compiling + [program, module], compiler_path) {
+		exit(1)
+	}
+	used = linked_modules(module)
+	starting = temporary_made(STARTING_TEMPLATE, STARTING_SUFFIX)
+	file_written(starting, "wb", modules_starting(used))
+	# the program first, so its exports (main, warp/start, memory) keep their names; a module's clashing ones are renamed
+	merged = ([Linked(module, PROGRAM_NAME)] + used + [Linked(starting, STARTING_NAME)]).map(linked => "'${linked.path}' '${linked.name}'").join(" ")
+	full = base + FULL_ENDING
+	if system("wasm-merge ${BINARYEN_FEATURES} -g ${merged} --rename-export-conflicts -o '${full}'") != 0 or system("wasm-opt ${BINARYEN_FEATURES} -g ${passes} '${full}' -o '${base}${MODULE_SUFFIX}'") != 0 {
+		eprint(BINARYEN_MISSING)
+		exit(1)
+	}
+	unlink(starting)
+	section_added(base + MODULE_SUFFIX, LAWS_SECTION, checked.verdicts.join("\n"))
+	# A linked module imports no module, so it names no folder to find one in.
+	for linked in [full, base + MODULE_SUFFIX] {
+		section_dropped(linked, LIBRARY_SECTION)
+		section_dropped(linked, DECLARED_SECTION)
+	}
+}
+# wasm-opt's passes for the build's --trim, all of them where it has none
+trim_passes(options: list<text>) as text := {
+	trim = options.find(option => option.starts_with(Trim as text)) ?? return TRIMMED
+	passes = TRIM_PASSES.get(trim[byte_count(Trim as text) ..])
+	if passes == ø {
+		eprint("wax build --wasm trims all by default, or --trim=${TRIM_PASSES.keys.join(" or --trim=")}: ${trim}")
+		exit(2)
+	}
+	passes!
+}
+# Run the command and use its exit status for this run.
+script_ran(command: list<text>) := exit(system(command.join(" ")) ÷ STATUS_UNIT)
+
+/* the command line with the run's options taken off it, each before the program: its caps, `--memory-gb <n>`,
+   `--seconds <n>`, and its heap, `--heap-mb <n>` (run.wax memory_cap_gb, time_cap_seconds, heap_mb); the options told
+   to the programs it runs, `--no-window` as a line `no-window=yes` (main.c run_options), which also stops a window or
+   sound device opened (run.wax windowless), `--no-gc`, which also runs them without a collector (run.wax collector), and
+   `--backtrace`, which has their machine code ask the clock (run.wax interruption); and the options handed to the
+   program's compile, `--stage-costs` (compiler.wax compile_options) */
+options_taken(given: list<text>) as list<text> := {
+	global memory_cap_gb
+	global time_cap_seconds
+	global windowless
+	global heap_mb
+	global collector
+	global interruption
+	global compile_options
+	words = given
+	told = ""
+	while #words > 1 and (is_told_option(words#2) or is_compile_option(words#2)) or #words > 2 and is_cap_option(words#2) {
+		option = canonical_option(words#2)
+		if option != words#2 { eprint("got it: ${words#2} is ${option}") }
+		if MemoryGb == option { memory_cap_gb = cap_given(words) }
+		else if Seconds == option { time_cap_seconds = cap_given(words) }
+		else if HeapMb == option { heap_mb = cap_given(words) }
+		else if is_compile_option(option) { compile_options = compile_options + [option] }
+		else {
+			told = told + bytes_between(option, 2, byte_count(option)) + "=yes\n"
+			windowless = windowless or NoWindow == option
+			if NoGc == option { collector = NO_COLLECTOR }
+			if Backtrace == option { interruption = INTERRUPTED }
+		}
+		words = followed(words#1, words, if is_cap_option(option) then 4 else 3)
+	}
+	wax_run_options_set(told)
+	words
+}
+# the whole number a cap option is given, a value of any other form refused: `--seconds 1x` stops the run
+cap_given(words: list<text>) as int := {
+	if not is_digits(words#3) { eprint("wax: ${words#2} takes a whole number, not ${words#3}"); exit(2) }
+	atol(words#3)
+}
+
+/* what the command's action does with the command line, which holds the command's word no more (`wax run f.wax` is
+   `wax f.wax`) */
+ran(action: Action, words: list<text>) := match action {
+	Action.Help => print(help())
+	Action.Version => print(version())
+	Console => console_started(words)
+	Action.Build => built(words)
+	Action.Test => tested(words)
+	Verify => verified(words)
+	Format => formatted(words)
+	Uses => usage_ran(action, words)
+	Action.Rename => usage_ran(action, words)
+	Action.Fix => fix_ran(words)
+	Action.Apply => applied(words)
+	Action.Proved => proved_ran(words)
+	Action.Module => module_file_ran(words)
+	Action.Program => program_ran(words)
+}
+# the console, on a terminal after the version, as warp's console starts
+console_started(words: list<text>) := {
+	global collector
+	if on_terminal() { print(version()) }
+	engine_changed(collector, INTERRUPTED)
+	console(module_loaded(compiler_path))
+}
+# a compiled module, `wax m.wasm [arguments…]`: run as it is, its arguments from its file on
+module_file_ran(words: list<text>) := {
+	global run_input = words#2
+	if not module_ran(module_loaded(words#2), followed(words#2, words, 3), words#2) { ended(run_status()) }
+}
+/* the program's module, compiled or kept from an earlier run; then run: the module, the program's arguments after its
+   name (source_named), which is its first */
+program_ran(words: list<text>) := {
+	run_begun(words#2)
+	code = code_of(words#2)
+	built_ran(program_module(words#2, compiler_hash(), code), words, code)
+}
+# a program's run begun: its input named, the file its module goes to made and given
+run_begun(program: text) as text := {
+	global run_input = program
+	global module_file = temporary_made(MODULE_TEMPLATE, MODULE_SUFFIX)
+	module_file
+}
+# a program's module run, or the run ended where there is none; a program given as code has no file to be told
+built_ran(module: int, words: list<text>, code: text) := {
+	if module == 0 { ended(run_status()) }
+	named = source_named(words#2, code)
+	if code is empty { wax_run_options_set("${wax_run_options()}${PROGRAM_OPTION}=${named}\n") }
+	if not module_ran(module, followed(named, words, 3), named) { ended(run_status()) }
+}
+
+# Tell the programs this run runs about the library beside the compiler.
+wax_library_folder_set(seed_part(LIBRARY_PART))
+words = options_taken(command_line())
+engine_started()
+# `wax` alone starts the console.
+command = if #words < 2 then row_doing(Action.Console) else command_of(words#2)
+# a command followed by --help or -h shows its own usage and runs nothing: `wax rename --help`
+if command.words is not empty and words.drop(2).any(word => HELP_OPTIONS.contains(word)) {
+	print(listed(commands().filter(usage => usage.action == command.action)))
+	ended(0)
+}
+compile_options = compile_options + command.compiled_with
+ran(command.action, if command.words is empty then words else followed(words#1, words, 3))
+# (an exit, not a value: the program shows none, so its module holds no text)
+ended(0)

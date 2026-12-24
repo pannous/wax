@@ -1,0 +1,146 @@
+/* Listeners (wiki/signal.md): `on change total { … }`, `on set x { … }`, `whenever x > 5 { … }` and `once x == 5 { … }` hear
+   the writes of plain variables and fields. Each listener is given the names its expression reads, through the program's
+   `:=` values and functions too, and each write of such a name is followed by the word telling its listeners
+   (lib/signals.wax). The variables stay plain, so a copy copies, and a program without listeners is left as it is. */
+use kernel.forms
+use kernel.surface
+use core.stage
+use core.bindings
+use core.errors
+use core.language
+use core.parse.cascade
+use core.parse.operators
+use core.rules.stages
+use core.rules.lowering
+
+# the words a listener starts with, the library's enum of what a listener hears
+SET_WORDS := "on set"
+LISTENING := ["on change", SET_WORDS, "whenever", "once"]
+# the words hearing a list's items, functions of the library, whose lists' `xs += 3` tells the item too
+ADDING_WORDS := "on add"
+ITEM_LISTENING := [ADDING_WORDS, "on remove"]
+# the library's words that add a listener and that tell the listeners of a name written
+HEARD_WORD := "heard"
+ANNOUNCED_WORD := "announced"
+GROWN_WORD := "grown"
+GROWING := "+="
+USE_WORD := "use"
+SIGNALS_MODULE := "signals"
+# the new value's name in a listener, and the word that says the same
+VALUE_WORD := "value"
+
+class Listener { words: text; watched: Node; act: Node }
+# what a program with listeners defines and writes: its definitions' bodies by name, the names it writes, its classes' fields, the variables of the function at hand and the fields of the object it is a method of
+class Told { bodies: map<text, list<Node>> = {}; written: list<text> = []; records: map<text, list<text>> = {}; own: list<text> = []; fields: list<text> = []; grown: list<text> = [] }
+
+# The shape rules part `if c then x = 1` into its condition and its write, so listeners are made of a program shaped already.
+listeners_shaped(language: Language) := language.build.shapers.add(program => if anywhere(program, n => listener_in(n, LISTENING + ITEM_LISTENING) != ø) then listening(rewritten_by(language, language.grammar.shape_rules, program)) else program)
+
+listener_in(n: Node, words_heard: list<text> = LISTENING) as Listener? := match n {
+	List(items, Bracket.None, Space) => {
+		words = (1 to #items - 2).find(count => words_heard.contains(spelled(items, count))) ?? return ø
+		if is_block(items.last) then Listener(spelled(items, words), single_phrase(items[words .. #items - 1]), items.last) else ø
+	}
+	_ => ø
+}
+spelled(items: list<Node>, count: int) as text := items.take(count).map(item => text(item)).join(" ")
+single_phrase(words: list<Node>) as Node := if #words == 1 then words#1 else phrase_list(words)
+
+listening(program: Node) as Node := {
+	told = Told()
+	for n in nodes_in(program) { noticed(n, told) }
+	unused = nodes_in(program).find(n => listener_in(n, ITEM_LISTENING) != ø)
+	if unused != ø and not top_level_statements(program).any(n => names_used(n).take(1) == [USE_WORD] and names_used(n).contains(SIGNALS_MODULE)) { refused(unused!, "a list tells its items only where the program says so: write use signals") }
+	told.grown = nodes_in(program).flat_map(n => reads_of(listener_in(n, [ADDING_WORDS]) ?? return [], told))
+	heard = told.grown + nodes_in(program).flat_map(n => reads_of(listener_in(n) ?? return [], told))
+	told.written = told.written.filter(name => name in heard).unique
+	telling(program, told)
+}
+noticed(n: Node, told: Told) := {
+	match n { Record(name, fields, variants) => { told.records[text(name)] = items_of(fields).map(field => head_word(field)) }; _ => ø }
+	defined = operands(n, Op.Define)
+	if defined is not empty { told.bodies[head_word(defined#1)] = (told.bodies.get(head_word(defined#1)) ?? []) + [defined#2] }
+	told.written = told.written + places_written(n).flat_map(place => [place_word(place), field_word(place_word(place))])
+}
+# the two sides of a definition or an assignment, none of any other code
+operands(n: Node, sign: Op) as list<Node> := match n { Call(called, parts) => if text(called) == text(sign) then parts else []; _ => [] }
+places_written(n: Node) as list<Node> := operands(n, Op.Assign).take(1).flat_map(places_in)
+# the word a definition's head defines, `f` of `f(a: int): int`
+head_word(head: Node) as text := match head { Key(name, op, rest) => head_word(name); _ => text(names_used(head)#1) }
+
+# the names a listener's expression reads, those of the definitions it names among them
+reads_of(listener: Listener, told: Told) as list<text> := {
+	read = names_read(listener.watched)
+	at = 1
+	while at <= #read {
+		for body in told.bodies.get(read#at) ?? [] { read = (read + names_read(body).flat_map(name => [name, field_word(name)])).unique }
+		at += 1
+	}
+	read
+}
+# the names an expression reads, a field's among them: person, age and .age of `person.age`; a method writes its field as age
+names_read(n: Node) as list<text> := (names_used(n) + nodes_in(n).flat_map(each => match each { Get(subject, Text(field)) => [field, field_word(field)]; _ => [] })).unique
+field_word(name: text) as text := "." + name
+# the variables and fields a written place names: `xs#1 = 2` and `xs[0] = 2` write xs, `ann.age = 32` the field age of ann, `(a, b) = …` both
+places_in(place: Node) as list<Node> := match place {
+	Variable(name, kind) => [name]
+	Get(subject, Text(field)) => [place]
+	Get(subject, key) => places_in(subject)
+	Item(subject, index) => places_in(subject)
+	Key(head, op, rest) => places_in(head)
+	List(items, Bracket.None, Space) => places_in(items.last)
+	List(items, Round, Comma) => items.flat_map(places_in)
+	Call(called, parts) => if text(called) == text(Op.Dot) then [place] else places_in(parts#1)
+	_ => if place is symbol then [place] else []
+}
+place_word(place: Node) as text := match place { Get(subject, key) => field_word(text(key)); Call(dot, parts) => field_word(text(parts#2)); _ => text(place) }
+# the object whose field a place names, `[ann]` of ann.age, `[]` of any other
+owner_of(place: Node) as Node := data_list(match place { Get(subject, Text(field)) => [subject]; Call(dot, parts) => if text(dot) == text(Op.Dot) then [parts#1] else []; _ => [] })
+
+# a program's code with its listeners made and each heard write followed by the word telling them
+telling(n: Node, told: Told) as Node := {
+	listener = listener_in(n)
+	if listener != ø { return listener_made(listener!, told, n) }
+	defined = operands(n, Op.Define)
+	if defined is not empty and told.own is empty and own_names(defined) is not empty { return telling(n, Told(told.bodies, told.written, told.records, own_names(defined), own_fields(defined#1, told), told.grown)) }
+	match n {
+		# a field's default, `class Player { team = "" }`, writes nothing
+		Record(name, fields, variants) => n
+		# a write that is a body or an arm of its own, `f() := x = 1`, becomes a block of the write and its telling
+		Call(called, parts) => if tellings(n, told) is empty then within(n, told) else refitted(List(statement_telling(n, told), Curly, Newline), n)
+		# `f(b = 1)` names a parameter and writes nothing
+		Key(head, Op.None, List(arguments, Round, separator)) => refitted(Key(head, Op.None, List(arguments.map(argument => within(argument, told)), Round, separator)), n)
+		List(items, bracket, separator) => if bracket == Curly or separator == Newline or separator == Semicolon then refitted(List(items.flat_map(item => statement_telling(item, told)), bracket, if separator == Separator.None then Newline else separator), n) else within(n, told)
+		_ => within(n, told)
+	}
+}
+# the parameters of a definition and the variables its body makes with `let`
+own_names(defined: list<Node>) as list<text> := names_used(defined#1).drop(1) + nodes_in(defined#2).flat_map(n => match n { Variable(name, kind) => if is_kind_word(kind, DefinitionKind.Local) then [text(name)] else []; _ => [] })
+# the fields a method's object has, by its first parameter `self: Person`
+own_fields(head: Node, told: Told) as list<text> := nodes_in(head).flat_map(n => match n { Key(name, Colon, type) => if text(name) == SELF_WORD then told.records.get(text(type)) ?? [] else []; _ => [] })
+within(n: Node, told: Told) as Node := rebuilt(n, part => telling(part, told))
+# a statement, a write followed by its telling
+statement_telling(n: Node, told: Told) as list<Node> := {
+	after = tellings(n, told)
+	if after is empty { return [telling(n, told)] }
+	grown = grown_by(n)
+	if grown == ø or not place_word(places_written(n)#1) in told.grown { return [within(n, told)] + after }
+	held = fresh_symbol(GROWN_WORD)
+	place = operands(n, Op.Assign)#1
+	[refitted(Call(symbol(text(Op.Assign)), [held, within(grown!, told)]), grown!), rebuilt(n, part => rebuilt(part, each => if each === grown! then held else each)), library_call(GROWN_WORD, [place, held], n)] + after
+}
+# what `xs += 3`, read as `xs = xs + 3`, adds; ø of any other code
+grown_by(n: Node) as Node? := if text(fact_of(n, COMPOUND) ?? Empty) == GROWING then (match operands(n, Op.Assign)#2 { Call(plus, parts) => parts#2; _ => ø }) else ø
+# a method's `age = 1` is `self.age = 1`; after `ann.age = 1`: `announced(".age", [ann], ann.age)`, for each place written that a listener reads
+tellings(n: Node, told: Told) as list<Node> := places_written(n).map(each => if each is symbol and text(each) in told.fields and not text(each) in told.own then Get(symbol(SELF_WORD), Text(text(each))) else each).filter(each => place_word(each) in told.written and not place_word(each) in told.own).map(each => library_call(ANNOUNCED_WORD, [Text(place_word(each)), owner_of(each), each], n))
+
+# `heard("on change", ["price", "count"], () => [], () => total, { … })`, `() => [ann]` for `on set ann.age`; `value` in the block says `it` where the program names nothing so
+listener_made(listener: Listener, told: Told, n: Node) as Node := {
+	named = if told.written.contains(VALUE_WORD) or told.bodies.has(VALUE_WORD) then listener.act else substituted(listener.act, VALUE_WORD, symbol(IT_WORD))
+	names = reads_of(listener, told).filter(name => name in told.written).map(name => Text(name))
+	owner = if listener.words == SET_WORDS then owner_of(listener.watched) else data_list([])
+	library_call(HEARD_WORD, [Text(listener.words), data_list(names), read_later(owner), read_later(listener.watched), telling(named, told)], n)
+}
+read_later(n: Node) as Node := Call(symbol(text(FUNCTION_ARROWS#1)), [List([], Round, Separator.None), n])
+# it stands where n does, without its facts: after `xs += 3` it is no `+=`
+library_call(word: text, arguments: list<Node>, n: Node) as Node := placed_like(Key(placed_like(with_fact(symbol(word), DERIVED, True), n), Op.None, List(arguments, Round, Comma)), n)

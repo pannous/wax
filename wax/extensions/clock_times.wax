@@ -1,0 +1,60 @@
+/* A local time (wiki/time.md): `15:00` is one wherever it stands but in a slice, `xs[1:30]`, and as an arm or an entry in
+   braces, `{ 1: 30 }`. After `date` and a day it is that day's time: `date 2024-01-31T10:30` on no zone's clock, with Z
+   the instant in UTC, with [Europe/Berlin] the time in that zone. */
+use kernel.forms
+use core.stage
+use core.language
+use core.rules.stages
+use extensions.listeners
+
+LOCAL_TIME_WORD := "local_time"
+DATE_WORD := "date"
+DATE_TIME_WORD := "date_time"
+INSTANT_WORD := "Instant"
+ZONED_WORD := "zoned"
+UTC_SIGN := "Z"
+HOUR_SIGN := "T"
+ZONE_SIGN := "/"
+
+clock_times_shaped(language: Language) := language.build.shapers.add(program => {
+	# the dates first, as a rule would take their zone, `00[Europe/Berlin]`, for an item of a list
+	dates = if anywhere(program, n => dated(n) != ø) then dates_read(program) else program
+	if anywhere(dates, is_clock_time) then clocked(rewritten_by(language, language.grammar.shape_rules, dates)) else dates
+})
+is_clock_time(n: Node) as bool := match n { Key(Number(hour), Colon, Number(minute)) => yes; _ => no }
+clocked(n: Node) as Node := match n {
+	Key(Number(hour), Colon, Number(minute)) => library_call(LOCAL_TIME_WORD, [Number(hour), Number(minute)], n)
+	List(items, Curly, separator) => refitted(List(items.map(item => if is_clock_time(item) then item else clocked(item)), Curly, separator), n)
+	_ => rebuilt(n, clocked)
+}
+dates_read(n: Node) as Node := dated(n) ?? rebuilt(n, dates_read)
+# `date` and a day with a time ending a phrase, `print date 2024-06-01T12:00Z`, or as a call, `date(2024-06-01T12:00)`
+dated(n: Node) as Node? := match n {
+	List(items, bracket, Space) => {
+		if #items < 2 or text(items#(#items - 1)) != DATE_WORD { return ø }
+		timed = timed_day(items.last, n) ?? return ø
+		if #items == 2 then timed else refitted(List(items[.. #items - 2].map(dates_read) + [timed], bracket, Space), n)
+	}
+	Key(Symbol(word), Op.None, List([day], Round, separator)) => if word == DATE_WORD then timed_day(day, n) else ø
+	_ => ø
+}
+# `2024-06-01T12:00Z` as its operators are read: 2024 - 06 - 01·T12, a colon, 00·Z
+timed_day(stamp: Node, n: Node) as Node? := match stamp {
+	Key(Call(minus, parts), Colon, clock) => {
+		day_hour = match parts.last { List(items, Bracket.None, Separator.None) => items; _ => return ø }
+		hour = text(day_hour.last)
+		if not hour.starts_with(HOUR_SIGN) or not is_digits(hour[1 ..]) { return ø }
+		numbers = nodes_in(parts#1).filter(part => part is number) + [day_hour#1, Number(int(hour[1 ..]))]
+		clock_read(clock, minute => library_call(DATE_TIME_WORD, numbers + [minute], n), n)
+	}
+	_ => ø
+}
+# the minutes, and after them the sign of UTC or the zone
+clock_read(clock: Node, timed: (Node) -> Node, n: Node) as Node? := match clock {
+	Number(minute) => timed(clock)
+	List([minute, Symbol(sign)], Bracket.None, Separator.None) => if sign == UTC_SIGN then library_call(INSTANT_WORD, [timed(minute)], n) else ø
+	Key(minute, Op.None, List([zone], Square, separator)) => library_call(ZONED_WORD, [timed(minute), Text(zone_named(zone))], n)
+	_ => ø
+}
+# `Europe/Berlin`, read as a quotient of its names
+zone_named(zone: Node) as text := match zone { Call(quotient, parts) => parts.map(zone_named).join(ZONE_SIGN); _ => text(zone) }

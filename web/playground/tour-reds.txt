@@ -1,0 +1,26 @@
+Chrome: (a WGSL error at its place in the program)
+Chrome: (a program reads the clipboard)
+Chrome: (members listed after a dot)
+Chrome: kitchen sink
+Firefox: (a WGSL error at its place in the program)
+Firefox: (a program reads the clipboard)
+Firefox: (members listed after a dot)
+Firefox: kitchen sink
+# these samples fail natively with the same message
+Any: samples/helpers
+Any: samples/javascript
+Any: samples/kitchensink
+Any: samples/numpy_matrix
+Any: samples/packages
+Any: samples/regex_and_sha2
+Any: samples/rust_crates
+Any: samples/sound_features
+# the runner's software GPU offers no f16
+Chrome: samples/gpu_f16
+# a frame of 1920×1080 raymarched takes the runner's software GPU longer than 10 s; at 320×180 it paints
+Chrome: samples/gpu_visualizer_warp
+# a million trees, their meshes picked by compute passes, take the runner's software GPU longer than 10 s (not tried on a real GPU)
+Chrome: samples/ez_forest
+# the runner's Safari has no GPU adapter: they compile and say so
+Safari: samples/shader_trails
+Safari: samples/webgpu

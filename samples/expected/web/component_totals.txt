@@ -1,0 +1,1 @@
+<!doctype html><html><head></head><body><div><div><button>+</button><p>n 0</p></div><div><button>+</button><p>n 10</p></div><button>Reset the first</button><p>sum 10</p></div></body></html>

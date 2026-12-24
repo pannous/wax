@@ -1,0 +1,3 @@
+# ambivalence  
+
+see [[ambiguity]]s  

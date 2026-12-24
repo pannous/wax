@@ -1,0 +1,94 @@
+# the examples of wiki/Error.md: raised errors caught by try, and the fallbacks of a missing value
+use test.check
+
+check("try … else gives the fallback when the body raises", try raise "x" else 0, 0)
+items = [1, 2]
+check("an index out of range raises, and try catches it", try items[5] else 0, 0)
+# wiki/number.md: a whole number divided by zero raises, wherever the divisor comes from, a big int divided too
+quotient_of(a: int, b: int): int := a ÷ b
+remainder_of(a: int, b: int): int := a % b
+check("a function dividing by zero raises, and try catches it", try quotient_of(5, 0) else 7, 7)
+check("a function taking the remainder by zero raises, and try catches it", try remainder_of(5, 0) else 7, 7)
+check("a big int divided by zero raises, and try catches it", try quotient_of(2 ^ 70, 0) else 7, 7)
+check("rem by zero raises, and try catches it", try 5 rem (3 - 3) else 7, 7)
+check("a division by zero names itself", try { "${quotient_of(5, 0)}" } catch e { e.message }, "divide by zero")
+# wiki/Footguns.md "Index out of range": place 0 and a write past the end raise too
+check("a list's place 0 raises, and try catches it", try items#0 else 7, 7)
+check("a write past a list's end raises, and try catches it", try { items#4 = 0; 1 } else 7, 7)
+check("catch names the Error, which knows its text", try { raise "boom" } catch e { e.message }, "boom")
+check("throw is raise", try { throw "boom" } catch e { e.message }, "boom")
+check("a catch that names no Error", try { raise "boom" } catch { 7 }, 7)
+caught = try { raise "boom" } catch e { e }
+check("the caught Error kept as a value", caught.message, "boom")
+x = ø
+check("?? replaces a missing value", x ?? 5, 5)
+check("or replaces every falsy value", 0 or 10, 10)
+check("the code after an assert whose condition holds runs on", { assert(1 + 1 == 2); "on" }, "on")
+check("assert raises when its condition fails", try { assert(1 > 2, "too small"); "held" } catch e { e.message }, "too small")
+# a braceless call after ?? is its right side: `x ?? raise "none"` raises only where x is missing
+check("?? raise raises for a missing value", try { x ?? raise "none" } catch e { e.message }, "none")
+named: text? = "Ann"
+check("?? raise gives a value that is there", named ?? raise "none", "Ann")
+# a try around code that gives nothing gives a value of its own when it succeeds
+raising_above(x: int) := { if x > 0 { raise "big" } }
+check("a try of code giving nothing names its own value", [try { raising_above(3); "ok" } catch e { "refused" }, try { raising_above(0); "ok" } catch e { "refused" }], ["refused", "ok"])
+failing(x: int): int or Error := if x < 0 then error("negative") else x
+check("a failable value holds an Error that failed tests", [failing(0 - 1) is failed, failing(3) is failed, failed(failing(0 - 2))], [yes, no, yes])
+kept: int = failing(3)
+check("a failable value holds its value when it succeeds", kept, 3)
+check("an Error given where a type without Error is wanted stops the program with it", try { taken: int = failing(0 - 1); taken } catch e { e.message }, "negative")
+check("an Error is empty", if no failing(0 - 1) then "none" else "some", "none")
+check("a failable value or a default is the default when it failed", [failing(0 - 1) or 0, failing(3) or 0], [0, 3])
+parsed_sign(x: int): int?? := if x < 0 then error("negative") else if x == 0 then ø else x
+check("a failable value, int??, holds an int, ø or an Error", [parsed_sign(0 - 1) is failed, parsed_sign(0) is ø, parsed_sign(0) is failed, parsed_sign(3) is failed], [yes, yes, no, no])
+check("a failable value or a default is its int when it holds one", [parsed_sign(3) or 0, parsed_sign(0) or 0, parsed_sign(0 - 1) or 0], [3, 0, 0])
+# a text's place is checked as a list's is (wiki/Footguns.md: `"ab"#3` is an index out of range)
+check("a text's place past its end raises, and try catches it", try "ab"#3 else "none", "none")
+# a place is proved only where nothing changes the list in place, an alias's write too (wiki/type.md "Proved or checked")
+popped_sum(xs: list<int>): int := { ys = xs; s = 0; for i in 1 to #xs { ys.pop(); s = s + xs#i }; s }
+check("a place in a loop whose list an alias shrinks is still checked, and try catches it", try popped_sum([1, 2, 3]) else 0, 0)
+held: any = [1, 2]
+check("a place in a list an any holds is checked too, and try catches it", try held#5 else 0, 0)
+# raise carries any value, and catch names the value raised (wiki/Error.md "try: back to a value", user 2026-11-30)
+check("catch names the raised text itself", "${try { raise "boom" } catch e { e }}", "boom")
+check("raise carries any value: a raised number caught is that number", try { raise 42 } catch e { e + 1 }, 43)
+check("the message of a raised value is its text", try { raise 42 } catch e { e.message }, "42")
+check("a catch of a type takes a raised value of that type", try { raise 5 } catch (e: int) { e + 1 }, 6)
+check("a catch of a type lets a value of another type go on to the next catch", try { try { raise 5 } catch (e: text) { "text" } } catch e { "outer" }, "outer")
+check("a function value in a catch reads the caught Error", try { raise "b" } catch e { ["a", "b"].filter(x => x != e.message) }, ["a"])
+check("a failable value ?? a default is the default when it failed, as with or (wiki/Error.md)", [failing(0 - 1) ?? 0, failing(3) ?? 0, parsed_sign(0 - 1) ?? 0], [0, 3, 0])
+# finally runs after a try and its catch, either way (wiki/keyword.md finally)
+cleaned = 0
+caught_then_cleaned = try { raise "boom" } catch e { e.message } finally { cleaned = 1 }
+check("finally runs after the catch, the catch's value kept", [caught_then_cleaned, text(cleaned)], ["boom", "1"])
+returned_or_raised(n: int): int := { try return 100 ÷ n catch (e: text) { raise "no share: ${e}" } }
+check("a try whose body returns and whose catch raises ends its function either way", [returned_or_raised(4), try { returned_or_raised(0) } catch { -1 }], [25, -1])
+# a bare try keeps the raised value as an Error, and `default` gives a fallback (wiki/Error.md)
+divided_by_zero = try 10 ÷ 0
+check("a bare try of a raise holds an Error", [divided_by_zero is failed, (try 10 ÷ 5) is failed], [yes, no])
+check("the Error a bare try keeps has the raised text", if divided_by_zero is failed then divided_by_zero.message else "none", "divide by zero")
+check("a bare try of code that succeeds is its value", (try 10 ÷ 5) + 1, 3)
+entries = {a: 1}
+nickname: text? = ø
+check("x default y is y when x raises or is missing, else x", [entries["b"] default 7, entries["a"] default 7, 0 default 10, (10 ÷ 0) default 3], [7, 1, 0, 3])
+check("default binds tighter than a call beside it", "hi " + (nickname default "you"), "hi you")
+check("otherwise, failing, except and rescue are default", [entries["b"] otherwise 2, entries["b"] failing 3, entries["b"] except 4, entries["b"] rescue 5], [2, 3, 4, 5])
+smallest_checked(n: int) := { assert n > 0 else "too small"; n * 2 }
+check("assert … else raises the text after else", [text(smallest_checked(2)), try text(smallest_checked(0)) catch e { e.message }], ["4", "too small"])
+# a word of the operators names a variable too (wiki/operator.md)
+chosen_of(yes_or_no: bool) := { default = 4; if yes_or_no then default else 7 }
+check("an operator's word before else is the variable", [chosen_of(yes), chosen_of(no)], [4, 7])
+# an assert is a block's last statement too, which gives no value (wiki/assert.md)
+positive_only(n: int) := { assert n > 0 else "low" }
+check("an assert ends a function, a try and a function value", [try { positive_only(0); "ok" } catch e { e.message }, try { assert 1 > 2 else "never" } catch e { e.message }, try { [1, 0].each(i => { assert i > 0 else "zero" }); "ok" } catch e { e.message }], ["low", "never", "zero"])
+# wiki/Error.md "Errors are values"
+sign_refused(x) := if x < 0 then error "neg" else x
+held_refusal: int? = sign_refused -1
+held_value: int? = sign_refused 3
+check("a variable of optional type holds an Error, which knows its text and gives way to or", [text(held_refusal is failed), held_refusal.message, text(held_refusal or 0)], ["yes", "neg", "0"])
+check("a variable of optional type given a value holds the value", [text(held_value is failed), text(held_value or 0)], ["no", "3"])
+later_refused(n: int) := { sign: int? = 5; if n > 0 { sign = sign_refused(0 - n) }; if sign is failed then "refused" else "kept" }
+check("a variable of optional type holds an Error it is given later", [later_refused(1), later_refused(0)], ["refused", "kept"])
+# wiki/Error.md "Errors are values": a value followed by the name of a yes/no function of one value is that test
+held_test = sign_refused(0 - 1)
+check("a held value followed by failed is that test", [if held_test failed then 1 else 2, if held_value failed then 1 else 2], [1, 2])

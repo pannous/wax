@@ -1,0 +1,5 @@
+XOR Neural Network Results:
+[0, 0] => 0.016 (expected 0)
+[0, 1] => 0.984 (expected 1)
+[1, 0] => 0.984 (expected 1)
+[1, 1] => 0.018 (expected 0)

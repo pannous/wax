@@ -1,0 +1,39 @@
+# the wax command as wiki/cli.md shows it: running a file or code, the exit status; it runs the wax on PATH
+use test.check
+use test.wax.scripted
+use shell
+
+app = written("app", "print \"hi\"")
+check("wax runs a file", wax_ran([app]).out, "hi")
+check("wax run runs a file", wax_ran(["run", app]).out, "hi")
+check("wax runs code given in a file's place", wax_ran(["2+3"]).out, "5")
+check("code starting with a command's name as a variable is code", wax_ran(["lower = \"abc\"; lower"]).out, "\"abc\"")
+check("wax help lists the commands", lines_with(wax_ran(["help"]).out, "wax run"), 1)
+check("a float result exits 0", wax_ran([written("float", "2.5")]).status, 0)
+check("a failed run exits 1", wax_ran([written("failed", "x: int = \"a\"")]).status, 1)
+# a dotted use's first folder is found beside the program or above it (wiki/use.md), also from a program named from its own folder
+uses_lib = written("uses_lib", "use lib.math.group\nprint  1")
+wax_ran(["format", "uses_lib.wax"], folder: script.stage)
+check("wax format finds the folder of a dotted use above a program named from its own folder", read(uses_lib).trim(), "use lib.math.group\nprint 1")
+# a module used by its path and by its dotted name is one module, its classes one class (wiki/use.md "folders written with dots")
+mkdir(path_join(script.stage, "parts"))
+written("parts/cell", "class Cell {\n\tx: int\n}\nvalue_of(c: Cell) as int := c.x")
+written("parts/doubled", "use parts.cell\ndoubled(c: Cell) as int := value_of(c) * 2")
+check("a module used by its path and by its dotted name is one module", wax_ran([written("both_spellings", "use \"parts/cell.wax\"\nuse parts.doubled\nprint doubled(Cell(21))")]).out, "42")
+# wax format given a folder writes each .wax file below it in its canonical layout (wiki/cli.md "Formatting")
+mkdir(path_join(script.stage, "laid"))
+laid = written("laid/spaced", "x=1+2")
+wax_ran(["format", path_join(script.stage, "laid")])
+check("wax format rewrites every .wax file below a folder in place", read(laid), "x = 1 + 2\n")
+check("exit alone ends the run, with or without its brackets", [ran("exit_bare", "print 1\nif 1 { exit }\nprint 2"), ran("exit_called", "print 1\nif 1: exit()\nprint 2")], ["1", "1"])
+check("a block kept with := exits when it is called", ran("exit_later", "later := {exit}\nprint 1\nlater()\nprint 2"), "1")
+# a file the format would change in meaning, `times` read as the operator after `..`, stays as it is
+unsafe = "times = 3\nfor i in 0 upto times { print  i }"
+unsafe_file = written("unsafe", unsafe)
+refusal = wax_ran(["format", unsafe_file])
+check("wax format refuses a file whose meaning it would change", refusal.status, 1)
+check("the refusal of wax format names the line that would change", lines_with(wax_said(["format", unsafe_file]), "line 2: for i in 0 upto times"), 1)
+check("a file wax format refuses stays as it was", read(unsafe_file), unsafe + "\n")
+check("a program ending in a pause prints nothing for it", ran("paused", "use units\nprint 1\nsleep(1ms)"), "1")
+check("a program ending in a pause of milliseconds prints nothing for it", ran("paused_ms", "print 1\nsleep_ms(1)"), "1")
+check("a program ending in a field set of a stored row prints nothing for it", ran("row_set", "use storage\nclass Pet { age: int }\nstored pets: [Pet]\npets.add(Pet(3))\nrex = pets#1\nrex.age += 1"), "")

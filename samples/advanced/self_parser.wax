@@ -1,0 +1,13 @@
+#!/usr/bin/env wax
+# wax reads itself: the parser that read this file is a wax program (wax/core/parse, a part of the compiler
+# wax/compiler.wax, which compiles itself). parse runs that parser on a text, and the tree it gives is plain
+# data, walked like any other value: here written with each operation as a prefix group
+use code
+shown(code: Node): text := {
+	parts = parted(code)
+	if parts then "(${parts.op} ${shown(parts.key)} ${shown(parts.value)})" else text(code)
+}
+
+print shown(parse("1 + 2 * x"))         # (+ 1 (* 2 x))
+print shown(parse("a = b ^ 2 - 1"))     # (= a (- (^ b 2) 1))
+print shown(parse("f(x) := x * x"))     # (:= f(x) (* x x))

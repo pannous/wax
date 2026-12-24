@@ -1,0 +1,18 @@
+# A map pattern's field of a type, and one that may be missing (wiki/pattern-matching.md "Schemas"): with
+# `pattern Config = {port: int, debug?: bool}`, `x is Config` reads the fields `port: of_type(int)` and
+# `debug: optional(of_type(bool))`, as named_patterns.wax writes them
+rule map_arm $held [($key: of_type($type)), $rest...] $result [$after...] => { field = field_of $held "$key"; if field is $type then (map_arm $held [$rest...] $result [$after...]) else match $held { $after... } }
+rule map_arm $held [($key: optional($pattern)), $rest...] $result [$after...] => { field = field_of $held "$key"; if field == ø then (map_arm $held [$rest...] $result [$after...]) else (map_arm $held [($key: $pattern), $rest...] $result [$after...]) }
+# `given as Config` reads a map field by field, each made into its type, or fails naming the field: "port of Config
+# takes an int, got "abc"" (wiki/pattern-matching.md "Schemas"); a field that is a pattern of another kind must fit it
+rule read_as($value, $name, { $fields... }) => { given = $value; made: map<text, any> = {}; fields_into given made $name [$fields...]; made }
+rule fields_into $given $made $name [] => ø
+rule fields_into $given $made $name [($key: optional($pattern)), $rest...] => { if $given.has("$key") { fields_into $given $made $name [($key: $pattern)] }; fields_into $given $made $name [$rest...] }
+rule fields_into $given $made $name [($key: $pattern), $rest...] => { if not $given.has("$key") { raise "$key of $name is missing" }; $made["$key"] = field_read $pattern "$key of $name" ($given["$key"]); fields_into $given $made $name [$rest...] }
+rule field_read (of_type($type)) $place $value => ((item: any) => try { item as $type } catch (e: text) { raise "${$place} takes ${if "aeiou".contains("$type"[0 .. 1]) then "an" else "a"} $type, got \"${item}\"" })($value)
+rule field_read { $fields... } $place $value => ((item: any) => read_as(item, $place, { $fields... }))($value)
+rule field_read $pattern $place $value => match $value { $pattern => $value; _ => raise "${$place} does not fit, got \"${$value}\"" }
+# A list's part named with its type fits a value of that type, `[n: int, x]`; a type alone, `[int, x]`, is written so by
+# named_patterns.wax (wiki/pattern-matching.md "Conditions inside")
+rule match $subject... { $before...; ([$first..., ($name: Symbol): $type, $rest...] => $result); $after... } => match $subject... { $before...; [$first..., $name, $rest...] if (($name is $type) => $result); $after... }
+rule $x is [$first..., $part: Key, $rest...] => match $x { [$first..., $part, $rest...] => yes; _ => no }

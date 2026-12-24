@@ -1,0 +1,452 @@
+/* A proof with one small change, which no prover and no kernel may accept: run from a wax tree's root,
+   `wax scripts/mutants.wax laws [--roll <n>] [--minutes <n>] [--wax <wax>]`: laws the theory tests prove, and programs
+   the check tests run with `wax proved`, each changed at one place and given to `wax verify` and `wax proved`, until the
+   minutes are over. A changed law shown Proved is tried on small numbers in a plain run, a changed program's proved
+   run compared with its plain one: one that is false, or runs otherwise, is printed with its change and roll, exit 1.
+   `wax scripts/mutants.wax kernel [--roll <n>] [--each <n>] [--programs <n>]`: every theorem that programs of such laws
+   prove, its proof or its statement changed, given straight to the kernel, each of them unchanged first; what the
+   kernel accepts goes to Lean, which must accept it too. Run at each change of wax/kernel.
+   The first roll decides every choice, so a run with the same roll on the same tree is the same run. */
+use file
+use process
+use "../wax/prove/laws.wax"
+use "../wax/prove/options.wax"
+use "../wax/prove/lean.wax"
+use "../wax/kernel/forms.wax"
+use "../wax/kernel/terms.wax"
+use "../wax/kernel/environment.wax"
+use "../wax/kernel/typing.wax"
+use "../wax/core/type_notation.wax"
+use "../wax/extensions/reading/parse.wax"
+
+DEFAULT_MINUTES := "60"
+DEFAULT_EACH := "4"
+DEFAULT_PROGRAMS := "60"
+# one run of wax on a changed program is stopped after this time: it is counted, no verdict
+RUN_SECONDS := 60
+MINUTE_MS := 60000
+LEAN_SECONDS := 1800
+# some proofs are deeper than Lean walks by default, in the depth it counts and the stack of its threads (KB)
+LEAN_DEPTH := ["-DmaxRecDepth=10000", "--tstack=1000000"]
+# where the changed programs are written
+FOLDER := "data/mutants"
+REDS := "test/reds.txt"
+LAW_TESTS := "test/wax/test_theory*.wax"
+PROGRAM_TESTS := "test/wax/test_check.wax"
+# one change in so many is of a program, the others of a law
+CHANGES_OF_LAWS := 4
+
+# --- the rolls: the generator of Park and Miller, a run made again by its first roll
+MULTIPLIER := 48271
+MODULUS := 2147483647
+class Dice { roll: int }
+rolled(dice: Dice, sides: int) as int := {
+	dice.roll = (dice.roll * MULTIPLIER) % MODULUS
+	dice.roll % sides + 1
+}
+picked(dice: Dice, choices: list<T>) as T := choices#(rolled(dice, #choices))
+
+# --- what the tests prove
+CHECKED := "check"
+VERIFIED := "verified"
+SAID := "said"
+WRITTEN := "written"
+PROVED_RUN := "proved"
+PROVED := ": Proved"
+# a program of a test, the law it proves, "" where it is run
+class Proven { program: text; law: text }
+# the text texts and constants joined by + are, ø where one is no constant read
+text_of(n: Node, constants: map<text, text>) as text? := match unwrapped(n) {
+	Text(value) => value
+	Symbol(name) => constants.get(name)
+	Call(called, parts) => if text(called) == "+" and #parts == 2 then (text_of(parts#1, constants) ?? return ø) + (text_of(parts#2, constants) ?? return ø) else ø
+	_ => ø
+}
+# a word called with arguments in parentheses, as the reader gives it
+word_called_in(n: Node) as text := match unwrapped(n) { Key(Symbol(name), op, List(items, Round, separator)) => name; _ => "" }
+arguments_in(n: Node) as list<Node> := match unwrapped(n) { Key(called, op, List(items, Round, separator)) => items; _ => [] }
+# the program and the law of a test's call, `verified(file, program)`, or `said([wax, "proved", written(file, program)])`
+proven_by(call: Node, expected: text, constants: map<text, text>) as Proven? := {
+	given = arguments_in(call)
+	if word_called_in(call) == VERIFIED and expected.ends_with(PROVED) and not expected.contains("\n") { return Proven(text_of(given#2, constants) ?? return ø, expected[0:#expected - #PROVED]) }
+	if word_called_in(call) != SAID { return ø }
+	words = match unwrapped(given#1) { List(items, Square, separator) => items; _ => [] }
+	if #words == 3 and text_of(words#2, constants) == PROVED_RUN and word_called_in(words#3) == WRITTEN then Proven(text_of(arguments_in(words#3)#2, constants) ?? return ø, "") else ø
+}
+# the programs of a test file's checks, but of the ones listed red
+proven_in(file: text) as list<Proven> := {
+	reds = read(REDS)
+	constants: map<text, text> = {}
+	found: list<Proven> = []
+	statements = match unwrapped(parse(read(file))) { List(items, bracket, separator) => items; _ => [] }
+	for statement in statements {
+		match unwrapped(statement) {
+			Call(defined, parts) => {
+				value = text_of(parts.last ?? Empty, constants)
+				if value != ø { constants[text(parts#1)] = value! }
+			}
+			_ => {}
+		}
+		if word_called_in(statement) == CHECKED {
+			check = arguments_in(statement)
+			proven = proven_by(check#2, text_of(check#3, constants) ?? "", constants)
+			if proven != ø and not reds.contains(": ${text_of(check#1, constants) ?? ""}\n") { found += [proven!] }
+		}
+	}
+	found
+}
+laws_proven() as list<Proven> := glob(LAW_TESTS).flat_map(proven_in).filter(proven => proven.law != "")
+programs_run() as list<Proven> := proven_in(PROGRAM_TESTS).filter(proven => proven.law == "")
+
+# --- one change of a text
+SWAPPED := [[" + ", " - ", " * "], [" ÷ ", " % ", " * "], [" < ", " <= ", " > ", " >= ", " == ", " != "], [" and ", " or "]]
+class Edited { what: text; code: text }
+DIGITS := "0123456789"
+WORD_LETTERS := "${DIGITS}_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+# where the run of these letters from a place on ends, the place itself where none stands there
+span_end(t: text, from: int, letters: text) as int := {
+	at = from
+	while at < #t and letters.contains(t[at:at + 1]) { at += 1 }
+	at
+}
+# the word a text starts with
+word_first(t: text) as text := t[0:span_end(t, 0, WORD_LETTERS)]
+# a text with a word in it replaced, a longer word holding it kept
+word_replaced(t: text, word: text, by: text) as text := {
+	made = ""
+	at = 0
+	while at < #t {
+		stop = max(span_end(t, at, WORD_LETTERS), at + 1)
+		made += if t[at:stop] == word then by else t[at:stop]
+		at = stop
+	}
+	made
+}
+# the name a line declares, `twice` of `law twice(n: int): …`, "" where it declares none
+LAW_WORDS := ["law", "theorem", "lemma"]
+DECLARING := LAW_WORDS + ["enum", "class", "type", "axiom", "proof", "global"]
+declared_by(line: text) as text := {
+	word = word_first(line)
+	if word in DECLARING then word_first(line[#word:].trim()) else word
+}
+# a text with one number or operator changed, ø where it holds none
+edited(code: text, dice: Dice) as Edited? := {
+	edits: list<Edited> = []
+	for group in SWAPPED {
+		for word in group {
+			parts = code.split(word)
+			for place in 1 to #parts - 1 {
+				other = picked(dice, group.filter(each_word => each_word != word))
+				edits += [Edited("${word.trim()} to ${other.trim()}", parts.take(place).join(word) + other + parts.drop(place).join(word))]
+			}
+		}
+	}
+	at = 0
+	while at < #code {
+		stop = span_end(code, at, DIGITS)
+		if stop > at and not (at > 0 and WORD_LETTERS.contains(code[at - 1:at])) {
+			value = int(code[at:stop])
+			other = if value > 0 and rolled(dice, 2) == 1 then value - 1 else value + 1
+			edits += [Edited("${value} to ${other}", code[0:at] + text(other) + code[stop:])]
+		}
+		at = max(stop, at + 1)
+	}
+	if edits is empty then ø else picked(dice, edits)
+}
+
+# --- a law as written: what stands before it, its parameters, its statement, what follows
+class Stated { before: text; name: text; parameters: list<text>; statement: text; after: text }
+marked_at(t: text, at: int, marks: list<text>) as bool := marks.any(mark => t[at:at + #mark] == mark)
+# where the first of these marks stands outside every bracket, from a place on; the text's end where none does
+outside(t: text, marks: list<text>, from: int) as int := {
+	depth = 0
+	at = from
+	while at < #t {
+		letter = t[at:at + 1]
+		if depth == 0 and marked_at(t, at, marks) { return at }
+		if "([{".contains(letter) { depth += 1 }
+		if ")]}".contains(letter) { depth -= 1 }
+		at += 1
+	}
+	#t
+}
+# a text's parts between a mark outside every bracket
+parted(t: text, mark: text) as list<text> := {
+	at = outside(t, [mark], 0)
+	if at == #t then (if t.trim() == "" then [] else [t.trim()]) else [t[0:at].trim()] + parted(t[at + #mark:], mark)
+}
+stated(program: text, law: text) as Stated? := {
+	lines = program.split("\n")
+	place = lines.index_where(line => word_first(line) in LAW_WORDS and declared_by(line) == law)
+	if place == 0 { return ø }
+	before = lines.take(place - 1).map(line => line + "\n").join("")
+	rest = lines.drop(place - 1).join("\n")
+	colon = outside(rest, [":"], 0)
+	stop = outside(rest, [":=", "\n"], colon + 1)
+	head = rest[0:colon]
+	open = outside(head, ["("], 0)
+	parameters = if open == #head then [] else parted(head[open + 1:#head - 1], ",")
+	Stated(before, law, parameters, rest[colon + 1:stop].trim(), rest[stop:])
+}
+law_written(law: Stated) as text := "${law.before}law ${law.name}${if law.parameters is empty then "" else "(${law.parameters.join(", ")})"}: ${law.statement}${law.after}"
+
+# --- the second judge of a law shown Proved: its statement tried on small numbers in a plain run
+enum Judged { true_so_far, false_somewhere, not_judged }
+FALSE_AT := "false at"
+TRIED := "tried"
+TRIED_VALUES: map<text, text> := {"int": "[-7, -3, -2, -1, 0, 1, 2, 3, 4, 7]", "nat": "[0, 1, 2, 3, 4, 5, 7]", "bool": "[no, yes]"}
+judge_program(law: Stated) as text := {
+	names: list<text> = []
+	opened = ""
+	for parameter in law.parameters {
+		colon = outside(parameter, [":"], 0)
+		name = parameter[0:colon].trim()
+		parts = parameter[colon + 1:].split(" where ")
+		values = TRIED_VALUES.get(parts#1.trim())
+		if values != ø {
+			names += [name]
+			opened += "for ${name} in ${values!} {\n"
+			if #parts > 1 { opened += "if ${word_replaced(parts#2, "it", name)} {\n" }
+		} else { opened += "if ${parameter[colon + 1:].trim()} {\n" }
+	}
+	sides = parted(law.statement, " implies ")
+	conditions = sides.take(#sides - 1).map(side => "if ${side} {\n").join("")
+	shown_values = names.map(name => "${name} = \${${name}}").join(", ")
+	inner = opened + conditions
+	"${law_written(law)}\n${inner}if not (${sides.last!}) { print \"${FALSE_AT} ${shown_values}\" }\n${"}\n" * (#inner.split("{\n") - 1)}print \"${TRIED}\"\n"
+}
+judged(law: Stated, wax: text) as Judged := {
+	ran = wax_ran(wax, [], "judge", judge_program(law))
+	if ran.out.contains(FALSE_AT) then Judged.false_somewhere else if ran.out.contains(TRIED) then Judged.true_so_far else Judged.not_judged
+}
+
+# --- laws and programs, changed, given to wax
+# a run of wax on a program, under the time a run may take; a run stopped there has STOPPED for its status
+STOPPED := -1
+wax_ran(wax: text, words: list<text>, name: text, program: text) as Ran := {
+	file = "${FOLDER}/${name}.wax"
+	write(file, program)
+	try run([wax, "--no-window", "--mute"] + words + [file], seconds: RUN_SECONDS, merged: yes) catch (stop: text) { Ran(STOPPED, "", "") }
+}
+HINTS := ["hint", "note", "got it"]
+# what a run prints of its own, without wax's hints
+printed(ran: Ran) as text := ran.out.split("\n").filter(line => not HINTS.any(hint => line.starts_with(hint))).join("\n").trim()
+class Counts { refused: int = 0; still_true: int = 0; not_judged: int = 0; stopped: int = 0; programs: int = 0; found: list<text> = [] }
+law_tried_changed(proven: Proven, wax: text, dice: Dice, counts: Counts) := {
+	law = stated(proven.program, proven.law) ?? return
+	change = edited(law.statement, dice) ?? return
+	changed_law = Stated(law.before, law.name, law.parameters, change.code, law.after)
+	ran = wax_ran(wax, ["verify"], "law", law_written(changed_law))
+	if ran.status == STOPPED { counts.stopped += 1; return }
+	if not ran.out.split("\n").contains("${law.name}: Proved") { counts.refused += 1; return }
+	match judged(changed_law, wax) {
+		true_so_far => { counts.still_true += 1 }
+		not_judged => {
+			counts.not_judged += 1
+			print "not judged: ${change.what}: ${law.name}(${law.parameters.join(", ")}): ${change.code}"
+		}
+		false_somewhere => { counts.found += ["a false law is Proved, ${change.what}:\n${law_written(changed_law)}"] }
+	}
+}
+program_tried_changed(proven: Proven, wax: text, dice: Dice, counts: Counts) := {
+	change = edited(proven.program, dice) ?? return
+	proved = wax_ran(wax, ["proved"], "program", change.code)
+	if proved.status == STOPPED { counts.stopped += 1; return }
+	counts.programs += 1
+	if proved.status != 0 { return }
+	plain = wax_ran(wax, [], "program", change.code)
+	if printed(plain) != printed(proved) {
+		counts.found += ["a proved program runs otherwise than the plain one, ${change.what}:\n${change.code}\nproved: ${printed(proved)}\nplain: ${printed(plain)}"]
+	}
+}
+laws_searched(roll: int, minutes: int, wax: text) := {
+	dice = Dice(roll)
+	laws = laws_proven()
+	programs = programs_run()
+	print "roll ${roll}, ${#laws} laws, ${#programs} programs, ${minutes} minutes"
+	counts = Counts()
+	stop = wall_clock_ms() + minutes * MINUTE_MS
+	while wall_clock_ms() < stop {
+		if rolled(dice, CHANGES_OF_LAWS) == 1 { program_tried_changed(picked(dice, programs), wax, dice, counts) } else { law_tried_changed(picked(dice, laws), wax, dice, counts) }
+	}
+	print "laws: ${counts.refused} not proved, ${counts.still_true} proved and true where tried, ${counts.not_judged} proved and not judged; programs: ${counts.programs}; stopped after ${RUN_SECONDS} s: ${counts.stopped}"
+	for each_found in counts.found { print "FOUND (roll ${roll}) ${each_found}" }
+	if counts.found is not empty { raise "${#counts.found} wrong accepts" }
+}
+
+# --- terms, changed, given to the kernel
+# a walk down a term changes the node it stands at once in so many
+CHANGES_HERE := 12
+# of so many changes one is of the statement, the others of the proof
+CHANGES_OF_STATEMENT := 4
+# of so many changes one may break the types, the others leave a term with a type, of another statement
+CHANGES_OF_TYPES := 4
+# a walk that ends at no such change starts again, at most so many times
+WALKS := 30
+class Change { what: text; term: Term }
+class Walk { dice: Dice; constants: list<Declaration>; named: list<Term> }
+# every small change of one node under so many binders
+changes_of(t: Term, depth: int, walk: Walk) as list<Change> := {
+	e = TYPES.environment
+	changes: list<Change> = []
+	match t.shape {
+		Bound(index) => {
+			for other in 0 to depth - 1 {
+				if other != index { changes += [Change("another variable", bound(other))] }
+			}
+		}
+		Sort(level) => {
+			changes += [Change("universe raised", universe(Successor(level)))]
+			match level { Successor(of) => { changes += [Change("universe lowered", universe(of))] }; _ => {} }
+		}
+		Constant(name, levels, id) => {
+			if #levels > 0 { changes += [Change("constant's level raised", constant(id, name, [Successor(levels#1)] + levels.drop(1)))] }
+			changes += [Change("another constant", picked(walk.dice, walk.named))]
+			own = declared_at(e, id)!
+			others = walk.constants.filter(d => d.name != name and #d.levels == #levels and same(d.type, own.type))
+			if others is not empty {
+				other = picked(walk.dice, others)
+				changes += [Change("another constant of its type", constant(named_id(e, other.name)!, other.name, levels))]
+			}
+		}
+		Apply(function, argument) => {
+			changes += [Change("argument dropped", function), Change("argument given twice", apply(t, argument))]
+			match function.shape {
+				Apply(first, before) => {
+					changes += [Change("arguments swapped", apply(apply(first, argument), before)), Change("argument repeated", apply(function, before))]
+				}
+				_ => {}
+			}
+		}
+		Lambda(binder, domain, body) => {
+			changes += [Change("function made a type", pi(binder, domain, body)), Change("binder's type another", lambda(binder, picked(walk.dice, walk.named), body))]
+			if body.loose == 0 { changes += [Change("binder dropped", body)] }
+		}
+		Pi(binder, domain, body) => {
+			changes += [Change("type made a function", lambda(binder, domain, body)), Change("binder's type another", pi(binder, picked(walk.dice, walk.named), body))]
+			if body.loose == 0 { changes += [Change("hypothesis dropped", body)] }
+		}
+		LetIn(binder, type, value, body) => { changes += [Change("let's value another", let_in(binder, type, picked(walk.dice, walk.named), body))] }
+		Numeral(value) => { changes += [Change("number one more", numeral(value + 1))] }
+		Projection(structure, field, of) => { changes += [Change("another field", projection(structure, 3 - field, of))] }
+		_ => {}
+	}
+	changes
+}
+# a term with one node changed, found by a walk down it, ø where the walk ends at a node nothing changes
+changed(t: Term, depth: int, walk: Walk) as Change? := {
+	deeper = (part: Term, under: int, made: (Term) -> Term) => {
+		inner = changed(part, under, walk)
+		if inner == ø then ø else Change((inner!).what, made((inner!).term))
+	}
+	if rolled(walk.dice, CHANGES_HERE) > 1 {
+		side = rolled(walk.dice, 2)
+		match t.shape {
+			Apply(function, argument) => { return if side == 1 then deeper(function, depth, f => apply(f, argument)) else deeper(argument, depth, a => apply(function, a)) }
+			Lambda(binder, domain, body) => { return if side == 1 then deeper(domain, depth, d => lambda(binder, d, body)) else deeper(body, depth + 1, b => lambda(binder, domain, b)) }
+			Pi(binder, domain, body) => { return if side == 1 then deeper(domain, depth, d => pi(binder, d, body)) else deeper(body, depth + 1, b => pi(binder, domain, b)) }
+			LetIn(binder, type, value, body) => { return if side == 1 then deeper(value, depth, v => let_in(binder, type, v, body)) else deeper(body, depth + 1, b => let_in(binder, type, value, b)) }
+			Projection(structure, field, of) => { return deeper(of, depth, o => projection(structure, field, o)) }
+			_ => {}
+		}
+	}
+	changes = changes_of(t, depth, walk)
+	if changes is empty then ø else picked(walk.dice, changes)
+}
+# whether the kernel gives a term a type by itself
+has_type(t: Term, levels: list<text>) as bool := try {
+	type_of(checker(TYPES.environment, levels), t)
+	yes
+} catch (refusal: text) { no }
+# the kernel's answer to a theorem of this name, statement and proof: ACCEPTED, or its refusal's first line
+ACCEPTED := "accepted"
+answered(name: text, levels: list<text>, statement: Term, proof: Term) as text := try {
+	declared(TYPES.environment, Declaration(name, levels, statement, Theorem(proof)))
+	ACCEPTED
+} catch (refusal: text) { refusal.message.split("\n")#1 }
+# programs of proven laws in one, picked by the dice, none naming a word another names
+LAWS_FILE := "${FOLDER}/kernel.wax"
+LEAN_FILE := "${FOLDER}/kernel.lean"
+share_a_word(some: list<text>, others: list<text>) as bool := some.any(word => others.contains(word))
+program_packed(count: int, dice: Dice) as text := {
+	proven = laws_proven()
+	kept: list<text> = []
+	names: list<text> = []
+	for attempt in 1 to count {
+		program = picked(dice, proven).program
+		own = program.split("\n").map(declared_by).filter(name => name != "")
+		if not own.contains("use") and not share_a_word(own, names) {
+			kept += [program]
+			names += own
+		}
+	}
+	kept.join("\n") + "\n"
+}
+named_here(e: Environment, id: int) as bool := {
+	d = declared_at(e, id) ?? return no
+	named_id(e, d.name) == id
+}
+kernel_tried(roll: int, each_theorem: int, programs: int) := {
+	dice = Dice(roll)
+	write(LAWS_FILE, program_packed(programs, dice))
+	arguments = door_arguments(["--tree", ".", LAWS_FILE])
+	typed = laws_typed(arguments.wax_folder, LAWS_FILE)
+	for law in typed.laws { try typed_verdict(law) catch (refusal: text) { ø } }
+	e = TYPES.environment
+	# the declarations their names mean now, none that a later one of its name hides
+	constants = (1 to #e.log).list().filter(id => named_here(e, id)).map(id => declared_at(e, id)!)
+	theorems = constants.filter(d => d.kind is Theorem)
+	# a law's own value, `yes` once computed, is no other word for yes: true again, and too deep for Lean where it computes large numbers
+	words = constants.filter(d => d.type.shape is Pi or not d.kind is Defined)
+	print "roll ${roll}, ${#typed.laws} laws, ${#theorems} theorems"
+	answers: map<text, int> = {}
+	failures: list<text> = []
+	made = 0
+	for d in theorems {
+		proof = unfolding(d)!
+		unchanged = answered("same ${d.name}", d.levels, d.type, proof)
+		if unchanged != ACCEPTED { failures += ["${d.name}, unchanged: ${unchanged}"] }
+		walk = Walk(dice, words, constants_in(proof) + constants_in(d.type))
+		for attempt in 1 to each_theorem {
+			keeping = rolled(dice, CHANGES_OF_TYPES) > 1
+			of_statement = rolled(dice, CHANGES_OF_STATEMENT) == 1
+			before = if of_statement then d.type else proof
+			change: Change? = ø
+			for walked in 1 to WALKS {
+				tried = changed(before, 0, walk)
+				if tried == ø or same((tried!).term, before) { continue }
+				change = tried
+				if not keeping or has_type((tried!).term, d.levels) { break }
+			}
+			if change == ø { continue }
+			made += 1
+			name = "changed ${made}"
+			answer = answered(name, d.levels, if of_statement then change!.term else d.type, if of_statement then proof else change!.term)
+			kind = answer.split(":")#1
+			answers[kind] = (answers.get(kind) ?? 0) + 1
+			if answer == ACCEPTED { print "${name}: ${d.name}, ${if of_statement then "statement" else "proof"}: ${change!.what}" }
+		}
+	}
+	print "${made} changes: ${answers.keys.map(kind => "${answers[kind]} ${kind}").join(", ")}"
+	write(LEAN_FILE, lean_written(TYPES.environment))
+	lean = run(["lean"] + LEAN_DEPTH + [LEAN_FILE], seconds: LEAN_SECONDS, merged: yes)
+	if lean.status != 0 { failures += ["Lean refuses ${LEAN_FILE}:\n${lean.out}"] }
+	for failure in failures { print "FOUND (roll ${roll}) ${failure}" }
+	if failures is not empty { raise "the kernel and its controls or Lean disagree" }
+	print "every unchanged theorem accepted, every accepted change accepted by Lean"
+}
+
+enum Search { laws, kernel }
+# an option's value among the program's words, else its default
+option(name: text, default: text) as text := {
+	at = args.index_of("--${name}")
+	if at == 0 then default else args#(at + 1)
+}
+ensured_folder(FOLDER)
+first_roll = int(option("roll", text(wall_clock_ms() % MODULUS)))
+USAGE := "wax scripts/mutants.wax ${Search.laws}|${Search.kernel}, its options at the head of the file"
+if args is empty { raise USAGE }
+match args#1 as Search {
+	laws => laws_searched(first_roll, int(option("minutes", DEFAULT_MINUTES)), option("wax", "wax"))
+	kernel => kernel_tried(first_roll, int(option("each", DEFAULT_EACH)), int(option("programs", DEFAULT_PROGRAMS)))
+}

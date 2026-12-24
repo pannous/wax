@@ -1,0 +1,40 @@
+#!/usr/bin/env warp
+# Type definitions in warp
+# Structural typing with optional annotations
+
+# Simple type alias
+type Age = int
+type Name = text
+
+# Record type (struct-like)
+class Person {
+	name: Name
+	age: Age
+	email: text?  // optional field
+}
+
+# Enum/variant type
+enum Color { red, green, blue, rgb(r: int, g: int, b: int) }
+
+# Generic type
+enum Stack<T> { empty, item(first: T, rest: Stack<T>) }
+
+# Function types
+type Predicate = (int) -> bool
+type BinaryOp = (int, int) -> int
+
+# Union types: each case carries its own data, or none
+enum Weather { sunny, rain(mm: int), snow(cm: int) }
+
+# Instantiation
+alice = Person(name: "Alice", age: 30, email: "alice@example.com")
+print alice.name
+
+# Pattern matching on types
+color = Color.rgb(1, 2, 3)
+match color {
+	red => print "It's red"
+	green => print "It's green"
+	blue => print "It's blue"
+	rgb(r, g, b) => print "RGB: \(r), \(g), \(b)"
+}

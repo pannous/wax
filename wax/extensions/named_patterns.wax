@@ -1,0 +1,89 @@
+/* A named pattern that builds no value, a map or a list with an open part, stands for the pattern written after it
+   (wiki/pattern-matching.md "Named patterns"): with `pattern Adult = {age: >= 18}`, `ada is Adult` is
+   `ada is {age: >= 18}`, and so in an arm and after `find`; `given as Config` is read by the rules of schemas.wax. A
+   type in a pattern written in place tests the value too, `[int, x] => x` (wiki/pattern-matching.md "Conditions
+   inside"), and a class before braces takes an instance's fields, `Point{x, ..} => x` ("Instances and enum cases"). */
+use kernel.forms
+use core.stage
+use core.bindings
+use core.language
+use core.parse.cascade
+use core.analyze.declarations
+use core.rules.patterns
+use core.type_notation
+use core.rules.lowering
+use extensions.clauses
+use types.questions
+
+# what leaves a part of a list pattern open
+OPEN_PARTS := [WILDCARD, ".."]
+
+# The language puts an open pattern in the place of its name before its match rules.
+patterns_named(language: Language) := language.build.shapers.add(program => names_replaced(program, language.grammar.patterns.values.filter(pattern => is_open(pattern.shape))))
+
+names_replaced(program: Node, patterns: list<Declared>) as Node := {
+	named: map<text, Node> = {}
+	# a pattern may name one declared before it, `home: Address`
+	for pattern in patterns { named[pattern.name] = as_arm(name_replaced(pattern.shape, named)) }
+	builds = (statement: Node) => anywhere(statement, n => has_fact(n, PATTERN_TAKEN) and named.has(text(n)))
+	rebuilt_statements(program, top_level_statements(program).filter(statement => not builds(statement)).map(statement => name_replaced(statement, named)))
+}
+name_replaced(n: Node, named: map<text, Node>) as Node := match n {
+	Symbol(name) => if named.has(name) then placed_like(named[name], n) else n
+	Call(sign, parts) => if text(sign) == RESULT_WORD and #parts == 2 and named.has(text(parts#2)) then placed_like(called_with("read_as", [name_replaced(parts#1, named), parts#2, named[text(parts#2)]]), n) else types_tested(rebuilt(n, part => name_replaced(part, named)))
+	_ => rebuilt(n, part => name_replaced(part, named))
+}
+# the pattern before an arm's arrow or after `is`, where it is a list or a map: a lambda's parameters are in round ones
+types_tested(n: Node) as Node := match n {
+	Call(sign, parts) => if #parts == 2 and text(sign) == ARM_SIGN and is_instance(parts#1) then placed_like(instance_arm(sign, parts#1, parts#2), n) else if #parts == 2 and text(sign) == ARM_SIGN and is_bracketed(parts#1) then refitted(Call(sign, [as_arm(parts#1), parts#2]), n) else if #parts == 2 and text(sign) == TYPE_TEST_WORD and is_bracketed(parts#2) then refitted(Call(sign, [parts#1, as_arm(parts#2)]), n) else n
+	_ => n
+}
+is_bracketed(pattern: Node) as bool := match pattern { List(items, bracket, separator) => bracket == Bracket.Square or bracket == Bracket.Curly; _ => no }
+# a class before braces that name its fields, `Point{x, y: height, ..}`
+is_instance(pattern: Node) as bool := match pattern {
+	Key(Symbol(name), Op.None, List(fields, Curly, separator)) => is_capitalised(name) and fields.all(field => field is symbol or renamed_field(field) != ø)
+	_ => no
+}
+renamed_field(field: Node) as list<Node>? := match field { Key(Symbol(name), Colon, Symbol(renamed)) => [symbol(name), symbol(renamed)]; _ => ø }
+/* An instance's arm tests the class under a name of its own and reads its fields into theirs before the body,
+   `Point{x, ..} => x` as `whole: Point => { x = whole.x; x }`; the colon holds the arrow, as the parser reads it */
+instance_arm(sign: Node, pattern: Node, body: Node) as Node := match pattern {
+	Key(name, op, List(fields, bracket, separator)) => {
+		whole = fresh_symbol("whole")
+		reads = fields.filter(field => not is_part_open(field)).map(field => {
+			names = renamed_field(field) ?? [field, field]
+			placed_like(Call(symbol(text(Op.Assign)), [names#2, Call(symbol(text(Op.Dot)), [whole, names#1])]), field)
+		})
+		statements = match body { List(items, Curly, Newline) => items; List(items, Curly, Semicolon) => items; _ => [body] }
+		Key(whole, Colon, placed_like(Call(sign, [name, placed_like(List(reads + statements, Curly, Newline), body)]), pattern))
+	}
+	_ => Call(sign, [pattern, body])
+}
+is_part_open(item: Node) as bool := item is symbol and OPEN_PARTS.contains(text(item))
+is_open(shape: Node) as bool := match shape {
+	List(items, Square, separator) => items.any(is_part_open)
+	List(items, Curly, separator) => not items.all(is_hole_word)
+	_ => no
+}
+/* The pattern as an arm writes it: a hole is its name, `$label` the name label; a map's field of a type tests it,
+   `port: int`, and one that may be missing says so, `debug?: bool`, for the rules of schemas.wax; a list's part that is
+   a type word tests it as a named part does, `[n: int, x]`, under a name no program writes */
+as_arm(n: Node) as Node := match n {
+	List(items, Square, separator) => refitted(List((1 to #items).list().map(at => part_tested(items#at, at)), Square, separator), n)
+	Key(List([field, mark], Bracket.None, Separator.None), Colon, value) => placed_like(Key(field, Colon, called_with("optional", [field_tested(value)])), n)
+	Key(field, Colon, value) => if is_hole_word(field) then rebuilt(n, as_arm) else refitted(Key(field, Colon, field_tested(value)), n)
+	_ => if is_hole_word(n) then placed_like(symbol(hole_variable(text(n))), n) else rebuilt(n, as_arm)
+}
+part_tested(part: Node, at: int) as Node := match part {
+	Symbol(name) => if TYPE_WORDS.contains(name) then placed_like(Key(symbol("part ${at}"), Colon, part), part) else as_arm(part)
+	Key(name, Colon, type) => part
+	_ => as_arm(part)
+}
+field_tested(value: Node) as Node := if names_type(value) then called_with("of_type", [value]) else as_arm(value)
+# a type word, a class by its capital letter, or a type with its arguments, `list<text>`
+names_type(value: Node) as bool := match value {
+	Symbol(name) => TYPE_WORDS.contains(name) or is_capitalised(name)
+	Key(called, Op.None, List(arguments, Less, separator)) => yes
+	_ => no
+}
+is_capitalised(name: text) as bool := is_alpha(name[0 .. 1]) and name[0 .. 1] == upper(name[0 .. 1])

@@ -1,0 +1,108 @@
+#!/usr/bin/env warp
+# Expression Calculator
+# Parsing and evaluating arithmetic expressions
+# the parser state is global: functions change it (closures would capture copies)
+
+global input = ""
+global pos = 0
+
+peek() := if pos < #input then input[pos .. pos + 1] else ""
+advance() := { pos = pos + 1; return input[pos - 1 .. pos] }
+skip_spaces() := { while peek() == " " { advance() } }
+is_digit_text(c) := c >= "0" and c <= "9"
+is_letter_text(c) := c >= "a" and c <= "z"
+
+# Grammar:
+# expr   = term (('+' | '-') term)*
+# term   = factor (('*' | '/' | '%' | '^') factor)*
+# factor = number | '(' expr ')' | '-' factor | func '(' expr ')' | constant
+
+parse_expr(): float := {
+	left = parse_term()
+	skip_spaces()
+	while peek() in ["+", "-"] {
+		op = advance()
+		if op == "+" { left = left + parse_term() }
+		else { left = left - parse_term() }
+		skip_spaces()
+	}
+	left
+}
+
+parse_term(): float := {
+	left = parse_factor()
+	skip_spaces()
+	while peek() in ["*", "/", "%", "^"] {
+		op = advance()
+		if op == "*" { left = left * parse_factor() }
+		else if op == "/" { left = left / parse_factor() }
+		else if op == "%" { left = left % parse_factor() }
+		else { left = left ^ parse_factor() }
+		skip_spaces()
+	}
+	left
+}
+
+apply(name, arg) := {
+	if name == "sin" { return sin(arg) }
+	if name == "cos" { return cos(arg) }
+	if name == "tan" { return tan(arg) }
+	if name == "sqrt" { return √arg }
+	if name == "abs" { return abs(arg) }
+	if name == "log" { return log(arg) }
+	if name == "exp" { return exp(arg) }
+	raise "Unknown function: " + name
+}
+
+parse_factor(): float := {
+	skip_spaces()
+	c = peek()
+	if c == "(" {
+		advance()
+		result = parse_expr()
+		skip_spaces()
+		advance()  # skip ')'
+		return result
+	}
+	if c == "-" {
+		advance()
+		return 0 - parse_factor()
+	}
+	if is_letter_text(c) {
+		name = ""
+		while is_letter_text(peek()) { name = name + advance() }
+		skip_spaces()
+		if peek() == "(" {
+			advance()
+			arg = parse_expr()
+			skip_spaces()
+			advance()  # skip ')'
+			return apply(name, arg)
+		}
+		if name == "pi" { return 3.14159265359 as float }
+		if name == "e" { return 2.71828182846 as float }
+		raise "Unknown constant: " + name
+	}
+	return parse_number()
+}
+
+parse_number() := {
+	skip_spaces()
+	start = pos
+	while is_digit_text(peek()) or peek() == "." { advance() }
+	return input[start .. pos] as float
+}
+
+calc(text) := {
+	input = text
+	pos = 0
+	return parse_expr()
+}
+
+# Tests
+print calc("2 + 3 * 4")           # 14
+print calc("(2 + 3) * 4")         # 20
+print calc("sqrt(16) + 2^3")      # 12
+print calc("sin(pi/2)")           # 1
+print calc("-5 + 10")             # 5
+calc("2 + 3 * 4") + calc("(2 + 3) * 4") + calc("-5 + 10")

@@ -1,0 +1,52 @@
+# The standard module code: `parse "1 + 2 * x"` reads a text as code, the data `data (1 + 2 * x)` quotes
+# (wiki/reflection.md), and a node prints as the code it stands for (wiki/node.md), both by wax's own reader and
+# formatter, parse.wasm beside the compiler (wax/extensions/reading/parse.wax)
+parse(code: text) as Node := prim foreign("parse.wasm", "parse(code: text) → Node", code)
+written_code(n: Node) as text := prim foreign("parse.wasm", "written_code(n: Node) → text", n)
+CODE_WORDS.written = written_code
+# the code `data(…)` quotes, placed where it was written: naming this module, a quote prints as the code it stands for
+quoted_code(n: Node, line: int, column: int) as Node := positioned(n, line, column)
+# where quoted code was written, counted from 1
+line(n: Node) as int := line_of(n) ?? raise "${n} has no line: it was made, not quoted"
+column(n: Node) as int := column_of(n) ?? raise "${n} has no column: it was made, not quoted"
+
+# What a node says of its parts (wiki/node.md "Nodes from wax code"): `x: 3`, `n * 1` and `f(r) := r * 2` have a key, an
+# operator and a value, `name` the key's text; a group its bracket and separator, each ø for a node that is no group
+class Parted { key: Node; op: text; value: Node }
+parted(n: Node) as Parted? := match n {
+	Key(left, Op.None, right) => ø
+	Key(left, op, right) => Parted(left, text(op), right)
+	List([Symbol("Call"), Symbol(op), left, right], Round, Space) => Parted(left, op, right)
+	_ => ø
+}
+parts_of(n: Node, part: text) as Parted := parted(n) ?? raise "${n} has no ${part}: it is no pair and no operation"
+key(n: Node) as Node := parts_of(n, "key").key
+op(n: Node) as text := parts_of(n, "operator").op
+value(n: Node) as Node := parts_of(n, "value").value
+name(n: Node) as text := match n { Symbol(word) => word; _ => text(key(n)) }
+group_of(n: Node) as Node := match n { Key(called, Op.None, group) => group; _ => n }
+bracket(n: Node) as text? := match group_of(n) { List(items, bracket, separator) => opening(bracket); _ => ø }
+separator(n: Node) as text? := match group_of(n) { List(items, bracket, separator) => separator_text(separator)[.. 1]; _ => ø }
+
+/* `rules { data($a * 1) => a }`, a rule set as a value (wiki/pattern-matching.md "Code"): a function that rewrites code at
+   any depth, children first, each node by the first rule that fits until none does */
+rule rules { $arms... } => (code: Node) => settled(code, [(rewrite $arms)...])
+rule rewrite ($pattern => $result) => (code: Node) => match code { $pattern => $result; _ => ø }
+MOST_REWRITES := 1000
+settled(code: Node, rules: list<(Node) -> Node?>) as Node := {
+	node = code
+	fired = 0
+	for round in 1 to MOST_REWRITES {
+		node = parts_settled(node, rules)
+		fired = fitting(rules, node) ?? return node
+		node = (rules#fired)(node)!
+	}
+	raise "rule ${fired} of the rule set still fires after ${MOST_REWRITES} rewrites, on ${node}"
+}
+# the number of the first rule that fits the code
+fitting(rules: list<(Node) -> Node?>, code: Node) as int? := (1 to #rules).find(at => (rules#at)(code) != ø)
+parts_settled(n: Node, rules: list<(Node) -> Node?>) as Node := match n {
+	Key(left, op, right) => Key(settled(left, rules), op, settled(right, rules))
+	List(items, bracket, separator) => List(items.map(item => settled(item, rules)), bracket, separator)
+	_ => n
+}

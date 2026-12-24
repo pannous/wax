@@ -1,0 +1,17 @@
+/data
+*.wasm
+*.cwasm
+# the compiler's warm state, written by each build before it compiles wax/compiler.wax (test/wax/compile.sh)
+wax/warm.packed
+# wax verify's warm state, written beside the compiler it verifies with
+wax/verify.warm
+wax/types.wasm
+# certificates certify.sh writes into lib/, published with the seed
+lib/**/*.certs*
+wax/laws/**/*.certs*
+wax/proofs/**/*.certs*
+# merge and patch leftovers
+*.orig
+*.rej
+# trashed folders waiting to be emptied: never source
+.trash/
