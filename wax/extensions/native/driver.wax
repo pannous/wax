@@ -39,8 +39,14 @@ TESTS_SCRIPT := "test/wax/run.sh"
 # the option that tells a program its own file, which storage keeps its values beside (lib/storage.wax)
 PROGRAM_OPTION := "program"
 /* `wax build <program.wax>`: the program as a native executable named as it, by the build script in the seed folder, run
-   by this wax, from any folder; it builds programs that use no GC value */
+   by this wax, from any folder: the module `wax build --wasm` makes, written as C by wasm2c */
 BUILD_PART := "extensions/native/build.sh"
+/* spelled the same in build.sh, which reads it: the option giving it that module, and the ending of the folder a build's files lie in
+   (it goes with the build) */
+MODULE_OPTION := "--module"
+BUILDING_ENDING := ".build"
+# the environment's OS there
+WINDOWS := "Windows_NT"
 /* spelled the same in build.sh, which reads it
    `wax verify <program.wax>`: the verify tool in the seed folder, run by this wax on the program, told the seed folder,
    whose wax folder it reads (wax/prove/options.wax) */
@@ -264,7 +270,9 @@ usage_ran(action: Action, words: list<text>) := {
 # Run a tool's command with each word quoted; wax exits with 1 on any failure.
 tool_ran(command: list<text>) := exit(if succeeded(command) then 0 else 1)
 # Check whether a command exits 0 when each word is quoted.
-succeeded(command: list<text>) as bool := system(command.map(word => "'${word}'").join(" ")) == 0
+succeeded(command: list<text>) as bool := system(quoted(command).join(" ")) == 0
+# the command's words, each quoted for the shell, a space in it kept
+quoted(command: list<text>) as list<text> := command.map(word => "'${word}'")
 /* `wax fix [check] [--rules <file>] [<file|folder>]`: fix.wasm over the place's files, `check` listing what it would
    change (extensions/usage/fix.wax) */
 fix_ran(words: list<text>) := {
@@ -463,8 +471,16 @@ built(words: list<text>) := {
 	if options.contains(Wasm as text) {
 		return wasm_built(program, base, trim_passes(options), options.filter(option => option == Debug as text), certified)
 	}
-	if options.contains(Certificates as text) { laws_checked(program, certificates: certified) }
-	script_ran([seed_part(BUILD_PART), (Wax as text), executable_path, compiler_path, program, base])
+	# (its garbage collected values are not tried on Windows yet: a program of none, in the module's memory)
+	if getenv("OS") == WINDOWS {
+		if options.contains(Certificates as text) { laws_checked(program, certificates: certified) }
+		script_ran(quoted([seed_part(BUILD_PART), (Wax as text), executable_path, compiler_path, program, base]))
+	}
+	building = base + BUILDING_ENDING
+	system("mkdir -p '${building}'")
+	linked = "${building}/${PROGRAM_NAME}"
+	wasm_built(program, linked, trim_passes(options), [], certified)
+	script_ran(quoted([seed_part(BUILD_PART), MODULE_OPTION, linked + MODULE_SUFFIX, base]))
 }
 # the program compiled into app.mod.wasm (with the compiler options given, `-g`), linked with the modules it uses into app.full.wasm, trimmed into app.wasm
 wasm_built(program: text, base: text, passes: text, compiling: list<text>, certificates: text) := {

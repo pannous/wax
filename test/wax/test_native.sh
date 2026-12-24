@@ -82,6 +82,34 @@ mkdir -p "$stage/tested/below/deeper"
 check "wax test runs the tree's tests from a folder below it" "$(cd "$stage/tested/below/deeper" && "$native_wax" test hello; echo "exit $?")" "--wait hello
 exit 3"
 check "wax build makes a program a native executable named as it" "$(cd "$tree" && "$native_wax" build "$stage/hello.wax" >/dev/null 2>&1 && "$stage/hello" 2>&1)" "Hello"
+# any program builds, one of garbage collected values too: each prints as under `wax run`, from a folder with a space too
+mkdir -p "$stage/built here"
+built_ran() {
+	printf '%s\n' "$2" >"$stage/built here/$1.wax"
+	"$native_wax" build "$stage/built here/$1.wax" >"$stage/$1.log" 2>&1 || { tail -5 "$stage/$1.log"; return 1; }
+	"$stage/built here/$1" one two 2>&1
+}
+check "wax build builds a program of a map" "$(built_ran a_map 'ages = {"Ada": 36, "Alan": 41}
+ages["Grace"] = 85
+for name in ages.keys { print "${name} ${ages[name]}" }')" $'Ada 36\nAlan 41\nGrace 85'
+check "a built program catches a raise" "$(built_ran a_catch 'xs = [1, 2, 3]
+print (try xs#4 else 7)')" "7"
+check "a built program's on exit runs at its end" "$(built_ran on_exit 'on exit { print "last" }
+print "first"')" $'first\nlast'
+check "a built program collects its garbage" "$(built_ran garbage 'length = 0
+for i in 1 .. 300000 { length = length + #("item ${i}".split(" ")) }
+print length')" "599998"
+check "a built program leaves no build folder" "$(ls "$stage/built here" | grep -c build)" "0"
+# its wasm2c (wax/extensions/native/wabt.sh): beside the native wax where a release of wax carries it, else downloaded once
+# into the user's cache folder; one whose checksum is not wax's is refused, and nothing of it stays
+wabt_script="$tree/wax/extensions/native/wabt.sh"
+wabt_release=$(sed -n 's/^WABT_RELEASE=//p' "$wabt_script")
+built_from_home() { (cd "$stage" && HOME="$1" "$native_wax" build hello.wax >"$stage/home.log" 2>&1 && ./hello) || tail -3 "$stage/home.log"; }
+mkdir -p "$stage/home" "$stage/refused" "$stage/bundled"
+check "wax build downloads its wasm2c the first time" "$(built_from_home "$stage/home"; ls "$stage/home/Library/Caches/wax" | grep -c "^$wabt_release\$")" $'Hello\n1'
+sed -E 's/^([a-z]+-[a-z0-9_]+) [0-9a-f]{64}$/\1 0000000000000000000000000000000000000000000000000000000000000000/' "$wabt_script" >"$stage/refusing.sh"
+check "a wasm2c of another checksum is refused" "$(bash "$stage/refusing.sh" --bundle linux-x86_64 "$stage/refused" 2>&1 | grep -c refused; ls "$stage/refused" | wc -l | tr -d ' ')" $'1\n0'
+check "a release's wasm2c goes beside its native wax" "$("$wabt_script" --bundle linux-x86_64 "$stage/bundled" 2>&1; ls "$stage/bundled/$wabt_release/bin" "$stage/bundled/$wabt_release/LICENSE" | grep -c -e '^wasm2c$' -e LICENSE)" "2"
 # an argument that names no program file is code, run as a program is (core/native/warp.warp is_warp_file)
 check "wax runs code given in place of a file" "$("$native_wax" '1+1' 2>&1)" "2"
 # wiki/Footguns.md "Index out of range": the native list's read and write check the place
