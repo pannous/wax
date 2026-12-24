@@ -84,7 +84,7 @@ arithmetic(goal: Goal, s: Sums, premises: list<Stated>, rounds: list<Stated>, wa
 	if value is not ø { return substituted(s, value!, premises, rounds, wanted, (held, kept, put) => arithmetic(goal, s, held, kept, put)) }
 	bounded = (facts: list<Stated>) => facts.flat_map(fact => bounds_of(s, fact.type, fact.proof))
 	given = bounded(premises)
-	s.calls = given.flat_map(bound_sides).flat_map(side => atoms_of(s, side)).filter(atom => not is_stuck(s.c, atom)).fold(NO_TERMS, with_new)
+	s.calls = given.flat_map(bound_sides).flat_map(side => atoms_of(s, side)).fold(NO_TERMS, with_new)
 	facts = bounded(rounds)
 	# the bounds linked to the goal alone: the others cannot help, and each one more multiplies the laws met and rows made
 	compared = compared_sides(s, wanted)
@@ -692,7 +692,7 @@ unknown_of(s: Sums, t: Term) as Term := {
 }
 # whether a term is an elimination waiting on its value, headed by no function's name
 is_stuck(c: Checker, t: Term) as bool := match head(t).shape {
-	Projection(structure, field, of) => yes
+	Projection(structure, field, of) => is_constant(structure, (c.environment.products!).pair) or is_stuck(c, of)
 	_ => recursor_facts(c.environment, constant_name(head(t))) != ø
 }
 /* t as one unknown, computed with its arguments to their named functions, so one unknown written two ways, `#xs` of a
