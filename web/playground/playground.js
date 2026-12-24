@@ -76,7 +76,7 @@ const REPORT_KEY = "warp-playground-report";
 const REPORT_OFF = "off";
 const ISSUE_URL = "https://github.com/pannous/wax/issues/new";
 const REPORT_LIMITS = { code: 6000, output: 1500 }; // characters: an issue address stays under GitHub's 8 KB
-// the bug button sends a comment, the program and its output to pannous.com (~/dev/bin/bug-report, one service for every
+// the bug button sends a comment, the program and its output to pannous.com (bug-report, one service for every
 // project), which makes it a card on the board of BUG_PROJECT. The page carries the shared token (user: the abuse risk is accepted); another
 // one given as ?bug_token=<token> (bug-report token) is stored in this browser and used instead
 const BUG_REPORT_URL = "https://pannous.com/bug-report";
@@ -1616,7 +1616,7 @@ async function sendBugReport() {
 }
 
 // after the text, `issue #1762 · card`: the issue the report became and its card on the board (`board`
-// of ~/dev/bin/bug-report), each a link named, no raw address
+// of bug-report), each a link named, no raw address
 function showBugStatus(text, failed = false, card = null, board = null) {
 	const status = Object.assign($("bug-status"), { textContent: text, className: failed ? "failed" : "" });
 	const link = (href, name) => Object.assign(document.createElement("a"), { href, target: "_blank", rel: "noopener", textContent: name });

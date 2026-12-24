@@ -29,7 +29,7 @@ If developers interact with different types, the integration (casting) should be
 
 # Decimals and fractions  
 Reals are uncomputable. Therefore, we need to have a workaround:  
-The algebraic closure of ℚ(π,e) is now a proved, executable Field in Lean /Users/me/dev/script/lean4/hyper/Hyper/  as well as in wax under lib/reals.wax They type `real` is a somewhat imprecise shorthand for this type, which should better be called `exact`. For pure ℚ we have types `Rat alias rational, fraction and decimal`. These are cheap subtypes with the property of being printed either as rational 0.3̅, fraction 1/3 or decimals like 0.123 marked, so is not printed as 123/1000.  
+The algebraic closure of ℚ(π,e) is now a proved, executable Field in Lean lean4/hyper/Hyper/  as well as in wax under lib/reals.wax They type `real` is a somewhat imprecise shorthand for this type, which should better be called `exact`. For pure ℚ we have types `Rat alias rational, fraction and decimal`. These are cheap subtypes with the property of being printed either as rational 0.3̅, fraction 1/3 or decimals like 0.123 marked, so is not printed as 123/1000.  
 
 rational(nominator:int,denominator:int) fractional quotient divisions  
 decimal(digits:int,shift:int)  // 0.301 == (301, shift:1)  

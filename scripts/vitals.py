@@ -46,8 +46,8 @@ HELLO_SOURCE = 'print "Hello"\n'
 HELLO_RUNS = 3  # the cheapest of these runs counts: instructions and wall time only ever gain from the machine's load
 # hello by the native wax as people run it (the install beside the binary): its first run after a change apart, then the
 # cheapest of HELLO_RUNS warm runs
-NATIVE = os.path.expanduser("~/dev/bin/wax")
-NATIVE_KEPT = os.path.expanduser("~/dev/bin/wax-seed/program-*.cwasm")  # the machine code it keeps of each program
+NATIVE = shutil.which("wax") or "wax"
+NATIVE_KEPT = os.path.join(os.path.dirname(os.path.realpath(NATIVE)), "wax-seed/program-*.cwasm")  # the machine code it keeps of each program
 COMPILE_HEAP = ["--heap-mb", "4096"]  # the heap every compile of wax itself runs in (scripts/lib/wax-beside.sh WAX_COMPILE_HEAP)
 NO_WINDOW = "--no-window"
 # the built files wax/compiler.wax embeds: empty in an extracted tip, as test/wax/compile.sh starts it, so the compiler's

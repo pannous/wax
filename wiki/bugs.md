@@ -23,7 +23,7 @@ include
 
 wasp> result  
 DUPLICATE KEY: result  
-/Users/me/dev/apps/wasp/source/Map.h:138  
+wasp/source/Map.h:138  
 ERROR  
 
 # 3  

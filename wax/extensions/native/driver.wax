@@ -1,4 +1,4 @@
-/* The native wax command (wax/extensions/native, built by build.sh to ~/dev/bin/wax): `wax hello.wax [arguments…]`
+/* The native wax command (wax/extensions/native, built by build.sh to wax): `wax hello.wax [arguments…]`
    compiles the program with wax.wasm, wax's compiler in wax-seed/ beside this executable with its types module and
    kernel, then runs the module it wrote with the arguments, each a wasm module run by wasmtime's C API with WASI (the
    program's arguments, standard input and output, the current folder and the root). Its exit status is the program's.

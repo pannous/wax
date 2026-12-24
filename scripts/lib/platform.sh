@@ -1,16 +1,20 @@
 # scripts/lib/platform.sh: where the machine-wide job slots live and how many there are (sourced by job-slot.sh); the
 # store is the one warp's sessions share on this machine, so wax's and warp's runs take slots from one count
-if [ "$(uname)" = Darwin ]; then slot_store=${WARP_COMPILER_STORE:-/Volumes/Build/compilers}
+# what is so on this machine only, set in its own file, where there is one: MACHINE_SLOT_STORE, the folder of the job
+# slots; MACHINE_BUILD_VOLUME, the volume of the trees and the compilers they share; MACHINE_LANDING_TREES=(…)
+MACHINE_FILE=$HOME/.config/wax/machine.sh
+[ ! -f "$MACHINE_FILE" ] || source "$MACHINE_FILE"
+if [ -n "${MACHINE_SLOT_STORE:-}" ]; then slot_store=${WARP_COMPILER_STORE:-$MACHINE_SLOT_STORE}
 elif [ -d /workspace/warp-store ]; then slot_store=${WARP_COMPILER_STORE:-/workspace/warp-store}  # the box's, shared by its agents
 else slot_store=${WARP_COMPILER_STORE:-$HOME/.cache/warp/compilers}; fi
 # the integrator's landing trees, warp's and wax's: their runs may take one more job slot, which no other run takes, so
 # a landing never starves (a tree whose name only starts the same, integrate2, is no landing tree), and run all their
 # tests at once
-INTEGRATION_TREES=(/Volumes/Worktrees/integrate /Volumes/Worktrees/wax-land /Volumes/Worktrees/integ-remerge /Volumes/Worktrees/bisect-records /Volumes/Worktrees/integ2 /Volumes/Worktrees/integ2c)
+INTEGRATION_TREES=(${MACHINE_LANDING_TREES[@]+"${MACHINE_LANDING_TREES[@]}"})
 # whether a run with this working folder and command line belongs to a landing tree
 landing_run() {
 	local tree
-	for tree in "${INTEGRATION_TREES[@]}"; do [[ " $PWD/ $*/" == *" $tree/"* ]] && return 0; done
+	for tree in ${INTEGRATION_TREES[@]+"${INTEGRATION_TREES[@]}"}; do [[ " $PWD/ $*/" == *" $tree/"* ]] && return 0; done
 	return 1
 }
 # how many tests one run starts at once: on the Mac a worker's tree runs one at a time, its heavy runs going to the
@@ -20,11 +24,11 @@ test_runners() {
 }
 # the compilers built from wax's tree, shared by every tree on this Mac, each in a folder named by the hash of its
 # inputs (test/wax/compile.sh); its volume is the worktrees', so a tree copies from it by clones
-WAX_STORE_VOLUME=/Volumes/Worktrees
+WAX_STORE_VOLUME=${MACHINE_BUILD_VOLUME:-}
 WAX_STORE=$WAX_STORE_VOLUME/Build/wax-store
 # wax_store_found: the store's real path; elsewhere than a Mac there is none, and a Mac without its volume says so
 wax_store_found() {
-	[ "$(uname)" = Darwin ] || return 1
+	[ "$(uname)" = Darwin ] && [ -n "$WAX_STORE_VOLUME" ] || return 1
 	/sbin/mount | grep -q " on $WAX_STORE_VOLUME " || { echo "wax: $WAX_STORE_VOLUME is not mounted: the compiler builds into this tree's data/, shared with no other tree" >&2; return 1; }
 	mkdir -p "$WAX_STORE" && (cd -P "$WAX_STORE" && pwd -P)
 }

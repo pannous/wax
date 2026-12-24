@@ -152,7 +152,6 @@ test_return_wanted.wax: either_short(x) as int or text := if x > 0 then x else "
 test_return_wanted.wax: to calculate number a, number b as real:
 test_signature_wanted.wax: a phrase head with types and a result type
 test_signature_wanted.wax: to join number a to number b as number: a+b
-test_string_wanted.wax: 3 times a text repeats it
 test_string_wanted.wax: names.upper is upper names
 test_string_wanted.wax: upper knows all of Unicode
 test_subtype_lists_wanted.wax: a filtered list of a subtype is a list of ints where one is wanted

@@ -1,7 +1,7 @@
 <!-- internal notes, not part of the language:  
 merge with cheats.wasmx manually:  
 
-/Users/me/dev/cheats/cheats.wasmx  
+cheats/cheats.wasmx  
 
 https://github.com/pannous/cheats/cheats.wasmx  
 https://github.com/pannous/cheats/blob/master/cheats.wasmx  

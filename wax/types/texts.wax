@@ -196,6 +196,7 @@ slice(t: text, r: Range) as text := {
 	for at in 1 to times { out += t }
 	out
 }
+*(n: int, t: text) as text := t * n
 # a text's parts before and after a piece's first place, none where it holds none: `cut_once("a, b", ", ")` is ["a", "b"]
 cut_once(t: text, piece: text) as list<text> := if piece == "" then [t, ""] else if not t.contains(piece) then [] else [t.split(piece)#1, t.split(piece)[1 ..].join(piece)]
 # a text whose characters all pass a test, ø where one fails or there is none

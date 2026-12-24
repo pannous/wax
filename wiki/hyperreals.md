@@ -5,11 +5,11 @@
 <!--  
 ⚠️ this file is hard linked across several projects  
 occasionally check if they are in sync  
-diff ~/Documents/notes/hyperreals.md ~/dev/apps/wasp/wiki/hyperreals.md  
-diff ~/Documents/notes/hyperreals.md ~/dev/script/lean4/hyper/Readme.md  
+diff hyperreals.md wasp/wiki/hyperreals.md  
+diff hyperreals.md lean4/hyper/Readme.md  
 ⚠️ if not in sync, re-link hard:  
-ln ~/Documents/notes/hyperreals.md ~/dev/apps/wasp/wiki/hyperreals.md  
-ln ~/Documents/notes/hyperreals.md ~/dev/script/lean4/hyper/Readme.md  
+ln hyperreals.md wasp/wiki/hyperreals.md  
+ln hyperreals.md lean4/hyper/Readme.md  
  -->  
   
 In mathematics, the system of hyperreal numbers is a way of treating infinite and infinitesimal (infinitely small but non-zero) quantities. The hyperreals, or nonstandard reals ℝ⋆ are an extension of the real numbers ℝ with algebraic spanning elements ω ≈ ∞ and ε ≈ 1/∞.  
@@ -429,7 +429,7 @@ H(x) := x >= 0      # True ≈ 1
 # [[step-numbers]]  
 δ dirac delta "function/distribution"  
 
-practical aspects see ~/wasp/lib/hyperreals.wasp  
+practical aspects see wasp/lib/hyperreals.wasp  
 
 ### Defining Uniform Distribution over [-∞,∞] aka ℝ now possible?  
 "TODO: Probability of hitting an exact number in the interval [-∞,∞] aka ℝ with Uniform Distribution"  

@@ -5,7 +5,7 @@
 # built once on a miss), built into one standalone native wax (wax/extensions/native/build.sh --standalone), so the
 # wax-seed/ beside the installed wax stays the seed the tests start from; checked (wax_staged_checked: 1+1, a program
 # using files, test_hello), moved over the installed wax, the one before kept: a rollback is
-#   mv -f ~/dev/bin/wax.previous ~/dev/bin/wax
+#   mv -f wax.previous wax
 # and warmed by a hello through it. The standalone carries the certificates scripts/certify.sh --install signed into the
 # installed seed beside it, so a run of it reads them as the seed it unpacks, and the wasmtime library installed beside
 # it. A tip whose compiler inputs, certificates and library are the ones installed (a notes-only push) installs nothing.
@@ -14,7 +14,7 @@
 # usage: scripts/install.sh [<commit>]   (<commit>: that one installed once, in place of main's tip; log:
 # data/logs/install/install.log of the main checkout)
 set -uo pipefail
-INSTALLED=$HOME/dev/bin/wax
+INSTALLED=$(command -v wax) || { echo "install: no native wax on PATH to replace" >&2; exit 2; }
 PREVIOUS=$INSTALLED.previous
 # the seed folder beside it, where scripts/certify.sh --install signs the certificates the installed wax carries
 INSTALLED_SEED=$(dirname "$INSTALLED")/wax-seed
@@ -23,9 +23,9 @@ WASMTIME=$(dirname "$INSTALLED")/lib/libwarp_wasmtime.a
 # a folder beside the installed wax, so the move is a rename on its volume: the new wax with links to the seed folder and
 # the runtime library beside the installed one, as test_hello finds them beside the wax on PATH
 STAGING=$(dirname "$INSTALLED")/wax-staged
-MAIN_CHECKOUT=$HOME/dev/angles/wax
-TREE=/Volumes/Worktrees/wax-install
+MAIN_CHECKOUT=$(git -C "$(dirname "$0")" worktree list --porcelain | sed -n "1s/^worktree //p")
 STATE=$MAIN_CHECKOUT/data/install
+TREE=$STATE/tree
 LOGS=$MAIN_CHECKOUT/data/logs/install
 LOG=$LOGS/install.log
 # what the installed wax is made of: a tip changing none of these installs nothing

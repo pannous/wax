@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds web/playground: the self-hosted compiler for the browser (warp.wasm with the lib/ it compiles with, copied from
-# the installed warp beside ~/dev/bin/warp into wax-lib/, driver.js runs it), samples.js (samples/<chapter>/*.wax for
+# the installed warp beside warp into wax-lib/, driver.js runs it), samples.js (samples/<chapter>/*.wax for
 # the example menu), keywords.js (the editor's hard and soft keywords) and version.js (the commit built, shown in the ⋯
 # menu). Serve the repository root and open the page:
 #   web/playground/build.sh && python3 -m http.server 8000   →   http://localhost:8000/web/playground/

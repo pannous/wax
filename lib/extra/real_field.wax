@@ -701,7 +701,7 @@ term_text(t: Term): text := {
 power_text(base: text, power: int): text := if power == 1 then base else base + superscript(power)
 superscript(n: int): text := if n < 0 then "⁻" + superscript(0 - n) else if n < 10 then SUPERSCRIPT_DIGITS#(n + 1) else superscript(n ÷ 10) + superscript(n % 10)
 
-# --- Lean: a Real as the source of its twin in ~/dev/script/lean4/hyper Hyper/PiERadicalField.lean, a RadicalFraction,
+# --- Lean: a Real as the source of its twin in lean4/hyper Hyper/PiERadicalField.lean, a RadicalFraction,
 # so Lean can check a result wax computed: `example : <lean(x)> = sqrt 2 * pi := by native_decide`; refused for a real
 # with roots or a power of ℯ that is not rational, which have no Lean twin there
 

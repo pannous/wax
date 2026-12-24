@@ -4,7 +4,7 @@
 // with the program's host words (host.js programImports) and the same WASI, its _start printing its own value.
 // Needs wasi.js, values.js and host.js.
 
-// the installed compiler's lib/ (beside ~/dev/bin/warp), which build.sh copies into the page; the compiler gets its
+// the installed compiler's lib/ (beside warp), which build.sh copies into the page; the compiler gets its
 // absolute path (wasi.js REPOSITORY_DIRECTORY), as natively, so it is found from any program's folder
 const COMPILER_FOLDER = "web/playground/wax-lib";
 const COMPILER_LIBRARY = `${REPOSITORY_DIRECTORY}/${COMPILER_FOLDER}`;

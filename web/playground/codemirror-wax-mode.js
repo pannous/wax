@@ -1,4 +1,4 @@
-// warp syntax for CodeMirror's simple mode, after ~/wasp/docs/codemirror-wasp-mode.js, with warp's comment rules:
+// warp syntax for CodeMirror's simple mode, after wasp/docs/codemirror-wasp-mode.js, with warp's comment rules:
 // `//` and `/* */`, `#` followed by a space (`#s` is count, src/warp_parser.rs), `##` doc comments
 // no words match nothing: an empty alternation would match the empty string, and the mode would never advance
 const NOTHING = /(?!)/;

@@ -13,8 +13,8 @@ STATUS_LINES=20
 # a tree changed this recently is someone's work in progress, never removed
 UNTOUCHED_MINUTES=120
 MAIN=origin/main
-# trees that are never removed: the shared checkout and cowtree's donor
-KEPT_TREES=("$(git rev-parse --show-toplevel)" /Volumes/Worktrees/wax)
+# the tree that is never removed: the shared checkout
+KEPT_TREES=("$(git rev-parse --show-toplevel)")
 remove=
 [ "${1:-}" = --remove ] && remove=1
 [ $# -le 1 ] && { [ $# = 0 ] || [ -n "$remove" ]; } || { echo "usage: scripts/branches.sh [--remove]" >&2; exit 2; }
