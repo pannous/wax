@@ -63,7 +63,8 @@ course_compiled(typed: TypedFunction, x: Entering) as Term? := {
    apart, so `if n <= 0 then 1 else n * f(n - 1)` on an int is the count's course of c where n is natural(c), n - 1
    there natural of the count below c */
 coursed(typed: TypedFunction, place: int, taken: Term, wrap: (Term) -> Term, body: Term, x: Entering, by_equations: Checker) as Term? := {
-	domain = type_of(x.c, taken)
+	# nat is the pairs of an int and the proof that it is none below 0
+	domain = block_member(type_of(x.c, taken)) ?? return ø
 	traced(TYPES.environment, "coursed ${shown(taken)}: ${shown(domain)} apart ${taken_apart(domain)} in ${shown(body)}")
 	if not taken_apart(domain) { return ø }
 	if recursive_enum(domain) {
@@ -76,7 +77,7 @@ coursed(typed: TypedFunction, place: int, taken: Term, wrap: (Term) -> Term, bod
 	parameter = variable_id(x.variables#place)
 	y = entered(x.c, "y", domain)
 	# what is known of the value rides into each case, stated of the case: the proof a nat is no negative int
-	riding = x.variables.filter(variable => holds_variable(type_of(x.c, variable), taken))
+	riding = facts_riding(taken, x)
 	motive = lambdas([y], replaced_by(closed_over(x.c, replaced_by(result, parameter, wrap(taken)), riding, no), variable_id(taken), y.variable))
 	# a case where the body takes nothing apart holds no call of itself once its choices compute
 	plain = Course(instance_key(typed), place, (value: Term) => value, by_equations, wrap)
@@ -93,6 +94,8 @@ coursed(typed: TypedFunction, place: int, taken: Term, wrap: (Term) -> Term, bod
 	}), taken, x) ?? return ø
 	apply_all(split, riding)
 }
+# the variables whose types read a value, what is known of it
+facts_riding(value: Term, x: Entering) as list<Term> := x.variables.filter(variable => holds_variable(type_of(x.c, variable), value))
 # a term with each of the first variables replaced by the value at its place
 all_replaced(t: Term, replaced: list<Term>, values: list<Term>) as Term := (1 to #values).list().fold(t, (so_far: Term, at: int) => replaced_by(so_far, variable_id(replaced#at), values#at))
 /* the value a term takes apart where it is made: its recursor's major premise, or the free variable a choice's
@@ -124,28 +127,36 @@ course_made(typed: TypedFunction, place: int, recursed: Term, wrap: (Term) -> Te
 	locals = parameters_locals(typed, s, x.by_key)
 	recursed_id = variable_id(locals#place.variable)
 	motive_value = entered(x.c, "x", domain)
-	taking = (term: Term) => replaced_by(term, recursed_id, wrap(motive_value.variable))
-	motive = lambdas([motive_value], pis(others.map(at => Local(locals#at.binder, taking(locals#at.domain), locals#at.variable)), taking(result)))
+	riding = facts_riding(recursed, x)
+	if riding is not empty and subset_parts(type_of(x.c, x.variables#place), x.c) == ø { return ø }
+	facts_at = (value: Term) => riding.map(fact => entered(x.c, NO_BINDER, replaced_by(type_of(x.c, fact), variable_id(recursed), value)))
+	wrapped = (value: Term, facts: list<Term>) => all_replaced(wrap(recursed), [recursed] + riding, [value] + facts)
+	motive_facts = facts_at(motive_value.variable)
+	taking = (term: Term) => replaced_by(term, recursed_id, wrapped(motive_value.variable, variables(motive_facts)))
+	motive = lambdas([motive_value], pis(motive_facts + others.map(at => Local(locals#at.binder, taking(locals#at.domain), locals#at.variable)), taking(result)))
 	level = motive_level(motive, recursed, x.c)
 	# below and course take the type's parameters first, `nat` of `Stack<nat>` (courses.wax)
 	given = parameters_given(domain, member_facts(domain))
 	below_of = (value: Term) => apply_all(constant_of(TYPES.environment, enum_key(domain) + BELOW_SUFFIX, [level]), given + [motive, value])
 	step_value = entered(x.c, "x", domain)
 	step_below = entered(x.c, "below", below_of(step_value.variable))
-	step_others = others.map(at => entered(x.c, "_", replaced_by(locals#at.domain, recursed_id, wrap(step_value.variable))))
-	step_locals = [step_value, step_below] + step_others
+	step_facts = facts_at(step_value.variable)
+	step_others = others.map(at => entered(x.c, "_", replaced_by(locals#at.domain, recursed_id, wrapped(step_value.variable, variables(step_facts)))))
+	step_locals = [step_value, step_below] + step_facts + step_others
 	# the body at the step's value, the other parameters the step's own
-	at_step = (1 to #others).list().fold(replaced_by(body, variable_id(recursed), step_value.variable), (t, at) => replaced_by(t, variable_id(x.variables#(others#at)), step_others#at.variable))
-	inside = x.under(step_locals, [x.binders#place, NO_BINDER] + others.map(at => x.binders#at))
-	course = Course(instance_key(typed), place, below_of, by_equations, wrap)
+	at_step = (1 to #others).list().fold(all_replaced(body, [recursed] + riding, [step_value.variable] + variables(step_facts)), (t, at) => replaced_by(t, variable_id(x.variables#(others#at)), step_others#at.variable))
+	inside = x.under(step_locals, [x.binders#place, NO_BINDER] + riding.map(fact => NO_BINDER) + others.map(at => x.binders#at))
+	course = Course(instance_key(typed), place, below_of, by_equations, wrap, proven: riding is not empty)
 	step = compiled(at_step, Compiling(course, [Known(step_value.variable, step_below.variable)], [], 0), inside) ?? return ø
-	apply_all(constant_of(TYPES.environment, enum_key(domain) + COURSE, [level]), given + [motive, lambdas(step_locals, step), recursed] + others.map(at => x.variables#at))
+	apply_all(constant_of(TYPES.environment, enum_key(domain) + COURSE, [level]), given + [motive, lambdas(step_locals, step), recursed] + riding + others.map(at => x.variables#at))
 }
 /* a recursion being compiled: its function's key, the place of the parameter a course takes apart, the type of the
    values below a value, the checker that computes by the count's equations too (kernel equating), so `n - 1` meets the
    count below n, the parameter as the value taken apart gives it (natural(c) of an int's count c), and for one that
    ends by a measure its recursion below the bound */
-class Course { key: text; place: int; below_of: (Term) -> Term; by_equations: Checker; wrap: (Term) -> Term = (t: Term) => t; measured: Measured? = ø }
+class Course { key: text; place: int; below_of: (Term) -> Term; by_equations: Checker; wrap: (Term) -> Term = (t: Term) => t; measured: Measured? = ø; proven: bool = no }
+# what a call's argument is known by: the value a subset holds, whichever proof it carries
+value_read(course: Course, t: Term) as Term := if course.proven then projection(subset_structure(), 1, t) else t
 # a value known where a step is compiled, and a term of it: the values below it, or its hypothesis
 class Known { value: Term; term: Term }
 /* a step's term being compiled: the values whose values below are known, the values whose hypotheses are, and how
@@ -201,8 +212,11 @@ ridden(value: Term, k: Compiling, x: Entering) as Term? := {
 own_called(given: list<Term>, k: Compiling, x: Entering) as Term? := {
 	place = k.course.place
 	if #given < place { return ø }
-	hypothesis = known_term(k.hypotheses, given#place, k) ?? return ø
-	apply_all(hypothesis, compiled_all(given.take(place - 1) + given.drop(place), k, x) ?? return ø)
+	hypothesis = known_term(k.hypotheses, k.course.value_read(given#place), k) ?? return ø
+	# the hypothesis is of the count below, so what holds of the argument is proved of that count
+	facts = if k.course.proven then [measure_proved(domains_of(computed(x.c, type_of(x.c, hypothesis)))#1, x) ?? return ø] else []
+	others = compiled_all(given.take(place - 1) + given.drop(place), k, x) ?? return ø
+	apply_all(hypothesis, facts + others)
 }
 compiled_all(terms: list<Term>, k: Compiling, x: Entering) as list<Term>? := {
 	read = terms.map(t => compiled(t, k, x))
@@ -272,7 +286,7 @@ taken_apart_at(value: Term, motive_over: (Term) -> Term, read: (int, Term, list<
 		carried = if below == ø or k.course.measured != ø then [] else (1 to #recursive).list().map(place => projection(pair, 1, (2 to place).list().fold(last(inside.variables), (path, step) => projection(pair, 2, path))))
 		belows = (1 to #carried).list().map(place => Known(recursive#place, projection(pair, 2, carried#place)))
 		# a call of itself names its parameter, `wrap` of the value below
-		hypotheses = (1 to #carried).list().map(place => Known(k.course.wrap(recursive#place), projection(pair, 1, carried#place)))
+		hypotheses = (1 to #carried).list().map(place => Known(k.course.value_read(k.course.wrap(recursive#place)), projection(pair, 1, carried#place)))
 		# what rode into the case is known there by the case's own binder
 		moved = (known: list<Known>) => known.map(each => Known(at(each.value), if below != ø and same(each.term, below!) then last(inside.variables) else each.term))
 		read(cases.index_where(case => named_id(TYPES.environment, case.name) == id), case_value, bound, inside, Compiling(k.course, moved(k.belows) + belows, moved(k.hypotheses) + hypotheses, k.depth))
