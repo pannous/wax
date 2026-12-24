@@ -17,7 +17,8 @@ which(a: text) := 2
 check("x.f picks the f that takes x's type", "st".which, 2)
 same(a: T, b: T) as text := "any"
 same(a: T?, b: T?) as text := "optional"
-maybe: int? = 3
+found(n: int) as int? := if n > 0 then n else ø
+maybe = found(3)
 check("an overload writing more structure is more specific: T? beats T: same(maybe, maybe)", same(maybe, maybe), "optional")
 check("an overload writing more structure is more specific: T? beats T: same(1, 2)", same(1, 2), "any")
 enum Color { red green }
