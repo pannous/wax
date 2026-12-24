@@ -23,3 +23,13 @@ class fahrenheit { degrees: float }
 class celsius { degrees: float }
 celsius(f: fahrenheit) := celsius((f.degrees - 32) * 5 / 9)
 check("a class adds its own making", celsius(fahrenheit(212.0)).degrees, 100.0)
+number_shown(text: text) := (3 as text) + text
+check("as reads the type, beside a variable of its name", number_shown("!"), "3!")
+same(text: text) := "ab" is text
+check("is beside that variable compares with it", [same("ab"), same("cd")], [yes, no])
+check("a machine word is a type to convert to, too", "${3 as float32} ${7 as i32}", "3 7")
+check("a type written with a condition or as a union converts too", ["${4 as int where it > 2}", "${4 as (int where it > 2)}", "${3 as (int or text)}"], ["4", "4", "3"])
+enum Key { up, escape }
+check("as takes an enum whose name is another enum's case", "escape" as Key, Key.escape)
+printed(x: int) := x + 1
+check("a | between numbers is no type", [printed 101 | 128, (3 as int) | 4], [230, 7])

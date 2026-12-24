@@ -190,7 +190,7 @@ function_giving(body: Node, at: Node, name: text) as Node := with_fact(placed_li
 written_as_type(n: Node, scope: Scope) as bool := match n {
 	Call(called, arguments) => (record_meant(scope, text(called)) != ø or named_in(scope, text(called)).any(names_applied_type)) and arguments.any(argument => written_as_type(argument, scope))
 	Item(item, size) => written_as_type(item, scope)
-	_ => if n is symbol then (TYPE_WORDS.contains(text(n)) or WORD_LAYOUTS.has(text(n)) or types_named(scope, text(n)) is not empty) and not names_value(n, scope) else written_parts(n) != ø
+	_ => if n is symbol then (is_type_word(text(n)) or types_named(scope, text(n)) is not empty) and not names_value(n, scope) else written_parts(n) != ø
 }
 # A family applied to values where a value stands, `Even(4)`, is the type it writes; any other call gives ø.
 value_family_bound(n: Node, scope: Scope, depth: int) as Node? := {
