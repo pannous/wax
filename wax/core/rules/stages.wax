@@ -371,7 +371,7 @@ parts_written(language: Language, n: Node) as Node := rebuilt(n, part => groupin
 # A line that continues the previous line is part of its phrase, which the rules read whole: `else if b {…}`.
 statement_written(language: Language, statements: list, at: int) as Node := {
 	statement = statements#at
-	if at > 1 and continued(language, phrase_items(statements#(at - 1)), statement) then parts_written(language, statement)
+	if at > 1 and continued(language, statements#(at - 1), statement) != ø then parts_written(language, statement)
 	else groupings_written(language, statement)
 }
 phrase_written(language: Language, phrase: Node) as Node := match phrase {

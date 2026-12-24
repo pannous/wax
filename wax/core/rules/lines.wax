@@ -2,6 +2,7 @@
    only inside their phrases continues the previous line, and a block the reader glues below a phrase belongs to it. */
 use core.rules.patterns
 use core.parse.operators
+use core.parse.cascade
 use core.stage
 use kernel.forms
 use core.language
@@ -13,18 +14,14 @@ lines_of(language: Language, items: list, separator: Separator) as list := {
 }
 
 /* A line starting with a word that rules use inside, but not at the start of, their phrases continues the previous
-   statement when it opened a phrase with that word: `if c {a}⏎else {b}` is one if, as is a `then` or `else` at a
+   statement when the phrase it ends in has room for that word: `y = if c {a}⏎else {b}` is one if, as is a `then` at a
    line's start; a line ending in such a word of a phrase it opened takes only the next line:
    `if c then⏎"a"⏎else⏎"b"` is one if. Words of unopened phrases belong to the program (core/parse/operators.wax). */
 lines_continued(language: Language, statements: list) as list := {
 	joined = []
 	for statement in statements {
-		before = if joined is empty then [] else phrase_items(joined.last)
-		if continued(language, before, statement) {
-			joined[#joined - 1] = replaced(joined.last, phrase_list(before + phrase_items(statement)))
-		} else {
-			joined.add(statement)
-		}
+		whole = if joined is empty then ø else continued(language, joined.last, statement)
+		if whole == ø { joined.add(statement) } else { joined[#joined - 1] = whole! }
 	}
 	joined
 }
@@ -41,8 +38,12 @@ own_line(language: Language, statement: Node) as Node := match statement {
 	}
 	_ => statement
 }
-continued(language: Language, before: list, statement: Node) as bool := {
-	before is not empty and (continues(language, statement, before) or continuation_item(language, before.last, before))
+continued(language: Language, before: Node, statement: Node) as Node? := match before {
+	Call(called, parts) => if is_operator(called) then replaced(before, Call(called, parts[.. #parts - 1] + [continued(language, parts.last, statement) ?? return ø])) else ø
+	_ => {
+		items = phrase_items(before)
+		if items is not empty and (continues(language, statement, items) or continuation_item(language, items.last, items)) then replaced(before, phrase_list(items + phrase_items(statement))) else ø
+	}
 }
 /* Lines indented below a phrase belong to the phrase; the reader glues them to its last word as a block. They
    continue it with such a word: `x = if c then 1⏎	else 2` is `x = if c then 1 else 2`; otherwise the

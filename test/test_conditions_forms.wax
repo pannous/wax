@@ -92,3 +92,19 @@ else_taken = 1
 if no then else_taken = 3 else else_taken = 2
 check("if no then x = 3 else x = 2", else_taken, 2)
 check("elif, elsif and elseif are else if", if no { "a" } elif no { "b" } elsif no { "c" } elseif yes { "d" } else { "e" }, "d")
+# an else on the next line continues the if a value ends in, as it continues an if of its own
+chosen_below = if no { 1 }
+else if no { 2 }
+else { 3 }
+check("an else on the next line continues the if after an =", chosen_below, 3)
+sized(n: int) := if n > 9 { "big" }
+else { "small" }
+check("so it does after a function's :=", [sized(10), sized(1)], ["big", "small"])
+returned(b: bool) as int := {
+	return if b { 1 }
+	else { 2 }
+}
+check("and after return", [returned(yes), returned(no)], [1, 2])
+caught = try { raise "a" }
+catch e { e.message }
+check("a catch on the next line continues the try after an =", caught, "a")
