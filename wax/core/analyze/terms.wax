@@ -81,6 +81,8 @@ instance_entered(typed: TypedFunction, by_key: map<text, TypedFunction>, s: Typi
 	type = kernel_settled(instance_type(typed), s)
 	waited = s.waiting
 	s.waiting = no
+	# what it calls is read under its obligations' answers, `f(n - 1)` of a nat, so its own are judged first
+	if s.typed_all { obligations_judged(obligations.filter(obligation => obligation.within != ø and same_object(obligation.within!, typed)), by_key, s) }
 	# one with a loop that may not end (Div) has no definition: the kernel assumes it, its laws refused as acting
 	value = if settled_of(name, joined).effects.contains(Effect.Div) then ø else try definition_of(typed, by_key, s) catch (e: text) { entering_refused(name, e.message) }
 	kind = if value == ø then DeclarationKind.Axiom else Defined(value!)
@@ -1261,10 +1263,13 @@ OBLIGATION_BUDGET := 100000
    level or in a function of none, holds no variable: the kernel computes it, and it is no obligation where it is yes,
    a refusal naming the argument where it is no */
 obligations_entered(by_key: map<text, TypedFunction>, s: TypingState) := {
-	# each is judged once: one `effects of` entered while typing went on (value given) is not judged again
-	for obligation in obligations.filter(obligation => not obligation.settled and obligation.value == ø and obligation_entered(obligation, by_key, s)) { obligation.settled = yes }
+	obligations_judged(obligations, by_key, s)
 	# an obligation settled is no check, so the effects joined while it was open are joined again
 	s.joined = ø
+}
+# Each is judged once: one `effects of` entered while typing went on, or its function's entry (value given), is not judged again.
+obligations_judged(asked: list<Obligation>, by_key: map<text, TypedFunction>, s: TypingState) := for obligation in asked.filter(each => not each.settled and each.value == ø) {
+	if obligation_entered(obligation, by_key, s) { obligation.settled = yes }
 }
 # A closed obligation is settled if the kernel computes it to yes; one open in the parameters where the term maker meets it.
 obligation_entered(obligation: Obligation, by_key: map<text, TypedFunction>, s: TypingState, at: Entering? = ø) as bool := {
