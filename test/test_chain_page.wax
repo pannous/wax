@@ -12,3 +12,6 @@ check("a field after one missing link gives the default", [nobody.address.street
 check("a 0 at the chain's end is kept", full.address.city.zip or 7, 0)
 check("?? reads the chain too", nobody.address.city.name ?? "default", "default")
 check("a class's bool field keeps the logical or", [nobody.tall or yes, nobody.tall or no], [yes, no])
+linked(x: int) as int := x + 1
+chain_of(x: int) as int := x * 2
+check("linked and chain_of are a program's own words", [linked(3), chain_of(3)], [4, 6])

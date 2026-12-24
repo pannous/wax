@@ -331,7 +331,7 @@ missing(x: T?) as bool := prim ref.is_null(x)
 # a value there to take: neither missing nor failed
 present(x: T?) as bool := x != ø and not failed(x)
 # the test of one link in a chain before `or` or `??`, which the rules of sugar/conditions.wax replace by its type
-linked(x: T) as bool := yes
+chain_link_there(x: T) as bool := yes
 !(x: T?) as T := if x == ø then raise("a missing value has nothing for ! to take") else x
 ==(a: T?, b: T?) as bool := if a == ø then b == ø else b != ø and a == b
 !=(a: T?, b: T?) as bool := not(a == b)
