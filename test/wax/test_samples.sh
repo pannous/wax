@@ -15,18 +15,22 @@ tools_built >/dev/null || exit 1
 check "the samples' packages are fetched" "$($wax "$(dirname "$compiler")/fetch.wasm" program "$samples/modules/use_package.wax" 2>&1 | grep -v '^fetched\|^to keep')" ""
 EXPECTED_FAILURE='^# expected failure: '
 first_error() { echo "$1" | grep -v '^hint' | head -1 | sed "s|$samples/\./||"; }
-failed=""
+# red_sample <sample> <what it should do> <what it did>: a line of its own for each failing sample, so test/reds.txt lists it by name
+red_sample() { check "samples/${1#./} $2" "${3:-a failure without a word}" ""; }
+# all_samples <what they do> <failures before them>: one line where none of them failed
+all_samples() { [ $failures != "$2" ] || echo "✓ $1"; }
+failures_before=$failures
 for program in $(cd "$samples" && find . -name '*.wax' | grep -v -E "^\./(${skipped%|})/|/packages/" | sort); do
 	said=$($wax "$compiler" "$samples/$program" "$stage/sample.wasm" 2>&1 >/dev/null)
 	status=$?
 	expected=$(sed -n "s/$EXPECTED_FAILURE//p" "$samples/$program" | head -1)
 	if [ -z "$expected" ]; then
-		[ $status = 0 ] || failed+="$program: $(first_error "$said")"$'\n'
-	elif [ $status = 0 ]; then failed+="$program: compiles, expected to fail with: $expected"$'\n'
-	elif [[ $said != *"$expected"* ]]; then failed+="$program: expected to fail with: $expected; said: $(first_error "$said")"$'\n'
+		[ $status = 0 ] || red_sample "$program" compiles "$(first_error "$said")"
+	elif [ $status = 0 ]; then red_sample "$program" "fails to compile" "it compiles, its expected failure: $expected"
+	elif [[ $said != *"$expected"* ]]; then red_sample "$program" "says its expected failure" "$(first_error "$said"), not $expected"
 	fi
 done
-check "every headless sample compiles" "$failed" ""
+all_samples "every headless sample compiles" "$failures_before"
 
 # What a sample prints is the text kept for it: expected/<folder>/<name>.txt of the samples, or golf's beside its programs,
 # the short one's too. A sample runs from its source in its own folder, muted and with no window, given a line of its
@@ -42,7 +46,7 @@ printed() {
 	[ -f "${name%.short}.args" ] && while IFS= read -r line || [ -n "$line" ]; do given+=("$line"); done <"${name%.short}.args"
 	timeout "$SECONDS_TO_RUN" $wax --no-window --mute "$name.wax" ${given[@]+"${given[@]}"} </dev/null 2>"$stage/said.txt"
 }
-unlike=""
+failures_before=$failures
 while read -r kept; do
 	program=${kept#expected/}
 	for sample in "${program%.txt}.wax" "${program%.txt}.short.wax"; do
@@ -52,10 +56,10 @@ while read -r kept; do
 		[ "$said" = "$(cat "$samples/$kept")" ] && continue
 		# one that needs a library this machine lacks is skipped by its name, so it never hides another's failure
 		if missing=$(library_missing "$(cat "$stage/said.txt")"); then skipped "$sample" "$missing"; continue; fi
-		unlike+="$sample: $(diff <(echo "$said") "$samples/$kept" | sed -n 2,3p | cut -c1-120 | tr '\n' ' ')"
+		unlike="$(diff <(echo "$said") "$samples/$kept" | sed -n 2,3p | cut -c1-120 | tr '\n' ' ')"
 		if [ $status != 0 ] || [ -z "$said" ]; then unlike+="status $status, said: $(tail -"$SAID_LINES" "$stage/said.txt" | cut -c1-300 | tr '\n' ' ')"; fi
-		unlike+=$'\n'
+		red_sample "$sample" "prints its kept text" "$unlike"
 	done
 done < <(cd "$samples" && find golf expected -name '*.txt' 2>/dev/null | sort)
-check "every sample with a kept text prints it" "$unlike" ""
+all_samples "every sample with a kept text prints it" "$failures_before"
 exit $((failures > 0))
