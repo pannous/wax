@@ -352,10 +352,6 @@ test_number_wanted.wax: divisions of integers are exact
 test_number_wanted.wax: numerator(6/8)
 test_number_wanted.wax: text((1/3) as decimal)
 test_number_wanted.wax: text(real_x / 3)
-test_conversion_wanted.wax: as! forces a value by the wanted type's lossy rule: an int wraps into a byte
-test_conversion_wanted.wax: as! wraps 2^63 into an i64
-test_conversion_wanted.wax: as! wraps an int into an i32: 2^31
-test_conversion_wanted.wax: as! wraps an int into an i32: 2^40
 test_channels_wanted.wax: channel "chat" is the machine-wide channel of that name, listening from its assignment on
 test_channels_wanted.wax: chat = channel "chat"
 test_channels_wanted.wax: chat.send("hi")

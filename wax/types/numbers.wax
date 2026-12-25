@@ -146,7 +146,8 @@ type nat = int where it >= 0
 type index = int where it >= 0
 type position = int where it >= 1
 # a byte is a number from 0 to 255 (wiki/number.md): `byte(65)` is one, `byte()` is 0, so `xs: 10·byte` is ten zeros
-type byte = int where it >= 0 and it <= 255
+LARGEST_BYTE := 255
+type byte = int where it >= 0 and it <= LARGEST_BYTE
 byte(n: int = 0) as byte := n
 # a case's two counts, for any enum: `Coin.Dime as index` 2, `as position` 3 (wiki/enum.md "Cases and numbers")
 index(e: enum) as index := prim case_number(e)
