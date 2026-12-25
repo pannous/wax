@@ -16,6 +16,7 @@ use core.rules.stages
 use core.analyze.types
 use core.analyze.calls
 use core.analyze.function_values
+use core.emit.wasm
 
 /* `f.kernel`: the forms f is lowered to and those of the program's functions it calls, one Define a line, for what
    translates f to another language. `parse` reads them back: a name is written in quotes, `(Call "+" "a" 1)`, so the
@@ -36,14 +37,12 @@ answer(language: Language, definition: Signature, word: text, s: TypingState) as
 	if word == READS_WORD { return List(values_read(functions_reached(definition, s), s).map(name => Key(symbol(text(name)), Colon, name)), Curly, Comma) }
 	if word == EFFECTS_WORD { return Call(symbol(EFFECTS_OF_WORD), [with_fact(with_binding(symbol(definition.name), DefinitionKind.Function), DEFINED_AT, definition.definer)]) }
 	if CLASS_LISTS.contains(word) { return marked_typed(with_type_of(data_list((listed_texts(definition, word, s) ?? return ø).map(name => with_type_of(name, TEXT_TERM))), list_type(TEXT_TERM))) }
+	told = signature_answers(definition, s).get(word)
+	if told != ø { return (told!)() }
 	written = written_definition(language, definition.definer) ?? return ø
 	doc = doc_of(written).split("\n").filter(line => line != "")
 	source = () => Text(written_from(written, written.statement))
 	answers = {
-		name: () => Text(definition.name),
-		params: () => data_list(parameter_texts(definition, s).map(name => Text(name))),
-		signature: () => Text(signature_text(definition, s)),
-		return_type: () => Text(result_text(definition, s)),
 		doc: () => Text(lines_of(doc)),
 		body: () => Text(written_from(written, body_written(written.statement))),
 		definition: source,
@@ -51,9 +50,15 @@ answer(language: Language, definition: Signature, word: text, s: TypingState) as
 		full: () => Text(lines_of(doc.map(line => "${COMMENT_MARK} ${line}") + [text(source())])),
 		help: () => Text(lines_of((if text(source()).starts_with("class ") then class_lines(definition, s) else [definition.name + signature_text(definition, s)]) + doc))
 	}
-	if word == "reflection_words" { return data_list(answers.keys.map(name => Text(name))) }
-	told = answers.get(word) ?? return ø
-	told()
+	if word == "reflection_words" { return data_list((signature_answers(definition, s).keys + answers.keys).map(name => Text(name))) }
+	(answers.get(word) ?? return ø)()
+}
+# what a function's signature says, also of one compiled into a module, whose source is not at hand
+signature_answers(definition: Signature, s: TypingState) as map<text, () -> Node> := {
+	name: () => Text(definition.name),
+	params: () => data_list(parameter_texts(definition, s).map(name => Text(name))),
+	signature: () => Text(signature_text(definition, s)),
+	return_type: () => Text(result_text(definition, s))
 }
 lines_of(lines: list<text>) as text := lines.join("\n")
 names_quoted(n: Node) as Node := match n {
@@ -92,10 +97,11 @@ class_lines(constructor: Signature, s: TypingState) as list<text> := {
 	["class ${constructor.name}"] + listed.filter(line => line != "")
 }
 /* a definition as its file writes it: the statement whose words hold the definer's place, the file's reader, and where
-   the statement ends in it */
+   the statement ends in it; ø where a compiled module holds the function, `types.wasm`, and no source file */
 class SourceCut { statement: Node; file: Reader; end: int }
 written_definition(language: Language, definer: Node) as SourceCut? := {
 	file = file_of(definer) ?? return ø
+	if file.contains(MODULE_ENDING) { return ø }
 	statement = top_level_statements(operated_file(language, file)).find(statement => nodes_in(statement).any(n => same_declaration(definer, n))) ?? return ø
 	source = read(file)
 	r = Reader{ code: source.codepoints, n: #source.codepoints, told: line => language.unparsed.get(file) ?? {}, lines: source.split("\n") }

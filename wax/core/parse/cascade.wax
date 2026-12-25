@@ -229,6 +229,7 @@ annotated(items: list) as list := {
 		}
 		else { result.add(item) }
 	}
+	if result and waiting { refused(waiting#1, "an annotation stands before what it annotates: write @${code(annotation_of(waiting#1))} ${code(result.last)}") }
 	result + waiting
 }
 

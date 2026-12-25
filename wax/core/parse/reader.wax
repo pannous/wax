@@ -33,7 +33,8 @@ notation(source: text, file: text, told: (text) -> map<text, text> = untold) as 
 	code = source.codepoints
 	r = Reader{ code: code, n: code.length, told: told, lines: source.split("\n") }
 	read_tokens(r)
-	if r.error == "" then filed(built(r.tokens), file) else Error(Key(Text(r.error), Colon, filed(r.failure, file)))
+	# what the building refuses is of nodes not yet marked with the file, so it is said here
+	if r.error == "" then filed(try built(r.tokens) catch (e: text) { raise file_said(file) + e.message }, file) else Error(Key(Text(r.error), Colon, filed(r.failure, file)))
 })
 # Each part of n with a position is marked with the file it was read from, as is n itself.
 filed(n: Node, file: text) as Node := {

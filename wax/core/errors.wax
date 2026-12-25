@@ -92,7 +92,7 @@ place_of_code(code: Node) as text := "${steady_path(file_of(code) ?? STANDARD_IN
    a position */
 place_of(code: Node) as text := {
 	at = position_of(code) ?? return ""
-	file = file_of(code) ?? STANDARD_INPUT_PATH
-	(if file == STANDARD_INPUT_PATH then "" else short_path(file) + " ") + "line ${at.line}:${at.column}: "
+	file_said(file_of(code) ?? STANDARD_INPUT_PATH) + "line ${at.line}:${at.column}: "
 }
+file_said(file: text) as text := if file == STANDARD_INPUT_PATH then "" else short_path(file) + " "
 # DONE the types module's STANDARD_INPUT_PATH once the seed holds it
