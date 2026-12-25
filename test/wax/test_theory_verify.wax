@@ -141,6 +141,8 @@ check("a function whose block holds a function over a plain list verifies as it 
 # a proof matches a proof of an equation by its one case, refl (wiki/proof.md "Ways to prove": by an equation)
 check("a proof matches an Equal proof by refl: the equation turned", verified("equal_turned", "theorem turned(a: int, b: int, h: Equal(int, a, b)): Equal(int, b, a) := match h { refl => Equal.refl(int, a) }\n"), "turned: Proved")
 check("a proof matches an Equal proof by refl: two equations chained", verified("equal_chained", "theorem chained(a: int, b: int, c: int, ab: Equal(int, a, b), bc: Equal(int, b, c)): Equal(int, a, c) := match bc { refl => ab }\n"), "chained: Proved")
+check("refl given its type and its value proves a law of any value", verified("equal_written_out", "law same(n: int): Equal(int, n, n) := Equal.refl(int, n)\n"), "same: Proved")
+check("a proof by refl of another equation than the one matched is refused, its law named", unproved(verified("equal_wrong", "theorem wrong(a: int, b: int, c: int, h: Equal(int, a, b)): Equal(int, a, c) := match h { refl => Equal.refl(int, a) }\n"), "wrong"), yes)
 # a statement's == is an equation, which refl proves where its two sides compute to the same (wiki/proof.md)
 check("refl proves an equation over a parameter whose sides are the same", verified("same_sides", "theorem same(a: int): a == a := refl\n"), "same: Proved")
 check("a law proved from an assumed function's subtype result rests on that function", verified("assumed_subtype_result", "pick(n: int) as nat := unproven\nlaw picked(n: int): pick(n) >= 0 := by auto\naxioms of picked"), "[pick]\npicked: Proved, rests on pick")
