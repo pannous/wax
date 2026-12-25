@@ -61,7 +61,7 @@ function_bodied(form: Define, p: Emission) := match form {
 		f.signed = signed
 		loaded = captures_loaded(form, items_of(parameters), p, f)
 		# An axiom has no body or effect; it traps.
-		value = if is_axiom(form) then Code(NEVER, UNREACHABLE) else if computed_once(form, signed) then kept_once(code(body, p, f), signed, p) else code(body, p, f, yes)
+		value = if is_axiom(form) then Code(NEVER, UNREACHABLE) else if computed_once(form, signed) then kept_once(block_code(statements_in(body), p, f), signed, p) else block_code(statements_in(body), p, f, yes)
 		finished_body = if valued(signed) or value.type == NEVER then value.instructions else dropped(value)
 		bodied(p.m, placed.index, f.slots[f.parameter_count ..].map(slot => slot.type), loaded + finished_body)
 		if p.m.places != ø {

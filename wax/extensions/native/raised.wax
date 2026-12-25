@@ -1,6 +1,7 @@
 /* Where an uncaught raise happened. The native wax runs a program's code without main's catch, so the stack stands as the
    raise left it: the calls on it are kept, the program's own code writes the raise's text, and then the program is
-   compiled once more with the places of its statements (`-g`, whose code is the same byte for byte) to find the line.
+   compiled once more with the places of its statements (`-g`, whose code is the same byte for byte) to find the line and
+   column.
    A program that does not fail pays nothing for it, a raise a `try` catches neither. */
 use extensions.native.c
 use foreign
@@ -49,8 +50,8 @@ compiled_with_places(program: text, code: text) as bool := {
 	dup2(shown, STANDARD_ERROR)
 	done
 }
-/* The line of the innermost of those calls in the program's own files, a library's where it has none, written below the
-   raise's text with its source, `fails.wax line 4: if n % 2 == 1 { raise "odd ${n}" }`. */
+/* The line and column of the innermost of those calls in the program's own files, not in wax's own library and types,
+   written below the raise's text with its source, `fails.wax line 4:2: if n % 2 == 1 { raise "odd ${n}" }`. */
 raise_place_said(program: text, code: text) := {
 	global module_file
 	global raised_calls
@@ -61,10 +62,10 @@ raise_place_said(program: text, code: text) := {
 		if passed is empty then [] else [passed.last]
 	})
 	if places is empty { return }
-	place = places.find(row => not row#5.starts_with(seed_part(LIBRARY_PART))) ?? places#1
+	place = places.find(row => not row#6.starts_with(seed_folder)) ?? places.last
 	line = int(place#4)
-	given = place#5 == STANDARD_INPUT_PATH
-	source = (if given then code else file_text(place#5)).split("\n")
-	named = if given then "" else place#5.split("/").last + " "
-	eprint("${named}line ${line}: ${(source#line).trim()}")
+	given = place#6 == STANDARD_INPUT_PATH
+	source = (if given then code else file_text(place#6)).split("\n")
+	named = if given then "" else place#6.split("/").last + " "
+	eprint("${named}line ${line}:${place#5}: ${(source#line).trim()}")
 }

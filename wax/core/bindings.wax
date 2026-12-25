@@ -170,7 +170,7 @@ called_keys(statements: list<Node>) as list<text> := {
 	}
 	keys
 }
-statements_in(block: Block) as list<Node> := match block { Block(statements) => statements }
+statements_in(n: Node) as list<Node> := match n { Block(statements) => statements; _ => [n] }
 # This returns a list pattern's items without its rest.
 fixed_items(items: list) as list := items.filter(item => rest_named(item) == ø)
 /* A function's export is named by its header line (wiki/wasm-representation.md "Export names"): each parameter has

@@ -68,7 +68,7 @@ class WasmModule {
 	# a debug build's source places (extensions/debug): a statement's code is led by its place's mark, -1 for the first
 	places: list<SourcePlace>? = ø
 }
-class SourcePlace { file: text, line: int }
+class SourcePlace { file: text, line: int, column: int }
 /* a recursion group: the index of its first type, how many it holds, and whether its types are distinct from the
    same shapes elsewhere; those of records that refer to each other are not, so they are found again by shape */
 class RecursionGroup { first: int, count: int, distinct: bool }

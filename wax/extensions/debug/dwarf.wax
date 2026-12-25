@@ -112,10 +112,13 @@ variable_entries(variables: list<SourceVariable>, number_offsets: list<int>) as 
 	})
 }
 
-# The same places as text, for the native wax, which names the line of a raise (extensions/native/raised.wax).
+# The same places as text, for the native wax, which names the line and column of a raise (extensions/native/raised.wax).
 place_rows(m: WasmModule, places: list<SourcePlace>) as list<text> := (1 to #m.functions).list().flat_map(at => {
 	function = m.functions#at
-	marks_of(function, 0).map(mark => [text(#m.imported_functions + at - 1), function.name, text(mark#1 - function_start(function.code, 0)), text((places#(mark#2)).line), (places#(mark#2)).file].join("\t"))
+	marks_of(function, 0).map(mark => {
+		place = places#(mark#2)
+		[text(#m.imported_functions + at - 1), function.name, text(mark#1 - function_start(function.code, 0)), text(place.line), text(place.column), place.file].join("\t")
+	})
 })
 # A marked function's marks, each the address of the instruction after it, in a function starting at `start`, and its place.
 marks_of(function: DefinedFunction, start: int) as list<list<int>> := {

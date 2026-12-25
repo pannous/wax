@@ -19,9 +19,13 @@ check("throw is another name of raise", ran("thrown", "throw \"bad\""), "bad")
 check("the hint on a text spelling a number comes once a run", lines_with(ran("digits_hinted", "for i in 1 to 3 { print(\"1\" + i) }"), "hint: "), 1)
 # a raised error names where it happened, line and column (wiki/Error.md "Raised errors")
 check("a raise names its line and column", ran("raised_place", "print \"a\"\nraise \"boom\"").contains("boom at 2:1"), yes)
-# a program run from its source names the line of an uncaught raise below its message, the innermost of the program's own
+# a program run from its source names the line and column of an uncaught raise below its message, the innermost of the program's own
 run_from_source(name: text, program: text): text := said([script.wax, HEADLESS, written(name, program)])
 halved = "half(n: int): int := {\n\tif n % 2 == 1 { raise \"odd \${n}\" }\n\tn ÷ 2\n}\n"
-check("an uncaught raise in a function names its line", run_from_source("raised_line", halved + "print try half(3) else 0\nprint half(5)"), "0\nodd 5\nraised_line.wax line 2: if n % 2 == 1 { raise \"odd \${n}\" }")
-check("a failed assert names its line", run_from_source("assert_line", "x = 3\nassert x == 4"), "assertion failed\nassert_line.wax line 2: assert x == 4")
-check("a raise in a library names the program's line that called it", run_from_source("library_line", "use json\nt = \"{\"\nprint parse_json(t)").split("\n").last, "library_line.wax line 3: print parse_json(t)")
+check("an uncaught raise in a function names its line", run_from_source("raised_line", halved + "print try half(3) else 0\nprint half(5)"), "0\nodd 5\nraised_line.wax line 2:18: if n % 2 == 1 { raise \"odd \${n}\" }")
+check("a failed assert names its line", run_from_source("assert_line", "x = 3\nassert x == 4"), "assertion failed\nassert_line.wax line 2:1: assert x == 4")
+check("a raise in a library names the program's line that called it", run_from_source("library_line", "use json\nt = \"{\"\nprint parse_json(t)").split("\n").last, "library_line.wax line 3:1: print parse_json(t)")
+# the place is where the statement begins that failed, also in a function of one expression and for the program's last
+check("a function of one expression names where that begins", run_from_source("divided_in_function", "f(x) := 1 + 10 ÷ x; f(0)"), "divide by zero\ndivided_in_function.wax line 1:9: f(x) := 1 + 10 ÷ x; f(0)")
+check("a program's last statement names its place", run_from_source("divided_last", "print \"a\"\nr = 10 ÷ 0"), "a\ndivide by zero\ndivided_last.wax line 2:1: r = 10 ÷ 0")
+check("a function ending in the operation that failed names its place, not the call", run_from_source("divided_at_end", "f(x) := 10 ÷ x; f(0)"), "divide by zero\ndivided_at_end.wax line 1:9: f(x) := 10 ÷ x; f(0)")

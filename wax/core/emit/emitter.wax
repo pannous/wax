@@ -232,10 +232,14 @@ block_code(statements: list<Node>, p: Emission, f: Frame, last: bool = no) as Co
 	Code(codes.last.type, codes[.. #codes - 1].flat_map(dropped) + codes.last.instructions)
 }
 
-# A statement's code starts with its place's mark in a debug build (core/emit/wasm.wax places).
+# A statement's code starts with its place's mark in a debug build (core/emit/wasm.wax places); one a rule wrote round a
+# value, as a script holds the value it shows, has the value's place. The place is where the statement begins on its
+# line, `10` in `10 ÷ x`, whose own position is its operator's. A compiled module's code has no source to name.
 line_marked(statement: Node, c: Code, p: Emission) as Code := {
-	if p.m.places == ø or c.instructions is empty or line_of(statement) == ø { return c }
-	p.m.places = p.m.places! + [SourcePlace(file_of(statement) ?? p.source, line_of(statement)!)]
+	written = match statement { Set(place, value) => if line_of(statement) == ø then value else statement; _ => statement }
+	if p.m.places == ø or c.instructions is empty or line_of(written) == ø or (file_of(written) ?? p.source).contains(MODULE_ENDING) { return c }
+	column = nodes_in(written).filter(part => line_of(part) == line_of(written) and file_of(part) == file_of(written)).map(part => column_of(part)!).min
+	p.m.places = p.m.places! + [SourcePlace(file_of(written) ?? p.source, line_of(written)!, column)]
 	Code(c.type, [0 - #p.m.places!] + c.instructions)
 }
 
