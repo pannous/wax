@@ -52,7 +52,8 @@ along_any(goal: Goal, parameters: list<Term>) as Term? := {
 }
 /* the goal proved along a parameter's type, the parameter its value and the goal over it its motive, the hypotheses
    about the parameter its premises again, so each case has them at its own value alone; ø for a parameter the goal does not
-   use, a type of no enum, of several naming each other, or with indices */
+   use, one no recursion takes where the goal calls one, `a` of `double(b) == b or a > 5`, whose cases the recursion
+   never computes at, a type of no enum, of several naming each other, or with indices */
 along(goal: Goal, value: Term) as Term? := {
 	el = goal.el
 	type = computed(el.c, type_of(el.c, value))
@@ -60,7 +61,7 @@ along(goal: Goal, value: Term) as Term? := {
 	of_value = (parameter: Term) => uses(filled(el, type_of(el.c, parameter)), value)
 	about = binders_among(goal.parameters.filter(of_value))
 	reverted = Goal(el, goal.parameters.filter(parameter => not of_value(parameter)), closed_filled(el, goal.statement, about, no), goal.named, goal.depth)
-	if not uses(reverted.statement, value) { return ø }
+	if not uses(reverted.statement, value) or calls_recursion(el.c.environment, reverted.statement) and not recursion_takes(el.c.environment, reverted.statement, value) { return ø }
 	apply_all(below_proved(reverted, value, type, recursor) ?? return ø, about)
 }
 # a goal with another statement, under the same binders
@@ -102,10 +103,13 @@ case_proved(goal: Goal, premise: Term, recursive: bool) as bool := {
 	unified(el, premise, closed_filled(el, apply_all(closed_filled(el, proof, known, yes), held), binders, yes))
 }
 # whether a statement calls a function a course defines, a recursion
-calls_recursion(e: Environment, statement: Term) as bool := constants_in(statement).any(called => match (declared_at(e, constant_id(called)) ?? return no).kind {
+calls_recursion(e: Environment, statement: Term) as bool := constants_in(statement).any(called => is_recursion(e, called))
+is_recursion(e: Environment, called: Term) as bool := match (declared_at(e, constant_id(called)) ?? return no).kind {
 	Defined(value) => constants_in(value).any(part => constant_id(part) in e.courses)
 	_ => no
-})
+}
+# whether a statement gives a recursion it calls this value, `b` of `double(b + 1)`
+recursion_takes(e: Environment, t: Term, value: Term) as bool := is_recursion(e, head(t)) and arguments(t).any(part => occurs(value, part)) or parts(t).any(part => recursion_takes(e, part, value))
 /* the facts a fact holds: a pair's both parts, the one value of the unit type none, and what a premise that computes
    gives, `natural(j) >= 0` of the goal at a nat below */
 facts_held(el: Elaboration, fact: Term) as list<Term> := {
