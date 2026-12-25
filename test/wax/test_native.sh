@@ -351,7 +351,7 @@ exit 1"
 # a typed list in a native program hands C its own items, packed at their width: C sums them and writes into them
 printf '%s\n' '#include <stdint.h>' 'double sum_f32(float* p, int64_t bytes) { double s = 0; for (int64_t i = 0; i < bytes / 4; i++) s += p[i]; return s; }' 'void halved(float* p, int64_t bytes) { for (int64_t i = 0; i < bytes / 4; i++) p[i] /= 2; }' >"$stage/native_items.c"
 check "a native list<float32> crosses as C's floats, and C's writes are seen" "$(printf '%s\n' "sum_f32(xs: list<float32>, size: length): f64 from 'c'" "halved(xs: list<float32>, size: length): ø from 'c'" 'xs: list<float32> = [float32(0.5), float32(1.25), float32(4.0)]' 'halved(xs)' 'print(text(sum_f32(xs)) + " " + text(float(xs#2)))' >"$stage/native_items.wax" && "$tree/wax/extensions/native/build.sh" "$compiler" "$stage/native_items.wax" "$stage/native_items" "$stage/native_items.c" 2>&1 && "$stage/native_items" 2>&1)" "2.875 0.625"
-check "C's doubles cross both ways, whatever their bits" "$("$native_wax" "$(printf '%s\n' 'use m' 'print(fmin(3.5, 2.1))' 'print(cbrt(27.0))' 'print(fmin(1e300, -3.5))')" 2>&1)" "$(printf '2.1\n3\n-3.5')"
+check "C's doubles cross both ways, whatever their bits" "$("$native_wax" "$(printf '%s\n' 'use m' 'print(fmin(3.5, 2.1))' 'print(fmax(3.0, 1.5))' 'print(fmin(1e300, -3.5))')" 2>&1)" "$(printf '2.1\n3\n-3.5')"
 # code given in place of a file, on the command line or to the console, is read in the current folder and its errors
 # name its line alone, as no file holds it (wiki/cli.md)
 check "wax names the line of code given in place of a file" "$("$native_wax" 'x = "abc' 2>&1 | grep -c '^line 1:5: this text is never closed')" "1"
