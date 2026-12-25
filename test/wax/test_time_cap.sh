@@ -19,4 +19,5 @@ after: held"
 printf '%s\n' 'down(n: int): int := if n == 0 then 0 else down(n - 2)' 'law down(4) == 0' 'print down(3)' >down.wax
 check "a top level past the cap runs no law, and wax verify says so" "$("$native_wax" --seconds 1 verify down.wax 2>&1 | grep -oE 'the laws did not run: down.wax ran past the time cap of 1 s|down\(4\) == 0: Untested')" "the laws did not run: down.wax ran past the time cap of 1 s
 down(4) == 0: Untested"
+check "--seconds after the command is told its place" "$("$native_wax" verify --seconds 1 down.wax 2>&1 | grep -o '^wax: --seconds stands before the command: wax --seconds <n> verify')" "wax: --seconds stands before the command: wax --seconds <n> verify"
 exit $failures

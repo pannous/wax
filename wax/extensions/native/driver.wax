@@ -261,7 +261,9 @@ is_place(name: text) as bool := system("test -e '${name}'") == 0
 place_files(place: text) as list<text> := if names_folder(place) then command_listed("find '${place}' -name '*${WAX_SUFFIX}' | sed 's#^[.]/##' | sort") else [place]
 # A command's words refused with its usage, naming the word that is no option of it; exit status 2.
 usage_refused(action: Action, stray: text? = ø) := {
-	eprint("wax: ${if stray != ø then "${stray!} is no option of this command; it is " else "it is "}${row_doing(action).written}")
+	written = row_doing(action).written
+	early = options().find(option => option.written.split(" ")#1 == stray)
+	eprint("wax: " + (if early != ø then "${stray!} stands before the command: ${written.replace("wax ", "wax ${early!.written} ")}" else if stray != ø then "${stray!} is no option of this command; it is ${written}" else "it is ${written}"))
 	exit(2)
 }
 /* `wax usage` and `wax rename`: the words they take (a word, and the new word for a rename) then the place, `--at
