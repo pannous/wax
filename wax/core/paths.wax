@@ -43,10 +43,15 @@ LIBRARY_FOLDER := "lib"
    wax/compiler.wax reads <tree>/lib). If neither exists, use the one beside, which lists nothing. */
 library_of(folder: text) as text := library_places(folder).find(exists) ?? library_places(folder)#1
 /* A library's file as a file in another copy of the library names it: that copy's own, as its `use` finds it, so one
-   program never holds two copies of a module's values. */
+   program never holds two copies of a module's values. Each is looked up once for all the words the file takes from it. */
+own_library_files: map<text, text> = {}
 own_library_file(library_file: text, file: text) as text := {
-	library = library_of(program.folder)
-	library_file.replace(library, holding_above(file, folder => folder.split("/").last == LIBRARY_FOLDER and exists(library_file.replace(library, folder))) ?? library)
+	asked = "${file} ${library_file}"
+	if not own_library_files.has(asked) {
+		library = library_of(program.folder)
+		own_library_files[asked] = library_file.replace(library, holding_above(file, folder => folder.split("/").last == LIBRARY_FOLDER and exists(library_file.replace(library, folder))) ?? library)
+	}
+	own_library_files[asked]
 }
 library_places(folder: text) as list<text> := [folder, folder_of(folder)].map(at => normalized_path(at + "/" + LIBRARY_FOLDER))
 /* Find the nearest folder that holds what a test asks, starting with the file's folder and going up its path as
