@@ -346,11 +346,11 @@ call_chosen(n: Node, called: Node, scopes: list, given: list, expected: Term?, s
 	lone = lone_narrowing(candidates_of(called, scopes, s), passed_types(given), s) ?? return call
 	settled_directly(call, lone, called, given, taken, n, s, f)
 }
-/* the letters of a list copied to be read as one of wider items where the call writes into it, each the list's own
-   type: `xs.add(v)` of a list<int> and an any is add's at T = int, so what v holds is checked; none where the call only
-   reads (wiki/subtype.md) */
+/* the letters of a list or a map read as one of wider parts where the call writes into it, each the list's own type:
+   `ps.add(3)` of a list<positive> is add's at T = positive, so the 3 is checked; none where the call only reads
+   (wiki/subtype.md) */
 letters_kept(call: Node, definition: Signature, given: list, taken: list, s: TypingState) as list<Binding> := {
-	at = (1 to #taken).list().find(at => has_letters(definition.parameters#at) and has_fact(taken#at, SHARED_AS) and value_type(taken#at) != value_type(given#at) and writes_into(call, at, s)) ?? return []
+	at = (1 to #taken).list().find(at => has_letters(definition.parameters#at) and has_fact(taken#at, SHARED_AS) and text(fact_of(taken#at, SHARED_AS)!) != type_text(parent_type(value_type(given#at)!)) and writes_into(call, at, s)) ?? return []
 	letters = type_parts(definition.parameters#at) ?? return []
 	held = type_parts(parent_type(value_type(given#at)!)) ?? return []
 	(1 to #letters).filter(place => is_letter(letters#place)).map(place => Binding(type_text(letters#place), held#place))
