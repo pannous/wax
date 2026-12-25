@@ -5,12 +5,12 @@
 	"proxy_model": "claude-haiku-5-5",
 	"tasks": {
 		"completion": {
-			"prompt": "Complete the wax program at ‸. Answer with only the code to insert there, usually a single line, more only to close what it opens: no explanation, no comment, no result, no code fence; nothing at all when nothing fits.",
+			"prompt": "Complete the wax program at ‸. Answer with only the code to insert there, usually a single line, more only to close what it opens: no explanation, no comment, no result, no code fence; what follows ‸ stays, so never repeat it; nothing at all when nothing fits.",
 			"tokens": 256,
 			"thinking": false
 		},
 		"comment": {
-			"prompt": "The cursor ‸ is inside a comment of the wax program: continue the comment, briefly. Answer with only the text to insert there.",
+			"prompt": "The cursor ‸ is inside a comment of the wax program: continue the comment, briefly. A comment above code or beside it documents that code: read what follows ‸ and say what it does. Answer with only the text to insert there, never what already follows.",
 			"tokens": 256,
 			"thinking": false
 		},

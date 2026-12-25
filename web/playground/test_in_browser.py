@@ -206,8 +206,10 @@ FILE_KEPT_TEXT = "kept across a reload"
 WRITE_FILE = f'use file\nwrite("kept.txt", "{FILE_KEPT_TEXT}")'
 READ_FILE = 'use file\nread("kept.txt")'
 COMPLETION_KEYS = "(completion with Tab and Enter)"  # cards code-completion-must, completion-must (completion.js)
+CURSOR = "‸"  # where the cursor stands in the code; at its end without one
 # code at the cursor, the keys pressed, the code after them
 COMPLETIONS = [
+	("count_all = 1\ncount_big = 2\ncou‸all", ["Tab"], "count_all = 1\ncount_big = 2\ncount_all"),
 	("use math\ndir(ma", ["Tab", "Tab"], "use math\ndir(math"),
 	("xs_long = 1\nxs_short = 2\nxs_", ["Tab", "Enter"], "xs_long = 1\nxs_short = 2\nxs_long"),
 	("xs = 1\nxs_a = 2\nxs_b = 3\nxs", ["Tab", "Enter"], "xs = 1\nxs_a = 2\nxs_b = 3\nxs\n"),
@@ -1498,8 +1500,9 @@ def completion_keys_wrong():
 		const press = code => editor.triggerOnKeyDown({{ type: "keydown", keyCode: code, preventDefault() {{}}, stopPropagation() {{}} }});
 		editor.focus();
 		const shown = JSON.stringify({json.dumps(COMPLETIONS)}.map(([code, keys]) => {{
-			editor.setValue(code);
-			editor.setCursor(editor.lastLine(), editor.getLine(editor.lastLine()).length);
+			const cursor = code.includes({json.dumps(CURSOR)}) ? code.indexOf({json.dumps(CURSOR)}) : code.length;
+			editor.setValue(code.replace({json.dumps(CURSOR)}, ""));
+			editor.setCursor(editor.posFromIndex(cursor));
 			keys.forEach(key => press({json.dumps(KEY_CODES)}[key]));
 			return editor.getValue();
 		}}));

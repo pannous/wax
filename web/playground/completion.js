@@ -21,6 +21,7 @@ const WORDS = /[A-Za-z_][A-Za-z0-9_]*/g;
 const USE_BEFORE = /\b(use|import|include)\s+[A-Za-z_]*$/;
 const MEMBER_BEFORE = /[\w\])}"']\.([A-Za-z_][A-Za-z0-9_]*)?$/; // `xs.`, `[1 2].ma`, `"hi".up`
 const DECIMAL_BEFORE = /(^|[^\w.])\d+\.\d*$/; // `3.`, a number being typed
+const WORD_AFTER = /^[A-Za-z0-9_]*/;
 const SHORTEST_PREFIX = 2; // words: a list from the second letter on
 const MOST_SHOWN = 12;
 
@@ -119,7 +120,8 @@ function startCompletion(editor, askMembers = async () => []) {
 		Tab: () => take(open.chosen),
 		Esc: close,
 	};
-	const show = (from, to, choices, typedWhole = false) => {
+	const show = (from, to, found, typedWhole = false) => {
+		const choices = fitting(found, from, to);
 		if (choices.length === 0) return close();
 		const wasOpen = Boolean(open);
 		open = { from, to, choices, chosen: 0, typedWhole };
@@ -135,6 +137,15 @@ function startCompletion(editor, askMembers = async () => []) {
 		Object.assign(list.style, { left: `${at.left}px`, top: `${at.bottom}px` });
 		list.hidden = false;
 		if (!wasOpen) editor.addKeyMap(keys);
+	};
+
+	// the choices inside a word (`ma‸th`): those ending in what stands after the cursor, which stays; not the word there
+	const fitting = (choices, from, to) => {
+		const line = editor.getLine(to.line);
+		const rest = line.slice(to.ch).match(WORD_AFTER)[0];
+		const standing = line.slice(from.ch, to.ch) + rest;
+		return rest ? choices.filter(({ text }) => text.endsWith(rest) && text !== standing)
+			.map(choice => ({ label: choice.text, ...choice, text: choice.text.slice(0, -rest.length) })) : choices;
 	};
 
 	// the word before the cursor, the line up to it and where the word starts
@@ -182,10 +193,10 @@ function startCompletion(editor, askMembers = async () => []) {
 	const completeWord = () => {
 		const { cursor, line, word, from } = typed();
 		if (isMemberPlace(line)) return void update();
-		const choices = word ? wordChoices(editor, word, line) : [];
+		const choices = word ? fitting(wordChoices(editor, word, line), from, cursor) : [];
 		if (choices.length === 0) return CodeMirror.Pass;
 		if (choices.length === 1) return editor.replaceRange(choices[0].text, from, cursor, "+complete");
-		show(from, cursor, choices, isWholeWord(editor, word));
+		show(from, cursor, wordChoices(editor, word, line), isWholeWord(editor, word));
 	};
 	editor.addKeyMap({ Tab: completeWord });
 
