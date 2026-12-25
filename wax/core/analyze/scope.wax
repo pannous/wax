@@ -257,7 +257,7 @@ parts_named_bound(type: Node, scope: Scope) as Node := match type {
 	Symbol(name) => {
 		/* the record or the named type its scope sees, the innermost: a type's name is the type it names, as written
 		   a name with parameters is a type only applied (applied_type) */
-		meant = types_named(scope, word_meant(type))
+		meant = named_once(type, types_named(scope, word_meant(type)))
 		named = named_type(meant, name, scope)
 		if named != ø { return named! }
 		# A case word narrows the enum in scope, regardless of cases with the same name in other enums.
@@ -638,7 +638,7 @@ word_named_call(called: Node, named_here: list<Definition>, given: int, scope: S
 }
 # the definitions of a name but a type it names, which means no value
 makers_of(named: list<Definition>) as list<Definition> := named.filter(definition => fact_of(definition.definer, TYPE_NAMED) == ø)
-resolved_taking(name: Node, given: int?, scope: Scope, depth: int) as Node := resolved_named(name, named_in(scope, text(name)), given, scope, depth)
+resolved_taking(name: Node, given: int?, scope: Scope, depth: int) as Node := resolved_named(name, named_once(name, named_in(scope, text(name))), given, scope, depth)
 # a name means a variable or, called, the functions beside it: a used module's `hour`, whatever the order of `use`, a program's `text` beside the text(…) of its classes; given values, `m.remove("a")`, a function, never a case without fields, `enum Change { add, remove }`
 meant_beside(named: list<Definition>, given: int?) as list<Definition> := named.filter(one => not named.any(other => if one.kind == DefinitionKind.Case then one.fields == 0 and (given ?? 0) > 0 and is_function(other) else one.depth == other.depth and (if given != ø then one.kind == Global and is_function(other) else is_function(one) and other.kind == Global)))
 # a name resolved among the definitions of its name the scope holds, looked up once by the caller
