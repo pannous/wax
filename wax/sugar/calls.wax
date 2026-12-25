@@ -11,11 +11,14 @@ rule $x.$f[$key]($arguments...) => Get($x, "$f")[$key]($arguments...)
 # A number is never called: `fs#1(0)` calls the item.
 rule $xs#(($at: Number)($arguments...)) => ($xs#$at)($arguments...)
 rule $x.$f => Get($x, "$f")
-# After a method, `!` changes the value in place, `xs.sort!` is `xs = xs.sort()`; a missing value's is taken out, and a
-# field's value stays as it is (wiki/mutability.md).
+# After a method giving what it takes, `!` changes the value in place, `xs.sort!` is `xs = xs.sort()`, with one or two
+# arguments more too; an optional result is unwrapped, any other, `xs.first!`, and a field's value stay as they are
+# (wiki/mutability.md).
 rule $held.$word! => in_place(by_method($held.$word))
 rule by_method($found: T?) => $found!
-rule in_place(by_method($f($held: value, $rest...))) => $held = $f($held, $rest...)
+rule in_place(by_method(($f: ((T) -> T))($held: value))) => $held = $f($held)
+rule in_place(by_method(($f: ((T, A) -> T))($held: value, $rest...))) => $held = $f($held, $rest...)
+rule in_place(by_method(($f: ((T, A, B) -> T))($held: value, $rest...))) => $held = $f($held, $rest...)
 # A value piped into a call is its first argument, `photo |> blur(1)`; into a name, the one that takes it (wiki/sound.md).
 rule ($x |> $f($arguments...)) => $f($x, $arguments...)
 rule ($x |> $f: Symbol) => $f($x)
