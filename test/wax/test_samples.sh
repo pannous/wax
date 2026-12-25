@@ -10,6 +10,8 @@ samples="$tree/samples"
 [ "${1:-}" = --samples ] && samples=$2
 [ -d "$samples" ] || { echo "✗ no samples folder at $samples: pass --samples <folder>"; exit 1; }
 skipped=$(printf '%s|' $NOT_HEADLESS)
+# the playground's menu names a sample by its file name alone, and is not built where two share one (web/playground/build.sh)
+check "every sample of the playground's menu has a name of its own" "$(cd "$samples" && ls */*.wax | grep -v '^\(golf\|wit\|native\)/' | sed 's|.*/||' | sort | uniq -d)" ""
 # the packages the samples name, from the registry, as a run of them fetches them (wax/extensions/packages)
 tools_built >/dev/null || exit 1
 check "the samples' packages are fetched" "$($wax "$(dirname "$compiler")/fetch.wasm" program "$samples/modules/use_package.wax" 2>&1 | grep -v '^fetched\|^to keep')" ""
