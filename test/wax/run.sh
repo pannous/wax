@@ -58,6 +58,7 @@ TOOK="— took"
 # within HOST_SECONDS the test is skipped, its known reds staying
 READS='^# reads: '
 HOST_SECONDS=10
+HOST_RETRIES=2
 SKIPPED_FOR="skipped, no answer from"
 # what a cut program that fails for a reason of its own returns
 UNTOLD=2
@@ -268,10 +269,11 @@ checks_missing() {
 # a test that fails without a ✗ of its own, by its exit status or by printing no check at all, fails as one ✗ (a script
 # that printed its ✗ lines exits 1 and is counted by them)
 [ "$1" = one_test ] && { shift; one_run "$@"; exit; }
-# the first host a test reads that does not answer, none where all do
+# the first host a test reads that does not answer, tried again before it counts, with curl's reason; none where all do
 host_missing() {
+	local host said
 	for host in $(sed -n "s/$READS//p" "$1" | tr ',' ' '); do
-		curl -sI --max-time "$HOST_SECONDS" -o /dev/null "https://$host/" || { echo "$host"; return; }
+		said=$(curl -sSI --retry "$HOST_RETRIES" --retry-all-errors --max-time "$HOST_SECONDS" -o /dev/null "https://$host/" 2>&1) || { echo "$host (${said##*$'\n'})"; return; }
 	done
 }
 [ "$1" = one_run ] && {
