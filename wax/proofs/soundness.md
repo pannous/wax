@@ -61,6 +61,18 @@ can be applied to the wrong statement or definitions. If execution fails, a logi
 the running program violates it. If export correspondence fails, the external checker can correctly prove the wrong  
 claim. These are different failures and require different evidence.  
 
+### Proven rows  
+
+Theorems about wax's own source, in [language/](language), as [the plan](../../notes/language-proof.md) orders them.  
+**Proven** is about the definitions `wax verify --lean` exports from the source; **model** would be about a copy.  
+
+| Row | State | Theorem | Rests on |  
+|---|---|---|---|  
+| A level found always or never zero is so for every value of its parameters | proven | `isZero_sound`, `neverZero_sound` | Lean's axioms, the host's `text` type |  
+| Simplifying a level keeps its value | proven | `simplified_value` | the same |  
+| The level of a function type is the imax of its domain's and its result's | proven | `imaxLevel_value` | the same |  
+| No proof holds `Fail`, which the kernel takes as a value of every type | assumed | | the effect check in front of the kernel, and that whoever signs a certificate ran it |  
+
 ## How to use conditional proofs  
 
 An acceptance argument can be split into two contracts: accepted input supplies a checked judgment, and a checked  

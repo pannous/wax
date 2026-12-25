@@ -1,0 +1,8 @@
+# The kernel's functions on universe levels, named in laws so that `wax verify --lean` exports them; levels.lean proves
+# them right about the exported definitions.
+use "../../kernel/terms.wax"
+use "../../kernel/levels.wax"
+
+law zero_is_zero: is_zero(Zero)
+law successor_never_zero: never_zero(Successor(Zero))
+law function_into_proposition: is_zero(imax_level(Successor(Zero), Zero))
