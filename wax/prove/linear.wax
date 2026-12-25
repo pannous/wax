@@ -34,7 +34,7 @@ use prove.apart
 
 # The maximum number of rows elimination keeps before it gives up.
 ROW_LIMIT := 400
-# The largest number of copies one is spread into, `3 * x` as `x + x + x`, which else stays an unknown, and a refutation or a cut is built of.
+# The largest number of copies one is spread into, `3 * x` as `x + x + x`, and of products a product of sums is, `(a + b) * (c + d)` as four, which else stays an unknown, and a refutation or a cut is built of.
 COPIES_LIMIT := 64
 # The cuts a whole-number case split tries, each at most this deep.
 CUT_TRIES := 3
@@ -598,12 +598,17 @@ spread(s: Sums, t: Term) as Identity? := {
 	given = arguments(found)
 	first = spread(s, given#1)
 	second = spread(s, given#2)
-	if calls(found, s.i.sum) {
-		if first is ø and second is ø { return ø }
-		return both_added(int_sums(s), first ?? same_int(s, given#1), second ?? same_int(s, given#2))
-	}
-	both = mapped_both(s.c, s.i.type, (l, r) => multiplied_term(s, l, r), first ?? same_int(s, given#1), second ?? same_int(s, given#2))
+	left = first ?? same_int(s, given#1)
+	right = second ?? same_int(s, given#2)
+	if calls(found, s.i.sum) { return if first is ø and second is ø then ø else both_added(int_sums(s), left, right) }
+	if summands(s, left.right) * summands(s, right.right) > COPIES_LIMIT { return ø }
+	both = mapped_both(s.c, s.i.type, (l, r) => multiplied_term(s, l, r), left, right)
 	followed(s.c, [both, multiplied(s, both.right)])
+}
+# how many terms a sum adds up, 3 of `a + b - 1`, 1 of a term that is no sum
+summands(s: Sums, t: Term) as int := {
+	sum = sum_headed(s, t)
+	if calls(sum, s.i.sum) then summands(s, arguments(sum)#1) + summands(s, arguments(sum)#2) else summands(s, negated_of(s, sum) ?? return 1)
 }
 spread_or_same(s: Sums, t: Term) as Identity := spread(s, t) ?? same_int(s, t)
 # `p * q` of two spread sums spread: the sum distributed over the other factor, a minus taken out, a number repeated
