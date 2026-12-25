@@ -83,7 +83,7 @@ instance_entered(typed: TypedFunction, by_key: map<text, TypedFunction>, s: Typi
 	waited = s.waiting
 	s.waiting = no
 	# one with a loop that may not end (Div) has no definition: the kernel assumes it, its laws refused as acting; nor has a constant whose value code may write
-	value = if settled_of(name, joined).effects.contains(Effect.Div) or is_constant(typed) and reaches(name, joined, {}, key => joined.by_key.has(key) and keeps_object(joined.by_key[key], s)) then ø else try definition_of(typed, by_key, s) catch (e: text) { entering_refused(name, e.message) }
+	value = if settled_of(name, joined).effects.contains(Effect.Div) or is_constant(typed) and reaches(name, joined, {}, key => joined.by_key.has(key) and is_constant(joined.by_key[key]) and is_object(base_or_self(joined.by_key[key].result), s)) then ø else try definition_of(typed, by_key, s) catch (e: text) { entering_refused(name, e.message) }
 	kind = if value == ø then DeclarationKind.Axiom else Defined(value!)
 	signature = kernel_signature(typed, by_key, s)
 	stated = signature != ø and is_proposition(checker(TYPES.environment, term_levels(signature!)), signature!)
@@ -125,9 +125,9 @@ instance_entered(typed: TypedFunction, by_key: map<text, TypedFunction>, s: Typi
 	}
 	named_constant(name)
 }
-/* whether a constant keeps an object from its first read on, a list or an instance (wiki/charged.md): code may write
-   into it, so two reads of its parts may differ, as a variable's do, and no definition tells them */
-keeps_object(typed: TypedFunction, s: TypingState) as bool := is_constant(typed) and not is_plain(typed.result) and typed.result != TEXT_TERM and not is_bare_enum(typed.result, s)
+/* whether a constant of this type keeps an object from its first read on, a list or an instance (wiki/charged.md): code
+   may write into it, so two reads of its parts may differ, as a variable's do, and no definition tells them */
+is_object(type: Term?, s: TypingState) as bool := not is_plain(type) and type != TEXT_TERM and not is_bare_enum(type, s)
 is_constant(typed: TypedFunction) as bool := is_value_defined(typed.define) and universe_level(typed.result) == ø and not in_prop(typed.result)
 # an enum none of whose cases holds a value
 is_bare_enum(type: Term?, s: TypingState) as bool := {
