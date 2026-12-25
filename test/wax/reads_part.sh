@@ -3,7 +3,13 @@
 # of the commit it starts from; ✗ for a file that reads differently or ran out of time, ✓ for the count of the others
 name=$1; shift
 here=$(cd "$(dirname "$0")/../.." && pwd); out="$here/data/reads_$name"; mkdir -p "$out"
-store_of() { (cd "$1" && bash -c 'source test/wax/compile.sh >/dev/null 2>&1; dirname "$(dirname "$wax")"'); }
+# store_of <tree>: the folder of the compiler built from that tree; inside a test run the wax under test leads PATH and
+# would answer for every tree, so the folders of PATH holding a built compiler (wax1.wasm beside them) are left out
+store_of() {
+	local folder path=
+	while IFS= read -r folder; do [ -f "$(dirname "$folder")/wax1.wasm" ] || path="$path${path:+:}$folder"; done < <(tr ':' '\n' <<<"$PATH")
+	(cd "$1" && PATH=$path bash -c 'source test/wax/compile.sh >/dev/null 2>&1; dirname "$(dirname "$wax")"')
+}
 git -C "$here" fetch -q origin main
 base=$(git -C "$here" merge-base HEAD FETCH_HEAD)
 [ -e "$out/base/wax" ] || git -C "$here" worktree add -q --detach "$out/base" "$base" || { echo "✗ no tree of $base"; exit 1; }
