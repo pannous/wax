@@ -40,8 +40,8 @@ module_names(module: Node) as list := signatures_of(module).map(signature => sig
    (named_once). */
 clashes_refused(modules: list<Module>) := for later in 2 to #modules {
 	for earlier in modules.take(later - 1) {
-		for signature in modules#later.signatures.filter(signature => signature.kind != DefinitionKind.Record and not defines_identically(earlier, modules#later, signature)) {
-			for other in alike_in(earlier, modules#later, signature) {
+		for signature in modules#later.signatures {
+			for other in alike_in(earlier, modules#later, signature).filter(other => signature.kind != DefinitionKind.Record and not defines_identically(earlier, modules#later, signature)) {
 				refused(signature.definer, "${module_name(earlier.code)}.wax line ${line_of(other.definer)} and ${module_name(modules#later.code)}.wax line ${line_of(signature.definer)} both define ${described(signature)}: rename one")
 			}
 		}
