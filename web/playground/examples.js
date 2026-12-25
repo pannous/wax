@@ -338,5 +338,5 @@ play(C4+E4+G4, 300ms)
 use c
 use z
 [strstr("haystack", "st"), strchr("a/b/c", 47), crc32(0, "wasp", 4), zlibVersion()]` },
-	"kitchen sink": { value: '"✓ 166 tests passed"', get code() { return SAMPLES.kitchensink; } },
+	"kitchen sink": { value: '"✓ 161 tests passed"', get code() { return SAMPLES.kitchensink; } },
 };
