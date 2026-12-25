@@ -143,3 +143,9 @@ held_as(x: any) as text := "${x as positive}"
 check("a value an any holds is refused by the condition for a name, an optional, a result, `as` and a class", [failure(() => named_positive(0)), failure(() => positive_or_none(0)), failure(() => "${result_positive(0)}"), failure(() => held_as(0)), failure(() => "${adult_age(person("Bob", 3))}")].map(said => said.contains("refused by condition")), [yes, yes, yes, yes, yes])
 any_zero: list<any> = [0]
 check("a list of anys given as a list of a subtype is refused by an item's condition", failure(() => { taken: list<positive> = any_zero; "${taken}" }).contains("refused by condition: it > 0"), yes)
+outside(n: int where it > 10 or it < -10): int := n
+nonzero(n: int where not it == 0, xs: list<int> where not (it is empty)): int := n + #xs
+far_below(n: int, m: int where it < n - 10 or it == n): int := n - m
+wide(n: int) as text := "${outside(n)}"
+check("a parameter's own condition may say or and not", [outside(12), outside(-12), nonzero(3, [1, 2]), far_below(20, 3), far_below(5, 5)], [12, -12, 5, 17, 0])
+check("a parameter's own condition with or refuses what neither side takes", failure(() => wide(3)).starts_with("outside: refused by condition: it > 10 or it < -10"), yes)
