@@ -596,7 +596,7 @@ theorem Ends.record {word : String} {fields : List String} {forms : List Form} {
 theorem Ends.get {field : String} {value part : Value} (h : Ends program state form after (.value value)) (there : after.part field value = some part) :
     Ends program state (.get form field) after (.value part) := by
   obtain ⟨_, d, h⟩ := h; exact ⟨by simp, d + 1, by simp only [run, h, there]⟩
-theorem Ends.put {field : String} {values : List Value} (h : Give program state [subject, form] after values) (changed : after.changed field values = (last', outcome)) (ended : outcome ≠ .deeper) :
+theorem Ends.put {subject : Form} {field : String} {values : List Value} (h : Give program state [subject, form] after values) (changed : after.changed field values = (last', outcome)) (ended : outcome ≠ .deeper) :
     Ends program state (.put subject field form) last' outcome := by
   obtain ⟨d, h⟩ := h; exact ⟨ended, d + 1, by simp only [run, h, changed]⟩
 theorem Ends.fits {patterns : List Pattern} {results : List Form} {value : Value} {held : List (String × Value)} {result : Form} (h : Ends program state form after (.value value))
@@ -712,7 +712,7 @@ theorem Stops.inside {forms : List Form} (outer : Form) (step : ∀ depth, runAl
 theorem Stops.block {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.block forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
 theorem Stops.case {word : String} {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.case word forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
 theorem Stops.record {word : String} {fields : List String} {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.record word fields forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
-theorem Stops.put {field : String} (h : Stops program state [subject, form] after outcome) : Stops program state [.put subject field form] after outcome := h.inside _ fun _ h => by simp only [run, h]
+theorem Stops.put {subject : Form} {field : String} (h : Stops program state [subject, form] after outcome) : Stops program state [.put subject field form] after outcome := h.inside _ fun _ h => by simp only [run, h]
 theorem Stops.prim {name : String} {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.prim name forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
 theorem Stops.call {key : String} {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.call key forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
 
