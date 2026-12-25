@@ -271,14 +271,15 @@ truths_of(given: Term, wanted: Term, c: Checker, under: list<Local> = []) as Ter
    (`Even(nat.zero)`), a word as typing holds it, each type as a value's is, as made where the family takes values of it,
    `Equal(int, 1 + 1, 2)` of `Equal(nat, 1 + 1, 2)` */
 family_term(call: list<Node>, frame: TypeFrame, reading: () -> Entering, s: TypingState) as Term? := lettered_parents(family_read(call, item => word_given(item) ?? value_term(item, frame, reading, s), item => { read_item = if is_family_call(item) then family_term(call_written(item)!, frame, reading, s) ?? type_term(item) else if item is Call and not is_type_written(item) then value_term(item, frame, reading, s) ?? type_term(item) else type_term(item); kernel_type(if own_valued(family_type(call#1)) then parent_type(read_item) else read_item)! }, (item, read) => type_of(reading().c, read)) ?? return ø, reading())
-/* a family's value at a place of its own letter, `a` of `Equal(T, a: T, b: T)`, fitted into the letter's type as made
-   (type_notation.wax as_made), as an argument is fitted into its parameter's: `twice(2)` of `Equal(nat, twice(2), 4)`
+/* a family's value fitted into the type of its place, as an argument is into its parameter's: the place's own, `n` of
+   `Even(n)` read out of nat, or a letter's as made (type_notation.wax as_made), `twice(2)` of `Equal(nat, twice(2), 4)`
    read out of nat, `3` of `Equal(int?, 3, 3)` its some; a predicate written there states its truths (relations_stated) */
 lettered_parents(family: Term, x: Entering) as Term := {
 	type = (declared_at(TYPES.environment, constant_id(head(family))) ?? return family).type
 	domains = domains_of(type)
 	given = if arguments(family).any(each => each.shape is Lambda) then relations_stated(type, arguments(family), x.c) else arguments(family)
-	apply_all(head(family), (1 to #given).list().map(at => if at <= #domains and binder_index(domains#at) != ø then fitted_to(given#at, parent_type(given#(at - 1 - binder_index(domains#at)!)), x) ?? given#at else given#at))
+	place = (at: int) => if binder_index(domains#at) != ø then parent_type(given#(at - 1 - binder_index(domains#at)!)) else domains#at
+	apply_all(head(family), (1 to #given).list().map(at => if at <= #domains and (binder_index(domains#at) != ø or domains#at.loose == 0 and header_takes_value(type, at) and function_word_name(given#at) == ø) then fitted_to(given#at, place(at), x) ?? given#at else given#at))
 }
 /* a value as a term, its unknowns as settled so far, `Stack.empty` a Stack<nat> in `Stack.item(nat.zero, Stack.empty)`;
    while typing goes on, ø where a function it calls waits to be entered, `map` of the types library, so it is read once

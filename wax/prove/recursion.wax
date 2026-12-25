@@ -83,12 +83,16 @@ coursed(typed: TypedFunction, place: int, taken: Term, wrap: (Term) -> Term, bod
 	apply_all(split, riding)
 }
 /* a body with its parts in place, so a call of the function, of this name, stands on the value it is given and no proof
-   is carried where only a value is read: a function applied is its body at the arguments, a let of no such call its
+   is carried where only a value is read: a function applied is its body at the arguments, a let such a call reads its
    value, `k = n - 1` of an arm `successor(k)`, and a field of a value made there that field */
 opened(t: Term, name: text, c: Checker) as Term := {
 	if head(t).shape is Lambda and arguments(t) is not empty { return opened(beta(head(t), arguments(t)), name, c) }
 	match t.shape {
-		LetIn(binder, type, held, body) => if not names_constant(held, name) { return opened(instantiated(body, held), name, c) }
+		LetIn(binder, type, held, body) => {
+			variable = hypothesis(c, binder, type)
+			inside = opened(instantiated(body, variable), name, c)
+			return if called_on(inside, name, variable) then opened(replaced_by(inside, variable_id(variable), held), name, c) else let_in(binder, type, opened(held, name, c), abstracted(inside, variable_id(variable)))
+		}
 		Projection(structure, field, of) => {
 			made = opened(of, name, c)
 			facts = one_case_facts(c.environment, structure)!
@@ -99,6 +103,8 @@ opened(t: Term, name: text, c: Checker) as Term := {
 	}
 	rebuilt(c, t, part => opened(part, name, c))
 }
+# whether a call of the function of this name reads a variable in what it is given
+called_on(t: Term, name: text, variable: Term) as bool := constant_name(head(t)) == name and arguments(t).any(part => holds_variable(part, variable)) or parts(t).any(part => called_on(part, name, variable))
 # a value of any type from a fact that computes to no == yes, `negative(c) >= 0` of a nat; ø where none does
 impossible(known: list<Local>, type: Term, c: Checker) as Term? := absurd(type, (known.find(fact => equal(c, fact.domain, truth_stated(TYPES.environment, (TYPES.environment.literals!).no_case))) ?? return ø).variable, c)
 # a value of any type from a proof of no == yes

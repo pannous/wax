@@ -285,6 +285,8 @@ subset_parts(type: Term, c: Checker) as list<Term>? := {
 	found = computed(c, type)
 	if is_constant(head(found), subset_structure()) then arguments(found) else ø
 }
+# a term as the program writes it, each value read out of a subtype the value itself: `double(k) + 2` of a nat's double
+out_of_subsets(t: Term) as Term := parts_as(t, part => out_of_subsets(subset_value(part) ?? return ø))
 # Return the value a term reads from a subset, `n` of `proj1 n`; return ø for any other term.
 subset_value(t: Term) as Term? := match t.shape {
 	Projection(structure, field, value) => if field == 1 and is_constant(structure, subset_structure()) then value else ø
@@ -524,7 +526,7 @@ builds_type(head: Term) as bool := {
 }
 # the type a shape's word narrows, `Node` of Define, ø for any other type
 narrowed_type(type: Term?) as Term? := {
-	if type == ø or not is_word(head(type!)) or not ((declared_at(TYPES.environment, constant_id(head(type!))) ?? return ø).kind is Defined) { return ø }
+	if type == ø or not is_word(head(type!)) or not builds_type(head(type!)) or not ((declared_at(TYPES.environment, constant_id(head(type!))) ?? return ø).kind is Defined) { return ø }
 	/* a subtype applied to its letters narrows its parent with the letters given: list<int> of `list<T> where …` of int;
 	   the values its condition reads after them leave the parent as it is: list<int> of `vector(int, #a + #b)` at a and b */
 	given = if subtype_of(type) == ø then arguments(type!) else arguments(type!).take(#((subtype_of(type)!).letters))
@@ -856,7 +858,7 @@ family_text(type: Term, header: Term, whole: bool) as text := {
 	parts = arguments(type)
 	"${name}(${(1 to #parts).list().map(at => if header_takes_value(header, at) then value_shown(parts#at) else type_text(parts#at, whole)).join(", ")})"
 }
-value_shown(value: Term) as text := if value.holds_free then kernel_text(value) else int_shown(computed(checker(TYPES.environment, []), value)) ?? kernel_text(value)
+value_shown(value: Term) as text := if value.holds_free then kernel_text(out_of_subsets(value)) else int_shown(computed(checker(TYPES.environment, []), value)) ?? kernel_text(value)
 /* the type of a call's head, its word's: the program's type word as declared with its header (word_named declares it
    the first time, the same word each time), else the kernel's declaration of the name (`Equal`), which is looked up,
    never declared; ø for a name neither holds yet */
