@@ -201,7 +201,7 @@ taking_of(dispatch: Dispatch, s: TypingState) as list<Signature> := dispatch.ord
 generic_place(definition: Signature, types: list, s: TypingState) as int? := (1 to #types).find(at => {
 	wanted = definition.parameters#at
 	word = type_word(wanted ?? ANY_TERM)
-	held_boxed(types#at) and (has_letters(wanted) or names_bare_kind(wanted)) and word in COLLECTION_WORDS and (types#at == ANY_TERM or union_parts(types#at!).any(part => type_word(part) == word))
+	held_boxed(types#at) and (has_letters(wanted) or names_bare_kind(wanted)) and word in CONTAINER_KINDS and (types#at == ANY_TERM or union_parts(types#at!).any(part => type_word(part) == word))
 })
 # An any or a union holds a boxed value whose type is known when the program runs.
 held_boxed(type: Term?) as bool := type == ANY_TERM or is_union(type)
@@ -273,7 +273,7 @@ fits_generic(dispatch: Dispatch, type: Term, s: TypingState) as bool := dispatch
 boxed_known(s: TypingState) as list<Term> := {
 	known: list<Term> = []
 	for type in s.boxed.map(each => parts_as(filled(s.el, each), part => if is_union(part) then ANY_TERM else ø)) {
-		if not has_unknowns(type, s.el) and type_word(type) in COLLECTION_WORDS and not known.any(other => other == type) { known.add(type) }
+		if not has_unknowns(type, s.el) and is_container(type, s) and not known.any(other => other == type) { known.add(type) }
 	}
 	known
 }

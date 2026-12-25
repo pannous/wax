@@ -521,7 +521,7 @@ boxing_noted(n: Node, wanted: Term, s: TypingState) as Node := {
 	given = value_type(n) ?? return n
 	if wanted == ANY_TERM or is_union(wanted) {
 		for part in union_parts(given) {
-			if (type_word(part) in COLLECTION_WORDS or is_unknown(part)) and not part in s.boxed { s.boxed.add(part) }
+			if (is_container(part, s) or is_unknown(part)) and not part in s.boxed { s.boxed.add(part) }
 		}
 	}
 	n
@@ -556,6 +556,7 @@ bare_fit(given: Term, wanted: Term, s: TypingState) as bool := {
 	record = record_named(s.records, given) ?? return no
 	not cases_of(record) is empty
 }
+is_container(type: Term, s: TypingState) as bool := type_word(type) in COLLECTION_WORDS or bare_fit(type, ENUM_TERM, s)
 /* whether a value is tested for a type when the program runs: an any or a number boxing it, or a class's value that
    may be one of its extensions, a place typed by a class holding those too (notes/coc-plan.md "extends") */
 tested_when_run(wanted: Term, given: Term, records: Records) as bool := boxed_fit(wanted, given, records.reads) or extends_class(wanted, given, records)
