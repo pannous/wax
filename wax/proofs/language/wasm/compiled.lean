@@ -12,19 +12,6 @@ structure Signature where
   gives : Ty
 deriving DecidableEq
 
-/-- Where a module has what its functions share. -/
-structure Places where
-  slow : Row → funcidx
-  /-- The globals that hold the program's texts. -/
-  texts : List (String × globalidx)
-  /-- The function that raises a text. -/
-  raise : Option funcidx
-  /-- The function that compares two texts. -/
-  equal : Option funcidx
-  /-- The program's cases, by their words, and the type every enum's struct is below. -/
-  cases : List (String × Shape)
-  root : typeidx
-
 structure Module extends Places where
   functions : String → Option Signature
   /-- A function that is one operation on its parameters, and their number; the emitter writes the operation for its call. -/
@@ -68,7 +55,7 @@ structure Arm where
 inductive Arms (m : Places) (size : Nat) (subject : localidx) (of : Ty) (result : Option valtype) (slots : Slots) : (taken : List String) → List Label → List Pattern → List Arm → List instr → Prop where
   | last : opened m.cases size subject pattern of [.LOCAL_GET subject] slots code = some (arm.slots, arm.code) → covers m.cases taken pattern of = true → arm.labels = labels →
       Arms m size subject of result slots taken labels [pattern] [arm] code
-  | arm : tested m.cases m.root pattern of [.LOCAL_GET subject] = some test → opened m.cases size subject pattern of [.LOCAL_GET subject] slots code = some (arm.slots, arm.code) → arm.labels = .arm :: labels →
+  | arm : tested m pattern of [.LOCAL_GET subject] = some test → opened m.cases size subject pattern of [.LOCAL_GET subject] slots code = some (arm.slots, arm.code) → arm.labels = .arm :: labels →
       Arms m size subject of result slots (takes_all m.cases pattern ++ taken) (.arm :: labels) patterns arms others →
       Arms m size subject of result slots taken labels (pattern :: patterns) (arm :: arms) (test ++ [.IF (._RESULT result) code others])
 
@@ -83,6 +70,17 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | text : m.texts.lookup t = some x → Compiled m size gives last labels slots [.text t] [.text] [.GLOBAL_GET x] slots
   | raise : Compiled m size gives false labels slots forms [.text] code after → m.raise = some place →
       Compiled m size gives last labels slots [.prim "raise_text" forms] [.never] (code ++ [.CALL place]) after
+  | built : m.cases.lookup word = some made → forms.mapM literal = some parts → m.built.lookup (word, parts) = some x →
+      Compiled m size gives last labels slots [.case word forms] [.enum made.enum] [.GLOBAL_GET x] slots
+  | made : m.cases.lookup word = some made → (∀ type ∈ made.parts, type ≠ .nothing) → Compiled m size gives false labels slots forms made.parts code after →
+      Compiled m size gives last labels slots [.case word forms] [.enum made.enum] (.CONST (.I32 made.tag) :: (code ++ [.STRUCT_NEW made.place])) after
+  /-- a new instance, its fields' values in the class's order -/
+  | record : m.classes.lookup word = some made → made.fields.Nodup → made.fields.length = made.parts.length → (∀ type ∈ made.parts, type ≠ .nothing) → Compiled m size gives false labels slots forms made.parts code after →
+      Compiled m size gives last labels slots [.record word made.fields forms] [.record word] (.CONST (.I32 made.tag) :: (code ++ [.STRUCT_NEW made.place])) after
+  | get : Compiled m size gives false labels slots [subject] [.record word] code after → m.classes.lookup word = some made → made.fields[i]? = some field → made.parts[i]? = some type →
+      Compiled m size gives last labels slots [.get subject field] [type] (code ++ [.STRUCT_GET none made.place (UInt32.ofNat (i + 1))]) after
+  | put : Compiled m size gives false labels slots [subject, value] [.record word, type] code after → m.classes.lookup word = some made → made.fields.Nodup → made.fields[i]? = some field → made.parts[i]? = some type → type ≠ .nothing →
+      Compiled m size gives last labels slots [.put subject field value] [.nothing] (code ++ [.STRUCT_SET made.place (UInt32.ofNat (i + 1))]) after
   | truth : Compiled m size gives last labels slots [.truth yes] [.truth] [.CONST (.I32 (boolToU32 yes))] slots
   | nothing : Compiled m size gives last labels slots [.nothing] [.nothing] [] slots
   | name : slots.lookup key = some (place, type) → Compiled m size gives last labels slots [.name key] [type] [.LOCAL_GET place] slots
@@ -196,13 +194,28 @@ theorem Compiled.grows (h : Compiled m size gives last labels slots forms types 
   | block _ _ one two => exact fun h => two (one h)
   | choose _ _ _ _ _ _ ih _ _ => exact ih
   | row _ _ _ _ _ _ _ ih => exact ih
-  | equal _ ih => exact ih
+  | equal _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
   | raise _ _ ih | same _ _ ih => exact ih
   | word _ _ ih => exact ih
   | call _ _ ih => exact ih
   | _ => exact id
 
 variable {program : Program}
+
+/-- Written parts are their own values. -/
+theorem literals_give {forms : List Form} : ∀ {parts}, forms.mapM literal = some parts → ∀ {state}, Give program state forms state (parts.map Literal.value) := by
+  induction forms with
+  | nil => intro _ h _; cases h; exact .nil
+  | cons form forms ih =>
+    intro parts h state
+    simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
+    obtain ⟨one, is, more, rest, rfl⟩ := h
+    refine .cons ?_ (ih rest)
+    unfold literal at is
+    split at is <;> cases is
+    · exact .number
+    · exact .truth
+    · exact .text
 
 /-- A statement's value leaves the stack. -/
 theorem drops (stands : Stands heap s type value vs) (h : Within d (s', ⟨locals, m⟩) (pushed (([] ++ vs) ++ stack)) (dropped type ++ rest) after outcome) :

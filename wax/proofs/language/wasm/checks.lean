@@ -6,7 +6,6 @@ open _root_.Wasm Language.Words
 open Language.Forms (Form Pattern Program)
 
 instance {type one : Ty} : Decidable (type.or_never one) := inferInstanceAs (Decidable (_ ∨ _))
-instance : Decidable (Small n) := inferInstanceAs (Decidable (_ ∧ _))
 
 /-- The code after a row's: its operands into scratch locals, the machine's result and the guards, then the choice. -/
 def after_row (row : Row) (l r o : localidx) (slow : funcidx) (code : List instr) : Option (List instr) :=
@@ -66,7 +65,7 @@ def past_end : Read → Read
 
 /-- What the choices of a match's arms leave; a match of one arm has none. -/
 def choice_of (m : Places) (of : Ty) (place : localidx) (patterns : List Pattern) (code : List instr) : Option (Option valtype) := match patterns with
-  | pattern :: _ :: _ => match (tested m.cases m.root pattern of [.LOCAL_GET place]).bind (after_code · code) with
+  | pattern :: _ :: _ => match (tested m pattern of [.LOCAL_GET place]).bind (after_code · code) with
     | some (.IF (._RESULT result) _ _ :: _) => some result
     | _ => none
   | _ => some none
@@ -79,7 +78,7 @@ def reads_arms (m : Places) (size : Nat) (self : List Label → Slots → List F
       | some ([type], _, rest) => if covers m.cases taken pattern of = true then some ([type], rest) else none
       | _ => none
     | none => none
-  | taken, labels, pattern :: patterns, form :: forms, code => match tested m.cases m.root pattern of [.LOCAL_GET subject] with
+  | taken, labels, pattern :: patterns, form :: forms, code => match tested m pattern of [.LOCAL_GET subject] with
     | some test => match after_code test code with
       | some (.IF (._RESULT made) code others :: rest) => match opened m.cases size subject pattern of [.LOCAL_GET subject] slots code with
         | some (inside, code) => match self (.arm :: labels) inside [form] code, reads_arms m size self subject of result slots (takes_all m.cases pattern ++ taken) (.arm :: labels) patterns forms others with
@@ -103,6 +102,36 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (self : Bool → List Label
       | _ => none
     | [.number n], .CONST (.I64 word) :: rest => if word.toBitVec.toInt = n ∧ Small n then some ([.int], slots, rest) else none
     | [.text t], .GLOBAL_GET x :: rest => if m.texts.lookup t = some x then some ([.text], slots, rest) else none
+    | [.case word forms], .GLOBAL_GET x :: rest => match m.cases.lookup word, forms.mapM literal with
+      | some made, some parts => if m.built.lookup (word, parts) = some x then some ([.enum made.enum], slots, rest) else none
+      | _, _ => none
+    | [.case word forms], .CONST (.I32 tag) :: code => match m.cases.lookup word, self false labels slots forms code with
+      | some made, some (types, after, .STRUCT_NEW place :: rest) =>
+        if tag = made.tag ∧ types = made.parts ∧ place = made.place ∧ ∀ type ∈ made.parts, type ≠ .nothing then some ([.enum made.enum], after, rest) else none
+      | _, _ => none
+    | [.record word fields forms], .CONST (.I32 tag) :: code => match m.classes.lookup word, self false labels slots forms code with
+      | some made, some (types, after, .STRUCT_NEW place :: rest) =>
+        if fields = made.fields ∧ made.fields.Nodup ∧ made.fields.length = made.parts.length ∧ tag = made.tag ∧ types = made.parts ∧ place = made.place ∧ ∀ type ∈ made.parts, type ≠ .nothing then
+          some ([.record word], after, rest) else none
+      | _, _ => none
+    | [.get subject field], code => match self false labels slots [subject] code with
+      | some ([.record word], after, .STRUCT_GET none place at_ :: rest) => match m.classes.lookup word with
+        | some made => match made.fields.idxOf? field with
+          | some i => match made.fields[i]?, made.parts[i]? with
+            | some name, some type => if name = field ∧ place = made.place ∧ at_ = UInt32.ofNat (i + 1) then some ([type], after, rest) else none
+            | _, _ => none
+          | none => none
+        | none => none
+      | _ => none
+    | [.put subject field value], code => match self false labels slots [subject, value] code with
+      | some ([.record word, given], after, .STRUCT_SET place at_ :: rest) => match m.classes.lookup word with
+        | some made => match made.fields.idxOf? field with
+          | some i => match made.fields[i]?, made.parts[i]? with
+            | some name, some type => if name = field ∧ made.fields.Nodup ∧ type = given ∧ type ≠ .nothing ∧ place = made.place ∧ at_ = UInt32.ofNat (i + 1) then some ([.nothing], after, rest) else none
+            | _, _ => none
+          | none => none
+        | none => none
+      | _ => none
     | [.truth yes], .CONST (.I32 word) :: rest => if word = boolToU32 yes then some ([.truth], slots, rest) else none
     | [.nothing], code => some ([.nothing], slots, code)
     | [.name key], .LOCAL_GET x :: rest => match slots.lookup key with
@@ -269,6 +298,48 @@ theorem reads_one_compiled (ih : Reads m size gives self) : Reads m size gives (
       next is => exact ⟨[_], rfl, .number is.1 is.2⟩
     · split at h <;> cases h
       next is => exact ⟨[_], rfl, .text is⟩
+    · split at h <;> try cases h
+      next known parts =>
+      split at h <;> cases h
+      next is => exact ⟨[_], rfl, .built known parts is⟩
+    · split at h <;> try cases h
+      next known inner =>
+      split at h <;> cases h
+      next is =>
+      obtain ⟨rfl, rfl, rfl, some_values⟩ := is
+      obtain ⟨first, rfl, first_is⟩ := ih inner
+      exact ⟨_ :: (first ++ [_]), by simp, .made known some_values first_is⟩
+    · split at h <;> try cases h
+      next known inner =>
+      split at h <;> cases h
+      next is =>
+      obtain ⟨rfl, apart, sizes, rfl, rfl, rfl, some_values⟩ := is
+      obtain ⟨first, rfl, first_is⟩ := ih inner
+      exact ⟨_ :: (first ++ [_]), by simp, .record known apart sizes some_values first_is⟩
+    · split at h <;> try cases h
+      next inner =>
+      split at h <;> try cases h
+      next known =>
+      split at h <;> try cases h
+      split at h <;> try cases h
+      next field_is type_is =>
+      split at h <;> cases h
+      next is =>
+      obtain ⟨rfl, rfl, rfl⟩ := is
+      obtain ⟨first, rfl, first_is⟩ := ih inner
+      exact ⟨first ++ [_], by simp, .get first_is known field_is type_is⟩
+    · split at h <;> try cases h
+      next inner =>
+      split at h <;> try cases h
+      next known =>
+      split at h <;> try cases h
+      split at h <;> try cases h
+      next field_is type_is =>
+      split at h <;> cases h
+      next is =>
+      obtain ⟨rfl, apart, rfl, some_value, rfl, rfl⟩ := is
+      obtain ⟨first, rfl, first_is⟩ := ih inner
+      exact ⟨first ++ [_], by simp, .put first_is known apart field_is type_is some_value⟩
     · split at h <;> cases h
       next is => subst is; exact ⟨[_], rfl, .truth⟩
     · cases h; exact ⟨[], rfl, .nothing⟩
@@ -490,9 +561,10 @@ def Entry.right (program : Program) (m : Module) : Entry → Bool
       | some ([type], _, []) => decide (signature.gives.or_never type)
       | _ => false
 
-/-- No two words of the table have one tag. -/
-def apart (cases : List (String × Shape)) : Bool := decide (cases.map (·.2.tag)).Nodup
-theorem apart_tags {cases : List (String × Shape)} (h : (cases.map (·.2.tag)).Nodup) (one : cases.lookup a = some made) (other : cases.lookup b = some made') (same : made.tag = made'.tag) : a = b := by
+/-- No two words of a table have one tag. -/
+def apart (tag : α → u32) (table : List (String × α)) : Bool := decide (table.map (tag ·.2)).Nodup
+theorem apart_tags {tag : α → u32} {cases : List (String × α)} (h : apart tag cases = true) (one : cases.lookup a = some made) (other : cases.lookup b = some made') (same : tag made = tag made') : a = b := by
+  replace h : (cases.map (tag ·.2)).Nodup := by simpa [apart] using h
   induction cases with
   | nil => cases one
   | cons first cases ih =>
@@ -503,11 +575,11 @@ theorem apart_tags {cases : List (String × Shape)} (h : (cases.map (·.2.tag)).
     · simp_all
     · cases one; exact absurd same.symm (h.1 _ (lookup_mem other))
     · cases other; exact absurd same (h.1 _ (lookup_mem one))
-    · exact ih h.2 one other
+    · exact ih one other h.2
 
 /-- Each function's code is what its forms compile to. The kernel computes it on a real module. -/
 def compiles (program : Program) (places : Places) (entries : List Entry) : Bool :=
-  apart places.cases && entries.all (Entry.right program (moduleOf program places entries))
+  apart (·.tag) places.cases && (apart (·.tag) places.classes && entries.all (Entry.right program (moduleOf program places entries)))
 
 /-- The functions stand in a store as the module declares them. -/
 def Installed (functions : Array funcinst) (m : moduleinst) (entries : List Entry) : Prop :=
@@ -528,16 +600,20 @@ theorem compiles_carries {heap : Heap functions} (check : compiles program place
     (serves : heap.Serves m places) : Carries program functions m heap (moduleOf program places entries) where
   serves := serves
   tagged _ _ _ _ one other same := by
-    simp only [compiles, Bool.and_eq_true, apart, decide_eq_true_eq] at check
     rw [← serves.cases] at one other
-    exact apart_tags check.1 one other same
+    exact apart_tags (Bool.and_eq_true .. ▸ check : _ ∧ _).1 one other same
+  named _ _ _ _ one other same := by
+    simp only [compiles, Bool.and_eq_true] at check
+    rw [← serves.classes] at one other
+    exact apart_tags check.2.1 one other same
   operator _ _ known := operatorOf_is known
   constant _ _ known := constantOf_is known
   function key signature known := by
     simp only [moduleOf, Option.map_eq_some_iff] at known
     obtain ⟨⟨_, f⟩, found, rfl⟩ := known
     have member := found_in found
-    have right := List.all_eq_true.mp (Bool.and_eq_true .. ▸ check : _ ∧ _).2 _ member
+    simp only [compiles, Bool.and_eq_true] at check
+    have right := List.all_eq_true.mp check.2.2 _ member
     obtain ⟨address, callee, takes, given, at_address, found, code, home, type, size, count⟩ := installed _ _ _ member
     simp only [Entry.right] at right
     split at right

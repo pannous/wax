@@ -25,8 +25,10 @@ compiler wrote them, and holds for the modules checked. That the emitter's every
 own, over the emitter's forms.  
 
 A finished run is taken apart instruction by instruction (`runs.lean`, `within.lean`, `instructions.lean`), jump-free  
-code is computed (`straight.lean`), the rows of int arithmetic follow (`guards.lean`, `calls.lean`, `rows.lean`), and  
-`compiled.lean` says which code stands for which form. A proof by the height of the run closes the circle of calls  
+code is computed (`straight.lean`), the rows of int arithmetic follow (`guards.lean`, `calls.lean`, `rows.lean`).  
+`standing.lean` says which wasm value stands for which value of the forms: an instance is an object by its place, the  
+forms' k-th object being the store's k-th struct of a class's type. `patterns.lean` tests and opens a match's patterns,  
+`records.lean` makes structs and writes their fields, and `compiled.lean` says which code stands for which form. A proof by the height of the run closes the circle of calls  
 (`sound.lean`), `checks.lean` is the validator and `decoded.lean` applies it to a module's bytes; all in  
 `wax/proofs/language/wasm/`.  
 
@@ -39,8 +41,8 @@ code is computed (`straight.lean`), the rows of int arithmetic follow (`guards.l
   their names only. They need `Runs`, the meaning of the forms of wax/kernel/forms.wax as Lean data, and an export of  
   a function's forms. That is the `Means` of theorem 3 too: one meaning serves both. It is an evaluator given a depth,  
   whose outcome is a value, a raise, stuck or out of depth, over a state with a heap, so it is run against real runs.  
-  For the kernel's functions on terms `kernel/named.lean` finds a function of the exported program by its signature,  
-  `forms_meet.lean` computes what a body does down to its calls, and `kernel/loops.lean` has the rule for loops.  
+  For the kernel's functions on terms `keys.lean` finds a function of the exported program by its signature,  
+  `forms_meet.lean` computes what a body does down to its calls, and `kernel/ranges.lean` has the rule for loops.  
 - **Both ways at once**: a pure function has a Lean definition and forms. A bridge, `Runs f args v → v = f args`, joins  
   them, so what is proven of the definition holds for the run; it is what `EndingRuns` of `levels.lean` assumes.  
 - An int is unbounded: a small one an i64, any other a big int through the library's words, whose contract is a named  

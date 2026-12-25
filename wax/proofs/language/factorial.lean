@@ -60,7 +60,7 @@ theorem factorial_above (n : Int) (h : ¬ n < 2) : whole (factorial (ofWhole n))
 /-! ### The bridge -/
 
 /-- The factorial the compiler takes gives, on every int, the factorial the kernel reasons about. -/
-theorem factorial_runs (n : Int) : Runs exported factorialKey [.int n] (.value (.int (whole (factorial (ofWhole n))))) := by
+theorem factorial_runs (before : State) (n : Int) : Runs exported before factorialKey [.int n] before (.value (.int (whole (factorial (ofWhole n))))) := by
   have body (n : Int) : ∃ parameter, exported.function factorialKey = some ⟨factorialKey, [parameter], .choose
       (.call belowKey [.name parameter, .number 2]) (.number 1)
       (.call timesKey [.name parameter, .call factorialKey [.call minusKey [.name parameter, .number 1]]])⟩ := ⟨_, by rfl⟩
@@ -89,7 +89,7 @@ theorem factorial_runs (n : Int) : Runs exported factorialKey [.int n] (.value (
       · rw [factorial_above n h]; simp only [h, decide_false]
         have inner := Ends.call (.cons (minus (.cons at_name (.cons .number .nil))) .nil) known rfl (ih (n - 1) (by omega) state) (by simp [called])
         exact times (.cons at_name (.cons inner .nil))
-  exact runs_of_ends known rfl (main n.toNat n (Nat.le_refl _) {}) (by simp [called])
+  exact runs_of_ends known rfl (main n.toNat n (Nat.le_refl _) before) (by simp [called])
 
 rests_on factorial_runs
 end Language.Slice

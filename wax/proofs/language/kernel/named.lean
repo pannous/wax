@@ -1,94 +1,12 @@
 /- The kernel's functions on levels and terms (wax/kernel/terms.wax), proven about the forms the compiler makes of them:
    `exported` is the program's forms as the emitter takes them. Levels and terms are the calculus's own trees below. -/
 import forms_meet
+import keys
 import terms_forms
 import names
 namespace Language.Kernel
 open Language.Forms
 set_option maxRecDepth 100000
-
-/-! ### The keys of the exported program, by the words of its source -/
-
-/-- The functions a form calls or holds. -/
-partial def callees : Form → List String
-  | .call key forms => key :: forms.flatMap callees
-  | .function key _ => [key]
-  | .block forms | .prim _ forms | .listed forms | .record _ _ forms | .case _ forms => forms.flatMap callees
-  | .apply form forms | .fits form _ forms => callees form ++ forms.flatMap callees
-  | .set _ form | .give form | .get form _ | .share _ form => callees form
-  | .put a _ b | .count _ a b | .loop a b => callees a ++ callees b
-  | .choose a b c => callees a ++ callees b ++ callees c
-  | _ => []
-/-- The one function of the program with this signature; of several, the one that the function `caller` calls. -/
-def functionKey (program : Program) (signature : String) (caller : Option String := none) : Option String :=
-  let named := fun signature => (program.functions.filter (withoutPlaces ·.key == signature)).map (·.key)
-  let called := fun key => match caller with
-    | some caller => (named caller).any fun caller => ((program.function caller).map (callees ·.body)).any (·.contains key)
-    | none => true
-  match (named signature).filter called with
-  | [key] => some key
-  | _ => none
-partial def words : Form → List String
-  | .case word parts => word :: parts.flatMap words
-  | .block forms | .call _ forms | .prim _ forms | .listed forms | .record _ _ forms => forms.flatMap words
-  | .set _ form | .give form | .get form _ | .share _ form | .count _ form _ => words form
-  | .choose a b c => words a ++ words b ++ words c
-  | .fits subject patterns results => words subject ++ patterns.flatMap asked ++ results.flatMap words
-  | _ => []
-where asked : Pattern → List String
-  | .case word parts => word :: parts.flatMap asked
-  | _ => []
-/-- The one case of this name the program's forms speak of. -/
-def caseKey (program : Program) (name : String) : Option String :=
-  match (program.functions.flatMap (words ·.body)).eraseDups.filter (withoutPlaces · == name) with
-  | [word] => some word
-  | _ => none
-/-- A key of `exported`, found when Lean reads the file: `key% "name (types) -> type"` a function's, `case% "Name"` a case's.
-    Where several modules have the function, `∈ "signature"` names one that calls it. -/
-syntax "key% " str (" ∈ " str)? : term
-open Lean Elab Term in
-def elabKey (signature : TSyntax `str) (caller : Option (TSyntax `str)) : TermElabM Expr := match functionKey exported signature.getString (caller.map (·.getString)) with
-  | some key => return mkStrLit key
-  | none => throwError "no one function {signature}"
-elab_rules : term
-  | `(key% $signature) => elabKey signature none
-  | `(key% $signature ∈ $caller) => elabKey signature (some caller)
-open Lean Elab Term in
-elab "case% " name:str : term => match caseKey exported name.getString with
-  | some key => return mkStrLit key
-  | none => throwError "no one case {name}"
-
-/-- The variables a form writes. -/
-partial def written : Form → List String
-  | .set key form => key :: written form
-  | .count key a b => key :: written a ++ written b
-  | .block forms | .call _ forms | .prim _ forms | .listed forms | .record _ _ forms | .case _ forms => forms.flatMap written
-  | .give form | .get form _ | .share _ form => written form
-  | .loop a b | .put a _ b => written a ++ written b
-  | .choose a b c => written a ++ written b ++ written c
-  | .apply form forms | .fits form _ forms => written form ++ forms.flatMap written
-  | _ => []
-/-- `variable% "name" ∈ "signature"`: the key of the one variable of this name in a function of `exported`;
-    one the compiler made for a loop ends in a dot, `at·`. -/
-syntax "variable% " str " ∈ " str (" ∈ " str)? : term
-open Lean Elab Term in
-def elabVariable (name signature : TSyntax `str) (caller : Option (TSyntax `str)) : TermElabM Expr := do
-  let some function := (functionKey exported signature.getString (caller.map (·.getString))).bind exported.function | throwError "no one function {signature}"
-  let named := (function.parameters ++ written function.body).eraseDups.filter fun key => withoutPlaces ((key.dropEndWhile Char.isDigit).toString) == name.getString
-  let [key] := named | throwError "no one variable {name}: {named}"
-  return mkStrLit key
-elab_rules : term
-  | `(variable% $name ∈ $signature) => elabVariable name signature none
-  | `(variable% $name ∈ $signature ∈ $caller) => elabVariable name signature (some caller)
-
-deriving instance Lean.ToExpr for Pattern
-deriving instance Lean.ToExpr for Form
-deriving instance Lean.ToExpr for Function
-open Lean Elab Term in
-/-- The function of `exported` with this signature, as it stands there. -/
-elab "function% " signature:str : term => match (functionKey exported signature.getString).bind exported.function with
-  | some function => return toExpr function
-  | none => throwError "no one function {signature}"
 
 /-! ### Levels -/
 
@@ -153,10 +71,11 @@ macro_rules
 abbrev Gives (program : Program) (key : String) (values : List Value) (value : Value) : Prop :=
   ∀ state, Calls program key values state (fun outcome after => outcome = .value value ∧ after = state)
 
-/-- What it gives in every state, it gives a call from outside. -/
-theorem Gives.run {program : Program} {key : String} {values : List Value} {value : Value} (h : Gives program key values value) : Runs program key values (.value value) := by
-  obtain ⟨function, after, outcome, known, fits, ends, ended, is, _⟩ := h {}
-  exact is ▸ runs_of_ends known fits ends ended
+/-- What it gives in every state, it gives a call from outside, which changes nothing. -/
+theorem Gives.run {program : Program} {before : State} {key : String} {values : List Value} {value : Value} (h : Gives program key values value) : Runs program before key values before (.value value) := by
+  obtain ⟨function, after, outcome, known, fits, ends, ended, is, same⟩ := h before
+  have run := runs_of_ends known fits ends ended
+  rwa [is, same] at run
 theorem Gives.calls {program : Program} {key : String} {values : List Value} {value : Value} (h : Gives program key values value) (state : State) (post : Post) :
     Calls program key values state post ↔ post (.value value) state := (h state).gives post
 

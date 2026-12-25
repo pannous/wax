@@ -3,14 +3,74 @@
 import standing
 namespace Language.Wasm
 open _root_.Wasm Language.Words
-open Language.Forms (Value State Pattern)
+open Language.Forms (Value State Pattern Form)
 
 variable {functions : Array funcinst} {heap : Heap functions}
+
+instance : Decidable (Small n) := inferInstanceAs (Decidable (_ ∧ _))
+/-- A value a program writes out. -/
+inductive Literal where | int (value : Int) | truth (value : Bool) | text (value : String)
+deriving DecidableEq, Repr
+def Literal.value : Literal → Value | .int n => .int n | .truth yes => .truth yes | .text t => .text t
+def literal : Form → Option Literal | .number n => some (.int n) | .truth yes => some (.truth yes) | .text t => some (.text t) | _ => none
+
+/-- Where a module has what its functions share. -/
+structure Places where
+  slow : Row → funcidx
+  /-- The globals that hold the program's texts. -/
+  texts : List (String × globalidx)
+  /-- The globals that hold the program's cases of written parts, each built once. -/
+  built : List ((String × List Literal) × globalidx)
+  /-- The function that raises a text. -/
+  raise : Option funcidx
+  /-- The function that compares two texts. -/
+  equal : Option funcidx
+  /-- The program's cases, by their words, and the type every enum's struct is below. -/
+  cases : List (String × Shape)
+  /-- The program's classes, by their words. -/
+  classes : List (String × Class)
+  root : typeidx
+
+/-- The module's own type stands behind each case and each class, and it is a valid one. -/
+def Heap.Typed (heap : Heap functions) (m : moduleinst) : Prop :=
+  ∀ word (made : Shape), heap.makes word made → ∃ type, heap.types made.place = some type ∧ m.TYPES[made.place.toNat]? = some type ∧ Deftype_ok {} type ∧ made.parts.length + 1 < 2 ^ 32 ∧
+    ∃ fields, expanddt type = some (.STRUCT fields) ∧ fields.length = made.parts.length + 1 ∧ ∀ field ∈ fields, ∃ held, field.zt = .valtype held
+
+/-- What stands at these places does what is asked of it. -/
+structure Heap.Serves (heap : Heap functions) (m : moduleinst) (places : Places) : Prop where
+  slow : ∀ row, heap.Slow m row (places.slow row)
+  texts : ∀ t x, places.texts.lookup t = some x → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧ heap.text s kept.VALUE t
+  built : ∀ word parts x, places.built.lookup (word, parts) = some x → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧
+    ∀ made, heap.cases.lookup word = some made → Stands heap s (.enum made.enum) (.case word (parts.map Literal.value)) [kept.VALUE]
+  raise : ∀ place, places.raise = some place → heap.Raises m place
+  equal : ∀ place, places.equal = some place → heap.Equates m place
+  cases : places.cases = heap.cases
+  classes : places.classes = heap.classes
+  typed : heap.Typed m
+
+/-- A text's global gives it. -/
+theorem text_ends {s : store} {m : moduleinst} {stack : List val} (serves : heap.Serves m places) (known : places.texts.lookup t = some x) (ready : heap.ready s)
+    (h : Within d (s, ⟨locals, m⟩) (pushed stack) (.GLOBAL_GET x :: rest) after outcome) : ∃ v, heap.text s v t ∧ Within d (s, ⟨locals, m⟩) (pushed (v :: stack)) rest after outcome := by
+  obtain ⟨address, kept, at_address, at_kept, is⟩ := serves.texts _ _ known s ready
+  obtain ⟨under, held, between, given, shape, ⟨got, found, rfl, rfl, rfl⟩, h⟩ := follows.ends rfl rfl h
+  simp only [global_z, at_address, Option.bind_eq_bind, Option.bind_some, at_kept, Option.some.injEq] at found
+  subst found
+  rw [List.append_nil] at shape
+  exact ⟨_, is, by rw [pushed_cons, shape]; exact values_within (values_cons (val_to_instr_is_val _) values_nil) h⟩
+/-- Two texts are compared by a call. -/
+theorem equal_ends {s : store} {m : moduleinst} {stack : List val} (serves : heap.Serves m places) (known : places.equal = some place) (ready : heap.ready s) (one : heap.text s v a) (two : heap.text s w b)
+    (h : Within d (s, ⟨locals, m⟩) (pushed (w :: v :: stack)) (.CALL place :: rest) after outcome) :
+    ∃ s', heap.Quiet s s' ∧ Within d (s', ⟨locals, m⟩) (pushed (number (.I32 (boolToU32 (a = b))) :: stack)) rest after outcome := by
+  obtain ⟨address, at_address, equates⟩ := serves.equal _ known
+  rw [show w :: v :: stack = [w, v] ++ stack from rfl, pushed_append] at h
+  obtain ⟨_, h⟩ := call_reference at_address h
+  obtain ⟨s2, later, h⟩ := equates ready one two h
+  exact ⟨s2, later, by rw [pushed_cons]; exact h⟩
 
 mutual
 /-- The same instruction, of those a value's parts are read with and a row is made of. -/
 def alike : instr → instr → Bool
-  | .LOCAL_GET a, .LOCAL_GET b | .LOCAL_SET a, .LOCAL_SET b | .CALL a, .CALL b => a == b
+  | .LOCAL_GET a, .LOCAL_GET b | .LOCAL_SET a, .LOCAL_SET b | .CALL a, .CALL b | .GLOBAL_GET a, .GLOBAL_GET b => a == b
   | .CONST (.I64 a), .CONST (.I64 b) | .CONST (.I32 a), .CONST (.I32 b) => a == b
   | .BINOP (.inn .I64) (.int a), .BINOP (.inn .I64) (.int b) | .BINOP (.inn .I32) (.int a), .BINOP (.inn .I32) (.int b) => a == b
   | .RELOP (.inn .I64) (.int a), .RELOP (.inn .I64) (.int b) | .RELOP (.inn .I32) (.int a), .RELOP (.inn .I32) (.int b) => a == b
@@ -80,20 +140,26 @@ def case_test (root : typeidx) (path : List instr) (tag : u32) : List instr :=
 
 mutual
 /-- The test whether the value this code reads fits; none for a pattern whose test is not read yet. -/
-def tested (cases : List (String × Shape)) (root : typeidx) : Pattern → Ty → List instr → Option (List instr)
-  | .case word parts, type, path => match cases.lookup word with
+def tested (m : Places) : Pattern → Ty → List instr → Option (List instr)
+  | .case word parts, type, path => match m.cases.lookup word with
     | some shape => if type = .enum shape.enum ∧ parts.length = shape.parts.length then
-        match all_tested cases root parts shape.parts path shape.place 0 with
-        | some more => some (case_test root path shape.tag ++ more)
+        match all_tested m parts shape.parts path shape.place 0 with
+        | some more => some (case_test m.root path shape.tag ++ more)
         | none => none
       else none
     | none => none
+  | .number n, .int, path => let word := UInt64.ofInt n
+    if word.toBitVec.toInt = n ∧ Small n then some (path ++ [.CONST (.I64 word), .RELOP (.inn .I64) (.int .EQ)]) else none
+  | .truth yes, .truth, path => some (path ++ [.CONST (.I32 (boolToU32 yes)), .RELOP (.inn .I32) (.int .EQ)])
+  | .text t, .text, path => match m.texts.lookup t, m.equal with
+    | some x, some place => some (path ++ [.GLOBAL_GET x, .CALL place])
+    | _, _ => none
   | _, _, _ => none
 /-- After a test, the tests of the parts, each run where all before it fit. -/
-def all_tested (cases : List (String × Shape)) (root : typeidx) : List Pattern → List Ty → List instr → typeidx → Nat → Option (List instr)
+def all_tested (m : Places) : List Pattern → List Ty → List instr → typeidx → Nat → Option (List instr)
   | pattern :: patterns, type :: types, path, place, at_ =>
-    match all_tested cases root patterns types path place (at_ + 1) with
-    | some more => if pattern.fits_any then some more else match tested cases root pattern type (part_code path place at_) with
+    match all_tested m patterns types path place (at_ + 1) with
+    | some more => if pattern.fits_any then some more else match tested m pattern type (part_code path place at_) with
       | some test => some (.IF (._RESULT (some (.numtype (.inn .I32)))) test [.CONST (.I32 0)] :: more)
       | none => none
     | none => none
@@ -120,10 +186,6 @@ def all_opened (cases : List (String × Shape)) (size : Nat) (subject : localidx
 end
 
 /-! ### What it does -/
-
-/-- The module's own type stands behind each case, and it is a valid one. -/
-def Heap.Typed (heap : Heap functions) (m : moduleinst) : Prop :=
-  ∀ word (made : Shape), heap.cases.lookup word = some made → ∃ type, heap.types made.place = some type ∧ m.TYPES[made.place.toNat]? = some type ∧ Deftype_ok {} type ∧ made.parts.length + 1 < 2 ^ 32
 
 /-- A cast to the type a struct has gives the struct. -/
 theorem cast_ends {s : store} {m : moduleinst} {stack : List val} (typed : m.TYPES[place.toNat]? = some type) (valid : Deftype_ok {} type) (there : s.STRUCTS[address]? = some ⟨type, fields⟩)
@@ -171,13 +233,15 @@ theorem present_ends {s : store} {m : moduleinst} {stack : List val}
   · cases no
   · rw [pushed_cons]; exact values_within (values_cons (val_to_instr_is_val (number (.I32 0))) values_nil) h
 
-/-- This code puts this value on the stack, wherever the subject's local holds the subject. -/
-def Fetches (s : store) (m : moduleinst) (subject : localidx) (whole : val) (path : List instr) (v : val) : Prop :=
-  ∀ {locals d stack rest after outcome}, At locals subject whole → Within d (s, ⟨locals, m⟩) (pushed stack) (path ++ rest) after outcome →
-    Within d (s, ⟨locals, m⟩) (pushed (v :: stack)) rest after outcome
+/-- This code puts this value on the stack, in this store and every later one, wherever the subject's local holds the subject. -/
+def Fetches (heap : Heap functions) (s : store) (m : moduleinst) (subject : localidx) (whole : val) (path : List instr) (v : val) : Prop :=
+  ∀ {s' locals d stack rest after outcome}, heap.Later s s' → At locals subject whole → Within d (s', ⟨locals, m⟩) (pushed stack) (path ++ rest) after outcome →
+    Within d (s', ⟨locals, m⟩) (pushed (v :: stack)) rest after outcome
 
-theorem fetches_subject : Fetches s m subject whole [.LOCAL_GET subject] whole := fun there h =>
+theorem fetches_subject : Fetches heap s m subject whole [.LOCAL_GET subject] whole := fun _ there h =>
   straight_ends (code := [.LOCAL_GET _]) (by rw [straight_get there]; rfl) h
+
+theorem Fetches.later (fetch : Fetches heap s m subject whole path v) (later : heap.Later s s') : Fetches heap s' m subject whole path v := fun more => fetch (later.trans more)
 
 /-- A value of an enum: its case, its struct, and its parts there. -/
 theorem Stands.of_case (h : Stands heap s (.enum enum) value [v]) : ∃ (word : String) (made : Shape) (type : deftype) (address : structaddr) (parts : List Value) (vs : List val), value = .case word parts ∧ v = .ref (.REF_STRUCT_ADDR address) ∧
@@ -186,14 +250,15 @@ theorem Stands.of_case (h : Stands heap s (.enum enum) value [v]) : ∃ (word : 
     ∀ (i : Nat) type part v, made.parts[i]? = some type → parts[i]? = some part → vs[i]? = some v → Stands heap s type part [v] := by
   cases h with | case a b c d e f => exact ⟨_, _, _, _, _, _, rfl, rfl, a, rfl, b, c, d, e, f⟩
 
-theorem fetches_part {made : Shape} {vs : List val} (typed : heap.Typed m) (fetch : Fetches s m subject whole path (.ref (.REF_STRUCT_ADDR address))) (known : heap.cases.lookup word = some made)
+theorem fetches_part {made : Shape} {vs : List val} (typed : heap.Typed m) (fetch : Fetches heap s m subject whole path (.ref (.REF_STRUCT_ADDR address))) (known : heap.cases.lookup word = some made)
     (type_is : heap.types made.place = some type) (there : s.STRUCTS[address]? = some ⟨type, (.val (number (.I32 made.tag)) :: vs.map .val).toArray⟩) (few : i + 1 < 2 ^ 32) (is : vs[i]? = some v) :
-    Fetches s m subject whole (part_code path made.place i) v := by
-  intro locals d stack rest after outcome at_ h
-  obtain ⟨_, same, its, valid, _⟩ := typed _ _ known
+    Fetches heap s m subject whole (part_code path made.place i) v := by
+  intro s' locals d stack rest after outcome later at_ h
+  have there := later.2.2.2.1 _ _ there ⟨_, _, known, type_is⟩
+  obtain ⟨_, same, its, valid, _⟩ := typed _ _ (.inl known)
   cases type_is.symm.trans same
   rw [part_code, List.append_assoc] at h
-  refine get_ends there ?_ (cast_ends its valid there (fetch at_ h))
+  refine get_ends there ?_ (cast_ends its valid there (fetch later at_ h))
   rw [UInt32.toNat_ofNat', Nat.mod_eq_of_lt few]
   simp [is]
 
@@ -204,24 +269,25 @@ theorem truths (h : Within d z (pushed stack) (pushed [v] ++ rest) after outcome
   rw [pushed_cons]; exact values_within (values_cons (val_to_instr_is_val _) values_nil) h
 
 /-- What a test leaves: whether the value fits. -/
-theorem case_test_ends {s : store} {m : moduleinst} {stack : List val} (fetch : Fetches s m subject whole path (.ref (.REF_STRUCT_ADDR address))) (there : s.STRUCTS[address]? = some ⟨type, (.val (number (.I32 has)) :: more).toArray⟩)
+theorem case_test_ends {s : store} {m : moduleinst} {stack : List val} (ready : heap.ready s) (fetch : Fetches heap s m subject whole path (.ref (.REF_STRUCT_ADDR address))) (there : s.STRUCTS[address]? = some ⟨type, (.val (number (.I32 has)) :: more).toArray⟩)
     (at_ : At locals subject whole) (h : Within d (s, ⟨locals, m⟩) (pushed stack) (case_test root path asked ++ rest) after outcome) :
     Within d (s, ⟨locals, m⟩) (pushed (number (.I32 (boolToU32 (has == asked))) :: stack)) rest after outcome := by
   rw [case_test, List.append_assoc] at h
-  obtain ⟨between, inside, given, body, leaves, h⟩ := choice_ends (present_ends (fetch at_ h))
+  obtain ⟨between, inside, given, body, leaves, h⟩ := choice_ends (present_ends (fetch (.same ready) at_ h))
   simp only [ite_true] at body
-  have body := get_ends there (at_ := 0) (v := number (.I32 has)) (by simp) (fetch (stack := []) at_ (by simpa using body))
+  have body := get_ends there (at_ := 0) (v := number (.I32 has)) (by simp) (fetch (stack := []) (.same ready) at_ (by simpa using body))
   have body := straight_ends (code := [.CONST (.I32 asked), .RELOP (.inn .I32) (.int .EQ)]) (stack' := [number (.I32 (boolToU32 (has == asked)))]) (rest := []) (locals' := locals) rfl body
   obtain ⟨rfl, rfl⟩ := ends_done body
   cases leaves
   exact truths (by simpa using h)
 
 mutual
-theorem tested_ends (typed : heap.Typed m) (tagged : heap.Tagged) : ∀ (pattern : Pattern) {type path test value v} {locals : Locals} {d stack rest after outcome}, tested heap.cases root pattern type path = some test →
-    Stands heap s type value [v] → Fetches s m subject whole path v → At locals subject whole → Within d (s, ⟨locals, m⟩) (pushed stack) (test ++ rest) after outcome →
-    Within d (s, ⟨locals, m⟩) (pushed (number (.I32 (boolToU32 (pattern.held value).isSome)) :: stack)) rest after outcome
-  | .case word patterns, type, path, test, value, v, locals, d, stack, rest, after, outcome, is, stands, fetch, at_, h => by
+theorem tested_ends (serves : heap.Serves m places) (tagged : heap.Tagged) : ∀ (pattern : Pattern) {type path test value v} {locals : Locals} {d stack rest after outcome}, tested places pattern type path = some test → heap.ready s →
+    Stands heap s type value [v] → Fetches heap s m subject whole path v → At locals subject whole → Within d (s, ⟨locals, m⟩) (pushed stack) (test ++ rest) after outcome →
+    ∃ s', heap.Quiet s s' ∧ Within d (s', ⟨locals, m⟩) (pushed (number (.I32 (boolToU32 (pattern.held value).isSome)) :: stack)) rest after outcome
+  | .case word patterns, type, path, test, value, v, locals, d, stack, rest, after, outcome, is, ready, stands, fetch, at_, h => by
     unfold tested at is
+    rw [serves.cases] at is
     split at is <;> try cases is
     next asked known =>
     split at is <;> try cases is
@@ -231,29 +297,58 @@ theorem tested_ends (typed : heap.Typed m) (tagged : heap.Tagged) : ∀ (pattern
     next more parts_is =>
     rw [List.append_assoc] at h
     obtain ⟨found, made, kind, address, parts, vs, rfl, rfl, known', enum, type_is, there, parts_count, vs_count, stand⟩ := stands.of_case
-    have h := case_test_ends fetch there at_ h
+    have h := case_test_ends ready fetch there at_ h
     have same : (made.tag == asked.tag) = decide (found = word) := by
       rw [Bool.eq_iff_iff]; simp only [beq_iff_eq, decide_eq_true_eq]
       exact ⟨tagged _ _ _ _ known' known, fun e => by subst e; cases known.symm.trans known'; rfl⟩
     rw [same] at h
-    have := all_tested_ends typed tagged patterns parts_is count (values := parts) (fun yes => by
+    have := all_tested_ends serves tagged patterns parts_is count ready (values := parts) (fun yes => by
       simp only [decide_eq_true_eq] at yes; subst yes
       cases known.symm.trans known'
       refine ⟨parts_count, fun i type part one two => ?_⟩
       have inside : i < asked.parts.length := (List.getElem?_eq_some_iff.mp one).1
-      obtain ⟨_, _, _, _, few⟩ := typed _ _ known
+      obtain ⟨_, _, _, _, few⟩ := serves.typed _ _ (.inl known)
       have three : vs[i]? = some vs[i] := List.getElem?_eq_getElem (by omega)
-      exact ⟨_, stand i _ _ _ one two three, by rw [Nat.zero_add]; exact fetches_part typed fetch known type_is there (by omega) three⟩) at_ h
+      exact ⟨_, stand i _ _ _ one two three, by rw [Nat.zero_add]; exact fetches_part serves.typed fetch known type_is there (by omega) three⟩) at_ h
     rw [Pattern.held]
     by_cases yes : found = word <;> simpa [yes] using this
-  | .any, _, _, _, _, _, _, _, _, _, _, _, is, _, _, _, _ | .name _, _, _, _, _, _, _, _, _, _, _, _, is, _, _, _, _ | .number _, _, _, _, _, _, _, _, _, _, _, _, is, _, _, _, _
-  | .truth _, _, _, _, _, _, _, _, _, _, _, _, is, _, _, _, _ | .text _, _, _, _, _, _, _, _, _, _, _, _, is, _, _, _, _ => by simp [tested] at is
-theorem all_tested_ends (typed : heap.Typed m) (tagged : heap.Tagged) : ∀ (patterns : List Pattern) {types path place i more} {values : List Value} {yes : Bool} {locals : Locals} {d stack rest after outcome},
-    all_tested heap.cases root patterns types path place i = some more → patterns.length = types.length →
-    (yes = true → values.length = types.length ∧ ∀ (n : Nat) type part, types[n]? = some type → values[n]? = some part → ∃ v, Stands heap s type part [v] ∧ Fetches s m subject whole (part_code path place (i + n)) v) →
+  | .number n, type, path, test, value, v, locals, d, stack, rest, after, outcome, is, ready, stands, fetch, at_, h => by
+    cases type <;> simp only [tested] at is <;> try cases is
+    split at is <;> cases is
+    next right =>
+    rw [List.append_assoc] at h
+    cases stands with | @int word a holds =>
+    refine ⟨s, .same ready, ?_⟩
+    have h := straight_ends (stack' := number (.I32 (boolToU32 (word == UInt64.ofInt n))) :: stack) (locals' := locals) (code := [.CONST (.I64 _), .RELOP (.inn .I64) (.int .EQ)]) rfl (fetch (.same ready) at_ h)
+    have same : (word == UInt64.ofInt n) = decide (a = n) := by
+      rw [Bool.eq_iff_iff]; simpa using heap.one_word ready holds ((heap.small ready (by rw [right.1]; exact right.2)).mpr right.1)
+    rw [same] at h
+    rw [Pattern.held]; by_cases yes : a = n <;> simpa [yes] using h
+  | .truth yes, type, path, test, value, v, locals, d, stack, rest, after, outcome, is, ready, stands, fetch, at_, h => by
+    cases type <;> simp only [tested] at is <;> cases is
+    rw [List.append_assoc] at h
+    cases stands with | @truth a =>
+    refine ⟨s, .same ready, ?_⟩
+    have h := straight_ends (stack' := number (.I32 (boolToU32 (boolToU32 a == boolToU32 yes))) :: stack) (locals' := locals) (code := [.CONST (.I32 _), .RELOP (.inn .I32) (.int .EQ)]) rfl (fetch (.same ready) at_ h)
+    rw [Pattern.held]; cases a <;> cases yes <;> simpa [boolToU32] using h
+  | .text t, type, path, test, value, v, locals, d, stack, rest, after, outcome, is, ready, stands, fetch, at_, h => by
+    cases type <;> simp only [tested] at is <;> try cases is
+    split at is <;> cases is
+    next text_is equal_is =>
+    rw [List.append_assoc] at h
+    cases stands with | @text _ a holds =>
+    obtain ⟨w, there, h⟩ := text_ends serves text_is ready (fetch (.same ready) at_ h)
+    obtain ⟨s', later, h⟩ := equal_ends serves equal_is ready holds there h
+    refine ⟨s', later, ?_⟩
+    rw [Pattern.held]; by_cases yes : a = t <;> simpa [yes] using h
+  | .any, _, _, _, _, _, _, _, _, _, _, _, is, _, _, _, _, _ | .name _, _, _, _, _, _, _, _, _, _, _, _, is, _, _, _, _, _ => by simp [tested] at is
+theorem all_tested_ends (serves : heap.Serves m places) (tagged : heap.Tagged) : ∀ (patterns : List Pattern) {types path place i more} {values : List Value} {yes : Bool} {locals : Locals} {d stack rest after outcome},
+    all_tested places patterns types path place i = some more → patterns.length = types.length → heap.ready s →
+    (yes = true → values.length = types.length ∧ ∀ (n : Nat) type part, types[n]? = some type → values[n]? = some part → ∃ v, Stands heap s type part [v] ∧ Fetches heap s m subject whole (part_code path place (i + n)) v) →
     At locals subject whole → Within d (s, ⟨locals, m⟩) (pushed (number (.I32 (boolToU32 yes)) :: stack)) (more ++ rest) after outcome →
-    Within d (s, ⟨locals, m⟩) (pushed (number (.I32 (boolToU32 (yes && (Pattern.allHeld patterns values).isSome))) :: stack)) rest after outcome
-  | [], types, path, place, i, more, values, yes, locals, d, stack, rest, after, outcome, is, count, parts, at_, h => by
+    ∃ s', heap.Quiet s s' ∧ Within d (s', ⟨locals, m⟩) (pushed (number (.I32 (boolToU32 (yes && (Pattern.allHeld patterns values).isSome))) :: stack)) rest after outcome
+  | [], types, path, place, i, more, values, yes, locals, d, stack, rest, after, outcome, is, count, ready, parts, at_, h => by
+    refine ⟨s, .same ready, ?_⟩
     simp only [all_tested, Option.some.injEq] at is; subst is
     cases yes with
     | false => simpa using h
@@ -263,16 +358,16 @@ theorem all_tested_ends (typed : heap.Typed m) (tagged : heap.Tagged) : ∀ (pat
       | nil => cases values with
         | nil => simpa [Pattern.allHeld] using h
         | cons => have := (parts rfl).1; simp at this
-  | pattern :: patterns, [], _, _, _, _, _, _, _, _, _, _, _, _, _, count, _, _, _ => by simp at count
-  | pattern :: patterns, type :: types, path, place, i, more, values, yes, locals, d, stack, rest, after, outcome, is, count, parts, at_, h => by
+  | pattern :: patterns, [], _, _, _, _, _, _, _, _, _, _, _, _, _, count, _, _, _, _ => by simp at count
+  | pattern :: patterns, type :: types, path, place, i, more, values, yes, locals, d, stack, rest, after, outcome, is, count, ready, parts, at_, h => by
     unfold all_tested at is
     split at is <;> try cases is
     next others others_are =>
     /- the first part's own test, where all before it fit -/
-    obtain ⟨first, first_is, h⟩ : ∃ first : Bool, (yes = true → ∀ part more', values = part :: more' → first = (pattern.held part).isSome) ∧
-        Within d (s, ⟨locals, m⟩) (pushed (number (.I32 (boolToU32 (yes && first))) :: stack)) (others ++ rest) after outcome := by
+    obtain ⟨first, s1, first_is, later1, h⟩ : ∃ (first : Bool) (s1 : store), (yes = true → ∀ part more', values = part :: more' → first = (pattern.held part).isSome) ∧ heap.Quiet s s1 ∧
+        Within d (s1, ⟨locals, m⟩) (pushed (number (.I32 (boolToU32 (yes && first))) :: stack)) (others ++ rest) after outcome := by
       split at is
-      · next any => cases is; exact ⟨true, fun _ part _ _ => by cases pattern <;> simp_all [Pattern.fits_any, Pattern.held], by simpa using h⟩
+      · next any => cases is; exact ⟨true, s, fun _ part _ _ => by cases pattern <;> simp_all [Pattern.fits_any, Pattern.held], .same ready, by simpa using h⟩
       · split at is <;> cases is
         next test test_is =>
         obtain ⟨between, inside, given, body, leaves, h⟩ := choice_ends h
@@ -281,7 +376,7 @@ theorem all_tested_ends (typed : heap.Typed m) (tagged : heap.Tagged) : ∀ (pat
           have body : Within d (s, ⟨locals, m⟩) (pushed []) ([.CONST (.I32 0)] ++ []) between inside := by simpa [boolToU32] using body
           obtain ⟨rfl, rfl⟩ := ends_done (straight_ends (stack' := [number (.I32 0)]) (locals' := locals) rfl body)
           cases leaves
-          exact ⟨true, nofun, truths (by simpa [boolToU32] using h)⟩
+          exact ⟨true, s, nofun, .same ready, truths (by simpa [boolToU32] using h)⟩
         | true =>
           obtain ⟨size, parts⟩ := parts rfl
           cases values with
@@ -289,15 +384,19 @@ theorem all_tested_ends (typed : heap.Typed m) (tagged : heap.Tagged) : ∀ (pat
           | cons part values =>
             obtain ⟨v, stands, fetch⟩ := parts 0 type part rfl rfl
             have body : Within d (s, ⟨locals, m⟩) (pushed []) (test ++ []) between inside := by simpa [boolToU32] using body
-            obtain ⟨rfl, rfl⟩ := ends_done (tested_ends typed tagged pattern test_is stands fetch at_ body)
+            obtain ⟨s1, later1, body⟩ := tested_ends serves tagged pattern test_is ready stands fetch at_ body
+            obtain ⟨rfl, rfl⟩ := ends_done body
             cases leaves
-            exact ⟨_, fun _ _ _ e => by cases e; rfl, truths (by simpa using h)⟩
-    have := all_tested_ends typed tagged patterns (values := values.drop 1) others_are (by simpa using count) (fun both => by
+            exact ⟨_, s1, fun _ _ _ e => by cases e; rfl, later1, truths (by simpa using h)⟩
+    obtain ⟨s2, later2, this⟩ := all_tested_ends serves tagged patterns (values := values.drop 1) others_are (by simpa using count) later1.later.1 (fun both => by
       simp only [Bool.and_eq_true] at both
       obtain ⟨size, parts⟩ := parts both.1
       refine ⟨by simp [size], fun n type' part one two => ?_⟩
       have := parts (n + 1) type' part (by simpa using one) (by simpa [Nat.add_comm] using two)
-      rwa [show i + (n + 1) = i + 1 + n by omega] at this) at_ h
+      rw [show i + (n + 1) = i + 1 + n by omega] at this
+      obtain ⟨v, stands, fetch⟩ := this
+      exact ⟨v, stands.later later1.later, fetch.later later1.later⟩) at_ h
+    refine ⟨s2, later1.trans later2, ?_⟩
     cases yes with
     | false => simpa using this
     | true => cases values with
@@ -321,9 +420,9 @@ theorem holds_nothing {pattern : Pattern} (no_name : ∀ key, pattern ≠ .name 
   split at h <;> simp_all
 
 mutual
-theorem opened_ends (typed : heap.Typed m) : ∀ (pattern : Pattern) {type path slots code slots' code' value held v} {state : State} {locals : Locals} {d stack rest after outcome},
+theorem opened_ends (ready : heap.ready s) (typed : heap.Typed m) : ∀ (pattern : Pattern) {type path slots code slots' code' value held v} {state : State} {locals : Locals} {d stack rest after outcome},
     opened heap.cases size subject pattern type path slots code = some (slots', code') → pattern.held value = some held →
-    Stands heap s type value [v] → Fetches s m subject whole path v → At locals subject whole → Good heap size slots state s locals →
+    Stands heap s type value [v] → Fetches heap s m subject whole path v → At locals subject whole → Good heap size slots state s locals →
     Within d (s, ⟨locals, m⟩) (pushed stack) (code ++ rest) after outcome → Opened heap size s m subject whole slots' (state.hold held) d stack (code' ++ rest) after outcome
   | .case word patterns, type, path, slots, code, slots', code', value, held, v, state, locals, d, stack, rest, after, outcome, is, holds, stands, fetch, at_, good, h => by
     unfold opened at is
@@ -338,9 +437,9 @@ theorem opened_ends (typed : heap.Typed m) : ∀ (pattern : Pattern) {type path 
     next same =>
     subst same
     cases known.symm.trans known'
-    refine all_opened_ends typed patterns is holds parts_count (fun i type part one two => ?_) at_ good h
+    refine all_opened_ends ready typed patterns is holds parts_count (fun i type part one two => ?_) at_ good h
     have inside : i < asked.parts.length := (List.getElem?_eq_some_iff.mp one).1
-    obtain ⟨_, _, _, _, few⟩ := typed _ _ known
+    obtain ⟨_, _, _, _, few⟩ := typed _ _ (.inl known)
     have three : vs[i]? = some vs[i] := List.getElem?_eq_getElem (by omega)
     exact ⟨_, stand i _ _ _ one two three, by rw [Nat.zero_add]; exact fetches_part typed fetch known type_is there (by omega) three⟩
   | .name key, type, path, slots, code, slots', code', value, held, v, state, locals, d, stack, rest, after, outcome, is, holds, stands, fetch, at_, good, h => by
@@ -352,7 +451,7 @@ theorem opened_ends (typed : heap.Typed m) : ∀ (pattern : Pattern) {type path 
     obtain ⟨_, other, free, inside, _⟩ := right
     simp only [Pattern.held, Option.some.injEq] at holds; subst holds
     rw [after_code_is read, List.append_assoc] at h
-    have h := straight_ends (code := [.LOCAL_TEE place, .DROP]) (locals' := locals.set! place.toNat (some v)) (stack' := stack) (by simp [straight, good.size_is, inside]) (fetch at_ h)
+    have h := straight_ends (code := [.LOCAL_TEE place, .DROP]) (locals' := locals.set! place.toNat (some v)) (stack' := stack) (by simp [straight, good.size_is, inside]) (fetch (.same ready) at_ h)
     exact ⟨_, at_other (Ne.symm other) at_, good.write free inside stands, h⟩
   | .any, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, is, holds, _, _, at_, good, h
   | .number _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, is, holds, _, _, at_, good, h
@@ -361,9 +460,9 @@ theorem opened_ends (typed : heap.Typed m) : ∀ (pattern : Pattern) {type path 
     cases is
     rw [holds_nothing (by simp) (by simp) holds]
     exact ⟨_, at_, good, h⟩
-theorem all_opened_ends (typed : heap.Typed m) : ∀ (patterns : List Pattern) {types path place i slots code slots' code' held} {values : List Value} {state : State} {locals : Locals} {d stack rest after outcome},
+theorem all_opened_ends (ready : heap.ready s) (typed : heap.Typed m) : ∀ (patterns : List Pattern) {types path place i slots code slots' code' held} {values : List Value} {state : State} {locals : Locals} {d stack rest after outcome},
     all_opened heap.cases size subject patterns types path place i slots code = some (slots', code') → Pattern.allHeld patterns values = some held → values.length = types.length →
-    (∀ (n : Nat) type part, types[n]? = some type → values[n]? = some part → ∃ v, Stands heap s type part [v] ∧ Fetches s m subject whole (part_code path place (i + n)) v) →
+    (∀ (n : Nat) type part, types[n]? = some type → values[n]? = some part → ∃ v, Stands heap s type part [v] ∧ Fetches heap s m subject whole (part_code path place (i + n)) v) →
     At locals subject whole → Good heap size slots state s locals →
     Within d (s, ⟨locals, m⟩) (pushed stack) (code ++ rest) after outcome → Opened heap size s m subject whole slots' (state.hold held) d stack (code' ++ rest) after outcome
   | [], types, path, place, i, slots, code, slots', code', held, values, state, locals, d, stack, rest, after, outcome, is, holds, count, parts, at_, good, h => by
@@ -386,9 +485,9 @@ theorem all_opened_ends (typed : heap.Typed m) : ∀ (patterns : List Pattern) {
     split at is <;> try cases is
     next slots1 code1 one =>
     obtain ⟨v, stands, fetch⟩ := parts 0 type part rfl rfl
-    obtain ⟨locals1, at1, good1, h⟩ := opened_ends typed pattern one first_is stands fetch at_ good h
+    obtain ⟨locals1, at1, good1, h⟩ := opened_ends ready typed pattern one first_is stands fetch at_ good h
     rw [held_all]
-    refine all_opened_ends typed patterns is more_is (by simpa using count) (fun n type' part one two => ?_) at1 good1 h
+    refine all_opened_ends ready typed patterns is more_is (by simpa using count) (fun n type' part one two => ?_) at1 good1 h
     have := parts (n + 1) type' part (by simpa using one) (by simpa using two)
     rwa [show i + (n + 1) = i + 1 + n by omega] at this
 end
@@ -449,7 +548,7 @@ theorem all_any_hold : ∀ {patterns : List Pattern} {values : List Value}, patt
     obtain ⟨more, more_is⟩ := Option.isSome_iff_exists.mp (all_any_hold (values := values) any.2 (by simpa using size))
     simp [Pattern.allHeld, one_is, more_is]
 /-- A value of a case the pattern takes whole fits it. -/
-theorem taken_holds {pattern : Pattern} (stands : Stands heap s type (.case word parts) vs) (h : word ∈ takes_all heap.cases pattern) : (pattern.held (.case word parts)).isSome := by
+theorem taken_holds {pattern : Pattern} (stands : Stands heap s type (.case word parts) [v]) (h : word ∈ takes_all heap.cases pattern) : (pattern.held (.case word parts)).isSome := by
   unfold takes_all at h
   split at h <;> try simp at h
   split at h <;> try simp at h

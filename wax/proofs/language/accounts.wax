@@ -1,0 +1,22 @@
+# Functions that change an account, as the module check reads them
+class Account { owner: text; balance: int; open: bool }
+
+deposit(account: Account, amount: int): int := {
+	account.balance = account.balance + amount
+	account.balance
+}
+opened(owner: text): Account := Account(owner, 0, yes)
+richer(one: Account, two: Account): Account := if one.balance ≥ two.balance then one else two
+total(one: Account, two: Account): int := one.balance + two.balance
+moved(from: Account, to: Account, amount: int): int := {
+	if not from.open { return 0 }
+	from.balance = from.balance - amount
+	deposit(to, amount)
+}
+
+first := opened("Ada")
+second := opened("Bob")
+deposit(first, 10)
+moved(first, second, 4)
+print(total(first, second))
+print(richer(first, second).balance)

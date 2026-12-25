@@ -216,7 +216,7 @@ theorem row_traps {m : moduleinst} {locals : Locals} {stack : List val} (row : R
 theorem row_runs {m : moduleinst} {locals : Locals} {stack : List val} (row : Row) (slow_right : heap.Slow m row slow) (asked : row.asked a b) (ready : heap.ready s) (one : heap.holds s u a) (two : heap.holds s v b)
     (size : l.toNat < locals.size ∧ r.toNat < locals.size ∧ o.toNat < locals.size) (apart : l ≠ r ∧ l ≠ o ∧ r ≠ o)
     (h : Within d (s, ⟨locals, m⟩) (pushed (int64 v :: int64 u :: stack)) (row_code row l r o slow ++ rest) after outcome) :
-    ∃ s' value fast, heap.Later s s' ∧ row.right heap a b s' value ∧
+    ∃ s' value fast, heap.Quiet s s' ∧ row.right heap a b s' value ∧
       Within d (s', ⟨((locals.set! r.toNat (some (int64 v))).set! l.toNat (some (int64 u))).set! o.toNat (some fast), m⟩) (pushed (value :: stack)) rest after outcome := by
   obtain ⟨fast, test, good, code⟩ := row_exact (stack := stack) row asked ready one two size apart
   rw [row_code, List.append_assoc] at h

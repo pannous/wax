@@ -104,9 +104,13 @@ case_lean(records: Records, record: Record, case: Node) as text := {
 	name = place_key(case_name(case))
 	"⟨${quoted(name)}, ${quoted(record_name(record))}, ${records.cases[name].tag}, ${bracketed(case_fields(case).map(field => quoted(type_text(field_declared(field, record)))))}⟩"
 }
-cases_lean(statements: list<Node>) as text := {
-	records = added_records(Records(), statements)
+cases_lean(records: Records) as text := {
 	bracketed(records.items.flat_map(record => cases_of(record).map(case => case_lean(records, record, case))))
+}
+# A class as its `.record` forms name it: its fields, its instances' tag and the fields' types.
+class_lean(record: Record) as text := {
+	fields = fields_of(record)
+	"⟨${quoted(type_text(record_term(record)))}, ${bracketed(fields.map(field => quoted(text(declared_name(field)))))}, ${class_tag(record)}, ${bracketed(fields.map(field => quoted(type_text(field_declared(field, record)))))}⟩"
 }
 
 wax_folder = args#1
@@ -118,6 +122,7 @@ modules = declared_modules(language, file)
 typed = typed_modules(language, modules, warm.types, file, only: yes)
 exports = statements_in(typed).filter(statement => statement is Define and file_of(defined_name(statement)) == file).map(statement => export_key(defined_name(statement)))
 emitted_forms = statements_in(reached_only(erased_program(typed), exports))
+records = added_records(Records(), emitted_forms)
 print "namespace Language.Forms\ndef exported : Program := ⟨["
 print emitted_forms.filter(statement => statement is Define).map(function_lean).join(",\n")
-print "], ${listed(emitted_forms.filter(statement => not statement is Define and not statement is Record))}⟩\ndef exported_cases : List Case := ${cases_lean(emitted_forms)}\nend Language.Forms"
+print "], ${listed(emitted_forms.filter(statement => not statement is Define and not statement is Record))}⟩\ndef exported_cases : List Case := ${cases_lean(records)}\ndef exported_classes : List Class := ${bracketed(records.items.filter(record => cases_of(record) is empty).map(class_lean))}\nend Language.Forms"

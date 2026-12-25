@@ -26,12 +26,17 @@ variable {functions : Array funcinst} {heap : Heap functions}
 inductive Stands (heap : Heap functions) (s : store) : Ty → Value → List val → Prop where
   | int : heap.holds s word n → Stands heap s .int (.int n) [int64 word]
   | truth : Stands heap s .truth (.truth yes) [number (.I32 (boolToU32 yes))]
-  | nothing : Stands heap s .nothing .nothing []
+  /-- a value nothing asks for: a statement's -/
+  | nothing : Stands heap s .nothing value []
   | text : heap.text s v t → Stands heap s .text (.text t) [v]
   | case {made : Shape} {vs : List val} {parts : List Value} : heap.cases.lookup word = some made → heap.types made.place = some type →
       s.STRUCTS[address]? = some ⟨type, (.val (number (.I32 made.tag)) :: vs.map .val).toArray⟩ → parts.length = made.parts.length → vs.length = made.parts.length →
       (∀ (i : Nat) type part v, made.parts[i]? = some type → parts[i]? = some part → vs[i]? = some v → Stands heap s type part [v]) →
       Stands heap s (.enum made.enum) (.case word parts) [.ref (.REF_STRUCT_ADDR address)]
+
+  /-- An instance is held by its place, the same place among the objects of the store and of the forms. -/
+  | record {made : Class} : heap.classes.lookup word = some made → heap.types made.place = some type → (heap.objects s)[place]? = some address →
+      kind s address = some (type, some (.val (number (.I32 made.tag)))) → Stands heap s (.record word) (.object place) [.ref (.REF_STRUCT_ADDR address)]
 
 /-- Several values, the last on top. -/
 inductive StandAll (heap : Heap functions) (s : store) : List Ty → List Value → List val → Prop where
@@ -42,7 +47,8 @@ theorem Stands.later (h : Stands heap s type value vs) (later : heap.Later s s')
   induction h with
   | int holds => exact .int (later.2.1 _ _ holds)
   | text is => exact .text (later.2.2.1 _ _ is)
-  | case known typed there parts size _ ih => exact .case known typed (later.2.2.2 _ _ there ⟨_, _, known, typed⟩) parts size ih
+  | case known typed there parts size _ ih => exact .case known typed (later.2.2.2.1 _ _ there ⟨_, _, known, typed⟩) parts size ih
+  | record known typed there kind => have after := later.2.2.2.2 _ _ there; exact .record known typed after.1 (after.2.trans kind)
   | truth => exact .truth
   | nothing => exact .nothing
 theorem StandAll.one (h : StandAll heap s [type] [value] vs) : Stands heap s type value vs := by
@@ -66,13 +72,39 @@ theorem lookup_filtered {name key : String} {value : Value} {variables : List (S
       · rw [List.lookup_cons, apart]; exact ih h
       · exact ih h
 
-/-- Each known name's value stands in its local. -/
+/-- An object as a struct: a tag, and each field's value at its place. -/
+inductive Shaped (heap : Heap functions) (s : store) : Language.Forms.Object → structaddr → Prop where
+  | record {made : Class} {vs : List val} {fields : List (String × Value)} : heap.classes.lookup word = some made → heap.types made.place = some type →
+      s.STRUCTS[address]? = some ⟨type, (.val (number (.I32 made.tag)) :: vs.map .val).toArray⟩ → vs.length = made.parts.length →
+      (∀ (i : Nat) name type, made.fields[i]? = some name → made.parts[i]? = some type → ∃ value v, fields.lookup name = some value ∧ vs[i]? = some v ∧ Stands heap s type value [v]) →
+      Shaped heap s (.record word fields) address
+
+/-- The forms' objects are the store's, one by one. -/
+structure Held (heap : Heap functions) (objects : List Language.Forms.Object) (s : store) : Prop where
+  size : (heap.objects s).length = objects.length
+  shaped : ∀ (place : Nat) object address, objects[place]? = some object → (heap.objects s)[place]? = some address → Shaped heap s object address
+
+theorem Shaped.later {object : Language.Forms.Object} (h : Shaped heap s object address) (later : heap.Later s s') (kept : s'.STRUCTS[address]? = s.STRUCTS[address]?) : Shaped heap s' object address := by
+  cases h with
+  | record known typed there size holds =>
+    exact .record known typed (kept.trans there) size fun i name type one two => let ⟨value, v, a, b, c⟩ := holds i name type one two; ⟨value, v, a, b, c.later later⟩
+theorem Held.quiet {objects : List Language.Forms.Object} (h : Held heap objects s) (quiet : heap.Quiet s s') : Held heap objects s' where
+  size := by rw [quiet.objects]; exact h.size
+  shaped place object address one two := by
+    rw [quiet.objects] at two
+    exact (h.shaped place object address one two).later quiet.later (quiet.kept _ (List.mem_of_getElem? two))
+
+/-- Each known name's value stands in its local, and each object in the store. -/
 structure Good (heap : Heap functions) (size : Nat) (slots : Slots) (state : State) (s : store) (locals : Locals) : Prop where
   size_is : locals.size = size
+  objects : Held heap state.objects s
   holds : ∀ key place type, slots.lookup key = some (place, type) → ∃ value v, state.locals.lookup key = some value ∧ At locals place v ∧ Stands heap s type value [v]
 
-theorem Good.later {state : State} (h : Good heap size slots state s locals) (later : heap.Later s s') : Good heap size slots state s' locals :=
-  ⟨h.size_is, fun key place type known => let ⟨value, v, a, b, c⟩ := h.holds key place type known; ⟨value, v, a, b, c.later later⟩⟩
+theorem Good.holds_later {state : State} (h : Good heap size slots state s locals) (later : heap.Later s s') :
+    ∀ key place type, slots.lookup key = some (place, type) → ∃ value v, state.locals.lookup key = some value ∧ At locals place v ∧ Stands heap s' type value [v] :=
+  fun key place type known => let ⟨value, v, a, b, c⟩ := h.holds key place type known; ⟨value, v, a, b, c.later later⟩
+theorem Good.quiet {state : State} (h : Good heap size slots state s locals) (quiet : heap.Quiet s s') : Good heap size slots state s' locals :=
+  ⟨h.size_is, h.objects.quiet quiet, h.holds_later quiet.later⟩
 
 theorem lookup_mem {slots : List (String × α)} (h : slots.lookup key = some entry) : (key, entry) ∈ slots := by
   induction slots with
@@ -85,12 +117,12 @@ theorem lookup_mem {slots : List (String × α)} (h : slots.lookup key = some en
     · exact List.mem_cons_of_mem _ (ih h)
 
 theorem Good.scratch {state : State} (h : Good heap size slots state s locals) (unused : slots.unused place) : Good heap size slots state s (locals.set! place.toNat v) :=
-  ⟨by rw [size_set]; exact h.size_is, fun key at_place type known =>
+  ⟨by rw [size_set]; exact h.size_is, h.objects, fun key at_place type known =>
     let ⟨value, v, a, b, c⟩ := h.holds key at_place type known
     ⟨value, v, a, at_other (unused _ (lookup_mem known)) b, c⟩⟩
 
 theorem Good.fewer {state : State} (h : Good heap size after state s locals) (grows : ∀ {key entry}, slots.lookup key = some entry → after.lookup key = some entry) : Good heap size slots state s locals :=
-  ⟨h.size_is, fun key place type known => h.holds key place type (grows known)⟩
+  ⟨h.size_is, h.objects, fun key place type known => h.holds key place type (grows known)⟩
 theorem Good.scratches {state : State} (h : Good heap size slots state s locals) (l_unused : slots.unused l) (r_unused : slots.unused r) (o_unused : slots.unused o) :
     Good heap size slots state s (((locals.set! r.toNat a).set! l.toNat b).set! o.toNat c) := ((h.scratch r_unused).scratch l_unused).scratch o_unused
 
@@ -100,7 +132,7 @@ theorem Good.write {state : State} (h : Good heap size slots state s locals) (fr
   have write : state.write key value = { state with locals := Language.Forms.replaced key value state.locals } := by
     simp [State.write]
   rw [write]
-  refine ⟨by rw [size_set]; exact h.size_is, fun name at_place at_type known => ?_⟩
+  refine ⟨by rw [size_set]; exact h.size_is, h.objects, fun name at_place at_type known => ?_⟩
   rw [List.lookup_cons] at known
   split at known
   · next is =>

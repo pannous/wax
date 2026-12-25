@@ -1,0 +1,32 @@
+# Functions that take cases apart and build new ones, as the module check reads them
+enum Expression {
+	Nothing
+	Whole(value: int)
+	Negated(of: Expression)
+	Sum(left: Expression, right: Expression)
+	Named(name: text)
+}
+
+value(expression: Expression) as int := match expression {
+	Whole(value) => value
+	Negated(of) => 0 - value(of)
+	Sum(left, right) => value(left) + value(right)
+	_ => 0
+}
+negated(expression: Expression) as Expression := match expression {
+	Nothing => Nothing
+	Whole(value) => Whole(0 - value)
+	Negated(of) => of
+	Sum(left, right) => Sum(negated(left), negated(right))
+	Named(name) => Negated(Named(name))
+}
+simplified(expression: Expression) as Expression := match expression {
+	Sum(Nothing, right) => simplified(right)
+	Sum(left, Whole(0)) => simplified(left)
+	Sum(left, right) => Sum(simplified(left), simplified(right))
+	Negated(of) => negated(simplified(of))
+	_ => expression
+}
+
+example = Sum(Negated(Whole(4)), Sum(Nothing, Named("x")))
+print(value(simplified(example)))

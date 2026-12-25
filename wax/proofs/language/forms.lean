@@ -60,6 +60,12 @@ structure Case where
   enum : String
   tag : Nat
   parts : List String
+/-- A class: its word, its fields' names, its instances' tag and the fields' types. -/
+structure Class where
+  word : String
+  fields : List String
+  tag : Nat
+  parts : List String
 structure Program where
   functions : List Function
   statements : List Form
@@ -485,23 +491,24 @@ theorem run_from (program : Program) (depth more : Nat) (state : State) (form : 
   | zero => rfl
   | succ more ih => rw [← Nat.add_assoc, run_deeper, ih]; rw [ih]; exact h
 
-/-- What a function called with these values does: at some depth its call ends so. -/
-def Runs (program : Program) (function : String) (values : List Value) (outcome : Outcome) : Prop :=
-  outcome ≠ .deeper ∧ ∃ depth body, program.function function = some body ∧ body.parameters.length = values.length ∧
-    called (run program depth { locals := body.parameters.zip values } body.body).2 = outcome
+/-- What a function called with these values in this state does: at some depth its call ends so, leaving that state. -/
+def Runs (program : Program) (before : State) (function : String) (values : List Value) (after : State) (outcome : Outcome) : Prop :=
+  outcome ≠ .deeper ∧ ∃ depth body last ending, program.function function = some body ∧ body.parameters.length = values.length ∧
+    run program depth { before with locals := body.parameters.zip values } body.body = (last, ending) ∧ called ending = outcome ∧ after = { last with locals := before.locals }
 
 theorem called_deeper {outcome : Outcome} (h : called outcome ≠ .deeper) : outcome ≠ .deeper := by
   intro e; subst e; exact h rfl
 
 /-- A call ends in one way only. -/
-theorem runs_once {program : Program} {function : String} {values : List Value} {one other : Outcome}
-    (h : Runs program function values one) (g : Runs program function values other) : one = other := by
-  obtain ⟨ended, depth, body, known, _, gives⟩ := h
-  obtain ⟨ended', depth', body', known', _, gives'⟩ := g
+theorem runs_once {program : Program} {function : String} {values : List Value} {before after after' : State} {one other : Outcome}
+    (h : Runs program before function values after one) (g : Runs program before function values after' other) : after = after' ∧ one = other := by
+  obtain ⟨ended, depth, body, _, _, known, _, gives, rfl, rfl⟩ := h
+  obtain ⟨ended', depth', body', _, _, known', _, gives', rfl, rfl⟩ := g
   cases known.symm.trans known'
-  have d := run_from program depth depth' _ _ (called_deeper (gives ▸ ended))
-  have d' := run_from program depth' depth _ _ (called_deeper (gives' ▸ ended'))
-  rw [← gives, ← gives', ← d, ← d', Nat.add_comm]
+  have d := run_from program depth depth' _ _ (by rw [gives]; exact called_deeper ended)
+  have d' := run_from program depth' depth _ _ (by rw [gives']; exact called_deeper ended')
+  rw [Nat.add_comm, d', gives, gives'] at d
+  cases d; exact ⟨rfl, rfl⟩
 
 /-! ### Runs without their depth: what a form ends in, form by form -/
 
@@ -574,6 +581,9 @@ theorem Ends.record {word : String} {fields : List String} {forms : List Form} {
 theorem Ends.get {field : String} {value part : Value} (h : Ends program state form after (.value value)) (there : after.part field value = some part) :
     Ends program state (.get form field) after (.value part) := by
   obtain ⟨_, d, h⟩ := h; exact ⟨by simp, d + 1, by simp only [run, h, there]⟩
+theorem Ends.put {field : String} {values : List Value} (h : Give program state [subject, form] after values) (changed : after.changed field values = (last', outcome)) (ended : outcome ≠ .deeper) :
+    Ends program state (.put subject field form) last' outcome := by
+  obtain ⟨d, h⟩ := h; exact ⟨ended, d + 1, by simp only [run, h, changed]⟩
 theorem Ends.fits {patterns : List Pattern} {results : List Form} {value : Value} {held : List (String × Value)} {result : Form} (h : Ends program state form after (.value value))
     (first : chosen patterns results value = some (held, result)) (then_ : Ends program (after.hold held) result last' outcome) :
     Ends program state (.fits form patterns results) last' outcome := by
@@ -607,13 +617,13 @@ theorem Ends.call {key : String} {forms : List Form} {values : List Value} {body
   rw [Nat.add_comm b a] at this
   simp only [run, give_from given b, known, fits, ite_true, this]
 
-/-- What a call of a function does, from what its body does on the arguments alone. -/
-theorem runs_of_ends {key : String} {values : List Value} {body : Function} (known : program.function key = some body)
+/-- What a call of a function does, from what its body does. -/
+theorem runs_of_ends {key : String} {values : List Value} {before after : State} {body : Function} (known : program.function key = some body)
     (fits : body.parameters.length = values.length)
-    (h : Ends program { locals := body.parameters.zip values } body.body after outcome) (ended : called outcome ≠ .deeper) :
-    Runs program key values (called outcome) := by
+    (h : Ends program { before with locals := body.parameters.zip values } body.body after outcome) (ended : called outcome ≠ .deeper) :
+    Runs program before key values { after with locals := before.locals } (called outcome) := by
   obtain ⟨_, d, h⟩ := h
-  exact ⟨ended, d, body, known, fits, by rw [h]⟩
+  exact ⟨ended, d, body, _, _, known, fits, h, rfl, rfl⟩
 
 /-! ### Runs that leave: forms run in turn until one ends without a value -/
 
@@ -685,6 +695,9 @@ theorem Stops.inside {forms : List Form} (outer : Form) (step : ∀ depth, runAl
   let ⟨ended, d, run⟩ := h
   Ends.stops ⟨ended, d + 1, step d run⟩ fun _ same => Stops.no_value (same ▸ h)
 theorem Stops.block {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.block forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
+theorem Stops.case {word : String} {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.case word forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
+theorem Stops.record {word : String} {fields : List String} {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.record word fields forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
+theorem Stops.put {field : String} (h : Stops program state [subject, form] after outcome) : Stops program state [.put subject field form] after outcome := h.inside _ fun _ h => by simp only [run, h]
 theorem Stops.prim {name : String} {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.prim name forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
 theorem Stops.call {key : String} {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.call key forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
 
@@ -695,6 +708,7 @@ theorem Stops.under (outer : Form) (step : ∀ depth, (∀ value, outcome ≠ .v
   have none := fun value same => Stops.no_value (value := value) (same ▸ h)
   Ends.stops ⟨ended, d + 1, step d none run⟩ none
 macro "first_ends" : tactic => `(tactic| (intro depth none h; unfold run; simp only [h]; split <;> simp_all))
+theorem Stops.get {field : String} (h : Stops program state [form] after outcome) : Stops program state [.get form field] after outcome := h.under _ (by first_ends)
 theorem Stops.set {key : String} (h : Stops program state [form] after outcome) : Stops program state [.set key form] after outcome := h.under _ (by first_ends)
 theorem Stops.give (h : Stops program state [form] after outcome) : Stops program state [.give form] after outcome := h.under _ (by first_ends)
 theorem Stops.choose {yes no : Form} (h : Stops program state [form] after outcome) : Stops program state [.choose form yes no] after outcome := h.under _ (by first_ends)
