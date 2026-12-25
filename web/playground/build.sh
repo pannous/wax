@@ -41,6 +41,8 @@ SITE_FILES=(index.html playground.css playground.js deploy.js assistant.js compl
 	task-workers.js js-members.js coi-serviceworker.js host.js "host-*.js" values.js wasi.js driver.js components.js foreign_python.py python_capi.py
 	imports.js std.js examples.js codemirror-wax-mode.js codemirror lib samples.js keywords.js
 	keywords.txt assistant.json version.js candle.svg apple-touch-icon.png)
+# the workers the deployed site serves as one file each, with the scripts they import (inline_worker_scripts)
+INLINED_WORKERS=(worker.js task-worker.js)
 DOMAIN=wax.pannous.com
 # the digits of a file's content hash its deployed URL carries (stamp_assets)
 STAMP_DIGITS=10
@@ -261,8 +263,23 @@ collect_site() {
 	echo "$DOMAIN" > "$site/CNAME"
 	# the files the site serves, so the compiler asks only for those (host-files.js): no 404 in the console
 	write_site_served_files "$site"
+	inline_worker_scripts "$site"
 	stamp_assets "$site"
 	echo "collected $site"
+}
+
+# the site's workers hold the scripts they import: importScripts asks for one file after the other, a round trip each,
+# which was most of the wait for the first answer
+inline_worker_scripts() {
+	(cd "$1" && python3 -c 'import re, sys
+text = lambda file: open(file, encoding="utf-8").read()
+parts = re.search(r"^const HOST_PART_FILES = \[(.*)\]", text("host.js"), re.M)[1]
+def imported(line):
+	files = re.findall(r"\"([\w-]+\.js)\"", line[0].replace("HOST_PART_FILES", parts))
+	return "\n".join(f"// {file}\n{text(file)}" for file in files)
+for worker in sys.argv[1:]:
+	whole = re.sub(r"^importScripts\(.*\);$", imported, text(worker), flags=re.M)
+	open(worker, "w", encoding="utf-8").write(whole)' "${INLINED_WORKERS[@]}")
 }
 
 # each script and style sheet the site's index.html links, its URL stamped with its content hash, `playground.js?v=3f…`
