@@ -1292,10 +1292,9 @@ OBLIGATION_BUDGET := 100000
    level or in a function of none, holds no variable: the kernel computes it, and it is no obligation where it is yes,
    a refusal naming the argument where it is no */
 obligations_entered(by_key: map<text, TypedFunction>, s: TypingState) := {
-	# each is judged once: one `effects of` entered while typing went on (value given) is not judged again
-	for obligation in obligations.filter(obligation => not obligation.settled and obligation.value == ø and obligation_entered(obligation, by_key, s)) { obligation.settled = yes }
-	# an obligation settled is no check, so the effects joined while it was open are joined again
-	s.joined = ø
+	/* each is judged once: one `effects of` entered while typing went on (value given) is not judged again; one settled is
+	   no check, so the effects joined while it was open are joined again */
+	for obligation in obligations.filter(obligation => not obligation.settled and obligation.value == ø and obligation_entered(obligation, by_key, s)) { obligation.settled = yes; s.joined = ø }
 }
 # A closed obligation is settled if the kernel computes it to yes; one open in the parameters where the term maker meets it.
 obligation_entered(obligation: Obligation, by_key: map<text, TypedFunction>, s: TypingState, at: Entering? = ø) as bool := {

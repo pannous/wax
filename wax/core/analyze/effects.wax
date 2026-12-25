@@ -94,6 +94,8 @@ class Joining {
 	typed: int = 0
 	own: map<text, Own> = {}
 	found: map<text, list<Effect>> = {}
+	# the functions of a round the kernel held no definition of when asked, one still entering it among them
+	opaque: list<text> = []
 	# Each entry says whether a function or its callee sets a captured variable or a global (prove/loops.wax).
 	sets: map<text, bool> = {}
 	# Each global is mapped to the functions that read or write it.
@@ -103,8 +105,8 @@ class Joining {
 /* Each typed function's effects are checked against its claim, written on its Define, and counted (TYPES.effects);
    the program's statements are read as one more body, for the lists they share */
 effects_written(s: TypingState, statements: list) := {
-	# joined anew: one joined while a function entered the kernel read it as not yet defined
-	s.joined = ø
+	# joined anew where a function the joining read as not yet defined is defined by now, or a proof may have ended a loop
+	if TYPES.proving or s.joined != ø and (s.joined!).opaque.any(is_definition) { s.joined = ø }
 	joining = effects_joined(s)
 	s.final = joining
 	claims_checked(s, joining)
@@ -231,11 +233,10 @@ may_not_end(group: list<text>, x: Joining) as bool := is_round(group, x) and not
    resting on no function it only assumes that calls back into the group: through that one the recursion runs unmeasured */
 kernel_defined(typed: TypedFunction, group: list<text>, x: Joining) as bool := {
 	instance_entered(typed, x.by_key, x.s)
-	match (declaration(TYPES.environment, instance_key(typed)) ?? return no).kind {
-		Defined(value) => not axioms_named(TYPES.environment, instance_key(typed)).any(axiom => x.by_key.has(axiom) and reaches(axiom, x, {}, key => group.contains(key)))
-		_ => no
-	}
+	if not is_definition(instance_key(typed)) { x.opaque.add(instance_key(typed)); return no }
+	not axioms_named(TYPES.environment, instance_key(typed)).any(axiom => x.by_key.has(axiom) and reaches(axiom, x, {}, key => group.contains(key)))
 }
+is_definition(name: text) as bool := (declaration(TYPES.environment, name) ?? return no).kind is Defined
 # `effects of` includes State when a typed function writes into a value it is given.
 shown_of(key: text, x: Joining) as list<Effect> := found_of(key, x) + (if own_of(key, x).written is empty and own_of(key, x).captured is empty then [] else [Effect.State])
 # A typed function's effects are available after every function it calls has been joined.
