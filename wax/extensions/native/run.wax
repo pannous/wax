@@ -6,7 +6,6 @@ use types.host
 use extensions.native.host_words
 use extensions.native.linking
 use extensions.native.compiler
-use extensions.native.raised
 use extensions.wasm.sections
 use prove.verdicts
 
@@ -16,6 +15,12 @@ finisher_count: int = 0
 FINISHERS := 16
 # The run keeps the program's module in a temporary file until it ends.
 module_file: text = ""
+# a call on the stack: its function's index and name in its module, and the place in that function's code
+class RaisedCall { index: int; name: text; at: int }
+# the calls the last uncaught raise was in, the innermost first (raised.wax finds its line by them)
+raised_calls: list<RaisedCall> = []
+# how many values a function's index has in the C API, an i32 read as an int
+INDEX_RANGE := 4294967296
 # the host's records the C API fills, by their sizes in bytes: a byte vector (size, data), an instance, an extern
 VECTOR_BYTES := 16
 INSTANCE_BYTES := 16
@@ -292,6 +297,26 @@ instance_ran(linker: int, context: int, module: int, importer: text, main: bool)
 	if not names.any(name => export_found(context, instance, name, item)) { return instance }
 	error = wasmtime_func_call(context, item + EXTERN_VALUE_OFFSET, 0, 0, 0, 0, trap_at)
 	if raise_said(context, instance, trap_at) or failed(error, trap_at) then 0 else instance
+}
+/* Whether the call that ended with the trap raised: the raise's text is written by the program, which ends with its
+   status, and the calls it was in are kept. */
+raise_said(context: int, instance: int, trap_at: int) as bool := {
+	global raised_calls
+	raised = host_block(EXTERN_BYTES)
+	if wasmtime_context_take_exception(context, raised) % BOOL_BYTE == 0 { return no }
+	frames = host_block(VECTOR_BYTES)
+	wasm_trap_trace(long_at(trap_at), frames)
+	raised_calls = (0 to long_at(frames) - 1).list().map(i => raised_call(vector_item(frames, i)))
+	said = host_block(VALUE_BYTES)
+	checked(wasmtime_exnref_field(context, raised, 0, said))
+	ending = host_block(EXTERN_BYTES)
+	if not export_found(context, instance, UNCAUGHT_NAME, ending) { return no }
+	set_long_at(trap_at, 0)
+	failed(wasmtime_func_call(context, ending + EXTERN_VALUE_OFFSET, said, 1, 0, 0, trap_at), trap_at)
+}
+raised_call(frame: int) as RaisedCall := {
+	name = wasmtime_frame_func_name(frame)
+	RaisedCall(wasm_frame_func_index(frame) % INDEX_RANGE, if name == 0 then "" else vector_text(name), wasm_frame_func_offset(frame))
 }
 # whether the instance exports that name, its item written at `item`
 export_found(context: int, instance: int, name: text, item: int) as bool := wasmtime_instance_export_get(context, instance, name, byte_count(name), item) % BOOL_BYTE != 0
