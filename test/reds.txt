@@ -168,6 +168,8 @@ wax/test_theory_untyped.wax: a whole number is an integer where one is wanted
 wax/test_theory_verify_wanted.wax: a parameter of a family over a computed index reads its index with the program's functions
 wax/test_theory_verify_wanted.wax: an implication in unicode proves a bound widened by one, as the named hypothesis does
 wax/test_theory_verify_wanted.wax: by runs the laws it names as steps, one after the other
+wax/test_universe_refusals_wanted.wax: a universe never holds itself
+wax/test_universe_refusals_wanted.wax: levels do not include each other
 wax/test_words_wanted.wax: test_words_wanted.wax compiled and ran
 test_data_wanted.wax: a word in data is a symbol: data [red green blue]
 wax/test_proof_refusals_wanted.wax: wax verify: a law with its proof is Proved
