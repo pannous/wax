@@ -97,7 +97,6 @@ wax/test_kernel_pitfalls_wanted.wax: a proof is not taken out of an any
 wax/test_kernel_pitfalls_wanted.wax: a two-case type in any sort gives no data
 wax/test_kernel_pitfalls_wanted.wax: a type depends on no reading of the world
 wax/test_kernel_pitfalls_wanted.wax: the witness of an exists is not projected
-[Linux] wax/test_kernel_pitfalls_wanted.wax: a term too large to compute gives up, and is no proof
 wax/test_proof_refusals_wanted.wax: wax verify: a by in a recursive proof's arm is answered
 wax/test_theory.wax: a proof is never taken apart into data
 wax/test_theory.wax: an enum's case is declared under its type's name
