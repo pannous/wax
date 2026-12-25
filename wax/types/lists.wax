@@ -36,6 +36,8 @@ contains(xs: list<T>, item: T?) as bool := item in xs
 count(x: T) as int := #x
 # A list's count of an item is how often it occurs: `[2, 1, 2].count(2)` is 2.
 count(xs: list<T>, item: T) as int := xs.filter(x => x == item).count
+# the parts a function gives of a value: `count graphemes of: "aβc"`
+count(parts: (T) -> list<U>, of: T) as int := #parts(of)
 # Two lists are equal when their items are equal in order, with each pair compared by its own type's ==.
 ==(xs: list<T>, ys: list<U>) as bool := {
 	if #xs != #ys { return no }
@@ -248,6 +250,8 @@ merged(a: list<T>, b: list<T>, before: (T, T) -> bool) as list<T> := {
 sorted(xs: list<T>, compare: (T, T) -> int) as list<T> := xs.sorted(before: (a, b) => compare(a, b) < 0)
 # Sorting puts items in their own order and keeps equal items in the list's order: `["b", "a"].sorted()` is ["a", "b"].
 sorted(xs: list<T>): list<T> where T is Comparable := xs.sorted(by: x => x)
+# values of any type, as JSON gives them, are compared by what each holds
+sorted(xs: list<any>) as list<any> := xs.sorted(before: (a, b) => a < b)
 
 # A list's last item raises an error if the list is empty: `[1, 2].last` is 2.
 last(xs: list<T>) as T := xs#(#xs)

@@ -6,7 +6,6 @@ test_app_wanted.wax: a page is read in the web view
 test_async_wanted.wax: a task put into a place typed as a value is awaited
 test_async_wanted.wax: awaited: int = go { tripled(3) }
 test_char_wanted.wax: # sets a character safely
-test_char_wanted.wax: count graphemes of a text counts the characters a reader sees
 test_char_wanted.wax: replaced#2 = 'β'
 test_charged_wanted.wax: data keeps a call as a list
 test_charged_wanted.wax: global reads the variable as it is when called
@@ -34,7 +33,6 @@ test_elvis_wanted.wax: ?. reads the property of a value that is there
 test_equality_wanted.wax: an int is of a type it can become
 test_equality_wanted.wax: functions are equal when they give equal results for every argument
 test_equality_wanted.wax: is between types is the subtype test
-test_equality_wanted.wax: ~ asks the class's similar
 test_errors_wanted.wax: effects of a function that can fail name Fail, try removes it
 test_errors_wanted.wax: try X except Y is the same fallback
 test_evaluation_wanted.wax: eval runs its text as a separate program, values given explicitly
@@ -97,7 +95,6 @@ test_truthiness_wanted.wax: and gives its first operand when it is falsy
 test_universe_wanted.wax: the type of a proposition is Prop
 test_use_wanted.wax: a missing part of a version is 0
 test_use_wanted.wax: versions compare part by part
-test_world_wanted.wax: an edit is a map with a title
 wax/test_cli_wanted.wax: an error in the debug build mode names its file and line
 wax/test_effects.wax: a function whose effects are asked early is still computed by a law
 wax/test_kernel_pitfalls_wanted.wax: a host operation does not unfold in a proof
@@ -154,7 +151,6 @@ wax/test_universe_refusals_wanted.wax: levels do not include each other
 wax/test_words_wanted.wax: test_words_wanted.wax compiled and ran
 test_data_wanted.wax: a word in data is a symbol: data [red green blue]
 wax/test_proof_refusals_wanted.wax: wax verify: a law with its proof is Proved
-test_world.wax: test_world.wax compiled and ran
 wax/test_cli_wanted.wax: wax --sandbox refuses a process
 wax/test_guardrails.wax: copied-growth
 wax/test_guardrails.wax: in-tree
@@ -204,11 +200,7 @@ test_indexing_wanted.wax: position p = find "b" in: "abc"
 wax/test_indexing_wanted.wax: an untyped find is an ambiguity error naming both readings
 wax/test_operators_wanted.wax: format brackets the reading taken inside a call's brackets once
 test_R_wanted.wax: c gathers its arguments into a list
-test_earthquakes_wanted.wax: a day's quakes are listed with their place
-test_earthquakes_wanted.wax: the first quake of the feed has a magnitude
 test_python_wanted.wax: a Python list comes back as a list
-[Linux] test_polymarket.wax: test_polymarket.wax compiled and ran
-[Linux] test_wikipedia.wax: test_wikipedia.wax compiled and ran
 test_proposition_page.wax: test_proposition_page.wax compiled and ran
 test_proof_wanted.wax: a law calling a function of a case's shape with a value of that case is proved by refl
 test_proof_wanted.wax: law circle_area: area(Circle(2)) == 4 := refl
@@ -343,7 +335,6 @@ test_block_wanted.wax: code before an expression keeps it as a block
 wax/test_trait_wanted.wax: a parameter asks for a list of values that conform to a trait
 test_storage_wanted.wax: a stored table gives its rows back as instances
 test_storage_wanted.wax: stored_save("users", [User("Ada", 36), User("Bo", 20)])
-test_dynamic_wanted.wax: texts held as any sort
 test_number_wanted.wax: 0.3̅ * 3
 test_number_wanted.wax: 3 .* 3
 test_number_wanted.wax: a division of two int parameters stays exact: halved(1, 3) + halved(1, 3)
