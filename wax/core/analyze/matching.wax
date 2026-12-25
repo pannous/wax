@@ -37,9 +37,12 @@ case_typed(n: Node, subject: Node, arms: list, s: TypingState, f: TypeFrame, exp
 	wanted = (1 to #typed).list().map(at => if at > #arms then expected else arm_wanted#at)
 	shared = wanted.all(type => type == expected)
 	joined = if shared then parts_type(typed, s, expected) else expected
+	if gives_proofs_only(type) and (joined == ø or not in_prop(joined)) { rule_refused(n, VALUE_TYPE, "a proof of ${type_text(type)} cannot decide data, only another proof: test the condition instead") }
 	fitted = (1 to #typed).list().map(at => arm_as(typed#at, if shared then joined else wanted#at, s, f))
 	joined_of(refitted(Case(subject, fitted), n), fitted, s, expected)
 }
+# Which case proved a proposition is not kept, so a match on its proof gives only a proof (kernel/inductive.wax CaseFacts).
+gives_proofs_only(type: Term) as bool := not (inductive_facts(TYPES.environment, head(type)) ?? return no).any_motive
 # The last arm, `_`, raises this message where no preceding arm fits.
 raising_arm(message: text, n: Node, subject: Node, type: Term, s: TypingState, f: TypeFrame, expected: Term?) as Node := arm_typed(placed_like(Arm(symbol(WILDCARD), raised(message, n, s)), n), subject, type, s, f, expected)
 # When every arm names one declared pattern, `Record(…)`, the fix suggests taking that shape instead.
