@@ -289,7 +289,7 @@ typed_modules(language: Language, modules: list<Module>, types: Module, program:
 		for name in missed { kept.remove(file_of(name)!) }
 		brought = standard_brought(language, modules, missed)
 		if modules_said(brought) == modules_said(modules) { raise e }
-		try typed_modules(language, brought, types, program, kept, only, library_code) catch (later: text) { raise if missed.any(name => place_of(name) in later) then e else later }
+		try typed_modules(language, brought, types, program, kept, only, library_code) catch (later: text) { raise if modules.last.file in later and not missed.any(name => place_of(name) in later) then later else e }
 	}
 }
 # This returns the modules' files, the files each uses and the standard words each sees as one text.
