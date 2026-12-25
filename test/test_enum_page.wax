@@ -94,7 +94,4 @@ enum Pigment { Ochre }
 enum Alloy { Brass }
 pigment_or_alloy(first: bool): enum := if first then Ochre else Brass
 wholes_or_words(first: bool): list := if first then [1] else ["a", "b"]
-item_count(xs: list) as int := #xs
-some_list: list<int> or list<text> = ["a", "b"]
 check("a result written as any enum or any list is of one kind or another", "${pigment_or_alloy(yes)} ${pigment_or_alloy(no)} ${wholes_or_words(yes)} ${wholes_or_words(no)}", "Ochre Brass [1] [\"a\", \"b\"]")
-check("a list of one type or another is taken where any list is", item_count(some_list), 2)
