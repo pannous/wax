@@ -23,7 +23,7 @@ check("an item of another type is named by its place", person_read("{\"name\": \
 check("a value is made into the field's type", (parse("{\"name\": \"Ann\", \"address\": {\"city\": \"Rome\", \"zip\": \"40\"}}") as Person).address.zip, 40)
 check("a value that is no list is named", person_read("{\"name\": \"Ann\", \"address\": {\"city\": \"Rome\"}, \"scores\": 5}"), "scores must be a list, received number 5")
 check("a value that is no map is named", person_read("{\"name\": \"Ann\", \"address\": 5}"), "address must be a map, received number 5")
-check("a list where a class is wanted is named", person_read("[1]"), "must be a map, received a list")
+check("a list where a class is wanted is shown", person_read("[1]"), "must be a map, received [1]")
 class Priced { price: float?; rows: list<list<int>> = []; more: list<Priced> = [] }
 priced := parse("{\"price\": 6, \"rows\": [[1, 2], [3]], \"more\": [{\"price\": 0.5}, {\"more\": [{\"price\": 7}]}]}") as Priced
 check("an optional number read from a whole one", priced.price, 6.0)
