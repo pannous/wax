@@ -467,7 +467,7 @@ repacked(n: Node, way: Conversion, wanted: Term, s: TypingState, f: TypeFrame?) 
 	Boxed => boxed(boxing_noted(n, wanted, s), wanted)
 	Wrapped => if value_type(n) == EMPTY_TERM then empty_as(n, wanted) else boxed(repacked(n, conversion(value_type(n), base_of_optional(wanted), s)!, base_of_optional(wanted)!, s, f), wanted)
 	Adapted => function_converted(n, wanted, s, f)
-	Conversion.Held => copy_shared(settled_for(word_called(n, type_word(wanted), [n], wanted, s, f), wanted, s), n, wanted)
+	Conversion.Held => copy_shared(settled_for(word_called(n, type_word(wanted), if type_word(wanted) == LIST_TYPE then [n, with_type_of(placed_like(True, n), BOOL_TERM)] else [n], wanted, s, f), wanted, s), n, wanted)
 	# its term kept by the conversion rule (terms.wax term_converted), its type the kernel's equal
 	Conversion.Same => shared(n, wanted, s)
 	Narrowed => if narrows(value_type(n)!, wanted, s) then narrowing_converted(n, value_type(n)!, wanted, s, n, PLACE_HOLDS, f, earlier_read(wanted, f)) else n
