@@ -167,3 +167,7 @@ own_given(n: int) as text := "${own_positive(n)}"
 check("a condition may name its own parameter", [own_positive(5), own_between(2, 9), own_between(2, 0), own_width(Span(1, 4)), own_doubled(4), own_checked], [5, 7, -2, 3, 8, 4])
 check("a list's condition may name its own parameter", own_filled(["a", "b"]), "a")
 check("a condition naming its own parameter refuses what does not meet it", failure(() => own_given(0)).starts_with("own_positive: refused by condition: it > 0"), yes)
+raised_by(n: int where it > 0, by: int = 3): int := n + by
+marked(name: text where #it > 0, times: int where it > 0 = 2, sign: text = "!"): text := name * times + sign
+check("a parameter after one with a condition keeps its default", [raised_by(2), raised_by(2, 5)], [5, 7])
+check("defaults after a condition are left out one by one or named", [marked("ab"), marked("ab", 1), marked("ab", sign: "?")], ["abab!", "ab!", "abab?"])
