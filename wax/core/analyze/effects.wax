@@ -516,7 +516,8 @@ made_operation(value: Node) as bool := match value {
 }
 made_written(value: Node, x: Joining) as bool := match value {
 	Call(called, arguments) => is_bound(called, DefinitionKind.Case) or makes_record(called, x)
-	List(items, bracket, separator) => yes
+	# a form is a round list, `(Get s "items")`, a value it reads and none made
+	List(items, bracket, separator) => bracket != Bracket.Round
 	Text(t) => yes
 	_ => no
 }
