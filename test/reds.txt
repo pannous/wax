@@ -128,7 +128,6 @@ wax/test_theory_logic.wax: Exists.intro is another name of Exists.witness
 wax/test_theory_logic.wax: not is a function to a proposition
 wax/test_theory_logic.wax: a law's statement is its type
 wax/test_theory_logic.wax: a recursor's computing is refl's to prove: a wrong value is refused
-wax/test_theory_measures.wax: an arm of a recursion's match reads the parameter as the value it took apart
 wax/test_theory_overloads.wax: a chain of twelve overloaded operators is read as the one type they keep
 wax/test_theory_overloads.wax: an operator declared for two types is chosen by the values given: a list
 wax/test_theory_prelude_checked.wax: a rational, a set and a map are data
@@ -173,7 +172,6 @@ wax/test_quotient_refusals_wanted.wax: values the relation joins give equal quot
 wax/test_theory_connectives_wanted.wax: a proposition a function gives is read as its call inside a type
 wax/test_proof_refusals_wanted.wax: a proof apart from its law proves it
 wax/test_proof_refusals_wanted.wax: a proof in a module the program uses proves its law
-wax/test_proof_refusals_wanted.wax: wax verify: a law over nat is proved by induction
 wax/test_theory_verify_wanted.wax: a case's field may name the fields before it
 wax/test_theory_verify_wanted.wax: a proof that two types are equal casts a value of one to the other
 wax/test_effects.wax: a function changing a list it made itself stays pure
