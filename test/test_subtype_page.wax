@@ -111,3 +111,15 @@ wrong(claim: bool) as bool := not claim
 three = 3
 N = 3
 check("a yes/no function before a value written with a sign or a word is a call", [odd three * 3, odd 2 * N, odd N, wrong not three, wrong three is not 4], [yes, no, yes, yes, no])
+# a list of a subtype takes items the subtype's condition holds for, by a word and by a program's own function
+add_to(xs: list<T>, x: T) := { xs.add(x) }
+growing: list<positive> = [1, 2]
+growing.add(3)
+growing.push(4)
+growing.insert(5, 1)
+growing += [6]
+add_to(growing, 7)
+check("a list of a subtype takes each int its condition holds for", growing, [1, 5, 2, 3, 4, 6, 7])
+below = int("-1")
+check("an int its condition refuses is not added", failure(() => { add_to(growing, below); "met" }).contains("refused by condition: it > 0"), yes)
+check("reading takes any int and changes nothing", [growing.contains(below), #growing == 7], [no, yes])
