@@ -392,10 +392,10 @@ gammas_released(s: TypingState) := {
 	for obligation in obligations { obligation.gamma = ø; obligation.within = ø }
 	for function in s.functions { function.gamma = ø }
 }
-# a function the typing stage wrote that no call names, each of its calls settled, is no function of the program; one a module exports stays
+# a function the typing stage wrote that no call and no function value names, each of its calls settled, is no function of the program; one a module exports stays
 uncalled_left(program: Node, s: TypingState) as Node := {
 	if not obligations.any(obligation => obligation.settled) { return program }
-	called = statements_in(program).flat_map(statement => match statement { Define(name, parameters, body) => nodes_in(body); _ => nodes_in(statement) }).flat_map(part => if fact_of(part, DEFINED_AT) == ø then [] else [text(fact_of(part, DEFINED_AT)!)])
+	called = statements_in(program).flat_map(statement => match statement { Define(name, parameters, body) => nodes_in(body); _ => nodes_in(statement) }).flat_map(part => [DEFINED_AT, ADAPTED].map(fact => fact_of(part, fact)).compact()).map(name => text(name))
 	written = (s.dispatchers + s.conditions_made.values().map(made => define_of(made, s))).map(define => text(defined_name(define)))
 	unused = (statement: Node) => match statement { Define(name, parameters, body) => written.contains(text(defined_name(statement))) and fact_of(name, EXPORTED_AS) == ø and not called.contains(text(defined_name(statement))); _ => no }
 	if not statements_in(program).any(unused) { return program }
