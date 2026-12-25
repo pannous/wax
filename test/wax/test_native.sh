@@ -418,7 +418,9 @@ libraries_beyond_system() {
 	*) ldd "$1" | grep -vE 'linux-vdso|ld-linux|lib(c|m|dl|rt|pthread|gcc_s)\.so' ;;
 	esac
 }
-check "a standalone wax needs no library but the system's" "$(libraries_beyond_system "$stage/standalone/wax")" ""
+if [ -f "$stage/standalone/lib/libwarp_wasmtime.a" ]; then
+	check "a standalone wax needs no library but the system's" "$(libraries_beyond_system "$stage/standalone/wax")" ""
+else skipped "a standalone wax needs no library but the system's" "no static libwarp_wasmtime.a beside this machine's wax"; fi
 # `wax format <file>` writes the program in canonical spelling in place, by the compiler beside it (wiki/cli.md "Formatting"):
 # a copy of a program of the stage, formatted and read, a refusal said
 format_read() { (cd "$stage" && cp "$1" "$2" && "$native_wax" format "$2" 2>/dev/null || echo "format failed"; cat "$2"); }
