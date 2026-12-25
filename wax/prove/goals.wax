@@ -157,8 +157,9 @@ first_proof(goal: Goal, provers: list<(Goal) -> Term?>) as Term? := {
 		steps = c.steps
 		proof = kept_if_given(c.environment, () => found_within_budget(() => within_steps(c, PROVER_STEPS, () => prover(goal))))
 		if proof is not ø { return proof }
-		# A search that finds nothing leaves the reading's steps unchanged.
-		c.steps = steps
+		/* A goal's search that finds nothing leaves the reading's steps unchanged; a premise's counts toward the goal's
+		   limit, so a search of many premises ends */
+		if goal.depth == 0 { c.steps = steps }
 	}
 	ø
 }
