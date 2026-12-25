@@ -74,8 +74,9 @@ notation_of(language: Language, file: text) as Node := {
 line_told(language: Language, file: text, line: text, source: text) as map<text, text> := {
 	words = unparsed_written(line, source)
 	if line.starts_with("${ModuleWord.Use} ") {
-		for used in used_files(notation(line, file)) {
-			operated_file(language, used)
+		statement = notation("\n" * source.split("\n").index(line) + line, file) # the line at its own place in the file, where a refusal names it
+		for used in used_files(statement) {
+			code_named_by(language, statement, used)
 			if language.unparsed.has(used) { words.update(language.unparsed[used]) }
 		}
 	}
@@ -109,6 +110,7 @@ declared_file(language: Language, file: text) as Node := {
 /* a file's code with its operators read, each `include "file"` in it replaced by that file's statements, as they are
    (wiki/use.md); a program's file has the names it defines at its top known before its operators are read */
 operated_file(language: Language, file: text) as Node := operated_once(language, file, no)
+code_named_by(language: Language, statement: Node, file: text) as Node := try operated_file(language, file) catch (e: text) { if exists(file) { raise e.message }; refused(statement, e.message) }
 program_operated(language: Language, file: text) as Node := operated_once(language, file, yes)
 /* each file read and operated once a compile, or brought in operated already (extensions/warm.wax), by the build's
    bringer of its ending */
@@ -171,11 +173,12 @@ included(language: Language, file: text, line: Node) as list<Node> := {
 	path = phrase_text(line, text(Include)) ?? return [line]
 	# The including file sees the included file's declarations from here on (wiki/use.md).
 	target = beside(file, path)
+	code = code_named_by(language, line, target)
 	joined(language.grammar, grammar_of(language, target))
 	language.operated[target].includer = file
-	match operated_file(language, target) {
+	match code {
 		List(lines, Bracket.None, Newline) => lines
-		code => [code]
+		_ => [code]
 	}
 }
 # a file with the modules it uses, theirs first, each declared after the modules it uses, so their rules shape it

@@ -200,7 +200,7 @@ lowered_form(language: Language, n: Node) as Node := match n {
 /* `embedded("file")`: the file's bytes as a text, read when the program is compiled, the path taken from the folder of
    the file that writes it, a rule's word from the rule's file (wiki/text.md "Embedded files") */
 is_embedded(head: Node) as bool := head is symbol and Embedded == text(head)
-embedded_text(n: Node, head: Node, group: Node) as Node := Text(read(beside(text_of(fact_of(head, DERIVED)) ?? file_of(n) ?? "", text(arguments_of(group)#1))))
+embedded_text(n: Node, head: Node, group: Node) as Node := try Text(read(beside(text_of(fact_of(head, DERIVED)) ?? file_of(n) ?? "", text(arguments_of(group)#1)))) catch (e: text) { refused(n, e.message) }
 
 # Defining operators become kernel forms; other operators become calls to their functions.
 operator_lowered(language: Language, n: Node, spelling: text, arguments: list) as Node := match spelling {
