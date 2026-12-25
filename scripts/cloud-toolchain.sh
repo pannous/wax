@@ -10,7 +10,7 @@ set -euo pipefail
 REPOSITORY=pannous/wax
 # the archive this script installs, by its version: the workflow builds the one named here when the release lacks it and
 # never replaces one, so a pin changed there takes the next version here
-ARCHIVE=wax-cloud-toolchain-3-linux-x86_64.tar.gz
+ARCHIVE=wax-cloud-toolchain-4-linux-x86_64.tar.gz
 ARCHIVE_URL=https://github.com/$REPOSITORY/releases/download/cloud-toolchain/$ARCHIVE
 ROOT=/opt/wax-toolchain
 PROFILE=/etc/profile.d/wax-toolchain.sh
@@ -41,7 +41,7 @@ SEED_ASSETS=(wax.wasm wax-seed-beside.tar.gz)
 PATH_FOLDERS=("$ROOT/bin" "$ROOT/warp" "$ROOT/wasmtime" "$ROOT/wabt/bin" "$ROOT/llvm/bin" "$ROOT/binaryen/bin" "$ROOT/lean/bin")
 # a command (Pillow: its folder) of each part of the archive: a box missing one (a snapshot of an older archive)
 # installs the archive anew
-ARCHIVE_COMMANDS=(warp/warp wasmtime/wasmtime wabt/bin/wasm2c llvm/bin/llvm-dwarfdump binaryen/bin/wasm-opt bin/rsync bin/time bin/ssh-keygen bin/node26 lean/bin/lean lean/lib/lean/Lean.olean python/PIL)
+ARCHIVE_COMMANDS=(warp/warp wasmtime/wasmtime wabt/bin/wasm2c llvm/bin/llvm-dwarfdump binaryen/bin/wasm-opt bin/rsync bin/time bin/ssh-keygen bin/node26 lean/bin/lean lean/lib/lean/Lean.olean lean/lib/lean/Lean.ir python/PIL)
 # the archive's python library (Pillow, a wheel for Ubuntu 24.04's python3), named to python3 by a path file in its
 # site folder
 PYTHON_LIBRARY=$ROOT/python

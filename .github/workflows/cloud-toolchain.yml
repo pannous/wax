@@ -26,7 +26,8 @@ env:
   # binaryen's wasm-merge and wasm-opt for `wax build --wasm`, from its own release
   BINARYEN: version_133
   # Lean, which checks what `wax verify --lean` writes, from its own release at the Mac's version; of it only what
-  # `lean file.lean` reads: the command, its shared libraries and the compiled Init, Std and Lean libraries
+  # `lean file.lean` reads: the command, its shared libraries and the compiled Init, Std and Lean libraries, their .ir
+  # files too, which run the commands a file defines
   LEAN: 4.34.1
   # Pillow, with which test_png writes and reads pictures, as a wheel for the python3 of Ubuntu 24.04, the Mac's version
   PILLOW: 13.0.0
@@ -109,10 +110,10 @@ jobs:
     - name: lean
       run: |
         gh release download "v$LEAN" --repo leanprover/lean4 --pattern "lean-$LEAN-linux.tar.zst" --dir "$RUNNER_TEMP"
-        mkdir "$ROOT/lean" && tar --zstd -xf "$RUNNER_TEMP/lean-$LEAN-linux.tar.zst" -C "$ROOT/lean" --strip-components=1 --wildcards '*/bin/lean' '*/lib/lean/lib*shared*' '*/lib/lean/Init.olean*' '*/lib/lean/Init/*.olean*' '*/lib/lean/Std.olean*' '*/lib/lean/Std/*.olean*' '*/lib/lean/Lean.olean*' '*/lib/lean/Lean/*.olean*'
+        mkdir "$ROOT/lean" && tar --zstd -xf "$RUNNER_TEMP/lean-$LEAN-linux.tar.zst" -C "$ROOT/lean" --strip-components=1 --wildcards '*/bin/lean' '*/lib/lean/lib*shared*' '*/lib/lean/Init*.olean*' '*/lib/lean/Std*.olean*' '*/lib/lean/Lean*.olean*' '*/lib/lean/Init*.ir*' '*/lib/lean/Std*.ir*' '*/lib/lean/Lean*.ir*'
         rm "$RUNNER_TEMP/lean-$LEAN-linux.tar.zst"
         ! ldd "$ROOT/lean/bin/lean" | grep 'not found'
-        printf '%s\n' 'import Lean' 'theorem two (a b : Nat) (h : a < b) : a + 1 < b + 1 := by omega' >"$RUNNER_TEMP/two.lean" && "$ROOT/lean/bin/lean" "$RUNNER_TEMP/two.lean"
+        printf '%s\n' 'import Lean' 'theorem two (a b : Nat) (h : a < b) : a + 1 < b + 1 := by omega' 'elab "rests_on " name:ident : command => do Lean.logInfo m!"{← Lean.Elab.Command.liftCoreM (Lean.collectAxioms name.getId)}"' 'rests_on two' >"$RUNNER_TEMP/two.lean" && "$ROOT/lean/bin/lean" "$RUNNER_TEMP/two.lean"
     - name: Pillow, unpacked where python3 finds it through the path file scripts/cloud-toolchain.sh writes
       run: |
         python3 -m pip download -q --only-binary=:all: --no-deps --python-version "$PYTHON" --platform manylinux_2_28_x86_64 "pillow==$PILLOW" -d "$RUNNER_TEMP/pillow"
