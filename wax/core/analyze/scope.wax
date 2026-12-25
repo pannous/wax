@@ -282,10 +282,10 @@ word_known(type: Node, scope: Scope) as Node := {
 		_ => return type
 	}
 	name = word_meant(word)
-	if names_type_word(name, type, scope) or scope.standard.has(name) { return type }
-	# a plural type word is a list of its singular (wiki/array.md): `xs: ints`, `ns: notes` of a class note
+	# a plural type word is a list of its singular (wiki/array.md): `xs: ints`, `ns: notes` of a class note, also where a function has the word, `floats(v)`
 	singular = name[0 .. #name - 1]
-	if name.ends_with(PLURAL_ENDING) and (names_type_word(singular, type, scope) or scope.standard.has(singular)) { return Key(symbol(LIST_TYPE), Op.None, List([placed_like(symbol(singular), word)], Less, Separator.None)) }
+	if name.ends_with(PLURAL_ENDING) and types_named(scope, name) is empty and (names_type_word(singular, type, scope) or scope.standard.has(singular)) { return Key(symbol(LIST_TYPE), Op.None, List([placed_like(symbol(singular), word)], Less, Separator.None)) }
+	if names_type_word(name, type, scope) or scope.standard.has(name) { return type }
 	undefined_refused(standard_word_bound(word, scope))
 }
 /* a type only one standard module defines, `u32`, or among a type's parts, `list<u32>`, brings that module, as its

@@ -224,6 +224,9 @@ played(xs: notes) := "${#xs} notes"
 played(xs: files) := "${#xs} files"
 summed(xs: ints) := sum(xs)
 check("a plural type word is a list of its singular", [played([note(60), note(64)]), played([file("a")]), "${summed([1, 2, 3])}"], ["2 notes", "1 files", "6"])
+shares: floats = [0.5, 1.5]
+letters: chars = ["a", "b"]
+check("a plural type word is a list also where a function has the word", [sum(shares), #letters], [2, 2])
 # an item's place takes a value as a name of the item's type does, `x: nat = 7` (wiki/subtype.md)
 naturals = [nat(1), nat(2)]
 naturals#1 = 7
