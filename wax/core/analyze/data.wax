@@ -33,8 +33,8 @@ instance_typed(n: Node, head: Node, items: list, separator: Separator, s: Typing
 	   Record: the constructor is a Define); one without is refused */
 	left = fields_of(record).filter(field => not items.any(item => same_name(item, field)))
 	valued = items.map(item => field_valued(item, record, s, f)) + left.map(field => field_valued(placed_like(Key(declared_name(field), Colon, parameter_default(defaulting(record, field, s) ?? refused(n, "this ${head} gives no value to its field ${declared_name(field)}"))), n), record, s, f))
-	holder = if written_parts(head) != ø then type_term(head) else holder_made(record, ø, valued.map(each => each.field), valued.map(each => each.typed), "class ${declaration_place(record_declared(record))}", head, s)
 	fields = fields_of(record).map(field => valued.find(each => each.field === field)!.typed)
+	holder = if written_parts(head) != ø then type_term(head) else holder_made(record, ø, fields_of(record), fields, "class ${declaration_place(record_declared(record))}", head, s)
 	checked = valued.map(each => field_checked(each.typed, each.field, holder, record, each.value, s, f, fields: fields))
 	given = (1 to #valued).map(at => refitted(Key(declared_name(valued#at.field), Colon, checked#at), valued#at.item))
 	with_closed_term(with_type_of(refitted(Key(head, Op.None, List(given, Curly, separator)), n), holder), checked, s, f)
