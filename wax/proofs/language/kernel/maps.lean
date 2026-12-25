@@ -9,7 +9,7 @@ def onward (first : Int) (count : Nat) : List Int := (List.range count).map fun 
 theorem onward_more {first : Int} {count : Nat} : numbers (onward first (count + 1)) = numbers (onward first count) ++ [.int (first + count)] := by simp [numbers, onward, List.range_succ]
 /-- What stands before each round of a loop that fills one new list: what it reads, and the list so far. -/
 def Filling (reads : List (String × Value)) (items : Nat → List Value) (state : State) (done : Nat) (now : State) : Prop :=
-  (∀ pair ∈ reads, now.read pair.1 = some pair.2) ∧ now.globals = state.globals ∧ now.output = state.output ∧ now.objects = state.objects ++ [.list (items done)]
+  (∀ pair ∈ reads, now.read pair.1 = some pair.2) ∧ now.globals = state.globals ∧ now.world = state.world ∧ now.objects = state.objects ++ [.list (items done)]
 /-- The numbers of a range, as a list. -/
 theorem range_listed {first last : Int} {count range : Nat} {state : State} (there : state.objects[range]? = some (.record "Range" [("from", .int first), ("last", .int last)]))
     (is : last = first + count - 1) (few : count < 2 ^ 30) (low : -2 ^ 60 ≤ first) (high : first < 2 ^ 60) :
@@ -28,7 +28,7 @@ theorem range_listed {first last : Int} {count range : Nat} {state : State} (the
   refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
   limbs_do [↓walked, ↓counted, kept [.list []] there]
   refine Meets.count (Filling [(variable% "held·" ∈ "list (Range) -> list<int>", .object range), (variable% "out" ∈ "list (Range) -> list<int>", .object state.objects.length)] (fun done => numbers (onward first done)) state) count rfl (by omega) ?_ ?_ ?_
-  · rintro done now within ⟨reads, globals, output, objects⟩
+  · rintro done now within ⟨reads, globals, world, objects⟩
     simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true] at reads
     obtain ⟨held_is, out_is⟩ := reads
     have record : now.objects[range]? = some (.record "Range" [("from", .int first), ("last", .int last)]) := by rw [objects]; exact kept _ there
@@ -36,16 +36,16 @@ theorem range_listed {first last : Int} {count range : Nat} {state : State} (the
     have item := fun now there post => item now there done within post
     have added := fun item before there post => add_words (address := state.objects.length) (items := numbers (onward first done)) (by simp [numbers, onward]; omega) item before there post
     limbs_do [held_is, out_is, ↓item, ↓added, record, list]
-    refine ⟨⟨?_, globals, output, by rw [objects, List.set_append_right _ _ (Nat.le_refl _)]; simp [onward_more]⟩, by reads, by reads⟩
+    refine ⟨⟨?_, globals, world, by rw [objects, List.set_append_right _ _ (Nat.le_refl _)]; simp [onward_more]⟩, by reads, by reads⟩
     simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
     exact ⟨by reads [held_is], by reads [out_is]⟩
   · refine ⟨?_, rfl, rfl, rfl⟩
     simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
     exact ⟨by reads [State.counting], by reads [State.counting]⟩
-  · rintro now ⟨reads, globals, output, objects⟩
+  · rintro now ⟨reads, globals, world, objects⟩
     simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true] at reads
     limbs_do [reads.2]
-    exact ⟨_, [_], rfl, by rw [globals, output, objects], _, rfl, Nat.le_refl _, by rw [objects]; simp⟩
+    exact ⟨_, [_], rfl, by rw [globals, world, objects], _, rfl, Nat.le_refl _, by rw [objects]; simp⟩
 /-- A list of numbers made from another by a function that changes nothing. -/
 theorem mapped {items : List Int} {address : Nat} {state : State} {key : String} {held : List (String × Value)} (result : Int → Int) (there : state.objects[address]? = some (.list (numbers items)))
     (few : items.length < 2 ^ 30) (said : ∀ item ∈ items, inWord item = true)
@@ -58,7 +58,7 @@ theorem mapped {items : List Int} {address : Nat} {state : State} {key : String}
   refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
   limbs_do [↓walked, ↓count_words (items := numbers items) (by omega), kept [.list []] there]
   refine Meets.count (Filling [(variable% "held·" ∈ "map (list<int>, (int) -> int) -> list<int>", .object address), (variable% "f" ∈ "map (list<int>, (int) -> int) -> list<int>", .function key held), (variable% "out" ∈ "map (list<int>, (int) -> int) -> list<int>", .object state.objects.length)] (fun done => numbers ((items.take done).map result)) state) items.length (by rw [length]) (by omega) ?_ ?_ ?_
-  · rintro done now within ⟨reads, globals, output, objects⟩
+  · rintro done now within ⟨reads, globals, world, objects⟩
     simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true] at reads
     obtain ⟨held_is, f_is, out_is⟩ := reads
     have read : now.objects[address]? = some (.list (numbers items)) := by rw [objects]; exact kept _ there
@@ -70,14 +70,14 @@ theorem mapped {items : List Int} {address : Nat} {state : State} {key : String}
     limbs_do [held_is, f_is, out_is, ↓item, read]
     refine ⟨key, held, ⟨rfl, rfl⟩, (given _ _ (by simp [written_objects])).mpr ?_⟩
     limbs_do [out_is, ↓added, list]
-    refine ⟨⟨?_, globals, output, by rw [objects, List.set_append_right _ _ (Nat.le_refl _)]; simp [numbers, List.take_add_one, List.getElem?_eq_getElem within]⟩, by reads, by reads⟩
+    refine ⟨⟨?_, globals, world, by rw [objects, List.set_append_right _ _ (Nat.le_refl _)]; simp [numbers, List.take_add_one, List.getElem?_eq_getElem within]⟩, by reads, by reads⟩
     simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
     exact ⟨by reads [held_is], by reads [f_is], by reads [out_is]⟩
   · refine ⟨?_, rfl, rfl, by simp [numbers]; rfl⟩
     simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
     exact ⟨by reads [State.counting], by reads [State.counting], by reads [State.counting]⟩
-  · rintro now ⟨reads, globals, output, objects⟩
+  · rintro now ⟨reads, globals, world, objects⟩
     simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true] at reads
     limbs_do [reads.2.2]
-    exact ⟨_, [_], rfl, by rw [globals, output, objects], _, rfl, Nat.le_refl _, by rw [objects]; simp⟩
+    exact ⟨_, [_], rfl, by rw [globals, world, objects], _, rfl, Nat.le_refl _, by rw [objects]; simp⟩
 end Language.Kernel

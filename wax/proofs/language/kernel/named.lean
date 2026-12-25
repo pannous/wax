@@ -67,7 +67,7 @@ theorem operates_all {state : State} {name : String} {values : List Value} : exp
 /-- Computes what a body does down to its calls. -/
 syntax "body_does" (" [" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
 macro_rules
-  | `(tactic| body_does [$more,*]) => `(tactic| simp [if_does, ↓first_case, ↓first_any, ↓first_name, ↓on_value, ↓on_given, ↓on_raised, ↓there, ↓chooses, ↓does, ↓doesAll, State.read, State.write, hold_done, hold_next, State.operate, operation, operates_all, held_case, held_name, held_any, all_held, none_held, replaced, last, called_value, called_given, called_raised, look_here, look_past, -List.append_assoc, $more,*])
+  | `(tactic| body_does [$more,*]) => `(tactic| simp [if_does, ↓first_case, ↓first_any, ↓first_name, ↓on_value, ↓on_given, ↓on_raised, ↓there, ↓chooses, ↓does, ↓doesAll, State.read, State.write, hold_done, hold_next, State.operate, outside, operation, operates_all, held_case, held_name, held_any, all_held, none_held, replaced, last, called_value, called_given, called_raised, look_here, look_past, -List.append_assoc, $more,*])
   | `(tactic| body_does) => `(tactic| body_does [])
 
 abbrev Gives (program : Program) (key : String) (values : List Value) (value : Value) : Prop :=

@@ -3,8 +3,11 @@
 import layout
 import sound
 import carried
+import forms_apart
 namespace Language.Wasm
 open _root_.Wasm Language.Words Language.Forms
+variable [Hosted]
+set_option linter.unusedSectionVars false
 namespace Layout
 variable {layout : Layout} {mine other : layout.Side} {functions : Array funcinst} {first : Memory}
 
@@ -16,7 +19,7 @@ def words (ready : Memory → Prop) (spared : ∀ {s s'}, ready s → layout.Spa
   range _ holds := by have := holds.1.1; omega
   one_word _ one two := by
     rw [← one.2, ← two.2, BitVec.toInt_inj, UInt64.toBitVec_inj]
-  spared still _ spares := ⟨spared still spares, fun _ _ holds => holds⟩
+  spared still _ spares _ := ⟨spared still spares, fun _ _ holds => holds⟩
   lasting _ _ _ holds := holds
 /-- The runtime, and the runtime from a store on: its run leaves the other half as it was there. -/
 def runtime : layout.Numbers other mine functions first.turned := words (fun _ => True) fun _ _ => trivial
@@ -30,7 +33,7 @@ structure Allowed (kept : List Int) : Prop where
 /-- The runtime's store stands for forms in which it keeps these big ints. -/
 def Counts (layout : Layout) (mine other : layout.Side) (functions : Array funcinst) (first : Memory) (kept : List Int) (s : Memory) : Prop :=
   ∃ state : State, (layout.heap (runtime (mine := mine) (other := other) (functions := functions) (first := first))).ready s.turned ∧
-    Held (layout.heap (runtime (mine := mine) (other := other) (functions := functions) (first := first))) state.objects state.globals s.turned ∧
+    Held (layout.heap (runtime (mine := mine) (other := other) (functions := functions) (first := first))) state.objects state.globals state.world s.turned ∧
     Kernel.Numbering state s.ints ∧ ∀ n ∈ s.ints, n ∈ kept
 theorem Counts.few {kept : List Int} (allowed : Allowed kept) (h : Counts layout mine other functions first kept s) : s.ints.length < 2 ^ 29 := by
   obtain ⟨_, _, _, ⟨_, _, _, _, _, keeping, _⟩, inside⟩ := h
@@ -69,12 +72,13 @@ def machine (kept : List Int) (apart : ∀ address, mine.has address → ¬ othe
         obtain ⟨_, _, _, ⟨_, _, _, _, _, keeping, _⟩, _⟩ := ready
         have := (keeping.once.getElem?_inj (List.getElem?_eq_some_iff.mp there).1).mp (there.trans there'.symm)
         omega
-  spared {s s'} counts order spares := by
+  spared {s s'} counts order spares shared := by
     obtain ⟨state, ready, held, numbering, inside⟩ := counts
     have globals : ∀ address, other.has address → s'.GLOBALS[address]? = s.GLOBALS[address]? := fun address own => spares.globals address fun is => apart address is own
     have ready' : (layout.heap (runtime (mine := mine) (other := other) (functions := functions) (first := first))).ready s'.turned :=
       ⟨order.turned, ready.2.1.later (s := s.turned) (s' := s'.turned) globals (fun _ _ holds => holds) (fun v t is => (spares.texts v t is.turned).turned), trivial⟩
-    refine ⟨⟨state, ready', held.quiet (quiet_turned apart spares ready' fun _ _ holds => holds), spares.ints ▸ numbering, spares.ints ▸ inside⟩, fun word n holds => ?_⟩
+    obtain ⟨world, now⟩ := shared _ (held.outside.as rfl rfl)
+    refine ⟨⟨{ state with world }, ready', held.calm (calm_turned apart spares ready' fun _ _ holds => holds) (now.as rfl rfl), spares.ints ▸ numbering.grown (List.prefix_refl _) rfl, spares.ints ▸ inside⟩, fun word n holds => ?_⟩
     rw [spares.ints]; exact holds
   lasting since _ _ holds := holds.imp id fun ⟨place, at_, there⟩ => ⟨place, at_, by
     obtain ⟨more, same⟩ := since.ints
@@ -92,7 +96,7 @@ theorem word_read {numbers : layout.Numbers other mine functions first.turned} (
 
 /-- Where a body of the runtime's, run on the program's store, comes to what its forms do: the program's own things stay as they are, and of the big
     ints it keeps there are at most those the forms made more. -/
-theorem runtime_returned {gives : Ty} {inner : State} {body : Form} {good : List Int → Value → Prop} (ready : (layout.heap (machine (functions := functions) (first := first) kept apart)).ready s)
+theorem runtime_returned {gives : Ty} {inner : State} {body : Form} {good : List Int → Value → Prop} (sees : layout.outside s inner.world) (ready : (layout.heap (machine (functions := functions) (first := first) kept apart)).ready s)
     (does : ∃ last out value more, Ends Kernel.inWords inner body last out ∧ called out = .value value ∧ Kernel.Numbering last (s.ints ++ more) ∧ (∀ n ∈ more, inWord n = true ∨ n ∈ kept) ∧ good (s.ints ++ more) value)
     (returned : Returned Kernel.inWords (layout.heap (runtime_from (mine := mine) (other := other) (functions := functions) (first := first) s.turned)) gives inner body s.turned own under rest d after outcome) :
     ∃ (s' : Memory) (vs : List val) (value : Value), (layout.heap (machine (functions := functions) (first := first) kept apart)).Quiet s s' ∧ good s'.ints value ∧
@@ -112,7 +116,7 @@ theorem runtime_returned {gives : Ty} {inner : State} {body : Form} {good : List
     have ready'' : (layout.heap (runtime (mine := mine) (other := other) (functions := functions) (first := first))).ready t' :=
       ⟨order', tkept.later (fun _ _ => rfl) (fun _ _ holds => holds) fun _ _ is => is, trivial⟩
     have quiet : (layout.heap (runtime (mine := mine) (other := other) (functions := functions) (first := first))).Quiet t t' :=
-      ⟨⟨ready'', fun _ _ h => h, fun _ _ h => h, fun _ _ h _ => h, fun _ _ h => h⟩, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ _ _ => rfl⟩
+      ⟨⟨⟨ready'', fun _ _ h => h, fun _ _ h => h, fun _ _ h _ => h, fun _ _ h => h⟩, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ _ _ => rfl⟩, fun _ is => is.as rfl rfl⟩
     have numbers : ∀ word n, (machine (layout := layout) (functions := functions) (first := first) kept apart).holds s word n → (machine (layout := layout) (functions := functions) (first := first) kept apart).holds t'.turned word n :=
       fun word n holds => holds.imp id fun ⟨place, at_, there⟩ => ⟨place, at_, (List.getElem?_append_left (List.getElem?_eq_some_iff.mp there).1).trans there⟩
     have texts : ∀ v x, s.spells v x → t'.turned.spells v x := fun v x is => (spares.texts v x is.turned).turned
@@ -124,9 +128,14 @@ theorem runtime_returned {gives : Ty} {inner : State} {body : Form} {good : List
         obtain ⟨place, there⟩ := List.getElem?_of_mem member
         obtain ⟨_, _, past, _⟩ := keeping.each _ _ there
         exact (new n added).resolve_left (by rw [past]; simp)
-    refine ⟨t'.turned, vs, _, ⟨⟨⟨order'.turned, keeps.later globals' numbers texts, last, ready'', (held_alike (one := runtime_from s.turned) (two := runtime) rfl held').quiet quiet, numbering', all⟩, numbers, texts,
+    have seen : last.world = inner.world := ends_apart rfl ends
+    refine ⟨t'.turned, vs, _, ⟨⟨⟨⟨order'.turned, keeps.later globals' numbers texts, last, ready'', (held_alike (one := runtime_from s.turned) (two := runtime) rfl held').quiet quiet, numbering', all⟩, numbers, texts,
       fun address kept there ⟨place, is, typed⟩ => spares.frozen address kept there (frozen_kept (mine.known _ is) typed), fun place entry there => (congrArg (·[place]?) spares.others).trans there⟩,
-      spares.others, spares.otherArrays, spares.objects, spares.items, fun entry member address there => globals' address (.inr ⟨entry, member, there⟩)⟩, right, (stands_alike (one := runtime_from s.turned) (two := runtime) rfl stands).later quiet.later, h⟩
+      spares.others, spares.otherArrays, spares.objects, spares.items, fun entry member address there => globals' address (.inr ⟨entry, member, there⟩)⟩, fun world is => by
+        have same := Outside.one sees (is.as rfl rfl)
+        have now := held'.outside
+        rw [seen, ← same] at now
+        exact now.as rfl rfl⟩, right, (stands_alike (one := runtime_from s.turned) (two := runtime) rfl stands).later quiet.later, h⟩
   · exact absurd (is_value) (fell.no_value _)
 /-- A call of one of the runtime's words with two of the program's ints comes to what its forms do with them; the program's own things stay as they
     are, and of the big ints it keeps there is at most the result more. -/
@@ -146,7 +155,8 @@ theorem runtime_called {address : funcaddr} {signature : Signature} (allowed : A
   obtain ⟨body, defined', _, returned⟩ := (calls_meet (carries s.turned) d short).1 (state := state) (s := s.turned) (values := [va, vb]) (vs := [int64 v, int64 u]) known at_address
     ⟨ready'.1, ready'.2.1, Spares.same⟩ (held_alike (one := runtime) (two := runtime_from s.turned) rfl held) (takes ▸ .cons (one := [int64 u]) (more := [int64 v]) stands_a (.cons (more := []) stands_b .nil)) h
   cases defined.symm.trans defined'
-  exact runtime_returned ready ⟨last, out, value, more, ends, is_value, numbering'.grown ⟨[], by simp⟩ rfl, new, right⟩ returned
+  refine runtime_returned ?_ ready ⟨last, out, value, more, ends, is_value, numbering'.grown ⟨[], by simp⟩ rfl, new, right⟩ returned
+  exact held.outside.as rfl rfl
 /-- An int the machine is said to have leaves the runtime room for its work on it. -/
 theorem Allowed.room (allowed : Allowed kept) (is : inWord n = true ∨ n ∈ kept) : Kernel.Fits (n.natAbs * 1000000000 * 1000000000) := by
   rcases is with low | member

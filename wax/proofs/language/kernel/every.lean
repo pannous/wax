@@ -18,8 +18,8 @@ theorem index_where_is {items : List Value} {list test : Value} (no : Nat → Pr
   refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
   body_does
   refine Meets.loop (fun rest now => ∃ done more, rest + done = items.length ∧ now.read (variable% "at" ∈ "index_where (list<int>, (int) -> bool) -> int") = some (.int done) ∧ now.read (variable% "xs" ∈ "index_where (list<int>, (int) -> bool) -> int") = some list ∧ now.read (variable% "fits" ∈ "index_where (list<int>, (int) -> bool) -> int") = some test ∧
-    now.globals = state.globals ∧ now.output = state.output ∧ now.objects = state.objects ++ more ∧ ∀ place, place < done → no place) ?_ items.length _ ?_
-  · rintro rest now ⟨done, more, whole, at_, xs, fits, globals, output, objects, before⟩
+    now.globals = state.globals ∧ now.world = state.world ∧ now.objects = state.objects ++ more ∧ ∀ place, place < done → no place) ?_ items.length _ ?_
+  · rintro rest now ⟨done, more, whole, at_, xs, fits, globals, world, objects, before⟩
     have hl' : Items now.objects items list := by rw [objects]; exact hl.later more
     round_does [at_, xs, fits, ↓ints_count hl', ↓(below _ _).calls, ↓(added _ _).calls]
     refine ⟨fun inside => ?_, fun done_all => ?_⟩
@@ -29,12 +29,12 @@ theorem index_where_is {items : List Value} {list test : Value} (no : Nat → Pr
       refine ⟨key, held, rfl, (tests (State.write now _ _) more objects).new ?_⟩
       rintro value new ⟨truth, rfl, _, no_is⟩
       round_does [read_objects, locals_read, at_, xs, fits]
-      refine ⟨fun _ => ⟨_, more ++ new, rfl, by simp [globals, output, objects], done + 1, rfl, by omega⟩,
-        fun is_no => ⟨rest - 1, by omega, done + 1, by omega, by simp, globals, output, ⟨more ++ new, by simp [objects]⟩, fun place low => ?_⟩⟩
+      refine ⟨fun _ => ⟨_, more ++ new, rfl, by simp [globals, world, objects], done + 1, rfl, by omega⟩,
+        fun is_no => ⟨rest - 1, by omega, done + 1, by omega, by simp, globals, world, ⟨more ++ new, by simp [objects]⟩, fun place low => ?_⟩⟩
       by_cases here : place = done
       · subst here; exact no_is is_no
       · exact before place (by omega)
-    · exact ⟨_, more, rfl, by simp [globals, output, objects], 0, rfl, fun _ place low => before place (by omega)⟩
+    · exact ⟨_, more, rfl, by simp [globals, world, objects], 0, rfl, fun _ place low => before place (by omega)⟩
   · exact ⟨0, [], by simp [State.read, List.lookup]⟩
 
 /-- `all` says yes only where the test says yes of every item. -/

@@ -2,6 +2,8 @@
 import keys
 namespace Language.Wasm
 open _root_.Wasm Language.Forms
+variable [Hosted]
+set_option linter.unusedSectionVars false
 compiled_functions module "accounts.mod.wasm"
 
 theorem accounts_compile : compiles exported module.places module.entries = true := by decide +kernel
@@ -33,7 +35,7 @@ theorem deposit_runs {state : State} {fields : List (String × Value)} {balance 
     Language.Forms.Ends.call (.cons old (.cons given_is .nil)) adds rfl
       (Language.Forms.Ends.prim (values := [.int balance, .int amount]) (.cons (.name (by simp [State.read])) (.cons (.name (by simp [State.read, List.lookup])) .nil))
         (last' := { entered with locals := (function% "+ (int, int) -> int").parameters.zip [.int balance, .int amount] }) (outcome := .value (.int (balance + amount))) (by
-          rcases room with room | room <;> simp [Program.operate, Program.outgrown, Program.within, State.outgrown, State.operate, operation, keeps, bitwise, Nat.not_le.mpr low, room]) (by simp)) (by simp [called])
+          rcases room with room | room <;> simp [Program.operate, Program.outgrown, Program.within, State.outgrown, State.operate, outside, operation, keeps, bitwise, Nat.not_le.mpr low, room]) (by simp)) (by simp [called])
   have put : Language.Forms.Ends (exported.within (.machine kept)) entered (.put (.name accountKey) "balance" (.call plusKey [.get (.name accountKey) "balance", .name amountKey])) (State.paid entered place fields (balance + amount)) (.value (.int (balance + amount))) :=
     .put (.cons account_is (.cons sum .nil)) (changed_is there) (by simp)
   have new : Language.Forms.Ends (exported.within (.machine kept)) (State.paid entered place fields (balance + amount)) (.get (.name accountKey) "balance") (State.paid entered place fields (balance + amount)) (.value (.int (balance + amount))) :=
@@ -46,10 +48,10 @@ variable {steps : Nat} {functions : Array funcinst} {m : moduleinst} {address : 
     every other object as it was. -/
 theorem deposit_in_wasm {heap : Heap functions} {s : Memory} {before : State} {fields : List (String × Value)} {balance : Int} (amount : Int) {kept : List Int} (installed : Installed functions m module.entries)
     (serves : heap.Serves m module.places (.machine kept)) (at_address : m.FUNCS[depositPlace.place.toNat]? = some address)
-    (ready : heap.ready s) (objects : Held heap before.objects before.globals s) (there : before.objects[place]? = some (.record "Account" fields)) (has : fields.lookup "balance" = some (.int balance)) (low : (balance + amount).natAbs.log2 < leastUnsaidBits) (room : inWord (balance + amount) = true ∨ balance + amount ∈ kept)
+    (ready : heap.ready s) (objects : Held heap before.objects before.globals before.world s) (there : before.objects[place]? = some (.record "Account" fields)) (has : fields.lookup "balance" = some (.int balance)) (low : (balance + amount).natAbs.log2 < leastUnsaidBits) (room : inWord (balance + amount) = true ∨ balance + amount ∈ kept)
     (arguments : StandAll heap s [.record "Account", .int] [.object place, .int amount] words)
     (invoked : Invoke_ s address words.reverse start) (run : Takes steps start stop) (short : steps < 2 ^ 62) (final : stop.2 = result_to_instrs result) :
-    ∃ (after : Memory) (answer : List val), stop.1.1 = after ∧ Held heap (State.paid before place fields (balance + amount)).objects before.globals after ∧ result = .VALS answer ∧ Stands heap after .int (.int (balance + amount)) answer := by
+    ∃ (after : Memory) (answer : List val), stop.1.1 = after ∧ Held heap (State.paid before place fields (balance + amount)).objects before.globals before.world after ∧ result = .VALS answer ∧ Stands heap after .int (.int (balance + amount)) answer := by
   have known : depositPlace ∈ (moduleOf exported module.places module.entries).functions depositKey := by decide +kernel
   have takes : depositPlace.takes = [.record "Account", .int] := by decide +kernel
   have gives : depositPlace.gives = .int := by decide +kernel

@@ -3,6 +3,8 @@
 import runs
 namespace Language.Wasm
 open _root_.Wasm
+variable [Hosted]
+set_option linter.unusedSectionVars false
 
 /-- The last of a list of instructions, which names the rule that steps it. -/
 theorem last_of (same : instructions = taken ++ [instruction]) : instructions.getLast? = some instruction := by simp [same]
@@ -17,6 +19,12 @@ theorem values_rest {start next : config} (step : Step start next) : ¬ Values s
   | read step => intro known; cases step <;> simp [Values, vals_to_instrs, instr_is_val, or_imp, forall_and] at known
   | ctxt_instrs _ _ _ ih => intro known; exact ih fun value member => known value (by simp [member])
   | _ => intro known; simp [Values, vals_to_instrs, instr_is_val, or_imp, forall_and] at known
+
+theorem call_not_values {start next : config} (call : Amid HostCall start next) : ¬ Values start.2 := by
+  induction call with
+  | here call => intro known; cases call <;> simp [Values, instr_is_val, or_imp, forall_and] at known
+  | among _ _ ih => intro known; exact ih fun value member => known value (by simp [member])
+  | _ => intro known; simp [Values, instr_is_val] at known
 
 /-- A step among values before an instruction is one of the instruction on the last of them. -/
 theorem context_last (known : Values taken) (stuck : ¬ Values inner) (same : under ++ inner ++ rest = taken ++ [instruction]) :
@@ -37,9 +45,9 @@ theorem context_last (known : Values taken) (stuck : ¬ Values inner) (same : un
 /-- What an instruction does by its own rules: from the state and the values it takes to the state and what it gives. -/
 abbrev Rule := state → List instr → state → List instr → Prop
 
-/-- Every step the specification allows an instruction on the last of some values is one of this rule. -/
+/-- Every step the specification and the host allow an instruction on the last of some values is one of this rule. -/
 def Follows (instruction : instr) (rule : Rule) : Prop :=
-  ∀ {start next : config}, Step start next → ∀ {taken}, Values taken → start.2 = taken ++ [instruction] →
+  ∀ {start next : config}, Moves start next → ∀ {taken}, Values taken → start.2 = taken ++ [instruction] →
     ∃ under held given, taken = under ++ held ∧ next.2 = under ++ given ∧ rule start.1 held next.1 given
 
 /-- So the instruction, wherever it stands, takes what its rule says off the stack, and what it gives runs in its place. -/
@@ -80,7 +88,8 @@ def does : instr → Rule
       held = [] ∧ after = z ∧ given = [.REF_FUNC_ADDR address, .CALL_REF (.deftype callee.TYPE)]
   | .RETURN_CALL x => fun z held after given => ∃ address callee, (moduleinst_z z).FUNCS[x.toNat]? = some address ∧ (funcinst_z z)[address]? = some callee ∧
       held = [] ∧ after = z ∧ given = [.REF_FUNC_ADDR address, .RETURN_CALL_REF (.deftype callee.TYPE)]
-  | .CALL_REF _ => fun z held after given => after = z ∧ ((held = [.REF_NULL_ADDR] ∧ given = [.TRAP]) ∨
+  /- a call of the host's own function, else of one of a module's or of none -/
+  | .CALL_REF type => fun z held after given => HostCall (z, held ++ [.CALL_REF type]) (after, given) ∨ after = z ∧ ((held = [.REF_NULL_ADDR] ∧ given = [.TRAP]) ∨
       ∃ values address callee takes gives place locals body, (funcinst_z z)[address]? = some callee ∧ expanddt callee.TYPE = some (.FUNC takes gives) ∧
         callee.CODE = .wasm (.mk place locals body) ∧ values.length = takes.length ∧ held = vals_to_instrs values ++ [.REF_FUNC_ADDR address] ∧
         given = [.FRAME_ gives.length { LOCALS := (values.map some ++ locals.map fun l => default_val l.t).toArray, MODULE := callee.MODULE } [.LABEL_ gives.length [] body]])
@@ -148,6 +157,20 @@ def does : instr → Rule
         ((∀ table, table_z z x = some table → ∀ segment, elem_z z y = some segment → ¬ (i.toBits.toNat + n.toNat > table.REFS.size ∨ j.toNat + n.toNat > segment.REFS.size)) ∧
           ((n = 0 ∧ given = []) ∨ (n ≠ 0 ∧ ∃ segment r, elem_z z y = some segment ∧ segment.REFS[j.toNat]? = some r ∧
             given = [.CONST i, val_to_instr (.ref r), .TABLE_SET x, .CONST (numval.ofBits kind.toNumtype (i.toBits + 1)), .CONST (.I32 (j + 1)), .CONST (.I32 (n - 1)), .TABLE_INIT x y]))))
+  | .MEMORY_SIZE x => fun z held after given => ∃ kept pages, held = [] ∧ after = z ∧ mem_z z x = some kept ∧ kept.BYTES.size = pages * (64 * Ki) ∧
+      given = [.CONST (numval.ofBits kept.TYPE.at_.toNumtype (UInt64.ofNat pages))]
+  /- memory is given: of a run in which it is refused nothing is said -/
+  | .MEMORY_GROW x => fun z held after given => ∃ n kept more, ∃ kind : addrtype, held = [.CONST n] ∧ n.ntype = kind.toNumtype ∧ mem_z z x = some kept ∧
+      growmem kept n.toBits.toNat = some more ∧ with_meminst z x more = some after ∧ given = [.CONST (numval.ofBits kind.toNumtype (UInt64.ofNat (kept.BYTES.size / (64 * Ki))))]
+  | .LOAD type none x place => fun z held after given => ∃ i kept, held = [.CONST i] ∧ after = z ∧ mem_z z x = some kept ∧
+      ((i.toBits.toNat + place.offset.toNat + size_ type / 8 > kept.BYTES.size ∧ given = [.TRAP]) ∨ (i.toBits.toNat + place.offset.toNat + size_ type / 8 ≤ kept.BYTES.size ∧
+        given = [.CONST (nbytes_decode type ((kept.BYTES.toList.drop (i.toBits.toNat + place.offset.toNat)).take (size_ type / 8)))]))
+  | .STORE type none x place => fun z held after given => ∃ i value kept, held = [.CONST i, .CONST value] ∧ mem_z z x = some kept ∧
+      ((i.toBits.toNat + place.offset.toNat + size_ type / 8 > kept.BYTES.size ∧ after = z ∧ given = [.TRAP]) ∨ (i.toBits.toNat + place.offset.toNat + size_ type / 8 ≤ kept.BYTES.size ∧
+        with_mem z x (i.toBits.toNat + place.offset.toNat) (size_ type / 8) (ByteArray.mk (nbytes_encode value).toArray) = some after ∧ given = []))
+  | .STORE type (some narrow) x place => fun z held after given => ∃ i value kept, held = [.CONST i, .CONST value] ∧ mem_z z x = some kept ∧
+      ((i.toBits.toNat + place.offset.toNat + narrow.size.toNat / 8 > kept.BYTES.size ∧ after = z ∧ given = [.TRAP]) ∨ (i.toBits.toNat + place.offset.toNat + narrow.size.toNat / 8 ≤ kept.BYTES.size ∧
+        with_mem z x (i.toBits.toNat + place.offset.toNat) (narrow.size.toNat / 8) (ByteArray.mk (ibytes_ narrow.size.toNat (wrap__ (size_ type) narrow.size.toNat value.toBits.toNat)).toArray) = some after ∧ given = []))
   | .REF_FUNC x => fun z held after given => ∃ address, (moduleinst_z z).FUNCS[x.toNat]? = some address ∧ held = [] ∧ after = z ∧ given = [.REF_FUNC_ADDR address]
   | _ => fun _ _ _ _ => True
 
@@ -178,17 +201,17 @@ theorem amid (known : Values taken) (stuck : ¬ Values inner) (same : under ++ i
   have := last_of shape
   simp_all
 
-theorem follows : Follows instruction (does instruction) := by
-  intro start next step
+theorem own_follows {start next : config} (step : Step start next) : ¬ Amid Refusal start next → ∀ {taken}, Values taken → start.2 = taken ++ [instruction] →
+    ∃ under held given, taken = under ++ held ∧ next.2 = under ++ given ∧ does instruction start.1 held next.1 given := by
   induction step with
-  | ctxt_instrs step _ _ ih =>
-    intro taken known same
+  | ctxt_instrs step _ among ih =>
+    intro kept taken known same
     obtain ⟨_, fewer, shape, split⟩ := context_last known (values_rest step) same
-    obtain ⟨under, held, given, inner, gives, done⟩ := ih (taken := fewer) (fun value member => known value (by simp [split, member])) shape
+    obtain ⟨under, held, given, inner, gives, done⟩ := ih (fun refused => kept (.among refused among)) (taken := fewer) (fun value member => known value (by simp [split, member])) shape
     simp only at gives
     exact ⟨_ ++ under, held, given, by rw [split, inner, List.append_assoc], by simp_all, done⟩
   | pure step =>
-    intro taken known same
+    intro kept taken known same
     cases step
     case trap_instrs => exact ⟨[], taken, _, rfl, rfl, by rw [amid known (by simp [Values, instr_is_val]) same rfl rfl]; trivial⟩
     all_goals root same
@@ -215,7 +238,7 @@ theorem follows : Follows instruction (does instruction) := by
     case cvtop_trap => exact ⟨_, rfl, by assumption, rfl, .inr ⟨by assumption, rfl⟩⟩
     case br_if_false => exact ⟨_, rfl, rfl, by simp_all⟩
   | read step => 
-    intro taken known same
+    intro kept taken known same
     cases step
     case throw_ref_instrs => exact ⟨[], taken, _, rfl, rfl, by rw [amid known (by simp [Values, instr_is_val]) same rfl rfl]; trivial⟩
     all_goals root same
@@ -223,8 +246,8 @@ theorem follows : Follows instruction (does instruction) := by
     case loop => exact ⟨_, _, _, by assumption, by assumption, rfl, rfl, by simp_all⟩
     case call => exact ⟨_, _, by assumption, by assumption, rfl, rfl, by simp_all⟩
     case return_call => exact ⟨_, _, by assumption, by assumption, rfl, rfl, by simp_all⟩
-    case call_ref_null => exact ⟨rfl, .inl ⟨rfl, rfl⟩⟩
-    case call_ref_func => exact ⟨rfl, .inr ⟨_, _, _, _, _, _, _, _, by assumption, by assumption, by assumption, by omega, rfl, by simp_all⟩⟩
+    case call_ref_null => exact .inr ⟨rfl, .inl ⟨rfl, rfl⟩⟩
+    case call_ref_func => exact .inr ⟨rfl, .inr ⟨_, _, _, _, _, _, _, _, by assumption, by assumption, by assumption, by omega, rfl, by simp_all⟩⟩
     case local_get => exact ⟨_, by assumption, rfl, rfl, rfl⟩
     case global_get => exact ⟨_, by assumption, rfl, rfl, rfl⟩
     case ref_cast_succeed => exact ⟨_, _, rfl, by assumption, rfl, .inl rfl⟩
@@ -253,19 +276,47 @@ theorem follows : Follows instruction (does instruction) := by
     case table_init_oob => exact ⟨_, _, _, _, rfl, by assumption, rfl, .inl ⟨rfl, _, _, by assumption, by assumption, by assumption⟩⟩
     case table_init_zero => exact ⟨_, _, _, _, rfl, by assumption, rfl, .inr ⟨by assumption, .inl ⟨by assumption, rfl⟩⟩⟩
     case table_init_succ => exact ⟨_, _, _, _, rfl, by assumption, rfl, .inr ⟨by assumption, .inr ⟨by assumption, _, _, by assumption, by assumption, rfl⟩⟩⟩
+    case memory_size => exact ⟨_, _, rfl, rfl, by assumption, by assumption, rfl⟩
+    case load_num_oob => exact ⟨_, _, rfl, rfl, by assumption, .inl ⟨by assumption, rfl⟩⟩
+    case load_num_val => exact ⟨_, _, rfl, rfl, by assumption, .inr ⟨by assumption, by simp_all⟩⟩
     case struct_get_struct => exact ⟨rfl, .inr ⟨_, _, _, _, _, rfl, by assumption, by assumption, by assumption, rfl⟩⟩
-  | local_set | global_set => intro taken known same; root same; exact ⟨_, by assumption, rfl, rfl⟩
-  | throw => intro taken known same; root same; exact ⟨_, _, _, _, _, by assumption, by assumption, by assumption, by omega, rfl, rfl, by simp_all⟩
-  | struct_new => intro taken known same; root same; exact ⟨_, _, _, _, by assumption, by assumption, by omega, by assumption, rfl, rfl, by simp_all⟩
-  | struct_set_null => intro taken known same; root same; exact ⟨_, .inl ⟨rfl, rfl, rfl⟩⟩
-  | struct_set_struct => intro taken known same; root same; exact ⟨_, .inr ⟨_, _, _, _, _, rfl, by assumption, by assumption, by assumption, by assumption, by assumption, rfl⟩⟩
-  | array_new_fixed => intro taken known same; root same; exact ⟨_, _, _, _, by assumption, by assumption, by assumption, by assumption, rfl, rfl, by simp_all⟩
-  | array_set_null => intro taken known same; root same; exact ⟨_, _, .inl ⟨rfl, rfl, rfl⟩⟩
-  | array_set_oob => intro taken known same; root same; exact ⟨_, _, .inr ⟨_, _, rfl, by assumption, .inl ⟨by assumption, rfl, rfl⟩⟩⟩
-  | array_set_array => intro taken known same; root same; exact ⟨_, _, .inr ⟨_, _, rfl, by assumption, .inr ⟨_, _, _, by assumption, by assumption, by assumption, by assumption, by assumption, rfl⟩⟩⟩
-  | table_set_oob => intro taken known same; root same; exact ⟨_, _, _, _, rfl, by assumption, by assumption, .inl ⟨by assumption, rfl, rfl⟩⟩
-  | table_set_val => intro taken known same; root same; exact ⟨_, _, _, _, rfl, by assumption, by assumption, .inr ⟨by assumption, by assumption, rfl⟩⟩
-  | table_grow_succeed => intro taken known same; root same; exact ⟨_, _, _, _, rfl, by assumption, by assumption, .inl ⟨_, _, by assumption, by assumption, by assumption, rfl⟩⟩
-  | table_grow_fail => intro taken known same; root same; exact ⟨_, _, _, _, rfl, by assumption, by assumption, .inr ⟨rfl, rfl⟩⟩
+  | local_set | global_set => intro kept taken known same; root same; exact ⟨_, by assumption, rfl, rfl⟩
+  | throw => intro kept taken known same; root same; exact ⟨_, _, _, _, _, by assumption, by assumption, by assumption, by omega, rfl, rfl, by simp_all⟩
+  | struct_new => intro kept taken known same; root same; exact ⟨_, _, _, _, by assumption, by assumption, by omega, by assumption, rfl, rfl, by simp_all⟩
+  | struct_set_null => intro kept taken known same; root same; exact ⟨_, .inl ⟨rfl, rfl, rfl⟩⟩
+  | struct_set_struct => intro kept taken known same; root same; exact ⟨_, .inr ⟨_, _, _, _, _, rfl, by assumption, by assumption, by assumption, by assumption, by assumption, rfl⟩⟩
+  | array_new_fixed => intro kept taken known same; root same; exact ⟨_, _, _, _, by assumption, by assumption, by assumption, by assumption, rfl, rfl, by simp_all⟩
+  | array_set_null => intro kept taken known same; root same; exact ⟨_, _, .inl ⟨rfl, rfl, rfl⟩⟩
+  | array_set_oob => intro kept taken known same; root same; exact ⟨_, _, .inr ⟨_, _, rfl, by assumption, .inl ⟨by assumption, rfl, rfl⟩⟩⟩
+  | array_set_array => intro kept taken known same; root same; exact ⟨_, _, .inr ⟨_, _, rfl, by assumption, .inr ⟨_, _, _, by assumption, by assumption, by assumption, by assumption, by assumption, rfl⟩⟩⟩
+  | table_set_oob => intro kept taken known same; root same; exact ⟨_, _, _, _, rfl, by assumption, by assumption, .inl ⟨by assumption, rfl, rfl⟩⟩
+  | table_set_val => intro kept taken known same; root same; exact ⟨_, _, _, _, rfl, by assumption, by assumption, .inr ⟨by assumption, by assumption, rfl⟩⟩
+  | table_grow_succeed => intro kept taken known same; root same; exact ⟨_, _, _, _, rfl, by assumption, by assumption, .inl ⟨_, _, by assumption, by assumption, by assumption, rfl⟩⟩
+  | table_grow_fail => intro kept taken known same; root same; exact ⟨_, _, _, _, rfl, by assumption, by assumption, .inr ⟨rfl, rfl⟩⟩
+  | memory_grow_succeed => intro kept taken known same; root same; exact ⟨_, _, _, _, rfl, by assumption, by assumption, by assumption, by assumption, rfl⟩
+  | memory_grow_fail is => intro kept; exact absurd (is ▸ .here .grow) kept
+  | store_num_oob => intro kept taken known same; root same; exact ⟨_, _, _, rfl, by assumption, .inl ⟨by assumption, rfl, rfl⟩⟩
+  | store_num_val => intro kept taken known same; root same; exact ⟨_, _, _, rfl, by assumption, .inr ⟨by assumption, by assumption, rfl⟩⟩
+  | store_pack_oob => intro kept taken known same; root same; exact ⟨_, _, _, rfl, by assumption, .inl ⟨by assumption, rfl, rfl⟩⟩
+  | store_pack_val => intro kept taken known same; root same; exact ⟨_, _, _, rfl, by assumption, .inr ⟨by assumption, by assumption, rfl⟩⟩
+  | _ => intro kept taken known same; root same
+theorem call_follows {start next : config} (call : Amid HostCall start next) : ∀ {taken}, Values taken → start.2 = taken ++ [instruction] →
+    ∃ under held given, taken = under ++ held ∧ next.2 = under ++ given ∧ does instruction start.1 held next.1 given := by
+  induction call with
+  | here call =>
+    intro taken known same
+    have whole := call
+    cases call <;> (root same; exact .inl whole)
+  | among inner _ ih =>
+    intro taken known same
+    obtain ⟨_, fewer, shape, split⟩ := context_last known (call_not_values inner) same
+    obtain ⟨under, held, given, inner, gives, done⟩ := ih (taken := fewer) (fun value member => known value (by simp [split, member])) shape
+    simp only at gives
+    exact ⟨_ ++ under, held, given, by rw [split, inner, List.append_assoc], by simp_all, done⟩
   | _ => intro taken known same; root same
+theorem follows : Follows instruction (does instruction) := by
+  intro start next step
+  cases step with
+  | own step kept => exact own_follows step kept
+  | host call => exact call_follows call
 end Language.Wasm

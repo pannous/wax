@@ -5,6 +5,8 @@ import WasmPi.Validation.Closure.SubstPreservation
 import standing
 namespace Language.Wasm
 open _root_.Wasm
+variable [Hosted]
+set_option linter.unusedSectionVars false
 
 /-! ### The types a type names -/
 

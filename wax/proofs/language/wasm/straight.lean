@@ -3,6 +3,8 @@
 import instructions
 namespace Language.Wasm
 open _root_.Wasm
+variable [Hosted]
+set_option linter.unusedSectionVars false
 
 abbrev Locals := Array (Option val)
 /-- The stack as instructions, its top last; a list of values here has its top first. -/
@@ -260,6 +262,14 @@ theorem return_call_ends {store : store} {m : moduleinst} (known : m.FUNCS[x.toN
   obtain ⟨there, is⟩ := ends_tail (values_within (given := [.REF_FUNC_ADDR address]) (rest := .RETURN_CALL_REF _ :: rest) (values_cons (by simp [instr_is_val]) values_nil) h)
   exact ⟨there, _, is⟩
 
+/-- A call of the host's is one of a function that no module wrote. -/
+theorem host_called (call : HostCall (z, held ++ [.CALL_REF type]) next) :
+    ∃ before address callee, held = before ++ [.REF_FUNC_ADDR address] ∧ z.1.FUNCS[address]? = some callee ∧ callee.CODE = .host () := by
+  generalize same : held ++ [instr.CALL_REF type] = instructions at call
+  cases call with
+  | write host => obtain ⟨_, callee, found, code⟩ := host; exact ⟨[_, _, _, _], _, callee, (List.append_inj' (same.trans (List.append_assoc [_, _, _, _] [_] [_]).symm) rfl).1, found, code⟩
+  | exit host => obtain ⟨_, callee, found, code⟩ := host; exact ⟨[_], _, callee, (List.append_inj' (same.trans (List.append_assoc [_] [_] [_]).symm) rfl).1, found, code⟩
+
 /-- A function called with these arguments: its body runs in its own frame, lower than the call; where it traps the call does,
     where it ends or returns with values they stand in the call's place, and where it ends in another call that one runs there, lower too. -/
 theorem reference_ends {store : store} {own : frame} {under : List instr} {arguments : List val} (callee_known : store.FUNCS[address]? = some callee)
@@ -272,7 +282,12 @@ theorem reference_ends {store : store} {own : frame} {under : List instr} {argum
       (∀ type below vs address' callee' takes' gives', inside = .tail type (below ++ pushed vs ++ [.REF_FUNC_ADDR address']) → between.1.FUNCS[address']? = some callee' →
         expanddt callee'.TYPE = some (.FUNC takes' gives') → vs.length = takes'.length →
         Within lower (between.1, own) (under ++ pushed vs ++ [.REF_FUNC_ADDR address']) (.CALL_REF type :: rest) after outcome) := by
-  obtain ⟨under', held, between, given, shape, ⟨rfl, none | ⟨values, address', callee', takes', gives', place, locals', code, found, type, body, size', rfl, rfl⟩⟩, h⟩ := follows.ends rfl rfl h
+  obtain ⟨under', held, between, given, shape, call | ⟨rfl, none | ⟨values, address', callee', takes', gives', place, locals', code, found, type, body, size', rfl, rfl⟩⟩, h⟩ := follows.ends rfl rfl h
+  · obtain ⟨before, _, _, rfl, found, code⟩ := host_called call
+    rw [← List.append_assoc] at shape
+    cases (List.append_inj' shape rfl).2
+    cases callee_known.symm.trans found
+    cases code_known.symm.trans code
   · obtain ⟨rfl, rfl⟩ := none
     cases (List.append_inj' shape rfl).2
   rw [← List.append_assoc] at shape

@@ -4,6 +4,8 @@ import started
 import runtime
 namespace Language.Wasm
 open _root_.Wasm Language.Words
+variable [Hosted]
+set_option linter.unusedSectionVars false
 
 /-! ### Types that differ -/
 
@@ -40,6 +42,32 @@ theorem separate_of {m : moduleinst} {places : Places} (check : separated m.TYPE
 
 /-! ### Two halves of one store -/
 
+/-- The module's memory is there, a whole number of pages. -/
+def memory_there (s : store) (m : moduleinst) : Bool := match (m.MEMS[0]?).bind (s.MEMS[·]?) with
+  | some kept => decide (kept.TYPE.at_ = .I32) && decide (kept.BYTES.size % Language.Host.page = 0) && decide (kept.BYTES.size / Language.Host.page ≤ 65536)
+  | none => false
+/-- What a program shares with its host when it begins: the module's memory, and nothing seen yet. -/
+def first_world (s : store) (m : moduleinst) : Language.Host.World where
+  memory := (((m.MEMS[0]?).bind (s.MEMS[·]?)).map (·.BYTES.data.toList)).getD []
+  seen := []
+  answers n := Hosted.answers (s.DATAS.size + n)
+theorem first_outside {s : store} {m : moduleinst} (there : memory_there s m = true) : Outside ((m.MEMS[0]?).getD 0) s.DATAS s (first_world s m) := by
+  unfold memory_there at there
+  split at there <;> try cases there
+  next kept is =>
+  obtain ⟨address, at_, found⟩ := Option.bind_eq_some_iff.mp is
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at there
+  refine ⟨⟨kept, kept.BYTES.size / Language.Host.page, by rw [at_]; exact found, by simp [first_world, is], there.1.1, ?_, there.2⟩, by simp [first_world], rfl⟩
+  have := Nat.div_add_mod kept.BYTES.size Language.Host.page
+  rw [there.1.2, Nat.add_zero, Nat.mul_comm] at this; exact this.symm
+
+theorem memory_at {s : store} {m : moduleinst} (there : memory_there s m = true) : m.MEMS[0]? = some ((m.MEMS[0]?).getD 0) := by
+  unfold memory_there at there
+  split at there <;> try cases there
+  next kept is =>
+  obtain ⟨address, at_, _⟩ := Option.bind_eq_some_iff.mp is
+  rw [at_]; rfl
+
 /-- What the start of a module leaves for the two halves of its program. -/
 structure Begins (s : store) (m : moduleinst) (program runtime : Places) : Prop where
   separate : separated m.TYPES program = true
@@ -48,6 +76,7 @@ structure Begins (s : store) (m : moduleinst) (program runtime : Places) : Prop 
   started : (program.started ++ runtime.started).all (fun x => !((program.globals ++ runtime.globals).map (Layout.address m)).contains (Layout.address m x)) = true
   same : runtime.spelling = program.spelling ∧ runtime.cases = program.cases ∧ runtime.classes = program.classes ∧ runtime.lists = program.lists ∧ runtime.closing = program.closing ∧ runtime.boxes = program.boxes
   known : (frozenOf program.cases program.closing runtime.closures program.boxes).all (frozenOf program.cases program.closing program.closures program.boxes).contains = true
+  memory : memory_there s m = true
   one : Began s m program
   two : Began s m runtime
 
@@ -61,7 +90,7 @@ theorem nodups : ((program.globals.map (Layout.address m)).Nodup ∧ (runtime.gl
   have := of_decide_eq_true begins.globals
   rw [List.map_append, List.nodup_append] at this
   exact ⟨⟨this.1, this.2.1⟩, fun a one two => this.2.2 a one a two rfl⟩
-def layout : Layout := Layout.of m program 0 (separate_of begins.separate)
+def layout : Layout := Layout.of m program 0 s.DATAS (separate_of begins.separate)
 def mine : begins.layout.Side := .of begins.layout m program (fun _ is => is) begins.nodups.1.1
 def other : begins.layout.Side := .of begins.layout m runtime (fun _ is => List.contains_iff_mem.mp (List.all_eq_true.mp begins.known _ is)) begins.nodups.1.2
 theorem apart (address : globaladdr) (one : begins.mine.has address) : ¬ begins.other.has address := fun two => begins.nodups.2 _ (Layout.Side.of_has one) (Layout.Side.of_has two)
@@ -77,20 +106,20 @@ theorem started_apart (member : x ∈ program.started ++ runtime.started) : ¬ b
 
 variable {functions : Array funcinst} {sources : List subtype}
 /-- The program's half finds what it asks for. -/
-theorem half (numbers : begins.layout.Numbers begins.mine begins.other functions s.fresh) (loaded : Loaded sources m.TYPES.toList) (shapes : shapes_written sources program = true)
+theorem half (outward : Layout.Outward functions m program) (numbers : begins.layout.Numbers begins.mine begins.other functions s.fresh) (loaded : Loaded sources m.TYPES.toList) (shapes : shapes_written sources program = true)
     (raising : ∀ place, program.raise = some place → Layout.Raising functions m s place) (refusing : Layout.Refusing program) : begins.layout.Half numbers m program where
   named := Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_left _ is)) ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   shaped := Layout.shaped numbers (Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_left _ is)) ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩) rfl loaded shapes
-  starts := Layout.started numbers (Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_left _ is)) ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩) rfl loaded shapes rfl begins.one ⟨rfl, rfl⟩
+  starts := Layout.started numbers (Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_left _ is)) ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩) rfl loaded shapes rfl (memory_at begins.memory) outward begins.one ⟨rfl, rfl⟩
     fun _ is => begins.started_apart (List.mem_append_left _ is)
   raising := raising
   refusing := refusing
 /-- And the runtime's half. -/
-theorem other_half (numbers : begins.layout.Numbers begins.other begins.mine functions s.fresh.turned) (loaded : Loaded sources m.TYPES.toList) (shapes : shapes_written sources runtime = true)
+theorem other_half (outward : Layout.Outward functions m runtime) (numbers : begins.layout.Numbers begins.other begins.mine functions s.fresh.turned) (loaded : Loaded sources m.TYPES.toList) (shapes : shapes_written sources runtime = true)
     (raising : ∀ place, runtime.raise = some place → Layout.Raising functions m s place) (refusing : Layout.Refusing runtime) : begins.layout.Half numbers m runtime where
   named := Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_right _ is)) begins.same
   shaped := Layout.shaped numbers (Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_right _ is)) begins.same) rfl loaded shapes
-  starts := Layout.started numbers (Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_right _ is)) begins.same) rfl loaded shapes rfl begins.two ⟨rfl, rfl⟩
+  starts := Layout.started numbers (Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_right _ is)) begins.same) rfl loaded shapes rfl (memory_at begins.memory) outward begins.two ⟨rfl, rfl⟩
     fun _ is => (begins.started_apart (List.mem_append_right _ is)).symm
   raising := raising
   refusing := refusing
@@ -98,7 +127,7 @@ theorem other_half (numbers : begins.layout.Numbers begins.other begins.mine fun
 /-- The start leaves the store in order. -/
 theorem in_order : begins.layout.InOrder begins.mine begins.other s.FUNCS s.fresh s.fresh where
   functions := rfl
-  since := ⟨rfl, rfl, rfl, fun _ _ _ => rfl, fun _ _ h => h, fun _ _ h _ => h, List.prefix_refl _, List.prefix_refl _, List.prefix_refl _⟩
+  since := ⟨rfl, ⟨#[], Array.append_empty.symm⟩, rfl, fun _ _ _ => rfl, fun _ _ h => h, fun _ _ h _ => h, List.prefix_refl _, List.prefix_refl _, List.prefix_refl _⟩
   there address own := by
     have member : address ∈ (program.globals ++ runtime.globals).map (Layout.address m) := by
       rw [List.map_append]; exact List.mem_append.mpr (own.imp Layout.Side.of_has Layout.Side.of_has)
@@ -126,7 +155,8 @@ theorem Began.kept {layout : Layout} {known apart} (began : Began s m places) (t
   exact ⟨kept, two, 0, (same _ (own (by simp))).trans there, (same _ (own (by simp))).trans there', off, fun yes => absurd rfl yes⟩
 /-- A program that has made nothing and set nothing stands in the store. -/
 theorem Began.held {layout : Layout} {known apart} {mine : layout.Side} {functions : Array funcinst} {first now : Memory} (began : Began s m places) (numbers : layout.Numbers (Layout.Side.of layout m places known apart) mine functions first)
-    (same : ∀ x ∈ places.globals, now.GLOBALS[Layout.address m x]? = s.GLOBALS[Layout.address m x]?) (nothing : now.placed = []) : Held (layout.heap numbers) [] [] now where
+    (same : ∀ x ∈ places.globals, now.GLOBALS[Layout.address m x]? = s.GLOBALS[Layout.address m x]?) (nothing : now.placed = []) (outside : layout.outside now world) : Held (layout.heap numbers) [] [] world now where
+  outside := outside
   size := by rw [nothing]; rfl
   shaped _ _ _ is := by cases is
   apart one _ _ _ _ _ _ _ _ is := by rw [nothing] at is; cases is
@@ -187,19 +217,19 @@ rests_on Began.held
 /-- Once the runtime has its variables and keeps no big int yet, the program's half is ready, with nothing made. -/
 theorem Begins.numbered {s : store} {m : moduleinst} {program runtime : Places} (begins : Begins s m program runtime) {kept : List Int} {state : Language.Forms.State} {now : Memory}
     (ready : (begins.layout.heap (Layout.runtime_from (mine := begins.mine) (other := begins.other) (functions := s.FUNCS) (first := s.fresh) s.fresh)).ready now)
-    (held : Held (begins.layout.heap (Layout.runtime_from (mine := begins.mine) (other := begins.other) (functions := s.FUNCS) (first := s.fresh) s.fresh)) state.objects state.globals now) (numbering : Kernel.Numbering state []) :
+    (held : Held (begins.layout.heap (Layout.runtime_from (mine := begins.mine) (other := begins.other) (functions := s.FUNCS) (first := s.fresh) s.fresh)) state.objects state.globals state.world now) (numbering : Kernel.Numbering state []) :
     (begins.layout.heap (Layout.machine (functions := s.FUNCS) (first := s.fresh) kept begins.apart)).ready now.turned ∧
-      Held (begins.layout.heap (Layout.machine (functions := s.FUNCS) (first := s.fresh) kept begins.apart)) [] [] now.turned := by
+      Held (begins.layout.heap (Layout.machine (functions := s.FUNCS) (first := s.fresh) kept begins.apart)) [] [] state.world now.turned := by
   obtain ⟨order, keeps, spares⟩ := ready
   have same : ∀ x ∈ program.globals, now.turned.GLOBALS[Layout.address m x]? = s.GLOBALS[Layout.address m x]? := fun x member =>
     spares.globals _ fun own => begins.nodups.2 _ (List.mem_map_of_mem member) (Layout.Side.of_has own)
   have there : ∀ x ∈ program.globals, ∃ kept, s.GLOBALS[Layout.address m x]? = some kept := fun x member => by
     obtain ⟨_, kept, _, there, rfl⟩ := begins.there_at (List.mem_append_left _ member); exact ⟨kept, there⟩
   have none_ : now.ints = [] := spares.ints
-  have whole : Held (begins.layout.heap (Layout.runtime (mine := begins.mine) (other := begins.other) (functions := s.FUNCS) (first := s.fresh))) state.objects state.globals now := by
+  have whole : Held (begins.layout.heap (Layout.runtime (mine := begins.mine) (other := begins.other) (functions := s.FUNCS) (first := s.fresh))) state.objects state.globals state.world now := by
     refine Layout.held_alike (one := Layout.runtime_from (mine := begins.mine) (other := begins.other) (functions := s.FUNCS) (first := s.fresh) s.fresh) ?_ held
     rfl
-  refine ⟨⟨order.turned, begins.one.kept there same, state, ⟨order, keeps, trivial⟩, whole, ?_, ?_⟩, begins.one.held _ same spares.others⟩
+  refine ⟨⟨order.turned, begins.one.kept there same, state, ⟨order, keeps, trivial⟩, whole, ?_, ?_⟩, begins.one.held _ same spares.others (held.outside.as rfl rfl)⟩
   · show Kernel.Numbering state now.ints; rw [none_]; exact numbering
   · show ∀ n ∈ now.ints, n ∈ kept; rw [none_]; exact fun _ is => nomatch is
 
@@ -257,35 +287,63 @@ theorem first_meets {forms : List Form} {types : List Ty} {code more : List inst
     · cases no
 rests_on first_meets
 
+/-- What the end of a function that gives nothing means for the run around its call. -/
+structure Comes (own : frame) (under rest : List instr) (d : Nat) (final : _root_.Wasm.state) (outcome : Outcome) (between : _root_.Wasm.state) (inside : Outcome) : Prop where
+  fallen : inside = .trap ∨ (∃ exception, inside = .thrown exception) → final = (between.1, own) ∧ outcome = inside
+  valued : ∀ vs, vs.length = 0 → (inside = .values (pushed vs) ∨ ∃ below, inside = .returned (below ++ pushed vs)) → Within d (between.1, own) (under ++ pushed vs) rest final outcome
+  called : ∀ type below vs address' callee' takes' gives', inside = .tail type (below ++ pushed vs ++ [.REF_FUNC_ADDR address']) → between.1.FUNCS[address']? = some callee' →
+    expanddt callee'.TYPE = some (.FUNC takes' gives') → vs.length = takes'.length → Within d (between.1, own) (under ++ pushed vs ++ [.REF_FUNC_ADDR address']) (.CALL_REF type :: rest) final outcome
 /-- Each call of the function that runs a program's statements comes past the first of them, which make the runtime's variables, to a store in which the
     program's heap is ready, with nothing made and no big int kept. -/
 theorem Begins.opened {s s' : store} {module : module_} {eas : List externaddr} {program runtime : Places} {entries : List Entry} (begins : Begins s' m program runtime) (is : leaves s module eas = some (s', m))
     (types : types_right [] module.types = true) (check : compiles exported runtime entries = true) (installed : Installed s'.FUNCS m entries) (alone : runtime.equal = none)
     (half : ∀ numbers : begins.layout.Numbers begins.other begins.mine s'.FUNCS s'.fresh.turned, begins.layout.Half numbers m runtime)
     {x : Nat} {place : typeidx} {locals : List local_} {body further : List instr} (own_ : (funcsxa eas).length ≤ x) (there : module.funcs[x - (funcsxa eas).length]? = some ⟨place, locals, body⟩)
-    (takes : function_written (written_types module.types) place 0 0 = true) {forms : List Form} {read : List Ty} {after : Slots} {fuel : Nat}
-    (reading : reads (moduleOf exported runtime entries) locals.length .nothing fuel false [] [] forms body = some (read, after, further)) {done : State} {values : List Value} (gave : Give Kernel.inWords {} forms done values)
+    (takes : function_written (written_types module.types) place 0 0 = true) {form : Form} {read : Ty} {after : Slots} {fuel : Nat}
+    (reading : reads (moduleOf exported runtime entries) locals.length .nothing fuel false [] [] [form] body = some ([read], after, dropped read ++ further)) {done : State} {values : List Value} (gave : Give Kernel.inWords { world := first_world s' m } [form] done values)
     (numbering : Kernel.Numbering done []) {kept : List Int} {d : Nat} {address : funcaddr} {own : frame} {under rest : List instr} {type : typeuse} {final : _root_.Wasm.state} {outcome : Outcome}
     (short : d ≤ 2 ^ 62) (at_address : m.FUNCS[x]? = some address) (h : Within d (s', own) (under ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) final outcome) :
-    ∃ (lower : Nat) (s : Memory) (locals : Locals) (vs : List val) (between : _root_.Wasm.state) (inside : Outcome), lower < d ∧
+    ∃ (lower : Nat) (s : Memory) (locals' : Locals) (between : _root_.Wasm.state) (inside : Outcome), lower < d ∧
       (begins.layout.heap (Layout.machine (first := s'.fresh) (functions := s'.FUNCS) kept begins.apart)).ready s ∧
-      Held (begins.layout.heap (Layout.machine (first := s'.fresh) (functions := s'.FUNCS) kept begins.apart)) [] [] s ∧ Within lower (s, ⟨locals, m⟩) (pushed vs) further between inside := by
+      Good (begins.layout.heap (Layout.machine (first := s'.fresh) (functions := s'.FUNCS) kept begins.apart)) (fun _ => none) locals.length [] { world := done.world } s locals' ∧ Within lower (s, ⟨locals', m⟩) [] further between inside ∧
+      Comes own under rest lower final outcome between inside := by
   let numbers : begins.layout.Numbers begins.other begins.mine s'.FUNCS s'.fresh.turned := Layout.runtime_from s'.fresh
   have carries : Carries Kernel.inWords s'.FUNCS m (begins.layout.heap numbers) (moduleOf exported runtime entries) :=
     compiles_carries (room := .words) check installed ((half numbers).serves (fun _ is => by cases is) fun _ is => by rw [alone] at is; cases is)
   obtain ⟨address', declared, at_address', found, known⟩ := left_function is own_ there
   cases at_address.symm.trans at_address'
   obtain ⟨_, gives, expands, none_, nothing⟩ := function_is (leaves_typed is types) takes known
-  obtain ⟨lower, between, inside, less, ends, _, _, called⟩ := reference_ends (arguments := []) found expands rfl nothing.symm (by simpa [vals_to_instrs] using h)
+  obtain ⟨lower, between, inside, less, ends, fallen, valued, called⟩ := reference_ends (arguments := []) found expands rfl nothing.symm (by simpa [vals_to_instrs] using h)
   obtain ⟨used, body_is, compiled⟩ := reads_compiled fuel reading
   have there {x} (is : x ∈ runtime.globals) : ∃ kept, s'.GLOBALS[Layout.address m x]? = some kept := by
     obtain ⟨_, kept, _, there, rfl⟩ := begins.there_at (List.mem_append_right _ is); exact ⟨kept, there⟩
   have ready : (begins.layout.heap numbers).ready s'.fresh := ⟨begins.in_order.turned, begins.two.kept (fun _ is => there is) (fun _ _ => rfl), Layout.Spares.same⟩
-  have start : Good (begins.layout.heap numbers) (fun _ => none) locals.length [] {} s'.fresh (([] : List val).map some ++ locals.map fun l => default_val l.t).toArray :=
-    ⟨by simp, begins.two.held numbers (fun _ _ => rfl) rfl, fun _ _ _ is => by cases is⟩
-  obtain ⟨s, locals, vs, later, good, _, go⟩ := first_meets carries (Nat.le_trans (Nat.le_of_lt less) short) compiled gave ready start (by rw [← body_is]; exact ends) called
+  have start : Good (begins.layout.heap numbers) (fun _ => none) locals.length [] { world := first_world s' m } s'.fresh (([] : List val).map some ++ locals.map fun l => default_val l.t).toArray :=
+    ⟨by simp, begins.two.held numbers (fun _ _ => rfl) rfl ((first_outside begins.memory).as rfl rfl), fun _ _ _ is => by cases is⟩
+  obtain ⟨s, locals, vs, later, good, stand, go⟩ := first_meets carries (Nat.le_trans (Nat.le_of_lt less) short) (.dropped compiled) gave ready start (by rw [List.append_assoc, ← body_is]; exact ends) called
   obtain ⟨ready', held⟩ := begins.numbered (kept := kept) later.1 good.objects numbering
-  exact ⟨lower, s.turned, locals, vs, between, inside, less, ready', held, go⟩
+  cases stand with | cons one none =>
+  cases none; cases one
+  exact ⟨lower, s.turned, locals, between, inside, less, ready', ⟨good.size_is, held, nofun⟩, go, fallen, fun vs none => valued vs (by omega), called⟩
+/-- And so the run of the whole program comes to what its other statements do, begun with nothing made: they give their value and the run goes on after the
+    call, or they stop or raise and so does the run. -/
+theorem Begins.ran {s s' : store} {module : module_} {eas : List externaddr} {program runtime : Places} {entries mine : List Entry} (begins : Begins s' m program runtime) (is : leaves s module eas = some (s', m))
+    (types : types_right [] module.types = true) (check : compiles exported runtime entries = true) (installed : Installed s'.FUNCS m entries) (alone : runtime.equal = none)
+    (half : ∀ numbers : begins.layout.Numbers begins.other begins.mine s'.FUNCS s'.fresh.turned, begins.layout.Half numbers m runtime)
+    {x : Nat} {place : typeidx} {locals : List local_} {body further : List instr} (own_ : (funcsxa eas).length ≤ x) (there : module.funcs[x - (funcsxa eas).length]? = some ⟨place, locals, body⟩)
+    (takes : function_written (written_types module.types) place 0 0 = true) {form others : Form} {read type' : Ty} {after last : Slots} {fuel fuel' : Nat}
+    (reading : reads (moduleOf exported runtime entries) locals.length .nothing fuel false [] [] [form] body = some ([read], after, dropped read ++ further)) {done : State} {values : List Value}
+    (gave : Give Kernel.inWords { world := first_world s' m } [form] done values) (numbering : Kernel.Numbering done []) {kept : List Int}
+    (carries : Carries (exported.within (.machine kept)) s'.FUNCS m (begins.layout.heap (Layout.machine (first := s'.fresh) (functions := s'.FUNCS) kept begins.apart)) (moduleOf exported program mine))
+    (reading' : reads (moduleOf exported program mine) locals.length .nothing fuel' true [] [] [others] further = some ([type'], last, [])) (fits : Ty.nothing.or_never type')
+    {d : Nat} {address : funcaddr} {own : frame} {under rest : List instr} {type : typeuse} {final : _root_.Wasm.state} {outcome : Outcome}
+    (short : d ≤ 2 ^ 62) (at_address : m.FUNCS[x]? = some address) (h : Within d (s', own) (under ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) final outcome) :
+    ∃ s : Memory, Returned (exported.within (.machine kept)) (begins.layout.heap (Layout.machine (first := s'.fresh) (functions := s'.FUNCS) kept begins.apart)) .nothing { world := done.world } others s own under rest d final outcome := by
+  obtain ⟨lower, s, locals', between, inside, less, ready, good, go, comes⟩ := begins.opened is types check installed alone half own_ there takes reading gave numbering (kept := kept) short at_address h
+  obtain ⟨used, body_is, compiled⟩ := reads_compiled fuel' reading'
+  rw [List.append_nil] at body_is; subst body_is
+  exact ⟨s, body_meets carries (by omega) (fun e low => (calls_meet carries e (by omega)).1) (fun e low => (calls_meet carries e (by omega)).2) rfl fits compiled ready good go (Nat.le_of_lt less) comes.fallen comes.valued comes.called⟩
+rests_on Begins.ran
 rests_on Begins.opened
 end
 rests_on Begins.numbered

@@ -4,9 +4,12 @@ import sound
 import helpers
 import closures
 import slices
+import held
 namespace Language.Wasm
 open _root_.Wasm Language.Words
 open Language.Forms (Form Pattern Program limitOf)
+variable [Hosted]
+set_option linter.unusedSectionVars false
 
 instance {type one : Ty} : Decidable (type.or_never one) := inferInstanceAs (Decidable (_ ∨ _))
 
@@ -129,6 +132,13 @@ theorem chosen_is {read : Bool → Option Read} (h : chosen read last = some typ
     next same => exact .inr ⟨rfl, _, _, by rw [is, after_code_is same, List.append_nil]⟩
   · cases h
 
+/-- Ints read with their code, of each the lower half. -/
+def reads_narrow (self : Slots → List Form → List instr → Option Read) : Slots → List Form → List instr → Option (Slots × List instr)
+  | slots, [], code => some (slots, code)
+  | slots, form :: forms, code => match self slots [form] code with
+    | some ([type], between, .CVTOP (.inn .I32) (.inn .I64) .WRAP :: rest) => if type.plain = .int then reads_narrow self between forms rest else none
+    | _ => none
+
 /-- One form read with its code, the forms in it by `self`, by `own` where the size of an int counts; none where the code is another. -/
 def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List Label → Slots → List Form → List instr → Option Read)
     (last : Bool) (labels : List Label) (slots : Slots) (forms : List Form) (code : List instr) : Option Read :=
@@ -242,6 +252,8 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List L
             | none => none
           | none => none
         else none
+      | some ([.enum enum], between, .STRUCT_GET none _ 0 :: .CONST (.I32 first) :: rest) =>
+        if numbers_all m.cases enum first patterns results = true then (after_code [.BINOP (.inn .I32) (.int .SUB), widen] rest).map fun rest => ([.small 32], between, rest) else none
       | _ => none
     | [.loop condition body], .BLOCK (._RESULT none) [.LOOP (._RESULT none) inside] :: rest => match self false (.arm :: .arm :: labels) slots [condition] inside with
       | some ([.truth], between, .TESTOP (.inn .I32) .EQZ :: .BR_IF out :: inside) =>
@@ -332,7 +344,11 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List L
           else none
         | _, _ => none
       | _ => none
-    | [.prim operation forms], code => match own false labels slots forms code, rowOf operation with
+    | [.prim operation forms], code => match m.crossing operation forms.length with
+      | some (type, crossing) => match reads_narrow (own false labels) slots forms code with
+        | some (after, rest) => (after_code crossing rest).map fun rest => ([type], after, rest)
+        | none => none
+      | none => match own false labels slots forms code, rowOf operation with
       | some (types, after, .CALL place :: rest), none => match m.helpers operation (types.map Ty.plain) with
         | some signature => if place = signature.place then some ([signature.gives], after, rest) else none
         | none => none
@@ -349,13 +365,11 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List L
         | some type => (after_code [row.machine] (machine :: rest)).map fun rest => ([type], after, rest)
         | none => none
       | _, _ => none
-    | [.call key forms], code => match m.constant key, forms, m.operator key with
+    | [.call key forms], code => match m.constant key, forms, (m.operator key forms).bind fun form => own false labels slots [form] code with
       | some form, [], _ => match own false labels slots [form] code with
         | some ([type], after, rest) => if after = slots then some ([type], slots, rest) else none
         | _ => none
-      | _, forms, some (operation, count) => match own false labels slots [.prim operation forms] code with
-        | some ([type], after, rest) => if count = forms.length then some ([type], after, rest) else none
-        | _ => none
+      | _, _, some ([type], after, rest) => some ([type], after, rest)
       | _, forms, _ => match self false labels slots forms code with
         | some (types, after, .CALL place :: rest) => match (m.functions key).find? fun signature => types = signature.takes ∧ place = signature.place with
           | some signature => some ([signature.gives], after, rest)
@@ -462,6 +476,26 @@ theorem reads_arms_compiled {result : Option valtype} {self : Bool → List Labe
       exact ⟨⟨_, _, _, _, _, _⟩ :: arms, _, by rw [after_code_is head, List.append_assoc]; rfl, rfl, rfl, .arm test opens rfl stand, by simpa using ⟨compiled, all⟩⟩
     · cases h
 
+theorem reads_narrow_is {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self) : ∀ {forms slots code after rest}, reads_narrow (self false labels) slots forms code = some (after, rest) →
+    ∃ used, code = used ++ rest ∧ Compiled m size gives false labels slots forms (List.replicate forms.length .narrow) used after
+  | [], _, _, _, _, h => by cases h; exact ⟨[], rfl, .nil⟩
+  | form :: forms, _, _, _, _, h => by
+    unfold reads_narrow at h
+    split at h <;> try cases h
+    next read =>
+    split at h <;> try cases h
+    next plain =>
+    obtain ⟨first, rfl, first_is⟩ := ih read
+    have first_is := first_is.fitted Ty.plain Ty.fits_plain
+    rw [List.map_cons, plain] at first_is
+    cases forms with
+    | nil =>
+      simp only [reads_narrow, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      exact ⟨first ++ [narrow], by simp, .narrowed first_is⟩
+    | cons next forms =>
+      obtain ⟨used, rfl, compiled⟩ := reads_narrow_is ih h
+      exact ⟨(first ++ [narrow]) ++ used, by simp, .cons (.narrowed first_is) compiled⟩
 set_option maxHeartbeats 1000000 in
 theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size gives self) : Reads m size gives (reads_one m size gives own self) := by
     intro last labels slots forms code types after rest h
@@ -613,6 +647,16 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       obtain ⟨_, other_is⟩ := arm no
       exact ⟨first ++ [_], by simp, .choose first_is one_is other_is is.1 is.2.1 is.2.2⟩
     · split at h <;> try cases h
+      rotate_left
+      · next inner =>
+        split at h <;> try cases h
+        next all =>
+        rw [Option.map_eq_some_iff] at h
+        obtain ⟨rest, tail, same⟩ := h
+        cases same
+        obtain ⟨first, rfl, first_is⟩ := ih inner
+        rw [after_code_is tail]
+        exact ⟨first ++ number_code _ _, by rw [List.append_assoc]; rfl, .numbering first_is all⟩
       next inner =>
       split at h <;> try cases h
       next is =>
@@ -780,7 +824,17 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       obtain ⟨first, rfl, first_is⟩ := ih inner
       obtain ⟨used, rfl, compiled⟩ := ih given
       exact ⟨first ++ .LOCAL_SET _ :: .LOCAL_GET _ :: .STRUCT_GET none _ 1 :: (used ++ [_, _, _]), by simp, .apply first_is known closing unused inside fresh compiled⟩
-    · split at h <;> try cases h
+    · split at h
+      · next known =>
+        split at h <;> try cases h
+        next inner =>
+        rw [Option.map_eq_some_iff] at h
+        obtain ⟨rest, tail, same⟩ := h
+        cases same
+        obtain ⟨first, rfl, first_is⟩ := reads_narrow_is own_ih inner
+        rw [after_code_is tail]
+        exact ⟨first ++ _, by simp, .crossed first_is known⟩
+      split at h <;> try cases h
       · next inner _ =>
         split at h <;> try cases h
         next known =>
@@ -827,12 +881,9 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
         subst same
         obtain ⟨first, rfl, first_is⟩ := own_ih inner
         exact ⟨first, rfl, .constant known first_is⟩
-      · next known _ =>
-        split at h <;> try cases h
-        next inner =>
-        split at h <;> cases h
-        next same =>
-        subst same
+      · next found =>
+        cases h
+        obtain ⟨form, known, inner⟩ := Option.bind_eq_some_iff.mp found
         obtain ⟨first, rfl, first_is⟩ := own_ih inner
         exact ⟨first, rfl, .word known first_is⟩
       split at h <;> try cases h
@@ -888,10 +939,13 @@ theorem reads_compiled : ∀ fuel, Reads m size gives (reads m size gives fuel) 
 
 /-! ### A module's functions at once -/
 
-/-- A function that is one operation on its parameters in turn, and their number. -/
-def operatorOf (program : Program) (key : String) : Option (String × Nat) := match program.function key with
+/-- What a call stands for in the code, of a function that is one operation on its parameters in turn or picks a number by its parameter's case. -/
+def operatorOf (program : Program) (key : String) (given : List Form) : Option Form := match program.function key with
   | some ⟨_, parameters, .prim operation forms⟩ =>
-    if parameters.Nodup ∧ forms.length = parameters.length ∧ (parameters.zip forms).all (fun (name, form) => named form == some name) then some (operation, parameters.length) else none
+    if parameters.Nodup ∧ forms.length = parameters.length ∧ (parameters.zip forms).all (fun (name, form) => named form == some name) ∧ parameters.length = given.length then some (.prim operation given) else none
+  | some ⟨_, [parameter], .fits (.name subject) patterns results⟩ => match given with
+    | [form] => if subject = parameter ∧ patterns.all nameless = true ∧ results.all (· matches .number _) = true then some (.fits form patterns results) else none
+    | _ => none
   | _ => none
 where named : Form → Option String | .name key => some key | _ => none
 theorem all_named : ∀ {parameters : List String} {forms : List Form}, forms.length = parameters.length →
@@ -903,13 +957,16 @@ theorem all_named : ∀ {parameters : List String} {forms : List Form}, forms.le
     unfold operatorOf.named at one
     split at one <;> cases one
     rw [all_named (by simpa using count) all]; rfl
-theorem operatorOf_is (h : operatorOf program key = some operation) : ∃ name parameters, parameters.Nodup ∧ parameters.length = operation.2 ∧
-    program.function key = some ⟨name, parameters, .prim operation.1 (parameters.map .name)⟩ := by
+theorem operatorOf_is (h : operatorOf program key given = some form) {state after : Language.Forms.State} {ending : Language.Forms.Outcome} (ends : Language.Forms.Ends program state form after ending) : Language.Forms.Ends program state (.call key given) after ending := by
   unfold operatorOf at h
   split at h <;> try cases h
-  next found =>
-  split at h <;> cases h
-  next is => exact ⟨_, _, is.1, rfl, by rw [found, all_named is.2.1 is.2.2]⟩
+  · next found =>
+    split at h <;> cases h
+    next is => exact word_ends (by rw [found, all_named is.2.1 is.2.2.1]) is.1 is.2.2.2 ends
+  · next found =>
+    split at h <;> try cases h
+    split at h <;> cases h
+    next is => obtain ⟨rfl, plain, numbers⟩ := is; exact pick_ends found plain numbers ends
 
 /-- A function of no parameters that is one literal. -/
 def constantOf (program : Program) (key : String) : Option Form := match program.function key with
@@ -941,6 +998,7 @@ theorem helping_is {entries : List Entry} (h : helping entries operation takes =
   exact ⟨rfl, f, List.mem_of_find?_eq_some found⟩
 
 abbrev itemRead : String := "list_item"
+abbrev memoryHeld : String := "memory_held"
 abbrev itemAdded : String := "list_add"
 abbrev itemSet : String := "list_set"
 abbrev itemsSliced : String := "list_slice"
@@ -955,7 +1013,7 @@ def Places.keeping (places : Places) (key : String) : Bool := match places.closu
 def moduleOf (program : Program) (places : Places) (entries : List Entry) : Module where
   toPlaces := places
   functions key := if (program.function key).isSome ∧ places.keeping key = false then (entries.filter (·.1 == key)).map (·.2.1) else []
-  helpers operation takes := if operation ∈ [itemRead, itemAdded, itemSet, itemsSliced] then helping entries operation takes else none
+  helpers operation takes := if operation ∈ [itemRead, itemAdded, itemSet, itemsSliced, memoryHeld] then helping entries operation takes else none
   operator := operatorOf program
   constant := constantOf program
   defined := program.function
@@ -964,6 +1022,13 @@ def scratch : List local_ → Bool | [l] => (default_val l.t).isSome | _ => fals
 theorem scratch_is {locals : List local_} (h : scratch locals = true) : ∃ l empty, locals = [l] ∧ default_val l.t = some empty := by
   unfold scratch at h; split at h
   · exact ⟨_, _, rfl, (Option.isSome_iff_exists.mp h).choose_spec⟩
+  · cases h
+
+/-- One local of an int of 32 bits. -/
+def one_int : List local_ → Bool | [⟨.numtype (.inn .I32)⟩] => true | _ => false
+theorem one_int_is {locals : List local_} (h : one_int locals = true) : locals = [⟨.numtype (.inn .I32)⟩] := by
+  unfold one_int at h; split at h
+  · rfl
   · cases h
 
 /-- The type of the place's check: the struct every list is one of. -/
@@ -986,6 +1051,7 @@ def helps (places : Places) (entries : List Entry) (operation : String) (signatu
           | some refusal => all_alike (set_code made (baseOf f.body) owned.place refusal) f.body
           | none => false
     | none => false
+  | [.int] => operation == memoryHeld && signature.gives == .nothing && one_int f.locals && all_alike held_code f.body
   | _ => false
 
 /-- The locals an inner function puts what it keeps in. -/
@@ -1041,7 +1107,7 @@ theorem apart_tags {tag : α → u32} {cases : List (String × α)} (h : apart t
 
 /-- Each function's code is what its forms compile to. The kernel computes it on a real module. -/
 def compiles (program : Program) (places : Places) (entries : List Entry) : Bool :=
-  [itemRead, itemAdded, itemSet, itemsSliced, listOwned].all (fun key => (program.function key).isNone && !places.keeping key) && (program.function handing).isNone && apart (·.tag) places.cases && entries.all (Entry.right program places entries) &&
+  [itemRead, itemAdded, itemSet, itemsSliced, listOwned, memoryHeld].all (fun key => (program.function key).isNone && !places.keeping key) && (program.function handing).isNone && apart (·.tag) places.cases && entries.all (Entry.right program places entries) &&
     places.closures.all fun (key, made) => made.right program places entries key
 
 /-- The functions stand in a store as the module declares them. -/
@@ -1060,11 +1126,11 @@ theorem found_in {entries : List (String × α)} (h : entries.lookup key = some 
     · next same => simp_all
     · exact List.mem_cons_of_mem _ (ih h)
 
-theorem undefined_helpers (check : compiles program places entries = true) : ∀ key ∈ [itemRead, itemAdded, itemSet, itemsSliced, listOwned], program.function key = none ∧ places.keeping key = false := fun key member => by
+theorem undefined_helpers (check : compiles program places entries = true) : ∀ key ∈ [itemRead, itemAdded, itemSet, itemsSliced, listOwned, memoryHeld], program.function key = none ∧ places.keeping key = false := fun key member => by
   simp only [compiles, Bool.and_eq_true] at check
   simpa using List.all_eq_true.mp check.1.1.1.1 key member
 /-- What an entry that is no function of the program is checked for. -/
-theorem helps_known (check : compiles program places entries = true) (installed : Installed functions m entries) (member : (key, signature, f) ∈ entries) (one : key ∈ [itemRead, itemAdded, itemSet, itemsSliced, listOwned]) :
+theorem helps_known (check : compiles program places entries = true) (installed : Installed functions m entries) (member : (key, signature, f) ∈ entries) (one : key ∈ [itemRead, itemAdded, itemSet, itemsSliced, listOwned, memoryHeld]) :
     helps places entries key signature f = true ∧ ∃ address callee takes gives, m.FUNCS[signature.place.toNat]? = some address ∧ functions[address]? = some callee ∧
       callee.CODE = .wasm f ∧ callee.MODULE = m ∧ expanddt callee.TYPE = some (.FUNC takes gives) ∧ gives.length = signature.gives.size ∧ takes.length = signature.takes.length := by
   obtain ⟨undefined, unkept⟩ := undefined_helpers check _ one
@@ -1088,11 +1154,19 @@ theorem owns_known {heap : Heap functions} (check : compiles program places entr
   | [one], [], _, _ => exact owned_owns known serves.listed at_address found type (by rw [code, all_alike_is same, ← locals]) blank home
 
 theorem helps_operates {heap : Heap functions} (check : compiles program places entries = true) (installed : Installed functions m entries) (serves : heap.Serves m places room)
-    (member : (operation, signature, f) ∈ entries) (one : operation = itemRead ∨ operation = itemsSliced ∨ operation = itemAdded ∨ operation = itemSet) : heap.Operates m signature.place operation signature.takes signature.gives := by
-  obtain ⟨right, address, callee, takes, gives, at_address, found, code, home, type, size, count⟩ := helps_known check installed member (by rcases one with rfl | rfl | rfl | rfl <;> simp)
+    (member : (operation, signature, f) ∈ entries) (one : operation = itemRead ∨ operation = itemsSliced ∨ operation = itemAdded ∨ operation = itemSet ∨ operation = memoryHeld) : heap.Operates m signature.place operation signature.takes signature.gives := by
+  obtain ⟨right, address, callee, takes, gives, at_address, found, code, home, type, size, count⟩ := helps_known check installed member (by rcases one with rfl | rfl | rfl | rfl | rfl <;> simp)
   obtain ⟨place, takes_are, given⟩ := signature
   unfold helps at right
   split at right <;> try cases right
+  rotate_left
+  · next is =>
+    simp only at is size count at_address
+    subst is
+    simp only [Bool.and_eq_true, beq_iff_eq] at right
+    obtain ⟨⟨⟨rfl, rfl⟩, locals⟩, same⟩ := right
+    have locals := one_int_is locals
+    exact held_operates serves.memory at_address found type ⟨count, size⟩ (by rw [code, all_alike_is same, ← locals]) home
   next item more is =>
   simp only at is size count at_address
   subst is
@@ -1101,7 +1175,10 @@ theorem helps_operates {heap : Heap functions} (check : compiles program places 
   simp only [Bool.and_eq_true, bne_iff_ne] at right
   obtain ⟨⟨some_item, real⟩, right⟩ := right
   rw [serves.lists] at known
-  rcases one with rfl | rfl | rfl | rfl
+  rcases one with rfl | rfl | rfl | rfl | rfl
+  rotate_right
+  · simp [memoryHeld, listOwned, itemRead, itemsSliced, itemAdded, itemSet] at right
+    split at right <;> cases right
   · simp only [show (itemRead = listOwned) = False from eq_false (by decide), ite_false, ite_true, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at right
     obtain ⟨⟨⟨rfl, rfl⟩, no_locals⟩, right⟩ := right
     split at right <;> try cases right
@@ -1134,7 +1211,7 @@ theorem compiles_carries {heap : Heap functions} (check : compiles program place
     rw [← serves.cases] at one other
     simp only [compiles, Bool.and_eq_true] at check
     exact apart_tags check.1.1.2 one other same
-  operator _ _ known := operatorOf_is (program := program) known
+  operator _ _ _ known _ _ _ ends := operatorOf_is (program := program.within room) known ends
   constant _ _ known := constantOf_is (program := program.within room) known
   defined _ _ known := known
   helpers operation takes signature known := by
@@ -1142,7 +1219,7 @@ theorem compiles_carries {heap : Heap functions} (check : compiles program place
     split at known <;> try cases known
     next one =>
     obtain ⟨rfl, f, member⟩ := helping_is known
-    exact helps_operates check installed serves member (by simp only [List.mem_cons, List.not_mem_nil, or_false] at one; rcases one with one | one | one | one <;> simp [one])
+    exact helps_operates check installed serves member (by simp only [List.mem_cons, List.not_mem_nil, or_false] at one; rcases one with one | one | one | one | one <;> simp [one])
   function key signature known := by
     simp only [moduleOf] at known
     split at known <;> try cases known

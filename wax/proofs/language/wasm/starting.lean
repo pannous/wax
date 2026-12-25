@@ -4,6 +4,8 @@ import texts
 import types
 namespace Language.Wasm
 open _root_.Wasm Language.Words
+variable [Hosted]
+set_option linter.unusedSectionVars false
 
 theorem next_word {k : Nat} (few : k + 1 < 2 ^ 32) : numval.ofBits .I32 ((numval.I32 (UInt32.ofNat k)).toBits + 1) = .I32 (UInt32.ofNat (k + 1)) := by
   simp only [numval.ofBits, numval.toBits, numval.I32.injEq]
@@ -113,16 +115,66 @@ def referred (m : moduleinst) : expr → Option ref_
   | [.REF_NULL _] => some .REF_NULL_ADDR
   | _ => none
 
-theorem evaluated {z z' : state} (h : Eval_expr z e z' vs) : ∃ d, Within d z [] e z' (.values (vals_to_instrs vs)) := by
+/-- One instruction that asks the machine for no memory. -/
+def Modest (code : expr) : Prop := ∃ e, code = [e] ∧ (instr_is_val e ≠ none ∨ (∃ type, e = .REF_NULL type) ∨ ∃ x, e = .REF_FUNC x)
+theorem not_refused {start next : config} (refused : Amid Refusal start next) : ¬ Modest start.2 := by
+  induction refused with
+  | here refused => rintro ⟨e, same, _⟩; cases refused; simp at same
+  | @among _ inner _ _ under rest inside _ ih =>
+    rintro ⟨e, same, which⟩
+    have some_inside : inner ≠ [] := by
+      intro none
+      have more : ∀ {start next : config}, Amid Refusal start next → start.2 ≠ [] := by
+        intro _ _ refused
+        induction refused with
+        | here refused => cases refused; simp
+        | among _ _ ih => simpa using fun _ no => absurd no ih
+        | _ => simp
+      exact more inside none
+    simp only [List.append_eq_singleton_iff] at same
+    exact ih ⟨e, by simp_all, which⟩
+  | _ => rintro ⟨e, same, which⟩; cases same; simp [instr_is_val] at which
+theorem modest_steps {start stop : config} (steps : Steps start stop) : Modest start.2 → ∃ n, Takes n start stop := by
+  induction steps with
+  | refl => exact fun _ => ⟨0, .none⟩
+  | @trans now next _ step _ ih =>
+    intro modest
+    have kept : ¬ Amid Refusal now next := fun refused => not_refused refused modest
+    obtain ⟨e, same, which⟩ := modest
+    have after : Modest next.2 := by
+      rcases which with value | ⟨type, rfl⟩ | ⟨x, rfl⟩
+      · exact absurd (same ▸ values_cons value values_nil) (values_rest step)
+      · obtain ⟨under, held, given, shape, gives, rfl, _, rfl⟩ := own_follows step kept values_nil same
+        obtain rfl : under = [] := by simpa using shape.symm
+        exact ⟨_, gives, .inl (by simp [instr_is_val])⟩
+      · obtain ⟨under, held, given, shape, gives, _, _, rfl, _, rfl⟩ := own_follows step kept values_nil same
+        obtain rfl : under = [] := by simpa using shape.symm
+        exact ⟨_, gives, .inl (by simp [instr_is_val])⟩
+    obtain ⟨n, run⟩ := ih after
+    exact ⟨_, .step (.own step kept) run⟩
+theorem initial_modest (is : initial e = some v) : Modest e := by
+  unfold initial at is
+  split at is
+  · exact ⟨_, rfl, .inl (by simp [instr_is_val])⟩
+  · exact ⟨_, rfl, .inr (.inl ⟨_, rfl⟩)⟩
+  · cases is
+theorem referred_modest (is : referred m e = some r) : Modest e := by
+  unfold referred at is
+  split at is
+  · exact ⟨_, rfl, .inr (.inr ⟨_, rfl⟩)⟩
+  · exact ⟨_, rfl, .inr (.inl ⟨_, rfl⟩)⟩
+  · cases is
+
+theorem evaluated {z z' : state} (modest : Modest e) (h : Eval_expr z e z' vs) : ∃ d, Within d z [] e z' (.values (vals_to_instrs vs)) := by
   obtain ⟨steps⟩ := h
-  obtain ⟨n, run⟩ := takes_of_steps steps
+  obtain ⟨n, run⟩ := modest_steps steps modest
   exact ⟨_, by simpa [finished] using ends_of_steps (result := .VALS vs.reverse) run (by simp [result_to_instrs])⟩
 theorem one_left {z z' : state} {v w : val} (h : Within d z [val_to_instr v] [] z' (.values (vals_to_instrs [w]))) : z' = z ∧ w = v := by
   obtain ⟨rfl, same⟩ := ends_done h
   simp only [Outcome.values.injEq, vals_to_instrs, List.map_cons, List.map_nil, List.cons.injEq, and_true] at same
   exact ⟨rfl, one_value same⟩
 theorem initial_is {z z' : state} (is : initial e = some v) (h : Eval_expr z e z' [w]) : z' = z ∧ w = v := by
-  obtain ⟨d, h⟩ := evaluated h
+  obtain ⟨d, h⟩ := evaluated (initial_modest is) h
   unfold initial at is
   split at is
   · cases is; exact one_left (one_more (stack := []) h)
@@ -132,7 +184,7 @@ theorem initial_is {z z' : state} (is : initial e = some v) (h : Eval_expr z e z
     exact one_left (one_more (v := .ref .REF_NULL_ADDR) (stack := []) h)
   · cases is
 theorem referred_is {z z' : state} (is : referred z.2.MODULE e = some r) (h : Eval_expr z e z' [.ref r']) : z' = z ∧ r' = r := by
-  obtain ⟨d, h⟩ := evaluated h
+  obtain ⟨d, h⟩ := evaluated (referred_modest is) h
   unfold referred at is
   split at is
   · next x =>

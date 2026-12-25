@@ -4,7 +4,7 @@ namespace Language.Kernel
 open Language.Forms
 set_option maxRecDepth 100000
 /-- Computes an operation on words, the numbers in them left as they are. -/
-macro "word_computes" " [" more:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| simp [operates_on, Program.outgrown, State.outgrown, State.operate, operation, of_word, worded, wordRows, List.lookup, Value.inside, ofWord, inside, shifted, $more,*])
+macro "word_computes" " [" more:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| simp [operates_on, Program.outgrown, State.outgrown, State.operate, outside, operation, of_word, worded, wordRows, List.lookup, Value.inside, ofWord, inside, shifted, $more,*])
 /-- The word 2^62, one past the small ints: `SMALL_WORD` of wax. -/
 theorem small_word_is : Gives inWords (key% "SMALL_WORD () -> int") [] (.bare 4611686018427387904) := by
   have bits : Gives inWords (key% "SMALL_BITS () -> int") [] (.int 62) := by small_does []

@@ -4,6 +4,8 @@ import records
 import helpers
 namespace Language.Wasm
 open _root_.Wasm Language.Words
+variable [Hosted]
+set_option linter.unusedSectionVars false
 
 variable {functions : Array funcinst} {heap : Heap functions}
 
@@ -99,6 +101,7 @@ theorem written_quiet {s : Memory} (ready : heap.ready s) (spelled : heap.spelli
     heap.Quiet s (s.written items place size t.toUTF8.toList) ∧ heap.text (s.written items place size t.toUTF8.toList) (.ref (.REF_STRUCT_ADDR s.STRUCTS.size)) t := by
   obtain ⟨ready', holds, texts, is⟩ := heap.text_made spelled items_is place_is ready size_is
   exact ⟨{
+    still := fun _ is => is.as rfl rfl
     later := ⟨ready', holds, texts, fun _ _ there _ => (kept_grown there).trans there, fun _ _ there => there⟩
     objects := rfl
     arrays := rfl

@@ -3,16 +3,18 @@
 import helpers
 namespace Language.Wasm
 open _root_.Wasm Language.Words
+variable [Hosted]
+set_option linter.unusedSectionVars false
 open Language.Forms (Value State Object)
 
 variable {functions : Array funcinst} {heap : Heap functions}
 
 /-- A list that knows more of its array for shared: every object is what it was. -/
 theorem Held.reshared {objects : List Object} {s : Memory} {address : structaddr} {place : Nat} {item : Ty} {items : List Value} {span : Span} {source : arrayinst} {shares : u32}
-    (held : Held heap objects globals s) (ready : heap.ready s) (there : s.placed[place]? = some (address, .list item)) (object : objects[place]? = some (.list items)) (at_ : s.STRUCTS[address]? = some ⟨type, span.fields⟩)
+    (held : Held heap objects globals world s) (ready : heap.ready s) (there : s.placed[place]? = some (address, .list item)) (object : objects[place]? = some (.list items)) (at_ : s.STRUCTS[address]? = some ⟨type, span.fields⟩)
     (at_source : s.ARRAYS[span.array]? = some source) (more : span.shares.toNat ≤ shares.toNat) (inside : shares.toNat ≤ source.FIELDS.size) :
     let after : Memory := { s with STRUCTS := s.STRUCTS.set! address ⟨type, { span with shares }.fields⟩ }
-    heap.Later s after ∧ Held heap objects globals after := by
+    heap.Later s after ∧ Held heap objects globals world after := by
   intro after
   have spans : s.spans address span := ⟨type, at_⟩
   have later : heap.Later s after := struct_later (kept := ⟨type, span.fields⟩) ready (List.mem_of_getElem? there) at_ _
@@ -22,7 +24,7 @@ theorem Held.reshared {objects : List Object} {s : Memory} {address : structaddr
     rw [← is]; exact List.set_getElem_self low
   refine ⟨later, ?_⟩
   rw [← same]
-  refine held.relisted ready later rfl rfl there (fun other no => set_else (Ne.symm no)) (fun array own => ⟨own, fun kept is => ⟨kept, is, rfl, id, fun _ _ _ _ _ _ _ _ _ _ _ => rfl⟩⟩) new ?_ ?_
+  refine held.relisted ready later rfl rfl (fun _ is => is.as rfl rfl) there (fun other no => set_else (Ne.symm no)) (fun array own => ⟨own, fun kept is => ⟨kept, is, rfl, id, fun _ _ _ _ _ _ _ _ _ _ _ => rfl⟩⟩) new ?_ ?_
   · cases held.shaped _ _ _ object there with | list spans' own kept few plain count room shares' start holds =>
     cases spans.one spans'
     cases at_source.symm.trans kept
@@ -105,7 +107,7 @@ theorem slice_operates {made : Listing} {callee : funcinst} (known : heap.lists.
   obtain ⟨where_, struct_, kind, span, source, items, rfl, rfl, there, object, at_struct, own_array, at_source, few, plain, count, room, shares, start, are⟩ := objects.list_ list
   obtain ⟨lower, between, inside, _, body, fallen, gone, _⟩ := reference_ends (arguments := [.ref (.REF_STRUCT_ADDR struct_), int64 one, int64 two]) (by rw [heap.functions_kept ready]; exact found) typed code sizes.1.symm (by simpa [pushed] using h)
   have operates : state.operate "list_slice" [.object where_, .int p, .int q] = if 0 ≤ p ∧ 0 ≤ q ∧ p + q ≤ items.length then state.made (.list ((items.drop p.toNat).take q.toNat)) else (state, Language.Forms.noItem) := by
-    simp only [State.operate, State.items, object]
+    simp only [State.operate, Language.Forms.outside, State.items, object]
   let locals : Locals := #[some (.ref (.REF_STRUCT_ADDR struct_)), some (int64 one), some (int64 two)]
   have ⟨among, are_words⟩ := range_word ready from_holds count_holds span.count.toNat_lt
   have body : Within lower (s, ⟨locals, callee.MODULE⟩) [] (slice_code made base refusal) between inside := by simpa [locals] using body
@@ -142,7 +144,7 @@ theorem slice_operates {made : Listing} {callee : funcinst} (known : heap.lists.
   have body := looks_ends (s := s.tostore) (locals := locals) (locals' := locals) (stack := []) (code := [.LOCAL_GET 0, .STRUCT_GET none made.place 3]) (stack' := [number (.I32 span.shares)]) (by looking [locals, at_struct]) (by simpa using body)
   have body := looks_ends (stops at_struct) body
   have body := looks_ends (s := s.tostore) (locals := locals) (locals' := locals) (code := [.RELOP (.inn .I32) (.int (.LT .U))]) (stack := [number (.I32 (span.start + one.toUInt32 + two.toUInt32)), number (.I32 span.shares)]) (stack' := [number (.I32 (boolToU32 (decide (span.shares.toNat < (span.start + one.toUInt32 + two.toUInt32).toNat))))]) (by looking [-UInt32.toNat_add]) (by simpa [pushed, vals_to_instrs] using body)
-  obtain ⟨s1, now, later, held, at_now, same, longer, whole, body⟩ : ∃ (s1 : Memory) (now : u32), heap.Later s s1 ∧ Held heap state.objects state.globals s1 ∧ s1.STRUCTS[struct_]? = some ⟨kind, { span with shares := now }.fields⟩ ∧ s1.ARRAYS = s.ARRAYS ∧
+  obtain ⟨s1, now, later, held, at_now, same, longer, whole, body⟩ : ∃ (s1 : Memory) (now : u32), heap.Later s s1 ∧ Held heap state.objects state.globals state.world s1 ∧ s1.STRUCTS[struct_]? = some ⟨kind, { span with shares := now }.fields⟩ ∧ s1.ARRAYS = s.ARRAYS ∧
       span.start.toNat + one.toNat + two.toNat ≤ now.toNat ∧ now.toNat ≤ source.FIELDS.size ∧ Within lower (s1, ⟨locals, callee.MODULE⟩) [] ([.LOCAL_GET 2, narrow, .LOCAL_GET 0, .STRUCT_GET none made.place 1] ++ (slice_start made ++ [.LOCAL_GET 0, .STRUCT_GET none made.place 1, .ARRAY_LEN, .STRUCT_NEW made.place])) between inside := by
     obtain ⟨mid, ending, given, chosen, leaves, body⟩ := choice_ends body
     by_cases less : span.shares.toNat < (span.start + one.toUInt32 + two.toUInt32).toNat
@@ -177,7 +179,7 @@ theorem slice_operates {made : Listing} {callee : funcinst} (known : heap.lists.
       rw [List.getElem?_take_of_lt (by omega), List.getElem?_drop] at is
       obtain ⟨v, at_v, stands⟩ := are _ _ is
       exact ⟨v, by show source.FIELDS[(span.start + one.toUInt32).toNat + i]? = _; rw [first, Nat.add_assoc]; exact at_v, (stands.later later).later next⟩)
-    (fun {_ span'} _ is address other second member spans same => by
+    (fun _ is => is.as rfl rfl) (fun {_ span'} _ is address other second member spans same => by
       obtain rfl : span' = slice := is.one ⟨type, at_new⟩
       obtain ⟨place, at_other⟩ := List.getElem?_of_mem member
       have within : second.stop ≤ source.FIELDS.size ∧ span.start.toNat + one.toNat + two.toNat ≤ second.shares.toNat := by

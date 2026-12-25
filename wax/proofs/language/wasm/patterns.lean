@@ -3,6 +3,8 @@
 import standing
 namespace Language.Wasm
 open _root_.Wasm Language.Words
+variable [Hosted]
+set_option linter.unusedSectionVars false
 open Language.Forms (Value State Pattern Form)
 
 variable {functions : Array funcinst} {heap : Heap functions}
@@ -45,6 +47,8 @@ structure Places where
   /-- The struct a text is with the array of its bytes, and the data segments of those made where they are read. -/
   spelling : Option Listing
   literals : List (String × dataidx)
+  /-- The host's functions, by their names. -/
+  outward : List (String × funcidx)
   /-- The function that raises a text. -/
   raise : Option funcidx
   /-- The function that compares two texts. -/
@@ -93,6 +97,8 @@ structure Heap.Finds (heap : Heap functions) (m : moduleinst) (places : Places) 
   base : ∀ x, places.base = some x → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧ kept.VALUE = number (.I32 heap.base)
   tabled : ∀ (place : Nat) (x : funcidx), places.table[place]? = some x → ∀ s : Memory, heap.ready s → ∃ at_table table address, m.TABLES[0]? = some at_table ∧ s.TABLES[at_table]? = some table ∧
     m.FUNCS[x.toNat]? = some address ∧ table.REFS[(heap.base + UInt32.ofNat place).toNat]? = some (.REF_FUNC_ADDR address)
+  memory : m.MEMS[0]? = some heap.memory
+  outward : ∀ name x, places.outward.lookup name = some x → ∃ address callee, m.FUNCS[x.toNat]? = some address ∧ Hosted.function address = some name ∧ functions[address]? = some callee ∧ callee.CODE = .host ()
 
 /-- The heap is of these places: its constants and variables are the globals there, its types the ones there. -/
 structure Heap.Named (heap : Heap functions) (m : moduleinst) (places : Places) : Prop where
@@ -174,6 +180,9 @@ def alike : instr → instr → Bool
   | .REF_CAST ⟨.REF (some .NULL) (.typeuse (._IDX a)), _⟩, .REF_CAST ⟨.REF (some .NULL) (.typeuse (._IDX b)), _⟩ => a == b
   | .STRUCT_GET none x a, .STRUCT_GET none y b | .STRUCT_SET x a, .STRUCT_SET y b | .ARRAY_NEW_DATA x a, .ARRAY_NEW_DATA y b | .ARRAY_COPY x a, .ARRAY_COPY y b => x == y && a == b
   | .IF (._RESULT (some (.numtype (.inn .I32)))) yes no, .IF (._RESULT (some (.numtype (.inn .I32)))) yes' no' => all_alike yes yes' && all_alike no no'
+  | .MEMORY_SIZE a, .MEMORY_SIZE b | .MEMORY_GROW a, .MEMORY_GROW b => a == b
+  | .LOAD (.inn .I32) none x a, .LOAD (.inn .I32) none y b => x == y && a == b
+  | .STORE (.inn .I32) kind x a, .STORE (.inn .I32) other y b => (kind, x, a) == (other, y, b)
   | .IF (._RESULT none) yes no, .IF (._RESULT none) yes' no' => all_alike yes yes' && all_alike no no'
   | .REF_IS_NULL, .REF_IS_NULL | .DROP, .DROP | .UNREACHABLE, .UNREACHABLE | .ARRAY_LEN, .ARRAY_LEN | .TESTOP (.inn .I32) .EQZ, .TESTOP (.inn .I32) .EQZ |
     .CVTOP (.inn .I64) (.inn .I32) (.EXTEND .U), .CVTOP (.inn .I64) (.inn .I32) (.EXTEND .U) | .CVTOP (.inn .I32) (.inn .I64) .WRAP, .CVTOP (.inn .I32) (.inn .I64) .WRAP => true
@@ -188,7 +197,7 @@ theorem alike_is : ∀ {a b : instr}, alike a b = true → a = b := by
   intro a b h
   unfold alike at h
   split at h <;> first
-    | (simp only [Bool.and_eq_true, beq_iff_eq] at h; obtain ⟨rfl, rfl⟩ := h; rfl) | (simp only [beq_iff_eq] at h; subst h; rfl) | rfl | cases h; done
+    | (simp only [Bool.and_eq_true, beq_iff_eq] at h; obtain ⟨rfl, rfl⟩ := h; rfl) | (simp only [beq_iff_eq] at h; subst h; rfl) | (simp only [beq_iff_eq] at h; cases h; rfl) | rfl | cases h; done
     | (simp only [Bool.and_eq_true] at h; rw [all_alike_is h.1, all_alike_is h.2])
 theorem all_alike_is : ∀ {one other : List instr}, all_alike one other = true → one = other
   | [], [], _ => rfl
@@ -690,6 +699,7 @@ theorem taken_holds {pattern : Pattern} (stands : Stands heap s type (.case word
   obtain ⟨right, rfl⟩ := h
   cases stands with
   | boxed _ _ _ plain inner => rcases plain with rfl | rfl <;> cases inner
+  | narrow is => exact is.elim
   | case known' _ _ count =>
     cases known.symm.trans known'
     simp only [Pattern.held, ite_true]

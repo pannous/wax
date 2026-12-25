@@ -81,7 +81,7 @@ form_lean(form: Node) as text := match form {
 	Return(value) => ".give ${part(value)}"
 	Break() => ".leave"
 	Continue() => ".again"
-	Prim(operation, arguments) => ".prim ${quoted(text(operation))} ${listed(arguments)}"
+	Prim(operation, arguments) => if CaseNumber == text(operation) then numbered_lean(arguments#1) else ".prim ${quoted(text(operation))} ${listed(arguments)}"
 	Text(value) => ".text ${quoted(value)}"
 	Number(value) => if value is int then ".number (${value})" else other("Number")
 	True => ".truth true"
@@ -89,6 +89,12 @@ form_lean(form: Node) as text := match form {
 	Empty => ".nothing"
 	Symbol(name) => if is_case(form) then ".case ${word(form)} []" else if names_function(form) then function_value(form, []) else if definer_of(form) == ø then other("Symbol") else variable(form, ".name", ".shared")
 	_ => other("Node")
+}
+# A case's place among its enum's cases, as the match that gives it.
+numbered_lean(subject: Node) as text := {
+	cases = cases_of(record_named(records, type_of(subject)) ?? raise("a case number of no enum"))
+	patterns = cases.map(case => ".case ${quoted(place_key(case_name(case)))} ${bracketed(case_fields(case).map(field => ".any"))}")
+	".fits ${part(subject)} ${bracketed(patterns)} ${bracketed(((0) .. #cases).map(place => ".number ${place}"))}"
 }
 # whether the emitter keeps what a constant's body gives; a number or a literal text needs
 # no `.kept`: every computing gives the same one

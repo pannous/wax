@@ -1,9 +1,10 @@
-/- What a run of wasm ends in, instruction by instruction, for every run the specification allows: WasmPi's `Step` is the
-   specification's relation of single steps, `Within` gives the outcome of a list of instructions from the stack before it,
+/- What a run of wasm ends in, instruction by instruction, for every run the specification and the host allow: `Moves` is the
+   relation of single steps, WasmPi's `Step` and the calls of the host, `Within` gives the outcome of a list of instructions from the stack before it,
    and `ends_of_steps` says each finished run has it, whatever order its steps came in. -/
-import WasmPi.Execution.Instructions
+import hosted
 namespace Language.Wasm
 open _root_.Wasm
+variable [Hosted]
 
 /-- How a list of instructions ends: with a stack, or on its way out of it. -/
 inductive Outcome where
@@ -61,7 +62,7 @@ inductive Within : Nat → state → List instr → List instr → state → Out
   | value : instr_is_val value ≠ none → Within d z (stack ++ [value]) rest after outcome → Within d z stack (value :: rest) after outcome
   /-- an instruction that takes values off the stack and puts instructions in its place -/
   | plain : structured instruction = false → instr_is_val instruction = none → Values taken →
-      Step (z, taken ++ [instruction]) (between, given) → Within d between stack (given ++ rest) after outcome →
+      Moves (z, taken ++ [instruction]) (between, given) → Within d between stack (given ++ rest) after outcome →
       Within (d + 1) z (stack ++ taken) (instruction :: rest) after outcome
   | trap : Within (d + 1) z stack (.TRAP :: rest) z .trap
   | thrown : Within (d + 1) z (stack ++ [.REF_EXN_ADDR exception]) (.THROW_REF :: rest) z (.thrown exception)
@@ -141,7 +142,7 @@ theorem values_within (known : Values given) (h : Within d z stack (given ++ res
 
 /-- The plain rule on instructions written out as values and the instruction that takes them. -/
 theorem ends_plain (shape : instructions = taken ++ [instruction]) (known : Values taken) (plain : structured instruction = false)
-    (no_value : instr_is_val instruction = none) (step : Step (z, instructions) (between, given))
+    (no_value : instr_is_val instruction = none) (step : Moves (z, instructions) (between, given))
     (h : Within d between stack (given ++ rest) after outcome) : Within (d + 1) z stack (instructions ++ rest) after outcome := by
   subst shape
   have := before_values (rest := instruction :: rest) known (.plain (stack := stack) plain no_value known step h)
@@ -182,9 +183,9 @@ macro "plainly" step:term ", " after:term : tactic => `(tactic| (
     | refine values_cons ?_ ?_
     | refine values_append ?_ ?_))
 
-theorem ends_before_pure (step : Step_pure instructions given) (h : Within d z stack (given ++ rest) after outcome) :
+theorem ends_before_pure (step : Step_pure instructions given) (kept : ¬ Amid Refusal (z, instructions) (z, given)) (h : Within d z stack (given ++ rest) after outcome) :
     Within (d + 1) z stack (instructions ++ rest) after outcome := by
-  have whole : Step (z, instructions) (z, given) := .pure step
+  have whole : Moves (z, instructions) (z, given) := .own (.pure step) kept
   obtain ⟨d, rfl⟩ := h.some
   cases step
   case label_vals known => exact .label (ends_stack known) .values h
@@ -213,9 +214,9 @@ theorem ends_before_pure (step : Step_pure instructions given) (h : Within d z s
   case trap_frame => exact .frame .trap .trap h
   all_goals plainly whole, h
 
-theorem ends_before_read (step : Step_read (z, instructions) given) (h : Within d z stack (given ++ rest) after outcome) :
+theorem ends_before_read (step : Step_read (z, instructions) given) (kept : ¬ Amid Refusal (z, instructions) (z, given)) (h : Within d z stack (given ++ rest) after outcome) :
     Within (d + 1) z stack (instructions ++ rest) after outcome := by
-  have whole : Step (z, instructions) (z, given) := .read step
+  have whole : Moves (z, instructions) (z, given) := .own (.read step) kept
   obtain ⟨d, rfl⟩ := h.some
   have step' := step
   cases step
@@ -249,32 +250,58 @@ theorem ends_before_read (step : Step_read (z, instructions) given) (h : Within 
   case throw_ref_handler_next => exact .handler (.value (by simp [instr_is_val]) .thrown) (.thrown step') h
   all_goals plainly whole, h
 
-/-- One step backwards: what the instructions after a step end in, those before it end in. -/
-theorem ends_before {start next : config} (step : Step start next) : ∀ {d stack rest after outcome},
+/-- A step taken inside of other instructions goes backwards as the step inside does. -/
+theorem before_among (known : ∀ value ∈ under, instr_is_val value ≠ none) (ih : ∀ {d stack rest after outcome}, Within d z' stack (inner' ++ rest) after outcome → Within (d + 1) z stack (inner ++ rest) after outcome)
+    (h : Within d z' stack (under ++ inner' ++ more ++ rest) after outcome) : Within (d + 1) z stack (under ++ inner ++ more ++ rest) after outcome := by
+  simp only [List.append_assoc] at h ⊢
+  exact before_values known (ih (values_within known h))
+theorem before_label (ih : ∀ {d stack rest after outcome}, Within d z' stack (inner' ++ rest) after outcome → Within (d + 1) z stack (inner ++ rest) after outcome)
+    (h : Within d z' stack ([.LABEL_ n again inner'] ++ rest) after outcome) : Within (d + 1) z stack ([.LABEL_ n again inner] ++ rest) after outcome := by
+  cases h with
+  | value no => simp [instr_is_val] at no
+  | plain no => simp [structured] at no
+  | label inside leaves h => exact .label (by simpa using ih (stack := []) (rest := []) (by simpa using inside)) leaves (h.higher (Nat.le_succ _))
+theorem before_handler (ih : ∀ {d stack rest after outcome}, Within d z' stack (inner' ++ rest) after outcome → Within (d + 1) z stack (inner ++ rest) after outcome)
+    (h : Within d z' stack ([.HANDLER_ n catches inner'] ++ rest) after outcome) : Within (d + 1) z stack ([.HANDLER_ n catches inner] ++ rest) after outcome := by
+  cases h with
+  | value no => simp [instr_is_val] at no
+  | plain no => simp [structured] at no
+  | handler inside leaves h => exact .handler (by simpa using ih (stack := []) (rest := []) (by simpa using inside)) leaves (h.higher (Nat.le_succ _))
+theorem before_frame (ih : ∀ {d stack rest after outcome}, Within d (s', own') stack (inner' ++ rest) after outcome → Within (d + 1) (s, own) stack (inner ++ rest) after outcome)
+    (h : Within d (s', outer) stack ([.FRAME_ n own' inner'] ++ rest) after outcome) : Within (d + 1) (s, outer) stack ([.FRAME_ n own inner] ++ rest) after outcome := by
+  cases h with
+  | value no => simp [instr_is_val] at no
+  | plain no => simp [structured] at no
+  | frame inside leaves h => exact .frame (by simpa using ih (stack := []) (rest := []) (by simpa using inside)) leaves (h.higher (Nat.le_succ _))
+
+theorem ends_before_own {start next : config} (step : Step start next) : ¬ Amid Refusal start next → ∀ {d stack rest after outcome},
     Within d next.1 stack (next.2 ++ rest) after outcome → Within (d + 1) start.1 stack (start.2 ++ rest) after outcome := by
   have whole := step
-  induction step <;> intro d stack rest after outcome h
-  case pure step => exact ends_before_pure step h
-  case read step => exact ends_before_read step h
-  case ctxt_instrs inner _ known ih =>
-    simp only [List.append_assoc] at h ⊢
-    exact before_values known (ih inner (values_within known h))
-  case ctxt_label inner ih =>
-    cases h with
-    | value no => simp [instr_is_val] at no
-    | plain no => simp [structured] at no
-    | label inside leaves h => exact .label (by simpa using ih inner (stack := []) (rest := []) (by simpa using inside)) leaves (h.higher (Nat.le_succ _))
-  case ctxt_handler inner ih =>
-    cases h with
-    | value no => simp [instr_is_val] at no
-    | plain no => simp [structured] at no
-    | handler inside leaves h => exact .handler (by simpa using ih inner (stack := []) (rest := []) (by simpa using inside)) leaves (h.higher (Nat.le_succ _))
-  case ctxt_frame inner ih =>
-    cases h with
-    | value no => simp [instr_is_val] at no
-    | plain no => simp [structured] at no
-    | frame inside leaves h => exact .frame (by simpa using ih inner (stack := []) (rest := []) (by simpa using inside)) leaves (h.higher (Nat.le_succ _))
-  all_goals plainly whole, h
+  induction step <;> intro kept d stack rest after outcome h
+  case pure step => exact ends_before_pure step kept h
+  case read step => exact ends_before_read step kept h
+  case ctxt_instrs inner _ known ih => exact before_among known (ih inner fun refused => kept (.among refused known)) h
+  case ctxt_label inner ih => exact before_label (ih inner fun refused => kept (.label refused)) h
+  case ctxt_handler inner ih => exact before_handler (ih inner fun refused => kept (.handler refused)) h
+  case ctxt_frame inner ih => exact before_frame (ih inner fun refused => kept (.frame refused)) h
+  all_goals
+    have whole := Moves.own whole kept
+    plainly whole, h
+theorem ends_before_host {start next : config} (call : Amid HostCall start next) : ∀ {d stack rest after outcome},
+    Within d next.1 stack (next.2 ++ rest) after outcome → Within (d + 1) start.1 stack (start.2 ++ rest) after outcome := by
+  induction call <;> intro d stack rest after outcome h
+  case here call =>
+    have whole := Moves.host (.here call)
+    cases call <;> plainly whole, h
+  case among known ih => exact before_among known ih h
+  case label ih => exact before_label ih h
+  case handler ih => exact before_handler ih h
+  case frame ih => exact before_frame ih h
+/-- One step backwards: what the instructions after a step end in, those before it end in. -/
+theorem ends_before {start next : config} (step : Moves start next) (h : Within d next.1 stack (next.2 ++ rest) after outcome) : Within (d + 1) start.1 stack (start.2 ++ rest) after outcome := by
+  cases step with
+  | own step kept => exact ends_before_own step kept h
+  | host call => exact ends_before_host call h
 
 /-- A finished run's instructions, read as its outcome. -/
 def finished : result → Outcome
@@ -282,16 +309,12 @@ def finished : result → Outcome
   | .THROW_REF exception => .thrown exception
   | .TRAP => .trap
 
-/-- A run of this many of the specification's steps. -/
+/-- A run of this many steps. -/
 inductive Takes : Nat → config → config → Prop where
   | none : Takes 0 start start
-  | step : Step start next → Takes n next stop → Takes (n + 1) start stop
-theorem takes_of_steps (run : Steps start stop) : ∃ n, Takes n start stop := by
-  induction run with
-  | refl => exact ⟨0, .none⟩
-  | trans step _ ih => obtain ⟨n, ih⟩ := ih; exact ⟨n + 1, .step step ih⟩
+  | step : Moves start next → Takes n next stop → Takes (n + 1) start stop
 
-/-- Every run of the specification that finishes, whatever the order of its steps, has the outcome `Within` gives, no higher
+/-- Every run that finishes, whatever the order of its steps, has the outcome `Within` gives, no higher
     than its steps are many. -/
 theorem ends_of_steps (run : Takes n start stop) : ∀ {result}, stop.2 = result_to_instrs result → Within (n + 1) start.1 [] start.2 stop.1 (finished result) := by
   induction run with

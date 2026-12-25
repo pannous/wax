@@ -51,7 +51,7 @@ theorem Sizes.grown {state now : State} {among : Nat → Prop} (sizes : Sizes st
   exact ⟨fun value there => is ▸ (sizes.one value (globals ▸ there)).later more, fun value there => is ▸ (sizes.past value (globals ▸ there)).later more⟩
 /-- What the first use of such a size leaves, and each later one. -/
 def SizeKept (state : State) (among : Nat → Prop) (n : Nat) : Post := fun outcome after =>
-  ∃ value more, outcome = .value value ∧ after.locals = state.locals ∧ after.objects = state.objects ++ more ∧ after.output = state.output ∧ Shares state after ∧ Sizes after among ∧ Whole after.objects n value among
+  ∃ value more, outcome = .value value ∧ after.locals = state.locals ∧ after.objects = state.objects ++ more ∧ after.world = state.world ∧ Shares state after ∧ Sizes after among ∧ Whole after.objects n value among
 theorem one_is {state : State} {among : Nat → Prop} (sizes : Sizes state among) (new : ∀ list, state.objects.length ≤ list → among list) : Calls inWords (key% "ONE () -> Magnitude") [] state (SizeKept state among 1) := by
   refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
   cases there : state.globals.lookup (key% "ONE () -> Magnitude") with
@@ -80,7 +80,7 @@ theorem small_size_is {state : State} {among : Nat → Prop} (sizes : Sizes stat
   rintro _ m1 below
   limbs_do []
   refine (one_is (among := among) (sizes.grown (by exact ⟨m1, rfl⟩) (by rfl)) (by intro list late; exact new list (by simp at late; omega))).then ?_
-  rintro _ ⟨locals, globals, objects, output⟩ ⟨one, m2, rfl, locals_is, objects_is, output_is, shares, sizes, one_there⟩
+  rintro _ ⟨locals, globals, objects, world⟩ ⟨one, m2, rfl, locals_is, objects_is, output_is, shares, sizes, one_there⟩
   dsimp only at locals_is objects_is output_is
   subst locals_is objects_is output_is
   limbs_do []

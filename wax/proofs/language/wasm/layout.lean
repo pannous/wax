@@ -3,6 +3,8 @@
 import texts
 namespace Language.Wasm
 open _root_.Wasm Language.Words
+variable [Hosted]
+set_option linter.unusedSectionVars false
 
 /-- What a module's types are for: the structs of its cases, classes, lists, texts, functions as values and boxes; `Heap` says each. -/
 structure Layout where
@@ -14,6 +16,8 @@ structure Layout where
   closing : Option typeidx
   base : u32
   boxes : List (Ty × typeidx)
+  memory : memaddr
+  start : Array datainst
   /-- The types whose structs nobody writes: those of cases, functions as values and boxes. -/
   frozen : List typeidx
   separate {object : Ty} {place other : typeidx} {type : deftype} : holder classes lists object = some place → types place = some type → other ∈ frozen → types other ≠ some type
@@ -55,7 +59,7 @@ abbrev Steps (mine : layout.Side) (holds : Memory → u64 → Int → Prop) (s s
 /-- What the one half did only added to its own objects and left everything of the other's as it was. -/
 structure Spares (mine : layout.Side) (s s' : Memory) : Prop where
   tables : s'.TABLES = s.TABLES
-  data : s'.DATAS = s.DATAS
+  data : ∃ more, s'.DATAS = s.DATAS ++ more
   tags : s'.TAGS = s.TAGS
   placed : s.placed <+: s'.placed
   others : s'.others = s.others
@@ -67,11 +71,11 @@ structure Spares (mine : layout.Side) (s s' : Memory) : Prop where
   frozen : ∀ (address : structaddr) (kept : structinst), s.STRUCTS[address]? = some kept → ¬ layout.Written kept.TYPE → s'.STRUCTS[address]? = some kept
   texts : ∀ v t, s.spells v t → s'.spells v t
 
-/-- What stays from the module's start on, whichever half runs: the tables, the data, the tags, the globals of neither half, each text, each struct nobody
+/-- What stays from the module's start on, whichever half runs: the tables, the data segments, the tags, the globals of neither half, each text, each struct nobody
     writes, and the place of each object and of each int kept. -/
 structure Since (mine other : layout.Side) (first s : Memory) : Prop where
   tables : s.TABLES = first.TABLES
-  data : s.DATAS = first.DATAS
+  data : ∃ more, s.DATAS = first.DATAS ++ more
   tags : s.TAGS = first.TAGS
   globals : ∀ address, ¬ mine.has address → ¬ other.has address → s.GLOBALS[address]? = first.GLOBALS[address]?
   texts : ∀ v t, first.spells v t → s.spells v t
@@ -91,14 +95,17 @@ structure InOrder (mine other : layout.Side) (functions : Array funcinst) (first
   arrays : ∀ array ∈ s.arrays ++ s.otherArrays, ∃ kept, s.ARRAYS[array]? = some kept
   arrays_apart : ∀ array ∈ s.arrays, array ∉ s.otherArrays
 
+/-- What the program shares with the host. -/
+def outside (s : Memory) (world : Language.Host.World) : Prop := Outside layout.memory layout.start s world
+
 variable {layout : Layout} {mine other : layout.Side} {holds : Memory → u64 → Int → Prop} {functions : Array funcinst} {first : Memory} {s s' s'' : Memory}
 
 theorem frozen_kept (is : place ∈ layout.frozen) (typed : layout.types place = some type) : ¬ layout.Written type := fun ⟨_, _, held, same⟩ => layout.separate held same is typed
 
-theorem Spares.same : layout.Spares mine s s := ⟨rfl, rfl, rfl, List.prefix_refl _, rfl, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ h _ => h, fun _ _ h => h⟩
+theorem Spares.same : layout.Spares mine s s := ⟨rfl, ⟨#[], Array.append_empty.symm⟩, rfl, List.prefix_refl _, rfl, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ h _ => h, fun _ _ h => h⟩
 theorem Spares.trans (one : layout.Spares mine s s') (two : layout.Spares mine s' s'') : layout.Spares mine s s'' where
   tables := two.tables.trans one.tables
-  data := two.data.trans one.data
+  data := let ⟨a, x⟩ := one.data; let ⟨b, y⟩ := two.data; ⟨a ++ b, by rw [y, x, Array.append_assoc]⟩
   tags := two.tags.trans one.tags
   placed := one.placed.trans two.placed
   others := two.others.trans one.others
@@ -115,7 +122,7 @@ theorem _root_.Language.Wasm.Memory.spells.turned (h : s.spells v t) : s.turned.
   exact ⟨address, type, array, start, size, more, held, a, b, c, d, e, f, fun entry member => g entry (by simpa [Memory.turned, or_comm] using member), fun other member => h other (by simpa [Memory.turned, or_comm] using member)⟩
 theorem Since.step (h : layout.Since mine other first s) (spares : layout.Spares mine s s') : layout.Since mine other first s' where
   tables := spares.tables.trans h.tables
-  data := spares.data.trans h.data
+  data := let ⟨a, x⟩ := h.data; let ⟨b, y⟩ := spares.data; ⟨a ++ b, by rw [y, x, Array.append_assoc]⟩
   tags := spares.tags.trans h.tags
   globals address one two := (spares.globals address one).trans (h.globals address one two)
   texts v t is := spares.texts v t (h.texts v t is)
@@ -201,7 +208,7 @@ theorem InOrder.grows (h : layout.InOrder mine other functions first s) (structs
       · exact h.arrays_apart array old
       · intro old
         exact Nat.not_le.mpr (within_ array (List.mem_append_right _ old)) (new_lists array new).1
-  · refine ⟨rfl, rfl, rfl, List.prefix_append .., rfl, rfl, rfl, ?_, ?_, fun _ _ => rfl, fun _ _ there _ => grown there, ?_⟩
+  · refine ⟨rfl, ⟨#[], Array.append_empty.symm⟩, rfl, List.prefix_append .., rfl, rfl, rfl, ?_, ?_, fun _ _ => rfl, fun _ _ there _ => grown there, ?_⟩
     · intro entry member; exact Array.getElem?_append_left (inside entry (by simp [member]))
     · intro array member; exact Array.getElem?_append_left (within_ array (by simp [member]))
     · rintro v t ⟨address, type, array, start, size, more, held, a, b, c, d, e, f, g, i⟩
@@ -225,7 +232,7 @@ theorem InOrder.put (h : layout.InOrder mine other functions first s) (own : min
   have apart : ∀ place, ¬ mine.has place → (s.GLOBALS.set! address new)[place]? = s.GLOBALS[place]? := fun place none => by
     have : address ≠ place := by rintro rfl; exact none own
     simp [this]
-  have spares : layout.Spares mine s { s with GLOBALS := s.GLOBALS.set! address new } := ⟨rfl, rfl, rfl, List.prefix_refl _, rfl, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl, apart, fun _ _ h _ => h, fun _ _ h => h⟩
+  have spares : layout.Spares mine s { s with GLOBALS := s.GLOBALS.set! address new } := ⟨rfl, ⟨#[], Array.append_empty.symm⟩, rfl, List.prefix_refl _, rfl, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl, apart, fun _ _ h _ => h, fun _ _ h => h⟩
   refine ⟨⟨h.functions, h.since.step spares, ?_, h.placed, h.apart, h.arrays, h.arrays_apart⟩, spares⟩
   intro place is
   obtain ⟨kept, there⟩ := h.there place is
@@ -257,7 +264,7 @@ theorem InOrder.own (h : layout.InOrder mine other functions first s) (step : la
       by_cases same : address = entry.1
       · subst same; cases there.symm.trans b; exact ⟨place, ⟨kept.TYPE, fields⟩, a, by simp [inside], c⟩
       · exact ⟨place, kept', a, (apart _ same).trans b, c⟩
-    refine ⟨rfl, rfl, rfl, List.prefix_refl _, rfl, rfl, rfl, fun entry member => apart _ (h.apart_at own entry member).symm, fun _ _ => rfl, fun _ _ => rfl, ?_, ?_⟩
+    refine ⟨rfl, ⟨#[], Array.append_empty.symm⟩, rfl, List.prefix_refl _, rfl, rfl, rfl, fun entry member => apart _ (h.apart_at own entry member).symm, fun _ _ => rfl, fun _ _ => rfl, ?_, ?_⟩
     · intro place kept' is still
       refine (apart _ ?_).trans is
       rintro rfl; cases there.symm.trans is; exact still written
@@ -274,7 +281,7 @@ theorem InOrder.own (h : layout.InOrder mine other functions first s) (step : la
       by_cases same : array = one
       · subst same; exact ⟨⟨kept.TYPE, items⟩, by simp [inside]⟩
       · exact ⟨kept', (apart _ same).trans a⟩
-    refine ⟨rfl, rfl, rfl, List.prefix_refl _, rfl, rfl, rfl, fun _ _ => rfl, fun one member => apart _ (by rintro rfl; exact h.arrays_apart _ own member), fun _ _ => rfl, fun _ _ h _ => h, ?_⟩
+    refine ⟨rfl, ⟨#[], Array.append_empty.symm⟩, rfl, List.prefix_refl _, rfl, rfl, rfl, fun _ _ => rfl, fun one member => apart _ (by rintro rfl; exact h.arrays_apart _ own member), fun _ _ => rfl, fun _ _ h _ => h, ?_⟩
     · rintro v t ⟨address, type, array', start, size, more, held, a, b, c, d, e, f, g, i⟩
       exact ⟨address, type, array', start, size, more, held, a, b, c, d, (apart _ (i _ (List.mem_append_left _ own))).trans e, f, g, i⟩
   | keep member _ _ _ =>
@@ -303,6 +310,13 @@ theorem Side.Kept.own (h : mine.Kept holds s) (order : layout.InOrder mine other
     have apart := mine.constants_apart entry member address own c member'
     exact ⟨one, two, yes, by simp [apart, a], by simp [apart, b], is, fun some => Fills.later (holds' some) numbers texts⟩
 
+/-- What the program does with its memory and its host is neither half's. -/
+theorem InOrder.beyond (h : layout.InOrder mine other functions first s) (more : ∃ more, segments = s.DATAS ++ more) :
+    layout.InOrder mine other functions first { s with MEMS := memories, DATAS := segments } ∧ layout.Spares mine s { s with MEMS := memories, DATAS := segments } := by
+  have spares : layout.Spares mine s { s with MEMS := memories, DATAS := segments } := ⟨rfl, more, rfl, List.prefix_refl _, rfl, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ h _ => h, fun _ _ h => h⟩
+  exact ⟨⟨h.functions, h.since.step spares, h.there, h.placed, h.apart, h.arrays, h.arrays_apart⟩, spares⟩
+theorem _root_.Language.Wasm.Own.inside {s s' : Memory} (own : Own nobody owner kinds fixed common stands letters s s') : s'.MEMS = s.MEMS ∧ s'.DATAS = s.DATAS := by cases own <;> exact ⟨rfl, rfl⟩
+
 /-- A text more is one of nobody's. -/
 theorem InOrder.written (h : layout.InOrder mine other functions first s) (size_is : size.toNat = t.toUTF8.size) :
     layout.InOrder mine other functions first (s.written items place size t.toUTF8.toList) ∧ layout.Spares mine s (s.written items place size t.toUTF8.toList) ∧
@@ -327,7 +341,7 @@ structure Numbers (layout : Layout) (mine other : layout.Side) (functions : Arra
   small {s : Memory} {word : u64} {n : Int} : ready s → Small word.toBitVec.toInt → (holds s word n ↔ word.toBitVec.toInt = n)
   range {s : Memory} {word : u64} {n : Int} : ready s → holds s word n → -2 ^ 62 ≤ word.toBitVec.toInt
   one_word {s : Memory} {one two : u64} {a b : Int} : ready s → holds s one a → holds s two b → (one = two ↔ a = b)
-  spared {s s' : Memory} : ready s → layout.InOrder mine other functions first s' → layout.Spares mine s s' → ready s' ∧ ∀ word n, holds s word n → holds s' word n
+  spared {s s' : Memory} : ready s → layout.InOrder mine other functions first s' → layout.Spares mine s s' → (∀ world, layout.outside s world → ∃ world', layout.outside s' world') → ready s' ∧ ∀ word n, holds s word n → holds s' word n
   lasting {s : Memory} : layout.Since mine other first s → ∀ word n, holds first word n → holds s word n
 
 /-- The heap of one half. -/
@@ -346,6 +360,8 @@ def heap (numbers : layout.Numbers mine other functions first) : Heap functions 
   closing := layout.closing
   base := layout.base
   boxes := layout.boxes
+  memory := layout.memory
+  start := layout.start
   functions_kept ready := ready.1.functions
   small ready := numbers.small ready.2.2
   range ready := numbers.range ready.2.2
@@ -361,15 +377,19 @@ def heap (numbers : layout.Numbers mine other functions first) : Heap functions 
   constants_apart := mine.constants_apart
   text_made _ _ _ ready size := by
     obtain ⟨order, spares, is⟩ := ready.1.written size
-    obtain ⟨still, numbers'⟩ := numbers.spared ready.2.2 order spares
+    obtain ⟨still, numbers'⟩ := numbers.spared ready.2.2 order spares (fun _ is => ⟨_, is.as rfl rfl⟩)
     exact ⟨⟨order, ready.2.1.later (fun _ _ => rfl) numbers' spares.texts, still⟩, numbers', spares.texts, is⟩
   text_there _ _ is := by
     obtain ⟨address, type, array, start, size, more, held, a, b, c, d, e, f, _⟩ := is
     exact ⟨address, type, array, start, size, more, held, a, b, c, d, e, f⟩
   own ready step := by
     obtain ⟨order, spares⟩ := ready.1.own step
-    obtain ⟨still, numbers'⟩ := numbers.spared ready.2.2 order spares
+    obtain ⟨still, numbers'⟩ := numbers.spared ready.2.2 order spares fun _ is => ⟨_, is.as step.inside.1 step.inside.2⟩
     exact ⟨⟨order, ready.2.1.own ready.1 step numbers', still⟩, numbers', spares.texts⟩
+  beyond ready _ after more := by
+    obtain ⟨order, spares⟩ := ready.1.beyond (memories := _) more
+    obtain ⟨still, numbers'⟩ := numbers.spared ready.2.2 order spares fun _ _ => ⟨_, after⟩
+    exact ⟨⟨order, ready.2.1.later (fun _ _ => rfl) numbers' spares.texts, still⟩, numbers', spares.texts⟩
 
 /-- What stood at the module's start stands. -/
 theorem since_start {numbers : layout.Numbers mine other functions first} (ready : (layout.heap numbers).ready s) : (layout.heap numbers).Later first s :=
@@ -378,6 +398,9 @@ theorem since_start {numbers : layout.Numbers mine other functions first} (ready
       obtain ⟨more, same⟩ := ready.1.since.placed
       rw [← same]; exact (List.getElem?_append_left (List.getElem?_eq_some_iff.mp there).1).trans there⟩
 
+/-- The host's functions stand where the module takes them from. -/
+def Outward (functions : Array funcinst) (m : moduleinst) (places : Places) : Prop := ∀ name x, places.outward.lookup name = some x →
+  ∃ address callee, m.FUNCS[x.toNat]? = some address ∧ Hosted.function address = some name ∧ functions[address]? = some callee ∧ callee.CODE = .host ()
 /-- What the module's start puts at its places, in globals neither half writes. -/
 structure Starts (numbers : layout.Numbers mine other functions first) (m : moduleinst) (places : Places) : Prop where
   texts : ∀ t x, places.texts.lookup t = some x → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ (¬ mine.has address ∧ ¬ other.has address) ∧ first.GLOBALS[address]? = some kept ∧ first.spells kept.VALUE t
@@ -387,6 +410,8 @@ structure Starts (numbers : layout.Numbers mine other functions first) (m : modu
   base : ∀ x, places.base = some x → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ (¬ mine.has address ∧ ¬ other.has address) ∧ first.GLOBALS[address]? = some kept ∧ kept.VALUE = number (.I32 layout.base)
   tabled : ∀ (place : Nat) (x : funcidx), places.table[place]? = some x → ∃ at_table table address, m.TABLES[0]? = some at_table ∧ first.TABLES[at_table]? = some table ∧
     m.FUNCS[x.toNat]? = some address ∧ table.REFS[(layout.base + UInt32.ofNat place).toNat]? = some (.REF_FUNC_ADDR address)
+  memory : m.MEMS[0]? = some layout.memory
+  outward : Outward functions m places
 /-- It is there from then on. -/
 theorem Starts.finds {numbers : layout.Numbers mine other functions first} (starts : layout.Starts numbers m places) : (layout.heap numbers).Finds m places where
   texts t x known s ready :=
@@ -397,13 +422,15 @@ theorem Starts.finds {numbers : layout.Numbers mine other functions first} (star
     ⟨address, kept, a, (ready.1.since.globals address own.1 own.2).trans b, fun made is => (c made is).later (since_start ready)⟩
   literals t x known s ready :=
     let ⟨segment, a, b⟩ := starts.literals t x known
-    ⟨segment, a, by rw [ready.1.since.data]; exact b⟩
+    ⟨segment, a, by obtain ⟨more, is⟩ := ready.1.since.data; rw [is]; exact grown b⟩
   base x known s ready :=
     let ⟨address, kept, a, own, b, c⟩ := starts.base x known
     ⟨address, kept, a, (ready.1.since.globals address own.1 own.2).trans b, c⟩
   tabled place x known s ready :=
     let ⟨at_table, table, address, a, b, c, d⟩ := starts.tabled place x known
     ⟨at_table, table, address, a, by rw [ready.1.since.tables]; exact b, c, d⟩
+  memory := starts.memory
+  outward := starts.outward
 
 /-! ### Two heaps of one half whose words stand for the same numbers -/
 
@@ -415,6 +442,7 @@ theorem stands_alike (h : Stands (layout.heap one) s type value vs) : Stands (la
   | int holds => exact .int (congrFun (congrFun (congrFun same _) _) _ ▸ holds : two.holds ..)
   | small holds few => exact .small (congrFun (congrFun (congrFun same _) _) _ ▸ holds : two.holds ..) few
   | bare is large => exact .bare is large
+  | narrow is => exact .narrow (show Worded two.holds _ _ _ by rw [← same]; exact is)
   | truth => exact .truth
   | nothing => exact .nothing
   | text is => exact .text is
@@ -425,7 +453,8 @@ theorem stands_alike (h : Stands (layout.heap one) s type value vs) : Stands (la
   | closure known kept closing typed inner_typed there inside names size _ ih => exact .closure known kept closing typed inner_typed there inside names size ih
   | absent => exact .absent
   | boxed known typed there plain _ ih => exact .boxed known typed there plain ih
-theorem held_alike (h : Held (layout.heap one) objects globals s) : Held (layout.heap two) objects globals s where
+theorem held_alike (h : Held (layout.heap one) objects globals world s) : Held (layout.heap two) objects globals world s where
+  outside := h.outside
   size := h.size
   shaped place object entry is there := by
     cases h.shaped place object entry is there with
@@ -435,9 +464,9 @@ theorem held_alike (h : Held (layout.heap one) objects globals s) : Held (layout
   shared key shared known := { held := fun given is => let ⟨kept, a, b⟩ := (h.shared key shared known).held given is; ⟨kept, a, stands_alike same b⟩, filled := (h.shared key shared known).filled }
 end
 
-/-- What was done by the one half, read as what a heap calls quiet to the other: nothing of it changed. -/
-theorem quiet_turned {numbers : layout.Numbers other mine functions first} (apart : ∀ address, mine.has address → ¬ other.has address) (spares : layout.Spares mine s s')
-    (ready : (layout.heap numbers).ready s'.turned) (holds : ∀ word n, numbers.holds s.turned word n → numbers.holds s'.turned word n) : (layout.heap numbers).Quiet s.turned s'.turned where
+/-- What was done by the one half, read as what a heap calls calm to the other: nothing of it changed. -/
+theorem calm_turned {numbers : layout.Numbers other mine functions first} (apart : ∀ address, mine.has address → ¬ other.has address) (spares : layout.Spares mine s s')
+    (ready : (layout.heap numbers).ready s'.turned) (holds : ∀ word n, numbers.holds s.turned word n → numbers.holds s'.turned word n) : (layout.heap numbers).Calm s.turned s'.turned where
   later := ⟨ready, holds, fun v t is => (spares.texts v t is.turned).turned,
     fun address kept there ⟨place, is, typed⟩ => spares.frozen address kept there (frozen_kept (Side.known _ _ is) typed),
     fun place entry there => by simpa [Memory.turned, spares.others] using there⟩

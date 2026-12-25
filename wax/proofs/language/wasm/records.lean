@@ -3,6 +3,8 @@
 import patterns
 namespace Language.Wasm
 open _root_.Wasm Language.Words
+variable [Hosted]
+set_option linter.unusedSectionVars false
 open Language.Forms (Value State Object)
 
 variable {functions : Array funcinst} {heap : Heap functions}
@@ -44,6 +46,7 @@ theorem grown_quiet {new : structinst} (ready : heap.ready s) (known : place ∈
   kept entry member := let ⟨_, _, _, there, _⟩ := heap.placed ready entry member; kept_grown there
   items _ _ := rfl
   globals _ _ _ _ := rfl
+  still _ is := is.as rfl rfl
 
 /-- A struct of the values on the stack. -/
 theorem struct_ends {s : store} {m : moduleinst} {stack vs : List val} (in_module : m.TYPES[x.toNat]? = some type) (expands : expanddt type = some (.STRUCT fields)) (plain : ∀ field ∈ fields, ∃ held, field.zt = .valtype held)
@@ -102,7 +105,7 @@ theorem put_ends {made : Shape} {s : Memory} {m : moduleinst} {stack : List val}
 /-! ### The objects -/
 
 /-- An instance's object, its class and its struct. -/
-theorem Held.instance_ {objects : List Object} (held : Held heap objects globals s) (stands : Stands heap s (.record word) value [v]) (known : heap.classes.lookup word = some made) :
+theorem Held.instance_ {objects : List Object} (held : Held heap objects globals world s) (stands : Stands heap s (.record word) value [v]) (known : heap.classes.lookup word = some made) :
     ∃ (place : Nat) (address : structaddr) (type : deftype) (vs : List val) (fields : List (String × Value)), value = .object place ∧ v = .ref (.REF_STRUCT_ADDR address) ∧ heap.types made.place = some type ∧ s.placed[place]? = some (address, .record word) ∧
       objects[place]? = some (.record word fields) ∧ s.STRUCTS[address]? = some ⟨type, (.val (number (.I32 made.tag)) :: vs.map .val).toArray⟩ ∧ vs.length = made.parts.length ∧
       ∀ (i : Nat) name type, made.fields[i]? = some name → made.parts[i]? = some type → ∃ value v, fields.lookup name = some value ∧ vs[i]? = some v ∧ Stands heap s type value [v] := by
@@ -139,18 +142,18 @@ theorem zip_finds {name : String} {value : Value} {names : List String} : ∀ {v
       rw [this]; exact ih apart one two
 
 /-- A new object is the last one; where it is a list that shares its array, it and the others know how far each reads. -/
-theorem Held.made {objects : List Object} {s s' : Memory} (held : Held heap objects globals s) (later : heap.Later s s') (placed : s'.placed = s.placed ++ [entry]) (globals_same : s'.GLOBALS = s.GLOBALS)
+theorem Held.made {objects : List Object} {s s' : Memory} (held : Held heap objects globals world s) (later : heap.Later s s') (placed : s'.placed = s.placed ++ [entry]) (globals_same : s'.GLOBALS = s.GLOBALS)
     (kept : ∀ entry ∈ s.placed, s'.STRUCTS[entry.1]? = s.STRUCTS[entry.1]?) (items : ∀ array ∈ s.arrays, array ∈ s'.arrays ∧ s'.ARRAYS[array]? = s.ARRAYS[array]?)
-    (shaped : Shaped heap s' object entry)
+    (shaped : Shaped heap s' object entry) (still : ∀ world, heap.outside s world → heap.outside s' world)
     (apart : ∀ {item span}, entry.2 = .list item → s'.spans entry.1 span → ∀ (address : structaddr) (other : Ty) (second : Span), (address, .list other) ∈ s.placed → s.spans address second → second.array = span.array → s'.beside second span) :
-    Held heap (objects ++ [object]) globals s' := by
+    Held heap (objects ++ [object]) globals world s' := by
   have places : ∀ {place : Nat} {one}, s'.placed[place]? = some one → place < s.placed.length ∧ s.placed[place]? = some one ∨ place = s.placed.length ∧ one = entry := fun {place one} there => by
     rw [placed] at there
     by_cases old : place < s.placed.length
     · rw [List.getElem?_append_left old] at there; exact .inl ⟨old, there⟩
     · have last : place = s.placed.length := by have := (List.getElem?_eq_some_iff.mp there).1; simp at this; omega
       subst last; simp at there; exact .inr ⟨rfl, there.symm⟩
-  refine ⟨by simp [placed, held.size], fun place one here is there => ?_, fun one two a b type other first second no at_one at_two is_one is_two same => ?_, held.shared_later later globals_same⟩
+  refine ⟨by simp [placed, held.size], fun place one here is there => ?_, fun one two a b type other first second no at_one at_two is_one is_two same => ?_, held.shared_later later globals_same, still _ held.outside⟩
   · rcases places there with ⟨old, there⟩ | ⟨rfl, rfl⟩
     · rw [List.getElem?_append_left (held.size ▸ old)] at is
       exact (held.shaped _ _ _ is there).later later (kept _ (List.mem_of_getElem? there)) items
@@ -167,12 +170,12 @@ theorem Held.made {objects : List Object} {s s' : Memory} (held : Held heap obje
     · exact absurd (here_one.trans here_two.symm) no
 
 /-- A field written: the object with its new value, every other thing as it was. -/
-theorem Held.written {objects : List Object} {made : Class} {vs : List val} {fields : List (String × Value)} (held : Held heap objects globals s) (ready : heap.ready s) (known : heap.classes.lookup word = some made) (typed : heap.types made.place = some type)
+theorem Held.written {objects : List Object} {made : Class} {vs : List val} {fields : List (String × Value)} (held : Held heap objects globals world s) (ready : heap.ready s) (known : heap.classes.lookup word = some made) (typed : heap.types made.place = some type)
     (there : s.placed[place]? = some (address, .record word)) (at_address : s.STRUCTS[address]? = some ⟨type, (.val (number (.I32 made.tag)) :: vs.map .val).toArray⟩) (size : vs.length = made.parts.length)
     (holds : ∀ (i : Nat) name type, made.fields[i]? = some name → made.parts[i]? = some type → ∃ value v, fields.lookup name = some value ∧ vs[i]? = some v ∧ Stands heap s type value [v])
     (apart : made.fields.Nodup) (field_is : made.fields[i]? = some field) (type_is : made.parts[i]? = some one) (stands : Stands heap s one value [v]) (few : i + 1 < 2 ^ 32) :
     let after := { s with STRUCTS := s.STRUCTS.set! address ⟨type, (Array.set! (.val (number (.I32 made.tag)) :: vs.map .val).toArray (UInt32.ofNat (i + 1)).toNat (.val v))⟩ }
-    heap.Later s after ∧ Held heap (objects.set place (.record word (Language.Forms.replaced field value fields))) globals after := by
+    heap.Later s after ∧ Held heap (objects.set place (.record word (Language.Forms.replaced field value fields))) globals world after := by
   intro after
   have at_i : (UInt32.ofNat (i + 1)).toNat = i + 1 := by rw [UInt32.toNat_ofNat', Nat.mod_eq_of_lt few]
   have inside := (Array.getElem?_eq_some_iff.mp at_address).1
@@ -188,7 +191,7 @@ theorem Held.written {objects : List Object} {made : Class} {vs : List val} {fie
   have later : heap.Later s after := Own.later ready (.field _ (List.mem_of_getElem? there) at_address) (fun place' kept is ⟨_, one, two⟩ => (other _ fun same => by
       subst same; cases is.symm.trans at_address
       exact heap.separate (object := .record word) (by simp [holder, known]) typed one two).trans is) ⟨[], (List.append_nil _).symm⟩
-  refine ⟨later, by rw [List.length_set]; exact held.size, fun place' object entry is there' => ?_, fun one two a b type other' first second no at_one at_two is_one is_two => ?_, held.shared_later later rfl⟩
+  refine ⟨later, by rw [List.length_set]; exact held.size, fun place' object entry is there' => ?_, fun one two a b type other' first second no at_one at_two is_one is_two => ?_, held.shared_later later rfl, held.outside.as rfl rfl⟩
   rotate_left
   · have spans : ∀ {place' address' item span}, s.placed[place']? = some (address', Ty.list item) → after.spans address' span → s.spans address' span := fun {place' _ _ _} at_ ⟨type, is⟩ =>
       ⟨type, (other _ (others (by rintro rfl; cases there.symm.trans at_) at_)).symm.trans is⟩
@@ -222,11 +225,12 @@ theorem global_there {s : Memory} {address : globaladdr} (there : s.GLOBALS[addr
 theorem global_else {s : Memory} {address other : globaladdr} (no : other ≠ address) : (s.GLOBALS.set! address new)[other]? = s.GLOBALS[other]? := by
   simp [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds, Ne.symm no]
 /-- What is shared takes a new value, every other thing stays: nothing but its own globals changed. -/
-theorem Held.shares {objects : List Object} {s s' : Memory} (held : Held heap objects globals s) (later : heap.Later s s') (known : heap.shared.lookup key = some sharing)
-    (placed : s'.placed = s.placed) (arrays : s'.arrays = s.arrays) (structs : s'.STRUCTS = s.STRUCTS) (items : s'.ARRAYS = s.ARRAYS)
+theorem Held.shares {objects : List Object} {s s' : Memory} (held : Held heap objects globals world s) (later : heap.Later s s') (known : heap.shared.lookup key = some sharing)
+    (placed : s'.placed = s.placed) (arrays : s'.arrays = s.arrays) (structs : s'.STRUCTS = s.STRUCTS) (items : s'.ARRAYS = s.ARRAYS) (still : ∀ world, heap.outside s world → heap.outside s' world)
     (others : ∀ address ∉ sharing.places, s'.GLOBALS[address]? = s.GLOBALS[address]?) (holds : sharing.Holds heap s' (some value)) :
-    Held heap objects (Language.Forms.replaced key value globals) s' where
+    Held heap objects (Language.Forms.replaced key value globals) world s' where
   size := by rw [placed]; exact held.size
+  outside := still _ held.outside
   shaped place object entry one two := (held.shaped place object entry one (placed ▸ two)).later later (by rw [structs]) fun array member => ⟨arrays ▸ member, by rw [items]⟩
   apart one two a b type other first second no at_one at_two is_one is_two same := by
     rw [placed] at at_one at_two

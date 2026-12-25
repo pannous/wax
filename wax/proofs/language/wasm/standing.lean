@@ -5,6 +5,8 @@ import arrays
 import forms
 namespace Language.Wasm
 open _root_.Wasm Language.Words
+variable [Hosted]
+set_option linter.unusedSectionVars false
 open Language.Forms (Value State)
 
 /-- What a local is kept for: a name of the program's own, or a function whose arguments are still computed. -/
@@ -39,6 +41,8 @@ inductive Stands (heap : Heap functions) (s : Memory) : Ty → Value → List va
   | small : heap.holds s word n → n.natAbs < 2 ^ bits → Stands heap s (.small bits) (.int n) [int64 word]
   /-- a word that is the word of no int stands where an int does; an operation on ints says nothing of it -/
   | bare : word.toBitVec.toInt = n → ¬ Small n → Stands heap s .int (.bare n) [int64 word]
+  /-- the lower half of a word an int stands as -/
+  | narrow : Worded heap.holds s word value → Stands heap s .narrow value [number (.I32 word.toUInt32)]
   | truth : Stands heap s .truth (.truth yes) [number (.I32 (boolToU32 yes))]
   /-- a value nothing asks for: a statement's -/
   | nothing : Stands heap s .nothing value []
@@ -70,11 +74,14 @@ inductive StandAll (heap : Heap functions) (s : Memory) : List Ty → List Value
   | nil : StandAll heap s [] [] []
   | cons : Stands heap s type value one → StandAll heap s types values more → StandAll heap s (type :: types) (value :: values) (more ++ one)
 
+theorem Worded.later (h : Worded holds s word value) (later : ∀ word n, holds s word n → holds s' word n) : Worded holds s' word value := by
+  unfold Worded at *; split at h <;> first | exact later _ _ h | exact h
 theorem Stands.later (h : Stands heap s type value vs) (later : heap.Later s s') : Stands heap s' type value vs := by
   induction h with
   | int holds => exact .int (later.2.1 _ _ holds)
   | bare is large => exact .bare is large
   | small holds few => exact .small (later.2.1 _ _ holds) few
+  | narrow is => exact .narrow (is.later later.2.1)
   | text is => exact .text (later.2.2.1 _ _ is)
   | case known typed there parts size _ ih => exact .case known typed (later.2.2.2.1 _ _ there ⟨_, Heap.case_frozen known, typed⟩) parts size ih
   | record there => exact .record (later.2.2.2.2 _ _ there)
@@ -194,12 +201,13 @@ theorem Shared.Holds.later {shared : Shared} {value : Option Value} (h : shared.
   filled address is := let ⟨kept, there, yes⟩ := h.filled address is; ⟨kept, (same _ (by simp [Shared.places, is])).trans there, yes⟩
 
 /-- The forms' objects are the store's, one by one; and where two lists share an array, each knows how far the other reads in it. -/
-structure Held (heap : Heap functions) (objects : List Language.Forms.Object) (globals : List (String × Value)) (s : Memory) : Prop where
+structure Held (heap : Heap functions) (objects : List Language.Forms.Object) (globals : List (String × Value)) (world : Language.Host.World) (s : Memory) : Prop where
   size : s.placed.length = objects.length
   shaped : ∀ (place : Nat) object entry, objects[place]? = some object → s.placed[place]? = some entry → Shaped heap s object entry
   apart : ∀ (one two : Nat) (a b : structaddr) (type other : Ty) (first second : Span), one ≠ two → s.placed[one]? = some (a, .list type) → s.placed[two]? = some (b, .list other) →
     s.spans a first → s.spans b second → first.array = second.array → s.beside first second
   shared : ∀ key shared, heap.shared.lookup key = some shared → shared.Holds heap s (globals.lookup key)
+  outside : heap.outside s world
 
 theorem Shaped.later {object : Language.Forms.Object} (h : Shaped heap s object entry) (later : heap.Later s s') (kept : s'.STRUCTS[entry.1]? = s.STRUCTS[entry.1]?)
     (items : ∀ array ∈ s.arrays, array ∈ s'.arrays ∧ s'.ARRAYS[array]? = s.ARRAYS[array]?) : Shaped heap s' object entry := by
@@ -214,15 +222,15 @@ theorem Memory.spans.one {s : Memory} (h : s.spans address span) (other : s.span
   have same := one.symm.trans two
   simp only [Option.some.injEq, structinst.mk.injEq, Span.fields, Array.mk.injEq, List.cons.injEq, fieldval.val.injEq, number] at same
   cases span; cases span'; simp_all
-theorem Held.own_array {objects : List Language.Forms.Object} {s : Memory} {place : Nat} {item : Ty} (h : Held heap objects globals s) (there : s.placed[place]? = some (address, .list item)) (is : s.spans address span) : span.array ∈ s.arrays := by
+theorem Held.own_array {objects : List Language.Forms.Object} {s : Memory} {place : Nat} {item : Ty} (h : Held heap objects globals world s) (there : s.placed[place]? = some (address, .list item)) (is : s.spans address span) : span.array ∈ s.arrays := by
   have inside : place < objects.length := h.size ▸ (List.getElem?_eq_some_iff.mp there).1
   have shaped := h.shaped _ _ _ (List.getElem?_eq_getElem inside) there
   generalize objects[place] = one at shaped
   cases shaped with | list spans own => exact is.one spans ▸ own
-theorem Held.shared_later {objects : List Language.Forms.Object} (h : Held heap objects globals s) (later : heap.Later s s') (same : s'.GLOBALS = s.GLOBALS) :
+theorem Held.shared_later {objects : List Language.Forms.Object} (h : Held heap objects globals world s) (later : heap.Later s s') (same : s'.GLOBALS = s.GLOBALS) :
     ∀ key shared, heap.shared.lookup key = some shared → shared.Holds heap s' (globals.lookup key) :=
   fun key shared known => (h.shared key shared known).later later fun _ _ => by rw [same]
-theorem Held.quiet {objects : List Language.Forms.Object} (h : Held heap objects globals s) (quiet : heap.Quiet s s') : Held heap objects globals s' where
+theorem Held.calm {objects : List Language.Forms.Object} (h : Held heap objects globals world s) (quiet : heap.Calm s s') (outside : heap.outside s' world') : Held heap objects globals world' s' where
   size := by rw [quiet.objects]; exact h.size
   shaped place object entry one two := by
     rw [quiet.objects] at two
@@ -235,11 +243,13 @@ theorem Held.quiet {objects : List Language.Forms.Object} (h : Held heap objects
     have ⟨a, b, c⟩ := h.apart one two a b type other first second no at_one at_two is_one is_two same
     exact ⟨a, b, fun kept is => c kept ((quiet.items _ (h.own_array at_one is_one)).symm.trans is)⟩
   shared key shared known := (h.shared key shared known).later quiet.later (quiet.globals _ (lookup_mem known))
+  outside := outside
+theorem Held.quiet {objects : List Language.Forms.Object} (h : Held heap objects globals world s) (quiet : heap.Quiet s s') : Held heap objects globals world s' := h.calm quiet.toCalm (quiet.still _ h.outside)
 
 /-- Each known name's value stands in its local, and each object in the store. -/
 structure Good (heap : Heap functions) (pins : Pins) (size : Nat) (slots : Slots) (state : State) (s : Memory) (locals : Locals) : Prop where
   size_is : locals.size = size
-  objects : Held heap state.objects state.globals s
+  objects : Held heap state.objects state.globals state.world s
   holds : ∀ key place type, slots.lookup key = some (place, type) → ∃ value v, pins.known state key = some value ∧ At locals place v ∧ Stands heap s type value [v]
 
 theorem Good.holds_later {state : State} (h : Good heap pins size slots state s locals) (later : heap.Later s s') :
@@ -343,6 +353,7 @@ theorem Stands.there (h : Stands heap s type value [v]) (always : ∀ item, type
   rintro rfl
   cases h with
   | absent | boxed => exact always _ rfl
+  | narrow is => exact is
 
 theorem Slots.inside.grows {known slots : Slots} (h : known.inside slots) : ∀ {key entry}, known.lookup key = some entry → slots.lookup key = some entry :=
   fun found => (h _ (lookup_mem found)).trans found
@@ -352,9 +363,9 @@ theorem Slots.inside.grows {known slots : Slots} (h : known.inside slots) : ∀ 
 /-- The function at this place does the operation: called with what stands for the operation's values, it leaves the objects
     and the value the operation gives, or it ends as the operation does; nothing is said where that needs too much room. -/
 def Heap.Operates (heap : Heap functions) (m : moduleinst) (x : funcidx) (operation : String) (takes : List Ty) (gives : Ty) : Prop :=
-  ∃ address, m.FUNCS[x.toNat]? = some address ∧ ∀ {d} {s : Memory} {own under values vs type rest after outcome} {state : State}, heap.ready s → Held heap state.objects state.globals s → StandAll heap s takes values vs →
+  ∃ address, m.FUNCS[x.toNat]? = some address ∧ ∀ {d} {s : Memory} {own under values vs type rest after outcome} {state : State}, heap.ready s → Held heap state.objects state.globals state.world s → StandAll heap s takes values vs →
     Within d (s, own) (under ++ pushed vs ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) after outcome →
-      state.outgrown operation values = true ∨ ∃ s' : Memory, heap.Later s s' ∧ Held heap (state.operate operation values).1.objects (state.operate operation values).1.globals s' ∧
+      state.outgrown operation values = true ∨ ∃ s' : Memory, heap.Later s s' ∧ Held heap (state.operate operation values).1.objects (state.operate operation values).1.globals (state.operate operation values).1.world s' ∧
         ((∃ value vs', (state.operate operation values).2 = .value value ∧ Stands heap s' gives value vs' ∧ Within d (s', own) (under ++ pushed vs') rest after outcome) ∨
           (after = ((s' : store), own) ∧ ∃ t exception, (state.operate operation values).2 = .raised (.text t) ∧ heap.raised s' exception t ∧ outcome = .thrown exception))
 

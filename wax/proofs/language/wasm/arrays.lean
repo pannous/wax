@@ -4,6 +4,8 @@ import straight
 import words
 namespace Language.Wasm
 open _root_.Wasm
+variable [Hosted]
+set_option linter.unusedSectionVars false
 
 abbrev widen : instr := .CVTOP (.inn .I64) (.inn .I32) (.EXTEND .U)
 theorem widens (c : u32) : cvtop_dispatch (.inn .I32) (.inn .I64) (.EXTEND .U) (numval.I32 c).toBits = [c.toUInt64] := by

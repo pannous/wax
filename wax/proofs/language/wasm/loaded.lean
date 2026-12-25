@@ -4,6 +4,8 @@ import texts
 import checks
 namespace Language.Wasm
 open _root_.Wasm Language.Words
+variable [Hosted]
+set_option linter.unusedSectionVars false
 
 /-- Code that makes this text and raises it. -/
 theorem refuses_text {heap : Heap functions} {m : moduleinst} (raises : heap.Raises m place) (shaped : heap.Shaped m places) (finds : heap.Finds m places) (known : heap.spelling = some made)
@@ -61,7 +63,7 @@ def address (m : moduleinst) (x : globalidx) : globaladdr := (m.GLOBALS[x.toNat]
 /-- The variable a place of the module holds. -/
 def shared_at (m : moduleinst) (one : Sharing) : Shared := ⟨address m one.held, one.filled.map (address m), one.type⟩
 /-- What a module's types are for. -/
-def of (m : moduleinst) (places : Places) (base : u32)
+def of (m : moduleinst) (places : Places) (base : u32) (start : Array datainst)
     (separate : ∀ {object : Ty} {place other : typeidx} {type : deftype}, Language.Wasm.holder places.classes places.lists object = some place → m.TYPES[place.toNat]? = some type →
       other ∈ frozenOf places.cases places.closing places.closures places.boxes → m.TYPES[other.toNat]? ≠ some type) : Layout where
   spelling := places.spelling
@@ -72,6 +74,8 @@ def of (m : moduleinst) (places : Places) (base : u32)
   closing := places.closing
   base := base
   boxes := places.boxes
+  memory := (m.MEMS[0]?).getD 0
+  start := start
   frozen := frozenOf places.cases places.closing places.closures places.boxes
   separate := separate
 

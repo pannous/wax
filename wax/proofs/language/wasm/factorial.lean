@@ -2,6 +2,8 @@
    outside, gives the factorial the kernel reasons about. -/
 namespace Language.Wasm
 open _root_.Wasm Language.Forms Language.Slice Wax
+variable [Hosted]
+set_option linter.unusedSectionVars false
 compiled_functions module "factorial.mod.wasm"
 
 theorem factorial_compiles : compiles exported module.places module.entries = true := by decide +kernel
@@ -16,7 +18,7 @@ variable {steps : Nat} {functions : Array funcinst} {m : moduleinst} {address : 
     machine has room for the numbers up to it and their factorials: each a word's, or below 2 ^ 2 ^ 30 and among those it keeps. -/
 theorem factorial_in_wasm {heap : Heap functions} {s : Memory} (n : Int) {kept : List Int} (room : Climbs (Fits kept) n) (installed : Installed functions m module.entries)
     (serves : heap.Serves m module.places (.machine kept)) (at_address : m.FUNCS[factorialPlace.place.toNat]? = some address)
-    (ready : heap.ready s) {before : State} (objects : Held heap before.objects before.globals s) (argument : StandAll heap s [.int] [.int n] words)
+    (ready : heap.ready s) {before : State} (objects : Held heap before.objects before.globals before.world s) (argument : StandAll heap s [.int] [.int n] words)
     (invoked : Invoke_ s address words.reverse start) (run : Takes steps start stop) (short : steps < 2 ^ 62) (final : stop.2 = result_to_instrs result) :
     ∃ (after : Memory) (answer : List val), stop.1.1 = after ∧ result = .VALS answer ∧ Stands heap after .int (.int (whole (factorial (ofWhole n)))) answer := by
   have known : factorialPlace ∈ (moduleOf exported module.places module.entries).functions factorialKey := by decide +kernel

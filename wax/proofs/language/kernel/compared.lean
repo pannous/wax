@@ -100,10 +100,10 @@ theorem compared_is {left right : List Int} {a b p q : Nat} {word other_word : S
   have back (value : Value) (h : ∃ order : Int, value = .int order ∧ (order = 0 → left = right)) : New state (fun _ value => ∃ order : Int, value = .int order ∧ (order = 0 → left = right)) (.value value) state := .same h
   refine ⟨fun _ => ⟨fun _ => back _ ⟨_, rfl, by simp⟩, fun _ => back _ ⟨_, rfl, by simp⟩⟩, fun long => ?_⟩
   refine Meets.loop (fun rest now => rest ≤ left.length ∧ now.read (variable% "i" ∈ "compared (Magnitude, Magnitude) -> int" ∈ "same_shape (Shape, Shape) -> bool") = some (.int (rest - 1)) ∧ now.read (variable% "a" ∈ "compared (Magnitude, Magnitude) -> int" ∈ "same_shape (Shape, Shape) -> bool") = some (.object a) ∧ now.read (variable% "b" ∈ "compared (Magnitude, Magnitude) -> int" ∈ "same_shape (Shape, Shape) -> bool") = some (.object b) ∧
-    now.globals = state.globals ∧ now.output = state.output ∧ now.objects = state.objects ∧ ∀ place, rest ≤ place → left[place]? = right[place]?) ?_ left.length _ ?_
-  · rintro rest now ⟨within, at_, is_a, is_b, globals, output, objects, before⟩
+    now.globals = state.globals ∧ now.world = state.world ∧ now.objects = state.objects ∧ ∀ place, rest ≤ place → left[place]? = right[place]?) ?_ left.length _ ?_
+  · rintro rest now ⟨within, at_, is_a, is_b, globals, world, objects, before⟩
     have around (outcome : Outcome) (h : New state (fun _ value => ∃ order : Int, value = .int order ∧ (order = 0 → left = right)) outcome state) :
-        New state (fun _ value => ∃ order : Int, value = .int order ∧ (order = 0 → left = right)) outcome { locals := state.locals, globals := now.globals, objects := now.objects, output := now.output } := by rw [globals, output, objects]; exact h
+        New state (fun _ value => ∃ order : Int, value = .int order ∧ (order = 0 → left = right)) outcome { locals := state.locals, globals := now.globals, objects := now.objects, world := now.world } := by rw [globals, world, objects]; exact h
     cases rest with
     | zero =>
       round_does [at_, ↓(not_below _ _).calls]
@@ -113,9 +113,10 @@ theorem compared_is {left right : List Int} {a b p q : Nat} {word other_word : S
       have other : (right.map Value.int)[index]? = some (.int (right[index]'(by omega))) := by simp
       have at_ : now.read (variable% "i" ∈ "compared (Magnitude, Magnitude) -> int" ∈ "same_shape (Shape, Shape) -> bool") = some (.int index) := by rw [at_]; congr; omega
       rw [← objects] at hp' hq'
-      round_does [at_, is_a, is_b, ↓(not_below _ _).calls, State.part, Object.fields, objects, ha, hb, ↓(position _).calls, ↓ints_item hp' rfl one, ↓ints_item hq' rfl other, ↓(differs _ _).calls, ↓(below _ _).calls, ↓(subtracted _ _).calls]
+      have seen {name : String} : State.read { locals := now.locals, globals := now.globals, objects := state.objects, world := now.world } name = now.read name := rfl
+      round_does [seen, at_, is_a, is_b, ↓(not_below _ _).calls, State.part, Object.fields, objects, ha, hb, ↓(position _).calls, ↓ints_item hp' rfl one, ↓ints_item hq' rfl other, ↓(differs _ _).calls, ↓(below _ _).calls, ↓(subtracted _ _).calls]
       rw [objects] at around
-      refine ⟨fun _ => ⟨fun _ => around _ (back _ ⟨_, rfl, by simp⟩), fun _ => around _ (back _ ⟨_, rfl, by simp⟩)⟩, fun alike => ⟨index, by omega, by omega, rfl, globals, output, fun place past => ?_⟩⟩
+      refine ⟨fun _ => ⟨fun _ => around _ (back _ ⟨_, rfl, by simp⟩), fun _ => around _ (back _ ⟨_, rfl, by simp⟩)⟩, fun alike => ⟨index, by omega, by omega, rfl, globals, world, fun place past => ?_⟩⟩
       by_cases here : place = index
       · subst here; rw [List.getElem?_eq_getElem (by omega), List.getElem?_eq_getElem (by omega), alike]
       · exact before place (by omega)

@@ -4,6 +4,8 @@ import calls
 import bits
 namespace Language.Wasm
 open _root_.Wasm Language.Words
+variable [Hosted]
+set_option linter.unusedSectionVars false
 
 theorem straight_append (h : straight locals stack first = some (locals', stack')) : straight locals stack (first ++ next) = straight locals' stack' next := by
   fun_induction straight locals stack first <;> simp_all [straight]

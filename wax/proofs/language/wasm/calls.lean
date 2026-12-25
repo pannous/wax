@@ -4,14 +4,16 @@ import guards
 import forms
 namespace Language.Wasm
 open _root_.Wasm Language.Words
+variable [Hosted]
+set_option linter.unusedSectionVars false
 
 abbrev int64 (word : u64) : val := number (.I64 word)
 
 theorem ends_one {v : val} (h : Within d z stack (val_to_instr v :: rest) after outcome) : Within d z (stack ++ [val_to_instr v]) rest after outcome :=
   values_within (given := [val_to_instr v]) (values_cons (val_to_instr_is_val _) values_nil) h
 
-/-- `small`: an int whose size needs at most this many bits; `never`: the type of a form that ends without a value. -/
-inductive Ty where | int | small (bits : Nat) | truth | text | enum (name : String) | record (name : String) | list (item : Ty) | optional (item : Ty) | function (kind : String) | nothing | never
+/-- `small`: an int whose size needs at most this many bits; `narrow`: an int's lower 32 bits, as the memory and the host take them; `never`: the type of a form that ends without a value. -/
+inductive Ty where | int | small (bits : Nat) | narrow | truth | text | enum (name : String) | record (name : String) | list (item : Ty) | optional (item : Ty) | function (kind : String) | nothing | never
 deriving DecidableEq, Repr
 /-- How many values of the stack one of this type is. -/
 def Ty.size : Ty → Nat | .nothing | .never => 0 | _ => 1
@@ -140,6 +142,31 @@ inductive Own (frozen : List typeidx) (holder : Ty → Option typeidx) (types : 
   | keep : c ∈ constants → Fills holds text s v c.value → s.GLOBALS[c.held]? = some one → s.GLOBALS[c.filled]? = some two → Own frozen holder types constants shared holds text s (s.keeping c one two v)
   | global : entry ∈ shared → address ∈ entry.2.places → s.GLOBALS[address]? = some kept → Own frozen holder types constants shared holds text s { s with GLOBALS := s.GLOBALS.set! address { kept with VALUE := v } }
 
+/-- What the program shares with the host, as the store holds it: the program's memory, in pages, and what the host has seen, after the data
+    segments that stood there at the start; and the host's answers are to come from there on. -/
+structure Outside (place : memaddr) (start : Array datainst) (s : store) (world : Language.Host.World) : Prop where
+  held : ∃ kept pages, s.MEMS[place]? = some kept ∧ kept.BYTES.data.toList = world.memory ∧ kept.TYPE.at_ = .I32 ∧ kept.BYTES.size = pages * Language.Host.page ∧ pages ≤ 65536
+  seen : s.DATAS = start ++ (world.seen.map noted).toArray
+  answers : world.answers = fun n => Hosted.answers (start.size + n)
+/-- That is all of the store it looks at. -/
+theorem Outside.as {s s' : store} (h : Outside place start s world) (memories : s'.MEMS = s.MEMS) (segments : s'.DATAS = s.DATAS) : Outside place start s' world :=
+  ⟨by rw [memories]; exact h.held, segments.trans h.seen, h.answers⟩
+theorem noted_one {one two : Language.Host.Event} (same : noted one = noted two) : one = two := by
+  have words {a b : u32} (h : Language.Host.letters a = Language.Host.letters b) : a = b := UInt32.toNat_inj.mp (by rw [← Language.Host.letters_number a, h, Language.Host.letters_number])
+  cases one <;> cases two <;> simp only [noted, datainst.mk.injEq, ByteArray.mk.injEq, Array.mk.injEq, List.cons_append, List.cons.injEq] at same <;> try exact absurd same.1 (by decide)
+  · obtain ⟨a, b⟩ := List.append_inj same.2 (by simp [Language.Host.letters])
+    rw [words a, b]
+  · rw [words same.2]
+/-- So the store shares one thing with the host. -/
+theorem Outside.one (h : Outside place start s world) (h' : Outside place start s world') : world' = world := by
+  obtain ⟨⟨kept, _, a, b, _⟩, c, d⟩ := h
+  obtain ⟨⟨kept', _, a', b', _⟩, c', d'⟩ := h'
+  cases a.symm.trans a'
+  have seen := c.symm.trans c'
+  simp only [Array.append_right_inj, Array.mk.injEq] at seen
+  have seen := (List.map_inj_right fun _ _ => noted_one).mp seen
+  cases world; cases world'; simp_all
+
 /-- What the words and the texts of the running program stand for. A small int is its own word; what a big one's word stands for, and
     which stores are in order, the slow words' own proof says. -/
 structure Heap (functions : Array funcinst) where
@@ -162,6 +189,9 @@ structure Heap (functions : Array funcinst) where
   base : u32
   /-- the structs that hold an int or a truth where it may be missing, by its type -/
   boxes : List (Ty × typeidx)
+  /-- where the program's memory is, and the data segments of the start -/
+  memory : memaddr
+  start : Array datainst
   functions_kept : ready s → s.FUNCS = functions
   small : ready s → Small word.toBitVec.toInt → (holds s word n ↔ word.toBitVec.toInt = n)
   /-- A word that stands for a number is not among the lowest: it is a small int or a big one's place above them. -/
@@ -192,8 +222,14 @@ structure Heap (functions : Array funcinst) where
     s.ARRAYS[array]? = some held ∧ ∀ (i : Nat) (b : byte), t.toUTF8.toList[i]? = some b → held.FIELDS[start.toNat + i]? = some (.pack (.PACK .I8 (UInt64.ofNat b.toNat)))
   /-- What the program does with its own disturbs nothing else. -/
   own : ready s → Own (frozenOf cases closing closures boxes) (holder classes lists) types constants shared holds text s s' → ready s' ∧ (∀ word n, holds s word n → holds s' word n) ∧ ∀ v t, text s v t → text s' v t
+  /-- What the program does with its memory and its host neither. -/
+  beyond : ready s → Outside memory start s world → Outside memory start { s with MEMS := memories, DATAS := segments } world' → (∃ more, segments = s.DATAS ++ more) →
+    ready { s with MEMS := memories, DATAS := segments } ∧ (∀ word n, holds s word n → holds { s with MEMS := memories, DATAS := segments } word n) ∧ ∀ v t, text s v t → text { s with MEMS := memories, DATAS := segments } v t
 
 variable {functions : Array funcinst} (heap : Heap functions)
+
+/-- What is shared with the host is this. -/
+def Heap.outside (s : Memory) (world : Language.Host.World) : Prop := Outside heap.memory heap.start s world
 
 /-- The struct an object of this type is. -/
 def Heap.holder : Ty → Option typeidx := Language.Wasm.holder heap.classes heap.lists
@@ -230,13 +266,16 @@ def Heap.Later (before after : Memory) : Prop :=
     (∀ (address : structaddr) (kept : structinst), before.STRUCTS[address]? = some kept → heap.fixed kept.TYPE → after.STRUCTS[address]? = some kept) ∧
     ∀ (place : Nat) (entry : structaddr × Ty), before.placed[place]? = some entry → after.placed[place]? = some entry
 /-- The same where no object is made or written, and nothing that is shared. -/
-structure Heap.Quiet (before after : Memory) : Prop where
+structure Heap.Calm (before after : Memory) : Prop where
   later : heap.Later before after
   objects : after.placed = before.placed
   arrays : after.arrays = before.arrays
   kept : ∀ entry ∈ before.placed, after.STRUCTS[entry.1]? = before.STRUCTS[entry.1]?
   items : ∀ array ∈ before.arrays, after.ARRAYS[array]? = before.ARRAYS[array]?
   globals : ∀ entry ∈ heap.shared, ∀ address ∈ entry.2.places, after.GLOBALS[address]? = before.GLOBALS[address]?
+/-- And nothing of what is shared with the host. -/
+structure Heap.Quiet (before after : Memory) : Prop extends heap.Calm before after where
+  still : ∀ world, heap.outside before world → heap.outside after world
 
 theorem Heap.Later.trans {heap : Heap functions} (first : heap.Later a b) (next : heap.Later b c) : heap.Later a c :=
   ⟨next.1, fun word n h => next.2.1 word n (first.2.1 word n h), fun v t h => next.2.2.1 v t (first.2.2.1 v t h),
@@ -244,10 +283,10 @@ theorem Heap.Later.trans {heap : Heap functions} (first : heap.Later a b) (next 
     fun place entry there => next.2.2.2.2 place entry (first.2.2.2.2 place entry there)⟩
 theorem Heap.Later.same {heap : Heap functions} (ready : heap.ready s) : heap.Later s s := ⟨ready, fun _ _ h => h, fun _ _ h => h, fun _ _ h _ => h, fun _ _ h => h⟩
 theorem Heap.Quiet.trans {heap : Heap functions} (first : heap.Quiet a b) (next : heap.Quiet b c) : heap.Quiet a c :=
-  ⟨first.later.trans next.later, next.objects.trans first.objects, next.arrays.trans first.arrays,
+  ⟨⟨first.later.trans next.later, next.objects.trans first.objects, next.arrays.trans first.arrays,
     fun entry member => (next.kept entry (first.objects ▸ member)).trans (first.kept entry member), fun array member => (next.items array (first.arrays ▸ member)).trans (first.items array member),
-    fun entry member address there => (next.globals entry member address there).trans (first.globals entry member address there)⟩
-theorem Heap.Quiet.same {heap : Heap functions} (ready : heap.ready s) : heap.Quiet s s := ⟨.same ready, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ _ _ => rfl⟩
+    fun entry member address there => (next.globals entry member address there).trans (first.globals entry member address there)⟩, fun world is => next.still world (first.still world is)⟩
+theorem Heap.Quiet.same {heap : Heap functions} (ready : heap.ready s) : heap.Quiet s s := ⟨⟨.same ready, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ _ _ => rfl⟩, fun _ is => is⟩
 
 /-- A property of a value in a store: it stands for this whole number, or for this truth. -/
 abbrev Right := Memory → val → Prop
@@ -294,7 +333,7 @@ theorem raises_text {heap : Heap functions} (at_address : m.FUNCS[x.toNat]? = so
   obtain ⟨rfl, rfl⟩ := ends_thrown thrown
   obtain ⟨rfl, rfl⟩ := fallen (.inr ⟨_, rfl⟩)
   have apart := heap.own ready (.thrown #[⟨tag_place, #[v, v]⟩])
-  have later : heap.Quiet s { s with EXNS := s.EXNS ++ #[⟨tag_place, #[v, v]⟩] } := ⟨⟨apart.1, apart.2.1, apart.2.2, fun _ _ h _ => h, fun _ _ h => h⟩, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ _ _ => rfl⟩
+  have later : heap.Quiet s { s with EXNS := s.EXNS ++ #[⟨tag_place, #[v, v]⟩] } := ⟨⟨⟨apart.1, apart.2.1, apart.2.2, fun _ _ h _ => h, fun _ _ h => h⟩, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ _ _ => rfl⟩, fun _ is => is.as rfl rfl⟩
   exact ⟨_, _, later, ⟨tag_place, v, by simp [add_exninst, exninst_z], later.later.2.2.1 _ _ is⟩, rfl, rfl⟩
 rests_on raises_text
 

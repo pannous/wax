@@ -47,6 +47,14 @@ asks, `halves.lean` does it for both halves and takes the run past the statement
 `whole.lean` reads a module file whole, and `beginning.lean` has the equations of the kernel's module, each computed by  
 Lean's kernel; every place and type in it is read off the module, none is written down.  
 
+What a program shows is what it passes on to its host. `host.lean` says what a write and an exit do to the memory the  
+two share and to the list of what was seen; the forms' meaning and the wasm's steps both use it, so neither side has a  
+host of its own. WasmPi's `Step` has no rule for a call of a host function: `hosted.lean` adds the two, and keeps what  
+was seen in the store as data segments of its own. `memory.lean` and `crossing.lean` prove the instructions that read,  
+write and grow that memory, `held.lean` the check that a list of bytes fits. `written.lean`, `printing.lean` and  
+`saying.lean` follow `print` through its forms, `printed.lean` a program's statements, and `program.lean` puts that  
+together with the emitted code: what the program says, said of its bytes.  
+
 ## How a theorem is tied to the source  
 
 - **Pure functions**: `wax verify --lean` writes them as Lean definitions, and the theorem is about those. The proof  
@@ -79,7 +87,8 @@ Beside Lean's three axioms:
 | wasm runs as its specification says, garbage collection and exceptions included: the rules are WasmPi's relation `Step`, and wasmtime keeps to them, or stops because its stack or memory is full | the bottom of the proof; nothing is said of assembly or the processor |  
 | task switching runs as its proposal says | the bottom of the proof; `Step` has no rule for it, so its rules are written here |  
 | wasm-merge and Binaryen keep what a module does | `Checks` reads each module as the emitter writes it; the program that ships is these modules joined and optimized |  
-| each host operation does what its row declares | the bottom of the proof |  
+| each host operation does what its row declares: `host.lean` writes it down for `fd_write` and `proc_exit`, and every host that keeps to it is covered, one that takes part of a write or says an error included | the bottom of the proof; `a_host.lean` has a host that keeps to it |  
+| the machine gives a program the memory it asks for | the runs in which `memory.grow` is refused are left out |  
 | a wax text is a Lean String, equal and joined as Lean's are | the export writes it so; the kernel computes these two operations only |  
 | `Fail` stands in no statement and no proof | the kernel holds `Fail : (A : Sort u) → A` as a row that `axioms of` names, so an environment with it is no `Declared` one of theorem 1 |  
 | a signed certificate's proof was checked, effects included | the trust model of wiki/proof.md |  

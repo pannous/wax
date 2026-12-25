@@ -8,7 +8,7 @@ def Numbering (state : State) (bigs : List Int) : Prop := ∃ list places values
   state.globals.lookup (shared% "ZERO") = some zero ∧ Whole state.objects 0 zero (· ∉ list :: places :: buckets)
 /-- What a word on ints of any size leaves: the result, every int kept before in its place, at most one more. -/
 def Computed (state : State) (bigs : List Int) (n : Int) : Post := fun outcome after => ∃ value more, outcome = .value value ∧ Numbering after (bigs ++ more) ∧ (∀ m ∈ more, m = n) ∧ Stands (bigs ++ more) n value ∧
-  Shares state after ∧ after.output = state.output
+  Shares state after ∧ after.world = state.world
 section
 variable {state now : State} {bigs : List Int} {n a b : Int} {va vb : Value}
 theorem Numbering.grown (h : Numbering state bigs) (more : state.objects <+: now.objects) (globals : now.globals = state.globals) : Numbering now bigs := by
@@ -26,7 +26,7 @@ theorem Numbering.holds (h : Numbering state bigs) (few : bigs.length < 2 ^ 29) 
   have count_is := keeping.length
   exact ⟨place, is, list, _, big, keeping.list_is, keeping.values_there, by simp; omega, by simp [here], signed.among fun _ _ _ => trivial⟩
 /-- An int just computed is kept, or is its own word. -/
-theorem computed {value : Value} (numbering : Numbering state bigs) (few : bigs.length < 2 ^ 29) (more : state.objects <+: now.objects) (globals : now.globals = state.globals) (output : now.output = state.output)
+theorem computed {value : Value} (numbering : Numbering state bigs) (few : bigs.length < 2 ^ 29) (more : state.objects <+: now.objects) (globals : now.globals = state.globals) (world : now.world = state.world)
     {fresh : Nat} (later : state.objects.length ≤ fresh) (is : Counted now.objects n value (fresh ≤ ·)) (fits : Fits n.natAbs) (locals : List (String × Value)) :
     Calls inWords (key% "int_of (Big) -> int") [value] now fun outcome after => called outcome ≠ .deeper ∧ Computed state bigs n (called outcome) { after with locals := locals } := by
   obtain ⟨list, places, values, buckets, zero, keeping, zero_is, whole⟩ := numbering
@@ -35,8 +35,8 @@ theorem computed {value : Value} (numbering : Numbering state bigs) (few : bigs.
   have own := keeping.own
   have grown := keeping.grown more globals
   refine (int_of_is grown few (signed.among fun list _ late held => by have := (own _ held).1; omega) size_is (by rw [← size_is, size_of] at fits; exact fits)).then ?_
-  rintro outcome after ⟨word, extra, values', buckets', rfl, keeping', few', stands, globals', output', stays, old⟩
-  refine ⟨nofun, word, extra, rfl, ⟨list, places, values', buckets', zero, keeping'.grown (List.prefix_refl _) rfl, (globals' _ (by decide) (by decide)).trans (globals ▸ zero_is), ?_⟩, few', stands, (Shares.same globals).trans globals', output'.trans output⟩
+  rintro outcome after ⟨word, extra, values', buckets', rfl, keeping', few', stands, globals', world', stays, old⟩
+  refine ⟨nofun, word, extra, rfl, ⟨list, places, values', buckets', zero, keeping'.grown (List.prefix_refl _) rfl, (globals' _ (by decide) (by decide)).trans (globals ▸ zero_is), ?_⟩, few', stands, (Shares.same globals).trans globals', world'.trans world⟩
   obtain ⟨limbs, ⟨address, inner, rfl, record, there, apart⟩, rest⟩ := whole
   obtain ⟨added, grown_is⟩ := more
   have record' : now.objects[address]? = _ := grown_is ▸ kept added record

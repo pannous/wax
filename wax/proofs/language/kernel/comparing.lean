@@ -26,7 +26,7 @@ theorem limb_there {limbs : List Nat} (bounded : Bounded limbs) (few : limbs.len
 def Alike (xs ys : List Nat) (a b : Nat) (state : State) (rest : Nat) (now : State) : Prop :=
   rest ≤ xs.length ∧ xs.drop rest = ys.drop rest ∧ now.read (variable% "i" ∈ "compared (Magnitude, Magnitude) -> int") = some (.int (rest - 1)) ∧
       now.read (variable% "a" ∈ "compared (Magnitude, Magnitude) -> int") = some (.object a) ∧ now.read (variable% "b" ∈ "compared (Magnitude, Magnitude) -> int") = some (.object b) ∧
-      now.globals = state.globals ∧ now.output = state.output ∧ now.objects = state.objects
+      now.globals = state.globals ∧ now.world = state.world ∧ now.objects = state.objects
 set_option maxHeartbeats 1000000 in
 /-- How two sizes stand. -/
 theorem sizes_compared {x y : Nat} {one two : Value} {state : State} (first : Whole state.objects x one) (second : Whole state.objects y two) (xfits : Fits x) (yfits : Fits y) (post : Post) :
@@ -52,13 +52,13 @@ theorem sizes_compared {x y : Nat} {one two : Value} {state : State} (first : Wh
   have same : xs.length = ys.length := by omega
   generalize ends_is : (Post.onValue _ _ : Post) = ends
   refine Meets.loop (fun rest now => Alike xs ys a b state rest now) ?_ xs.length _ ?_
-  · rintro rest now ⟨within, above, i_is, a_is, b_is, globals, output, objects⟩
+  · rintro rest now ⟨within, above, i_is, a_is, b_is, globals, world, objects⟩
     cases rest with
     | zero =>
       limbs_do [i_is]
       subst ends_is
       simp only [List.drop_zero] at above
-      rw [above]; exact ⟨nofun, by simp [standing, last, called_value], by rw [globals, output, objects]⟩
+      rw [above]; exact ⟨nofun, by simp [standing, last, called_value], by rw [globals, world, objects]⟩
     | succ place =>
       have xin : place < xs.length := by omega
       have yin : place < ys.length := by omega
@@ -67,13 +67,13 @@ theorem sizes_compared {x y : Nat} {one two : Value} {state : State} (first : Wh
       have v := ybounded _ (List.getElem_mem yin)
       limbs_do [i_is, a_is, b_is, objects, arecord, brecord, ahere, bhere, State.part, Object.fields, ↓limb_there xbounded xshort ahere xin, ↓limb_there ybounded yshort bhere yin]
       have out (sign : Int) (is : sign = standing (worth xs) (worth ys)) : ends (.given (.int sign)) now := by
-        subst ends_is; exact ⟨nofun, by rw [is]; rfl, by rw [globals, output, objects]⟩
+        subst ends_is; exact ⟨nofun, by rw [is]; rfl, by rw [globals, world, objects]⟩
       refine ⟨fun differ => ⟨fun less => ?_, fun more => ?_⟩, fun alike => ?_⟩
       · have := decides xbounded xin yin above less
         exact out _ (by unfold standing; rw [ite_eq_left this])
       · have := decides ybounded yin xin above.symm (show ys[place] < xs[place] by omega)
         exact out _ (by unfold standing; rw [ite_eq_right (by omega), ite_eq_right (by omega)])
-      · exact ⟨place, by omega, by omega, by rw [List.drop_eq_getElem_cons xin, List.drop_eq_getElem_cons yin, above, show xs[place] = ys[place] by omega], by reads, by reads [a_is], by reads [b_is], globals, output, objects⟩
+      · exact ⟨place, by omega, by omega, by rw [List.drop_eq_getElem_cons xin, List.drop_eq_getElem_cons yin, above, show xs[place] = ys[place] by omega], by reads, by reads [a_is], by reads [b_is], globals, world, objects⟩
   · exact ⟨Nat.le_refl _, by simp [same], by reads, by reads, by reads, rfl, rfl, rfl⟩
 rests_on sizes_compared
 end Language.Kernel

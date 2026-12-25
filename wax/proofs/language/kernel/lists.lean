@@ -5,8 +5,8 @@ namespace Language.Forms
 variable {state : State} {key other : String} {value : Value}
 theorem write_objects : (state.write key value).objects = state.objects := rfl
 theorem write_globals : (state.write key value).globals = state.globals := rfl
-theorem write_output : (state.write key value).output = state.output := rfl
-theorem read_objects {locals globals : List (String × Value)} {objects : List Object} {output : List String} {place : String} : (State.mk locals globals objects output).read place = locals.lookup place := rfl
+theorem write_output : (state.write key value).world = state.world := rfl
+theorem read_objects {locals globals : List (String × Value)} {objects : List Object} {world : Host.World} {place : String} : (State.mk locals globals objects world).read place = locals.lookup place := rfl
 theorem locals_read : state.locals.lookup other = state.read other := rfl
 theorem on_rounds {more : State → Prop} {post : Post} : Rounds more post (.value value) state ↔ more state := .rfl
 theorem on_rounds_given {more : State → Prop} {post : Post} : Rounds more post (.given value) state ↔ post (.given value) state := .rfl
@@ -28,7 +28,7 @@ set_option maxRecDepth 100000
 /-- Computes what a round of a loop does, the variables known by what is read of them. -/
 syntax "round_does" " [" Lean.Parser.Tactic.simpLemma,* "]" : tactic
 macro_rules
-  | `(tactic| round_does [$more,*]) => `(tactic| simp [if_does, ↓first_case, ↓first_any, ↓first_name, ↓on_value, ↓on_given, ↓on_raised, ↓on_rounds, ↓on_rounds_given, ↓on_rounds_raised, ↓there, ↓chooses, ↓does, ↓doesAll, read_write, write_objects, write_globals, write_output, hold_done, hold_next, State.operate, operation, operates_all, held_case, held_name, held_any, all_held, none_held, last, called_value, called_given, called_raised, -List.append_assoc, $more,*])
+  | `(tactic| round_does [$more,*]) => `(tactic| simp [if_does, ↓first_case, ↓first_any, ↓first_name, ↓on_value, ↓on_given, ↓on_raised, ↓on_rounds, ↓on_rounds_given, ↓on_rounds_raised, ↓there, ↓chooses, ↓does, ↓doesAll, read_write, write_objects, write_globals, write_output, hold_done, hold_next, State.operate, outside, operation, operates_all, held_case, held_name, held_any, all_held, none_held, last, called_value, called_given, called_raised, -List.append_assoc, $more,*])
 
 /-- A list of wax that holds these items. -/
 def Items (objects : List Object) (items : List Value) (value : Value) : Prop := ∃ address, value = .object address ∧ objects[address]? = some (.list items)
@@ -92,8 +92,8 @@ theorem range_list (first last : Int) (count : Nat) (long : (count : Int) = last
   refine (range_count (first := first) (last := last) (State.mk _ _ _ _) ?_ _).mpr ?_
   · exact kept _ there
   refine ⟨_, rfl, ⟨by simp only [leastLimit]; omega, nofun⟩, Meets.loop (fun rest now => ∃ done, rest + done = count ∧ now.read (variable% "at·" ∈ "list (Range) -> list<int>") = some (.int done) ∧ now.read (limitOf (variable% "at·" ∈ "list (Range) -> list<int>")) = some (.int (last - first + 1)) ∧ now.read (variable% "held·" ∈ "list (Range) -> list<int>") = some (.object address) ∧
-    now.read (variable% "out" ∈ "list (Range) -> list<int>") = some (.object state.objects.length) ∧ now.globals = state.globals ∧ now.output = state.output ∧ now.objects = state.objects ++ [.list (ints first done)]) ?_ count _ ?_⟩
-  · rintro rest now ⟨done, whole, at_, limit, held, out, globals, output, objects⟩
+    now.read (variable% "out" ∈ "list (Range) -> list<int>") = some (.object state.objects.length) ∧ now.globals = state.globals ∧ now.world = state.world ∧ now.objects = state.objects ++ [.list (ints first done)]) ?_ count _ ?_⟩
+  · rintro rest now ⟨done, whole, at_, limit, held, out, globals, world, objects⟩
     have ranges : Ranges now.objects address first last := by rw [objects]; exact kept _ there
     simp only [limitOf, String.reduceAppend] at limit
     round_does [at_, limit, limitOf, held, out]
@@ -101,11 +101,11 @@ theorem range_list (first last : Int) (count : Nat) (long : (count : Int) = last
     · refine (range_item (first := first) (last := last) _ (State.write now _ _) ranges _).mpr ?_
       round_does [out]
       refine (int_added _ (by simpa only [write_objects] using objects) _).mpr ?_
-      round_does [read_objects, locals_read, limit, out, held, globals, output]
+      round_does [read_objects, locals_read, limit, out, held, globals, world]
       exact ⟨rest - 1, by omega, done + 1, by omega, by simp, by rw [← ints_more]; congr; omega⟩
     · have : done = count := by omega
       subst this
       round_does [locals_read, out]
-      exact ⟨_, [.list (ints first done)], rfl, by simp [globals, output, objects], _, rfl, by simp [objects]⟩
+      exact ⟨_, [.list (ints first done)], rfl, by simp [globals, world, objects], _, rfl, by simp [objects]⟩
   · exact ⟨0, by simp [State.counting, State.write, replaced, limitOf, State.read, List.lookup, ints]⟩
 end Language.Kernel

@@ -1,9 +1,12 @@
 /- Forms and the code the emitter writes for them: which code stands for which forms, rule by rule, and that every run of
    the code does what the forms mean. -/
 import patterns
+import crossing
 import unset
 namespace Language.Wasm
 open _root_.Wasm Language.Words
+variable [Hosted]
+set_option linter.unusedSectionVars false
 open Language.Forms (Form Value State Pattern Program Give limitOf)
 
 /-- A function's place in the module and its type. -/
@@ -18,7 +21,7 @@ structure Module extends Places where
   /-- The functions that do an operation on values of these types. -/
   helpers : String → List Ty → Option Signature
   /-- A function that is one operation on its parameters, and their number; the emitter writes the operation for its call. -/
-  operator : String → Option (String × Nat)
+  operator : String → List Form → Option Form
   /-- A function of no parameters that is one literal; the emitter writes the literal for its call. -/
   constant : String → Option Form
   /-- The program's functions. -/
@@ -70,6 +73,20 @@ inductive Arms (m : Places) (size : Nat) (subject : localidx) (of : Ty) (result 
   | arm : tested m pattern of [.LOCAL_GET subject] = some test → opened m.cases size subject pattern of [.LOCAL_GET subject] slots code = some (arm.slots, arm.code) → arm.labels = .arm :: labels →
       Arms m size subject of result slots (takes_all m.cases pattern ++ taken) (.arm :: labels) patterns arms others →
       Arms m size subject of result slots taken labels (pattern :: patterns) (arm :: arms) (test ++ [.IF (._RESULT result) code others])
+
+/-- A match that gives a case's place among its enum's cases: each pattern asks for a case alone, whose tag is as far after the first one's as its result says. -/
+def numbers_from (cases : List (String × Shape)) (enum : String) (first : u32) : Nat → List Pattern → List Form → Bool
+  | _, [], [] => true
+  | n, .case word parts :: patterns, .number k :: results => k == n && parts.all (· matches .any) && (match cases.lookup word with
+    | some made => made.enum == enum && made.tag.toNat == first.toNat + n && made.parts.length == parts.length
+    | none => false) && numbers_from cases enum first (n + 1) patterns results
+  | _, _, _ => false
+/-- And no case of the enum is left out. -/
+def numbers_all (cases : List (String × Shape)) (enum : String) (first : u32) (patterns : List Pattern) (results : List Form) : Bool :=
+  numbers_from cases enum first 0 patterns results && decide (first.toNat + patterns.length < 2 ^ 32) &&
+    cases.all fun (word, made) => made.enum != enum || patterns.any fun | .case asked _ => asked == word | _ => false
+/-- The number of the case on the stack, from its tag. -/
+def number_code (base : typeidx) (first : u32) : List instr := [.STRUCT_GET none base 0, .CONST (.I32 first), .BINOP (.inn .I32) (.int .SUB), widen]
 
 /-- The names a counted loop's rounds know: its limit and its place. -/
 def counting (slots : Slots) (key : String) (limit place : localidx) (type : Ty) : Slots := (key, place, type) :: (limitOf key, limit, type) :: slots
@@ -184,6 +201,8 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       Arms m.toPlaces size place of result between [] labels patterns arms code → (∀ arm ∈ arms, Compiled m size gives last arm.labels arm.slots [arm.result] [arm.type] arm.code arm.after) →
       (∀ arm ∈ arms, type.or_never arm.type) → (type = .never ∨ result.toList.length = type.size) →
       Compiled m size gives last labels slots [.fits subject patterns (arms.map (·.result))] [type] (one ++ .LOCAL_SET place :: code) between
+  | numbering : Compiled m size gives false labels slots [subject] [.enum enum] one between → numbers_all m.cases enum lowest patterns results = true →
+      Compiled m size gives last labels slots [.fits subject patterns results] [.small 32] (one ++ number_code base lowest) between
   | loop : Compiled m size gives false (.arm :: .arm :: labels) slots [condition] [.truth] one between →
       Compiled m size gives false (.round slots :: .exit slots isOpen :: labels) between [body] [type] round after → (isOpen = false → condition = .truth true) →
       Compiled m size gives last labels slots [.loop condition body] [if isOpen then .nothing else .never]
@@ -235,6 +254,10 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | opened : Compiled m size gives false labels slots [form] [.optional item] code after → m.boxes.lookup item = some box →
       Compiled m size gives last labels slots [.prim "optional_value" [form]] [item] (code ++ [.REF_AS_NON_NULL, .STRUCT_GET none box 0]) after
   | there : Compiled m size gives false labels slots [form] [type] code after → type ≠ .nothing → (∀ item, type ≠ .optional item) → Compiled m size gives last labels slots [.prim "optional_value" [form]] [type] code after
+  /-- an int's lower half, as the memory and the host take it -/
+  | narrowed : Compiled m size gives false labels slots [form] [.int] code after → Compiled m size gives last labels slots [form] [.narrow] (code ++ [narrow]) after
+  | crossed : Compiled m size gives false labels slots forms (List.replicate forms.length .narrow) code after → m.crossing operation forms.length = some (type, more) →
+      Compiled m size gives last labels slots [.prim operation forms] [type] (code ++ more) after
   /-- an operation a function of the module does -/
   | helped : Compiled m size gives false labels slots forms takes code after → m.helpers operation takes = some signature →
       Compiled m size gives last labels slots [.prim operation forms] [signature.gives] (code ++ [.CALL signature.place]) after
@@ -243,7 +266,7 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   /-- a new list, its items' array holding just them -/
   | listed : m.lists.lookup item = some made → item ≠ .nothing → n.toNat = forms.length → Compiled m size gives false labels slots forms (List.replicate forms.length item) code after →
       Compiled m size gives last labels slots [.listed forms] [.list item] (.CONST (.I32 n) :: (code ++ [.ARRAY_NEW_FIXED made.items n, .CONST (.I32 0), .CONST (.I32 0), .STRUCT_NEW made.place])) after
-  | word : m.operator key = some (operation, forms.length) → Compiled m size gives false labels slots [.prim operation forms] [type] code after →
+  | word : m.operator key forms = some form → Compiled m size gives false labels slots [form] [type] code after →
       Compiled m size gives last labels slots [.call key forms] [type] code after
   | call : Compiled m size gives false labels slots forms signature.takes code after → signature ∈ m.functions key →
       Compiled m size gives last labels slots [.call key forms] [signature.gives] (code ++ [.CALL signature.place]) after
@@ -299,6 +322,47 @@ theorem last_skips (h : values ≠ []) : Language.Forms.last (skipped :: values)
   | nil => exact absurd rfl h
   | cons => simp [Language.Forms.last]
 
+/-- Patterns of any parts hold nothing. -/
+theorem any_held : ∀ {patterns : List Pattern} {parts : List Value}, patterns.all (· matches .any) = true → parts.length = patterns.length → Pattern.allHeld patterns parts = some []
+  | [], [], _, _ => rfl
+  | pattern :: patterns, part :: parts, all, size => by
+    simp only [List.all_cons, Bool.and_eq_true] at all
+    have rest := any_held all.2 (Nat.succ.inj size)
+    cases pattern <;> simp at all
+    simp [Pattern.allHeld, Pattern.held, rest]
+theorem numbers_from_picked {cases : List (String × Shape)} {enum word : String} {first : u32} {made : Shape} {parts : List Value} (known : cases.lookup word = some made) (count : parts.length = made.parts.length) :
+    ∀ {patterns : List Pattern} {results : List Form} {n : Nat}, numbers_from cases enum first n patterns results = true → (patterns.any fun | .case asked _ => asked == word | _ => false) = true →
+      ∃ k, k < n + patterns.length ∧ Language.Forms.chosen patterns results (.case word parts) = some ([], .number (k : Nat)) ∧ made.tag.toNat = first.toNat + k
+  | [], _, _, _, there => by cases there
+  | pattern :: patterns, results, n, all, there => by
+    unfold numbers_from at all
+    split at all <;> try cases all
+    · exact absurd ‹pattern :: patterns = []› (by simp)
+    next asked wanted patterns' k results' same =>
+    cases same
+    simp only [Bool.and_eq_true, beq_iff_eq] at all
+    obtain ⟨⟨⟨rfl, any⟩, tagged⟩, more⟩ := all
+    by_cases is : asked = word
+    · subst is
+      rw [known] at tagged
+      simp only [Bool.and_eq_true, beq_iff_eq] at tagged
+      refine ⟨_, by simp, ?_, tagged.1.2⟩
+      simp [Language.Forms.chosen, Pattern.held, any_held any (count.trans tagged.2)]
+    · obtain ⟨k, few, picked, tag⟩ := numbers_from_picked known count more (by simpa [is] using there)
+      refine ⟨k, by simp only [List.length_cons]; omega, ?_, tag⟩
+      simp [Language.Forms.chosen, Pattern.held, Ne.symm is, picked]
+theorem numbers_picked {cases : List (String × Shape)} {enum word : String} {first : u32} {made : Shape} {parts : List Value} {patterns : List Pattern} {results : List Form} (all : numbers_all cases enum first patterns results = true)
+    (known : cases.lookup word = some made) (is_enum : made.enum = enum) (count : parts.length = made.parts.length) :
+    ∃ k : Nat, k < 2 ^ 32 ∧ Language.Forms.chosen patterns results (.case word parts) = some ([], .number k) ∧ made.tag - first = UInt32.ofNat k := by
+  simp only [numbers_all, Bool.and_eq_true, decide_eq_true_eq] at all
+  obtain ⟨⟨from_, few⟩, every⟩ := all
+  have there := List.all_eq_true.mp every _ (lookup_mem known)
+  simp only [is_enum, bne_self_eq_false, Bool.false_or] at there
+  obtain ⟨k, less, picked, tag⟩ := numbers_from_picked known count from_ there
+  refine ⟨k, by omega, picked, UInt32.toNat_inj.mp ?_⟩
+  rw [UInt32.toNat_sub_of_le _ _ (UInt32.le_iff_toNat_le.mpr (by omega)), UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
+  omega
+
 /-- Names only gain: what was known before is known after, at its place. -/
 theorem limitOf_other : limitOf key ≠ key := by
   intro same
@@ -321,7 +385,7 @@ theorem Compiled.grows (h : Compiled m size gives last labels slots forms types 
   | apply _ _ _ _ _ _ _ ih _ => exact ih
   | count _ _ _ _ _ _ ih _ => exact ih
   | row _ _ _ _ _ _ _ ih | bare _ _ _ ih | fitted _ _ _ ih => exact ih
-  | helped _ _ ih | counted _ ih | listed _ _ _ _ ih | equal _ _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
+  | numbering _ _ ih | narrowed _ ih | crossed _ _ ih | helped _ _ ih | counted _ ih | listed _ _ _ _ ih | equal _ _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
   | raise _ _ ih | same _ _ ih | boxed _ _ _ ih | missing _ ih | opened _ _ ih | there _ _ _ ih => exact ih
   | word _ _ ih | worded _ _ ih | reread _ ih | small _ _ _ ih | letters _ _ ih | letter _ _ _ _ _ _ ih => exact ih
   | call _ _ ih => exact ih
@@ -374,6 +438,67 @@ theorem word_ends {name : String} {parameters : List String} {operation : String
       rw [kept] at this
       simpa only [← (Prod.mk.inj own).1] using this
     · next inner => cases run; exact (Language.Forms.Stops.call ⟨ended, d, inner⟩).ends
+
+/-- Whether a pattern asks at most for a case, whatever its parts are, and so gives nothing a name. -/
+def nameless : Pattern → Bool
+  | .any => true
+  | .case _ parts => parts.all (· matches .any)
+  | _ => false
+theorem nothing_held : ∀ {patterns : List Pattern} {parts : List Value} {held}, patterns.all (· matches .any) = true → Pattern.allHeld patterns parts = some held → held = []
+  | [], [], _, _, is => by simpa [Pattern.allHeld] using is.symm
+  | [], _ :: _, _, _, is | _ :: _, [], _, _, is => by simp [Pattern.allHeld] at is
+  | pattern :: patterns, part :: parts, held, all, is => by
+    simp only [List.all_cons, Bool.and_eq_true] at all
+    cases pattern <;> simp at all
+    simp only [Pattern.allHeld, Pattern.held] at is
+    split at is <;> cases is
+    next one more first rest => cases first; rw [nothing_held (by simpa using all) rest]; rfl
+theorem nameless_chosen : ∀ {patterns : List Pattern} {results : List Form} {value : Value} {held result}, patterns.all nameless = true → results.all (· matches .number _) = true → Language.Forms.chosen patterns results value = some (held, result) →
+    held = [] ∧ ∃ n, result = Form.number n
+  | [], _, _, _, _, _, _, is | _ :: _, [], _, _, _, _, _, is => by simp [Language.Forms.chosen] at is
+  | pattern :: patterns, one :: results, value, held, result, plain, numbers, is => by
+    simp only [List.all_cons, Bool.and_eq_true] at plain numbers
+    simp only [Language.Forms.chosen] at is
+    split at is
+    · next found =>
+      cases is
+      refine ⟨?_, by cases one <;> simp at numbers; exact ⟨_, rfl⟩⟩
+      cases pattern <;> simp only [nameless, Bool.false_eq_true, false_and] at plain
+      · simpa [Pattern.held] using found.symm
+      · cases value <;> simp only [Pattern.held] at found <;> try cases found
+        split at found <;> try cases found
+        exact nothing_held plain.1 found
+    · exact nameless_chosen plain.2 numbers.2 is
+/-- A call of a function that picks a number by its parameter's case ends as the match of what it is given does. -/
+theorem pick_ends {name parameter : String} {patterns : List Pattern} {results : List Form} {form : Form} {state after : State} {ending : Language.Forms.Outcome}
+    (known : program.function key = some ⟨name, [parameter], .fits (.name parameter) patterns results⟩) (plain : patterns.all nameless = true) (numbers : results.all (· matches .number _) = true)
+    (h : Language.Forms.Ends program state (.fits form patterns results) after ending) : Language.Forms.Ends program state (.call key [form]) after ending := by
+  obtain ⟨ended, d, run⟩ := h
+  cases d with
+  | zero => simp only [Language.Forms.run, Prod.mk.injEq] at run; exact absurd run.2.symm ended
+  | succ d =>
+    unfold Language.Forms.run at run
+    simp only at run
+    split at run
+    · next between value inner =>
+      have given : Give program state [form] between [value] := .cons ⟨by simp, d, inner⟩ .nil
+      have read : Language.Forms.Ends program { between with locals := [parameter].zip [value] } (.name parameter) { between with locals := [parameter].zip [value] } (.value value) := .name (by simp [State.read])
+      split at run
+      · next held result picked =>
+        obtain ⟨rfl, n, rfl⟩ := nameless_chosen plain numbers picked
+        cases d with
+        | zero => simp only [Language.Forms.run, Prod.mk.injEq] at run; exact absurd run.2.symm ended
+        | succ d =>
+          cases run
+          exact .call given known rfl (.fits read picked .number) (by simp [Language.Forms.called])
+      · next picked =>
+        cases run
+        obtain ⟨_, a, ran⟩ := read
+        exact .call (last' := { after with locals := [parameter].zip [value] }) (outcome := .value .nothing) given known rfl ⟨by simp, a + 1, by simp only [Language.Forms.run, ran, picked]⟩ (by simp [Language.Forms.called])
+    · next ending' other =>
+      refine (Language.Forms.Stops.call (Language.Forms.Ends.stops ⟨ended, d, run⟩ ?_)).ends
+      rintro value rfl
+      exact other _ _ run
 
 /-- A block's first statement put before it. -/
 theorem give_block {state between after : State} (first : Give program state [form] between [skipped]) (rest : Give program between [.block (next :: forms)] after [value]) :

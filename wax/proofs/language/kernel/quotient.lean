@@ -29,10 +29,10 @@ def Dividing (divisor : Nat) (one two by_ : Value) (top out turned : Nat) (zs : 
     Whole now.objects r rest (· ≠ out) ∧ r < divisor ∧ worth quotients.reverse * divisor + r = worth (zs.reverse.take done).reverse ∧
     now.read (divided% "a") = some one ∧ now.read (divided% "b") = some two ∧ now.read (divided% "divisor") = some by_ ∧ now.read (divided% "top") = some (.int top) ∧
     now.read (divided% "limbs") = some (.object out) ∧ now.read (divided% "rest") = some rest ∧ now.read (divided% "held·") = some (.object turned) ∧
-    now.globals = state.globals ∧ now.output = state.output
+    now.globals = state.globals ∧ now.world = state.world
 /-- Before each comparison of a guess with the rest: only the guess was written since the state `start`. -/
 def Guessing (least : Nat) (key : String) (start : State) (guess : Nat) (now : State) : Prop :=
-  ∃ more, least ≤ guess ∧ guess < 1000000000 ∧ (∀ other, other ≠ key → now.read other = start.read other) ∧ now.read key = some (.int guess) ∧ now.globals = start.globals ∧ now.output = start.output ∧ now.objects = start.objects ++ more
+  ∃ more, least ≤ guess ∧ guess < 1000000000 ∧ (∀ other, other ≠ key → now.read other = start.read other) ∧ now.read key = some (.int guess) ∧ now.globals = start.globals ∧ now.world = start.world ∧ now.objects = start.objects ++ more
 set_option maxHeartbeats 4000000 in
 /-- Long division: the quotient and what is left. -/
 theorem divided_is {x y : Nat} {one two : Value} {state : State} (first : Whole state.objects x one) (second : Whole state.objects y two) (some_y : 0 < y) (kept_zero : ZeroKept state)
@@ -105,7 +105,7 @@ theorem divided_is {x y : Nat} {one two : Value} {state : State} (first : Whole 
   limbs_do [↓walked, ↓limbs_count zs.reverse (by omega), made_is ▸ there]
   rw [← made_is, ← out_is]
   refine Meets.count (Dividing (y * scale) one (.object b) (.object d) ds.length out t zs state made) zs.length (by omega) (by omega) ?_ ?_ ?_
-  · rintro done now within ⟨quotients, rest, r, more, objects, length, bounded, ⟨rs, ⟨ra, rl, rfl, rrecord, rhere, rapart⟩, rworth, rbounded, rtopped⟩, less, same, a_is, b_is, d_is, top_is, limbs_is, rest_is, held_is, globals, output⟩
+  · rintro done now within ⟨quotients, rest, r, more, objects, length, bounded, ⟨rs, ⟨ra, rl, rfl, rrecord, rhere, rapart⟩, rworth, rbounded, rtopped⟩, less, same, a_is, b_is, d_is, top_is, limbs_is, rest_is, held_is, globals, world⟩
     have still {place : Nat} {object : Object} (there : made[place]? = some object) (apart : place ≠ out) : now.objects[place]? = some object := by
       rw [objects]; exact kept _ (by rw [List.getElem?_set_ne apart.symm]; exact there)
     have there_now := still there tapart
@@ -151,13 +151,13 @@ theorem divided_is {x y : Nat} {one two : Value} {state : State} (first : Whole 
     generalize mid_is : State.write (State.write _ _ _) _ _ = mid
     have mid_objects : mid.objects = now.objects ++ [.list [.int next]] ++ n1 ++ n2 := by rw [← mid_is]; rfl
     have mid_globals : mid.globals = state.globals := by rw [← mid_is]; exact globals
-    have mid_output : mid.output = state.output := by rw [← mid_is]; exact output
+    have mid_output : mid.world = state.world := by rw [← mid_is]; exact world
     have mid_d : mid.read (divided% "divisor") = some (.object d) := by rw [← mid_is]; reads [d_is]
     have mid_rest : mid.read (divided% "rest") = some (.object la) := by rw [← mid_is]; reads
     have mid_guess : mid.read (divided% "guess") = some (.int g) := by rw [← mid_is]; reads
     have product_fits (guess : Nat) (low : guess < 1000000000) : Fits (y * scale * guess) := dfits.less (Nat.mul_le_mul_left _ (by omega))
     refine Meets.loop (Guessing (worth ls / (y * scale)) (divided% "guess") mid) ?_ g _ ⟨[], g_enough, g_low, fun _ _ => rfl, mid_guess, rfl, rfl, by simp⟩
-    rintro guess here ⟨more', enough, low, others, guess_is, globals', output', objects'⟩
+    rintro guess here ⟨more', enough, low, others, guess_is, globals', world', objects'⟩
     have dwhole' : Whole here.objects (y * scale) (.object d) (· ≠ out) := by rw [objects', mid_objects]; exact ((((stands dwhole objects).later _).later _).later _).later _
     have out_now : out < now.objects.length := by rw [objects]; simp; omega
     have lapart : ll ≠ out := by simp at lnew; omega
@@ -178,7 +178,7 @@ theorem divided_is {x y : Nat} {one two : Value} {state : State} (first : Whole 
       limbs_do [guess_is]
       have less' : worth ls / (y * scale) < guess := (Nat.div_lt_iff_lt_mul some_divisor).mpr (by rw [Nat.mul_comm]; exact over)
       have some_guess : 0 < guess := Nat.zero_lt_of_lt less'
-      refine ⟨guess - 1, by omega, more' ++ h1 ++ h2, Nat.le_sub_one_of_lt less', by omega, fun other apart => ?_, ?_, globals', output', ?_⟩
+      refine ⟨guess - 1, by omega, more' ++ h1 ++ h2, Nat.le_sub_one_of_lt less', by omega, fun other apart => ?_, ?_, globals', world', ?_⟩
       · rw [← others other apart]; reads [Ne.symm apart, apart]
       · reads; omega
       · simp only [write_objects, objects', List.append_assoc]
@@ -220,7 +220,7 @@ theorem divided_is {x y : Nat} {one two : Value} {state : State} (first : Whole 
         simp [digits]
       have reads_on (all : List Object) (key : String) (apart : key ≠ divided% "guess") (apart' : key ≠ divided% "rest") : (State.write { here with objects := all } (divided% "rest") left).read key = mid.read key := by
         rw [← others key apart]; reads [apart', apart'.symm]
-      refine ⟨⟨quotients ++ [guess], left, worth ls % (y * scale), more ++ [.list [.int next]] ++ n1 ++ n2 ++ more' ++ h1 ++ h2 ++ k1 ++ k2 ++ k3, ?_, by simp [length], bounded.more low, ?_, Nat.mod_lt _ some_divisor, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, globals'.trans mid_globals, output'.trans mid_output⟩, ?_, ?_⟩
+      refine ⟨⟨quotients ++ [guess], left, worth ls % (y * scale), more ++ [.list [.int next]] ++ n1 ++ n2 ++ more' ++ h1 ++ h2 ++ k1 ++ k2 ++ k3, ?_, by simp [length], bounded.more low, ?_, Nat.mod_lt _ some_divisor, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, globals'.trans mid_globals, world'.trans mid_output⟩, ?_, ?_⟩
       · simp only [write_objects]
         rw [objects2]; simp only [List.append_assoc]
       · refine rwhole2.among fun list _ late => ?_
@@ -234,7 +234,7 @@ theorem divided_is {x y : Nat} {one two : Value} {state : State} (first : Whole 
       · exact (reads_on _ _ (by decide) (by decide)).trans (by rw [← mid_is]; reads)
   · refine ⟨[], zero, 0, [], by simp [set_same out_there, State.counting, write_objects], rfl, by simp [Bounded], zero_whole, some_divisor, by simp [worth], ?_⟩
     exact ⟨by reads [State.counting], by reads [State.counting], by reads [State.counting], by reads [State.counting], by reads [State.counting], by reads [State.counting], by reads [State.counting], rfl, rfl⟩
-  · rintro now ⟨quotients, rest, r, more, objects, length, bounded, rwhole, less, same, a_is, b_is, d_is, top_is, limbs_is, rest_is, held_is, globals, output⟩
+  · rintro now ⟨quotients, rest, r, more, objects, length, bounded, rwhole, less, same, a_is, b_is, d_is, top_is, limbs_is, rest_is, held_is, globals, world⟩
     rw [← zcount, List.take_length, List.reverse_reverse, zworth] at same
     have quotient_is := quotient_scaled some_scale same less
     have there_out : now.objects[out]? = some (.list (digits quotients)) := by rw [objects]; exact kept _ (List.getElem?_set_self inside)
@@ -261,7 +261,7 @@ theorem divided_is {x y : Nat} {one two : Value} {state : State} (first : Whole 
       obtain ⟨added, is⟩ := since
       have : state.objects.length ≤ out := by omega
       exact ⟨_, by rw [objects, is, List.set_append_right _ _ this, List.append_assoc]⟩
-    refine ⟨_, grown ++ e1 ++ e2 ++ e3 ++ e4 ++ [.record "Division" [("quotient", whole), ("rest", over)]], rfl, by simp only [now_is, globals, output, List.append_assoc], _, whole, over, rfl, ?_, ?_, ?_⟩
+    refine ⟨_, grown ++ e1 ++ e2 ++ e3 ++ e4 ++ [.record "Division" [("quotient", whole), ("rest", over)]], rfl, by simp only [now_is, globals, world, List.append_assoc], _, whole, over, rfl, ?_, ?_, ?_⟩
     · simpa only [List.length_append] using List.getElem?_concat_length (l := now.objects ++ e1 ++ e2 ++ e3 ++ e4) (a := Object.record "Division" [("quotient", whole), ("rest", over)])
     · exact ((((qwhole.among fun list _ late => by simp [now_is] at late ⊢; omega).later _).later _).later _)
     · exact (left.among fun list _ late => by simp [now_is] at late ⊢; omega).later _

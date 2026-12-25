@@ -4,6 +4,8 @@ import starting
 import loaded
 namespace Language.Wasm
 open _root_.Wasm Language.Words
+variable [Hosted]
+set_option linter.unusedSectionVars false
 variable {s s' : store} {module : module_} {m : moduleinst} {eas : List externaddr}
 
 theorem leaves_from (is : leaves s module eas = some (s', m)) : ∃ between body stack, loading s module eas = some (between, m) ∧ begin_ (written_types module.types) m between body = some (s', stack) := by
@@ -98,7 +100,7 @@ namespace Layout
 variable {layout : Layout} {mine other : layout.Side} {functions : Array funcinst} {first : Memory} {places : Places} {sources : List subtype}
 /-- What a start left is what one half's heap begins with. -/
 theorem started (numbers : layout.Numbers mine other functions first) (named : (layout.heap numbers).Named m places) (types : layout.types = fun x => m.TYPES[x.toNat]?) (loaded : Loaded sources m.TYPES.toList)
-    (shapes : shapes_written sources places = true) (no_base : layout.base = 0) (began : Began first m places) (nothing : first.placed ++ first.others = [] ∧ first.arrays ++ first.otherArrays = [])
+    (shapes : shapes_written sources places = true) (no_base : layout.base = 0) (at_memory : m.MEMS[0]? = some layout.memory) (outward : Outward functions m places) (began : Began first m places) (nothing : first.placed ++ first.others = [] ∧ first.arrays ++ first.otherArrays = [])
     (none_own : ∀ x ∈ places.started, ¬ mine.has (address m x) ∧ ¬ other.has (address m x)) : layout.Starts numbers m places := by
   have typed_at {x : typeidx} : layout.types x = m.TYPES[x.toNat]? := congrFun types x
   constructor
@@ -158,6 +160,8 @@ theorem started (numbers : layout.Numbers mine other functions first) (named : (
     simp only [tabled_at, at_address, Option.map_some, Option.bind_eq_some_iff] at same
     obtain ⟨table, ⟨at_table, at_module, there⟩, is⟩ := same
     exact ⟨at_table, table, address, at_module, there, at_address, by rw [no_base]; exact is⟩
+  · exact at_memory
+  · exact outward
 rests_on started
 end Layout
 end Language.Wasm

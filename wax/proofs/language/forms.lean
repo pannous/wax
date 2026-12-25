@@ -1,6 +1,8 @@
 /- What a program means: the forms of wax/kernel/forms.wax as data, as the emitter takes them, and the run of a form. A
    run is given a depth and says when the depth ends it, so it is a total function, and one that `#eval` runs. -/
+import host
 namespace Language.Forms
+open Language.Host
 
 /-- What an arm of a match asks of a value: a case's parts each fit a pattern of their own; a name holds what stands there. -/
 inductive Pattern where
@@ -128,13 +130,13 @@ def Object.fields : Object → List (String × Value)
   | .record _ fields => fields
   | .list _ => []
 
-/-- What a run changes: the variables of the function that runs, the program's own, the objects, the output. -/
+/-- What a run changes: the variables of the function that runs, the program's own, the objects, and what it shares with the host. -/
 structure State where
   locals : List (String × Value) := []
   globals : List (String × Value) := []
   objects : List Object := []
-  output : List String := []
-deriving Repr, Inhabited
+  world : World := {}
+deriving Inhabited
 
 /-- How a form ends: with its value; leaving its function, its loop or its loop's round; raising; stopped by the
     machine, as a division by zero is; stuck where wax gives no meaning; or at the end of its depth. -/
@@ -206,6 +208,7 @@ theorem shifted_right (a : Int) (n : Nat) : shifted a (-n) = a >>> n := by
 def pastText : String := "a byte past a text's end"
 /-- The 64-bit word of an int is said to hold it where the int needs no more than 63 bits, its sign one of them. -/
 def pastWord : String := "an int past a machine's word, or a word where an int is asked"
+def pastMemory : String := "a place past the end of the memory"
 def inWord (n : Int) : Bool := -2 ^ 62 ≤ n ∧ n < 2 ^ 62
 /-- What a machine's word says as a number: an int, or a word that is none. -/
 def ofWord (n : Int) : Value := if inWord n then .int n else .bare n
@@ -265,6 +268,31 @@ def operation : String → List Value → Outcome
 def unsaid : String := "nothing is said of this run"
 /-- What wax says of a list's place that holds no item. -/
 def noItem : Outcome := .raised (.text "this list has no item at this place")
+/-- What is done with an int as a word of 32 bits. -/
+def low (world : World) (n : Int) (go : UInt32 → World × Outcome) : World × Outcome :=
+  if 0 ≤ n ∧ n < 2 ^ 32 then go (UInt32.ofNat n.toNat) else (world, .stuck pastMemory)
+def met (world : World) : Option World → World × Outcome
+  | some after => (after, .value .nothing)
+  | none => (world, .stuck pastMemory)
+/-- The bytes before a text's in the memory. -/
+def heldBefore : Nat := 16
+/-- What the operations on the memory do, and the host's calls. -/
+def outside (world : World) : String → List Value → World × Outcome
+  | "i32.load", [.int place] => low world place fun place => match world.word place.toNat with
+    | some word => (world, .value (.int word))
+    | none => (world, .stuck pastMemory)
+  | "i32.store", [.int place, .int word] => low world place fun place =>
+    if inWord word then met world (world.put place.toNat (letters (UInt32.ofNat (word % 2 ^ 32).toNat))) else (world, .stuck pastWord)
+  | "i32.store8", [.int place, .int byte] => low world place fun place =>
+    if inWord byte then met world (world.put place.toNat [UInt8.ofNat (byte % 2 ^ 8).toNat]) else (world, .stuck pastWord)
+  | "memory_held", [.int count] => if 0 ≤ count ∧ count < 2 ^ 31 then (world.grown ((page + heldBefore + count.toNat) / page), .value .nothing) else (world, .stuck pastMemory)
+  | "fd_write", [.int file, .int buffers, .int count, .int moved] =>
+    low world file fun file => low world buffers fun buffers => low world count fun count => low world moved fun moved =>
+      match world.write file buffers.toNat count.toNat moved.toNat with
+      | some (after, error) => (after, .value (.int error.toNat))
+      | none => (world, .stuck pastMemory)
+  | "proc_exit", [.int status] => low world status fun status => (world.exit status, .stopped "the program has ended")
+  | name, values => (world, operation name values)
 /-- What the operations on lists do; a place counts from 0. -/
 def State.operate (state : State) : String → List Value → State × Outcome
   | "list_count", [.object address] => match state.items address with
@@ -282,7 +310,7 @@ def State.operate (state : State) : String → List Value → State × Outcome
   | "list_slice", [.object address, .int start, .int count] => match state.items address with
     | some items => if 0 ≤ start ∧ 0 ≤ count ∧ start + count ≤ items.length then state.made (.list ((items.drop start.toNat).take count.toNat)) else (state, noItem)
     | none => (state, .stuck "a slice of no list")
-  | name, values => (state, operation name values)
+  | name, values => ({ state with world := (outside state.world name values).1 }, (outside state.world name values).2)
 
 /-- The least length of a list a machine is not said to add to or write in: so many items of 4 bytes fill the 4 GB a module's objects may take. -/
 def leastUnsaidLength : Nat := 2 ^ 30
@@ -294,7 +322,7 @@ def State.outgrown (state : State) : String → List Value → Bool
   | "list_add", .object address :: _ | "list_set", .object address :: _ => (state.items address).any (leastUnsaidLength ≤ ·.length)
   | name, values => match (state.operate name values).2 with
     | .value (.int n) => leastUnsaidBits ≤ n.natAbs.log2
-    | .stuck why => why = pastText ∨ why = pastWord
+    | .stuck why => why = pastText ∨ why = pastWord ∨ why = pastMemory
     | _ => false
 /-- Whether the machine's own instruction does this operation on ints: they and the result are small, and a product's factors are smaller yet; a shift is of a small int by less than its bits. -/
 def inside : String → List Value → Bool
@@ -306,6 +334,8 @@ def inside : String → List Value → Bool
   | "int.div", [.int a, .int b] => inWord a ∧ inWord b ∧ inWord (a.tdiv b)
   | "int.rem", [.int a, .int b] | "int.lt", [.int a, .int b] | "int.le", [.int a, .int b] | "int.gt", [.int a, .int b] | "int.ge", [.int a, .int b]
   | "int.and", [.int a, .int b] | "int.or", [.int a, .int b] | "int.xor", [.int a, .int b] => inWord a ∧ inWord b
+  /- of what the program shares with the host nothing is said in words alone -/
+  | "i32.load", _ | "i32.store", _ | "i32.store8", _ | "memory_held", _ | "fd_write", _ | "proc_exit", _ => false
   | _, _ => true
 /-- The operations bit by bit: of them nothing is said past the machine's own instruction. -/
 def bitwise : List String := ["int.and", "int.or", "int.xor", "int.shl", "int.shr"]
@@ -840,11 +870,20 @@ theorem of_word_called {name : String} {values : List Value} : called (of_word n
   repeat' split
   all_goals first | rfl | exact worded_called
 theorem item_called (item : Option Value) : called ((item.map .value).getD noItem) = (item.map .value).getD noItem := by cases item <;> rfl
+theorem low_called {world : World} {n : Int} {go : UInt32 → World × Outcome} (inner : ∀ word, called (go word).2 = (go word).2) : called (low world n go).2 = (low world n go).2 := by
+  unfold low; split
+  · exact inner _
+  · rfl
+theorem outside_called {world : World} {name : String} {values : List Value} : called (outside world name values).2 = (outside world name values).2 := by
+  unfold outside; split
+  case h_7 => unfold operation; repeat' split
+              all_goals first | rfl | exact of_word_called
+  all_goals repeat' first | rfl | (refine low_called fun _ => ?_) | (unfold met) | split
 /-- An operation ends with a value, a raise or a stop, as a call does. -/
 theorem operate_called (state : State) (name : String) (values : List Value) : called (state.operate name values).2 = (state.operate name values).2 := by
-  unfold State.operate operation
+  unfold State.operate
   repeat' split
-  all_goals first | rfl | exact item_called _ | exact of_word_called
+  all_goals first | rfl | exact item_called _ | exact outside_called
 /-- An operation neither reads nor writes the variables. -/
 theorem operate_beside (state : State) (locals : List (String × Value)) (name : String) (values : List Value) :
     { state with locals := locals }.operate name values = ({ (state.operate name values).1 with locals := locals }, (state.operate name values).2) := by

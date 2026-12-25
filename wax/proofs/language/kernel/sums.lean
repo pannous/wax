@@ -23,7 +23,7 @@ theorem limb_of (limbs : List Nat) (bounded : Bounded limbs) (few : limbs.length
   · rw [List.getElem?_eq_none (by omega)]; rfl
 end
 /-- Computes an operation of the machine's words on numbers. -/
-macro "words_compute" : tactic => `(tactic| simp_all [operates_on, Program.outgrown, State.outgrown, State.operate, operation, of_word, worded, wordRows, List.lookup, Value.inside, inWord, ofWord, Int.bmod, inside, shifted])
+macro "words_compute" : tactic => `(tactic| simp_all [operates_on, Program.outgrown, State.outgrown, State.operate, outside, operation, of_word, worded, wordRows, List.lookup, Value.inside, inWord, ofWord, Int.bmod, inside, shifted])
 /-- The last small int. -/
 theorem last_int : Gives inWords (key% "LAST_INT () -> int") [] (.int 4611686018427387903) := by
   have bits : Gives inWords (key% "SMALL_BITS () -> int") [] (.int 62) := by small_does []
@@ -84,9 +84,9 @@ theorem joined {first second : List Value} {one two : Nat} {state : State} (here
   limbs_do [↓walked, ↓count_words (items := second) (by omega), there']
   refine ⟨⟨by simp only [leastLimit]; omega, fun _ => small⟩, Meets.loop (fun rest now => ∃ done, rest + done = second.length ∧ now.read (variable% "at·" ∈ "+ (list<int>, list<int>) -> list<int>") = some (.int done) ∧
     now.read (limitOf (variable% "at·" ∈ "+ (list<int>, list<int>) -> list<int>")) = some (.int second.length) ∧ now.read (variable% "held·" ∈ "+ (list<int>, list<int>) -> list<int>") = some (.object two) ∧
-    now.read (variable% "out" ∈ "+ (list<int>, list<int>) -> list<int>") = some (.object out) ∧ now.globals = state.globals ∧ now.output = state.output ∧
+    now.read (variable% "out" ∈ "+ (list<int>, list<int>) -> list<int>") = some (.object out) ∧ now.globals = state.globals ∧ now.world = state.world ∧
     now.objects = (state.objects ++ more).set out (.list (first ++ second.take done))) ?_ second.length _ ?_⟩
-  · rintro rest now ⟨done, whole, at_, limit, held, out_is, globals, output, objects⟩
+  · rintro rest now ⟨done, whole, at_, limit, held, out_is, globals, world, objects⟩
     simp only [limitOf, String.reduceAppend] at limit
     have grown : now.objects[out]? = some (.list (first ++ second.take done)) := by rw [objects]; exact List.getElem?_set_self within
     have other : now.objects[two]? = some (.list second) := by rw [objects, List.getElem?_set_ne apart]; exact there'
@@ -96,13 +96,13 @@ theorem joined {first second : List Value} {one two : Nat} {state : State} (here
       obtain ⟨n, is, small_n⟩ := numbers _ (List.getElem_mem (l := second) (n := done) (by omega))
       rw [is] at here
       limbs_do [↓item_words here (by omega) small_n, other, ↓add_words (items := first ++ second.take done) (by simp; omega), grown, limit, limitOf, held, out_is]
-      exact ⟨rest - 1, by omega, done + 1, by omega, by simp, globals, output, by
+      exact ⟨rest - 1, by omega, done + 1, by omega, by simp, globals, world, by
         rw [objects, List.set_set, List.append_assoc, show second.take done ++ [.int n] = second.take (done + 1) by rw [List.take_add_one, here]; rfl, List.set_append_right _ _ after]⟩
     · have : done = second.length := by omega
       subst this
       rw [List.take_length] at grown objects
       rw [List.set_append_right _ _ after] at objects
-      exact ⟨_, _, rfl, by rw [globals, output, objects], out, rfl, after, grown⟩
+      exact ⟨_, _, rfl, by rw [globals, world, objects], out, rfl, after, grown⟩
   · exact ⟨0, by simp, by simp [State.counting, State.write, replaced, limitOf, State.read, List.lookup, set_same copy]⟩
 theorem worth_next (limbs : List Nat) (place : Nat) : worth (limbs.take (place + 1)) = worth (limbs.take place) + 1000000000 ^ place * limbs.getD place 0 := by
   by_cases within : place < limbs.length

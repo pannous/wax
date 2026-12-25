@@ -3,6 +3,8 @@ import types
 import layout
 namespace Language.Wasm
 open _root_.Wasm Language.Words
+variable [Hosted]
+set_option linter.unusedSectionVars false
 
 /-- A field that holds a value as it is. -/
 def valued : fieldtype → Bool | .mk _ (.valtype _) => true | _ => false

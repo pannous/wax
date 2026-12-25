@@ -112,7 +112,7 @@ def inModule (name : String) : String := match headed (withoutPlaces name) with
 def itemsNamed (name : String) : Option String := if name.startsWith "list<" && name.endsWith ">" then some ((name.drop 5).dropEnd 1).toString else none
 /-- A type by its name, an enum's or a class's where the module's tables have it. -/
 partial def typeNamed (cases : List (String × Shape)) (classes : List (String × Class)) : String → Option Ty
-  | "int" => some .int | "bool" => some .truth | "text" => some .text | "ø" => some .nothing
+  | "int" => some .int | "bool" => some .truth | "text" => some .text | "ø" => some .nothing | "never" => some .never
   | name => if name.startsWith "(" then some (.function name) else if name.endsWith "?" then (typeNamed cases classes (name.dropEnd 1).toString).map .optional else match itemsNamed name with
     | some item => (typeNamed cases classes item).map .list
     | none => if cases.any (·.2.enum = name) then some (.enum name) else (classes.lookup name).map fun _ => .record name
@@ -249,6 +249,7 @@ def listsOf (m : module_) (named : List (String × func)) : List (String × List
   | _ => []
 /-- The module's own functions for lists of one type, as their names say: `list_item list<int>`. -/
 def helperNamed (named : String → Option Ty) (place : Nat) (name : String) : Option (String × Signature) := do
+  if withoutPlaces name = memoryHeld then return (memoryHeld, ⟨UInt32.ofNat place, [.int], .nothing⟩)
   let [operation, list] := (withoutPlaces name).splitOn " " | none
   let .list item ← named list | none
   let signature := Signature.mk (UInt32.ofNat place)
@@ -336,8 +337,8 @@ where
       | .name key => match (written.filter (·.1 = key)).map (·.2) with
         | [] => none
         | values => (values.mapM (needs written depth)).map (·.foldl max 0)
-      | .call key forms => match operatorOf program key, constantOf program key with
-        | some (operation, _), _ => needs written depth (.prim operation forms)
+      | .call key forms => match operatorOf program key forms, constantOf program key with
+        | some form, _ => needs written depth form
         | _, some form => needs written depth form
         | _, _ => none
       | .prim "list_count" _ => some 32
@@ -402,7 +403,7 @@ elab "compiled_functions " name:ident file:str : command => do
   let lists := lists.filterMap fun (name, made) => (typeNamed shapes classes name).bind fun | .list item => some (item, made) | _ => none
   let refusal := helpers.findSome? fun (operation, _, f) => if operation = itemRead then f.body.findSome? fun | .IF _ code _ => some code | _ => none else none
   let literals := literalsOf m
-  let places : Places := ⟨slow, texts, builtOf m texts shapes, (literals.head?).map (·.2.1), literals.map fun (t, _, data) => (t, data), (names.lookup "raise_text").map UInt32.ofNat, (names.lookup "equal(text, text) → bool").map UInt32.ofNat, shapes, classes, lists, refusal, boundsOf program, [], [], [], closingOf m, baseOfTable m, tabledOf m, [], boxesOf m, ((rootOf (typesOf m)).map (·.1)).getD 0⟩
+  let places : Places := ⟨slow, texts, builtOf m texts shapes, (literals.head?).map (·.2.1), literals.map fun (t, _, data) => (t, data), (m.imports.filter fun i => match i.externtype_ with | .FUNC _ => true | _ => false).zipIdx.map fun (i, place) => (i.name_, UInt32.ofNat place), (names.lookup "raise_text").map UInt32.ofNat, (names.lookup "equal(text, text) → bool").map UInt32.ofNat, shapes, classes, lists, refusal, boundsOf program, [], [], [], closingOf m, baseOfTable m, tabledOf m, [], boxesOf m, ((rootOf (typesOf m)).map (·.1)).getD 0⟩
   /- the constants computed once: a function of no parameters that asks a global whether another holds its number -/
   let known := moduleOf program places []
   let places : Places := { places with kept := program.functions.flatMap fun f => match numbered known 100 [] f.body with
@@ -469,7 +470,7 @@ elab "compiled_functions " name:ident file:str : command => do
     let row := mkConst ``Row
     let cases := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder, .both, .either, .differing, .shift_left, .shift_right].map fun r => toExpr (slow r)
     let slow := Expr.lam `row row (mkAppN (mkConst ``Row.rec [1]) (#[.lam `row row (mkConst ``funcidx) .default] ++ cases.toArray ++ #[.bvar 0])) .default
-    let write (part : Name) (places : Places) := defined (part ++ `places) (mkConst ``Places) (mkAppN (mkConst ``Places.mk) #[slow, toExpr places.texts, toExpr places.built, toExpr places.spelling, toExpr places.literals, toExpr places.raise, toExpr places.equal, toExpr places.cases, toExpr places.classes, toExpr places.lists, toExpr places.refusal, toExpr places.bounds, toExpr places.kept, toExpr places.shared, toExpr places.closures, toExpr places.closing, toExpr places.base, toExpr places.table, toExpr places.kinds, toExpr places.boxes, toExpr places.root])
+    let write (part : Name) (places : Places) := defined (part ++ `places) (mkConst ``Places) (mkAppN (mkConst ``Places.mk) #[slow, toExpr places.texts, toExpr places.built, toExpr places.spelling, toExpr places.literals, toExpr places.outward, toExpr places.raise, toExpr places.equal, toExpr places.cases, toExpr places.classes, toExpr places.lists, toExpr places.refusal, toExpr places.bounds, toExpr places.kept, toExpr places.shared, toExpr places.closures, toExpr places.closing, toExpr places.base, toExpr places.table, toExpr places.kinds, toExpr places.boxes, toExpr places.root])
     write name.getId places
     /- the two halves of a module that keeps big ints: the runtime, which is what its slow words call, with the variables and constants that code reads, and the program -/
     let slows := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder].map places.slow

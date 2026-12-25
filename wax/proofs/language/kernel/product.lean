@@ -28,7 +28,7 @@ section
 variable {address : Nat} {state : State} {post : Post}
 /-- Writing a limb at a position, counted from 1. -/
 theorem set_does (limbs : List Nat) (few : limbs.length < 2 ^ 30) (there : state.objects[address]? = some (.list (digits limbs))) {a b : Int} (h : 1 ≤ a ∧ a ≤ limbs.length ∧ 0 ≤ b ∧ b < 1000000000) :
-    Calls inWords (key% "set (int, list<int>, int) -> ø") [.int b, .object address, .int a] state post ↔ post (.value .nothing) ⟨state.locals, state.globals, state.objects.set address (.list (digits (limbs.set (a - 1).toNat b.toNat))), state.output⟩ := by
+    Calls inWords (key% "set (int, list<int>, int) -> ø") [.int b, .object address, .int a] state post ↔ post (.value .nothing) ⟨state.locals, state.globals, state.objects.set address (.list (digits (limbs.set (a - 1).toNat b.toNat))), state.world⟩ := by
   obtain ⟨limb, rfl⟩ : ∃ limb : Nat, b = limb := ⟨b.toNat, by omega⟩
   refine Calls.known (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
   limbs_do []
@@ -59,16 +59,16 @@ theorem limbs_product {x y : Nat} (one : x < 1000000000) (two : y < 1000000000) 
 theorem replicated {first : Int} {count : Nat} : numbers ((onward first count).map fun _ => 0) = digits (List.replicate count 0) := by
   apply List.ext_getElem <;> simp [numbers, onward, digits]
 /-- What a round of either loop finds: the two numbers, the limbs, in the one list this call made. -/
-def Multiplying (length : Nat) (a b out : Nat) (globals : List (String × Value)) (output : List String) (made : List Object) (limbs : List Nat) (above : Nat) (now : State) : Prop :=
+def Multiplying (length : Nat) (a b out : Nat) (globals : List (String × Value)) (world : Host.World) (made : List Object) (limbs : List Nat) (above : Nat) (now : State) : Prop :=
   limbs.length = length ∧ Bounded limbs ∧ (∀ place (within : place < limbs.length), above ≤ place → limbs[place] = 0) ∧
     now.read (variable% "a" ∈ "product (Magnitude, Magnitude) -> Magnitude") = some (.object a) ∧ now.read (variable% "b" ∈ "product (Magnitude, Magnitude) -> Magnitude") = some (.object b) ∧ now.read (variable% "limbs" ∈ "product (Magnitude, Magnitude) -> Magnitude") = some (.object out) ∧ now.read (variable% "first·" 1 ∈ "product (Magnitude, Magnitude) -> Magnitude") = some (.int 0) ∧
-    now.globals = globals ∧ now.output = output ∧ now.objects = made.set out (.list (digits limbs))
+    now.globals = globals ∧ now.world = world ∧ now.objects = made.set out (.list (digits limbs))
 /-- Before each row: the product of the rows so far. -/
-def Rows (xs ys : List Nat) (a b out : Nat) (globals : List (String × Value)) (output : List String) (made : List Object) (done : Nat) (now : State) : Prop :=
-  ∃ limbs, Multiplying (xs.length + ys.length) a b out globals output made limbs (done + ys.length) now ∧ worth limbs = worth (xs.take done) * worth ys
+def Rows (xs ys : List Nat) (a b out : Nat) (globals : List (String × Value)) (world : Host.World) (made : List Object) (done : Nat) (now : State) : Prop :=
+  ∃ limbs, Multiplying (xs.length + ys.length) a b out globals world made limbs (done + ys.length) now ∧ worth limbs = worth (xs.take done) * worth ys
 /-- Before each limb of a row: with the carry, the rows so far and what this one has. -/
-def Columns (xs ys : List Nat) (a b out : Nat) (globals : List (String × Value)) (output : List String) (made : List Object) (row : Nat) (outer : State) (done : Nat) (now : State) : Prop :=
-  ∃ limbs carry, Multiplying (xs.length + ys.length) a b out globals output made limbs (row + ys.length) now ∧ carry < 1000000000 ∧
+def Columns (xs ys : List Nat) (a b out : Nat) (globals : List (String × Value)) (world : Host.World) (made : List Object) (row : Nat) (outer : State) (done : Nat) (now : State) : Prop :=
+  ∃ limbs carry, Multiplying (xs.length + ys.length) a b out globals world made limbs (row + ys.length) now ∧ carry < 1000000000 ∧
     worth limbs + 1000000000 ^ (row + done) * carry = worth (xs.take row) * worth ys + 1000000000 ^ row * (xs.getD row 0 * worth (ys.take done)) ∧
     now.read (variable% "i" ∈ "product (Magnitude, Magnitude) -> Magnitude") = some (.int row) ∧ now.read (variable% "carry" ∈ "product (Magnitude, Magnitude) -> Magnitude") = some (.int carry) ∧ now.read (variable% "first·" 2 ∈ "product (Magnitude, Magnitude) -> Magnitude") = some (.int 0) ∧
     now.read (variable% "at·" 1 ∈ "product (Magnitude, Magnitude) -> Magnitude") = some (.int (row + 1)) ∧ now.read (limitOf (variable% "at·" 1 ∈ "product (Magnitude, Magnitude) -> Magnitude")) = outer.read (limitOf (variable% "at·" 1 ∈ "product (Magnitude, Magnitude) -> Magnitude"))
@@ -109,13 +109,13 @@ theorem product_is {x y : Nat} {one two : Value} {state : State} (first : Whole 
   have arecord' : all[a]? = _ := grown ▸ kept _ arecord
   have ahere' : all[as]? = _ := grown ▸ kept _ ahere
   limbs_do [State.part, Object.fields, arecord', ahere', ↓limbs_count xs xshort]
-  refine Meets.count (Rows xs ys a b out state.globals state.output all) xs.length (by omega) (by omega) ?_ ?_ ?_
-  · rintro row outer below ⟨limbs, ⟨length, bounded, above, a_is, b_is, limbs_is, first_is, globals, output, objects⟩, same⟩
+  refine Meets.count (Rows xs ys a b out state.globals state.world all) xs.length (by omega) (by omega) ?_ ?_ ?_
+  · rintro row outer below ⟨limbs, ⟨length, bounded, above, a_is, b_is, limbs_is, first_is, globals, world, objects⟩, same⟩
     have record := stands brecord objects
     have read := stands bhere objects
     limbs_do [State.part, Object.fields, a_is, b_is, first_is, record, read, ↓limbs_count ys yshort]
-    refine Meets.count (Columns xs ys a b out state.globals state.output all row outer) ys.length (by omega) (by omega) ?_ ?_ ?_
-    · rintro column now inside ⟨limbs, carry, ⟨length, bounded, above, a_is, b_is, limbs_is, first_is, globals, output, objects⟩, low, same, i_is, carry_is, second_is, at_is, limit_is⟩
+    refine Meets.count (Columns xs ys a b out state.globals state.world all row outer) ys.length (by omega) (by omega) ?_ ?_ ?_
+    · rintro column now inside ⟨limbs, carry, ⟨length, bounded, above, a_is, b_is, limbs_is, first_is, globals, world, objects⟩, low, same, i_is, carry_is, second_is, at_is, limit_is⟩
       have arecord := stands arecord objects
       have ahere := stands ahere objects
       have brecord := stands brecord objects
@@ -133,15 +133,15 @@ theorem product_is {x y : Nat} {one two : Value} {state : State} (first : Whole 
       limbs_do [State.part, Object.fields, a_is, b_is, limbs_is, i_is, carry_is, second_is, arecord, ahere, brecord, bhere, there, index, ↓limb_does xs xbounded xshort, ↓limb_does ys ybounded yshort, ↓limb_does limbs bounded (Nat.lt_trans short (by decide)), ↓set_does limbs short]
       have next := column_step (before := worth (xs.take row) * worth ys) (y := ys[column]) (w := worth (ys.take column)) (x := xs[row]) place rfl (by rw [same]; simp [List.getElem?_eq_getElem below])
       refine ⟨⟨limbs.set (row + column) ((xs[row] * ys[column] + limbs[row + column] + carry) % 1000000000), (xs[row] * ys[column] + limbs[row + column] + carry) / 1000000000,
-        ⟨by simp [length], bounded.set _ (Nat.mod_lt _ (by decide)), ?_, by reads [a_is], by reads [b_is], by reads [limbs_is], by reads [first_is], globals, output, ?_⟩, by omega, ?_, by reads [i_is], by reads, by reads [second_is], by reads [at_is], by reads; simpa [limitOf] using limit_is⟩, by reads, by reads⟩
+        ⟨by simp [length], bounded.set _ (Nat.mod_lt _ (by decide)), ?_, by reads [a_is], by reads [b_is], by reads [limbs_is], by reads [first_is], globals, world, ?_⟩, by omega, ?_, by reads [i_is], by reads, by reads [second_is], by reads [at_is], by reads; simpa [limitOf] using limit_is⟩, by reads, by reads⟩
       · intro place there less
         rw [List.getElem_set_ne (by omega)]; exact above place (by simpa using there) less
       · rw [write_objects, objects, List.set_set]
         congr
       · rw [worth_next ys column]
         simpa [List.getElem?_eq_getElem below, List.getElem?_eq_getElem inside, Nat.add_assoc] using next
-    · refine ⟨limbs, 0, ⟨length, bounded, fun place within less => above place within (by omega), by reads [State.counting, a_is], by reads [State.counting, b_is], by reads [State.counting, limbs_is], by reads [State.counting, first_is], globals, output, objects⟩, by omega, by simp [same, worth], by reads [State.counting], by reads [State.counting], by reads [State.counting], by reads [State.counting], by reads [State.counting]⟩
-    · rintro now ⟨limbs, carry, ⟨length, bounded, above, a_is, b_is, limbs_is, first_is, globals, output, objects⟩, low, same, i_is, carry_is, second_is, at_is, limit_is⟩
+    · refine ⟨limbs, 0, ⟨length, bounded, fun place within less => above place within (by omega), by reads [State.counting, a_is], by reads [State.counting, b_is], by reads [State.counting, limbs_is], by reads [State.counting, first_is], globals, world, objects⟩, by omega, by simp [same, worth], by reads [State.counting], by reads [State.counting], by reads [State.counting], by reads [State.counting], by reads [State.counting]⟩
+    · rintro now ⟨limbs, carry, ⟨length, bounded, above, a_is, b_is, limbs_is, first_is, globals, world, objects⟩, low, same, i_is, carry_is, second_is, at_is, limit_is⟩
       have brecord := stands brecord objects
       have bhere := stands bhere objects
       have there : now.objects[out]? = some (.list (digits limbs)) := by rw [objects]; exact List.getElem?_set_self within
@@ -150,7 +150,7 @@ theorem product_is {x y : Nat} {one two : Value} {state : State} (first : Whole 
       have index : ((row : Int) + ys.length).toNat = row + ys.length := by omega
       limbs_do [State.part, Object.fields, b_is, limbs_is, i_is, carry_is, brecord, bhere, there, index, ↓limbs_count ys yshort, ↓set_does limbs short]
       rw [List.take_of_length_le (Nat.le_refl _)] at same
-      refine ⟨⟨limbs.set (row + ys.length) carry, ⟨by simp [length], bounded.set _ low, ?_, by reads [a_is], by reads [b_is], by reads [limbs_is], by reads [first_is], globals, output, ?_⟩, ?_⟩, by reads [at_is], by reads; simpa [limitOf] using limit_is⟩
+      refine ⟨⟨limbs.set (row + ys.length) carry, ⟨by simp [length], bounded.set _ low, ?_, by reads [a_is], by reads [b_is], by reads [limbs_is], by reads [first_is], globals, world, ?_⟩, ?_⟩, by reads [at_is], by reads; simpa [limitOf] using limit_is⟩
       · intro place there less
         rw [List.getElem_set_ne (by omega)]; exact above place (by simpa using there) (by omega)
       · simp [objects]
@@ -158,7 +158,7 @@ theorem product_is {x y : Nat} {one two : Value} {state : State} (first : Whole 
         exact row_end place (above _ place (Nat.le_refl _)) rfl same
   · refine ⟨List.replicate (xs.length + ys.length) 0, ⟨by simp, by simp [Bounded], by simp, by reads [State.counting], by reads [State.counting], by reads [State.counting], by reads [State.counting], rfl, rfl, ?_⟩, by simp [worth, worth_zeros]⟩
     exact (set_same made).symm
-  · rintro now ⟨limbs, ⟨length, bounded, above, a_is, b_is, limbs_is, first_is, globals, output, objects⟩, same⟩
+  · rintro now ⟨limbs, ⟨length, bounded, above, a_is, b_is, limbs_is, first_is, globals, world, objects⟩, same⟩
     rw [List.take_of_length_le (Nat.le_refl _)] at same
     have there : now.objects[out]? = some (.list (digits limbs)) := by rw [objects]; exact List.getElem?_set_self within
     limbs_do [limbs_is]
@@ -166,6 +166,6 @@ theorem product_is {x y : Nat} {one two : Value} {state : State} (first : Whole 
     rintro _ last whole
     rw [same] at whole
     obtain ⟨added, now_is⟩ : ∃ added, now.objects = state.objects ++ added := ⟨_, by rw [objects, grown, List.set_append_right _ _ late]⟩
-    refine ⟨nofun, _, added ++ last, rfl, by simp only [now_is, List.append_assoc, globals, output], whole.among fun _ _ after => by simp [now_is] at after; omega⟩
+    refine ⟨nofun, _, added ++ last, rfl, by simp only [now_is, List.append_assoc, globals, world], whole.among fun _ _ after => by simp [now_is] at after; omega⟩
 rests_on product_is
 end Language.Kernel

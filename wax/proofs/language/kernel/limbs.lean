@@ -85,7 +85,7 @@ theorem count_words (few : items.length < 2 ^ 31) (state : State) (there : state
   refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
   body_does [operates_on, Program.operate, Program.outgrown, State.outgrown, inside, State.items, there, Int.natAbs_natCast _ ▸ word_said (n := (items.length : Int)) small]
 theorem add_words (few : items.length < 2 ^ 30) (item : Value) (state : State) (there : state.objects[address]? = some (.list items)) (post : Post) :
-    Calls inWords (key% "add (list<int>, int) -> ø") [.object address, item] state post ↔ post (.value .nothing) ⟨state.locals, state.globals, state.objects.set address (.list (items ++ [item])), state.output⟩ := by
+    Calls inWords (key% "add (list<int>, int) -> ø") [.object address, item] state post ↔ post (.value .nothing) ⟨state.locals, state.globals, state.objects.set address (.list (items ++ [item])), state.world⟩ := by
   refine Calls.known (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
   body_does [operates_on, Program.operate, Program.outgrown, State.outgrown, inside, State.items, there, leastUnsaidLength, show ¬ 1073741824 ≤ items.length by omega]
 theorem position_words {index : Int} (small_index : -2 ^ 62 ≤ index ∧ index < 2 ^ 61) : Gives inWords (key% "position_of_index (int) -> int") [.int index] (.int (if index < 0 then index else index + 1)) := by
@@ -198,16 +198,16 @@ end
 theorem counted_below {a b : Int} {state : State} (h : -2 ^ 62 ≤ a ∧ a < 2 ^ 62 ∧ -2 ^ 62 ≤ b ∧ b < 2 ^ 62) : inWords.operate state "int.lt" [.int a, .int b] = (state, .value (.truth (a < b))) := by
   have one : inWord a = true := small
   have two : inWord b = true := small
-  simp [operates_on, Program.outgrown, State.outgrown, State.operate, operation, inside, one, two]
+  simp [operates_on, Program.outgrown, State.outgrown, State.operate, outside, operation, inside, one, two]
 theorem counted_sum {a b : Int} {state : State} (h : -2 ^ 62 ≤ a ∧ a < 2 ^ 62 ∧ -2 ^ 62 ≤ b ∧ b < 2 ^ 62 ∧ -2 ^ 62 ≤ a + b ∧ a + b < 2 ^ 62) : inWords.operate state "int.add" [.int a, .int b] = (state, .value (.int (a + b))) := by
   have one : inWord a = true := small
   have two : inWord b = true := small
   have both : inWord (a + b) = true := small
-  simp [operates_on, Program.outgrown, State.outgrown, State.operate, operation, inside, one, two, both, word_said both]
+  simp [operates_on, Program.outgrown, State.outgrown, State.operate, outside, operation, inside, one, two, both, word_said both]
 /-- An int is no missing value. -/
 theorem value_held {a : Int} {state : State} (h : -2 ^ 62 ≤ a ∧ a < 2 ^ 62) : inWords.operate state "optional_value" [.int a] = (state, .value (.int a)) := by
   have one : inWord a = true := small
-  simp [operates_on, Program.outgrown, State.outgrown, State.operate, operation, inside, word_said one]
+  simp [operates_on, Program.outgrown, State.outgrown, State.operate, outside, operation, inside, word_said one]
 theorem value_goes {a : Int} {state : State} {post : Post} (h : -2 ^ 62 ≤ a ∧ a < 2 ^ 62) :
     ((inWords.operate state "optional_value" [.int a]).2 ≠ .deeper ∧ post (inWords.operate state "optional_value" [.int a]).2 (inWords.operate state "optional_value" [.int a]).1) ↔ post (.value (.int a)) state := by simp [value_held h]
 /-- A computation goes from the front: a call, a read or a choice is computed up to its values, and what comes after it is left until they are known. -/
@@ -252,7 +252,7 @@ theorem written_objects {state : State} {key : String} {value : Value} : (state.
 /-- Computes what a body does, the words on small ints with it: their bounds are arithmetic, what a list holds is known by what is given. -/
 syntax "limbs_do" " [" Lean.Parser.Tactic.simpLemma,* "]" : tactic
 macro_rules
-  | `(tactic| limbs_do [$more,*]) => `(tactic| simp (maxSteps := 2000000) (disch := first | omega | simp only [written_objects, $more,*]) [if_does, ↓first_case, ↓first_any, ↓first_name, ↓on_value, ↓on_given, ↓on_raised, ↓on_rounds, ↓on_rounds_given, ↓on_rounds_raised, ↓there, ↓chooses_true, ↓chooses_false, ↓chooses_yes, ↓chooses_no, ↓does, ↓doesAll, read_write, write_objects, write_globals, write_output, hold_done, hold_next, State.operate, operation, operates_all, held_case, held_name, held_any, all_held, none_held, last, ↓front_call, ↓front_read, ↓front_choice, ↓front_loop, called_value, called_given, called_raised, -List.append_assoc, ↓sum_does, ↓difference_does, ↓below_does, ↓above_does, ↓not_below_does, ↓product_does, ↓remainder_does, ↓quotient_does, ↓position_does, ↓small_same.calls, ↓small_differ.calls, ↓billion.calls, counted_below, counted_sum, ↓value_goes, read_objects, locals_read, List.lookup, $more,*])
+  | `(tactic| limbs_do [$more,*]) => `(tactic| simp (maxSteps := 2000000) (disch := first | omega | simp only [written_objects, $more,*]) [if_does, ↓first_case, ↓first_any, ↓first_name, ↓on_value, ↓on_given, ↓on_raised, ↓on_rounds, ↓on_rounds_given, ↓on_rounds_raised, ↓there, ↓chooses_true, ↓chooses_false, ↓chooses_yes, ↓chooses_no, ↓does, ↓doesAll, read_write, write_objects, write_globals, write_output, hold_done, hold_next, State.operate, outside, operation, operates_all, held_case, held_name, held_any, all_held, none_held, last, ↓front_call, ↓front_read, ↓front_choice, ↓front_loop, called_value, called_given, called_raised, -List.append_assoc, ↓sum_does, ↓difference_does, ↓below_does, ↓above_does, ↓not_below_does, ↓product_does, ↓remainder_does, ↓quotient_does, ↓position_does, ↓small_same.calls, ↓small_differ.calls, ↓billion.calls, counted_below, counted_sum, ↓value_goes, read_objects, locals_read, List.lookup, $more,*])
 
 /-- The first items of a list, as a new one. -/
 theorem taken {items : List Value} {address : Nat} {state : State} (there : state.objects[address]? = some (.list items)) {n : Nat} (few : items.length < 2 ^ 31) (within : n ≤ items.length) :
@@ -265,8 +265,8 @@ theorem taken {items : List Value} {address : Nat} {state : State} (there : stat
       post (.value (.object state.objects.length)) { state with objects := state.objects ++ [.record "Range" [("from", .int 0), ("last", .int (n - 1))]] } := by
     refine Calls.known (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
     body_does
-  have ended {locals globals : List (String × Value)} {objects : List Object} {output : List String} {range : Nat} (here : objects[address]? = some (.list items)) (is : objects[range]? = some (.record "Range" [("from", .int 0), ("last", .int (n - 1))])) (post : Post) :
-      Calls inWords (key% "slice_end (list<int>, Range) -> int") [.object address, .object range] ⟨locals, globals, objects, output⟩ post ↔ post (.value (.int n)) ⟨locals, globals, objects, output⟩ := by
+  have ended {locals globals : List (String × Value)} {objects : List Object} {world : Host.World} {range : Nat} (here : objects[address]? = some (.list items)) (is : objects[range]? = some (.record "Range" [("from", .int 0), ("last", .int (n - 1))])) (post : Post) :
+      Calls inWords (key% "slice_end (list<int>, Range) -> int") [.object address, .object range] ⟨locals, globals, objects, world⟩ post ↔ post (.value (.int n)) ⟨locals, globals, objects, world⟩ := by
     refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
     body_does [State.part, Object.fields, is, ↓count_words few, here, ↓(small_below last_small count_small).calls, ↓(small_sum last_small one_small small).calls]
     omega
@@ -281,9 +281,9 @@ theorem taken {items : List Value} {address : Nat} {state : State} (there : stat
 theorem place_words {place : Nat} (few : place < 2 ^ 31) : Gives inWords (key% "position_of_index (int) -> int") [.int place] (.int (place + 1)) := by
   have := position_words (index := place) (by omega)
   rwa [ite_eq_right (by omega)] at this
-theorem sized_made {objects : List Object} {list : Value} {locals globals : List (String × Value)} {output : List String} {post : Post} :
-    Calls inWords (key% "Magnitude (list<int>) -> Magnitude") [list] ⟨locals, globals, objects, output⟩ post ↔
-      post (.value (.object objects.length)) ⟨locals, globals, objects ++ [.record "Magnitude" [("limbs", list)]], output⟩ := by
+theorem sized_made {objects : List Object} {list : Value} {locals globals : List (String × Value)} {world : Host.World} {post : Post} :
+    Calls inWords (key% "Magnitude (list<int>) -> Magnitude") [list] ⟨locals, globals, objects, world⟩ post ↔
+      post (.value (.object objects.length)) ⟨locals, globals, objects ++ [.record "Magnitude" [("limbs", list)]], world⟩ := by
   refine Calls.known (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
   body_does
 
@@ -313,20 +313,20 @@ theorem trimmed_is {limbs : List Nat} {address : Nat} {state : State} (there : L
   refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
   limbs_do [↓limbs_count limbs few, there']
   refine Meets.loop (fun rest now => rest ≤ limbs.length ∧ now.read (variable% "count" ∈ "trimmed (list<int>) -> Magnitude") = some (.int rest) ∧ now.read (variable% "limbs" ∈ "trimmed (list<int>) -> Magnitude") = some (.object address) ∧
-    now.globals = state.globals ∧ now.output = state.output ∧ now.objects = state.objects ∧ worth (limbs.take rest) = worth limbs) ?_ limbs.length _ ?_
-  · rintro rest now ⟨within, counted, held, globals, output, objects, same⟩
+    now.globals = state.globals ∧ now.world = state.world ∧ now.objects = state.objects ∧ worth (limbs.take rest) = worth limbs) ?_ limbs.length _ ?_
+  · rintro rest now ⟨within, counted, held, globals, world, objects, same⟩
     cases rest with
     | zero =>
       limbs_do [counted, held]
       refine sized_taken (n := 0) (by rw [objects]; exact there') few (by omega) fun made more is => ?_
       body_does
-      exact ⟨made, more, rfl, by simp [globals, output, objects], _, by simpa [objects] using is, same, bounded.take 0, by simp [Topped]⟩
+      exact ⟨made, more, rfl, by simp [globals, world, objects], _, by simpa [objects] using is, same, bounded.take 0, by simp [Topped]⟩
     | succ rest =>
       have here : limbs[rest]? = some limbs[rest] := List.getElem?_eq_getElem (by omega)
       limbs_do [counted, held, ↓limb_does limbs bounded few, objects, there']
-      refine ⟨fun zero => ⟨rest, by omega, by omega, rfl, globals, output, by rw [← same, worth_zero (zero ▸ here)]⟩, fun some_limb => ?_⟩
+      refine ⟨fun zero => ⟨rest, by omega, by omega, rfl, globals, world, by rw [← same, worth_zero (zero ▸ here)]⟩, fun some_limb => ?_⟩
       refine sized_taken (n := rest + 1) (by rw [objects]; exact there') few (by omega) fun made more is => ?_
       body_does
-      exact ⟨made, more, rfl, by simp [globals, output, objects], _, by simpa [objects] using is, same, bounded.take _, topped_taken here some_limb⟩
+      exact ⟨made, more, rfl, by simp [globals, world, objects], _, by simpa [objects] using is, same, bounded.take _, topped_taken here some_limb⟩
   · exact ⟨Nat.le_refl _, by simp [State.write, State.read, replaced, List.lookup]⟩
 end Language.Kernel

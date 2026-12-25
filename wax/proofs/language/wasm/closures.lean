@@ -3,6 +3,8 @@ import compiled
 import records
 namespace Language.Wasm
 open _root_.Wasm Language.Words
+variable [Hosted]
+set_option linter.unusedSectionVars false
 open Language.Forms (Value State)
 
 variable {functions : Array funcinst} {heap : Heap functions}

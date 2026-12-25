@@ -18,7 +18,7 @@ forms_exported() {
 theorems_said() {
 	local export="$folder/$1.export.lean" checked="$folder/$1.lean"
 	"$wax" verify --lean "$export" "$language/$1.wax" >"$folder/$1.said" 2>&1 || { cat "$folder/$1.said"; return; }
-	{ echo 'import Lean'; cat "$export" "$language/names.lean" "${@:2}" "$language/$1.lean"; } >"$checked"
+	{ echo 'import Lean'; cat "$export" "$language/names.lean" "${@:2}" "$language/$1.lean" | sed '/^import /d'; } >"$checked"
 	lean "$checked" 2>&1
 }
 
@@ -27,7 +27,7 @@ theorems_said() {
 wasmpi="$tree/data/lean/wasmpi/.lake/build/lib/lean"
 modules="$folder/modules"
 mkdir -p "$modules"
-cp "$language"/kernel/*.lean "$language"/wasm/*.lean "$language"/{forms,unset,forms_meet,keys}.lean "$modules/"
+cp "$language"/kernel/*.lean "$language"/wasm/*.lean "$language"/{host,forms,forms_apart,unset,forms_meet,keys}.lean "$modules/"
 { echo 'import Lean'; cat "$language/names.lean"; } >"$modules/names.lean"
 { echo 'import names'; cat "$language/words.lean"; } >"$modules/words.lean"
 # modules compiled for the ones after them to import; what Lean says of them
@@ -53,7 +53,7 @@ levelsEqual_sound rests on # (list<Level>, int) -> Level, # (list<text>, int) ->
 # Source: wiki/certificate.md (`--again`), wiki/proof.md "A second opinion"
 check "a Lean file proves the types library's laws itself, none taken from its certificates" "$(/usr/bin/grep -ac '·certified' "$folder/levels.export.lean")" "0"
 forms_exported factorial >"$folder/factorial.forms.lean" || exit 1
-check "the forms the compiler makes of factorial run to the kernel's own factorial, for every int" "$(theorems_said factorial "$language/integers.lean" "$language/forms.lean" "$folder/factorial.forms.lean")" \
+check "the forms the compiler makes of factorial run to the kernel's own factorial, for every int" "$(theorems_said factorial "$language/integers.lean" "$language/host.lean" "$language/forms.lean" "$folder/factorial.forms.lean")" \
 "factorial_runs rests on Classical.choice, Quot.sound, propext"
 check "where the guards of an int row hold, the machine's words give the exact int" "$(lean_modules names words)" \
 "factors_size rests on Classical.choice, Quot.sound, propext
@@ -65,7 +65,7 @@ remainder_exact rests on Classical.choice, Quot.sound, propext
 below_exact rests on nothing
 at_most_exact rests on nothing"
 
-lean_modules forms unset forms_meet keys
+lean_modules host forms forms_apart unset forms_meet keys
 forms_module terms || exit 1
 check "the compiled kernel puts values into a term, takes names out of it and compares terms as the calculus says" \
 "$(lean_modules named trees placed ranges lists every compared same)" \
@@ -111,7 +111,8 @@ carried_not_below_is rests on Classical.choice, Quot.sound, propext"
 module_read() {
 	local name=$1; shift
 	{ printf 'import %s\n' decoded "${name}_forms"; [ $# = 0 ] || cat "$@"; cat "$language/wasm/$name.lean"; } >"$modules/$name.lean"
-	sed "s|\"\.\./\.\./|\"$tree/wax/|" "$language/$name.wax" >"$modules/$name.wax"
+	# the kernel files it uses are the ones beside the compiler, so the types module and the program share one copy of them, as in the export
+	sed "s|\"\.\./\.\./|\"$(dirname "$wax")/wax-seed/|" "$language/$name.wax" >"$modules/$name.wax"
 	(cd "$modules" && "$wax" build --wasm "$name.wax") >"$folder/$name.built" 2>&1 || { cat "$folder/$name.built"; return; }
 	lean_modules "$name" >"$folder/$name.checked"
 	/usr/bin/grep "rests on\|error" "$folder/$name.checked"
@@ -122,7 +123,11 @@ check_compiled() { check "$1" "$(compiled_functions "$2" | /usr/bin/grep -Fx "$3
 # a program read whole: <what it shows> <program> <its theorems, each with its axioms> <functions compiled as their forms mean>
 check_read() { check "$1" "$(module_read "$2"; compiled_functions "$2" | /usr/bin/grep -Fx "$4")" "$3"$'\n'"$4"; }
 
-lean_modules bits runs instructions straight guards arrays calls rows standing patterns compiled records spans closures helpers slices texts >"$folder/modules.said"
+lean_modules hosted >"$folder/modules.said"
+check "a host that takes every byte keeps what the proofs ask of one, and a write changes the program's memory only where its count goes" "$(lean_modules a_host)" \
+"willing_answers rests on Quot.sound, propext
+Language.Host.World.write_keeps rests on Quot.sound, propext"
+lean_modules bits runs instructions straight guards arrays calls memory rows standing patterns crossing compiled records spans closures helpers slices texts held >>"$folder/modules.said"
 check "a finished call of code that stands for forms ends as the forms mean: a value, a raise or a trap" "$(lean_modules sound)" \
 "compiled_right rests on Classical.choice, Quot.sound, propext
 compiled_whole rests on Classical.choice, Quot.sound, propext"
@@ -135,6 +140,10 @@ slow_is rests on Classical.choice, Quot.sound, propext
 equates rests on Classical.choice, Quot.sound, propext
 named rests on Quot.sound, propext
 program_serves rests on Classical.choice, Quot.sound, propext"
+check "print passes a text's bytes and a line's end on to the host, all of them or the first ones and the program ends, whatever the host answers" \
+"$(lean_modules written printing saying)" \
+"prints rests on Classical.choice, Quot.sound, propext
+prints_answer rests on Classical.choice, Quot.sound, propext"
 lean_modules started halves >>"$folder/modules.said"
 forms_module factorial || exit 1
 check "a finished call of factorial's emitted wasm gives the kernel's own factorial, for every int" \
@@ -184,7 +193,17 @@ begins rests on Quot.sound, propext
 program_installed rests on Quot.sound, propext
 compares rests on Classical.choice, Quot.sound, propext
 loaded_serves rests on Classical.choice, Quot.sound, propext
-statements_begin rests on Classical.choice, Quot.sound, propext"
+statements_run rests on Classical.choice, Quot.sound, propext"
+check "the kernel program's emitted statements, run in the store its loading leaves, pass yes, yes and no on to the host, each on its line, or the first bytes of that and the program ends" "$(lean_modules printed program)" \
+"program_says rests on Classical.choice, Quot.sound, propext
+statements_say rests on Classical.choice, Quot.sound, propext"
+check_compiled "print and what it does with the memory it shares with the host are compiled to what their forms mean" terms \
+"  bytes_placed(text) → int
+  print(text)
+  print(bool)
+  write(text, int, bool)
+  bytes_written(int, int, int)
+  write_failed() → never"
 check_compiled "the kernel's level and term functions, the hash of a text among them, are compiled to what their forms mean" terms \
 "  hashed(text, int) → int
   level_hash(Level) → int

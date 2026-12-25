@@ -4,6 +4,8 @@ import runtime
 import equality
 namespace Language.Wasm
 open _root_.Wasm Language.Words Language.Forms
+variable [Hosted]
+set_option linter.unusedSectionVars false
 
 /-- What the first line is compiled to. -/
 abbrev oneText : List instr := [.LOCAL_GET 0, .LOCAL_GET 1, .REF_EQ, .IF (._RESULT none) [.CONST (.I32 1), .RETURN] []]
@@ -75,7 +77,7 @@ theorem equates (carries : ∀ start, Carries Kernel.inWords functions m (layout
     have returned := body_meets (d := d) (under := under) (rest := rest) (own := own) (final := final) (outcome := outcome) (gives := .truth) (carries s.turned) (by omega) (fun e low => (calls_meet (carries s.turned) e (by omega)).1) (fun e low => (calls_meet (carries s.turned) e (by omega)).2)
       one fits compiled ready2 start (by exact ends) (Nat.le_of_lt less) fallen valued called
     obtain ⟨last, out, ends, is, objects, globals⟩ := Kernel.comparing_is (state := { state with locals := [(firstText, .text a), (secondText, .text b)] }) is_a.few is_b.few rfl (by simp [State.read, List.lookup, firstText, secondText])
-    obtain ⟨s', vs, value, quiet, rfl, stands, h⟩ := runtime_returned (good := fun _ value => value = .truth (a = b)) ready ⟨last, out, _, [], ends, is, by simpa using numbering.grown ⟨[], by simp [objects]⟩ globals, nofun, rfl⟩ returned
+    obtain ⟨s', vs, value, quiet, rfl, stands, h⟩ := runtime_returned (s := s) (good := fun _ value => value = .truth (a = b)) (inner := { state with locals := [(firstText, .text a), (secondText, .text b)] }) (held.outside.as rfl rfl) ready ⟨last, out, _, [], ends, is, by simpa using numbering.grown ⟨[], by simp [objects]⟩ globals, nofun, rfl⟩ returned
     cases stands
     exact ⟨s', quiet, h⟩
 rests_on equates
