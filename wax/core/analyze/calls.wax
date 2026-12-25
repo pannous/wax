@@ -1088,7 +1088,6 @@ trial_undone(trial: Trial, s: TypingState) := {
 	s.captured = s.captured.take(trial.captured)
 	while #s.widened > trial.widened { s.widened.pop() }
 	s.joined = ø
-	s.asked = ø
 }
 /* The parameter types a function nothing calls is typed at, its untyped parameters found as a protocol's are (wiki/
    function.md "Untyped and `any` parameters"): each untyped parameter is bound by the words its body passes it to, and
@@ -1276,9 +1275,9 @@ shaped_typed(definition: Signature, argument_types: list, s: TypingState, at: No
 		instance_added(typed, s)
 		/* typed again where its calls of itself took no result, each such call then taking the result its other arms give;
 		   the pass that read no result is a trial, so a function typed inside it, calling back, is typed anew too */
+		trial = trial_taken(s)
 		retyping = yes
 		while retyping {
-			trial = trial_taken(s)
 			typed.called_unknown = no
 			typed.stopped = ø
 			body_typed(typed, definition, name, parameters, body, letters, written, s)
@@ -1289,6 +1288,7 @@ shaped_typed(definition: Signature, argument_types: list, s: TypingState, at: No
 		typed.done = yes
 		s.finished += 1
 		typed.define = function_closed(typed, s)
+		asked_too(typed, s.functions.drop(trial.functions), s)
 		typed
 	}
 	_ => refused(define_of(definition, s), A_DEFINE)

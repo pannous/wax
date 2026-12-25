@@ -177,11 +177,18 @@ changes_in_place(key: text, x: Joining) as bool := {
 	own = own_of(key, x)
 	own.written is not empty or own.captured is not empty or reaches(key, x, {}, each => state_itself(each, x))
 }
+/* a function typed to its end joins those asked what they write into, whose answers are kept; one typed inside it may
+   call it back, so its answer is read anew */
+asked_too(typed: TypedFunction, inside: list<TypedFunction>, s: TypingState) := {
+	asked = s.asked ?? return
+	asked.by_key[instance_key(typed)] = typed
+	for each in inside + [typed] { asked.own.remove(instance_key(each)) }
+}
 # whether a typed call's function writes into its argument at a place, read from the functions it reaches alone
 writes_into(call: Node, at: int, s: TypingState) as bool := match call {
 	Call(called, arguments) => {
-		if not holds_all(s.asked, s) { s.asked = unjoined(s) }
-		joining = s.asked!
+		joining = s.asked ?? unjoined(s)
+		s.asked = joining
 		keys = instances_named(callee_key(fact_of(called, DEFINED_AT) ?? return no, joining), joining)
 		for group in called_groups(keys, joining) { writes_passed(group, joining) }
 		keys.any(key => own_of(key, joining).written.contains(at))
