@@ -188,7 +188,7 @@ async function suggestCompletion(editor, automatic = false) {
 	try {
 		const inComment = isInComment(editor.getRange({ line: 0, ch: 0 }, at));
 		const answer = await askClaude({ task: inComment ? "comment" : "completion", messages: [{ role: "user", content: code }] });
-		const text = withoutFollowing(terseContinuation(answer, inComment), after);
+		const text = withoutStanding(terseContinuation(answer, inComment), editor.getLine(at.line).slice(0, at.ch), after);
 		if (asked !== edits || !sameSpot(editor.getCursor(), at)) return;
 		if (!text) {
 			if (!automatic) throw new Error(NOTHING_SUGGESTED);
@@ -290,11 +290,13 @@ function terseContinuation(answer, inComment = false) {
 	return kept.join("\n");
 }
 
-// the continuation without its end that already stands after the cursor: `math)` before `)` is `math`, but `f(x)` there
-// keeps the bracket it opened itself
-function withoutFollowing(text, after) {
-	const stands = Array.from({ length: text.length }, (_, start) => start).find(start => after.startsWith(text.slice(start)) && bracketDepth(text.slice(0, start)) <= 0);
-	return text.slice(0, stands);
+// the continuation without what already stands around the cursor: the line up to it, `square(3)` after `squ` is `are(3)`,
+// and what follows, `math)` before `)` is `math`, but `f(x)` there keeps the bracket it opened itself
+function withoutStanding(text, line, after) {
+	const written = line.trimStart();
+	const added = written && text.trimStart().startsWith(written) ? text.trimStart().slice(written.length) : text;
+	const follows = Array.from({ length: added.length }, (_, start) => start).find(start => after.startsWith(added.slice(start)) && bracketDepth(added.slice(0, start)) <= 0);
+	return added.slice(0, follows);
 }
 
 function takeSuggestion(editor) {
