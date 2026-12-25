@@ -338,8 +338,22 @@ call_chosen(n: Node, called: Node, scopes: list, given: list, expected: Term?, s
 	}
 	taken = arguments_fitted(n, meant, given, s, f, written) + defaults_given(meant, given, s, f ?? TypeFrame())
 	call = call_typed_of(meant, called, taken, n, s, f)
+	own = letters_kept(call, meant, given, taken, s)
+	if own is not empty {
+		taken = arguments_fitted(n, meant, given, s, f, Written(written.levels, own)) + defaults_given(meant, given, s, f ?? TypeFrame())
+		call = call_typed_of(meant, called, taken, n, s, f)
+	}
 	lone = lone_narrowing(candidates_of(called, scopes, s), passed_types(given), s) ?? return call
 	settled_directly(call, lone, called, given, taken, n, s, f)
+}
+/* the letters of a list copied to be read as one of wider items where the call writes into it, each the list's own
+   type: `xs.add(v)` of a list<int> and an any is add's at T = int, so what v holds is checked; none where the call only
+   reads (wiki/subtype.md) */
+letters_kept(call: Node, definition: Signature, given: list, taken: list, s: TypingState) as list<Binding> := {
+	at = (1 to #taken).list().find(at => has_letters(definition.parameters#at) and has_fact(taken#at, SHARED_AS) and value_type(taken#at) != value_type(given#at) and writes_into(call, at, s)) ?? return []
+	letters = type_parts(definition.parameters#at) ?? return []
+	held = type_parts(parent_type(value_type(given#at)!)) ?? return []
+	(1 to #letters).filter(place => is_letter(letters#place)).map(place => Binding(type_text(letters#place), held#place))
 }
 # a typed call of the definition meant, of the arguments taken
 call_typed_of(meant: Signature, called: Node, taken: list, n: Node, s: TypingState, f: TypeFrame?) as Node := {
@@ -620,7 +634,7 @@ arguments_fitted(n: Node, definition: Signature, given: list, s: TypingState, f:
 	binding = () => letters_bound(definition, binding_types(definition, given, s), s, denoted_types(given), written)
 	letters = taken_back(s.el, binding) ?? refused(n, "${definition.name}'s arguments give one letter two types")
 	wanted = opened(definition, letters, s)
-	(1 to #given).map(at => if counted(value_type(given#at), wanted#at) then bool_counted(n, given#at) else held_fitted(given#at, held_at(definition, at, given, s, f ?? TypeFrame()), wanted#at, s, f, earlier(definition.parameters#at ?? EMPTY_TERM, parameter_texts(definition, s), given)))
+	(1 to #given).map(at => if counted(value_type(given#at), wanted#at) then bool_counted(n, given#at) else held_fitted(given#at, held_at(definition, at, given, s, f ?? TypeFrame()) ?? (if written.letters is empty then ø else wanted#at), wanted#at, s, f, earlier(definition.parameters#at ?? EMPTY_TERM, parameter_texts(definition, s), given)))
 }
 # a yes or no as the 1 or 0 an int parameter takes, in brackets only: `fact 5 == 120` is (fact 5) == 120 (wiki/function.md)
 bool_counted(n: Node, given: Node) as Node := if has_fact(n, Fact.Phrased) then refused(n, "a yes or no is no number in a call without brackets: write them around what it takes") else with_type_of(placed_like(Prim(symbol(COUNTING), [given]), given), INT_TERM)

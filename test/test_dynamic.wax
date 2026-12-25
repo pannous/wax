@@ -136,3 +136,17 @@ kind_held(v: any) as text := if v is Flavour then "flavour" else if v is Weather
 check("an any is of the enum or class its value was made of", [Weather.rainy, Flavour.sour, Extent(3), Marker(3), 1].map(v => kind_held(v)), ["weather", "flavour", "extent", "marker", "none"])
 marker_held(v: any) as text := try { at: Marker = v; "marker at ${at.x}" } catch { "no marker" }
 check("an any gives its value only as the class it was made of", [marker_held(Marker(4)), marker_held(Extent(4))], ["marker at 4", "no marker"])
+# an item an any holds is one of the list's own type, or it raises and the list stays as it was
+grown = [1, 2]
+grown.push(held_any(3))
+grown.insert(held_any(0), 0)
+grown += [held_any(4)]
+placed = [1, 2]
+placed#1 = held_any(9)
+check("a list of ints takes the ints an any holds, however they are put in", [grown, placed], [[0, 1, 2, 3, 4], [9, 2]])
+refusals = 0
+try { grown.add(held_any("x")) } catch { refusals += 1 }
+try { grown.push(held_any("x")) } catch { refusals += 1 }
+try { grown.insert(held_any("x"), 0) } catch { refusals += 1 }
+try { grown += [held_any("x")] } catch { refusals += 1 }
+check("a text an any holds is put in no list of ints", [refusals, #grown, grown#5], [4, 5, 4])

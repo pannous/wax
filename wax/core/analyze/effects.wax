@@ -122,18 +122,22 @@ effects_written(s: TypingState, statements: list) := {
 # The effects of typed functions are joined again only when more functions are typed whole, not on each entry.
 effects_joined(s: TypingState) as Joining := {
 	if joined_whole(s) { return s.joined! }
-	defined = s.functions.filter(typed => is_joinable(typed, s))
-	by_key: map<text, TypedFunction> = {}
-	for typed in defined { by_key[instance_key(typed)] = typed }
-	joining = Joining(by_key, s, s.finished)
+	joining = unjoined(s)
 	/* held while the functions are read and their groups joined, so one entering the kernel meanwhile reads this
 	   joining, its callees' parts and what is found of them so far */
 	s.joined = joining
 	globals_used(joining)
-	groups = groups_of(by_key.keys, key => own_of(key, joining).calls.map(call => call.key))
-	for group in groups { effects_of_group(group, joining) }
+	for group in called_groups(joining.by_key.keys, joining) { effects_of_group(group, joining) }
 	joining
 }
+# the functions typed whole by now, none of their effects read yet
+unjoined(s: TypingState) as Joining := {
+	by_key: map<text, TypedFunction> = {}
+	for typed in s.functions.filter(typed => is_joinable(typed, s)) { by_key[instance_key(typed)] = typed }
+	Joining(by_key, s, s.finished)
+}
+# the functions these call, and they themselves, in groups that call each other round, each after those it calls
+called_groups(keys: list<text>, x: Joining) as list<list<text>> := groups_of(keys, key => own_of(key, x).calls.map(call => call.key))
 # whether the effects joined hold every function typed whole by now
 joined_whole(s: TypingState) as bool := s.joined != ø and (s.joined!).typed == s.finished
 # a function typed to its end: one whose body is still being typed holds a definition its body's types are not in yet
@@ -172,6 +176,16 @@ changes_in_place(key: text, x: Joining) as bool := {
 	if not x.by_key.has(key) { return yes }
 	own = own_of(key, x)
 	own.written is not empty or own.captured is not empty or reaches(key, x, {}, each => state_itself(each, x))
+}
+# whether a typed call's function writes into its argument at a place, read from the functions it reaches alone
+writes_into(call: Node, at: int, s: TypingState) as bool := match call {
+	Call(called, arguments) => {
+		joining = unjoined(s)
+		keys = instances_named(callee_key(fact_of(called, DEFINED_AT) ?? return no, joining), joining)
+		for group in called_groups(keys, joining) { writes_passed(group, joining) }
+		keys.any(key => own_of(key, joining).written.contains(at))
+	}
+	_ => no
 }
 /* whether a function's body changes a value in place at all, one it made itself too, or calls what may: what was known
    of a value a call can change is then not known of it (prove/bodies.wax after_changes); the program's own body is not asked */
