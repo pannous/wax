@@ -36,3 +36,10 @@ check("a typed rule's code is typed where it stands, beside a function value: ad
 # a word only a typed rule defines: its call is offered to the typed rules (rules/typed.wax's header, `twice 3`)
 rule twice $x: int => $x + $x
 check("a typed rule's word needs no function of that name", (twice 3), 6)
+# a function's hole writes its type in brackets; a letter is one type wherever the hole writes it
+kind_of(x) := "other"
+rule kind_of (($f: ((T) -> T))($held: value)) => "gives what it takes"
+rule kind_of (($f: ((A, B) -> A))($held: value, $rest...)) => "gives its first"
+doubled(n: int) := n * 2
+check("a letter written twice in a hole's type is one type", [(kind_of doubled(2)), (kind_of [2, 1].first), (kind_of [2, 1].sorted), (kind_of "a".count)], ["gives what it takes", "other", "gives what it takes", "other"])
+check("a letter for each parameter", [(kind_of [2, 1].drop(1)), (kind_of [2, 1].map(v => "a"))], ["gives its first", "other"])

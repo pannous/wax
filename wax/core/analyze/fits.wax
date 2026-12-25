@@ -86,20 +86,20 @@ wider(a: Term, b: Term, s: TypingState) as Term := if converts_freely(b, a, s) t
 shape_base(type: Term) as Term? := narrowed_type(base_of_optional(type) ?? type)
 
 /* Whether a typed node's value is of the type a typed rule's hole wants (a stage-3 rule, decision hole-types:
-   `$xs: list<int>`, `$f: (float) -> float`): its TYPE, or a function name's SIGNATURE, written as the hole writes it.
+   `$xs: list<int>`, `$f: ((float) -> float)`): its TYPE, or a function name's SIGNATURE, written as the hole writes it.
    A node not typed yet fits nothing, so a typed rule fires only on settled types; a rest hole asks it of each item.
    A generic's bare name, or its name over letters, takes it with any parts: `$m: map` any map<K, V>, `$x: T?` any
    optional. */
 fits_type(n: Node, wanted: Term) as bool := held_fits(type_held(n), wanted)
-# The kernel unifies the two, each letter the hole writes answered by any type; a subtype fits where the type it narrows fits: a nat where an int is wanted.
+# The kernel unifies the two, each letter the hole writes answered by one type wherever it stands, so `((T) -> T)` fits a function giving what it takes; a subtype fits where the type it narrows fits: a nat where an int is wanted.
 held_fits(held: Term?, wanted: Term) as bool := held != ø and not (held!).holds_free and (letters_unified(elaboration(TYPES.environment, []), held!, wanted) or held_fits(narrowed_type(held), wanted))
 # asked in the elaboration holding the held type's unknowns, its answers taken back
 letters_unified(el: Elaboration, held: Term, wanted: Term) as bool := {
-	any_type = () => hole(el, type_text(wanted), universe(level_hole(el)))
+	lettered = letters_given(wanted, letters_in(wanted).map(letter => Binding(letter, hole(el, letter, universe(level_hole(el))))))
 	# a bare name takes as many parts as the held type has, each a hole of that part's type: a generic's types, a family's indices
 	part_hole = (part: Term) => hole(el, type_text(wanted), type_of(el.c, part))
-	parts = if arguments(wanted) is empty then arguments(held).map(part_hole) else arguments(wanted).map(part => if is_letter(part) then any_type() else part)
-	taken_back(el, () => unified(el, held, apply_all(head(wanted), parts)))
+	parts = if arguments(wanted) is empty then arguments(held).map(part_hole) else arguments(lettered)
+	taken_back(el, () => unified(el, held, apply_all(head(lettered), parts)))
 }
 type_held(n: Node) as Term? := fact_type(fact_of(n, TYPE)) ?? fact_type(fact_of(fact_of(n, DEFINED_AT) ?? return ø, SIGNATURE))
 # Every field writes its type.
