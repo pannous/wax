@@ -218,6 +218,13 @@ def worded (name : String) (values : List Value) : Outcome := match wordRows.loo
     | some a, some b => .value (ofWord ((row a b).bmod (2 ^ 64)))
     | _, _ => .stuck pastWord
   | _, values => .stuck (if values.any (· matches .bare _) then pastWord else s!"the operation {name} on these values")
+/-- What is asked of one word, and the operations on two. -/
+def of_word : String → List Value → Outcome
+  | "int.small", [.int a] => .value (.truth (inWord a))
+  | "int.small", [.bare _] => .value (.truth false)
+  | "int.reinterpret_i64", [.int a] => .value (.int a)
+  | "int.reinterpret_i64", [.bare a] => .value (.bare a)
+  | name, values => worded name values
 /-- What the operations the slice uses compute; an int is any whole number (kernel/primitives.wax INT_ROWS). -/
 def operation : String → List Value → Outcome
   | "int.add", [.int a, .int b] => .value (.int (a + b))
@@ -236,8 +243,6 @@ def operation : String → List Value → Outcome
   | "int.xor", [.int a, .int b] => .value (.int (bitsXor a b))
   | "int.shl", [.int a, .int n] => .value (.int (shifted a n))
   | "int.shr", [.int a, .int n] => .value (.int (shifted a (-n)))
-  | "int.reinterpret_i64", [.int a] => .value (.int a)
-  | "int.reinterpret_i64", [.bare a] => .value (.bare a)
   | "ref.is_null", [a] => .value (.truth (a matches .nothing))
   | "text.equal", [.text a, .text b] => .value (.truth (a = b))
   | "optional_value", [.nothing] => .stopped "a value that is missing"
@@ -248,7 +253,7 @@ def operation : String → List Value → Outcome
   | "array.get_u", [.text a, .int place] => if place < 0 then .stuck pastText else match a.toUTF8.toList[place.toNat]? with
     | some byte => .value (.int byte.toNat)
     | none => .stuck pastText
-  | name, values => worded name values
+  | name, values => of_word name values
 
 /-- How a run ends of which nothing is said. -/
 def unsaid : String := "nothing is said of this run"
@@ -784,12 +789,16 @@ theorem worded_called {name : String} {values : List Value} : called (worded nam
   unfold worded
   repeat' split
   all_goals rfl
+theorem of_word_called {name : String} {values : List Value} : called (of_word name values) = of_word name values := by
+  unfold of_word
+  repeat' split
+  all_goals first | rfl | exact worded_called
 theorem item_called (item : Option Value) : called ((item.map .value).getD noItem) = (item.map .value).getD noItem := by cases item <;> rfl
 /-- An operation ends with a value, a raise or a stop, as a call does. -/
 theorem operate_called (state : State) (name : String) (values : List Value) : called (state.operate name values).2 = (state.operate name values).2 := by
   unfold State.operate operation
   repeat' split
-  all_goals first | rfl | exact item_called _ | exact worded_called
+  all_goals first | rfl | exact item_called _ | exact of_word_called
 /-- An operation neither reads nor writes the variables. -/
 theorem operate_beside (state : State) (locals : List (String × Value)) (name : String) (values : List Value) :
     { state with locals := locals }.operate name values = ({ (state.operate name values).1 with locals := locals }, (state.operate name values).2) := by
@@ -1013,14 +1022,16 @@ theorem Ends.count_of_none {key : String} {limit : Form} {n : Int} (asked : Ends
 /-- What a counted loop asks before a round, and how its place goes up. -/
 theorem counted_asks {key : String} {n limit : Int} (at_ : state.read key = some (.int n)) (to : state.read (limitOf key) = some (.int limit)) :
     Ends program state (.prim "int.lt" [.name key, .name (limitOf key)]) state (.value (.truth (decide (n < limit)))) :=
-  ⟨by simp, 2, by simp [run, runAll, at_, to, Program.operate, State.outgrown, State.operate, operation]⟩
+  have row (state : State) : state.operate "int.lt" [.int n, .int limit] = (state, .value (.truth (decide (n < limit)))) := rfl
+  ⟨by simp, 2, by simp [run, runAll, at_, to, Program.operate, State.outgrown, row]⟩
 theorem counted_up {key : String} {n : Int} (at_ : state.read key = some (.int n)) (small : (n + 1).natAbs < 2 ^ 64) :
     Ends program state (.set key (.prim "int.add" [.name key, .number 1])) (state.write key (.int (n + 1))) (.value (.int (n + 1))) :=
   have fits : ¬ leastUnsaidBits ≤ (n + 1).natAbs.log2 := by
     by_cases zero : (n + 1).natAbs = 0
     · rw [zero]; decide
     · exact Nat.not_le.mpr (Nat.lt_trans ((Nat.log2_lt zero).mpr small) (by decide))
-  ⟨by simp, 3, by simp [run, runAll, at_, Program.operate, State.outgrown, State.operate, operation, fits]⟩
+  have row (state : State) : state.operate "int.add" [.int n, .int 1] = (state, .value (.int (n + 1))) := rfl
+  ⟨by simp, 3, by simp [run, runAll, at_, Program.operate, State.outgrown, row, fits]⟩
 theorem Ends.loop_done (h : Ends program state condition after (.value (.truth false))) : Ends program state (.loop condition body) after (.value .nothing) := by
   obtain ⟨_, d, h⟩ := h; exact ⟨by simp, d + 1, by simp only [run, h]⟩
 /-- How a round of the body ends the loop, or what the loop does after it. -/

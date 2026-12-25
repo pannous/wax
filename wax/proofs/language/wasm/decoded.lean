@@ -314,7 +314,7 @@ partial def writtenIn : Language.Forms.Form → List (String × Language.Forms.F
 def boundsOf (program : Program) : List (String × Nat) :=
   let parameters := program.functions.flatMap (·.parameters)
   let written := (program.functions.flatMap fun f => writtenIn f.body).filter fun (key, _) => !parameters.contains key
-  (written.map (·.1)).eraseDups.filterMap fun key => (needs written 12 (.name key)).map (key, ·)
+  (written.map (·.1)).eraseDups.filterMap fun key => (needs written 40 (.name key)).map (key, ·)
 where
   needs (written : List (String × Language.Forms.Form)) : Nat → Language.Forms.Form → Option Nat
     | 0, _ => none
@@ -333,15 +333,39 @@ where
         | _, _, _ => none
       | _ => none
 
-/-- A constant's value as a term: only words are kept so. -/
+/-- The variables no export names, each with its global and type: the program's statements fill them in the order the module's start does.
+    A wrong guess compiles nothing, for the checker reads every use of them. -/
+def hiddenShares (m : module_) (program : Program) (exported : List (String × globalidx)) (struct : typeidx → Option Ty) : List (String × globalidx × Ty) :=
+  let keys := program.statements.filterMap fun | .share key _ => if (exported.lookup (withoutPlaces key)).isSome then none else some key | _ => none
+  let rec filled : List instr → List globalidx
+    | .GLOBAL_SET x :: .GLOBAL_GET y :: .DROP :: rest => if x = y ∧ !exported.any (·.2 = x) then x :: filled rest else filled rest
+    | _ :: rest => filled rest
+    | [] => []
+  let starts := m.funcs.map fun f => filled f.body
+  match starts.find? (keys.length ≤ ·.length) with
+  | some places => (keys.zip places).filterMap fun (key, x) => match m.globals[x.toNat]? with
+    | some (.mk (.mk _ (.reftype (.REF _ (.typeuse (._IDX place))))) _) => (struct place).map (key, x, ·)
+    | _ => none
+  | none => []
+
+/-- A constant's value as a term: only words and texts are kept so. -/
 instance : ToExpr Language.Forms.Value where
   toTypeExpr := mkConst ``Language.Forms.Value
   toExpr
     | .int n => mkApp (mkConst ``Language.Forms.Value.int) (toExpr n)
     | .bare n => mkApp (mkConst ``Language.Forms.Value.bare) (toExpr n)
+    | .text t => mkApp (mkConst ``Language.Forms.Value.text) (toExpr t)
     | _ => mkConst ``Language.Forms.Value.nothing
 deriving instance ToExpr for Keep
 deriving instance ToExpr for Sharing
+
+/-- The variables of a function whose code is not read as its forms' are ints of any size: their bounds were guessed from the forms, and
+    the emitter may have known less. -/
+def loosened (program : Program) (places : Places) (entries : List Entry) : Places :=
+  let wrong := (entries.filter fun e => !Entry.right program places entries e).flatMap fun (key, _) => match program.function key with
+    | some f => (writtenIn f.body).map (·.1)
+    | none => []
+  { places with bounds := places.bounds.filter fun (key, _) => !wrong.contains key }
 
 /-- `compiled_functions name "file.wasm"`: `name.entries`, the functions of the module whose code the checker reads as what
     the forms in `Language.Forms.exported` compile to, its cases `exported_cases`, `name.places`, where it has what they share, and `name.raising`,
@@ -379,9 +403,11 @@ elab "compiled_functions " name:ident file:str : command => do
   let exported : List (String × globalidx × String) := m.exports.filterMap fun e => match e.externidx_, e.name_.splitOn ": " with
     | .GLOBAL x, word :: type => some (word, x, ": ".intercalate type)
     | _, _ => none
+  let hidden := hiddenShares m program (exported.map fun (word, x, _) => (word, x)) fun place =>
+    ((classes.find? (·.2.place = place)).map fun (word, _) => Ty.record word) <|> (lists.find? (·.2.place = place)).map fun (item, _) => Ty.list item
   let shared (key : String) : Option (String × Sharing) := match exported.lookup (withoutPlaces key) with
     | some (held, type) => (named type).map fun type => (key, ⟨held, none, type⟩)
-    | none => do
+    | none => (hidden.lookup key).map (fun (held, type) => (key, ⟨held, none, type⟩)) <|> do
       let place ← names.lookup (inForms key)
       let (_, _, gives) ← headed (withoutPlaces key)
       match (← m.funcs[place - taken]?).body with
@@ -421,7 +447,7 @@ elab "compiled_functions " name:ident file:str : command => do
   let chosen := candidates.filterMap fun several => match several with
     | [] | [_] => several.head?
     | _ => several.find? fun one => let (places, entries) := closed (one :: first.filter (·.1.1 ≠ one.1.1)); one.1.2.right program places entries one.1.1
-  let (places, entries) := (fun (places, entries) => accepted program places entries) (closed chosen)
+  let (places, entries) := (fun (places, entries) => accepted program (loosened program places entries) entries) (closed chosen)
   let all := all ++ (chosen.flatMap (·.2.2)).filter fun (key, _) => key ≠ handing ∧ (all.lookup key).isNone
   logInfo m!"compiled right: {entries.length} of the program's {program.functions.length} functions, {all.length} of them over types known here{"".intercalate (all.map fun (key, _) => if (entries.lookup key).isSome then s!"\n  {inForms key}" else s!"\n  not {inForms key}")}"
   let defined (name : Name) (type value : Expr) := addDecl <| .defnDecl { name, levelParams := [], type, value, hints := .abbrev, safety := .safe }

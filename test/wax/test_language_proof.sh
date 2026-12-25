@@ -138,6 +138,22 @@ check_compiled "the kernel's level and term functions, the hash of a text among 
 "  hashed(text, int) → int
   level_hash(Level) → int
   universe(Level) → Term"
+check_compiled "the library's big ints, which do the int operations past the machine's words, are compiled to what their forms mean" terms \
+"  trimmed(list<int>) → Magnitude
+  magnitude(int) → Magnitude
+  compared(Magnitude, Magnitude) → int
+  sum(Magnitude, Magnitude) → Magnitude
+  difference(Magnitude, Magnitude) → Magnitude
+  product(Magnitude, Magnitude) → Magnitude
+  divided(Magnitude, Magnitude) → Division
+  big(int) → Big
+  int_of(Big) → int
+  carried_sum(int, int) → int
+  carried_difference(int, int) → int
+  carried_product(int, int) → int
+  carried_quotient(int, int) → int
+  carried_remainder(int, int) → int
+  carried_below(int, int) → bool"
 forms_module cases || exit 1
 check_read "functions that match an enum's cases, literals and cases inside cases, and build new ones are compiled to what their forms mean" cases \
 "cases_compile rests on propext" \

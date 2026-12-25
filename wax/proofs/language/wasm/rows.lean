@@ -62,6 +62,11 @@ theorem straight_operands (one : At locals l (int64 a)) (two : At locals r (int6
 theorem straight_result (is : At locals o (int64 a)) :
     straight locals stack (result_test o ++ rest) = straight locals (number (.I32 (result_word a)) :: stack) rest := by
   rw [result_test, List.append_assoc, straight_doubled is]; rfl
+instance : Decidable (Small n) := inferInstanceAs (Decidable (_ ∧ _))
+/-- The test the other way round: whether the word is a small int's. -/
+theorem straight_small {locals : Locals} (inside : o.toNat < locals.size) : straight locals (int64 a :: stack) (.LOCAL_SET o :: (result_test o ++ [.TESTOP (.inn .I32) .EQZ])) =
+    some (locals.set! o.toNat (some (int64 a)), number (.I32 (boolToU32 (decide (Small a.toBitVec.toInt)))) :: stack) := by
+  rw [straight_set inside, straight_result (at_same inside), decide_eq_decide.mpr (result_passes (a := a)).symm]; rfl
 theorem straight_factors (one : At locals l (int64 a)) (two : At locals r (int64 b)) :
     straight locals stack (factors_test l r ++ rest) = straight locals (number (.I32 (factors_guard a b)) :: stack) rest := by
   rw [factors_test, List.append_assoc, straight_signed one, List.append_assoc, straight_signed two]; rfl
@@ -401,6 +406,11 @@ def wordRow : String → Option Row
   | "i64.shl" => some .shift_left | "i64.shr_s" => some .shift_right | _ => none
 
 theorem in_word {n : Int} (h : Language.Forms.inWord n = true) : Small n := by simpa [Language.Forms.inWord, Small] using h
+theorem Heap.small_iff (ready : heap.ready s) (holds : heap.holds s word n) : decide (Small word.toBitVec.toInt) = Language.Forms.inWord n := by
+  rw [Bool.eq_iff_iff, decide_eq_true_iff]
+  refine ⟨fun small => ?_, fun small => by rw [heap.small_word ready holds (in_word small)]; exact in_word small⟩
+  have is := (heap.small ready small).mp holds
+  rw [is] at small; simpa [Language.Forms.inWord, Small] using small
 theorem wrapped {n : Int} (small : Small n) : n.bmod (2 ^ 64) = n := by unfold Small at small; simp only [Int.bmod]; omega
 theorem shifted_word (x : BitVec 64) (k : Nat) : (x <<< k).toInt = (x.toInt * 2 ^ k).bmod (2 ^ 64) := by
   rw [BitVec.toInt_shiftLeft, Nat.shiftLeft_eq, Int.natCast_mul, Int.natCast_pow, BitVec.toInt_eq_toNat_bmod, Int.bmod_mul_bmod]; rfl

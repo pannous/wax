@@ -188,7 +188,16 @@ theorem computed_is (h : computed operation values = some value) (program : Prog
       · exact absurd is (by show Language.Forms.Outcome.stuck _ ≠ _; nofun)
       · rw [means, is]
     simp [Program.operate, fits, means, is]
-/-- A form of numbers alone gives its number. -/
+/-- What stands for a constant is what its global may hold, and the other way round. -/
+theorem Stands.fills (h : Stands heap s (kept_type value) value vs) : ∃ v, vs = [v] ∧ Fills heap.holds heap.text s v value := by
+  cases value
+  case text => cases h with | text is => exact ⟨_, rfl, is⟩
+  all_goals obtain ⟨word, rfl, holds⟩ := h.is_word; exact ⟨_, rfl, word, rfl, holds⟩
+theorem Stands.filled (h : Fills heap.holds heap.text s v value) : Stands heap s (kept_type value) value [v] := by
+  cases value
+  case text => exact .text h
+  all_goals obtain ⟨word, rfl, holds⟩ := h; exact .of_word holds
+/-- A form of numbers alone gives its number, a text itself. -/
 theorem numbered_is (carries : Carries program functions m heap signatures) : ∀ fuel {known form value}, numbered signatures fuel known form = some value → ∀ state : State, (∀ key value, known.lookup key = some value → state.read key = some value) → Language.Forms.Ends program state form state (.value value) := by
   intro fuel
   induction fuel with
@@ -196,6 +205,7 @@ theorem numbered_is (carries : Carries program functions m heap signatures) : �
     intro known form value h state own
     cases form <;> simp only [numbered, Option.some.injEq, reduceCtorEq] at h
     · subst h; exact .number
+    · subst h; exact .text
     · exact .name (own _ _ h)
   | succ fuel ih =>
     intro known form value h state own
@@ -211,6 +221,7 @@ theorem numbered_is (carries : Carries program functions m heap signatures) : �
     unfold numbered at h
     split at h
     · cases h; exact .number
+    · cases h; exact .text
     · exact .name (own _ _ h)
     · next same =>
       cases same
@@ -702,7 +713,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     obtain ⟨rfl, same⟩ := give1.ends.same (literal state)
     cases same
     exact .inl ⟨state1, s1, locals1, _, _, .cons (Language.Forms.Ends.call (values := []) .nil known rfl (literal _) (by simp [Language.Forms.called])) .nil, stands.all, later1, good1, by simpa using h⟩
-  | kept known number_is inner ih =>
+  | kept known number_is _ inner ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     obtain ⟨c, member, is_value, at_held, at_filled⟩ := carries.serves.kept _ known
     obtain ⟨apart, one, two, yes, is_held, is_filled, is_yes, stands⟩ := heap.kept ready c member
@@ -715,27 +726,25 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     · refine (ih (stack := []) low ready good body).then id fun {_ s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
       cases stand1 with | cons value none =>
       cases none
-      obtain ⟨word, rfl, holds⟩ := value.is_word
       obtain ⟨rfl, same⟩ := give1.ends.same means
       cases same
+      obtain ⟨v, rfl, holds⟩ := value.fills
       obtain ⟨_, one, two, _, is_held, is_filled, _⟩ := heap.kept later1.1 c member
-      have own : Own heap.frozen heap.holder heap.types heap.constants heap.shared heap.holds s1 (s1.keeping c one two word) := .keep member (is_value ▸ holds) is_held is_filled
-      have later : heap.Later s1 (s1.keeping c one two word) := Own.later later1.1 own (fun _ _ there _ => there) ⟨[], (List.append_nil _).symm⟩
-      have quiet : heap.Quiet s1 (s1.keeping c one two word) := ⟨later, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl, fun entry shares address there => by
+      have own : Own heap.frozen heap.holder heap.types heap.constants heap.shared heap.holds heap.text s1 (s1.keeping c one two v) := .keep member (is_value ▸ holds) is_held is_filled
+      have later : heap.Later s1 (s1.keeping c one two v) := Own.later later1.1 own (fun _ _ there _ => there) ⟨[], (List.append_nil _).symm⟩
+      have quiet : heap.Quiet s1 (s1.keeping c one two v) := ⟨later, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl, fun entry shares address there => by
         have ⟨a, b⟩ := heap.constants_apart entry shares address there c member
         simp [Memory.keeping, Array.set!_eq_setIfInBounds, Ne.symm a, Ne.symm b]⟩
       have h := global_put (stack := []) at_held is_held h
       have h := straight_ends (code := [.CONST (.I32 1)]) (stack := []) (stack' := [number (.I32 1)]) (locals := locals1) rfl h
       have h := global_put (stack := []) (kept := two) at_filled (by simp [Array.set!_eq_setIfInBounds, apart, is_filled]) h
-      have h := global_ends (stack := []) (kept := { one with VALUE := int64 word }) at_held (by
+      have h := global_ends (stack := []) (kept := { one with VALUE := v }) at_held (by
         have inside := (Array.getElem?_eq_some_iff.mp is_held).1
         simp [Array.set!_eq_setIfInBounds, Ne.symm apart, inside]) h
-      exact .inl ⟨_, s1.keeping c one two word, locals1, _, [_], give1, (value.later later).all, later1.trans later, (good1.quiet quiet).fewer inner.grows, h⟩
+      exact .inl ⟨_, s1.keeping c one two v, locals1, _, [_], give1, (value.later later).all, later1.trans later, (good1.quiet quiet).fewer inner.grows, h⟩
     · next there =>
-      obtain ⟨word, is, holds⟩ := stands there
       have body := global_ends (stack := []) at_held is_held body
-      rw [is] at body
-      exact .inl ⟨state, s, locals, _, [_], .cons means .nil, (Stands.of_word (is_value ▸ holds)).all, .same ready, good, body⟩
+      exact .inl ⟨state, s, locals, _, [_], .cons means .nil, (Stands.filled (is_value ▸ stands there)).all, .same ready, good, body⟩
   | @shared key _ _ _ _ known =>
     intro pins d state s locals stack rest final outcome low ready good h
     obtain ⟨shared, there, type_is, at_held, _⟩ := carries.serves.shared _ _ known
@@ -1072,6 +1081,13 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     intro pins d state s locals stack rest final outcome low ready good h
     refine (ih low ready good h).returning fun _ stand1 _ _ _ => ?_
     cases stand1 with | cons value _ => cases value
+  | dropped _ ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    rw [List.append_assoc] at h
+    refine (ih low ready good h).then (fun stop => stop) fun give1 stand1 later1 good1 h => ?_
+    cases stand1 with | cons value none =>
+    cases none
+    exact .inl ⟨_, _, _, _, [], give1, .cons .nothing .nil, later1, good1, drops value h⟩
   | dead _ ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
@@ -1128,6 +1144,21 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     obtain ⟨value, means, said⟩ := worded_said known fits
     obtain ⟨w, right, runs⟩ := worded_runs known said later1.1 is_a is_b
     exact .inl ⟨_, _, _, _, [_], .cons (.prim give1 (same.trans means) (by simp)) .nil, (Stands.of_word right).all, later1, good1, straight_ends (code := [_]) (runs _ _ _) h⟩
+  | small _ unused inside ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    rw [List.append_assoc] at h
+    refine (ih low ready good h).then .prim fun {_ s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
+    cases stand1 with | cons one none =>
+    cases none
+    rcases operate_cases carries.machine _ _ _ with much | ⟨fits, same⟩
+    · exact .unsaid give1 much
+    have there := good1.size_is.symm ▸ inside
+    rcases one.whole with ⟨n, word, rfl, rfl, holds⟩ | ⟨n, rfl⟩
+    · exact .inl ⟨_, _, _, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, StandAll.cons .truth .nil, later1, good1.scratch unused,
+        straight_ends (code := .LOCAL_SET _ :: (result_test _ ++ [.TESTOP (.inn .I32) .EQZ])) ((straight_small there).trans (by rw [heap.small_iff later1.1 holds]; rfl)) h⟩
+    · cases one with | bare is large =>
+      exact .inl ⟨_, _, _, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, StandAll.cons .truth .nil, later1, good1.scratch unused,
+        straight_ends (code := .LOCAL_SET _ :: (result_test _ ++ [.TESTOP (.inn .I32) .EQZ])) ((straight_small there).trans (by rw [decide_eq_false (is ▸ large)]; rfl)) h⟩
   | reread _ ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h

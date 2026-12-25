@@ -61,9 +61,9 @@ theorem reads_round_is (h : reads_round body out forever isOpen = some type) :
   obtain ⟨rfl, rfl, shut⟩ := is
   exact ⟨rfl, shut, rfl, _, _, by rw [← after_code_is left]; assumption⟩
 
-/-- Code that never goes on ends in an `unreachable`. -/
+/-- Code that never goes on ends in an `unreachable`, a tail call written `return` in one too. -/
 def past_end : Read → Read
-  | ([.never], after, .UNREACHABLE :: rest) => ([.never], after, rest)
+  | ([.never], after, .UNREACHABLE :: rest) | ([.never], after, .RETURN :: rest) => ([.never], after, rest)
   | read => read
 
 /-- What the choices of a match's arms leave; a match of one arm has none. -/
@@ -109,6 +109,25 @@ theorem Module.sized_fits {m : Module} (type : Ty) : type.fits (m.sized key type
   · trivial
 /-- Read as ints of any size. -/
 def plain (read : Read) : Read := (read.1.map Ty.plain, read.2)
+
+/-- The type of a choice's arm, whose value is dropped where the choice gives none. -/
+def chosen (read : Bool → Option Read) (last : Bool) : Option Ty := match read last with
+  | some ([type], _, []) => some type
+  | some _ => match read false with
+    | some ([type], _, rest) => match after_code (dropped type) rest with
+      | some [] => some .nothing
+      | _ => none
+    | _ => none
+  | none => none
+theorem chosen_is {read : Bool → Option Read} (h : chosen read last = some type) : (∃ after, read last = some ([type], after, [])) ∨ (type = .nothing ∧ ∃ one after, read false = some ([one], after, dropped one)) := by
+  unfold chosen at h
+  split at h
+  · next is => cases h; exact .inl ⟨_, is⟩
+  · split at h <;> try cases h
+    next is =>
+    split at h <;> cases h
+    next same => exact .inr ⟨rfl, _, _, by rw [is, after_code_is same, List.append_nil]⟩
+  · cases h
 
 /-- One form read with its code, the forms in it by `self`, by `own` where the size of an int counts; none where the code is another. -/
 def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List Label → Slots → List Form → List instr → Option Read)
@@ -206,8 +225,8 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List L
       | _ => none
     | [.choose condition yes no], code => match self false labels slots [condition] code with
       | some ([.truth], between, .IF (._RESULT result) one other :: rest) =>
-        match self last (.arm :: labels) between [yes] one, self last (.arm :: labels) between [no] other with
-        | some ([yes_type], _, []), some ([no_type], _, []) =>
+        match chosen (fun last => self last (.arm :: labels) between [yes] one) last, chosen (fun last => self last (.arm :: labels) between [no] other) last with
+        | some yes_type, some no_type =>
           let type := yes_type.joined no_type
           if type.or_never yes_type ∧ type.or_never no_type ∧ (type = .never ∨ result.toList.length = type.size) then some ([type], between, rest) else none
         | _, _ => none
@@ -276,6 +295,9 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List L
           (after_code (letter_code made t i) (a :: .LOCAL_SET i :: .LOCAL_SET t :: rest)).map fun rest => ([.small 8], after, rest)
         else none
       | _, _ => none
+    | [.prim "int.small" [form]], code => match self false labels slots [form] code with
+      | some ([type], after, .LOCAL_SET o :: rest) => if type.plain = .int ∧ after.unused o ∧ o.toNat < size then (after_code (result_test o ++ [.TESTOP (.inn .I32) .EQZ]) rest).map fun rest => ([.truth], after, rest) else none
+      | _ => none
     | [.prim "int.reinterpret_i64" [form]], code => match self false labels slots [form] code with
       | some ([type], after, .NOP :: rest) => if type.plain = .int then some ([.int], after, rest) else none
       | _ => none
@@ -348,30 +370,31 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List L
 def numbers : Option Language.Forms.Value → Language.Forms.Value → Bool
   | some (.int a), .int b => a = b
   | some (.bare a), .bare b => a = b
+  | some (.text a), .text b => a = b
   | _, _ => false
 theorem numbers_is (h : numbers one other = true) : one = some other := by
   unfold numbers at h
   split at h <;> simp_all
 /-- The constant this code computes once and keeps, its number that of these forms. -/
-def keeping (m : Module) (fuel : Nat) (forms : List Form) (code : List instr) : Option (Keep × Form × List instr × List instr) := match forms, code with
-  | [form], .GLOBAL_GET filled :: .IF (._RESULT (some (.numtype (.inn .I64)))) [.GLOBAL_GET held] inside :: rest => match m.kept.find? (·.filled = filled) with
-    | some keep => if keep.held = held ∧ keep.filled = filled ∧ numbers (numbered m fuel [] form) keep.value then some (keep, form, inside, rest) else none
+def keeping (m : Module) (fuel : Nat) (forms : List Form) (code : List instr) : Option (Keep × Form × Option valtype × List instr × List instr) := match forms, code with
+  | [form], .GLOBAL_GET filled :: .IF (._RESULT result) [.GLOBAL_GET held] inside :: rest => match m.kept.find? (·.filled = filled) with
+    | some keep => if keep.held = held ∧ keep.filled = filled ∧ result.toList.length = 1 ∧ numbers (numbered m fuel [] form) keep.value then some (keep, form, result, inside, rest) else none
     | none => none
   | _, _ => none
-theorem keeping_is (h : keeping m fuel forms code = some (keep, form, inside, rest)) : forms = [form] ∧ keep ∈ m.kept ∧ numbered m fuel [] form = some keep.value ∧
-    code = [.GLOBAL_GET keep.filled, .IF (._RESULT (some (.numtype (.inn .I64)))) [.GLOBAL_GET keep.held] inside] ++ rest := by
+theorem keeping_is {result : Option valtype} (h : keeping m fuel forms code = some (keep, form, result, inside, rest)) : forms = [form] ∧ keep ∈ m.kept ∧ result.toList.length = 1 ∧ numbered m fuel [] form = some keep.value ∧
+    code = [.GLOBAL_GET keep.filled, .IF (._RESULT result) [.GLOBAL_GET keep.held] inside] ++ rest := by
   unfold keeping at h
   split at h <;> try cases h
   split at h <;> try cases h
   next found =>
   split at h <;> cases h
-  next is => obtain ⟨rfl, rfl, number⟩ := is; exact ⟨rfl, List.mem_of_find?_eq_some found, numbers_is number, rfl⟩
+  next is => obtain ⟨rfl, rfl, one, number⟩ := is; exact ⟨rfl, List.mem_of_find?_eq_some found, one, numbers_is number, rfl⟩
 
 def reads (m : Module) (size : Nat) (gives : Ty) : Nat → Bool → List Label → Slots → List Form → List instr → Option Read
   | 0, _, _, _, _, _ => none
   | fuel + 1, last, labels, slots, forms, code => match keeping m fuel forms code with
-    | some (keep, form, inside, rest) => match (reads m size gives fuel false (.arm :: labels) slots [form] inside).map plain with
-      | some ([.int], _, [.GLOBAL_SET held, .CONST (.I32 1), .GLOBAL_SET filled, .GLOBAL_GET again]) => if held = keep.held ∧ filled = keep.filled ∧ again = keep.held then some ([.int], slots, rest) else none
+    | some (keep, form, _, inside, rest) => match (reads m size gives fuel false (.arm :: labels) slots [form] inside).map plain with
+      | some ([type], _, [.GLOBAL_SET held, .CONST (.I32 1), .GLOBAL_SET filled, .GLOBAL_GET again]) => if type = kept_type keep.value ∧ held = keep.held ∧ filled = keep.filled ∧ again = keep.held then some ([type], slots, rest) else none
       | _ => none
     | none => (reads_one m size gives (reads m size gives fuel) (fun last labels slots forms code => (reads m size gives fuel last labels slots forms code).map plain) last labels slots forms code).map past_end
 
@@ -582,9 +605,12 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       split at h <;> cases h
       next is =>
       obtain ⟨first, rfl, first_is⟩ := ih inner
-      obtain ⟨one, same, one_is⟩ := ih yes
-      obtain ⟨other, same', other_is⟩ := ih no
-      rw [List.append_nil] at same same'; subst same same'
+      have arm {last labels slots form code type} (h : chosen (fun last => self last labels slots [form] code) last = some type) : ∃ after, Compiled m size gives last labels slots [form] [type] code after := by
+        rcases chosen_is h with ⟨_, read⟩ | ⟨rfl, _, _, read⟩
+        · obtain ⟨_, same, is⟩ := ih read; rw [List.append_nil] at same; subst same; exact ⟨_, is⟩
+        · obtain ⟨_, same, is⟩ := ih read; subst same; exact ⟨_, .dropped is⟩
+      obtain ⟨_, one_is⟩ := arm yes
+      obtain ⟨_, other_is⟩ := arm no
       exact ⟨first ++ [_], by simp, .choose first_is one_is other_is is.1 is.2.1 is.2.2⟩
     · split at h <;> try cases h
       next inner =>
@@ -689,6 +715,17 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       obtain ⟨first, rfl, first_is⟩ := ih inner
       rw [after_code_is tail]
       exact ⟨first ++ letter_code _ _ _, by simp, .letter (by have fitted := Compiled.fitted Ty.plain Ty.fits_plain first_is; rw [List.map_cons, List.map_cons, plain] at fitted; exact fitted) known t_unused i_unused sizes apart⟩
+    · split at h <;> try cases h
+      next inner =>
+      split at h <;> try cases h
+      next is =>
+      obtain ⟨plain, unused, inside⟩ := is
+      rw [Option.map_eq_some_iff] at h
+      obtain ⟨rest, tail, same⟩ := h
+      cases same
+      obtain ⟨first, rfl, first_is⟩ := ih inner
+      rw [after_code_is tail]
+      exact ⟨first ++ .LOCAL_SET _ :: (result_test _ ++ [_]), by simp, .small (by have fitted := Compiled.fitted Ty.plain Ty.fits_plain first_is; rw [List.map_cons, plain] at fitted; exact fitted) unused inside⟩
     · split at h <;> try cases h
       next inner =>
       split at h <;> cases h
@@ -829,14 +866,14 @@ theorem reads_compiled : ∀ fuel, Reads m size gives (reads m size gives fuel) 
     unfold reads at h
     split at h
     · next keeps =>
-      obtain ⟨rfl, member, number, rfl⟩ := keeping_is keeps
+      obtain ⟨rfl, member, one, number, rfl⟩ := keeping_is keeps
       split at h <;> try cases h
       next read =>
       split at h <;> cases h
       next is =>
-      obtain ⟨rfl, rfl, rfl⟩ := is
+      obtain ⟨rfl, rfl, rfl, rfl⟩ := is
       obtain ⟨used, rfl, compiled⟩ := ih.plain read
-      exact ⟨_, rfl, .kept member number compiled⟩
+      exact ⟨_, rfl, .kept member number one compiled⟩
     simp only [Option.map_eq_some_iff] at h
     obtain ⟨read, one, is⟩ := h
     unfold past_end at is
@@ -844,6 +881,9 @@ theorem reads_compiled : ∀ fuel, Reads m size gives (reads m size gives fuel) 
     · cases is
       obtain ⟨used, rfl, compiled⟩ := reads_one_compiled ih ih.plain one
       exact ⟨used ++ [.UNREACHABLE], by simp, .dead compiled⟩
+    · cases is
+      obtain ⟨used, rfl, compiled⟩ := reads_one_compiled ih ih.plain one
+      exact ⟨used ++ [.RETURN], by simp, .dead compiled⟩
     · subst is; exact reads_one_compiled ih ih.plain one
 
 /-! ### A module's functions at once -/

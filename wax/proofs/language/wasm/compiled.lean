@@ -88,9 +88,10 @@ def computed (operation : String) (values : List Value) : Option Value :=
     | .value (.bare n) => some (.bare n)
     | _ => none
   else none
-/-- The number of a form made of numbers alone, its names' values and the functions it calls known. -/
+/-- The number of a form made of numbers alone, or its text, its names' values and the functions it calls known. -/
 def numbered (m : Module) : Nat → List (String × Value) → Form → Option Value
   | _, _, .number n => some (.int n)
+  | _, _, .text t => some (.text t)
   | _, known, .name key => known.lookup key
   | fuel + 1, known, .prim operation forms => match forms.mapM (numbered m fuel known) with
     | some values => computed operation values
@@ -100,6 +101,10 @@ def numbered (m : Module) : Nat → List (String × Value) → Form → Option V
     | _, _ => none
   | _, _, _ => none
 
+/-- What a constant is: a text, or a number. -/
+def kept_type : Value → Ty
+  | .text _ => .text
+  | _ => .int
 /-- A constant's code: what the module keeps, or what this gives, kept from now on. -/
 def kept_code (held filled : globalidx) (result : Option valtype) (code : List instr) : List instr :=
   [.GLOBAL_GET filled, .IF (._RESULT result) [.GLOBAL_GET held] (code ++ [.GLOBAL_SET held, .CONST (.I32 1), .GLOBAL_SET filled, .GLOBAL_GET held])]
@@ -128,7 +133,8 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | fitted (wider : Ty → Ty) : (∀ type : Ty, type.fits (wider type)) → Compiled m size gives last labels slots forms types code after → Compiled m size gives last labels slots forms (types.map wider) code after
   | constant : m.constant key = some form → Compiled m size gives false labels slots [form] [type] code slots → Compiled m size gives last labels slots [.call key []] [type] code slots
   /-- a constant kept where it was computed first -/
-  | kept : keep ∈ m.kept → numbered m fuel [] form = some keep.value → Compiled m size gives false (.arm :: labels) slots [form] [.int] code after → Compiled m size gives last labels slots [form] [.int] (kept_code keep.held keep.filled (some (.numtype (.inn .I64))) code) slots
+  | kept {result : Option valtype} : keep ∈ m.kept → numbered m fuel [] form = some keep.value → result.toList.length = 1 → Compiled m size gives false (.arm :: labels) slots [form] [kept_type keep.value] code after →
+      Compiled m size gives last labels slots [form] [kept_type keep.value] (kept_code keep.held keep.filled result code) slots
   /-- a variable every function reads and writes, and a constant that holds more than a number -/
   | shared : m.shared.lookup key = some sharing → Compiled m size gives last labels slots [.shared key] [sharing.type] [.GLOBAL_GET sharing.held] slots
   | share : m.shared.lookup key = some sharing → sharing.filled = none → sharing.type ≠ .nothing → Compiled m size gives false labels slots [value] [sharing.type] code after →
@@ -194,7 +200,10 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       Compiled m size gives last labels slots [.give value] [.never] (code ++ [.RETURN]) after
   /-- the value was handed over to another function -/
   | handed : Compiled m size gives true labels slots [value] [.never] code after → Compiled m size gives last labels slots [.give value] [.never] code after
-  | dead : Compiled m size gives last labels slots forms [.never] code after → Compiled m size gives last labels slots forms [.never] (code ++ [.UNREACHABLE]) after
+  /-- code after a form that never goes on is never reached -/
+  | dead : Compiled m size gives last labels slots forms [.never] code after → Compiled m size gives last labels slots forms [.never] (code ++ [never_run]) after
+  /-- a form whose value nothing asks for -/
+  | dropped : Compiled m size gives false labels slots [form] [type] code after → Compiled m size gives last labels slots [form] [.nothing] (code ++ dropped type) after
   | row : Compiled m size gives false labels slots forms [.int, .int] code after → rowOf operation = some row →
       after.unused l → after.unused r → after.unused o → l.toNat < size ∧ r.toNat < size ∧ o.toNat < size → l ≠ r ∧ l ≠ o ∧ r ≠ o →
       Compiled m size gives last labels slots [.prim operation forms] [row.ty] (code ++ row_code row l r o (m.slow row)) after
@@ -204,6 +213,9 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   /-- a machine word's own operation, and the whole number its word is -/
   | worded : Compiled m size gives false labels slots forms [.int, .int] code after → wordRow operation = some row →
       Compiled m size gives last labels slots [.prim operation forms] [.int] (code ++ [row.machine]) after
+  /-- whether a word is the word of a small int -/
+  | small : Compiled m size gives false labels slots [form] [.int] code after → after.unused o → o.toNat < size →
+      Compiled m size gives last labels slots [.prim "int.small" [form]] [.truth] (code ++ .LOCAL_SET o :: (result_test o ++ [.TESTOP (.inn .I32) .EQZ])) after
   | reread : Compiled m size gives false labels slots [form] [.int] code after → Compiled m size gives last labels slots [.prim "int.reinterpret_i64" [form]] [.int] (code ++ [.NOP]) after
   /-- whether two ints are one, or `apart` -/
   | equal (apart : Bool) : Compiled m size gives false labels slots forms [.int, .int] code after →
@@ -303,7 +315,7 @@ theorem Compiled.grows (h : Compiled m size gives last labels slots forms types 
     exact fun h => lookup_grows same (ih h)
   | fits _ _ _ _ _ _ _ _ ih _ => exact ih
   | share _ _ _ _ ih => exact ih
-  | only _ ih | give _ _ ih | handed _ ih | dead _ ih | hand _ _ _ ih => exact ih
+  | only _ ih | give _ _ ih | handed _ ih | dead _ ih | dropped _ ih | hand _ _ _ ih => exact ih
   | block _ _ one two => exact fun h => two (one h)
   | choose _ _ _ _ _ _ ih _ _ => exact ih
   | apply _ _ _ _ _ _ _ ih _ => exact ih
@@ -311,7 +323,7 @@ theorem Compiled.grows (h : Compiled m size gives last labels slots forms types 
   | row _ _ _ _ _ _ _ ih | bare _ _ _ ih | fitted _ _ _ ih => exact ih
   | helped _ _ ih | counted _ ih | listed _ _ _ _ ih | equal _ _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
   | raise _ _ ih | same _ _ ih | boxed _ _ _ ih | missing _ ih | opened _ _ ih | there _ _ _ ih => exact ih
-  | word _ _ ih | worded _ _ ih | reread _ ih | letters _ _ ih | letter _ _ _ _ _ _ ih => exact ih
+  | word _ _ ih | worded _ _ ih | reread _ ih | small _ _ _ ih | letters _ _ ih | letter _ _ _ _ _ _ ih => exact ih
   | call _ _ ih => exact ih
   | _ => exact id
 

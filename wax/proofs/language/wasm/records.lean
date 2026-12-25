@@ -23,7 +23,7 @@ theorem packs {fields : List fieldtype} : ∀ {values : List val} {packed}, (∀
       rw [ih (fun field member => plain field (by simp [member])) (by simpa using size) rest]; rfl
 
 /-- A step of the program's own leaves what a store holds where a new struct, a new array or a written field cannot reach it. -/
-theorem Own.later {s s' : Memory} (ready : heap.ready s) (own : Own heap.frozen heap.holder heap.types heap.constants heap.shared heap.holds s s')
+theorem Own.later {s s' : Memory} (ready : heap.ready s) (own : Own heap.frozen heap.holder heap.types heap.constants heap.shared heap.holds heap.text s s')
     (fixed : ∀ (address : structaddr) (kept : structinst), s.STRUCTS[address]? = some kept → heap.fixed kept.TYPE → s'.STRUCTS[address]? = some kept)
     (placed : ∃ more, s'.placed = s.placed ++ more) : heap.Later s s' :=
   let after := heap.own ready own

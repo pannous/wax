@@ -81,15 +81,20 @@ def Worded (holds : Memory → u64 → Int → Prop) (s : Memory) (word : u64) :
   | .bare n => word.toBitVec.toInt = n ∧ ¬ Small n
   | _ => False
 
+/-- What a global holds where a constant is kept: a text, or a word. -/
+def Fills (holds : Memory → u64 → Int → Prop) (text : Memory → val → String → Prop) (s : Memory) (v : val) : Language.Forms.Value → Prop
+  | .text t => text s v t
+  | value => ∃ word, v = int64 word ∧ Worded holds s word value
+
 /-- A constant a module computes where it is first asked for: the global that keeps it from then on, the one that says it is there, and the
     number it is. -/
 structure Constant where
   held : globaladdr
   filled : globaladdr
   value : Language.Forms.Value
-/-- A store in which a constant's word was kept. -/
-def Memory.keeping (s : Memory) (c : Constant) (one two : globalinst) (word : u64) : Memory :=
-  { s with GLOBALS := (s.GLOBALS.set! c.held { one with VALUE := int64 word }).set! c.filled { two with VALUE := number (.I32 1) } }
+/-- A store in which a constant was kept. -/
+def Memory.keeping (s : Memory) (c : Constant) (one two : globalinst) (v : val) : Memory :=
+  { s with GLOBALS := (s.GLOBALS.set! c.held { one with VALUE := v }).set! c.filled { two with VALUE := number (.I32 1) } }
 
 /-- Bytes as an array holds them. -/
 def lettered (bytes : List byte) : Array fieldval := (bytes.map fun b => .pack (.PACK .I8 (UInt64.ofNat b.toNat))).toArray
@@ -117,16 +122,16 @@ structure Shared where
 def Shared.places (shared : Shared) : List globaladdr := shared.held :: shared.filled.toList
 
 /-- A step the program's own code takes in its memory: it adds something of its own or writes in what is its own. -/
-inductive Own (frozen : List typeidx) (holder : Ty → Option typeidx) (types : typeidx → Option deftype) (constants : List Constant) (shared : List (String × Shared)) (holds : Memory → u64 → Int → Prop) (s : Memory) : Memory → Prop where
-  | thrown added : Own frozen holder types constants shared holds s { s with EXNS := s.EXNS ++ added }
-  | frozen : place ∈ frozen → types place = some new.TYPE → Own frozen holder types constants shared holds s { s with STRUCTS := s.STRUCTS ++ #[new] }
+inductive Own (frozen : List typeidx) (holder : Ty → Option typeidx) (types : typeidx → Option deftype) (constants : List Constant) (shared : List (String × Shared)) (holds : Memory → u64 → Int → Prop) (text : Memory → val → String → Prop) (s : Memory) : Memory → Prop where
+  | thrown added : Own frozen holder types constants shared holds text s { s with EXNS := s.EXNS ++ added }
+  | frozen : place ∈ frozen → types place = some new.TYPE → Own frozen holder types constants shared holds text s { s with STRUCTS := s.STRUCTS ++ #[new] }
   | object : holder type = some place → types place = some new.TYPE →
-      Own frozen holder types constants shared holds s { s with STRUCTS := s.STRUCTS ++ #[new], placed := s.placed ++ [(s.STRUCTS.size, type)] }
-  | array new : Own frozen holder types constants shared holds s { s with ARRAYS := s.ARRAYS ++ #[new], arrays := s.arrays ++ [s.ARRAYS.size] }
-  | field fields : (address, type) ∈ s.placed → s.STRUCTS[address]? = some kept → Own frozen holder types constants shared holds s { s with STRUCTS := s.STRUCTS.set! address ⟨kept.TYPE, fields⟩ }
-  | item items : array ∈ s.arrays → s.ARRAYS[array]? = some kept → Own frozen holder types constants shared holds s { s with ARRAYS := s.ARRAYS.set! array ⟨kept.TYPE, items⟩ }
-  | keep : c ∈ constants → Worded holds s word c.value → s.GLOBALS[c.held]? = some one → s.GLOBALS[c.filled]? = some two → Own frozen holder types constants shared holds s (s.keeping c one two word)
-  | global : entry ∈ shared → address ∈ entry.2.places → s.GLOBALS[address]? = some kept → Own frozen holder types constants shared holds s { s with GLOBALS := s.GLOBALS.set! address { kept with VALUE := v } }
+      Own frozen holder types constants shared holds text s { s with STRUCTS := s.STRUCTS ++ #[new], placed := s.placed ++ [(s.STRUCTS.size, type)] }
+  | array new : Own frozen holder types constants shared holds text s { s with ARRAYS := s.ARRAYS ++ #[new], arrays := s.arrays ++ [s.ARRAYS.size] }
+  | field fields : (address, type) ∈ s.placed → s.STRUCTS[address]? = some kept → Own frozen holder types constants shared holds text s { s with STRUCTS := s.STRUCTS.set! address ⟨kept.TYPE, fields⟩ }
+  | item items : array ∈ s.arrays → s.ARRAYS[array]? = some kept → Own frozen holder types constants shared holds text s { s with ARRAYS := s.ARRAYS.set! array ⟨kept.TYPE, items⟩ }
+  | keep : c ∈ constants → Fills holds text s v c.value → s.GLOBALS[c.held]? = some one → s.GLOBALS[c.filled]? = some two → Own frozen holder types constants shared holds text s (s.keeping c one two v)
+  | global : entry ∈ shared → address ∈ entry.2.places → s.GLOBALS[address]? = some kept → Own frozen holder types constants shared holds text s { s with GLOBALS := s.GLOBALS.set! address { kept with VALUE := v } }
 
 /-- What the words and the texts of the running program stand for. A small int is its own word; what a big one's word stands for, and
     which stores are in order, the slow words' own proof says. -/
@@ -164,7 +169,7 @@ structure Heap (functions : Array funcinst) where
   arrays_there : ready s → ∀ array ∈ s.arrays, ∃ kept, s.ARRAYS[array]? = some kept
   /-- A constant said to be there is. -/
   kept : ready s → ∀ c ∈ constants, c.held ≠ c.filled ∧ ∃ one two yes, s.GLOBALS[c.held]? = some one ∧ s.GLOBALS[c.filled]? = some two ∧ two.VALUE = number (.I32 yes) ∧
-    (yes ≠ 0 → ∃ word, one.VALUE = int64 word ∧ Worded holds s word c.value)
+    (yes ≠ 0 → Fills holds text s one.VALUE c.value)
   /-- What is shared stands in globals of its own. -/
   shared_there : ready s → ∀ entry ∈ shared, ∀ address ∈ entry.2.places, ∃ kept, s.GLOBALS[address]? = some kept
   shared_apart : ∀ entry ∈ shared, ∀ other ∈ shared, entry.1 ≠ other.1 → ∀ address ∈ entry.2.places, address ∉ other.2.places
@@ -179,7 +184,7 @@ structure Heap (functions : Array funcinst) where
     s.STRUCTS[address]? = some ⟨type, #[.val (.ref (.REF_ARRAY_ADDR array)), .val (number (.I32 start)), .val (number (.I32 size)), more]⟩ ∧ size.toNat = t.toUTF8.size ∧ start.toNat + size.toNat ≤ 2 ^ 32 ∧
     s.ARRAYS[array]? = some held ∧ ∀ (i : Nat) (b : byte), t.toUTF8.toList[i]? = some b → held.FIELDS[start.toNat + i]? = some (.pack (.PACK .I8 (UInt64.ofNat b.toNat)))
   /-- What the program does with its own disturbs nothing else. -/
-  own : ready s → Own (frozenOf cases closing closures boxes) (holder classes lists) types constants shared holds s s' → ready s' ∧ (∀ word n, holds s word n → holds s' word n) ∧ ∀ v t, text s v t → text s' v t
+  own : ready s → Own (frozenOf cases closing closures boxes) (holder classes lists) types constants shared holds text s s' → ready s' ∧ (∀ word n, holds s word n → holds s' word n) ∧ ∀ v t, text s v t → text s' v t
 
 variable {functions : Array funcinst} (heap : Heap functions)
 
