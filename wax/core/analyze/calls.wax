@@ -758,7 +758,7 @@ chosen_definition(n: Node, called: Node, scopes: list, given: list, expected: Te
 	candidates = candidates_of(called, scopes, s)
 	types = passed_types(given)
 	# a definition wanting a refinement of an argument's type is dropped where another takes it untested (counted_for)
-	counted = unhidden(counted_for(candidates, types, s), scopes, s)
+	counted = unhidden(counted_for(candidates, types, s), scopes, expected, s)
 	# an argument built by a case is of that case's shape where a definition wants the shape: nothing tests it
 	built = (1 to #given).list().map(at => counted.map(definition => parameter_type_at(definition, at)).find(wanted => built_as(given#at, wanted)) ?? types#at)
 	dispatcher = dispatching(called, counted, given, built, s, f)
@@ -924,16 +924,18 @@ written_types(definition: Signature) as list<text> := definition.parameters.map(
 replaced(definition: Signature, definitions: list<Signature>) as bool := has_fact(definition.definer, DERIVED) and definitions.any(own => own.name == definition.name and not has_fact(own.definer, DERIVED) and written_types(own) == written_types(definition))
 # a definition that one of an inner scope takes alike is hidden by it (wiki/use.md "which word a name means"): a
 # program's class fraction makes its own fractions, never the library's
-/* A definition of a nearer scope hides one that takes the same written types, unless only the nearer one is derived.
-   Each definition's depth, derivation and written types are found once; those of the outermost scope hide none. */
-unhidden(definitions: list<Signature>, scopes: list, s: TypingState) as list<Signature> := {
+/* Of definitions taking the same written types, one whose result converts to the type expected hides those whose does
+   not (wiki/polymorphism.md), one writing no result fitting any; else, unless only the hiding one is derived, a nearer
+   scope's hides those farther out, and in one scope the one giving that very type the others */
+unhidden(definitions: list<Signature>, scopes: list, expected: Term?, s: TypingState) as list<Signature> := {
 	depths = definitions.map(definition => depth(definition, scopes))
 	outermost = depths.fold(0, (most, each) => max(most, each))
-	hiding = (1 to #definitions).filter(by => depths#by < outermost)
+	fits = definitions.map(definition => wants_value(expected) and (definition.result == ø or conversion(definition.result, expected, s) != ø))
+	hiding = (1 to #definitions).filter(by => depths#by < outermost or fits#by)
 	if hiding is empty { return definitions }
 	derivations = definitions.map(definition => derived(definition, s))
 	written = definitions.map(written_types)
-	(1 to #definitions).filter(at => not hiding.any(by => depths#by < depths#at and derivations#by <= derivations#at and written#by == written#at)).map(at => definitions#at)
+	(1 to #definitions).filter(at => not hiding.any(by => written#by == written#at and (if fits#by != fits#at then fits#by else derivations#by <= derivations#at and (depths#by < depths#at or depths#by == depths#at and (definitions#by).result == expected and (definitions#at).result != expected)))).map(at => definitions#at)
 }
 depth(definition: Signature, scopes: list) as int := (1 to #scopes).find(at => scopes#at.any(candidate => candidate.key == definition.key)) ?? #scopes + 1
 # of equally specific definitions, those of the innermost scope: a program's `===(a: T, b: T)` hides the library's

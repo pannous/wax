@@ -351,3 +351,8 @@ worded(value: any) as text := text(value)
 wholes_of(value: any) as list<int> := each_made(value, counted_as)
 texts_of(value: any) as list<text> := each_made(value, worded)
 check("two functions given to one overloaded word are told apart", "${wholes_of([1, 2])} ${texts_of([1, 2]).join("-")} ${texts_of(["a", "b"]).join("-")}", "[1, 2] 1-2 a-b")
+# definitions alike but for their results: an any is given to the one whose result is wanted (wiki/polymorphism.md)
+half_of(n: int) as int := n // 2
+half_of(n: int) as text := "half of ${n}"
+half_said(x: any) := { said: text = half_of(x); said }
+check("a word with several results given an any gives the one wanted", half_said(8), "half of 8")

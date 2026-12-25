@@ -6,3 +6,10 @@ use test.points_elsewhere
 class Point { x: int; y: int }
 first(xs: list<T>): T := xs#1
 check("a used module's class and the program's own of one name stay two types", "${first([made_elsewhere()]).label} ${first([Point(1, 2)]).x}", "far 1")
+# a word of the program and a used module's, alike but for their results (wiki/use.md "which word a name means")
+steps(n: int) as i64 := (n + 1) as i64
+near: int = steps(3)
+check("the program's own word is called where its result fits the wanted type", near, 4)
+marked(n: int) as text := "mark ${n}"
+far: int = marked(3)
+check("a used module's word is called where only its result fits", far, 1003)

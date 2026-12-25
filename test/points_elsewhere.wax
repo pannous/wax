@@ -1,3 +1,6 @@
 # a module with a class of a name test_records_used.wax's program declares too
 class Point { label: text }
 made_elsewhere(): Point := Point("far")
+# two words the program declares too, each with another result
+steps(n: int) as int := n + 1000
+marked(n: int) as int := n + 1000
