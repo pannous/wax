@@ -154,7 +154,7 @@ indentation(r: Reader) := {
 	braces = if r.opened.length > 0 and not r.opened.last.indented then r.opened.last else ø
 	if CLOSERS.contains(c) { return separated_line(r) }
 	written = slice_of(r, start, r.at)
-	if not indent_consistent(r, written) { return ø }
+	if braces == ø and not indent_consistent(r, written) { return ø }
 	# The first line's indentation sets the text's margin, so pasted, indented text reads as if it had none.
 	if r.margin < 0 { r.margin = written.length }
 	depth = written.length - r.margin
