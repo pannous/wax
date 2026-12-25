@@ -57,7 +57,7 @@ checker writes one record for each question it answered into `root.jsonl`:
 **4. Import it.**  
 
 ```bash
-wax verify --answers root.jsonl root.wax   # root_two: Proved, rests on wean, lean
+wax verify --answers root.jsonl root.wax   # root_two: Proved, rests on wean, lean, Classical.choice
 ```
 
 Now the law counts as proven, and other laws can build on it. Every verdict that uses it names the checkers.  

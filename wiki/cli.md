@@ -149,7 +149,8 @@ conditions left to be checked when the program runs, then one line of what the v
 rest on, the kernel's claims, and the kernel's files, which check every proof. `wax verify --strict` exits 1 on anything  
 not proved. `wax verify file.wax out.wasm` also compiles the program to out.wasm without the checks of the conditions  
 it proved. `wax verify --lean out.lean file.wax` also writes what the kernel accepted as a Lean file, for a second  
-check by Lean. `wax verify` uses the certificates its proofs need, of the types module, of the modules the program  
+check by Lean. `wax verify --answers answers.jsonl file.wax` takes laws another prover has proved, each  
+from a signed record. `wax verify` uses the certificates its proofs need, of the types module, of the modules the program  
 uses and the program's own, and writes a certificate for each proof it had to find: a law whose certificate holds, the  
 law and everything it rests on unchanged, is taken without searching. `wax verify --all` checks every law of the  
 program and of the modules it uses, not only those its proofs need. `wax verify --again` trusts no certificate: it  

@@ -44,18 +44,18 @@ Some errors are not handed back, they are *raised*: `raise "text"` (or `throw`),
 `assert x > 0 else "text"`. A raised error stops the program at once, also inside an assignment:  
 ```wasp
 print "a"
-r = 10 ÷ 0      # stops here: Error("divide by zero at 2:1")
+r = 10 ÷ 0      # stops here: divide by zero
 print "b"     # never runs
 ```
 
-It names where it happened, line and column, and points at the code. The position is the operation that failed, also  
-when it runs inside a function called elsewhere:  
+It prints its message, then the file, line and column of the statement that failed, and that line of code, as a compile  
+error does. The statement is the one that failed, also inside a function called elsewhere:  
 ```text
 f(x) := 10 ÷ x; f(0)
-» Error("divide by zero at 1:9")
-  1 | f(x) := 10 ÷ x; f(0)
-    |         ^^
+» divide by zero
+» sample.wax line 1:9: f(x) := 10 ÷ x; f(0)
 ```
+A compiled module run without its source prints the message alone.  
 
 ### `try`: back to a value  
 

@@ -130,7 +130,8 @@ theorem wrong(n: nat): Even(double(n)) := Even.zero    // refused: Even.zero pro
 the library's words and the file's laws with their proofs, as a [Lean](https://lean-lang.org) file, every term written  
 out in full and wax's whole numbers as Lean's `Nat`. `lean out.lean` checks it all again with nothing of wax; where it  
 refuses, the line it names is the declaration the two kernels disagree on. With `--questions` the file also states each  
-law wax could not prove, as a theorem whose proof is `sorry`, for Lean to prove.  
+law wax could not prove, as a theorem whose proof is `sorry`, for Lean to prove. `wax verify --answers answers.jsonl  
+file.wax` takes laws another prover has proved, each from a signed record ([[certificate]]).  
 
 # What a proof rests on  
 

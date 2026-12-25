@@ -154,6 +154,7 @@ p: int | text = [1]    // refused: a list is no int or text
 
 Unions work for variables, fields, parameters and results, and with classes: `s: Circle or Square`. `x is (int or  
 text)` tests one.  
+A field that every class of a union has with the same type is read directly: `t.at.hour` for `t: Wall or Zoned`.  
 
 A call on a union picks, for each value, the definition that takes it:  
 

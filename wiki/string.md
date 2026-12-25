@@ -62,9 +62,9 @@ custom iterators could be implemented such as:
 ```
 for paragraph in text: print it 
 for Page in text: print it
-for letter in text: print it
+for letter in text: print letter
 for syllable in word: print it
-for letter in text: print it
+for letter in text: print letter
 for icon in text: print it
 ```
 

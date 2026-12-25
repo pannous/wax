@@ -13,6 +13,14 @@ A name nothing defines stands for every value of the type its use asks for: with
 A law needs no proof: it is a hint, tested where it can be, and it never stops the program. A statement that must  
 be proved is a `theorem` ([[proof]]).  
 
+A law takes a proof too, with a name or without one. `by` gives its steps ([[proof]]), `:=` any proof:  
+
+```wax
+fibonacci(n: nat): nat := if n < 2 then 1 else fibonacci(n - 1) + fibonacci(n - 2)
+law fibonacci(n) > 0 by induction
+law grows(n: nat): fibonacci(n + 1) >= fibonacci(n) := by induction
+```
+
 A law can also have a name, with one `for` line per variable; it is the same law as the short form, and the name  
 labels its reports:  
 
