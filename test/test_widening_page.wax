@@ -37,3 +37,29 @@ shown: map<text, () -> any> = {"level": () => { global level; level }}
 level = 0
 for part in [1.5 2.5] { level = part / 4 }
 check("a number a loop widens is read by a function made before it", (shown["level"])(), 0.625)
+spot = [1, 2]
+spot = [1.5 as float, 2]
+check("a list is given again with items of another type", spot, [1.5, 2])
+global corner = [1, 2]
+moved(to: float) := { corner = [to / 2, to] }
+moved(3.0)
+check("a list a function gives other numbers holds them from the start", corner, [1.5, 3])
+global lens = 1
+zoomed(by: float) := lens * by
+lens = 1.5 as float
+check("a function reads a number the program widens", zoomed(2.0), 3)
+placed = [[1.5 as float]]
+placed.add([1, 2.5])
+check("a list of floats takes a list of exact numbers", placed, [[1.5], [1, 2.5]])
+start(row: list<float>) := { row[0] = 9.5 }
+table = [[0.1, 0.2], [0.3, 0.4]]
+start(table[0])
+check("a function writes into a row of a table of decimals", table, [[9.5, 0.2], [0.3, 0.4]])
+board = [[0.1, 0.2], [0.3, 0.4]]
+for row in board { start(row) }
+check("a function writes into each row a loop gives it", board, [[9.5, 0.2], [9.5, 0.4]])
+sheet = [[0.1, 0.2], [0.3, 0.4]]
+last = 1
+picked = sheet[last]
+start(picked)
+check("a function writes into a row a name holds", sheet, [[0.1, 0.2], [9.5, 0.4]])

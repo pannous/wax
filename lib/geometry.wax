@@ -52,7 +52,7 @@ polygon_area(polygon: list<list<float>>) as float := abs(polygon_signed_area(pol
 # the polygon's area centroid
 polygon_centroid(polygon: list<list<float>>) as list<float> := {
 	weighted = edges(polygon).map(e => vec_scale(vec_add(e[0], e[1]), vec_cross2(e[0], e[1])))
-	sum = weighted.fold([0.0, 0.0], vec_add)
+	sum = weighted.fold([0.0, 0.0] as list<float>, vec_add)
 	vec_scale(sum, 1 / (6 * polygon_signed_area(polygon)))
 }
 

@@ -612,12 +612,14 @@ as_read(n: Node, wanted: Term, s: TypingState, f: TypeFrame?) as Node := {
 		return with_type_of(refitted(with_items(n, items_of(n).map(item => converted(item, item_type(wanted)!, s, item, LIST_HOLDS, f))), n), wanted)
 	}
 	read = read_type(given, wanted, s) ?? refused(n, "this value reads as no other type")
+	# a decimal literal read as a float is the float it writes, a constant
+	if read == FLOAT_TERM and has_fact(n, DECIMAL) { return with_type_of(fact_of(n, DECIMAL)!, FLOAT_TERM) }
 	/* a read a word declared @read gives is a call of that word, by its key: a program's own text(c: codepoint) takes no
 	   read, an atom where a Node is wanted is its case by Node(t: text) (nodes.wax); the type wanted settles the call's
 	   own letters, `R` of `quotient(a: T): quotient(T, R)` where a rational is */
 	declared = read_found(given, read, s.reads)
 	if declared != ø {
-		return settled_for(call_chosen(n, refitted(symbol((declared!).word), n), [definitions_keyed((declared!).key, s)], [n], read, s, f), wanted, s)
+		return settled_for(call_chosen(n, placed_like(symbol((declared!).word), n), [definitions_keyed((declared!).key, s)], [n], read, s, f), wanted, s)
 	}
 	# an enum's case where a Node is wanted is the Symbol of its text: `n == int`, `n: Node = TypeWord.int`
 	if read == NODE_TERM { return case_as_node(n, s) }
@@ -1070,12 +1072,17 @@ types_at(definition: Signature, types: list, s: TypingState) as bool := tried(s,
    retyping hints and the places function values captured, each list counted, as they are added in place (`+=`) */
 class Trial { conforming: list<text>; functions: int; refusals: int; retypings: int; captured: int; widened: int }
 trial_taken(s: TypingState) as Trial := Trial(s.conforming.keys, #s.functions, #s.refusals, #s.retypings, #s.captured, #s.widened)
-# a test run as a trial, one that raises fails: what it added taken back where it fails
+# a test run as a trial that fails where it widens a name too, as what it typed may never run
 tried(s: TypingState, test: () -> bool) as bool := {
+	before = #s.widened
+	passed(s, () => if test() and #s.widened == before then yes else ø) != ø
+}
+# what a trial gives where its work is used, ø where it fails or raises: what it added is then taken back
+passed(s: TypingState, attempt: () -> T?) as T? := {
 	trial = trial_taken(s)
-	does = try test() and #s.widened == trial.widened catch (e: text) { no }
-	if not does { trial_undone(trial, s) }
-	does
+	given = try attempt() catch (e: text) { ø }
+	if given == ø { trial_undone(trial, s) }
+	given
 }
 trial_undone(trial: Trial, s: TypingState) := {
 	for typed in s.functions.drop(trial.functions) {
@@ -1164,6 +1171,8 @@ fits(argument: Node, wanted: Term?, s: TypingState) as bool := {
 	way = conversion(value_type(argument), wanted, s)
 	way in STATIC_CONVERSIONS or built_as(argument, wanted) or way == Conversion.Held and not held_boxed(value_type(argument)) and held_trait(wanted!, s) == ø or counted(value_type(argument), wanted) or way == Narrowed and reads_others(wanted)
 }
+# whether a list's items are read as the wanted list's, a list of decimals where a list<float> is
+items_read(given: Term?, wanted: Term?, s: TypingState) as bool := item_type(wanted) != ø and (conversion(item_type(given), item_type(wanted), s) == Conversion.Read or items_read(item_type(given), item_type(wanted), s))
 # the bare kinds of containers, whose item types a call may leave unknown: all but function
 CONTAINER_KINDS := COLLECTION_WORDS + [ENUM_TYPE]
 # the bare words of a kind, which every value of the kind fits (core/analyze/fits.wax bare_fit)
@@ -1235,7 +1244,7 @@ result_given(body: Node, frame: TypeFrame, name: Node, s: TypingState) as Term? 
 	result = frame.result ?? (if joined == ANY_TERM then finishing#1 else joined)
 	# `return ø` in a function that gives nothing back is a bare return
 	for returned in frame.returns {
-		if not (returned == result or result == ø and returned == EMPTY_TERM or converts_freely(returned, result, s) or returned != ø and result != ø and settles(returned!, result!, s)) {
+		if not (returned == result or result == ø and returned == EMPTY_TERM or conversion(returned, result, s) in STATIC_CONVERSIONS + [Conversion.Held] or returned != ø and result != ø and settles(returned!, result!, s)) {
 			refused(name, "this function gives back values of different types")
 		}
 	}

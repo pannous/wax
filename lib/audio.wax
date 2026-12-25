@@ -1,2 +1,3 @@
 # The standard module audio: another name of sound, `use audio` is `use sound` (wiki/sound.md)
+include "extra/fast_decimals.wax"
 use sound

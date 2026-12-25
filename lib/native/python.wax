@@ -116,7 +116,7 @@ python_object(value: any): int := {
 	}
 	if value is bool { return PyBool_FromLong(if value then 1 else 0) }
 	if value is int { return if LONG_LONG_MIN <= value and value <= LONG_LONG_MAX then python_checked(PyLong_FromLongLong(value)) else python_builtin_call("int", [text(value)]) }
-	if value is number { return python_checked(PyFloat_FromDouble(value)) }
+	if value is number { return python_checked(PyFloat_FromDouble(value as float)) }
 	if value is text { return python_checked(PyUnicode_FromString(value)) }
 	if value is map {
 		table = PyDict_New()

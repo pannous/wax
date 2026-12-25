@@ -1,0 +1,5 @@
+# The standard module fast (wiki/fast.md): `use fast`. Decimals are floats, `0.1` the float nearest it, as graphics and
+# sound take them: `x = 0.5` holds what `sin` gives. The graphics and sound modules include the same line, so a program
+# that uses one is fast too, while the other modules it uses, money's, stay exact.
+
+include "extra/fast_decimals.wax"

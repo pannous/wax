@@ -277,6 +277,9 @@ code_written(n: Node) as text := text_of(fact_of(n, WRITTEN)) ?? code(n)
 /* the decimal digits of a whole literal past the largest int, which no i64 holds: it is an int (core/analyze/types.wax)
    the kernel reads exactly (core/analyze/terms.wax) and a build refuses (core/emit/values.wax) */
 WHOLE_DIGITS := "whole digits"
+# on a decimal literal the word that makes it, on what it makes the literal
+DECIMAL := "decimal literal"
+DECIMAL_WORD := "decimal"
 /* on code read with an operator's call among its operands that the other reading would take apart, that operator's
    spelling: one in no order with it, `type of 7 ÷ 2`, or after a braceless call, `area circle * 2`
    (core/analyze/calls.wax readings_typed) */

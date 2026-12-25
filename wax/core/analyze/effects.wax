@@ -347,7 +347,7 @@ effects_in(n: Node, caught: bool, own: Own, x: Joining) := match n {
 		if settled != ø { return effects_in(settled!, caught, own, x) }
 		effects_in_each(arguments, caught, own, x)
 		# a value made holding a shared list stores it away
-		if is_made(n, x) { for argument in arguments.filter(argument => has_fact(argument, SHARED_AS)) { added_once(own.shared, argument) } }
+		if is_made(n, x) { for argument in arguments.filter(argument => has_fact(argument, SHARED_AS) and not is_new(copied_from(argument), own, x)) { added_once(own.shared, argument) } }
 		named = fact_of(called, DEFINED_AT)
 		# a call bound to the definition, not to one typed instance of it, calls each instance, as a name of it does
 		keys = instances_named(if named == ø then "" else callee_key(named!, x), x)
@@ -465,11 +465,11 @@ divisor_met(divisor: Node, caught: bool, own: Own) as bool := {
    any other is State */
 written_into(target: Node, caught: bool, own: Own, x: Joining, resizes: bool) := {
 	own.writes = yes
-	if breaks_sharing(target, resizes) { added_once(own.shared, target) }
+	if breaks_sharing(target, resizes, own, x) { added_once(own.shared, target) }
 	# a list written into after it was copied under a wider name, which would miss the write
-	for copy in own.copied { match copy { Call(widened, arguments) => if path_key(arguments#1) == path_key(target) { added_once(own.shared, copy) }; _ => ø } }
+	for copy in own.copied { if path_key(target) != ø and path_key(copied_from(copy)) == path_key(target) { added_once(own.shared, copy) } }
 	root = written_root(target, 0, own, x, yes) ?? return effect_added(Effect.State, caught, own)
-	if root.shared != ø and breaks_sharing(root.shared!, resizes) { added_once(own.shared, root.shared!) }
+	if root.shared != ø and breaks_sharing(root.shared!, resizes, own, x) { added_once(own.shared, root.shared!) }
 	if root.fresh { return if root.steps > 0 { effect_added(Effect.State, caught, own) } }
 	at = parameter_at(root.name, own)
 	if at > 0 {
@@ -676,7 +676,9 @@ claims_checked(s: TypingState, joining: Joining) := {
 	}
 }
 # whether a write into a shared list (fits.wax shared), given to a callee that writes into it or written through a name, may break what its own type holds of it (ITEMS_SET)
-breaks_sharing(value: Node, resizes: bool) as bool := has_fact(value, SHARED_AS) and (resizes or not has_fact(value, ITEMS_SET))
+breaks_sharing(value: Node, resizes: bool, own: Own, x: Joining) as bool := has_fact(value, SHARED_AS) and (resizes or not has_fact(value, ITEMS_SET)) and not is_new(copied_from(value), own, x)
+# whether nothing else is known to hold a value: it is made where it is written, or given by a call that gives no part of its arguments
+is_new(value: Node, own: Own, x: Joining) as bool := is_made(value, x) or (written_root(value, 0, own, x, no) ?? return value is Call).fresh
 # each subtype's condition, a type argument written into it too, refused where it acts beyond computing
 conditions_computing(conditions: list<Condition>, s: TypingState) := {
 	joining = effects_joined(s)

@@ -191,11 +191,12 @@ letters_unbounded(definition: Signature, types: list, s: TypingState, denoted: l
 	in_order = (1 to #types).filter(at => function_parts(written#at) == ø) + (1 to #types).filter(at => function_parts(written#at) != ø)
 	for at in in_order {
 		wanted = written#at
-		/* a letter an earlier argument bound, wanted of a value that wraps into it, is checked by conversion as the call
-		   fits its arguments, not bound again: `add(xs, 3)` of a list<int?> takes the 3 as an int?. Other bound letters
-		   are bound again, which settles unknown item types; nor is one the call itself gives a type */
+		/* a letter an earlier argument bound, wanted of a value that wraps into it or of a list whose items are read as its
+		   own, is checked by conversion as the call fits its arguments, not bound again: `add(xs, 3)` of a list<int?> takes
+		   the 3 as an int?. Other bound letters are bound again, which settles unknown item types; nor is one the call
+		   itself gives a type */
 		held = if is_unknown(wanted) then answer_of(s.el, variable_id(wanted!)) else ø
-		wraps = held != ø and conversion(types#at, filled(s.el, held!), s) == Wrapped or said.letters is not empty and wanted != ø and not has_letter_holes(filled(s.el, wanted!), s)
+		wraps = held != ø and (conversion(types#at, filled(s.el, held!), s) == Wrapped or items_read(types#at, filled(s.el, held!), s)) or said.letters is not empty and wanted != ø and not has_letter_holes(filled(s.el, wanted!), s)
 		if wanted != ø and not wraps and (has_letter_holes(wanted, s) or (wanted!).holds_parameter or function_parts(wanted) != ø or has_unknowns(types#at, s.el) and not takes_own_type(wanted, s.records)) and not bound_into(wanted!, types#at, s) {
 			return ø
 		}

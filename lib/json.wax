@@ -20,6 +20,7 @@ to_json(value: any): text := {
 	if value is text then double_quoted("${value}")
 	else if is_map(value) then json_object(value)
 	else if is_list(value) then json_array(value)
+	else if value is number then scalar_word(value)
 	else {
 		held = try field_values(value, held => held) else ø
 		if held == ø then scalar_word(value) else json_object(held!)

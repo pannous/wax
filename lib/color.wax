@@ -1,6 +1,7 @@
 # The standard module color (wiki/graphics.md): a Color holds one number 0xAARRGGBB and prints as its name or as CSS
 # writes it, #RRGGBB or #RRGGBBAA. The named colors, rgb, hsv, mix, with_alpha and alpha_of; draw paints them, and
 # light adds: red + blue is #ff00ff.
+include "extra/fast_decimals.wax"
 use math
 use text
 

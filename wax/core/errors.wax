@@ -6,6 +6,7 @@
 
      hello.wax line 2:1: the emitter takes no call but print of a text yet: print 3 */
 
+use kernel.forms
 use core.stage
 use core.paths
 use core.parse.lexemes
@@ -67,12 +68,13 @@ written_span(code: Node) as text? := {
 	line[(spans.map(span => span#1).min) .. spans.map(span => span#2).max]
 }
 /* where a word stands on the line, from its start to its end, a bracketed list or a word a bracket is glued to (a
-   call, an index) up to the closer the reader balances it with; none for a node whose spelling stands elsewhere: a kernel form's head at its operator, a template's word at
+   call, an index) up to the closer the reader balances it with, a field's read from its dot; none for a node whose spelling stands elsewhere: a kernel form's head at its operator, a template's word at
    the code it rewrote */
 word_span(r: Reader, word: Node, line: int) as list<int> := {
 	at = position_of(word) ?? return []
 	start = at.column - 1
 	spelling = match word {
+		Get(subject, key) => ".${text(key)}"
 		List(items, bracket, separator) => opening(bracket)
 		_ => code_written(word)
 	}

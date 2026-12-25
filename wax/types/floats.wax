@@ -122,6 +122,7 @@ small() as float := power_of_two(-900)
 shrink() as float := power_of_two(-128)
 grow() as float := power_of_two(128)
 power_step() as int := 22
+TEN: float := 10.0
 float_scaled(x: float, gap: float, shift: int) as list<float> := {
 	scale = if x >= large() then grow() else if x < small() then shrink() else 1.0
 	hi = x / scale
@@ -129,7 +130,7 @@ float_scaled(x: float, gap: float, shift: int) as list<float> := {
 	left = shift
 	while left != 0 {
 		step = if left > power_step() then power_step() else if left < 0 - power_step() then 0 - power_step() else left
-		power = 10.0 ^ (if step < 0 then 0 - step else step)
+		power = TEN ^ (if step < 0 then 0 - step else step)
 		if step > 0 {
 			product = hi * power
 			lo = product_error(hi, power, product) + lo * power

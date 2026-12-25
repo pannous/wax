@@ -143,7 +143,7 @@ first_key(run: list<Lexeme>) as int := {
 /* Keys split by looseness: `=` and `:=` come before `:`, so `x: int = 3` is (x: int) = 3 and `f(x): int := e` gives
    f(x): int the body e. Among keys alike, the first splits (typed declarations). */
 KEY_LOOSENESS = { ":": 1, "=": 2, ":=": 2 }
-key_looseness(op: Op) as int := KEY_LOOSENESS[op as text]
+key_looseness(op: Op) as int := KEY_LOOSENESS[text(op)]
 
 # The run with the loosest key, or -1 for none: a key between blanks (never the first run), or ending its run.
 splitting_run(runs: list<list<Lexeme>>) as int := {

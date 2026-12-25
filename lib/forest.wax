@@ -7,6 +7,7 @@
 # (notes/forest.md).
 # A spot is a tree's [x, z, height, species]; a sprite the GPU row of a billboard, [x, z, height, flags], its flags the
 # species, its detail times SPRITE_DETAIL, plus SPRITE_TREE for a tree; a place is meshlets' [x, z, yaw, scale].
+include "extra/fast_decimals.wax"
 use bits
 use file
 use geometry

@@ -16,14 +16,14 @@ enum JsonKind { Null = "null", Boolean = "boolean", Number = "number", String = 
 json_kind(x: any): JsonKind := {
 	if x == ø then JsonKind.Null
 	else if x is bool then Boolean
-	else if x is int or x is float then JsonKind.Number
+	else if x is number then JsonKind.Number
 	else if x is text then String
 	else if is_list(x) then Array
 	else if is_map(x) then Object
 	else JsonKind.Foreign
 }
 number_of(x: any): float := if x is int then float(x as int) else x as float
-is_whole(x: any): bool := x is int or (x is float and floor(x as float) == x as float)
+is_whole(x: any): bool := x is int or (x is number and floor(x as float) == x as float)
 # JSON's equality: numbers by value, objects whatever their keys' order
 json_equal(a: any, b: any): bool := {
 	kind = json_kind(a)
@@ -219,7 +219,7 @@ types_text(kinds: any): text := if is_list(kinds) then as_data_list(kinds).map(k
 check_typed(x: any, s: map<text, any>, tokens: list<text>, v: Validation) := {
 	if s.has("const") and not json_equal(x, s["const"]) { found(v, tokens, "expected ${show(s["const"])}") }
 	if s.has("enum") and not as_data_list(s["enum"]).any(option => json_equal(x, option)) { found(v, tokens, "${show(x)} is not one of ${show(s["enum"])}") }
-	if x is int or x is float { check_number(x, s, tokens, v) }
+	if x is number { check_number(x, s, tokens, v) }
 	if x is text { check_text("${x}", s, tokens, v) }
 	if is_list(x) { check_array(as_data_list(x), s, tokens, v) }
 	if is_map(x) { check_object(as_data_map(x), s, tokens, v) }

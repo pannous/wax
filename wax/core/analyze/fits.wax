@@ -81,7 +81,7 @@ held_as_it_is(given: Term, wanted: Term, s: TypingState) as bool := match conver
 }
 /* the type of two where one fits the other: the wider, else their union; any while a type is still unknown, and for a
    universe, which no union holds since levels do not include each other, `[Prop, Type]` a list<any> (wiki/universe.md) */
-wider(a: Term, b: Term, s: TypingState) as Term := if converts_freely(b, a, s) then a else if converts_freely(a, b, s) then b else if [a, b].any(type => has_unknowns(type, s.el) or universe_level(type) != ø) then ANY_TERM else union_type([a, b])
+wider(a: Term, b: Term, s: TypingState) as Term := if converts_freely(b, a, s) or items_read(b, a, s) then a else if converts_freely(a, b, s) or items_read(a, b, s) then b else if [a, b].any(type => has_unknowns(type, s.el) or universe_level(type) != ø) then ANY_TERM else union_type([a, b])
 # the type a shape narrows, `Node` of `Define` or of `Fn?`; ø for any other type
 shape_base(type: Term) as Term? := narrowed_type(base_of_optional(type) ?? type)
 
@@ -233,7 +233,7 @@ field_checked(given: Node, field: Node, holder: Term, record: Node, value: Node,
 	type = if reads_fields(field) then reading_type_in(field, holder, record) else wanted ?? field_type_in(field, holder, record)
 	before = earlier(type, fields_of(record).map(each => text(declared_name(each))), fields)
 	known = not reads_fields(field) or ([given] + before).all(each => is_bound(each, DefinitionKind.Parameter)) and before.map(each => text(each)) == condition_reads(subset_condition(type)!).map(each => text(each))
-	fitting = converted(if known then given else with_type_of(given, parent_type(value_type(given)!)), type, s, value, FIELD_HOLDS, f, before)
+	fitting = converted(if known then given else with_type_of(given, parent_type(value_type(given)!)), type, s, placed_like(Set(declared_name(field), value), value), FIELD_HOLDS, f, before)
 	if letter_field(field, record) then converted(fitting, ANY_TERM, s, value, FIELD_HOLDS, f) else fitting
 }
 /* What `x as T` does where nothing is written (wiki/conversion.md "Fitting" and "Repacking"): checked is the cast,
@@ -303,7 +303,7 @@ way_of(given: Term, wanted: Term, s: TypingState) as Conversion? := {
 	}
 	/* a function value of its own type where a function type is wanted, or an unknown holding function values; asking
 	   is a trial, so a value typed for a type it does not fit leaves no refusal behind */
-	if function_value_parts(given) != ø and (s.members.has(variable_id(wanted)) or tried(s, () => adapted_name(given, base_of_optional(wanted) ?? wanted, s) != ø)) {
+	if function_value_parts(given) != ø and (s.members.has(variable_id(wanted)) or passed(s, () => adapted_name(given, base_of_optional(wanted) ?? wanted, s)) != ø) {
 		return Adapted
 	}
 	# A shape's value has the type it narrows: a Record where a Node is wanted.
@@ -349,7 +349,7 @@ way_of(given: Term, wanted: Term, s: TypingState) as Conversion? := {
 	/* a list whose items go into an any or come out of one is made by its type's word, each item converted: a
 	   list<number> or a list<text> where a list<any> is (wiki/subtype.md), and a list<any> where a list<number> is,
 	   each item checked, and a list<int> where a list<positive> is, each item narrowed, level by level for lists of lists */
-	if given_item != ø and wanted_item != ø and type_word(given) == type_word(wanted) and conversion(given_item, wanted_item, s) in [Conversion.Same, Boxed, Conversion.Checked, Narrowed, Conversion.Held] {
+	if given_item != ø and wanted_item != ø and type_word(given) == type_word(wanted) and conversion(given_item, wanted_item, s) in [Conversion.Same, Boxed, Conversion.Read, Conversion.Checked, Narrowed, Conversion.Held] {
 		return Conversion.Held
 	}
 	ø
@@ -401,9 +401,10 @@ converted(n: Node, wanted: Term, s: TypingState, at: Node, place: text, f: TypeF
 	if built_as(n, wanted) { return with_type_of(n, wanted) }
 	/* two members of one family are as they are where the kernel finds their indices equal, `Even(0 + 2 + 2)` and `Even(4)`;
    a subtype's values meet its condition, which a check tests, `int where it < n` at 3 and at 1 */
-	if same_family_member(given, wanted, s) { return stored_checked(term_converted(with_type_of(shared(n, wanted, s), wanted), n), at, place) }
+	if same_family_member(given, wanted, s) { return stored_checked(term_converted(with_type_of(shared(n, wanted, s), wanted), n), at, place, s) }
+	holders_widened(n, wanted, at, s, f)
 	# A function value converts by its function, typed for the wanted function type.
-	way = conversion(given, wanted, s) ?? rule_refused(at, VALUE_TYPE, "this gives ${type_text(given)}, ${place} ${said ?? type_text(wanted)}" + (if counted(given, wanted) then ": a bool counts as 1 or 0 only in a call, write it `as int`" else changed_said(given, wanted, at, s) + widened_said(at, s) + unread_said([given, wanted], s)))
+	way = conversion(given, wanted, s) ?? rule_refused(at, VALUE_TYPE, "this gives ${type_text(given)}, ${place} ${said ?? type_text(wanted)}" + (if counted(given, wanted) then ": a bool counts as 1 or 0 only in a call, write it `as int`" else changed_said(given, wanted, at, s) + widened_said(at, s) + unread_said([given, wanted], s) + wider_said(given, wanted, at, s)))
 	# a value that settles an optional's type is held by it as any other, `x = ø; x = 3`
 	if way == Settled and settles(given, wanted, s) and wraps(wanted, given) { way = Wrapped }
 	# a choice is of a narrowing where each of its arms is: `match n { zero => 1; successor(k) => k }` a nat where 1 and k are
@@ -415,7 +416,7 @@ converted(n: Node, wanted: Term, s: TypingState, at: Node, place: text, f: TypeF
 	if way == Conversion.Checked and error_part(given) != ø and error_part(wanted) == ø {
 		return unfailed_call(n, given, wanted, s)
 	}
-	if way != Conversion.Checked { return stored_checked(repacked(n, way, wanted, s, f), at, place) }
+	if way != Conversion.Checked { return stored_checked(repacked(n, way, wanted, s, f), at, place, s) }
 	/* a value is tested for the types that pass as the wanted one and read so, as a condition's found value is
 	   (types.wax as_found), so a cast after a passing `is` never raises: a path as it is, any other value held first, so
 	   it is computed once */
@@ -490,8 +491,25 @@ shared(n: Node, wanted: Term, s: TypingState) as Node := {
 	marked = with_fact(n, SHARED_AS, Text(type_text(wanted)))
 	if parent == wanted and type_word(parent) == LIST_TYPE and holds_by_count(given) then with_fact(marked, ITEMS_SET, Empty) else marked
 }
-# a list a name holds, copied to be read as one of wider items, a list<int> where a list<any> is: a write into the copy is refused as one into a shared list is
-copy_shared(copy: Node, n: Node, wanted: Term) as Node := if path_key(n) != ø and type_word(value_type(n)!) == LIST_TYPE and type_word(wanted) == LIST_TYPE then with_fact(copy, SHARED_AS, Text(type_text(wanted))) else copy
+/* the names whose lists are read as ones of wider numbers hold the wider ones from their first value on: a copy would miss a
+   write; in a generic function they hold what each call gives */
+holders_widened(n: Node, wanted: Term, at: Node, s: TypingState, f: TypeFrame?) := if items_read(value_type(n), wanted, s) and (f == ø or (f!).letters is empty) { for holder in holders(n, wanted, s) { widened(holder.name, [holder.type], at, s) } }
+/* the names a value is reached from, each with the type it holds where the value is of the wanted one: `rows` a
+   list<list<float>> where `rows#1` is a list<float>; a function whose result is a bare letter, `#(xs: list<T>, at: int) as T`,
+   gives a part of what its T was given */
+class Holder { name: Node; type: Term }
+holders(n: Node, wanted: Term, s: TypingState) as list<Holder> := match n {
+	Symbol(name) => if is_variable(n) then [Holder(n, wanted)] else []
+	Call(called, arguments) => {
+		definition = definition_keyed(definition_key(fact_of(called, DEFINED_AT) ?? return []), s) ?? return []
+		if not is_letter(definition.result) { return [] }
+		letters = (letters_bound(definition, arguments.map(value_type), s) ?? return []).map(letter => if letter.key == type_text(definition.result!) then Binding(letter.key, wanted) else letter)
+		(1 to #arguments).filter(at => has_letters(parameter_type_at(definition, at))).flat_map(at => holders(arguments#at, letters_given(parameter_type_at(definition, at)!, letters), s))
+	}
+	_ => []
+}
+# a list copied to be read as one of wider items, a list<int> where a list<any> is: a write into the copy is refused as one into a shared list is, unless the list was made for it (effects.wax is_new)
+copy_shared(copy: Node, n: Node, wanted: Term) as Node := if type_word(value_type(n)!) == LIST_TYPE and type_word(wanted) == LIST_TYPE then with_fact(copy, SHARED_AS, Text(type_text(wanted))) else copy
 # whether each condition of a list's type reads the list only by its count
 holds_by_count(type: Term) as bool := {
 	condition = subset_condition(type) ?? return yes
@@ -502,17 +520,21 @@ reads_count(n: Node) as bool := match n {
 	Call(called, arguments) => text(called) == PLACE_WORD and #arguments == 1 and text(arguments#1) == IT_WORD or direct_parts(n).all(reads_count)
 	_ => direct_parts(n).all(reads_count)
 }
+# the list a copy marked as shared is of, any other value itself
+copied_from(value: Node) as Node := match value { Call(called, arguments) => if has_fact(value, SHARED_AS) then arguments#1 else value; _ => value }
 # a value as it is where it is stored away, refused when it is a shared list (shared)
-stored_checked(fitted: Node, at: Node, place: text) as Node := {
-	if place in STORING_PLACES and has_fact(fitted, SHARED_AS) { shared_refused(at, fitted) }
+stored_checked(fitted: Node, at: Node, place: text, s: TypingState) as Node := {
+	if place in STORING_PLACES and has_fact(fitted, SHARED_AS) and (path_key(copied_from(fitted)) != ø or holders(copied_from(fitted), value_type(fitted)!, s) is not empty) { shared_refused(at, fitted) }
 	fitted
 }
 # a shared list written into, with the copy that may change as the fix-it
 shared_refused(at: Node, value: Node) := {
 	name = written_span(value) ?? text(value)
 	read_as = text(fact_of(value, SHARED_AS)!)
-	refused(at, "${name} is shared as a ${read_as}, which may only be read, but it is changed: write `${name} as ${read_as}` for a copy that may change")
+	refused(at, "${name} is shared as a ${read_as}, which may only be read, but it is changed: write `${name} as ${read_as}` for a copy that may change, or declare it ${read_as} where it is made")
 }
+# a place given a value of a type that takes all it holds, a float where an exact decimal or an int is, declared of it holds both
+wider_said(given: Term, wanted: Term, at: Node, s: TypingState) as text := match at { Set(place, value) => if conversion(wanted, given, s) == ø then "" else ": to hold both, declare ${match place { Get(subject, key) => "`${text(key)}: ${type_text(given)}`"; Symbol(name) => "`${name}: ${type_text(given)}`"; _ => "it list<${type_text(given)}> where it is made" }}"; _ => "" }
 # an ø given as an optional, and each part giving it its ø (at_tails), so each is the optional's own
 empty_as(n: Node, wanted: Term) as Node := with_type_of(at_tails(n, part => empty_part(part, wanted)) ?? (if n is symbol then Empty else n), wanted)
 empty_part(n: Node, wanted: Term) as Node := if value_type(n) == EMPTY_TERM and not jumps(n) then empty_as(n, wanted) else n
@@ -542,6 +564,7 @@ as_wanted(n: Node, wanted: Term?, s: TypingState, f: TypeFrame?) as Node := {
 	if empty_written(n) and settled_container(wanted, n, s) { return termed(with_type_of(n, wanted), s, f) }
 	way = conversion(value_type(n), wanted, s)
 	if way == ø { return if int_in(n) == ø then n else with_type_of(n, whole_type(n, int_in(n)!, wanted)) }
+	holders_widened(n, wanted, n, s, f)
 	repacked(n, way!, wanted, s, f)
 }
 empty_written(n: Node) as bool := match n { List(items, bracket, separator) => (bracket == Bracket.Square or bracket == Curly) and items is empty; Arm(pattern, result) => empty_written(result); _ => no }

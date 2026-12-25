@@ -154,7 +154,7 @@ key_text(key: text): text := if key != "" and key.codepoints.all(c => (c >= 'a' 
 value_text(value: any): text := {
 	if value is text then double_quoted("${value}")
 	else if value is bool then (if value == yes then "true" else "false")
-	else if value is float then float_text(value)
+	else if value is number and not value is int then float_text(value as float)
 	else if is_list(value) then list_text(value)
 	else if is_map(value) then inline_text(value)
 	else "${value}"

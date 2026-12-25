@@ -5,6 +5,7 @@
 # fish's space, a bounding sphere skips the rest, and every fish tests that one posed mesh.
 # The aquarium and samples/gpu/fish.warp both call these words. The module is fish_mesh, not fish:
 # samples/gpu/fish.warp sits beside the aquarium, and `use fish` would take that sample.
+use fast
 use math
 use file
 

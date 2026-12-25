@@ -51,3 +51,7 @@ two times { turns += 1 }
 check("before a block it repeats the block", turns, 2)
 seven = "mine"
 check("a number word the program defines is the program's", seven, "mine")
+# an int beside a float is ordered as the float it reads as
+counted = 3
+measured_as = 2.5
+check("an int and a float are ordered as floats", [counted < measured_as, measured_as < counted, counted >= measured_as, counted < 3.5], [no, yes, yes, yes])

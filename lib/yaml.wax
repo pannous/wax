@@ -229,8 +229,9 @@ scalar_text(value: any): text := {
 scalar_word(value: any): text := {
 	if value == ø then "null"
 	else if value is bool then (if value == yes then "true" else "false")
-	else if value is float and not is_finite(value as float) then raise("${value} has no JSON form")
-	else "${value}"
+	else if value is int or not value is number then "${value}"
+	else if not is_finite(value as float) then raise("${value} has no JSON form")
+	else "${value as float}"
 }
 text_scalar(t: text): text := {
 	plain = t != "" and not SPECIAL_STARTS.contains(t[0:1]) and not t.ends_with(" ") and not SPECIAL_PARTS.any(part => t.contains(part))

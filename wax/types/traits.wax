@@ -21,7 +21,7 @@ compare(a: codepoint, b: codepoint) as int := ord(a) - ord(b)
 equals(a: T, b: T) as bool := prim tag_equal(a, b)
 /* the order of a type that conforms, through its own compare: `<`, and with it `>`, `<=` and `>=` (prelude.wax),
    `sorted` and `min`; a type's own `<` is the more specific choice */
-<(a: Comparable, b: Comparable) as bool := compare(a, b) < 0
+<(a: T, b: T): bool where T is Comparable := compare(a, b) < 0
 /* a type that widens others, `widen(like: Complex, n: float): Complex`, takes them on either side of its operators:
    3 + z is widen(z, 3) + z; an operator written for the two types is the more specific choice */
 +(a: Widening, b: T) := a + widen(a, b)

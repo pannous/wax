@@ -10,6 +10,7 @@
 # clear_shape, rect_shape, circle_shape: what draw_shape's kind says. pixels_for(width, height): the pixels the canvas
 # keeps here: none when they are on the GPU. channel_mix(color, under, a, place): one channel (its place 65536, 256 or 1)
 # of color over under, by alpha a from 0 to 255.
+include "extra/fast_decimals.wax"
 use math
 use color
 use image

@@ -58,7 +58,7 @@ trailing_spaces_dropped(t: text): text := {
 	while end > 0 and t[end - 1:end] == " " { end -= 1 }
 	t[0:end]
 }
-is_number(x: any): bool := x is int or x is float
+is_number(x: any): bool := x is number
 cell_text(x: any): text := if x == ø then "" else "${x}".replace("\r\n", " ").replace("\n", " ")
 # a markdown rule cell, its colons saying the alignment
 markdown_rule(width: int, align: Align): text := match align {

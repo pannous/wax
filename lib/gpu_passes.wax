@@ -5,6 +5,7 @@
 # Passes of program functions carry the fields the program declares (`ink = field(1, 320, 180)`): every list of them
 # shares these, made at their size, which its functions read at a cell, `ink(x, y)`; a list whose last function draws
 # a field too shows nothing
+include "extra/fast_decimals.wax"
 use image
 use lib.host.native.gpu
 use lib.host.native.window
