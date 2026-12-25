@@ -1,4 +1,5 @@
 # the world's feeds (wiki/world.md): live public sources, read over the network
+# reads: stream.wikimedia.org
 use test.check
 use feeds
 use wikipedia

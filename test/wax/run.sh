@@ -54,6 +54,11 @@ NATIVE_SEEN=(wax/extensions/native wax/core/emit wax/core/format.wax test/wax/te
 ENDED="— ran to its end"
 # a test's wall time, the line before ENDED: the next run starts the longest tests first, so none ends the run alone
 TOOK="— took"
+# the line of a test that reads live sources, naming their hosts, `# reads: a.org, b.org`: where one does not answer
+# within HOST_SECONDS the test is skipped, its known reds staying
+READS='^# reads: '
+HOST_SECONDS=10
+SKIPPED_FOR="skipped, no answer from"
 # what a cut program that fails for a reason of its own returns
 UNTOLD=2
 # a statement starts at the margin; an indented line, a closing bracket or a comment there is none
@@ -81,11 +86,11 @@ summed() {
 	echo "wax tests: $(marked ✓ "$@") ✓, $failed ✗, $(marked ⊘ "$@") ⊘ skipped in $# tests, $(($(date +%s) - started)) s$( [ "$failed" = 0 ] || printf '; failed: %s' "$(outputs "$@" | xargs grep -l '^✗' | sed -e "s|^$results/||" -e 's/\.txt$//' | tr '\n' ' ')")"
 }
 # the red checks of the tests run, `<test file>: <check name>` each, without the values got and expected
-# a test that did not compile and run through read none of its checks after that: each the baseline expects red stays red
+# a test that did not compile and run through, or was skipped, read none of its checks after that: each the baseline expects red stays red
 reds() {
 	for test in "$@"; do
 		grep '^✗' "$(outputs "$test")" | sed -e 's/^✗ //' -e 's/: got .*//' -e "s|^|$(test_key "$test"): |"
-		! grep -qE "^✗ $(basename "$test") (compiled and ran|ran to its end)" "$(outputs "$test")" || expected_reds "$test"
+		! grep -qE "^✗ $(basename "$test") (compiled and ran|ran to its end)|^⊘ $(basename "$test"): $SKIPPED_FOR" "$(outputs "$test")" || expected_reds "$test"
 	done | LC_ALL=C sort -u
 }
 # the baseline's lines of the tests run (known_reds in <tests>), sorted, or of every other test (known_reds out <tests>)
@@ -263,10 +268,18 @@ checks_missing() {
 # a test that fails without a ✗ of its own, by its exit status or by printing no check at all, fails as one ✗ (a script
 # that printed its ✗ lines exits 1 and is counted by them)
 [ "$1" = one_test ] && { shift; one_run "$@"; exit; }
+# the first host a test reads that does not answer, none where all do
+host_missing() {
+	for host in $(sed -n "s/$READS//p" "$1" | tr ',' ' '); do
+		curl -sI --max-time "$HOST_SECONDS" -o /dev/null "https://$host/" || { echo "$host"; return; }
+	done
+}
 [ "$1" = one_run ] && {
 	shift
 	output=$(outputs "$1")
 	began=$(date +%s)
+	missing=$(host_missing "$1")
+	[ -z "$missing" ] || { printf '%s\n' "⊘ $(basename "$1"): $SKIPPED_FOR $missing" "$TOOK 0 s" "$ENDED" >"$output"; exit; }
 	# in a process of its own, as compile.sh exits when the compiler under test does not build
 	"$guarded" --whole-seconds "$TEST_SECONDS" bash "${BASH_SOURCE[0]}" one_test "$@" >"$output" 2>&1; status=$?
 	[ $status = 0 ] || grep -q '^✗' "$output" || echo "✗ $(basename "$1") exited $status" >>"$output"

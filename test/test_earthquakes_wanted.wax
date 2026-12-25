@@ -1,4 +1,5 @@
 # what lib/earthquakes.wax promises (wiki/world.md) that wax does not compile yet: each red line is a to-do
+# reads: earthquake.usgs.gov
 use earthquakes
 use test.check
 

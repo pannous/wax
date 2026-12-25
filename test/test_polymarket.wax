@@ -1,4 +1,5 @@
 # lib/polymarket.wax (wiki/world.md): prediction markets from Polymarket's public API
+# reads: gamma-api.polymarket.com
 use polymarket
 use test.check
 

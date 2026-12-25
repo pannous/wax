@@ -1,4 +1,5 @@
 # lib/wikipedia.wax (wiki/world.md): the edits of every Wikimedia wiki as they happen
+# reads: stream.wikimedia.org
 use wikipedia
 use test.check
 

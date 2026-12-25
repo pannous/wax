@@ -1,5 +1,6 @@
 # a source module of wiki/world.md used alone: its feed's next is the word feeds and other standard modules define,
 # brought in by its argument's type (wiki/use.md)
+# reads: stream.wikimedia.org
 use test.check
 use wikipedia
 
