@@ -6,6 +6,7 @@
 use kernel.forms
 use kernel.surface
 use core.stage
+use core.type_notation
 use core.bindings
 use core.errors
 use core.language

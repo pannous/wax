@@ -421,7 +421,6 @@ wants_code(type: Term?, taking: int) as bool := {
 
 /* `it`, the parameter code names without declaring it (wiki/function.md): `square := it * it` is square(it),
    `square = {it * it}` a function of it, `filter(xs, it > 1)` filters by one */
-FUNCTION_ARROWS := ["=>"]
 names_it(n: Node) as bool := match n {
 	Symbol(name) => name == IT_WORD
 	# A function value has its own `it`.

@@ -528,9 +528,11 @@ letter_value(parameters: list<Node>, letter: text) as Node := {
 	parameter_written(equated_side(parameters#at, letter)!, IT_WORD, parameter_name(parameters#at))
 }
 condition_letters(parameter: Node, scope: Scope) as list<text> := match parameter {
-	Key(name, Colon, type) => nodes_in((subset_written(type) ?? return [])#2).filter(n => n is symbol and #text(n) == 1 and is_name_char(text(n)) and named_in(scope, text(n)) is empty).map(n => text(n))
+	Key(name, Colon, type) => nodes_in((subset_written(type) ?? return [])#2).filter(n => n is symbol and #text(n) == 1 and is_name_char(text(n)) and named_in(scope, text(n)) is empty).map(n => text(n)).filter(letter => not function_names(type).contains(letter))
 	_ => []
 }
+# the names the functions within code declare, `x` of `it.all(x => x > 0)`
+function_names(code: Node) as list<text> := nodes_in(code).flat_map(n => match n { Call(called, parts) => if FUNCTION_ARROWS.contains(text(called)) then names_used(parts#1) else []; _ => [] })
 # the side a parameter's condition `side == letter` equates the letter to; ø where it has no such condition
 equated_side(parameter: Node, letter: text) as Node? := match parameter {
 	Key(name, Colon, type) => {

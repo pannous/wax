@@ -40,6 +40,8 @@ block_named(parameter: Node) as Node? := if parameter is symbol and text(paramet
    The kernel reads a function type without the mark (analyze/terms.wax kernel_headed). The arrow heads a function
    type's parts as type_parts lists them, its parameters' types and its result's, never a term */
 FUNCTION_ARROW := "->"
+# the words that write a function value, `x => x + 1`
+FUNCTION_ARROWS := ["=>"]
 RETURNS_WORD := "returns"
 # a function type's parameters as written, named `(n: int) -> text` or not: their names its Π's binder holds, apart
 UNNAMED_PARAMETER := "_"
