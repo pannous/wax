@@ -67,14 +67,14 @@ read_notation(language: Language, file: text) as Node := {
 notation_of(language: Language, file: text) as Node := {
 	language.unparsed[file] = {}
 	source = source_of(language, file)
-	notation(source, file, line => line_told(language, file, line, source))
+	notation(source, file, (line, at) => line_told(language, file, line, at, source))
 }
 /* a line of a file before it is read: the files a `use` line names operated, so their operators read below it, `use
    math` before ‖x‖; the words of a raw or phrase parameter it and they define, read unparsed from there on */
-line_told(language: Language, file: text, line: text, source: text) as map<text, text> := {
+line_told(language: Language, file: text, line: text, at: int, source: text) as map<text, text> := {
 	words = unparsed_written(line, source)
 	if line.starts_with("${ModuleWord.Use} ") {
-		statement = notation("\n" * source.split("\n").index(line) + line, file) # the line at its own place in the file, where a refusal names it
+		statement = notation("\n" * (at - 1) + line, file) # the line at its own place in the file, where a refusal names it
 		for used in used_files(statement) {
 			code_named_by(language, statement, used)
 			if language.unparsed.has(used) { words.update(language.unparsed[used]) }

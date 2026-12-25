@@ -21,7 +21,7 @@ BLANKS := " \t"
 # A line's end, a tab between columns or a block ends a phrase, as do separators and closers.
 PHRASE_STOPS := "\n\t{"
 
-line_told(r: Reader) := r.unparsed.update(r.told(r.lines#(r.line)))
+line_told(r: Reader) := r.unparsed.update(r.told(r.lines#(r.line), r.line))
 /* The words a line of a source defines with a raw, phrase or word parameter, each with that type: for `shader(wgsl: raw, …) …`,
    the word before the first `(`, the parameters up to the next bracket. */
 unparsed_written(line: text, source: text) as map<text, text> := {

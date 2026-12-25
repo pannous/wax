@@ -104,7 +104,7 @@ written_definition(language: Language, definer: Node) as SourceCut? := {
 	if file.contains(MODULE_ENDING) { return ø }
 	statement = top_level_statements(operated_file(language, file)).find(statement => nodes_in(statement).any(n => same_declaration(definer, n))) ?? return ø
 	source = read(file)
-	r = Reader{ code: source.codepoints, n: #source.codepoints, told: line => language.unparsed.get(file) ?? {}, lines: source.split("\n") }
+	r = Reader{ code: source.codepoints, n: #source.codepoints, told: (line, at) => language.unparsed.get(file) ?? {}, lines: source.split("\n") }
 	SourceCut(statement, r, statement_end(r, statement))
 }
 /* where a statement ends, the comments after it left out: the reader reads on from its first word to the separator that

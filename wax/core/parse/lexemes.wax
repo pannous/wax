@@ -28,7 +28,7 @@ class Lexeme {
 }
 
 # A line tells the reader which words remain unparsed from there on: none, unless the reader is told otherwise.
-untold(line: text) as map<text, text> := {}
+untold(line: text, at: int) as map<text, text> := {}
 class Reader {
 	code: list<codepoint>
 	n: int
@@ -48,7 +48,7 @@ class Reader {
 	failure: Node = Empty
 	angle_closers: list<int> = []
 	unparsed: map<text, text> = {}
-	told: (text) -> map<text, text> = untold
+	told: (text, int) -> map<text, text> = untold
 	lines: list<text> = []
 }
 

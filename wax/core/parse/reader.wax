@@ -29,7 +29,7 @@ HASH_DIRECTIVES := ["use ", "include ", "import "]
    the file (core/stage.wax file_of); a text it cannot read is an Error of why and where, `Error("this bracket is never
    closed": "(a")`, which a compiler refuses (core/pipeline.wax read_notation) and data may hold; each line is told
    before it is read, and what follows a word of a raw or phrase parameter that telling names is read unparsed (raw.wax) */
-notation(source: text, file: text, told: (text) -> map<text, text> = untold) as Node := costed(Stage.Read, () => {
+notation(source: text, file: text, told: (text, int) -> map<text, text> = untold) as Node := costed(Stage.Read, () => {
 	code = source.codepoints
 	r = Reader{ code: code, n: code.length, told: told, lines: source.split("\n") }
 	read_tokens(r)

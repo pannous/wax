@@ -33,7 +33,7 @@ kept_meaning(language: Language, file: text, code: Node, program: Node, written:
 # a text's notation, read as the file's first reading was: its unread words known only from its own lines on
 noted_afresh(language: Language, file: text, source: text) as Node := {
 	language.unparsed[file] = {}
-	readable(notation(source, file, line => line_told(language, file, line, source)))
+	readable(notation(source, file, (line, at) => line_told(language, file, line, at, source)))
 }
 read_afresh(language: Language, file: text, code: Node) as Node := {
 	read_in_own(language, file, used_files(with_led_uses(language, code)), () => operated_program(language, code, aliases_kept: yes))
