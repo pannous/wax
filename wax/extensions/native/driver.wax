@@ -349,6 +349,9 @@ class LawsChecked { verdicts: list<text>; said: list<text>; refused: bool }
 # the laws checked, and the program built into `built` where one is named, a file the check removes first
 laws_checked(program: text, lean: text = "", built: text = "", certificates: text = "") as LawsChecked := {
 	global collector
+	global run_input
+	global time_cap_seconds
+	global trial_cap_seconds
 	proved = temporary_made(VERDICTS_TEMPLATE, VERDICTS_SUFFIX)
 	ran = temporary_made(VERDICTS_TEMPLATE, VERDICTS_SUFFIX)
 	module = temporary_made(MODULE_TEMPLATE, MODULE_SUFFIX)
@@ -357,7 +360,13 @@ laws_checked(program: text, lean: text = "", built: text = "", certificates: tex
 	refused = system("'${executable_path}' '${seed_part(VERIFY_PART)}' ${CommandOption.Seed} '${seed_part("")}' ${CommandOption.Module} '${module}' ${building} ${lean} ${certificates} '${program}' >'${proved}'") != 0
 	run_engine = engine_changed(collector, INTERRUPTED)
 	laws = if file_text(module) is empty then 0 else module_compiled(module)
+	run_named = run_input
+	run_cap = time_cap_seconds
+	time_cap_seconds = trial_cap_seconds
+	run_input = "the laws did not run: ${program}"
 	trapped = if laws == 0 then [] else laws_ran(laws, program, ran)
+	time_cap_seconds = run_cap
+	run_input = run_named
 	engine_back(run_engine)
 	kernel = lines_of(file_text(proved))
 	refusals = kernel.filter(line => verdict_read(line) == ø)
@@ -402,14 +411,19 @@ verdict_read(line: text) as Verdict? := {
 }
 /* the kernel's verdict of each law, and beside it the run's: a run that failed says so whatever the kernel says (a
    Proved law that fails when it runs shows its translation is wrong), one that held makes an Untested law Tested; a law
-   only the run gave a verdict, the theory having refused it, keeps its place. In the program's order, the run's, then
-   the laws only the kernel gave a verdict */
+   only the run gave a verdict, the theory having refused it, keeps its place; a Proved law whose trial ran out of time
+   or stack stays Proved and says so. In the program's order, the run's, then the laws only the kernel gave a verdict */
 verdicts_joined(kernel: list<text>, tried: list<Verdict>) as list<text> := {
 	proved = kernel.map(verdict_read).compact()
 	shown = tried.map(trial => Verdict(trial.law, verdict_beside(proved.find(verdict => verdict.law == trial.law), trial)))
 	(shown + proved.filter(verdict => not tried.any(trial => trial.law == verdict.law))).map(verdict => verdict.law + LAW_SEPARATOR + verdict.said)
 }
-verdict_beside(proved: Verdict?, tried: Verdict) as text := if proved != ø and (proved!).said.starts_with(PROVED) and tried.said.starts_with(FAILED) then tried.said + DISAGREEMENT else if proved is ø or tried.said.starts_with(FAILED) or (proved!).said.starts_with(UNTESTED) or (proved!).said == TESTED then tried.said else (proved!).said
+verdict_beside(proved: Verdict?, tried: Verdict) as text := {
+	kernel = (proved ?? return tried.said).said
+	if tried.said.starts_with(FAILED) { return if kernel.starts_with(PROVED) then tried.said + DISAGREEMENT else tried.said }
+	if kernel.starts_with(PROVED) and tried.said.contains(TRIAL_RAN) { return kernel.replace(PROVED, tried.said.replace(UNTESTED, PROVED)) }
+	if kernel.starts_with(UNTESTED) or kernel == TESTED then tried.said else kernel
+}
 # Return the lines of a text, leaving out empty lines.
 lines_of(t: text) as list<text> := t.split("\n").filter(line => not line is empty)
 # `wax format app.wax samples`: each program file written in its canonical layout in place (wiki/cli.md); other words are
@@ -559,6 +573,7 @@ script_ran(command: list<text>) := exit(system(command.join(" ")) ÷ STATUS_UNIT
 options_taken(given: list<text>) as list<text> := {
 	global memory_cap_gb
 	global time_cap_seconds
+	global trial_cap_seconds
 	global windowless
 	global heap_mb
 	global collector
@@ -570,7 +585,7 @@ options_taken(given: list<text>) as list<text> := {
 		option = canonical_option(words#2)
 		if option != words#2 { eprint("got it: ${words#2} is ${option}") }
 		if MemoryGb == option { memory_cap_gb = cap_given(words) }
-		else if Seconds == option { time_cap_seconds = cap_given(words) }
+		else if Seconds == option { time_cap_seconds = cap_given(words); trial_cap_seconds = time_cap_seconds }
 		else if HeapMb == option { heap_mb = cap_given(words) }
 		else if is_compile_option(option) { compile_options = compile_options + [option] }
 		else {

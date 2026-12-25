@@ -73,6 +73,8 @@ engine_settings() as list<int> := {
    before the program change them (driver.wax). One runaway wax took 90 GB of a 32 GB Mac, 2026-11-22 */
 memory_cap_gb: int = 12
 time_cap_seconds: int = 1800
+# the time cap of the trials `wax verify` runs, the program's top level and each law's, which `--seconds <n>` changes too
+trial_cap_seconds: int = 10
 # A run under --no-window opens no window or sound device (host_words.wax headless_checked).
 windowless: bool = no
 GB := 1073741824
@@ -444,16 +446,23 @@ laws_ran(module: int, path: text, output: text) as list<text> := {
 	}
 	trapped
 }
-/* the verdict on a law whose trial trapped: one that ran out of the run's stack says nothing of the law, any
-   other trap, the time cap's included, breaks it. The code is wasmtime's (trap.h wasmtime_trap_code_enum) */
+# what a verdict says of a trial that ended before the law answered
+TRIAL_RAN := ", its trial ran "
+/* the verdict on a law whose trial trapped: one that ran out of the run's stack or its time says nothing of the law,
+   any other trap breaks it. The code is wasmtime's (trap.h wasmtime_trap_code_enum) */
 TRAP_STACK_OVERFLOW := 0
+TRAP_INTERRUPT := 10
 TRAP_WITHOUT_CODE := 255
 trap_verdict(trap: int) as text := {
 	code_at = host_block(8)
 	set_long_at(code_at, TRAP_WITHOUT_CODE)
 	if trap != 0 { wasmtime_trap_code(trap, code_at) }
 	code = long_at(code_at)
-	if code == TRAP_STACK_OVERFLOW then UNTESTED + ", its trial ran out of stack" else FAILED
+	match code {
+		TRAP_STACK_OVERFLOW => UNTESTED + TRIAL_RAN + "out of stack"
+		TRAP_INTERRUPT => UNTESTED + TRIAL_RAN + "past ${time_cap_seconds} s"
+		_ => FAILED
+	}
 }
 /* the time cap of what runs next in the context, a law or a console line, counted from now (one tick more, the epoch tick
    that is running may be nearly over, so the cap is at least its seconds) */

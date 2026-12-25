@@ -52,7 +52,7 @@ commands() as list<Usage> := [
 # Each option comes before the command or file: `wax --seconds 5 slow.wax`.
 options() as list<Usage> := [
 	Usage("${CommandOption.MemoryGb} <n>", "The run's memory cap in GB (default ${memory_cap_gb})"),
-	Usage("${CommandOption.Seconds} <n>", "The time cap in seconds of a run and of each law a check runs (default ${time_cap_seconds})"),
+	Usage("${CommandOption.Seconds} <n>", "The time cap in seconds of a run (default ${time_cap_seconds}) and of each law wax verify tries (default ${trial_cap_seconds})"),
 	Usage("${CommandOption.HeapMb} <n>", "The GC heap in MB, one size that never grows (default ${heap_mb}): a run whose live data outgrows half of it stops"),
 	Usage(NoGc, "No garbage collector: the run stops once it has allocated the whole heap"),
 	Usage(Backtrace, "The functions running when the time cap ends the run are listed; its machine code runs slower"),
