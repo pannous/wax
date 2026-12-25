@@ -292,6 +292,86 @@ theorem runs_once {program : Program} {function : String} {values : List Value} 
   have d' := run_from program depth' depth _ _ (called_deeper (gives' ▸ ended'))
   rw [← gives, ← gives', ← d, ← d', Nat.add_comm]
 
+/-! ### Runs without their depth: what a form ends in, form by form -/
+
+/-- The form run in this state ends so, leaving that state. -/
+def Ends (program : Program) (state : State) (form : Form) (after : State) (outcome : Outcome) : Prop :=
+  outcome ≠ .deeper ∧ ∃ depth, run program depth state form = (after, outcome)
+
+/-- The forms run in turn give these values. -/
+def Give (program : Program) (state : State) (forms : List Form) (after : State) (values : List Value) : Prop :=
+  ∃ depth, runAll (run program depth) state forms = (after, .inl values)
+
+variable {program : Program} {state after last' : State} {form : Form} {outcome : Outcome}
+
+theorem ends_from {depth : Nat} (h : run program depth state form = (after, outcome)) (ended : outcome ≠ .deeper) (more : Nat) :
+    run program (depth + more) state form = (after, outcome) := by
+  rw [run_from _ _ _ _ _ (by rw [h]; exact ended), h]
+
+theorem give_from {depth : Nat} {forms : List Form} {values : List Value}
+    (h : runAll (run program depth) state forms = (after, .inl values)) (more : Nat) :
+    runAll (run program (depth + more)) state forms = (after, .inl values) := by
+  rw [runAll_deeper (run program depth) (run program (depth + more)) (fun s f d => run_from program depth more s f d) forms state
+    (by rw [h]; exact Sum.inl_ne_inr), h]
+
+theorem Give.nil : Give program state [] state [] := ⟨0, rfl⟩
+
+theorem Give.cons {forms : List Form} {value : Value} {values : List Value} (first : Ends program state form after (.value value))
+    (rest : Give program after forms last' values) : Give program state (form :: forms) last' (value :: values) := by
+  obtain ⟨ended, a, first⟩ := first; obtain ⟨b, rest⟩ := rest
+  refine ⟨a + b, ?_⟩
+  unfold runAll
+  rw [ends_from first ended b, Nat.add_comm a b]
+  simp only [give_from rest a]
+
+theorem Ends.number {value : Int} : Ends program state (.number value) state (.value (.int value)) := ⟨by simp, 1, rfl⟩
+theorem Ends.truth {value : Bool} : Ends program state (.truth value) state (.value (.truth value)) := ⟨by simp, 1, rfl⟩
+theorem Ends.text {value : String} : Ends program state (.text value) state (.value (.text value)) := ⟨by simp, 1, rfl⟩
+theorem Ends.nothing : Ends program state .nothing state (.value .nothing) := ⟨by simp, 1, rfl⟩
+
+theorem Ends.name {key : String} {value : Value} (h : state.read key = some value) : Ends program state (.name key) state (.value value) :=
+  ⟨by simp, 1, by simp only [run, h]⟩
+
+theorem Ends.block {forms : List Form} {values : List Value} (h : Give program state forms after values) :
+    Ends program state (.block forms) after (.value (last values)) := by
+  obtain ⟨d, h⟩ := h; exact ⟨by simp, d + 1, by simp only [run, h]⟩
+
+theorem Ends.prim {name : String} {forms : List Form} {values : List Value} (h : Give program state forms after values)
+    (gives : operation name values = outcome) (ended : outcome ≠ .deeper) : Ends program state (.prim name forms) after outcome := by
+  obtain ⟨d, h⟩ := h; exact ⟨ended, d + 1, by simp only [run, h, gives]⟩
+
+theorem Ends.set {key : String} {value : Value} (h : Ends program state form after (.value value)) :
+    Ends program state (.set key form) (after.write key value) (.value value) := by
+  obtain ⟨_, d, h⟩ := h; exact ⟨by simp, d + 1, by simp only [run, h]⟩
+
+theorem Ends.choose {condition yes no : Form} {truth : Bool} (h : Ends program state condition after (.value (.truth truth)))
+    (chosen : Ends program after (if truth then yes else no) last' outcome) : Ends program state (.choose condition yes no) last' outcome := by
+  obtain ⟨c, a, h⟩ := h; obtain ⟨ended, b, chosen⟩ := chosen
+  refine ⟨ended, a + b + 1, ?_⟩
+  simp only [run, ends_from h c b]
+  have := ends_from chosen ended a
+  rw [Nat.add_comm b a] at this
+  cases truth <;> exact this
+
+/-- A call of a function the program defines: its arguments in turn, then its body on them alone. -/
+theorem Ends.call {key : String} {forms : List Form} {values : List Value} {body : Function} (given : Give program state forms after values)
+    (known : program.function key = some body) (fits : body.parameters.length = values.length)
+    (h : Ends program { after with locals := body.parameters.zip values } body.body last' outcome) (ended : called outcome ≠ .deeper) :
+    Ends program state (.call key forms) { last' with locals := after.locals } (called outcome) := by
+  obtain ⟨a, given⟩ := given; obtain ⟨e, b, h⟩ := h
+  refine ⟨ended, a + b + 1, ?_⟩
+  have := ends_from h e a
+  rw [Nat.add_comm b a] at this
+  simp only [run, give_from given b, known, fits, ite_true, this]
+
+/-- What a call of a function does, from what its body does on the arguments alone. -/
+theorem runs_of_ends {key : String} {values : List Value} {body : Function} (known : program.function key = some body)
+    (fits : body.parameters.length = values.length)
+    (h : Ends program { locals := body.parameters.zip values } body.body after outcome) (ended : called outcome ≠ .deeper) :
+    Runs program key values (called outcome) := by
+  obtain ⟨_, d, h⟩ := h
+  exact ⟨ended, d, body, known, fits, by rw [h]⟩
+
 /-! The evaluator itself, on 10! by its recursion. -/
 def factorial : Program := ⟨[⟨"factorial", ["n"], .choose (.prim "int.lt" [.name "n", .number 2]) (.number 1)
   (.prim "int.mul" [.name "n", .call "factorial" [.prim "int.sub" [.name "n", .number 1]]])⟩], []⟩
