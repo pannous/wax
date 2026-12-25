@@ -13,6 +13,9 @@
 THEORY_FILES=(wax/kernel/ wax/types/)
 FILES_TYPED_WHOLE=42
 FUNCTIONS_UNTYPED=0
+# the seconds the census may take, longer than any other run's cap: one process reads and types all of wax's source, on a
+# slow cloud machine too. The CPU seconds it took are said, so a census grown slower shows before it meets the cap
+CENSUS_SECONDS=5400
 # wax's size, the nodes its reader makes of its source (scripts/wax-size.wax), may not rise above the ceiling: only a
 # real simplification lowers it
 SIZE_NODES=351582
@@ -47,7 +50,7 @@ census="$stage/wax-census.wasm"
 # the compiler's source finds its standard modules (`use foreign`) beside the census, as beside a compiler
 wax_beside_copied "$root" "$stage" || exit 1
 (cd "$root" && $wax "$compiler" scripts/wax-census.wax "$census" >"$report" 2>&1 &&
-	scripts/job-slot.sh --measure $wax "$census" $(compiler_sources) >"$report" 2>&1)
+	TIMEFORMAT=%U && time scripts/job-slot.sh --measure --seconds $CENSUS_SECONDS $wax --seconds $CENSUS_SECONDS "$census" $(compiler_sources) >"$report" 2>&1) 2>"$stage/census.seconds"
 total=$(grep '^total' "$report" | cut -f2)
 # a census that stopped before its total line says what stopped it
 [ -n "$total" ] || tail -n 20 "$report"
@@ -80,6 +83,7 @@ at_least() { [ -n "$1" ] && [ "$1" -ge "$2" ] && echo yes || echo "${1:-no total
 unknown_refusals() { grep -E '^(read|lower|bind)	' "$report" | grep -vF -f <(printf '%s:\n' "${KNOWN_REFUSALS[@]}"); }
 
 # the measures the floors are moved to by hand
+echo "the census took $(cat "$stage/census.seconds") CPU seconds, its cap $CENSUS_SECONDS s"
 echo "measured: theory files typed whole $whole, instances defined $defined, enums defined $enums_defined"
 meters=$(grep '^meters' "$report" | cut -f2)
 echo "meters: $meters"
