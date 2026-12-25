@@ -133,6 +133,20 @@ const char* wax_run_options(void) { return run_options; }
 // an address of the program's memory as a host pointer: the glue hands an address argument over translated (glue.awk
 // c_value), so the translated address is the answer (c.wax host_of)
 void* wax_host_pointer(void* translated) { return translated; }
+// wax's folder in the user's cache folder, where each system has it: macOS's Library/Caches, else XDG_CACHE_HOME, by
+// its convention .cache where unset (wabt.sh KEPT_FOLDER is the same one)
+const char* wax_cache_folder(void) {
+	static char folder[PATH_MAX];
+	const char* home = getenv("HOME");
+#ifdef __APPLE__
+	snprintf(folder, sizeof folder, "%s/Library/Caches/wax/", home);
+#else
+	const char* caches = getenv("XDG_CACHE_HOME");
+	if (caches && *caches) snprintf(folder, sizeof folder, "%s/wax/", caches);
+	else snprintf(folder, sizeof folder, "%s/.cache/wax/", home);
+#endif
+	return folder;
+}
 // wax's seed folder built into this executable, a tar archive (build.sh --standalone: WAX_SEED its path, WAX_SEED_NAME
 // its name), which linking.wax unpacks once into the cache folder; a build without one names none, its seed folder
 // beside it

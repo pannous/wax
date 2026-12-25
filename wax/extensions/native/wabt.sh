@@ -13,8 +13,11 @@ macos-universal b834f62fc308edc807ae7375852425704255f393b7a3c8ad269ed5dcda41a0a7
 linux-x86_64 85db7528e2de43405c7c8c899583b0aa6f9d4e21304f21bd428b32ee0bfab7a9
 linux-aarch64 b108856eb46b666742f1287fe64597c97ecf7db8d74b93d34b208790d58d73c9
 "
-# where one fetched or built is kept (linking.wax CACHE_FOLDER)
-KEPT_FOLDER=$HOME/Library/Caches/wax
+# where one fetched or built is kept: wax's folder in the user's cache folder, by the system (main.c wax_cache_folder)
+case $(uname -s) in
+	Darwin) KEPT_FOLDER=$HOME/Library/Caches/wax ;;
+	*) KEPT_FOLDER=${XDG_CACHE_HOME:-$HOME/.cache}/wax ;;
+esac
 WABT_BUILD_JOBS=4
 
 # the package of the system this runs on, nothing where the release has none

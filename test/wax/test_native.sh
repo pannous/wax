@@ -104,9 +104,12 @@ check "a built program leaves no build folder" "$(ls "$stage/built here" | grep 
 # into the user's cache folder; one whose checksum is not wax's is refused, and nothing of it stays
 wabt_script="$tree/wax/extensions/native/wabt.sh"
 wabt_release=$(sed -n 's/^WABT_RELEASE=//p' "$wabt_script")
+# wax's folder in the user's cache folder under that home, by the system
+cache_folder() { case $(uname -s) in Darwin) echo "$1/Library/Caches/wax" ;; *) echo "$1/.cache/wax" ;; esac; }
+unset XDG_CACHE_HOME
 built_from_home() { (cd "$stage" && HOME="$1" "$native_wax" build hello.wax >"$stage/home.log" 2>&1 && ./hello) || tail -3 "$stage/home.log"; }
 mkdir -p "$stage/home" "$stage/refused" "$stage/bundled"
-check "wax build downloads its wasm2c the first time" "$(built_from_home "$stage/home"; ls "$stage/home/Library/Caches/wax" | grep -c "^$wabt_release\$")" $'Hello\n1'
+check "wax build downloads its wasm2c the first time" "$(built_from_home "$stage/home"; ls "$(cache_folder "$stage/home")" | grep -c "^$wabt_release\$")" $'Hello\n1'
 sed -E 's/^([a-z]+-[a-z0-9_]+) [0-9a-f]{64}$/\1 0000000000000000000000000000000000000000000000000000000000000000/' "$wabt_script" >"$stage/refusing.sh"
 check "a wasm2c of another checksum is refused" "$(bash "$stage/refusing.sh" --bundle linux-x86_64 "$stage/refused" 2>&1 | grep -c refused; ls "$stage/refused" | wc -l | tr -d ' ')" $'1\n0'
 check "a release's wasm2c goes beside its native wax" "$("$wabt_script" --bundle linux-x86_64 "$stage/bundled" 2>&1; ls "$stage/bundled/$wabt_release/bin" "$stage/bundled/$wabt_release/LICENSE" | grep -c -e '^wasm2c$' -e LICENSE)" "2"
@@ -409,6 +412,9 @@ check "wax verify of a program names the axioms its laws rest on first" "$(cd "$
 native_wax_built "$stage/standalone" --standalone >/dev/null && rm -rf "$stage/standalone/wax-seed"
 check "a standalone wax runs a program and verifies a file with no seed folder beside it" "$(cd "$stage" && HOME="$stage/home" "$stage/standalone/wax" hello.wax 2>&1 && HOME="$stage/home" "$stage/standalone/wax" verify axiom_only.wax 2>&1 | grep -v '^rests on: ')" "Hello
 choice: Axiom"
+check "a standalone wax keeps its seed in the system's cache folder" "$(ls "$(cache_folder "$stage/home")" | grep -c '^seed-')" "1"
+[ "$(uname -s)" = Darwin ] || check "a standalone wax follows XDG_CACHE_HOME" "$(cd "$stage" && XDG_CACHE_HOME="$stage/caches" "$stage/standalone/wax" hello.wax 2>&1; ls "$stage/caches/wax" | grep -c '^seed-')" "Hello
+1"
 # and wasmtime's static library beside the shared one (warp's scripts/wasmtime-c-api.sh) is linked into it whole
 # the libraries an executable loads beyond the system's own
 libraries_beyond_system() {
