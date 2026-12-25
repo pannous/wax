@@ -133,8 +133,8 @@ async function warmUp() {
 }
 
 async function compileFirstProgram() {
-	const { code, file } = firstProgram;
-	if (!await takeFirstCompile(code, file || TYPED_FILE)) compileAhead(firstProgram);
+	const { code, file = TYPED_FILE } = firstProgram;
+	if (!await takeFirstCompile(code, file) && !await takeExampleCompile(code, file)) compileAhead(firstProgram);
 }
 
 function compileAhead({ code, file }) {
@@ -283,6 +283,7 @@ async function handleMessage(data) {
 	self.valueAsData = Boolean(data.asData); // driver.js: the value printed as data after the value mark (warp test)
 	hooks.yields = data.yields;
 	const started = performance.now();
+	if (!data.asData) await takeExampleCompile(data.code, data.file || TYPED_FILE); // driver.js
 	const report = await evaluate(data.code, data.acknowledged ?? {});
 	if (!live) giveBackRun();
 	post({ type: "report", id: data.id, report, milliseconds: performance.now() - started });

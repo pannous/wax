@@ -364,14 +364,16 @@ function keepCompile(code, file, made) {
 	compilesKept.set(compileKey(code, file), { files: otherFiles(file), ...made });
 	if (compilesKept.size > COMPILES_KEPT) compilesKept.delete(compilesKept.keys().next().value);
 }
-// the compile a page starts with, one file in its build's cache: the default example's, as build.sh made it, later the
-// last program's, so a page opened again answers without compiling. Its first line says of which program, as JSON; the
-// module follows
+// compiles made before, each a file of the page's build: its first line says of which program, as JSON, the module follows.
+// The one a page starts with is the default example's, as build.sh made it, later the last program's, so a page opened
+// again answers without compiling; the tour's examples have theirs in a folder, by the hash of their file and code
 const FIRST_COMPILE_URL = "first-compile";
+const COMPILED_EXAMPLES = "compiled";
 const LINE_END = 10;
-async function takeFirstCompile(code, file) {
-	const response = await fetch(ofThisBuild(FIRST_COMPILE_URL));
-	if (!response.ok || otherFiles(file).length) return false;
+async function takeCompile(url, code, file) {
+	if (isUnserved(new URL(url, self.location.href).href) || otherFiles(file).length) return false;
+	const response = await fetch(ofThisBuild(url));
+	if (!response.ok) return false;
 	const bytes = new Uint8Array(await response.arrayBuffer());
 	const head = bytes.indexOf(LINE_END);
 	const { said, ...program } = JSON.parse(utf8Decoder.decode(bytes.subarray(0, head)));
@@ -379,6 +381,9 @@ async function takeFirstCompile(code, file) {
 	keepCompile(code, file, { said, compiled: { module: bytes.slice(head + 1) } });
 	return true;
 }
+const takeFirstCompile = (code, file) => takeCompile(FIRST_COMPILE_URL, code, file);
+const takeExampleCompile = async (code, file) => compilesKept.has(compileKey(code, file)) ||
+	takeCompile(`${COMPILED_EXAMPLES}/${sha256Hex(utf8.encode(compileKey(code, file)))}`, code, file);
 async function giveFirstCompile(code, file) {
 	const { files, said, compiled } = compilesKept.get(compileKey(code, file)) ?? {};
 	if (!PAGE_BUILD || !self.caches || !compiled?.module || files.length) return;

@@ -39,10 +39,11 @@ NOT_FOR_THE_BROWSER=(--exclude='*.cwasm' --exclude='*.cwasm.key' --exclude='*.dy
 SITE_FILES=(index.html playground.css playground.js deploy.js assistant.js completion.js shortcuts.js entities.tsv guide.js
 	page-compiler.html guide.md guide-expert.md primer.md markup.js markup-transitions.js markup-forms.js canvas.js worker.js task-worker.js
 	task-workers.js js-members.js coi-serviceworker.js host.js "host-*.js" values.js wasi.js driver.js components.js foreign_python.py python_capi.py
-	imports.js std.js examples.js first-compile codemirror-wax-mode.js codemirror lib samples.js keywords.js
+	imports.js std.js examples.js first-compile compiled codemirror-wax-mode.js codemirror lib samples.js keywords.js
 	keywords.txt assistant.json version.js candle.svg apple-touch-icon.png)
 # the workers the deployed site serves as one file each, with the scripts they import (inline_worker_scripts)
 INLINED_WORKERS=(worker.js task-worker.js)
+COMPILES_AT_ONCE=2 # of the examples, each up to 4 GB
 DOMAIN=wax.pannous.com
 # the digits of a file's content hash its deployed URL carries (stamp_assets)
 STAMP_DIGITS=10
@@ -190,7 +191,7 @@ print("// made by build.sh: the files the server has (host-files.js isUnserved)\
 # the repository's files, as the dev server and test_in_browser.py serve them from the repository root
 write_repository_served_files() {
 	# plus the compiler's lib/ and the packages, which git ignores
-	{ git -c core.quotepath=off ls-files --cached --others --exclude-standard; linked_folder_files; find -L web/playground/wax-lib -type f -not -name .DS_Store 2>/dev/null || true; package_files; sample_files; find web/playground/lib -name '*.wasm'; } | write_served_files "$page/served-files.js"
+	{ git -c core.quotepath=off ls-files --cached --others --exclude-standard; linked_folder_files; find -L web/playground/wax-lib -type f -not -name .DS_Store 2>/dev/null || true; package_files; sample_files; find web/playground/lib -name '*.wasm'; find web/playground/compiled web/playground/first-compile -type f 2>/dev/null || true; } | write_served_files "$page/served-files.js"
 }
 
 # the files under each tracked link to a folder, by the link's path: lib/compiler -> ../core serves
@@ -309,7 +310,6 @@ for fixture in test/fixtures/compiled/*.wax; do
 	[ -f "$fixture" ] || continue
 	wax "$COMPILER" "$fixture" "${fixture%.wax}.wasm" || echo "warning: no ${fixture%.wax}.wasm: the samples and tests importing it fail in the page" >&2
 done
-write_repository_served_files
 
 # a folder per guide chapter (notes/samples.md); golf/ and wit/ hold no menu samples, native/ only natively built ones,
 # todo/<chapter>/ the ones that do not work
@@ -361,19 +361,34 @@ echo "built $page/keywords.js and keywords.txt"
 # the uniscript entities completion.js lists after \: and <:
 cp lib/entities.tsv "$page/entities.tsv"
 
-# first-compile: the default example compiled, which a first visit answers with (driver.js takeFirstCompile)
-first="$page/first" && mkdir -p "$first"
-node - "$page" "$first" <<'JAVASCRIPT'
-const { readFileSync, writeFileSync } = require("node:fs"), [, , page, folder] = process.argv;
+# compiled/: the tour's examples compiled, each named by the hash of its file and code, and first-compile, the default
+# one's, which a first visit answers with (driver.js takeCompile); one the compiler refuses is left to the page
+rm -rf "$page/compiled" && mkdir "$page/compiled"
+node - "$page" <<'JAVASCRIPT'
+const { mkdirSync, readFileSync, writeFileSync } = require("node:fs"), { createHash } = require("node:crypto"), page = process.argv[2];
 const text = file => readFileSync(`${page}/${file}`, "utf8"), value = (file, name) => text(file).match(new RegExp(`^const ${name} = "(.*?)"`, "m"))[1];
-const code = eval(`${text("examples.js")}; EXAMPLES`)[value("playground.js", "DEFAULT_EXAMPLE")].code, file = value("driver.js", "TYPED_FILE");
-writeFileSync(`${folder}/${file}`, code);
-writeFileSync(`${folder}/first-compile`, `${JSON.stringify({ code, file, said: [] })}\n`);
+const examples = eval(`${text("samples.js")}; ${text("examples.js")}; EXAMPLES`), file = value("driver.js", "TYPED_FILE");
+for (const [name, { code }] of Object.entries(examples)) {
+	const folder = `${page}/compiled/${createHash("sha256").update(`${file}\n${code}`).digest("hex")}.made`;
+	mkdirSync(folder, { recursive: true });
+	writeFileSync(`${folder}/${file}`, code);
+	if (name === value("playground.js", "DEFAULT_EXAMPLE")) writeFileSync(`${folder}/first`, "");
+}
 JAVASCRIPT
-wax "$COMPILER" "$first"/*.wax "$first/program.wasm"
-cat "$first/first-compile" "$first/program.wasm" > "$page/first-compile"
-rm -r "$first"
-echo "built $page/first-compile"
+example_compiled() {
+	cd "$1" && local file=$(ls *.wax)
+	wax "$page/wax-lib/wax.wasm" "$file" program.wasm 2>said >&2 || { echo "left to the page: $(head -n 2 "$file" | tr '\n' ' '): $(head -n 1 said)" >&2; return 0; }
+	python3 -c 'import json, sys
+file, said = sys.argv[1], open("said", encoding="utf-8").read()
+print(json.dumps({"code": open(file, encoding="utf-8", newline="").read(), "file": file, "said": [[said, 2]] if said else []}, ensure_ascii=False))' "$file" >head
+	cat head program.wasm >"${1%.made}"
+	[ ! -f first ] || cp "${1%.made}" "$page/first-compile"
+}
+export -f example_compiled && export page
+printf '%s\0' "$page"/compiled/*.made | xargs -0 -n 1 -P "$COMPILES_AT_ONCE" bash -c 'example_compiled "$0"'
+rm -r "$page"/compiled/*.made
+echo "built $page/compiled ($(ls "$page/compiled" | wc -l | tr -d ' ') examples, $(du -sh "$page/compiled" | cut -f1)) and first-compile"
+write_repository_served_files
 
 # the ⋯ menu names the commit the page was built from and when, so a deployed page tells which version it is
 # (cards version-commit, g_oMw8)
