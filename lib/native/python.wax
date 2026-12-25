@@ -231,9 +231,16 @@ python_copied_back(value: any, twin: int) := {
 	if value is list {
 		now = python_value(twin)
 		if now == python_result(python_object(value)) { return }
-		clear(value)
-		for item in now { value.add(item) }
+		python_filled(value, now, copy(value))
 	}
+}
+# the list holding these items instead of its own; a list among them becomes one of the type of the lists it held, a
+# list<int> in a list<list<int>>, as Python's lists name no type
+python_filled(held: any, items: any, before: any): any := {
+	nested = before is not empty and before#1 is list
+	clear(held)
+	for item in items { held.add(if nested and item is list then python_filled(copy(before#1), item, before#1) else item) }
+	held
 }
 
 # the wax value of the new object the call makes of the target's Python object: a PythonObject's own, else the twin of
