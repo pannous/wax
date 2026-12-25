@@ -14,6 +14,7 @@ check("nat's words name nat in their signatures", lines_with(ran("nat_signature"
 check("a value a subtype's name refuses is refused naming the condition", lines_with(ran("made_refused", "k = 0 - 1\nprint nat(k)"), "refused by condition"), 1)
 # wiki/subtype.md "a parameter's condition reads the arguments before it"
 check("a parameter's condition reads the argument given before it", ran("below_met", "below(n: int, m: int where it < n): int := m\nprint below(10, 3)"), "3")
+check("a list whose count is the argument before it is shown, and one of another count refused", [ran("counted_shown", "shown(n: nat, items: list<int> where #it == n): text := text(items)\nprint shown(3, [1, 2, 3])"), lines_with(ran("counted_refused", "shown(n: nat, items: list<int> where #it == n): text := text(items)\nprint shown(3, [1])"), "refused by condition: #it == n")], ["[1, 2, 3]", 1])
 check("a literal argument that breaks a condition reading an earlier one is refused", lines_with(ran("below_refused", "below(n: int, m: int where it < n): int := m\nprint below(1, 3)"), "refused by condition: it < n"), 1)
 check("a variable argument that breaks a condition reading an earlier one fails when run", lines_with(ran("below_run", "below(n: int, m: int where it < n): int := m\nk = 7\nprint below(k, 3)\nprint below(k, 9)"), "refused by condition: it < n"), 1)
 # wiki/subtype.md "Lists of a subtype": a list of a subtype is read where a list of its type is wanted, shared
