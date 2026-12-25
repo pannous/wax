@@ -46,7 +46,8 @@ Beside Lean's three axioms:
 | assumption | reason |  
 |---|---|  
 | there are as many inaccessible cardinals as wax has universes | no system proves its own consistency; a hypothesis of theorem 1, never a Lean axiom |  
-| wasm runs as its specification says, garbage collection, exceptions and task switching included | the bottom of the proof |  
+| wasm runs as its specification says, garbage collection and exceptions included: the rules are WasmPi's relation `Step`, and wasmtime keeps to them | the bottom of the proof; nothing is said of assembly or the processor |  
+| task switching runs as its proposal says | the bottom of the proof; `Step` has no rule for it, so its rules are written here |  
 | each host operation does what its row declares | the bottom of the proof |  
 | a wax text is a Lean String, equal and joined as Lean's are | the export writes it so; the kernel computes these two operations only |  
 | `Fail` stands in no statement and no proof | the kernel holds `Fail : (A : Sort u) → A` as a row resting on nothing, so an environment with it is no `Declared` one of theorem 1 |  
@@ -64,7 +65,8 @@ checked in the cloud, never on the Mac; the theorems tied to exported source nee
 |---|---|  
 | [MetaLean](https://github.com/intgrah/metalean), Apache-2.0 | theorem 1: Lean's rules with nested inductives, quotients and eta, a set model, `consistency`; its one axiom is the inaccessible cardinals |  
 | [Con-Leche](https://github.com/leanprover/con-leche), Apache-2.0 | theorem 1 by another way: an accepted export has a set model and no proof of False |  
-| [Silmaril](https://github.com/hiloopai/silmaril-lean) or WasmPi, MIT | theorem 3: the semantics of wasm 3.0 in Lean, garbage collection and exceptions included |  
+| WasmPi, MIT, [the artifact of its paper](https://doi.org/10.5281/zenodo.24356427), md5 57394e91fad80b2a6088158e551bbc29, Lean 4.34.1 without Mathlib | theorem 3: the semantics of wasm 3.0, garbage collection, exceptions, tail calls and several memories included; its interpreter passes the 65,290 commands of the official suite's 258 files. Its reader of bytes and its instantiation are not proven, and it has no host functions |  
+| [Silmaril](https://github.com/hiloopai/silmaril-lean), MIT | read for host functions and type soundness |  
 | [Iris-WasmFX](https://github.com/logsem/iris-wasmfx), MIT | read for task switching, which no Lean semantics has |  
 
 wax's kernel differs from Lean's in: numerals of any size, arithmetic switched on by theorems, texts opened into a  
