@@ -74,8 +74,10 @@ theorem chosen_keeps {key : String} : ∀ {patterns : List Pattern} {results : L
     · next fit => cases is; exact ⟨fun entry member => others _ (.inl (held_names pattern fit entry member)), unset.1⟩
     · exact chosen_keeps is (fun name member => others name (.inr member)) unset.2
 
-theorem operate_keeps {state : State} : (state.operate name values).1.locals = state.locals := by
-  unfold State.operate; split <;> first | rfl | (split <;> first | rfl | (split <;> rfl))
+theorem State.operate_keeps {state : State} : (state.operate name values).1.locals = state.locals := by
+  unfold State.operate; split <;> first | rfl | (split <;> first | rfl | (split <;> first | rfl | (split <;> rfl)))
+theorem operate_keeps {program : Program} {state : State} : (program.operate state name values).1.locals = state.locals := by
+  unfold Program.operate; split <;> first | rfl | exact State.operate_keeps
 theorem changed_keeps {state : State} : (state.changed field values).1.locals = state.locals := by
   unfold State.changed; split <;> first | rfl | (split <;> rfl)
 

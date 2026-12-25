@@ -54,7 +54,7 @@ instance : ToExpr instr := { toTypeExpr := mkConst ``instr, toExpr := quoted }
 quotes local_ func
 
 
-quotes Language.Wasm.Ty Language.Wasm.Signature Language.Wasm.Shape Language.Wasm.Class Language.Wasm.Literal
+quotes Language.Wasm.Ty Language.Wasm.Signature Language.Wasm.Shape Language.Wasm.Class Language.Wasm.Literal Language.Wasm.Listing
 
 namespace Language.Wasm
 open Language.Forms (Program Case)
@@ -84,12 +84,24 @@ def inModule (name : String) : String :=
   | [word, rest] => match rest.splitOn ")" with
     | [inside, gives] => s!"{word}({", ".intercalate ((inside.splitOn ", ").map fun p => ((p.splitOn ": ").getLast!.splitOn " = ").head!)}){gives}"
     | _ => name
-  | _ => name
+  | _ => match name.splitOn ": " with
+    | [word, gives] => s!"{word}() → {gives}"
+    | _ => name
 
+/-- What a list's name says of its items: `list<int>` is a list of `int`. -/
+def itemsNamed (name : String) : Option String := if name.startsWith "list<" && name.endsWith ">" then some ((name.drop 5).dropEnd 1).toString else none
 /-- A type by its name, an enum's or a class's where the module's tables have it. -/
-def typeNamed (cases : List (String × Shape)) (classes : List (String × Class)) : String → Option Ty
+partial def typeNamed (cases : List (String × Shape)) (classes : List (String × Class)) : String → Option Ty
   | "int" => some .int | "bool" => some .truth | "text" => some .text | "" => some .nothing
-  | name => if cases.any (·.2.enum = name) then some (.enum name) else (classes.lookup name).map fun _ => .record name
+  | name => match itemsNamed name with
+    | some item => (typeNamed cases classes item).map .list
+    | none => if cases.any (·.2.enum = name) then some (.enum name) else (classes.lookup name).map fun _ => .record name
+/-- The types in a function's name, its result's last. -/
+def typesNamed (shared : String) : List String := match shared.splitOn "(" with
+  | [_, rest] => match rest.splitOn ")" with
+    | [inside, gives] => (if inside.isEmpty then [] else inside.splitOn ", ") ++ [(gives.dropPrefix " → ").toString]
+    | _ => []
+  | _ => match shared.splitOn " " with | [_, list] => [list] | _ => []
 def signatureNamed (named : String → Option Ty) (place : Nat) (shared : String) : Option Signature := do
   let [_, rest] := shared.splitOn "(" | none
   let [inside, gives] := rest.splitOn ")" | none
@@ -101,10 +113,12 @@ def Row.word : Row → String
   | .below => "carried_below(int, int) → bool" | .not_above => "carried_not_above(int, int) → bool" | .above => "carried_above(int, int) → bool"
   | .not_below => "carried_not_below(int, int) → bool" | .sum => "carried_sum(int, int) → int" | .difference => "carried_difference(int, int) → int"
   | .product => "carried_product(int, int) → int" | .quotient => "carried_quotient(int, int) → int" | .remainder => "carried_remainder(int, int) → int"
+  | .both => "carried_and(int, int) → int" | .either => "carried_or(int, int) → int" | .differing => "carried_xor(int, int) → int"
+  | .shift_left => "carried_shifted(int, int) → int" | .shift_right => "carried_shifted_right(int, int) → int"
 
 /-- The functions the checker accepts, each calling only ones it accepts. -/
 partial def accepted (program : Program) (places : Places) (entries : List Entry) : List Entry :=
-  let kept := entries.filter (Entry.right program (moduleOf program places entries))
+  let kept := entries.filter (Entry.right program places entries)
   if kept.length = entries.length then entries else accepted program places kept
 
 /-- The globals a module's start fills with its texts: each a stretch of a data segment put into an array and that into a text. -/
@@ -136,32 +150,54 @@ where stored : List instr → Option typeidx
 def instanceType (m : module_) (tag : u32) : Option typeidx := m.funcs.findSome? fun f => match f.body.head?, f.body.getLast? with
   | some (.CONST (.I32 word)), some (.STRUCT_NEW place) => if word = tag then some place else none
   | _, _ => none
+/-- The struct of each type of list and its items' array, as the functions that take or give one have it, by the list's name. -/
+def listsOf (m : module_) (named : List (String × func)) : List (String × Listing) := named.flatMap fun (name, f) => match (typesOf m)[f.typeidx_.toNat]? with
+  | some (.SUB _ _ (.FUNC takes gives)) => ((typesNamed name).zip (takes ++ gives)).filterMap fun (type, held) => match itemsNamed type, held with
+    | some _, .reftype (.REF _ (.typeuse (._IDX place))) => match (typesOf m)[place.toNat]? with
+      | some (.SUB _ _ (.STRUCT (_ :: .mk _ (.valtype (.reftype (.REF _ (.typeuse (._IDX items))))) :: _))) => some (type, ⟨place, items⟩)
+      | _ => none
+    | _, _ => none
+  | _ => []
+/-- The module's own functions for lists of one type, as their names say: `list_item list<int>`. -/
+def helperNamed (named : String → Option Ty) (place : Nat) (name : String) : Option (String × Signature) := do
+  let [operation, list] := (withoutPlaces name).splitOn " " | none
+  let .list item ← named list | none
+  let signature := Signature.mk (UInt32.ofNat place)
+  match operation with
+  | "list_item" => some (itemRead, signature [.list item, .int] item)
+  | "list_add" => some (itemAdded, signature [.list item, item] .nothing)
+  | "list_set" => some (itemSet, signature [.list item, .int, item] .nothing)
+  | "list_owned" => some (listOwned, signature [.list item] .nothing)
+  | _ => none
+
 /-- What a field of a struct holds, by its type's name. -/
-def heldNamed (m : module_) (cases : List Case) (classes : List (String × typeidx)) (name : String) : Option (Ty × valtype) :=
+partial def heldNamed (m : module_) (cases : List Case) (classes : List (String × typeidx)) (lists : List (String × Listing)) (name : String) : Option (Ty × valtype) :=
   let struct (place : typeidx) := valtype.reftype (.REF (some .NULL) (.typeuse (._IDX place)))
   match name with
   | "int" => some (.int, .numtype (.inn .I64)) | "bool" => some (.truth, .numtype (.inn .I32))
   | "text" => (textType m).map fun place => (.text, struct place)
-  | name => if cases.any (·.enum = name) then (rootOf (typesOf m)).map fun (_, base) => (.enum name, struct base) else (classes.lookup name).map fun place => (.record name, struct place)
+  | name => match itemsNamed name with
+    | some item => do return (.list (← heldNamed m cases classes lists item).1, struct (← lists.lookup name).place)
+    | none => if cases.any (·.enum = name) then (rootOf (typesOf m)).map fun (_, base) => (.enum name, struct base) else (classes.lookup name).map fun place => (.record name, struct place)
 /-- A tag and the parts, as a struct holds them. -/
 def fieldsHeld (parts : List (Ty × valtype)) : List fieldtype := .mk none (.valtype (.numtype (.inn .I32))) :: parts.map fun (_, held) => .mk (some .MUT) (.valtype held)
 /-- The program's classes as its module holds them: those of a name of their own whose fields are all of types known here. -/
-partial def classesOf (m : module_) (cases : List Case) (classes : List Language.Forms.Class) : List (String × Class) :=
+partial def classesOf (m : module_) (cases : List Case) (lists : List (String × Listing)) (classes : List Language.Forms.Class) : List (String × Class) :=
   let places := classes.filterMap fun one => (instanceType m (UInt32.ofNat one.tag)).map (one.word, ·)
   let shaped (one : Language.Forms.Class) : Option (String × Class) := do
     if (classes.filter (·.word = one.word)).length ≠ 1 then none
     let place ← places.lookup one.word
-    let parts ← one.parts.mapM (heldNamed m cases places)
+    let parts ← one.parts.mapM (heldNamed m cases places lists)
     let .SUB none _ (.STRUCT fields) ← (typesOf m)[place.toNat]? | none
     if fields = fieldsHeld parts then some (one.word, ⟨⟨one.word, UInt32.ofNat one.tag, place, parts.map (·.1)⟩, one.fields⟩) else none
   let known := classes.filter fun one => (shaped one).isSome
-  if known.length = classes.length then classes.filterMap shaped else classesOf m cases known
+  if known.length = classes.length then classes.filterMap shaped else classesOf m cases lists known
 /-- The program's cases as its module holds them, of each enum whose cases are all of types known here. -/
-def casesOf (m : module_) (cases : List Case) (classes : List (String × Class)) : List (String × Shape) :=
+def casesOf (m : module_) (cases : List Case) (lists : List (String × Listing)) (classes : List (String × Class)) : List (String × Shape) :=
   let types := typesOf m
   let shaped (case : Case) : Option (String × Shape) := do
     let (_, base) ← rootOf types
-    let parts ← case.parts.mapM (heldNamed m cases (classes.map fun (word, one) => (word, one.place)))
+    let parts ← case.parts.mapM (heldNamed m cases (classes.map fun (word, one) => (word, one.place)) lists)
     let place ← if parts.isEmpty then some base else (types.findIdx? (· = .SUB (some .FINAL) [._IDX base] (.STRUCT (fieldsHeld parts)))).map UInt32.ofNat
     return (case.key, ⟨case.enum, UInt32.ofNat case.tag, place, parts.map (·.1)⟩)
   let whole (enum : String) : Bool := (cases.filter (·.enum = enum)).all fun case => (shaped case).isSome
@@ -184,6 +220,44 @@ where
     | _ :: rest => stored rest
     | [] => []
 
+/-- Each variable a form writes, with what is written there or the limit it counts to. -/
+partial def writtenIn : Language.Forms.Form → List (String × Language.Forms.Form)
+  | .set key value => (key, value) :: writtenIn value
+  | .count key limit body => (key, limit) :: writtenIn limit ++ writtenIn body
+  | .block forms | .call _ forms | .prim _ forms | .case _ forms | .record _ _ forms | .listed forms => forms.flatMap writtenIn
+  | .choose condition yes no => [condition, yes, no].flatMap writtenIn
+  | .loop condition body => writtenIn condition ++ writtenIn body
+  | .fits subject _ results => (subject :: results).flatMap writtenIn
+  | .apply function arguments => (function :: arguments).flatMap writtenIn
+  | .give value | .get value _ | .share _ value => writtenIn value
+  | .put subject _ value => writtenIn subject ++ writtenIn value
+  | _ => []
+/-- How many bits each variable of the program needs at most, as its writes show it. No proof trusts this: the checker looks
+    whether every write keeps to it. -/
+def boundsOf (program : Program) : List (String × Nat) :=
+  let parameters := program.functions.flatMap (·.parameters)
+  let written := (program.functions.flatMap fun f => writtenIn f.body).filter fun (key, _) => !parameters.contains key
+  (written.map (·.1)).eraseDups.filterMap fun key => (needs written 12 (.name key)).map (key, ·)
+where
+  needs (written : List (String × Language.Forms.Form)) : Nat → Language.Forms.Form → Option Nat
+    | 0, _ => none
+    | depth + 1, form => match form with
+      | .number n => some (bitsOf n)
+      | .name key => match (written.filter (·.1 = key)).map (·.2) with
+        | [] => none
+        | values => (values.mapM (needs written depth)).map (·.foldl max 0)
+      | .call key forms => match operatorOf program key, constantOf program key with
+        | some (operation, _), _ => needs written depth (.prim operation forms)
+        | _, some form => needs written depth form
+        | _, _ => none
+      | .prim "list_count" _ => some 32
+      | .prim operation [one, other] => match rowOf operation, needs written depth one, needs written depth other with
+        | some row, some one, some other => match row.bare one other with | some (.small bits) => some bits | _ => none
+        | _, _, _ => none
+      | _ => none
+
+deriving instance ToExpr for Keep
+
 /-- `compiled_functions name "file.wasm"`: `name.entries`, the functions of the module whose code the checker reads as what
     the forms in `Language.Forms.exported` compile to, its cases `exported_cases`, `name.places`, where it has what they share, and `name.raising`,
     the function that raises a text. -/
@@ -197,24 +271,38 @@ elab "compiled_functions " name:ident file:str : command => do
   let classes ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr (List Language.Forms.Class) (mkApp (mkConst ``List [0]) (mkConst ``Language.Forms.Class)) (mkConst `Language.Forms.exported_classes)
   let slow (row : Row) : funcidx := UInt32.ofNat ((names.lookup row.word).getD 0)
   let texts := textsOf m
-  let classes := classesOf m cases classes
-  let shapes := casesOf m cases classes
-  let places : Places := ⟨slow, texts, builtOf m texts shapes, (names.lookup "raise_text").map UInt32.ofNat, (names.lookup "equal(text, text) → bool").map UInt32.ofNat, shapes, classes, ((rootOf (typesOf m)).map (·.1)).getD 0⟩
+  let coded := names.filterMap fun (name, place) => if place < taken then none else (m.funcs[place - taken]?).map (name, place, ·)
+  let lists := (listsOf m (coded.map fun (name, _, f) => (name, f))).eraseDups
+  let classes := classesOf m cases lists classes
+  let shapes := casesOf m cases lists classes
+  let named := typeNamed shapes classes
+  let helpers : List Entry := coded.filterMap fun (name, place, f) => (helperNamed named place name).map fun (operation, signature) => (operation, signature, f)
+  let lists := lists.filterMap fun (name, made) => (typeNamed shapes classes name).bind fun | .list item => some (item, made) | _ => none
+  let refusal := helpers.findSome? fun (operation, _, f) => if operation = itemRead then f.body.findSome? fun | .IF _ code _ => some code | _ => none else none
+  let places : Places := ⟨slow, texts, builtOf m texts shapes, (names.lookup "raise_text").map UInt32.ofNat, (names.lookup "equal(text, text) → bool").map UInt32.ofNat, shapes, classes, lists, refusal, boundsOf program, [], ((rootOf (typesOf m)).map (·.1)).getD 0⟩
+  /- the constants computed once: a function of no parameters that asks a global whether another holds its number -/
+  let known := moduleOf program places []
+  let places : Places := { places with kept := program.functions.filterMap fun f => do
+    let place ← names.lookup (inForms f.key)
+    let code ← m.funcs[place - taken]?
+    match code.body, numbered known 100 f.body with
+    | [.GLOBAL_GET filled, .IF _ [.GLOBAL_GET held] _], some value => some ⟨held, filled, value⟩
+    | _, _ => none }
   let all := program.functions.filterMap fun f => do
     let shared := inForms f.key
     let place ← names.lookup shared
-    let signature ← signatureNamed (typeNamed places.cases places.classes) place shared
+    let signature ← signatureNamed named place shared
     let code ← m.funcs[place - taken]?
     return (f.key, signature, code)
-  let entries := accepted program places all
+  let entries := accepted program places (all ++ helpers)
   logInfo m!"compiled right: {entries.length} of the program's {program.functions.length} functions, {all.length} of them over types known here{"".intercalate (all.map fun (key, _) => if (entries.lookup key).isSome then s!"\n  {inForms key}" else s!"\n  not {inForms key}")}"
   let defined (name : Name) (type value : Expr) := addDecl <| .defnDecl { name, levelParams := [], type, value, hints := .abbrev, safety := .safe }
   Elab.Command.liftTermElabM do
     defined (name.getId ++ `entries) (toTypeExpr (List Entry)) (toExpr entries)
     let row := mkConst ``Row
-    let cases := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder].map fun r => toExpr (slow r)
+    let cases := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder, .both, .either, .differing, .shift_left, .shift_right].map fun r => toExpr (slow r)
     let slow := Expr.lam `row row (mkAppN (mkConst ``Row.rec [1]) (#[.lam `row row (mkConst ``funcidx) .default] ++ cases.toArray ++ #[.bvar 0])) .default
-    defined (name.getId ++ `places) (mkConst ``Places) (mkAppN (mkConst ``Places.mk) #[slow, toExpr places.texts, toExpr places.built, toExpr places.raise, toExpr places.equal, toExpr places.cases, toExpr places.classes, toExpr places.root])
+    defined (name.getId ++ `places) (mkConst ``Places) (mkAppN (mkConst ``Places.mk) #[slow, toExpr places.texts, toExpr places.built, toExpr places.raise, toExpr places.equal, toExpr places.cases, toExpr places.classes, toExpr places.lists, toExpr places.refusal, toExpr places.bounds, toExpr places.kept, toExpr places.root])
     let raising := places.raise.bind fun place => m.funcs[place.toNat - taken]?
     defined (name.getId ++ `raising) (toTypeExpr (Option func)) (toExpr raising)
 end Language.Wasm

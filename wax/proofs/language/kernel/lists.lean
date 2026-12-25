@@ -28,7 +28,7 @@ set_option maxRecDepth 100000
 /-- Computes what a round of a loop does, the variables known by what is read of them. -/
 syntax "round_does" " [" Lean.Parser.Tactic.simpLemma,* "]" : tactic
 macro_rules
-  | `(tactic| round_does [$more,*]) => `(tactic| simp [if_does, ↓first_case, ↓first_any, ↓first_name, ↓on_value, ↓on_given, ↓on_raised, ↓on_rounds, ↓on_rounds_given, ↓on_rounds_raised, ↓there, ↓chooses, ↓does, ↓doesAll, read_write, write_objects, write_globals, write_output, hold_done, hold_next, State.operate, operation, held_case, held_name, held_any, all_held, none_held, last, called_value, called_given, called_raised, -List.append_assoc, $more,*])
+  | `(tactic| round_does [$more,*]) => `(tactic| simp [if_does, ↓first_case, ↓first_any, ↓first_name, ↓on_value, ↓on_given, ↓on_raised, ↓on_rounds, ↓on_rounds_given, ↓on_rounds_raised, ↓there, ↓chooses, ↓does, ↓doesAll, read_write, write_objects, write_globals, write_output, hold_done, hold_next, State.operate, operation, operates_all, held_case, held_name, held_any, all_held, none_held, last, called_value, called_given, called_raised, -List.append_assoc, $more,*])
 
 /-- A list of wax that holds these items. -/
 def Items (objects : List Object) (items : List Value) (value : Value) : Prop := ∃ address, value = .object address ∧ objects[address]? = some (.list items)

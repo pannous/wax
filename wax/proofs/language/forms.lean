@@ -69,6 +69,8 @@ structure Class where
 structure Program where
   functions : List Function
   statements : List Form
+  /-- Whether it runs on a machine, whose memory ends: where an int or a list grows too large, nothing is said of the run. -/
+  machine : Bool := false
 deriving Repr, Inhabited
 
 inductive Value where
@@ -176,6 +178,20 @@ def bitsXor : Int → Int → Int
   | .negSucc a, .ofNat b => .negSucc (a ^^^ b)
   | .negSucc a, .negSucc b => (a ^^^ b : Nat)
 
+def bitsOr : Int → Int → Int
+  | .ofNat a, .ofNat b => (a ||| b : Nat)
+  | .ofNat a, .negSucc b => .negSucc (b ^^^ (b &&& a))
+  | .negSucc a, .ofNat b => .negSucc (a ^^^ (a &&& b))
+  | .negSucc a, .negSucc b => .negSucc (a &&& b)
+
+/-- A shift to the left by so many bits; by fewer than none it goes to the right, and what is shifted out is lost. -/
+def shifted (a n : Int) : Int := if n < 0 then a >>> (-n).toNat else a * 2 ^ n.toNat
+theorem shifted_left (a : Int) (n : Nat) : shifted a n = a * 2 ^ n := by simp [shifted, Int.not_lt.mpr (Int.natCast_nonneg n)]
+theorem shifted_right (a : Int) (n : Nat) : shifted a (-n) = a >>> n := by
+  cases n with
+  | zero => simp [shifted]
+  | succ n => rw [shifted, if_pos (by omega)]; simp
+
 /-- What the operations the slice uses compute; an int is any whole number (kernel/primitives.wax INT_ROWS). -/
 def operation : String → List Value → Outcome
   | "int.add", [.int a, .int b] => .value (.int (a + b))
@@ -190,9 +206,10 @@ def operation : String → List Value → Outcome
   | "i64.eq", [.int a, .int b] => .value (.truth (a = b))
   | "i64.ne", [.int a, .int b] => .value (.truth (a ≠ b))
   | "int.and", [.int a, .int b] => .value (.int (bitsAnd a b))
+  | "int.or", [.int a, .int b] => .value (.int (bitsOr a b))
   | "int.xor", [.int a, .int b] => .value (.int (bitsXor a b))
-  | "int.shl", [.int a, .int n] => if n < 0 then .stuck "a shift by less than nothing" else .value (.int (a * 2 ^ n.toNat))
-  | "int.shr", [.int a, .int n] => if n < 0 then .stuck "a shift by less than nothing" else .value (.int (a >>> n.toNat))
+  | "int.shl", [.int a, .int n] => .value (.int (shifted a n))
+  | "int.shr", [.int a, .int n] => .value (.int (shifted a (-n)))
   | "ref.is_null", [a] => .value (.truth (a matches .nothing))
   | "text.equal", [.text a, .text b] => .value (.truth (a = b))
   | "optional_value", [a] => .value a
@@ -200,6 +217,8 @@ def operation : String → List Value → Outcome
   | "i32.eqz", [.truth a] => .value (.truth (!a))
   | name, _ => .stuck s!"the operation {name} on these values"
 
+/-- How a run ends of which nothing is said. -/
+def unsaid : String := "nothing is said of this run"
 /-- What wax says of a list's place that holds no item. -/
 def noItem : Outcome := .raised (.text "this list has no item at this place")
 /-- What the operations on lists do; a place counts from 0. -/
@@ -214,12 +233,27 @@ def State.operate (state : State) : String → List Value → State × Outcome
     | some items => ({ state with objects := state.objects.set address (.list (items ++ [value])) }, .value .nothing)
     | none => (state, .stuck "an item added to no list")
   | "list_set", [.object address, .int place, value] => match state.items address with
-    | some items => if 0 ≤ place ∧ place < items.length then ({ state with objects := state.objects.set address (.list (items.set place.toNat value)) }, .value .nothing) else (state, noItem)
+    | some items => if ¬ (0 ≤ place ∧ place < items.length) then (state, noItem) else ({ state with objects := state.objects.set address (.list (items.set place.toNat value)) }, .value .nothing)
     | none => (state, .stuck "an item set in no list")
   | "list_slice", [.object address, .int start, .int count] => match state.items address with
     | some items => if 0 ≤ start ∧ 0 ≤ count ∧ start + count ≤ items.length then state.made (.list ((items.drop start.toNat).take count.toNat)) else (state, noItem)
     | none => (state, .stuck "a slice of no list")
   | name, values => (state, operation name values)
+
+/-- The least length of a list a machine is not said to add to or write in: so many items of 4 bytes fill the 4 GB a module's objects may take. -/
+def leastUnsaidLength : Nat := 2 ^ 30
+/-- The least number of bits of an int a machine is not said to compute: 128 MB of digits. -/
+def leastUnsaidBits : Nat := 2 ^ 30
+/-- Whether an operation needs more room than a machine is said to have. -/
+def State.outgrown (state : State) : String → List Value → Bool
+  | "list_add", .object address :: _ | "list_set", .object address :: _ => (state.items address).any (leastUnsaidLength ≤ ·.length)
+  | name, values => match (state.operate name values).2 with
+    | .value (.int n) => leastUnsaidBits ≤ n.natAbs.log2
+    | _ => false
+def Program.operate (program : Program) (state : State) (name : String) (values : List Value) : State × Outcome :=
+  if program.machine && state.outgrown name values then (state, .stuck unsaid) else state.operate name values
+/-- The program on a machine. -/
+def Program.within (program : Program) : Program := { program with machine := true }
 
 /-- Runs forms in turn; the values where each gave one, else how the first that gave none ended. -/
 def runAll (run : State → Form → State × Outcome) : State → List Form → State × (List Value ⊕ Outcome)
@@ -258,8 +292,6 @@ def counted (key : String) (body : Form) : Form :=
 def State.counting (state : State) (key : String) (limit : Int) : State := (state.write (limitOf key) (.int limit)).write key (.int 0)
 /-- The least limit of which a counted loop's meaning is said: a machine word counts, and below this one a word is a big int's place. -/
 def leastLimit : Int := -2 ^ 62
-/-- How a run ends of which nothing is said. -/
-def unsaid : String := "a count to a limit below every word"
 
 /-- The run of a form, to a depth. -/
 def run (program : Program) : Nat → State → Form → State × Outcome
@@ -337,7 +369,7 @@ def run (program : Program) : Nat → State → Form → State × Outcome
     | .again => (state, .next)
     | .prim name arguments =>
       match runAll (run program depth) state arguments with
-      | (state, .inl values) => state.operate name values
+      | (state, .inl values) => program.operate state name values
       | (state, .inr ending) => (state, ending)
     | .case word parts =>
       match runAll (run program depth) state parts with
@@ -506,6 +538,134 @@ theorem run_from (program : Program) (depth more : Nat) (state : State) (form : 
   | zero => rfl
   | succ more ih => rw [← Nat.add_assoc, run_deeper, ih]; rw [ih]; exact h
 
+/-! ### A machine's runs are the program's -/
+
+theorem runAll_within (whole part : State → Form → State × Outcome)
+    (same : ∀ state form, (part state form).2 ≠ .stuck unsaid → whole state form = part state form) (forms : List Form) :
+    ∀ state, (runAll part state forms).2 ≠ .inr (.stuck unsaid) → runAll whole state forms = runAll part state forms := by
+  induction forms with
+  | nil => intro state _; rfl
+  | cons form forms ih =>
+    intro state h
+    have first : (part state form).2 ≠ .stuck unsaid := by
+      intro e; apply h; unfold runAll
+      split <;> simp_all
+    unfold runAll; rw [same state form first]
+    unfold runAll at h
+    split
+    · next state' value found =>
+      rw [found] at h
+      have : (runAll part state' forms).2 ≠ .inr (.stuck unsaid) := by
+        intro e; apply h; dsimp only; split <;> simp_all
+      rw [ih state' this]
+    · rfl
+
+/-- What the program does on a machine it does wherever its ints have room, but where nothing is said of the run. -/
+theorem run_within (program : Program) (whole : program.machine = false) (depth : Nat) : ∀ state form,
+    (run program.within depth state form).2 ≠ .stuck unsaid → run program depth state form = run program.within depth state form := by
+  induction depth with
+  | zero => intro state form _; rfl
+  | succ depth ih =>
+    have all := fun state forms => runAll_within (run program depth) (run program.within depth) ih forms state
+    have found : ∀ key, program.within.function key = program.function key := fun _ => rfl
+    intro state form h
+    rw [run.eq_def program (depth + 1), run.eq_def program.within (depth + 1)]
+    rw [run.eq_def program.within (depth + 1)] at h
+    cases form <;> dsimp only at h ⊢
+    case block statements =>
+      rw [all]; intro e; apply h; split <;> simp_all
+    case prim name arguments =>
+      rw [all _ _ (by intro e; apply h; split <;> simp_all)]
+      split at h
+      · next is =>
+        unfold Program.operate at h ⊢
+        rw [whole]
+        split at h
+        · exact absurd rfl h
+        · next fits => rw [ite_eq_right fits]; rfl
+      · simp_all
+    case case word parts =>
+      rw [all]; intro e; apply h; split <;> simp_all
+    case record word fields parts =>
+      rw [all]; intro e; apply h; split <;> simp_all
+    case put subject field value =>
+      rw [all]; intro e; apply h; split <;> simp_all
+    case listed items =>
+      rw [all]; intro e; apply h; split <;> simp_all
+    case share key value =>
+      rw [ih]; intro e; apply h; split <;> simp_all
+    case apply function arguments =>
+      have a : (runAll (run program.within depth) state (function :: arguments)).2 ≠ .inr (.stuck unsaid) := by
+        intro e; apply h; split <;> simp_all
+      rw [all _ _ a]
+      simp only [found] at h ⊢
+      split at h
+      · simp_all
+      · split at h
+        · simp_all
+        · split at h
+          · next fits =>
+            simp only [ite_eq_left fits]
+            rw [ih _ _ fun e => h (by simp only [e, called])]
+          · next unfit => simp only [ite_eq_right unfit]
+      · simp_all
+    case get subject field =>
+      rw [ih]; intro e; apply h; split <;> simp_all
+    case fits subject patterns results =>
+      have c : (run program.within depth state subject).2 ≠ .stuck unsaid := by
+        intro e; apply h; split <;> simp_all
+      rw [ih _ _ c]
+      split at h
+      · split at h <;> simp_all
+      · simp_all
+    case set key value =>
+      rw [ih]; intro e; apply h; split <;> simp_all
+    case give value =>
+      rw [ih]; intro e; apply h; split <;> simp_all
+    case choose condition yes no =>
+      have c : (run program.within depth state condition).2 ≠ .stuck unsaid := by
+        intro e; apply h; split <;> simp_all
+      rw [ih _ _ c]
+      split at h <;> simp_all
+    case count key limit body =>
+      have c : (run program.within depth state limit).2 ≠ .stuck unsaid := by
+        intro e; apply h; split <;> simp_all
+      rw [ih _ _ c]
+      split at h
+      · next limit is =>
+        by_cases enough : leastLimit ≤ limit
+        · simp only [ite_eq_left enough] at h ⊢; exact ih _ _ h
+        · simp only [ite_eq_right enough]
+      · simp_all
+      · simp_all
+    case loop condition body =>
+      have c : (run program.within depth state condition).2 ≠ .stuck unsaid := by
+        intro e; apply h; split <;> simp_all
+      rw [ih _ _ c]
+      split at h
+      · simp_all
+      · next state' found =>
+        have b : (run program.within depth state' body).2 ≠ .stuck unsaid := by
+          intro e; apply h; simp only [e, roundEnds]
+        simp only [ih _ _ b]
+        split at h <;> simp_all
+      · simp_all
+      · simp_all
+    case call key arguments =>
+      have a : (runAll (run program.within depth) state arguments).2 ≠ .inr (.stuck unsaid) := by
+        intro e; apply h; split <;> simp_all
+      rw [all _ _ a]
+      simp only [found] at h ⊢
+      split at h
+      · simp_all
+      · split at h
+        · simp_all
+        · split at h
+          · next fits =>
+            simp only [ite_eq_left fits]
+            rw [ih _ _ fun e => h (by simp only [e, called])]
+          · next unfit => simp only [ite_eq_right unfit]
+
 /-- What a function called with these values in this state does: at some depth its call ends so, leaving that state. -/
 def Runs (program : Program) (before : State) (function : String) (values : List Value) (after : State) (outcome : Outcome) : Prop :=
   outcome ≠ .deeper ∧ ∃ depth body last ending, program.function function = some body ∧ body.parameters.length = values.length ∧
@@ -582,9 +742,20 @@ theorem operate_beside (state : State) (locals : List (String × Value)) (name :
   simp only [State.items, State.made]
   repeat' split
   all_goals first | rfl | simp_all
+theorem Program.operate_called (program : Program) (state : State) (name : String) (values : List Value) : called (program.operate state name values).2 = (program.operate state name values).2 := by
+  unfold Program.operate; split
+  · rfl
+  · exact Language.Forms.operate_called ..
+theorem Program.operate_beside (program : Program) (state : State) (locals : List (String × Value)) (name : String) (values : List Value) :
+    program.operate { state with locals := locals } name values = ({ (program.operate state name values).1 with locals := locals }, (program.operate state name values).2) := by
+  have outgrown : { state with locals := locals }.outgrown name values = state.outgrown name values := by
+    unfold State.outgrown; split <;> first | rfl | rw [Language.Forms.operate_beside]
+  unfold Program.operate; rw [outgrown]; split
+  · rfl
+  · exact Language.Forms.operate_beside ..
 
 theorem Ends.prim {name : String} {forms : List Form} {values : List Value} (h : Give program state forms after values)
-    (gives : after.operate name values = (last', outcome)) (ended : outcome ≠ .deeper) : Ends program state (.prim name forms) last' outcome := by
+    (gives : program.operate after name values = (last', outcome)) (ended : outcome ≠ .deeper) : Ends program state (.prim name forms) last' outcome := by
   obtain ⟨d, h⟩ := h; exact ⟨ended, d + 1, by simp only [run, h, gives]⟩
 
 theorem Ends.case {word : String} {forms : List Form} {values : List Value} (h : Give program state forms after values) :
@@ -593,10 +764,13 @@ theorem Ends.case {word : String} {forms : List Form} {values : List Value} (h :
 theorem Ends.record {word : String} {fields : List String} {forms : List Form} {values : List Value} (h : Give program state forms after values) :
     Ends program state (.record word fields forms) { after with objects := after.objects ++ [.record word (fields.zip values)] } (.value (.object after.objects.length)) := by
   obtain ⟨d, h⟩ := h; exact ⟨by simp, d + 1, by simp only [run, h, State.made]⟩
+theorem Ends.listed {forms : List Form} {values : List Value} (h : Give program state forms after values) :
+    Ends program state (.listed forms) { after with objects := after.objects ++ [.list values] } (.value (.object after.objects.length)) := by
+  obtain ⟨d, h⟩ := h; exact ⟨by simp, d + 1, by simp only [run, h, State.made]⟩
 theorem Ends.get {field : String} {value part : Value} (h : Ends program state form after (.value value)) (there : after.part field value = some part) :
     Ends program state (.get form field) after (.value part) := by
   obtain ⟨_, d, h⟩ := h; exact ⟨by simp, d + 1, by simp only [run, h, there]⟩
-theorem Ends.put {subject : Form} {field : String} {values : List Value} (h : Give program state [subject, form] after values) (changed : after.changed field values = (last', outcome)) (ended : outcome ≠ .deeper) :
+theorem Ends.put {field : String} {values : List Value} (h : Give program state [subject, form] after values) (changed : after.changed field values = (last', outcome)) (ended : outcome ≠ .deeper) :
     Ends program state (.put subject field form) last' outcome := by
   obtain ⟨d, h⟩ := h; exact ⟨ended, d + 1, by simp only [run, h, changed]⟩
 theorem Ends.fits {patterns : List Pattern} {results : List Form} {value : Value} {held : List (String × Value)} {result : Form} (h : Ends program state form after (.value value))
@@ -712,7 +886,8 @@ theorem Stops.inside {forms : List Form} (outer : Form) (step : ∀ depth, runAl
 theorem Stops.block {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.block forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
 theorem Stops.case {word : String} {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.case word forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
 theorem Stops.record {word : String} {fields : List String} {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.record word fields forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
-theorem Stops.put {subject : Form} {field : String} (h : Stops program state [subject, form] after outcome) : Stops program state [.put subject field form] after outcome := h.inside _ fun _ h => by simp only [run, h]
+theorem Stops.listed {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.listed forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
+theorem Stops.put {field : String} (h : Stops program state [subject, form] after outcome) : Stops program state [.put subject field form] after outcome := h.inside _ fun _ h => by simp only [run, h]
 theorem Stops.prim {name : String} {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.prim name forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
 theorem Stops.call {key : String} {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.call key forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
 
@@ -752,10 +927,14 @@ theorem Ends.count_unsaid {key : String} {limit : Form} {n : Int} (asked : Ends 
 /-- What a counted loop asks before a round, and how its place goes up. -/
 theorem counted_asks {key : String} {n limit : Int} (at_ : state.read key = some (.int n)) (to : state.read (limitOf key) = some (.int limit)) :
     Ends program state (.prim "int.lt" [.name key, .name (limitOf key)]) state (.value (.truth (decide (n < limit)))) :=
-  ⟨by simp, 2, by simp [run, runAll, at_, to, State.operate, operation]⟩
-theorem counted_up {key : String} {n : Int} (at_ : state.read key = some (.int n)) :
+  ⟨by simp, 2, by simp [run, runAll, at_, to, Program.operate, State.outgrown, State.operate, operation]⟩
+theorem counted_up {key : String} {n : Int} (at_ : state.read key = some (.int n)) (small : (n + 1).natAbs < 2 ^ 64) :
     Ends program state (.set key (.prim "int.add" [.name key, .number 1])) (state.write key (.int (n + 1))) (.value (.int (n + 1))) :=
-  ⟨by simp, 3, by simp [run, runAll, at_, State.operate, operation]⟩
+  have fits : ¬ leastUnsaidBits ≤ (n + 1).natAbs.log2 := by
+    by_cases zero : (n + 1).natAbs = 0
+    · rw [zero]; decide
+    · exact Nat.not_le.mpr (Nat.lt_trans ((Nat.log2_lt zero).mpr small) (by decide))
+  ⟨by simp, 3, by simp [run, runAll, at_, Program.operate, State.outgrown, State.operate, operation, fits]⟩
 theorem Ends.loop_done (h : Ends program state condition after (.value (.truth false))) : Ends program state (.loop condition body) after (.value .nothing) := by
   obtain ⟨_, d, h⟩ := h; exact ⟨by simp, d + 1, by simp only [run, h]⟩
 /-- How a round of the body ends the loop, or what the loop does after it. -/
@@ -860,11 +1039,11 @@ theorem read_write {state : State} {key other : String} {value : Value} : (state
 
 /-! The evaluator itself, on 10! by its recursion. -/
 def factorial : Program := ⟨[⟨"factorial", ["n"], .choose (.prim "int.lt" [.name "n", .number 2]) (.number 1)
-  (.prim "int.mul" [.name "n", .call "factorial" [.prim "int.sub" [.name "n", .number 1]]])⟩], []⟩
+  (.prim "int.mul" [.name "n", .call "factorial" [.prim "int.sub" [.name "n", .number 1]]])⟩], [], false⟩
 #guard (run factorial 100 {} (.call "factorial" [.number 10])).2 == .value (.int 3628800)
 def summed : Program := ⟨[⟨"summed", ["n"], .block [.set "total" (.number 0),
   .count "i" (.name "n") (.block [.choose (.prim "i64.eq" [.name "i", .number 3]) .again .nothing,
-    .set "total" (.prim "int.add" [.name "total", .name "i"])]), .name "total"]⟩], []⟩
+    .set "total" (.prim "int.add" [.name "total", .name "i"])]), .name "total"]⟩], [], false⟩
 #guard (run summed 100 {} (.call "summed" [.number 10])).2 == .value (.int 52)
 
 end Language.Forms

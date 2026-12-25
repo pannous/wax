@@ -53,7 +53,7 @@ def does (program : Program) : Form → State → Post → Prop
   | .give value, state, post => does program value state (.onValue (fun value state => post (.given value) state) post)
   | .leave, state, post => post .left state
   | .again, state, post => post .next state
-  | .prim name arguments, state, post => doesAll program arguments state (fun values state => (state.operate name values).2 ≠ .deeper ∧ post (state.operate name values).2 (state.operate name values).1) post
+  | .prim name arguments, state, post => doesAll program arguments state (fun values state => (program.operate state name values).2 ≠ .deeper ∧ post (program.operate state name values).2 (program.operate state name values).1) post
   | .case word parts, state, post => doesAll program parts state (fun values state => post (.value (.case word values)) state) post
   | .record word fields parts, state, post => doesAll program parts state (fun values state => post (.value (.object state.objects.length)) { state with objects := state.objects ++ [.record word (fields.zip values)] }) post
   | .listed items, state, post => doesAll program items state (fun values state => post (.value (.object state.objects.length)) { state with objects := state.objects ++ [.list values] }) post

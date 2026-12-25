@@ -139,7 +139,7 @@ theorem larger (a b : Int) : Gives exported (key% "max (int, int) -> int") [.int
 def hashMask : Int := 1073741823
 theorem hash_mask : Gives exported (key% "HASH_MASK () -> int") [] (.int hashMask) := by
   have bits : Gives exported (key% "HASH_BITS () -> int") [] (.int 30) := by word_does []
-  have shifted : Gives exported (key% "<< (int, int) -> int") [.int 1, .int 30] (.int 1073741824) := by word_does []
+  have shifted : Gives exported (key% "<< (int, int) -> int") [.int 1, .int 30] (.int 1073741824) := by word_does [Language.Forms.shifted]
   word_does [↓bits.calls, ↓shifted.calls, ↓(subtracted _ _).calls, hashMask]
 theorem hash_factor : Gives exported (key% "HASH_FACTOR () -> int" ∈ "mixed (int, int) -> int") [] (.int 16777619) := by word_does []
 def mixed (hash more : Int) : Int := bitsAnd (bitsAnd (bitsXor hash more) hashMask * 16777619) hashMask

@@ -1,0 +1,23 @@
+// lists made, read, grown and written, whose emitted code is checked against their forms (test/wax/test_language_proof.sh)
+squares(n: int): list<int> := {
+	xs: list<int> = []
+	for i in 1 to n { xs.add(i * i) }
+	xs
+}
+summed(xs: list<int>): int := {
+	total = 0
+	for i in 1 to #xs { total = total + xs#i }
+	total
+}
+middle(a: int, b: int, c: int): int := {
+	xs = [a, b, c]
+	xs#2
+}
+changed(at: int, x: int): int := {
+	xs = squares(4)
+	xs#at = x
+	summed(xs)
+}
+law four_squares: summed(squares(4)) == 30
+law second_of_three: middle(4, 5, 6) == 5
+law one_changed: changed(2, 7) == 33

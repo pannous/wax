@@ -15,13 +15,22 @@ deriving DecidableEq
 
 structure Module extends Places where
   functions : String → Option Signature
+  /-- The functions that do an operation on values of these types. -/
+  helpers : String → List Ty → Option Signature
   /-- A function that is one operation on its parameters, and their number; the emitter writes the operation for its call. -/
   operator : String → Option (String × Nat)
   /-- A function of no parameters that is one literal; the emitter writes the literal for its call. -/
   constant : String → Option Form
 
-def rowOf (name : String) : Option Row := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder].find? (·.name == name)
+def rowOf (name : String) : Option Row := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder, .both, .either, .differing, .shift_left, .shift_right].find? (·.name == name)
 def Row.ty (row : Row) : Ty := if row.compares then .truth else .int
+/-- What the row's machine instruction alone gives of operands of these sizes, where no guard can fail. -/
+def Row.bare (row : Row) (one other : Nat) : Option Ty := match row with
+  | .sum | .difference => if max one other < 61 then some (.small (max one other + 1)) else none
+  | .product => if one + other < 62 then some (.small (one + other)) else none
+  | .quotient | .shift_left | .shift_right => none
+  | .remainder | .both | .either | .differing => if max one other < 62 then some .int else none
+  | _ => if max one other < 62 then some .truth else none
 
 def dropped : Ty → List instr
   | .nothing | .never => []
@@ -61,7 +70,7 @@ inductive Arms (m : Places) (size : Nat) (subject : localidx) (of : Ty) (result 
       Arms m size subject of result slots taken labels (pattern :: patterns) (arm :: arms) (test ++ [.IF (._RESULT result) code others])
 
 /-- The names a counted loop's rounds know: its limit and its place. -/
-def counting (slots : Slots) (key : String) (limit place : localidx) : Slots := (key, place, .int) :: (limitOf key, limit, .int) :: slots
+def counting (slots : Slots) (key : String) (limit place : localidx) (type : Ty) : Slots := (key, place, type) :: (limitOf key, limit, type) :: slots
 /-- Whether a counted loop is done: its place is at its limit. -/
 def count_done (limit place : localidx) : List instr := [.LOCAL_GET place, .LOCAL_GET limit, .RELOP (.inn .I64) (.int (.GE .S))]
 /-- The place one up. -/
@@ -70,14 +79,37 @@ def count_up (place : localidx) : List instr := [.LOCAL_GET place, .CONST (.I64 
 def count_code (limit place : localidx) (round : List instr) : List instr := [.LOCAL_SET limit, .CONST (.I64 0), .LOCAL_TEE place, .DROP] ++
   [.BLOCK (._RESULT none) [.LOOP (._RESULT none) (count_done limit place ++ (.BR_IF 1 :: (count_up place ++ round)))]]
 
+/-- The number of a form made of numbers alone, where a machine has room for it. -/
+def numbered (m : Module) : Nat → Form → Option Int
+  | _, .number n => some n
+  | fuel + 1, .call key [] => match m.constant key with
+    | some form => numbered m fuel form
+    | none => none
+  | fuel + 1, .call key [one, other] => match m.operator key, numbered m fuel one, numbered m fuel other with
+    | some (operation, 2), some a, some b => match rowOf operation with
+      | some row => match row.gives a b with
+        | .int n => if (row.divides = true → b ≠ 0) ∧ n.natAbs.log2 < Language.Forms.leastUnsaidBits then some n else none
+        | _ => none
+      | none => none
+    | _, _, _ => none
+  | _, _ => none
+
+/-- A constant's code: what the module keeps, or what this gives, kept from now on. -/
+def kept_code (keep : Keep) (code : List instr) : List instr :=
+  [.GLOBAL_GET keep.filled, .IF (._RESULT (some (.numtype (.inn .I64)))) [.GLOBAL_GET keep.held] (code ++ [.GLOBAL_SET keep.held, .CONST (.I32 1), .GLOBAL_SET keep.filled, .GLOBAL_GET keep.held])]
+
 /-- This code runs these forms in turn, leaving their values on the stack; with it each form's type and the names known after.
     `gives` is the type of the function around it; in its last place, `last`, a call may take the function's own. -/
 inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → List Label → Slots → List Form → List Ty → List instr → Slots → Prop where
   | nil : Compiled m size gives last labels slots [] [] [] slots
   | cons : Compiled m size gives false labels slots [form] [type] one between → Compiled m size gives false labels between (next :: forms) types rest after →
       Compiled m size gives last labels slots (form :: next :: forms) (type :: types) (one ++ rest) after
-  | number : word.toBitVec.toInt = n → Small n → Compiled m size gives last labels slots [.number n] [.int] [.CONST (.I64 word)] slots
+  | number : word.toBitVec.toInt = n → Small n → n.natAbs < 2 ^ bits → Compiled m size gives last labels slots [.number n] [.small bits] [.CONST (.I64 word)] slots
+  /-- its values are also of any wider type -/
+  | fitted (wider : Ty → Ty) : (∀ type : Ty, type.fits (wider type)) → Compiled m size gives last labels slots forms types code after → Compiled m size gives last labels slots forms (types.map wider) code after
   | constant : m.constant key = some form → Compiled m size gives false labels slots [form] [type] code slots → Compiled m size gives last labels slots [.call key []] [type] code slots
+  /-- a constant kept where it was computed first -/
+  | kept : keep ∈ m.kept → numbered m fuel form = some keep.value → Compiled m size gives false (.arm :: labels) slots [form] [.int] code after → Compiled m size gives last labels slots [form] [.int] (kept_code keep code) slots
   | text : m.texts.lookup t = some x → Compiled m size gives last labels slots [.text t] [.text] [.GLOBAL_GET x] slots
   | raise : Compiled m size gives false labels slots forms [.text] code after → m.raise = some place →
       Compiled m size gives last labels slots [.prim "raise_text" forms] [.never] (code ++ [.CALL place]) after
@@ -114,8 +146,8 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       Compiled m size gives last labels slots [.loop condition body] [if isOpen then .nothing else .never]
         [.BLOCK (._RESULT none) [.LOOP (._RESULT none) (one ++ (.TESTOP (.inn .I32) .EQZ :: .BR_IF 1 :: (round ++ (dropped type ++ [.BR 0]))))]] slots
   /-- a counted loop: its limit and its place stand in a local each, and the place goes up before the body runs, which leaves it alone -/
-  | count : Compiled m size gives false labels slots [limit] [.int] one between → between.takes (limitOf key) limit_place size .int → Slots.takes ((limitOf key, limit_place, .int) :: between) key place size .int →
-      Compiled m size gives false (.round (counting between key limit_place place) :: .exit (counting between key limit_place place) true :: labels) (counting between key limit_place place) [body] [type] round after → body.writes key = false ∧ body.writes (limitOf key) = false →
+  | count : Compiled m size gives false labels slots [limit] [whole] one between → whole.has 0 → between.takes (limitOf key) limit_place size whole → Slots.takes ((limitOf key, limit_place, whole) :: between) key place size whole →
+      Compiled m size gives false (.round (counting between key limit_place place whole) :: .exit (counting between key limit_place place whole) true :: labels) (counting between key limit_place place whole) [body] [type] round after → body.writes key = false ∧ body.writes (limitOf key) = false →
       Compiled m size gives last labels slots [.count key limit body] [.nothing] (one ++ count_code limit_place place (round ++ (dropped type ++ [.BR 0]))) between
   | leave : first Label.exits labels = some (place, known, true) → known.inside slots → label.toNat = place →
       Compiled m size gives last labels slots [.leave] [.never] [.BR label] slots
@@ -129,10 +161,22 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | row : Compiled m size gives false labels slots forms [.int, .int] code after → rowOf operation = some row →
       after.unused l → after.unused r → after.unused o → l.toNat < size ∧ r.toNat < size ∧ o.toNat < size → l ≠ r ∧ l ≠ o ∧ r ≠ o →
       Compiled m size gives last labels slots [.prim operation forms] [row.ty] (code ++ row_code row l r o (m.slow row)) after
-  | equal : Compiled m size gives false labels slots forms [.int, .int] code after →
-      Compiled m size gives last labels slots [.prim "i64.eq" forms] [.truth] (code ++ [.RELOP (.inn .I64) (.int .EQ)]) after
+  /-- a row whose operands are too small for a guard to fail -/
+  | bare : Compiled m size gives false labels slots forms [.small one, .small other] code after → rowOf operation = some row → row.bare one other = some type →
+      Compiled m size gives last labels slots [.prim operation forms] [type] (code ++ [row.machine]) after
+  /-- whether two ints are one, or `apart` -/
+  | equal (apart : Bool) : Compiled m size gives false labels slots forms [.int, .int] code after →
+      Compiled m size gives last labels slots [.prim (if apart then "i64.ne" else "i64.eq") forms] [.truth] (code ++ [.RELOP (.inn .I64) (.int (if apart then .NE else .EQ))]) after
   | same : Compiled m size gives false labels slots forms [.text, .text] code after → m.equal = some place →
       Compiled m size gives last labels slots [.prim "text.equal" forms] [.truth] (code ++ [.CALL place]) after
+  /-- an operation a function of the module does -/
+  | helped : Compiled m size gives false labels slots forms takes code after → m.helpers operation takes = some signature →
+      Compiled m size gives last labels slots [.prim operation forms] [signature.gives] (code ++ [.CALL signature.place]) after
+  | counted : Compiled m size gives false labels slots [subject] [.list item] code after →
+      Compiled m size gives last labels slots [.prim "list_count" [subject]] [.small 32] (code ++ [.STRUCT_GET none x 0, widen]) after
+  /-- a new list, its items' array holding just them -/
+  | listed : m.lists.lookup item = some made → item ≠ .nothing → n.toNat = forms.length → Compiled m size gives false labels slots forms (List.replicate forms.length item) code after →
+      Compiled m size gives last labels slots [.listed forms] [.list item] (.CONST (.I32 n) :: (code ++ [.ARRAY_NEW_FIXED made.items n, .CONST (.I32 0), .CONST (.I32 0), .STRUCT_NEW made.place])) after
   | word : m.operator key = some (operation, forms.length) → Compiled m size gives false labels slots [.prim operation forms] [type] code after →
       Compiled m size gives last labels slots [.call key forms] [type] code after
   | call : Compiled m size gives false labels slots forms signature.takes code after → m.functions key = some signature →
@@ -143,7 +187,7 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
 variable {functions : Array funcinst} {heap : Heap functions}
 
 /-- How a run ends that the program itself ends: a stop is a trap, a raise an exception with its text. -/
-inductive Falls (heap : Heap functions) (s : store) : Language.Forms.Outcome → Outcome → Prop where
+inductive Falls (heap : Heap functions) (s : Memory) : Language.Forms.Outcome → Outcome → Prop where
   | stopped : Falls heap s (.stopped why) .trap
   | raised : heap.raised s exception t → Falls heap s (.raised (.text t)) (.thrown exception)
 theorem Falls.comes (h : Falls heap s ending outcome) : Language.Forms.Comes ending := by cases h <;> constructor
@@ -196,8 +240,8 @@ theorem limitOf_other : limitOf key ≠ key := by
   simp only [limitOf, String.length_append] at this
   have some : ("·limit" : String).length = 6 := by decide
   omega
-theorem counting_grows {slots : Slots} (one : slots.takes (limitOf key) limit size .int) (two : Slots.takes ((limitOf key, limit, .int) :: slots) key place size .int) {name entry} (h : slots.lookup name = some entry) :
-    (counting slots key limit place).lookup name = some entry := lookup_grows two.2.2 (lookup_grows one.2.2 h)
+theorem counting_grows {slots : Slots} (one : slots.takes (limitOf key) limit size type) (two : Slots.takes ((limitOf key, limit, type) :: slots) key place size type) {name entry} (h : slots.lookup name = some entry) :
+    (counting slots key limit place type).lookup name = some entry := lookup_grows two.2.2 (lookup_grows one.2.2 h)
 theorem Compiled.grows (h : Compiled m size gives last labels slots forms types code after) : ∀ {key entry}, slots.lookup key = some entry → after.lookup key = some entry := by
   induction h with
   | cons _ _ one two => exact fun h => two (one h)
@@ -207,9 +251,9 @@ theorem Compiled.grows (h : Compiled m size gives last labels slots forms types 
   | only _ ih | give _ _ ih | handed _ ih | dead _ ih | hand _ _ _ ih => exact ih
   | block _ _ one two => exact fun h => two (one h)
   | choose _ _ _ _ _ _ ih _ _ => exact ih
-  | count _ _ _ _ _ ih _ => exact ih
-  | row _ _ _ _ _ _ _ ih => exact ih
-  | equal _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
+  | count _ _ _ _ _ _ ih _ => exact ih
+  | row _ _ _ _ _ _ _ ih | bare _ _ _ ih | fitted _ _ _ ih => exact ih
+  | helped _ _ ih | counted _ ih | listed _ _ _ _ ih | equal _ _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
   | raise _ _ ih | same _ _ ih => exact ih
   | word _ _ ih => exact ih
   | call _ _ ih => exact ih
@@ -253,9 +297,9 @@ theorem word_ends {name : String} {parameters : List String} {operation : String
     · next after_forms values inner =>
       have size := given_length inner
       have means := run
-      have kept := Language.Forms.operate_called after_forms operation values
-      have own := Language.Forms.operate_beside after_forms after_forms.locals operation values
-      have beside := Language.Forms.operate_beside after_forms (parameters.zip values) operation values
+      have kept := program.operate_called after_forms operation values
+      have own := program.operate_beside after_forms after_forms.locals operation values
+      have beside := program.operate_beside after_forms (parameters.zip values) operation values
       rw [means] at kept own beside
       have := Language.Forms.Ends.call (values := values) ⟨d, inner⟩ known (count.trans size.symm)
         (.prim (Language.Forms.names_give apart (count.trans size.symm) fun _ _ found => found) beside ended) (by rw [kept]; exact ended)

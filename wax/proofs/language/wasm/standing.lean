@@ -1,6 +1,7 @@
 /- What the values, the names and the variables of a running program are in its wasm: which words and references stand for
    which values, and where among the locals each name's value is. -/
 import rows
+import arrays
 import forms
 namespace Language.Wasm
 open _root_.Wasm Language.Words
@@ -27,8 +28,9 @@ instance {known slots : Slots} : Decidable (known.inside slots) := inferInstance
 variable {functions : Array funcinst} {heap : Heap functions}
 
 /-- A value of this type in a store, as the stack holds it. -/
-inductive Stands (heap : Heap functions) (s : store) : Ty → Value → List val → Prop where
+inductive Stands (heap : Heap functions) (s : Memory) : Ty → Value → List val → Prop where
   | int : heap.holds s word n → Stands heap s .int (.int n) [int64 word]
+  | small : heap.holds s word n → n.natAbs < 2 ^ bits → Stands heap s (.small bits) (.int n) [int64 word]
   | truth : Stands heap s .truth (.truth yes) [number (.I32 (boolToU32 yes))]
   /-- a value nothing asks for: a statement's -/
   | nothing : Stands heap s .nothing value []
@@ -38,26 +40,51 @@ inductive Stands (heap : Heap functions) (s : store) : Ty → Value → List val
       (∀ (i : Nat) type part v, made.parts[i]? = some type → parts[i]? = some part → vs[i]? = some v → Stands heap s type part [v]) →
       Stands heap s (.enum made.enum) (.case word parts) [.ref (.REF_STRUCT_ADDR address)]
 
-  /-- An instance is held by its place, the same place among the objects of the store and of the forms. -/
-  | record {made : Class} : heap.classes.lookup word = some made → heap.types made.place = some type → (heap.objects s)[place]? = some address →
-      kind s address = some (type, some (.val (number (.I32 made.tag)))) → Stands heap s (.record word) (.object place) [.ref (.REF_STRUCT_ADDR address)]
+  /-- An object is held by its place, the same place among the objects of the store and of the forms. -/
+  | record : s.placed[place]? = some (address, .record word) → Stands heap s (.record word) (.object place) [.ref (.REF_STRUCT_ADDR address)]
+  | list : s.placed[place]? = some (address, .list item) → Stands heap s (.list item) (.object place) [.ref (.REF_STRUCT_ADDR address)]
 
 /-- Several values, the last on top. -/
-inductive StandAll (heap : Heap functions) (s : store) : List Ty → List Value → List val → Prop where
+inductive StandAll (heap : Heap functions) (s : Memory) : List Ty → List Value → List val → Prop where
   | nil : StandAll heap s [] [] []
   | cons : Stands heap s type value one → StandAll heap s types values more → StandAll heap s (type :: types) (value :: values) (more ++ one)
 
 theorem Stands.later (h : Stands heap s type value vs) (later : heap.Later s s') : Stands heap s' type value vs := by
   induction h with
   | int holds => exact .int (later.2.1 _ _ holds)
+  | small holds few => exact .small (later.2.1 _ _ holds) few
   | text is => exact .text (later.2.2.1 _ _ is)
   | case known typed there parts size _ ih => exact .case known typed (later.2.2.2.1 _ _ there ⟨_, _, known, typed⟩) parts size ih
-  | record known typed there kind => have after := later.2.2.2.2 _ _ there; exact .record known typed after.1 (after.2.trans kind)
+  | record there => exact .record (later.2.2.2.2 _ _ there)
+  | list there => exact .list (later.2.2.2.2 _ _ there)
   | truth => exact .truth
   | nothing => exact .nothing
 theorem StandAll.one (h : StandAll heap s [type] [value] vs) : Stands heap s type value vs := by
   cases h with | cons one none => cases none; simpa using one
 theorem Stands.all (h : Stands heap s type value vs) : StandAll heap s [type] [value] vs := by simpa using StandAll.cons h .nil
+
+theorem Stands.fitted {type wider : Ty} (h : Stands heap s type value vs) (fits : type.fits wider) : Stands heap s wider value vs := by
+  cases h with
+  | small holds few =>
+    cases wider <;> simp only [Ty.fits, reduceCtorEq] at fits
+    · exact .int holds
+    · exact .small holds (Nat.lt_of_lt_of_le few (Nat.pow_le_pow_right (by decide) fits))
+  | _ => cases fits; constructor <;> assumption
+theorem StandAll.fitted (h : StandAll heap s types values vs) {wider : Ty → Ty} (fits : ∀ type : Ty, type.fits (wider type)) : StandAll heap s (types.map wider) values vs := by
+  induction h with
+  | nil => exact .nil
+  | cons one _ ih => exact .cons (one.fitted (fits _)) ih
+/-- A value of a type that has numbers is one of them. -/
+theorem Stands.numbered (h : Stands heap s type value vs) (some_number : type.has 0) : ∃ n word, value = .int n ∧ vs = [int64 word] ∧ heap.holds s word n ∧ type.has n := by
+  cases h with
+  | int holds => exact ⟨_, _, rfl, rfl, holds, trivial⟩
+  | small holds few => exact ⟨_, _, rfl, rfl, holds, few⟩
+  | _ => exact absurd some_number (by simp [Ty.has])
+theorem Stands.of_number (has : Ty.has type n) (holds : heap.holds s word n) : Stands heap s type (.int n) [int64 word] := by
+  cases type <;> first | exact .int holds | exact .small holds has | exact absurd has (by simp [Ty.has])
+/-- With a number a type has every one that is no larger. -/
+theorem Ty.has.less {type : Ty} (h : type.has n) (less : m.natAbs ≤ n.natAbs) : type.has m := by
+  cases type <;> simp only [Ty.has] at h ⊢; omega
 
 theorem lookup_filtered {name key : String} {value : Value} {variables : List (String × Value)} (other : (name == key) = false) (h : variables.lookup name = some value) :
     (variables.filter (·.1 != key)).lookup name = some value := by
@@ -76,30 +103,76 @@ theorem lookup_filtered {name key : String} {value : Value} {variables : List (S
       · rw [List.lookup_cons, apart]; exact ih h
       · exact ih h
 
-/-- An object as a struct: a tag, and each field's value at its place. -/
-inductive Shaped (heap : Heap functions) (s : store) : Language.Forms.Object → structaddr → Prop where
+/-- Where a list keeps its items: how many, in which array, from which place on; and up to which place other lists share the array. -/
+structure Span where
+  count : u32
+  array : arrayaddr
+  start : u32
+  shares : u32
+def Span.fields (span : Span) : Array fieldval :=
+  #[.val (number (.I32 span.count)), .val (.ref (.REF_ARRAY_ADDR span.array)), .val (number (.I32 span.start)), .val (number (.I32 span.shares))]
+/-- The place after the list's last item. -/
+def Span.stop (span : Span) : Nat := span.start.toNat + span.count.toNat
+/-- The struct here is a list's, with this span. -/
+def Memory.spans (s : Memory) (address : structaddr) (span : Span) : Prop := ∃ type, s.STRUCTS[address]? = some ⟨type, span.fields⟩
+
+/-- What two lists of one array know of each other: neither reads past what the other holds for shared, and one of them holds all of the array for shared. -/
+def Memory.beside (s : Memory) (first second : Span) : Prop := first.stop ≤ second.shares.toNat ∧ second.stop ≤ first.shares.toNat ∧
+  ∀ kept, s.ARRAYS[first.array]? = some kept → first.shares.toNat = kept.FIELDS.size ∨ second.shares.toNat = kept.FIELDS.size
+theorem Memory.beside.turned {s : Memory} (h : s.beside first second) (same : first.array = second.array) : s.beside second first :=
+  ⟨h.2.1, h.1, fun kept is => (h.2.2 kept (same ▸ is)).symm⟩
+
+/-- An object as a struct of its type: an instance's tag and each field's value at its place, or a list's span and its items in the array. -/
+inductive Shaped (heap : Heap functions) (s : Memory) : Language.Forms.Object → structaddr × Ty → Prop where
   | record {made : Class} {vs : List val} {fields : List (String × Value)} : heap.classes.lookup word = some made → heap.types made.place = some type →
       s.STRUCTS[address]? = some ⟨type, (.val (number (.I32 made.tag)) :: vs.map .val).toArray⟩ → vs.length = made.parts.length →
       (∀ (i : Nat) name type, made.fields[i]? = some name → made.parts[i]? = some type → ∃ value v, fields.lookup name = some value ∧ vs[i]? = some v ∧ Stands heap s type value [v]) →
-      Shaped heap s (.record word fields) address
+      Shaped heap s (.record word fields) (address, .record word)
+  | list {span : Span} {held : arrayinst} {items : List Value} : s.spans address span → span.array ∈ s.arrays → s.ARRAYS[span.array]? = some held →
+      held.FIELDS.size < 2 ^ 32 → (∀ field ∈ held.FIELDS, ∃ v, field = .val v) → span.count.toNat = items.length → span.stop ≤ held.FIELDS.size → span.shares.toNat ≤ held.FIELDS.size → (span.start = 0 ∨ span.shares.toNat = held.FIELDS.size) →
+      (∀ (i : Nat) value, items[i]? = some value → ∃ v, held.FIELDS[span.start.toNat + i]? = some (.val v) ∧ Stands heap s item value [v]) →
+      Shaped heap s (.list items) (address, .list item)
 
-/-- The forms' objects are the store's, one by one. -/
-structure Held (heap : Heap functions) (objects : List Language.Forms.Object) (s : store) : Prop where
-  size : (heap.objects s).length = objects.length
-  shaped : ∀ (place : Nat) object address, objects[place]? = some object → (heap.objects s)[place]? = some address → Shaped heap s object address
+/-- The forms' objects are the store's, one by one; and where two lists share an array, each knows how far the other reads in it. -/
+structure Held (heap : Heap functions) (objects : List Language.Forms.Object) (s : Memory) : Prop where
+  size : s.placed.length = objects.length
+  shaped : ∀ (place : Nat) object entry, objects[place]? = some object → s.placed[place]? = some entry → Shaped heap s object entry
+  apart : ∀ (one two : Nat) (a b : structaddr) (type other : Ty) (first second : Span), one ≠ two → s.placed[one]? = some (a, .list type) → s.placed[two]? = some (b, .list other) →
+    s.spans a first → s.spans b second → first.array = second.array → s.beside first second
 
-theorem Shaped.later {object : Language.Forms.Object} (h : Shaped heap s object address) (later : heap.Later s s') (kept : s'.STRUCTS[address]? = s.STRUCTS[address]?) : Shaped heap s' object address := by
+theorem Shaped.later {object : Language.Forms.Object} (h : Shaped heap s object entry) (later : heap.Later s s') (kept : s'.STRUCTS[entry.1]? = s.STRUCTS[entry.1]?)
+    (items : ∀ array ∈ s.arrays, array ∈ s'.arrays ∧ s'.ARRAYS[array]? = s.ARRAYS[array]?) : Shaped heap s' object entry := by
   cases h with
   | record known typed there size holds =>
     exact .record known typed (kept.trans there) size fun i name type one two => let ⟨value, v, a, b, c⟩ := holds i name type one two; ⟨value, v, a, b, c.later later⟩
+  | list spans own there few plain count room shares start holds =>
+    obtain ⟨own, same⟩ := items _ own
+    exact .list (let ⟨type, is⟩ := spans; ⟨type, kept.trans is⟩) own (same.trans there) few plain count room shares start fun i value is => let ⟨v, a, b⟩ := holds i value is; ⟨v, a, b.later later⟩
+theorem Memory.spans.one {s : Memory} (h : s.spans address span) (other : s.spans address span') : span = span' := by
+  obtain ⟨_, one⟩ := h; obtain ⟨_, two⟩ := other
+  have same := one.symm.trans two
+  simp only [Option.some.injEq, structinst.mk.injEq, Span.fields, Array.mk.injEq, List.cons.injEq, fieldval.val.injEq, number] at same
+  cases span; cases span'; simp_all
+theorem Held.own_array {objects : List Language.Forms.Object} {s : Memory} {place : Nat} {item : Ty} (h : Held heap objects s) (there : s.placed[place]? = some (address, .list item)) (is : s.spans address span) : span.array ∈ s.arrays := by
+  have inside : place < objects.length := h.size ▸ (List.getElem?_eq_some_iff.mp there).1
+  have shaped := h.shaped _ _ _ (List.getElem?_eq_getElem inside) there
+  generalize objects[place] = one at shaped
+  cases shaped with | list spans own => exact is.one spans ▸ own
 theorem Held.quiet {objects : List Language.Forms.Object} (h : Held heap objects s) (quiet : heap.Quiet s s') : Held heap objects s' where
   size := by rw [quiet.objects]; exact h.size
-  shaped place object address one two := by
+  shaped place object entry one two := by
     rw [quiet.objects] at two
-    exact (h.shaped place object address one two).later quiet.later (quiet.kept _ (List.mem_of_getElem? two))
+    exact (h.shaped place object entry one two).later quiet.later (quiet.kept _ (List.mem_of_getElem? two)) fun array member => ⟨quiet.arrays ▸ member, quiet.items array member⟩
+  apart one two a b type other first second no at_one at_two is_one is_two := by
+    rw [quiet.objects] at at_one at_two
+    have is_one : s.spans a first := let ⟨type, is⟩ := is_one; ⟨type, (quiet.kept _ (List.mem_of_getElem? at_one)).symm.trans is⟩
+    have is_two : s.spans b second := let ⟨type, is⟩ := is_two; ⟨type, (quiet.kept _ (List.mem_of_getElem? at_two)).symm.trans is⟩
+    intro same
+    have ⟨a, b, c⟩ := h.apart one two a b type other first second no at_one at_two is_one is_two same
+    exact ⟨a, b, fun kept is => c kept ((quiet.items _ (h.own_array at_one is_one)).symm.trans is)⟩
 
 /-- Each known name's value stands in its local, and each object in the store. -/
-structure Good (heap : Heap functions) (size : Nat) (slots : Slots) (state : State) (s : store) (locals : Locals) : Prop where
+structure Good (heap : Heap functions) (size : Nat) (slots : Slots) (state : State) (s : Memory) (locals : Locals) : Prop where
   size_is : locals.size = size
   objects : Held heap state.objects s
   holds : ∀ key place type, slots.lookup key = some (place, type) → ∃ value v, state.locals.lookup key = some value ∧ At locals place v ∧ Stands heap s type value [v]
@@ -176,4 +249,27 @@ theorem Stands.single (h : Stands heap s type value vs) (some_value : type ≠ .
 
 theorem Slots.inside.grows {known slots : Slots} (h : known.inside slots) : ∀ {key entry}, known.lookup key = some entry → slots.lookup key = some entry :=
   fun found => (h _ (lookup_mem found)).trans found
+
+/-! ### What a function that does an operation is asked -/
+
+/-- The function at this place does the operation: called with what stands for the operation's values, it leaves the objects
+    and the value the operation gives, or it ends as the operation does; nothing is said where that needs too much room. -/
+def Heap.Operates (heap : Heap functions) (m : moduleinst) (x : funcidx) (operation : String) (takes : List Ty) (gives : Ty) : Prop :=
+  ∃ address, m.FUNCS[x.toNat]? = some address ∧ ∀ {d} {s : Memory} {own under values vs type rest after outcome} {state : State}, heap.ready s → Held heap state.objects s → StandAll heap s takes values vs →
+    Within d (s, own) (under ++ pushed vs ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) after outcome →
+      state.outgrown operation values = true ∨ ∃ s' : Memory, heap.Later s s' ∧ Held heap (state.operate operation values).1.objects s' ∧
+        ((∃ value vs', (state.operate operation values).2 = .value value ∧ Stands heap s' gives value vs' ∧ Within d (s', own) (under ++ pushed vs') rest after outcome) ∨
+          (after = ((s' : store), own) ∧ ∃ t exception, (state.operate operation values).2 = .raised (.text t) ∧ heap.raised s' exception t ∧ outcome = .thrown exception))
+
+/-- This code raises the text. -/
+def Heap.Refuses (heap : Heap functions) (m : moduleinst) (code : List instr) (t : String) : Prop :=
+  ∀ {d} {s : Memory} {locals after outcome}, heap.ready s → Within d (s, ⟨locals, m⟩) [] code after outcome →
+    ∃ (s' : Memory) (exception : exnaddr), heap.Quiet s s' ∧ heap.raised s' exception t ∧ after = ((s' : store), ⟨locals, m⟩) ∧ outcome = .thrown exception
+
+/-- The module's own types stand behind each list. -/
+def Heap.Listed (heap : Heap functions) (m : moduleinst) : Prop := ∀ item (made : Listing), heap.lists.lookup item = some made →
+  (∃ type fields, heap.types made.place = some type ∧ m.TYPES[made.place.toNat]? = some type ∧ expanddt type = some (.STRUCT fields) ∧ fields.length = 4 ∧ ∀ field ∈ fields, ∃ held, field.zt = .valtype held) ∧
+    ∃ array blank, Holds m made.items array blank
+
+abbrev noSuchItem : String := "this list has no item at this place"
 end Language.Wasm

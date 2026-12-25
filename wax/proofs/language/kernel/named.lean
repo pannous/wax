@@ -62,10 +62,12 @@ theorem if_does {truth : Bool} : doesFirst program [.truth true, .truth false] [
   cases truth <;> simp [doesFirst, Pattern.held, State.hold]
 end
 
+/-- The forms alone say what each operation gives, however large. -/
+theorem operates_all {state : State} {name : String} {values : List Value} : exported.operate state name values = state.operate name values := rfl
 /-- Computes what a body does down to its calls. -/
 syntax "body_does" (" [" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
 macro_rules
-  | `(tactic| body_does [$more,*]) => `(tactic| simp [if_does, ↓first_case, ↓first_any, ↓first_name, ↓on_value, ↓on_given, ↓on_raised, ↓there, ↓chooses, ↓does, ↓doesAll, State.read, State.write, hold_done, hold_next, State.operate, operation, held_case, held_name, held_any, all_held, none_held, replaced, last, called_value, called_given, called_raised, look_here, look_past, -List.append_assoc, $more,*])
+  | `(tactic| body_does [$more,*]) => `(tactic| simp [if_does, ↓first_case, ↓first_any, ↓first_name, ↓on_value, ↓on_given, ↓on_raised, ↓there, ↓chooses, ↓does, ↓doesAll, State.read, State.write, hold_done, hold_next, State.operate, operation, operates_all, held_case, held_name, held_any, all_held, none_held, replaced, last, called_value, called_given, called_raised, look_here, look_past, -List.append_assoc, $more,*])
   | `(tactic| body_does) => `(tactic| body_does [])
 
 abbrev Gives (program : Program) (key : String) (values : List Value) (value : Value) : Prop :=
@@ -79,19 +81,26 @@ theorem Gives.run {program : Program} {before : State} {key : String} {values : 
 theorem Gives.calls {program : Program} {key : String} {values : List Value} {value : Value} (h : Gives program key values value) (state : State) (post : Post) :
     Calls program key values state post ↔ post (.value value) state := (h state).gives post
 
-theorem same_texts (a b : String) : Gives exported (key% "== (text, text) -> bool") [.text a, .text b] (.truth (a = b)) := by
+/-- The program with room without end or on a machine. -/
+abbrev on (machine : Bool) : Program := { exported with machine }
+theorem operates_on {machine : Bool} {state : State} {name : String} {values : List Value} :
+    (on machine).operate state name values = if machine && state.outgrown name values then (state, .stuck unsaid) else state.operate name values := rfl
+theorem same_texts_on (machine : Bool) (a b : String) : Gives (on machine) (key% "== (text, text) -> bool") [.text a, .text b] (.truth (a = b)) := by
   intro state
   refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
-  body_does
+  body_does [operates_on, State.outgrown]
+theorem same_texts (a b : String) : Gives exported (key% "== (text, text) -> bool") [.text a, .text b] (.truth (a = b)) := same_texts_on false a b
 
-theorem level_same_there : exported.function (key% "level_same (Level, Level) -> bool") = some (function% "level_same (Level, Level) -> bool") := by rfl
+variable {machine : Bool}
+theorem level_same_there : (on machine).function (key% "level_same (Level, Level) -> bool") = some (function% "level_same (Level, Level) -> bool") := by rfl
 set_option maxHeartbeats 2000000 in
 /-- The kernel's comparison of two levels answers yes for equal levels alone. -/
-theorem level_same_is (a b : Level) : Gives exported (key% "level_same (Level, Level) -> bool") [a.held, b.held] (.truth (a = b)) := by
+theorem level_same_on (a b : Level) : Gives (on machine) (key% "level_same (Level, Level) -> bool") [a.held, b.held] (.truth (a = b)) := by
   induction a generalizing b with
   | zero => intro state; refine .of_does level_same_there rfl ?_; cases b <;> body_does [Level.held]
-  | parameter name => intro state; refine .of_does level_same_there rfl ?_; cases b <;> body_does [Level.held, ↓(same_texts name _).calls]
+  | parameter name => intro state; refine .of_does level_same_there rfl ?_; cases b <;> body_does [Level.held, ↓(same_texts_on machine name _).calls]
   | successor of ih => intro state; refine .of_does level_same_there rfl ?_; cases b <;> body_does [Level.held, ↓(ih _).calls]
   | max left right hl hr => intro state; refine .of_does level_same_there rfl ?_; cases b <;> body_does [Level.held, ↓(hl _).calls, ↓(hr _).calls]; exact ⟨fun is _ => is, fun no is => absurd is no⟩
   | imax left right hl hr => intro state; refine .of_does level_same_there rfl ?_; cases b <;> body_does [Level.held, ↓(hl _).calls, ↓(hr _).calls]; exact ⟨fun is _ => is, fun no is => absurd is no⟩
+theorem level_same_is (a b : Level) : Gives exported (key% "level_same (Level, Level) -> bool") [a.held, b.held] (.truth (a = b)) := level_same_on (machine := false) a b
 end Language.Kernel

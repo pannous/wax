@@ -28,7 +28,8 @@ A finished run is taken apart instruction by instruction (`runs.lean`, `instruct
 code is computed (`straight.lean`), the rows of int arithmetic follow (`guards.lean`, `calls.lean`, `rows.lean`).  
 `standing.lean` says which wasm value stands for which value of the forms: an instance is an object by its place, the  
 forms' k-th object being the store's k-th struct of a class's type. `patterns.lean` tests and opens a match's patterns,  
-`records.lean` makes structs and writes their fields, and `compiled.lean` says which code stands for which form. A proof by the height of the run closes the circle of calls  
+`records.lean` makes structs and writes their fields, `arrays.lean`, `spans.lean` and `helpers.lean` do the lists (a list  
+is a span of a shared array), `bits.lean` the shifts and bit operations, and `compiled.lean` says which code stands for which form. A proof by the height of the run closes the circle of calls  
 (`sound.lean`), `checks.lean` is the validator and `decoded.lean` applies it to a module's bytes; all in  
 `wax/proofs/language/wasm/`.  
 
@@ -46,7 +47,9 @@ forms' k-th object being the store's k-th struct of a class's type. `patterns.le
 - **Both ways at once**: a pure function has a Lean definition and forms. A bridge, `Runs f args v → v = f args`, joins  
   them, so what is proven of the definition holds for the run; it is what `EndingRuns` of `levels.lean` assumes.  
 - An int is unbounded: a small one an i64, any other a big int through the library's words, whose contract is a named  
-  assumption until they are proven.  
+  assumption until they are proven. The contract covers results of less than 2^30 bits, for no memory holds every int:  
+  `Program.within` is the program on such a machine, where a larger int or list leaves the run unsaid. Without that  
+  bound no module satisfies the contract, and a theorem resting on it would say nothing.  
 - Where only a Lean copy of an algorithm is proven, its name and its ledger row say **model**.  
 
 ## What is assumed  

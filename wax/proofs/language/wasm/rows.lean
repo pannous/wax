@@ -1,6 +1,7 @@
 /- The int rows as the emitter writes them (wax/core/emit/primitives.wax checked_int): the machine's instruction, the
    guards on its operands and its result, and the slow word where one fails. -/
 import calls
+import bits
 namespace Language.Wasm
 open _root_.Wasm Language.Words
 
@@ -37,10 +38,19 @@ def result_test (o : localidx) : List instr := flipped .SHL 1 o ++ below_zero
 def factors_test (l r : localidx) : List instr :=
   flipped (.SHR .S) 63 l ++ (flipped (.SHR .S) 63 r ++ [.BINOP (.inn .I64) (.int .OR), .CONST (.I64 0x7fffffff), .RELOP (.inn .I64) (.int (.GE .S))])
 
+/-- The count of a shift is in the machine's reach: 0 to 63. -/
+def count_test (r : localidx) : List instr := [.LOCAL_GET r, .CONST (.I64 64), .RELOP (.inn .I64) (.int (.GE .U))]
+/-- The operand comes back where its result is shifted back. -/
+def reversible_test (l r o : localidx) : List instr := [.LOCAL_GET o, .LOCAL_GET r, .BINOP (.inn .I64) (.int (.SHR .S)), .LOCAL_GET l, .RELOP (.inn .I64) (.int .NE)]
+abbrev or_test : instr := .BINOP (.inn .I32) (.int .OR)
+
 /-- What each guard leaves: 0 where it lets the machine's result stand. -/
 def operands_word (a b : u64) : u32 := WasmIntOps.ilt_s (N := 64) (doubled64 a ||| doubled64 b) 0
 def result_word (a : u64) : u32 := WasmIntOps.ilt_s (N := 64) (doubled64 a) 0
 def factors_guard (a b : u64) : u32 := WasmIntOps.ige_s (N := 64) (signed64 a ||| signed64 b) 0x7fffffff
+
+def count_word (b : u64) : u32 := boolToU32 (decide (b ≥ 64))
+def reversible_word (a b w : u64) : u32 := boolToU32 (WasmIntOps.ishr_s (N := 64) w b.toBitVec.toNat.toUInt32 != a)
 
 theorem operands_pass : operands_word a b = 0 ↔ Small a.toBitVec.toInt ∧ Small b.toBitVec.toInt :=
   (passes_or (doubled64 a) (doubled64 b)).trans (and_congr (passes_small a) (passes_small b))
@@ -56,34 +66,56 @@ theorem straight_factors (one : At locals l (int64 a)) (two : At locals r (int64
     straight locals stack (factors_test l r ++ rest) = straight locals (number (.I32 (factors_guard a b)) :: stack) rest := by
   rw [factors_test, List.append_assoc, straight_signed one, List.append_assoc, straight_signed two]; rfl
 
-/-- The rows this validator knows, by their names in the kernel's table. -/
+theorem straight_count (is : At locals r (int64 b)) : straight locals stack (count_test r ++ rest) = straight locals (number (.I32 (count_word b)) :: stack) rest := by
+  rw [count_test, List.cons_append, straight_get is]; rfl
+theorem straight_reversible (one : At locals l (int64 a)) (two : At locals r (int64 b)) (three : At locals o (int64 w)) :
+    straight locals stack (reversible_test l r o ++ rest) = straight locals (number (.I32 (reversible_word a b w)) :: stack) rest := by
+  rw [reversible_test, List.cons_append, straight_get three, List.cons_append, straight_get two, List.cons_append]
+  show straight locals (_ :: stack) (.LOCAL_GET l :: _) = _
+  rw [straight_get one]; rfl
+
+/-- The rows this validator knows, by their names in the kernel's table; `both`, `either` and `differing` are bit by bit: and, or, xor. -/
 inductive Row where
-  | below | not_above | above | not_below | sum | difference | product | quotient | remainder
+  | below | not_above | above | not_below | sum | difference | product | quotient | remainder | both | either | differing | shift_left | shift_right
 deriving DecidableEq, Repr
 
 namespace Row
 def name : Row → String
   | below => "int.lt" | not_above => "int.le" | above => "int.gt" | not_below => "int.ge" | sum => "int.add" | difference => "int.sub" | product => "int.mul"
-  | quotient => "int.div" | remainder => "int.rem"
+  | quotient => "int.div" | remainder => "int.rem" | both => "int.and" | either => "int.or" | differing => "int.xor"
+  | shift_left => "int.shl" | shift_right => "int.shr"
 def machine : Row → instr
   | below => .RELOP (.inn .I64) (.int (.LT .S)) | not_above => .RELOP (.inn .I64) (.int (.LE .S))
   | above => .RELOP (.inn .I64) (.int (.GT .S)) | not_below => .RELOP (.inn .I64) (.int (.GE .S))
   | sum => .BINOP (.inn .I64) (.int .ADD) | difference => .BINOP (.inn .I64) (.int .SUB) | product => .BINOP (.inn .I64) (.int .MUL)
   | quotient => .BINOP (.inn .I64) (.int (.DIV .S)) | remainder => .BINOP (.inn .I64) (.int (.REM .S))
+  | both => .BINOP (.inn .I64) (.int .AND) | either => .BINOP (.inn .I64) (.int .OR) | differing => .BINOP (.inn .I64) (.int .XOR)
+  | shift_left => .BINOP (.inn .I64) (.int .SHL) | shift_right => .BINOP (.inn .I64) (.int (.SHR .S))
 def compares : Row → Bool | below | not_above | above | not_below => true | _ => false
+/-- A row whose result is a small int wherever its operands are. -/
+def keeps : Row → Bool | remainder | both | either | differing => true | _ => false
 def test (row : Row) (l r o : localidx) : List instr :=
-  if row.compares ∨ row = remainder then operands_test l r
+  if row.compares ∨ row.keeps then operands_test l r
   else if row = product then factors_test l r
-  else operands_test l r ++ (result_test o ++ [.BINOP (.inn .I32) (.int .OR)])
+  else if row = shift_right then operands_test l r ++ (count_test r ++ [or_test])
+  else if row = shift_left then operands_test l r ++ (count_test r ++ (or_test :: (result_test o ++ (or_test :: (reversible_test l r o ++ [or_test])))))
+  else operands_test l r ++ (result_test o ++ [or_test])
 /-- A row that divides; the machine traps where its divisor is 0. -/
 def divides : Row → Bool | quotient | remainder => true | _ => false
-/-- Where the row has a result. -/
-def asked (row : Row) (_ b : Int) : Prop := row.divides = true → b ≠ 0
-/-- What the row computes on whole numbers, as a property of its value in a store. -/
-def right (heap : Heap functions) (row : Row) (a b : Int) : Right := match row with
-  | below => truth (decide (a < b)) | not_above => truth (decide (a ≤ b)) | above => truth (decide (a > b)) | not_below => truth (decide (a ≥ b))
-  | sum => heap.whole (a + b) | difference => heap.whole (a - b) | product => heap.whole (a * b)
-  | quotient => heap.whole (a.tdiv b) | remainder => heap.whole (a.tmod b)
+/-- What the row computes on whole numbers. -/
+def gives (row : Row) (a b : Int) : Language.Forms.Value := match row with
+  | below => .truth (a < b) | not_above => .truth (a ≤ b) | above => .truth (a > b) | not_below => .truth (a ≥ b)
+  | sum => .int (a + b) | difference => .int (a - b) | product => .int (a * b)
+  | quotient => .int (a.tdiv b) | remainder => .int (a.tmod b)
+  | both => .int (Language.Forms.bitsAnd a b) | either => .int (Language.Forms.bitsOr a b) | differing => .int (Language.Forms.bitsXor a b)
+  | shift_left => .int (Language.Forms.shifted a b) | shift_right => .int (Language.Forms.shifted a (-b))
+/-- Where the row has a result, and one a machine has room for. -/
+def asked (row : Row) (a b : Int) : Prop := (row.divides = true → b ≠ 0) ∧ ∀ n, row.gives a b = .int n → n.natAbs.log2 < Language.Forms.leastUnsaidBits
+/-- The row's result as a property of its value in a store. -/
+def right (heap : Heap functions) (row : Row) (a b : Int) : Right := match row.gives a b with
+  | .int n => heap.whole n
+  | .truth yes => truth yes
+  | _ => fun _ _ => False
 def result (row : Row) : valtype := .numtype (.inn (if row.compares then .I32 else .I64))
 end Row
 
@@ -96,6 +128,69 @@ theorem either_fails (a b : u32) : (WasmIntOps.ior (N := 32) a b : u32) = 0 ↔ 
   show a ||| b = 0 ↔ _
   simp only [← UInt32.toBitVec_inj, UInt32.toBitVec_or]
   exact BitVec.or_eq_zero_iff
+
+/-- The machine's shifts by a count in its reach. -/
+theorem machine_count {v : u64} (less : v.toBitVec.toNat < 64) : (v.toBitVec.toNat.toUInt32.toNat.toUInt64 % 64).toBitVec.toNat = v.toBitVec.toNat := by
+  change v.toNat < 64 at less
+  show (v.toNat.toUInt32.toNat.toUInt64 % 64).toNat = v.toNat
+  have : v.toNat.toUInt32.toNat = v.toNat := by rw [Nat.toUInt32, UInt32.toNat_ofNat']; omega
+  rw [this, UInt64.toNat_mod, Nat.toUInt64, UInt64.toNat_ofNat']
+  show v.toNat % 2 ^ 64 % 64 = _
+  omega
+theorem machine_left (u v : u64) (less : v.toBitVec.toNat < 64) : (WasmIntOps.ishl (N := 64) u v.toBitVec.toNat.toUInt32).toBitVec = u.toBitVec <<< v.toBitVec.toNat := by
+  show (u <<< (v.toBitVec.toNat.toUInt32.toNat.toUInt64 % 64)).toBitVec = _
+  have count := machine_count less
+  generalize v.toBitVec.toNat.toUInt32.toNat.toUInt64 % 64 = k at *
+  rw [UInt64.toBitVec_shiftLeft, BitVec.shiftLeft_eq', BitVec.toNat_umod, count]
+  congr 1; exact Nat.mod_eq_of_lt less
+theorem machine_right (u v : u64) (less : v.toBitVec.toNat < 64) : (WasmIntOps.ishr_s (N := 64) u v.toBitVec.toNat.toUInt32).toBitVec = u.toBitVec.sshiftRight v.toBitVec.toNat := by
+  simp only [WasmIntOps.ishr_s]
+  have count := machine_count less
+  generalize v.toBitVec.toNat.toUInt32.toNat.toUInt64 % 64 = k at *
+  rw [← count] at less ⊢
+  have sign : (u &&& (0x8000000000000000 : UInt64) == 0) = !u.toBitVec.msb := by
+    rw [Bool.eq_iff_iff, beq_iff_eq, ← UInt64.toBitVec_inj, UInt64.toBitVec_and]
+    show u.toBitVec &&& BitVec.twoPow 64 63 = 0#64 ↔ _
+    rw [BitVec.and_twoPow, BitVec.msb_eq_getLsbD_last]
+    cases u.toBitVec.getLsbD 63 <;> simp <;> decide
+  have right : (u >>> k).toBitVec = u.toBitVec >>> k.toBitVec.toNat := by
+    rw [UInt64.toBitVec_shiftRight, BitVec.ushiftRight_eq', BitVec.toNat_umod]; congr 1; exact Nat.mod_eq_of_lt less
+  rw [sign]
+  cases neg : u.toBitVec.msb
+  · simp only [Bool.not_false, ite_true]; rw [right, BitVec.sshiftRight_eq_of_msb_false neg]
+  · simp only [Bool.not_true, Bool.false_eq_true, ite_false]
+    split
+    · next none => rw [beq_iff_eq] at none; subst none; simp
+    · next some =>
+      have low : 0 < k.toBitVec.toNat := by
+        refine Nat.pos_of_ne_zero fun zero => some ?_
+        rw [beq_iff_eq, ← UInt64.toBitVec_inj]; exact BitVec.eq_of_toNat_eq zero
+      have back : ((64 - k).toBitVec % 64).toNat = 64 - k.toBitVec.toNat := by
+        rw [UInt64.toBitVec_sub, BitVec.toNat_umod, BitVec.toNat_sub]; show (2 ^ 64 - _ + 64) % 2 ^ 64 % 64 = _; omega
+      rw [UInt64.toBitVec_or, right, UInt64.toBitVec_shiftLeft, BitVec.shiftLeft_eq', back]
+      ext i inside
+      simp only [BitVec.getElem_or, BitVec.getElem_ushiftRight, BitVec.getElem_shiftLeft, BitVec.getElem_sshiftRight, neg]
+      by_cases here : k.toBitVec.toNat + i < 64
+      · rw [dif_pos here, BitVec.getLsbD_eq_getElem here]; simp [show i < 64 - k.toNat from Nat.lt_sub_iff_add_lt'.mpr here]
+      · rw [dif_neg here, BitVec.getLsbD_of_ge _ _ (by omega)]
+        have : ¬ i < 64 - k.toBitVec.toNat := by omega
+        simp only [this, decide_false, Bool.not_false, Bool.true_and, Bool.false_or]
+        exact BitVec.getElem_allOnes (v := 64) _ (by omega)
+theorem count_passes {v : u64} (h : count_word v = 0) (is : v.toBitVec.toInt = b) : v.toBitVec.toNat < 64 ∧ b = v.toBitVec.toNat := by
+  have less : v.toBitVec.toNat < 64 := by
+    unfold count_word boolToU32 at h
+    by_cases big : v ≥ 64
+    · simp [big] at h
+    · have := UInt64.not_le.mp big
+      simpa [UInt64.lt_iff_toNat_lt] using this
+  refine ⟨less, ?_⟩
+  rw [← is, BitVec.toInt_eq_toNat_of_lt (by omega)]
+theorem reversible_passes {u v w : u64} (less : v.toBitVec.toNat < 64) (h : reversible_word u v w = 0) : w.toBitVec.sshiftRight v.toBitVec.toNat = u.toBitVec := by
+  rw [← machine_right w v less]
+  unfold reversible_word boolToU32 at h
+  split at h
+  · cases h
+  · next same => rw [Bool.not_eq_true, bne_eq_false_iff_eq] at same; rw [same]
 
 variable {heap : Heap functions}
 
@@ -167,27 +262,40 @@ theorem row_exact {locals : Locals} (row : Row) (asked : row.asked a b) (ready :
       · rw [Row.test, ite_eq_left (.inl kind), straight_operands hl hr]; rfl)
   -- a sum or a difference needs small operands and a small result
   have summed (operation : ibinop) (n : Int) (w : u64) (computes : binopTyped (.inn .I64) (.int operation) (.I64 u) (.I64 v) = [.I64 w])
-      (machine : row.machine = .BINOP (.inn .I64) (.int operation)) (kind : row.compares = false) (other : row ≠ .product ∧ row ≠ .remainder)
+      (machine : row.machine = .BINOP (.inn .I64) (.int operation)) (tests : ∀ l r o, row.test l r o = operands_test l r ++ (result_test o ++ [or_test]))
       (is : row.right heap a b = heap.whole n) (exact_there : Small u.toBitVec.toInt → Small v.toBitVec.toInt → w.toBitVec.toInt = n) :=
     go (int64 w) (by intro rest; rw [machine, straight]; simp only [computes]) (by
       refine ⟨WasmIntOps.ior (N := 32) (operands_word u v) (result_word w), fun h => ?_, fun out _ hl hr ho => ?_⟩
       · obtain ⟨p, q⟩ := (either_fails _ _).mp h
         obtain ⟨p, p'⟩ := operands_pass.mp p
         rw [is]; exact heap.small_whole ready (result_passes.mp q) (exact_there p p')
-      · rw [Row.test, ite_eq_right (by simp [kind, other]), ite_eq_right other.1, List.append_assoc, straight_operands hl hr, List.append_assoc, straight_result ho]; rfl)
+      · rw [tests, List.append_assoc, straight_operands hl hr, List.append_assoc, straight_result ho]; rfl)
+  -- a bitwise row needs small operands alone
+  have bitwise (operation : ibinop) (n : Int) (w : u64) (machine : row.machine = .BINOP (.inn .I64) (.int operation)) (kind : row.keeps = true) (is : row.right heap a b = heap.whole n)
+      (computes : binopTyped (.inn .I64) (.int operation) (.I64 u) (.I64 v) = [.I64 w])
+      (exact_there : u.toBitVec.toInt = a → v.toBitVec.toInt = b → Small u.toBitVec.toInt → Small v.toBitVec.toInt → w.toBitVec.toInt = n ∧ Small w.toBitVec.toInt) :=
+    go (int64 w) (by intro rest; rw [machine, straight]; simp only [computes]) (by
+      refine ⟨operands_word u v, fun h => ?_, fun out _ hl hr _ => ?_⟩
+      · obtain ⟨p, q⟩ := operands_pass.mp h
+        obtain ⟨same, small⟩ := exact_there (value_u p) (value_v q) p q
+        rw [is]; exact heap.small_whole ready small same
+      · rw [Row.test, ite_eq_left (.inr kind), straight_operands hl hr]; rfl)
   cases row with
+  | both => exact bitwise .AND _ (u &&& v) rfl rfl rfl rfl fun x y p q => by rw [UInt64.toBitVec_and]; exact ⟨by rw [and_exact, x, y], and_small p q⟩
+  | either => exact bitwise .OR _ (u ||| v) rfl rfl rfl rfl fun x y p q => by rw [UInt64.toBitVec_or]; exact ⟨by rw [or_exact, x, y], or_small p q⟩
+  | differing => exact bitwise .XOR _ (u ^^^ v) rfl rfl rfl rfl fun x y p q => by rw [UInt64.toBitVec_xor]; exact ⟨by rw [xor_exact, x, y], xor_small p q⟩
   | below => exact compared (.LT .S) (decide (a < b)) rfl rfl rfl fun x y => by rw [← x, ← y, ← signed_int, ← signed_int]; rfl
   | not_above => exact compared (.LE .S) (decide (a ≤ b)) rfl rfl rfl fun x y => by rw [← x, ← y, ← signed_int, ← signed_int]; rfl
   | above => exact compared (.GT .S) (decide (a > b)) rfl rfl rfl fun x y => by rw [← x, ← y, ← signed_int, ← signed_int]; rfl
   | not_below => exact compared (.GE .S) (decide (a ≥ b)) rfl rfl rfl fun x y => by rw [← x, ← y, ← signed_int, ← signed_int]; rfl
-  | sum => exact summed .ADD (a + b) (u + v) rfl rfl rfl ⟨nofun, nofun⟩ rfl fun p q => by rw [UInt64.toBitVec_add, sum_exact p q, value_u p, value_v q]
-  | difference => exact summed .SUB (a - b) (u - v) rfl rfl rfl ⟨nofun, nofun⟩ rfl fun p q => by rw [UInt64.toBitVec_sub, difference_exact p q, value_u p, value_v q]
+  | sum => exact summed .ADD (a + b) (u + v) rfl rfl (fun _ _ _ => rfl) rfl fun p q => by rw [UInt64.toBitVec_add, sum_exact p q, value_u p, value_v q]
+  | difference => exact summed .SUB (a - b) (u - v) rfl rfl (fun _ _ _ => rfl) rfl fun p q => by rw [UInt64.toBitVec_sub, difference_exact p q, value_u p, value_v q]
   | quotient =>
-    have divisor := asked rfl
+    have divisor := asked.1 rfl
     obtain ⟨w, computes, is⟩ := quotient_word (u := u) (v := v) (mt (heap.zero ready two).mp divisor) (by have := heap.range ready one; omega)
-    exact summed (.DIV .S) (a.tdiv b) w computes rfl rfl ⟨nofun, nofun⟩ rfl fun p q => by rw [is, value_u p, value_v q]
+    exact summed (.DIV .S) (a.tdiv b) w computes rfl (fun _ _ _ => rfl) rfl fun p q => by rw [is, value_u p, value_v q]
   | remainder =>
-    have divisor := asked rfl
+    have divisor := asked.1 rfl
     obtain ⟨w, computes, is⟩ := remainder_word (u := u) (v := v) (mt (heap.zero ready two).mp divisor)
     refine go (int64 w) (by intro rest; rw [Row.machine, straight]; simp only [computes]) ⟨operands_word u v, fun h => ?_, fun out _ hl hr _ => ?_⟩
     · obtain ⟨p, q⟩ := operands_pass.mp h
@@ -197,6 +305,35 @@ theorem row_exact {locals : Locals} (row : Row) (asked : row.asked a b) (ready :
       rw [value_u p] at p; rw [value_v q] at q
       exact heap.small_whole ready (by unfold Small at p q ⊢; omega) is
     · rw [Row.test, ite_eq_left (.inr rfl), straight_operands hl hr]; rfl
+  | shift_right =>
+    refine go (int64 (WasmIntOps.ishr_s (N := 64) u v.toBitVec.toNat.toUInt32)) (fun rest => rfl) ⟨WasmIntOps.ior (N := 32) (operands_word u v) (count_word v), fun h => ?_, fun out _ hl hr _ => ?_⟩
+    · obtain ⟨p, q⟩ := (either_fails _ _).mp h
+      obtain ⟨p, p'⟩ := operands_pass.mp p
+      obtain ⟨less, count⟩ := count_passes q (value_v p')
+      have is := machine_right u v less
+      refine heap.small_whole ready (by rw [is]; exact right_small _ p) ?_
+      rw [is, right_exact, value_u p, count, Language.Forms.shifted_right]
+    · rw [Row.test, ite_eq_right (by simp [Row.compares, Row.keeps]), ite_eq_right nofun, ite_eq_left rfl, List.append_assoc, straight_operands hl hr, List.append_assoc, straight_count hr]; rfl
+  | shift_left =>
+    generalize wide : WasmIntOps.ishl (N := 64) u v.toBitVec.toNat.toUInt32 = w
+    refine go (int64 w) (fun rest => by rw [← wide]; rfl)
+      ⟨WasmIntOps.ior (N := 32) (WasmIntOps.ior (N := 32) (WasmIntOps.ior (N := 32) (operands_word u v) (count_word v)) (result_word w)) (reversible_word u v w), fun h => ?_, fun out _ hl hr ho => ?_⟩
+    · obtain ⟨p, back⟩ := (either_fails _ _).mp h
+      obtain ⟨p, small⟩ := (either_fails _ _).mp p
+      obtain ⟨p, q⟩ := (either_fails _ _).mp p
+      obtain ⟨p, p'⟩ := operands_pass.mp p
+      obtain ⟨less, count⟩ := count_passes q (value_v p')
+      have is := machine_left u v less
+      rw [wide] at is
+      refine heap.small_whole ready (result_passes.mp small) ?_
+      have back := reversible_passes less back
+      rw [is] at back ⊢
+      rw [left_exact less back, value_u p, count, Language.Forms.shifted_left]
+    · rw [Row.test, ite_eq_right (by simp [Row.compares, Row.keeps]), ite_eq_right nofun, ite_eq_right nofun, ite_eq_left rfl, List.append_assoc, straight_operands hl hr, List.append_assoc, straight_count hr]
+      show straight out (_ :: stack) ((result_test o ++ (or_test :: (reversible_test l r o ++ [or_test]))) ++ []) = _
+      rw [List.append_assoc, straight_result ho]
+      show straight out (_ :: stack) ((reversible_test l r o ++ [or_test]) ++ []) = _
+      rw [List.append_assoc, straight_reversible hl hr ho]; rfl
   | product =>
     refine go (int64 (u * v)) (fun rest => rfl) ⟨factors_guard u v, fun h => ?_, fun out _ hl hr _ => ?_⟩
     · have factors := (factors_word u v).mp h
@@ -204,27 +341,15 @@ theorem row_exact {locals : Locals} (row : Row) (asked : row.asked a b) (ready :
       obtain ⟨one_size, two_size⟩ := factors_size _ _ factors
       rw [value_u (by unfold Small; omega), value_v (by unfold Small; omega)] at exact_there small
       exact heap.small_whole ready (by rw [UInt64.toBitVec_mul, exact_there]; exact small) (by rw [UInt64.toBitVec_mul]; exact exact_there)
-    · rw [Row.test, ite_eq_right (by simp [Row.compares]), ite_eq_left rfl, straight_factors hl hr]; rfl
+    · rw [Row.test, ite_eq_right (by simp [Row.compares, Row.keeps]), ite_eq_left rfl, straight_factors hl hr]; rfl
 
 /-- The slow word of each row does the row's operation. -/
 def Heap.Slow (heap : Heap functions) (m : moduleinst) (row : Row) (slow : funcidx) : Prop := heap.Computes m slow row.asked (row.right heap)
 
-/-- A row whose divisor is 0 traps. -/
-theorem row_traps {m : moduleinst} {locals : Locals} {stack : List val} (row : Row) (divides : row.divides = true) (ready : heap.ready s) (two : heap.holds s v 0)
-    (size : l.toNat < locals.size ∧ r.toNat < locals.size ∧ o.toNat < locals.size) (apart : l ≠ r)
-    (h : Within d (s, ⟨locals, m⟩) (pushed (int64 v :: int64 u :: stack)) (row_code row l r o slow ++ rest) after outcome) :
-    after = (s, ⟨(locals.set! r.toNat (some (int64 v))).set! l.toNat (some (int64 u)), m⟩) ∧ outcome = .trap := by
-  have zero := (heap.zero ready two).mpr rfl
-  obtain ⟨operation, machine, is⟩ : ∃ operation, row.machine = .BINOP (.inn .I64) (.int operation) ∧ (operation = .DIV .S ∨ operation = .REM .S) := by
-    cases row <;> first | cases divides; done | exact ⟨_, rfl, by simp⟩
-  have holds_l : At ((locals.set! r.toNat (some (int64 v))).set! l.toNat (some (int64 u))) l (int64 u) := at_same (by rw [size_set]; exact size.1)
-  have holds_r : At ((locals.set! r.toNat (some (int64 v))).set! l.toNat (some (int64 u))) r (int64 v) := at_other (Ne.symm apart) (at_same size.2.1)
-  have start : straight locals (int64 v :: int64 u :: stack) [.LOCAL_SET r, .LOCAL_SET l, .LOCAL_GET l, .LOCAL_GET r] =
-      some ((locals.set! r.toNat (some (int64 v))).set! l.toNat (some (int64 u)), int64 v :: int64 u :: stack) := by
-    rw [straight_set size.2.1, straight_set (by rw [size_set]; exact size.1), straight_get holds_l, straight_get holds_r]; rfl
-  rw [row_code, machine] at h
-  simp only [List.append_assoc] at h
-  have h := straight_ends start h
+/-- A division by the word 0 traps. -/
+theorem machine_traps {m : moduleinst} {locals : Locals} {stack : List val} {row : Row} (machine : row.machine = .BINOP (.inn .I64) (.int operation)) (is : operation = .DIV .S ∨ operation = .REM .S) (zero : v.toBitVec.toInt = 0)
+    (h : Within d (s, ⟨locals, m⟩) (pushed (int64 v :: int64 u :: stack)) (row.machine :: rest) after outcome) : after = (s, ⟨locals, m⟩) ∧ outcome = .trap := by
+  rw [machine] at h
   obtain ⟨under, held, between, given, shape, ⟨a', b', rfl, rfl, gives⟩, h⟩ := follows.ends rfl rfl h
   rw [pushed_cons, pushed_cons] at shape
   obtain ⟨below, one, two⟩ := last_two shape
@@ -233,6 +358,23 @@ theorem row_traps {m : moduleinst} {locals : Locals} {stack : List val} (row : R
   simp only [List.not_mem_nil, false_and, exists_false, true_and, false_or] at gives
   subst gives
   exact ends_trap h
+
+/-- A row whose divisor is 0 traps. -/
+theorem row_traps {m : moduleinst} {locals : Locals} {stack : List val} (row : Row) (divides : row.divides = true) (ready : heap.ready s) (two : heap.holds s v 0)
+    (size : l.toNat < locals.size ∧ r.toNat < locals.size ∧ o.toNat < locals.size) (apart : l ≠ r)
+    (h : Within d (s, ⟨locals, m⟩) (pushed (int64 v :: int64 u :: stack)) (row_code row l r o slow ++ rest) after outcome) :
+    after = ((s : store), ⟨(locals.set! r.toNat (some (int64 v))).set! l.toNat (some (int64 u)), m⟩) ∧ outcome = .trap := by
+  have zero := (heap.zero ready two).mpr rfl
+  obtain ⟨operation, machine, is⟩ : ∃ operation, row.machine = .BINOP (.inn .I64) (.int operation) ∧ (operation = .DIV .S ∨ operation = .REM .S) := by
+    cases row <;> first | cases divides; done | exact ⟨_, rfl, by simp⟩
+  have holds_l : At ((locals.set! r.toNat (some (int64 v))).set! l.toNat (some (int64 u))) l (int64 u) := at_same (by rw [size_set]; exact size.1)
+  have holds_r : At ((locals.set! r.toNat (some (int64 v))).set! l.toNat (some (int64 u))) r (int64 v) := at_other (Ne.symm apart) (at_same size.2.1)
+  have start : straight locals (int64 v :: int64 u :: stack) [.LOCAL_SET r, .LOCAL_SET l, .LOCAL_GET l, .LOCAL_GET r] =
+      some ((locals.set! r.toNat (some (int64 v))).set! l.toNat (some (int64 u)), int64 v :: int64 u :: stack) := by
+    rw [straight_set size.2.1, straight_set (by rw [size_set]; exact size.1), straight_get holds_l, straight_get holds_r]; rfl
+  rw [row_code] at h
+  simp only [List.append_assoc] at h
+  exact machine_traps machine is zero (straight_ends start h)
 
 /-- A row runs to its operation on what its operands stand for; only its scratch locals change. -/
 theorem row_runs {m : moduleinst} {locals : Locals} {stack : List val} (row : Row) (slow_right : heap.Slow m row slow) (asked : row.asked a b) (ready : heap.ready s) (one : heap.holds s u a) (two : heap.holds s v b)
