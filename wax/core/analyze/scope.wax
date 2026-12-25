@@ -239,9 +239,9 @@ header_bound(name: Node, scope: Scope) as Node := {
 		_ => annotation_bound(said, scope)
 	})
 }
-# a header's annotation bound: each type of a sort, each parameter's type; a parameter's letter and any other annotation as written
+# a header's annotation bound: each type of a sort, the type it extends, each parameter's type; a parameter's letter and any other annotation as written
 annotation_bound(said: Node, scope: Scope) as Node := match said {
-	Key(word, Op.None, items) => if EnumSort == text(word) then items_bound(said, item => type_named_bound(item, scope)) else if Parameters == text(word) then items_bound(said, item => parameter_retyped(item, type => type_named_bound(type, scope))) else said
+	Key(word, Op.None, items) => if EnumSort == text(word) or Extends == text(word) then items_bound(said, item => type_named_bound(item, scope)) else if Parameters == text(word) then items_bound(said, item => parameter_retyped(item, type => type_named_bound(type, scope))) else said
 	_ => said
 }
 # Each item of the annotation is bound.

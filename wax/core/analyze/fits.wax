@@ -294,7 +294,7 @@ way_kept(given: Term, wanted: Term, s: TypingState) as Conversion? := {
 	way
 }
 way_of(given: Term, wanted: Term, s: TypingState) as Conversion? := {
-	if given == wanted or bare_fit(given, wanted, s) or extends_class(given, wanted, s.records) or subtype_base(given, s.records) == wanted {
+	if given == wanted or bare_fit(given, wanted, s) or extends_class(given, wanted, s.records) {
 		return Conversion.Same
 	}
 	# two universes fit at one level; one whose level holds a parameter or a hole, `Sort(u)`, is left to the kernel's
@@ -306,8 +306,8 @@ way_of(given: Term, wanted: Term, s: TypingState) as Conversion? := {
 	if function_value_parts(given) != ø and (s.members.has(variable_id(wanted)) or tried(s, () => adapted_name(given, base_of_optional(wanted) ?? wanted, s) != ø)) {
 		return Adapted
 	}
-	# A shape's value has the type it narrows: a Record where a Node is wanted.
-	narrows = narrowed_type(given)
+	# A shape's value has the type it narrows, a Record where a Node is wanted, and a subtype's its base's, `type Code < nat` where an int is.
+	narrows = narrowed_type(given) ?? subtype_base(given, s.records)
 	if narrows != ø and conversion(narrows, wanted, s) == Conversion.Same { return Conversion.Same }
 	# a list of a shape's values is a list of the type it narrows, its items those values as they are, and so a map's
 	given_item = item_type(given)
