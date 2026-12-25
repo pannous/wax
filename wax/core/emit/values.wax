@@ -271,12 +271,18 @@ list_base(m: WasmModule) as int := {
 LIST_WORD_FIELD = field_type(I32, MUTABLE)
 enum ListField { Count, Items, Offset, Shares }
 /* A list's items use this GC array; a type that is not a list returns ø. A plain value's array is its type word's own
-   (plain_typed), so a list<bool> held as an any is told from a list<char>. */
+   (plain_typed), so a list<bool> held as an any is told from a list<char>; a class's is that of the class it extends
+   first of all, so a list<Cat> is read where a list<Animal> is wanted (wiki/subtype.md "Lists of a subtype") */
 items_index(type: Term, m: WasmModule, records: Records) as int? := {
 	item = unrefined(item_type(type) ?? return ø)
 	array = layout => array_type(field_type(layout, MUTABLE))
 	if type_text(item) in BOXED_WORDS then plain_typed(m, type_text(item), array)
-	else added_type(m, array(layout_of(item, m, records) ?? return ø))
+	else added_type(m, array(layout_of(first_class(item, records), m, records) ?? return ø))
+}
+# the class that a class extends first of all, `Animal` of a Cat and of a Cat?; any other type is itself
+first_class(type: Term, records: Records) as Term := {
+	extended = class_extended(record_named(records, base_of_optional(type) ?? type) ?? return type) ?? return type
+	first_class(record_term(record_named(records, type_term(extended)) ?? return type), records)
 }
 /* The GC type of a record: its tag first, then a struct of its fields' layouts, in the order the class writes them.
    An enum's is open to its cases, a case with fields extending it with them; a class is as an enum of one case, its

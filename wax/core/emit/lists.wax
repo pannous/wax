@@ -140,7 +140,8 @@ items_in(type: Term, local: int?, p: Emission) as list<int> := list_field(type, 
 # Read the item at a place in the list the code `list` gives, counted from where its items start.
 item_read(type: Term, list: list<int>, place: list<int>, p: Emission) as list<int> := {
 	held = list + list_field(type, ø, ListField.Items, p)
-	held + list + list_field(type, ø, ListField.Offset, p) + place + I32_ADD + instruction(ARRAY_GET, [items_array(type, p)])
+	stored = known_layout(first_class(list_item(type), p.records), p)
+	held + list + list_field(type, ø, ListField.Offset, p) + place + I32_ADD + instruction(ARRAY_GET, [items_array(type, p)]) + cast_down(stored, item_layout(type, p), p)
 }
 # The array of the list in a local and the place in it of the item at `place`, counted from where its items start.
 item_place(type: Term, local: int, place: list<int>, p: Emission) as list<int> := {
