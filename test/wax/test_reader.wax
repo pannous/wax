@@ -113,3 +113,5 @@ format_check("x := 123456789012345678901234", "x := 123456789012345678901234")
 format_check("f = () => 1\ng(h: () -> int) := h()", "f = () => 1\ng(h: () -> int) := h()")
 # format keeps a written ø, the missing value, apart from `()`
 format_check("f(x: int?) as bool := x == ø\ng() := [ø]", "f(x: int?) as bool := x == ø\ng() := [ø]")
+# an if alone on its line runs nothing, whatever stands below: refused, naming where what it runs is written
+check("an if with nothing to run is refused, at the top level and in a function's braces", [lines_with(ran("if_alone", "ready = no\nif ready\nprint(9)"), "this if has nothing to run"), lines_with(ran("if_alone_in_braces", "g(n: int) := {\n\tif n > 5\n\t\tprint(9)\n\tprint(1)\n}\ng(3)"), "this if has nothing to run")], [1, 1])

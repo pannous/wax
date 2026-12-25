@@ -14,3 +14,7 @@ check("floats as their bytes and back, 32 and 64 bits", "${text(float_bytes(1.0,
 check("half floats, f16 and bf16, as their bits and back", "${f16_bits(1.0)} ${f16_bits(65504.0)} ${f16_bits(0.0000001)} ${f16_float(1)} ${bf16_bits(3.14159)} ${bf16_float(16256)}", "15360 31743 2 5.960464477539063e-8 16457 1")
 check("32-bit floats of every kind, each the same bits again: whole, largest, subnormal, infinite, minus zero", [0x40490fdb, 0x7f7fffff, 0x807fffff, 0xff800000, 0x80000000].filter(bits => f32_bits(f32_float(bits)) != bits), [])
 check("half floats as two bytes and back", "${text(float_bytes(1.0, 16))} ${bytes_float([60, 0])} ${bytes_float(float_bytes(0.5, 32, ByteOrder.little), ByteOrder.little)}", "[60, 0] 1 0.5")
+
+# the bit operations of ints past 64 bits, a negative one shifted too
+big = 1 << 70
+check("the bit operations are exact past 64 bits", [big & (big + 5), big | 5, (big + 5) xor big, big >> 68, (0 - big) >> 68], [big, big + 5, 5, 4, -4])
