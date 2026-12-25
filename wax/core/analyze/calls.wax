@@ -207,7 +207,7 @@ call_typed(n: Node, called: Node, arguments: list, s: TypingState, f: TypeFrame,
 	   compound assignment's own operator before them, `xs += [5]` growing xs in place where a type declares one */
 	scopes = owned_first(called, given, scopes, s)
 	if has_fact(n, COMPOUND) { scopes = [definitions_named(text(fact_of(n, COMPOUND)!), s)] + scopes }
-	made = made_from_map(n, called, candidates, given, s)
+	made = made_from_map(n, called, candidates, given, expected, s)
 	if made != ø { return typed_form(made, s, f, expected) }
 	# where no word takes the value, its field of that name holding a function is called, `m.make()` beside the library's make
 	record = if given is empty then ø else record_named(s.records, value_type(given#1))
@@ -679,12 +679,13 @@ reached(definition: Signature, s: TypingState) as Signature := {
 calling(called: Node, chosen: TypedFunction, s: TypingState) as Node := with_fact(with_binding(called, DefinitionKind.Function), DEFINED_AT, declared_name(signed_name(chosen, s)))
 /* a class's maker given one map that none of its definitions takes, `person({name: "Ann"})`: the instance made from it
    field by field (core/analyze/data.wax instance_from_map); ø for any other call */
-made_from_map(n: Node, called: Node, candidates: list<Signature>, given: list, s: TypingState) as Node? := {
-	record = record_named(s.records, type_term(called))
-	if record == ø or #given != 1 or key_type(value_type(given#1)) == ø and value_type(given#1) != ANY_TERM or candidates.any(definition => takes_fitting(definition, given, s)) {
+made_from_map(n: Node, called: Node, candidates: list<Signature>, given: list, expected: Term?, s: TypingState) as Node? := {
+	forcing = text(called) == FORCED_WORD
+	record = record_named(s.records, if forcing then expected else type_term(called))
+	if record == ø or #given != 1 or key_type(value_type(given#1)) == ø and value_type(given#1) != ANY_TERM or candidates.any(definition => (not forcing or definition.result == expected) and takes_fitting(definition, given, s)) {
 		return ø
 	}
-	instance_from_map(n, record, given#1, s)
+	instance_from_map(n, record, given#1, forcing, s)
 }
 # the scopes a call chooses in, a type's own words first and out of the others
 owned_first(called: Node, given: list, scopes: list, s: TypingState) as list := {

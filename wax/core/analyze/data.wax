@@ -18,6 +18,8 @@ SET_AT_INDEX := "set_at_index"
 SLICE := "slice"
 # The function `from_map(person)` makes a record's instance from a map. Each record gets one such function.
 FROM_MAP_WORD := "from_map"
+# the word `x as! T` calls, giving T by its lossy rule: a class made from a map drops the fields it does not know (wiki/conversion.md)
+FORCED_WORD := "forced"
 # Data whose tag names no class is a Tag of the types module.
 TAG_WORD := "Tag"
 
@@ -60,30 +62,30 @@ fast_of(s: TypingState) as bool := (s.kind_rules ?? return no).language.build.fa
    the words are the types module's (types/maps.wax)
    DEBT: a local named like a method shadows it, so `fields_of(record).map(...)` cannot call the method while a
      parameter `map` is in scope; the parameter is named `source` here. Fix: `xs.map(...)` finds the list's method past such a local. */
-instance_from_map(n: Node, record: Node, source: Node, s: TypingState) as Node := {
-	name = name_once("${FROM_MAP_WORD}(${record_name(record)})", n, s)
+instance_from_map(n: Node, record: Node, source: Node, forcing: bool, s: TypingState) as Node := {
+	name = name_once("${if forcing then FORCED_WORD else FROM_MAP_WORD}(${record_name(record)})", n, s)
 	made_once(name, [map_type(TEXT_TERM, ANY_TERM)], [record_term(record)], reads => {
 		fields = fields_of(record).map(field => {
 			type = written_type(declared_type(field)) ?? ANY_TERM
 			default = defaulting(record, field, s)
 			left_out = if default != ø then [parameter_default(default!)] else if base_of_optional(type) != ø then [Empty()] else []
-			placed_like(Key(declared_name(field), Colon, types_call("entry_made", [reads#1, Text(text(declared_name(field))), made_into(type, n, s)] + left_out, n, s)), n)
+			placed_like(Key(declared_name(field), Colon, types_call("entry_made", [reads#1, Text(text(declared_name(field))), made_into(type, n, forcing, s)] + left_out, n, s)), n)
 		})
 		placed_like(Key(record_type(record), Op.None, List(fields, Curly, Comma)), n)
 	}, s)
 	names = typed_form(placed_like(List(fields_of(record).map(field => Text(text(declared_name(field)))), Square, Comma), n), s, TypeFrame(), ø)
-	word_called(n, text(name), [word_called(n, "fields_held", [source, names], ø, s, ø)], record_term(record), s, ø)
+	word_called(n, text(name), [word_called(n, if forcing then "fields_known" else "fields_held", [source, names], ø, s, ø)], record_term(record), s, ø)
 }
 types_call(word: text, given: list, at: Node, s: TypingState) as Node := named_call(word, definitions_named(word, s), given, at, s)
 /* The function making a value into a type, written once for it, as its name: a list item by item, an optional unless
    it is ø, any other type by its own word, a class by its from_map as typing reaches the call. Whether a value is
    converted or only checked is said in its last line alone. */
-made_into(type: Term, at: Node, s: TypingState) as Node := made_named("made", type, at, s, value => {
+made_into(type: Term, at: Node, forcing: bool, s: TypingState) as Node := made_named(if forcing then "made_forced" else "made", type, at, s, value => {
 	items = only_term(parts_of_type(LIST_TYPE, type))
-	if items != ø then types_call("items_made", [value, made_into(items!, at, s)], at, s)
-	else if base_of_optional(type) != ø then types_call("present_made", [value, made_into(base_of_optional(type)!, at, s)], at, s)
+	if items != ø then types_call("items_made", [value, made_into(items!, at, forcing, s)], at, s)
+	else if base_of_optional(type) != ø then types_call("present_made", [value, made_into(base_of_optional(type)!, at, forcing, s)], at, s)
 	else if type == ANY_TERM then value
-	else if record_named(s.records, type) != ø then types_call(type_word(type), [value], at, s)
+	else if record_named(s.records, type) != ø then types_call(if forcing then FORCED_WORD else type_word(type), [value], at, s)
 	else types_call("converted_made", [value, made_named(type_word(type), type, at, s, held => types_call(type_word(parent_type(type)), [held], at, s)), Text(type_text(type))], at, s)
 })
 # A function of an any giving a type, written once under this word and the type, as its name read as a value.
