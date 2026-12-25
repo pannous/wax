@@ -177,7 +177,7 @@ type_bound(type: Node, scope: Scope, depth: int) as Node := {
 	if subset != ø and type is Call {
 		return refitted(Call((call_written(type)!)#1, [type_bound((subset!)#1, scope, depth), if condition_reads((subset!)#2) is not empty then reads_bound((subset!)#2, scope, depth) else bound((subset!)#2, scope, depth)] + (subset!).drop(2)), type)
 	}
-	family_bound(type, scope, depth) ?? type_named_bound(word_known(type, scope), scope)
+	family_bound(type, scope, depth) ?? type_named_bound(type_brought(word_known(type, scope), scope), scope)
 }
 # a condition whose words naming earlier parameters hold those parameters' types bound, `n` of `n: nat` the subtype nat
 reads_bound(n: Node, scope: Scope, depth: int) as Node := if has_fact(n, PARAMETER_TYPE) then with_fact(n, PARAMETER_TYPE, type_bound(fact_of(n, PARAMETER_TYPE)!, scope, depth)) else rebuilt(n, part => reads_bound(part, scope, depth))
@@ -282,13 +282,21 @@ word_known(type: Node, scope: Scope) as Node := {
 		_ => return type
 	}
 	name = text(word)
-	if names_type_word(name, type, scope) { return type }
+	if names_type_word(name, type, scope) or scope.standard.has(name) { return type }
 	# a plural type word is a list of its singular (wiki/array.md): `xs: ints`, `ns: notes` of a class note
 	singular = name[0 .. #name - 1]
-	if name.ends_with(PLURAL_ENDING) and names_type_word(singular, type, scope) { return Key(symbol(LIST_TYPE), Op.None, List([placed_like(symbol(singular), word)], Less, Separator.None)) }
+	if name.ends_with(PLURAL_ENDING) and (names_type_word(singular, type, scope) or scope.standard.has(singular)) { return Key(symbol(LIST_TYPE), Op.None, List([placed_like(symbol(singular), word)], Less, Separator.None)) }
 	undefined_refused(standard_word_bound(word, scope))
 }
-names_type_word(name: text, type: Node, scope: Scope) as bool := named_in(scope, name) is not empty or case_owner(scope, name) != ø or scope.standard.has(name) or core_place(name) != ø or WORD_LAYOUTS.has(name) or word_aliased(name) != name or universe_written(type) != ø or TYPES.names.has(name) or TYPES.environment.ids.has(name) or TYPES.environment.outer.has(name) or is_letter_text(name)
+/* a type only one standard module defines, `u32`, or among a type's parts, `list<u32>`, brings that module, as its
+   functions do (wiki/use.md) */
+type_brought(type: Node, scope: Scope) as Node := match type {
+	Symbol(name) => if #(scope.standard.get(name) ?? []) == 1 and not names_type_word(name, type, scope) then standard_word_bound(type, scope) else type
+	List(items, bracket, separator) => with_items(type, items.map(item => type_brought(item, scope)))
+	Key(head, Op.None, parts) => refitted(Key(head, Op.None, type_brought(parts, scope)), type)
+	_ => type
+}
+names_type_word(name: text, type: Node, scope: Scope) as bool := named_in(scope, name) is not empty or case_owner(scope, name) != ø or core_place(name) != ø or WORD_LAYOUTS.has(name) or word_aliased(name) != name or universe_written(type) != ø or TYPES.names.has(name) or TYPES.environment.ids.has(name) or TYPES.environment.outer.has(name) or is_letter_text(name)
 /* A call in a type's place is a type where a type's notation writes it, `int | text`, `3 * int`, `int where it > 0`,
    or its head makes types, a record or a function giving a universe, `Even(n)`, `vector(int, 3)`, or the kernel's
    family, `Equal(…)`; a call of any other function in scope is code, a statement or a value a type names, `a + 0 == a`,

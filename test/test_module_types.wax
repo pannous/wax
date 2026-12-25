@@ -1,0 +1,12 @@
+# a type of a library module is known where it is written, without its `use` (wiki/use.md)
+use test.check
+use test.numbers_elsewhere
+
+small: u32 = 3
+check("a variable's type names a library module's", small + 1, 4)
+one_more(n: u32) := n + 1
+check("so does a parameter's", one_more(4), 5)
+many: list<u32> = [1, 2]
+check("so does a list's items'", #many, 2)
+through: uu = 5
+check("so does a type a used file's rule writes", through + 1, 6)
