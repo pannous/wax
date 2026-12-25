@@ -37,7 +37,14 @@ makes texts and reads their bytes, `bits.lean` the shifts and bit operations, an
 One store holds two halves: the program's objects and the runtime's, which keeps the ints past a word. Each half has  
 its own globals and constants, and what one does the other does not see. `layout.lean` is a store with two such halves,  
 `runtime.lean` gives the runtime's proven code as the program's slow words, and `loaded.lean` joins both to a real  
-module's places. What the module's start leaves in the store is the assumption `Half`.  
+module's places. What a half asks of the store it begins with is `Half`.  
+
+A real module is shown to leave such a store by running its start inside Lean. `types.lean` gives each type a module  
+writes its meaning after loading, `starting.lean` computes what an instantiation and the start leave and proves that  
+every finished run leaves just that, `shaping.lean` and `started.lean` turn equations about that store into what a heap  
+asks, `halves.lean` does it for both halves and takes the run past the statements that make the runtime's variables.  
+`whole.lean` reads a module file whole, and `beginning.lean` has the equations of the kernel's module, each computed by  
+Lean's kernel; every place and type in it is read off the module, none is written down.  
 
 ## How a theorem is tied to the source  
 

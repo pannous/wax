@@ -1,0 +1,125 @@
+/- The module of terms.wax as its host loads it: its instantiation, its start and the first statements of its program leave the store the theorems
+   about the kernel's emitted functions ask for. The module is the emitted file read whole, and each equation about it is computed by Lean's kernel. -/
+import terms
+import whole
+import halves
+namespace Language.Wasm
+open _root_.Wasm Language.Forms
+set_option maxRecDepth 100000
+whole_module terms "terms.mod.wasm"
+
+/-! ### What its start leaves -/
+
+/-- A store of the two functions the module takes from its host and nothing else. -/
+def host_store (one other : funcinst) : store := { FUNCS := #[one, other], TAGS := #[], GLOBALS := #[], MEMS := #[], TABLES := #[], DATAS := #[], ELEMS := #[], STRUCTS := #[], ARRAYS := #[], EXNS := #[] }
+abbrev host_functions : List externaddr := [.FUNC 0, .FUNC 1]
+variable (one other : funcinst)
+theorem leaves_some : (leaves (host_store one other) terms.whole host_functions).isSome = true := by computed
+/-- The store after the start, and the module in it. -/
+noncomputable abbrev left : store × moduleinst := (leaves (host_store one other) terms.whole host_functions).get (leaves_some one other)
+theorem got {o : Option (α × β)} (h : o.isSome = true) : o = some ((o.get h).1, (o.get h).2) := (Option.some_get h).symm
+theorem left_is : leaves (host_store one other) terms.whole host_functions = some ((left one other).1, (left one other).2) := got _
+theorem terms_startable : startable terms.whole 2 = true := by computed
+/-- Each finished run of the module's instantiation leaves it, or traps as the table did not grow. -/
+theorem terms_loaded {steps : Nat} {start stop : config} {result : result} (loads : Instantiate (host_store one other) terms.whole host_functions start) (run : Takes steps start stop) (final : stop.2 = result_to_instrs result) :
+    result = .TRAP ∨ (stop.1 = ((left one other).1, ⟨#[], (left one other).2⟩) ∧ result = .VALS []) := leaves_is loads (left_is one other) terms_startable run final
+rests_on terms_loaded
+
+theorem types_written : types_right [] terms.whole.types = true := by computed
+theorem program_shapes : shapes_written (written_types terms.whole.types) module.program.places = true := by computed
+theorem runtime_shapes : shapes_written (written_types terms.whole.types) module.runtime.places = true := by computed
+/-- Where the module has a text's struct and the array of its bytes. -/
+noncomputable def spelling : Listing := module.program.places.spelling.getD ⟨0, 0⟩
+theorem program_began : Began (left one other).1 (left one other).2 module.program.places where
+  texts made is := by cases (is.symm.trans (by rfl : module.program.places.spelling = some spelling)); computed
+  few := by computed
+  spelled := by computed
+  built := by computed
+  literals := by computed
+  base := by computed
+  tabled := by computed
+  listed := by computed
+  flags := by computed
+theorem runtime_began : Began (left one other).1 (left one other).2 module.runtime.places where
+  texts made is := by cases (is.symm.trans (by rfl : module.runtime.places.spelling = some spelling)); computed
+  few := by computed
+  spelled := by computed
+  built := by computed
+  literals := by computed
+  base := by computed
+  tabled := by computed
+  listed := by computed
+  flags := by computed
+theorem begins : Begins (left one other).1 (left one other).2 module.program.places module.runtime.places where
+  separate := by computed
+  globals := by computed
+  there := by computed
+  started := by computed
+  same := ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  known := by computed
+  one := program_began one other
+  two := runtime_began one other
+rests_on begins
+theorem program_installed : Installed (left one other).1.FUNCS (left one other).2 module.program.entries := entries_installed (left_is one other) types_written (by computed) (by computed)
+theorem runtime_installed : Installed (left one other).1.FUNCS (left one other).2 module.runtime.entries := entries_installed (left_is one other) types_written (by computed) (by computed)
+rests_on program_installed
+
+/-- The function that raises a text, its type and the type of the tag it throws with. -/
+noncomputable def raiser : funcidx := module.program.places.raise.getD 0
+noncomputable def raiserType : typeidx := ((terms.whole.funcs[raiser.toNat - 2]?).map (·.typeidx_)).getD 0
+noncomputable def thrownType : typeidx := match terms.whole.tags with | ⟨._IDX x⟩ :: _ => x | _ => 0
+theorem raising : Layout.Raising (left one other).1.FUNCS (left one other).2 (left one other).1 raiser :=
+  raising_from (left_is one other) types_written (place := raiserType) (q := thrownType) (thrown := 0) (gives := 0) (of_decide_eq_true (by computed)) (by computed) (by computed) (by computed) (by computed)
+theorem raises_at {place : funcidx} : module.program.places.raise = some place ∨ module.runtime.places.raise = some place → place = raiser := by
+  rintro (is | is)
+  · exact Option.some.inj (is.symm.trans (by rfl : module.program.places.raise = some raiser))
+  · exact Option.some.inj (is.symm.trans (by rfl : module.runtime.places.raise = some raiser))
+/-- The two halves of the loaded module, whichever way their words are read. -/
+theorem program_half (numbers : (begins one other).layout.Numbers (begins one other).mine (begins one other).other (left one other).1.FUNCS (left one other).1.fresh) :
+    (begins one other).layout.Half numbers (left one other).2 module.program.places :=
+  (begins one other).half numbers (leaves_typed (left_is one other) types_written) program_shapes (fun _ is => raises_at (.inl is) ▸ raising one other) terms_refusing.1
+theorem runtime_half (numbers : (begins one other).layout.Numbers (begins one other).other (begins one other).mine (left one other).1.FUNCS (left one other).1.fresh.turned) :
+    (begins one other).layout.Half numbers (left one other).2 module.runtime.places :=
+  (begins one other).other_half numbers (leaves_typed (left_is one other) types_written) runtime_shapes (fun _ is => raises_at (.inr is) ▸ raising one other) terms_refusing.2
+
+/-- The heap the program of the loaded module has, on a machine that keeps these ints past a word. -/
+noncomputable abbrev programHeap (kept : List Int) : Heap (left one other).1.FUNCS :=
+  (begins one other).layout.heap (Layout.machine (first := (left one other).1.fresh) (functions := (left one other).1.FUNCS) kept (begins one other).apart)
+/-- It has all that the program's functions ask of a heap, once its function that compares texts does. -/
+theorem loaded_serves {kept : List Int} (allowed : Layout.Allowed kept) (equal : ∀ place, module.program.places.equal = some place → (programHeap one other kept).Equates (left one other).2 place) :
+    (programHeap one other kept).Serves (left one other).2 module.program.places (.machine kept) :=
+  terms_serve allowed (begins one other).apart (runtime_installed one other) (runtime_half one other _) (program_half one other _) equal
+rests_on loaded_serves
+
+/-! ### The first statements: the runtime makes its variables -/
+
+/-- The function that runs the program's statements, and the first of these. -/
+noncomputable def statementsPlace : Nat := (terms.whole.exports.findSome? fun
+  | ⟨name, .FUNC x⟩ => if name = "warp/start" then some x.toNat else none
+  | _ => none).getD 0
+noncomputable def beginning : func := (terms.whole.funcs[statementsPlace - 2]?).getD ⟨0, [], []⟩
+def firsts : List Form := [.block (exported.statements.take 3)]
+noncomputable def opening : Option Read := reads (moduleOf exported module.runtime.places module.runtime.entries) beginning.locals.length .nothing 1000 false [] [] firsts beginning.body
+theorem opening_there : opening.isSome = true := by decide +kernel
+/-- The code of the function past them. -/
+noncomputable def further : List instr := (opening.get opening_there).2.2
+theorem opening_is : opening = some ((opening.get opening_there).1, (opening.get opening_there).2.1, further) := (Option.some_get opening_there).symm
+/-- What they leave: the size of no int's zero, and the lists of the big ints kept and of their places. -/
+def variables : State where
+  globals := [(shared% "kept_places", .object 3), (shared% "kept_bigs", .object 2), (shared% "ZERO", .object 1)]
+  objects := [.list [], .record "Magnitude" [("limbs", .object 0)], .list [], .list []]
+theorem firsts_give : Give Kernel.inWords {} firsts variables [.object 3] := ⟨40, by rfl⟩
+theorem variables_number : Kernel.Numbering variables [] :=
+  ⟨2, 3, [], [], .object 1, ⟨rfl, rfl, rfl, rfl, rfl, fun _ _ is => (nomatch is), fun _ is => (nomatch is), .nil, .inl ⟨rfl, rfl⟩, by decide, ⟨fun _ is => (nomatch is), fun _ is => (nomatch is)⟩⟩, rfl,
+    [], ⟨1, 0, rfl, rfl, rfl, by decide⟩, rfl, fun _ is => (nomatch is), fun _ is => (nomatch is)⟩
+theorem beginning_is : terms.whole.funcs[statementsPlace - 2]? = some ⟨beginning.typeidx_, beginning.locals, beginning.body⟩ := by computed
+
+/-- Each finished run of the function that runs the program's statements comes past the first of them to a store in which the program's heap is
+    ready, with nothing made and no big int kept. -/
+theorem statements_begin {kept : List Int} {d : Nat} {address : funcaddr} {own : frame} {under rest : List instr} {type : typeuse} {final : _root_.Wasm.state} {outcome : Outcome} (short : d ≤ 2 ^ 62) (at_address : (left one other).2.FUNCS[statementsPlace]? = some address)
+    (h : Within d ((left one other).1, own) (under ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) final outcome) :
+    ∃ (lower : Nat) (s : Memory) (locals : Locals) (vs : List val) (between : _root_.Wasm.state) (inside : Outcome), lower < d ∧
+      (programHeap one other kept).ready s ∧ Held (programHeap one other kept) [] [] s ∧ Within lower (s, ⟨locals, (left one other).2⟩) (pushed vs) further between inside :=
+  (begins one other).opened (left_is one other) types_written runtime_compiles (runtime_installed one other) rfl (runtime_half one other) (x := statementsPlace) (of_decide_eq_true (by computed)) beginning_is (by computed) opening_is firsts_give variables_number short at_address h
+rests_on statements_begin
+end Language.Wasm

@@ -134,6 +134,19 @@ def does : instr → Rule
   | .CALL_INDIRECT x type => fun z held after given => held = [] ∧ after = z ∧ given = [.TABLE_GET x, .REF_CAST (type.toSynreftype (some .NULL)), .CALL_REF type]
   | .TABLE_GET x => fun z held after given => ∃ n table, held = [.CONST n] ∧ after = z ∧ table_z z x = some table ∧
       ((table.REFS.size ≤ n.toBits.toNat ∧ given = [.TRAP]) ∨ ∃ r, table.REFS[n.toBits.toNat]? = some r ∧ given = [val_to_instr (.ref r)])
+  | .TABLE_SET x => fun z held after given => ∃ n value r table, held = [.CONST n, value] ∧ instr_is_ref value = some r ∧ table_z z x = some table ∧
+      ((table.REFS.size ≤ n.toBits.toNat ∧ after = z ∧ given = [.TRAP]) ∨ (n.toBits.toNat < table.REFS.size ∧ with_table z x n.toBits.toNat r = some after ∧ given = []))
+  /- a table may refuse to grow and gives -1 then -/
+  | .TABLE_GROW x => fun z held after given => ∃ n value r, ∃ kind : addrtype, held = [value, .CONST n] ∧ instr_is_ref value = some r ∧ n.ntype = kind.toNumtype ∧
+      ((∃ table grown, table_z z x = some table ∧ growtable table n.toBits.toNat r = some grown ∧ with_tableinst z x grown = some after ∧ given = [.CONST (numval.ofBits kind.toNumtype (UInt64.ofNat table.REFS.size))]) ∨
+        (after = z ∧ given = [.CONST (numval.ofBits kind.toNumtype (UInt64.ofNat (inv_signed_ (size_ kind.toNumtype) (-1))))]))
+  /- a stretch of a segment put into a table: it traps where one of the two is too short, else it writes the first and goes on with the others -/
+  | .TABLE_INIT x y => fun z held after given => ∃ i j n, ∃ kind : addrtype, held = [.CONST i, .CONST (.I32 j), .CONST (.I32 n)] ∧ i.ntype = kind.toNumtype ∧ after = z ∧
+      ((given = [.TRAP] ∧ ∃ table segment, table_z z x = some table ∧ elem_z z y = some segment ∧ (i.toBits.toNat + n.toNat > table.REFS.size ∨ j.toNat + n.toNat > segment.REFS.size)) ∨
+        ((∀ table, table_z z x = some table → ∀ segment, elem_z z y = some segment → ¬ (i.toBits.toNat + n.toNat > table.REFS.size ∨ j.toNat + n.toNat > segment.REFS.size)) ∧
+          ((n = 0 ∧ given = []) ∨ (n ≠ 0 ∧ ∃ segment r, elem_z z y = some segment ∧ segment.REFS[j.toNat]? = some r ∧
+            given = [.CONST i, val_to_instr (.ref r), .TABLE_SET x, .CONST (numval.ofBits kind.toNumtype (i.toBits + 1)), .CONST (.I32 (j + 1)), .CONST (.I32 (n - 1)), .TABLE_INIT x y]))))
+  | .REF_FUNC x => fun z held after given => ∃ address, (moduleinst_z z).FUNCS[x.toNat]? = some address ∧ held = [] ∧ after = z ∧ given = [.REF_FUNC_ADDR address]
   | _ => fun _ _ _ _ => True
 
 /-- A rule of the specification for some values and an instruction, found among the steps. -/
@@ -231,6 +244,10 @@ theorem follows : Follows instruction (does instruction) := by
     case table_get_oob => exact ⟨_, _, rfl, rfl, by assumption, .inl ⟨by assumption, rfl⟩⟩
     case table_get_val => exact ⟨_, _, rfl, rfl, by assumption, .inr ⟨_, by assumption, rfl⟩⟩
     case ref_null => exact ⟨rfl, rfl, rfl⟩
+    case ref_func => exact ⟨_, by assumption, rfl, rfl, rfl⟩
+    case table_init_oob => exact ⟨_, _, _, _, rfl, by assumption, rfl, .inl ⟨rfl, _, _, by assumption, by assumption, by assumption⟩⟩
+    case table_init_zero => exact ⟨_, _, _, _, rfl, by assumption, rfl, .inr ⟨by assumption, .inl ⟨by assumption, rfl⟩⟩⟩
+    case table_init_succ => exact ⟨_, _, _, _, rfl, by assumption, rfl, .inr ⟨by assumption, .inr ⟨by assumption, _, _, by assumption, by assumption, rfl⟩⟩⟩
     case struct_get_struct => exact ⟨rfl, .inr ⟨_, _, _, _, _, rfl, by assumption, by assumption, by assumption, rfl⟩⟩
   | local_set | global_set => intro taken known same; root same; exact ⟨_, by assumption, rfl, rfl⟩
   | throw => intro taken known same; root same; exact ⟨_, _, _, _, _, by assumption, by assumption, by assumption, by omega, rfl, rfl, by simp_all⟩
@@ -241,5 +258,9 @@ theorem follows : Follows instruction (does instruction) := by
   | array_set_null => intro taken known same; root same; exact ⟨_, _, .inl ⟨rfl, rfl, rfl⟩⟩
   | array_set_oob => intro taken known same; root same; exact ⟨_, _, .inr ⟨_, _, rfl, by assumption, .inl ⟨by assumption, rfl, rfl⟩⟩⟩
   | array_set_array => intro taken known same; root same; exact ⟨_, _, .inr ⟨_, _, rfl, by assumption, .inr ⟨_, _, _, by assumption, by assumption, by assumption, by assumption, by assumption, rfl⟩⟩⟩
+  | table_set_oob => intro taken known same; root same; exact ⟨_, _, _, _, rfl, by assumption, by assumption, .inl ⟨by assumption, rfl, rfl⟩⟩
+  | table_set_val => intro taken known same; root same; exact ⟨_, _, _, _, rfl, by assumption, by assumption, .inr ⟨by assumption, by assumption, rfl⟩⟩
+  | table_grow_succeed => intro taken known same; root same; exact ⟨_, _, _, _, rfl, by assumption, by assumption, .inl ⟨_, _, by assumption, by assumption, by assumption, rfl⟩⟩
+  | table_grow_fail => intro taken known same; root same; exact ⟨_, _, _, _, rfl, by assumption, by assumption, .inr ⟨rfl, rfl⟩⟩
   | _ => intro taken known same; root same
 end Language.Wasm
