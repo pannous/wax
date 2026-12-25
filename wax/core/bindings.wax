@@ -46,7 +46,7 @@ has_fact(n: Node, fact: Fact) as bool := has_fact(n, text(fact))
    module in, wiki/use.md "Library folders"). On a name its BINDING fact is the kind's word, `local`, `global` … */
 enum DefinitionKind { Local, Parameter, Capture, Global, Function, Library, Case, Field, Record, Module, Standard }
 kind_word(kind: DefinitionKind) as text := ascii_lower(text(kind))
-is_kind_word(word: Node?, kind: DefinitionKind) as bool := word == symbol(kind_word(kind))
+is_kind_word(word: Node?, kind: DefinitionKind) as bool := match word { Symbol(name) => name == kind_word(kind); _ => no }
 with_binding(n: Node, kind: DefinitionKind) as Node := with_fact(n, BINDING, symbol(kind_word(kind)))
 is_bound(n: Node, kind: DefinitionKind) as bool := is_kind_word(fact_of(n, BINDING), kind)
 # A name names a function when it refers to a function in the program or the library.
