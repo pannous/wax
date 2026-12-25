@@ -132,7 +132,7 @@ theorem held_any {value : Value} : Pattern.any.held value = some [] := by simp o
 theorem all_held {pattern : Pattern} {value : Value} {values : List Value} : Pattern.allHeld (pattern :: patterns) (value :: values) =
     match pattern.held value, Pattern.allHeld patterns values with
     | some first, some more => some (first ++ more)
-    | _, _ => none := by simp only [Pattern.allHeld]
+    | _, _ => none := by simp only [Pattern.allHeld]; rfl
 theorem none_held : Pattern.allHeld [] [] = some [] := by simp only [Pattern.allHeld]
 theorem called_value {value : Value} : called (.value value) = .value value := rfl
 theorem called_given {value : Value} : called (.given value) = .value value := rfl
