@@ -919,12 +919,13 @@ is_unread_call(n: Node?) as bool := if n != ø and is_family_call(n!) then holds
 	Call(head, items) => fact_of(head, BINDING) == ø and not is_type_written(n!)
 	_ => no
 }
-# a type that is one or holds one among its parts, `(not p) -> T`
-holds_unread_call(n: Node) as bool := is_unread_call(n) or (written_parts(n) ?? []).any(holds_unread_call)
+# whether a written type or one among its parts, named or not, `(h: not p) -> T`, passes the test
+holds_written(n: Node, test: (Node) -> bool) as bool := test(n) or (match n { Key(name, Colon, type) => [type]; _ => written_parts(n) ?? [] }).any(part => holds_written(part, test))
+holds_unread_call(n: Node) as bool := holds_written(n, is_unread_call)
 # whether a family call gives a value place more than a word: a number, a function's name or a letter (index_term); a parameter's name is a value; or any place a statement, `Or(a, not a)`
 holds_value_term(call: list<Node>) as bool := (2 to #call).list().any(at => takes_value(call, at - 1) and not (call#at is Number or call#at is symbol and not is_bound(call#at, DefinitionKind.Parameter)) or is_unread_call(call#at) or is_statement_written(call#at))
 # a type that is a subtype or holds one among its parts, `list<nat where it > 0>`
-holds_subset(n: Node) as bool := subset_written(n) != ø or (written_parts(n) ?? []).any(holds_subset)
+holds_subset(n: Node) as bool := holds_written(n, written => subset_written(written) != ø)
 # a value: an expression, or a name bound as a parameter or a value; any other name is no value, so a misspelt type is unknown as everywhere
 is_value_written(item: Node) as bool := not (is_type_written(item) or has_fact(item, DECLARED_BY) or core_place(text(item)) != ø) and (not item is symbol or has_fact(item, DEFINED_AT))
 family_typed(call: list<Node>) as Term := family_read(call, index_term, type_term, (item, read) => if item is Number then INT_TERM else ø)!
