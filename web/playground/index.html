@@ -33,6 +33,14 @@
 			setTimeout(startWithoutIsolation, 5000);
 		});
 	</script>
+	<script src="version.js" onerror="window.PLAYGROUND_VERSION = null"></script>
+	<script>
+		// the compiler's worker and what it loads first are on their way while the page still loads; the worker asks for
+		// the same files and gets these downloads (coi-serviceworker.js ofBuild)
+		if (navigator.serviceWorker?.controller && PLAYGROUND_VERSION)
+			for (const file of ["worker.js", "../../web/playground/wax-lib/wax.wasm", "../../web/playground/wax-lib/sources.json"])
+				fetch(`${file}?build=${encodeURIComponent(PLAYGROUND_VERSION.built)}`).catch(() => {}); // (the worker says a failure)
+	</script>
 	<link rel="stylesheet" href="codemirror/codemirror.min.css">
 	<link rel="stylesheet" href="playground.css">
 	<script src="codemirror/codemirror.min.js"></script>
@@ -41,7 +49,6 @@
 	<script src="codemirror-wax-mode.js"></script>
 	<script src="examples.js"></script>
 	<script src="samples.js" onerror="window.SAMPLES = {}; window.SAMPLE_FILES = {}; window.SAMPLE_ARGUMENTS = {}"></script>
-	<script src="version.js" onerror="window.PLAYGROUND_VERSION = null"></script>
 	<script src="markup.js"></script>
 	<script src="markup-transitions.js"></script>
 	<script src="markup-forms.js"></script>

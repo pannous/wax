@@ -939,6 +939,7 @@ function eventHeard(data) {
 // after the value mark, as a native `warp test` run does (test_in_browser.py --tests). `eventsFor`: milliseconds the
 // program's timers run before the report (listenedFor)
 function evaluate(code, file = programFile(), { asData = false, eventsFor = 0 } = {}) {
+	if (!worker.isReady && !asData) worker.postMessage({ firstProgram: { code, file } }); // worker.js compileFirstProgram
 	const run = runs.then(reloadWhenStale).then(() => runInWorker(code, file, asData, eventsFor));
 	runs = run.catch(() => {});
 	return run;

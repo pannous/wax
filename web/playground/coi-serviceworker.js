@@ -17,20 +17,32 @@ self.addEventListener("fetch", event => {
 	const url = new URL(request.url);
 	if (url.origin !== self.location.origin) return;
 	const build = request.method === "GET" && url.searchParams.get(BUILD_PARAMETER);
-	event.respondWith((build ? ofBuild(request, build) : fetch(request)).then(isolated));
+	event.respondWith((build ? ofBuild(event, build) : fetch(request)).then(isolated));
 });
 
-async function ofBuild(request, build) {
+// the downloads under way, by URL: a file asked for again meanwhile (index.html asks ahead of the worker) is that download
+const arriving = new Map();
+
+async function ofBuild(event, build) {
+	const { request } = event;
 	const name = BUILD_CACHE_PREFIX + build;
 	const cache = await caches.open(name);
 	const cached = await cache.match(request);
 	if (cached) return cached;
-	const response = await fetch(request);
-	if (!response.ok) return response;
+	if (!arriving.has(request.url)) {
+		const download = fetch(request);
+		arriving.set(request.url, download);
+		event.waitUntil(download.then(response => kept(request, response, cache, name)).finally(() => arriving.delete(request.url)));
+	}
+	return (await arriving.get(request.url)).clone();
+}
+
+// the file in its build's cache, the older builds' caches gone
+async function kept(request, response, cache, name) {
+	if (!response.ok) return;
 	await cache.put(request, response.clone());
 	const older = (await caches.keys()).filter(other => other.startsWith(BUILD_CACHE_PREFIX) && other !== name);
 	await Promise.all(older.map(other => caches.delete(other)));
-	return response;
 }
 
 function isolated(response) {

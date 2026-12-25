@@ -512,13 +512,14 @@ const holePattern = name => new RegExp(`\\b${VALUES_NAME}\\.${name}\\b`, "g");
 const holeRead = (shader, name) => holePattern(name).test(shader);
 
 // an explicit layout holding the uniform and the previous frame, so a shader that leaves `values` unread still binds them
-const SHADER_STAGES = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;
+// (asked for in a run: a browser without WebGPU has no GPUShaderStage)
+const shaderStages = () => GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;
 const bindingsGroupLayout = (device, takesValues, readsPrevious, arrayCount, pictured = { read: [], samplers: [] }) => device.createBindGroupLayout({ entries: [
-	...takesValues ? [{ binding: VALUES_BINDING, visibility: SHADER_STAGES, buffer: { type: "uniform" } }] : [],
-	...Array.from({ length: arrayCount }, (_, at) => ({ binding: STORAGE_BINDING + at, visibility: SHADER_STAGES, buffer: { type: "read-only-storage" } })),
+	...takesValues ? [{ binding: VALUES_BINDING, visibility: shaderStages(), buffer: { type: "uniform" } }] : [],
+	...Array.from({ length: arrayCount }, (_, at) => ({ binding: STORAGE_BINDING + at, visibility: shaderStages(), buffer: { type: "read-only-storage" } })),
 	...readsPrevious ? [{ binding: PREVIOUS_FRAME_BINDING, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "unfilterable-float" } }] : [],
-	...pictured.read.map((_, at) => ({ binding: PICTURE_BINDING + at, visibility: SHADER_STAGES, texture: { sampleType: "float" } })),
-	...pictured.samplers.map((_, at) => ({ binding: SAMPLER_BINDING + at, visibility: SHADER_STAGES, sampler: { type: "filtering" } })),
+	...pictured.read.map((_, at) => ({ binding: PICTURE_BINDING + at, visibility: shaderStages(), texture: { sampleType: "float" } })),
+	...pictured.samplers.map((_, at) => ({ binding: SAMPLER_BINDING + at, visibility: shaderStages(), sampler: { type: "filtering" } })),
 ] });
 
 // this frame's values in a uniform buffer (no bytes: none), its storage arrays and the previous frame, bound as the

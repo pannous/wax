@@ -29,16 +29,13 @@ self.addEventListener("message", event => {
 	madeTaskWorkers.delete(event.data.taskWorker);
 });
 
-function addTaskWorker(loaded) {
+function addTaskWorker() {
 	const id = taskWorkersAsked++;
 	madeTaskWorkers.set(id, worker => {
 		worker.taskWorkerId = id; // the page's name for it (task-workers.js postToTaskWorker)
 		worker.terminate = () => self.postMessage({ endTaskWorker: id });
 		// loaded: it can take tasks
-		worker.onmessage = ({ data }) => {
-			taskPool.push(worker);
-			loaded?.();
-		};
+		worker.onmessage = () => taskPool.push(worker);
 	});
 	self.postMessage({ taskWorker: { id, url: ofThisBuild(new URL(TASK_WORKER, self.location.href).href) } });
 }
@@ -129,12 +126,11 @@ function liveLoopNames(module) {
 	return section ? decode(new Uint8Array(section)).split("\n") : [];
 }
 
-// the pool of task Workers of the workers that run programs (worker.js, site-worker.js), asked for when they start, one
-// after the other
+// the pool of task Workers of the workers that run programs (worker.js, site-worker.js), asked for when they start, all at
+// once: they load while this one compiles its first program
 function prepareTaskPool(size = TASK_POOL_SIZE) {
 	if (!hasTaskWorkers()) return;
-	const addFrom = index => index < size && addTaskWorker(() => addFrom(index + 1));
-	addFrom(0);
+	for (let made = 0; made < size; made++) addTaskWorker();
 }
 
 // resolves once every task Worker of the pool has loaded: a run that starts before would run its tasks inline, where

@@ -32,8 +32,9 @@ let warming = false; // the warm-up's run says nothing to the page
 const post = (message, transfer) => warming || self.postMessage(message, transfer);
 // the compiler's first compile pays for its tiering and the prelude: ~0.8 s in Chrome, seconds in Safari. It warms up on
 // a tiny program while the page loads, before it is ready, so the first run shown is as quick as the next (card
-// compiler-download-warmup)
-const LOADING_WARM_UP_CODE = '"wax"';
+// compiler-download-warmup). The program the page already waits to run is that warm-up (playground.js evaluate): its
+// compile is kept (driver.js compiledOnce), so its answer waits for one compile, not for the warm-up's and its own
+let firstProgram = { code: '"wax"' };
 // the first markup program compiles the markup renderer (lib/markup.warp's to_html) once: ~0.5 s in Chrome, seconds in
 // Safari. The page asks for it while idle after its first run, so a guide's first ▶ is quick too
 const WARM_UP_CODE = 'html{ p{ "" } }';
@@ -119,17 +120,26 @@ function compiledOnPage(program) {
 }
 
 // not over a live run (its listeners and timers stay), nor without a compiler (after a crash: the next run loads it)
-async function warmUp(code = WARM_UP_CODE) {
+async function warmUp() {
 	if (live || !compiler) return;
 	warming = true;
 	try {
-		await evaluate(code);
+		await evaluate(WARM_UP_CODE);
 	} finally {
 		warming = false;
 	}
 }
 
-const ready = loadCompiler().then(() => stage("warming up the compiler") || warmUp(LOADING_WARM_UP_CODE)).then(() => new Promise(done => setTimeout(done, SLOW_START_MS)))
+function compileFirstProgram() {
+	stage("warming up the compiler");
+	const { code, file } = firstProgram;
+	self.programFile = file; // host-files.js besideProgram
+	const source = file || TYPED_FILE;
+	withSource(code, source, () => compiledOnce(code, source, () => {})); // (what it says, its run says)
+}
+
+// (the kept files too: a compile is kept with the files a program could have read)
+const ready = Promise.all([loadCompiler(), globalThis.loadKept?.()]).then(compileFirstProgram).then(() => new Promise(done => setTimeout(done, SLOW_START_MS)))
 	.then(() => post({ type: "ready" }), failure => post({ type: "failed", message: failure.message }));
 
 // `use python` runs in Pyodide (host.js registers its call): loaded on first use, since a host call cannot wait for it
@@ -221,6 +231,7 @@ self.onmessage = async ({ data }) => {
 	if (data.system) return Object.assign(self.pageSystemValues ??= {}, data.system); // host.js system_value
 	if (data.environment) return Object.assign(self, { pageEnvironment: data.environment, pageSecrets: data.secrets }); // host-files.js os.env, withPageSecret
 	if (data.stored) return Object.assign(storedValues, data.stored) && Object.assign(sessionValues, data.session); // host-files.js STD_ADAPTERS.store
+	if (data.firstProgram) return firstProgram = data.firstProgram;
 	if (data.pageCompiled) return pageCompiled(data.pageCompiled);
 	await waitedFor("waiting for the compiler", ready);
 	await waitedFor("loading the database", globalThis.loadKept?.()); // host-files.js: `database[k]`'s values and the written files, once
