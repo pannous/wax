@@ -43,6 +43,12 @@ enum ProofStep {
 # why a function closes no term: its type still at a family's level parameters, `quotient(T, R)` before R settles
 LEVELS_UNSETTLED := "its type is still at a family's level parameters, which its Γ holds none of"
 
+# the name of a function's step after its own
+RUN_STEP := "·step"
+# whether the compile keeps the steps, as one writing a Lean export does
+class RunSteps { kept: bool = no }
+RUN_STEPS: RunSteps = RunSteps()
+
 # the term maker's parts, each made here
 terms_made() := {
 	TERMS.writes = body_termed
@@ -299,6 +305,18 @@ typing_settled(conditions: list<Condition>, own: list<TypedFunction>, s: TypingS
 	}
 	if TYPES.judged_all { for function in by_key.values() { instance_entered(function, by_key, s) } }
 	for typed in own.filter(typed => TYPES.proving or annotation(typed.define, Proof) == ø) { instance_entered(typed, by_key, s) }
+	if RUN_STEPS.kept { for typed in by_key.values().filter(calls_itself) { step_entered(typed, by_key) } }
+}
+/* A function calling itself that the kernel only assumes, not seeing its calls end, has its body as a definition beside
+   it, `f·step`: the function of what its calls of itself give. What each step keeps, every run that ends has. */
+step_entered(typed: TypedFunction, by_key: map<text, TypedFunction>) := {
+	assumed = declaration(TYPES.environment, instance_key(typed)) ?? return
+	if not assumed.kind is Axiom { return }
+	body = closed_term(typed, proving_reading(typed.gamma ?? return, by_key)) ?? return
+	step = lambda(RUN_STEP, assumed.type, bound_from(body, 0, named_id(TYPES.environment, assumed.name)!, constant: yes))
+	try declared(TYPES.environment, Declaration(assumed.name + RUN_STEP, assumed.levels, pi(RUN_STEP, assumed.type, assumed.type), Defined(step))) catch (refusal: text) {
+		hint("${assumed.name} is exported by its name only: ${refusal.message}")
+	}
 }
 # whether the function of this key states a law, whose proof its own verdict judges
 proves_law(key: (() -> text)?, by_key: map<text, TypedFunction>) as bool := annotation((by_key.get((key ?? return no)()) ?? return no).define, Proof) != ø

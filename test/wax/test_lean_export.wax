@@ -44,3 +44,6 @@ check("a law missing from the Lean file is said, with the reason", missing_said(
 check("a law in the Lean file is not said to be missing", missing_said("not_missing", "theorem more(n: nat): n + 1 > n := by auto\nlaw " + ROOT + "\ntheorem second_" + ROOT + " := by more"), "")
 check("a law computing on texts, a quote among them, is accepted by Lean", lean_said("texts", 'law joined: "a\\\"" + "b" == "a\\\"b" := refl\nlaw apart: "ab" != "ba" := refl\nlaw itself(t: text): t == t'), "accepted")
 check("a law on texts stands in the Lean file", missing_said("texts_kept", 'law joined: "a" + "b" == "ab" := refl'), "")
+# Source: wiki/proof.md "A second opinion": a function whose calls of itself are not seen to end stands with its body
+check("a function not seen to end is accepted by Lean", lean_said("not_seen_to_end", "falls(n: int, steps: int) as int := if n <= 1 then steps else if n % 2 == 0 then falls(n ÷ 2, steps + 1) else falls(3 * n + 1, steps + 1)\nlaw at_one: falls(1, 0) == 0"), "accepted")
+check("its body stands in the Lean file", read(staged("not_seen_to_end.lean")).contains("falls (int, int) -> int·step"), yes)

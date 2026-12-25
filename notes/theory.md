@@ -350,7 +350,9 @@ explicit: each constant with `@` and its levels, by its declaration's name, each
 wax's counts, Equal and quotients are written as Lean's Nat, Eq and Quot, so literals stay literals; a use of a shape  
 other than Lean's is refused by Lean, never trusted. A recursor is its type's `rec`, a structure with fields a Lean  
 `structure` so projections read by place, a host operation an axiom. A text is Lean's String, and the two operations the  
-kernel computes on texts, equality and joining, are defined as Lean's. A declaration Lean cannot read, or one using it,  
+kernel computes on texts, equality and joining, are defined as Lean's. A function the  
+kernel only assumes, not seeing that its calls of itself end, is an axiom with its body beside it, `f·step`, the  
+function of what those calls give: what each step keeps, every run that ends has. A declaration Lean cannot read, or one using it,  
 is left out and named in a comment at the file's end.  
 
 ## Proof certificates  

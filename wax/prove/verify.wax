@@ -11,6 +11,7 @@ use prove.options
 use prove.verdicts
 use prove.lean
 use prove.certificates
+use prove.bodies
 use prove.answers
 use extensions.wasm.modules
 use core.paths
@@ -84,6 +85,7 @@ try {
 	# a Lean file holds every proof itself, so none is taken from a certificate
 	if arguments.certificates { certificates_taken(arguments.wax_folder, door_program(arguments), arguments.certify, arguments.signed, arguments.again or arguments.lean != "") }
 	if arguments.questions { questions_kept(arguments.wax_folder) }
+	RUN_STEPS.kept = arguments.lean != ""
 	if arguments.answers != "" { answers_taken(arguments.answers, arguments.wax_folder) }
 	typed = laws_typed(arguments.wax_folder, door_program(arguments), tried: arguments.module != "")
 	laws = typed.laws
