@@ -135,12 +135,14 @@ wait
 check "a measuring run starts in its turn while other runs keep arriving" "$(log_line)" "start A end A start M end M start B end B start C end C "
 
 # a landing tree's run (named by its folder or arguments, scripts/lib/platform.sh INTEGRATION_TREES) goes before the runs
-# queued ahead of it, though it came last
+# queued ahead of it, though it came last; the landing tree is the test's own, named by a machine file of its own, as
+# many machines name none
 fresh_store 1
 hold_slot
 for name in A B; do job_slot_run $name; done
-landing_tree=${INTEGRATION_TREES[0]}
-WARP_COMPILER_STORE=$scratch "$job_slot" bash -c 'echo "start $0" >>"$1"; echo "end $0" >>"$1"' L "$scratch/log" "$landing_tree/" &
+landing_tree=$scratch/landing
+mkdir -p "$scratch/.config/wax" && echo "MACHINE_LANDING_TREES=('$landing_tree')" >"$scratch/.config/wax/machine.sh"
+HOME=$scratch WARP_COMPILER_STORE=$scratch "$job_slot" bash -c 'echo "start $0" >>"$1"; echo "end $0" >>"$1"' L "$scratch/log" "$landing_tree/" &
 until compgen -G "$scratch/job-slots/landing.*.$!" >/dev/null; do sleep $POLL_SECONDS; done
 release_slots
 wait

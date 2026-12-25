@@ -44,10 +44,12 @@ say_waiting() {
 	[ -n "$waited" ] || { [ -t 2 ] && echo "job-slot.sh: all $(job_slots) job slots taken or memory low, waiting" >&2; waited=$SECONDS; }
 	[ -n "$holders_said" ] || [ $((SECONDS - waited)) -lt $HOLDERS_SAID_AFTER_SECONDS ] || { slot_holders >&2; holders_said=1; }
 }
-# each slot taken and the innermost commands of its process tree: what the slot's run is doing or waiting in
+# each slot taken and the innermost commands of its process tree: what the slot's run is doing or waiting in, the
+# slot's own command where it only sleeps
 slot_holders() {
 	echo "job-slot.sh: waited $((SECONDS - waited)) s; the slots are held by:"
 	ps -A -o pid=,ppid=,command= | awk -v slot="$slot_holder" '
+		function said(holder, doing) { named[holder]; print "  slot " held[holder] + 0 ": " substr(doing, 1, 200) }
 		{ pid = $1; parent[pid] = $2; $1 = $2 = ""; command[pid] = substr($0, 3); has_child[parent[pid]] = 1 }
 		END {
 			for (pid in command) if (index(command[pid], slot) == 1) held[pid] = substr(command[pid], length(slot) + 1, 2)
@@ -55,8 +57,9 @@ slot_holders() {
 				# (the sampling of guarded.sh, its sleep, ps and awk, and a process ending are no part of what the slot does)
 				if (pid in has_child || command[pid] ~ /^(\(|sleep [0-9.]+$|ps -A |awk -v root)/) continue
 				for (up = parent[pid]; up > 1 && !(up in held); up = parent[up]);
-				if (up in held) print "  slot " held[up] + 0 ": " substr(command[pid], 1, 200)
+				if (up in held) said(up, command[pid])
 			}
+			for (pid in held) if (!(pid in named)) { sub(/^.*guarded\.sh /, "", command[pid]); said(pid, command[pid]) }
 		}' | sort
 }
 # whether memory allows a start: enough of it, or no other run going, so one always goes on
