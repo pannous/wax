@@ -41,6 +41,7 @@ COIN := "enum Coin { Penny, Nickel, Dime }\ncents(c: Coin): int := match c { Pen
 check("a law of a function matching an enum's cases is proved by computing", verdicts("dime", COIN + "law dime: cents(Dime) == 10\n"), "dime: Proved")
 # a law with a hypothesis is tried where the hypothesis holds, and shows the value that breaks it there (wiki/proof.md
 # "A parameter whose type is a statement is a hypothesis")
+check("a false law over a quotient and its remainder shows the numbers that break it", verdicts("quotient_false", "law whole(a: int, b: int, h: b != 0): a ÷ b * b - a % b == a\n"), "whole: FAILED, counterexample a = 1, b = 2")
 check("a law with a hypothesis is tried where it holds", verdicts("hypothesis", "law low(a: int, h: a <= 1): a < 1\n"), "low: FAILED, counterexample a = 1")
 # a hypothesis guards its statement: a trial where it fails never runs the statement, so b / b never divides by zero
 check("a hypothesis guards the statement it is given for", verdicts("guarded", "law guarded(b: int, h: b != 0): b / b == 1\n"), "guarded: Tested")

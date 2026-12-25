@@ -15,7 +15,7 @@ use core.type_notation
 use types.questions
 
 # A prover takes at most this many steps on one goal, limiting the cost of a failed proof to the reading.
-PROVER_STEPS := 1000000
+PROVER_STEPS := 2500000
 
 /* A prover's goal contains a statement and its parameters, each a binder in the elaboration whose holes
    the provers answer, the laws its `by` names, which the provers try first, its depth in premises, and, for
@@ -157,8 +157,9 @@ first_proof(goal: Goal, provers: list<(Goal) -> Term?>) as Term? := {
 		steps = c.steps
 		proof = kept_if_given(c.environment, () => found_within_budget(() => within_steps(c, PROVER_STEPS, () => prover(goal))))
 		if proof is not ø { return proof }
-		# A search that finds nothing leaves the reading's steps unchanged.
-		c.steps = steps
+		/* A goal's search that finds nothing leaves the reading's steps unchanged; a premise's counts toward the goal's
+		   limit, so a search of many premises ends */
+		if goal.depth == 0 { c.steps = steps }
 	}
 	ø
 }

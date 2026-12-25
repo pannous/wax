@@ -452,15 +452,44 @@ generalized_sums(s: Sums, bounds: list<Bound>, t: Term, u: Term) as Gap? := {
 		return ø
 	}
 	given = unknowns + facts.flat_map(bound_proofs)
-	proved_by_lemma = (type: Term, proof: Term) => apply_all(lemma_declared(s, closed_over(s.c, type, given, no), closed_over(s.c, proof, given, yes)), atoms + bounds.flat_map(bound_proofs))
+	proved_by_lemma = (type: Term, proof: Term) => apply_all(lemma_declared(s, closed_sharing(s.c, type, given, no), () => closed_sharing(s.c, proof, given, yes)), atoms + bounds.flat_map(bound_proofs))
 	equal = proved_by_lemma(int_stated(s, gap.equated.left, gap.equated.right), gap.equated.proof)
 	nonnegative = proved_by_lemma(nonnegative_stated(s, gap.gap), gap.nonnegative)
 	gap_given = ((0) .. #atoms).fold(gap.gap, (inner, at) => replaced_by(inner, variable_id(unknowns[at]), atoms[at]))
 	Gap(gap_given, Identity(s.i.type, added(s, t, gap_given), u, equal), nonnegative)
 }
+/* closed_over for a term of many shared parts, as a sum's proof is: all the variables in one walk, each shared part
+   closed once */
+closed_sharing(c: Checker, t: Term, variables: list<Term>, function: bool) as Term := {
+	closing = Closing()
+	for place in 1 to #variables { closing.places[variable_id(variables#place)] = place }
+	(1 to #variables).reverse.fold(closed_within(closing, t, #variables), (body, place) => {
+		held = hypothesis_of(c, variable_id(variables#place))
+		domain = closed_within(closing, held.type, place - 1)
+		if function then lambda(held.binder, domain, body) else pi(held.binder, domain, body)
+	})
+}
+# the place of each variable among the binders, the first outermost, and the parts closed so far by their hash
+class Closing { places: map<int, int> = {}; closed: map<int, list<Closed>> = {} }
+class Closed { of: Term; binders: int; result: Term }
+# a term standing within that many binders, each variable made its binder's
+closed_within(closing: Closing, t: Term, binders: int) as Term := {
+	if not t.holds_free { return t }
+	if t.shape is Free {
+		place = closing.places.get(variable_id(t)) ?? return t
+		return bound(binders - place)
+	}
+	met = closing.closed.get(t.hash) ?? []
+	known = met.find(part => part.binders == binders and same_object(part.of, t))
+	if known is not ø { return known!.result }
+	result = rebuilt(t, part => closed_within(closing, part, binders), (binder, domain, body) => closed_within(closing, body, binders + 1))
+	closing.closed[t.hash] = met + [Closed(t, binders, result)]
+	result
+}
 /* A law of the environment proving a type by a proof, both closed, checked once: the provers' proofs are given as calls
-   of it, so a big proof is not copied wherever the term proved goes, and a type proved again calls the law it has */
-lemma_declared(s: Sums, type: Term, proof: Term) as Term := {
+   of it, so a big proof is not copied wherever the term proved goes, and a type proved again calls the law it has, its
+   proof not made */
+lemma_declared(s: Sums, type: Term, proved: () -> Term) as Term := {
 	e = s.c.environment
 	named = "${LEMMA}·${type.hash}"
 	known = declaration(e, named)
@@ -468,6 +497,7 @@ lemma_declared(s: Sums, type: Term, proof: Term) as Term := {
 		return constant_of(e, named, (known!).levels.map(level => Parameter(level)))
 	}
 	name = if known is ø then named else "${LEMMA}·${size(e) + 1}"
+	proof = proved()
 	levels = [type, proof].flat_map(term_levels).unique()
 	declared(e, Declaration(name, levels, type, Theorem(proof)))
 	constant_of(e, name, levels.map(level => Parameter(level)))
