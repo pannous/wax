@@ -250,7 +250,7 @@ items_bound(said: Node, bind: (Node) -> Node) as Node := match said {
 	_ => said
 }
 # the records and named types a name means in scope, a name with parameters is a type only applied (applied_type)
-types_named(scope: Scope, name: text) as list<Definition> := named_in(scope, name).filter(definition => definition.kind == DefinitionKind.Record or names_type(definition) and not fact_of(definition.definer, TYPE_NAMED) is Fn)
+types_named(scope: Scope, name: text) as list<Definition> := named_in(scope, name).filter(declares_type)
 # A type name applied anywhere in a type is the type it names, `(not p) -> T`.
 type_named_bound(type: Node, scope: Scope) as Node := type_bound(applied_written(type, scope) ?? return parts_named_bound(type, scope), scope, PROGRAM_DEPTH)
 parts_named_bound(type: Node, scope: Scope) as Node := match type {
@@ -283,9 +283,9 @@ word_known(type: Node, scope: Scope) as Node := {
 		_ => return type
 	}
 	name = word_meant(word)
-	# a plural type word is a list of its singular (wiki/array.md): `xs: ints`, `ns: notes` of a class note, also where a function has the word, `floats(v)`
+	# a plural type word is a list of its singular (wiki/array.md): `xs: ints`, `ns: notes` of a class note, also where a function has the word, `floats(v)`; a declared type or pattern of that name comes first
 	singular = name[0 .. #name - 1]
-	if name.ends_with(PLURAL_ENDING) and types_named(scope, name) is empty and (names_type_word(singular, type, scope) or scope.standard.has(singular)) { return Key(symbol(LIST_TYPE), Op.None, List([placed_like(symbol(singular), word)], Less, Separator.None)) }
+	if name.ends_with(PLURAL_ENDING) and not named_in(scope, name).any(definition => declares_type(definition) or has_fact(definition.definer, PATTERN_TAKEN)) and (names_type_word(singular, type, scope) or scope.standard.has(singular)) { return Key(symbol(LIST_TYPE), Op.None, List([placed_like(symbol(singular), word)], Less, Separator.None)) }
 	if names_type_word(name, type, scope) or scope.standard.has(name) { return type }
 	undefined_refused(standard_word_bound(word, scope))
 }
@@ -312,6 +312,8 @@ stands_as_type(n: Node, scope: Scope) as bool := is_type_written(n) or n is Call
    `quotient` beside the library's function of that name; a program's function giving a universe, `same(P: Prop): Prop :=
    P`, computes the type it gives, a statement (core/analyze/calls.wax statement_term) */
 makes_type(called: Node, scope: Scope) as bool := definitions_meant(text(called), scope).any(definition => definition.types and (not [DefinitionKind.Function, DefinitionKind.Library].contains(definition.kind) or names_type(definition))) or is_type_former(family_type(called))
+# whether a definition declares its name as a type, a class or a named type
+declares_type(definition: Definition) as bool := definition.kind == DefinitionKind.Record or names_type(definition) and not fact_of(definition.definer, TYPE_NAMED) is Fn
 # This checks whether a definition names a type, `type nat = int where it >= 0`.
 names_type(definition: Definition) as bool := has_fact(definition.definer, TYPE_NAMED)
 /* the type the innermost of these definitions names, as written by its name, bound as a type in its place is, the

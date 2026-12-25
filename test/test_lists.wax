@@ -227,6 +227,16 @@ check("a plural type word is a list of its singular", [played([note(60), note(64
 shares: floats = [0.5, 1.5]
 letters: chars = ["a", "b"]
 check("a plural type word is a list also where a function has the word", [sum(shares), #letters], [2, 2])
+class Corner { at: int }
+class Corners { count: int }
+enum Shade { Light, Dark }
+enum Shades { None, Few(count: int) }
+type Corner_count = int
+type Corner_counts = int
+counted(corners: Corners) := corners.count
+counted(shades: Shades) := match shades { None => 0, Few(count) => count }
+raised(count: Corner_counts) := count + 1
+check("a declared type is itself before the plural of another", [counted(Corners(3)), counted(Few(2)), raised(4)], [3, 2, 5])
 # an item's place takes a value as a name of the item's type does, `x: nat = 7` (wiki/subtype.md)
 naturals = [nat(1), nat(2)]
 naturals#1 = 7
