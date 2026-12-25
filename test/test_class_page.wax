@@ -95,3 +95,15 @@ summed(node: Node) as int := node.v + (if node.next == ø then 0 else summed(nod
 check("a program's own class may be named Node", [summed(Node(1, Node(2))), text(Node(3))], [3, "Node{v: 3, next: ø}"])
 class Tag { value: int }
 check("a program's class named as one of the language's shows its own fields", "${[Tag(1)]}", "[Tag{value: 1}]")
+# a list or a map of a class is read where one of the class it extends is wanted, and stays what it is
+class Beast { called: text }
+class Lion extends Beast { roars: int = 9 }
+first_called(beasts: list<Beast>) := beasts#1.called
+called_at(beasts: map<text, Beast>, key: text) := beasts[key].called
+lions = [Lion("Leo")]
+check("a list of a class is read as a list of the class it extends", first_called(lions), "Leo")
+check("and its items keep their own fields", lions.map(lion => lion.roars), [9])
+check("a map of a class is read as a map of the class it extends", called_at({king: Lion("Leo")}, "king"), "Leo")
+herd = lions as list<Beast>
+herd.add(Beast("Gnu"))
+check("a copy takes any of the class it extends, the list stays as it was", [herd.map(beast => beast.called), lions.map(lion => lion.called)], [["Leo", "Gnu"], ["Leo"]])
