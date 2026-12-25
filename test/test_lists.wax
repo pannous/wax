@@ -250,3 +250,13 @@ class Shop list { owner: text }
 errands: Shop list = Shop list("Ann")
 check("a class the program names `Shop list` is that class", errands.owner, "Ann")
 check("a list's items join in a type each fits, whichever comes first", show([[1], [2, "a"]]), "[[1], [2, \"a\"]]")
+item_at(xs: list<int>, place: int) as int := xs#place
+one_from(xs: list<int>, from: int) as list<int> := xs[from .. from + 1]
+item_put(xs: list<int>, place: int) as text := try { xs#place = 99; "written" } else "raised"
+three = [10, 20, 30]
+for place in [4, 2 ^ 32 + 1, 2 ^ 70, 1 - 2 ^ 32, 0 - 2 ^ 70] {
+	check("a list of three has no item at place ${place}", try item_at(three, place) else 0, 0)
+	check("a list of three takes no item at place ${place}", item_put(three, place), "raised")
+	check("a list of three has no slice from ${place}", try one_from(three, place) else [], [])
+}
+check("a write past a list's end changes none of its items", three, [10, 20, 30])

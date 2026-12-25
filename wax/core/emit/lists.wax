@@ -64,7 +64,7 @@ item_setting_function(p: Emission, type: Term) as int := {
 	added_function(p.m, inputs, [], [], bounds_checked + instruction(ARRAY_SET, [items_array(type, p)]))
 }
 place_checked(type: Term, p: Emission) as list<int> := {
-	int_local(1) + count_in(type, 0, p) + I32_GE_U + if_block(raised(NO_SUCH_ITEM, p))
+	local_get(1) + local_get(0) + counted_items(p) + I64_LT_U + I32_EQZ + if_block(raised(NO_SUCH_ITEM, p))
 }
 
 /* The helper of list_add puts the item at the count, first copying the array into a larger one when full. Its locals:
@@ -92,8 +92,8 @@ popping_function(p: Emission, type: Term) as int := {
    which the list now shares at least up to the slice's end, and the slice up to the array's end. Its locals: 0 the
    list, 1 from, 2 count. A slice past the count raises. */
 list_slicing_function(p: Emission, type: Term) as int := {
-	item_count = count_in(type, 0, p)
-	checked = item_count + int_local(1) + I32_LT_U + item_count + int_local(1) + I32_SUB + int_local(2) + I32_LT_U + I32_OR + if_block(raised(NO_SUCH_ITEM, p))
+	item_count = local_get(0) + counted_items(p)
+	checked = item_count + local_get(1) + I64_LT_U + item_count + local_get(1) + I64_SUB + local_get(2) + I64_LT_U + I32_OR + if_block(raised(NO_SUCH_ITEM, p))
 	start = list_field(type, 0, ListField.Offset, p) + int_local(1) + I32_ADD
 	end = start + int_local(2) + I32_ADD
 	shared = list_field(type, 0, ListField.Shares, p) + end + I32_LT_U + if_block(list_field_set(type, ListField.Shares, end, p))
