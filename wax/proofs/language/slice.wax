@@ -1,0 +1,7 @@
+factorial(n: int): int := if n < 2 then 1 else n * factorial(n - 1)
+greatest(a: int, b: int): int := {
+	rest = a % b
+	if rest == 0 then b else greatest(b, rest)
+}
+law one: factorial(1) == 1
+law same: greatest(1, 1) == 1
