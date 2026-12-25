@@ -118,8 +118,6 @@ wax/test_kernel_pitfalls_wanted.wax: the witness of an exists is not projected
 [Linux] wax/test_kernel_pitfalls_wanted.wax: a term too large to compute gives up, and is no proof
 wax/test_proof_refusals_wanted.wax: a theorem proved by a chain of steps is Proved
 wax/test_proof_refusals_wanted.wax: wax verify: a by in a recursive proof's arm is answered
-wax/test_samples.sh: samples/proofs/helpers.wax compiles
-wax/test_samples.sh: samples/proofs/√2_irrational.wax compiles
 wax/test_theory.wax: a proof is never taken apart into data
 wax/test_theory.wax: an enum's case is declared under its type's name
 wax/test_theory.wax: enums that name each other are one block
