@@ -13,9 +13,6 @@ theorem Held.read {objects : List Object} {term : Term} {value : Value} (h : Hel
   subst same
   simp [State.part, there, Term.object, Object.fields, List.lookup]
 
-/-- The value itself is what is given back. -/
-theorem New.same {state : State} {holds : List Object → Value → Prop} {value : Value} (h : holds state.objects value) : New state holds (.value value) state := ⟨value, [], rfl, by simp, by simpa using h⟩
-
 macro "placing " facts:term : tactic => `(tactic| (
   refine .of_does placed_all_there rfl ?_
   body_does [↓(at_most _ _).calls, ↓(below _ _).calls, ↓(subtracted _ _).calls, ↓(added _ _).calls, $facts:term]

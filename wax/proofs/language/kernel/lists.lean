@@ -1,6 +1,6 @@
 /- Lists of values: their count, their items, the list of a range. -/
 import trees
-import loops
+import ranges
 namespace Language.Forms
 theorem lookup_replaced {key other : String} {value : Value} {variables : List (String × Value)} : (replaced key value variables).lookup other = if other = key then some value else variables.lookup other := by
   unfold replaced

@@ -55,6 +55,11 @@ structure Function where
   body : Form
 deriving Repr, Inhabited
 
+structure Case where
+  key : String
+  enum : String
+  tag : Nat
+  parts : List String
 structure Program where
   functions : List Function
   statements : List Form
@@ -693,6 +698,7 @@ macro "first_ends" : tactic => `(tactic| (intro depth none h; unfold run; simp o
 theorem Stops.set {key : String} (h : Stops program state [form] after outcome) : Stops program state [.set key form] after outcome := h.under _ (by first_ends)
 theorem Stops.give (h : Stops program state [form] after outcome) : Stops program state [.give form] after outcome := h.under _ (by first_ends)
 theorem Stops.choose {yes no : Form} (h : Stops program state [form] after outcome) : Stops program state [.choose form yes no] after outcome := h.under _ (by first_ends)
+theorem Stops.fits {patterns : List Pattern} {results : List Form} (h : Stops program state [form] after outcome) : Stops program state [.fits form patterns results] after outcome := h.under _ (by first_ends)
 theorem Stops.loop {body : Form} (h : Stops program state [form] after outcome) : Stops program state [.loop form body] after outcome := h.under _ (by first_ends)
 
 theorem Ends.give {value : Value} (h : Ends program state form after (.value value)) : Ends program state (.give form) after (.given value) := by

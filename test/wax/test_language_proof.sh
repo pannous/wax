@@ -22,6 +22,26 @@ theorems_said() {
 	lean "$checked" 2>&1
 }
 
+# The Lean modules, one folder of them: the forms, the kernel's own functions, and the emitted wasm, whose semantics is
+# WasmPi's (notes/language-proof.md "What is reused"), built beside this tree's data
+wasmpi="$tree/data/lean/wasmpi/.lake/build/lib/lean"
+modules="$folder/modules"
+mkdir -p "$modules"
+cp "$language"/kernel/*.lean "$language"/wasm/*.lean "$language/forms.lean" "$language/forms_meet.lean" "$modules/"
+{ echo 'import Lean'; cat "$language/names.lean"; } >"$modules/names.lean"
+{ echo 'import names'; cat "$language/words.lean"; } >"$modules/words.lean"
+# modules compiled for the ones after them to import; what Lean says of them
+lean_modules() {
+	local module
+	for module; do (cd "$modules" && LEAN_PATH="$wasmpi:." lean -R . -o "$module.olean" "$module.lean" 2>&1); done
+}
+# a program's exported forms as the module <program>_forms
+forms_module() {
+	forms_exported "$1" >"$folder/$1.forms.lean" || return 1
+	{ echo 'import forms'; cat "$folder/$1.forms.lean"; } >"$modules/$1_forms.lean"
+	lean_modules "$1_forms"
+}
+
 check "the kernel's rules of universe levels are right: simplifying, a function type's level, comparing and equating levels" "$(theorems_said levels)" \
 "isZero_sound rests on propext
 neverZero_sound rests on Quot.sound, propext
@@ -35,7 +55,7 @@ check "a Lean file proves the types library's laws itself, none taken from its c
 forms_exported factorial >"$folder/factorial.forms.lean" || exit 1
 check "the forms the compiler makes of factorial run to the kernel's own factorial, for every int" "$(theorems_said factorial "$language/integers.lean" "$language/forms.lean" "$folder/factorial.forms.lean")" \
 "factorial_runs rests on Classical.choice, Quot.sound, propext"
-check "where the guards of an int row hold, the machine's words give the exact int" "$({ echo 'import Lean'; cat "$language/names.lean" "$language/words.lean"; } >"$folder/words.lean"; lean "$folder/words.lean" 2>&1)" \
+check "where the guards of an int row hold, the machine's words give the exact int" "$(lean_modules names words)" \
 "factors_size rests on Classical.choice, Quot.sound, propext
 sum_exact rests on Quot.sound, propext
 difference_exact rests on Quot.sound, propext
@@ -45,49 +65,34 @@ remainder_exact rests on Classical.choice, Quot.sound, propext
 below_exact rests on nothing
 at_most_exact rests on nothing"
 
-# a folder's modules compiled for the ones after them to import: <folder> <LEAN_PATH> <module>...; what Lean says of them
-lean_modules() {
-	local module
-	for module in "${@:3}"; do (cd "$1" && LEAN_PATH="$2" lean -R . -o "$module.olean" "$module.lean" 2>&1); done
-}
-forms_exported terms >"$folder/terms.forms.lean" || exit 1
-mkdir -p "$folder/kernel"
-cp "$language"/kernel/*.lean "$language/forms.lean" "$language/forms_meet.lean" "$folder/kernel/"
-{ echo 'import Lean'; cat "$language/names.lean"; } >"$folder/kernel/names.lean"
-{ echo 'import forms'; cat "$folder/terms.forms.lean"; } >"$folder/kernel/terms_forms.lean"
+lean_modules forms forms_meet
+forms_module terms || exit 1
 check "the compiled kernel puts values into a term, takes names out of it and compares terms as the calculus says" \
-"$(lean_modules "$folder/kernel" . forms forms_meet names terms_forms named trees placed loops lists every compared same)" \
+"$(lean_modules named trees placed ranges lists every compared same)" \
 "placed_all_is rests on Classical.choice, Quot.sound, propext
 bound_from_is rests on Classical.choice, Quot.sound, propext
 same_is rests on Classical.choice, Quot.sound, propext"
 
-# The emitted wasm: its semantics is WasmPi's (notes/language-proof.md "What is reused"), built beside this tree's data
-wasmpi="$tree/data/lean/wasmpi/.lake/build/lib/lean"
 [ -f "$wasmpi/WasmPi/Execution/Modules.olean" ] || { skipped "the theorems about the emitted wasm" "no built WasmPi at $wasmpi"; exit "$failures"; }
-lean_module() { lean_modules "$folder/wasm" "$wasmpi:." "$@"; }
-mkdir -p "$folder/wasm"
-cp "$language"/wasm/*.lean "$language/forms.lean" "$folder/wasm/"
-cp "$folder/words.lean" "$folder/wasm/words.lean"
 # a program's own module read beside its forms: <program> <Lean file>..., the files put between the two; what Lean says of it
 module_read() {
 	local name=$1; shift
-	{ echo 'import forms'; cat "$folder/$name.forms.lean"; } >"$folder/wasm/${name}_forms.lean"
-	{ printf 'import %s\n' decoded "${name}_forms"; [ $# = 0 ] || cat "$@"; cat "$language/wasm/$name.lean"; } >"$folder/wasm/$name.lean"
-	cp "$language/$name.wax" "$folder/wasm/"
-	(cd "$folder/wasm" && "$wax" build --wasm "$name.wax") >"$folder/$name.built" 2>&1 || { cat "$folder/$name.built"; return; }
-	lean_module "${name}_forms"
-	lean_module "$name" >"$folder/$name.checked"
+	{ printf 'import %s\n' decoded "${name}_forms"; [ $# = 0 ] || cat "$@"; cat "$language/wasm/$name.lean"; } >"$modules/$name.lean"
+	sed "s|\"\.\./\.\./|\"$tree/wax/|" "$language/$name.wax" >"$modules/$name.wax"
+	(cd "$modules" && "$wax" build --wasm "$name.wax") >"$folder/$name.built" 2>&1 || { cat "$folder/$name.built"; return; }
+	lean_modules "$name" >"$folder/$name.checked"
 	/usr/bin/grep "rests on\|error" "$folder/$name.checked"
 }
 # the functions of the module just read whose code is what their forms compile to
 compiled_functions() { /usr/bin/grep "^  .*(" "$folder/$1.checked" | /usr/bin/grep -v "^  not "; }
 
-lean_module runs within instructions straight forms words guards calls rows compiled >"$folder/modules.said"
-check "a finished call of code that stands for forms ends as the forms mean: a value, a raise or a trap" "$(lean_module sound)" \
+lean_modules runs within instructions straight guards calls rows standing patterns compiled >"$folder/modules.said"
+check "a finished call of code that stands for forms ends as the forms mean: a value, a raise or a trap" "$(lean_modules sound)" \
 "compiled_right rests on Classical.choice, Quot.sound, propext"
-check "code that the checker accepts stands for its forms" "$(lean_module checks)" \
+check "code that the checker accepts stands for its forms" "$(lean_modules checks)" \
 "compiles_carries rests on Classical.choice, Quot.sound, propext"
-lean_module decoded
+lean_modules decoded
+forms_module factorial || exit 1
 check "a finished call of factorial's emitted wasm gives the kernel's own factorial, for every int" \
 "$(module_read factorial "$folder/factorial.export.lean" "$language/integers.lean" "$language/factorial.lean")" \
 "factorial_runs rests on Classical.choice, Quot.sound, propext
@@ -107,11 +112,14 @@ check "the emitted wasm of these functions, the library's own among them, is wha
   max(int, int) → int
   factorial(int) → int
   greatest(int, int) → int"
-forms_exported loops >"$folder/loops.forms.lean" || exit 1
+forms_module loops || exit 1
 check "loops, break, continue, early returns, raises and % are compiled to what their forms mean" "$(module_read loops; compiled_functions loops | tail -4)" \
 "loops_compile rests on propext
   summed(int) → int
   first_square_above(int) → int
   power(int, int) → int
   greatest_divisor(int, int) → int"
+check "a finished call of the kernel's emitted level_same answers whether two levels are one, for all levels" "$(module_read terms)" \
+"terms_compile rests on propext
+level_same_in_wasm rests on Classical.choice, Quot.sound, propext"
 exit "$failures"

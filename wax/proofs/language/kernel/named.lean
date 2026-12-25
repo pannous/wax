@@ -153,6 +153,10 @@ macro_rules
 abbrev Gives (program : Program) (key : String) (values : List Value) (value : Value) : Prop :=
   ∀ state, Calls program key values state (fun outcome after => outcome = .value value ∧ after = state)
 
+/-- What it gives in every state, it gives a call from outside. -/
+theorem Gives.run {program : Program} {key : String} {values : List Value} {value : Value} (h : Gives program key values value) : Runs program key values (.value value) := by
+  obtain ⟨function, after, outcome, known, fits, ends, ended, is, _⟩ := h {}
+  exact is ▸ runs_of_ends known fits ends ended
 theorem Gives.calls {program : Program} {key : String} {values : List Value} {value : Value} (h : Gives program key values value) (state : State) (post : Post) :
     Calls program key values state post ↔ post (.value value) state := (h state).gives post
 

@@ -1,22 +1,9 @@
 /- Forms and the code the emitter writes for them: which code stands for which forms, rule by rule, and that every run of
    the code does what the forms mean. -/
-import rows
-import forms
+import patterns
 namespace Language.Wasm
 open _root_.Wasm Language.Words
-open Language.Forms (Form Value State Program Give)
-
-/-- `never`: the type of a form that ends without a value. -/
-inductive Ty where | int | truth | text | nothing | never
-deriving DecidableEq, Repr
-
-def Ty.wasm : Ty → Option valtype
-  | .int => some (.numtype (.inn .I64)) | .truth => some (.numtype (.inn .I32)) | .nothing | .never => none
-  /- a reference to the module's own type of texts, which no function read here gives -/
-  | .text => some .BOT
-
-/-- A name's place among the locals and its type; the first entry of a name counts. -/
-abbrev Slots := List (String × localidx × Ty)
+open Language.Forms (Form Value State Pattern Program Give)
 
 /-- A function's place in the module and its type. -/
 structure Signature where
@@ -32,6 +19,11 @@ structure Places where
   texts : List (String × globalidx)
   /-- The function that raises a text. -/
   raise : Option funcidx
+  /-- The function that compares two texts. -/
+  equal : Option funcidx
+  /-- The program's cases, by their words, and the type every enum's struct is below. -/
+  cases : List (String × Shape)
+  root : typeidx
 
 structure Module extends Places where
   functions : String → Option Signature
@@ -43,16 +35,9 @@ structure Module extends Places where
 def rowOf (name : String) : Option Row := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder].find? (·.name == name)
 def Row.ty (row : Row) : Ty := if row.compares then .truth else .int
 
-/-- No other name has this place. -/
-def Slots.free (slots : Slots) (place : localidx) (key : String) : Prop := ∀ entry ∈ slots, entry.2.1 = place → entry.1 = key
-def Slots.unused (slots : Slots) (place : localidx) : Prop := ∀ entry ∈ slots, entry.2.1 ≠ place
-
 def dropped : Ty → List instr
   | .nothing | .never => []
   | _ => [.DROP]
-
-/-- What these names hold, those names hold too. -/
-def Slots.inside (known slots : Slots) : Prop := ∀ entry ∈ known, slots.lookup entry.1 = known.lookup entry.1
 
 /-- What a jump out of code can aim at, the innermost first: an arm of a choice, a loop's exit and its next round, each with
     the names a loop started with. An exit that is not `open` is one the loop's body never takes. -/
@@ -68,6 +53,24 @@ def first (kind : Label → Option α) : List Label → Option (Nat × α)
 
 /-- A type, or none where the code never gets there. -/
 def Ty.or_never (type one : Ty) : Prop := one = type ∨ one = .never
+
+/-- An arm of a match: the jumps and the names its result is compiled with, and that. -/
+structure Arm where
+  labels : List Label
+  slots : Slots
+  result : Form
+  type : Ty
+  code : List instr
+  after : Slots
+
+/-- The code of a match's arms, the subject in its local: each arm but the last after its pattern's test, the arms after it where
+    that says no; the last one fits whatever is left. `taken`: the cases no value here is of, as an arm before takes them. -/
+inductive Arms (m : Places) (size : Nat) (subject : localidx) (of : Ty) (result : Option valtype) (slots : Slots) : (taken : List String) → List Label → List Pattern → List Arm → List instr → Prop where
+  | last : opened m.cases size subject pattern of [.LOCAL_GET subject] slots code = some (arm.slots, arm.code) → covers m.cases taken pattern of = true → arm.labels = labels →
+      Arms m size subject of result slots taken labels [pattern] [arm] code
+  | arm : tested m.cases m.root pattern of [.LOCAL_GET subject] = some test → opened m.cases size subject pattern of [.LOCAL_GET subject] slots code = some (arm.slots, arm.code) → arm.labels = .arm :: labels →
+      Arms m size subject of result slots (takes_all m.cases pattern ++ taken) (.arm :: labels) patterns arms others →
+      Arms m size subject of result slots taken labels (pattern :: patterns) (arm :: arms) (test ++ [.IF (._RESULT result) code others])
 
 /-- This code runs these forms in turn, leaving their values on the stack; with it each form's type and the names known after.
     `gives` is the type of the function around it; in its last place, `last`, a call may take the function's own. -/
@@ -91,8 +94,12 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       Compiled m size gives last labels slots [.block (form :: next :: forms)] [final] (one ++ (dropped type ++ rest)) after
   | choose {result : Option valtype} : Compiled m size gives false labels slots [condition] [.truth] one between → Compiled m size gives last (.arm :: labels) between [yes] [yes_type] yes_code after_yes →
       Compiled m size gives last (.arm :: labels) between [no] [no_type] no_code after_no → type.or_never yes_type → type.or_never no_type →
-      (type = .never ∨ result = type.wasm) →
+      (type = .never ∨ result.toList.length = type.size) →
       Compiled m size gives last labels slots [.choose condition yes no] [type] (one ++ [.IF (._RESULT result) yes_code no_code]) between
+  | fits {result : Option valtype} {arms : List Arm} : Compiled m size gives false labels slots [subject] [of] one between → of ≠ .nothing → between.unused place → place.toNat < size →
+      Arms m.toPlaces size place of result between [] labels patterns arms code → (∀ arm ∈ arms, Compiled m size gives last arm.labels arm.slots [arm.result] [arm.type] arm.code arm.after) →
+      (∀ arm ∈ arms, type.or_never arm.type) → (type = .never ∨ result.toList.length = type.size) →
+      Compiled m size gives last labels slots [.fits subject patterns (arms.map (·.result))] [type] (one ++ .LOCAL_SET place :: code) between
   | loop : Compiled m size gives false (.arm :: .arm :: labels) slots [condition] [.truth] one between →
       Compiled m size gives false (.round slots :: .exit slots isOpen :: labels) between [body] [type] round after → (isOpen = false → condition = .truth true) →
       Compiled m size gives last labels slots [.loop condition body] [if isOpen then .nothing else .never]
@@ -111,6 +118,8 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       Compiled m size gives last labels slots [.prim operation forms] [row.ty] (code ++ row_code row l r o (m.slow row)) after
   | equal : Compiled m size gives false labels slots forms [.int, .int] code after →
       Compiled m size gives last labels slots [.prim "i64.eq" forms] [.truth] (code ++ [.RELOP (.inn .I64) (.int .EQ)]) after
+  | same : Compiled m size gives false labels slots forms [.text, .text] code after → m.equal = some place →
+      Compiled m size gives last labels slots [.prim "text.equal" forms] [.truth] (code ++ [.CALL place]) after
   | word : m.operator key = some (operation, forms.length) → Compiled m size gives false labels slots [.prim operation forms] [type] code after →
       Compiled m size gives last labels slots [.call key forms] [type] code after
   | call : Compiled m size gives false labels slots forms signature.takes code after → m.functions key = some signature →
@@ -133,45 +142,6 @@ theorem Falls.out (h : Falls heap s ending inside) (leaves : LeavesLabel arity c
   cases h with
   | stopped => cases leaves; obtain ⟨rfl, rfl⟩ := ends_trap run; exact ⟨rfl, .stopped⟩
   | raised is => cases leaves; obtain ⟨rfl, rfl⟩ := ends_thrown run; exact ⟨rfl, .raised is⟩
-
-/-- A value of this type in a store, as the stack holds it. -/
-inductive Stands (heap : Heap functions) (s : store) : Ty → Value → List val → Prop where
-  | int : heap.holds s word n → Stands heap s .int (.int n) [int64 word]
-  | truth : Stands heap s .truth (.truth yes) [number (.I32 (boolToU32 yes))]
-  | nothing : Stands heap s .nothing .nothing []
-  | text : heap.text s v t → Stands heap s .text (.text t) [v]
-
-/-- Several values, the last on top. -/
-inductive StandAll (heap : Heap functions) (s : store) : List Ty → List Value → List val → Prop where
-  | nil : StandAll heap s [] [] []
-  | cons : Stands heap s type value one → StandAll heap s types values more → StandAll heap s (type :: types) (value :: values) (more ++ one)
-
-theorem Stands.later (h : Stands heap s type value vs) (later : heap.Later s s') : Stands heap s' type value vs := by
-  cases h with
-  | int holds => exact .int (later.2.1 _ _ holds)
-  | text is => exact .text (later.2.2 _ _ is)
-  | truth => exact .truth
-  | nothing => exact .nothing
-theorem StandAll.one (h : StandAll heap s [type] [value] vs) : Stands heap s type value vs := by
-  cases h with | cons one none => cases none; simpa using one
-theorem Stands.all (h : Stands heap s type value vs) : StandAll heap s [type] [value] vs := by simpa using StandAll.cons h .nil
-
-theorem lookup_filtered {name key : String} {value : Value} {variables : List (String × Value)} (other : (name == key) = false) (h : variables.lookup name = some value) :
-    (variables.filter (·.1 != key)).lookup name = some value := by
-  induction variables with
-  | nil => simp at h
-  | cons first variables ih =>
-    obtain ⟨k, v⟩ := first
-    rw [List.lookup_cons] at h
-    split at h
-    · next same =>
-      simp only [beq_iff_eq] at same; subst same
-      have : (name != key) = true := by simp [bne, other]
-      rw [List.filter_cons, ite_eq_left this, List.lookup_cons]; simpa using h
-    · next apart =>
-      rw [List.filter_cons]; split
-      · rw [List.lookup_cons, apart]; exact ih h
-      · exact ih h
 
 /-! ### What the forms' runs give, taken apart -/
 
@@ -206,29 +176,6 @@ theorem last_skips (h : values ≠ []) : Language.Forms.last (skipped :: values)
   | nil => exact absurd rfl h
   | cons => simp [Language.Forms.last]
 
-/-- Each known name's value stands in its local. -/
-structure Good (heap : Heap functions) (size : Nat) (slots : Slots) (state : State) (s : store) (locals : Locals) : Prop where
-  size_is : locals.size = size
-  holds : ∀ key place type, slots.lookup key = some (place, type) → ∃ value v, state.locals.lookup key = some value ∧ At locals place v ∧ Stands heap s type value [v]
-
-theorem Good.later {state : State} (h : Good heap size slots state s locals) (later : heap.Later s s') : Good heap size slots state s' locals :=
-  ⟨h.size_is, fun key place type known => let ⟨value, v, a, b, c⟩ := h.holds key place type known; ⟨value, v, a, b, c.later later⟩⟩
-
-theorem lookup_mem {slots : Slots} (h : slots.lookup key = some entry) : (key, entry) ∈ slots := by
-  induction slots with
-  | nil => simp at h
-  | cons first slots ih =>
-    obtain ⟨name, e⟩ := first
-    rw [List.lookup_cons] at h
-    split at h
-    · next same => simp_all
-    · exact List.mem_cons_of_mem _ (ih h)
-
-theorem Good.scratch {state : State} (h : Good heap size slots state s locals) (unused : slots.unused place) : Good heap size slots state s (locals.set! place.toNat v) :=
-  ⟨by rw [size_set]; exact h.size_is, fun key at_place type known =>
-    let ⟨value, v, a, b, c⟩ := h.holds key at_place type known
-    ⟨value, v, a, at_other (unused _ (lookup_mem known)) b, c⟩⟩
-
 /-- Names only gain: what was known before is known after, at its place. -/
 theorem Compiled.grows (h : Compiled m size gives last labels slots forms types code after) : ∀ {key entry}, slots.lookup key = some entry → after.lookup key = some entry := by
   induction h with
@@ -244,53 +191,16 @@ theorem Compiled.grows (h : Compiled m size gives last labels slots forms types 
       · rw [none] at found; cases found
       · rw [same] at found; exact found
     · exact ih h
+  | fits _ _ _ _ _ _ _ _ ih _ => exact ih
   | only _ ih | give _ _ ih | handed _ ih | dead _ ih | hand _ _ _ ih => exact ih
   | block _ _ one two => exact fun h => two (one h)
   | choose _ _ _ _ _ _ ih _ _ => exact ih
   | row _ _ _ _ _ _ _ ih => exact ih
   | equal _ ih => exact ih
-  | raise _ _ ih => exact ih
+  | raise _ _ ih | same _ _ ih => exact ih
   | word _ _ ih => exact ih
   | call _ _ ih => exact ih
   | _ => exact id
-
-theorem Good.fewer {state : State} (h : Good heap size after state s locals) (grows : ∀ {key entry}, slots.lookup key = some entry → after.lookup key = some entry) : Good heap size slots state s locals :=
-  ⟨h.size_is, fun key place type known => h.holds key place type (grows known)⟩
-theorem Good.scratches {state : State} (h : Good heap size slots state s locals) (l_unused : slots.unused l) (r_unused : slots.unused r) (o_unused : slots.unused o) :
-    Good heap size slots state s (((locals.set! r.toNat a).set! l.toNat b).set! o.toNat c) := ((h.scratch r_unused).scratch l_unused).scratch o_unused
-
-/-- Writing a name: its new value stands in its local, every other name's where it stood. -/
-theorem Good.write {state : State} (h : Good heap size slots state s locals) (free : slots.free place key) (inside : place.toNat < size) (stands : Stands heap s type value [v]) :
-    Good heap size ((key, place, type) :: slots) (state.write key value) s (locals.set! place.toNat (some v)) := by
-  have write : state.write key value = { state with locals := Language.Forms.replaced key value state.locals } := by
-    simp [State.write]
-  rw [write]
-  refine ⟨by rw [size_set]; exact h.size_is, fun name at_place at_type known => ?_⟩
-  rw [List.lookup_cons] at known
-  split at known
-  · next is =>
-    simp only [beq_iff_eq] at is; subst is
-    cases known
-    exact ⟨value, v, by simp [Language.Forms.replaced], at_same (by rw [h.size_is]; exact inside), stands⟩
-  · next is =>
-    have other : (name == key) = false := by simpa using is
-    obtain ⟨old, w, read, there, good⟩ := h.holds name at_place at_type known
-    refine ⟨old, w, ?_, at_other (fun same => ?_) there, good⟩
-    · show List.lookup name (Language.Forms.replaced key value state.locals) = some old
-      rw [Language.Forms.replaced, List.lookup_cons, other]
-      exact lookup_filtered other read
-    · have : name = key := free _ (lookup_mem known) same
-      simp [this] at other
-
-theorem StandAll.later (h : StandAll heap s types values vs) (later : heap.Later s s') : StandAll heap s' types values vs := by
-  induction h with
-  | nil => exact .nil
-  | cons one _ ih => exact .cons (one.later later) ih
-
-theorem Stands.single (h : Stands heap s type value vs) (some_value : type ≠ .nothing) : ∃ v, vs = [v] := by
-  cases h with
-  | nothing => exact absurd rfl some_value
-  | _ => exact ⟨_, rfl⟩
 
 variable {program : Program}
 
@@ -349,10 +259,12 @@ theorem stops_block {ending : Language.Forms.Outcome} {state between after : Sta
     split at run
     · cases run; exact absurd rest Language.Forms.Stops.no_value
     · next inner => cases run; exact .block (.later first ⟨ended, d, inner⟩)
+theorem stops_fits {held : List (String × Value)} {results : List Form} {value : Value} {ending : Language.Forms.Outcome} {state between after : State} (asked : Give program state [subject] between [value])
+    (first : Language.Forms.chosen patterns results value = some (held, picked)) (arm : Language.Forms.Stops program (between.hold held) [picked] after ending) :
+    Language.Forms.Stops program state [.fits subject patterns results] after ending :=
+  (Language.Forms.Ends.fits asked.ends first arm.ends).stops fun value same => Language.Forms.Stops.no_value (value := value) (same ▸ arm)
 theorem stops_choose {truth : Bool} {ending : Language.Forms.Outcome} {state between after : State} (asked : Give program state [condition] between [.truth truth]) (arm : Language.Forms.Stops program between [if truth then yes else no] after ending) :
     Language.Forms.Stops program state [.choose condition yes no] after ending :=
   (Language.Forms.Ends.choose asked.ends arm.ends).stops fun value same => Language.Forms.Stops.no_value (value := value) (same ▸ arm)
 
-theorem Slots.inside.grows {known slots : Slots} (h : known.inside slots) : ∀ {key entry}, known.lookup key = some entry → slots.lookup key = some entry :=
-  fun found => (h _ (lookup_mem found)).trans found
 end Language.Wasm

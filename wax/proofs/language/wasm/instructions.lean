@@ -85,6 +85,17 @@ def does : instr → Rule
         given = [.FRAME_ gives.length { LOCALS := (values.map some ++ locals.map fun l => default_val l.t).toArray, MODULE := callee.MODULE } [.LABEL_ gives.length [] body]])
   | .THROW x => fun z held after given => ∃ values tag type takes place, tag_z z x = some tag ∧ as_deftype tag.TYPE = some type ∧ expanddt type = some (.FUNC takes []) ∧
       values.length = takes.length ∧ held = vals_to_instrs values ∧ after = add_exninst z #[⟨place, values.toArray⟩] ∧ given = [.REF_EXN_ADDR (exninst_z z).size, .THROW_REF]
+  | .REF_IS_NULL => fun z held after given => ∃ value r, held = [value] ∧ instr_is_ref value = some r ∧ after = z ∧
+      ((r = .REF_NULL_ADDR ∧ given = [.CONST (.I32 1)]) ∨ (r ≠ .REF_NULL_ADDR ∧ given = [.CONST (.I32 0)]))
+  /- a cast gives its own value, or it traps where the value is of no type below the one it names -/
+  | .REF_CAST type => fun z held after given => ∃ value r, held = [value] ∧ instr_is_ref value = some r ∧ after = z ∧
+      (given = [value] ∨ (¬ Ref_ok (state_store z) r (inst_reftype (state_frame z).MODULE type) ∧ given = [.TRAP]))
+  | .STRUCT_GET sign _ place => fun z held after given => after = z ∧ ((held = [.REF_NULL_ADDR] ∧ given = [.TRAP]) ∨
+      ∃ address kept type field value, held = [.REF_STRUCT_ADDR address] ∧ (structinst_z z)[address]? = some kept ∧ kept.FIELDS[place.toNat]? = some field ∧
+        unpackfield_ type sign field = some value ∧ given = [val_to_instr value])
+  | .STRUCT_NEW x => fun z held after given => ∃ values type fields packed, type_z z x = some type ∧ expanddt type = some (.STRUCT fields) ∧ values.length = fields.length ∧
+      (fields.zip values).mapM (fun (field, value) => packfield_ field.zt value) = some packed ∧ held = vals_to_instrs values ∧
+      after = add_structinst z #[⟨type, packed.toArray⟩] ∧ given = [.REF_STRUCT_ADDR (structinst_z z).size]
   | _ => fun _ _ _ _ => True
 
 /-- A rule of the specification for some values and an instruction, found among the steps. -/
@@ -136,6 +147,8 @@ theorem follows : Follows instruction (does instruction) := by
     case drop => exact ⟨_, rfl, rfl, rfl⟩
     case relop_ => exact ⟨_, _, rfl, rfl, by simp_all⟩
     case itestop => exact ⟨_, rfl, rfl, by simp_all⟩
+    case ref_is_null_true => exact ⟨_, _, rfl, by assumption, rfl, .inl ⟨by assumption, rfl⟩⟩
+    case ref_is_null_false => exact ⟨_, _, rfl, by assumption, rfl, .inr ⟨by assumption, rfl⟩⟩
     case nop => exact ⟨rfl, rfl, rfl⟩
     case unreachable => exact ⟨rfl, rfl, rfl⟩
     case br_if_true => exact ⟨_, rfl, rfl, by simp_all⟩
@@ -153,7 +166,12 @@ theorem follows : Follows instruction (does instruction) := by
     case call_ref_func => exact ⟨rfl, .inr ⟨_, _, _, _, _, _, _, _, by assumption, by assumption, by assumption, by omega, rfl, by simp_all⟩⟩
     case local_get => exact ⟨_, by assumption, rfl, rfl, rfl⟩
     case global_get => exact ⟨_, by assumption, rfl, rfl, rfl⟩
+    case ref_cast_succeed => exact ⟨_, _, rfl, by assumption, rfl, .inl rfl⟩
+    case ref_cast_fail => exact ⟨_, _, rfl, by assumption, rfl, .inr ⟨by assumption, rfl⟩⟩
+    case struct_get_null => exact ⟨rfl, .inl ⟨rfl, rfl⟩⟩
+    case struct_get_struct => exact ⟨rfl, .inr ⟨_, _, _, _, _, rfl, by assumption, by assumption, by assumption, rfl⟩⟩
   | local_set => intro taken known same; root same; exact ⟨_, by assumption, rfl, rfl⟩
   | throw => intro taken known same; root same; exact ⟨_, _, _, _, _, by assumption, by assumption, by assumption, by omega, rfl, rfl, by simp_all⟩
+  | struct_new => intro taken known same; root same; exact ⟨_, _, _, _, by assumption, by assumption, by omega, by assumption, rfl, rfl, by simp_all⟩
   | _ => intro taken known same; root same
 end Language.Wasm

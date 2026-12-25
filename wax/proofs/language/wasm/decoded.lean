@@ -54,10 +54,10 @@ instance : ToExpr instr := { toTypeExpr := mkConst ``instr, toExpr := quoted }
 quotes local_ func
 
 
-quotes Language.Wasm.Ty Language.Wasm.Signature
+quotes Language.Wasm.Ty Language.Wasm.Signature Language.Wasm.Shape
 
 namespace Language.Wasm
-open Language.Forms (Program)
+open Language.Forms (Program Case)
 
 /-- The names a module gives its functions, by their places: the custom section "name", its part 1. -/
 partial def functionNames (bytes : ByteArray) : List (Nat × String) :=
@@ -78,7 +78,7 @@ partial def functionNames (bytes : ByteArray) : List (Nat × String) :=
 
 /-- A function's name with its parameters' types and its result's, as both spellings share it: the forms' `50#1 factorial
     (int) -> int` and the module's `factorial(n: int) → int`. -/
-def inForms (key : String) : String := ((key.dropWhile (· != ' ')).drop 1).toString.replace " (" "(" |>.replace " -> ø" "" |>.replace " -> " " → "
+def inForms (key : String) : String := (withoutPlaces key).replace " (" "(" |>.replace " -> ø" "" |>.replace " -> " " → "
 def inModule (name : String) : String :=
   match name.splitOn "(" with
   | [word, rest] => match rest.splitOn ")" with
@@ -86,13 +86,15 @@ def inModule (name : String) : String :=
     | _ => name
   | _ => name
 
-def typeNamed : String → Option Ty | "int" => some .int | "bool" => some .truth | "text" => some .text | "" => some .nothing | _ => none
-def signatureNamed (place : Nat) (shared : String) : Option Signature := do
+/-- A type by its name, an enum's where the module's table has its cases. -/
+def typeNamed (cases : List (String × Shape)) : String → Option Ty
+  | "int" => some .int | "bool" => some .truth | "text" => some .text | "" => some .nothing
+  | name => if cases.any (·.2.enum = name) then some (.enum name) else none
+def signatureNamed (cases : List (String × Shape)) (place : Nat) (shared : String) : Option Signature := do
   let [_, rest] := shared.splitOn "(" | none
   let [inside, gives] := rest.splitOn ")" | none
-  let takes ← if inside.isEmpty then some [] else (inside.splitOn ", ").mapM typeNamed
-  let gives ← typeNamed ((gives.dropPrefix " → ").toString)
-  guard (gives != .text)
+  let takes ← if inside.isEmpty then some [] else (inside.splitOn ", ").mapM (typeNamed cases)
+  let gives ← typeNamed cases ((gives.dropPrefix " → ").toString)
   return ⟨UInt32.ofNat place, takes, gives⟩
 
 def Row.word : Row → String
@@ -117,8 +119,36 @@ where stored : List instr → List (String × globalidx)
   | _ :: rest => stored rest
   | [] => []
 
+/-- A module's types by their places. -/
+def typesOf (m : module_) : List subtype := m.types.flatMap fun ⟨.REC members⟩ => members
+/-- The type every enum's struct is below, a struct of a tag alone, and the one an enum's own cases are below. -/
+def rootOf (types : List subtype) : Option (typeidx × typeidx) := do
+  let tag := comptype.STRUCT [.mk none (.valtype (.numtype (.inn .I32)))]
+  let root := UInt32.ofNat (← types.findIdx? (· = .SUB none [] tag))
+  return (root, UInt32.ofNat (← types.findIdx? (· = .SUB none [._IDX root] tag)))
+/-- The type of a text: what a stretch of data becomes. -/
+def textType (m : module_) : Option typeidx := m.funcs.findSome? fun f => stored f.body
+where stored : List instr → Option typeidx
+  | .ARRAY_NEW_DATA .. :: .CONST _ :: .CONST _ :: .CONST _ :: .STRUCT_NEW x :: _ => some x
+  | _ :: rest => stored rest
+  | [] => none
+/-- The program's cases as its module holds them, of each enum whose cases are all of types known here. -/
+def casesOf (m : module_) (cases : List Case) : List (String × Shape) :=
+  let types := typesOf m
+  let shaped (case : Case) : Option (String × Shape) := do
+    let (_, base) ← rootOf types
+    let parts ← case.parts.mapM fun part => match part with
+      | "int" => some (Ty.int, valtype.numtype (.inn .I64)) | "bool" => some (.truth, .numtype (.inn .I32))
+      | "text" => (textType m).map fun place => (.text, .reftype (.REF (some .NULL) (.typeuse (._IDX place))))
+      | name => if cases.any (·.enum = name) then some (.enum name, .reftype (.REF (some .NULL) (.typeuse (._IDX base)))) else none
+    let made := subtype.SUB (some .FINAL) [._IDX base] (.STRUCT (.mk none (.valtype (.numtype (.inn .I32))) :: parts.map fun (_, held) => .mk (some .MUT) (.valtype held)))
+    let place ← if parts.isEmpty then some base else (types.findIdx? (· = made)).map UInt32.ofNat
+    return (case.key, ⟨case.enum, UInt32.ofNat case.tag, place, parts.map (·.1)⟩)
+  let whole (enum : String) : Bool := (cases.filter (·.enum = enum)).all fun case => (shaped case).isSome
+  (cases.filter fun case => whole case.enum).filterMap shaped
+
 /-- `compiled_functions name "file.wasm"`: `name.entries`, the functions of the module whose code the checker reads as what
-    the forms in `Language.Forms.exported` compile to, `name.places`, where it has what they share, and `name.raising`,
+    the forms in `Language.Forms.exported` compile to, its cases `exported_cases`, `name.places`, where it has what they share, and `name.raising`,
     the function that raises a text. -/
 elab "compiled_functions " name:ident file:str : command => do
   let bytes ← IO.FS.readBinFile file.getString
@@ -126,23 +156,24 @@ elab "compiled_functions " name:ident file:str : command => do
   let names := (functionNames bytes).map fun (place, name) => (inModule name, place)
   let taken := m.imports.countP fun i => match i.externtype_ with | .FUNC _ => true | _ => false
   let program ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr Program (mkConst ``Program) (mkConst `Language.Forms.exported)
+  let cases ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr (List Case) (mkApp (mkConst ``List [0]) (mkConst ``Case)) (mkConst `Language.Forms.exported_cases)
   let slow (row : Row) : funcidx := UInt32.ofNat ((names.lookup row.word).getD 0)
-  let places : Places := ⟨slow, textsOf m, (names.lookup "raise_text").map UInt32.ofNat⟩
+  let places : Places := ⟨slow, textsOf m, (names.lookup "raise_text").map UInt32.ofNat, (names.lookup "equal(text, text) → bool").map UInt32.ofNat, casesOf m cases, ((rootOf (typesOf m)).map (·.1)).getD 0⟩
   let all := program.functions.filterMap fun f => do
     let shared := inForms f.key
     let place ← names.lookup shared
-    let signature ← signatureNamed place shared
+    let signature ← signatureNamed places.cases place shared
     let code ← m.funcs[place - taken]?
     return (f.key, signature, code)
   let entries := accepted program places all
-  logInfo m!"compiled right: {entries.length} of the program's {program.functions.length} functions, {all.length} of them over ints and truths alone{"".intercalate (all.map fun (key, _) => if (entries.lookup key).isSome then s!"\n  {inForms key}" else s!"\n  not {inForms key}")}"
+  logInfo m!"compiled right: {entries.length} of the program's {program.functions.length} functions, {all.length} of them over types known here{"".intercalate (all.map fun (key, _) => if (entries.lookup key).isSome then s!"\n  {inForms key}" else s!"\n  not {inForms key}")}"
   let defined (name : Name) (type value : Expr) := addDecl <| .defnDecl { name, levelParams := [], type, value, hints := .abbrev, safety := .safe }
   Elab.Command.liftTermElabM do
     defined (name.getId ++ `entries) (toTypeExpr (List Entry)) (toExpr entries)
     let row := mkConst ``Row
     let cases := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder].map fun r => toExpr (slow r)
     let slow := Expr.lam `row row (mkAppN (mkConst ``Row.rec [1]) (#[.lam `row row (mkConst ``funcidx) .default] ++ cases.toArray ++ #[.bvar 0])) .default
-    defined (name.getId ++ `places) (mkConst ``Places) (mkApp3 (mkConst ``Places.mk) slow (toExpr places.texts) (toExpr places.raise))
+    defined (name.getId ++ `places) (mkConst ``Places) (mkAppN (mkConst ``Places.mk) #[slow, toExpr places.texts, toExpr places.raise, toExpr places.equal, toExpr places.cases, toExpr places.root])
     let raising := places.raise.bind fun place => m.funcs[place.toNat - taken]?
     defined (name.getId ++ `raising) (toTypeExpr (Option func)) (toExpr raising)
 end Language.Wasm

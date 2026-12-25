@@ -98,6 +98,17 @@ function_lean(definition: Node) as text := match definition {
 	_ => ""
 }
 
+/* The program's cases as its module holds them (core/emit/patterns.wax case_value_code): each by its key, with its enum, its
+   tag and its parts' types. */
+case_lean(records: Records, record: Record, case: Node) as text := {
+	name = place_key(case_name(case))
+	"⟨${quoted(name)}, ${quoted(record_name(record))}, ${records.cases[name].tag}, ${bracketed(case_fields(case).map(field => quoted(type_text(field_declared(field, record)))))}⟩"
+}
+cases_lean(statements: list<Node>) as text := {
+	records = added_records(Records(), statements)
+	bracketed(records.items.flat_map(record => cases_of(record).map(case => case_lean(records, record, case))))
+}
+
 wax_folder = args#1
 file = normalized_path(absolute_path(args#2))
 language = extended_language()
@@ -109,4 +120,4 @@ exports = statements_in(typed).filter(statement => statement is Define and file_
 emitted_forms = statements_in(reached_only(erased_program(typed), exports))
 print "namespace Language.Forms\ndef exported : Program := ⟨["
 print emitted_forms.filter(statement => statement is Define).map(function_lean).join(",\n")
-print "], ${listed(emitted_forms.filter(statement => not statement is Define and not statement is Record))}⟩\nend Language.Forms"
+print "], ${listed(emitted_forms.filter(statement => not statement is Define and not statement is Record))}⟩\ndef exported_cases : List Case := ${cases_lean(emitted_forms)}\nend Language.Forms"

@@ -151,6 +151,8 @@ theorem mixes (a b : Int) : Gives exported (key% "mixed (int, int) -> int") [.in
 /-- An ending with a value that holds among the objects, new ones beside the old, and nothing else changed. -/
 def New (state : State) (holds : List Object → Value → Prop) : Post := fun outcome after =>
   ∃ value more, outcome = .value value ∧ after = { state with objects := state.objects ++ more } ∧ holds after.objects value
+/-- The value itself is what is given back. -/
+theorem New.same {state : State} {holds : List Object → Value → Prop} {value : Value} (h : holds state.objects value) : New state holds (.value value) state := ⟨value, [], rfl, by simp, by simpa using h⟩
 abbrev Makes (key : String) (values : List Value) (state : State) (term : Term) : Prop := Calls exported key values state (New state (Held · term))
 
 

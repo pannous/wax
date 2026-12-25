@@ -3,44 +3,10 @@
 import sound
 namespace Language.Wasm
 open _root_.Wasm Language.Words
-open Language.Forms (Form Program)
+open Language.Forms (Form Pattern Program)
 
-instance {slots : Slots} : Decidable (slots.free place key) := inferInstanceAs (Decidable (∀ entry ∈ slots, entry.2.1 = place → entry.1 = key))
-instance {slots : Slots} : Decidable (slots.unused place) := inferInstanceAs (Decidable (∀ entry ∈ slots, entry.2.1 ≠ place))
-instance {known slots : Slots} : Decidable (known.inside slots) := inferInstanceAs (Decidable (∀ entry ∈ known, slots.lookup entry.1 = known.lookup entry.1))
 instance {type one : Ty} : Decidable (type.or_never one) := inferInstanceAs (Decidable (_ ∨ _))
 instance : Decidable (Small n) := inferInstanceAs (Decidable (_ ∧ _))
-
-/-- The same instruction, of those a row is made of. -/
-def alike : instr → instr → Bool
-  | .LOCAL_GET a, .LOCAL_GET b | .LOCAL_SET a, .LOCAL_SET b | .CALL a, .CALL b => a == b
-  | .CONST (.I64 a), .CONST (.I64 b) => a == b
-  | .BINOP (.inn .I64) (.int a), .BINOP (.inn .I64) (.int b) | .BINOP (.inn .I32) (.int a), .BINOP (.inn .I32) (.int b) => a == b
-  | .RELOP (.inn .I64) (.int a), .RELOP (.inn .I64) (.int b) => a == b
-  | .DROP, .DROP => true
-  | _, _ => false
-theorem alike_is (h : alike a b = true) : a = b := by
-  unfold alike at h
-  split at h <;> first | (simp only [beq_iff_eq] at h; subst h; rfl) | rfl | cases h
-
-/-- The code after this beginning. -/
-def after_code : List instr → List instr → Option (List instr)
-  | [], code => some code
-  | first :: beginning, next :: code => if alike first next then after_code beginning code else none
-  | _, [] => none
-theorem after_code_is : ∀ {beginning code}, after_code beginning code = some rest → code = beginning ++ rest := by
-  intro beginning
-  induction beginning with
-  | nil => intro code h; cases h; rfl
-  | cons first beginning ih =>
-    intro code h
-    cases code with
-    | nil => cases h
-    | cons next code =>
-      unfold after_code at h
-      split at h
-      · next same => rw [alike_is same, ih h]; rfl
-      · cases h
 
 /-- The code after a row's: its operands into scratch locals, the machine's result and the guards, then the choice. -/
 def after_row (row : Row) (l r o : localidx) (slow : funcidx) (code : List instr) : Option (List instr) :=
@@ -98,6 +64,32 @@ def past_end : Read → Read
   | ([.never], after, .UNREACHABLE :: rest) => ([.never], after, rest)
   | read => read
 
+/-- What the choices of a match's arms leave; a match of one arm has none. -/
+def choice_of (m : Places) (of : Ty) (place : localidx) (patterns : List Pattern) (code : List instr) : Option (Option valtype) := match patterns with
+  | pattern :: _ :: _ => match (tested m.cases m.root pattern of [.LOCAL_GET place]).bind (after_code · code) with
+    | some (.IF (._RESULT result) _ _ :: _) => some result
+    | _ => none
+  | _ => some none
+
+/-- A match's arms read with their code, each result by `self`: their types and the code left. -/
+def reads_arms (m : Places) (size : Nat) (self : List Label → Slots → List Form → List instr → Option Read) (subject : localidx) (of : Ty) (result : Option valtype) (slots : Slots) :
+    List String → List Label → List Pattern → List Form → List instr → Option (List Ty × List instr)
+  | taken, labels, [pattern], [form], code => match opened m.cases size subject pattern of [.LOCAL_GET subject] slots code with
+    | some (inside, code) => match self labels inside [form] code with
+      | some ([type], _, rest) => if covers m.cases taken pattern of = true then some ([type], rest) else none
+      | _ => none
+    | none => none
+  | taken, labels, pattern :: patterns, form :: forms, code => match tested m.cases m.root pattern of [.LOCAL_GET subject] with
+    | some test => match after_code test code with
+      | some (.IF (._RESULT made) code others :: rest) => match opened m.cases size subject pattern of [.LOCAL_GET subject] slots code with
+        | some (inside, code) => match self (.arm :: labels) inside [form] code, reads_arms m size self subject of result slots (takes_all m.cases pattern ++ taken) (.arm :: labels) patterns forms others with
+          | some ([type], _, []), some (types, []) => if made = result then some (type :: types, rest) else none
+          | _, _ => none
+        | none => none
+      | _ => none
+    | none => none
+  | _, _, _, _, _ => none
+
 /-- One form read with its code, the forms in it by `self`; none where the code is another. -/
 def reads_one (m : Module) (size : Nat) (gives : Ty) (self : Bool → List Label → Slots → List Form → List instr → Option Read)
     (last : Bool) (labels : List Label) (slots : Slots) (forms : List Form) (code : List instr) : Option Read :=
@@ -136,8 +128,20 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (self : Bool → List Label
         match self last (.arm :: labels) between [yes] one, self last (.arm :: labels) between [no] other with
         | some ([yes_type], _, []), some ([no_type], _, []) =>
           let type := yes_type.joined no_type
-          if type.or_never yes_type ∧ type.or_never no_type ∧ (type = .never ∨ result = type.wasm) then some ([type], between, rest) else none
+          if type.or_never yes_type ∧ type.or_never no_type ∧ (type = .never ∨ result.toList.length = type.size) then some ([type], between, rest) else none
         | _, _ => none
+      | _ => none
+    | [.fits subject patterns results], code => match self false labels slots [subject] code with
+      | some ([of], between, .LOCAL_SET place :: code) =>
+        if of ≠ .nothing ∧ between.unused place ∧ place.toNat < size then
+          match choice_of m.toPlaces of place patterns code with
+          | some result => match reads_arms m.toPlaces size (self last) place of result between [] labels patterns results code with
+            | some (types, rest) =>
+              let type := types.foldr Ty.joined .never
+              if (∀ one ∈ types, type.or_never one) ∧ (type = .never ∨ patterns.length = 1 ∨ result.toList.length = type.size) then some ([type], between, rest) else none
+            | none => none
+          | none => none
+        else none
       | _ => none
     | [.loop condition body], .BLOCK (._RESULT none) [.LOOP (._RESULT none) inside] :: rest => match self false (.arm :: .arm :: labels) slots [condition] inside with
       | some ([.truth], between, .TESTOP (.inn .I32) .EQZ :: .BR_IF out :: inside) =>
@@ -162,6 +166,9 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (self : Bool → List Label
       | _ => none
     | [.prim "raise_text" forms], code => match self false labels slots forms code with
       | some ([.text], after, .CALL place :: rest) => if m.raise = some place then some ([.never], after, rest) else none
+      | _ => none
+    | [.prim "text.equal" forms], code => match self false labels slots forms code with
+      | some ([.text, .text], after, .CALL place :: rest) => if m.equal = some place then some ([.truth], after, rest) else none
       | _ => none
     | [.prim operation forms], code => match self false labels slots forms code, rowOf operation with
       | some ([.int, .int], after, .LOCAL_SET r :: .LOCAL_SET l :: a :: b :: c :: .LOCAL_SET o :: rest), some row =>
@@ -194,6 +201,57 @@ def reads (m : Module) (size : Nat) (gives : Ty) : Nat → Bool → List Label �
 def Reads (m : Module) (size : Nat) (gives : Ty) (self : Bool → List Label → Slots → List Form → List instr → Option Read) : Prop :=
   ∀ {last labels slots forms code types after rest}, self last labels slots forms code = some (types, after, rest) →
     ∃ used, code = used ++ rest ∧ Compiled m size gives last labels slots forms types used after
+
+theorem sized (type : Ty) : ∃ result : Option valtype, result.toList.length = type.size := by
+  cases type <;> first | exact ⟨none, rfl⟩ | exact ⟨some (.numtype (.inn .I32)), rfl⟩
+
+/-- The one arm of a match is chosen without a choice, so it says nothing of what one leaves. -/
+theorem Arms.lone {result : Option valtype} (h : Arms m size subject of result slots taken labels patterns arms code) (one : patterns.length = 1) (other : Option valtype) :
+    Arms m size subject of other slots taken labels patterns arms code := by
+  cases h with
+  | last opens all same => exact .last opens all same
+  | arm _ _ _ more => cases more <;> simp at one
+
+theorem reads_arms_compiled {result : Option valtype} {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self) :
+    ∀ {patterns forms taken labels code types rest}, reads_arms m.toPlaces size (self last) subject of result slots taken labels patterns forms code = some (types, rest) →
+      ∃ arms used, code = used ++ rest ∧ arms.map Arm.result = forms ∧ arms.map Arm.type = types ∧ Arms m.toPlaces size subject of result slots taken labels patterns arms used ∧
+        ∀ arm ∈ arms, Compiled m size gives last arm.labels arm.slots [arm.result] [arm.type] arm.code arm.after := by
+  intro patterns
+  induction patterns with
+  | nil => intro _ _ _ _ _ _ h; simp [reads_arms] at h
+  | cons pattern patterns more =>
+    intro forms taken labels code types rest h
+    unfold reads_arms at h
+    split at h
+    · next is =>
+      cases is
+      split at h <;> try cases h
+      next opens =>
+      split at h <;> try cases h
+      next inner =>
+      split at h <;> cases h
+      next all =>
+      obtain ⟨used, rfl, compiled⟩ := ih inner
+      obtain ⟨binds, rfl, again⟩ := opened_splits _ opens
+      exact ⟨[⟨_, _, _, _, _, _⟩], binds ++ used, by simp, rfl, rfl, .last (again used) all rfl, by simpa using compiled⟩
+    · next is =>
+      cases is
+      split at h <;> try cases h
+      next test =>
+      split at h <;> try cases h
+      next head =>
+      split at h <;> try cases h
+      next opens =>
+      split at h <;> try cases h
+      next inner others =>
+      split at h <;> cases h
+      next same =>
+      subst same
+      obtain ⟨used, same, compiled⟩ := ih inner
+      obtain ⟨arms, used', same', rfl, rfl, stand, all⟩ := more others
+      rw [List.append_nil] at same same'; subst same same'
+      exact ⟨⟨_, _, _, _, _, _⟩ :: arms, _, by rw [after_code_is head, List.append_assoc]; rfl, rfl, rfl, .arm test opens rfl stand, by simpa using ⟨compiled, all⟩⟩
+    · cases h
 
 theorem reads_one_compiled (ih : Reads m size gives self) : Reads m size gives (reads_one m size gives self) := by
     intro last labels slots forms code types after rest h
@@ -253,6 +311,26 @@ theorem reads_one_compiled (ih : Reads m size gives self) : Reads m size gives (
       exact ⟨first ++ [_], by simp, .choose first_is one_is other_is is.1 is.2.1 is.2.2⟩
     · split at h <;> try cases h
       next inner =>
+      split at h <;> try cases h
+      next is =>
+      split at h <;> try cases h
+      split at h <;> try cases h
+      next read =>
+      dsimp only at h
+      generalize List.foldr _ _ _ = type at h
+      split at h <;> cases h
+      next fits =>
+      obtain ⟨first, rfl, first_is⟩ := ih inner
+      obtain ⟨arms, used, rfl, rfl, rfl, stand, all⟩ := reads_arms_compiled ih read
+      have types : ∀ arm ∈ arms, type.or_never arm.type := fun arm member => fits.1 _ (List.mem_map_of_mem member)
+      refine ⟨_, (List.append_assoc first (_ :: used) _).symm, ?_⟩
+      rcases fits.2 with never | one | same
+      · exact .fits first_is is.1 is.2.1 is.2.2 stand all types (.inl never)
+      · obtain ⟨other, same⟩ := sized type
+        exact .fits first_is is.1 is.2.1 is.2.2 (stand.lone one other) all types (.inr same)
+      · exact .fits first_is is.1 is.2.1 is.2.2 stand all types (.inr same)
+    · split at h <;> try cases h
+      next inner =>
       dsimp only at h
       split at h <;> cases h
       next read =>
@@ -291,6 +369,12 @@ theorem reads_one_compiled (ih : Reads m size gives self) : Reads m size gives (
       next is =>
       obtain ⟨first, rfl, first_is⟩ := ih inner
       exact ⟨first ++ [_], by simp, .raise first_is is⟩
+    · split at h <;> try cases h
+      next inner =>
+      split at h <;> cases h
+      next is =>
+      obtain ⟨first, rfl, first_is⟩ := ih inner
+      exact ⟨first ++ [_], by simp, .same first_is is⟩
     · split at h <;> try cases h
       next inner known =>
       split at h <;> try cases h
@@ -406,14 +490,29 @@ def Entry.right (program : Program) (m : Module) : Entry → Bool
       | some ([type], _, []) => decide (signature.gives.or_never type)
       | _ => false
 
+/-- No two words of the table have one tag. -/
+def apart (cases : List (String × Shape)) : Bool := decide (cases.map (·.2.tag)).Nodup
+theorem apart_tags {cases : List (String × Shape)} (h : (cases.map (·.2.tag)).Nodup) (one : cases.lookup a = some made) (other : cases.lookup b = some made') (same : made.tag = made'.tag) : a = b := by
+  induction cases with
+  | nil => cases one
+  | cons first cases ih =>
+    obtain ⟨word, shape⟩ := first
+    simp only [List.map_cons, List.nodup_cons, List.mem_map, not_exists, not_and] at h
+    rw [List.lookup_cons] at one other
+    split at one <;> split at other
+    · simp_all
+    · cases one; exact absurd same.symm (h.1 _ (lookup_mem other))
+    · cases other; exact absurd same (h.1 _ (lookup_mem one))
+    · exact ih h.2 one other
+
 /-- Each function's code is what its forms compile to. The kernel computes it on a real module. -/
 def compiles (program : Program) (places : Places) (entries : List Entry) : Bool :=
-  entries.all (Entry.right program (moduleOf program places entries))
+  apart places.cases && entries.all (Entry.right program (moduleOf program places entries))
 
 /-- The functions stand in a store as the module declares them. -/
 def Installed (functions : Array funcinst) (m : moduleinst) (entries : List Entry) : Prop :=
-  ∀ key signature f, (key, signature, f) ∈ entries → ∃ address callee takes, m.FUNCS[signature.place.toNat]? = some address ∧ functions[address]? = some callee ∧
-    callee.CODE = .wasm f ∧ callee.MODULE = m ∧ expanddt callee.TYPE = some (.FUNC takes signature.gives.wasm.toList) ∧ takes.length = signature.takes.length
+  ∀ key signature f, (key, signature, f) ∈ entries → ∃ address callee takes gives, m.FUNCS[signature.place.toNat]? = some address ∧ functions[address]? = some callee ∧
+    callee.CODE = .wasm f ∧ callee.MODULE = m ∧ expanddt callee.TYPE = some (.FUNC takes gives) ∧ gives.length = signature.gives.size ∧ takes.length = signature.takes.length
 
 theorem found_in {entries : List (String × α)} (h : entries.lookup key = some entry) : (key, entry) ∈ entries := by
   induction entries with
@@ -428,14 +527,18 @@ theorem found_in {entries : List (String × α)} (h : entries.lookup key = some 
 theorem compiles_carries {heap : Heap functions} (check : compiles program places entries = true) (installed : Installed functions m entries)
     (serves : heap.Serves m places) : Carries program functions m heap (moduleOf program places entries) where
   serves := serves
+  tagged _ _ _ _ one other same := by
+    simp only [compiles, Bool.and_eq_true, apart, decide_eq_true_eq] at check
+    rw [← serves.cases] at one other
+    exact apart_tags check.1 one other same
   operator _ _ known := operatorOf_is known
   constant _ _ known := constantOf_is known
   function key signature known := by
     simp only [moduleOf, Option.map_eq_some_iff] at known
     obtain ⟨⟨_, f⟩, found, rfl⟩ := known
     have member := found_in found
-    have right := List.all_eq_true.mp check _ member
-    obtain ⟨address, callee, takes, at_address, found, code, home, type, count⟩ := installed _ _ _ member
+    have right := List.all_eq_true.mp (Bool.and_eq_true .. ▸ check : _ ∧ _).2 _ member
+    obtain ⟨address, callee, takes, given, at_address, found, code, home, type, size, count⟩ := installed _ _ _ member
     simp only [Entry.right] at right
     split at right
     · simp at right
@@ -446,7 +549,7 @@ theorem compiles_carries {heap : Heap functions} (check : compiles program place
     next one after read =>
     obtain ⟨used, same, compiled⟩ := reads_compiled _ read
     rw [List.append_nil] at same; subst same
-    exact ⟨address, callee, body, f.typeidx_, f.locals, f.body, takes, at_address, found, code, home, type, count, some_values, defined, parameters, few, one, after, right, by rw [count]; exact compiled⟩
+    exact ⟨address, callee, body, f.typeidx_, f.locals, f.body, takes, given, at_address, found, code, home, type, size, count, some_values, defined, parameters, few, one, after, right, by rw [count]; exact compiled⟩
 
 rests_on compiles_carries
 end Language.Wasm
