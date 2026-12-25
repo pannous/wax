@@ -18,11 +18,11 @@ use core.analyze.letters
 
 # the binder a node waiting for a function not typed yet holds in its place (postponed)
 PENDING_NAME := "·pending"
-# a node that waits holds its fresh local, applied to the let locals around it (core/analyze/terms.wax Pending)
+# a node that waits holds its fresh local, applied to the binders around it (core/analyze/terms.wax Pending)
 postponed(n: Node, x: Entering, s: TypingState, f: TypeFrame) as Node := {
-	# the let locals: the variables Γ's lets unfold to their values
 	params = if f.typed_function == ø then [] else variables(f.typed_function!.locals)
-	over = if not asks_proof(n) then x.entered.filter(variable => variable_id(variable) != 0 and variable_id(x.lets_unfolded(variable)) != variable_id(variable)) else (1 to #x.entered).list().filter(at => {
+	# the binders inside the function around the node, a let's and a case's: its term may read each
+	over = (1 to #x.entered).list().filter(at => {
 		v = x.entered#at
 		id = variable_id(v)
 		if id == 0 or binder_place(x, x.binders#at) != at or params.contains(v) { return no }
