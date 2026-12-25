@@ -714,8 +714,8 @@ one_typed(keys: list<text>, x: Entering) as TypedFunction? := {
 	typed = keys.flat_map(key => instances_of(key, x.s))
 	if #typed == 1 then typed#1 else ø
 }
-# The type of a list's items is T of list(T).
-item_type(list_type: Term) as Term? := if #arguments(list_type) == 1 then arguments(list_type)#1 else ø
+# The type of a list's items is T of list(T); the n of `Even(n)` is a value, no type of items.
+item_type(list_type: Term) as Term? := if #arguments(list_type) == 1 and family_header(list_type) == ø then arguments(list_type)#1 else ø
 /* a list literal, its items folded into list's cases as a text's code points are: [1, 2] is item(1, item(2, empty))
    (type_notation.wax lists_declared); ø where an item has no term or the items' type is not settled, `[]` of a bare list */
 list_term(n: Node, items: list, x: Entering) as Term? := {
@@ -861,7 +861,9 @@ arm_expected(pattern: Node, subject: Node, f: TypeFrame, expected: Term?, s: Typ
 	facts = member_facts(member)
 	if not id in facts.cases#type_place(facts, head(member)) { return expected }
 	case = case_of(id, member, facts)
-	value = apply_all(case.value, variables(case.fields.map(field => entered(typed.checker!, NO_BINDER, field))))
+	# a typed pattern's names hold their variables (with_binder_made), so the type speaks of the `k` the arm does
+	names = match pattern { Call(called, parts) => parts; _ => [] }
+	value = apply_all(case.value, (1 to #case.fields).list().map(at => (if at <= #names then term_written(names#at) else ø) ?? entered(typed.checker!, NO_BINDER, case.fields#at).variable))
 	# no by_key exists while typing: a result it cannot read without one leaves the arm at the unrefined type
 	at_case = replaced_by(kernel_result(typed, {}, s) ?? return expected, variable_id(held.variable), value)
 	# the subject's indices that are names are the case's in its arm: `b` is `a` under refl
