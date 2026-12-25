@@ -419,9 +419,12 @@ converted(n: Node, wanted: Term, s: TypingState, at: Node, place: text, f: TypeF
 	/* a value is tested for the types that pass as the wanted one and read so, as a condition's found value is
 	   (types.wax as_found), so a cast after a passing `is` never raises: a path as it is, any other value held first, so
 	   it is computed once */
-	if path_key(n) != ø or readers_of(wanted, s) is empty { return tested_reads(n, wanted, checked_cast(n, wanted), n, s, f) }
+	inner = base_of_optional(wanted) ?? wanted
+	# a base's value held enters a subtype by the steps any other takes, so its condition is checked: the parent, the subtype, an optional of it
+	cast = held => if subset_condition(inner) == ø then checked_cast(held, wanted) else with_type_of(placed_like(If(termed(boxed_tested(held, parent_type(inner), held), s, f), [narrowed_type(inner)!, inner, wanted].fold(held, (value, type) => converted(value, type, s, at, place, f, before)), termed(checked_cast(held, wanted), s, f)), held), wanted)
+	if path_key(n) != ø or subset_condition(inner) == ø and readers_of(wanted, s) is empty { return tested_reads(n, wanted, cast(n), n, s, f) }
 	kept = held_value(n, s)
-	with_type_of(placed_like(Block([kept#1, tested_reads(kept#2, wanted, checked_cast(kept#2, wanted), n, s, f)]), n), wanted)
+	with_type_of(placed_like(Block([kept#1, tested_reads(kept#2, wanted, cast(kept#2), n, s, f)]), n), wanted)
 }
 /* whether a value is built by the case whose shape is wanted, `Circle(2)` where a Circle is: of that shape as it is
    built, so nothing tests it when the program runs */

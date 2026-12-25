@@ -132,3 +132,14 @@ check("a list of a subtype takes each int its condition holds for", growing, [1,
 below = int("-1")
 check("an int its condition refuses is not added", failure(() => { add_to(growing, below); "met" }).contains("refused by condition: it > 0"), yes)
 check("reading takes any int and changes nothing", [growing.contains(below), #growing == 7], [no, yes])
+# a value an any holds enters a subtype by its condition, wherever it is given
+named_positive(x: any) as text := { n: positive = x; "${n}" }
+positive_or_none(x: any) as text := { n: positive? = x; if n is ø then "none" else "${n}" }
+result_positive(x: any) as positive := x
+adult_age(x: any) as int := { grown_up: adult = x; grown_up.age }
+no_int: int? = ø
+check("a value an any holds that meets the condition is the subtype's", [named_positive(1), positive_or_none(2), positive_or_none(no_int), "${result_positive(3)}", "${adult_age(person("Ann", 30))}"], ["1", "2", "none", "3", "30"])
+held_as(x: any) as text := "${x as positive}"
+check("a value an any holds is refused by the condition for a name, an optional, a result, `as` and a class", [failure(() => named_positive(0)), failure(() => positive_or_none(0)), failure(() => "${result_positive(0)}"), failure(() => held_as(0)), failure(() => "${adult_age(person("Bob", 3))}")].map(said => said.contains("refused by condition")), [yes, yes, yes, yes, yes])
+any_zero: list<any> = [0]
+check("a list of anys given as a list of a subtype is refused by an item's condition", failure(() => { taken: list<positive> = any_zero; "${taken}" }).contains("refused by condition: it > 0"), yes)
