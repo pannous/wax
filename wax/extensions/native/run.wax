@@ -136,8 +136,8 @@ said_vector(vector: int) as bool := {
 	yes
 }
 /* whether a call failed: its error or trap said, the status in its out-cell; an exit() of status 0 is no failure, one
-   of another status a failure the program said itself */
-failed(error: int, trap_at: int) as bool := {
+   of another status a failure the program said itself; a quiet one's trap is left to its caller to say */
+failed(error: int, trap_at: int, quiet: bool = no) as bool := {
 	status = out_cell(OutCell.Status)
 	set_memory_word(status, FAILED_STATUS)
 	if error != 0 and wasmtime_error_exit_status(error, host_of(c_address(status))) % BOOL_BYTE != 0 {
@@ -145,6 +145,7 @@ failed(error: int, trap_at: int) as bool := {
 	}
 	trap = long_at(trap_at)
 	if error == 0 and trap == 0 { return no }
+	if quiet { return yes }
 	message = host_block(VECTOR_BYTES)
 	if error != 0 { wasmtime_error_message(error, message) } else { wasm_trap_message(trap, message) }
 	said_vector(message)
@@ -455,7 +456,8 @@ time_cap_begun(context: int) := wasmtime_context_set_epoch_deadline(context, tim
 law_trapped(context: int, item: int, trap_at: int) as bool := {
 	time_cap_begun(context)
 	set_long_at(trap_at, 0)
-	failed(wasmtime_func_call(context, item + EXTERN_VALUE_OFFSET, 0, 0, 0, 0, trap_at), trap_at)
+	# the law's verdict says it, trap_verdict
+	failed(wasmtime_func_call(context, item + EXTERN_VALUE_OFFSET, 0, 0, 0, 0, trap_at), trap_at, quiet: yes)
 }
 # Return a new path in the temporary folder from the template.
 temporary_path(template: text) as text := temporary_folder() + template

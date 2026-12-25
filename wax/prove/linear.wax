@@ -17,6 +17,7 @@ use kernel.numbers
 use kernel.equality
 use kernel.logic
 use kernel.show
+use kernel.equal
 use kernel.counting
 use prove.integers.difference
 use prove.integers.monoid
@@ -48,7 +49,7 @@ LEMMA := "linear"
 NO_TERMS: list<Term> := []
 
 # The checker for reading and proving sums, int and its functions, its product, the count int's cases carry, and the truths.
-class Sums { c: Checker; i: Integers; equal: Bridge; n: Numbers; truths: Literals; times: Term; cuts: list<Term> }
+class Sums { c: Checker; i: Integers; equal: Bridge; n: Numbers; truths: Literals; times: Term; cuts: list<Term>; unknowns: list<Term> = []; read: Memory = Memory() }
 # a sum in one order, `((0 + x1) + … + xk) + number`, the number of any sign, and the proof that the sum read equals it
 class Normal { unknowns: list<Term>; number: int; equated: Identity }
 # A hypothesis read as `left + difference == right` and `0 <= difference`, with proofs of both.
@@ -90,7 +91,9 @@ arithmetic(goal: Goal, s: Sums, premises: list<Stated>, rounds: list<Stated>, wa
 	# the instances of the laws atoms meet, each law's at the atoms its trigger heads
 	met = (found: list<Term>) => (goal.named + laws_meeting(goal, s, found)).unique().flat_map(law => found.filter(atom => goal.named.contains(law) or triggered(goal, law, atom)).flat_map(atom => law_instance(goal, s, law, atom)))
 	# Try the bounds first: instances of laws widen the search, which may then give up where the bounds suffice.
-	instances = met(atoms)
+	# what a value read from a subset carries, `fibonacci(n) >= 0` of a nat, where the goal holds it only once unfolded
+	carried = bounded(atoms.flat_map(carried_proofs).map(proof => Stated(type_of(s.c, proof), proof)))
+	instances = met(atoms) + carried
 	known = given + facts
 	# each proof takes the bounds linked to its goal, a case's cut linking more of them
 	attempt = (cut: list<Bound>) => proved(s, known + cut, wanted) ?? (if instances is empty then ø else proved(s, known + cut + instances, wanted)) ?? from_absurd(s, known + cut, wanted)
@@ -651,7 +654,7 @@ bound_spread(s: Sums, bound: Bound) as Bound := {
 # t unfolded to a sum, a minus or a number where it is one, else as it is
 sum_headed(s: Sums, t: Term) as Term := unfolded_until(s.c, t, part => is_sum_part(s, part)) ?? t
 # an unknown's rank, read as its computed spine, so one unknown written two ways ranks once
-rank_of(s: Sums, t: Term) as int := hash_rank(spine_computed(s.c, t))
+rank_of(s: Sums, t: Term) as int := hash_rank(unknown_of(s, t))
 multiplied_term(s: Sums, a: Term, b: Term) as Term := apply_all(s.times, [a, b])
 minus_mapped(s: Sums, i: Identity) as Identity := mapped(s.c, s.i.type, place => minus_of(s, place), i)
 same_int(s: Sums, t: Term) as Identity := itself(s.c, s.i.type, t)
@@ -668,7 +671,7 @@ same_sum(s: Sums, a: Term, b: Term) as Identity? := {
 # Read t as a sum and bring it to one order.
 normal(s: Sums, t: Term) as Normal := {
 	stepped(s.c)
-	found = unfolded_until(s.c, t, part => is_sum_part(s, part)) ?? return unknown_normal(s, t, spine_computed(s.c, t))
+	found = unfolded_until(s.c, t, part => is_sum_part(s, part)) ?? return unknown_normal(s, t, unknown_of(s, t))
 	value = integer_value(s, found)
 	if value is not ø { return number_normal(s, t, value!) }
 	negated = negated_of(s, found)
@@ -678,17 +681,36 @@ normal(s: Sums, t: Term) as Normal := {
 }
 # t with each unknown in its sums replaced, the same sum by computing
 skeleton(s: Sums, t: Term, replaced: (Term) -> Term) as Term := {
-	found = unfolded_until(s.c, t, part => is_sum_part(s, part)) ?? return replaced(spine_computed(s.c, t))
+	found = unfolded_until(s.c, t, part => is_sum_part(s, part)) ?? return replaced(unknown_of(s, t))
 	if integer_value(s, found) is not ø { return found }
 	apply_all(head(found), arguments(found).map(part => skeleton(s, part, replaced)))
 }
+/* t as the unknown the sums know it by: a recursion computed past its function's name, `fibonacci(n - 1)` where
+   fibonacci(n) unfolds, or given another proof of its argument's condition, is the unknown met before that it equals */
+unknown_of(s: Sums, t: Term) as Term := {
+	found = spine_computed(s.c, t)
+	earlier = remembered(s.read, found)
+	if earlier != ø { return earlier! }
+	recursive = is_recursion(s.c, found)
+	matched = s.unknowns.find(met => (recursive or is_recursion(s.c, met)) and equal(s.c, met, found)) ?? found
+	if same(matched, found) { s.unknowns.add(found) }
+	remember(s.read, found, matched)
+	matched
+}
+# whether a term is a recursion waiting on its value, headed by no function's name
+is_recursion(c: Checker, t: Term) as bool := match head(t).shape {
+	Projection(structure, field, of) => is_constant(structure, (c.environment.products!).pair) or is_recursion(c, of)
+	Constant(name, levels, id) => recursor_facts(c.environment, name) != ø or id in c.environment.courses
+	_ => no
+}
 /* t as one unknown, computed with its arguments to their named functions, so one unknown written two ways, `#xs` of a
-   value and of its subset's, is one, and a law about its function meets it (law_instance) */
+   value and of its subset's, is one, and a law about its function meets it (law_instance); a proof among them stays as
+   it is, for any other of its statement equals it */
 spine_computed(c: Checker, t: Term) as Term := {
 	found = named_computed(c, t)
 	match found.shape {
 		Projection(structure, field, of) => projection(structure, field, spine_computed(c, of))
-		_ => apply_all(head(found), arguments(found).map(argument => spine_computed(c, argument)))
+		_ => apply_all(head(found), arguments(found).map(argument => if is_proposition(c, type_of(c, argument)) then argument else spine_computed(c, argument)))
 	}
 }
 # Read a sum from an int literal, a minus, or a sum.

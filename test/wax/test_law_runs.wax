@@ -92,3 +92,13 @@ check("a law about a name set twice on one line is tested, never proved", verdic
 # a law states its equality with ==, or with = as Lean does (wiki/law.md)
 check("a law written with = fails as the one written with == does", verdicts("law_assigns", "law r: 2 + 2 = 5"), "r: FAILED")
 check("a law and a theorem written with = hold as with ==", verdicts("equal_laws", "law k: 2 + 2 = 4\ntheorem four: 2 + 2 = 4 := refl\nlaw zero_right(n: int): n + 0 = n"), "k: Proved\nfour: Proved\nzero_right: Proved")
+# a law with its proof after `by`, named or not, is proved by induction with the law known of every smaller call, and a
+# later run, which reads the certificates of the first, says the same (wiki/law.md)
+FIBONACCI := "fibonacci(number: nat): nat := if number < 2 then 1 else fibonacci(number - 1) + fibonacci(number - 2)\n"
+growing() as text := verdicts("fibonacci_grows", FIBONACCI + "law fibonacci(number) > 0 by induction\nlaw grows(number: nat): fibonacci(number + 1) >= fibonacci(number) := by induction\n")
+GROWING := "fibonacci(number) > 0, for every number: nat: Proved\ngrows: Proved"
+check("laws of a recursion are proved by induction from its smaller calls", growing(), GROWING)
+check("laws proved by induction stay proved in a later run", growing(), GROWING)
+check("a law's call may leave its parentheses out", verdicts("fibonacci_phrase", FIBONACCI + "law fibonacci number > 0 by induction\n"), "fibonacci number > 0, for every number: nat: Proved")
+check("a false law whose proof fails shows its counterexample", verdicts("fibonacci_false", FIBONACCI + "law fibonacci(number) > 1 by induction\n"), "fibonacci(number) > 1, for every number: nat: FAILED, counterexample number = 0")
+check("a law that raises at a value shows the value", verdicts("fibonacci_before", FIBONACCI + "law falls(number: nat): fibonacci(number - 1) > 0\n"), "falls: FAILED, counterexample number = 0")
