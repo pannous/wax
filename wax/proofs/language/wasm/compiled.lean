@@ -81,9 +81,9 @@ def count_up (place : localidx) : List instr := [.LOCAL_GET place, .CONST (.I64 
 def count_code (limit place : localidx) (round : List instr) : List instr := [.LOCAL_SET limit, .CONST (.I64 0), .LOCAL_TEE place, .DROP] ++
   [.BLOCK (._RESULT none) [.LOOP (._RESULT none) (count_done limit place ++ (.BR_IF 1 :: (count_up place ++ round)))]]
 
-/-- What an operation on words gives, where a machine has room for it. -/
+/-- What an operation on words gives, where the machine's own instruction does it. -/
 def computed (operation : String) (values : List Value) : Option Value :=
-  if values.all fun value => value matches .int _ | .bare _ then match Language.Forms.operation operation values with
+  if Language.Forms.inside operation values && values.all fun value => value matches .int _ | .bare _ then match Language.Forms.operation operation values with
     | .value (.int n) => if n.natAbs.log2 < Language.Forms.leastUnsaidBits then some (.int n) else none
     | .value (.bare n) => some (.bare n)
     | _ => none

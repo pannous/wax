@@ -65,7 +65,7 @@ theorem closed_ends {s : Memory} {m : moduleinst} {stack vs : List val} (closed 
   exact ⟨_, _, type, at_type, grown_quiet (new := ⟨type, (vs.reverse.map .val).toArray⟩) ready known at_type, by simp, struct_ends in_module expands plain (by rw [count, few]) h⟩
 
 /-- A function's place in the table on the stack. -/
-theorem table_place_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : heap.Serves m places) (known : places.base = some start) (ready : heap.ready s)
+theorem table_place_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : heap.Serves m places room) (known : places.base = some start) (ready : heap.ready s)
     (h : Within d (s, ⟨locals, m⟩) (pushed stack) (table_place start made ++ rest) after outcome) :
     Within d (s, ⟨locals, m⟩) (pushed (number (.I32 (heap.base + UInt32.ofNat made.slot)) :: stack)) rest after outcome := by
   obtain ⟨address, kept, at_address, at_kept, is⟩ := serves.base _ known s ready
@@ -80,7 +80,7 @@ theorem null_ends {z : state} (h : Within d z stack (.REF_NULL type :: rest) aft
   exact values_within (given := [.REF_NULL_ADDR]) (values_cons (by simp [instr_is_val]) values_nil) h
 
 /-- A call through the table: the function that stands there is called. -/
-theorem indirect_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : heap.Serves m places) (known : places.table[slot]? = some x) (at_address : m.FUNCS[x.toNat]? = some address) (found : functions[address]? = some callee)
+theorem indirect_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : heap.Serves m places room) (known : places.table[slot]? = some x) (at_address : m.FUNCS[x.toNat]? = some address) (found : functions[address]? = some callee)
     (typed : m.TYPES[place.toNat]? = some callee.TYPE) (valid : Deftype_ok {} callee.TYPE) (ready : heap.ready s)
     (h : Within d (s, ⟨locals, m⟩) (pushed (number (.I32 (heap.base + UInt32.ofNat slot)) :: stack)) (.CALL_INDIRECT 0 (.ofIdx place) :: rest) after outcome) :
     Within d (s, ⟨locals, m⟩) (pushed stack ++ [.REF_FUNC_ADDR address]) (.CALL_REF (syntypeuse.ofIdx place).val :: rest) after outcome := by

@@ -32,7 +32,7 @@ theorem deposit_runs {state : State} {fields : List (String × Value)} {balance 
   have sum : Language.Forms.Ends exported.within entered (.call plusKey [.get (.name accountKey) "balance", .name amountKey]) entered (.value (.int (balance + amount))) :=
     Language.Forms.Ends.call (.cons old (.cons given_is .nil)) adds rfl
       (Language.Forms.Ends.prim (values := [.int balance, .int amount]) (.cons (.name (by simp [State.read])) (.cons (.name (by simp [State.read, List.lookup])) .nil))
-        (last' := { entered with locals := (function% "+ (int, int) -> int").parameters.zip [.int balance, .int amount] }) (outcome := .value (.int (balance + amount))) (by simp [Program.operate, State.outgrown, State.operate, operation, Nat.not_le.mpr room]) (by simp)) (by simp [called])
+        (last' := { entered with locals := (function% "+ (int, int) -> int").parameters.zip [.int balance, .int amount] }) (outcome := .value (.int (balance + amount))) (by simp [Program.operate, Program.outgrown, Program.within, State.outgrown, State.operate, operation, Nat.not_le.mpr room]) (by simp)) (by simp [called])
   have put : Language.Forms.Ends exported.within entered (.put (.name accountKey) "balance" (.call plusKey [.get (.name accountKey) "balance", .name amountKey])) (State.paid entered place fields (balance + amount)) (.value (.int (balance + amount))) :=
     .put (.cons account_is (.cons sum .nil)) (changed_is there) (by simp)
   have new : Language.Forms.Ends exported.within (State.paid entered place fields (balance + amount)) (.get (.name accountKey) "balance") (State.paid entered place fields (balance + amount)) (.value (.int (balance + amount))) :=

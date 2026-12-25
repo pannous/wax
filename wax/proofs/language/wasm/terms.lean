@@ -25,7 +25,7 @@ theorem level_same_in_wasm {heap : Heap functions} {s : Memory} (a b : Level) (i
   have takes : levelSamePlace.takes = [.enum "Level", .enum "Level"] := by decide +kernel
   have gives : levelSamePlace.gives = .truth := by decide +kernel
   obtain ⟨_, ending, means, answers⟩ := compiled_right (compiles_carries terms_compile installed serves) known at_address ready objects (takes ▸ arguments) invoked run short final
-  obtain ⟨rfl, rfl⟩ := runs_once means (level_same_on (machine := true) a b).run
+  obtain ⟨rfl, rfl⟩ := runs_once means (level_same_on (room := .machine) a b).run
   obtain ⟨_, is, _, _, answers⟩ := answers (by simp)
   cases answers with | value stands => exact ⟨_, _, is, rfl, gives ▸ stands⟩
 rests_on level_same_in_wasm

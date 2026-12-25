@@ -68,18 +68,18 @@ partial def written : Form → List String
   | .apply form forms | .fits form _ forms => written form ++ forms.flatMap written
   | _ => []
 /-- `variable% "name" ∈ "signature"`: the key of the one variable of this name in a function of `exported`;
-    one the compiler made for a loop ends in a dot, `at·`. -/
-syntax "variable% " str " ∈ " str (" ∈ " str)? : term
+    one the compiler made for a loop ends in a dot, `at·`. Of several of this name `variable% "at·" 2` is the second written. -/
+syntax "variable% " str (num)? " ∈ " str (" ∈ " str)? : term
 open Lean Elab Term in
-def elabVariable (name signature : TSyntax `str) (caller : Option (TSyntax `str)) : TermElabM Expr := do
+def elabVariable (name signature : TSyntax `str) (place : Option (TSyntax `num)) (caller : Option (TSyntax `str)) : TermElabM Expr := do
   let exported ← exportedProgram
   let some function := (functionKey exported signature.getString (caller.map (·.getString))).bind exported.function | throwError "no one function {signature}"
   let named := (function.parameters ++ written function.body).eraseDups.filter fun key => withoutPlaces ((key.dropEndWhile Char.isDigit).toString) == name.getString
-  let [key] := named | throwError "no one variable {name}: {named}"
+  let some key := (match place with | some place => named[place.getNat - 1]? | none => if let [key] := named then some key else none) | throwError "no one variable {name}: {named}"
   return mkStrLit key
 elab_rules : term
-  | `(variable% $name ∈ $signature) => elabVariable name signature none
-  | `(variable% $name ∈ $signature ∈ $caller) => elabVariable name signature (some caller)
+  | `(variable% $name $[$place]? ∈ $signature) => elabVariable name signature place none
+  | `(variable% $name $[$place]? ∈ $signature ∈ $caller) => elabVariable name signature place (some caller)
 
 deriving instance Lean.ToExpr for Pattern
 deriving instance Lean.ToExpr for Form

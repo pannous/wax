@@ -190,6 +190,31 @@ theorem count_passes {v : u64} (h : count_word v = 0) (is : v.toBitVec.toInt = b
       simpa [UInt64.lt_iff_toNat_lt] using this
   refine ⟨less, ?_⟩
   rw [← is, BitVec.toInt_eq_toNat_of_lt (by omega)]
+/-- A count from 0 to 61 passes its guard, and a small product by its power of two comes back. -/
+theorem count_low {v : u64} (is : v.toBitVec.toInt = b) (low : 0 ≤ b ∧ b < 62) : count_word v = 0 ∧ v.toBitVec.toNat = b.toNat := by
+  have size := v.toBitVec.isLt
+  have here : v.toBitVec.toNat = b.toNat := by rw [BitVec.toInt_eq_toNat_cond] at is; split at is <;> omega
+  refine ⟨?_, here⟩
+  have not_big : ¬ v ≥ 64 := by
+    rw [ge_iff_le, UInt64.not_le, UInt64.lt_iff_toNat_lt]; show v.toBitVec.toNat < 64; omega
+  simp [count_word, boolToU32, not_big]
+theorem left_small {u v w : u64} (is : w.toBitVec = u.toBitVec <<< v.toBitVec.toNat) (less : v.toBitVec.toNat < 64) (small : Small (u.toBitVec.toInt * 2 ^ v.toBitVec.toNat)) :
+    w.toBitVec.toInt = u.toBitVec.toInt * 2 ^ v.toBitVec.toNat ∧ reversible_word u v w = 0 := by
+  have wide : w.toBitVec.toInt = u.toBitVec.toInt * 2 ^ v.toBitVec.toNat := by
+    have power : (u.toBitVec <<< v.toBitVec.toNat).toInt = (u.toBitVec.toInt * 2 ^ v.toBitVec.toNat).bmod (2 ^ 64) := by
+      rw [BitVec.toInt_shiftLeft, Nat.shiftLeft_eq, Int.natCast_mul, Int.natCast_pow, ← Int.bmod_mul_bmod, ← BitVec.toInt_eq_toNat_bmod]; simp
+    rw [is, power]; unfold Small at small
+    generalize u.toBitVec.toInt * 2 ^ v.toBitVec.toNat = n at small ⊢
+    simp only [Int.bmod]; omega
+  refine ⟨wide, ?_⟩
+  have back : WasmIntOps.ishr_s (N := 64) w v.toBitVec.toNat.toUInt32 = u := by
+    apply UInt64.toBitVec_inj.mp
+    rw [machine_right w v less]
+    apply BitVec.eq_of_toInt_eq
+    rw [BitVec.toInt_sshiftRight, wide, Int.shiftRight_eq_div_pow]
+    have some_power : ((2 ^ v.toBitVec.toNat : Nat) : Int) ≠ 0 := by have := Nat.two_pow_pos v.toBitVec.toNat; omega
+    rw [Int.natCast_pow] at some_power ⊢; exact Int.mul_ediv_cancel _ some_power
+  unfold reversible_word boolToU32; rw [back]; simp
 theorem reversible_passes {u v w : u64} (less : v.toBitVec.toNat < 64) (h : reversible_word u v w = 0) : w.toBitVec.sshiftRight v.toBitVec.toNat = u.toBitVec := by
   rw [← machine_right w v less]
   unfold reversible_word boolToU32 at h
@@ -199,6 +224,7 @@ theorem reversible_passes {u v w : u64} (less : v.toBitVec.toNat < 64) (h : reve
 
 variable {heap : Heap functions}
 
+theorem in_word {n : Int} (h : Language.Forms.inWord n = true) : Small n := by simpa [Language.Forms.inWord, Small] using h
 /-- Only the word 0 stands for 0. -/
 theorem Heap.zero (ready : heap.ready s) (one : heap.holds s word n) : word.toBitVec.toInt = 0 ↔ n = 0 := by
   constructor
@@ -231,7 +257,7 @@ theorem Heap.reached (ready : heap.ready s) (one : heap.holds s at_ i) (small : 
 /-- The machine's result and the guards' word: where that is 0 the result is right. -/
 theorem row_exact {locals : Locals} (row : Row) (asked : row.asked a b) (ready : heap.ready s) (one : heap.holds s u a) (two : heap.holds s v b)
     (size : l.toNat < locals.size ∧ r.toNat < locals.size ∧ o.toNat < locals.size) (apart : l ≠ r ∧ l ≠ o ∧ r ≠ o) :
-    ∃ fast test, (test = 0 → row.right heap a b s fast) ∧
+    ∃ fast test, (test = 0 → row.right heap a b s fast) ∧ (Language.Forms.inside row.name [.int a, .int b] = true → test = 0) ∧
       straight locals (int64 v :: int64 u :: stack) ([.LOCAL_SET r, .LOCAL_SET l, .LOCAL_GET l, .LOCAL_GET r, row.machine, .LOCAL_SET o] ++ row.test l r o) =
         some (((locals.set! r.toNat (some (int64 v))).set! l.toNat (some (int64 u))).set! o.toNat (some fast), number (.I32 test) :: stack) := by
   obtain ⟨lsize, rsize, osize⟩ := size
@@ -247,82 +273,95 @@ theorem row_exact {locals : Locals} (row : Row) (asked : row.asked a b) (ready :
   generalize (locals.set! r.toNat (some (int64 v))).set! l.toNat (some (int64 u)) = locals' at holds_l holds_r osize' ⊢
   -- the machine's instruction puts this result there, and the guards read it with the operands
   have go (fast : val) (machine : ∀ rest, straight locals' (int64 v :: int64 u :: stack) (row.machine :: rest) = straight locals' (fast :: stack) rest)
-      (tested : ∃ test, (test = 0 → row.right heap a b s fast) ∧ ∀ out, out = locals'.set! o.toNat (some fast) → At out l (int64 u) → At out r (int64 v) → At out o fast →
+      (tested : ∃ test, (test = 0 → row.right heap a b s fast) ∧ (Language.Forms.inside row.name [.int a, .int b] = true → test = 0) ∧ ∀ out, out = locals'.set! o.toNat (some fast) → At out l (int64 u) → At out r (int64 v) → At out o fast →
         straight out stack (row.test l r o ++ []) = some (out, number (.I32 test) :: stack)) :
-      ∃ fast test, (test = 0 → row.right heap a b s fast) ∧ straight locals' (int64 v :: int64 u :: stack) (row.machine :: .LOCAL_SET o :: row.test l r o) =
+      ∃ fast test, (test = 0 → row.right heap a b s fast) ∧ (Language.Forms.inside row.name [.int a, .int b] = true → test = 0) ∧ straight locals' (int64 v :: int64 u :: stack) (row.machine :: .LOCAL_SET o :: row.test l r o) =
         some (locals'.set! o.toNat (some fast), number (.I32 test) :: stack) := by
-    obtain ⟨test, good, tested⟩ := tested
-    refine ⟨fast, test, good, ?_⟩
+    obtain ⟨test, good, passes, tested⟩ := tested
+    refine ⟨fast, test, good, passes, ?_⟩
     rw [machine, straight_set osize', ← List.append_nil (row.test l r o)]
     exact tested _ rfl (at_other lo holds_l) (at_other ro holds_r) (at_same osize')
   have value_u (small : Small u.toBitVec.toInt) := (heap.small ready small).mp one
   have value_v (small : Small v.toBitVec.toInt) := (heap.small ready small).mp two
+  have word_u (h : Language.Forms.inWord a = true) := heap.small_word ready one (in_word h)
+  have word_v (h : Language.Forms.inWord b = true) := heap.small_word ready two (in_word h)
+  have smalls (h : Language.Forms.inWord a = true) (g : Language.Forms.inWord b = true) : operands_word u v = 0 :=
+    operands_pass.mpr ⟨by rw [word_u h]; exact in_word h, by rw [word_v g]; exact in_word g⟩
   -- a comparison needs small operands alone
   have compared (operation : irelop) (yes : Bool) (machine : row.machine = .RELOP (.inn .I64) (.int operation)) (kind : row.compares = true)
-      (is : row.right heap a b = truth yes) (computes : u.toBitVec.toInt = a → v.toBitVec.toInt = b → irelop_i64 operation u v = boolToU32 yes) :=
+      (ins : Language.Forms.inside row.name [.int a, .int b] = true → Language.Forms.inWord a = true ∧ Language.Forms.inWord b = true) (is : row.right heap a b = truth yes) (computes : u.toBitVec.toInt = a → v.toBitVec.toInt = b → irelop_i64 operation u v = boolToU32 yes) :=
     go (number (.I32 (irelop_i64 operation u v))) (by intro rest; rw [machine]; rfl) (by
-      refine ⟨operands_word u v, fun h => ?_, fun out _ hl hr _ => ?_⟩
+      refine ⟨operands_word u v, fun h => ?_, fun h => smalls (ins h).1 (ins h).2, fun out _ hl hr _ => ?_⟩
       · obtain ⟨p, q⟩ := operands_pass.mp h
         rw [is, truth, computes (value_u p) (value_v q)]
       · rw [Row.test, ite_eq_left (.inl kind), straight_operands hl hr]; rfl)
   -- a sum or a difference needs small operands and a small result
   have summed (operation : ibinop) (n : Int) (w : u64) (computes : binopTyped (.inn .I64) (.int operation) (.I64 u) (.I64 v) = [.I64 w])
       (machine : row.machine = .BINOP (.inn .I64) (.int operation)) (tests : ∀ l r o, row.test l r o = operands_test l r ++ (result_test o ++ [or_test]))
+      (ins : Language.Forms.inside row.name [.int a, .int b] = true → Language.Forms.inWord a = true ∧ Language.Forms.inWord b = true ∧ Language.Forms.inWord n = true)
       (is : row.right heap a b = heap.whole n) (exact_there : Small u.toBitVec.toInt → Small v.toBitVec.toInt → w.toBitVec.toInt = n) :=
     go (int64 w) (by intro rest; rw [machine, straight]; simp only [computes]) (by
-      refine ⟨WasmIntOps.ior (N := 32) (operands_word u v) (result_word w), fun h => ?_, fun out _ hl hr ho => ?_⟩
+      refine ⟨WasmIntOps.ior (N := 32) (operands_word u v) (result_word w), fun h => ?_, fun h => ?_, fun out _ hl hr ho => ?_⟩
       · obtain ⟨p, q⟩ := (either_fails _ _).mp h
         obtain ⟨p, p'⟩ := operands_pass.mp p
         rw [is]; exact heap.small_whole ready (result_passes.mp q) (exact_there p p')
+      · obtain ⟨p, q, there⟩ := ins h
+        refine (either_fails _ _).mpr ⟨smalls p q, result_passes.mpr ?_⟩
+        rw [exact_there (by rw [word_u p]; exact in_word p) (by rw [word_v q]; exact in_word q)]; exact in_word there
       · rw [tests, List.append_assoc, straight_operands hl hr, List.append_assoc, straight_result ho]; rfl)
   -- a bitwise row needs small operands alone
-  have bitwise (operation : ibinop) (n : Int) (w : u64) (machine : row.machine = .BINOP (.inn .I64) (.int operation)) (kind : row.keeps = true) (is : row.right heap a b = heap.whole n)
+  have bitwise (operation : ibinop) (n : Int) (w : u64) (machine : row.machine = .BINOP (.inn .I64) (.int operation)) (kind : row.keeps = true) (ins : Language.Forms.inside row.name [.int a, .int b] = true → Language.Forms.inWord a = true ∧ Language.Forms.inWord b = true) (is : row.right heap a b = heap.whole n)
       (computes : binopTyped (.inn .I64) (.int operation) (.I64 u) (.I64 v) = [.I64 w])
       (exact_there : u.toBitVec.toInt = a → v.toBitVec.toInt = b → Small u.toBitVec.toInt → Small v.toBitVec.toInt → w.toBitVec.toInt = n ∧ Small w.toBitVec.toInt) :=
     go (int64 w) (by intro rest; rw [machine, straight]; simp only [computes]) (by
-      refine ⟨operands_word u v, fun h => ?_, fun out _ hl hr _ => ?_⟩
+      refine ⟨operands_word u v, fun h => ?_, fun h => smalls (ins h).1 (ins h).2, fun out _ hl hr _ => ?_⟩
       · obtain ⟨p, q⟩ := operands_pass.mp h
         obtain ⟨same, small⟩ := exact_there (value_u p) (value_v q) p q
         rw [is]; exact heap.small_whole ready small same
       · rw [Row.test, ite_eq_left (.inr kind), straight_operands hl hr]; rfl)
   cases row with
-  | both => exact bitwise .AND _ (u &&& v) rfl rfl rfl rfl fun x y p q => by rw [UInt64.toBitVec_and]; exact ⟨by rw [and_exact, x, y], and_small p q⟩
-  | either => exact bitwise .OR _ (u ||| v) rfl rfl rfl rfl fun x y p q => by rw [UInt64.toBitVec_or]; exact ⟨by rw [or_exact, x, y], or_small p q⟩
-  | differing => exact bitwise .XOR _ (u ^^^ v) rfl rfl rfl rfl fun x y p q => by rw [UInt64.toBitVec_xor]; exact ⟨by rw [xor_exact, x, y], xor_small p q⟩
-  | below => exact compared (.LT .S) (decide (a < b)) rfl rfl rfl fun x y => by rw [← x, ← y, ← signed_int, ← signed_int]; rfl
-  | not_above => exact compared (.LE .S) (decide (a ≤ b)) rfl rfl rfl fun x y => by rw [← x, ← y, ← signed_int, ← signed_int]; rfl
-  | above => exact compared (.GT .S) (decide (a > b)) rfl rfl rfl fun x y => by rw [← x, ← y, ← signed_int, ← signed_int]; rfl
-  | not_below => exact compared (.GE .S) (decide (a ≥ b)) rfl rfl rfl fun x y => by rw [← x, ← y, ← signed_int, ← signed_int]; rfl
-  | sum => exact summed .ADD (a + b) (u + v) rfl rfl (fun _ _ _ => rfl) rfl fun p q => by rw [UInt64.toBitVec_add, sum_exact p q, value_u p, value_v q]
-  | difference => exact summed .SUB (a - b) (u - v) rfl rfl (fun _ _ _ => rfl) rfl fun p q => by rw [UInt64.toBitVec_sub, difference_exact p q, value_u p, value_v q]
+  | both => exact bitwise .AND _ (u &&& v) rfl rfl (fun h => by simpa [Language.Forms.inside, Row.name, and_assoc] using h) rfl rfl fun x y p q => by rw [UInt64.toBitVec_and]; exact ⟨by rw [and_exact, x, y], and_small p q⟩
+  | either => exact bitwise .OR _ (u ||| v) rfl rfl (fun h => by simpa [Language.Forms.inside, Row.name, and_assoc] using h) rfl rfl fun x y p q => by rw [UInt64.toBitVec_or]; exact ⟨by rw [or_exact, x, y], or_small p q⟩
+  | differing => exact bitwise .XOR _ (u ^^^ v) rfl rfl (fun h => by simpa [Language.Forms.inside, Row.name, and_assoc] using h) rfl rfl fun x y p q => by rw [UInt64.toBitVec_xor]; exact ⟨by rw [xor_exact, x, y], xor_small p q⟩
+  | below => exact compared (.LT .S) (decide (a < b)) rfl rfl (fun h => by simpa [Language.Forms.inside, Row.name, and_assoc] using h) rfl fun x y => by rw [← x, ← y, ← signed_int, ← signed_int]; rfl
+  | not_above => exact compared (.LE .S) (decide (a ≤ b)) rfl rfl (fun h => by simpa [Language.Forms.inside, Row.name, and_assoc] using h) rfl fun x y => by rw [← x, ← y, ← signed_int, ← signed_int]; rfl
+  | above => exact compared (.GT .S) (decide (a > b)) rfl rfl (fun h => by simpa [Language.Forms.inside, Row.name, and_assoc] using h) rfl fun x y => by rw [← x, ← y, ← signed_int, ← signed_int]; rfl
+  | not_below => exact compared (.GE .S) (decide (a ≥ b)) rfl rfl (fun h => by simpa [Language.Forms.inside, Row.name, and_assoc] using h) rfl fun x y => by rw [← x, ← y, ← signed_int, ← signed_int]; rfl
+  | sum => exact summed .ADD (a + b) (u + v) rfl rfl (fun _ _ _ => rfl) (fun h => by simpa [Language.Forms.inside, Row.name, and_assoc] using h) rfl fun p q => by rw [UInt64.toBitVec_add, sum_exact p q, value_u p, value_v q]
+  | difference => exact summed .SUB (a - b) (u - v) rfl rfl (fun _ _ _ => rfl) (fun h => by simpa [Language.Forms.inside, Row.name, and_assoc] using h) rfl fun p q => by rw [UInt64.toBitVec_sub, difference_exact p q, value_u p, value_v q]
   | quotient =>
     have divisor := asked.1 rfl
     obtain ⟨w, computes, is⟩ := quotient_word (u := u) (v := v) (mt (heap.zero ready two).mp divisor) (by have := heap.range ready one; omega)
-    exact summed (.DIV .S) (a.tdiv b) w computes rfl (fun _ _ _ => rfl) rfl fun p q => by rw [is, value_u p, value_v q]
+    exact summed (.DIV .S) (a.tdiv b) w computes rfl (fun _ _ _ => rfl) (fun h => by simpa [Language.Forms.inside, Row.name, and_assoc] using h) rfl fun p q => by rw [is, value_u p, value_v q]
   | remainder =>
     have divisor := asked.1 rfl
     obtain ⟨w, computes, is⟩ := remainder_word (u := u) (v := v) (mt (heap.zero ready two).mp divisor)
-    refine go (int64 w) (by intro rest; rw [Row.machine, straight]; simp only [computes]) ⟨operands_word u v, fun h => ?_, fun out _ hl hr _ => ?_⟩
+    refine go (int64 w) (by intro rest; rw [Row.machine, straight]; simp only [computes]) ⟨operands_word u v, fun h => ?_, fun h => ?_, fun out _ hl hr _ => ?_⟩
     · obtain ⟨p, q⟩ := operands_pass.mp h
       have divisor_size := Int.natAbs_tmod a b
       have small := Nat.mod_lt a.natAbs (y := b.natAbs) (by omega)
       rw [value_u p, value_v q] at is
       rw [value_u p] at p; rw [value_v q] at q
       exact heap.small_whole ready (by unfold Small at p q ⊢; omega) is
+    · have h : Language.Forms.inWord a = true ∧ Language.Forms.inWord b = true := by simpa [Language.Forms.inside, Row.name] using h
+      exact smalls h.1 h.2
     · rw [Row.test, ite_eq_left (.inr rfl), straight_operands hl hr]; rfl
   | shift_right =>
-    refine go (int64 (WasmIntOps.ishr_s (N := 64) u v.toBitVec.toNat.toUInt32)) (fun rest => rfl) ⟨WasmIntOps.ior (N := 32) (operands_word u v) (count_word v), fun h => ?_, fun out _ hl hr _ => ?_⟩
+    refine go (int64 (WasmIntOps.ishr_s (N := 64) u v.toBitVec.toNat.toUInt32)) (fun rest => rfl) ⟨WasmIntOps.ior (N := 32) (operands_word u v) (count_word v), fun h => ?_, fun h => ?_, fun out _ hl hr _ => ?_⟩
     · obtain ⟨p, q⟩ := (either_fails _ _).mp h
       obtain ⟨p, p'⟩ := operands_pass.mp p
       obtain ⟨less, count⟩ := count_passes q (value_v p')
       have is := machine_right u v less
       refine heap.small_whole ready (by rw [is]; exact right_small _ p) ?_
       rw [is, right_exact, value_u p, count, Language.Forms.shifted_right]
+    · have h : Language.Forms.inWord a = true ∧ 0 ≤ b ∧ b < 62 := by simpa [Language.Forms.inside, Row.name] using h
+      have count := heap.small_word ready two (by unfold Small; omega)
+      exact (either_fails _ _).mpr ⟨operands_pass.mpr ⟨by rw [word_u h.1]; exact in_word h.1, by rw [count]; unfold Small; omega⟩, (count_low count h.2).1⟩
     · rw [Row.test, ite_eq_right (by simp [Row.compares, Row.keeps]), ite_eq_right nofun, ite_eq_left rfl, List.append_assoc, straight_operands hl hr, List.append_assoc, straight_count hr]; rfl
   | shift_left =>
     generalize wide : WasmIntOps.ishl (N := 64) u v.toBitVec.toNat.toUInt32 = w
     refine go (int64 w) (fun rest => by rw [← wide]; rfl)
-      ⟨WasmIntOps.ior (N := 32) (WasmIntOps.ior (N := 32) (WasmIntOps.ior (N := 32) (operands_word u v) (count_word v)) (result_word w)) (reversible_word u v w), fun h => ?_, fun out _ hl hr ho => ?_⟩
+      ⟨WasmIntOps.ior (N := 32) (WasmIntOps.ior (N := 32) (WasmIntOps.ior (N := 32) (operands_word u v) (count_word v)) (result_word w)) (reversible_word u v w), fun h => ?_, fun h => ?_, fun out _ hl hr ho => ?_⟩
     · obtain ⟨p, back⟩ := (either_fails _ _).mp h
       obtain ⟨p, small⟩ := (either_fails _ _).mp p
       obtain ⟨p, q⟩ := (either_fails _ _).mp p
@@ -334,18 +373,30 @@ theorem row_exact {locals : Locals} (row : Row) (asked : row.asked a b) (ready :
       have back := reversible_passes less back
       rw [is] at back ⊢
       rw [left_exact less back, value_u p, count, Language.Forms.shifted_left]
+    · have h : Language.Forms.inWord a = true ∧ 0 ≤ b ∧ b < 62 ∧ Language.Forms.inWord (a * 2 ^ b.toNat) = true := by simpa [Language.Forms.inside, Row.name] using h
+      have count := heap.small_word ready two (by unfold Small; omega)
+      obtain ⟨passes, place⟩ := count_low count ⟨h.2.1, h.2.2.1⟩
+      have is := machine_left u v (by omega)
+      rw [wide] at is
+      obtain ⟨value, back⟩ := left_small is (by omega) (by rw [word_u h.1, place]; exact in_word h.2.2.2)
+      refine (either_fails _ _).mpr ⟨(either_fails _ _).mpr ⟨(either_fails _ _).mpr ⟨operands_pass.mpr ⟨by rw [word_u h.1]; exact in_word h.1, by rw [count]; unfold Small; omega⟩, passes⟩, result_passes.mpr ?_⟩, back⟩
+      rw [value, word_u h.1, place]; exact in_word h.2.2.2
     · rw [Row.test, ite_eq_right (by simp [Row.compares, Row.keeps]), ite_eq_right nofun, ite_eq_right nofun, ite_eq_left rfl, List.append_assoc, straight_operands hl hr, List.append_assoc, straight_count hr]
       show straight out (_ :: stack) ((result_test o ++ (or_test :: (reversible_test l r o ++ [or_test]))) ++ []) = _
       rw [List.append_assoc, straight_result ho]
       show straight out (_ :: stack) ((reversible_test l r o ++ [or_test]) ++ []) = _
       rw [List.append_assoc, straight_reversible hl hr ho]; rfl
   | product =>
-    refine go (int64 (u * v)) (fun rest => rfl) ⟨factors_guard u v, fun h => ?_, fun out _ hl hr _ => ?_⟩
+    refine go (int64 (u * v)) (fun rest => rfl) ⟨factors_guard u v, fun h => ?_, fun h => ?_, fun out _ hl hr _ => ?_⟩
     · have factors := (factors_word u v).mp h
       obtain ⟨exact_there, small⟩ := product_exact factors
       obtain ⟨one_size, two_size⟩ := factors_size _ _ factors
       rw [value_u (by unfold Small; omega), value_v (by unfold Small; omega)] at exact_there small
       exact heap.small_whole ready (by rw [UInt64.toBitVec_mul, exact_there]; exact small) (by rw [UInt64.toBitVec_mul]; exact exact_there)
+    · have h : (-2 ^ 30 ≤ a ∧ a < 2 ^ 30) ∧ -2 ^ 30 ≤ b ∧ b < 2 ^ 30 := by simpa [Language.Forms.inside, Row.name, and_assoc] using h
+      refine (factors_word u v).mpr (factors_pass _ _ ?_ ?_)
+      · rw [heap.small_word ready one (by unfold Small; omega)]; exact h.1
+      · rw [heap.small_word ready two (by unfold Small; omega)]; exact h.2
     · rw [Row.test, ite_eq_right (by simp [Row.compares, Row.keeps]), ite_eq_left rfl, straight_factors hl hr]; rfl
 
 /-- The slow word of each row does the row's operation. -/
@@ -382,12 +433,12 @@ theorem row_traps {m : moduleinst} {locals : Locals} {stack : List val} (row : R
   exact machine_traps machine is zero (straight_ends start h)
 
 /-- A row runs to its operation on what its operands stand for; only its scratch locals change. -/
-theorem row_runs {m : moduleinst} {locals : Locals} {stack : List val} (row : Row) (slow_right : heap.Slow m row slow) (asked : row.asked a b) (ready : heap.ready s) (one : heap.holds s u a) (two : heap.holds s v b)
+theorem row_runs {m : moduleinst} {locals : Locals} {stack : List val} (row : Row) (slow_right : Language.Forms.inside row.name [.int a, .int b] = true ∨ heap.Slow m row slow) (asked : row.asked a b) (ready : heap.ready s) (one : heap.holds s u a) (two : heap.holds s v b)
     (size : l.toNat < locals.size ∧ r.toNat < locals.size ∧ o.toNat < locals.size) (apart : l ≠ r ∧ l ≠ o ∧ r ≠ o)
     (h : Within d (s, ⟨locals, m⟩) (pushed (int64 v :: int64 u :: stack)) (row_code row l r o slow ++ rest) after outcome) :
     ∃ s' value fast, heap.Quiet s s' ∧ row.right heap a b s' value ∧
       Within d (s', ⟨((locals.set! r.toNat (some (int64 v))).set! l.toNat (some (int64 u))).set! o.toNat (some fast), m⟩) (pushed (value :: stack)) rest after outcome := by
-  obtain ⟨fast, test, good, code⟩ := row_exact (stack := stack) row asked ready one two size apart
+  obtain ⟨fast, test, good, passes, code⟩ := row_exact (stack := stack) row asked ready one two size apart
   rw [row_code, List.append_assoc] at h
   have h := straight_ends code h
   have sizes : l.toNat < (locals.set! r.toNat (some (int64 v))).size ∧ o.toNat < ((locals.set! r.toNat (some (int64 v))).set! l.toNat (some (int64 u))).size := by
@@ -395,7 +446,7 @@ theorem row_runs {m : moduleinst} {locals : Locals} {stack : List val} (row : Ro
   have at_l := at_other (other := fast) apart.2.1 (at_same (value := int64 u) sizes.1)
   have at_r := at_other (other := fast) apart.2.2 (at_other (other := int64 u) (Ne.symm apart.1) (at_same (value := int64 v) size.2.1))
   have at_o := at_same (value := fast) sizes.2
-  obtain ⟨s', value, later, right, h⟩ := guarded slow_right asked ready (by rw [straight_get at_l, straight_get at_r]; rfl) (by rw [straight_get at_o]; rfl) one two good h
+  obtain ⟨s', value, later, right, h⟩ := guarded (fun past => slow_right.resolve_left fun is => past (passes is)) asked ready (by rw [straight_get at_l, straight_get at_r]; rfl) (by rw [straight_get at_o]; rfl) one two good h
   exact ⟨s', value, fast, later, right, h⟩
 
 /-! ### A word's own operations, which ask for no room -/
@@ -405,7 +456,6 @@ def wordRow : String → Option Row
   | "i64.add" => some .sum | "i64.sub" => some .difference | "i64.mul" => some .product | "i64.and" => some .both | "i64.or" => some .either | "i64.xor" => some .differing
   | "i64.shl" => some .shift_left | "i64.shr_s" => some .shift_right | _ => none
 
-theorem in_word {n : Int} (h : Language.Forms.inWord n = true) : Small n := by simpa [Language.Forms.inWord, Small] using h
 theorem Heap.small_iff (ready : heap.ready s) (holds : heap.holds s word n) : decide (Small word.toBitVec.toInt) = Language.Forms.inWord n := by
   rw [Bool.eq_iff_iff, decide_eq_true_iff]
   refine ⟨fun small => ?_, fun small => by rw [heap.small_word ready holds (in_word small)]; exact in_word small⟩

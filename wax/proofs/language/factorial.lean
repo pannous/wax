@@ -17,10 +17,13 @@ noncomputable abbrev factorial : «int» → «int» := wax "factorial (int) -> 
 variable {program : Forms.Program} {state after : State} {first second : Form} {a b : Int}
 
 /-- The program itself or on a machine. -/
-def Same (program : Forms.Program) : Prop := program.function = exported.function
+def Same (program : Forms.Program) : Prop := program.function = exported.function ∧ program.room ≠ .words
 /-- The program has room for this int. -/
-def Room (program : Forms.Program) (n : Int) : Prop := program.machine = true → n.natAbs.log2 < leastUnsaidBits
-theorem Room.less (h : Room program a) (less : b.natAbs ≤ a.natAbs) : Room program b := fun machine => by
+def Fitting (program : Forms.Program) (n : Int) : Prop := program.room = .machine → n.natAbs.log2 < leastUnsaidBits
+theorem Same.room (same : Same program) : program.room = .endless ∨ program.room = .machine := by
+  have := same.2
+  cases is : program.room <;> simp_all
+theorem Fitting.less (h : Fitting program a) (less : b.natAbs ≤ a.natAbs) : Fitting program b := fun machine => by
   have h := h machine
   generalize leastUnsaidBits = bits at *
   by_cases zero : b.natAbs = 0
@@ -36,17 +39,23 @@ theorem in_place {function : String} {operationName one two : String} {result : 
   have body : Ends program { after with locals := [one, two].zip [.int a, .int b] } (.prim operationName [.name one, .name two])
       { after with locals := [one, two].zip [.int a, .int b] } (.value result) :=
     Ends.prim (.cons (.name (by simp [State.read, List.lookup])) (.cons (.name (by simp [State.read, List.lookup, apart])) .nil)) (computes _) (by simp)
-  exact Ends.call given (same ▸ known) rfl body (by simp [called])
+  exact Ends.call given (same.1 ▸ known) rfl body (by simp [called])
 
 theorem less (same : Same program) (given : Give program state [first, second] after [.int a, .int b]) :
     Ends program state (.call belowKey [first, second]) after (.value (.truth (a < b))) :=
-  in_place same (by rfl) (by rfl) (fun _ => by simp [Program.operate, State.outgrown, State.operate, operation]) given
-theorem minus (same : Same program) (room : Room program (a - b)) (given : Give program state [first, second] after [.int a, .int b]) :
+  in_place same (by rfl) (by rfl) (fun _ => by rcases same.room with is | is <;> simp [is, Program.operate, Program.outgrown, State.outgrown, State.operate, operation]) given
+theorem minus (same : Same program) (room : Fitting program (a - b)) (given : Give program state [first, second] after [.int a, .int b]) :
     Ends program state (.call minusKey [first, second]) after (.value (.int (a - b))) :=
-  in_place same (by rfl) (by rfl) (fun _ => by simpa [Program.operate, State.outgrown, State.operate, operation, Room] using room) given
-theorem times (same : Same program) (room : Room program (a * b)) (given : Give program state [first, second] after [.int a, .int b]) :
+  in_place same (by rfl) (by rfl) (fun _ => by
+    rcases same.room with is | is
+    · simp [is, Program.operate, Program.outgrown, State.operate, operation]
+    · simpa [is, Program.operate, Program.outgrown, State.outgrown, State.operate, operation] using room is) given
+theorem times (same : Same program) (room : Fitting program (a * b)) (given : Give program state [first, second] after [.int a, .int b]) :
     Ends program state (.call timesKey [first, second]) after (.value (.int (a * b))) :=
-  in_place same (by rfl) (by rfl) (fun _ => by simpa [Program.operate, State.outgrown, State.operate, operation, Room] using room) given
+  in_place same (by rfl) (by rfl) (fun _ => by
+    rcases same.room with is | is
+    · simp [is, Program.operate, Program.outgrown, State.operate, operation]
+    · simpa [is, Program.operate, Program.outgrown, State.outgrown, State.operate, operation] using room is) given
 
 /-! ### The kernel's factorial, by its own body -/
 
@@ -82,14 +91,14 @@ theorem factorial_some (n : Int) : whole (factorial (ofWhole n)) ≠ 0 := by
   exact this _ n (Nat.le_refl _)
 
 /-- The factorial the compiler takes gives, on every int, the factorial the kernel reasons about; on a machine, where that has room. -/
-theorem factorial_runs {program : Forms.Program} (same : Same program) (before : State) (n : Int) (room : Room program (whole (factorial (ofWhole n)))) : Runs program before factorialKey [.int n] before (.value (.int (whole (factorial (ofWhole n))))) := by
+theorem factorial_runs {program : Forms.Program} (same : Same program) (before : State) (n : Int) (room : Fitting program (whole (factorial (ofWhole n)))) : Runs program before factorialKey [.int n] before (.value (.int (whole (factorial (ofWhole n))))) := by
   have body (n : Int) : ∃ parameter, exported.function factorialKey = some ⟨factorialKey, [parameter], .choose
       (.call belowKey [.name parameter, .number 2]) (.number 1)
       (.call timesKey [.name parameter, .call factorialKey [.call minusKey [.name parameter, .number 1]]])⟩ := ⟨_, by rfl⟩
   obtain ⟨parameter, known⟩ := body n
   have reads (n : Int) : State.read { locals := [parameter].zip [.int n] } parameter = some (.int n) := by simp [State.read, List.lookup]
   -- the body's own run, by the size of the argument, from the state a call starts it in
-  have main (size : Nat) : ∀ (n : Int), n.toNat ≤ size → Room program (whole (factorial (ofWhole n))) → ∀ state : State, Ends program { state with locals := [parameter].zip [.int n] }
+  have main (size : Nat) : ∀ (n : Int), n.toNat ≤ size → Fitting program (whole (factorial (ofWhole n))) → ∀ state : State, Ends program { state with locals := [parameter].zip [.int n] }
       (.choose (.call belowKey [.name parameter, .number 2]) (.number 1)
         (.call timesKey [.name parameter, .call factorialKey [.call minusKey [.name parameter, .number 1]]]))
       { state with locals := [parameter].zip [.int n] } (.value (.int (whole (factorial (ofWhole n))))) := by
@@ -112,9 +121,9 @@ theorem factorial_runs {program : Forms.Program} (same : Same program) (before :
         have some := Int.natAbs_pos.mpr (factorial_some (n - 1))
         have most := Nat.le_mul_of_pos_right n.natAbs some
         have most' := Nat.le_mul_of_pos_left (whole (factorial (ofWhole (n - 1)))).natAbs (show 0 < n.natAbs by omega)
-        have inner := Ends.call (.cons (minus same (room.less (by rw [Int.natAbs_mul]; omega)) (.cons at_name (.cons .number .nil))) .nil) (same ▸ known) rfl (ih (n - 1) (by omega) (room.less (by rw [Int.natAbs_mul]; exact most')) state) (by simp [called])
+        have inner := Ends.call (.cons (minus same (room.less (by rw [Int.natAbs_mul]; omega)) (.cons at_name (.cons .number .nil))) .nil) (same.1 ▸ known) rfl (ih (n - 1) (by omega) (room.less (by rw [Int.natAbs_mul]; exact most')) state) (by simp [called])
         exact times same room (.cons at_name (.cons inner .nil))
-  exact runs_of_ends (same ▸ known) rfl (main n.toNat n (Nat.le_refl _) room before) (by simp [called])
+  exact runs_of_ends (same.1 ▸ known) rfl (main n.toNat n (Nat.le_refl _) room before) (by simp [called])
 
 rests_on factorial_runs
 end Language.Slice

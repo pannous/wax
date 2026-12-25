@@ -72,6 +72,13 @@ check "the compiled kernel puts values into a term, takes names out of it and co
 "placed_all_is rests on Classical.choice, Quot.sound, propext
 bound_from_is rests on Classical.choice, Quot.sound, propext
 same_is rests on Classical.choice, Quot.sound, propext"
+check "the compiled kernel makes, adds, subtracts, multiplies and compares numbers of any size exactly, by the machine's own instructions alone" \
+"$(lean_modules limbs sums counts addition maps product comparing sizes)" \
+"sum_is rests on Classical.choice, Quot.sound, propext
+difference_is rests on Classical.choice, Quot.sound, propext
+product_is rests on Classical.choice, Quot.sound, propext
+sizes_compared rests on Classical.choice, Quot.sound, propext
+magnitude_is rests on Classical.choice, Quot.sound, propext"
 
 [ -f "$wasmpi/WasmPi/Execution/Modules.olean" ] || { skipped "the theorems about the emitted wasm" "no built WasmPi at $wasmpi"; exit "$failures"; }
 # a program's own module read beside its forms: <program> <Lean file>..., the files put between the two; what Lean says of it

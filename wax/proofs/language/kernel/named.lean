@@ -81,26 +81,30 @@ theorem Gives.run {program : Program} {before : State} {key : String} {values : 
 theorem Gives.calls {program : Program} {key : String} {values : List Value} {value : Value} (h : Gives program key values value) (state : State) (post : Post) :
     Calls program key values state post ↔ post (.value value) state := (h state).gives post
 
-/-- The program with room without end or on a machine. -/
-abbrev on (machine : Bool) : Program := { exported with machine }
-theorem operates_on {machine : Bool} {state : State} {name : String} {values : List Value} :
-    (on machine).operate state name values = if machine && state.outgrown name values then (state, .stuck unsaid) else state.operate name values := rfl
-theorem same_texts_on (machine : Bool) (a b : String) : Gives (on machine) (key% "== (text, text) -> bool") [.text a, .text b] (.truth (a = b)) := by
+/-- The program in this much room. -/
+abbrev on (room : Room) : Program := { exported with room }
+theorem operates_on {room : Room} {state : State} {name : String} {values : List Value} :
+    (on room).operate state name values = if (on room).outgrown state name values then (state, .stuck unsaid) else state.operate name values := rfl
+theorem outgrown_on {room : Room} {state : State} {name : String} {values : List Value} : (on room).outgrown state name values = match room with
+    | .endless => false
+    | .machine => state.outgrown name values
+    | .words => state.outgrown name values || !inside name values := rfl
+theorem same_texts_on (room : Room) (a b : String) : Gives (on room) (key% "== (text, text) -> bool") [.text a, .text b] (.truth (a = b)) := by
   intro state
   refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
-  body_does [operates_on, State.outgrown]
-theorem same_texts (a b : String) : Gives exported (key% "== (text, text) -> bool") [.text a, .text b] (.truth (a = b)) := same_texts_on false a b
+  cases room <;> body_does [operates_on, outgrown_on, State.outgrown, inside]
+theorem same_texts (a b : String) : Gives exported (key% "== (text, text) -> bool") [.text a, .text b] (.truth (a = b)) := same_texts_on .endless a b
 
-variable {machine : Bool}
-theorem level_same_there : (on machine).function (key% "level_same (Level, Level) -> bool") = some (function% "level_same (Level, Level) -> bool") := by rfl
+variable {room : Room}
+theorem level_same_there : (on room).function (key% "level_same (Level, Level) -> bool") = some (function% "level_same (Level, Level) -> bool") := by rfl
 set_option maxHeartbeats 2000000 in
 /-- The kernel's comparison of two levels answers yes for equal levels alone. -/
-theorem level_same_on (a b : Level) : Gives (on machine) (key% "level_same (Level, Level) -> bool") [a.held, b.held] (.truth (a = b)) := by
+theorem level_same_on (a b : Level) : Gives (on room) (key% "level_same (Level, Level) -> bool") [a.held, b.held] (.truth (a = b)) := by
   induction a generalizing b with
   | zero => intro state; refine .of_does level_same_there rfl ?_; cases b <;> body_does [Level.held]
-  | parameter name => intro state; refine .of_does level_same_there rfl ?_; cases b <;> body_does [Level.held, ↓(same_texts_on machine name _).calls]
+  | parameter name => intro state; refine .of_does level_same_there rfl ?_; cases b <;> body_does [Level.held, ↓(same_texts_on room name _).calls]
   | successor of ih => intro state; refine .of_does level_same_there rfl ?_; cases b <;> body_does [Level.held, ↓(ih _).calls]
   | max left right hl hr => intro state; refine .of_does level_same_there rfl ?_; cases b <;> body_does [Level.held, ↓(hl _).calls, ↓(hr _).calls]; exact ⟨fun is _ => is, fun no is => absurd is no⟩
   | imax left right hl hr => intro state; refine .of_does level_same_there rfl ?_; cases b <;> body_does [Level.held, ↓(hl _).calls, ↓(hr _).calls]; exact ⟨fun is _ => is, fun no is => absurd is no⟩
-theorem level_same_is (a b : Level) : Gives exported (key% "level_same (Level, Level) -> bool") [a.held, b.held] (.truth (a = b)) := level_same_on (machine := false) a b
+theorem level_same_is (a b : Level) : Gives exported (key% "level_same (Level, Level) -> bool") [a.held, b.held] (.truth (a = b)) := level_same_on (room := .endless) a b
 end Language.Kernel

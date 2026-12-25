@@ -130,4 +130,4 @@ emitted_forms = statements_in(reached_only(erased_program(typed), exports))
 records = added_records(Records(), emitted_forms)
 print "namespace Language.Forms\ndef exported : Program := ⟨["
 print emitted_forms.filter(statement => statement is Define).map(function_lean).join(",\n")
-print "], ${listed(emitted_forms.filter(statement => not statement is Define and not statement is Record))}, false⟩\ndef exported_cases : List Case := ${cases_lean(records)}\ndef exported_classes : List Class := ${bracketed(records.items.filter(record => cases_of(record) is empty).map(class_lean))}\nend Language.Forms"
+print "], ${listed(emitted_forms.filter(statement => not statement is Define and not statement is Record))}, .endless⟩\ndef exported_cases : List Case := ${cases_lean(records)}\ndef exported_classes : List Class := ${bracketed(records.items.filter(record => cases_of(record) is empty).map(class_lean))}\nend Language.Forms"

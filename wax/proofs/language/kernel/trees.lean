@@ -155,8 +155,8 @@ abbrev Makes (key : String) (values : List Value) (state : State) (term : Term) 
 theorem New.same {state : State} {holds : List Object → Value → Prop} {value : Value} (h : holds state.objects value) : New state holds (.value value) state := ⟨value, [], rfl, by simp, by simpa using h⟩
 
 /-- Goes on after a call that gives something new. -/
-theorem _root_.Language.Forms.Calls.new {key : String} {values : List Value} {state : State} {holds : List Object → Value → Prop} {post : Post} {held : List (String × Value)} (h : Calls exported key values state (New state holds) held)
-    (goes : ∀ value more, holds (state.objects ++ more) value → post (.value value) { state with objects := state.objects ++ more }) : Calls exported key values state post held := by
+theorem _root_.Language.Forms.Calls.new {key : String} {values : List Value} {state : State} {holds : List Object → Value → Prop} {post : Post} {program : Program} {held : List (String × Value)} (h : Calls program key values state (New state holds) held)
+    (goes : ∀ value more, holds (state.objects ++ more) value → post (.value value) { state with objects := state.objects ++ more }) : Calls program key values state post held := by
   refine h.then ?_
   rintro _ _ ⟨value, more, rfl, rfl, is⟩
   exact goes value more is

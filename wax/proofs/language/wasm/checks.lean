@@ -1075,7 +1075,7 @@ theorem helps_known (check : compiles program places entries = true) (installed 
   obtain ⟨address, callee, takes, gives, a, b, c, d, e, f, g, _⟩ := installed _ _ _ member
   exact ⟨right, address, callee, takes, gives, a, b, c, d, e, f, g⟩
 
-theorem owns_known {heap : Heap functions} (check : compiles program places entries = true) (installed : Installed functions m entries) (serves : heap.Serves m places)
+theorem owns_known {heap : Heap functions} (check : compiles program places entries = true) (installed : Installed functions m entries) (serves : heap.Serves m places room)
     (known : heap.lists.lookup item = some made) (owned : helping entries listOwned [.list item] = some signature) : heap.Owns m signature.place item := by
   obtain ⟨takes_is, f, member⟩ := helping_is owned
   obtain ⟨right, address, callee, takes, gives, at_address, found, code, home, type, size, count⟩ := helps_known check installed member (by simp)
@@ -1087,7 +1087,7 @@ theorem owns_known {heap : Heap functions} (check : compiles program places entr
   match takes, gives, count, size with
   | [one], [], _, _ => exact owned_owns known serves.listed at_address found type (by rw [code, all_alike_is same, ← locals]) blank home
 
-theorem helps_operates {heap : Heap functions} (check : compiles program places entries = true) (installed : Installed functions m entries) (serves : heap.Serves m places)
+theorem helps_operates {heap : Heap functions} (check : compiles program places entries = true) (installed : Installed functions m entries) (serves : heap.Serves m places room)
     (member : (operation, signature, f) ∈ entries) (one : operation = itemRead ∨ operation = itemsSliced ∨ operation = itemAdded ∨ operation = itemSet) : heap.Operates m signature.place operation signature.takes signature.gives := by
   obtain ⟨right, address, callee, takes, gives, at_address, found, code, home, type, size, count⟩ := helps_known check installed member (by rcases one with rfl | rfl | rfl | rfl <;> simp)
   obtain ⟨place, takes_are, given⟩ := signature
@@ -1127,15 +1127,15 @@ theorem helps_operates {heap : Heap functions} (check : compiles program places 
     exact set_operates (refusal := refusal) known serves.listed some_item at_address found type ⟨count, size⟩ (by rw [code, all_alike_is right, ← no_locals]) home (serves.refuses _ refuses) owns
 
 theorem compiles_carries {heap : Heap functions} (check : compiles program places entries = true) (installed : Installed functions m entries)
-    (serves : heap.Serves m places) : Carries program.within functions m heap (moduleOf program places entries) where
-  machine := rfl
+    (serves : heap.Serves m places room) (machine : room ≠ .endless := by decide) : Carries (program.within room) functions m heap (moduleOf program places entries) where
+  machine := machine
   serves := serves
   tagged _ _ _ _ one other same := by
     rw [← serves.cases] at one other
     simp only [compiles, Bool.and_eq_true] at check
     exact apart_tags check.1.1.2 one other same
   operator _ _ known := operatorOf_is (program := program) known
-  constant _ _ known := constantOf_is (program := program.within) known
+  constant _ _ known := constantOf_is (program := program.within room) known
   defined _ _ known := known
   helpers operation takes signature known := by
     simp only [moduleOf] at known

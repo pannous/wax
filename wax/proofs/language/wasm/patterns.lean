@@ -84,8 +84,8 @@ def Heap.Closed (heap : Heap functions) (m : moduleinst) (place : typeidx) (size
   ∃ type fields, heap.types place = some type ∧ m.TYPES[place.toNat]? = some type ∧ Deftype_ok {} type ∧ expanddt type = some (.STRUCT fields) ∧ fields.length = size ∧ ∀ field ∈ fields, ∃ held, field.zt = .valtype held
 
 /-- What stands at these places does what is asked of it. -/
-structure Heap.Serves (heap : Heap functions) (m : moduleinst) (places : Places) : Prop where
-  slow : ∀ row, heap.Slow m row (places.slow row)
+structure Heap.Serves (heap : Heap functions) (m : moduleinst) (places : Places) (room : Language.Forms.Room := .machine) : Prop where
+  slow : room ≠ .words → ∀ row, heap.Slow m row (places.slow row)
   texts : ∀ t x, places.texts.lookup t = some x → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧ heap.text s kept.VALUE t
   built : ∀ word parts x, places.built.lookup (word, parts) = some x → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧
     ∀ made, heap.cases.lookup word = some made → Stands heap s (.enum made.enum) (.case word (parts.map Literal.value)) [kept.VALUE]
@@ -135,7 +135,7 @@ theorem global_put {s : store} {m : moduleinst} {stack : List val} (at_address :
   simpa using h
 
 /-- A text's global gives it. -/
-theorem text_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : heap.Serves m places) (known : places.texts.lookup t = some x) (ready : heap.ready s)
+theorem text_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : heap.Serves m places room) (known : places.texts.lookup t = some x) (ready : heap.ready s)
     (h : Within d (s, ⟨locals, m⟩) (pushed stack) (.GLOBAL_GET x :: rest) after outcome) : ∃ v, heap.text s v t ∧ Within d (s, ⟨locals, m⟩) (pushed (v :: stack)) rest after outcome := by
   obtain ⟨address, kept, at_address, at_kept, is⟩ := serves.texts _ _ known s ready
   obtain ⟨under, held, between, given, shape, ⟨got, found, rfl, rfl, rfl⟩, h⟩ := follows.ends rfl rfl h
@@ -144,7 +144,7 @@ theorem text_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : hea
   rw [List.append_nil] at shape
   exact ⟨_, is, by rw [pushed_cons, shape]; exact values_within (values_cons (val_to_instr_is_val _) values_nil) h⟩
 /-- Two texts are compared by a call. -/
-theorem equal_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : heap.Serves m places) (known : places.equal = some place) (ready : heap.ready s) (one : heap.text s v a) (two : heap.text s w b)
+theorem equal_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : heap.Serves m places room) (known : places.equal = some place) (ready : heap.ready s) (one : heap.text s v a) (two : heap.text s w b)
     (h : Within d (s, ⟨locals, m⟩) (pushed (w :: v :: stack)) (.CALL place :: rest) after outcome) :
     ∃ s' : Memory, heap.Quiet s s' ∧ Within d (s', ⟨locals, m⟩) (pushed (number (.I32 (boolToU32 (a = b))) :: stack)) rest after outcome := by
   obtain ⟨address, at_address, equates⟩ := serves.equal _ known
@@ -406,7 +406,7 @@ theorem case_test_ends {s : Memory} {m : moduleinst} {stack : List val} (ready :
   exact truths (by simpa using h)
 
 mutual
-theorem tested_ends (serves : heap.Serves m places) (tagged : heap.Tagged) : ∀ (pattern : Pattern) {type path test value v} {locals : Locals} {d stack rest after outcome}, tested places pattern type path = some test → heap.ready s →
+theorem tested_ends (serves : heap.Serves m places room) (tagged : heap.Tagged) : ∀ (pattern : Pattern) {type path test value v} {locals : Locals} {d stack rest after outcome}, tested places pattern type path = some test → heap.ready s →
     Stands heap s type value [v] → Fetches heap s m subject whole path v → At locals subject whole → Within d (s, ⟨locals, m⟩) (pushed stack) (test ++ rest) after outcome →
     ∃ s' : Memory, heap.Quiet s s' ∧ Within d (s', ⟨locals, m⟩) (pushed (number (.I32 (boolToU32 (pattern.held value).isSome)) :: stack)) rest after outcome
   | .case word patterns, type, path, test, value, v, locals, d, stack, rest, after, outcome, is, ready, stands, fetch, at_, h => by
@@ -474,7 +474,7 @@ theorem tested_ends (serves : heap.Serves m places) (tagged : heap.Tagged) : ∀
     refine ⟨s', later, ?_⟩
     rw [Pattern.held]; by_cases yes : a = t <;> simpa [yes] using h
   | .any, _, _, _, _, _, _, _, _, _, _, _, is, _, _, _, _, _ | .name _, _, _, _, _, _, _, _, _, _, _, _, is, _, _, _, _, _ => by simp [tested] at is
-theorem all_tested_ends (serves : heap.Serves m places) (tagged : heap.Tagged) : ∀ (patterns : List Pattern) {types path place i more} {values : List Value} {yes : Bool} {locals : Locals} {d stack rest after outcome},
+theorem all_tested_ends (serves : heap.Serves m places room) (tagged : heap.Tagged) : ∀ (patterns : List Pattern) {types path place i more} {values : List Value} {yes : Bool} {locals : Locals} {d stack rest after outcome},
     all_tested places patterns types path place i = some more → patterns.length = types.length → heap.ready s →
     (yes = true → values.length = types.length ∧ ∀ (n : Nat) type part, types[n]? = some type → values[n]? = some part → ∃ v, Stands heap s type part [v] ∧ Fetches heap s m subject whole (part_code path place (i + n)) v) →
     At locals subject whole → Within d (s, ⟨locals, m⟩) (pushed (number (.I32 (boolToU32 yes)) :: stack)) (more ++ rest) after outcome →

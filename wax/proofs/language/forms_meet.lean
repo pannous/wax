@@ -52,7 +52,7 @@ def does (program : Program) : Form → State → Post → Prop
       (fun values state => ∃ key held, function = .function key held ∧ Calls program key values state post held) post) post)
   | .choose condition yes no, state, post => does program condition state (.onValue (fun value state => Chooses (does program yes state post) (does program no state post) value) post)
   | .loop condition body, state, post => Meets program (.loop condition body) state post
-  | .count key limit body, state, post => does program limit state (.onValue (fun value state => ∃ limit, value = .int limit ∧ leastLimit ≤ limit ∧ Meets program (counted key body) (state.counting key limit) post) post)
+  | .count key limit body, state, post => does program limit state (.onValue (fun value state => ∃ limit, value = .int limit ∧ program.counts limit ∧ Meets program (counted key body) (state.counting key limit) post) post)
   | .give value, state, post => does program value state (.onValue (fun value state => post (.given value) state) post)
   | .leave, state, post => post .left state
   | .again, state, post => post .next state
@@ -258,8 +258,8 @@ theorem Calls.of_does {key : String} {function : Function} {values : List Value}
   obtain ⟨after, outcome, ends, ended, holds⟩ := does_meets _ h
   exact ⟨function, after, outcome, known, fits, ends, ended, holds⟩
 /-- A call that is known to give this value and change nothing meets all that holds of that. -/
-theorem Calls.gives {key : String} {values : List Value} {state : State} {value : Value} (h : Calls program key values state (fun outcome after => outcome = .value value ∧ after = state)) (post : Post) :
-    Calls program key values state post ↔ post (.value value) state := by
+theorem Calls.gives {key : String} {values : List Value} {state : State} {value : Value} {held : List (String × Value)} (h : Calls program key values state (fun outcome after => outcome = .value value ∧ after = state) held) (post : Post) :
+    Calls program key values state post held ↔ post (.value value) state := by
   obtain ⟨function, after, outcome, known, fits, ends, ended, is, same⟩ := h
   constructor
   · rintro ⟨function', after', outcome', known', fits', ends', ended', holds⟩

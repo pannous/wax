@@ -91,7 +91,7 @@ theorem range_list (first last : Int) (count : Nat) (long : (count : Int) = last
   body_does [↓walked]
   refine (range_count (first := first) (last := last) (State.mk _ _ _ _) ?_ _).mpr ?_
   · exact kept _ there
-  refine ⟨_, rfl, by simp only [leastLimit]; omega, Meets.loop (fun rest now => ∃ done, rest + done = count ∧ now.read (variable% "at·" ∈ "list (Range) -> list<int>") = some (.int done) ∧ now.read (limitOf (variable% "at·" ∈ "list (Range) -> list<int>")) = some (.int (last - first + 1)) ∧ now.read (variable% "held·" ∈ "list (Range) -> list<int>") = some (.object address) ∧
+  refine ⟨_, rfl, ⟨by simp only [leastLimit]; omega, nofun⟩, Meets.loop (fun rest now => ∃ done, rest + done = count ∧ now.read (variable% "at·" ∈ "list (Range) -> list<int>") = some (.int done) ∧ now.read (limitOf (variable% "at·" ∈ "list (Range) -> list<int>")) = some (.int (last - first + 1)) ∧ now.read (variable% "held·" ∈ "list (Range) -> list<int>") = some (.object address) ∧
     now.read (variable% "out" ∈ "list (Range) -> list<int>") = some (.object state.objects.length) ∧ now.globals = state.globals ∧ now.output = state.output ∧ now.objects = state.objects ++ [.list (ints first done)]) ?_ count _ ?_⟩
   · rintro rest now ⟨done, whole, at_, limit, held, out, globals, output, objects⟩
     have ranges : Ranges now.objects address first last := by rw [objects]; exact kept _ there

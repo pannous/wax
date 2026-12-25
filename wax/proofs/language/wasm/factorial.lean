@@ -23,7 +23,7 @@ theorem factorial_in_wasm {heap : Heap functions} {s : Memory} (n : Int) (room :
   have takes : factorialPlace.takes = [.int] := by decide +kernel
   have gives : factorialPlace.gives = .int := by decide +kernel
   obtain ⟨_, ending, means, answers⟩ := compiled_right (compiles_carries factorial_compiles installed serves) known at_address ready objects (takes ▸ argument) invoked run short final
-  obtain ⟨rfl, rfl⟩ := runs_once means (factorial_runs (program := exported.within) rfl before n fun _ => room)
+  obtain ⟨rfl, rfl⟩ := runs_once means (factorial_runs (program := exported.within) ⟨rfl, nofun⟩ before n fun _ => room)
   obtain ⟨_, is, _, _, answers⟩ := answers (by simp)
   cases answers with | value stands => exact ⟨_, _, is, rfl, gives ▸ stands⟩
 rests_on factorial_in_wasm

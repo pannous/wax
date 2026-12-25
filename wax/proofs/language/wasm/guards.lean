@@ -54,6 +54,15 @@ theorem passes_or (a b : u64) : passes (a ||| b) ↔ passes a ∧ passes b := by
   simp only [passes_sign, UInt64.toBitVec_or, BitVec.msb_or, Bool.or_eq_false_iff]
 theorem passes_small (a : u64) : passes (doubled64 a) ↔ Small a.toBitVec.toInt := by
   rw [passes_sign, doubled_word, ← negative, small_one]
+/-- The factors' guard holds where both lie below 2^30 in size. -/
+theorem factors_pass (a b : Word) (one : -2 ^ 30 ≤ a.toInt ∧ a.toInt < 2 ^ 30) (two : -2 ^ 30 ≤ b.toInt ∧ b.toInt < 2 ^ 30) : factorLimit.sle (signed a ||| signed b) = false := by
+  have la : (signed a).toNat < 2 ^ 30 := by rw [signed_value]; split <;> omega
+  have lb : (signed b).toNat < 2 ^ 30 := by rw [signed_value]; split <;> omega
+  have joined : (signed a ||| signed b).toNat < 2 ^ 30 := by rw [BitVec.toNat_or]; exact Nat.or_lt_two_pow la lb
+  unfold factorLimit
+  simp only [BitVec.sle, decide_eq_false_iff_not, BitVec.toInt_eq_toNat_cond]
+  have limit : (0x7fffffff#64).toNat = 0x7fffffff := rfl
+  rw [ite_eq_left (by omega), limit]; split <;> omega
 /-- The guard of a product falls through where the factors' own holds. -/
 theorem factors_word (a b : u64) : (WasmIntOps.ige_s (N := 64) (signed64 a ||| signed64 b) 0x7fffffff : u32) = 0 ↔ factorLimit.sle (signed a.toBitVec ||| signed b.toBitVec) = false := by
   rw [show (WasmIntOps.ige_s (N := 64) (signed64 a ||| signed64 b) 0x7fffffff : u32) = boolToU32 (decide (int64_signed (signed64 a ||| signed64 b) ≥ int64_signed 0x7fffffff)) from rfl,

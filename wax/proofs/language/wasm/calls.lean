@@ -292,7 +292,7 @@ theorem raises_text {heap : Heap functions} (at_address : m.FUNCS[x.toNat]? = so
 rests_on raises_text
 
 /-- An operation as emitted: its guard on the stack, the slow word called where it says so, else the machine's result. -/
-theorem guarded {heap : Heap functions} {s : Memory} {m : moduleinst} {stack : List val} {locals : Locals} (slow : heap.Computes m x asked right) (is_asked : asked a b) (ready : heap.ready s)
+theorem guarded {heap : Heap functions} {s : Memory} {m : moduleinst} {stack : List val} {locals : Locals} (slow : test ≠ 0 → heap.Computes m x asked right) (is_asked : asked a b) (ready : heap.ready s)
     (operands : straight locals [] push = some (locals, [int64 two, int64 one])) (result : straight locals [] fast_code = some (locals, [fast]))
     (one_holds : heap.holds s one a) (two_holds : heap.holds s two b) (exact_there : test = 0 → right a b s fast)
     (h : Within d (s, ⟨locals, m⟩) (pushed (number (.I32 test) :: stack)) (.IF (._RESULT (some type)) (push ++ [.CALL x]) fast_code :: rest) after outcome) :
@@ -304,7 +304,8 @@ theorem guarded {heap : Heap functions} {s : Memory} {m : moduleinst} {stack : L
     obtain ⟨rfl, rfl⟩ := ends_done this
     cases leaves
     exact ⟨s, fast, Heap.Quiet.same ready, exact_there through, by rw [pushed_cons]; exact ends_one h⟩
-  · obtain ⟨address, known, answers⟩ := slow
+  · next past =>
+    obtain ⟨address, known, answers⟩ := slow past
     obtain ⟨_, called⟩ := call_reference known (straight_ends (rest := [.CALL x]) (stack := []) operands body)
     obtain ⟨s', v, later, good, ends⟩ := answers (under := []) is_asked ready one_holds two_holds called
     obtain ⟨rfl, rfl⟩ := ends_done ends
