@@ -170,11 +170,17 @@ dispatch_body(dispatch: Dispatch, s: TypingState) as Node := {
 	taking = taking_of(dispatch, s)
 	untested = taking.filter(definition => tested_places(definition, types, s) == [])
 	tested = taking.filter(definition => tested_places(definition, types, s) != [])
-	last = if untested is empty then raised("${dispatch.called}: ${refusal(dispatch, tested, s)}", dispatch.name, s) else named_call(text(dispatch.called), untested, reads, dispatch.name, s)
+	# the one definition taking a list takes any list held, each item checked; a word with letters takes each list as it is
+	listed = tested.filter(definition => definition.parameters.any(type => item_type(type) != ø))
+	last = if untested is empty and #listed == 1 and dispatch.order.all(definition => generic_place(definition, types, s) == ø) then named_call(text(dispatch.called), listed, lists_given(listed#1, dispatch, s), dispatch.name, s) else if untested is empty then raised("${dispatch.called}: ${refusal(dispatch, tested, s)}", dispatch.name, s) else named_call(text(dispatch.called), untested, reads, dispatch.name, s)
 	tried = tested.map(definition => choice_of(definition, reads, dispatch, s))
 	widened = tested.filter(definition => widened_reads(definition, dispatch, s) != reads).map(definition => choice_of(definition, widened_reads(definition, dispatch, s), dispatch, s))
 	chained(tried + dispatch.order.flat_map(definition => generic_choices(definition, dispatch, s)) + widened, last, dispatch.name)
 }
+lists_given(definition: Signature, dispatch: Dispatch, s: TypingState) as list<Node> := (1 to #dispatch.reads).map(at => {
+	wanted = definition.parameters#at
+	if not at in tested_places(definition, dispatch.types, s) then dispatch.reads#at else if item_type(wanted) == ø then checked_cast(dispatch.reads#at, wanted!) else list_held(dispatch.reads#at, wanted!, s, dispatch.name, "${dispatch.called} takes", ø)
+})
 # a definition called with these values once each fits the type it wants there
 choice_of(definition: Signature, reads: list<Node>, dispatch: Dispatch, s: TypingState) as Choice := {
 	given = (1 to #reads).map(at => if reads#at is If then checked_cast(reads#at, definition.parameters#at!) else reads#at)

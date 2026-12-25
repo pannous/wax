@@ -2,6 +2,7 @@
 # type, and inference falls back to it", "any list fits a bare list", "one function that ranks the definitions of a
 # word"): a value whose type nothing settles is an any, and a program means the same whether its types are known
 use test.check
+use json
 
 describe(x: int) := "a number"
 describe(x: text) := "a text"
@@ -171,3 +172,13 @@ check("a list of anys as a list of floats takes the ints they hold as floats, an
 heights = [2.5]
 heights += [held_any(1)]
 check("a list of floats takes the int an any holds as a float", heights, [2.5, 1.0])
+# a list an any holds is given where a list is wanted, each item checked, as a list of anys is (wiki/conversion.md)
+mixed_items() as list<any> := [1, 7]
+counted(xs: list<any>) as int := #xs
+summed_any(x: any) := try { summed(x) } catch { -1 }
+counted_any(x: any) := counted(x)
+check("a function taking a list takes the list an any holds, whatever its items are written as", [counted_any([1, 2]), counted_any(["a"]), summed_any([1, 7]), summed_any(mixed_items()), summed_any([1, "7"]), summed_any("ab")], [2, 1, 8, 8, -1, -1])
+parsed = json.parse("{\"counts\": [1, 2], \"sizes\": [1, 2.5]}")
+counts: list<int> = parsed["counts"]
+sizes: list<float> = parsed["sizes"]
+check("a list read from JSON is a list of ints or of floats where one is wanted", [text(counts), text(sizes)], ["[1, 2]", "[1.0, 2.5]"])
