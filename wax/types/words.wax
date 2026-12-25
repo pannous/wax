@@ -18,6 +18,12 @@ I64_SMALLEST := smallest_of_bits(64)
 I64_LARGEST := largest_of_bits(64)
 # a whole number brought into the words of these bits, as the host's wrapping does: equal to it modulo 2^bits
 wrapped(x: int, bits: nat) as int := (x - smallest_of_bits(bits)) % 2 ^ bits + smallest_of_bits(bits)
+/* The lossy rules `x as! T` calls, one for each type T that declares one (wiki/conversion.md): a word and a byte wrap,
+   a list forces each item */
+forced(n: int) as i64 := wrapped(n, 64)
+forced(n: int) as i32 := i32(wrapped(n, 32))
+forced(n: int) as byte := n % (LARGEST_BYTE + 1)
+forced(xs: list<S>) as list<T> := xs.map(x => { item: T = forced(x); item })
 # TODO (card t8b-words) i32 is word(32) once i32 and int convert by declared functions (i32 keeps its own 32-bit storage)
 
 # an i64 where an int is wanted and an int where an i64 is: the same bits where they are a small int (types/big.wax)

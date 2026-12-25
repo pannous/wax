@@ -33,3 +33,13 @@ enum Key { up, escape }
 check("as takes an enum whose name is another enum's case", "escape" as Key, Key.escape)
 printed(x: int) := x + 1
 check("a | between numbers is no type", [printed 101 | 128, (3 as int) | 4], [230, 7])
+# `x as! T` forces a value by the one lossy rule T declares; a type without one refuses it
+check("as! forces a value by the wanted type's lossy rule: an int wraps into a byte", 300 as! byte, 44)
+check("as! wraps an int into an i32: 2^40", 2 ^ 40 as! i32, 0)
+check("as! wraps an int into an i32: 2^31", 2 ^ 31 as! i32, -2147483648)
+check("as! wraps 2^63 into an i64", "${(2 ^ 63) as! i64}", "-9223372036854775808")
+check("as! wraps a negative int into a byte", -1 as! byte, 255)
+check("as! forces each item of a list", [300, 2] as! list<byte>, [44, 2])
+class Channel { level: int }
+forced(n: int) as Channel := Channel(min(max(n, 0), 255))
+check("a type declares its own lossy rule: a channel stops at its limit", (300 as! Channel).level, 255)
