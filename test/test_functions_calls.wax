@@ -343,3 +343,11 @@ places = [4, 5]
 places.remove_at(0)
 check("a word given values is the library's function, though an enum has a case of its name", [places, Change.remove_at is Change], [[5], yes])
 check("an enum's case beside a function of its name is the case", [Move.remove is Move, "${Move.remove}", Move.remove == Move.join], [yes, "remove", no])
+# an overloaded function given an any and a function calls the function of that call, never the one given first
+each_made(items: list<I>, made: (any) -> T) as list<T> := (0 upto #items).map(at => made(items[at]))
+each_made(value: any, made: (any) -> T) as list<T> := raise "no list"
+counted_as(value: any) as int := int(value)
+worded(value: any) as text := text(value)
+wholes_of(value: any) as list<int> := each_made(value, counted_as)
+texts_of(value: any) as list<text> := each_made(value, worded)
+check("two functions given to one overloaded word are told apart", "${wholes_of([1, 2])} ${texts_of([1, 2]).join("-")} ${texts_of(["a", "b"]).join("-")}", "[1, 2] 1-2 a-b")
