@@ -86,11 +86,7 @@ test_return_wanted.wax: def either(x) as int or text { if x > 0 { return x }; "n
 test_return_wanted.wax: either_short(x) as int or text := if x > 0 then x else "neg"
 test_return_wanted.wax: to calculate number a, number b as real:
 test_string_wanted.wax: names.upper is upper names
-test_subtype_lists_wanted.wax: a filtered list of a subtype is a list of ints where one is wanted
-test_subtype_lists_wanted.wax: a filtered list of a subtype written as a list of ints is a copy
 test_subtype_lists_wanted.wax: an any's value as an optional subtype is the value
-test_subtype_lists_wanted.wax: an int added to a list of a subtype is checked and added
-test_subtype_lists_wanted.wax: positives.add(k)
 test_truthiness_wanted.wax: and gives its first operand when it is falsy
 test_universe_wanted.wax: the type of a proposition is Prop
 test_use_wanted.wax: a missing part of a version is 0
