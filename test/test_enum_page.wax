@@ -78,3 +78,5 @@ enum Node { leaf, branch(left: Node, right: Node) }
 depth(node: Node) as int := match node { leaf => 0; branch(left, right) => 1 + max(depth(left), depth(right)) }
 check("a program's own enum may be named Node", [depth(branch(branch(leaf, leaf), leaf)), "${[branch(leaf, leaf)]}"], [2, "[branch(leaf, leaf)]"])
 check("text as a function gives a case's spelling, as text(case) does", [Level.Warning, Level.Error].map(text), ["warn", "Error"])
+by_level: map<text, int> = { (Level.Warning): 1 }
+check("a case as a map's key is its spelling", by_level["warn"], 1)
