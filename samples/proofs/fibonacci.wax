@@ -1,0 +1,10 @@
+# Each Fibonacci number is the sum of the two before it, they never fall, and all of them up to one add up to
+# one less than the number two places on: 0 + 1 + 1 + 2 + 3 + 5 == 13 - 1.
+fibonacci(n: nat): nat := if n < 2 then n else fibonacci(n - 1) + fibonacci(n - 2)
+total(n: nat): nat := if n == 0 then 0 else total(n - 1) + fibonacci(n)
+
+law sum_of_two(n: nat): fibonacci(n + 2) == fibonacci(n + 1) + fibonacci(n)
+law never_falls(n: nat): fibonacci(n + 1) >= fibonacci(n)
+law all_so_far(n: nat): total(n) + 1 == fibonacci(n + 2)
+
+[total(10), fibonacci(12)]
