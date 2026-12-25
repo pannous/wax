@@ -112,8 +112,9 @@ proof_given(statement: Node) as Node := match statement { Set(place, value) => v
 is_proof_only(n: Node, known: Erasing) as bool := (n is symbol or n is Call) and proves(n) and not acts(n, known.failing)
 # The keys of the definitions whose effects hold Fail.
 failing_keys(program: Block) as list<text> := statements_in(program).filter(statement => statement is Define and (text_of(fact_of(statement, EFFECTS)) ?? "").contains(text(Effect.Fail))).map(function_key)
-# Code gives a proof according to its result type for a definition, or its value's type otherwise.
+# Code gives a proof according to its result type for a definition, its sort for a record, or its value's type otherwise.
 proves(n: Node) as bool := match n {
 	Define(name, parameters, body) => in_prop((signature_parts(declared_name(name)) ?? return no).result)
+	Record(name, fields, variants) => is_prop(arrow_parts(record_sort(name) ?? return no).last)
 	_ => in_prop(fact_type(fact_of(n, TYPE)))
 }

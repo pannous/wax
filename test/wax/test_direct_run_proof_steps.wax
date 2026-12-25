@@ -73,3 +73,8 @@ check("wax/proofs/sqrt2/√2_irrational.wax runs directly", run(run_words("sqrt2
 GLUED_SRC := file_text(SQRT2_FILE).replace("2 * b²", "2b²").replace("4 * k²", "4k²").replace("2 * k²", "2k²")
 written("helpers", file_text(path_join(script.tree, "wax/proofs/sqrt2/helpers.wax")))
 check("the √2 proof with 2b² and 4k² verifies", lines_with(said([script.wax, "verify", "--again", written("sqrt2_glued", GLUED_SRC)]), "√2 ∉ ℚ: Proved"), 1)
+
+# a proposition has no run-time form, and an enum's own parameter is the nearest definition of its name (wiki/use.md)
+EXISTS_ENUM := "enum Exists(T: Type, q: (T) -> Prop): Prop { witness(x: T, h: q(x)) }\n"
+check("an enum's parameter p is its own, not the p of a library", ran("own_parameter", EXISTS_ENUM + "enum Decided(p: Prop): Type { is_true(h: p); is_false(h: p -> False) }\nprint 1"), "1")
+check("a proposition with a witness stands beside a page's markup", ran("logic_and_markup", "use logic\nuse markup\nprint 1"), "1")

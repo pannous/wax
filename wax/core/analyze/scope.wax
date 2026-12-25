@@ -296,7 +296,7 @@ type_brought(type: Node, scope: Scope) as Node := match type {
 	Key(head, Op.None, parts) => refitted(Key(head, Op.None, type_brought(parts, scope)), type)
 	_ => type
 }
-names_type_word(name: text, type: Node, scope: Scope) as bool := named_in(scope, name) is not empty or case_owner(scope, name) != ø or core_place(name) != ø or WORD_LAYOUTS.has(name) or word_aliased(name) != name or universe_written(type) != ø or TYPES.names.has(name) or TYPES.environment.ids.has(name) or TYPES.environment.outer.has(name) or is_letter_text(name)
+names_type_word(name: text, type: Node, scope: Scope) as bool := named_in(scope, name) is not empty or scope.letters.contains(name) or case_owner(scope, name) != ø or core_place(name) != ø or WORD_LAYOUTS.has(name) or word_aliased(name) != name or universe_written(type) != ø or TYPES.names.has(name) or TYPES.environment.ids.has(name) or TYPES.environment.outer.has(name) or is_letter_text(name)
 /* A call in a type's place is a type where a type's notation writes it, `int | text`, `3 * int`, `int where it > 0`,
    or its head makes types, a record or a function giving a universe, `Even(n)`, `vector(int, 3)`, or the kernel's
    family, `Equal(…)`; a call of any other function in scope is code, a statement or a value a type names, `a + 0 == a`,
@@ -501,7 +501,7 @@ defined_bound(name: Node, parameters: List, scope: Scope, depth: int) as Node :=
 	_ => bound(name, scope, depth)
 }
 # A function's parameters and body see a scope one depth further in, with parameters before the surrounding names.
-parameters_scope(parameters: List, scope: Scope, depth: int) as Scope := within(scope, parameter_definitions(parameters, depth + 1))
+parameters_scope(parameters: List, scope: Scope, depth: int) as Scope := within(headers_known(scope, items_of(parameters).map(parameter => declared_type(parameter) ?? Empty)), parameter_definitions(parameters, depth + 1))
 parameters_bound(parameters: List, scope: Scope, depth: int) as Node := {
 	inner = parameters_scope(parameters, scope, depth)
 	typed = letters_filled(parameters_unfolded(items_of(parameters), inner), inner)
@@ -550,6 +550,8 @@ body_scope(parameters: List, scope: Scope, depth: int, result: Node? = ø) as Sc
 /* a scope that knows the letters its function's types write, its parameters' and its result's: `R` of
    `equals(a: quotient(T, R), …)`, `U` of `list(xs: list<T>): list<U>` */
 lettered(scope: Scope, types: list<Node>) as Scope := Scope(scope.layers, scope.looped, scope.standard, scope.declaring, scope.letters + types.flat_map(type => nodes_in(type).filter(n => n is symbol and is_letter_text(text(n))).map(n => text(n))))
+# a scope that knows the parameters these records' headers name, `p` of `enum Decidable(p: Prop)`, as its recursor's types write them
+headers_known(scope: Scope, records: list<Node>) as Scope := Scope(scope.layers, scope.looped, scope.standard, scope.declaring, scope.letters + records.flat_map(record_letters).map(letter => text(letter)))
 /* A Try's handler, run in place: its parameter, the caught Error, one more of the function around it, which its body
    reads and returns from as its own */
 handler_bound(handler: Fn, scope: Scope, depth: int) as Node := match handler { Fn(parameters, body) => {
