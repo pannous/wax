@@ -113,4 +113,12 @@ theorem remainder_exact (a b : Word) : (a.srem b).toInt = a.toInt.tmod b.toInt :
 theorem below_exact (a b : Word) : a.slt b = decide (a.toInt < b.toInt) := rfl
 theorem at_most_exact (a b : Word) : a.sle b = decide (a.toInt ≤ b.toInt) := rfl
 
+rests_on factors_size
+rests_on sum_exact
+rests_on difference_exact
+rests_on product_exact
+rests_on quotient_exact
+rests_on remainder_exact
+rests_on below_exact
+rests_on at_most_exact
 end Language.Words

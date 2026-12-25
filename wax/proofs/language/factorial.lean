@@ -91,5 +91,5 @@ theorem factorial_runs (n : Int) : Runs exported factorialKey [.int n] (.value (
         exact times (.cons at_name (.cons inner .nil))
   exact runs_of_ends known rfl (main n.toNat n (Nat.le_refl _) {}) (by simp [called])
 
+rests_on factorial_runs
 end Language.Slice
-rests_on Language.Slice.factorial_runs

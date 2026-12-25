@@ -1,0 +1,60 @@
+/* A program's forms, as the emitter takes them (core/emit/emitter.wax), written as a Lean value of wax/proofs/language/forms.lean's
+   Program: `wax forms_exported.wax <wax folder> <program.wax>` prints it. */
+use core.pipeline
+use core.paths
+use core.stage
+use core.bindings
+use core.type_notation
+use core.analyze.modules
+use core.analyze.types
+use core.emit.erasure
+use core.emit.functions
+use core.format
+use kernel.forms
+use extensions.c.functions
+use extensions.extended
+use extensions.wasm.library
+use extensions.wasm.modules
+
+quoted(value: text) as text := "\"${value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")}\""
+listed(forms: list<Node>) as text := "[${forms.map(form_lean).join(", ")}]"
+other(what: text) as text := ".other ${quoted(what)}"
+key(name: Node) as text := quoted(place_key(definer_of(name)!))
+# a form as an argument of another
+part(form: Node) as text := "(${form_lean(form)})"
+form_lean(form: Node) as text := match form {
+	Block(statements) => ".block ${listed(statements)}"
+	Set(place, value) => if place is symbol and definer_of(place) != ø then ".set ${key(place)} ${part(value)}" else other("Set")
+	Call(called, arguments) => if called is symbol and names_function(called) then ".call ${key(called)} ${listed(arguments)}" else other("Call")
+	If(condition, then_part, else_part) => ".choose ${part(condition)} ${part(then_part)} ${part(else_part)}"
+	While(condition, body) => ".loop ${part(condition)} ${part(body)}"
+	For(place, count, body) => ".count ${key(place)} ${part(count)} ${part(body)}"
+	Return(value) => ".give ${part(value)}"
+	Break() => ".leave"
+	Continue() => ".again"
+	Prim(operation, arguments) => ".prim ${quoted(text(operation))} ${listed(arguments)}"
+	Text(value) => ".text ${quoted(value)}"
+	Number(value) => if value is int then ".number (${value})" else other("Number")
+	True => ".truth true"
+	False => ".truth false"
+	Empty => ".nothing"
+	Symbol(name) => if names_function(form) or has_fact(form, FUNCTION_VALUE) or definer_of(form) == ø then other("Symbol") else ".name ${key(form)}"
+	_ => other("Node")
+}
+function_lean(definition: Node) as text := match definition {
+	Define(name, parameters, body) => "⟨${quoted(function_key(definition))}, [${items_of(parameters).map(parameter => quoted(place_key(declared_name(parameter)))).join(", ")}], ${form_lean(body)}⟩"
+	_ => ""
+}
+
+wax_folder = args#1
+file = normalized_path(absolute_path(args#2))
+language = extended_language()
+shown_by(language)
+warm = warmed(language, wax_folder, "", BUILD_RULES, "", file)
+modules = declared_modules(language, file)
+typed = typed_modules(language, modules, warm.types, file, only: yes)
+exports = statements_in(typed).filter(statement => statement is Define and file_of(defined_name(statement)) == file).map(statement => export_key(defined_name(statement)))
+emitted_forms = statements_in(reached_only(erased_program(typed), exports))
+print "namespace Language.Forms\ndef exported : Program := ⟨["
+print emitted_forms.filter(statement => statement is Define).map(function_lean).join(",\n")
+print "], ${listed(emitted_forms.filter(statement => not statement is Define and not statement is Record))}⟩\nend Language.Forms"
