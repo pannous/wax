@@ -14,3 +14,5 @@ check("a law computes both arms of a function whose body returns early, ø inclu
 # ø where an optional is wanted is its none in a choice written in place too
 check("a law computes a choice between ø and a value tested for its none", elaborated("values_choice_none", "law chosen_missing: missing(if yes then ø else 3) == yes := refl"), "")
 check("a law computes a choice between ø and a value given a default", elaborated("values_choice_default", "fallback(flag: bool): int := (if flag then ø else 3) ?? 7\nlaw fallen_back: fallback(yes) == 7 := refl\nlaw kept: fallback(no) == 3 := refl"), "")
+# a match with an arm giving ø, on an enum
+check("a law computes a match on an enum whose arms give a value or ø", elaborated("values_match_none", "enum Way { stay; step(by: int); both(left: Way, right: Way) }\nlength(way: Way): int? := match way { step(by) => by; both(left, right) => length(left) ?? length(right); _ => ø }\nlaw first_some: length(both(stay, step(4))) == 4 := refl\nlaw none_left: missing(length(both(stay, stay))) == yes := refl"), "")

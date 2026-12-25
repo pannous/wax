@@ -28,8 +28,9 @@ match_term(n: Node, subject: Node, arms: list, x: Entering) as Term? := {
 	# a subject of a subtype is matched as its parent's value
 	domain = letters_under(erased(value_type(subject)) ?? return ø, x)
 	/* arms of other types need a motive over the subject, which only a name can be; an arm that jumps, the
-	   `_ => raise` typing adds where no pattern fits, gives no value of another type; one of a subtype is fitted into it */
-	alike = arms.all(arm => erased(value_type(arm_result(arm))) == erased(value_type(n)) or jumps(arm_result(arm)))
+	   `_ => raise` typing adds where no pattern fits, gives no value of another type; one of a subtype is fitted into it,
+	   and into an optional a value or ø */
+	alike = base_of_optional(type) != ø or arms.all(arm => erased(value_type(arm_result(arm))) == erased(value_type(n)) or jumps(arm_result(arm)))
 	if not alike and not unwrapped(subject) is symbol { return ø }
 	major = fitted_to(term_of(subject, x) ?? return ø, domain, x) ?? return ø
 	over = if variable_id(major) == 0 then type else abstracted(type, variable_id(major))
