@@ -71,7 +71,7 @@ Theorems about wax's own source, in [language/](language), as [the plan](../../n
 | A level found always or never zero is so for every value of its parameters | proven | `isZero_sound`, `neverZero_sound` | Lean's axioms, the host's `text` type |  
 | Simplifying a level keeps its value | proven | `simplified_value` | the same |  
 | The level of a function type is the imax of its domain's and its result's | proven | `imaxLevel_value` | the same |  
-| No proof holds `Fail`, which the kernel takes as a value of every type | assumed | | the effect check in front of the kernel, and that whoever signs a certificate ran it |  
+| What the kernel proves by a value of an empty type names that value | false: the kernel holds an unnamed contradiction | | `Fail`, a value of every type, rests on nothing. With `type below = int where it < it` and `small(n: int): below := n`, `small(n) < small(n)` is Proved and `axioms of` it is empty |  
 
 ## How to use conditional proofs  
 

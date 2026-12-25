@@ -37,7 +37,7 @@ Beside Lean's three axioms:
 | wasm runs as its specification says, garbage collection, exceptions and task switching included | the bottom of the proof |  
 | each host operation does what its row declares | the bottom of the proof |  
 | the host's `text` is a type | the export holds the type's name only |  
-| `Fail` stands in no proof | the kernel holds `Fail : (A : Sort u) → A` as a row resting on nothing; the effect check in front keeps it out |  
+| `Fail` stands in no statement and no proof | the kernel holds `Fail : (A : Sort u) → A` as a row resting on nothing, so an environment with it is no `Declared` one of theorem 1 |  
 | a signed certificate's proof was checked, effects included | the trust model of wiki/proof.md |  
 
 Preconditions the checker theorem carries until a proof about their makers discharges them: a numeral is never negative,  
