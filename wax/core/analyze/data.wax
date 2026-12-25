@@ -176,9 +176,8 @@ entry_typed(entry: Node, expected: Term?, s: TypingState, f: TypeFrame) as Node 
 }
 # A map's key is a text. A word gives its spelling, another key gives its text, and `'a'` is a text too.
 entry_key(key: Node, s: TypingState, f: TypeFrame) as Node := {
-	typed = typed_form(if key is symbol then placed_like(Text(text(key)), key) else key, s, f, TEXT_TERM)
-	if not fits_type(typed, TEXT_TERM) { refused(key, "a map's keys are words or texts") }
-	typed
+	typed = typed_form(if key is symbol and not is_case_name(key) then placed_like(Text(text(key)), key) else key, s, f, TEXT_TERM)
+	converted(typed, TEXT_TERM, s, key, "a map's key is", f)
 }
 entry_value(entry: Key) as Node := match entry { Key(key, op, value) => value }
 entry_parts(entry: Key) as list<Node> := match entry { Key(key, op, value) => [key, value] }
