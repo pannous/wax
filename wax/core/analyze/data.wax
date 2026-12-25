@@ -112,7 +112,7 @@ list_typed(n: Node, items: list, separator: Separator, s: TypingState, f: TypeFr
 written_as(expected: Term?) as Term? := narrowed_type(base_or_self(expected)) ?? base_or_self(expected)
 /* An item or a map's value takes the type its place holds, so a literal meets a subtype's condition as a scalar does,
    `ps: list<positive> = [1, 2]`. It keeps its type if the place wants none, a letter or an unknown type. */
-held_as(value: Node, wanted: Term?, s: TypingState, f: TypeFrame?) as Node := if wanted == ø or has_letters(wanted) or has_unknowns(wanted, s.el) then value else converted(value, wanted!, s, value, ITEM_HOLDS, f)
+held_as(value: Node, wanted: Term?, s: TypingState, f: TypeFrame?) as Node := if wanted == ø or is_unsettled(wanted!, s) then value else converted(value, wanted!, s, value, ITEM_HOLDS, f)
 
 /* A list with the items of other lists spread in it, `[...xs, 4]`, joins its runs of items as lists with the spread
    lists in order by +. */

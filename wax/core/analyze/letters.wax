@@ -21,6 +21,7 @@ unknown_type(s: TypingState, letter: text = UNKNOWN_MARK, domain: Term = DATA_TE
 	unknown_hole
 }
 is_unknown(type: Term?) as bool := type != ø and variable_id(type!) != 0
+is_unsettled(type: Term, s: TypingState) as bool := has_letters(type) or has_unknowns(type, s.el)
 has_unknowns(type: Term?, el: Elaboration) as bool := type != ø and (type!).holds_free and free_variables(type!).any(id => el.holes.has(id))
 /* a parameter of a bare `list` or `enum` takes any list or enum alike, so an unknown item type it is given forces no
    instance of its own: `#[]` is 0 (a typed instance found again once its unknowns settle) */

@@ -866,7 +866,7 @@ converted_at(written: Term?, bound: Term?, given: Term?, s: TypingState) as bool
 	wanted = bound ?? return no
 	# a function value is typed for a function type, a value for a protocol its type does: neither is converted
 	if function_parts(wanted) != ø or protocol_named(s.records, wanted) != ø { return no }
-	if has_letters(wanted) or has_unknowns(wanted, s.el) then wraps(wanted, given) else conversion(given, wanted, s) != Conversion.Same
+	if is_unsettled(wanted, s) then wraps(wanted, given) else conversion(given, wanted, s) != Conversion.Same
 }
 more_specific(one: Candidate, other: Candidate, s: TypingState) as bool := {
 	mine = one.definition.parameters

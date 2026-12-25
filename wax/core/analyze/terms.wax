@@ -998,7 +998,7 @@ taken_apart_into(domain: Term, motive: Term, minor_for: (int, Recursed) -> Term?
 	member = block_member(domain) ?? return ø
 	facts = member_facts(member)
 	# a type of a generic function's letters is taken apart in each instance, where they are known
-	if has_letters(domain) or has_unknowns(domain, x.s.el) or #facts.block.types != 1 or facts.block.parameters != 0 and facts.nested is not empty {
+	if is_unsettled(domain, x.s) or #facts.block.types != 1 or facts.block.parameters != 0 and facts.nested is not empty {
 		return ø
 	}
 	r = Recursed([member] + facts.nested, [facts] + facts.nested.map(member_facts), [motive] + facts.nested.map(container => lambda("_", container, container)))

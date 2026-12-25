@@ -310,7 +310,7 @@ case_term(n: Node, constructed: int?, arguments: list, x: Entering) as Term? := 
 	   letters it finds and its fields, `Equal.refl` two of `Equal(bool, x, x)` */
 	type = lettered_parents(kernel_value(n, x) ?? return ø, x)
 	parameters = spine(type).drop(1).take(#domains_of(constructor.type) - #found_names(id) - #arguments)
-	if parameters.any(part => has_letters(part) or has_unknowns(part, x.s.el)) { return ø }
+	if parameters.any(part => is_unsettled(part, x.s)) { return ø }
 	opened = (binders_opened(constructor.type, #parameters, (at, binder, domain) => parameters#at)!).type
 	if found_names(id) is not empty { return found_applied(id, constructor, parameters, opened, arguments, n, x) }
 	# Compare the kernel's type of the case, as typing names it, with the types given by typing.
