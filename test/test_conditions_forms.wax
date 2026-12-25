@@ -108,3 +108,46 @@ check("and after return", [returned(yes), returned(no)], [1, 2])
 caught = try { raise "a" }
 catch e { e.message }
 check("a catch on the next line continues the try after an =", caught, "a")
+
+# an else below an indented block, without braces, continues the if above that block
+ready = yes
+ran = []
+if ready
+	ran.add("then")
+else
+	ran.add("else")
+check("an if with its parts indented below runs one of them", ran, ["then"])
+if not ready
+	ran = ["then"]
+else
+	ran = ["else"]
+check("and the else's part where the condition fails", ran, ["else"])
+limited(limit: int) :=
+	if limit > 3
+		"big"
+	else if limit > 1
+		"middle"
+	else
+		"small"
+check("else if and else with their parts below, in a function", [limited(5), limited(2), limited(0)], ["big", "middle", "small"])
+nested(a: bool, b: bool) :=
+	found = "none"
+	if a
+		if b
+			found = "both"
+	else
+		found = "not a"
+	found
+check("an else belongs to the if it is indented as", [nested(yes, yes), nested(yes, no), nested(no, yes)], ["both", "none", "not a"])
+safe(fails: bool) :=
+	try
+		if fails { raise "a" }
+		"fine"
+	catch e
+		e.message
+check("a catch with its part below", [safe(yes), safe(no)], ["a", "fine"])
+chosen_under = if not ready
+	1
+else
+	2
+check("an if a value ends in, its parts below", chosen_under, 2)
