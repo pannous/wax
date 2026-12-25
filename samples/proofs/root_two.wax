@@ -1,0 +1,8 @@
+# √2 is no fraction: no square is twice another square (a/b = √2 would make a² = 2b²).
+# Wax does not find this proof itself; Lean does, in root_two.lean, and wean signed the answer (wiki/certificate.md):
+#   wax verify --answers root_two.jsonl root_two.wax    # root_two: Proved, rests on wean, lean, Classical.choice
+squared(n: nat): nat := n * n
+law root_two(a: nat, b: nat): squared(a + 1) != 2 * squared(b + 1)
+
+# 99/70 comes close
+[squared(99), 2 * squared(70)]

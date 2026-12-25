@@ -83,5 +83,8 @@ check "a record built on others is refused" "$(refused "$(record built "$asked" 
 check "a record resting on another axiom is refused by the axiom's name" "$(refused "$(record trusting "$asked" 2 '[]' '[{"name":"Lean.ofReduceBool"}]')")" "trusting.jsonl line 1 is refused: its proof rests on the axiom Lean.ofReduceBool"
 printf 'use constructive\n' | cat - "$folder/root.wax" >"$folder/constructive.wax"
 check "use constructive refuses an answer resting on classical choice" "$(said --answers "$answers" "$folder/constructive.wax" | grep -c 'refused by constructive logic: it rests on Classical.choice')" "1"
+# the sample's record, signed by wean, read with the keys wax comes with
+cp "$tree"/samples/proofs/root_two.{wax,jsonl,jsonl.sig} "$folder/moved/"
+check "the sample root_two is Proved by Lean's proof, signed by wean" "$("$wax" verify --answers "$folder/moved/root_two.jsonl" "$folder/moved/root_two.wax" 2>&1 | grep '^root_two: ')" "root_two: Proved, rests on wean, lean, Classical.choice"
 rm -rf "$folder"
 exit $((failures > 0))
