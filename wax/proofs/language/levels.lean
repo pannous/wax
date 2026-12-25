@@ -5,7 +5,7 @@ namespace Language.Levels
 
 abbrev Level := wax "Level"
 abbrev Answer := wax "bool"
-abbrev Text := wax "text"
+abbrev Text := String
 noncomputable abbrev isZero : Level → Answer := wax "is_zero (Level) -> bool"
 noncomputable abbrev neverZero : Level → Answer := wax "never_zero (Level) -> bool"
 noncomputable abbrev simplified : Level → Level := wax "simplified (Level) -> Level"

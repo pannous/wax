@@ -17,8 +17,8 @@ theorems_said() {
 }
 
 check "simplifying a universe level keeps its value, and a function type's level is the imax" "$(theorems_said levels)" \
-"'Language.Levels.isZero_sound' depends on axioms: [propext, Wax.text]
-'Language.Levels.neverZero_sound' depends on axioms: [propext, Quot.sound, Wax.text]
-'Language.Levels.simplified_value' depends on axioms: [propext, Quot.sound, Wax.text]
-'Language.Levels.imaxLevel_value' depends on axioms: [propext, Quot.sound, Wax.text]"
+"'Language.Levels.isZero_sound' depends on axioms: [propext]
+'Language.Levels.neverZero_sound' depends on axioms: [propext, Quot.sound]
+'Language.Levels.simplified_value' depends on axioms: [propext, Quot.sound]
+'Language.Levels.imaxLevel_value' depends on axioms: [propext, Quot.sound]"
 exit "$failures"
