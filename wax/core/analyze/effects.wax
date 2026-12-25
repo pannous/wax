@@ -108,7 +108,8 @@ effects_written(s: TypingState, statements: list) := {
 	claims_checked(s, joining)
 	program = Own()
 	effects_in(Block(statements), no, program, joining)
-	shares_checked(joining.own.values() + [program], joining)
+	arguments_written(program, joining)
+	for own in joining.own.values() + [program] { for value in own.shared { shared_refused(value, value) } }
 	for typed in s.functions.filter(typed => typed.define is Define and fact_of(typed.define, EFFECTS) == ø) {
 		found = shown_of(instance_key(typed), joining)
 		typed.define = with_fact(typed.define, EFFECTS, Text(effects_text(found, failing_claim(own_of(instance_key(typed), joining), typed))))
@@ -397,12 +398,7 @@ writes_passed(group: list<text>, x: Joining) := {
 		for member in group {
 			own = own_of(member, x)
 			before = #own.written + #own.resized + #own.captured
-			for pass in own.passes {
-				callee = own_of(pass.key, x)
-				for at in callee.written {
-					if at <= #pass.arguments { written_into(pass.arguments#at, pass.caught, own, x, callee.resized.contains(at)) }
-				}
-			}
+			arguments_written(own, x)
 			for value in own.values {
 				if own_of(value.key, x).written is not empty { effect_added(Effect.State, value.caught, own) }
 			}
@@ -410,6 +406,11 @@ writes_passed(group: list<text>, x: Joining) := {
 			if round and #own.written + #own.resized + #own.captured != before { changed = yes }
 		}
 	}
+}
+# each argument given to a callee that writes into it, written into
+arguments_written(own: Own, x: Joining) := for pass in own.passes {
+	callee = own_of(pass.key, x)
+	for at in callee.written.filter(at => at <= #pass.arguments) { written_into(pass.arguments#at, pass.caught, own, x, callee.resized.contains(at)) }
 }
 /* a function given as a value, named or written in place: it may be given anything, so it may fail by any divisor,
    and what it writes into is State (writes_passed) */
@@ -446,6 +447,7 @@ divisor_met(divisor: Node, caught: bool, own: Own) as bool := {
    any other is State */
 written_into(target: Node, caught: bool, own: Own, x: Joining, resizes: bool) := {
 	own.writes = yes
+	if breaks_sharing(target, resizes) { added_once(own.shared, target) }
 	root = written_root(target, 0, own, x, yes) ?? return effect_added(Effect.State, caught, own)
 	if root.shared != ø and breaks_sharing(root.shared!, resizes) { added_once(own.shared, root.shared!) }
 	if root.fresh { return if root.steps > 0 { effect_added(Effect.State, caught, own) } }
@@ -650,19 +652,8 @@ claims_checked(s: TypingState, joining: Joining) := {
 		}
 	}
 }
-# whether a write into a shared list may break what its own type holds of it (fits.wax ITEMS_SET)
+# whether a write into a shared list (fits.wax shared), given to a callee that writes into it or written through a name, may break what its own type holds of it (ITEMS_SET)
 breaks_sharing(value: Node, resizes: bool) as bool := has_fact(value, SHARED_AS) and (resizes or not has_fact(value, ITEMS_SET))
-/* a list shared as one of wider parts (fits.wax shared) is refused where it is written into: given to a callee that
-   writes into it, written through a name, or stored away */
-shares_checked(bodies: list<Own>, joining: Joining) := for own in bodies {
-	for pass in own.passes {
-		callee = own_of(pass.key, joining)
-		for at in callee.written.filter(at => at <= #pass.arguments and breaks_sharing(pass.arguments#at, callee.resized.contains(at))) {
-			added_once(own.shared, pass.arguments#at)
-		}
-	}
-	for value in own.shared { shared_refused(value, value) }
-}
 # each subtype's condition, a type argument written into it too, refused where it acts beyond computing
 conditions_computing(conditions: list<Condition>, s: TypingState) := {
 	joining = effects_joined(s)

@@ -111,3 +111,8 @@ wrong(claim: bool) as bool := not claim
 three = 3
 N = 3
 check("a yes/no function before a value written with a sign or a word is a call", [odd three * 3, odd 2 * N, odd N, wrong not three, wrong three is not 4], [yes, no, yes, yes, no])
+# a list of ints read as a list of any (wiki/subtype.md "Lists of a subtype"): shared where it is only read, copied by `as` to change
+shown_all(xs: list<any>) := xs.map(x => "${x}").join(" ")
+with_word(xs: list<any>) := { xs.add("a"); xs }
+ints = [1, 2]
+check("a function that changes its list<any> changes the copy given it, and the list of ints stays", [shown_all(ints), shown_all(with_word(ints as list<any>)), shown_all(ints)], ["1 2", "1 2 a", "1 2"])

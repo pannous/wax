@@ -467,7 +467,7 @@ repacked(n: Node, way: Conversion, wanted: Term, s: TypingState, f: TypeFrame?) 
 	Boxed => boxed(boxing_noted(n, wanted, s), wanted)
 	Wrapped => if value_type(n) == EMPTY_TERM then empty_as(n, wanted) else boxed(repacked(n, conversion(value_type(n), base_of_optional(wanted), s)!, base_of_optional(wanted)!, s, f), wanted)
 	Adapted => function_converted(n, wanted, s, f)
-	Conversion.Held => settled_for(word_called(n, type_word(wanted), [n], wanted, s, f), wanted, s)
+	Conversion.Held => copy_shared(settled_for(word_called(n, type_word(wanted), [n], wanted, s, f), wanted, s), n, wanted)
 	# its term kept by the conversion rule (terms.wax term_converted), its type the kernel's equal
 	Conversion.Same => shared(n, wanted, s)
 	Narrowed => if narrows(value_type(n)!, wanted, s) then narrowing_converted(n, value_type(n)!, wanted, s, n, PLACE_HOLDS, f, earlier_read(wanted, f)) else n
@@ -487,6 +487,8 @@ shared(n: Node, wanted: Term, s: TypingState) as Node := {
 	marked = with_fact(n, SHARED_AS, Text(type_text(wanted)))
 	if parent == wanted and type_word(parent) == LIST_TYPE and holds_by_count(given) then with_fact(marked, ITEMS_SET, Empty) else marked
 }
+# a list a name holds, copied to be read as one of wider items, a list<int> where a list<any> is: a write into the copy is refused as one into a shared list is
+copy_shared(copy: Node, n: Node, wanted: Term) as Node := if path_key(n) != ø and type_word(value_type(n)!) == LIST_TYPE and type_word(wanted) == LIST_TYPE then with_fact(copy, SHARED_AS, Text(type_text(wanted))) else copy
 # whether each condition of a list's type reads the list only by its count
 holds_by_count(type: Term) as bool := {
 	condition = subset_condition(type) ?? return yes
