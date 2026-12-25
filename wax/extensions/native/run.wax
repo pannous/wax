@@ -472,7 +472,7 @@ laws_ran(module: int, path: text, output: text) as list<text> := {
 	trapped
 }
 # what a verdict says of a trial that ended before the law answered
-TRIAL_RAN := ", its trial ran "
+PAST_THE_CAP := ", its trial ran past "
 /* the verdict on a law whose trial trapped: one that ran out of the run's stack or its time says nothing of the law,
    any other trap breaks it. The code is wasmtime's (trap.h wasmtime_trap_code_enum) */
 TRAP_STACK_OVERFLOW := 0
@@ -484,8 +484,8 @@ trap_verdict(trap: int) as text := {
 	if trap != 0 { wasmtime_trap_code(trap, code_at) }
 	code = long_at(code_at)
 	match code {
-		TRAP_STACK_OVERFLOW => UNTESTED + TRIAL_RAN + "out of stack"
-		TRAP_INTERRUPT => UNTESTED + TRIAL_RAN + "past ${time_cap_seconds} s"
+		TRAP_STACK_OVERFLOW => UNTESTED + ", its trial ran out of stack"
+		TRAP_INTERRUPT => UNTESTED + PAST_THE_CAP + "${time_cap_seconds} s"
 		_ => FAILED
 	}
 }

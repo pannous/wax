@@ -414,7 +414,7 @@ verdict_read(line: text) as Verdict? := {
 /* the kernel's verdict of each law, and beside it the run's: a run that failed says so whatever the kernel says (a
    Proved law that fails when it runs shows its translation is wrong), one that held makes an Untested law Tested; a law
    only the run gave a verdict, the theory having refused it, keeps its place; a Proved law whose trial ran out of time
-   or stack stays Proved and says so. In the program's order, the run's, then the laws only the kernel gave a verdict */
+   stays Proved and says so. In the program's order, the run's, then the laws only the kernel gave a verdict */
 verdicts_joined(kernel: list<text>, tried: list<Verdict>) as list<text> := {
 	proved = kernel.map(verdict_read).compact()
 	shown = tried.map(trial => Verdict(trial.law, verdict_beside(proved.find(verdict => verdict.law == trial.law), trial)))
@@ -423,7 +423,7 @@ verdicts_joined(kernel: list<text>, tried: list<Verdict>) as list<text> := {
 verdict_beside(proved: Verdict?, tried: Verdict) as text := {
 	kernel = (proved ?? return tried.said).said
 	if tried.said.starts_with(FAILED) { return if kernel.starts_with(PROVED) then tried.said + DISAGREEMENT else tried.said }
-	if kernel.starts_with(PROVED) and tried.said.contains(TRIAL_RAN) { return kernel.replace(PROVED, tried.said.replace(UNTESTED, PROVED)) }
+	if kernel.starts_with(PROVED) and tried.said.contains(PAST_THE_CAP) { return kernel.replace(PROVED, tried.said.replace(UNTESTED, PROVED)) }
 	if kernel.starts_with(UNTESTED) or kernel == TESTED then tried.said else kernel
 }
 # Return the lines of a text, leaving out empty lines.
