@@ -32,8 +32,6 @@ unused_module_said(word: text, module: text, file: text) as text := {
 	reaching = if modules_found(name, file) == [normalized_path(module)] then "use ${name}" else if exists(module) then "use \"${module}\"" else ""
 	"${word} is defined in ${name}, " + (if reaching is empty then "which no use of this file reaches" else "which this file does not use: add ${reaching}")
 }
-# A module declares the names of its functions, variables and types, but not their fields or cases.
-module_names(module: Node) as list := signatures_of(module).map(signature => signature.definer)
 /* Two used modules cannot define one word alike unless both definitions are identical, even where nothing calls it.
    The refusal names both modules. The definitions share a name and parameter types, or a type or variable name.
    Words of one name taking other types are one word's overloads. A class each module declares is its own code's
@@ -65,27 +63,22 @@ alike_in(earlier: Module, module: Module, signature: Signature) as list<Signatur
 of_own_class(earlier: Module, module: Module, signature: Signature) as bool := module.signatures.any(own => own.kind == DefinitionKind.Record and (own.name == signature.name or (signature.parameters + [signature.result]).any(type => type != ø and occurs(named_word(own.name), type!))) and earlier.signatures.any(other => other.kind == own.kind and other.name == own.name) and not defines_identically(earlier, module, own))
 # A word two modules cannot both define is described as `twice(int)`, or as a type's or a variable's bare name.
 described(signature: Signature) as text := if is_function(signature) then "${signature.name}(${signature.parameters.map(type => (if type == ø then "" else type_text(type!))).join(", ")})" else signature.name
-/* A used module's word named by the module, `a.twice(3)`, read as twice(a, 3), binds to the module's definitions of
-   that name as the bare name would if they were the only ones, also where a function shares the module's name,
+/* The definitions of a word named by its module, `a.twice`, its functions, its classes and its enums' cases alike: those
+   the bare word would have if a were the only module used, also where a function shares the module's name,
    `json.parse(t)`. It returns ø where the subject names no module, or names a value nearer: a variable `a`, or a
    constant `storage := Store(yes, {})`, a function of no parameters. */
-module_word(n: Node, subject: Node, key: text, scope: Scope) as Node? := {
+module_words(n: Node, subject: Node, key: text, scope: Scope) as list<Definition>? := {
 	if not subject is symbol or definitions_meant(text(subject), scope).any(definition => not is_function(definition) or definition.fields == 0) { return ø }
-	for definition in named_in(scope, text(subject)) {
-		if definition.kind == DefinitionKind.Module {
-			named = module_names(definition.definer).filter(name => text(name) == key)
-			if named is empty { refused(n, "${subject}.wax defines no ${key}") }
-			found = with_binding(placed_like(symbol(key), n), DefinitionKind.Library)
-			return if #named == 1 then with_fact(found, DEFINED_AT, named#1) else with_fact(found, CANDIDATES, data_list([data_list(named)]))
-		}
-	}
-	ø
+	module = named_in(scope, text(subject)).find(definition => definition.kind == DefinitionKind.Module) ?? return ø
+	words = signatures_of(module.definer).flat_map(signature => library_words(signature, MODULE_DEPTH)).filter(word => word.name == key)
+	if words is empty then refused(n, "${subject}.wax defines no ${key}") else words
 }
+module_word(n: Node, subject: Node, key: text, given: int?, scope: Scope, depth: int) as Node? := called_among(placed_like(symbol(key), n), module_words(n, subject, key, scope) ?? return ø, given, scope, depth)
 /* a call of a used module's word, `a.twice(3)`, or of an enum's case, `Shape.Circle(3)`, its other arguments bound;
    ø for any other call */
 module_call(n: Node, called: Node, arguments: list, scope: Scope, depth: int) as Node? := {
 	if not called is symbol or arguments is empty { return ø }
-	word = module_word(called, arguments#1, text(called), scope) ?? qualified_case(called, arguments#1, Text(text(called)), scope, #arguments) ?? type_word(called, arguments#1, scope, depth) ?? return ø
+	word = module_word(called, arguments#1, text(called), #arguments - 1, scope, depth) ?? qualified_case(called, arguments#1, Text(text(called)), scope, #arguments) ?? type_word(called, arguments#1, scope, depth) ?? return ø
 	refitted(Call(word, arguments_bound(if has_fact(word, OWNER) then arguments else arguments.drop(1), scope, depth)), n)
 }
 

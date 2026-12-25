@@ -124,7 +124,7 @@ form_bound(n: Node, scope: Scope, depth: int) as Node := match n {
 	For(place, count, body) => for_bound(n, place, count, body, scope, depth)
 	Try(body, handler) => refitted(Try(bound(body, scope, depth), handler_bound(handler, scope, depth)), n)
 	Case(subject, arms) => refitted(Case(bound(subject, scope, depth), arms.map(arm => arm_bound(arm, scope, depth, same_object(arm, arms.last)))), n)
-	Get(subject, key) => qualified_case(n, subject, key, scope) ?? (if key is text and named_in(scope, text(key)) is not empty then type_word(placed_like(symbol(text(key)), n), subject, scope, depth) else ø) ?? refitted(Get(bound(subject, scope, depth), bound(key, scope, depth)), n)
+	Get(subject, key) => (if key is text then module_word(n, subject, text(key), ø, scope, depth) else ø) ?? qualified_case(n, subject, key, scope) ?? (if key is text and named_in(scope, text(key)) is not empty then type_word(placed_like(symbol(text(key)), n), subject, scope, depth) else ø) ?? refitted(Get(bound(subject, scope, depth), bound(key, scope, depth)), n)
 	Key(name, Colon, type) => refitted(Key(bound(name, scope, depth), Colon, type_bound(type, scope, depth)), n)
 	# A function name glued to a map calls it, `style{a: 1}` style({a: 1}) (wiki/significant-whitespace.md).
 	Key(head, Op.None, List(items, Curly, separator)) => if names_function_in(head, scope) then bound(refitted(Call(head, [refitted(List(items, Curly, separator), n)]), n), scope, depth) else refitted(Key(type_named_bound(head, scope), Op.None, List(arguments_bound(items, scope, depth), Curly, separator)), n)
@@ -201,8 +201,8 @@ written_as_type(n: Node, scope: Scope) as bool := match n {
 }
 # A family applied to values where a value stands, `Even(4)`, is the type it writes; any other call gives ø.
 value_family_bound(n: Node, scope: Scope, depth: int) as Node? := {
-	called = (call_written(n) ?? return ø)#1
-	if not called is symbol or record_meant(scope, text(called)) == ø { return ø }
+	call = call_written(n) ?? return ø
+	if not call#1 is symbol or record_meant(scope, text(call#1)) == ø or #call > 1 and module_words(n, call#2, text(call#1), scope) != ø { return ø }
 	family = family_bound(n, scope, depth) ?? return ø
 	if is_family_call(family) then family else ø
 }
@@ -250,22 +250,24 @@ items_bound(said: Node, bind: (Node) -> Node) as Node := match said {
 	_ => said
 }
 # the records and named types a name means in scope, a name with parameters is a type only applied (applied_type)
-types_named(scope: Scope, name: text) as list<Definition> := named_in(scope, name).filter(definition => definition.kind == DefinitionKind.Record or names_type(definition) and not fact_of(definition.definer, TYPE_NAMED) is Fn)
+types_named(scope: Scope, name: text) as list<Definition> := types_among(named_in(scope, name))
+types_among(named: list<Definition>) as list<Definition> := named.filter(definition => definition.kind == DefinitionKind.Record or names_type(definition) and not fact_of(definition.definer, TYPE_NAMED) is Fn)
+/* A type's word bound to the innermost of these definitions, the record or the type it names, as written
+   a name with parameters is a type only applied (applied_type) */
+type_among(type: Node, name: text, named: list<Definition>, scope: Scope) as Node := {
+	meant = named_once(type, named)
+	word = named_type(meant, name, scope)
+	if word != ø { return word! }
+	# A case word narrows the enum in scope, regardless of cases with the same name in other enums.
+	if meant is empty { return with_fact(type, NARROWS, type_named_bound(symbol((case_owner(scope, name) ?? return type).name), scope)) }
+	with_fact(type, DECLARED_BY, record_declared(meant#1.definer))
+}
 # A type name applied anywhere in a type is the type it names, `(not p) -> T`.
 type_named_bound(type: Node, scope: Scope) as Node := type_bound(applied_written(type, scope) ?? return parts_named_bound(type, scope), scope, PROGRAM_DEPTH)
 parts_named_bound(type: Node, scope: Scope) as Node := match type {
-	Symbol(name) => {
-		/* the record or the named type its scope sees, the innermost: a type's name is the type it names, as written
-		   a name with parameters is a type only applied (applied_type) */
-		meant = named_once(type, types_named(scope, word_meant(type)))
-		named = named_type(meant, name, scope)
-		if named != ø { return named! }
-		# A case word narrows the enum in scope, regardless of cases with the same name in other enums.
-		if meant is empty {
-			return with_fact(type, NARROWS, type_named_bound(symbol((case_owner(scope, name) ?? return type).name), scope))
-		}
-		with_fact(type, DECLARED_BY, record_declared(meant#1.definer))
-	}
+	Symbol(name) => type_among(type, name, types_named(scope, word_meant(type)), scope)
+	# a used module's type named by the module, `a.Term`
+	Get(subject, key) => type_among(placed_like(symbol(text(key)), type), text(key), types_among(module_words(type, subject, text(key), scope) ?? return type), scope)
 	List(items, bracket, separator) => with_items(type, items.map(item => type_named_bound(item, scope)))
 	Call(called, arguments) => refitted(Call(called, arguments.map(argument => type_named_bound(argument, scope))), type)
 	# a subtype's condition still as written is code, bound where it is read (core/rules/typed.wax written_bound)
@@ -307,7 +309,8 @@ is_code_call(type: Node, scope: Scope) as bool := match type {
 	_ => no
 }
 # a type in its place, written in type notation or a call that is no code (is_code_call): `quotient(list<T>, same)`
-stands_as_type(n: Node, scope: Scope) as bool := is_type_written(n) or n is Call and not is_code_call(n, scope)
+stands_as_type(n: Node, scope: Scope) as bool := is_type_written(n) or n is Call and not is_code_call(n, scope) or names_module_type(n, scope)
+names_module_type(n: Node, scope: Scope) as bool := match n { Get(subject, key) => key is text and types_among(module_words(n, subject, text(key), scope) ?? []) is not empty; _ => no }
 /* whether a head makes types, a definition it means a record, a family or a type's name, or a family of the kernel's,
    `quotient` beside the library's function of that name; a program's function giving a universe, `same(P: Prop): Prop :=
    P`, computes the type it gives, a statement (core/analyze/calls.wax statement_term) */
@@ -624,16 +627,18 @@ parameter_name(parameter: Node) as Node := if declared_name(parameter) is symbol
    defines is refused */
 resolved(name: Node, scope: Scope, depth: int) as Node := resolved_taking(name, ø, scope, depth)
 # A called name is resolved by the number of values given, which picks among cases with the same name.
-called_bound(called: Node, given: int, scope: Scope, depth: int) as Node := {
+called_bound(called: Node, given: int?, scope: Scope, depth: int) as Node := {
 	if not called is symbol { return bound(called, scope, depth) }
 	/* a type's own makers, `char(code: int)` beside `type char = …`, are what a call of its name means; makers further
 	   out are not, so the program's `type position(xs)` is the type beside the library's position(e: enum) */
-	nearest = nearest_named(scope, text(called))
-	(if makers_of(nearest) is empty then word_named_call(called, nearest, given, scope, depth) else ø) ?? resolved_taking(called, given, scope, depth)
+	word_named_call(called, nearest_named(scope, text(called)), given, scope, depth) ?? resolved_taking(called, given, scope, depth)
 }
+# a name bound to one of these definitions of it, given a call's values or, ø, read
+called_among(called: Node, named: list<Definition>, given: int?, scope: Scope, depth: int) as Node := word_named_call(called, named, given, scope, depth) ?? resolved_named(called, named, given, scope, depth)
 /* a call of a type's name is a call of the type it names: a word's, `int32(1)` i32(1), or a subtype made of its
    value, `nat(5)` (wiki/conversion.md "Making"); ø for a name of no type */
-word_named_call(called: Node, named_here: list<Definition>, given: int, scope: Scope, depth: int) as Node? := {
+word_named_call(called: Node, named_here: list<Definition>, given: int?, scope: Scope, depth: int) as Node? := {
+	if makers_of(named_here) is not empty { return ø }
 	named = named_type(named_here, text(called), scope) ?? return ø
 	if named is symbol then called_bound(named, given, scope, depth) else named
 }
@@ -651,7 +656,7 @@ resolved_named(name: Node, named: list<Definition>, given: int?, scope: Scope, d
 		/* a universe, `Prop`, and a proof's words, `refl`, are the language's own: typing reads them (types.wax
 		   names_type_value, proof_typed); a type's name, `Holds`, is the type its scope declares */
 		if universe_written(name) != ø or PROOF_SPELLINGS.contains(text(name)) { return name }
-		if record_meant(scope, text(name)) != ø { return type_named_bound(name, scope) }
+		if named.any(definition => definition.kind == DefinitionKind.Record) { return type_among(name, text(name), types_among(named), scope) }
 		/* a letter its function's parameters write is its function's, what the call binds it to: typing reads it
 		   (types.wax letter_function); any other is a name nothing defines */
 		if scope.letters.contains(text(name)) { return name }

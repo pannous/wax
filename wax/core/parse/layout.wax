@@ -90,6 +90,8 @@ bare_type_end(r: Reader, at: int) as int := {
 	}
 	end = name_end(r, at)
 	if end == at { return -1 }
+	# a module's type, `a.Term`
+	if peek_at(r, end) == "." and not spelled_at(r, end, REST_MARK) { return bare_type_end(r, end + 1) }
 	if peek_at(r, end) != ANGLE_OPEN { return end }
 	inside = type_list_end(r, end + 1)
 	if inside < 0 or peek_at(r, inside) != ANGLE_CLOSE then (-1) else inside + 1
