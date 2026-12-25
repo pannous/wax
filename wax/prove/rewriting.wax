@@ -190,6 +190,10 @@ matched(el: Elaboration, pattern: Term, t: Term) as bool := {
 			Apply(other_function, other_argument) => matched(el, function, other_function) and matched(el, argument, other_argument)
 			_ => no
 		}
+		Projection(structure, field, of) => match t.shape {
+			Projection(other_structure, other_field, other_of) => field == other_field and same(structure, other_structure) and matched(el, of, other_of)
+			_ => no
+		}
 		Constant(name, levels, _) => match t.shape {
 			Constant(other, other_levels, _) => name == other and #levels == #other_levels and paired(levels, other_levels, (a, b) => levels_unified(el, a, b)).all(fits => fits)
 			_ => no
