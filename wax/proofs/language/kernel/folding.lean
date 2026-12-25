@@ -36,7 +36,7 @@ def position (fits : Int → Bool) (items : List Int) : Nat := ((items.findIdx? 
 section
 variable {items : List Int} {address : Nat} {state : State} {key : String} {held : List (String × Value)} (fits : Int → Bool) (there : state.objects[address]? = some (.list (numbers items)))
     (few : items.length < 2 ^ 30) (said : ∀ item ∈ items, inWord item = true)
-    (gives : ∀ item ∈ items, ∀ now post, now.objects = state.objects → (Calls inWords key [.int item] now post held ↔ post (.value (.truth (fits item))) now)) (post : Post)
+    (gives : ∀ item ∈ items, ∀ now post, now.objects = state.objects → now.globals = state.globals → (Calls inWords key [.int item] now post held ↔ post (.value (.truth (fits item))) now)) (post : Post)
 include there few said gives
 theorem place_found : Calls inWords (key% "index_where (list<int>, (int) -> bool) -> int") [.object address, .function key held] state post ↔ post (.value (.int (position fits items))) state := by
   refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
@@ -64,7 +64,7 @@ theorem place_found : Calls inWords (key% "index_where (list<int>, (int) -> bool
     have here : (numbers items)[done]? = some (.int items[done]) := by simp [numbers, List.getElem?_eq_getElem within]
     have item := fun now there post => item_words (address := address) here (by omega) (said _ (List.getElem_mem within)) now there post
     limbs_do [xs_is, fits_is, at_is, ↓counted, read, length, within, ↓item]
-    refine ⟨key, held, ⟨rfl, rfl⟩, (gives _ (List.getElem_mem within) _ _ (by simp [written_objects, objects])).mpr ?_⟩
+    refine ⟨key, held, ⟨rfl, rfl⟩, (gives _ (List.getElem_mem within) _ _ (by simp [written_objects, objects]) (by exact globals)).mpr ?_⟩
     by_cases fit : fits items[done] = true
     · limbs_do [fit]
       subst ends_is

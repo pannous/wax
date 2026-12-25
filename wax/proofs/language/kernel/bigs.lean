@@ -3,9 +3,9 @@ import quotient
 namespace Language.Kernel
 open Language.Forms
 set_option maxRecDepth 100000
-/-- A Big of wax: a sign and a size. A zero may have either sign. -/
-def Signed (objects : List Object) (negative : Bool) (size : Nat) (value : Value) : Prop :=
-  ∃ address magnitude, value = .object address ∧ objects[address]? = some (.record "Big" [("negative", .truth negative), ("magnitude", magnitude)]) ∧ Whole objects size magnitude
+/-- A Big of wax: a sign and a size, its limbs in a list whose address is as `among` says. A zero may have either sign. -/
+def Signed (objects : List Object) (negative : Bool) (size : Nat) (value : Value) (among : Nat → Prop := fun _ => True) : Prop :=
+  ∃ address magnitude, value = .object address ∧ objects[address]? = some (.record "Big" [("negative", .truth negative), ("magnitude", magnitude)]) ∧ Whole objects size magnitude among
 /-- The int of a sign and a size. -/
 def signed (negative : Bool) (size : Nat) : Int := if negative then -size else size
 /-- A Big that is this int. -/

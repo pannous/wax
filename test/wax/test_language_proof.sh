@@ -89,6 +89,12 @@ order_is rests on Classical.choice, Quot.sound, propext
 big_is rests on Classical.choice, Quot.sound, propext
 folded rests on Classical.choice, Quot.sound, propext
 found rests on Classical.choice, Quot.sound, propext"
+check "the compiled kernel keeps each int past the small ones once, at a place that stands for it" \
+"$(lean_modules kept hashing handles)" \
+"small_int_is rests on Classical.choice, Quot.sound, propext
+small_size_is rests on Classical.choice, Quot.sound, propext
+hash_is rests on Classical.choice, Quot.sound, propext
+int_of_is rests on Classical.choice, Quot.sound, propext"
 
 [ -f "$wasmpi/WasmPi/Execution/Modules.olean" ] || { skipped "the theorems about the emitted wasm" "no built WasmPi at $wasmpi"; exit "$failures"; }
 # a program's own module read beside its forms: <program> <Lean file>..., the files put between the two; what Lean says of it
