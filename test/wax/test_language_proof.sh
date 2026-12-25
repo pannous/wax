@@ -83,8 +83,8 @@ module_read() {
 	lean_modules "$name" >"$folder/$name.checked"
 	/usr/bin/grep "rests on\|error" "$folder/$name.checked"
 }
-# the functions of the module just read whose code is what their forms compile to; more of them may come, none may go
-compiled_functions() { /usr/bin/grep "^  .*(" "$folder/$1.checked" | /usr/bin/grep -v "^  not "; }
+# the functions of the module just read whose code is what their forms compile to, each named once; more of them may come, none may go
+compiled_functions() { /usr/bin/grep "^  .*(" "$folder/$1.checked" | /usr/bin/grep -v "^  not " | awk '!named[$0]++'; }
 check_compiled() { check "$1" "$(compiled_functions "$2" | /usr/bin/grep -Fx "$3")" "$3"; }
 # a program read whole: <what it shows> <program> <its theorems, each with its axioms> <functions compiled as their forms mean>
 check_read() { check "$1" "$(module_read "$2"; compiled_functions "$2" | /usr/bin/grep -Fx "$4")" "$3"$'\n'"$4"; }
