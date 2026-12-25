@@ -293,7 +293,7 @@ function terseContinuation(answer, inComment = false) {
 // the continuation without its end that already stands after the cursor: `math)` before `)` is `math`, but `f(x)` there
 // keeps the bracket it opened itself
 function withoutFollowing(text, after) {
-	const stands = [...text].keys().find(start => after.startsWith(text.slice(start)) && bracketDepth(text.slice(0, start)) <= 0);
+	const stands = Array.from({ length: text.length }, (_, start) => start).find(start => after.startsWith(text.slice(start)) && bracketDepth(text.slice(0, start)) <= 0);
 	return text.slice(0, stands);
 }
 
