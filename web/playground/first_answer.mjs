@@ -12,16 +12,25 @@ const rounds = Number(given("rounds") ?? 1);
 const showsFiles = process.argv.includes("--files");
 const seconds = milliseconds => (milliseconds / 1000).toFixed(2).padStart(6);
 
+// in the page: the first run was evaluated and nothing waits any more
+function answerShown() {
+	const state = window.playground?.state();
+	return state?.stages.some(({ stage }) => stage.startsWith("evaluating run")) && state.pending === undefined;
+}
+
 async function visit(context, name) {
 	const page = await context.newPage();
 	const files = [];
 	page.on("requestfinished", request => files.push({ name: request.url().split("/").pop().split("?")[0], timing: request.timing() }));
 	const entered = Date.now();
 	await page.goto(url, { waitUntil: "commit" });
-	await page.waitForFunction(() => document.querySelector("#value")?.textContent.trim(), undefined, { timeout: ANSWER_WAIT_MS, polling: 20 });
+	await page.waitForFunction(answerShown, undefined, { timeout: ANSWER_WAIT_MS, polling: 20 }).catch(async failure => {
+		console.log("never answered:", JSON.stringify(await page.evaluate(() => [window.playground?.state(), document.querySelector("#output")?.innerText])));
+		throw failure;
+	});
 	const answered = Date.now();
 	const { origin, stages, value, isolated } = await page.evaluate(() => ({ origin: performance.timeOrigin,
-		stages: playground.state().stages, value: document.querySelector("#value").textContent, isolated: crossOriginIsolated }));
+		stages: playground.state().stages, value: document.querySelector("#output").innerText.trim().slice(0, 60), isolated: crossOriginIsolated }));
 	console.log(`${browserName} ${name}: answer ${JSON.stringify(value)} after ${seconds(answered - entered)} s, isolated ${isolated}`);
 	console.log(`  ${seconds(origin - entered)} s  this page began`);
 	for (const { stage, at } of stages) console.log(`  ${seconds(origin + at - entered)} s  ${stage}`);
