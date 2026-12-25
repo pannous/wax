@@ -30,3 +30,4 @@ priced := parse("{\"price\": 6, \"rows\": [[1, 2], [3]], \"more\": [{\"price\": 
 check("an optional number read from a whole one", priced.price, 6.0)
 check("lists of lists in a class", priced.rows, [[1, 2], [3]])
 check("a class that holds a list of itself", priced.more[1].more[0].price, 7.0)
+check("a list in JSON is converted to a list of ints", parse("{\"xs\": [1, 2]}")["xs"] as list<int>, [1, 2])

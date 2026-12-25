@@ -171,3 +171,15 @@ check("a list of anys as a list of floats takes the ints they hold as floats, an
 heights = [2.5]
 heights += [held_any(1)]
 check("a list of floats takes the int an any holds as a float", heights, [2.5, 1.0])
+# a list an any holds is converted item by item, whatever items it was made of, and copied (wiki/subtype.md "Lists of a subtype")
+type above_zero = int where it > 0
+ints_held(x: any) as list<int> := x as list<int>
+ints_or_none(x: any) := try { ints_held(x) } catch { [-1] }
+above_zero_count(x: any) := try { #(x as list<above_zero>) } catch { -1 }
+mixed_ints: list<any> = [1, 2]
+kept_ints = [1, 2]
+grown_ints = ints_held(kept_ints)
+grown_ints.add(3)
+check("an any holding a list is converted to a list of ints", [ints_held([1, 2]), ints_held(mixed_ints), ints_or_none([1, "7"])], [[1, 2], [1, 2], [-1]])
+check("a list converted from an any grows apart from it", [kept_ints, grown_ints], [[1, 2], [1, 2, 3]])
+check("a list an any holds is converted to a subtype's by its condition", [above_zero_count([1, 2]), above_zero_count([1, 0])], [2, -1])
