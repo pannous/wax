@@ -66,6 +66,8 @@ interruption: int = UNINTERRUPTED
 /* macOS's confstr name of the user's temporary folder, which a run without TMPDIR (as under cron) uses, and the
    bytes its path may take */
 USER_TEMPORARY_FOLDER := 65537
+# the temporary folder of a system without that name, Linux
+SHARED_TEMPORARY_FOLDER := "/tmp/"
 PATH_BYTES := 1024
 /* the engine's settings its machine code depends on, which every cache's hash starts from (compiler.wax), so wax builds
    of other settings keep caches of their own and never refuse each other's */
@@ -502,13 +504,12 @@ law_trapped(context: int, item: int, trap_at: int) as bool := {
 }
 # Return a new path in the temporary folder from the template.
 temporary_path(template: text) as text := temporary_folder() + template
-# Return TMPDIR, or the user's temporary folder if TMPDIR is empty.
+# Return TMPDIR, or the user's temporary folder if TMPDIR is empty, or the shared one where the system names none.
 temporary_folder() as text := {
 	given = getenv("TMPDIR")
 	if given != "" { return given }
 	folder = host_block(PATH_BYTES)
-	confstr(USER_TEMPORARY_FOLDER, folder, PATH_BYTES)
-	c_text_from(folder)
+	if confstr(USER_TEMPORARY_FOLDER, folder, PATH_BYTES) == 0 then SHARED_TEMPORARY_FOLDER else c_text_from(folder)
 }
 /* a program's path as the compiler reads it, its links followed; as written where nothing is there, for the compiler
    to say so */
