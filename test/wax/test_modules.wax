@@ -58,6 +58,12 @@ check("a variable named like a used module is the variable: a.twice() is twice(a
 # a type's name means the record its code sees: a used module's class beside the program's own of that name
 write(staged("boxes.wax"), "class Box { n: int }\nboxed(n: int) as text := text(Box(n).n)\n")
 check("a used module's code keeps its own class where the program declares another of that name", ran("module_class", "use \"boxes.wax\"\nclass Box { name: text }\nprint(boxed(3))\nprint(Box(\"x\").name)"), "3\nx")
+# two used modules may each declare a class of one name: each uses its own, and only code writing the shared name is refused
+write(staged("one_term.wax"), "class Term { size: int }\ntext(t: Term) as text := \"one\"\nfirst_term(n: int) := Term(n)\n")
+write(staged("two_term.wax"), "class Term { count: int }\ntext(t: Term) as text := \"two\"\nsecond_term(n: int) := Term(n)\n")
+check("two used modules each keep their own class of one name", ran("module_classes", "use \"one_term.wax\"\nuse \"two_term.wax\"\nprint(first_term(3).size + second_term(4).count)\nprint(text(first_term(1)) + text(second_term(2)))"), "7\nonetwo")
+check("a class name two used modules share is refused where the program writes it, naming both", ran("module_classes_named", "use \"one_term.wax\"\nuse \"two_term.wax\"\nprint(Term(3))").contains("one_term and two_term both define Term"), yes)
+check("the program's own class of that name hides both", ran("module_classes_hidden", "use \"one_term.wax\"\nuse \"two_term.wax\"\nclass Term { x: text }\nprint(Term(\"mine\").x)\nprint(first_term(3).size)"), "mine\n3")
 # a case name two enums share: the case taking as many values as the call gives, though another hides it by scope
 write(staged("tokens.wax"), "enum Token { Atom, Key }\n")
 check("a call of a case name picks the case taking its values: Key(a, op, b) is Node's beside a used module's fieldless Key", ran("case_by_count", "use \"tokens.wax\"\nshown(n: Node) as text := match n { Key(left, op, right) => \"key\"; _ => \"other\" }\ntoken = Key\nprint(shown(Key(symbol(\"a\"), Op.Colon, Number(1))))\nprint(if token == Token.Key then \"token\" else \"other\")"), "key\ntoken")
