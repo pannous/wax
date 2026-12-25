@@ -121,7 +121,8 @@ int "forty"            // error: "forty" writes no int
 ```
 
 **Made from a map, an instance is built field by field**, each field made into its type. This is where data from  
-outside (JSON, a form, a command line) is converted, in one visible place:  
+outside (JSON, a form, a command line) is converted, in one visible place; a key that is no field is an error,  
+`unknown field extra`:  
 
 ```wax
 class person { name: text; age: int }

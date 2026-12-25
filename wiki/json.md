@@ -20,7 +20,8 @@ class User { id: number; name: text }
 ```
 
 A missing field, an unknown field and a value of the wrong type are errors naming the field  
-(`name is required`, `unknown field extra`, `id must be number, received text`); values are never converted.  
+(`name is required`, `unknown field extra`, `id must be number, received text "x"`);  
+a value is made into the field's type, `"40"` for an int is 40.  
 A field with a default takes it when missing, an optional field (`b: text?`) is ø. Nested classes and lists are  
-checked too, and the error names the path: `address.city must be text, received number`, `scores[2] must be number,  
-received text`. A class with a constructor (`init`) is refused for now.  
+checked too, and the error names the path: `address.zip must be int, received text "x"`, `scores[2] must be int,  
+received text "x"`. A class with a constructor (`init`) is refused for now.  
