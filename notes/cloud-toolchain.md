@@ -13,8 +13,9 @@ the pre-release `cloud-toolchain` on pannous/wax, which `.github/workflows/cloud
 - `/opt/wax-toolchain/llvm/bin/llvm-dwarfdump`: from LLVM's release at `LLVM`, as test_debug reads a debug module's  
   line table with it and LLVM before 19 reads no module with wasm GC types (Ubuntu 24.04's apt gives 18)  
 - `/opt/wax-toolchain/binaryen/`: wasm-merge and wasm-opt from binaryen's release at `BINARYEN`, for `wax build --wasm`  
-- `/opt/wax-toolchain/lean/`: lean from its release at `LEAN`, only the command, its shared libraries and the Init  
-  library a bare `lean file.lean` reads, as test_lean_export checks what `wax verify --lean` writes  
+- `/opt/wax-toolchain/lean/`: lean from its release at `LEAN`, only the command, its shared libraries and the compiled  
+  Init, Std and Lean libraries, as test_lean_export checks what `wax verify --lean` writes and test_language_proof the  
+  proofs in `wax/proofs/language`  
 - `/opt/wax-toolchain/python/`: Pillow's wheel at `PILLOW` for Ubuntu 24.04's python3, which test_png writes and reads  
   pictures with; a path file `wax-toolchain.pth` in python3's site folder names it  
 - `/opt/wax-toolchain/bin/`: rsync, time and ssh-keygen from Ubuntu 24.04, with every library they link beyond the C  
