@@ -99,6 +99,8 @@ def machine : Row → instr
 def compares : Row → Bool | below | not_above | above | not_below => true | _ => false
 /-- A row whose result is a small int wherever its operands are. -/
 def keeps : Row → Bool | remainder | both | either | differing => true | _ => false
+/-- A row bit by bit. -/
+def bitwise (row : Row) : Bool := Language.Forms.bitwise.contains row.name
 def test (row : Row) (l r o : localidx) : List instr :=
   if row.compares ∨ row.keeps then operands_test l r
   else if row = product then factors_test l r
@@ -436,7 +438,7 @@ theorem row_traps {m : moduleinst} {locals : Locals} {stack : List val} (row : R
   exact machine_traps machine is zero (straight_ends start h)
 
 /-- A row runs to its operation on what its operands stand for; only its scratch locals change. -/
-theorem row_runs {m : moduleinst} {locals : Locals} {stack : List val} (row : Row) (slow_right : Language.Forms.inside row.name [.int a, .int b] = true ∨ ∃ ints, heap.Slow ints m row slow ∧ row.kept ints a b) (asked : row.asked a b) (ready : heap.ready s) (one : heap.holds s u a) (two : heap.holds s v b)
+theorem row_runs {m : moduleinst} {locals : Locals} {stack : List val} (row : Row) (slow_right : Language.Forms.inside row.name [.int a, .int b] = true ∨ ∃ ints, heap.Slow ints m row slow ∧ row.kept ints a b) (short : d ≤ 2 ^ 62) (asked : row.asked a b) (ready : heap.ready s) (one : heap.holds s u a) (two : heap.holds s v b)
     (size : l.toNat < locals.size ∧ r.toNat < locals.size ∧ o.toNat < locals.size) (apart : l ≠ r ∧ l ≠ o ∧ r ≠ o)
     (h : Within d (s, ⟨locals, m⟩) (pushed (int64 v :: int64 u :: stack)) (row_code row l r o slow ++ rest) after outcome) :
     ∃ s' value fast, heap.Quiet s s' ∧ row.right heap a b s' value ∧
@@ -451,8 +453,8 @@ theorem row_runs {m : moduleinst} {locals : Locals} {stack : List val} (row : Ro
   have at_o := at_same (value := fast) sizes.2
   have slow_right : test ≠ 0 → heap.Computes m slow (fun x y => x = a ∧ y = b) (row.right heap) := fun past => by
     obtain ⟨ints, ⟨address, there, does⟩, kept⟩ := slow_right.resolve_left fun is => past (passes is)
-    exact ⟨address, there, fun is => by obtain ⟨rfl, rfl⟩ := is; exact does ⟨asked, kept⟩⟩
-  obtain ⟨s', value, later, right, h⟩ := guarded slow_right ⟨rfl, rfl⟩ ready (by rw [straight_get at_l, straight_get at_r]; rfl) (by rw [straight_get at_o]; rfl) one two good h
+    exact ⟨address, there, fun short is => by obtain ⟨rfl, rfl⟩ := is; exact does short ⟨asked, kept⟩⟩
+  obtain ⟨s', value, later, right, h⟩ := guarded slow_right short ⟨rfl, rfl⟩ ready (by rw [straight_get at_l, straight_get at_r]; rfl) (by rw [straight_get at_o]; rfl) one two good h
   exact ⟨s', value, fast, later, right, h⟩
 
 /-! ### A word's own operations, which ask for no room -/

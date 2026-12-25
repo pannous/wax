@@ -41,7 +41,7 @@ theorem in_place {function : String} {operationName one two : String} {result : 
 
 theorem less (same : Same program) (given : Give program state [first, second] after [.int a, .int b]) :
     Ends program state (.call belowKey [first, second]) after (.value (.truth (a < b))) :=
-  in_place same (by rfl) (by rfl) (fun _ => by rcases same.room with is | ⟨kept, is⟩ <;> simp [is, Program.operate, Program.outgrown, State.outgrown, State.operate, operation, keeps]) given
+  in_place same (by rfl) (by rfl) (fun _ => by rcases same.room with is | ⟨kept, is⟩ <;> simp [is, Program.operate, Program.outgrown, State.outgrown, State.operate, operation, keeps, bitwise]) given
 theorem minus (same : Same program) (room : Fitting program (a - b)) (given : Give program state [first, second] after [.int a, .int b]) :
     Ends program state (.call minusKey [first, second]) after (.value (.int (a - b))) :=
   in_place same (by rfl) (by rfl) (fun _ => by
@@ -49,7 +49,7 @@ theorem minus (same : Same program) (room : Fitting program (a - b)) (given : Gi
     · simp [is, Program.operate, Program.outgrown, State.operate, operation]
     · have ⟨low, there⟩ := room kept is
       have low := Nat.not_le.mpr low
-      rcases there with there | there <;> simp [is, Program.operate, Program.outgrown, State.outgrown, State.operate, operation, keeps, low, there]) given
+      rcases there with there | there <;> simp [is, Program.operate, Program.outgrown, State.outgrown, State.operate, operation, keeps, bitwise, low, there]) given
 theorem times (same : Same program) (room : Fitting program (a * b)) (given : Give program state [first, second] after [.int a, .int b]) :
     Ends program state (.call timesKey [first, second]) after (.value (.int (a * b))) :=
   in_place same (by rfl) (by rfl) (fun _ => by
@@ -57,7 +57,7 @@ theorem times (same : Same program) (room : Fitting program (a * b)) (given : Gi
     · simp [is, Program.operate, Program.outgrown, State.operate, operation]
     · have ⟨low, there⟩ := room kept is
       have low := Nat.not_le.mpr low
-      rcases there with there | there <;> simp [is, Program.operate, Program.outgrown, State.outgrown, State.operate, operation, keeps, low, there]) given
+      rcases there with there | there <;> simp [is, Program.operate, Program.outgrown, State.outgrown, State.operate, operation, keeps, bitwise, low, there]) given
 
 /-! ### The kernel's factorial, by its own body -/
 

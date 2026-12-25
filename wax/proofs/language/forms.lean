@@ -307,14 +307,16 @@ def inside : String → List Value → Bool
   | "int.rem", [.int a, .int b] | "int.lt", [.int a, .int b] | "int.le", [.int a, .int b] | "int.gt", [.int a, .int b] | "int.ge", [.int a, .int b]
   | "int.and", [.int a, .int b] | "int.or", [.int a, .int b] | "int.xor", [.int a, .int b] => inWord a ∧ inWord b
   | _, _ => true
-/-- Whether a machine that keeps these ints past a word has a place for what an operation gives. -/
-def keeps (kept : List Int) : Outcome → Bool
+/-- The operations bit by bit: of them nothing is said past the machine's own instruction. -/
+def bitwise : List String := ["int.and", "int.or", "int.xor", "int.shl", "int.shr"]
+/-- Whether a machine that keeps these ints past a word does an operation by its own code and has a place for what it gives. -/
+def keeps (kept : List Int) (name : String) (outcome : Outcome) : Bool := !bitwise.contains name && match outcome with
   | .value (.int n) => inWord n || kept.contains n
   | _ => true
 /-- Whether nothing is said of this operation in the room the program has. -/
 def Program.outgrown (program : Program) (state : State) (name : String) (values : List Value) : Bool := match program.room with
   | .endless => false
-  | .machine kept => state.outgrown name values || !(inside name values || keeps kept (state.operate name values).2)
+  | .machine kept => state.outgrown name values || !(inside name values || keeps kept name (state.operate name values).2)
   | .words => state.outgrown name values || !inside name values
 def Program.operate (program : Program) (state : State) (name : String) (values : List Value) : State × Outcome :=
   if program.outgrown state name values then (state, .stuck unsaid) else state.operate name values
@@ -1065,7 +1067,7 @@ theorem counted_asks {key : String} {n limit : Int} (at_ : state.read key = some
   have fits : program.outgrown state "int.lt" [.int n, .int limit] = false := by
     unfold Program.outgrown; split
     · rfl
-    · next is => simp [inside, keeps, State.outgrown, row]
+    · next is => simp [inside, keeps, bitwise, State.outgrown, row]
     · next is => obtain ⟨one, two⟩ := inside_ is; simp [inside, one, two, State.outgrown, row]
   ⟨by simp, 2, by simp [run, runAll, at_, to, Program.operate, fits, row]⟩
 theorem counted_up {key : String} {n : Int} (at_ : state.read key = some (.int n)) (one : inWord n = true) (two : inWord (n + 1) = true) :

@@ -34,6 +34,11 @@ makes texts and reads their bytes, `bits.lean` the shifts and bit operations, an
 (`sound.lean`), `checks.lean` is the validator and `decoded.lean` applies it to a module's bytes; all in  
 `wax/proofs/language/wasm/`.  
 
+One store holds two halves: the program's objects and the runtime's, which keeps the ints past a word. Each half has  
+its own globals and constants, and what one does the other does not see. `layout.lean` is a store with two such halves,  
+`runtime.lean` gives the runtime's proven code as the program's slow words, and `loaded.lean` joins both to a real  
+module's places. What the module's start leaves in the store is the assumption `Half`.  
+
 ## How a theorem is tied to the source  
 
 - **Pure functions**: `wax verify --lean` writes them as Lean definitions, and the theorem is about those. The proof  
@@ -47,8 +52,8 @@ makes texts and reads their bytes, `bits.lean` the shifts and bit operations, an
   `forms_meet.lean` computes what a body does down to its calls, and `kernel/ranges.lean` has the rule for loops.  
 - **Both ways at once**: a pure function has a Lean definition and forms. A bridge, `Runs f args v → v = f args`, joins  
   them, so what is proven of the definition holds for the run; it is what `EndingRuns` of `levels.lean` assumes.  
-- An int is unbounded: a small one an i64, any other a big int through the library's words, whose contract is a named  
-  assumption until they are proven. The contract covers results a word has and a finite list of larger ints that the  
+- An int is unbounded: a small one an i64, any other a big int through the library's words, which are wax of the same  
+  module and proven to keep their contract (`runtime.lean`). The contract covers results a word has and a finite list of larger ints that the  
   machine is said to keep, each of less than 2^30 bits, for no memory holds every int:  
   `Program.within` is the program on such a machine, where any other int or a longer list leaves the run unsaid. Without that  
   bound no module satisfies the contract, and a theorem resting on it would say nothing.  

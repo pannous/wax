@@ -139,6 +139,19 @@ partial def accepted (program : Program) (places : Places) (entries : List Entry
   let closures := places.closures.filter fun (key, made) => made.right program places entries key
   if kept.length = entries.length ∧ closures.length = places.closures.length then (places, entries) else accepted program { places with closures } kept
 
+/-- What is found in some code and in the code inside it. -/
+partial def everywhere (found : instr → Option α) (code : List instr) : List α := code.flatMap fun i => (found i).toList ++ match i with
+  | .IF _ one other => everywhere found one ++ everywhere found other
+  | .BLOCK _ inside | .LOOP _ inside => everywhere found inside
+  | _ => []
+/-- The functions that run where these are called, by name. -/
+partial def reached (body : funcidx → Option func) (there : List funcidx) : List funcidx → List funcidx
+  | [] => there
+  | x :: rest => if there.contains x then reached body there rest else
+    reached body (x :: there) (((body x).map fun f => everywhere (fun | .CALL x | .RETURN_CALL x => some x | _ => none) f.body).getD [] ++ rest)
+/-- The entries at these places. -/
+def standing (places : List funcidx) (entries : List Entry) : List Entry := entries.filter fun (_, signature, _) => places.contains signature.place
+
 /-- The first of this in some code or in the code inside it. -/
 partial def seek (found : List instr → Option α) : List instr → Option α
   | [] => none
@@ -456,7 +469,23 @@ elab "compiled_functions " name:ident file:str : command => do
     let row := mkConst ``Row
     let cases := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder, .both, .either, .differing, .shift_left, .shift_right].map fun r => toExpr (slow r)
     let slow := Expr.lam `row row (mkAppN (mkConst ``Row.rec [1]) (#[.lam `row row (mkConst ``funcidx) .default] ++ cases.toArray ++ #[.bvar 0])) .default
-    defined (name.getId ++ `places) (mkConst ``Places) (mkAppN (mkConst ``Places.mk) #[slow, toExpr places.texts, toExpr places.built, toExpr places.spelling, toExpr places.literals, toExpr places.raise, toExpr places.equal, toExpr places.cases, toExpr places.classes, toExpr places.lists, toExpr places.refusal, toExpr places.bounds, toExpr places.kept, toExpr places.shared, toExpr places.closures, toExpr places.closing, toExpr places.base, toExpr places.table, toExpr places.kinds, toExpr places.boxes, toExpr places.root])
+    let write (part : Name) (places : Places) := defined (part ++ `places) (mkConst ``Places) (mkAppN (mkConst ``Places.mk) #[slow, toExpr places.texts, toExpr places.built, toExpr places.spelling, toExpr places.literals, toExpr places.raise, toExpr places.equal, toExpr places.cases, toExpr places.classes, toExpr places.lists, toExpr places.refusal, toExpr places.bounds, toExpr places.kept, toExpr places.shared, toExpr places.closures, toExpr places.closing, toExpr places.base, toExpr places.table, toExpr places.kinds, toExpr places.boxes, toExpr places.root])
+    write name.getId places
+    /- the two halves of a module that keeps big ints: the runtime, which is what its slow words call, with the variables and constants that code reads, and the program -/
+    let slows := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder].map places.slow
+    if slows.all fun x => entries.any fun (_, signature, _) => signature.place = x then
+      let runs := reached (fun x => m.funcs[x.toNat - taken]?) [] slows
+      let reads := (runs.filterMap fun x => m.funcs[x.toNat - taken]?).flatMap fun f => everywhere (fun | .GLOBAL_GET x => some x | _ => none) f.body
+      let half (part : Name) (runtime : Bool) := do
+        let (places, entries) := accepted program { places with
+          kept := places.kept.filter fun one => reads.contains one.held == runtime
+          shared := places.shared.filter fun (_, one) => reads.contains one.held == runtime
+          equal := places.equal.filter fun x => !runtime || runs.contains x } entries
+        write (name.getId ++ part) places
+        let there := entries.map fun (_, signature, _) => signature.place
+        defined (name.getId ++ part ++ `entries) (toTypeExpr (List Entry)) (mkApp2 (mkConst ``standing) (toExpr there) (mkConst (name.getId ++ `entries)))
+      half `runtime true
+      half `program false
     let raising := places.raise.bind fun place => m.funcs[place.toNat - taken]?
     defined (name.getId ++ `raising) (toTypeExpr (Option func)) (toExpr raising)
 end Language.Wasm

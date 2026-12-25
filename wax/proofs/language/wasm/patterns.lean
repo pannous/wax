@@ -83,36 +83,46 @@ def Heap.Typed (heap : Heap functions) (m : moduleinst) : Prop :=
 def Heap.Closed (heap : Heap functions) (m : moduleinst) (place : typeidx) (size : Nat) : Prop :=
   ∃ type fields, heap.types place = some type ∧ m.TYPES[place.toNat]? = some type ∧ Deftype_ok {} type ∧ expanddt type = some (.STRUCT fields) ∧ fields.length = size ∧ ∀ field ∈ fields, ∃ held, field.zt = .valtype held
 
-/-- What stands at these places does what is asked of it. -/
-structure Heap.Serves (heap : Heap functions) (m : moduleinst) (places : Places) (room : Language.Forms.Room) : Prop where
-  slow : ∀ ints, room = .machine ints → ∀ row, heap.Slow ints m row (places.slow row)
+/-- What the module's start puts at its places is there from then on: its texts, its cases of written parts, the bytes of its texts, and
+    where its functions are kept. -/
+structure Heap.Finds (heap : Heap functions) (m : moduleinst) (places : Places) : Prop where
   texts : ∀ t x, places.texts.lookup t = some x → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧ heap.text s kept.VALUE t
   built : ∀ word parts x, places.built.lookup (word, parts) = some x → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧
     ∀ made, heap.cases.lookup word = some made → Stands heap s (.enum made.enum) (.case word (parts.map Literal.value)) [kept.VALUE]
+  literals : ∀ t x, places.literals.lookup t = some x → ∀ s : Memory, heap.ready s → ∃ segment, m.DATAS[x.toNat]? = some segment ∧ s.DATAS[segment]? = some ⟨t.toUTF8⟩
+  base : ∀ x, places.base = some x → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧ kept.VALUE = number (.I32 heap.base)
+  tabled : ∀ (place : Nat) (x : funcidx), places.table[place]? = some x → ∀ s : Memory, heap.ready s → ∃ at_table table address, m.TABLES[0]? = some at_table ∧ s.TABLES[at_table]? = some table ∧
+    m.FUNCS[x.toNat]? = some address ∧ table.REFS[(heap.base + UInt32.ofNat place).toNat]? = some (.REF_FUNC_ADDR address)
+
+/-- The heap is of these places: its constants and variables are the globals there, its types the ones there. -/
+structure Heap.Named (heap : Heap functions) (m : moduleinst) (places : Places) : Prop where
   kept : ∀ keep ∈ places.kept, ∃ c ∈ heap.constants, c.value = keep.value ∧ m.GLOBALS[keep.held.toNat]? = some c.held ∧ m.GLOBALS[keep.filled.toNat]? = some c.filled
   shared : ∀ key sharing, places.shared.lookup key = some sharing → ∃ shared, heap.shared.lookup key = some shared ∧ shared.type = sharing.type ∧ m.GLOBALS[sharing.held.toNat]? = some shared.held ∧
     ∀ x, sharing.filled = some x → ∃ address, shared.filled = some address ∧ m.GLOBALS[x.toNat]? = some address
   spelling : places.spelling = heap.spelling
-  spelled : ∀ made, heap.spelling = some made → ∃ items place, heap.types made.items = some items ∧ heap.types made.place = some place ∧ Bytes m made.items items ∧ Spelled m made.place place
-  literals : ∀ t x, places.literals.lookup t = some x → ∀ s : Memory, heap.ready s → ∃ segment, m.DATAS[x.toNat]? = some segment ∧ s.DATAS[segment]? = some ⟨t.toUTF8⟩
   unfilled : ∀ key sharing shared, places.shared.lookup key = some sharing → heap.shared.lookup key = some shared → sharing.filled = none → shared.filled = none
-  raise : ∀ place, places.raise = some place → heap.Raises m place
-  equal : ∀ place, places.equal = some place → heap.Equates m place
   cases : places.cases = heap.cases
   classes : places.classes = heap.classes
-  typed : heap.Typed m
   lists : places.lists = heap.lists
-  listed : heap.Listed m
   closures : places.closures = heap.closures
   closing : places.closing = heap.closing
+  boxes : places.boxes = heap.boxes
+
+/-- The types there are what values of the program stand in. -/
+structure Heap.Shaped (heap : Heap functions) (m : moduleinst) (places : Places) : Prop where
+  spelled : ∀ made, heap.spelling = some made → ∃ items place, heap.types made.items = some items ∧ heap.types made.place = some place ∧ Bytes m made.items items ∧ Spelled m made.place place
+  typed : heap.Typed m
+  listed : heap.Listed m
   closed : ∀ place, heap.closing = some place → heap.Closed m place 2
   keeps : ∀ key made place, heap.closures.lookup key = some made → made.kept = some place → heap.Closed m place made.captured.length
-  base : ∀ x, places.base = some x → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧ kept.VALUE = number (.I32 heap.base)
-  tabled : ∀ (place : Nat) (x : funcidx), places.table[place]? = some x → ∀ s : Memory, heap.ready s → ∃ at_table table address, m.TABLES[0]? = some at_table ∧ s.TABLES[at_table]? = some table ∧
-    m.FUNCS[x.toNat]? = some address ∧ table.REFS[(heap.base + UInt32.ofNat place).toNat]? = some (.REF_FUNC_ADDR address)
   kinds : ∀ name kind, places.kinds.lookup name = some kind → ∃ type, m.TYPES[kind.place.toNat]? = some type ∧ Deftype_ok {} type
-  boxes : places.boxes = heap.boxes
   boxed : ∀ (item : Ty) place, heap.boxes.lookup item = some place → heap.Closed m place 1
+
+/-- What stands at these places does what is asked of it. -/
+structure Heap.Serves (heap : Heap functions) (m : moduleinst) (places : Places) (room : Language.Forms.Room) : Prop extends heap.Finds m places, heap.Named m places, heap.Shaped m places where
+  slow : ∀ ints, room = .machine ints → ∀ row : Row, row.bitwise = false → heap.Slow ints m row (places.slow row)
+  raise : ∀ place, places.raise = some place → heap.Raises m place
+  equal : ∀ place, places.equal = some place → heap.Equates m place
   refuses : ∀ code, places.refusal = some code → heap.Refuses m code noSuchItem
 
 /-- A global gives what it holds, and holds what it is given. -/

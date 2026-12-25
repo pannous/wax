@@ -87,7 +87,7 @@ theorem operates_on {room : Room} {state : State} {name : String} {values : List
     (on room).operate state name values = if (on room).outgrown state name values then (state, .stuck unsaid) else state.operate name values := rfl
 theorem outgrown_on {room : Room} {state : State} {name : String} {values : List Value} : (on room).outgrown state name values = match room with
     | .endless => false
-    | .machine kept => state.outgrown name values || !(inside name values || keeps kept (state.operate name values).2)
+    | .machine kept => state.outgrown name values || !(inside name values || keeps kept name (state.operate name values).2)
     | .words => state.outgrown name values || !inside name values := rfl
 theorem same_texts_on (room : Room) (a b : String) : Gives (on room) (key% "== (text, text) -> bool") [.text a, .text b] (.truth (a = b)) := by
   intro state

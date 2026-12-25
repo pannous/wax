@@ -48,7 +48,14 @@ structure Memory extends store where
   placed : List (structaddr × Ty)
   /-- the arrays its lists keep their items in -/
   arrays : List arrayaddr
+  /-- the same of the program's other half in this store: the runtime that keeps the big ints for the program that is run, or that program for the runtime -/
+  others : List (structaddr × Ty)
+  otherArrays : List arrayaddr
+  /-- the ints past a word that the runtime keeps, by their places -/
+  ints : List Int
 instance : Coe Memory store := ⟨Memory.tostore⟩
+/-- The same store, seen by the program's other half. -/
+def Memory.turned (s : Memory) : Memory := { s with placed := s.others, arrays := s.otherArrays, others := s.placed, otherArrays := s.arrays }
 
 /-- How a module holds the lists of one type: a struct of the count, the items' array, where the items start in it and how
     far other lists share it; and the array's type. -/
@@ -251,10 +258,10 @@ def truth (yes : Bool) : Right := fun _ v => v = number (.I32 (boolToU32 yes))
 theorem Heap.small_whole {heap : Heap functions} (ready : heap.ready s) (small : Small word.toBitVec.toInt) (is : word.toBitVec.toInt = n) : heap.whole n s (int64 word) :=
   ⟨word, rfl, (heap.small ready small).mpr is⟩
 
-/-- The function at this place answers a call with two ints it is asked by this operation on what they stand for: a finished run with the
-    call in it goes on with a right value in the call's place. -/
+/-- The function at this place answers a call with two ints it is asked by this operation on what they stand for: a finished run of less than
+    2^62 steps with the call in it goes on with a right value in the call's place. -/
 def Heap.Computes (m : moduleinst) (x : funcidx) (asked : Int → Int → Prop) (right : Int → Int → Right) : Prop :=
-  ∃ address, m.FUNCS[x.toNat]? = some address ∧ ∀ {d} {s : Memory} {own under one two a b type rest after outcome}, asked a b → heap.ready s → heap.holds s one a → heap.holds s two b →
+  ∃ address, m.FUNCS[x.toNat]? = some address ∧ ∀ {d} {s : Memory} {own under one two a b type rest after outcome}, d ≤ 2 ^ 62 → asked a b → heap.ready s → heap.holds s one a → heap.holds s two b →
     Within d (s, own) (under ++ pushed [int64 two, int64 one] ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) after outcome →
       ∃ (s' : Memory) (v : val), heap.Quiet s s' ∧ right a b s' v ∧ Within d (s', own) (under ++ [val_to_instr v]) rest after outcome
 
@@ -292,7 +299,7 @@ theorem raises_text {heap : Heap functions} (at_address : m.FUNCS[x.toNat]? = so
 rests_on raises_text
 
 /-- An operation as emitted: its guard on the stack, the slow word called where it says so, else the machine's result. -/
-theorem guarded {heap : Heap functions} {s : Memory} {m : moduleinst} {stack : List val} {locals : Locals} (slow : test ≠ 0 → heap.Computes m x asked right) (is_asked : asked a b) (ready : heap.ready s)
+theorem guarded {heap : Heap functions} {s : Memory} {m : moduleinst} {stack : List val} {locals : Locals} (slow : test ≠ 0 → heap.Computes m x asked right) (short : d ≤ 2 ^ 62) (is_asked : asked a b) (ready : heap.ready s)
     (operands : straight locals [] push = some (locals, [int64 two, int64 one])) (result : straight locals [] fast_code = some (locals, [fast]))
     (one_holds : heap.holds s one a) (two_holds : heap.holds s two b) (exact_there : test = 0 → right a b s fast)
     (h : Within d (s, ⟨locals, m⟩) (pushed (number (.I32 test) :: stack)) (.IF (._RESULT (some type)) (push ++ [.CALL x]) fast_code :: rest) after outcome) :
@@ -307,7 +314,7 @@ theorem guarded {heap : Heap functions} {s : Memory} {m : moduleinst} {stack : L
   · next past =>
     obtain ⟨address, known, answers⟩ := slow past
     obtain ⟨_, called⟩ := call_reference known (straight_ends (rest := [.CALL x]) (stack := []) operands body)
-    obtain ⟨s', v, later, good, ends⟩ := answers (under := []) is_asked ready one_holds two_holds called
+    obtain ⟨s', v, later, good, ends⟩ := answers (under := []) short is_asked ready one_holds two_holds called
     obtain ⟨rfl, rfl⟩ := ends_done ends
     cases leaves
     exact ⟨_, v, later, good, by rw [pushed_cons]; exact ends_one h⟩

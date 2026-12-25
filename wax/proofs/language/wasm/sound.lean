@@ -180,8 +180,9 @@ theorem Carries.slow (carries : Carries program functions m heap signatures) (kn
   · next is => exact absurd is carries.machine
   · next ints is =>
     simp only [Bool.or_eq_false_iff, Bool.not_eq_eq_eq_not, Bool.not_false, Bool.or_eq_true, means] at fits
-    refine fits.2.imp id fun kept => ⟨ints, carries.serves.slow ints is row, fun n gives => ?_⟩
-    simpa [gives, Language.Forms.keeps] using kept
+    refine fits.2.imp id fun kept => ?_
+    simp only [Language.Forms.keeps, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at kept
+    exact ⟨ints, carries.serves.slow ints is row kept.1, fun n gives => by simpa [gives] using kept.2⟩
   · simp only [Bool.or_eq_false_iff, Bool.not_eq_eq_eq_not, Bool.not_false] at fits
     exact .inl fits.2
 theorem outgrown_is (known : rowOf operation = some row) (state : State) : state.outgrown operation [.int a, .int b] = match (state.operate operation [.int a, .int b]).2 with | .value (.int n) => decide (Language.Forms.leastUnsaidBits ≤ n.natAbs.log2) | _ => false := by
@@ -1142,7 +1143,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     have some_divisor := fun divides zero => stops ⟨divides, zero⟩
     rcases operate_cases carries.machine _ _ _ with much | ⟨fits, same⟩
     · exact .unsaid give1 much
-    obtain ⟨s2, value, fast, later2, right, h⟩ := row_runs _ (carries.slow known some_divisor fits) (row_asked known some_divisor (said_on_machine carries.machine fits)) later1.1 one two places apart h
+    obtain ⟨s2, value, fast, later2, right, h⟩ := row_runs _ (carries.slow known some_divisor fits) (by omega) (row_asked known some_divisor (said_on_machine carries.machine fits)) later1.1 one two places apart h
     exact .inl ⟨_, s2, _, _, [value], .cons (.prim give1 (same.trans (row_operates known some_divisor _)) (by simp)) .nil, (row_means right).all, later1.trans later2.later,
       (good1.scratches l_unused r_unused o_unused).quiet later2, h⟩
   | bare _ known none_fails ih =>

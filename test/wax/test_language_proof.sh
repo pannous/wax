@@ -128,7 +128,11 @@ check "a finished call of code that stands for forms ends as the forms mean: a v
 compiled_whole rests on Classical.choice, Quot.sound, propext"
 check "code that the checker accepts stands for its forms" "$(lean_modules checks)" \
 "compiles_carries rests on Classical.choice, Quot.sound, propext"
-lean_modules decoded
+lean_modules decoded layout >>"$folder/modules.said"
+check "the runtime's own code does the int operations past a word for the program that shares its store" "$(lean_modules runtime loaded)" \
+"slow_is rests on Classical.choice, Quot.sound, propext
+named rests on Quot.sound, propext
+program_serves rests on Classical.choice, Quot.sound, propext"
 forms_module factorial || exit 1
 check "a finished call of factorial's emitted wasm gives the kernel's own factorial, for every int" \
 "$(module_read factorial "$folder/factorial.export.lean" "$language/integers.lean" "$language/factorial.lean")" \
@@ -163,6 +167,10 @@ check_read "loops, counted loops, break, continue, early returns, raises and % a
   greatest_divisor(int, int) → int"
 check "a finished call of the kernel's emitted level_same answers whether two levels are one, for all levels" "$(module_read terms)" \
 "terms_compile rests on propext
+runtime_compiles rests on propext
+terms_answered rests on propext
+terms_serve rests on Classical.choice, Quot.sound, propext
+terms_refusing rests on propext
 level_same_in_wasm rests on Classical.choice, Quot.sound, propext
 placed_all_in_wasm rests on Classical.choice, Quot.sound, propext
 bound_from_in_wasm rests on Classical.choice, Quot.sound, propext
