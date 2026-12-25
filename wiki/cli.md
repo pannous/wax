@@ -160,3 +160,6 @@ certificate file that is missing, or not signed by that key, is named in one lin
 Every verdict is the same with certificates as without them. `wax check` and `wax trust` are other words for `wax  
 verify`.  
 
+`wax verify` tries the program's top level and each law for at most 10 seconds; `wax --seconds 60 verify file.wax`  
+gives them more.  
+

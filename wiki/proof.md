@@ -115,7 +115,7 @@ line of what the verdicts rest on, `rests on: choice, …`:
   stays Proved and names the axioms it rests on: `uses_choice: Proved, rests on choice`.  
 - `Tested`: a law every tested value holds; nobody has proved it yet.  
 - `FAILED, counterexample n = 1`: a tested value breaks a law.  
-- `Untested`: a law no value could be tried on, or whose trial ran out of stack.  
+- `Untested`: a law no value could be tried on, or whose trial ran out of stack or time.  
 - `Unproven`: it rests on an `unproven`; only an `unproven` makes a law Unproven.  
 - `Axiom`: taken as true.  
 
