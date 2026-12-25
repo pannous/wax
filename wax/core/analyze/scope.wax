@@ -159,7 +159,7 @@ found_scope(case: Node, record: Node, scope: Scope) as Scope := {
    letters its case finds */
 field_bound(field: Node, scope: Scope) as Node := match field {
 	Key(name, Colon, type) => refitted(Key(field_bound(name, scope), Colon, type_bound(type, scope, FOUND_DEPTH)), field)
-	Set(place, value) => refitted(Set(field_bound(place, scope), value), field)
+	Set(place, value) => refitted(Set(field_bound(place, scope), bound(value, scope, PROGRAM_DEPTH)), field)
 	Call(called, fields) => refitted(Call(called, fields.map(each => field_bound(each, scope))), field)
 	_ => field
 }

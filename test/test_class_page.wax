@@ -7,6 +7,8 @@ counted.inc()
 check("inside a method bare field names write the receiver", counted.c, 2)
 class Shared { pi = 3 }
 check("a plain value in a class body is a per-instance default", Shared().pi, 3)
+class Reckoned { sum = 1 + 2 }
+check("a default may be computed", Reckoned().sum, 3)
 class Shape { x: int }
 class Square extends Shape { side: int }
 check("a class extending another has its fields, then its own", Square(1, 4).side, 4)

@@ -1,0 +1,2 @@
+# what test/include_alone.wax includes, the file's only statement (test_use_page.wax)
+thrice(n: int) := n * 3

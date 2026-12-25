@@ -163,7 +163,7 @@ operated_notation(language: Language, file: text, notation: Node) as Node := {
 	code = operated_program(language, language.build.readers.fold(notation, (code, reader) => reader(code)))
 	match code {
 		List(lines, Bracket.None, Newline) => refitted(List(lines.flat_map(line => included(language, file, line)), Bracket.None, Newline), code)
-		_ => code
+		_ => if phrase_text(code, text(Include)) == ø then code else refitted(List(included(language, file, code), Bracket.None, Newline), code)
 	}
 }
 # This returns a line of a file, or the lines of the file it includes.
