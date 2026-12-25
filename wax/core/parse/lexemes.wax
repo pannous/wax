@@ -23,6 +23,8 @@ class Lexeme {
 	line: int
 	column: int
 	indented: bool = no
+	# braces whose lines each stand on their own, so a deeper line there opens a block
+	leveled: bool = no
 	op: Op = Colon
 	written: text = ""
 }

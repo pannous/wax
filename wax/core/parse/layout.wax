@@ -27,10 +27,11 @@ bracket_opened(r: Reader, c: text, width: int) := {
 }
 
 bracket_closed(r: Reader, c: text) := {
+	while r.opened.length > 0 and r.opened.last.indented and bracket_of(c) == Curly { dedent(r) }
 	if r.opened.length == 0 or r.opened.last.indented or r.opened.last.bracket != bracket_of(c) {
 		return failed(r, "this bracket closes no open bracket")
 	}
-	r.opened.pop()
+	if r.opened.pop().leveled { r.indents.pop() }
 	# a comment after a closer that starts its line belongs to the bracket closed, `} # done`
 	token(r, Close, Text(""), 1)
 	r.tokens.last.bracket = bracket_of(c)
@@ -128,10 +129,11 @@ new_line(r: Reader) := {
 	# A run of empty lines counts as one empty line.
 	if peek(r, 0) == "\n" and (r.comments is empty or r.comments.last != "") { pending(r, "") }
 	# Inside a bracket, a trailing operator continues the row like a comma: `f(a, (k) =>⏎\tk)` is one function.
-	if r.opened.length > 0 and not r.opened.last.indented { return if ends_in_operator(r) then ø else separated_line(r) }
+	if r.opened.length > 0 and not r.opened.last.indented and r.opened.last.bracket != Curly { return row_line(r) }
 	indentation(r)
 }
 
+row_line(r: Reader) := if ends_in_operator(r) then ø else separated_line(r)
 separated_line(r: Reader) := {
 	last = last_token(r)
 	if last != ø and last.kind != LexemeKind.Open and not ends_in_comma(last) { separated(r, Newline, 0) }
@@ -149,6 +151,8 @@ indentation(r: Reader) := {
 	next = peek(r, 1)
 	line_ends = c == "\n" or c == "\r"
 	if line_ends or c == "/" and next == "/" or c == "#" and HASH_COMMENT_FOLLOWERS.contains(next) { return ø }
+	braces = if r.opened.length > 0 and not r.opened.last.indented then r.opened.last else ø
+	if CLOSERS.contains(c) { return separated_line(r) }
 	written = slice_of(r, start, r.at)
 	if not indent_consistent(r, written) { return ø }
 	# The first line's indentation sets the text's margin, so pasted, indented text reads as if it had none.
@@ -156,6 +160,10 @@ indentation(r: Reader) := {
 	depth = written.length - r.margin
 	if depth < 0 { return failed(r, "this line is indented less than the first line") }
 	outer = indent_level(r)
+	if braces != ø {
+		if r.tokens.last.kind == LexemeKind.Open and not (braces!).leveled { (braces!).leveled = yes; r.indents.add(depth); return ø }
+		if not (braces!).leveled or depth <= outer or ends_in_comma(r.tokens.last) { return row_line(r) }
+	}
 	/* An operator ending its line continues its phrase onto a line indented deeper: `total = 1 +⏎\t2` (as warp's
 	   trailing-operator-indent). */
 	if depth > outer and ends_in_operator(r) {
@@ -171,11 +179,11 @@ indentation(r: Reader) := {
 		r.tokens.last.indented = yes
 		return ø
 	}
-	while depth < outer {
+	while depth < outer and r.opened.last.indented {
 		dedent(r)
 		outer = indent_level(r)
 	}
-	if depth != outer { return failed(r, "this line's indentation matches no line above it") }
+	if depth != outer and (r.opened.length == 0 or r.opened.last.indented) { return failed(r, "this line's indentation matches no line above it") }
 	separated_line(r)
 }
 

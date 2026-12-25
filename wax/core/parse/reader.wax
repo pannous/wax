@@ -55,7 +55,7 @@ read_tokens(r: Reader) := {
 		top = r.top_atom!
 		top.node = commented(top.node, [""] + r.comments, TRAILING)
 	}
-	while r.indents.length > 0 { dedent(r) }
+	while r.opened.length > 0 and r.opened.last.indented { dedent(r) }
 	if r.opened.length > 0 { failed_at(r, "this bracket is never closed", r.opened.last.line, r.opened.last.column) }
 }
 
