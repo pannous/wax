@@ -116,3 +116,7 @@ shown_all(xs: list<any>) := xs.map(x => "${x}").join(" ")
 with_word(xs: list<any>) := { xs.add("a"); xs }
 ints = [1, 2]
 check("a function that changes its list<any> changes the copy given it, and the list of ints stays", [shown_all(ints), shown_all(with_word(ints as list<any>)), shown_all(ints)], ["1 2", "1 2 a", "1 2"])
+ints.add(3)
+kept = ints as list<any>
+ints.add(4)
+check("a list copied by `as` stays as it was while the first one changes", [shown_all(kept), shown_all(ints)], ["1 2 3", "1 2 3 4"])

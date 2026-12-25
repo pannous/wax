@@ -78,11 +78,13 @@ class Own {
 	holds: Root? = ø
 	fresh: bool = no
 	shared: list<Node> = []
+	# the lists copied so far to be read as wider ones under a name of their own (fits.wax copy_shared)
+	copied: list<Node> = []
 	# whether it writes into a value at all, one it made itself too (changes_values)
 	writes: bool = no
 }
-# The caller also writes into any arguments that the callee writes into.
-class Pass { key: text; arguments: list<Node>; caught: bool }
+# The caller also writes into any arguments that the callee writes into, at a call after these lists were copied.
+class Pass { key: text; arguments: list<Node>; caught: bool; copied: list<Node> }
 /* The effects of the typed functions, joined over the groups of functions that call each other round (groups.wax):
    each function's own part and the effects found, each group's alike */
 class Joining {
@@ -341,7 +343,7 @@ effects_in(n: Node, caught: bool, own: Own, x: Joining) := match n {
 			# each divisor met, so each one the caller is given is recorded
 			safe = divisors != ø and (divisors!).map(at => divisor_met(arguments#at, caught, own)).all(met => met)
 			if divisors == ø { divisor_met(Empty, taken, own) }
-			own.passes.add(Pass(key, arguments, caught))
+			own.passes.add(Pass(key, arguments, caught, own.copied))
 			added_once(own.calls, Callee(key, taken or safe))
 		}
 	}
@@ -409,6 +411,7 @@ writes_passed(group: list<text>, x: Joining) := {
 }
 # each argument given to a callee that writes into it, written into
 arguments_written(own: Own, x: Joining) := for pass in own.passes {
+	own.copied = pass.copied
 	callee = own_of(pass.key, x)
 	for at in callee.written.filter(at => at <= #pass.arguments) { written_into(pass.arguments#at, pass.caught, own, x, callee.resized.contains(at)) }
 }
@@ -448,6 +451,8 @@ divisor_met(divisor: Node, caught: bool, own: Own) as bool := {
 written_into(target: Node, caught: bool, own: Own, x: Joining, resizes: bool) := {
 	own.writes = yes
 	if breaks_sharing(target, resizes) { added_once(own.shared, target) }
+	# a list written into after it was copied under a wider name, which would miss the write
+	for copy in own.copied { match copy { Call(widened, arguments) => if path_key(arguments#1) == path_key(target) { added_once(own.shared, copy) }; _ => ø } }
 	root = written_root(target, 0, own, x, yes) ?? return effect_added(Effect.State, caught, own)
 	if root.shared != ø and breaks_sharing(root.shared!, resizes) { added_once(own.shared, root.shared!) }
 	if root.fresh { return if root.steps > 0 { effect_added(Effect.State, caught, own) } }
@@ -503,6 +508,8 @@ local_set(place: Node, value: Node, own: Own, x: Joining) := {
 		if is_whole(unwrapped(value), x) { added_once(own.whole, key) } else { whole_lost(key, own) }
 	} else {
 		added_once(own.given, key)
+		# a rule's own name, as of `xs as list<any>`, is no other name of the list; a new list, so a call already read keeps those copied before it
+		if has_fact(value, SHARED_AS) and not has_fact(declared_name(place), FRESH) { own.copied = own.copied + [value] }
 		whole_lost(key, own)
 		own.sources[key] = if own.sources.has(key) then Empty else value
 	}
