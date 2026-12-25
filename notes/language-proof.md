@@ -24,7 +24,7 @@ left out that it can justify, and names the function it refuses. So the theorem 
 compiler wrote them, and holds for the modules checked. That the emitter's every module passes is a theorem of its  
 own, over the emitter's forms.  
 
-A finished run is taken apart instruction by instruction (`runs.lean`, `within.lean`, `instructions.lean`), jump-free  
+A finished run is taken apart instruction by instruction (`runs.lean`, `instructions.lean`), jump-free  
 code is computed (`straight.lean`), the rows of int arithmetic follow (`guards.lean`, `calls.lean`, `rows.lean`).  
 `standing.lean` says which wasm value stands for which value of the forms: an instance is an object by its place, the  
 forms' k-th object being the store's k-th struct of a class's type. `patterns.lean` tests and opens a match's patterns,  

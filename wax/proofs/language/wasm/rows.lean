@@ -106,6 +106,28 @@ theorem Heap.zero (ready : heap.ready s) (one : heap.holds s word n) : word.toBi
   · intro zero; subst zero
     rw [(heap.one_word ready one ((heap.small (word := 0) ready (by unfold Small; decide)).mpr rfl)).mpr rfl]; rfl
 
+/-- A small int is its own word. -/
+theorem Heap.small_word (ready : heap.ready s) (one : heap.holds s word n) (small : Small n) : word.toBitVec.toInt = n := by
+  have same : (UInt64.ofBitVec (BitVec.ofInt 64 n)).toBitVec.toInt = n := by
+    rw [UInt64.toBitVec_ofBitVec, BitVec.toInt_ofInt]
+    unfold Small at small
+    simp only [Int.bmod]; omega
+  rw [(heap.one_word ready one ((heap.small ready (by rw [same]; exact small)).mpr same)).mpr rfl, same]
+
+/-- The machine compares a small int with any int that is not too low as numbers: a big one's word is above every small one's. -/
+theorem Heap.reached (ready : heap.ready s) (one : heap.holds s at_ i) (small : Small i) (two : heap.holds s limit n) (enough : -2 ^ 62 ≤ n) :
+    irelop_i64 (.GE .S) at_ limit = boolToU32 !decide (i < n) := by
+  show boolToU32 (decide (int64_signed at_ ≥ int64_signed limit)) = _
+  rw [signed_int, signed_int, heap.small_word ready one small]
+  congr 1
+  have is : i ≥ limit.toBitVec.toInt ↔ ¬ i < n := by
+    by_cases low : Small n
+    · rw [heap.small_word ready two low]; omega
+    · have least := heap.range ready two
+      have big : ¬ Small limit.toBitVec.toInt := fun is => low ((heap.small ready is).mp two ▸ is)
+      unfold Small at *; omega
+  rw [← decide_not]; exact decide_eq_decide.mpr is
+
 /-- The machine's result and the guards' word: where that is 0 the result is right. -/
 theorem row_exact {locals : Locals} (row : Row) (asked : row.asked a b) (ready : heap.ready s) (one : heap.holds s u a) (two : heap.holds s v b)
     (size : l.toNat < locals.size ∧ r.toNat < locals.size ∧ o.toNat < locals.size) (apart : l ≠ r ∧ l ≠ o ∧ r ≠ o) :

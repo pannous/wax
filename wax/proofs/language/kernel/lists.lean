@@ -2,24 +2,7 @@
 import trees
 import ranges
 namespace Language.Forms
-theorem lookup_replaced {key other : String} {value : Value} {variables : List (String × Value)} : (replaced key value variables).lookup other = if other = key then some value else variables.lookup other := by
-  unfold replaced
-  by_cases is : other = key
-  · subst is; simp [List.lookup]
-  · rw [look_past' is, ite_eq_right is]
-    induction variables with
-    | nil => rfl
-    | cons first rest ih =>
-      obtain ⟨name, held⟩ := first
-      by_cases same : name = key
-      · subst same; simp [List.filter, look_past' is, ih]
-      · rw [List.filter_cons_of_pos (by simpa using same)]
-        by_cases here : other = name
-        · subst here; simp [List.lookup]
-        · rw [look_past' here, look_past' here, ih]
-where look_past' {key other : String} {value : Value} {rest : List (String × Value)} (h : ¬ key = other) : ((other, value) :: rest).lookup key = rest.lookup key := by simp [List.lookup, beq_eq_false_iff_ne.mpr h]
 variable {state : State} {key other : String} {value : Value}
-theorem read_write : (state.write key value).read other = if other = key then some value else state.read other := lookup_replaced
 theorem write_objects : (state.write key value).objects = state.objects := rfl
 theorem write_globals : (state.write key value).globals = state.globals := rfl
 theorem write_output : (state.write key value).output = state.output := rfl
@@ -108,20 +91,21 @@ theorem range_list (first last : Int) (count : Nat) (long : (count : Int) = last
   body_does [↓walked]
   refine (range_count (first := first) (last := last) (State.mk _ _ _ _) ?_ _).mpr ?_
   · exact kept _ there
-  refine ⟨_, rfl, Meets.loop (fun rest now => ∃ done, rest + done = count ∧ now.read (variable% "at·" ∈ "list (Range) -> list<int>") = some (.int done) ∧ now.read (variable% "held·" ∈ "list (Range) -> list<int>") = some (.object address) ∧
+  refine ⟨_, rfl, by simp only [leastLimit]; omega, Meets.loop (fun rest now => ∃ done, rest + done = count ∧ now.read (variable% "at·" ∈ "list (Range) -> list<int>") = some (.int done) ∧ now.read (limitOf (variable% "at·" ∈ "list (Range) -> list<int>")) = some (.int (last - first + 1)) ∧ now.read (variable% "held·" ∈ "list (Range) -> list<int>") = some (.object address) ∧
     now.read (variable% "out" ∈ "list (Range) -> list<int>") = some (.object state.objects.length) ∧ now.globals = state.globals ∧ now.output = state.output ∧ now.objects = state.objects ++ [.list (ints first done)]) ?_ count _ ?_⟩
-  · rintro rest now ⟨done, whole, at_, held, out, globals, output, objects⟩
+  · rintro rest now ⟨done, whole, at_, limit, held, out, globals, output, objects⟩
     have ranges : Ranges now.objects address first last := by rw [objects]; exact kept _ there
-    round_does [at_, held, out]
+    simp only [limitOf, String.reduceAppend] at limit
+    round_does [at_, limit, limitOf, held, out]
     refine ⟨fun more => ?_, fun done_all => ?_⟩
     · refine (range_item (first := first) (last := last) _ (State.write now _ _) ranges _).mpr ?_
       round_does [out]
       refine (int_added _ (by simpa only [write_objects] using objects) _).mpr ?_
-      round_does [read_objects, locals_read, out, held, globals, output]
+      round_does [read_objects, locals_read, limit, out, held, globals, output]
       exact ⟨rest - 1, by omega, done + 1, by omega, by simp, by rw [← ints_more]; congr; omega⟩
     · have : done = count := by omega
       subst this
       round_does [locals_read, out]
       exact ⟨_, [.list (ints first done)], rfl, by simp [globals, output, objects], _, rfl, by simp [objects]⟩
-  · exact ⟨0, by simp [State.read, List.lookup, ints]⟩
+  · exact ⟨0, by simp [State.counting, State.write, replaced, limitOf, State.read, List.lookup, ints]⟩
 end Language.Kernel

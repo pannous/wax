@@ -3,7 +3,7 @@
 import sound
 namespace Language.Wasm
 open _root_.Wasm Language.Words
-open Language.Forms (Form Pattern Program)
+open Language.Forms (Form Pattern Program limitOf)
 
 instance {type one : Ty} : Decidable (type.or_never one) := inferInstanceAs (Decidable (_ ∨ _))
 
@@ -179,6 +179,18 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (self : Bool → List Label
         match if always condition then (read false).orElse fun _ => read true else read true with
         | some type => some ([type], slots, rest)
         | none => none
+      | _ => none
+    | [.count key limit body], code => match self false labels slots [limit] code with
+      | some ([.int], between, .LOCAL_SET limit_place :: .CONST (.I64 zero) :: .LOCAL_TEE place :: .DROP :: .BLOCK (._RESULT none) [.LOOP (._RESULT none) inside] :: rest) =>
+        let known := counting between key limit_place place
+        if zero = 0 ∧ between.takes (limitOf key) limit_place size .int ∧ Slots.takes ((limitOf key, limit_place, .int) :: between) key place size .int ∧
+            body.writes key = false ∧ body.writes (limitOf key) = false then
+          match after_code (count_done limit_place place ++ (.BR_IF 1 :: count_up place)) inside with
+          | some round => match reads_round (fun isOpen => self false (.round known :: .exit known isOpen :: labels) known [body] round) 1 false true with
+            | some _ => some ([.nothing], between, rest)
+            | none => none
+          | none => none
+        else none
       | _ => none
     | [.leave], .BR label :: rest => match first Label.exits labels with
       | some (place, known, true) => if known.inside slots ∧ label.toNat = place then some ([.never], slots, rest) else none
@@ -413,6 +425,21 @@ theorem reads_one_compiled (ih : Reads m size gives self) : Reads m size gives (
       obtain ⟨one, rfl, one_is⟩ := ih inner
       obtain ⟨other, rfl, other_is⟩ := ih round
       exact ⟨[_], rfl, .loop one_is other_is fun is => always_is (shut is)⟩
+    · split at h <;> try cases h
+      next inner =>
+      dsimp only at h
+      split at h <;> try cases h
+      next is =>
+      split at h <;> try cases h
+      next head =>
+      split at h <;> cases h
+      next read =>
+      obtain ⟨rfl, limit_takes, place_takes, alone⟩ := is
+      obtain ⟨-, -, -, _, _, round⟩ := reads_round_is read
+      obtain ⟨one, rfl, one_is⟩ := ih inner
+      obtain ⟨other, same, other_is⟩ := ih round
+      rw [after_code_is head, same]
+      exact ⟨one ++ count_code _ _ (other ++ (dropped _ ++ [.BR 0])), by simp [count_code], .count one_is limit_takes place_takes other_is alone⟩
     · split at h <;> try cases h
       next known =>
       split at h <;> cases h

@@ -49,7 +49,7 @@ def does (program : Program) : Form → State → Post → Prop
       (fun values state => ∃ key held, function = .function key held ∧ Calls program key values state post held) post) post)
   | .choose condition yes no, state, post => does program condition state (.onValue (fun value state => Chooses (does program yes state post) (does program no state post) value) post)
   | .loop condition body, state, post => Meets program (.loop condition body) state post
-  | .count key limit body, state, post => does program limit state (.onValue (fun value state => ∃ limit, value = .int limit ∧ Meets program (counted key limit body) (state.write key (.int 0)) post) post)
+  | .count key limit body, state, post => does program limit state (.onValue (fun value state => ∃ limit, value = .int limit ∧ leastLimit ≤ limit ∧ Meets program (counted key body) (state.counting key limit) post) post)
   | .give value, state, post => does program value state (.onValue (fun value state => post (.given value) state) post)
   | .leave, state, post => post .left state
   | .again, state, post => post .next state
@@ -175,11 +175,11 @@ theorem does_meets : ∀ (form : Form) {state : State} {post : Post}, does progr
   | count key limit body =>
     simp only [does] at h
     refine (does_meets limit h).after (fun v after ends holds => ?_) (by intro d o a none ran; unfold run; simp only [ran]; split <;> simp_all)
-    obtain ⟨limit, rfl, last, outcome, ⟨ended, b, ran⟩, holds⟩ := holds
+    obtain ⟨limit, rfl, enough, last, outcome, ⟨ended, b, ran⟩, holds⟩ := holds
     obtain ⟨_, a, ends⟩ := ends
     refine ⟨last, outcome, ⟨ended, a + b + 1, ?_⟩, holds⟩
     have ran := ends_from ran ended a; rw [Nat.add_comm b a] at ran
-    simp only [run, ends_from ends (by simp) b, ran]
+    simp only [run, ends_from ends (by simp) b, ite_eq_left enough, ran]
   | prim name arguments =>
     simp only [does] at h
     exact (doesAll_meets arguments h).after (fun values after given holds => .of_give given (by intro d ran; simp only [run, ran]) holds.1 holds.2) (by intro d o a ran; simp only [run, ran])

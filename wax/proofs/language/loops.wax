@@ -18,6 +18,14 @@ first_square_above(n: int): int := {
 	}
 	0
 }
+triangle(n: int): int := {
+	total = 0
+	for i in 1 to n {
+		if i == 3 { continue }
+		total = total + i
+	}
+	total
+}
 power(base: int, exponent: int): int := {
 	if exponent == 0 { return 1 }
 	base * power(base, exponent - 1)
@@ -25,5 +33,6 @@ power(base: int, exponent: int): int := {
 greatest_divisor(a: int, b: int): int := { if b == 0 then a else greatest_divisor(b, a % b) }
 law summed_skips_three: summed(10) == 52
 law first_square: first_square_above(50) == 8
+law triangle_skips_three: triangle(10) == 52
 law ten_bits: power(2, 10) == 1024
 law six_divides: greatest_divisor(12, 18) == 6

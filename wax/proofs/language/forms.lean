@@ -249,9 +249,17 @@ def roundEnds : Outcome → Bool ⊕ Outcome
   | .left => .inl false
   | ending => .inr ending
 
-/-- A counted loop once its limit is known: while the place lies below it, the place goes up by one and the body runs. -/
-def counted (key : String) (limit : Int) (body : Form) : Form :=
-  .loop (.prim "int.lt" [.name key, .number limit]) (.block [.set key (.prim "int.add" [.name key, .number 1]), body])
+/-- The name a counted loop keeps its limit under, beside its place's. -/
+def limitOf (key : String) : String := key ++ "·limit"
+/-- A counted loop once its limit is kept: while the place lies below it, the place goes up by one and the body runs. -/
+def counted (key : String) (body : Form) : Form :=
+  .loop (.prim "int.lt" [.name key, .name (limitOf key)]) (.block [.set key (.prim "int.add" [.name key, .number 1]), body])
+/-- The names a counted loop starts with. -/
+def State.counting (state : State) (key : String) (limit : Int) : State := (state.write (limitOf key) (.int limit)).write key (.int 0)
+/-- The least limit of which a counted loop's meaning is said: a machine word counts, and below this one a word is a big int's place. -/
+def leastLimit : Int := -2 ^ 62
+/-- How a run ends of which nothing is said. -/
+def unsaid : String := "a count to a limit below every word"
 
 /-- The run of a form, to a depth. -/
 def run (program : Program) : Nat → State → Form → State × Outcome
@@ -317,7 +325,8 @@ def run (program : Program) : Nat → State → Form → State × Outcome
       | ending => ending
     | .count key limit body =>
       match run program depth state limit with
-      | (state, .value (.int limit)) => run program depth (state.write key (.int 0)) (counted key limit body)
+      | (state, .value (.int limit)) =>
+        if leastLimit ≤ limit then run program depth (state.counting key limit) (counted key body) else (state, .stuck unsaid)
       | (state, .value _) => (state, .stuck "a count that is no int")
       | ending => ending
     | .give value =>
@@ -456,7 +465,13 @@ theorem run_deeper (program : Program) (depth : Nat) : ∀ state form,
       have c : (run program depth state limit).2 ≠ .deeper := by
         intro e; apply h; split <;> simp_all
       rw [ih _ _ c]
-      split at h <;> simp_all
+      split at h
+      · next limit is =>
+        by_cases enough : leastLimit ≤ limit
+        · simp only [ite_eq_left enough] at h ⊢; exact ih _ _ h
+        · simp only [ite_eq_right enough]
+      · simp_all
+      · simp_all
     case loop condition body =>
       have c : (run program depth state condition).2 ≠ .deeper := by
         intro e; apply h; split <;> simp_all
@@ -713,6 +728,7 @@ theorem Stops.set {key : String} (h : Stops program state [form] after outcome) 
 theorem Stops.give (h : Stops program state [form] after outcome) : Stops program state [.give form] after outcome := h.under _ (by first_ends)
 theorem Stops.choose {yes no : Form} (h : Stops program state [form] after outcome) : Stops program state [.choose form yes no] after outcome := h.under _ (by first_ends)
 theorem Stops.fits {patterns : List Pattern} {results : List Form} (h : Stops program state [form] after outcome) : Stops program state [.fits form patterns results] after outcome := h.under _ (by first_ends)
+theorem Stops.count {key : String} {body : Form} (h : Stops program state [form] after outcome) : Stops program state [.count key form body] after outcome := h.under _ (by first_ends)
 theorem Stops.loop {body : Form} (h : Stops program state [form] after outcome) : Stops program state [.loop form body] after outcome := h.under _ (by first_ends)
 
 theorem Ends.give {value : Value} (h : Ends program state form after (.value value)) : Ends program state (.give form) after (.given value) := by
@@ -722,6 +738,24 @@ theorem Ends.again : Ends program state .again state .next := ⟨by simp, 1, rfl
 
 variable {condition body : Form} {between mid : State}
 
+/-- A counted loop is its limit, then its rounds; nothing is said of one whose limit is too low. -/
+theorem Ends.count {key : String} {limit : Form} {n : Int} {outcome : Outcome} (asked : Ends program state limit mid (.value (.int n))) (enough : leastLimit ≤ n)
+    (rounds : Ends program (mid.counting key n) (counted key body) after outcome) : Ends program state (.count key limit body) after outcome := by
+  obtain ⟨_, a, asked⟩ := asked; obtain ⟨ended, b, rounds⟩ := rounds
+  refine ⟨ended, a + b + 1, ?_⟩
+  have rounds := ends_from rounds ended a
+  rw [Nat.add_comm b a] at rounds
+  simp only [run, ends_from asked (by simp) b, ite_eq_left enough, rounds]
+theorem Ends.count_unsaid {key : String} {limit : Form} {n : Int} (asked : Ends program state limit mid (.value (.int n))) (low : ¬ leastLimit ≤ n) : Ends program state (.count key limit body) mid (.stuck unsaid) := by
+  obtain ⟨_, a, asked⟩ := asked
+  exact ⟨by simp, a + 1, by simp only [run, asked, ite_eq_right low]⟩
+/-- What a counted loop asks before a round, and how its place goes up. -/
+theorem counted_asks {key : String} {n limit : Int} (at_ : state.read key = some (.int n)) (to : state.read (limitOf key) = some (.int limit)) :
+    Ends program state (.prim "int.lt" [.name key, .name (limitOf key)]) state (.value (.truth (decide (n < limit)))) :=
+  ⟨by simp, 2, by simp [run, runAll, at_, to, State.operate, operation]⟩
+theorem counted_up {key : String} {n : Int} (at_ : state.read key = some (.int n)) :
+    Ends program state (.set key (.prim "int.add" [.name key, .number 1])) (state.write key (.int (n + 1))) (.value (.int (n + 1))) :=
+  ⟨by simp, 3, by simp [run, runAll, at_, State.operate, operation]⟩
 theorem Ends.loop_done (h : Ends program state condition after (.value (.truth false))) : Ends program state (.loop condition body) after (.value .nothing) := by
   obtain ⟨_, d, h⟩ := h; exact ⟨by simp, d + 1, by simp only [run, h]⟩
 /-- How a round of the body ends the loop, or what the loop does after it. -/
@@ -762,11 +796,12 @@ inductive Comes : Outcome → Prop where
   | value {value : Value} : Comes (.value value)
   | raised {value : Value} : Comes (.raised value)
   | stopped {why : String} : Comes (.stopped why)
+  | unsaid {why : String} : why = unsaid → Comes (.stuck why)
 theorem Comes.ends {out : Outcome} (h : Comes out) : out ≠ .deeper := by cases h <;> simp
 theorem Comes.called {out : Outcome} (h : Comes out) : called out = out := by cases h <;> rfl
 /-- A function's body that ends so without a value of its own ends any loop around it too. -/
 theorem round_ends {ending out : Outcome} (is : Language.Forms.called ending = out) (comes : Comes out) (none : ∀ value, ending ≠ .value value) : roundEnds ending = .inr ending := by
-  cases ending <;> first | rfl | exact absurd rfl (none _) | (simp only [Language.Forms.called] at is; subst is; cases comes)
+  cases ending <;> first | rfl | exact absurd rfl (none _) | (simp only [Language.Forms.called] at is; subst is; cases comes; contradiction)
 
 theorem lookup_there {α : Type} {key : String} {entries : List (String × α)} {entry : α} (h : entries.lookup key = some entry) : (key, entry) ∈ entries := by
   induction entries with
@@ -803,6 +838,25 @@ theorem Ends.same {state after after' : State} {form : Form} {one other : Outcom
   have h := ends_from h some b
   rw [Nat.add_comm, ends_from g some' a] at h
   cases h; exact ⟨rfl, rfl⟩
+
+/-- What a name holds after a write: the new value under its own, what it held under every other. -/
+theorem lookup_replaced {key other : String} {value : Value} {variables : List (String × Value)} : (replaced key value variables).lookup other = if other = key then some value else variables.lookup other := by
+  unfold replaced
+  by_cases is : other = key
+  · subst is; simp [List.lookup]
+  · rw [look_past' is, ite_eq_right is]
+    induction variables with
+    | nil => rfl
+    | cons first rest ih =>
+      obtain ⟨name, held⟩ := first
+      by_cases same : name = key
+      · subst same; simp [List.filter, look_past' is, ih]
+      · rw [List.filter_cons_of_pos (by simpa using same)]
+        by_cases here : other = name
+        · subst here; simp [List.lookup]
+        · rw [look_past' here, look_past' here, ih]
+where look_past' {key other : String} {value : Value} {rest : List (String × Value)} (h : ¬ key = other) : ((other, value) :: rest).lookup key = rest.lookup key := by simp [List.lookup, beq_eq_false_iff_ne.mpr h]
+theorem read_write {state : State} {key other : String} {value : Value} : (state.write key value).read other = if other = key then some value else state.read other := lookup_replaced
 
 /-! The evaluator itself, on 10! by its recursion. -/
 def factorial : Program := ⟨[⟨"factorial", ["n"], .choose (.prim "int.lt" [.name "n", .number 2]) (.number 1)

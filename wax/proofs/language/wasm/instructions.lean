@@ -1,6 +1,6 @@
 /- What each instruction does to the stack, read off the specification's rules backwards: whatever step the relation allows
    an instruction after some values, it is the one named here. -/
-import within
+import runs
 namespace Language.Wasm
 open _root_.Wasm
 

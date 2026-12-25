@@ -506,15 +506,7 @@ theorem opened_grows : ∀ (pattern : Pattern) {type path slots code slots' code
     split at is <;> try cases is
     split at is <;> cases is
     rename_i right _
-    intro h
-    rw [List.lookup_cons]
-    split
-    · next is =>
-      simp only [beq_iff_eq] at is; subst is
-      rcases right.2.2.2.2 with none | same
-      · rw [none] at h; cases h
-      · rw [same] at h; exact h
-    · exact h
+    exact lookup_grows right.2.2.2.2
   | .any, _, _, _, _, _, _, is | .number _, _, _, _, _, _, _, is | .truth _, _, _, _, _, _, _, is | .text _, _, _, _, _, _, _, is => by
     cases is; exact id
 theorem all_opened_grows : ∀ (patterns : List Pattern) {types path place i slots code slots' code'}, all_opened cases size subject patterns types path place i slots code = some (slots', code') →

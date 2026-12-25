@@ -1,9 +1,10 @@
 /- Forms and the code the emitter writes for them: which code stands for which forms, rule by rule, and that every run of
    the code does what the forms mean. -/
 import patterns
+import unset
 namespace Language.Wasm
 open _root_.Wasm Language.Words
-open Language.Forms (Form Value State Pattern Program Give)
+open Language.Forms (Form Value State Pattern Program Give limitOf)
 
 /-- A function's place in the module and its type. -/
 structure Signature where
@@ -59,6 +60,16 @@ inductive Arms (m : Places) (size : Nat) (subject : localidx) (of : Ty) (result 
       Arms m size subject of result slots (takes_all m.cases pattern ++ taken) (.arm :: labels) patterns arms others →
       Arms m size subject of result slots taken labels (pattern :: patterns) (arm :: arms) (test ++ [.IF (._RESULT result) code others])
 
+/-- The names a counted loop's rounds know: its limit and its place. -/
+def counting (slots : Slots) (key : String) (limit place : localidx) : Slots := (key, place, .int) :: (limitOf key, limit, .int) :: slots
+/-- Whether a counted loop is done: its place is at its limit. -/
+def count_done (limit place : localidx) : List instr := [.LOCAL_GET place, .LOCAL_GET limit, .RELOP (.inn .I64) (.int (.GE .S))]
+/-- The place one up. -/
+def count_up (place : localidx) : List instr := [.LOCAL_GET place, .CONST (.I64 1), .BINOP (.inn .I64) (.int .ADD), .LOCAL_TEE place, .DROP]
+/-- A counted loop, its limit on the stack. -/
+def count_code (limit place : localidx) (round : List instr) : List instr := [.LOCAL_SET limit, .CONST (.I64 0), .LOCAL_TEE place, .DROP] ++
+  [.BLOCK (._RESULT none) [.LOOP (._RESULT none) (count_done limit place ++ (.BR_IF 1 :: (count_up place ++ round)))]]
+
 /-- This code runs these forms in turn, leaving their values on the stack; with it each form's type and the names known after.
     `gives` is the type of the function around it; in its last place, `last`, a call may take the function's own. -/
 inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → List Label → Slots → List Form → List Ty → List instr → Slots → Prop where
@@ -102,6 +113,10 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       Compiled m size gives false (.round slots :: .exit slots isOpen :: labels) between [body] [type] round after → (isOpen = false → condition = .truth true) →
       Compiled m size gives last labels slots [.loop condition body] [if isOpen then .nothing else .never]
         [.BLOCK (._RESULT none) [.LOOP (._RESULT none) (one ++ (.TESTOP (.inn .I32) .EQZ :: .BR_IF 1 :: (round ++ (dropped type ++ [.BR 0]))))]] slots
+  /-- a counted loop: its limit and its place stand in a local each, and the place goes up before the body runs, which leaves it alone -/
+  | count : Compiled m size gives false labels slots [limit] [.int] one between → between.takes (limitOf key) limit_place size .int → Slots.takes ((limitOf key, limit_place, .int) :: between) key place size .int →
+      Compiled m size gives false (.round (counting between key limit_place place) :: .exit (counting between key limit_place place) true :: labels) (counting between key limit_place place) [body] [type] round after → body.writes key = false ∧ body.writes (limitOf key) = false →
+      Compiled m size gives last labels slots [.count key limit body] [.nothing] (one ++ count_code limit_place place (round ++ (dropped type ++ [.BR 0]))) between
   | leave : first Label.exits labels = some (place, known, true) → known.inside slots → label.toNat = place →
       Compiled m size gives last labels slots [.leave] [.never] [.BR label] slots
   | again : first Label.rounds labels = some (place, known) → known.inside slots → label.toNat = place →
@@ -175,24 +190,24 @@ theorem last_skips (h : values ≠ []) : Language.Forms.last (skipped :: values)
   | cons => simp [Language.Forms.last]
 
 /-- Names only gain: what was known before is known after, at its place. -/
+theorem limitOf_other : limitOf key ≠ key := by
+  intro same
+  have := congrArg String.length same
+  simp only [limitOf, String.length_append] at this
+  have some : ("·limit" : String).length = 6 := by decide
+  omega
+theorem counting_grows {slots : Slots} (one : slots.takes (limitOf key) limit size .int) (two : Slots.takes ((limitOf key, limit, .int) :: slots) key place size .int) {name entry} (h : slots.lookup name = some entry) :
+    (counting slots key limit place).lookup name = some entry := lookup_grows two.2.2 (lookup_grows one.2.2 h)
 theorem Compiled.grows (h : Compiled m size gives last labels slots forms types code after) : ∀ {key entry}, slots.lookup key = some entry → after.lookup key = some entry := by
   induction h with
   | cons _ _ one two => exact fun h => two (one h)
   | set _ _ _ _ same ih =>
-    intro key entry h
-    rw [List.lookup_cons]
-    split
-    · next is =>
-      simp only [beq_iff_eq] at is; subst is
-      have found := ih h
-      rcases same with none | same
-      · rw [none] at found; cases found
-      · rw [same] at found; exact found
-    · exact ih h
+    exact fun h => lookup_grows same (ih h)
   | fits _ _ _ _ _ _ _ _ ih _ => exact ih
   | only _ ih | give _ _ ih | handed _ ih | dead _ ih | hand _ _ _ ih => exact ih
   | block _ _ one two => exact fun h => two (one h)
   | choose _ _ _ _ _ _ ih _ _ => exact ih
+  | count _ _ _ _ _ ih _ => exact ih
   | row _ _ _ _ _ _ _ ih => exact ih
   | equal _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
   | raise _ _ ih | same _ _ ih => exact ih

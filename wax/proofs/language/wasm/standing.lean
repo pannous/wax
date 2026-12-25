@@ -13,10 +13,14 @@ abbrev Slots := List (String × localidx × Ty)
 def Slots.free (slots : Slots) (place : localidx) (key : String) : Prop := ∀ entry ∈ slots, entry.2.1 = place → entry.1 = key
 def Slots.unused (slots : Slots) (place : localidx) : Prop := ∀ entry ∈ slots, entry.2.1 ≠ place
 
+/-- This place is there for the name: no other name has it, and the name is new or stands there already. -/
+def Slots.takes (slots : Slots) (key : String) (place : localidx) (size : Nat) (type : Ty) : Prop := slots.free place key ∧ place.toNat < size ∧ (slots.lookup key = none ∨ slots.lookup key = some (place, type))
+
 /-- What these names hold, those names hold too. -/
 def Slots.inside (known slots : Slots) : Prop := ∀ entry ∈ known, slots.lookup entry.1 = known.lookup entry.1
 
 instance {slots : Slots} : Decidable (slots.free place key) := inferInstanceAs (Decidable (∀ entry ∈ slots, entry.2.1 = place → entry.1 = key))
+instance {slots : Slots} : Decidable (slots.takes key place size type) := inferInstanceAs (Decidable (_ ∧ _ ∧ _))
 instance {slots : Slots} : Decidable (slots.unused place) := inferInstanceAs (Decidable (∀ entry ∈ slots, entry.2.1 ≠ place))
 instance {known slots : Slots} : Decidable (known.inside slots) := inferInstanceAs (Decidable (∀ entry ∈ known, slots.lookup entry.1 = known.lookup entry.1))
 
@@ -115,6 +119,17 @@ theorem lookup_mem {slots : List (String × α)} (h : slots.lookup key = some en
     split at h
     · next same => simp_all
     · exact List.mem_cons_of_mem _ (ih h)
+
+theorem lookup_grows {slots : Slots} {name : String} {place : localidx} {type : Ty} (same : slots.lookup name = none ∨ slots.lookup name = some (place, type)) (h : slots.lookup key = some entry) :
+    ((name, place, type) :: slots).lookup key = some entry := by
+  rw [List.lookup_cons]
+  split
+  · next is =>
+    simp only [beq_iff_eq] at is; subst is
+    rcases same with none | same
+    · rw [none] at h; cases h
+    · rw [same] at h; exact h
+  · exact h
 
 theorem Good.scratch {state : State} (h : Good heap size slots state s locals) (unused : slots.unused place) : Good heap size slots state s (locals.set! place.toNat v) :=
   ⟨by rw [size_set]; exact h.size_is, h.objects, fun key at_place type known =>

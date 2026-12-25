@@ -27,7 +27,7 @@ theorems_said() {
 wasmpi="$tree/data/lean/wasmpi/.lake/build/lib/lean"
 modules="$folder/modules"
 mkdir -p "$modules"
-cp "$language"/kernel/*.lean "$language"/wasm/*.lean "$language"/{forms,forms_meet,keys}.lean "$modules/"
+cp "$language"/kernel/*.lean "$language"/wasm/*.lean "$language"/{forms,unset,forms_meet,keys}.lean "$modules/"
 { echo 'import Lean'; cat "$language/names.lean"; } >"$modules/names.lean"
 { echo 'import names'; cat "$language/words.lean"; } >"$modules/words.lean"
 # modules compiled for the ones after them to import; what Lean says of them
@@ -65,7 +65,7 @@ remainder_exact rests on Classical.choice, Quot.sound, propext
 below_exact rests on nothing
 at_most_exact rests on nothing"
 
-lean_modules forms forms_meet keys
+lean_modules forms unset forms_meet keys
 forms_module terms || exit 1
 check "the compiled kernel puts values into a term, takes names out of it and compares terms as the calculus says" \
 "$(lean_modules named trees placed ranges lists every compared same)" \
@@ -86,7 +86,7 @@ module_read() {
 # the functions of the module just read whose code is what their forms compile to
 compiled_functions() { /usr/bin/grep "^  .*(" "$folder/$1.checked" | /usr/bin/grep -v "^  not "; }
 
-lean_modules runs within instructions straight guards calls rows standing patterns records compiled >"$folder/modules.said"
+lean_modules runs instructions straight guards calls rows standing patterns records compiled >"$folder/modules.said"
 check "a finished call of code that stands for forms ends as the forms mean: a value, a raise or a trap" "$(lean_modules sound)" \
 "compiled_right rests on Classical.choice, Quot.sound, propext"
 check "code that the checker accepts stands for its forms" "$(lean_modules checks)" \
@@ -117,10 +117,11 @@ check "the emitted wasm of these functions, the library's own among them, is wha
   factorial(int) → int
   greatest(int, int) → int"
 forms_module loops || exit 1
-check "loops, break, continue, early returns, raises and % are compiled to what their forms mean" "$(module_read loops; compiled_functions loops | tail -4)" \
+check "loops, counted loops, break, continue, early returns, raises and % are compiled to what their forms mean" "$(module_read loops; compiled_functions loops | tail -5)" \
 "loops_compile rests on propext
   summed(int) → int
   first_square_above(int) → int
+  triangle(int) → int
   power(int, int) → int
   greatest_divisor(int, int) → int"
 check "a finished call of the kernel's emitted level_same answers whether two levels are one, for all levels" "$(module_read terms)" \

@@ -241,8 +241,8 @@ theorem jump_ends {z : state} {stack : List val} (h : Within d z (pushed (number
   · simpa [*] using h
   · next no => rw [ite_eq_right no] at h; exact ends_branch h
 theorem ends_thrown (h : Within d z stack (.REF_EXN_ADDR exception :: .THROW_REF :: rest) after outcome) : after = z ∧ outcome = .thrown exception :=
-  thrown_only (values_within (given := [.REF_EXN_ADDR exception]) (rest := .THROW_REF :: rest) (values_cons (by simp [instr_is_val]) values_nil) h).ends
-theorem ends_trap (h : Within d z stack (.TRAP :: rest) after outcome) : after = z ∧ outcome = .trap := trap_only h.ends
+  thrown_only (values_within (given := [.REF_EXN_ADDR exception]) (rest := .THROW_REF :: rest) (values_cons (by simp [instr_is_val]) values_nil) h)
+theorem ends_trap (h : Within d z stack (.TRAP :: rest) after outcome) : after = z ∧ outcome = .trap := trap_only h
 
 /-- A call of a function by its place is a call of the function there. -/
 theorem call_reference {store : store} {m : moduleinst} (known : m.FUNCS[x.toNat]? = some address)
