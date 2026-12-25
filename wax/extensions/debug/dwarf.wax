@@ -7,6 +7,7 @@
    https://github.com/WebAssembly/tool-conventions/blob/main/Debugging.md */
 use core.emit.wasm
 use kernel.opcodes
+use extensions.wasm.sections
 
 DWARF_VERSION := [4, 0]
 ADDRESS_BYTES := 4
@@ -61,7 +62,7 @@ debug_sections(m: WasmModule, file: text) as list<int> := {
 	places = m.places ?? return []
 	files = ([file] + places.map(place => place.file)).unique
 	starts = code_starts(m)
-	custom_section(".debug_abbrev", ABBREVIATIONS) + custom_section(".debug_info", unit_entries(m, file, starts)) + custom_section(".debug_line", line_program(m, places, files, starts))
+	custom_section(PLACES_SECTION, place_rows(m, places).join("\n").bytes) + custom_section(".debug_abbrev", ABBREVIATIONS) + custom_section(".debug_info", unit_entries(m, file, starts)) + custom_section(".debug_line", line_program(m, places, files, starts))
 }
 
 # Each function's code starts in the code section's contents after the function count; the last entry marks the end.
@@ -111,6 +112,18 @@ variable_entries(variables: list<SourceVariable>, number_offsets: list<int>) as 
 	})
 }
 
+# The same places as text, for the native wax, which names the line of a raise (extensions/native/raised.wax).
+place_rows(m: WasmModule, places: list<SourcePlace>) as list<text> := (1 to #m.functions).list().flat_map(at => {
+	function = m.functions#at
+	marks_of(function, 0).map(mark => [text(#m.imported_functions + at - 1), function.name, text(mark#1 - function_start(function.code, 0)), text((places#(mark#2)).line), (places#(mark#2)).file].join("\t"))
+})
+# A marked function's marks, each the address of the instruction after it, in a function starting at `start`, and its place.
+marks_of(function: DefinedFunction, start: int) as list<list<int>> := {
+	address = start + #function.code - #function.marked.filter(byte => byte >= 0) - 1
+	marks: list<list<int>> = []
+	for byte in function.marked { if byte < 0 { marks += [[address, 0 - byte]] } else { address += 1 } }
+	marks
+}
 # The line program lists its files, then a sequence of rows for each function with marks, one at each mark's address.
 line_program(m: WasmModule, places: list<SourcePlace>, files: list<text>, starts: list<int>) as list<int> := {
 	header = LINE_HEADER + [0] + files.flat_map(file => c_text(file) + [0, 0, 0]) + [0]
@@ -119,10 +132,7 @@ line_program(m: WasmModule, places: list<SourcePlace>, files: list<text>, starts
 }
 # A function's rows give each mark's place at the address of the next instruction; a function without marks has none.
 function_lines(function: DefinedFunction, start: int, end: int, places: list<SourcePlace>, files: list<text>) as list<int> := {
-	real = #function.marked.filter(byte => byte >= 0)
-	address = start + #function.code - real - 1
-	marks = []
-	for byte in function.marked { if byte < 0 { marks += [[address, 0 - byte]] } else { address += 1 } }
+	marks = marks_of(function, start)
 	if marks is empty { return [] }
 	low = function_start(function.code, start)
 	program = extended(SET_ADDRESS, little_endian(low, ADDRESS_BYTES))

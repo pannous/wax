@@ -1,0 +1,70 @@
+/* Where an uncaught raise happened. The native wax runs a program's code without main's catch, so the stack stands as the
+   raise left it: the calls on it are kept, the program's own code writes the raise's text, and then the program is
+   compiled once more with the places of its statements (`-g`, whose code is the same byte for byte) to find the line.
+   A program that does not fail pays nothing for it, a raise a `try` catches neither. */
+use extensions.native.c
+use foreign
+use types.host
+use extensions.native.run
+use extensions.native.linking
+use extensions.native.compiler
+use extensions.wasm.sections
+use extensions.options
+
+INDEX_RANGE := 4294967296
+# a call on the stack: its function's index and name in its module, and the place in that function's code
+class RaisedCall { index: int; name: text; at: int }
+raised_calls: list<RaisedCall> = []
+
+/* Whether the call that ended with the trap raised: the raise's text is written by the program, which ends with its
+   status, and the calls it was in are kept. */
+raise_said(context: int, instance: int, trap_at: int) as bool := {
+	global raised_calls
+	raised = host_block(EXTERN_BYTES)
+	if wasmtime_context_take_exception(context, raised) % BOOL_BYTE == 0 { return no }
+	frames = host_block(VECTOR_BYTES)
+	wasm_trap_trace(long_at(trap_at), frames)
+	raised_calls = (0 to long_at(frames) - 1).list().map(i => raised_call(vector_item(frames, i)))
+	said = host_block(VALUE_BYTES)
+	checked(wasmtime_exnref_field(context, raised, 0, said))
+	ending = host_block(EXTERN_BYTES)
+	if not export_found(context, instance, UNCAUGHT_NAME, ending) { return no }
+	set_long_at(trap_at, 0)
+	failed(wasmtime_func_call(context, ending + EXTERN_VALUE_OFFSET, said, 1, 0, 0, trap_at), trap_at)
+}
+raised_call(frame: int) as RaisedCall := {
+	name = wasmtime_frame_func_name(frame)
+	RaisedCall(wasm_frame_func_index(frame) % INDEX_RANGE, if name == 0 then "" else vector_text(name), wasm_frame_func_offset(frame))
+}
+/* the program compiled to the run's module file with its places, saying nothing: what its compile says was said before it
+   ran, and only the raise's own text shows where it fails */
+compiled_with_places(program: text, code: text) as bool := {
+	global module_file
+	shown = dup(STANDARD_ERROR)
+	unheard = fopen("/dev/null", "wb")
+	dup2(fileno(unheard), STANDARD_ERROR)
+	program_engine = engine_changed(AUTO_COLLECTOR, UNINTERRUPTED)
+	done = module_ran(module_loaded(compiler_path), [compiler_path, (Debug as text), program, module_file], compiler_path, code)
+	engine_back(program_engine)
+	dup2(shown, STANDARD_ERROR)
+	done
+}
+/* The line of the innermost of those calls in the program's own files, a library's where it has none, written below the
+   raise's text with its source, `fails.wax line 4: if n % 2 == 1 { raise "odd ${n}" }`. */
+raise_place_said(program: text, code: text) := {
+	global module_file
+	global raised_calls
+	if raised_calls is empty or not compiled_with_places(program, code) { return }
+	rows = section_text(module_file, PLACES_SECTION).split("\n").map(row => row.split("\t"))
+	places = raised_calls.flat_map(call => {
+		passed = rows.filter(row => row#1 == text(call.index) and row#2 == call.name and int(row#3) <= call.at)
+		if passed is empty then [] else [passed.last]
+	})
+	if places is empty { return }
+	place = places.find(row => not row#5.starts_with(seed_part(LIBRARY_PART))) ?? places#1
+	line = int(place#4)
+	given = place#5 == STANDARD_INPUT_PATH
+	source = (if given then code else file_text(place#5)).split("\n")
+	named = if given then "" else place#5.split("/").last + " "
+	eprint("${named}line ${line}: ${(source#line).trim()}")
+}

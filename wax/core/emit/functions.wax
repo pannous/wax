@@ -18,6 +18,8 @@ UNPLACED := "this function was never placed"
 /* the top level but the value shown, which a host runs once for a module a program uses (the name warp's hosts run
    it by: core/native/driver.warp, web/playground/host.js); main runs it, then shows */
 INIT_EXPORT := "warp/start"
+RUN_EXPORT := "wax/run"
+UNCAUGHT_EXPORT := "wax/uncaught"
 
 /* A module exports a definition by its id and word, since a dispatching function placed like a definition
    shares its id, but not its word. */

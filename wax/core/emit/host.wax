@@ -142,10 +142,10 @@ value_raising_function(p: Emission) as int := {
 	parameters = [ANYREF, text_layout(p.m)]
 	added_function(p.m, parameters, [], [], local_get(1) + local_get(0) + instruction(THROW, [raised_tag(p)]))
 }
-# An uncaught raise writes its text from the stack and a line end to stderr, then ends the program.
-uncaught(p: Emission) as list<int> := {
-	reported = i64_const(STDERR) + i32_const(1) + runtime_call(p, TEXT_WRITING)
-	reported + i32_const(RAISED_STATUS) + instruction(CALL, [host(p, "proc_exit")])
+# An uncaught raise writes its text and a line end to stderr, then ends the program.
+uncaught(p: Emission) as int := {
+	reported = local_get(0) + i64_const(STDERR) + i32_const(1) + runtime_call(p, TEXT_WRITING)
+	added_function(p.m, [text_layout(p.m)], [], [], reported + i32_const(RAISED_STATUS) + instruction(CALL, [host(p, "proc_exit")]))
 }
 # A helper raises the text on the stack.
 raise_called(p: Emission) as list<int> := helper_call(p, "raise_text", raising_function) + UNREACHABLE

@@ -15,6 +15,7 @@ use extensions.wasm.sections
 use extensions.native.compiler
 use extensions.native.console
 use extensions.native.programs
+use extensions.native.raised
 use extensions.native.host_words
 use extensions.native.commands
 use prove.verdicts
@@ -639,7 +640,11 @@ built_ran(module: int, words: list<text>, code: text) := {
 	if module == 0 { ended(run_status()) }
 	named = source_named(words#2, code)
 	if code is empty { wax_run_options_set("${wax_run_options()}${PROGRAM_OPTION}=${named}\n") }
-	if not module_ran(module, followed(named, words, 3), named) { ended(run_status()) }
+	if not module_ran(module, followed(named, words, 3), named) {
+		status = run_status()
+		raise_place_said(named, code)
+		ended(status)
+	}
 }
 
 # Tell the programs this run runs about the library beside the compiler.

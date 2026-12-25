@@ -82,8 +82,8 @@ emitted(erased: Block, file: text, exports: list<text> = [], memory: MemoryLayou
 	exported(m, INIT_EXPORT, FUNCTION_KIND, init)
 	f = Frame()
 	body = instruction(CALL, [init]) + dropped(code(Block(shown), p, f))
-	main_body = if #m.tags + #m.tag_imports == 0 then body else uncaught_ended(body, p)
-	exported(m, MAIN_EXPORT, FUNCTION_KIND, function_of(m, [], Code([], main_body), f))
+	run_body = function_of(m, [], Code([], body), f)
+	exported(m, MAIN_EXPORT, FUNCTION_KIND, if #m.tags + #m.tag_imports == 0 then run_body else uncaught_ended(run_body, p))
 	functions_exported(statements, exports, p)
 	values_exported(erased, exports, p)
 	any_equality_bodied(p)
@@ -281,10 +281,14 @@ raised_taken(name: Node, wanted: list<int>, error: int, p: Emission, f: Frame) a
 	mismatch_raised = local_get(value) + held.test + I32_EQZ + if_block(raised_on)
 	local_set(value) + local_set(said) + mismatch_raised + local_get(value) + held.taken + local_set(error)
 }
-# the program's code, a raise no Try caught written and the program ended
-uncaught_ended(body: list<int>, p: Emission) as list<int> := {
-	raise_tried = BLOCK + raised_block(p) + try_table(VOID_BLOCK, raised_tag(p), 0, body) + RETURN + END
-	raise_tried + extra_dropped(p) + uncaught(p)
+/* main of a program that may raise: its code run, a raise no Try caught written and the program ended. Both parts are
+   exported, so a host that asks where a raise happened runs the code itself and finds the stack as the raise left it */
+uncaught_ended(run_body: int, p: Emission) as int := {
+	exported(p.m, RUN_EXPORT, FUNCTION_KIND, run_body)
+	ended = helper(p, UNCAUGHT_EXPORT, uncaught)
+	exported(p.m, UNCAUGHT_EXPORT, FUNCTION_KIND, ended)
+	raise_tried = BLOCK + raised_block(p) + try_table(VOID_BLOCK, raised_tag(p), 0, instruction(CALL, [run_body])) + RETURN + END
+	added_function(p.m, [], [], [], raise_tried + extra_dropped(p) + instruction(CALL, [ended]))
 }
 /* the type of the block a raise is caught into, the values its tag carries; the value on top, dropped where only the
    text beneath is wanted */

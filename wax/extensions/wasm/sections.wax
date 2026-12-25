@@ -19,6 +19,9 @@ UNCERTIFIED_SECTION := "wax.uncertified"
 # This custom section names what a module declares beside its exports, a line each: its classes, enums and types, its
 # functions with their parameters' types, `f(any)`, and the libraries it uses.
 DECLARED_SECTION := "wax.declared"
+# This custom section of a debug build names the source of its code, a line for each mark: the function's index and name,
+# the mark's place in its code, the line and the file, tabs between.
+PLACES_SECTION := "wax.places"
 # A module's hash has this range, a prime below 2^56, so a hash times 31 stays an int.
 HASH_RANGE := 72057594037927931
 

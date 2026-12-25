@@ -6,6 +6,7 @@ use types.host
 use extensions.native.host_words
 use extensions.native.linking
 use extensions.native.compiler
+use extensions.native.raised
 use extensions.wasm.sections
 use prove.verdicts
 
@@ -94,6 +95,9 @@ WASI_MODULE := "wasi_snapshot_preview1"
 # what a program's run calls, and a used module's: its top level but the value shown (core/emit/emitter.wax)
 MAIN_NAME := "main"
 INIT_NAME := "warp/start"
+# a program that may raise exports its code without main's catch, and what main does with a raise nothing caught
+RUN_NAME := "wax/run"
+UNCAUGHT_NAME := "wax/uncaught"
 # Every module exports its memory, so a module has started if the linker holds its memory.
 MEMORY_NAME := "memory"
 TABLE_NAME := "warp/functions"
@@ -284,10 +288,13 @@ instance_ran(linker: int, context: int, module: int, importer: text, main: bool)
 	if failed(wasmtime_linker_instantiate(linker, context, module, instance, trap_at), trap_at) { return 0 }
 	finisher_kept(context, instance)
 	item = host_block(EXTERN_BYTES)
-	name = if main then MAIN_NAME else INIT_NAME
-	if wasmtime_instance_export_get(context, instance, name, byte_count(name), item) % BOOL_BYTE == 0 { return instance }
-	if failed(wasmtime_func_call(context, item + EXTERN_VALUE_OFFSET, 0, 0, 0, 0, trap_at), trap_at) then 0 else instance
+	names = if main then [RUN_NAME, MAIN_NAME] else [INIT_NAME]
+	if not names.any(name => export_found(context, instance, name, item)) { return instance }
+	error = wasmtime_func_call(context, item + EXTERN_VALUE_OFFSET, 0, 0, 0, 0, trap_at)
+	if raise_said(context, instance, trap_at) or failed(error, trap_at) then 0 else instance
 }
+# whether the instance exports that name, its item written at `item`
+export_found(context: int, instance: int, name: text, item: int) as bool := wasmtime_instance_export_get(context, instance, name, byte_count(name), item) % BOOL_BYTE != 0
 /* each module the module imports by a .wasm name (`use "m.wasm"`) the linker holds no instance of yet run and kept in
    it under its name, whether each was, a module that is not tried once; each C import as that C function
    (host_words.wax), the WASI calls main.c answers as its */
@@ -389,7 +396,7 @@ imported_values(module: int) as list<text> := {
 	module_items(module, wasmtime_module_imports).filter(imported => wasm_externtype_as_globaltype_const(wasm_importtype_type(imported)) != 0).map(imported => vector_text(wasm_importtype_name(imported)))
 }
 # Check whether the name is a program's main, warp/start, memory, table or exception tag.
-is_program_export(name: text) as bool := name == MAIN_NAME or name == INIT_NAME or name == MEMORY_NAME or name == TABLE_NAME or name == RAISED_NAME
+is_program_export(name: text) as bool := [MAIN_NAME, INIT_NAME, RUN_NAME, UNCAUGHT_NAME, MEMORY_NAME, TABLE_NAME, RAISED_NAME].contains(name)
 # Return the item at index i of a host vector of pointers (size, data).
 vector_item(vector: int, i: int) as int := long_at(long_at(vector + 8) + 8 * i)
 /* the path of the name: as it is when it starts at the root, else in the folder of the file at the path (the current
