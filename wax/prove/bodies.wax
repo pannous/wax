@@ -230,7 +230,7 @@ after_changes(x: Entering) as Entering := if x.whose == ø or not changes_values
 # whether a binder holds a value a call can change in place: any but one no call changes, a type and a proof
 changeable(c: Checker, variable: Term) as bool := {
 	type = if variable_id(variable) == 0 then return no else hypothesis_of(c, variable_id(variable)).type
-	universe_level(type) == ø and not in_prop(type) and not unchanged_in_place(type)
+	universe_level(type) == ø and not is_proposition(c, type) and not unchanged_in_place(type)
 }
 # No call changes a value of these types in place: one held as it is, not by reference (fits.wax is_plain), and a text.
 unchanged_in_place(type: Term?) as bool := is_plain(erased(type)) or erased(type) == TEXT_TERM
