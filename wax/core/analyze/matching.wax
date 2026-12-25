@@ -250,14 +250,15 @@ in_enum(name: Node, type: Term, s: TypingState) as Node := with_fact(name, DEFIN
 case_named(type: Term, name: Node, s: TypingState) as Node? := cases_of(record_named(s.records, type) ?? return ø).find(case => text(case_name(case)) == text(name))
 case_in_enum_typed(name: Node, s: TypingState, subject: Term? = ø) as Node := case_typed_as(name, name, [], s, subject_holder(name, subject, s))
 /* the type a case pattern's value has on a subject of its enum: the subject's; of a case writing the member it gives,
-   that member settled against the subject's, `same` on a `Same(1, 1)`; none on a subject of another type, where the
-   pattern keeps its enum's own type and fits no value (pattern_typed) */
+   that member, or the subject's where the match finds the member's letters, `refl` on an `Equal(int, a, b)`;
+   none on a subject of another type, where the pattern keeps its enum's own type and fits no value (pattern_typed) */
 subject_holder(called: Node, subject: Term?, s: TypingState) as Term? := {
 	enum = enum_declaring(s.records, called)
 	case = case_declaring(s.records, called)
 	if subject == ø or not of_enum(subject!, enum) then ø else if case_result(case) == ø then subject else {
 		made = case_signature(enum, case, called, s)
-		holder_bound(enum, case, made, letter_holes(made, s), called, s, subject)
+		bound = letter_holes(made, s)
+		if bound is empty then holder_bound(enum, case, made, bound, called, s, subject) else subject
 	}
 }
 field_names(fields: list) as text := fields.map(field => text(declared_name(field))).join(", ")
