@@ -139,7 +139,7 @@ Wax reads it as `a != b`: `3 is not 4` is true, and so is `3 isn't 4`.
 
 ### Broadcasting  
 
-Broadcasting applies to functions and operators, except where an operator has a meaning of its own for lists ([[operator]]):  
+Functions broadcast over lists ([[broadcasting]]). Operators do not broadcast, `./` does ([[operator]]):  
 
 ```text
 # sketch: list operators (list + item is an ambiguity error now)

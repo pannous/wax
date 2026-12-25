@@ -22,7 +22,7 @@ check("enums that name each other are one block", said_of("mutual", "enum Even: 
 check("the axioms a law rests on", said_of("axioms", "axiom choice(a: Prop): a\nlaw anything(a: Prop): a := choice(a)\nlaw itself(a: Prop, h: a): a := h\naxioms of anything\naxioms of itself"), "[choice]\n[]\nchoice: Axiom\nanything: Proved, rests on choice\nitself: Proved")
 STRUCTURES := "enum Equal(T: Sort(u), a: T): T -> Prop { refl: Equal(T, a, a) }\naxiom num: Type\nenum Couple(A: Type, B: Type): Type { make(first: A, second: B): Couple(A, B) }\nenum Single: Type { star: Single }\nenum bool: Type { no: bool, yes: bool }\n"
 check("two proofs of one proposition are equal", said_of("proofs", "axiom P: Prop\naxiom h1: P\naxiom h2: P\naxiom Q(x: P): Prop\naxiom q: Q(h1)\nirrelevant: Q(h2) := q"), "")
-check("yes is not no", refused_by(said_of("yes_no", STRUCTURES + "law bad: Equal[1](bool, bool.yes, bool.no) := Equal.refl[1](bool, bool.yes)")), "refused by value type")
+check("yes is not no", refused_by(said_of("yes_no", "law bad: Equal(bool, yes, no) := Equal.refl(bool, yes)")), "refused by value type")
 check("two proofs of one proposition are equal under binders too", said_of("proofs_under", "irrelevant(P: Prop, Q: P -> Prop, h1: P, h2: P, q: Q(h1)): Q(h2) := q"), "")
 PAIRED := STRUCTURES + "axiom a: num\naxiom b: num\naxiom p: Couple(num, num)\n"
 check("a proof is never taken apart into data", refused_by(said_of("proof_kept", "use logic\nwhich(p: A or B): bool := match p { left(a) => yes; right(b) => no }")), "refused by value type")

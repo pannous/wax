@@ -21,7 +21,7 @@ check("a proof for every type that may not end is no proof", refused_by(verified
 # wiki/proof.md "Computing in a proof" and "Chains": a fold and a function value compute in a law, a chain of steps proves
 check("a fold computes in a law as in a run", verified("folded", "law folded: [1, 2, 3].fold(0, (total, x) => total * 10 + x) == 123 := refl"), "folded: Proved")
 check("a function value written in a law computes", verified("twice_law", "twice(f: int -> int, x: int) := f(f(x))\ninc(x: int) := x + 1\nlaw t: twice(inc, 3) == 5 := refl"), "t: Proved")
-check("a theorem proved by a chain of steps is Proved", verified("chained", "law plus_nothing(a: int): a + 0 == a := by arithmetic\nlaw swapped(a: int, b: int): a + b == b + a := by arithmetic\ntheorem swap_steps(a: int, b: int): a + b + 0 == b + a :=\n\ta + b + 0 == a + b by plus_nothing\n\ta + b == b + a by swapped\n\ta + b + 0 == b + a by equal_transitive"), "swap_steps: Proved")
+check("a theorem proved by a chain of steps is Proved", verified("chained", "law plus_nothing(a: int): a + 0 == a := by arithmetic\nlaw swapped(a: int, b: int): a + b == b + a := by arithmetic\ntheorem swap_steps(a: int, b: int): a + b + 0 == b + a :=\n\ta + b + 0 == a + b by plus_nothing\n\ta + b == b + a by swapped\n\ta + b + 0 == b + a by equal_transitive"), "plus_nothing: Proved\nswapped: Proved\nswap_steps: Proved")
 # wiki/law.md: a proof apart from its law, `proof k: …`, found by the law's name, in the program or a module it uses
 proved_apart = "proof double_even:\n\tmatch n { zero => Even.zero; successor(k) => Even.step(double_even(k)) }\n"
 stated = double + "law double_even(n: nat): Even(double(n))\n"
