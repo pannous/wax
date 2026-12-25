@@ -19,23 +19,23 @@ variable {state after : State} {first second : Form} {a b : Int}
 /-- A call of a function that only runs an operation on its two parameters. -/
 theorem in_place {function : String} {operationName one two : String} {result : Value}
     (known : exported.function function = some ⟨function, [one, two], .prim operationName [.name one, .name two]⟩)
-    (apart : (two == one) = false) (computes : operation operationName [.int a, .int b] = .value result)
+    (apart : (two == one) = false) (computes : ∀ state : State, state.operate operationName [.int a, .int b] = (state, .value result))
     (given : Give exported state [first, second] after [.int a, .int b]) :
     Ends exported state (.call function [first, second]) after (.value result) := by
   have body : Ends exported { after with locals := [one, two].zip [.int a, .int b] } (.prim operationName [.name one, .name two])
       { after with locals := [one, two].zip [.int a, .int b] } (.value result) :=
-    Ends.prim (.cons (.name (by simp [State.read, List.lookup])) (.cons (.name (by simp [State.read, List.lookup, apart])) .nil)) computes (by simp)
+    Ends.prim (.cons (.name (by simp [State.read, List.lookup])) (.cons (.name (by simp [State.read, List.lookup, apart])) .nil)) (computes _) (by simp)
   exact Ends.call given known rfl body (by simp [called])
 
 theorem less (given : Give exported state [first, second] after [.int a, .int b]) :
     Ends exported state (.call belowKey [first, second]) after (.value (.truth (a < b))) :=
-  in_place (by rfl) (by rfl) (by simp [operation]) given
+  in_place (by rfl) (by rfl) (fun _ => by simp [State.operate, operation]) given
 theorem minus (given : Give exported state [first, second] after [.int a, .int b]) :
     Ends exported state (.call minusKey [first, second]) after (.value (.int (a - b))) :=
-  in_place (by rfl) (by rfl) (by simp [operation]) given
+  in_place (by rfl) (by rfl) (fun _ => by simp [State.operate, operation]) given
 theorem times (given : Give exported state [first, second] after [.int a, .int b]) :
     Ends exported state (.call timesKey [first, second]) after (.value (.int (a * b))) :=
-  in_place (by rfl) (by rfl) (by simp [operation]) given
+  in_place (by rfl) (by rfl) (fun _ => by simp [State.operate, operation]) given
 
 /-! ### The kernel's factorial, by its own body -/
 

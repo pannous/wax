@@ -2,6 +2,16 @@
    run is given a depth and says when the depth ends it, so it is a total function, and one that `#eval` runs. -/
 namespace Language.Forms
 
+/-- What an arm of a match asks of a value: a case's parts each fit a pattern of their own; a name holds what stands there. -/
+inductive Pattern where
+  | any
+  | name (key : String)
+  | number (value : Int)
+  | truth (value : Bool)
+  | text (value : String)
+  | case (word : String) (parts : List Pattern)
+deriving Repr, Inhabited
+
 /-- A form after typing and erasure. Names are the places of their definitions, as the emitter reads them. -/
 inductive Form where
   | number (value : Int)
@@ -19,6 +29,22 @@ inductive Form where
   | leave
   | again
   | prim (operation : String) (arguments : List Form)
+  /-- A value of a case of an enum, with its parts in the order they are declared. -/
+  | case (word : String) (parts : List Form)
+  /-- The result of the first of these patterns that the subject fits, its names holding their parts. -/
+  | fits (subject : Form) (patterns : List Pattern) (results : List Form)
+  /-- A new instance of a class. -/
+  | record (word : String) (fields : List String) (parts : List Form)
+  | get (subject : Form) (field : String)
+  | put (subject : Form) (field : String) (value : Form)
+  /-- A new list of these items. -/
+  | listed (items : List Form)
+  /-- A function as a value: these variables of the running function are held in it, by the names its body reads. -/
+  | function (key : String) (captured : List String)
+  | apply (function : Form) (arguments : List Form)
+  /-- A variable of the program's own, read and written from every function. -/
+  | shared (key : String)
+  | share (key : String) (value : Form)
   /-- A form the export has no case for; a run that meets it is stuck. -/
   | other (word : String)
 deriving Repr, Inhabited
@@ -38,15 +64,52 @@ inductive Value where
   | int (value : Int)
   | truth (value : Bool)
   | text (value : String)
+  /-- An instance of a class, by its place among the objects: two instances with equal fields are two. -/
   | object (address : Nat)
+  /-- A value of a case never changes, so it is its parts. -/
+  | case (word : String) (parts : List Value)
+  | function (key : String) (captured : List (String × Value))
   | nothing
-deriving Repr, DecidableEq, Inhabited
+deriving Repr, BEq, Inhabited
+
+mutual
+/-- What a pattern's names hold where the value fits it. -/
+def Pattern.held : Pattern → Value → Option (List (String × Value))
+  | .any, _ => some []
+  | .name key, value => some [(key, value)]
+  | .number wanted, .int value => if value = wanted then some [] else none
+  | .truth wanted, .truth value => if value = wanted then some [] else none
+  | .text wanted, .text value => if value = wanted then some [] else none
+  | .case word patterns, .case found parts => if found = word then Pattern.allHeld patterns parts else none
+  | _, _ => none
+def Pattern.allHeld : List Pattern → List Value → Option (List (String × Value))
+  | [], [] => some []
+  | pattern :: patterns, part :: parts => match pattern.held part, Pattern.allHeld patterns parts with
+    | some first, some more => some (first ++ more)
+    | _, _ => none
+  | _, _ => none
+end
+/-- The first of these patterns the value fits: what its names hold, and its result. -/
+def chosen : List Pattern → List Form → Value → Option (List (String × Value) × Form)
+  | pattern :: patterns, result :: results, value => match pattern.held value with
+    | some held => some (held, result)
+    | none => chosen patterns results value
+  | _, _, _ => none
+
+/-- What changes in place: an instance of a class or a list. -/
+inductive Object where
+  | record (word : String) (fields : List (String × Value))
+  | list (items : List Value)
+deriving Repr, BEq, Inhabited
+def Object.fields : Object → List (String × Value)
+  | .record _ fields => fields
+  | .list _ => []
 
 /-- What a run changes: the variables of the function that runs, the program's own, the objects, the output. -/
 structure State where
   locals : List (String × Value) := []
   globals : List (String × Value) := []
-  objects : List (List Value) := []
+  objects : List Object := []
   output : List String := []
 deriving Repr, Inhabited
 
@@ -61,19 +124,46 @@ inductive Outcome where
   | stopped (why : String)
   | stuck (why : String)
   | deeper
-deriving Repr, DecidableEq, Inhabited
+deriving Repr, BEq, Inhabited
 
 def Program.function (program : Program) (key : String) : Option Function := program.functions.find? (·.key == key)
 
-def State.read (state : State) (key : String) : Option Value := state.locals.lookup key <|> state.globals.lookup key
+def State.read (state : State) (key : String) : Option Value := state.locals.lookup key
 
 def replaced (key : String) (value : Value) (variables : List (String × Value)) : List (String × Value) :=
   (key, value) :: variables.filter (·.1 != key)
 
-/-- A variable of the program's own is written there, any other is the running function's. -/
-def State.write (state : State) (key : String) (value : Value) : State :=
-  if (state.globals.lookup key).isSome then { state with globals := replaced key value state.globals }
-  else { state with locals := replaced key value state.locals }
+def State.write (state : State) (key : String) (value : Value) : State := { state with locals := replaced key value state.locals }
+def State.share (state : State) (key : String) (value : Value) : State := { state with globals := replaced key value state.globals }
+
+/-- These names written in turn. -/
+def State.hold (state : State) (held : List (String × Value)) : State := held.foldl (fun state (key, value) => state.write key value) state
+def State.made (state : State) (object : Object) : State × Outcome :=
+  ({ state with objects := state.objects ++ [object] }, .value (.object state.objects.length))
+/-- What stands in a field of the object a value is. -/
+def State.part (state : State) (field : String) : Value → Option Value
+  | .object address => state.objects[address]?.bind (·.fields.lookup field)
+  | _ => none
+def State.changed (state : State) (field : String) : List Value → State × Outcome
+  | [.object address, value] => match state.objects[address]? with
+    | some (.record word fields) => ({ state with objects := state.objects.set address (.record word (replaced field value fields)) }, .value value)
+    | _ => (state, .stuck s!"the field {field} of no object")
+  | _ => (state, .stuck s!"the field {field} of no object")
+def State.items (state : State) (address : Nat) : Option (List Value) := match state.objects[address]? with
+  | some (.list items) => some items
+  | _ => none
+
+/-! Two ints bit by bit, a negative one as its two's complement without end. -/
+def bitsAnd : Int → Int → Int
+  | .ofNat a, .ofNat b => (a &&& b : Nat)
+  | .ofNat a, .negSucc b => (a ^^^ (a &&& b) : Nat)
+  | .negSucc a, .ofNat b => (b ^^^ (b &&& a) : Nat)
+  | .negSucc a, .negSucc b => .negSucc (a ||| b)
+def bitsXor : Int → Int → Int
+  | .ofNat a, .ofNat b => (a ^^^ b : Nat)
+  | .ofNat a, .negSucc b => .negSucc (a ^^^ b)
+  | .negSucc a, .ofNat b => .negSucc (a ^^^ b)
+  | .negSucc a, .negSucc b => (a ^^^ b : Nat)
 
 /-- What the operations the slice uses compute; an int is any whole number (kernel/primitives.wax INT_ROWS). -/
 def operation : String → List Value → Outcome
@@ -87,9 +177,38 @@ def operation : String → List Value → Outcome
   | "int.gt", [.int a, .int b] => .value (.truth (a > b))
   | "int.ge", [.int a, .int b] => .value (.truth (a ≥ b))
   | "i64.eq", [.int a, .int b] => .value (.truth (a = b))
+  | "i64.ne", [.int a, .int b] => .value (.truth (a ≠ b))
+  | "int.and", [.int a, .int b] => .value (.int (bitsAnd a b))
+  | "int.xor", [.int a, .int b] => .value (.int (bitsXor a b))
+  | "int.shl", [.int a, .int n] => if n < 0 then .stuck "a shift by less than nothing" else .value (.int (a * 2 ^ n.toNat))
+  | "int.shr", [.int a, .int n] => if n < 0 then .stuck "a shift by less than nothing" else .value (.int (a >>> n.toNat))
+  | "ref.is_null", [a] => .value (.truth (a matches .nothing))
+  | "text.equal", [.text a, .text b] => .value (.truth (a = b))
+  | "optional_value", [a] => .value a
   | "raise_text", [.text a] => .raised (.text a)
   | "i32.eqz", [.truth a] => .value (.truth (!a))
   | name, _ => .stuck s!"the operation {name} on these values"
+
+/-- What wax says of a list's place that holds no item. -/
+def noItem : Outcome := .raised (.text "this list has no item at this place")
+/-- What the operations on lists do; a place counts from 0. -/
+def State.operate (state : State) : String → List Value → State × Outcome
+  | "list_count", [.object address] => match state.items address with
+    | some items => (state, .value (.int items.length))
+    | none => (state, .stuck "the count of no list")
+  | "list_item", [.object address, .int place] => match state.items address with
+    | some items => (state, if place < 0 then noItem else (items[place.toNat]?.map Outcome.value).getD noItem)
+    | none => (state, .stuck "an item of no list")
+  | "list_add", [.object address, value] => match state.items address with
+    | some items => ({ state with objects := state.objects.set address (.list (items ++ [value])) }, .value .nothing)
+    | none => (state, .stuck "an item added to no list")
+  | "list_set", [.object address, .int place, value] => match state.items address with
+    | some items => if 0 ≤ place ∧ place < items.length then ({ state with objects := state.objects.set address (.list (items.set place.toNat value)) }, .value .nothing) else (state, noItem)
+    | none => (state, .stuck "an item set in no list")
+  | "list_slice", [.object address, .int start, .int count] => match state.items address with
+    | some items => if 0 ≤ start ∧ 0 ≤ count ∧ start + count ≤ items.length then state.made (.list ((items.drop start.toNat).take count.toNat)) else (state, noItem)
+    | none => (state, .stuck "a slice of no list")
+  | name, values => (state, operation name values)
 
 /-- Runs forms in turn; the values where each gave one, else how the first that gave none ended. -/
 def runAll (run : State → Form → State × Outcome) : State → List Form → State × (List Value ⊕ Outcome)
@@ -156,6 +275,18 @@ def run (program : Program) : Nat → State → Form → State × Outcome
             let (after, ending) := run program depth inside function.body
             ({ after with locals := state.locals }, called ending)
           else (state, .stuck s!"{key} given {values.length} arguments")
+    | .apply function arguments =>
+      match runAll (run program depth) state (function :: arguments) with
+      | (state, .inr ending) => (state, ending)
+      | (state, .inl (.function key captured :: values)) =>
+        match program.function key with
+        | none => (state, .stuck s!"no function {key}")
+        | some function =>
+          if function.parameters.length = values.length then
+            let (after, ending) := run program depth { state with locals := captured ++ function.parameters.zip values } function.body
+            ({ after with locals := state.locals }, called ending)
+          else (state, .stuck s!"{key} given {values.length} arguments")
+      | (state, .inl _) => (state, .stuck "a call of no function")
     | .choose condition yes no =>
       match run program depth state condition with
       | (state, .value (.truth true)) => run program depth state yes
@@ -186,8 +317,49 @@ def run (program : Program) : Nat → State → Form → State × Outcome
     | .again => (state, .next)
     | .prim name arguments =>
       match runAll (run program depth) state arguments with
-      | (state, .inl values) => (state, operation name values)
+      | (state, .inl values) => state.operate name values
       | (state, .inr ending) => (state, ending)
+    | .case word parts =>
+      match runAll (run program depth) state parts with
+      | (state, .inl values) => (state, .value (.case word values))
+      | (state, .inr ending) => (state, ending)
+    | .record word fields parts =>
+      match runAll (run program depth) state parts with
+      | (state, .inl values) => state.made (.record word (fields.zip values))
+      | (state, .inr ending) => (state, ending)
+    | .get subject field =>
+      match run program depth state subject with
+      | (state, .value value) => match state.part field value with
+        | some part => (state, .value part)
+        | none => (state, .stuck s!"no field {field}")
+      | ending => ending
+    | .put subject field value =>
+      match runAll (run program depth) state [subject, value] with
+      | (state, .inl values) => state.changed field values
+      | (state, .inr ending) => (state, ending)
+    | .fits subject patterns results =>
+      match run program depth state subject with
+      | (state, .value value) =>
+        match chosen patterns results value with
+        | some (held, result) => run program depth (state.hold held) result
+        | none => (state, .value .nothing)
+      | ending => ending
+    | .listed items =>
+      match runAll (run program depth) state items with
+      | (state, .inl values) => state.made (.list values)
+      | (state, .inr ending) => (state, ending)
+    | .function key captured =>
+      match captured.mapM state.read with
+      | some values => (state, .value (.function key (captured.zip values)))
+      | none => (state, .stuck s!"{key} holds a variable before it has a value")
+    | .shared key =>
+      match state.globals.lookup key with
+      | some value => (state, .value value)
+      | none => (state, .stuck s!"{key} is read before it has a value")
+    | .share key value =>
+      match run program depth state value with
+      | (state, .value value) => (state.share key value, .value value)
+      | ending => ending
     | .other word => (state, .stuck s!"the form {word}")
 
 /-! ### More depth changes nothing about a run that ends -/
@@ -227,6 +399,39 @@ theorem run_deeper (program : Program) (depth : Nat) : ∀ state form,
       rw [all]; intro e; apply h; split <;> simp_all
     case prim name arguments =>
       rw [all]; intro e; apply h; split <;> simp_all
+    case case word parts =>
+      rw [all]; intro e; apply h; split <;> simp_all
+    case record word fields parts =>
+      rw [all]; intro e; apply h; split <;> simp_all
+    case put subject field value =>
+      rw [all]; intro e; apply h; split <;> simp_all
+    case listed items =>
+      rw [all]; intro e; apply h; split <;> simp_all
+    case share key value =>
+      rw [ih]; intro e; apply h; split <;> simp_all
+    case apply function arguments =>
+      have a : (runAll (run program depth) state (function :: arguments)).2 ≠ .inr .deeper := by
+        intro e; apply h; split <;> simp_all
+      rw [all _ _ a]
+      split at h
+      · simp_all
+      · split at h
+        · simp_all
+        · split at h
+          · next fits =>
+            simp only [ite_eq_left fits]
+            rw [ih _ _ fun e => h (by simp only [e, called])]
+          · next unfit => simp only [ite_eq_right unfit]
+      · simp_all
+    case get subject field =>
+      rw [ih]; intro e; apply h; split <;> simp_all
+    case fits subject patterns results =>
+      have c : (run program depth state subject).2 ≠ .deeper := by
+        intro e; apply h; split <;> simp_all
+      rw [ih _ _ c]
+      split at h
+      · split at h <;> simp_all
+      · simp_all
     case set key value =>
       rw [ih]; intro e; apply h; split <;> simp_all
     case give value =>
@@ -337,9 +542,41 @@ theorem Ends.block {forms : List Form} {values : List Value} (h : Give program s
     Ends program state (.block forms) after (.value (last values)) := by
   obtain ⟨d, h⟩ := h; exact ⟨by simp, d + 1, by simp only [run, h]⟩
 
+theorem item_called (item : Option Value) : called ((item.map .value).getD noItem) = (item.map .value).getD noItem := by cases item <;> rfl
+/-- An operation ends with a value, a raise or a stop, as a call does. -/
+theorem operate_called (state : State) (name : String) (values : List Value) : called (state.operate name values).2 = (state.operate name values).2 := by
+  unfold State.operate operation
+  repeat' split
+  all_goals first | rfl | exact item_called _
+/-- An operation neither reads nor writes the variables. -/
+theorem operate_beside (state : State) (locals : List (String × Value)) (name : String) (values : List Value) :
+    { state with locals := locals }.operate name values = ({ (state.operate name values).1 with locals := locals }, (state.operate name values).2) := by
+  unfold State.operate
+  simp only [State.items, State.made]
+  repeat' split
+  all_goals first | rfl | simp_all
+
 theorem Ends.prim {name : String} {forms : List Form} {values : List Value} (h : Give program state forms after values)
-    (gives : operation name values = outcome) (ended : outcome ≠ .deeper) : Ends program state (.prim name forms) after outcome := by
+    (gives : after.operate name values = (last', outcome)) (ended : outcome ≠ .deeper) : Ends program state (.prim name forms) last' outcome := by
   obtain ⟨d, h⟩ := h; exact ⟨ended, d + 1, by simp only [run, h, gives]⟩
+
+theorem Ends.case {word : String} {forms : List Form} {values : List Value} (h : Give program state forms after values) :
+    Ends program state (.case word forms) after (.value (.case word values)) := by
+  obtain ⟨d, h⟩ := h; exact ⟨by simp, d + 1, by simp only [run, h]⟩
+theorem Ends.record {word : String} {fields : List String} {forms : List Form} {values : List Value} (h : Give program state forms after values) :
+    Ends program state (.record word fields forms) { after with objects := after.objects ++ [.record word (fields.zip values)] } (.value (.object after.objects.length)) := by
+  obtain ⟨d, h⟩ := h; exact ⟨by simp, d + 1, by simp only [run, h, State.made]⟩
+theorem Ends.get {field : String} {value part : Value} (h : Ends program state form after (.value value)) (there : after.part field value = some part) :
+    Ends program state (.get form field) after (.value part) := by
+  obtain ⟨_, d, h⟩ := h; exact ⟨by simp, d + 1, by simp only [run, h, there]⟩
+theorem Ends.fits {patterns : List Pattern} {results : List Form} {value : Value} {held : List (String × Value)} {result : Form} (h : Ends program state form after (.value value))
+    (first : chosen patterns results value = some (held, result)) (then_ : Ends program (after.hold held) result last' outcome) :
+    Ends program state (.fits form patterns results) last' outcome := by
+  obtain ⟨c, a, h⟩ := h; obtain ⟨ended, b, g⟩ := then_
+  refine ⟨ended, a + b + 1, ?_⟩
+  have g := ends_from g ended a
+  rw [Nat.add_comm b a] at g
+  simp only [run, ends_from h c b, first, g]
 
 theorem Ends.set {key : String} {value : Value} (h : Ends program state form after (.value value)) :
     Ends program state (.set key form) (after.write key value) (.value value) := by
@@ -550,10 +787,10 @@ theorem Ends.same {state after after' : State} {form : Form} {one other : Outcom
 /-! The evaluator itself, on 10! by its recursion. -/
 def factorial : Program := ⟨[⟨"factorial", ["n"], .choose (.prim "int.lt" [.name "n", .number 2]) (.number 1)
   (.prim "int.mul" [.name "n", .call "factorial" [.prim "int.sub" [.name "n", .number 1]]])⟩], []⟩
-#guard (run factorial 100 {} (.call "factorial" [.number 10])).2 = .value (.int 3628800)
+#guard (run factorial 100 {} (.call "factorial" [.number 10])).2 == .value (.int 3628800)
 def summed : Program := ⟨[⟨"summed", ["n"], .block [.set "total" (.number 0),
   .count "i" (.name "n") (.block [.choose (.prim "i64.eq" [.name "i", .number 3]) .again .nothing,
     .set "total" (.prim "int.add" [.name "total", .name "i"])]), .name "total"]⟩], []⟩
-#guard (run summed 100 {} (.call "summed" [.number 10])).2 = .value (.int 52)
+#guard (run summed 100 {} (.call "summed" [.number 10])).2 == .value (.int 52)
 
 end Language.Forms

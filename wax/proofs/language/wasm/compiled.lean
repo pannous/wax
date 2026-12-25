@@ -208,12 +208,11 @@ theorem last_skips (h : values ≠ []) : Language.Forms.last (skipped :: values)
 
 /-- Each known name's value stands in its local. -/
 structure Good (heap : Heap functions) (size : Nat) (slots : Slots) (state : State) (s : store) (locals : Locals) : Prop where
-  own : state.globals = []
   size_is : locals.size = size
   holds : ∀ key place type, slots.lookup key = some (place, type) → ∃ value v, state.locals.lookup key = some value ∧ At locals place v ∧ Stands heap s type value [v]
 
 theorem Good.later {state : State} (h : Good heap size slots state s locals) (later : heap.Later s s') : Good heap size slots state s' locals :=
-  ⟨h.own, h.size_is, fun key place type known => let ⟨value, v, a, b, c⟩ := h.holds key place type known; ⟨value, v, a, b, c.later later⟩⟩
+  ⟨h.size_is, fun key place type known => let ⟨value, v, a, b, c⟩ := h.holds key place type known; ⟨value, v, a, b, c.later later⟩⟩
 
 theorem lookup_mem {slots : Slots} (h : slots.lookup key = some entry) : (key, entry) ∈ slots := by
   induction slots with
@@ -226,7 +225,7 @@ theorem lookup_mem {slots : Slots} (h : slots.lookup key = some entry) : (key, e
     · exact List.mem_cons_of_mem _ (ih h)
 
 theorem Good.scratch {state : State} (h : Good heap size slots state s locals) (unused : slots.unused place) : Good heap size slots state s (locals.set! place.toNat v) :=
-  ⟨h.own, by rw [size_set]; exact h.size_is, fun key at_place type known =>
+  ⟨by rw [size_set]; exact h.size_is, fun key at_place type known =>
     let ⟨value, v, a, b, c⟩ := h.holds key at_place type known
     ⟨value, v, a, at_other (unused _ (lookup_mem known)) b, c⟩⟩
 
@@ -256,7 +255,7 @@ theorem Compiled.grows (h : Compiled m size gives last labels slots forms types 
   | _ => exact id
 
 theorem Good.fewer {state : State} (h : Good heap size after state s locals) (grows : ∀ {key entry}, slots.lookup key = some entry → after.lookup key = some entry) : Good heap size slots state s locals :=
-  ⟨h.own, h.size_is, fun key place type known => h.holds key place type (grows known)⟩
+  ⟨h.size_is, fun key place type known => h.holds key place type (grows known)⟩
 theorem Good.scratches {state : State} (h : Good heap size slots state s locals) (l_unused : slots.unused l) (r_unused : slots.unused r) (o_unused : slots.unused o) :
     Good heap size slots state s (((locals.set! r.toNat a).set! l.toNat b).set! o.toNat c) := ((h.scratch r_unused).scratch l_unused).scratch o_unused
 
@@ -264,9 +263,9 @@ theorem Good.scratches {state : State} (h : Good heap size slots state s locals)
 theorem Good.write {state : State} (h : Good heap size slots state s locals) (free : slots.free place key) (inside : place.toNat < size) (stands : Stands heap s type value [v]) :
     Good heap size ((key, place, type) :: slots) (state.write key value) s (locals.set! place.toNat (some v)) := by
   have write : state.write key value = { state with locals := Language.Forms.replaced key value state.locals } := by
-    simp [State.write, h.own]
+    simp [State.write]
   rw [write]
-  refine ⟨h.own, by rw [size_set]; exact h.size_is, fun name at_place at_type known => ?_⟩
+  refine ⟨by rw [size_set]; exact h.size_is, fun name at_place at_type known => ?_⟩
   rw [List.lookup_cons] at known
   split at known
   · next is =>
@@ -313,15 +312,17 @@ theorem word_ends {name : String} {parameters : List String} {operation : String
     unfold Language.Forms.run at run
     simp only at run
     split at run
-    · next values inner =>
+    · next after_forms values inner =>
       have size := given_length inner
-      simp only [Prod.mk.injEq] at run
-      obtain ⟨rfl, means⟩ := run
-      have kept : Language.Forms.called ending = ending := by
-        cases ending <;> first | rfl | (exfalso; revert means; unfold Language.Forms.operation; split <;> (try split) <;> simp)
+      have means := run
+      have kept := Language.Forms.operate_called after_forms operation values
+      have own := Language.Forms.operate_beside after_forms after_forms.locals operation values
+      have beside := Language.Forms.operate_beside after_forms (parameters.zip values) operation values
+      rw [means] at kept own beside
       have := Language.Forms.Ends.call (values := values) ⟨d, inner⟩ known (count.trans size.symm)
-        (.prim (Language.Forms.names_give apart (count.trans size.symm) fun _ _ found => found) means ended) (by rw [kept]; exact ended)
-      rwa [kept] at this
+        (.prim (Language.Forms.names_give apart (count.trans size.symm) fun _ _ found => found) beside ended) (by rw [kept]; exact ended)
+      rw [kept] at this
+      simpa only [← (Prod.mk.inj own).1] using this
     · next inner => cases run; exact (Language.Forms.Stops.call ⟨ended, d, inner⟩).ends
 
 /-- A block's first statement put before it. -/

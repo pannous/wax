@@ -39,6 +39,8 @@ code is computed (`straight.lean`), the rows of int arithmetic follow (`guards.l
   their names only. They need `Runs`, the meaning of the forms of wax/kernel/forms.wax as Lean data, and an export of  
   a function's forms. That is the `Means` of theorem 3 too: one meaning serves both. It is an evaluator given a depth,  
   whose outcome is a value, a raise, stuck or out of depth, over a state with a heap, so it is run against real runs.  
+  For the kernel's functions on terms `kernel/named.lean` finds a function of the exported program by its signature,  
+  `forms_meet.lean` computes what a body does down to its calls, and `kernel/loops.lean` has the rule for loops.  
 - **Both ways at once**: a pure function has a Lean definition and forms. A bridge, `Runs f args v → v = f args`, joins  
   them, so what is proven of the definition holds for the run; it is what `EndingRuns` of `levels.lean` assumes.  
 - An int is unbounded: a small one an i64, any other a big int through the library's words, whose contract is a named  
@@ -57,7 +59,7 @@ Beside Lean's three axioms:
 | wasm-merge and Binaryen keep what a module does | `Checks` reads each module as the emitter writes it; the program that ships is these modules joined and optimized |  
 | each host operation does what its row declares | the bottom of the proof |  
 | a wax text is a Lean String, equal and joined as Lean's are | the export writes it so; the kernel computes these two operations only |  
-| `Fail` stands in no statement and no proof | the kernel holds `Fail : (A : Sort u) → A` as a row resting on nothing, so an environment with it is no `Declared` one of theorem 1 |  
+| `Fail` stands in no statement and no proof | the kernel holds `Fail : (A : Sort u) → A` as a row that `axioms of` names, so an environment with it is no `Declared` one of theorem 1 |  
 | a signed certificate's proof was checked, effects included | the trust model of wiki/proof.md |  
 
 Preconditions the checker theorem carries until a proof about their makers discharges them: a numeral is never negative,  

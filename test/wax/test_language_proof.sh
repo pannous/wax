@@ -45,11 +45,26 @@ remainder_exact rests on Classical.choice, Quot.sound, propext
 below_exact rests on nothing
 at_most_exact rests on nothing"
 
+# a folder's modules compiled for the ones after them to import: <folder> <LEAN_PATH> <module>...; what Lean says of them
+lean_modules() {
+	local module
+	for module in "${@:3}"; do (cd "$1" && LEAN_PATH="$2" lean -R . -o "$module.olean" "$module.lean" 2>&1); done
+}
+forms_exported terms >"$folder/terms.forms.lean" || exit 1
+mkdir -p "$folder/kernel"
+cp "$language"/kernel/*.lean "$language/forms.lean" "$language/forms_meet.lean" "$folder/kernel/"
+{ echo 'import Lean'; cat "$language/names.lean"; } >"$folder/kernel/names.lean"
+{ echo 'import forms'; cat "$folder/terms.forms.lean"; } >"$folder/kernel/terms_forms.lean"
+check "the compiled kernel puts values into a term, takes names out of it and compares terms as the calculus says" \
+"$(lean_modules "$folder/kernel" . forms forms_meet names terms_forms named trees placed loops lists every compared same)" \
+"placed_all_is rests on Classical.choice, Quot.sound, propext
+bound_from_is rests on Classical.choice, Quot.sound, propext
+same_is rests on Classical.choice, Quot.sound, propext"
+
 # The emitted wasm: its semantics is WasmPi's (notes/language-proof.md "What is reused"), built beside this tree's data
 wasmpi="$tree/data/lean/wasmpi/.lake/build/lib/lean"
 [ -f "$wasmpi/WasmPi/Execution/Modules.olean" ] || { skipped "the theorems about the emitted wasm" "no built WasmPi at $wasmpi"; exit "$failures"; }
-# a Lean module of the test's folder, compiled for the ones after it to import: what Lean says of it
-lean_module() { (cd "$folder/wasm" && LEAN_PATH="$wasmpi:." lean -R . -o "$1.olean" "$1.lean" 2>&1); }
+lean_module() { lean_modules "$folder/wasm" "$wasmpi:." "$@"; }
 mkdir -p "$folder/wasm"
 cp "$language"/wasm/*.lean "$language/forms.lean" "$folder/wasm/"
 cp "$folder/words.lean" "$folder/wasm/words.lean"
@@ -67,7 +82,7 @@ module_read() {
 # the functions of the module just read whose code is what their forms compile to
 compiled_functions() { /usr/bin/grep "^  .*(" "$folder/$1.checked" | /usr/bin/grep -v "^  not "; }
 
-for module in runs within instructions straight forms words guards calls rows compiled; do lean_module "$module"; done >"$folder/modules.said"
+lean_module runs within instructions straight forms words guards calls rows compiled >"$folder/modules.said"
 check "a finished call of code that stands for forms ends as the forms mean: a value, a raise or a trap" "$(lean_module sound)" \
 "compiled_right rests on Classical.choice, Quot.sound, propext"
 check "code that the checker accepts stands for its forms" "$(lean_module checks)" \

@@ -1,0 +1,7 @@
+# The kernel's own functions on terms, whose compiled forms the theorems of kernel/ speak of
+use "../../kernel/terms.wax"
+
+open_twice() as Term := lambda("x", PROP, apply(bound(1), apply(bound(0), free(7))))
+print(same(placed_all(open_twice(), 0, [PROP]), lambda("y", PROP, apply(PROP, apply(bound(0), free(7))))))
+print(same(bound_from(open_twice(), 0, 7), lambda("x", PROP, apply(bound(1), apply(bound(0), bound(1))))))
+print(same(placed_all(open_twice(), 0, [free(3)]), open_twice()))

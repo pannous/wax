@@ -9,6 +9,9 @@ use core.analyze.modules
 use core.analyze.types
 use core.emit.erasure
 use core.emit.functions
+use core.emit.values
+use core.emit.function_values
+use core.emit.patterns
 use core.format
 use kernel.forms
 use extensions.c.functions
@@ -17,16 +20,61 @@ use extensions.wasm.library
 use extensions.wasm.modules
 
 quoted(value: text) as text := "\"${value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")}\""
-listed(forms: list<Node>) as text := "[${forms.map(form_lean).join(", ")}]"
+bracketed(parts: list<text>) as text := "[${parts.join(", ")}]"
+listed(forms: list<Node>) as text := bracketed(forms.map(form_lean))
+word(case: Node) as text := quoted(place_key(definer_of(case)!))
 other(what: text) as text := ".other ${quoted(what)}"
 key(name: Node) as text := quoted(place_key(definer_of(name)!))
+# a match's pattern; ø where it asks for more than a case, a literal or a name
+pattern_lean(pattern: Node) as text? := match pattern {
+	Call(called, parts) => if is_case(called) and not has_fact(pattern, INVERSE) and not has_fact(pattern, Fact.UnionPart) then case_pattern(called, parts) else ø
+	Text(value) => ".text ${quoted(value)}"
+	Number(value) => if value is int then ".number (${value})" else ø
+	True => ".truth true"
+	False => ".truth false"
+	Symbol(name) => if is_case(pattern) then case_pattern(pattern, []) else if text(pattern) == WILDCARD then ".any" else if names_any(pattern) then ".name ${key(pattern)}" else ø
+	_ => ø
+}
+case_pattern(case: Node, parts: list<Node>) as text? := {
+	read = parts.map(pattern_lean)
+	if read.any(part => part == ø) { return ø }
+	".case ${word(case)} ${bracketed(read.compact())}"
+}
+match_lean(subject: Node, arms: list<Node>) as text := {
+	patterns = arms.map(arm => match arm { Arm(pattern, result) => pattern_lean(pattern); _ => ø })
+	if patterns.any(pattern => pattern == ø) { return other("Case") }
+	".fits ${part(subject)} ${bracketed(patterns.compact())} ${listed(arms.map(arm => match arm { Arm(pattern, result) => result; _ => arm }))}"
+}
+/* A function value is its function's key and what it captures, by the names its body reads. A λ's function takes the
+   value first; here a call of the value gives it the captures instead. */
+is_value_of(n: Node, function: text) as bool := { own = function_value_key(type_of(n)); own != ø and function.starts_with(own!) }
+function_value(form: Node, captures: list<Node>) as text := {
+	".function ${quoted(if has_fact(form, ADAPTED) then adapted_key(form) else function_value_key(type_of(form)) ?? "")} ${bracketed(captures.map(capture => quoted(place_key(capture))))}"
+}
+call_lean(called: Node, arguments: list<Node>) as text := {
+	if not (called is symbol and names_function(called)) { return ".apply ${part(called)} ${listed(arguments)}" }
+	if #arguments > 0 and is_value_of(arguments#1, place_key(definer_of(called)!)) { return ".apply ${part(arguments#1)} ${listed(arguments[1 ..])}" }
+	".call ${key(called)} ${listed(arguments)}"
+}
+variable(name: Node, own: text, shared: text) as text := "${if is_bound(name, Global) then shared else own} ${key(name)}"
 # a form as an argument of another
 part(form: Node) as text := "(${form_lean(form)})"
 form_lean(form: Node) as text := match form {
 	Block(statements) => ".block ${listed(statements)}"
-	Set(place, value) => if place is symbol and definer_of(place) != ø then ".set ${key(place)} ${part(value)}" else other("Set")
-	Call(called, arguments) => if called is symbol and names_function(called) then ".call ${key(called)} ${listed(arguments)}" else other("Call")
+	Set(place, value) => match place {
+		Get(subject, Text(field)) => ".put ${part(subject)} ${quoted(field)} ${part(value)}"
+		_ => "${variable(declared_name(place), ".set", ".share")} ${part(value)}"
+	}
+	List(items, Square, separator) => ".listed ${listed(items)}"
+	Fn(parameters, body) => function_value(form, captures_of(form))
+	Get(subject, Text(field)) => ".get ${part(subject)} ${quoted(field)}"
+	Key(head, Op.None, List(items, Curly, separator)) => {
+		names = items.map(item => quoted(text(declared_name(item))))
+		".record ${quoted(type_text(type_term(head)))} ${bracketed(names)} ${listed(items.map(item => match item { Key(name, Op.Colon, value) => value; _ => item }))}"
+	}
+	Call(called, arguments) => if called is symbol and is_case(called) then ".case ${word(called)} ${listed(arguments)}" else call_lean(called, arguments)
 	If(condition, then_part, else_part) => ".choose ${part(condition)} ${part(then_part)} ${part(else_part)}"
+	Case(subject, arms) => match_lean(subject, arms)
 	While(condition, body) => ".loop ${part(condition)} ${part(body)}"
 	For(place, count, body) => ".count ${key(place)} ${part(count)} ${part(body)}"
 	Return(value) => ".give ${part(value)}"
@@ -38,11 +86,15 @@ form_lean(form: Node) as text := match form {
 	True => ".truth true"
 	False => ".truth false"
 	Empty => ".nothing"
-	Symbol(name) => if names_function(form) or has_fact(form, FUNCTION_VALUE) or definer_of(form) == ø then other("Symbol") else ".name ${key(form)}"
+	Symbol(name) => if is_case(form) then ".case ${word(form)} []" else if names_function(form) then function_value(form, []) else if definer_of(form) == ø then other("Symbol") else variable(form, ".name", ".shared")
 	_ => other("Node")
 }
 function_lean(definition: Node) as text := match definition {
-	Define(name, parameters, body) => "⟨${quoted(function_key(definition))}, [${items_of(parameters).map(parameter => quoted(place_key(declared_name(parameter)))).join(", ")}], ${form_lean(body)}⟩"
+	Define(name, parameters, body) => {
+		own = function_key(definition)
+		taken = items_of(parameters).map(declared_name).filter(parameter => not is_value_of(parameter, own))
+		"⟨${quoted(own)}, ${bracketed(taken.map(parameter => quoted(place_key(parameter))))}, ${form_lean(body)}⟩"
+	}
 	_ => ""
 }
 
