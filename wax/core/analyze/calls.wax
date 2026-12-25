@@ -1318,8 +1318,9 @@ body_typed(typed: TypedFunction, definition: Signature, name: Node, parameters: 
 	given = read_type(body_type, base_or_self(written), s) ?? body_type
 	# a written result stays the result, `show(x: any): text := raise(…)`; one that writes none and never returns jumps
 	typed.jumps = typed.jumps or written == ø and jumps(typed_body) and frame.returns is empty
-	# the body gives the result, the one written or the body's and the returns' types joined: an int beside `return` an int?
-	result = wanted ?? given
+	# the body gives the result, the one written or the body's and the returns' types joined: an int beside `return` an
+	# int?; a bare `list?` written is the list found, `return xs` beside ø a list<int>?
+	result = if names_bare_kind(written) and conversion(given, wanted, s) == Conversion.Same then given else wanted ?? given
 	if result != ø and not typed.jumps and typed.stopped == ø { typed_body = body_converted(typed_body, result!, s, body, frame) }
 	typed.result = typed.result ?? (if given != ø and given != EMPTY_TERM and base_of_optional(written) != ø then optional_type(given) else given)
 	if frame.result == ø and typed.result != ø and typed.stopped == ø and not frame.returns is empty {
