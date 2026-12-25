@@ -395,9 +395,9 @@ gammas_released(s: TypingState) := {
 # a function the typing stage wrote that no call names, each of its calls settled, is no function of the program; one a module exports stays
 uncalled_left(program: Node, s: TypingState) as Node := {
 	if not obligations.any(obligation => obligation.settled) { return program }
-	called = statements_in(program).flat_map(statement => match statement { Define(name, parameters, body) => nodes_in(body); _ => nodes_in(statement) }).flat_map(part => if fact_of(part, DEFINED_AT) == ø then [] else [text(fact_of(part, DEFINED_AT)!)])
-	written = (s.dispatchers + s.conditions_made.values().map(made => define_of(made, s))).map(define => text(defined_name(define)))
-	unused = (statement: Node) => match statement { Define(name, parameters, body) => written.contains(text(defined_name(statement))) and fact_of(name, EXPORTED_AS) == ø and not called.contains(text(defined_name(statement))); _ => no }
+	called = called_keys(statements_in(program).map(statement => match statement { Define(name, parameters, body) => body; _ => statement }))
+	written = (s.dispatchers + s.conditions_made.values().map(made => define_of(made, s))).map(define => function_key(define))
+	unused = (statement: Node) => match statement { Define(name, parameters, body) => written.contains(function_key(statement)) and fact_of(name, EXPORTED_AS) == ø and not called.contains(function_key(statement)); _ => no }
 	if not statements_in(program).any(unused) { return program }
 	uncalled_left(refitted(Block(statements_in(program).filter(statement => not unused(statement))), program), s)
 }

@@ -154,6 +154,22 @@ is_axiom(form: Node) as bool := annotation(form, Axiomatic) != ø
 # the lambdas typed only so a type's term reads them (core/analyze/terms.wax fn_term), which erasure drops unless called
 TYPE_ONLY_LAMBDAS: map<text, bool> = {}
 function_key(form: Define) as text := place_key(defined_name(form))
+# the facts by which code names a definition: a call's, and a function value's that adapts one
+NAMING_FACTS := [DEFINED_AT, ADAPTED]
+# The keys of the definitions this code names.
+called_keys(statements: list<Node>) as list<text> := {
+	keys: list<text> = []
+	for statement in statements {
+		anywhere(statement, node => {
+			for name in NAMING_FACTS { if fact_of(node, name) != ø { keys.add(place_key(fact_of(node, name)!)) } }
+			# a pattern by inverse calls its inverse, held as a fact (core/analyze/matching.wax)
+			inverse = fact_of(node, INVERSE)
+			if inverse != ø { for key in called_keys([inverse!]) { keys.add(key) } }
+			no
+		})
+	}
+	keys
+}
 statements_in(block: Block) as list<Node> := match block { Block(statements) => statements }
 # This returns a list pattern's items without its rest.
 fixed_items(items: list) as list := items.filter(item => rest_named(item) == ø)

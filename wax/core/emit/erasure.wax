@@ -24,22 +24,6 @@ without_unused_axioms(n: Node, used: list<text>) as Node := match n {
 }
 # An axiom, or a lambda typed only for a type's term (an axiom's Exists, core/analyze/terms.wax fn_term), leaves when no kept code names it.
 droppable(statement: Node) as bool := is_axiom(statement) or statement is Define and TYPE_ONLY_LAMBDAS.has(function_key(statement))
-# the facts by which code names a definition: a call's, and a function value's that adapts one
-NAMING_FACTS := [DEFINED_AT, ADAPTED]
-# The definition keys called by non-axiom code after proof erasure, so proof-only axioms leave before emission.
-called_keys(statements: list<Node>) as list<text> := {
-	keys: list<text> = []
-	for statement in statements {
-		anywhere(statement, node => {
-			for name in NAMING_FACTS { if fact_of(node, name) != ø { keys.add(place_key(fact_of(node, name)!)) } }
-			# a pattern by inverse calls its inverse, held as a fact (core/analyze/matching.wax)
-			inverse = fact_of(node, INVERSE)
-			if inverse != ø { for key in called_keys([inverse!]) { keys.add(key) } }
-			no
-		})
-	}
-	keys
-}
 erased_code(n: Node, known: Erasing) as Node := if is_proof_only(n, known) then Empty else match n {
 	Block(statements) => {
 		statements_kept = statements.filter(statement => not proves(statement) or acts(statement, known.failing))

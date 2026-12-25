@@ -15,3 +15,4 @@ close_to(a: float, b: float): bool := abs(a - b) < 0.000000000000001 * max(1.0, 
 check("sin, cos and tan at the quarter turns", [sin(π / 2.0), sin(0.0), cos(π), cos(0.0), tan(0.0)], [1.0, 0.0, -1.0, 1.0, 0.0])
 check("sin, exp and ln within a digit", [close_to(sin(1.0), 0.8414709848078965), close_to(exp(1.0), 2.718281828459045), close_to(ln(exp(2.0)), 2.0), close_to(ln(8.0) / ln(2.0), 3.0)], [yes, yes, yes, yes])
 check("a function value whose parameter has a condition takes a numeral", ((a: nat) => a + 1)(2), 3)
+check("a list of ints is mapped by a function of floats in a program with a condition", [0 0].map(cos), [1.0, 1.0])
