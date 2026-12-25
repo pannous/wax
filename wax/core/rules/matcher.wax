@@ -166,7 +166,7 @@ of_shape(m: Matcher, n: Node) as bool := {
 # The code must have the shape named by a hole's type: Symbol, List, Key, Text, Number, Node or a case of the enum it names.
 of_type(m: Matcher, n: Node) as bool := {
 	type = spelling_written(m.type)
-	if m.type == Empty or type == NODE_TYPE { return yes }
+	if m.type is Empty or type == NODE_TYPE { return yes }
 	match type {
 		"Symbol" => n is symbol
 		"List" => n is List
@@ -234,7 +234,7 @@ weight(m: Matcher) as int := LITERAL_WEIGHT * #m.annotations + match m.test {
 	Test.Literal => LITERAL_WEIGHT
 	Test.Hole => {
 		word = spelling_written(m.type)
-		if m.type == Empty or word == NODE_TYPE then 0
+		if m.type is Empty or word == NODE_TYPE then 0
 		else if word == VALUE_HOLE or m.stage == TYPED_STAGE and has_letters(type_term(m.type)) then 1
 		else 2
 	}

@@ -189,7 +189,7 @@ words_told(language: Language, items: list, block: bool) := {
 # a pattern part that takes a block: a braced sequence, `{ ($pattern => $result)... }`, or a hole of a shape a block has
 takes_block(m: Matcher) as bool := {
 	braced = m.test == Test.Sequence and m.bracket == Curly
-	braced or m.test == Test.Hole and m.type != Empty and matches(m, SAMPLE_BLOCK, {})
+	braced or m.test == Test.Hole and m.type is not Empty and matches(m, SAMPLE_BLOCK, {})
 }
 SAMPLE_BLOCK = List([symbol("x")], Curly, Newline)
 
