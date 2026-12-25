@@ -702,7 +702,7 @@ chain_to(key: text, effect: Effect, seen: list<text>, x: Joining) as text := {
    or a `while` testing it in a function that does not claim it, each naming what it rests on; proofs use it */
 computable_checked(run: list<Node>, s: TypingState) := {
 	joining = effects_joined(s)
-	choosing = s.functions.filter(typed => typed.define is Define and annotation(typed.define, Proof) == ø and not claims(typed, Effect.Noncomputable))
+	choosing = if joining.found.values().any(effects => effects.contains(Effect.Noncomputable)) then s.functions.filter(typed => typed.define is Define and annotation(typed.define, Proof) == ø and not claims(typed, Effect.Noncomputable)) else []
 	ran = run.filter(statement => not statement is Define)
 	for part in (choosing.map(body_of) + ran).flat_map(nodes_in) { choice_computable(part, joining) }
 	for statement in ran {
