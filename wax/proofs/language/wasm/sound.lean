@@ -400,7 +400,7 @@ theorem loop_meets {condition body : Form} {test round : List instr} (kept : Nat
 /-- A run of a match's arms is one of the result of the first whose pattern the subject fits, its names holding their parts. -/
 theorem arms_meet {state : State} {values : Option valtype} {ty : Ty} (serves : heap.Serves m places) (tagged : heap.Tagged) (code_is : Arms places size subject of values slots taken labels patterns arms code)
     (does : ∀ arm ∈ arms, Does program heap m signatures size gives top last arm.labels arm.slots [arm.result] [arm.type] arm.code arm.after ∧ (∀ {key entry}, arm.slots.lookup key = some entry → arm.after.lookup key = some entry))
-    (fits : ∀ arm ∈ arms, ty.or_never arm.type) (one : ty = .never ∨ values.toList.length = ty.size) :
+    (fits : ∀ arm ∈ arms, ty.or_never arm.type) :
     ∀ {d stack rest final outcome} {locals : Locals}, d ≤ top → heap.ready s → Good heap size slots state s locals → At locals subject v → Stands heap s of value [v] → (∀ word ∈ taken, ∀ parts, value ≠ .case word parts) →
       Within d (s, ⟨locals, m⟩) (pushed stack) (code ++ rest) final outcome →
       ∃ held picked, Language.Forms.chosen patterns (arms.map (·.result)) value = some (held, picked) ∧ Meets program heap m signatures size gives last labels [picked] [ty] slots (state.hold held) s d stack rest final outcome := by
@@ -618,7 +618,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     obtain ⟨v, rfl⟩ := value.single some_value
     have written {x : localidx} (less : x.toNat < size) : straight locals1 (v :: stack) [.LOCAL_SET x] = some (locals1.set! x.toNat (some v), stack) := by simp [straight, good1.size_is, less]
     have h := straight_ends (code := [.LOCAL_SET _]) (written inside) h
-    obtain ⟨held, picked, first, meets⟩ := arms_meet carries.serves carries.tagged code_is (fun arm member => ⟨arms_ih arm member, (arms_are arm member).grows⟩) fits one low later1.1 (good1.scratch unused)
+    obtain ⟨held, picked, first, meets⟩ := arms_meet carries.serves carries.tagged code_is (fun arm member => ⟨arms_ih arm member, (arms_are arm member).grows⟩) fits low later1.1 (good1.scratch unused)
       (at_same (by rw [good1.size_is]; exact inside)) value nofun h
     exact meets.from later1 (fun give => .cons (.fits give1.ends first give.ends) .nil) (stops_fits give1 first) rfl
   | @loop _ _ _ one _ _ _ _ _ _ _ asked again shut cond_ih body_ih =>
@@ -688,7 +688,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
           rw [UInt64.toBitVec_add, sum_exact (by rw [p_small]; unfold Small; omega) (by unfold Small; decide), p_small]; rfl
         have good := good.write free place_takes.2.1 (.int ((heap.small ready (by rw [up]; unfold Small; omega)).mpr up))
         have run := straight_ends (stack := []) (stack' := []) (locals' := locals.set! place.toNat (some (int64 (p + 1)))) (code := count_up place)
-          (by rw [count_up, straight_get at_place]; show (if place.toNat < locals.size then _ else none) = _; rw [if_pos there]; rfl) (by simpa only [List.append_assoc] using run)
+          (by rw [count_up, straight_get at_place]; show (if place.toNat < locals.size then _ else none) = _; rw [ite_eq_left there]; rfl) (by simpa only [List.append_assoc] using run)
         have give : Give program state [_] _ [_] := .cons (Language.Forms.counted_up at_) .nil
         exact (body_ih low ready (good.fewer fun h => lookup_grows (.inr place_known) h) run).from (.same ready) (fun last => give_block give (.cons (.block last) .nil)) (fun stop => stops_block give (.block stop)) rfl)
       (fun ⟨⟨i, at_, more⟩, to⟩ ends => by obtain ⟨rfl, _⟩ := ends.same (Language.Forms.counted_asks at_ to); exact ⟨⟨i, at_, more⟩, to⟩)

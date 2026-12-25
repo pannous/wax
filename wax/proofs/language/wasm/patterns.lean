@@ -70,7 +70,7 @@ theorem equal_ends {s : store} {m : moduleinst} {stack : List val} (serves : hea
 mutual
 /-- The same instruction, of those a value's parts are read with and a row is made of. -/
 def alike : instr → instr → Bool
-  | .LOCAL_GET a, .LOCAL_GET b | .LOCAL_SET a, .LOCAL_SET b | .CALL a, .CALL b | .GLOBAL_GET a, .GLOBAL_GET b => a == b
+  | .LOCAL_GET a, .LOCAL_GET b | .LOCAL_SET a, .LOCAL_SET b | .LOCAL_TEE a, .LOCAL_TEE b | .BR_IF a, .BR_IF b | .CALL a, .CALL b | .GLOBAL_GET a, .GLOBAL_GET b => a == b
   | .CONST (.I64 a), .CONST (.I64 b) | .CONST (.I32 a), .CONST (.I32 b) => a == b
   | .BINOP (.inn .I64) (.int a), .BINOP (.inn .I64) (.int b) | .BINOP (.inn .I32) (.int a), .BINOP (.inn .I32) (.int b) => a == b
   | .RELOP (.inn .I64) (.int a), .RELOP (.inn .I64) (.int b) | .RELOP (.inn .I32) (.int a), .RELOP (.inn .I32) (.int b) => a == b
