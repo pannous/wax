@@ -1,4 +1,4 @@
-// The page of `warp dev app.warp` (lib/dev/command.warp, cards web-dev, dev-page): asks the dev server for the build's version and
+// The page of `wax dev app.wax` (lib/dev/server.wax, cards web-dev, dev-page): asks the dev server for the build's version and
 // failure; a new version reloads the page, a failure shows as an overlay (its position, the source line, its fix) over the
 // page, which runs on with the last good build until the program builds again.
 
