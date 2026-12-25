@@ -84,8 +84,8 @@ def Heap.Closed (heap : Heap functions) (m : moduleinst) (place : typeidx) (size
   ∃ type fields, heap.types place = some type ∧ m.TYPES[place.toNat]? = some type ∧ Deftype_ok {} type ∧ expanddt type = some (.STRUCT fields) ∧ fields.length = size ∧ ∀ field ∈ fields, ∃ held, field.zt = .valtype held
 
 /-- What stands at these places does what is asked of it. -/
-structure Heap.Serves (heap : Heap functions) (m : moduleinst) (places : Places) (room : Language.Forms.Room := .machine) : Prop where
-  slow : room ≠ .words → ∀ row, heap.Slow m row (places.slow row)
+structure Heap.Serves (heap : Heap functions) (m : moduleinst) (places : Places) (room : Language.Forms.Room) : Prop where
+  slow : ∀ ints, room = .machine ints → ∀ row, heap.Slow ints m row (places.slow row)
   texts : ∀ t x, places.texts.lookup t = some x → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧ heap.text s kept.VALUE t
   built : ∀ word parts x, places.built.lookup (word, parts) = some x → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧
     ∀ made, heap.cases.lookup word = some made → Stands heap s (.enum made.enum) (.case word (parts.map Literal.value)) [kept.VALUE]

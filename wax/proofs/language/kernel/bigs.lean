@@ -9,7 +9,7 @@ def Signed (objects : List Object) (negative : Bool) (size : Nat) (value : Value
 /-- The int of a sign and a size. -/
 def signed (negative : Bool) (size : Nat) : Int := if negative then -size else size
 /-- A Big that is this int. -/
-def Counted (objects : List Object) (n : Int) (value : Value) : Prop := ∃ negative size, Signed objects negative size value ∧ signed negative size = n
+def Counted (objects : List Object) (n : Int) (value : Value) (among : Nat → Prop := fun _ => True) : Prop := ∃ negative size, Signed objects negative size value among ∧ signed negative size = n
 theorem big_made {negative magnitude : Value} {state : State} {post : Post} : Calls inWords (key% "Big (bool, Magnitude) -> Big") [negative, magnitude] state post ↔
     post (.value (.object state.objects.length)) { state with objects := state.objects ++ [.record "Big" [("negative", negative), ("magnitude", magnitude)]] } := by
   refine Calls.known (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
@@ -31,14 +31,14 @@ theorem size_of (sign : Bool) (size : Nat) : (signed sign size).natAbs = size :=
 theorem New.grown {state : State} {holds : List Object → Value → Prop} {value : Value} {all : List Object} (more : state.objects <+: all) (h : holds all value) : New state holds (.value value) { state with objects := all } := by
   obtain ⟨more, rfl⟩ := more; exact ⟨value, more, rfl, rfl, h⟩
 /-- What stands after a Big was made of a sign and the size `made` beside the objects. -/
-theorem Counted.made {objects : List Object} {negative : Bool} {size : Nat} {magnitude : Value} {n : Int} (whole : Whole objects size magnitude) (is : signed negative size = n) :
-    Counted (objects ++ [.record "Big" [("negative", .truth negative), ("magnitude", magnitude)]]) n (.object objects.length) :=
+theorem Counted.made {objects : List Object} {negative : Bool} {size : Nat} {magnitude : Value} {n : Int} {among : Nat → Prop} (whole : Whole objects size magnitude among) (is : signed negative size = n) :
+    Counted (objects ++ [.record "Big" [("negative", .truth negative), ("magnitude", magnitude)]]) n (.object objects.length) among :=
   ⟨negative, size, ⟨_, _, rfl, by simp, whole.later _⟩, is⟩
-theorem Counted.later {objects : List Object} {n : Int} {value : Value} (more : List Object) (h : Counted objects n value) : Counted (objects ++ more) n value := by
+theorem Counted.later {objects : List Object} {n : Int} {value : Value} {among : Nat → Prop} (more : List Object) (h : Counted objects n value among) : Counted (objects ++ more) n value among := by
   obtain ⟨negative, size, ⟨a, p, rfl, record, whole⟩, is⟩ := h
   exact ⟨negative, size, ⟨a, p, rfl, kept more record, whole.later more⟩, is⟩
 theorem multiplied_is {n m : Int} {one two : Value} {state : State} (first : Counted state.objects n one) (second : Counted state.objects m two) (nfits : Fits n.natAbs) (mfits : Fits m.natAbs) :
-    Calls inWords (key% "multiplied (Big, Big) -> Big") [one, two] state (New state (Counted · (n * m))) := by
+    Calls inWords (key% "multiplied (Big, Big) -> Big") [one, two] state (New state fun objects value => Counted objects (n * m) value (state.objects.length ≤ ·)) := by
   obtain ⟨s, x, ⟨a, p, rfl, arecord, awhole⟩, rfl⟩ := first
   obtain ⟨t, y, ⟨b, q, rfl, brecord, bwhole⟩, rfl⟩ := second
   rw [size_of] at nfits mfits
@@ -48,10 +48,10 @@ theorem multiplied_is {n m : Int} {one two : Value} {state : State} (first : Cou
   rintro _ more whole
   limbs_do [↓big_made]
   refine New.grown (by simp) ?_
-  simpa using Counted.made (negative := !decide (s = t)) whole.anywhere (by cases s <;> cases t <;> simp [signed, Int.neg_mul, Int.mul_neg])
+  simpa using Counted.made (negative := !decide (s = t)) whole (by cases s <;> cases t <;> simp [signed, Int.neg_mul, Int.mul_neg])
 /-- A sum of signs and sizes. -/
 theorem added_is {n m : Int} {one two : Value} {state : State} (first : Counted state.objects n one) (second : Counted state.objects m two) (nfits : Fits n.natAbs) (mfits : Fits m.natAbs) :
-    Calls inWords (key% "added (Big, Big) -> Big") [one, two] state (New state (Counted · (n + m))) := by
+    Calls inWords (key% "added (Big, Big) -> Big") [one, two] state (New state fun objects value => Counted objects (n + m) value (state.objects.length ≤ ·)) := by
   obtain ⟨s, x, ⟨a, p, rfl, arecord, awhole⟩, rfl⟩ := first
   obtain ⟨t, y, ⟨b, q, rfl, brecord, bwhole⟩, rfl⟩ := second
   rw [size_of] at nfits mfits
@@ -63,7 +63,7 @@ theorem added_is {n m : Int} {one two : Value} {state : State} (first : Counted 
     rintro _ more whole
     limbs_do [↓big_made]
     refine New.grown (by simp) ?_
-    simpa using Counted.made (negative := s) whole.anywhere (by cases s <;> simp [signed]; omega)
+    simpa using Counted.made (negative := s) whole (by cases s <;> simp [signed]; omega)
   · limbs_do [State.part, Object.fields, arecord, brecord, ↓truths_same, same]
     refine (sizes_compared (by exact awhole) (by exact bwhole) nfits mfits _).mpr ?_
     by_cases less : x < y
@@ -73,7 +73,7 @@ theorem added_is {n m : Int} {one two : Value} {state : State} (first : Counted 
       rintro _ more whole
       limbs_do [↓big_made]
       refine New.grown (by simp) ?_
-      simpa using Counted.made (negative := t) whole.anywhere (by cases s <;> cases t <;> simp [signed] at same ⊢ <;> omega)
+      simpa using Counted.made (negative := t) whole (by cases s <;> cases t <;> simp [signed] at same ⊢ <;> omega)
     · obtain ⟨stand, stand_is, least, most⟩ : ∃ stand, standing x y = stand ∧ 0 ≤ stand ∧ stand ≤ 1 := by
         refine ⟨_, rfl, ?_⟩; unfold standing; rw [ite_eq_right less]; split <;> decide
       rw [stand_is]
@@ -82,12 +82,12 @@ theorem added_is {n m : Int} {one two : Value} {state : State} (first : Counted 
       rintro _ more whole
       limbs_do [↓big_made]
       refine New.grown (by simp) ?_
-      simpa using Counted.made (negative := s) whole.anywhere (by cases s <;> cases t <;> simp [signed] at same ⊢ <;> omega)
+      simpa using Counted.made (negative := s) whole (by cases s <;> cases t <;> simp [signed] at same ⊢ <;> omega)
 /-- A quotient toward zero and what is left, as a list of the two. -/
 theorem truncated_is {n m : Int} {one two : Value} {state : State} (first : Counted state.objects n one) (second : Counted state.objects m two) (some_m : m ≠ 0) (kept_zero : ZeroKept state)
     (nfits : Fits (n.natAbs * 1000000000)) (mfits : Fits (m.natAbs * 1000000000 * 1000000000)) :
     Calls inWords (key% "truncated (Big, Big) -> list<Big>") [one, two] state (New state fun objects value =>
-      ∃ list quotient rest, value = .object list ∧ objects[list]? = some (.list [quotient, rest]) ∧ Counted objects (n.tdiv m) quotient ∧ Counted objects (n.tmod m) rest) := by
+      ∃ list quotient rest, value = .object list ∧ objects[list]? = some (.list [quotient, rest]) ∧ Counted objects (n.tdiv m) quotient (state.objects.length ≤ ·) ∧ Counted objects (n.tmod m) rest (state.objects.length ≤ ·)) := by
   obtain ⟨s, x, ⟨a, p, rfl, arecord, awhole⟩, rfl⟩ := first
   obtain ⟨t, y, ⟨b, q, rfl, brecord, bwhole⟩, rfl⟩ := second
   rw [size_of] at nfits mfits

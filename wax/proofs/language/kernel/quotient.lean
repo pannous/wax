@@ -15,8 +15,8 @@ elab "shared% " name:str : term => do
 /-- The size of 0 that every function shares, as the program's start keeps it. -/
 def ZeroKept (state : State) : Prop := ∃ zero, state.globals.lookup (shared% "ZERO") = some zero ∧ Whole state.objects 0 zero
 /-- A Division of wax. -/
-def Parted (objects : List Object) (quotient rest : Nat) (value : Value) : Prop :=
-  ∃ address one two, value = .object address ∧ objects[address]? = some (.record "Division" [("quotient", one), ("rest", two)]) ∧ Whole objects quotient one ∧ Whole objects rest two
+def Parted (objects : List Object) (quotient rest : Nat) (value : Value) (among : Nat → Prop := fun _ => True) : Prop :=
+  ∃ address one two, value = .object address ∧ objects[address]? = some (.record "Division" [("quotient", one), ("rest", two)]) ∧ Whole objects quotient one among ∧ Whole objects rest two among
 
 theorem parted_made {one two : Value} {state : State} {post : Post} : Calls inWords (key% "Division (Magnitude, Magnitude) -> Division") [one, two] state post ↔
     post (.value (.object state.objects.length)) { state with objects := state.objects ++ [.record "Division" [("quotient", one), ("rest", two)]] } := by
@@ -37,7 +37,7 @@ set_option maxHeartbeats 4000000 in
 /-- Long division: the quotient and what is left. -/
 theorem divided_is {x y : Nat} {one two : Value} {state : State} (first : Whole state.objects x one) (second : Whole state.objects y two) (some_y : 0 < y) (kept_zero : ZeroKept state)
     (xfits : Fits (x * 1000000000)) (yfits : Fits (y * 1000000000 * 1000000000)) :
-    Calls inWords (key% "divided (Magnitude, Magnitude) -> Division") [one, two] state (New state (Parted · (x / y) (x % y))) := by
+    Calls inWords (key% "divided (Magnitude, Magnitude) -> Division") [one, two] state (New state fun objects value => Parted objects (x / y) (x % y) value (state.objects.length ≤ ·)) := by
   obtain ⟨ys, ysized, yworth, ybounded, ytopped⟩ := id second
   have yfew := fits_few ytopped (by rw [yworth]; exact yfits.less (by omega))
   have some_limb : 0 < ys.length := by
@@ -263,7 +263,7 @@ theorem divided_is {x y : Nat} {one two : Value} {state : State} (first : Whole 
       exact ⟨_, by rw [objects, is, List.set_append_right _ _ this, List.append_assoc]⟩
     refine ⟨_, grown ++ e1 ++ e2 ++ e3 ++ e4 ++ [.record "Division" [("quotient", whole), ("rest", over)]], rfl, by simp only [now_is, globals, output, List.append_assoc], _, whole, over, rfl, ?_, ?_, ?_⟩
     · simpa only [List.length_append] using List.getElem?_concat_length (l := now.objects ++ e1 ++ e2 ++ e3 ++ e4) (a := Object.record "Division" [("quotient", whole), ("rest", over)])
-    · exact (((qwhole.anywhere.later _).later _).later _)
-    · exact left.anywhere.later _
+    · exact ((((qwhole.among fun list _ late => by simp [now_is] at late ⊢; omega).later _).later _).later _)
+    · exact (left.among fun list _ late => by simp [now_is] at late ⊢; omega).later _
 rests_on divided_is
 end Language.Kernel

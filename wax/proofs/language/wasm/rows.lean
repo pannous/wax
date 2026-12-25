@@ -116,6 +116,8 @@ def gives (row : Row) (a b : Int) : Language.Forms.Value := match row with
   | shift_left => .int (Language.Forms.shifted a b) | shift_right => .int (Language.Forms.shifted a (-b))
 /-- Where the row has a result, and one a machine has room for. -/
 def asked (row : Row) (a b : Int) : Prop := (row.divides = true → b ≠ 0) ∧ ∀ n, row.gives a b = .int n → n.natAbs.log2 < Language.Forms.leastUnsaidBits
+/-- The row's result, where it is an int, is small or one of these. -/
+def kept (row : Row) (ints : List Int) (a b : Int) : Prop := ∀ n, row.gives a b = .int n → Language.Forms.inWord n = true ∨ n ∈ ints
 /-- The row's result as a property of its value in a store. -/
 def right (heap : Heap functions) (row : Row) (a b : Int) : Right := match row.gives a b with
   | .int n => heap.whole n
@@ -399,8 +401,9 @@ theorem row_exact {locals : Locals} (row : Row) (asked : row.asked a b) (ready :
       · rw [heap.small_word ready two (by unfold Small; omega)]; exact h.2
     · rw [Row.test, ite_eq_right (by simp [Row.compares, Row.keeps]), ite_eq_left rfl, straight_factors hl hr]; rfl
 
-/-- The slow word of each row does the row's operation. -/
-def Heap.Slow (heap : Heap functions) (m : moduleinst) (row : Row) (slow : funcidx) : Prop := heap.Computes m slow row.asked (row.right heap)
+/-- The slow word of a row does the row's operation, where its result is small or one of these ints. -/
+def Heap.Slow (heap : Heap functions) (ints : List Int) (m : moduleinst) (row : Row) (slow : funcidx) : Prop :=
+  heap.Computes m slow (fun a b => row.asked a b ∧ row.kept ints a b) (row.right heap)
 
 /-- A division by the word 0 traps. -/
 theorem machine_traps {m : moduleinst} {locals : Locals} {stack : List val} {row : Row} (machine : row.machine = .BINOP (.inn .I64) (.int operation)) (is : operation = .DIV .S ∨ operation = .REM .S) (zero : v.toBitVec.toInt = 0)
@@ -433,7 +436,7 @@ theorem row_traps {m : moduleinst} {locals : Locals} {stack : List val} (row : R
   exact machine_traps machine is zero (straight_ends start h)
 
 /-- A row runs to its operation on what its operands stand for; only its scratch locals change. -/
-theorem row_runs {m : moduleinst} {locals : Locals} {stack : List val} (row : Row) (slow_right : Language.Forms.inside row.name [.int a, .int b] = true ∨ heap.Slow m row slow) (asked : row.asked a b) (ready : heap.ready s) (one : heap.holds s u a) (two : heap.holds s v b)
+theorem row_runs {m : moduleinst} {locals : Locals} {stack : List val} (row : Row) (slow_right : Language.Forms.inside row.name [.int a, .int b] = true ∨ ∃ ints, heap.Slow ints m row slow ∧ row.kept ints a b) (asked : row.asked a b) (ready : heap.ready s) (one : heap.holds s u a) (two : heap.holds s v b)
     (size : l.toNat < locals.size ∧ r.toNat < locals.size ∧ o.toNat < locals.size) (apart : l ≠ r ∧ l ≠ o ∧ r ≠ o)
     (h : Within d (s, ⟨locals, m⟩) (pushed (int64 v :: int64 u :: stack)) (row_code row l r o slow ++ rest) after outcome) :
     ∃ s' value fast, heap.Quiet s s' ∧ row.right heap a b s' value ∧
@@ -446,7 +449,10 @@ theorem row_runs {m : moduleinst} {locals : Locals} {stack : List val} (row : Ro
   have at_l := at_other (other := fast) apart.2.1 (at_same (value := int64 u) sizes.1)
   have at_r := at_other (other := fast) apart.2.2 (at_other (other := int64 u) (Ne.symm apart.1) (at_same (value := int64 v) size.2.1))
   have at_o := at_same (value := fast) sizes.2
-  obtain ⟨s', value, later, right, h⟩ := guarded (fun past => slow_right.resolve_left fun is => past (passes is)) asked ready (by rw [straight_get at_l, straight_get at_r]; rfl) (by rw [straight_get at_o]; rfl) one two good h
+  have slow_right : test ≠ 0 → heap.Computes m slow (fun x y => x = a ∧ y = b) (row.right heap) := fun past => by
+    obtain ⟨ints, ⟨address, there, does⟩, kept⟩ := slow_right.resolve_left fun is => past (passes is)
+    exact ⟨address, there, fun is => by obtain ⟨rfl, rfl⟩ := is; exact does ⟨asked, kept⟩⟩
+  obtain ⟨s', value, later, right, h⟩ := guarded slow_right ⟨rfl, rfl⟩ ready (by rw [straight_get at_l, straight_get at_r]; rfl) (by rw [straight_get at_o]; rfl) one two good h
   exact ⟨s', value, fast, later, right, h⟩
 
 /-! ### A word's own operations, which ask for no room -/

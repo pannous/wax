@@ -80,6 +80,11 @@ structure Keeping (state : State) (bigs : List Int) (list places : Nat) (values 
   once : bigs.Nodup
   spread : buckets = [] ∧ bigs = [] ∨ buckets.length = 4096 ∧ ∀ (hash : Nat) bucket, buckets[hash]? = some bucket → state.objects[bucket]? = some (.list (numbers (members bigs hash)))
   apart : (list :: places :: buckets).Nodup
+  sizes : Sizes state (· ∉ list :: places :: buckets)
+/-- The word an int is, where these are the big ints kept: its own where it is small, else 2^62 and its place among them. -/
+def Stands (bigs : List Int) (n : Int) (value : Value) : Prop := (inWord n = true ∧ value = .int n) ∨ ∃ place : Nat, value = .bare (4611686018427387904 + place) ∧ bigs[place]? = some n
+theorem Stands.more {bigs : List Int} {n : Int} {value : Value} (more : List Int) (h : Stands bigs n value) : Stands (bigs ++ more) n value :=
+  h.imp id fun ⟨place, is, there⟩ => ⟨place, is, by rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp there).1]; exact there⟩
 /-- Whether the int kept at a place is this one. -/
 theorem same_kept {bigs : List Int} {list places : Nat} {values buckets : List Nat} {state now : State} (keeping : Keeping state bigs list places values buckets) (few : bigs.length < 2 ^ 30)
     {n : Int} {place b : Nat} (this : Signed state.objects (n < 0) n.natAbs (.object b)) (fits : Fits n.natAbs) (within : place < bigs.length) (same : now.objects = state.objects) (globals : now.globals = state.globals) (post : Post) :

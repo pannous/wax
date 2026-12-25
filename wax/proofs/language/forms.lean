@@ -58,9 +58,10 @@ structure Function where
 deriving Repr, Inhabited
 
 /-- How much room a program has: no end of it; a machine's, whose memory ends, so where an int or a list grows too large nothing is said of the
-    run; or a machine's words alone, so nothing is said either where an operation on ints needs more than one instruction. -/
+    run, nor where an operation gives an int past a word that is not among those it keeps; or a machine's words alone, so nothing is said either
+    where an operation on ints needs more than one instruction. -/
 inductive Room where
-  | endless | machine | words
+  | endless | machine (kept : List Int) | words
   deriving DecidableEq, Repr
 
 structure Case where
@@ -306,15 +307,19 @@ def inside : String → List Value → Bool
   | "int.rem", [.int a, .int b] | "int.lt", [.int a, .int b] | "int.le", [.int a, .int b] | "int.gt", [.int a, .int b] | "int.ge", [.int a, .int b]
   | "int.and", [.int a, .int b] | "int.or", [.int a, .int b] | "int.xor", [.int a, .int b] => inWord a ∧ inWord b
   | _, _ => true
+/-- Whether a machine that keeps these ints past a word has a place for what an operation gives. -/
+def keeps (kept : List Int) : Outcome → Bool
+  | .value (.int n) => inWord n || kept.contains n
+  | _ => true
 /-- Whether nothing is said of this operation in the room the program has. -/
 def Program.outgrown (program : Program) (state : State) (name : String) (values : List Value) : Bool := match program.room with
   | .endless => false
-  | .machine => state.outgrown name values
+  | .machine kept => state.outgrown name values || !(inside name values || keeps kept (state.operate name values).2)
   | .words => state.outgrown name values || !inside name values
 def Program.operate (program : Program) (state : State) (name : String) (values : List Value) : State × Outcome :=
   if program.outgrown state name values then (state, .stuck unsaid) else state.operate name values
 /-- The program on a machine, or in its words alone. -/
-def Program.within (program : Program) (room : Room := .machine) : Program := { program with room }
+def Program.within (program : Program) (room : Room) : Program := { program with room }
 
 /-- Runs forms in turn; the values where each gave one, else how the first that gave none ended. -/
 def runAll (run : State → Form → State × Outcome) : State → List Form → State × (List Value ⊕ Outcome)
@@ -846,7 +851,7 @@ theorem Program.operate_beside (program : Program) (state : State) (locals : Lis
     program.operate { state with locals := locals } name values = ({ (program.operate state name values).1 with locals := locals }, (program.operate state name values).2) := by
   have outgrown : { state with locals := locals }.outgrown name values = state.outgrown name values := by
     unfold State.outgrown; split <;> first | rfl | rw [Language.Forms.operate_beside]
-  have outgrown : program.outgrown { state with locals := locals } name values = program.outgrown state name values := by unfold Program.outgrown; rw [outgrown]
+  have outgrown : program.outgrown { state with locals := locals } name values = program.outgrown state name values := by unfold Program.outgrown; rw [outgrown]; simp only [Language.Forms.operate_beside]
   unfold Program.operate; rw [outgrown]; split
   · rfl
   · exact Language.Forms.operate_beside ..
@@ -1060,12 +1065,12 @@ theorem counted_asks {key : String} {n limit : Int} (at_ : state.read key = some
   have fits : program.outgrown state "int.lt" [.int n, .int limit] = false := by
     unfold Program.outgrown; split
     · rfl
-    · rfl
+    · next is => simp [inside, keeps, State.outgrown, row]
     · next is => obtain ⟨one, two⟩ := inside_ is; simp [inside, one, two, State.outgrown, row]
   ⟨by simp, 2, by simp [run, runAll, at_, to, Program.operate, fits, row]⟩
-theorem counted_up {key : String} {n : Int} (at_ : state.read key = some (.int n)) (small : (n + 1).natAbs < 2 ^ 64)
-    (inside_ : program.room = .words → inWord n = true ∧ inWord (n + 1) = true) :
+theorem counted_up {key : String} {n : Int} (at_ : state.read key = some (.int n)) (one : inWord n = true) (two : inWord (n + 1) = true) :
     Ends program state (.set key (.prim "int.add" [.name key, .number 1])) (state.write key (.int (n + 1))) (.value (.int (n + 1))) :=
+  have small : (n + 1).natAbs < 2 ^ 64 := by simp only [inWord, decide_eq_true_eq] at two; omega
   have fits : ¬ leastUnsaidBits ≤ (n + 1).natAbs.log2 := by
     by_cases zero : (n + 1).natAbs = 0
     · rw [zero]; decide
@@ -1074,8 +1079,8 @@ theorem counted_up {key : String} {n : Int} (at_ : state.read key = some (.int n
   have fits : program.outgrown state "int.add" [.int n, .int 1] = false := by
     unfold Program.outgrown; split
     · rfl
-    · simp [State.outgrown, row, fits]
-    · next is => obtain ⟨one, two⟩ := inside_ is; simp [inside, one, two, State.outgrown, row, fits, show inWord 1 = true from rfl]
+    · simp [inside, one, two, State.outgrown, row, fits, show inWord 1 = true from rfl]
+    · simp [inside, one, two, State.outgrown, row, fits, show inWord 1 = true from rfl]
   ⟨by simp, 3, by simp [run, runAll, at_, Program.operate, row, fits]⟩
 theorem Ends.loop_done (h : Ends program state condition after (.value (.truth false))) : Ends program state (.loop condition body) after (.value .nothing) := by
   obtain ⟨_, d, h⟩ := h; exact ⟨by simp, d + 1, by simp only [run, h]⟩

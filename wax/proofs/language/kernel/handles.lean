@@ -16,23 +16,38 @@ theorem Signed.beside {objects : List Object} {negative : Bool} {size out : Nat}
   rw [List.getElem?_set_ne (by rintro rfl; simp [record] at there)]; exact record
 section
 variable {state now : State} {bigs : List Int} {list places : Nat} {values buckets : List Nat}
-theorem Keeping.grown (keeping : Keeping state bigs list places values buckets) (more : state.objects <+: now.objects) (globals : now.globals = state.globals) : Keeping now bigs list places values buckets := by
+theorem Keeping.sized (keeping : Keeping state bigs list places values buckets) (more : state.objects <+: now.objects) (shares : Shares state now) (sizes : Sizes now (· ∉ list :: places :: buckets)) : Keeping now bigs list places values buckets := by
   obtain ⟨added, grown⟩ := more
-  obtain ⟨list_is, places_is, values_there, buckets_there, length, each, fits, once, spread, apart⟩ := keeping
-  refine ⟨globals ▸ list_is, globals ▸ places_is, grown ▸ kept _ values_there, grown ▸ kept _ buckets_there, length, fun place n is => ?_, fits, once, ?_, apart⟩
+  obtain ⟨list_is, places_is, values_there, buckets_there, length, each, fits, once, spread, apart, _⟩ := keeping
+  refine ⟨(shares _ (by decide) (by decide)).trans list_is, (shares _ (by decide) (by decide)).trans places_is, grown ▸ kept _ values_there, grown ▸ kept _ buckets_there, length, fun place n is => ?_, fits, once, ?_, apart, sizes⟩
   · obtain ⟨big, here, big_n, signed⟩ := each place n is
     exact ⟨big, here, big_n, grown ▸ signed.later added⟩
   · exact spread.imp id fun ⟨all, held⟩ => ⟨all, fun hash bucket is => grown ▸ kept _ (held hash bucket is)⟩
+/-- The lists the ints are kept in are objects. -/
+theorem Keeping.own (keeping : Keeping state bigs list places values buckets) : ∀ address ∈ list :: places :: buckets, address < state.objects.length ∧ ∃ items, state.objects[address]? = some (.list items) := by
+  intro address held
+  suffices ∃ items, state.objects[address]? = some (.list items) from ⟨(List.getElem?_eq_some_iff.mp this.choose_spec).1, this⟩
+  rcases List.mem_cons.mp held with rfl | held
+  · exact ⟨_, keeping.values_there⟩
+  rcases List.mem_cons.mp held with rfl | held
+  · exact ⟨_, keeping.buckets_there⟩
+  rcases keeping.spread with ⟨rfl, _⟩ | ⟨_, lists⟩
+  · simp at held
+  · obtain ⟨hash, is⟩ := List.getElem?_of_mem held
+    exact ⟨_, lists hash address is⟩
+theorem Sizes.moved {among other : Nat → Prop} (sizes : Sizes state among) (globals : now.globals = state.globals) (moves : ∀ n value, Whole state.objects n value among → Whole now.objects n value other) : Sizes now other :=
+  ⟨fun value there => moves _ _ (sizes.one value (globals ▸ there)), fun value there => moves _ _ (sizes.past value (globals ▸ there))⟩
+theorem Keeping.grown (keeping : Keeping state bigs list places values buckets) (more : state.objects <+: now.objects) (globals : now.globals = state.globals) : Keeping now bigs list places values buckets := keeping.sized more (.same globals) (keeping.sizes.grown more globals)
 /-- The lists for the places, made when the first big int comes. -/
 theorem Keeping.spread_out (keeping : Keeping state bigs list places values buckets) (none : bigs = []) (globals : now.globals = state.globals)
     (is : now.objects = (state.objects ++ List.replicate 4096 (Object.list [])).set places (.list ((List.range 4096).map fun at_ => .object (state.objects.length + at_)))) :
     Keeping now bigs list places values ((List.range 4096).map (state.objects.length + ·)) := by
-  obtain ⟨list_is, places_is, values_there, buckets_there, length, each, fits, once, spread, apart⟩ := keeping
+  obtain ⟨list_is, places_is, values_there, buckets_there, length, each, fits, once, spread, apart, sizes⟩ := keeping
   subst none
   have list_low := (List.getElem?_eq_some_iff.mp values_there).1
   have places_low := (List.getElem?_eq_some_iff.mp buckets_there).1
   have differ : list ≠ places := by simp at apart; exact apart.1.1
-  refine ⟨globals ▸ list_is, globals ▸ places_is, ?_, ?_, length, fun place n is => by simp at is, fits, once, .inr ⟨by simp, fun hash bucket here => ?_⟩, ?_⟩
+  refine ⟨globals ▸ list_is, globals ▸ places_is, ?_, ?_, length, fun place n is => by simp at is, fits, once, .inr ⟨by simp, fun hash bucket here => ?_⟩, ?_, sizes.moved globals fun n value whole => ?_⟩
   · rw [is, List.getElem?_set_ne (Ne.symm differ)]; exact kept _ values_there
   · rw [is, List.getElem?_set_self (by simp; omega)]; simp [Function.comp_def]
   · obtain ⟨low, rfl⟩ : hash < 4096 ∧ state.objects.length + hash = bucket := by
@@ -47,12 +62,16 @@ theorem Keeping.spread_out (keeping : Keeping state bigs list places values buck
     · simp only [List.mem_map, List.mem_range]
       rintro ⟨_, _, rfl⟩; omega
     exact List.Pairwise.map _ (fun a b differ => by omega) List.nodup_range
+  · rw [is]
+    refine ((whole.among fun at_ low out held => ?_).later _).beside (kept _ buckets_there) (by rintro _ out rfl; simp at out)
+    simp only [List.mem_cons, List.mem_map, not_or] at out held
+    rcases held with is | is | ⟨_, _, is⟩ <;> omega
 /-- One more big int kept: its place goes into the list its hash names. -/
 theorem Keeping.added {n : Int} {b bucket : Nat} (keeping : Keeping state bigs list places values buckets) (full : buckets.length = 4096) (is : inWord n = false) (this : Signed state.objects (n < 0) n.natAbs (.object b) (· ∉ list :: places :: buckets)) (new : n ∉ bigs) (fit : Fits n.natAbs)
     (here : buckets[hashOf n]? = some bucket) (globals : now.globals = state.globals)
     (objects : now.objects = (state.objects.set bucket (.list (numbers (members bigs (hashOf n)) ++ [.int bigs.length]))).set list (.list (values.map Value.object ++ [.object b]))) :
     Keeping now (bigs ++ [n]) list places (values ++ [b]) buckets := by
-  obtain ⟨list_is, places_is, values_there, buckets_there, length, each, fits, once, spread, apart⟩ := keeping
+  obtain ⟨list_is, places_is, values_there, buckets_there, length, each, fits, once, spread, apart, sizes⟩ := keeping
   have held : ∀ (hash : Nat) bucket, buckets[hash]? = some bucket → state.objects[bucket]? = some (.list (numbers (members bigs hash))) := by
     rcases spread with ⟨rfl, _⟩ | ⟨_, held⟩
     · simp at full
@@ -67,10 +86,13 @@ theorem Keeping.added {n : Int} {b bucket : Nat} (keeping : Keeping state bigs l
   have places_bucket : places ≠ bucket := fun same => places_out (same ▸ within)
   have first_there : (state.objects.set bucket (.list (numbers (members bigs (hashOf n)) ++ [.int bigs.length])))[list]? = some (.list (values.map Value.object)) := by
     rw [List.getElem?_set_ne (Ne.symm list_bucket)]; exact values_there
+  have rest_stays (size : Nat) (value : Value) (whole : Whole state.objects size value (· ∉ list :: places :: buckets)) : Whole now.objects size value (· ∉ list :: places :: buckets) := by
+    rw [objects]
+    exact (whole.beside (held _ _ here) (by rintro _ out rfl; simp [within] at out)).beside first_there (by rintro _ out rfl; simp at out)
   have stays {negative : Bool} {size : Nat} {value : Value} (signed : Signed state.objects negative size value (· ∉ list :: places :: buckets)) : Signed now.objects negative size value (· ∉ list :: places :: buckets) := by
     rw [objects]
     exact (signed.beside (held _ _ here) (by rintro _ out rfl; simp [within] at out)).beside first_there (by rintro _ out rfl; simp at out)
-  refine ⟨globals ▸ list_is, globals ▸ places_is, ?_, ?_, by simp [length], fun place m at_ => ?_, ?_, ?_, .inr ⟨full, fun hash other other_is => ?_⟩, apart'⟩
+  refine ⟨globals ▸ list_is, globals ▸ places_is, ?_, ?_, by simp [length], fun place m at_ => ?_, ?_, ?_, .inr ⟨full, fun hash other other_is => ?_⟩, apart', sizes.moved globals rest_stays⟩
   · rw [objects, List.getElem?_set_self (by simpa using list_low)]; simp
   · rw [objects, List.getElem?_set_ne list_places, List.getElem?_set_ne (Ne.symm places_bucket)]; exact buckets_there
   · by_cases old : place < bigs.length
@@ -139,7 +161,7 @@ theorem int_taken {n : Int} (within : -2 ^ 62 ≤ n ∧ n < 2 ^ 62) {post : Post
   limbs_do [↓int_missing, value_held within]
 /-- What `int_of` leaves: the int's word, and the big ints kept with at most one more; nothing but their own lists is written. -/
 def Stored (state : State) (bigs : List Int) (list places : Nat) (buckets : List Nat) (n : Int) : Post := fun outcome after => ∃ value more values buckets',
-  outcome = .value value ∧ Keeping after (bigs ++ more) list places values buckets' ∧ more.length ≤ 1 ∧ Holds after n value ∧ after.globals = state.globals ∧ after.output = state.output ∧
+  outcome = .value value ∧ Keeping after (bigs ++ more) list places values buckets' ∧ (∀ m ∈ more, m = n) ∧ Stands (bigs ++ more) n value ∧ Shares state after ∧ after.output = state.output ∧
   (∀ (address : Nat) object, state.objects[address]? = some object → address ∉ list :: places :: buckets → after.objects[address]? = some object) ∧
   ∀ address ∈ buckets', address ∈ buckets ∨ state.objects.length ≤ address
 theorem member_is {bigs : List Int} {hash : Nat} {item : Int} (held : item ∈ members bigs hash) : ∃ place : Nat, item = place ∧ place < bigs.length := by
@@ -156,8 +178,8 @@ theorem made_or_there {condition : Prop} [Decidable condition] {make : Form} {st
   · exact (chooses_yes is).mpr (making is ends tail)
   · exact (chooses_no is).mpr (tail _ (there is))
 /-- What stands once the lists for the places are made. -/
-def Ready (state : State) (bigs : List Int) (list places : Nat) (values buckets : List Nat) (n : Int) (b : Nat) (now : State) : Prop := ∃ buckets',
-  Keeping now bigs list places values buckets' ∧ buckets'.length = 4096 ∧ now.read (variable% "b" ∈ "int_of (Big) -> int") = some (.object b) ∧ now.globals = state.globals ∧ now.output = state.output ∧
+def Ready (state : State) (bigs : List Int) (list places : Nat) (values buckets : List Nat) (n : Int) (b : Nat) (globals : List (String × Value)) (now : State) : Prop := ∃ buckets',
+  Keeping now bigs list places values buckets' ∧ buckets'.length = 4096 ∧ now.read (variable% "b" ∈ "int_of (Big) -> int") = some (.object b) ∧ now.globals = globals ∧ now.output = state.output ∧
   Signed now.objects (n < 0) n.natAbs (.object b) (· ∉ list :: places :: buckets') ∧ (∀ (address : Nat) object, state.objects[address]? = some object → address ∉ list :: places :: buckets → now.objects[address]? = some object) ∧
   ∀ address ∈ buckets', address ∈ buckets ∨ state.objects.length ≤ address
 set_option maxHeartbeats 1000000 in
@@ -167,8 +189,11 @@ theorem int_of_is {n : Int} {b size : Nat} {negative : Bool} (keeping : Keeping 
   obtain ⟨_, m, ⟨⟩, record, whole⟩ := id this
   refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
   limbs_do [State.part, Object.fields, record]
-  refine Calls.new small_size_is ?_
-  rintro _ more small_whole
+  refine (small_size_is (by exact keeping.sizes.grown (List.prefix_refl _) (by rfl)) (by exact fun address late held => absurd (keeping.own _ held).1 (Nat.not_lt.mpr late))).then ?_
+  rintro _ ⟨locals, globals, objects, output⟩ ⟨small_size, more, rfl, locals_is, objects_is, output_is, shares, sizes, small_whole⟩
+  dsimp only at locals_is objects_is output_is
+  subst locals_is objects_is output_is
+  have grown : Keeping { state with globals, objects := state.objects ++ more } bigs list places values buckets := keeping.sized ⟨more, rfl⟩ shares (sizes.grown (List.prefix_refl _) rfl)
   limbs_do []
   refine (sizes_compared (by exact whole.anywhere.later more) (by exact small_whole.anywhere) fits (fits_word (by decide)) _).mpr ?_
   by_cases low : inWord n = true
@@ -191,7 +216,7 @@ theorem int_of_is {n : Int} {b size : Nat} {negative : Bool} (keeping : Keeping 
       limbs_do []
       refine (small_int_is (by exact kept rest record_now) (by exact made) bounded (by omega) (is ▸ low) _).mpr ?_
       limbs_do []
-      refine ⟨_, [], values, buckets, by rw [is], by simpa using keeping.grown (now := { state with objects := state.objects ++ (more ++ rest) }) ⟨more ++ rest, rfl⟩ rfl, by simp, .inl ⟨low, rfl⟩, rfl, rfl, fun address object there _ => kept rest (kept more there), fun address held => .inl held⟩
+      refine ⟨_, [], values, buckets, by rw [is], by simpa using grown.grown (now := { state with globals, objects := state.objects ++ (more ++ rest) }) ⟨rest, by simp⟩ rfl, by simp, .inl ⟨low, rfl⟩, shares, rfl, fun address object there _ => kept rest (kept more there), fun address held => .inl held⟩
   · have big : inWord n = false := by simpa using low
     have word : ¬ (-2 ^ 62 ≤ n ∧ n < 2 ^ 62) := fun is => low (in_word_is.mpr is)
     obtain ⟨sign, size_is, stands⟩ : negative = decide (n < 0) ∧ size = n.natAbs ∧ (standing size 4611686018427387904 = 1 ∨ standing size 4611686018427387904 = 0 ∧ negative = false) := by
@@ -203,20 +228,19 @@ theorem int_of_is {n : Int} {b size : Nat} {negative : Bool} (keeping : Keeping 
       · exact ⟨by simp; omega, by omega, .inl (by rw [ite_eq_right (by omega), ite_eq_right (by omega)])⟩
     subst size_is
     have this : Signed state.objects (n < 0) n.natAbs (.object b) (· ∉ list :: places :: buckets) := sign ▸ this
-    have grown := keeping.grown (now := { state with objects := state.objects ++ more }) ⟨more, rfl⟩ rfl
     rcases stands with stands | ⟨stands, plain⟩
     all_goals
       rw [stands]
       try simp only [plain] at record
-      limbs_do [State.part, Object.fields, kept more record, keeping.places_is]
+      limbs_do [State.part, Object.fields, kept more record, grown.places_is]
       refine (lists_empty (by exact grown.buckets_there) ?_).mpr ?_
       · rcases keeping.spread with ⟨rfl, _⟩ | ⟨full, _⟩ <;> simp [*]
-      refine made_or_there (Ready state bigs list places values buckets n b) ?making ?there ?tail
+      refine made_or_there (Ready state bigs list places values buckets n b globals) ?making ?there ?tail
       case there =>
         intro some_list
         rcases keeping.spread with ⟨rfl, _⟩ | ⟨full, _⟩
         · simp at some_list
-        · exact ⟨buckets, keeping.grown ⟨more, rfl⟩ rfl, full, by reads, rfl, rfl, this.later more, fun address object there _ => kept more there, fun address held => .inl held⟩
+        · exact ⟨buckets, grown.grown (List.prefix_refl _) rfl, full, by reads, rfl, rfl, this.later more, fun address object there _ => kept more there, fun address held => .inl held⟩
       case making =>
         intro none ends tail
         obtain rfl : buckets = [] := by simpa using none
@@ -226,17 +250,17 @@ theorem int_of_is {n : Int} {b size : Nat} {negative : Bool} (keeping : Keeping 
           · simp at full
         have places_low := (List.getElem?_eq_some_iff.mp grown.buckets_there).1
         limbs_do [↓hashes_does.calls]
-        refine Meets.count (fun done now => now.read (variable% "first·" ∈ "int_of (Big) -> int") = some (.int 0) ∧ now.read (variable% "b" ∈ "int_of (Big) -> int") = some (.object b) ∧ now.globals = state.globals ∧ now.output = state.output ∧
+        refine Meets.count (fun done now => now.read (variable% "first·" ∈ "int_of (Big) -> int") = some (.int 0) ∧ now.read (variable% "b" ∈ "int_of (Big) -> int") = some (.object b) ∧ now.globals = globals ∧ now.output = state.output ∧
           now.objects = (state.objects ++ more ++ List.replicate done (Object.list [])).set places (.list ((List.range done).map fun at_ => .object ((state.objects ++ more).length + at_)))) 4096 rfl (by decide) ?_ ?_ ?_
-        · rintro done now within ⟨first_is, b_is, globals, output, objects⟩
-          have places_is : now.globals.lookup (shared% "kept_places") = some (.object places) := globals ▸ keeping.places_is
+        · rintro done now within ⟨first_is, b_is, globals_is, output, objects⟩
+          have places_is : now.globals.lookup (shared% "kept_places") = some (.object places) := globals_is ▸ grown.places_is
           have length : now.objects.length = (state.objects ++ more).length + done := by simp [objects]; omega
           have made_there : (now.objects ++ [Object.list []])[places]? = some (.list ((List.range done).map fun at_ => .object ((state.objects ++ more).length + at_))) := by
             refine kept _ ?_
             rw [objects]; exact List.getElem?_set_self (by rw [List.length_append]; exact Nat.lt_add_right _ places_low)
           have made := fun (other : State) (post : Post) there => list_added (state := other) (post := post) (address := places) (items := (List.range done).map fun at_ => .object ((state.objects ++ more).length + at_)) (item := .object now.objects.length) there (by simp; omega)
           limbs_do [first_is, places_is, ↓made, made_there]
-          refine ⟨⟨by reads [first_is], by reads [b_is], globals, output, ?_⟩, by reads, by reads⟩
+          refine ⟨⟨by reads [first_is], by reads [b_is], globals_is, output, ?_⟩, by reads, by reads⟩
           rw [length, objects, List.range_succ, List.map_append, List.replicate_succ', ← List.append_assoc]
           have low : places < (state.objects ++ more).length := places_low
           simp only [List.set_append_left _ _ low, List.set_append_left _ _ (show places < ((state.objects ++ more).set places _ ++ List.replicate done (Object.list [])).length by simp at low ⊢; omega), List.length_append, List.map_singleton]
@@ -245,8 +269,8 @@ theorem int_of_is {n : Int} {b size : Nat} {negative : Bool} (keeping : Keeping 
           obtain ⟨within, is⟩ := List.getElem?_eq_some_iff.mp grown.buckets_there
           rw [List.replicate_zero, List.append_nil]
           exact ((congrArg _ is.symm).trans (List.set_getElem_self within)).symm
-        · rintro now ⟨_, b_is, globals, output, objects⟩
-          refine tail now ⟨_, grown.spread_out no_bigs globals objects, by simp, b_is, globals, output, ?_, ?_, ?_⟩
+        · rintro now ⟨_, b_is, globals_is, output, objects⟩
+          refine tail now ⟨_, grown.spread_out no_bigs globals_is objects, by simp, b_is, globals_is, output, ?_, ?_, ?_⟩
           · rw [objects]
             refine Signed.beside (((this.among (other := (· ∉ list :: places :: (List.range 4096).map ((state.objects ++ more).length + ·))) ?_).later more).later _) (kept _ grown.buckets_there) ?_
             · intro at_ low apart held
@@ -260,7 +284,7 @@ theorem int_of_is {n : Int} {b size : Nat} {negative : Bool} (keeping : Keeping 
             obtain ⟨_, _, rfl⟩ := List.mem_map.mp held
             right; rw [List.length_append]; omega
       case tail =>
-        rintro now ⟨buckets', keeping', full, b_is, globals, output, signed, stays, old⟩
+        rintro now ⟨buckets', keeping', full, b_is, rfl, output, signed, stays, old⟩
         obtain ⟨_, m, ⟨⟩, record, limbs, ⟨_, limbs_at, ⟨⟩, limbs_record, limbs_there, limbs_out⟩, worth_is, bounded, topped⟩ := id signed
         have hash_is_of : hashed (n < 0) limbs = hashOf n := by rw [hashOf, limbs_are bounded topped, worth_is]
         have hash_small : hashOf n < 4096 := hash_low _ _
@@ -312,9 +336,9 @@ theorem int_of_is {n : Int} {b size : Nat} {negative : Bool} (keeping : Keeping 
             refine (counted_after _ _ ?_).mpr ?_
             · exact List.getElem?_set_self (by simpa using list_low)
             limbs_do [length, ↓kept_word (place := bigs.length) (by omega)]
+            have at_ : (bigs ++ [n])[bigs.length]? = some n := by simp
             have added := keeping'.added full big signed new fits bucket_is (now := ⟨state.locals, now.globals, (now.objects.set bucket (.list (numbers (members bigs (hashOf n)) ++ [.int bigs.length]))).set list (.list (values.map Value.object ++ [.object b])), now.output⟩) rfl rfl
-            obtain ⟨big_at, at_, _, big_signed⟩ := added.each bigs.length n (by simp)
-            refine ⟨_, [n], values ++ [b], buckets', rfl, added, by simp, .inr ⟨bigs.length, rfl, list, _, big_at, added.list_is, added.values_there, by simp; omega, by rw [List.getElem?_map, at_]; rfl, big_signed.among fun _ _ _ => trivial⟩, globals, output, fun address object there apart => ?_, old⟩
+            refine ⟨_, [n], values ++ [b], buckets', rfl, added, by simp, .inr ⟨bigs.length, rfl, at_⟩, shares, output, fun address object there apart => ?_, old⟩
             have low := (List.getElem?_eq_some_iff.mp there).1
             have not_list : list ≠ address := fun same => apart (by simp [same])
             have not_bucket : bucket ≠ address := by
@@ -331,10 +355,8 @@ theorem int_of_is {n : Int} {b size : Nat} {negative : Bool} (keeping : Keeping 
             have low : place.log2 < leastUnsaidBits := by simpa using word_said small_place
             have box (state : State) : inWords.operate state "box" [.int place] = (state, .value (.int place)) := by word_computes [small_place, low]
             limbs_do [↓int_missing, ↓truth_not, ↓small_word_is.calls, value_held (a := place) (by omega), box, ↓int_taken (n := place) (by omega), ↓kept_word (place := place) (by omega)]
-            have count_is := keeping'.length
-            obtain ⟨big_at, at_, _, big_signed⟩ := keeping'.each place n here
             exact ⟨_, [], values, buckets', rfl, by simpa using keeping'.grown (now := { now with locals := state.locals }) (List.prefix_refl _) rfl, by simp,
-              .inr ⟨place, rfl, list, _, big_at, keeping'.list_is, keeping'.values_there, by simp; omega, by simp [at_], big_signed.among fun _ _ _ => trivial⟩, globals, output, stays, old⟩
+              .inr ⟨place, rfl, by simpa using here⟩, shares, output, stays, old⟩
 end
 rests_on int_of_is
 end Language.Kernel

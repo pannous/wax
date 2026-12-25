@@ -1127,7 +1127,7 @@ theorem helps_operates {heap : Heap functions} (check : compiles program places 
     exact set_operates (refusal := refusal) known serves.listed some_item at_address found type ⟨count, size⟩ (by rw [code, all_alike_is right, ← no_locals]) home (serves.refuses _ refuses) owns
 
 theorem compiles_carries {heap : Heap functions} (check : compiles program places entries = true) (installed : Installed functions m entries)
-    (serves : heap.Serves m places room) (machine : room ≠ .endless := by decide) : Carries (program.within room) functions m heap (moduleOf program places entries) where
+    (serves : heap.Serves m places room) (machine : room ≠ .endless := by nofun) : Carries (program.within room) functions m heap (moduleOf program places entries) where
   machine := machine
   serves := serves
   tagged _ _ _ _ one other same := by

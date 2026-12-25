@@ -48,8 +48,9 @@ makes texts and reads their bytes, `bits.lean` the shifts and bit operations, an
 - **Both ways at once**: a pure function has a Lean definition and forms. A bridge, `Runs f args v → v = f args`, joins  
   them, so what is proven of the definition holds for the run; it is what `EndingRuns` of `levels.lean` assumes.  
 - An int is unbounded: a small one an i64, any other a big int through the library's words, whose contract is a named  
-  assumption until they are proven. The contract covers results of less than 2^30 bits, for no memory holds every int:  
-  `Program.within` is the program on such a machine, where a larger int or list leaves the run unsaid. Without that  
+  assumption until they are proven. The contract covers results a word has and a finite list of larger ints that the  
+  machine is said to keep, each of less than 2^30 bits, for no memory holds every int:  
+  `Program.within` is the program on such a machine, where any other int or a longer list leaves the run unsaid. Without that  
   bound no module satisfies the contract, and a theorem resting on it would say nothing.  
 - A machine's word of 64 bits (`i64.mul` and its siblings) may be the word of no int, for an int's word has 63. The  
   meaning has a value for it, `bare`: word operations take it, and an operation on ints given one says nothing.  

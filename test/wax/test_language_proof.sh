@@ -95,6 +95,16 @@ check "the compiled kernel keeps each int past the small ones once, at a place t
 small_size_is rests on Classical.choice, Quot.sound, propext
 hash_is rests on Classical.choice, Quot.sound, propext
 int_of_is rests on Classical.choice, Quot.sound, propext"
+check "the compiled kernel's functions for ints past the machine's words add, multiply, divide and compare as ints" "$(lean_modules carried)" \
+"carried_sum_is rests on Classical.choice, Quot.sound, propext
+carried_difference_is rests on Classical.choice, Quot.sound, propext
+carried_product_is rests on Classical.choice, Quot.sound, propext
+carried_quotient_is rests on Classical.choice, Quot.sound, propext
+carried_remainder_is rests on Classical.choice, Quot.sound, propext
+carried_below_is rests on Classical.choice, Quot.sound, propext
+carried_not_above_is rests on Classical.choice, Quot.sound, propext
+carried_above_is rests on Classical.choice, Quot.sound, propext
+carried_not_below_is rests on Classical.choice, Quot.sound, propext"
 
 [ -f "$wasmpi/WasmPi/Execution/Modules.olean" ] || { skipped "the theorems about the emitted wasm" "no built WasmPi at $wasmpi"; exit "$failures"; }
 # a program's own module read beside its forms: <program> <Lean file>..., the files put between the two; what Lean says of it
