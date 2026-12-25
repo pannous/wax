@@ -1,6 +1,6 @@
-/* wax dev's server (lib/dev/command.wax): the program's site built and served. The build's --dev --site options are
+/* wax dev's server (lib/dev/server.wax): the program's site built and served. The build's --dev --site options are
    not in the native wax yet. Each red line is a to-do, fixed by building the form */
-use lib.dev.command
+use server
 use os
 use test.check
 

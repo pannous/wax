@@ -10,7 +10,7 @@ use json
 use router
 use web
 
-THIS_FILE := "dev/command.wax"
+THIS_FILE := "dev/server.wax"
 USAGE := "wax dev <page.wax> [port]  the page served at http://localhost:8008, rebuilt and reloaded when it changes"
 DEV_PORT := 8008
 STATE_PATH := "/warp-dev/state"
