@@ -152,7 +152,7 @@ primitive_code(form: Node, operation: Node, given: list<Node>, p: Emission, f: F
 	if CaseNumber == name { return ending(case_numbered(first_operand_type(form), p)) }
 	if TagEqual == name { return ending(type_equality(first_operand_type(form), p)) }
 	if SameObject == name { return ending(identity(known_layout(first_operand_type(form), p), p)) }
-	if FunctionName == name { return ending(signature_part([], SignaturePart.Name, p)) }
+	if FunctionName == name { return ending(signature_part(if p.m.memory != ø then [] else heap_instruction(REF_CAST_NULL, signature_struct(p.m)), SignaturePart.Name, p)) }
 	if ListCount == name { return ending(counted_items(p)) }
 	if TEXT_ROWS.has(name) { return ending(runtime_call(p, TEXT_ROWS[name])) }
 	if INT_ROWS.has(name) {

@@ -217,13 +217,17 @@ shown_answer(x: T) := show(x)
 # their text whatever they hold, so a value whose item type nothing settled, `xs = []`, is shown
 shown_answer(x: T?) as text := show(x)
 shown_answer(xs: list<T>) as text := show(xs)
-shown_answer(f: (A) -> U) as text := if arguments() is empty then show(f) else show(f(input_rest().trim() as A))
+shown_answer(f: (A) -> U) as text := if arguments() is empty then "(${A}) -> ${U}" else show(f(input_rest().trim() as A))
 # a function is shown as its name, one written without a name as its type, `(text) -> text` (wiki/function.md)
-show(f: (A) -> U) as text := function_shown(prim function_name(f), "(${A}) -> ${U}")
-show(f: () -> U) as text := function_shown(prim function_name(f), "() -> ${U}")
-show(f: (A, B) -> U) as text := function_shown(prim function_name(f), "(${A}, ${B}) -> ${U}")
-show(f: (A, B, C) -> U) as text := function_shown(prim function_name(f), "(${A}, ${B}, ${C}) -> ${U}")
-function_shown(name: text, type: text) as text := if name.starts_with(NAMELESS) then type else name
+show(f: (A) -> U) as text := function_shown(f, "(${A}) -> ${U}")
+show(f: () -> U) as text := function_shown(f, "() -> ${U}")
+show(f: (A, B) -> U) as text := function_shown(f, "(${A}, ${B}) -> ${U}")
+show(f: (A, B, C) -> U) as text := function_shown(f, "(${A}, ${B}, ${C}) -> ${U}")
+# (a proof held as a function is nothing when the program runs)
+function_shown(f: F, type: text) as text := {
+	name: text = if prim ref.is_null(f) then NAMELESS else prim function_name(f)
+	if name.starts_with(NAMELESS) then type else name
+}
 # the next line of standard input, without its line end: "" at the input's end
 read_line() as text := {
 	line = ""
