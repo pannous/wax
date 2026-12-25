@@ -22,4 +22,6 @@ neverZero_sound rests on Quot.sound, propext
 simplified_value rests on Quot.sound, propext
 imaxLevel_value rests on Quot.sound, propext
 lastStep_sound rests on + (list<LevelPart>, list<LevelPart>) -> list<LevelPart>, Classical.choice, Fail, Quot.sound, index_where (list<LevelPart>, (LevelPart) -> bool) -> int, propext, λ (fn λ<LevelPart>, LevelPart) -> bool"
+# Source: wiki/certificate.md (`--again`), wiki/proof.md "A second opinion"
+check "a Lean file proves the types library's laws itself, none taken from its certificates" "$(/usr/bin/grep -ac '·certified' "$folder/levels.export.lean")" "0"
 exit "$failures"

@@ -81,7 +81,8 @@ unexported(law: TypedLaw, x: LeanExport) as text? := {
 try {
 	arguments = door_arguments(args)
 	stage_costs.on = arguments.costs
-	if arguments.certificates { certificates_taken(arguments.wax_folder, door_program(arguments), arguments.certify, arguments.signed, arguments.again) }
+	# a Lean file holds every proof itself, so none is taken from a certificate
+	if arguments.certificates { certificates_taken(arguments.wax_folder, door_program(arguments), arguments.certify, arguments.signed, arguments.again or arguments.lean != "") }
 	if arguments.questions { questions_kept(arguments.wax_folder) }
 	if arguments.answers != "" { answers_taken(arguments.answers, arguments.wax_folder) }
 	typed = laws_typed(arguments.wax_folder, door_program(arguments), tried: arguments.module != "")

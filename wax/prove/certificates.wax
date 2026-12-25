@@ -342,7 +342,7 @@ certificates_taken(folder: text, program: text, written: text, signed: list<text
 	CERTIFICATES.file = if written != "" then written else certificates_file(program)
 	CERTIFICATES.signed = signed
 	CERTIFICATES.again = again
-	kept_declarations_taken(signed, CERTIFICATES.file)
+	if not again { kept_declarations_taken(signed, CERTIFICATES.file) }
 	vouching_ready(TYPES.environment)
 }
 # The modules of the constants a question names have their certificates read, each module's once.
