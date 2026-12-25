@@ -309,6 +309,9 @@ wax/test_theory_elaborate.wax: two modules that each declare the same name are b
 wax/test_theory_elaborate.wax: two types joined by or are their union, one of the two written either way round
 wax/test_theory_elaborate.wax: ø where an optional value is wanted is the value missing
 wax/test_theory_subtypes.wax: a condition written with operators
+wax/test_theory_subtypes.wax: a match's arms each entering a subtype are proved under their own case
+wax/test_theory_subtypes.wax: a position one past the loop's own is proved from its bounds
+wax/test_theory_subtypes.wax: a position proved in range from the loop's bounds leaves no check
 wax/test_theory_subtypes.wax: a definition whose condition names it is a type
 wax/test_theory_subtypes.wax: a name a function's body sets is no constant, a set inside a branch too
 wax/test_theory_subtypes.wax: a text of two characters is no char
