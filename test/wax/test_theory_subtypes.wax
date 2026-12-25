@@ -19,6 +19,7 @@ check("a condition whose decision computes to no is refused", refused_by(elabora
 check("a binder whose type is the condition proves it", elaborated("down_binder", ONLY_ONE + "f(n: nat, h: n == 1): nat := only_one(n)"), "")
 check("the proof a subtype's value carries proves its condition again", elaborated("down_carried", ONLY_ONE + "same(n: nat): nat := n\ng(s: nat where it == 1): nat := only_one(same(s))"), "")
 check("a condition nothing proves is refused by wax verify --strict", refused_by(strictly("down_unproved", ONLY_ONE + "f(n: nat): nat := only_one(n)")), "refused by unproved condition")
+check("a condition written with the parameter's own name is refused by wax verify --strict where nothing proves it", refused_by(strictly("down_own_name", "only_one(n: nat where n == 1): nat := n\nh(make: nat -> nat, n: nat): nat := only_one(n)")), "refused by unproved condition")
 
 # testing a value. Source: wiki/subtype.md: `x is S` is the decision of the
 # condition at x, a bool
