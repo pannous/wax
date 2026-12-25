@@ -378,13 +378,3 @@ test_pattern_matching_wanted.wax: [[1, 2], [3, [1, 5]]] find [1, x]
 test_pattern_matching_wanted.wax: match [4, 5, 6] { [a, ...rest] => value.length }
 test_reflection_wanted.wax: dir({a: 1, b: 2})
 test_reflection_wanted.wax: f.name
-test_json_class_wanted.wax: a class in a class
-test_json_class_wanted.wax: a field left out takes its default
-test_json_class_wanted.wax: an optional field left out is ø
-test_json_class_wanted.wax: a list in a class
-test_json_class_wanted.wax: a list of classes
-test_json_class_wanted.wax: a missing field is named
-test_json_class_wanted.wax: an unknown field is named
-test_json_class_wanted.wax: a value of another type is named by its path
-test_json_class_wanted.wax: an item of another type is named by its place
-test_json_class_wanted.wax: person_read(source: text) as text := try text(parse(source) as Person) catch (e: text) { e.message }
