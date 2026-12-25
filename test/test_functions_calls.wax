@@ -351,3 +351,11 @@ worded(value: any) as text := text(value)
 wholes_of(value: any) as list<int> := each_made(value, counted_as)
 texts_of(value: any) as list<text> := each_made(value, worded)
 check("two functions given to one overloaded word are told apart", "${wholes_of([1, 2])} ${texts_of([1, 2]).join("-")} ${texts_of(["a", "b"]).join("-")}", "[1, 2] 1-2 a-b")
+# two lists held by anys, each item of the first beside one of the second whatever their types (wiki/equality.md)
+same_held(a: any, b: any) as bool := a == b
+any_items: list<any> = [1, 2]
+check("lists held by anys are equal item by item, an int beside an any", [same_held([1, 2], any_items), same_held([1, 3], any_items)], [yes, no])
+check("and a float beside an int", [same_held([1.0, 2.0], [1, 2]), same_held([1.0, 2.5], [1, 2])], [yes, no])
+counts_of(xs: list<S>, ys: list<T>) as list<int> := [#xs, #ys]
+counts_held(a: any, b: any) as list<int> := counts_of(a, b)
+check("a function of two lists takes two an any holds, each of its own items", counts_held([1, 2], ["a"]), [2, 1])

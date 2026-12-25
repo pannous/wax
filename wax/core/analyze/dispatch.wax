@@ -211,8 +211,10 @@ generic_choices(definition: Signature, dispatch: Dispatch, s: TypingState) as li
 	at = generic_place(definition, dispatch.types, s) ?? return []
 	places = 1 to #dispatch.reads
 	read_as = tested => places.map(place => if tested#place == ANY_TERM then dispatch.reads#place else with_type_of(dispatch.reads#place, tested#place))
-	taking = taken(definition, at, boxed_known(s)[.. dispatch.covered], s).map(type => types_tested(definition, at, type, dispatch, s)).filter(tested => tried(s, () => takes_fitting(definition, read_as(tested), s) and types_at(definition, read_as(tested).map(value_type), s)))
-	taking.map(tested => Choice(places.filter(place => tested#place != ANY_TERM).map(place => test_of(dispatch.reads#place, tested#place, dispatch.name, s)), named_call(definition.name, [definition], read_as(tested), dispatch.name, s)))
+	# a place still open, `ys: list<U>` beside `xs: list<T>`, is dispatched on again, the places before it known
+	open = tested => generic_place(definition, read_as(tested).map(value_type), s) != ø
+	taking = taken(definition, at, boxed_known(s)[.. dispatch.covered], s).map(type => types_tested(definition, at, type, dispatch, s)).filter(tested => open(tested) or tried(s, () => takes_fitting(definition, read_as(tested), s) and types_at(definition, read_as(tested).map(value_type), s)))
+	taking.map(tested => Choice(places.filter(place => tested#place != ANY_TERM).map(place => test_of(dispatch.reads#place, tested#place, dispatch.name, s)), named_call(definition.name, if open(tested) then dispatch.order else [definition], read_as(tested), dispatch.name, s)))
 }
 /* the type each place is tested for where the one at `at` holds a type: its letters settle the others given an any or a
    union, `ys: list<T>`, `x: T` and `at: int` beside `xs: list<T>`; any where nothing is tested */
