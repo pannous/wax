@@ -49,9 +49,9 @@ others look things up here when a task needs them.
   claim or a result is never run again: push a new tip under a new name (`land-cloud-<branch>-2`).  
   Speed and size (test_self,  
   census) stay on the Mac.  
-- Speed is the instruction count test_self reports, one run per tree: it is the same on every run, so a verdict on a  
-  speed change (regression, trade, fix) is read from it at once. No wall-clock timing runs, no repetitions; memory is  
-  measured as peak RSS from the same run.  
+- Speed is the instruction count test_self reports. Counts of one build differ by 1 to 2 % from run to run on a busy  
+  Mac: one run per tree settles a difference above 3 %, a smaller one takes the mean of three runs of each tree. No  
+  wall-clock timing runs; memory is measured as peak RSS from the same run.  
 - Tests that passed before and fail after your change: fix them or roll the change back. A core change may land with  
   some tests red when a card names the red lines and how they get adjusted (`reds: <card>` in the merge message).  
   test_hello and the seed stay green.  
