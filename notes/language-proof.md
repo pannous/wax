@@ -24,6 +24,12 @@ left out that it can justify, and names the function it refuses. So the theorem 
 compiler wrote them, and holds for the modules checked. That the emitter's every module passes is a theorem of its  
 own, over the emitter's forms.  
 
+A finished run is taken apart instruction by instruction (`runs.lean`, `within.lean`, `instructions.lean`), jump-free  
+code is computed (`straight.lean`), the rows of int arithmetic follow (`guards.lean`, `calls.lean`, `rows.lean`), and  
+`compiled.lean` says which code stands for which form. A proof by the height of the run closes the circle of calls  
+(`sound.lean`), `checks.lean` is the validator and `decoded.lean` applies it to a module's bytes; all in  
+`wax/proofs/language/wasm/`.  
+
 ## How a theorem is tied to the source  
 
 - **Pure functions**: `wax verify --lean` writes them as Lean definitions, and the theorem is about those. The proof  
@@ -48,6 +54,7 @@ Beside Lean's three axioms:
 | there are as many inaccessible cardinals as wax has universes | no system proves its own consistency; a hypothesis of theorem 1, never a Lean axiom |  
 | wasm runs as its specification says, garbage collection and exceptions included: the rules are WasmPi's relation `Step`, and wasmtime keeps to them | the bottom of the proof; nothing is said of assembly or the processor |  
 | task switching runs as its proposal says | the bottom of the proof; `Step` has no rule for it, so its rules are written here |  
+| wasm-merge and Binaryen keep what a module does | `Checks` reads each module as the emitter writes it; the program that ships is these modules joined and optimized |  
 | each host operation does what its row declares | the bottom of the proof |  
 | a wax text is a Lean String, equal and joined as Lean's are | the export writes it so; the kernel computes these two operations only |  
 | `Fail` stands in no statement and no proof | the kernel holds `Fail : (A : Sort u) → A` as a row resting on nothing, so an environment with it is no `Declared` one of theorem 1 |  

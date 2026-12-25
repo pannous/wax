@@ -44,4 +44,39 @@ quotient_exact rests on Classical.choice, Quot.sound, propext
 remainder_exact rests on Classical.choice, Quot.sound, propext
 below_exact rests on nothing
 at_most_exact rests on nothing"
+
+# The emitted wasm: its semantics is WasmPi's (notes/language-proof.md "What is reused"), built beside this tree's data
+wasmpi="$tree/data/lean/wasmpi/.lake/build/lib/lean"
+[ -f "$wasmpi/WasmPi/Execution/Modules.olean" ] || { skipped "the theorems about the emitted wasm" "no built WasmPi at $wasmpi"; exit "$failures"; }
+# a Lean module of the test's folder, compiled for the ones after it to import: what Lean says of it
+lean_module() { (cd "$folder/wasm" && LEAN_PATH="$wasmpi:." lean -R . -o "$1.olean" "$1.lean" 2>&1); }
+mkdir -p "$folder/wasm"
+cp "$language"/wasm/*.lean "$language/forms.lean" "$folder/wasm/"
+cp "$folder/words.lean" "$folder/wasm/words.lean"
+{ echo 'import forms'; cat "$folder/factorial.forms.lean"; } >"$folder/wasm/exported.lean"
+{ printf 'import %s\n' decoded exported; cat "$folder/factorial.export.lean" "$language/integers.lean" "$language/factorial.lean" "$language/wasm/factorial.lean"; } >"$folder/wasm/factorial.lean"
+cp "$language/factorial.wax" "$folder/wasm/"
+(cd "$folder/wasm" && "$wax" build --wasm factorial.wax) >"$folder/build.said" 2>&1 || cat "$folder/build.said"
+for module in runs within instructions straight forms words guards calls rows compiled; do lean_module "$module"; done >"$folder/modules.said"
+check "a finished call of code that stands for forms gives the value the forms mean, or wasm ran out of room" "$(lean_module sound)" \
+"compiled_right rests on Classical.choice, Quot.sound, propext"
+check "code that the checker accepts stands for its forms" "$(lean_module checks)" \
+"compiles_carries rests on Classical.choice, Quot.sound, propext"
+lean_module decoded; lean_module exported
+lean_module factorial >"$folder/factorial.checked"
+check "a finished call of factorial's emitted wasm gives the kernel's own factorial, for every int" "$(/usr/bin/grep "rests on\|error" "$folder/factorial.checked")" \
+"factorial_runs rests on Classical.choice, Quot.sound, propext
+factorial_compiles rests on propext
+factorial_in_wasm rests on Classical.choice, Quot.sound, propext"
+check "the emitted wasm of these functions, the library's own among them, is what their forms compile to" "$(/usr/bin/grep "^  .*(" "$folder/factorial.checked" | /usr/bin/grep -v "^  not ")" \
+"  -(int) → int
+  abs(int) → int
+  euclidean(int, int, int, int, int) → int
+  !=(bool, bool) → bool
+  not(bool) → bool
+  ==(bool, bool) → bool
+  position_of_index(int) → int
+  min(int, int) → int
+  max(int, int) → int
+  factorial(int) → int"
 exit "$failures"

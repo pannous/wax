@@ -1,0 +1,334 @@
+/- Reads the forms and the code of one function together and says which code stands for which form; what it accepts is
+   `Compiled`, so a run of the kernel on a real function is the proof that it was compiled right. -/
+import sound
+namespace Language.Wasm
+open _root_.Wasm Language.Words
+open Language.Forms (Form Program)
+
+instance {slots : Slots} : Decidable (slots.free place key) := inferInstanceAs (Decidable (∀ entry ∈ slots, entry.2.1 = place → entry.1 = key))
+instance {slots : Slots} : Decidable (slots.unused place) := inferInstanceAs (Decidable (∀ entry ∈ slots, entry.2.1 ≠ place))
+instance : Decidable (Small n) := inferInstanceAs (Decidable (_ ∧ _))
+
+/-- The same instruction, of those a row is made of. -/
+def alike : instr → instr → Bool
+  | .LOCAL_GET a, .LOCAL_GET b | .LOCAL_SET a, .LOCAL_SET b | .CALL a, .CALL b => a == b
+  | .CONST (.I64 a), .CONST (.I64 b) => a == b
+  | .BINOP (.inn .I64) (.int a), .BINOP (.inn .I64) (.int b) | .BINOP (.inn .I32) (.int a), .BINOP (.inn .I32) (.int b) => a == b
+  | .RELOP (.inn .I64) (.int a), .RELOP (.inn .I64) (.int b) => a == b
+  | .DROP, .DROP => true
+  | _, _ => false
+theorem alike_is (h : alike a b = true) : a = b := by
+  unfold alike at h
+  split at h <;> first | (simp only [beq_iff_eq] at h; subst h; rfl) | rfl | cases h
+
+/-- The code after this beginning. -/
+def after_code : List instr → List instr → Option (List instr)
+  | [], code => some code
+  | first :: beginning, next :: code => if alike first next then after_code beginning code else none
+  | _, [] => none
+theorem after_code_is : ∀ {beginning code}, after_code beginning code = some rest → code = beginning ++ rest := by
+  intro beginning
+  induction beginning with
+  | nil => intro code h; cases h; rfl
+  | cons first beginning ih =>
+    intro code h
+    cases code with
+    | nil => cases h
+    | cons next code =>
+      unfold after_code at h
+      split at h
+      · next same => rw [alike_is same, ih h]; rfl
+      · cases h
+
+/-- The code after a row's: its operands into scratch locals, the machine's result and the guards, then the choice. -/
+def after_row (row : Row) (l r o : localidx) (slow : funcidx) (code : List instr) : Option (List instr) :=
+  match after_code ([.LOCAL_SET r, .LOCAL_SET l, .LOCAL_GET l, .LOCAL_GET r, row.machine, .LOCAL_SET o] ++ row.test l r o) code with
+  | some (.IF (._RESULT type) one other :: rest) =>
+    if type = some row.result then match after_code ([.LOCAL_GET l, .LOCAL_GET r] ++ [.CALL slow]) one, after_code [.LOCAL_GET o] other with
+      | some [], some [] => some rest
+      | _, _ => none
+    else none
+  | _ => none
+theorem after_row_is (h : after_row row l r o slow code = some rest) : code = row_code row l r o slow ++ rest := by
+  unfold after_row at h
+  split at h <;> try cases h
+  next head =>
+  split at h <;> try cases h
+  next is =>
+  split at h <;> cases h
+  next one other =>
+  rw [after_code_is head, after_code_is one, after_code_is other, is, row_code]
+  simp
+
+/-- The types the forms' values have, the names known after them, and the code left; none where the code is another. -/
+def reads (m : Module) (size : Nat) : Nat → Slots → List Form → List instr → Option (List Ty × Slots × List instr)
+  | 0, _, _, _ => none
+  | fuel + 1, slots, forms, code =>
+    match forms, code with
+    | [], code => some ([], slots, code)
+    | form :: next :: forms, code =>
+      match reads m size fuel slots [form] code with
+      | some ([type], between, code) => match reads m size fuel between (next :: forms) code with
+        | some (types, after, code) => some (type :: types, after, code)
+        | none => none
+      | _ => none
+    | [.number n], .CONST (.I64 word) :: rest => if word.toBitVec.toInt = n ∧ Small n then some ([.int], slots, rest) else none
+    | [.truth yes], .CONST (.I32 word) :: rest => if word = boolToU32 yes then some ([.truth], slots, rest) else none
+    | [.nothing], code => some ([.nothing], slots, code)
+    | [.name key], .LOCAL_GET x :: rest => match slots.lookup key with
+      | some (place, type) => if x = place then some ([type], slots, rest) else none
+      | none => none
+    | [.set key value], code => match reads m size fuel slots [value] code with
+      | some ([type], after, .LOCAL_TEE place :: rest) =>
+        if type ≠ .nothing ∧ after.free place key ∧ place.toNat < size ∧ (after.lookup key = none ∨ after.lookup key = some (place, type)) then
+          some ([type], (key, place, type) :: after, rest) else none
+      | _ => none
+    | [.block [form]], code => match reads m size fuel slots [form] code with
+      | some ([type], after, rest) => some ([type], after, rest)
+      | _ => none
+    | [.block (form :: next :: forms)], code => match reads m size fuel slots [form] code with
+      | some ([type], between, code) => match after_code (dropped type) code with
+        | some code => match reads m size fuel between [.block (next :: forms)] code with
+          | some ([last], after, rest) => some ([last], after, rest)
+          | _ => none
+        | none => none
+      | _ => none
+    | [.choose condition yes no], code => match reads m size fuel slots [condition] code with
+      | some ([.truth], between, .IF (._RESULT result) one other :: rest) =>
+        match reads m size fuel between [yes] one, reads m size fuel between [no] other with
+        | some ([type], _, []), some ([type'], _, []) => if type = type' ∧ result = type.wasm then some ([type], between, rest) else none
+        | _, _ => none
+      | _ => none
+    | [.prim "i64.eq" forms], code => match reads m size fuel slots forms code with
+      | some ([.int, .int], after, .RELOP (.inn .I64) (.int .EQ) :: rest) => some ([.truth], after, rest)
+      | _ => none
+    | [.prim operation forms], code => match reads m size fuel slots forms code, rowOf operation with
+      | some ([.int, .int], after, .LOCAL_SET r :: .LOCAL_SET l :: a :: b :: c :: .LOCAL_SET o :: rest), some row =>
+        if after.unused l ∧ after.unused r ∧ after.unused o ∧ (l.toNat < size ∧ r.toNat < size ∧ o.toNat < size) ∧ (l ≠ r ∧ l ≠ o ∧ r ≠ o) then
+          match after_row row l r o (m.slow row) (.LOCAL_SET r :: .LOCAL_SET l :: a :: b :: c :: .LOCAL_SET o :: rest) with
+          | some rest => some ([row.ty], after, rest)
+          | none => none
+        else none
+      | _, _ => none
+    | [.call key forms], code => match m.operator key, forms with
+      | some operation, [one, two] => match reads m size fuel slots [.prim operation [one, two]] code with
+        | some ([type], after, rest) => some ([type], after, rest)
+        | _ => none
+      | _, forms => match reads m size fuel slots forms code, m.functions key with
+        | some (types, after, .CALL place :: rest), some signature =>
+          if types = signature.takes ∧ place = signature.place then some ([signature.gives], after, rest) else none
+        | _, _ => none
+    | _, _ => none
+
+theorem reads_compiled : ∀ fuel {slots forms code types after rest}, reads m size fuel slots forms code = some (types, after, rest) →
+    ∃ used, code = used ++ rest ∧ Compiled m size slots forms types used after := by
+  intro fuel
+  induction fuel with
+  | zero => intro _ _ _ _ _ _ h; cases h
+  | succ fuel ih =>
+    intro slots forms code types after rest h
+    unfold reads at h
+    split at h
+    · cases h; exact ⟨[], rfl, .nil⟩
+    · split at h <;> try cases h
+      next one =>
+      split at h <;> cases h
+      next two =>
+      obtain ⟨first, rfl, first_is⟩ := ih one
+      obtain ⟨next, rfl, next_is⟩ := ih two
+      exact ⟨_, (List.append_assoc ..).symm, .cons first_is next_is⟩
+    · split at h <;> cases h
+      next is => exact ⟨[_], rfl, .number is.1 is.2⟩
+    · split at h <;> cases h
+      next is => subst is; exact ⟨[_], rfl, .truth⟩
+    · cases h; exact ⟨[], rfl, .nothing⟩
+    · split at h <;> try cases h
+      next known =>
+      split at h <;> cases h
+      next is => subst is; exact ⟨[_], rfl, .name known⟩
+    · split at h <;> try cases h
+      next inner =>
+      split at h <;> cases h
+      next is =>
+      obtain ⟨first, rfl, first_is⟩ := ih inner
+      exact ⟨first ++ [_], by simp, .set first_is is.1 is.2.1 is.2.2.1 is.2.2.2⟩
+    · split at h <;> cases h
+      next inner =>
+      obtain ⟨first, rfl, first_is⟩ := ih inner
+      exact ⟨first, rfl, .last first_is⟩
+    · split at h <;> try cases h
+      next inner =>
+      split at h <;> try cases h
+      next left =>
+      split at h <;> cases h
+      next more =>
+      obtain ⟨first, rfl, first_is⟩ := ih inner
+      obtain rfl := after_code_is left
+      obtain ⟨next, rfl, next_is⟩ := ih more
+      exact ⟨first ++ (dropped _ ++ next), by simp, .block first_is next_is⟩
+    · split at h <;> try cases h
+      next inner =>
+      split at h <;> try cases h
+      next yes no =>
+      split at h <;> cases h
+      next is =>
+      obtain ⟨rfl, rfl⟩ := is
+      obtain ⟨first, rfl, first_is⟩ := ih inner
+      obtain ⟨one, same, one_is⟩ := ih yes
+      obtain ⟨other, same', other_is⟩ := ih no
+      rw [List.append_nil] at same same'; subst same same'
+      exact ⟨first ++ [_], by simp, .choose first_is one_is other_is⟩
+    · split at h <;> cases h
+      next inner =>
+      obtain ⟨first, rfl, first_is⟩ := ih inner
+      exact ⟨first ++ [_], by simp, .equal first_is⟩
+    · split at h <;> try cases h
+      next inner known =>
+      split at h <;> try cases h
+      next is =>
+      split at h <;> cases h
+      next left =>
+      obtain ⟨first, rfl, first_is⟩ := ih inner
+      rw [after_row_is left]
+      exact ⟨first ++ row_code _ _ _ _ _, by simp, .row first_is known is.1 is.2.1 is.2.2.1 is.2.2.2.1 is.2.2.2.2⟩
+    · split at h
+      · next known =>
+        split at h <;> cases h
+        next inner =>
+        obtain ⟨first, rfl, first_is⟩ := ih inner
+        exact ⟨first, rfl, .word known first_is⟩
+      split at h <;> try cases h
+      next inner known =>
+      split at h <;> cases h
+      next is =>
+      obtain ⟨rfl, rfl⟩ := is
+      obtain ⟨first, rfl, first_is⟩ := ih inner
+      exact ⟨first ++ [_], by simp, .call first_is known⟩
+    · cases h
+/-- Whether this whole code runs a form in its function's last place. -/
+def reads_last (m : Module) (size : Nat) : Nat → Slots → Form → Ty → List instr → Bool
+  | 0, _, _, _, _ => false
+  | fuel + 1, slots, form, type, code =>
+    (match reads m size (fuel + 1) slots [form] code with
+      | some ([given], _, []) => given == type
+      | _ => false) ||
+    match form with
+    | .call key forms => match reads m size fuel slots forms code, m.functions key with
+      | some (types, _, [.RETURN_CALL place]), some signature => types == signature.takes && place == signature.place && signature.gives == type
+      | _, _ => false
+    | .block [form] => reads_last m size fuel slots form type code
+    | .block (form :: next :: forms) => match reads m size fuel slots [form] code with
+      | some ([first], between, code) => match after_code (dropped first) code with
+        | some code => reads_last m size fuel between (.block (next :: forms)) type code
+        | none => false
+      | _ => false
+    | .choose condition yes no => match reads m size fuel slots [condition] code with
+      | some ([.truth], between, [.IF (._RESULT result) one other]) =>
+        result == type.wasm && reads_last m size fuel between yes type one && reads_last m size fuel between no type other
+      | _ => false
+    | _ => false
+
+theorem reads_tail : ∀ fuel {slots form type code}, reads_last m size fuel slots form type code = true → Tail m size slots form type code := by
+  intro fuel
+  induction fuel with
+  | zero => intro _ _ _ _ h; cases h
+  | succ fuel ih =>
+    intro slots form type code h
+    unfold reads_last at h
+    replace h := Bool.or_eq_true_iff.mp h
+    rcases h with h | h
+    · split at h <;> try simp at h
+      next is =>
+      subst h
+      obtain ⟨used, same, compiled⟩ := reads_compiled _ is
+      rw [List.append_nil] at same; subst same
+      exact .value compiled
+    · split at h
+      · split at h <;> try simp at h
+        next inner known =>
+        obtain ⟨⟨rfl, rfl⟩, rfl⟩ := h
+        obtain ⟨first, rfl, first_is⟩ := reads_compiled _ inner
+        exact .call first_is known
+      · exact .last (ih h)
+      · split at h <;> try simp at h
+        next inner =>
+        split at h <;> try simp at h
+        next left =>
+        obtain ⟨first, rfl, first_is⟩ := reads_compiled _ inner
+        obtain rfl := after_code_is left
+        exact .block first_is (ih h)
+      · split at h <;> try simp at h
+        next inner =>
+        obtain ⟨⟨rfl, yes⟩, no⟩ := h
+        obtain ⟨first, rfl, first_is⟩ := reads_compiled _ inner
+        exact .choose first_is (ih yes) (ih no)
+      · cases h
+
+/-! ### A module's functions at once -/
+
+/-- A function that is one operation on its two parameters. -/
+def operatorOf (program : Program) (key : String) : Option String := match program.function key with
+  | some ⟨_, [a, b], .prim operation [.name first, .name second]⟩ => if a ≠ b ∧ first = a ∧ second = b then some operation else none
+  | _ => none
+theorem operatorOf_is (h : operatorOf program key = some operation) :
+    ∃ name a b, a ≠ b ∧ program.function key = some ⟨name, [a, b], .prim operation [.name a, .name b]⟩ := by
+  unfold operatorOf at h
+  split at h <;> try cases h
+  next found =>
+  split at h <;> cases h
+  next is => obtain ⟨apart, rfl, rfl⟩ := is; exact ⟨_, _, _, apart, found⟩
+
+/-- A function of a module: its name among the forms, its place and type, and its code. -/
+abbrev Entry := String × Signature × func
+
+def moduleOf (program : Program) (slow : Row → funcidx) (entries : List Entry) : Module where
+  functions key := (entries.lookup key).map (·.1)
+  slow := slow
+  operator := operatorOf program
+
+/-- One function's forms and its code read together to their ends. -/
+def Entry.right (program : Program) (m : Module) : Entry → Bool
+  | (key, signature, f) => match program.function key with
+    | none => false
+    | some body => body.parameters.length == signature.takes.length && signature.takes.length < 2 ^ 32 && signature.takes.all (· != .nothing) &&
+      reads_last m (signature.takes.length + f.locals.length) (f.body.length * 8 + 1000) (entered 0 body.parameters signature.takes) body.body signature.gives f.body
+
+/-- Each function's code is what its forms compile to. The kernel computes it on a real module. -/
+def compiles (program : Program) (slow : Row → funcidx) (entries : List Entry) : Bool :=
+  entries.all (Entry.right program (moduleOf program slow entries))
+
+/-- The functions stand in a store as the module declares them. -/
+def Installed (functions : Array funcinst) (m : moduleinst) (entries : List Entry) : Prop :=
+  ∀ key signature f, (key, signature, f) ∈ entries → ∃ address callee takes, m.FUNCS[signature.place.toNat]? = some address ∧ functions[address]? = some callee ∧
+    callee.CODE = .wasm f ∧ callee.MODULE = m ∧ expanddt callee.TYPE = some (.FUNC takes signature.gives.wasm.toList) ∧ takes.length = signature.takes.length
+
+theorem found_in {entries : List (String × α)} (h : entries.lookup key = some entry) : (key, entry) ∈ entries := by
+  induction entries with
+  | nil => cases h
+  | cons first entries ih =>
+    obtain ⟨name, e⟩ := first
+    rw [List.lookup_cons] at h
+    split at h
+    · next same => simp_all
+    · exact List.mem_cons_of_mem _ (ih h)
+
+theorem compiles_carries {heap : Heap functions} (check : compiles program slow entries = true) (installed : Installed functions m entries)
+    (slow_right : ∀ row, heap.Slow m row (slow row)) : Carries program functions m heap (moduleOf program slow entries) where
+  slow := slow_right
+  operator _ _ known := operatorOf_is known
+  function key signature known := by
+    simp only [moduleOf, Option.map_eq_some_iff] at known
+    obtain ⟨⟨_, f⟩, found, rfl⟩ := known
+    have member := found_in found
+    have right := List.all_eq_true.mp check _ member
+    obtain ⟨address, callee, takes, at_address, found, code, home, type, count⟩ := installed _ _ _ member
+    simp only [Entry.right] at right
+    split at right
+    · simp at right
+    next body defined =>
+    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.all_eq_true, bne_iff_ne] at right
+    obtain ⟨⟨⟨parameters, few⟩, some_values⟩, right⟩ := right
+    exact ⟨address, callee, body, f.typeidx_, f.locals, f.body, takes, at_address, found, code, home, type, count, some_values, defined, parameters, few, by rw [count]; exact reads_tail _ right⟩
+
+rests_on compiles_carries
+end Language.Wasm

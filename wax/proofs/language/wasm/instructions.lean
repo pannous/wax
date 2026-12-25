@@ -1,6 +1,6 @@
 /- What each instruction does to the stack, read off the specification's rules backwards: whatever step the relation allows
    an instruction after some values, it is the one named here. -/
-import runs
+import within
 namespace Language.Wasm
 open _root_.Wasm
 
@@ -44,15 +44,15 @@ def Follows (instruction : instr) (rule : Rule) : Prop :=
 
 /-- So the instruction, wherever it stands, takes what its rule says off the stack, and what it gives runs in its place. -/
 theorem Follows.ends (follows : Follows instruction rule) (plain : structured instruction = false) (no_value : instr_is_val instruction = none)
-    (h : Ends z stack (instruction :: rest) after outcome) :
-    ∃ under held between given, stack = under ++ held ∧ rule z held between given ∧ Ends between under (given ++ rest) after outcome := by
+    (h : Within d z stack (instruction :: rest) after outcome) :
+    ∃ under held between given, stack = under ++ held ∧ rule z held between given ∧ Within d between under (given ++ rest) after outcome := by
   cases h with
   | plain _ _ known step h =>
     obtain ⟨under, held, given, shape, gives, done⟩ := follows step known rfl
     refine ⟨_ ++ under, held, _, given, by rw [shape, List.append_assoc], done, ?_⟩
     dsimp only at gives
     rw [gives, List.append_assoc] at h
-    exact values_ends (fun value member => known value (by simp [shape, member])) h
+    exact (values_within (fun value member => known value (by simp [shape, member])) h).higher (Nat.le_succ _)
   | value yes => exact absurd no_value yes
   | _ => simp [structured] at plain
 
@@ -60,6 +60,8 @@ theorem Follows.ends (follows : Follows instruction rule) (plain : structured in
 def does : instr → Rule
   | .LOCAL_GET x => fun z held after given => ∃ value, local_z z x = some (some value) ∧ held = [] ∧ after = z ∧ given = [val_to_instr value]
   | .LOCAL_SET x => fun z held after given => ∃ value, with_local z x value = some after ∧ held = [val_to_instr value] ∧ given = []
+  | .LOCAL_TEE x => fun z held after given => ∃ value, held = [val_to_instr value] ∧ after = z ∧ given = [val_to_instr value, val_to_instr value, .LOCAL_SET x]
+  | .DROP => fun z held after given => ∃ value, held = [val_to_instr value] ∧ after = z ∧ given = []
   | .BINOP type operation => fun z held after given => ∃ a b, held = [.CONST a, .CONST b] ∧ after = z ∧
       ((∃ r ∈ binopTyped type operation a b, given = [.CONST r]) ∨ (binopTyped type operation a b = [] ∧ given = [.TRAP]))
   | .RELOP type operation => fun z held after given => ∃ a b, held = [.CONST a, .CONST b] ∧ after = z ∧ given = [.CONST (.I32 (relopTyped type operation a b))]
@@ -68,6 +70,8 @@ def does : instr → Rule
       held = vals_to_instrs values ∧ after = z ∧ given = [.LABEL_ gives.length [] (vals_to_instrs values ++ body)]
   | .CALL x => fun z held after given => ∃ address callee, (moduleinst_z z).FUNCS[x.toNat]? = some address ∧ (funcinst_z z)[address]? = some callee ∧
       held = [] ∧ after = z ∧ given = [.REF_FUNC_ADDR address, .CALL_REF (.deftype callee.TYPE)]
+  | .RETURN_CALL x => fun z held after given => ∃ address callee, (moduleinst_z z).FUNCS[x.toNat]? = some address ∧ (funcinst_z z)[address]? = some callee ∧
+      held = [] ∧ after = z ∧ given = [.REF_FUNC_ADDR address, .RETURN_CALL_REF (.deftype callee.TYPE)]
   | .CALL_REF _ => fun z held after given => after = z ∧ ((held = [.REF_NULL_ADDR] ∧ given = [.TRAP]) ∨
       ∃ values address callee takes gives place locals body, (funcinst_z z)[address]? = some callee ∧ expanddt callee.TYPE = some (.FUNC takes gives) ∧
         callee.CODE = .wasm (.mk place locals body) ∧ values.length = takes.length ∧ held = vals_to_instrs values ++ [.REF_FUNC_ADDR address] ∧
@@ -119,6 +123,8 @@ theorem follows : Follows instruction (does instruction) := by
     case if_false => exact ⟨_, rfl, rfl, by simp_all⟩
     case binop_val => exact ⟨_, _, rfl, rfl, .inl ⟨_, by assumption, rfl⟩⟩
     case binop_trap => exact ⟨_, _, rfl, rfl, .inr ⟨by assumption, rfl⟩⟩
+    case local_tee => exact ⟨_, rfl, rfl, rfl⟩
+    case drop => exact ⟨_, rfl, rfl, rfl⟩
     case relop_ => exact ⟨_, _, rfl, rfl, by simp_all⟩
   | read step => 
     intro taken known same
@@ -127,6 +133,7 @@ theorem follows : Follows instruction (does instruction) := by
     all_goals root same
     case block => exact ⟨_, _, _, by assumption, by assumption, rfl, rfl, by simp_all⟩
     case call => exact ⟨_, _, by assumption, by assumption, rfl, rfl, by simp_all⟩
+    case return_call => exact ⟨_, _, by assumption, by assumption, rfl, rfl, by simp_all⟩
     case call_ref_null => exact ⟨rfl, .inl ⟨rfl, rfl⟩⟩
     case call_ref_func => exact ⟨rfl, .inr ⟨_, _, _, _, _, _, _, _, by assumption, by assumption, by assumption, by omega, rfl, by simp_all⟩⟩
     case local_get => exact ⟨_, by assumption, rfl, rfl, rfl⟩
