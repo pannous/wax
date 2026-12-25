@@ -41,9 +41,15 @@ own_line(language: Language, statement: Node) as Node := match statement {
 continued(language: Language, before: Node, statement: Node) as Node? := match before {
 	Call(called, parts) => if is_operator(called) then replaced(before, Call(called, parts[.. #parts - 1] + [continued(language, parts.last, statement) ?? return ø])) else ø
 	_ => {
-		items = phrase_items(before)
-		if items is not empty and (continues(language, statement, items) or continuation_item(language, items.last, items)) then replaced(before, phrase_list(items + phrase_items(statement))) else ø
+		items = indented_apart(phrase_items(before))
+		more = indented_apart(phrase_items(statement))
+		if items is not empty and (continues(language, phrase_list(more), items) or continuation_item(language, items.last, items)) then replaced(before, phrase_list(items + more)) else ø
 	}
+}
+# a phrase's items, the block indented below it the last of them: `else⏎	b` is else and {b}
+indented_apart(items: list) as list := {
+	split = split_off(items) ?? return items
+	if has_fact(split.last, INDENTED) then split else items
 }
 /* Lines indented below a phrase belong to the phrase; the reader glues them to its last word as a block. They
    continue it with such a word: `x = if c then 1⏎	else 2` is `x = if c then 1 else 2`; otherwise the
@@ -59,13 +65,8 @@ unglued(language: Language, n: Node) as Node? := match n {
 }
 /* A phrase and the block glued on its line come apart when no rule fits them together: `class Point{x: int}` is
    `class Point {x: int}`. The result is ø when no block ends the phrase. */
-apart(n: Node) as Node? := match n {
-	List(items, Bracket.None, Space) => {
-		split = block_split(items.last) ?? return ø
-		replaced(n, phrase_list(items[.. #items - 1] + split))
-	}
-	_ => ø
-}
+apart(n: Node) as Node? := match n { List(items, Bracket.None, Space) => replaced(n, phrase_list(split_off(items) ?? return ø)); _ => ø }
+split_off(items: list) as list? := if items is empty then ø else items[.. #items - 1] + (block_split(items.last) ?? return ø)
 /* the code a block is glued to at its end, and that block: `1{else 2}`, `i in xs{…}` the operator's right side; ø when
    no block ends it */
 block_split(n: Node) as list<Node>? := match n {
