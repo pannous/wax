@@ -152,7 +152,7 @@ theorem mixes (a b : Int) : Gives exported (key% "mixed (int, int) -> int") [.in
 def New (state : State) (holds : List Object → Value → Prop) : Post := fun outcome after =>
   ∃ value more, outcome = .value value ∧ after = { state with objects := state.objects ++ more } ∧ holds after.objects value
 abbrev Makes (key : String) (values : List Value) (state : State) (term : Term) : Prop := Calls exported key values state (New state (Held · term))
-
+theorem New.same {state : State} {holds : List Object → Value → Prop} {value : Value} (h : holds state.objects value) : New state holds (.value value) state := ⟨value, [], rfl, by simp, by simpa using h⟩
 
 /-- Goes on after a call that gives something new. -/
 theorem _root_.Language.Forms.Calls.new {key : String} {values : List Value} {state : State} {holds : List Object → Value → Prop} {post : Post} {held : List (String × Value)} (h : Calls exported key values state (New state holds) held)
