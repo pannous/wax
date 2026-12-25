@@ -16,4 +16,7 @@ printf '%s\n' 'spin(n: int) as int := { m = n' 'while yes { m = m + 1 }' 'm }' '
 verdicts=$("$native_wax" --seconds 1 verify laws.wax 2>/dev/null)
 check "a law past the cap is FAILED, the law after it keeps its verdict" "$(echo "$verdicts" | grep -oE '^(forever: FAILED|after: (Proved|Tested))' | sed -E 's/Proved|Tested/held/')" "forever: FAILED
 after: held"
+printf '%s\n' 'down(n: int): int := if n == 0 then 0 else down(n - 2)' 'law down(4) == 0' 'print down(3)' >down.wax
+check "a top level past the cap runs no law, and wax verify says so" "$("$native_wax" --seconds 1 verify down.wax 2>&1 | grep -oE 'the laws did not run: down.wax ran past the time cap of 1 s|down\(4\) == 0: Untested')" "the laws did not run: down.wax ran past the time cap of 1 s
+down(4) == 0: Untested"
 exit $failures
