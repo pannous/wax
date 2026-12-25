@@ -408,9 +408,201 @@ theorem lastStep_sound (library : ListLibrary) (given : Text → Nat) (unnamed :
   have := plainAtMost_sound library given unnamed _ _ (settled_plain _ (simplified_settled b) decided) h
   rwa [simplified_value, simplified_value] at this
 
+/-! ### The whole comparison: a parameter that decides an Imax is split into zero and one more -/
+
+abbrev Names := @Wax.«list» Text
+abbrev Levels := @Wax.«list» Level
+noncomputable abbrev indexOf : Names → Text → Count := wax "index_of (list<text>, text) -> int"
+noncomputable abbrev nameAt : Names → Count → Text := wax "# (list<text>, int) -> text"
+noncomputable abbrev levelAt : Levels → Count → Level := wax "# (list<Level>, int) -> Level"
+noncomputable abbrev levelWith : Level → Names → Levels → Level := wax "level_with (Level, list<text>, list<Level>) -> Level"
+noncomputable abbrev levelAtMost : Level → Level → Answer := wax "level_at_most (Level, Level) -> bool"
+noncomputable abbrev levelsEqual : Level → Level → Answer := wax "levels_equal (Level, Level) -> bool"
+noncomputable abbrev levelSame : Level → Level → Answer := wax "level_same (Level, Level) -> bool"
+/-- `level_at_most`'s body, its calls of itself answered by the function given. -/
+noncomputable abbrev atMostStep : (Level → Level → Answer) → Level → Level → Answer :=
+  wax "level_at_most (Level, Level) -> bool·step"
+
+/-- What the comparison takes from wax's lists besides: the item at place 1 is the first. -/
+structure FirstItem : Prop where
+  name_first : ∀ name names, nameAt (.«item» name names) (.«natural» 1) = name
+  level_first : ∀ level levels, levelAt (.«item» level levels) (.«natural» 1) = level
+
+theorem indexOf_one (first : FirstItem) (split name : Text) :
+    indexOf (.«item» split .«empty») name = .«natural» (if split = name then 1 else 0) := by
+  have e : indexOf (.«item» split .«empty») name = @«Wax».«bool».rec (fun _ => Count) (.«natural» 0) (.«natural» 1)
+      ((wax "== (text, text) -> bool" : Text → Text → Answer) (nameAt (.«item» split .«empty») (.«natural» 1)) name) := rfl
+  rw [e, first.name_first]
+  by_cases same : split = name
+  · rw [(equalTexts _ _).mpr same, if_pos same]
+  · rcases yes_or_no ((wax "== (text, text) -> bool" : Text → Text → Answer) split name) with y | n
+    · exact absurd ((equalTexts _ _).mp y) same
+    · rw [n, if_neg same]
+
+/-- The numbers given, one parameter given another. -/
+def regiven (given : Text → Nat) (split : Text) (number : Nat) : Text → Nat := fun name => if split = name then number else given name
+
+/-- A level with one parameter replaced stands for the level's number where the parameter is given the replacement's. -/
+theorem levelWith_value (first : FirstItem) (given : Text → Nat) (split : Text) (replacement level : Level) :
+    value given (levelWith level (.«item» split .«empty») (.«item» replacement .«empty»)) =
+      value (regiven given split (value given replacement)) level := by
+  induction level with
+  | «Zero» => rfl
+  | «Successor» of h => exact congrArg (· + 1) h
+  | «Max» left right hl hr =>
+    show max (value given (levelWith left _ _)) (value given (levelWith right _ _)) = max (value _ left) (value _ right)
+    rw [hl, hr]
+  | «Imax» left right hl hr =>
+    show imax (value given (levelWith left _ _)) (value given (levelWith right _ _)) = imax (value _ left) (value _ right)
+    rw [hl, hr]
+  | «Parameter» name =>
+    have e : levelWith (.«Parameter» name) (.«item» split .«empty») (.«item» replacement .«empty») =
+        @«Wax».«bool».rec (fun _ => Level) (.«Parameter» name)
+          (levelAt (.«item» replacement .«empty») (indexOf (.«item» split .«empty») name))
+          ((wax "> (int, int) -> bool" : Count → Count → Answer) (indexOf (.«item» split .«empty») name) (.«natural» 0)) := rfl
+    rw [e, indexOf_one first]
+    show _ = regiven given split _ name
+    unfold regiven
+    by_cases same : split = name
+    · rw [if_pos same, if_pos same]
+      show value given (levelAt _ (.«natural» 1)) = _
+      rw [first.level_first]
+    · rw [if_neg same, if_neg same]; rfl
+
+/-- A yes means the first level is at most the second for all numbers of the parameters, the name "" given 0. -/
+def Sound (compare : Level → Level → Answer) : Prop :=
+  ∀ a b, compare a b = .«yes» → ∀ given : Text → Nat, given "" = 0 → value given a ≤ value given b
+
+/-- The two calls a split makes: yes to both gives the bound for every number of the parameter split. -/
+theorem split_sound (first : FirstItem) (compare : Level → Level → Answer) (sound : Sound compare) (split : Text) (a b : Level)
+    (at_zero : compare (levelWith a (.«item» split .«empty») (.«item» .«Zero» .«empty»))
+      (levelWith b (.«item» split .«empty») (.«item» .«Zero» .«empty»)) = .«yes»)
+    (above : compare (levelWith a (.«item» split .«empty») (.«item» (.«Successor» (.«Parameter» split)) .«empty»))
+      (levelWith b (.«item» split .«empty») (.«item» (.«Successor» (.«Parameter» split)) .«empty»)) = .«yes»)
+    (given : Text → Nat) (unnamed : given "" = 0) : value given a ≤ value given b := by
+  cases held : given split with
+  | zero =>
+    have h := sound _ _ at_zero given unnamed
+    rw [levelWith_value first, levelWith_value first] at h
+    have same : regiven given split (value given .«Zero») = given := by
+      funext name; unfold regiven; split
+      · next e => rw [← e, held]; rfl
+      · rfl
+    rwa [same] at h
+  | succ below =>
+    have other : split ≠ "" := fun e => by rw [e, unnamed] at held; cases held
+    have h := sound _ _ above (regiven given split below) (by unfold regiven; rw [if_neg other, unnamed])
+    rw [levelWith_value first, levelWith_value first] at h
+    have same : regiven (regiven given split below) split
+        (value (regiven given split below) (.«Successor» (.«Parameter» split))) = given := by
+      funext name
+      show (if split = name then regiven given split below split + 1 else regiven given split below name) = given name
+      unfold regiven
+      by_cases e : split = name
+      · rw [if_pos e, if_pos rfl, ← e, held]
+      · rw [if_neg e, if_neg e]
+    rwa [same] at h
+
+/-- What the body answers once a parameter is chosen to split: no, or what the second call gives. -/
+noncomputable def splitAnswer (compare : Level → Level → Answer) (split : Text) (a b : Level) : Answer :=
+  @«Wax».«bool».rec (fun _ => Answer)
+    (compare (levelWith a (.«item» split .«empty») (.«item» (.«Successor» (.«Parameter» split)) .«empty»))
+      (levelWith b (.«item» split .«empty») (.«item» (.«Successor» (.«Parameter» split)) .«empty»)))
+    .«no»
+    ((wax "not (bool) -> bool" : Answer → Answer) (compare (levelWith a (.«item» split .«empty») (.«item» .«Zero» .«empty»))
+      (levelWith b (.«item» split .«empty») (.«item» .«Zero» .«empty»))))
+
+theorem splitAnswer_sound (first : FirstItem) (compare : Level → Level → Answer) (sound : Sound compare) (split : Text) (a b : Level)
+    (h : splitAnswer compare split a b = .«yes») (given : Text → Nat) (unnamed : given "" = 0) : value given a ≤ value given b := by
+  unfold splitAnswer at h
+  rcases yes_or_no (compare (levelWith a (.«item» split .«empty») (.«item» .«Zero» .«empty»))
+      (levelWith b (.«item» split .«empty») (.«item» .«Zero» .«empty»))) with z | z
+  · rw [z] at h; exact split_sound first compare sound split a b z h given unnamed
+  · rw [z] at h; cases h
+
+/-- The body chooses a parameter that decides an Imax of the first level, else of the second, else compares part by part. -/
+noncomputable def splitOn (compare : Level → Level → Answer) (found : @Wax.«?» Text) (a b : Level) (otherwise : Answer) : Answer :=
+  @«Wax».«bool».rec (fun _ => Answer) otherwise
+    (splitAnswer compare (@Wax.«?».rec Text (fun _ => Text) (Wax.«Fail» Text) (fun name => name) found) a b)
+    ((wax "present (text?) -> bool" : @Wax.«?» Text → Answer) found)
+
+theorem atMostStep_body (compare : Level → Level → Answer) (a b : Level) :
+    atMostStep compare a b = splitOn compare (undecided (simplified a)) (simplified a) (simplified b)
+      (splitOn compare (undecided (simplified b)) (simplified a) (simplified b) (plainAtMost (simplified a) (simplified b))) := rfl
+
+/-- The body of `level_at_most` keeps soundness: answered soundly where it calls itself, it answers soundly. -/
+theorem atMostStep_sound (library : ListLibrary) (first : FirstItem) (compare : Level → Level → Answer) (sound : Sound compare) :
+    Sound (atMostStep compare) := by
+  intro a b h given unnamed
+  rw [← simplified_value given a, ← simplified_value given b]
+  rw [atMostStep_body] at h
+  cases left : undecided (simplified a) with
+  | «some» split => rw [left] at h; exact splitAnswer_sound first compare sound split _ _ h given unnamed
+  | «none» =>
+    rw [left] at h
+    cases right : undecided (simplified b) with
+    | «some» split => rw [right] at h; exact splitAnswer_sound first compare sound split _ _ h given unnamed
+    | «none» =>
+      rw [right] at h
+      exact plainAtMost_sound library given unnamed _ _ (settled_plain _ (simplified_settled b) right) h
+
+/-- `level_at_most` run to a depth: its calls of itself deeper than that answer no. -/
+noncomputable def atMostRun : Nat → Level → Level → Answer
+  | 0 => fun _ _ => .«no»
+  | depth + 1 => atMostStep (atMostRun depth)
+
+theorem atMostRun_sound (library : ListLibrary) (first : FirstItem) (depth : Nat) : Sound (atMostRun depth) := by
+  induction depth with
+  | zero => intro _ _ h; cases h
+  | succ depth ih => exact atMostStep_sound library first _ ih
+
+/-- What a yes of the running function means: some depth of its own body gives it. -/
+def Runs : Prop := ∀ a b, levelAtMost a b = .«yes» → ∃ depth, atMostRun depth a b = .«yes»
+
+theorem levelAtMost_sound (library : ListLibrary) (first : FirstItem) (runs : Runs) : Sound levelAtMost := fun a b h =>
+  have ⟨depth, yes⟩ := runs a b h
+  atMostRun_sound library first depth a b yes
+
+/-- wax's `a and b` as the exported bodies hold it. -/
+theorem both_yes {a b : Answer} (h : @«Wax».«bool».rec (fun _ => Answer) .«no» b a = .«yes») : a = .«yes» ∧ b = .«yes» := by
+  rcases yes_or_no a with y | n
+  · rw [y] at h; exact ⟨y, h⟩
+  · rw [n] at h; cases h
+
+/-- Levels written alike are one level. -/
+theorem levelSame_sound (a : Level) : ∀ b, levelSame a b = .«yes» → a = b := by
+  induction a with
+  | «Zero» => intro b h; cases b <;> first | rfl | cases h
+  | «Successor» of ih => intro b h; cases b <;> first | exact congrArg _ (ih _ h) | cases h
+  | «Max» left right hl hr =>
+    intro b h
+    cases b with
+    | «Max» l r => obtain ⟨x, y⟩ := both_yes (a := levelSame left l) (b := levelSame right r) h; rw [hl l x, hr r y]
+    | _ => cases h
+  | «Imax» left right hl hr =>
+    intro b h
+    cases b with
+    | «Imax» l r => obtain ⟨x, y⟩ := both_yes (a := levelSame left l) (b := levelSame right r) h; rw [hl l x, hr r y]
+    | _ => cases h
+  | «Parameter» name => intro b h; cases b <;> first | exact congrArg _ ((equalTexts _ _).mp h) | cases h
+
+/-- Two levels the kernel finds equal stand for the same number whatever numbers their parameters are given. -/
+theorem levelsEqual_sound (library : ListLibrary) (first : FirstItem) (runs : Runs) (a b : Level) (h : levelsEqual a b = .«yes»)
+    (given : Text → Nat) (unnamed : given "" = 0) : value given a = value given b := by
+  change @«Wax».«bool».rec (fun _ => Answer) (@«Wax».«bool».rec (fun _ => Answer) .«no» (levelAtMost b a) (levelAtMost a b))
+    (levelSame a b) (levelSame a b) = .«yes» at h
+  rcases yes_or_no (levelSame a b) with y | n
+  · rw [levelSame_sound a b y]
+  · rw [n] at h
+    obtain ⟨below, above⟩ := both_yes h
+    exact Nat.le_antisymm (levelAtMost_sound library first runs a b below given unnamed)
+      (levelAtMost_sound library first runs b a above given unnamed)
+
 rests_on isZero_sound
 rests_on neverZero_sound
 rests_on simplified_value
 rests_on imaxLevel_value
 rests_on lastStep_sound
+rests_on levelAtMost_sound
+rests_on levelsEqual_sound
 end Language.Levels
