@@ -369,13 +369,14 @@ call_typed_of(meant: Signature, called: Node, taken: list, n: Node, s: TypingSta
 	with_type_of(call, stated)
 }
 /* a dispatcher's call that is its lone definition's call once the obligations its tested arguments make are decided yes
-   while compiling: no run check, no Fail (wiki/type.md "Proved or checked") */
+   while compiling: no run check, no Fail (wiki/type.md "Proved or checked"); the dispatcher takes only the arguments
+   given, its definition the left-out defaults too */
 settled_directly(call: Node, lone: Signature, called: Node, given: list, taken: list, n: Node, s: TypingState, f: TypeFrame?) as Node := {
 	types = passed_types(given)
 	numbers = tested_places(lone, types, s).map(at => obliged(called, given#at, lone.parameters#at!, s, f, earlier(lone.parameters#at!, parameter_texts(lone, s), given)))
 	/* the call it settles as holds its own term, which the settling call reads (prove/bodies.wax settled_term), as each
 	   argument read as its parameter's type holds its term of that type: a node given a new type drops the term it held */
-	direct = termed(call_typed_of(lone, called, arguments_fitted(n, lone, tested_reads(lone, taken, types, s).map(argument => termed(argument, s, f)), s, f), n, s, f), s, f)
+	direct = termed(call_typed_of(lone, called, arguments_fitted(n, lone, tested_reads(lone, taken, types, s).map(argument => termed(argument, s, f)), s, f) + defaults_given(lone, taken, s, f ?? TypeFrame()), n, s, f), s, f)
 	if numbers is empty then direct else settling(call, numbers, direct)
 }
 # whether a value is of a record its class reads through `get(of: Signal)`, a generic one too, `get(of: Kept<T>)`
