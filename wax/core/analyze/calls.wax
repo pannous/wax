@@ -53,7 +53,7 @@ SYMBOL_CASE := "Symbol"
 answered(n: Node, word: text, of: Node, s: TypingState, f: TypeFrame) as Node := with_fact(if word == TYPE_OF_WORD then type_of_typed(n, of, s, f) else if word == EFFECTS_OF_WORD then effects_of_typed(n, of, s, f) else axioms_of_typed(n, of, s), ANSWERED, of)
 # `f.body` of a function with parameters and one definition, where only instances of classes have the word: a constant the compiler writes
 reflected(n: Node, subject: Node, key: Node, s: TypingState, f: TypeFrame) as Node? := {
-	if not (key is text and names_definitions(subject)) or holds_value(subject) or own_word(key, s, parameter => record_named(s.records, type_given(parameter)) == ø) then ø else self_told(n, scoped_definitions(subject, s)#1, key, no, s, f)
+	if not (key is text and names_definitions(subject)) or holds_value(subject) or not text(key) in REFLECTION.first and own_word(key, s, parameter => record_named(s.records, type_given(parameter)) == ø) then ø else self_told(n, scoped_definitions(subject, s)#1, key, no, s, f)
 }
 # what one definition with parameters says of itself, or a class by its constructor of an instance
 self_told(n: Node, told: list<Signature>, key: Node, instance: bool, s: TypingState, f: TypeFrame) as Node? := {

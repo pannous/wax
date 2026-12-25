@@ -1,0 +1,13 @@
+# what a program prints of its own functions (wiki/reflection.md "Functions")
+use scripted
+use test.check
+
+NEXT := "# one more
+next(x: int) as int := x + 1
+"
+DEFINITION := "# one more
+next(x: int) as int := x + 1"
+for spelling in ["print next", "print(next)", "print function next"] {
+	check("${spelling} prints the definition, its doc above it", ran("printed_function", NEXT + spelling), DEFINITION)
+}
+check("a function without parameters is called by its bare name", ran("printed_call", "hi() := \"hello\"\nprint hi"), "hello")
