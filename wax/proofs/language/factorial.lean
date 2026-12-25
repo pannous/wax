@@ -14,12 +14,12 @@ abbrev belowKey : String := by_elab do return Lean.mkStrLit (key "< (int, int) -
 
 noncomputable abbrev factorial : «int» → «int» := wax "factorial (int) -> int"
 
-variable {state after : State} {first second : Form} {a b : Int}
+variable {program : Forms.Program} {state after : State} {first second : Form} {a b : Int}
 
 /-- The program itself or on a machine. -/
-def Same (program : Program) : Prop := program.function = exported.function
+def Same (program : Forms.Program) : Prop := program.function = exported.function
 /-- The program has room for this int. -/
-def Room (program : Program) (n : Int) : Prop := program.machine = true → n.natAbs.log2 < leastUnsaidBits
+def Room (program : Forms.Program) (n : Int) : Prop := program.machine = true → n.natAbs.log2 < leastUnsaidBits
 theorem Room.less (h : Room program a) (less : b.natAbs ≤ a.natAbs) : Room program b := fun machine => by
   have h := h machine
   generalize leastUnsaidBits = bits at *
@@ -43,10 +43,10 @@ theorem less (same : Same program) (given : Give program state [first, second] a
   in_place same (by rfl) (by rfl) (fun _ => by simp [Program.operate, State.outgrown, State.operate, operation]) given
 theorem minus (same : Same program) (room : Room program (a - b)) (given : Give program state [first, second] after [.int a, .int b]) :
     Ends program state (.call minusKey [first, second]) after (.value (.int (a - b))) :=
-  in_place same (by rfl) (by rfl) (fun _ => by simpa [Program.operate, State.outgrown, State.operate, operation] using room) given
+  in_place same (by rfl) (by rfl) (fun _ => by simpa [Program.operate, State.outgrown, State.operate, operation, Room] using room) given
 theorem times (same : Same program) (room : Room program (a * b)) (given : Give program state [first, second] after [.int a, .int b]) :
     Ends program state (.call timesKey [first, second]) after (.value (.int (a * b))) :=
-  in_place same (by rfl) (by rfl) (fun _ => by simpa [Program.operate, State.outgrown, State.operate, operation] using room) given
+  in_place same (by rfl) (by rfl) (fun _ => by simpa [Program.operate, State.outgrown, State.operate, operation, Room] using room) given
 
 /-! ### The kernel's factorial, by its own body -/
 
@@ -82,7 +82,7 @@ theorem factorial_some (n : Int) : whole (factorial (ofWhole n)) ≠ 0 := by
   exact this _ n (Nat.le_refl _)
 
 /-- The factorial the compiler takes gives, on every int, the factorial the kernel reasons about; on a machine, where that has room. -/
-theorem factorial_runs {program : Program} (same : Same program) (before : State) (n : Int) (room : Room program (whole (factorial (ofWhole n)))) : Runs program before factorialKey [.int n] before (.value (.int (whole (factorial (ofWhole n))))) := by
+theorem factorial_runs {program : Forms.Program} (same : Same program) (before : State) (n : Int) (room : Room program (whole (factorial (ofWhole n)))) : Runs program before factorialKey [.int n] before (.value (.int (whole (factorial (ofWhole n))))) := by
   have body (n : Int) : ∃ parameter, exported.function factorialKey = some ⟨factorialKey, [parameter], .choose
       (.call belowKey [.name parameter, .number 2]) (.number 1)
       (.call timesKey [.name parameter, .call factorialKey [.call minusKey [.name parameter, .number 1]]])⟩ := ⟨_, by rfl⟩

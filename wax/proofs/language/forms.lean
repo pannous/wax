@@ -695,7 +695,7 @@ def Ends (program : Program) (state : State) (form : Form) (after : State) (outc
 def Give (program : Program) (state : State) (forms : List Form) (after : State) (values : List Value) : Prop :=
   ∃ depth, runAll (run program depth) state forms = (after, .inl values)
 
-variable {program : Program} {state after last' : State} {form : Form} {outcome : Outcome}
+variable {program : Program} {state after last' : State} {form subject : Form} {outcome : Outcome}
 
 theorem ends_from {depth : Nat} (h : run program depth state form = (after, outcome)) (ended : outcome ≠ .deeper) (more : Nat) :
     run program (depth + more) state form = (after, outcome) := by
