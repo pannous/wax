@@ -132,3 +132,13 @@ check("a map of int keys reads a negative key: squares[-7]", squares[-7], 49)
 squares.remove(-7)
 check("a map of int keys after a removal: squares.has(-7)", squares.has(-7), no)
 check("a map of int keys after a removal keeps the others: squares[-6]", squares[-6], 36)
+# inside data a word on its own is a symbol, even a word the library defines (wiki/data.md "data inside a program")
+colors = data [red green blue]
+check("a word in data is a symbol: data [red green blue]", colors.count, 3)
+check("data keeps a call as a list", #(data [cube 3]), 2)
+# a list written as data gives its items, any other node its text's characters (wiki/node.md)
+check("an item of a list written as data: colors#1", "${colors#1} ${colors#(-1)}", "red blue")
+seen = ""
+for color in colors { seen += "<${color}>" }
+check("a loop goes through a list written as data", seen, "<red><green><blue>")
+check("a word as data is counted by its characters: #(data cube)", #(data cube), 4)

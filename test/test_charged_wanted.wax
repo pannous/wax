@@ -19,7 +19,6 @@ check("interpret runs a block fully", interpret three, 3)
 a = 1; b = 2
 o = {s1: a+b, s2 := a+b}
 check("in braces : gives data and := a getter", [o.s1, o.s2], [3, 3])
-check("data keeps a call as a list", #(data [cube 3]), 2)
 unless(c: bool, body: block) := if !c: body()
 set_by_block = 0
 unless(no, {set_by_block = 5})

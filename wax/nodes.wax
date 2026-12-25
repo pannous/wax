@@ -171,6 +171,11 @@ same_code(a: Node, b: Node) as bool := match [a, b] {
 	_ => prim tag_equal(a, b)
 }
 
+/* A list written as data is counted and read by its items (wiki/node.md): `#(data [cube 3])` is 2, `(data [cube 3])#1`
+   is cube; any other node by its text's characters, `#(data cube)` is 4 */
+#(n: Node) as int := match unwrapped(n) { List(items, bracket, separator) => #items; _ => #text(n) }
+#(n: Node, at: int) as Node := match unwrapped(n) { List(items, bracket, separator) => items#at; _ => Text(text(n)#at) }
+
 /* A node as a condition reads it, as warp's runtime does (core/runtime/conversions.warp node_truthy), wherever it was
    written: Empty, no and an Error are empty, a number, character, text or word when 0 or blank, a list without items,
    a key when both its sides are; any other node is not */
