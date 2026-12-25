@@ -1,5 +1,6 @@
 name: Playground speed
-# where the playground's first answer's time goes, cold and with a filled cache, in three browsers (web/playground/first_answer.mjs)
+# where the playground's first answer's time goes, cold and with a filled cache, in three browsers
+# (web/playground/first_answer.mjs), the sites of two Playground runs beside each other
 on:
   push:
     branches: [wip-playground-speed]
@@ -9,14 +10,30 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
-        delay: [0, 40]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
     - uses: actions/checkout@v7
+    - name: The two sites
+      run: |
+        while read -r name run; do gh run download "$run" --name site --dir "$name"; done < web/playground/measured-sites
+        gh release download v2.10.2 --repo caddyserver/caddy --pattern 'caddy_*_linux_amd64.tar.gz' && tar -xzf caddy_*.tar.gz caddy
     - name: Playwright's ${{ matrix.browser }}
       run: cd web/playground && npm install --no-save playwright@1.55.0 && npx playwright install --with-deps ${{ matrix.browser }}
-    - name: A network ${{ matrix.delay }} ms further away
-      if: matrix.delay != 0
-      run: sudo tc qdisc add dev "$(ip route show default | awk '{print $5; exit}')" root netem delay ${{ matrix.delay }}ms
-    - run: node web/playground/first_answer.mjs --browser ${{ matrix.browser }} --url https://wax.pannous.com/ --rounds 3
+    - name: Served 40 ms away, compressed, as GitHub Pages does
+      run: |
+        port=8101
+        while read -r name _; do
+          printf ':%s {\n root * %s\n encode gzip\n header Cache-Control max-age=600\n file_server\n}\n' "$port" "$PWD/$name" >>Caddyfile
+          port=$((port + 1))
+        done < web/playground/measured-sites
+        ./caddy start --config Caddyfile
+        sudo tc qdisc add dev lo root netem delay 20ms
+        port=8101
+        while read -r name _; do
+          echo "answer times of $name:"
+          node web/playground/first_answer.mjs --browser ${{ matrix.browser }} --url "http://localhost:$port/" --rounds 3 || true
+          port=$((port + 1))
+        done < web/playground/measured-sites
