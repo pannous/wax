@@ -1,0 +1,22 @@
+name: Playground speed
+# where the playground's first answer's time goes, cold and with a filled cache, in three browsers (web/playground/first_answer.mjs)
+on:
+  push:
+    branches: [wip-playground-speed]
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+        delay: [0, 40]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@v7
+    - name: Playwright's ${{ matrix.browser }}
+      run: cd web/playground && npm install --no-save playwright@1.55.0 && npx playwright install --with-deps ${{ matrix.browser }}
+    - name: A network ${{ matrix.delay }} ms further away
+      if: matrix.delay != 0
+      run: sudo tc qdisc add dev "$(ip route show default | awk '{print $5; exit}')" root netem delay ${{ matrix.delay }}ms
+    - run: node web/playground/first_answer.mjs --browser ${{ matrix.browser }} --url https://wax.pannous.com/ --rounds 3
