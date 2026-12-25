@@ -107,6 +107,7 @@ test_use_wanted.wax: a missing part of a version is 0
 test_use_wanted.wax: versions compare part by part
 test_variable_wanted.wax: a method's ! changes the receiver in place
 test_world_wanted.wax: an edit is a map with a title
+wax/test_check.wax: a failing decision as the last line is raised
 wax/test_cli_wanted.wax: an error in the debug build mode names its file and line
 wax/test_effects.wax: a function whose effects are asked early is still computed by a law
 wax/test_kernel_pitfalls_wanted.wax: a host operation does not unfold in a proof
