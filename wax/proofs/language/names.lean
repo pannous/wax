@@ -38,4 +38,4 @@ elab "rests_on " name:ident : command => do
   let used := (← liftCoreM (collectAxioms theoremName)).toList.map fun
     | .str (.str .anonymous "Wax") own => withoutPlaces own
     | other => other.toString
-  logInfo m!"{name.getId} rests on {", ".intercalate (used.toArray.qsort (· < ·)).toList}"
+  logInfo m!"{name.getId} rests on {if used.isEmpty then "nothing" else ", ".intercalate (used.toArray.qsort (· < ·)).toList}"

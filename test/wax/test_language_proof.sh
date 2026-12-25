@@ -3,19 +3,7 @@
 # wax/proofs/language names, and Lean checks the theorems beside it about those exported definitions.
 source "$(dirname "$0")/compile.sh"
 language="$tree/wax/proofs/language"
-command -v lean >/dev/null || { skipped "the theorems about wax's own source" "no lean on PATH"; forms_exported factorial >"$folder/factorial.forms.lean" || exit 1
-check "the forms the compiler makes of factorial run to the kernel's own factorial, for every int" "$(theorems_said factorial "$language/integers.lean" "$language/forms.lean" "$folder/factorial.forms.lean")" \
-"factorial_runs rests on Classical.choice, Quot.sound, propext"
-check "where the guards of an int row hold, the machine's words give the exact int" "$({ echo 'import Lean'; cat "$language/names.lean" "$language/words.lean"; } >"$folder/words.lean"; lean "$folder/words.lean" 2>&1)" \
-"factors_size rests on Classical.choice, Quot.sound, propext
-sum_exact rests on Quot.sound, propext
-difference_exact rests on Quot.sound, propext
-product_exact rests on Classical.choice, Quot.sound, propext
-quotient_exact rests on Classical.choice, Quot.sound, propext
-remainder_exact rests on Classical.choice, Quot.sound, propext
-below_exact rests on 
-at_most_exact rests on"
-exit "$failures"; }
+command -v lean >/dev/null || { skipped "the theorems about wax's own source" "no lean on PATH"; exit "$failures"; }
 wax=$(tools_built) || exit 1
 folder="$data/language_proof.$$"
 mkdir -p "$folder"
@@ -54,6 +42,6 @@ difference_exact rests on Quot.sound, propext
 product_exact rests on Classical.choice, Quot.sound, propext
 quotient_exact rests on Classical.choice, Quot.sound, propext
 remainder_exact rests on Classical.choice, Quot.sound, propext
-below_exact rests on 
-at_most_exact rests on"
+below_exact rests on nothing
+at_most_exact rests on nothing"
 exit "$failures"
