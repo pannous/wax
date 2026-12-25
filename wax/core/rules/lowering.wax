@@ -535,13 +535,16 @@ case_typed_lowered(language: Language, case: Node) as Node := match case {
 	}
 	_ => case
 }
+/* a parameter's own name in its condition, `it => n > 0` of `n: int where n > 0`, is `it`; a condition writing `it` too
+   stays as written, as that `it` may be another function's */
+condition_of_it(type: Node, name: text) as Node := if subset_written(type) == ø or #nodes_in(type).filter(n => text(n) == IT_WORD) > 1 then type else rebuilt(type, part => if part is List then with_items(part, [items_of(part)#1] + items_of(part).drop(1).map(each => placed_like(substituted(each, name, symbol(IT_WORD)), each))) else part)
 # A parameter stays as written; one with a default, `y: int = 2`, keeps the default in its DEFAULT fact.
 parameter_lowered(language: Language, parameter: Node) as Node := match parameter {
 	Call(called, arguments) => {
 		if not is_default_given(parameter) then parameter
 		else with_fact(parameter_lowered(language, arguments#1), DEFAULT, lowered(language, arguments#2))
 	}
-	Key(name, Colon, type) => refitted(Key(name, Colon, written_lowered(language, type)), parameter)
+	Key(name, Colon, type) => refitted(Key(name, Colon, written_lowered(language, condition_of_it(type, text(name)))), parameter)
 	_ => if block_named(parameter) != ø then refitted(Key(parameter, Colon, block_named(parameter)!), parameter) else parameter
 }
 
