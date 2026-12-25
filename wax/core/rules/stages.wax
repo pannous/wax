@@ -494,7 +494,7 @@ rule_applied(language: Language, rules: Rules, n: Node) as list<Node> := {
 	}
 	chosen = best ?? return rule_applied(language, rules, apart(n) ?? return [])
 	refusal = refusal_of(chosen.template)
-	if refusal != ø { refused(placed_like(n, written_of(n) ?? n), refusal) }
+	if refusal != ø { refused(moved_to(n, written_of(n) ?? n), refusal) }
 	stage = matcher_stage(chosen.matcher)
 	taken_holes = if stage == TYPED_STAGE then typed_holes(best_bindings) else best_bindings
 	made = built(language, chosen.template, with_bound_names(taken_holes, chosen))
