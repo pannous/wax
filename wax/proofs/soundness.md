@@ -72,6 +72,10 @@ Theorems about wax's own source, in [language/](language), as [the plan](../../n
 | Simplifying a level keeps its value | proven | `simplified_value` | the same |  
 | The level of a function type is the imax of its domain's and its result's | proven | `imaxLevel_value` | the same |  
 | A level the comparison of simplified levels finds at most another, once no parameter decides an Imax, is so for every value of its parameters | proven on assumptions; `level_at_most`, which splits the parameters until none decides, is not covered | `lastStep_sound` | Lean's axioms; no parameter is named `""`; what `ListLibrary` states of two library functions, `+` on lists and `index_where`, and of calling a function named inside another. `Fail` occurs in the exported `??` and is never reached |  
+| `+` puts one list after the other; `index_where` gives the place of the first item that fits, 0 where none does | open, assumed by `lastStep_sound` | `ListLibrary` | their loops, which the export holds by name only |  
+| A call of a function named inside another gives that function's value | open, assumed by `lastStep_sound` | `ListLibrary` | the export holds such a call by name only |  
+| No level parameter is named `""` | open, assumed by `lastStep_sound` | | wax's names are never empty; the kernel reads `""` as a plain number |  
+| `level_at_most` and `levels_equal` answer yes only where it holds | open | | that splitting a parameter into 0 and a successor covers every value; the function calls itself on levels that are no part of its own |  
 | What the kernel proves by a value of an empty type names that value | false: the kernel holds an unnamed contradiction | | `Fail`, a value of every type, rests on nothing. With `type below = int where it < it` and `small(n: int): below := n`, `small(n) < small(n)` is Proved and `axioms of` it is empty |  
 
 ## How to use conditional proofs  
