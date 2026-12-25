@@ -314,8 +314,8 @@ way_of(given: Term, wanted: Term, s: TypingState) as Conversion? := {
 	wanted_item = item_type(wanted)
 	if parts_as_they_are(given, wanted, s) { return Conversion.Same }
 	/* a union's value is held as an any's is, so it is as it is where an any is, a wider union, or where each of its
-	   parts is */
-	if is_union(given) and (wanted == ANY_TERM or is_union(wanted) and boxed_fit(given, wanted, s.reads) or union_parts(given).all(part => conversion(part, wanted, s) == Conversion.Same)) {
+	   parts is, but a bare kind, `enum`, takes the part it holds */
+	if is_union(given) and (wanted == ANY_TERM or is_union(wanted) and boxed_fit(given, wanted, s.reads) or not names_bare_kind(wanted) and union_parts(given).all(part => conversion(part, wanted, s) == Conversion.Same)) {
 		return Conversion.Same
 	}
 	/* a value of what a narrowing narrows, of what narrows to that, or of what reads as it, is narrowed: an int to an
