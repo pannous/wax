@@ -28,6 +28,7 @@ check("% of ints is Euclidean, the remainder never negative, and ÷ its quotient
 check("a power of an int and of a float: text(2 ^ 10)", text(2 ^ 10), "1024")
 check("a power of an int and of a float: text(1.5 ^ 2)", text(1.5 ^ 2), "2.25")
 check("a power of an int and of a float: text(2.0 ^ -1)", text(2.0 ^ -1), "0.5")
+check("a negated power past the largest int is exact, alone and in a list", "${-2^63} ${[-2^63, 1]}", "-9223372036854775808 [-9223372036854775808, 1]")
 negated = 5
 check("an int's sign turned by a leading -", -negated + 1, -4)
 check("a float read from its text", float("2.5") + float("-0.25") + float("1e3") + float("12"), 1014.25)
