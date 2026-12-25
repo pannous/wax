@@ -226,8 +226,6 @@ wax/test_theory_verify.wax: laws `by` names that rewrite without end are refused
 wax/test_theory_verify.wax: the Euclidean remainder is below the divisor's distance from zero
 wax/test_theory_verify.wax: the Euclidean remainder is never negative
 wax/test_theory_verify.wax: a bool implies itself by the function giving its proof
-wax/test_theory_verify.wax: a proof matches an Equal proof by refl: the equation turned
-wax/test_theory_verify.wax: a proof matches an Equal proof by refl: two equations chained
 wax/test_theory_elaborate.wax: a call on a union of a bool takes the bool's declaration
 wax/test_theory_elaborate.wax: a call on a union of a number takes the number's declaration
 wax/test_theory_elaborate.wax: a call on a union of three parts takes nothing's declaration

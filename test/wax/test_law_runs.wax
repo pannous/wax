@@ -44,6 +44,8 @@ check("a law of a function matching an enum's cases is proved by computing", ver
 check("a law with a hypothesis is tried where it holds", verdicts("hypothesis", "law low(a: int, h: a <= 1): a < 1\n"), "low: FAILED, counterexample a = 1")
 # a hypothesis guards its statement: a trial where it fails never runs the statement, so b / b never divides by zero
 check("a hypothesis guards the statement it is given for", verdicts("guarded", "law guarded(b: int, h: b != 0): b / b == 1\n"), "guarded: Tested")
+# wiki/law.md "A parameter of a subtype is tried only on its parent's values that meet its condition"
+check("a parameter whose condition names an earlier one is tried where it holds", verdicts("between", "law short(n: int, m: int where it < n): m < n - 1\n"), "short: FAILED, counterexample n = 1, m = 0")
 check("wax verify exits 1 when a law fails", run([script.wax, "verify", written("exits_broken", "law two: 2 + 2 == 5")], folder: script.tree).status, 1)
 # wiki/proof.md: a law over natural numbers is tried on them; one over a function the kernel only assumes, float's ==, is tested
 check("a law over natural numbers shows the natural number that breaks it", verdicts("nat_broken", "law broken(n: nat): n * n > n"), "broken: FAILED, counterexample n = 0")
