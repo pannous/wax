@@ -80,3 +80,18 @@ check("a program's own enum may be named Node", [depth(branch(branch(leaf, leaf)
 check("text as a function gives a case's spelling, as text(case) does", [Level.Warning, Level.Error].map(text), ["warn", "Error"])
 by_level: map<text, int> = { (Level.Warning): 1 }
 check("a case as a map's key is its spelling", by_level["warn"], 1)
+# a value of one enum or another, in a list or by itself, is of the enum it holds wherever any enum is taken
+enum Hue { Red, Green }
+mixed_cases = [Coin.Dime, Hue.Red]
+check("a list of two enums' cases shows them", "${mixed_cases}", "[Dime, Red]")
+check("each case of a mixed list is counted in its own enum", mixed_cases.map(each => position(each)), [3, 1])
+either_case: Coin or Hue = Hue.Green
+check("a value of one enum or another shows its case", "${either_case}", "Green")
+size_of_any(xs: list) as int := #xs
+either_list: list<int> or list<text> = ["a", "b"]
+check("a value of one list type or another is taken where any list is", size_of_any(either_list), 2)
+enum Pigment { Ochre }
+enum Alloy { Brass }
+pigment_or_alloy(first: bool): enum := if first then Ochre else Brass
+wholes_or_words(first: bool): list := if first then [1] else ["a", "b"]
+check("a result written as any enum or any list is of one kind or another", "${pigment_or_alloy(yes)} ${pigment_or_alloy(no)} ${wholes_or_words(yes)} ${wholes_or_words(no)}", "Ochre Brass [1] [\"a\", \"b\"]")
