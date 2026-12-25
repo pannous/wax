@@ -1,6 +1,7 @@
 /* Pass 2 of the reader (core/parse/reader.wax) turns tokens → notation with the separator cascade, splitting at the
    loosest separator first. It handles glued runs, keys, typed holes, `@annotations` and duplicate key warnings. */
 
+use core.errors
 use folder
 use core.stage
 
