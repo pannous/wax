@@ -161,3 +161,38 @@ found_in(value: any, take: (any) -> any?, parts: list<any>) as list<any> := {
 	found = take(value)
 	if found != ø then [found!] else parts.flat_map(part => found_within(part, take))
 }
+
+/* The words an instance made from a map is written with (wiki/conversion.md "Made from a map"): the typing stage writes
+   `made`, the function making a value into one type, once for each type (core/analyze/data.wax made_into). */
+# The map an instance is made from, its values of any type, its keys none but the fields' names.
+fields_held(given: map<K, V>, names: list<text>) as map<text, any> := {
+	held: map<text, any> = {}
+	for key in given.keys {
+		if not "${key}" in names { raise UNKNOWN_FIELD + "${key}" }
+		held["${key}"] = given[key]
+	}
+	held
+}
+fields_held(value: any, names: list<text>) as map<text, any> := raise of_another_type("a map", value)
+# A field's value made into its type; one left out is required or takes its default.
+entry_made(m: map<text, any>, name: text, made: (any) -> T) as T := {
+	if not m.has(name) { raise "${name} is required" }
+	try made(m[name]) catch (e: text) { raise placed_error(name, e.message) }
+}
+entry_made(m: map<text, any>, name: text, made: (any) -> T, left_out: T) as T := if m.has(name) then entry_made(m, name, made) else left_out
+items_made(items: list<I>, made: (any) -> T) as list<T> := (0 upto #items).map(at => try made(items[at]) catch (e: text) { raise placed_error("[${at}]", e.message) })
+items_made(value: any, made: (any) -> T) as list<T> := raise of_another_type("a list", value)
+present_made(value: any, made: (any) -> T) as T? := if value == ø then ø else made(value)
+# A value converted by its type's own word; one it does not take is refused, naming the type.
+converted_made(value: any, made: (any) -> T, type: text) as T := try made(value) catch (e: text) { raise of_another_type(type, value) }
+UNKNOWN_FIELD := "unknown field "
+MUST_BE := "must be "
+of_another_type(wanted: text, value: any) as text := {
+	received = if value is text then "text \"${value}\"" else if value is number then "number ${value}" else if value is list then "a list" else if value is map then "a map" else "${value}"
+	"${MUST_BE}${wanted}, received ${received}"
+}
+# An error inside a field or an item, its place written before it: `address.city is required`, `scores[2] must be int, …`.
+placed_error(place: text, message: text) as text := {
+	if message.starts_with(UNKNOWN_FIELD) { return UNKNOWN_FIELD + placed_error(place, message[#UNKNOWN_FIELD ..]) }
+	place + (if message.starts_with(MUST_BE) then " " else if message.starts_with("[") then "" else ".") + message
+}
