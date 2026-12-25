@@ -338,8 +338,21 @@ call_chosen(n: Node, called: Node, scopes: list, given: list, expected: Term?, s
 	}
 	taken = arguments_fitted(n, meant, given, s, f, written) + defaults_given(meant, given, s, f ?? TypeFrame())
 	call = call_typed_of(meant, called, taken, n, s, f)
+	own = letters_kept(call, meant, taken, s)
+	if own is not empty {
+		taken = arguments_fitted(n, meant, given, s, f, Written(written.levels, own)) + defaults_given(meant, given, s, f ?? TypeFrame())
+		call = call_typed_of(meant, called, taken, n, s, f)
+	}
 	lone = lone_narrowing(candidates_of(called, scopes, s), passed_types(given), s) ?? return call
 	settled_directly(call, lone, called, given, taken, n, s, f)
+}
+/* the letters of a list or a map shared where the call writes into it, each the list's own type: `ps.add(3)` of a
+   list<positive> is add's at T = positive, so the 3 is checked; none where the call only reads (wiki/subtype.md) */
+letters_kept(call: Node, definition: Signature, taken: list, s: TypingState) as list<Binding> := {
+	at = (1 to #taken).list().find(at => has_letters(definition.parameters#at) and has_fact(taken#at, SHARED_AS) and writes_into(call, at, s)) ?? return []
+	letters = type_parts(definition.parameters#at) ?? return []
+	held = type_parts(parent_type(value_type(taken#at)!)) ?? return []
+	(1 to #letters).filter(place => is_letter(letters#place)).map(place => Binding(type_text(letters#place), held#place))
 }
 # a typed call of the definition meant, of the arguments taken
 call_typed_of(meant: Signature, called: Node, taken: list, n: Node, s: TypingState, f: TypeFrame?) as Node := {

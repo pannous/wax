@@ -120,3 +120,15 @@ ints.add(3)
 kept = ints as list<any>
 ints.add(4)
 check("a list copied by `as` stays as it was while the first one changes", [shown_all(kept), shown_all(ints)], ["1 2 3", "1 2 3 4"])
+# a list of a subtype takes items the subtype's condition holds for, by a word and by a program's own function
+add_to(xs: list<T>, x: T) := { xs.add(x) }
+growing: list<positive> = [1, 2]
+growing.add(3)
+growing.push(4)
+growing.insert(5, 1)
+growing += [6]
+add_to(growing, 7)
+check("a list of a subtype takes each int its condition holds for", growing, [1, 5, 2, 3, 4, 6, 7])
+below = int("-1")
+check("an int its condition refuses is not added", failure(() => { add_to(growing, below); "met" }).contains("refused by condition: it > 0"), yes)
+check("reading takes any int and changes nothing", [growing.contains(below), #growing == 7], [no, yes])
