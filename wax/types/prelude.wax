@@ -340,6 +340,9 @@ present(x: T?) as bool := x != ø and not failed(x)
 # the test of one link in a chain before `or` or `??`, which the rules of sugar/conditions.wax replace by its type
 chain_link_there(x: T) as bool := yes
 !(x: T?) as T := if x == ø then raise("a missing value has nothing for ! to take") else x
+# what `held.word!` is until the types are known: the word's value, by the rules of sugar/calls.wax
+in_place(x: T) as T := x
+by_method(x: T) as T := x
 ==(a: T?, b: T?) as bool := if a == ø then b == ø else b != ø and a == b
 !=(a: T?, b: T?) as bool := not(a == b)
 # `a ?? b` is a rule (sugar/conditions.wax): b runs only when a is missing
