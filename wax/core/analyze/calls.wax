@@ -823,8 +823,8 @@ denoted_types(given: list) as list<Term?> := given.map(argument => fact_type(fac
    whole where no letter is wanted are fitted first, so a function value is never typed for a definition that takes
    none of the other arguments (`items.map(item => named(item))` is no map over a Range) */
 takes(definition: Signature, given: list, s: TypingState, fit: function, written: Written = UNWRITTEN) as bool := {
-	parameters = parameters_in(definition, s)
 	if not takes_count(definition, #given, s) { return no }
+	parameters = parameters_in(definition, s)
 	plain = plain_places(definition, given, s.el)
 	# a held place takes its argument as its type at the arguments given, where they are values (held_at)
 	held = (1 to #given).map(at => held_at(definition, at, given, s, TypeFrame()))
