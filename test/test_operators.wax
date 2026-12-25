@@ -43,3 +43,10 @@ chosen(a: int, to: int) as int := {
 	taken + 1
 }
 check("a variable named as such an operator may end a line", [chosen(1, 7), chosen(0, 7)], [2, 8])
+to = [1, 2]
+by = 2
+seen: list<int> = []
+for x in to
+	if x == by
+		seen.add(x)
+check("after an operator such a name ends the head of a block", seen, [2])
