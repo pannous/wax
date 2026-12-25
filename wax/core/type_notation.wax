@@ -850,9 +850,9 @@ family_header(type: Term) as Term? := {
 	if is_type_former(header) and (1 to #arguments(type)).list().any(at => header_takes_value(header, at)) then header else ø
 }
 /* a family applied to values as a program writes it, `Even(4)`: its name, each value as the kernel shows it, a whole
-   number computed, each type as a type; the kernel's own family as the kernel shows it, `a == b` */
+   number computed, each type as a type; the kernel's own family as the kernel shows it, `a == b`; whole, by its key */
 family_text(type: Term, header: Term, whole: bool) as text := {
-	name = text(declared_by(type) ?? return kernel_text(type))
+	name = if whole then word_key(constant_id(head(type))) else text(declared_by(type) ?? return kernel_text(type))
 	parts = arguments(type)
 	"${name}(${(1 to #parts).list().map(at => if header_takes_value(header, at) then value_shown(parts#at) else type_text(parts#at, whole)).join(", ")})"
 }

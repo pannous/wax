@@ -40,6 +40,7 @@ check("an append of two vectors runs as a vector of the lengths' sum", ran("vect
 check("a result reading its parameter adds to an int, at top level and in a function", ran("result_reads_parameter", "up(n: int): int where it < n := n - 1\nk = 5\nprint up(k) + 1\nshown(j: int) := print up(j) + 1\nshown(7)"), "5\n7")
 check("a result not written, a parameter whose condition reads another, is a value of its parent", ran("result_of_bounded", "high_of(low: int, high: int where it >= low) := high\nprint high_of(3, 4) + 1\nx = high_of(3, 5)\nprint x"), "5\n5")
 check("a result not written, a list whose condition reads another parameter, is a list", ran("result_of_counted", "first(n: int, xs: list<int> where #it == n) := xs\nprint first(2, [1, 2])"), "[1, 2]")
+check("parameters of two types, each checked by an earlier parameter, are each checked by their own condition", ran("two_bounded", "above(low: int, high: int where it >= low): int := high\nnamed(n: int, m: text where #it == n): text := m\nshown(a: int, b: int, c: text) := { print above(a, b)\n print named(a, c) }\nshown(2, 9, \"ab\")"), "9\nab")
 # wiki/type.md "Proved or checked": a condition the compiler computes to no is refused at once, one joined by and too
 check("a value a joined condition refuses is refused while compiling", refused_by(compiled("joined_refused", "type small = int where it > 0 and it < 10\nx: small = 50").out), "refused by condition")
 # wiki/dependent.md: a class whose field's type names an earlier field, its values checked together
