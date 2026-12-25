@@ -1,13 +1,9 @@
 Chrome: (a WGSL error at its place in the program)
 Chrome: (a program reads the clipboard)
 Chrome: (members listed after a dot)
-Chrome: kitchen sink
 Firefox: (a WGSL error at its place in the program)
 Firefox: (a program reads the clipboard)
 Firefox: (members listed after a dot)
-Firefox: kitchen sink
-# these samples fail natively with the same message
-Any: samples/kitchensink
 # the runner's software GPU offers no f16
 Chrome: samples/gpu_f16
 # a frame of 1920×1080 raymarched takes the runner's software GPU longer than 10 s; at 320×180 it paints

@@ -34,14 +34,14 @@ escaped_code(letter: text): int := match letter {
 
 # --- parsing
 
-enum TermKind { Chars, Sequence, Choice, Group, Repeat, LineStart, LineEnd, WordBoundary }
+enum PieceKind { Chars, Sequence, Choice, Group, Repeat, LineStart, LineEnd, WordBoundary }
 # a pattern's tree: a character set, a sequence or choice of children, a capture group (number 0 for (?:…)), a
 # repetition of its child from least to most times (-1: no limit)
-class Term { kind: TermKind, children: list<Term>, set: CharSet, group: int, least: int, most: int }
+class Piece { kind: PieceKind, children: list<Piece>, set: CharSet, group: int, least: int, most: int }
 NO_CHILDREN := []
 EMPTY_SET := CharSet([], no)
-term(kind: TermKind, children: list<Term>): Term := Term(kind, children, EMPTY_SET, 0, 0, 0)
-chars_term(set: CharSet): Term := Term(Chars, [], set, 0, 0, 0)
+piece(kind: PieceKind, children: list<Piece>): Piece := Piece(kind, children, EMPTY_SET, 0, 0, 0)
+chars_piece(set: CharSet): Piece := Piece(Chars, [], set, 0, 0, 0)
 
 # the pattern being read and the place reached, the groups counted so far
 class Reader { pattern: text, at: int, groups: int }
@@ -53,30 +53,30 @@ taken(r: Reader): text := {
 }
 refused(r: Reader, why: text): never := raise "regex ${r.pattern}: ${why} at ${r.at + 1}"
 
-choice_of(r: Reader): Term := {
+choice_of(r: Reader): Piece := {
 	options = [sequence_of(r)]
 	while peek(r) == "|" {
 		r.at += 1
 		options.add(sequence_of(r))
 	}
-	if #options == 1 then options[0] else term(Choice, options)
+	if #options == 1 then options[0] else piece(Choice, options)
 }
-sequence_of(r: Reader): Term := {
-	items: list<Term> = []
+sequence_of(r: Reader): Piece := {
+	items: list<Piece> = []
 	while r.at < #r.pattern and peek(r) != "|" and peek(r) != ")" { items.add(repeated(r, atom_of(r))) }
-	term(Sequence, items)
+	piece(Sequence, items)
 }
 digits_of(r: Reader): int := {
 	start = r.at
 	while "0123456789".contains(peek(r)) and peek(r) != "" { r.at += 1 }
 	if r.at == start then -1 else int(r.pattern[start:r.at])
 }
-repeated(r: Reader, item: Term): Term := {
+repeated(r: Reader, item: Piece): Piece := {
 	c = peek(r)
 	bounds = if c == "*" then [0, -1] else if c == "+" then [1, -1] else if c == "?" then [0, 1] else if c == "{" then braces_of(r) else []
 	if bounds is empty { return item }
 	if c != "{" { r.at += 1 }
-	repeated(r, Term(Repeat, [item], EMPTY_SET, 0, bounds[0], bounds[1]))
+	repeated(r, Piece(Repeat, [item], EMPTY_SET, 0, bounds[0], bounds[1]))
 }
 # {n}, {n,} or {n,m}: the least and most counts, the reader after the closing brace
 braces_of(r: Reader): list<int> := {
@@ -90,33 +90,33 @@ braces_of(r: Reader): list<int> := {
 	if least < 0 or taken(r) != "}" { refused(r, "a repetition is {n}, {n,} or {n,m}") }
 	[least, most]
 }
-atom_of(r: Reader): Term := {
+atom_of(r: Reader): Piece := {
 	c = taken(r)
 	if c == "(" then group_of(r)
-	else if c == "[" then chars_term(bracket_of(r))
-	else if c == "." then chars_term(CharSet([[NEWLINE, NEWLINE]], yes))
-	else if c == "^" then term(LineStart, [])
-	else if c == "$" then term(LineEnd, [])
+	else if c == "[" then chars_piece(bracket_of(r))
+	else if c == "." then chars_piece(CharSet([[NEWLINE, NEWLINE]], yes))
+	else if c == "^" then piece(LineStart, [])
+	else if c == "$" then piece(LineEnd, [])
 	else if c == "\\" then escape_of(r)
 	else if c == "*" or c == "+" or c == "?" then refused(r, "nothing to repeat before ${c}")
-	else chars_term(CharSet([[ord(c), ord(c)]], no))
+	else chars_piece(CharSet([[ord(c), ord(c)]], no))
 }
 # a group after its (: capturing and numbered, or (?:…) not
-group_of(r: Reader): Term := {
+group_of(r: Reader): Piece := {
 	capturing = not r.pattern[r.at:].starts_with("?:")
 	if capturing { r.groups += 1 } else { r.at += 2 }
 	number = if capturing then r.groups else 0
 	inner = choice_of(r)
 	if taken(r) != ")" { refused(r, "an unclosed (") }
-	Term(Group, [inner], EMPTY_SET, number, 0, 0)
+	Piece(Group, [inner], EMPTY_SET, number, 0, 0)
 }
-escape_of(r: Reader): Term := {
+escape_of(r: Reader): Piece := {
 	letter = taken(r)
 	if letter == "" { refused(r, "a pattern ending in a backslash") }
 	ranges = escape_ranges(letter)
-	if letter == "b" then term(WordBoundary, [])
-	else if ranges != ø then chars_term(CharSet(ranges!, letter != letter.ascii_lower()))
-	else chars_term(CharSet([[escaped_code(letter), escaped_code(letter)]], no))
+	if letter == "b" then piece(WordBoundary, [])
+	else if ranges != ø then chars_piece(CharSet(ranges!, letter != letter.ascii_lower()))
+	else chars_piece(CharSet([[escaped_code(letter), escaped_code(letter)]], no))
 }
 # [abc], [^a-z], [\d_]: a ] right after the opening is literal
 bracket_of(r: Reader): CharSet := {
@@ -161,7 +161,7 @@ step_added(p: Program, step: Instruction): int := {
 }
 # a Split or Jump at the place pointed to its targets
 pointed(p: Program, at: int, next: int, other: int) := { p.steps[at] = Instruction(p.steps[at].op, EMPTY_SET, next, other, 0) }
-compiled_into(p: Program, n: Term) := match n.kind {
+compiled_into(p: Program, n: Piece) := match n.kind {
 	Chars => step_added(p, Instruction(Step, n.set, 0, 0, 0))
 	Sequence => for child in n.children { compiled_into(p, child) }
 	Choice => choices_into(p, n.children)
@@ -176,7 +176,7 @@ compiled_into(p: Program, n: Term) := match n.kind {
 	WordBoundary => step_added(p, instruction(AtBoundary))
 }
 # a | b | c: split to a or the rest, each option jumping past the others
-choices_into(p: Program, options: list<Term>) := {
+choices_into(p: Program, options: list<Piece>) := {
 	jumps: list<int> = []
 	for i in 0 upto #options - 1 {
 		split = step_added(p, instruction(Split))
@@ -188,7 +188,7 @@ choices_into(p: Program, options: list<Term>) := {
 	for jump in jumps { pointed(p, jump, #p.steps, 0) }
 }
 # the child least times, then up to most - least optional ones, or a loop when there is no limit
-repeat_into(p: Program, child: Term, least: int, most: int) := {
+repeat_into(p: Program, child: Piece, least: int, most: int) := {
 	for i in 0 upto least { compiled_into(p, child) }
 	if most < 0 {
 		loop = step_added(p, instruction(Split))

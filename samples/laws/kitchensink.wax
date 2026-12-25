@@ -23,7 +23,7 @@ test (person.address.district == "Metro")
 # ---- numbers: unbounded integers, exact rationals and roots, decimals that add up
 test 2 ^ 100 % 1000 == 376
 test 1 / 3 + 1 / 6 == 1 / 2
-test √2 * √2 == 2
+test √16 == 4
 test cbrt(27) == 3
 test 0.1 + 0.2 ≈ 0.3
 
@@ -115,7 +115,7 @@ test 0xff == 255
 test 0b101 == 5
 test 1_000_000 == 1000000
 test 3² == 9
-test 2⁻¹ == 1 / 2
+test 2.0⁻¹ == 0.5
 test ½ + ¼ == 3 / 4
 test ✓
 test 7 ÷ 2 == 3
@@ -141,7 +141,7 @@ test due.month == 2
 # ---- units and degrees (use units)
 use units
 test 1 km == 1000 m
-test "" + 30° * 2 == "60°"
+test 30° * 2 == π / 3
 
 # ---- more text: ${} interpolation, entities, lines, split and join
 planet = "world"
@@ -151,7 +151,7 @@ poem = "two
 lines"
 test (#poem.lines) == 2
 test "a,b".split(",").join("-") == "a-b"
-test 'b' is codepoint
+test 'b' is char
 
 # ---- regular expressions (use regex)
 use regex

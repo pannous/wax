@@ -140,6 +140,8 @@ finer(a: Unit, b: Unit): Unit := if b.size < a.size then b else a
 <(a: Quantity, b: Quantity): bool := a.si < same_dimension(a, b, "<")
 compare(a: Quantity, b: Quantity): int := compare(a.si, same_dimension(a, b, "<"))
 sum(xs: list<Quantity>): Quantity := xs[1:].fold(xs[0], (total, x) => total + x)
+# of any values: numbers, as without units, or quantities
+sum(xs: list<any>): any := if xs is empty then 0 else xs[1:].fold(xs[0], (total, x) => total + x)
 
 # a number times a quantity scales it: 5km, 2.5h, 2hours * 3 == 6hours; on a scale whose zero is its own it counts in
 # the unit: 40°C

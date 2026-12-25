@@ -63,3 +63,5 @@ check("real x = …, x: real := …", "${two_thirds} ${third_pi}", "2/3 π/3")
 real third_of_pi = π / 3
 check("real x = π / 3", "${third_of_pi} ${pi * 2}", "π/3 2π")
 check("ℯ is exact under use reals too", "${π * 2 + ℯ}", "2π + ℯ")
+use regex
+check("regular expressions beside the reals", first_match("order 66", "[0-9]+"), "66")

@@ -35,6 +35,9 @@ check("a quantity's name is its type", kinds, [yes, no, yes, yes, yes, yes, yes,
 pace(distance: length, taken: duration) := distance / taken
 check("a parameter takes the quantity it names", [text(pace(6m, 3s)), try text(pace(6m, 3kg)) else "refused"], ["2m/s", "refused"])
 check("a list of quantities is summed and sorted", [text(sum([2m, 30cm])), text(sort([2m, 30cm])[0])], ["230cm", "30cm"])
+mixed: list<any> = [1, 2]
+lengths: list<any> = [2m, 30cm]
+check("a list of any values is summed, numbers and quantities", "${sum(mixed)} ${sum(lengths)}", "3 230cm")
 check("length counts a list, a text and a map beside the units", [length([1, 2]), [1, 2].length, "abc".length, length({a: 1})], [2, 2, 3, 1])
 
 # calendar months (wiki/time.md "Durations")
