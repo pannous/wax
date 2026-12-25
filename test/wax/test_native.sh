@@ -389,10 +389,10 @@ no"
 cp "$(dirname "$0")/native_axiom_only.wax" "$stage/axiom_only.wax"
 check "wax verify gives each axiom and law its verdict, from any folder" "$(cd "$stage" && "$native_wax" verify axiom_only.wax 2>&1 | grep -v '^rests on: ')" "choice: Axiom"
 # a trial the run's stack ends says nothing of its law (wiki/proof.md, Untested), one that raises breaks it
-printf '%s\n' 'double(n: nat): nat := match n { zero => 0; successor(k) => double(k) + 2 }' 'law doubled(n: nat): double(n) == n + n' >"$stage/deep.wax"
+printf '%s\n' 'power(n: nat): nat := match n { zero => 1; successor(k) => power(k) * 2 }' 'law doubled(n: nat): power(n) % 7 < 5' >"$stage/deep.wax"
 check "a law whose trial runs out of stack is Untested, saying why" "$(cd "$stage" && "$native_wax" verify deep.wax 2>/dev/null | grep '^doubled: ')" "doubled: Untested, its trial ran out of stack"
-printf '%s\n' 'double(n: nat): nat := match n { zero => 0; successor(k) => double(k) + 2 }' 'print "hello"' 'law double(n) == n + n' 'law later(i: int): i + 1 > i' >"$stage/nameless.wax"
-check "a law without a name whose trial stops is shown once, by its statement" "$(cd "$stage" && "$native_wax" verify nameless.wax 2>/dev/null | grep -v '^rests on: ')" "double(n) == n + n, for every n: nat: Untested, its trial ran out of stack
+printf '%s\n' 'power(n: nat): nat := match n { zero => 1; successor(k) => power(k) * 2 }' 'print "hello"' 'law power(n) % 7 < 5' 'law later(i: int): i + 1 > i' >"$stage/nameless.wax"
+check "a law without a name whose trial stops is shown once, by its statement" "$(cd "$stage" && "$native_wax" verify nameless.wax 2>/dev/null | grep -v '^rests on: ')" "power(n) % 7 < 5, for every n: nat: Untested, its trial ran out of stack
 later: Proved"
 printf '%s\n' 'double(n: nat): nat := match n { zero => 0; successor(k) => double(k) + 2 }' 'law wrong(n: nat): double(n) == n' 'law both(a: nat, b: nat): double(b) == b or a > 5' >"$stage/wrong.wax"
 check "a counterexample is found before a larger trial runs out of stack" "$(cd "$stage" && "$native_wax" verify wrong.wax 2>/dev/null | grep -v '^rests on: ')" "wrong: FAILED, counterexample n = 1
