@@ -17,3 +17,5 @@ check("a field keeps its unit", text(p.dist), "250m")
 check("a glued unit beats a number suffix", text(2L), "2L")
 mm = 4
 check("a unit glued to its number stays the unit beside a variable of its name", [text(3mm), text(3 * mm)], ["3mm", "12"])
+m = 4
+check("a glued unit wins over a variable", "${3m}", "3m")

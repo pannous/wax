@@ -317,7 +317,6 @@ test_subtype_wanted.wax: the type of i names the argument before it
 test_type_wanted.wax: a result type computed from the arguments' types
 test_type_wanted.wax: a type computes: vector(int, 2 + 1) is vector(int, 3)
 test_type_wanted.wax: type of a value
-test_unit_wanted.wax: a glued unit wins over a variable
 wax/test_subtype_wanted.wax: a list<int> given where a list<nat> is wanted is refused, naming as list<nat>
 wax/test_theory_elaborate_wanted.wax: a case that nothing tells the letter of says which, over the language's nat
 wax/test_theory_elaborate_wanted.wax: a family over a program's function of a nat is read, Even(z(n))

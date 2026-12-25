@@ -5,5 +5,3 @@ use units
 check("as converts a temperature", text(40°C as °F), "104°F")
 check("as picks the unit shown", text(2500m as km), "2.5km")
 
-m = 4
-check("a glued unit wins over a variable", "${3m}", "3 m")
