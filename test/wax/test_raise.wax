@@ -18,7 +18,7 @@ check("throw is another name of raise", ran("thrown", "throw \"bad\""), "bad")
 # a text that spells a number joined with an int gets its hint once a run, however often a loop joins one (wiki/string.md)
 check("the hint on a text spelling a number comes once a run", lines_with(ran("digits_hinted", "for i in 1 to 3 { print(\"1\" + i) }"), "hint: "), 1)
 # a raised error names where it happened, line and column (wiki/Error.md "Raised errors")
-check("a raise names its line and column", ran("raised_place", "print \"a\"\nraise \"boom\"").contains("boom at 2:1"), yes)
+check("a raise names its line and column", run_from_source("raised_place", "print \"a\"\nraise \"boom\""), "a\nboom\nraised_place.wax line 2:1: raise \"boom\"")
 # a program run from its source names the line and column of an uncaught raise below its message, the innermost of the program's own
 run_from_source(name: text, program: text): text := said([script.wax, HEADLESS, written(name, program)])
 halved = "half(n: int): int := {\n\tif n % 2 == 1 { raise \"odd \${n}\" }\n\tn ÷ 2\n}\n"

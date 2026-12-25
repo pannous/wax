@@ -106,7 +106,6 @@ test_universe_wanted.wax: the type of a proposition is Prop
 test_use_wanted.wax: a missing part of a version is 0
 test_use_wanted.wax: versions compare part by part
 test_world_wanted.wax: an edit is a map with a title
-wax/test_check.wax: a failing decision as the last line is raised
 wax/test_cli_wanted.wax: an error in the debug build mode names its file and line
 wax/test_effects.wax: a function whose effects are asked early is still computed by a law
 wax/test_kernel_pitfalls_wanted.wax: a host operation does not unfold in a proof
@@ -207,7 +206,6 @@ wax/test_traits.wax: a type a generic word's trial cannot type does not do the t
 wax/test_effects.wax: a function changing a list it made itself stays pure
 test_effects_wanted.wax: ! Pure stands in the signature after the result type
 test_effects_wanted.wax: doubled_purely(x): int ! Pure := x * 2
-wax/test_raise.wax: a raise names its line and column
 wax/test_records.wax: fields run together are refused, the fix separating them
 test_for_wanted.wax: Ruby's for … end works too
 test_for_wanted.wax: for x in 0..3; rubyish += x; end
