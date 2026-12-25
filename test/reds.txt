@@ -7,7 +7,6 @@ test_assignment_wanted.wax: := with a pipe of functions binds their composition
 test_assignment_wanted.wax: doubled_plus_one := doubled | plus_one
 test_async_wanted.wax: a task put into a place typed as a value is awaited
 test_async_wanted.wax: awaited: int = go { tripled(3) }
-test_broadcasting_wanted.wax: a function of one number broadcasts over a map's values
 test_char_wanted.wax: # sets a character safely
 test_char_wanted.wax: count graphemes of a text counts the characters a reader sees
 test_char_wanted.wax: replaced#2 = 'β'
@@ -114,14 +113,12 @@ wax/test_kernel_pitfalls_wanted.wax: a two-case type in any sort gives no data
 wax/test_kernel_pitfalls_wanted.wax: a type depends on no reading of the world
 wax/test_kernel_pitfalls_wanted.wax: the witness of an exists is not projected
 [Linux] wax/test_kernel_pitfalls_wanted.wax: a term too large to compute gives up, and is no proof
-wax/test_proof_refusals_wanted.wax: a theorem proved by a chain of steps is Proved
 wax/test_proof_refusals_wanted.wax: wax verify: a by in a recursive proof's arm is answered
 wax/test_theory.wax: a proof is never taken apart into data
 wax/test_theory.wax: an enum's case is declared under its type's name
 wax/test_theory.wax: enums that name each other are one block
 wax/test_theory.wax: the axioms a law rests on
 wax/test_theory.wax: two proofs of one proposition are equal
-wax/test_theory.wax: yes is not no
 wax/test_theory_arithmetic.wax: a list whose type says it holds an item has a position in range
 wax/test_theory_arithmetic.wax: an index in its range keeps its predecessor in range, Proved
 wax/test_theory_connectives.wax: a choice by a comparison is a choice of data
@@ -146,7 +143,6 @@ wax/test_theory_logic.wax: Exists.intro is another name of Exists.witness
 wax/test_theory_logic.wax: not is a function to a proposition
 wax/test_theory_logic.wax: a law's statement is its type
 wax/test_theory_logic.wax: a recursor's computing is refl's to prove: a wrong value is refused
-wax/test_theory_logic.wax: the axiom is the only door to an unproved statement
 wax/test_theory_measures.wax: a recursion choosing by an operator's comparison toward its bound computes
 wax/test_theory_measures.wax: a recursion moving a number down by one toward its guarded bound computes
 wax/test_theory_measures.wax: a recursion moving a number down by two toward its guarded bound computes
@@ -196,7 +192,6 @@ wax/test_quotient_refusals_wanted.wax: a function that tells joined values apart
 wax/test_quotient_refusals_wanted.wax: lift of a made value is the function applied
 wax/test_quotient_refusals_wanted.wax: values the relation joins give equal quotient values, resting on quotient_sound
 wax/test_theory_connectives_wanted.wax: a proposition a function gives is read as its call inside a type
-wax/test_theory_statements_wanted.wax: a part of a value written with a type is never given a value as if it were a name
 wax/test_proof_refusals_wanted.wax: a proof apart from its law proves it
 wax/test_proof_refusals_wanted.wax: a proof in a module the program uses proves its law
 wax/test_proof_refusals_wanted.wax: wax verify: a law over nat is proved by induction
@@ -224,7 +219,6 @@ test_indexing_wanted.wax: position p = find "b" in: "abc"
 [Darwin] test_indexing_wanted.wax: … is a range too
 wax/test_indexing_wanted.wax: an untyped find is an ambiguity error naming both readings
 wax/test_operators_wanted.wax: format brackets the reading taken inside a call's brackets once
-test_broadcasting_wanted.wax: an operator with no meaning of its own for lists broadcasts
 test_R_wanted.wax: c gathers its arguments into a list
 test_earthquakes_wanted.wax: a day's quakes are listed with their place
 test_earthquakes_wanted.wax: the first quake of the feed has a magnitude
@@ -248,7 +242,6 @@ wax/test_theory_verify.wax: a broken law shows its counterexample
 wax/test_theory_verify.wax: a dividend is its Euclidean quotient times the divisor plus its remainder
 wax/test_theory_verify.wax: a dividend is its truncated quotient times the divisor plus its remainder
 wax/test_theory_verify.wax: a law is proved by rewriting both sides with earlier laws that shrink them
-wax/test_theory_verify.wax: a law nobody proved, every tried value holding it, is Tested
 wax/test_theory_verify.wax: a law the provers proved proves the laws after it
 wax/test_theory_verify.wax: a law whose two sides compute to the same is Proved without a proof
 wax/test_theory_verify.wax: a law with its proof is Proved
@@ -288,7 +281,6 @@ wax/test_theory_elaborate.wax: a proof by induction with the products bound
 wax/test_theory_elaborate.wax: a recursor called takes its motive from the type wanted
 wax/test_theory_elaborate.wax: a recursor takes apart its own type
 wax/test_theory_elaborate.wax: a text's letter is read by its place
-wax/test_theory_elaborate.wax: a type without the trait's operation is refused naming the trait
 wax/test_theory_elaborate.wax: a union holds each type once
 wax/test_theory_elaborate.wax: a union of one type is that type
 wax/test_theory_elaborate.wax: an item of a list is read by its place, the place proved in range from the list's type
