@@ -220,7 +220,8 @@ type_test_typed(n: Node, arguments: list, s: TypingState, f: TypeFrame) as Node 
 	# a value a declared read makes a T, `float(n: int)`: one that reads back as itself, `3 is float`, never 2^53 + 1
 	read = new_reads(written, s.records.reads).find(read => conversion(type, read.given, s) == Conversion.Same)
 	if read != ø { return read_back(typed, (read!).word, (read!).given, n, s, f) }
-	known_tested(typed, conversion(type, written, s) in [Conversion.Same, Conversion.Read, Boxed], n, s, f)
+	# an unknown that holds function values is a function before it settles
+	known_tested(typed, written == FUNCTION_TERM and s.members.has(variable_id(type)) or conversion(type, written, s) in [Conversion.Same, Conversion.Read, Boxed], n, s, f)
 }
 # whether only the running program knows if a value is of another type: an any's, a union's, a number's or an optional's, `o is text` of a text?
 asked_when_run(wanted: Term, type: Term, records: Records) as bool := type != wanted and wanted != ANY_TERM and (base_of_optional(type) != ø or tested_when_run(wanted, type, records))

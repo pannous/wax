@@ -356,3 +356,7 @@ half_of(n: int) as int := n // 2
 half_of(n: int) as text := "half of ${n}"
 half_said(x: any) := { said: text = half_of(x); said }
 check("a word with several results given an any gives the one wanted", half_said(8), "half of 8")
+one_more(x: int) as int := x + 1
+two_fold(x: int) as int := x * 2
+counters = [one_more, two_fold]
+check("an item of a list of functions is a function", [counters[0] is function, counters[0] is int], [yes, no])
