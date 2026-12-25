@@ -36,7 +36,7 @@ Beside Lean's three axioms:
 | there are as many inaccessible cardinals as wax has universes | no system proves its own consistency; a hypothesis of theorem 1, never a Lean axiom |  
 | wasm runs as its specification says, garbage collection, exceptions and task switching included | the bottom of the proof |  
 | each host operation does what its row declares | the bottom of the proof |  
-| the host's `text` is a type | the export holds the type's name only |  
+| a wax text is a Lean String, equal and joined as Lean's are | the export writes it so; the kernel computes these two operations only |  
 | `Fail` stands in no statement and no proof | the kernel holds `Fail : (A : Sort u) → A` as a row resting on nothing, so an environment with it is no `Declared` one of theorem 1 |  
 | a signed certificate's proof was checked, effects included | the trust model of wiki/proof.md |  
 

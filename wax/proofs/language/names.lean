@@ -30,3 +30,12 @@ elab "wax " wanted:str : term => do
   | [name] => Lean.Meta.mkConstWithFreshMVarLevels name
   | [] => throwError "the export holds no {wanted}"
   | names => throwError "the export holds several {wanted}: {names}"
+
+open Lean Elab Command in
+/-- `rests_on name` says which axioms a theorem uses, those of the export by their wax signature. -/
+elab "rests_on " name:ident : command => do
+  let theoremName ← liftCoreM (realizeGlobalConstNoOverloadWithInfo name)
+  let used := (← liftCoreM (collectAxioms theoremName)).toList.map fun
+    | .str (.str .anonymous "Wax") own => withoutPlaces own
+    | other => other.toString
+  logInfo m!"{name.getId} rests on {", ".intercalate (used.toArray.qsort (· < ·)).toList}"

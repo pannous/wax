@@ -16,9 +16,10 @@ theorems_said() {
 	lean "$checked" 2>&1
 }
 
-check "simplifying a universe level keeps its value, and a function type's level is the imax" "$(theorems_said levels)" \
-"'Language.Levels.isZero_sound' depends on axioms: [propext]
-'Language.Levels.neverZero_sound' depends on axioms: [propext, Quot.sound]
-'Language.Levels.simplified_value' depends on axioms: [propext, Quot.sound]
-'Language.Levels.imaxLevel_value' depends on axioms: [propext, Quot.sound]"
+check "the kernel's rules of universe levels are right: simplifying, a function type's level, comparing part by part" "$(theorems_said levels)" \
+"isZero_sound rests on propext
+neverZero_sound rests on Quot.sound, propext
+simplified_value rests on Quot.sound, propext
+imaxLevel_value rests on Quot.sound, propext
+lastStep_sound rests on + (list<LevelPart>, list<LevelPart>) -> list<LevelPart>, Classical.choice, Fail, Quot.sound, index_where (list<LevelPart>, (LevelPart) -> bool) -> int, propext, λ (fn λ<LevelPart>, LevelPart) -> bool"
 exit "$failures"
