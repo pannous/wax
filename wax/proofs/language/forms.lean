@@ -87,6 +87,7 @@ def operation : String → List Value → Outcome
   | "int.gt", [.int a, .int b] => .value (.truth (a > b))
   | "int.ge", [.int a, .int b] => .value (.truth (a ≥ b))
   | "i64.eq", [.int a, .int b] => .value (.truth (a = b))
+  | "raise_text", [.text a] => .raised (.text a)
   | "i32.eqz", [.truth a] => .value (.truth (!a))
   | name, _ => .stuck s!"the operation {name} on these values"
 
@@ -499,12 +500,52 @@ theorem Ends.loop_round {ending outcome : Outcome} (asked : Ends program state c
     rw [Nat.add_comm b a] at round
     simp only [run, asked, round, out]
 
-/-- A form gives one value only. -/
-theorem Ends.once {state after after' : State} {form : Form} {value other : Value} (h : Ends program state form after (.value value)) (g : Ends program state form after' (.value other)) : value = other := by
-  obtain ⟨_, a, h⟩ := h; obtain ⟨_, b, g⟩ := g
-  have h := ends_from h (by simp) b
-  rw [Nat.add_comm, ends_from g (by simp) a] at h
-  cases h; rfl
+/-- What a call can end in that says something of the program: a value, a raise, a stop. -/
+inductive Comes : Outcome → Prop where
+  | value {value : Value} : Comes (.value value)
+  | raised {value : Value} : Comes (.raised value)
+  | stopped {why : String} : Comes (.stopped why)
+theorem Comes.ends {out : Outcome} (h : Comes out) : out ≠ .deeper := by cases h <;> simp
+theorem Comes.called {out : Outcome} (h : Comes out) : called out = out := by cases h <;> rfl
+/-- A function's body that ends so without a value of its own ends any loop around it too. -/
+theorem round_ends {ending out : Outcome} (is : Language.Forms.called ending = out) (comes : Comes out) (none : ∀ value, ending ≠ .value value) : roundEnds ending = .inr ending := by
+  cases ending <;> first | rfl | exact absurd rfl (none _) | (simp only [Language.Forms.called] at is; subst is; cases comes)
+
+theorem lookup_there {α : Type} {key : String} {entries : List (String × α)} {entry : α} (h : entries.lookup key = some entry) : (key, entry) ∈ entries := by
+  induction entries with
+  | nil => simp at h
+  | cons first entries ih =>
+    obtain ⟨name, e⟩ := first
+    rw [List.lookup_cons] at h
+    split at h
+    · next same => simp_all
+    · exact List.mem_cons_of_mem _ (ih h)
+/-- A function's parameters read back in turn give its arguments. -/
+theorem names_give {program : Program} {parameters : List String} : ∀ {values : List Value} {state : State}, parameters.Nodup → parameters.length = values.length →
+    (∀ key value, (parameters.zip values).lookup key = some value → state.locals.lookup key = some value) → Give program state (parameters.map .name) state values := by
+  induction parameters with
+  | nil => intro values _ _ size _; cases values <;> simp at size; exact .nil
+  | cons first parameters ih =>
+    intro values state apart size there
+    cases values with
+    | nil => simp at size
+    | cons value values =>
+      obtain ⟨other, apart⟩ := List.nodup_cons.mp apart
+      refine .cons (.name ?_) (ih apart (by simpa using size) fun key value found => there key value ?_)
+      · simp [State.read, there first value (by simp)]
+      · rw [List.zip_cons_cons, List.lookup_cons]
+        have : (key == first) = false := by
+          simp only [beq_eq_false_iff_ne]
+          intro same; subst same
+          have := List.of_mem_zip (lookup_there found); exact other this.1
+        rw [this]; exact found
+
+/-- A form ends in one way only. -/
+theorem Ends.same {state after after' : State} {form : Form} {one other : Outcome} (h : Ends program state form after one) (g : Ends program state form after' other) : after = after' ∧ one = other := by
+  obtain ⟨some, a, h⟩ := h; obtain ⟨some', b, g⟩ := g
+  have h := ends_from h some b
+  rw [Nat.add_comm, ends_from g some' a] at h
+  cases h; exact ⟨rfl, rfl⟩
 
 /-! The evaluator itself, on 10! by its recursion. -/
 def factorial : Program := ⟨[⟨"factorial", ["n"], .choose (.prim "int.lt" [.name "n", .number 2]) (.number 1)

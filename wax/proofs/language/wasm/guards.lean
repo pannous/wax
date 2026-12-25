@@ -59,4 +59,26 @@ theorem factors_word (a b : u64) : (WasmIntOps.ige_s (N := 64) (signed64 a ||| s
   rw [show (WasmIntOps.ige_s (N := 64) (signed64 a ||| signed64 b) 0x7fffffff : u32) = boolToU32 (decide (int64_signed (signed64 a ||| signed64 b) ≥ int64_signed 0x7fffffff)) from rfl,
     false_word, signed_int, signed_int, ← signed_word, ← signed_word, ← UInt64.toBitVec_or]
   rfl
+
+/-- The word of a whole number that fits one. -/
+theorem word_of_int (fits : -2 ^ 63 ≤ n ∧ n < 2 ^ 63) : (int64_of_int n).toBitVec.toInt = n := by
+  simp only [int64_of_int, BitVec.toInt_eq_toNat_cond, UInt64.toNat_toBitVec]
+  split <;> simp only [UInt64.toNat_ofNat'] <;> split <;> omega
+/-- The machine's quotient and remainder: none for a divisor of 0, and none for the lowest word's quotient by -1. -/
+theorem quotient_word {u v : u64} (some_divisor : v.toBitVec.toInt ≠ 0) (range : -2 ^ 63 < u.toBitVec.toInt) :
+    ∃ w, binopTyped (.inn .I64) (.int (.DIV .S)) (.I64 u) (.I64 v) = [.I64 w] ∧ w.toBitVec.toInt = u.toBitVec.toInt.tdiv v.toBitVec.toInt := by
+  have high := @BitVec.toInt_lt 64 u.toBitVec
+  have size := Int.natAbs_tdiv_le_natAbs u.toBitVec.toInt v.toBitVec.toInt
+  refine ⟨int64_of_int (u.toBitVec.toInt.tdiv v.toBitVec.toInt), ?_, word_of_int (by omega)⟩
+  have not_top : u.toBitVec.toInt.tdiv v.toBitVec.toInt ≠ 9223372036854775808 := by omega
+  simp [binopTyped, ibinop_i64, WasmIntOps.idiv_s, signed_int, some_divisor, not_top]
+theorem remainder_word {u v : u64} (some_divisor : v.toBitVec.toInt ≠ 0) :
+    ∃ w, binopTyped (.inn .I64) (.int (.REM .S)) (.I64 u) (.I64 v) = [.I64 w] ∧ w.toBitVec.toInt = u.toBitVec.toInt.tmod v.toBitVec.toInt := by
+  have high := @BitVec.toInt_lt 64 v.toBitVec
+  have low := @BitVec.le_toInt 64 v.toBitVec
+  have size : (u.toBitVec.toInt.tmod v.toBitVec.toInt).natAbs < v.toBitVec.toInt.natAbs := by rw [Int.natAbs_tmod]; exact Nat.mod_lt _ (by omega)
+  refine ⟨int64_of_int (u.toBitVec.toInt.tmod v.toBitVec.toInt), ?_, word_of_int (by omega)⟩
+  simp [binopTyped, ibinop_i64, WasmIntOps.irem_s, signed_int, some_divisor]
+theorem by_zero {operation : ibinop} {u v : u64} (is : v.toBitVec.toInt = 0) (divides : operation = .DIV .S ∨ operation = .REM .S) : binopTyped (.inn .I64) (.int operation) (.I64 u) (.I64 v) = [] := by
+  rcases divides with rfl | rfl <;> simp [binopTyped, ibinop_i64, WasmIntOps.idiv_s, WasmIntOps.irem_s, signed_int, is]
 end Language.Wasm

@@ -240,6 +240,8 @@ theorem jump_ends {z : state} {stack : List val} (h : Within d z (pushed (number
   split
   · simpa [*] using h
   · next no => rw [ite_eq_right no] at h; exact ends_branch h
+theorem ends_thrown (h : Within d z stack (.REF_EXN_ADDR exception :: .THROW_REF :: rest) after outcome) : after = z ∧ outcome = .thrown exception :=
+  thrown_only (values_within (given := [.REF_EXN_ADDR exception]) (rest := .THROW_REF :: rest) (values_cons (by simp [instr_is_val]) values_nil) h).ends
 theorem ends_trap (h : Within d z stack (.TRAP :: rest) after outcome) : after = z ∧ outcome = .trap := trap_only h.ends
 
 /-- A call of a function by its place is a call of the function there. -/
@@ -265,7 +267,7 @@ theorem reference_ends {store : store} {own : frame} {under : List instr} {argum
     (h : Within d (store, own) (under ++ vals_to_instrs arguments ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) after outcome) :
     ∃ lower between inside, lower < d ∧
       Within lower (store, { LOCALS := (arguments.map some ++ declared.map fun l => default_val l.t).toArray, MODULE := callee.MODULE }) [] code between inside ∧
-      (inside = .trap → outcome = .trap) ∧
+      (inside = .trap ∨ (∃ exception, inside = .thrown exception) → after = (between.1, own) ∧ outcome = inside) ∧
       (∀ vs, vs.length = gives.length → (inside = .values (pushed vs) ∨ ∃ below, inside = .returned (below ++ pushed vs)) → Within lower (between.1, own) (under ++ pushed vs) rest after outcome) ∧
       (∀ type below vs address' callee' takes' gives', inside = .tail type (below ++ pushed vs ++ [.REF_FUNC_ADDR address']) → between.1.FUNCS[address']? = some callee' →
         expanddt callee'.TYPE = some (.FUNC takes' gives') → vs.length = takes'.length →
@@ -285,9 +287,11 @@ theorem reference_ends {store : store} {own : frame} {under : List instr} {argum
   obtain ⟨least, _, _, _, below_body, ends, out, mid⟩ := label_ends body'
   replace ends := ends.higher (Nat.le_of_lt below_body)
   refine ⟨lower, _, _, less, ends, fun same => ?_, fun vs size same => ?_, fun type below vs address' callee' takes' gives' same found' type' size => ?_⟩
-  · subst same; cases out
-    obtain ⟨rfl, rfl⟩ := ends_trap mid
-    cases leaves; exact (ends_trap h).2
+  · rcases same with rfl | ⟨_, rfl⟩ <;> cases out
+    · obtain ⟨rfl, rfl⟩ := ends_trap mid
+      cases leaves; exact ends_trap h
+    · obtain ⟨rfl, rfl⟩ := ends_thrown mid
+      cases leaves; exact ends_thrown h
   · rcases same with rfl | ⟨below, rfl⟩
     · cases out
       obtain ⟨rfl, rfl⟩ := ends_done (values_within pushed_values mid)

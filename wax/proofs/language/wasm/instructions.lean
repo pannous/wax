@@ -59,6 +59,7 @@ theorem Follows.ends (follows : Follows instruction rule) (plain : structured in
 /-- The rule of each instruction. Where it is `True`, nothing is said of the instruction yet. -/
 def does : instr → Rule
   | .LOCAL_GET x => fun z held after given => ∃ value, local_z z x = some (some value) ∧ held = [] ∧ after = z ∧ given = [val_to_instr value]
+  | .GLOBAL_GET x => fun z held after given => ∃ kept, global_z z x = some kept ∧ held = [] ∧ after = z ∧ given = [val_to_instr kept.VALUE]
   | .LOCAL_SET x => fun z held after given => ∃ value, with_local z x value = some after ∧ held = [val_to_instr value] ∧ given = []
   | .LOCAL_TEE x => fun z held after given => ∃ value, held = [val_to_instr value] ∧ after = z ∧ given = [val_to_instr value, val_to_instr value, .LOCAL_SET x]
   | .DROP => fun z held after given => ∃ value, held = [val_to_instr value] ∧ after = z ∧ given = []
@@ -82,6 +83,8 @@ def does : instr → Rule
       ∃ values address callee takes gives place locals body, (funcinst_z z)[address]? = some callee ∧ expanddt callee.TYPE = some (.FUNC takes gives) ∧
         callee.CODE = .wasm (.mk place locals body) ∧ values.length = takes.length ∧ held = vals_to_instrs values ++ [.REF_FUNC_ADDR address] ∧
         given = [.FRAME_ gives.length { LOCALS := (values.map some ++ locals.map fun l => default_val l.t).toArray, MODULE := callee.MODULE } [.LABEL_ gives.length [] body]])
+  | .THROW x => fun z held after given => ∃ values tag type takes place, tag_z z x = some tag ∧ as_deftype tag.TYPE = some type ∧ expanddt type = some (.FUNC takes []) ∧
+      values.length = takes.length ∧ held = vals_to_instrs values ∧ after = add_exninst z #[⟨place, values.toArray⟩] ∧ given = [.REF_EXN_ADDR (exninst_z z).size, .THROW_REF]
   | _ => fun _ _ _ _ => True
 
 /-- A rule of the specification for some values and an instruction, found among the steps. -/
@@ -149,6 +152,8 @@ theorem follows : Follows instruction (does instruction) := by
     case call_ref_null => exact ⟨rfl, .inl ⟨rfl, rfl⟩⟩
     case call_ref_func => exact ⟨rfl, .inr ⟨_, _, _, _, _, _, _, _, by assumption, by assumption, by assumption, by omega, rfl, by simp_all⟩⟩
     case local_get => exact ⟨_, by assumption, rfl, rfl, rfl⟩
+    case global_get => exact ⟨_, by assumption, rfl, rfl, rfl⟩
   | local_set => intro taken known same; root same; exact ⟨_, by assumption, rfl, rfl⟩
+  | throw => intro taken known same; root same; exact ⟨_, _, _, _, _, by assumption, by assumption, by assumption, by omega, rfl, rfl, by simp_all⟩
   | _ => intro taken known same; root same
 end Language.Wasm

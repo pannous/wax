@@ -7,11 +7,13 @@ open _root_.Wasm Language.Words
 open Language.Forms (Form Value State Program Give)
 
 /-- `never`: the type of a form that ends without a value. -/
-inductive Ty where | int | truth | nothing | never
+inductive Ty where | int | truth | text | nothing | never
 deriving DecidableEq, Repr
 
 def Ty.wasm : Ty → Option valtype
   | .int => some (.numtype (.inn .I64)) | .truth => some (.numtype (.inn .I32)) | .nothing | .never => none
+  /- a reference to the module's own type of texts, which no function read here gives -/
+  | .text => some .BOT
 
 /-- A name's place among the locals and its type; the first entry of a name counts. -/
 abbrev Slots := List (String × localidx × Ty)
@@ -23,15 +25,22 @@ structure Signature where
   gives : Ty
 deriving DecidableEq
 
-structure Module where
-  functions : String → Option Signature
+/-- Where a module has what its functions share. -/
+structure Places where
   slow : Row → funcidx
-  /-- A function that is one operation on its two parameters; the emitter writes the operation for its call. -/
-  operator : String → Option String
-  /-- A function of no parameters that is one number; the emitter writes the number for its call. -/
-  constant : String → Option Int
+  /-- The globals that hold the program's texts. -/
+  texts : List (String × globalidx)
+  /-- The function that raises a text. -/
+  raise : Option funcidx
 
-def rowOf (name : String) : Option Row := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product].find? (·.name == name)
+structure Module extends Places where
+  functions : String → Option Signature
+  /-- A function that is one operation on its parameters, and their number; the emitter writes the operation for its call. -/
+  operator : String → Option (String × Nat)
+  /-- A function of no parameters that is one literal; the emitter writes the literal for its call. -/
+  constant : String → Option Form
+
+def rowOf (name : String) : Option Row := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder].find? (·.name == name)
 def Row.ty (row : Row) : Ty := if row.compares then .truth else .int
 
 /-- No other name has this place. -/
@@ -67,7 +76,10 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | cons : Compiled m size gives false labels slots [form] [type] one between → Compiled m size gives false labels between (next :: forms) types rest after →
       Compiled m size gives last labels slots (form :: next :: forms) (type :: types) (one ++ rest) after
   | number : word.toBitVec.toInt = n → Small n → Compiled m size gives last labels slots [.number n] [.int] [.CONST (.I64 word)] slots
-  | constant : m.constant key = some n → word.toBitVec.toInt = n → Small n → Compiled m size gives last labels slots [.call key []] [.int] [.CONST (.I64 word)] slots
+  | constant : m.constant key = some form → Compiled m size gives false labels slots [form] [type] code slots → Compiled m size gives last labels slots [.call key []] [type] code slots
+  | text : m.texts.lookup t = some x → Compiled m size gives last labels slots [.text t] [.text] [.GLOBAL_GET x] slots
+  | raise : Compiled m size gives false labels slots forms [.text] code after → m.raise = some place →
+      Compiled m size gives last labels slots [.prim "raise_text" forms] [.never] (code ++ [.CALL place]) after
   | truth : Compiled m size gives last labels slots [.truth yes] [.truth] [.CONST (.I32 (boolToU32 yes))] slots
   | nothing : Compiled m size gives last labels slots [.nothing] [.nothing] [] slots
   | name : slots.lookup key = some (place, type) → Compiled m size gives last labels slots [.name key] [type] [.LOCAL_GET place] slots
@@ -99,8 +111,8 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       Compiled m size gives last labels slots [.prim operation forms] [row.ty] (code ++ row_code row l r o (m.slow row)) after
   | equal : Compiled m size gives false labels slots forms [.int, .int] code after →
       Compiled m size gives last labels slots [.prim "i64.eq" forms] [.truth] (code ++ [.RELOP (.inn .I64) (.int .EQ)]) after
-  | word : m.operator key = some operation → Compiled m size gives false labels slots [.prim operation [one, two]] [type] code after →
-      Compiled m size gives last labels slots [.call key [one, two]] [type] code after
+  | word : m.operator key = some (operation, forms.length) → Compiled m size gives false labels slots [.prim operation forms] [type] code after →
+      Compiled m size gives last labels slots [.call key forms] [type] code after
   | call : Compiled m size gives false labels slots forms signature.takes code after → m.functions key = some signature →
       Compiled m size gives last labels slots [.call key forms] [signature.gives] (code ++ [.CALL signature.place]) after
   | hand : Compiled m size gives false labels slots forms signature.takes code after → m.functions key = some signature → signature.gives = gives →
@@ -108,11 +120,26 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
 
 variable {functions : Array funcinst} {heap : Heap functions}
 
+/-- How a run ends that the program itself ends: a stop is a trap, a raise an exception with its text. -/
+inductive Falls (heap : Heap functions) (s : store) : Language.Forms.Outcome → Outcome → Prop where
+  | stopped : Falls heap s (.stopped why) .trap
+  | raised : heap.raised s exception t → Falls heap s (.raised (.text t)) (.thrown exception)
+theorem Falls.comes (h : Falls heap s ending outcome) : Language.Forms.Comes ending := by cases h <;> constructor
+theorem Falls.no_value (h : Falls heap s ending outcome) : ∀ value, ending ≠ .value value := by cases h <;> simp
+theorem Falls.kind (h : Falls heap s ending outcome) : outcome = .trap ∨ ∃ exception, outcome = .thrown exception := by cases h <;> simp
+/-- It passes every block. -/
+theorem Falls.out (h : Falls heap s ending inside) (leaves : LeavesLabel arity continuation inside code) (run : Within d z stack (code ++ rest) final outcome) :
+    final = z ∧ Falls heap s ending outcome := by
+  cases h with
+  | stopped => cases leaves; obtain ⟨rfl, rfl⟩ := ends_trap run; exact ⟨rfl, .stopped⟩
+  | raised is => cases leaves; obtain ⟨rfl, rfl⟩ := ends_thrown run; exact ⟨rfl, .raised is⟩
+
 /-- A value of this type in a store, as the stack holds it. -/
 inductive Stands (heap : Heap functions) (s : store) : Ty → Value → List val → Prop where
   | int : heap.holds s word n → Stands heap s .int (.int n) [int64 word]
   | truth : Stands heap s .truth (.truth yes) [number (.I32 (boolToU32 yes))]
   | nothing : Stands heap s .nothing .nothing []
+  | text : heap.text s v t → Stands heap s .text (.text t) [v]
 
 /-- Several values, the last on top. -/
 inductive StandAll (heap : Heap functions) (s : store) : List Ty → List Value → List val → Prop where
@@ -121,7 +148,8 @@ inductive StandAll (heap : Heap functions) (s : store) : List Ty → List Value 
 
 theorem Stands.later (h : Stands heap s type value vs) (later : heap.Later s s') : Stands heap s' type value vs := by
   cases h with
-  | int holds => exact .int (later.2 _ _ holds)
+  | int holds => exact .int (later.2.1 _ _ holds)
+  | text is => exact .text (later.2.2 _ _ is)
   | truth => exact .truth
   | nothing => exact .nothing
 theorem StandAll.one (h : StandAll heap s [type] [value] vs) : Stands heap s type value vs := by
@@ -222,6 +250,7 @@ theorem Compiled.grows (h : Compiled m size gives last labels slots forms types 
   | choose _ _ _ _ _ _ ih _ _ => exact ih
   | row _ _ _ _ _ _ _ ih => exact ih
   | equal _ ih => exact ih
+  | raise _ _ ih => exact ih
   | word _ _ ih => exact ih
   | call _ _ ih => exact ih
   | _ => exact id
@@ -273,33 +302,11 @@ theorem drops (stands : Stands heap s type value vs) (h : Within d (s', ⟨local
   | nothing => exact h
   | _ => exact straight_ends (code := [.DROP]) rfl h
 
-/-- A call of a function that is one operation gives what the operation does. -/
-theorem word_gives {name : String} {state : State} (known : program.function key = some ⟨name, [a, b], .prim operation [.name a, .name b]⟩) (apart : a ≠ b)
-    (h : Give program state [.prim operation [one, two]] after [value]) : Give program state [.call key [one, two]] after [value] := by
-  obtain ⟨_, d, h⟩ := one_gives h
-  cases d with
-  | zero => simp [Language.Forms.run] at h
-  | succ d =>
-    unfold Language.Forms.run at h
-    simp only at h
-    split at h
-    · next values run =>
-      have size := given_length run
-      obtain ⟨x, y, rfl⟩ : ∃ x y, values = [x, y] := by
-        match values, size with
-        | [x, y], _ => exact ⟨x, y, rfl⟩
-      simp only [Prod.mk.injEq] at h
-      obtain ⟨rfl, means⟩ := h
-      have other : (b == a) = false := by simpa using Ne.symm apart
-      refine .cons ?_ .nil
-      exact Language.Forms.Ends.call (values := [x, y]) ⟨d, run⟩ known rfl (.prim (.cons (.name (by simp [State.read])) (.cons (.name (by simp [State.read, List.lookup, other])) .nil)) means (by simp)) (by simp [Language.Forms.called])
-    · next run => cases h; exact absurd run Language.Forms.runAll_no_value
-
-/-- Where its operands or the operation end without a value, so does the call. -/
-theorem word_stops {name : String} {state : State} {ending : Language.Forms.Outcome} (known : program.function key = some ⟨name, [a, b], .prim operation [.name a, .name b]⟩) (apart : a ≠ b)
-    (h : Language.Forms.Stops program state [.prim operation [one, two]] after ending) : Language.Forms.Stops program state [.call key [one, two]] after ending := by
-  have none := fun value (same : ending = .value value) => Language.Forms.Stops.no_value (value := value) (same ▸ h)
-  obtain ⟨ended, d, run⟩ := h.ends
+/-- A call of a function that is one operation on its parameters ends as the operation does. -/
+theorem word_ends {name : String} {parameters : List String} {operation : String} {state after : State} {ending : Language.Forms.Outcome}
+    (known : program.function key = some ⟨name, parameters, .prim operation (parameters.map .name)⟩) (apart : parameters.Nodup) (count : parameters.length = forms.length)
+    (h : Language.Forms.Ends program state (.prim operation forms) after ending) : Language.Forms.Ends program state (.call key forms) after ending := by
+  obtain ⟨ended, d, run⟩ := h
   cases d with
   | zero => simp only [Language.Forms.run, Prod.mk.injEq] at run; exact absurd run.2.symm ended
   | succ d =>
@@ -308,18 +315,14 @@ theorem word_stops {name : String} {state : State} {ending : Language.Forms.Outc
     split at run
     · next values inner =>
       have size := given_length inner
-      obtain ⟨x, y, rfl⟩ : ∃ x y, values = [x, y] := by
-        match values, size with
-        | [x, y], _ => exact ⟨x, y, rfl⟩
       simp only [Prod.mk.injEq] at run
       obtain ⟨rfl, means⟩ := run
-      have other : (b == a) = false := by simpa using Ne.symm apart
       have kept : Language.Forms.called ending = ending := by
         cases ending <;> first | rfl | (exfalso; revert means; unfold Language.Forms.operation; split <;> (try split) <;> simp)
-      have := Language.Forms.Ends.call (values := [x, y]) ⟨d, inner⟩ known rfl (.prim (.cons (.name (by simp [State.read])) (.cons (.name (by simp [State.read, List.lookup, other])) .nil)) means ended) (by rw [kept]; exact ended)
-      rw [kept] at this
-      exact this.stops none
-    · next inner => cases run; exact Language.Forms.Stops.call ⟨ended, d, inner⟩
+      have := Language.Forms.Ends.call (values := values) ⟨d, inner⟩ known (count.trans size.symm)
+        (.prim (Language.Forms.names_give apart (count.trans size.symm) fun _ _ found => found) means ended) (by rw [kept]; exact ended)
+      rwa [kept] at this
+    · next inner => cases run; exact (Language.Forms.Stops.call ⟨ended, d, inner⟩).ends
 
 /-- A block's first statement put before it. -/
 theorem give_block {state between after : State} (first : Give program state [form] between [skipped]) (rest : Give program between [.block (next :: forms)] after [value]) :

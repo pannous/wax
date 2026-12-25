@@ -110,6 +110,7 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (self : Bool → List Label
         | none => none
       | _ => none
     | [.number n], .CONST (.I64 word) :: rest => if word.toBitVec.toInt = n ∧ Small n then some ([.int], slots, rest) else none
+    | [.text t], .GLOBAL_GET x :: rest => if m.texts.lookup t = some x then some ([.text], slots, rest) else none
     | [.truth yes], .CONST (.I32 word) :: rest => if word = boolToU32 yes then some ([.truth], slots, rest) else none
     | [.nothing], code => some ([.nothing], slots, code)
     | [.name key], .LOCAL_GET x :: rest => match slots.lookup key with
@@ -159,6 +160,9 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (self : Bool → List Label
     | [.prim "i64.eq" forms], code => match self false labels slots forms code with
       | some ([.int, .int], after, .RELOP (.inn .I64) (.int .EQ) :: rest) => some ([.truth], after, rest)
       | _ => none
+    | [.prim "raise_text" forms], code => match self false labels slots forms code with
+      | some ([.text], after, .CALL place :: rest) => if m.raise = some place then some ([.never], after, rest) else none
+      | _ => none
     | [.prim operation forms], code => match self false labels slots forms code, rowOf operation with
       | some ([.int, .int], after, .LOCAL_SET r :: .LOCAL_SET l :: a :: b :: c :: .LOCAL_SET o :: rest), some row =>
         if after.unused l ∧ after.unused r ∧ after.unused o ∧ (l.toNat < size ∧ r.toNat < size ∧ o.toNat < size) ∧ (l ≠ r ∧ l ≠ o ∧ r ≠ o) then
@@ -167,12 +171,14 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (self : Bool → List Label
           | none => none
         else none
       | _, _ => none
-    | [.call key []], .CONST (.I64 word) :: rest => if m.constant key = some word.toBitVec.toInt ∧ Small word.toBitVec.toInt then some ([.int], slots, rest) else none
-    | [.call key forms], code => match m.operator key, forms with
-      | some operation, [one, two] => match self false labels slots [.prim operation [one, two]] code with
-        | some ([type], after, rest) => some ([type], after, rest)
+    | [.call key forms], code => match m.constant key, forms, m.operator key with
+      | some form, [], _ => match self false labels slots [form] code with
+        | some ([type], after, rest) => if after = slots then some ([type], slots, rest) else none
         | _ => none
-      | _, forms => match self false labels slots forms code, m.functions key with
+      | _, forms, some (operation, count) => match self false labels slots [.prim operation forms] code with
+        | some ([type], after, rest) => if count = forms.length then some ([type], after, rest) else none
+        | _ => none
+      | _, forms, _ => match self false labels slots forms code, m.functions key with
         | some (types, after, .CALL place :: rest), some signature =>
           if types = signature.takes ∧ place = signature.place then some ([signature.gives], after, rest) else none
         | some (types, after, .RETURN_CALL place :: rest), some signature =>
@@ -203,6 +209,8 @@ theorem reads_one_compiled (ih : Reads m size gives self) : Reads m size gives (
       exact ⟨_, (List.append_assoc ..).symm, .cons first_is next_is⟩
     · split at h <;> cases h
       next is => exact ⟨[_], rfl, .number is.1 is.2⟩
+    · split at h <;> cases h
+      next is => exact ⟨[_], rfl, .text is⟩
     · split at h <;> cases h
       next is => subst is; exact ⟨[_], rfl, .truth⟩
     · cases h; exact ⟨[], rfl, .nothing⟩
@@ -278,6 +286,12 @@ theorem reads_one_compiled (ih : Reads m size gives self) : Reads m size gives (
       obtain ⟨first, rfl, first_is⟩ := ih inner
       exact ⟨first ++ [_], by simp, .equal first_is⟩
     · split at h <;> try cases h
+      next inner =>
+      split at h <;> cases h
+      next is =>
+      obtain ⟨first, rfl, first_is⟩ := ih inner
+      exact ⟨first ++ [_], by simp, .raise first_is is⟩
+    · split at h <;> try cases h
       next inner known =>
       split at h <;> try cases h
       next is =>
@@ -286,12 +300,21 @@ theorem reads_one_compiled (ih : Reads m size gives self) : Reads m size gives (
       obtain ⟨first, rfl, first_is⟩ := ih inner
       rw [after_row_is left]
       exact ⟨first ++ row_code _ _ _ _ _, by simp, .row first_is known is.1 is.2.1 is.2.2.1 is.2.2.2.1 is.2.2.2.2⟩
-    · split at h <;> cases h
-      next is => exact ⟨[_], rfl, .constant is.1 rfl is.2⟩
     · split at h
-      · next known _ =>
-        split at h <;> cases h
+      · next known =>
+        split at h <;> try cases h
         next inner =>
+        split at h <;> cases h
+        next same =>
+        subst same
+        obtain ⟨first, rfl, first_is⟩ := ih inner
+        exact ⟨first, rfl, .constant known first_is⟩
+      · next known _ =>
+        split at h <;> try cases h
+        next inner =>
+        split at h <;> cases h
+        next same =>
+        subst same
         obtain ⟨first, rfl, first_is⟩ := ih inner
         exact ⟨first, rfl, .word known first_is⟩
       split at h <;> try cases h
@@ -326,33 +349,51 @@ theorem reads_compiled : ∀ fuel, Reads m size gives (reads m size gives fuel) 
 
 /-! ### A module's functions at once -/
 
-/-- A function that is one operation on its two parameters. -/
-def operatorOf (program : Program) (key : String) : Option String := match program.function key with
-  | some ⟨_, [a, b], .prim operation [.name first, .name second]⟩ => if a ≠ b ∧ first = a ∧ second = b then some operation else none
+/-- A function that is one operation on its parameters in turn, and their number. -/
+def operatorOf (program : Program) (key : String) : Option (String × Nat) := match program.function key with
+  | some ⟨_, parameters, .prim operation forms⟩ =>
+    if parameters.Nodup ∧ forms.length = parameters.length ∧ (parameters.zip forms).all (fun (name, form) => named form == some name) then some (operation, parameters.length) else none
   | _ => none
-theorem operatorOf_is (h : operatorOf program key = some operation) :
-    ∃ name a b, a ≠ b ∧ program.function key = some ⟨name, [a, b], .prim operation [.name a, .name b]⟩ := by
+where named : Form → Option String | .name key => some key | _ => none
+theorem all_named : ∀ {parameters : List String} {forms : List Form}, forms.length = parameters.length →
+    (parameters.zip forms).all (fun (name, form) => operatorOf.named form == some name) = true → forms = parameters.map .name
+  | [], [], _, _ => rfl
+  | name :: parameters, form :: forms, count, all => by
+    simp only [List.zip_cons_cons, List.all_cons, Bool.and_eq_true, beq_iff_eq] at all
+    obtain ⟨one, all⟩ := all
+    unfold operatorOf.named at one
+    split at one <;> cases one
+    rw [all_named (by simpa using count) all]; rfl
+theorem operatorOf_is (h : operatorOf program key = some operation) : ∃ name parameters, parameters.Nodup ∧ parameters.length = operation.2 ∧
+    program.function key = some ⟨name, parameters, .prim operation.1 (parameters.map .name)⟩ := by
   unfold operatorOf at h
   split at h <;> try cases h
   next found =>
   split at h <;> cases h
-  next is => obtain ⟨apart, rfl, rfl⟩ := is; exact ⟨_, _, _, apart, found⟩
+  next is => exact ⟨_, _, is.1, rfl, by rw [found, all_named is.2.1 is.2.2]⟩
 
-/-- A function of no parameters that is one number. -/
-def constantOf (program : Program) (key : String) : Option Int := match program.function key with
-  | some ⟨_, [], .number n⟩ => some n
+/-- A function of no parameters that is one literal. -/
+def constantOf (program : Program) (key : String) : Option Form := match program.function key with
+  | some ⟨_, [], form⟩ => match form with
+    | .number _ | .truth _ | .text _ => some form
+    | _ => none
   | _ => none
-theorem constantOf_is (h : constantOf program key = some n) : ∃ name, program.function key = some ⟨name, [], .number n⟩ := by
+theorem constantOf_is (h : constantOf program key = some form) :
+    (∃ value, ∀ state, Language.Forms.Ends program state form state (.value value)) ∧ ∃ name, program.function key = some ⟨name, [], form⟩ := by
   unfold constantOf at h
+  split at h <;> try cases h
+  next found =>
   split at h <;> cases h
-  next found => exact ⟨_, found⟩
+  · exact ⟨⟨_, fun _ => .number⟩, _, found⟩
+  · exact ⟨⟨_, fun _ => .truth⟩, _, found⟩
+  · exact ⟨⟨_, fun _ => .text⟩, _, found⟩
 
 /-- A function of a module: its name among the forms, its place and type, and its code. -/
 abbrev Entry := String × Signature × func
 
-def moduleOf (program : Program) (slow : Row → funcidx) (entries : List Entry) : Module where
+def moduleOf (program : Program) (places : Places) (entries : List Entry) : Module where
+  toPlaces := places
   functions key := (entries.lookup key).map (·.1)
-  slow := slow
   operator := operatorOf program
   constant := constantOf program
 
@@ -366,8 +407,8 @@ def Entry.right (program : Program) (m : Module) : Entry → Bool
       | _ => false
 
 /-- Each function's code is what its forms compile to. The kernel computes it on a real module. -/
-def compiles (program : Program) (slow : Row → funcidx) (entries : List Entry) : Bool :=
-  entries.all (Entry.right program (moduleOf program slow entries))
+def compiles (program : Program) (places : Places) (entries : List Entry) : Bool :=
+  entries.all (Entry.right program (moduleOf program places entries))
 
 /-- The functions stand in a store as the module declares them. -/
 def Installed (functions : Array funcinst) (m : moduleinst) (entries : List Entry) : Prop :=
@@ -384,9 +425,9 @@ theorem found_in {entries : List (String × α)} (h : entries.lookup key = some 
     · next same => simp_all
     · exact List.mem_cons_of_mem _ (ih h)
 
-theorem compiles_carries {heap : Heap functions} (check : compiles program slow entries = true) (installed : Installed functions m entries)
-    (slow_right : ∀ row, heap.Slow m row (slow row)) : Carries program functions m heap (moduleOf program slow entries) where
-  slow := slow_right
+theorem compiles_carries {heap : Heap functions} (check : compiles program places entries = true) (installed : Installed functions m entries)
+    (serves : heap.Serves m places) : Carries program functions m heap (moduleOf program places entries) where
+  serves := serves
   operator _ _ known := operatorOf_is known
   constant _ _ known := constantOf_is known
   function key signature known := by

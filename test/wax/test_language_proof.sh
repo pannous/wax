@@ -68,7 +68,7 @@ module_read() {
 compiled_functions() { /usr/bin/grep "^  .*(" "$folder/$1.checked" | /usr/bin/grep -v "^  not "; }
 
 for module in runs within instructions straight forms words guards calls rows compiled; do lean_module "$module"; done >"$folder/modules.said"
-check "a finished call of code that stands for forms gives the value the forms mean" "$(lean_module sound)" \
+check "a finished call of code that stands for forms ends as the forms mean: a value, a raise or a trap" "$(lean_module sound)" \
 "compiled_right rests on Classical.choice, Quot.sound, propext"
 check "code that the checker accepts stands for its forms" "$(lean_module checks)" \
 "compiles_carries rests on Classical.choice, Quot.sound, propext"
@@ -81,6 +81,8 @@ factorial_in_wasm rests on Classical.choice, Quot.sound, propext"
 check "the emitted wasm of these functions, the library's own among them, is what their forms compile to" "$(compiled_functions factorial)" \
 "  -(int) → int
   abs(int) → int
+  ÷(int, int) → int
+  %(int, int) → int
   euclidean(int, int, int, int, int) → int
   !=(bool, bool) → bool
   not(bool) → bool
@@ -88,11 +90,13 @@ check "the emitted wasm of these functions, the library's own among them, is wha
   position_of_index(int) → int
   min(int, int) → int
   max(int, int) → int
-  factorial(int) → int"
+  factorial(int) → int
+  greatest(int, int) → int"
 forms_exported loops >"$folder/loops.forms.lean" || exit 1
-check "loops, break, continue and early returns are compiled to what their forms mean" "$(module_read loops; compiled_functions loops | tail -3)" \
+check "loops, break, continue, early returns, raises and % are compiled to what their forms mean" "$(module_read loops; compiled_functions loops | tail -4)" \
 "loops_compile rests on propext
   summed(int) → int
   first_square_above(int) → int
-  power(int, int) → int"
+  power(int, int) → int
+  greatest_divisor(int, int) → int"
 exit "$failures"

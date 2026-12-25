@@ -1,4 +1,4 @@
-// loops and early returns over ints, whose emitted code is checked against their forms (test/wax/test_language_proof.sh)
+// loops, early returns and remainders over ints, whose emitted code is checked against their forms (test/wax/test_language_proof.sh)
 summed(n: int): int := {
 	total = 0
 	i = 0
@@ -22,6 +22,8 @@ power(base: int, exponent: int): int := {
 	if exponent == 0 { return 1 }
 	base * power(base, exponent - 1)
 }
+greatest_divisor(a: int, b: int): int := { if b == 0 then a else greatest_divisor(b, a % b) }
 law summed_skips_three: summed(10) == 52
 law first_square: first_square_above(50) == 8
 law ten_bits: power(2, 10) == 1024
+law six_divides: greatest_divisor(12, 18) == 6

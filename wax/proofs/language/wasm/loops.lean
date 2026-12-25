@@ -1,8 +1,10 @@
-/- Loops, `break`, `continue` and early returns in a real module, read after the program's exported forms. -/
+/- Loops, `break`, `continue`, early returns, `%` and raises in a real module, read after the program's exported forms. -/
 namespace Language.Wasm
 open Language.Forms
 compiled_functions module "loops.mod.wasm"
 
-theorem loops_compile : compiles exported module.slow module.entries = true := by decide +kernel
+theorem loops_compile : compiles exported module.places module.entries = true := by decide +kernel
 rests_on loops_compile
+/-- The module's raise throws its text twice, so `raises_text` is about it. -/
+theorem loops_raise : ∃ place, module.raising = some ⟨place, [], [.LOCAL_GET 0, .LOCAL_GET 0, .THROW 0]⟩ := ⟨_, rfl⟩
 end Language.Wasm

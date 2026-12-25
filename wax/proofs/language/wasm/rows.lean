@@ -58,25 +58,32 @@ theorem straight_factors (one : At locals l (int64 a)) (two : At locals r (int64
 
 /-- The rows this validator knows, by their names in the kernel's table. -/
 inductive Row where
-  | below | not_above | above | not_below | sum | difference | product
+  | below | not_above | above | not_below | sum | difference | product | quotient | remainder
 deriving DecidableEq, Repr
 
 namespace Row
 def name : Row → String
   | below => "int.lt" | not_above => "int.le" | above => "int.gt" | not_below => "int.ge" | sum => "int.add" | difference => "int.sub" | product => "int.mul"
+  | quotient => "int.div" | remainder => "int.rem"
 def machine : Row → instr
   | below => .RELOP (.inn .I64) (.int (.LT .S)) | not_above => .RELOP (.inn .I64) (.int (.LE .S))
   | above => .RELOP (.inn .I64) (.int (.GT .S)) | not_below => .RELOP (.inn .I64) (.int (.GE .S))
   | sum => .BINOP (.inn .I64) (.int .ADD) | difference => .BINOP (.inn .I64) (.int .SUB) | product => .BINOP (.inn .I64) (.int .MUL)
+  | quotient => .BINOP (.inn .I64) (.int (.DIV .S)) | remainder => .BINOP (.inn .I64) (.int (.REM .S))
 def compares : Row → Bool | below | not_above | above | not_below => true | _ => false
 def test (row : Row) (l r o : localidx) : List instr :=
-  if row.compares then operands_test l r
+  if row.compares ∨ row = remainder then operands_test l r
   else if row = product then factors_test l r
   else operands_test l r ++ (result_test o ++ [.BINOP (.inn .I32) (.int .OR)])
+/-- A row that divides; the machine traps where its divisor is 0. -/
+def divides : Row → Bool | quotient | remainder => true | _ => false
+/-- Where the row has a result. -/
+def asked (row : Row) (_ b : Int) : Prop := row.divides = true → b ≠ 0
 /-- What the row computes on whole numbers, as a property of its value in a store. -/
 def right (heap : Heap functions) (row : Row) (a b : Int) : Right := match row with
   | below => truth (decide (a < b)) | not_above => truth (decide (a ≤ b)) | above => truth (decide (a > b)) | not_below => truth (decide (a ≥ b))
   | sum => heap.whole (a + b) | difference => heap.whole (a - b) | product => heap.whole (a * b)
+  | quotient => heap.whole (a.tdiv b) | remainder => heap.whole (a.tmod b)
 def result (row : Row) : valtype := .numtype (.inn (if row.compares then .I32 else .I64))
 end Row
 
@@ -92,8 +99,15 @@ theorem either_fails (a b : u32) : (WasmIntOps.ior (N := 32) a b : u32) = 0 ↔ 
 
 variable {heap : Heap functions}
 
+/-- Only the word 0 stands for 0. -/
+theorem Heap.zero (ready : heap.ready s) (one : heap.holds s word n) : word.toBitVec.toInt = 0 ↔ n = 0 := by
+  constructor
+  · intro zero; rw [(heap.small ready (by rw [zero]; unfold Small; omega)).mp one] at zero; exact zero
+  · intro zero; subst zero
+    rw [(heap.one_word ready one ((heap.small (word := 0) ready (by unfold Small; decide)).mpr rfl)).mpr rfl]; rfl
+
 /-- The machine's result and the guards' word: where that is 0 the result is right. -/
-theorem row_exact {locals : Locals} (row : Row) (ready : heap.ready s) (one : heap.holds s u a) (two : heap.holds s v b)
+theorem row_exact {locals : Locals} (row : Row) (asked : row.asked a b) (ready : heap.ready s) (one : heap.holds s u a) (two : heap.holds s v b)
     (size : l.toNat < locals.size ∧ r.toNat < locals.size ∧ o.toNat < locals.size) (apart : l ≠ r ∧ l ≠ o ∧ r ≠ o) :
     ∃ fast test, (test = 0 → row.right heap a b s fast) ∧
       straight locals (int64 v :: int64 u :: stack) ([.LOCAL_SET r, .LOCAL_SET l, .LOCAL_GET l, .LOCAL_GET r, row.machine, .LOCAL_SET o] ++ row.test l r o) =
@@ -128,24 +142,39 @@ theorem row_exact {locals : Locals} (row : Row) (ready : heap.ready s) (one : he
       refine ⟨operands_word u v, fun h => ?_, fun out _ hl hr _ => ?_⟩
       · obtain ⟨p, q⟩ := operands_pass.mp h
         rw [is, truth, computes (value_u p) (value_v q)]
-      · rw [Row.test, ite_eq_left kind, straight_operands hl hr]; rfl)
+      · rw [Row.test, ite_eq_left (.inl kind), straight_operands hl hr]; rfl)
   -- a sum or a difference needs small operands and a small result
   have summed (operation : ibinop) (n : Int) (w : u64) (computes : binopTyped (.inn .I64) (.int operation) (.I64 u) (.I64 v) = [.I64 w])
-      (machine : row.machine = .BINOP (.inn .I64) (.int operation)) (kind : row.compares = false) (other : row ≠ .product)
+      (machine : row.machine = .BINOP (.inn .I64) (.int operation)) (kind : row.compares = false) (other : row ≠ .product ∧ row ≠ .remainder)
       (is : row.right heap a b = heap.whole n) (exact_there : Small u.toBitVec.toInt → Small v.toBitVec.toInt → w.toBitVec.toInt = n) :=
     go (int64 w) (by intro rest; rw [machine, straight]; simp only [computes]) (by
       refine ⟨WasmIntOps.ior (N := 32) (operands_word u v) (result_word w), fun h => ?_, fun out _ hl hr ho => ?_⟩
       · obtain ⟨p, q⟩ := (either_fails _ _).mp h
         obtain ⟨p, p'⟩ := operands_pass.mp p
         rw [is]; exact heap.small_whole ready (result_passes.mp q) (exact_there p p')
-      · rw [Row.test, ite_eq_right (by simp [kind]), ite_eq_right other, List.append_assoc, straight_operands hl hr, List.append_assoc, straight_result ho]; rfl)
+      · rw [Row.test, ite_eq_right (by simp [kind, other]), ite_eq_right other.1, List.append_assoc, straight_operands hl hr, List.append_assoc, straight_result ho]; rfl)
   cases row with
   | below => exact compared (.LT .S) (decide (a < b)) rfl rfl rfl fun x y => by rw [← x, ← y, ← signed_int, ← signed_int]; rfl
   | not_above => exact compared (.LE .S) (decide (a ≤ b)) rfl rfl rfl fun x y => by rw [← x, ← y, ← signed_int, ← signed_int]; rfl
   | above => exact compared (.GT .S) (decide (a > b)) rfl rfl rfl fun x y => by rw [← x, ← y, ← signed_int, ← signed_int]; rfl
   | not_below => exact compared (.GE .S) (decide (a ≥ b)) rfl rfl rfl fun x y => by rw [← x, ← y, ← signed_int, ← signed_int]; rfl
-  | sum => exact summed .ADD (a + b) (u + v) rfl rfl rfl nofun rfl fun p q => by rw [UInt64.toBitVec_add, sum_exact p q, value_u p, value_v q]
-  | difference => exact summed .SUB (a - b) (u - v) rfl rfl rfl nofun rfl fun p q => by rw [UInt64.toBitVec_sub, difference_exact p q, value_u p, value_v q]
+  | sum => exact summed .ADD (a + b) (u + v) rfl rfl rfl ⟨nofun, nofun⟩ rfl fun p q => by rw [UInt64.toBitVec_add, sum_exact p q, value_u p, value_v q]
+  | difference => exact summed .SUB (a - b) (u - v) rfl rfl rfl ⟨nofun, nofun⟩ rfl fun p q => by rw [UInt64.toBitVec_sub, difference_exact p q, value_u p, value_v q]
+  | quotient =>
+    have divisor := asked rfl
+    obtain ⟨w, computes, is⟩ := quotient_word (u := u) (v := v) (mt (heap.zero ready two).mp divisor) (by have := heap.range ready one; omega)
+    exact summed (.DIV .S) (a.tdiv b) w computes rfl rfl ⟨nofun, nofun⟩ rfl fun p q => by rw [is, value_u p, value_v q]
+  | remainder =>
+    have divisor := asked rfl
+    obtain ⟨w, computes, is⟩ := remainder_word (u := u) (v := v) (mt (heap.zero ready two).mp divisor)
+    refine go (int64 w) (by intro rest; rw [Row.machine, straight]; simp only [computes]) ⟨operands_word u v, fun h => ?_, fun out _ hl hr _ => ?_⟩
+    · obtain ⟨p, q⟩ := operands_pass.mp h
+      have divisor_size := Int.natAbs_tmod a b
+      have small := Nat.mod_lt a.natAbs (y := b.natAbs) (by omega)
+      rw [value_u p, value_v q] at is
+      rw [value_u p] at p; rw [value_v q] at q
+      exact heap.small_whole ready (by unfold Small at p q ⊢; omega) is
+    · rw [Row.test, ite_eq_left (.inr rfl), straight_operands hl hr]; rfl
   | product =>
     refine go (int64 (u * v)) (fun rest => rfl) ⟨factors_guard u v, fun h => ?_, fun out _ hl hr _ => ?_⟩
     · have factors := (factors_word u v).mp h
@@ -156,15 +185,40 @@ theorem row_exact {locals : Locals} (row : Row) (ready : heap.ready s) (one : he
     · rw [Row.test, ite_eq_right (by simp [Row.compares]), ite_eq_left rfl, straight_factors hl hr]; rfl
 
 /-- The slow word of each row does the row's operation. -/
-def Heap.Slow (heap : Heap functions) (m : moduleinst) (row : Row) (slow : funcidx) : Prop := heap.Computes m slow (row.right heap)
+def Heap.Slow (heap : Heap functions) (m : moduleinst) (row : Row) (slow : funcidx) : Prop := heap.Computes m slow row.asked (row.right heap)
+
+/-- A row whose divisor is 0 traps. -/
+theorem row_traps {m : moduleinst} {locals : Locals} {stack : List val} (row : Row) (divides : row.divides = true) (ready : heap.ready s) (two : heap.holds s v 0)
+    (size : l.toNat < locals.size ∧ r.toNat < locals.size ∧ o.toNat < locals.size) (apart : l ≠ r)
+    (h : Within d (s, ⟨locals, m⟩) (pushed (int64 v :: int64 u :: stack)) (row_code row l r o slow ++ rest) after outcome) :
+    after = (s, ⟨(locals.set! r.toNat (some (int64 v))).set! l.toNat (some (int64 u)), m⟩) ∧ outcome = .trap := by
+  have zero := (heap.zero ready two).mpr rfl
+  obtain ⟨operation, machine, is⟩ : ∃ operation, row.machine = .BINOP (.inn .I64) (.int operation) ∧ (operation = .DIV .S ∨ operation = .REM .S) := by
+    cases row <;> first | cases divides; done | exact ⟨_, rfl, by simp⟩
+  have holds_l : At ((locals.set! r.toNat (some (int64 v))).set! l.toNat (some (int64 u))) l (int64 u) := at_same (by rw [size_set]; exact size.1)
+  have holds_r : At ((locals.set! r.toNat (some (int64 v))).set! l.toNat (some (int64 u))) r (int64 v) := at_other (Ne.symm apart) (at_same size.2.1)
+  have start : straight locals (int64 v :: int64 u :: stack) [.LOCAL_SET r, .LOCAL_SET l, .LOCAL_GET l, .LOCAL_GET r] =
+      some ((locals.set! r.toNat (some (int64 v))).set! l.toNat (some (int64 u)), int64 v :: int64 u :: stack) := by
+    rw [straight_set size.2.1, straight_set (by rw [size_set]; exact size.1), straight_get holds_l, straight_get holds_r]; rfl
+  rw [row_code, machine] at h
+  simp only [List.append_assoc] at h
+  have h := straight_ends start h
+  obtain ⟨under, held, between, given, shape, ⟨a', b', rfl, rfl, gives⟩, h⟩ := follows.ends rfl rfl h
+  rw [pushed_cons, pushed_cons] at shape
+  obtain ⟨below, one, two⟩ := last_two shape
+  cases one; cases two
+  rw [by_zero zero is] at gives
+  simp only [List.not_mem_nil, false_and, exists_false, true_and, false_or] at gives
+  subst gives
+  exact ends_trap h
 
 /-- A row runs to its operation on what its operands stand for; only its scratch locals change. -/
-theorem row_runs {m : moduleinst} {locals : Locals} {stack : List val} (row : Row) (slow_right : heap.Slow m row slow) (ready : heap.ready s) (one : heap.holds s u a) (two : heap.holds s v b)
+theorem row_runs {m : moduleinst} {locals : Locals} {stack : List val} (row : Row) (slow_right : heap.Slow m row slow) (asked : row.asked a b) (ready : heap.ready s) (one : heap.holds s u a) (two : heap.holds s v b)
     (size : l.toNat < locals.size ∧ r.toNat < locals.size ∧ o.toNat < locals.size) (apart : l ≠ r ∧ l ≠ o ∧ r ≠ o)
     (h : Within d (s, ⟨locals, m⟩) (pushed (int64 v :: int64 u :: stack)) (row_code row l r o slow ++ rest) after outcome) :
     ∃ s' value fast, heap.Later s s' ∧ row.right heap a b s' value ∧
       Within d (s', ⟨((locals.set! r.toNat (some (int64 v))).set! l.toNat (some (int64 u))).set! o.toNat (some fast), m⟩) (pushed (value :: stack)) rest after outcome := by
-  obtain ⟨fast, test, good, code⟩ := row_exact (stack := stack) row ready one two size apart
+  obtain ⟨fast, test, good, code⟩ := row_exact (stack := stack) row asked ready one two size apart
   rw [row_code, List.append_assoc] at h
   have h := straight_ends code h
   have sizes : l.toNat < (locals.set! r.toNat (some (int64 v))).size ∧ o.toNat < ((locals.set! r.toNat (some (int64 v))).set! l.toNat (some (int64 u))).size := by
@@ -172,6 +226,6 @@ theorem row_runs {m : moduleinst} {locals : Locals} {stack : List val} (row : Ro
   have at_l := at_other (other := fast) apart.2.1 (at_same (value := int64 u) sizes.1)
   have at_r := at_other (other := fast) apart.2.2 (at_other (other := int64 u) (Ne.symm apart.1) (at_same (value := int64 v) size.2.1))
   have at_o := at_same (value := fast) sizes.2
-  obtain ⟨s', value, later, right, h⟩ := guarded slow_right ready (by rw [straight_get at_l, straight_get at_r]; rfl) (by rw [straight_get at_o]; rfl) one two good h
+  obtain ⟨s', value, later, right, h⟩ := guarded slow_right asked ready (by rw [straight_get at_l, straight_get at_r]; rfl) (by rw [straight_get at_o]; rfl) one two good h
   exact ⟨s', value, fast, later, right, h⟩
 end Language.Wasm
