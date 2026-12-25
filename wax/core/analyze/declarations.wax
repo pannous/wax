@@ -217,7 +217,7 @@ module_of(file: text, modules: list<Module>) as Module := modules.find(module =>
 /* name: signature of a definition, ø of any other statement: `f(a, b) := …`, `n := 1`, `x = 1` as operated code reads
    them, (Call := f(a, b) …), (Call = x 1); a class or an enum declares itself, its cases as lowering writes them */
 declaration_of(statement: Node) as Node? := match statement {
-	Record(name, fields, variants) => with_facts_of(Record(name, fields, cases_lowered(variants)), statement)
+	Record(name, fields, variants) => with_facts_of(Record(name, conditions_of_it(fields), cases_lowered(variants)), statement)
 	Call(called, arguments) => if Op.Define == text(called) then (if is_axiom(statement) then signature_of(arguments#1) else type_named(signature_of(arguments#1) ?? return ø, arguments#2)) else if Op.Assign == text(called) then value_named(arguments#1) else ø
 	_ => ø
 }
@@ -243,7 +243,7 @@ type_held(parameters: Node, body: Node) as Node := if items_of(parameters) is em
 type_named_by(name: Node, body: Node) as Node := if names_used(body).contains(text(name)) then refused(name, "a type name names itself: an enum or a class declares a recursive type") else with_fact(name, TYPE_NAMED, body)
 # a Record's cases as lowering writes them, each case's fields as written, `Run(f: (int) -> int)` a function type
 cases_lowered(variants: Node) as Node := match variants {
-	List(cases, bracket, separator) => List(cases.map(case_lowered), bracket, separator)
+	List(cases, bracket, separator) => List(cases.map(case => case_lowered(conditions_of_it(case))), bracket, separator)
 	_ => variants
 }
 /* an enum's case as lowering writes it: `Leaf(value: int)` a call of its name with its fields, `Empty = "ø"` its name

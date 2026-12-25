@@ -219,7 +219,7 @@ rule case_as "shown" $name $case => refuse "an enum's case is a name, `Dime`, a 
 rule recursor_of $name [$cases...] => recursor_over $name [$cases...] [$cases...]
 rule recursor_over $name [$all...] [$cases...] => (recursor((case_as "minor" $name $cases)..., self: $name): T := Case(self, (case_as "recursed" $name [$all...] $cases)...))
 rule case_as "minor" $name $case: Symbol => Symbol("on_$case"): T
-rule case_as "minor" $name $case(($field: $type)...) => Symbol("on_$case"): (($type)..., (hypothesis_type $name ($field: $type))...) -> T
+rule case_as "minor" $name $case(($field: $type)...) => Symbol("on_$case"): (($field: $type)..., (hypothesis_type $name ($field: $type))...) -> T
 rule case_as "recursed" $name [$all...] $case: Symbol => Arm($name.$case, Symbol("on_$case"))
 rule case_as "recursed" $name [$all...] $case(($field: $type)...) => Arm($case((fresh_field $field)...), Symbol("on_$case")((fresh_field $field)..., (hypothesis_call $name [$all...] ($field: $type))...))
 # the fields whose type is the enum's name, the one place the recursor tells them

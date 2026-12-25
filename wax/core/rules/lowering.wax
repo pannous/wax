@@ -170,7 +170,7 @@ lowered_form(language: Language, n: Node) as Node := match n {
 	/* an enum's cases are declarations (analyze/declarations.wax cases_lowered), each field's type and its result as
 	   written, with its reading as code as a parameter's type has it: a family's index is a value, `Even(n + 2)` */
 	Record(name, fields, variants) => {
-		fields_given = lowered(language, fields)
+		fields_given = lowered(language, conditions_of_it(fields))
 		Record(name, fields_given, case_types_lowered(language, cases_lowered(variants)))
 	}
 	# A Variable is a statement of its own (lowered_block): `global a, b` is `(global a), b`.
@@ -534,16 +534,19 @@ case_typed_lowered(language: Language, case: Node) as Node := match case {
 	}
 	_ => case
 }
-/* a parameter's own name in its condition, `it => n > 0` of `n: int where n > 0`, is `it`; a condition writing `it` too
-   stays as written, as that `it` may be another function's */
-condition_of_it(type: Node, name: text) as Node := if subset_written(type) == ø or #nodes_in(type).filter(n => text(n) == IT_WORD) > 1 then type else rebuilt(type, part => if part is List then with_items(part, [items_of(part)#1] + items_of(part).drop(1).map(each => placed_like(substituted(each, name, symbol(IT_WORD)), each))) else part)
+/* a parameter's or a field's own name in its condition, `it => n > 0` of `n: int where n > 0`, is `it`; a condition
+   writing `it` too stays as written, as that `it` may be another function's */
+conditions_of_it(declared: Node) as Node := match declared {
+	Key(Symbol(name), Colon, written) => rebuilt(declared, type => if subset_written(type) == ø then conditions_of_it(type) else if #nodes_in(type).filter(n => text(n) == IT_WORD) > 1 then type else rebuilt(type, part => if part is List then with_items(part, [items_of(part)#1] + items_of(part).drop(1).map(each => placed_like(substituted(each, name, symbol(IT_WORD)), each))) else part))
+	_ => rebuilt(declared, conditions_of_it)
+}
 # A parameter stays as written; one with a default, `y: int = 2`, keeps the default in its DEFAULT fact.
-parameter_lowered(language: Language, parameter: Node) as Node := match parameter {
+parameter_lowered(language: Language, parameter: Node) as Node := match conditions_of_it(parameter) {
 	Call(called, arguments) => {
 		if not is_default_given(parameter) then parameter
 		else with_fact(parameter_lowered(language, arguments#1), DEFAULT, lowered(language, arguments#2))
 	}
-	Key(name, Colon, type) => refitted(Key(name, Colon, written_lowered(language, condition_of_it(type, text(name)))), parameter)
+	Key(name, Colon, type) => refitted(Key(name, Colon, written_lowered(language, type)), parameter)
 	_ => if block_named(parameter) != ø then refitted(Key(parameter, Colon, block_named(parameter)!), parameter) else parameter
 }
 
