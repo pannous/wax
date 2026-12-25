@@ -103,7 +103,8 @@ standard_bound(name: Node, modules: list<text>) as Node := with_fact(with_bindin
 /* A call of this name is a call of a field's value if nothing defines the name, or only a standard module the code
    does not use. Such a module's word ranks below the program's own names, including a record's field, but above a field
    of the types library's own records. */
-field_meant(name: text, scope: Scope) as bool := {
-	word = if definitions_meant(name, scope) is empty and not scope.standard.has(name) then word_aliased(name) else name
+field_meant(called: Node, scope: Scope) as bool := {
+	name = text(called)
+	word = if definitions_meant(name, scope) is empty and (has_fact(called, ALIASED) or not scope.standard.has(name)) then word_aliased(called) else name
 	definitions_meant(word, scope) is empty and not scope.letters.contains(name) and (not scope.standard.has(word) or every_definition(scope).any(definition => definition.depth != TYPES_DEPTH and definition.kind == DefinitionKind.Record and field_named(definition.definer, symbol(name)) != ø))
 }

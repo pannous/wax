@@ -269,6 +269,9 @@ SOURCE_FILE := "file"
 /* the spelling a program wrote for code the reader gave another shape, which `wax format` prints back: the text
    `"a ${x} b"` read as ("a " + text(x) + " b") */
 WRITTEN := "written"
+# on a plain word an alias line names another by, the word it names (core/parse/operators.wax word_read)
+ALIASED := "aliased"
+word_meant(n: Node) as text := text(fact_of(n, ALIASED) ?? n)
 # code as the program wrote it where the reader gave it another shape, as the reader has it elsewhere
 code_written(n: Node) as text := text_of(fact_of(n, WRITTEN)) ?? code(n)
 /* the decimal digits of a whole literal past the largest int, which no i64 holds: it is an int (core/analyze/types.wax)

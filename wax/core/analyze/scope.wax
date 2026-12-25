@@ -257,7 +257,7 @@ parts_named_bound(type: Node, scope: Scope) as Node := match type {
 	Symbol(name) => {
 		/* the record or the named type its scope sees, the innermost: a type's name is the type it names, as written
 		   a name with parameters is a type only applied (applied_type) */
-		meant = types_named(scope, name)
+		meant = types_named(scope, word_meant(type))
 		named = named_type(meant, name, scope)
 		if named != ø { return named! }
 		# A case word narrows the enum in scope, regardless of cases with the same name in other enums.
@@ -281,7 +281,7 @@ word_known(type: Node, scope: Scope) as Node := {
 		Key(head, Op.None, List(items, Round, separator)) => head
 		_ => return type
 	}
-	name = text(word)
+	name = word_meant(word)
 	if names_type_word(name, type, scope) or scope.standard.has(name) { return type }
 	# a plural type word is a list of its singular (wiki/array.md): `xs: ints`, `ns: notes` of a class note
 	singular = name[0 .. #name - 1]
@@ -611,7 +611,7 @@ from_enclosing_function(definer: Node, scope: Scope, depth: int) as bool := {
 
 /* a call of a word nothing defines on a value, `h.act(2)`, read `act(h, 2)`: a call of what the value's field of that
    name holds, `h.act` given 2 */
-field_called(n: Node, called: Node, arguments: list, scope: Scope, depth: int) as Node? := if called is symbol and #arguments > 0 and field_meant(text(called), scope) then bound(refitted(Call(with_fact(refitted(Get(arguments#1, Text(text(called))), called), WRITTEN_CALL, True), arguments.drop(1)), n), scope, depth) else ø
+field_called(n: Node, called: Node, arguments: list, scope: Scope, depth: int) as Node? := if called is symbol and #arguments > 0 and field_meant(called, scope) then bound(refitted(Call(with_fact(refitted(Get(arguments#1, Text(text(called))), called), WRITTEN_CALL, True), arguments.drop(1)), n), scope, depth) else ø
 /* in a method, a call's receiver, for a sibling method called bare, `range_field(at, 0)` as its fields are read
    (wiki/class.md): typing passes it first when no function takes the arguments alone and a method of the receiver's type takes it */
 with_receiver(called: Node, scope: Scope, depth: int) as Node := if called is symbol and named_in(scope, SELF_WORD).any(definition => definition.kind == DefinitionKind.Parameter) then with_fact(called, RECEIVER, bound(placed_like(symbol(SELF_WORD), called), scope, depth)) else called
@@ -645,8 +645,8 @@ meant_beside(named: list<Definition>, given: int?) as list<Definition> := named.
 resolved_named(name: Node, named: list<Definition>, given: int?, scope: Scope, depth: int) as Node := {
 	meant = if has_fact(name, DERIVED) then makers_of(rule_word_meant(text(name), given != ø, scope)) else meant_of(makers_of(meant_beside(named, given)))
 	/* a name nothing defines is read as the word its alias gives, `length` count (types/operators.wax word_aliases),
-	   else as a standard module's word */
-	if meant is empty {
+	   else as a standard module's word; an alias line's word also over one of the types module */
+	if meant.all(definition => definition.depth == TYPES_DEPTH and has_fact(name, ALIASED) and word_aliased(name) != text(name)) {
 		/* a universe, `Prop`, and a proof's words, `refl`, are the language's own: typing reads them (types.wax
 		   names_type_value, proof_typed); a type's name, `Holds`, is the type its scope declares */
 		if universe_written(name) != ø or PROOF_SPELLINGS.contains(text(name)) { return name }
@@ -654,7 +654,7 @@ resolved_named(name: Node, named: list<Definition>, given: int?, scope: Scope, d
 		/* a letter its function's parameters write is its function's, what the call binds it to: typing reads it
 		   (types.wax letter_function); any other is a name nothing defines */
 		if scope.letters.contains(text(name)) { return name }
-		alias = word_aliased(text(name))
+		alias = word_aliased(name)
 		if alias != text(name) and (PROOF_SPELLINGS.contains(alias) or not definitions_meant(alias, scope) is empty or scope.standard.has(alias)) {
 			return resolved_taking(refitted(symbol(alias), name), given, scope, depth)
 		}

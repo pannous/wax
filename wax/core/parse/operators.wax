@@ -152,11 +152,13 @@ gathered(operand: Node, item: Node) as Node := match operand {
 }
 comma_row(items: list<Node>) as Node := List(items, Bracket.None, Comma)
 
-# Read a word standing alone by its canonical spelling.
+/* Read a word standing alone by its canonical spelling. A plain word a program or a library aliases stays as written, a
+   map's key or a field too, and carries the word it names (core/analyze/scope.wax) */
 word_read(language: Language, n: Node, spelling: text) as Node := {
 	word = canonical(language, spelling, Anywhere)
 	note_discouraged(n, spelling)
-	if word == spelling { n } else { placed_like(symbol(word), n) }
+	if word == spelling { return n }
+	if aliases.any(row => row.spelling == spelling or row.canonical == word) or group_of_any(language, word) != "" or rule_word(language, symbol(word)) { placed_like(symbol(word), n) } else { with_fact(n, ALIASED, symbol(word)) }
 }
 
 note_discouraged(written: Node, spelling: text) := {

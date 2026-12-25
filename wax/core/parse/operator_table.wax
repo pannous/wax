@@ -205,6 +205,8 @@ word_aliased(word: text) as text := {
 	if named is empty then word else named#1.canonical
 }
 
+word_aliased(word: Node) as text := word_aliased(word_meant(word))
+
 # A discouraged alias is returned for its spelling; any other spelling gives ø.
 discouraged_alias(spelling: text) as Alias? := aliases_spelled(spelling).find(alias => alias.discouraged)
 

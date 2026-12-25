@@ -557,6 +557,9 @@ part_typed(n: Node, typed: Node, key: Node, s: TypingState, f: TypeFrame, expect
 	kind = found_type(path_key(typed) ?? "", f.present)
 	read_as_any = (held == ANY_TERM or holds_map(held)) and (kind == ø or type_word(kind!) == MAP_TYPE) and not own_word(key, s, parameter => type_given(parameter) == ANY_TERM or kind != ø and takes_map(parameter))
 	record = record_named(s.records, held)
+	# a field another word for the key names, `r.count` of a class with a length (wiki/alias.md)
+	twin = if record == ø or field_named(record!, key) != ø or own_word(key, s, parameter => type_given(parameter) == held) then ø else fields_of(record!).find(field => word_aliased(declared_name(field)) == word_aliased(key))
+	if twin != ø { return part_typed(n, typed, placed_like(Text(text(declared_name(twin!))), key), s, f, expected) }
 	in_parts = union_field_types(held, key, s)
 	reader = if read_as_any or in_parts.any(type => type != ø) then field_dispatching(key, s) else ø
 	if reader != ø { return converted(typed_form(named_call(reader.name, [reader], [typed], n, s), s, f, expected), if #in_parts == 1 then in_parts#1 ?? ANY_TERM else ANY_TERM, s, n, FIELD_HOLDS, f) }
@@ -572,7 +575,7 @@ part_typed(n: Node, typed: Node, key: Node, s: TypingState, f: TypeFrame, expect
 	part = pattern_part(n, typed, key, s)
 	if part != ø { return typed_form(part, s, f, expected) }
 	# a word no function has read as its alias's word, `xs.length` count(xs), beside a type named length too
-	word = if definitions_named(text(key), s).any(computes) then key else refitted(symbol(word_aliased(text(key))), key)
+	word = if definitions_named(text(key), s).any(definition => computes(definition) and (definition.module == file_of(key) ?? "" or not has_fact(key, ALIASED))) then key else refitted(symbol(word_aliased(key)), key)
 	named = definitions_named(text(word), s)
 	if named is empty or read_as_any and not named.any(definition => is_of_one(definition, s)) {
 		# an any's key named like no word is a map's entry, chosen when the program runs (wiki/map.md): `json.parse(t).name`;

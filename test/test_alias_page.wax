@@ -18,3 +18,18 @@ shade(x: int): text := "int"
 check("a subtype's overload is chosen for its values, its base's for the base's", [shade(5 as Color), shade(5)], ["color", "int"])
 
 check("a type alias as a value is the type it names: Long == int", Long == int, yes)
+# an alias names a word of the code, never the program's data: a map's key, a field and a parameter keep theirs
+alias tinge => tinted
+tinted(x: int) := x + 1
+class Paint { tinge: int }
+paints = {tinge: 1, b: 2}
+lighter(tinge: int) := tinge * 2
+check("a map's key named like an alias stays as written", [text(paints), text(paints.tinge), text(paints["tinge"])], ["{tinge: 1, b: 2}", "1", "1"])
+check("a field and a parameter named like an alias stay as written", [Paint(3).tinge, lighter(tinge: 4)], [3, 8])
+check("an alias calls the word it names, after a dot too", [tinge(1), 2.tinge], [2, 3])
+class Rope { length: int }
+check("a field is read by every word that means the same", [Rope(7).length, Rope(7).count, Rope(7).size], [7, 7, 7])
+alias Farbe => Paint
+alias Zahl => int
+wider(p: Farbe, by: Zahl) as Zahl := p.tinge + by
+check("an alias of a type names it in a parameter", wider(Paint(3), 2), 5)

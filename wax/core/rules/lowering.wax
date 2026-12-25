@@ -187,7 +187,7 @@ lowered_form(language: Language, n: Node) as Node := match n {
 	# Values separated by blanks form a list, `(1 2)`, `v = 1 2 3` or `5 m`; a phrase headed by a word calls it.
 	List(items, Bracket.None, Space) => {
 		# a method called without parentheses, `xs.insert 4`, is insert(xs, 4) (wiki/function.md "Methods")
-		items = match items#1 { Get(subject, Text(word)) => [placed_like(symbol(word), items#1), subject] + items.drop(1); _ => items }
+		items = match items#1 { Get(subject, key) => if key is text then [refitted(symbol(text(key)), key), subject] + items.drop(1) else items; _ => items }
 		if parted_map(items) then parted(language, items, n)
 		else if is_value(items#1) then sign_over_call(language, items, n) ?? List(all_lowered(language, items), Square, Space)
 		else with_fact(extent_kept(phrase_lowered(language, items, n), n, items.last), Fact.Phrased, True)
@@ -413,7 +413,7 @@ takes_code(language: Language, head: Node, at: int, count: int, taking: int, bra
 	wanting = declared.filter(signature => wants_code(signature.parameters#at, taking))
 	wanting is not empty and (braced or #wanting == #declared)
 }
-declared_taking(language: Language, head: Node, count: int) as list<Signature> := (if head is symbol then language.declarations.by_name.get(text(head)) ?? language.declarations.by_name.get(word_aliased(text(head))) ?? [] else []).filter(signature => #signature.parameters >= count)
+declared_taking(language: Language, head: Node, count: int) as list<Signature> := (if head is symbol then language.declarations.by_name.get(text(head)) ?? language.declarations.by_name.get(word_aliased(head)) ?? [] else []).filter(signature => #signature.parameters >= count)
 wants_code(type: Term?, taking: int) as bool := {
 	block_wanted = taking == 0 and type == BLOCK_TERM
 	block_wanted or #((function_parts(type) ?? return no).parameters) == taking

@@ -51,7 +51,8 @@ filled(language: Language, template: Node, bindings: map<text, Node>) as Node :=
 	Key(head, Op.None, Empty) => called_built(language, head, [], Empty, bindings)
 	Key(left, op, right) => Key(built(language, left, bindings), op, built(language, right, bindings))
 	List(items, bracket, separator) => grown(built_items(language, items, bindings), bracket, separator)
-	Text(value) => Text(interpolated(value, bindings))
+	# the word a hole took keeps the word an alias line gives it, `.tint` of $x.$f
+	Text(value) => { word = Text(interpolated(value, bindings)); aliased = fact_of(bindings.get(value) ?? word, ALIASED); if aliased == ø then word else with_fact(word, ALIASED, aliased!) }
 	Number(value) => Number(value)
 	_ => template
 }
