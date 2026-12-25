@@ -191,7 +191,7 @@ ends_in_operator(r: Reader) as bool := {
 	indent_of(r, r.line) > indent_of(r, r.tokens#(opening + 1).line)
 }
 indent_of(r: Reader, line: int) as int := chars(r.lines#line).index_where(c => not BLANKS.contains(c))
-infix_word(t: Lexeme) as bool := t.node is symbol and operators.any(operator => operator.infix != "" and operator.spelling == aliased(text(t.node), Infix))
+infix_word(t: Lexeme) as bool := t.node is symbol and is_name_char(text(t.node)#1) and operators.any(operator => operator.infix != "" and operator.spelling == aliased(text(t.node), Infix))
 operator_token(t: Lexeme) as bool := t.kind == LexemeKind.Atom and is_operator(t.node)
 
 # The innermost indented block has this depth; outside all blocks, the depth is 0.
