@@ -6,7 +6,7 @@ use test.wax.scripted
 
 SUMMED = "add(a: int, b: int) as int := {\n\tc = a + b\n\tc * 2\n}\nprint add(1, 2)"
 # a run stopped at its second line, by a float that is no number made an int
-STOPPED = "first(x: float) as int := {\n\tshown = trunc(x)\n\tshown\n}\nprint first(0.0 / 0.0)"
+STOPPED = "first(x: float) as int := {\n\tshown = trunc(x)\n\tshown\n}\nprint first((0.0 as float) / 0.0)"
 # the wasmtime words that run a module's main with its debug information, the types module beside it
 # lldb as the system gives it: Xcode's where xcrun finds one (macOS), else the one on PATH
 DEBUGGER = try { run(["xcrun", "--find", "lldb"]); ["xcrun", "lldb"] } catch e { ["lldb"] }
