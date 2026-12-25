@@ -12,6 +12,9 @@ rule if $condition... $then: Braces => if $condition then $then else ø
 # `if a then if b then x else y` reads two ways: the else can belong to either if.
 rule if $condition... then if $inner... else $else... => refuse "this else may belong to either if: use elif or put the inner if in braces"
 
+# an if with nothing to run, `if ready` alone on its line, is no guard of an empty statement
+rule if $condition... => refuse "this if has nothing to run: put what it runs in braces, `if ready { … }`, or after then, `if ready then …`"
+
 rule unless $c $body => If($c, ø, $body)
 
 # A handler for a raised Error (wiki/Error.md) is a function of the caught error: `try parse(s) else 0`,
