@@ -1,6 +1,6 @@
 // what every function reads and writes: an object kept from its first read on, a list never changed, a variable, and the bytes
 // of a text, whose emitted code is checked against their forms (test/wax/test_language_proof.sh)
-use "../../types/text_bytes.wax"
+use types.host
 class Tally { count: int }
 TALLY := Tally(0)
 STEPS := [1, 2, 3]
