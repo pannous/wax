@@ -165,6 +165,23 @@ theorem raising_from {s s' : store} {module : module_} {m : moduleinst} {eas : L
   obtain ⟨tag, at_tag, is_type⟩ := Option.bind_eq_some_iff.mp tag
   exact ⟨address, _, a, _, place, thrown, tag, tag_type, b, c, at_address, found, rfl, expands, rfl, at_tag, is_type, tag_expands⟩
 rests_on raising_from
+/-- A function written so compares two texts, where the code past its first line reads as the wax there. -/
+def compared (signatures : Module) (declared : List local_) (code : List instr) : Bool :=
+  match reads signatures (2 + declared.length) .truth 1000 true [] (entered 0 [Layout.firstText, Layout.secondText] [.text, .text]) [Kernel.comparing] code with
+  | some ([type], _, []) => decide (Ty.truth.or_never type.plain)
+  | _ => false
+theorem compares_from {s s' : store} {module : module_} {m : moduleinst} {eas : List externaddr} {signatures : Module} (is : leaves s module eas = some (s', m)) (types : types_right [] module.types = true) {x : funcidx} {place : typeidx} {declared : List local_} {code : List instr}
+    (own : (funcsxa eas).length ≤ x.toNat) (written : module.funcs[x.toNat - (funcsxa eas).length]? = some ⟨place, declared, oneText ++ code⟩)
+    (takes : function_written (written_types module.types) place 2 1 = true) (check : compared signatures declared code = true) : Layout.Compares s'.FUNCS m signatures x := by
+  obtain ⟨address, type, at_address, found, known⟩ := left_function is own written
+  obtain ⟨takes, gives, expands, b, a⟩ := function_is (leaves_typed is types) takes known
+  unfold compared at check
+  split at check <;> try cases check
+  next ended after read =>
+  obtain ⟨_, same, compiled⟩ := reads_compiled _ read
+  rw [List.append_nil] at same; subst same
+  exact ⟨address, _, takes, gives, _, _, _, _, after, at_address, found, rfl, expands, a, b, rfl, of_decide_eq_true check, .fitted _ Ty.fits_plain compiled⟩
+rests_on compares_from
 rests_on Began.held
 
 /-- Once the runtime has its variables and keeps no big int yet, the program's half is ready, with nothing made. -/

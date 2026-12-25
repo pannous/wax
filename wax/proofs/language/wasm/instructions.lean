@@ -88,6 +88,8 @@ def does : instr → Rule
       values.length = takes.length ∧ held = vals_to_instrs values ∧ after = add_exninst z #[⟨place, values.toArray⟩] ∧ given = [.REF_EXN_ADDR (exninst_z z).size, .THROW_REF]
   | .REF_IS_NULL => fun z held after given => ∃ value r, held = [value] ∧ instr_is_ref value = some r ∧ after = z ∧
       ((r = .REF_NULL_ADDR ∧ given = [.CONST (.I32 1)]) ∨ (r ≠ .REF_NULL_ADDR ∧ given = [.CONST (.I32 0)]))
+  | .REF_EQ => fun z held after given => ∃ one two r r', held = [one, two] ∧ instr_is_ref one = some r ∧ instr_is_ref two = some r' ∧ after = z ∧
+      ((r = r' ∧ given = [.CONST (.I32 1)]) ∨ (r ≠ r' ∧ given = [.CONST (.I32 0)]))
   | .REF_AS_NON_NULL => fun z held after given => ∃ value r, held = [value] ∧ instr_is_ref value = some r ∧ after = z ∧ ((r = .REF_NULL_ADDR ∧ given = [.TRAP]) ∨ (r ≠ .REF_NULL_ADDR ∧ given = [value]))
   /- a cast gives its own value, or it traps where the value is of no type below the one it names -/
   | .REF_CAST type => fun z held after given => ∃ value r, held = [value] ∧ instr_is_ref value = some r ∧ after = z ∧
@@ -200,6 +202,9 @@ theorem follows : Follows instruction (does instruction) := by
     case itestop => exact ⟨_, rfl, rfl, by simp_all⟩
     case ref_is_null_true => exact ⟨_, _, rfl, by assumption, rfl, .inl ⟨by assumption, rfl⟩⟩
     case ref_is_null_false => exact ⟨_, _, rfl, by assumption, rfl, .inr ⟨by assumption, rfl⟩⟩
+    case ref_eq_null both => exact ⟨_, _, _, _, rfl, by assumption, by assumption, rfl, .inl ⟨both.1.trans both.2.symm, rfl⟩⟩
+    case ref_eq_true => exact ⟨_, _, _, _, rfl, by assumption, by assumption, rfl, .inl ⟨rfl, rfl⟩⟩
+    case ref_eq_false => exact ⟨_, _, _, _, rfl, by assumption, by assumption, rfl, .inr ⟨by assumption, rfl⟩⟩
     case ref_as_non_null_null => exact ⟨_, _, rfl, by assumption, rfl, .inl ⟨by assumption, rfl⟩⟩
     case ref_as_non_null_addr => exact ⟨_, _, rfl, by assumption, rfl, .inr ⟨by assumption, rfl⟩⟩
     case nop => exact ⟨rfl, rfl, rfl⟩

@@ -85,10 +85,17 @@ theorem runtime_half (numbers : (begins one other).layout.Numbers (begins one ot
 /-- The heap the program of the loaded module has, on a machine that keeps these ints past a word. -/
 noncomputable abbrev programHeap (kept : List Int) : Heap (left one other).1.FUNCS :=
   (begins one other).layout.heap (Layout.machine (first := (left one other).1.fresh) (functions := (left one other).1.FUNCS) kept (begins one other).apart)
-/-- It has all that the program's functions ask of a heap, once its function that compares texts does. -/
-theorem loaded_serves {kept : List Int} (allowed : Layout.Allowed kept) (equal : ∀ place, module.program.places.equal = some place → (programHeap one other kept).Equates (left one other).2 place) :
+/-- The function that compares two texts. -/
+noncomputable def comparer : funcidx := module.program.places.equal.getD 0
+noncomputable def comparison : func := (terms.whole.funcs[comparer.toNat - 2]?).getD ⟨0, [], []⟩
+theorem comparison_is : terms.whole.funcs[comparer.toNat - 2]? = some ⟨comparison.typeidx_, comparison.locals, oneText ++ comparison.body.drop 4⟩ := by computed
+theorem compares : Layout.Compares (left one other).1.FUNCS (left one other).2 (moduleOf exported module.runtime.places module.runtime.entries) comparer :=
+  compares_from (left_is one other) types_written (of_decide_eq_true (by computed)) comparison_is (by computed) (by decide +kernel)
+rests_on compares
+/-- It has all that the program's functions ask of a heap. -/
+theorem loaded_serves {kept : List Int} (allowed : Layout.Allowed kept) :
     (programHeap one other kept).Serves (left one other).2 module.program.places (.machine kept) :=
-  terms_serve allowed (begins one other).apart (runtime_installed one other) (runtime_half one other _) (program_half one other _) equal
+  terms_serve allowed (begins one other).apart (runtime_installed one other) (runtime_half one other _) (program_half one other _) fun _ is => Option.some.inj (is.symm.trans (by rfl : module.program.places.equal = some comparer)) ▸ compares one other
 rests_on loaded_serves
 
 /-! ### The first statements: the runtime makes its variables -/

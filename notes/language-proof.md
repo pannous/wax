@@ -36,7 +36,8 @@ makes texts and reads their bytes, `bits.lean` the shifts and bit operations, an
 
 One store holds two halves: the program's objects and the runtime's, which keeps the ints past a word. Each half has  
 its own globals and constants, and what one does the other does not see. `layout.lean` is a store with two such halves,  
-`runtime.lean` gives the runtime's proven code as the program's slow words, and `loaded.lean` joins both to a real  
+`runtime.lean` gives the runtime's proven code as the program's slow words, `equality.lean` and `equating.lean` its  
+comparison of texts, and `loaded.lean` joins all to a real  
 module's places. What a half asks of the store it begins with is `Half`.  
 
 A real module is shown to leave such a store by running its start inside Lean. `types.lean` gives each type a module  

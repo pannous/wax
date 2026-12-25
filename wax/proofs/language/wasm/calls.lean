@@ -271,9 +271,9 @@ def Heap.Raises (m : moduleinst) (x : funcidx) : Prop :=
     Within d (s, own) (under ++ pushed [v] ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) after outcome →
       ∃ (s' : Memory) (exception : exnaddr), heap.Quiet s s' ∧ heap.raised s' exception t ∧ after = ((s' : store), own) ∧ outcome = .thrown exception
 
-/-- The function at this place answers whether the two texts it is called with are one. -/
+/-- The function at this place answers whether the two texts it is called with are one, in a run of less than 2^62 steps. -/
 def Heap.Equates (m : moduleinst) (x : funcidx) : Prop :=
-  ∃ address, m.FUNCS[x.toNat]? = some address ∧ ∀ {d} {s : Memory} {own under v w a b type rest after outcome}, heap.ready s → heap.text s v a → heap.text s w b →
+  ∃ address, m.FUNCS[x.toNat]? = some address ∧ ∀ {d} {s : Memory} {own under v w a b type rest after outcome}, d ≤ 2 ^ 62 → heap.ready s → heap.text s v a → heap.text s w b →
     Within d (s, own) (under ++ pushed [w, v] ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) after outcome →
       ∃ s' : Memory, heap.Quiet s s' ∧ Within d (s', own) (under ++ [val_to_instr (number (.I32 (boolToU32 (a = b))))]) rest after outcome
 

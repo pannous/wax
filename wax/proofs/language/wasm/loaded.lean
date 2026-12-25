@@ -1,5 +1,5 @@
 /- The heap of a real module: its layout is the module's types, and what is each half's own are the globals at its places. -/
-import runtime
+import equating
 import texts
 import checks
 namespace Language.Wasm
@@ -205,9 +205,10 @@ theorem program_serves {kept : List Int} {program run : Places} {entries : List 
     (check : compiles Language.Forms.exported run entries = true) (installed : Installed functions m entries) (alone : run.equal = none) (answered : Answered program run entries)
     (half : layout.Half (runtime (mine := mine) (other := other) (functions := functions) (first := first)) m run)
     (own : layout.Half (machine (first := first) (functions := functions) kept apart) m program)
-    (equal : ∀ place, program.equal = some place → (layout.heap (machine (first := first) (functions := functions) kept apart)).Equates m place) :
-    (layout.heap (machine (first := first) (functions := functions) kept apart)).Serves m program (.machine kept) :=
-  own.serves (fun ints is row plain => by
+    (compares : ∀ place, program.equal = some place → Compares functions m (moduleOf Language.Forms.exported run entries) place) :
+    (layout.heap (machine (first := first) (functions := functions) kept apart)).Serves m program (.machine kept) := by
+  have carries := fun start => compiles_carries (room := .words) check installed ((half.alike (one := runtime) (two := runtime_from start) rfl).serves (fun _ is => by cases is) fun _ is => by rw [alone] at is; cases is)
+  exact own.serves (fun ints is row plain => by
     cases is
     obtain ⟨key, signature, is, known, place, takes, gives⟩ := answered row plain
     have there : ∃ address, m.FUNCS[signature.place.toNat]? = some address := by
@@ -218,7 +219,7 @@ theorem program_serves {kept : List Int} {program run : Places} {entries : List 
       exact ⟨address, at_address⟩
     obtain ⟨address, at_address⟩ := there
     rw [← place]
-    exact slow_is allowed (fun start => compiles_carries (room := .words) check installed ((half.alike (one := runtime) (two := runtime_from start) rfl).serves (fun _ is => by cases is) fun _ is => by rw [alone] at is; cases is)) is at_address known takes gives) equal
+    exact slow_is allowed carries is at_address known takes gives) fun place is => equates carries (compares place is)
 rests_on program_serves
 end Layout
 end Language.Wasm

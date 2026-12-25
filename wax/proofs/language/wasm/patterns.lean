@@ -154,13 +154,13 @@ theorem text_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : hea
   rw [List.append_nil] at shape
   exact ⟨_, is, by rw [pushed_cons, shape]; exact values_within (values_cons (val_to_instr_is_val _) values_nil) h⟩
 /-- Two texts are compared by a call. -/
-theorem equal_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : heap.Serves m places room) (known : places.equal = some place) (ready : heap.ready s) (one : heap.text s v a) (two : heap.text s w b)
+theorem equal_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : heap.Serves m places room) (known : places.equal = some place) (short : d ≤ 2 ^ 62) (ready : heap.ready s) (one : heap.text s v a) (two : heap.text s w b)
     (h : Within d (s, ⟨locals, m⟩) (pushed (w :: v :: stack)) (.CALL place :: rest) after outcome) :
     ∃ s' : Memory, heap.Quiet s s' ∧ Within d (s', ⟨locals, m⟩) (pushed (number (.I32 (boolToU32 (a = b))) :: stack)) rest after outcome := by
   obtain ⟨address, at_address, equates⟩ := serves.equal _ known
   rw [show w :: v :: stack = [w, v] ++ stack from rfl, pushed_append] at h
   obtain ⟨_, h⟩ := call_reference at_address h
-  obtain ⟨s2, later, h⟩ := equates ready one two h
+  obtain ⟨s2, later, h⟩ := equates short ready one two h
   exact ⟨s2, later, by rw [pushed_cons]; exact h⟩
 
 mutual
@@ -416,10 +416,10 @@ theorem case_test_ends {s : Memory} {m : moduleinst} {stack : List val} (ready :
   exact truths (by simpa using h)
 
 mutual
-theorem tested_ends (serves : heap.Serves m places room) (tagged : heap.Tagged) : ∀ (pattern : Pattern) {type path test value v} {locals : Locals} {d stack rest after outcome}, tested places pattern type path = some test → heap.ready s →
+theorem tested_ends (serves : heap.Serves m places room) (tagged : heap.Tagged) : ∀ (pattern : Pattern) {type path test value v} {locals : Locals} {d stack rest after outcome}, tested places pattern type path = some test → d ≤ 2 ^ 62 → heap.ready s →
     Stands heap s type value [v] → Fetches heap s m subject whole path v → At locals subject whole → Within d (s, ⟨locals, m⟩) (pushed stack) (test ++ rest) after outcome →
     ∃ s' : Memory, heap.Quiet s s' ∧ Within d (s', ⟨locals, m⟩) (pushed (number (.I32 (boolToU32 (pattern.held value).isSome)) :: stack)) rest after outcome
-  | .case word patterns, type, path, test, value, v, locals, d, stack, rest, after, outcome, is, ready, stands, fetch, at_, h => by
+  | .case word patterns, type, path, test, value, v, locals, d, stack, rest, after, outcome, is, short, ready, stands, fetch, at_, h => by
     unfold tested at is
     rw [serves.cases] at is
     split at is <;> try cases is
@@ -436,7 +436,7 @@ theorem tested_ends (serves : heap.Serves m places room) (tagged : heap.Tagged) 
       rw [Bool.eq_iff_iff]; simp only [beq_iff_eq, decide_eq_true_eq]
       exact ⟨tagged _ _ _ _ known' known, fun e => by subst e; cases known.symm.trans known'; rfl⟩
     rw [same] at h
-    have := all_tested_ends serves tagged patterns parts_is count ready (values := parts) (fun yes => by
+    have := all_tested_ends serves tagged patterns parts_is count short ready (values := parts) (fun yes => by
       simp only [decide_eq_true_eq] at yes; subst yes
       cases known.symm.trans known'
       refine ⟨parts_count, fun i type part one two => ?_⟩
@@ -446,7 +446,7 @@ theorem tested_ends (serves : heap.Serves m places room) (tagged : heap.Tagged) 
       exact ⟨_, stand i _ _ _ one two three, by rw [Nat.zero_add]; exact fetches_part serves.typed fetch known type_is there (by omega) three⟩) at_ h
     rw [Pattern.held]
     by_cases yes : found = word <;> simpa [yes] using this
-  | .number n, type, path, test, value, v, locals, d, stack, rest, after, outcome, is, ready, stands, fetch, at_, h => by
+  | .number n, type, path, test, value, v, locals, d, stack, rest, after, outcome, is, short, ready, stands, fetch, at_, h => by
     cases type <;> simp only [tested] at is <;> try cases is
     split at is <;> cases is
     next right =>
@@ -466,30 +466,30 @@ theorem tested_ends (serves : heap.Serves m places room) (tagged : heap.Tagged) 
       rw [Bool.eq_iff_iff]; simpa using heap.one_word ready holds right_word
     rw [same] at h
     rw [Pattern.held]; by_cases yes : a = n <;> simpa [yes] using h
-  | .truth yes, type, path, test, value, v, locals, d, stack, rest, after, outcome, is, ready, stands, fetch, at_, h => by
+  | .truth yes, type, path, test, value, v, locals, d, stack, rest, after, outcome, is, short, ready, stands, fetch, at_, h => by
     cases type <;> simp only [tested] at is <;> cases is
     rw [List.append_assoc] at h
     cases stands with | @truth a =>
     refine ⟨s, .same ready, ?_⟩
     have h := straight_ends (stack' := number (.I32 (boolToU32 (boolToU32 a == boolToU32 yes))) :: stack) (locals' := locals) (code := [.CONST (.I32 _), .RELOP (.inn .I32) (.int .EQ)]) rfl (fetch (.same ready) at_ h)
     rw [Pattern.held]; cases a <;> cases yes <;> simpa [boolToU32] using h
-  | .text t, type, path, test, value, v, locals, d, stack, rest, after, outcome, is, ready, stands, fetch, at_, h => by
+  | .text t, type, path, test, value, v, locals, d, stack, rest, after, outcome, is, short, ready, stands, fetch, at_, h => by
     cases type <;> simp only [tested] at is <;> try cases is
     split at is <;> cases is
     next text_is equal_is =>
     rw [List.append_assoc] at h
     cases stands with | @text _ a holds =>
     obtain ⟨w, there, h⟩ := text_ends serves text_is ready (fetch (.same ready) at_ h)
-    obtain ⟨s', later, h⟩ := equal_ends serves equal_is ready holds there h
+    obtain ⟨s', later, h⟩ := equal_ends serves equal_is short ready holds there h
     refine ⟨s', later, ?_⟩
     rw [Pattern.held]; by_cases yes : a = t <;> simpa [yes] using h
-  | .any, _, _, _, _, _, _, _, _, _, _, _, is, _, _, _, _, _ | .name _, _, _, _, _, _, _, _, _, _, _, _, is, _, _, _, _, _ => by simp [tested] at is
+  | .any, _, _, _, _, _, _, _, _, _, _, _, is, _, _, _, _, _, _ | .name _, _, _, _, _, _, _, _, _, _, _, _, is, _, _, _, _, _, _ => by simp [tested] at is
 theorem all_tested_ends (serves : heap.Serves m places room) (tagged : heap.Tagged) : ∀ (patterns : List Pattern) {types path place i more} {values : List Value} {yes : Bool} {locals : Locals} {d stack rest after outcome},
-    all_tested places patterns types path place i = some more → patterns.length = types.length → heap.ready s →
+    all_tested places patterns types path place i = some more → patterns.length = types.length → d ≤ 2 ^ 62 → heap.ready s →
     (yes = true → values.length = types.length ∧ ∀ (n : Nat) type part, types[n]? = some type → values[n]? = some part → ∃ v, Stands heap s type part [v] ∧ Fetches heap s m subject whole (part_code path place (i + n)) v) →
     At locals subject whole → Within d (s, ⟨locals, m⟩) (pushed (number (.I32 (boolToU32 yes)) :: stack)) (more ++ rest) after outcome →
     ∃ s' : Memory, heap.Quiet s s' ∧ Within d (s', ⟨locals, m⟩) (pushed (number (.I32 (boolToU32 (yes && (Pattern.allHeld patterns values).isSome))) :: stack)) rest after outcome
-  | [], types, path, place, i, more, values, yes, locals, d, stack, rest, after, outcome, is, count, ready, parts, at_, h => by
+  | [], types, path, place, i, more, values, yes, locals, d, stack, rest, after, outcome, is, count, short, ready, parts, at_, h => by
     refine ⟨s, .same ready, ?_⟩
     simp only [all_tested, Option.some.injEq] at is; subst is
     cases yes with
@@ -500,8 +500,8 @@ theorem all_tested_ends (serves : heap.Serves m places room) (tagged : heap.Tagg
       | nil => cases values with
         | nil => simpa [Pattern.allHeld] using h
         | cons => have := (parts rfl).1; simp at this
-  | pattern :: patterns, [], _, _, _, _, _, _, _, _, _, _, _, _, _, count, _, _, _, _ => by simp at count
-  | pattern :: patterns, type :: types, path, place, i, more, values, yes, locals, d, stack, rest, after, outcome, is, count, ready, parts, at_, h => by
+  | pattern :: patterns, [], _, _, _, _, _, _, _, _, _, _, _, _, _, count, _, _, _, _, _ => by simp at count
+  | pattern :: patterns, type :: types, path, place, i, more, values, yes, locals, d, stack, rest, after, outcome, is, count, short, ready, parts, at_, h => by
     unfold all_tested at is
     split at is <;> try cases is
     next others others_are =>
@@ -526,11 +526,11 @@ theorem all_tested_ends (serves : heap.Serves m places room) (tagged : heap.Tagg
           | cons part values =>
             obtain ⟨v, stands, fetch⟩ := parts 0 type part rfl rfl
             have body : Within d (s, ⟨locals, m⟩) (pushed []) (test ++ []) between inside := by simpa [boolToU32] using body
-            obtain ⟨s1, later1, body⟩ := tested_ends serves tagged pattern test_is ready stands fetch at_ body
+            obtain ⟨s1, later1, body⟩ := tested_ends serves tagged pattern test_is short ready stands fetch at_ body
             obtain ⟨rfl, rfl⟩ := ends_done body
             cases leaves
             exact ⟨_, s1, fun _ _ _ e => by cases e; rfl, later1, truths (by simpa using h)⟩
-    obtain ⟨s2, later2, this⟩ := all_tested_ends serves tagged patterns (values := values.drop 1) others_are (by simpa using count) later1.later.1 (fun both => by
+    obtain ⟨s2, later2, this⟩ := all_tested_ends serves tagged patterns (values := values.drop 1) others_are (by simpa using count) short later1.later.1 (fun both => by
       simp only [Bool.and_eq_true] at both
       obtain ⟨size, parts⟩ := parts both.1
       refine ⟨by simp [size], fun n type' part one two => ?_⟩

@@ -769,22 +769,29 @@ def Runs (program : Program) (before : State) (function : String) (values : List
 theorem called_deeper {outcome : Outcome} (h : called outcome ≠ .deeper) : outcome ≠ .deeper := by
   intro e; subst e; exact h rfl
 
+/-! ### Runs without their depth: what a form ends in, form by form -/
+
+/-- The form run in this state ends so, leaving that state. -/
+def Ends (program : Program) (state : State) (form : Form) (after : State) (outcome : Outcome) : Prop :=
+  outcome ≠ .deeper ∧ ∃ depth, run program depth state form = (after, outcome)
+
+/-- A form ends in one way only. -/
+theorem ends_once {program : Program} {state after after' : State} {form : Form} {one other : Outcome} (h : Ends program state form after one) (g : Ends program state form after' other) : after = after' ∧ one = other := by
+  obtain ⟨ended, depth, gives⟩ := h
+  obtain ⟨ended', depth', gives'⟩ := g
+  have d := run_from program depth depth' _ _ (by rw [gives]; exact ended)
+  have d' := run_from program depth' depth _ _ (by rw [gives']; exact ended')
+  rw [Nat.add_comm, d', gives, gives'] at d
+  cases d; exact ⟨rfl, rfl⟩
+
 /-- A call ends in one way only. -/
 theorem runs_once {program : Program} {function : String} {values : List Value} {before after after' : State} {one other : Outcome}
     (h : Runs program before function values after one) (g : Runs program before function values after' other) : after = after' ∧ one = other := by
   obtain ⟨ended, depth, body, _, _, known, _, gives, rfl, rfl⟩ := h
   obtain ⟨ended', depth', body', _, _, known', _, gives', rfl, rfl⟩ := g
   cases known.symm.trans known'
-  have d := run_from program depth depth' _ _ (by rw [gives]; exact called_deeper ended)
-  have d' := run_from program depth' depth _ _ (by rw [gives']; exact called_deeper ended')
-  rw [Nat.add_comm, d', gives, gives'] at d
-  cases d; exact ⟨rfl, rfl⟩
-
-/-! ### Runs without their depth: what a form ends in, form by form -/
-
-/-- The form run in this state ends so, leaving that state. -/
-def Ends (program : Program) (state : State) (form : Form) (after : State) (outcome : Outcome) : Prop :=
-  outcome ≠ .deeper ∧ ∃ depth, run program depth state form = (after, outcome)
+  obtain ⟨rfl, rfl⟩ := ends_once ⟨called_deeper ended, depth, gives⟩ ⟨called_deeper ended', depth', gives'⟩
+  exact ⟨rfl, rfl⟩
 
 /-- The forms run in turn give these values. -/
 def Give (program : Program) (state : State) (forms : List Form) (after : State) (values : List Value) : Prop :=

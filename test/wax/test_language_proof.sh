@@ -129,8 +129,10 @@ compiled_whole rests on Classical.choice, Quot.sound, propext"
 check "code that the checker accepts stands for its forms" "$(lean_modules checks)" \
 "compiles_carries rests on Classical.choice, Quot.sound, propext"
 lean_modules decoded layout types starting whole shaping >>"$folder/modules.said"
-check "the runtime's own code does the int operations past a word for the program that shares its store" "$(lean_modules runtime loaded)" \
-"slow_is rests on Classical.choice, Quot.sound, propext
+check "the runtime's own code does the int operations past a word for the program that shares its store, and compares its texts" "$(lean_modules equality runtime equating loaded)" \
+"comparing_is rests on Classical.choice, Quot.sound, propext
+slow_is rests on Classical.choice, Quot.sound, propext
+equates rests on Classical.choice, Quot.sound, propext
 named rests on Quot.sound, propext
 program_serves rests on Classical.choice, Quot.sound, propext"
 lean_modules started halves >>"$folder/modules.said"
@@ -180,6 +182,7 @@ check "the kernel's emitted module, once loaded and started, has the store those
 "terms_loaded rests on Classical.choice, Quot.sound, propext
 begins rests on Quot.sound, propext
 program_installed rests on Quot.sound, propext
+compares rests on Classical.choice, Quot.sound, propext
 loaded_serves rests on Classical.choice, Quot.sound, propext
 statements_begin rests on Classical.choice, Quot.sound, propext"
 check_compiled "the kernel's level and term functions, the hash of a text among them, are compiled to what their forms mean" terms \

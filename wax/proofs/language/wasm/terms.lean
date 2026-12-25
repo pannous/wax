@@ -30,9 +30,9 @@ theorem terms_refusing : Layout.Refusing module.program.places ∧ Layout.Refusi
 theorem terms_serve {layout : Layout} {mine other : layout.Side} {functions : Array funcinst} {first : Memory} {m : moduleinst} {kept : List Int} (allowed : Layout.Allowed kept) (apart : ∀ address, mine.has address → ¬ other.has address)
     (installed : Installed functions m module.runtime.entries) (runs : layout.Half (Layout.runtime (mine := mine) (other := other) (functions := functions) (first := first)) m module.runtime.places)
     (own : layout.Half (Layout.machine (first := first) (functions := functions) kept apart) m module.program.places)
-    (equal : ∀ place, module.program.places.equal = some place → (layout.heap (Layout.machine (first := first) (functions := functions) kept apart)).Equates m place) :
+    (compares : ∀ place, module.program.places.equal = some place → Layout.Compares functions m (moduleOf exported module.runtime.places module.runtime.entries) place) :
     (layout.heap (Layout.machine (first := first) (functions := functions) kept apart)).Serves m module.program.places (.machine kept) :=
-  Layout.program_serves allowed apart runtime_compiles installed rfl terms_answered runs own equal
+  Layout.program_serves allowed apart runtime_compiles installed rfl terms_answered runs own compares
 rests_on terms_answered
 rests_on terms_serve
 rests_on terms_refusing
