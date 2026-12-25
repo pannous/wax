@@ -172,3 +172,14 @@ matched_or_said(k: int): any := match k { 1 => 5; _ => said(k) }
 check("an if keeps the value of the arm that gives one", given_or_said(2), 5)
 check("a match keeps the value of the arm that gives one", matched_or_said(1), 5)
 check("an arm that gives nothing gives ø where a value is wanted", given_or_said(1) is ø, yes)
+# a function giving `list?` or `map?` leaves with a list or a map it found, or with nothing
+several(xs: list): list? := {
+	if #xs > 1 { return xs }
+	ø
+}
+check("return gives a list where the result is list?", [several([1, 2]) ?? [], several([1]) ?? []], [[1, 2], []])
+larger(m: map): map? := {
+	if #m > 1 { return m }
+	ø
+}
+check("return gives a map where the result is map?", [larger({a: 1, b: 2}) is empty, larger({a: 1}) is empty], [no, yes])
