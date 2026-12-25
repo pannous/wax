@@ -17,9 +17,9 @@ beside(file: text, used: text) as text := {
 PACKAGES_FOLDER := "packages"
 FETCHED_RECORD := ".fetched"
 # the folder of the innermost fetched package a file lies in; ø for a project's own file
-package_of(file: text) as text? := prefixes_joined(normalized_path(absolute_path(file)).split("/")).reverse.find(folder => folder_of(folder).ends_with("/" + PACKAGES_FOLDER) and exists("${folder}/${FETCHED_RECORD}"))
+package_of(file: text) as text? := if not absolute_path(file).contains("/${PACKAGES_FOLDER}/") then ø else prefixes_joined(normalized_path(absolute_path(file)).split("/")).reverse.find(folder => folder_of(folder).ends_with("/" + PACKAGES_FOLDER) and exists("${folder}/${FETCHED_RECORD}"))
 # whether a file may read a path while it is compiled: a fetched package's file only below the package's folder
-may_read(file: text, path: text) as bool := (normalized_path(absolute_path(path)) + "/").starts_with((package_of(file) ?? return yes) + "/")
+may_read(file: text, path: text) as bool := package_of(file) == ø or (normalized_path(absolute_path(path)) + "/").starts_with(package_of(file)! + "/")
 /* Find the file `use` names beside its file, or in the compiler's folder, the types module's folder, so a library
    file's `use "types/host.wax"` reads it in a seed's folder and in the tree alike. */
 used_path(file: text, used: text) as text := {
