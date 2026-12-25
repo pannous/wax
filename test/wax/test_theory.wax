@@ -26,6 +26,7 @@ check("yes is not no", refused_by(said_of("yes_no", "law bad: Equal(bool, yes, n
 check("two proofs of one proposition are equal under binders too", said_of("proofs_under", "irrelevant(P: Prop, Q: P -> Prop, h1: P, h2: P, q: Q(h1)): Q(h2) := q"), "")
 PAIRED := STRUCTURES + "axiom a: num\naxiom b: num\naxiom p: Couple(num, num)\n"
 check("a proof is never taken apart into data", refused_by(said_of("proof_kept", "use logic\nwhich(p: A or B): bool := match p { left(a) => yes; right(b) => no }")), "refused by value type")
+check("a match on which case proved a proposition gives no data", refused_by(said_of("which_case", "enum Either: Prop { one; other }\nwhich(p: Either): bool := match p { one => yes; other => no }")), "refused by value type")
 check("a level found where it is used is one level: Prop and Type are never both Sort(u)", refused_by(said_of("one_level", "same(A: Sort(u), B: Sort(u)): Sort(u) := A\ntype of same(Prop, Type)")), "refused by argument type")
 check("a proof fits a parameter whose type is a function giving its proposition back", ran("same_proposition", "enum Holds: Prop { proof }\nsame(P: Prop): Prop := P\nkept(n: int, h: same(Holds)): int := n\nprint(kept(3, Holds.proof))"), "3")
 check("a proof fits a parameter whose type is a function giving an implication", ran("implication_family", "enum Holds: Prop { proof }\nfollows(a: Prop, b: Prop): Prop := a -> b\nkept(n: int, h: follows(Holds, Holds)): int := n\nprint(kept(3, (x: Holds) => x))"), "3")
