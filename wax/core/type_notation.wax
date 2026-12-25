@@ -379,10 +379,10 @@ case_shape(shown: text, key: text, enum: Term) as Term := {
    finds the record it means (core/stage.wax record_named) */
 declared_word(name: text, declared: Node) as Term := {
 	languages = RECORD_WORDS.contains(name)
-	if core_place(name) != ø and not languages { refused(declared, "${name} is a type of the language's own: give yours another name") }
 	own = if languages and same_declaration(TYPES.declared.get(constant_id(word_term(name))) ?? declared, declared) then word_term(name) else word_keyed(name, "${name} ${declaration_place(declared)}", kernel_header(record_header(declared, record_sort(declared) ?? DATA_TERM)), yes)
 	id = constant_id(own)
 	if not TYPES.declared.has(id) {
+		if core_place(name) != ø and not languages { refused(declared, "${name} is a type of the language's own: give yours another name") }
 		if TYPES.names.has(name) {
 			TYPES.shared[TYPES.names[name]] = yes
 			TYPES.shared[id] = yes
@@ -686,8 +686,8 @@ types_text(types: list<Term>, whole: bool = no) as text := types.map(type => typ
    passes as, an int's of a number, where none of its own is declared */
 read_of(given: Term?, wanted: Term?, declared: list<Read>) as Term? := (read_found(given, wanted, declared) ?? return ø).read
 read_found(given: Term?, wanted: Term?, declared: list<Read>) as Read? := {
-	if given == ø or wanted == ø { return ø }
-	toward = declared.filter(read => type_word(read.read) == type_word(wanted!))
+	word = type_word(wanted ?? return ø)
+	toward = if given == ø then [] else declared.filter(read => type_word(read.read) == word)
 	/* its own type's read first, then one of a type whose any-test it passes, an int's by Node(n: number), then a generic
 	   one whose letter the wanted type gives, `@read quotient(a: T): quotient(T, R)` of a fraction where a rational is */
 	toward.find(read => same(read.given, given!)) ?? toward.find(read => given! in passing_types(read.given, declared)) ?? toward.map(read => read_lettered(read, given!, wanted!)).find(read => read != ø)
