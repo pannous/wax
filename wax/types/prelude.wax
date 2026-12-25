@@ -243,7 +243,11 @@ slice_end(xs: list<T>, r: Range) as int := if r.last < #xs then r.last + 1 else 
 }
 /* a list as the list of another item type, a copy: each item as the wanted type (U is bound by the place that wants
    the list), `chars as list<text>`, `[1, 2] as list<float>`, `ys as list<positive>` checking every item */
-list(xs: list<T>) as list<U> := xs.map(x => U(x))
+list(xs: list<T>) as list<U> := {
+	out: list<U> = []
+	for x in xs { out.add(U(x)) }
+	out
+}
 # a value as an any, the maker `x as any` calls as every type's: the value held boxed
 any(value: T) as any := value
 # the largest index an open range reaches, the largest small int (kernel/magnitude.wax SMALL_LIMIT), where a range left open ends: `xs[2 ..]` is Range(2, LAST_INT), every item from the place 2 on

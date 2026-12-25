@@ -113,3 +113,7 @@ listed_three: list = three
 numbers_of(r: Range): list := r
 maybe_numbers_of(r: Range): list? := r
 check("a range as list, in a typed name and as a result", [three as list, listed_three, numbers_of(three), maybe_numbers_of(three)!], [[1, 2, 3], [1, 2, 3], [1, 2, 3], [1, 2, 3]])
+# a list of one type is read as a list of a union holding it (wiki/type.md)
+shown_values(xs: list<int or text>) := text(xs)
+fruits = ["fig"]
+check("a list of texts is given where a list of ints or texts is wanted", shown_values(fruits), text(["fig"]))
