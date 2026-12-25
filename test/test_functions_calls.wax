@@ -351,3 +351,7 @@ worded(value: any) as text := text(value)
 wholes_of(value: any) as list<int> := each_made(value, counted_as)
 texts_of(value: any) as list<text> := each_made(value, worded)
 check("two functions given to one overloaded word are told apart", "${wholes_of([1, 2])} ${texts_of([1, 2]).join("-")} ${texts_of(["a", "b"]).join("-")}", "[1, 2] 1-2 a-b")
+one_more(x: int) as int := x + 1
+two_fold(x: int) as int := x * 2
+counters = [one_more, two_fold]
+check("an item of a list of functions is a function", [counters[0] is function, counters[0] is int], [yes, no])
