@@ -137,12 +137,26 @@ void* wax_host_pointer(void* translated) { return translated; }
 // its name), which linking.wax unpacks once into the cache folder; a build without one names none, its seed folder
 // beside it
 #ifdef WAX_SEED
-static const unsigned char seed_archive[] = {
-#embed WAX_SEED
-};
+// The assembler takes the archive in: every clang and gcc has its .incbin, C23's #embed only the newest.
+#ifdef __APPLE__
+#define SEED_SECTION ".const"
+#define SEED_SYMBOL(name) "_" name
+#elif defined(_WIN32)
+#define SEED_SECTION ".section .rdata,\"dr\""
+#define SEED_SYMBOL(name) name
+#else
+#define SEED_SECTION ".section .rodata"
+#define SEED_SYMBOL(name) name
+#endif
+__asm__(SEED_SECTION "\n"
+	".globl " SEED_SYMBOL("seed_archive") "\n" SEED_SYMBOL("seed_archive") ":\n"
+	".incbin \"" WAX_SEED "\"\n"
+	".globl " SEED_SYMBOL("seed_archive_end") "\n" SEED_SYMBOL("seed_archive_end") ":\n"
+	".byte 0\n.text\n");
+extern const unsigned char seed_archive[], seed_archive_end[];
 const char* wax_seed_name(void) { return WAX_SEED_NAME; }
 const unsigned char* wax_seed(void) { return seed_archive; }
-int64_t wax_seed_size(void) { return sizeof seed_archive; }
+int64_t wax_seed_size(void) { return seed_archive_end - seed_archive; }
 #else
 const char* wax_seed_name(void) { return ""; }
 #endif

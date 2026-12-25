@@ -123,7 +123,7 @@ native_wax_built() {
 		&& cp "$libraries"/libwarp_wasmtime.* "$1/lib/" \
 		&& find "$libraries" -maxdepth 1 -name 'libwgpu_native.*' -exec cp {} "$1/lib/" \; \
 		&& "$tree/wax/extensions/native/build.sh" --fast ${2-} "$1/wax-seed/wax.wasm" "$tree/wax/extensions/native/driver.wax" "$1/wax" "${WAX_LINKED[@]}" >"$1/build.log" 2>&1 \
-		|| { echo "the tree's native wax did not build: $(tail -3 "$1/build.log")" >&2; return 1; }
+		|| { echo "the tree's native wax did not build: $(grep -A3 -m1 "error" "$1/build.log" || tail -3 "$1/build.log")" >&2; return 1; }
 	echo "$1/wax"
 }
 # the modules of a test run on this tree's native wax, built once for each compiler beside it, so a program's C imports
