@@ -139,7 +139,8 @@ call_code(form: Node, called: Node, arguments: list<Node>, p: Emission, f: Frame
 		refused(form, "the call gives ${#arguments} arguments, the function takes ${#function.parameters}")
 	}
 	passed = arguments.flat_map(argument => code(argument, p, f).instructions)
-	if last and function.type == f.signed { return Code(NEVER, passed + instruction(RETURN_CALL, [function.index])) }
+	# a call into a compiled module leaves its caller's frame, whose line an error names (wiki/Error.md)
+	if last and function.type == f.signed and (compiled(form, p) or not compiled(definer_of(called) ?? called, p)) { return Code(NEVER, passed + instruction(RETURN_CALL, [function.index])) }
 	finished(Code(function.type, passed + instruction(CALL, [function.index])))
 }
 /* a call of a function of no parameters whose body is a constant, `LIMIT := 3`, is that constant, a text built once in a

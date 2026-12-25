@@ -209,7 +209,6 @@ wax/test_traits.wax: a type a generic word's trial cannot type does not do the t
 wax/test_effects.wax: a function changing a list it made itself stays pure
 test_effects_wanted.wax: ! Pure stands in the signature after the result type
 test_effects_wanted.wax: doubled_purely(x): int ! Pure := x * 2
-wax/test_raise.wax: a function ending in the operation that failed names its place, not the call
 wax/test_raise.wax: a raise names its line and column
 wax/test_records.wax: fields run together are refused, the fix separating them
 test_for_wanted.wax: Ruby's for … end works too
