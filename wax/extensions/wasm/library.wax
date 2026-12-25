@@ -77,7 +77,7 @@ library_linked(typed: Block, types: Module, folder: text) as Block := {
    as read, in its wax section. */
 module_written(language: Language, folder: text, warm: Warmed, modules: list<Module>, typed: Block, file: text) as list<int> := {
 	own = modules.last
-	exported = compiled_once(own, added_records(Records(), statements_in(typed)))
+	exported = compiled_once(own, added_records(Records(), statements_in(typed)), statements_in(typed))
 	erased = erased_program(typed)
 	m = emitted(erased, file, (exported + library_exports(language.modules.values.filter(module => module.file != file) + [modules.last])).map(signature => export_key(signature.definer)), language.build.memory, raise_module(folder, warm.library, typed), is_library(folder, file), language.build.debug, language.build.fast)
 	m.header = module_section(language, file, own, module_exports(m), library_carried(folder, file), statements_in(erased))

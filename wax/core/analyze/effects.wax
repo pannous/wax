@@ -179,16 +179,15 @@ changes_in_place(key: text, x: Joining) as bool := {
 	own = own_of(key, x)
 	own.written is not empty or own.captured is not empty or reaches(key, x, {}, each => state_itself(each, x))
 }
-# whether a typed call's function writes into its argument at a place, read from the functions it reaches alone
-writes_into(call: Node, at: int, s: TypingState) as bool := match call {
-	Call(called, arguments) => {
-		if not holds_all(s.asked, s) { s.asked = unjoined(s) }
-		joining = s.asked!
-		keys = instances_named(callee_key(fact_of(called, DEFINED_AT) ?? return no, joining), joining)
-		for group in called_groups(keys, joining) { writes_passed(group, joining) }
-		keys.any(key => own_of(key, joining).written.contains(at))
-	}
-	_ => no
+# whether a typed call's function writes into its argument at a place
+writes_into(call: Node, at: int, s: TypingState) as bool := match call { Call(called, arguments) => writes_at(fact_of(called, DEFINED_AT) ?? return no, at, s); _ => no }
+# and one by its defining name, read from the functions it reaches alone
+writes_at(definer: Node, at: int, s: TypingState) as bool := {
+	if not holds_all(s.asked, s) { s.asked = unjoined(s) }
+	joining = s.asked!
+	keys = instances_named(callee_key(definer, joining), joining)
+	for group in called_groups(keys, joining) { writes_passed(group, joining) }
+	keys.any(key => own_of(key, joining).written.contains(at))
 }
 /* whether a function's body changes a value in place at all, one it made itself too, or calls what may: what was known
    of a value a call can change is then not known of it (prove/bodies.wax after_changes); the program's own body is not asked */

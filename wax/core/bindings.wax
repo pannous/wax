@@ -53,6 +53,8 @@ is_bound(n: Node, kind: DefinitionKind) as bool := is_kind_word(fact_of(n, BINDI
 names_function(n: Node) as bool := is_bound(n, DefinitionKind.Function) or is_bound(n, DefinitionKind.Library)
 # EXPORTED_AS on a dispatcher's name is the plain word a module exports it under, `add` (core/analyze/dispatch.wax).
 EXPORTED_AS := "exported_as"
+# OPEN_CHOICES on a dispatcher's name: it has a choice for each list and map type the program boxes, so each program compiles its own.
+OPEN_CHOICES := "open_choices"
 /* A Block's VARIABLES holds names its statements name without a value, each `name: binding word`: `global x` names
    the program's variable throughout the block, and `let x` names a new variable of the block. */
 VARIABLES := "variables"

@@ -130,11 +130,12 @@ foreign_value(path: text, header: text) as text := "${header} = prim foreign(\"$
    share; the rest of its code travels as packed code in its wax section, every statement of a phrase (a class, its
    constructor, its show) together. The library's functions run on the one memory every program calling it imports (core/emit/wasm.wax), so a
    text placed for a C call is where that call reads it */
-compiled_once(module: Module, records: Records) as list<Signature> := {
+compiled_once(module: Module, records: Records, code: list<Node>) as list<Signature> := {
 	statements = top_level_statements(module.code)
+	open = open_functions(code)
 	defining: map<text, Node> = {}
 	for statement in statements.filter(statement => declaration_of(statement) != ø) { defining[place_key(declaration_name(declaration_of(statement)!))] = statement }
-	typed = module.signatures.filter(signature => is_function(signature) and all_typed(signature, records) and compiled_body(defining[signature.key]))
+	typed = module.signatures.filter(signature => is_function(signature) and all_typed(signature, records) and compiled_body(defining[signature.key]) and not definition_key(signature.definer) in open)
 	ids = typed.map(signature => definer_id(signature.definer))
 	kept = statements.filter(statement => not defined_by(statement, ids)).map(statement => line_place(statement_place(statement)))
 	typed.filter(signature => not kept.contains(line_place(defining[signature.key]))) + module.signatures.filter(is_value)
@@ -148,6 +149,19 @@ library_exports(modules: list<Module>) as list<Signature> := {
 		refused(signature.definer, "the program and a module it uses both export ${signature.name}: rename one")
 	}
 	exported
+}
+/* The functions that test an any for each list and map type a program boxes, themselves or by what they call: each program
+   compiles its own, for a module knows none of the program's types */
+open_functions(code: list<Node>) as list<text> := {
+	defines = code.filter(statement => statement is Define)
+	calls = defines.map(define => called_keys([define]))
+	open: map<text, bool> = {}
+	reached = defines.filter(define => has_fact(defined_name(define), OPEN_CHOICES))
+	while reached {
+		for define in reached { open[function_key(define)] = yes }
+		reached = (1 to #defines).list().filter(at => not open.has(function_key(defines#at)) and calls#at.any(key => open.has(key))).map(at => defines#at)
+	}
+	defines.filter(define => open.has(function_key(define))).map(define => definition_key(defined_name(define)))
 }
 compiled_body(statement: Node) as bool := match statement {
 	Call(called, arguments) => not arguments#2 is Prim

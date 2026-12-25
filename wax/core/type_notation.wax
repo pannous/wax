@@ -724,6 +724,10 @@ passing_types(type: Term, declared: list<Read>) as list<Term> := if is_union(typ
    so, where it reads back as itself (core/analyze/conditions.wax read_back) */
 new_reads(type: Term, declared: list<Read>) as list<Read> := declared.filter(read => not read.passes and type_word(read.read) == type_word(type))
 list_type(item: Term) as Term := apply_all(LIST_TERM, [item])
+# a list of anys, which a function reading one takes a list of any items as
+ANY_LIST := list_type(ANY_TERM)
+# a type an error says is wanted, a list's with the way a list of other items is given
+wanted_said(type: text) as text := "${type} wanted" + (if type.starts_with("${LIST_TYPE}<") then " (write `as ${type}` to copy a list of other items)" else "")
 # the word a type is named by, `list` of list<int>, `text` of text
 type_word(type: Term) as text := word_of(type) ?? type_text(type)
 item_type(type: Term?) as Term? := if narrowed_type(type) == ø then only_term(parts_of_type(LIST_TYPE, type)) else item_type(narrowed_type(type))
