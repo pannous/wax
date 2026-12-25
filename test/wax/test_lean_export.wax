@@ -42,3 +42,5 @@ check("a question's laws stand above it", read(staged("question_by.lean")).conta
 missing_said(name: text, program: text): text := kept_lines(door_ran(door_module(), name, program, ["--lean", staged(name + ".lean"), "--questions"]).out, line => line.starts_with("not in "))
 check("a law missing from the Lean file is said, with the reason", missing_said("missing", "law half: 0.5 + 0.5 == 1.0").contains("missing.lean: half, "), yes)
 check("a law in the Lean file is not said to be missing", missing_said("not_missing", "theorem more(n: nat): n + 1 > n := by auto\nlaw " + ROOT + "\ntheorem second_" + ROOT + " := by more"), "")
+check("a law computing on texts, a quote among them, is accepted by Lean", lean_said("texts", 'law joined: "a\\\"" + "b" == "a\\\"b" := refl\nlaw apart: "ab" != "ba" := refl\nlaw itself(t: text): t == t'), "accepted")
+check("a law on texts stands in the Lean file", missing_said("texts_kept", 'law joined: "a" + "b" == "ab" := refl'), "")

@@ -349,8 +349,9 @@ installed Lean check it; Lean is a checker of that test only, never a dependency
 explicit: each constant with `@` and its levels, by its declaration's name, each binder typed and named by its depth.  
 wax's counts, Equal and quotients are written as Lean's Nat, Eq and Quot, so literals stay literals; a use of a shape  
 other than Lean's is refused by Lean, never trusted. A recursor is its type's `rec`, a structure with fields a Lean  
-`structure` so projections read by place, a host operation an axiom. A declaration holding a text literal, or using  
-one that does, is left out and named in a comment at the file's end.  
+`structure` so projections read by place, a host operation an axiom. A text is Lean's String, and the two operations the  
+kernel computes on texts, equality and joining, are defined as Lean's. A declaration Lean cannot read, or one using it,  
+is left out and named in a comment at the file's end.  
 
 ## Proof certificates  
 

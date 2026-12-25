@@ -3,8 +3,8 @@
    A Lean install checks the source independently of wax's kernel. Each term is fully explicit: every constant has `@`
    and its levels, every binder has its type, and each bound variable has its depth as its name, `«$3»`. wax's counts,
    Equal and quotients use Lean's Nat, Eq and Quot, so number literals stay literals. The file omits their declarations,
-   and Lean refuses uses that differ from Lean's shape. The file leaves out declarations that hold a text literal,
-   or use one that does, and names them in a comment at the end. With `--questions` each question the provers left open
+   and Lean refuses uses that differ from Lean's shape. A text is Lean's String, with the two operations the kernel computes
+   on texts defined as Lean's. A declaration Lean cannot read, or that uses one, is left out and named in a comment at the end. With `--questions` each question the provers left open
    follows the declarations as a theorem to prove, named by the digest a record of its answer holds (answers.wax). */
 use kernel.terms
 use kernel.environment
@@ -14,6 +14,8 @@ use kernel.counting
 use kernel.equality
 use kernel.quotients
 use kernel.show
+use kernel.primitives
+use core.type_notation
 use prove.certificates
 use prove.answers
 
@@ -22,11 +24,13 @@ LEAN_HEADER := "set_option autoImplicit false\nset_option bootstrap.inductiveChe
 LEAN_FOOTER := "end Wax\n"
 # Map wax's names to Lean's own words.
 class Own { wax: text; lean: text }
-LEAN_OWN := [Own(COUNT, "Nat"), Own(COUNT_ZERO, "Nat.zero"), Own(COUNT_SUCCESSOR, "Nat.succ"), Own(recursor_name(COUNT), "Nat.rec"), Own(EQUAL, "Eq"), Own(REFL, "Eq.refl"), Own(recursor_name(EQUAL), "Eq.rec"), Own(QUOTIENT, "Quot"), Own(QUOTIENT_OF, "Quot.mk"), Own(QUOTIENT_LIFT, "Quot.lift"), Own(QUOTIENT_INDUCT, "Quot.ind")]
+LEAN_OWN := [Own(COUNT, "Nat"), Own(COUNT_ZERO, "Nat.zero"), Own(COUNT_SUCCESSOR, "Nat.succ"), Own(recursor_name(COUNT), "Nat.rec"), Own(EQUAL, "Eq"), Own(REFL, "Eq.refl"), Own(recursor_name(EQUAL), "Eq.rec"), Own(QUOTIENT, "Quot"), Own(QUOTIENT_OF, "Quot.mk"), Own(QUOTIENT_LIFT, "Quot.lift"), Own(QUOTIENT_INDUCT, "Quot.ind"), Own(TEXT_TYPE, "String")]
 lean_own(name: text) as text? := {
 	own = LEAN_OWN.find(own => own.wax == name) ?? return ø
 	own.lean
 }
+# the operations the kernel computes on texts, as Lean's of Strings
+LEAN_TEXT_ROWS = { text(TEXT_EQUALITY): "fun a b => if a = b then @«bool».«yes» else @«bool».«no»", text(TEXT_JOINING): "fun a b => a ++ b" }
 # Lean names a type's recursor with this suffix after the type's name.
 LEAN_RECURSOR := ".rec"
 # Each declaration's kind determines the start of its Lean source.
@@ -37,7 +41,6 @@ OPAQUE_WORD := "noncomputable opaque"
 QUESTION_WORD := "question"
 UNANSWERED := "sorry"
 # These describe why a declaration is left out.
-TEXT_LEFT_OUT := "holds a text literal"
 CASE_NAME_LEFT_OUT := "a case not named under its type"
 
 /* The export holds the environment, the names of declarations left out so far with their reasons, and the types of
@@ -102,7 +105,7 @@ declaration_lean(e: Environment, x: LeanExport, d: Declaration) as text := match
 	Defined(value) => valued_lean(x, DEFINITION_WORD, d, value)
 	Theorem(value) => valued_lean(x, THEOREM_WORD, d, value)
 	Opaque(value) => valued_lean(x, OPAQUE_WORD, d, value)
-	Row(operation) => "${AXIOM_WORD} ${named(d.name, d.levels)} : ${lean_term(x, d.type, 0)}\n"
+	Row(operation) => if TEXT_ROWS.has(operation) then "${DEFINITION_WORD} ${lean_name(d.name)} : ${lean_term(x, d.type, 0)} := ${LEAN_TEXT_ROWS[TEXT_ROWS[operation]]}\n" else "${AXIOM_WORD} ${named(d.name, d.levels)} : ${lean_term(x, d.type, 0)}\n"
 	Inductive(facts) => if facts.block.types#1.name == d.name then block_lean(x, facts) else ""
 	_ => ""
 }
@@ -161,7 +164,7 @@ lean_term(x: LeanExport, t: Term, depth: int) as text := match t.shape {
 	LetIn(binder, type, value, body) => "(let ${bound_name(depth)} : ${lean_term(x, type, depth)} := ${lean_term(x, value, depth)}; ${lean_term(x, body, depth + 1)})"
 	Numeral(value) => "(nat_lit ${value})"
 	Large(value) => "(nat_lit ${digits(value)})"
-	Quoted(value) => raise TEXT_LEFT_OUT
+	Quoted(value) => "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
 	Projection(structure, field, of) => projection_lean(x, structure, field, lean_term(x, of, depth), depth)
 }
 /* A field of a structure is read by its place; Lean reads by place only a type alone in its block with no field of
