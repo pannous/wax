@@ -384,7 +384,7 @@ definers_of(program: Node) as Definers := Definers(text(file_number(file_of(prog
    long the path; a file it holds no source of, code given as text, counted in without one */
 file_number(file: text) as int := {
 	if not sources_read.has(file) { sources_read[file] = "" }
-	index_of(sources_read.keys, file)
+	key_place(sources_read, file)
 }
 # Give a program the count its stage left.
 with_definers(program: Node, ids: Definers) as Node := with_fact(program, DEFINERS, Number(ids.count))
