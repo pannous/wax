@@ -397,7 +397,7 @@ result_wanted(argument: Node, at: int, outer: list<Signature>, s: TypingState) a
 	# a function's name is the function where one definition takes its type there: `on exit {…}` beside exit();
 	# a map written out is of the map type one definition takes there, `paint(glow, {speed: 2})` a map<text, any>
 	taken = outer.map(definition => parameter_type_at(definition, at)).compact().unique()
-	named = if names_function(argument) then taken.filter(type => case_named(type, argument, s) != ø or function_wanted(type) != ø and scoped_definitions(argument, s).flat_map(scope => scope).any(definition => definition.parameters == (function_wanted(type)!).parameters)) else if is_map_written(argument) then taken.filter(type => key_type(type) != ø and not has_letters(type)) else []
+	named = if names_function(argument) then taken.filter(type => case_named(type, argument, s) != ø or function_wanted(type) != ø and scoped_definitions(argument, s).flat_map(scope => scope).any(definition => #definition.parameters == #((function_wanted(type)!).parameters))) else if is_map_written(argument) then taken.filter(type => key_type(type) != ø and not has_letters(type)) else []
 	if #named == 1 { return named#1 }
 	results = results_written(argument, s)
 	if #results < 2 { return ø }

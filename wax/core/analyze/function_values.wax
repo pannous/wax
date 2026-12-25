@@ -218,10 +218,11 @@ function_named_typed(n: Node, expected: Term?, s: TypingState, f: TypeFrame) as 
 	parts = function_wanted(expected)
 	# the innermost scope's one function of the name is the one meant: a program's `next` beside the types' iterator word
 	meant = if parts == ø then scopes#1 else scopes.flat_map(scope => scope)
-	if #meant > 1 and (parts == ø or parts!.parameters.any(type => is_unsettled(type, s))) {
+	open = parts == ø or parts!.parameters.any(type => is_unsettled(type, s))
+	if open and #meant > 1 {
 		return overload_set(n, if parts == ø then meant.map(definition => #definition.parameters).filter(count => count > 0).min else #parts!.parameters, s, f)
 	}
-	chosen = if parts == ø then meant#1 else chosen_definition(n, n, scopes, parts!.parameters.map(type => with_type_of(placed_like(symbol(PARAMETER_WORD), n), type)), parts!.result, s, ø)
+	chosen = if open then meant#1 else chosen_definition(n, n, scopes, parts!.parameters.map(type => with_type_of(placed_like(symbol(PARAMETER_WORD), n), type)), parts!.result, s, ø)
 	name_as_value(with_fact(with_binding(placed_like(symbol(text(n)), n), DefinitionKind.Function), DEFINED_AT, defined_name(define_of(chosen, s))))
 }
 name_as_value(n: Node) as Node := with_type_of(n, function_value_type(place_key(defined_at(n)), []))
