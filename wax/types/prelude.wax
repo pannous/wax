@@ -251,6 +251,13 @@ list(xs: list<T>) as list<U> := {
 	for x in xs { out.add(U(x)) }
 	out
 }
+/* the same copy of a list given as one of another item type, a list<any> as a list<int>: each item is taken as a single
+   value given there is, so an any holding "7" is refused and never read as 7 */
+list(xs: list<T>, as_given: bool) as list<U> := {
+	out: list<U> = []
+	for x in xs { item: U = x; out.add(item) }
+	out
+}
 # a value as an any, the maker `x as any` calls as every type's: the value held boxed
 any(value: T) as any := value
 # the largest index an open range reaches, the largest small int (kernel/magnitude.wax SMALL_LIMIT), where a range left open ends: `xs[2 ..]` is Range(2, LAST_INT), every item from the place 2 on

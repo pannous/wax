@@ -156,3 +156,18 @@ price: float = product["price"]
 halved(x: float) as float := x / 2
 float_held(x: any) as text := try { y: float = x; "${y + 0.5}" } catch { "no float" }
 check("an int an any holds is a float where one is wanted, a text never", [text(price + 0.5), text(halved(held_any(5))), float_held(1), float_held("1")], ["3.5", "2.5", "1.5", "no float"])
+# an any is checked where another type is wanted, each item of a list too (wiki/conversion.md)
+eights = [8]
+eights += [held_any(5)]
+misfits = 0
+try { eights += [held_any("7")] } catch { misfits += 1 }
+try { eights += [held_any("x")] } catch { misfits += 1 }
+check("a list added to a list of ints gives it the ints its anys hold, never a text read as one", [misfits, eights], [2, [8, 5]])
+summed(xs: list<int>) := xs.sum
+summed_held(xs: list<any>) as int := try { summed(xs) } catch { -1 }
+check("a list of anys is given as a list of ints where each holds one", [summed_held([1, 7]), summed_held([1, "7"])], [8, -1])
+as_floats(xs: list<any>) := try { xs as list<float> } catch { [] as list<float> }
+check("a list of anys as a list of floats takes the ints they hold as floats, and no text", [as_floats([1, 2.5]), as_floats([1, "7"])], [[1.0, 2.5], []])
+heights = [2.5]
+heights += [held_any(1)]
+check("a list of floats takes the int an any holds as a float", heights, [2.5, 1.0])
