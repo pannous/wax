@@ -264,3 +264,9 @@ check("a tree mirrored twice is the tree", verified("mirrored_twice", TREES + "l
 check("a tree mirrored once is not every tree", unproved(verified("mirrored_once", TREES + "law mirrored_once(tree: Tree): mirror(tree) == tree"), "mirrored_once"), yes)
 write(staged("evens.wax"), "theorem twice_is_even(x: int, y: int, h: x == 2 * y): even(x) := by arithmetic\n")
 check("a proof by a used module's theorem that has a hypothesis is Proved and rests on nothing", verified("module_theorem", "use \"evens.wax\"\nlaw four_times(k: int, x: int, h: x == 2 * k): even(x) := by twice_is_even"), "four_times: Proved")
+
+# a proof past a value that may be missing (wiki/proof.md "What a proof rests on"): it names Fail where no value of the type is known
+BELOW := "type below = int where it < it\nsmall(n: int): below := n\n"
+check("a proof that needs a value of a type without any names Fail", lines_with(verified("rests_fail", BELOW + "law hidden(n: int, h: n == 987654321): small(n) < small(n)"), "hidden: Proved, rests on Fail"), 1)
+check("a law about a remainder rests on nothing", verified("remainder", "law kept(n: int): n % 7 < 7"), "kept: Proved")
+check("Fail proves no law by itself", unproved(verified("fail_no_lemma", BELOW + "law wrong(n: int, h: n == 987654321): n == 7"), "wrong"), yes)

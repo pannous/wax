@@ -302,9 +302,9 @@ axioms_of(e: Environment, constant: Term) as list<text> := {
 	axioms_kept = e.axioms.get(constant_id(constant)) ?? []
 	axioms_kept.map(id => e.log#id.name)
 }
-# what the declaration of this id rests on, through the constants of these terms; `own` is yes for an axiom
+# what the declaration of this id rests on, through the constants of these terms; `own` is yes for an axiom: it rests on itself, as Fail does
 rests_on(e: Environment, id: int, terms: list<Term>, own: bool) := {
-	resting: list<int> = if own then [id] else []
+	resting: list<int> = if own or e.log#id.name == FAIL_WORD then [id] else []
 	for used in terms.flat_map(constants_in) {
 		for axiom in e.axioms.get(constant_id(used)) ?? [] { if not resting.contains(axiom) { resting += [axiom] } }
 	}

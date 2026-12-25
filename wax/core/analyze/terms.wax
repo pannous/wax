@@ -33,6 +33,7 @@ use kernel.logic
 # a value a type depends on that acts, so the kernel never reads it
 ACTING_TYPE := "a type may depend only on values the program computes without acting"
 ROW_MARK := "prim"
+FAIL_KNOWN := "·Fail"
 # The binder names an arm's premise that the bool is the arm's case in a proof by cases.
 CASE_PREMISE := "·case"
 # the name a top-level value is the kernel's constant by, before its place
@@ -942,13 +943,27 @@ row_constant(operation: text, types: list<Term?>, written: list<Term?>) as Term 
 }
 # the name a row's constant takes: its operation and the types it takes and gives as written, `prim i64.add i64 -> i64 -> i64`
 row_name(operation: text, written: list<Term?>) as text := "${ROW_MARK} ${operation} ${written.map(part => shown(part!)).join(" -> ")}"
-/* Fail at a type: an opaque row that computes nothing and rests on nothing, so a law computing past it is proved and one
-   whose proof keeps it is not (prove/verify.wax) */
+/* Fail at a type computes nothing: where the type has a known value an opaque function of it, resting on nothing, else a
+   row, named in what keeps it (environment.wax rests_on), never an axiom, as provers must not use it as a law: it proves anything */
 failed(type: Term, c: Checker) as Term := {
-	if named_id(TYPES.environment, FAIL_WORD) == ø {
-		declared(TYPES.environment, Declaration(FAIL_WORD, [FAIL_LEVEL], pi("A", universe(Parameter(FAIL_LEVEL)), bound(0)), Row(FAIL_WORD)))
+	known = known_value(type, c)
+	name = if known == ø then FAIL_WORD else FAIL_KNOWN
+	sort = universe(Parameter(FAIL_LEVEL))
+	if named_id(TYPES.environment, name) == ø {
+		declared(TYPES.environment, if known == ø then Declaration(name, [FAIL_LEVEL], pi("A", sort, bound(0)), Row(name)) else Declaration(name, [FAIL_LEVEL], pi("A", sort, pi("known", bound(0), bound(1))), Opaque(lambda("A", sort, lambda("known", bound(0), bound(0))))))
 	}
-	apply(constant(named_id(TYPES.environment, FAIL_WORD)!, FAIL_WORD, [level_of(c, type)]), type)
+	apply_all(named_constant(name, [level_of(c, type)]), [type, known].compact())
+}
+# a type's first case that is of the type with a known value for each field it takes: 0, no, []; ø where none is found
+known_value(type: Term, c: Checker, above: list<Term> = []) as Term? := {
+	found = computed(c, type)
+	facts = inductive_facts(TYPES.environment, head(found)) ?? return ø
+	unfound: Term? = ø
+	if above.contains(found) then ø else (1 to #facts.cases#(type_place(facts, head(found)))).list().fold(unfound, (kept: Term?, place: int) => kept ?? known_case(apply_all(block_case(facts, head(found), place), arguments(found).take(facts.block.parameters)), found, c, above + [found]))
+}
+known_case(value: Term, wanted: Term, c: Checker, above: list<Term>) as Term? := {
+	type = computed(c, type_of(c, value))
+	if type.shape is Pi then known_case(apply(value, known_value(taken(type), c, above) ?? return ø), wanted, c, above) else if equal(c, type, wanted) then value else ø
 }
 /* variables in scope, each after the variables its type reads: a premise a match carries reads the bound of the
    recursion around it, which no binder of the code names */
