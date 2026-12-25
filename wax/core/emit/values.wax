@@ -98,7 +98,7 @@ own_layout(type_name: Term, at: Node?, m: WasmModule, records: Records) as list<
 	word_like = is_word(type_name) or worded or universe_level(type_name) != ø
 	if not word_like or function_value_key(type_name) != ø then compound_layout(type_name, at, m, records)
 	else if worded then word_layout(type_name, m, records)
-	else word_layout(subtype_base(type_name, records) ?? type_name, m, records)
+	else layout_of(subtype_base(type_name, records) ?? return word_layout(type_name, m, records), m, records)
 }
 /* a type without its narrowings: a refinement or a shape is laid out as its parent, `list<int where it > 0>` as
    `list<int>`, `Record` as Node; a narrowing exists for typing and proofs only, so every layout and every key built from
