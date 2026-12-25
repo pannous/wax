@@ -41,7 +41,7 @@ recursive_term(typed: TypedFunction, x: Entering) as Term? := {
    given the other arguments; ø for a body that calls itself on a value below none (x: the reading under the
    function's parameters, the variables of the body's term its Define holds) */
 course_compiled(typed: TypedFunction, x: Entering) as Term? := {
-	body = beta(recursive_term(typed, x) ?? return ø, x.variables)
+	body = opened(beta(recursive_term(typed, x) ?? return ø, x.variables), instance_key(typed), x.c)
 	by_equations = equating(x.c)
 	taken = taken_value(body, by_equations) ?? return ø
 	place = x.variables.index_where(variable => same(variable, taken))
@@ -75,12 +75,29 @@ coursed(typed: TypedFunction, place: int, taken: Term, wrap: (Term) -> Term, bod
 		known = riding.fold(before, (met: list<Local>, variable: Term) => met + entered(x.c, NO_BINDER, all_replaced(type_of(x.c, variable), [taken] + riding, [value] + variables(met))))
 		at_case = (t: Term) => all_replaced(t, [taken] + riding, [value] + variables(known))
 		within = inside.under(known, known.map(each => NO_BINDER))
-		cased = at_case(body)
+		cased = opened(at_case(body), instance_key(typed), x.c)
 		next = taken_value(cased, by_equations)
 		case = if next == ø or not holds_variable(value, next!) then compiled(cased, Compiling(plain, [], [], GUARD_DEPTH), within) else coursed(typed, place, next!, (v: Term) => replaced_by(at_case(wrap(taken)), variable_id(next!), v), cased, within, by_equations)
 		lambdas(known, case ?? impossible(known, at_case(replaced_by(result, parameter, wrap(taken))), x.c) ?? return ø)
 	}), taken, x) ?? return ø
 	apply_all(split, riding)
+}
+/* a body with its parts in place, so a call of the function, of this name, stands on the value it is given and no proof
+   is carried where only a value is read: a function applied is its body at the arguments, a let of no such call its
+   value, `k = n - 1` of an arm `successor(k)`, and a field of a value made there that field */
+opened(t: Term, name: text, c: Checker) as Term := {
+	if head(t).shape is Lambda and arguments(t) is not empty { return opened(beta(head(t), arguments(t)), name, c) }
+	match t.shape {
+		LetIn(binder, type, held, body) => if not names_constant(held, name) { return opened(instantiated(body, held), name, c) }
+		Projection(structure, field, of) => {
+			made = opened(of, name, c)
+			facts = one_case_facts(c.environment, structure)!
+			count = facts.fields#type_place(facts, structure)#1
+			return if made_by(made, block_case(facts, structure, 1), facts.block.parameters + count) then case_fields(made, count)#field else projection(structure, field, made)
+		}
+		_ => ø
+	}
+	rebuilt(c, t, part => opened(part, name, c))
 }
 # a value of any type from a fact that computes to no == yes, `negative(c) >= 0` of a nat; ø where none does
 impossible(known: list<Local>, type: Term, c: Checker) as Term? := absurd(type, (known.find(fact => equal(c, fact.domain, truth_stated(TYPES.environment, (TYPES.environment.literals!).no_case))) ?? return ø).variable, c)
@@ -339,7 +356,7 @@ measured_compiled(typed: TypedFunction, x: Entering) as Term? := {
 	premise = entered(x.c, MEASURE_PREMISE, at_most_yes(start, successor_of(TYPES.environment, bound.variable)))
 	course = Course(instance_key(typed), 0, value => value, equating(x.c), measured: Measured(measure, below.variable, bound.variable, result))
 	known = locals.map(local => Known(local.variable, premise.variable))
-	body = compiled(beta(term, variables(locals)), Compiling(course, known, [], 0), x.under([bound, below, premise], [NO_BINDER, NO_BINDER, NO_BINDER])) ?? return ø
+	body = compiled(opened(beta(term, variables(locals)), instance_key(typed), x.c), Compiling(course, known, [], 0), x.under([bound, below, premise], [NO_BINDER, NO_BINDER, NO_BINDER])) ?? return ø
 	at_step = lambdas([bound, below] + locals + [premise], body)
 	# the levels the result and the recursion's motive live at, so a proof or a function of types is read too
 	recursion = apply_all(named_constant(recursor_name(COUNT), [level_of(x.c, bounded(k.variable))]), [lambdas([k], bounded(k.variable)), at_zero, at_step, start])
