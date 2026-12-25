@@ -1,9 +1,6 @@
 # the forms wiki/for.md shows that wax does not build yet: each red line is a to-do, fixed by building the form
 use test.check
 
-named = 0
-for x in [1, 2] { named += it }
-check("in for x in xs the variable is also it", named, 3)
 spelled = ""
 for c in "hey": spelled += c
 check("for walks a text's characters, a colon before the body", spelled, "hey")

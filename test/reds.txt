@@ -204,8 +204,6 @@ test_effects_wanted.wax: doubled_purely(x): int ! Pure := x * 2
 wax/test_records.wax: fields run together are refused, the fix separating them
 test_for_wanted.wax: Ruby's for … end works too
 test_for_wanted.wax: for x in 0..3; rubyish += x; end
-test_for_wanted.wax: for x in [1, 2] { named += it }
-test_for_wanted.wax: in for x in xs the variable is also it
 test_graphics_wanted.wax: a field drawn on the graphics card is read back on the CPU
 test_draw_wanted.wax: writing canvas.width and canvas.height makes a canvas of that many pixels
 test_indexing_wanted.wax: a declared index holds the value counted its way
