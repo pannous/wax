@@ -11,3 +11,12 @@ bigger := xs where it > 1
 filtered := xs.filter(it > 1)
 check("a definition whose condition names it is a value", bigger, [2, 3])
 check("a definition whose filter's argument names it is a value", filtered, [2, 3])
+check("it belongs to the innermost block", [[1,2],[3]].map { it.map { it*10 } }, [[10, 20], [30]])
+
+# at the top level it is the last result; a statement that gives no value is passed over
+3 + 4
+check("it is the last result at the top level", it + 1, 8)
+
+3 + 4
+last_doubled = it * 2
+check("it is the last statement's value", last_doubled, 14)
