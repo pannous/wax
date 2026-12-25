@@ -177,3 +177,13 @@ one_above(n: int, xs: list<int> where it.any(x => x > n)): int := #xs + n
 check("a condition's own function names its parameter with a letter", [counted([1, 2]), paired([1, 2], [3, 4]), one_above(2, [5])], [2, 4, 3])
 counted_one(n: int) as text := "${counted([n])}"
 check("a condition's own function refuses an item it says no to", failure(() => counted_one(0)).contains("refused by condition"), yes)
+class Raffle { tickets: int where tickets > 0; prize: int where prize < tickets or prize == 0; name: text }
+enum Slot { taken_by(guest: int where guest > 0); vacant }
+guest_of(slot: Slot) as int := match slot { taken_by(guest) => guest; vacant => 0 }
+class Ticket { number: int where number > 0 }
+ticket_of(n: int) as text := "${Ticket(n)}"
+slot_of(n: int) as text := "${taken_by(n)}"
+with_three(change: (n: int where n > 0) -> int): int := change(3)
+check("a field's condition may name the field", [Raffle(5, 2, "spring").prize, guest_of(taken_by(4)), recursor(guest => guest + 1, 0, taken_by(4))], [2, 4, 5])
+check("a field's condition naming the field refuses what does not meet it", [failure(() => ticket_of(0)), failure(() => slot_of(0))].map(said => said.contains("refused by condition: it > 0")), [yes, yes])
+check("a function type's parameter may be named in its condition", with_three(n => n * 2), 6)
