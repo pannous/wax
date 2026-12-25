@@ -117,7 +117,7 @@ untaken_part(called: Node, counted: list<Signature>, type: Term, at: int, s: Typ
 		refused(called, "this may be given ${type_text(untaken)}, which no ${called} takes: define ${called} for ${type_text(untaken)}")
 	}
 }
-dispatcher_name(called: Node, counted: list<Signature>, types: list, s: TypingState) as Node := name_for("${called}(${types_text(types)})", defined_name(define_of(counted#1, s)), called)
+dispatcher_name(called: Node, counted: list<Signature>, types: list, s: TypingState) as Node := name_for("${called}(${types_text(types, yes)})", defined_name(define_of(counted#1, s)), called)
 # The dispatching function of that name covers the definitions that take the number of arguments given.
 dispatching_named(name: Node, called: Node, counted: list<Signature>, types: list, s: TypingState) as Signature := {
 	known = definition_keyed(place_key(name), s)
