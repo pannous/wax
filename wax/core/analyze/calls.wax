@@ -929,6 +929,7 @@ replaced(definition: Signature, definitions: list<Signature>) as bool := has_fac
    not (wiki/polymorphism.md), one writing no result fitting any; else, unless only the hiding one is derived, a nearer
    scope's hides those farther out, and in one scope the one giving that very type the others */
 unhidden(definitions: list<Signature>, scopes: list, expected: Term?, s: TypingState) as list<Signature> := {
+	if #definitions < 2 { return definitions }
 	depths = definitions.map(definition => depth(definition, scopes))
 	outermost = depths.fold(0, (most, each) => max(most, each))
 	fits = definitions.map(definition => wants_value(expected) and (definition.result == ø or conversion(definition.result, expected, s) != ø))
