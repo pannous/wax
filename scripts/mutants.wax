@@ -428,7 +428,7 @@ kernel_tried(roll: int, each_theorem: int, programs: int) := {
 		}
 	}
 	print "${made} changes: ${answers.keys.map(kind => "${answers[kind]} ${kind}").join(", ")}"
-	write(LEAN_FILE, lean_written(TYPES.environment))
+	write(LEAN_FILE, lean_file(lean_exported(TYPES.environment, {})))
 	lean = run(["lean"] + LEAN_DEPTH + [LEAN_FILE], seconds: LEAN_SECONDS, merged: yes)
 	if lean.status != 0 { failures += ["Lean refuses ${LEAN_FILE}:\n${lean.out}"] }
 	for failure in failures { print "FOUND (roll ${roll}) ${failure}" }
