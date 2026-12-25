@@ -3,6 +3,13 @@
 A plan, no code. It covers findings 3 and 7 of notes/audit/review-2026-12.md and the `declaring` memo.  
 The shares below are the review's, read at 5e0f933cd; step 0 reads them again on main before anything is built.  
 
+## Conclusion  
+
+Speed alone does not carry this plan. In a profile of a self-compile at 07d6640 building the keys is 3.7% (place_key,  
+its callees counted in), the comparison of texts directly under fact_of 0.9%, and a definer's key kept as a fact saves  
+0.5%. All text comparison is 7.6% and all hashing of texts 4.1%, most of it not for keys. Garbage collection is 20%.  
+A text key's slot computed in machine words (types/maps.wax slot_of) costs 1.5% more instructions than hashed does.  
+
 ## What is slow  
 
 - A definition's key is a text, `"151#56 add (int, int) -> int"`, joined again at each of the 110 uses of  
