@@ -85,6 +85,9 @@ wax_seed(): i64 from "c"
 wax_seed_size(): i64 from "c"
 # wax's folder in the user's cache folder, by the system (main.c)
 wax_cache_folder(): text from "c"
+# the seed folder at the path held as in use by this run, 0 if there is none; the seeds no run used for days deleted
+wax_seed_held(folder: text): i64 from "c"
+wax_old_seeds_deleted(cache: text): ø from "c"
 /* the folder of wax's parts: the seed folder beside this executable, or the cache's folder the seed built into it is
    unpacked into, at its first run */
 seed_folder_found() as text := {
@@ -92,7 +95,11 @@ seed_folder_found() as text := {
 	if name == "" { return folder_part(executable_path) + SEED_FOLDER }
 	cache = wax_cache_folder()
 	folder = cache + name
-	if access(folder, EXISTS) != 0 { seed_unpacked(cache, folder) }
+	if wax_seed_held(folder) == 0 {
+		seed_unpacked(cache, folder)
+		wax_seed_held(folder)
+		wax_old_seeds_deleted(cache)
+	}
 	folder + "/"
 }
 /* the seed built into this executable unpacked into the folder, through a part renamed to it, so a run never reads

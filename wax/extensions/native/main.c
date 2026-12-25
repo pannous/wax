@@ -3,8 +3,15 @@
 // glue.awk calls the C functions the program imports. wasm2c takes no GC type, so the program keeps its texts, lists,
 // enums and class instances in the memory (wax/extensions/native/memory.wax); maps, `any`, enums whose cases have
 // fields and try/catch stay GC values a native program cannot use
+#include <dirent.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+#ifndef _WIN32
+#include <sys/file.h>
+#endif
 #include "program.h"
 #include "native/wasi.c"
 
@@ -147,6 +154,48 @@ const char* wax_cache_folder(void) {
 #endif
 	return folder;
 }
+// The seeds unpacked in the cache folder (linking.wax), one folder for each version of wax: a run holds its own locked
+// until it ends and marks it used now, so the others can tell which are in use and which are old
+enum { SEED_KEPT_SECONDS = 3 * 24 * 60 * 60 };
+#ifndef _WIN32
+// the seed folder at the path held by this run; 0 where there is none, or another run just deleted it
+int64_t wax_seed_held(const char* folder) {
+	int held = open(folder, O_RDONLY | O_CLOEXEC);
+	if (held < 0) return 0;
+	if (flock(held, LOCK_SH) || access(folder, F_OK)) return close(held), 0;
+	futimens(held, NULL);
+	return 1;
+}
+// whether no run holds the seed folder and none used it lately; it is then renamed, so no run finds half of it
+static bool old_seed_renamed(const char* folder, const char* renamed) {
+	struct stat found;
+	int held = open(folder, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+	if (held < 0) return false;
+	bool old = !flock(held, LOCK_EX | LOCK_NB) && !fstat(held, &found) && S_ISDIR(found.st_mode) &&
+		time(NULL) - found.st_mtime > SEED_KEPT_SECONDS && !rename(folder, renamed);
+	close(held);
+	return old;
+}
+// the cache folder's old seeds deleted; each seed's folder has the name seed-<hash> (build.sh)
+void wax_old_seeds_deleted(const char* cache) {
+	DIR* listed = opendir(cache);
+	if (!listed) return;
+	for (struct dirent* entry; (entry = readdir(listed));) {
+		char folder[PATH_MAX], renamed[PATH_MAX], deleting[PATH_MAX + 16];
+		if (strncmp(entry->d_name, "seed-", strlen("seed-"))) continue;
+		snprintf(folder, sizeof folder, "%s%s", cache, entry->d_name);
+		snprintf(renamed, sizeof renamed, "%s.old-%s", cache, entry->d_name);
+		if (!old_seed_renamed(folder, renamed)) continue;
+		snprintf(deleting, sizeof deleting, "rm -rf '%s'", renamed);
+		system(deleting);
+	}
+	closedir(listed);
+}
+#else
+// Windows locks no folder: its seeds stay
+int64_t wax_seed_held(const char* folder) { return !access(folder, F_OK); }
+void wax_old_seeds_deleted(const char* cache) {}
+#endif
 // wax's seed folder built into this executable, a tar archive (build.sh --standalone: WAX_SEED its path, WAX_SEED_NAME
 // its name), which linking.wax unpacks once into the cache folder; a build without one names none, its seed folder
 // beside it

@@ -415,6 +415,15 @@ choice: Axiom"
 check "a standalone wax keeps its seed in the system's cache folder" "$(ls "$(cache_folder "$stage/home")" | grep -c '^seed-')" "1"
 [ "$(uname -s)" = Darwin ] || check "a standalone wax follows XDG_CACHE_HOME" "$(cd "$stage" && XDG_CACHE_HOME="$stage/caches" "$stage/standalone/wax" hello.wax 2>&1; ls "$stage/caches/wax" | grep -c '^seed-')" "Hello
 1"
+# the first run of a new standalone wax deletes the seeds no run used for three days, in a cache folder of the test's own
+seeds=$(cache_folder "$stage/seeds") && mkdir -p "$seeds"/{seed-old,seed-held,seed-recent,other-old} && touch -t 202001010000 "$seeds"/{seed-old,seed-held,other-old}
+python3 -c 'import fcntl, os, sys, time; fcntl.flock(os.open(sys.argv[1], os.O_RDONLY), fcntl.LOCK_SH); print("held", flush=True); time.sleep(600)' "$seeds/seed-held" >"$stage/holding" & holder=$!
+for ((waited = 0; waited < 100; waited++)); do [ -s "$stage/holding" ] && break; sleep 0.1; done
+seeds_after_run() { (cd "$stage" && HOME="$stage/seeds" "$stage/standalone/wax" hello.wax 2>&1); ls -A "$seeds" | sed -E 's/^seed-[0-9a-f]{6,}$/its own/' | sort; }
+check "a new standalone wax deletes the old seeds no run holds" "$(seeds_after_run)" "$(printf '%s\n' Hello "its own" other-old seed-held seed-recent)"
+kill "$holder"
+own_seed=$(find "$seeds" -maxdepth 1 -name 'seed-*[0-9]*') && touch -t 202001010000 "$own_seed"
+check "a run marks its seed as used" "$(seeds_after_run >/dev/null; find "$own_seed" -maxdepth 0 -mtime -1 | wc -l | tr -d ' ')" "1"
 # and wasmtime's static library beside the shared one (warp's scripts/wasmtime-c-api.sh) is linked into it whole
 # the libraries an executable loads beyond the system's own
 libraries_beyond_system() {
