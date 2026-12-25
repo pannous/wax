@@ -1315,7 +1315,8 @@ body_typed(typed: TypedFunction, definition: Signature, name: Node, parameters: 
 	# An axiom consists of its written type alone; its body is never read.
 	typed_body = if is_axiom(define_of(definition, s)) then with_type_of(body, wanted) else sought(body, () => typed_form(letters_marked(body, items), s, frame, typed.result), s, frame)
 	body_type = result_given(typed_body, frame, name, s)
-	given = read_type(body_type, base_or_self(written), s) ?? body_type
+	# a result not written leaves out a condition reading the parameters, which no caller can name
+	given = kernel_type(read_type(body_type, base_or_self(written), s) ?? body_type)
 	# a written result stays the result, `show(x: any): text := raise(…)`; one that writes none and never returns jumps
 	typed.jumps = typed.jumps or written == ø and jumps(typed_body) and frame.returns is empty
 	# the body gives the result, the one written or the body's and the returns' types joined: an int beside `return` an int?
