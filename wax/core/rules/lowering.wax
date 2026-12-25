@@ -383,7 +383,7 @@ call_arguments_lowered(language: Language, head: Node, arguments: list) as list<
 	named = if is_code_block(argument) then named_in(language, head, at, count, argument) else []
 	# a block after a call is the last parameter's, the ones before it left to their defaults: `p { "hello" }` of p(set: map = {}, content: block)
 	trailing = place == #arguments and is_code_block(argument) and not run_later and declared_taking(language, head, count + 1).any(signature => wants_code(signature.parameters.last, 0))
-	if named is not empty or run_later or trailing then { code = Fn(parameter_list(language, List(named.map(symbol), Round, Comma)), caller_written(lowered(language, argument))); if trailing then Key(symbol(BLOCK_WORD), Colon, code) else code }
+	if named is not empty or run_later or trailing then { code = Fn(parameter_list(language, List(named.map(symbol), Round, Comma)), caller_written(lowered(language, argument))); if trailing then Key(symbol(BLOCK_WORD), Colon, code) else if is_code_block(argument) then code else with_fact(code, Fact.RunLater, True) }
 	else if names_it(argument) and takes_code(language, head, at, count, 1, is_code_block(argument)) then it_function(language, argument)
 	else argument_lowered(language, argument)
 })

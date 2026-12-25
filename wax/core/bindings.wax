@@ -27,6 +27,8 @@ enum Fact {
 	Assigns = "assigns",
 	# CallerWritten on an assignment in a block given as an argument: it writes the program's variable of the name
 	CallerWritten = "caller written",
+	# RunLater on the function lowering made of an argument, `f(3)` of `go f(3)`: a variable called is given the argument
+	RunLater = "run later",
 	# UnionPart on a case pattern on a union, `red` on a Light or int: the value is seen as its enum first
 	UnionPart = "union part"
 }

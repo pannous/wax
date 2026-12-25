@@ -14,3 +14,7 @@ early(x: int) := { sign(n: int) := { if n < x { return "below" }; "above" }; [si
 check("an inner function returns early", early(5), ["below", "above"])
 plain(x: int) := { fact(n: int) as int := if n < 2 then 1 else n * fact(n - 1); fact(x) }
 check("an inner function that reads nothing around it calls itself", plain(5), 120)
+# a local name hides the program's function of that name, one that takes code included (wiki/Footguns.md "Parameter shadowing")
+attempted(times: int, test: () -> bool, used: bool = no) as bool := test() or used
+summed(n: int) := { attempted = (a: int, b: int, c: int) => a + b + c; attempted(n, 1, 2) }
+check("a local function named as one that takes code is given its arguments' values", summed(1), 4)
