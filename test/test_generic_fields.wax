@@ -56,3 +56,9 @@ class Pack<T> {
 check("a method of a generic class gives its letter's type", [Pack(2, x => x + 1).twice() == [2, 2], Pack("a", x => x + "b").twice() == ["a", "a"]], [yes, yes])
 check("a method calls a function the class holds", ["${Pack(2, x => x + 1).next()}", Pack("a", x => x + "b").next()], ["3", "ab"])
 check("a method takes and gives the letter's type", Pack(2, x => x + 1).with(5).next(), 6)
+# an instance written as data names its fields in any order, its letters bound by each field's own value
+class Two<A, B> { a: A; b: B; c: int = 5 }
+turned = Two{b: "x", a: 1}
+check("data names a generic class's fields in any order", [turned.a + turned.c, #turned.b], [6, 1])
+class Matched<T> { first: T; second: T; name: text }
+check("a letter two fields share is bound by both, a field of another type between them", Matched{name: "n", second: 2, first: 1}.second, 2)
