@@ -13,6 +13,7 @@ check("a law without binders that breaks is FAILED", verdicts("closed_broken", "
 check("a law over whole numbers is tried on them", verdicts("squares", "law squares:\n  for x: int\n  x * x % 4 != 2"), "squares: Tested")
 # a law the kernel proves of ints holds when run: a run computes exact ints as the kernel does (wiki/law.md "Checking a law")
 check("a law the kernel proves of ints holds when run past 64 bits", verdicts("square_positive", "law square_positive(x: int): x * x + 1 > 0"), "square_positive: Proved")
+check("a law the kernel proves of two negative factors holds when run", verdicts("negative_factors", "product_of(a: int, b: int): int := a * b\nlaw exact: product_of(0 - 2147483648, 0 - 2147483648) == 4611686018427387904"), "exact: Proved")
 check("a law over whole numbers shows the number that breaks it", verdicts("positive", POSITIVE), "positive: FAILED, counterexample x = 0")
 check("a law over truths shows the truth that breaks it by its word", verdicts("truth_broken", "law affirmed(b: bool): b == yes"), "affirmed: FAILED, counterexample b = no")
 check("a law the theory refuses leaves the other laws their verdicts", verdicts("beside_float", "law tested(x: float): x * 1.0 == x\n" + POSITIVE), "tested: Tested\npositive: FAILED, counterexample x = 0")

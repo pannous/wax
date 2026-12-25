@@ -273,8 +273,9 @@ big_literal(n: Node, p: Emission) as Code? := {
 	written = big_digits(n, p.m) ?? return ø
 	Code(I64, text_literal(written, p.m).instructions + runtime_call(p, INT_OF_DIGITS))
 }
-# factors smaller than this in size multiply to a small int: the root of kernel/magnitude.wax SMALL_LIMIT
-FACTOR_LIMIT := 1 << (SMALL_BITS ÷ 2)
+# factors whose bits, flipped where negative, lie below this multiply to a small int: a negative one's size is one more
+# than its flipped bits, so this is one less than the root of kernel/magnitude.wax SMALL_LIMIT
+FACTOR_LIMIT := (1 << (SMALL_BITS ÷ 2)) - 1
 # a shift count the machine takes as it is lies below this
 WORD_BITS := 64
 # the scratch locals an int row keeps its operands and result in, each function once per type, keyed apart from any
@@ -352,7 +353,7 @@ guard_failing(guard: Guard, operands: list<int>, result: int) as list<int> := ma
 }
 # whether any of these locals holds no small int (kernel/magnitude.wax SMALL_LIMIT): its top two bits differ, so it flipped by itself doubled is negative
 not_small(locals: list<int>) as list<int> := self_flipped(locals, 1, "i64.shl") + i64_const(0) + machine_row("i64.lt_s")
-# whether either factor reaches FACTOR_LIMIT in size: its bits flipped where it is negative
+# whether the factors' bits, flipped where negative, reach FACTOR_LIMIT
 large_factors(locals: list<int>) as list<int> := self_flipped(locals, SIGN_BIT, "i64.shr_s") + i64_const(FACTOR_LIMIT) + I64_GE_S
 # each local flipped by itself shifted, the results joined by or
 self_flipped(locals: list<int>, count: int, shift: text) as list<int> := ored(locals.map(local => local_get(local) + local_get(local) + i64_const(count) + machine_row(shift) + machine_row("i64.xor")), machine_row("i64.or"))

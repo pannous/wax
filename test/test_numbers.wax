@@ -123,3 +123,8 @@ held_values: list<any> = [1, 2.5]
 check("a held int meets a float", [text(held_numbers#1 + 0.5), text(held_values#1 * held_values#2), text(held_values#1 < 0.5), text(max(held_values#1, 2.5))], ["1.5", "2.5", "no", "2.5"])
 check("two held ints stay exact", held_values#1 + 9007199254740992, 9007199254740993)
 check("a list of ints and floats has a sum", text(sum(held_numbers)), "3.5")
+product_of(a: int, b: int): int := a * b
+least_factor = 0 - 2147483648
+first_big = product_of(1000000007, 1000000007) * 1000000007
+check("two equal negative factors give their exact product", product_of(least_factor, least_factor), 4611686018427387904)
+check("a product of small factors is no other big int", product_of(least_factor, least_factor) == first_big, no)
