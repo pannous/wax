@@ -50,6 +50,8 @@ while read -r kept; do
 		said=$(printed "$sample")
 		status=$?
 		[ "$said" = "$(cat "$samples/$kept")" ] && continue
+		# one that needs a library this machine lacks is skipped by its name, so it never hides another's failure
+		if missing=$(library_missing "$(cat "$stage/said.txt")"); then skipped "$sample" "$missing"; continue; fi
 		unlike+="$sample: $(diff <(echo "$said") "$samples/$kept" | sed -n 2,3p | cut -c1-120 | tr '\n' ' ')"
 		if [ $status != 0 ] || [ -z "$said" ]; then unlike+="status $status, said: $(tail -"$SAID_LINES" "$stage/said.txt" | cut -c1-300 | tr '\n' ' ')"; fi
 		unlike+=$'\n'
