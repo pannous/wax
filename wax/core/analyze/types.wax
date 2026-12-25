@@ -933,7 +933,7 @@ item_set_typed(n: Node, read: Node, value: Node, s: TypingState, f: TypeFrame) a
 	/* an item or an entry, read by a call of `#`, `xs[0]`, `m["a"]`, is given its value by its subject's set, as is a
 	   field of a class with a set (wiki/property.md) */
 	match place {
-		Call(called, arguments) => if text(called) == PLACE_WORD or text(called) == GETTER_WORD and #arguments == 2 then return word_called(n, SET_WORD, [given, arguments#1, arguments#2], ø, s, f) else if text(called) == ITEM_AT_INDEX then return word_called(n, SET_AT_INDEX, [given] + arguments, ø, s, f)
+		Call(called, arguments) => if text(called) == PLACE_WORD or text(called) == GETTER_WORD and #arguments == 2 then return word_called(n, SET_WORD, [given, arguments#1, arguments#2], ø, s, f) else if text(called) == ITEM_AT_INDEX then return word_called(n, SET_AT_INDEX, [given] + arguments, ø, s, f) else if text(called).starts_with(FIELD_MARK) then refused(n, "the fields of an any are only read: give the value its type first, `card: Card = item`")
 		Get(subject, key) => if hooked(SET_WORD, value_type(subject), s, f) then return word_called(n, SET_WORD, [given, subject, key_text(key)], ø, s, f)
 		_ => ø
 	}
