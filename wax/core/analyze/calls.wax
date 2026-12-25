@@ -1085,6 +1085,7 @@ trial_undone(trial: Trial, s: TypingState) := {
 	s.captured = s.captured.take(trial.captured)
 	while #s.widened > trial.widened { s.widened.pop() }
 	s.joined = ø
+	s.asked = ø
 }
 /* The parameter types a function nothing calls is typed at, its untyped parameters found as a protocol's are (wiki/
    function.md "Untyped and `any` parameters"): each untyped parameter is bound by the words its body passes it to, and
