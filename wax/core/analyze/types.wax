@@ -114,6 +114,8 @@ class TypingState {
 	dispatchers: list<Node> = []
 	# The typed functions' most recently joined effects (core/analyze/effects.wax).
 	joined: Joining? = ø
+	# the functions typed whole by now as a call is asked what it writes into, before their effects are joined
+	asked: Joining? = ø
 	# the joining the effects are written from, which every `effects of` answers (core/analyze/effects.wax)
 	final: Joining? = ø
 	captured: list<text> = []

@@ -67,7 +67,7 @@ instance_entered(typed: TypedFunction, by_key: map<text, TypedFunction>, s: Typi
 	# one whose body is still being typed has no definition yet, nor has any entry asking for it
 	if not typed.done and not s.typed_all { return waiting(s) }
 	# the effects are joined before the name is taken, so a loop the joining asks reads this function as any other
-	if not joined_whole(s) { effects_joined(s); return instance_entered(typed, by_key, s) }
+	if not holds_all(s.joined, s) { effects_joined(s); return instance_entered(typed, by_key, s) }
 	s.entering[name] = yes
 	# one changing a value in place is no constant at all, so a type reading it refuses it as acting; nor is a decision
 	joined = effects_joined(s)
