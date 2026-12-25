@@ -175,11 +175,8 @@ looped(body: Node, known: list<Finding>, s: TypingState, f: TypeFrame) as Node :
 	for bound in ends.filter(bound => rebound_since(bound, entry)) {
 		before = definer_in(bound.name, entry)
 		type = definer_type(bound.name, before, s, f)
-		if definer_type(bound.name, bound.definer, s, f) != type {
-			widened(bound.name, [type, definer_type(bound.name, bound.definer, s, f)], bound.definer, s)
-			refused(bound.definer, "${bound.name} is given a value of another type in this loop than it holds before it: give it that type before the loop, or use another name")
-		}
-		typed = ended(typed, copied(bound.name, bound.definer, before, type, s, f, bound.definer), s, EMPTY_TERM)
+		late = definer_type(bound.name, bound.definer, s, f)
+		if late == type { typed = ended(typed, copied(bound.name, bound.definer, before, type, s, f, bound.definer), s, EMPTY_TERM) } else if not widened(bound.name, [type, late], bound.definer, s) { refused(bound.definer, "${bound.name} is given a value of another type in this loop than it holds before it: give it that type before the loop, or use another name") }
 	}
 	typed
 }
@@ -193,8 +190,5 @@ jump_checked(n: Node, s: TypingState, f: TypeFrame) := bindings_kept(n, f.loop_e
 # A try's body can raise anywhere, so its handler and the code after it read the bindings it began with.
 try_checked(n: Node, entry: list<Bound>, s: TypingState, f: TypeFrame) := bindings_kept(n, entry, s, f, "inside this try")
 bindings_kept(n: Node, entry: list<Bound>, s: TypingState, f: TypeFrame, place: text) := for bound in f.bound {
-	if rebound_since(bound, entry) {
-		widened(bound.name, [definer_type(bound.name, definer_in(bound.name, entry), s, f), definer_type(bound.name, bound.definer, s, f)], bound.definer, s)
-		refused(n, "${bound.name} is given a value of another type ${place}: give it that type before, or use another name")
-	}
+	if rebound_since(bound, entry) and not widened(bound.name, [definer_type(bound.name, definer_in(bound.name, entry), s, f), definer_type(bound.name, bound.definer, s, f)], bound.definer, s) { refused(n, "${bound.name} is given a value of another type ${place}: give it that type before, or use another name") }
 }

@@ -1053,7 +1053,7 @@ trial_taken(s: TypingState) as Trial := Trial(s.conforming.keys, #s.functions, #
 # a test run as a trial, one that raises fails: what it added taken back where it fails
 tried(s: TypingState, test: () -> bool) as bool := {
 	trial = trial_taken(s)
-	does = try test() catch (e: text) { no }
+	does = try test() and #s.widened == trial.widened catch (e: text) { no }
 	if not does { trial_undone(trial, s) }
 	does
 }

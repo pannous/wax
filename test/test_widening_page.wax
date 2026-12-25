@@ -33,3 +33,7 @@ turns = [1]
 turns.add(1.5)
 turns.add("a")
 check("a list takes a float and then a text", turns, [1, 1.5, "a"])
+shown: map<text, () -> any> = {"level": () => { global level; level }}
+level = 0
+for part in [1.5 2.5] { level = part / 4 }
+check("a number a loop widens is read by a function made before it", (shown["level"])(), 0.625)

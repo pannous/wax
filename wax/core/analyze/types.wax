@@ -345,7 +345,9 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 	records_added(statements_in(program), s)
 	conditions_entered(conditions_typed(s), instances_keyed(s.functions), s)
 	library_typed = library_values(library).map(value => typed_form(value, s, top_frame(s), ø))
+	noted = #widened
 	typed = try typed_form(program, s, top_frame(s), ø) catch (e: text) { refused_all(s, [e.message]) }
+	if #widened > noted { refused_all(s, []) }
 	/* A build proves nothing (wiki/proof.md): where the provers answer, wax verify's, the library's laws tell the kernel
 	   what the words their statements call compute; only those calling a word the program
 	   reached are tried, as a law about words it never calls tells it nothing. */
@@ -696,7 +698,9 @@ records_added(statements: list, s: TypingState) := {
 # a statement typed under the reads its own file sees, a program's top running the statements of all its modules
 statement_read(statement: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 	reads_entered(file_of(statement) ?? s.reading, s)
-	typed_form(statement, s, f, expected)
+	noted = #s.widened
+	# one that widens a name is left out, so one typing finds every name to widen before the program is typed again
+	try typed_form(statement, s, f, expected) catch (e: text) { if #s.widened == noted then raise e.message else typed_form(Empty, s, f, ø) }
 }
 # A read applies where its word is seen: in the module declaring it and the files that use that module
 reads_entered(file: text, s: TypingState) := if file != s.reading {
@@ -832,12 +836,13 @@ receiver_of(name: Node) as Node := with_fact(with_binding(symbol(SELF_WORD), Def
 class WiderType { key: text; type: Term; at: Node }
 widening_of(name: Node, s: TypingState) as WiderType? := s.widened.reverse.find(each => each.key == place_key(defined_at(name)))
 widened_type(name: Node, s: TypingState) as Term? := (widening_of(name, s) ?? return ø).type
-# the name holds the type these join in, any where that is a union, or the collection it holds has items of it
-widened(name: Node, types: list<Term?>, at: Node, s: TypingState, collection: Term? = ø) := {
-	joined = filled(s.el, joined_all(types, s) ?? return ø)
+# the name holds the type these and its last widening join in, any where that is a union, or the collection it holds has items of it; no where that is no news
+widened(name: Node, types: list<Term?>, at: Node, s: TypingState, collection: Term? = ø) as bool := {
+	late = widened_type(name, s)
+	joined = filled(s.el, joined_all(types + [if collection == ø or late == ø then late else arguments(late!).last].filter(type => type != ø), s) ?? return no)
 	item = if is_union(joined) then ANY_TERM else joined
 	type = if collection == ø then item else apply_all(head(collection!), arguments(collection!).take(#arguments(collection!) - 1) + [item])
-	if not place_key(defined_at(name)) in s.fixed and not has_unknowns(type, s.el) and widened_type(name, s) != type { s.widened.add(WiderType(place_key(defined_at(name)), type, at)) }
+	if place_key(defined_at(name)) in s.fixed or has_unknowns(type, s.el) or late == type then no else { s.widened.add(WiderType(place_key(defined_at(name)), type, at)); yes }
 }
 items_widened(held: Node, given: Term?, at: Node, s: TypingState) := if is_variable(held) and type_word(value_type(held)!) in COLLECTION_WORDS then widened(held, [arguments(value_type(held)!).last, given], at, s, value_type(held))
 name_set_typed(n: Node, place: Node, value: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
@@ -1029,7 +1034,7 @@ is_law(definition: Signature, s: TypingState) as bool := match define_of(definit
    (wiki/Footguns.md: free variables are read at call time): of a type its statement settles */
 read_before_given(n: Node, s: TypingState, f: TypeFrame) as Term? := {
 	if not is_bound(n, Global) or f.typed_function == ø { return ø }
-	type = type_to_give(place_key(defined_at(n)), s, f) ?? unknown_type(s)
+	type = widened_type(n, s) ?? type_to_give(place_key(defined_at(n)), s, f) ?? unknown_type(s)
 	remembered(n, type, s, f)
 	s.unset += [place_key(defined_at(n))]
 	type
