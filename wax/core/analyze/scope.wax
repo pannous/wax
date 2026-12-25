@@ -458,7 +458,7 @@ phrase_given(n: Node, called: Node, arguments: list, scope: Scope) as list := {
    `shader { … }`, each a function that reads it (wiki/dsl.md) */
 values_given(called: Node, arguments: list, scope: Scope) as list := {
 	written = if #arguments == 1 then text_of(fact_of(arguments#1, WRITTEN)) ?? "" else ""
-	if names_variable(called, scope) { return arguments.map(argument => match argument { Fn(parameters, code) => if has_fact(argument, Fact.RunLater) then code else argument; _ => argument }) }
+	if arguments.any(argument => has_fact(argument, Fact.RunLater)) and names_variable(called, scope) { return arguments.map(argument => match argument { Fn(parameters, code) => if has_fact(argument, Fact.RunLater) then code else argument; _ => argument }) }
 	if not written.starts_with("{") or not named_in(scope, text(called)).any(definition => definition.fields == 2) { return arguments }
 	held = written.split(HOLE_SIGN).drop(1).map(led => name_leading(led)).unique.filter(name => named_in(scope, name).any(definition => LEXICAL_KINDS.contains(definition.kind)))
 	arguments + [List(held.map(name => Key(symbol(name), Colon, function_giving(symbol(name), arguments#1, name))), Curly, Comma)]
