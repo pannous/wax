@@ -1069,8 +1069,9 @@ as_declared(read: Node, by_rule: bool = no) as Node := match read { Prim(operati
 /* a boxed path's value where a type is wanted: tested for each type that passes as it and read so, `text(c)` of a char
    that passed `is text`; the last way where none of them is held, the value of the wanted type itself */
 tested_reads(held: Node, wanted: Term, last: Node, at: Node, s: TypingState, f: TypeFrame?) as Node := readers_of(wanted, s).fold(termed(last, s, f), (otherwise, given) => with_type_of(placed_like(If(termed(boxed_tested(held, given, at), s, f), as_read(termed(unboxed(held, given, at), s, f), wanted, s, f), otherwise), at), wanted))
-# the types that pass as a wanted one and read as it by a declared read, each tested where a held value may be one
-readers_of(wanted: Term, s: TypingState) as list<Term> := passing_types(wanted, s.reads).filter(given => given != wanted and read_found(given, wanted, s.reads) != ø)
+/* the types that pass as a wanted one and read as it by a declared read, each tested where a held value may be one; a
+   number read as another kind too, an int an any holds as a float */
+readers_of(wanted: Term, s: TypingState) as list<Term> := passing_types(wanted, s.reads).filter(given => given != wanted and read_found(given, wanted, s.reads) != ø) + new_reads(wanted, s.reads).map(read => read.given).filter(given => given in passing_types(NUMBER_TERM, s.reads))
 unboxed(read: Node, type: Term, at: Node) as Node := with_type_of(placed_like(Prim(symbol(text(OptionalValue)), [read]), at), type)
 /* A path a condition may find, its key: a variable's own, `x`, a field of a path, `m.pattern`, and an item of a path at
    a written place, `types#1`, and the place a condition gives its value, `(x = v) is int`; ø for any other form. A path

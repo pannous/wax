@@ -150,3 +150,9 @@ try { grown.push(held_any("x")) } catch { refusals += 1 }
 try { grown.insert(held_any("x"), 0) } catch { refusals += 1 }
 try { grown += [held_any("x")] } catch { refusals += 1 }
 check("a text an any holds is put in no list of ints", [refusals, #grown, grown#5], [4, 5, 4])
+# an int an any holds is given where a float is wanted, as `y: float = 1` is (wiki/conversion.md)
+product: map<text, any> = {name: "tea", price: 3}
+price: float = product["price"]
+halved(x: float) as float := x / 2
+float_held(x: any) as text := try { y: float = x; "${y + 0.5}" } catch { "no float" }
+check("an int an any holds is a float where one is wanted, a text never", [text(price + 0.5), text(halved(held_any(5))), float_held(1), float_held("1")], ["3.5", "2.5", "1.5", "no float"])
