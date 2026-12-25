@@ -118,6 +118,10 @@ def roundEnds : Outcome → Bool ⊕ Outcome
   | .left => .inl false
   | ending => .inr ending
 
+/-- A counted loop once its limit is known: while the place lies below it, the place goes up by one and the body runs. -/
+def counted (key : String) (limit : Int) (body : Form) : Form :=
+  .loop (.prim "int.lt" [.name key, .number limit]) (.block [.set key (.prim "int.add" [.name key, .number 1]), body])
+
 /-- The run of a form, to a depth. -/
 def run (program : Program) : Nat → State → Form → State × Outcome
   | 0, state, _ => (state, .deeper)
@@ -168,7 +172,11 @@ def run (program : Program) : Nat → State → Form → State × Outcome
         | .inr ending => (state, ending)
       | (state, .value _) => (state, .stuck "a loop by no truth")
       | ending => ending
-    | .count .. => (state, .stuck "a counted loop")
+    | .count key limit body =>
+      match run program depth state limit with
+      | (state, .value (.int limit)) => run program depth (state.write key (.int 0)) (counted key limit body)
+      | (state, .value _) => (state, .stuck "a count that is no int")
+      | ending => ending
     | .give value =>
       match run program depth state value with
       | (state, .value value) => (state, .given value)
@@ -224,6 +232,11 @@ theorem run_deeper (program : Program) (depth : Nat) : ∀ state form,
       rw [ih]; intro e; apply h; split <;> simp_all
     case choose condition yes no =>
       have c : (run program depth state condition).2 ≠ .deeper := by
+        intro e; apply h; split <;> simp_all
+      rw [ih _ _ c]
+      split at h <;> simp_all
+    case count key limit body =>
+      have c : (run program depth state limit).2 ≠ .deeper := by
         intro e; apply h; split <;> simp_all
       rw [ih _ _ c]
       split at h <;> simp_all
@@ -283,5 +296,9 @@ theorem runs_once {program : Program} {function : String} {values : List Value} 
 def factorial : Program := ⟨[⟨"factorial", ["n"], .choose (.prim "int.lt" [.name "n", .number 2]) (.number 1)
   (.prim "int.mul" [.name "n", .call "factorial" [.prim "int.sub" [.name "n", .number 1]]])⟩], []⟩
 #guard (run factorial 100 {} (.call "factorial" [.number 10])).2 = .value (.int 3628800)
+def summed : Program := ⟨[⟨"summed", ["n"], .block [.set "total" (.number 0),
+  .count "i" (.name "n") (.block [.choose (.prim "i64.eq" [.name "i", .number 3]) .again .nothing,
+    .set "total" (.prim "int.add" [.name "total", .name "i"])]), .name "total"]⟩], []⟩
+#guard (run summed 100 {} (.call "summed" [.number 10])).2 = .value (.int 52)
 
 end Language.Forms
