@@ -171,3 +171,14 @@ check("a list of anys as a list of floats takes the ints they hold as floats, an
 heights = [2.5]
 heights += [held_any(1)]
 check("a list of floats takes the int an any holds as a float", heights, [2.5, 1.0])
+# an any holding a value of an enum shows its name, in a list and a map too, and reaches the function for enums
+shown_held(x: any) := show(x)
+check("an any holding a case shows the case of its own enum", [shown_held(Weather.sunny), shown_held(Flavour.sour), shown_held(2)], ["sunny", "sour", "2"])
+held_cases: list<any> = [Weather.sunny, Flavour.sour, 3]
+check("a list of anys shows the cases it holds", "${held_cases}", "[sunny, sour, 3]")
+held_by_name: map<text, any> = {today: Weather.rainy}
+check("a map of anys shows the cases it holds", "${held_by_name}", "{today: rainy}")
+sort_of(e: enum) as text := "enum"
+sort_of(x: T) as text := "other"
+sort_held(x: any) := sort_of(x)
+check("an any holding a case takes the function for enums", [sort_held(Weather.sunny), sort_held(2)], ["enum", "other"])
