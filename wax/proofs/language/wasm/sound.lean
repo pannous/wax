@@ -621,10 +621,10 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
       have quiet : heap.Quiet s1 (s1.keeping c one two word) := ⟨later, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl⟩
       have h := global_put (stack := []) at_held is_held h
       have h := straight_ends (code := [.CONST (.I32 1)]) (stack := []) (stack' := [number (.I32 1)]) (locals := locals1) rfl h
-      have h := global_put (stack := []) (kept := two) at_filled (by simp [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds, apart, is_filled]) h
+      have h := global_put (stack := []) (kept := two) at_filled (by simp [Array.set!_eq_setIfInBounds, apart, is_filled]) h
       have h := global_ends (stack := []) (kept := { one with VALUE := int64 word }) at_held (by
         have inside := (Array.getElem?_eq_some_iff.mp is_held).1
-        simp [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds, Ne.symm apart, inside]) h
+        simp [Array.set!_eq_setIfInBounds, Ne.symm apart, inside]) h
       exact .inl ⟨_, s1.keeping c one two word, locals1, _, [_], give1, (Stands.int (later.2.1 _ _ holds)).all, later1.trans later, (good1.quiet quiet).fewer inner.grows, h⟩
     · next there =>
       obtain ⟨word, is, holds⟩ := stands there
@@ -949,7 +949,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     cases none
     cases one with | @int u a one =>
     cases two with | @int v b two =>
-    have h := straight_ends (stack' := number (.I32 (boolToU32 (apart ^^ (u == v)))) :: stack) (locals' := locals1) (code := [.RELOP (.inn .I64) (.int (if apart then .NE else .EQ))]) (by cases apart <;> simp [straight, bne] <;> rfl) h
+    have h := straight_ends (stack' := number (.I32 (boolToU32 (apart ^^ (u == v)))) :: stack) (locals' := locals1) (code := [.RELOP (.inn .I64) (.int (if apart then .NE else .EQ))]) (by cases apart <;> simp [straight] <;> rfl) h
     have equals : (u == v) = decide (a = b) := by rw [Bool.eq_iff_iff]; simpa using heap.one_word later1.1 one two
     rw [equals] at h
     rcases operate_cases carries.machine _ _ _ with much | ⟨_, same⟩

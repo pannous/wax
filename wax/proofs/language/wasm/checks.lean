@@ -797,7 +797,7 @@ theorem owns_known {heap : Heap functions} (check : compiles program places entr
     (known : heap.lists.lookup item = some made) (owned : helping entries listOwned [.list item] = some signature) : heap.Owns m signature.place item := by
   obtain ⟨takes_is, f, member⟩ := helping_is owned
   obtain ⟨right, address, callee, takes, gives, at_address, found, code, home, type, size, count⟩ := helps_known check installed member undefined
-  simp only [helps, takes_is, serves.lists, known, if_true, Bool.and_eq_true, beq_iff_eq] at right
+  simp only [helps, takes_is, serves.lists, known, ite_true, Bool.and_eq_true, beq_iff_eq] at right
   obtain ⟨_, ⟨⟨_, gives_is⟩, locals⟩, same⟩ := right
   obtain ⟨l, empty, locals, blank⟩ := scratch_is locals
   rw [takes_is] at count
@@ -821,13 +821,13 @@ theorem helps_operates {heap : Heap functions} (check : compiles program places 
   obtain ⟨⟨some_item, real⟩, right⟩ := right
   rw [serves.lists] at known
   rcases one with rfl | rfl | rfl
-  · simp only [show (itemRead = listOwned) = False from eq_false (by decide), if_false, if_true, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at right
+  · simp only [show (itemRead = listOwned) = False from eq_false (by decide), ite_false, ite_true, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at right
     obtain ⟨⟨⟨rfl, rfl⟩, no_locals⟩, right⟩ := right
     split at right <;> try cases right
     next refusal refuses =>
     exact item_operates (refusal := refusal) known at_address found type ⟨count, by rw [size]; cases given <;> simp_all [Ty.size]⟩ (by rw [code, all_alike_is right, ← no_locals]) home (serves.refuses _ refuses)
   all_goals
-    simp only [show (itemAdded = listOwned) = False from eq_false (by decide), show (itemAdded = itemRead) = False from eq_false (by decide), show (itemSet = listOwned) = False from eq_false (by decide), show (itemSet = itemRead) = False from eq_false (by decide), show (itemSet = itemAdded) = False from eq_false (by decide), if_false, if_true] at right
+    simp only [show (itemAdded = listOwned) = False from eq_false (by decide), show (itemAdded = itemRead) = False from eq_false (by decide), show (itemSet = listOwned) = False from eq_false (by decide), show (itemSet = itemRead) = False from eq_false (by decide), show (itemSet = itemAdded) = False from eq_false (by decide), ite_false, ite_true] at right
     split at right <;> try cases right
     rename_i owned owner
     have owns := owns_known check installed serves (undefined _ (by simp)) known owner

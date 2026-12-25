@@ -83,8 +83,9 @@ module_read() {
 	lean_modules "$name" >"$folder/$name.checked"
 	/usr/bin/grep "rests on\|error" "$folder/$name.checked"
 }
-# the functions of the module just read whose code is what their forms compile to
+# the functions of the module just read whose code is what their forms compile to; more of them may come, none may go
 compiled_functions() { /usr/bin/grep "^  .*(" "$folder/$1.checked" | /usr/bin/grep -v "^  not "; }
+check_compiled() { check "$1" "$(compiled_functions "$2" | /usr/bin/grep -Fx "$3")" "$3"; }
 
 lean_modules bits runs instructions straight guards arrays calls rows standing patterns compiled records spans helpers >"$folder/modules.said"
 check "a finished call of code that stands for forms ends as the forms mean: a value, a raise or a trap" "$(lean_modules sound)" \
@@ -99,7 +100,7 @@ check "a finished call of factorial's emitted wasm gives the kernel's own factor
 "factorial_runs rests on Classical.choice, Quot.sound, propext
 factorial_compiles rests on propext
 factorial_in_wasm rests on Classical.choice, Quot.sound, propext"
-check "the emitted wasm of these functions, the library's own among them, is what their forms compile to" "$(compiled_functions factorial)" \
+check_compiled "the emitted wasm of these functions, the library's own among them, is what their forms compile to" factorial \
 "  -(int) → int
   abs(int) → int
   ÷(int, int) → int
