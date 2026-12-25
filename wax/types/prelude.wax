@@ -87,6 +87,9 @@ int_of_digits(written: text) as int := int_of_text(written)
 &(a: bool, b: bool) as bool := a and b
 |>(x: T, f: (T) -> R) as R := f(x)
 |(x: T, f: (T) -> R) as R := x |> f
+# of two functions the one that runs both in reading order, `(double | print)(2)` prints 4 (wiki/pipe.md, wiki/&.md)
+|(f: (A) -> B, g: (B) -> C) := x => g(f(x))
+&(f: (A) -> B, g: (B) -> C) := f | g
 # exclusive or: of two ints bit by bit, `5 xor 3` is 6; of two bools yes when they differ
 xor(a: int, b: int) as int := prim int.xor(a, b)
 xor(a: bool, b: bool) as bool := a != b
