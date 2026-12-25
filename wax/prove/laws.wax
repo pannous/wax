@@ -500,7 +500,7 @@ is_hypothesis(binder: Node, binders: list<text>, language: Language) as bool := 
 is_truth_written(statement: Node, language: Language) as bool := match unwrapped(statement) {
 	Call(called, items) => if text(called) == "->" then no else if text(called) == "not" then #items == 1 and is_truth_written(items#1, language) else operator_spelled(language, text(called)) != ø
 	Symbol(name) => no
-	Key(called, Op.None, List(items, Bracket.Round, separator)) => no
+	Key(called, Op.None, List(items, Bracket.Round, separator)) => is_truth_written(refitted(Call(called, items), statement), language)
 	_ => yes
 }
 
