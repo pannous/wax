@@ -9,6 +9,10 @@ abbrev widen : instr := .CVTOP (.inn .I64) (.inn .I32) (.EXTEND .U)
 theorem widens (c : u32) : cvtop_dispatch (.inn .I32) (.inn .I64) (.EXTEND .U) (numval.I32 c).toBits = [c.toUInt64] := by
   simp only [cvtop_dispatch, extend__, iextend_, numval.toBits, to_i32, List.cons.injEq, and_true]
   rw [← UInt64.toNat_inj]; simp [size_]
+abbrev narrow : instr := .CVTOP (.inn .I32) (.inn .I64) .WRAP
+theorem narrows (w : u64) : cvtop_dispatch (.inn .I64) (.inn .I32) .WRAP (numval.I64 w).toBits = [w.toUInt32.toUInt64] := by
+  simp only [cvtop_dispatch, wrap__, numval.toBits, List.cons.injEq, and_true]
+  rw [← UInt64.toNat_inj]; simp [size_]; omega
 theorem kind32 (c : u32) : (numval.I32 c).ntype = .inn .I32 := rfl
 theorem wide_word (w : u64) : numval.ofBits (.inn .I64) w = .I64 w := rfl
 /-- Runs code that also reads structs and arrays and changes a number's width; `none` where it could trap. -/

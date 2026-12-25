@@ -392,4 +392,73 @@ theorem row_runs {m : moduleinst} {locals : Locals} {stack : List val} (row : Ro
   have at_o := at_same (value := fast) sizes.2
   obtain ⟨s', value, later, right, h⟩ := guarded slow_right asked ready (by rw [straight_get at_l, straight_get at_r]; rfl) (by rw [straight_get at_o]; rfl) one two good h
   exact ⟨s', value, fast, later, right, h⟩
+
+/-! ### A word's own operations, which ask for no room -/
+
+/-- The row whose machine instruction a word's own operation is. -/
+def wordRow : String → Option Row
+  | "i64.add" => some .sum | "i64.sub" => some .difference | "i64.mul" => some .product | "i64.and" => some .both | "i64.or" => some .either | "i64.xor" => some .differing
+  | "i64.shl" => some .shift_left | "i64.shr_s" => some .shift_right | _ => none
+
+theorem in_word {n : Int} (h : Language.Forms.inWord n = true) : Small n := by simpa [Language.Forms.inWord, Small] using h
+theorem wrapped {n : Int} (small : Small n) : n.bmod (2 ^ 64) = n := by unfold Small at small; simp only [Int.bmod]; omega
+theorem shifted_word (x : BitVec 64) (k : Nat) : (x <<< k).toInt = (x.toInt * 2 ^ k).bmod (2 ^ 64) := by
+  rw [BitVec.toInt_shiftLeft, Nat.shiftLeft_eq, Int.natCast_mul, Int.natCast_pow, BitVec.toInt_eq_toNat_bmod, Int.bmod_mul_bmod]; rfl
+
+theorem word_kept (x : BitVec 64) : x.toInt.bmod (2 ^ 64) = x.toInt := by rw [BitVec.toInt_eq_toNat_bmod, Int.bmod_bmod]
+/-- The number in a value is its word's own. -/
+theorem Heap.word_inside (ready : heap.ready s) (is : Worded heap.holds s word value) (inside : value.inside = some n) : word.toBitVec.toInt = n := by
+  unfold Language.Forms.Value.inside at inside
+  split at inside
+  · split at inside <;> cases inside
+    next small => exact heap.small_word ready is (in_word small)
+  · cases inside; exact is.1
+  · cases inside
+/-- A word is what it is said to be. -/
+theorem Heap.of_word (ready : heap.ready s) (is : word.toBitVec.toInt = n) : Worded heap.holds s word (Language.Forms.ofWord n) := by
+  unfold Language.Forms.ofWord
+  split
+  · next small => exact (heap.small ready (is ▸ in_word small)).mpr is
+  · next large => exact ⟨is, fun small => large (by simpa [Language.Forms.inWord, Small] using small)⟩
+theorem place_cut (v : u64) : v.toBitVec.toNat.toUInt32.toNat.toUInt64 % 64 = (v % 64).toBitVec.toNat.toUInt32.toNat.toUInt64 % 64 := by
+  apply UInt64.toNat_inj.mp
+  have := v.toNat_lt
+  simp only [UInt64.toNat_mod, UInt64.toNat_ofNat', UInt32.toNat_ofNat', UInt64.toNat_toBitVec]
+  simp
+/-- The count a shift takes of a word is what is left of it by 64. -/
+theorem count_left (v : u64) : v.toBitVec.toInt % 64 = ((v % 64).toBitVec.toNat : Int) ∧ (v % 64).toBitVec.toNat < 64 := by
+  have := v.toNat_lt
+  have is := BitVec.toInt_eq_toNat_cond v.toBitVec
+  simp only [UInt64.toNat_toBitVec, UInt64.toNat_mod] at *
+  simp
+  split at is <;> omega
+
+/-- A word's own operation is the machine's. -/
+theorem worded_runs {name : String} (known : wordRow name = some row) (said : Language.Forms.worded name [x, y] = .value value) (ready : heap.ready s) (one : Worded heap.holds s u x) (two : Worded heap.holds s v y) :
+    ∃ w, Worded heap.holds s w value ∧ ∀ (locals : Locals) stack rest, straight locals (int64 v :: int64 u :: stack) (row.machine :: rest) = straight locals (int64 w :: stack) rest := by
+  have given : ∀ {operation}, Language.Forms.wordRows.lookup name = some operation → value = Language.Forms.ofWord ((operation u.toBitVec.toInt v.toBitVec.toInt).bmod (2 ^ 64)) := by
+    intro operation is
+    simp only [Language.Forms.worded, is] at said
+    split at said <;> cases said
+    next a b => rw [heap.word_inside ready one a, heap.word_inside ready two b]
+  have right (w : u64) (n : Int) (is : value = Language.Forms.ofWord n) (same : w.toBitVec.toInt = n) : Worded heap.holds s w value := is ▸ heap.of_word ready same
+  have ⟨left, less⟩ := count_left v
+  unfold wordRow at known
+  split at known <;> cases known
+  all_goals have is := given rfl
+  · exact ⟨u + v, right _ _ is (by rw [UInt64.toBitVec_add, BitVec.toInt_add]), fun _ _ _ => rfl⟩
+  · exact ⟨u - v, right _ _ is (by rw [UInt64.toBitVec_sub, BitVec.toInt_sub]), fun _ _ _ => rfl⟩
+  · exact ⟨u * v, right _ _ is (by rw [UInt64.toBitVec_mul, BitVec.toInt_mul]), fun _ _ _ => rfl⟩
+  · exact ⟨u &&& v, right _ _ is (by rw [UInt64.toBitVec_and, ← and_exact, word_kept]), fun _ _ _ => rfl⟩
+  · exact ⟨u ||| v, right _ _ is (by rw [UInt64.toBitVec_or, ← or_exact, word_kept]), fun _ _ _ => rfl⟩
+  · exact ⟨u ^^^ v, right _ _ is (by rw [UInt64.toBitVec_xor, ← xor_exact, word_kept]), fun _ _ _ => rfl⟩
+  · refine ⟨WasmIntOps.ishl (N := 64) u v.toBitVec.toNat.toUInt32, right _ _ is ?_, fun _ _ _ => rfl⟩
+    have same : WasmIntOps.ishl (N := 64) u v.toBitVec.toNat.toUInt32 = WasmIntOps.ishl (N := 64) u (v % 64).toBitVec.toNat.toUInt32 := by
+      show u <<< _ = u <<< _
+      rw [place_cut]
+    rw [same, machine_left u _ less, shifted_word, left, Language.Forms.shifted_left]
+  · refine ⟨WasmIntOps.ishr_s (N := 64) u v.toBitVec.toNat.toUInt32, right _ _ is ?_, fun _ _ _ => rfl⟩
+    have same : WasmIntOps.ishr_s (N := 64) u v.toBitVec.toNat.toUInt32 = WasmIntOps.ishr_s (N := 64) u (v % 64).toBitVec.toNat.toUInt32 := by
+      simp only [WasmIntOps.ishr_s]; rw [place_cut]
+    rw [same, machine_right u _ less, left, Language.Forms.shifted_right, ← right_exact, word_kept]
 end Language.Wasm

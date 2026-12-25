@@ -86,8 +86,10 @@ module_read() {
 # the functions of the module just read whose code is what their forms compile to; more of them may come, none may go
 compiled_functions() { /usr/bin/grep "^  .*(" "$folder/$1.checked" | /usr/bin/grep -v "^  not "; }
 check_compiled() { check "$1" "$(compiled_functions "$2" | /usr/bin/grep -Fx "$3")" "$3"; }
+# a program read whole: <what it shows> <program> <its theorems, each with its axioms> <functions compiled as their forms mean>
+check_read() { check "$1" "$(module_read "$2"; compiled_functions "$2" | /usr/bin/grep -Fx "$4")" "$3"$'\n'"$4"; }
 
-lean_modules bits runs instructions straight guards arrays calls rows standing patterns compiled records spans helpers >"$folder/modules.said"
+lean_modules bits runs instructions straight guards arrays calls rows standing patterns compiled records spans closures helpers slices texts >"$folder/modules.said"
 check "a finished call of code that stands for forms ends as the forms mean: a value, a raise or a trap" "$(lean_modules sound)" \
 "compiled_right rests on Classical.choice, Quot.sound, propext
 compiled_whole rests on Classical.choice, Quot.sound, propext"
@@ -119,9 +121,9 @@ check_compiled "the emitted wasm of these functions, the library's own among the
   factorial(int) → int
   greatest(int, int) → int"
 forms_module loops || exit 1
-check "loops, counted loops, break, continue, early returns, raises and % are compiled to what their forms mean" "$(module_read loops; compiled_functions loops | tail -5)" \
-"loops_compile rests on propext
-  summed(int) → int
+check_read "loops, counted loops, break, continue, early returns, raises and % are compiled to what their forms mean" loops \
+"loops_compile rests on propext" \
+"  summed(int) → int
   first_square_above(int) → int
   triangle(int) → int
   power(int, int) → int
@@ -130,28 +132,41 @@ check "a finished call of the kernel's emitted level_same answers whether two le
 "terms_compile rests on propext
 level_same_in_wasm rests on Classical.choice, Quot.sound, propext
 placed_all_in_wasm rests on Classical.choice, Quot.sound, propext
-bound_from_in_wasm rests on Classical.choice, Quot.sound, propext"
+bound_from_in_wasm rests on Classical.choice, Quot.sound, propext
+same_in_wasm rests on Classical.choice, Quot.sound, propext"
+check_compiled "the kernel's level and term functions, the hash of a text among them, are compiled to what their forms mean" terms \
+"  hashed(text, int) → int
+  level_hash(Level) → int
+  universe(Level) → Term"
 forms_module cases || exit 1
-check "functions that match an enum's cases, literals and cases inside cases, and build new ones are compiled to what their forms mean" "$(module_read cases; compiled_functions cases | tail -3)" \
-"cases_compile rests on propext
-  value(Expression) → int
+check_read "functions that match an enum's cases, literals and cases inside cases, and build new ones are compiled to what their forms mean" cases \
+"cases_compile rests on propext" \
+"  value(Expression) → int
   negated(Expression) → Expression
   simplified(Expression) → Expression"
 forms_module accounts || exit 1
-check "a finished call of deposit's emitted wasm changes that account's balance by the amount and no other object" "$(module_read accounts; compiled_functions accounts | tail -6)" \
+check_read "a finished call of deposit's emitted wasm changes that account's balance by the amount and no other object" accounts \
 "accounts_compile rests on propext
-deposit_in_wasm rests on Classical.choice, Quot.sound, propext
-  Account(text, int, bool) → Account
+deposit_in_wasm rests on Classical.choice, Quot.sound, propext" \
+"  Account(text, int, bool) → Account
   deposit(Account, int) → int
   opened(text) → Account
   richer(Account, Account) → Account
   total(Account, Account) → int
   moved(Account, Account, int) → int"
 forms_module squares || exit 1
-check "lists that are made, read, grown and written are compiled to what their forms mean" "$(module_read squares; compiled_functions squares | tail -4)" \
-"squares_compile rests on propext
-  squares(int) → list<int>
+check_read "lists that are made, read, grown and written are compiled to what their forms mean" squares \
+"squares_compile rests on propext" \
+"  squares(int) → list<int>
   summed(list<int>) → int
   middle(int, int, int) → int
   changed(int, int) → int"
+forms_module shared || exit 1
+check_read "a variable all functions share, a constant kept from its first read and a text's bytes are compiled to what their forms mean" shared \
+"shared_compile rests on propext" \
+"  raised() → int
+  step_at(int) → int
+  noted(int) → int
+  byte_sum(text) → int
+  greeting_sum() → int"
 exit "$failures"

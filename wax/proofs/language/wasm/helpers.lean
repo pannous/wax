@@ -9,10 +9,6 @@ variable {functions : Array funcinst} {heap : Heap functions}
 
 /-! ### Words of two widths -/
 
-abbrev narrow : instr := .CVTOP (.inn .I32) (.inn .I64) .WRAP
-theorem narrows (w : u64) : cvtop_dispatch (.inn .I64) (.inn .I32) .WRAP (numval.I64 w).toBits = [w.toUInt32.toUInt64] := by
-  simp only [cvtop_dispatch, wrap__, numval.toBits, List.cons.injEq, and_true]
-  rw [← UInt64.toNat_inj]; simp [size_]; omega
 theorem below_unsigned (a b : u64) : relopTyped (.inn .I64) (.int (.LT .U)) (.I64 a) (.I64 b) = boolToU32 (decide (a.toNat < b.toNat)) := rfl
 theorem below_unsigned32 (a b : u32) : relopTyped (.inn .I32) (.int (.LT .U)) (.I32 a) (.I32 b) = boolToU32 (decide (a.toNat < b.toNat)) := rfl
 theorem same_word32 (a b : u32) : relopTyped (.inn .I32) (.int .EQ) (.I32 a) (.I32 b) = boolToU32 (decide (a = b)) := rfl
@@ -96,7 +92,7 @@ theorem item_operates {made : Listing} {callee : funcinst} (known : heap.lists.l
   cases more with | cons at_ none =>
   cases none
   obtain ⟨v, rfl⟩ := list.single nofun
-  cases at_ with | @int word p holds =>
+  rcases at_.whole with ⟨p, word, rfl, rfl, holds⟩ | ⟨p, rfl⟩; rotate_left; · obtain ⟨where_, rfl⟩ := list.object; exact .inl (by rfl)
   obtain ⟨where_, struct_, kind, span, kept, items, rfl, rfl, there, object, at_struct, own_array, at_array, few, plain, count, room, shares, start, are⟩ := objects.list_ list
   obtain ⟨lower, between, inside, _, body, fallen, gone, _⟩ := reference_ends (arguments := [.ref (.REF_STRUCT_ADDR struct_), int64 word]) (by rw [heap.functions_kept ready]; exact found) typed code sizes.1.symm (by simpa [pushed] using h)
   have operates : state.operate "list_item" [.object where_, .int p] = (state, if p < 0 then Language.Forms.noItem else (items[p.toNat]?.map Language.Forms.Outcome.value).getD Language.Forms.noItem) := by
@@ -195,14 +191,14 @@ def owned_code (made : Listing) : List instr :=
 
 /-- The function at this place gives a list an array no other list shares, with room for more. -/
 def Heap.Owns (heap : Heap functions) (m : moduleinst) (x : funcidx) (item : Ty) : Prop :=
-  ∃ f, m.FUNCS[x.toNat]? = some f ∧ ∀ {d} {s : Memory} {own under objects} {place : Nat} {address : structaddr} {items span type rest after outcome}, heap.ready s → Held heap objects s → s.placed[place]? = some (address, .list item) → objects[place]? = some (.list items) →
+  ∃ f, m.FUNCS[x.toNat]? = some f ∧ ∀ {d} {s : Memory} {own under objects globals} {place : Nat} {address : structaddr} {items span type rest after outcome}, heap.ready s → Held heap objects globals s → s.placed[place]? = some (address, .list item) → objects[place]? = some (.list items) →
     s.spans address span → span.count.toNat + 4 < 2 ^ 32 → Within d (s, own) (under ++ pushed [.ref (.REF_STRUCT_ADDR address)] ++ [.REF_FUNC_ADDR f]) (.CALL_REF type :: rest) after outcome →
-      ∃ (s' : Memory) (array : arrayaddr) (kept : arrayinst), heap.Later s s' ∧ Held heap objects s' ∧ s'.spans address ⟨span.count, array, 0, 0⟩ ∧ s'.ARRAYS[array]? = some kept ∧ span.count.toNat < kept.FIELDS.size ∧ Within d (s', own) under rest after outcome
+      ∃ (s' : Memory) (array : arrayaddr) (kept : arrayinst), heap.Later s s' ∧ Held heap objects globals s' ∧ s'.spans address ⟨span.count, array, 0, 0⟩ ∧ s'.ARRAYS[array]? = some kept ∧ span.count.toNat < kept.FIELDS.size ∧ Within d (s', own) under rest after outcome
 
 theorem owned_owns {made : Listing} {callee : funcinst} (known : heap.lists.lookup item = some made) (listed : heap.Listed m) (at_address : m.FUNCS[x.toNat]? = some f) (found : functions[f]? = some callee)
     (typed : expanddt callee.TYPE = some (.FUNC [one] [])) (code : callee.CODE = .wasm ⟨place', [l], owned_code made⟩) (blank_l : default_val l.t = some empty) (home : callee.MODULE = m) : heap.Owns m x item := by
   subst home
-  refine ⟨f, at_address, fun {d s own under objects place address items span type rest after outcome} ready held there object spans few h => ?_⟩
+  refine ⟨f, at_address, fun {d s own under objects globals place address items span type rest after outcome} ready held there object spans few h => ?_⟩
   obtain ⟨lower, between, inside, _, body, fallen, gone, _⟩ := reference_ends (arguments := [.ref (.REF_STRUCT_ADDR address)]) (by rw [heap.functions_kept ready]; exact found) typed code rfl (by simpa [pushed] using h)
   obtain ⟨kind, at_struct⟩ := spans
   obtain ⟨source, at_source, few', plain, room⟩ : ∃ source, s.ARRAYS[span.array]? = some source ∧ source.FIELDS.size < 2 ^ 32 ∧ (∀ field ∈ source.FIELDS, ∃ v, field = .val v) ∧ span.stop ≤ source.FIELDS.size := by
@@ -232,7 +228,7 @@ rests_on owned_owns
 /-! ### Writing in a list -/
 
 /-- What the store holds of a list object. -/
-theorem Held.source {objects : List Object} {s : Memory} {place : Nat} {address : structaddr} {item : Ty} {items : List Value} {span : Span} (held : Held heap objects s) (there : s.placed[place]? = some (address, .list item))
+theorem Held.source {objects : List Object} {s : Memory} {place : Nat} {address : structaddr} {item : Ty} {items : List Value} {span : Span} (held : Held heap objects globals s) (there : s.placed[place]? = some (address, .list item))
     (object : objects[place]? = some (.list items)) (spans : s.spans address span) :
     ∃ source, s.ARRAYS[span.array]? = some source ∧ source.FIELDS.size < 2 ^ 32 ∧ (∀ field ∈ source.FIELDS, ∃ v, field = .val v) ∧ span.stop ≤ source.FIELDS.size ∧ span.count.toNat = items.length ∧ (span.start = 0 ∨ span.shares.toNat = source.FIELDS.size) := by
   cases held.shaped _ _ _ object there with | list spans' own kept few plain count room shares start =>
@@ -248,10 +244,10 @@ theorem set_same {a : Array α} (there : a[i]? = some x) : a.set! i x = a := by
 def owning_code (made : Listing) (owned : funcidx) (place : List instr) : List instr :=
   place ++ [.LOCAL_GET 0, .STRUCT_GET none made.place 3, .RELOP (.inn .I32) (.int (.LT .U)), .IF (._RESULT none) [.LOCAL_GET 0, .CALL owned] []]
 theorem owning_ends {made : Listing} {objects : List Object} {s : Memory} {m : moduleinst} {locals : Locals} {place : Nat} {address : structaddr} {item : Ty} {items : List Value} {span : Span} {k : u32}
-    (owns : heap.Owns m owned item) (ready : heap.ready s) (held : Held heap objects s) (there : s.placed[place]? = some (address, .list item)) (object : objects[place]? = some (.list items)) (at_ : s.STRUCTS[address]? = some ⟨type, span.fields⟩)
+    (owns : heap.Owns m owned item) (ready : heap.ready s) (held : Held heap objects globals s) (there : s.placed[place]? = some (address, .list item)) (object : objects[place]? = some (.list items)) (at_ : s.STRUCTS[address]? = some ⟨type, span.fields⟩)
     (list : locals[0]? = some (some (.ref (.REF_STRUCT_ADDR address)))) (small : span.count.toNat + 4 < 2 ^ 32) (runs : looks s locals [] at_place = some (locals, [number (.I32 k)]))
     (h : Within d (s, ⟨locals, m⟩) [] (owning_code made owned at_place ++ rest) after outcome) :
-    ∃ (s' : Memory) (span' : Span), heap.Later s s' ∧ Held heap objects s' ∧ s'.spans address span' ∧ span'.count = span.count ∧ ((s' = s ∧ span' = span ∧ span.shares.toNat ≤ k.toNat) ∨ (span'.start = 0 ∧ span'.shares = 0)) ∧
+    ∃ (s' : Memory) (span' : Span), heap.Later s s' ∧ Held heap objects globals s' ∧ s'.spans address span' ∧ span'.count = span.count ∧ ((s' = s ∧ span' = span ∧ span.shares.toNat ≤ k.toNat) ∨ (span'.start = 0 ∧ span'.shares = 0)) ∧
       Within d (s', ⟨locals, m⟩) [] rest after outcome := by
   have h := looks_ends runs (by simpa [owning_code] using h)
   have h := looks_ends (code := [.LOCAL_GET 0, .STRUCT_GET none made.place 3, .RELOP (.inn .I32) (.int (.LT .U))]) (locals' := locals) (stack' := [number (.I32 (boolToU32 (decide (k.toNat < span.shares.toNat))))]) (by looking [list, at_]) h
@@ -287,7 +283,7 @@ theorem set_operates {made : Listing} {callee : funcinst} (known : heap.lists.lo
   cases none
   obtain ⟨v, rfl⟩ := list.single nofun
   obtain ⟨w, rfl⟩ := written.single some_item
-  cases at_ with | @int word p holds =>
+  rcases at_.whole with ⟨p, word, rfl, rfl, holds⟩ | ⟨p, rfl⟩; rotate_left; · obtain ⟨where_, rfl⟩ := list.object; exact .inl (by rfl)
   obtain ⟨where_, struct_, kind, span, kept, items, rfl, rfl, there, object, at_struct, own_array, at_array, few, plain, count, room, shares, start, are⟩ := objects.list_ list
   obtain ⟨lower, between, inside, _, body, fallen, gone, _⟩ := reference_ends (arguments := [.ref (.REF_STRUCT_ADDR struct_), int64 word, w]) (by rw [heap.functions_kept ready]; exact found) typed code sizes.1.symm (by simpa [pushed] using h)
   have operates : state.operate "list_set" [.object where_, .int p, given] = if ¬ (0 ≤ p ∧ p < items.length) then (state, Language.Forms.noItem) else ({ state with objects := state.objects.set where_ (.list (items.set p.toNat given)) }, .value .nothing) := by
@@ -340,10 +336,10 @@ def growing_code (made : Listing) : List instr :=
     ([.LOCAL_GET 0, .STRUCT_GET none made.place 1, .ARRAY_LEN, .CONST (.I32 2), .BINOP (.inn .I32) (.int .MUL), .CONST (.I32 4), .BINOP (.inn .I32) (.int .ADD)] ++ (copy_code made 2 [.CONST (.I32 0)] ++
       [.LOCAL_GET 0, .LOCAL_GET 2, .STRUCT_SET made.place 1, .LOCAL_GET 0, .CONST (.I32 0), .STRUCT_SET made.place 3])) []]
 theorem growing_ends {made : Listing} {objects : List Object} {s : Memory} {m : moduleinst} {locals : Locals} {place : Nat} {address : structaddr} {item : Ty} {items : List Value} {span : Span}
-    (known : heap.lists.lookup item = some made) (listed : heap.Listed m) (ready : heap.ready s) (held : Held heap objects s) (there : s.placed[place]? = some (address, .list item)) (object : objects[place]? = some (.list items))
+    (known : heap.lists.lookup item = some made) (listed : heap.Listed m) (ready : heap.ready s) (held : Held heap objects globals s) (there : s.placed[place]? = some (address, .list item)) (object : objects[place]? = some (.list items))
     (at_ : s.STRUCTS[address]? = some ⟨type, span.fields⟩) (list : locals[0]? = some (some (.ref (.REF_STRUCT_ADDR address)))) (size : 2 < locals.size) (small : span.count.toNat < 2 ^ 30) (free : span.shares.toNat ≤ span.count.toNat)
     (h : Within d (s, ⟨locals, m⟩) [] (growing_code made ++ rest) after outcome) :
-    ∃ (s' : Memory) (array : arrayaddr) (shares : u32) (source : arrayinst) (locals' : Locals), heap.Later s s' ∧ Held heap objects s' ∧ s'.spans address ⟨span.count, array, 0, shares⟩ ∧ shares.toNat ≤ span.count.toNat ∧
+    ∃ (s' : Memory) (array : arrayaddr) (shares : u32) (source : arrayinst) (locals' : Locals), heap.Later s s' ∧ Held heap objects globals s' ∧ s'.spans address ⟨span.count, array, 0, shares⟩ ∧ shares.toNat ≤ span.count.toNat ∧
       s'.ARRAYS[array]? = some source ∧ span.count.toNat < source.FIELDS.size ∧ locals'[0]? = locals[0]? ∧ locals'[1]? = locals[1]? ∧ Within d (s', ⟨locals', m⟩) [] rest after outcome := by
   obtain ⟨source, at_source, few, plain, room, count, start⟩ := held.source there object ⟨_, at_⟩
   have zero : span.start = 0 := by

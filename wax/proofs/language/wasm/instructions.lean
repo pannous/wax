@@ -88,6 +88,7 @@ def does : instr → Rule
       values.length = takes.length ∧ held = vals_to_instrs values ∧ after = add_exninst z #[⟨place, values.toArray⟩] ∧ given = [.REF_EXN_ADDR (exninst_z z).size, .THROW_REF]
   | .REF_IS_NULL => fun z held after given => ∃ value r, held = [value] ∧ instr_is_ref value = some r ∧ after = z ∧
       ((r = .REF_NULL_ADDR ∧ given = [.CONST (.I32 1)]) ∨ (r ≠ .REF_NULL_ADDR ∧ given = [.CONST (.I32 0)]))
+  | .REF_AS_NON_NULL => fun z held after given => ∃ value r, held = [value] ∧ instr_is_ref value = some r ∧ after = z ∧ ((r = .REF_NULL_ADDR ∧ given = [.TRAP]) ∨ (r ≠ .REF_NULL_ADDR ∧ given = [value]))
   /- a cast gives its own value, or it traps where the value is of no type below the one it names -/
   | .REF_CAST type => fun z held after given => ∃ value r, held = [value] ∧ instr_is_ref value = some r ∧ after = z ∧
       (given = [value] ∨ (¬ Ref_ok (state_store z) r (inst_reftype (state_frame z).MODULE type) ∧ given = [.TRAP]))
@@ -114,6 +115,11 @@ def does : instr → Rule
       values.mapM (fun value => packfield_ item.zt value) = some packed ∧ held = vals_to_instrs values ∧ after = add_arrayinst z #[⟨type, packed.toArray⟩] ∧ given = [.REF_ARRAY_ADDR (arrayinst_z z).size]
   | .ARRAY_NEW_DEFAULT x => fun z held after given => ∃ n type item value, held = [.CONST (.I32 n)] ∧ after = z ∧ type_z z x = some type ∧ expanddt type = some (.ARRAY item) ∧
       default_val (unpack_ item.zt) = some value ∧ given = List.replicate n.toNat (val_to_instr value) ++ [.ARRAY_NEW_FIXED x n]
+  /- the bytes of a data segment, read as items; an item of 128 bits is no number, and what it is read as is left open -/
+  | .ARRAY_NEW_DATA x y => fun z held after given => ∃ i n type item data width, held = [.CONST (.I32 i), .CONST (.I32 n)] ∧ after = z ∧ type_z z x = some type ∧ expanddt type = some (.ARRAY item) ∧
+      data_z z y = some data ∧ zsize item.zt = some width ∧ ((data.BYTES.size < i.toNat + n.toNat * (width / 8) ∧ given = [.TRAP]) ∨ (∃ wide, cunpack item.zt = some (.vectype wide)) ∨
+        ∃ kind words, cunpack item.zt = some (.numtype kind) ∧ (List.range n.toNat).mapM (fun k => inv_zbytes_ item.zt ((data.BYTES.toList.drop (i.toNat + k * (width / 8))).take (width / 8))) = some words ∧
+          given = words.map (fun word => .CONST (numval.ofBits kind (UInt64.ofNat (cunpacknum_ item.zt word)))) ++ [.ARRAY_NEW_FIXED x n])
   /- a copy traps where one of the two is missing or too short; else it moves one item and copies the others, from the side that overwrites nothing still to be read -/
   | .ARRAY_COPY x y => fun z held after given => ∃ one other i j n, held = [one, .CONST (.I32 i), other, .CONST (.I32 j), .CONST (.I32 n)] ∧ after = z ∧
       ((given = [.TRAP] ∧ (one = .REF_NULL_ADDR ∨ other = .REF_NULL_ADDR ∨ (∃ address kept, one = .REF_ARRAY_ADDR address ∧ (arrayinst_z z)[address]? = some kept ∧ kept.FIELDS.size < i.toNat + n.toNat) ∨
@@ -123,6 +129,11 @@ def does : instr → Rule
               .REF_ARRAY_ADDR a, .CONST (.I32 (i + 1)), .REF_ARRAY_ADDR b, .CONST (.I32 (j + 1)), .CONST (.I32 (n - 1)), .ARRAY_COPY x y]) ∨
             (j.toNat < i.toNat ∧ given = [.REF_ARRAY_ADDR a, .CONST (.I32 (i + n - 1)), .REF_ARRAY_ADDR b, .CONST (.I32 (j + n - 1)), .ARRAY_GET (sx_of_zt item.zt) y, .ARRAY_SET x,
               .REF_ARRAY_ADDR a, .CONST (.I32 i), .REF_ARRAY_ADDR b, .CONST (.I32 j), .CONST (.I32 (n - 1)), .ARRAY_COPY x y])))))
+  | .REF_NULL _ => fun z held after given => held = [] ∧ after = z ∧ given = [.REF_NULL_ADDR]
+  /- a call of what a table holds: that is read, cast to the function's type and called -/
+  | .CALL_INDIRECT x type => fun z held after given => held = [] ∧ after = z ∧ given = [.TABLE_GET x, .REF_CAST (type.toSynreftype (some .NULL)), .CALL_REF type]
+  | .TABLE_GET x => fun z held after given => ∃ n table, held = [.CONST n] ∧ after = z ∧ table_z z x = some table ∧
+      ((table.REFS.size ≤ n.toBits.toNat ∧ given = [.TRAP]) ∨ ∃ r, table.REFS[n.toBits.toNat]? = some r ∧ given = [val_to_instr (.ref r)])
   | _ => fun _ _ _ _ => True
 
 /-- A rule of the specification for some values and an instruction, found among the steps. -/
@@ -176,7 +187,10 @@ theorem follows : Follows instruction (does instruction) := by
     case itestop => exact ⟨_, rfl, rfl, by simp_all⟩
     case ref_is_null_true => exact ⟨_, _, rfl, by assumption, rfl, .inl ⟨by assumption, rfl⟩⟩
     case ref_is_null_false => exact ⟨_, _, rfl, by assumption, rfl, .inr ⟨by assumption, rfl⟩⟩
+    case ref_as_non_null_null => exact ⟨_, _, rfl, by assumption, rfl, .inl ⟨by assumption, rfl⟩⟩
+    case ref_as_non_null_addr => exact ⟨_, _, rfl, by assumption, rfl, .inr ⟨by assumption, rfl⟩⟩
     case nop => exact ⟨rfl, rfl, rfl⟩
+    case call_indirect => exact ⟨rfl, rfl, rfl⟩
     case unreachable => exact ⟨rfl, rfl, rfl⟩
     case br_if_true => exact ⟨_, rfl, rfl, by simp_all⟩
     case cvtop_val => exact ⟨_, rfl, by assumption, rfl, .inl ⟨_, by assumption, rfl⟩⟩
@@ -204,6 +218,9 @@ theorem follows : Follows instruction (does instruction) := by
     case array_len_null => exact ⟨rfl, .inl ⟨rfl, rfl⟩⟩
     case array_len_array => exact ⟨rfl, .inr ⟨_, _, rfl, by assumption, rfl⟩⟩
     case array_new_default => exact ⟨_, _, _, _, rfl, rfl, by assumption, by assumption, by assumption, rfl⟩
+    case array_new_data_oob => exact ⟨_, _, _, _, _, _, rfl, rfl, by assumption, by assumption, by assumption, by assumption, .inl ⟨by assumption, rfl⟩⟩
+    case array_new_data_num => exact ⟨_, _, _, _, _, _, rfl, rfl, by assumption, by assumption, by assumption, by assumption, .inr (.inr ⟨_, _, by assumption, by assumption, rfl⟩)⟩
+    case array_new_data_vec => exact ⟨_, _, _, _, _, _, rfl, rfl, by assumption, by assumption, by assumption, by assumption, .inr (.inl ⟨_, by assumption⟩)⟩
     case array_copy_null1 => exact ⟨_, _, _, _, _, rfl, rfl, .inl ⟨rfl, .inl rfl⟩⟩
     case array_copy_null2 => exact ⟨_, _, _, _, _, rfl, rfl, .inl ⟨rfl, .inr (.inl rfl)⟩⟩
     case array_copy_oob1 => exact ⟨_, _, _, _, _, rfl, rfl, .inl ⟨rfl, .inr (.inr (.inl ⟨_, _, rfl, by assumption, by assumption⟩))⟩⟩
@@ -211,6 +228,9 @@ theorem follows : Follows instruction (does instruction) := by
     case array_copy_zero => exact ⟨_, _, _, _, _, rfl, rfl, .inr ⟨_, _, rfl, rfl, .inl ⟨by assumption, rfl⟩⟩⟩
     case array_copy_le => exact ⟨_, _, _, _, _, rfl, rfl, .inr ⟨_, _, rfl, rfl, .inr ⟨by assumption, _, _, by assumption, by assumption, .inl ⟨by assumption, rfl⟩⟩⟩⟩
     case array_copy_gt => exact ⟨_, _, _, _, _, rfl, rfl, .inr ⟨_, _, rfl, rfl, .inr ⟨by assumption, _, _, by assumption, by assumption, .inr ⟨by assumption, rfl⟩⟩⟩⟩
+    case table_get_oob => exact ⟨_, _, rfl, rfl, by assumption, .inl ⟨by assumption, rfl⟩⟩
+    case table_get_val => exact ⟨_, _, rfl, rfl, by assumption, .inr ⟨_, by assumption, rfl⟩⟩
+    case ref_null => exact ⟨rfl, rfl, rfl⟩
     case struct_get_struct => exact ⟨rfl, .inr ⟨_, _, _, _, _, rfl, by assumption, by assumption, by assumption, rfl⟩⟩
   | local_set | global_set => intro taken known same; root same; exact ⟨_, by assumption, rfl, rfl⟩
   | throw => intro taken known same; root same; exact ⟨_, _, _, _, _, by assumption, by assumption, by assumption, by omega, rfl, rfl, by simp_all⟩

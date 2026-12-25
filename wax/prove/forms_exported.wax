@@ -14,6 +14,7 @@ use core.emit.function_values
 use core.emit.patterns
 use core.format
 use kernel.forms
+use kernel.opcodes
 use extensions.c.functions
 use extensions.extended
 use extensions.wasm.library
@@ -89,11 +90,15 @@ form_lean(form: Node) as text := match form {
 	Symbol(name) => if is_case(form) then ".case ${word(form)} []" else if names_function(form) then function_value(form, []) else if definer_of(form) == ø then other("Symbol") else variable(form, ".name", ".shared")
 	_ => other("Node")
 }
+# whether the emitter keeps what a constant's body gives; a number or a literal text needs
+# no `.kept`: every computing gives the same one
+keeps_object(definition: Node, own: text, body: Node) as bool := not body is Text and computed_once(definition, I32) and not [" -> int", " -> ø"].any(result => own.ends_with(result))
 function_lean(definition: Node) as text := match definition {
 	Define(name, parameters, body) => {
 		own = function_key(definition)
 		taken = items_of(parameters).map(declared_name).filter(parameter => not is_value_of(parameter, own))
-		"⟨${quoted(own)}, ${bracketed(taken.map(parameter => quoted(place_key(parameter))))}, ${form_lean(body)}⟩"
+		value = form_lean(body)
+		"⟨${quoted(own)}, ${bracketed(taken.map(parameter => quoted(place_key(parameter))))}, ${if keeps_object(definition, own, body) then ".kept ${quoted(own)} (${value})" else value}⟩"
 	}
 	_ => ""
 }

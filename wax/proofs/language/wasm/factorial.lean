@@ -16,10 +16,10 @@ variable {steps : Nat} {functions : Array funcinst} {m : moduleinst} {address : 
     machine has room for: below 2 ^ 2 ^ 30. -/
 theorem factorial_in_wasm {heap : Heap functions} {s : Memory} (n : Int) (room : (whole (factorial (ofWhole n))).natAbs.log2 < leastUnsaidBits) (installed : Installed functions m module.entries)
     (serves : heap.Serves m module.places) (at_address : m.FUNCS[factorialPlace.place.toNat]? = some address)
-    (ready : heap.ready s) {before : State} (objects : Held heap before.objects s) (argument : StandAll heap s [.int] [.int n] words)
+    (ready : heap.ready s) {before : State} (objects : Held heap before.objects before.globals s) (argument : StandAll heap s [.int] [.int n] words)
     (invoked : Invoke_ s address words.reverse start) (run : Takes steps start stop) (short : steps < 2 ^ 62) (final : stop.2 = result_to_instrs result) :
     ∃ (after : Memory) (answer : List val), stop.1.1 = after ∧ result = .VALS answer ∧ Stands heap after .int (.int (whole (factorial (ofWhole n)))) answer := by
-  have known : (moduleOf exported module.places module.entries).functions factorialKey = some factorialPlace := by decide +kernel
+  have known : factorialPlace ∈ (moduleOf exported module.places module.entries).functions factorialKey := by decide +kernel
   have takes : factorialPlace.takes = [.int] := by decide +kernel
   have gives : factorialPlace.gives = .int := by decide +kernel
   obtain ⟨_, ending, means, answers⟩ := compiled_right (compiles_carries factorial_compiles installed serves) known at_address ready objects (takes ▸ argument) invoked run short final

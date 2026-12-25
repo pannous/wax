@@ -44,6 +44,9 @@ def does (program : Program) : Form → State → Post → Prop
   | .block statements, state, post => doesAll program statements state (fun values state => post (.value (last values)) state) post
   | .set key value, state, post => does program value state (.onValue (fun value state => post (.value value) (state.write key value)) post)
   | .share key value, state, post => does program value state (.onValue (fun value state => post (.value value) (state.share key value)) post)
+  | .kept key value, state, post => match state.globals.lookup key with
+    | some value => post (.value value) state
+    | none => does program value state (.onValue (fun value state => post (.value value) (state.share key value)) post)
   | .call key arguments, state, post => doesAll program arguments state (fun values state => Calls program key values state post) post
   | .apply function arguments, state, post => does program function state (.onValue (fun function state => doesAll program arguments state
       (fun values state => ∃ key held, function = .function key held ∧ Calls program key values state post held) post) post)
@@ -137,6 +140,12 @@ theorem does_meets : ∀ (form : Form) {state : State} {post : Post}, does progr
   | share key value =>
     simp only [does] at h
     exact (does_meets value h).after (fun v after ends holds => .of_value ends (by intro d ran; simp only [run, ran]) (by simp) holds) (by intro d o a none ran; unfold run; simp only [ran]; split <;> simp_all)
+  | kept key value =>
+    simp only [does] at h
+    split at h
+    · next there => exact ⟨_, _, ⟨by simp, 1, by simp only [run, there]⟩, h⟩
+    · next there =>
+      exact (does_meets value h).after (fun v after ends holds => .of_value ends (by intro d ran; simp only [run, there, ran]) (by simp) holds) (by intro d o a none ran; unfold run; simp only [there, ran]; split <;> simp_all)
   | give value =>
     simp only [does] at h
     exact (does_meets value h).after (fun v after ends holds => ⟨_, _, .give ends, holds⟩) (by intro d o a none ran; unfold run; simp only [ran]; split <;> simp_all)

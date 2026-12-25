@@ -2,6 +2,8 @@
    want of room: that a machine may do so is said where wasmtime is said to keep to the specification. -/
 import compiled
 import spans
+import closures
+import texts
 import WasmPi.Execution.Modules
 namespace Language.Wasm
 open _root_.Wasm Language.Words
@@ -23,13 +25,28 @@ structure Carries (program : Program) (functions : Array funcinst) (m : modulein
   operator : ∀ key operation, signatures.operator key = some operation → ∃ name parameters, parameters.Nodup ∧ parameters.length = operation.2 ∧
     program.function key = some ⟨name, parameters, .prim operation.1 (parameters.map .name)⟩
   constant : ∀ key form, signatures.constant key = some form → (∃ value, ∀ state, Language.Forms.Ends program state form state (.value value)) ∧ ∃ name, program.function key = some ⟨name, [], form⟩
+  defined : ∀ key body, signatures.defined key = some body → program.function key = some body
   helpers : ∀ operation takes signature, signatures.helpers operation takes = some signature → heap.Operates m signature.place operation takes signature.gives
-  function : ∀ key signature, signatures.functions key = some signature → ∃ address callee body place declared code takes gives,
+  function : ∀ key signature, signature ∈ signatures.functions key → ∃ address callee body place declared code takes gives,
     m.FUNCS[signature.place.toNat]? = some address ∧ functions[address]? = some callee ∧ callee.CODE = .wasm ⟨place, declared, code⟩ ∧ callee.MODULE = m ∧
     expanddt callee.TYPE = some (.FUNC takes gives) ∧ gives.length = signature.gives.size ∧ takes.length = signature.takes.length ∧ (∀ type ∈ signature.takes, type ≠ .nothing) ∧
     program.function key = some body ∧ body.parameters.length = signature.takes.length ∧ signature.takes.length < 2 ^ 32 ∧
     ∃ type after, signature.gives.or_never type ∧
       Compiled signatures (takes.length + declared.length) signature.gives true [] (entered 0 body.parameters signature.takes) [body.body] [type] code after
+  /-- the function that stands in the table for one used as a value hands its parameters on: to that function itself, or, where it keeps some variables, to an
+      inner function that is given the struct of these and takes them out of it first -/
+  applied : ∀ key made, signatures.closures.lookup key = some made → ∃ kind x address callee place takes gives, signatures.kinds.lookup made.kind = some kind ∧ signatures.table[made.slot]? = some x ∧
+    m.FUNCS[x.toNat]? = some address ∧ functions[address]? = some callee ∧ callee.MODULE = m ∧ m.TYPES[kind.place.toNat]? = some callee.TYPE ∧ Deftype_ok {} callee.TYPE ∧
+    expanddt callee.TYPE = some (.FUNC takes gives) ∧ takes.length = kind.takes.length + 1 ∧ gives.length = kind.gives.size ∧ (∀ type ∈ kind.takes, type ≠ .nothing) ∧ kind.takes.length + 1 < 2 ^ 32 ∧
+    match made.kept with
+    | none => ∃ signature, signature ∈ signatures.functions key ∧ signature.takes = kind.takes ∧ signature.gives = kind.gives ∧ callee.CODE = .wasm ⟨place, [], passed 1 kind.takes.length ++ [.CALL signature.place]⟩
+    | some inner => ∃ x' address' callee' body place' takes' gives' places declared code,
+      callee.CODE = .wasm ⟨place, [], .LOCAL_GET 0 :: .REF_CAST ⟨.REF (some .NULL) (.typeuse (._IDX inner)), rfl⟩ :: (passed 1 kind.takes.length ++ [.CALL x'])⟩ ∧
+      m.FUNCS[x'.toNat]? = some address' ∧ functions[address']? = some callee' ∧ callee'.MODULE = m ∧ expanddt callee'.TYPE = some (.FUNC takes' gives') ∧ takes'.length = kind.takes.length + 1 ∧ gives'.length = kind.gives.size ∧
+      callee'.CODE = .wasm ⟨place', declared, retrieved inner 0 places ++ code⟩ ∧ program.function key = some body ∧ body.parameters.length = kind.takes.length ∧
+      places.length = made.captured.length ∧ places.length < 2 ^ 32 ∧ places.Nodup ∧ (∀ place ∈ places, kind.takes.length < place.toNat ∧ place.toNat < takes'.length + declared.length) ∧
+      ∃ type after, kind.gives.or_never type ∧
+        Compiled signatures (takes'.length + declared.length) kind.gives true [] (kept_slots made.captured places ++ entered 1 body.parameters kind.takes) [body.body] [type] code after
 
 variable {program : Program} {m : moduleinst} {heap : Heap functions} {signatures : Module}
 
@@ -57,7 +74,7 @@ theorem StandAll.part (h : StandAll heap s types values vs) (known : ∀ type �
 /-- The arguments of a call are what its parameters hold. -/
 theorem entered_holds (h : StandAll heap s types values vs) (known : ∀ type ∈ types, type ≠ .nothing) : ∀ {names : List String} {from_place} {locals : Locals}, names.length = types.length →
     from_place + types.length < 2 ^ 32 → (∀ i v, vs.reverse[i]? = some v → locals[from_place + i]? = some (some v)) →
-    ∀ key place type, (entered from_place names types).lookup key = some (place, type) → ∃ value v, (names.zip values).lookup key = some value ∧ At locals place v ∧ Stands heap s type value [v] := by
+    ∀ key place type, (entered from_place names types).lookup key = some (place, type) → ∃ name value v, key = .own name ∧ (names.zip values).lookup name = some value ∧ At locals place v ∧ Stands heap s type value [v] := by
   induction h with
   | nil => intro names _ _ size; cases names <;> simp [entered] at size ⊢
   | cons one more ih =>
@@ -68,16 +85,18 @@ theorem entered_holds (h : StandAll heap s types values vs) (known : ∀ type �
       obtain ⟨v, rfl⟩ := one.single (known _ (by simp))
       simp only [List.length_cons] at few size
       rw [entered, List.lookup_cons] at found
-      rw [List.zip_cons_cons, List.lookup_cons]
       split at found
       · next is =>
         cases found
-        refine ⟨_, v, rfl, ?_, one⟩
+        refine ⟨name, _, v, by simpa using is, by simp, ?_, one⟩
         have := there 0 v (by simp)
         rw [At, UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]; exact this
       · next is =>
-        exact ih (fun type member => known type (by simp [member])) (by omega) (by omega)
+        obtain ⟨other, value, w, same, read, more⟩ := ih (fun type member => known type (by simp [member])) (by omega) (by omega)
           (fun i v h => by have := there (i + 1) v (by simpa using h); rw [← this]; congr 1; omega) key place type found
+        subst same
+        have apart : (other == name) = false := beq_eq_false_iff_ne.mpr fun same => by simp [same] at is
+        exact ⟨other, value, w, rfl, by rw [List.zip_cons_cons, List.lookup_cons, apart]; exact read, more⟩
 
 theorem ends_pushed (h : Within d z (pushed stack) (pushed vs ++ rest) after outcome) : Within d z (pushed (vs ++ stack)) rest after outcome := by
   rw [pushed_append]; exact values_within pushed_values h
@@ -88,6 +107,49 @@ theorem operate_cases (machine : program.machine = true) (state : State) (operat
   unfold Program.operate
   cases outgrown : state.outgrown operation values <;> simp [machine]
 
+theorem byte_said {state : State} {text : String} {place : Int} (low : 0 ≤ place) (there : text.toUTF8.toList[place.toNat]? = some b) :
+    state.operate "array.get_u" [.text text, .int place] = (state, .value (.int b.toNat)) := by
+  show (state, if place < 0 then _ else _) = _
+  rw [ite_eq_right (Int.not_lt.mpr low), there]
+/-- A byte a machine is said to read stands in its text. -/
+theorem byte_inside {state : State} {text : String} {place : Int} (fits : state.outgrown "array.get_u" [.text text, .int place] = false) : 0 ≤ place ∧ place.toNat < text.toUTF8.size := by
+  have length : text.toUTF8.toList.length = text.toUTF8.size := by rw [_root_.Wasm.ByteArray.toList_eq_data_toList]; rfl
+  have means : state.operate "array.get_u" [.text text, .int place] = (state, if place < 0 then .stuck Language.Forms.pastText else match text.toUTF8.toList[place.toNat]? with | some byte => .value (.int byte.toNat) | none => .stuck Language.Forms.pastText) := rfl
+  rw [State.outgrown, means] at fits
+  · refine ⟨Int.not_lt.mp fun low => by simp [low] at fits, Nat.not_le.mp fun past => ?_⟩
+    rw [List.getElem?_eq_none (by omega)] at fits
+    split at fits <;> simp_all
+  all_goals nofun
+/-- What a machine word's own operation is said to give is a value. -/
+theorem worded_said (known : wordRow operation = some row) {state : State} (fits : state.outgrown operation [x, y] = false) :
+    ∃ value, state.operate operation [x, y] = (state, .value value) ∧ Language.Forms.worded operation [x, y] = .value value := by
+  have means : state.operate operation [x, y] = (state, Language.Forms.worded operation [x, y]) := by
+    clear fits; unfold wordRow at known; split at known <;> first | rfl | (cases known; done)
+  have fits : (match Language.Forms.worded operation [x, y] with | .value (.int n) => decide (Language.Forms.leastUnsaidBits ≤ n.natAbs.log2) | .stuck why => decide (why = Language.Forms.pastText ∨ why = Language.Forms.pastWord) | _ => false) = false := by
+    refine Eq.trans ?_ fits; clear fits means; unfold wordRow at known; split at known <;> first | rfl | (cases known; done)
+  obtain ⟨own, listed⟩ : ∃ own, Language.Forms.wordRows.lookup operation = some own := by
+    clear fits means; unfold wordRow at known; split at known <;> first | exact ⟨_, rfl⟩ | (cases known; done)
+  simp only [Language.Forms.worded, listed] at means fits ⊢
+  cases a : x.inside with
+  | none => simp [a] at fits
+  | some a' => cases b : y.inside with
+    | none => simp [a, b] at fits
+    | some b' => exact ⟨_, by rw [means, a, b], rfl⟩
+/-- An operation on ints says nothing of a word that is the word of none. -/
+theorem row_much (known : rowOf operation = some row) (one : Stands heap s .int x vs) (two : Stands heap s .int y ws) (state : State) :
+    state.outgrown operation [x, y] = true ∨ ∃ a b u v, x = .int a ∧ y = .int b ∧ vs = [int64 u] ∧ ws = [int64 v] ∧ heap.holds s u a ∧ heap.holds s v b := by
+  have named : row.name = operation := by simpa using List.find?_some known
+  subst named
+  rcases one.whole with ⟨a, u, rfl, rfl, is_a⟩ | ⟨a, rfl⟩ <;> rcases two.whole with ⟨b, v, rfl, rfl, is_b⟩ | ⟨b, rfl⟩
+  · exact .inr ⟨a, b, u, v, rfl, rfl, rfl, rfl, is_a, is_b⟩
+  all_goals exact .inl (by cases row <;> rfl)
+theorem equal_much (apart : Bool) (one : Stands heap s .int x vs) (two : Stands heap s .int y ws) (state : State) :
+    state.outgrown (if apart then "i64.ne" else "i64.eq") [x, y] = true ∨ ∃ a b u v, x = .int a ∧ y = .int b ∧ vs = [int64 u] ∧ ws = [int64 v] ∧ heap.holds s u a ∧ heap.holds s v b := by
+  rcases one.whole with ⟨a, u, rfl, rfl, is_a⟩ | ⟨a, rfl⟩ <;> rcases two.whole with ⟨b, v, rfl, rfl, is_b⟩ | ⟨b, rfl⟩
+  · exact .inr ⟨a, b, u, v, rfl, rfl, rfl, rfl, is_a, is_b⟩
+  all_goals exact .inl (by cases apart <;> rfl)
+theorem operate_much {state : State} (machine : program.machine = true) (much : state.outgrown operation values = true) : program.operate state operation values = (state, .stuck Language.Forms.unsaid) := by
+  simp [Program.operate, machine, much]
 /-- A row's value is what the operation gives. -/
 theorem row_operates (known : rowOf operation = some row) (some_divisor : row.divides = true → b ≠ 0) (state : State) : state.operate operation [.int a, .int b] = (state, .value (row.gives a b)) := by
   have named : row.name = operation := by simpa using List.find?_some known
@@ -95,50 +157,72 @@ theorem row_operates (known : rowOf operation = some row) (some_divisor : row.di
   cases row <;> first | rfl | simp [Row.name, State.operate, Language.Forms.operation, Row.gives, some_divisor rfl]
 theorem outgrown_is (known : rowOf operation = some row) (state : State) : state.outgrown operation [.int a, .int b] = match (state.operate operation [.int a, .int b]).2 with | .value (.int n) => decide (Language.Forms.leastUnsaidBits ≤ n.natAbs.log2) | _ => false := by
   have named : row.name = operation := by simpa using List.find?_some known
-  subst named; cases row <;> rfl
+  subst named; cases row <;> first | rfl | (by_cases zero : b = 0 <;> simp [Row.name, State.outgrown, State.operate, Language.Forms.operation, zero])
 theorem row_asked (known : rowOf operation = some row) (some_divisor : row.divides = true → b ≠ 0) {state : State} (fits : state.outgrown operation [.int a, .int b] = false) : row.asked a b := by
   refine ⟨some_divisor, fun n is => ?_⟩
   have means := row_operates (a := a) known some_divisor state
   rw [outgrown_is known, means, is] at fits
   simpa using fits
+/-- What is computed ahead is what the operation gives, in any state. -/
+theorem computed_is (h : computed operation values = some value) (program : Program) (state : State) : program.operate state operation values = (state, .value value) := by
+  unfold computed at h
+  split at h <;> try cases h
+  next numbers =>
+  have means : state.operate operation values = (state, Language.Forms.operation operation values) := by
+    unfold State.operate
+    split <;> first | rfl | simp at numbers
+  split at h <;> try cases h
+  · next is =>
+    split at h <;> cases h
+    next few =>
+    have fits : state.outgrown operation values = false := by
+      unfold State.outgrown
+      split <;> first | (simp at numbers; done) | skip
+      · exact absurd is (by show Language.Forms.Outcome.stuck _ ≠ _; nofun)
+      · rw [means, is]; simpa using few
+    simp [Program.operate, fits, means, is]
+  · next is =>
+    have fits : state.outgrown operation values = false := by
+      unfold State.outgrown
+      split <;> first | (simp at numbers; done) | skip
+      · exact absurd is (by show Language.Forms.Outcome.stuck _ ≠ _; nofun)
+      · rw [means, is]
+    simp [Program.operate, fits, means, is]
 /-- A form of numbers alone gives its number. -/
-theorem numbered_is (carries : Carries program functions m heap signatures) : ∀ fuel {form n}, numbered signatures fuel form = some n → ∀ state, Language.Forms.Ends program state form state (.value (.int n)) := by
+theorem numbered_is (carries : Carries program functions m heap signatures) : ∀ fuel {known form value}, numbered signatures fuel known form = some value → ∀ state : State, (∀ key value, known.lookup key = some value → state.read key = some value) → Language.Forms.Ends program state form state (.value value) := by
   intro fuel
   induction fuel with
-  | zero => intro form n h; cases form <;> simp only [numbered, Option.some.injEq, reduceCtorEq] at h; subst h; exact fun _ => .number
+  | zero =>
+    intro known form value h state own
+    cases form <;> simp only [numbered, Option.some.injEq, reduceCtorEq] at h
+    · subst h; exact .number
+    · exact .name (own _ _ h)
   | succ fuel ih =>
-    intro form n h state
+    intro known form value h state own
+    have all : ∀ {forms values}, forms.mapM (numbered signatures fuel known) = some values → Give program state forms state values := by
+      intro forms
+      induction forms with
+      | nil => intro _ h; cases h; exact .nil
+      | cons form forms more =>
+        intro values h
+        simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
+        obtain ⟨one, is, rest, are, rfl⟩ := h
+        exact .cons (ih is state own) (more are)
     unfold numbered at h
     split at h
     · cases h; exact .number
+    · exact .name (own _ _ h)
     · next same =>
       cases same
-      split at h
-      · next known =>
-        obtain ⟨_, name, defined⟩ := carries.constant _ _ known
-        exact Language.Forms.Ends.call (values := []) .nil defined rfl (ih h _) (by simp [Language.Forms.called])
-      · cases h
+      split at h <;> try cases h
+      next are => exact .prim (all are) (computed_is h _ _) (by simp)
     · next same =>
       cases same
-      split at h
-      · next a b known one other =>
-        split at h
-        · next row is =>
-          split at h
-          · next gives =>
-            split at h
-            · next asked =>
-              cases h
-              obtain ⟨name, parameters, apart, count, defined⟩ := carries.operator _ _ known
-              refine word_ends defined apart count (.prim (.cons (ih one state) (.cons (ih other state) .nil)) ?_ (by simp))
-              have means := row_operates (a := a) is asked.1 state
-              rw [gives] at means
-              rw [Program.operate, outgrown_is is, means]
-              simp [Nat.not_le.mpr asked.2]
-            · cases h
-          · cases h
-        · cases h
-      · cases h
+      split at h <;> try cases h
+      next defined are =>
+      split at h <;> try cases h
+      next sizes =>
+      exact Language.Forms.Ends.call (all are) (carries.defined _ _ defined) sizes (ih h _ fun _ _ is => is) (by simp [Language.Forms.called])
     · cases h
 theorem row_means {row : Row} (right : row.right heap a b s value) : Stands heap s row.ty (row.gives a b) [value] := by
   cases row
@@ -223,21 +307,21 @@ theorem bare_ends {m : moduleinst} {locals : Locals} {stack : List val} (known :
 
 /-- The run leaves the code as the forms do: it returns a value of the function's type, or jumps to a loop's exit or its next
     round with the loop's names in their places. -/
-inductive Left (heap : Heap functions) (size : Nat) (gives : Ty) (labels : List Label) (state : State) (s : Memory) (locals : Locals) : Language.Forms.Outcome → Outcome → Prop where
-  | given : Stands heap s gives value vs → Held heap state.objects s → Left heap size gives labels state s locals (.given value) (.returned (below ++ pushed vs))
-  | left : first Label.exits labels = some (place, known, true) → label.toNat = place → Good heap size known state s locals → Left heap size gives labels state s locals .left (.branch label below)
-  | falls : Falls heap s ending outcome → Held heap state.objects s → Left heap size gives labels state s locals ending outcome
-  | next : first Label.rounds labels = some (place, known) → label.toNat = place → Good heap size known state s locals → Left heap size gives labels state s locals .next (.branch label below)
+inductive Left (heap : Heap functions) (pins : Pins) (size : Nat) (gives : Ty) (labels : List Label) (state : State) (s : Memory) (locals : Locals) : Language.Forms.Outcome → Outcome → Prop where
+  | given : Stands heap s gives value vs → Held heap state.objects state.globals s → Left heap pins size gives labels state s locals (.given value) (.returned (below ++ pushed vs))
+  | left : first Label.exits labels = some (place, known, true) → label.toNat = place → Good heap pins size known state s locals → Left heap pins size gives labels state s locals .left (.branch label below)
+  | falls : Falls heap s ending outcome → Held heap state.objects state.globals s → Left heap pins size gives labels state s locals ending outcome
+  | next : first Label.rounds labels = some (place, known) → label.toNat = place → Good heap pins size known state s locals → Left heap pins size gives labels state s locals .next (.branch label below)
 
 /-- The run ends in a call that takes the function's place: the called function stands there with its arguments, and what it
     gives is the answer. Or nothing is said of the forms, so nothing of the run. -/
 def Hands (program : Program) (heap : Heap functions) (m : moduleinst) (signatures : Module) (gives : Ty) (answers : State → Language.Forms.Outcome → Prop) (s : Memory)
     (final : _root_.Wasm.state) (outcome : Outcome) : Prop :=
-  (∃ (state' : State) (s' : Memory), final.1 = s' ∧ ∃ key signature address values vs kind below, signatures.functions key = some signature ∧ signature.gives = gives ∧ m.FUNCS[signature.place.toNat]? = some address ∧
-    StandAll heap s' signature.takes values vs ∧ Held heap state'.objects s' ∧ heap.Later s s' ∧ outcome = .tail kind (below ++ pushed vs ++ [.REF_FUNC_ADDR address]) ∧
+  (∃ (state' : State) (s' : Memory), final.1 = s' ∧ ∃ key signature address values vs kind below, signature ∈ signatures.functions key ∧ signature.gives = gives ∧ m.FUNCS[signature.place.toNat]? = some address ∧
+    StandAll heap s' signature.takes values vs ∧ Held heap state'.objects state'.globals s' ∧ heap.Later s s' ∧ outcome = .tail kind (below ++ pushed vs ++ [.REF_FUNC_ADDR address]) ∧
     ∀ body done ending out, program.function key = some body → body.parameters.length = values.length →
       Language.Forms.Ends program { state' with locals := body.parameters.zip values } body.body done ending → Language.Forms.called ending = out → Language.Forms.Comes out →
-      ∃ done', done'.objects = done.objects ∧ answers done' out) ∨ ∃ done, answers done (.stuck Language.Forms.unsaid)
+      ∃ done', (done'.objects = done.objects ∧ done'.globals = done.globals) ∧ answers done' out) ∨ ∃ done, answers done (.stuck Language.Forms.unsaid)
 
 theorem Hands.from {answers answers' : State → Language.Forms.Outcome → Prop} (hands : Hands program heap m signatures gives answers s1 final outcome) (later : heap.Later s s1)
     (is : ∀ {done out}, answers done out → answers' done out) : Hands program heap m signatures gives answers' s final outcome := by
@@ -268,45 +352,53 @@ theorem Answers.of {inner outer : List Form} {state mid : State} (answer : Answe
   · exact gives yes give
 
 /-- The run does not go on after the code: it leaves as the forms do, or hands over to another function. -/
-def Leaves (program : Program) (heap : Heap functions) (m : moduleinst) (signatures : Module) (size : Nat) (gives : Ty) (last : Bool) (labels : List Label)
+def Leaves (program : Program) (heap : Heap functions) (pins : Pins) (m : moduleinst) (signatures : Module) (size : Nat) (gives : Ty) (last : Bool) (labels : List Label)
     (forms : List Form) (state : State) (s : Memory) (final : _root_.Wasm.state) (outcome : Outcome) : Prop :=
   (∃ (state' : State) (s' : Memory) (locals' : Locals) (ending : Language.Forms.Outcome), Stops program state forms state' ending ∧ heap.Later s s' ∧ final = ((s' : store), ⟨locals', m⟩) ∧
-    Left heap size gives labels state' s' locals' ending outcome) ∨
+    Left heap pins size gives labels state' s' locals' ending outcome) ∨
   Hands program heap m signatures gives (Answers program last state forms) s final outcome
 /-- What a run of code for these forms comes to: the forms' values on the stack, and the code after goes on; or it leaves as
     the forms do; or it hands over to another function. -/
-def Meets (program : Program) (heap : Heap functions) (m : moduleinst) (signatures : Module) (size : Nat) (gives : Ty) (last : Bool) (labels : List Label)
+def Meets (program : Program) (heap : Heap functions) (pins : Pins) (m : moduleinst) (signatures : Module) (size : Nat) (gives : Ty) (last : Bool) (labels : List Label)
     (forms : List Form) (types : List Ty) (after : Slots) (state : State) (s : Memory) (d : Nat) (stack : List val) (rest : List instr) (final : _root_.Wasm.state) (outcome : Outcome) : Prop :=
   (∃ (state' : State) (s' : Memory) (locals' : Locals) (values : List Value) (vs : List val), Give program state forms state' values ∧ StandAll heap s' types values vs ∧ heap.Later s s' ∧
-    Good heap size after state' s' locals' ∧ Within d (s', ⟨locals', m⟩) (pushed (vs ++ stack)) rest final outcome) ∨
-  Leaves program heap m signatures size gives last labels forms state s final outcome
+    Good heap pins size after state' s' locals' ∧ Within d (s', ⟨locals', m⟩) (pushed (vs ++ stack)) rest final outcome) ∨
+  Leaves program heap pins m signatures size gives last labels forms state s final outcome
+
+/-- Code that aims at no label outside of it leaves alike wherever it stands. -/
+theorem Leaves.anywhere {state : State} (leaves : Leaves program heap pins' m signatures size gives last [] forms state s final outcome) : Leaves program heap pins m signatures size gives last labels forms state s final outcome := by
+  refine leaves.imp_left fun ⟨state', s', locals', ending, stop, later, at_final, left⟩ => ⟨state', s', locals', ending, stop, later, at_final, ?_⟩
+  cases left with
+  | given stands held => exact .given stands held
+  | falls fell held => exact .falls fell held
+  | left no | next no => cases no
 
 /-- Forms that run others first: where those leave, so do they; where those give values, the run is followed on from there. -/
-theorem Meets.then {state : State} (meets : Meets program heap m signatures size gives false labels inner types between state s d stack rest final outcome)
+theorem Meets.then {state : State} (meets : Meets program heap pins m signatures size gives false labels inner types between state s d stack rest final outcome)
     (stops : ∀ {done ending}, Stops program state inner done ending → Stops program state outer done ending)
-    (goes : ∀ {state' s' locals' values vs}, Give program state inner state' values → StandAll heap s' types values vs → heap.Later s s' → Good heap size between state' s' locals' →
-      Within d (s', ⟨locals', m⟩) (pushed (vs ++ stack)) rest final outcome → Meets program heap m signatures size gives last labels outer types' after state s d' stack' rest' final outcome) :
-    Meets program heap m signatures size gives last labels outer types' after state s d' stack' rest' final outcome := by
+    (goes : ∀ {state' s' locals' values vs}, Give program state inner state' values → StandAll heap s' types values vs → heap.Later s s' → Good heap pins size between state' s' locals' →
+      Within d (s', ⟨locals', m⟩) (pushed (vs ++ stack)) rest final outcome → Meets program heap pins m signatures size gives last labels outer types' after state s d' stack' rest' final outcome) :
+    Meets program heap pins m signatures size gives last labels outer types' after state s d' stack' rest' final outcome := by
   rcases meets with ⟨state', s', locals', values, vs, give, stand, later, good, h⟩ | ⟨state', s', locals', ending, stop, more⟩ | hands
   · exact goes give stand later good h
   · exact .inr (.inl ⟨state', s', locals', ending, stops stop, more⟩)
   · exact .inr (.inr (hands.same fun answer => answer.of stops nofun))
 
 /-- A return whose value's code leaves, or hands over to another function, does the same. -/
-theorem Meets.returning {state : State} {value : Form} (meets : Meets program heap m signatures size gives true labels [value] types between state s d stack rest final outcome)
-    (goes : ∀ {state' s' locals' values vs}, Give program state [value] state' values → StandAll heap s' types values vs → heap.Later s s' → Good heap size between state' s' locals' →
-      Within d (s', ⟨locals', m⟩) (pushed (vs ++ stack)) rest final outcome → Meets program heap m signatures size gives last labels [.give value] types' after state s d stack rest' final outcome) :
-    Meets program heap m signatures size gives last labels [.give value] types' after state s d stack rest' final outcome := by
+theorem Meets.returning {state : State} {value : Form} (meets : Meets program heap pins m signatures size gives true labels [value] types between state s d stack rest final outcome)
+    (goes : ∀ {state' s' locals' values vs}, Give program state [value] state' values → StandAll heap s' types values vs → heap.Later s s' → Good heap pins size between state' s' locals' →
+      Within d (s', ⟨locals', m⟩) (pushed (vs ++ stack)) rest final outcome → Meets program heap pins m signatures size gives last labels [.give value] types' after state s d stack rest' final outcome) :
+    Meets program heap pins m signatures size gives last labels [.give value] types' after state s d stack rest' final outcome := by
   rcases meets with ⟨state', s', locals', values, vs, give, stand, later, good, h⟩ | ⟨state', s', locals', ending, stop, more⟩ | hands
   · exact goes give stand later good h
   · exact .inr (.inl ⟨state', s', locals', ending, .give stop, more⟩)
   · exact .inr (.inr (hands.same fun answer => answer.of .give fun _ give => .inl ⟨_, (Language.Forms.Ends.give give.ends).stops (by simp), rfl, .value⟩))
 
 /-- Forms that end as others do, run from a later state. -/
-theorem Meets.from {state mid : State} (meets : Meets program heap m signatures size gives last labels inner types after mid s1 d stack rest final outcome) (later : heap.Later s s1)
+theorem Meets.from {state mid : State} (meets : Meets program heap pins m signatures size gives last labels inner types after mid s1 d stack rest final outcome) (later : heap.Later s s1)
     (gives' : ∀ {done value}, Give program mid inner done [value] → Give program state outer done [value])
     (stops : ∀ {done ending}, Stops program mid inner done ending → Stops program state outer done ending) (one : types = [type]) :
-    Meets program heap m signatures size gives last labels outer types after state s d stack rest final outcome := by
+    Meets program heap pins m signatures size gives last labels outer types after state s d stack rest final outcome := by
   subst one
   rcases meets with ⟨state', s', locals', values, vs, give, stand, later', good, h⟩ | ⟨state', s', locals', ending, stop, later', more⟩ | hands
   · cases stand with | cons value none =>
@@ -315,27 +407,27 @@ theorem Meets.from {state mid : State} (meets : Meets program heap m signatures 
   · exact .inr (.inl ⟨state', s', locals', ending, stops stop, later.trans later', more⟩)
   · exact .inr (.inr (hands.from later fun answer => answer.of stops fun yes give => .inr ⟨yes, _, rfl, gives' give⟩))
 
-theorem Meets.higher {state : State} (meets : Meets program heap m signatures size gives last labels forms types after state s d stack rest final outcome) (more : d ≤ e) :
-    Meets program heap m signatures size gives last labels forms types after state s e stack rest final outcome :=
+theorem Meets.higher {state : State} (meets : Meets program heap pins m signatures size gives last labels forms types after state s d stack rest final outcome) (more : d ≤ e) :
+    Meets program heap pins m signatures size gives last labels forms types after state s e stack rest final outcome :=
   meets.imp_left fun ⟨state', s', locals', values, vs, give, stand, later, good, h⟩ => ⟨state', s', locals', values, vs, give, stand, later, good, h.higher more⟩
 
 /-- Code that never goes on stands for any type and any names. -/
-theorem Meets.never {state : State} (meets : Meets program heap m signatures size gives last labels forms [.never] after state s d stack rest final outcome) :
-    Meets program heap m signatures size gives last labels forms types after' state s d' stack' rest' final outcome := by
+theorem Meets.never {state : State} (meets : Meets program heap pins m signatures size gives last labels forms [.never] after state s d stack rest final outcome) :
+    Meets program heap pins m signatures size gives last labels forms types after' state s d' stack' rest' final outcome := by
   rcases meets with ⟨_, _, _, _, _, _, stand, _⟩ | more
   · cases stand with | cons value _ => cases value
   · exact .inr more
 
 /-- An operation that needs too much room says nothing. -/
 theorem Meets.unsaid {state state1 : State} (give : Give program state forms state1 values) (much : program.operate state1 operation values = (state1, .stuck Language.Forms.unsaid)) :
-    Meets program heap m signatures size gives last labels [.prim operation forms] types after state s d stack rest final outcome :=
+    Meets program heap pins m signatures size gives last labels [.prim operation forms] types after state s d stack rest final outcome :=
   .inr (.inr (.inr ⟨_, .inl ⟨_, (Language.Forms.Ends.prim (outcome := .stuck Language.Forms.unsaid) give much (by simp)).stops (by simp), rfl, .unsaid rfl⟩⟩))
 
 /-- Out of a block: the jump was to its label, or goes on outward. -/
-theorem Left.out {state : State} (left : Left heap size gives (label :: labels) state s locals ending inside) (known : Values inside.stack)
+theorem Left.out {state : State} (left : Left heap pins size gives (label :: labels) state s locals ending inside) (known : Values inside.stack)
     (leaves : LeavesLabel arity continuation inside code) (h : Within d z stack (code ++ rest) final outcome) :
-    (∃ names, (label = .exit names true ∧ ending = .left ∨ label = .round names ∧ ending = .next) ∧ Good heap size names state s locals ∧ ∃ below, inside = .branch 0 below) ∨
-      final = z ∧ Left heap size gives labels state s locals ending outcome := by
+    (∃ names, (label = .exit names true ∧ ending = .left ∨ label = .round names ∧ ending = .next) ∧ Good heap pins size names state s locals ∧ ∃ below, inside = .branch 0 below) ∨
+      final = z ∧ Left heap pins size gives labels state s locals ending outcome := by
   have outward {place : labelidx} {n : Nat} (is : place.toNat = n + 1) : place ≠ 0 ∧ (place - 1).toNat = n := by
     have some : 1 ≤ place := by rw [UInt32.le_iff_toNat_le]; simp [is]
     exact ⟨fun no => by simp [no] at is, by rw [UInt32.toNat_sub_of_le _ _ some, is]; rfl⟩
@@ -345,7 +437,7 @@ theorem Left.out {state : State} (left : Left heap size gives (label :: labels) 
     rw [List.append_assoc] at h
     obtain ⟨rfl, rfl⟩ := ends_returned (values_within (rest := .RETURN :: rest) known h)
     refine .inr ⟨rfl, ?_⟩
-    show Left _ _ _ _ _ _ _ _ (.returned (stack ++ (_ ++ pushed _)))
+    show Left _ _ _ _ _ _ _ _ _ (.returned (stack ++ (_ ++ pushed _)))
     rw [← List.append_assoc]; exact .given stands held
   | falls fell held =>
     obtain ⟨rfl, fell⟩ := fell.out leaves h
@@ -383,10 +475,10 @@ theorem Hands.out {answers : State → Language.Forms.Outcome → Prop} (hands :
 theorem Stands.size (h : Stands heap s type value vs) : vs.length = type.size := by cases h <;> rfl
 
 /-- An arm of a choice, seen from after the choice. -/
-theorem Meets.arm {state : State} {result : Option valtype} (meets : Meets program heap m signatures size gives last (.arm :: labels) [form] [one] names state s d [] [] between inside)
+theorem Meets.arm {state : State} {result : Option valtype} (meets : Meets program heap pins m signatures size gives last (.arm :: labels) [form] [one] names state s d [] [] between inside)
     (known : Values inside.stack) (leaves : LeavesLabel result.toList.length [] inside given) (h : Within d between (pushed stack) (given ++ rest) final outcome)
     (grows : ∀ {key entry}, slots.lookup key = some entry → names.lookup key = some entry) :
-    Meets program heap m signatures size gives last labels [form] [one] slots state s d stack rest final outcome := by
+    Meets program heap pins m signatures size gives last labels [form] [one] slots state s d stack rest final outcome := by
   rcases meets with ⟨state', s', locals', values, vs, give, stand, later, good, arm⟩ | ⟨state', s', locals', ending, stop, later, rfl, left⟩ | hands
   · obtain ⟨rfl, rfl⟩ := ends_done arm
     cases leaves
@@ -398,53 +490,61 @@ theorem Meets.arm {state : State} {result : Option valtype} (meets : Meets progr
   · exact .inr (.inr (hands.out known leaves h))
 
 /-- The same seen as forms of another type, where the code never goes on or the type is its own, and with fewer names. -/
-theorem Meets.fitted {state : State} (meets : Meets program heap m signatures size gives last labels [form] [one] names state s d stack rest final outcome) (fits : type.or_never one)
-    (grows : ∀ {key entry}, slots.lookup key = some entry → names.lookup key = some entry) : Meets program heap m signatures size gives last labels [form] [type] slots state s d stack rest final outcome := by
-  have fewer : Meets program heap m signatures size gives last labels [form] [one] slots state s d stack rest final outcome :=
+theorem Meets.fitted {state : State} (meets : Meets program heap pins m signatures size gives last labels [form] [one] names state s d stack rest final outcome) (fits : type.or_never one)
+    (grows : ∀ {key entry}, slots.lookup key = some entry → names.lookup key = some entry) : Meets program heap pins m signatures size gives last labels [form] [type] slots state s d stack rest final outcome := by
+  have fewer : Meets program heap pins m signatures size gives last labels [form] [one] slots state s d stack rest final outcome :=
     meets.imp_left fun ⟨state', s', locals', values, vs, give, stand, later, good, h⟩ => ⟨state', s', locals', values, vs, give, stand, later, good.fewer grows, h⟩
   rcases fits with rfl | rfl
   · exact fewer
   · exact fewer.never
 
-/-- What a finished run with a call in it comes to: the called function's body gives a value that stands in the call's place,
+/-- What a finished run with a call in it comes to, by the called function's body: that gives a value which stands in the call's place,
     and the code after goes on; or the body raises or stops, and the run with it; or nothing is said of the body. -/
+def Returned (program : Program) (heap : Heap functions) (gives : Ty) (state : State) (body : Form) (s : Memory) (own : frame) (under rest : List instr) (d : Nat) (final : _root_.Wasm.state) (outcome : Outcome) : Prop :=
+  ∃ (state' : State) (s' : Memory) (ending : Language.Forms.Outcome), Language.Forms.Ends program state body state' ending ∧ (Language.Forms.called ending = .stuck Language.Forms.unsaid ∨ heap.Later s s' ∧ Held heap state'.objects state'.globals s' ∧
+    ((∃ value vs', Language.Forms.called ending = .value value ∧ Stands heap s' gives value vs' ∧ Within d (s', own) (under ++ pushed vs') rest final outcome) ∨
+      final = ((s' : store), own) ∧ Falls heap s' (Language.Forms.called ending) outcome))
+/-- A finished run with a call of a function in it comes to that. -/
 def CallsMeet (program : Program) (heap : Heap functions) (m : moduleinst) (signatures : Module) (d : Nat) : Prop :=
-  ∀ {key signature address s own under values vs type rest final outcome} {state : State}, signatures.functions key = some signature →
-    m.FUNCS[signature.place.toNat]? = some address → heap.ready s → Held heap state.objects s → StandAll heap s signature.takes values vs →
+  ∀ {key signature address s own under values vs type rest final outcome} {state : State}, signature ∈ signatures.functions key →
+    m.FUNCS[signature.place.toNat]? = some address → heap.ready s → Held heap state.objects state.globals s → StandAll heap s signature.takes values vs →
     Within d (s, own) (under ++ pushed vs ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) final outcome →
-    ∃ body, ∃ state' : State, ∃ (s' : Memory) (ending : Language.Forms.Outcome), program.function key = some body ∧ body.parameters.length = values.length ∧
-      Language.Forms.Ends program { state with locals := body.parameters.zip values } body.body state' ending ∧ (Language.Forms.called ending = .stuck Language.Forms.unsaid ∨ heap.Later s s' ∧ Held heap state'.objects s' ∧
-      ((∃ value vs', Language.Forms.called ending = .value value ∧ Stands heap s' signature.gives value vs' ∧ Within d (s', own) (under ++ pushed vs') rest final outcome) ∨
-        final = ((s' : store), own) ∧ Falls heap s' (Language.Forms.called ending) outcome))
+    ∃ body, program.function key = some body ∧ body.parameters.length = values.length ∧ Returned program heap signature.gives { state with locals := body.parameters.zip values } body.body s own under rest d final outcome
+/-- And so does one with a call of what the table holds for a function's value, which is given what the value keeps before the arguments. -/
+def AppliesMeet (program : Program) (heap : Heap functions) (m : moduleinst) (signatures : Module) (d : Nat) : Prop :=
+  ∀ {key made kind x address s own under held beside values vs type rest final outcome} {state : State}, signatures.closures.lookup key = some made → signatures.kinds.lookup made.kind = some kind → signatures.table[made.slot]? = some x →
+    m.FUNCS[x.toNat]? = some address → heap.ready s → Held heap state.objects state.globals s → Keeps heap s made held beside → StandAll heap s kind.takes values vs →
+    Within d (s, own) (under ++ pushed (vs ++ [beside]) ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) final outcome →
+    ∃ body, program.function key = some body ∧ body.parameters.length = values.length ∧ Returned program heap kind.gives { state with locals := held ++ body.parameters.zip values } body.body s own under rest d final outcome
 
 /-- Every finished run through this code, no higher than `top`, comes to what these forms do. -/
 def Does (program : Program) (heap : Heap functions) (m : moduleinst) (signatures : Module) (size : Nat) (gives : Ty) (top : Nat) (last : Bool) (labels : List Label)
     (slots : Slots) (forms : List Form) (types : List Ty) (code : List instr) (after : Slots) : Prop :=
-  ∀ {d state s locals stack rest final outcome}, d ≤ top → heap.ready s → Good heap size slots state s locals →
-    Within d (s, ⟨locals, m⟩) (pushed stack) (code ++ rest) final outcome → Meets program heap m signatures size gives last labels forms types after state s d stack rest final outcome
+  ∀ {pins : Pins} {d state s locals stack rest final outcome}, d ≤ top → heap.ready s → Good heap pins size slots state s locals →
+    Within d (s, ⟨locals, m⟩) (pushed stack) (code ++ rest) final outcome → Meets program heap pins m signatures size gives last labels forms types after state s d stack rest final outcome
 
 /-- What the rounds of a loop come to: they end by a jump to the loop's exit, where the loop is done, or leave for further out. -/
-def Rounds (program : Program) (heap : Heap functions) (m : moduleinst) (signatures : Module) (size : Nat) (gives : Ty) (last isOpen : Bool) (labels : List Label) (form : Form)
+def Rounds (program : Program) (heap : Heap functions) (pins : Pins) (m : moduleinst) (signatures : Module) (size : Nat) (gives : Ty) (last isOpen : Bool) (labels : List Label) (form : Form)
     (slots : Slots) (state : State) (s : Memory) (d : Nat) (final : _root_.Wasm.state) (inside : Outcome) : Prop :=
-  (isOpen = true ∧ ∃ (state' : State) (s' : Memory) (locals' : Locals), Language.Forms.Ends program state form state' (.value .nothing) ∧ heap.Later s s' ∧ Good heap size slots state' s' locals' ∧
+  (isOpen = true ∧ ∃ (state' : State) (s' : Memory) (locals' : Locals), Language.Forms.Ends program state form state' (.value .nothing) ∧ heap.Later s s' ∧ Good heap pins size slots state' s' locals' ∧
     final = ((s' : store), ⟨locals', m⟩) ∧ ∃ below, inside = .branch 0 below) ∨
-  Meets program heap m signatures size gives last (.arm :: labels) [form] [if isOpen then .nothing else .never] slots state s d [] [] final inside
+  Meets program heap pins m signatures size gives last (.arm :: labels) [form] [if isOpen then .nothing else .never] slots state s d [] [] final inside
 
 /-- Every finished run of a loop comes to that, by its height: the next round is lower. The code before a round puts the opposite
     of the loop's condition on the stack. `kept`: what holds before each round, where the run is no higher than so much. -/
 theorem loop_meets {condition body : Form} {test round : List instr} (kept entered : Nat → State → Prop) (lowered : ∀ {d e state}, e ≤ d → kept d state → kept e state)
-    (asks : ∀ {d state s locals rest final outcome}, d ≤ top → heap.ready s → Good heap size slots state s locals → kept d state → Within d (s, ⟨locals, m⟩) [] (test ++ rest) final outcome →
-      (∃ (yes : Bool) (state' : State) (s' : Memory) (locals' : Locals), Language.Forms.Ends program state condition state' (.value (.truth yes)) ∧ heap.Later s s' ∧ Good heap size between state' s' locals' ∧
+    (asks : ∀ {d state s locals rest final outcome}, d ≤ top → heap.ready s → Good heap pins size slots state s locals → kept d state → Within d (s, ⟨locals, m⟩) [] (test ++ rest) final outcome →
+      (∃ (yes : Bool) (state' : State) (s' : Memory) (locals' : Locals), Language.Forms.Ends program state condition state' (.value (.truth yes)) ∧ heap.Later s s' ∧ Good heap pins size between state' s' locals' ∧
         Within d (s', ⟨locals', m⟩) (pushed [number (.I32 (boolToU32 !yes))]) rest final outcome) ∨
-      Leaves program heap m signatures size gives false (.arm :: .arm :: labels) [condition] state s final outcome)
-    (runs : ∀ {d state s locals rest final outcome}, d ≤ top → heap.ready s → Good heap size between state s locals → entered (d + 1) state → Within d (s, ⟨locals, m⟩) (pushed []) (round ++ rest) final outcome →
-      Meets program heap m signatures size gives false (.round slots :: .exit slots isOpen :: labels) [body] [type] after state s d [] rest final outcome)
+      Leaves program heap pins m signatures size gives false (.arm :: .arm :: labels) [condition] state s final outcome)
+    (runs : ∀ {d state s locals rest final outcome}, d ≤ top → heap.ready s → Good heap pins size between state s locals → entered (d + 1) state → Within d (s, ⟨locals, m⟩) (pushed []) (round ++ rest) final outcome →
+      Meets program heap pins m signatures size gives false (.round slots :: .exit slots isOpen :: labels) [body] [type] after state s d [] rest final outcome)
     (asked_keeps : ∀ {d state state'}, kept d state → Language.Forms.Ends program state condition state' (.value (.truth true)) → entered d state')
     (round_keeps : ∀ {d state state' ending}, entered (d + 1) state → Language.Forms.Ends program state body state' ending → kept d state')
     (shut : isOpen = false → condition = .truth true) (asked_grows : ∀ {key entry}, slots.lookup key = some entry → between.lookup key = some entry) (round_grows : ∀ {key entry}, between.lookup key = some entry → after.lookup key = some entry) :
-    ∀ d ≤ top, ∀ {state : State} {s locals final inside}, heap.ready s → Good heap size slots state s locals → kept d state →
+    ∀ d ≤ top, ∀ {state : State} {s locals final inside}, heap.ready s → Good heap pins size slots state s locals → kept d state →
       Within d (s, ⟨locals, m⟩) [] [.LOOP (._RESULT none) (test ++ (.BR_IF 1 :: (round ++ (dropped type ++ [.BR 0]))))] final inside →
-      Rounds program heap m signatures size gives last isOpen labels (.loop condition body) slots state s d final inside := by
+      Rounds program heap pins m signatures size gives last isOpen labels (.loop condition body) slots state s d final inside := by
   intro d
   induction d using Nat.strongRecOn with
   | _ d lower =>
@@ -468,9 +568,9 @@ theorem loop_meets {condition body : Form} {test round : List instr} (kept enter
       have keeps1 := asked_keeps (lowered less keeps) asked1
       replace run : Within least (s1, ⟨locals1, m⟩) (pushed []) (round ++ (dropped type ++ [.BR 0])) mid inside := by simpa [boolToU32] using run
       /- one more round from where the body ended -/
-      have again : ∀ {state2 s2 locals2 ending}, Language.Forms.Ends program state1 body state2 ending → Language.Forms.roundEnds ending = .inl true → heap.Later s1 s2 → Good heap size slots state2 s2 locals2 →
+      have again : ∀ {state2 s2 locals2 ending}, Language.Forms.Ends program state1 body state2 ending → Language.Forms.roundEnds ending = .inl true → heap.Later s1 s2 → Good heap pins size slots state2 s2 locals2 →
           mid = ((s2 : store), ⟨locals2, m⟩) → given = [.LOOP (._RESULT none) (test ++ (.BR_IF 1 :: (round ++ (dropped type ++ [.BR 0]))))] →
-          Rounds program heap m signatures size gives last isOpen labels (.loop condition body) slots state s d final outcome := by
+          Rounds program heap pins m signatures size gives last isOpen labels (.loop condition body) slots state s d final outcome := by
         intro state2 s2 locals2 ending ends goes later2 good2 at_mid is
         subst at_mid is
         have more {done outcome} (next : Language.Forms.Ends program state2 (.loop condition body) done outcome) : Language.Forms.Ends program state (.loop condition body) done outcome :=
@@ -527,9 +627,9 @@ theorem loop_meets {condition body : Form} {test round : List instr} (kept enter
 theorem arms_meet {state : State} {values : Option valtype} {ty : Ty} (serves : heap.Serves m places) (tagged : heap.Tagged) (code_is : Arms places size subject of values slots taken labels patterns arms code)
     (does : ∀ arm ∈ arms, Does program heap m signatures size gives top last arm.labels arm.slots [arm.result] [arm.type] arm.code arm.after ∧ (∀ {key entry}, arm.slots.lookup key = some entry → arm.after.lookup key = some entry))
     (fits : ∀ arm ∈ arms, ty.or_never arm.type) :
-    ∀ {d stack rest final outcome} {locals : Locals}, d ≤ top → heap.ready s → Good heap size slots state s locals → At locals subject v → Stands heap s of value [v] → (∀ word ∈ taken, ∀ parts, value ≠ .case word parts) →
+    ∀ {d stack rest final outcome} {locals : Locals}, d ≤ top → heap.ready s → Good heap pins size slots state s locals → At locals subject v → Stands heap s of value [v] → (∀ word ∈ taken, ∀ parts, value ≠ .case word parts) →
       Within d (s, ⟨locals, m⟩) (pushed stack) (code ++ rest) final outcome →
-      ∃ held picked, Language.Forms.chosen patterns (arms.map (·.result)) value = some (held, picked) ∧ Meets program heap m signatures size gives last labels [picked] [ty] slots (state.hold held) s d stack rest final outcome := by
+      ∃ held picked, Language.Forms.chosen patterns (arms.map (·.result)) value = some (held, picked) ∧ Meets program heap pins m signatures size gives last labels [picked] [ty] slots (state.hold held) s d stack rest final outcome := by
   induction code_is generalizing s with
   | last opens covered same =>
     intro d stack rest final outcome locals low ready good there stands left h
@@ -562,14 +662,17 @@ theorem arms_meet {state : State} {values : Option valtype} {ty : Ty} (serves : 
           · exact left _ before parts rfl) (by simpa [fit, boolToU32] using body)
       exact ⟨held, picked, by simp [Language.Forms.chosen, fit, first], meets.arm known leaves h id |>.from later1.later id id rfl⟩
 
-theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap signatures) (short : top ≤ 2 ^ 62) (calls : ∀ d ≤ top, CallsMeet program heap m signatures d) :
+theorem optional_there {state : State} (there : value ≠ .nothing) : state.operate "optional_value" [value] = (state, .value value) := by
+  cases value <;> first | rfl | exact absurd rfl there
+
+theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap signatures) (short : top ≤ 2 ^ 62) (calls : ∀ d ≤ top, CallsMeet program heap m signatures d) (applies : ∀ d ≤ top, AppliesMeet program heap m signatures d) :
     ∀ {last labels slots forms types code after}, Compiled signatures size gives last labels slots forms types code after →
     Does program heap m signatures size gives top last labels slots forms types code after := by
   intro last labels slots forms types code after compiled
   induction compiled with
-  | nil => intro d state s locals stack rest final outcome _ ready good h; exact .inl ⟨state, s, locals, [], [], .nil, .nil, .same ready, good, h⟩
+  | nil => intro pins d state s locals stack rest final outcome _ ready good h; exact .inl ⟨state, s, locals, [], [], .nil, .nil, .same ready, good, h⟩
   | cons _ _ one two =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     refine (one low ready good h).then .here fun give1 stand1 later1 good1 h => ?_
     cases stand1 with | cons value none =>
@@ -582,16 +685,16 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     · intro hands
       exact .inr (hands.from later1 fun answer => answer.of (.later give1) nofun)
   | number is small few =>
-    intro d state s locals stack rest final outcome _ ready good h
+    intro pins d state s locals stack rest final outcome _ ready good h
     have h := straight_ends (stack := stack) (locals := locals) (code := [.CONST (.I64 _)]) rfl h
     exact .inl ⟨state, s, locals, _, [_], .cons .number .nil, .cons (.small ((heap.small ready (is ▸ small)).mpr is) few) .nil, .same ready, good, h⟩
   | fitted wider fits _ ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     rcases ih low ready good h with ⟨state', s', locals', values, vs, give, stand, done⟩ | meets
     · exact .inl ⟨state', s', locals', values, vs, give, stand.fitted fits, done⟩
     · exact .inr meets
   | constant known _ ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     obtain ⟨⟨value, literal⟩, name, known⟩ := carries.constant _ _ known
     refine (ih low ready good h).then (fun stop => absurd (((literal state).same stop.ends).2 ▸ stop) Stops.no_value) fun {state1 s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
     cases stand1 with | cons stands none =>
@@ -600,10 +703,10 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     cases same
     exact .inl ⟨state1, s1, locals1, _, _, .cons (Language.Forms.Ends.call (values := []) .nil known rfl (literal _) (by simp [Language.Forms.called])) .nil, stands.all, later1, good1, by simpa using h⟩
   | kept known number_is inner ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     obtain ⟨c, member, is_value, at_held, at_filled⟩ := carries.serves.kept _ known
     obtain ⟨apart, one, two, yes, is_held, is_filled, is_yes, stands⟩ := heap.kept ready c member
-    have means := numbered_is carries _ number_is state
+    have means := numbered_is carries _ number_is state (fun _ _ none => by cases none)
     have h := global_ends at_filled is_filled h
     rw [is_yes] at h
     obtain ⟨between, inside, given, body, leaves, h⟩ := choice_ends h
@@ -612,31 +715,101 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     · refine (ih (stack := []) low ready good body).then id fun {_ s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
       cases stand1 with | cons value none =>
       cases none
-      cases value with | @int word _ holds =>
+      obtain ⟨word, rfl, holds⟩ := value.is_word
       obtain ⟨rfl, same⟩ := give1.ends.same means
       cases same
       obtain ⟨_, one, two, _, is_held, is_filled, _⟩ := heap.kept later1.1 c member
-      have own : Own heap.cases heap.holder heap.types heap.constants heap.holds s1 (s1.keeping c one two word) := .keep member (is_value ▸ holds) is_held is_filled
+      have own : Own heap.frozen heap.holder heap.types heap.constants heap.shared heap.holds s1 (s1.keeping c one two word) := .keep member (is_value ▸ holds) is_held is_filled
       have later : heap.Later s1 (s1.keeping c one two word) := Own.later later1.1 own (fun _ _ there _ => there) ⟨[], (List.append_nil _).symm⟩
-      have quiet : heap.Quiet s1 (s1.keeping c one two word) := ⟨later, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl⟩
+      have quiet : heap.Quiet s1 (s1.keeping c one two word) := ⟨later, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl, fun entry shares address there => by
+        have ⟨a, b⟩ := heap.constants_apart entry shares address there c member
+        simp [Memory.keeping, Array.set!_eq_setIfInBounds, Ne.symm a, Ne.symm b]⟩
       have h := global_put (stack := []) at_held is_held h
       have h := straight_ends (code := [.CONST (.I32 1)]) (stack := []) (stack' := [number (.I32 1)]) (locals := locals1) rfl h
       have h := global_put (stack := []) (kept := two) at_filled (by simp [Array.set!_eq_setIfInBounds, apart, is_filled]) h
       have h := global_ends (stack := []) (kept := { one with VALUE := int64 word }) at_held (by
         have inside := (Array.getElem?_eq_some_iff.mp is_held).1
         simp [Array.set!_eq_setIfInBounds, Ne.symm apart, inside]) h
-      exact .inl ⟨_, s1.keeping c one two word, locals1, _, [_], give1, (Stands.int (later.2.1 _ _ holds)).all, later1.trans later, (good1.quiet quiet).fewer inner.grows, h⟩
+      exact .inl ⟨_, s1.keeping c one two word, locals1, _, [_], give1, (value.later later).all, later1.trans later, (good1.quiet quiet).fewer inner.grows, h⟩
     · next there =>
       obtain ⟨word, is, holds⟩ := stands there
       have body := global_ends (stack := []) at_held is_held body
       rw [is] at body
-      exact .inl ⟨state, s, locals, _, [_], .cons means .nil, (Stands.int (is_value ▸ holds)).all, .same ready, good, body⟩
+      exact .inl ⟨state, s, locals, _, [_], .cons means .nil, (Stands.of_word (is_value ▸ holds)).all, .same ready, good, body⟩
+  | @shared key _ _ _ _ known =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    obtain ⟨shared, there, type_is, at_held, _⟩ := carries.serves.shared _ _ known
+    cases given : List.lookup key state.globals with
+    | none => exact .inr (.inr (.inr ⟨_, .inl ⟨_, (Language.Forms.Ends.unset carries.machine given).stops (by simp), rfl, .unsaid rfl⟩⟩))
+    | some value =>
+      obtain ⟨kept, is_kept, stands⟩ := (good.objects.shared _ _ there).held _ given
+      exact .inl ⟨state, s, locals, _, [_], .cons (.shared given) .nil, (type_is ▸ stands).all, .same ready, good, global_ends at_held is_kept h⟩
+  | share known unfilled some_type inner ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    obtain ⟨shared, there, type_is, at_held, _⟩ := carries.serves.shared _ _ known
+    have never_filled := carries.serves.unfilled _ _ _ known there unfilled
+    rw [List.append_assoc] at h
+    refine (ih low ready good h).then Stops.share fun {_ s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
+    cases stand1 with | cons stands none =>
+    cases none
+    obtain ⟨v, rfl⟩ := stands.single some_type
+    obtain ⟨old, is_old⟩ := heap.shared_there later1.1 _ (lookup_mem there) shared.held (by simp [Shared.places])
+    have later := global_later (v := v) later1.1 (lookup_mem there) (by simp [Shared.places]) is_old
+    have h := global_ends (stack := stack) at_held (global_there is_old) (global_put (stack := stack) at_held is_old (by simpa using h))
+    have held := good1.objects.shares (value := _) later there rfl rfl rfl rfl (fun address no => global_else (by rintro rfl; exact no (by simp [Shared.places])))
+      ⟨fun given is => ⟨_, global_there is_old, by cases is; exact (type_is ▸ stands).later later⟩, fun _ is => by simp [never_filled] at is⟩
+    exact .inl ⟨_, _, locals1, _, [_], .cons (.share give1.ends) .nil, (stands.later later).all, later1.trans later, ⟨good1.size_is, held, good1.holds_later later⟩, h⟩
+  | @keeping key _ _ _ _ _ _ _ _ result known has_flag some_type one_long inner ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    obtain ⟨shared, there, type_is, at_held, flagged⟩ := carries.serves.shared _ _ known
+    obtain ⟨flag, is_flag, at_flag⟩ := flagged _ has_flag
+    obtain ⟨kept_flag, there_flag, says⟩ := (good.objects.shared _ _ there).filled _ is_flag
+    have h := global_ends at_flag there_flag h
+    rw [says] at h
+    obtain ⟨between, inside, given, body, leaves, h⟩ := choice_ends h
+    refine Meets.arm ?_ (kept_values body values_nil) (show LeavesLabel (Option.toList result).length [] inside given from one_long ▸ leaves) h id
+    cases known_value : List.lookup key state.globals with
+    | none =>
+      simp only [known_value] at body
+      refine (ih (stack := []) low ready good (by simpa [boolToU32] using body)).then (Stops.kept known_value) fun {_ s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
+      cases stand1 with | cons stands none =>
+      cases none
+      obtain ⟨v, rfl⟩ := stands.single some_type
+      have two_places := heap.shared_two _ (lookup_mem there)
+      have apart : flag ≠ shared.held := fun same => two_places (same ▸ is_flag)
+      obtain ⟨old, is_old⟩ := heap.shared_there later1.1 _ (lookup_mem there) shared.held (by simp [Shared.places])
+      have later2 := global_later (v := v) later1.1 (lookup_mem there) (by simp [Shared.places]) is_old
+      obtain ⟨old_flag, is_old_flag⟩ := heap.shared_there later2.1 _ (lookup_mem there) flag (by simp [Shared.places, is_flag])
+      have later3 := global_later (v := number (.I32 1)) later2.1 (lookup_mem there) (by simp [Shared.places, is_flag]) is_old_flag
+      have later := later2.trans later3
+      have h := global_put (stack := []) at_held is_old h
+      have h := straight_ends (code := [.CONST (.I32 1)]) (stack := []) (stack' := [number (.I32 1)]) (locals := locals1) rfl h
+      have h := global_put (stack := []) at_flag is_old_flag h
+      have held_there := (global_else (s := { s1 with GLOBALS := s1.GLOBALS.set! shared.held { old with VALUE := v } }) (new := { old_flag with VALUE := number (.I32 1) }) (Ne.symm apart)).trans (global_there (new := { old with VALUE := v }) is_old)
+      have h := global_ends (stack := []) at_held held_there h
+      have held := good1.objects.shares (value := _) later there rfl rfl rfl rfl
+        (fun address no => (global_else (by rintro rfl; exact no (by simp [Shared.places, is_flag]))).trans (global_else (by rintro rfl; exact no (by simp [Shared.places]))))
+        ⟨fun given is => ⟨_, held_there, by cases is; exact (type_is ▸ stands).later later⟩, fun _ is => ⟨_, by cases is_flag.symm.trans is; exact global_there is_old_flag, rfl⟩⟩
+      have good2 : Good heap pins size _ (State.share _ key _) _ locals1 := ⟨good1.size_is, held, good1.holds_later later⟩
+      exact .inl ⟨_, _, locals1, _, [_], .cons (.keeps_first known_value give1.ends) .nil, (stands.later later).all, later1.trans later, good2.fewer inner.grows, h⟩
+    | some value =>
+      simp only [known_value] at body
+      obtain ⟨kept, is_kept, stands⟩ := (good.objects.shared _ _ there).held _ known_value
+      exact .inl ⟨state, s, locals, _, [_], .cons (.kept known_value) .nil, (type_is ▸ stands).all, .same ready, good, global_ends (stack := []) at_held is_kept (by simpa [boolToU32] using body)⟩
   | text known =>
-    intro d state s locals stack rest final outcome _ ready good h
+    intro pins d state s locals stack rest final outcome _ ready good h
     obtain ⟨v, is, h⟩ := text_ends carries.serves known ready h
     exact .inl ⟨state, s, locals, _, [v], .cons .text .nil, .cons (.text is) .nil, .same ready, good, h⟩
+  | @written made t _ n _ _ _ spelled known size_is =>
+    intro pins d state s locals stack rest final outcome _ ready good h
+    rw [carries.serves.spelling] at spelled
+    obtain ⟨items, place, items_is, place_is, arrays, structs⟩ := carries.serves.spelled _ spelled
+    obtain ⟨segment, at_data, there⟩ := carries.serves.literals _ _ known s ready
+    obtain ⟨quiet, is⟩ := written_quiet (t := t) ready spelled items_is place_is size_is
+    have h := written_ends (stack := stack) arrays structs at_data there rfl (by rw [size_is, _root_.Wasm.ByteArray.toList_eq_data_toList]; rfl) h
+    exact .inl ⟨state, _, locals, _, [_], .cons .text .nil, .cons (.text is) .nil, quiet.later, good.quiet quiet, h⟩
   | built known parts fixed =>
-    intro d state s locals stack rest final outcome _ ready good h
+    intro pins d state s locals stack rest final outcome _ ready good h
     obtain ⟨address, kept, at_address, at_kept, stands⟩ := carries.serves.built _ _ _ fixed s ready
     obtain ⟨under, held, between, given, shape, ⟨got, found, rfl, rfl, rfl⟩, h⟩ := follows.ends rfl rfl h
     simp only [global_z, at_address, Option.bind_eq_bind, Option.bind_some, at_kept, Option.some.injEq] at found
@@ -645,7 +818,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     exact .inl ⟨state, s, locals, _, [kept.VALUE], .cons (.case (literals_give parts)) .nil, (stands _ (carries.serves.cases ▸ known)).all, .same ready, good, by
       rw [List.singleton_append, pushed_cons, shape]; exact values_within (values_cons (val_to_instr_is_val _) values_nil) h⟩
   | @made word shaped labels slots forms code _ last known some_values _ ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     have h := straight_ends (stack := stack) (locals := locals) (code := [.CONST (.I32 _)]) (rest := code ++ [.STRUCT_NEW _] ++ rest) rfl (by simpa using h)
     rw [List.append_assoc] at h
     refine (ih low ready good h).then .case fun {state1 s1 locals1 values vs} give1 stand1 later1 good1 h => ?_
@@ -654,11 +827,11 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     obtain ⟨new, at_type, holds, h⟩ := made_ends carries.serves.typed (.inl known) lengths.1 h
     have at_new : ({ s1 with STRUCTS := s1.STRUCTS ++ #[new] } : Memory).STRUCTS[s1.STRUCTS.size]? = some new := by simp
     have shape : new = ⟨new.TYPE, (.val (number (.I32 shaped.tag)) :: vs.reverse.map .val).toArray⟩ := by rw [← holds]
-    have quiet := grown_quiet (new := new) later1.1 known at_type
+    have quiet := grown_quiet (new := new) later1.1 (Heap.case_frozen known) at_type
     exact .inl ⟨_, _, locals1, _, [.ref (.REF_STRUCT_ADDR s1.STRUCTS.size)], .cons (.case give1) .nil, Stands.all (.case known at_type (at_new.trans (congrArg some shape)) lengths.2 (by simp [lengths.1]) fun i type part v one two three =>
       (stand1.part some_values i type part v one two three).later quiet.later), later1.trans quiet.later, good1.quiet quiet, h⟩
   | @record word shaped labels slots forms code _ last known apart sizes some_values _ ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     have h := straight_ends (stack := stack) (locals := locals) (code := [.CONST (.I32 _)]) (rest := code ++ [.STRUCT_NEW _] ++ rest) rfl (by simpa using h)
     rw [List.append_assoc] at h
     refine (ih low ready good h).then .record fun {state1 s1 locals1 values vs} give1 stand1 later1 good1 h => ?_
@@ -669,7 +842,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     have later := object_later (new := new) (type := .record word) later1.1 (by simp [Heap.holder, holder, known]) at_type
     have at_new : (s1.STRUCTS ++ #[new])[s1.STRUCTS.size]? = some new := by simp
     have shape : new = ⟨new.TYPE, (.val (number (.I32 shaped.tag)) :: vs.reverse.map .val).toArray⟩ := by rw [← holds]
-    have objects := good1.objects.made (object := .record word (shaped.fields.zip values)) later rfl (fun entry member => let ⟨_, _, _, there, _⟩ := heap.placed later1.1 entry member; kept_grown there) (fun _ member => ⟨member, rfl⟩) (.record known at_type (at_new.trans (congrArg some shape)) (by simp [lengths.1]) fun i name type one two => by
+    have objects := good1.objects.made (object := .record word (shaped.fields.zip values)) later rfl rfl (fun entry member => let ⟨_, _, _, there, _⟩ := heap.placed later1.1 entry member; kept_grown there) (fun _ member => ⟨member, rfl⟩) (.record known at_type (at_new.trans (congrArg some shape)) (by simp [lengths.1]) fun i name type one two => by
       have inside := (List.getElem?_eq_some_iff.mp two).1
       have value := List.getElem?_eq_getElem (l := values) (i := i) (lengths.2 ▸ inside)
       have v := List.getElem?_eq_getElem (l := vs.reverse) (i := i) (by simpa [lengths.1] using inside)
@@ -677,7 +850,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     exact .inl ⟨_, _, locals1, _, [.ref (.REF_STRUCT_ADDR s1.STRUCTS.size)], .cons (.record give1) .nil, Stands.all (.record (by rw [← good1.objects.size]; simp)), later1.trans later,
       ⟨good1.size_is, objects, good1.holds_later later⟩, h⟩
   | @get _ _ _ _ _ _ shaped i field type _ _ known field_is type_is ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     refine (ih low ready good h).then .get fun {state1 s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
     cases stand1 with | cons value none =>
@@ -691,7 +864,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     have h := get_ends (v := v) at_address (by rw [UInt32.toNat_ofNat', Nat.mod_eq_of_lt few]; simp [at_i]) h
     exact .inl ⟨_, s1, locals1, _, [v], .cons (.get give1.ends (by simp [State.part, object, Language.Forms.Object.fields, found])) .nil, stands.all, later1, good1, h⟩
   | @put _ _ _ _ _ _ _ _ shaped i field _ _ known apart field_is type_is some_value ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     refine (ih low ready good h).then .put fun {state1 s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
     cases stand1 with | cons subject more =>
@@ -708,7 +881,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     exact .inl ⟨_, _, locals1, _, [], .cons (.put give1 (changed_is object) (by simp)) .nil, .cons .nothing .nil, later1.trans later,
       ⟨good1.size_is, objects, good1.holds_later later⟩, h⟩
   | raise _ known ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     refine (ih low ready good h).then .prim fun {state1 s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
     cases stand1 with | cons value none =>
@@ -720,19 +893,19 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     obtain ⟨s2, exception, later2, raised, rfl, rfl⟩ := raises later1.1 is h
     exact .inr (.inl ⟨state1, s2, locals1, _, (Language.Forms.Ends.prim (outcome := .raised (.text _)) give1 (by simp [Program.operate, State.outgrown, State.operate, Language.Forms.operation]) (by simp)).stops (by simp), later1.trans later2.later, rfl, .falls (.raised raised) (good1.objects.quiet later2)⟩)
   | truth =>
-    intro d state s locals stack rest final outcome _ ready good h
+    intro pins d state s locals stack rest final outcome _ ready good h
     have h := straight_ends (stack := stack) (locals := locals) (code := [.CONST (.I32 _)]) rfl h
     exact .inl ⟨state, s, locals, _, [_], .cons .truth .nil, .cons .truth .nil, .same ready, good, h⟩
   | nothing =>
-    intro d state s locals stack rest final outcome _ ready good h
+    intro pins d state s locals stack rest final outcome _ ready good h
     exact .inl ⟨state, s, locals, _, [], .cons .nothing .nil, .cons .nothing .nil, .same ready, good, h⟩
   | name known =>
-    intro d state s locals stack rest final outcome _ ready good h
+    intro pins d state s locals stack rest final outcome _ ready good h
     obtain ⟨value, v, read, there, stands⟩ := good.holds _ _ _ known
     have h := straight_ends (stack := stack) (locals := locals) (code := [.LOCAL_GET _]) (by rw [straight_get there]; rfl) h
-    exact .inl ⟨state, s, locals, _, [v], .cons (.name (by simp [State.read, read])) .nil, stands.all, .same ready, good, h⟩
+    exact .inl ⟨state, s, locals, _, [v], .cons (.name (show state.locals.lookup _ = _ from read)) .nil, stands.all, .same ready, good, h⟩
   | @set _ _ _ _ _ _ place _ _ _ some_value free inside _ ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     refine (ih low ready good h).then .set fun {state1 s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
     cases stand1 with | cons value none =>
@@ -741,17 +914,17 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     have h := straight_ends (code := [.LOCAL_TEE place]) (locals' := locals1.set! place.toNat (some v)) (stack' := v :: stack) (by simp [straight, good1.size_is, inside]) h
     exact .inl ⟨_, s1, _, _, [v], .cons (.set give1.ends) .nil, value.all, later1, good1.write free inside value, h⟩
   | only _ ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     exact (ih low ready good h).from (.same ready) (fun give => .cons (.block give) .nil) .block rfl
   | block _ _ one two =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc, List.append_assoc] at h
     refine (one low ready good h).then (fun stop => .block stop.here) fun give1 stand1 later1 good1 h => ?_
     cases stand1 with | cons value none =>
     cases none
     exact (two low later1.1 good1 (drops value h)).from later1 (give_block give1) (stops_block give1) rfl
   | @choose labels slots condition _ between last yes_form _ _ _ no_form _ _ _ type _ asked yes_code no_code yes_fits no_fits _ cond_ih yes_ih no_ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     refine (cond_ih low ready good h).then .choose fun {state1 s1 _ _ _} give1 stand1 later1 good1 h => ?_
     cases stand1 with | cons value none =>
@@ -760,8 +933,8 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     obtain ⟨mid, inside, given, arm, leaves, h⟩ := choice_ends h
     have known := kept_values arm values_nil
     have finish : ∀ {names : Slots} {one}, (∀ {key entry}, between.lookup key = some entry → names.lookup key = some entry) → type.or_never one →
-        Meets program heap m signatures size gives last (.arm :: labels) [if yes then yes_form else no_form] [one] names state1 s1 d [] [] mid inside →
-        Meets program heap m signatures size gives last labels [.choose condition yes_form no_form] [type] between state s d stack rest final outcome := by
+        Meets program heap pins m signatures size gives last (.arm :: labels) [if yes then yes_form else no_form] [one] names state1 s1 d [] [] mid inside →
+        Meets program heap pins m signatures size gives last labels [.choose condition yes_form no_form] [type] between state s d stack rest final outcome := by
       intro names one grows fits meets
       have meets := (meets.arm known leaves h grows).from later1 (outer := [.choose condition yes_form no_form]) (fun give => .cons (.choose give1.ends give.ends) .nil) (stops_choose give1) rfl
       rcases fits with rfl | rfl
@@ -771,7 +944,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     | true => exact finish yes_code.grows yes_fits (yes_ih (stack := []) (rest := []) low later1.1 good1 (by simpa [boolToU32] using arm))
     | false => exact finish no_code.grows no_fits (no_ih (stack := []) (rest := []) low later1.1 good1 (by simpa [boolToU32] using arm))
   | fits _ some_value unused inside code_is arms_are fits one ih arms_ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     refine (ih low ready good h).then .fits fun {state1 s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
     cases stand1 with | cons value none =>
@@ -783,7 +956,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
       (at_same (by rw [good1.size_is]; exact inside)) value nofun h
     exact meets.from later1 (fun give => .cons (.fits give1.ends first give.ends) .nil) (stops_fits give1 first) rfl
   | @loop _ _ _ one _ _ _ _ _ _ _ asked again shut cond_ih body_ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     obtain ⟨least, between, inside, given, less, run, leaves, h⟩ := block_ends h
     rcases loop_meets (fun _ _ => True) (fun _ _ => True) (fun _ _ => trivial) (fun low ready good _ run => by
         rw [List.append_assoc] at run
@@ -801,12 +974,13 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
       | outer no => simp at no
     · exact (meets.arm (result := none) (kept_values run values_nil) leaves h id).higher (Nat.le_of_lt less)
   | @count labels slots limit whole one between key limit_place place body type round after last asked some_number limit_takes place_takes round_is alone cond_ih body_ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     refine (cond_ih low ready good h).then .count fun {state1 s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
     cases stand1 with | cons value none =>
     cases none
-    obtain ⟨n, word, rfl, word_is, holds, has⟩ := value.numbered some_number
+    rcases value.numbered some_number with ⟨n, word, rfl, word_is, holds, has⟩ | ⟨n, rfl⟩; rotate_left
+    · exact .inr (.inr (.inr ⟨state1, .inl ⟨_, (Language.Forms.Ends.count_of_none give1.ends).stops (by simp), rfl, .unsaid rfl⟩⟩))
     cases word_is
     by_cases enough : Language.Forms.leastLimit ≤ n
     rotate_left
@@ -818,19 +992,20 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     obtain ⟨least, mid, inside, given, less, run, leaves, h⟩ := block_ends h
     let kept (d : Nat) (state : State) : Prop := (∃ i : Int, state.read key = some (.int i) ∧ 0 ≤ i ∧ i + d ≤ 2 ^ 62) ∧ state.read (limitOf key) = some (.int n)
     let entered (d : Nat) (state : State) : Prop := (∃ i : Int, state.read key = some (.int i) ∧ 0 ≤ i ∧ i + d ≤ 2 ^ 62 ∧ i < n) ∧ state.read (limitOf key) = some (.int n)
-    have place_known : (counting between key limit_place place whole).lookup key = some (place, whole) := by simp [counting]
-    have limit_known : (counting between key limit_place place whole).lookup (limitOf key) = some (limit_place, whole) := by
-      simp [counting, List.lookup_cons, beq_eq_false_iff_ne.mpr limitOf_other]
+    have place_known : (counting between key limit_place place whole).lookup (.own key) = some (place, whole) := by simp [counting]
+    have limit_known : (counting between key limit_place place whole).lookup (.own (limitOf key)) = some (limit_place, whole) := by
+      have apart : (Key.own (limitOf key) == Key.own key) = false := beq_eq_false_iff_ne.mpr fun same => limitOf_other (Key.own.inj same)
+      simp [counting, List.lookup_cons, apart]
     have free : (counting between key limit_place place whole).free place key := by
       intro entry member same
       rcases List.mem_cons.mp member with rfl | member
       · rfl
       · exact place_takes.1 entry member same
-    have stands {state : State} {s locals name at_ i} (good : Good heap size (counting between key limit_place place whole) state s locals) (known : (counting between key limit_place place whole).lookup name = some (at_, whole)) (is : state.read name = some (.int i)) :
+    have stands {state : State} {s locals name at_ i} (good : Good heap pins size (counting between key limit_place place whole) state s locals) (known : (counting between key limit_place place whole).lookup (.own name) = some (at_, whole)) (is : state.read name = some (.int i)) :
         ∃ word, At locals at_ (int64 word) ∧ heap.holds s word i := by
       obtain ⟨_, _, read, there, stands⟩ := good.holds _ _ _ known
       cases read.symm.trans is
-      obtain ⟨_, _, same, word_is, holds, _⟩ := stands.numbered some_number
+      rcases stands.numbered some_number with ⟨_, _, same, word_is, holds, _⟩ | ⟨_, same⟩; rotate_left; · cases same
       cases same; cases word_is; exact ⟨_, there, holds⟩
     have rounds := loop_meets (program := program) (m := m) (signatures := signatures) (gives := gives) (top := top) (last := last) (isOpen := true) (labels := labels) (condition := .prim "int.lt" [.name key, .name (limitOf key)]) (body := .block [.set key (.prim "int.add" [.name key, .number 1]), body])
       (test := count_done limit_place place) (round := count_up place ++ round) (between := counting between key limit_place place whole) (type := type) (after := after) kept entered
@@ -875,15 +1050,15 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     · exact ((meets.arm (result := none) (kept_values run values_nil) leaves h grows).higher (Nat.le_of_lt less)).from later1 (fun give => .cons (.count give1.ends enough give.ends) .nil)
         (fun stop => (Language.Forms.Ends.count give1.ends enough stop.ends).stops fun value same => Stops.no_value (value := value) (same ▸ stop)) rfl
   | leave found inside is =>
-    intro d state s locals stack rest final outcome _ ready good h
+    intro pins d state s locals stack rest final outcome _ ready good h
     obtain ⟨rfl, rfl⟩ := ends_branch h
     exact .inr (.inl ⟨state, s, locals, _, Language.Forms.Ends.leave.stops (by simp), .same ready, rfl, .left found is (good.fewer inside.grows)⟩)
   | again found inside is =>
-    intro d state s locals stack rest final outcome _ ready good h
+    intro pins d state s locals stack rest final outcome _ ready good h
     obtain ⟨rfl, rfl⟩ := ends_branch h
     exact .inr (.inl ⟨state, s, locals, _, Language.Forms.Ends.again.stops (by simp), .same ready, rfl, .next found is (good.fewer inside.grows)⟩)
   | give _ fits ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     refine (ih low ready good h).returning fun {_ s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
     cases stand1 with | cons value none =>
@@ -894,24 +1069,23 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     · rw [pushed_append]; simpa using .given value good1.objects
     · cases value
   | handed _ ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     refine (ih low ready good h).returning fun _ stand1 _ _ _ => ?_
     cases stand1 with | cons value _ => cases value
   | dead _ ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     exact (ih low ready good h).never
   | @row _ _ _ _ _ _ row _ _ _ _ _ known l_unused r_unused o_unused sizes apart ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     refine (ih low ready good h).then .prim fun give1 stand1 later1 good1 h => ?_
     cases stand1 with | cons one more =>
     cases more with | cons two none =>
     cases none
-    cases one with | int one =>
-    cases two with | int two =>
+    rcases row_much known one two _ with much | ⟨a, b, u, v, rfl, rfl, rfl, rfl, one, two⟩
+    · exact .unsaid give1 (operate_much carries.machine much)
     have places := good1.size_is.symm ▸ sizes
-    rename_i _ a _ b
     by_cases stops : row.divides = true ∧ b = 0
     · obtain ⟨divides, rfl⟩ := stops
       obtain ⟨rfl, rfl⟩ := row_traps _ divides later1.1 two places apart.1 h
@@ -926,7 +1100,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     exact .inl ⟨_, s2, _, _, [value], .cons (.prim give1 (same.trans (row_operates known some_divisor _)) (by simp)) .nil, (row_means right).all, later1.trans later2.later,
       (good1.scratches l_unused r_unused o_unused).quiet later2, h⟩
   | bare _ known none_fails ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     refine (ih low ready good h).then .prim fun give1 stand1 later1 good1 h => ?_
     cases stand1 with | cons one more =>
@@ -940,15 +1114,40 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     · exact .inl ⟨_, _, _, _, [value], .cons (.prim give1 (same.trans (means _)) (by simp)) .nil, stands.all, later1, good1, h⟩
     · obtain ⟨why, means⟩ := row_stops known divides
       exact .inr (.inl ⟨_, _, _, _, (Language.Forms.Ends.prim give1 (same.trans (means _)) (by simp)).stops (by simp), later1, rfl, .falls .stopped good1.objects⟩)
+  | worded _ known ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    rw [List.append_assoc] at h
+    refine (ih low ready good h).then .prim fun give1 stand1 later1 good1 h => ?_
+    cases stand1 with | cons one more =>
+    cases more with | cons two none =>
+    cases none
+    obtain ⟨u, rfl, is_a⟩ := one.is_word
+    obtain ⟨v, rfl, is_b⟩ := two.is_word
+    rcases operate_cases carries.machine _ _ _ with much | ⟨fits, same⟩
+    · exact .unsaid give1 much
+    obtain ⟨value, means, said⟩ := worded_said known fits
+    obtain ⟨w, right, runs⟩ := worded_runs known said later1.1 is_a is_b
+    exact .inl ⟨_, _, _, _, [_], .cons (.prim give1 (same.trans means) (by simp)) .nil, (Stands.of_word right).all, later1, good1, straight_ends (code := [_]) (runs _ _ _) h⟩
+  | reread _ ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    rw [List.append_assoc] at h
+    refine (ih low ready good h).then .prim fun give1 stand1 later1 good1 h => ?_
+    cases stand1 with | cons one none =>
+    cases none
+    rcases operate_cases carries.machine _ _ _ with much | ⟨fits, same⟩
+    · exact .unsaid give1 much
+    cases one with
+    | int one => exact .inl ⟨_, _, _, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, (Stands.int one).all, later1, good1, straight_ends (code := [.NOP]) rfl h⟩
+    | bare is large => exact .inl ⟨_, _, _, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, (Stands.bare is large).all, later1, good1, straight_ends (code := [.NOP]) rfl h⟩
   | equal apart _ ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     refine (ih low ready good h).then .prim fun {_ s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
     cases stand1 with | cons one more =>
     cases more with | cons two none =>
     cases none
-    cases one with | @int u a one =>
-    cases two with | @int v b two =>
+    rcases equal_much apart one two _ with much | ⟨a, b, u, v, rfl, rfl, rfl, rfl, one, two⟩
+    · exact .unsaid give1 (operate_much carries.machine much)
     have h := straight_ends (stack' := number (.I32 (boolToU32 (apart ^^ (u == v)))) :: stack) (locals' := locals1) (code := [.RELOP (.inn .I64) (.int (if apart then .NE else .EQ))]) (by cases apart <;> simp [straight] <;> rfl) h
     have equals : (u == v) = decide (a = b) := by rw [Bool.eq_iff_iff]; simpa using heap.one_word later1.1 one two
     rw [equals] at h
@@ -957,8 +1156,121 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     have means (state : State) : state.operate (if apart then "i64.ne" else "i64.eq") [.int a, .int b] = (state, .value (.truth (apart ^^ decide (a = b)))) := by
       cases apart <;> simp [State.operate, Language.Forms.operation]
     exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans (means _)) (by simp)) .nil, .cons .truth .nil, later1, good1, h⟩
+  | @plain _ made place start _ _ _ _ known none closing base =>
+    intro pins d state s locals stack rest final outcome _ ready good h
+    rw [carries.serves.closures] at known; rw [carries.serves.closing] at closing
+    rw [List.append_assoc] at h
+    have h := null_ends (table_place_ends carries.serves base ready h)
+    obtain ⟨s1, address, type, typed, quiet, there, h⟩ := closed_ends (vs := [.ref .REF_NULL_ADDR, number (.I32 (heap.base + UInt32.ofNat made.slot))]) (stack := stack) (carries.serves.closed _ closing) (Heap.closing_frozen closing) ready rfl
+      (by rw [List.cons_append, pushed_cons]; exact h)
+    exact .inl ⟨state, s1, locals, _, [_], .cons (.function (values := []) rfl) .nil, (Stands.plain known none closing typed (by simpa using there)).all, quiet.later, good.quiet quiet, h⟩
+  | @closure key made inner place start code _ _ slots known kept closing base gathers =>
+    intro pins d state s locals stack rest final outcome _ ready good h
+    rw [carries.serves.closures] at known; rw [carries.serves.closing] at closing
+    rw [List.append_assoc] at h
+    have h := table_place_ends carries.serves base ready h
+    obtain ⟨values, vs, reads, count, size, runs, stand⟩ := gathered_ends good gathers
+    rw [List.append_assoc] at h
+    have h := straight_ends (runs _) h
+    obtain ⟨s1, inner_address, inner_type, inner_typed, quiet1, inside, h⟩ := closed_ends (carries.serves.keeps _ _ _ known kept) (Heap.kept_frozen known kept) ready (by simp [size]) h
+    obtain ⟨s2, address, type, typed, quiet2, there, h⟩ := closed_ends (vs := [.ref (.REF_STRUCT_ADDR inner_address), number (.I32 (heap.base + UInt32.ofNat made.slot))]) (stack := stack) (carries.serves.closed _ closing) (Heap.closing_frozen closing) quiet1.later.1 rfl h
+    have quiet := quiet1.trans quiet2
+    refine .inl ⟨state, s2, locals, _, [_], .cons (.function reads) .nil, (Stands.closure (held := (made.captured.map (·.1)).zip values) (vs := vs) known kept closing typed inner_typed (by simpa using there)
+      (quiet2.later.2.2.2.1 _ _ (by simpa using inside) ⟨_, Heap.kept_frozen known kept, inner_typed⟩) (List.map_fst_zip (by simp [count])) size fun i name type entry v a b c => ?_).all, quiet.later, good.quiet quiet, h⟩
+    obtain ⟨_, _, _, is, rfl⟩ := List.getElem?_zip_eq_some.mp b |> fun ⟨x, y⟩ => (⟨entry.1, entry.2, x, y, rfl⟩ : ∃ a b, _ ∧ values[i]? = some b ∧ entry = (a, b))
+    exact (stand i name type _ v a is c).later quiet.later
+  | @apply labels _ function word code between kind struct place depth arguments rest_code after _ _ known closing unused inside fresh compiled ih one =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    rw [List.append_assoc] at h
+    refine (ih low ready good h).then (fun stop => .apply (.here stop)) fun {state1 s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
+    cases stand1 with | cons value none =>
+    cases none
+    obtain ⟨v, rfl⟩ := value.single nofun
+    obtain ⟨key, made, held, address, type, beside, rfl, rfl, is_made, rfl, there, keeps⟩ := value.of_function
+    have h := straight_ends (code := [.LOCAL_SET place, .LOCAL_GET place]) (stack' := .ref (.REF_STRUCT_ADDR address) :: stack) (locals' := locals1.set! place.toNat (some (.ref (.REF_STRUCT_ADDR address))))
+      (by rw [straight_set (by rw [good1.size_is]; exact inside), straight_get (at_same (by rw [good1.size_is]; exact inside))]; rfl) (by simpa using h)
+    have h := get_ends (v := beside) there (by simp) h
+    rcases one low later1.1 (good1.asking (depth := depth) unused inside value) h with ⟨state2, s2, locals2, values, vs, give2, stand2, later2, good2, h⟩ | leaves
+    · obtain ⟨_, _, waits, at_place, stands⟩ := good2.holds (.asked depth) place (.function made.kind) (compiled.grows (by simp))
+      simp only [Pins.known, Pins.asking, ite_true, Option.some.injEq] at waits; subst waits
+      obtain ⟨_, made', _, address2, _, _, same, rfl, is_made', _, there2, _⟩ := stands.of_function
+      cases same
+      cases is_made.symm.trans is_made'
+      have h := straight_ends (code := [.LOCAL_GET place]) (stack' := .ref (.REF_STRUCT_ADDR address2) :: (vs ++ beside :: stack)) (locals' := locals2) (by rw [straight_get at_place]; rfl) (by simpa using h)
+      have h := get_ends there2 (at_ := 0) (v := number (.I32 (heap.base + UInt32.ofNat made.slot))) (by simp) h
+      obtain ⟨_, x, address3, callee, _, _, _, is_kind, in_table, at_address, found, _, in_module, valid, _⟩ := carries.applied _ _ (carries.serves.closures ▸ is_made)
+      cases known.symm.trans is_kind
+      have h := indirect_ends carries.serves in_table at_address found in_module valid later2.1 h
+      rw [show vs ++ beside :: stack = (vs ++ [beside]) ++ stack by simp, pushed_append] at h
+      obtain ⟨body, defined, fits, state3, s3, ending, ends, said | ⟨later3, held3, ⟨value, vs3, is, stands, h⟩ | ⟨rfl, fell⟩⟩⟩ :=
+        applies _ low (carries.serves.closures ▸ is_made) known in_table at_address later2.1 good2.objects (keeps.later is_made later2) stand2 h
+      · have called := Language.Forms.Ends.apply (.cons give1.ends give2) defined fits ends (by simp [said])
+        exact .inr (.inr (.inr ⟨_, .inl ⟨_, (said ▸ called).stops (by simp), rfl, .unsaid rfl⟩⟩))
+      · rw [← pushed_append] at h
+        have called := Language.Forms.Ends.apply (.cons give1.ends give2) defined fits ends (by simp [is])
+        rw [is] at called
+        have good3 := good2.asked (fun found => compiled.grows (lookup_grows (.inl fresh) found)) fresh
+        exact .inl ⟨_, s3, locals2, _, vs3, .cons called .nil, stands.all, (later1.trans later2).trans later3, ⟨good3.size_is, held3, good3.holds_later later3⟩, h⟩
+      · have called := Language.Forms.Ends.apply (.cons give1.ends give2) defined fits ends fell.comes.ends
+        exact .inr (.inl ⟨_, s3, locals2, _, called.stops fell.no_value, (later1.trans later2).trans later3, rfl, .falls fell held3⟩)
+    · refine .inr ((leaves.anywhere (pins := pins) (labels := labels)).imp ?_ fun hands => hands.from later1 fun answer => answer.of (fun stop => .apply (.later give1 stop)) nofun)
+      exact fun ⟨state2, s2, locals2, ending, stop, later2, more⟩ => ⟨state2, s2, locals2, ending, .apply (.later give1 stop), later1.trans later2, more⟩
+  | absent _ =>
+    intro pins d state s locals stack rest final outcome _ ready good h
+    have h := null_ends h
+    exact .inl ⟨state, s, locals, _, [_], .cons .nothing .nil, Stands.absent.all, .same ready, good, by rw [List.singleton_append, pushed_cons]; exact h⟩
+  | boxed _ known plain ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    rw [carries.serves.boxes] at known
+    rw [List.append_assoc] at h
+    refine (ih low ready good h).then .prim fun {state1 s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
+    cases stand1 with | cons value none =>
+    cases none
+    obtain ⟨v, rfl⟩ := value.single (by rcases plain with rfl | rfl <;> nofun)
+    obtain ⟨s2, address, type, typed, quiet, there, h⟩ := closed_ends (vs := [v]) (stack := stack) (carries.serves.boxed _ _ known) (Heap.box_frozen known) later1.1 rfl h
+    rcases operate_cases carries.machine _ _ _ with much | ⟨_, same⟩
+    · exact .unsaid give1 much
+    exact .inl ⟨_, s2, locals1, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, (Stands.boxed known typed (by simpa using there) plain (value.later quiet.later)).all, later1.trans quiet.later, good1.quiet quiet, h⟩
+  | missing _ ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    rw [List.append_assoc] at h
+    refine (ih low ready good h).then .prim fun {state1 s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
+    cases stand1 with | cons value none =>
+    cases none
+    rcases operate_cases carries.machine _ _ _ with much | ⟨_, same⟩
+    · exact .unsaid give1 much
+    cases value with
+    | absent => exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, Stands.truth.all, later1, good1, absent_ends h⟩
+    | boxed _ _ _ plain inner =>
+      have h := present_ends h
+      rcases plain with rfl | rfl <;> cases inner <;>
+        exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, Stands.truth.all, later1, good1, h⟩
+  | opened _ known ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    rw [List.append_assoc] at h
+    refine (ih low ready good h).then .prim fun {state1 s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
+    cases stand1 with | cons value none =>
+    cases none
+    rcases operate_cases carries.machine _ _ _ with much | ⟨_, same⟩
+    · exact .unsaid give1 much
+    cases value with
+    | absent =>
+      obtain ⟨rfl, rfl⟩ := missing_traps h
+      exact .inr (.inl ⟨_, _, _, _, (Language.Forms.Ends.prim (outcome := .stopped "a value that is missing") give1 (same.trans rfl) (by simp)).stops (by simp), later1, rfl, .falls .stopped good1.objects⟩)
+    | boxed _ _ there plain inner =>
+      have h := get_ends there rfl (there_ends h)
+      exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans (optional_there (inner.there (by rcases plain with rfl | rfl <;> nofun)))) (by simp)) .nil, inner.all, later1, good1, h⟩
+  | there _ some_value always ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    refine (ih low ready good h).then .prim fun {state1 s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
+    cases stand1 with | cons value none =>
+    cases none
+    obtain ⟨v, rfl⟩ := value.single some_value
+    rcases operate_cases carries.machine _ _ _ with much | ⟨_, same⟩
+    · exact .unsaid give1 much
+    exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans (optional_there (value.there always))) (by simp)) .nil, value.all, later1, good1, h⟩
   | same _ known ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     refine (ih low ready good h).then .prim fun {_ s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
     cases stand1 with | cons one more =>
@@ -975,7 +1287,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     exact .inl ⟨_, s2, locals1, _, [_], .cons (.prim give1 same (by simp)) .nil, .cons .truth .nil, later1.trans later2.later, good1.quiet later2, by
       rw [List.singleton_append, pushed_cons]; exact h⟩
   | helped _ known ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     refine (ih low ready good h).then .prim fun {state1 s1 locals1 values _} give1 stand1 later1 good1 h => ?_
     obtain ⟨address, at_address, operates⟩ := carries.helpers _ _ _ known
@@ -987,10 +1299,12 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     · rw [much] at fits; cases fits
     · rw [← pushed_append] at h
       refine .inl ⟨_, s2, locals1, _, vs2, .cons (.prim (outcome := .value value) give1 (same.trans (Prod.ext rfl is)) (by simp)) .nil, stands.all, later1.trans later2, ⟨good1.size_is, held2, ?_⟩, h⟩
-      rw [Language.Forms.State.operate_keeps]; exact good1.holds_later later2
+      intro name place type known
+      obtain ⟨value, v, read, more⟩ := good1.holds_later later2 name place type known
+      exact ⟨value, v, by cases name with | own => simpa only [Pins.known, Language.Forms.State.operate_keeps] using read | asked => exact read, more⟩
     · exact .inr (.inl ⟨_, s2, locals1, _, (Language.Forms.Ends.prim (outcome := .raised (.text t)) give1 (same.trans (Prod.ext rfl is)) (by simp)).stops (by simp), later1.trans later2, rfl, .falls (.raised raised) held2⟩)
   | counted _ ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     refine (ih low ready good h).then .prim fun {state1 s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
     cases stand1 with | cons value none =>
@@ -1007,8 +1321,65 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     rcases operate_cases carries.machine _ _ _ with much | ⟨_, same⟩
     · exact .unsaid give1 much
     exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans (by simp only [State.operate, State.items, object])) (by simp)) .nil, (Stands.small ((heap.small later1.1 few).mpr wide) (by have := span.count.toNat_lt; omega)).all, later1, good1, h⟩
+  | letters _ spelled ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    rw [List.append_assoc] at h
+    refine (ih low ready good h).then .prim fun {state1 s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
+    cases stand1 with | cons value none =>
+    cases none
+    cases value with | text is =>
+    rw [carries.serves.spelling] at spelled
+    obtain ⟨address, type, array, start, size, more, held, rfl, at_struct, size_is, bound, _, _⟩ := heap.text_there spelled later1.1 is
+    have wide : size.toUInt64.toBitVec.toInt = (size.toNat : Int) := by
+      have := size.toNat_lt
+      show (BitVec.toInt _) = _
+      rw [BitVec.toInt_eq_toNat_of_lt (by simp; omega)]; simp
+    have h := looks_ends (s := s1.tostore) (locals := locals1) (locals' := locals1) (stack' := int64 size.toUInt64 :: stack) (by simp [looks, at_struct, widens, kind32, wide_word]) h
+    have few : Small (size.toUInt64.toBitVec.toInt) := by rw [wide]; have := size.toNat_lt; unfold Small; omega
+    rcases operate_cases carries.machine _ _ _ with much | ⟨_, same⟩
+    · exact .unsaid give1 much
+    exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, (Stands.small ((heap.small later1.1 few).mpr (wide.trans (by rw [size_is]))) (by have := size.toNat_lt; omega)).all, later1, good1, h⟩
+  | @letter _ _ _ _ _ made t i _ _ spelled t_unused i_unused sizes apart ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    rw [List.append_assoc] at h
+    refine (ih low ready good h).then .prim fun {state1 s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
+    cases stand1 with | cons value more =>
+    cases more with | cons place none =>
+    cases none
+    cases value with | text is =>
+    rcases place.whole with ⟨at_, word, rfl, rfl, holds⟩ | ⟨_, rfl⟩; rotate_left
+    · exact .unsaid give1 (operate_much carries.machine rfl)
+    rename_i text
+    rcases operate_cases carries.machine _ _ _ with much | ⟨fits, same⟩
+    · exact .unsaid give1 much
+    have inside := byte_inside fits
+    rw [carries.serves.spelling] at spelled
+    obtain ⟨address, type, array, start, size, more, held, rfl, at_struct, size_is, bound, at_array, bytes⟩ := heap.text_there spelled later1.1 is
+    have places := good1.size_is.symm ▸ sizes
+    have length : text.toUTF8.toList.length = text.toUTF8.size := by rw [_root_.Wasm.ByteArray.toList_eq_data_toList]; rfl
+    obtain ⟨b, at_byte⟩ : ∃ b, text.toUTF8.toList[at_.toNat]? = some b := ⟨_, List.getElem?_eq_getElem (by omega)⟩
+    have few := size.toNat_lt
+    obtain ⟨within, is_word⟩ := place_word (count := size.toNat) later1.1 holds few
+    have word_is := is_word (within.mpr (by omega))
+    have cut : word.toUInt32.toNat = at_.toNat := by
+      have := within.mpr (by omega)
+      rw [UInt64.toNat_toUInt32, word_is]; omega
+    have sum : (start + word.toUInt32).toNat = start.toNat + at_.toNat := by rw [UInt32.toNat_add, cut]; omega
+    have h := looks_ends (s := s1.tostore) (locals := locals1) (locals' := (locals1.set! i.toNat (some (number (.I32 word.toUInt32)))).set! t.toNat (some (.ref (.REF_STRUCT_ADDR address))))
+      (stack := int64 word :: .ref (.REF_STRUCT_ADDR address) :: stack) (stack' := number (.I32 (start + word.toUInt32)) :: .ref (.REF_ARRAY_ADDR array) :: stack) (code := (letter_code made t i).take 9) (rest := .ARRAY_GET (some .U) made.items :: widen :: rest) (by
+        have other : t.toNat ≠ i.toNat := fun same => apart (UInt32.toNat_inj.mp same)
+        simp [letter_code, looks, straight, narrows, kind64, narrow_cut, at_struct, places.1, places.2, other, added32]) h
+    have h := byte_ends at_array (b := b) (by rw [sum]; exact bytes _ _ at_byte) h
+    have h := looks_ends (code := [widen]) (s := s1.tostore) (locals' := _) (stack' := int64 (UInt32.ofNat b.toNat).toUInt64 :: stack) (by simp [looks, widens, kind32, wide_word]; rfl) h
+    have less := b.toNat_lt
+    have wide : (UInt32.ofNat b.toNat).toUInt64.toBitVec.toInt = (b.toNat : Int) := by
+      show (BitVec.toInt _) = _
+      rw [BitVec.toInt_eq_toNat_of_lt (by simp; omega)]; simp
+    have few : Small ((UInt32.ofNat b.toNat).toUInt64.toBitVec.toInt) := by rw [wide]; unfold Small; omega
+    exact .inl ⟨_, s1, _, _, [_], .cons (.prim give1 (same.trans (byte_said inside.1 at_byte)) (by simp)) .nil,
+      (Stands.small ((heap.small later1.1 few).mpr wide) (by omega)).all, later1, (good1.scratch i_unused).scratch t_unused, h⟩
   | @listed item made _ _ _ code _ _ n known some_item size _ ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     have h := straight_ends (stack := stack) (locals := locals) (code := [.CONST (.I32 n)]) (rest := code ++ [.ARRAY_NEW_FIXED made.items n, .CONST (.I32 0), .CONST (.I32 0), .STRUCT_NEW made.place] ++ rest) rfl (by simpa using h)
     rw [List.append_assoc] at h
     refine (ih low ready good h).then .listed fun {state1 s1 locals1 values vs} give1 stand1 later1 good1 h => ?_
@@ -1016,20 +1387,20 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     obtain ⟨s2, later2, held2, there, h⟩ := listed_ends carries.serves.listed known some_item later1.1 good1.objects (size ▸ stand1) h
     exact .inl ⟨_, s2, locals1, _, [_], .cons (.listed give1) .nil, (Stands.list there).all, later1.trans later2, ⟨good1.size_is, held2, good1.holds_later later2⟩, h⟩
   | word known _ ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     obtain ⟨name, parameters, apart, count, known⟩ := carries.operator _ _ known
     refine (ih low ready good h).then (fun stop => (word_ends known apart count stop.ends).stops fun value same => Stops.no_value (value := value) (same ▸ stop)) fun give1 stand1 later1 good1 h => ?_
     cases stand1 with | cons value none =>
     cases none
     exact .inl ⟨_, _, _, _, _, .cons (word_ends known apart count give1.ends) .nil, value.all, later1, good1, by simpa using h⟩
   | @call _ _ _ _ _ signature _ _ _ known ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     refine (ih low ready good h).then .call fun {_ _ locals1 _ _} give1 stand1 later1 good1 h => ?_
     obtain ⟨address, _, _, _, _, _, _, _, at_address, _⟩ := carries.function _ _ known
     rw [pushed_append] at h
     obtain ⟨_, h⟩ := call_reference at_address h
-    obtain ⟨body, state2, s2, ending, defined, fits, ends, said | ⟨later2, held2, ⟨value, vs2, is, stands, h⟩ | ⟨rfl, fell⟩⟩⟩ := calls _ low known at_address later1.1 good1.objects stand1 h
+    obtain ⟨body, defined, fits, state2, s2, ending, ends, said | ⟨later2, held2, ⟨value, vs2, is, stands, h⟩ | ⟨rfl, fell⟩⟩⟩ := calls _ low known at_address later1.1 good1.objects stand1 h
     · have called := Language.Forms.Ends.call give1 defined fits ends (by simp [said])
       exact .inr (.inr (.inr ⟨_, .inl ⟨_, (said ▸ called).stops (by simp), rfl, .unsaid rfl⟩⟩))
     · rw [← pushed_append] at h
@@ -1039,13 +1410,13 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     · have called := Language.Forms.Ends.call give1 defined fits ends fell.comes.ends
       exact .inr (.inl ⟨_, s2, locals1, _, called.stops fell.no_value, later1.trans later2, rfl, .falls fell held2⟩)
   | hand _ known same ih =>
-    intro d state s locals stack rest final outcome low ready good h
+    intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     refine (ih low ready good h).then .call fun {state1 _ _ _ _} give1 stand1 later1 good1 h => ?_
     obtain ⟨address, _, _, _, _, _, _, _, at_address, _⟩ := carries.function _ _ known
     obtain ⟨rfl, kind, rfl⟩ := return_call_ends at_address h
     refine .inr (.inr (.inl ⟨state1, _, rfl, _, _, address, _, _, kind, pushed stack, known, same, at_address, stand1, good1.objects, later1, by rw [pushed_append],
-      fun body done ending out defined fits ends is comes => ⟨{ done with locals := state1.locals }, rfl, ?_⟩⟩))
+      fun body done ending out defined fits ends is comes => ⟨{ done with locals := state1.locals }, ⟨rfl, rfl⟩, ?_⟩⟩))
     have called := Language.Forms.Ends.call give1 defined fits ends (by rw [is]; exact comes.ends)
     rw [is] at called
     cases comes with
@@ -1054,59 +1425,157 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     | stopped => exact .inl ⟨_, called.stops (by simp), rfl, .stopped⟩
     | unsaid there => exact .inl ⟨_, called.stops (by simp), rfl, .unsaid there⟩
 
-/-- By the height of the run: a function's body is lower than its call, and so is a call its body ends in. -/
-theorem calls_meet (carries : Carries program functions m heap signatures) : ∀ d ≤ 2 ^ 62, CallsMeet program heap m signatures d := by
-  intro d
-  induction d using Nat.strongRecOn with
-  | _ d lower =>
-  intro short key signature address s own under values vs type rest final outcome state known at_address ready objects stand h
-  obtain ⟨address', callee, body, place, declared, code, takes, gives', at_address', found, code_known, home, type_known, gives_size, count, some_values, defined, parameters, few, one, names, fits_type, compiled⟩ := carries.function _ _ known
-  cases at_address.symm.trans at_address'
-  obtain ⟨vs_size, values_size⟩ := stand.length some_values
-  have callee_known : s.FUNCS[address]? = some callee := by rw [heap.functions_kept ready]; exact found
-  obtain ⟨height, between, inside, less, ends, fallen, valued, called⟩ := reference_ends (arguments := vs.reverse) callee_known type_known code_known (by simp [vs_size, count]) h
-  rw [home] at ends
-  have start : Good heap (takes.length + declared.length) (entered 0 body.parameters signature.takes) { state with locals := body.parameters.zip values } s
-      ((vs.reverse.map some ++ declared.map fun l => default_val l.t).toArray) := by
-    refine ⟨by simp [vs_size, count], objects, entered_holds stand some_values parameters (by omega) fun i v h => ?_⟩
-    have inside := (List.getElem?_eq_some_iff.mp h).1
-    simp only [Nat.zero_add, List.getElem?_toArray]
-    rw [List.getElem?_append_left (by simpa using inside), List.getElem?_map, h]; rfl
-  rcases compiled_meets carries (by omega) (fun e at_most => lower e (Nat.lt_of_le_of_lt at_most less) (by omega)) compiled (stack := []) (rest := []) (Nat.le_refl _) ready start (by simpa using ends) with
+/-- A function's body, run in the function's own frame: what it ends with is what the run around the call goes on with. `fallen`, `valued` and `called` say how
+    that run goes on, as `reference_ends` gives it. -/
+theorem body_meets {gives : Ty} {inner : State} {body : Form} {own : frame} {under rest : List instr} {between : _root_.Wasm.state} {inside : Outcome} (carries : Carries program functions m heap signatures) (short : height ≤ 2 ^ 62) (calls : ∀ e ≤ height, CallsMeet program heap m signatures e) (applies : ∀ e ≤ height, AppliesMeet program heap m signatures e)
+    (gives_size : count = gives.size) (fits_type : gives.or_never type) (compiled : Compiled signatures size gives true [] slots [body] [type] code after) (ready : heap.ready s) (start : Good heap pins size slots inner s locals)
+    (ends : Within height (s, ⟨locals, m⟩) [] code between inside) (higher : height ≤ d)
+    (fallen : inside = .trap ∨ (∃ exception, inside = .thrown exception) → final = (between.1, own) ∧ outcome = inside)
+    (valued : ∀ vs, vs.length = count → (inside = .values (pushed vs) ∨ ∃ below, inside = .returned (below ++ pushed vs)) → Within height (between.1, own) (under ++ pushed vs) rest final outcome)
+    (called : ∀ type below vs address' callee' takes' gives', inside = .tail type (below ++ pushed vs ++ [.REF_FUNC_ADDR address']) → between.1.FUNCS[address']? = some callee' →
+      expanddt callee'.TYPE = some (.FUNC takes' gives') → vs.length = takes'.length → Within height (between.1, own) (under ++ pushed vs ++ [.REF_FUNC_ADDR address']) (.CALL_REF type :: rest) final outcome) :
+    Returned program heap gives inner body s own under rest d final outcome := by
+  rcases compiled_meets carries short calls applies compiled (stack := []) (rest := []) (Nat.le_refl _) ready start (by simpa using ends) with
     ⟨state', s', locals', values', vs', give, stand', later, good, done⟩ | ⟨state', s', locals', ending, stop, later, rfl, left⟩ |
     ⟨state', s', at_final, key', signature', address', values', vs', kind, below, known', same_type, at_address', stand', held', later, same, go⟩ | ⟨done, said⟩
   · obtain ⟨rfl, same⟩ := ends_done done
     cases stand' with | cons value none =>
     cases none
     rcases fits_type with rfl | rfl
-    · exact ⟨body, state', s', _, defined, by omega, give.ends, .inr ⟨later, good.objects, .inl ⟨_, _, rfl, value, (valued _ (value.size.trans gives_size.symm) (.inl (by simpa using same))).higher (by omega)⟩⟩⟩
+    · exact ⟨state', s', _, give.ends, .inr ⟨later, good.objects, .inl ⟨_, _, rfl, value, (valued _ (value.size.trans gives_size.symm) (.inl (by simpa using same))).higher higher⟩⟩⟩
     · cases value
   · cases left with
-    | given stands held => exact ⟨body, state', s', _, defined, by omega, stop.ends, .inr ⟨later, held, .inl ⟨_, _, rfl, stands, (valued _ (stands.size.trans gives_size.symm) (.inr ⟨_, rfl⟩)).higher (by omega)⟩⟩⟩
+    | given stands held => exact ⟨state', s', _, stop.ends, .inr ⟨later, held, .inl ⟨_, _, rfl, stands, (valued _ (stands.size.trans gives_size.symm) (.inr ⟨_, rfl⟩)).higher higher⟩⟩⟩
     | falls fell held =>
       obtain ⟨rfl, rfl⟩ := fallen fell.kind
-      exact ⟨body, state', s', _, defined, by omega, stop.ends, .inr ⟨later, held, .inr ⟨rfl, by rw [fell.comes.called]; exact fell⟩⟩⟩
+      exact ⟨state', s', _, stop.ends, .inr ⟨later, held, .inr ⟨rfl, by rw [fell.comes.called]; exact fell⟩⟩⟩
     | left no | next no => cases no
   · obtain ⟨address'', callee', _, _, _, _, takes', _, at_address'', found', _, _, type', _, count', some_values', _⟩ := carries.function _ _ known'
     cases at_address'.symm.trans at_address''
     have next := called _ _ _ _ _ _ _ same (by rw [at_final, heap.functions_kept later.1]; exact found') type' (by rw [(stand'.length some_values').1, count'])
     rw [show between = (between.1, between.2) from rfl, at_final] at next
-    obtain ⟨body', state2, s2, ending, defined', fits, ends, comes⟩ := lower height less (by omega) known' at_address' later.1 held' stand' next
-    have answered (coming : Language.Forms.Comes (Language.Forms.called ending)) : ∃ done ending', done.objects = state2.objects ∧
-        Language.Forms.Ends program { state with locals := body.parameters.zip values } body.body done ending' ∧ Language.Forms.called ending' = Language.Forms.called ending := by
+    obtain ⟨body', defined', fits, state2, s2, ending, ends, comes⟩ := calls height (Nat.le_refl _) known' at_address' later.1 held' stand' next
+    have answered (coming : Language.Forms.Comes (Language.Forms.called ending)) : ∃ done ending', (done.objects = state2.objects ∧ done.globals = state2.globals) ∧
+        Language.Forms.Ends program inner body done ending' ∧ Language.Forms.called ending' = Language.Forms.called ending := by
       obtain ⟨done, objects, ⟨ending', stop, is, _⟩ | ⟨_, value, is, give⟩⟩ := go _ _ _ _ defined' fits ends rfl coming
       · exact ⟨done, _, objects, stop.ends, is⟩
       · exact ⟨done, _, objects, give.ends, is.symm⟩
     rcases comes with said | ⟨later2, held2, ⟨value, vs2, is, stands, h⟩ | ⟨rfl, fell⟩⟩
     · obtain ⟨done, ending', _, ends', is'⟩ := answered (said ▸ .unsaid rfl)
-      exact ⟨body, done, s, ending', defined, by omega, ends', .inl (is'.trans said)⟩
+      exact ⟨done, s, ending', ends', .inl (is'.trans said)⟩
     · obtain ⟨done, ending', objects, ends', is'⟩ := answered (is ▸ .value)
-      exact ⟨body, done, s2, ending', defined, by omega, ends', .inr ⟨later.trans later2, objects ▸ held2, .inl ⟨value, vs2, is'.trans is, same_type ▸ stands, h.higher (by omega)⟩⟩⟩
+      exact ⟨done, s2, ending', ends', .inr ⟨later.trans later2, objects.1 ▸ objects.2 ▸ held2, .inl ⟨value, vs2, is'.trans is, same_type ▸ stands, h.higher higher⟩⟩⟩
     · obtain ⟨done, ending', objects, ends', is'⟩ := answered fell.comes
-      exact ⟨body, done, s2, ending', defined, by omega, ends', .inr ⟨later.trans later2, objects ▸ held2, .inr ⟨rfl, is' ▸ fell⟩⟩⟩
+      exact ⟨done, s2, ending', ends', .inr ⟨later.trans later2, objects.1 ▸ objects.2 ▸ held2, .inr ⟨rfl, is' ▸ fell⟩⟩⟩
   · rcases said with ⟨ending, stop, is, _⟩ | ⟨_, _, no, _⟩
-    · exact ⟨body, done, s, ending, defined, by omega, stop.ends, .inl is⟩
+    · exact ⟨done, s, ending, stop.ends, .inl is⟩
     · cases no
+
+/-- A function whose last instruction is a call answers as the called one does. -/
+theorem Returned.through {inner : State} {body : Form} {own own' : frame} {under rest : List instr} {between : _root_.Wasm.state} {inside : Outcome} (h : Returned program heap gives inner body s own' [] [] height between inside) (gives_size : count = gives.size) (higher : height' ≤ d)
+    (fallen : inside = .trap ∨ (∃ exception, inside = .thrown exception) → final = (between.1, own) ∧ outcome = inside)
+    (valued : ∀ vs, vs.length = count → (inside = .values (pushed vs) ∨ ∃ below, inside = .returned (below ++ pushed vs)) → Within height' (between.1, own) (under ++ pushed vs) rest final outcome) :
+    Returned program heap gives inner body s own under rest d final outcome := by
+  obtain ⟨state', s', ending, ends, said | ⟨later, held, ⟨value, vs, is, stands, h⟩ | ⟨rfl, fell⟩⟩⟩ := h
+  · exact ⟨state', s', ending, ends, .inl said⟩
+  · obtain ⟨rfl, same⟩ := ends_done h
+    exact ⟨state', s', ending, ends, .inr ⟨later, held, .inl ⟨value, vs, is, stands, (valued _ (stands.size.trans gives_size.symm) (.inl (by simpa using same))).higher higher⟩⟩⟩
+  · obtain ⟨rfl, rfl⟩ := fallen fell.kind
+    exact ⟨state', s', ending, ends, .inr ⟨later, held, .inr ⟨rfl, fell⟩⟩⟩
+
+/-- By the height of the run: a function's body is lower than its call, and so is a call its body ends in. -/
+theorem calls_meet (carries : Carries program functions m heap signatures) : ∀ d ≤ 2 ^ 62, CallsMeet program heap m signatures d ∧ AppliesMeet program heap m signatures d := by
+  intro d
+  induction d using Nat.strongRecOn with
+  | _ d lower =>
+  intro short
+  have calls {height : Nat} (less : height < d) : ∀ e ≤ height, CallsMeet program heap m signatures e := fun e at_most => (lower e (Nat.lt_of_le_of_lt at_most less) (by omega)).1
+  have applies {height : Nat} (less : height < d) : ∀ e ≤ height, AppliesMeet program heap m signatures e := fun e at_most => (lower e (Nat.lt_of_le_of_lt at_most less) (by omega)).2
+  constructor
+  · intro key signature address s own under values vs type rest final outcome state known at_address ready objects stand h
+    obtain ⟨address', callee, body, place, declared, code, takes, gives', at_address', found, code_known, home, type_known, gives_size, count, some_values, defined, parameters, few, one, names, fits_type, compiled⟩ := carries.function _ _ known
+    cases at_address.symm.trans at_address'
+    obtain ⟨vs_size, values_size⟩ := stand.length some_values
+    have callee_known : s.FUNCS[address]? = some callee := by rw [heap.functions_kept ready]; exact found
+    obtain ⟨height, between, inside, less, ends, fallen, valued, called⟩ := reference_ends (arguments := vs.reverse) callee_known type_known code_known (by simp [vs_size, count]) h
+    rw [home] at ends
+    have start : Good heap (fun _ => none) (takes.length + declared.length) (entered 0 body.parameters signature.takes) { state with locals := body.parameters.zip values } s
+        ((vs.reverse.map some ++ declared.map fun l => default_val l.t).toArray) := by
+      refine ⟨by simp [vs_size, count], objects, fun name place type there => ?_⟩
+      obtain ⟨name, value, v, rfl, is, more⟩ := entered_holds (from_place := 0) (locals := (vs.reverse.map some ++ declared.map fun l => default_val l.t).toArray) stand some_values parameters (by omega) (fun i v h => by
+        have inside := (List.getElem?_eq_some_iff.mp h).1
+        simp only [Nat.zero_add, List.getElem?_toArray]
+        rw [List.getElem?_append_left (by simpa using inside), List.getElem?_map, h]; rfl) name place type there
+      exact ⟨value, v, is, more⟩
+    exact ⟨body, defined, by omega, body_meets carries (by omega) (calls less) (applies less) gives_size fits_type compiled ready start ends (Nat.le_of_lt less) fallen valued called⟩
+  · intro key made kind x address s own under held beside values vs type rest final outcome state known is_kind in_table at_address ready objects keeps stand h
+    obtain ⟨kind', x', address', callee, place, takes, gives', is_kind', in_table', at_address', found, home, _, _, type_known, count, gives_size, some_values, few, shape⟩ := carries.applied _ _ known
+    cases is_kind.symm.trans is_kind'
+    cases in_table.symm.trans in_table'
+    cases at_address.symm.trans at_address'
+    obtain ⟨vs_size, values_size⟩ := stand.length some_values
+    have callee_known : s.FUNCS[address]? = some callee := by rw [heap.functions_kept ready]; exact found
+    have parameters (j : Nat) (v : val) (is : vs.reverse[j]? = some v) : At (((vs ++ [beside]).reverse.map some ++ ([] : List local_).map fun l => default_val l.t).toArray) (UInt32.ofNat (1 + j)) v := by
+      have inside := (List.getElem?_eq_some_iff.mp is).1
+      rw [List.length_reverse] at inside
+      rw [At, UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
+      simp [Nat.add_comm 1 j, -List.map_reverse, is]
+    have passes {stack : List val} : straight (((vs ++ [beside]).reverse.map some ++ ([] : List local_).map fun l => default_val l.t).toArray) stack (passed 1 kind.takes.length) = some (((vs ++ [beside]).reverse.map some ++ ([] : List local_).map fun l => default_val l.t).toArray, vs ++ stack) := by
+      have := passed_runs (stack := stack) parameters
+      simpa only [List.length_reverse, vs_size, List.reverse_reverse] using this
+    unfold Keeps at keeps
+    split at shape
+    · next none =>
+      simp only [none] at keeps; subst keeps
+      obtain ⟨signature, is_function, same_takes, same_gives, code_known⟩ := shape
+      obtain ⟨height, between, inside, less, ends, fallen, valued, _⟩ := reference_ends (arguments := (vs ++ [beside]).reverse) callee_known type_known code_known (by simp [vs_size, count]) h
+      rw [home] at ends
+      obtain ⟨address2, _, _, _, _, _, _, _, at_address2, _⟩ := carries.function _ _ is_function
+      obtain ⟨_, ends⟩ := call_reference at_address2 (straight_ends (stack := []) passes ends)
+      obtain ⟨body, defined, fits, returned⟩ := calls less _ (Nat.le_refl _) is_function at_address2 ready (state := state) objects (same_takes ▸ stand) (under := []) (by simpa using ends)
+      exact ⟨body, defined, fits, (same_gives ▸ returned).through gives_size (Nat.le_of_lt less) fallen valued⟩
+    · next inner kept =>
+      simp only [kept] at keeps
+      obtain ⟨inner_type, inner_address, kept_values, inner_typed, rfl, there, names, kept_size, kept_stand⟩ := keeps
+      obtain ⟨x2, address2, callee2, body, place2, takes2, gives2, places, declared, code, code_known, at_address2, found2, home2, type_known2, count2, gives_size2, code_known2, defined, fits, places_size, places_few, apart, places_in, one, names2, fits_type, compiled⟩ := shape
+      obtain ⟨height, between, inside, less, ends, fallen, valued, _⟩ := reference_ends (arguments := (vs ++ [val.ref (.REF_STRUCT_ADDR inner_address)]).reverse) callee_known type_known code_known (by simp [vs_size, count]) h
+      rw [home] at ends
+      have closed := carries.serves.keeps key made inner (carries.serves.closures ▸ known) kept
+      obtain ⟨_, _, inner_typed', in_module, valid, _⟩ := closed
+      cases inner_typed.symm.trans inner_typed'
+      have ends := straight_ends (code := [.LOCAL_GET 0]) (stack := []) (stack' := [.ref (.REF_STRUCT_ADDR inner_address)]) (by rw [straight_get (value := .ref (.REF_STRUCT_ADDR inner_address)) (by simp [At])]; rfl) ends
+      have ends := cast_ends in_module valid there ends
+      obtain ⟨_, ends⟩ := call_reference at_address2 (straight_ends passes ends)
+      have callee_known2 : s.FUNCS[address2]? = some callee2 := by rw [heap.functions_kept ready]; exact found2
+      obtain ⟨height2, between2, inside2, less2, ends2, fallen2, valued2, called2⟩ := reference_ends (under := []) (arguments := (vs ++ [val.ref (.REF_STRUCT_ADDR inner_address)]).reverse) callee_known2 type_known2 code_known2 (by simp [vs_size, count2]) (by rw [List.nil_append]; exact ends)
+      rw [home2] at ends2
+      obtain ⟨locals, size, taken, others, ends2⟩ := retrieved_ends (stack := []) (rest := code) (vs := kept_values) (i := 0) there (by omega) (by omega) (fun j v is => by simp [is]) apart
+        (fun p member => ⟨fun no => by have := (places_in p member).1; simp [no] at this, by have := (places_in p member).2; simp [vs_size]; omega⟩) (by simp [At]) ends2
+      have start : Good heap (fun _ => none) (takes2.length + declared.length) (kept_slots made.captured places ++ entered 1 body.parameters kind.takes) { state with locals := held ++ body.parameters.zip values } s locals := by
+        refine ⟨by rw [size]; simp [vs_size, count2]; omega, objects, fun name place type is => ?_⟩
+        obtain ⟨absent, present⟩ := kept_holds names places_size kept_size taken kept_stand name
+        rw [List.lookup_append] at is
+        cases first : (kept_slots made.captured places).lookup name with
+        | some entry =>
+          rw [first] at is; cases is
+          obtain ⟨name, value, v, rfl, is, more⟩ := present _ _ first
+          exact ⟨value, v, by simp [Pins.known, List.lookup_append, is], more⟩
+        | none =>
+          rw [first] at is
+          obtain ⟨name, value, v, rfl, read, at_, stands⟩ := entered_holds (from_place := 1) stand some_values fits (by omega) (fun i v h => by
+            have inside := (List.getElem?_eq_some_iff.mp h).1
+            simp only [List.length_reverse] at inside
+            have := others (UInt32.ofNat (1 + i)) v (fun member => by
+              have := (places_in _ member).1
+              rw [UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by omega)] at this; omega) (by
+              rw [At, UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
+              rw [List.getElem?_toArray, List.getElem?_append_left (by simp; omega)]
+              simp [Nat.add_comm 1 i, -List.map_reverse, h])
+            rwa [At, UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by omega)] at this) name place type (by simpa using is)
+          exact ⟨value, v, by simp [Pins.known, List.lookup_append, absent first name rfl, read], at_, stands⟩
+      refine ⟨body, defined, by omega, ?_⟩
+      have less3 : height2 < d := by omega
+      exact (body_meets (d := height) carries (by omega) (calls less3) (applies less3) gives_size2 fits_type compiled ready start ends2 (Nat.le_of_lt less2) fallen2 valued2 called2).through gives_size (Nat.le_of_lt less) fallen valued
 
 /-- What a call from outside answers for these ways to end: a value that stands for the forms' value, an exception that
     carries the raised text, or a trap where the forms stop. -/
@@ -1119,14 +1588,14 @@ inductive Answered (heap : Heap functions) (s : Memory) (gives : Ty) : Language.
     its steps come in, a run that finishes answers as the forms say: with their value, with their raise, or with a trap where they stop;
     and the store's objects are what the forms leave. Of a run of 2^62 steps and more, over a century at a step a nanosecond,
     nothing is said, for a counted loop counts in a machine word; nor of one that counts to a limit below every word. -/
-theorem compiled_right {result : result} (carries : Carries program functions m heap signatures) (known : signatures.functions key = some signature)
-    (at_address : m.FUNCS[signature.place.toNat]? = some address) {s : Memory} (ready : heap.ready s) {before : State} (objects : Held heap before.objects s) (arguments : StandAll heap s signature.takes values vs)
+theorem compiled_right {result : result} (carries : Carries program functions m heap signatures) (known : signature ∈ signatures.functions key)
+    (at_address : m.FUNCS[signature.place.toNat]? = some address) {s : Memory} (ready : heap.ready s) {before : State} (objects : Held heap before.objects before.globals s) (arguments : StandAll heap s signature.takes values vs)
     (invoked : Invoke_ s address vs.reverse start) (run : Takes steps start stop) (short : steps < 2 ^ 62) (final : stop.2 = result_to_instrs result) :
     ∃ after ending, Language.Forms.Runs program before key values after ending ∧
-      (ending ≠ .stuck Language.Forms.unsaid → ∃ s' : Memory, stop.1.1 = s' ∧ heap.Later s s' ∧ Held heap after.objects s' ∧ Answered heap s' signature.gives ending result) := by
+      (ending ≠ .stuck Language.Forms.unsaid → ∃ s' : Memory, stop.1.1 = s' ∧ heap.Later s s' ∧ Held heap after.objects after.globals s' ∧ Answered heap s' signature.gives ending result) := by
   have ends := ends_of_steps run final
   obtain ⟨_, _, _, _⟩ := invoked
-  obtain ⟨body, state', s', ending, defined, fits, means, said | ⟨later, held, ⟨value, vs', is, stands, h⟩ | ⟨there, fell⟩⟩⟩ := calls_meet carries _ (by omega) (under := []) (rest := []) (state := before) known at_address ready objects arguments
+  obtain ⟨body, defined, fits, state', s', ending, means, said | ⟨later, held, ⟨value, vs', is, stands, h⟩ | ⟨there, fell⟩⟩⟩ := (calls_meet carries _ (by omega)).1 (under := []) (rest := []) (state := before) known at_address ready objects arguments
     (values_within (given := [.REF_FUNC_ADDR address]) (rest := [.CALL_REF _]) (values_cons (by simp [instr_is_val]) values_nil) (values_within (stack := []) pushed_values ends))
   · exact ⟨_, _, Language.Forms.runs_of_ends defined fits means (by simp [said]), fun no => absurd said no⟩
   · obtain ⟨there, same⟩ := ends_done h
@@ -1155,11 +1624,11 @@ theorem runs_whole {program : Program} {before after : State} (whole : program.m
 
 /-- The same for a program and what its forms mean, which knows no room: a finished run answers as they say, unless an operation needed
     more room than a machine is said to have. -/
-theorem compiled_whole {result : result} (whole : program.machine = false) (carries : Carries program.within functions m heap signatures) (known : signatures.functions key = some signature)
-    (at_address : m.FUNCS[signature.place.toNat]? = some address) {s : Memory} (ready : heap.ready s) {before : State} (objects : Held heap before.objects s) (arguments : StandAll heap s signature.takes values vs)
+theorem compiled_whole {result : result} (whole : program.machine = false) (carries : Carries program.within functions m heap signatures) (known : signature ∈ signatures.functions key)
+    (at_address : m.FUNCS[signature.place.toNat]? = some address) {s : Memory} (ready : heap.ready s) {before : State} (objects : Held heap before.objects before.globals s) (arguments : StandAll heap s signature.takes values vs)
     (invoked : Invoke_ s address vs.reverse start) (run : Takes steps start stop) (short : steps < 2 ^ 62) (final : stop.2 = result_to_instrs result) :
     (∃ after, Language.Forms.Runs program.within before key values after (.stuck Language.Forms.unsaid)) ∨
-    ∃ after ending, Language.Forms.Runs program before key values after ending ∧ ∃ s' : Memory, stop.1.1 = s' ∧ heap.Later s s' ∧ Held heap after.objects s' ∧ Answered heap s' signature.gives ending result := by
+    ∃ after ending, Language.Forms.Runs program before key values after ending ∧ ∃ s' : Memory, stop.1.1 = s' ∧ heap.Later s s' ∧ Held heap after.objects after.globals s' ∧ Answered heap s' signature.gives ending result := by
   obtain ⟨after, ending, runs, answers⟩ := compiled_right carries known at_address ready objects arguments invoked run short final
   by_cases said : ending = .stuck Language.Forms.unsaid
   · subst said; exact .inl ⟨_, runs⟩

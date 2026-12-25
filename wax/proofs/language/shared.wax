@@ -1,0 +1,22 @@
+// what every function reads and writes: an object kept from its first read on, a list never changed, a variable, and the bytes
+// of a text, whose emitted code is checked against their forms (test/wax/test_language_proof.sh)
+use "../../types/text_bytes.wax"
+class Tally { count: int }
+TALLY := Tally(0)
+STEPS := [1, 2, 3]
+global seen = 0
+raised(): int := {
+	TALLY.count = TALLY.count + 1
+	TALLY.count
+}
+step_at(i: int): int := STEPS[i]
+noted(n: int): int := {
+	seen = n
+	seen
+}
+byte_sum(t: text): int := {
+	sum = 0
+	for i in 1 to byte_count(t) { sum = sum + byte_at(t, i - 1) }
+	sum
+}
+greeting_sum(): int := byte_sum("wax")

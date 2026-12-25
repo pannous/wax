@@ -29,7 +29,8 @@ code is computed (`straight.lean`), the rows of int arithmetic follow (`guards.l
 `standing.lean` says which wasm value stands for which value of the forms: an instance is an object by its place, the  
 forms' k-th object being the store's k-th struct of a class's type. `patterns.lean` tests and opens a match's patterns,  
 `records.lean` makes structs and writes their fields, `arrays.lean`, `spans.lean` and `helpers.lean` do the lists (a list  
-is a span of a shared array), `bits.lean` the shifts and bit operations, and `compiled.lean` says which code stands for which form. A proof by the height of the run closes the circle of calls  
+is a span of a shared array), `slices.lean` cuts them, `closures.lean` makes and opens function values, `texts.lean`  
+makes texts and reads their bytes, `bits.lean` the shifts and bit operations, and `compiled.lean` says which code stands for which form. A proof by the height of the run closes the circle of calls  
 (`sound.lean`), `checks.lean` is the validator and `decoded.lean` applies it to a module's bytes; all in  
 `wax/proofs/language/wasm/`.  
 
@@ -50,6 +51,8 @@ is a span of a shared array), `bits.lean` the shifts and bit operations, and `co
   assumption until they are proven. The contract covers results of less than 2^30 bits, for no memory holds every int:  
   `Program.within` is the program on such a machine, where a larger int or list leaves the run unsaid. Without that  
   bound no module satisfies the contract, and a theorem resting on it would say nothing.  
+- A machine's word of 64 bits (`i64.mul` and its siblings) may be the word of no int, for an int's word has 63. The  
+  meaning has a value for it, `bare`: word operations take it, and an operation on ints given one says nothing.  
 - Where only a Lean copy of an algorithm is proven, its name and its ledger row say **model**.  
 
 ## What is assumed  

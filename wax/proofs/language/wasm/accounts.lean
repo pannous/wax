@@ -45,11 +45,11 @@ variable {steps : Nat} {functions : Array funcinst} {m : moduleinst} {address : 
     every other object as it was. -/
 theorem deposit_in_wasm {heap : Heap functions} {s : Memory} {before : State} {fields : List (String × Value)} {balance : Int} (amount : Int) (installed : Installed functions m module.entries)
     (serves : heap.Serves m module.places) (at_address : m.FUNCS[depositPlace.place.toNat]? = some address)
-    (ready : heap.ready s) (objects : Held heap before.objects s) (there : before.objects[place]? = some (.record "Account" fields)) (has : fields.lookup "balance" = some (.int balance)) (room : (balance + amount).natAbs.log2 < leastUnsaidBits)
+    (ready : heap.ready s) (objects : Held heap before.objects before.globals s) (there : before.objects[place]? = some (.record "Account" fields)) (has : fields.lookup "balance" = some (.int balance)) (room : (balance + amount).natAbs.log2 < leastUnsaidBits)
     (arguments : StandAll heap s [.record "Account", .int] [.object place, .int amount] words)
     (invoked : Invoke_ s address words.reverse start) (run : Takes steps start stop) (short : steps < 2 ^ 62) (final : stop.2 = result_to_instrs result) :
-    ∃ (after : Memory) (answer : List val), stop.1.1 = after ∧ Held heap (State.paid before place fields (balance + amount)).objects after ∧ result = .VALS answer ∧ Stands heap after .int (.int (balance + amount)) answer := by
-  have known : (moduleOf exported module.places module.entries).functions depositKey = some depositPlace := by decide +kernel
+    ∃ (after : Memory) (answer : List val), stop.1.1 = after ∧ Held heap (State.paid before place fields (balance + amount)).objects before.globals after ∧ result = .VALS answer ∧ Stands heap after .int (.int (balance + amount)) answer := by
+  have known : depositPlace ∈ (moduleOf exported module.places module.entries).functions depositKey := by decide +kernel
   have takes : depositPlace.takes = [.record "Account", .int] := by decide +kernel
   have gives : depositPlace.gives = .int := by decide +kernel
   obtain ⟨_, ending, means, answers⟩ := compiled_right (compiles_carries accounts_compile installed serves) known at_address ready objects (takes ▸ arguments) invoked run short final

@@ -1,6 +1,7 @@
 /- What an operation of two ints runs to: the machine's own result where the guard falls through, else what the slow word
    gives, in a heap that holds every whole number a word stands for. -/
 import guards
+import forms
 namespace Language.Wasm
 open _root_.Wasm Language.Words
 
@@ -10,7 +11,7 @@ theorem ends_one {v : val} (h : Within d z stack (val_to_instr v :: rest) after 
   values_within (given := [val_to_instr v]) (values_cons (val_to_instr_is_val _) values_nil) h
 
 /-- `small`: an int whose size needs at most this many bits; `never`: the type of a form that ends without a value. -/
-inductive Ty where | int | small (bits : Nat) | truth | text | enum (name : String) | record (name : String) | list (item : Ty) | nothing | never
+inductive Ty where | int | small (bits : Nat) | truth | text | enum (name : String) | record (name : String) | list (item : Ty) | optional (item : Ty) | function (kind : String) | nothing | never
 deriving DecidableEq, Repr
 /-- How many values of the stack one of this type is. -/
 def Ty.size : Ty → Nat | .nothing | .never => 0 | _ => 1
@@ -21,6 +22,7 @@ def Ty.fits : Ty → Ty → Prop
   | one, wider => one = wider
 /-- The type of ints that hold this one's values. -/
 def Ty.plain : Ty → Ty | .small _ => .int | type => type
+instance {type wider : Ty} : Decidable (type.fits wider) := by unfold Ty.fits; split <;> infer_instance
 theorem Ty.fits_plain (type : Ty) : type.fits type.plain := by cases type <;> simp [fits, plain]
 /-- A number that is one of this type's values. -/
 def Ty.has : Ty → Int → Prop | .int, _ => True | .small bits, n => n.natAbs < 2 ^ bits | _, _ => False
@@ -54,32 +56,77 @@ structure Listing where
   place : typeidx
   items : typeidx
 deriving DecidableEq, Repr
+/-- How a module holds a function used as a value: a struct of its place in the table and, where it keeps some of the variables around it,
+    a struct of them; `kind` names what it takes and gives. -/
+structure Closure where
+  kind : String
+  slot : Nat
+  captured : List (String × Ty)
+  kept : Option typeidx
+deriving DecidableEq, Repr
+
+/-- The types whose structs nobody writes: those of the cases, of the functions as values, of what these keep and of the boxes. -/
+def frozenOf (cases : List (String × Shape)) (closing : Option typeidx) (closures : List (String × Closure)) (boxes : List (Ty × typeidx)) : List typeidx :=
+  cases.map (·.2.place) ++ (closing.toList ++ (closures.filterMap (·.2.kept) ++ boxes.map (·.2)))
+
 /-- The struct an object of this type is. -/
 def holder (classes : List (String × Class)) (lists : List (Ty × Listing)) : Ty → Option typeidx
   | .record word => (classes.lookup word).map (·.place)
   | .list item => (lists.lookup item).map (·.place)
   | _ => none
 
+/-- What a word is: the word of an int, or a word that is none's. -/
+def Worded (holds : Memory → u64 → Int → Prop) (s : Memory) (word : u64) : Language.Forms.Value → Prop
+  | .int n => holds s word n
+  | .bare n => word.toBitVec.toInt = n ∧ ¬ Small n
+  | _ => False
+
 /-- A constant a module computes where it is first asked for: the global that keeps it from then on, the one that says it is there, and the
     number it is. -/
 structure Constant where
   held : globaladdr
   filled : globaladdr
-  value : Int
+  value : Language.Forms.Value
 /-- A store in which a constant's word was kept. -/
 def Memory.keeping (s : Memory) (c : Constant) (one two : globalinst) (word : u64) : Memory :=
   { s with GLOBALS := (s.GLOBALS.set! c.held { one with VALUE := int64 word }).set! c.filled { two with VALUE := number (.I32 1) } }
 
+/-- Bytes as an array holds them. -/
+def lettered (bytes : List byte) : Array fieldval := (bytes.map fun b => .pack (.PACK .I8 (UInt64.ofNat b.toNat))).toArray
+/-- The type of the arrays that hold bytes. -/
+def Bytes (m : moduleinst) (x : typeidx) (type : deftype) : Prop := m.TYPES[x.toNat]? = some type ∧ ∃ item, expanddt type = some (.ARRAY item) ∧ item.zt = .packtype .I8
+
+/-- The type of the structs texts are: the bytes' array, where the text starts in it, how many bytes it has and one more number. -/
+def Spelled (m : moduleinst) (x : typeidx) (type : deftype) : Prop :=
+  m.TYPES[x.toNat]? = some type ∧ ∃ fields, expanddt type = some (.STRUCT fields) ∧ fields.length = 4 ∧ ∀ field ∈ fields, ∃ held, field.zt = .valtype held
+
+/-- The code that makes a text of a data segment. -/
+def text_code (made : Listing) (data : dataidx) (size : u32) : List instr :=
+  [.CONST (.I32 0), .CONST (.I32 size), .ARRAY_NEW_DATA made.items data, .CONST (.I32 0), .CONST (.I32 size), .CONST (.I32 0), .STRUCT_NEW made.place]
+/-- A store with one text more. -/
+def Memory.written (s : Memory) (items place : deftype) (size : u32) (bytes : List byte) : Memory :=
+  { s with ARRAYS := s.ARRAYS ++ #[⟨items, lettered bytes⟩],
+           STRUCTS := s.STRUCTS ++ #[⟨place, #[.val (.ref (.REF_ARRAY_ADDR s.ARRAYS.size)), .val (number (.I32 0)), .val (number (.I32 size)), .val (number (.I32 0))]⟩] }
+
+/-- A variable every function reads and writes, or a constant kept from its first read on: the global that holds it and its type, and for a
+    constant the one that says whether it is there. -/
+structure Shared where
+  held : globaladdr
+  filled : Option globaladdr
+  type : Ty
+def Shared.places (shared : Shared) : List globaladdr := shared.held :: shared.filled.toList
+
 /-- A step the program's own code takes in its memory: it adds something of its own or writes in what is its own. -/
-inductive Own (cases : List (String × Shape)) (holder : Ty → Option typeidx) (types : typeidx → Option deftype) (constants : List Constant) (holds : Memory → u64 → Int → Prop) (s : Memory) : Memory → Prop where
-  | thrown added : Own cases holder types constants holds s { s with EXNS := s.EXNS ++ added }
-  | case : cases.lookup word = some made → types made.place = some new.TYPE → Own cases holder types constants holds s { s with STRUCTS := s.STRUCTS ++ #[new] }
+inductive Own (frozen : List typeidx) (holder : Ty → Option typeidx) (types : typeidx → Option deftype) (constants : List Constant) (shared : List (String × Shared)) (holds : Memory → u64 → Int → Prop) (s : Memory) : Memory → Prop where
+  | thrown added : Own frozen holder types constants shared holds s { s with EXNS := s.EXNS ++ added }
+  | frozen : place ∈ frozen → types place = some new.TYPE → Own frozen holder types constants shared holds s { s with STRUCTS := s.STRUCTS ++ #[new] }
   | object : holder type = some place → types place = some new.TYPE →
-      Own cases holder types constants holds s { s with STRUCTS := s.STRUCTS ++ #[new], placed := s.placed ++ [(s.STRUCTS.size, type)] }
-  | array new : Own cases holder types constants holds s { s with ARRAYS := s.ARRAYS ++ #[new], arrays := s.arrays ++ [s.ARRAYS.size] }
-  | field fields : (address, type) ∈ s.placed → s.STRUCTS[address]? = some kept → Own cases holder types constants holds s { s with STRUCTS := s.STRUCTS.set! address ⟨kept.TYPE, fields⟩ }
-  | item items : array ∈ s.arrays → s.ARRAYS[array]? = some kept → Own cases holder types constants holds s { s with ARRAYS := s.ARRAYS.set! array ⟨kept.TYPE, items⟩ }
-  | keep : c ∈ constants → holds s word c.value → s.GLOBALS[c.held]? = some one → s.GLOBALS[c.filled]? = some two → Own cases holder types constants holds s (s.keeping c one two word)
+      Own frozen holder types constants shared holds s { s with STRUCTS := s.STRUCTS ++ #[new], placed := s.placed ++ [(s.STRUCTS.size, type)] }
+  | array new : Own frozen holder types constants shared holds s { s with ARRAYS := s.ARRAYS ++ #[new], arrays := s.arrays ++ [s.ARRAYS.size] }
+  | field fields : (address, type) ∈ s.placed → s.STRUCTS[address]? = some kept → Own frozen holder types constants shared holds s { s with STRUCTS := s.STRUCTS.set! address ⟨kept.TYPE, fields⟩ }
+  | item items : array ∈ s.arrays → s.ARRAYS[array]? = some kept → Own frozen holder types constants shared holds s { s with ARRAYS := s.ARRAYS.set! array ⟨kept.TYPE, items⟩ }
+  | keep : c ∈ constants → Worded holds s word c.value → s.GLOBALS[c.held]? = some one → s.GLOBALS[c.filled]? = some two → Own frozen holder types constants shared holds s (s.keeping c one two word)
+  | global : entry ∈ shared → address ∈ entry.2.places → s.GLOBALS[address]? = some kept → Own frozen holder types constants shared holds s { s with GLOBALS := s.GLOBALS.set! address { kept with VALUE := v } }
 
 /-- What the words and the texts of the running program stand for. A small int is its own word; what a big one's word stands for, and
     which stores are in order, the slow words' own proof says. -/
@@ -88,29 +135,51 @@ structure Heap (functions : Array funcinst) where
   holds : Memory → u64 → Int → Prop
   /-- a value is this text -/
   text : Memory → val → String → Prop
+  /-- the struct a text is and the array of its bytes -/
+  spelling : Option Listing
   /-- the program's cases, by their words, and the module's types -/
   cases : List (String × Shape)
   classes : List (String × Class)
   lists : List (Ty × Listing)
   types : typeidx → Option deftype
   constants : List Constant
+  shared : List (String × Shared)
+  /-- the functions used as values, by their keys, the struct each such value is, and where the table starts -/
+  closures : List (String × Closure)
+  closing : Option typeidx
+  base : u32
+  /-- the structs that hold an int or a truth where it may be missing, by its type -/
+  boxes : List (Ty × typeidx)
   functions_kept : ready s → s.FUNCS = functions
   small : ready s → Small word.toBitVec.toInt → (holds s word n ↔ word.toBitVec.toInt = n)
   /-- A word that stands for a number is not among the lowest: it is a small int or a big one's place above them. -/
   range : ready s → holds s word n → -2 ^ 62 ≤ word.toBitVec.toInt
   /-- Equal numbers have one word: a big one is kept once. -/
   one_word : ready s → holds s one a → holds s two b → (one = two ↔ a = b)
-  /-- An object is no case's value. -/
-  separate {object : Ty} {place : typeidx} {word : String} {made : Shape} {type : deftype} : holder classes lists object = some place → types place = some type → cases.lookup word = some made → types made.place ≠ some type
+  /-- An object is no struct that nobody writes. -/
+  separate {object : Ty} {place other : typeidx} {type : deftype} : holder classes lists object = some place → types place = some type → other ∈ frozenOf cases closing closures boxes → types other ≠ some type
   /-- The program's objects are where it knows them, each at a place of its own, and so are its arrays. -/
   placed : ready s → ∀ entry ∈ s.placed, ∃ place kept, holder classes lists entry.2 = some place ∧ s.STRUCTS[entry.1]? = some kept ∧ types place = some kept.TYPE
   placed_apart : ready s → (s.placed.map (·.1)).Nodup
   arrays_there : ready s → ∀ array ∈ s.arrays, ∃ kept, s.ARRAYS[array]? = some kept
   /-- A constant said to be there is. -/
   kept : ready s → ∀ c ∈ constants, c.held ≠ c.filled ∧ ∃ one two yes, s.GLOBALS[c.held]? = some one ∧ s.GLOBALS[c.filled]? = some two ∧ two.VALUE = number (.I32 yes) ∧
-    (yes ≠ 0 → ∃ word, one.VALUE = int64 word ∧ holds s word c.value)
+    (yes ≠ 0 → ∃ word, one.VALUE = int64 word ∧ Worded holds s word c.value)
+  /-- What is shared stands in globals of its own. -/
+  shared_there : ready s → ∀ entry ∈ shared, ∀ address ∈ entry.2.places, ∃ kept, s.GLOBALS[address]? = some kept
+  shared_apart : ∀ entry ∈ shared, ∀ other ∈ shared, entry.1 ≠ other.1 → ∀ address ∈ entry.2.places, address ∉ other.2.places
+  shared_two : ∀ entry ∈ shared, entry.2.filled ≠ some entry.2.held
+  constants_apart : ∀ entry ∈ shared, ∀ address ∈ entry.2.places, ∀ c ∈ constants, address ≠ c.held ∧ address ≠ c.filled
+  /-- A struct of an array of a text's bytes, all of them, is this text, and one made disturbs nothing else. -/
+  text_made : spelling = some made → types made.items = some items → types made.place = some place → ready s → size.toNat = t.toUTF8.size →
+    ready (s.written items place size t.toUTF8.toList) ∧ (∀ word n, holds s word n → holds (s.written items place size t.toUTF8.toList) word n) ∧
+      (∀ v u, text s v u → text (s.written items place size t.toUTF8.toList) v u) ∧ text (s.written items place size t.toUTF8.toList) (.ref (.REF_STRUCT_ADDR s.STRUCTS.size)) t
+  /-- A text is such a struct, its bytes in the array from its start on. -/
+  text_there : spelling = some made → ready s → text s v t → ∃ address type array start size more held, v = .ref (.REF_STRUCT_ADDR address) ∧
+    s.STRUCTS[address]? = some ⟨type, #[.val (.ref (.REF_ARRAY_ADDR array)), .val (number (.I32 start)), .val (number (.I32 size)), more]⟩ ∧ size.toNat = t.toUTF8.size ∧ start.toNat + size.toNat ≤ 2 ^ 32 ∧
+    s.ARRAYS[array]? = some held ∧ ∀ (i : Nat) (b : byte), t.toUTF8.toList[i]? = some b → held.FIELDS[start.toNat + i]? = some (.pack (.PACK .I8 (UInt64.ofNat b.toNat)))
   /-- What the program does with its own disturbs nothing else. -/
-  own : ready s → Own cases (holder classes lists) types constants holds s s' → ready s' ∧ (∀ word n, holds s word n → holds s' word n) ∧ ∀ v t, text s v t → text s' v t
+  own : ready s → Own (frozenOf cases closing closures boxes) (holder classes lists) types constants shared holds s s' → ready s' ∧ (∀ word n, holds s word n → holds s' word n) ∧ ∀ v t, text s v t → text s' v t
 
 variable {functions : Array funcinst} (heap : Heap functions)
 
@@ -118,8 +187,27 @@ variable {functions : Array funcinst} (heap : Heap functions)
 def Heap.holder : Ty → Option typeidx := Language.Wasm.holder heap.classes heap.lists
 /-- A struct of a tag and parts: a case's value or an instance of a class. -/
 def Heap.makes (word : String) (made : Shape) : Prop := heap.cases.lookup word = some made ∨ ∃ fields, heap.classes.lookup word = some ⟨made, fields⟩
-/-- A struct of this type is a case's value, which nothing changes. -/
-def Heap.fixed (type : deftype) : Prop := ∃ word shape, heap.cases.lookup word = some shape ∧ heap.types shape.place = some type
+/-- The types whose structs nobody writes. -/
+def Heap.frozen : List typeidx := frozenOf heap.cases heap.closing heap.closures heap.boxes
+/-- Nothing changes a struct of this type. -/
+def Heap.fixed (type : deftype) : Prop := ∃ place ∈ heap.frozen, heap.types place = some type
+theorem lookup_mem {κ : Type} [BEq κ] [LawfulBEq κ] {key : κ} {table : List (κ × α)} (h : table.lookup key = some entry) : (key, entry) ∈ table := by
+  induction table with
+  | nil => simp at h
+  | cons first table ih =>
+    obtain ⟨name, e⟩ := first
+    rw [List.lookup_cons] at h
+    split at h
+    · next same => simp_all
+    · exact List.mem_cons_of_mem _ (ih h)
+theorem Heap.case_frozen {heap : Heap functions} (known : heap.cases.lookup word = some made) : made.place ∈ heap.frozen :=
+  List.mem_append_left _ (List.mem_map.mpr ⟨_, lookup_mem known, rfl⟩)
+theorem Heap.closing_frozen {heap : Heap functions} (known : heap.closing = some place) : place ∈ heap.frozen :=
+  List.mem_append_right _ (List.mem_append_left _ (by simp [known]))
+theorem Heap.kept_frozen {heap : Heap functions} (known : heap.closures.lookup key = some made) (kept : made.kept = some place) : place ∈ heap.frozen :=
+  List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ (List.mem_filterMap.mpr ⟨_, lookup_mem known, kept⟩)))
+theorem Heap.box_frozen {heap : Heap functions} {item : Ty} (known : heap.boxes.lookup item = some place) : place ∈ heap.frozen :=
+  List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, lookup_mem known, rfl⟩)))
 
 /-- An exception of this store carries this text, as a raise throws it: the value raised and its text, here one. -/
 def Heap.raised (s : Memory) (exception : exnaddr) (t : String) : Prop := ∃ tag v, s.EXNS[exception]? = some ⟨tag, #[v, v]⟩ ∧ heap.text s v t
@@ -129,13 +217,14 @@ def Heap.Later (before after : Memory) : Prop :=
   heap.ready after ∧ (∀ word n, heap.holds before word n → heap.holds after word n) ∧ (∀ v t, heap.text before v t → heap.text after v t) ∧
     (∀ (address : structaddr) (kept : structinst), before.STRUCTS[address]? = some kept → heap.fixed kept.TYPE → after.STRUCTS[address]? = some kept) ∧
     ∀ (place : Nat) (entry : structaddr × Ty), before.placed[place]? = some entry → after.placed[place]? = some entry
-/-- The same where no object is made or written. -/
+/-- The same where no object is made or written, and nothing that is shared. -/
 structure Heap.Quiet (before after : Memory) : Prop where
   later : heap.Later before after
   objects : after.placed = before.placed
   arrays : after.arrays = before.arrays
   kept : ∀ entry ∈ before.placed, after.STRUCTS[entry.1]? = before.STRUCTS[entry.1]?
   items : ∀ array ∈ before.arrays, after.ARRAYS[array]? = before.ARRAYS[array]?
+  globals : ∀ entry ∈ heap.shared, ∀ address ∈ entry.2.places, after.GLOBALS[address]? = before.GLOBALS[address]?
 
 theorem Heap.Later.trans {heap : Heap functions} (first : heap.Later a b) (next : heap.Later b c) : heap.Later a c :=
   ⟨next.1, fun word n h => next.2.1 word n (first.2.1 word n h), fun v t h => next.2.2.1 v t (first.2.2.1 v t h),
@@ -144,8 +233,9 @@ theorem Heap.Later.trans {heap : Heap functions} (first : heap.Later a b) (next 
 theorem Heap.Later.same {heap : Heap functions} (ready : heap.ready s) : heap.Later s s := ⟨ready, fun _ _ h => h, fun _ _ h => h, fun _ _ h _ => h, fun _ _ h => h⟩
 theorem Heap.Quiet.trans {heap : Heap functions} (first : heap.Quiet a b) (next : heap.Quiet b c) : heap.Quiet a c :=
   ⟨first.later.trans next.later, next.objects.trans first.objects, next.arrays.trans first.arrays,
-    fun entry member => (next.kept entry (first.objects ▸ member)).trans (first.kept entry member), fun array member => (next.items array (first.arrays ▸ member)).trans (first.items array member)⟩
-theorem Heap.Quiet.same {heap : Heap functions} (ready : heap.ready s) : heap.Quiet s s := ⟨.same ready, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl⟩
+    fun entry member => (next.kept entry (first.objects ▸ member)).trans (first.kept entry member), fun array member => (next.items array (first.arrays ▸ member)).trans (first.items array member),
+    fun entry member address there => (next.globals entry member address there).trans (first.globals entry member address there)⟩
+theorem Heap.Quiet.same {heap : Heap functions} (ready : heap.ready s) : heap.Quiet s s := ⟨.same ready, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ _ _ => rfl⟩
 
 /-- A property of a value in a store: it stands for this whole number, or for this truth. -/
 abbrev Right := Memory → val → Prop
@@ -192,7 +282,7 @@ theorem raises_text {heap : Heap functions} (at_address : m.FUNCS[x.toNat]? = so
   obtain ⟨rfl, rfl⟩ := ends_thrown thrown
   obtain ⟨rfl, rfl⟩ := fallen (.inr ⟨_, rfl⟩)
   have apart := heap.own ready (.thrown #[⟨tag_place, #[v, v]⟩])
-  have later : heap.Quiet s { s with EXNS := s.EXNS ++ #[⟨tag_place, #[v, v]⟩] } := ⟨⟨apart.1, apart.2.1, apart.2.2, fun _ _ h _ => h, fun _ _ h => h⟩, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl⟩
+  have later : heap.Quiet s { s with EXNS := s.EXNS ++ #[⟨tag_place, #[v, v]⟩] } := ⟨⟨apart.1, apart.2.1, apart.2.2, fun _ _ h _ => h, fun _ _ h => h⟩, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ _ _ => rfl⟩
   exact ⟨_, _, later, ⟨tag_place, v, by simp [add_exninst, exninst_z], later.later.2.2.1 _ _ is⟩, rfl, rfl⟩
 rests_on raises_text
 

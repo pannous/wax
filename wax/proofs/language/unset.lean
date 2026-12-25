@@ -23,7 +23,7 @@ def Form.writes (key : String) : Form → Bool
   | .apply made forms => made.writes key || Form.anyWrites key forms
   | .choose condition yes no => condition.writes key || yes.writes key || no.writes key
   | .loop condition body => condition.writes key || body.writes key
-  | .give form | .get form _ | .share _ form => form.writes key
+  | .give form | .get form _ | .share _ form | .kept _ form => form.writes key
   | .put subject _ value => subject.writes key || value.writes key
   | _ => false
 def Form.anyWrites (key : String) : List Form → Bool
@@ -115,6 +115,7 @@ theorem run_keeps {program : Program} {key : String} : ∀ depth state form, For
     case give form => have := ih state form unset; split <;> simp_all
     case get form _ => have := ih state form unset; split <;> (try split) <;> simp_all
     case share _ form => have := ih state form unset; split <;> simp_all [State.share, State.read]
+    case kept _ form => have := ih state form unset; split <;> (try split) <;> simp_all [State.share, State.read]
     case set name form =>
       have := ih state form unset.2
       generalize run program depth state form = given at this ⊢

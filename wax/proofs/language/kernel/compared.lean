@@ -84,6 +84,7 @@ theorem is_constant_is {one other : Int} {objects : List Object} {x y : Value} (
   body_does [↓id_is hx, ↓id_is hy, ↓differs.calls, ↓(same_ints _ _).calls]
   exact ⟨fun h => fun _ => h, fun h g => absurd h g⟩
 
+set_option maxHeartbeats 800000 in
 theorem compared_is {left right : List Int} {a b p q : Nat} {word other_word : String} (state : State) (ha : state.objects[a]? = some (.record word [("limbs", .object p)])) (hb : state.objects[b]? = some (.record other_word [("limbs", .object q)]))
     (hp : state.objects[p]? = some (.list (left.map .int))) (hq : state.objects[q]? = some (.list (right.map .int))) :
     Calls exported (key% "compared (Magnitude, Magnitude) -> int" ∈ "same_shape (Shape, Shape) -> bool") [.object a, .object b] state (New state fun _ value => ∃ order : Int, value = .int order ∧ (order = 0 → left = right)) := by

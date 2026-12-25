@@ -14,13 +14,15 @@ structure Signature where
 deriving DecidableEq
 
 structure Module extends Places where
-  functions : String → Option Signature
+  functions : String → List Signature
   /-- The functions that do an operation on values of these types. -/
   helpers : String → List Ty → Option Signature
   /-- A function that is one operation on its parameters, and their number; the emitter writes the operation for its call. -/
   operator : String → Option (String × Nat)
   /-- A function of no parameters that is one literal; the emitter writes the literal for its call. -/
   constant : String → Option Form
+  /-- The program's functions. -/
+  defined : String → Option Language.Forms.Function
 
 def rowOf (name : String) : Option Row := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder, .both, .either, .differing, .shift_left, .shift_right].find? (·.name == name)
 def Row.ty (row : Row) : Ty := if row.compares then .truth else .int
@@ -79,24 +81,41 @@ def count_up (place : localidx) : List instr := [.LOCAL_GET place, .CONST (.I64 
 def count_code (limit place : localidx) (round : List instr) : List instr := [.LOCAL_SET limit, .CONST (.I64 0), .LOCAL_TEE place, .DROP] ++
   [.BLOCK (._RESULT none) [.LOOP (._RESULT none) (count_done limit place ++ (.BR_IF 1 :: (count_up place ++ round)))]]
 
-/-- The number of a form made of numbers alone, where a machine has room for it. -/
-def numbered (m : Module) : Nat → Form → Option Int
-  | _, .number n => some n
-  | fuel + 1, .call key [] => match m.constant key with
-    | some form => numbered m fuel form
+/-- What an operation on words gives, where a machine has room for it. -/
+def computed (operation : String) (values : List Value) : Option Value :=
+  if values.all fun value => value matches .int _ | .bare _ then match Language.Forms.operation operation values with
+    | .value (.int n) => if n.natAbs.log2 < Language.Forms.leastUnsaidBits then some (.int n) else none
+    | .value (.bare n) => some (.bare n)
+    | _ => none
+  else none
+/-- The number of a form made of numbers alone, its names' values and the functions it calls known. -/
+def numbered (m : Module) : Nat → List (String × Value) → Form → Option Value
+  | _, _, .number n => some (.int n)
+  | _, known, .name key => known.lookup key
+  | fuel + 1, known, .prim operation forms => match forms.mapM (numbered m fuel known) with
+    | some values => computed operation values
     | none => none
-  | fuel + 1, .call key [one, other] => match m.operator key, numbered m fuel one, numbered m fuel other with
-    | some (operation, 2), some a, some b => match rowOf operation with
-      | some row => match row.gives a b with
-        | .int n => if (row.divides = true → b ≠ 0) ∧ n.natAbs.log2 < Language.Forms.leastUnsaidBits then some n else none
-        | _ => none
-      | none => none
-    | _, _, _ => none
-  | _, _ => none
+  | fuel + 1, known, .call key forms => match m.defined key, forms.mapM (numbered m fuel known) with
+    | some ⟨_, parameters, body⟩, some values => if parameters.length = values.length then numbered m fuel (parameters.zip values) body else none
+    | _, _ => none
+  | _, _, _ => none
 
 /-- A constant's code: what the module keeps, or what this gives, kept from now on. -/
-def kept_code (keep : Keep) (code : List instr) : List instr :=
-  [.GLOBAL_GET keep.filled, .IF (._RESULT (some (.numtype (.inn .I64)))) [.GLOBAL_GET keep.held] (code ++ [.GLOBAL_SET keep.held, .CONST (.I32 1), .GLOBAL_SET keep.filled, .GLOBAL_GET keep.held])]
+def kept_code (held filled : globalidx) (result : Option valtype) (code : List instr) : List instr :=
+  [.GLOBAL_GET filled, .IF (._RESULT result) [.GLOBAL_GET held] (code ++ [.GLOBAL_SET held, .CONST (.I32 1), .GLOBAL_SET filled, .GLOBAL_GET held])]
+
+/-- A text's byte at a place, both held in locals of their own while it is read. -/
+def letter_code (made : Listing) (t i : localidx) : List instr :=
+  [narrow, .LOCAL_SET i, .LOCAL_SET t, .LOCAL_GET t, .STRUCT_GET none made.place 0, .LOCAL_GET t, .STRUCT_GET none made.place 1, .LOCAL_GET i, .BINOP (.inn .I32) (.int .ADD), .ARRAY_GET (some .U) made.items, widen]
+
+/-- The locals of the variables a function's value keeps, read in turn. -/
+def gathered (slots : Slots) : List (String × Ty) → Option (List instr)
+  | [] => some []
+  | (name, type) :: captured => match slots.lookup (.own name), gathered slots captured with
+    | some (place, held), some code => if held.fits type ∧ type ≠ .nothing then some (.LOCAL_GET place :: code) else none
+    | _, _ => none
+/-- A function's place in the table. -/
+def table_place (start : globalidx) (made : Closure) : List instr := [.GLOBAL_GET start, .CONST (.I32 (UInt32.ofNat made.slot)), .BINOP (.inn .I32) (.int .ADD)]
 
 /-- This code runs these forms in turn, leaving their values on the stack; with it each form's type and the names known after.
     `gives` is the type of the function around it; in its last place, `last`, a call may take the function's own. -/
@@ -109,8 +128,15 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | fitted (wider : Ty → Ty) : (∀ type : Ty, type.fits (wider type)) → Compiled m size gives last labels slots forms types code after → Compiled m size gives last labels slots forms (types.map wider) code after
   | constant : m.constant key = some form → Compiled m size gives false labels slots [form] [type] code slots → Compiled m size gives last labels slots [.call key []] [type] code slots
   /-- a constant kept where it was computed first -/
-  | kept : keep ∈ m.kept → numbered m fuel form = some keep.value → Compiled m size gives false (.arm :: labels) slots [form] [.int] code after → Compiled m size gives last labels slots [form] [.int] (kept_code keep code) slots
+  | kept : keep ∈ m.kept → numbered m fuel [] form = some keep.value → Compiled m size gives false (.arm :: labels) slots [form] [.int] code after → Compiled m size gives last labels slots [form] [.int] (kept_code keep.held keep.filled (some (.numtype (.inn .I64))) code) slots
+  /-- a variable every function reads and writes, and a constant that holds more than a number -/
+  | shared : m.shared.lookup key = some sharing → Compiled m size gives last labels slots [.shared key] [sharing.type] [.GLOBAL_GET sharing.held] slots
+  | share : m.shared.lookup key = some sharing → sharing.filled = none → sharing.type ≠ .nothing → Compiled m size gives false labels slots [value] [sharing.type] code after →
+      Compiled m size gives last labels slots [.share key value] [sharing.type] (code ++ [.GLOBAL_SET sharing.held, .GLOBAL_GET sharing.held]) after
+  | keeping {result : Option valtype} : m.shared.lookup key = some sharing → sharing.filled = some filled → sharing.type ≠ .nothing → result.toList.length = 1 → Compiled m size gives false (.arm :: labels) slots [value] [sharing.type] code after →
+      Compiled m size gives last labels slots [.kept key value] [sharing.type] (kept_code sharing.held filled result code) slots
   | text : m.texts.lookup t = some x → Compiled m size gives last labels slots [.text t] [.text] [.GLOBAL_GET x] slots
+  | written : m.spelling = some made → m.literals.lookup t = some x → n.toNat = t.toUTF8.size → Compiled m size gives last labels slots [.text t] [.text] (text_code made x n) slots
   | raise : Compiled m size gives false labels slots forms [.text] code after → m.raise = some place →
       Compiled m size gives last labels slots [.prim "raise_text" forms] [.never] (code ++ [.CALL place]) after
   | built : m.cases.lookup word = some made → forms.mapM literal = some parts → m.built.lookup (word, parts) = some x →
@@ -126,9 +152,20 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       Compiled m size gives last labels slots [.put subject field value] [.nothing] (code ++ [.STRUCT_SET made.place (UInt32.ofNat (i + 1))]) after
   | truth : Compiled m size gives last labels slots [.truth yes] [.truth] [.CONST (.I32 (boolToU32 yes))] slots
   | nothing : Compiled m size gives last labels slots [.nothing] [.nothing] [] slots
-  | name : slots.lookup key = some (place, type) → Compiled m size gives last labels slots [.name key] [type] [.LOCAL_GET place] slots
-  | set : Compiled m size gives false labels slots [value] [type] code after → type ≠ .nothing → after.free place key → place.toNat < size →
-      (after.lookup key = none ∨ after.lookup key = some (place, type)) →
+  | name : slots.lookup (.own key) = some (place, type) → Compiled m size gives last labels slots [.name key] [type] [.LOCAL_GET place] slots
+  /-- a function as a value: one that keeps nothing, and one with the variables it keeps -/
+  | plain : m.closures.lookup key = some made → made.kept = none → m.closing = some place → m.base = some start →
+      Compiled m size gives last labels slots [.function key []] [.function made.kind] (table_place start made ++ [.REF_NULL none_type, .STRUCT_NEW place]) slots
+  | closure : m.closures.lookup key = some made → made.kept = some inner → m.closing = some place → m.base = some start → gathered slots made.captured = some code →
+      Compiled m size gives last labels slots [.function key (made.captured.map (·.1))] [.function made.kind] (table_place start made ++ (code ++ [.STRUCT_NEW inner, .STRUCT_NEW place])) slots
+  /-- a call of a function's value, which waits in a local while the arguments are computed; none of these leaves a loop around the call -/
+  | apply : Compiled m size gives false labels slots [function] [.function word] code between → m.kinds.lookup word = some kind → m.closing = some struct →
+      between.unused place → place.toNat < size → between.lookup (.asked depth) = none →
+      Compiled m size gives false [] ((.asked depth, place, .function word) :: between) arguments kind.takes rest after →
+      Compiled m size gives last labels slots [.apply function arguments] [kind.gives]
+        (code ++ .LOCAL_SET place :: .LOCAL_GET place :: .STRUCT_GET none struct 1 :: (rest ++ [.LOCAL_GET place, .STRUCT_GET none struct 0, .CALL_INDIRECT 0 (.ofIdx kind.place)])) between
+  | set : Compiled m size gives false labels slots [value] [type] code after → type ≠ .nothing → after.free place (.own key) → place.toNat < size →
+      (after.lookup (.own key) = none ∨ after.lookup (.own key) = some (place, type)) →
       Compiled m size gives last labels slots [.set key value] [type] (code ++ [.LOCAL_TEE place]) ((key, place, type) :: after)
   | only : Compiled m size gives last labels slots [form] [type] code after → Compiled m size gives last labels slots [.block [form]] [type] code after
   | block : Compiled m size gives false labels slots [form] [type] one between → Compiled m size gives last labels between [.block (next :: forms)] [final] rest after →
@@ -164,11 +201,28 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   /-- a row whose operands are too small for a guard to fail -/
   | bare : Compiled m size gives false labels slots forms [.small one, .small other] code after → rowOf operation = some row → row.bare one other = some type →
       Compiled m size gives last labels slots [.prim operation forms] [type] (code ++ [row.machine]) after
+  /-- a machine word's own operation, and the whole number its word is -/
+  | worded : Compiled m size gives false labels slots forms [.int, .int] code after → wordRow operation = some row →
+      Compiled m size gives last labels slots [.prim operation forms] [.int] (code ++ [row.machine]) after
+  | reread : Compiled m size gives false labels slots [form] [.int] code after → Compiled m size gives last labels slots [.prim "int.reinterpret_i64" [form]] [.int] (code ++ [.NOP]) after
   /-- whether two ints are one, or `apart` -/
   | equal (apart : Bool) : Compiled m size gives false labels slots forms [.int, .int] code after →
       Compiled m size gives last labels slots [.prim (if apart then "i64.ne" else "i64.eq") forms] [.truth] (code ++ [.RELOP (.inn .I64) (.int (if apart then .NE else .EQ))]) after
   | same : Compiled m size gives false labels slots forms [.text, .text] code after → m.equal = some place →
       Compiled m size gives last labels slots [.prim "text.equal" forms] [.truth] (code ++ [.CALL place]) after
+  /-- how many bytes a text has, and one of them -/
+  | letters : Compiled m size gives false labels slots [subject] [.text] code after → m.spelling = some made →
+      Compiled m size gives last labels slots [.prim "array.len" [subject]] [.small 32] (code ++ [.STRUCT_GET none made.place 2, widen]) after
+  | letter : Compiled m size gives false labels slots forms [.text, .int] code after → m.spelling = some made → after.unused t → after.unused i → t.toNat < size ∧ i.toNat < size → t ≠ i →
+      Compiled m size gives last labels slots [.prim "array.get_u" forms] [.small 8] (code ++ letter_code made t i) after
+  /-- a value that may be missing: missing, there, whether it is there, and the value there; a type whose values are always there asks nothing -/
+  | absent : m.boxes.lookup item = some box → Compiled m size gives last labels slots [.nothing] [.optional item] [.REF_NULL none_type] slots
+  | boxed : Compiled m size gives false labels slots [form] [item] code after → m.boxes.lookup item = some box → item = .int ∨ item = .truth →
+      Compiled m size gives last labels slots [.prim "box" [form]] [.optional item] (code ++ [.STRUCT_NEW box]) after
+  | missing : Compiled m size gives false labels slots [form] [.optional item] code after → Compiled m size gives last labels slots [.prim "ref.is_null" [form]] [.truth] (code ++ [.REF_IS_NULL]) after
+  | opened : Compiled m size gives false labels slots [form] [.optional item] code after → m.boxes.lookup item = some box →
+      Compiled m size gives last labels slots [.prim "optional_value" [form]] [item] (code ++ [.REF_AS_NON_NULL, .STRUCT_GET none box 0]) after
+  | there : Compiled m size gives false labels slots [form] [type] code after → type ≠ .nothing → (∀ item, type ≠ .optional item) → Compiled m size gives last labels slots [.prim "optional_value" [form]] [type] code after
   /-- an operation a function of the module does -/
   | helped : Compiled m size gives false labels slots forms takes code after → m.helpers operation takes = some signature →
       Compiled m size gives last labels slots [.prim operation forms] [signature.gives] (code ++ [.CALL signature.place]) after
@@ -179,9 +233,9 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       Compiled m size gives last labels slots [.listed forms] [.list item] (.CONST (.I32 n) :: (code ++ [.ARRAY_NEW_FIXED made.items n, .CONST (.I32 0), .CONST (.I32 0), .STRUCT_NEW made.place])) after
   | word : m.operator key = some (operation, forms.length) → Compiled m size gives false labels slots [.prim operation forms] [type] code after →
       Compiled m size gives last labels slots [.call key forms] [type] code after
-  | call : Compiled m size gives false labels slots forms signature.takes code after → m.functions key = some signature →
+  | call : Compiled m size gives false labels slots forms signature.takes code after → signature ∈ m.functions key →
       Compiled m size gives last labels slots [.call key forms] [signature.gives] (code ++ [.CALL signature.place]) after
-  | hand : Compiled m size gives false labels slots forms signature.takes code after → m.functions key = some signature → signature.gives = gives →
+  | hand : Compiled m size gives false labels slots forms signature.takes code after → signature ∈ m.functions key → signature.gives = gives →
       Compiled m size gives true labels slots [.call key forms] [.never] (code ++ [.RETURN_CALL signature.place]) after
 
 variable {functions : Array funcinst} {heap : Heap functions}
@@ -248,14 +302,16 @@ theorem Compiled.grows (h : Compiled m size gives last labels slots forms types 
   | set _ _ _ _ same ih =>
     exact fun h => lookup_grows same (ih h)
   | fits _ _ _ _ _ _ _ _ ih _ => exact ih
+  | share _ _ _ _ ih => exact ih
   | only _ ih | give _ _ ih | handed _ ih | dead _ ih | hand _ _ _ ih => exact ih
   | block _ _ one two => exact fun h => two (one h)
   | choose _ _ _ _ _ _ ih _ _ => exact ih
+  | apply _ _ _ _ _ _ _ ih _ => exact ih
   | count _ _ _ _ _ _ ih _ => exact ih
   | row _ _ _ _ _ _ _ ih | bare _ _ _ ih | fitted _ _ _ ih => exact ih
   | helped _ _ ih | counted _ ih | listed _ _ _ _ ih | equal _ _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
-  | raise _ _ ih | same _ _ ih => exact ih
-  | word _ _ ih => exact ih
+  | raise _ _ ih | same _ _ ih | boxed _ _ _ ih | missing _ ih | opened _ _ ih | there _ _ _ ih => exact ih
+  | word _ _ ih | worded _ _ ih | reread _ ih | letters _ _ ih | letter _ _ _ _ _ _ ih => exact ih
   | call _ _ ih => exact ih
   | _ => exact id
 
