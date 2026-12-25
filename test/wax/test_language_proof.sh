@@ -79,6 +79,16 @@ difference_is rests on Classical.choice, Quot.sound, propext
 product_is rests on Classical.choice, Quot.sound, propext
 sizes_compared rests on Classical.choice, Quot.sound, propext
 magnitude_is rests on Classical.choice, Quot.sound, propext"
+check "the compiled kernel divides numbers of any size exactly, and the big ints add, multiply, divide toward zero and compare as ints do" \
+"$(lean_modules dividing quotient bigs keeping folding)" \
+"divided_is rests on Classical.choice, Quot.sound, propext
+added_is rests on Classical.choice, Quot.sound, propext
+multiplied_is rests on Classical.choice, Quot.sound, propext
+truncated_is rests on Classical.choice, Quot.sound, propext
+order_is rests on Classical.choice, Quot.sound, propext
+big_is rests on Classical.choice, Quot.sound, propext
+folded rests on Classical.choice, Quot.sound, propext
+found rests on Classical.choice, Quot.sound, propext"
 
 [ -f "$wasmpi/WasmPi/Execution/Modules.olean" ] || { skipped "the theorems about the emitted wasm" "no built WasmPi at $wasmpi"; exit "$failures"; }
 # a program's own module read beside its forms: <program> <Lean file>..., the files put between the two; what Lean says of it
