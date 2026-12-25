@@ -325,7 +325,6 @@ test_block_wanted.wax: code before an expression keeps it as a block
 wax/test_trait_wanted.wax: a parameter asks for a list of values that conform to a trait
 test_storage_wanted.wax: a stored table gives its rows back as instances
 test_storage_wanted.wax: stored_save("users", [User("Ada", 36), User("Bo", 20)])
-test_dynamic_wanted.wax: texts held as any sort
 test_number_wanted.wax: 0.3̅ * 3
 test_number_wanted.wax: 3 .* 3
 test_number_wanted.wax: a division of two int parameters stays exact: halved(1, 3) + halved(1, 3)

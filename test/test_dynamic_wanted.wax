@@ -1,7 +1,7 @@
 # what wax does not build yet of a value held as any (test/test_dynamic.wax): each red line is a to-do
 use test.check
 
-# texts an any holds order as texts do (red: `<` over anys has no text case)
+# texts an any holds order as texts do
 ys: list<any> = ["b", "a"]
 check("texts held as any sort", "${ys.sorted()}", "[\"a\", \"b\"]")
 # an any found a list or a map by a bare `is list`, `is map` stays an any: its calls reach the definitions for what it
