@@ -1282,9 +1282,9 @@ shaped_typed(definition: Signature, argument_types: list, s: TypingState, at: No
 			if retyping { trial_undone(trial, s) }
 		}
 		if typed.stopped != ø { raise(typed.stopped!) }
+		typed.define = function_closed(typed, s)
 		typed.done = yes
 		s.finished += 1
-		typed.define = function_closed(typed, s)
 		typed
 	}
 	_ => refused(define_of(definition, s), A_DEFINE)
