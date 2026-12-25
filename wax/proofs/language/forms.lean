@@ -372,6 +372,140 @@ theorem runs_of_ends {key : String} {values : List Value} {body : Function} (kno
   obtain ⟨_, d, h⟩ := h
   exact ⟨ended, d, body, known, fits, by rw [h]⟩
 
+/-! ### Runs that leave: forms run in turn until one ends without a value -/
+
+/-- The forms run in turn until one of them ends so, without a value. -/
+def Stops (program : Program) (state : State) (forms : List Form) (after : State) (ending : Outcome) : Prop :=
+  ending ≠ .deeper ∧ ∃ depth, runAll (run program depth) state forms = (after, .inr ending)
+
+theorem stops_from {depth : Nat} {forms : List Form} (h : runAll (run program depth) state forms = (after, .inr outcome)) (ended : outcome ≠ .deeper) (more : Nat) :
+    runAll (run program (depth + more)) state forms = (after, .inr outcome) := by
+  rw [runAll_deeper (run program depth) (run program (depth + more)) (fun s f d => run_from program depth more s f d) forms state
+    (by rw [h]; simpa using ended), h]
+
+theorem runAll_no_value {run : State → Form → State × Outcome} {value : Value} : ∀ {forms : List Form} {state : State}, runAll run state forms ≠ (after, .inr (.value value)) := by
+  intro forms
+  induction forms with
+  | nil => intro _ h; simp [runAll] at h
+  | cons form forms ih =>
+    intro _ h
+    unfold runAll at h
+    split at h
+    · split at h
+      · cases h
+      · next rest => cases h; exact ih rest
+    · next no_value run => cases h; exact no_value _ rfl
+
+theorem Stops.no_value {forms : List Form} {value : Value} : ¬ Stops program state forms after (.value value) := fun ⟨_, _, h⟩ => runAll_no_value h
+
+theorem Ends.stops (h : Ends program state form after outcome) (none : ∀ value, outcome ≠ .value value) : Stops program state [form] after outcome := by
+  obtain ⟨ended, d, h⟩ := h
+  refine ⟨ended, d, ?_⟩
+  unfold runAll; rw [h]
+  cases outcome with
+  | value v => exact absurd rfl (none v)
+  | _ => rfl
+theorem Stops.ends (h : Stops program state [form] after outcome) : Ends program state form after outcome := by
+  obtain ⟨ended, d, h⟩ := h
+  refine ⟨ended, d, ?_⟩
+  unfold runAll at h
+  split at h
+  · simp [runAll] at h
+  · next found => simp only [Prod.mk.injEq, Sum.inr.injEq] at h; rw [found, h.1, h.2]
+theorem Give.ends {value : Value} (h : Give program state [form] after [value]) : Ends program state form after (.value value) := by
+  obtain ⟨d, h⟩ := h
+  refine ⟨by simp, d, ?_⟩
+  unfold runAll at h
+  split at h
+  · next run => simp only [runAll, Prod.mk.injEq, Sum.inl.injEq, List.cons.injEq, and_true] at h; rw [run, h.1, h.2]
+  · cases h
+
+theorem Stops.here {forms : List Form} (h : Stops program state [form] after outcome) : Stops program state (form :: forms) after outcome := by
+  obtain ⟨ended, d, run⟩ := h.ends
+  refine ⟨ended, d, ?_⟩
+  unfold runAll; rw [run]
+  cases outcome with
+  | value v => exact absurd h Stops.no_value
+  | _ => rfl
+theorem Stops.later {forms : List Form} {value : Value} {between : State} (first : Give program state [form] between [value]) (h : Stops program between forms after outcome) :
+    Stops program state (form :: forms) after outcome := by
+  obtain ⟨_, a, first⟩ := first.ends; obtain ⟨ended, b, h⟩ := h
+  refine ⟨ended, a + b, ?_⟩
+  unfold runAll
+  have h := stops_from h ended a
+  rw [Nat.add_comm b a] at h
+  rw [ends_from first (by simp) b]; simp only [h]
+
+/-- A form that runs forms in turn first ends as they do, where one of them ends without a value. -/
+theorem Stops.inside {forms : List Form} (outer : Form) (step : ∀ depth, runAll (run program depth) state forms = (after, .inr outcome) → run program (depth + 1) state outer = (after, outcome))
+    (h : Stops program state forms after outcome) : Stops program state [outer] after outcome :=
+  let ⟨ended, d, run⟩ := h
+  Ends.stops ⟨ended, d + 1, step d run⟩ fun _ same => Stops.no_value (same ▸ h)
+theorem Stops.block {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.block forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
+theorem Stops.prim {name : String} {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.prim name forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
+theorem Stops.call {key : String} {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.call key forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
+
+/-- A form that runs one form first ends as it does, where that ends without a value. -/
+theorem Stops.under (outer : Form) (step : ∀ depth, (∀ value, outcome ≠ .value value) → run program depth state form = (after, outcome) → run program (depth + 1) state outer = (after, outcome))
+    (h : Stops program state [form] after outcome) : Stops program state [outer] after outcome :=
+  let ⟨ended, d, run⟩ := h.ends
+  have none := fun value same => Stops.no_value (value := value) (same ▸ h)
+  Ends.stops ⟨ended, d + 1, step d none run⟩ none
+macro "first_ends" : tactic => `(tactic| (intro depth none h; unfold run; simp only [h]; split <;> simp_all))
+theorem Stops.set {key : String} (h : Stops program state [form] after outcome) : Stops program state [.set key form] after outcome := h.under _ (by first_ends)
+theorem Stops.give (h : Stops program state [form] after outcome) : Stops program state [.give form] after outcome := h.under _ (by first_ends)
+theorem Stops.choose {yes no : Form} (h : Stops program state [form] after outcome) : Stops program state [.choose form yes no] after outcome := h.under _ (by first_ends)
+theorem Stops.loop {body : Form} (h : Stops program state [form] after outcome) : Stops program state [.loop form body] after outcome := h.under _ (by first_ends)
+
+theorem Ends.give {value : Value} (h : Ends program state form after (.value value)) : Ends program state (.give form) after (.given value) := by
+  obtain ⟨_, d, h⟩ := h; exact ⟨by simp, d + 1, by simp only [run, h]⟩
+theorem Ends.leave : Ends program state .leave state .left := ⟨by simp, 1, rfl⟩
+theorem Ends.again : Ends program state .again state .next := ⟨by simp, 1, rfl⟩
+
+variable {condition body : Form} {between mid : State}
+
+theorem Ends.loop_done (h : Ends program state condition after (.value (.truth false))) : Ends program state (.loop condition body) after (.value .nothing) := by
+  obtain ⟨_, d, h⟩ := h; exact ⟨by simp, d + 1, by simp only [run, h]⟩
+/-- How a round of the body ends the loop, or what the loop does after it. -/
+theorem Ends.loop_round {ending outcome : Outcome} (asked : Ends program state condition between (.value (.truth true))) (round : Ends program between body mid ending)
+    (goes : match roundEnds ending with
+      | .inl true => Ends program mid (.loop condition body) after outcome
+      | .inl false => after = mid ∧ outcome = .value .nothing
+      | .inr ending => after = mid ∧ outcome = ending) : Ends program state (.loop condition body) after outcome := by
+  obtain ⟨_, a, asked⟩ := asked; obtain ⟨ended, b, round⟩ := round
+  split at goes
+  · next again =>
+    obtain ⟨ended', c, goes⟩ := goes
+    refine ⟨ended', a + b + c + 1, ?_⟩
+    have asked := ends_from asked (by simp) (b + c)
+    have round := ends_from round ended (a + c)
+    have goes := ends_from goes ended' (a + b)
+    rw [show a + (b + c) = a + b + c by omega] at asked
+    rw [show b + (a + c) = a + b + c by omega] at round
+    rw [show c + (a + b) = a + b + c by omega] at goes
+    simp only [run, asked, round, again, goes]
+  · next out =>
+    obtain ⟨rfl, rfl⟩ := goes
+    refine ⟨by simp, a + b + 1, ?_⟩
+    have asked := ends_from asked (by simp) b
+    have round := ends_from round ended a
+    rw [Nat.add_comm b a] at round
+    simp only [run, asked, round, out]
+  · next out =>
+    obtain ⟨rfl, rfl⟩ := goes
+    refine ⟨by intro no; subst no; cases ending <;> simp_all [roundEnds], a + b + 1, ?_⟩
+    have asked := ends_from asked (by simp) b
+    have round := ends_from round ended a
+    rw [Nat.add_comm b a] at round
+    simp only [run, asked, round, out]
+
+/-- A form gives one value only. -/
+theorem Ends.once {state after after' : State} {form : Form} {value other : Value} (h : Ends program state form after (.value value)) (g : Ends program state form after' (.value other)) : value = other := by
+  obtain ⟨_, a, h⟩ := h; obtain ⟨_, b, g⟩ := g
+  have h := ends_from h (by simp) b
+  rw [Nat.add_comm, ends_from g (by simp) a] at h
+  cases h; rfl
+
 /-! The evaluator itself, on 10! by its recursion. -/
 def factorial : Program := ⟨[⟨"factorial", ["n"], .choose (.prim "int.lt" [.name "n", .number 2]) (.number 1)
   (.prim "int.mul" [.name "n", .call "factorial" [.prim "int.sub" [.name "n", .number 1]]])⟩], []⟩

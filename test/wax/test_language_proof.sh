@@ -53,22 +53,32 @@ lean_module() { (cd "$folder/wasm" && LEAN_PATH="$wasmpi:." lean -R . -o "$1.ole
 mkdir -p "$folder/wasm"
 cp "$language"/wasm/*.lean "$language/forms.lean" "$folder/wasm/"
 cp "$folder/words.lean" "$folder/wasm/words.lean"
-{ echo 'import forms'; cat "$folder/factorial.forms.lean"; } >"$folder/wasm/exported.lean"
-{ printf 'import %s\n' decoded exported; cat "$folder/factorial.export.lean" "$language/integers.lean" "$language/factorial.lean" "$language/wasm/factorial.lean"; } >"$folder/wasm/factorial.lean"
-cp "$language/factorial.wax" "$folder/wasm/"
-(cd "$folder/wasm" && "$wax" build --wasm factorial.wax) >"$folder/build.said" 2>&1 || cat "$folder/build.said"
+# a program's own module read beside its forms: <program> <Lean file>..., the files put between the two; what Lean says of it
+module_read() {
+	local name=$1; shift
+	{ echo 'import forms'; cat "$folder/$name.forms.lean"; } >"$folder/wasm/${name}_forms.lean"
+	{ printf 'import %s\n' decoded "${name}_forms"; [ $# = 0 ] || cat "$@"; cat "$language/wasm/$name.lean"; } >"$folder/wasm/$name.lean"
+	cp "$language/$name.wax" "$folder/wasm/"
+	(cd "$folder/wasm" && "$wax" build --wasm "$name.wax") >"$folder/$name.built" 2>&1 || { cat "$folder/$name.built"; return; }
+	lean_module "${name}_forms"
+	lean_module "$name" >"$folder/$name.checked"
+	/usr/bin/grep "rests on\|error" "$folder/$name.checked"
+}
+# the functions of the module just read whose code is what their forms compile to
+compiled_functions() { /usr/bin/grep "^  .*(" "$folder/$1.checked" | /usr/bin/grep -v "^  not "; }
+
 for module in runs within instructions straight forms words guards calls rows compiled; do lean_module "$module"; done >"$folder/modules.said"
-check "a finished call of code that stands for forms gives the value the forms mean, or wasm ran out of room" "$(lean_module sound)" \
+check "a finished call of code that stands for forms gives the value the forms mean" "$(lean_module sound)" \
 "compiled_right rests on Classical.choice, Quot.sound, propext"
 check "code that the checker accepts stands for its forms" "$(lean_module checks)" \
 "compiles_carries rests on Classical.choice, Quot.sound, propext"
-lean_module decoded; lean_module exported
-lean_module factorial >"$folder/factorial.checked"
-check "a finished call of factorial's emitted wasm gives the kernel's own factorial, for every int" "$(/usr/bin/grep "rests on\|error" "$folder/factorial.checked")" \
+lean_module decoded
+check "a finished call of factorial's emitted wasm gives the kernel's own factorial, for every int" \
+"$(module_read factorial "$folder/factorial.export.lean" "$language/integers.lean" "$language/factorial.lean")" \
 "factorial_runs rests on Classical.choice, Quot.sound, propext
 factorial_compiles rests on propext
 factorial_in_wasm rests on Classical.choice, Quot.sound, propext"
-check "the emitted wasm of these functions, the library's own among them, is what their forms compile to" "$(/usr/bin/grep "^  .*(" "$folder/factorial.checked" | /usr/bin/grep -v "^  not ")" \
+check "the emitted wasm of these functions, the library's own among them, is what their forms compile to" "$(compiled_functions factorial)" \
 "  -(int) → int
   abs(int) → int
   euclidean(int, int, int, int, int) → int
@@ -79,4 +89,10 @@ check "the emitted wasm of these functions, the library's own among them, is wha
   min(int, int) → int
   max(int, int) → int
   factorial(int) → int"
+forms_exported loops >"$folder/loops.forms.lean" || exit 1
+check "loops, break, continue and early returns are compiled to what their forms mean" "$(module_read loops; compiled_functions loops | tail -3)" \
+"loops_compile rests on propext
+  summed(int) → int
+  first_square_above(int) → int
+  power(int, int) → int"
 exit "$failures"

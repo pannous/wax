@@ -6,11 +6,12 @@ namespace Language.Wasm
 open _root_.Wasm Language.Words
 open Language.Forms (Form Value State Program Give)
 
-inductive Ty where | int | truth | nothing
+/-- `never`: the type of a form that ends without a value. -/
+inductive Ty where | int | truth | nothing | never
 deriving DecidableEq, Repr
 
 def Ty.wasm : Ty → Option valtype
-  | .int => some (.numtype (.inn .I64)) | .truth => some (.numtype (.inn .I32)) | .nothing => none
+  | .int => some (.numtype (.inn .I64)) | .truth => some (.numtype (.inn .I32)) | .nothing | .never => none
 
 /-- A name's place among the locals and its type; the first entry of a name counts. -/
 abbrev Slots := List (String × localidx × Ty)
@@ -27,6 +28,8 @@ structure Module where
   slow : Row → funcidx
   /-- A function that is one operation on its two parameters; the emitter writes the operation for its call. -/
   operator : String → Option String
+  /-- A function of no parameters that is one number; the emitter writes the number for its call. -/
+  constant : String → Option Int
 
 def rowOf (name : String) : Option Row := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product].find? (·.name == name)
 def Row.ty (row : Row) : Ty := if row.compares then .truth else .int
@@ -36,45 +39,72 @@ def Slots.free (slots : Slots) (place : localidx) (key : String) : Prop := ∀ e
 def Slots.unused (slots : Slots) (place : localidx) : Prop := ∀ entry ∈ slots, entry.2.1 ≠ place
 
 def dropped : Ty → List instr
-  | .nothing => []
+  | .nothing | .never => []
   | _ => [.DROP]
 
-/-- This code runs these forms in turn, leaving their values on the stack; with it each form's type and the names known after. -/
-inductive Compiled (m : Module) (size : Nat) : Slots → List Form → List Ty → List instr → Slots → Prop where
-  | nil : Compiled m size slots [] [] [] slots
-  | cons : Compiled m size slots [form] [type] first between → Compiled m size between (next :: forms) types rest after →
-      Compiled m size slots (form :: next :: forms) (type :: types) (first ++ rest) after
-  | number : word.toBitVec.toInt = n → Small n → Compiled m size slots [.number n] [.int] [.CONST (.I64 word)] slots
-  | truth : Compiled m size slots [.truth yes] [.truth] [.CONST (.I32 (boolToU32 yes))] slots
-  | nothing : Compiled m size slots [.nothing] [.nothing] [] slots
-  | name : slots.lookup key = some (place, type) → Compiled m size slots [.name key] [type] [.LOCAL_GET place] slots
-  | set : Compiled m size slots [value] [type] code after → type ≠ .nothing → after.free place key → place.toNat < size →
-      (after.lookup key = none ∨ after.lookup key = some (place, type)) →
-      Compiled m size slots [.set key value] [type] (code ++ [.LOCAL_TEE place]) ((key, place, type) :: after)
-  | last : Compiled m size slots [form] [type] code after → Compiled m size slots [.block [form]] [type] code after
-  | block : Compiled m size slots [form] [type] first between → Compiled m size between [.block (next :: forms)] [last] rest after →
-      Compiled m size slots [.block (form :: next :: forms)] [last] (first ++ (dropped type ++ rest)) after
-  | choose : Compiled m size slots [condition] [.truth] first between → Compiled m size between [yes] [type] one after_yes →
-      Compiled m size between [no] [type] other after_no →
-      Compiled m size slots [.choose condition yes no] [type] (first ++ [.IF (._RESULT type.wasm) one other]) between
-  | row : Compiled m size slots forms [.int, .int] code after → rowOf operation = some row →
-      after.unused l → after.unused r → after.unused o → l.toNat < size ∧ r.toNat < size ∧ o.toNat < size → l ≠ r ∧ l ≠ o ∧ r ≠ o →
-      Compiled m size slots [.prim operation forms] [row.ty] (code ++ row_code row l r o (m.slow row)) after
-  | equal : Compiled m size slots forms [.int, .int] code after → Compiled m size slots [.prim "i64.eq" forms] [.truth] (code ++ [.RELOP (.inn .I64) (.int .EQ)]) after
-  | word : m.operator key = some operation → Compiled m size slots [.prim operation [one, two]] [type] code after → Compiled m size slots [.call key [one, two]] [type] code after
-  | call : Compiled m size slots forms signature.takes code after → m.functions key = some signature →
-      Compiled m size slots [.call key forms] [signature.gives] (code ++ [.CALL signature.place]) after
+/-- What these names hold, those names hold too. -/
+def Slots.inside (known slots : Slots) : Prop := ∀ entry ∈ known, slots.lookup entry.1 = known.lookup entry.1
 
-/-- This code runs a form whose value is its function's, so it may end in a call that takes the function's place. -/
-inductive Tail (m : Module) (size : Nat) : Slots → Form → Ty → List instr → Prop where
-  | value : Compiled m size slots [form] [type] code after → Tail m size slots form type code
-  | call : Compiled m size slots forms signature.takes code after → m.functions key = some signature →
-      Tail m size slots (.call key forms) signature.gives (code ++ [.RETURN_CALL signature.place])
-  | last : Tail m size slots form type code → Tail m size slots (.block [form]) type code
-  | block : Compiled m size slots [form] [type] first between → Tail m size between (.block (next :: forms)) last rest →
-      Tail m size slots (.block (form :: next :: forms)) last (first ++ (dropped type ++ rest))
-  | choose : Compiled m size slots [condition] [.truth] first between → Tail m size between yes type one → Tail m size between no type other →
-      Tail m size slots (.choose condition yes no) type (first ++ [.IF (._RESULT type.wasm) one other])
+/-- What a jump out of code can aim at, the innermost first: an arm of a choice, a loop's exit and its next round, each with
+    the names a loop started with. An exit that is not `open` is one the loop's body never takes. -/
+inductive Label where | arm | exit (known : Slots) (isOpen : Bool) | round (known : Slots)
+def Label.exits : Label → Option (Slots × Bool) | .exit known isOpen => some (known, isOpen) | _ => none
+def Label.rounds : Label → Option Slots | .round known => some known | _ => none
+/-- The first label of a kind, by how many stand before it. -/
+def first (kind : Label → Option α) : List Label → Option (Nat × α)
+  | [] => none
+  | label :: labels => match kind label with
+    | some known => some (0, known)
+    | none => (first kind labels).map fun (place, known) => (place + 1, known)
+
+/-- A type, or none where the code never gets there. -/
+def Ty.or_never (type one : Ty) : Prop := one = type ∨ one = .never
+
+/-- This code runs these forms in turn, leaving their values on the stack; with it each form's type and the names known after.
+    `gives` is the type of the function around it; in its last place, `last`, a call may take the function's own. -/
+inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → List Label → Slots → List Form → List Ty → List instr → Slots → Prop where
+  | nil : Compiled m size gives last labels slots [] [] [] slots
+  | cons : Compiled m size gives false labels slots [form] [type] one between → Compiled m size gives false labels between (next :: forms) types rest after →
+      Compiled m size gives last labels slots (form :: next :: forms) (type :: types) (one ++ rest) after
+  | number : word.toBitVec.toInt = n → Small n → Compiled m size gives last labels slots [.number n] [.int] [.CONST (.I64 word)] slots
+  | constant : m.constant key = some n → word.toBitVec.toInt = n → Small n → Compiled m size gives last labels slots [.call key []] [.int] [.CONST (.I64 word)] slots
+  | truth : Compiled m size gives last labels slots [.truth yes] [.truth] [.CONST (.I32 (boolToU32 yes))] slots
+  | nothing : Compiled m size gives last labels slots [.nothing] [.nothing] [] slots
+  | name : slots.lookup key = some (place, type) → Compiled m size gives last labels slots [.name key] [type] [.LOCAL_GET place] slots
+  | set : Compiled m size gives false labels slots [value] [type] code after → type ≠ .nothing → after.free place key → place.toNat < size →
+      (after.lookup key = none ∨ after.lookup key = some (place, type)) →
+      Compiled m size gives last labels slots [.set key value] [type] (code ++ [.LOCAL_TEE place]) ((key, place, type) :: after)
+  | only : Compiled m size gives last labels slots [form] [type] code after → Compiled m size gives last labels slots [.block [form]] [type] code after
+  | block : Compiled m size gives false labels slots [form] [type] one between → Compiled m size gives last labels between [.block (next :: forms)] [final] rest after →
+      Compiled m size gives last labels slots [.block (form :: next :: forms)] [final] (one ++ (dropped type ++ rest)) after
+  | choose {result : Option valtype} : Compiled m size gives false labels slots [condition] [.truth] one between → Compiled m size gives last (.arm :: labels) between [yes] [yes_type] yes_code after_yes →
+      Compiled m size gives last (.arm :: labels) between [no] [no_type] no_code after_no → type.or_never yes_type → type.or_never no_type →
+      (type = .never ∨ result = type.wasm) →
+      Compiled m size gives last labels slots [.choose condition yes no] [type] (one ++ [.IF (._RESULT result) yes_code no_code]) between
+  | loop : Compiled m size gives false (.arm :: .arm :: labels) slots [condition] [.truth] one between →
+      Compiled m size gives false (.round slots :: .exit slots isOpen :: labels) between [body] [type] round after → (isOpen = false → condition = .truth true) →
+      Compiled m size gives last labels slots [.loop condition body] [if isOpen then .nothing else .never]
+        [.BLOCK (._RESULT none) [.LOOP (._RESULT none) (one ++ (.TESTOP (.inn .I32) .EQZ :: .BR_IF 1 :: (round ++ (dropped type ++ [.BR 0]))))]] slots
+  | leave : first Label.exits labels = some (place, known, true) → known.inside slots → label.toNat = place →
+      Compiled m size gives last labels slots [.leave] [.never] [.BR label] slots
+  | again : first Label.rounds labels = some (place, known) → known.inside slots → label.toNat = place →
+      Compiled m size gives last labels slots [.again] [.never] [.BR label] slots
+  | give : Compiled m size gives true labels slots [value] [type] code after → gives.or_never type →
+      Compiled m size gives last labels slots [.give value] [.never] (code ++ [.RETURN]) after
+  /-- the value was handed over to another function -/
+  | handed : Compiled m size gives true labels slots [value] [.never] code after → Compiled m size gives last labels slots [.give value] [.never] code after
+  | dead : Compiled m size gives last labels slots forms [.never] code after → Compiled m size gives last labels slots forms [.never] (code ++ [.UNREACHABLE]) after
+  | row : Compiled m size gives false labels slots forms [.int, .int] code after → rowOf operation = some row →
+      after.unused l → after.unused r → after.unused o → l.toNat < size ∧ r.toNat < size ∧ o.toNat < size → l ≠ r ∧ l ≠ o ∧ r ≠ o →
+      Compiled m size gives last labels slots [.prim operation forms] [row.ty] (code ++ row_code row l r o (m.slow row)) after
+  | equal : Compiled m size gives false labels slots forms [.int, .int] code after →
+      Compiled m size gives last labels slots [.prim "i64.eq" forms] [.truth] (code ++ [.RELOP (.inn .I64) (.int .EQ)]) after
+  | word : m.operator key = some operation → Compiled m size gives false labels slots [.prim operation [one, two]] [type] code after →
+      Compiled m size gives last labels slots [.call key [one, two]] [type] code after
+  | call : Compiled m size gives false labels slots forms signature.takes code after → m.functions key = some signature →
+      Compiled m size gives last labels slots [.call key forms] [signature.gives] (code ++ [.CALL signature.place]) after
+  | hand : Compiled m size gives false labels slots forms signature.takes code after → m.functions key = some signature → signature.gives = gives →
+      Compiled m size gives true labels slots [.call key forms] [.never] (code ++ [.RETURN_CALL signature.place]) after
 
 variable {functions : Array funcinst} {heap : Heap functions}
 
@@ -129,25 +159,7 @@ theorem given_length {program : Program} {forms : List Form} : ∀ {state values
       · cases h
     · cases h
 
-theorem inr_is_no_value {program : Program} {forms : List Form} : ∀ {state}, Language.Forms.runAll (Language.Forms.run program d) state forms ≠ (after, .inr (.value value)) := by
-  induction forms with
-  | nil => intro _ h; simp [Language.Forms.runAll] at h
-  | cons form forms ih =>
-    intro _ h
-    unfold Language.Forms.runAll at h
-    split at h
-    · split at h
-      · cases h
-      · next rest => cases h; exact ih rest
-    · next no_value run => cases h; exact no_value _ rfl
-
-theorem one_gives {program : Program} {state : State} (h : Give program state [form] after [value]) : Language.Forms.Ends program state form after (.value value) := by
-  obtain ⟨d, h⟩ := h
-  refine ⟨by simp, d, ?_⟩
-  unfold Language.Forms.runAll at h
-  split at h
-  · next run => simp only [Language.Forms.runAll, Prod.mk.injEq, Sum.inl.injEq, List.cons.injEq, and_true] at h; rw [run, h.1, h.2]
-  · cases h
+theorem one_gives {program : Program} {state : State} (h : Give program state [form] after [value]) : Language.Forms.Ends program state form after (.value value) := h.ends
 
 theorem block_gives {program : Program} {state : State} (h : Give program state [.block forms] after [value]) :
     ∃ values, Give program state forms after values ∧ value = Language.Forms.last values := by
@@ -159,7 +171,7 @@ theorem block_gives {program : Program} {state : State} (h : Give program state 
     simp only at h
     split at h
     · next run => cases h; exact ⟨_, ⟨d, run⟩, rfl⟩
-    · next run => cases h; exact absurd run inr_is_no_value
+    · next run => cases h; exact absurd run Language.Forms.runAll_no_value
 
 theorem last_skips (h : values ≠ []) : Language.Forms.last (skipped :: values) = Language.Forms.last values := by
   cases values with
@@ -191,7 +203,7 @@ theorem Good.scratch {state : State} (h : Good heap size slots state s locals) (
     ⟨value, v, a, at_other (unused _ (lookup_mem known)) b, c⟩⟩
 
 /-- Names only gain: what was known before is known after, at its place. -/
-theorem Compiled.grows (h : Compiled m size slots forms types code after) : ∀ {key entry}, slots.lookup key = some entry → after.lookup key = some entry := by
+theorem Compiled.grows (h : Compiled m size gives last labels slots forms types code after) : ∀ {key entry}, slots.lookup key = some entry → after.lookup key = some entry := by
   induction h with
   | cons _ _ one two => exact fun h => two (one h)
   | set _ _ _ _ same ih =>
@@ -205,9 +217,9 @@ theorem Compiled.grows (h : Compiled m size slots forms types code after) : ∀ 
       · rw [none] at found; cases found
       · rw [same] at found; exact found
     · exact ih h
-  | last _ ih => exact ih
+  | only _ ih | give _ _ ih | handed _ ih | dead _ ih | hand _ _ _ ih => exact ih
   | block _ _ one two => exact fun h => two (one h)
-  | choose _ _ _ ih _ _ => exact ih
+  | choose _ _ _ _ _ _ ih _ _ => exact ih
   | row _ _ _ _ _ _ _ ih => exact ih
   | equal _ ih => exact ih
   | word _ _ ih => exact ih
@@ -281,7 +293,33 @@ theorem word_gives {name : String} {state : State} (known : program.function key
       have other : (b == a) = false := by simpa using Ne.symm apart
       refine .cons ?_ .nil
       exact Language.Forms.Ends.call (values := [x, y]) ⟨d, run⟩ known rfl (.prim (.cons (.name (by simp [State.read])) (.cons (.name (by simp [State.read, List.lookup, other])) .nil)) means (by simp)) (by simp [Language.Forms.called])
-    · next run => cases h; exact absurd run inr_is_no_value
+    · next run => cases h; exact absurd run Language.Forms.runAll_no_value
+
+/-- Where its operands or the operation end without a value, so does the call. -/
+theorem word_stops {name : String} {state : State} {ending : Language.Forms.Outcome} (known : program.function key = some ⟨name, [a, b], .prim operation [.name a, .name b]⟩) (apart : a ≠ b)
+    (h : Language.Forms.Stops program state [.prim operation [one, two]] after ending) : Language.Forms.Stops program state [.call key [one, two]] after ending := by
+  have none := fun value (same : ending = .value value) => Language.Forms.Stops.no_value (value := value) (same ▸ h)
+  obtain ⟨ended, d, run⟩ := h.ends
+  cases d with
+  | zero => simp only [Language.Forms.run, Prod.mk.injEq] at run; exact absurd run.2.symm ended
+  | succ d =>
+    unfold Language.Forms.run at run
+    simp only at run
+    split at run
+    · next values inner =>
+      have size := given_length inner
+      obtain ⟨x, y, rfl⟩ : ∃ x y, values = [x, y] := by
+        match values, size with
+        | [x, y], _ => exact ⟨x, y, rfl⟩
+      simp only [Prod.mk.injEq] at run
+      obtain ⟨rfl, means⟩ := run
+      have other : (b == a) = false := by simpa using Ne.symm apart
+      have kept : Language.Forms.called ending = ending := by
+        cases ending <;> first | rfl | (exfalso; revert means; unfold Language.Forms.operation; split <;> (try split) <;> simp)
+      have := Language.Forms.Ends.call (values := [x, y]) ⟨d, inner⟩ known rfl (.prim (.cons (.name (by simp [State.read])) (.cons (.name (by simp [State.read, List.lookup, other])) .nil)) means ended) (by rw [kept]; exact ended)
+      rw [kept] at this
+      exact this.stops none
+    · next inner => cases run; exact Language.Forms.Stops.call ⟨ended, d, inner⟩
 
 /-- A block's first statement put before it. -/
 theorem give_block {state between after : State} (first : Give program state [form] between [skipped]) (rest : Give program between [.block (next :: forms)] after [value]) :
@@ -296,4 +334,21 @@ theorem give_block {state between after : State} (first : Give program state [fo
   refine .cons (by
     have := Language.Forms.Ends.block (.cons (one_gives first) inner)
     rw [last_skips some_values] at this; exact this) .nil
+theorem stops_block {ending : Language.Forms.Outcome} {state between after : State} (first : Give program state [form] between [skipped]) (rest : Language.Forms.Stops program between [.block (next :: forms)] after ending) :
+    Language.Forms.Stops program state [.block (form :: next :: forms)] after ending := by
+  obtain ⟨ended, d, run⟩ := rest.ends
+  cases d with
+  | zero => simp only [Language.Forms.run, Prod.mk.injEq] at run; exact absurd run.2.symm ended
+  | succ d =>
+    unfold Language.Forms.run at run
+    simp only at run
+    split at run
+    · cases run; exact absurd rest Language.Forms.Stops.no_value
+    · next inner => cases run; exact .block (.later first ⟨ended, d, inner⟩)
+theorem stops_choose {truth : Bool} {ending : Language.Forms.Outcome} {state between after : State} (asked : Give program state [condition] between [.truth truth]) (arm : Language.Forms.Stops program between [if truth then yes else no] after ending) :
+    Language.Forms.Stops program state [.choose condition yes no] after ending :=
+  (Language.Forms.Ends.choose asked.ends arm.ends).stops fun value same => Language.Forms.Stops.no_value (value := value) (same ▸ arm)
+
+theorem Slots.inside.grows {known slots : Slots} (h : known.inside slots) : ∀ {key entry}, known.lookup key = some entry → slots.lookup key = some entry :=
+  fun found => (h _ (lookup_mem found)).trans found
 end Language.Wasm

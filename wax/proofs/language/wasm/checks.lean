@@ -7,6 +7,8 @@ open Language.Forms (Form Program)
 
 instance {slots : Slots} : Decidable (slots.free place key) := inferInstanceAs (Decidable (∀ entry ∈ slots, entry.2.1 = place → entry.1 = key))
 instance {slots : Slots} : Decidable (slots.unused place) := inferInstanceAs (Decidable (∀ entry ∈ slots, entry.2.1 ≠ place))
+instance {known slots : Slots} : Decidable (known.inside slots) := inferInstanceAs (Decidable (∀ entry ∈ known, slots.lookup entry.1 = known.lookup entry.1))
+instance {type one : Ty} : Decidable (type.or_never one) := inferInstanceAs (Decidable (_ ∨ _))
 instance : Decidable (Small n) := inferInstanceAs (Decidable (_ ∧ _))
 
 /-- The same instruction, of those a row is made of. -/
@@ -60,15 +62,50 @@ theorem after_row_is (h : after_row row l r o slow code = some rest) : code = ro
   rw [after_code_is head, after_code_is one, after_code_is other, is, row_code]
   simp
 
-/-- The types the forms' values have, the names known after them, and the code left; none where the code is another. -/
-def reads (m : Module) (size : Nat) : Nat → Slots → List Form → List instr → Option (List Ty × Slots × List instr)
-  | 0, _, _, _ => none
-  | fuel + 1, slots, forms, code =>
+/-- What reading forms and code gives: the types the forms' values have, the names known after them, and the code left. -/
+abbrev Read := List Ty × Slots × List instr
+/-- The type of a choice between two arms: one that never ends takes the other's. -/
+def Ty.joined (yes no : Ty) : Ty := if yes = .never then no else yes
+
+theorem either {one other : Option α} (h : (one.orElse fun _ => other) = some value) : one = some value ∨ other = some value := by
+  cases one <;> simp_all [Option.orElse]
+
+def always : Form → Bool | .truth yes => yes | _ => false
+theorem always_is (h : always condition = true) : condition = .truth true := by
+  unfold always at h; split at h
+  · subst h; rfl
+  · cases h
+
+/-- A loop's type, where its body was read so and only the jump to the next round is left. -/
+def reads_round (body : Bool → Option Read) (out : labelidx) (forever isOpen : Bool) : Option Ty := match body isOpen with
+  | some ([type], _, code) => match after_code (dropped type) code with
+    | some [.BR round] => if out = 1 ∧ round = 0 ∧ (isOpen = false → forever = true) then some (if isOpen then .nothing else .never) else none
+    | _ => none
+  | _ => none
+theorem reads_round_is (h : reads_round body out forever isOpen = some type) :
+    out = 1 ∧ (isOpen = false → forever = true) ∧ type = (if isOpen then .nothing else .never) ∧ ∃ round after, body isOpen = some ([round], after, dropped round ++ [.BR 0]) := by
+  unfold reads_round at h
+  split at h <;> try cases h
+  split at h <;> try cases h
+  next left =>
+  split at h <;> cases h
+  next is =>
+  obtain ⟨rfl, rfl, shut⟩ := is
+  exact ⟨rfl, shut, rfl, _, _, by rw [← after_code_is left]; assumption⟩
+
+/-- Code that never goes on ends in an `unreachable`. -/
+def past_end : Read → Read
+  | ([.never], after, .UNREACHABLE :: rest) => ([.never], after, rest)
+  | read => read
+
+/-- One form read with its code, the forms in it by `self`; none where the code is another. -/
+def reads_one (m : Module) (size : Nat) (gives : Ty) (self : Bool → List Label → Slots → List Form → List instr → Option Read)
+    (last : Bool) (labels : List Label) (slots : Slots) (forms : List Form) (code : List instr) : Option Read :=
     match forms, code with
     | [], code => some ([], slots, code)
     | form :: next :: forms, code =>
-      match reads m size fuel slots [form] code with
-      | some ([type], between, code) => match reads m size fuel between (next :: forms) code with
+      match self false labels slots [form] code with
+      | some ([type], between, code) => match self false labels between (next :: forms) code with
         | some (types, after, code) => some (type :: types, after, code)
         | none => none
       | _ => none
@@ -78,31 +115,51 @@ def reads (m : Module) (size : Nat) : Nat → Slots → List Form → List instr
     | [.name key], .LOCAL_GET x :: rest => match slots.lookup key with
       | some (place, type) => if x = place then some ([type], slots, rest) else none
       | none => none
-    | [.set key value], code => match reads m size fuel slots [value] code with
+    | [.set key value], code => match self false labels slots [value] code with
       | some ([type], after, .LOCAL_TEE place :: rest) =>
         if type ≠ .nothing ∧ after.free place key ∧ place.toNat < size ∧ (after.lookup key = none ∨ after.lookup key = some (place, type)) then
           some ([type], (key, place, type) :: after, rest) else none
       | _ => none
-    | [.block [form]], code => match reads m size fuel slots [form] code with
+    | [.block [form]], code => match self last labels slots [form] code with
       | some ([type], after, rest) => some ([type], after, rest)
       | _ => none
-    | [.block (form :: next :: forms)], code => match reads m size fuel slots [form] code with
+    | [.block (form :: next :: forms)], code => match self false labels slots [form] code with
       | some ([type], between, code) => match after_code (dropped type) code with
-        | some code => match reads m size fuel between [.block (next :: forms)] code with
-          | some ([last], after, rest) => some ([last], after, rest)
+        | some code => match self last labels between [.block (next :: forms)] code with
+          | some ([final], after, rest) => some ([final], after, rest)
           | _ => none
         | none => none
       | _ => none
-    | [.choose condition yes no], code => match reads m size fuel slots [condition] code with
+    | [.choose condition yes no], code => match self false labels slots [condition] code with
       | some ([.truth], between, .IF (._RESULT result) one other :: rest) =>
-        match reads m size fuel between [yes] one, reads m size fuel between [no] other with
-        | some ([type], _, []), some ([type'], _, []) => if type = type' ∧ result = type.wasm then some ([type], between, rest) else none
+        match self last (.arm :: labels) between [yes] one, self last (.arm :: labels) between [no] other with
+        | some ([yes_type], _, []), some ([no_type], _, []) =>
+          let type := yes_type.joined no_type
+          if type.or_never yes_type ∧ type.or_never no_type ∧ (type = .never ∨ result = type.wasm) then some ([type], between, rest) else none
         | _, _ => none
       | _ => none
-    | [.prim "i64.eq" forms], code => match reads m size fuel slots forms code with
+    | [.loop condition body], .BLOCK (._RESULT none) [.LOOP (._RESULT none) inside] :: rest => match self false (.arm :: .arm :: labels) slots [condition] inside with
+      | some ([.truth], between, .TESTOP (.inn .I32) .EQZ :: .BR_IF out :: inside) =>
+        /- a loop its body never leaves is read as such, and the code after it is never reached -/
+        let read := reads_round (fun isOpen => self false (.round slots :: .exit slots isOpen :: labels) between [body] inside) out (always condition)
+        match if always condition then (read false).orElse fun _ => read true else read true with
+        | some type => some ([type], slots, rest)
+        | none => none
+      | _ => none
+    | [.leave], .BR label :: rest => match first Label.exits labels with
+      | some (place, known, true) => if known.inside slots ∧ label.toNat = place then some ([.never], slots, rest) else none
+      | _ => none
+    | [.again], .BR label :: rest => match first Label.rounds labels with
+      | some (place, known) => if known.inside slots ∧ label.toNat = place then some ([.never], slots, rest) else none
+      | none => none
+    | [.give value], code => match self true labels slots [value] code with
+      | some ([.never], after, rest) => some ([.never], after, rest)
+      | some ([type], after, .RETURN :: rest) => if gives = type then some ([.never], after, rest) else none
+      | _ => none
+    | [.prim "i64.eq" forms], code => match self false labels slots forms code with
       | some ([.int, .int], after, .RELOP (.inn .I64) (.int .EQ) :: rest) => some ([.truth], after, rest)
       | _ => none
-    | [.prim operation forms], code => match reads m size fuel slots forms code, rowOf operation with
+    | [.prim operation forms], code => match self false labels slots forms code, rowOf operation with
       | some ([.int, .int], after, .LOCAL_SET r :: .LOCAL_SET l :: a :: b :: c :: .LOCAL_SET o :: rest), some row =>
         if after.unused l ∧ after.unused r ∧ after.unused o ∧ (l.toNat < size ∧ r.toNat < size ∧ o.toNat < size) ∧ (l ≠ r ∧ l ≠ o ∧ r ≠ o) then
           match after_row row l r o (m.slow row) (.LOCAL_SET r :: .LOCAL_SET l :: a :: b :: c :: .LOCAL_SET o :: rest) with
@@ -110,24 +167,31 @@ def reads (m : Module) (size : Nat) : Nat → Slots → List Form → List instr
           | none => none
         else none
       | _, _ => none
+    | [.call key []], .CONST (.I64 word) :: rest => if m.constant key = some word.toBitVec.toInt ∧ Small word.toBitVec.toInt then some ([.int], slots, rest) else none
     | [.call key forms], code => match m.operator key, forms with
-      | some operation, [one, two] => match reads m size fuel slots [.prim operation [one, two]] code with
+      | some operation, [one, two] => match self false labels slots [.prim operation [one, two]] code with
         | some ([type], after, rest) => some ([type], after, rest)
         | _ => none
-      | _, forms => match reads m size fuel slots forms code, m.functions key with
+      | _, forms => match self false labels slots forms code, m.functions key with
         | some (types, after, .CALL place :: rest), some signature =>
           if types = signature.takes ∧ place = signature.place then some ([signature.gives], after, rest) else none
+        | some (types, after, .RETURN_CALL place :: rest), some signature =>
+          if last = true ∧ types = signature.takes ∧ place = signature.place ∧ signature.gives = gives then some ([.never], after, rest) else none
         | _, _ => none
     | _, _ => none
 
-theorem reads_compiled : ∀ fuel {slots forms code types after rest}, reads m size fuel slots forms code = some (types, after, rest) →
-    ∃ used, code = used ++ rest ∧ Compiled m size slots forms types used after := by
-  intro fuel
-  induction fuel with
-  | zero => intro _ _ _ _ _ _ h; cases h
-  | succ fuel ih =>
-    intro slots forms code types after rest h
-    unfold reads at h
+def reads (m : Module) (size : Nat) (gives : Ty) : Nat → Bool → List Label → Slots → List Form → List instr → Option Read
+  | 0, _, _, _, _, _ => none
+  | fuel + 1, last, labels, slots, forms, code => (reads_one m size gives (reads m size gives fuel) last labels slots forms code).map past_end
+
+/-- What this reads is compiled. -/
+def Reads (m : Module) (size : Nat) (gives : Ty) (self : Bool → List Label → Slots → List Form → List instr → Option Read) : Prop :=
+  ∀ {last labels slots forms code types after rest}, self last labels slots forms code = some (types, after, rest) →
+    ∃ used, code = used ++ rest ∧ Compiled m size gives last labels slots forms types used after
+
+theorem reads_one_compiled (ih : Reads m size gives self) : Reads m size gives (reads_one m size gives self) := by
+    intro last labels slots forms code types after rest h
+    unfold reads_one at h
     split at h
     · cases h; exact ⟨[], rfl, .nil⟩
     · split at h <;> try cases h
@@ -155,7 +219,7 @@ theorem reads_compiled : ∀ fuel {slots forms code types after rest}, reads m s
     · split at h <;> cases h
       next inner =>
       obtain ⟨first, rfl, first_is⟩ := ih inner
-      exact ⟨first, rfl, .last first_is⟩
+      exact ⟨first, rfl, .only first_is⟩
     · split at h <;> try cases h
       next inner =>
       split at h <;> try cases h
@@ -170,14 +234,45 @@ theorem reads_compiled : ∀ fuel {slots forms code types after rest}, reads m s
       next inner =>
       split at h <;> try cases h
       next yes no =>
+      dsimp only at h
+      generalize Ty.joined _ _ = type at h
       split at h <;> cases h
       next is =>
-      obtain ⟨rfl, rfl⟩ := is
       obtain ⟨first, rfl, first_is⟩ := ih inner
       obtain ⟨one, same, one_is⟩ := ih yes
       obtain ⟨other, same', other_is⟩ := ih no
       rw [List.append_nil] at same same'; subst same same'
-      exact ⟨first ++ [_], by simp, .choose first_is one_is other_is⟩
+      exact ⟨first ++ [_], by simp, .choose first_is one_is other_is is.1 is.2.1 is.2.2⟩
+    · split at h <;> try cases h
+      next inner =>
+      dsimp only at h
+      split at h <;> cases h
+      next read =>
+      obtain ⟨isOpen, read⟩ : ∃ isOpen, reads_round _ _ _ isOpen = some _ := by
+        split at read
+        · rcases either read with read | read <;> exact ⟨_, read⟩
+        · exact ⟨_, read⟩
+      obtain ⟨rfl, shut, rfl, _, _, round⟩ := reads_round_is read
+      obtain ⟨one, rfl, one_is⟩ := ih inner
+      obtain ⟨other, rfl, other_is⟩ := ih round
+      exact ⟨[_], rfl, .loop one_is other_is fun is => always_is (shut is)⟩
+    · split at h <;> try cases h
+      next known =>
+      split at h <;> cases h
+      next is => exact ⟨[_], rfl, .leave known is.1 is.2⟩
+    · split at h <;> try cases h
+      next known =>
+      split at h <;> cases h
+      next is => exact ⟨[_], rfl, .again known is.1 is.2⟩
+    · split at h <;> try cases h
+      · next inner =>
+        obtain ⟨first, rfl, first_is⟩ := ih inner
+        exact ⟨first, rfl, .handed first_is⟩
+      · next inner =>
+        split at h <;> cases h
+        next is =>
+        obtain ⟨first, rfl, first_is⟩ := ih inner
+        exact ⟨first ++ [_], by simp, .give first_is (.inl is.symm)⟩
     · split at h <;> cases h
       next inner =>
       obtain ⟨first, rfl, first_is⟩ := ih inner
@@ -191,78 +286,43 @@ theorem reads_compiled : ∀ fuel {slots forms code types after rest}, reads m s
       obtain ⟨first, rfl, first_is⟩ := ih inner
       rw [after_row_is left]
       exact ⟨first ++ row_code _ _ _ _ _, by simp, .row first_is known is.1 is.2.1 is.2.2.1 is.2.2.2.1 is.2.2.2.2⟩
+    · split at h <;> cases h
+      next is => exact ⟨[_], rfl, .constant is.1 rfl is.2⟩
     · split at h
-      · next known =>
+      · next known _ =>
         split at h <;> cases h
         next inner =>
         obtain ⟨first, rfl, first_is⟩ := ih inner
         exact ⟨first, rfl, .word known first_is⟩
       split at h <;> try cases h
-      next inner known =>
-      split at h <;> cases h
-      next is =>
-      obtain ⟨rfl, rfl⟩ := is
-      obtain ⟨first, rfl, first_is⟩ := ih inner
-      exact ⟨first ++ [_], by simp, .call first_is known⟩
+      · next inner known =>
+        split at h <;> cases h
+        next is =>
+        obtain ⟨rfl, rfl⟩ := is
+        obtain ⟨first, rfl, first_is⟩ := ih inner
+        exact ⟨first ++ [_], by simp, .call first_is known⟩
+      · next inner known =>
+        split at h <;> cases h
+        next is =>
+        obtain ⟨rfl, rfl, rfl, same⟩ := is
+        obtain ⟨first, rfl, first_is⟩ := ih inner
+        exact ⟨first ++ [_], by simp, .hand first_is known same⟩
     · cases h
-/-- Whether this whole code runs a form in its function's last place. -/
-def reads_last (m : Module) (size : Nat) : Nat → Slots → Form → Ty → List instr → Bool
-  | 0, _, _, _, _ => false
-  | fuel + 1, slots, form, type, code =>
-    (match reads m size (fuel + 1) slots [form] code with
-      | some ([given], _, []) => given == type
-      | _ => false) ||
-    match form with
-    | .call key forms => match reads m size fuel slots forms code, m.functions key with
-      | some (types, _, [.RETURN_CALL place]), some signature => types == signature.takes && place == signature.place && signature.gives == type
-      | _, _ => false
-    | .block [form] => reads_last m size fuel slots form type code
-    | .block (form :: next :: forms) => match reads m size fuel slots [form] code with
-      | some ([first], between, code) => match after_code (dropped first) code with
-        | some code => reads_last m size fuel between (.block (next :: forms)) type code
-        | none => false
-      | _ => false
-    | .choose condition yes no => match reads m size fuel slots [condition] code with
-      | some ([.truth], between, [.IF (._RESULT result) one other]) =>
-        result == type.wasm && reads_last m size fuel between yes type one && reads_last m size fuel between no type other
-      | _ => false
-    | _ => false
 
-theorem reads_tail : ∀ fuel {slots form type code}, reads_last m size fuel slots form type code = true → Tail m size slots form type code := by
+theorem reads_compiled : ∀ fuel, Reads m size gives (reads m size gives fuel) := by
   intro fuel
   induction fuel with
-  | zero => intro _ _ _ _ h; cases h
+  | zero => intro _ _ _ _ _ _ _ _ h; cases h
   | succ fuel ih =>
-    intro slots form type code h
-    unfold reads_last at h
-    replace h := Bool.or_eq_true_iff.mp h
-    rcases h with h | h
-    · split at h <;> try simp at h
-      next is =>
-      subst h
-      obtain ⟨used, same, compiled⟩ := reads_compiled _ is
-      rw [List.append_nil] at same; subst same
-      exact .value compiled
-    · split at h
-      · split at h <;> try simp at h
-        next inner known =>
-        obtain ⟨⟨rfl, rfl⟩, rfl⟩ := h
-        obtain ⟨first, rfl, first_is⟩ := reads_compiled _ inner
-        exact .call first_is known
-      · exact .last (ih h)
-      · split at h <;> try simp at h
-        next inner =>
-        split at h <;> try simp at h
-        next left =>
-        obtain ⟨first, rfl, first_is⟩ := reads_compiled _ inner
-        obtain rfl := after_code_is left
-        exact .block first_is (ih h)
-      · split at h <;> try simp at h
-        next inner =>
-        obtain ⟨⟨rfl, yes⟩, no⟩ := h
-        obtain ⟨first, rfl, first_is⟩ := reads_compiled _ inner
-        exact .choose first_is (ih yes) (ih no)
-      · cases h
+    intro last labels slots forms code types after rest h
+    simp only [reads, Option.map_eq_some_iff] at h
+    obtain ⟨read, one, is⟩ := h
+    unfold past_end at is
+    split at is
+    · cases is
+      obtain ⟨used, rfl, compiled⟩ := reads_one_compiled ih one
+      exact ⟨used ++ [.UNREACHABLE], by simp, .dead compiled⟩
+    · subst is; exact reads_one_compiled ih one
 
 /-! ### A module's functions at once -/
 
@@ -278,6 +338,15 @@ theorem operatorOf_is (h : operatorOf program key = some operation) :
   split at h <;> cases h
   next is => obtain ⟨apart, rfl, rfl⟩ := is; exact ⟨_, _, _, apart, found⟩
 
+/-- A function of no parameters that is one number. -/
+def constantOf (program : Program) (key : String) : Option Int := match program.function key with
+  | some ⟨_, [], .number n⟩ => some n
+  | _ => none
+theorem constantOf_is (h : constantOf program key = some n) : ∃ name, program.function key = some ⟨name, [], .number n⟩ := by
+  unfold constantOf at h
+  split at h <;> cases h
+  next found => exact ⟨_, found⟩
+
 /-- A function of a module: its name among the forms, its place and type, and its code. -/
 abbrev Entry := String × Signature × func
 
@@ -285,13 +354,16 @@ def moduleOf (program : Program) (slow : Row → funcidx) (entries : List Entry)
   functions key := (entries.lookup key).map (·.1)
   slow := slow
   operator := operatorOf program
+  constant := constantOf program
 
 /-- One function's forms and its code read together to their ends. -/
 def Entry.right (program : Program) (m : Module) : Entry → Bool
   | (key, signature, f) => match program.function key with
     | none => false
     | some body => body.parameters.length == signature.takes.length && signature.takes.length < 2 ^ 32 && signature.takes.all (· != .nothing) &&
-      reads_last m (signature.takes.length + f.locals.length) (f.body.length * 8 + 1000) (entered 0 body.parameters signature.takes) body.body signature.gives f.body
+      match reads m (signature.takes.length + f.locals.length) signature.gives 1000 true [] (entered 0 body.parameters signature.takes) [body.body] f.body with
+      | some ([type], _, []) => decide (signature.gives.or_never type)
+      | _ => false
 
 /-- Each function's code is what its forms compile to. The kernel computes it on a real module. -/
 def compiles (program : Program) (slow : Row → funcidx) (entries : List Entry) : Bool :=
@@ -316,6 +388,7 @@ theorem compiles_carries {heap : Heap functions} (check : compiles program slow 
     (slow_right : ∀ row, heap.Slow m row (slow row)) : Carries program functions m heap (moduleOf program slow entries) where
   slow := slow_right
   operator _ _ known := operatorOf_is known
+  constant _ _ known := constantOf_is known
   function key signature known := by
     simp only [moduleOf, Option.map_eq_some_iff] at known
     obtain ⟨⟨_, f⟩, found, rfl⟩ := known
@@ -328,7 +401,11 @@ theorem compiles_carries {heap : Heap functions} (check : compiles program slow 
     next body defined =>
     simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.all_eq_true, bne_iff_ne] at right
     obtain ⟨⟨⟨parameters, few⟩, some_values⟩, right⟩ := right
-    exact ⟨address, callee, body, f.typeidx_, f.locals, f.body, takes, at_address, found, code, home, type, count, some_values, defined, parameters, few, by rw [count]; exact reads_tail _ right⟩
+    split at right <;> try simp at right
+    next one after read =>
+    obtain ⟨used, same, compiled⟩ := reads_compiled _ read
+    rw [List.append_nil] at same; subst same
+    exact ⟨address, callee, body, f.typeidx_, f.locals, f.body, takes, at_address, found, code, home, type, count, some_values, defined, parameters, few, one, after, right, by rw [count]; exact compiled⟩
 
 rests_on compiles_carries
 end Language.Wasm

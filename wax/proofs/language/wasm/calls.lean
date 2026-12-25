@@ -37,31 +37,29 @@ theorem Heap.small_whole {heap : Heap functions} (ready : heap.ready s) (small :
   ⟨word, rfl, (heap.small ready small).mpr is⟩
 
 /-- The function at this place answers a call with two ints by this operation on what they stand for: a finished run with the
-    call in it stops for want of room, or goes on with a right value in the call's place. -/
+    call in it goes on with a right value in the call's place. -/
 def Heap.Computes (m : moduleinst) (x : funcidx) (right : Int → Int → Right) : Prop :=
   ∃ address, m.FUNCS[x.toNat]? = some address ∧ ∀ {d s own under one two a b type rest after outcome}, heap.ready s → heap.holds s one a → heap.holds s two b →
     Within d (s, own) (under ++ pushed [int64 two, int64 one] ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) after outcome →
-      outcome = .trap ∨ ∃ s' v, heap.Later s s' ∧ right a b s' v ∧ Within d (s', own) (under ++ [val_to_instr v]) rest after outcome
+      ∃ s' v, heap.Later s s' ∧ right a b s' v ∧ Within d (s', own) (under ++ [val_to_instr v]) rest after outcome
 
 /-- An operation as emitted: its guard on the stack, the slow word called where it says so, else the machine's result. -/
 theorem guarded {heap : Heap functions} {s : store} {m : moduleinst} {stack : List val} {locals : Locals} (slow : heap.Computes m x right) (ready : heap.ready s)
     (operands : straight locals [] push = some (locals, [int64 two, int64 one])) (result : straight locals [] fast_code = some (locals, [fast]))
     (one_holds : heap.holds s one a) (two_holds : heap.holds s two b) (exact_there : test = 0 → right a b s fast)
     (h : Within d (s, ⟨locals, m⟩) (pushed (number (.I32 test) :: stack)) (.IF (._RESULT (some type)) (push ++ [.CALL x]) fast_code :: rest) after outcome) :
-    outcome = .trap ∨ ∃ s' v, heap.Later s s' ∧ right a b s' v ∧ Within d (s', ⟨locals, m⟩) (pushed (v :: stack)) rest after outcome := by
+    ∃ s' v, heap.Later s s' ∧ right a b s' v ∧ Within d (s', ⟨locals, m⟩) (pushed (v :: stack)) rest after outcome := by
   obtain ⟨between, inside, given, body, leaves, h⟩ := choice_ends h
   split at body
   · next through =>
     have := straight_ends (rest := []) (stack := []) result (by rw [List.append_nil]; exact body)
     obtain ⟨rfl, rfl⟩ := ends_done this
     cases leaves
-    exact .inr ⟨s, fast, ⟨ready, fun _ _ h => h⟩, exact_there through, by rw [pushed_cons]; exact ends_one h⟩
+    exact ⟨s, fast, ⟨ready, fun _ _ h => h⟩, exact_there through, by rw [pushed_cons]; exact ends_one h⟩
   · obtain ⟨address, known, answers⟩ := slow
     obtain ⟨_, called⟩ := call_reference known (straight_ends (rest := [.CALL x]) (stack := []) operands body)
-    rcases answers (under := []) ready one_holds two_holds called with rfl | ⟨s', v, later, good, ends⟩
-    · cases leaves
-      exact .inl (ends_trap h).2
-    · obtain ⟨rfl, rfl⟩ := ends_done ends
-      cases leaves
-      exact .inr ⟨_, v, later, good, by rw [pushed_cons]; exact ends_one h⟩
+    obtain ⟨s', v, later, good, ends⟩ := answers (under := []) ready one_holds two_holds called
+    obtain ⟨rfl, rfl⟩ := ends_done ends
+    cases leaves
+    exact ⟨_, v, later, good, by rw [pushed_cons]; exact ends_one h⟩
 end Language.Wasm

@@ -52,7 +52,7 @@ Beside Lean's three axioms:
 | assumption | reason |  
 |---|---|  
 | there are as many inaccessible cardinals as wax has universes | no system proves its own consistency; a hypothesis of theorem 1, never a Lean axiom |  
-| wasm runs as its specification says, garbage collection and exceptions included: the rules are WasmPi's relation `Step`, and wasmtime keeps to them | the bottom of the proof; nothing is said of assembly or the processor |  
+| wasm runs as its specification says, garbage collection and exceptions included: the rules are WasmPi's relation `Step`, and wasmtime keeps to them, or stops because its stack or memory is full | the bottom of the proof; nothing is said of assembly or the processor |  
 | task switching runs as its proposal says | the bottom of the proof; `Step` has no rule for it, so its rules are written here |  
 | wasm-merge and Binaryen keep what a module does | `Checks` reads each module as the emitter writes it; the program that ships is these modules joined and optimized |  
 | each host operation does what its row declares | the bottom of the proof |  

@@ -158,11 +158,11 @@ theorem row_exact {locals : Locals} (row : Row) (ready : heap.ready s) (one : he
 /-- The slow word of each row does the row's operation. -/
 def Heap.Slow (heap : Heap functions) (m : moduleinst) (row : Row) (slow : funcidx) : Prop := heap.Computes m slow (row.right heap)
 
-/-- A row runs to its operation on what its operands stand for, or stops; only its scratch locals change. -/
+/-- A row runs to its operation on what its operands stand for; only its scratch locals change. -/
 theorem row_runs {m : moduleinst} {locals : Locals} {stack : List val} (row : Row) (slow_right : heap.Slow m row slow) (ready : heap.ready s) (one : heap.holds s u a) (two : heap.holds s v b)
     (size : l.toNat < locals.size ∧ r.toNat < locals.size ∧ o.toNat < locals.size) (apart : l ≠ r ∧ l ≠ o ∧ r ≠ o)
     (h : Within d (s, ⟨locals, m⟩) (pushed (int64 v :: int64 u :: stack)) (row_code row l r o slow ++ rest) after outcome) :
-    outcome = .trap ∨ ∃ s' value fast, heap.Later s s' ∧ row.right heap a b s' value ∧
+    ∃ s' value fast, heap.Later s s' ∧ row.right heap a b s' value ∧
       Within d (s', ⟨((locals.set! r.toNat (some (int64 v))).set! l.toNat (some (int64 u))).set! o.toNat (some fast), m⟩) (pushed (value :: stack)) rest after outcome := by
   obtain ⟨fast, test, good, code⟩ := row_exact (stack := stack) row ready one two size apart
   rw [row_code, List.append_assoc] at h
@@ -172,7 +172,6 @@ theorem row_runs {m : moduleinst} {locals : Locals} {stack : List val} (row : Ro
   have at_l := at_other (other := fast) apart.2.1 (at_same (value := int64 u) sizes.1)
   have at_r := at_other (other := fast) apart.2.2 (at_other (other := int64 u) (Ne.symm apart.1) (at_same (value := int64 v) size.2.1))
   have at_o := at_same (value := fast) sizes.2
-  rcases guarded slow_right ready (by rw [straight_get at_l, straight_get at_r]; rfl) (by rw [straight_get at_o]; rfl) one two good h with same | ⟨s', value, later, right, h⟩
-  · exact .inl same
-  · exact .inr ⟨s', value, fast, later, right, h⟩
+  obtain ⟨s', value, later, right, h⟩ := guarded slow_right ready (by rw [straight_get at_l, straight_get at_r]; rfl) (by rw [straight_get at_o]; rfl) one two good h
+  exact ⟨s', value, fast, later, right, h⟩
 end Language.Wasm

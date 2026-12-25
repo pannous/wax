@@ -65,6 +65,12 @@ def does : instr → Rule
   | .BINOP type operation => fun z held after given => ∃ a b, held = [.CONST a, .CONST b] ∧ after = z ∧
       ((∃ r ∈ binopTyped type operation a b, given = [.CONST r]) ∨ (binopTyped type operation a b = [] ∧ given = [.TRAP]))
   | .RELOP type operation => fun z held after given => ∃ a b, held = [.CONST a, .CONST b] ∧ after = z ∧ given = [.CONST (.I32 (relopTyped type operation a b))]
+  | .TESTOP type operation => fun z held after given => ∃ a, held = [.CONST a] ∧ after = z ∧ given = [.CONST (.I32 (itestopTyped type operation a))]
+  | .NOP => fun z held after given => held = [] ∧ after = z ∧ given = []
+  | .UNREACHABLE => fun z held after given => held = [] ∧ after = z ∧ given = [.TRAP]
+  | .BR_IF label => fun z held after given => ∃ c, held = [.CONST (.I32 c)] ∧ after = z ∧ given = if c = 0 then [] else [.BR label]
+  | .LOOP type body => fun z held after given => ∃ values takes gives, blocktype_ z type = some (takes, gives) ∧ values.length = takes.length ∧
+      held = vals_to_instrs values ∧ after = z ∧ given = [.LABEL_ takes.length [.LOOP type body] (vals_to_instrs values ++ body)]
   | .IF type yes no => fun z held after given => ∃ c, held = [.CONST (.I32 c)] ∧ after = z ∧ given = [.BLOCK type (if c = 0 then no else yes)]
   | .BLOCK type body => fun z held after given => ∃ values takes gives, blocktype_ z type = some (takes, gives) ∧ values.length = takes.length ∧
       held = vals_to_instrs values ∧ after = z ∧ given = [.LABEL_ gives.length [] (vals_to_instrs values ++ body)]
@@ -126,12 +132,18 @@ theorem follows : Follows instruction (does instruction) := by
     case local_tee => exact ⟨_, rfl, rfl, rfl⟩
     case drop => exact ⟨_, rfl, rfl, rfl⟩
     case relop_ => exact ⟨_, _, rfl, rfl, by simp_all⟩
+    case itestop => exact ⟨_, rfl, rfl, by simp_all⟩
+    case nop => exact ⟨rfl, rfl, rfl⟩
+    case unreachable => exact ⟨rfl, rfl, rfl⟩
+    case br_if_true => exact ⟨_, rfl, rfl, by simp_all⟩
+    case br_if_false => exact ⟨_, rfl, rfl, by simp_all⟩
   | read step => 
     intro taken known same
     cases step
     case throw_ref_instrs => exact ⟨[], taken, _, rfl, rfl, by rw [amid known (by simp [Values, instr_is_val]) same rfl rfl]; trivial⟩
     all_goals root same
     case block => exact ⟨_, _, _, by assumption, by assumption, rfl, rfl, by simp_all⟩
+    case loop => exact ⟨_, _, _, by assumption, by assumption, rfl, rfl, by simp_all⟩
     case call => exact ⟨_, _, by assumption, by assumption, rfl, rfl, by simp_all⟩
     case return_call => exact ⟨_, _, by assumption, by assumption, rfl, rfl, by simp_all⟩
     case call_ref_null => exact ⟨rfl, .inl ⟨rfl, rfl⟩⟩
