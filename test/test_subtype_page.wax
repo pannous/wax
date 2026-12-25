@@ -149,3 +149,10 @@ far_below(n: int, m: int where it < n - 10 or it == n): int := n - m
 wide(n: int) as text := "${outside(n)}"
 check("a parameter's own condition may say or and not", [outside(12), outside(-12), nonzero(3, [1, 2]), far_below(20, 3), far_below(5, 5)], [12, -12, 5, 17, 0])
 check("a parameter's own condition with or refuses what neither side takes", failure(() => wide(3)).starts_with("outside: refused by condition: it > 10 or it < -10"), yes)
+# a new type of a named type's values, its condition checked too (wiki/subtype.md "A new type from an old one")
+type small = int where it < 100
+type Score < small
+type Code < nat
+coded(value: nat) as Code := value
+check("a new type of a named type takes that type's values, and is still their int", [(3 as Score) + 1, coded(4) + 1], [4, 5])
+check("its values meet the condition of the type it is made from", failure(() => { taken = 300 as Score; "${taken + 1}" }).contains("it < 100"), yes)
