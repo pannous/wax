@@ -1,0 +1,9 @@
+# Functions that join texts, as the module check reads them
+greeting(name: text) as text := "Hello " + name + "!"
+repeated(word: text, times: int) as text := if times < 1 then "" else word + repeated(word, times - 1)
+framed(line: text, mark: text) as text := {
+	framed = mark + line + mark
+	if byte_count(framed) > 20 then line else framed
+}
+
+print(framed(greeting(repeated("wax", 2)), "* "))

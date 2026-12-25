@@ -254,6 +254,7 @@ def operation : String → List Value → Outcome
   | "int.shr", [.int a, .int n] => .value (.int (shifted a (-n)))
   | "ref.is_null", [a] => .value (.truth (a matches .nothing))
   | "text.equal", [.text a, .text b] => .value (.truth (a = b))
+  | "text.join", [.text a, .text b] => .value (.text (a ++ b))
   | "optional_value", [.nothing] => .stopped "a value that is missing"
   | "optional_value", [a] | "box", [a] => .value a
   | "raise_text", [.text a] => .raised (.text a)
@@ -314,12 +315,15 @@ def State.operate (state : State) : String → List Value → State × Outcome
 
 /-- The least length of a list a machine is not said to add to or write in: so many items of 4 bytes fill the 4 GB a module's objects may take. -/
 def leastUnsaidLength : Nat := 2 ^ 30
+/-- The least number of bytes no text of a machine has: an array has fewer items. -/
+def leastUnsaidBytes : Nat := 2 ^ 32
 /-- The least number of bits of an int a machine is not said to compute: 128 MB of digits. -/
 def leastUnsaidBits : Nat := 2 ^ 30
 /-- Whether an operation needs more room than a machine is said to have, or reads where nothing is said to stand. -/
 def State.outgrown (state : State) : String → List Value → Bool
   | "list_set", [_, .bare _, _] => true
   | "list_add", .object address :: _ | "list_set", .object address :: _ => (state.items address).any (leastUnsaidLength ≤ ·.length)
+  | "text.join", [.text a, .text b] => leastUnsaidBytes ≤ a.toUTF8.size + b.toUTF8.size
   | name, values => match (state.operate name values).2 with
     | .value (.int n) => leastUnsaidBits ≤ n.natAbs.log2
     | .stuck why => why = pastText ∨ why = pastWord ∨ why = pastMemory

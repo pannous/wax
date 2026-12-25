@@ -127,17 +127,18 @@ lean_modules hosted >"$folder/modules.said"
 check "a host that takes every byte keeps what the proofs ask of one, and a write changes the program's memory only where its count goes" "$(lean_modules a_host)" \
 "willing_answers rests on Quot.sound, propext
 Language.Host.World.write_keeps rests on Quot.sound, propext"
-lean_modules bits runs instructions straight guards arrays calls memory rows standing patterns crossing compiled records spans closures helpers slices texts held >>"$folder/modules.said"
+lean_modules bits runs instructions straight guards arrays calls memory rows standing patterns crossing compiled records spans closures helpers slices texts copying held >>"$folder/modules.said"
 check "a finished call of code that stands for forms ends as the forms mean: a value, a raise or a trap" "$(lean_modules sound)" \
 "compiled_right rests on Classical.choice, Quot.sound, propext
 compiled_whole rests on Classical.choice, Quot.sound, propext"
 check "code that the checker accepts stands for its forms" "$(lean_modules checks)" \
 "compiles_carries rests on Classical.choice, Quot.sound, propext"
 lean_modules decoded layout types starting whole shaping >>"$folder/modules.said"
-check "the runtime's own code does the int operations past a word for the program that shares its store, and compares its texts" "$(lean_modules equality runtime equating loaded)" \
+check "the runtime's own code does the int operations past a word for the program that shares its store, compares its texts and joins them" "$(lean_modules equality runtime equating joining loaded)" \
 "comparing_is rests on Classical.choice, Quot.sound, propext
 slow_is rests on Classical.choice, Quot.sound, propext
 equates rests on Classical.choice, Quot.sound, propext
+joins rests on Classical.choice, Quot.sound, propext
 named rests on Quot.sound, propext
 program_serves rests on Classical.choice, Quot.sound, propext"
 check "print passes a text's bytes and a line's end on to the host, all of them or the first ones and the program ends, whatever the host answers" \
@@ -191,6 +192,7 @@ check "the kernel's emitted module, once loaded and started, has the store those
 "terms_loaded rests on Classical.choice, Quot.sound, propext
 begins rests on Quot.sound, propext
 program_installed rests on Quot.sound, propext
+joins rests on Quot.sound, propext
 compares rests on Classical.choice, Quot.sound, propext
 loaded_serves rests on Classical.choice, Quot.sound, propext
 statements_run rests on Classical.choice, Quot.sound, propext"
@@ -230,6 +232,12 @@ check_read "functions that match an enum's cases, literals and cases inside case
 "  value(Expression) → int
   negated(Expression) → Expression
   simplified(Expression) → Expression"
+forms_module sentences || exit 1
+check_read "functions that join texts are compiled to what their forms mean" sentences \
+"sentences_compile rests on propext" \
+"  greeting(text) → text
+  repeated(text, int) → text
+  framed(text, text) → text"
 forms_module accounts || exit 1
 check_read "a finished call of deposit's emitted wasm changes that account's balance by the amount and no other object" accounts \
 "accounts_compile rests on propext

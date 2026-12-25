@@ -1,6 +1,7 @@
 /- The heap of a real module: its layout is the module's types, and what is each half's own are the globals at its places. -/
 import equating
 import texts
+import joining
 import checks
 namespace Language.Wasm
 open _root_.Wasm Language.Words
@@ -172,6 +173,9 @@ theorem Raising.raises (raising : Raising functions m first x) (numbers : layout
   rw [home, ← tagged]
   simp only [tag_z, show (s : store).TAGS = first.TAGS from ready.1.since.tags]
 
+/-- The function that joins texts is written so. -/
+def Joined (functions : Array funcinst) (m : moduleinst) (places : Places) : Prop := ∀ place, places.join = some place → ∃ made, places.spelling = some made ∧ Joining functions m made place
+
 /-- What the module's start leaves for one half, and what its types are. -/
 structure Half (numbers : layout.Numbers mine other functions first) (m : moduleinst) (places : Places) : Prop where
   named : (layout.heap numbers).Named m places
@@ -179,6 +183,7 @@ structure Half (numbers : layout.Numbers mine other functions first) (m : module
   starts : layout.Starts numbers m places
   raising : ∀ place, places.raise = some place → Raising functions m first place
   refusing : Refusing places
+  joining : Joined functions m places
 theorem Half.serves {numbers : layout.Numbers mine other functions first} (half : layout.Half numbers m places)
     (slow : ∀ ints, room = .machine ints → ∀ row : Row, row.bitwise = false → (layout.heap numbers).Slow ints m row (places.slow row))
     (equal : ∀ place, places.equal = some place → (layout.heap numbers).Equates m place) : (layout.heap numbers).Serves m places room where
@@ -188,6 +193,7 @@ theorem Half.serves {numbers : layout.Numbers mine other functions first} (half 
   slow := slow
   raise place is := (half.raising place is).raises numbers
   equal := equal
+  join place is := let ⟨_, spelled, joining⟩ := half.joining place is; joins half.shaped (half.named.spelling.symm.trans spelled) joining
   refuses code is := by
     obtain ⟨made, x, n, place, spelled, literal, size, raise, rfl⟩ := half.refusing code is
     exact refuses_text ((half.raising place raise).raises numbers) half.shaped half.starts.finds (half.named.spelling.symm.trans spelled) literal size
@@ -200,6 +206,7 @@ theorem Half.alike {one two : layout.Numbers mine other functions first} (same :
     ⟨address, kept, a, b, c, fun made is => stands_alike same (d made is)⟩ }
   raising := half.raising
   refusing := half.refusing
+  joining := half.joining
 
 /-- A slow word of the program is the runtime's function for its row. -/
 def Answered (program runtime : Places) (entries : List Entry) : Prop := ∀ row : Row, row.bitwise = false → ∃ key signature, carried row = some key ∧

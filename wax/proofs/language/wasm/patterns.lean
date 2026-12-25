@@ -53,6 +53,8 @@ structure Places where
   raise : Option funcidx
   /-- The function that compares two texts. -/
   equal : Option funcidx
+  /-- The function that joins two texts. -/
+  join : Option funcidx
   /-- The program's cases, by their words, and the type every enum's struct is below. -/
   cases : List (String × Shape)
   /-- The program's classes, by their words. -/
@@ -129,6 +131,7 @@ structure Heap.Serves (heap : Heap functions) (m : moduleinst) (places : Places)
   slow : ∀ ints, room = .machine ints → ∀ row : Row, row.bitwise = false → heap.Slow ints m row (places.slow row)
   raise : ∀ place, places.raise = some place → heap.Raises m place
   equal : ∀ place, places.equal = some place → heap.Equates m place
+  join : ∀ place, places.join = some place → heap.Joins m place
   refuses : ∀ code, places.refusal = some code → heap.Refuses m code noSuchItem
 
 /-- A global gives what it holds, and holds what it is given. -/

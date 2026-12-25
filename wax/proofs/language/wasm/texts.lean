@@ -42,6 +42,22 @@ theorem letters_packed : ∀ {bytes : List byte} {packed}, (bytes.map fun b => n
     have := ih rest
     exact congrArg (fun more => List.toArray (_ :: more)) (congrArg Array.toList this)
 
+/-- An array of the bytes on the stack, as numbers. -/
+theorem letters_fixed {s : store} {m : moduleinst} {stack : List val} {bytes : List byte} (typed : Bytes m x type) (count : n.toNat = bytes.length)
+    (h : Within d (s, ⟨locals, m⟩) (pushed ((bytes.map fun b => number (.I32 (UInt32.ofNat b.toNat))).reverse ++ stack)) (.ARRAY_NEW_FIXED x n :: rest) after outcome) :
+    Within d ({ s with ARRAYS := s.ARRAYS ++ #[⟨type, lettered bytes⟩] }, ⟨locals, m⟩) (pushed (.ref (.REF_ARRAY_ADDR s.ARRAYS.size) :: stack)) rest after outcome := by
+  obtain ⟨in_module, item, expands, packs⟩ := typed
+  obtain ⟨under, taken, next, given, shape, ⟨news, type', item', packed, type_is, expands', _, pack, rfl, rfl, rfl⟩, h⟩ := follows.ends rfl rfl h
+  cases type_is.symm.trans in_module
+  cases expands.symm.trans expands'
+  rw [pushed_append] at shape
+  obtain ⟨rfl, same⟩ := List.append_inj' shape (by simp [pushed, vals_to_instrs]; omega)
+  have same := (List.map_inj_right fun _ _ => one_value).mp same
+  rw [List.reverse_reverse] at same
+  subst same
+  rw [packs] at pack
+  rw [letters_packed pack] at h
+  exact one_more (v := .ref (.REF_ARRAY_ADDR _)) h
 /-- The bytes of a data segment, all of them, are an array's. -/
 theorem letters_ends {s : store} {m : moduleinst} {stack : List val} {bytes : List byte} (typed : Bytes m x type) (at_data : m.DATAS[y.toNat]? = some place) (there : s.DATAS[place]? = some ⟨data⟩)
     (is : data.toList = bytes) (count : n.toNat = bytes.length)
@@ -76,17 +92,7 @@ theorem letters_ends {s : store} {m : moduleinst} {stack : List val} {bytes : Li
   rw [values, List.append_assoc] at h
   have h := values_within pushed_values h
   rw [← pushed_append] at h
-  obtain ⟨under, taken, next, given, shape, ⟨news, type', item', packed, type_is, expands', _, pack, rfl, rfl, rfl⟩, h⟩ := follows.ends rfl rfl h
-  cases type_is.symm.trans in_module
-  cases expands.symm.trans expands'
-  rw [pushed_append] at shape
-  obtain ⟨rfl, same⟩ := List.append_inj' shape (by simp [pushed, vals_to_instrs]; omega)
-  have same := (List.map_inj_right fun _ _ => one_value).mp same
-  rw [List.reverse_reverse] at same
-  subst same
-  rw [packs] at pack
-  rw [letters_packed pack] at h
-  exact one_more (v := .ref (.REF_ARRAY_ADDR _)) h
+  exact letters_fixed ⟨in_module, item, expands, packs⟩ count h
 theorem written_ends {s : Memory} {m : moduleinst} {stack : List val} {bytes : List byte} (arrays : Bytes m made.items items) (structs : Spelled m made.place place) (at_data : m.DATAS[y.toNat]? = some segment)
     (there : s.DATAS[segment]? = some ⟨data⟩) (is : data.toList = bytes) (count : size.toNat = bytes.length)
     (h : Within d (s, ⟨locals, m⟩) (pushed stack) (text_code made y size ++ rest) after outcome) :
@@ -108,10 +114,10 @@ theorem written_quiet {s : Memory} (ready : heap.ready s) (spelled : heap.spelli
     kept := fun entry member => let ⟨_, _, _, there, _⟩ := heap.placed ready entry member; kept_grown there
     items := fun array member => let ⟨_, there⟩ := heap.arrays_there ready array member; Array.getElem?_append_left (Array.getElem?_eq_some_iff.mp there).1
     globals := fun _ _ _ _ => rfl }, is⟩
-/-- A byte of an array, as a number. -/
-theorem byte_ends {s : store} {m : moduleinst} {stack : List val} {held : arrayinst} (there : s.ARRAYS[address]? = some held) (is : held.FIELDS[i.toNat]? = some (.pack (.PACK .I8 (UInt64.ofNat b.toNat))))
-    (h : Within d (s, ⟨locals, m⟩) (pushed (number (.I32 i) :: .ref (.REF_ARRAY_ADDR address) :: stack)) (.ARRAY_GET (some .U) x :: rest) after outcome) :
-    Within d (s, ⟨locals, m⟩) (pushed (number (.I32 (UInt32.ofNat (b : byte).toNat)) :: stack)) rest after outcome := by
+/-- A byte of an array, as a number, its first bit read as a sign or not. -/
+theorem byte_signed {s : store} {m : moduleinst} {stack : List val} {held : arrayinst} {sign : sx} (there : s.ARRAYS[address]? = some held) (is : held.FIELDS[i.toNat]? = some (.pack (.PACK .I8 (UInt64.ofNat b.toNat))))
+    (h : Within d (s, ⟨locals, m⟩) (pushed (number (.I32 i) :: .ref (.REF_ARRAY_ADDR address) :: stack)) (.ARRAY_GET (some sign) x :: rest) after outcome) :
+    Within d (s, ⟨locals, m⟩) (pushed (number (.I32 (UInt32.ofNat (extend__ 8 32 sign (b : byte).toNat))) :: stack)) rest after outcome := by
   obtain ⟨under, taken, next, given, shape, ⟨i', rfl, ⟨rfl, _⟩ | ⟨address', kept, rfl, there', ⟨past, rfl⟩ | ⟨type, field, value, is', gives, rfl⟩⟩⟩, h⟩ := follows.ends rfl rfl h
   · rw [pushed_cons, pushed_cons] at shape
     cases (last_two shape).2.1
@@ -127,7 +133,7 @@ theorem byte_ends {s : store} {m : moduleinst} {stack : List val} {held : arrayi
     cases there.symm.trans there'
     cases is.symm.trans is'
     have small := b.toNat_lt
-    have : b.toNat % 18446744073709551616 % 256 = b.toNat := by omega
+    have : b.toNat % 18446744073709551616 = b.toNat := by omega
     cases type with
     | valtype => simp [unpackfield_] at gives
     | packtype kind =>
@@ -135,6 +141,13 @@ theorem byte_ends {s : store} {m : moduleinst} {stack : List val} {held : arrayi
       split at gives <;> cases gives
       next same =>
       subst same
-      simp only [extend__, iextend_, psize, UInt64.toNat_ofNat', Nat.reducePow, this] at h
+      simp only [psize, UInt64.toNat_ofNat', Nat.reducePow, this] at h
       exact one_more (v := number (.I32 _)) h
+theorem byte_ends {s : store} {m : moduleinst} {stack : List val} {held : arrayinst} (there : s.ARRAYS[address]? = some held) (is : held.FIELDS[i.toNat]? = some (.pack (.PACK .I8 (UInt64.ofNat b.toNat))))
+    (h : Within d (s, ⟨locals, m⟩) (pushed (number (.I32 i) :: .ref (.REF_ARRAY_ADDR address) :: stack)) (.ARRAY_GET (some .U) x :: rest) after outcome) :
+    Within d (s, ⟨locals, m⟩) (pushed (number (.I32 (UInt32.ofNat (b : byte).toNat)) :: stack)) rest after outcome := by
+  have low := b.toNat_lt
+  have same : extend__ 8 32 .U b.toNat = b.toNat := Nat.mod_eq_of_lt low
+  have h := byte_signed there is h
+  rwa [same] at h
 end Language.Wasm

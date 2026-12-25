@@ -1354,6 +1354,24 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     · exact .unsaid give1 much
     exact .inl ⟨_, s2, locals1, _, [_], .cons (.prim give1 same (by simp)) .nil, .cons .truth .nil, later1.trans later2.later, good1.quiet later2, by
       rw [List.singleton_append, pushed_cons]; exact h⟩
+  | joined _ known ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    rw [List.append_assoc] at h
+    refine (ih low ready good h).then .prim fun {_ s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
+    cases stand1 with | cons one more =>
+    cases more with | cons two none =>
+    cases none
+    cases one with | text one =>
+    cases two with | text two =>
+    rcases operate_cases carries.machine _ _ _ with much | ⟨fits, same⟩
+    · exact .unsaid give1 much
+    have few := Nat.not_le.mp (of_decide_eq_false (said_on_machine carries.machine fits))
+    obtain ⟨address, at_address, joins⟩ := carries.serves.join _ known
+    rw [pushed_append] at h
+    obtain ⟨_, h⟩ := call_reference at_address h
+    obtain ⟨s2, v, later2, is, h⟩ := joins few later1.1 one two h
+    exact .inl ⟨_, s2, locals1, _, [_], .cons (.prim give1 same (by simp)) .nil, .cons (.text is) .nil, later1.trans later2.later, good1.quiet later2, by
+      rw [List.singleton_append, pushed_cons]; exact h⟩
   | numbering _ all ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h

@@ -298,6 +298,9 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List L
     | [.prim "text.equal" forms], code => match self false labels slots forms code with
       | some ([.text, .text], after, .CALL place :: rest) => if m.equal = some place then some ([.truth], after, rest) else none
       | _ => none
+    | [.prim "text.join" forms], code => match self false labels slots forms code with
+      | some ([.text, .text], after, .CALL place :: rest) => if m.join = some place then some ([.text], after, rest) else none
+      | _ => none
     | [.prim "array.len" [subject]], code => match self false labels slots [subject] code, m.spelling with
       | some ([.text], after, .STRUCT_GET none place 2 :: .CVTOP (.inn .I64) (.inn .I32) (.EXTEND .U) :: rest), some made => if place = made.place then some ([.small 32], after, rest) else none
       | _, _ => none
@@ -741,6 +744,12 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       next is =>
       obtain ⟨first, rfl, first_is⟩ := ih inner
       exact ⟨first ++ [_], by simp, .same first_is is⟩
+    · split at h <;> try cases h
+      next inner =>
+      split at h <;> cases h
+      next is =>
+      obtain ⟨first, rfl, first_is⟩ := ih inner
+      exact ⟨first ++ [_], by simp, .joined first_is is⟩
     · split at h <;> try cases h
       next inner known =>
       split at h <;> cases h

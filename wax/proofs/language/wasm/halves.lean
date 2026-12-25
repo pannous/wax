@@ -107,22 +107,24 @@ theorem started_apart (member : x ∈ program.started ++ runtime.started) : ¬ b
 variable {functions : Array funcinst} {sources : List subtype}
 /-- The program's half finds what it asks for. -/
 theorem half (outward : Layout.Outward functions m program) (numbers : begins.layout.Numbers begins.mine begins.other functions s.fresh) (loaded : Loaded sources m.TYPES.toList) (shapes : shapes_written sources program = true)
-    (raising : ∀ place, program.raise = some place → Layout.Raising functions m s place) (refusing : Layout.Refusing program) : begins.layout.Half numbers m program where
+    (raising : ∀ place, program.raise = some place → Layout.Raising functions m s place) (refusing : Layout.Refusing program) (joining : Layout.Joined functions m program) : begins.layout.Half numbers m program where
   named := Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_left _ is)) ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   shaped := Layout.shaped numbers (Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_left _ is)) ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩) rfl loaded shapes
   starts := Layout.started numbers (Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_left _ is)) ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩) rfl loaded shapes rfl (memory_at begins.memory) outward begins.one ⟨rfl, rfl⟩
     fun _ is => begins.started_apart (List.mem_append_left _ is)
   raising := raising
   refusing := refusing
+  joining := joining
 /-- And the runtime's half. -/
 theorem other_half (outward : Layout.Outward functions m runtime) (numbers : begins.layout.Numbers begins.other begins.mine functions s.fresh.turned) (loaded : Loaded sources m.TYPES.toList) (shapes : shapes_written sources runtime = true)
-    (raising : ∀ place, runtime.raise = some place → Layout.Raising functions m s place) (refusing : Layout.Refusing runtime) : begins.layout.Half numbers m runtime where
+    (raising : ∀ place, runtime.raise = some place → Layout.Raising functions m s place) (refusing : Layout.Refusing runtime) (joining : Layout.Joined functions m runtime) : begins.layout.Half numbers m runtime where
   named := Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_right _ is)) begins.same
   shaped := Layout.shaped numbers (Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_right _ is)) begins.same) rfl loaded shapes
   starts := Layout.started numbers (Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_right _ is)) begins.same) rfl loaded shapes rfl (memory_at begins.memory) outward begins.two ⟨rfl, rfl⟩
     fun _ is => (begins.started_apart (List.mem_append_right _ is)).symm
   raising := raising
   refusing := refusing
+  joining := joining
 
 /-- The start leaves the store in order. -/
 theorem in_order : begins.layout.InOrder begins.mine begins.other s.FUNCS s.fresh s.fresh where
@@ -195,6 +197,14 @@ theorem raising_from {s s' : store} {module : module_} {m : moduleinst} {eas : L
   obtain ⟨tag, at_tag, is_type⟩ := Option.bind_eq_some_iff.mp tag
   exact ⟨address, _, a, _, place, thrown, tag, tag_type, b, c, at_address, found, rfl, expands, rfl, at_tag, is_type, tag_expands⟩
 rests_on raising_from
+/-- A function of the module is there with the code written for it. -/
+theorem coded_from {s s' : store} {module : module_} {m : moduleinst} {eas : List externaddr} (is : leaves s module eas = some (s', m)) (types : types_right [] module.types = true) {x : funcidx} {place : typeidx} {declared : List local_} {code : List instr}
+    (own : (funcsxa eas).length ≤ x.toNat) (written : module.funcs[x.toNat - (funcsxa eas).length]? = some ⟨place, declared, code⟩)
+    (takes : function_written (written_types module.types) place taken given = true) : Coded s'.FUNCS m x taken given declared.length code := by
+  obtain ⟨address, type, at_address, found, known⟩ := left_function is own written
+  obtain ⟨takes, gives, expands, b, a⟩ := function_is (leaves_typed is types) takes known
+  exact ⟨address, _, takes, gives, place, declared, at_address, found, rfl, expands, a, b, rfl, rfl⟩
+rests_on coded_from
 /-- A function written so compares two texts, where the code past its first line reads as the wax there. -/
 def compared (signatures : Module) (declared : List local_) (code : List instr) : Bool :=
   match reads signatures (2 + declared.length) .truth 1000 true [] (entered 0 [Layout.firstText, Layout.secondText] [.text, .text]) [Kernel.comparing] code with

@@ -316,6 +316,12 @@ def Heap.Equates (m : moduleinst) (x : funcidx) : Prop :=
     Within d (s, own) (under ++ pushed [w, v] ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) after outcome →
       ∃ s' : Memory, heap.Quiet s s' ∧ Within d (s', own) (under ++ [val_to_instr (number (.I32 (boolToU32 (a = b))))]) rest after outcome
 
+/-- The function at this place joins the two texts it is called with, where they are not too long for one. -/
+def Heap.Joins (heap : Heap functions) (m : moduleinst) (x : funcidx) : Prop :=
+  ∃ address, m.FUNCS[x.toNat]? = some address ∧ ∀ {d} {s : Memory} {own under v w a b type rest after outcome}, a.toUTF8.size + b.toUTF8.size < 2 ^ 32 → heap.ready s → heap.text s v a → heap.text s w b →
+    Within d (s, own) (under ++ pushed [w, v] ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) after outcome →
+      ∃ (s' : Memory) (u : val), heap.Quiet s s' ∧ heap.text s' u (a ++ b) ∧ Within d (s', own) (under ++ [val_to_instr u]) rest after outcome
+
 /-- A function that throws its text twice, as the value raised and as its text, raises it. -/
 theorem raises_text {heap : Heap functions} (at_address : m.FUNCS[x.toNat]? = some address) (found : functions[address]? = some callee) (typed : expanddt callee.TYPE = some (.FUNC [one] gives))
     (code : callee.CODE = .wasm ⟨place, [], [.LOCAL_GET 0, .LOCAL_GET 0, .THROW x']⟩)

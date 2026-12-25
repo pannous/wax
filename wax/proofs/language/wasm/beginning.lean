@@ -91,13 +91,28 @@ theorem outward_at (served : Served one other) {places : Places} (is : places.ou
   rcases there with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
   · exact ⟨0, one, by computed, served.first, by computed, served.writes⟩
   · exact ⟨1, other, by computed, served.second, by computed, served.exits⟩
+/-- The function that joins two texts, and the one it copies their bytes with. -/
+noncomputable def joiner : funcidx := module.program.places.join.getD 0
+noncomputable def joining : func := (terms.whole.funcs[joiner.toNat - 2]?).getD ⟨0, [], []⟩
+noncomputable def copier : funcidx := (joining.body.findSome? fun | .CALL x => some x | _ => none).getD 0
+noncomputable def copying : func := (terms.whole.funcs[copier.toNat - 2]?).getD ⟨0, [], []⟩
+/-- The function that gives a text its own bytes before they are written over. -/
+noncomputable def owner : funcidx := (copying.body.findSome? fun | .IF _ [_, .CALL x] _ => some x | _ => none).getD 0
+noncomputable abbrev textStruct : Listing := module.program.places.spelling.getD ⟨0, 0⟩
+theorem joins : Joining (left one other).1.FUNCS (left one other).2 textStruct joiner :=
+  ⟨module.program.places.slow .sum, copier, module.program.places.slow .difference, owner,
+   coded_from (left_is one other) types_written (place := joining.typeidx_) (declared := joining.locals) (of_decide_eq_true (by computed)) (by computed) (by computed),
+   coded_from (left_is one other) types_written (place := copying.typeidx_) (declared := copying.locals) (of_decide_eq_true (by computed)) (by computed) (by computed)⟩
+rests_on joins
+theorem program_joined : Layout.Joined (left one other).1.FUNCS (left one other).2 module.program.places :=
+  fun _ is => ⟨textStruct, by rfl, Option.some.inj (is.symm.trans (by rfl : module.program.places.join = some joiner)) ▸ joins one other⟩
 /-- The two halves of the loaded module, whichever way their words are read. -/
 theorem program_half (served : Served one other) (numbers : (begins one other).layout.Numbers (begins one other).mine (begins one other).other (left one other).1.FUNCS (left one other).1.fresh) :
     (begins one other).layout.Half numbers (left one other).2 module.program.places :=
-  (begins one other).half (outward_at one other served rfl) numbers (leaves_typed (left_is one other) types_written) program_shapes (fun _ is => raises_at (.inl is) ▸ raising one other) terms_refusing.1
+  (begins one other).half (outward_at one other served rfl) numbers (leaves_typed (left_is one other) types_written) program_shapes (fun _ is => raises_at (.inl is) ▸ raising one other) terms_refusing.1 (program_joined one other)
 theorem runtime_half (served : Served one other) (numbers : (begins one other).layout.Numbers (begins one other).other (begins one other).mine (left one other).1.FUNCS (left one other).1.fresh.turned) :
     (begins one other).layout.Half numbers (left one other).2 module.runtime.places :=
-  (begins one other).other_half (outward_at one other served rfl) numbers (leaves_typed (left_is one other) types_written) runtime_shapes (fun _ is => raises_at (.inr is) ▸ raising one other) terms_refusing.2
+  (begins one other).other_half (outward_at one other served rfl) numbers (leaves_typed (left_is one other) types_written) runtime_shapes (fun _ is => raises_at (.inr is) ▸ raising one other) terms_refusing.2 (fun _ is => by cases is)
 
 /-- The heap the program of the loaded module has, on a machine that keeps these ints past a word. -/
 noncomputable abbrev programHeap (kept : List Int) : Heap (left one other).1.FUNCS :=
