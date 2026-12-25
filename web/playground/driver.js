@@ -364,6 +364,28 @@ function keepCompile(code, file, made) {
 	compilesKept.set(compileKey(code, file), { files: otherFiles(file), ...made });
 	if (compilesKept.size > COMPILES_KEPT) compilesKept.delete(compilesKept.keys().next().value);
 }
+// the compile a page starts with, one file in its build's cache: the default example's, as build.sh made it, later the
+// last program's, so a page opened again answers without compiling. Its first line says of which program, as JSON; the
+// module follows
+const FIRST_COMPILE_URL = "first-compile";
+const LINE_END = 10;
+async function takeFirstCompile(code, file) {
+	const response = await fetch(ofThisBuild(FIRST_COMPILE_URL));
+	if (!response.ok || otherFiles(file).length) return false;
+	const bytes = new Uint8Array(await response.arrayBuffer());
+	const head = bytes.indexOf(LINE_END);
+	const { said, ...program } = JSON.parse(utf8Decoder.decode(bytes.subarray(0, head)));
+	if (program.code !== code || program.file !== file) return false;
+	keepCompile(code, file, { said, compiled: { module: bytes.slice(head + 1) } });
+	return true;
+}
+async function giveFirstCompile(code, file) {
+	const { files, said, compiled } = compilesKept.get(compileKey(code, file)) ?? {};
+	if (!PAGE_BUILD || !self.caches || !compiled?.module || files.length) return;
+	const cache = await caches.open(`build ${PAGE_BUILD}`); // coi-serviceworker.js BUILD_CACHE_PREFIX
+	await cache.put(ofThisBuild(FIRST_COMPILE_URL), new Response(new Blob([`${JSON.stringify({ code, file, said })}\n`, compiled.module])));
+}
+
 // the file compiled, with what the compiler said meanwhile: { said, compiled }
 function compiledSaying(file, print = () => {}) {
 	const said = [];

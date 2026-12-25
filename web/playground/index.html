@@ -38,7 +38,7 @@
 		// the compiler's worker and what it loads first are on their way while the page still loads; the worker asks for
 		// the same files and gets these downloads (coi-serviceworker.js ofBuild)
 		if (navigator.serviceWorker?.controller && PLAYGROUND_VERSION)
-			for (const file of ["worker.js", "../../web/playground/wax-lib/wax.wasm", "../../web/playground/wax-lib/sources.json"])
+			for (const file of ["worker.js", "../../web/playground/wax-lib/wax.wasm", "../../web/playground/wax-lib/sources.json", "first-compile"])
 				fetch(`${file}?build=${encodeURIComponent(PLAYGROUND_VERSION.built)}`).catch(() => {}); // (the worker says a failure)
 	</script>
 	<link rel="stylesheet" href="codemirror/codemirror.min.css">

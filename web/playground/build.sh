@@ -39,7 +39,7 @@ NOT_FOR_THE_BROWSER=(--exclude='*.cwasm' --exclude='*.cwasm.key' --exclude='*.dy
 SITE_FILES=(index.html playground.css playground.js deploy.js assistant.js completion.js shortcuts.js entities.tsv guide.js
 	page-compiler.html guide.md guide-expert.md primer.md markup.js markup-transitions.js markup-forms.js canvas.js worker.js task-worker.js
 	task-workers.js js-members.js coi-serviceworker.js host.js "host-*.js" values.js wasi.js driver.js components.js foreign_python.py python_capi.py
-	imports.js std.js examples.js codemirror-wax-mode.js codemirror lib samples.js keywords.js
+	imports.js std.js examples.js first-compile codemirror-wax-mode.js codemirror lib samples.js keywords.js
 	keywords.txt assistant.json version.js candle.svg apple-touch-icon.png)
 # the workers the deployed site serves as one file each, with the scripts they import (inline_worker_scripts)
 INLINED_WORKERS=(worker.js task-worker.js)
@@ -360,6 +360,20 @@ python3 web/playground/keywords.py "$page/keywords.js"
 echo "built $page/keywords.js and keywords.txt"
 # the uniscript entities completion.js lists after \: and <:
 cp lib/entities.tsv "$page/entities.tsv"
+
+# first-compile: the default example compiled, which a first visit answers with (driver.js takeFirstCompile)
+first="$page/first" && mkdir -p "$first"
+node - "$page" "$first" <<'JAVASCRIPT'
+const { readFileSync, writeFileSync } = require("node:fs"), [, , page, folder] = process.argv;
+const text = file => readFileSync(`${page}/${file}`, "utf8"), value = (file, name) => text(file).match(new RegExp(`^const ${name} = "(.*?)"`, "m"))[1];
+const code = eval(`${text("examples.js")}; EXAMPLES`)[value("playground.js", "DEFAULT_EXAMPLE")].code, file = value("driver.js", "TYPED_FILE");
+writeFileSync(`${folder}/${file}`, code);
+writeFileSync(`${folder}/first-compile`, `${JSON.stringify({ code, file, said: [] })}\n`);
+JAVASCRIPT
+wax "$COMPILER" "$first"/*.wax "$first/program.wasm"
+cat "$first/first-compile" "$first/program.wasm" > "$page/first-compile"
+rm -r "$first"
+echo "built $page/first-compile"
 
 # the ⋯ menu names the commit the page was built from and when, so a deployed page tells which version it is
 # (cards version-commit, g_oMw8)

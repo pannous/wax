@@ -34,7 +34,9 @@ const post = (message, transfer) => warming || self.postMessage(message, transfe
 // a tiny program while the page loads, before it is ready, so the first run shown is as quick as the next (card
 // compiler-download-warmup). The program the page already waits to run is that warm-up (playground.js evaluate): its
 // compile is kept (driver.js compiledOnce), so its answer waits for one compile, not for the warm-up's and its own
-let firstProgram = { code: '"wax"' };
+const WARM_UP_PROGRAM = { code: '"wax"' };
+let firstProgram = WARM_UP_PROGRAM;
+let compilerWarm = false; // it compiled once
 // the first markup program compiles the markup renderer (lib/markup.warp's to_html) once: ~0.5 s in Chrome, seconds in
 // Safari. The page asks for it while idle after its first run, so a guide's first ▶ is quick too
 const WARM_UP_CODE = 'html{ p{ "" } }';
@@ -130,12 +132,17 @@ async function warmUp() {
 	}
 }
 
-function compileFirstProgram() {
-	stage("warming up the compiler");
+async function compileFirstProgram() {
 	const { code, file } = firstProgram;
+	if (!await takeFirstCompile(code, file || TYPED_FILE)) compileAhead(firstProgram);
+}
+
+function compileAhead({ code, file }) {
+	stage("warming up the compiler");
 	self.programFile = file; // host-files.js besideProgram
 	const source = file || TYPED_FILE;
 	withSource(code, source, () => compiledOnce(code, source, () => {})); // (what it says, its run says)
+	compilerWarm = true;
 }
 
 // (the kept files too: a compile is kept with the files a program could have read)
@@ -279,4 +286,6 @@ async function handleMessage(data) {
 	const report = await evaluate(data.code, data.acknowledged ?? {});
 	if (!live) giveBackRun();
 	post({ type: "report", id: data.id, report, milliseconds: performance.now() - started });
+	if (!data.asData) giveFirstCompile(data.code, self.programFile || TYPED_FILE); // driver.js
+	if (!compilerWarm && !live) compileAhead(WARM_UP_PROGRAM); // the answer came of a kept compile: the next one's need not wait
 }
