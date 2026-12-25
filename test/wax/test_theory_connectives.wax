@@ -27,3 +27,4 @@ check("the page's square law, its x a whole number, is Proved", verified("square
 check("a law of int's == is Equal at int, and Proved", verified("add_commutes", "law add_commutes(a: int, b: int): a + b == b + a"), "add_commutes: Proved")
 check("a law of a float's == is no Equal, never Proved: y == y fails at NaN", verified("nan_free", "law nan_free(y: float): y == y") != "nan_free: Proved", yes)
 check("an axiom of Or over its own propositions is an Axiom", verified("or_axiom", "use logic\naxiom either(a: Prop, b: Prop): Or(a, b)"), "either: Axiom")
+check("a function type names a parameter that is a proof of a not", elaborated("named_not", "use logic\nsure(p: Prop, decide: (h: not p) -> bool): bool := yes\ntype of sure(False, h => no)"), "bool")
