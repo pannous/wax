@@ -24,6 +24,11 @@ TIME_COMMAND=/usr/bin/time
 # Python's C library as Ubuntu names it, and the name the native wax finds it by (lib/native/libraries.h)
 PYTHON_C_LIBRARY=/usr/lib/x86_64-linux-gnu/libpython3.12.so.1.0
 PYTHON_C_LINK=/usr/lib/x86_64-linux-gnu/libpython3.so
+# uniscript's C library for `use uniscript`, built from its release where the native wax finds it
+UNISCRIPT=uniscript-c-1.0.0
+UNISCRIPT_URL=https://github.com/pannous/uniscript/releases/download/v1.0.0/$UNISCRIPT.tar.gz
+UNISCRIPT_SHA256=516c9da07911ac5866cd7ccf37e8efc667d15e1d4450ffa3a4566e84f89f8ccf
+UNISCRIPT_LIBRARY=/usr/local/lib/libuniscript.so
 REQUIRED_PACKAGES=(clang:clang)
 OPTIONAL_PACKAGES=(rsync:rsync binaryen:wasm-opt time:$TIME_COMMAND openssh-client:ssh-keygen lldb:lldb
 	libpython3.12t64:$PYTHON_C_LIBRARY)
@@ -93,6 +98,16 @@ python_library_named() {
 		python3 -c 'import PIL.Image' || echo "cloud-toolchain: WARNING python3 reads no Pillow from $PYTHON_LIBRARY, so test_png fails" >&2
 }
 
+# uniscript's C library compiled from its release's source, plain C with its index taken in; a box without it gets a warning
+uniscript_installed() {
+	[ ! -e "$UNISCRIPT_LIBRARY" ] || return 0
+	local source=$ROOT/$UNISCRIPT
+	{ curl -fsSL --retry 3 "$UNISCRIPT_URL" -o "$source.tar.gz" && echo "$UNISCRIPT_SHA256  $source.tar.gz" | sha256sum -c --quiet - &&
+		tar -xzf "$source.tar.gz" -C "$ROOT" &&
+		cc -std=c11 -O2 -shared -fPIC -DUNISCRIPT_INDEX_PATH="\"$source/data/entities.idx\"" -I"$source/c" -I"$source/c/native/src" -o "$UNISCRIPT_LIBRARY" "$source"/c/native/src/*.c; } ||
+		echo "cloud-toolchain: WARNING no $UNISCRIPT_LIBRARY, so test_uniscript fails" >&2
+}
+
 # the seed the checkout's lock names, its sha256 checked, in a fresh wax-seed/ beside the native wax
 seed_installed() {
 	local release sha256 folder=$ROOT/warp/wax-seed staged asset
@@ -123,6 +138,7 @@ packages_installed
 [ ! -e "$PYTHON_C_LIBRARY" ] || [ -e "$PYTHON_C_LINK" ] || ln -s "$PYTHON_C_LIBRARY" "$PYTHON_C_LINK"
 python_library_named
 ln -sf "$(command -v clang)" "$ROOT/bin/cc"
+uniscript_installed
 if [ $# -eq 1 ]; then
 	checkout=$(cd "$1" && pwd) || fail "no checkout at $1"
 	seed_installed "$checkout"
