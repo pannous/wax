@@ -14,10 +14,10 @@ use extensions.native.run
 COMPILER_PART := "wax.wasm"
 LIBRARY_PART := "lib"
 /* where a seed built into this executable (build.sh --standalone) is unpacked, under the user's home: a folder by its
-   name, each unpacking through a part of its own; the archive written there for tar */
+   name, each unpacking through a part of its own; the archive written there for tar, its X's filled in by mkstemps */
 CACHE_FOLDER := "/Library/Caches/wax/"
 PART_SUFFIX := ".XXXXXX"
-SEED_ARCHIVE := "/seed.tar"
+SEED_ARCHIVE := "/seed.XXXXXX"
 # dyld writes this executable's path into a buffer as long as macOS's longest path.
 PATH_BYTES := 1024
 
