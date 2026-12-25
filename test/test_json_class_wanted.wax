@@ -1,0 +1,19 @@
+# JSON read into a class with nested classes, lists, defaults and errors that name the field (wiki/json.md "Reading JSON
+# into a class"): each red line is a to-do, fixed by building the form
+use json
+use test.check
+
+class City { city: text; zip: int = 0 }
+class Person { name: text; address: City; scores: list<int> = []; nick: text? }
+class Team { members: list<City> }
+ann := "{\"name\": \"Ann\", \"address\": {\"city\": \"Rome\"}, \"scores\": [1, 2]}"
+person_read(source: text) as text := try text(parse(source) as Person) catch (e: text) { e.message }
+check("a class in a class", (parse(ann) as Person).address.city, "Rome")
+check("a field left out takes its default", (parse(ann) as Person).address.zip, 0)
+check("an optional field left out is ø", (parse(ann) as Person).nick, ø)
+check("a list in a class", (parse(ann) as Person).scores, [1, 2])
+check("a list of classes", (parse("{\"members\": [{\"city\": \"Rome\"}, {\"city\": \"Bonn\"}]}") as Team).members.map(each => each.city), ["Rome", "Bonn"])
+check("a missing field is named", person_read("{\"address\": {\"city\": \"Rome\"}}"), "name is required")
+check("an unknown field is named", person_read("{\"name\": \"Ann\", \"address\": {\"city\": \"Rome\"}, \"extra\": 1}"), "unknown field extra")
+check("a value of another type is named by its path", person_read("{\"name\": \"Ann\", \"address\": {\"city\": 5}}"), "address.city must be text, received number")
+check("an item of another type is named by its place", person_read("{\"name\": \"Ann\", \"address\": {\"city\": \"Rome\"}, \"scores\": [1, \"x\"]}"), "scores[2] must be number, received text")
