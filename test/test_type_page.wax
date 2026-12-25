@@ -49,6 +49,14 @@ described(n: int) := "number"
 described(t: text) := "text"
 check("a call on a union picks the definition that takes the value", described(either), "number")
 check("a call on a union picks the definition that takes the value, a text", described(worded), "text")
+# a field every class of a union has with one type is of that type
+class Wall { at: Moment }
+class Zoned { at: Moment; zone: text }
+class Moment { ms: int }
+hour(m: Moment): int := m.ms + 1
+hour_of(t: Wall or Zoned): int := t.at.hour
+check("a field both classes of a union have is of its type", hour_of(Wall(Moment(3))), 4)
+check("a field both classes of a union have is of its type, the other class", hour_of(Zoned(Moment(7), "CET")), 8)
 check("a type's condition may keep a private cache, a global only its function reads and writes: char holds", char("a"), "a")
 check("a function type is a value too", text((n: int) -> text), "(n: int) -> text")
 # a list whose items differ holds their union (wiki/type.md "A list whose items differ")

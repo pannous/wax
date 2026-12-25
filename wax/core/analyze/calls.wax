@@ -557,8 +557,9 @@ part_typed(n: Node, typed: Node, key: Node, s: TypingState, f: TypeFrame, expect
 	kind = found_type(path_key(typed) ?? "", f.present)
 	read_as_any = (held == ANY_TERM or holds_map(held)) and (kind == ø or type_word(kind!) == MAP_TYPE) and not own_word(key, s, parameter => type_given(parameter) == ANY_TERM or kind != ø and takes_map(parameter))
 	record = record_named(s.records, held)
-	reader = if read_as_any or union_field(held, key, s) then field_dispatching(key, s) else ø
-	if reader != ø { return typed_form(named_call(reader.name, [reader], [typed], n, s), s, f, expected) }
+	in_parts = union_field_types(held, key, s)
+	reader = if read_as_any or in_parts.any(type => type != ø) then field_dispatching(key, s) else ø
+	if reader != ø { return converted(typed_form(named_call(reader.name, [reader], [typed], n, s), s, f, expected), if #in_parts == 1 then in_parts#1 ?? ANY_TERM else ANY_TERM, s, n, FIELD_HOLDS, f) }
 	/* a case's field read on its enum, `Shape.Circle(3).radius`, is the case's match, a value of another case raising;
 	   a function of that name taking the enum answers for every case */
 	case = if record == ø then ø else cases_of(record!).find(each => case_fields(each).any(field => same_name(field, key)))
@@ -591,8 +592,8 @@ part_typed(n: Node, typed: Node, key: Node, s: TypingState, f: TypeFrame, expect
 refused_for(n: Node, word: Node, why: text, s: TypingState) := { if s.kind_rules != ø { (s.kind_rules!).language.missed += [placed_like(symbol(text(word)), n)] }; refused(n, why) }
 holds_map(type: Term?) as bool := is_union(type) and union_parts(type!).any(part => key_type(part) != ø)
 text_keyed(record: Node?, s: TypingState) as bool := methods_named(PLACE_WORD, record, s).any(method => #method.parameters == 2 and method.parameters#2 == TEXT_TERM)
-# whether a union has a part whose record holds a field of that name, read as an any's is, the part met at run time
-union_field(type: Term?, key: Node, s: TypingState) as bool := is_union(type) and union_parts(type!).any(part => field_named(record_named(s.records, part) ?? return no, key) != ø)
+# the types a field of that name has in a union's parts, each once, ø for a part without it: read as an any's is, the part met at run time
+union_field_types(type: Term?, key: Node, s: TypingState) as list<Term?> := if is_union(type) then union_parts(type!).map(part => { record = record_named(s.records, part) ?? return ø; field_type_in(field_named(record, key) ?? return ø, part, record) ?? ANY_TERM }).unique else []
 # a value where the type it reads as is wanted, by that type's word: a range list(r), an atom Node('a')
 as_read(n: Node, wanted: Term, s: TypingState, f: TypeFrame?) as Node := {
 	given = value_type(n)
