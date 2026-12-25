@@ -623,16 +623,34 @@ block_typed(n: Node, written: list, s: TypingState, f: TypeFrame, expected: Term
 	   may come after a definition naming its type */
 	statements = written.map(statement => if statement is Define then define_of(held_function(statement, s), s) else statement)
 	# a statement wax refuses still lets the definitions beside it be typed, so their refusals are said with its own
-	typed = try scoped(f, () => (1 to #statements).map(at => known_after(f.gamma, statement_read(statements#at, s, f, if at == #statements then expected else EMPTY_TERM), f))) catch (e: text) {
+	typed: list<Node> = []
+	try scoped(f, () => for at in 1 to #statements { typed.add(known_after(f.gamma, statement_read(result_read(statements#at, typed, s, f), s, f, if at == #statements then expected else EMPTY_TERM), f)) }) catch (e: text) {
 		typed_alone(statements, s)
 		raise e.message
 	}
 	typed_alone(statements, s)
 	# one ending in an assert gives no value, except where its proof is wanted
-	if typed is not empty and in_prop(value_type(typed.last)) and not in_prop(expected) { typed = typed + [typed_form(Empty, s, f, ø)] }
+	if typed is not empty and in_prop(value_type(typed.last)) and not in_prop(expected) { typed.add(typed_form(Empty, s, f, ø)) }
 	block = refitted(Block(typed), n)
 	if typed is empty then block else typed_like(block, typed.last)
 }
+/* an `it` that no block or loop binds is the value of the nearest statement above that gives one (wiki/it.md), held
+   from there on by a name of its own */
+result_read(statement: Node, above: list<Node>, s: TypingState, f: TypeFrame) as Node := {
+	if statement is Define or f.typed_function != ø { return statement }
+	unbound = nodes_in(statement).find(reads_result) ?? return statement
+	at = (1 to #above).list().reverse.find(at => match above#at { Set(place, value) => IT_WORD == text(place); _ => valued(value_type(above#at)) and not in_prop(value_type(above#at)) }) ?? undefined_refused(unbound)
+	if not above#at is Set {
+		result = above#at
+		name = with_type_of(with_binding(name_once(IT_WORD, result, s), Global), value_type(result)!)
+		held = with_fact(name, DEFINED_AT, name)
+		remembered(held, value_type(result)!, s, f)
+		above#at = typed_like(refitted(Set(with_binder_made(held, result, s, f), result), result), result)
+	}
+	match above#at { Set(place, value) => result_named(statement, place); _ => statement }
+}
+reads_result(n: Node) as bool := is_bound(n, Global) and not has_fact(n, DEFINED_AT)
+result_named(n: Node, name: Node) as Node := if reads_result(n) then with_fact(n, DEFINED_AT, name) else rebuilt(n, part => result_named(part, name))
 /* a name given a value where Γ sees no binding of it, by a call that sets it or in a loop's round to come: Γ enters it
    again, so what the decisions before knew of the value it held is not known of the one it holds */
 given_anew(keys: list<text>, f: TypeFrame) := if f.gamma != ø { f.gamma = again(f.gamma!, keys) }
@@ -1131,7 +1149,7 @@ variable_type(name: Node, s: TypingState, f: TypeFrame) as Term? := settled_opti
 type_keyed(key: text, bindings: list<Binding>) as Term? := (bindings.find(each => each.key == key) ?? return ø).type
 # The type a surrounding condition finds for a variable, or ø if none finds it.
 found_type(key: text, present: list<Finding>) as Term? := (present.find(finding => finding.key == key) ?? return ø).type
-defined_at(name: Node) as Node := fact_of(name, DEFINED_AT) ?? rule_refused(name, UNKNOWN_NAME, "this name reached the typing stage unbound")
+defined_at(name: Node) as Node := fact_of(name, DEFINED_AT) ?? undefined_refused(name)
 # whether a name is the one that defines its variable, its first value rather than a change
 is_definer(name: Node) as bool := place_key(name) == place_key(defined_at(name))
 
