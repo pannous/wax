@@ -109,3 +109,9 @@ check("a map of a class is read as a map of the class it extends", called_at({ki
 herd = lions as list<Beast>
 herd.add(Beast("Gnu"))
 check("a copy takes any of the class it extends, the list stays as it was", [herd.map(beast => beast.called), lions.map(lion => lion.called)], [["Leo", "Gnu"], ["Leo"]])
+# a field both classes of a union have with one type is of that type
+class Moment { hour: int }
+class Local { wall: Moment }
+class Zoned { wall: Moment; zone: text }
+hour_shown(time: Local or Zoned): int := time.wall.hour
+check("a field both classes of a union have is read by its type", [hour_shown(Local(Moment(3))), hour_shown(Zoned(Moment(4), "UTC"))], [3, 4])

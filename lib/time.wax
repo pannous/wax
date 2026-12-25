@@ -107,11 +107,10 @@ Instant(t: text): Instant := if #t > 10 then parse(t, Pattern("yyyy-MM-dd'T'HH:m
 year(i: Instant): int := date_of(i).year
 hour(i: Instant): int := i.ms % DAY_MS ÷ HOUR_MS
 minute(i: Instant): int := i.ms % HOUR_MS ÷ MINUTE_MS
-wall_clock(t: DateTime | Zoned): Instant := t.wall
-year(t: DateTime | Zoned): int := wall_clock(t).year
-hour(t: DateTime | Zoned): int := wall_clock(t).hour
-minute(t: DateTime | Zoned): int := wall_clock(t).minute
-weekday(t: DateTime | Zoned): int := wall_clock(t).weekday
+year(t: DateTime | Zoned): int := t.wall.year
+hour(t: DateTime | Zoned): int := t.wall.hour
+minute(t: DateTime | Zoned): int := t.wall.minute
+weekday(t: DateTime | Zoned): int := t.wall.weekday
 # a date with a time as extensions/clock_times.wax writes it, and the instant it is in UTC, `date 2024-06-01T12:00Z`
 date_time(year: int, month: int, day: int, hour: int, minute: int): DateTime := DateTime(Instant("${padded(year, 4)}-${padded(month, 2)}-${padded(day, 2)}T${text(local_time(hour, minute))}:00Z"))
 Instant(t: DateTime): Instant := t.wall
