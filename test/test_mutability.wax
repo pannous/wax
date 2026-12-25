@@ -1,0 +1,17 @@
+# a method called with ! changes its value in place (wiki/mutability.md)
+use test.check
+use text
+
+numbers = [3, 1, 2]
+check("a ! whose result is of another type leaves the value alone", (numbers.first!, numbers), (3, [3, 1, 2]))
+numbers.sort!
+check("sort! sorts a list in place", numbers, [1, 2, 3])
+numbers.sort(by: v => -v)!
+check("a call with arguments changes its value in place", numbers, [3, 2, 1])
+letters = "a-b"
+letters.upper!
+check("upper! changes a text in place", letters, "A-B")
+class Shelf { items: list<int> }
+shelf = Shelf([9, 8])
+shelf.items.sort!
+check("a field's value is changed in place", shelf.items, [8, 9])

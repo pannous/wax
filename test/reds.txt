@@ -105,7 +105,6 @@ test_truthiness_wanted.wax: and gives its first operand when it is falsy
 test_universe_wanted.wax: the type of a proposition is Prop
 test_use_wanted.wax: a missing part of a version is 0
 test_use_wanted.wax: versions compare part by part
-test_variable_wanted.wax: a method's ! changes the receiver in place
 test_world_wanted.wax: an edit is a map with a title
 wax/test_check.wax: a failing decision as the last line is raised
 wax/test_cli_wanted.wax: an error in the debug build mode names its file and line
@@ -173,7 +172,6 @@ wax/test_universe_refusals_wanted.wax: levels do not include each other
 wax/test_words_wanted.wax: test_words_wanted.wax compiled and ran
 test_data_wanted.wax: a word in data is a symbol: data [red green blue]
 wax/test_proof_refusals_wanted.wax: wax verify: a law with its proof is Proved
-test_mutability_wanted.wax: a call ending in ! changes its value in place: x.upper! is x = x.upper()
 test_world.wax: test_world.wax compiled and ran
 wax/test_cli_wanted.wax: wax --sandbox refuses a process
 wax/test_guardrails.wax: copied-growth
