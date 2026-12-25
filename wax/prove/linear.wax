@@ -591,7 +591,7 @@ row_sum(p: Row, a: int, q: Row, b: int) as Row := {
    copies (`2 * k` is `k + k`), and a product of two unknowns is written in rank order, so linear arithmetic reads a
    product as the sum it is; ø where t holds no product */
 spread(s: Sums, t: Term) as Identity? := {
-	found = unfolded_until(s.c, t, part => is_sum_part(s, part) or calls(part, s.times)) ?? return ø
+	found = sum_unfolded(s, t, part => calls(part, s.times)) ?? return ø
 	if integer_value(s, found) is not ø { return ø }
 	negated = negated_of(s, found)
 	if negated is not ø { return minus_mapped(s, spread(s, negated!) ?? return ø) }
@@ -652,7 +652,16 @@ bound_spread(s: Sums, bound: Bound) as Bound := {
 	Bound(l.right, d.right, r.right, equated.proof, nonnegative.proof)
 }
 # t unfolded to a sum, a minus or a number where it is one, else as it is
-sum_headed(s: Sums, t: Term) as Term := unfolded_until(s.c, t, part => is_sum_part(s, part)) ?? t
+sum_headed(s: Sums, t: Term) as Term := sum_unfolded(s, t) ?? t
+/* t unfolded to a sum, a minus, a number or a term that also fits, the int of a count's successor read as the sum it
+   computes from, `n + 1` in the case above n of an induction; ø where it unfolds to none */
+sum_unfolded(s: Sums, t: Term, fits: (Term) -> bool = part => no) as Term? := {
+	found = unfolded_until(s.c, t, part => is_sum_part(s, part) or count_before(s, part) != ø or fits(part)) ?? return ø
+	before = count_before(s, found)
+	if before == ø or integer_value(s, found) != ø then found else added(s, apply(s.i.natural, before!), int_numeral(s.c.environment, 1))
+}
+# the count n of a natural int of n's successor, ø for another term
+count_before(s: Sums, t: Term) as Term? := if made_by(t, s.i.natural, 1) and made_by(arguments(t)#1, s.n.successor, 1) then arguments(arguments(t)#1)#1 else ø
 # an unknown's rank, read as its computed spine, so one unknown written two ways ranks once
 rank_of(s: Sums, t: Term) as int := hash_rank(unknown_of(s, t))
 multiplied_term(s: Sums, a: Term, b: Term) as Term := apply_all(s.times, [a, b])
@@ -671,7 +680,7 @@ same_sum(s: Sums, a: Term, b: Term) as Identity? := {
 # Read t as a sum and bring it to one order.
 normal(s: Sums, t: Term) as Normal := {
 	stepped(s.c)
-	found = unfolded_until(s.c, t, part => is_sum_part(s, part)) ?? return unknown_normal(s, t, unknown_of(s, t))
+	found = sum_unfolded(s, t) ?? return unknown_normal(s, t, unknown_of(s, t))
 	value = integer_value(s, found)
 	if value is not ø { return number_normal(s, t, value!) }
 	negated = negated_of(s, found)
@@ -681,7 +690,7 @@ normal(s: Sums, t: Term) as Normal := {
 }
 # t with each unknown in its sums replaced, the same sum by computing
 skeleton(s: Sums, t: Term, replaced: (Term) -> Term) as Term := {
-	found = unfolded_until(s.c, t, part => is_sum_part(s, part)) ?? return replaced(unknown_of(s, t))
+	found = sum_unfolded(s, t) ?? return replaced(unknown_of(s, t))
 	if integer_value(s, found) is not ø { return found }
 	apply_all(head(found), arguments(found).map(part => skeleton(s, part, replaced)))
 }
