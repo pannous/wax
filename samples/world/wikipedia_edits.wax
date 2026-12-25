@@ -4,11 +4,8 @@
 # output: live: the edits of this moment
 # host: native: the page reads no event stream yet (lib/feeds.warp reads it by curl)
 use wikipedia
-# the fields this sample reads of each change
-class Edit { type: text, title: text, user: text, bot: bool }
 
-for change in changes("enwiki").take(5) {
-	edit = change as Edit
-	who = if edit.bot then "🤖 " + edit.user else edit.user
-	print edit.type + ": " + edit.title + " (" + who + ")"
+for edit in changes("enwiki").take(5) {
+	who = if edit.bot then "🤖 ${edit.user}" else "${edit.user}"
+	print "${edit.type}: ${edit.title} (${who})"
 }

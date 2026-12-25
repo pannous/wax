@@ -4,13 +4,11 @@
 # output: live: the markets and their odds change by the minute
 use polymarket
 use units
-# the fields this sample reads of a market
-class Market { question: text, slug: text }
 
 for market in markets(5) {
-	print text(round(outcome_prices(market)#1 * 100)) + "%  " + (market as Market).question
+	print "${round(outcome_prices(market)#1 * 100)}%  ${market.question}"
 }
-busiest = markets(1)#1 as Market
-for price in prices(busiest.slug, every: 2s).take(1) {
-	print "watching " + busiest.slug + ": " + text(price)
+busiest = text(markets(1)#1.slug)
+for price in prices(busiest, every: 2s).take(1) {
+	print "watching ${busiest}: ${price}"
 }
