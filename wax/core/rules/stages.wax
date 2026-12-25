@@ -310,7 +310,7 @@ parts_applied(language: Language, rules: Rules, whole: Node, fired: list) as Nod
 			with_parts(grouped, applied)
 		}
 		List(items, bracket, Space) => {
-			phrase = phrase_placed(items, Bracket.None, whole)
+			phrase = positioned_like(phrase_placed(items, Bracket.None, whole), items#1)
 			leading = language.grammar.phrase_words.leading
 			square_phrase = bracket == Square and items#1 is symbol and leading.has(spelling_written(items#1))
 			if one_phrase(language, items, bracket) then noted(fired, group_kept(applied(phrase), bracket))!

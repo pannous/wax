@@ -29,3 +29,6 @@ check("a breakpoint at a wax line stops there", lines_with(debug_ran("summed", S
 SCALED = "scaled(a: int, b: int) as int := {\n\tc = a + b\n\tc * a\n}\nprint scaled(1, 2)"
 stopped_scaling = debug_ran("scaled", SCALED, DEBUGGER + ["-b", "-o", "b scaled.wax:3", "-o", "run", "-o", "frame variable", "-o", "kill", "--"])
 check("a breakpoint shows the parameters and variables with their values", [lines_with(stopped_scaling, ") a = 1"), lines_with(stopped_scaling, ") c = 3")], [1, 1])
+# a function of one statement is marked with that statement's line, not its header's
+debug_compiled("told", "told(t: int) := {\n\tprint t\n}\ntwice(t: int) as int := {\n\treturn t * 2\n}\ntold(twice(4))")
+check("a function of one statement has that statement's line", line_rows("told"), "2 5 7")
