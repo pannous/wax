@@ -30,3 +30,11 @@ priced := parse("{\"price\": 6, \"rows\": [[1, 2], [3]], \"more\": [{\"price\": 
 check("an optional number read from a whole one", priced.price, 6.0)
 check("lists of lists in a class", priced.rows, [[1, 2], [3]])
 check("a class that holds a list of itself", priced.more[1].more[0].price, 7.0)
+# a field of a subtype takes the values its condition holds for
+type positive = int where it > 0
+class Order { count: positive; packs: list<positive> = []; gifts: positive? }
+order_read(source: text) as text := try text(parse(source) as Order) catch (e: text) { e.message }
+order := parse("{\"count\": 3, \"packs\": [1, 2], \"gifts\": 4}") as Order
+check("a field of a subtype is read", [order.count, order.packs#2, order.gifts!], [3, 2, 4])
+check("a value its condition refuses is named", order_read("{\"count\": 0}"), "count must be positive, received number 0")
+check("an item its condition refuses is named by its place", order_read("{\"count\": 3, \"packs\": [1, 0]}"), "packs[1] must be positive, received number 0")
