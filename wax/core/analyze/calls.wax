@@ -925,18 +925,18 @@ written_types(definition: Signature) as list<text> := definition.parameters.map(
 replaced(definition: Signature, definitions: list<Signature>) as bool := has_fact(definition.definer, DERIVED) and definitions.any(own => own.name == definition.name and not has_fact(own.definer, DERIVED) and written_types(own) == written_types(definition))
 # a definition that one of an inner scope takes alike is hidden by it (wiki/use.md "which word a name means"): a
 # program's class fraction makes its own fractions, never the library's
-/* Of definitions taking the same written types, one giving the type expected hides the others (wiki/polymorphism.md),
-   else one of a nearer scope those farther out, unless only the nearer one is derived. Each
-   definition's depth, derivation and written types are found once. */
+/* Of definitions taking the same written types, one whose result converts to the type expected hides those whose does
+   not (wiki/polymorphism.md); else a nearer scope's hides those farther out, unless only the nearer one is derived; and
+   in one scope the one giving that very type hides the others */
 unhidden(definitions: list<Signature>, scopes: list, expected: Term?, s: TypingState) as list<Signature> := {
 	depths = definitions.map(definition => depth(definition, scopes))
 	outermost = depths.fold(0, (most, each) => max(most, each))
-	gives = definitions.map(definition => wants_value(expected) and definition.result == expected)
-	hiding = (1 to #definitions).filter(by => depths#by < outermost or gives#by)
+	fits = definitions.map(definition => wants_value(expected) and conversion(definition.result, expected, s) != ø)
+	hiding = (1 to #definitions).filter(by => depths#by < outermost or fits#by)
 	if hiding is empty { return definitions }
 	derivations = definitions.map(definition => derived(definition, s))
 	written = definitions.map(written_types)
-	(1 to #definitions).filter(at => not hiding.any(by => written#by == written#at and (if gives#by != gives#at then gives#by else depths#by < depths#at and derivations#by <= derivations#at))).map(at => definitions#at)
+	(1 to #definitions).filter(at => not hiding.any(by => written#by == written#at and (if fits#by != fits#at then fits#by else if depths#by == depths#at then (definitions#by).result == expected and (definitions#at).result != expected else depths#by < depths#at and derivations#by <= derivations#at))).map(at => definitions#at)
 }
 depth(definition: Signature, scopes: list) as int := (1 to #scopes).find(at => scopes#at.any(candidate => candidate.key == definition.key)) ?? #scopes + 1
 # of equally specific definitions, those of the innermost scope: a program's `===(a: T, b: T)` hides the library's
