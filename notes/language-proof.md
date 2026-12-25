@@ -11,11 +11,18 @@ logic, and a compiled program does what the program means. The state of each row
    from a set model in which every rule is true.  
 2. **Checker.** `∀ e t A, Runs type_of (e, t) (returns A) → Proves e t A`, and the same for `equal` and `declared`.  
    Only accepting runs count: a refusal, a budget used up or a trap says nothing.  
-3. **Compiler.** `∀ p w, Runs compile p (returns w) → ∀ b, WasmDoes w b → Means p b`.  
-   `b` is what a run shows: its value, its output, its raised error, or that it does not end.  
+3. **Compiler.** `Checks p w → ∀ b, WasmDoes w b → b = exhausted ∨ Means p b`.  
+   `p` is the program's forms as the emitter gets them, `w` the module's own bytes read by Lean, and `Checks` a  
+   validator written and proven in Lean. `b` is what a run shows: its value, its output, its raised error, that it does  
+   not end, or that wasm's stack or heap ran out.  
 
 Theorems 1 and 2 give: what `wax verify` calls Proved, resting on no axiom, is true. All three give: it is true of the  
-running program.  
+running program, and of the running `wax verify` once its own module passes `Checks`.  
+
+`Checks` takes a program and its module, not the emitter: it accepts any order of functions, any helper and any guard  
+left out that it can justify, and names the function it refuses. So the theorem speaks of the bytes that run, whatever  
+compiler wrote them, and holds for the modules checked. That the emitter's every module passes is a theorem of its  
+own, over the emitter's forms.  
 
 ## How a theorem is tied to the source  
 
@@ -24,7 +31,12 @@ running program.
   test (`test/wax/test_language_proof.sh`).  
 - **Functions with effects**: `type_of`, `equal` and the emitter keep caches, raise and loop, so the export holds  
   their names only. They need `Runs`, the meaning of the forms of wax/kernel/forms.wax as Lean data, and an export of  
-  a function's forms. That is the `Means` of theorem 3 too: one meaning serves both.  
+  a function's forms. That is the `Means` of theorem 3 too: one meaning serves both. It is an evaluator given a depth,  
+  whose outcome is a value, a raise, stuck or out of depth, over a state with a heap, so it is run against real runs.  
+- **Both ways at once**: a pure function has a Lean definition and forms. A bridge, `Runs f args v → v = f args`, joins  
+  them, so what is proven of the definition holds for the run; it is what `EndingRuns` of `levels.lean` assumes.  
+- An int is unbounded: a small one an i64, any other a big int through the library's words, whose contract is a named  
+  assumption until they are proven.  
 - Where only a Lean copy of an algorithm is proven, its name and its ledger row say **model**.  
 
 ## What is assumed  
@@ -61,12 +73,14 @@ lemma of its own on top of the reused rules.
 
 ## The order  
 
-1. Universe levels: value kept by simplification (exported); then `level_at_most` and `levels_equal`.  
-2. The smallest whole slice: numbers, `let`, `if` and calls of functions, through all three theorems down to wasm.  
-   It fixes the shape of `Runs`, the export of forms and the choice of the wasm semantics.  
+1. Universe levels: value kept by simplification, `level_at_most`, `levels_equal`.  
+2. The smallest whole slice: numbers, `let`, `if` and calls of functions, through all three theorems down to wasm, on  
+   one real recursive function: the wasm semantics chosen by reading its module, its forms exported and run, `Checks`  
+   and its proof, the bridge to its definition.  
 3. The kernel rule by rule: terms and substitution, `compute`, `equal`, `type_of`, declarations, inductives, quotients,  
    numbers. Beside it the differences from Lean's rules, for theorem 1.  
-4. The emitter form by form: records and lists, `match`, `try`, loops, function values, then tasks.  
+4. `Checks` form by form: records and lists, `match`, `try`, loops, function values, then tasks, until the module of  
+   `wax verify` passes. Whether Lean's kernel can evaluate it there is measured first; compiled evaluation is disclosed.  
 5. Lowering, the rewrite rules, typing and the reader, stage by stage.  
 
 ## What is hardest  

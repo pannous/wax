@@ -557,9 +557,9 @@ theorem atMostRun_sound (library : ListLibrary) (first : FirstItem) (depth : Nat
   | succ depth ih => exact atMostStep_sound library first _ ih
 
 /-- What a yes of the running function means: some depth of its own body gives it. -/
-def Runs : Prop := ∀ a b, levelAtMost a b = .«yes» → ∃ depth, atMostRun depth a b = .«yes»
+def EndingRuns : Prop := ∀ a b, levelAtMost a b = .«yes» → ∃ depth, atMostRun depth a b = .«yes»
 
-theorem levelAtMost_sound (library : ListLibrary) (first : FirstItem) (runs : Runs) : Sound levelAtMost := fun a b h =>
+theorem levelAtMost_sound (library : ListLibrary) (first : FirstItem) (runs : EndingRuns) : Sound levelAtMost := fun a b h =>
   have ⟨depth, yes⟩ := runs a b h
   atMostRun_sound library first depth a b yes
 
@@ -587,7 +587,7 @@ theorem levelSame_sound (a : Level) : ∀ b, levelSame a b = .«yes» → a = b 
   | «Parameter» name => intro b h; cases b <;> first | exact congrArg _ ((equalTexts _ _).mp h) | cases h
 
 /-- Two levels the kernel finds equal stand for the same number whatever numbers their parameters are given. -/
-theorem levelsEqual_sound (library : ListLibrary) (first : FirstItem) (runs : Runs) (a b : Level) (h : levelsEqual a b = .«yes»)
+theorem levelsEqual_sound (library : ListLibrary) (first : FirstItem) (runs : EndingRuns) (a b : Level) (h : levelsEqual a b = .«yes»)
     (given : Text → Nat) (unnamed : given "" = 0) : value given a = value given b := by
   change @«Wax».«bool».rec (fun _ => Answer) (@«Wax».«bool».rec (fun _ => Answer) .«no» (levelAtMost b a) (levelAtMost a b))
     (levelSame a b) (levelSame a b) = .«yes» at h
