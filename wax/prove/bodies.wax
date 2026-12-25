@@ -150,7 +150,7 @@ body_defined(typed: TypedFunction, body: Node, given: Term, wanted: Term, inside
 	plain = if calls_itself(typed) or names_constant(closed, instance_key(typed)) or meets is empty then ø else body_term(body, inside, wanted, meets)
 	value = lambdas(typed.locals, plain ?? fitted_into(found_within_budget(() => course_compiled(typed, inside)) ?? measured_compiled(typed, inside) ?? return ø, given, wanted, inside) ?? return ø)
 	# a value through a promise, the function's own or one its value is part of, would be a recursion that may not end
-	if value.holds_free or not callees_kept(value, inside) then ø else value
+	if value.holds_free or constants_in(value).map(constant_name).any(name => inside.s.entering.has(name) and promise_of(TYPES.environment, name) != ø) then ø else value
 }
 /* the term of a form only a body or a proof has (TermMaker forms): a function's whole body, a return in it giving
    the function's value (statements.wax body_term); a block, a match, a function value; of the calls a settled one,
