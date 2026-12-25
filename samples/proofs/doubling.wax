@@ -1,5 +1,5 @@
 # Two ways to double a number, counting up by twos and adding it to itself, agree for every number.
-double(n: nat): nat := match n { zero => 0; successor(k) => double(k) + 2 }
+double(n: nat): nat := if n == 0 then 0 else double(n - 1) + 2
 
 law double(n) == n + n
 
