@@ -507,6 +507,8 @@ enum Primitive {
 	SameObject = "same_object",
 	# a plain case's number among its enum's cases, from 0: its tag past its enum's first one (patterns.wax declared_tag)
 	CaseNumber = "case_number",
+	# the name of the function a function value of a signature is of, λ for one written without a name
+	FunctionName = "function_name",
 	ListCount = "list_count",
 	# whether an int runs as its own i64, not a big int's handle (types/big.wax small); always in a `wax fast` build
 	Small = "int.small",

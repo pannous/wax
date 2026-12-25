@@ -6,6 +6,8 @@ use types.host
 # the path that names standard input, as Unix tools take it; the bytes standard input is read by at once
 STANDARD_INPUT_PATH := "-"
 INPUT_CHUNK := 4096
+# what a function written without a name, `x => x + 1`, is called inside the compiler
+NAMELESS := "λ"
 # standard input once read whole, which a read of it gives again
 input_held: text? = ø
 /* a block's value, its heavy maps run on the processor, exact, or on the graphics card (wiki/graphics.md)
@@ -216,9 +218,12 @@ shown_answer(x: T) := show(x)
 shown_answer(x: T?) as text := show(x)
 shown_answer(xs: list<T>) as text := show(xs)
 shown_answer(f: (A) -> U) as text := if arguments() is empty then show(f) else show(f(input_rest().trim() as A))
-# a function is shown as its type, `(text) -> text`
-show(f: (A) -> U) as text := "(${A}) -> ${U}"
-show(f: () -> U) as text := "() -> ${U}"
+# a function is shown as its name, one written without a name as its type, `(text) -> text` (wiki/function.md)
+show(f: (A) -> U) as text := function_shown(prim function_name(f), "(${A}) -> ${U}")
+show(f: () -> U) as text := function_shown(prim function_name(f), "() -> ${U}")
+show(f: (A, B) -> U) as text := function_shown(prim function_name(f), "(${A}, ${B}) -> ${U}")
+show(f: (A, B, C) -> U) as text := function_shown(prim function_name(f), "(${A}, ${B}, ${C}) -> ${U}")
+function_shown(name: text, type: text) as text := if name.starts_with(NAMELESS) then type else name
 # the next line of standard input, without its line end: "" at the input's end
 read_line() as text := {
 	line = ""

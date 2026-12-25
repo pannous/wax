@@ -48,9 +48,10 @@ signature_value_code(form: Node, p: Emission, f: Frame) as Code := {
 	own = fact_type(own_fact) ?? refused(form, "this function value reached the emitter without the function it is")
 	captures = if form is Fn then captures_made(form, own, p, f) else if names_function(form) then (if p.m.memory != ø then i32_const(0) else null_of(ANY_HEAP)) else variable_code(form, p, f).instructions
 	adapter_key = "adapter ${adapted_key(form)} ${type_text(type_of(form), yes)}"
+	name = text_literal(text(declared_name(fact_of(form, ADAPTED)!)), p.m).instructions
 	adapter = helper(p, adapter_key, q => adapting_function(form, own, q))
 	made = struct_made(SIGNATURE_MEMORY, () => signature_struct(p.m), p)
-	Code(layout(form, p), function_reference(p.m, adapter) + captures + made)
+	Code(layout(form, p), function_reference(p.m, adapter) + captures + name + made)
 }
 # The adapter calls the function typed for the signature using this key.
 adapted_key(form: Node) as text := place_key(fact_of(form, ADAPTED) ?? refused(form, "this function value reached the emitter without the function it adapts"))
@@ -91,9 +92,9 @@ value_call_code(form: Node, called: Node, arguments: list<Node>, p: Emission, f:
 	value_kept = value.instructions + local_set(slot) + signature_part(held, SignaturePart.Captures, p) + given
 	finished(Code(result, value_kept + signature_part(held, SignaturePart.Function, p) + called_by))
 }
-# A value of a signature in memory holds its function's slot in the module's table, then the address of its captures.
-SIGNATURE_MEMORY := [I32, I32]
-# A part of a value of a signature: its function or its captures.
+# A value of a signature in memory holds its function's slot in the module's table, then the addresses of its captures and its name.
+SIGNATURE_MEMORY := [I32, I32, I32]
+# A part of a value of a signature: its function, its captures or its name.
 signature_part(value: list<int>, part: SignaturePart, p: Emission) as list<int> := {
 	if p.m.memory != ø then field_read(value, SIGNATURE_MEMORY, part as position)
 	else value + instruction(STRUCT_GET, [signature_struct(p.m), part as index])
