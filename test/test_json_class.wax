@@ -38,3 +38,11 @@ order := parse("{\"count\": 3, \"packs\": [1, 2], \"gifts\": 4}") as Order
 check("a field of a subtype is read", [order.count, order.packs#2, order.gifts!], [3, 2, 4])
 check("a value its condition refuses is named", order_read("{\"count\": 0}"), "count must be positive, received number 0")
 check("an item its condition refuses is named by its place", order_read("{\"count\": 3, \"packs\": [1, 0]}"), "packs[1] must be positive, received number 0")
+# `as!` drops the keys that are no field, in a class held by the class or by its list too (wiki/conversion.md)
+class Spot { city: text; zip: int? }
+class Quake { mag: float; spot: Spot; near: list<Spot> = []; depth: int = 7 }
+quake := parse("{\"mag\": 5, \"alert\": 1, \"spot\": {\"city\": \"Rome\", \"land\": \"IT\"}, \"near\": [{\"city\": \"Ostia\", \"zip\": \"12\", \"x\": null}]}") as! Quake
+check("as! drops the unknown fields of a class and of the classes in it", "${quake.mag} ${quake.spot.city} ${quake.near#1.city} ${quake.near#1.zip} ${quake.depth}", "5 Rome Ostia 12 7")
+quake_read(json: text) := try "${(parse(json) as! Quake).mag}" catch (e: text) { e.message }
+check("a field as! does not find is still required", quake_read("{\"other\": 1}"), "mag is required")
+check("a value of another type is named under as! too", quake_read("{\"mag\": \"x\"}"), "mag must be float, received text \"x\"")
