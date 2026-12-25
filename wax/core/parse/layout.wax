@@ -180,20 +180,18 @@ indentation(r: Reader) := {
 	separated_line(r)
 }
 
-# The last token is an operator glyph, `+` or `->`, unless it is glued after its operand, `x!`, or an infix word.
+/* The last token is an operator glyph, `+` or `->`, unless it is glued after its operand, `x!`; or an infix word after an
+   operand, `ready and`, where the line below is indented deeper than the one the statement starts on. */
 ends_in_operator(r: Reader) as bool := {
 	last = last_token(r) ?? return no
-	if operator_token(last) then not (last.glued and not operator_token(r.tokens[r.tokens.length - 2])) else continues_after_word(r, last)
-}
-/* An infix word ending its line, `ready and`, continues onto a line indented deeper than the one its statement starts
-   on; before any other line it is a name, `else to`. */
-continues_after_word(r: Reader, last: Lexeme) as bool := {
-	before = (1 to #r.tokens - 1).reverse.find(i => r.tokens#i.kind == LexemeKind.Open or r.tokens#i.separator == Newline) ?? 0
-	start = r.tokens#(before + 1)
-	last.kind == LexemeKind.Atom and not last.glued and not same_object(start, last) and indent_of(r, r.line) > indent_of(r, start.line) and infix_word(last.node)
+	before = r.tokens#(max(#r.tokens - 1, 1))
+	if last.glued or operator_token(last) { return operator_token(last) and (not last.glued or operator_token(before)) }
+	if not infix_word(last) or operator_token(before) or infix_word(before) or not [LexemeKind.Atom, Close].contains(before.kind) { return no }
+	opening = (1 to #r.tokens).reverse.find(i => r.tokens#i.kind == LexemeKind.Open or r.tokens#i.separator == Newline) ?? 0
+	indent_of(r, r.line) > indent_of(r, r.tokens#(opening + 1).line)
 }
 indent_of(r: Reader, line: int) as int := chars(r.lines#line).index_where(c => not BLANKS.contains(c))
-infix_word(n: Node) as bool := n is symbol and operators.any(operator => operator.infix != "" and operator.spelling == aliased(text(n), Infix))
+infix_word(t: Lexeme) as bool := t.node is symbol and operators.any(operator => operator.infix != "" and operator.spelling == aliased(text(t.node), Infix))
 operator_token(t: Lexeme) as bool := t.kind == LexemeKind.Atom and is_operator(t.node)
 
 # The innermost indented block has this depth; outside all blocks, the depth is 0.
