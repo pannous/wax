@@ -126,7 +126,7 @@ use kernel.units"
 mkdir -p "$project/mixed"
 printf 'use "gone.wax"\n' >"$project/mixed/a_refused.wax"
 printf 'use "../shapes/round/circle.wax"\nprint(area(1))\n' >"$project/mixed/b_kept.wax"
-check "apply says why the compiler refuses a file, still fixes the others and fails" "$(run_in_project apply uses.wax mixed | grep -c -e '^cannot read mixed/gone.wax$' -e '^exit 1$'; head -1 "$project/mixed/b_kept.wax")" "2
+check "apply says why the compiler refuses a file, still fixes the others and fails" "$(run_in_project apply uses.wax mixed | grep -c -e '^mixed/a_refused.wax line 1:1: cannot read mixed/gone.wax: use "gone.wax"$' -e '^exit 1$'; head -1 "$project/mixed/b_kept.wax")" "2
 use shapes.round.circle"
 # a rule asking a type fires where the file is typed: the int's site changes, the float's stays
 printf 'rule $x: int * 2 => $x + $x\n' >"$project/typed.wax"

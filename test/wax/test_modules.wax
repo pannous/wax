@@ -16,6 +16,9 @@ check("a module used twice runs once", ran("use_twice", "use \"greet.wax\"\nuse 
 write(staged("ping.wax"), "use \"pong.wax\"\nping() := print(\"ping\")\nserve() := rally()\n")
 write(staged("pong.wax"), "use \"ping.wax\"\npong() := print(\"pong\")\nrally() := {\n	ping()\n	pong()\n}\n")
 check("modules may use each other", ran("use_each_other", "use \"ping.wax\"\nserve()"), "ping\npong")
+# a missing file is refused at the statement that names it
+check("a missing file is refused at its include", ran("include_gone", "x = 1\ninclude \"gone.wax\"").contains("include_gone.wax line 2:1: cannot read "), yes)
+check("a missing file is refused at its embedded", ran("embedded_gone", "x = 1\ny = embedded(\"gone.txt\")").contains("embedded_gone.wax line 2:5: cannot read "), yes)
 # a module may hold only rules
 write(staged("doubling.wax"), "rule twice $x => $x + $x\n")
 check("a module of rules only", ran("use_rules", "use \"doubling.wax\"\nprint \"used\""), "used")
