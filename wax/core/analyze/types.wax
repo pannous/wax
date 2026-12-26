@@ -235,6 +235,8 @@ class TypedFunction {
 	/* whether its body calls it before its result is known: such a call gives no value, so the body is typed again with
 	   the result its other arms give (calls.wax shaped_typed); and what to write where a value is wanted of such a call */
 	called_unknown: bool = no
+	# whether its body, typed before, was found to give nothing
+	gives_nothing: bool = no
 	unknown_result: text = ""
 	# the refusal of a value wanted of such a call, said where nothing settles the result
 	stopped: text? = ø

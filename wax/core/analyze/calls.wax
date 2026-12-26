@@ -1269,7 +1269,7 @@ shaped_typed(definition: Signature, argument_types: list, s: TypingState, at: No
 			if same_instance(typed, key, types, s) and typed.denoted == named and (settled is empty and result == ø or written in [typed.result, result_given(typed)]) {
 				/* a call of itself before its result is known gives no value; a function giving one, or never returning, is typed
 				   again below */
-				typed.called_unknown = typed.called_unknown or not typed.done and typed.result == ø and not typed.jumps
+				typed.called_unknown = typed.called_unknown or not typed.done and typed.result == ø and not typed.jumps and not typed.gives_nothing
 				return typed
 			}
 		}
@@ -1289,7 +1289,8 @@ shaped_typed(definition: Signature, argument_types: list, s: TypingState, at: No
 			typed.called_unknown = no
 			typed.stopped = ø
 			body_typed(typed, definition, name, parameters, body, letters, written, s)
-			retyping = typed.called_unknown and (valued(typed.result) or typed.jumps)
+			retyping = typed.called_unknown and (valued(typed.result) or typed.jumps or typed.stopped == ø)
+			typed.gives_nothing = retyping and not (valued(typed.result) or typed.jumps)
 			if retyping { trial_undone(trial, s) }
 		}
 		if typed.stopped != ø { raise(typed.stopped!) }
@@ -1360,7 +1361,7 @@ body_typed(typed: TypedFunction, definition: Signature, name: Node, parameters: 
 	reads_entered(reading, s)
 }
 # a call typed by the function it calls: of its result, or jumping when that never returns
-result_of(n: Node, chosen: TypedFunction) as Node := if chosen.jumps then jumping(n) else if chosen.result == ø and not chosen.done then with_fact(n, RESULT_UNKNOWN, Text(chosen.unknown_result)) else with_type_of(n, value_bearing(chosen.result))
+result_of(n: Node, chosen: TypedFunction) as Node := if chosen.jumps then jumping(n) else if chosen.result == ø and not chosen.done and not chosen.gives_nothing then with_fact(n, RESULT_UNKNOWN, Text(chosen.unknown_result)) else with_type_of(n, value_bearing(chosen.result))
 /* the values a body returns as the result its function was found to give, once the body is typed without a written one;
    a function inside it returns its own */
 returns_converted(n: Node, result: Term, s: TypingState, f: TypeFrame) as Node := match n {
