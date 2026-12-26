@@ -490,17 +490,19 @@ subset_condition(type: Term?) as Node? := (subtype_of(type) ?? return ø).condit
    an optional of that subset; one whose condition reads other values its parent, as only its binder names them
    (analyze/terms.wax value_headed); a value in it, `f(n)` of `Equal(int, f(n), 3)`, is as it was made.
    Outside its binder's scope the kernel has no variable to state such a condition with, so the parent is the sound reading: it only weakens */
-kernel_type(type: Term?) as Term? := parents_in(type, condition => condition_reads(condition) is not empty)
+kernel_type(type: Term?) as Term? := parents_in(type, reads_others)
 /* a subtype without the values its condition reads, which are passed beside it: `int where it < n` of the one at k,
    k passed; `vector(int, #a + #b)` keeps its items' type */
 reads_left_out(type: Term, reads: list) as Term := apply_all(head(type), arguments(type).filter(each => not reads.any(read => read === each)))
 # whether a type is a subtype whose condition reads other values, `int where it < n`
 reads_others(type: Term?) as bool := condition_reads(subset_condition(type) ?? return no) is not empty
+# and is not given them, as `below(n)` is: no value is of it as it stands, so the kernel reads its parent
+lacks_values(type: Term?) as bool := reads_others(type) and #(arguments(type!)) == #((subtype_of(type)!).letters)
 # the type a value is laid out as when the program runs: each subtype in it its parent, `int?` of a `nat?` (wiki/subtype.md)
-erased(type: Term?) as Term? := parents_in(type, condition => yes)
-# a type with each subtype in it whose condition `dropped` holds of its parent
-parents_in(type: Term?, dropped: (Node) -> bool) as Term? := if type == ø then ø else if subset_condition(type) != ø and dropped(subset_condition(type)!) then parents_in(narrowed_type(type), dropped) else match (type!).shape {
-	Apply(function, argument) => if not builds_type(head(type!)) then type else if takes_own_values(head(type!)) then as_made(type!, dropped) else apply(parents_in(function, dropped)!, parents_in(argument, dropped)!)
+erased(type: Term?) as Term? := parents_in(type, part => yes)
+# a type with each subtype in it `dropped` holds of its parent
+parents_in(type: Term?, dropped: (Term) -> bool) as Term? := if type == ø then ø else if subset_condition(type) != ø and dropped(type!) then parents_in(narrowed_type(type), dropped) else match (type!).shape {
+	Apply(function, argument) => if not builds_type(head(type!)) then type else if takes_own_values(head(type!)) then as_made(type!, dropped) else apply_all(head(type!), arguments(type!).map(part => parents_in(part, dropped)!))
 	Pi(binder, domain, body) => pi(binder, parents_in(domain, dropped)!, parents_in(body, dropped)!)
 	_ => type
 }
@@ -508,7 +510,7 @@ parents_in(type: Term?, dropped: (Node) -> bool) as Term? := if type == ø then 
    are made and read out of the subtype they are of (analyze/terms.wax parent_value), `Equal(int, 2 + 2, 4)` of
    `Equal(nat, 2 + 2, 4)`; the types inside it as the rest of the type, `Equal(list<nat>, …)` in the kernel; any other
    type as it is */
-as_made(type: Term, dropped: (Node) -> bool = condition => yes) as Term := if takes_own_values(head(type)) then apply_all(head(type), arguments(type).map(part => parents_in(parent_type(part), dropped) ?? part)) else type
+as_made(type: Term, dropped: (Term) -> bool = part => yes) as Term := if takes_own_values(head(type)) then apply_all(head(type), arguments(type).map(part => parents_in(parent_type(part), dropped) ?? part)) else type
 # a value of a type read out of every subtype it is, the int of a nat
 parent_read(value: Term, type: Term) as Term := if subset_condition(type) == ø then value else parent_read(projection(subset_structure(), 1, value), narrowed_type(type)!)
 # a type out of every subtype it is, `int` of a nat
@@ -887,8 +889,7 @@ is_type_former(type: Term?) as bool := match (type ?? return no).shape {
    places: a family alone is no type. Typing keeps it bare (analyze/letters.wax takes_any_item: such a parameter forces no instance of its
    own), so only the kernel's readings fill it */
 any_items(type: Term) as Term := {
-	# a condition on other values, none given here, is its parent (kernel_type); given them, `below(n)`, it stays
-	if is_word(type) and reads_others(type) { return any_items(narrowed_type(type)!) }
+	if lacks_values(type) { return any_items(narrowed_type(type)!) }
 	family = if is_word(type) then declared_at(TYPES.environment, constant_id(type)) else ø
 	if family != ø and is_type_former((family!).type) {
 		places = arrow_parts((family!).type)
