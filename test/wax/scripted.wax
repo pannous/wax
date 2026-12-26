@@ -35,9 +35,9 @@ kept_lines(said: text, keep: (text) -> bool): text := said.split("\n").filter(ke
 # what `wax verify` lists of a program's conditions: those left to the run
 LEFT_TO_RUN = "is checked when the program runs"
 checked(name: text, program: text): text := kept_lines(said([script.wax, "verify", written(name, program)]), line => line.contains(LEFT_TO_RUN))
-# what `wax verify` says of laws, without its line of what they rest on
-RESTS_ON = "rests on: "
-verdicts_said(said: text): text := kept_lines(said, line => not line.starts_with(RESTS_ON))
+# what `wax verify` says of laws, without its lines of what they rest on and the equalities that fitted their proofs
+REASONS = ["rests on: ", "uses: "]
+verdicts_said(said: text): text := kept_lines(said, line => not REASONS.any(reason => line.starts_with(reason)))
 # a program compiled and one of its exports called by wasmtime, the host outside wax, given these words
 called_export(name: text, program: text, export: text, words: list<text>): text := then_ran(compiled(name, program), () => try { run(["wasmtime", "run", "-W", "gc=y,function-references=y,exceptions=y", "--preload", preloaded(types_module()), "--invoke", export, module_of(name)] + words).out } catch e { "no wasmtime on PATH, the host these lines call exports with" })
 # the types module beside the compiler under test: the programs it compiles import it by its file name

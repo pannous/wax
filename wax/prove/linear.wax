@@ -621,7 +621,7 @@ row_sum(p: Row, a: int, q: Row, b: int) as Row := {
    copies (`2 * k` is `k + k`), and a product of two unknowns is written in rank order, so linear arithmetic reads a
    product as the sum it is; ø where t holds no product */
 spread(s: Sums, t: Term) as Identity? := {
-	found = sum_unfolded(s, t, part => calls(part, s.times)) ?? return ø
+	found = sum_unfolded(s, t, part => calls(part, s.times)) ?? return given_ordered(s, t)
 	if integer_value(s, found) is not ø { return ø }
 	negated = negated_of(s, found)
 	if negated is not ø { return minus_mapped(s, spread(s, negated!) ?? return ø) }
@@ -634,6 +634,43 @@ spread(s: Sums, t: Term) as Identity? := {
 	if summands(s, left.right) * summands(s, right.right) > COPIES_LIMIT { return ø }
 	both = mapped_both(s.c, s.i.type, (l, r) => multiplied_term(s, l, r), left, right)
 	followed(s.c, [both, multiplied(s, both.right)])
+}
+/* an unknown a subset's int is given to, `double(n + 1 - 1)`, at that int in one order, `double(n)`, and read on from
+   there; ø where each is in order. The int's proof is stated at every int it may equal, as its type reads the int */
+given_ordered(s: Sums, t: Term) as Identity? := {
+	# the call as written: its argument computed is a count's own subtraction, no sum
+	whole = named_computed(s.c, t)
+	given = arguments(call_in(whole))
+	for at in 1 to #given {
+		made = computed(s.c, given#at)
+		held = arguments(made)
+		if constant_name(head(made)) == case_constructed(SUBSET_WORD, SUBSET_CASE) and #held == 4 and same(held#1, s.i.type) {
+			ordered = in_order(s, held#3)
+			if ordered != ø {
+				met = (value: Term) => truth_stated(s.c.environment, apply(held#2, value))
+				kept = (value: Term) => {
+					proof = hypothesis(s.c, FACT, met(value))
+					put = with_call(whole, apply_all(head(call_in(whole)), given.take(at - 1) + [apply_all(head(made), held.take(2) + [value, proof])] + given.drop(at)))
+					closed_over(s.c, int_stated(s, whole, put), [proof], no)
+				}
+				start = hypothesis(s.c, FACT, met(held#3))
+				moved = apply(rewritten(s.c, ordered!, closed_over(s.c, same_int(s, whole).proof, [start], yes), kept), rewritten(s.c, ordered!, held#4, met))
+				reached = arguments(type_of(s.c, moved)).last
+				return followed(s.c, [Identity(s.i.type, t, reached, moved), spread_or_same(s, reached)])
+			}
+		}
+	}
+	ø
+}
+# the call whose value an unknown is, `f(x)` of a subset's value `projection(f(x))`
+call_in(t: Term) as Term := match t.shape { Projection(structure, field, of) => call_in(of); _ => t }
+with_call(t: Term, call: Term) as Term := match t.shape { Projection(structure, field, of) => projection(structure, field, with_call(of, call)); _ => call }
+# a sum with its unknowns in one order and its number last, no 0 among them; ø where it computes to that as it stands
+in_order(s: Sums, t: Term) as Identity? := {
+	found = normal(s, t)
+	parts = found.unknowns + (if found.number == 0 and found.unknowns is not empty then [] else [int_numeral(s.c.environment, found.number)])
+	ordered = parts.drop(1).fold(parts#1, (sum, part) => added(s, sum, part))
+	if equal(s.c, t, ordered) then ø else same_sum(s, t, ordered)
 }
 # how many terms a sum adds up, 3 of `a + b - 1`, 1 of a term that is no sum
 summands(s: Sums, t: Term) as int := {

@@ -269,6 +269,7 @@ class TermMaker {
 	closes: ((TypedFunction, TypingState) -> Node)? = ø
 	judges: ((list<Condition>, list<TypedFunction>, TypingState) -> ø)? = ø
 	proves: ((Term, Entering) -> Term?)? = ø
+	carries: ((Term, Term, Term, Entering) -> Term?)? = ø
 	meets: ((Obligation, Term, Entering) -> bool)? = ø
 	renews: ((Entering) -> Entering?)? = ø
 	ends: ((Node, Joining, text) -> bool)? = ø
