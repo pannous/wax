@@ -70,3 +70,4 @@ either: list<any> = [incremented, signed]
 as_words(x: any) as text := try { f: (text) -> text = x; f("a") } catch e { "another type" }
 as_numbers(x: any) as text := try { f: (int) -> int = x; "${f(1)}" } catch e { "another type" }
 check("a function an any holds is cast to its own signature, any other cast says so", either.map(as_words) + [as_numbers(either#2)], ["another type", "another type", "2"])
+check("dir of a map lists its keys", dir({name: "Joe", age: 7}), ["name", "age"])

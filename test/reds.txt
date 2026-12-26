@@ -325,5 +325,4 @@ test_operator_wanted.wax: names of people2
 test_operator_wanted.wax: people.names
 test_pattern_matching_wanted.wax: [[1, 2], [3, [1, 5]]] find [1, x]
 test_pattern_matching_wanted.wax: match [4, 5, 6] { [a, ...rest] => value.length }
-test_reflection_wanted.wax: dir({a: 1, b: 2})
 test_reflection_wanted.wax: f.name
