@@ -42,7 +42,6 @@ test_it_wanted.wax: it is the last result at the top level
 test_it_wanted.wax: it is the last statement's value
 test_it_wanted.wax: last_doubled = it * 2
 test_julia_wanted.wax: each applies a function to every item
-test_kotlin_wanted.wax: ⋁ and ∧ are or and and, ∧ binding tighter
 test_maps_wanted.wax: set "a" of: held to: 1
 test_maps_wanted.wax: set … of: … to: writes an entry
 test_markup_wanted.wax: a handler writes a signal and the page shows it
