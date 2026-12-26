@@ -154,7 +154,7 @@ enum Side { Left, Right }
 /* an operand of an operator, in brackets only when it would not be applied first without them: `1 + (2 * 3)` prints
    as `1 + 2 * 3`, `(1 + 2) * 3` keeps its brackets; a parameter list keeps its own, `(int) -> int`, a text with holes its quotes */
 operand_text(language: Language, operand: Node, call: Node, side: Side) as text := {
-	inner = if side == Side.Left and group_written(language, call) == parameters_group or text_written(operand) != ø then operand else ungrouped(operand)
+	inner = if side == Side.Left and group_written(language, call) == parameters_group or text_written(operand) != ø then operand else both_written(ungrouped(operand))
 	if needs_brackets(language, inner, call, side) then "(" + formatted(language, inner) + ")" else formatted(language, inner)
 }
 
