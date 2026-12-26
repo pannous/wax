@@ -72,6 +72,9 @@ that only call or try it, up to the module's `main`.
   `leveled.lean` and `opened.lean` what the functions on terms make of it.  
 - **Both ways at once**: a pure function has a Lean definition and forms. A bridge, `Runs f args v → v = f args`, joins  
   them, so what is proven of the definition holds for the run; it is what `EndingRuns` of `levels.lean` assumes.  
+- The theorems about emitted wasm are about the module with its library inside (`wax build --wasm --whole-library`),  
+  made by the same compiler from the same source as types.wasm. What a program's module and types.wasm do together is  
+  not yet proven.  
 - An int is unbounded: a small one an i64, any other a big int through the library's words, which are wax of the same  
   module and proven to keep their contract (`runtime.lean`). The contract covers results a word has and a finite list of larger ints that the  
   machine is said to keep, each of less than 2^30 bits, for no memory holds every int:  

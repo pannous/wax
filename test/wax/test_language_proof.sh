@@ -43,7 +43,7 @@ module_read() {
 	{ printf 'import %s\n' decoded "${name}_forms"; [ $# = 0 ] || cat "$@"; cat "$language/wasm/$name.lean"; } >"$modules/$name.lean"
 	# the kernel files it uses are the ones beside the compiler, so the types module and the program share one copy of them, as in the export
 	sed "s|\"\.\./\.\./|\"$(dirname "$wax")/wax-seed/|" "$language/$name.wax" >"$modules/$name.wax"
-	(cd "$modules" && "$wax" build --wasm "$name.wax") >"$modules/$name.said" 2>&1 || { rm "$modules/$name.lean"; return; }
+	(cd "$modules" && "$wax" build --wasm --whole-library "$name.wax") >"$modules/$name.said" 2>&1 || { rm "$modules/$name.lean"; return; }
 	large=("$name" "${large[@]}")
 }
 # every module of the folder built after those it imports; what Lean says of one is in <module>.said
