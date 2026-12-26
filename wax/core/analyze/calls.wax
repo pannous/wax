@@ -360,6 +360,7 @@ call_typed_of(meant: Signature, called: Node, taken: list, n: Node, s: TypingSta
 	chosen = function_typed(meant, taken.map(value_type), s, n, denoted: denoted_types(taken))
 	if f != ø { called_reads(chosen, n, s, f!) }
 	call = result_of(refitted(Call(calling(called, chosen, s), taken), n), chosen)
+	if has_fact(body_of(chosen), DENOTES) { call = with_fact(call, DENOTES, fact_of(body_of(chosen), DENOTES)!) }
 	# a function a rule reads as a test, `n is even`, gives yes or no
 	if text(hole_type(called)) == PREDICATE_HOLE and not typed_bool(call) { refused(n, "${called} is no test: it gives ${type_text(value_type(call))}, not bool") }
 	# a call of a law is a proof of its statement at the arguments, `easy(n)` of `n * n >= 0`
