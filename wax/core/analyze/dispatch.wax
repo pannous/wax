@@ -118,7 +118,7 @@ untaken_part(called: Node, counted: list<Signature>, type: Term, at: int, s: Typ
 	}
 }
 dispatcher_name(called: Node, counted: list<Signature>, types: list, s: TypingState) as Node := name_for("${called}(${types_text(types, yes)})", defined_name(define_of(counted#1, s)), called)
-# The dispatching function of that name covers the definitions that take the number of arguments given.
+# The dispatching function of that name covers the definitions that take the number of arguments given; a body typed for its result that calls the word on such values makes it first.
 dispatching_named(name: Node, called: Node, counted: list<Signature>, types: list, s: TypingState) as Signature := {
 	known = definition_keyed(place_key(name), s)
 	if known != ø { return known }
@@ -126,7 +126,9 @@ dispatching_named(name: Node, called: Node, counted: list<Signature>, types: lis
 	order = ranked(counted, types, s)
 	dispatch = Dispatch(called, name, order, types, reads)
 	generic = order.filter(definition => generic_place(definition, types, s) != ø)
-	made = dispatcher_made(name, reads, dispatch_body(dispatch, s), dispatch_results(dispatch, s), s)
+	results = dispatch_results(dispatch, s)
+	if definition_keyed(place_key(name), s) != ø { return dispatching_named(name, called, counted, types, s) }
+	made = dispatcher_made(name, reads, dispatch_body(dispatch, s), results, s)
 	if generic is not empty { s.dispatches.add(dispatch) }
 	made
 }
@@ -222,14 +224,15 @@ types_tested(definition: Signature, at: int, type: Term, dispatch: Dispatch, s: 
 	(1 to #dispatch.reads).map(place => if place == at then type else if held_boxed(dispatch.types#place) and not has_unknowns(filled(s.el, holed#place), s.el) then filled(s.el, holed#place) else ANY_TERM)
 })
 /* what each choice gives: a definition's written result, ø where its letters are open. Where the dispatch has a generic
-   choice, every result is written with its letters as any, `list<any>` of keys(m: map<K, V>): it never changes with the
-   types boxed later, so no caller is typed again for a round (`keys(any_map)` is a list<any>); a choice
-   that gives nothing gives ø. A result reading a parameter, `n * int`, is its parent: the parameter is the choice's own */
+   choice, every result is written, one its definition leaves out read from its body, with its letters as any,
+   `list<any>` of keys(m: map<K, V>): it never changes with the types boxed later, so no caller is typed again for a
+   round (`keys(any_map)` is a list<any>); a choice that gives nothing gives ø. A result reading a parameter, `n * int`, is its parent: the parameter is the choice's own */
 dispatch_results(dispatch: Dispatch, s: TypingState) as list<Term?> := {
 	generic = dispatch.order.filter(definition => generic_place(definition, dispatch.types, s) != ø)
 	plain = taking_of(dispatch, s).filter(definition => generic_place(definition, dispatch.types, s) == ø)
 	if generic is empty { return plain.map(definition => if has_letters(definition.result) then ø else kernel_type(definition.result)) }
-	(plain + generic).map(definition => opened_result(definition, lettered(definition, s).names.map(letter => Binding(letter, ANY_TERM)), s) ?? ANY_TERM).map(kernel_type)
+	written = definition => opened_result(definition, lettered(definition, s).names.map(letter => Binding(letter, ANY_TERM)), s)
+	(plain.map(definition => written(definition) ?? function_typed(definition, tested_reads(definition, dispatch.reads, dispatch.types, s).map(value_type) + definition.parameters.drop(#dispatch.reads), s, dispatch.name).result) + generic.map(written)).map(type => kernel_type(type ?? ANY_TERM))
 }
 # A definition's generic parameter takes these boxed types.
 taken(definition: Signature, at: int, boxed: list<Term>, s: TypingState) as list<Term> := {

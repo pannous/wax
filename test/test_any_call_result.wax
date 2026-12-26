@@ -1,0 +1,11 @@
+# the result of a call on an any is what its candidates give, each one's read from its body where it is not written
+# (wiki/type-inference.md)
+use test.check
+
+class Badge { owner: text; text() := "badge of " + owner }
+kind(xs: list<text>) := "texts"
+kind(xs: list<any>) := "anys"
+things: list<any> = [1, "x", Badge("Ann")]
+shown = things.map(x => text(x))
+check("the texts of any values are texts where a class gives its own without a result type", kind(shown), "texts")
+check("each any value is shown by its own text", shown.join("-"), "1-x-badge of Ann")
