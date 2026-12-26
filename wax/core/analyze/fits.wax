@@ -469,8 +469,8 @@ repacked(n: Node, way: Conversion, wanted: Term, s: TypingState, f: TypeFrame?) 
 	Conversion.Read => as_read(n, base_of(wanted), s, f)
 	# a bare `list` settled by a range's read, `(1 to 3) as list`, is the list read from it
 	Settled => if reads_as(filled(s.el, wanted), value_type(n)!, s) then as_read(n, filled(s.el, wanted), s, f) else n
-	Boxed => boxed(boxing_noted(n, wanted, s), wanted)
-	Wrapped => if value_type(n) == EMPTY_TERM then empty_as(n, wanted) else boxed(repacked(n, conversion(value_type(n), base_of_optional(wanted), s)!, base_of_optional(wanted)!, s, f), wanted)
+	Boxed => boxed(boxing_noted(n, wanted, s), wanted, s)
+	Wrapped => if value_type(n) == EMPTY_TERM then empty_as(n, wanted) else boxed(repacked(n, conversion(value_type(n), base_of_optional(wanted), s)!, base_of_optional(wanted)!, s, f), wanted, s)
 	Adapted => function_converted(n, wanted, s, f)
 	Conversion.Held => copy_shared(settled_for(word_called(n, type_word(wanted), if type_word(wanted) == LIST_TYPE then [n, with_type_of(placed_like(True, n), BOOL_TERM)] else [n], wanted, s, f), wanted, s), n, wanted)
 	# its term kept by the conversion rule (terms.wax term_converted), its type the kernel's equal
@@ -531,7 +531,7 @@ boxing_noted(n: Node, wanted: Term, s: TypingState) as Node := {
 /* a plain value put where a reference is wanted, an any, a number or an optional, in its box: `prim box(3)`, as a
    function of its own type is in an any; any
    other value as it is, a reference already; a value of a type not known yet is one or the other once its type is */
-boxed(n: Node, wanted: Term) as Node := if is_plain(value_type(n)) or is_unknown(value_type(n)) or held_boxed(wanted) and function_value_key(value_type(n)) != ø then with_type_of(placed_like(Prim(symbol(text(Primitive.Box)), [n]), n), wanted) else n
+boxed(n: Node, wanted: Term, s: TypingState) as Node := if is_plain(value_type(n)) or is_unknown(value_type(n)) or held_boxed(wanted) and function_value_key(value_type(n)) != ø or is_plain(subtype_base(value_type(n) ?? return n, s.records)) then with_type_of(placed_like(Prim(symbol(text(Primitive.Box)), [n]), n), wanted) else n
 # A box gives the value it holds; any other value remains as it is.
 unboxed(n: Node) as Node := match n {
 	Prim(name, arguments) => if name == symbol(text(Primitive.Box)) then arguments#1 else n

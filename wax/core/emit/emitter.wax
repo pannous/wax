@@ -363,7 +363,7 @@ checked_cast(p: Emission, wanted: list<int>, name: text, form: Node) as int := {
    taking ø too; `form` is code whose type names a plain value's box */
 any_held(wanted: list<int>, form: Node, p: Emission) as Held := {
 	type = valued_type(form)
-	if boxed_word(type) != ø or function_value_key(type) != ø { return held_in_any(type!, form, p) }
+	if boxed_word(type, p.records) != ø or function_value_key(type) != ø { return held_in_any(type!, form, p) }
 	missing_or_of = q => added_function(q.m, [ANYREF], [I32], [], local_get(0) + REF_IS_NULL + local_get(0) + held_in_any(type!, form, q).test + I32_OR)
 	test = if type == ø or record_named(p.records, type!) == ø and function_parts(type) == ø then REF_TEST_NULL + heap_of(wanted) else helper_call(p, "is ø or ${type_text(type!, yes)}", missing_or_of)
 	Held(test, REF_CAST_NULL + heap_of(wanted))
