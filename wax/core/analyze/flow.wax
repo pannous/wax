@@ -180,6 +180,20 @@ looped(body: Node, known: list<Finding>, s: TypingState, f: TypeFrame) as Node :
 	}
 	typed
 }
+/* A loop is typed again where a round ends something known as it started, by a call that empties a global too: the next
+   round starts without it, and the names the loop gives values take their types anew */
+rounds_typed(typing: () -> Node, s: TypingState, f: TypeFrame) as Node := {
+	known = #f.present
+	variables = #f.variables
+	globals = #s.globals
+	entry = f.bound
+	typed = typing()
+	if #f.present == known { return typed }
+	f.variables = f.variables.take(variables)
+	s.globals = s.globals.take(globals)
+	f.bound = entry
+	rounds_typed(typing, s, f)
+}
 /* What is known of a place a loop gives a value ends before its condition is read, as every later round starts after
    the value given */
 loop_entered(loop: Node, f: TypeFrame) := for part in nodes_in(loop) { match part { Set(place, value) => forgotten(path_key(place) ?? "", f); _ => ø } }

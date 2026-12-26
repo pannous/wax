@@ -484,8 +484,10 @@ form_typed(n: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := ma
 		given_anew(given_in(n, s), f)
 		if f.gamma != ø { s.gamma_at[loop_place(if f.typed_function == ø then PROGRAM_KEY else instance_key(f.typed_function!), n)] = f.gamma! }
 		loop_entered(n, f)
-		tested = condition_typed(condition, s, f)
-		typed = refitted(While(tested, looped(body, found(condition, tested, s, f).filter(finding => finding.arm == 1), s, f)), n)
+		typed = rounds_typed(() => {
+			tested = condition_typed(condition, s, f)
+			refitted(While(tested, looped(body, found(condition, tested, s, f).filter(finding => finding.arm == 1), s, f)), n)
+		}, s, f)
 		# a loop on yes with no break in it ends only by a return or a raise: `loop { … return x }` gives no value of its own
 		if condition is True and not nodes_in(body).any(part => part is Break) then jumping(typed) else typed
 	}
@@ -909,7 +911,7 @@ for_typed(n: Node, place: Node, count: Node, body: Node, s: TypingState, f: Type
 	remembered(place, INT_TERM, s, f)
 	loop_entered(body, f)
 	counted = with_type_of(place, INT_TERM)
-	scoped(f, () => refitted(For(with_binder_made(counted, counted, s, f), count, looped(body, [], s, f)), n))
+	rounds_typed(() => scoped(f, () => refitted(For(with_binder_made(counted, counted, s, f), count, looped(body, [], s, f)), n)), s, f)
 }
 
 /* a variable's bare container kind as its open type, `a: map` a map<α1, α2> and `a: list` a list<α1>, as `{}` and `[]`
