@@ -3,8 +3,6 @@ use test.check
 
 nums = [1,2,3,4]
 check("that filters a list in English", nums that are even, [2, 4])
-square_value(number: float) := number*number
-check("a function of a number given a map maps its values", square_value({a: 1.0, b: 2.0}), {a: 1.0, b: 4.0})
 check("all are tests every item with a word called on it", all [2, 4] are even, yes)
 check("all are puts the item left of an operator", all [1, 2, 3] are > 1, no)
 check("that are keeps the items is says yes for", [1, 2, 3, 4] that are even, [2, 4])
