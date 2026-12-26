@@ -24,20 +24,6 @@ theorem limb_of (limbs : List Nat) (bounded : Bounded limbs) (few : limbs.length
 end
 /-- Computes an operation of the machine's words on numbers. -/
 macro "words_compute" : tactic => `(tactic| simp_all [operates_on, Program.outgrown, State.outgrown, State.operate, outside, operation, of_word, worded, wordRows, List.lookup, Value.inside, inWord, ofWord, Int.bmod, inside, shifted])
-/-- The last small int. -/
-theorem last_int : Gives inWords (key% "LAST_INT () -> int") [] (.int 4611686018427387903) := by
-  have bits : Gives inWords (key% "SMALL_BITS () -> int") [] (.int 62) := by small_does []
-  have said : ¬ leastUnsaidBits ≤ Nat.log2 4611686018427387903 := word_said (n := 4611686018427387903) (by decide)
-  have shift (state : State) : inWords.operate state "i64.shl" [.int 1, .int 62] = (state, .value (.bare 4611686018427387904)) := by words_compute
-  have take (state : State) : inWords.operate state "i64.sub" [.bare 4611686018427387904, .int 1] = (state, .value (.int 4611686018427387903)) := by words_compute
-  have number (state : State) : inWords.operate state "int.reinterpret_i64" [.int 4611686018427387903] = (state, .value (.int 4611686018427387903)) := by words_compute
-  have word (state : State) : inWords.operate state "int.reinterpret_i64" [.bare 4611686018427387904] = (state, .value (.bare 4611686018427387904)) := by words_compute
-  have shifted : Gives inWords (key% "word_shifted (int, int) -> int") [.int 1, .int 62] (.bare 4611686018427387904) := by
-    intro state; refine Calls.of_does (function := _) (by rfl) (by rfl) ?_; body_does [shift, word]
-  have whole : Gives inWords (key% "SMALL_WORD () -> int") [] (.bare 4611686018427387904) := by small_does [↓bits.calls, ↓shifted.calls]
-  have less : Gives inWords (key% "word_difference (int, int) -> int") [.bare 4611686018427387904, .int 1] (.int 4611686018427387903) := by
-    intro state; refine Calls.of_does (function := _) (by rfl) (by rfl) ?_; body_does [take, number]
-  small_does [↓whole.calls, ↓less.calls]
 theorem range_does {first last : Int} {state : State} {post : Post} : Calls inWords (key% "Range (int, int) -> Range") [.int first, .int last] state post ↔
     post (.value (.object state.objects.length)) { state with objects := state.objects ++ [.record "Range" [("from", .int first), ("last", .int last)]] } := by
   refine Calls.known (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
@@ -52,19 +38,19 @@ def Fresh (base : Nat) (items : List Value) (objects : List Object) (value : Val
 /-- A list copied. -/
 theorem copied {items : List Value} {address : Nat} {state : State} (there : state.objects[address]? = some (.list items)) (few : items.length < 2 ^ 31) :
     Calls inWords (key% "copy (list<int>) -> list<int>") [.object address] state (New state (Fresh state.objects.length items)) := by
-  have here := kept [.record "Range" [("from", .int 0), ("last", .int 4611686018427387903)]] there
-  have ended (state : State) (one : state.objects[address]? = some (.list items)) {range : Nat} (is : state.objects[range]? = some (.record "Range" [("from", .int 0), ("last", .int 4611686018427387903)])) (post : Post) :
+  have here := kept [.record "Range" [("from", .int 0), ("last", .int (items.length - 1 : Int))]] there
+  have ended (state : State) (one : state.objects[address]? = some (.list items)) {range : Nat} (is : state.objects[range]? = some (.record "Range" [("from", .int 0), ("last", .int (items.length - 1 : Int))])) (post : Post) :
       Calls inWords (key% "slice_end (list<int>, Range) -> int") [.object address, .object range] state post ↔ post (.value (.int items.length)) state := by
     refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
     limbs_do [State.part, Object.fields, is, ↓count_words few, one]
   refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
-  limbs_do [↓last_int.calls, ↓range_does]
+  limbs_do [↓count_words few, there, ↓(small_difference (a := items.length) (b := 1) small small small).calls, ↓range_does]
   refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
-  have range : (state.objects ++ [.record "Range" [("from", .int 0), ("last", .int 4611686018427387903)]])[state.objects.length]? = some (.record "Range" [("from", .int 0), ("last", .int 4611686018427387903)]) := by simp
+  have range : (state.objects ++ [.record "Range" [("from", .int 0), ("last", .int (items.length - 1 : Int))]])[state.objects.length]? = some (.record "Range" [("from", .int 0), ("last", .int (items.length - 1 : Int))]) := by simp
   body_does [State.part, Object.fields, range]
   refine (ended _ here range _).mpr ?_
   body_does [State.part, Object.fields, range, ↓(small_difference (a := items.length) (b := 0) small small small).calls, operates_on, Program.operate, Program.outgrown, State.outgrown, inside, State.items, here, State.made]
-  exact ⟨_, [.record "Range" [("from", .int 0), ("last", .int 4611686018427387903)], .list items], rfl, by simp, _, rfl, by omega, by simp⟩
+  exact ⟨_, [.record "Range" [("from", .int 0), ("last", .int (items.length - 1 : Int))], .list items], rfl, by simp, _, rfl, by omega, by simp⟩
 /-- A list's items, and then another's, as a new one. -/
 theorem joined {first second : List Value} {one two : Nat} {state : State} (here : state.objects[one]? = some (.list first)) (there : state.objects[two]? = some (.list second)) (few : first.length + second.length < 2 ^ 30)
     (numbers : ∀ item ∈ second, ∃ n, item = .int n ∧ inWord n = true) :
