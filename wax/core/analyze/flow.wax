@@ -59,10 +59,10 @@ rebound(name: Node, s: TypingState, f: TypeFrame) := {
    since the typing began are typed anew. */
 global_reads_checked(noted: int, s: TypingState) := {
 	for name in s.rebound_globals {
-		read = s.function_globals.find(each => place_key(defined_at(each)) == place_key(defined_at(name)))
+		read = s.function_globals.find(each => place_key(defined_at(each)) == place_key(defined_at(name))) ?? continue
 		types = [defined_at(name), name].map(definer => definer_type(name, definer, s, TypeFrame()))
-		if read != ø and (joined_type(types#1, types#2, s) in [ø, ANY_TERM, union_type(types)] or not widened(name, types, name, s) and #s.widened == noted) {
-			refused(read!, "a function reads ${name}, which the program gives values of other types: write `${name}: any` where the program first gives it one")
+		if joined_type(types#1, types#2, s) in [ø, ANY_TERM, union_type(types)] or not widened(name, types, name, s) and #s.widened == noted {
+			refused(read, "a function reads ${name}, which the program gives values of other types: write `${name}: any` where the program first gives it one")
 		}
 	}
 	if #s.widened > noted { refused_all(s, []) }
