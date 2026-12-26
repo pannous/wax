@@ -1063,7 +1063,8 @@ type_to_give(key: text, s: TypingState, f: TypeFrame) as Term? := {
    holds when the program runs */
 as_found(n: Node, read: Node, s: TypingState, f: TypeFrame) as Node := {
 	known = filled(s.el, found_type(path_key(n) ?? return read, f.present) ?? return read)
-	if names_bare_kind(known) { return read }
+	# (a plain value stays the type it is: an int found to be an i32 does not wrap)
+	if names_bare_kind(known) or is_plain(value_type(read)) and subset_condition(known) == ø { return read }
 	held = base_of_optional(value_type(read))
 	present = if held == ø then read else with_closed_term(unboxed(read, held!, n), [read], s, f)
 	if value_type(present) == known { return present }
