@@ -19,6 +19,11 @@ use core.analyze.inductives
 use prove.bodies
 use prove.waits
 use prove.recursion
+use core.analyze.matching
+use core.errors
+
+# the rule a match that misses a case breaks
+COVERING := "covering"
 
 /* a `match` with every arm's result of its type: on a defined enum, a minor premise for each case of its recursor, on
    whole numbers a chain of choices. Its motive is the match's type, over the subject where that names it: a proof
@@ -161,14 +166,15 @@ joined_choice(c: Checker, t: Term) as TruthChoice? := {
 }
 /* Arms by inverse, `zero => a; successor(k) => b` on a nat: a choice on each inverse's condition at the subject, the
    arm's field the inverse's value there. An arm whose condition the provers prove where it stands is taken without a
-   choice, so the arm typing adds where no pattern fits, `_ => raise`, is never read */
+   choice, so the arm typing adds where no pattern fits, `_ => raise`, is never read; a proof whose last arm's is not
+   proved misses a case */
 inverses_term(arms: list, major: Term, type: Term, x: Entering) as Term? := {
 	arm = arms#1
 	inverse = inverse_at(arm_pattern(arm), major, x) ?? return ø
 	taken = (inside: Entering, holds: Term) => field_taken(arm, inverse, apply(inverse.value, holds), type, inside)
 	proved = proof_by(truth_stated(TYPES.environment, inverse.condition), [symbol(text(Auto))], x, quiet: yes)
 	if proved != ø { return taken(x, proved!) }
-	if #arms == 1 { return ø }
+	if #arms == 1 { return if x.typing or not is_proposition(x.c, type) then ø else raise rule_text(COVERING, "nothing proves that ${pattern_text(arm_pattern(arm))} is the only case left: add the missing arm") }
 	truths = TYPES.environment.literals!
 	at_no = premised_read(inverse.condition, truths.no_case, x, (inside, holds) => inverses_term(arms.drop(1), major, type, inside)) ?? return ø
 	premised_choice(type, PremisedArms(inverse.condition, at_no, premised_read(inverse.condition, truths.yes_case, x, taken) ?? return ø, x.c))
