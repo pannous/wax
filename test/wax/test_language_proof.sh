@@ -20,8 +20,8 @@ functions_exported() { "$wax" verify --lean "$folder/$1.export.lean" "$language/
 # The Lean modules, one folder of them: the forms, the kernel's own functions, and the emitted wasm, whose semantics is
 # WasmPi's (notes/language-proof.md "What is reused"), built beside this tree's data, or in a cloud box's
 # toolchain (notes/cloud-toolchain.md)
-LEAN_JOBS=2  # modules Lean reads at once: at most one read whole (6 GB) beside another (3 GB), within a job slot's memory
-read_whole=()  # the modules that read a program's emitted wasm whole, which queue one behind another
+LEAN_JOBS=2  # modules Lean reads at once: at most one large one (6 GB) beside another (3 GB), within a job slot's memory
+large=(printed beginning)  # the modules that queue one behind another: those that compute long, and each that reads a program's emitted wasm whole
 wasmpi="$tree/data/lean/wasmpi/.lake/build/lib/lean"
 [ -d "$wasmpi" ] || wasmpi=/opt/wax-toolchain/wasmpi
 wasm_checked=$([ -f "$wasmpi/WasmPi/Execution/Modules.olean" ] && echo yes)
@@ -44,7 +44,7 @@ module_read() {
 	# the kernel files it uses are the ones beside the compiler, so the types module and the program share one copy of them, as in the export
 	sed "s|\"\.\./\.\./|\"$(dirname "$wax")/wax-seed/|" "$language/$name.wax" >"$modules/$name.wax"
 	(cd "$modules" && "$wax" build --wasm "$name.wax") >"$modules/$name.said" 2>&1 || { rm "$modules/$name.lean"; return; }
-	read_whole+=("$name")
+	large=("$name" "${large[@]}")
 }
 # every module of the folder built after those it imports; what Lean says of one is in <module>.said
 modules_built() (
@@ -58,7 +58,8 @@ modules_built() (
 				[ ! -f "$imported.lean" ] || echo "${module%.lean}.olean: $imported.olean"
 			done
 		done
-		for module in "${read_whole[@]}"; do
+		for module in "${large[@]}"; do
+			[ -f "$module.lean" ] || continue
 			[ -z "$before" ] || echo "$module.olean: | $before.olean"
 			before=$module
 		done

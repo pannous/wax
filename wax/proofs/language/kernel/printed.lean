@@ -62,11 +62,16 @@ def asked (kept : List Int) : Nat → State
   | 0 => fresh {}
   | done + 1 => (run (onMachine kept) 400 (asked kept done) (question (done + 3))).1
 theorem says_is : says = .block (prints_all asks) := by computed
-/-- One more question answered as its forms run. -/
-macro "next_answered " kept:ident done:num : tactic => `(tactic| refine .next (question := question ($done + 3)) (after := asked $kept ($done + 1)) (fun world => by computed) ?_)
-theorem asks_answered : Answered kept (asked kept 0) asks := by
-  next_answered kept 0; next_answered kept 1; next_answered kept 2; next_answered kept 3; next_answered kept 4; next_answered kept 5
-  exact .none
+/-- A question answered as its forms run. -/
+abbrev AnswerIs (kept : List Int) (done : Nat) (b : Bool) : Prop := ∀ world, run (onMachine kept) 400 ((asked kept done).on world) (question (done + 3)) = ((asked kept (done + 1)).on world, .value (.truth b))
+theorem first_answered : AnswerIs kept 0 true := fun world => by computed
+theorem second_answered : AnswerIs kept 1 true := fun world => by computed
+theorem third_answered : AnswerIs kept 2 false := fun world => by computed
+theorem fourth_answered : AnswerIs kept 3 true := fun world => by computed
+theorem fifth_answered : AnswerIs kept 4 true := fun world => by computed
+theorem sixth_answered : AnswerIs kept 5 true := fun world => by computed
+theorem asks_answered : Answered kept (asked kept 0) asks :=
+  .next first_answered (.next second_answered (.next third_answered (.next fourth_answered (.next fifth_answered (.next sixth_answered .none)))))
 /-- The whole of what the program says: the answers, each on its line, or the first bytes of that and it ends. -/
 theorem program_says (world : World) : ∃ last events outcome, Ends (onMachine kept) (fresh world) says last outcome ∧ last.world.seen = world.seen ++ events ∧ Said (answers.flatMap line) outcome events := by
   have : answers.flatMap line = lines asks := by computed

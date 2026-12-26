@@ -8,7 +8,7 @@ variable [Hosted]
 set_option linter.unusedSectionVars false
 compiled_functions module "terms.mod.wasm"
 
-theorem terms_compile : compiles exported module.program.places module.program.entries = true := by decide +kernel
+compiled_by_parts terms_compile : module.program
 rests_on terms_compile
 /-- The functions that keep and compute the ints past a word, which are wax too, compiled into the same module. -/
 theorem runtime_compiles : compiles exported module.runtime.places module.runtime.entries = true := by decide +kernel

@@ -1119,6 +1119,38 @@ def compiles (program : Program) (places : Places) (entries : List Entry) : Bool
   [itemRead, itemAdded, itemSet, itemsSliced, listOwned, memoryHeld].all (fun key => (program.function key).isNone && !places.keeping key) && (program.function handing).isNone && apart (·.tag) places.cases && entries.all (Entry.right program places entries) &&
     places.closures.all fun (key, made) => made.right program places entries key
 
+/-- These of the functions are compiled so: every so many-th from this one on. -/
+def compiled_part (program : Program) (places : Places) (entries : List Entry) (count part : Nat) : Bool :=
+  (entries.zipIdx.filter fun (_, at_) => at_ % count == part).all fun (entry, _) => entry.right program places entries
+/-- All that a module is asked but its functions' code. -/
+def compiled_apart (program : Program) (places : Places) (entries : List Entry) : Bool :=
+  [itemRead, itemAdded, itemSet, itemsSliced, listOwned, memoryHeld].all (fun key => (program.function key).isNone && !places.keeping key) && (program.function handing).isNone && apart (·.tag) places.cases &&
+    places.closures.all fun (key, made) => made.right program places entries key
+theorem compiles_in_parts {program : Program} {places : Places} {entries : List Entry} (count : Nat) (some_ : 0 < count) (rest : compiled_apart program places entries = true)
+    (parts : ∀ part, part < count → compiled_part program places entries count part = true) : compiles program places entries = true := by
+  have all : entries.all (Entry.right program places entries) = true := by
+    rw [List.all_eq_true]
+    intro entry is
+    obtain ⟨at_, below, rfl⟩ := List.getElem_of_mem is
+    have := List.all_eq_true.mp (parts (at_ % count) (Nat.mod_lt _ some_)) (entries[at_], at_) (List.mem_filter.mpr ⟨by simp [List.mem_zipIdx_iff_getElem?, below], by simp⟩)
+    exact this
+  simp only [compiles, compiled_apart, Bool.and_eq_true] at rest ⊢
+  exact ⟨⟨rest.1, all⟩, rest.2⟩
+theorem one_part_more {holds : Nat → Prop} {count : Nat} (before : ∀ part, part < count → holds part) (last : holds count) : ∀ part, part < count + 1 → holds part := fun part below =>
+  if same : part = count then same ▸ last else before part (by omega)
+/-- How many parts a module's functions are read in: the kernel keeps what it has worked out until a theorem's end, so one theorem about them all takes too much room. -/
+def READ_IN_PARTS : Nat := 8
+open Lean in
+/-- `theorem name : compiles exported side.places side.entries`, its functions read part by part. -/
+macro "compiled_by_parts " name:ident " : " side:ident : command => do
+  let of_side (part : Name) := mkIdentFrom side (side.getId ++ part)
+  let exported := mkIdentFrom name `exported
+  let part_name (part : Nat) := mkIdentFrom name (name.getId.appendAfter s!"_{part}")
+  let parts := Array.range READ_IN_PARTS
+  let each ← parts.mapM fun part => `(theorem $(part_name part) : compiled_part $exported $(of_side `places) $(of_side `entries) READ_IN_PARTS $(quote part) = true := by decide +kernel)
+  let whole ← parts.foldlM (init := ← `(fun _ below => absurd below (Nat.not_lt_zero _))) fun before part => `(one_part_more $before $(part_name part))
+  return ⟨mkNullNode (each.push (← `(theorem $name : compiles $exported $(of_side `places) $(of_side `entries) = true := compiles_in_parts READ_IN_PARTS (by decide) (by decide +kernel) $whole)))⟩
+
 /-- The functions stand in a store as the module declares them. -/
 def Installed (functions : Array funcinst) (m : moduleinst) (entries : List Entry) : Prop :=
   ∀ key signature f, (key, signature, f) ∈ entries → ∃ address callee takes gives, m.FUNCS[signature.place.toNat]? = some address ∧ functions[address]? = some callee ∧
