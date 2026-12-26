@@ -198,6 +198,10 @@ proof_by(statement: Term, laws: list<Node>, x: Entering, quiet: bool = no) as Te
 	prover = TYPES.prove ?? return ø
 	given = after_changes(x)
 	read = anew(given) ?? return ø
+	# each function the statement or what is known names computes in the proof, no longer typing's promise of it
+	waited = x.s.waiting
+	for named in [statement] + read.variables.filter(variable => variable_id(variable) != 0).map(variable => type_of(x.c, variable)) { callees_kept(named, x) }
+	x.s.waiting = waited
 	values = laws.map(law => match law { Get(subject, _) => { t = term_of(subject, given) ?? return ø; renamed(t, given.variables, read.variables) }; _ => ø })
 	found = prover(ByHole(x.c, scope_closed(x.c, read.variables.filter(variable => variable_id(variable) != 0)), renamed(statement, given.variables, read.variables), laws, name => function_named(name, x), quiet, values)) ?? return ø
 	renamed(found, read.variables, given.variables)
