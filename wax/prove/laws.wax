@@ -477,7 +477,8 @@ hypotheses_apart(statement: Node, split: Split) as list := {
 /* A law's trial caller, `tried_positive() := { print "positive: Untested, its trial started"; law_tried("positive",
    law_trials (law_positive(x)) [] [x: int]) }`, the start naming the law whose trial a trap ends: its
    statement function tried on each choice of its binders' values (extensions/law_runs.wax, lib/laws.wax), a trial
-   where a hypothesis computes to no holding without the statement running. A proved law has no statement function: its
+   where a hypothesis computes to no holding without the statement running, as one where a value misses a condition that
+   names another binder, its values those of the parent. A proved law has no statement function: its
    statement as written is tried, where it is a truth (a proposition such as `Equal(nat, a, b)` is only proved). None
    where a binder's type is unwritten */
 trial_caller(law: LawRead, binders: list<Node>, given: list<Node>, language: Language) as text? := {
@@ -485,16 +486,30 @@ trial_caller(law: LawRead, binders: list<Node>, given: list<Node>, language: Lan
 	if values.any(binder => declared_type(binder) == ø) { return ø }
 	if law.proved and not is_truth_written(law.result ?? return ø, language) { return ø }
 	call = if law.proved then formatted(language, law.result!) else "${law.name}(${values.map(binder => text(declared_name(binder))).join(", ")})"
-	held = given.reverse.fold(call, (statement, hypothesis) => "(if ${formatted(language, declared_type(hypothesis)!)} then ${statement} else yes)")
+	names = binders.map(binder => text(declared_name(binder)))
+	tried_type = (binder: Node) => {
+		between = condition_between(binder, names)
+		if between == ø then declared_type(binder)! else (between!).parent
+	}
+	guards = values.map(binder => condition_between(binder, names)).compact.map(between => between.condition) + given.map(binder => declared_type(binder)!)
+	held = guards.reverse.fold(call, (statement, guard) => "(if ${formatted(language, guard)} then ${statement} else yes)")
 	name = shown_law_name(law.name)
-	"${TRIAL_FUNCTION}${law_word(law.name)}() := { print ${show(name + LAW_SEPARATOR + STARTED)}; law_tried(${show(name)}, law_trials (${held}) [] [${values.map(binder => "${declared_name(binder)}: ${formatted(language, declared_type(binder)!)}").join(", ")}]) }"
+	"${TRIAL_FUNCTION}${law_word(law.name)}() := { print ${show(name + LAW_SEPARATOR + STARTED)}; law_tried(${show(name)}, law_trials (${held}) [] [${values.map(binder => "${declared_name(binder)}: ${formatted(language, tried_type(binder))}").join(", ")}]) }"
 }
+# the parent of a binder's type and its condition on the binder, `int` and `m < n` of `m: int where it < n`, where that names another binder
+class Between { parent: Node; condition: Node }
+condition_between(binder: Node, binders: list<text>) as Between? := {
+	type = declared_type(binder) ?? return ø
+	written = subset_written(type) ?? return ø
+	if reads_binder(type, binders) then Between(written#1, parameter_written(condition_of(written#2), IT_WORD, declared_name(binder))) else ø
+}
+reads_binder(type: Node, binders: list<text>) as bool := nodes_in(type).any(part => unwrapped(part) is Symbol and binders.contains(text(part)))
 /* whether a binder's annotation is a statement about the law's binders, a truth of them written with an operator of
-   the language, `h: a <= b`, `h: not (a <= b)`, `h: a and b`; a type, `x: T` or `e: Even(n)`, is a word or a call of
-   one, and a statement typing then finds no truth of is refused with its law */
+   the language, `h: a <= b`, `h: not (a <= b)`, `h: a and b`, or a proposition, `h: Equal(int, a, b)`; a type, `x: T` or
+   `m: int where it < n`, is that of a value */
 is_hypothesis(binder: Node, binders: list<text>, language: Language) as bool := {
 	type = declared_type(binder) ?? return no
-	nodes_in(type).any(part => unwrapped(part) is Symbol and binders.contains(text(part))) and is_truth_written(type, language)
+	reads_binder(type, binders) and subset_written(type) == ø and (unwrapped(type) is Key or is_truth_written(type, language))
 }
 # whether a statement is a truth written with an operator of the language, `a <= b`, which a run computes
 is_truth_written(statement: Node, language: Language) as bool := match unwrapped(statement) {
