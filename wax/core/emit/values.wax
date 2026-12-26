@@ -186,10 +186,12 @@ missing_value(m: WasmModule) as Code := {
 # This tests an optional on the stack for ø.
 missing_tested(m: WasmModule) as list<int> := if m.memory != ø then I32_EQZ else REF_IS_NULL
 /* The box of a plain value of a type, `int`: a struct of the value, one type for each type word, so a value in an `any`
-   is told apart by its box at run time */
+   is told apart by its box at run time, open to the boxes of new types of it */
 box_index(m: WasmModule, word: text) as int := {
-	plain_typed(m, word, layout => struct_type([field_type(layout, IMMUTABLE)]))
+	plain_typed(m, word, layout => open_type([], struct_type([field_type(layout, IMMUTABLE)])))
 }
+# the box of a new type's value, `type Rung < int`: its base's box, the type's tag after the value
+tagged_box(m: WasmModule, word: text) as int := added_type(m, final_type(box_index(m, word), struct_type([field_type(WORD_LAYOUTS[word], IMMUTABLE), TAG_FIELD])))
 /* A type made of a plain value's layout, one for each type word: the types of all the words are declared together in
    one recursion group, which keeps a yes/no's apart from a character's though both hold an i32, and keeps them apart
    from any other type of their shape */

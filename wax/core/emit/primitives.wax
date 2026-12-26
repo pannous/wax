@@ -145,7 +145,7 @@ primitive_code(form: Node, operation: Node, given: list<Node>, p: Emission, f: F
 		test_type = fact_type(test_fact) ?? refused(form, "this test reached the emitter without the type it tests")
 		return boxed_test(form, operands, test_type, p)
 	}
-	if Primitive.Box == name { return if boxed_word(type_of(boxed_operand(form)), p.records) == ø then function_boxed(arguments#1, type_of(boxed_operand(form)), typed_layout(form, p), p) else ending(box_made(plain_word(boxed_operand(form), p.records), p)) }
+	if Primitive.Box == name { return if boxed_word(type_of(boxed_operand(form)), p.records) == ø then function_boxed(arguments#1, type_of(boxed_operand(form)), typed_layout(form, p), p) else ending(box_made(boxed_operand(form), p)) }
 	if Cast == name { return finished(ending(cast_called(typed_layout(form, p), type_text(type_of(form)), form, p))) }
 	if OptionalValue == name { return ending(optional_value(form, p)) }
 	if Primitive.Shown == name or AsIs == name { return arguments#1 }
@@ -207,7 +207,12 @@ cast_down(given: list<int>, wanted: list<int>, p: Emission) as list<int> := {
 	else []
 }
 # A plain value of a type word, `int`, goes in its box; a box on the stack gives its value.
-box_made(word: text, p: Emission) as list<int> := struct_made([WORD_LAYOUTS[word]], () => box_index(p.m, word), p)
+box_made(form: Node, p: Emission) as list<int> := {
+	word = plain_word(form, p.records)
+	newer = record_named(p.records, type_of(form))
+	if newer == ø then struct_made([WORD_LAYOUTS[word]], () => box_index(p.m, word), p)
+	else i32_const(class_tag(newer!)) + struct_made([WORD_LAYOUTS[word], I32], () => tagged_box(p.m, word), p)
+}
 box_opened(word: text, p: Emission) as list<int> := {
 	if p.m.memory != ø then item_loaded(WORD_LAYOUTS[word]).code
 	else instruction(STRUCT_GET, [box_index(p.m, word), 0])
@@ -243,12 +248,14 @@ passing_test_function(types: list<Term>, at: Node, p: Emission) as int := {
 /* The test of an any for a class or an enum checks its struct, then its tag: the class's or that of one extending it,
    or one of the enum's, which follow each other. Its locals: 0 holds the value, 1 its tag. */
 record_test_function(record: Record, p: Emission) as int := {
-	type = struct_of(record, p.m, p.records)
+	word = boxed_word(record_term(record), p.records)
+	type = if word == ø then struct_of(record, p.m, p.records) else tagged_box(p.m, word!)
+	tag_read = if word == ø then tagged(p.m) else instruction(STRUCT_GET, [type, 1])
 	tags = kin(record, p.records).map(class_tag)
 	cases = cases_of(record)
 	tag_is = if cases is empty then tags.flat_map(tag => local_get(1) + i32_const(tag) + I32_EQ) + tags.drop(1).flat_map(tag => I32_OR) else local_get(1) + i32_const(declared_tag(cases#1, p)) + I32_SUB + i32_const(#cases) + I32_LT_U
 	struct_tested = local_get(0) + heap_instruction(REF_TEST, type)
-	downcast = local_get(0) + heap_instruction(REF_CAST_NULL, type) + tagged(p.m) + local_set(1)
+	downcast = local_get(0) + heap_instruction(REF_CAST_NULL, type) + tag_read + local_set(1)
 	added_function(p.m, [ANYREF], [I32], [I32], struct_tested + IF + I32 + downcast + tag_is + ELSE + i32_const(0) + END)
 }
 # A class and the classes extending it at any depth.
