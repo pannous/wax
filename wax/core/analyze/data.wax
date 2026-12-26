@@ -218,6 +218,6 @@ item_typed(n: Node, subject: Node, key: Node, s: TypingState, f: TypeFrame) as N
 	if value_type(held) == ANY_TERM and (fits_type(range, INT_TERM) or value_type(range) == ANY_TERM) { return word_called(n, ITEM_AT_INDEX, [held, range], ø, s, f) }
 	/* A key that is no number reaches the subject's own # as written: `store["a"]` is #(store, "a"). An any's entry for
 	   that key is chosen when the program runs. */
-	if not fits_type(range, INT_TERM) and value_type(range) != ANY_TERM { return item_got(n, held, range, s, f) }
+	if not fits_type(range, INT_TERM) and conversion(value_type(range), INT_TERM, s) != Conversion.Same and value_type(range) != ANY_TERM { return item_got(n, held, range, s, f) }
 	item_got(n, held, word_called(key, INDEX_POSITION, [typed_form(key, s, f, INT_TERM)], ø, s, f), s, f)
 }
