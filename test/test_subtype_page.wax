@@ -57,6 +57,13 @@ maybe_ratio: Ratio? = ratio
 held_rung: any = rung
 check("a new type of a number may be missing", ["${maybe_rung}", "${maybe_ratio}"], ["2", "1.5"])
 check("and is a map's value, a float, an any", ["${rungs}", "${(rung as float) + 0.5}", "${held_rung}"], ["{low: 2}", "2.5", "2"])
+is_rung(held: any) as bool := held is Rung
+check("an any is asked for a new type of a number", [is_rung(rung), is_rung("two")], [yes, no])
+class Ladder { top: Rung }
+check("lists and fields of a new type are equal by their values", [[rung, rung] == [rung, rung], Ladder(2 as Rung) == Ladder(3 as Rung)], [yes, no])
+all_rungs = [rung, 4 as Rung]
+ladder_counts: list<int>? = all_rungs
+check("a list of a new type is a list of its base", "${ladder_counts}", "[2, 4]")
 type digit = int where it >= 0 and it < 10
 digit_of(n: int): digit := n
 type far = int where it > 5 or it < -5
