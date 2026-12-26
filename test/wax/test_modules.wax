@@ -66,6 +66,10 @@ write(staged("one_term.wax"), "class Term { size: int }\ntext(t: Term) as text :
 write(staged("two_term.wax"), "class Term { count: int }\ntext(t: Term) as text := \"two\"\nsecond_term(n: int) := Term(n)\n")
 check("two used modules each keep their own class of one name", ran("module_classes", "use \"one_term.wax\"\nuse \"two_term.wax\"\nprint(first_term(3).size + second_term(4).count)\nprint(text(first_term(1)) + text(second_term(2)))"), "7\nonetwo")
 check("a class name two used modules share is refused where the program writes it, naming both", ran("module_classes_named", "use \"one_term.wax\"\nuse \"two_term.wax\"\nprint(Term(3))").contains("one_term and two_term both define Term"), yes)
+check("a class named by its module is that module's, made and as a type", ran("module_classes_by_module", "use \"one_term.wax\"\nuse \"two_term.wax\"\nsize_of(t: one_term.Term) := t.size\nterms: list<one_term.Term> = [one_term.Term(5)]\nprint(size_of(terms#1) + two_term.Term(4).count)\nprint(terms#1 is one_term.Term)\nprint(terms#1 is two_term.Term)"), "9\nyes\nno")
+write(staged("limits.wax"), "limit = 7\n")
+check("a module's variable is named by the module", ran("module_variable", "use \"limits.wax\"\nprint(limits.limit)"), "7")
+check("a variable named like a used module keeps its own fields", ran("module_hidden_field", "use \"limits.wax\"\nclass Range2 { limit: int }\nlimits = Range2(3)\nprint(limits.limit)"), "3")
 check("the program's own class of that name hides both", ran("module_classes_hidden", "use \"one_term.wax\"\nuse \"two_term.wax\"\nclass Term { x: text }\nprint(Term(\"mine\").x)\nprint(first_term(3).size)"), "mine\n3")
 # a function a used module gives as a value is refused for what its body does, not only for its type
 write(staged("readers.wax"), "class Reader { read: ((text) -> int)? = ø }\nREADER = Reader()\ncounted_in(t: text): int := nothing_known(t)\nREADER.read = counted_in\n")
