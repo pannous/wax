@@ -30,3 +30,10 @@ counted() := {
 	tally
 }
 check("a block given as an argument writes its function's own names", counted(), 2)
+gathered() := {
+	found: list<int> = []
+	height: float = 2
+	run_twice { found = found + [1]; height += 0.5 }
+	[#found, height]
+}
+check("a block writes its function's names declared with a type", gathered(), [2, 3.0])

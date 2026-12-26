@@ -300,20 +300,23 @@ celled(body: Node) as Node := {
 }
 # the names a function's code assigns at its own level, or, written, those the blocks it gives assign
 sets_in(n: Node, written: bool) as list<text> := match n {
-	Set(place, value) => (if place is symbol and has_fact(n, Fact.CallerWritten) == written then [text(place)] else []) + sets_in(value, written)
+	Set(place, value) => (if declared_name(place) is symbol and has_fact(n, Fact.CallerWritten) == written then [text(declared_name(place))] else []) + sets_in(value, written)
 	Fn(parameters, body) => if written then sets_in(body, written) else []
 	Define(name, parameters, body) => []
 	_ => direct_parts(n).flat_map(part => sets_in(part, written))
 }
 cell_value(name: Node) as Node := placed_like(Get(name, Text(CELL_FIELD)), name)
-# the shared names as their cells' values, the first assignment making the cell
+/* the shared names as their cells' values, the first assignment making the cell, of the type the name is declared with
+   through a function's parameter, `xs: list<int> = []` as `xs = ((xs: list<int>) => Cell(xs))([])` */
 in_cells(n: Node, shared: list<text>, made: list<text>) as Node := match n {
 	Set(place, value) => {
 		held = in_cells(value, shared, made)
-		if not (place is symbol and shared.contains(text(place))) { return refitted(Set(in_cells(place, shared, made), held), n) }
-		if made.contains(text(place)) { return refitted(Set(cell_value(place), held), n) }
-		made.add(text(place))
-		refitted(Set(place, placed_like(Call(symbol(CELL_WORD), [held]), value)), n)
+		name = declared_name(place)
+		if not (name is symbol and shared.contains(text(name))) { return refitted(Set(in_cells(place, shared, made), held), n) }
+		if made.contains(text(name)) { return refitted(Set(cell_value(name), held), n) }
+		made.add(text(name))
+		maker = if place is symbol then symbol(CELL_WORD) else placed_like(Fn(List([place], Round, Comma), placed_like(Call(symbol(CELL_WORD), [name]), value)), place)
+		refitted(Set(name, placed_like(Call(maker, [held]), value)), n)
 	}
 	Get(subject, key) => refitted(Get(in_cells(subject, shared, made), key), n)
 	Symbol(name) => if shared.contains(name) then cell_value(n) else n
