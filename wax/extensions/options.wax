@@ -31,6 +31,8 @@ enum CommandOption {
 	Strict = "--strict",
 	# The compiler module's `--sources` reads wax's sources instead of the warm state it holds (wax/compiler.wax).
 	Sources = "--sources",
+	# `--shaped <stem>`: used modules are taken shaped from the files of this stem, and kept there (extensions/shaped.wax).
+	Shaped = "--shaped",
 	# `wax format --comments <file>` formats only the comments and leaves the code as written.
 	Comments = "--comments",
 	# `-g` records which wax line each piece of the compiled module comes from (extensions/debug/dwarf.wax).
