@@ -528,9 +528,9 @@ builds_type(head: Term) as bool := {
 	type = (declared_at(TYPES.environment, constant_id(head)) ?? return yes).type
 	binders_counted(type) == 0 or is_type_former(type)
 }
-# the type a shape's word narrows, `Node` of Define, ø for any other type
+# the type a shape's word narrows, `Node` of Define, ø for any other type, a new type `type Port < int where …` among them
 narrowed_type(type: Term?) as Term? := {
-	if type == ø or not is_word(head(type!)) or not builds_type(head(type!)) or not ((declared_at(TYPES.environment, constant_id(head(type!))) ?? return ø).kind is Defined) { return ø }
+	if type == ø or not is_word(head(type!)) or declared_by(type) != ø or not builds_type(head(type!)) or not ((declared_at(TYPES.environment, constant_id(head(type!))) ?? return ø).kind is Defined) { return ø }
 	/* a subtype applied to its letters narrows its parent with the letters given: list<int> of `list<T> where …` of int;
 	   the values its condition reads after them leave the parent as it is: list<int> of `vector(int, #a + #b)` at a and b */
 	given = if subtype_of(type) == ø then arguments(type!) else arguments(type!).take(#((subtype_of(type)!).letters))

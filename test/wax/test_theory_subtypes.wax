@@ -85,3 +85,6 @@ check("an arm's condition proves no more than it says", refused_by(strictly("arm
 # a new type's values are its base's, so laws compute with them. Source: wiki/subtype.md "A new type from an old one"
 AGES := "type Age < int\nolder(a: Age) as Age := int(a) + 1\nyears(a: Age) as int := int(a)\n"
 check("laws over a new type of int are proved as over int", verified("age_laws", AGES + "law one_older: years(older(Age(3))) == 4\nlaw any_older(n: int): years(older(Age(n))) == n + 1\n"), "one_older: Proved\nany_older: Proved")
+# one with a condition is the base's values meeting it: its values keep the condition, and no other int gets it
+PORTS := "type Port < int where it < 10\n"
+check("a law true through a new type's condition is proved of its values, not of every int", verified("port_laws", PORTS + "law every_port(p: Port): int(p) < 10\nlaw every_int(n: int): n < 10\n"), "every_int: FAILED, counterexample n = 10\nevery_port: Proved")
