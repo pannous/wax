@@ -122,6 +122,7 @@ type_tested(tested: Node) as Finding? := {
 		If(holding, then_part, else_part) => match holding { Prim(operation, arguments) => arguments#1; _ => return ø }
 		Case(value, arms) => value
 		Call(called, arguments) => arguments.last
+		Block(statements) => match statements#1 { Set(place, value) => value; _ => return ø }
 		_ => return ø
 	}
 	found_of_type(subject, type)
@@ -221,7 +222,7 @@ type_test_typed(n: Node, arguments: list, s: TypingState, f: TypeFrame) as Node 
 	if held_kind or asked_when_run(written, type, s.records) { return boxed_tested(typed, written, n) }
 	# a value a word makes a T, `float(n: int)`, `i32(n: int)`: one that reads back as itself, `3 is float`, never 2^53 + 1
 	made = new_reads(written, s.records.reads).any(read => conversion(type, read.given, s) == Conversion.Same) or is_plain(type) and read_found(written, type, s.records.reads) != ø and definitions_named(type_word(written), s).any(word => word.result == written and word.parameters == [type])
-	if made { return read_back(typed, type_word(written), type, n, s, f) }
+	if made { return with_fact(read_back(typed, type_word(written), type, n, s, f), TESTED, type_fact(written)) }
 	# an unknown that holds function values is a function before it settles
 	known_tested(typed, written == FUNCTION_TERM and s.members.has(variable_id(type)) or conversion(type, written, s) in [Conversion.Same, Conversion.Read, Boxed], n, s, f)
 }
