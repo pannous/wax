@@ -492,6 +492,13 @@ shared(n: Node, wanted: Term, s: TypingState) as Node := {
 	marked = with_fact(n, SHARED_AS, Text(type_text(wanted)))
 	if parent == wanted and type_word(parent) == LIST_TYPE and holds_by_count(given) then with_fact(marked, ITEMS_SET, Empty) else marked
 }
+# a list refused where one of other items is wanted, with the copy `as` makes as the fix-it
+only_copied(n: Node, wanted: Term) := refused(n, "${n} is a list of its own, a ${type_text(wanted)} only as a copy: write `${n} as ${type_text(wanted)}`")
+# a list a name holds, each item of which would be narrowed, a list<int> where a list<nat> is, is refused (wiki/subtype.md "Lists of a subtype")
+narrowed_only_copied(n: Node, wanted: Term, s: TypingState) := {
+	given = item_type(value_type(n))
+	if path_key(n) != ø and given != ø and conversion(value_type(n), wanted, s) == Conversion.Held and conversion(given, item_type(wanted), s) == Narrowed { only_copied(n, wanted) }
+}
 # a list a name holds, copied to be read as one of wider items, a list<int> where a list<any> is: a write into the copy is refused as one into a shared list is
 copy_shared(copy: Node, n: Node, wanted: Term) as Node := if path_key(n) != ø and type_word(value_type(n)!) == LIST_TYPE and type_word(wanted) == LIST_TYPE then with_fact(copy, SHARED_AS, Text(type_text(wanted))) else copy
 # whether each condition of a list's type reads the list only by its count
@@ -544,6 +551,7 @@ as_wanted(n: Node, wanted: Term?, s: TypingState, f: TypeFrame?) as Node := {
 	if empty_written(n) and settled_container(wanted, n, s) { return termed(with_type_of(n, wanted), s, f) }
 	way = conversion(value_type(n), wanted, s)
 	if way == ø { return if int_in(n) == ø then n else with_type_of(n, whole_type(n, int_in(n)!, wanted)) }
+	narrowed_only_copied(n, wanted, s)
 	repacked(n, way!, wanted, s, f)
 }
 empty_written(n: Node) as bool := match n { List(items, bracket, separator) => (bracket == Bracket.Square or bracket == Curly) and items is empty; Arm(pattern, result) => empty_written(result); _ => no }

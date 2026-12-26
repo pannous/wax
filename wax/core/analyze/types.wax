@@ -879,6 +879,8 @@ name_set_typed(n: Node, place: Node, value: Node, s: TypingState, f: TypeFrame, 
 		type = if written == ø then optional_type(unknown_type(s)) else ANY_TERM
 		given = empty_as(given, type)
 	}
+	# `as` makes its copy under a name of its own
+	if declared != ø and fact_of(name, FRESH) == ø { narrowed_only_copied(given, wanted!, s) }
 	/* a value the name's type does not hold is read through its class's get, or given to it by that type's set,
 	   `set(to: 5, of: x)`, else is a binding of its own (core/analyze/flow.wax), unless the name keeps its type */
 	fitted = if wanted == ø then given else try converted(given, wanted, s, n, NAME_HOLDS, f) catch (e: text) {

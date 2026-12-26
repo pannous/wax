@@ -604,12 +604,7 @@ as_read(n: Node, wanted: Term, s: TypingState, f: TypeFrame?) as Node := {
 	/* a list whose items read as the wanted list's, for every item type a read is declared for: a list written out item
 	   by item, each by its declared read; any other is a list of its own, which a read would copy, so only `as` makes it */
 	if item_type(given) != ø and item_type(wanted) != ø and reads_as(item_type(wanted)!, item_type(given)!, s) {
-		if not (match n {
-			List(items, Square, separator) => yes
-			_ => no
-		}) {
-			refused(n, "${n} is a list of its own, a list of ${type_text(wanted)} only as a copy: write `${n} as ${type_text(wanted)}`")
-		}
+		if not n is List { only_copied(n, wanted) }
 		return with_type_of(refitted(with_items(n, items_of(n).map(item => converted(item, item_type(wanted)!, s, item, LIST_HOLDS, f))), n), wanted)
 	}
 	read = read_type(given, wanted, s) ?? refused(n, "this value reads as no other type")
