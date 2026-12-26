@@ -1,9 +1,9 @@
 #!/usr/bin/env wax
 # The ground moving: the last day's strong earthquakes as the USGS reports them (GeoJSON, updated each minute, no key).
-# The feed goes on with each new quake as it is reported; take(n) stops after n
+# quakes(5) goes on with each new quake as it is reported; quakes_now(5) are those of the last day
 # output: live: the strong quakes of the last day
 use earthquakes
 
-for quake in quakes(5).take(3) {
+for quake in quakes_now(5) {
 	print "${quake.title}" + (if quake.tsunami == 1 then "  🌊 tsunami warning" else "")
 }
