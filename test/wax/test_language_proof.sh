@@ -210,7 +210,7 @@ check_read "loops, counted loops, break, continue, early returns, raises and % a
   power(int, int) → int
   greatest_divisor(int, int) → int"
 check "a finished call of the kernel's emitted level_same answers whether two levels are one, for all levels" "$(theorems_said terms)" \
-"terms_compile rests on propext
+"terms_compile rests on Classical.choice, Quot.sound, propext
 runtime_compiles rests on propext
 terms_answered rests on propext
 terms_serve rests on Classical.choice, Quot.sound, propext
@@ -246,11 +246,11 @@ check_compiled "print and what it does with the memory it shares with the host a
 check_compiled "the kernel's level and term functions, the hash of a text among them, are compiled to what their forms mean" terms \
 "  hashed(text, int) → int
   level_hash(Level) → int
-  universe(Level) → Term
   level_with(Level, list<text>, list<Level>) → Level
-  with_levels(Term, list<text>, list<Level>) → Term
+  universe(Level) → Term
   after_arguments(Term, list<Term>) → Term
-  replaced_by(Term, int, Term) → Term"
+  replaced_by(Term, int, Term) → Term
+  with_levels(Term, list<text>, list<Level>) → Term"
 check_compiled "the library's big ints, which do the int operations past the machine's words, are compiled to what their forms mean" terms \
 "  trimmed(list<int>) → Magnitude
   magnitude(int) → Magnitude
