@@ -277,8 +277,8 @@ conversion(given: Term?, wanted: Term?, s: TypingState) as Conversion? := {
 	if way != ø { return way }
 	/* two settled types the kernel holds equal are one, `P(f)` and `P((x: Prop) => f(x))` (wiki/universe.md); a subtype
 	   is a word of its own there: a list<int> is no list<nat>; so is a function value's type, which the kernel reads as
-	   its signature, `() -> Node` as Node */
-	if not [given!, wanted!].any(type => has_unknowns(type, s.el) or function_value_key(type) != ø) and kernel_equal(given!, wanted!) { return Conversion.Same }
+	   its signature, `() -> Node` as Node; and one naming a new type, `Age` of `type Age < int`, is no other's there */
+	if not [given!, wanted!].any(type => has_unknowns(type, s.el) or function_value_key(type) != ø or constants_in(type).any(word => subtype_base(word, s.records) != ø)) and kernel_equal(given!, wanted!) { return Conversion.Same }
 	# out of an any, or of a union to a part of it, the way is a check when the program runs
 	if given == ANY_TERM or is_union(given!) and union_parts(given!).any(part => part in passing_types(wanted!, s.reads)) then Conversion.Checked else ø
 }

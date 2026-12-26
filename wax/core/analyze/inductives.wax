@@ -40,6 +40,9 @@ enums_entered(records: list<Node>, s: TypingState) := {
 	for record in records {
 		enum = enum_read(record)
 		if not TYPES.environment.promised.has(constant_id(enum.word)) { continue }
+		# a subtype's values are its base's, `type Age < int`, so the kernel computes with one as with the other
+		base = subtype_base(record_term(record), s.records)
+		if base != ø and record_letters(record_declared(record)) is empty { kept_by(enum.key, base!); continue }
 		if closed(record) and (cases_of(record) is not empty or is_structure(record)) { enums[enum.key] = enum } else { cases_assumed([enum]) }
 	}
 	keys = enums.keys

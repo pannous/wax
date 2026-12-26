@@ -81,3 +81,7 @@ check("an arm's computed value is proved from its condition", refused_by(strictl
 check("an arm's condition joins what a parameter's type knows", refused_by(strictly("arm_premise_nat", POSITIVE + "h(n: nat): positive := if n == 0 then 1 else n")), "")
 check("the rest after a return is proved from the return's condition's negation", refused_by(strictly("return_premise", POSITIVE + "h(n: int): positive := {\n\tif n <= 0 { return 1 }\n\tn\n}")), "")
 check("an arm's condition proves no more than it says", refused_by(strictly("arm_premise_short", POSITIVE + "h(n: int): positive := if n <= 4 then n else 1")), "refused by unproved condition")
+
+# a new type's values are its base's, so laws compute with them. Source: wiki/subtype.md "A new type from an old one"
+AGES := "type Age < int\nolder(a: Age) as Age := int(a) + 1\nyears(a: Age) as int := int(a)\n"
+check("laws over a new type of int are proved as over int", verified("age_laws", AGES + "law one_older: years(older(Age(3))) == 4\nlaw any_older(n: int): years(older(Age(n))) == n + 1\n"), "one_older: Proved\nany_older: Proved")
