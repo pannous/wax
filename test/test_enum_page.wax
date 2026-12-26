@@ -107,3 +107,11 @@ holder_said(h: Holder) := match h {
 check("in a match on its enum a case with fields is the case, beside a class or a function of its name and named by its enum", [Holder.Limit(3), Holder.Free(4), Holder.Nobody].map(holder_said), ["limit 3", "at 4", "nobody"])
 check("beside such a case the bare name is the class or the function", "${Limit(1, 2).high} ${Free("seat")}", "2 free seat")
 check("an enum with such cases shows its values", show([Holder.Limit(3), Holder.Nobody]), "[Limit(3), Nobody]")
+enum Wheel { Round(spokes: int), Flat }
+enum Voice { Round(name: text), Silent }
+heard(x: Wheel or Voice) := match x {
+	Voice.Round(name): "voice ${name}"
+	Wheel.Round(spokes): "wheel ${spokes}"
+	other: "nothing"
+}
+check("a pattern naming its enum means that enum's case, where another enum has a case of the name", [heard(Wheel.Round(8)), heard(Voice.Round("alto")), heard(Voice.Silent)], ["wheel 8", "voice alto", "nothing"])

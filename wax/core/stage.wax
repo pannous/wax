@@ -529,6 +529,8 @@ ERROR_CASE := "Error"
 TESTED = "tested"
 # on a word called through a type, `nat.recursor(…)`: that type's name, so the call takes only definitions taking it
 OWNER := "owner"
+# on a case's name written with its enum, `Kind.Bound`: it means that enum's case alone
+WITH_ENUM := "with enum"
 /* on code that never finishes, a return, break or continue, a block ending in one, a choice all of whose arms jump, a
    call of a function that never returns: it has no type, and a join of arms skips it */
 JUMPS := "jumps"
