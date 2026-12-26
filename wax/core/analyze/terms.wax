@@ -287,7 +287,8 @@ lettered_parents(family: Term, x: Entering) as Term := {
 value_term(item: Node, frame: TypeFrame, reading: () -> Entering, s: TypingState, tried: bool = no) as Term? := {
 	waited = s.waiting
 	s.waiting = no
-	term = term_of(settled_everywhere(typed_form(item, s, frame, ø), s, frame), reading())
+	x = reading()
+	term = term_of(stated_value(settled_everywhere(typed_form(item, s, frame, ø), s, frame), x), x)
 	if term == ø and not tried and (s.typed_all or not s.waiting) { refused(item, ACTING_TYPE) }
 	s.waiting = waited or s.waiting
 	term
@@ -318,8 +319,17 @@ nearest_function(name: text, s: TypingState) as Signature? := definitions_named(
 /* a written type as typing holds it: a family applied to values read as the kernel reads it, in typing's names
    (wiki/proposition.md `Even(2 + 2)` is `Even(4)`); any other type as written */
 type_read(written: Node, frame: TypeFrame, s: TypingState) as Term := if is_family_call(written) then family_term(call_written(written)!, frame, () => frame_reading(frame, s), s) ?? refused(written, ACTING_TYPE) else type_term(written)
+/* a value as a type reads it: no check runs there, so a call checking an argument is the call itself, its condition
+   proved where the provers answer */
+stated_value(n: Node, x: Entering) as Node := {
+	conditions = nodes_in(n).flat_map(part => settling_obligations(part) ?? [])
+	if conditions is empty { return n }
+	unproved = if TYPES.proving then conditions.find(condition => not obligation_entered(condition, x.by_key, x.s, x)) else ø
+	if unproved != ø { refused(unproved!.argument, "no check runs in a type, and nothing proves this a ${type_text(unproved!.type)}") }
+	settled_everywhere(unchecked(n), x.s, TypeFrame(gamma: x))
+}
 # values read under the parameters of the function the frame types; at the top level under the variables they read
-frame_reading(frame: TypeFrame, s: TypingState, read: list<Node> = []) as Entering := frame.gamma ?? (if frame.typed_function == ø then top_reading(globals_read(read), instances_keyed(s.functions), s) else parameters_reading(frame.typed_function!, instances_keyed(s.functions), s))
+frame_reading(frame: TypeFrame, s: TypingState, read: list<Node> = []) as Entering := if frame.gamma != ø then proving_reading(frame.gamma!, instances_keyed(s.functions)) else if frame.typed_function == ø then top_reading(globals_read(read), instances_keyed(s.functions), s) else parameters_reading(frame.typed_function!, instances_keyed(s.functions), s)
 # the top level's frame: its Γ binds each global where it is given, a function's parameters it has none of
 top_frame(s: TypingState) as TypeFrame := {
 	frame = TypeFrame()

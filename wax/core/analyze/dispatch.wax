@@ -57,6 +57,9 @@ dispatching(called: Node, definitions: list<Signature>, arguments: list<Node>, t
 	if not counted.any(definition => generic_place(definition, types, s) != ø or tested_taking(definition, types, s)) {
 		return ø
 	}
+	# a law never runs, so nothing tests its arguments: `keeps(3)` of a law over a nat states it at 3, its condition proved
+	lone = lone_narrowing(definitions, types, s)
+	if lone != ø and is_law(lone!, s) { return lone }
 	/* a record's own word taking the values as they are is meant, only the record's shapes tested for beside it:
 	   `m.set(k, v)` of a SortedMap m, k an any, is never a list's set */
 	placed = records_placed(types, s)
@@ -437,6 +440,8 @@ settling_obligations(n: Node) as list<Obligation>? := match n {
 	_ => ø
 }
 settled_node(n: Node) as Node? := match n { Call(function, arguments) => fact_of(function, SETTLED_AS); _ => ø }
+# a value with each call checking an argument as the call it settles as, `double(k + 1)`, its terms to be read again
+unchecked(n: Node) as Node := rebuilt(with_term_of(settled_node(n) ?? n), unchecked)
 /* the one definition a dispatcher chooses among where each place it tests wants a subtype of the argument's type,
    `g(n: nat)` given an int: its call is that definition's once the obligations are decided yes (calls.wax settled_directly) */
 lone_narrowing(candidates: list<Signature>, types: list, s: TypingState) as Signature? := {

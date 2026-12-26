@@ -519,12 +519,12 @@ held_at(definition: Signature, at: int, given: list, s: TypingState, f: TypeFram
 /* a statement of a typed definition, a hypothesis's or its result's, at a call: the parameters it reads replaced by
    their arguments' terms, read under Γ where the call stands and fitted as the parameters take them; judged where proved */
 statement_at(statement: Term, typed: TypedFunction, given: list, s: TypingState, f: TypeFrame) as Term? := {
-	reading = if f.gamma == ø then frame_reading(f, s, given) else proving_reading(f.gamma!, instances_keyed(s.functions))
+	reading = frame_reading(f, s, given)
 	locals = parameters_locals(typed, s)
 	needed = scope_closed(reading.c, free_variables(statement).map(free))
 	read = (1 to #given).list().filter(at => needed.contains(locals#at.variable))
 	over = read.map(at => locals#at)
-	fitted = terms_applied(lambdas(over, BOOL_TERM), read.map(at => given#at), reading) ?? return ø
+	fitted = terms_applied(lambdas(over, BOOL_TERM), read.map(at => stated_value(given#at, reading)), reading) ?? return ø
 	restated(TYPES.environment, beta(lambdas(over, statement), arguments(fitted)))
 }
 /* a value's own word, a function of that name taking one parameter as takes has it: a map's, `m.keys`, beside its
