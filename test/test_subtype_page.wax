@@ -44,7 +44,6 @@ shifted(k: int) as int := next_of(3) + k
 check("a nat argument the compiler computes, given inside another function: shifted(1)", shifted(1), 5)
 # a place in the types module is named from the compiler's folder, as the module names its source files, wherever it was built
 check("a value refused in the types module names its file from the compiler's folder", failure(() => { joined = char("a" + "b"); "met" }).contains(", wanted at types/texts.wax:"), yes)
-# a condition joined by and or or is named as written
 # a value of a new type of a number goes wherever its base's does: an optional, a map, an any, another number (wiki/subtype.md)
 type Rung < int
 type Ratio < float
@@ -58,12 +57,26 @@ held_rung: any = rung
 check("a new type of a number may be missing", ["${maybe_rung}", "${maybe_ratio}"], ["2", "1.5"])
 check("and is a map's value, a float, an any", ["${rungs}", "${(rung as float) + 0.5}", "${held_rung}"], ["{low: 2}", "2.5", "2"])
 is_rung(held: any) as bool := held is Rung
-check("an any is asked for a new type of a number", [is_rung(rung), is_rung("two")], [yes, no])
+type Step < int
+is_int(held: any) as bool := held is int
+check("an any holding a new type of a number is of that type, no plain number is", [is_rung(rung), is_rung(2), is_rung(5 as Step), is_rung("two"), is_int(rung), is_int(2)], [yes, no, no, no, yes, yes])
+kind_of(x: int) as text := "int"
+kind_of(x: Rung) as text := "rung"
+kind_held(x: any) as text := kind_of(x)
+check("an any reaches the function of the type it holds", [kind_held(rung), kind_held(2)], ["rung", "int"])
+same_held(a: any, b: any) as bool := a == b
+check("anys holding a new type of a number are equal as numbers are", [same_held(rung, 2), same_held(rung, rung), same_held(rung, 3 as Rung)], [yes, yes, no])
+mixed: list<any> = [rung, 5, "a"]
+check("a list of anys keeps the type of each item", ["${mixed}", "${mixed.map(x => is_rung(x))}"], ["[2, 5, \"a\"]", "[yes, no, no]"])
+check("match asks an any for a new type", match held_rung { Rung => "a rung"; _ => "none" }, "a rung")
+given_rung: Rung? = 5 as Rung
+check("a value made one with as may be missing", ["${given_rung}", "${[5 as Rung].find(x => x == 9)}", "${[5 as Rung].find(x => x == 5)}"], ["5", "ø", "5"])
 class Ladder { top: Rung }
 check("lists and fields of a new type are equal by their values", [[rung, rung] == [rung, rung], Ladder(2 as Rung) == Ladder(3 as Rung)], [yes, no])
 all_rungs = [rung, 4 as Rung]
 ladder_counts: list<int>? = all_rungs
 check("a list of a new type is a list of its base", "${ladder_counts}", "[2, 4]")
+# a condition joined by and or or is named as written
 type digit = int where it >= 0 and it < 10
 digit_of(n: int): digit := n
 type far = int where it > 5 or it < -5
