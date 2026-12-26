@@ -18,3 +18,4 @@ check("a known zero is not missing", count is ø, no)
 reply: any = ø
 check("a missing value held as any gives way to a default", reply or "none", "none")
 check("a missing value held as any is empty and counts as no", [reply is empty, not reply, if reply then no else yes], [yes, yes, yes])
+check("a value or a yes or no is a yes or no, written or held", [0 or 5 or no, 5 or no, 0 or no], [yes, yes, no])
