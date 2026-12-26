@@ -16,7 +16,7 @@ ELLIPSIS := "…"
 # whether n lies in one of the ascending ranges
 in_ranges(n: int, ranges: list<list<int>>): bool := {
 	at = ranges.index_where(range => n <= range[1])
-	at > 0 and n >= ranges[at - 1][0]
+	at > 0 and n >= ranges#at[0]
 }
 # the columns one code point takes
 char_width(c: codepoint): int := if in_ranges(ord(c), zero_ranges) then 0 else if in_ranges(ord(c), wide_ranges) then 2 else 1

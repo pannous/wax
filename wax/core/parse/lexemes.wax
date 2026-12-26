@@ -62,7 +62,7 @@ CLOSERS := ")]}"
 # The closer balancing the bracket at `open` is at this position, or -1 if there is none.
 bracket_end(r: Reader, open: int) as int := {
 	opener = r.code[open]
-	closer = CLOSERS.codepoints[OPENERS.find(opener) - 1]
+	closer = CLOSERS.codepoints#(OPENERS.find(opener))
 	depth = 0
 	at = open
 	while at < r.n {

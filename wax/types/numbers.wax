@@ -143,14 +143,26 @@ type double = float
 # the natural numbers (wiki/number.md), and their recursor (wiki/enum.md "The recursor"): `nat.recursor(0, (k, double_k) => double_k + 2, n)`
 type nat = int where it >= 0
 # the two counts of indexing (wiki/indexing.md): an index counts from 0, as `xs[i]` does, a position from 1, as `xs#p`
-type index = int where it >= 0
-type position = int where it >= 1
+type index < int
+type position < int
+# arithmetic keeps the kind, and the distance of two of a kind is a plain count
++(i: index, count: int) as index := (int(i) + count) as index
+-(i: index, count: int) as index := (int(i) - count) as index
+-(i: index, other: index) as int := int(i) - int(other)
++(p: position, count: int) as position := (int(p) + count) as position
++(i: index, other: index) as never := raise "two indexes have no sum: index ${int(i)} + index ${int(other)}"
++(p: position, other: position) as never := raise "two positions have no sum: position ${int(p)} + position ${int(other)}"
+-(p: position, count: int) as position := (int(p) - count) as position
+-(p: position, other: position) as int := int(p) - int(other)
 # a byte is a number from 0 to 255 (wiki/number.md): `byte(65)` is one, `byte()` is 0, so `xs: 10·byte` is ten zeros
 type byte = int where it >= 0 and it <= 255
 byte(n: int = 0) as byte := n
 # a case's two counts, for any enum: `Coin.Dime as index` 2, `as position` 3 (wiki/enum.md "Cases and numbers")
 index(e: enum) as index := prim case_number(e)
-position(e: enum) as position := index(e) + 1
+position(e: enum) as position := position(index(e))
+# each counted the other way, where the other is wanted; both count from the end where they are negative
+@read index(p: position) as index := (if p > 0 then int(p) - 1 else if p < 0 then int(p) else raise "0 is no position, so no index: nothing was found") as index
+@read position(i: index) as position := position_of_index(int(i)) as position
 recursor(base: T, step: (nat, T) -> T, n: nat) as T := if n == 0 then base else step(n - 1, recursor(base, step, n - 1))
 # the natural numbers' words
 zero: nat := 0
