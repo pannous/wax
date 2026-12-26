@@ -887,7 +887,8 @@ is_type_former(type: Term?) as bool := match (type ?? return no).shape {
    places: a family alone is no type. Typing keeps it bare (analyze/letters.wax takes_any_item: such a parameter forces no instance of its
    own), so only the kernel's readings fill it */
 any_items(type: Term) as Term := {
-	if reads_others(type) { return any_items(narrowed_type(type)!) }
+	# a condition on other values, none given here, is its parent (kernel_type); given them, `below(n)`, it stays
+	if is_word(type) and reads_others(type) { return any_items(narrowed_type(type)!) }
 	family = if is_word(type) then declared_at(TYPES.environment, constant_id(type)) else ø
 	if family != ø and is_type_former((family!).type) {
 		places = arrow_parts((family!).type)
