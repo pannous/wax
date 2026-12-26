@@ -220,7 +220,11 @@ type_test_typed(n: Node, arguments: list, s: TypingState, f: TypeFrame) as Node 
 	if held_kind or asked_when_run(written, type, s.records) { return boxed_tested(typed, written, n) }
 	# a value a word makes a T, `float(n: int)`, `i32(n: int)`: one that reads back as itself, `3 is float`, never 2^53 + 1
 	made = new_reads(written, s.records.reads).any(read => conversion(type, read.given, s) == Conversion.Same) or is_plain(type) and read_found(written, type, s.records.reads) != ø and definitions_named(type_word(written), s).any(word => word.result == written and word.parameters == [type])
-	if made { return with_fact(read_back(typed, type_word(written), type, n, s, f), TESTED, type_fact(written)) }
+	if made {
+		back = read_back(typed, type_word(written), type, n, s, f)
+		# (only a plain value is then known as a T, which as_wanted makes of it; an enum's case read as its text stays the case)
+		return if is_plain(type) then with_fact(back, TESTED, type_fact(written)) else back
+	}
 	# an unknown that holds function values is a function before it settles
 	known_tested(typed, written == FUNCTION_TERM and s.members.has(variable_id(type)) or conversion(type, written, s) in [Conversion.Same, Conversion.Read, Boxed], n, s, f)
 }
