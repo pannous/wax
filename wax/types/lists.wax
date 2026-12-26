@@ -50,7 +50,7 @@ count(parts: (T) -> list<U>, of: T) as int := #parts(of)
 # (types/maps.wax) is copied unless the copy is shallow
 copy(x: T, shallow: bool) as T := x
 copy(xs: list<T>, shallow: bool) as list<T> := if shallow then xs else copy(xs)
-copy(xs: list<T>) as list<T> := xs[0 ..]
+copy(xs: list<T>) as list<T> := xs[0 .. #xs]
 # A copy of a list of lists or maps shares none of them with the original.
 copy(xs: list<list<T>>) as list<list<T>> := xs.map(items => copy(items))
 copy(xs: list<map<K, V>>) as list<map<K, V>> := xs.map(m => copy(m))
