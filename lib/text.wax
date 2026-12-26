@@ -131,7 +131,7 @@ place_outside_quotes(t: text, part: text, from: int): int? := {
 # the text before mark's first place and the text after it, ø when t holds no mark
 split_once(t: text, mark: text): list<text>? := {
 	at = find(t, mark)
-	if at == 0 then ø else [t[0:at - 1], t[at - 1 + #mark:]]
+	if at == 0 then ø else [t[0:at], t[at + #mark:]]
 }
 # [the text before the first mark, the text after it]; [t, ""] without a mark
 split_off(t: text, mark: text): list<text> := split_once(t, mark) ?? [t, ""]

@@ -150,6 +150,8 @@ type position < int
 -(i: index, count: int) as index := (int(i) - count) as index
 -(i: index, other: index) as int := int(i) - int(other)
 +(p: position, count: int) as position := (int(p) + count) as position
++(count: int, i: index) as index := i + count
++(count: int, p: position) as position := p + count
 +(i: index, other: index) as never := raise "two indexes have no sum: index ${int(i)} + index ${int(other)}"
 +(p: position, other: position) as never := raise "two positions have no sum: position ${int(p)} + position ${int(other)}"
 -(p: position, count: int) as position := (int(p) - count) as position

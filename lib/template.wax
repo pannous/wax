@@ -33,13 +33,13 @@ template_tokens(t: text): list<Token> := {
 			found.add(Token(Literal, t[read:], ""))
 			read = #t
 		} else {
-			if start > read + 1 { found.add(Token(Literal, t[read:start - 1], "")) }
-			inside = start - 1 + #open
+			if start > read + 1 { found.add(Token(Literal, t[read:start], "")) }
+			inside = start + #open
 			triple = open == OPENING and t[inside:inside + 1] == "{"
 			ending = if triple then "}" + close else close
-			end = find(t, ending, inside + 1)
+			end = find(t, ending, inside)
 			if end == 0 { raise "template: a tag opened and never closed: ${open}${t[inside:]}" }
-			content = trim(t[inside:end - 1])
+			content = trim(t[inside:end])
 			read = end - 1 + #ending
 			kind = if triple then Raw else SIGILS.get(content[0:1]) ?? Escaped
 			name = if kind == Escaped then content else trim(content[1:])
@@ -82,7 +82,7 @@ standalone_trimmed(tokens: list<Token>): list<Token> := {
 		}
 		if at + 1 < #out {
 			after = out[at + 1].content
-			out[at + 1] = Token(Literal, if after.contains(LINE_BREAK) then after[find(after, LINE_BREAK):] else "", "")
+			out[at + 1] = Token(Literal, if after.contains(LINE_BREAK) then after[find(after, LINE_BREAK) + 1:] else "", "")
 		}
 	}
 	out
