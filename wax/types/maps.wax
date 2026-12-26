@@ -105,6 +105,8 @@ set(to: V, of: map<K, V>, key: K) := {
 }
 # Return a new list of the map's keys in the order they were set: `{a: 1, b: 2}.keys()` is ["a", "b"].
 keys(m: map<K, V>) as list<K> := copy(held_keys(m))
+# dir({a: 1, b: 2}) lists the keys, as dir of an object its names (wiki/reflection.md)
+dir(m: map<K, V>) as list<K> := keys(m)
 # `for` walks a map's keys: `for key in {a: 1, b: 2}` walks "a" and "b" (wiki/inventions.md).
 walked(m: map<K, V>) as list<K> := held_keys(m)
 # `for key, value in` walks the map itself, whose walk is its keys: `for key, value in {a: 1}` walks "a" with 1.
