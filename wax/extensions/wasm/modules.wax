@@ -130,9 +130,10 @@ foreign_value(path: text, header: text) as text := "${header} = prim foreign(\"$
    share; the rest of its code travels as packed code in its wax section, every statement of a phrase (a class, its
    constructor, its show) together. The library's functions run on the one memory every program calling it imports (core/emit/wasm.wax), so a
    text placed for a C call is where that call reads it */
-compiled_once(module: Module, records: Records, code: list<Node>) as list<Signature> := {
+compiled_once(module: Module, typed_code: list<Node>) as list<Signature> := {
+	records = added_records(Records(), typed_code)
 	statements = top_level_statements(module.code)
-	open = open_functions(code)
+	open = open_functions(typed_code)
 	defining: map<text, Node> = {}
 	for statement in statements.filter(statement => declaration_of(statement) != ø) { defining[place_key(declaration_name(declaration_of(statement)!))] = statement }
 	typed = module.signatures.filter(signature => is_function(signature) and all_typed(signature, records) and compiled_body(defining[signature.key]) and not definition_key(signature.definer) in open)
