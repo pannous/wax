@@ -7,13 +7,14 @@ use core.bindings
 use kernel.forms
 
 class Library { code: Block; scopes: map<text, Scope>; signatures: list<Signature> = [] }
-/* A library module is bound except for its functions, which typing binds in the module's scope when it reaches them.
+/* A library module is bound except for its functions, which typing binds in the module's scope when it reaches them; a
+   word declared @read is bound at once, as the types it names say which values it reads.
    The scope is kept for each file the module's statements come from, including the files it includes. */
 library_bound(library: Block, modules: list<Module>, types: list<Signature> = []) as Library := costed(Stage.Bind, () => {
 	known = identified_program(library, types, modules)
 	scopes: map<text, Scope> = {}
 	for statement in known.statements { scopes[file_of(statement) ?? ""] = known.scope }
-	Library(finished(known, statements_computed(known.statements).map(statement => if statement is Define then with_fact(statement, Fact.Unbound, True) else bound(statement, known.scope, PROGRAM_DEPTH))), scopes)
+	Library(finished(known, statements_computed(known.statements).map(statement => if statement is Define and annotation(statement, Annotation.Reading) == ø then with_fact(statement, Fact.Unbound, True) else bound(statement, known.scope, PROGRAM_DEPTH))), scopes)
 })
 # A program's statements have their defining names identified and a scope to bind in.
 class Identified { code: Node; statements: list<Node>; scope: Scope; ids: Definers }

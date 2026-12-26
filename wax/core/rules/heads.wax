@@ -21,7 +21,7 @@ heads_of(language: Language, n: Node) as list<text> := match n {
 	Symbol(name) => [WORD_HEAD + head_word(n), NO_HEAD]
 	_ => [NO_HEAD]
 }
-key_heads(op: Op) as list<text> := ["key " + (op as text), NO_HEAD]
+key_heads(op: Op) as list<text> := ["key " + text(op), NO_HEAD]
 /* A list is indexed under its bracket and separator, then its bracket alone: `$then... if $c` is a space phrase
    starting with a hole, indexed there, not among rules tried on any code. A one-part pattern matches any separator,
    so it waits under its bracket. */

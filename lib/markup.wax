@@ -238,7 +238,7 @@ bound_html(bound: Bound) as text := {
 	value = bound.value
 	if value is bool { return " type=\"checkbox\"" + attribute_html("checked", value) }
 	if value is int { return " type=\"number\" step=\"1\"" + attribute_html("value", value) }
-	if value is float { return " type=\"number\" step=\"any\"" + attribute_html("value", value) }
+	if value is number { return " type=\"number\" step=\"any\"" + attribute_html("value", value) }
 	attribute_html("value", value)
 }
 /* an attribute as HTML writes it: a list as its words, a map as style declarations, yes as the bare name, no and ø

@@ -43,24 +43,29 @@ bound_to(name: Node, definer: Node, f: TypeFrame) := {
 	f.bound = if first_held(name, definer) then others else others + [Bound(key, name, definer)]
 }
 /* An assignment of another type creates its own binding, with the name as its definer, also where a loop before the name's own first line gave it a value. A global has one storage
-   location for every function, so only the program may give it another type, and no function may read it. */
+   location for every function, so only the program may give it another type. */
 rebound(name: Node, s: TypingState, f: TypeFrame) := {
+	definer = own_definer(name, name, s)
 	if is_bound(name, Global) {
 		if f.typed_function != ø {
 			refused(name, "a function gives ${name} a value of another type than the program gives it: write `${name}: any` where the program first gives it one")
 		}
-		s.rebound_globals += [place_key(defined_at(name))]
+		s.rebound_globals += [definer]
 	}
-	bound_to(name, own_definer(name, name, s), f)
+	bound_to(name, definer, f)
 }
-/* Functions may not read a global that the program gives values of other types: they read one storage location of one
-   type, which differs at their calls. */
-global_reads_checked(s: TypingState) := if s.rebound_globals is not empty {
-	for read in s.function_globals {
-		if place_key(defined_at(read)) in s.rebound_globals {
-			refused(read, "a function reads ${read}, which the program gives values of other types: write `${read}: any` where the program first gives it one")
+/* Functions read one storage location of one type, so a global they read holds the wider of its values' types from its
+   first one on, an int's float; one given values neither of whose types holds the other is refused. The names widened
+   since the typing began are typed anew. */
+global_reads_checked(noted: int, s: TypingState) := {
+	for name in s.rebound_globals {
+		read = s.function_globals.find(each => place_key(defined_at(each)) == place_key(defined_at(name))) ?? continue
+		types = [defined_at(name), name].map(definer => definer_type(name, definer, s, TypeFrame()))
+		if joined_type(types#1, types#2, s) in [ø, ANY_TERM, union_type(types)] or not widened(name, types, name, s) and #s.widened == noted {
+			refused(read, "a function reads ${name}, which the program gives values of other types: write `${name}: any` where the program first gives it one")
 		}
 	}
+	if #s.widened > noted { refused_all(s, []) }
 }
 
 /* The parts of a choice are typed in turn from the bindings before it, then joined: each part whose binding of a
@@ -114,7 +119,7 @@ met(n: Node, typed: list, ends: list<list<Bound>>, entry: list<Bound>, s: Typing
 	typed
 }
 # This is the type of a name's binding.
-definer_type(name: Node, definer: Node, s: TypingState, f: TypeFrame) as Term := type_keyed(place_key(definer), variables_of(name, s, f)) ?? refused(definer, "a binding met without its type")
+definer_type(name: Node, definer: Node, s: TypingState, f: TypeFrame) as Term := filled(s.el, type_keyed(place_key(definer), variables_of(name, s, f)) ?? refused(definer, "a binding met without its type"))
 # Unlike types where paths meet join as any, with a message after typing is done.
 any_joined(name: Node, types: list<Term?>, n: Node, s: TypingState) as Term := {
 	s.retypings.add(place_of(n) + "${name} holds ${types.map(type => type_text(type)).join(" or ")} where these paths meet, ${HOLDS_ANY}")

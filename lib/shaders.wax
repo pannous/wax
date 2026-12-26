@@ -9,6 +9,7 @@
    the last shader; a shader reads a field as `$ink(at)`, the latest drawn this frame, else last frame's.
    `hash(cell)` in any shader is a number from 0 to below 1 that stays the same for a cell, unless the block defines its own.
    `computed(kernel, arrays, workgroups)` runs a compute shader over lists of numbers and gives them back. */
+include "extra/fast_decimals.wax"
 use color
 use gpu_passes
 use lib.host.native.gpu

@@ -91,8 +91,8 @@ glyphs_read(r: Reader, c: text) := {
 	symbol_token(r, end)
 }
 
-# `12`, `-3`, `1_000`, `3.5`, `3.`, `1e-3`, `0xFF`, `0b101`: an int, or a float when it has a point or a negative exponent
-# DEBT: a decimal literal is a binary float (f64), not exact: `0.1 + 0.2` is 0.30000000000000004, and `1e21` shows 1e21
+# `12`, `-3`, `1_000`, `3.5`, `3.`, `1e-3`, `0xFF`, `0b101`: an int, or a decimal when it has a point or a negative exponent
+# DONE: a decimal literal is a binary float (f64), not exact: `0.1 + 0.2` is 0.30000000000000004, and `1e21` shows 1e21
 #   where warp gives 1000000000000000000000. Fix: an exact number kind (see types/floats.wax).
 number_read(r: Reader) := {
 	end = r.at

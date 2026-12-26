@@ -137,7 +137,7 @@ node_packed(p: Packer, n: Node) := {
 		Number(value) => bytes_added(p, signed(number_bits(value)))
 		Text(value) => text_packed(p, p.written(value))
 		Symbol(name) => text_packed(p, name)
-		Key(left, op, right) => text_packed(p, op as text)
+		Key(left, op, right) => text_packed(p, text(op))
 		List(items, bracket, separator) => {
 			number_packed(p, items.length)
 			text_packed(p, text(bracket))
@@ -191,7 +191,7 @@ leaf_text(n: Node) as text := match n {
 	Meta(node, data) => ""
 	Text(value) => value
 	Symbol(name) => name
-	Key(left, op, right) => op as text
+	Key(left, op, right) => text(op)
 	List(items, bracket, separator) => list_leaf(bracket, separator)
 	_ => ""
 }

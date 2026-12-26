@@ -4,6 +4,7 @@
 # MeshletDrawingPipeline (MIT); the code here is new. Coarsening is only a stride-2 heightfield (notes/meshlets.md).
 # A point is [x, y, z], a triangle three points; a plane is [nx, ny, nz, d], inside where n·p + d >= 0; a place is
 # [x, z, yaw, scale]: a point p of a tree becomes (x, 0, z) + scale · R(yaw) · p, world y up.
+include "extra/fast_decimals.wax"
 use bits
 use file
 use geometry

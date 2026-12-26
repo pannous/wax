@@ -115,7 +115,7 @@ joins_glyph(r: Reader, width: int) as bool := {
 
 # Read a key's `:`, `=` or `:=`.
 key_token(r: Reader, op: Op) := {
-	spelling = op as text
+	spelling = text(op)
 	token(r, LexemeKind.Key, Symbol(spelling), spelling.length)
 	r.tokens.last.op = op
 }

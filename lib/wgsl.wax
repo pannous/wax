@@ -1,6 +1,7 @@
 /* The standard module wgsl (wiki/graphics.md "Shaders written in wax"): a function `f(x, y)` of the program giving a color,
    three numbers [r, g, b] from 0 to 1 or a Color, is a fragment shader. `paint(f, width, height)` paints it, on the CPU where no graphics card can, and
    `shader_of(f)` is its WGSL. */
+include "extra/fast_decimals.wax"
 use shaders
 use gpu_passes
 use color
