@@ -10,16 +10,13 @@ rule axioms of $f => axioms_of($f)
 # `help(f)` is what f says of itself (wiki/reflection.md; extensions/reflection.wax)
 rule help($f) => $f.help
 rule dir($f: function) => $f.reflection_words
-# A list conversion calls its word to make a copy; an any holding a list is first read as a list of anys
+# A list conversion calls its word, which checks each item, `[0]` in an any is no list<positive>, and copies it
 # (below). TODO the rule for every container word, `($value: $name) as $name<$parts...>`, needs the rule
 # engine to match one $name twice and a typed hole on a variable word: not known to work, so written for list alone
-rule ($value: list) as list<$item> => { converted: list<$item> = list($value); converted }
-# An any holding a list is read as a list of anys first, so each item is checked (`[0]` in an any is no list<positive>).
-rule ($value: any) as list<$item> => { items: list<any> = $value; converted: list<$item> = list(items); converted }
 # A type with parts names no function: the value has that type; `[] as list<text>` is an empty list of texts.
 # A converted list is a deep copy: `ps as list<int>` grows apart from ps (wiki/subtype.md
 # "Lists of a subtype")
-rule $value as list<$item> => { converted: list<$item> = $value; copy(converted) }
+rule $value as list<$item> => { converted: list<$item> = list($value, yes); copy(converted) }
 rule $value as $name<$parts...> => { converted: $name<$parts...> = $value; converted }
 # An optional conversion gives a missing value if it raises: `"x" as int?` is a missing int (wiki/optional.md);
 # what the value itself raises is raised on, only the conversion is tried.
