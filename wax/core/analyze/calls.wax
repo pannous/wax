@@ -11,6 +11,7 @@
 use folder
 use core.errors
 use core.stage
+use core.paths
 use types.questions
 use core.bindings
 use core.rules.patterns
@@ -350,8 +351,8 @@ call_chosen(n: Node, called: Node, scopes: list, given: list, expected: Term?, s
 }
 /* the function of the program that a call of it passes over for one of its name further out (wiki/use.md): one written
    for a type of the program, `text(c: Color)`, or an operator stands beside the others, and a call a rule wrote is not
-   the program's: none is passed over */
-passed_over(called: Node, meant: Signature, candidates: list<Signature>, home: text, count: int, s: TypingState) as Signature? := if has_fact(called, DERIVED) or not is_alpha(meant.name#1) or meant.module == home or s.library_scopes.has(home) or not candidates.any(one => one.key == meant.key) then ø else candidates.find(own => own.module == home and takes_count(own, count, s) and own.parameters.compact().flat_map(constants_in).map(word => file_of(declared_by(word) ?? Empty)).compact().all(file => s.library_scopes.has(file)))
+   the program's, nor is one in a library's file: none is passed over */
+passed_over(called: Node, meant: Signature, candidates: list<Signature>, home: text, count: int, s: TypingState) as Signature? := if has_fact(called, DERIVED) or not is_alpha(meant.name#1) or meant.module == home or s.library_scopes.has(home) or home.contains("/${LIBRARY_FOLDER}/") or not candidates.any(one => one.key == meant.key) then ø else candidates.find(own => own.module == home and takes_count(own, count, s) and own.parameters.compact().flat_map(constants_in).map(word => file_of(declared_by(word) ?? Empty)).compact().all(file => s.library_scopes.has(file)))
 /* the letters of a list or a map read as one of wider parts where the call writes into it, each the list's own type:
    `ps.add(3)` of a list<positive> is add's at T = positive, so the 3 is checked; none where the call only reads
    (wiki/subtype.md) */
