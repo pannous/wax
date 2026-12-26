@@ -110,7 +110,7 @@ held_in_any(given: Term, at: Node, p: Emission) as Held := {
 	index = if word != ø then box_index(p.m, word!) else if type == FUNCTION_TERM then function_base(p.m) else referenced(layout_of(type, p.m, p.records) ?? []) ?? refused(at, "a value any holds is tested for references and plain values, not this type")
 	opened_box = if word != ø then box_opened(word!, p) else []
 	record = record_named(p.records, type)
-	test = if function_parts(type) != ø then helper_call(p, "is ${type_text(type, yes)}", q => signature_test_function(function_parts(type)!, q)) else if record == ø then heap_instruction(REF_TEST, index) else helper_call(p, "is ${place_key(record_declared(record!))}", q => record_test_function(record!, q))
+	test = if function_parts(type) != ø then helper_call(p, "is ${type_text(type, yes)}", q => signature_test_function(function_parts(type)!, q)) else if record == ø or word != ø then heap_instruction(REF_TEST, index) else helper_call(p, "is ${place_key(record_declared(record!))}", q => record_test_function(record!, q))
 	Held(test, heap_instruction(REF_CAST, index) + opened_box)
 }
 /* The test of an any for a signature, `(int) -> int`: its struct, holding a function of just that wasm type, so a cast
