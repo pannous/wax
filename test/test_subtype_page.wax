@@ -76,6 +76,8 @@ check("lists and fields of a new type are equal by their values", [[rung, rung] 
 all_rungs = [rung, 4 as Rung]
 ladder_counts: list<int>? = all_rungs
 check("a list of a new type is a list of its base", "${ladder_counts}", "[2, 4]")
+rung_above(n: int) as Rung := { if n > 9 { return n }; n + 1 }
+check("each value a function gives is of the new type it says", [is_rung(rung_above(1)), is_rung(rung_above(10))], [yes, yes])
 # a condition joined by and or or is named as written
 type digit = int where it >= 0 and it < 10
 digit_of(n: int): digit := n
