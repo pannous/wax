@@ -1,0 +1,6 @@
+# a list of any values is joined by their texts (wiki/list.md), those of a class giving its own text too
+use test.check
+
+class Badge { owner: text; text() := "badge of " + owner }
+things: list<any> = [1, "x", Badge("Ann")]
+check("a list of any values joins their texts, a class's own among them", things.join("-"), "1-x-badge of Ann")

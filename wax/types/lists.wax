@@ -204,7 +204,7 @@ product(xs: list<int>) as int := xs.fold(1, (total, x) => total * x)
 product(xs: list<float>) as float := xs.fold(1.0, (total, x) => total * x)
 /* Joining puts the separator between the items' texts: `["a", "b"].join(", ")` is "a, b", `['a', 'b'].join("")`
    is "ab", `[1, 2].join(" ")` is "1 2"; each text's bytes are copied once into a text of the joined length. */
-join(xs: list<T>, separator: text) as text := xs.map(x => text(x)).join(separator)
+join(xs: list<T>, separator: text) as text := xs.map(x => text(x) as text).join(separator)
 join(xs: list<text>, separator: text) as text := {
 	if xs is empty { return "" }
 	count = byte_count(separator) * (#xs - 1)
