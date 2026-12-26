@@ -1,5 +1,5 @@
 # a function with a written result may end in a call of one whose result is found only from its body (wiki/type-inference.md)
-use scripted
+use test.wax.scripted
 use test.check
 
 OUTER := "outer(n: int) as any := { if n == 0 { return \"end\" }\n\tinner(n - 1) }\n"
