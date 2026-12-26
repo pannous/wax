@@ -389,6 +389,7 @@ pattern_bound(pattern: Node, scope: Scope, depth: int) as Node := match named_pa
 /* A name in a pattern: a case binds as one even when two enums have a case of that name, as the subject's enum picks
    among them (core/analyze/matching.wax pattern_typed); any other name as anywhere */
 pattern_name_bound(name: Node, scope: Scope, depth: int) as Node := {
+	if has_fact(name, WITH_ENUM) { return name }
 	if not names_case(name, scope) { return resolved(name, scope, depth) }
 	with_fact(with_binding(name, DefinitionKind.Case), DEFINED_AT, definitions_meant(text(name), scope)#1.definer)
 }
@@ -397,7 +398,7 @@ pattern_shape(called: Node, fields: list, scope: Scope) as Node := pattern_taken
 /* a declared pattern's bare name, `Tagged`, is its call naming each hole by the hole's own name, `Tagged(label)`, each
    name's id the bare name's and the hole's; a case named by its enum, `Kind.Bound(i)`, is the case, `Bound(i)` */
 named_pattern(pattern: Node, scope: Scope) as Node := {
-	match pattern { Call(called, fields) => if fields is not empty and qualified_case(called, fields#1, Text(text(called)), scope) != ø { return refitted(Call(called, fields.drop(1)), pattern) }; _ => ø }
+	match pattern { Call(called, fields) => if fields is not empty { return refitted(Call(qualified_case(called, fields#1, Text(text(called)), scope) ?? return pattern, fields.drop(1)), pattern) }; _ => ø }
 	if pattern is symbol and inverse_meant(pattern, scope) != ø { return placed_like(Call(pattern, []), pattern) }
 	builder = (if pattern is symbol then pattern_builder_meant(pattern, scope) else ø) ?? return pattern
 	placed_like(Call(pattern, fact_items(builder, PATTERN_HOLES).map(hole => with_fact(placed_like(symbol(text(hole)), pattern), DEFINER, Text("${definer_id(pattern)} ${hole}")))), pattern)
@@ -694,7 +695,7 @@ qualified_case(n: Node, subject: Node, key: Node, scope: Scope, given: int = 0) 
 	meant = record_meant(scope, text(subject))
 	for definition in named_in(scope, text(key)) {
 		if definition.owner == text(subject) and (definition.kind == DefinitionKind.Case or definition.fields != given) and (meant == ø or file_of(definition.definer) == file_of((meant!).definer)) {
-			return with_fact(with_binding(placed_like(symbol(text(key)), n), definition.kind), DEFINED_AT, definition.definer)
+			return with_fact(with_fact(with_binding(placed_like(symbol(text(key)), n), definition.kind), DEFINED_AT, definition.definer), WITH_ENUM, True)
 		}
 	}
 	ø

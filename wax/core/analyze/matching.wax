@@ -245,7 +245,7 @@ shape_named(pattern: Node, s: TypingState) as Term? := shaped(word_term(text(fac
 names_subject_case(pattern: Node, type: Term, s: TypingState) as bool := pattern is symbol and case_named(type, pattern, s) != ø
 
 # The case of a name in an enum is returned, or ø where the type is no enum or has no such case.
-case_named(type: Term, name: Node, s: TypingState) as Node? := cases_of(record_named(s.records, type) ?? return ø).find(case => text(case_name(case)) == text(name))
+case_named(type: Term, name: Node, s: TypingState) as Node? := cases_of(record_named(s.records, type) ?? return ø).find(case => text(case_name(case)) == text(name) and (not has_fact(name, WITH_ENUM) or place_key(defined_at(name)) == place_key(case_name(case))))
 case_in_enum_typed(name: Node, s: TypingState, subject: Term? = ø) as Node := case_typed_as(name, name, [], s, subject_holder(name, subject, s))
 /* the type a case pattern's value has on a subject of its enum: the subject's; of a case writing the member it gives,
    that member, or the subject's where the match finds the member's letters, `refl` on an `Equal(int, a, b)`;
