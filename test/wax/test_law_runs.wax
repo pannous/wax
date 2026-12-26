@@ -41,6 +41,8 @@ COIN := "enum Coin { Penny, Nickel, Dime }\ncents(c: Coin): int := match c { Pen
 check("a law of a function matching an enum's cases is proved by computing", verdicts("dime", COIN + "law dime: cents(Dime) == 10\n"), "dime: Proved")
 # a law with a hypothesis is tried where the hypothesis holds, and shows the value that breaks it there (wiki/proof.md
 # "A parameter whose type is a statement is a hypothesis")
+check("a law is tried on the numbers it names and those beside them", verdicts("named_numbers", "law implied(a: nat): a < 4 implies a < 3\nlaw far(n: int): n != 7345\n"), "implied: FAILED, counterexample a = 3\nfar: FAILED, counterexample n = 7345")
+check("a law with a hypothesis is tried on the numbers the hypothesis names", verdicts("named_given", "law past(a: int, h: a > 50): a > 51\n"), "past: FAILED, counterexample a = 51")
 check("a law with a hypothesis is tried where it holds", verdicts("hypothesis", "law low(a: int, h: a <= 1): a < 1\n"), "low: FAILED, counterexample a = 1")
 # a hypothesis guards its statement: a trial where it fails never runs the statement, so b / b never divides by zero
 check("a hypothesis guards the statement it is given for", verdicts("guarded", "law guarded(b: int, h: b != 0): b / b == 1\n"), "guarded: Tested")
