@@ -34,12 +34,13 @@ case_typed(n: Node, subject: Node, arms: list, s: TypingState, f: TypeFrame, exp
 	if witness != ø and expected == EMPTY_TERM { return refitted(Case(subject, typed), n) }
 	if witness != ø { typed += [raising_arm("no case for ${pattern_text(witness#1)}", n, subject, type, s, f, expected)] }
 	# An arm added here receives the Case's expected type; the arms join only where all expect the same type.
-	wanted = (1 to #typed).list().map(at => if at > #arms then expected else arm_wanted#at)
+	wanted = (1 to #typed).list().map(at => if at > #arms then expected else arm_expected(arm_pattern(typed#at), subject, f, expected, s))
 	shared = wanted.all(type => type == expected)
 	joined = if shared then parts_type(typed, s, expected) else expected
 	if gives_proofs_only(type) and (joined == ø or not in_prop(joined)) { rule_refused(n, VALUE_TYPE, "a proof of ${type_text(type)} cannot decide data, only another proof: test the condition instead") }
-	fitted = (1 to #typed).list().map(at => arm_as(typed#at, if shared then joined else wanted#at, s, f))
-	joined_of(refitted(Case(subject, fitted), n), fitted, s, expected)
+	fitted = (1 to #typed).list().map(at => arm_as(typed#at, if shared then joined else wanted#at, s, f, not shared))
+	made = refitted(Case(subject, fitted), n)
+	if shared then joined_of(made, fitted, s, expected) else with_type_of(made, expected)
 }
 # Which case proved a proposition is not kept, so a match on its proof gives only a proof (kernel/inductive.wax CaseFacts).
 gives_proofs_only(type: Term) as bool := not (inductive_facts(TYPES.environment, head(type)) ?? return no).any_motive
@@ -71,9 +72,9 @@ cast_led(casts: list<Node>, typing: () -> Node, result: Node, s: TypingState, f:
 	typed_like(refitted(Block(bound + [typed]), result), typed)
 }), s, f)
 /* an arm whose result is as the match's type has it, `10` of `1 => 10; _ => ø` boxed as an int?; converted in the
-   match's frame, so a retyped result takes its term there */
-arm_as(arm: Arm, type: Term?, s: TypingState, f: TypeFrame) as Node := match arm { Arm(pattern, result) => {
-	given = as_wanted(result, type, s, f)
+   match's frame, so a retyped result takes its term there; refused where it does not fit a type of the arm's own */
+arm_as(arm: Arm, type: Term?, s: TypingState, f: TypeFrame, own: bool = no) as Node := match arm { Arm(pattern, result) => {
+	given = if own then converted(result, type!, s, result, FUNCTION_GIVES, f) else as_wanted(result, type, s, f)
 	typed_like(refitted(Arm(pattern, given), arm), given)
 } }
 # A pattern names a variable that takes the value, `x` but not `_`.
