@@ -1,0 +1,608 @@
+hint: /home/user/wax/test/test_indexing_page.wax line 37:61: from + 1 is a position, counted from 1: this is the item tens#(from + 1): check("a position in brackets reads its item", [tens[from], tens[from + 1], tens …
+hint: /home/user/wax/test/test_indexing_page.wax line 37:77: 1 + from is a position, counted from 1: this is the item tens#(1 + from): check("a position in brackets reads its item", [tens[from], tens[from + 1], tens …
+✓ [] indexes from 0
+✓ # counts positions from 1
+✓ find gives a position in characters
+✓ xs[1:3] slices indexes 1 up to 3 as in Python
+✓ a map's key in brackets
+✓ a map's key after a dot
+✓ byte_index_of gives an offset in bytes from 0
+✓ a key that is no index reaches the class's own #
+✓ a spaced # counts
+✓ insert takes an index
+✓ a negative index or position reads from the end
+✓ a text's too
+✓ and is set from the end
+✓ a position in brackets reads its item
+✓ a slice starts at a position's item
+✓ a slice ends before a position's item
+✓ a text's slice too
+✓ a range of positions walks its numbers
+— took 1 s
+— ran to its end
+✓ every item fits a test
+✓ an item fits a test
+✓ a list holds an item
+✓ texts joined by a separator
+✓ an item's position, 0 for none: [10, 20].index_of(20)
+✓ an item's position, 0 for none: [10, 20].index_of(5)
+✓ the first item that fits a test
+✓ two lists joined: #joined
+✓ two lists joined: joined#3
+✓ each item's result
+✓ the items that fit a test
+✓ the items of optionals that hold a value
+✓ each item's list of results, joined
+✓ an item in a list: 2 in [1, 2]
+✓ an item in a list: 5 in [1, 2]
+✓ the items combined from a first value
+✓ a row in brackets is a list: [1, 2 / 3, 4] holds two rows: #rows
+✓ a row in brackets is a list: [1, 2 / 3, 4] holds two rows: rows#2#1
+✓ rows of keys in braces are one map
+✓ a slice takes the items at a range's places, counting from 0, up to the list's end: #sliced
+✓ a slice takes the items at a range's places, counting from 0, up to the list's end: sliced#1
+✓ an empty list takes its item type from what is added: doubles#3
+✓ an empty list takes its item type from what is added: #squares(4)
+✓ an empty list takes its item type from what is added: counted([])
+✓ an empty list nothing adds to counts no items: #[]
+✓ an empty list nothing adds to counts no items: count_before
+✓ an empty list nothing adds to counts no items: #nothing_added
+✓ a one-letter text beside texts is a text
+✓ the first items of a list, and the rest after them
+✓ a list's items summed
+✓ a list sorted by a key, equal keys in their order
+✓ an empty list typed by its later use: added_later.sum()
+✓ an empty list typed by its later use: #never_added
+✓ a list sorted by a key named by
+✓ a list's items spread into another list: #spread
+✓ a list's items spread into another list: spread#5
+✓ a list's last item
+✓ a list of lists shown and searched, each word typed for its item type
+✓ an empty list beside lists of ints is one too
+✓ a list's text is its items' texts in brackets: text([1, 2, 3])
+✓ a list's text is its items' texts in brackets: text([[1], [2, 3]])
+✓ a list's count, also written length or size: counting.count
+✓ a list's count, also written length or size: counting.length
+✓ a list's count, also written length or size: [1].size
+✓ two lists are equal when their items are, in order: [1, 2] == [1, 2]
+✓ two lists are equal when their items are, in order: [1, 2] == [2, 1]
+✓ two lists are equal when their items are, in order: ["a"] != ["a", "b"]
+✓ a list's items joined by their texts
+✓ a copied list grows apart from the first: #original
+✓ a copied list grows apart from the first: #copied
+✓ += grows a list in place: grown += [5, 6] and grown += 7
+✓ + makes a new list: [#grown, #appended]
+✓ += on an empty list is + on it: started += [5 6]
+✓ += on a list of anything is + on it: anything += [5 6]
+✓ a field's [] is each instance's own list: second_bag.items after first_bag.items += [1]
+✓ a list's items without their repeats, each where it first appears
+✓ an optional value is in a list when it is there, a missing one in none: found(2) in [1, 2]
+✓ an optional value is in a list when it is there, a missing one in none: found(3) in [1, 2]
+✓ an optional value is in a list when it is there, a missing one in none: found(0) in [1, 2]
+✓ an optional value is in a list when it is there, a missing one in none: [1, 2].contains(found(1))
+✓ a missing value is in a list that holds a missing value: found(0) in [found(1), found(0)]
+✓ a missing value is in a list that holds a missing value: found(0) in [found(1)]
+✓ a list finds its first item that fits a test, none when no item does
+✓ a list of optional ints takes an int, which it holds as an int?: #optionals
+✓ a list of optional ints takes an int, which it holds as an int?: optionals#3 ?? 0
+✓ an empty list where an optional list is the result is a list of the item type it holds
+✓ a function of any list called on a list before its item type settles and on one of that type is one function: emptiness_before#1
+✓ a function of any list called on a list before its item type settles and on one of that type is one function: emptiness_before#2
+✓ a function of any list called on a list before its item type settles and on one of that type is one function: empty(unsettled)
+✓ a list of a shape's values joins a list of the type it narrows
+✓ a program's own length and count are two names; size still reads as count
+✓ a list of items that have an order sorts by itself
+✓ a list sorted by a comparison
+✓ a slice by indexes, xs[1:3]
+✓ a slice by expressions, xs[start - 1: end - 1] and xs[0:end - 3]
+✓ a key's value takes the rest of its phrase, glued or not
+✓ a slice open at its end, xs[1:] and xs[end - 2:]
+✓ reverse gives the items in the other order, a new list
+✓ min and max of a list: its least and greatest item
+✓ the library's # read through an item
+✓ product of a list, of ints and of floats
+✓ ø added to a list of optionals
+✓ a list's text quotes its texts, as show does
+✓ items chained after a call with a named block argument
+✓ a list started empty is the list of what is added, for a generic too
+✓ a list<any> parameter takes a list<int>
+✓ a slice is the list of its items
+✓ a slice of a slice
+✓ an item set in a slice changes the slice
+✓ an item set in a slice leaves the list it is cut from
+✓ an item added to a slice ends the slice
+✓ an item added to a slice leaves the list it is cut from
+✓ an item set in the list leaves a slice cut from it
+✓ an item added to the list leaves a slice cut from it
+✓ a slice's item popped is its last
+✓ an item popped from a slice leaves the list it is cut from
+✓ a bare list parameter given an empty list nothing settles: vacant([])
+✓ an empty list filled from a bare list parameter, its function's result the body's: #gathered([1, 2])
+✓ an if's arms join before a letter takes them: a list<Node> through an arm narrowed to a Symbol
+✓ a slice and the list it is cut from each add after the list grew
+✓ an item added where a slice still sees the list leaves the slice
+✓ each runs a function on every item
+✓ a plural type word is a list of its singular
+✓ a plural type word is a list also where a function has the word
+✓ a declared type is itself before the plural of another
+✓ a plain number is written into a list of a subtype
+✓ a number known when the program runs is checked at the write
+✓ slice(from, end) stops before its end
+✓ a parenthesized filter is closed: its slice is the filtered list's
+✓ xs#(2 to 3) is positions 2 through 3
+✓ xs#(2…3) is a range too
+✓ Todo list is a list of Todo
+✓ and as a field's type
+✓ a class the program names `Shop list` is that class
+✓ a list's items join in a type each fits, whichever comes first
+✓ a list of three has no item at place 4
+✓ a list of three takes no item at place 4
+✓ a list of three has no slice from 4
+✓ a list of three has no item at place 4294967297
+✓ a list of three takes no item at place 4294967297
+✓ a list of three has no slice from 4294967297
+✓ a list of three has no item at place 1180591620717411303424
+✓ a list of three takes no item at place 1180591620717411303424
+✓ a list of three has no slice from 1180591620717411303424
+✓ a list of three has no item at place -4294967295
+✓ a list of three takes no item at place -4294967295
+✓ a list of three has no slice from -4294967295
+✓ a list of three has no item at place -1180591620717411303424
+✓ a list of three takes no item at place -1180591620717411303424
+✓ a list of three has no slice from -1180591620717411303424
+✓ a write past a list's end changes none of its items
+— took 5 s
+— ran to its end
+✓ space, comma and semicolon in brackets form the same list
+✓ a block's items run in order, the last one its value
+✓ a function's block yields its last item
+✓ a map written on two lines keeps both keys: keys_on_lines.a
+✓ a map written on two lines keeps both keys: keys_on_lines.b
+✓ a space before a glued sign starts a new item; spaced or glued minus subtracts: [a -1]
+✓ a space before a glued sign starts a new item; spaced or glued minus subtracts: [a - 1]
+✓ a space before a glued sign starts a new item; spaced or glued minus subtracts: [a-1]
+✓ outside brackets too, a value before a glued sign starts a list: a -1
+✓ += with a list joins it
+✓ the list words work as a method or as a function: [3 1 1 2].unique()
+✓ the list words work as a method or as a function: unique([3 1 1 2])
+✓ a spread splices a list into a list literal
+✓ pop gives the last item
+✓ a map is shared by the names holding it
+✓ copy gives a list that grows apart
+✓ 1 to 4 includes 4, 1..4 does not: #(1 to 4)
+✓ 1 to 4 includes 4, 1..4 does not: #(1..4)
+✓ in is yes or no: 2 in held
+✓ in is yes or no: 5 in held
+✓ add appends
+✓ round brackets with commas are a plain list
+✓ + appends an item that is no list
+✓ an empty list started with [] takes an item
+✓ Python's pop takes out the item at a place counting from 0: popped.pop(1)
+✓ Python's pop takes out the item at a place counting from 0: #popped
+✓ Python's clear takes every item out
+✓ Python's extend adds a list's items in place
+✓ Python's reversed and tuple: reversed([1 2 3])
+✓ Python's reversed and tuple: tuple([1 2])
+✓ Python's pop of a map gives a key's value and takes the key out: popped_map.pop("a")
+✓ Python's pop of a map gives a key's value and takes the key out: #popped_map
+✓ Python's update gives a map another map's keys
+✓ Python's setdefault gives a missing key its default: defaulted.setdefault("b", 3)
+✓ Python's setdefault gives a missing key its default: defaulted.setdefault("a", 9)
+✓ Python's setdefault gives a missing key its default: #defaulted
+✓ size, count and # count items, len too: size(counted)
+✓ size, count and # count items, len too: count(counted)
+✓ size, count and # count items, len too: #counted
+✓ size, count and # count items, len too: counted.size
+✓ size, count and # count items, len too: len(counted)
+✓ norm is a list's Euclidean length, length stays the count: norm([3, 4])
+✓ norm is a list's Euclidean length, length stays the count: norm([3.0, 4.0])
+✓ a map is shown in wax notation
+✓ a spread written *xs as in Python, beside a product
+✓ values parted by blanks in round brackets are a list
+✓ a round list of spaced values counts its items
+✓ values parted by blanks are a list without brackets too
+✓ round lists of spaced values join as lists do
+✓ Python's index counts from 0, wax's index_of from 1: [10 20 30].index(20)
+✓ Python's index counts from 0, wax's index_of from 1: [10 20 30].index_of(20)
+✓ spaced values given to a name are a list
+✓ a definition naming it takes it as its parameter
+✓ a block naming it is a function of it
+✓ where keeps the items that fit a condition on it
+✓ a function value's own it stays its own
+✓ a space before a glued sign starts a new item outside brackets too
+✓ values parted by blanks in braces are a list
+✓ list of a type declares a typed list
+✓ a number times a type with a middle dot is a list of that many items: 3·int
+✓ xs.count(2) is how often 2 is in xs
+✓ max and min of a list and a bound hold each item to it
+✓ a slice from one place up to another
+✓ a list of any shows each value as its own type shows it
+✓ so does a list whose items' types are found
+✓ and a value of one type or another
+— took 1 s
+— ran to its end
+✓ a map's entries need no commas
+✓ a semicolon parts the rows of a matrix
+✓ a function of a number given a list maps over it
+✓ Python's items gives a map's entries
+✓ a plural type name is a list of it
+✓ the first item of a split text
+✓ 10·byte is ten initialized bytes
+✓ int list is [int] in English order
+✓ copy is deep
+✓ clone is deep
+✓ a list on the right of + concatenates onto a list of any
+— took 2 s
+— ran to its end
+✓ a loop runs while its condition holds
+✓ an early return's value
+✓ the end's value when no return runs
+✓ a return in one part of an If
+✓ a counting loop's sum
+✓ a comparison chooses
+✓ break leaves the loop
+✓ continue starts the next run
+✓ a block of one keyword phrase
+✓ until loops until its condition holds
+✓ for counts through a range
+✓ for takes each item of a list
+✓ continue in a for moves to the next item
+✓ a for inside a for
+✓ a range held in a name counts its ints
+✓ a for loop walks a range, written or named, by its # word: written
+✓ a for loop walks a range, written or named, by its # word: held
+✓ a block indented below a loop is its body
+✓ a range walked without naming its item names it it
+✓ a loop's head ends in a colon: for and while
+✓ a range's end is read once: for i in 0..n { n = 10 } runs n times
+✓ a for over an empty list or a range counting down runs no round
+✓ break leaves a for
+✓ writing a for's item leaves the list's item
+✓ writing the loop's name changes only this round
+✓ a range ending below its start runs no round
+✓ a loop in a function ends by its return
+✓ for walks an instance by its next() until ø
+✓ a for loop walks a falling range
+✓ a for loop walks a list an any holds
+✓ a loop over keys and values is all a block holds
+✓ a sum that starts at 0 adds floats
+✓ a break leaves the loop with the sum so far
+✓ a continue goes on with the sum so far
+✓ a while's condition reads the number its body makes a float
+✓ a sum in nested loops adds floats
+✓ a number a loop replaces by a text is either
+✓ a name a loop gives a number is given a text after it
+✓ a loop's own name is given a text after it
+✓ a name an if gives a number is given a text after it
+— took 2 s
+— ran to its end
+✓ float arithmetic and comparison
+✓ float division
+✓ a call picks the overload of its operands' types: if 2 * 3 == 6 then "int" else "other"
+✓ a call picks the overload of its operands' types: if 2.0 * 3.0 != 6.5 then "float" else "other"
+✓ a group is computed first
+✓ compound assignments
+✓ the largest int is an int
+✓ the texts of floats: "${0.1} ${1.5} ${1.0e21} ${-0.0} ${1.0 / 3.0} ${0.1 + 0.2} ${2.5e-5} ${0.000001} ${-2.5}"
+✓ the texts of floats: "${1.0 / 0.0} ${-1.0 / 0.0} ${0.0 / 0.0} ${trunc(2.7)} ${floor(-2.5)} ${ceil(2.1)}"
+✓ the smaller and the larger of two ints: min(3, 2)
+✓ the smaller and the larger of two ints: max(3, 2)
+✓ % of ints is Euclidean, the remainder never negative, and ÷ its quotient (wiki/Footguns.md): -7 ÷ 2
+✓ % of ints is Euclidean, the remainder never negative, and ÷ its quotient (wiki/Footguns.md): -7 % 3
+✓ % of ints is Euclidean, the remainder never negative, and ÷ its quotient (wiki/Footguns.md): 7 % -3
+✓ % of ints is Euclidean, the remainder never negative, and ÷ its quotient (wiki/Footguns.md): 7 ÷ -3
+✓ a power of an int and of a float: text(2 ^ 10)
+✓ a power of an int and of a float: text(1.5 ^ 2)
+✓ a power of an int and of a float: text(2.0 ^ -1)
+✓ a negated power past the largest int is exact, alone and in a list
+✓ an int's sign turned by a leading -
+✓ a float read from its text
+✓ a number read from a text beyond an int's range
+✓ a character made from its code
+✓ a character's code, and a float's 64 bits as an int: ord('a')
+✓ a character's code, and a float's 64 bits as an int: float_bits(1.0)
+✓ a value made into its own type is itself
+✓ a value as a bool: no and 0 written as text are no, any other value its truth: bool("no")
+✓ a value as a bool: no and 0 written as text are no, any other value its truth: bool("0")
+✓ a value as a bool: no and 0 written as text are no, any other value its truth: bool("yes")
+✓ a value as a bool: no and 0 written as text are no, any other value its truth: bool("")
+✓ a value as a bool: no and 0 written as text are no, any other value its truth: bool([])
+✓ a value as a bool: no and 0 written as text are no, any other value its truth: bool(3)
+✓ a value as a bool: no and 0 written as text are no, any other value its truth: "no" as bool
+✓ a float's whole part, toward zero: int(2.7)
+✓ a float's whole part, toward zero: 2.7 as int
+✓ a float's whole part, toward zero: int(-2.7)
+✓ rem and ⦼ give the truncated remainder, of the dividend's sign (wiki/Footguns.md): -7 rem 3
+✓ rem and ⦼ give the truncated remainder, of the dividend's sign (wiki/Footguns.md): -7 ⦼ 3
+✓ rem and ⦼ give the truncated remainder, of the dividend's sign (wiki/Footguns.md): 7 rem -3
+✓ an int widens to a float: compared, added, passed, and a number against an int
+✓ chr is another name of char
+✓ comparisons chain: 3 > 2 > 1
+✓ comparisons chain: 1 < 3 < 2
+✓ a program's function chained is its own beside a chain of comparisons
+✓ a comparison compared with ==
+✓ a chain's middle value is computed once: 1 < counted(2) < 3
+✓ a chain's middle value is computed once: calls == 1
+✓ round gives a float's nearest whole number, a half away from zero: round(2.5)
+✓ round gives a float's nearest whole number, a half away from zero: round(-2.5)
+✓ round gives a float's nearest whole number, a half away from zero: round(1.4)
+✓ round gives a float's nearest whole number, a half away from zero: (7.6).round
+✓ a shift left and a shift right that keeps the sign: (1 << 4) - 1
+✓ a shift left and a shift right that keeps the sign: -16 >> 2
+✓ a shift right that shifts zeros in: -1 >>> 60
+✓ a shift right past every bit leaves the sign
+✓ a big int is its quotient times the divisor and the rest
+✓ exclusive or, of ints bit by bit and of bools
+✓ bits_float turns float_bits back: a float's 64 bits and the float of them
+✓ abs gives a number's distance from zero
+✓ min and max of two floats, as of two ints
+✓ a square root: sqrt(16.0)
+✓ a square root: sqrt(2.0) * sqrt(2.0) > 1.99
+✓ √ of a float
+✓ √ of a perfect square, before a call
+✓ a number's int stays an int through arithmetic chosen when the program runs
+✓ a float to a float power: 2.0 ^ 0.5 is √2
+✓ zero to a float power: 0.0 ^ 0.5 is 0
+✓ equality chains: 1 + 1 == 2 == 2
+✓ equality chains: 1 + 1 == 2 == 3
+✓ % of words is Euclidean as of ints (wiki/Footguns.md): -7 % 3 as i64
+✓ ÷ of words is Euclidean as of ints (wiki/Footguns.md): -7 ÷ 2 as i64
+✓ x is float asks whether a float holds x without loss (wiki/Footguns.md): 3 is, 2^53 + 1 is not
+✓ where x is float holds, the branch reads x as a float
+✓ an int of a float past 64 bits is that float's exact int: int(2.0^80)
+✓ a float32 global holds its value
+✓ a float32 held in an any keeps its value
+✓ the smallest int is written as one negative literal
+✓ a float's remainder is never negative
+✓ tau is two pi, euler e
+✓ an int past 64 bits as a float is the nearest float
+✓ a chain of four values
+✓ a held int meets a float
+✓ two held ints stay exact
+✓ a list of ints and floats has a sum
+✓ two equal negative factors give their exact product
+✓ a product of small factors is no other big int
+— took 7 s
+— ran to its end
+✓ a decimal without its leading zero
+✓ a number glued to a name multiplies it
+✓ a number glued to a square multiplies the square
+✓ a negated number glued to a square stays negated
+✓ a number glued before a power multiplies the power
+✓ a number glued after division multiplies the divisor
+✓ a number glued after a power multiplies the exponent
+✓ a fraction glyph is a number
+— took 1 s
+— ran to its end
+✓ wax verify proves a law
+✓ wax verify writes the certificates of the proofs it found beside the program
+✓ a law proved with the certificates of an earlier run is proved
+✓ wax verify --again trusts no certificate and writes them afresh
+✓ a missing certificate file is said in a line, the law proved by searching
+✓ a certificate file wax's key did not sign is refused by name
+✓ the types module's certificates leave every verdict as it is without them
+✓ certified runs say what runs without certificates say, the axioms too
+✓ wax verify --all checks the laws of the modules the program uses
+✓ only wax build --certificates writes certificates
+✓ every law program has the verdicts of a search whether it reads the certificates its own first run wrote
+✓ the certificate check gives no verdict on a program whose runs end at a limit
+✓ kept declarations the key did not sign turn their certificates off in a line, the law proved by searching
+✓ a run with verify's warm state says what the run without it said
+✓ a program with laws is not certified until wax verify certifies it
+✓ wax verify --stage-costs says each stage's cost
+✓ wax verify without a program says how it is called
+✓ wax verify refuses an option it has not
+✓ a certificate one build signed is taken by another build of the same kernel
+✓ a class's own text keeps the certificates of what calls it
+✓ the first wax verify in a fresh build folder proves a law
+— took 1245 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 7 s
+— ran to its end
+✓ the kernel takes a count only as its one literal: none below zero, none with a limb out of range, no Large for a small one
+✗ Lean takes every module, no theorem left open: got ./levels.said:levels.lean:1635:55: error: Type mismatch
+./terms.said:terms.lean:13:34: error(lean.unknownIdentifier): Unknown identifier `module.program.places`, expected 
+✗ the kernel's rules of universe levels are right: simplifying, a function type's level, comparing and equating levels: got levels.lean:1635:55: error: Type mismatch
+levels.lean:1654:120: error: Type mismatch
+levels.lean:1670:14: error: Tactic `rfl` failed: The left-hand side
+levels.lean:1671:24: error: Type mismatch
+levels.lean:1673:4: error: 'show' tactic failed, pattern
+levels.lean:1676:4: error: 'show' tactic failed, pattern
+levels.lean:1682:124: error: Type mismatch
+isZero_sound rests on propext
+neverZero_sound rests on Quot.sound, propext
+simplified_value rests on Quot.sound, propext
+imaxLevel_value rests on Quot.sound, propext
+lastStep_sound rests on Fail, Quot.sound, propext
+levelAtMost_sound rests on # (list<Level>, int) -> Level, # (list<text>, int) -> text, Fail, Quot.sound, level_at_most (Level, Level) -> bool, level_with (Level, list<text>, list<Level>) -> Level, propext, sorryAx
+levelsEqual_sound rests on # (list<Level>, int) -> Level, # (list<text>, int) -> text, Fail, Quot.sound, level_at_most (Level, Level) -> bool, level_with (Level, list<text>, list<Level>) -> Level, propext, sorryAx, expected isZero_sound rests on propext
+neverZero_sound rests on Quot.sound, propext
+simplified_value rests on Quot.sound, propext
+imaxLevel_value rests on Quot.sound, propext
+lastStep_sound rests on Fail, Quot.sound, propext
+levelAtMost_sound rests on # (list<Level>, int) -> Level, # (list<text>, int) -> text, Fail, Quot.sound, level_at_most (Level, Level) -> bool, propext
+levelsEqual_sound rests on # (list<Level>, int) -> Level, # (list<text>, int) -> text, Fail, Quot.sound, level_at_most (Level, Level) -> bool, propext
+✓ a Lean file proves the types library's laws itself, none taken from its certificates
+✓ where the guards of an int row hold, the machine's words give the exact int
+✓ the compiled kernel puts values into a term, takes names out of it and compares terms as the calculus says
+✓ the compiled kernel gives a term its levels, a function type its first arguments and a free variable its value as the calculus says
+✓ the compiled kernel makes, adds, subtracts, multiplies and compares numbers of any size exactly, by the machine's own instructions alone
+✓ the compiled kernel divides numbers of any size exactly, and the big ints add, multiply, divide toward zero and compare as ints do
+✓ the compiled kernel keeps each int past the small ones once, at a place that stands for it
+✓ the compiled kernel's functions for ints past the machine's words add, multiply, divide and compare as ints
+✓ a host that takes every byte keeps what the proofs ask of one, and a write changes the program's memory only where its count goes
+✓ a finished call of code that stands for forms ends as the forms mean: a value, a raise or a trap
+✓ code that the checker accepts stands for its forms
+✓ the runtime's own code does the int operations past a word for the program that shares its store, compares its texts and joins them
+✓ print passes a text's bytes and a line's end on to the host, all of them or the first ones and the program ends, whatever the host answers
+✗ a finished call of factorial's emitted wasm gives the kernel's own factorial, for every int: got , expected factorial_runs rests on Classical.choice, Quot.sound, propext
+factorial_compiles rests on propext
+factorial_in_wasm rests on Classical.choice, Quot.sound, propext
+✗ the emitted wasm of these functions, the library's own among them, is what their forms compile to: got , expected   -(int) → int
+  abs(int) → int
+  ÷(int, int) → int
+  %(int, int) → int
+  euclidean(int, int, int, int, int) → int
+  !=(bool, bool) → bool
+  not(bool) → bool
+  Range(int, int) → Range
+  #(Range) → int
+  #(Range, int) → int
+  ==(bool, bool) → bool
+  position_of_index(int) → int
+  walked(Range) → Range
+  min(int, int) → int
+  max(int, int) → int
+  factorial(int) → int
+  greatest(int, int) → int
+✓ loops, counted loops, break, continue, early returns, raises and % are compiled to what their forms mean
+✗ a finished call of the kernel's emitted level_same answers whether two levels are one, for all levels: got terms.lean:13:34: error(lean.unknownIdentifier): Unknown identifier `module.program.places`
+terms.lean:13:34: error(lean.unknownIdentifier): Unknown identifier `module.program.entries`
+terms.lean:13:34: error(lean.unknownIdentifier): Unknown identifier `module.program.places`
+terms.lean:13:34: error(lean.unknownIdentifier): Unknown identifier `module.program.entries`
+terms.lean:13:34: error(lean.unknownIdentifier): Unknown identifier `module.program.places`
+terms.lean:13:34: error(lean.unknownIdentifier): Unknown identifier `module.program.entries`
+terms.lean:13:34: error(lean.unknownIdentifier): Unknown identifier `module.program.places`
+terms.lean:13:34: error(lean.unknownIdentifier): Unknown identifier `module.program.entries`
+terms.lean:13:34: error(lean.unknownIdentifier): Unknown identifier `module.program.places`
+terms.lean:13:34: error(lean.unknownIdentifier): Unknown identifier `module.program.entries`
+terms.lean:13:34: error(lean.unknownIdentifier): Unknown identifier `module.program.places`
+terms.lean:13:34: error(lean.unknownIdentifier): Unknown identifier `module.program.entries`
+terms.lean:13:34: error(lean.unknownIdentifier): Unknown identifier `module.program.places`
+terms.lean:13:34: error(lean.unknownIdentifier): Unknown identifier `module.program.entries`
+terms.lean:13:34: error(lean.unknownIdentifier): Unknown identifier `module.program.places`
+terms.lean:13:34: error(lean.unknownIdentifier): Unknown identifier `module.program.entries`
+terms.lean:13:34: error(lean.unknownIdentifier): Unknown identifier `module.program.places`
+terms.lean:13:34: error(lean.unknownIdentifier): Unknown identifier `module.program.entries`
+terms_compile rests on Classical.choice, Quot.sound, propext, sorryAx
+terms.lean:16:45: error(lean.unknownIdentifier): Unknown identifier `module.runtime.places`
+terms.lean:16:67: error(lean.unknownIdentifier): Unknown identifier `module.runtime.entries`
+runtime_compiles rests on propext, sorryAx
+terms.lean:19:87: error(lean.unknownIdentifier): Unknown identifier `module.runtime.entries.lookup`
+terms.lean:19:126: error: Invalid projection: Type of
+terms.lean:21:41: error(lean.unknownIdentifier): Unknown identifier `module.program.places`
+terms.lean:21:63: error(lean.unknownIdentifier): Unknown identifier `module.runtime.places`
+terms.lean:21:85: error(lean.unknownIdentifier): Unknown identifier `module.runtime.entries`
+terms.lean:22:198: error(lean.unknownIdentifier): Unknown identifier `module.runtime.places`
+terms.lean:22:220: error(lean.unknownIdentifier): Unknown identifier `module.runtime.entries`
+terms.lean:23:30: error(lean.unknownIdentifier): Unknown identifier `module.program.places.slow`
+terms.lean:29:41: error(lean.unknownIdentifier): Unknown identifier `module.program.places`
+terms.lean:29:81: error(lean.unknownIdentifier): Unknown identifier `module.runtime.places`
+terms.lean:33:39: error(lean.unknownIdentifier): Unknown identifier `module.runtime.entries`
+terms.lean:33:176: error(lean.unknownIdentifier): Unknown identifier `module.runtime.places`
+terms.lean:34:95: error(lean.unknownIdentifier): Unknown identifier `module.program.places`
+terms.lean:35:25: error(lean.unknownIdentifier): Unknown identifier `module.program.places.equal`
+terms.lean:35:115: error(lean.unknownIdentifier): Unknown identifier `module.runtime.places`
+terms.lean:35:137: error(lean.unknownIdentifier): Unknown identifier `module.runtime.entries`
+terms.lean:36:97: error(lean.unknownIdentifier): Unknown identifier `module.program.places`
+terms_answered rests on propext, sorryAx
+terms_serve rests on Classical.choice, Quot.sound, propext, sorryAx
+terms_refusing rests on propext, sorryAx
+terms.lean:43:61: error(lean.unknownIdentifier): Unknown identifier `module.program.entries.lookup`
+terms.lean:46:35: error(lean.unknownIdentifier): Unknown identifier `module.program.places`
+terms.lean:46:57: error(lean.unknownIdentifier): Unknown identifier `module.program.entries`
+terms.lean:54:36: error(lean.unknownIdentifier): Unknown identifier `module.program.entries`
+terms.lean:55:25: error(lean.unknownIdentifier): Unknown identifier `module.program.places`
+terms.lean:63:128: error: (kernel) application type mismatch
+level_same_in_wasm rests on Classical.choice, Quot.sound, propext, sorryAx
+terms.lean:97:76: error: (kernel) application type mismatch
+terms.lean:104:66: error: (kernel) application type mismatch
+terms.lean:110:68: error: (kernel) application type mismatch
+terms.lean:118:86: error: (kernel) application type mismatch
+terms.lean:124:69: error: (kernel) application type mismatch
+terms.lean:130:76: error: (kernel) application type mismatch
+placed_all_in_wasm rests on Classical.choice, Quot.sound, propext, sorryAx
+bound_from_in_wasm rests on Classical.choice, Quot.sound, propext, sorryAx
+same_in_wasm rests on Classical.choice, Quot.sound, propext, sorryAx
+with_levels_in_wasm rests on Classical.choice, Quot.sound, propext, sorryAx
+after_arguments_in_wasm rests on Classical.choice, Quot.sound, propext, sorryAx
+replaced_by_in_wasm rests on Classical.choice, Quot.sound, propext, sorryAx, expected terms_compile rests on Classical.choice, Quot.sound, propext
+runtime_compiles rests on propext
+terms_answered rests on propext
+terms_serve rests on Classical.choice, Quot.sound, propext
+terms_refusing rests on propext
+level_same_in_wasm rests on Classical.choice, Quot.sound, propext
+placed_all_in_wasm rests on Classical.choice, Quot.sound, propext
+bound_from_in_wasm rests on Classical.choice, Quot.sound, propext
+same_in_wasm rests on Classical.choice, Quot.sound, propext
+with_levels_in_wasm rests on Classical.choice, Quot.sound, propext
+after_arguments_in_wasm rests on Classical.choice, Quot.sound, propext
+replaced_by_in_wasm rests on Classical.choice, Quot.sound, propext
+✗ the kernel's emitted module, once loaded and started, has the store those calls begin with: got beginning is not checked: one before it failed, expected terms_loaded rests on Classical.choice, Quot.sound, propext
+begins rests on Quot.sound, propext
+program_installed rests on Quot.sound, propext
+joins rests on Quot.sound, propext
+compares rests on Classical.choice, Quot.sound, propext
+loaded_serves rests on Classical.choice, Quot.sound, propext
+statements_run rests on Classical.choice, Quot.sound, propext
+✗ the kernel program's emitted main, called in the store its loading leaves, passes yes, yes, no, yes, yes and yes on to the host, each on its line, or the first bytes of that and the program ends: got printed is not checked: one before it failed
+Goes.wrapped rests on Classical.choice, Quot.sound, propext
+Goes.tried rests on Classical.choice, Quot.sound, propext
+program is not checked: one before it failed, expected program_says rests on Classical.choice, Quot.sound, propext
+Goes.wrapped rests on Classical.choice, Quot.sound, propext
+Goes.tried rests on Classical.choice, Quot.sound, propext
+statements_say rests on Classical.choice, Quot.sound, propext
+main_says rests on Classical.choice, Quot.sound, propext
+✓ print and what it does with the memory it shares with the host are compiled to what their forms mean
+✗ the kernel's level and term functions, the hash of a text among them, are compiled to what their forms mean: got   hashed(text, int) → int
+  level_hash(Level) → int
+  universe(Level) → Term
+  replaced_by(Term, int, Term) → Term, expected   hashed(text, int) → int
+  level_hash(Level) → int
+  level_with(Level, list<text>, list<Level>) → Level
+  universe(Level) → Term
+  after_arguments(Term, list<Term>) → Term
+  replaced_by(Term, int, Term) → Term
+  with_levels(Term, list<text>, list<Level>) → Term
+✗ the library's big ints, which do the int operations past the machine's words, are compiled to what their forms mean: got   trimmed(list<int>) → Magnitude
+  magnitude(int) → Magnitude
+  compared(Magnitude, Magnitude) → int
+  sum(Magnitude, Magnitude) → Magnitude
+  difference(Magnitude, Magnitude) → Magnitude
+  product(Magnitude, Magnitude) → Magnitude
+  divided(Magnitude, Magnitude) → Division
+  big(int) → Big
+  carried_below(int, int) → bool, expected   trimmed(list<int>) → Magnitude
+  magnitude(int) → Magnitude
+  compared(Magnitude, Magnitude) → int
+  sum(Magnitude, Magnitude) → Magnitude
+  difference(Magnitude, Magnitude) → Magnitude
+  product(Magnitude, Magnitude) → Magnitude
+  divided(Magnitude, Magnitude) → Division
+  big(int) → Big
+  int_of(Big) → int
+  carried_sum(int, int) → int
+  carried_difference(int, int) → int
+  carried_product(int, int) → int
+  carried_quotient(int, int) → int
+  carried_remainder(int, int) → int
+  carried_below(int, int) → bool
+✓ functions that match an enum's cases, literals and cases inside cases, and build new ones are compiled to what their forms mean
+✓ functions that join texts are compiled to what their forms mean
+✓ a finished call of deposit's emitted wasm changes that account's balance by the amount and no other object
+✓ lists that are made, read, grown and written are compiled to what their forms mean
+✓ a variable all functions share, a constant kept from its first read and a text's bytes are compiled to what their forms mean
+— took 1262 s
+— ran to its end
+✓ every sample of the playground's menu has a name of its own
+✓ the samples' packages are fetched
+✓ every headless sample compiles
+⊘ acceleration/gpu_f16.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ graphics/meshlet_grid.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ sound/sound_kick_samples.wax: skipped, ./kick.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+✓ every sample with a kept text prints it
+— took 1167 s
+— ran to its end
