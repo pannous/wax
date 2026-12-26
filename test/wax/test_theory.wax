@@ -40,3 +40,8 @@ check("a type a function chooses by a bool is the type chosen", ran("computed_ki
 check("a build refusing a type computed by a function whose body it does not read names wax verify", ran("computed_unread", "kind(b: bool): Type := {\n\tchosen = if b then int else text\n\tchosen\n}\ntakes(n: kind(yes)) as int := n + 1\nprint(takes(3))").contains("kind(yes) is a type computed by a function: a build reads no body of kind, `wax verify` does"), yes)
 check("the verify door computes that type", said_of("computed_kind_read", COMPUTED_KIND), "")
 check("a name of a type computed by a function the build does not read is refused, not a crash", ran("computed_global", "kind(b: bool): Type := if b then int else text\nheld: kind(yes) = 3\nprint(held)").contains("a build reads no body of kind"), yes)
+# wiki/proof.md: `wax verify` checks the proofs apart from the program, so a proof still in the making never stops it
+DOUBLE_EVEN := "enum Natural { zero, successor(n: Natural) }\nenum Even: Natural -> Prop { zero: Even(Natural.zero), step(e: Even(n)): Even(Natural.successor(Natural.successor(n))) }\ndouble(n: Natural): Natural := match n { zero => Natural.zero; successor(k) => Natural.successor(Natural.successor(double(k))) }\nlaw double_even(n: Natural): Even(double(n)) := match n { zero => Even.zero; successor(k) => Even.step(double_even(k)) }\n"
+check("a program runs beside a proof by induction", ran("induction_beside", DOUBLE_EVEN + "print(double(Natural.successor(Natural.zero)))"), "successor(successor(zero))")
+check("wax verify proves that law by induction", said_of("induction_proved", DOUBLE_EVEN), "double_even: Proved")
+check("a proof still in the making never stops the program", ran("proof_in_the_making", "law small: 1 + 1 == 3 := refl\nprint(2)"), "2")
