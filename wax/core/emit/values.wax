@@ -175,7 +175,7 @@ MAP_SLOTS := 2
    char) a reference to its box, a struct of the value. ø for a type that is no optional. */
 optional_layout(type: Term, m: WasmModule, records: Records) as list<int>? := {
 	base = base_of_optional(type) ?? return ø
-	word = boxed_word(base)
+	word = boxed_word(base, records)
 	if word != ø then nullable(box_index(m, word!)) else known_layout(base, m, records)
 }
 # An optional's ø is GC's null or the memory address 0.
@@ -198,15 +198,15 @@ plain_typed(m: WasmModule, word: text, made: function) as int := {
 }
 # Every form with a value that reaches the emitter has this type.
 type_of(n: Node) as Term := valued_type(n) ?? refused(n, "this reached the emitter untyped")
-/* the type word of a plain value's box, from its type: a subtype's value is boxed as its parent's, a nat as an int; ø
+/* the type word of a plain value's box, from its type: a subtype's value is boxed as its base's, a nat as an int; ø
    for a type whose values are no plain values, whatever layout a build gives them, or for no type */
-boxed_word(type: Term?) as text? := {
+boxed_word(type: Term?, records: Records) as text? := {
 	plain = erased(type ?? return ø)!
-	if is_word(plain) and type_text(plain) in BOXED_WORDS then type_text(plain) else ø
+	if is_word(plain) and type_text(plain) in BOXED_WORDS then type_text(plain) else boxed_word(subtype_base(plain, records), records)
 }
 # A plain value's type word comes from the type the typing stage gave its form.
-plain_word(form: Node) as text := {
-	boxed_word(type_of(form)) ?? refused(form, "this plain value reached the emitter without its type")
+plain_word(form: Node, records: Records) as text := {
+	boxed_word(type_of(form), records) ?? refused(form, "this plain value reached the emitter without its type")
 }
 
 /* The GC type of a function value: a struct of what it captures, in the order its type writes them; ø for a type that
