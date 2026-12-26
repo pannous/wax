@@ -41,6 +41,8 @@ entries(m: map<K, V>): list<list<any>> := keys(m).map(key => pair(key, m[key]))
 items(m: map<K, V>): list<list<any>> := entries(m)
 pair(key: any, value: any): list<any> := [key, value]
 from_pairs(pairs: list<list<any>>): map<text, any> := map_of(pairs, entry => "${entry[0]}", entry => entry[1])
+# dir({a: 1, b: 2}) gives ["a", "b"] (wiki/reflection.md)
+dir(m: map<K, V>): list<K> := keys(m)
 get_or(m: map<K, V>, key: K, fallback: V): V := m.get(key) ?? fallback
 # the first key whose value f holds for, ø for none
 find_key(m: map<K, V>, f: (V) -> bool): any := {
