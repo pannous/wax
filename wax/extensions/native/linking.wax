@@ -42,24 +42,23 @@ BINARYEN_MISSING := "wax build: linking or trimming failed; it runs Binaryen's w
 
 /* the path of the module a name names, beside the importing module unless it starts at the root, else the file of
    its name beside the importer (a seed's tools and its modules move together), else in the folder of the library a
-   compiled importer records, else in the seed folder, whose compiler compiled a program run from its source; "" where
-   no module is there, said */
+   compiled importer records, else in the seed folder, whose compiler compiled a program run from its source; where
+   no module is there, that is said and ends the run */
 module_path(name: text, importer: text) as text := {
 	recorded = if importer.ends_with(MODULE_SUFFIX) then section_text(importer, LIBRARY_SECTION) else ""
 	found = [beside(importer, name), beside(importer, name.split("/").last), recorded + "/" + name, seed_part(name)].find(path => access(path, EXISTS) == 0)
-	if found == ø { eprint("wax: no module ${name} at ${beside(importer, name)}, as ${importer} names it${if importer.ends_with(MODULE_SUFFIX) then "; where another version of wax made it, make it again: ${build_command(importer)}" else ""}") }
-	library_shared(found ?? "")
+	if found == ø { eprint("wax: no module ${name} at ${beside(importer, name)}, as ${importer} names it${if importer.ends_with(MODULE_SUFFIX) then "; where another version of wax made it, make it again: ${build_command(importer)}" else ""}"); exit(1) }
+	library_shared(found!)
 }
 /* A linked module holds a library of its own, so a program using it links the module it was linked from, beside it, and
-   shares one library with it: the linked one's section holds that file's hash. One missing or of another build is said. */
+   shares one library with it: the linked one's section holds that file's hash. One missing or of another build is said and ends the run. */
 UNLINKED_SECTION := "wax.unlinked"
 library_shared(path: text) as text := {
-	unlinked = if path == "" or path.starts_with(seed_folder) then "" else section_text(path, UNLINKED_SECTION)
-	module = path.replace(MODULE_SUFFIX, MOD_ENDING)
+	unlinked = if path.starts_with(seed_folder) then "" else section_text(path, UNLINKED_SECTION)
 	if unlinked == "" { return path }
-	if unlinked == file_hash(module) { return module }
-	eprint("wax: a program using ${path} needs ${module}, which is missing or from another build: ${build_command(path)}")
-	""
+	module = path.replace(MODULE_SUFFIX, MOD_ENDING)
+	if unlinked != file_hash(module) { eprint("wax: a program using ${path} needs ${module}, which is missing or from another build: ${build_command(path)}"); exit(1) }
+	module
 }
 file_hash(path: text) as text := "${hashed(file_text(path), HASH_RANGE)}"
 # the command that makes a module and the ones beside it again

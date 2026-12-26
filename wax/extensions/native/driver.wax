@@ -414,7 +414,7 @@ laws_checked(program: text, lean: text = "", built: text = "", certificates: tex
 	shown = verdicts_joined(kernel, tried)
 	said = refusals.filter(line => not tried.any(trial => line in refusal_of(trial)))
 	used = if laws == 0 then [] else imported_modules(laws).map(name => module_path(name, program))
-	stamped = used.filter(path => path != "" and not path.starts_with(seed_part(""))).flat_map(stamps_of)
+	stamped = used.filter(path => not path.starts_with(seed_part(""))).flat_map(stamps_of)
 	for path in [broken, ran, module] { unlink(path) }
 	LawsChecked(shown + stamped, said, refused)
 }

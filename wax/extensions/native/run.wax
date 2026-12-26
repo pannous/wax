@@ -388,7 +388,7 @@ vector_text(vector: int) as text := c_copied(long_at(vector + 8), long_at(vector
    imported module's machine code is kept beside it, as the tool's is (compiler.wax module_loaded), a console line's not. */
 instance_words(linker: int, context: int, name: text, importer: text, main: bool) as list<text> := {
 	path = module_path(name, importer)
-	module = if path == "" then 0 else if main then module_compiled(path) else module_loaded(path)
+	module = if main then module_compiled(path) else module_loaded(path)
 	instance = if module == 0 then 0 else instance_ran(linker, context, module, path, main)
 	exported: list<text> = if instance == 0 then [] else own_words(module)
 	# Reading the section copies the whole file: an imported module that exports words needs none of it.
