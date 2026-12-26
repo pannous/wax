@@ -4,6 +4,7 @@
 use folder
 use core.bindings
 use core.errors
+use core.parse.cascade
 use core.stage
 use core.type_notation
 use kernel.surface
@@ -219,5 +220,7 @@ item_typed(n: Node, subject: Node, key: Node, s: TypingState, f: TypeFrame) as N
 	/* A key that is no number reaches the subject's own # as written: `store["a"]` is #(store, "a"). An any's entry for
 	   that key is chosen when the program runs. */
 	if not fits_type(range, INT_TERM) and conversion(value_type(range), INT_TERM, s) != Conversion.Same and value_type(range) != ANY_TERM { return item_got(n, held, range, s, f) }
-	item_got(n, held, word_called(key, INDEX_POSITION, [typed_form(key, s, f, INT_TERM)], ø, s, f), s, f)
+	place = word_called(key, INDEX_POSITION, [typed_form(key, s, f, INT_TERM)], ø, s, f)
+	if value_type(place) != INT_TERM and key is Call and is_operator(reading_head(key)!) { noted(warning_of(n, "${shown_written(key)} is a position, counted from 1: this is the item ${shown_written(subject)}#(${shown_written(key)})")) }
+	item_got(n, held, place, s, f)
 }
