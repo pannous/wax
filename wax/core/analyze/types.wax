@@ -176,6 +176,8 @@ class TypingState {
 	rebound_globals: list<text> = []
 	# The globals some code gives another value than their first, by place key: none is a constant of the kernel (terms.wax global_constant).
 	changed_globals: list<text> = []
+	# whether proofs are read: by wax verify, and where the program asks `axioms of`, which a proof answers
+	reads_proofs: bool = no
 	# The closed value term of each global no code changes, of a type no code changes in place, by place key (terms.wax global_filled).
 	global_terms: map<text, Term> = {}
 	function_globals: list<Node> = []
@@ -338,6 +340,7 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 	s.reading = file_of(program) ?? ""
 	reads_seen(s)
 	givers_held(library + statements_in(program), s)
+	s.reads_proofs = TERMS.defines != ø or nodes_in(program).any(n => question_word(n, AXIOMS_OF_WORD))
 	s.changed_globals = (library + statements_in(program)).flat_map(statement => global_changes(statement, no)).map(change => change.key)
 	overloads_checked(if runs then defined else [], declared, words, s)
 	runtime_typed(defines, s, TEXT_WORDS)
