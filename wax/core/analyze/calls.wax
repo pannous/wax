@@ -1338,8 +1338,8 @@ body_typed(typed: TypedFunction, definition: Signature, name: Node, parameters: 
 	s.within = typed
 	reading = s.reading
 	reads_entered(file_of(name) ?? reading, s)
-	# An axiom consists of its written type alone; its body is never read.
-	typed_body = if is_axiom(define_of(definition, s)) then with_type_of(body, wanted) else sought(body, () => typed_form(letters_marked(body, items), s, frame, typed.result), s, frame)
+	# An axiom consists of its written type alone; its body is never read, nor a law's or theorem's proof but by wax verify's term maker.
+	typed_body = if is_axiom(define_of(definition, s)) or TERMS.defines == ø and annotation(define_of(definition, s), Proof) != ø then with_type_of(body, wanted) else sought(body, () => typed_form(letters_marked(body, items), s, frame, typed.result), s, frame)
 	body_type = result_given(typed_body, frame, name, s)
 	# a result not written leaves out a condition reading the parameters, which no caller can name
 	given = kernel_type(read_type(body_type, base_or_self(written), s) ?? body_type)
