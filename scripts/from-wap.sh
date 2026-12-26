@@ -46,10 +46,12 @@ esac
 [ $# = 2 ] || { sed -n '2,/^set /p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 2; }
 wap=$(cd "$1" && pwd) wax=$(cd "$2" && pwd)
 [ "$wap" != "$wax" ] || { echo "from-wap: wap and Wax are the same folder" >&2; exit 2; }
-[ -d "$wax/.git" ] || git -C "$wax" init -q -b main
+[ -e "$wax/.git" ] || git -C "$wax" init -q -b main
+# a worktree's own git folder, where its .git is a file
+git_folder=$(git -C "$wax" rev-parse --absolute-git-dir)
 [ -z "$commit$branch" ] || [ -n "$branch" ] || [ -z "$(git -C "$wax" diff --name-only HEAD 2>/dev/null)" ] || { echo "from-wap: $wax has uncommitted changes; commit them first" >&2; exit 1; }
 
-work=$(mktemp -d "$wax/.git/from-wap.XXXXXX")
+work=$(mktemp -d "$git_folder/from-wap.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
 # unpacked <folder in wap> <commit> <staging folder>: what the commit tracks
@@ -254,8 +256,8 @@ if [ -n "$branch" ]; then
 		unpacked "$folder" "$at" "$staging/$place" && mended "$staging" "" || return 1
 		export GIT_INDEX_FILE=$work/index
 		rm -f "$GIT_INDEX_FILE"
-		files "$staging" | git --git-dir="$wax/.git" --work-tree="$staging" add -f --pathspec-from-file=- || return 1
-		git -C "$wax" commit-tree "$(git --git-dir="$wax/.git" write-tree)" "$@" -m "$at"
+		files "$staging" | git --git-dir="$git_folder" --work-tree="$staging" add -f --pathspec-from-file=- || return 1
+		git -C "$wax" commit-tree "$(git --git-dir="$git_folder" write-tree)" "$@" -m "$at"
 		unset GIT_INDEX_FILE
 	}
 	base=$(renamed_commit "$left") && head=$(renamed_commit "$tip" -p "$base")
