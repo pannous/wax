@@ -24,9 +24,9 @@ DECLARED_SECTION := "wax.declared"
 PLACES_SECTION := "wax.places"
 # A module's hash has this range, a prime below 2^56, so a hash times 31 stays an int.
 HASH_RANGE := 72057594037927931
-# A whole file is named by its hashes in two ranges, primes below 2^31, whose products the machine's own multiply gives.
-FINGERPRINT_RANGES := [2147483647, 2147483629]
-fingerprint(bytes: text) as text := FINGERPRINT_RANGES.map(range => hashed(bytes, range)).join("")
+# A whole file is named by its hash in this range, a prime below 2^31, whose products the machine's own multiply gives.
+FINGERPRINT_RANGE := 2147483647
+fingerprint(bytes: text) as text := "${hashed(bytes, FINGERPRINT_RANGE)}"
 
 # A module's bytes are read from a position onward.
 class BytesRead { bytes: text; at: int = 0 }
