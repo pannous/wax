@@ -194,3 +194,5 @@ grown_ints.add(3)
 check("an any holding a list is converted to a list of ints", [ints_held([1, 2]), ints_held(mixed_ints), ints_or_none([1, "7"])], [[1, 2], [1, 2], [-1]])
 check("a list converted from an any grows apart from it", [kept_ints, grown_ints], [[1, 2], [1, 2, 3]])
 check("a list an any holds is converted to a subtype's by its condition", [above_zero_count([1, 2]), above_zero_count([1, 0])], [2, -1])
+floats_made = [1, 2] as list<float>
+check("a list of ints as a list of floats holds floats", [floats_made == [1.0, 2.0], floats_made#1 is float], [yes, yes])
