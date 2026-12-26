@@ -133,9 +133,8 @@ function startCompletion(editor, askMembers = async () => []) {
 			return item;
 		}));
 		showChosen();
-		const at = editor.cursorCoords(from, "page");
-		Object.assign(list.style, { left: `${at.left}px`, top: `${at.bottom}px` });
 		list.hidden = false;
+		showBeside(list, () => editor.cursorCoords(from, "window")); // playground.js
 		if (!wasOpen) editor.addKeyMap(keys);
 	};
 

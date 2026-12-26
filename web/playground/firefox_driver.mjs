@@ -1,11 +1,5 @@
-// Headless Firefox for test_in_browser.py --firefox, over WebDriver BiDi: `node firefox_driver.mjs`, then one JSON5
-// command per line on stdin (single quotes, comments, trailing commas; a line of only a comment is skipped), one JSON
-// answer per line on stdout:
-//   ["open", url] → true once loaded · ["eval", js] → the value as agent-browser prints it (JSON text)
-//   ["click", selector] → "" once clicked, a real pointer click (the user's gesture)
-//   ["messages"] → the console errors and warnings and failed requests since the last ask, workers included
-//   ["close"] → quits
-// A command still unanswered after COMMAND_SECONDS answers {"timeout": what, the page's state and console}; a Firefox that went away ends the driver
+// Headless Firefox for test_in_browser.py --firefox, over WebDriver BiDi: `node firefox_driver.mjs`, its commands and
+// answers the lines of driver_lines.mjs. A Firefox that went away ends the driver
 // with exit code 1 and the reason on stderr (test_in_browser.py stops loudly on either).
 // FIREFOX names the binary (default `firefox`; on macOS the app, default /Applications/Firefox.app, started by `open`:
 // a terminal's child may not read ~/Library/Application Support/Firefox, which Firefox needs even with --profile).
@@ -15,7 +9,7 @@ import { createServer } from "node:net";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
+import { answerLines } from "./driver_lines.mjs";
 
 const MAC = process.platform === "darwin";
 const FIREFOX = process.env.FIREFOX ?? (MAC ? "/Applications/Firefox.app" : "firefox");
@@ -23,7 +17,6 @@ const START_SECONDS = 60;
 // a command not answered by then (a page that never finishes loading, an example that never ends) fails the run loudly
 // (FIREFOX_COMMAND_SECONDS: shorter, for a probe of that path)
 const COMMAND_SECONDS = Number(process.env.FIREFOX_COMMAND_SECONDS ?? 120);
-const STATE_SECONDS = 10; // then the page's state, asked after such a timeout
 // Firefox writes its profile until it has quit (ENOTEMPTY removing it right after the socket closed)
 const QUIT_SECONDS = 30;
 const REPORTED_LEVELS = new Set(["error", "warn", "warning", "assert"]);
@@ -153,30 +146,4 @@ const commands = {
 	},
 };
 
-// what the page was doing when a command got no answer: where it is, whether it is isolated, the playground's status
-const PAGE_STATE = `({ address: location.href, loaded: document.readyState, isolated: self.crossOriginIsolated,
-	controlled: !!navigator.serviceWorker?.controller, status: document.getElementById("status")?.textContent,
-	loading: document.getElementById("loading")?.hidden === false ? document.getElementById("loading").textContent : "",
-	playground: window.playground?.state?.() })`;
-const unanswered = seconds => sleep(seconds * 1000).then(() => `no answer in ${seconds} s`);
-
-// the command's answer, or {timeout} naming it, the page's state and its console when none came in COMMAND_SECONDS
-// (a cold runner's first example once waited forever)
-const answeredInTime = (answer, line) => Promise.race([answer, sleep(COMMAND_SECONDS * 1000).then(async () => {
-	const state = await Promise.race([commands.eval(PAGE_STATE), unanswered(STATE_SECONDS)]);
-	const logged = messages.splice(0).map(({ level, text, url }) => `${level}: ${text}${url ? ` (${url})` : ""}`);
-	return { timeout: `no answer to ${line.slice(0, 200)} in ${COMMAND_SECONDS} s; the page: ${state}; its console: ${JSON.stringify(logged)}` };
-})]);
-
-// a JSON5 value (user: no more JSON's quoting and missing comments for what people write): JSON5 is a subset of
-// JavaScript's literals, so the line is read as one; stdin is the driver's own caller, trusted like its scripts
-const json5Value = text => new Function(`"use strict"; return (${text}\n);`)();
-const isBlank = line => /^\s*(\/\/.*)?$/.test(line);
-
-console.log(JSON.stringify("ready"));
-for await (const line of createInterface({ input: process.stdin })) {
-	if (isBlank(line)) continue;
-	const [command, ...arguments_] = json5Value(line);
-	console.log(JSON.stringify(await answeredInTime(commands[command](...arguments_), line)));
-}
-await commands.close();
+await answerLines(commands, messages, COMMAND_SECONDS);

@@ -1534,6 +1534,38 @@ function reportAddress() {
 	return `${ISSUE_URL}?${new URLSearchParams({ title, body })}`;
 }
 
+// a box over the page (a menu, the completions) beside its anchor, below it where it fits, else above, always whole in
+// what the browser shows: beside the on-screen keyboard and zoomed in too, where only the visual viewport tells it
+const VISIBLE_MARGIN = 8; // pixels between a box and the edge of what is shown
+const besideAnchors = new Map(); // box → () => its anchor's {left, top, bottom} in the window
+function showBeside(box, anchor) {
+	besideAnchors.set(box, anchor);
+	placeBeside(box);
+}
+function placeBeside(box) {
+	const { left, top, bottom } = besideAnchors.get(box)();
+	const shown = visualViewport;
+	box.style.setProperty("--shown-width", `${shown.width - 2 * VISIBLE_MARGIN}px`);
+	box.style.setProperty("--shown-height", `${shown.height - 2 * VISIBLE_MARGIN}px`);
+	const within = (asked, start, room, side) => Math.max(start + VISIBLE_MARGIN, Math.min(asked, start + room - VISIBLE_MARGIN - side));
+	const fitsBelow = bottom + box.offsetHeight + VISIBLE_MARGIN <= shown.offsetTop + shown.height;
+	const fitsAbove = top - box.offsetHeight - VISIBLE_MARGIN >= shown.offsetTop;
+	box.style.left = `${within(left, shown.offsetLeft, shown.width, box.offsetWidth)}px`;
+	box.style.top = `${within(fitsBelow || !fitsAbove ? bottom : top - box.offsetHeight, shown.offsetTop, shown.height, box.offsetHeight)}px`;
+}
+function startBesideAnchors() {
+	const placeAll = () => [...besideAnchors.keys()].filter(box => box.offsetWidth > 0).forEach(placeBeside);
+	["resize", "scroll"].forEach(change => visualViewport.addEventListener(change, placeAll));
+	addEventListener("scroll", placeAll, true);
+	// a menu's text grows as it is used (the bug report's answer, the deployed address)
+	const grown = new ResizeObserver(placeAll);
+	document.querySelectorAll("details.tools").forEach(tools => {
+		const menu = tools.querySelector(".tools-menu");
+		grown.observe(menu);
+		tools.addEventListener("toggle", () => tools.open && showBeside(menu, () => tools.firstElementChild.getBoundingClientRect()));
+	});
+}
+
 // the bug button: its form sends the comment with the reported run; the token field shows once a token is refused
 function startBugButton() {
 	const url = new URL(location.href);
@@ -1543,11 +1575,11 @@ function startBugButton() {
 		url.searchParams.delete(BUG_TOKEN_PARAMETER);
 		history.replaceState(null, "", url.href); // the token leaves the address bar and the history
 	}
-	$("bug").ontoggle = () => {
+	$("bug").addEventListener("toggle", () => {
 		if (!$("bug").open) return;
 		showBugSender();
 		$("bug-comment").focus();
-	};
+	});
 	$("bug-token").oninput = showBugSender;
 	$("bug-sender").onclick = askBugToken;
 	// a press outside an open menu (the bug report, ⋯) closes it, as Escape does; a comment begun stays
@@ -1789,6 +1821,7 @@ function initialize() {
 	showBuildSwitch();
 	showVersion();
 	showReportButton();
+	startBesideAnchors();
 	startBugButton();
 	fillExamples();
 	startWorker();

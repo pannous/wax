@@ -57,18 +57,19 @@ h1 a:hover, h1 a:focus-visible { filter: brightness(1.12) drop-shadow(0 0 6px va
 .source { color: var(--muted); }
 
 /* the developer things, out of the way: native install, the module, the build, silenced hints */
-.tools { position: relative; }
 .tools > summary { list-style: none; cursor: pointer; color: var(--muted); padding: 0 6px; border-radius: 6px; font-size: 1.2em; line-height: 1; }
 .tools > summary::-webkit-details-marker { display: none; }
 .tools > summary:hover { color: var(--ink); background: var(--code-ground); }
 /* the clear button beside the bug button, as small and quiet */
 .clear-code { border: 0; background: none; cursor: pointer; color: var(--muted); padding: 0 6px; border-radius: 6px; font: inherit; line-height: 1; }
 .clear-code:hover { color: var(--ink); background: var(--code-ground); }
-.tools-menu { position: absolute; right: 0; top: 1.8em; z-index: 10; width: min(22rem, 90vw); padding: 4px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 24px rgb(0 0 0 / 0.12); font-size: 0.9em; color: var(--muted); }
+/* a box over the page stands beside its anchor, whole in what the browser shows (playground.js showBeside) */
+.tools-menu, .completions { position: fixed; overflow-y: auto; max-width: var(--shown-width); }
+.tools-menu { z-index: 10; width: 22rem; max-height: var(--shown-height); padding: 4px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 24px rgb(0 0 0 / 0.12); font-size: 0.9em; color: var(--muted); }
 .tools-menu a { color: inherit; }
 .tools-menu .version { opacity: 0.6; font-size: 0.85em; }
-/* the bug button's form, opening below it on the left, where the toolbar starts */
-.bug-form { left: 0; right: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; }
+/* the bug button's form */
+.bug-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; }
 #bug-status.failed { color: var(--error); }
 .bug-sender { color: var(--muted); cursor: pointer; }
 .bug-form textarea, .bug-form input[type=password] { flex: 1 1 100%; box-sizing: border-box; font: inherit; color: var(--ink); background: var(--ground); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
@@ -244,7 +245,7 @@ output.located:hover { text-decoration: underline; }
 .chat-form { display: flex; gap: 6px; margin-top: 8px; }
 .chat-form input { flex: 1; font: inherit; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: inherit; }
 /* completion.js: the words or uniscript entities that complete the one being typed */
-.completions { position: absolute; z-index: 20; margin: 0; padding: 2px 0; list-style: none; max-height: 16em; overflow-y: auto;
+.completions { z-index: 20; margin: 0; padding: 2px 0; list-style: none; max-height: min(16em, var(--shown-height));
 	background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 4px;
 	font-family: monospace; font-size: 0.9em; box-shadow: 0 2px 8px rgb(0 0 0 / 0.2); }
 /* a row's glyph sits at its end in the row's own box: a float, taller than the line (an emoji), pushed the glyphs below

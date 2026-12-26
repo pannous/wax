@@ -6,7 +6,8 @@ each example's value and printed output must be the ones it names (a broken exam
 playground instead, with --site once it serves those built files.
 `test_in_browser.py --examples --firefox [--url …|--site …] [name…]` runs the same check in headless Firefox
 (firefox_driver.mjs, WebDriver BiDi) instead of agent-browser's Chrome; `--safari` in Safari (safaridriver, classic
-WebDriver: macOS CI runners, after `sudo safaridriver --enable`; its console is not watched).
+WebDriver: macOS CI runners, after `sudo safaridriver --enable`; its console is not watched); `--webkit` in headless WebKit
+as an iPad in landscape (webkit_driver.mjs, Playwright).
 Its known failures are the lines of web/playground/tour-reds.txt, `<browser>: <name>`: only another one fails the run, and a
 listed one that passes is named, to be taken off. `--part 2/8` runs one of eight parts (pages.yml runs them side by side). Beside each example stand the seconds its compile took.
 `test_in_browser.py --examples --guide` checks the guide instead (guide.md: each snippet's `=> value` and ```printed
@@ -116,8 +117,8 @@ REPOSITORY = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__f
 CI_ONLY = "browser tests run in CI only: skipped here, Chrome is not started outside CI (dispatch the Playground workflow on your branch)"
 # the console of the page and its workers (console_watch.mjs): any error or warning there fails the tour check
 CONSOLE_WATCHER = os.path.join(REPOSITORY, "web", "playground", "console_watch.mjs")
-FIREFOX_DRIVER = os.path.join(REPOSITORY, "web", "playground", "firefox_driver.mjs")
-webdriver = None  # the FirefoxDriver or SafariDriver of a --firefox or --safari run: browser() and the console go to it instead of agent-browser
+PLAYGROUND = os.path.join(REPOSITORY, "web", "playground")
+webdriver = None  # the driver of a --firefox, --webkit or --safari run (WEBDRIVERS): browser() and the console go to it instead of agent-browser
 SAFARI_PORT = 4445
 SAFARI_START_SECONDS = 10
 SAFARI_SCRIPT_MS = 300_000  # an example that runs this long is stuck
@@ -220,6 +221,10 @@ STOP_BUTTON = "(Run becomes Stop while a program runs, and stops it)"
 STOP_BUTTON_CODE = "n = 0\nwhile yes { n += 1 }"
 STOP_BUTTON_WAIT_MS = 1500  # past playground.js STOP_GRACE_MS, well before RUN_TIMEOUT_MS
 # card there-should: the clear button beside the bug button empties the editor, its undo brings the program back
+MENUS_FIT = "(the menus lie whole in the visible part of an iPad's page, above its keyboard too)"
+# the visible part of the page, width and height: iPads and phones in landscape and portrait, and with the keyboard up
+VISIBLE_SIZES = [(1194, 750), (1133, 660), (834, 1110), (750, 330)]
+KEYBOARD_HEIGHT = 420  # of an iPad's landscape page
 CLEAR_BUTTON = "(the clear button empties the editor, undo brings the program back)"
 CLEAR_BUTTON_CODE = "x = 2\nx * 3"
 MEMBER_COMPLETION = "(members listed after a dot)"  # card member-completion: completion.js asks the compiler (members.rs)
@@ -670,14 +675,13 @@ def console_line(message):
 	return f"{message['level']}: {message['text']}" + (f" ({message['url']})" if message["url"] else "")
 
 
-class FirefoxDriver:
-	"""headless Firefox (firefox_driver.mjs): a command is a JSON line, its answer one JSON line"""
-	NAME = "Firefox"
+class NodeDriver:
+	"""a headless browser behind a Node script: a command is a JSON line, its answer one JSON line (driver_lines.mjs)"""
 
 	def __init__(self):
-		self.process = subprocess.Popen(["node", FIREFOX_DRIVER], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+		self.process = subprocess.Popen(["node", os.path.join(PLAYGROUND, self.SCRIPT)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 		if self.process.stdout.readline().strip() != '"ready"':
-			sys.exit("error: firefox_driver.mjs did not start Firefox")
+			sys.exit(f"error: {self.SCRIPT} did not start {self.NAME}")
 
 	def command(self, *arguments):
 		try:
@@ -690,15 +694,23 @@ class FirefoxDriver:
 			return ""  # the memory watch closed it: the tour names the check at fault and goes on in a fresh one
 		# close quits the driver without an answer
 		if not answer and arguments[0] != "close":
-			sys.exit(f"error: firefox_driver.mjs ended (exit code {self.process.wait()}) without answering {arguments[0]}")
+			sys.exit(f"error: {self.SCRIPT} ended (exit code {self.process.wait()}) without answering {arguments[0]}")
 		answer = json.loads(answer or '""')
 		if isinstance(answer, dict) and "timeout" in answer:
-			sys.exit(f"error: Firefox gave {answer['timeout']}")
+			sys.exit(f"error: {self.NAME} gave {answer['timeout']}")
 		return answer
 
 
+class FirefoxDriver(NodeDriver):
+	NAME, SCRIPT = "Firefox", "firefox_driver.mjs"
+
+
+class WebkitDriver(NodeDriver):
+	NAME, SCRIPT = "WebKit", "webkit_driver.mjs"
+
+
 class SafariDriver:
-	"""Safari through safaridriver (classic WebDriver over HTTP): open, eval and close as FirefoxDriver's; no console"""
+	"""Safari through safaridriver (classic WebDriver over HTTP): open, eval and close as NodeDriver's; no console"""
 	NAME = "Safari"
 
 	def __init__(self):
@@ -957,6 +969,40 @@ def stop_button_wrong():
 	shown = json.loads(json.loads(shown)) if shown.startswith('"') else {"running": f"(page gave no answer: {shown or browser_complaint})"}
 	expected = {"running": "Stop ■", "after": "Run ▶", "value": "stopped"}
 	return [f"{part}: {shown.get(part)!r}, expected {value!r}" for part, value in expected.items() if shown.get(part) != value]
+
+
+def menus_fit_wrong(page_url):
+	"""each menu of the toolbar, opened in a page of each of the VISIBLE_SIZES, lies whole in it, and each of its buttons
+	can be pressed; the keyboard covers the page's lower part, which only its visual viewport tells"""
+	visible = [(width, height, height) for width, height in VISIBLE_SIZES] + [(width, height, height - KEYBOARD_HEIGHT) for width, height in VISIBLE_SIZES if height > KEYBOARD_HEIGHT]
+	shown = browser("eval", f"""(async () => {{
+		const pause = () => new Promise(done => setTimeout(done, 100));
+		const wrong = [];
+		for (const [width, height, visible] of {json.dumps(visible)}) {{
+			const frame = Object.assign(document.createElement("iframe"), {{ src: {json.dumps(page_url)}, width, height }});
+			frame.style.cssText = "position:fixed;left:0;top:0;border:0;z-index:100";
+			document.body.append(frame);
+			while (!frame.contentDocument?.getElementById("examples")?.options.length || frame.contentDocument.readyState !== "complete") await pause();
+			const page = frame.contentDocument;
+			Object.defineProperty(frame.contentWindow.visualViewport, "height", {{ get: () => visible }});
+			for (const menu of page.querySelectorAll("details.tools")) {{
+				menu.open = true;
+				await pause();
+				const box = menu.querySelector(".tools-menu"), what = `${{menu.id || "⋯"}} in ${{width}}×${{visible}}`, {{ left, top, right, bottom }} = box.getBoundingClientRect();
+				if (left < 0 || top < 0 || right > width || bottom > visible) wrong.push(`${{what}}: its box is ${{[left, top, right, bottom].map(Math.round)}}`);
+				for (const button of [...box.querySelectorAll("button")].filter(button => button.offsetWidth)) {{
+					button.scrollIntoView({{ block: "nearest" }});
+					await pause();
+					const place = button.getBoundingClientRect(), x = place.left + place.width / 2, y = place.top + place.height / 2;
+					if (y > visible || page.elementFromPoint(x, y) !== button) wrong.push(`${{what}}: ${{button.textContent}} cannot be pressed`);
+				}}
+				menu.open = false;
+			}}
+			frame.remove();
+		}}
+		return JSON.stringify(wrong);
+	}})()""")
+	return json.loads(json.loads(shown)) if shown.startswith('"') else [f"(page gave no answer: {shown or browser_complaint})"]
 
 
 def clear_button_wrong():
@@ -1819,7 +1865,7 @@ def check_examples(names, page_url=None, site=None, part=WHOLE_TOUR):
 	snippets = guide_snippets() if GUIDE in names else []
 	for line, code, value, printed in snippets:
 		verdict(f"{GUIDE_FILE}:{line}", snippet_wrong(code, value, printed, page_url))
-	extra_checks = [(check, wrong) for check, wrong in ((COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (CLEAR_BUTTON, clear_button_wrong), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (GPU_PAGE, gpu_page_wrong), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, stale_deploy_wrong), (DEFINED_NAMES, defined_names_wrong), *([(BUILT_SITE, built_site_wrong), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [])) if not names or check in names]
+	extra_checks = [(check, wrong) for check, wrong in ((COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (CLEAR_BUTTON, clear_button_wrong), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (GPU_PAGE, gpu_page_wrong), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, stale_deploy_wrong), (DEFINED_NAMES, defined_names_wrong), *([(BUILT_SITE, built_site_wrong), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [])) if not names or check in names]
 	extra_checks = part_of(extra_checks, part)
 	for check, wrong in extra_checks:
 		verdict(check, wrong())
@@ -2181,7 +2227,7 @@ def tests_judged(paths, tree):
 	print(f"tests in the page: {counts['ok']} of {len(lines)} hold; " + ", ".join(f"{count} {status}" for status, count in counts.items() if count and status != "ok") + (f" -> {os.path.join(tree, TESTS_WEB_RESULTS)}" if written else ""))
 
 
-WEBDRIVERS = {"--firefox": FirefoxDriver, "--safari": SafariDriver}
+WEBDRIVERS = {"--firefox": FirefoxDriver, "--webkit": WebkitDriver, "--safari": SafariDriver}
 # where --examples runs: a deployed URL, a collected site folder, and which part of it, `2/8` (each followed by its value)
 PLACE_OPTIONS = ("--url", "--site", "--part")
 

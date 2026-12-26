@@ -161,6 +161,24 @@ jobs:
         echo "::warning title=Firefox tour failed once, running it again::${stall:-the first attempt is in the log above} (card tour-firefox-stall)"
         tour second-attempt.log
 
+  # the page in WebKit, Safari's engine, as an iPad in landscape: its menus and its first program
+  webkit:
+    needs: build
+    if: ${{ !inputs.skip_checks && github.event_name == 'workflow_dispatch' }}
+    continue-on-error: *trial
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/download-artifact@v8
+      with:
+        name: site
+        path: _site
+    - name: Install Playwright's WebKit
+      run: npm install --no-save playwright@1.66.0 && npx playwright install --with-deps webkit
+    - name: The page in WebKit
+      run: python3 web/playground/test_in_browser.py --examples --webkit --site _site hello "(the menus lie whole in the visible part of an iPad's page, above its keyboard too)" "(a written file after a reload)"
+
   # the painting checks in Safari on a macOS runner (card webgpu-safari: samples/graphics/webgpu ran Safari out of memory). The
   # runner's Safari has navigator.gpu but no adapter, so the GPU samples show their no-adapter error. Beside the deploy,
   # not before it: macOS runners queue longer
