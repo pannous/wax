@@ -557,6 +557,7 @@ knowing(proof: Node, before: Entering?, f: TypeFrame, case: Term? = ø) := {
 	x = f.gamma ?? return
 	f.gamma = again(try premised(x, proof, case) catch (e: text) { return }, entered_since(x, before ?? x))
 }
+truth_case(holds: bool) as Term := if holds then (TYPES.environment.literals!).yes_case else (TYPES.environment.literals!).no_case
 /* code typed in a scope of its own, a block or an arm: the binders it makes and the decisions it learns end with it,
    also where its typing raises, and a name it gave a value, which holds that value after it, is entered again
    (again); a binder or a premise is made only in a scope or after its statement is typed, so typing tried and refused
@@ -642,9 +643,11 @@ given_in(loop: Node, s: TypingState) as list<text> := nodes_in(loop).flat_map(n 
 is_changed(n: Node, s: TypingState) as bool := is_bound(n, Global) and place_key(defined_at(n)) in s.changed_globals
 # the variables code names, each by its definer's place
 variables_named(code: Node) as list<text> := nodes_in(code).filter(n => n is symbol and fact_of(n, DEFINED_AT) != ø).map(n => place_key(defined_at(n)))
-# A statement whose value is a proof, `assert(n > 0)`, is known by the statements after it in its block.
+/* A statement whose value is a proof, `assert(n > 0)`, is known by the statements after it in its block, and a choice's
+   answer where its other arm never finishes, `n != 0` after `if n == 0 { return 0 }`. */
 known_after(before: Entering?, typed: Node, f: TypeFrame) as Node := {
 	if in_prop(fact_type(fact_of(typed, TYPE))) { knowing(typed, before, f) }
+	match typed { If(tested, then_part, else_part) => { if jumps(then_part) != jumps(else_part) { knowing(tested, before, f, truth_case(jumps(else_part))) } }; _ => ø }
 	typed
 }
 /* each definition whose parameters all have their types typed, even when nothing calls it, unless TYPED_WHEN_CALLED; a

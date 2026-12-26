@@ -70,6 +70,9 @@ check("an axiom is reported, and a proof using it rests on it", verified("axiom_
 # a proof by recursion over an int whose step stands at `n - 1` needs n - 1 to be the count before n by definition,
 # which subtract's definition does not give: it is never Proved
 check("a proof by recursion at n - 1 is not Proved", lines_with(verified("step_back", "law stays(n: int): n == n := if n <= 0 then refl else stays(n - 1)"), "stays: Proved"), 0)
+# Source: wiki/proof.md "A proof computes and ends": a recursion that counts down ends, whatever says its number is not zero
+check("a function that counts down while its number is above zero computes in a proof", verified("above_zero", "double(n: nat): int := if n > 0 then double(n - 1) + 2 else 0\nfactorial(n: nat): int := if n > 1 then n * factorial(n - 1) else 1\nlaw six: double(3) == 6 := refl\nlaw product: factorial(5) == 120 := refl"), "six: Proved\nproduct: Proved")
+check("a function that returns early at zero computes in a proof", verified("early_return", "double(n: nat): int := {\n\tif n == 0 { return 0 }\n\tdouble(n - 1) + 2\n}\nhalves(n: nat): int := {\n\tif n < 2 { return 0 }\n\thalves(n - 2) + 1\n}\nlaw six: double(3) == 6 := refl\nlaw three: halves(7) == 3 := refl"), "six: Proved\nthree: Proved")
 check("a hypothesis is a proof of its statement", verified("kept_bound", "law kept_bound(a: nat, b: nat, h: a <= b): a <= b := h"), "kept_bound: Proved")
 check("a law proved by refl is Proved", verified("law_refl", "law k: 2 + 2 == 4 := refl"), "k: Proved")
 # a match on a truth, an `if` too, proves the statement for each case (wiki/proof.md "Ways to prove", by cases)

@@ -38,7 +38,7 @@ if_typed(n: Node, condition: Node, then_part: Node, else_part: Node, s: TypingSt
 	findings = found(condition, tested, s, f)
 	# each arm's checks know its test's answer there, yes or no, as they know a decision made before them
 	typed = parts_met(n, 2, at => {
-		knowing(tested, before, f, [(TYPES.environment.literals!).yes_case, (TYPES.environment.literals!).no_case]#at)
+		knowing(tested, before, f, truth_case(at == 1))
 		present_typed([then_part, else_part]#at, findings.filter(finding => finding.arm == at), s, f, expected)
 	}, s, f, expected)
 	# Each arm is held as the type joining both: `if c then 'a' else ""` is a text.
