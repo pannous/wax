@@ -122,6 +122,8 @@ n is a number in `Even(n)` and a type in `n -> n`, so the enum is refused, namin
 A value of an enum shows as its case and its fields, `text(Stack.item(4, Stack.empty))` is `item(4, empty)`, and two  
 values are equal when their cases and fields are. A case is also named through its type: `nat.zero`,  
 `nat.successor(nat.zero)`.  
+A pattern may name it that way too: `Kind.Bound(i)` matches like `Bound(i)`. In a match on an enum a case's name always  
+means the case, even where a class or a function has the same name.  
 
 ## The recursor  
 

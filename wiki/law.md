@@ -55,6 +55,8 @@ A law compares the values; it does not promise that both sides finish without an
 A parameter whose type is a statement, a hypothesis like `h: b != 0`, limits the tried values to those where it holds:  
 `law guarded(b: int, h: b != 0): b / b == 1` is Tested, and `law low(a: int, h: a <= 1): a < 1` is  
 `FAILED, counterexample a = 1`.  
+A law is also tried on the whole numbers it names and the two beside each: `law implied(a: nat): a < 4 implies a < 3` is  
+`FAILED, counterexample a = 3`.  
 A parameter of a subtype is tried only on its parent's values that meet its condition: `law broken(n: nat): n * n > n`  
 is `FAILED, counterexample n = 0`, and no negative number is tried.  
 

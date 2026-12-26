@@ -138,7 +138,7 @@ type Color < int
 text(c: Color): text := "color " + (c as int)
 "" + (5 as Color)    // "color 5"
 (5 as Color) + 1     // 6, a plain int
-3 is Color           // yes
+3 is Color           // no, only (3 as Color) is
 ```
 
 `<` with a condition makes a new type of the values that meet it:  

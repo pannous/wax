@@ -43,17 +43,18 @@ x is Long       // yes
 a Color is an int (every int word, operator and int parameter takes it), an  
 int becomes a Color by `as`: `0xFF0000 as Color ≈ red`  
 or where a Color is declared: `a:Color = 0xFF0000`  
-and Color may add or override words. Its own text is the one a Color prints by only where that text is called directly, as a template calls it:  
+and Color may add or override words. A Color with its own text prints by it, in a template and after a text too:  
 
 <!-- planned: `3 years is Age` (card age-type-duration) -->  
 ```wax
 type Color < int
 text(c: Color): text := "color " + (c as int)
 "${5 as Color}"     // "color 5"
+"" + (5 as Color)   // "color 5"
 (5 as Color) + 1    // 6, a plain int
-3 is Color          // yes
+3 is Color          // no, only (3 as Color) is
 type Age < duration
-3 years is Age      // yes
+(3 years as Age) is Age  // yes
 ```
 
 A list type too, a plural type word or a type phrase:  

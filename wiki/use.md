@@ -65,6 +65,8 @@ that another file sets only later is refused, naming both places; the reading fi
 A name means the nearest definition: a local, then a parameter, then the program's own, then a used module's, then the  
 standard language's. Two used modules defining one word with the same parameter types are refused, naming both places,  
 unless both definitions are identical; `a.twice(3)` picks module a's word. A variable named like a module hides it.  
+Two used modules may each have a class or enum of the same name: each uses its own, and only a program that writes the  
+shared name is refused, naming both modules.  
 
 # [[scope]]  
 
