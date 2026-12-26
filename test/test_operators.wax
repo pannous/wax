@@ -23,3 +23,30 @@ infix operator plus(label: text, count: int) := "${label} and ${count} more"
 check("a word that names another operator is the program's own once it declares it", "Ann" plus 2, "Ann and 2 more")
 by = 3
 check("a variable named like a word operator stands before an operator: if by > 0", [if by > 0 then 5 else 6, if by - 3 > 0 then 5 else 6], [5, 6])
+# a line ending in an operator written as a word continues on a line indented deeper too (wiki/syntax.md)
+fits(x: int) as bool := {
+	inside = x > 0 and
+		x < 10 and
+		x != 5
+	inside
+}
+check("a line ending in and continues on the lines indented below it", [fits(3), fits(5), fits(12)], [yes, no, no])
+if fits(5) or
+		fits(3) { check("a condition ending its line in or goes on below", yes, yes) }
+digit(d: int where it > 0 and
+	it < 10) as int := d
+check("a parameter's condition over two lines", digit(3), 3)
+check("a line ending in mod continues", 7 mod
+	4, 3)
+chosen(a: int, to: int) as int := {
+	taken = if a > 0 then a else to
+	taken + 1
+}
+check("a variable named as such an operator may end a line", [chosen(1, 7), chosen(0, 7)], [2, 8])
+to = [1, 2]
+by = 2
+seen: list<int> = []
+for x in to
+	if x == by
+		seen.add(x)
+check("after an operator such a name ends the head of a block", seen, [2])
