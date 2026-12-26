@@ -1,0 +1,12 @@
+# a member of an object that answers for names it does not have (wiki/aspect.md) is called like any function, with no
+# arguments too, whatever words the library has
+use test.check
+
+class Remote { path: text }
+#(of: Remote, name: text): any := Remote(of.path + "." + name)
+call(of: Remote): any := of.path + "()"
+call(of: Remote, one: any): any := of.path + "(${one})"
+remote = Remote("r")
+check("a member is called without arguments", remote.fly(), "r.fly()")
+check("a member is called with one", remote.fly(2), "r.fly(2)")
+check("a member named like a library's word without parameters is the object's", remote.randomUUID(), "r.randomUUID()")
