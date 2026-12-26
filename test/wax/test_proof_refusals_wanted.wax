@@ -25,8 +25,8 @@ check("a theorem proved by a chain of steps is Proved", verified("chained", "law
 # wiki/law.md: a proof apart from its law, `proof k: …`, found by the law's name, in the program or a module it uses
 proved_apart = "proof double_even:\n\tmatch n { zero => Even.zero; successor(k) => Even.step(double_even(k)) }\n"
 stated = double + "law double_even(n: nat): Even(double(n))\n"
-check("a proof apart from its law proves it", verified("apart", stated + proved_apart), "double_even: Proved")
-check("a proof in a module the program uses proves its law", verified("apart_used", "use \"${written("double_even_proofs", proved_apart)}\"\n" + stated), "double_even: Proved")
+check("a proof apart from its law proves it", verdicts_said(verified("apart", stated + proved_apart)), "double_even: Proved")
+check("a proof in a module the program uses proves its law", verdicts_said(verified("apart_used", "use \"${written("double_even_proofs", proved_apart)}\"\n" + stated)), "double_even: Proved")
 check("a law whose proof module is left out is Untested", verified("apart_left_out", stated), "double_even: Untested")
 check("reflexivity is another name for refl", verified("reflexivity", "law k: 2 + 2 == 4\nproof k: reflexivity"), "k: Proved")
 check("a proof naming no law is refused, naming the law", lines_with(verified("orphan", "proof missing_law: refl"), "missing_law"), 1)
