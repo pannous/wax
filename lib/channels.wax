@@ -1,21 +1,59 @@
 # The standard module channels (wiki/async.md "Channels"): `ch = channel()` hands values from one task to another
 # within one run. A task runs to its end once started (lib/tasks.wax), so `ch.send(v)` leaves the value waiting in the
 # channel; `ch.receive()` takes the oldest, running the tasks until one sent a value; `for v in ch {…}` receives until
-# the channel is closed and empty. Sending on a closed channel is an error, and so is waiting when no task is left to
-# send.
+# the channel is closed and empty. `channel "chat"` is the machine-wide channel of that name: every program that has it
+# receives what is sent from then on, as JSON carries it, and a receive waits for another program. Sending on
+# a closed channel is an error, and so is waiting when no task is left to send.
 use tasks
 use list
+use file
+use json
+use uuid
+
+# a machine-wide channel is a folder of messages in the temporary folder, each a file of its own, named so that they
+# sort as they were sent; a program looks for new ones this often, and a sender removes those older than a day
+CHANNEL_FOLDER := "wax-channel-"
+MESSAGE_ENDING := ".json"
+LOOKED_EVERY := 10 # milliseconds
+KEPT_FOR := 24 * 60 * 60 * 1000
+COUNT_DIGITS := 9
 
 class Channel {
 	waiting: list<any> = []
 	closed: bool = no
+	# a machine-wide channel's folder, and the messages there already received or sent before the program listened
+	folder: text = ""
+	seen: list<text> = []
 }
 
 channel(): Channel := Channel()
+channel(name: text): Channel := {
+	folder = path_join(temp_folder(), CHANNEL_FOLDER + name.replace("/", "_"))
+	ensured_folder(folder)
+	Channel([], no, folder, channel_messages(folder))
+}
+channel_messages(folder: text): list<text> := list_files(folder).filter(name => name.ends_with(MESSAGE_ENDING)).sorted
+# the messages sent since the program last looked wait in the channel
+looked(ch: Channel) := {
+	there = channel_messages(ch.folder)
+	for name in there.filter(name => not ch.seen.contains(name)) { ch.waiting.add(parse_json(read(path_join(ch.folder, name)))) }
+	ch.seen = there
+}
+global messages_sent = 0
+# a message is written whole under a passing name first, so no program reads half of one
+posted(ch: Channel, value: any) := {
+	global messages_sent
+	messages_sent += 1
+	now = clock()
+	for name in channel_messages(ch.folder).filter(name => int(name.split("-")#1) < now - KEPT_FOR) { delete_file(path_join(ch.folder, name)) }
+	message = path_join(ch.folder, "${now}-${padded(messages_sent, COUNT_DIGITS)}-${uuid()}")
+	write(message, to_json(value))
+	rename(message, message + MESSAGE_ENDING)
+}
 
 send(ch: Channel, value: any) := {
 	if ch.closed { raise "send on a closed channel" }
-	ch.waiting.add(value)
+	if ch.folder == "" { ch.waiting.add(value) } else { posted(ch, value) }
 }
 # `send 5 to ch` is `ch.send(5)`
 rule send ($value to $channel) => $channel.send($value)
@@ -23,7 +61,11 @@ close(ch: Channel) := { ch.closed = yes }
 
 # the tasks run until one sent a value or the channel closed: whether a value waits
 more(ch: Channel): bool := {
-	while #ch.waiting == 0 and not ch.closed and task_ran() { }
+	machine_wide = ch.folder != ""
+	if machine_wide { looked(ch) }
+	while #ch.waiting == 0 and not ch.closed and (task_ran() or machine_wide) {
+		if machine_wide { sleep_ms(LOOKED_EVERY); looked(ch) }
+	}
 	#ch.waiting > 0
 }
 receive(ch: Channel): any := {
