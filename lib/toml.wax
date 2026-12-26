@@ -102,9 +102,9 @@ value_of(s: Cursor): any := {
 }
 # a 'literal' string as written
 literal_at(s: Cursor): text := {
-	closing = find(s.source[s.at + 1:], "'") + s.at
+	closing = s.at + 1 + find(s.source[s.at + 1:], "'")
 	inside = s.source[s.at + 1:closing]
-	s.at = closing + 1
+	s.at = closing
 	inside
 }
 array_of(s: Cursor): list<any> := {
