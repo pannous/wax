@@ -574,6 +574,8 @@ part_typed(n: Node, typed: Node, key: Node, s: TypingState, f: TypeFrame, expect
 	if field != ø {
 		return as_found(n, with_closed_term(field_read(refitted(Get(with_type_of(typed, held), key), n), field!, held, record!, s, f), [typed], s, f), s, f)
 	}
+	behind = record_named(s.records, base_of_optional(held) ?? EMPTY_TERM)
+	if behind != ø and field_named(behind!, key) != ø and not own_word(key, s, parameter => type_given(parameter) == held) { refused(n, "this ${type_text(held)} may be missing, and with it its ${key}: test it first, or write !.${key} where it is there") }
 	part = pattern_part(n, typed, key, s)
 	if part != ø { return typed_form(part, s, f, expected) }
 	# a word no function has read as its alias's word, `xs.length` count(xs), beside a type named length too

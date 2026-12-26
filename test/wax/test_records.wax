@@ -21,3 +21,7 @@ check("a case only the language's enum of that name has is refused for the progr
 check("a word after the dot of an any is refused, naming the entry and the word", lines_with(ran("any_word", "use json\nj = parse(\"{\\\"size\\\": 3}\")\nprint j.size"), "the entry j[\"size\"] or the word count(j)"), 1)
 # what an enum lists is a case each: anything else is refused where it stands (wiki/enum.md)
 check("what is no case of an enum is refused at its line", lines_with(ran("no_enum_case", "enum Coin { penny; 5 }\nprint(Coin.penny)"), "no_enum_case.wax line 1:20: an enum's case is a name"), 1)
+# a field named like a library word, `type`, is the field too where the value may be missing (wiki/optional.md)
+ENTRIES := "class Entry { key: text; type: text }\nfound(k: text) as Entry? := if k == \"a\" then Entry(\"a\", \"int\") else ø\n"
+check("a field of a value that may be missing is not read before a test", ran("field_behind_missing", ENTRIES + "print found(\"a\").type").contains("this Entry? may be missing"), yes)
+check("a field of a value known to be there is read", ran("field_there", ENTRIES + "entry = found(\"a\")\nif entry != ø { print entry.type }\nprint found(\"a\")!.type"), "int\nint")
