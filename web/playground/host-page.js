@@ -8,6 +8,13 @@ const given = value => ({ plain: value });
 const linesOf = text => text.split("\n").filter(Boolean);
 // an answer without its last line ends, as natively
 const answerText = answer => answer.replace(/[\r\n]+$/, "");
+// a value of JavaScript's as JSON carries it to the program: an object without a plain form as its handle (host.js handleOf)
+const carried = value => {
+	if (typeof value === "function") return handleOf(value);
+	if (typeof value !== "object" || value === null) return value ?? null;
+	if (Array.isArray(value) || ArrayBuffer.isView(value)) return Array.from(value, carried);
+	return isPlainObject(value) ? Object.fromEntries(Object.entries(value).map(([name, item]) => [name, carried(item)])) : handleOf(value);
+};
 
 addHostPart({
 	imports: (holder, hooks) => {
@@ -78,6 +85,15 @@ addHostPart({
 			// the requests of `use net` (native/requests.wax), their header lines one text
 			url_got: (url, headers) => textGiven(holder, answerText(getSync(textAt(url), 0, false, linesOf(textAt(headers))))),
 			url_posted: (url, headers, body) => textGiven(holder, answerText(postSync(textAt(url), textAt(body), linesOf(textAt(headers))))),
+			// what `use js` asks of JavaScript (native/javascript.wax), a promise waited for where the browser can
+			js_answered: holder.pausing(request => {
+				const { held, member, arguments: values } = JSON.parse(textAt(request));
+				const label = `js ${typeof held === "string" ? held : held.type}.${member}`;
+				if (values?.some(value => value?.$callback !== undefined)) throw new Error(`${label}: the playground gives JavaScript no function of the program`);
+				const found = foreignRuntimes.get("js").call(held, member, values);
+				if (typeof found?.then !== "function") return textGiven(holder, JSON.stringify(carried(found)));
+				return holder.suspendable ? found.then(value => textGiven(holder, JSON.stringify(carried(value)))) : refusedPromise(label, found);
+			}),
 			page_answered: answer => { holder.answered = textAt(answer); },
 			samples_sounded: (samples, count, rate, channels) => {
 				holder.sounded(Array.from(cellsAt(samples, Number(count)), sample => sample + SAMPLE_OFFSET), Number(rate), Number(channels));

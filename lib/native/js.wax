@@ -1,0 +1,43 @@
+# JavaScript's globals (wiki/use.md "JavaScript"): `use js Math` makes Math that object, its members JavaScript's own.
+#   Math.max(2, 3)                      3
+#   Math.PI                             3.141592653589793
+#   page = URL("https://a.org/docs")    a global named with a capital is a class: calling it makes an object, new URL(…)
+#   page.hostname                       "a.org"
+#   page.hash = "top"                   sets the member
+#   Array.from([1, 2], x => x * 2)      [2, 4]: a function given is one JavaScript calls
+# Values cross by value: ø null, yes/no true/false, numbers, texts, lists and maps. Any other object stays JavaScript's,
+# here a JsObject; a promise is waited for. A failure is an error, caught with try.
+use lib.host.native.javascript
+use callbacks
+use text
+
+# an object of JavaScript's: a global by its name, or one a call gave by its handle; with a member, that method of it
+class JsObject { held: any, method: text = "" }
+text(of: JsObject): text := if of.held is text then text(of.held) else text(of.held["text"])
+
+rule js $name => $name: JsObject = JsObject("$name")
+#(of: JsObject, name: text): any := {
+	found = javascript_answered(of.held, name, ø)
+	if is_handle(found) and found["type"] == "Function" then JsObject(of.held, name) else js_told(found)
+}
+set(to: any, of: JsObject, name: text) := javascript_answered(of.held, "set " + name, [js_given(to)])
+call(of: JsObject): any := js_call(of, [])
+call(of: JsObject, one: any): any := js_call(of, [one])
+call(of: JsObject, one: any, two: any): any := js_call(of, [one, two])
+call(of: JsObject, one: any, two: any, three: any): any := js_call(of, [one, two, three])
+call(of: JsObject, one: (any) -> T): any := js_call(of, [js_function(one)])
+call(of: JsObject, one: any, two: (any) -> T): any := js_call(of, [one, js_function(two)])
+call(of: JsObject, one: (any, any) -> T, two: any): any := js_call(of, [js_function(one), two])
+
+# a method is called on its object; a global by its name, one with a capital making an object; a held function as it is
+js_call(of: JsObject, arguments: list<any>): any := {
+	given = arguments.map(js_given)
+	js_told(if of.method != "" then javascript_answered(of.held, of.method, given)
+		else if of.held is not text then javascript_answered(of.held, "call", [ø] + given)
+		else if is_upper(text(of.held)[0 .. 1]) then javascript_answered(of.held, "", given)
+		else javascript_answered("globalThis", text(of.held), given))
+}
+is_handle(value: any): bool := value is map and value.has("$handle")
+# what JavaScript gave, each object it keeps a JsObject, and back
+js_told(value: any): any := if is_handle(value) then JsObject(value) else if value is list then value.map(js_told) else value
+js_given(value: any): any := if value is JsObject then value.held else if value is list then value.map(js_given) else value

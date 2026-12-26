@@ -1,0 +1,7 @@
+# JavaScript as `use js` asks it (lib/native/js.wax), answered by the page the program runs in (web/playground/host-page.js),
+# which build.sh lays over the native module
+use foreign
+use json
+
+javascript_answered(held: any, member: text, arguments: any): any := parse_json(js_answered(to_json({held: held, member: member, arguments: arguments})))
+js_answered(request: text): text from 'page'
