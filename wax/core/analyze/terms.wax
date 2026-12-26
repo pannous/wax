@@ -1014,6 +1014,11 @@ recursor_through(type: Term, facts: InductiveFacts, motive: Term, arguments: lis
 parameters_given(type: Term, facts: InductiveFacts) as list<Term> := arguments(type).take(facts.block.parameters)
 # the indices a member of a family is at, `b` of Equal(T, a, b)
 indices_given(type: Term, facts: InductiveFacts) as list<Term> := arguments(type).drop(facts.block.parameters)
+# whether both are settled propositions of one enum with the same parameters, `Even(a)` and `Even(b)`; an equation is itself what the provers would be asked
+proofs_at_indices(given: Term, wanted: Term, s: TypingState) as bool := {
+	members = [given, wanted].map(type => enum_member(type)).compact()
+	#members == 2 and in_prop(wanted) and head(members#1) == head(members#2) and not is_equality(environment_checker(), head(members#1)) and not members.any(type => has_unknowns(type, s.el)) and parameters_given(members#1, member_facts(members#1)) == parameters_given(members#2, member_facts(members#1))
+}
 # a motive at a value of its family: at the value's indices, then the value
 motive_at(motive: Term, value: Term, facts: InductiveFacts, c: Checker) as Term := beta(motive, indices_given(type_of(c, value), facts) + [value])
 /* The types a recursor takes motives for, their blocks' facts and the motives: the type taken apart, then each
@@ -1200,7 +1205,7 @@ read_out(term: Term, given: Term, wanted: Term, x: Entering) as Term? := {
 	# an optional's value, `x!`: its recursor, Fail at none, the value at some
 	held = base_of_optional(given)
 	if held != ø { return fitted_into(recursor_applied(given, lambda("_", given, held!), [failed(held!, x.c), lambda("value", held!, bound(0)), term], x.c), held!, wanted, x) }
-	parent = (subset_parts(given, x.c) ?? return ø)#1
+	parent = (subset_parts(given, x.c) ?? return (TERMS.carries ?? return ø)(term, given, wanted, x))#1
 	fitted_into(projection(subset_structure(), 1, term), parent, wanted, x)
 }
 /* the proof that a condition holds of a value, `P(v) == yes`: refl where it is closed and computes to yes, else the
@@ -1218,7 +1223,7 @@ condition_proved(held: Term, x: Entering) as Term? := {
 kernel_settled(type: Term, s: TypingState, c: Checker = environment_checker()) as Term := entered_type(type, kernel_type, c, s)
 # a type in a body, each letter the binder standing for it, and as the kernel reads it
 letters_under(type: Term, x: Entering) as Term := if has_letters(type) then parameters_named(type, locals_entered(x)) else type
-type_under(type: Term?, x: Entering) as Term? := letters_under(kernel_type(type) ?? return ø, x)
+type_under(type: Term?, x: Entering) as Term? := renamed(letters_under(kernel_type(type) ?? return ø, x), x.entered, x.variables)
 kernel_value(n: Node, x: Entering) as Term? := type_under(value_type(n), x)
 /* a value's type as the kernel reads it under a reading: its letters are the reading's binders; a name whose
    type reads other values, `m: int where it < n`, has the type its binder was entered with; the body of the function

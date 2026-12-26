@@ -184,7 +184,7 @@ class Compiling { course: Course; belows: list<Known>; hypotheses: list<Known>; 
    no value below */
 compiled(t: Term, k: Compiling, x: Entering) as Term? := {
 	if not names_constant(t, k.course.key) { return t }
-	if constant_name(head(t)) == k.course.key { return if k.course.measured == ø then own_called(arguments(t), k, x) else measured_called(arguments(t), k.course.measured!, k, x) }
+	if constant_name(head(t)) == k.course.key { return if k.course.measured == ø then own_called(t, k, x) else measured_called(arguments(t), k.course.measured!, k, x) }
 	major = major_of(t, x.c)
 	if major != ø and same(type_of(x.c, major!), BOOL_TERM) {
 		condition = decided(major!, k.course.by_equations)
@@ -224,14 +224,18 @@ ridden(value: Term, k: Compiling, x: Entering) as Term? := {
 	if holds_variable(type_of(x.c, premise), value) then premise else ø
 }
 # a call of the function itself on a value below: the value's hypothesis, given the other arguments
-own_called(given: list<Term>, k: Compiling, x: Entering) as Term? := {
+own_called(call: Term, k: Compiling, x: Entering) as Term? := {
+	given = arguments(call)
 	place = k.course.place
 	if #given < place { return ø }
 	hypothesis = known_term(k.hypotheses, k.course.value_read(given#place), k) ?? return ø
 	# the hypothesis is of the count below, so what holds of the argument is proved of that count
 	facts = if k.course.proven then [argument_fact(domains_of(computed(x.c, type_of(x.c, hypothesis)))#1, x) ?? return ø] else []
 	others = compiled_all(given.take(place - 1) + given.drop(place), k, x) ?? return ø
-	apply_all(hypothesis, facts + others)
+	made = apply_all(hypothesis, facts + others)
+	# a proof of the count below n stands where one of `n - 1` is wanted
+	wanted = type_of(x.c, call)
+	if not is_proposition(x.c, wanted) or equal(x.c, type_of(x.c, made), wanted) then made else carried(made, type_of(x.c, made), wanted, x, quiet: yes)
 }
 /* the proof of what a call's argument is known by, asked under the values it speaks of and what is known of them alone:
    a proof a certificate gives is closed over every binder it is asked under, the recursion below its value among them */

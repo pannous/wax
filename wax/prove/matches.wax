@@ -33,6 +33,8 @@ match_term(n: Node, subject: Node, arms: list, x: Entering) as Term? := {
 	alike = base_of_optional(type) != ø or arms.all(arm => erased(value_type(arm_result(arm))) == erased(value_type(n)) or jumps(arm_result(arm)))
 	if not alike and not unwrapped(subject) is symbol { return ø }
 	major = fitted_to(term_of(subject, x) ?? return ø, domain, x) ?? return ø
+	# an arm by inverse of a type of its own, the result at `successor(k)`, is carried to the subject's (bodies.wax carried)
+	if domain == INT_TERM and arms.any(arm => fact_of(arm_pattern(arm), INVERSE) != ø) { return inverses_term(arms, major, type, x) }
 	over = if variable_id(major) == 0 then type else abstracted(type, variable_id(major))
 	case = shape_case(domain, x.s)
 	parts = subset_parts(domain, x.c)
@@ -46,9 +48,6 @@ match_term(n: Node, subject: Node, arms: list, x: Entering) as Term? := {
 	if indices.any(index => variable_id(index) == 0) { return ø }
 	motive = indices.reverse.fold(lambda("_", domain, over), (inner, index) => lambda(NO_BINDER, type_of(x.c, index), abstracted(inner, variable_id(index))))
 	if motive == lambda("_", domain, type) and not alike { return ø }
-	if domain == INT_TERM and alike and arms.any(arm => fact_of(arm_pattern(arm), INVERSE) != ø) {
-		return inverses_term(arms, major, type, x)
-	}
 	# a primitive's values, whole numbers or texts, are told apart by its equality, literal by literal
 	if equality_row(domain) != ø { return if alike then rows_read(rows_of(arms), [major], [domain], type, x) else ø }
 	cases_read(rows_of(arms), major, domain, motive, value => ø, x)

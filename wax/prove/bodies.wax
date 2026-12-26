@@ -17,6 +17,7 @@ use kernel.environment
 use kernel.typing
 use kernel.recursors
 use kernel.equality
+use kernel.show
 use core.analyze.types
 use core.analyze.terms
 use core.analyze.calls
@@ -58,6 +59,7 @@ terms_made() := {
 	TERMS.closes = define_closed
 	TERMS.judges = typing_settled
 	TERMS.proves = (goal: Term, reading: Entering) => stated_proof(goal, reading)
+	TERMS.carries = (term: Term, given: Term, wanted: Term, reading: Entering) => carried(term, given, wanted, reading)
 	TERMS.meets = open_met
 	TERMS.renews = (x: Entering) => anew(after_changes(x))
 	TERMS.ends = loop_ends
@@ -68,6 +70,8 @@ terms_unmade() := { global TERMS = TermMaker() }
    holding a part that waited and read to none as an empty root, one calling a function that changes a value in place
    by effect */
 written_read(n: Node, x: Entering) as Term? := {
+	# a carried proof is read where it stands, under the premises of its arm, which typing's Γ holds none of
+	if not x.typing and is_carried(n) { return body_read(n, x, no) }
 	fact = term_fact(n)
 	if fact == ø { stage_costs.walked += 1 }
 	kept_refusal_raised(fact, x)
@@ -278,6 +282,36 @@ let_keyed(x: Entering, binder: text, key: text, type: Term, given: Term, body: (
 /* the proof of a proposition (TermMaker proves): a given theorem's that states it, else the provers' from what a
    reading knows; ø where neither is found */
 stated_proof(goal: Term, reading: Entering, step: ProofStep = Auto) as Term? := theorem_proof(goal, reading) ?? (if TYPES.proving then proof_by(goal, [symbol(text(step))], reading, quiet: yes) else ø)
+/* a proof of a family's member as one of the same family at indices the provers find equal, `Even(double(k) + 2)` as
+   `Even(double(k + 1))` (TermMaker carries): rewritten along each equation, which the verdict names unless quiet; ø where the two
+   differ in more than indices; while typing it waits */
+carried(term: Term, given: Term, wanted: Term, x: Entering, quiet: bool = no) as Term? := {
+	if head(given) != head(wanted) or not is_proposition(x.c, wanted) { return ø }
+	if x.typing { return waiting(x.s, proof: yes) }
+	# a let's name unfolded to its value, as the provers read it; what is said keeps the name
+	held = x.lets_unfolded(given)
+	goal = x.lets_unfolded(wanted)
+	(1 to #arguments(held)).list().fold(x.lets_unfolded(term), (proof, at) => {
+		here = arguments(goal).take(at - 1)
+		after = arguments(held).drop(at)
+		from = arguments(held)#at
+		to = arguments(goal)#at
+		if equal(x.c, from, to) then proof else {
+			equation = equated(TYPES.environment, TYPE_LEVEL, type_of(x.c, from), from, to)
+			said = (term: Term) => shown_by(x.c, out_of_subsets(term))
+			met = "${said(arguments(given)#at)} == ${said(arguments(wanted)#at)}"
+			same = stated_proof(equation, x) ?? raise rule_text(VALUE_TYPE, "this gives ${said(given)}, ${said(wanted)} is wanted, and nothing proves ${met}")
+			if not quiet { CARRIED.found += [Carried(met, (x.whose ?? (() => ""))())] }
+			rewritten(x.c, equation, same, proof, value => apply_all(head(held), here + [value] + after))
+		}
+	})
+}
+# a proof standing as one of another member of its family (fits.wax converted): a block of it alone, of the type wanted
+is_carried(n: Node) as bool := match n { Block([proof]) => in_prop(value_type(n)) and value_type(proof) != value_type(n); _ => no }
+# the equations proofs were carried along, each with the key of the function it stands in
+class Carried { equation: text; whose: text }
+class CarriedProofs { found: list<Carried> = [] }
+CARRIED: CarriedProofs = CarriedProofs()
 # the proof of an obligation's statement, that it gives yes
 obligation_proof(statement: Term, reading: Entering, step: ProofStep = Auto) as Term? := stated_proof(truth_stated(TYPES.environment, statement), reading, step)
 /* an obligation open in the parameters, met where the compile proves (TermMaker meets): its

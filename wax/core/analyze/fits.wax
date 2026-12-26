@@ -404,6 +404,8 @@ converted(n: Node, wanted: Term, s: TypingState, at: Node, place: text, f: TypeF
 	if same_family_member(given, wanted, s) { return stored_checked(term_converted(with_type_of(shared(n, wanted, s), wanted), n), at, place) }
 	# A function value converts by its function, typed for the wanted function type; where that fails, its body's own refusal is said.
 	fit = conversion(given, wanted, s)
+	# the provers carry a proof over equal indices once every function is typed (TermMaker carries)
+	if fit == ø and TERMS.carries != ø and proofs_at_indices(given, wanted, s) { return termed(with_type_of(placed_like(Block([n]), n), wanted), s, f) }
 	if fit == ø and function_value_parts(given) != ø { adapted_name(given, base_of_optional(wanted) ?? wanted, s) }
 	way = fit ?? rule_refused(at, VALUE_TYPE, "this gives ${type_text(given)}, ${place} ${said ?? type_text(wanted)}" + (if counted(given, wanted) then ": a bool counts as 1 or 0 only in a call, write it `as int`" else changed_said(given, wanted, at, s) + widened_said(at, s) + unread_said([given, wanted], s)))
 	# a value that settles an optional's type is held by it as any other, `x = ø; x = 3`

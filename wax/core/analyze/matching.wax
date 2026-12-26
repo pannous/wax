@@ -30,12 +30,12 @@ case_typed(n: Node, subject: Node, arms: list, s: TypingState, f: TypeFrame, exp
 		refused(n, "refused by covering: match on ${type_text(type)} misses ${pattern_text(witness#1)}: add the missing arm or `_`${shape_offered(arms)}")
 	}
 	/* a statement no arm fits does nothing; where its value may be wanted, a value of any other type no arm fits raises
-	   at run time (wiki/pattern-matching.md "Every case") */
+	   at run time (wiki/pattern-matching.md "Every case"); a proof never runs, and the kernel asks it for every case */
 	if witness != ø and expected == EMPTY_TERM { return refitted(Case(subject, typed), n) }
-	if witness != ø { typed += [raising_arm("no case for ${pattern_text(witness#1)}", n, subject, type, s, f, expected)] }
+	if witness != ø and not in_prop(expected) { typed += [raising_arm("no case for ${pattern_text(witness#1)}", n, subject, type, s, f, expected)] }
 	# An arm added here receives the Case's expected type; the arms join only where all expect the same type.
 	wanted = (1 to #typed).list().map(at => if at > #arms then expected else arm_expected(arm_pattern(typed#at), subject, f, expected, s))
-	shared = wanted.all(type => type == expected)
+	shared = wanted.all(type => type == expected) and not in_prop(expected)
 	joined = if shared then parts_type(typed, s, expected) else expected
 	if gives_proofs_only(type) and (joined == ø or not in_prop(joined)) { rule_refused(n, VALUE_TYPE, "a proof of ${type_text(type)} cannot decide data, only another proof: test the condition instead") }
 	fitted = (1 to #typed).list().map(at => arm_as(typed#at, if shared then joined else wanted#at, s, f, not shared))
