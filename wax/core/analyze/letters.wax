@@ -89,9 +89,9 @@ deferred_typed(definition: Signature, types: list, letters: list<Binding>, s: Ty
 /* every unknown settled, one nothing settled as any (it held no item that mattered), then the deferred calls' functions
    typed for the settled types; a function's own deferred calls are typed in turn */
 all_settled(s: TypingState) := {
-	while s.deferred or s.unknowns.values().any(unknown_hole => is_unknown(filled(s.el, unknown_hole))) {
+	while s.deferred or s.unknowns.values().any(unknown_hole => is_hole(s.el, filled(s.el, unknown_hole))) {
 		for unknown_hole in s.unknowns.values() {
-			if is_unknown(filled(s.el, unknown_hole)) { unknown_settled(unknown_hole, ANY_TERM, s) }
+			if is_hole(s.el, filled(s.el, unknown_hole)) { unknown_settled(unknown_hole, ANY_TERM, s) }
 		}
 		waiting = s.deferred
 		s.deferred = []
