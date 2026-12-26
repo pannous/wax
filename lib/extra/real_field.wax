@@ -58,7 +58,7 @@ summed(terms: list<Term>): list<Term> := {
 	kept: list<Term> = []
 	for term in reduced(terms) {
 		at = kept.index_where(other => alike(other, term))
-		if at == 0 { kept.add(term) } else { kept[at - 1] = with_coefficient(kept#at, kept#at.coefficient + term.coefficient) }
+		if at == 0 { kept.add(term) } else { kept#at = with_coefficient(kept#at, kept#at.coefficient + term.coefficient) }
 	}
 	nonzero = kept.filter(term => not (term.coefficient == 0))
 	ordered = nonzero.filter(is_rational) + nonzero.filter(term => not is_rational(term))

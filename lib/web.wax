@@ -77,7 +77,7 @@ serve(port: int = port_given(), address: text = address_given()) := {
 # the word a built server is started with after the option, `./app --port 9000`, else the default
 option_given(option: text, default: text): text := {
 	at = args.index_of(option)
-	if at == 0 or at == #args then default else args[at]
+	if at == 0 or at == #args then default else args[at + 1]
 }
 port_given(): int := int(option_given(PORT_OPTION, "${DEFAULT_PORT}"))
 address_given(): text := option_given(ADDRESS_OPTION, EVERY_ADDRESS)

@@ -199,7 +199,7 @@ rule indexed $name [$before..., $case($fields...), $after...] => (show(self: $na
 # an enum whose cases carry numbers, `Penny = 1`, gives a case's number as its int, a case without one counting on from
 # the case before it, and takes a number back (wiki/enum.md "Cases with spellings")
 rule indexed $name [$before..., ($case = $number: Number), $after...] => numbered $name [$before..., ($case = $number), $after...] [(case_as "number" $before)..., $number, (case_as "number" $after)...]
-rule numbered $name [$cases...] $numbers => (int(self: $name): int := case_value($numbers, prim case_number(self))); taken_back $name [$cases...] (given => Symbol("$name·cases").index_where(one => int(one) == given) - 1)
+rule numbered $name [$cases...] $numbers => (int(self: $name): int := case_value($numbers, prim case_number(self))); taken_back $name [$cases...] (given => int(Symbol("$name·cases").index_where(one => int(one) == given)) - 1)
 rule case_as "number" ($case = $number: Number) => $number
 rule case_as "number" $case => ø
 rule indexed $name [$cases...] => (int(self: $name): int := prim case_number(self)); taken_back $name [$cases...] (given => given)

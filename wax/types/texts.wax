@@ -357,17 +357,17 @@ bytes_match_at(t: text, part: text, at: int) as bool := {
 starts_with(t: text, start: text) as bool := bytes_match_at(t, start, 0)
 ends_with(t: text, end: text) as bool := bytes_match_at(t, end, byte_count(t) - byte_count(end))
 # the character position of part's first place in t, counted from 1; 0 when t holds no part
-find(t: text, part: text) as int := find(t, part, 1)
+find(t: text, part: text) as position := find(t, part, 1)
 # part's first place in t at or after the position `from`, read in place: `find("abab", "b", 3)` is 4
-find(t: text, part: text, from: int) as int := {
+find(t: text, part: text, from: int) as position := {
 	at = character_offset(t, from)
-	position = from
+	place = from as position
 	while at <= byte_count(t) - byte_count(part) {
-		if bytes_match_at(t, part, at) { return position }
+		if bytes_match_at(t, part, at) { return place }
 		at = character_end(t, at)
-		position += 1
+		place += 1
 	}
-	0
+	0 as position
 }
 contains(t: text, part: text) as bool := find(t, part) > 0
 # how often part is in t, the places apart: `"banana".count("an")` is 2
