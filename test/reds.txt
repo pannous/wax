@@ -141,7 +141,6 @@ wax/test_modules.wax: a compiled module and the program using it share the value
 wax/test_overloading_wanted.wax: a program's own case none, a word for ø, is refused, naming none
 wax/test_overloading_wanted.wax: a program's own True := 0 replacing the language's word is refused, naming True
 wax/test_overloading_wanted.wax: a program's own refl() replacing the language's word is refused, naming refl
-wax/test_proof_refusals_wanted.wax: a match that misses a case proves nothing
 wax/test_proof_refusals_wanted.wax: a tested law proves nothing
 wax/test_proof_refusals_wanted.wax: an axiom is reported
 wax/test_proposition_refusals_wanted.wax: False has no proof
@@ -154,8 +153,6 @@ wax/test_quotient_refusals_wanted.wax: a function that tells joined values apart
 wax/test_quotient_refusals_wanted.wax: lift of a made value is the function applied
 wax/test_quotient_refusals_wanted.wax: values the relation joins give equal quotient values, resting on quotient_sound
 wax/test_theory_connectives_wanted.wax: a proposition a function gives is read as its call inside a type
-wax/test_proof_refusals_wanted.wax: a proof apart from its law proves it
-wax/test_proof_refusals_wanted.wax: a proof in a module the program uses proves its law
 wax/test_theory_verify_wanted.wax: a case's field may name the fields before it
 wax/test_theory_verify_wanted.wax: a proof that two types are equal casts a value of one to the other
 wax/test_theory_verify_wanted.wax: a level may be one above a named level
