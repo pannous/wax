@@ -44,6 +44,8 @@ count(parts: (T) -> list<U>, of: T) as int := #parts(of)
 	for at in 1 to #xs { if not(xs#at == ys#at) { return no } }
 	yes
 }
+# A list an any holds, read from JSON or Python, equals a list of the same items, whatever item type each was made with.
+==(xs: list<T>, ys: any) as bool := ys is list and #xs == #ys and (1 to #xs).all(at => xs#at == ys#at)
 /* a new list of the same items, which grows apart from the first: `b = a` shares a list, `b = copy(a)` does not
    (wiki/reference.md) */
 # a field of an instance's copy (wiki/reference.md): a value that holds nothing shared is its own copy, a list or a map

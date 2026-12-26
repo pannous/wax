@@ -173,7 +173,6 @@ test_indexing_wanted.wax: position p = find "b" in: "abc"
 wax/test_indexing_wanted.wax: an untyped find is an ambiguity error naming both readings
 wax/test_operators_wanted.wax: format brackets the reading taken inside a call's brackets once
 test_R_wanted.wax: c gathers its arguments into a list
-test_python_wanted.wax: a Python list comes back as a list
 test_proposition_page.wax: test_proposition_page.wax compiled and ran
 test_proof_wanted.wax: a law calling a function of a case's shape with a value of that case is proved by refl
 test_proof_wanted.wax: law circle_area: area(Circle(2)) == 4 := refl
