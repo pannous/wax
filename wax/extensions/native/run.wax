@@ -7,6 +7,7 @@ use extensions.native.host_words
 use extensions.native.linking
 use extensions.native.compiler
 use extensions.wasm.sections
+use core.paths
 use prove.verdicts
 
 # The run calls the used modules' `finished()` functions at its end, using their context, count and host extern block.
@@ -270,6 +271,7 @@ byte_vector(t: text) as int := {
 linker_made() as int := {
 	global engine
 	linker = wasmtime_linker_new(engine)
+	global instances = {}
 	checked(wasmtime_linker_define_wasi(linker))
 	wasmtime_linker_allow_shadowing(linker, 1)
 	linker
@@ -389,12 +391,20 @@ vector_text(vector: int) as text := c_copied(long_at(vector + 8), long_at(vector
 instance_words(linker: int, context: int, name: text, importer: text, main: bool) as list<text> := {
 	path = module_path(name, importer)
 	module = if main then module_compiled(path) else module_loaded(path)
-	instance = if module == 0 then 0 else instance_ran(linker, context, module, path, main)
+	instance = if module == 0 then 0 else if main then instance_ran(linker, context, module, path, main) else instance_shared(linker, context, module, path)
 	exported: list<text> = if instance == 0 then [] else own_words(module)
 	# Reading the section copies the whole file: an imported module that exports words needs none of it.
 	needs_declared = instance != 0 and (main or exported is empty)
 	words = exported + (if needs_declared then section_text(path, DECLARED_SECTION).split("\n").filter(word => word != "") else [])
 	if words is empty or failed(wasmtime_linker_define_instance(linker, context, name, byte_count(name), instance), host_block(8)) then [] else words
+}
+# the instances of the used modules by their files, so one file is one module whatever names its importers give it
+instances: map<text, int> = {}
+instance_shared(linker: int, context: int, module: int, path: text) as int := {
+	global instances
+	file = normalized_path(path)
+	if not instances.has(file) { instances[file] = instance_ran(linker, context, module, path, no) }
+	instances[file]
 }
 instance_defined(linker: int, context: int, name: text, importer: text, main: bool) as bool := instance_words(linker, context, name, importer, main) is not empty
 # A module exports this exception tag when it raises (core/emit/functions.wax RAISED_EXPORT).

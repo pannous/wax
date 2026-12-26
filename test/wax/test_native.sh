@@ -394,6 +394,12 @@ no"
 # the programs verified here are files of their own, which scripts/certify.sh --check sweeps
 cp "$(dirname "$0")/native_axiom_only.wax" "$stage/axiom_only.wax"
 check "wax verify gives each axiom and law its verdict, from any folder" "$(cd "$stage" && "$native_wax" verify axiom_only.wax 2>&1 | grep -v '^rests on: ')" "choice: Axiom"
+# a module the program and another used module both use is one file, so it starts once (wiki/use.md "the order statements run in")
+printf '%s\n' 'print "starts"' 'same(n: int) as int := n' >"$stage/once.wax"
+printf '%s\n' 'use "once.wasm"' 'twice(n: int) as int := same(n) * 2' >"$stage/once_more.wax"
+printf '%s\n' 'use "once.wasm"' 'use "once_more.wasm"' 'print twice(same(3))' >"$stage/once_used.wax"
+check "a module two others use starts once in a direct run" "$(cd "$stage" && "$native_wax" build --wasm once.wax && "$native_wax" build --wasm once_more.wax && "$native_wax" once_used.wax 2>&1)" "starts
+6"
 # a trial the run's stack ends says nothing of its law (wiki/proof.md, Untested), one that raises breaks it
 printf '%s\n' 'power(n: nat): nat := match n { zero => 1; successor(k) => power(k) * 2 }' 'law doubled(n: nat): power(n) % 7 < 5' >"$stage/deep.wax"
 check "a law whose trial runs out of stack is Untested, saying why" "$(cd "$stage" && "$native_wax" verify deep.wax 2>/dev/null | grep '^doubled: ')" "doubled: Untested, its trial ran out of stack"

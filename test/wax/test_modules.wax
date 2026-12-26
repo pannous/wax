@@ -110,6 +110,11 @@ check("a program calls a list and a text function of a module declaring a recurs
 check("a raise in a used compiled module is caught by the program", ran_using("raising", "positive(x: int) as int := if x > 0 then x else raise \"not positive\"", "uses_raising", "print(text(positive(-1)))"), "not positive")
 # a used compiled module's top level runs once before the program, so a value it computes is set when the program reads it
 check("a value a used compiled module computes at its top level is set for the program", ran_using("answering", "answer = [40, 2].sum()", "uses_answering", "print(text(answer))"), "42")
+# a used compiled module's statements run once, before the program, however many use it (wiki/use.md "the order statements run in")
+STARTS := "print(\"starts\")\nsame(n: int) as int := n"
+check("a used compiled module's statements run once where the program calls it", ran_using("starting_called", STARTS, "uses_starting_called", "print(same(3))"), "starts\n3")
+check("a used compiled module's statements run once where the program calls nothing of it", ran_using("starting_quiet", STARTS, "uses_starting_quiet", "print(\"program\")"), "starts\nprogram")
+check("a compiled module two others use starts once", then_ran(compiled("starting_first", STARTS), () => ran_using("starting_second", "use \"${module_of("starting_first")}\"\nprint(\"second\")\ntwice(n: int) as int := same(n) * 2", "uses_starting_both", "use \"${module_of("starting_first")}\"\nprint(twice(same(3)))")), "starts\nsecond\n6")
 # wiki/use.md "folder, package and project scope": use folder brings in every source file beside the using one
 ensured_folder(staged("shapes"))
 write(staged("shapes/square.wax"), "area(side: int) as int := side * side\n")
