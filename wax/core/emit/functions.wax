@@ -105,7 +105,7 @@ signed_result(name: Node, p: Emission) as list<int> := result_layout(signed_part
 class Held { test: list<int>; taken: list<int> }
 held_in_any(given: Term, at: Node, p: Emission) as Held := {
 	type = erased(given)!
-	word = boxed_word(type)
+	word = boxed_word(type, p.records)
 	index = if word != ø then box_index(p.m, word!) else if type == FUNCTION_TERM then function_base(p.m) else referenced(layout_of(type, p.m, p.records) ?? []) ?? refused(at, "a value any holds is tested for references and plain values, not this type")
 	opened_box = if word != ø then box_opened(word!, p) else []
 	record = record_named(p.records, type)
