@@ -4,7 +4,7 @@
 // (lib/router.wax) gets the page's requests: its address first, then each link followed, the back button and each form
 // (host-routes.js requestOf, answerOf). Shared memory needs cross-origin isolation, which a static
 // host gives through coi-serviceworker.js (registered here, then the page reloads once).
-// Needs markup.js, markup-forms.js, canvas.js, task-workers.js and host-routes.js.
+// Needs markup.js, markup-forms.js, canvas.js, task-workers.js, kept-database.js and host-routes.js.
 
 const SITE_ROOT = "warp-root";
 const SITE_MODULE = "app.wasm";
@@ -70,6 +70,7 @@ async function startSite() {
 		if (data.served !== undefined) served(data);
 		if (data.dispatch) dispatchToPage(data.dispatch); // card page-custom-event
 		if (data.stored) keepValue(data.stored.name, data.stored.value, data.stored.file);
+		if (data.keep) keepInDatabase(data.keep);
 		if (data.clipboard !== undefined) copyText(data.clipboard);
 		if (data.clipboardRead) pasteInto(data.clipboardRead);
 		if (data.soundDecode) decodeSoundInto(data.soundDecode.shared, data.soundDecode.url, data.soundDecode.bytes);
@@ -83,7 +84,7 @@ async function startSite() {
 		if (shared) worker.postMessage(shared);
 		followPointer(document.body);
 	}
-	worker.postMessage({ start: { module: new URL(SITE_MODULE, document.baseURI).href, stored: keptValues(), session: keptValues([SESSION_STORE]), request: requestOf("GET", location.pathname + location.search) } });
+	worker.postMessage({ start: { module: new URL(SITE_MODULE, document.baseURI).href, stored: keptValues(), session: keptValues([SESSION_STORE]), kept: await keptInDatabase(), request: requestOf("GET", location.pathname + location.search) } });
 	listenToElements(root(), (found, happened) => {
 		if (happened.type === "submit") submitted(happened, found);
 		if (found) worker.postMessage(found);

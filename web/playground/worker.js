@@ -41,6 +41,9 @@ let compilerWarm = false; // it compiled once
 // Safari. The page asks for it while idle after its first run, so a guide's first ▶ is quick too
 const WARM_UP_CODE = 'html{ p{ "" } }';
 self.keepStored = (name, value, file) => post({ type: "stored", name, value, file }); // host-files.js STD_ADAPTERS.store
+self.keepInDatabase = (store, key, value) => post({ type: "keep", change: { store, key, value } }); // kept-database.js
+let kept; // called with what the page's database keeps
+const keptTaken = new Promise(given => kept = given).then(takeKept); // host-files.js
 self.writeClipboard = text => post({ type: "clipboard", text }); // host-files.js STD_ADAPTERS.clipboard
 self.askPageClipboard = shared => self.postMessage({ type: "clipboard read", shared }); // host.js clipboard_text
 self.askPageDecode = (shared, url, bytes) => self.postMessage({ type: "sound decode", shared, url, bytes }); // host-sound.js pageDecoded
@@ -145,8 +148,8 @@ function compileAhead({ code, file }) {
 	compilerWarm = true;
 }
 
-// (the kept files too: a compile is kept with the files a program could have read)
-const ready = Promise.all([loadCompiler(), globalThis.loadKept?.()]).then(compileFirstProgram).then(() => new Promise(done => setTimeout(done, SLOW_START_MS)))
+// (the kept values and files too: a compile is kept with the files a program could have read)
+const ready = Promise.all([loadCompiler(), keptTaken]).then(compileFirstProgram).then(() => new Promise(done => setTimeout(done, SLOW_START_MS)))
 	.then(() => post({ type: "ready" }), failure => post({ type: "failed", message: failure.message }));
 
 // `use python` runs in Pyodide (host.js registers its call): loaded on first use, since a host call cannot wait for it
@@ -238,10 +241,10 @@ self.onmessage = async ({ data }) => {
 	if (data.system) return Object.assign(self.pageSystemValues ??= {}, data.system); // host.js system_value
 	if (data.environment) return Object.assign(self, { pageEnvironment: data.environment, pageSecrets: data.secrets }); // host-files.js os.env, withPageSecret
 	if (data.stored) return Object.assign(storedValues, data.stored) && Object.assign(sessionValues, data.session); // host-files.js STD_ADAPTERS.store
+	if (data.kept) return kept(data.kept);
 	if (data.firstProgram) return firstProgram = data.firstProgram;
 	if (data.pageCompiled) return pageCompiled(data.pageCompiled);
 	await waitedFor("waiting for the compiler", ready);
-	await waitedFor("loading the database", globalThis.loadKept?.()); // host-files.js: `database[k]`'s values and the written files, once
 	return inTurn(() => handleMessage(data));
 };
 

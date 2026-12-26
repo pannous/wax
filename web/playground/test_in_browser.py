@@ -225,6 +225,9 @@ MENUS_FIT = "(the menus lie whole in the visible part of an iPad's page, above i
 # the visible part of the page, width and height: iPads and phones in landscape and portrait, and with the keyboard up
 VISIBLE_SIZES = [(1194, 750), (1133, 660), (834, 1110), (750, 330)]
 KEYBOARD_HEIGHT = 420  # of an iPad's landscape page
+BESIDE_BLOCKED = "(a program answers while another tab's program blocks its worker right after writing files)"
+WRITING_CODE = 'use file\nfor i in 1 to 500 { write("kept${i}.txt", "x") }'
+BLOCKING_CODE = "n = 0\nwhile yes { n += 1 }"
 CLEAR_BUTTON = "(the clear button empties the editor, undo brings the program back)"
 CLEAR_BUTTON_CODE = "x = 2\nx * 3"
 MEMBER_COMPLETION = "(members listed after a dot)"  # card member-completion: completion.js asks the compiler (members.rs)
@@ -1003,6 +1006,37 @@ def menus_fit_wrong(page_url):
 		return JSON.stringify(wrong);
 	}})()""")
 	return json.loads(json.loads(shown)) if shown.startswith('"') else [f"(page gave no answer: {shown or browser_complaint})"]
+
+
+def beside_blocked_wrong(page_url):
+	"""a program that never ends, run in another page right after one that wrote files, holds nothing a fresh worker of
+	this page waits for: this page's next program answers meanwhile, and the other page's once its own is stopped"""
+	shown = browser("eval", f"""(async () => {{
+		const pause = milliseconds => new Promise(done => setTimeout(done, milliseconds));
+		const pressed = async (page, label) => {{
+			while (page.document.getElementById("run").textContent !== label) await pause(5);
+			page.document.getElementById("run").click();
+		}};
+		const answer = async page => {{
+			const {{ value, printed = [] }} = await page.playground.evaluate("x = 2 * 3\\nx");
+			return `${{value ?? ""}}${{printed.map(({{ text }}) => text).join("")}}`.trim();
+		}};
+		const frame = Object.assign(document.createElement("iframe"), {{ src: {json.dumps(page_url)} }});
+		document.body.append(frame);
+		while (!frame.contentWindow.playground || frame.contentWindow.playground.state().ready !== "ready" || frame.contentWindow.playground.state().showing) await pause(50);
+		const other = frame.contentWindow;
+		await other.playground.evaluate({json.dumps(WRITING_CODE)});
+		other.playground.runCode({json.dumps(BLOCKING_CODE)});
+		playground.runCode({json.dumps(BLOCKING_CODE)});
+		await pressed(window, "Stop ■");
+		const meanwhile = await answer(window);
+		await pressed(other, "Stop ■");
+		const after = await answer(other);
+		frame.remove();
+		return JSON.stringify({{ meanwhile, after }});
+	}})()""")
+	shown = json.loads(json.loads(shown)) if shown.startswith('"') else {"meanwhile": f"(page gave no answer: {shown or browser_complaint})"}
+	return [f"{part}: {shown.get(part)!r}, expected '6'" for part in ("meanwhile", "after") if shown.get(part) != "6"]
 
 
 def clear_button_wrong():
@@ -1865,7 +1899,7 @@ def check_examples(names, page_url=None, site=None, part=WHOLE_TOUR):
 	snippets = guide_snippets() if GUIDE in names else []
 	for line, code, value, printed in snippets:
 		verdict(f"{GUIDE_FILE}:{line}", snippet_wrong(code, value, printed, page_url))
-	extra_checks = [(check, wrong) for check, wrong in ((COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (CLEAR_BUTTON, clear_button_wrong), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (GPU_PAGE, gpu_page_wrong), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, stale_deploy_wrong), (DEFINED_NAMES, defined_names_wrong), *([(BUILT_SITE, built_site_wrong), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [])) if not names or check in names]
+	extra_checks = [(check, wrong) for check, wrong in ((COMPLETION_KEYS, completion_keys_wrong), (STOP_BUTTON, stop_button_wrong), (CLEAR_BUTTON, clear_button_wrong), (BESIDE_BLOCKED, lambda: beside_blocked_wrong(page_url)), (MENUS_FIT, lambda: menus_fit_wrong(page_url)), (MEMBER_COMPLETION, member_completion_wrong), (CLIPBOARD_READ, clipboard_read_wrong), (PAGE_ELEMENTS, page_elements_wrong), (GPU_PAGE, gpu_page_wrong), (VIEW_STEADY, view_steady_wrong), (GPU_JOBS, gpu_jobs_wrong), (SHADER_ERROR, shader_error_wrong), (MANY_TASKS, many_tasks_wrong), (FIX_BUTTON, fix_button_wrong), (PREVIOUS_FRAME, previous_frame_wrong), (FIELD_PASSES, field_passes_wrong), (FIELD_ATOMICS, lambda: field_passes_wrong(FIELD_ATOMICS, FIELD_ATOMICS_CODE, FIELD_ATOMICS_SHOWN)), (STALE_VALUE, stale_value_wrong), (GROWING, lambda: growing_wrong(page_url)), (WAITING_PICTURE, waiting_picture_wrong), (KEPT_OUTPUT, kept_output_wrong), (GUIDE_PARTS, guide_parts_wrong), (GUIDE_ADDRESS, guide_address_wrong), (GUIDE_PLACES, guide_places_wrong), (EXAMPLE_SWITCH, example_switch_wrong), (STOP_WHILE_LOADING, lambda: stop_while_loading_wrong(page_url)), (TEXT_HOLE, text_hole_wrong), (COMPONENT_HOLE, lambda: text_hole_wrong(COMPONENT_HOLE_CODE, "div", COMPONENT_HOLE_SHOWN)), (FILE_KEPT, lambda: file_kept_wrong(page_url)), (BRUSH, brush_wrong), (FINGERS, fingers_wrong), (FRAME_SHADERS, frame_shaders_wrong), (SHADER_ONE_VIEW, shader_one_view_wrong), (BUG_BUTTON, lambda: bug_button_wrong(page_url)), (REPORT, lambda: report_wrong(page_url)), (REPORT_PAGE, report_page_wrong), (STALE_DEPLOY, stale_deploy_wrong), (DEFINED_NAMES, defined_names_wrong), *([(BUILT_SITE, built_site_wrong), (DEV_VALUES, lambda: built_site_wrong(DEV_VALUES_FOLDER, ["--dev"], True, DEV_VALUES_SHOWN))] if serves_repository else [])) if not names or check in names]
 	extra_checks = part_of(extra_checks, part)
 	for check, wrong in extra_checks:
 		verdict(check, wrong())

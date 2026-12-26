@@ -18,6 +18,7 @@ const ranMain = new Promise(resolve => mainRan = resolve);
 
 const post = (message, transfer) => self.postMessage(message, transfer);
 self.keepStored = (name, value, file) => post({ stored: { name, value, file } }); // host-files.js STD_ADAPTERS.store
+self.keepInDatabase = (store, key, value) => post({ keep: { store, key, value } }); // kept-database.js
 self.writeClipboard = text => post({ clipboard: text }); // host-files.js STD_ADAPTERS.clipboard: the page has the clipboard
 self.askPageClipboard = shared => post({ clipboardRead: shared }); // host.js clipboard_text
 self.askPageDecode = (shared, url, bytes) => post({ soundDecode: { shared, url, bytes } }); // host-sound.js pageDecoded
@@ -37,10 +38,10 @@ function timerShown(holder, id) {
 	holder.stopTimers();
 }
 
-async function start({ module, stored, session, request }) {
+async function start({ module, stored, session, kept, request }) {
 	Object.assign(storedValues, stored);
 	Object.assign(sessionValues, session);
-	await self.loadKept?.(); // host-files.js, when the program keeps values
+	self.takeKept?.(kept); // host-files.js, when the program keeps values
 	const bytes = new Uint8Array(await (await fetch(module)).arrayBuffer());
 	await taskPoolReady(); // tasks run on loaded Workers, not inline
 	const { status, said, holder } = programRan(bytes, SITE_PROGRAM, hooks);

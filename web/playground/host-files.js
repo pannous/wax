@@ -10,7 +10,7 @@ const FILE_NOT_FOUND = "No such file or directory (os error 2)";
 const NO_PROCESSES = "not in the browser: a page runs no process or shell, natively only";
 
 // the files std's file module wrote (texts) and save sound rendered (bytes, a Uint8Array): read and the file words see
-// them before the served ones. A page keeps them in IndexedDB (keepWrittenFile), so they are still there after a reload
+// them before the served ones. A page keeps them in its IndexedDB (kept-database.js), so they are still there after a reload
 const writtenFiles = new Map();
 const plainPath = path => path.replace(/^\.\//, "");
 // a path as the served root names it: a relative one of a run from a program file names that file's neighbour when it
@@ -185,12 +185,11 @@ function hostBytes(program, action, what) {
 	}
 }
 
-// `database[k]`: the store of any file ending so (src/lowering/data/stored_values.rs DATABASE_STORE), kept in IndexedDB, which
-// Workers have too; its values are read before the program runs (loadKept: worker.js, site-worker.js, site.js) and
-// each change written back where the host keeps values (self.keepStored; the browser test suite keeps them in memory)
+// `database[k]`: the store of any file ending so (src/lowering/data/stored_values.rs DATABASE_STORE), kept in the
+// page's IndexedDB (kept-database.js): its values are given before the program runs (takeKept) and each change is told to
+// the page where the host keeps values (self.keepInDatabase; the browser test suite keeps them in memory)
 const DATABASE_STORE = "database.json";
-// the IndexedDB database, its object store of values and that of the files a program wrote
-const DATABASE = { name: "wax", version: 2, objects: "values", files: "files" };
+const KEPT = { values: "values", files: "files" }; // the stores of kept-database.js
 const databaseValues = {};
 // `glob("src/*.rs")` as natively (src/modules/std_adapters.rs globbed): the written and served files whose name matches,
 // the wildcards * and ? in its last part, a hidden file only for a name starting with `.`
@@ -235,57 +234,23 @@ function forgetWritten(path) {
 	forgetKeptFile(path);
 	return null;
 }
-// a written file no longer kept in IndexedDB
-function forgetKeptFile(path) {
-	if (self.keepStored) databaseObjects("readwrite", DATABASE.files).then(objects => requested(objects.delete(filePath(path))));
-}
+const forgetKeptFile = path => self.keepInDatabase?.(KEPT.files, filePath(path), undefined);
 
 const isDatabase = file => file.endsWith(DATABASE_STORE);
-let databaseLoaded;
 
 // the values of a store: the session's (markup.js SESSION_STORE), the database's, else the program's
 const valuesOf = file => file === "warp-session" ? sessionValues : isDatabase(file) ? databaseValues : storedValues;
 
-// an IndexedDB object store (that of `database[k]`, else of the written files) in a transaction of `mode`
-function databaseObjects(mode, store = DATABASE.objects) {
-	return new Promise((resolve, reject) => {
-		const opening = indexedDB.open(DATABASE.name, DATABASE.version);
-		opening.onupgradeneeded = () => [DATABASE.objects, DATABASE.files].filter(name => !opening.result.objectStoreNames.contains(name))
-			.forEach(name => opening.result.createObjectStore(name));
-		opening.onsuccess = () => resolve(opening.result.transaction(store, mode).objectStore(store));
-		opening.onerror = () => reject(opening.error);
-	});
+// databaseValues and the written files as the page keeps them, given to a program's Worker as it starts, before its first
+// run. A file written since (by a task) stays as written
+function takeKept({ values, files }) {
+	byRowId(values).forEach(([name, value]) => takeDatabaseValue(name, value));
+	files.forEach(([path, content]) => writtenFiles.has(path) || writtenFiles.set(path, content));
 }
 
-const requested = request => new Promise((resolve, reject) => {
-	request.onsuccess = () => resolve(request.result);
-	request.onerror = () => reject(request.error);
-});
-
-// every entry of an IndexedDB object store, as [key, value]
-const keptEntries = store => databaseObjects("readonly", store)
-	.then(objects => Promise.all([requested(objects.getAllKeys()), requested(objects.getAll())]))
-	.then(([keys, values]) => keys.map((key, index) => [key, values[index]]));
-
-// databaseValues and the written files from IndexedDB, once, before a page's first run; none when it fails (loudly on
-// the console). A file written since (by a task) stays as written
-function loadKept() {
-	return databaseLoaded ??= Promise.all([
-		keptEntries(DATABASE.objects).then(entries => byRowId(entries).forEach(([name, value]) => takeDatabaseValue(name, value)))
-			.catch(failure => console.error("database values could not be read:", failure)),
-		keptEntries(DATABASE.files).then(entries => entries.forEach(([path, content]) => writtenFiles.has(path) || writtenFiles.set(path, content)))
-			.catch(failure => console.error("the files written before could not be read:", failure)),
-	]);
-}
-
-// a written file kept in IndexedDB where the host keeps values (a page; a task's Worker hands its files to the
-// program's, which keeps them)
-function keepWrittenFile(path, content) {
-	if (!self.keepStored) return;
-	databaseObjects("readwrite", DATABASE.files)
-		.then(objects => requested(objects.put(content, path)))
-		.catch(failure => console.error(`the file ${path} could not be kept:`, failure));
-}
+// a written file, kept where the host keeps values (a page; a task's Worker hands its files to the program's, which
+// keeps them)
+const keepWrittenFile = (path, content) => self.keepInDatabase?.(KEPT.files, path, content);
 
 // the other tabs' workers keep the same database: each change is told to them, so their tables stay current (a row
 // another tab added is there, the next id is past it) and none writes back rows it did not change
@@ -293,13 +258,11 @@ const DATABASE_CHANNEL = "warp database";
 const databaseChannel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(DATABASE_CHANNEL);
 if (databaseChannel) databaseChannel.onmessage = ({ data: { name, value } }) => takeDatabaseValue(name, value);
 
-// a change of `database[k]` (value undefined: deleted), written to IndexedDB where the host keeps values
+// a change of `database[k]` (value undefined: deleted), told to the page where the host keeps values
 function keep(name, value, file) {
 	if (!isDatabase(file)) return self.keepStored?.(name, value, file);
-	if (!self.keepStored) return;
-	databaseObjects("readwrite")
-		.then(objects => requested(value === undefined ? objects.delete(name) : objects.put(value, name)))
-		.catch(failure => console.error(`${name} could not be kept in the database:`, failure));
+	if (!self.keepInDatabase) return;
+	self.keepInDatabase(KEPT.values, name, value);
 	databaseChannel?.postMessage({ name, value });
 }
 

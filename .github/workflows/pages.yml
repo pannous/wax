@@ -177,7 +177,7 @@ jobs:
     - name: Install Playwright's WebKit
       run: npm install --no-save playwright@1.66.0 && npx playwright install --with-deps webkit
     - name: The page in WebKit
-      run: python3 web/playground/test_in_browser.py --examples --webkit --site _site hello "(the menus lie whole in the visible part of an iPad's page, above its keyboard too)" "(a written file after a reload)"
+      run: python3 web/playground/test_in_browser.py --examples --webkit --site _site hello "(the menus lie whole in the visible part of an iPad's page, above its keyboard too)" "(a written file after a reload)" "(a program answers while another tab's program blocks its worker right after writing files)"
 
   # the painting checks in Safari on a macOS runner (card webgpu-safari: samples/graphics/webgpu ran Safari out of memory). The
   # runner's Safari has navigator.gpu but no adapter, so the GPU samples show their no-adapter error. Beside the deploy,

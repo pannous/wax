@@ -38,8 +38,8 @@ const STOPPED = "stopped";
 const LIVE_HANDED_OVER = "its live loops play on into the next run";
 const LIVE_FADE_SECONDS = 1;
 const LIVE_RETIRE_SECONDS = 4;
-// what a retired Worker still says: its loops' sounds and cycles, and the report of its run's end, which ends it
-const RETIRED_MESSAGES = new Set(["sound", "live cycle", "midi", "report"]);
+// what a retired Worker still says: its loops' sounds and cycles, what it keeps, and the report of its run's end, which ends it
+const RETIRED_MESSAGES = new Set(["sound", "live cycle", "midi", "keep", "report"]);
 const LOADING_STALL_MS = 30000; // the compiler's download shows a note when it made no progress this long
 // the origin a link of the shown program resolves against: "/about" is a page of the program, "https://…" is not
 const PROGRAM_ORIGIN = "http://program.invalid";
@@ -307,6 +307,7 @@ function newWorker(restarts = 0) {
 	if (slowStart) options.set(SLOW_START_PARAMETER, slowStart);
 	if (PLAYGROUND_VERSION) options.set(BUILD_PARAMETER, PLAYGROUND_VERSION.built); // host.js ofThisBuild
 	const starting = serveTaskWorkers(new Worker(options.size ? `worker.js?${options}` : "worker.js")); // task-workers.js
+	keptInDatabase().then(kept => starting.postMessage({ kept })); // kept-database.js
 	starting.memory = new Map(); // what its Workers hold for the run, by Worker (host-memory.js), and what the browser measured
 	starting.liveLoops = new Map(); // its run's live loops: name → {start, period} of their last cycle (liveCycled)
 	starting.ready = new Promise((resolve, reject) => {
@@ -355,6 +356,7 @@ function newWorker(restarts = 0) {
 			}
 			if (data.type === "memory") return memoryTold(starting, data.holder, data.bytes);
 			if (data.type === "stored") return keepValue(data.name, data.value, data.file);
+			if (data.type === "keep") return keepInDatabase(data.change);
 			if (data.type === "clipboard") return copyText(data.text);
 			if (data.type === "clipboard read") return pasteInto(data.shared);
 			if (data.type === "sound decode") return decodeSoundInto(data.shared, data.url, data.bytes); // task-workers.js
