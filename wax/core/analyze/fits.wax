@@ -328,7 +328,9 @@ way_of(given: Term, wanted: Term, s: TypingState) as Conversion? := {
 		return Narrowed
 	}
 	if boxed_fit(given, wanted, s.reads) { return Boxed }
-	if subtype_base(wanted, s.records) == given { return Subtyped }
+	# a new type takes its base's values and a class's its base reads, a decimal where `type Ratio < float` is wanted, never an int
+	made_of = subtype_base(wanted, s.records)
+	if made_of != ø and (given == made_of or record_named(s.records, given) != ø and reads_as(made_of!, given, s)) { return Subtyped }
 	if narrowed_part(given, wanted, s) != ø { return Narrowed }
 	optional = base_of_optional(wanted)
 	if reads_as(wanted, given, s) { return Conversion.Read }
@@ -479,7 +481,7 @@ repacked(n: Node, way: Conversion, wanted: Term, s: TypingState, f: TypeFrame?) 
 	# its term kept by the conversion rule (terms.wax term_converted), its type the kernel's equal
 	Conversion.Same => shared(n, wanted, s)
 	Narrowed => if narrows(value_type(n)!, wanted, s) then narrowing_converted(n, value_type(n)!, wanted, s, n, PLACE_HOLDS, f, earlier_read(wanted, f)) else n
-	Subtyped => with_type_of(n, wanted)
+	Subtyped => { base = subtype_base(wanted, s.records)!; with_type_of(repacked(n, conversion(value_type(n), base, s)!, base, s, f), wanted) }
 	_ => n
 }, s, f)
 /* a list or a map a name holds, shared where one of wider parts is wanted, a list<positive> where a list<int> is (a
