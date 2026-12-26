@@ -294,19 +294,25 @@ def casesOf (m : module_) (cases : List Case) (lists : List (String × Listing))
   let whole (enum : String) : Bool := (cases.filter (·.enum = enum)).all fun case => (shaped case).isSome
   (cases.filter fun case => whole case.enum).filterMap shaped
 
-/-- The globals a module's start fills with cases of written parts: each a tag, its parts and the struct made of them. -/
+/-- The globals a module's start fills with cases of written parts: each a tag, its parts and the struct made of them. A part is a word, a
+    text of its own or a text made in place. -/
 def builtOf (m : module_) (texts : List (String × globalidx)) (cases : List (String × Shape)) : List ((String × List Literal) × globalidx) := (m.funcs.map fun f => stored f.body).flatten
 where
-  part : instr → Option Literal
-    | .CONST (.I64 word) => some (.int word.toBitVec.toInt)
-    | .CONST (.I32 word) => some (.truth (word != 0))
-    | .GLOBAL_GET x => (texts.find? (·.2 = x)).map fun (t, _) => .text t
-    | _ => none
+  written : List Ty → List instr → Option (List Literal × List instr)
+    | [], rest => some ([], rest)
+    | .truth :: types, .CONST (.I32 word) :: rest => (written types rest).map fun (parts, rest) => (.truth (word != 0) :: parts, rest)
+    | .text :: types, .GLOBAL_GET x :: rest => do
+      let (t, _) ← texts.find? (·.2 = x)
+      (written types rest).map fun (parts, rest) => (.text t :: parts, rest)
+    | .text :: types, .CONST _ :: .CONST _ :: .ARRAY_NEW_DATA _ data :: .CONST _ :: .CONST _ :: .CONST _ :: .STRUCT_NEW _ :: rest => do
+      let t ← String.fromUTF8? ⟨(← m.datas[data.toNat]?).bytes.toArray⟩
+      (written types rest).map fun (parts, rest) => (.text t :: parts, rest)
+    | _, _ => none
   stored : List instr → List ((String × List Literal) × globalidx)
     | .CONST (.I32 tag) :: rest => (match cases.find? (·.2.tag = tag) with
-      | some (word, made) => match (rest.take made.parts.length).mapM part, rest.drop made.parts.length with
-        | some parts, .STRUCT_NEW place :: .GLOBAL_SET x :: _ => if place = made.place then [((word, parts), x)] else []
-        | _, _ => []
+      | some (word, made) => match written made.parts rest with
+        | some (parts, .STRUCT_NEW place :: .GLOBAL_SET x :: _) => if place = made.place then [((word, parts), x)] else []
+        | _ => []
       | none => []) ++ stored rest
     | _ :: rest => stored rest
     | [] => []

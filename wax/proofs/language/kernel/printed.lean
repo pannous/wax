@@ -1,15 +1,10 @@
-/- What the program terms.wax does, as its forms: three answers, each on a line. -/
+/- What the program terms.wax does, as its forms: the answers to its questions, each on a line. -/
 import saying
 import whole
 namespace Language.Kernel
 open Language.Forms Language.Host
 set_option maxRecDepth 100000
 variable {kept : List Int}
-def question (place : Nat) : Form := match exported.statements[place]? with
-  | some (.call _ [q]) => q
-  | _ => .nothing
-/-- What working out this statement's question leaves. -/
-def asked (kept : List Int) (place : Nat) (state : State) : State := (run (onMachine kept) 400 state (question place)).1
 def fresh (world : World) : State := { world }
 abbrev printKey : String := key% "print (bool) -> ø"
 /-- An answer's line. -/
@@ -22,39 +17,64 @@ theorem prints_question {state mid : State} {question : Form} {b : Bool} (gives 
   obtain ⟨function, after, ending, known, fits, ends, ended, world, events, is, seen, how⟩ := prints_answer (kept := kept) b mid
   exact ⟨world, events, called ending, is ▸ Ends.call (.cons gives .nil) known fits ends ended, seen, how⟩
 
+/-- The questions have these answers in turn, each worked out from what the one before it leaves, whatever the host has seen. -/
+inductive Answered (kept : List Int) : State → List (Form × Bool) → Prop
+  | none {state : State} : Answered kept state []
+  | next {state after : State} {question : Form} {b : Bool} {more : List (Form × Bool)} (now : ∀ world, run (onMachine kept) 400 (state.on world) question = (after.on world, .value (.truth b)))
+      (later : Answered kept after more) : Answered kept state ((question, b) :: more)
+abbrev prints_all (questions : List (Form × Bool)) : List Form := questions.map fun (question, _) => .call printKey [question]
+def lines (questions : List (Form × Bool)) : List UInt8 := questions.flatMap fun (_, b) => line b
+/-- Statements that print such questions say all their answers, each on its line, or the first bytes of that and the program ends. -/
+theorem Answered.said {state : State} {questions : List (Form × Bool)} (h : Answered kept state questions) : ∀ world, ∃ last events,
+    last.world.seen = world.seen ++ events ∧
+      ((∃ values, Give (onMachine kept) (state.on world) (prints_all questions) last values ∧ Language.Forms.last values = .nothing) ∧ Passed 1 (lines questions) events ∨
+        Stops (onMachine kept) (state.on world) (prints_all questions) last over ∧ Ended 1 (lines questions) events) := by
+  induction h with
+  | none => exact fun world => ⟨_, [], by simp, .inl ⟨⟨[], .nil, rfl⟩, .none⟩⟩
+  | @next state after question b more now _ ih =>
+    intro world
+    have gives : Ends (onMachine kept) (state.on world) question (after.on world) (.value (.truth b)) := ⟨by simp, 400, now world⟩
+    obtain ⟨world', events, outcome, ends, seen, how⟩ := prints_question gives
+    replace ends : Ends (onMachine kept) (state.on world) (.call printKey [question]) (after.on world') outcome := ends
+    replace seen : world'.seen = world.seen ++ events := seen
+    rcases how with ⟨rfl, passed⟩ | ⟨rfl, ended⟩
+    · obtain ⟨last, others, seen', how⟩ := ih world'
+      refine ⟨last, events ++ others, by rw [seen', seen, List.append_assoc], ?_⟩
+      rcases how with ⟨⟨values, give, none_⟩, passed'⟩ | ⟨stops, ended⟩
+      · refine .inl ⟨⟨_, .cons ends give, ?_⟩, passed.more passed'⟩
+        cases values with
+        | nil => rfl
+        | cons => simpa [Language.Forms.last] using none_
+      · exact .inr ⟨.later (.cons ends .nil) stops, ended.next passed⟩
+    · exact ⟨_, events, seen, .inr ⟨(ends.stops nofun).here, ended.of_more⟩⟩
+
 /-- The program's statements past the variables it makes. -/
 abbrev says : Form := .block (exported.statements.drop 3)
-theorem says_is : says = .block [.call printKey [question 3], .call printKey [question 4], .call printKey [question 5]] := by computed
-def first (kept : List Int) (world : World) : State := asked kept 3 (fresh world)
-def second (kept : List Int) (world : World) : State := asked kept 4 ((first kept {}).on world)
-def third (kept : List Int) (world : World) : State := asked kept 5 ((second kept {}).on world)
-theorem first_answers (world : World) : (run (onMachine kept) 400 (fresh world) (question 3)).2 = .value (.truth true) := by computed
-theorem second_answers (world : World) : (run (onMachine kept) 400 ((first kept {}).on world) (question 4)).2 = .value (.truth true) := by computed
-theorem third_answers (world : World) : (run (onMachine kept) 400 ((second kept {}).on world) (question 5)).2 = .value (.truth false) := by computed
-theorem first_on (world other : World) : (first kept world).on other = (first kept {}).on other ∧ (first kept world).world = world := ⟨by computed, by computed⟩
-theorem second_on (world other : World) : (second kept world).on other = (second kept {}).on other ∧ (second kept world).world = world := ⟨by computed, by computed⟩
-theorem third_on (world : World) : (third kept world).world = world := by computed
-theorem of_run {program : Program} {state : State} {form : Form} {value : Value} {depth : Nat} (h : (run program depth state form).2 = .value value) : Ends program state form (run program depth state form).1 (.value value) :=
-  ⟨by simp, depth, by rw [← h]⟩
-
-/-- The whole of what the program says: `yes`, `yes` and `no`, each on its line, or the first bytes of that and it ends. -/
-theorem program_says (world : World) : ∃ last events outcome, Ends (onMachine kept) (fresh world) says last outcome ∧ last.world.seen = world.seen ++ events ∧ Said (line true ++ (line true ++ line false)) outcome events := by
+def answers : List Bool := [true, true, false, true, true, true]
+/-- What the statement at this place asks. -/
+def question (place : Nat) : Form := match exported.statements[place]? with
+  | some (.call _ [q]) => q
+  | _ => .nothing
+/-- What the program asks, and the answers. -/
+def asks : List (Form × Bool) := answers.zipIdx.map fun (b, done) => (question (done + 3), b)
+/-- What working out so many questions leaves. -/
+def asked (kept : List Int) : Nat → State
+  | 0 => fresh {}
+  | done + 1 => (run (onMachine kept) 400 (asked kept done) (question (done + 3))).1
+theorem says_is : says = .block (prints_all asks) := by computed
+/-- One more question answered as its forms run. -/
+macro "next_answered " kept:ident done:num : tactic => `(tactic| refine .next (question := question ($done + 3)) (after := asked $kept ($done + 1)) (fun world => by computed) ?_)
+theorem asks_answered : Answered kept (asked kept 0) asks := by
+  next_answered kept 0; next_answered kept 1; next_answered kept 2; next_answered kept 3; next_answered kept 4; next_answered kept 5
+  exact .none
+/-- The whole of what the program says: the answers, each on its line, or the first bytes of that and it ends. -/
+theorem program_says (world : World) : ∃ last events outcome, Ends (onMachine kept) (fresh world) says last outcome ∧ last.world.seen = world.seen ++ events ∧ Said (answers.flatMap line) outcome events := by
+  have : answers.flatMap line = lines asks := by computed
+  rw [this]
+  obtain ⟨last, events, seen, how⟩ := asks_answered.said world
   rw [says_is]
-  obtain ⟨world1, events1, outcome1, ends1, seen1, how1⟩ := prints_question (of_run (first_answers (kept := kept) world))
-  rw [show (run (onMachine kept) 400 (fresh world) (question 3)).1 = first kept world from rfl] at ends1 seen1
-  rw [(first_on world world1).1] at ends1; rw [(first_on world world1).2] at seen1
-  rcases how1 with ⟨rfl, passed1⟩ | ⟨rfl, ended1⟩
-  case inr => exact ⟨_, events1, over, (ends1.stops nofun).here.block.ends, seen1, .inr ⟨rfl, ended1.of_more⟩⟩
-  obtain ⟨world2, events2, outcome2, ends2, seen2, how2⟩ := prints_question (of_run (second_answers (kept := kept) world1))
-  rw [show (run (onMachine kept) 400 ((first kept {}).on world1) (question 4)).1 = second kept world1 from rfl] at ends2 seen2
-  rw [(second_on world1 world2).1] at ends2; rw [(second_on world1 world2).2, seen1, List.append_assoc] at seen2
-  rcases how2 with ⟨rfl, passed2⟩ | ⟨rfl, ended2⟩
-  case inr => exact ⟨_, _, over, (Stops.later (.cons ends1 .nil) (ends2.stops nofun).here).block.ends, seen2, .inr ⟨rfl, ended2.of_more.next passed1⟩⟩
-  obtain ⟨world3, events3, outcome3, ends3, seen3, how3⟩ := prints_question (of_run (third_answers (kept := kept) world2))
-  rw [show (run (onMachine kept) 400 ((second kept {}).on world2) (question 5)).1 = third kept world2 from rfl] at ends3 seen3
-  rw [third_on, seen2, List.append_assoc, List.append_assoc] at seen3
-  rcases how3 with ⟨rfl, passed3⟩ | ⟨rfl, ended3⟩
-  · exact ⟨_, _, _, .block (.cons ends1 (.cons ends2 (.cons ends3 .nil))), seen3, .inl ⟨rfl, passed1.more (passed2.more passed3)⟩⟩
-  · exact ⟨_, _, over, (Stops.later (.cons ends1 .nil) (.later (.cons ends2 .nil) (ends3.stops nofun))).block.ends, seen3, .inr ⟨rfl, (ended3.next passed2).next passed1⟩⟩
+  rcases how with ⟨⟨values, give, none_⟩, passed⟩ | ⟨stops, ended⟩
+  · exact ⟨last, events, _, none_ ▸ Ends.block give, seen, .inl ⟨rfl, passed⟩⟩
+  · exact ⟨last, events, _, stops.block.ends, seen, .inr ⟨rfl, ended⟩⟩
 rests_on program_says
 end Language.Kernel

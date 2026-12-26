@@ -7,7 +7,8 @@ theorem placed_all_there : exported.function (key% "placed_all (Term, int, list<
 
 /-- What a walk over a term reads of it, its shape known. -/
 theorem Held.read {objects : List Object} {term : Term} {value : Value} (h : Held objects term value) : ∃ shape, Shaped objects term shape ∧ ∀ state : State, state.objects = objects →
-    state.part "shape" value = some shape ∧ state.part "loose" value = some (.int term.loose) ∧ state.part "holds_free" value = some (.truth term.holdsFree) := by
+    state.part "shape" value = some shape ∧ state.part "loose" value = some (.int term.loose) ∧ state.part "holds_free" value = some (.truth term.holdsFree) ∧
+      state.part "holds_parameter" value = some (.truth term.holdsParameter) := by
   obtain ⟨_, shape, _, rfl, there, shaped⟩ := Held.is.mp h
   refine ⟨shape, shaped, fun state same => ?_⟩
   subst same

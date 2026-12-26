@@ -45,7 +45,8 @@ writes its meaning after loading, `starting.lean` computes what an instantiation
 every finished run leaves just that, `shaping.lean` and `started.lean` turn equations about that store into what a heap  
 asks, `halves.lean` does it for both halves and takes the run past the statements that make the runtime's variables.  
 `whole.lean` reads a module file whole, and `beginning.lean` has the equations of the kernel's module, each computed by  
-Lean's kernel; every place and type in it is read off the module, none is written down.  
+Lean's kernel; every place and type in it is read off the module, none is written down. A case with written parts, `Parameter("u")`,  
+is made once by the start: `started.lean` says of its texts what it says of the module's own.  
 
 What a program shows is what it passes on to its host. `host.lean` says what a write and an exit do to the memory the  
 two share and to the list of what was seen; the forms' meaning and the wasm's steps both use it, so neither side has a  
@@ -66,7 +67,9 @@ that only call or try it, up to the module's `main`.
   a function's forms. That is the `Means` of theorem 3 too: one meaning serves both. It is an evaluator given a depth,  
   whose outcome is a value, a raise, stuck or out of depth, over a state with a heap, so it is run against real runs.  
   For the kernel's functions on terms `keys.lean` finds a function of the exported program by its signature,  
-  `forms_meet.lean` computes what a body does down to its calls, and `kernel/ranges.lean` has the rule for loops.  
+  `forms_meet.lean` computes what a body does down to its calls, `kernel/ranges.lean` has the rule for loops and  
+  `kernel/rounds.lean` takes a counted loop a round at a time. `trees.lean` says which objects are a term, `placed.lean`,  
+  `leveled.lean` and `opened.lean` what the functions on terms make of it.  
 - **Both ways at once**: a pure function has a Lean definition and forms. A bridge, `Runs f args v → v = f args`, joins  
   them, so what is proven of the definition holds for the run; it is what `EndingRuns` of `levels.lean` assumes.  
 - An int is unbounded: a small one an i64, any other a big int through the library's words, which are wax of the same  

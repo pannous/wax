@@ -5,3 +5,9 @@ open_twice() as Term := lambda("x", PROP, apply(bound(1), apply(bound(0), free(7
 print(same(placed_all(open_twice(), 0, [PROP]), lambda("y", PROP, apply(PROP, apply(bound(0), free(7))))))
 print(same(bound_from(open_twice(), 0, 7), lambda("x", PROP, apply(bound(1), apply(bound(0), bound(1))))))
 print(same(placed_all(open_twice(), 0, [free(3)]), open_twice()))
+
+# a polymorphic function's type where the function is used: at its levels, after its first arguments
+lifted() as Term := pi("T", universe(Parameter("u")), pi("x", bound(0), apply(constant(5, "list", [Successor(Parameter("u"))]), bound(1))))
+print(same(with_levels(lifted(), ["v", "u"], [Zero, TYPE_LEVEL]), pi("T", universe(TYPE_LEVEL), pi("x", bound(0), apply(constant(5, "list", [Successor(TYPE_LEVEL)]), bound(1))))))
+print(same(after_arguments(lifted(), [free(3), free(4)]), apply(constant(5, "list", [Successor(Parameter("u"))]), free(3))))
+print(same(replaced_by(lambda("x", PROP, apply(bound(0), free(7))), 7, PROP), lambda("x", PROP, apply(bound(0), PROP))))

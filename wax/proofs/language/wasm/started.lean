@@ -70,18 +70,33 @@ def Places.started (places : Places) : List globalidx := places.texts.map (·.2)
 /-- The table's function references. -/
 def tabled_at (s : store) (m : moduleinst) (place : Nat) : Option ref_ := ((m.TABLES[0]?).bind (s.TABLES[·]?)).bind fun table : tableinst => (table.REFS[place]? : Option ref_)
 
+/-- What a text's value points to: its struct and the array of its bytes. -/
+def text_seen (s : store) (v : Option val) : Option val × Option structinst × Option arrayinst := (v, s.STRUCTS[pointed v]?, s.ARRAYS[lettering s (pointed v)]?)
+/-- What the value of this text points to. -/
+def text_meant (s : store) (m : moduleinst) (made : Listing) (t : String) (v : Option val) : Option val × Option structinst × Option arrayinst :=
+  (some (.ref (.REF_STRUCT_ADDR (pointed v))),
+    struct_of m made.place #[.val (.ref (.REF_ARRAY_ADDR (lettering s (pointed v)))), .val (number (.I32 0)), .val (number (.I32 (UInt32.ofNat t.toUTF8.size))), .val (number (.I32 0))],
+    array_of m made.items (lettered t.toUTF8.data.toList))
+/-- The part of a case at this place: its struct's fields begin with the tag. -/
+def part_at (s : store) (v : Option val) (i : Nat) : Option val := (s.STRUCTS[pointed v]?).bind fun kept => match (kept.FIELDS[i + 1]? : Option fieldval) with | some (.val part) => some part | _ => none
+/-- The type of a written part the start may leave. How a half writes its ints is its own matter, so none of an int is known here. -/
+def Literal.left : Literal → Option Ty | .truth _ => some .truth | .text _ => some .text | .int _ => none
+/-- A written part as its case's struct holds it. -/
+def Literal.inside (s : store) (v : Option val) : Literal × Nat → val | (.truth yes, _) => number (.I32 (boolToU32 yes)) | (_, i) => .ref (.REF_STRUCT_ADDR (pointed (part_at s v i)))
+/-- The texts that are parts of the cases a start leaves, each with its case's global and its place in it. -/
+def Places.within (places : Places) : List (String × globalidx × Nat) := places.built.flatMap fun ((_, parts), x) => parts.zipIdx.filterMap fun | (.text t, i) => some (t, x, i) | _ => none
+
 /-- What the start of a module leaves for one half of its program: its texts, its cases of written parts, its texts' bytes, its functions that
     are values, and no constant there yet. -/
 structure Began (s : store) (m : moduleinst) (places : Places) : Prop where
-  texts : ∀ made, places.spelling = some made → places.texts.map (fun (_, x) => (value_at s m x, s.STRUCTS[pointed (value_at s m x)]?, s.ARRAYS[lettering s (pointed (value_at s m x))]?)) =
-    places.texts.map fun (t, x) => (some (.ref (.REF_STRUCT_ADDR (pointed (value_at s m x)))),
-      struct_of m made.place #[.val (.ref (.REF_ARRAY_ADDR (lettering s (pointed (value_at s m x))))), .val (number (.I32 0)), .val (number (.I32 (UInt32.ofNat t.toUTF8.size))), .val (number (.I32 0))],
-      array_of m made.items (lettered t.toUTF8.data.toList))
-  few : places.texts.all (fun (t, _) => decide (t.toUTF8.size < 2 ^ 32)) = true
-  spelled : (places.spelling.isSome || places.texts.isEmpty) = true
-  built : places.built.map (fun ((word, parts), x) => (parts, (places.cases.lookup word).map fun made : Shape => made.parts, value_at s m x, s.STRUCTS[pointed (value_at s m x)]?)) =
-    places.built.map fun ((word, _), x) => ([], (places.cases.lookup word).map fun _ => [], some (.ref (.REF_STRUCT_ADDR (pointed (value_at s m x)))),
-      (places.cases.lookup word).bind fun made => struct_of m made.place #[.val (number (.I32 made.tag))])
+  texts : ∀ made, places.spelling = some made → places.texts.map (fun (_, x) => text_seen s (value_at s m x)) = places.texts.map fun (t, x) => text_meant s m made t (value_at s m x)
+  few : (places.texts.map (·.1) ++ places.within.map (·.1)).all (fun t => decide (t.toUTF8.size < 2 ^ 32)) = true
+  spelled : (places.spelling.isSome || places.texts.isEmpty && places.within.isEmpty) = true
+  built : places.built.map (fun ((word, _), x) => ((places.cases.lookup word).map fun made : Shape => made.parts.map some, value_at s m x, s.STRUCTS[pointed (value_at s m x)]?)) =
+    places.built.map fun ((word, parts), x) => ((places.cases.lookup word).map fun _ => parts.map Literal.left, some (.ref (.REF_STRUCT_ADDR (pointed (value_at s m x)))),
+      (places.cases.lookup word).bind fun made => struct_of m made.place (.val (number (.I32 made.tag)) :: (parts.zipIdx.map (Literal.inside s (value_at s m x))).map .val).toArray)
+  within : ∀ made, places.spelling = some made → places.within.map (fun (_, x, i) => text_seen s (part_at s (value_at s m x) i)) =
+    places.within.map fun (t, x, i) => text_meant s m made t (part_at s (value_at s m x) i)
   literals : places.literals.map (fun (_, x) => (m.DATAS[x.toNat]?).bind (s.DATAS[·]?)) = places.literals.map fun (t, _) => some ⟨t.toUTF8⟩
   base : places.base.map (value_at s m) = places.base.map fun _ => some (number (.I32 0))
   tabled : places.table.zipIdx.map (fun (_, place) => tabled_at s m (0 + UInt32.ofNat place).toNat) = places.table.zipIdx.map fun (x, _) => (m.FUNCS[x.toNat]?).map fun address => (.REF_FUNC_ADDR address : ref_)
@@ -103,25 +118,17 @@ theorem started (numbers : layout.Numbers mine other functions first) (named : (
     (shapes : shapes_written sources places = true) (no_base : layout.base = 0) (at_memory : m.MEMS[0]? = some layout.memory) (outward : Outward functions m places) (began : Began first m places) (nothing : first.placed ++ first.others = [] ∧ first.arrays ++ first.otherArrays = [])
     (none_own : ∀ x ∈ places.started, ¬ mine.has (address m x) ∧ ¬ other.has (address m x)) : layout.Starts numbers m places := by
   have typed_at {x : typeidx} : layout.types x = m.TYPES[x.toNat]? := congrFun types x
-  constructor
-  · intro t x known
-    have member := lookup_mem known
-    have some_ := began.spelled
-    rw [Bool.or_eq_true] at some_
-    obtain ⟨made, spelling⟩ := Option.isSome_iff_exists.mp (some_.resolve_right fun none => by rw [List.isEmpty_iff.mp none] at member; cases member)
-    have same := List.map_inj_left.mp (began.texts made spelling) _ member
-    simp only [Prod.mk.injEq] at same
+  have spells {made : Listing} {t : String} {v : Option val} (spelling : places.spelling = some made) (few : t.toUTF8.size < 2 ^ 32) (same : text_seen first v = text_meant first m made t v) :
+      v = some (.ref (.REF_STRUCT_ADDR (pointed v))) ∧ first.spells (.ref (.REF_STRUCT_ADDR (pointed v))) t := by
+    simp only [text_seen, text_meant, Prod.mk.injEq] at same
     obtain ⟨is, struct, array⟩ := same
-    obtain ⟨address, kept, at_address, there, value, is_address⟩ := value_at_is is
     simp only [shapes_written, Bool.and_eq_true] at shapes
     obtain ⟨bytes, writes⟩ := Bool.and_eq_true_iff.mp (all_in shapes.1.1.1.1.1.1.1 spelling :)
     obtain ⟨struct_type, _, struct_known, _⟩ := struct_is loaded writes
     obtain ⟨array_type, array_known, _⟩ := bytes_are loaded bytes
     simp only [struct_of, struct_known, Option.map_some] at struct
     simp only [array_of, array_known, Option.map_some] at array
-    have few : t.toUTF8.size < 2 ^ 32 := of_decide_eq_true (List.all_eq_true.mp began.few _ member)
-    refine ⟨address, kept, at_address, is_address ▸ none_own x (by simp only [Places.started, List.mem_append, List.mem_map]; exact .inl (.inl ⟨_, member, rfl⟩)), there, ?_⟩
-    refine ⟨_, _, _, 0, _, _, _, value, struct, ?_, ?_, array, ?_, ?_, ?_⟩
+    refine ⟨is, _, _, _, 0, _, _, _, rfl, struct, ?_, ?_, array, ?_, ?_, ?_⟩
     · simp only [UInt32.toNat_ofNat']; exact Nat.mod_eq_of_lt few
     · simp only [UInt32.toNat_ofNat', Nat.mod_eq_of_lt few, show (0 : u32).toNat = 0 from rfl, Nat.zero_add]; exact Nat.le_of_lt few
     · intro i b is
@@ -129,21 +136,46 @@ theorem started (numbers : layout.Numbers mine other functions first) (named : (
       simp only [lettered, List.getElem?_toArray, List.getElem?_map, show (0 : u32).toNat = 0 from rfl, Nat.zero_add, is, Option.map_some]
     · rw [nothing.1]; simp
     · rw [nothing.2]; simp
+  constructor
+  · intro t x known
+    have member := lookup_mem known
+    obtain ⟨made, spelling⟩ := Option.isSome_iff_exists.mp ((Bool.or_eq_true _ _ ▸ began.spelled).resolve_right fun none => by
+      rw [List.isEmpty_iff.mp (Bool.and_eq_true_iff.mp none).1] at member; cases member)
+    obtain ⟨is, there_spelled⟩ := spells spelling (of_decide_eq_true (List.all_eq_true.mp began.few t (List.mem_append_left _ (List.mem_map_of_mem member)))) (List.map_inj_left.mp (began.texts made spelling) _ member)
+    obtain ⟨address, kept, at_address, there, value, is_address⟩ := value_at_is is
+    exact ⟨address, kept, at_address, is_address ▸ none_own x (by simp only [Places.started, List.mem_append, List.mem_map]; exact .inl (.inl ⟨_, member, rfl⟩)), there, value ▸ there_spelled⟩
   · intro word parts x known
     have member := lookup_mem known
     have same := List.map_inj_left.mp began.built _ member
     simp only [Prod.mk.injEq] at same
-    obtain ⟨rfl, no_parts, is, struct⟩ := same
+    obtain ⟨types_are, is, struct⟩ := same
     obtain ⟨address, kept, at_address, there, value, is_address⟩ := value_at_is is
     refine ⟨address, kept, at_address, is_address ▸ none_own x (by simp only [Places.started, List.mem_append, List.mem_map]; exact .inl (.inr ⟨_, member, rfl⟩)), there, fun made at_case => ?_⟩
     have at_places : places.cases.lookup word = some made := (congrArg (List.lookup word) named.cases).trans at_case
-    simp only [at_places, Option.map_some, Option.some.injEq, Option.bind_some] at no_parts struct
+    simp only [at_places, Option.map_some, Option.some.injEq, Option.bind_some] at types_are struct
+    have count : parts.length = made.parts.length := by simpa using (congrArg List.length types_are).symm
     simp only [shapes_written, Bool.and_eq_true] at shapes
     have written := Bool.and_eq_true_iff.mp (List.all_eq_true.mp shapes.1.1.1.1.1.1.2 _ (lookup_mem at_places))
     obtain ⟨type, _, type_known, _⟩ := struct_is loaded written.1
     simp only [struct_of, type_known, Option.map_some] at struct
     rw [value]
-    exact .case (vs := []) at_case (typed_at.trans type_known) struct (by simp [no_parts]) (by simp [no_parts]) (by simp)
+    refine .case at_case (typed_at.trans type_known) struct (by simpa using count) (by simpa using count) fun i type part v type_is part_is v_is => ?_
+    simp only [List.getElem?_map, List.getElem?_zipIdx, Option.map_map, Option.map_eq_some_iff] at part_is v_is
+    obtain ⟨literal, literal_is, rfl⟩ := part_is
+    obtain ⟨_, again, rfl⟩ := v_is
+    cases literal_is.symm.trans again
+    have left := congrArg (·[i]?) types_are
+    simp only [List.getElem?_map, type_is, literal_is, Option.map_some, Option.some.injEq] at left
+    cases literal with
+    | int => cases left
+    | truth yes => cases left; exact .truth
+    | text t =>
+      cases left
+      have inside : (t, x, i) ∈ places.within := List.mem_flatMap.mpr ⟨_, member, List.mem_filterMap.mpr ⟨(.text t, i), List.mem_zipIdx_iff_getElem?.mpr literal_is, rfl⟩⟩
+      obtain ⟨made, spelling⟩ := Option.isSome_iff_exists.mp ((Bool.or_eq_true _ _ ▸ began.spelled).resolve_right fun none => by
+        rw [List.isEmpty_iff.mp (Bool.and_eq_true_iff.mp none).2] at inside; cases inside)
+      simp only [Function.comp, Literal.inside, Nat.zero_add]
+      exact .text (spells spelling (of_decide_eq_true (List.all_eq_true.mp began.few t (List.mem_append_right _ (List.mem_map_of_mem inside)))) (List.map_inj_left.mp (began.within made spelling) _ inside)).2
   · intro t x known
     have same := List.map_inj_left.mp began.literals _ (lookup_mem known)
     simpa [Option.bind_eq_some_iff] using same

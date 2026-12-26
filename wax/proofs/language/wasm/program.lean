@@ -1,4 +1,4 @@
-/- The program terms.wax from its bytes to what the host sees of it: loaded, started and run, it passes on its three answers. -/
+/- The program terms.wax from its bytes to what the host sees of it: loaded, started and run, it passes on its answers. -/
 import beginning
 import printed
 import wrapped
@@ -56,8 +56,8 @@ theorem Goes.outside {s : store} {address : funcaddr} {steps : Nat} {start stop 
 theorem Begins.seen {s : store} {m : moduleinst} {program runtime : Places} (begins : Begins s m program runtime) {functions : Array funcinst} {first : Memory} {mine other : begins.layout.Side} {numbers : begins.layout.Numbers mine other functions first} {s' : Memory} {world : World}
     (there : (begins.layout.heap numbers).outside s' world) : s'.DATAS = s.DATAS ++ (world.seen.map noted).toArray := there.seen
 
-/-- What the program has to say: three answers, each on its line. -/
-def answers : List UInt8 := Kernel.line true ++ (Kernel.line true ++ Kernel.line false)
+/-- What the program has to say: its answers, each on its line. -/
+def answers : List UInt8 := Kernel.answers.flatMap Kernel.line
 /-- Each finished call of the function that runs the program's statements, in the module as its loading leaves it, passes the answers on, or the first bytes of them and traps. -/
 theorem statements_say {one other : funcinst} (served : Served one other) {address : funcaddr} (at_address : (left one other).2.FUNCS[statementsPlace]? = some address) :
     Goes (left one other).1 address (Shown (left one other).1 answers) (Broken (left one other).1 answers) := by
