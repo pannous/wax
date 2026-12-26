@@ -39,7 +39,7 @@ bracket_closed(r: Reader, c: text) := {
 
 bracket_of(c: text) as Bracket := {
 	if c == ANGLE_OPEN or c == ANGLE_CLOSE then Less
-	else BRACKETS[(if OPENERS.contains(c) then OPENERS else CLOSERS).find(c) - 1]
+	else BRACKETS#((if OPENERS.contains(c) then OPENERS else CLOSERS).find(c))
 }
 
 /* Whether the `<` here opens a type list: glued to a word, it holds only types, words, glued type lists and

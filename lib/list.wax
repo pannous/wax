@@ -84,8 +84,8 @@ concat(xs: list<T>, ys: list<T>): list<T> := xs + ys
 max_by(xs: list<T>, by: (T) -> K): T := xs.fold(xs#1, (best, x) => if by(x) > by(best) then x else best)
 min_by(xs: list<T>, by: (T) -> K): T := xs.fold(xs#1, (best, x) => if by(x) < by(best) then x else best)
 # the position from 0 of the greatest or least item, the first of equal ones
-argmax(xs: list<T>): int := xs.index_of(xs.max) - 1
-argmin(xs: list<T>): int := xs.index_of(xs.min) - 1
+argmax(xs: list<T>): index := xs.index_of(xs.max)
+argmin(xs: list<T>): index := xs.index_of(xs.min)
 # [the least item, the greatest]
 minmax(xs: list<T>): list<T> := [xs.min, xs.max]
 # the most frequent item, the first of equally frequent ones

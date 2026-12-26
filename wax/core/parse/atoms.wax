@@ -166,7 +166,7 @@ whole(written: text) as Node := {
 # takes holes, each hole is code the reader reads in place, and the text is its pieces joined: `"a ${x} b"` reads as
 # `("a " + text(x) + " b")`, so every later stage reads the hole as the code it is
 quoted(r: Reader, quote: text) := {
-	closer = QUOTE_CLOSERS[QUOTES.find(quote) - 1]
+	closer = QUOTE_CLOSERS#(QUOTES.find(quote))
 	start = r.at
 	start_line = r.line
 	start_column = column(r)
@@ -245,7 +245,7 @@ class Escape { reads: text; taken: int }
 escaped(r: Reader, at: int) as Escape? := {
 	c = if at + 1 < r.n then text(r.code[at + 1]) else ""
 	if ESCAPED_AS_IS.contains(c) { return Escape(c, 2) }
-	if ESCAPE_LETTERS.contains(c) { return Escape(ESCAPE_CHARACTERS[ESCAPE_LETTERS.find(c) - 1], 2) }
+	if ESCAPE_LETTERS.contains(c) { return Escape(ESCAPE_CHARACTERS#(ESCAPE_LETTERS.find(c)), 2) }
 	if LATER_ESCAPES.contains(c) { return Escape("\\" + c, 2) }
 	if c == ':' { return entity_escaped(r, at) }
 	if c == 'x' and at + 3 < r.n and is_hex_digit(r.code[at + 2]) and is_hex_digit(r.code[at + 3]) {
