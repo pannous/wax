@@ -23,9 +23,9 @@ unified(el: Elaboration, a: Term, b: Term) as bool := {
 	left = filled(el, a)
 	right = filled(el, b)
 	if same(left, right) { return yes }
-	# The kernel compares two closed terms; an ill-typed term, such as a candidate overload, does not match.
+	# The kernel compares two closed terms as it reads types; an ill-typed term, such as a candidate overload, does not match.
 	if not open(el, left) and not open(el, right) {
-		return try { equal(el.c, left, right) } catch (e: text) { mismatch(e.message) }
+		return try { equal(el.c, kernel_type(left)!, kernel_type(right)!) } catch (e: text) { mismatch(e.message) }
 	}
 	kept = found_so_far(el)
 	if made_equal(el, left, right) { return yes }
@@ -47,7 +47,7 @@ made_equal(el: Elaboration, a: Term, b: Term) as bool := {
 	back_to(el, kept)
 	# Try the kernel's rules for proofs and for unlike shapes; a term that is ill-typed as it stands is no match.
 	ruled = try {
-		proofs_equal(el.c, left, right, k) or unlike_equal(el.c, left, right, k)
+		proofs_equal(el.c, kernel_type(left)!, kernel_type(right)!, k) or unlike_equal(el.c, left, right, k)
 	} catch (e: text) {
 		mismatch(e.message)
 	}
