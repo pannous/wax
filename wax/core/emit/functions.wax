@@ -109,7 +109,7 @@ held_in_any(given: Term, at: Node, p: Emission) as Held := {
 	index = if word != ø then box_index(p.m, word!) else if type == FUNCTION_TERM then function_base(p.m) else referenced(layout_of(type, p.m, p.records) ?? []) ?? refused(at, "a value any holds is tested for references and plain values, not this type")
 	opened_box = if word != ø then box_opened(word!, p) else []
 	record = record_named(p.records, type)
-	test = if record == ø then heap_instruction(REF_TEST, index) else helper_call(p, "is ${place_key(record_declared(record!))}", q => record_test_function(record!, q))
+	test = if record == ø or word != ø then heap_instruction(REF_TEST, index) else helper_call(p, "is ${place_key(record_declared(record!))}", q => record_test_function(record!, q))
 	Held(test, heap_instruction(REF_CAST, index) + opened_box)
 }
 # A value held by any is cast to its known type, and a plain value is taken out of its box.
