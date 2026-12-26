@@ -37,7 +37,8 @@ jobs:
         source test/wax/compile.sh
         wax=$(tools_built)
         set -o pipefail
-        "$wax" scripts/mutants.wax laws --wax "$wax" --roll "$ROLL" --minutes "$MINUTES" 2>&1 | tee search.txt
+        # the search ends by its own minutes, the last try and its report after them
+        "$wax" --seconds $(((MINUTES + 30) * 60)) scripts/mutants.wax laws --wax "$wax" --roll "$ROLL" --minutes "$MINUTES" 2>&1 | tee search.txt
     - name: the report
       if: always()
       run: |
