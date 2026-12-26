@@ -61,9 +61,10 @@ class Invariant { meets: Obligation; at: int; dropped: bool = no }
 body_term(body: Node, x: Entering, result: Term, meets: list<Obligation> = []) as Term? := {
 	ended_with(settled_node(body) ?? body, x, Flow(result, yes, ø, ø, meets))
 }
-# the value a path ends with: a block's statements read in order, `return { held = a ?? return 0; twice(held) }` too
+# the value a path ends with: a block's statements read in order, `return { held = a ?? return 0; twice(held) }` too, a choice's each part where typing wrote no term of the whole
 ended_with(value: Node, x: Entering, flow: Flow) as Term? := match unwrapped(value) {
 	Block(statements) => block_term(statements, x, flow, ø)
+	If(condition, then_part, else_part) => block_term([value], x, flow, ø)
 	_ => valued(value, x, flow)
 }
 /* A block's statements are read in order, each under the bindings left by the preceding statements. The block calls

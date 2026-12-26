@@ -684,7 +684,7 @@ term_converted(retyped: Node, original: Node) as Node := if fact_of(original, TE
    local; its function's close reads the node once more under this Γ, a whole body as its returns give it, and the local
    stands for that term (M6). Under lets inside its function, the local is a function of the variables they bind, applied
    to them, so a term closing over a let closes over its arguments too; its fill is that function (prove/waits.wax postponed) */
-class Pending { node: Node; local: Local; gamma: Entering; over: list<Term>; whole: bool = no }
+class Pending { node: Node; local: Local; gamma: Entering; over: list<Term>; whole: TypedFunction? = ø }
 /* where no term maker defines a function, the one value its body is, closed over its locals, read as it enters: fitted
    into its result where its callees are entered, and one narrowed into a subtype result read itself, entering the
    subtype there */

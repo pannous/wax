@@ -196,12 +196,17 @@ taken_type(c: Checker, function: Term) as Term := match computed(c, type_of(c, f
 	Pi(binder, domain, body) => domain
 	_ => raise "a choice given an argument chooses functions"
 }
-/* the first choice by a truth that a closed term makes: in the term itself, then in its arguments as written, then in
-   what its head's definition unfolds to; around gives the whole statement of a part, the definitions above unfolded */
+/* the first choice by a truth that a closed term makes: in the term itself, in the value it reads a field of, an int of
+   a nat, then in its arguments as written, then in what its head's definition unfolds to; around gives the whole
+   statement of a part, the definitions above unfolded */
 branch_in(c: Checker, t: Term, around: (Term) -> Term, unfolds: int) as Branch? := {
 	if t.loose > 0 { return ø }
 	choice = truth_choice(c, t) ?? truth_choice(c, t, 1)
 	if choice is not ø { return Branch(choice!, around) }
+	match t.shape {
+		Projection(structure, field, of) => { return branch_in(c, of, part => around(projection(structure, field, part)), unfolds) }
+		_ => ø
+	}
 	given = arguments(t)
 	for at in (1) .. #given + 1 {
 		found = branch_in(c, given#at, part => around(apply_all(head(t), given.take(at - 1) + [part] + given.drop(at))), unfolds)
