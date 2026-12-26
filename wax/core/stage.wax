@@ -190,7 +190,7 @@ enum Annotation {
 	Bound = "bound",
 	# the annotation of a class's maker that runs its init, and of data made as written, without it: `@made P{x: 1}` (sugar/records.wax)
 	Made = "made",
-	# the annotation of the choice `a and b` is, which gives a itself where a decides (sugar/conditions.wax)
+	# the annotation of the choice `a and b` or `a or b` is, which gives one of its operands (sugar/conditions.wax)
 	Operand = "operand",
 	# the annotation of the making of a node that data or markup names, `a{ c{ parent: a } }`: `@node(a)` (rules/lowering.wax linked, extensions/markup.wax)
 	NamedNode = "node"
