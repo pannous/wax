@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# The theorems about the kernel's own checker (notes/language-proof.md "Checker"): the compiled forms of wax/kernel/typing.wax
+# exported as Lean's Program, and Lean checks that what `type_of` and `equal` answer follows from the kernel's rules.
+proof=checker_proof
+source "$(dirname "$0")/lean_modules.sh"
+
+cp "$language"/checker/*.lean "$modules/"
+# the shared modules these stand on, read against this program's own forms
+imported() { sed -nE 's/^import //p' "$modules"/*.lean | sort -u; }
+added=yes
+while [ "$added" ]; do
+	added=
+	for module in $(imported); do
+		[ -f "$modules/$module.lean" ] || [ ! -f "$language/kernel/$module.lean" ] || { cp "$language/kernel/$module.lean" "$modules/"; added=yes; }
+	done
+done
+forms_module checker terms_forms
+modules_built
+check "Lean takes every module about the checker, no theorem left open" "$(cd "$modules" && /usr/bin/grep -m1 "error\|sorry" ./*.said)" ""
+check "a type the checker gives a term is one its rules give it, and two terms it calls equal are equal by them" "$(theorems_said knotted | /usr/bin/grep "_right ")" \
+"type_of_right rests on Classical.choice, Quot.sound, propext
+equal_right rests on Classical.choice, Quot.sound, propext"
+exit "$failures"
