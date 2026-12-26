@@ -329,7 +329,6 @@ added_text(m: WasmModule, bytes: list<int>) as int := made_once(m.text_places, b
 /* A reference to a function of the module: its slot in the table every module shares, which `call_indirect` calls,
    past the slots the modules started before it took (WasmModule.slots_from) */
 function_reference(m: WasmModule, index: int) as list<int> := {
-	if not index in m.referenced { m.referenced += [index] }
 	if m.slots_from < 0 { m.slots_from = added_global(m, I32, MUTABLE, i32_const(0)) }
 	instruction(GLOBAL_GET, [m.slots_from]) + i32_const(index_where(m.referenced, each => each == index) - 1) + I32_ADD
 }

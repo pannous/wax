@@ -55,3 +55,5 @@ check("f.effects says what a call does besides computing", [loud.effects, area.e
 check("a function in a text is its name", "${doubled} and ${area}", "doubled and area")
 measures: list<(int, int) -> int> = [area, (x: int, y: int) => x + y]
 check("a function in a list shows as its name, one without a name as its type", show(measures), "[area, (int, int) -> int]")
+cases: list<(text) -> text> = [upper, lower]
+check("a library's functions in a list show their names", show(cases), "[upper, lower]")
