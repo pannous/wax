@@ -7,7 +7,7 @@ Completely AI generated contributions are very welcome under the condition that 
 - Wax is licensed under the GNU Affero General Public License, version 3 or later: [LICENSE](LICENSE).  
 - What goes into every program built with wax, the folders `lib/`, `wax/types/` and `wax/extensions/native/`, is under  
   the same license with an exception: programs you build with wax are yours, under any license you choose, and changed  
-  copies of these files stay open: [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md).  
+  copies of these files stay open: the end of [LICENSE](LICENSE).  
 - A file that names a license of its own keeps it.  
 - Commercial licenses of the compiler without the AGPL's obligations are available from the copyright holder:  
   info@pannous.com.  
