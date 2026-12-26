@@ -39,6 +39,7 @@ try {
 	arguments = door_arguments(args)
 	typed = laws_typed(arguments.wax_folder, door_program(arguments))
 	laws = typed.laws
+	if arguments.unsearched { unsearched_read() }
 	# wax verify asks for the program's certificate where it found no law refused or FAILED
 	if arguments.certified { program_certified(door_program(arguments), arguments.wax_folder) }
 	# Each law's verdict declares the proved laws as theorems, the facts used to prove the obligations.

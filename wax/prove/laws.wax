@@ -521,6 +521,17 @@ is_truth_written(statement: Node, language: Language) as bool := match unwrapped
 	_ => yes
 }
 
+# the laws no proof is searched for: a value broke one when it was tried, or the search has found none before (wiki/law.md "Checking a law")
+class Unsearched { laws: list<text> = [] }
+UNSEARCHED: Unsearched = Unsearched()
+# their names read from standard input, a line each, up to its end (native/driver.wax laws_checked, check_status)
+unsearched_read() := {
+	name = read_line()
+	while name != "" {
+		UNSEARCHED.laws += [name]
+		name = read_line()
+	}
+}
 /* A typed law's verdict, the kernel's: a law without binders holds where its function computes to yes and breaks
    where it computes to no; one with binders holds where the provers prove its statement yes for every value of them,
    the proof checked by the kernel; any other is left open, for the run to test, one whose function the kernel only
@@ -532,7 +543,7 @@ typed_verdict(law: TypedLaw) as TypedVerdict := {
 	d = declared_at(e, id)!
 	if law.proof != ø { return proof_verdict(law, d) }
 	if d.kind is Axiom { return Open }
-	if d.type.shape is Pi { return if law_proved(e, law, d) then Holds else Open }
+	if d.type.shape is Pi { return if not UNSEARCHED.laws.contains(law.name) and law_proved(e, law, d) then Holds else Open }
 	held = decided(e, constant(id, law.key, [])) ?? return Open
 	if held then Holds else Breaks
 }

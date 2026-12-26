@@ -80,6 +80,11 @@ access(path: text, mode: i64): i64 from "c"
 _NSGetExecutablePath(path: text, size_at: i64): i64 from "c"
 # Run the command in the shell and return its wait status.
 system(command: text): i64 from "c"
+# start the command in the shell, what it says read from the file given back; its end waited for, its wait status given
+popen(command: text, mode: text): i64 from "c"
+pclose(said: i64): i64 from "c"
+# the next line of a file, at most count - 1 bytes of it, read into the block; 0 at the file's end
+fgets(into: i64, count: i64, file: i64): i64 from "c"
 
 # --- wasmtime's C API (lib/libwarp_wasmtime, warp's build of it with its warp_config_ words) ---
 wasm_config_new(): i64 from "c"
