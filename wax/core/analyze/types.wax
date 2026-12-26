@@ -56,8 +56,8 @@ UNWRITTEN := Written()
    instance it was given till then */
 class Deferred { at: Node; given: TypedFunction; letters: list<Binding> }
 # What an extension answers of a function's definition, `f.body`, or of a class by an instance, `p.help`, the bool telling
-# which (extensions/reflection.wax), ø for a word it does not
-class Reflection { answer: ((Signature, text, bool, TypingState) -> Node?)? = ø }
+# which (extensions/reflection.wax), ø for a word it does not; first are the words it answers also where a library defines them
+class Reflection { answer: ((Signature, text, bool, TypingState) -> Node?)? = ø; first: list<text> = [] }
 REFLECTION := Reflection()
 # What the stage knows of the whole program: the definitions seen so far, the functions typed, the globals' types
 class TypingState {

@@ -15,6 +15,7 @@ use core.type_notation
 use core.rules.stages
 use core.analyze.types
 use core.analyze.calls
+use core.analyze.dispatch
 use core.analyze.function_values
 use core.emit.wasm
 
@@ -30,7 +31,9 @@ INSTANCE_WORD := "help"
 EFFECTS_WORD := "effects"
 # what a class lists of itself as its instances do, `P.methods`, by the words its class rule defines (sugar/records.wax)
 CLASS_LISTS := ["fields", "methods"]
-functions_reflected(language: Language) := { REFLECTION.answer = (definition: Signature, word: text, instance: bool, s: TypingState) => if instance and word != INSTANCE_WORD then ø else answer(language, definition, word, s) }
+# a function printed on its own shows its definition, `print next` (wiki/reflection.md)
+PRINT_WORD := "print"
+functions_reflected(language: Language) := { REFLECTION.first = [PRINT_WORD]; REFLECTION.answer = (definition: Signature, word: text, instance: bool, s: TypingState) => if instance and word != INSTANCE_WORD then ø else answer(language, definition, word, s) }
 
 answer(language: Language, definition: Signature, word: text, s: TypingState) as Node? := {
 	if word == KERNEL_WORD { return Text(lines_of(functions_reached(definition, s).map(reached => code(names_quoted(define_of(reached, s)))))) }
@@ -42,12 +45,14 @@ answer(language: Language, definition: Signature, word: text, s: TypingState) as
 	written = written_definition(language, definition.definer) ?? return ø
 	doc = doc_of(written).split("\n").filter(line => line != "")
 	source = () => Text(written_from(written, written.statement))
+	full = () => Text(lines_of(doc.map(line => "${COMMENT_MARK} ${line}") + [text(source())]))
+	if word == PRINT_WORD { return named_call(word, definitions_named(word, s), [full()], definition.definer, s) }
 	answers = {
 		doc: () => Text(lines_of(doc)),
 		body: () => Text(written_from(written, body_written(written.statement))),
 		definition: source,
 		dump: source,
-		full: () => Text(lines_of(doc.map(line => "${COMMENT_MARK} ${line}") + [text(source())])),
+		full: full,
 		help: () => Text(lines_of((if text(source()).starts_with("class ") then class_lines(definition, s) else [definition.name + signature_text(definition, s)]) + doc))
 	}
 	if word == "reflection_words" { return data_list((signature_answers(definition, s).keys + answers.keys).map(name => Text(name))) }
