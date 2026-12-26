@@ -126,6 +126,10 @@ and the one it should:
 theorem wrong(n: nat): Even(double(n)) := Even.zero    // refused: Even.zero proves Even(0), not Even(double(n))
 ```
 
+A proof also fits where its value is only provably equal to the one stated: `Even(double(k) + 2)` proves  
+`Even(double(k + 1))`. `wax verify` finds the equality and names it; where it finds none, the refusal says which one is  
+missing.  
+
 **A second opinion.** `wax verify --lean out.lean file.wax` also writes everything wax's kernel accepted for the file,  
 the library's words and the file's laws with their proofs, as a [Lean](https://lean-lang.org) file, every term written  
 out in full and wax's whole numbers as Lean's `Nat`. `lean out.lean` checks it all again with nothing of wax; where it  
