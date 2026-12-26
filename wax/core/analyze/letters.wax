@@ -310,7 +310,7 @@ bound_into(wanted: Term, given: Term?, s: TypingState) as bool := unified(s.el, 
    none does; an unknown given for an optional of an unknown is its value */
 adapted(wanted: Term, given: Term, s: TypingState) as Term? := {
 	# a bare ø binds as the optional of a type its uses settle, as a name given only ø holds one
-	if given == EMPTY_TERM { return adapted(wanted, optional_type(unknown_type(s)), s) }
+	if given == EMPTY_TERM and wanted != EMPTY_TERM { return adapted(wanted, optional_type(unknown_type(s)), s) }
 	# a letter takes a type whose condition reads other values as its parent: only the binder of `items: list<int> where #it == n` names n
 	if is_unknown(wanted) and reads_others(given) { return adapted(wanted, narrowed_type(given)!, s) }
 	letter = if is_unknown(wanted) then wanted else if is_unknown(given) then given else ø
