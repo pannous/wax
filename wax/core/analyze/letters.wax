@@ -367,6 +367,9 @@ bound_as(letter: Term, type: Term, s: TypingState) as bool := {
 	if boxed_fit(held, type, s.reads) or conversion(held, type, s) in [Conversion.Same, Conversion.Read] or held_as_it_is(held, type, s) {
 		return not s.el.holes[hole].kept and answered_now(hole, type, s)
 	}
+	# a value beside one that may be missing makes the letter the optional of what both are: an int and an int? an int?, an int and a positive? an int?
+	if wraps(type, held) { return not s.el.holes[hole].kept and answered_now(hole, optional_type(held), s) and bound_as(letter, type, s) }
+	if wraps(held, type) { return bound_as(letter, optional_type(type), s) }
 	/* bound to a shape and to the type it narrows, the letter is that type: `[Call(…)] + inner` of a list<Node> adds
 	   two list<Node>s */
 	conversion(type, held, s) == Conversion.Same
