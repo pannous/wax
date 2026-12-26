@@ -115,7 +115,7 @@ An item added to a list of a subtype is checked by its condition: `ps.add(3)` ad
 `ys as list<positive>` checks every item and copies. A list<int> given where a list<positive> is wanted, with no  
 `as`, is refused, and the fix-it names `ys as list<positive>`; a single int given where a positive is wanted is  
 checked where it is given.  
-<!-- TODO can as list also CAST? e.g. ys as list<float> ?? -->  
+<!-- DONE (branch fix-as-list) can as list also CAST? e.g. ys as list<float> ?? -->  
 A list written out in place fits either way: `[1, 2]` is a list<positive> or a list<int>, as the place wants. The same holds for every subtype and every class: a list<Cat> fits where a list<Animal> is read, and `cats as list<Animal>` copies it for a function that changes it. You can't put a dog into a cat list in some general animal modification function.  
 
 A list held under a condition is changed only through a copy, `xs as list<int>`, as adding or taking off an item could  
