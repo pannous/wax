@@ -218,9 +218,9 @@ function_value_index(type: Term, m: WasmModule, records: Records) as int? := {
 }
 
 /* The GC type of a function value of a signature, `(int) -> int`, chosen at run time: a struct of a reference to its
-   function and what it captures, ø for a type that is no signature. Every function of one signature has one wasm type,
+   function, what it captures and its function's name, ø for a type that is no signature. Every function of one signature has one wasm type,
    its captures first as an anyref, then its parameters, giving its result. */
-enum SignaturePart { Function, Captures }
+enum SignaturePart { Function, Captures, Name }
 signature_value_index(type: Term, m: WasmModule, records: Records) as int? := {
 	parts = function_parts(type)
 	if parts == ø then ø else signature_struct(m)
@@ -231,7 +231,7 @@ signature_struct(m: WasmModule) as int := function_base(m) + 1
    with a signature value's, which extends it, so it is no other empty struct (map_base); made once, kept by a name no
    record's place key is, its group's types at #m.types in order (added_group), the signature value's next to it */
 function_base(m: WasmModule) as int := {
-	signature_fields = [field_type(I32, IMMUTABLE), field_type(ANYREF, IMMUTABLE)]
+	signature_fields = [I32, ANYREF, text_layout(m)].map(part => field_type(part, IMMUTABLE))
 	group = () => added_group(m, [open_type([], struct_type([])), final_type(#m.types, struct_type(signature_fields))])
 	made_once(m.named, FUNCTION_WORD, group)
 }
