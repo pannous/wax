@@ -1,0 +1,78 @@
+/* `wax build --site[=<folder>] page.wax` (wiki/cli.md): the program as a static site any host serves: index.html, the
+   program compiled for the browser as app.wasm, the types module it runs with, and the scripts that run it there
+   (site.js, site-worker.js), at the places the scripts look for them. */
+use os
+use file
+use path
+use process
+use json
+use lib.host.native.platform
+
+SITE_FILE := "site/command.wax"
+SITE_USAGE := "wax build --site[=<folder>] <page.wax>  the page as a static site, site/ beside it unless a folder is named"
+SITE_OPTION := "--site"
+DEFAULT_SITE := "site"
+SOURCE_EXTENSION := ".wax"
+SITE_MODULE := "app.wasm"
+EXIT_FAILED := 1
+/* where the scripts are: lib/site in an installed wax (scripts/lib/wax-beside.sh WAX_SITE_SCRIPTS), web/playground
+   beside lib/ in a checkout; and the browser's own modules in place of the native ones, a folder there */
+SCRIPT_FOLDERS := ["/site", "/../web/playground"]
+SITE_SCRIPT := "site.js"
+# where the site has them, as the playground's repository does (site-worker.js), the types module beside them
+SCRIPTS_AT := "web/playground"
+LIBRARY_AT := "web/playground/wax-lib"
+# the script that gives a static host's pages shared memory, read from the site's root
+ISOLATION_SCRIPT := "coi-serviceworker.js"
+# the page's own scripts, in the order they need each other; the program's worker takes the others itself
+PAGE_SCRIPTS := ["js-members.js", "values.js", "host-memory.js", "markup.js", "markup-transitions.js", "markup-forms.js", "canvas.js", "task-workers.js", "host-routes.js", SITE_SCRIPT]
+INDEX_PAGE := "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>TITLE</title></head><body><div id=\"warp-root\"></div>SCRIPTS</body></html>\n"
+
+script_folder() as text := SCRIPT_FOLDERS.map(folder => library_folder() + folder).find(folder => exists("${folder}/${SITE_SCRIPT}")) ?? raise "no ${SITE_SCRIPT} in ${library_folder()}/site or a checkout's web/playground beside lib/"
+
+/* the compiler's folder as the browser has it, links to this one's parts but for lib/host/native, whose modules for the
+   window, sound, requests and the page are the browser's; the program compiled there */
+compiled_for_browser(program: text, module: text, compiler: text) := {
+	wax = quoted_path(real_folder(library_folder() + "/.."))
+	native = quoted_path(compiler + "/lib/host/native")
+	made = quoted_path(compiler)
+	command("mkdir -p ${native} && for part in ${wax}/*; do [ \"\${part##*/}\" = lib ] || ln -s \"$part\" ${made}/; done && for part in ${wax}/lib/*; do [ \"\${part##*/}\" = host ] || ln -s \"$part\" ${made}/lib/; done && cp ${wax}/lib/host/*.wax ${made}/lib/host/ && cp -R ${wax}/lib/host/native/. ${native}/ && cp ${quoted_path(script_folder())}/native/*.wax ${native}/")
+	built = run([WAX_COMMAND, compiler + "/wax.wasm", program, module], merged: yes)
+	if built.status != 0 { raise built.out }
+}
+real_folder(folder: text) as text := command("cd ${quoted_path(folder)} && pwd -P")
+
+# the program's site written into the folder; what stops it raises, the compiler's words
+site_built(program: text, folder: text) := {
+	scripts = quoted_path(script_folder())
+	at = quoted_path(folder)
+	compiler = temp_dir()
+	command("mkdir -p ${at}/${LIBRARY_AT}")
+	try compiled_for_browser(program, "${folder}/${SITE_MODULE}", compiler) catch (e: text) {
+		command("rm -rf ${quoted_path(compiler)}")
+		raise e
+	}
+	command("cp -L ${quoted_path(compiler)}/types-*.wasm ${at}/${LIBRARY_AT}/ && rm -rf ${quoted_path(compiler)} && cp ${scripts}/*.js ${at}/${SCRIPTS_AT}/ && cp ${scripts}/${ISOLATION_SCRIPT} ${at}/")
+	tags = PAGE_SCRIPTS.map(script => "<script src=\"${SCRIPTS_AT}/${script}\"></script>").join("")
+	write("${folder}/index.html", INDEX_PAGE.replace("TITLE", basename(program).replace(SOURCE_EXTENSION, "")).replace("SCRIPTS", tags))
+	# the files the site has, so its scripts ask for no other (host-files.js)
+	files = command("cd ${at} && find . -type f | sed 's|^\\./||'").split("\n")
+	write("${folder}/${SCRIPTS_AT}/served-files.js", "const SERVED_FILES = new Set(${to_json(files)});\n")
+}
+
+site_command(arguments: list<text>) as int := {
+	option = arguments.find(word => word.starts_with(SITE_OPTION)) ?? SITE_OPTION
+	files = arguments.filter(word => not word.starts_with("-"))
+	if #files != 1 or not files[0].ends_with(SOURCE_EXTENSION) or not exists(files[0]) {
+		print SITE_USAGE
+		return EXIT_FAILED
+	}
+	named = option.split("=").drop(1).join("=")
+	folder = if named != "" then named else path_join(dirname(files[0]), DEFAULT_SITE)
+	site_built(files[0], folder)
+	print "${folder}: the site of ${files[0]}"
+	0
+}
+
+# the program being run, not a module used by one
+if program.file.ends_with(SITE_FILE) { exit(site_command(args[1 ..])) }

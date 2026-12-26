@@ -1,5 +1,11 @@
 # The browser page a program runs in (web/playground/native/page.wax answers it there): none natively, so nothing is told
 # and an answer goes nowhere
+use os
+
 in_browser_page(): bool := no
+# what a visitor does before the page is printed (`wax --page-steps`), a step a line, its words by tabs; the lines come
+# parted by the driver's STEP_BREAK, as an option told a program holds one line
+STEP_BREAK := "\r"
+page_steps(): list<text> := (run_option("page-steps") ?? "").split(STEP_BREAK).filter(step => step != "")
 page_told(): text := "{}"
 page_answered(answer: text) := ø

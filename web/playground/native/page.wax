@@ -3,5 +3,6 @@
 use foreign
 
 in_browser_page(): bool := yes
+page_steps(): list<text> := []
 page_told(): text from 'page'
 page_answered(answer: text): ø from 'page'

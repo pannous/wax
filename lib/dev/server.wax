@@ -9,19 +9,16 @@ use file
 use json
 use router
 use web
+use lib.site.command
 
 THIS_FILE := "dev/server.wax"
 USAGE := "wax dev <page.wax> [port]  the page served at http://localhost:8008, rebuilt and reloaded when it changes"
 DEV_PORT := 8008
 STATE_PATH := "/warp-dev/state"
 DEV_SCRIPT := "dev.js"
-# where dev.js is: lib/site in an installed wax (scripts/lib/site-scripts.sh), web/playground beside lib/ in a checkout
-SCRIPT_FOLDERS := ["/site", "/../web/playground"]
 PAGE_END := "</body>"
 INDEX := "/index.html"
-SOURCE_EXTENSION := ".wax"
 STAMP_NAME := "/built"
-BUILT_STATUS := "exit 0"
 CONTENT_TYPES := {
 	"html": "text/html; charset=utf-8"
 	"js": "text/javascript"
@@ -45,16 +42,16 @@ global site = Site("", 0, "", "", "", "")
 # the program built anew into the next version's folder; its failure kept for the page instead
 rebuilt() := {
 	folder = "${site.builds}/${site.version + 1}"
-	said = command(wax_command("build --dev --site=${quoted_path(folder)} ${quoted_path(site.source)} 2>&1; echo \"exit $?\"")).trim().split("\n")
+	failure = try { site_built(site.source, folder); "" } catch (e: text) { "${e}" }
 	command("touch " + quoted_path(site.stamp))
-	if said.last == BUILT_STATUS and exists(folder + INDEX) {
+	if failure == "" {
 		site.version += 1
 		site.serving = folder
 		site.failure = ""
 		print "wax dev: version ${site.version} built"
 	} else {
-		site.failure = said[(0) .. #said - 1].join("\n")
-		print "wax dev: the build failed, the last good one serves on:\n${site.failure}"
+		site.failure = failure
+		print "wax dev: the build failed, the last good one serves on:\n${failure}"
 	}
 }
 # whether a .wax file of the program's folder changed since the last build
@@ -64,13 +61,7 @@ source_folder() as text := {
 	if #parts > 1 then parts[(0) .. #parts - 1].join("/") else "."
 }
 
-dev_script() as text := {
-	library = run_option("lib") ?? ""
-	for folder in SCRIPT_FOLDERS {
-		if exists("${library}${folder}/${DEV_SCRIPT}") { return read("${library}${folder}/${DEV_SCRIPT}") }
-	}
-	raise "wax dev: no ${DEV_SCRIPT} in ${library}/site or a checkout's web/playground beside lib/"
-}
+dev_script() as text := read("${script_folder()}/${DEV_SCRIPT}")
 
 /* the HTTP answer to a request's path: the state, the page with dev.js, a file of the build, else 404 (the dev server
    answers 200 and 404 only) */

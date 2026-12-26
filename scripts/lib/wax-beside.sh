@@ -270,8 +270,12 @@ wax_library_refused() {
 }
 # wax_beside_copied <tree> <folder>: all of it copied from the tree into the folder
 wax_beside_copied() {
-	(cd "$1/wax" && cp -R "${WAX_BESIDE[@]}" "$2/") && (cd "$1" && cp -R "${WAX_SOURCES[@]}" "$2/")
+	(cd "$1/wax" && cp -R "${WAX_BESIDE[@]}" "$2/") && (cd "$1" && cp -R "${WAX_SOURCES[@]}" "$2/") && wax_site_copied "$1" "$2"
 }
+# wax_site_copied <tree> <folder>: the page scripts a built site runs on and the browser's own modules, copied into the
+# folder's lib/site, where lib/site/command.wax finds them
+WAX_SITE_SCRIPTS=(site.js site-worker.js task-worker.js task-workers.js coi-serviceworker.js dev.js markup.js markup-transitions.js markup-forms.js canvas.js js-members.js host.js 'host-*.js' values.js wasi.js driver.js components.js imports.js std.js)
+wax_site_copied() { (cd "$1/web/playground" && cp ${WAX_SITE_SCRIPTS[@]} "$2/$WAX_LIBRARY/site/" && mkdir -p "$2/$WAX_LIBRARY/site/native" && cp native/*.wax "$2/$WAX_LIBRARY/site/native/"); }
 # wax_beside_mirrored <tree> <folder>: the folder holds exactly that beside its compiler, wax.wasm and the machine code
 # *.cwasm (refresh-seed's to remove): copied, whatever the tree no longer has removed, one line naming it
 wax_beside_mirrored() {
@@ -281,7 +285,7 @@ wax_beside_mirrored() {
 		case "${entry##*/}" in *.cwasm) continue ;; esac
 		rm -rf "$entry" && removed="$removed ${entry##*/}"
 	done
-	synced=$(cd "$1/wax" && rsync -a --delete -i "${WAX_BESIDE[@]}" "$2/" && cd .. && rsync -a --delete -i "${WAX_SOURCES[@]}" "$2/") || return 1
+	synced=$(cd "$1/wax" && rsync -a --delete -i "${WAX_BESIDE[@]}" "$2/" && cd .. && rsync -a --delete -i "${WAX_SOURCES[@]}" "$2/") && wax_site_copied "$1" "$2" || return 1
 	removed="$removed $(echo "$synced" | sed -n 's/^\*deleting *//p' | tr '\n' ' ')"
 	[ -z "${removed// /}" ] || echo "wax-beside: removed from $2:${removed% }"
 }

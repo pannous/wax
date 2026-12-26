@@ -221,7 +221,21 @@ page_html(page: Page) as text := {
 text(page: Page) as text := to_html(page)
 # a program ending in a page opens it: its HTML natively, in a browser page the page itself
 show(page: Page) := page
-print(page: Page) := if in_browser_page() { page_answered(browser_html(page)) } else { print to_html(page) }
+print(page: Page) := if in_browser_page() { page_answered(browser_html(page)) } else { print to_html(stepped(page)) }
+/* the page after the steps the run was given (`wax --page-steps`): `click` a label, `type` a value into a field,
+   `submit`, the words of each by tabs */
+enum VisitorStep { Click = "click", Type = "type", Submit = "submit" }
+STEP_SEPARATOR := "\t"
+stepped(page: Page) as Page := {
+	for step in page_steps() {
+		words = step.split(STEP_SEPARATOR)
+		if words[0] == VisitorStep.Click as text and #words == 2 { press(page, words[1]) }
+		else if words[0] == VisitorStep.Type as text and #words == 3 { fill(page, words[1], words[2]) }
+		else if words[0] == VisitorStep.Submit as text and #words == 1 { submit(page) }
+		else { raise "a page's step is click <label>, type <field> <value> or submit, not ${words.join(" ")}" }
+	}
+	page
+}
 # an element's HTML, its texts made safe
 to_html(made: Element) as text := {
 	shown = keys(made.attributes).filter(name => not (OWN_ATTRIBUTES + STYLE_ATTRIBUTES).contains(name)).map(name => attribute_html(name, made.attributes[name])).join("")
