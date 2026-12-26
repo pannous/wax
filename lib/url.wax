@@ -71,7 +71,7 @@ read_authority(u: Url, authority: text) := {
 		u.password = userinfo[1]
 	}
 	hostport = authority[at + 1:]
-	closing = if hostport.starts_with("[") then find(hostport, "]") else 0
+	closing: int = if hostport.starts_with("[") then find(hostport, "]") else 0
 	if closing > 0 { u.host = hostport[1:closing - 1] }
 	host_and_port = split_off(hostport[closing:], ":")
 	if closing == 0 { u.host = host_and_port[0] }

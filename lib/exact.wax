@@ -143,7 +143,7 @@ decimal_value(body: text, written: text): Exact := {
 	marked = halves[1]
 	# the period starts at the digit the first overline follows
 	overlined = find(marked, OVERLINE)
-	plain = if overlined == 0 then marked else marked[0:overlined - 2]
+	plain = if overlined == 0 then marked else marked[0:overlined - 1]
 	period = marked[#plain:].replace(OVERLINE, "")
 	if plain + period != "" and not is_digits(plain + period) { raise "exact: ${written} is no number" }
 	whole = Exact(no, magnitude_of_digits(halves[0] + plain), ONE) / exact(10) ^ #plain

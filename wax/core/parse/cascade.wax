@@ -213,7 +213,7 @@ keyed(key: Node, op: Op, value: Node) as Node := positioned_like(Key(key, op, va
 
 # A phrase led by annotations is annotated: `@runs a + b`, `@final enum E {…}`, `@primitive f(x) := …`.
 phrase_annotated(runs: list<list<Lexeme>>) as list<Node> := {
-	led = runs.index_where(run => not is_annotation(glued_run(run))) - 1
+	led = int(runs.index_where(run => not is_annotation(glued_run(run)))) - 1
 	items = annotated(spaced(runs[(max(led, 0)) .. runs.length]))
 	if led < 1 then items
 	else [annotations_on(phrase_of(items, Space), runs[(0) .. led].map(glued_run))]

@@ -18,11 +18,11 @@ html_unescape(t: text) as text := {
 	out = ""
 	rest = t
 	while rest.contains("&") {
-		at = find(rest, "&") - 1
+		at = find(rest, "&")
 		out += rest[0: at]
 		rest = rest[at: ()]
-		semicolon = find(rest, ";") - 1
-		character = if semicolon > 1 then referenced(rest[1: semicolon]) else ""
+		semicolon = find(rest, ";")
+		character = if semicolon > 2 then referenced(rest[1: semicolon]) else ""
 		if character == "" {
 			out += "&"
 			rest = rest[1: ()]
