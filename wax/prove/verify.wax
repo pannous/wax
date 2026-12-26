@@ -24,6 +24,8 @@ use core.analyze.modules
 use core.pipeline
 
 RESTS_ON := ", rests on "
+# leads the line naming an equality a proof was carried along
+CARRIED_BY := "rests on: "
 
 /* `use constructive` (wiki/proposition.md "Logic with excluded middle"): a proof resting on an axiom of the classical
    module is refused, naming it */
@@ -107,6 +109,7 @@ try {
 	verdicts = laws.map(law => verdict(law, typed.unproven, names, barred))
 	for answer in typed.answers + typed.asked.map(name => axioms_said(name, laws, names)) { print answer }
 	for shown in verdicts { print shown.said }
+	for carried in CARRIED.found.filter(carried => names.has(carried.whose)).map(carried => "${CARRIED_BY}${carried.equation}, which carries a proof of ${names[carried.whose]}").unique() { print carried }
 	if unran != "" and verdicts.any(shown => shown.said.contains(": ${UNTESTED}")) {
 		eprint "the laws did not run: ${unran}"
 	}

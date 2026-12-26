@@ -277,3 +277,9 @@ check("a law about a remainder rests on nothing", verified("remainder", "law kep
 check("Fail proves no law by itself", unproved(verified("fail_no_lemma", BELOW + "law wrong(n: int, h: n == 987654321): n == 7"), "wrong"), yes)
 # a program that does not hold is refused with its one reason (wiki/proof.md)
 check("a parameter's proof that fails is the one thing said", (said = verified("refused_alone", "half(n: int, p: n >= 0 = by auto) as int := n\nprint half(-3)"); said.contains("refused by proof") and lines_with(said, "no item at this place") == 0), yes)
+# a proof fits a statement of the same proposition whose values the provers find equal, and the check names the equality
+TWICE := "double(n: nat): nat := match n { zero => 0; successor(k) => double(k) + 2 }\nenum Even: nat -> Prop { zero: Even(0), step(e: Even(n)): Even(n + 2) }\n"
+check("a proof fits its statement at an equal value", lines_with(said = verified("carried", TWICE + "law next(k: nat, h: Even(double(k))): Even(double(successor(k))) := Even.step(h)"), "next: Proved"), 1)
+check("the equality a proof was fitted by is named", said.contains("double(k) + 2 == double(successor(k))"), yes)
+check("a premise's equality fits a proof", lines_with(verified("carried_premise", TWICE + "law moved(a: nat, b: nat, same: a == b, h: Even(a)): Even(b) := h"), "moved: Proved"), 1)
+check("a proof at another value is refused naming the equality missing", (refusal = verified("carried_not", TWICE + "law off(a: nat, h: Even(a)): Even(a + 1) := h"); refused_by(refusal) == "refused by value type" and refusal.contains("a == a + 1")), yes)
