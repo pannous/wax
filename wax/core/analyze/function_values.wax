@@ -203,8 +203,11 @@ type_made(n: Node, called: Node, s: TypingState, f: TypeFrame, expected: Term?) 
 	word = word_of(made) ?? refused(called, "${type_text(made)} has no maker")
 	settled_for(typed_form(named_call(word, definitions_named(word, s).filter(definition => computes(definition) and word_of(reached(definition, s).result ?? made) == word), [], n, s), s, f, expected), made, s)
 }
-# a value that is no function leaves its call to the functions of its name further out, said in a note
+/* a value that is no function leaves its call to the member of that name where its first argument answers members,
+   `crypto.randomUUID()`, else to the functions of its name further out, said in a note */
 called_beyond(n: Node, called: Node, type: Term, arguments: list, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
+	owner = if arguments is empty then ø else typed_form(arguments#1, s, f, ø)
+	if owner != ø and text_keyed(record_named(s.records, value_type(owner!)), s) { return value_call_typed(n, entry_read_typed(n, owner!, key_text(called), TEXT_TERM, s, f), arguments.drop(1), s, f, expected) }
 	beyond = fact_of(called, FUNCTIONS_BEYOND) ?? refused(called, "${called}: ${type_text(type)} is no function to call")
 	hint(warning_of(n, "${called} here calls the function: the nearer ${called} is a ${type_text(type)}"))
 	call_typed(n, with_fact(with_binding(placed_like(symbol(text(called)), called), DefinitionKind.Function), CANDIDATES, data_list([beyond])), arguments, s, f, expected)

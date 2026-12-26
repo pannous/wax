@@ -324,7 +324,7 @@ call_chosen(n: Node, called: Node, scopes: list, given: list, expected: Term?, s
 	}) {
 		if of_members {
 			member = entry_read_typed(n, given#1, key_text(called), TEXT_TERM, s, f ?? TypeFrame())
-			return if #given == 1 then member else value_call_typed(n, member, given.drop(1), s, f ?? TypeFrame(), expected)
+			return if n is Get then member else value_call_typed(n, member, given.drop(1), s, f ?? TypeFrame(), expected)
 		}
 		given = given.map(argument => got(argument, s, f))
 	}
