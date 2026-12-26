@@ -103,7 +103,7 @@ has(c: LRUCache, key: any): bool := holds(c.keys, key)
 # the key's value, ø for none, the key now the most recently used
 get(c: LRUCache, key: any): any := {
 	if not has(c, key) { return ø }
-	value = c.values[c.keys.index_where(k => k == key) - 1]
+	value = c.values#(c.keys.index_where(k => k == key))
 	set(c, key, value)
 	value
 }
