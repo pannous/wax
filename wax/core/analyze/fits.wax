@@ -476,6 +476,7 @@ repacked(n: Node, way: Conversion, wanted: Term, s: TypingState, f: TypeFrame?) 
 	# its term kept by the conversion rule (terms.wax term_converted), its type the kernel's equal
 	Conversion.Same => shared(n, wanted, s)
 	Narrowed => if narrows(value_type(n)!, wanted, s) then narrowing_converted(n, value_type(n)!, wanted, s, n, PLACE_HOLDS, f, earlier_read(wanted, f)) else n
+	Subtyped => with_type_of(n, wanted)
 	_ => n
 }, s, f)
 /* a list or a map a name holds, shared where one of wider parts is wanted, a list<positive> where a list<int> is (a
