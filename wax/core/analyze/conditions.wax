@@ -183,7 +183,8 @@ truth_of(given: Node, s: TypingState, f: TypeFrame?) as Node := {
 /* A type test, `x is T`, left unbound by the binding analysis (core/analyze/scope.wax type_test_bound), a bool: for a
    case, whether x is that case, the Case `match x { T => yes; _ => no }`; for a type's name, whether x is of that type,
    known here (x still runs), a part of a union or a number is of it, or for a value any, a union or a number holds, asked at run time;
-   a base's value is no `<` subtype's until `as` makes it one, `3 is Color` no (wiki/subtype.md) */
+   a base's value is no `<` subtype's until `as` makes it one, `3 is Color` no (wiki/subtype.md); between two types the
+   subtype test, `type(0) is number` (wiki/equality.md) */
 type_test_typed(n: Node, arguments: list, s: TypingState, f: TypeFrame) as Node := {
 	subject = arguments#1
 	tested = arguments#2
@@ -202,6 +203,7 @@ type_test_typed(n: Node, arguments: list, s: TypingState, f: TypeFrame) as Node 
 	}
 	typed = typed_form(subject, s, f, result_chosen(subject, written, s))
 	type = value_of(typed, "to test")
+	if has_fact(typed, DENOTES) and universe_level(written) == ø { return known_tested(typed, converts_freely(fact_type(fact_of(typed, DENOTES)), written, s), n, s, f) }
 	# A Node kind's word, `n is symbol`, tests the kind (core/analyze/shapes.wax kind_named).
 	kind = kind_named(tested, type, s)
 	if kind != ø { return typed_form(narrowing_test(subject, kind, n, s), s, f, ø) }
