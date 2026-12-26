@@ -128,7 +128,7 @@ dispatching_named(name: Node, called: Node, counted: list<Signature>, types: lis
 	generic = order.filter(definition => generic_place(definition, types, s) != ø)
 	results = dispatch_results(dispatch, s)
 	if definition_keyed(place_key(name), s) != ø { return dispatching_named(name, called, counted, types, s) }
-	made = dispatcher_made(name, reads, dispatch_body(dispatch, s), results, s)
+	made = dispatcher_made(if generic is empty then name else with_fact(name, OPEN_CHOICES, True), reads, dispatch_body(dispatch, s), results, s)
 	if generic is not empty { s.dispatches.add(dispatch) }
 	made
 }
@@ -199,21 +199,22 @@ refusal(dispatch: Dispatch, tested: list<Signature>, s: TypingState) as text := 
 # These definitions take the values once their tests pass.
 taking_of(dispatch: Dispatch, s: TypingState) as list<Signature> := dispatch.order.filter(definition => takes_fitting(definition, tested_reads(definition, dispatch.reads, dispatch.types, s), s))
 /* the place where a definition takes a list or a map of its own letters, `xs: list<T>`, or any list or map, `xs: list`,
-   that an any or a union holding one is given at; ø where it takes none */
+   that an any or a union holding one is given at, or a list<any> it writes itself, not one its letter stands for;
+   ø where it takes none */
 generic_place(definition: Signature, types: list, s: TypingState) as int? := (1 to #types).find(at => {
 	wanted = definition.parameters#at
 	word = type_word(wanted ?? ANY_TERM)
-	held_boxed(types#at) and (has_letters(wanted) or names_bare_kind(wanted)) and word in CONTAINER_KINDS and (types#at == ANY_TERM or union_parts(types#at!).any(part => type_word(part) == word or bare_fit(part, wanted!, s)))
+	held_boxed(types#at) and (has_letters(wanted) or names_bare_kind(wanted) or wanted == ANY_LIST and (definition_keyed(definition.key, s)!).parameters#at == ANY_LIST) and word in CONTAINER_KINDS and (types#at == ANY_TERM or union_parts(types#at!).any(part => type_word(part) == word or bare_fit(part, wanted!, s)))
 })
 # An any or a union holds a boxed value whose type is known when the program runs.
 held_boxed(type: Term?) as bool := type == ANY_TERM or is_union(type)
-/* A generic definition has one choice for each boxed type its parameter takes and its body types at: every place given an
+/* A generic definition, or one that only reads a list<any>, has one choice for each boxed type its parameter takes and its body types at: every place given an
    any or a union that the type settles is tested for its own type and passed on as that type */
 generic_choices(definition: Signature, dispatch: Dispatch, s: TypingState) as list<Choice> := {
 	at = generic_place(definition, dispatch.types, s) ?? return []
 	places = 1 to #dispatch.reads
 	read_as = tested => places.map(place => if tested#place == ANY_TERM then dispatch.reads#place else with_type_of(dispatch.reads#place, tested#place))
-	taking = taken(definition, at, boxed_known(s)[.. dispatch.covered], s).map(type => types_tested(definition, at, type, dispatch, s)).filter(tested => tried(s, () => takes_fitting(definition, read_as(tested), s) and types_at(definition, read_as(tested).map(value_type), s)))
+	taking = taken(definition, at, boxed_known(s)[.. dispatch.covered], s).map(type => types_tested(definition, at, type, dispatch, s)).filter(tested => tried(s, () => takes_fitting(definition, read_as(tested), s) and types_at(definition, read_as(tested).map(value_type), s) and (definition.parameters#at != ANY_LIST or not writes_at(definition.definer, at, s))))
 	taking.map(tested => Choice(places.filter(place => tested#place != ANY_TERM).map(place => test_of(dispatch.reads#place, tested#place, dispatch.name, s)), named_call(definition.name, [definition], read_as(tested), dispatch.name, s)))
 }
 /* the type each place is tested for where the one at `at` holds a type: its letters settle the others given an any or a
@@ -237,16 +238,13 @@ dispatch_results(dispatch: Dispatch, s: TypingState) as list<Term?> := {
 # A definition's generic parameter takes these boxed types.
 taken(definition: Signature, at: int, boxed: list<Term>, s: TypingState) as list<Term> := {
 	wanted = parameters_holed(definition, s)#at ?? ANY_TERM
-	boxed.filter(type => bare_fit(type, wanted, s) or binds(wanted, type, s))
+	boxed.filter(type => bare_fit(type, wanted, s) or binds(wanted, type, s) or wanted == ANY_LIST and type_word(type) == LIST_TYPE)
 }
 /* Each generic dispatch given the choices of the types boxed after it was written, round by round, until no new type
    is boxed: a later statement may box a type an earlier dispatch meets. A round looks only at the types boxed since
    the one before, and types a dispatcher again only when one of them fits a generic definition of its word; a round
    that boxes a type holding one the round before boxed nests without end, and is refused. The unknowns are settled
-   before the first round and after each, whose deferred functions may box more
-   DEBT: a dispatcher compiled once into a module (types.wasm) knows only the types boxed at that compile, so a program's
-     list<Foo> handed to its text(x) raises "no definition takes these values' types" at run time.
-     Fix: a program's boxed types reach the dispatchers of the modules it uses, or such a call is refused at compile time. */
+   before the first round and after each, whose deferred functions may box more */
 dispatches_completed(s: TypingState) := {
 	before: list<Term> = []
 	all_settled(s)

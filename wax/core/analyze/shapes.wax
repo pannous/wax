@@ -185,8 +185,8 @@ narrowing_tested(read: Node, type: Term, s: TypingState, before: list<Node> = []
 /* the raise where a value is not of the narrowing wanted, naming the place that wanted it: of a shape, or the condition
    a subtype's value does not meet, led by the failure its type names */
 other_shape(type: Term, at: Node, s: TypingState) as text := {
-	place = "wanted at ${place_of_code(at)}"
-	condition = subset_condition(type) ?? return "${OTHER_SHAPE} ${type_text(type)} ${place}"
+	place = "at ${place_of_code(at)}"
+	condition = subset_condition(type) ?? return "${OTHER_SHAPE} ${wanted_said(type_text(type))} ${place}"
 	failure = (subtype_of(type)!).failure
-	if failure == ø then "${REFUSED_BY_CONDITION} ${condition_shown(condition)}, ${place}" else "${failure!}: ${condition_shown(condition)} fails, ${place}"
+	if failure == ø then "${REFUSED_BY_CONDITION} ${condition_shown(condition)}, wanted ${place}" else "${failure!}: ${condition_shown(condition)} fails, wanted ${place}"
 }

@@ -188,10 +188,8 @@ converted_made(value: any, made: (any) -> T, type: text) as T := try made(value)
 UNKNOWN_FIELD := "unknown field "
 MUST_BE := "must be "
 of_another_type(wanted: text, value: any) as text := "${MUST_BE}${wanted}, received ${kind_shown(value)}"
-/* A value as an error names it
-   DEBT: a list or a map is not shown: a dispatcher of this module knows only the list and map types boxed in it
-     (core/analyze/dispatch.wax dispatches_completed). Fix: a program's boxed types reach the dispatchers of its modules. */
-kind_shown(value: any) as text := if value is text then "text \"${value}\"" else if value is number then "number ${value}" else if value is bool then "${value}" else if value == ø then "ø" else "a value of another kind"
+# A value as an error names it.
+kind_shown(value: any) as text := if value is text then "text \"${value}\"" else if value is number then "number ${value}" else "${value}"
 # An error inside a field or an item, its place written before it: `address.city is required`, `scores[2] must be int, …`.
 placed_error(place: text, message: text) as text := {
 	if message.starts_with(UNKNOWN_FIELD) { return UNKNOWN_FIELD + placed_error(place, message[#UNKNOWN_FIELD ..]) }

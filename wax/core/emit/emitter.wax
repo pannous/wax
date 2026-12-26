@@ -356,7 +356,7 @@ checked_cast(p: Emission, wanted: list<int>, name: text, form: Node) as int := {
 	held = any_held(wanted, form, p)
 	fits = local_get(0) + held.test + if_block(local_get(0) + held.taken + RETURN)
 	signature = [ANYREF, text_layout(p.m)]
-	wrong_type = raised_with("${ANY_OF_ANOTHER_TYPE} ${name} wanted at ", local_get(1), p)
+	wrong_type = raised_with("${ANY_OF_ANOTHER_TYPE} ${wanted_said(name)} at ", local_get(1), p)
 	added_function(p.m, signature, [wanted], [], fits + wrong_type)
 }
 /* whether an any holds a value of a type, and the code taking it out: a plain value out of its box, a reference type

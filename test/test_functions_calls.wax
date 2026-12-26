@@ -364,3 +364,18 @@ taken_whole(x: any) := "one value"
 taken_beside(x: any, count: int) := count
 check("a parameter typed any takes an empty list as one value", [taken_whole([]), taken_whole([[]])], ["one value", "one value"])
 check("an empty list given to an any beside another argument", taken_beside([], 3), 3)
+# a list an any holds is given where a list<any> is only read; where it would be changed the call stops, naming the copy
+how_many(xs: list<any>) as int := #xs
+joined_texts(xs: list<any>) as text := xs.map(x => text(x)).join("+")
+grown_by_one(xs: list<any>) := { xs.add("new") }
+grown_through(xs: list<any>) := grown_by_one(xs)
+count_held(x: any) := how_many(x)
+join_held(x: any) := joined_texts(x)
+grow_held(x: any) := { grown_through(x); x }
+check("a function reading a list<any> takes a list of any items held by an any", [count_held([1, 2]), count_held(["a"]), count_held([[1], [2], [3]])], [2, 1, 3])
+check("and a list of the program's own class", join_held([Guard(1), Guard(2)]), "Guard{post: 1}+Guard{post: 2}")
+own_items: list<any> = [1, "b"]
+check("a function changing its list<any> changes the one an any holds", text(grow_held(own_items)), "[1, \"b\", \"new\"]")
+check("a list of other items it would change stops the call, naming the copy", (try text(grow_held([1, 2])) catch (e: text) { e.contains("as list<any>") ? "stopped" : e }), "stopped")
+is_that_list(held: any, xs: list<any>) as bool := same_object(held, xs)
+check("a list an any holds is itself beside a list<any>, never a copy", [is_that_list(own_items, own_items), is_that_list([1], own_items)], [yes, no])
