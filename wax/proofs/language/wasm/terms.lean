@@ -77,7 +77,7 @@ theorem new_in_wasm {holds : List Object → Value → Prop} (gives : Calls expo
   obtain ⟨known, rfl, rfl⟩ := emitted
   refine (compiled_whole rfl (compiles_carries terms_compile installed serves) known at_address ready objects arguments invoked run short final).imp id ?_
   intro ⟨_, ending, means, _, is, _, held, answers⟩
-  obtain ⟨_, _, _, defined, fits, ends, ended, value, more, is_value, is_after, holds⟩ := gives
+  obtain ⟨_, _, _, defined, fits, ends, ended, value, more, is_value, is_after, holds⟩ := gives.ends
   have runs := runs_of_ends defined fits ends ended
   rw [is_after] at holds; rw [is_value, is_after] at runs
   obtain ⟨rfl, rfl⟩ := runs_once means runs

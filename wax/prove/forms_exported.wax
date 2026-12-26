@@ -12,6 +12,7 @@ use core.emit.functions
 use core.emit.values
 use core.emit.function_values
 use core.emit.patterns
+use core.emit.primitives
 use core.format
 use kernel.forms
 use kernel.opcodes
@@ -58,6 +59,20 @@ call_lean(called: Node, arguments: list<Node>) as text := {
 	".call ${key(called)} ${listed(arguments)}"
 }
 variable(name: Node, own: text, shared: text) as text := "${if is_bound(name, Global) then shared else own} ${key(name)}"
+/* A try whose handler takes a text, the only value the kernel raises; a handler of any value takes a text too, and is told apart
+   where one is needed. */
+tried_lean(body: Node, name: Node, handling: Node) as text := {
+	if type_text(type_of(name)) == "text" then ".tried ${part(body)} ${key(name)} ${part(handling)}" else other("Try of ${type_text(type_of(name))}")
+}
+# a map's three lists, by what each holds, in the order of its struct (core/emit/values.wax MAP_KEYS)
+MAP_LISTS := ["keys", "values", "slots"]
+/* A map is a record of its lists: what its words do is said of lists alone. */
+map_lean(form: Node, entries: list<Node>) as text := {
+	if not entries.all(entry => entry is Key) { return other("Map") }
+	keys = entries.map(entry => match entry { Key(key, sign, value) => key; _ => entry })
+	values = entries.map(entry => match entry { Key(key, sign, value) => value; _ => entry })
+	".record ${quoted(type_text(type_of(form)))} ${bracketed(MAP_LISTS.map(quoted))} [.listed ${listed(keys)}, .listed ${listed(values)}, .listed []]"
+}
 # a form as an argument of another
 part(form: Node) as text := "(${form_lean(form)})"
 form_lean(form: Node) as text := match form {
@@ -67,6 +82,7 @@ form_lean(form: Node) as text := match form {
 		_ => "${variable(declared_name(place), ".set", ".share")} ${part(value)}"
 	}
 	List(items, Square, separator) => ".listed ${listed(items)}"
+	List(items, Curly, separator) => map_lean(form, items)
 	Fn(parameters, body) => function_value(form, captures_of(form))
 	Get(subject, Text(field)) => ".get ${part(subject)} ${quoted(field)}"
 	Key(head, Op.None, List(items, Curly, separator)) => {
@@ -78,10 +94,11 @@ form_lean(form: Node) as text := match form {
 	Case(subject, arms) => match_lean(subject, arms)
 	While(condition, body) => ".loop ${part(condition)} ${part(body)}"
 	For(place, count, body) => ".count ${key(place)} ${part(count)} ${part(body)}"
+	Try(body, Fn(parameters, handling)) => tried_lean(body, declared_name(items_of(parameters)#1), handling)
 	Return(value) => ".give ${part(value)}"
 	Break() => ".leave"
 	Continue() => ".again"
-	Prim(operation, arguments) => if CaseNumber == text(operation) then numbered_lean(arguments#1) else ".prim ${quoted(text(operation))} ${listed(arguments)}"
+	Prim(operation, arguments) => if CaseNumber == text(operation) then numbered_lean(arguments#1) else if MAP_FIELDS.has(text(operation)) then ".get ${part(arguments#1)} ${quoted(MAP_LISTS#(MAP_FIELDS#text(operation) + 1))}" else ".prim ${quoted(text(operation))} ${listed(arguments)}"
 	Text(value) => ".text ${quoted(value)}"
 	Number(value) => if value is int then ".number (${value})" else other("Number")
 	True => ".truth true"
@@ -134,6 +151,6 @@ typed = typed_modules(language, modules, warm.types, file, only: yes)
 exports = statements_in(typed).filter(statement => statement is Define and file_of(defined_name(statement)) == file).map(statement => export_key(defined_name(statement)))
 emitted_forms = statements_in(reached_only(erased_program(typed), exports))
 records = added_records(Records(), emitted_forms)
-print "namespace Language.Forms\ndef exported : Program := ⟨["
+print "set_option maxRecDepth 100000\nnamespace Language.Forms\ndef exported : Program := ⟨["
 print emitted_forms.filter(statement => statement is Define).map(function_lean).join(",\n")
-print "], ${listed(emitted_forms.filter(statement => not statement is Define and not statement is Record))}, .endless⟩\ndef exported_cases : List Case := ${cases_lean(records)}\ndef exported_classes : List Class := ${bracketed(records.items.filter(record => cases_of(record) is empty).map(class_lean))}\nend Language.Forms"
+print "], ${listed(emitted_forms.filter(statement => not statement is Define and not statement is Record))}, .endless, none⟩\ndef exported_cases : List Case := ${cases_lean(records)}\ndef exported_classes : List Class := ${bracketed(records.items.filter(record => cases_of(record) is empty).map(class_lean))}\nend Language.Forms"

@@ -14,7 +14,7 @@ def Said (bytes : List UInt8) (outcome : Outcome) (events : List Event) : Prop :
 
 theorem prints_question {state mid : State} {question : Form} {b : Bool} (gives : Ends (onMachine kept) state question mid (.value (.truth b))) :
     ∃ world events outcome, Ends (onMachine kept) state (.call printKey [question]) (mid.on world) outcome ∧ world.seen = mid.world.seen ++ events ∧ Said (line b) outcome events := by
-  obtain ⟨function, after, ending, known, fits, ends, ended, world, events, is, seen, how⟩ := prints_answer (kept := kept) b mid
+  obtain ⟨function, after, ending, known, fits, ends, ended, world, events, is, seen, how⟩ := (prints_answer (kept := kept) b mid).ends
   exact ⟨world, events, called ending, is ▸ Ends.call (.cons gives .nil) known fits ends ended, seen, how⟩
 
 /-- The questions have these answers in turn, each worked out from what the one before it leaves, whatever the host has seen. -/

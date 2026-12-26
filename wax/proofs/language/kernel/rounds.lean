@@ -27,21 +27,25 @@ theorem Meets.counts {program : Program} {key : String} {body : Form} {state : S
     induction rest with
     | zero =>
       intro done now whole holds at_ limit
-      obtain ⟨after, outcome, asked, rfl, rfl⟩ := does_meets _ (compares done now (by omega) at_ limit)
+      rcases does_meets _ (compares done now (by omega) at_ limit) with far | ⟨after, outcome, asked, rfl, rfl⟩
+      · exact .inl (far.outer fun _ => far_asked)
       rw [decide_eq_false (by omega)] at asked
-      exact ⟨_, _, .loop_done asked, ends _ (by rwa [show count = done by omega])⟩
+      exact .inr ⟨_, _, .loop_done asked, ends _ (by rwa [show count = done by omega])⟩
     | succ rest ih =>
       intro done now whole holds at_ limit
-      obtain ⟨after, outcome, asked, rfl, rfl⟩ := does_meets _ (compares done now (by omega) at_ limit)
+      rcases does_meets _ (compares done now (by omega) at_ limit) with far | ⟨after, outcome, asked, rfl, rfl⟩
+      · exact .inl (far.outer fun _ => far_asked)
       rw [decide_eq_true (by omega)] at asked
-      obtain ⟨mid, ending, ran, follows⟩ := does_meets _ (advances done after _ (by omega) at_ (round done after (by omega) holds))
+      rcases does_meets _ (advances done after _ (by omega) at_ (round done after (by omega) holds)) with far | ⟨mid, ending, ran, follows⟩
+      · exact .inl (far.outer fun depth => far_round (asked.at_depth depth))
       cases ending with
       | value | next =>
         obtain ⟨next, there, still⟩ := follows
-        obtain ⟨last, outcome, ends, is_post⟩ := ih (done + 1) mid (by omega) next there (still.trans limit)
-        exact ⟨last, outcome, .loop_round asked ran (by simp only [roundEnds]; exact ends), is_post⟩
-      | left => exact ⟨mid, _, .loop_round asked ran (by simp only [roundEnds]; simp), follows⟩
-      | _ => exact ⟨mid, _, .loop_round asked ran (by simp only [roundEnds]; simp), follows⟩
+        rcases ih (done + 1) mid (by omega) next there (still.trans limit) with far | ⟨last, outcome, ends, is_post⟩
+        · exact .inl (far.outer fun depth => far_next (asked.at_depth depth) (ran.at_depth depth) rfl)
+        exact .inr ⟨last, outcome, .loop_round asked ran (by simp only [roundEnds]; exact ends), is_post⟩
+      | left => exact .inr ⟨mid, _, .loop_round asked ran (by simp only [roundEnds]; simp), follows⟩
+      | _ => exact .inr ⟨mid, _, .loop_round asked ran (by simp only [roundEnds]; simp), follows⟩
   exact all count 0 _ (by omega) start (by simp [State.counting, read_write]) (by simp [State.counting, read_write, limit_apart])
 /-- A counted loop of the program where an int may be of any size. -/
 theorem Meets.each {key : String} {body : Form} {state : State} {post : Post} {limit : Int} (held : Nat → State → Prop) (count : Nat) (is : limit = count)

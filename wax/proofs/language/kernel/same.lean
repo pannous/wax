@@ -102,10 +102,10 @@ theorem same_is (one : Term) : ∀ (other : Term) (x y : Value) (state : State),
   | large limbs =>
     intro other x y state hx hy
     refine same_of_shapes state hx hy fun s t now same hs ht => .of_does same_shape_there rfl ?_
-    obtain ⟨_, _, _, rfl, ha, hp⟩ := hs
+    obtain ⟨_, _, rfl, ha, hp⟩ := hs
     cases other with
     | large limbs' =>
-      obtain ⟨_, _, _, rfl, hb, hq⟩ := ht
+      obtain ⟨_, _, rfl, hb, hq⟩ := ht
       rw [← same] at ha hb hp hq
       body_does
       refine Calls.new (state := State.mk _ _ _ _) (compared_is _ ha hb hp hq) ?_

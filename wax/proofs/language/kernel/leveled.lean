@@ -187,7 +187,7 @@ theorem rebuilt_is {read : Term → Term} {key : String} {held : List (String ×
     body_does [facts]
     exact New.same hx
   | large limbs =>
-    obtain ⟨_, ⟨number, word, list, rfl, items⟩, facts⟩ := hx.read
+    obtain ⟨_, ⟨number, list, rfl, items⟩, facts⟩ := hx.read
     body_does [facts]
     exact New.same hx
   | _ =>

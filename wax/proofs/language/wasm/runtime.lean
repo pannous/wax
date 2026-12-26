@@ -151,7 +151,7 @@ theorem runtime_called {address : funcaddr} {signature : Signature} (allowed : A
   obtain ⟨_, _, state, ready', held, numbering, _⟩ := id ready
   obtain ⟨va, is_a, stands_a⟩ := word_read (numbers := runtime_from s.turned) (fun _ _ h => h) one
   obtain ⟨vb, is_b, stands_b⟩ := word_read (numbers := runtime_from s.turned) (fun _ _ h => h) two
-  obtain ⟨function, last, out, defined, fits, ends, _, value, more, is_value, numbering', new, right⟩ := does numbering few is_a is_b
+  obtain ⟨function, last, out, defined, fits, ends, _, value, more, is_value, numbering', new, right⟩ := (does numbering few is_a is_b).ends
   obtain ⟨body, defined', _, returned⟩ := (calls_meet (carries s.turned) d short).1 (state := state) (s := s.turned) (values := [va, vb]) (vs := [int64 v, int64 u]) known at_address
     ⟨ready'.1, ready'.2.1, Spares.same⟩ (held_alike (one := runtime) (two := runtime_from s.turned) rfl held) (takes ▸ .cons (one := [int64 u]) (more := [int64 v]) stands_a (.cons (more := []) stands_b .nil)) h
   cases defined.symm.trans defined'

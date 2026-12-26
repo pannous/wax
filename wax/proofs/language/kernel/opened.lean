@@ -76,7 +76,7 @@ theorem body_under_is (count : Nat) : ∀ (term : Term) (x : Value) (state : Sta
       body_does [facts, more, ↓(at_most _ _).calls]
       exact New.same (by exact hx)
     | large =>
-      obtain ⟨_, _, _, rfl, _⟩ := shape
+      obtain ⟨_, _, rfl, _⟩ := shape
       body_does [facts, more, ↓(at_most _ _).calls]
       exact New.same (by exact hx)
     | _ =>

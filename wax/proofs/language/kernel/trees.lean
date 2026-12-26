@@ -1,4 +1,5 @@
 /- The kernel's terms as trees, what the values are that hold them, and the functions that make a term. -/
+import framed
 import named
 namespace Language.Kernel
 open Language.Forms
@@ -54,9 +55,10 @@ def Term.holdsParameter : Term → Bool
 def Term.object (term : Term) (shape : Value) (hash : Int) : Object :=
   .record "Term" [("shape", shape), ("hash", .int hash), ("loose", .int term.loose), ("holds_free", .truth term.holdsFree), ("holds_parameter", .truth term.holdsParameter)]
 
-/-- Among these objects the value of wax is a constant of this id. -/
-def Named (objects : List Object) (id : Int) (value : Value) : Prop := ∃ address name list hash loose free parameter, value = .object address ∧
-  objects[address]? = some (.record "Term" [("shape", .case (case% "Constant") [.text name, .object list, .int id]), ("hash", .int hash), ("loose", loose), ("holds_free", free), ("holds_parameter", parameter)])
+/-- Among these objects the value of wax is a constant of this id, at some levels. -/
+def Named (objects : List Object) (id : Int) (value : Value) : Prop := ∃ address name list hash, ∃ levels : List Level, value = .object address ∧
+  objects[address]? = some (.record "Term" [("shape", .case (case% "Constant") [.text name, .object list, .int id]), ("hash", .int hash), ("loose", .int 0), ("holds_free", .truth false), ("holds_parameter", .truth (levels.any Level.isOpen))]) ∧
+  objects[list]? = some (.list (levels.map Level.held))
 /-- Among these objects the value of wax is this term. -/
 def Held (objects : List Object) (term : Term) (value : Value) : Prop :=
   ∃ address shape hash, value = .object address ∧ objects[address]? = some (term.object shape hash) ∧ match term with
@@ -69,7 +71,7 @@ def Held (objects : List Object) (term : Term) (value : Value) : Prop :=
     | .pi domain body => ∃ binder x y, shape = .case (case% "Pi") [.text binder, x, y] ∧ Held objects domain x ∧ Held objects body y
     | .letIn type value body => ∃ binder x y z, shape = .case (case% "LetIn") [.text binder, x, y, z] ∧ Held objects type x ∧ Held objects value y ∧ Held objects body z
     | .numeral value => shape = .case (case% "Numeral") [.int value]
-    | .large limbs => ∃ number word list, shape = .case (case% "Large") [.object number] ∧ objects[number]? = some (.record word [("limbs", .object list)]) ∧ objects[list]? = some (.list (limbs.map .int))
+    | .large limbs => ∃ number list, shape = .case (case% "Large") [.object number] ∧ objects[number]? = some (.record "Magnitude" [("limbs", .object list)]) ∧ objects[list]? = some (.list (limbs.map .int))
     | .quoted value => shape = .case (case% "Quoted") [.text value]
     | .projection owner field of => ∃ x y, shape = .case (case% "Projection") [x, .int field, y] ∧ Named objects owner x ∧ Held objects of y
 
@@ -84,40 +86,47 @@ def Shaped (objects : List Object) (term : Term) (shape : Value) : Prop := match
   | .pi domain body => ∃ binder x y, shape = .case (case% "Pi") [.text binder, x, y] ∧ Held objects domain x ∧ Held objects body y
   | .letIn type value body => ∃ binder x y z, shape = .case (case% "LetIn") [.text binder, x, y, z] ∧ Held objects type x ∧ Held objects value y ∧ Held objects body z
   | .numeral value => shape = .case (case% "Numeral") [.int value]
-  | .large limbs => ∃ number word list, shape = .case (case% "Large") [.object number] ∧ objects[number]? = some (.record word [("limbs", .object list)]) ∧ objects[list]? = some (.list (limbs.map .int))
+  | .large limbs => ∃ number list, shape = .case (case% "Large") [.object number] ∧ objects[number]? = some (.record "Magnitude" [("limbs", .object list)]) ∧ objects[list]? = some (.list (limbs.map .int))
   | .quoted value => shape = .case (case% "Quoted") [.text value]
   | .projection owner field of => ∃ x y, shape = .case (case% "Projection") [x, .int field, y] ∧ Named objects owner x ∧ Held objects of y
 theorem Held.is {objects : List Object} {term : Term} {value : Value} : Held objects term value ↔
     ∃ address shape hash, value = .object address ∧ objects[address]? = some (term.object shape hash) ∧ Shaped objects term shape := by
   cases term <;> exact .rfl
 
+theorem Named.is {objects : List Object} {id : Int} {value : Value} : Named objects id value ↔ ∃ levels, Held objects (.constant id levels) value :=
+  ⟨fun ⟨a, name, list, hash, levels, is, there, listed⟩ => ⟨levels, a, _, hash, is, there, name, list, rfl, listed⟩, fun ⟨levels, a, _, hash, is, there, name, list, shape, listed⟩ => ⟨a, name, list, hash, levels, is, shape ▸ there, listed⟩⟩
+
 theorem kept {objects : List Object} (more : List Object) {address : Nat} {object : Object} (there : objects[address]? = some object) : (objects ++ more)[address]? = some object := by
   rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp there).1]; exact there
-theorem Named.later {objects : List Object} {id : Int} {value : Value} (more : List Object) (h : Named objects id value) : Named (objects ++ more) id value := by
-  obtain ⟨a, name, list, hash, loose, free, parameter, rfl, there⟩ := h; exact ⟨a, name, list, hash, loose, free, parameter, rfl, kept more there⟩
-/-- What a term is stays so when objects are added. -/
-theorem Held.later {objects : List Object} {term : Term} {value : Value} (more : List Object) (h : Held objects term value) : Held (objects ++ more) term value := by
+theorem Named.seen {objects others : List Object} {id : Int} {value : Value} (sees : Sees objects others) (h : Named objects id value) : Named others id value := by
+  obtain ⟨a, name, list, hash, levels, rfl, there, listed⟩ := h; exact ⟨a, name, list, hash, levels, rfl, sees there (by nofun), sees listed (by nofun)⟩
+/-- What a term is it is among all objects that have the same where these show one. -/
+theorem Held.seen {objects others : List Object} {term : Term} {value : Value} (sees : Sees objects others) (h : Held objects term value) : Held others term value := by
   induction term generalizing value with
-  | bound | free | sort | numeral | quoted => obtain ⟨a, s, n, rfl, there, h⟩ := Held.is.mp h; exact Held.is.mpr ⟨a, s, n, rfl, kept more there, h⟩
-  | constant => obtain ⟨a, s, n, rfl, there, name, list, h, items⟩ := Held.is.mp h; exact Held.is.mpr ⟨a, s, n, rfl, kept more there, name, list, h, kept more items⟩
-  | large => obtain ⟨a, s, n, rfl, there, number, word, list, h, limbs, items⟩ := Held.is.mp h; exact Held.is.mpr ⟨a, s, n, rfl, kept more there, number, word, list, h, kept more limbs, kept more items⟩
-  | projection _ _ _ ih => obtain ⟨a, s, n, rfl, there, x, y, h, hx, hy⟩ := Held.is.mp h; exact Held.is.mpr ⟨a, s, n, rfl, kept more there, x, y, h, hx.later more, ih hy⟩
-  | apply _ _ ih jh => obtain ⟨a, s, n, rfl, there, x, y, h, hx, hy⟩ := Held.is.mp h; exact Held.is.mpr ⟨a, s, n, rfl, kept more there, x, y, h, ih hx, jh hy⟩
-  | lambda _ _ ih jh | pi _ _ ih jh => obtain ⟨a, s, n, rfl, there, b, x, y, h, hx, hy⟩ := Held.is.mp h; exact Held.is.mpr ⟨a, s, n, rfl, kept more there, b, x, y, h, ih hx, jh hy⟩
-  | letIn _ _ _ ih jh kh => obtain ⟨a, s, n, rfl, there, b, x, y, z, h, hx, hy, hz⟩ := Held.is.mp h; exact Held.is.mpr ⟨a, s, n, rfl, kept more there, b, x, y, z, h, ih hx, jh hy, kh hz⟩
-theorem Shaped.later {objects : List Object} {term : Term} {shape : Value} (more : List Object) (h : Shaped objects term shape) : Shaped (objects ++ more) term shape := by
+  | bound | free | sort | numeral | quoted => obtain ⟨a, s, n, rfl, there, h⟩ := Held.is.mp h; exact Held.is.mpr ⟨a, s, n, rfl, sees there (by nofun), h⟩
+  | constant => obtain ⟨a, s, n, rfl, there, name, list, h, items⟩ := Held.is.mp h; exact Held.is.mpr ⟨a, s, n, rfl, sees there (by nofun), name, list, h, sees items (by nofun)⟩
+  | large => obtain ⟨a, s, n, rfl, there, number, list, h, limbs, items⟩ := Held.is.mp h; exact Held.is.mpr ⟨a, s, n, rfl, sees there (by nofun), number, list, h, sees limbs (by nofun), sees items (by nofun)⟩
+  | projection _ _ _ ih => obtain ⟨a, s, n, rfl, there, x, y, h, hx, hy⟩ := Held.is.mp h; exact Held.is.mpr ⟨a, s, n, rfl, sees there (by nofun), x, y, h, hx.seen sees, ih hy⟩
+  | apply _ _ ih jh => obtain ⟨a, s, n, rfl, there, x, y, h, hx, hy⟩ := Held.is.mp h; exact Held.is.mpr ⟨a, s, n, rfl, sees there (by nofun), x, y, h, ih hx, jh hy⟩
+  | lambda _ _ ih jh | pi _ _ ih jh => obtain ⟨a, s, n, rfl, there, b, x, y, h, hx, hy⟩ := Held.is.mp h; exact Held.is.mpr ⟨a, s, n, rfl, sees there (by nofun), b, x, y, h, ih hx, jh hy⟩
+  | letIn _ _ _ ih jh kh => obtain ⟨a, s, n, rfl, there, b, x, y, z, h, hx, hy, hz⟩ := Held.is.mp h; exact Held.is.mpr ⟨a, s, n, rfl, sees there (by nofun), b, x, y, z, h, ih hx, jh hy, kh hz⟩
+theorem Shaped.seen {objects others : List Object} {term : Term} {shape : Value} (sees : Sees objects others) (h : Shaped objects term shape) : Shaped others term shape := by
   cases term with
   | bound | free | sort | numeral | quoted => exact h
-  | constant => obtain ⟨name, list, h, items⟩ := h; exact ⟨name, list, h, kept more items⟩
-  | large => obtain ⟨number, word, list, h, limbs, items⟩ := h; exact ⟨number, word, list, h, kept more limbs, kept more items⟩
-  | apply | projection => obtain ⟨x, y, h, hx, hy⟩ := h; exact ⟨x, y, h, hx.later more, hy.later more⟩
-  | lambda | pi => obtain ⟨b, x, y, h, hx, hy⟩ := h; exact ⟨b, x, y, h, hx.later more, hy.later more⟩
-  | letIn => obtain ⟨b, x, y, z, h, hx, hy, hz⟩ := h; exact ⟨b, x, y, z, h, hx.later more, hy.later more, hz.later more⟩
+  | constant => obtain ⟨name, list, h, items⟩ := h; exact ⟨name, list, h, sees items (by nofun)⟩
+  | large => obtain ⟨number, list, h, limbs, items⟩ := h; exact ⟨number, list, h, sees limbs (by nofun), sees items (by nofun)⟩
+  | apply | projection => obtain ⟨x, y, h, hx, hy⟩ := h; exact ⟨x, y, h, hx.seen sees, hy.seen sees⟩
+  | lambda | pi => obtain ⟨b, x, y, h, hx, hy⟩ := h; exact ⟨b, x, y, h, hx.seen sees, hy.seen sees⟩
+  | letIn => obtain ⟨b, x, y, z, h, hx, hy, hz⟩ := h; exact ⟨b, x, y, z, h, hx.seen sees, hy.seen sees, hz.seen sees⟩
+/-- What a term is stays so when objects are added. -/
+theorem Held.later {objects : List Object} {term : Term} {value : Value} (more : List Object) (h : Held objects term value) : Held (objects ++ more) term value := h.seen (Sees.more more)
+theorem Named.later {objects : List Object} {id : Int} {value : Value} (more : List Object) (h : Named objects id value) : Named (objects ++ more) id value := h.seen (Sees.more more)
+theorem Shaped.later {objects : List Object} {term : Term} {shape : Value} (more : List Object) (h : Shaped objects term shape) : Shaped (objects ++ more) term shape := h.seen (Sees.more more)
 
 /-! ### Words on ints -/
 theorem _root_.Language.Forms.Calls.then {program : Program} {key : String} {values : List Value} {state : State} {post post' : Post} {held : List (String × Value)}
     (h : Calls program key values state post held) (goes : ∀ outcome after, post outcome after → post' outcome after) : Calls program key values state post' held := by
-  obtain ⟨function, after, outcome, known, fits, ends, ended, holds⟩ := h
+  refine h.imp id fun ⟨function, after, outcome, known, fits, ends, ended, holds⟩ => ?_
   exact ⟨function, after, outcome, known, fits, ends, ended, goes _ _ holds⟩
 
 /-- A short word of the program that changes nothing, computed from its body. -/
@@ -153,6 +162,37 @@ def New (state : State) (holds : List Object → Value → Prop) : Post := fun o
   ∃ value more, outcome = .value value ∧ after = { state with objects := state.objects ++ more } ∧ holds after.objects value
 abbrev Makes (key : String) (values : List Value) (state : State) (term : Term) : Prop := Calls exported key values state (New state (Held · term))
 theorem New.same {state : State} {holds : List Object → Value → Prop} {value : Value} (h : holds state.objects value) : New state holds (.value value) state := ⟨value, [], rfl, by simp, by simpa using h⟩
+
+/-- A call that gives something new asks for no hidden object: beside whatever stands in their places it gives the same. -/
+theorem _root_.Language.Forms.Calls.among {program : Program} {key : String} {values : List Value} {state : State} {holds : List Object → Value → Prop} {places : Nat → Bool} {held : List (String × Value)}
+    (h : Calls program key values (state.hiding places) (New (state.hiding places) holds) held) (seen : ∀ {objects others value}, Sees objects others → holds objects value → holds others value)
+    (old : ∀ address, places address = true → address < state.objects.length) (room : program.room = .endless := by rfl) [Whole program] :
+    Calls program key values state (New state fun objects => holds (hide places objects)) held := by
+  have beside := h.beside (under := fun address => state.objects[address]?.getD .hidden) (by rintro _ _ ⟨_, _, rfl, _⟩; trivial) room
+  rw [State.hiding_filled] at beside
+  refine beside.then ?_
+  rintro _ _ ⟨inner, rfl, value, more, rfl, rfl, is⟩
+  have back := congrArg State.objects (State.hiding_filled places state)
+  have all : (State.filled (fun address => state.objects[address]?.getD .hidden) { state.hiding places with objects := (state.hiding places).objects ++ more }).objects =
+      state.objects ++ more.mapIdx fun place object => object.or (state.objects[place + state.objects.length]?.getD .hidden) := by
+    simp only [State.filled] at back ⊢
+    rw [List.mapIdx_append, back]
+    simp [State.hiding, hide]
+  refine ⟨value, _, rfl, congrArg (fun objects => { state with objects }) all, seen (fun {address object} there shown => ?_) is⟩
+  rw [all]
+  dsimp only at there
+  simp only [hide, List.getElem?_mapIdx]
+  by_cases low : address < state.objects.length
+  · rw [List.getElem?_append_left (by simpa [State.hiding, hide] using low)] at there
+    rw [List.getElem?_append_left low]
+    simpa only [State.hiding, hide, List.getElem?_mapIdx] using there
+  · have high : state.objects.length ≤ address := Nat.le_of_not_lt low
+    rw [List.getElem?_append_right (by simpa [State.hiding, hide] using high)] at there
+    rw [List.getElem?_append_right high]
+    simp only [State.hiding, hide, List.length_mapIdx] at there
+    have : ¬ places address = true := fun is => low (old _ is)
+    simp only [List.getElem?_mapIdx, there, Option.map_some, this]
+    cases object <;> first | rfl | exact absurd rfl shown
 
 /-- Goes on after a call that gives something new. -/
 theorem _root_.Language.Forms.Calls.new {key : String} {values : List Value} {state : State} {holds : List Object → Value → Prop} {post : Post} {program : Program} {held : List (String × Value)} (h : Calls program key values state (New state holds) held)
@@ -254,9 +294,10 @@ theorem let_in_made {type value body : Term} {x y z : Value} (binder : String) (
 /-- A list of wax that holds these terms. -/
 def AllHeld (objects : List Object) (terms : List Term) (value : Value) : Prop := ∃ address items, value = .object address ∧ objects[address]? = some (.list items) ∧
   items.length = terms.length ∧ ∀ (place : Nat) (term : Term), terms[place]? = some term → ∃ item, items[place]? = some item ∧ Held objects term item
-theorem AllHeld.later {objects : List Object} {terms : List Term} {value : Value} (more : List Object) (h : AllHeld objects terms value) : AllHeld (objects ++ more) terms value := by
+theorem AllHeld.seen {objects others : List Object} {terms : List Term} {value : Value} (sees : Sees objects others) (h : AllHeld objects terms value) : AllHeld others terms value := by
   obtain ⟨address, items, rfl, there, long, each⟩ := h
-  exact ⟨address, items, rfl, kept more there, long, fun place term is => let ⟨item, at_, holds⟩ := each place term is; ⟨item, at_, holds.later more⟩⟩
+  exact ⟨address, items, rfl, sees there (by nofun), long, fun place term is => let ⟨item, at_, holds⟩ := each place term is; ⟨item, at_, holds.seen sees⟩⟩
+theorem AllHeld.later {objects : List Object} {terms : List Term} {value : Value} (more : List Object) (h : AllHeld objects terms value) : AllHeld (objects ++ more) terms value := h.seen (Sees.more more)
 theorem count_is {objects : List Object} {terms : List Term} {list : Value} (h : AllHeld objects terms list) (state : State) (same : state.objects = objects) (post : Post) :
     Calls exported (key% "# (list<Term>) -> int") [list] state post ↔ post (.value (.int terms.length)) state := by
   obtain ⟨address, items, rfl, there, long, _⟩ := h
