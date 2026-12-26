@@ -62,13 +62,14 @@ warmed(language: Language, folder: text, state: text, rules: text, held: text, p
 /* A program typed with the types module's source, as proofs read it, links the held library as a compile's does: each
    function and value the library exports is that export, so the program and every module it uses share one library. */
 library_linked(typed: Block, types: Module, folder: text) as Block := {
-	exported = compiled_once(types, added_records(Records(), statements_in(typed))).map(signature => export_key(signature.definer))
+	exported: map<text, bool> = {}
+	for signature in compiled_once(types, added_records(Records(), statements_in(typed))) { exported[export_key(signature.definer)] = yes }
 	library = Text(linked_name(in_folder(folder, LIBRARY_MODULE)))
+	held = (name: Node) => has_fact(declared_name(name), DEFINER) and exported.has(export_key(declared_name(name)))
+	given = (name: Node, header: text, parameters: list<Node>) => with_fact(Prim(Symbol(text(Primitive.Foreign)), [library, Text(header)] + parameters), TYPE, type_fact(signed_parts(declared_name(name)).result))
 	statements = statements_in(typed).map(statement => match statement {
-		Define(name, parameters, body) => if not exported.contains(export_key(declared_name(name))) then statement else {
-			call = Prim(Symbol(text(Primitive.Foreign)), [library, Text(header_line(statement))] + items_of(parameters).map(declared_name))
-			refitted(Define(name, parameters, with_fact(call, TYPE, type_fact(signed_parts(declared_name(name)).result))), statement)
-		}
+		Define(name, parameters, body) => if held(name) then refitted(Define(name, parameters, given(name, header_line(statement), items_of(parameters).map(declared_name))), statement) else statement
+		Set(name, value) => if held(name) then refitted(Set(name, given(name, value_header(declared_name(name)), [])), statement) else statement
 		_ => statement
 	})
 	refitted(Block(statements), typed)

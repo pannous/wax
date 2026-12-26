@@ -33,9 +33,10 @@ class DoorArguments {
 	certified: bool = no
 	costs: bool = no
 	unsearched: bool = no
+	whole_library: bool = no
 }
 # the options a door takes alone, without a value
-DOOR_FLAGS: list<CommandOption> = [Strict, Questions, Certificates, Again, Certified, StageCosts, Unsearched]
+DOOR_FLAGS: list<CommandOption> = [Strict, Questions, Certificates, Again, Certified, StageCosts, Unsearched, WholeLibrary]
 door_arguments(given: list<text>) as DoorArguments := {
 	flagged = (flag: CommandOption) => given.contains(flag as text)
 	module = option_taken(given.filter(word => not DOOR_FLAGS.any(flag => flag == word)), [CommandOption.Module])
@@ -47,7 +48,7 @@ door_arguments(given: list<text>) as DoorArguments := {
 	signed = options_taken(used.rest, Signed)
 	folder = wax_folder_taken(signed.rest, NO_TREE)
 	if flagged(Questions) and lean.value == "" { raise "${CommandOption.Questions} writes into the file ${CommandOption.Lean} names: give both" }
-	DoorArguments(folder.value, folder.rest, module.value, flagged(Strict), built.value, lean.value, flagged(Questions), answers.value, flagged(Certificates), certify.value, signed.values, flagged(Again), used.value, flagged(Certified), flagged(StageCosts), flagged(Unsearched))
+	DoorArguments(folder.value, folder.rest, module.value, flagged(Strict), built.value, lean.value, flagged(Questions), answers.value, flagged(Certificates), certify.value, signed.values, flagged(Again), used.value, flagged(Certified), flagged(StageCosts), flagged(Unsearched), flagged(WholeLibrary))
 }
 /* The arguments name a wax folder, a tree's wax/ by `--tree <root>` or a seed by `--seed <folder>`. The remaining
    arguments cannot be options; the tool reports its usage otherwise. */

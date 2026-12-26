@@ -540,7 +540,7 @@ built(words: list<text>) := {
 	if not program.ends_with(WAX_SUFFIX) { eprint("wax build takes a .wax file: wax build app.wax makes app"); exit(2) }
 	base = bytes_between(program, 0, byte_count(program) - byte_count(WAX_SUFFIX))
 	# `--certificates`: the build proves what it compiles with the certificates that still hold, writing the rest (wiki/cli.md)
-	certified = if options.contains(Certificates) then certificates_given([]) else ""
+	certified = (if options.contains(Certificates) then certificates_given([]) else "") + (if options.contains(WholeLibrary) then " ${WholeLibrary}" else "")
 	if options.contains(Wasm) {
 		return wasm_built(program, base, trim_passes(options), options.filter(option => option == Debug), certified)
 	}

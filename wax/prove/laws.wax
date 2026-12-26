@@ -148,13 +148,14 @@ program_typed(wax_folder: text, program: text, tried: bool = no, rules: text = "
 /* the program as typed, as a module's bytes (extensions/wasm/library.wax module_written), so the laws typing kept run:
    all its statements, a statement that gives no value (`print`) too, but the trial of a law typing refused, which that
    law's verdict judges; one whose proof alone is refused is tried, so a false law names its counterexample */
-program_module(typed: LawsTyped, tried: bool = yes) as list<int> := {
+program_module(typed: LawsTyped, tried: bool = yes, whole: bool = no) as list<int> := {
 	front = typed.front
 	trials = typed.laws.filter(law => not tried or law.refused != ø and not law.refused!.contains(REFUSED + PROOF_REFUSED)).map(law => TRIAL_FUNCTION + key_word(law.key))
 	# the library the module's raises share their tag with, typing having read its source (extensions/wasm/library.wax raise_module)
 	library_held(front.folder, LIBRARY)
 	kept = statements_in(front.typed).filter(statement => not statement is Define or not trials.contains(text(defined_name(statement))))
-	module_written(front.language, front.folder, front.warm, front.modules, library_linked(refitted(Block(kept), front.typed), front.warm.types, front.folder), front.program)
+	program = refitted(Block(kept), front.typed)
+	module_written(front.language, front.folder, front.warm, front.modules, if whole then program else library_linked(program, front.warm.types, front.folder), front.program)
 }
 # A top-level statement defines a word, `f` of `f(n: int) := …`; any other statement gives "".
 defined_word(statement: Node) as text := match statement { Call(defines, parts) => text(head_word(parts#1)); _ => "" }

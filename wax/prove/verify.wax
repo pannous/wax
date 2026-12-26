@@ -130,7 +130,7 @@ try {
 	answers_said()
 	# the build carries the laws proved as theorems, which close the conditions they state in the programs using it
 	TYPES.theorems += proved.map(kernel_name)
-	if arguments.built != "" { write_bytes(arguments.built, program_module(typed, tried: no)) }
+	if arguments.built != "" { write_bytes(arguments.built, program_module(typed, tried: no, whole: arguments.whole_library)) }
 	if arguments.costs { costs_said() }
 	if verdicts.any(shown => shown.fails) { exit(FAILED_EXIT) }
 } catch (refusal: text) {

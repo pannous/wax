@@ -51,6 +51,8 @@ enum CommandOption {
 	Rules = "--rules", Check = "--check",
 	# wax build's: a wasm module instead of a native program, its trimming written `--trim=<level>`
 	Wasm = "--wasm", Trim = "--trim=",
+	# and `--whole-library`: the module holds the types library itself in place of linking types.wasm (prove/laws.wax program_module)
+	WholeLibrary = "--whole-library",
 	# a run's caps, its GC heap, a run without a window, sound or collector, and one that shows where its time cap met it (`--muted` is another word for `--mute`)
 	MemoryGb = "--memory-gb", Seconds = "--seconds", HeapMb = "--heap-mb", NoWindow = "--no-window", Mute = "--mute",
 	Muted = "--muted", NoGc = "--no-gc", Backtrace = "--backtrace",

@@ -18,6 +18,8 @@ built_by(["build", "--wasm"], "linked_halves", "halved(n: int) as int := n ÷ 2\
 check("two built modules share big ints through the program", ran("two_user", "use \"linked_numbers.wasm\"\nuse \"linked_halves.wasm\"\nprint halved(doubled(3 ^ 60)) == 3 ^ 60"), "yes")
 built_by(["build", "--wasm"], "linked_user_alone", "use \"linked_numbers.wasm\"\nprint halved(doubled(3 ^ 60))\nhalved(n: int) as int := n ÷ 2")
 check("a program linked with such a module runs alone", said(["wasmtime", "-W", "gc,exceptions,function-references", "--invoke", "main", module_of("linked_user_alone")]), "42391158275216203514294433201")
+built_by(["build", "--wasm"], "linked_code", "use code\nshown(source: text) as text := \"${parse(source)}\"\n")
+check("a node a built module shows is written as code, as use code says", ran("code_user", "use \"linked_code.wasm\"\nprint shown(\"1 + 2\")"), "1 + 2")
 verified_twice = said([script.wax, "verify", written("law_user", "use \"linked_numbers.wasm\"\nlaw twice(n: int): doubled(n) == n + n")])
 check("wax verify proves a law of a function of a built module", lines_with(verified_twice, "twice: Proved"), 1)
 check("wax verify names the compiled library its verdicts trust", lines_with(verified_twice, "types.wasm (compiled and trusted)"), 1)
