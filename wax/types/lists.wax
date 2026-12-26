@@ -158,8 +158,9 @@ unique(xs: list<T>) as list<T> := {
 	for x in xs { out.add(f(x)) }
 	out
 }
-# a function run on each item in turn, as a statement: `xs.each(x => acc.add(x))` (wiki/each.md)
-@on_items(xs) each(xs: list<T>, f: (T) -> any) := { for x in xs { f(x) } }
+# a function run on each item in turn: `xs.each(x => acc.add(x))`, giving its results where it has them (wiki/each.md)
+@on_items(xs) each(xs: list<T>, f: (T) -> ø) := { for x in xs { f(x) } }
+@on_items(xs) each(xs: list<T>, f: (T) -> U) as list<U> := xs.map(f)
 # the items that fit a test, in order
 @on_items(xs) filter(xs: list<T>, fits: (T) -> bool) as list<T> := {
 	out: list<T> = []
