@@ -140,6 +140,7 @@ projection_rule(c: Checker, structure: Term, field: int, judged: Checked) as Che
 	}
 	levels = constant_levels(head(type))
 	facts = one_case_facts(c.environment, structure) ?? refused(NOT_A_STRUCTURE, "${name} is no structure: a structure has one case and no index")
+	if #arguments(type) != facts.block.parameters { refused(PARAMETERS, "${shown_by(c, type)} does not give ${name} its ${facts.block.parameters} parameters") }
 	own = type_place(facts, structure)
 	fields = facts.fields#own#1
 	if field < 1 or field > fields { refused(NOT_A_STRUCTURE, "${name} has ${fields} fields, so no field ${field}") }
