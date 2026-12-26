@@ -57,10 +57,9 @@ library_shared(path: text) as text := {
 	unlinked = if path.starts_with(seed_folder) then "" else section_text(path, UNLINKED_SECTION)
 	if unlinked == "" { return path }
 	module = path.replace(MODULE_SUFFIX, MOD_ENDING)
-	if unlinked != file_hash(module) { eprint("wax: a program using ${path} needs ${module}, which is missing or from another build: ${build_command(path)}"); exit(1) }
+	if unlinked != fingerprint(file_text(module)) { eprint("wax: a program using ${path} needs ${module}, which is missing or from another build: ${build_command(path)}"); exit(1) }
 	module
 }
-file_hash(path: text) as text := "${hashed(file_text(path), HASH_RANGE)}"
 # the command that makes a module and the ones beside it again
 build_command(module: text) as text := "wax build --wasm ${module.replace(MOD_ENDING, MODULE_SUFFIX).replace(MODULE_SUFFIX, WAX_SUFFIX)}"
 

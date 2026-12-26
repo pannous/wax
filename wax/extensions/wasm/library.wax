@@ -67,12 +67,11 @@ library_linked(typed: Block, types: Module, folder: text) as Block := {
 	library = Text(linked_name(in_folder(folder, LIBRARY_MODULE)))
 	held = (name: Node) => has_fact(declared_name(name), DEFINER) and exported.has(export_key(declared_name(name)))
 	given = (name: Node, header: text, parameters: list<Node>) => with_fact(Prim(Symbol(text(Primitive.Foreign)), [library, Text(header)] + parameters), TYPE, type_fact(signed_parts(declared_name(name)).result))
-	statements = statements_in(typed).map(statement => match statement {
+	refitted(Block(statements_in(typed).map(statement => match statement {
 		Define(name, parameters, body) => if held(name) then refitted(Define(name, parameters, given(name, header_line(statement), items_of(parameters).map(declared_name))), statement) else statement
 		Set(name, value) => if held(name) then refitted(Set(name, given(name, value_header(declared_name(name)), [])), statement) else statement
 		_ => statement
-	})
-	refitted(Block(statements), typed)
+	})), typed)
 }
 /* Write a typed program as a module's bytes. Compile and export each function once, and put the rest of its code,
    as read, in its wax section. */

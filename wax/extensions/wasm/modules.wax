@@ -46,7 +46,7 @@ held_modules: map<text, text> = {}
 # A module's bytes come from held modules, or from its path if it is not held.
 module_read(path: text) as text := if held_modules.has(path) then held_modules[path] else read(path)
 # A held module is written beside the path it stands for, in a file named by its hash.
-held_file(path: text) as text := path.replace(".wasm", "-${hashed(held_modules[path], HASH_RANGE)}.wasm")
+held_file(path: text) as text := path.replace(".wasm", "-${fingerprint(held_modules[path])}.wasm")
 /* the name a module importing the one at the path links it by, resolved now: a held module's file name, which the host
    finds beside the importing module, in its own seed's folder or in the one the module records (library_section), else
    the path */
@@ -132,10 +132,12 @@ foreign_value(path: text, header: text) as text := "${header} = prim foreign(\"$
    text placed for a C call is where that call reads it */
 compiled_once(module: Module, records: Records) as list<Signature> := {
 	statements = top_level_statements(module.code)
-	typed = module.signatures.filter(signature => is_function(signature) and all_typed(signature, records) and compiled_body(defining_statement(module.code, signature)!))
+	defining: map<text, Node> = {}
+	for statement in statements.filter(statement => declaration_of(statement) != ø) { defining[place_key(declaration_name(declaration_of(statement)!))] = statement }
+	typed = module.signatures.filter(signature => is_function(signature) and all_typed(signature, records) and compiled_body(defining[signature.key]))
 	ids = typed.map(signature => definer_id(signature.definer))
 	kept = statements.filter(statement => not defined_by(statement, ids)).map(statement => line_place(statement_place(statement)))
-	typed.filter(signature => not kept.contains(line_place(defining_statement(module.code, signature)!))) + module.signatures.filter(is_value)
+	typed.filter(signature => not kept.contains(line_place(defining[signature.key]))) + module.signatures.filter(is_value)
 }
 /* the functions the modules a program uses write with `export`, which the program exports too under their plain names;
    a name the program defines itself is refused */

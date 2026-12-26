@@ -589,7 +589,7 @@ wasm_built(program: text, base: text, passes: text, compiling: list<text>, certi
 	for linked in [full, trimmed] {
 		section_dropped(linked, LIBRARY_SECTION)
 		section_dropped(linked, DECLARED_SECTION)
-		section_added(linked, UNLINKED_SECTION, file_hash(module))
+		section_added(linked, UNLINKED_SECTION, fingerprint(file_text(module)))
 	}
 }
 # wasm-opt's passes for the build's --trim, all of them where it has none
