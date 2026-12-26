@@ -171,7 +171,7 @@ member_settled(n: Node, s: TypingState, f: TypeFrame?) as Node := {
 	own = fact_type(fact_of(n, FUNCTION_VALUE)) ?? return n
 	type = value_type(n) ?? return n
 	if has_fact(n, ADAPTED) { return n }
-	if type == ANY_TERM then with_type_of(n, own) else function_converted(with_type_of(n, own), type, s, f)
+	if type == ANY_TERM then boxed(with_type_of(n, own), ANY_TERM) else function_converted(with_type_of(n, own), type, s, f)
 }
 /* A call of a value an unknown holding function values types, `fs[0](3)`: the unknown settled to the signature of the
    arguments' types and the result the values give for them, then called through it */

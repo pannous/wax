@@ -145,7 +145,7 @@ primitive_code(form: Node, operation: Node, given: list<Node>, p: Emission, f: F
 		test_type = fact_type(test_fact) ?? refused(form, "this test reached the emitter without the type it tests")
 		return boxed_test(form, operands, test_type, p)
 	}
-	if Primitive.Box == name { return if boxed_word(type_of(boxed_operand(form))) == ø then arguments#1 else ending(box_made(plain_word(boxed_operand(form)), p)) }
+	if Primitive.Box == name { return if boxed_word(type_of(boxed_operand(form))) == ø then function_boxed(arguments#1, type_of(boxed_operand(form)), typed_layout(form, p), p) else ending(box_made(plain_word(boxed_operand(form)), p)) }
 	if Cast == name { return finished(ending(cast_called(typed_layout(form, p), type_text(type_of(form)), form, p))) }
 	if OptionalValue == name { return ending(optional_value(form, p)) }
 	if Primitive.Shown == name or AsIs == name { return arguments#1 }

@@ -356,7 +356,7 @@ by_method(x: T) as T := x
 
 /* a value no show takes by its type, an any whose value none takes at run time (a call of show on an any tests each
    show first, core/analyze/dispatch.wax) or a map: raised, naming the word; ø, which no type's show takes, shows as "ø" */
-show(x: T) as text := if prim ref.is_null(x) then "ø" else raise("show: no show takes this value's type")
+show(x: T) as text := if prim ref.is_null(x) then "ø" else if x is function then function_held(x) else raise("show: no show takes this value's type")
 # lists alike item by item, maps key by key in any order: `{x: 1, y: 2} ≈ {y: 2.0000000001, x: 1}` (wiki/operator.md)
 ≈(a: list<T>, b: list<T>) as bool := #a == #b and (1 to #a).all(i => a#i ≈ b#i)
 ≈(a: map<K, V>, b: map<K, W>) as bool := #a == #b and a.keys.all(key => b.has(key) and a[key] ≈ b[key])

@@ -60,8 +60,7 @@ value_signature(value: Node) as FunctionType := {
 }
 /* Every value of a signature calls this function, which passes its captures and parameters to its own function.
    ADAPTED names that function, typed for the signature. A λ's function takes more than the signature and receives the
-   value's captures first, cast to their struct. A named function takes none, whether held by name or variable.
-   The slot after the adapter's holds a function giving the function's name. */
+   value's captures first, cast to their struct. A named function takes none, whether held by name or variable. */
 adapting_function(form: Node, own: Term, p: Emission) as int := {
 	adapted = adapted_key(form)
 	typed_function = placed_by_key(p.functions, adapted) ?? in_place_function(adapted, p)
@@ -74,9 +73,19 @@ adapting_function(form: Node, own: Term, p: Emission) as int := {
 		captures = local_get(0) + cast
 	}
 	forwarded = captures + (1 to #parameters).flat_map(local_get) + instruction(CALL, [function.index])
-	adapter = added_function(p.m, [captures_layout(p.m)] + parameters, signature_results(parts, p.m, p.records), [], forwarded)
-	p.m.referenced += [adapter, added_function(p.m, [], [text_layout(p.m)], [], text_literal(text(declared_name(fact_of(form, ADAPTED)!)), p.m).instructions)]
-	adapter
+	named_function(added_function(p.m, [captures_layout(p.m)] + parameters, signature_results(parts, p.m, p.records), [], forwarded), text(declared_name(fact_of(form, ADAPTED)!)), p)
+}
+# This function put into the shared table, the slot after its own holding one that gives its name.
+named_function(called: int, name: text, p: Emission) as int := {
+	p.m.referenced += [called, added_function(p.m, [], [text_layout(p.m)], [], text_literal(name, p.m).instructions)]
+	called
+}
+/* A function value of its own type in the box an any holds it in, a value of a signature: a slot that only leads to its
+   name, no function to call, and the value itself where a signature's has its captures; any other value as it is. */
+function_boxed(value: Code, type: Term, held: list<int>, p: Emission) as Code := {
+	key = (if held == ANYREF then function_value_key(type) else ø) ?? return value
+	slot = function_reference(p.m, helper(p, "boxed ${key}", q => named_function(added_function(q.m, [], [], [], UNREACHABLE), key.split(" ")#2, q)))
+	Code(held, slot + value.instructions + instruction(STRUCT_NEW, [signature_struct(p.m)]))
 }
 /* A call of a function value of a signature: the value kept in a slot of its own, then its captures, the arguments and
    its function's reference, called by call_ref */

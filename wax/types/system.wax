@@ -223,6 +223,8 @@ show(f: (A) -> U) as text := function_shown(f, "(${A}) -> ${U}")
 show(f: () -> U) as text := function_shown(f, "() -> ${U}")
 show(f: (A, B) -> U) as text := function_shown(f, "(${A}, ${B}) -> ${U}")
 show(f: (A, B, C) -> U) as text := function_shown(f, "(${A}, ${B}, ${C}) -> ${U}")
+# a function an any holds, whose type is not at hand
+function_held(f: any) as text := function_shown(f, "function")
 # (a proof held as a function is nothing when the program runs)
 function_shown(f: F, type: text) as text := {
 	name: text = if prim ref.is_null(f) then NAMELESS else prim function_name(f)
