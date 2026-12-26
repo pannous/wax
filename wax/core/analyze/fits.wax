@@ -538,12 +538,13 @@ unboxed(n: Node) as Node := match n {
 }
 /* a value as the type wanted has it, where it needs no check: a character where a text is wanted read as its text,
    `if c then 'a' else ""`, an empty `[]` or `{}` where a settled list or map is wanted that, `m.get(k) ?? {}`, a plain value where a
-   reference is wanted boxed, a whole numeral where a machine word is of that word, `x * 2` of an i32 x, any other value as it is */
+   reference is wanted boxed, a whole numeral where a machine word is of that word, `x * 2` of an i32 x, an int found to be of a machine word made
+   it, `if n is i32 then n else i32(n)`, any other value as it is */
 as_wanted(n: Node, wanted: Term?, s: TypingState, f: TypeFrame?) as Node := {
 	if wanted == ø or jumps(n) { return n }
 	if empty_written(n) and settled_container(wanted, n, s) { return termed(with_type_of(n, wanted), s, f) }
 	way = conversion(value_type(n), wanted, s)
-	if way == ø { return if int_in(n) == ø then n else with_type_of(n, whole_type(n, int_in(n)!, wanted)) }
+	if way == ø { return if f != ø and found_type(path_key(n) ?? "", (f!).present) == wanted then word_called(n, type_word(wanted!), [n], wanted, s, f) else if int_in(n) == ø then n else with_type_of(n, whole_type(n, int_in(n)!, wanted)) }
 	repacked(n, way!, wanted, s, f)
 }
 empty_written(n: Node) as bool := match n { List(items, bracket, separator) => (bracket == Bracket.Square or bracket == Curly) and items is empty; Arm(pattern, result) => empty_written(result); _ => no }
