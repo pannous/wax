@@ -14,6 +14,9 @@
 rule class $name { $before... ($word($parameters...)) $after... } => class $name { $before... ($word($parameters...): any) $after... }
 # a method may say it is an operator, `operator +(o) := …` (wiki/keyword.md)
 rule class $name { $before... (operator $method := $body) $after... } => class $name { $before... ($method := $body) $after... }
+# other languages' names of a class's constructor (wiki/constructor.md)
+enum Constructor { constructor, __init__ }
+rule class $name { $before... (($word: Constructor)($parameters...) := $body) $after... } => @note("write init for $word") (class $name { $before... (init($parameters...) := $body) $after... })
 rule class $name { $members... } => instances $name [$members...]
 # a class of fields alone, `record Pair(a: int, b: int)` (wiki/keyword.md)
 rule class $name($fields...) => class $name { $fields... }

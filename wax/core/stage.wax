@@ -192,6 +192,8 @@ enum Annotation {
 	Made = "made",
 	# the annotation of the choice `a or b` is, which gives one of its operands, and of `a and b`, `@operand(both)` (sugar/conditions.wax)
 	Operand = "operand",
+	# the annotation a rule writes on code it reads another way, a note to the reader: `@note("write init for constructor")`
+	Note = "note",
 	# the annotation of the making of a node that data or markup names, `a{ c{ parent: a } }`: `@node(a)` (rules/lowering.wax linked, extensions/markup.wax)
 	NamedNode = "node"
 }

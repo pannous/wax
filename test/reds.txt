@@ -15,8 +15,6 @@ test_charged_wanted.wax: def read_global(): global squared_global; squared_globa
 test_class_wanted.wax: a field given a value declares its default
 test_class_wanted.wax: an instance built by position reads by position
 test_class_wanted.wax: class Animal { name: "?" }
-test_constructor_wanted.wax: JavaScript's constructor names the init
-test_constructor_wanted.wax: Python's __init__ names the init
 test_crystal_wanted.wax: a map with number keys needs no commas
 test_crystal_wanted.wax: numbered = {1:2 3:4}
 test_dev_wanted.wax: and the version is served
