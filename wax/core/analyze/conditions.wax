@@ -219,9 +219,9 @@ type_test_typed(n: Node, arguments: list, s: TypingState, f: TypeFrame) as Node 
 	# a union may hold a value of a bare kind, `x is map` of an int or map<text, int>
 	held_kind = is_union(type) and union_parts(type).any(part => bare_fit(part, written, s))
 	if held_kind or asked_when_run(written, type, s.records) { return boxed_tested(typed, written, n) }
-	# a value a declared read makes a T, `float(n: int)`: one that reads back as itself, `3 is float`, never 2^53 + 1
-	read = new_reads(written, s.records.reads).find(read => conversion(type, read.given, s) == Conversion.Same)
-	if read != ø { return read_back(typed, (read!).word, (read!).given, n, s, f) }
+	# a value a word makes a T, `float(n: int)`, `i32(n: int)`: one that reads back as itself, `3 is float`, never 2^53 + 1
+	made = new_reads(written, s.records.reads).any(read => conversion(type, read.given, s) == Conversion.Same) or is_plain(type) and read_found(written, type, s.records.reads) != ø and definitions_named(type_word(written), s).any(word => word.result == written and word.parameters == [type])
+	if made { return read_back(typed, type_word(written), type, n, s, f) }
 	# an unknown that holds function values is a function before it settles
 	known_tested(typed, written == FUNCTION_TERM and s.members.has(variable_id(type)) or conversion(type, written, s) in [Conversion.Same, Conversion.Read, Boxed], n, s, f)
 }
