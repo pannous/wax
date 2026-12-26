@@ -29,7 +29,6 @@ test_dsl_wanted.wax: asked = query {select: [name age], from: people}
 test_dsl_wanted.wax: query(q: data) := q
 test_each_wanted.wax: each used as a value maps
 test_elvis_wanted.wax: ?. reads the property of a value that is there
-test_equality_wanted.wax: an int is of a type it can become
 test_equality_wanted.wax: functions are equal when they give equal results for every argument
 test_equality_wanted.wax: is between types is the subtype test
 test_errors_wanted.wax: effects of a function that can fail name Fail, try removes it
