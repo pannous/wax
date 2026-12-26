@@ -120,9 +120,11 @@ declaration_taken(language: Language, called: text, arguments: list) as list<Nod
 		return [placed_like(Call(symbol(text(Op.Define)), [typed_name, arguments#2]), words#1)]
 	}
 	if called == SUBTYPE_MARK and TypeDeclaration == keyword and one_name {
-		extends = Key(symbol(text(Annotation.Extends)), Op.None, data_list([arguments#2]))
+		# the base with its condition read, `int where it > 0`, the one the record extends and its word takes
+		base = rewritten_by(language, language.grammar.shape_rules, arguments#2)
+		extends = Key(symbol(text(Annotation.Extends)), Op.None, data_list([base]))
 		# its word makes a subtype's value of the base's, checking its condition, as int(x) reads: `Color(5)`, `5 as Color` (wiki/subtype.md)
-		made = Call(symbol(text(Op.Define)), [Key(called_with(text(words#2), [Key(symbol(MADE_WORD), Colon, arguments#2)]), Colon, words#2), symbol(MADE_WORD)])
+		made = Call(symbol(text(Op.Define)), [Key(called_with(text(words#2), [Key(symbol(MADE_WORD), Colon, base)]), Colon, words#2), symbol(MADE_WORD)])
 		return [placed_like(Record(with_fact(words#2, ANNOTATIONS, extends), data_list([]), data_list([])), words#1), placed_like(made, words#1)]
 	}
 	if called == RULE_ARROW and Keyword.Rule == keyword {

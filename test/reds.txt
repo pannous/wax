@@ -295,7 +295,6 @@ test_quotient_wanted.wax: law lift_of(a: fraction): quotient.of(a).lift(f => sig
 test_quotient_wanted.wax: law same: add_one == one_more := function_extensionality(n => add_commutes(n, 1))
 test_quotient_wanted.wax: made_set: set<int> = quotient.of([2, 1, 2])
 test_quotient_wanted.wax: quotient.of finds each relation from the type wanted
-test_subtype_wanted.wax: < with a condition makes a new type of the values that meet it
 test_subtype_wanted.wax: the type of i names the argument before it
 test_type_wanted.wax: a result type computed from the arguments' types
 test_type_wanted.wax: a type computes: vector(int, 2 + 1) is vector(int, 3)
@@ -304,7 +303,6 @@ wax/test_subtype_wanted.wax: a list<int> given where a list<nat> is wanted is re
 wax/test_theory_elaborate_wanted.wax: a case that nothing tells the letter of says which, over the language's nat
 wax/test_theory_elaborate_wanted.wax: a family over a program's function of a nat is read, Even(z(n))
 test_quotient_wanted.wax: type rational = quotient(fraction, same_value)
-test_subtype_wanted.wax: type Port < int where 0 <= it and it < 65536
 wax/test_subtype_wanted.wax: a list<int> given where a list of a subtype is wanted, with no as, is refused with a fix-it naming as
 wax/test_subtype_wanted.wax: a literal that does not fit its declared word is refused while compiling (wiki/number.md)
 wax/test_subtype_wanted.wax: a parameter's type reads an earlier parameter: an index of the list given

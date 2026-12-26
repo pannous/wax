@@ -205,3 +205,13 @@ drawn: list<int> = []
 draw(n: int) as int := { drawn.add(n); n }
 spanned(low: int, high: int) as text := "${between(draw(low), draw(high))}"
 check("a value a later field's condition reads is computed once", [spanned(1, 3), text(drawn)], ["between(1, 3)", "[1, 3]"])
+type Harbor < int where 0 <= it and it < 65536
+harbor_of(n: int) := n as Harbor
+moored(h: Harbor) := "harbor"
+moored(n: int) := "int"
+check("< with a condition makes a new type of the values that meet it", [(8080 as Harbor) as int, (8080 as Harbor) + 1], [8080, 8081])
+check("a value that does not meet it is refused by as", try harbor_of(70000) as int else -1, -1)
+check("a type made with < is chosen for its values alone", [moored(8080 as Harbor), moored(8080)], ["harbor", "int"])
+highest = 9
+type Digit < int where it <= highest
+check("its condition reads a name of the program", [(7 as Digit) as int, try ((highest + 1) as Digit) as int else -1], [7, -1])
