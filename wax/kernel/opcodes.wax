@@ -131,6 +131,8 @@ I32_OR := [0x72]
 I32_WRAP_I64 := [0xA7]
 I64_EXTEND_I32_U := [0xAD]
 REF_NULL := [0xD0]
+# TABLE_GET gives the reference in a slot.
+TABLE_GET := [0x25]
 # TABLE_GROW adds a count of slots and gives the old size; TABLE_INIT sets slots from an element segment.
 TABLE_GROW := [0xFC, 15]
 TABLE_INIT := [0xFC, 12]

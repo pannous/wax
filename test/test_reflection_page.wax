@@ -63,3 +63,10 @@ check("a function held among other values shows its name, one without a name as 
 check("a list of functions of two shapes shows their names", "${[doubled, area]}", "[doubled, area]")
 class Push<T> { label: text; action: T }
 check("a function kept in a field of any type is called as before", [Push("up", (n: int) => n + adder).action(4), Push("area", area).action(3, 4)], [14, 12])
+# a function an any holds is taken as a function of its own signature only, any other cast raises
+incremented(n: int) as int := n + 1
+signed: (int) -> int = incremented
+either: list<any> = [incremented, signed]
+as_words(x: any) as text := try { f: (text) -> text = x; f("a") } catch e { "another type" }
+as_numbers(x: any) as text := try { f: (int) -> int = x; "${f(1)}" } catch e { "another type" }
+check("a function an any holds is cast to its own signature, any other cast says so", either.map(as_words) + [as_numbers(either#2)], ["another type", "another type", "2"])
