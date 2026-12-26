@@ -209,14 +209,12 @@ wax/test_theory_verify.wax: a dividend is its truncated quotient times the divis
 wax/test_theory_verify.wax: a law is proved by rewriting both sides with earlier laws that shrink them
 wax/test_theory_verify.wax: a law the provers proved proves the laws after it
 wax/test_theory_verify.wax: a law whose two sides compute to the same is Proved without a proof
-wax/test_theory_verify.wax: a law with its proof is Proved
 wax/test_theory_verify.wax: a proof that uses an axiom is Proved and names what it rests on
 wax/test_theory_verify.wax: a proposition implies itself by the function giving its proof
 wax/test_theory_verify.wax: a theorem is proved by the law its `by` names
 wax/test_theory_verify.wax: a theorem is proved by the laws `by` names in parentheses
 wax/test_theory_verify.wax: a theorem is proved by the laws its `by` names, one after the other
 wax/test_theory_verify.wax: assume a: p, then assume the opposite, proves p implies not not p
-wax/test_theory_verify.wax: axioms of lists the unproven law a law rests on
 wax/test_theory_verify.wax: laws `by` names that rewrite without end are refused
 wax/test_theory_verify.wax: the Euclidean remainder is below the divisor's distance from zero
 wax/test_theory_verify.wax: the Euclidean remainder is never negative
@@ -239,8 +237,6 @@ wax/test_theory_elaborate.wax: a pattern inside a pattern computes
 wax/test_theory_elaborate.wax: a pattern inside a pattern falls to the next arm
 wax/test_theory_elaborate.wax: a proof by cases on its subject
 wax/test_theory_elaborate.wax: a proof by cases two patterns deep
-wax/test_theory_elaborate.wax: a proof by induction
-wax/test_theory_elaborate.wax: a proof by induction with the products bound
 wax/test_theory_elaborate.wax: a recursor called takes its motive from the type wanted
 wax/test_theory_elaborate.wax: a recursor takes apart its own type
 wax/test_theory_elaborate.wax: a text's letter is read by its place
