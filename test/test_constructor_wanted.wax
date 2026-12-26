@@ -7,5 +7,9 @@ class Shouted { name: text; constructor(name) := { self.name = name + "!" } }
 check("JavaScript's constructor names the init", Shouted("joe").name, "joe!")
 class Asked { name: text; __init__(name) := { self.name = name + "?" } }
 check("Python's __init__ names the init", Asked("joe").name, "joe?")
+class Called { name: text; initialize(name) := { self.name = name + "." } }
+check("Ruby's initialize names the init", Called("joe").name, "joe.")
+class Built { name: text; __construct(name) := { self.name = name + ";" } }
+check("PHP's __construct names the init", Built("joe").name, "joe;")
 class Child { name: text; parent: text? }
 check("an optional field may be left out", Child{name: "a"}.name, "a")
