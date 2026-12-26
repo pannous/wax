@@ -101,6 +101,10 @@ try {
 	if arguments.module != "" {
 		try { write_bytes(arguments.module, program_module(typed)); held_written() } catch (e: text) { unran = e.message }
 	}
+	if arguments.unsearched {
+		print MODULE_WRITTEN
+		unsearched_read()
+	}
 	names: map<text, text> = {}
 	for law in laws { names[kernel_name(law)] = law.name }
 	barred = barred_axioms(typed.front.modules)

@@ -4,6 +4,9 @@ enum CommandOption {
 	Tree = "--tree", Seed = "--seed",
 	# `--module <file>`: wax verify writes the compiled program here, exporting each law's trial caller for the run.
 	Module = "--module",
+	/* `--unsearched`: the verify and the check tool search no proof of the laws their standard input names, a line each;
+	   the verify tool says when that module is written (prove/verdicts.wax MODULE_WRITTEN) before it reads them. */
+	Unsearched = "--unsearched",
 	/* `--built <file>`: wax verify writes the program here as a build: each condition it proved without its run check, each
 	   law it proved carried as a theorem for the programs using it */
 	Built = "--built",

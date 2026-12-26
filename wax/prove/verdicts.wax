@@ -8,4 +8,6 @@ AXIOM := "Axiom"
 FAILED := "FAILED"
 # what a law's trial prints before it runs, its verdict where a trap ends it before the next one
 STARTED := UNTESTED + ", its trial started"
+# what the verify tool says once the module its laws' trials run in is written, before it reads which of them failed
+MODULE_WRITTEN := "the laws' trials are written"
 VERDICT_WORDS := [PROVED, TESTED, FAILED, UNTESTED, UNPROVEN, AXIOM]
