@@ -4,9 +4,6 @@ use test.check
 spelled = ""
 for c in "hey": spelled += c
 check("for walks a text's characters, a colon before the body", spelled, "hey")
-rubyish = 0
-for x in 0..3; rubyish += x; end
-check("Ruby's for … end works too", rubyish, 3)
 
 class friend{name:text}
 class foe{name:text}

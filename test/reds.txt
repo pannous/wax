@@ -42,10 +42,8 @@ test_interpret_wanted.wax: use interpret
 test_it_wanted.wax: it is the last result at the top level
 test_it_wanted.wax: it is the last statement's value
 test_it_wanted.wax: last_doubled = it * 2
-test_iteration_wanted.wax: a function of a number given a map maps its values
 test_julia_wanted.wax: each applies a function to every item
 test_kotlin_wanted.wax: ⋁ and ∧ are or and and, ∧ binding tighter
-test_maps_wanted.wax: a single entry in braces is a pair
 test_maps_wanted.wax: set "a" of: held to: 1
 test_maps_wanted.wax: set … of: … to: writes an entry
 test_markup_wanted.wax: a handler writes a signal and the page shows it
@@ -174,8 +172,6 @@ wax/test_effects.wax: a function changing a list it made itself stays pure
 test_effects_wanted.wax: ! Pure stands in the signature after the result type
 test_effects_wanted.wax: doubled_purely(x): int ! Pure := x * 2
 wax/test_records.wax: fields run together are refused, the fix separating them
-test_for_wanted.wax: Ruby's for … end works too
-test_for_wanted.wax: for x in 0..3; rubyish += x; end
 test_graphics_wanted.wax: a field drawn on the graphics card is read back on the CPU
 test_indexing_wanted.wax: a declared index holds the value counted its way
 test_indexing_wanted.wax: a position meeting brackets is converted to an index
@@ -337,12 +333,9 @@ test_keyword_wanted.wax: on ring {2}
 test_keyword_wanted.wax: result
 test_keyword_wanted.wax: switch sx { 1: 'one' 2: 'two' default: 'many' }
 test_operator_wanted.wax: a binder a∈ℕ is a: nat
-test_operator_wanted.wax: a list plus a text shows the list
 test_operator_wanted.wax: length of characters in "hello"
-test_operator_wanted.wax: log([1, 100], 10)
 test_operator_wanted.wax: names of people2
 test_operator_wanted.wax: people.names
-test_operator_wanted.wax: yes ≈ 2
 test_pattern_matching_wanted.wax: [[1, 2], [3, [1, 5]]] find [1, x]
 test_pattern_matching_wanted.wax: match [4, 5, 6] { [a, ...rest] => value.length }
 test_reflection_wanted.wax: dir({a: 1, b: 2})
