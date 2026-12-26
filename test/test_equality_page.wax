@@ -49,8 +49,7 @@ gapped: list<text?> = ["ann", ø]; filled: list<text?> = ["ann", "bob"]
 check("lists held as any may miss an item", [equal_unseen(gapped, ["ann", ø]), equal_unseen(gapped, filled), equal_unseen(filled, ["ann", "bob"])], [yes, no, yes])
 check("in a list of lists too", [equal_unseen([gapped], [["ann", ø]]), equal_unseen([gapped], [filled])], [yes, no])
 # two values held as any are equal by their items and entries, whatever item type each was made with
-equal_held(a: any, b: any) := a == b
-check("a list of ints equals a list of any items, both held as any", equal_held([1, 2], [1, 2] as list<any>), yes)
-check("a map of ints equals a map of any values, both held as any", equal_held({"k": 1}, {"k": 1} as map<text, any>), yes)
-check("lists held as any with another item differ", equal_held([1, 2], [1, 3] as list<any>), no)
-check("maps held as any with another key differ", equal_held({"k": 1}, {"j": 1} as map<text, any>), no)
+check("a list of ints equals a list of any items, both held as any", equal_unseen([1, 2], [1, 2] as list<any>), yes)
+check("a map of ints equals a map of any values, both held as any", equal_unseen({"k": 1}, {"k": 1} as map<text, any>), yes)
+check("lists held as any with another item differ", equal_unseen([1, 2], [1, 3] as list<any>), no)
+check("maps held as any with another key differ", equal_unseen({"k": 1}, {"j": 1} as map<text, any>), no)
