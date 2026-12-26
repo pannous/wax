@@ -20,14 +20,18 @@ CHUNK_BYTES := 4096
 # the options the run hands on to the program's compile, `--stage-costs` (driver.wax options_taken)
 compile_options: list<text> = []
 /* The compiler's module compiles the program to the module: the named file, or the given code, which the
-   compiler reads on standard input. A refusal is reported, and so is a file with laws wax verify has not certified
-   (extensions/certified.wax). */
-compiled(compiler: int, program: text, module: text, code: text = "") as bool := {
-	done = module_ran(compiler, [compiler_path] + (if code is empty then [text(CommandOption.Certified)] else []) + [source_named(program, code), module] + compile_options, compiler_path, code)
+   compiler reads on standard input. A refusal is reported, and so is a file with laws wax verify has not certified, a fast build's aside
+   (extensions/certified.wax). What the compiler says goes to the file at `errors` where one is given, and is said from
+   there. */
+compiled(compiler: int, program: text, module: text, code: text = "", errors: text = "") as bool := {
+	done = module_ran(compiler, [compiler_path] + (if code is empty and not compile_options.contains(text(Fast)) then [text(CommandOption.Certified)] else []) + [source_named(program, code), module] + compile_options, compiler_path, code, errors)
+	if errors is not empty { said_again(errors) }
 	said = if done then uncertified_note(module) else ""
 	if said != "" { eprint(said) }
 	done
 }
+# What a compile said, kept in the file at the path, is said as it was; nothing where there is no file.
+said_again(path: text) := written(STANDARD_ERROR, file_text(path))
 uncertified_note(module: text) as text := section_text(module, UNCERTIFIED_SECTION)
 /* A run names the program, the compiler's and its own, by its file's real path (so program.folder is the source's
    folder), or by standard input's path for given code, so its folder and named files are the current folder's. */
@@ -62,14 +66,18 @@ deserialized(path: text) as int := {
 	module_at = host_block(8)
 	if wasmtime_module_deserialize_file(engine, path, module_at) == 0 then long_at(module_at) else said_none("wax: this machine code is not this wasmtime's, so it is compiled again: ${path}")
 }
-# The module's machine code reaches the path through its own part, so a run never reads a partial file.
+# The module's machine code is kept at the path.
 cache_written(module: int, path: text) as int := {
 	code = host_block(VECTOR_BYTES)
 	if wasmtime_module_serialize(module, code) != 0 { return 0 }
+	bytes_kept(long_at(code + 8), long_at(code), path)
+}
+# These bytes of the host's memory reach the path through a part of their own, so a run never reads a partial file.
+bytes_kept(bytes: int, size: int, path: text) as int := {
 	# mkstemps replaces the part's X's in its own bytes.
 	part = path + PART_SUFFIX
 	file = mkstemps(part, 0)
-	c_write(file, long_at(code + 8), long_at(code))
+	c_write(file, bytes, size)
 	close(file)
 	rename(part, path)
 }

@@ -360,6 +360,12 @@ check "C's doubles cross both ways, whatever their bits" "$("$native_wax" "$(pri
 check "wax names the line of code given in place of a file" "$("$native_wax" 'x = "abc' 2>&1 | grep -c '^line 1:5: this text is never closed')" "1"
 # a listener whose event nothing emits never runs: compiling says so, naming the nearest event (wiki/signal.md)
 check "a misspelled event is named" "$("$native_wax" 'on clik { print 1 }' 2>&1 | grep -c 'nothing emits clik.*click')" "1"
+# what a compile says is kept with the program's machine code: a run of the kept code says it again
+check "a program run again says its compile's hints again" "$(printf '%s\n' 'on clik { print 1 }' >"$stage/misspelled.wax"; for _ in 1 2; do "$native_wax" "$stage/misspelled.wax" 2>&1 | grep -c 'nothing emits clik.*click'; done)" $'1\n1'
+# a fast build of a program is its own: a plain run after it computes with exact ints (wiki/fast.md)
+printf '%s\n' 'print 9223372036854775807 + 1' >"$stage/past_word.wax"
+check "wax fast runs a program's file, its ints wrapping" "$("$native_wax" fast "$stage/past_word.wax" 2>&1)" "-9223372036854775808"
+check "a plain run after a fast one is exact" "$("$native_wax" "$stage/past_word.wax" 2>&1)" "9223372036854775808"
 check "an event of the page is known" "$("$native_wax" 'html{ form{ on submit { print 1 } } }' 2>&1 | grep -c 'nothing emits')" "0"
 check "the console names the line of an error" "$(printf '%s\n' 'x = "abc' | "$native_wax" 2>&1 | grep -c '^line 1:5: this text is never closed')" "1"
 printf '%s\n' 'twice(x: int) as int := x * 2' >"$stage/helper.wax"

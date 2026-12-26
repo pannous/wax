@@ -14,6 +14,8 @@ QUOTE := 34
 NEWLINE := 10
 MODULE_ENDING := ".wax"
 PROGRAM_CACHE := "program"
+# what a program's compile said, its hints, is kept beside its machine code, with the ending every kept file has
+SAID_SUFFIX := ".said.cwasm"
 /* the tool fetching packages (extensions/packages/fetch.wax): `wax fetch [name…]`, and before the compile of a program
    naming a module that is neither beside it nor in the library: it fetches a package not there and checks the pin of
    one there in packages.wax */
@@ -27,34 +29,44 @@ package_named = no
 hashed_files: list<text> = []
 
 /* the program's module, its machine code read from beside the compiler, else compiled by it (wax.wasm of this hash) to
-   the run's module file and its machine code kept; 0 where it was not, said */
+   the run's module file and its machine code kept, with what the compile said, which every run says; 0 where it was not,
+   said */
 program_module(program: text, compiler_hash: int, code: text = "") as int := {
 	global module_file
 	global package_named
 	cache = program_cache(compiler_hash, program, code)
-	# a compile given options runs anew, so it says what they ask for
+	# a compile given options runs anew, so it says what they ask for, and is not kept: its code is not the plain one's
 	cached = if compile_options is empty then deserialized(cache) else 0
-	if cached != 0 { return cached }
+	if cached != 0 { said_again(said_beside(cache)); return cached }
 	if package_named {
 		if not fetch_ran([PROGRAM_FETCHED, source_named(program, code)], code) { return 0 }
 		cache = program_cache(compiler_hash, program, code)
 	}
-	if not compiled_collecting(program, code) { return 0 }
+	errors = if compile_options is empty then module_file + SAID_SUFFIX else ""
+	done = compiled_collecting(program, code, errors)
+	said = file_text(errors)
+	unlink(errors)
+	if not done { return 0 }
 	module = module_compiled(module_file)
 	# an uncertified program's machine code is not kept, so each run says so until wax verify certifies it
-	if module != 0 and uncertified_note(module_file) == "" { cache_written(module, cache) }
+	if module != 0 and compile_options is empty and uncertified_note(module_file) == "" {
+		if said is not empty { bytes_kept(host_of(c_text(said)), byte_count(said), said_beside(cache)) }
+		cache_written(module, cache)
+	}
 	module
 }
+# where what a program's compile said is kept, by its machine code's path
+said_beside(cache: text) as text := cache.replace(CACHED_SUFFIX, SAID_SUFFIX)
 # where the machine code of the program as its files are now is kept
 program_cache(compiler_hash: int, program: text, code: text) as text := cache_named(seed_part(PROGRAM_CACHE), program_hashed(compiler_hash, program, code))
 # the fetching tool run in this process, its words handed over as they are
 fetch_ran(words: list<text>, code: text = "") as bool := module_ran(module_loaded(seed_part(FETCH_PART)), [seed_part(FETCH_PART)] + words, seed_part(FETCH_PART), code)
 /* the program compiled to the run's module file by the compiler on an engine with wasmtime's own collector: `--no-gc`
    is the program's, and the compiler compiling it collects, its machine code that of every run */
-compiled_collecting(program: text, code: text) as bool := {
+compiled_collecting(program: text, code: text, errors: text) as bool := {
 	global module_file
 	program_engine = engine_changed(AUTO_COLLECTOR, UNINTERRUPTED)
-	done = compiled(module_loaded(compiler_path), program, module_file, code)
+	done = compiled(module_loaded(compiler_path), program, module_file, code, errors)
 	engine_back(program_engine)
 	done
 }
