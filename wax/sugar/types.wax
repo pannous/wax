@@ -16,6 +16,7 @@ rule dir($f: function) => $f.reflection_words
 # A type with parts names no function: the value has that type; `[] as list<text>` is an empty list of texts.
 # A converted list is a deep copy: `ps as list<int>` grows apart from ps (wiki/subtype.md
 # "Lists of a subtype")
+rule [] as list<$item> => { converted: list<$item> = []; converted }
 rule $value as list<$item> => { converted: list<$item> = list($value, yes); copy(converted) }
 rule $value as $name<$parts...> => { converted: $name<$parts...> = $value; converted }
 # An optional conversion gives a missing value if it raises: `"x" as int?` is a missing int (wiki/optional.md);
