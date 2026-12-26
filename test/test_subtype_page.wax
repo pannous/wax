@@ -45,6 +45,18 @@ check("a nat argument the compiler computes, given inside another function: shif
 # a place in the types module is named from the compiler's folder, as the module names its source files, wherever it was built
 check("a value refused in the types module names its file from the compiler's folder", failure(() => { joined = char("a" + "b"); "met" }).contains(", wanted at types/texts.wax:"), yes)
 # a condition joined by and or or is named as written
+# a value of a new type of a number goes wherever its base's does: an optional, a map, an any, another number (wiki/subtype.md)
+type Rung < int
+type Ratio < float
+rung: Rung = 2
+maybe_rung: Rung? = rung
+rungs = {}
+rungs["low"] = rung
+ratio: Ratio = 1.5
+maybe_ratio: Ratio? = ratio
+held_rung: any = rung
+check("a new type of a number may be missing", ["${maybe_rung}", "${maybe_ratio}"], ["2", "1.5"])
+check("and is a map's value, a float, an any", ["${rungs}", "${(rung as float) + 0.5}", "${held_rung}"], ["{low: 2}", "2.5", "2"])
 type digit = int where it >= 0 and it < 10
 digit_of(n: int): digit := n
 type far = int where it > 5 or it < -5
