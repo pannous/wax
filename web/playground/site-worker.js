@@ -1,4 +1,4 @@
-// The program of a built site in a Worker (`warp build --site`, extensions/commands/site.warp): app.wasm runs as the playground runs a compiled
+// The program of a built site in a Worker (`wax build --site`, lib/site/command.wax): app.wasm runs as the playground runs a compiled
 // program (driver.js programRan), off the page's thread, so a blocking wait may wait (Atomics.wait) and its tasks run on
 // the pool of task Workers (host-tasks.js). The page (site.js) keeps the DOM: it sends the module's URL, the kept values
 // and each element event; this worker answers with the page's markup (lib/markup.wax page_shown) after main and after
@@ -10,7 +10,7 @@ importScripts("imports.js", "js-members.js", "std.js", "host.js");
 importScripts(...HOST_PART_FILES, "components.js", "served-files.js", "wasi.js", "driver.js");
 prepareTaskPool(); // host-tasks.js
 
-const SITE_PROGRAM = "app.warp"; // the program's name, as `warp app.warp` names it (the program option)
+const SITE_PROGRAM = "app.wax"; // the program's name, as `wax app.wax` names it (the program option)
 let site; // the program's run (driver.js programRan's holder)
 // main has run (start): an element event before that, a click on the prerendered page, waits for it, never lost
 let mainRan;

@@ -53,7 +53,7 @@ function showDevError(error) {
 	const overlay = document.getElementById(DEV_OVERLAY_ID) ?? document.body.appendChild(Object.assign(document.createElement("pre"), { id: DEV_OVERLAY_ID }));
 	overlay.style.cssText = DEV_OVERLAY_STYLE;
 	const marked = ({ mark, message }) => Object.assign(document.createElement("span"), { textContent: mark, title: message, style: DEV_MARK_STYLE });
-	overlay.replaceChildren("warp dev: ", ...devErrorPieces(error).map(piece => typeof piece === "string" ? piece : marked(piece)));
+	overlay.replaceChildren("wax dev: ", ...devErrorPieces(error).map(piece => typeof piece === "string" ? piece : marked(piece)));
 }
 
 // a page, not a check of devErrorPieces under node (tests/web/test_dev_marks.rs)

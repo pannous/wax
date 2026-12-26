@@ -17,10 +17,6 @@ test_class_wanted.wax: an instance built by position reads by position
 test_class_wanted.wax: class Animal { name: "?" }
 test_crystal_wanted.wax: a map with number keys needs no commas
 test_crystal_wanted.wax: numbered = {1:2 3:4}
-test_dev_wanted.wax: and the version is served
-test_dev_wanted.wax: the page is answered with the dev script
-test_dev_wanted.wax: the program is built into a version
-test_dev_wanted.wax: the state says the version
 test_dsl_wanted.wax: a data parameter keeps bare words as symbols
 test_dsl_wanted.wax: a data parameter keeps the structure
 test_dsl_wanted.wax: asked = query {select: [name age], from: people}

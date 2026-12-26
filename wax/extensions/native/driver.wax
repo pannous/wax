@@ -537,6 +537,7 @@ built(words: list<text>) := {
 	given = words.drop(1)
 	options = given.filter(word => word.starts_with(OPTION_START))
 	program = given.find(word => not word.starts_with(OPTION_START)) ?? ""
+	if options.any(option => option.starts_with(Site)) { return library_command_ran(SITE_COMMAND, "build", words) }
 	if not program.ends_with(WAX_SUFFIX) { eprint("wax build takes a .wax file: wax build app.wax makes app"); exit(2) }
 	base = bytes_between(program, 0, byte_count(program) - byte_count(WAX_SUFFIX))
 	# `--certificates`: the build proves what it compiles with the certificates that still hold, writing the rest (wiki/cli.md)
@@ -653,6 +654,7 @@ ran(action: Action, words: list<text>) := match action {
 	Action.Version => print(version())
 	Console => console_started(words)
 	Action.Build => built(words)
+	Action.Dev => library_command_ran(DEV_COMMAND, "dev", words)
 	Action.Test => tested(words)
 	Verify => verified(words)
 	Format => formatted(words)
@@ -685,6 +687,11 @@ program_ran(words: list<text>) := {
 	code = code_of(words#2)
 	built_ran(program_module(words#2, compiler_hash(), code), words, code)
 }
+/* a command written as a library program, `wax dev`, `wax build --site`, run as `wax <its file> <command>
+   <arguments…>` runs it */
+DEV_COMMAND := "lib/dev/server.wax"
+SITE_COMMAND := "lib/site/command.wax"
+library_command_ran(file: text, command: text, words: list<text>) := program_ran([words#1, seed_part(file), command] + words.drop(1))
 # a program's run begun: its input named, the file its module goes to made and given
 run_begun(program: text) as text := {
 	global run_input = program

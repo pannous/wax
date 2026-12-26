@@ -1,12 +1,15 @@
 // Programs run by the playground's own worker code, in node, without a browser: compiled, answered and printed as the page
 // does. A program that paints ends after its first FRAMES_SEEN frames; a GPU, sound and task Workers are not there.
 // node test/wax/page_programs.mjs <repository root, its page built> <samples folder> <program.wax or samples/x/y.wax>…
+// node test/wax/page_programs.mjs --site <folder of a built site> [event…]: its own worker, each page it shows printed: the
+// first, then the one after each event of an element (click·1)
 import vm from "node:vm";
 import { readFileSync, existsSync, statSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { webcrypto } from "node:crypto";
-const [root, samples, ...programs] = process.argv.slice(2);
+const siteAsked = process.argv[2] === "--site";
+const [root, samples, ...programs] = siteAsked ? [process.argv[3], "", ...process.argv.slice(4)] : process.argv.slice(2);
 const FRAMES_SEEN = 6, PAINTING_MS = 20000;
 const ORIGIN = "http://page.test/";
 const diskPath = url => {
@@ -52,6 +55,7 @@ const names = Function("KEYS_HELD_KEPT", "VIEW_NAMES", `return ${canvasSource.ma
 page.pagePointer = { values: new Int32Array(names.length), names };
 vm.createContext(page);
 const load = file => vm.runInContext(readFileSync(join(root, "web/playground", file.split("?")[0]), "utf8"), page, { filename: file });
+if (siteAsked) await siteRan(programs);
 ["imports.js", "js-members.js", "std.js", "host.js"].forEach(load);
 vm.runInContext("HOST_PART_FILES", page).forEach(load);
 ["components.js", "served-files.js", "wasi.js", "driver.js"].filter(f => f !== "served-files.js").forEach(load);
@@ -70,3 +74,22 @@ for (const program of programs) {
 	console.log(`${bad ? "FAIL" : "ok  "} ${program}  frames ${frames}\n  value: ${String(told.value).slice(0, 700)}  served: ${String(told.served ?? told.html ?? "").slice(0, 200)}\n  printed: ${printed.slice(-600).replaceAll("\n", "\n    ")}`);
 }
 process.exit(failed ? 1 : 0);
+
+// the built site's worker started as its page (site.js) starts it, then told each event; ends the run
+async function siteRan(events) {
+	let answered;
+	page.postMessage = message => {
+		if (message.print) return console.log(message.print.text.trimEnd());
+		if (message.html !== undefined || message.served !== undefined || message.failure) answered(message);
+	};
+	page.importScripts = (...files) => files.forEach(load);
+	const told = data => new Promise(resolve => { answered = resolve; page.onmessage({ data }); });
+	load("site-worker.js");
+	const start = { module: ORIGIN + "app.wasm", stored: {}, session: {}, kept: { values: [], files: [] }, request: { method: "GET", path: "/", query: "", headers: {}, body: "" } };
+	for (const message of [{ start }, ...events.map(event => ({ event, detail: {} }))]) {
+		const { html, served, failure } = await told(message);
+		console.log(failure ?? html ?? served);
+		if (failure) process.exit(1);
+	}
+	process.exit(0);
+}

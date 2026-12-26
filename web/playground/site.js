@@ -1,4 +1,4 @@
-// The page of a built site (`warp build --site`, extensions/commands/site.warp): app.wasm runs in site-worker.js as the playground runs a program,
+// The page of a built site (`wax build --site`, lib/site/command.wax): app.wasm runs in site-worker.js as the playground runs a program,
 // and this page keeps the DOM. It morphs in the markup the program renders (lib/markup.wax page_shown) after main,
 // each element event (markup.js elementEvent: the handler page_event runs) and each timer. A program with routes
 // (lib/router.wax) gets the page's requests: its address first, then each link followed, the back button and each form

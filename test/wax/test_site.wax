@@ -1,0 +1,38 @@
+# a page program shown to a visitor (wiki/cli.md): `wax build --site` and `wax dev`'s answers, with the wax command on the PATH
+use os
+use test.check
+use test.wax.scripted
+
+page = written("counter", "use markup\ncount = 0\nhtml{\n\tp{ \"n = \${count}\" }\n\tinput{ id: \"who\" }\n\tbutton{ \"+1\", on click { count += 1 } }\n}")
+folder = staged("built site")
+said(["wax", "build", "--site=" + folder, page])
+check("wax build --site writes the page, the program and the scripts", ["index.html", "app.wasm", "coi-serviceworker.js", "web/playground/site.js", "web/playground/site-worker.js"].filter(file => not exists("${folder}/${file}")), [])
+check("the site's page names the program", read(folder + "/index.html").contains("<title>counter</title>"), yes)
+# the site's own worker run by node, without a browser: the page first shown, then the one after a click on its button
+page_node = command("command -v node26 || echo node").trim()
+shown = said([page_node, path_join(script.tree, "test/wax/page_programs.mjs"), "--site", folder, "click·1"]).split("\n")
+check("the built page shows itself, and its button works", [shown.any(line => line.contains("<p>n = 0</p>")), shown.last.contains("<p>n = 1</p>")], [yes, yes])
+said(["wax", "build", "--site", page])
+check("without a folder named the site is beside the page", exists(staged("site/app.wasm")), yes)
+broken = written("broken", "print missing_word")
+check("a page that does not compile says why, and fails", run(["wax", "build", "--site=" + folder, broken], merged: yes).out.contains("nothing defines missing_word"), yes)
+
+# wax dev on a port the system picks, asked as a browser asks it
+said_there = staged("dev.txt")
+server = int(command("wax dev ${quoted_path(page)} 0 >${quoted_path(said_there)} 2>&1 & echo $!").trim())
+heard(part: text) := {
+	for turn in 1 to 200 { if exists(said_there) and read(said_there).contains(part) { return }; sleep_ms(100) }
+	raise "wax dev never said ${part}: ${read(said_there)}"
+}
+heard("serving")
+address = first_match(read(said_there), "http://localhost:[0-9]+")!
+asked(path: text): text := command("curl -s ${address}${path}")
+check("wax dev serves the page with the script that reloads it", asked("/").contains("/warp-dev/state"), yes)
+check("wax dev tells the page the version", asked("/warp-dev/state"), "{\"version\":1,\"error\":\"\"}")
+check("wax dev serves the program", command("curl -s ${address}/app.wasm | head -c 4 | tail -c 3"), "asm")
+sleep_ms(1100)
+write(page, "print missing_word\n")
+state = asked("/warp-dev/state")
+check("a failed build keeps the last good one and tells the page why", [state.contains("\"version\":1"), state.contains("nothing defines missing_word"), asked("/").contains("warp-root")], [yes, yes, yes])
+stopped = command("kill ${server}")
+print stopped
