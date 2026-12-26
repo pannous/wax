@@ -8,6 +8,7 @@ use core.pipeline
 use core.emit.wasm
 use core.paths
 use core.stage
+use core.type_notation
 use core.bindings
 use core.emit.functions
 use kernel.forms
@@ -57,6 +58,20 @@ warmed(language: Language, folder: text, state: text, rules: text, held: text, p
 	library_held(folder, held)
 	library = library_file(folder, program)
 	Warmed(types_declared(language, folder, library), library)
+}
+/* A program typed with the types module's source, as proofs read it, links the held library as a compile's does: each
+   function and value the library exports is that export, so the program and every module it uses share one library. */
+library_linked(typed: Block, types: Module, folder: text) as Block := {
+	exported = compiled_once(types, added_records(Records(), statements_in(typed))).map(signature => export_key(signature.definer))
+	library = Text(linked_name(in_folder(folder, LIBRARY_MODULE)))
+	statements = statements_in(typed).map(statement => match statement {
+		Define(name, parameters, body) => if not exported.contains(export_key(declared_name(name))) then statement else {
+			call = Prim(Symbol(text(Primitive.Foreign)), [library, Text(header_line(statement))] + items_of(parameters).map(declared_name))
+			refitted(Define(name, parameters, with_fact(call, TYPE, type_fact(signed_parts(declared_name(name)).result))), statement)
+		}
+		_ => statement
+	})
+	refitted(Block(statements), typed)
 }
 /* Write a typed program as a module's bytes. Compile and export each function once, and put the rest of its code,
    as read, in its wax section. */

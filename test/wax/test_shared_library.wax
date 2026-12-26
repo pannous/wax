@@ -1,0 +1,21 @@
+# a program and the compiled modules it uses share one library, however a module was built (wiki/cli.md, wiki/use.md):
+# an int past the machine word, alone or in a list, and a raise cross between them as they do from the module's source
+use process
+use test.check
+use test.wax.scripted
+
+NUMBERS := "doubled(n: int) as int := n * 2\ncubed(n: int) as int := n ^ 3\ntotal(xs: list<int>) as int := xs.sum()\npowers(n: int) as list<int> := [n, n ^ 30, n ^ 60]\nrefused(n: int) as int := { raise \"no \${n}\" }\n"
+# what the program using the modules prints, each built by its command into <name>.wasm in the script's folder
+built_by(command: list<text>, name: text, source: text, module: list<text> = []) := run([script.wax] + command + [written(name, source)] + module, folder: script.stage)
+CROSSED := "print doubled(3 ^ 60)\nprint cubed(3 ^ 20) == 3 ^ 60\nprint total([3 ^ 60, 3 ^ 60, 1])\nprint powers(3)\nprint try { refused(3 ^ 60) } catch e { \"caught \${e}\" }"
+CROSSED_SHOWN := "84782316550432407028588866402\nyes\n84782316550432407028588866403\n[3, 205891132094649, 42391158275216203514294433201]\ncaught no 42391158275216203514294433201"
+
+built_by(["build", "--wasm"], "linked_numbers", NUMBERS)
+check("a big int, a list of them and a raise cross to and from a module of wax build --wasm", ran("linked_user", "use \"linked_numbers.wasm\"\n" + CROSSED), CROSSED_SHOWN)
+built_by(["verify"], "verified_numbers", NUMBERS, [module_of("verified_numbers")])
+check("a big int, a list of them and a raise cross to and from a module of wax verify", ran("verified_user", "use \"verified_numbers.wasm\"\n" + CROSSED), CROSSED_SHOWN)
+built_by(["build", "--wasm"], "linked_halves", "halved(n: int) as int := n ÷ 2\n")
+check("two built modules share big ints through the program", ran("two_user", "use \"linked_numbers.wasm\"\nuse \"linked_halves.wasm\"\nprint halved(doubled(3 ^ 60)) == 3 ^ 60"), "yes")
+built_by(["build", "--wasm"], "linked_user_alone", "use \"linked_numbers.wasm\"\nprint halved(doubled(3 ^ 60))\nhalved(n: int) as int := n ÷ 2")
+check("a program linked with such a module runs alone", said(["wasmtime", "-W", "gc,exceptions,function-references", "--invoke", "main", module_of("linked_user_alone")]), "42391158275216203514294433201")
+check("wax verify proves a law of a function of a built module", lines_with(said([script.wax, "verify", written("law_user", "use \"linked_numbers.wasm\"\nlaw twice(n: int): doubled(n) == n + n")]), "twice: Proved"), 1)

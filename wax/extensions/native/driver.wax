@@ -114,7 +114,6 @@ KERNEL_CLAIM := "@kernel("
 DISAGREEMENT := " (the kernel proved it, the run failed it)"
 # what an option word starts with, long (`--wasm`) or short (`-g`); the program's file is the word without it
 OPTION_START := "-"
-WAX_SUFFIX := ".wax"
 # A wait status stores its exit code in the byte above its signal.
 STATUS_UNIT := 256
 
@@ -583,11 +582,12 @@ wasm_built(program: text, base: text, passes: text, compiling: list<text>, certi
 	}
 	unlink(starting)
 	unlink(kept)
-	section_added(trimmed, LAWS_SECTION, checked.verdicts.join("\n"))
+	for stamped in [module, trimmed] { section_added(stamped, LAWS_SECTION, checked.verdicts.join("\n")) }
 	# A linked module imports no module, so it names no folder to find one in.
 	for linked in [full, trimmed] {
 		section_dropped(linked, LIBRARY_SECTION)
 		section_dropped(linked, DECLARED_SECTION)
+		section_added(linked, UNLINKED_SECTION, file_hash(module))
 	}
 }
 # wasm-opt's passes for the build's --trim, all of them where it has none
