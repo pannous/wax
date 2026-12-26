@@ -23,8 +23,10 @@ theorems_said() {
 }
 
 # The Lean modules, one folder of them: the forms, the kernel's own functions, and the emitted wasm, whose semantics is
-# WasmPi's (notes/language-proof.md "What is reused"), built beside this tree's data
+# WasmPi's (notes/language-proof.md "What is reused"), built beside this tree's data, or in a cloud box's
+# toolchain (notes/cloud-toolchain.md)
 wasmpi="$tree/data/lean/wasmpi/.lake/build/lib/lean"
+[ -d "$wasmpi" ] || wasmpi=/opt/wax-toolchain/wasmpi
 modules="$folder/modules"
 mkdir -p "$modules"
 cp "$language"/kernel/*.lean "$language"/wasm/*.lean "$language"/{host,forms,forms_apart,unset,forms_meet,keys}.lean "$modules/"
@@ -106,7 +108,7 @@ carried_not_above_is rests on Classical.choice, Quot.sound, propext
 carried_above_is rests on Classical.choice, Quot.sound, propext
 carried_not_below_is rests on Classical.choice, Quot.sound, propext"
 
-[ -f "$wasmpi/WasmPi/Execution/Modules.olean" ] || { skipped "the theorems about the emitted wasm" "no built WasmPi at $wasmpi"; exit "$failures"; }
+[ -f "$wasmpi/WasmPi/Execution/Modules.olean" ] || { check "the theorems about the emitted wasm" "NOT CHECKED: no built WasmPi at $wasmpi" "checked"; exit "$failures"; }
 # a program's own module read beside its forms: <program> <Lean file>..., the files put between the two; what Lean says of it
 module_read() {
 	local name=$1; shift

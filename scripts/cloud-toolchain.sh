@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/cloud-toolchain.sh: wax's toolchain on a Linux x86_64 box (a Claude cloud run, notes/cloud-toolchain.md): the
-# prebuilt archive of warp (with `wax` beside it), wasmtime, wabt, llvm-dwarfdump, lean, node 26 (`node26`) and Pillow (.github/workflows/
+# prebuilt archive of warp (with `wax` beside it), wasmtime, wabt, llvm-dwarfdump, lean, WasmPi, node 26 (`node26`) and Pillow (.github/workflows/
 # cloud-toolchain.yml) under /opt, python3 told where Pillow is, `cc` as clang (wax's C needs -std=gnu23, which Ubuntu's
 # gcc lacks), PATH set for login shells, then the seed wax-seed.lock of the checkout names, beside the native wax, where
 # the tests find it (scripts/refresh-seed.sh), and the samples' assets (scripts/sample-assets.sh). Each part is installed once: a second run checks them in a second.
@@ -10,7 +10,7 @@ set -euo pipefail
 REPOSITORY=pannous/wax
 # the archive this script installs, by its version: the workflow builds the one named here when the release lacks it and
 # never replaces one, so a pin changed there takes the next version here
-ARCHIVE=wax-cloud-toolchain-4-linux-x86_64.tar.gz
+ARCHIVE=wax-cloud-toolchain-5-linux-x86_64.tar.gz
 ARCHIVE_URL=https://github.com/$REPOSITORY/releases/download/cloud-toolchain/$ARCHIVE
 ROOT=/opt/wax-toolchain
 PROFILE=/etc/profile.d/wax-toolchain.sh
@@ -41,7 +41,7 @@ SEED_ASSETS=(wax.wasm wax-seed-beside.tar.gz)
 PATH_FOLDERS=("$ROOT/bin" "$ROOT/warp" "$ROOT/wasmtime" "$ROOT/wabt/bin" "$ROOT/llvm/bin" "$ROOT/binaryen/bin" "$ROOT/lean/bin")
 # a command (Pillow: its folder) of each part of the archive: a box missing one (a snapshot of an older archive)
 # installs the archive anew
-ARCHIVE_COMMANDS=(warp/warp wasmtime/wasmtime wabt/bin/wasm2c llvm/bin/llvm-dwarfdump binaryen/bin/wasm-opt bin/rsync bin/time bin/ssh-keygen bin/node26 lean/bin/lean lean/lib/lean/Lean.olean lean/lib/lean/Lean.ir python/PIL)
+ARCHIVE_COMMANDS=(warp/warp wasmtime/wasmtime wabt/bin/wasm2c llvm/bin/llvm-dwarfdump binaryen/bin/wasm-opt bin/rsync bin/time bin/ssh-keygen bin/node26 lean/bin/lean lean/lib/lean/Lean.olean lean/lib/lean/Lean.ir wasmpi/WasmPi/Execution/Modules.olean python/PIL)
 # the archive's python library (Pillow, a wheel for Ubuntu 24.04's python3), named to python3 by a path file in its
 # site folder
 PYTHON_LIBRARY=$ROOT/python

@@ -16,6 +16,9 @@ the pre-release `cloud-toolchain` on pannous/wax, which `.github/workflows/cloud
 - `/opt/wax-toolchain/lean/`: lean from its release at `LEAN`, only the command, its shared libraries and the compiled  
   Init, Std and Lean libraries, as test_lean_export checks what `wax verify --lean` writes and test_language_proof the  
   proofs in `wax/proofs/language`  
+- `/opt/wax-toolchain/wasmpi/`: the semantics of wasm test_language_proof's theorems about the emitted wasm stand on, from  
+  the artifact at `WASMPI`: the modules `wax/proofs/language` imports, compiled, and its licence. A proof that imports  
+  another of its modules takes the archive's next version  
 - `/opt/wax-toolchain/python/`: Pillow's wheel at `PILLOW` for Ubuntu 24.04's python3, which test_png writes and reads  
   pictures with; a path file `wax-toolchain.pth` in python3's site folder names it  
 - `/opt/wax-toolchain/bin/`: rsync, time and ssh-keygen from Ubuntu 24.04, with every library they link beyond the C  

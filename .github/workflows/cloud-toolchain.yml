@@ -29,6 +29,10 @@ env:
   # `lean file.lean` reads: the command, its shared libraries and the compiled Init, Std and Lean libraries, their .ir
   # files too, which run the commands a file defines
   LEAN: 4.34.1
+  # WasmPi, the semantics of wasm the proofs in wax/proofs/language stand on, from the artifact of its paper: its modules
+  # they import, compiled, with its licence
+  WASMPI: https://zenodo.org/api/records/24356427/files/wasmpi-artifact.zip/content
+  WASMPI_SHA256: 1ecedd9c508619b9d1ea281d14eede72e962ac4a43a5397e8957b3a34816ef1e
   # Pillow, with which test_png writes and reads pictures, as a wheel for the python3 of Ubuntu 24.04, the Mac's version
   PILLOW: 13.0.0
   PYTHON: "3.12"
@@ -111,9 +115,19 @@ jobs:
       run: |
         gh release download "v$LEAN" --repo leanprover/lean4 --pattern "lean-$LEAN-linux.tar.zst" --dir "$RUNNER_TEMP"
         mkdir "$ROOT/lean" && tar --zstd -xf "$RUNNER_TEMP/lean-$LEAN-linux.tar.zst" -C "$ROOT/lean" --strip-components=1 --wildcards '*/bin/lean' '*/lib/lean/lib*shared*' '*/lib/lean/Init*.olean*' '*/lib/lean/Std*.olean*' '*/lib/lean/Lean*.olean*' '*/lib/lean/Init*.ir*' '*/lib/lean/Std*.ir*' '*/lib/lean/Lean*.ir*'
-        rm "$RUNNER_TEMP/lean-$LEAN-linux.tar.zst"
         ! ldd "$ROOT/lean/bin/lean" | grep 'not found'
         printf '%s\n' 'import Lean' 'theorem two (a b : Nat) (h : a < b) : a + 1 < b + 1 := by omega' 'elab "rests_on " name:ident : command => do Lean.logInfo m!"{← Lean.Elab.Command.liftCoreM (Lean.collectAxioms name.getId)}"' 'rests_on two' >"$RUNNER_TEMP/two.lean" && "$ROOT/lean/bin/lean" "$RUNNER_TEMP/two.lean"
+    - name: WasmPi's modules the proofs import, compiled by the whole Lean
+      run: |
+        mkdir "$RUNNER_TEMP/lean" && tar --zstd -xf "$RUNNER_TEMP/lean-$LEAN-linux.tar.zst" -C "$RUNNER_TEMP/lean" --strip-components=1
+        rm "$RUNNER_TEMP/lean-$LEAN-linux.tar.zst"
+        curl -fsSL --retry 3 "$WASMPI" -o "$RUNNER_TEMP/wasmpi.zip"
+        echo "$WASMPI_SHA256  $RUNNER_TEMP/wasmpi.zip" | sha256sum -c -
+        unzip -q "$RUNNER_TEMP/wasmpi.zip" -d "$RUNNER_TEMP/wasmpi"
+        mapfile -t modules < <(grep -rhoE '^import WasmPi[A-Za-z.]*' wax/proofs/language | sort -u | sed 's/^import \(.*\)/+\1:olean/')
+        cd "$RUNNER_TEMP/wasmpi/wasmpi-artifact" && time PATH="$RUNNER_TEMP/lean/bin:$PATH" lake build "${modules[@]}"
+        mkdir "$ROOT/wasmpi" && cp LICENSE "$ROOT/wasmpi/"
+        cd .lake/build/lib/lean && find . -name '*.olean' | cpio -pdm --quiet "$ROOT/wasmpi" && du -sh "$ROOT/wasmpi"
     - name: Pillow, unpacked where python3 finds it through the path file scripts/cloud-toolchain.sh writes
       run: |
         python3 -m pip download -q --only-binary=:all: --no-deps --python-version "$PYTHON" --platform manylinux_2_28_x86_64 "pillow==$PILLOW" -d "$RUNNER_TEMP/pillow"
@@ -165,6 +179,7 @@ jobs:
           - llvm-dwarfdump ${{ env.LLVM }}
           - binaryen ${{ env.BINARYEN }}
           - lean ${{ env.LEAN }} (the command with its Init, Std and Lean libraries)
+          - WasmPi (MIT), the modules wax's proofs import, compiled
           - node ${{ env.NODE }}, as node26
           - Pillow ${{ env.PILLOW }} for python ${{ env.PYTHON }}
           - ${{ env.SYSTEM_PACKAGES }} from Ubuntu 24.04, with the libraries they link
