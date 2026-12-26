@@ -65,9 +65,11 @@ fresh_count = [0]
 
 # The program becomes one Block containing its statements.
 lowered_program(language: Language, program: Node) as Block := costed(Stage.Lower, () => {
+	language.declarations.globals = statements_of(program).flat_map(global_named)
 	block = lowered_block(language, statements_of(program))
 	replaced(program, block)
 })
+global_named(n: Node) as list<text> := match n { Variable(name, kind) => if is_kind_word(kind, Global) then [text(declared_name(name))] else []; Call(called, parts) => if #parts == 2 then global_named(parts#1) else []; _ => [] }
 
 /* Statements become one Block. A Variable alone, `global x`, names the variable x throughout the block without code.
    The Block records it in the VARIABLES fact, [x: global] (core/analyze/scope.wax). */
@@ -288,22 +290,23 @@ reserved_named(n: Node, place: Node) as Node := {
 
 # a definition's body, one that only returns a value that value: `f(a) := { return twice(a) }` is `f(a) := twice(a)`
 body_lowered(language: Language, code: Node) as Node := {
-	body = celled(lowered(language, code))
+	body = celled(lowered(language, code), language.declarations.globals)
 	match body { Return(value) => value; _ => body }
 }
 /* a function's variable that a block it gives writes, `f() := { n = 0; twice { n += 1 }; n }`, is held in a Cell both
-   share, so the block writes the function's own (wiki/variable.md) */
-celled(body: Node) as Node := {
-	own = sets_in(body, no)
-	shared = sets_in(body, yes).filter(name => own.contains(name))
+   share, so the block writes the function's own (wiki/variable.md); a name the file declares `global` is the program's in
+   both, unless `let` makes it the function's */
+celled(body: Node, globals: list<text>) as Node := {
+	own = sets_in(body, no, globals)
+	shared = sets_in(body, yes, globals).filter(name => own.contains(name))
 	if shared is empty then body else in_cells(body, shared.unique(), [])
 }
 # the names a function's code assigns at its own level, or, written, those the blocks it gives assign
-sets_in(n: Node, written: bool) as list<text> := match n {
-	Set(place, value) => (if declared_name(place) is symbol and has_fact(n, Fact.CallerWritten) == written then [text(declared_name(place))] else []) + sets_in(value, written)
-	Fn(parameters, body) => if written then sets_in(body, written) else []
+sets_in(n: Node, written: bool, globals: list<text>) as list<text> := match n {
+	Set(place, value) => (if declared_name(place) is symbol and has_fact(n, Fact.CallerWritten) == written and (written or is_kind_word(fact_of(n, Fact.Assigns), DefinitionKind.Local) or not globals.contains(text(declared_name(place)))) then [text(declared_name(place))] else []) + sets_in(value, written, globals)
+	Fn(parameters, body) => if written then sets_in(body, written, globals) else []
 	Define(name, parameters, body) => []
-	_ => direct_parts(n).flat_map(part => sets_in(part, written))
+	_ => direct_parts(n).flat_map(part => sets_in(part, written, globals))
 }
 cell_value(name: Node) as Node := placed_like(Get(name, Text(CELL_FIELD)), name)
 /* the shared names as their cells' values, the first assignment making the cell, of the type the name is declared with

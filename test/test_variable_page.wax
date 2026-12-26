@@ -37,3 +37,7 @@ gathered() := {
 	[#found, height]
 }
 check("a block writes its function's names declared with a type", gathered(), [2, 3.0])
+summed() := { total = 2; run_twice { total += 1 }; total }
+check("a function and the block it gives write one global", [summed(), total], [4, 4])
+own_total() := { let total = 2; run_twice { total += 1 }; total }
+check("a function's own let beside a global is what its block writes", [own_total(), total], [4, 4])
