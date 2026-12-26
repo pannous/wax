@@ -69,6 +69,8 @@ class Grammar {
    debug: the modules written carry DWARF line information (`-g`, extensions/debug/dwarf.wax) */
 class Build {
 	bringers: map<text, (Language, text) -> bool> = {}
+	# shapes a used file's code by the work given, or takes it as it was kept (extensions/shaped.wax)
+	shaping: (Language, text, () -> Node) -> Node = (language, file, work) => work()
 	memory: MemoryLayout? = ø
 	standard: map<text, list<text>> = {}
 	ruled: map<text, list<text>> = {}

@@ -103,7 +103,7 @@ declared_file(language: Language, file: text) as Node := {
 	operated = language.operated[file]
 	if operated.rest == ø { rules_taken(language, file) }
 	if operated.declared == ø {
-		operated.declared = read_in(language, file, () => declared_program(shaped_rest(language, operated.code, operated.rest!)))
+		operated.declared = read_in(language, file, () => declared_program(language.build.shaping(language, file, () => shaped_rest(language, operated.code, operated.rest!))))
 	}
 	operated.declared!
 }

@@ -24,7 +24,7 @@ compile_options: list<text> = []
    (extensions/certified.wax). What the compiler says goes to the file at `errors` where one is given, and is said from
    there. */
 compiled(compiler: int, program: text, module: text, code: text = "", errors: text = "") as bool := {
-	done = module_ran(compiler, [compiler_path] + (if code is empty and not compile_options.contains(text(Fast)) then [text(CommandOption.Certified)] else []) + [source_named(program, code), module] + compile_options, compiler_path, code, errors)
+	done = module_ran(compiler, [compiler_path] + (if code is empty and not compile_options.contains(text(Fast)) then [text(CommandOption.Certified)] else []) + [source_named(program, code), module, text(CommandOption.Shaped), shaped_stem()] + compile_options, compiler_path, code, errors)
 	if errors is not empty { said_again(errors) }
 	said = if done then uncertified_note(module) else ""
 	if said != "" { eprint(said) }
@@ -38,11 +38,15 @@ uncertified_note(module: text) as text := section_text(module, UNCERTIFIED_SECTI
 source_named(program: text, code: text) as text := if code is empty then program_path(program) else STANDARD_INPUT_PATH
 
 # The hash of wax.wasm names its machine code and every program's machine code.
-compiler_hash() as int := {
+compiler_hash() as int := compiler_hashed(engine_settings_hash())
+compiler_hashed(start: int) as int := {
 	size_at = host_block(8)
 	bytes = file_read(compiler_path, size_at)
-	if bytes == 0 then 0 else hash_of(engine_settings_hash(), bytes, long_at(size_at))
+	if bytes == 0 then 0 else hash_of(start, bytes, long_at(size_at))
 }
+/* The modules programs use are kept shaped beside the compiler (extensions/shaped.wax) as wax-<hash>-…, by the hash of
+   its bytes alone, so files made on one machine hold on every other. */
+shaped_stem() as text := "${bytes_between(compiler_path, 0, byte_count(compiler_path) - byte_count(MODULE_SUFFIX))}-${digits_of(compiler_hashed(0), HEXADECIMAL)}"
 /* The module of the .wasm file at `path` keeps its machine code beside it, <stem>-<hash>.cwasm by the hash of its bytes
    (wax.wasm's: wax-<hash>.cwasm). This wasmtime reads its own machine code there, or compiles and writes it for the
    next run. A missing module is reported and returns 0. */

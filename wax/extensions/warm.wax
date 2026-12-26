@@ -67,7 +67,7 @@ source_names(folder: text) as list<text> := list_files(folder).filter(name => SO
 file_entry(file: text, operated: Operated) as Node := Key(Text(file), Colon, List([operated.code, List(operated.words.map(word => Text(word)), Square, Comma)] + (if operated.declared == ø then [] else [operated.declared!]), Square, Comma))
 # A brought-in file entry holds its operated code and, where available, its declared code.
 file_brought(language: Language, path: text, kept: list<Node>) := {
-	language.operated[path] = Operated(kept#1, items_of(kept#2).map(word => text(word)), ø, if #kept > 2 then kept#3 else ø)
+	language.operated[path] = Operated(kept#1, items_of(kept#2).map(word => text(word)), declared: if #kept > 2 then kept#3 else ø)
 }
 # This entry holds the types module and the library modules it uses, each lowered as in a compile.
 lowered_entry(language: Language, types: Module) as Node := {

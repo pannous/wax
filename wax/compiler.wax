@@ -41,6 +41,7 @@ use core.analyze.types
 use core.bindings
 use core.paths
 use extensions.warm
+use extensions.shaped
 use extensions.certified
 use extensions.wasm.sections
 use extensions.native.memory
@@ -60,7 +61,10 @@ FORMAT_COMMAND := "format"
 OPTIMIZE_COMMAND := "optimize"
 NATIVE_COMMAND := "native"
 from_sources = #args > 0 and CommandOption.Sources == args#1
-sourced = if from_sources then args[1 ..] else args
+optioned = if from_sources then args[1 ..] else args
+# the stem the used modules are kept shaped at, after its option
+shaped_at = optioned.index_of(text(CommandOption.Shaped))
+sourced = if shaped_at == 0 then optioned else optioned[.. shaped_at - 1] + optioned[shaped_at + 1 ..]
 # the switches a compile takes among its words: -g, --stage-costs, --fast
 SWITCHES: list<text> = [Debug, StageCosts, Certified, Fast]
 given = sourced.filter(word => not word in SWITCHES)
@@ -88,6 +92,7 @@ shown_by(language)
    module's exact ones are not), the types module's files, operated in the warm state */
 warm = warmed(language, program.folder, if from_sources then "" else WARM_STATE, BUILD_RULES, if given#1 == WARM_COMMAND then read(in_folder(program.folder, LIBRARY_MODULE)) else if from_sources or given#1 == NATIVE_COMMAND or language.build.fast then "" else LIBRARY, given#1)
 types = warm.types
+if shaped_at > 0 { shaped_kept(language, optioned#(shaped_at + 1)) }
 /* a program's file by its path from the root, so every file its uses reach has one path, the one the types module's uses
    spell; standard input keeps its name */
 source_file(named: text) as text := {

@@ -127,6 +127,7 @@ failed=$(wax_staged_checked "$staged/wax" "$tree" "$scratch") || { echo "refresh
 library=$(wax_library_compiled "$chosen"; wax_library_verified "$staged/wax" "$tree") || { printf '%s\n' "$library" >&2; echo "refresh-seed: library verification failed to complete; the seed stays" >&2; exit 1; }
 grep '^✗' <<<"$library" >&2
 refused=$(wax_library_refused "$tree" <<<"$library") || { echo "refresh-seed: the proofs read library modules red beyond test/reds.txt:$refused the seed stays" >&2; exit 1; }
+wax_library_shaped "$staged/wax" "$scratch"
 if [ -n "$check" ]; then
 	cmp -s "$chosen" "$seed" && echo "refresh-seed: the seed is that stage" || echo "refresh-seed: the seed differs from that stage (--check: kept)"
 	exit 0

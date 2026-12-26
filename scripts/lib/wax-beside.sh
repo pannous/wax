@@ -52,6 +52,8 @@ WAX_TOOLS_LOCK=.tools.lock
 WAX_TOOL_FAILED=.failed
 # the library module a compiler writes beside itself, named by its hash, which the tools link (extensions/wasm/library.wax)
 WAX_LIBRARY_LINKED='types-*.wasm'
+# the ending of the used modules a compiler keeps shaped beside itself (wax/extensions/shaped.wax), of the seed's own compiler
+WAX_SHAPED_CODE='\.shaped$'
 # a seed folder's parts, by name: the compiler, what it reads beside itself, the tools (its machine code *.cwasm is none)
 WAX_PARTS=(wax.wasm "${WAX_BESIDE[@]}" "${WAX_SOURCES[@]}" "${WAX_TOOLS[@]%%:*}")
 # the types module's certificates, their signature and the declarations kept beside them (typed_cache.wax), written
@@ -202,8 +204,23 @@ wax_library_compiled() {
 	local folder
 	folder=$(cd "$(dirname "$1")" && pwd -P)
 	export -f library_module_compiled library_checked
-	(cd "$folder" && find "$WAX_LIBRARY" -name '*.wax' -not -path '*/examples/*' | LC_ALL=C sort | LC_ALL=C comm -23 - <(wax_library_laws .) | tr '\n' '\0' |
+	(cd "$folder" && wax_library_modules | tr '\n' '\0' |
 		xargs -0 -n 1 -P "$(slot_compiles)" bash -c 'library_module_compiled "$0" "$1"' "${1##*/}") | LC_ALL=C sort -k 2,2
+}
+# wax_library_modules: the library's modules below the current folder, examples and the files stating laws aside
+wax_library_modules() { find "$WAX_LIBRARY" -name '*.wax' -not -path '*/examples/*' | LC_ALL=C sort | LC_ALL=C comm -23 - <(wax_library_laws .); }
+# wax_library_shaped <native wax> <scratch folder>: each library module used once by a program of its own, so the wax
+# keeps it shaped beside its compiler (wax/extensions/shaped.wax) and no program's first `use` pays for it; how many are kept
+wax_library_shaped() {
+	local seed program=$2/uses.wax module
+	seed=$(cd "$(dirname "$1")/wax-seed" && pwd -P)
+	# what earlier runs of that wax kept, trial programs' modules among them, is not the library's
+	find "$seed" -maxdepth 1 -name '*.shaped' -delete
+	for module in $(cd "$seed" && wax_library_modules); do
+		printf 'use "%s"\n' "$seed/$module" >"$program"
+		"$1" "$program" </dev/null >/dev/null 2>&1 || echo "wax-beside: $module is not kept shaped, it compiles in no program" >&2
+	done
+	echo "wax-beside: $(cd "$seed" && ls | grep -c "$WAX_SHAPED_CODE") library modules kept shaped"
 }
 # library_module_compiled <compiler> <module>: one module compiled alone by the compiler of the folder it runs in, its
 # check line
@@ -272,13 +289,13 @@ wax_library_refused() {
 wax_beside_copied() {
 	(cd "$1/wax" && cp -R "${WAX_BESIDE[@]}" "$2/") && (cd "$1" && cp -R "${WAX_SOURCES[@]}" "$2/")
 }
-# wax_beside_mirrored <tree> <folder>: the folder holds exactly that beside its compiler, wax.wasm and the machine code
-# *.cwasm (refresh-seed's to remove): copied, whatever the tree no longer has removed, one line naming it
+# wax_beside_mirrored <tree> <folder>: the folder holds exactly that beside its compiler, wax.wasm, the machine code
+# *.cwasm and the used modules kept *.shaped (refresh-seed's to remove): copied, whatever the tree no longer has removed, one line naming it
 wax_beside_mirrored() {
 	local kept=" ${WAX_PARTS[*]} " entry removed="" synced
 	for entry in "$2"/*; do
 		case "$kept" in *" ${entry##*/} "*) continue ;; esac
-		case "${entry##*/}" in *.cwasm) continue ;; esac
+		case "${entry##*/}" in *.cwasm | *.shaped) continue ;; esac
 		rm -rf "$entry" && removed="$removed ${entry##*/}"
 	done
 	synced=$(cd "$1/wax" && rsync -a --delete -i "${WAX_BESIDE[@]}" "$2/" && cd .. && rsync -a --delete -i "${WAX_SOURCES[@]}" "$2/") || return 1

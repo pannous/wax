@@ -528,6 +528,10 @@ print "${Color.Green} ${Wide(2.5).x}"')" "Green 2.5"
 # an error in a used module names that module by its full path, as it names the program (core/errors.wax place_of)
 mkdir -p "$stage/erring" && printf '%s\n' 'broken(): int := "ab"' >"$stage/erring/part.wax" && printf '%s\n' 'use "part.wax"' 'print broken()' >"$stage/erring/main.wax"
 check "an error in a used module names its full path" "$("$native_wax" "$stage/erring/main.wax" 2>&1 | grep -c "^$stage/erring/part.wax line 1:")" "1"
+# a used module kept shaped (extensions/shaped.wax) is taken only as its source, and that of what it uses, is now
+mkdir -p "$stage/kept" && printf '%s\n' 'use "deep.wax"' 'middle(n: int) as int := deep(n) * 10' >"$stage/kept/middle.wax" && printf '%s\n' 'use "middle.wax"' 'print middle(1)' >"$stage/kept/main.wax"
+kept_said() { printf 'deep(n: int) as int := n + %s\n' "$1" >"$stage/kept/deep.wax" && "$native_wax" "$stage/kept/main.wax" 2>&1; }
+check "a changed module is read anew by the module and the program using it" "$(kept_said 1) $(kept_said 2) $(kept_said 1)" "20 30 20"
 # runs at the same moment each get a temporary file of their own, never another's (lib/file.wax temp_file)
 TEMP_RUNS=48
 # (compiled once: each run then only runs the module, so they start together and stay light)

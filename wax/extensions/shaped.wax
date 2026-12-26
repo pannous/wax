@@ -1,0 +1,91 @@
+/* A used module's code kept once it is shaped, so the next program using it reads, operates and shapes it no more: a
+   file for each module beside the compiler, packed as the warm state packs its entries (warm.wax). It holds the hash of
+   the module's source and of every source it uses, itself or through others, and is taken only where all of them are
+   as they were; the compiler's own hash is in the files' stem. Any module is kept, the library's and a program's own;
+   what the warm state brought in is not. The stem comes from who runs the compiler (`--shaped <stem>`): without it
+   nothing is kept or taken. */
+use hash
+use extensions.packed
+use extensions.warm
+use core.analyze.declarations
+use core.language
+use core.pipeline
+use core.stage
+use kernel.forms
+
+SHAPED_ENDING := ".shaped"
+SOURCE_ENDING_KEPT := ".wax"
+# a file being written, its name ending in random digits, so compiles at once write parts of their own
+PART_ENDING := ".part"
+PART_BYTES := 8
+# the hash of each source, computed once a compile
+source_hashes: map<text, text> = {}
+source_hash(file: text) as text := source_hashes.get(file) ?? { source_hashes[file] = sha256(read(file)); source_hashes[file] }
+
+# whether the stem's folder takes files, asked by the first one written
+folder_takes = yes
+/* A used file already kept at the stem is taken from there; one this compile shapes is kept there, once and whole. Files
+   the warm state holds are its own. A folder that takes no file leaves the compile as it is, nothing kept. */
+shaped_kept(language: Language, stem: text) := {
+	warm: map<text, bool> = {}
+	for file in language.operated.keys { warm[file] = yes }
+	taken: map<text, Node> = {}
+	language.build.bringers[SOURCE_ENDING_KEPT] = (reading, file) => {
+		shaped = shaped_brought(reading, file, shaped_path(stem, file))
+		if shaped != ø { taken[file] = shaped! }
+		shaped != ø
+	}
+	language.build.shaping = (reading, file, work) => taken.get(file) ?? {
+		shaped = work()
+		global folder_takes
+		if folder_takes and not warm.has(file) { folder_takes = shaped_written(reading, file, shaped, shaped_path(stem, file)) }
+		shaped
+	}
+}
+shaped_path(stem: text, file: text) as text := "${stem}-${sha256(marked(program.folder, file))}${SHAPED_ENDING}"
+# the file's shaped code where it is kept and every source it came from is as it was, its operated code brought in
+shaped_brought(language: Language, file: text, path: text) as Node? := {
+	if not exists(path) { return ø }
+	restored = unmarking(program.folder)
+	kept = items_of(unpack(read(path), restored))
+	if not kept.drop(1).all(source => is_current(source)) { return ø }
+	source_of(language, file)
+	entry = items_of(unpack(text(kept#1), restored))
+	file_brought(language, file, entry.take(2))
+	# a use back to this file finds it taken
+	for used in kept.drop(2) { operated_file(language, source_path(used)) }
+	language.unparsed[file] = {}
+	for word in items_of(entry#4) { match word { Key(Text(name), op, Text(kind)) => (language.unparsed[file][name] = kind); _ => ø } }
+	entry#3
+}
+source_path(source: Node) as text := match source { Key(Text(file), op, hash) => file; _ => "" }
+is_current(source: Node) as bool := match source {
+	Key(Text(file), op, Text(hash)) => exists(file) and source_hash(file) == hash
+	_ => no
+}
+# keeps a file's shaped code, through a part of its own then renamed, so no compile reads a partial one; whether the folder takes files
+shaped_written(language: Language, file: text, shaped: Node, path: text) as bool := {
+	operated = language.operated[file]
+	sources = [file] + sources_used(language, file, [file])
+	if operated.includer != ø or not sources.all(source => source.ends_with(SOURCE_ENDING_KEPT)) { return yes }
+	part = path + PART_ENDING + random_bytes(PART_BYTES).join("")
+	try write(part, "") catch { return no }
+	entry = match file_entry(file, Operated(operated.code, operated.words, declared: shaped)) { Key(name, op, List(parts, square, comma)) => parts; _ => [] }
+	unparsed = language.unparsed.get(file) ?? {}
+	words = List(unparsed.keys.map(word => Key(Text(word), Colon, Text(unparsed[word]))), Square, Comma)
+	written = name => marked(program.folder, name)
+	write(part, pack(List([Text(pack(List(entry + [words], Square, Comma), written))] + sources.map(source => Key(Text(source), Colon, Text(source_hash(source)))), Square, Comma), written))
+	rename(part, path)
+	yes
+}
+# the files a file uses, itself first or through others, each once, in the order they are read
+sources_used(language: Language, file: text, met: list<text>) as list<text> := {
+	found: list<text> = []
+	for used in used_files(language.operated[file].code) {
+		if not (met + found).contains(used) {
+			found += [used]
+			if language.operated.has(used) { found += sources_used(language, used, met + found) }
+		}
+	}
+	found
+}
