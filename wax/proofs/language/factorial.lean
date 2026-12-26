@@ -23,7 +23,7 @@ def Fits (kept : List Int) (n : Int) : Prop := n.natAbs.log2 < leastUnsaidBits �
 /-- The program has room for this int. -/
 def Fitting (program : Forms.Program) (n : Int) : Prop := ∀ kept, program.room = .machine kept → Fits kept n
 /-- A program that has room for the ints on the way to a factorial: the numbers up to this one, and their factorials. -/
-def Climbs (fits : Int → Prop) (n : Int) : Prop := ∀ k : Int, 1 ≤ k → k ≤ n → fits k ∧ fits (whole (factorial (ofWhole k)))
+def Climbs (fits : Int → Prop) (n : Int) : Prop := ∀ k : Int, 1 ≤ k → k ≤ n → fits k ∧ fits (toInt (factorial (ofInt k)))
 theorem Same.room (same : Same program) : program.room = .endless ∨ ∃ kept, program.room = .machine kept := by
   have := same.2
   cases is : program.room <;> simp_all
@@ -61,14 +61,14 @@ theorem times (same : Same program) (room : Fitting program (a * b)) (given : Gi
 
 /-! ### The kernel's factorial, by its own body -/
 
-theorem factorial_below (n : Int) (h : n < 2) : whole (factorial (ofWhole n)) = 1 := by
+theorem factorial_below (n : Int) (h : n < 2) : toInt (factorial (ofInt n)) = 1 := by
   match n with
   | .negSucc k => cases k <;> rfl
   | .ofNat 0 => rfl
   | .ofNat 1 => rfl
   | .ofNat (k + 2) => simp at h; omega
 
-theorem factorial_above (n : Int) (h : ¬ n < 2) : whole (factorial (ofWhole n)) = n * whole (factorial (ofWhole (n - 1))) := by
+theorem factorial_above (n : Int) (h : ¬ n < 2) : toInt (factorial (ofInt n)) = n * toInt (factorial (ofInt (n - 1))) := by
   match n with
   | .negSucc k => omega
   | .ofNat 0 => simp at h
@@ -76,13 +76,13 @@ theorem factorial_above (n : Int) (h : ¬ n < 2) : whole (factorial (ofWhole n))
   | .ofNat (k + 2) =>
     have less : Int.ofNat (k + 2) - 1 = Int.ofNat (k + 1) := by simp; omega
     rw [less]
-    show whole («·times» (.«natural» (k + 2)) (factorial (.«natural» (k + 1)))) = _
+    show toInt («·times» (.«natural» (k + 2)) (factorial (.«natural» (k + 1)))) = _
     rw [times_is]; rfl
 
 /-! ### The bridge -/
 
 /-- The factorial the compiler takes gives, on every int, the factorial the kernel reasons about; on a machine, where that has room for the ints on the way. -/
-theorem factorial_runs {program : Forms.Program} (same : Same program) (before : State) (n : Int) (room : Climbs (Fitting program) n) : Runs program before factorialKey [.int n] before (.value (.int (whole (factorial (ofWhole n))))) := by
+theorem factorial_runs {program : Forms.Program} (same : Same program) (before : State) (n : Int) (room : Climbs (Fitting program) n) : Runs program before factorialKey [.int n] before (.value (.int (toInt (factorial (ofInt n))))) := by
   have body (n : Int) : ∃ parameter, exported.function factorialKey = some ⟨factorialKey, [parameter], .choose
       (.call belowKey [.name parameter, .number 2]) (.number 1)
       (.call timesKey [.name parameter, .call factorialKey [.call minusKey [.name parameter, .number 1]]])⟩ := ⟨_, by rfl⟩
@@ -92,7 +92,7 @@ theorem factorial_runs {program : Forms.Program} (same : Same program) (before :
   have main (size : Nat) : ∀ (n : Int), n.toNat ≤ size → Climbs (Fitting program) n → ∀ state : State, Ends program { state with locals := [parameter].zip [.int n] }
       (.choose (.call belowKey [.name parameter, .number 2]) (.number 1)
         (.call timesKey [.name parameter, .call factorialKey [.call minusKey [.name parameter, .number 1]]]))
-      { state with locals := [parameter].zip [.int n] } (.value (.int (whole (factorial (ofWhole n))))) := by
+      { state with locals := [parameter].zip [.int n] } (.value (.int (toInt (factorial (ofInt n))))) := by
     induction size with
     | zero =>
       intro n small room state

@@ -5,9 +5,6 @@
 
 use kernel.terms
 
-# A plain number's part uses this name in place of a parameter's name.
-NO_PARAMETER := ""
-
 # These functions check whether a level is always zero or never zero, regardless of its parameters.
 is_zero(level: Level) as bool := match level {
 	Zero => yes
@@ -56,33 +53,30 @@ undecided(level: Level) as text? := match level {
 	_ => ø
 }
 
-/* A level without Imax is the largest of its parts. Each part is a parameter or a plain number with a
-   number added. */
-class LevelPart { parameter: text; added: int }
-level_parts(level: Level, added: int) as list<LevelPart> := match level {
-	Zero => [LevelPart(NO_PARAMETER, added)]
-	Successor(of) => level_parts(of, added + 1)
-	Max(left, right) => level_parts(left, added) + level_parts(right, added)
-	Imax(left, right) => level_parts(left, added) + level_parts(right, added)
-	Parameter(name) => [LevelPart(name, added)]
+/* A level without Imax is the largest of its parts, each a parameter or 0 with a number added. A part is at most
+   the largest of others when one of them has the same parameter and at least its number, since that parameter may
+   grow while the others stay 0; a part without a parameter (ø) needs only the number, since every part is at least
+   its number. */
+at_least(level: Level, parameter: text?, added: int) as bool := match level {
+	Zero => parameter is ø and added <= 0
+	Successor(of) => at_least(of, parameter, added - 1)
+	Max(left, right) => at_least(left, parameter, added) or at_least(right, parameter, added)
+	Parameter(name) => added <= 0 and (parameter is ø or name == parameter)
+	_ => no
 }
-/* A part never exceeds the largest of others if a parameter's part has a part of the same parameter with at
-   least its number, since that parameter may grow while the others stay 0; a plain number needs any part with at
-   least its number, since every part is at least its number. */
-part_covered(part: LevelPart, others: list<LevelPart>) as bool := {
-	parameter_matched = (other: LevelPart) => part.parameter == NO_PARAMETER or other.parameter == part.parameter
-	others.any(other => other.added >= part.added and parameter_matched(other))
-}
-plain_at_most(a: Level, b: Level) as bool := {
-	others = level_parts(b, 0)
-	level_parts(a, 0).all(part => part_covered(part, others))
+plain_at_most(a: Level, added: int, b: Level) as bool := match a {
+	Zero => at_least(b, ø, added)
+	Successor(of) => plain_at_most(of, added + 1, b)
+	Max(left, right) => plain_at_most(left, added, b) and plain_at_most(right, added, b)
+	Parameter(name) => at_least(b, name, added)
+	_ => no
 }
 
 # This checks whether a <= b for every value of the parameters.
 level_at_most(a: Level, b: Level) as bool := {
 	left = simplified(a)
 	right = simplified(b)
-	split = undecided(left) ?? undecided(right) ?? return plain_at_most(left, right)
+	split = undecided(left) ?? undecided(right) ?? return plain_at_most(left, 0, right)
 	names = [split]
 	zero = [Zero]
 	more = [Successor(Parameter(split))]

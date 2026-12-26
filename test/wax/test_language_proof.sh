@@ -93,7 +93,7 @@ refused
 refused
 refused"
 
-functions_exported levels && { echo 'import Lean'; cat "$folder/levels.export.lean" "$language/names.lean" "$language/levels.lean" | sed '/^import /d'; } >"$modules/levels.lean"
+functions_exported levels && { echo 'import Lean'; cat "$folder/levels.export.lean" "$language/names.lean" "$language/integers.lean" "$language/levels.lean" | sed '/^import /d'; } >"$modules/levels.lean"
 if [ "$wasm_checked" ]; then
 	functions_exported factorial
 	module_read factorial "$folder/factorial.export.lean" "$language/integers.lean" "$language/factorial.lean"
@@ -108,9 +108,9 @@ check "the kernel's rules of universe levels are right: simplifying, a function 
 neverZero_sound rests on Quot.sound, propext
 simplified_value rests on Quot.sound, propext
 imaxLevel_value rests on Quot.sound, propext
-lastStep_sound rests on + (list<LevelPart>, list<LevelPart>) -> list<LevelPart>, Classical.choice, Fail, Quot.sound, index_where (list<LevelPart>, (LevelPart) -> bool) -> int, propext, λ (fn λ<LevelPart>, LevelPart) -> bool
-levelAtMost_sound rests on # (list<Level>, int) -> Level, # (list<text>, int) -> text, + (list<LevelPart>, list<LevelPart>) -> list<LevelPart>, Classical.choice, Fail, Quot.sound, index_where (list<LevelPart>, (LevelPart) -> bool) -> int, level_at_most (Level, Level) -> bool, propext, λ (fn λ<LevelPart>, LevelPart) -> bool
-levelsEqual_sound rests on # (list<Level>, int) -> Level, # (list<text>, int) -> text, + (list<LevelPart>, list<LevelPart>) -> list<LevelPart>, Classical.choice, Fail, Quot.sound, index_where (list<LevelPart>, (LevelPart) -> bool) -> int, level_at_most (Level, Level) -> bool, propext, λ (fn λ<LevelPart>, LevelPart) -> bool"
+lastStep_sound rests on Fail, Quot.sound, propext
+levelAtMost_sound rests on # (list<Level>, int) -> Level, # (list<text>, int) -> text, Fail, Quot.sound, level_at_most (Level, Level) -> bool, propext
+levelsEqual_sound rests on # (list<Level>, int) -> Level, # (list<text>, int) -> text, Fail, Quot.sound, level_at_most (Level, Level) -> bool, propext"
 # Source: wiki/certificate.md (`--again`), wiki/proof.md "A second opinion"
 check "a Lean file proves the types library's laws itself, none taken from its certificates" "$(/usr/bin/grep -ac '·certified' "$folder/levels.export.lean")" "0"
 check "where the guards of an int row hold, the machine's words give the exact int" "$(theorems_said names words)" \

@@ -6,7 +6,7 @@ use "../../kernel/levels.wax"
 law zero_is_zero: is_zero(Zero)
 law successor_never_zero: never_zero(Successor(Zero))
 law function_into_proposition: is_zero(imax_level(Successor(Zero), Zero))
-law one_below_two: plain_at_most(Successor(Zero), Successor(Successor(Zero)))
+law one_below_two: plain_at_most(Successor(Zero), 0, Successor(Successor(Zero)))
 law parameter_decides: undecided(Imax(Zero, Parameter("u"))) == "u"
 law zero_at_most_itself: level_at_most(Zero, Zero)
 law zero_equals_itself: levels_equal(Zero, Zero)

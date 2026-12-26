@@ -98,315 +98,102 @@ theorem imaxLevel_value (given : Text → Nat) (domain result : Level) :
 
 /-! ### Comparing two levels: the largest of their parts -/
 
-abbrev Part := wax "LevelPart"
-abbrev Parts := @Wax.«list» Part
 abbrev Count := wax "int"
-noncomputable abbrev deciding : Level → @Wax.«?» Text := wax "deciding (Level) -> text?"
-noncomputable abbrev undecided : Level → @Wax.«?» Text := wax "undecided (Level) -> text?"
-noncomputable abbrev levelParts : Level → Count → Parts := wax "level_parts (Level, int) -> list<LevelPart>"
-noncomputable abbrev partCovered : Part → Parts → Answer := wax "part_covered (LevelPart, list<LevelPart>) -> bool"
-noncomputable abbrev plainAtMost : Level → Level → Answer := wax "plain_at_most (Level, Level) -> bool"
-noncomputable abbrev joined : Parts → Parts → Parts :=
-  wax "+ (list<LevelPart>, list<LevelPart>) -> list<LevelPart>"
-noncomputable abbrev indexWhere : Parts → (Part → Answer) → Count :=
-  wax "index_where (list<LevelPart>, (LevelPart) -> bool) -> int"
+abbrev Named := @Wax.«?» Text
+noncomputable abbrev undecided : Level → Named := wax "undecided (Level) -> text?"
+noncomputable abbrev atLeast : Level → Named → Count → Answer := wax "at_least (Level, text?, int) -> bool"
+noncomputable abbrev plainAtMost : Level → Count → Level → Answer := wax "plain_at_most (Level, int, Level) -> bool"
 
-/-- The items of a wax list, in order. -/
-noncomputable def items (parts : Parts) : List Part := by
-  induction parts with
-  | «empty» => exact []
-  | «item» first _ others => exact first :: others
-
-/-- Whether an answer is yes. -/
-noncomputable def holds (answer : Answer) : Bool := by cases answer; exact false; exact true
-theorem holds_iff (answer : Answer) : holds answer = true ↔ answer = .«yes» := by
-  cases answer <;> first | exact ⟨fun _ => rfl, fun _ => rfl⟩ | exact ⟨nofun, nofun⟩
-
-noncomputable abbrev matcherCalled : (Part → Answer) → Part → Answer := wax "λ (fn λ<LevelPart>, LevelPart) -> bool"
-
-/-- What the comparison takes from wax's list library, whose loops the export holds by name only: `+` puts one list
-    after the other, and `index_where` gives the place, from 1, of the first item that fits, 0 where none does. A call
-    of the function `part_covered` names inside itself, held by name only too, is its value there. -/
-structure ListLibrary : Prop where
-  joined_items : ∀ left right, items (joined left right) = items left ++ items right
-  first_fitting : ∀ parts fits, indexWhere parts fits =
-    .«natural» (match (items parts).findIdx? (fun part => holds (fits part)) with | none => 0 | some place => place + 1)
-  matcher_called : ∀ matcher part, matcherCalled matcher part = matcher part
-
-theorem add_eq (a b : Nat) : Wax.«·add» a b = a + b := by
-  induction b with
-  | zero => rfl
-  | succ b h => show Nat.succ (Wax.«·add» a b) = _; rw [h]; rfl
-
-theorem predecessor_eq (a : Nat) : Wax.«·predecessor» a = a - 1 := by cases a <;> rfl
-
-theorem subtract_eq (a b : Nat) : Wax.«·subtract» a b = a - b := by
-  induction b with
-  | zero => rfl
-  | succ b h => show Wax.«·predecessor» (Wax.«·subtract» a b) = _; rw [h, predecessor_eq]; omega
-
-theorem difference_sign (a b : Nat) :
-    @«Wax».«int».rec (fun _ => Answer) (fun _ => .«yes») (fun _ => .«no») (Wax.«·counts_subtracted» a b) = .«yes» ↔ b ≤ a := by
-  have e : Wax.«·counts_subtracted» a b =
-      @Nat.rec (fun _ => Count) (.«natural» (Wax.«·subtract» a b)) (fun n _ => .«negative» n) (Wax.«·subtract» b a) := rfl
-  rw [e, subtract_eq, subtract_eq]
-  cases h : b - a with
-  | zero => exact ⟨fun _ => by omega, fun _ => rfl⟩
-  | succ n => exact ⟨nofun, fun _ => by omega⟩
-
-theorem notAbove_iff (a b : Nat) : Wax.«·not_above» (.«natural» a) (.«natural» b) = .«yes» ↔ a ≤ b := by
-  cases a with
-  | zero => exact ⟨fun _ => Nat.zero_le b, fun _ => rfl⟩
-  | succ a => exact difference_sign b (a + 1)
-
-theorem equalCounts_zero (n : Nat) :
-    (wax "== (int, int) -> bool" : Count → Count → Answer) (.«natural» n) (.«natural» 0) = .«yes» → n = 0 := by
-  cases n with
-  | zero => intro; rfl
-  | succ n => intro h; cases h
-
-/-- `all` holds only where every item fits. -/
-theorem all_items (library : ListLibrary) (parts : Parts) (fits : Part → Answer)
-    (h : (wax "all (list<LevelPart>, (LevelPart) -> bool) -> bool" : Parts → (Part → Answer) → Answer) parts fits = .«yes») :
-    ∀ part ∈ items parts, fits part = .«yes» := by
-  change (wax "== (int, int) -> bool" : Count → Count → Answer) (indexWhere parts fun part => (wax "not (bool) -> bool" : Answer → Answer) (fits part)) (.«natural» 0) = .«yes» at h
-  rw [library.first_fitting] at h
-  have none_fits := equalCounts_zero _ h
-  split at none_fits
-  · next found =>
-    intro part member
-    have refused := List.findIdx?_eq_none_iff.mp found part member
-    rcases yes_or_no (fits part) with y | n
-    · exact y
-    · rw [n] at refused; cases refused
-  · omega
-
-/-- `any` holds only where some item fits. -/
-theorem any_items (library : ListLibrary) (parts : Parts) (fits : Part → Answer)
-    (h : (wax "any (list<LevelPart>, (LevelPart) -> bool) -> bool" : Parts → (Part → Answer) → Answer) parts fits = .«yes») :
-    ∃ part ∈ items parts, fits part = .«yes» := by
-  change Wax.«·not_above» (Wax.«·sum» (.«natural» 0) (.«natural» 1)) (indexWhere parts fits) = .«yes» at h
-  rw [library.first_fitting] at h
-  have positive := (notAbove_iff _ _).mp h
-  split at positive
-  · next found => exact absurd positive (by decide)
-  · next place found =>
-    obtain ⟨inside, fitting, _⟩ := List.findIdx?_eq_some_iff_getElem.mp found
-    exact ⟨_, List.getElem_mem inside, (holds_iff _).mp fitting⟩
-
-/-- The number a part's added count stands for. -/
-noncomputable def number (count : Count) : Nat := by
-  cases count with
-  | «natural» n => exact n
-  | «negative» _ => exact 0
-
-noncomputable def partValue (given : Text → Nat) (part : Part) : Nat := given part.1 + number part.2
-
-/-- Every part of a level counts from the number the level's parts started with. -/
-theorem parts_natural (library : ListLibrary) (level : Level) : ∀ added, ∀ part ∈ items (levelParts level (.«natural» added)),
-    ∃ n, part.2 = .«natural» n := by
-  induction level with
-  | «Zero» => intro added part member; cases List.mem_singleton.mp member; exact ⟨added, rfl⟩
-  | «Successor» of h => intro added part member; exact h (Wax.«·add» added 1) part member
-  | «Max» left right hl hr =>
-    intro added part member
-    change part ∈ items (joined (levelParts left _) (levelParts right _)) at member
-    rw [library.joined_items] at member
-    rcases List.mem_append.mp member with m | m
-    · exact hl added part m
-    · exact hr added part m
-  | «Imax» left right hl hr =>
-    intro added part member
-    change part ∈ items (joined (levelParts left _) (levelParts right _)) at member
-    rw [library.joined_items] at member
-    rcases List.mem_append.mp member with m | m
-    · exact hl added part m
-    · exact hr added part m
-  | «Parameter» name => intro added part member; cases List.mem_singleton.mp member; exact ⟨added, rfl⟩
-
-/-- A level never exceeds a number none of its parts exceeds. -/
-theorem value_below (library : ListLibrary) (given : Text → Nat) (bound : Nat) (level : Level) :
-    ∀ added, (∀ part ∈ items (levelParts level (.«natural» added)), partValue given part ≤ bound) → value given level + added ≤ bound := by
-  induction level with
-  | «Zero» =>
-    intro added h
-    have : given "" + added ≤ bound := h ⟨"", .«natural» added⟩ (List.mem_singleton.mpr rfl)
-    show 0 + added ≤ bound; omega
-  | «Successor» of ih =>
-    intro added h
-    have := ih (Wax.«·add» added 1) h
-    rw [add_eq] at this
-    show value given of + 1 + added ≤ bound; omega
-  | «Max» left right hl hr =>
-    intro added h
-    change ∀ part ∈ items (joined (levelParts left _) (levelParts right _)), _ at h
-    rw [library.joined_items] at h
-    have l := hl added fun part m => h part (List.mem_append_left _ m)
-    have r := hr added fun part m => h part (List.mem_append_right _ m)
-    show max (value given left) (value given right) + added ≤ bound; omega
-  | «Imax» left right hl hr =>
-    intro added h
-    change ∀ part ∈ items (joined (levelParts left _) (levelParts right _)), _ at h
-    rw [library.joined_items] at h
-    have l := hl added fun part m => h part (List.mem_append_left _ m)
-    have r := hr added fun part m => h part (List.mem_append_right _ m)
-    show imax (value given left) (value given right) + added ≤ bound; unfold imax; split <;> omega
-  | «Parameter» name =>
-    intro added h
-    exact h ⟨name, .«natural» added⟩ (List.mem_singleton.mpr rfl)
-
-/-- A level without an Imax. -/
-def Plain (level : Level) : Prop := by
-  induction level with
-  | «Zero» => exact True
-  | «Successor» _ of => exact of
-  | «Max» _ _ left right => exact left ∧ right
-  | «Imax» _ _ _ _ => exact False
-  | «Parameter» _ => exact True
-
-/-- No part of a level without Imax exceeds the level; a plain number's part is read by the name "", given 0. -/
-theorem parts_below (library : ListLibrary) (given : Text → Nat) (unnamed : given "" = 0) (level : Level) (plain : Plain level) :
-    ∀ added, ∀ part ∈ items (levelParts level (.«natural» added)), partValue given part ≤ value given level + added := by
-  induction level with
-  | «Zero» =>
-    intro added part member; cases List.mem_singleton.mp member
-    show given "" + added ≤ 0 + added; omega
-  | «Successor» of ih =>
-    intro added part member
-    have := ih plain (Wax.«·add» added 1) part member
-    rw [add_eq] at this
-    show _ ≤ value given of + 1 + added; omega
-  | «Max» left right hl hr =>
-    intro added part member
-    change part ∈ items (joined (levelParts left _) (levelParts right _)) at member
-    rw [library.joined_items] at member
-    show _ ≤ max (value given left) (value given right) + added
-    rcases List.mem_append.mp member with m | m
-    · have := hl plain.1 added part m; omega
-    · have := hr plain.2 added part m; omega
-  | «Imax» left right _ _ => exact plain.elim
-  | «Parameter» name => intro added part member; cases List.mem_singleton.mp member; exact Nat.le_refl _
-
+/-- wax's `a and b` and `a or b` as the exported bodies hold them. -/
+theorem both_yes {a b : Answer} (h : @«Wax».«bool».rec (fun _ => Answer) .«no» b a = .«yes») : a = .«yes» ∧ b = .«yes» := by
+  rcases yes_or_no a with y | n
+  · rw [y] at h; exact ⟨y, h⟩
+  · rw [n] at h; cases h
+theorem either_yes {a b : Answer} (h : @«Wax».«bool».rec (fun _ => Answer) b .«yes» a = .«yes») : a = .«yes» ∨ b = .«yes» := by
+  rcases yes_or_no a with y | n
+  · exact .inl y
+  · rw [n] at h; exact .inr h
 theorem equalTexts (a b : Text) : (wax "== (text, text) -> bool" : Text → Text → Answer) a b = .«yes» ↔ a = b := by
   change (if a = b then Wax.«bool».«yes» else Wax.«bool».«no») = _ ↔ _
   split <;> simp_all
+theorem atMost_ints {a b : Count} (h : (wax "<= (int, int) -> bool" : Count → Count → Answer) a b = .«yes») : Wax.toInt a ≤ Wax.toInt b := by
+  have is := Wax.not_above_is a b
+  rw [show Wax.«·not_above» a b = .«yes» from h] at is
+  exact of_decide_eq_true is.symm
 
-/-- A covered part never exceeds one of the others. -/
-theorem covered_below (library : ListLibrary) (given : Text → Nat) (unnamed : given "" = 0) (part : Part) (others : Parts)
-    (natural : ∃ n, part.2 = .«natural» n) (naturals : ∀ other ∈ items others, ∃ n, other.2 = .«natural» n)
-    (h : partCovered part others = .«yes») : ∃ other ∈ items others, partValue given part ≤ partValue given other := by
-  obtain ⟨other, member, fits⟩ := any_items library others _ h
-  refine ⟨other, member, ?_⟩
-  obtain ⟨n, hn⟩ := natural
-  obtain ⟨m, hm⟩ := naturals other member
-  let least := Wax.«·not_above» part.2 other.2
-  let unnamedPart := (wax "== (text, text) -> bool" : Text → Text → Answer) part.1 ""
-  let alike := (wax "== (text, text) -> bool" : Text → Text → Answer) other.1 part.1
-  change @«Wax».«bool».rec (fun _ => Answer) .«no» (matcherCalled _ other) least = .«yes» at fits
-  rw [library.matcher_called] at fits
-  change @«Wax».«bool».rec (fun _ => Answer) .«no» (@«Wax».«bool».rec (fun _ => Answer) alike unnamedPart unnamedPart) least = .«yes» at fits
-  rcases yes_or_no least with l | l
-  · rw [l] at fits
-    have atMost : n ≤ m := by
-      have : Wax.«·not_above» part.2 other.2 = .«yes» := l
-      rw [hn, hm] at this; exact (notAbove_iff n m).mp this
-    unfold partValue number
-    rw [hn, hm]
-    show given part.1 + n ≤ given other.1 + m
-    rcases yes_or_no unnamedPart with u | u
-    · have : part.1 = "" := (equalTexts _ _).mp u
-      rw [this, unnamed]; omega
-    · rw [u] at fits
-      have : other.1 = part.1 := (equalTexts _ _).mp fits
-      rw [this]; omega
-  · rw [l] at fits; cases fits
+theorem none_above {a : Count} (h : (wax "<= (int, int) -> bool" : Count → Count → Answer) a (.«natural» 0) = .«yes») : Wax.toInt a ≤ 0 := atMost_ints h
+
+/-- The number of a named parameter, 0 where none is named. -/
+noncomputable def named (given : Text → Nat) (parameter : Named) : Nat := by
+  cases parameter with
+  | «none» => exact 0
+  | «some» name => exact given name
+
+/-- Where the kernel finds a parameter with a number added in a level, the level is at least that. -/
+theorem atLeast_sound (given : Text → Nat) (parameter : Named) (level : Level) :
+    ∀ added, atLeast level parameter added = .«yes» → named given parameter + Wax.toInt added ≤ value given level := by
+  induction level with
+  | «Zero» =>
+    intro added h
+    obtain ⟨alone, least⟩ := both_yes h
+    have := none_above least
+    cases parameter with
+    | «none» => show ((0 : Nat) : Int) + _ ≤ ((0 : Nat) : Int); simpa using this
+    | «some» name => cases alone
+  | «Successor» of ih =>
+    intro added h
+    have := ih _ h
+    rw [show Wax.toInt ((wax "- (int, int) -> int" : Count → Count → Count) added (.«natural» 1)) = _ from Wax.subtracted_is added (.«natural» 1)] at this
+    show _ ≤ ((value given of + 1 : Nat) : Int)
+    have one : Wax.toInt (.«natural» 1) = 1 := rfl
+    omega
+  | «Max» left right hl hr =>
+    intro added h
+    show _ ≤ ((max (value given left) (value given right) : Nat) : Int)
+    rcases either_yes h with h | h
+    · have := hl _ h; omega
+    · have := hr _ h; omega
+  | «Imax» left right _ _ => intro added h; cases h
+  | «Parameter» name =>
+    intro added h
+    obtain ⟨least, same⟩ := both_yes h
+    have := none_above least
+    show _ ≤ ((given name : Nat) : Int)
+    cases parameter with
+    | «none» => show ((0 : Nat) : Int) + _ ≤ _; omega
+    | «some» wanted =>
+      have : name = wanted := (equalTexts _ _).mp same
+      subst this
+      show ((given name : Nat) : Int) + _ ≤ _; omega
 
 /-- Where the kernel compares two levels part by part and answers yes, the first is at most the second, whatever numbers
-    the parameters are given: the second has no Imax and no parameter is named "". -/
-theorem plainAtMost_sound (library : ListLibrary) (given : Text → Nat) (unnamed : given "" = 0) (a b : Level) (plain : Plain b)
-    (h : plainAtMost a b = .«yes») : value given a ≤ value given b := by
-  have covered := all_items library (levelParts a (.«natural» 0)) _ h
-  refine value_below library given _ a 0 fun part member => ?_
-  obtain ⟨other, inside, below⟩ := covered_below library given unnamed part _ (parts_natural library a 0 part member)
-    (parts_natural library b 0) (covered part member)
-  exact Nat.le_trans below (parts_below library given unnamed b plain 0 other inside)
-
-/-! ### A simplified level that no parameter decides has no Imax -/
-
-/-- wax's `a ?? b` on optional texts, as the exported bodies hold it. -/
-noncomputable def orElse (first second : @Wax.«?» Text) : @Wax.«?» Text :=
-  @Wax.«?».rec Text (fun _ => @Wax.«?» Text) second (fun name => .«some» name) first
-
-theorem orElse_none {first second : @Wax.«?» Text} (h : orElse first second = .«none») :
-    first = .«none» ∧ second = .«none» := by
-  cases first with
-  | «none» => exact ⟨rfl, h⟩
-  | «some» name => cases h
-
-/-- Every Imax inside has a right side whose parameters decide whether it is zero. -/
-def Settled (level : Level) : Prop := by
-  induction level with
-  | «Zero» => exact True
-  | «Successor» _ of => exact of
-  | «Max» _ _ left right => exact left ∧ right
-  | «Imax» _ result left right => exact (left ∧ right) ∧ isZero result = .«no» ∧ neverZero result = .«no»
-  | «Parameter» _ => exact True
-
-theorem imaxDecided_settled (left right : Level) (l : Settled left) (r : Settled right) : Settled (imaxDecided left right) := by
-  have e : imaxDecided left right = @«Wax».«bool».rec (fun _ => Level)
-      (@«Wax».«bool».rec (fun _ => Level) (.«Imax» left right) (.«Max» left right) (neverZero right))
-      .«Zero» (isZero right) := rfl
-  rcases yes_or_no (isZero right) with z | z
-  · rw [e, z]; exact trivial
-  · rcases yes_or_no (neverZero right) with n | n
-    · rw [e, z, n]; exact ⟨l, r⟩
-    · rw [e, z, n]; exact ⟨⟨l, r⟩, z, n⟩
-
-theorem simplified_settled (level : Level) : Settled (simplified level) := by
-  induction level with
-  | «Zero» => exact trivial
-  | «Successor» of h => exact h
-  | «Max» left right hl hr => exact ⟨hl, hr⟩
-  | «Imax» left right hl hr => exact imaxDecided_settled _ _ hl hr
-  | «Parameter» name => exact trivial
-
-theorem deciding_some (level : Level) (z : isZero level = .«no») (n : neverZero level = .«no») : deciding level ≠ .«none» := by
-  induction level with
-  | «Zero» => cases z
-  | «Successor» of _ => cases n
+    the parameters are given. -/
+theorem plainAtMost_sound (given : Text → Nat) (b a : Level) :
+    ∀ added, plainAtMost a added b = .«yes» → (value given a : Int) + Wax.toInt added ≤ value given b := by
+  induction a with
+  | «Zero» => intro added h; exact atLeast_sound given .«none» b added h
+  | «Successor» of ih =>
+    intro added h
+    have := ih _ h
+    rw [show Wax.toInt ((wax "+ (int, int) -> int" : Count → Count → Count) added (.«natural» 1)) = _ from Wax.sum_is added (.«natural» 1)] at this
+    show ((value given of + 1 : Nat) : Int) + _ ≤ _
+    have one : Wax.toInt (.«natural» 1) = 1 := rfl
+    omega
   | «Max» left right hl hr =>
-    intro h
-    obtain ⟨l, r⟩ := orElse_none (first := deciding left) (second := deciding right) h
-    change @«Wax».«bool».rec (fun _ => Answer) .«no» (isZero right) (isZero left) = _ at z
-    change @«Wax».«bool».rec (fun _ => Answer) (neverZero right) .«yes» (neverZero left) = _ at n
-    rcases yes_or_no (neverZero left) with nl | nl
-    · rw [nl] at n; cases n
-    · rw [nl] at n
-      rcases yes_or_no (isZero left) with zl | zl
-      · rw [zl] at z; exact hr z n r
-      · exact hl zl nl l
-  | «Imax» left right _ hr => exact hr z n
-  | «Parameter» name => exact nofun
+    intro added h
+    obtain ⟨l, r⟩ := both_yes h
+    have := hl _ l; have := hr _ r
+    show ((max (value given left) (value given right) : Nat) : Int) + _ ≤ _; omega
+  | «Imax» left right _ _ => intro added h; cases h
+  | «Parameter» name => intro added h; exact atLeast_sound given (.«some» name) b added h
 
-theorem settled_plain (level : Level) (settled : Settled level) (h : undecided level = .«none») : Plain level := by
-  induction level with
-  | «Zero» => exact trivial
-  | «Successor» of ih => exact ih settled h
-  | «Max» left right hl hr =>
-    obtain ⟨l, r⟩ := orElse_none (first := undecided left) (second := undecided right) h
-    exact ⟨hl settled.1 l, hr settled.2 r⟩
-  | «Imax» left right _ _ =>
-    obtain ⟨d, _⟩ := orElse_none (first := deciding right) (second := orElse (undecided left) (undecided right)) h
-    exact absurd d (deciding_some right settled.2.1 settled.2.2)
-  | «Parameter» name => exact trivial
-
-/-- The last step of the kernel's `level_at_most`: two levels simplified, no parameter left that decides an Imax of the
-    second, compared part by part. A yes means the first level is at most the second for all numbers of the parameters. -/
-theorem lastStep_sound (library : ListLibrary) (given : Text → Nat) (unnamed : given "" = 0) (a b : Level)
-    (decided : undecided (simplified b) = .«none») (h : plainAtMost (simplified a) (simplified b) = .«yes») :
+/-- The last step of the kernel's `level_at_most`: two levels simplified and compared part by part. A yes means the first
+    level is at most the second for all numbers of the parameters. -/
+theorem lastStep_sound (given : Text → Nat) (a b : Level) (h : plainAtMost (simplified a) (.«natural» 0) (simplified b) = .«yes») :
     value given a ≤ value given b := by
-  have := plainAtMost_sound library given unnamed _ _ (settled_plain _ (simplified_settled b) decided) h
-  rwa [simplified_value, simplified_value] at this
+  have := plainAtMost_sound given _ _ _ h
+  rw [simplified_value, simplified_value, show Wax.toInt (.«natural» 0) = 0 from rfl] at this
+  omega
 
 /-! ### The whole comparison: a parameter that decides an Imax is split into zero and one more -/
 
@@ -469,9 +256,9 @@ theorem levelWith_value (first : FirstItem) (given : Text → Nat) (split : Text
       rw [first.level_first]
     · rw [if_neg same, if_neg same]; rfl
 
-/-- A yes means the first level is at most the second for all numbers of the parameters, the name "" given 0. -/
+/-- A yes means the first level is at most the second for all numbers of the parameters. -/
 def Sound (compare : Level → Level → Answer) : Prop :=
-  ∀ a b, compare a b = .«yes» → ∀ given : Text → Nat, given "" = 0 → value given a ≤ value given b
+  ∀ a b, compare a b = .«yes» → ∀ given : Text → Nat, value given a ≤ value given b
 
 /-- The two calls a split makes: yes to both gives the bound for every number of the parameter split. -/
 theorem split_sound (first : FirstItem) (compare : Level → Level → Answer) (sound : Sound compare) (split : Text) (a b : Level)
@@ -479,10 +266,10 @@ theorem split_sound (first : FirstItem) (compare : Level → Level → Answer) (
       (levelWith b (.«item» split .«empty») (.«item» .«Zero» .«empty»)) = .«yes»)
     (above : compare (levelWith a (.«item» split .«empty») (.«item» (.«Successor» (.«Parameter» split)) .«empty»))
       (levelWith b (.«item» split .«empty») (.«item» (.«Successor» (.«Parameter» split)) .«empty»)) = .«yes»)
-    (given : Text → Nat) (unnamed : given "" = 0) : value given a ≤ value given b := by
+    (given : Text → Nat) : value given a ≤ value given b := by
   cases held : given split with
   | zero =>
-    have h := sound _ _ at_zero given unnamed
+    have h := sound _ _ at_zero given
     rw [levelWith_value first, levelWith_value first] at h
     have same : regiven given split (value given .«Zero») = given := by
       funext name; unfold regiven; split
@@ -490,8 +277,7 @@ theorem split_sound (first : FirstItem) (compare : Level → Level → Answer) (
       · rfl
     rwa [same] at h
   | succ below =>
-    have other : split ≠ "" := fun e => by rw [e, unnamed] at held; cases held
-    have h := sound _ _ above (regiven given split below) (by unfold regiven; rw [if_neg other, unnamed])
+    have h := sound _ _ above (regiven given split below)
     rw [levelWith_value first, levelWith_value first] at h
     have same : regiven (regiven given split below) split
         (value (regiven given split below) (.«Successor» (.«Parameter» split))) = given := by
@@ -513,11 +299,11 @@ noncomputable def splitAnswer (compare : Level → Level → Answer) (split : Te
       (levelWith b (.«item» split .«empty») (.«item» .«Zero» .«empty»))))
 
 theorem splitAnswer_sound (first : FirstItem) (compare : Level → Level → Answer) (sound : Sound compare) (split : Text) (a b : Level)
-    (h : splitAnswer compare split a b = .«yes») (given : Text → Nat) (unnamed : given "" = 0) : value given a ≤ value given b := by
+    (h : splitAnswer compare split a b = .«yes») (given : Text → Nat) : value given a ≤ value given b := by
   unfold splitAnswer at h
   rcases yes_or_no (compare (levelWith a (.«item» split .«empty») (.«item» .«Zero» .«empty»))
       (levelWith b (.«item» split .«empty») (.«item» .«Zero» .«empty»))) with z | z
-  · rw [z] at h; exact split_sound first compare sound split a b z h given unnamed
+  · rw [z] at h; exact split_sound first compare sound split a b z h given
   · rw [z] at h; cases h
 
 /-- The body chooses a parameter that decides an Imax of the first level, else of the second, else compares part by part. -/
@@ -528,46 +314,40 @@ noncomputable def splitOn (compare : Level → Level → Answer) (found : @Wax.�
 
 theorem atMostStep_body (compare : Level → Level → Answer) (a b : Level) :
     atMostStep compare a b = splitOn compare (undecided (simplified a)) (simplified a) (simplified b)
-      (splitOn compare (undecided (simplified b)) (simplified a) (simplified b) (plainAtMost (simplified a) (simplified b))) := rfl
+      (splitOn compare (undecided (simplified b)) (simplified a) (simplified b) (plainAtMost (simplified a) (.«natural» 0) (simplified b))) := rfl
 
 /-- The body of `level_at_most` keeps soundness: answered soundly where it calls itself, it answers soundly. -/
-theorem atMostStep_sound (library : ListLibrary) (first : FirstItem) (compare : Level → Level → Answer) (sound : Sound compare) :
+theorem atMostStep_sound (first : FirstItem) (compare : Level → Level → Answer) (sound : Sound compare) :
     Sound (atMostStep compare) := by
-  intro a b h given unnamed
+  intro a b h given
   rw [← simplified_value given a, ← simplified_value given b]
   rw [atMostStep_body] at h
   cases left : undecided (simplified a) with
-  | «some» split => rw [left] at h; exact splitAnswer_sound first compare sound split _ _ h given unnamed
+  | «some» split => rw [left] at h; exact splitAnswer_sound first compare sound split _ _ h given
   | «none» =>
     rw [left] at h
     cases right : undecided (simplified b) with
-    | «some» split => rw [right] at h; exact splitAnswer_sound first compare sound split _ _ h given unnamed
+    | «some» split => rw [right] at h; exact splitAnswer_sound first compare sound split _ _ h given
     | «none» =>
       rw [right] at h
-      exact plainAtMost_sound library given unnamed _ _ (settled_plain _ (simplified_settled b) right) h
+      rw [simplified_value, simplified_value]; exact lastStep_sound given a b h
 
 /-- `level_at_most` run to a depth: its calls of itself deeper than that answer no. -/
 noncomputable def atMostRun : Nat → Level → Level → Answer
   | 0 => fun _ _ => .«no»
   | depth + 1 => atMostStep (atMostRun depth)
 
-theorem atMostRun_sound (library : ListLibrary) (first : FirstItem) (depth : Nat) : Sound (atMostRun depth) := by
+theorem atMostRun_sound (first : FirstItem) (depth : Nat) : Sound (atMostRun depth) := by
   induction depth with
   | zero => intro _ _ h; cases h
-  | succ depth ih => exact atMostStep_sound library first _ ih
+  | succ depth ih => exact atMostStep_sound first _ ih
 
 /-- What a yes of the running function means: some depth of its own body gives it. -/
 def EndingRuns : Prop := ∀ a b, levelAtMost a b = .«yes» → ∃ depth, atMostRun depth a b = .«yes»
 
-theorem levelAtMost_sound (library : ListLibrary) (first : FirstItem) (runs : EndingRuns) : Sound levelAtMost := fun a b h =>
+theorem levelAtMost_sound (first : FirstItem) (runs : EndingRuns) : Sound levelAtMost := fun a b h =>
   have ⟨depth, yes⟩ := runs a b h
-  atMostRun_sound library first depth a b yes
-
-/-- wax's `a and b` as the exported bodies hold it. -/
-theorem both_yes {a b : Answer} (h : @«Wax».«bool».rec (fun _ => Answer) .«no» b a = .«yes») : a = .«yes» ∧ b = .«yes» := by
-  rcases yes_or_no a with y | n
-  · rw [y] at h; exact ⟨y, h⟩
-  · rw [n] at h; cases h
+  atMostRun_sound first depth a b yes
 
 /-- Levels written alike are one level. -/
 theorem levelSame_sound (a : Level) : ∀ b, levelSame a b = .«yes» → a = b := by
@@ -587,16 +367,16 @@ theorem levelSame_sound (a : Level) : ∀ b, levelSame a b = .«yes» → a = b 
   | «Parameter» name => intro b h; cases b <;> first | exact congrArg _ ((equalTexts _ _).mp h) | cases h
 
 /-- Two levels the kernel finds equal stand for the same number whatever numbers their parameters are given. -/
-theorem levelsEqual_sound (library : ListLibrary) (first : FirstItem) (runs : EndingRuns) (a b : Level) (h : levelsEqual a b = .«yes»)
-    (given : Text → Nat) (unnamed : given "" = 0) : value given a = value given b := by
+theorem levelsEqual_sound (first : FirstItem) (runs : EndingRuns) (a b : Level) (h : levelsEqual a b = .«yes»)
+    (given : Text → Nat) : value given a = value given b := by
   change @«Wax».«bool».rec (fun _ => Answer) (@«Wax».«bool».rec (fun _ => Answer) .«no» (levelAtMost b a) (levelAtMost a b))
     (levelSame a b) (levelSame a b) = .«yes» at h
   rcases yes_or_no (levelSame a b) with y | n
   · rw [levelSame_sound a b y]
   · rw [n] at h
     obtain ⟨below, above⟩ := both_yes h
-    exact Nat.le_antisymm (levelAtMost_sound library first runs a b below given unnamed)
-      (levelAtMost_sound library first runs b a above given unnamed)
+    exact Nat.le_antisymm (levelAtMost_sound first runs a b below given)
+      (levelAtMost_sound first runs b a above given)
 
 rests_on isZero_sound
 rests_on neverZero_sound

@@ -72,42 +72,42 @@ theorem divide_is : ∀ a b : Nat, «·divide» a b = a / b
       simp [this]
 
 /-- wax's int as Lean's, and back. -/
-def whole : «int» → Int
+def toInt : «int» → Int
   | .«natural» n => (n : Int)
   | .«negative» n => Int.negSucc n
-def ofWhole : Int → «int»
+def ofInt : Int → «int»
   | .ofNat n => .«natural» n
   | .negSucc n => .«negative» n
 
-@[simp] theorem whole_ofWhole (n : Int) : whole (ofWhole n) = n := by cases n <;> rfl
-@[simp] theorem ofWhole_whole (n : «int») : ofWhole (whole n) = n := by cases n <;> rfl
+@[simp] theorem toInt_ofInt (n : Int) : toInt (ofInt n) = n := by cases n <;> rfl
+@[simp] theorem ofInt_toInt (n : «int») : ofInt (toInt n) = n := by cases n <;> rfl
 
-theorem minus_is (a : «int») : whole («·minus» a) = -whole a := by
+theorem minus_is (a : «int») : toInt («·minus» a) = -toInt a := by
   cases a with
   | «natural» n => cases n <;> rfl
   | «negative» n => rfl
 
-theorem counts_subtracted_is (a b : Nat) : whole («·counts_subtracted» a b) = (a : Int) - b := by
-  show whole (Nat.rec (motive := fun _ => «int») (.«natural» («·subtract» a b)) (fun n _ => .«negative» n) («·subtract» b a)) = _
+theorem counts_subtracted_is (a b : Nat) : toInt («·counts_subtracted» a b) = (a : Int) - b := by
+  show toInt (Nat.rec (motive := fun _ => «int») (.«natural» («·subtract» a b)) (fun n _ => .«negative» n) («·subtract» b a)) = _
   rw [subtract_is, subtract_is]
   cases h : b - a with
   | zero => show ((a - b : Nat) : Int) = _; omega
   | succ n => show Int.negSucc n = _; omega
 
-theorem sum_is (a b : «int») : whole («·sum» a b) = whole a + whole b := by
+theorem sum_is (a b : «int») : toInt («·sum» a b) = toInt a + toInt b := by
   cases a <;> cases b
   · show ((«·add» _ _ : Nat) : Int) = _; rw [add_is]; rfl
-  · show whole («·counts_subtracted» _ _) = _; rw [counts_subtracted_is]; simp only [whole]; omega
-  · show whole («·counts_subtracted» _ _) = _; rw [counts_subtracted_is]; simp only [whole]; omega
-  · show Int.negSucc («·add» _ _ + 1) = _; rw [add_is]; simp only [whole]; omega
+  · show toInt («·counts_subtracted» _ _) = _; rw [counts_subtracted_is]; simp only [toInt]; omega
+  · show toInt («·counts_subtracted» _ _) = _; rw [counts_subtracted_is]; simp only [toInt]; omega
+  · show Int.negSucc («·add» _ _ + 1) = _; rw [add_is]; simp only [toInt]; omega
 
-theorem subtracted_is (a b : «int») : whole («·subtracted» a b) = whole a - whole b := by
-  show whole («·sum» a («·minus» b)) = _; rw [sum_is, minus_is]; omega
+theorem subtracted_is (a b : «int») : toInt («·subtracted» a b) = toInt a - toInt b := by
+  show toInt («·sum» a («·minus» b)) = _; rw [sum_is, minus_is]; omega
 
-theorem turned (n : Nat) : whole (Nat.rec (motive := fun _ => «int») (.«natural» Nat.zero) (fun m _ => .«negative» m) n) = -(n : Int) := by
+theorem turned (n : Nat) : toInt (Nat.rec (motive := fun _ => «int») (.«natural» Nat.zero) (fun m _ => .«negative» m) n) = -(n : Int) := by
   cases n <;> rfl
 
-theorem times_is (a b : «int») : whole («·times» a b) = whole a * whole b := by
+theorem times_is (a b : «int») : toInt («·times» a b) = toInt a * toInt b := by
   cases a with
   | «natural» m => cases b with
     | «natural» n => show ((«·multiply» m n : Nat) : Int) = _; rw [multiply_is]; exact Int.natCast_mul m n
@@ -122,7 +122,7 @@ theorem times_is (a b : «int») : whole («·times» a b) = whole a * whole b :
       show ((«·multiply» (m + 1) (n + 1) : Nat) : Int) = Int.negSucc m * Int.negSucc n
       rw [multiply_is, Int.natCast_mul, Int.negSucc_eq, Int.negSucc_eq, Int.neg_mul_neg]; rfl
 
-theorem not_above_is (a b : «int») : truth («·not_above» a b) = decide (whole a ≤ whole b) := by
+theorem not_above_is (a b : «int») : truth («·not_above» a b) = decide (toInt a ≤ toInt b) := by
   have d := subtracted_is b a
   show truth («int».rec (motive := fun _ => «bool») (fun _ => .«yes») (fun _ => .«no») («·subtracted» b a)) = _
   cases h : «·subtracted» b a with
@@ -133,35 +133,35 @@ theorem not_above_is (a b : «int») : truth («·not_above» a b) = decide (who
     rw [h] at d; change Int.negSucc n = _ at d
     symm; show decide _ = false; rw [decide_eq_false_iff_not]; omega
 
-theorem below_is (a b : «int») : truth («·below» a b) = decide (whole a < whole b) := by
+theorem below_is (a b : «int») : truth («·below» a b) = decide (toInt a < toInt b) := by
   show truth («·not_above» («·sum» a (.«natural» 1)) b) = _
-  rw [not_above_is, sum_is, show whole (.«natural» 1) = 1 from rfl, decide_eq_decide]; omega
+  rw [not_above_is, sum_is, show toInt (.«natural» 1) = 1 from rfl, decide_eq_decide]; omega
 
-theorem equal_is (a b : «int») : truth («·equal_integers» a b) = decide (whole a = whole b) := by
+theorem equal_is (a b : «int») : truth («·equal_integers» a b) = decide (toInt a = toInt b) := by
   show truth («·equals» («·add» («·ups» a) («·downs» b)) («·add» («·ups» b) («·downs» a))) = _
   rw [equals_is, add_is, add_is]
-  have split (n : «int») : whole n = («·ups» n : Int) - («·downs» n : Int) := by
+  have split (n : «int») : toInt n = («·ups» n : Int) - («·downs» n : Int) := by
     cases n
-    · show (_ : Int) = (_ : Int) - ((0 : Nat) : Int); simp [whole, «·ups»]
+    · show (_ : Int) = (_ : Int) - ((0 : Nat) : Int); simp [toInt, «·ups»]
     · show Int.negSucc _ = ((0 : Nat) : Int) - ((_ + 1 : Nat) : Int); omega
   rw [split a, split b]; simp only [decide_eq_decide]; omega
 
-theorem quotient_is (a b : «int») : whole («·truncated_quotient» a b) = (whole a).tdiv (whole b) := by
+theorem quotient_is (a b : «int») : toInt («·truncated_quotient» a b) = (toInt a).tdiv (toInt b) := by
   cases a with
   | «natural» m => cases b with
     | «natural» n => show ((«·divide» m n : Nat) : Int) = _; rw [divide_is]; rfl
-    | «negative» n => show whole («·minus» (.«natural» («·divide» m (n + 1)))) = _; rw [minus_is, divide_is]; rfl
+    | «negative» n => show toInt («·minus» (.«natural» («·divide» m (n + 1)))) = _; rw [minus_is, divide_is]; rfl
   | «negative» m => cases b with
-    | «natural» n => show whole («·minus» (.«natural» («·divide» (m + 1) n))) = _; rw [minus_is, divide_is]; rfl
+    | «natural» n => show toInt («·minus» (.«natural» («·divide» (m + 1) n))) = _; rw [minus_is, divide_is]; rfl
     | «negative» n => show ((«·divide» (m + 1) (n + 1) : Nat) : Int) = _; rw [divide_is]; rfl
 
-theorem remainders_is (a b : «int») : whole («·truncated_remainder» a b) = (whole a).tmod (whole b) := by
+theorem remainders_is (a b : «int») : toInt («·truncated_remainder» a b) = (toInt a).tmod (toInt b) := by
   cases a with
   | «natural» m => cases b with
     | «natural» n => show ((«·remainder» m n : Nat) : Int) = _; rw [remainder_is]; rfl
     | «negative» n => show ((«·remainder» m (n + 1) : Nat) : Int) = _; rw [remainder_is]; rfl
   | «negative» m => cases b with
-    | «natural» n => show whole («·minus» (.«natural» («·remainder» (m + 1) n))) = _; rw [minus_is, remainder_is]; rfl
-    | «negative» n => show whole («·minus» (.«natural» («·remainder» (m + 1) (n + 1)))) = _; rw [minus_is, remainder_is]; rfl
+    | «natural» n => show toInt («·minus» (.«natural» («·remainder» (m + 1) n))) = _; rw [minus_is, remainder_is]; rfl
+    | «negative» n => show toInt («·minus» (.«natural» («·remainder» (m + 1) (n + 1)))) = _; rw [minus_is, remainder_is]; rfl
 
 end Wax
