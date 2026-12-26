@@ -61,8 +61,9 @@ Land first, measure after; nothing here holds a landing.
 - A landing that changes wax/kernel/ moves the kernel hash, so the certificates fail with it ("kernel changed"): run  
   `scripts/job-slot.sh scripts/certify.sh --install`, then the refl check (`bash test/wax/run.sh --wait  
   proposition_refusals_wanted`: "refl proves what computes to the same" green), then the kernel's search  
-  (`scripts/job-slot.sh wax scripts/mutants.wax kernel`: changed proofs given to the kernel, Lean the second judge; its  
-  last line says every accepted change is accepted by Lean), and only then report it landed.  
+  (`scripts/job-slot.sh --seconds 14400 wax --seconds 14400 scripts/mutants.wax kernel`: changed proofs given to the  
+  kernel, Lean the second judge; its last line says every accepted change is accepted by Lean, `no verdict` that Lean was  
+  stopped: again with another `--roll`), and only then report it landed.  
 - A red hello on main is urgent: revert the suspect push at once (`git revert`, the decision revert-first in the  
   message), push, tell its owner and wax-supervisor; the owner hands the fix back.  
 - The census (test/wax/ratchet_census.sh) and the full suite (cloud) report after the push; their reds become  

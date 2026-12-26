@@ -6,6 +6,7 @@
    `wax scripts/mutants.wax kernel [--roll <n>] [--each <n>] [--programs <n>]`: every theorem that programs of such laws
    prove, its proof or its statement changed, given straight to the kernel, each of them unchanged first; what the
    kernel accepts goes to Lean, which must accept it too. Run at each change of wax/kernel.
+   Lean may take hours: `scripts/job-slot.sh --seconds 14400 wax --seconds 14400 scripts/mutants.wax kernel`.
    The first roll decides every choice, so a run with the same roll on the same tree is the same run. */
 use file
 use process
@@ -25,7 +26,10 @@ DEFAULT_PROGRAMS := "60"
 # one run of wax on a changed program is stopped after this time: it is counted, no verdict
 RUN_SECONDS := 60
 MINUTE_MS := 60000
-LEAN_SECONDS := 1800
+# Lean's time for the whole file, hours where a sampled proof computes a large value; the caps around the search are larger
+LEAN_SECONDS := 10800
+# Lean's exit status where it refuses the file; any other but 0 is a Lean that was stopped, no verdict
+LEAN_REFUSED := 1
 # some proofs are deeper than Lean walks by default, in the depth it counts and the stack of its threads (KB)
 LEAN_DEPTH := ["-DmaxRecDepth=10000", "--tstack=1000000"]
 # where the changed programs are written
@@ -429,10 +433,11 @@ kernel_tried(roll: int, each_theorem: int, programs: int) := {
 	}
 	print "${made} changes: ${answers.keys.map(kind => "${answers[kind]} ${kind}").join(", ")}"
 	write(LEAN_FILE, lean_file(lean_exported(TYPES.environment, {})))
-	lean = run(["lean"] + LEAN_DEPTH + [LEAN_FILE], seconds: LEAN_SECONDS, merged: yes)
-	if lean.status != 0 { failures += ["Lean refuses ${LEAN_FILE}:\n${lean.out}"] }
+	lean = try run(["lean"] + LEAN_DEPTH + [LEAN_FILE], seconds: LEAN_SECONDS, merged: yes) catch (stop: text) { Ran(STOPPED, stop, "") }
+	if lean.status == LEAN_REFUSED { failures += ["Lean refuses ${LEAN_FILE}:\n${lean.out}"] }
 	for failure in failures { print "FOUND (roll ${roll}) ${failure}" }
 	if failures is not empty { raise "the kernel and its controls or Lean disagree" }
+	if lean.status != 0 { raise "no verdict (roll ${roll}): Lean stopped on ${LEAN_FILE}, the kernel's own answers are as wanted:\n${lean.out}" }
 	print "every unchanged theorem accepted, every accepted change accepted by Lean"
 }
 
