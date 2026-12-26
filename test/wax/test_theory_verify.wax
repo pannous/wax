@@ -293,3 +293,8 @@ check("a law by induction on a number, its cases zero and successor", lines_with
 check("a law resting on one by induction", lines_with(verified("number_induction_used", TWICE + DOUBLE_EVEN + "law next(n: nat): Even(double(n) + 2) := Even.step(double_even(n))"), "next: Proved"), 1)
 check("a false law by induction is refused", refused_by(verified("number_induction_false", TWICE + "law odd(n: nat): Even(double(n) + 1) := match n { zero => Even.zero; successor(k) => Even.step(odd(k)) }")).contains("refused by value type"), yes)
 check("a proof missing a case is refused", lines_with(verified("case_missing", TWICE + "law missing(n: nat): Even(double(n)) := match n { zero => Even.zero }"), "refused by covering"), 1)
+# a law never runs: a number it gives a nat parameter is computed to be one, so no check is left to the run (wiki/type.md "Proved or checked")
+STEPS := "steps(n: nat): nat := if n == 0 then 0 else steps(n - 1) + 1\n"
+check("a law at a number leaves no check to the run", checked("law_at_number", STEPS + "law three: steps(3) == 3 := refl"), "")
+check("a call given any int is checked when it runs", checked("call_at_int", STEPS + "at(k: int): int := steps(k)").contains("it >= 0"), yes)
+check("a law at a number below 0 is refused", verified("law_below", STEPS + "law low: steps(-1) == steps(-1) := refl").contains("refused by condition: it >= 0"), yes)
