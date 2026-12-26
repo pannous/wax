@@ -541,7 +541,7 @@ mkdir -p "$stage/kept" && printf '%s\n' 'use "deep.wax"' 'middle(n: int) as int 
 kept_said() { printf 'deep(n: int) as int := n + %s\n' "$1" >"$stage/kept/deep.wax" && "$native_wax" "$stage/kept/main.wax" 2>&1; }
 check "a changed module is read anew by the module and the program using it" "$(kept_said 1) $(kept_said 2) $(kept_said 1)" "20 30 20"
 # a kept module's operators and aliases reach the program using it, as when it is read
-printf '%s\n' 'infix operator ⊞(a: int, b: int) as int := a * 10 + b' 'total(n: int) as int := n + 1' 'alias sum_up => total' >"$stage/kept/signs.wax" && printf '%s\n' 'use "signs.wax"' 'print sum_up(4 ⊞ 2)' >"$stage/kept/signs_main.wax"
+printf '%s\n' 'infix operator ⊞(a: int, b: int): int := a * 10 + b' 'total(n: int) as int := n + 1' 'alias sum_up => total' >"$stage/kept/signs.wax" && printf '%s\n' 'use "signs.wax"' 'print sum_up(4 ⊞ 2)' >"$stage/kept/signs_main.wax"
 check "a module's operator and alias are known in the first run and the next" "$("$native_wax" "$stage/kept/signs_main.wax" 2>&1) $("$native_wax" "$stage/kept/signs_main.wax" 2>&1)" "43 43"
 # runs at the same moment each get a temporary file of their own, never another's (lib/file.wax temp_file)
 TEMP_RUNS=48
