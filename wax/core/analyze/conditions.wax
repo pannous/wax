@@ -23,7 +23,7 @@ UNDECIDABLE := "refused by undecidable condition: whether this holds is a propos
 if_typed(n: Node, condition: Node, then_part: Node, else_part: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 	before = f.gamma
 	operand = annotation(n, Annotation.Operand) != ø
-	kept = if operand and else_part is False and (expected == ø or base_or_self(expected) != BOOL_TERM) then operand_kept(n, condition, then_part, s, f) else ø
+	kept = if annotated(n, Annotation.Operand) != ø and else_part is False and (expected == ø or base_or_self(expected) != BOOL_TERM) then operand_kept(n, condition, then_part, s, f) else ø
 	if kept != ø { return typed_form(kept!, s, f, expected) }
 	tested = condition_typed(condition, s, f, yes)
 	/* an If's kind rules fire once its condition is typed, before its arms: over a proposition `a and b` is And and `a or
@@ -34,10 +34,8 @@ if_typed(n: Node, condition: Node, then_part: Node, else_part: Node, s: TypingSt
 	if is_prop(value_type(tested)) { refused(condition, UNDECIDABLE) }
 	# A test known while typing, `x is T` of an x of a type, chooses its arm here: the other is never typed.
 	known = known_arm(tested)
-	if known != ø {
-		live = typed_form([then_part, else_part]#known, s, f, expected)
-		return with_type_of(refitted(Block([tested, live]), n), value_type(live))
-	}
+	live = if known == ø then ø else typed_form([then_part, else_part]#known, s, f, expected)
+	if live != ø and (not operand or typed_bool(live!)) { return with_type_of(refitted(Block([tested, live!]), n), value_type(live)) }
 	findings = found(condition, tested, s, f)
 	# each arm's checks know its test's answer there, yes or no, as they know a decision made before them
 	typed = parts_met(n, 2, at => {
