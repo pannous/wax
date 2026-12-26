@@ -87,8 +87,8 @@ theorem _root_.Language.Forms.Calls.go {program : Program} {key : String} {value
 /-- A function that ends, from its body, where only its value counts. -/
 theorem _root_.Language.Forms.Calls.plainly {program : Program} {key : String} {function : Function} {values : List Value} {state : State} {gives : Value → State → Prop} {held : List (String × Value)}
     (known : program.function key = some function) (fits : function.parameters.length = values.length)
-    (h : does program function.body { state with locals := held ++ function.parameters.zip values } (Ending gives state.locals)) (whole : program.reach = none := by rfl) : Calls program key values state (Right gives) held := by
-  refine Calls.of_does known fits (whole := whole) ?_
+    (h : does program function.body { state with locals := held ++ function.parameters.zip values } (Ending gives state.locals)) [Whole program] : Calls program key values state (Right gives) held := by
+  refine Calls.of_does known fits ?_
   have same : (fun outcome after => called outcome ≠ .deeper ∧ Right gives (called outcome) { after with locals := state.locals }) = Ending gives state.locals := by
     funext outcome after; cases outcome <;> simp [called, Right, Ending]
   rw [same]; exact h
