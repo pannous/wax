@@ -145,7 +145,7 @@ primitive_code(form: Node, operation: Node, given: list<Node>, p: Emission, f: F
 		test_type = fact_type(test_fact) ?? refused(form, "this test reached the emitter without the type it tests")
 		return boxed_test(form, operands, test_type, p)
 	}
-	if Primitive.Box == name { return if boxed_word(type_of(boxed_operand(form))) == ø then function_boxed(arguments#1, type_of(boxed_operand(form)), typed_layout(form, p), p) else ending(box_made(plain_word(boxed_operand(form)), p)) }
+	if Primitive.Box == name { return if boxed_word(type_of(boxed_operand(form)), p.records) == ø then function_boxed(arguments#1, type_of(boxed_operand(form)), typed_layout(form, p), p) else ending(box_made(plain_word(boxed_operand(form), p.records), p)) }
 	if Cast == name { return finished(ending(cast_called(typed_layout(form, p), type_text(type_of(form)), form, p))) }
 	if OptionalValue == name { return ending(optional_value(form, p)) }
 	if Primitive.Shown == name or AsIs == name { return arguments#1 }
@@ -213,7 +213,7 @@ box_opened(word: text, p: Emission) as list<int> := {
 	else instruction(STRUCT_GET, [box_index(p.m, word), 0])
 }
 # A value of this type comes out of its box; a type whose values are boxed by no word needs nothing.
-box_opened_of(type: Term, p: Emission) as list<int> := box_opened(boxed_word(type) ?? return [], p)
+box_opened_of(type: Term, p: Emission) as list<int> := box_opened(boxed_word(type, p.records) ?? return [], p)
 /* An optional on the stack is known to be there and traps when it is ø: GC uses a non-null reference, or memory uses
    its address, which a helper tests. */
 present(p: Emission) as list<int> := {
