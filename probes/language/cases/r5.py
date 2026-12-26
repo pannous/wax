@@ -1,0 +1,5 @@
+t=open('wasm/layout.lean').read()
+i=t.index('theorem InOrder.grows'); j=t.index("/-- A global of one half's own is written")
+b=t[i:j].replace('simp only [List.mem_append] at member','simp only [s\', List.mem_append] at member').replace('simp only [List.map_append, List.nodup_append','simp only [s\', List.map_append, List.nodup_append')
+b=b.replace('rcases List.mem_append.mp member with','rcases List.mem_append.mp (show array ∈ s.arrays ++ lists from member) with')
+open('wasm/layout.lean','w').write(t[:i]+b+t[j:])

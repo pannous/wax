@@ -1,0 +1,156 @@
+/* A program's forms, as the emitter takes them (core/emit/emitter.wax), written as a Lean value of wax/proofs/language/forms.lean's
+   Program: `wax forms_exported.wax <wax folder> <program.wax>` prints it. */
+use "/Volumes/Worktrees/language-proof/wax/core/pipeline.wax"
+use "/Volumes/Worktrees/language-proof/wax/core/paths.wax"
+use "/Volumes/Worktrees/language-proof/wax/core/stage.wax"
+use "/Volumes/Worktrees/language-proof/wax/core/bindings.wax"
+use "/Volumes/Worktrees/language-proof/wax/core/type_notation.wax"
+use "/Volumes/Worktrees/language-proof/wax/core/analyze/modules.wax"
+use "/Volumes/Worktrees/language-proof/wax/core/analyze/types.wax"
+use "/Volumes/Worktrees/language-proof/wax/core/emit/erasure.wax"
+use "/Volumes/Worktrees/language-proof/wax/core/emit/functions.wax"
+use "/Volumes/Worktrees/language-proof/wax/core/emit/values.wax"
+use "/Volumes/Worktrees/language-proof/wax/core/emit/function_values.wax"
+use "/Volumes/Worktrees/language-proof/wax/core/emit/patterns.wax"
+use "/Volumes/Worktrees/language-proof/wax/core/emit/primitives.wax"
+use "/Volumes/Worktrees/language-proof/wax/core/format.wax"
+use "/Volumes/Worktrees/language-proof/wax/kernel/forms.wax"
+use "/Volumes/Worktrees/language-proof/wax/kernel/opcodes.wax"
+use "/Volumes/Worktrees/language-proof/wax/extensions/c/functions.wax"
+use "/Volumes/Worktrees/language-proof/wax/extensions/extended.wax"
+use "/Volumes/Worktrees/language-proof/wax/extensions/wasm/library.wax"
+use "/Volumes/Worktrees/language-proof/wax/extensions/wasm/modules.wax"
+
+quoted(value: text) as text := "\"${value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")}\""
+bracketed(parts: list<text>) as text := "[${parts.join(", ")}]"
+listed(forms: list<Node>) as text := bracketed(forms.map(form_lean))
+word(case: Node) as text := quoted(place_key(definer_of(case)!))
+other(what: text) as text := ".other ${quoted(what)}"
+key(name: Node) as text := quoted(place_key(definer_of(name)!))
+# a match's pattern; ø where it asks for more than a case, a literal or a name
+pattern_lean(pattern: Node) as text? := match pattern {
+	Call(called, parts) => if is_case(called) and not has_fact(pattern, INVERSE) and not has_fact(pattern, Fact.UnionPart) then case_pattern(called, parts) else ø
+	Text(value) => ".text ${quoted(value)}"
+	Number(value) => if value is int then ".number (${value})" else ø
+	True => ".truth true"
+	False => ".truth false"
+	Symbol(name) => if is_case(pattern) then case_pattern(pattern, []) else if text(pattern) == WILDCARD then ".any" else if names_any(pattern) then ".name ${key(pattern)}" else ø
+	_ => ø
+}
+case_pattern(case: Node, parts: list<Node>) as text? := {
+	read = parts.map(pattern_lean)
+	if read.any(part => part == ø) { return ø }
+	".case ${word(case)} ${bracketed(read.compact())}"
+}
+match_lean(subject: Node, arms: list<Node>) as text := {
+	patterns = arms.map(arm => match arm { Arm(pattern, result) => pattern_lean(pattern); _ => ø })
+	if patterns.any(pattern => pattern == ø) { return other("Case") }
+	".fits ${part(subject)} ${bracketed(patterns.compact())} ${listed(arms.map(arm => match arm { Arm(pattern, result) => result; _ => arm }))}"
+}
+/* A function value is its function's key and what it captures, by the names its body reads. A λ's function takes the
+   value first; here a call of the value gives it the captures instead. */
+is_value_of(n: Node, function: text) as bool := { own = function_value_key(type_of(n)); own != ø and function.starts_with(own!) }
+function_value(form: Node, captures: list<Node>) as text := {
+	".function ${quoted(if has_fact(form, ADAPTED) then adapted_key(form) else function_value_key(type_of(form)) ?? "")} ${bracketed(captures.map(capture => quoted(place_key(capture))))}"
+}
+call_lean(called: Node, arguments: list<Node>) as text := {
+	if not (called is symbol and names_function(called)) { return ".apply ${part(called)} ${listed(arguments)}" }
+	if #arguments > 0 and is_value_of(arguments#1, place_key(definer_of(called)!)) { return ".apply ${part(arguments#1)} ${listed(arguments[1 ..])}" }
+	".call ${key(called)} ${listed(arguments)}"
+}
+variable(name: Node, own: text, shared: text) as text := "${if is_bound(name, Global) then shared else own} ${key(name)}"
+/* A try whose handler takes a text, the only value the kernel raises; a handler of any value takes a text too, and is told apart
+   where one is needed. */
+tried_lean(body: Node, name: Node, handling: Node) as text := {
+	if type_text(type_of(name)) == "text" then ".tried ${part(body)} ${key(name)} ${part(handling)}" else other("Try of ${type_text(type_of(name))}")
+}
+# a map's three lists, by what each holds, in the order of its struct (core/emit/values.wax MAP_KEYS)
+MAP_LISTS := ["keys", "values", "slots"]
+/* A map is a record of its lists: what its words do is said of lists alone. */
+map_lean(form: Node, entries: list<Node>) as text := {
+	if not entries.all(entry => entry is Key) { return other("Map") }
+	keys = entries.map(entry => match entry { Key(key, sign, value) => key; _ => entry })
+	values = entries.map(entry => match entry { Key(key, sign, value) => value; _ => entry })
+	".record ${quoted(type_text(type_of(form)))} ${bracketed(MAP_LISTS.map(quoted))} [.listed ${listed(keys)}, .listed ${listed(values)}, .listed []]"
+}
+# a form as an argument of another
+part(form: Node) as text := "(${form_lean(form)})"
+form_lean(form: Node) as text := match form {
+	Block(statements) => ".block ${listed(statements)}"
+	Set(place, value) => match place {
+		Get(subject, Text(field)) => ".put ${part(subject)} ${quoted(field)} ${part(value)}"
+		_ => "${variable(declared_name(place), ".set", ".share")} ${part(value)}"
+	}
+	List(items, Square, separator) => ".listed ${listed(items)}"
+	List(items, Curly, separator) => map_lean(form, items)
+	Fn(parameters, body) => function_value(form, captures_of(form))
+	Get(subject, Text(field)) => ".get ${part(subject)} ${quoted(field)}"
+	Key(head, Op.None, List(items, Curly, separator)) => {
+		names = items.map(item => quoted(text(declared_name(item))))
+		".record ${quoted(type_text(type_term(head)))} ${bracketed(names)} ${listed(items.map(item => match item { Key(name, Op.Colon, value) => value; _ => item }))}"
+	}
+	Call(called, arguments) => if called is symbol and is_case(called) then ".case ${word(called)} ${listed(arguments)}" else call_lean(called, arguments)
+	If(condition, then_part, else_part) => ".choose ${part(condition)} ${part(then_part)} ${part(else_part)}"
+	Case(subject, arms) => match_lean(subject, arms)
+	While(condition, body) => ".loop ${part(condition)} ${part(body)}"
+	For(place, count, body) => ".count ${key(place)} ${part(count)} ${part(body)}"
+	Try(body, Fn(parameters, handling)) => tried_lean(body, declared_name(items_of(parameters)#1), handling)
+	Return(value) => ".give ${part(value)}"
+	Break() => ".leave"
+	Continue() => ".again"
+	Prim(operation, arguments) => if CaseNumber == text(operation) then numbered_lean(arguments#1) else if MAP_FIELDS.has(text(operation)) then ".get ${part(arguments#1)} ${quoted(MAP_LISTS#(MAP_FIELDS#text(operation) + 1))}" else ".prim ${quoted(text(operation))} ${listed(arguments)}"
+	Text(value) => ".text ${quoted(value)}"
+	Number(value) => if value is int then ".number (${value})" else other("Number")
+	True => ".truth true"
+	False => ".truth false"
+	Empty => ".nothing"
+	Symbol(name) => if is_case(form) then ".case ${word(form)} []" else if names_function(form) then function_value(form, []) else if definer_of(form) == ø then other("Symbol") else variable(form, ".name", ".shared")
+	_ => other("Node")
+}
+# A case's place among its enum's cases, as the match that gives it.
+numbered_lean(subject: Node) as text := {
+	cases = cases_of(record_named(records, type_of(subject)) ?? raise("a case number of no enum"))
+	patterns = cases.map(case => ".case ${quoted(place_key(case_name(case)))} ${bracketed(case_fields(case).map(field => ".any"))}")
+	".fits ${part(subject)} ${bracketed(patterns)} ${bracketed(((0) .. #cases).map(place => ".number ${place}"))}"
+}
+# whether the emitter keeps what a constant's body gives; a number or a literal text needs
+# no `.kept`: every computing gives the same one
+keeps_object(definition: Node, own: text, body: Node) as bool := not body is Text and computed_once(definition, I32) and not [" -> int", " -> ø"].any(result => own.ends_with(result))
+function_lean(definition: Node) as text := match definition {
+	Define(name, parameters, body) => {
+		own = function_key(definition)
+		taken = items_of(parameters).map(declared_name).filter(parameter => not is_value_of(parameter, own))
+		value = form_lean(body)
+		"⟨${quoted(own)}, ${bracketed(taken.map(parameter => quoted(place_key(parameter))))}, ${if keeps_object(definition, own, body) then ".kept ${quoted(own)} (${value})" else value}⟩"
+	}
+	_ => ""
+}
+
+/* The program's cases as its module holds them (core/emit/patterns.wax case_value_code): each by its key, with its enum, its
+   tag and its parts' types. */
+case_lean(records: Records, record: Record, case: Node) as text := {
+	name = place_key(case_name(case))
+	"⟨${quoted(name)}, ${quoted(record_name(record))}, ${records.cases[name].tag}, ${bracketed(case_fields(case).map(field => quoted(type_text(field_declared(field, record)))))}⟩"
+}
+cases_lean(records: Records) as text := {
+	bracketed(records.items.flat_map(record => cases_of(record).map(case => case_lean(records, record, case))))
+}
+# A class as its `.record` forms name it: its fields, its instances' tag and the fields' types.
+class_lean(record: Record) as text := {
+	fields = fields_of(record)
+	"⟨${quoted(type_text(record_term(record)))}, ${bracketed(fields.map(field => quoted(text(declared_name(field)))))}, ${class_tag(record)}, ${bracketed(fields.map(field => quoted(type_text(field_declared(field, record)))))}⟩"
+}
+
+wax_folder = args#1
+file = normalized_path(absolute_path(args#2))
+language = extended_language()
+shown_by(language)
+warm = warmed(language, wax_folder, "", BUILD_RULES, "", file)
+modules = declared_modules(language, file)
+typed = typed_modules(language, modules, warm.types, file, only: yes)
+exports = statements_in(typed).filter(statement => statement is Define and file_of(defined_name(statement)) == file).map(statement => export_key(defined_name(statement)))
+emitted_forms = statements_in(reached_only(erased_program(typed), exports))
+records = added_records(Records(), emitted_forms)
+print "set_option maxRecDepth 100000\nnamespace Language.Forms\ndef exported : Program := ⟨["
+print emitted_forms.filter(statement => statement is Define).map(function_lean).join(",\n")
+print "], ${listed(emitted_forms.filter(statement => not statement is Define and not statement is Record))}, .endless, none⟩\ndef exported_cases : List Case := ${cases_lean(records)}\ndef exported_classes : List Class := ${bracketed(records.items.filter(record => cases_of(record) is empty).map(class_lean))}\nend Language.Forms"
