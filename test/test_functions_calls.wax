@@ -360,3 +360,7 @@ one_more(x: int) as int := x + 1
 two_fold(x: int) as int := x * 2
 counters = [one_more, two_fold]
 check("an item of a list of functions is a function", [counters[0] is function, counters[0] is int], [yes, no])
+taken_whole(x: any) := "one value"
+taken_beside(x: any, count: int) := count
+check("a parameter typed any takes an empty list as one value", [taken_whole([]), taken_whole([[]])], ["one value", "one value"])
+check("an empty list given to an any beside another argument", taken_beside([], 3), 3)
