@@ -38,3 +38,4 @@ order := parse("{\"count\": 3, \"packs\": [1, 2], \"gifts\": 4}") as Order
 check("a field of a subtype is read", [order.count, order.packs#2, order.gifts!], [3, 2, 4])
 check("a value its condition refuses is named", order_read("{\"count\": 0}"), "count must be positive, received number 0")
 check("an item its condition refuses is named by its place", order_read("{\"count\": 3, \"packs\": [1, 0]}"), "packs[1] must be positive, received number 0")
+check("a list in JSON is converted to a list of ints", parse("{\"xs\": [1, 2]}")["xs"] as list<int>, [1, 2])
