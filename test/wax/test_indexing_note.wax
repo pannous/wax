@@ -1,0 +1,7 @@
+# wiki/indexing.md: a position that went through + or - and stands in brackets says in a note which item it reads
+use test.check
+use test.wax.scripted
+
+tens = "tens = [10 20 30]\n"
+check("a sum of a position in brackets says the item it reads", ran("position_sum", tens + "print tens[tens.index_of(10) + 1]").contains("is the item tens#("), yes)
+check("a position alone or an index says nothing", ran("position_alone", tens + "i = 0\nprint tens[tens.index_of(10)]\nprint tens[i + 1]"), "10\n20")
