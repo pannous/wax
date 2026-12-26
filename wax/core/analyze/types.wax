@@ -1161,7 +1161,7 @@ case_call_typed(n: Node, called: Node, arguments: list<Node>, s: TypingState, f:
 	bound = if known == ø then case_bound(made, typed, called, s) else []
 	holder = known ?? holder_bound(enum, case, made, bound, called, s, expected)
 	in_member = if written then case_in(made, bound, s) else []
-	case_typed_as(n, called, (1 to #values).map(at => field_checked(typed#at, fields#at, holder, enum, values#at, s, f, if written then in_member#at else ø)), s, holder, f)
+	taking_once(typed, fields.map(field => written_type(declared_type(field))), s, given => case_typed_as(n, called, (1 to #values).map(at => field_checked(given#at, fields#at, holder, enum, values#at, s, f, if written then in_member#at else ø, given)), s, holder, f))
 }
 /* a value given an enum's parameter as the kernel reads it, under the parameters of the function around, `[6, 2, 4]` of
    `Equal.refl(list<int>, [6, 2, 4])`; a function's name or a letter a word while typing (type_notation.wax index_term) */

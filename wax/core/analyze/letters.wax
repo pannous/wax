@@ -432,4 +432,4 @@ is_lambda_key(key: text, s: TypingState) as bool := s.lambdas.has(key)
 # A type with its unknowns filled in, or ø for no type.
 settled_optional(type: Term?, s: TypingState) as Term? := filled(s.el, type ?? return ø)
 # Rebuild a type from its parts, so a part answered after it was built reads as if written: `?<any>` becomes any.
-type_remade(type: Term) as Term := { parts = type_parts(type) ?? return type; type_built(parts#1, parts.drop(1).map(type_remade)) }
+type_remade(type: Term) as Term := parts_rebuilt(type, type_remade)

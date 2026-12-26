@@ -107,12 +107,12 @@ typed_call_through(n: Node, called: Node, arguments: list, parts: FunctionType, 
 	if #arguments != #parts.parameters {
 		refused(n, "${type_text(value_type(called))} takes ${#parts.parameters} arguments")
 	}
-	typed = (1 to #arguments).map(at => {
-		given = typed_form(arguments#at, s, f, parts.parameters#at)
-		converted(given, parts.parameters#at, s, arguments#at, FUNCTION_TAKES, f)
-	})
+	typed = (1 to #arguments).map(at => typed_form(arguments#at, s, f, parts.parameters#at))
 	globals_set([ANY_GLOBAL], s, f)
-	with_type_of(refitted(Call(called, typed), n), parts.result)
+	taking_once(typed, parts.parameters, s, given => {
+		taken = (1 to #given).map(at => converted(given#at, parts.parameters#at, s, arguments#at, FUNCTION_TAKES, f, earlier(parts.parameters#at, parts.names, given)))
+		with_type_of(refitted(Call(called, taken), n), parts.result)
+	})
 }
 /* the name of the instance a function value of its own type takes for a function type, `inc` where `(int) -> int` is:
    its function typed for the type's parameters, giving the type's result, a function giving nothing gives ø (`go { hi() }`

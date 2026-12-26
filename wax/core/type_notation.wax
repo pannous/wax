@@ -453,11 +453,11 @@ condition_letters(condition: Node) as list<text> := unique(condition_readings(co
 # a type its letters replaced by the types given them
 letters_as(type: Term, locals: list<Local>) as Term := parts_as(type, part => if is_letter(part) then (locals.find(each => each.binder == type_text(part)) ?? return ø).variable else ø)
 # a type each of its parts replaced by what `given` gives that part, the parts it gives none of read on
-parts_as(type: Term, given: (Term) -> Term?) as Term := {
-	replaced = given(type)
-	if replaced != ø { return replaced! }
+parts_as(type: Term, given: (Term) -> Term?) as Term := given(type) ?? parts_rebuilt(type, part => parts_as(part, given))
+# a type of each of its parts read, a function type's parameters keeping their names; a word alone as it is
+parts_rebuilt(type: Term, read: (Term) -> Term) as Term := {
 	parts = type_parts(type) ?? return type
-	type_built(parts#1, parts.drop(1).map(part => parts_as(part, given)))
+	parameters_named(type_built(parts#1, parts.drop(1).map(read)), binder_names(type))
 }
 letters_in(type: Term?) as list<text> := if type == ø then [] else constants_in(type!).filter(is_letter).map(letter => type_text(letter))
 # A subtype's condition is named by its word's name and "holds".
@@ -778,7 +778,7 @@ type_term(n: Node) as Term := {
 	if family != ø { return family_typed(family!) }
 	parts = written_parts(n)
 	if parts != ø {
-		return parameters_named(type_built(word_named(parts#1), parts.drop(1).map(type_term)), parts.drop(1))
+		return parameters_named(type_built(word_named(parts#1), parts.drop(1).map(type_term)), parts.drop(1).map(part => match part { Key(name, Colon, _) => text(name); _ => UNNAMED_PARAMETER }))
 	}
 	match n {
 		Call(called, items) => refused(n, "${n} is no type")
@@ -794,13 +794,10 @@ type_term(n: Node) as Term := {
 		}
 	}
 }
-/* a function type keeps its parameters' names as written in its Πs' binders, `n` of `(n: int) -> text`: only its text
-   reads them, as two function types of one signature are one type whatever their parameters are named */
-parameters_named(type: Term, written: list<Node>) as Term := match type.shape {
-	Pi(binder, domain, body) => {
-		name = match written#1 { Key(name, Colon, _) => text(name); _ => UNNAMED_PARAMETER }
-		pi(name, domain, parameters_named(body, written.drop(1)))
-	}
+/* a function type keeps its parameters' names as written in its Πs' binders, `n` of `(n: int) -> text`: its text and a
+   call through it read them, as two function types of one signature are one type whatever their parameters are named */
+parameters_named(type: Term, names: list<text>) as Term := match type.shape {
+	Pi(binder, domain, body) => pi(names#1, domain, parameters_named(body, names.drop(1)))
 	_ => type
 }
 # a function type's parameters as its text shows them, each by its name where the type was written with names
@@ -890,6 +887,7 @@ is_type_former(type: Term?) as bool := match (type ?? return no).shape {
    places: a family alone is no type. Typing keeps it bare (analyze/letters.wax takes_any_item: such a parameter forces no instance of its
    own), so only the kernel's readings fill it */
 any_items(type: Term) as Term := {
+	if reads_others(type) { return any_items(narrowed_type(type)!) }
 	family = if is_word(type) then declared_at(TYPES.environment, constant_id(type)) else ø
 	if family != ø and is_type_former((family!).type) {
 		places = arrow_parts((family!).type)
@@ -897,12 +895,8 @@ any_items(type: Term) as Term := {
 	}
 	match type.shape {
 		Pi(binder, domain, body) => pi(binder, any_items(domain), any_items(body))
-		_ => parts_any_items(type)
+		_ => parts_rebuilt(type, any_items)
 	}
-}
-parts_any_items(type: Term) as Term := {
-	parts = type_parts(type) ?? return type
-	type_built(parts#1, (2 to #parts).map(at => any_items(parts#at)))
 }
 /* a type place written as a statement, `a + 0 == a`: a call scope bound as code (core/analyze/scope.wax is_code_call),
    of a function that makes no type, which states the truth it holds (core/analyze/calls.wax statement_held), or a
