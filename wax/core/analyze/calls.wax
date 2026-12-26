@@ -333,6 +333,8 @@ call_chosen(n: Node, called: Node, scopes: list, given: list, expected: Term?, s
 	of_word = chosen_definition(n, called, scopes, beside, expected, s, f, written)
 	# a numeral only read from the word's type is the int it is: `c + 0` of a code point c joins texts, as `c + n` does
 	meant = if (1 to #beside).any(at => given#at is Number and refines_int(value_type(beside#at)) and reads_as(of_word.parameters#at ?? ANY_TERM, value_type(beside#at)!, s)) then chosen_definition(n, called, scopes, given, expected, s, f, written) else of_word
+	passed = passed_over(called, meant, candidates_of(called, scopes, s), file_of(n) ?? "", #given, s)
+	if passed != ø { noted(warning_of(n, "the program's own ${called} does not take (${types_text(passed_types(given))}), so this calls the other:${candidates_text([passed!, meant], s)}")) }
 	if memory_of(s) != ø and meant.parameters.any(type => type == ANY_TERM) {
 		refused(n, "a build keeping values in the memory holds no any, which ${called} takes: give it a text, ${called}(text(x))")
 	}
@@ -346,6 +348,10 @@ call_chosen(n: Node, called: Node, scopes: list, given: list, expected: Term?, s
 	lone = lone_narrowing(candidates_of(called, scopes, s), passed_types(given), s) ?? return call
 	settled_directly(call, lone, called, given, taken, n, s, f)
 }
+/* the function of the program that a call of it passes over for one of its name further out (wiki/use.md): one written
+   for a type of the program, `text(c: Color)`, or an operator stands beside the others, and a call a rule wrote is not
+   the program's: none is passed over */
+passed_over(called: Node, meant: Signature, candidates: list<Signature>, home: text, count: int, s: TypingState) as Signature? := if has_fact(called, DERIVED) or not is_alpha(meant.name#1) or meant.module == home or s.library_scopes.has(home) or not candidates.any(one => one.key == meant.key) then ø else candidates.find(own => own.module == home and takes_count(own, count, s) and own.parameters.compact().flat_map(constants_in).map(word => file_of(declared_by(word) ?? Empty)).compact().all(file => s.library_scopes.has(file)))
 /* the letters of a list or a map read as one of wider parts where the call writes into it, each the list's own type:
    `ps.add(3)` of a list<positive> is add's at T = positive, so the 3 is checked; none where the call only reads
    (wiki/subtype.md) */
