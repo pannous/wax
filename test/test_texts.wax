@@ -31,6 +31,8 @@ check("a text and an int join in either order: 1 + \"xy\"", 1 + "xy", "1xy")
 check("a text and an int join in either order: \"a\" + 3", "a" + 3, "a3")
 check("a text that spells a number joins as a text: 1 + \"2\"", 1 + "2", "12")
 check("a text that spells a number joins as a text: \"3\" + 3", "3" + 3, "33")
+class Parcel { weight: int }
+check("a text joins any value's own text: a truth, a list, a map, an instance", ["a" + yes, "a" + [1, 2], "a" + {k: 1}, "a" + Parcel{weight: 2}], ["ayes", "a[1, 2]", "a{k: 1}", "aParcel{weight: 2}"])
 # a list's texts joined, the separator between each two (wiki/argument.md `parts.join(" ")`)
 check("a list's texts joined with a separator", ["a", "b", "c"].join(", "), "a, b, c")
 check("a list's numbers joined as their texts", [1, 2].join(" "), "1 2")

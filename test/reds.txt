@@ -311,7 +311,6 @@ wax/test_subtype_wanted.wax: a list<int> given where a list<nat> is wanted is re
 wax/test_theory_elaborate_wanted.wax: a case that nothing tells the letter of says which, over the language's nat
 wax/test_theory_elaborate_wanted.wax: a family over a program's function of a nat is read, Even(z(n))
 test_quotient_wanted.wax: type rational = quotient(fraction, same_value)
-test_subtype_wanted.wax: a subtype may give its own text
 test_subtype_wanted.wax: type Port < int where 0 <= it and it < 65536
 wax/test_subtype_wanted.wax: a list<int> given where a list of a subtype is wanted, with no as, is refused with a fix-it naming as
 wax/test_subtype_wanted.wax: a literal that does not fit its declared word is refused while compiling (wiki/number.md)

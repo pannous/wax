@@ -292,12 +292,11 @@ negated_digits(n: int) as text := {
 }
 # a negative int without its last digit: `tens_of(-123)` is -12
 tens_of(n: int) as int := (n - n rem 10) ÷ 10
-/* a text and a number's digits joined, in either order: `"a" + 3` is "a3", `1 + "x"` is "1x" (wiki/string.md); a text
-   that spells a number joins too, with a hint that it does, since `"5" + 3` might have meant 8: once a run, so a loop
-   joining such texts says it once */
-+(t: text, n: int) as text := number_spelled_noted(t) + text(n)
+/* a text and any value's own text joined, `"a" + 3` is "a3" and `"a" + yes` is "ayes", and a number before a text,
+   `1 + "x"` is "1x" (wiki/string.md); a text that spells a number joins too, with a hint that it does, since `"5" + 3`
+   might have meant 8: once a run, so a loop joining such texts says it once */
++(t: text, x: T) as text := number_spelled_noted(t) + text(x)
 +(n: int, t: text) as text := text(n) + number_spelled_noted(t)
-+(t: text, x: float) as text := number_spelled_noted(t) + text(x)
 +(x: float, t: text) as text := text(x) + number_spelled_noted(t)
 number_spelled_hinted = no
 number_spelled_noted(t: text) as text := {
