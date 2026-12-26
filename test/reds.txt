@@ -177,7 +177,6 @@ wax/test_records.wax: fields run together are refused, the fix separating them
 test_for_wanted.wax: Ruby's for … end works too
 test_for_wanted.wax: for x in 0..3; rubyish += x; end
 test_graphics_wanted.wax: a field drawn on the graphics card is read back on the CPU
-test_draw_wanted.wax: writing canvas.width and canvas.height makes a canvas of that many pixels
 test_indexing_wanted.wax: a declared index holds the value counted its way
 test_indexing_wanted.wax: a position meeting brackets is converted to an index
 [Darwin] test_indexing_wanted.wax: a range of positions takes a slice

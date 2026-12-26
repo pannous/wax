@@ -27,3 +27,10 @@ check("window.possible tells that a run without a window opens none", window.pos
 mask = text_mask("hi", 20)
 check("text_mask gives a width, a height and a number for each pixel", #mask, 2 + mask[0] * mask[1])
 check("and the words cover some of them", mask[2 ..].any(it > 0), yes)
+# wiki/graphics.md "Sizes": writing a size makes a new, blank canvas of it
+canvas.width = 100
+canvas.height = 50
+canvas.pixels = canvas.pixels.map(pixel => red)
+check("the canvas takes a list of pixels, its size as it was", ["${canvas.pixels[7] == red}", "${canvas.width}"], ["yes", "100"])
+canvas.height = 20
+check("a canvas given another size is blank again", canvas.pixels.all(pixel => pixel == paper), yes)
