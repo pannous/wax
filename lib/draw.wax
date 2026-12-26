@@ -31,9 +31,14 @@ canvas(): Picture := drawn
 canvas(width: int, height: int) := {
 	drawn.width = width
 	drawn.height = height
-	drawn.pixels = blank(width, height)
 	window_size_set(width, height)
 }
+# canvas.width = 320: a picture given another size is new and blank, the window as it was
+set(to: int, of: Picture, name: text) := {
+	if name == "width" { of.width = to } else { of.height = to }
+	of.pixels = blank(of.width, of.height)
+}
+set(to: list<Color>, of: Picture, name: text) := { of.pixels = to }
 blank(width: int, height: int): list<Color> := (0 upto width * height).map(at => paper)
 
 # clear(red): the canvas all red; clear(canvas): a picture blank, all paper
