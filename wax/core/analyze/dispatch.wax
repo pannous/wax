@@ -356,9 +356,8 @@ chained(choices: list<Choice>, last: Node, at: Node) as Node := {
 all_passing(tests: list<Node>, at: Node) as Node := tests.drop(1).fold(tests#1, (both, test) => placed_like(If(both, test, False), at))
 /* the places where a definition wants a type the any or number its argument gives may box, or a shape of its
    argument's type: an `is` test there chooses it
-   a parameter's type a test chooses by: written, no any, no generic letter, none that takes its argument's own type,
-   no subtype whose values are its base's at run time, `type Color < int` */
-dispatchable(type: Term?, records: Records) as bool := once_typed(type, records) and type != ANY_TERM and subtype_base(type!, records) == ø
+   a parameter's type a test chooses by: written, no any, no generic letter, none that takes its argument's own type */
+dispatchable(type: Term?, records: Records) as bool := once_typed(type, records) and type != ANY_TERM
 tested_places(definition: Signature, types: list, s: TypingState) as list<int> := (1 to #types).filter(at => {
 	wanted = definition.parameters#at
 	wanted != ø and dispatchable(wanted, s.records) and tested_fit(wanted, types#at, s)
