@@ -475,8 +475,9 @@ hypotheses_apart(statement: Node, split: Split) as list := {
 	[law_written(law, law.name, values, law.body, statement)] + given.map(binder => law_written(law, "${law.name}${LAW_GIVEN}${declared_name(binder)}", values, declared_type(binder)!, statement))
 }
 /* A law's trial caller, `tried_positive() := { print "positive: Untested, its trial started"; law_tried("positive",
-   law_trials (law_positive(x)) [] [x: int]) }`, the start naming the law whose trial a trap ends: its
-   statement function tried on each choice of its binders' values (extensions/law_runs.wax, lib/laws.wax), a trial
+   law_trials (law_positive(x)) [0] [] [x: int]) }`, the start naming the law whose trial a trap ends: its
+   statement function tried on each choice of its binders' values, the numbers the law names among them
+   (extensions/law_runs.wax, lib/laws.wax), a trial
    where a hypothesis computes to no holding without the statement running, as one where a value misses a condition that
    names another binder, its values those of the parent. A proved law has no statement function: its
    statement as written is tried, where it is a truth (a proposition such as `Equal(nat, a, b)` is only proved). None
@@ -493,8 +494,9 @@ trial_caller(law: LawRead, binders: list<Node>, given: list<Node>, language: Lan
 	}
 	guards = values.map(binder => condition_between(binder, names)).compact.map(between => between.condition) + given.map(binder => declared_type(binder)!)
 	held = guards.reverse.fold(call, (statement, guard) => "(if ${formatted(language, guard)} then ${statement} else yes)")
+	named = ([if law.proved then law.result! else law.body] + binders).flat_map(nodes_in).map(int_in).compact().unique()
 	name = shown_law_name(law.name)
-	"${TRIAL_FUNCTION}${law_word(law.name)}() := { print ${show(name + LAW_SEPARATOR + STARTED)}; law_tried(${show(name)}, law_trials (${held}) [] [${values.map(binder => "${declared_name(binder)}: ${formatted(language, tried_type(binder))}").join(", ")}]) }"
+	"${TRIAL_FUNCTION}${law_word(law.name)}() := { print ${show(name + LAW_SEPARATOR + STARTED)}; law_tried(${show(name)}, law_trials (${held}) [${named.join(", ")}] [] [${values.map(binder => "${declared_name(binder)}: ${formatted(language, tried_type(binder))}").join(", ")}]) }"
 }
 # the parent of a binder's type and its condition on the binder, `int` and `m < n` of `m: int where it < n`, where that names another binder
 class Between { parent: Node; condition: Node }

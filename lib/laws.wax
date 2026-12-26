@@ -13,18 +13,22 @@ EDGE_INTS := [FIRST_SQUARE_PAST, -FIRST_SQUARE_PAST, LAST_INT, -LAST_INT - 1]
 TRIED_FLOATS := [0.0, 1.0, -1.0, 0.5, -2.5, 1.0e100, -1e-100]
 TRIED_TEXTS := ["", "a", "ab", "aβc", " "]
 
-/* the values a law over a type is tried on, asked by an empty list of the type, `trial_values([] as list<int>)`: a type
-   without its own has none, and a law over it is Untested */
-trial_values(of: list<T>): list<T> := []
-trial_values(of: list<int>): list<int> := if exact_past(LAST_INT) then SMALL_INTS + EDGE_INTS else SMALL_INTS
+/* the values a law over a type is tried on, asked by an empty list of the type and the whole numbers the law names,
+   `trial_values([] as list<int>, [4])`: a type without its own has none, and a law over it is Untested */
+trial_values(of: list<T>, named: list<int>): list<T> := []
+# a number the law names is where it may break, and so are the two beside it: `a < 4 implies a < 3` does at 3
+trial_values(of: list<int>, named: list<int>): list<int> := {
+	near = named.flat_map(number => [number - 1, number, number + 1])
+	(SMALL_INTS + near + (if exact_past(LAST_INT) then EDGE_INTS else [])).unique()
+}
 # whether the run's int goes on past a number, as an exact one does, where a machine word wraps
 exact_past(n: int): bool := n + 1 > n
-trial_values(of: list<float>): list<float> := TRIED_FLOATS
-trial_values(of: list<bool>): list<bool> := [no, yes]
-trial_values(of: list<text>): list<text> := TRIED_TEXTS
+trial_values(of: list<float>, named: list<int>): list<float> := TRIED_FLOATS
+trial_values(of: list<bool>, named: list<int>): list<bool> := [no, yes]
+trial_values(of: list<text>, named: list<int>): list<text> := TRIED_TEXTS
 # a list's values, built of its items' values: empty, one item, two, all of them backwards
-trial_values(of: list<list<T>>): list<list<T>> := {
-	items = trial_values([] as list<T>)
+trial_values(of: list<list<T>>, named: list<int>): list<list<T>> := {
+	items = trial_values([] as list<T>, named)
 	[[], items.take(1), items.take(2), items.reverse()]
 }
 
