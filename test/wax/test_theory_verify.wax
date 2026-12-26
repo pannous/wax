@@ -293,3 +293,10 @@ check("a law by induction on a number, its cases zero and successor", lines_with
 check("a law resting on one by induction", lines_with(verified("number_induction_used", TWICE + DOUBLE_EVEN + "law next(n: nat): Even(double(n) + 2) := Even.step(double_even(n))"), "next: Proved"), 1)
 check("a false law by induction is refused", refused_by(verified("number_induction_false", TWICE + "law odd(n: nat): Even(double(n) + 1) := match n { zero => Even.zero; successor(k) => Even.step(odd(k)) }")).contains("refused by value type"), yes)
 check("a proof missing a case is refused", lines_with(verified("case_missing", TWICE + "law missing(n: nat): Even(double(n)) := match n { zero => Even.zero }"), "refused by covering"), 1)
+# a function that ends in returns, or gives a choice whose values enter the result's subtype, computes in a proof (wiki/proof.md "By induction")
+STEPS_BY_RETURNS := "steps(n: nat): nat := {\n\tif n == 0 { return 0 }\n\treturn steps(n - 1) + 1\n}\n"
+returned = verified("returns_computed", STEPS_BY_RETURNS + "law three: steps(3) == 3 := refl\nlaw same(n: nat): steps(n) == n := by induction")
+check("a recursion ending in returns computes in a law", lines_with(returned, "three: Proved"), 1)
+check("a law by induction about a recursion ending in returns", lines_with(returned, "same: Proved"), 1)
+check("a false law about a recursion ending in returns is refused", unproved(verified("returns_false", STEPS_BY_RETURNS + "law more(n: nat): steps(n) == n + 1 := by induction"), "more"), yes)
+check("a choice of nats is split by auto", lines_with(verified("nat_choice", "twice(n: nat): nat := if n == 0 then 0 else n + n\nlaw same(n: nat): twice(n) == n + n := by auto"), "same: Proved"), 1)
