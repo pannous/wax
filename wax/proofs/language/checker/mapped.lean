@@ -15,7 +15,7 @@ macro_rules
   | `(list_asks $name $item) => do
     let of := item.getString
     let any := Syntax.mkStrLit s!"any (list<{of}>, ({of}) -> bool) -> bool"
-    let sought := Syntax.mkStrLit s!"index_where (list<{of}>, ({of}) -> bool) -> int"
+    let sought := Syntax.mkStrLit s!"index_where (list<{of}>, ({of}) -> bool) -> position"
     let named (part : String) := Lean.mkIdentFrom name (name.getId.appendAfter part)
     `(theorem $(named "_any") {means : Prop} {list : Nat} {items : List Value} {test : String} {held : List (String × Value)} (state : State) (listed : state.objects[list]? = some (.list items))
           (each : ∀ item ∈ items, ∀ (more : List Object) (locals : List (String × Value)), Calls exported test [item] (State.mk locals state.globals (state.objects ++ more) state.world) (Right (Yes means (State.mk locals state.globals (state.objects ++ more) state.world))) held) :

@@ -18,7 +18,7 @@ def Tested (kept : Nat → List Object → Prop) (done : Nat) (state : State) (v
 /-- What `all` leaves: with a yes, all are done. -/
 def Passed (kept : Nat → List Object → Prop) (count : Nat) (state : State) (value : Value) (after : State) : Prop :=
   ∃ (yes : Bool) (done : Nat) (objects : List Object), value = .truth yes ∧ after = { state with objects := objects } ∧ kept done objects ∧ (yes = true → done = count)
-macro "finding% " name:str : term => `(variable% $name ∈ "index_where (list<int>, (int) -> bool) -> int")
+macro "finding% " name:str : term => `(variable% $name ∈ "index_where (list<int>, (int) -> bool) -> position")
 theorem all_ints {depth list : Nat} {items : List Value} {key : String} {held : List (String × Value)} {kept : Nat → List Object → Prop} {state : State} (there : ∀ done objects, kept done objects → objects[list]? = some (.list items))
     (each : ∀ less, less < depth → ∀ done item (now : State), items[done]? = some item → kept done now.objects → now.globals = state.globals → now.world = state.world → Calls (checking less) key [item] now (Right (Tested kept done now)) held)
     (start : kept 0 state.objects) :
@@ -34,10 +34,10 @@ theorem all_ints {depth list : Nat} {items : List Value} {key : String} {held : 
     rintro _ _ ⟨yes, objects, rfl, rfl, is⟩
     straight [↓(inverted _).calls]
     exact is
-  have searched (locals : List (String × Value)) : Calls (checking before) (key% "index_where (list<int>, (int) -> bool) -> int") [.object list, .function (key% "λ (fn λ<(int) -> bool>, int) -> bool" ∈ "all (list<int>, (int) -> bool) -> bool") [(variable% "fits" ∈ "all (list<int>, (int) -> bool) -> bool", .function key held)]]
+  have searched (locals : List (String × Value)) : Calls (checking before) (key% "index_where (list<int>, (int) -> bool) -> position") [.object list, .function (key% "λ (fn λ<(int) -> bool>, int) -> bool" ∈ "all (list<int>, (int) -> bool) -> bool") [(variable% "fits" ∈ "all (list<int>, (int) -> bool) -> bool", .function key held)]]
       (State.mk locals state.globals state.objects state.world)
       (Right fun value after => ∃ (found : Int) (done : Nat) (objects : List Object), value = .int found ∧ after = State.mk locals state.globals objects state.world ∧ kept done objects ∧ (found = 0 → done = items.length)) := by
-    refine Calls.right (function := function% "index_where (list<int>, (int) -> bool) -> int") (by known) (by known) (by rfl) fun last _ => ?_
+    refine Calls.right (function := function% "index_where (list<int>, (int) -> bool) -> position") (by known) (by known) (by rfl) fun last _ => ?_
     straight []
     refine Meets.turns (fun now => ∃ (done : Nat) (objects : List Object), now.objects = objects ∧ now.globals = state.globals ∧ now.world = state.world ∧ now.read (finding% "at") = some (.int done) ∧ now.read (finding% "xs") = some (.object list) ∧
       now.read (finding% "fits") = some (.function (key% "λ (fn λ<(int) -> bool>, int) -> bool" ∈ "all (list<int>, (int) -> bool) -> bool") [(variable% "fits" ∈ "all (list<int>, (int) -> bool) -> bool", .function key held)]) ∧ kept done objects ∧ done ≤ items.length) ?_ _

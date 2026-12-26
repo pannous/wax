@@ -17,7 +17,7 @@ set_option hygiene false in
 open Lean in
 macro_rules
   | `(list_sought $name $item) => do
-    let sought := Syntax.mkStrLit s!"index_where (list<{item.getString}>, ({item.getString}) -> bool) -> int"
+    let sought := Syntax.mkStrLit s!"index_where (list<{item.getString}>, ({item.getString}) -> bool) -> position"
     let named (part : String) := Lean.mkIdentFrom name (name.getId.appendAfter part)
     `(/-- Where in a list the first item stands that a question is true of, counted from 1, or 0. -/
       theorem $(named "_sought") {items : List Value} {list : Nat} {key : String} {held : List (String × Value)} (fits : Nat → Prop) (state : State) (there : state.objects[list]? = some (.list items))

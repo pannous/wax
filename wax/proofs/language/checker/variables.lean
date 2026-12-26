@@ -62,10 +62,10 @@ rests_on same_variable
 /-- The first item of a list of terms that passes a test which only makes new objects. -/
 theorem term_places {items : List Value} {list test : Value} (yes no : Nat → Prop) (state : State) (hl : Items state.objects items list)
     (each : ∀ place item, items[place]? = some item → Tests state.objects test item (yes place) (no place)) :
-    Calls exported (key% "index_where (list<Term>, (Term) -> bool) -> int") [list, test] state (New state fun _ value => (value = .int 0 ∧ ∀ place < items.length, no place) ∨ ∃ place : Nat, value = .int (place + 1) ∧ place < items.length ∧ yes place) := by
+    Calls exported (key% "index_where (list<Term>, (Term) -> bool) -> position") [list, test] state (New state fun _ value => (value = .int 0 ∧ ∀ place < items.length, no place) ∨ ∃ place : Nat, value = .int (place + 1) ∧ place < items.length ∧ yes place) := by
   refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does
-  refine Meets.loop (fun rest now => ∃ done more, rest + done = items.length ∧ now.read (variable% "at" ∈ "index_where (list<Term>, (Term) -> bool) -> int") = some (.int done) ∧ now.read (variable% "xs" ∈ "index_where (list<Term>, (Term) -> bool) -> int") = some list ∧ now.read (variable% "fits" ∈ "index_where (list<Term>, (Term) -> bool) -> int") = some test ∧
+  refine Meets.loop (fun rest now => ∃ done more, rest + done = items.length ∧ now.read (variable% "at" ∈ "index_where (list<Term>, (Term) -> bool) -> position") = some (.int done) ∧ now.read (variable% "xs" ∈ "index_where (list<Term>, (Term) -> bool) -> position") = some list ∧ now.read (variable% "fits" ∈ "index_where (list<Term>, (Term) -> bool) -> position") = some test ∧
     now.globals = state.globals ∧ now.world = state.world ∧ now.objects = state.objects ++ more ∧ ∀ place, place < done → no place) ?_ items.length _ ?_
   · rintro rest now ⟨done, more, whole, at_, xs, fits, globals, world, objects, before⟩
     have hl' : Items now.objects items list := by rw [objects]; exact hl.later more
