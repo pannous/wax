@@ -1,9 +1,9 @@
 # A law's caller tests its statement function on trials (wiki/law.md "Checking a law", prove/laws.wax
-# trial_caller, lib/laws.wax): `law_trials statement [] [binders]` gives each choice of binder values; multiple binders
+# trial_caller, lib/laws.wax): `law_trials statement [numbers] [] [binders]` gives each choice of binder values; multiple binders
 # form a tuple from each value of the first binder's type and the remaining binders' trials with that value.
-rule law_trials $statement [$shown...] [($first, $second, $more...)] => law_trials $statement [$shown...] [$first, $second, $more...]
-rule law_trials $statement [$shown...] [($binder: $type), $rest...] => flat_map(law_values $type, $binder => law_trials $statement [$shown..., trial_shown("$binder", $binder)] [$rest...])
-rule law_trials $statement [$shown...] [] => [law_trial(() => $statement, [$shown...])]
-# A binder takes the values of its type trial_values gives (lib/laws.wax), asked by an empty list of the type, a
-# subtype's those of its parent that meet its condition
-rule law_values $type => trial_values([] as list<$type>).filter(value => value is $type) as list<$type>
+rule law_trials $statement $named [$shown...] [($first, $second, $more...)] => law_trials $statement $named [$shown...] [$first, $second, $more...]
+rule law_trials $statement $named [$shown...] [($binder: $type), $rest...] => flat_map(law_values $type $named, $binder => law_trials $statement $named [$shown..., trial_shown("$binder", $binder)] [$rest...])
+rule law_trials $statement $named [$shown...] [] => [law_trial(() => $statement, [$shown...])]
+# A binder takes the values of its type trial_values gives (lib/laws.wax), asked by an empty list of the type and the
+# numbers the law names, a subtype's those of its parent that meet its condition
+rule law_values $type $named => trial_values([] as list<$type>, $named).filter(value => value is $type) as list<$type>
