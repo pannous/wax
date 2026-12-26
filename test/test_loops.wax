@@ -149,3 +149,10 @@ products(xs: list<float>) := { total = 0; for a in xs { for b in xs { for c in x
 check("a sum in nested loops adds floats", products([0.5, 1.5]), 16)
 last_word(words: list<text>) := { last = 0; for word in words { last = word }; last }
 check("a number a loop replaces by a text is either", [last_word(["a", "b"]) == "b", last_word([]) == 0], [yes, yes])
+renamed(xs: list<int>) := { for x in xs { tagged = x }; tagged = "a"; tagged + "b" }
+check("a name a loop gives a number is given a text after it", renamed([1, 2]), "ab")
+for round in [1, 2] { seen = round }
+round = "last"
+check("a loop's own name is given a text after it", round, "last")
+chosen(given: bool) := { if given { part = 1 }; part = "a"; part = part + "b"; part }
+check("a name an if gives a number is given a text after it", [chosen(yes), chosen(no)], ["ab", "ab"])

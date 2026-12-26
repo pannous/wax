@@ -42,7 +42,7 @@ bound_to(name: Node, definer: Node, f: TypeFrame) := {
 	others = f.bound.filter(bound => bound.key != key)
 	f.bound = if first_held(name, definer) then others else others + [Bound(key, name, definer)]
 }
-/* An assignment of another type creates its own binding, with the name as its definer. A global has one storage
+/* An assignment of another type creates its own binding, with the name as its definer, also where a loop before the name's own first line gave it a value. A global has one storage
    location for every function, so only the program may give it another type, and no function may read it. */
 rebound(name: Node, s: TypingState, f: TypeFrame) := {
 	if is_bound(name, Global) {
@@ -51,7 +51,7 @@ rebound(name: Node, s: TypingState, f: TypeFrame) := {
 		}
 		s.rebound_globals += [place_key(defined_at(name))]
 	}
-	bound_to(name, name, f)
+	bound_to(name, own_definer(name, name, s), f)
 }
 /* Functions may not read a global that the program gives values of other types: they read one storage location of one
    type, which differs at their calls. */
@@ -120,9 +120,11 @@ any_joined(name: Node, types: list<Term?>, n: Node, s: TypingState) as Term := {
 	s.retypings.add(place_of(n) + "${name} holds ${types.map(type => type_text(type)).join(" or ")} where these paths meet, ${HOLDS_ANY}")
 	ANY_TERM
 }
+# A definer of its own for a name's new binding, placed where the binding starts.
+own_definer(name: Node, at: Node, s: TypingState) as Node := identified(placed_like(with_fact(with_fact(symbol(text(name)), BINDING, fact_of(name, BINDING) ?? refused(name, "a name without its binding")), DEFINED_AT, defined_at(name)), at), s.ids)
 # This creates a binding for where paths meet, with the type they join in.
 met_definer(name: Node, n: Node, joined: Term, s: TypingState, f: TypeFrame) as Node := {
-	definer = identified(placed_like(with_fact(with_fact(symbol(text(name)), BINDING, fact_of(name, BINDING) ?? refused(name, "a name without its binding")), DEFINED_AT, defined_at(name)), n), s.ids)
+	definer = own_definer(name, n, s)
 	variables_added(name, Binding(place_key(definer), joined), s, f)
 	definer
 }
