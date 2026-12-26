@@ -54,8 +54,10 @@ WINDOWS := "Windows_NT"
 VERIFY_PART := "verify.wasm"
 # The check tool runs the same way and lists the conditions left to the run.
 CHECK_PART := "check.wasm"
-# the line of what the verdicts rest on: the axioms, the kernel claims and the kernel files, each after the one before
+# the line of what the verdicts rest on: the axioms, the kernel claims, the compiled library and the kernel files, each after the one before
 REST_HEADING := "rests on:"
+# the types library as the compiler made it: the provers, the trials and every module verify writes run it, unverified
+LIBRARY_TRUSTED := "types.wasm (compiled and trusted)"
 REST_SEPARATOR := ", "
 /* the verdicts of the kernel and of the run each written to a temporary file of this template, and how a verdict line
    reads; the verify program's option naming where it writes the program compiled, its laws' trial callers exported */
@@ -180,8 +182,8 @@ proved_ran(words: list<text>) := {
 /* `wax verify [--strict] [--lean <file.lean> [--questions]] [--answers <file>] [<file.wax>]` (wiki/cli.md "Proofs"): each law's verdict (laws_checked),
    what was said beside them on standard error; then the conditions the program's types leave to the run, a line each
    (the check tool, wax/prove/check.wax); then what the verdicts rest on, the axioms they name, the library's
-   kernel claims (each a function whose body the kernel's definition must agree with) and the kernel's files, which
-   check every proof. The run exits 1 where a law fails, and with --strict where anything is left unproved */
+   kernel claims (each a function whose body the kernel's definition must agree with), the compiled library and the
+   kernel's files, which check every proof. The run exits 1 where a law fails, and with --strict where anything is left unproved */
 verified(words: list<text>) := {
 	strict = words.contains(Strict)
 	answers = option_taken(words, [Answers])
@@ -210,7 +212,7 @@ verified(words: list<text>) := {
 	claims = seed_listed("grep -o '${KERNEL_CLAIM}[^)]*)' ${TYPES_FOLDER}/*${WAX_SUFFIX}").map(claim => "${claim.split(KERNEL_CLAIM).last.split(")")#1} (${claim.split(":")#1})")
 	kernel = seed_listed("ls ${KERNEL_FOLDER}/*${WAX_SUFFIX}")
 	if kernel is empty { eprint("wax verify: ${seed_part("")} holds no kernel sources to list") }
-	print "${REST_HEADING} ${(shown.flat_map(rested_on).unique() + claims + kernel).join(REST_SEPARATOR)}"
+	print "${REST_HEADING} ${(shown.flat_map(rested_on).unique() + claims + [LIBRARY_TRUSTED] + kernel).join(REST_SEPARATOR)}"
 	unproved = left or verdicts.any(verdict => not (verdict.said.starts_with(PROVED) or verdict.said == AXIOM))
 	if failed or strict and unproved { exit(1) }
 }
