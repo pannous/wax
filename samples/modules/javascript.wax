@@ -1,0 +1,18 @@
+#!/usr/bin/env wax
+# JavaScript's globals (wiki/use.md): `use js` names one, and its members are JavaScript's own. In the playground they
+# are the page's, natively a hidden web view's (on a Mac)
+
+use js Math
+print Math.floor(2.7)
+
+# a JavaScript text is a wax text
+use js crypto
+id: text = crypto.randomUUID()
+print id.length
+
+# a constructor is a plain call: URL(text) is JavaScript's new URL(text)
+use js URL
+page = URL("https://wax.pannous.com/docs?lang=en")
+print page.hostname
+page.hash = "top"
+print page.href

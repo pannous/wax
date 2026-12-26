@@ -1,0 +1,11 @@
+# JavaScript as `use js` asks it (lib/native/js.wax): natively the run's hidden web view answers, in the playground the
+# page itself (web/playground/native/javascript.wax)
+use lib.host.native.platform
+use lib.host.native.webview
+
+# the member of a global's name or of a held object: its value, or with arguments what calling it gives, plain data or
+# the handle of an object JavaScript keeps, `{$handle: 1, type: "URL", text: "https://…"}`
+javascript_answered(held: any, member: text, arguments: any): any := {
+	if not on_mac() { raise "js runs in the playground, and natively on a Mac so far" }
+	foreign_call(JS_RUNTIME, held, member, if arguments is ø then 0 else 1, arguments)
+}
