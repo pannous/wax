@@ -114,8 +114,9 @@ let_rule(c: Checker, t: Term, binder: text, type: Checked, value: Checked, body:
 	}
 	concluded(c, t, body.type)
 }
-# a number has the count's number type
+# a number has the count's number type; it is the one literal of its count, so none is below zero and no Large is small or has a limb out of range
 numeral_rule(c: Checker, t: Term) as Checked := {
+	if not same(count_literal(sum(whole_of(t)!, ZERO)), t) { refused(NO_NUMBERS, "the number ${shown_by(c, t)} is not written as a count is") }
 	if c.environment.numbers is not ø { return concluded(c, t, (c.environment.numbers!).number) }
 	declared_literals = c.environment.literals ?? refused(NO_NUMBERS, "the number ${shown_by(c, t)} belongs to no type: no numbers are declared")
 	concluded(c, t, declared_literals.number)

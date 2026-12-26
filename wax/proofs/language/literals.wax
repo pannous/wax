@@ -1,0 +1,19 @@
+# The kernel takes a count only as its one literal: another spelling, as a file's bytes may hold it, would let both sides of a contradiction in.
+use "../../core/pipeline.wax"
+use "../../core/type_notation.wax"
+use "../../kernel/terms.wax"
+use "../../kernel/environment.wax"
+use "../../kernel/counting.wax"
+use "../../kernel/recursors.wax"
+use "../../kernel/typing.wax"
+use "../../kernel/equal.wax"
+use "../../kernel/magnitude.wax"
+use "../../kernel/numbers.wax"
+
+c = checker(core_environment(), [])
+said(literal: Term) as text := {
+	try { return if equal(c, type_of(c, literal), constant_of(c.environment, COUNT, [])) then "a count" else "another type" } catch { return "refused" }
+}
+for literal in [numeral(0), numeral(5), count_literal(Magnitude([0, 0, 0, 7]))] { print said(literal) }
+print said(numeral(-1))
+for limbs in [[], [5], [0, 0, 0, 7, 0], [LIMB, 0, 0, 7], [-1, 0, 0, 7]] { print said(large(Magnitude(limbs))) }
