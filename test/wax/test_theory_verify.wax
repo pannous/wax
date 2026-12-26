@@ -72,6 +72,8 @@ check("an axiom is reported, and a proof using it rests on it", verified("axiom_
 check("a proof by recursion at n - 1 is not Proved", lines_with(verified("step_back", "law stays(n: int): n == n := if n <= 0 then refl else stays(n - 1)"), "stays: Proved"), 0)
 check("a hypothesis is a proof of its statement", verified("kept_bound", "law kept_bound(a: nat, b: nat, h: a <= b): a <= b := h"), "kept_bound: Proved")
 check("a law proved by refl is Proved", verified("law_refl", "law k: 2 + 2 == 4 := refl"), "k: Proved")
+# a match on a truth, an `if` too, proves the statement for each case (wiki/proof.md "Ways to prove", by cases)
+check("a proof by an if proves the statement in each case", verified("proof_by_if", "same(b: bool): bool := if b then yes else no\nlaw same_value(b: bool): same(b) == b := if b then refl else refl"), "same_value: Proved")
 check("a proof's words leave other unknown names refused, in a function nobody calls too", lines_with(verified("unknown_beside_refl", "law k: 2 + 2 == 4 := refl\nnever_called(x: int): int := x + mystery"), "nothing defines mystery"), 1)
 check("a law name by misspells is refused, not assumed", lines_with(verified("misspelt_by", "law add_zero(a: int): a + 0 == a\ntheorem again(a: int): a + 0 == a := by add_zreo"), "nothing defines add_zreo"), 1)
 check("a by that names no laws proves nothing", lines_with(verified("bare_by", "law k: 1 == 2 := by"), "by names the laws"), 1)

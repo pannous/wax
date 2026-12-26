@@ -30,3 +30,5 @@ check("a refused proof shows its statement as written", lines_with(verified("sta
 check("a case's field may name the fields before it", verified("field_names_field", "enum Some: Prop { witness(n: nat, e: Equal(nat, n + n, 4)): Some }\nlaw s: Some := Some.witness(2, Equal.refl(nat, 4))"), "s: Proved")
 # an equality of types turns a value of one into the same value of the other (wiki/decidability.md "Data from a proof")
 check("a proof that two types are equal casts a value of one to the other", verified("cast_kept", "cast(e: A == B, x: A): B := match e { refl => x }\nlaw kept(a: int): cast(refl, a) == a"), "kept: Proved")
+# a level is a whole number, `u + 1` or `max(u, v)` (wiki/universe.md "Levels")
+check("a level may be one above a named level", said_of("level_above", "raised(T: Type(u + 1)): Type(u + 1) := T\ntype of raised(Type)"), "Type(1)")

@@ -170,6 +170,7 @@ wax/test_proof_refusals_wanted.wax: a proof apart from its law proves it
 wax/test_proof_refusals_wanted.wax: a proof in a module the program uses proves its law
 wax/test_theory_verify_wanted.wax: a case's field may name the fields before it
 wax/test_theory_verify_wanted.wax: a proof that two types are equal casts a value of one to the other
+wax/test_theory_verify_wanted.wax: a level may be one above a named level
 wax/test_effects.wax: a function changing a list it made itself stays pure
 test_effects_wanted.wax: ! Pure stands in the signature after the result type
 test_effects_wanted.wax: doubled_purely(x): int ! Pure := x * 2

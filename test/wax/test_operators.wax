@@ -19,6 +19,8 @@ format_check("print if c then 1 else 2", "print (if c then 1 else 2)")
 format_check("not a and b", "not a and b")
 # the minus rule: spacing decides prefix or infix, and format spells the reading out
 format_check("[a -1]", "[a, -1]")
+# a call without parentheses, its argument a sum or a product, is written as its parameter count reads it (wiki/call.md)
+format_check("area(r: int) as int := r * r\na = 5\nprint area a * 2", "area(r: int) as int := r * r\na = 5\nprint(area(a * 2))")
 # a number glued to a word multiplies it, the unit library's overload of * taking it; spaced they are a list, and two
 # literals stay two items (wiki/significant-whitespace.md, user 2026-11-23: implicit multiplication only glued)
 format_check("[1 2]", "[1 2]")
