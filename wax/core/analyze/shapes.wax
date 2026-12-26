@@ -29,8 +29,7 @@ shape_narrows(type: Term, s: TypingState) as Term := narrowed_type(type) ?? rais
    with their words, `p: shape` as `list<shape>`; any other type as written */
 shaped(type: Term, s: TypingState) as Term := {
 	# The parts of a compound type have known shapes too: the Triple of a map<text, Triple> narrows Node.
-	parts = type_parts(type)
-	if parts != ø { return type_built(parts#1, parts.drop(1).map(part => shaped(part, s))) }
+	if type_parts(type) != ø { return parts_rebuilt(type, part => shaped(part, s)) }
 	if not is_word(type) or narrowed_type(type) != ø or is_letter(type) { return type }
 	# A record's name is its own word, as the typing state knows it where it appears without its declaration.
 	record = record_named(s.records, type)

@@ -160,7 +160,7 @@ found_scope(case: Node, record: Node, scope: Scope) as Scope := {
 field_bound(field: Node, scope: Scope) as Node := match field {
 	Key(name, Colon, type) => refitted(Key(field_bound(name, scope), Colon, type_bound(type, scope, FOUND_DEPTH)), field)
 	Set(place, value) => refitted(Set(field_bound(place, scope), bound(value, scope, PROGRAM_DEPTH)), field)
-	Call(called, fields) => refitted(Call(called, fields.map(each => field_bound(each, scope))), field)
+	Call(called, fields) => refitted(Call(called, all_depending(fields).map(each => field_bound(each, scope))), field)
 	_ => field
 }
 /* a written type in its place: a call of code there, a statement or a value a type names, bound as code (is_code_call);
@@ -266,7 +266,8 @@ parts_named_bound(type: Node, scope: Scope) as Node := match type {
 		}
 		with_fact(type, DECLARED_BY, record_declared(meant#1.definer))
 	}
-	List(items, bracket, separator) => with_items(type, items.map(item => type_named_bound(item, scope)))
+	# a function type's parameters read those before them, `(low: int, high: int where it > low) -> int`
+	List(items, bracket, separator) => with_items(type, all_depending(items).map(item => type_named_bound(item, scope)))
 	Call(called, arguments) => refitted(Call(called, arguments.map(argument => type_named_bound(argument, scope))), type)
 	# a subtype's condition still as written is code, bound where it is read (core/rules/typed.wax written_bound)
 	Key(name, op, parts) => refitted(Key(type_named_bound(name, scope), op, if subset_written(type) == ø then type_named_bound(parts, scope) else with_items(parts, [type_named_bound(items_of(parts)#1, scope)] + items_of(parts).drop(1))), type)

@@ -231,7 +231,7 @@ letter_field(field: Node, record: Node) as bool := varies_with(written_type(decl
    others is checked for these */
 field_checked(given: Node, field: Node, holder: Term, record: Node, value: Node, s: TypingState, f: TypeFrame?, wanted: Term? = ø, fields: list<Node> = []) as Node := {
 	type = if reads_fields(field) then reading_type_in(field, holder, record) else wanted ?? field_type_in(field, holder, record)
-	before = earlier(type, fields_of(record).map(each => text(declared_name(each))), fields)
+	before = earlier(type, constructor_fields(record, case_holding(record, field)).map(each => text(declared_name(each))), fields)
 	known = not reads_fields(field) or ([given] + before).all(each => is_bound(each, DefinitionKind.Parameter)) and before.map(each => text(each)) == condition_reads(subset_condition(type)!).map(each => text(each))
 	fitting = converted(if known then given else with_type_of(given, parent_type(value_type(given)!)), type, s, value, FIELD_HOLDS, f, before)
 	if letter_field(field, record) then converted(fitting, ANY_TERM, s, value, FIELD_HOLDS, f) else fitting
