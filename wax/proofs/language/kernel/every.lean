@@ -14,10 +14,10 @@ def Tests (objects : List Object) (test item : Value) (yes no : Prop) : Prop := 
 
 theorem index_where_is {items : List Value} {list test : Value} (no : Nat → Prop) (state : State) (hl : Items state.objects items list)
     (each : ∀ place item, items[place]? = some item → Tests state.objects test item True (no place)) :
-    Calls exported (key% "index_where (list<int>, (int) -> bool) -> int") [list, test] state (New state fun _ value => ∃ found : Int, value = .int found ∧ (found = 0 → ∀ place, place < items.length → no place)) := by
+    Calls exported (key% "index_where (list<int>, (int) -> bool) -> position") [list, test] state (New state fun _ value => ∃ found : Int, value = .int found ∧ (found = 0 → ∀ place, place < items.length → no place)) := by
   refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
   body_does
-  refine Meets.loop (fun rest now => ∃ done more, rest + done = items.length ∧ now.read (variable% "at" ∈ "index_where (list<int>, (int) -> bool) -> int") = some (.int done) ∧ now.read (variable% "xs" ∈ "index_where (list<int>, (int) -> bool) -> int") = some list ∧ now.read (variable% "fits" ∈ "index_where (list<int>, (int) -> bool) -> int") = some test ∧
+  refine Meets.loop (fun rest now => ∃ done more, rest + done = items.length ∧ now.read (variable% "at" ∈ "index_where (list<int>, (int) -> bool) -> position") = some (.int done) ∧ now.read (variable% "xs" ∈ "index_where (list<int>, (int) -> bool) -> position") = some list ∧ now.read (variable% "fits" ∈ "index_where (list<int>, (int) -> bool) -> position") = some test ∧
     now.globals = state.globals ∧ now.world = state.world ∧ now.objects = state.objects ++ more ∧ ∀ place, place < done → no place) ?_ items.length _ ?_
   · rintro rest now ⟨done, more, whole, at_, xs, fits, globals, world, objects, before⟩
     have hl' : Items now.objects items list := by rw [objects]; exact hl.later more

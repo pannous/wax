@@ -41,10 +41,10 @@ theorem Level.given_closed {names : List String} {levels : List Level} {level : 
   | max left right ih jh | imax left right ih jh => simp only [Level.isOpen, Bool.or_eq_false_iff] at h; simp only [Level.given]; rw [ih h.1, jh h.2]
   | parameter name => simp [Level.isOpen] at h
 
-macro "place_of% " name:str : term => `(variable% $name ∈ "index_of (list<text>, text) -> int")
+macro "place_of% " name:str : term => `(variable% $name ∈ "index_of (list<text>, text) -> position")
 /-- The place of a text among these, counted from 1, or 0. -/
 theorem text_placed {names : List String} {list : Value} {state : State} (name : String) (there : Items state.objects (names.map .text) list) (post : Post) :
-    Calls exported (key% "index_of (list<text>, text) -> int") [list, .text name] state post ↔ post (.value (.int (if name ∈ names then names.idxOf name + 1 else 0))) state := by
+    Calls exported (key% "index_of (list<text>, text) -> position") [list, .text name] state post ↔ post (.value (.int (if name ∈ names then names.idxOf name + 1 else 0))) state := by
   refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
   body_does [↓(added _ _).calls, ↓(subtracted _ _).calls]
   refine (count_texts _ _ _ there _ (by rfl) _).mpr ?_

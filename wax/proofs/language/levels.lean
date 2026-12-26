@@ -109,7 +109,7 @@ noncomputable abbrev plainAtMost : Level → Level → Answer := wax "plain_at_m
 noncomputable abbrev joined : Parts → Parts → Parts :=
   wax "+ (list<LevelPart>, list<LevelPart>) -> list<LevelPart>"
 noncomputable abbrev indexWhere : Parts → (Part → Answer) → Count :=
-  wax "index_where (list<LevelPart>, (LevelPart) -> bool) -> int"
+  wax "index_where (list<LevelPart>, (LevelPart) -> bool) -> position"
 
 /-- The items of a wax list, in order. -/
 noncomputable def items (parts : Parts) : List Part := by
@@ -412,7 +412,7 @@ theorem lastStep_sound (library : ListLibrary) (given : Text → Nat) (unnamed :
 
 abbrev Names := @Wax.«list» Text
 abbrev Levels := @Wax.«list» Level
-noncomputable abbrev indexOf : Names → Text → Count := wax "index_of (list<text>, text) -> int"
+noncomputable abbrev indexOf : Names → Text → Count := wax "index_of (list<text>, text) -> position"
 noncomputable abbrev nameAt : Names → Count → Text := wax "# (list<text>, int) -> text"
 noncomputable abbrev levelAt : Levels → Count → Level := wax "# (list<Level>, int) -> Level"
 noncomputable abbrev levelWith : Level → Names → Levels → Level := wax "level_with (Level, list<text>, list<Level>) -> Level"

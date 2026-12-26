@@ -43,7 +43,7 @@ def Searches (key : String) : Prop := ∀ {α : Type} (items : List α) (value :
   Answers state items value test held (fun item => .truth (fits item)) → Calls exported key [list, .function test held] state (fun outcome after => ∃ found : Int, outcome = .value (.int found) ∧ after = state ∧ decide (found > 0) = items.any fits)
 open Lean in
 macro "searches " item:str count:term:max pick:term:max : tactic => do
-  let key : TSyntax `str := Syntax.mkStrLit s!"index_where (list<{item.getString}>, ({item.getString}) -> bool) -> int"
+  let key : TSyntax `str := Syntax.mkStrLit s!"index_where (list<{item.getString}>, ({item.getString}) -> bool) -> position"
   `(tactic| (
   intro α items value list state test held fits there answers
   refine Calls.of_does (function := _) (by exact Eq.refl _) (by exact Eq.refl _) ?_
@@ -69,9 +69,9 @@ macro "searches " item:str count:term:max pick:term:max : tactic => do
     · round_does [fit]
       exact ⟨rest - 1, by omega, done + 1, by omega, by have fits_none := more.trans (Bool.eq_false_iff.mpr fit); simpa using fits_none, xs_is, fits_is, by simp, globals, world, objects⟩))
 set_option maxHeartbeats 2000000 in
-theorem search_levels : Searches (key% "index_where (list<Level>, (Level) -> bool) -> int") := by searches "Level" count_levels pick_level
+theorem search_levels : Searches (key% "index_where (list<Level>, (Level) -> bool) -> position") := by searches "Level" count_levels pick_level
 set_option maxHeartbeats 2000000 in
-theorem search_terms : Searches (key% "index_where (list<Term>, (Term) -> bool) -> int") := by searches "Term" count_terms pick_term
+theorem search_terms : Searches (key% "index_where (list<Term>, (Term) -> bool) -> position") := by searches "Term" count_terms pick_term
 /-- `any` says whether an item fits. -/
 macro "any_is " search:term:max : tactic => `(tactic| (
   refine Calls.gives (Calls.of_does (function := _) (by exact Eq.refl _) (by exact Eq.refl _) ?_) _

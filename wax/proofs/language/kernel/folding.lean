@@ -30,7 +30,7 @@ theorem folded {items : List Int} {address : Nat} {state : State} {key : String}
   · rintro now ⟨⟨held_is, combined_is, value_is⟩, globals, world, objects⟩
     limbs_do [value_is, globals, world, objects]
 /-- The one variable of `index_where` with this name. -/
-macro "where% " name:str : term => `(variable% $name ∈ "index_where (list<int>, (int) -> bool) -> int")
+macro "where% " name:str : term => `(variable% $name ∈ "index_where (list<int>, (int) -> bool) -> position")
 /-- The position of the first item that fits, counted from 1, or 0. -/
 def position (fits : Int → Bool) (items : List Int) : Nat := ((items.findIdx? fits).map (· + 1)).getD 0
 section
@@ -38,7 +38,7 @@ variable {items : List Int} {address : Nat} {state : State} {key : String} {held
     (few : items.length < 2 ^ 30) (said : ∀ item ∈ items, inWord item = true)
     (gives : ∀ item ∈ items, ∀ now post, now.objects = state.objects → now.globals = state.globals → (Calls inWords key [.int item] now post held ↔ post (.value (.truth (fits item))) now)) (post : Post)
 include there few said gives
-theorem place_found : Calls inWords (key% "index_where (list<int>, (int) -> bool) -> int") [.object address, .function key held] state post ↔ post (.value (.int (position fits items))) state := by
+theorem place_found : Calls inWords (key% "index_where (list<int>, (int) -> bool) -> position") [.object address, .function key held] state post ↔ post (.value (.int (position fits items))) state := by
   refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
   have length : (numbers items).length = items.length := by simp [numbers]
   have counted := count_words (address := address) (items := numbers items) (by omega)
