@@ -42,7 +42,6 @@ test_it_wanted.wax: it is the last result at the top level
 test_it_wanted.wax: it is the last statement's value
 test_it_wanted.wax: last_doubled = it * 2
 test_julia_wanted.wax: each applies a function to every item
-test_kotlin_wanted.wax: ⋁ and ∧ are or and and, ∧ binding tighter
 test_maps_wanted.wax: set "a" of: held to: 1
 test_maps_wanted.wax: set … of: … to: writes an entry
 test_markup_wanted.wax: a handler writes a signal and the page shows it
@@ -81,7 +80,6 @@ test_return_wanted.wax: either_short(x) as int or text := if x > 0 then x else "
 test_return_wanted.wax: to calculate number a, number b as real:
 test_string_wanted.wax: names.upper is upper names
 test_subtype_lists_wanted.wax: an any's value as an optional subtype is the value
-test_truthiness_wanted.wax: and gives its first operand when it is falsy
 test_universe_wanted.wax: the type of a proposition is Prop
 test_use_wanted.wax: a missing part of a version is 0
 test_use_wanted.wax: versions compare part by part

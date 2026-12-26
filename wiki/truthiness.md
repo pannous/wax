@@ -44,6 +44,7 @@ yes  should be no!?-->
 when a is truthy, else a. So `7 and "hi"` is "hi", `0 or 5` is 5, and `or` gives a default:  
 `ø or 3` is 3, `name or "anonymous"` the name unless it is empty. A condition reads the result's truthiness, so  
 `if 0 or 5` is taken.  
+With a yes or no as one part, `and` and `or` give a yes or no: `xs and xs#1 > 0`.  
 
 This allows general natural usage of logic for ternary conditional operators:  
 `a and b or c` is similar to  

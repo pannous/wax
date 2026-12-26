@@ -37,9 +37,11 @@ rule $then... if $c => If($c, $then, ø)
 # `and` and `or` stop at the first part that decides: the second part runs only when needed, and a runs once.
 # `a or b` is chosen by a's type (wiki/optional.md "A value unless missing"): on an optional a unless it is missing,
 # so 0, "" and [] are values; on a bool? refused, as both readings fit; on a bool the logical or.
-rule $a and $b => If($a, $b, no)
+# `a and b` is b when a is truthy, else a, `0 and 5` is 0; with a yes or no as one part both words give a yes or no
+# (wiki/truthiness.md, core/analyze/conditions.wax)
+rule $a and $b => @operand(both) If($a, $b, no)
 # (the typed rules fire once a is typed, before b, so what a finds holds in b: `x == ø or x.size == 0`)
-rule $a or $b => { held = chain_before_or($a); If(held, held, $b) }
+rule $a or $b => { held = chain_before_or($a); @operand If(held, held, $b) }
 rule If(truthy($a: bool?), $a, $b) => refuse "or on a bool? reads two ways: write (flag ?? no) for its value, missing as no, or (flag ?? no) or other for the logical or"
 rule If(truthy($a: T?), $a, $b) => { value = $a; If(present(value), value, $b) }
 # `a implies b` (wiki/law.md) is no only when a holds and b does not; b runs only when a holds, as with `and`.
