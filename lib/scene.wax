@@ -9,6 +9,7 @@
 # - a kind's shape is a few boxes, each given in fractions of its size; what a renderer draws is a triangle list,
 #   scene_triangles, three corners [x, y, z] a triangle
 # - an unknown thing is refused, never guessed
+include "extra/fast_decimals.wax"
 use random
 
 SCENE_GAP := 2.0

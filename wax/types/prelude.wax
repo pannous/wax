@@ -11,9 +11,9 @@ use types.big
 
 /* `a ≈ b` holds within RELATIVE_TOLERANCE of either side, the looser `a ~ b` within ROUGH_TOLERANCE, both within
    ABSOLUTE_TOLERANCE near zero */
-RELATIVE_TOLERANCE := 0.000000001
-ROUGH_TOLERANCE := 0.01
-ABSOLUTE_TOLERANCE := 0.000000000001
+RELATIVE_TOLERANCE: float := 0.000000001
+ROUGH_TOLERANCE: float := 0.01
+ABSOLUTE_TOLERANCE: float := 0.000000000001
 # how many values a word of 32 bits holds, 2^32: its unsigned reading is its signed one plus this where negative
 WORD32_VALUES := 4294967296
 

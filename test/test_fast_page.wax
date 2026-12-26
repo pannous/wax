@@ -1,0 +1,13 @@
+# the examples of wiki/fast.md: decimals in a file that uses fast, and in one that does not
+use test.check
+use fast
+use test.exact_prices
+
+class Ball { x = 0.5; sides = [0.1, 0.2] }
+ball = Ball()
+ball.x = sin(0.0)
+check("a field given a decimal holds a float", ball.x, 0.0)
+ball.sides[0] = cos(0.0)
+check("so does a list in a field", ball.sides, [1.0, 0.2])
+check("a decimal is the float nearest it", .1 + .2 == .3, no)
+check("its own sums are exact", is_exact(), yes)

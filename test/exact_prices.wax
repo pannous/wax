@@ -1,0 +1,3 @@
+# a file test_fast_page.wax uses, exact because it does not use fast itself
+dime() := 0.1
+is_exact() := dime() + dime() + dime() == 0.3

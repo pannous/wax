@@ -181,12 +181,11 @@ choice_of(definition: Signature, reads: list<Node>, dispatch: Dispatch, s: Typin
 	Choice(tests_of(definition, reads, dispatch.types, s, dispatch.name), named_call(definition.name, [definition], given, dispatch.name, s))
 }
 /* the held values read as a definition wants them where no definition has their own types, by the reads typing uses
-   where the types are known, an int as a float: `xs#1 + 0.5` of xs: list<number> (wiki/number.md) */
+   where the types are known, an int or an exact decimal as a float: `xs#1 + 0.5` of xs: list<number> (wiki/number.md) */
 widened_reads(definition: Signature, dispatch: Dispatch, s: TypingState) as list<Node> := (1 to #dispatch.reads).map(at => {
 	held = dispatch.reads#at
-	read = new_reads(definition.parameters#at ?? ANY_TERM, s.reads).find(read => is_plain(read.given) and is_plain(read.read))
-	if read == ø or not at in tested_places(definition, dispatch.types, s) then held
-	else placed_like(If(boxed_tested(held, read.given, dispatch.name), named_call(read.word, [definition_keyed(read.key, s)!], [held], dispatch.name, s), held), dispatch.name)
+	if not at in tested_places(definition, dispatch.types, s) then held
+	else new_reads(definition.parameters#at ?? ANY_TERM, s.reads).filter(read => is_plain(read.read)).fold(held, (otherwise, read) => placed_like(If(boxed_tested(held, read.given, dispatch.name), named_call(read.word, [definition_keyed(read.key, s)!], [held], dispatch.name, s), otherwise), dispatch.name))
 })
 /* why no definition took the values: the one place tested, `initial("")` refused by its parameter's condition, wanted
    at the definition (a dispatcher serves every call of its types), else that none takes their types */

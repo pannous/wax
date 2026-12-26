@@ -81,7 +81,7 @@ operated_form(language: Language, n: Node) as Node := match n {
 	List(items, bracket, separator) => List(items.map(item => operated(language, item)), bracket, separator)
 	Key(left, Colon, right) => colon_read(language, left, right)
 	Key(left, Op.None, right) => Key(operated(language, left), Op.None, operated(language, right))
-	Key(left, op, right) => key_read(language, n, left, op as text, right)
+	Key(left, op, right) => key_read(language, n, left, text(op), right)
 	Symbol(spelling) => word_read(language, n, spelling)
 	_ => n
 }

@@ -42,6 +42,7 @@ use kernel.numbers
 use kernel.levels
 use kernel.recursors
 use core.rules.typed
+use core.parse.atoms
 
 # A rejected result conversion names the type the function promised.
 FUNCTION_GIVES := "the function says it gives"
@@ -173,7 +174,7 @@ class TypingState {
 	fixed: list<text> = []
 	widened: list<WiderType> = []
 	# The globals given values of other types, indexed by key, and the functions' reads of globals.
-	rebound_globals: list<text> = []
+	rebound_globals: list<Node> = []
 	# The globals some code gives another value than their first, by place key: none is a constant of the kernel (terms.wax global_constant).
 	changed_globals: list<text> = []
 	# whether proofs are read: by wax verify, and where the program asks `axioms of`, which a proof answers
@@ -353,7 +354,7 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 	library_typed = library_values(library).map(value => typed_form(value, s, top_frame(s), ø))
 	noted = #widened
 	typed = try typed_form(program, s, top_frame(s), ø) catch (e: text) { refused_all(s, [e.message]) }
-	if #widened > noted { refused_all(s, []) }
+	global_reads_checked(noted, s)
 	/* A build proves nothing (wiki/proof.md): where the provers answer, wax verify's, the library's laws tell the kernel
 	   what the words their statements call compute; only those calling a word the program
 	   reached are tried, as a law about words it never calls tells it nothing. */
@@ -364,7 +365,6 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 			law_tried(law, s)
 		}
 	}
-	global_reads_checked(s)
 	conditions = conditions_typed(s)
 	if s.refusals { refusals_kept(s) }
 	for retyping in s.retypings { hint(retyping) }
@@ -515,7 +515,7 @@ form_typed(n: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := ma
 	# a proof's word, `refl`, also where it names a library case, as Equal.refl, wherever its enum is not the type wanted
 	Symbol(name) => if PROOF_WORDS.contains(name) and (question_word(n, name) or expected != ø and is_bound(n, DefinitionKind.Case) and expected_holder(enum_declaring(s.records, n), expected) == ø) then proof_typed(n, name, expected) else name_typed(n, s, f, expected)
 	# a narrow float wanted is made of the numeral by its own word: `x: float32 = 1.5` (wiki/primitive.md)
-	Number(value) => if expected != ø and WORD_LAYOUTS.get(type_text(expected!)) == F32 then word_called(n, type_text(expected!), [typed_form(n, s, f, ø)], expected, s, f) else with_type_of(n, if value is int then whole_type(n, value, expected) else if fact_of(n, WHOLE_DIGITS) != ø then INT_TERM else FLOAT_TERM)
+	Number(value) => if expected != ø and WORD_LAYOUTS.get(type_text(expected!)) == F32 then word_called(n, type_text(expected!), [typed_form(n, s, f, ø)], expected, s, f) else if value is int or has_fact(n, WHOLE_DIGITS) then with_type_of(n, if value is int then whole_type(n, value, expected) else INT_TERM) else if expected == FLOAT_TERM then with_type_of(n, FLOAT_TERM) else decimal_typed(n, s, f)
 	/* a type as a value, typed already (type_value), stays the type it denotes when a statement in a type's place is
 	   typed again as the kernel reads it (core/analyze/calls.wax statement_term) */
 	Text(value) => if has_fact(n, DENOTES) then n else if #value == 1 and expected != ø and type_text(expected!) == CODEPOINT_TYPE then with_type_of(refitted(Number(ord(value.codepoints#1)), n), CODEPOINT_TERM) else with_type_of(n, TEXT_TERM)
@@ -524,6 +524,16 @@ form_typed(n: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := ma
 	Empty => with_type_of(n, EMPTY_TERM)
 	# a type written where a value stands, `vector(int, 3)`, is the type as a value
 	_ => if is_type_written(n) then written_type_value(n, s, f) else refused(n, "the typing stage reads only kernel forms")
+}
+/* a decimal literal is the exact number it writes, `0.1` decimal(1, 1), made by the types module's word (types/exact.wax)
+   and holding the literal, which a float wanted takes in its place (calls.wax as_read); `1e-7` is a float (wiki/number.md),
+   and so is each in a fast build, whose ints are machine words (wiki/fast.md) */
+decimal_typed(n: Node, s: TypingState, f: TypeFrame) as Node := {
+	written = GLYPH_DECIMALS.keys.fold((text_of(fact_of(n, WRITTEN)) ?? "${n}").replace("_", ""), (digits, glyph) => digits.replace(glyph, GLYPH_DECIMALS[glyph]))
+	if fast_of(s) or written.contains("e") or written.contains("E") { return with_type_of(n, FLOAT_TERM) }
+	halves = written.split(".")
+	made = typed_form(placed_like(Call(fact_of(n, DECIMAL)!, [whole(halves.join("")), Number(#(halves#2))].map(part => placed_like(part, n))), n), s, f, ø)
+	if value_type(made) == FLOAT_TERM then with_type_of(n, FLOAT_TERM) else with_fact(made, DECIMAL, n)
 }
 # a whole numeral's type: the whole word wanted, `x: i32 = 5`, else int; refused where it does not fit the word's bits
 whole_type(n: Node, value: int, expected: Term?) as Term := {
@@ -845,13 +855,13 @@ receiver_of(name: Node) as Node := with_fact(with_binding(symbol(SELF_WORD), Def
 class WiderType { key: text; type: Term; at: Node }
 widening_of(name: Node, s: TypingState) as WiderType? := s.widened.reverse.find(each => each.key == place_key(defined_at(name)))
 widened_type(name: Node, s: TypingState) as Term? := (widening_of(name, s) ?? return ø).type
-# the name holds the type these and its last widening join in, any where that is a union, or the collection it holds has items of it; no where that is no news
+# the name holds the type these and its last widening join in, any where that is a union, or the collection it holds has items of it; no where that is no news, and for a parameter, whose type its function or the call gives
 widened(name: Node, types: list<Term?>, at: Node, s: TypingState, collection: Term? = ø) as bool := {
 	late = widened_type(name, s)
 	joined = filled(s.el, joined_all(types + [if collection == ø or late == ø then late else arguments(late!).last].filter(type => type != ø), s) ?? return no)
 	item = if is_union(joined) then ANY_TERM else joined
 	type = if collection == ø then item else apply_all(head(collection!), arguments(collection!).take(#arguments(collection!) - 1) + [item])
-	if place_key(defined_at(name)) in s.fixed or has_unknowns(type, s.el) or late == type then no else { s.widened.add(WiderType(place_key(defined_at(name)), type, at)); yes }
+	if is_bound(name, DefinitionKind.Parameter) or place_key(defined_at(name)) in s.fixed or has_unknowns(type, s.el) or late == type then no else { s.widened.add(WiderType(place_key(defined_at(name)), type, at)); yes }
 }
 items_widened(held: Node, given: Term?, at: Node, s: TypingState) := if is_variable(held) and type_word(value_type(held)!) in COLLECTION_WORDS then widened(held, [arguments(value_type(held)!).last, given], at, s, value_type(held))
 name_set_typed(n: Node, place: Node, value: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
@@ -870,7 +880,10 @@ name_set_typed(n: Node, place: Node, value: Node, s: TypingState, f: TypeFrame, 
 	if declared != ø and not is_definer(name) and not key in s.unset and (variable_type(name, s, f) ?? wanted!) != wanted! { rebound(name, s, f) }
 	signalled = if declared == ø and wanted != ø and not is_definer(name) then signal_set(n, typed_form(name, s, f, ø), value, s, f) else ø
 	if signalled != ø { return signalled! }
-	given = empty_given(typed_form(value, s, f, wanted ?? result_chosen(value, expected, s)))
+	# a list keeps its own items' type where they do not fit the type guessed from the name's first list
+	guessed: Term? = if item_type(wanted) != ø and not key in s.fixed then wanted else ø
+	fitting: Node? = if guessed != ø then passed(s, () => typed_form(value, s, f, guessed)) else ø
+	given = empty_given(fitting ?? typed_form(value, s, f, (if guessed == ø then wanted else ø) ?? result_chosen(value, expected, s)))
 	# a value a rule holds, `a or 5`, keeps the type its name was declared with
 	if wanted == ø and fact_of(name, FRESH) != ø and wraps(value_type(as_declared(given)), value_type(given)) { wanted = value_type(as_declared(given)) }
 	# the type a function above read a global as is the one written here
@@ -906,8 +919,8 @@ name_set_typed(n: Node, place: Node, value: Node, s: TypingState, f: TypeFrame, 
 	# a name that may be missing is known to hold the value it was just given, `x: int? = ø; x = 4; x + 1`
 	if wraps(held, type) and type not in [EMPTY_TERM, ANY_TERM] { f.present = f.present + [found_present(name, 1, held, is_missing)].compact() }
 	if findings is not empty { f.held = f.held + [HeldCondition(key, findings)] }
-	value = fitted ?? given
-	with_type_of(refitted(Set(with_binder_made(with_name_fact(bound_place(place, name, f), TYPE, type_fact(held)), value, s, f), value), n), held)
+	stored = fitted ?? given
+	with_type_of(refitted(Set(with_binder_made(with_name_fact(bound_place(place, name, f), TYPE, type_fact(held)), stored, s, f), stored), n), held)
 }
 
 # A counted loop has an int for its place in the body.
@@ -1126,8 +1139,9 @@ variables_added(name: Node, variable: Binding, s: TypingState, f: TypeFrame) := 
 } else {
 	f.variables += [variable]
 }
-# A variable's type is its binding's type on this path (core/analyze/flow.wax).
-variable_type(name: Node, s: TypingState, f: TypeFrame) as Term? := settled_optional(type_keyed(place_key(definer_in(name, f.bound)), variables_of(name, s, f)), s)
+/* A variable's type is its binding's type on this path (core/analyze/flow.wax); one just widened is read as the wider
+   type at once, so the names given values made of it widen in the same typing. */
+variable_type(name: Node, s: TypingState, f: TypeFrame) as Term? := settled_optional((if s.widened is not empty and rebound_definer(name, f.bound) == ø then widened_type(name, s) else ø) ?? type_keyed(place_key(definer_in(name, f.bound)), variables_of(name, s, f)), s)
 # The type of this key among the bindings.
 type_keyed(key: text, bindings: list<Binding>) as Term? := (bindings.find(each => each.key == key) ?? return ø).type
 # The type a surrounding condition finds for a variable, or ø if none finds it.

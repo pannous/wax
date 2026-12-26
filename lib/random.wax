@@ -22,7 +22,7 @@ next_word(rng: Random): int := {
 	splitmixed(rng.seed)
 }
 # a float from 0 up to 1
-next_float(rng: Random): float := word_unsigned_shifted(next_word(rng), 64 - FLOAT_BITS) / 2.0 ^ FLOAT_BITS
+next_float(rng: Random): float := float(word_unsigned_shifted(next_word(rng), 64 - FLOAT_BITS)) / two_to(FLOAT_BITS)
 # a whole number from 0 up to n
 next_below(rng: Random, n: int): int := {
 	if n <= 0 { raise "random_below(${n}): n must be above 0" }

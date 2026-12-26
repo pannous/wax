@@ -203,14 +203,10 @@ Wax: `1/4+1/4 → 0.5`: type inference knows `/` never yields an Int (`analyzer:
 
 ### Decimal fractions  
 **Python, JS, Java, C, …**: `0.1 + 0.2 == 0.3` → *false* (`0.30000000000000004`), `1/3*3 == 1` → *false* in some cases  
-Wax: a decimal literal is a float, divisions of integers are exact:  
-`0.1+0.2 == 0.3 → no` with the warning "use ≈", `1/10 + 2/10 == 3/10 → yes`, `1/3 + 1/3 → 2/3`, `1/3*3==1 → yes`,  
-`2^-2 → 1/4`. `exact x = 0.1` or `0.1l` keeps a decimal exact.  
-Other floats: `sin` and other transcendental functions, `sqrt` of a non-square, fractional powers, host values  
-(`mouse_x`, time, audio samples), `as float` and e-notation (`1.5e-7`). A float spreads to what it meets, only where it  
-meets it: `mouse_x + 1/2` is a float; `==` warns only when a float is involved, fix: use `≈`.  
-Footgun kept small: exact math is slower than f64 in a hot loop, so a host value or `as float` puts a pixel or sample loop on  
-floats (a finger-paint stroke 3.3 → 0.3 ms).  
+Wax: a decimal is exact: `0.1 + 0.2 == 0.3 → yes`, `1.0 / 3 * 3 == 1 → yes`.  
+A float is rounded, and only where one is asked for or met (`x: float = 0.1`, `mouse_x * 0.5`, `sin(0.5)`).  
+Footgun kept small: exact numbers are slower than floats and their digits grow in long loops of `*`; write  
+`x: float = 1.0` there.  
 An Int handle may point at a `$Ratio` next to the `$BigInt`s, so integers keep the i64 fast path and only the slow paths  
 see ratios <!-- src/wasm_emitter/exact.rs -->. `x /= y` keeps an integer `x` an integer (truncating), `as int` truncates a ratio.  
 
@@ -823,9 +819,7 @@ Under floats this stays false forever; the choice is exact numbers (slower) or f
 Alleviation: Have simple, memorable names for both: float (f64) and real  
 Alleviation: Pick either fast or lawful float `fast x=3.3` or `x=3.3 as float` vs  `real x=3.3`  `x=3.3 as real` `exact x=3.3` `x=3.3:exact`  
 `x = 3.3` fast or real, which should be the default??  
-<!-- Decision (exact-default, 2026-10-10, superseding 2026-09-28's exact decimals) --> A decimal is a float; fractions of  
-integers stay exact. Wax: `(0.1+0.2)+0.3 == 0.1+(0.2+0.3) → no`, with the warning "use ≈"; `(1/10+2/10)+3/10 ==  
-1/10+(2/10+3/10) → yes`; `exact x = 0.1` keeps a decimal exact.  
+A decimal is exact: `(0.1+0.2)+0.3 == 0.1+(0.2+0.3) → yes`. A float is asked for: `x: float = 3.3`, `3.3 as float`.  
 Names: `exact` (alias `real`, strictly ℚ plus π, ℯ and roots, not all of ℝ) and `float` (aliases `fast`, `f64`, `double`).  
 Spellings: `exact x=3.3`, `x:exact=3.3`, `x=3.3 as exact`; `fast x=3.3`, `x:float=3.3`, `x=3.3 as float`.  
 `as` converts the whole expression to its left (`2 * 1.5 as int → 3`, with a warning offering both readings); the tight form sits  

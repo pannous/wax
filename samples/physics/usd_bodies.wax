@@ -6,6 +6,7 @@
 # sphere, the spring's stiffness the pair's reduced mass times ROUGHNESS / dt squared, so a 0.7 g brick and a 16 kg
 # dumbbell rest equally steady at one step; the damping is the one whose bounce is the material's restitution, the
 # sideways push the sliding speed's, capped by Coulomb's friction.
+use fast
 use math
 use text
 

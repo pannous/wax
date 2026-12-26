@@ -11,6 +11,7 @@
 # a·e1 + b·e2 + c·e0; space's point is e123 + x·e032 + y·e013 + z·e021, its plane a·x + b·y + c·z + d = 0 is
 # a·e1 + b·e2 + c·e3 + d·e0. The dual is the right complement, e_m ∧ dual(e_m) = I, which needs no metric and so works
 # in the degenerate PGA metrics.
+include "extra/fast_decimals.wax"
 use bits
 use list
 

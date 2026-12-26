@@ -3,6 +3,7 @@
 # function of the column and row. Each change gives a new picture: flipped, mirrored, cropped, tinted, grayed, blurred,
 # each_pixel. paint shows one in the window, with no window (`--no-window`) as a PNG in the temporary folder; save
 # writes a .bmp, by any other name a PNG
+include "extra/fast_decimals.wax"
 use bits
 use color
 use file
