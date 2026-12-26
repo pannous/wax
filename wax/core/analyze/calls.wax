@@ -524,7 +524,7 @@ statement_at(statement: Term, typed: TypedFunction, given: list, s: TypingState,
 	needed = scope_closed(reading.c, free_variables(statement).map(free))
 	read = (1 to #given).list().filter(at => needed.contains(locals#at.variable))
 	over = read.map(at => locals#at)
-	fitted = terms_applied(lambdas(over, BOOL_TERM), read.map(at => given#at), reading) ?? return ø
+	fitted = terms_applied(lambdas(over, BOOL_TERM), read.map(at => stated_value(given#at, reading)), reading) ?? return ø
 	restated(TYPES.environment, beta(lambdas(over, statement), arguments(fitted)))
 }
 /* a value's own word, a function of that name taking one parameter as takes has it: a map's, `m.keys`, beside its
