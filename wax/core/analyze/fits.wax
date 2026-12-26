@@ -389,6 +389,8 @@ at_tails(n: Node, f: (Node) -> Node) as Node? := match n {
 	}), n)
 	_ => ø
 }
+# a call whose function has no known result yet, where a value is wanted: refused only if that function gives none, else typed again (calls.wax shaped_typed)
+left_open(n: Node, refusal: text, s: TypingState) as Node := { for typed in s.functions.filter(each => each.called_unknown and not each.done and each.unknown_result == text_of(fact_of(n, RESULT_UNKNOWN))) { typed.stopped = refusal }; n }
 converted(n: Node, wanted: Term, s: TypingState, at: Node, place: text, f: TypeFrame?, before: list<Node> = [], said: text? = ø) as Node := {
 	# Code that never finishes gives nothing to convert.
 	if jumps(n) { return n }
@@ -397,7 +399,7 @@ converted(n: Node, wanted: Term, s: TypingState, at: Node, place: text, f: TypeF
 	fitted = part => converted(part, wanted, s, at, place, f, before)
 	# an arm that gives nothing gives ø, the others their values: `if k > 1 then 5 else log(k)` where an any is wanted
 	if value_type(n) == ø and not has_fact(n, RESULT_UNKNOWN) { return with_type_of(at_tails(n, fitted) ?? fitted(empty_given(n)), wanted) }
-	given = value_type(n) ?? refused(at, "this gives no value, ${place} ${type_text(wanted)}")
+	given = try value_type(n) ?? refused(at, "this gives no value, ${place} ${type_text(wanted)}") catch (refusal: text) { return left_open(n, refusal.message, s) }
 	if built_as(n, wanted) { return with_type_of(n, wanted) }
 	/* two members of one family are as they are where the kernel finds their indices equal, `Even(0 + 2 + 2)` and `Even(4)`;
    a subtype's values meet its condition, which a check tests, `int where it < n` at 3 and at 1 */
@@ -546,6 +548,7 @@ unboxed(n: Node) as Node := match n {
    it, `if n is i32 then n else i32(n)`, any other value as it is */
 as_wanted(n: Node, wanted: Term?, s: TypingState, f: TypeFrame?) as Node := {
 	if wanted == ø or jumps(n) { return n }
+	if value_type(n) == ø and has_fact(n, RESULT_UNKNOWN) { return converted(n, wanted!, s, n, FUNCTION_GIVES, f) }
 	if empty_written(n) and settled_container(wanted, n, s) { return termed(with_type_of(n, wanted), s, f) }
 	way = conversion(value_type(n), wanted, s)
 	if way == ø { return if f != ø and found_type(path_key(n) ?? "", (f!).present) == wanted then word_called(n, type_word(wanted!), [n], wanted, s, f) else if int_in(n) == ø then n else with_type_of(n, whole_type(n, int_in(n)!, wanted)) }
