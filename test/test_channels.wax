@@ -29,3 +29,11 @@ check("an empty list grows by a value held as any", grown, [3])
 handed = channel()
 go { for n in 1 to 2 { send n * 10 to handed }; handed.close() }
 check("send v to ch sends the value", [handed.receive(), handed.receive()], [10, 20])
+# channel "name" is the machine-wide channel of that name (wiki/async.md "Channels"), values crossing as JSON has them
+machine = channel "wax-test-channels"
+beside = channel "wax-test-channels"
+machine.send({a: [1, 2]})
+send 3 to machine
+check("a machine-wide channel gives a map as it was sent", machine.receive(), {a: [1, 2]})
+check("and its values in the order they were sent", machine.receive(), 3)
+check("every channel of the name receives each value", [beside.receive(), beside.receive()], [{a: [1, 2]}, 3])

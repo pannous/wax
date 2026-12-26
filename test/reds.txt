@@ -308,9 +308,6 @@ test_conversion_wanted.wax: as! forces a value by the wanted type's lossy rule: 
 test_conversion_wanted.wax: as! wraps 2^63 into an i64
 test_conversion_wanted.wax: as! wraps an int into an i32: 2^31
 test_conversion_wanted.wax: as! wraps an int into an i32: 2^40
-test_channels_wanted.wax: channel "chat" is the machine-wide channel of that name, listening from its assignment on
-test_channels_wanted.wax: chat = channel "chat"
-test_channels_wanted.wax: chat.send("hi")
 test_keyword_wanted.wax: added(all [1, 2], 10)
 test_keyword_wanted.wax: count ring.listeners
 test_keyword_wanted.wax: interpret held_code
