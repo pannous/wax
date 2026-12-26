@@ -196,9 +196,12 @@ joins rests on Quot.sound, propext
 compares rests on Classical.choice, Quot.sound, propext
 loaded_serves rests on Classical.choice, Quot.sound, propext
 statements_run rests on Classical.choice, Quot.sound, propext"
-check "the kernel program's emitted statements, run in the store its loading leaves, pass yes, yes and no on to the host, each on its line, or the first bytes of that and the program ends" "$(lean_modules printed program)" \
+check "the kernel program's emitted main, called in the store its loading leaves, passes yes, yes and no on to the host, each on its line, or the first bytes of that and the program ends" "$(lean_modules printed wrapped program)" \
 "program_says rests on Classical.choice, Quot.sound, propext
-statements_say rests on Classical.choice, Quot.sound, propext"
+Goes.wrapped rests on Classical.choice, Quot.sound, propext
+Goes.tried rests on Classical.choice, Quot.sound, propext
+statements_say rests on Classical.choice, Quot.sound, propext
+main_says rests on Classical.choice, Quot.sound, propext"
 check_compiled "print and what it does with the memory it shares with the host are compiled to what their forms mean" terms \
 "  bytes_placed(text) → int
   print(text)

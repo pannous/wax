@@ -169,6 +169,13 @@ theorem label_ends (h : Within d z stack (.LABEL_ arity continuation body :: res
   | value yes => exact absurd rfl yes
   | plain no => exact nomatch no
 
+/-- And so does the inside of a handler, which may take what is thrown there. -/
+theorem handler_ends (h : Within d z stack (.HANDLER_ arity catches body :: rest) after outcome) :
+    ∃ lower between inside given, lower < d ∧ Within lower z [] body between inside ∧ LeavesHandler between arity catches inside given ∧ Within lower between stack (given ++ rest) after outcome := by
+  cases h with
+  | handler body leaves h => exact ⟨_, _, _, _, Nat.lt_succ_self _, body, leaves, h⟩
+  | value yes => exact absurd rfl yes
+  | plain no => exact nomatch no
 /-- So does a function's body, in its own frame; it and what runs on are lower than the call. -/
 theorem frame_ends (h : Within d z stack (.FRAME_ arity own body :: rest) after outcome) :
     ∃ lower between inside given, lower < d ∧ Within lower (z.1, own) [] body between inside ∧ LeavesFrame (between.1, z.2) arity inside given ∧ Within lower (between.1, z.2) stack (given ++ rest) after outcome := by
@@ -177,6 +184,22 @@ theorem frame_ends (h : Within d z stack (.FRAME_ arity own body :: rest) after 
   | value yes => exact absurd rfl yes
   | plain no => exact nomatch no
 
+/-- A block with nothing on the stack runs its body under its label, whatever its type. -/
+theorem open_block_ends {z : state} (h : Within d z [] (.BLOCK type body :: rest) after outcome) :
+    ∃ lower between inside given arity, lower < d ∧ Within lower z [] body between inside ∧ LeavesLabel arity [] inside given ∧ Within lower between [] (given ++ rest) after outcome := by
+  obtain ⟨under, held, between, given, shape, ⟨values, takes, gives, _, _, rfl, rfl, rfl⟩, h⟩ := follows.ends rfl rfl h
+  obtain ⟨rfl, none_⟩ := List.append_eq_nil_iff.mp shape.symm
+  rw [none_] at h
+  obtain ⟨_, _, _, _, less, body, leaves, h⟩ := label_ends h
+  exact ⟨_, _, _, _, _, less, body, leaves, h⟩
+/-- A block that catches runs its body under its label and its handler. -/
+theorem try_ends {z : state} (h : Within d z [] (.TRY_TABLE type catches body :: rest) after outcome) :
+    ∃ lower between inside given arity, lower < d ∧ Within lower z [] [.LABEL_ arity [] body] between inside ∧ LeavesHandler between arity catches inside given ∧ Within lower between [] (given ++ rest) after outcome := by
+  obtain ⟨under, held, between, given, shape, ⟨values, takes, gives, _, _, rfl, rfl, rfl⟩, h⟩ := follows.ends rfl rfl h
+  obtain ⟨rfl, none_⟩ := List.append_eq_nil_iff.mp shape.symm
+  rw [none_] at h
+  obtain ⟨_, _, _, _, less, body, leaves, h⟩ := handler_ends h
+  exact ⟨_, _, _, _, _, less, body, leaves, h⟩
 /-- A block of no parameters runs its body under its label. -/
 theorem block_ends {z : state} (h : Within d z stack (.BLOCK (._RESULT type) body :: rest) after outcome) :
     ∃ lower between inside given, lower < d ∧ Within lower z [] body between inside ∧ LeavesLabel type.toList.length [] inside given ∧

@@ -84,6 +84,8 @@ def does : instr → Rule
   | .IF type yes no => fun z held after given => ∃ c, held = [.CONST (.I32 c)] ∧ after = z ∧ given = [.BLOCK type (if c = 0 then no else yes)]
   | .BLOCK type body => fun z held after given => ∃ values takes gives, blocktype_ z type = some (takes, gives) ∧ values.length = takes.length ∧
       held = vals_to_instrs values ∧ after = z ∧ given = [.LABEL_ gives.length [] (vals_to_instrs values ++ body)]
+  | .TRY_TABLE type catches body => fun z held after given => ∃ values takes gives, blocktype_ z type = some (takes, gives) ∧ values.length = takes.length ∧
+      held = vals_to_instrs values ∧ after = z ∧ given = [.HANDLER_ gives.length catches [.LABEL_ gives.length [] (vals_to_instrs values ++ body)]]
   | .CALL x => fun z held after given => ∃ address callee, (moduleinst_z z).FUNCS[x.toNat]? = some address ∧ (funcinst_z z)[address]? = some callee ∧
       held = [] ∧ after = z ∧ given = [.REF_FUNC_ADDR address, .CALL_REF (.deftype callee.TYPE)]
   | .RETURN_CALL x => fun z held after given => ∃ address callee, (moduleinst_z z).FUNCS[x.toNat]? = some address ∧ (funcinst_z z)[address]? = some callee ∧
@@ -244,6 +246,7 @@ theorem own_follows {start next : config} (step : Step start next) : ¬ Amid Ref
     all_goals root same
     case block => exact ⟨_, _, _, by assumption, by assumption, rfl, rfl, by simp_all⟩
     case loop => exact ⟨_, _, _, by assumption, by assumption, rfl, rfl, by simp_all⟩
+    case try_table => exact ⟨_, _, _, by assumption, by assumption, rfl, rfl, by simp_all⟩
     case call => exact ⟨_, _, by assumption, by assumption, rfl, rfl, by simp_all⟩
     case return_call => exact ⟨_, _, by assumption, by assumption, rfl, rfl, by simp_all⟩
     case call_ref_null => exact .inr ⟨rfl, .inl ⟨rfl, rfl⟩⟩

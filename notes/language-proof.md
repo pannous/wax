@@ -53,7 +53,8 @@ host of its own. WasmPi's `Step` has no rule for a call of a host function: `hos
 was seen in the store as data segments of its own. `memory.lean` and `crossing.lean` prove the instructions that read,  
 write and grow that memory, `held.lean` the check that a list of bytes fits. `written.lean`, `printing.lean` and  
 `saying.lean` follow `print` through its forms, `printed.lean` a program's statements, and `program.lean` puts that  
-together with the emitted code: what the program says, said of its bytes.  
+together with the emitted code: what the program says, said of its bytes. `wrapped.lean` takes it out through the functions  
+that only call or try it, up to the module's `main`.  
 
 ## How a theorem is tied to the source  
 
