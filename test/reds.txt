@@ -38,9 +38,6 @@ test_interpret_wanted.wax: interpret runs a block fully
 test_interpret_wanted.wax: interpret runs a text as code
 test_interpret_wanted.wax: with: names the values the code sees
 test_interpret_wanted.wax: use interpret
-test_it_wanted.wax: it is the last result at the top level
-test_it_wanted.wax: it is the last statement's value
-test_it_wanted.wax: last_doubled = it * 2
 test_julia_wanted.wax: each applies a function to every item
 test_maps_wanted.wax: set "a" of: held to: 1
 test_maps_wanted.wax: set … of: … to: writes an entry

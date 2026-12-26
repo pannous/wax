@@ -662,6 +662,8 @@ resolved_named(name: Node, named: list<Definition>, given: int?, scope: Scope, d
 		/* a letter its function's parameters write is its function's, what the call binds it to: typing reads it
 		   (types.wax letter_function); any other is a name nothing defines */
 		if scope.letters.contains(text(name)) { return name }
+		# an `it` no block or loop binds is the last result, which typing finds (types.wax result_read)
+		if IT_WORD == text(name) { return with_binding(name, Global) }
 		alias = word_aliased(name)
 		if alias != text(name) and (PROOF_SPELLINGS.contains(alias) or not definitions_meant(alias, scope) is empty or scope.standard.has(alias)) {
 			return resolved_taking(refitted(symbol(alias), name), given, scope, depth)
