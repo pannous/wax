@@ -145,7 +145,7 @@ joined(into: Grammar, from: Grammar) := {
 rows_joined(into: list<T>, from: list<T>, name_of: (T) -> text, both: (T, T) -> T) := {
 	for row in from {
 		at = into.index_where(other => name_of(other) == name_of(row))
-		if at == 0 { into.add(row) } else { into[at - 1] = both(into[at - 1], row) }
+		if at == 0 { into.add(row) } else { into#at = both(into#at, row) }
 	}
 }
 /* an operator's group in one fixity as two used grammars have it: both the same, the one that has it, else the one a

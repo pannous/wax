@@ -81,7 +81,7 @@ combined(value: float, a: Gaussian, da: float, b: Gaussian, db: float): Gaussian
 	for c in b.contributions {
 		at = merged.index_where(m => m.id == c.id)
 		if at == 0 { merged.add(Contribution(c.id, c.amount * db)) }
-		else { merged[at - 1] = Contribution(c.id, merged#at.amount + c.amount * db) }
+		else { merged#at = Contribution(c.id, merged#at.amount + c.amount * db) }
 	}
 	Gaussian(value, merged)
 }
