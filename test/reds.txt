@@ -325,7 +325,6 @@ wax/test_trait_wanted.wax: a parameter asks for a list of values that conform to
 test_storage_wanted.wax: a stored table gives its rows back as instances
 test_storage_wanted.wax: stored_save("users", [User("Ada", 36), User("Bo", 20)])
 test_number_wanted.wax: 0.3̅ * 3
-test_number_wanted.wax: 3 .* 3
 test_number_wanted.wax: a division of two int parameters stays exact: halved(1, 3) + halved(1, 3)
 test_number_wanted.wax: denominator(-1/3)
 test_number_wanted.wax: divisions of integers are exact

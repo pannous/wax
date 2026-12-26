@@ -77,7 +77,8 @@ pairs(xs: list<T>) as Range := 1 to #xs
 +=(xs: list<T>, more: list<T>) as list<T> := { xs.extend(more); xs }
 +=(xs: list<T>, item: T) as list<T> := { xs.add(item); xs }
 /* Element-wise arithmetic (wiki/Footguns.md "lists") combines two lists of one size item by item, `[1, 2] .* [3, 4]` is
-   [3, 8], or combines each item with one number, `[1, 2, 3] .+ 4` is [5, 6, 7]. */
+   [3, 8], or combines each item with one number, `[1, 2, 3] .+ 4` is [5, 6, 7]; two values that are no lists are
+   combined as they are, `3 .* 3` is 9 (wiki/number.md). */
 paired(xs: list<T>, ys: list<U>, f: (T, U) -> V) as list<V> := {
 	if #xs != #ys { raise "element-wise arithmetic needs lists of one size, not ${#xs} and ${#ys}" }
 	((0) .. #xs).map(i => f(xs[i], ys[i]))
@@ -120,6 +121,11 @@ law zeros_repeat(value: T, count: int, held: count >= 0, fits: count <= LONGEST_
 .*(x: T, ys: list<U>) := spread(x, #ys) .* ys
 ./(x: T, ys: list<U>) as list<float> := spread(x, #ys) ./ ys
 .^(x: T, ys: list<U>) := spread(x, #ys) .^ ys
+.+(x: T, y: U) := x + y
+.-(x: T, y: U) := x - y
+.*(x: T, y: U) := x * y
+./(x: T, y: U) := x / y
+.^(x: T, y: U) := x ^ y
 # Removing an item at a place counting from 0 moves the items after it down one, in their order.
 remove_at(xs: list<T>, at: int) as T := {
 	if at < 0 or at >= #xs { raise "this list has no item at this place" }
