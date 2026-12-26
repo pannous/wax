@@ -172,7 +172,7 @@ route_part_name(part: text): text := {
 	name = part[1 ..]
 	ends = name.codepoints.map(c => NAME_ENDS.contains("${c}"))
 	at = ends.index_of(yes)
-	if at == 0 then name else name[0 .. at - 1]
+	if at == 0 then name else name[0 .. at]
 }
 # the type a parameter declares (":id:int" gives "int"), "" when it declares none
 route_part_type(part: text): text := {

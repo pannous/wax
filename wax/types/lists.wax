@@ -61,6 +61,18 @@ copy(xs: list<list<T>>) as list<list<T>> := xs.map(items => copy(items))
 copy(xs: list<map<K, V>>) as list<map<K, V>> := xs.map(m => copy(m))
 # A list's items from one place up to an end, counting from 0: `[1, 2, 3].slice(0, 2)` is [1, 2] (wiki/welcoming.md).
 slice(xs: list<T>, from: int, end: int) as list<T> := xs[from .. end]
+/* A range with a position among its bounds: the numbers as written, which it is wherever a range is wanted, and the
+   indexes a slice takes, each position counted as one, so `xs[p .. q]` starts at the item `xs[p]` is (wiki/indexing.md). */
+class Stretch { numbers: Range; indexes: Range }
+Range(from: position, last: position) as Stretch := Stretch(Range(int(from), int(last)), Range(int(index(from)), int(last) - 1))
+Range(from: position, last: int) as Stretch := Stretch(Range(int(from), last), Range(int(index(from)), last))
+Range(from: int, last: position) as Stretch := Stretch(Range(from, int(last)), Range(from, int(last) - 1))
+slice(xs: list<T>, r: Stretch) as list<T> := slice(xs, r.indexes)
+slice(t: text, r: Stretch) as text := slice(t, r.indexes)
+walked(r: Stretch) as Range := r.numbers
+text(r: Stretch) as text := text(r.numbers)
+@read Range(r: Stretch) as Range := r.numbers
+@read list(r: Stretch) as list<int> := list(r.numbers)
 # A list's items at a range of positions, counting from 1: `[10, 20, 30]#(2 to 3)` is [20, 30] (wiki/indexing.md).
 #(xs: list<T>, r: Range) as list<T> := xs[r.from - 1 .. r.last]
 # A `for` loop walks a value itself, taking its items by place; a map has its own (types/maps.wax).

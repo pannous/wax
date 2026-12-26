@@ -30,3 +30,12 @@ check("a text's too", ["abc"[-1], "abc"#-2], ["c", "b"])
 ends[-1] = 33
 ends#-3 = 11
 check("and is set from the end", ends, [11, 20, 33])
+# a position beside brackets is converted to an index, in a slice's bounds as alone, and its sums stay positions
+tens = [10 20 30 40]
+from = tens.index_of(20)
+end = tens.index_of(40)
+check("a position in brackets reads its item", [tens[from], tens[from + 1], tens[1 + from]], [20, 30, 30])
+check("a slice starts at a position's item", [tens[from ..], tens[from .. #tens]], [[20, 30, 40], [20, 30, 40]])
+check("a slice ends before a position's item", [tens[.. end], tens[0 .. end], tens[from .. end]], [[10, 20, 30], [10, 20, 30], [20, 30]])
+check("a text's slice too", "warp"["warp".find("a") ..], "arp")
+check("a range of positions walks its numbers", (from to end).map(p => p), [2, 3, 4])

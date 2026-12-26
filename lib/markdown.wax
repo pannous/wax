@@ -232,10 +232,10 @@ target_at(t: text, from: int): Target? := {
 	if char_at(t, from) != "(" { return ø }
 	close = find(t[from:], ")")
 	if close == 0 { return ø }
-	inside = trim(t[from + 1:from + close - 1])
+	inside = trim(t[from + 1:from + close])
 	quote = find(inside, " \"")
-	url = if quote == 0 then inside else trim(inside[0:quote - 1])
-	title = if quote == 0 then "" else inside[quote + 1:#inside - 1]
+	url = if quote == 0 then inside else trim(inside[0:quote])
+	title = if quote == 0 then "" else inside[quote + 2:#inside - 1]
 	bare = if url.starts_with("<") and url.ends_with(">") then url[1:#url - 1] else url
 	Target(bare, title, from + close)
 }
@@ -274,13 +274,13 @@ bracket_end(t: text, from: int): int := {
 }
 is_entity(t: text, at: int): bool := {
 	semi = find(t[at:], ";")
-	semi > 2 and semi < 12 and t[at + 1:at + semi - 1].codepoints.all(c => is_word_char(text(c)) or c == '#')
+	semi > 2 and semi < 12 and t[at + 1:at + semi].codepoints.all(c => is_word_char(text(c)) or c == '#')
 }
 
 # the address of an autolink <scheme:…> or <name@host> at the place, "" for none
 autolink_of(t: text, at: int): text := {
 	close = find(t[at:], ">")
-	address = if close == 0 then "" else t[at + 1:at + close - 1]
+	address = if close == 0 then "" else t[at + 1:at + close]
 	if address != "" and not address.contains(" ") and (address.contains(":") or address.contains("@")) then address else ""
 }
 
@@ -307,7 +307,7 @@ inline_html(t: text): text := {
 				out += fence
 				at += run
 			} else {
-				code = t[at + run:at + run + close - 1].replace("\n", " ")
+				code = t[at + run:at + run + close].replace("\n", " ")
 				stripped = if #code > 1 and code.starts_with(" ") and code.ends_with(" ") then code[1:#code - 1] else code
 				out += "<code>${escaped(stripped)}</code>"
 				at += run + close - 1 + run
@@ -318,10 +318,10 @@ inline_html(t: text): text := {
 			out += "<a href=\"${escaped(href)}\">${escaped(address)}</a>"
 			at += #address + 2
 		} else if c == "<" and is_html_start(t[at:]) and find(t[at:], ">") > 0 {
-			out += t[at:at + find(t[at:], ">")]
+			out += t[at to at + find(t[at:], ">")]
 			at += find(t[at:], ">")
 		} else if c == "&" and is_entity(t, at) {
-			out += t[at:at + find(t[at:], ";")]
+			out += t[at to at + find(t[at:], ";")]
 			at += find(t[at:], ";")
 		} else if link_at(t, at) != ø {
 			link = link_at(t, at)!

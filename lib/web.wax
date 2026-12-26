@@ -145,7 +145,7 @@ header_fields(head: text): map<text, text> := {
 	fields: map<text, text> = {}
 	for line in head.split(CRLF).drop(1) {
 		colon = find(line, ":")
-		if colon > 0 { fields[lower(trim(line[0 .. colon - 1]))] = trim(line[colon ..]) }
+		if colon > 0 { fields[lower(trim(line[0 .. colon]))] = trim(line[colon + 1 ..]) }
 	}
 	fields
 }
