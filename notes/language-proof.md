@@ -103,7 +103,7 @@ empty name, a promise is kept without a circle.
 A count has one literal, and the kernel refuses every other spelling (`numeral_rule`; the proof found that it must: with -1  
 or an empty Large as a count, `n + 0 = n` and what the literals compute to contradict each other). So a term from a file's  
 bytes may hold any literal: `declared` judges what an imported module carries. What a certificates file lets in  
-unchecked (`certified`) rests on its signature. `wax/proofs/language/literals.wax` asks the kernel.  
+unchecked (`certified`) rests on its signature. `wax/proofs/language/examples/literals.wax` asks the kernel.  
 
 ## What is reused  
 

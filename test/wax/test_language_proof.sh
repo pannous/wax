@@ -82,7 +82,7 @@ check_compiled() { check "$1" "$(compiled_functions "$2" | /usr/bin/grep -Fx "$3
 check_read() { check "$1" "$(theorems_said "$2"; compiled_functions "$2" | /usr/bin/grep -Fx "$4")" "$3"$'\n'"$4"; }
 
 # Source: notes/language-proof.md, "A count has one literal"
-check "the kernel takes a count only as its one literal: none below zero, none with a limb out of range, no Large for a small one" "$("$wax" "$language/literals.wax" 2>&1)" \
+check "the kernel takes a count only as its one literal: none below zero, none with a limb out of range, no Large for a small one" "$("$wax" "$language/examples/literals.wax" 2>&1)" \
 "a count
 a count
 a count

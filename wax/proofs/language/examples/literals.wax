@@ -1,14 +1,14 @@
 # The kernel takes a count only as its one literal: another spelling, as a file's bytes may hold it, would let both sides of a contradiction in.
-use "../../core/pipeline.wax"
-use "../../core/type_notation.wax"
-use "../../kernel/terms.wax"
-use "../../kernel/environment.wax"
-use "../../kernel/counting.wax"
-use "../../kernel/recursors.wax"
-use "../../kernel/typing.wax"
-use "../../kernel/equal.wax"
-use "../../kernel/magnitude.wax"
-use "../../kernel/numbers.wax"
+use "../../../core/pipeline.wax"
+use "../../../core/type_notation.wax"
+use "../../../kernel/terms.wax"
+use "../../../kernel/environment.wax"
+use "../../../kernel/counting.wax"
+use "../../../kernel/recursors.wax"
+use "../../../kernel/typing.wax"
+use "../../../kernel/equal.wax"
+use "../../../kernel/magnitude.wax"
+use "../../../kernel/numbers.wax"
 
 c = checker(core_environment(), [])
 said(literal: Term) as text := {
