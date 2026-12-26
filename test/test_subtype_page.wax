@@ -195,3 +195,13 @@ check("a new type of int is an index in brackets", [shelved[shelf], shelved[-1 a
 check("and one of a text", "abc"[shelf], "b")
 shelved[shelf] = 21
 check("and names the item that is set", shelved, [10, 21, 30])
+enum Stretch { between(low: int, high: int where it > low); nowhere }
+stretch_of(low: int, high: int) as text := "${between(low, high)}"
+length_by(change: (low: int, high: int where it > low) -> int, low: int, high: int): int := change(low, high)
+check("a case's field may be conditioned on an earlier field", [stretch_of(1, 3), text(recursor((low, high) => high - low, 0, between(2, 7)))], ["between(1, 3)", "5"])
+check("a function type's parameter may be conditioned on an earlier one", length_by((low, high) => high - low, 1, 3), 2)
+check("a value not meeting a condition on an earlier field or parameter is refused", [failure(() => stretch_of(3, 1)), failure(() => { n = length_by((low, high) => high - low, 3, 1); "met" })].map(said => said.contains("refused by condition: it > low")), [yes, yes])
+drawn: list<int> = []
+draw(n: int) as int := { drawn.add(n); n }
+spanned(low: int, high: int) as text := "${between(draw(low), draw(high))}"
+check("a value a later field's condition reads is computed once", [spanned(1, 3), text(drawn)], ["between(1, 3)", "[1, 3]"])
