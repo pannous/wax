@@ -289,17 +289,17 @@ max(xs: list<T>, least: T) as list<T> := xs.map(x => max(x, least))
 reverse(xs: list<T>) as list<T> := (1 to #xs).map(at => xs#(#xs + 1 - at))
 # An item's position counts from 1, or is 0 if absent: `[10, 20].index_of(20)` is 2 (wiki/indexing.md).
 index_of(xs: list<T>, item: T) as position := {
-	for at in (1) .. #xs + 1 { if xs#at == item { return at as position } }
-	0 as position
+	for at in (1) .. #xs + 1 { if xs#at == item { return at } }
+	0
 }
 # the position of the first item that fits a test, 0 when none does
 @on_items(xs) index_where(xs: list<T>, fits: (T) -> bool) as position := {
 	at = 0
 	while at < #xs {
 		at += 1
-		if fits(xs#at) { return at as position }
+		if fits(xs#at) { return at }
 	}
-	0 as position
+	0
 }
 
 # A list in warp notation shows each item with its own show: `show([1, 2])` is [1, 2].
