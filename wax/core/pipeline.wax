@@ -285,8 +285,8 @@ typed_modules(language: Language, modules: list<Module>, types: Module, program:
 	library_code = library ?? if own then Library(Block([]), {}) else library_code_of(language, types)
 	if only and not own { modules_let_go(language, modules.last.file) }
 	try read_in(language, modules.last.file, () => typed_by_rules(language, whole, if own then [] else types.signatures, library_code, program_modules.flat_map(module => module.signatures), modules.last.signatures, runs_statements(modules.last.code), files_used(program_modules))) catch (e: text) {
-		# the words the refusal rests on that a standard module defines: the modules' code, let go above, is read again, a file naming one bound anew
-		missed = language.missed.filter(word => place_of(word) in e and language.build.standard.has(text(word)) and not is_operator(word)).map(word => standard_bound(word, language.build.standard[text(word)]))
+		# the words the refusal rests on that a standard module defines and the program does not, whose own name always wins (wiki/use.md): the modules' code, let go above, is read again, a file naming one bound anew
+		missed = language.missed.filter(word => place_of(word) in e and language.build.standard.has(text(word)) and not is_operator(word) and not modules.last.signatures.any(own => own.name == text(word))).map(word => standard_bound(word, language.build.standard[text(word)]))
 		if missed is empty { raise e }
 		for module in modules { (language.modules.get(module_key(module.file)) ?? module).code = declared_file(language, module.file) }
 		for name in missed { kept.remove(file_of(name)!) }
