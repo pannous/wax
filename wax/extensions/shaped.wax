@@ -9,6 +9,9 @@ use extensions.packed
 use extensions.warm
 use core.analyze.declarations
 use core.language
+use core.parse.cascade
+use types.operators
+use core.parse.operators
 use core.pipeline
 use core.stage
 use kernel.forms
@@ -52,6 +55,12 @@ shaped_brought(language: Language, file: text, path: text) as Node? := {
 	source_of(language, file)
 	entry = items_of(unpack(text(kept#1), restored))
 	file_brought(language, file, entry.take(2))
+	# its operators and aliases join its grammar, as they do when its lines are read
+	declaring = items_of(entry#5)
+	if declaring is not empty {
+		code = language.operated[file].code
+		read_in_own(language, file, used_files(code), () => { operated_program(language, List(declaring, Bracket.None, Newline)); code })
+	}
 	# a use back to this file finds it taken
 	for used in kept.drop(2) { operated_file(language, source_path(used)) }
 	language.unparsed[file] = {}
@@ -74,10 +83,12 @@ shaped_written(language: Language, file: text, shaped: Node, path: text) as bool
 	unparsed = language.unparsed.get(file) ?? {}
 	words = List(unparsed.keys.map(word => Key(Text(word), Colon, Text(unparsed[word]))), Square, Comma)
 	written = name => marked(program.folder, name)
-	write(part, pack(List([Text(pack(List(entry + [words], Square, Comma), written))] + sources.map(source => Key(Text(source), Colon, Text(source_hash(source)))), Square, Comma), written))
+	write(part, pack(List([Text(pack(List(entry + [words, List(declaring_lines(language, file), Square, Comma)], Square, Comma), written))] + sources.map(source => Key(Text(source), Colon, Text(source_hash(source)))), Square, Comma), written))
 	rename(part, path)
 	yes
 }
+# the lines of a file that declare its operators and aliases, as they are written: reading them is what declares them
+declaring_lines(language: Language, file: text) as list<Node> := top_level_statements(read_notation(language, file)).filter(line => nodes_in(line).any(part => part == symbol(operator_word) or part == symbol(text(AliasDeclaration))))
 # the files a file uses, itself first or through others, each once, in the order they are read
 sources_used(language: Language, file: text, met: list<text>) as list<text> := {
 	found: list<text> = []
