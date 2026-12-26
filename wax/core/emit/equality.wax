@@ -16,6 +16,7 @@ type_equality(type: Term, p: Emission) as list<int> := {
 	by_parts = (key, compared) => parts_compared(p, key, known_layout(type, p), compared)
 	base = base_of_optional(type)
 	if base != ø { return optional_equality(base!, known_layout(type, p), p) }
+	if subtype_base(type, p.records) != ø { return type_equality(subtype_base(type, p.records)!, p) }
 	if item_type(type) != ø {
 		return parts_compared(p, "list_equal ${type_text(type, yes)}", list_layout(type, p), lists_compared(type, p))
 	}
