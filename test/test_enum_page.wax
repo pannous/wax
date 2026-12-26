@@ -95,3 +95,15 @@ enum Alloy { Brass }
 pigment_or_alloy(first: bool): enum := if first then Ochre else Brass
 wholes_or_words(first: bool): list := if first then [1] else ["a", "b"]
 check("a result written as any enum or any list is of one kind or another", "${pigment_or_alloy(yes)} ${pigment_or_alloy(no)} ${wholes_or_words(yes)} ${wholes_or_words(no)}", "Ochre Brass [1] [\"a\", \"b\"]")
+
+class Limit { low: int; high: int }
+Free(name: text) := "free ${name}"
+enum Holder { Limit(index: int), Free(place: int), Nobody }
+holder_said(h: Holder) := match h {
+	Limit(i): "limit ${i}"
+	Holder.Free(at): "at ${at}"
+	Holder.Nobody: "nobody"
+}
+check("in a match on its enum a case with fields is the case, beside a class or a function of its name and named by its enum", [Holder.Limit(3), Holder.Free(4), Holder.Nobody].map(holder_said), ["limit 3", "at 4", "nobody"])
+check("beside such a case the bare name is the class or the function", "${Limit(1, 2).high} ${Free("seat")}", "2 free seat")
+check("an enum with such cases shows its values", show([Holder.Limit(3), Holder.Nobody]), "[Limit(3), Nobody]")

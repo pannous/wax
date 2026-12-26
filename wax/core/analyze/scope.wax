@@ -395,8 +395,9 @@ pattern_name_bound(name: Node, scope: Scope, depth: int) as Node := {
 # the shape a declared pattern's call stands for, `Pair(a, b)` as its builder takes it apart
 pattern_shape(called: Node, fields: list, scope: Scope) as Node := pattern_taken(called, fields, pattern_builder_meant(called, scope) ?? refused(called, "no declared pattern builds this shape"))
 /* a declared pattern's bare name, `Tagged`, is its call naming each hole by the hole's own name, `Tagged(label)`, each
-   name's id the bare name's and the hole's */
+   name's id the bare name's and the hole's; a case named by its enum, `Kind.Bound(i)`, is the case, `Bound(i)` */
 named_pattern(pattern: Node, scope: Scope) as Node := {
+	match pattern { Call(called, fields) => if fields is not empty and qualified_case(called, fields#1, Text(text(called)), scope) != ø { return refitted(Call(called, fields.drop(1)), pattern) }; _ => ø }
 	if pattern is symbol and inverse_meant(pattern, scope) != ø { return placed_like(Call(pattern, []), pattern) }
 	builder = (if pattern is symbol then pattern_builder_meant(pattern, scope) else ø) ?? return pattern
 	placed_like(Call(pattern, fact_items(builder, PATTERN_HOLES).map(hole => with_fact(placed_like(symbol(text(hole)), pattern), DEFINER, Text("${definer_id(pattern)} ${hole}")))), pattern)

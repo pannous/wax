@@ -244,8 +244,6 @@ shape_named(pattern: Node, s: TypingState) as Term? := shaped(word_term(text(fac
    name (wiki/enum.md) */
 names_subject_case(pattern: Node, type: Term, s: TypingState) as bool := pattern is symbol and case_named(type, pattern, s) != ø
 
-# a case pattern's name, the case of that name in the subject's enum when it has one (two enums may share the name)
-in_enum(name: Node, type: Term, s: TypingState) as Node := with_fact(name, DEFINED_AT, case_name(case_named(type, name, s) ?? return name))
 # The case of a name in an enum is returned, or ø where the type is no enum or has no such case.
 case_named(type: Term, name: Node, s: TypingState) as Node? := cases_of(record_named(s.records, type) ?? return ø).find(case => text(case_name(case)) == text(name))
 case_in_enum_typed(name: Node, s: TypingState, subject: Term? = ø) as Node := case_typed_as(name, name, [], s, subject_holder(name, subject, s))
@@ -265,7 +263,7 @@ field_names(fields: list) as text := fields.map(field => text(declared_name(fiel
 # A case pattern, `Circle(r)`, has a pattern for each field, of the field's type.
 case_pattern_typed(pattern: Call, type: Term, s: TypingState, f: TypeFrame) as Node := match pattern {
 	Call(written, parts) => {
-		called = in_enum(written, type, s)
+		called = case_bound(written, type, s)
 		case = case_declaring(s.records, called)
 		fields = case_fields(case)
 		if #parts != #fields { refused(pattern, "${called} names each of its fields: ${field_names(fields)}") }
