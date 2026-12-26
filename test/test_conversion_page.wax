@@ -33,3 +33,6 @@ enum Key { up, escape }
 check("as takes an enum whose name is another enum's case", "escape" as Key, Key.escape)
 printed(x: int) := x + 1
 check("a | between numbers is no type", [printed 101 | 128, (3 as int) | 4], [230, 7])
+# an int found to fit a machine word is still an int: its arithmetic does not wrap
+twice_a_word(n: int) as int := if n is i32 then n * 2 else 0
+check("an int that is an i32 keeps its own arithmetic", [twice_a_word(2147483647), twice_a_word(2 ^ 40)], [4294967294, 0])
