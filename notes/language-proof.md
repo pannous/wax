@@ -57,11 +57,21 @@ write and grow that memory, `held.lean` the check that a list of bytes fits. `wr
 together with the emitted code: what the program says, said of its bytes. `wrapped.lean` takes it out through the functions  
 that only call or try it, up to the module's `main`.  
 
+The checker's own proof is `wax/proofs/language/checker/`, about the forms of wax/kernel/typing.wax. `rules.lean` says the  
+rules, `growing.lean` that one more declaration keeps every judgement. `followed.lean` follows a program of which only the  
+runs that give a value count: a refusal or an endless run is let go, and a function that calls itself is assumed right  
+of the calls inside (`whenever.lean`). What the checker keeps between two calls is in `checking.lean`, its environment in  
+`tells.lean` and `stands.lean`: a kept answer was good when it was put in, and what is new makes no old answer wrong. Then  
+one file for each step: a term computed to its head (`unfolding`, `iota`, `making`, `expanding`, `opening`), two terms compared  
+(`definitional`, `shapes`, `equalled`), a term typed (`concluding`, `stating`, `fielding`, `spelling`, `walking`, `judging`). `tying.lean`  
+and `knotted.lean` close the circle of the three by the depth of the calls. `enrolled.lean`, `enrolling.lean` and  
+`admitting.lean` are about the environment itself, which a declaration changes.  
+
 ## How a theorem is tied to the source  
 
 - **Pure functions**: `wax verify --lean` writes them as Lean definitions, and the theorem is about those. The proof  
   names them by their wax signature (`names.lean`), so moving a line changes nothing, and a changed rule fails the  
-  test (`test/wax/test_language_proof.sh`).  
+  test (`test/wax/test_language_proof.sh`, the checker's `test/wax/test_checker_proof.sh`).  
 - **Functions with effects**: `type_of`, `equal` and the emitter keep caches, raise and loop, so the export holds  
   their names only. They need `Runs`, the meaning of the forms of wax/kernel/forms.wax as Lean data, and an export of  
   a function's forms. That is the `Means` of theorem 3 too: one meaning serves both. It is an evaluator given a depth,  
