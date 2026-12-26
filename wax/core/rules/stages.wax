@@ -500,6 +500,8 @@ rule_applied(language: Language, rules: Rules, n: Node) as list<Node> := {
 	stage = matcher_stage(chosen.matcher)
 	taken_holes = if stage == TYPED_STAGE then typed_holes(best_bindings) else best_bindings
 	made = built(language, chosen.template, with_bound_names(taken_holes, chosen))
+	note = annotated(made, Note)
+	if note != ø { hint(warning_of(moved_to(n, written_of(n) ?? n), text(note!))) }
 	# A declaration rule writes surface code, which the shape rules shape like the program's code (stage 1).
 	result = if stage == DECLARED_STAGE then rewritten_by(language, language.grammar.shape_rules, made) else made
 	taken = if chosen.fact == "" or result is Empty then result else with_fact(result, chosen.fact, False)

@@ -17,6 +17,8 @@ check("a function of a written type is applied to each item without one", ran("b
 check("throw is another name of raise", ran("thrown", "throw \"bad\""), "bad")
 # a text that spells a number joined with an int gets its hint once a run, however often a loop joins one (wiki/string.md)
 check("the hint on a text spelling a number comes once a run", lines_with(ran("digits_hinted", "for i in 1 to 3 { print(\"1\" + i) }"), "hint: "), 1)
+# the constructor names of other languages work, each with a note naming init (wiki/constructor.md)
+check("a class's constructor named as in JavaScript gets a note naming init", lines_with(ran("constructor_noted", "class Shouted { name: text; constructor(name) := { self.name = name } }\nprint Shouted(\"joe\").name"), "write init for constructor"), 1)
 # a raised error names where it happened, line and column (wiki/Error.md "Raised errors")
 check("a raise names its line and column", run_from_source("raised_place", "print \"a\"\nraise \"boom\""), "a\nboom\nraised_place.wax line 2:1: raise \"boom\"")
 # a program run from its source names the line and column of an uncaught raise below its message, the innermost of the program's own
