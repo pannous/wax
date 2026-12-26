@@ -61,7 +61,7 @@ rewritten_proof(goal: Goal, statement: Term) as Term? := {
 	back = right.terms.index_where(t => left.terms.any(u => equal(goal.el.c, u, t)))
 	if back == 0 { return ø }
 	ahead = left.terms.index_where(u => equal(goal.el.c, u, right.terms#back))
-	if ahead + back == 2 { return ø }
+	if ahead == 1 and back == 1 { return ø }
 	joined(goal, equation, left.steps.take(ahead - 1), right.steps.take(back - 1))
 }
 # A proof of `left == right` carries `refl` along the left side's steps, then undoes the right side's steps.

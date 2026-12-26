@@ -214,7 +214,7 @@ item_typed(n: Node, subject: Node, key: Node, s: TypingState, f: TypeFrame) as N
 	map_key = key_type(value_type(held))
 	if map_key != ø { return entry_read_typed(n, held, key, map_key, s, f) }
 	range = typed_form(key, s, f, ø)
-	if fits_type(range, RANGE_TERM) { return word_called(n, SLICE, [held, range], ø, s, f) }
+	if conversion(value_type(range), RANGE_TERM, s) in [Conversion.Same, Conversion.Read] { return word_called(n, SLICE, [held, range], ø, s, f) }
 	if value_type(held) == ANY_TERM and (fits_type(range, INT_TERM) or value_type(range) == ANY_TERM) { return word_called(n, ITEM_AT_INDEX, [held, range], ø, s, f) }
 	/* A key that is no number reaches the subject's own # as written: `store["a"]` is #(store, "a"). An any's entry for
 	   that key is chosen when the program runs. */
