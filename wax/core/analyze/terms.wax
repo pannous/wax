@@ -866,11 +866,13 @@ arm_expected(pattern: Node, subject: Node, f: TypeFrame, expected: Term?, s: Typ
 	names = match pattern { Call(called, parts) => parts; _ => [] }
 	value = apply_all(case.value, (1 to #case.fields).list().map(at => (if at <= #names then term_written(names#at) else ø) ?? entered(typed.checker!, NO_BINDER, case.fields#at).variable))
 	# no by_key exists while typing: a result it cannot read without one leaves the arm at the unrefined type
-	at_case = replaced_by(kernel_result(typed, {}, s) ?? return expected, variable_id(held.variable), value)
+	result = kernel_result(typed, {}, s) ?? return expected
 	# the subject's indices that are names are the case's in its arm: `b` is `a` under refl
 	here = indices_given(type_of(typed.checker!, value), facts)
 	from = indices_given(member, facts)
-	(1 to #from).list().fold(at_case, (type, at) => if variable_id(from#at) == 0 then type else replaced_by(type, variable_id(from#at), here#at))
+	at_case = (1 to #from).list().fold(replaced_by(result, variable_id(held.variable), value), (type, at) => if variable_id(from#at) == 0 then type else replaced_by(type, variable_id(from#at), here#at))
+	# a result the case changes nothing of, `Or(b, a)` by a match on an `Or(a, b)`, is expected as it is written
+	if at_case == result then expected else at_case
 }
 # A case's constructor id names this declaration.
 declared_constructor(id: int) as Declaration := declared_at(TYPES.environment, id)!
