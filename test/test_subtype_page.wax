@@ -259,3 +259,8 @@ check("a list of any item type has a condition on an earlier field", [Sized(2, [
 sized_of(n: nat, items: list<text>) as text := "${#(Sized(n, items).items)}"
 no_items: list<int> = []
 check("a list of any item type not meeting its condition is refused", [failure(() => "${leading(no_items)}"), failure(() => sized_of(3, ["a"]))].map(said => said.contains("refused by condition: #it")), [yes, yes])
+class Climber { on: Rung? }
+climber = Climber(ø)
+climber.on = 5
+rung: Rung? = 7
+check("a new type's base value is given where one may be missing", (rung! as int, climber.on! as int), (7, 5))

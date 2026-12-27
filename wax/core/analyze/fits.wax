@@ -343,6 +343,8 @@ way_of(given: Term, wanted: Term, s: TypingState) as Conversion? := {
 	   tails, an int? where a nat? is */
 	inner = conversion(base_of_optional(given), optional, s)
 	if inner in [Conversion.Same, Narrowed] { return inner }
+	# a new type's base value where one of the new type may be missing, a 5 where a Rung? is: made of it, then held
+	if optional != ø and conversion(given, optional, s) == Subtyped { return Subtyped }
 	if optional != ø and (given == EMPTY_TERM or converts_freely(given, optional, s) or given != ANY_TERM and base_of_optional(given) == ø and held_trait(optional!, s) != ø) { return Wrapped }
 	if (has_unknowns(given, s.el) or has_unknowns(wanted, s.el)) and binds(wanted, given, s) { return Settled }
 	/* where a trait's held class is wanted, `@holds(shape)` on its name, a value is boxed by the class's maker, which
@@ -414,7 +416,7 @@ converted(n: Node, wanted: Term, s: TypingState, at: Node, place: text, f: TypeF
 	if fit == ø and function_value_parts(given) != ø { adapted_name(given, base_of_optional(wanted) ?? wanted, s) }
 	way = fit ?? rule_refused(at, VALUE_TYPE, "this gives ${type_text(given)}, ${place} ${said ?? type_text(wanted)}" + (if counted(given, wanted) then ": a bool counts as 1 or 0 only in a call, write it `as int`" else changed_said(given, wanted, at, s) + widened_said(at, s) + unread_said([given, wanted], s) + wider_said(given, wanted, at, s)))
 	# a value that settles an optional's type is held by it as any other, `x = ø; x = 3`
-	if way == Settled and settles(given, wanted, s) and wraps(wanted, given) { way = Wrapped }
+	if way == Settled and settles(given, wanted, s) and wraps(wanted, given) or way == Subtyped and base_of_optional(wanted) != ø { way = Wrapped }
 	# a choice is of a narrowing where each of its arms is: `match n { zero => 1; successor(k) => k }` a nat where 1 and k are
 	if way == Narrowed {
 		tails = at_tails(n, fitted)
