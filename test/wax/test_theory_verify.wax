@@ -320,6 +320,9 @@ check("a proof read out of an axiom's value rests on it", resting_on_given("axio
 check("a proof read out of an assumed function's value rests on it", resting_on_given("assumed_function", HAS + "given(n: int): Has := unproven\ntheorem wrong: False := given(3).proof"), yes)
 check("a proof read out of an assumed value of any type rests on it", resting_on_given("assumed_generic", HAS + "given(T: Type): T := unproven\ntheorem wrong: False := given(Has).proof"), yes)
 check("a proof read out of an assumed enum's case rests on it", resting_on_given("assumed_case", "enum Held { only(e: False) }\ngiven: Held := unproven\ntheorem wrong: False := match given { only(e) => e }"), yes)
+# a proposition's cases are its only proofs, so one the kernel cannot make is refused, never taken as given
+uneven = verified("uneven_letters", "enum Left: Prop { l(r: Right(int)), make: False }\nenum Right(T: Type): Prop { r(l: Left) }\ntheorem wrong: False := Left.make")
+check("propositions naming each other with other letters are refused", [lines_with(uneven, "Left, Right take 0 and 1 letters") > 0, uneven.contains("wrong: Proved")], [yes, no])
 # an enum the kernel makes no block of has no value it knows, so a function assumed to give one is named; one of an int is not
 UNEVEN_DATA := "enum Left { l(r: Right<int>), make }\nenum Right<T> { r(l: Left, t: T) }\n"
 check("an assumed function giving an enum the kernel cannot make is named", lines_with(verified("assumed_uneven", UNEVEN_DATA + "made(n: int): Left := made(n + 1)\ntheorem kept(n: int): Equal(Left, made(n), made(n)) := Equal.refl"), "kept: Proved, rests on made"), 1)
