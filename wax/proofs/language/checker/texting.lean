@@ -52,7 +52,7 @@ theorem truth_is (holds : Bool) (state : State) (h : Stands world types s state.
   obtain ⟨address, words, log, items, environment_is, environment, -, -, -, ⟨literals, numbers, quotients, literals_is, -, -, speaks, -, -⟩, -⟩ := h.tells
   have part := part_is (environment _ h.shows)
   refine Calls.plainly (function := _) (by known) (by rfl) ?_
-  rcases speaks with rfl | ⟨record, number, text, truth, yes, no, a, b, y, n, rfl, there, -, -, hy, hn, -, -, known⟩
+  rcases speaks with rfl | ⟨record, number, text, truth, yes, no, a, b, y, n, _, rfl, there, -, -, hy, hn, -, -, known, -⟩
   · straight [fields, Site.fields, List.lookup, environment_is, part, literals_is, ↓literals_absent.calls]
   have part' := part_is (hide_sees there (by nofun))
   cases holds <;> straight [fields, Site.fields, List.lookup, environment_is, part, literals_is, ↓(literals_there _).calls, part'] <;> first | exact .inr ⟨y, ⟨n, known⟩, hy⟩ | exact .inr ⟨n, ⟨y, known⟩, hn⟩ | (right; simp [known]; exact ⟨y, n, ⟨rfl, rfl⟩, hn⟩)

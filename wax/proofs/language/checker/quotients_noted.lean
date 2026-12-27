@@ -32,7 +32,7 @@ theorem Enrolled.quotiented {state after : State} {fields : List (String × Valu
   subst same
   have apart : ∀ address, address ∉ r.places .record → (state.objects.set r.record (.record "Environment" (replaced "quotients" (.object place) fields)))[address]? = state.objects[address]? := fun address apart => set_apart apart
   have seen := Roll.seen_same .record (by simp) apart
-  have speaks : Speaks (world.making maker) (r.seen state.objects) (replaced "quotients" (.object place) fields) := by
+  have speaks : Speaks (world.making maker) r.counts (r.seen state.objects) (replaced "quotients" (.object place) fields) := by
     obtain ⟨literals, numbers, quotients, a, b, c, d, e, -, integers, i, j, k⟩ := is.speaks
     exact ⟨literals, numbers, .object place, by simp [lookup_replaced, a], by simp [lookup_replaced, b], by simp [lookup_replaced], d, e, .inr ⟨place, former, made, maker, rfl, there, named, rfl⟩, integers, by simp [lookup_replaced, i], j, k⟩
   refine ⟨rfl, rfl, by rw [seen]; exact fun there _ => there, h.single, fun p address among => by simpa using h.inside p address among, fun p => ?_⟩
@@ -40,7 +40,7 @@ theorem Enrolled.quotiented {state after : State} {fields : List (String × Valu
   by_cases one : p = .record
   · subst one
     refine ⟨_, List.getElem?_set_self (h.inside .record r.record (by simp [Roll.places])), ?_⟩
-    constructor <;> first | exact speaks | (simpa [lookup_replaced] using is.strict) | simp [lookup_replaced, is.log, is.kept, is.courses, is.promised, is.ids, is.outer, is.core, is.axioms, is.taken, is.called, is.heldAs]
+    constructor <;> first | exact speaks | (simpa [lookup_replaced] using is.strict) | simp [lookup_replaced, is.log, is.kept, is.courses, is.promised, is.ids, is.outer, is.core, is.axioms, is.taken, is.called, is.heldAs, is.given]
   · have still := (h.facts p).still (fun there _ => there) fun address among => apart address fun mine => one (h.single _ _ _ among mine)
     cases p <;> first | exact absurd rfl one | exact still
 rests_on Enrolled.quotiented

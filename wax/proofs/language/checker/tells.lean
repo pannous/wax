@@ -107,37 +107,54 @@ theorem Constants.seen {objects others : List Object} {shared : List (String × 
 def Shortcut.named : Shortcut → String
   | .add => case% "Add" | .subtract => case% "Subtract" | .multiply => case% "Multiply" | .power => case% "Power" | .equal => case% "Equal"
   | .atMost => case% "AtMost" | .divide => case% "Divide" | .remainder => case% "Remainder" | .difference => case% "Difference"
+/-- The objects seen are these, and those of the roll stand as it says. -/
+structure Shows (roll : List (Nat × Object)) (seen objects : List Object) : Prop where
+  sees : Sees seen objects
+  roll : ∀ one ∈ roll, objects[one.1]? = some one.2
+theorem Shows.before {roll : List (Nat × Object)} {seen others objects : List Object} (h : Shows roll others objects) (sees : Sees seen others) : Shows roll seen objects := ⟨sees.then h.sees, h.roll⟩
+/-- A roll that has all of another shows what the other shows. -/
+theorem Shows.fewer {roll others : List (Nat × Object)} {seen objects : List Object} (h : Shows others seen objects) (all : ∀ one ∈ roll, one ∈ others) : Shows roll seen objects := ⟨h.sees, fun one among => h.roll one (all one among)⟩
+/-- An object that stands among the seen or on the roll. -/
+def Stood (roll : List (Nat × Object)) (seen : List Object) (address : Nat) (object : Object) : Prop := ∀ objects, Shows roll seen objects → objects[address]? = some object
+theorem Stood.seen {roll others : List (Nat × Object)} {seen seen' : List Object} {address : Nat} {object : Object} (h : Stood roll seen address object) (back : ∀ after, Shows others seen' after → Shows roll seen after) : Stood others seen' address object :=
+  fun _ shows => h _ (back _ shows)
 /-- The functions bound to shortcuts are the world's. -/
-def Bounds (world : World) (objects : List Object) (value : Value) : Prop := ∃ address items, value = .object address ∧ objects[address]? = some (.list items) ∧
+def Bounds (world : World) (roll : List (Nat × Object)) (objects : List Object) (value : Value) : Prop := ∃ address items, value = .object address ∧ Stood roll objects address (.list items) ∧
   ∀ item ∈ items, ∃ bound function statements id, ∃ shortcut : Shortcut, item = .object bound ∧ objects[bound]? = some (.record "BoundFunction" [("function", function), ("kind", .case shortcut.named []), ("statements", statements)]) ∧
-    Named objects id function ∧ id ≠ 0 ∧ world.shortcut id = some shortcut
-theorem Bounds.seen {world : World} {objects others : List Object} {value : Value} (h : Bounds world objects value) (sees : Sees objects others) : Bounds world others value := by
+    Named objects id function ∧ id ≠ 0 ∧ world.shortcut id = some shortcut ∧ ∃ terms, AllHeld objects terms statements
+theorem Bounds.seen {world : World} {roll others' : List (Nat × Object)} {objects others : List Object} {value : Value} (h : Bounds world roll objects value) (sees : Sees objects others) (back : ∀ after, Shows others' others after → Shows roll objects after) : Bounds world others' others value := by
   obtain ⟨address, items, rfl, there, each⟩ := h
-  exact ⟨address, items, rfl, sees there (by nofun), fun item among => let ⟨bound, function, statements, id, shortcut, is, record, named, rest⟩ := each item among; ⟨bound, function, statements, id, shortcut, is, sees record (by nofun), named.seen sees, rest⟩⟩
+  exact ⟨address, items, rfl, there.seen back, fun item among => let ⟨bound, function, statements, id, shortcut, is, record, named, a, b, terms, held⟩ := each item among; ⟨bound, function, statements, id, shortcut, is, sees record (by nofun), named.seen sees, a, b, terms, held.seen sees⟩⟩
+/-- The field holds the term. -/
+def Reads (objects : List Object) (fields : List (String × Value)) (name : String) (term : Term) : Prop := ∃ value, fields.lookup name = some value ∧ Held objects term value
+theorem Reads.seen {objects others : List Object} {fields : List (String × Value)} {name : String} {term : Term} (h : Reads objects fields name term) (sees : Sees objects others) : Reads others fields name term :=
+  let ⟨value, is, held⟩ := h; ⟨value, is, held.seen sees⟩
+/-- What is said of counts in the environment, in a record it changes. -/
+def Numbers (world : World) (counting : Counting) (roll : List (Nat × Object)) (objects : List Object) (value : Value) : Prop := ∃ address fields shortcuts truth equality, value = .object address ∧ Stood roll objects address (.record "Numbers" fields) ∧
+  Reads objects fields "number" counting.number ∧ Reads objects fields "zero" counting.zero ∧ Reads objects fields "successor" counting.successor ∧ Reads objects fields "yes_case" counting.yes ∧ Reads objects fields "no_case" counting.no ∧
+  fields.lookup "shortcuts" = some shortcuts ∧ Bounds world roll objects shortcuts ∧ Reads objects fields "truth" truth ∧ Reads objects fields "equality" equality
+theorem Numbers.seen {world : World} {counting : Counting} {roll others' : List (Nat × Object)} {objects others : List Object} {value : Value} (h : Numbers world counting roll objects value) (sees : Sees objects others) (back : ∀ after, Shows others' others after → Shows roll objects after) : Numbers world counting others' others value := by
+  obtain ⟨address, fields, shortcuts, truth, equality, is, there, a, b, c, d, e, f, g, i, j⟩ := h
+  exact ⟨address, fields, shortcuts, truth, equality, is, there.seen back, a.seen sees, b.seen sees, c.seen sees, d.seen sees, e.seen sees, f, g.seen sees back, i.seen sees, j.seen sees⟩
 /-- What the environment says of the int's two cases. -/
 def Splits (world : World) (objects : List Object) (value : Value) : Prop := ∀ address, value = .object address → ∃ type natural negative sum minus above,
   objects[address]? = some (.record "Integers" [("type", type), ("natural", natural), ("negative", negative), ("sum", sum), ("minus", minus), ("not_above", above)]) ∧
-  ∀ counting, world.counting = some counting → Held objects counting.natural natural ∧ Held objects counting.negative negative
+  (∀ value ∈ [type, natural, negative, sum, minus, above], ∃ term, Held objects term value) ∧ ∀ counting, world.counting = some counting → Held objects counting.natural natural ∧ Held objects counting.negative negative
 theorem Splits.seen {world : World} {objects others : List Object} {value : Value} (h : Splits world objects value) (sees : Sees objects others) : Splits world others value := fun address is =>
-  let ⟨type, natural, negative, sum, minus, above, there, held⟩ := h address is
-  ⟨type, natural, negative, sum, minus, above, sees there (by nofun), fun counting known => ⟨(held counting known).1.seen sees, (held counting known).2.seen sees⟩⟩
+  let ⟨type, natural, negative, sum, minus, above, there, each, held⟩ := h address is
+  ⟨type, natural, negative, sum, minus, above, sees there (by nofun), fun value among => let ⟨term, is⟩ := each value among; ⟨term, is.seen sees⟩, fun counting known => ⟨(held counting known).1.seen sees, (held counting known).2.seen sees⟩⟩
 /-- What the environment says of literals, of counts, of the int's cases and of quotients is the world's. -/
-def Speaks (world : World) (objects : List Object) (fields : List (String × Value)) : Prop := ∃ literals numbers quotients, fields.lookup "literals" = some literals ∧ fields.lookup "numbers" = some numbers ∧ fields.lookup "quotients" = some quotients ∧
-  (literals = .nothing ∨ ∃ address number text truth yes no a b y n, literals = .object address ∧ objects[address]? = some (.record "Literals" [("number", number), ("text", text), ("truth", truth), ("yes_case", yes), ("no_case", no)]) ∧
-    Held objects a number ∧ Held objects b text ∧ Held objects y yes ∧ Held objects n no ∧ (numbers = .nothing → world.number = some a) ∧ world.text = some b ∧ world.truths = some (y, n)) ∧
-  (numbers = .nothing ∧ world.counting = none ∨ ∃ address number zero successor truth yes no equality shortcuts, ∃ counting : Counting, numbers = .object address ∧
-    objects[address]? = some (.record "Numbers" [("number", number), ("zero", zero), ("successor", successor), ("truth", truth), ("yes_case", yes), ("no_case", no), ("equality", equality), ("shortcuts", shortcuts)]) ∧
-    world.counting = some counting ∧ world.number = some counting.number ∧
-    Held objects counting.number number ∧ Held objects counting.zero zero ∧ Held objects counting.successor successor ∧ Held objects counting.yes yes ∧ Held objects counting.no no ∧ Bounds world objects shortcuts) ∧
+def Speaks (world : World) (roll : List (Nat × Object)) (objects : List Object) (fields : List (String × Value)) : Prop := ∃ literals numbers quotients, fields.lookup "literals" = some literals ∧ fields.lookup "numbers" = some numbers ∧ fields.lookup "quotients" = some quotients ∧
+  (literals = .nothing ∨ ∃ address number text truth yes no a b y n t, literals = .object address ∧ objects[address]? = some (.record "Literals" [("number", number), ("text", text), ("truth", truth), ("yes_case", yes), ("no_case", no)]) ∧
+    Held objects a number ∧ Held objects b text ∧ Held objects y yes ∧ Held objects n no ∧ (numbers = .nothing → world.number = some a) ∧ world.text = some b ∧ world.truths = some (y, n) ∧ Held objects t truth) ∧
+  (numbers = .nothing ∧ world.counting = none ∨ ∃ counting : Counting, world.counting = some counting ∧ world.number = some counting.number ∧ Numbers world counting roll objects numbers) ∧
   (quotients = .nothing ∧ world.made = none ∨ ∃ address former made id, quotients = .object address ∧ objects[address]? = some (.record "Quotients" [("former", former), ("made", made)]) ∧ Named objects id made ∧ world.made = some id) ∧
   ∃ integers, fields.lookup "integers" = some integers ∧ (integers = .nothing ∨ ∃ address, integers = .object address) ∧ Splits world objects integers
-theorem Speaks.seen {world : World} {objects others : List Object} {fields : List (String × Value)} (sees : Sees objects others) (h : Speaks world objects fields) : Speaks world others fields := by
+theorem Speaks.seen {world : World} {roll others' : List (Nat × Object)} {objects others : List Object} {fields : List (String × Value)} (sees : Sees objects others) (back : ∀ after, Shows others' others after → Shows roll objects after) (h : Speaks world roll objects fields) : Speaks world others' others fields := by
   obtain ⟨literals, numbers, quotients, a, b, c, d, e, f, integers, i, j, k⟩ := h
-  refine ⟨literals, numbers, quotients, a, b, c, d.imp id ?_, e.imp id ?_, f.imp id ?_, integers, i, j, k.seen sees⟩
-  · rintro ⟨address, number, text, truth, yes, no, a, b, y, n, is, there, ha, hb, hy, hn, rest⟩
-    exact ⟨address, number, text, truth, yes, no, a, b, y, n, is, sees there (by nofun), ha.seen sees, hb.seen sees, hy.seen sees, hn.seen sees, rest⟩
-  · rintro ⟨address, number, zero, successor, truth, yes, no, equality, shortcuts, counting, is, there, k, l, m, n, o, p, q, r⟩
-    exact ⟨address, number, zero, successor, truth, yes, no, equality, shortcuts, counting, is, sees there (by nofun), k, l, m.seen sees, n.seen sees, o.seen sees, p.seen sees, q.seen sees, r.seen sees⟩
+  refine ⟨literals, numbers, quotients, a, b, c, d.imp id ?_, e.imp id fun ⟨counting, known, number, says⟩ => ⟨counting, known, number, says.seen sees back⟩, f.imp id ?_, integers, i, j, k.seen sees⟩
+  · rintro ⟨address, number, text, truth, yes, no, a, b, y, n, t, is, there, ha, hb, hy, hn, x, z, w, ht⟩
+    exact ⟨address, number, text, truth, yes, no, a, b, y, n, t, is, sees there (by nofun), ha.seen sees, hb.seen sees, hy.seen sees, hn.seen sees, x, z, w, ht.seen sees⟩
   · rintro ⟨address, former, made, id, is, there, named, known⟩
     exact ⟨address, former, made, id, is, sees there (by nofun), named.seen sees, known⟩
 /-- A type's declaration has the facts of the world's block. -/
@@ -148,11 +165,6 @@ theorem Founds.seen {world : World} {objects others : List Object} {id : Int} {v
   exact ⟨address, name, levels, type, kind, rfl, sees there (by nofun), fun facts is => let ⟨block, known, blocks⟩ := each facts is; ⟨block, known, blocks.seen sees⟩⟩
 /-! ### An environment beside a check -/
 
-/-- The objects seen are these, and those of the roll stand as it says. -/
-structure Shows (roll : List (Nat × Object)) (seen objects : List Object) : Prop where
-  sees : Sees seen objects
-  roll : ∀ one ∈ roll, objects[one.1]? = some one.2
-theorem Shows.before {roll : List (Nat × Object)} {seen others objects : List Object} (h : Shows roll others objects) (sees : Sees seen others) : Shows roll seen objects := ⟨sees.then h.sees, h.roll⟩
 /-- The places that are owned, each with what is there. -/
 def rolled (own : Nat → Bool) (objects : List Object) : List (Nat × Object) := ((List.range objects.length).filter own).map fun address => (address, objects[address]?.getD .hidden)
 theorem rolled_has {own : Nat → Bool} {objects : List Object} {address : Nat} {object : Object} (is : own address = true) (there : objects[address]? = some object) : (address, object) ∈ rolled own objects :=
@@ -177,7 +189,7 @@ theorem Shows.rolled {own : Nat → Bool} {objects : List Object} : Shows (rolle
 /-- The environment's log holds the world's declarations, each at its id. One taken back stays there as an assumption that names nothing. The environment, its log and its map stand among these objects or on the roll. -/
 def Tells (world : World) (roll : List (Nat × Object)) (seen : List Object) (environment : Value) : Prop := ∃ address fields log items, environment = .object address ∧ (∀ objects, Shows roll seen objects → objects[address]? = some (.record "Environment" fields)) ∧
   fields.lookup "log" = some (.object log) ∧ (∀ objects, Shows roll seen objects → objects[log]? = some (.list items)) ∧
-  (∀ (id : Int) value, 0 < id → items[(id - 1).toNat]? = some value → ∃ declared, world.declared id = some declared ∧ Declares seen declared value ∧ Founds world seen id value) ∧ Speaks world seen fields ∧
+  (∀ (id : Int) value, 0 < id → items[(id - 1).toNat]? = some value → ∃ declared, world.declared id = some declared ∧ Declares seen declared value ∧ Founds world seen id value) ∧ Speaks world roll seen fields ∧
   ∃ map keys values places, fields.lookup "taken_back" = some (.object map) ∧ ∀ objects, Shows roll seen objects → MapOf "map<int, bool>" objects keys values map places
 
 theorem Kinded.seen {objects others : List Object} {value : Value} {kind : Kind} (sees : Sees objects others) (h : Kinded objects value kind) : Kinded others value kind := by
@@ -197,7 +209,7 @@ theorem Declares.seen {objects others : List Object} {declared : Declared} {valu
   exact ⟨address, name, _, type, kind, rfl, sees there (by nofun), ⟨list, rfl, sees names (by nofun)⟩, held.seen sees, kinded.seen sees⟩
 theorem Tells.seen {world : World} {roll : List (Nat × Object)} {objects others : List Object} {environment : Value} (sees : Sees objects others) (h : Tells world roll objects environment) : Tells world roll others environment := by
   obtain ⟨address, fields, log, items, rfl, there, log_is, listed, each, speaks, map, keys, values, places, map_is, mapped⟩ := h
-  exact ⟨address, fields, log, items, rfl, fun _ shows => there _ (shows.before sees), log_is, fun _ shows => listed _ (shows.before sees), fun id value high is => let ⟨declared, known, says, founds⟩ := each id value high is; ⟨declared, known, says.seen sees, founds.seen sees⟩, speaks.seen sees,
+  exact ⟨address, fields, log, items, rfl, fun _ shows => there _ (shows.before sees), log_is, fun _ shows => listed _ (shows.before sees), fun id value high is => let ⟨declared, known, says, founds⟩ := each id value high is; ⟨declared, known, says.seen sees, founds.seen sees⟩, speaks.seen sees fun _ shows => shows.before sees,
     map, keys, values, places, map_is, fun _ shows => mapped _ (shows.before sees)⟩
 list_words declaration_list "Declaration"
 

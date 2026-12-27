@@ -20,13 +20,13 @@ theorem Beside.supposes {held : List (Nat × Object)} {type : Term} {x : Value} 
     obtain ⟨types', objects', is, since, id, new, varies, -, known, -⟩ := given
     exact ⟨types', objects', is, since, id, new, varies, known⟩)
 /-- Variables made since these types, one for each type of the block, of its header. -/
-def Stood (types : List Term) (block : WrittenBlock) (keys : List Int) (types' : List Term) : Prop :=
+def Supplied (types : List Term) (block : WrittenBlock) (keys : List Int) (types' : List Term) : Prop :=
   keys.Nodup ∧ ∀ (place : Nat) key, keys[place]? = some key → typedBy types key = none ∧ ∃ type, block.types[place]? = some type ∧ typedBy types' key = some type.type
-theorem Stood.later {block : WrittenBlock} {keys : List Int} {types₁ types₂ : List Term} (h : Stood types block keys types₁) (more : Later (typedBy types₁) (typedBy types₂)) : Stood types block keys types₂ :=
+theorem Supplied.later {block : WrittenBlock} {keys : List Int} {types₁ types₂ : List Term} (h : Supplied types block keys types₁) (more : Later (typedBy types₁) (typedBy types₂)) : Supplied types block keys types₂ :=
   ⟨h.1, fun place key at_ => let ⟨new, type, is, known⟩ := h.2 place key at_; ⟨new, type, is, more known⟩⟩
 /-- What is told of the variables so far. -/
 def Standing (types : List Term) (block : WrittenBlock) (results : List Value) (types' : List Term) (objects : List Object) : Prop :=
-  ∃ keys, results.length = keys.length ∧ (∀ (place : Nat) key, keys[place]? = some key → ∃ item, results[place]? = some item ∧ Varies objects key item) ∧ Stood types block keys types'
+  ∃ keys, results.length = keys.length ∧ (∀ (place : Nat) key, keys[place]? = some key → ∃ item, results[place]? = some item ∧ Varies objects key item) ∧ Supplied types block keys types'
 theorem Standing.lasts {block : WrittenBlock} : Lasting (Standing types block) := fun more sees ⟨keys, long, each, stood⟩ =>
   ⟨keys, long, fun place key at_ => let ⟨item, is, varies⟩ := each place key at_; ⟨item, is, varies.seen sees⟩, stood.later more⟩
 theorem variables_supposed {held : List (Nat × Object)} {block : WrittenBlock} {list : Value} {state : State} (h : Beside world types s held state.objects)

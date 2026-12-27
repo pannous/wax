@@ -178,7 +178,7 @@ theorem quoted_rule_comes (whole : world.Whole) (depth : Nat) {written : String}
   obtain ⟨address, words, log, items, environment_is, environment, -, -, -, ⟨literals, numbers, quotients, literals_is, -, -, speaks, -, -⟩, -⟩ := h.tells
   have part := part_is (environment _ h.shows)
   refine Calls.right (function := function% "quoted_rule (Checker, Term) -> Checked") (by known) (by known) (by rfl) fun depth _ => ?_
-  rcases speaks with rfl | ⟨record, number, text, truth, yes, no, a, b, y, n, rfl, there, -, held, -, -, -, known, -⟩
+  rcases speaks with rfl | ⟨record, number, text, truth, yes, no, a, b, y, n, _, rfl, there, -, held, -, -, -, known, -⟩
   · straight [fields, Site.fields, List.lookup, environment_is, part, literals_is, ↓literals_absent.calls]
     exact ⟨refused_never (by rfl), by easily⟩
   straight [fields, Site.fields, List.lookup, environment_is, part, literals_is, ↓(literals_there _).calls, part_is (hide_sees there (by nofun))]

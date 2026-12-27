@@ -12,7 +12,7 @@ structure StandIns (before types : List Term) (block : WrittenBlock) (keys : Lis
   long : items.length = keys.length
   count : keys.length = block.types.length
   each : ∀ (place : Nat) key, keys[place]? = some key → ∃ item, items[place]? = some item ∧ Varies objects key item
-  stood : Stood before block keys types
+  stood : Supplied before block keys types
 theorem StandIns.later {before : List Term} {objects others : List Object} (h : StandIns before types block keys items objects) (more : Later (typedBy types) (typedBy types')) (sees : Sees objects others) : StandIns before types' block keys items others :=
   ⟨h.long, h.count, fun place key at_ => let ⟨item, is, varies⟩ := h.each place key at_; ⟨item, is, varies.seen sees⟩, h.stood.later more⟩
 

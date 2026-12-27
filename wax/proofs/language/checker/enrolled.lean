@@ -11,9 +11,9 @@ set_option maxHeartbeats 1000000
 
 /-- The parts of an environment that change. -/
 inductive Part
-  | record | log | kept | courses | promised | ids | outer | core | axioms | taken | called | heldAs
+  | record | log | kept | courses | promised | ids | outer | core | axioms | taken | called | heldAs | counts | beside
 deriving DecidableEq
-def Part.all : List Part := [.record, .log, .kept, .courses, .promised, .ids, .outer, .core, .axioms, .taken, .called, .heldAs]
+def Part.all : List Part := [.record, .log, .kept, .courses, .promised, .ids, .outer, .core, .axioms, .taken, .called, .heldAs, .counts, .beside]
 theorem Part.among (p : Part) : p ∈ Part.all := by cases p <;> simp [Part.all]
 /-- A map and its keys, values and slots. -/
 abbrev MapPlaces := Nat × Nat × Nat × Nat
@@ -33,6 +33,10 @@ structure Roll where
   heldAs : MapPlaces
   /-- a promise may wait for its declaration -/
   waits : Bool
+  /-- the record of the counts and its list, each with what is there -/
+  counts : List (Nat × Object) := []
+  /-- what else changes: lists being filled, each with what is there -/
+  beside : List (Nat × Object) := []
 def spread (m : MapPlaces) : List Nat := [m.1, m.2.1, m.2.2.1, m.2.2.2]
 def Roll.places (r : Roll) : Part → List Nat
   | .record => [r.record]
@@ -47,6 +51,8 @@ def Roll.places (r : Roll) : Part → List Nat
   | .taken => spread r.taken
   | .called => spread r.called
   | .heldAs => spread r.heldAs
+  | .counts => r.counts.map (·.1)
+  | .beside => r.beside.map (·.1)
 def Roll.own (r : Roll) (address : Nat) : Bool := Part.all.any fun p => (r.places p).contains address
 /-- The objects but the environment's own. -/
 abbrev Roll.seen (r : Roll) (objects : List Object) : List Object := hide r.own objects
@@ -69,13 +75,17 @@ structure Fields (world : World) (seen : List Object) (r : Roll) (fields : List 
   taken : fields.lookup "taken_back" = some (.object r.taken.1)
   called : fields.lookup "called" = some (.object r.called.1)
   heldAs : fields.lookup "held_as" = some (.object r.heldAs.1)
-  speaks : Speaks world seen fields
+  speaks : Speaks world r.counts seen fields
+  /-- what is assumed is asked of no one -/
+  given : fields.lookup "given" = some (.function (key% "λ (fn λ, text, Term) -> bool") [])
   /-- no certificate vouches for a declaration -/
   strict : ∃ key, fields.lookup "vouched" = some (.function key []) ∧ endless.contains key = false ∧ ∀ value, Gives exported key [value] (.truth false)
 /-- The world only assumes what this id names, and has no block of types for it. -/
 def World.Assumes (world : World) (id : Int) : Prop := ∃ declared, world.declared id = some declared ∧ declared.kind = .postulate ∧ world.block id = none
 /-- A promise waits for this id's declaration. -/
 def Roll.Waits (r : Roll) (world : World) (id : Int) : Prop := world.Assumes id ∧ r.waits = true
+/-- Places apart from each other, each with what is there. -/
+def Listing (all : List (Nat × Object)) (objects : List Object) : Prop := (all.map (·.1)).Nodup ∧ ∀ one ∈ all, objects[one.1]? = some one.2 ∧ one.2 ≠ .hidden
 /-- What stands in a part. An id that is promised is an assumption of the world. -/
 def Fact (world : World) (seen objects : List Object) (r : Roll) : Part → Prop
   | .record => ∃ fields, objects[r.record]? = some (.record "Environment" fields) ∧ Fields world seen r fields
@@ -91,6 +101,8 @@ def Fact (world : World) (seen objects : List Object) (r : Roll) : Part → Prop
   | .taken => ∃ (keys : List Int) (values : List Value), MapOf "map<int, bool>" objects keys values r.taken.1 r.taken.2
   | .called => ∃ (keys : List Int) (values : List Value), MapOf "map<int, bool>" objects keys values r.called.1 r.called.2
   | .heldAs => ∃ (keys : List Int) (values : List Value), MapOf "map<int, int>" objects keys values r.heldAs.1 r.heldAs.2
+  | .counts => Listing r.counts objects
+  | .beside => Listing r.beside objects
 /-- An environment whose parts stand apart and hold what the world says. -/
 structure Enrolled (world : World) (r : Roll) (objects : List Object) : Prop where
   single : ∀ p q address, address ∈ r.places p → address ∈ r.places q → p = q
@@ -108,7 +120,7 @@ theorem MapHeld.still {κ : Type} [Keyed κ] {kind : String} {keys : List κ} {v
   exact ⟨by rw [same _ (by simp [spread]), a], by rw [same _ (by simp [spread]), b], by rw [same _ (by simp [spread]), c], ⟨slots, all, by rw [same _ (by simp [spread]), d]⟩, rest⟩
 theorem Naming.Names.still {m : MapPlaces} (h : Naming.Names objects m) (same : ∀ address ∈ spread m, objects'[address]? = objects[address]?) : Naming.Names objects' m :=
   let ⟨keys, values, is, all⟩ := h; ⟨keys, values, MapHeld.still is same, all⟩
-theorem Fields.later {fields : List (String × Value)} (h : Fields world seen r fields) (sees : Sees seen seen') : Fields world seen' r fields := { h with speaks := h.speaks.seen sees }
+theorem Fields.later {fields : List (String × Value)} (h : Fields world seen r fields) (sees : Sees seen seen') : Fields world seen' r fields := { h with speaks := h.speaks.seen sees fun _ shows => shows.before sees }
 /-- A part whose places are as they were says what it said. -/
 theorem Fact.still {p : Part} (h : Fact world seen objects r p) (sees : Sees seen seen') (same : ∀ address ∈ r.places p, objects'[address]? = objects[address]?) : Fact world seen' objects' r p := by
   cases p with
@@ -122,6 +134,7 @@ theorem Fact.still {p : Part} (h : Fact world seen objects r p) (sees : Sees see
   | axioms => obtain ⟨keys, values, is, all⟩ := h; exact ⟨keys, values, MapHeld.still is same, fun value among => let ⟨address, ints, is, there⟩ := all value among; ⟨address, ints, is, sees there (by nofun)⟩⟩
   | taken => obtain ⟨keys, values, is⟩ := h; exact ⟨keys, values, MapHeld.still is same⟩
   | called | heldAs => obtain ⟨keys, values, is⟩ := h; exact ⟨keys, values, MapHeld.still is same⟩
+  | counts | beside => exact ⟨h.1, fun one among => ⟨(same _ (List.mem_map_of_mem among)).trans (h.2 one among).1, (h.2 one among).2⟩⟩
 
 /-- With new objects beside the old all stands as before. -/
 theorem Enrolled.beside (h : Enrolled world r objects) (more : List Object) : Enrolled world r (objects ++ more) := by
@@ -156,30 +169,31 @@ theorem Enrolled.tells (h : Enrolled world r objects) : Tells world (rolled r.ow
   obtain ⟨fields, there, is⟩ := h.facts .record
   obtain ⟨items, listed, each, -⟩ := h.facts .log
   obtain ⟨keys, values, taken⟩ := h.facts .taken
-  exact ⟨r.record, fields, r.log, items, rfl, fun _ shows => (same _ shows .record _ (by simp [Roll.places])).trans there, is.log, fun _ shows => (same _ shows .log _ (by simp [Roll.places])).trans listed, each, is.speaks,
+  exact ⟨r.record, fields, r.log, items, rfl, fun _ shows => (same _ shows .record _ (by simp [Roll.places])).trans there, is.log, fun _ shows => (same _ shows .log _ (by simp [Roll.places])).trans listed, each,
+    is.speaks.seen (fun there _ => there) fun _ shows => shows.fewer fun one among => rolled_has (Roll.own_is.mpr ⟨.counts, List.mem_map_of_mem among⟩) ((h.facts .counts).2 one among).1,
     r.taken.1, keys, values, r.taken.2, is.taken, fun _ shows => MapHeld.still taken (same _ shows .taken)⟩
 
 /-! ### Another declaration -/
 
-theorem Speaks.replaced {fields : List (String × Value)} (h : Speaks world seen fields) (field : String) (value : Value) (apart : field ∉ ["literals", "numbers", "quotients", "integers"]) : Speaks world seen (replaced field value fields) := by
+theorem Speaks.replaced {fields : List (String × Value)} {roll : List (Nat × Object)} (h : Speaks world roll seen fields) (field : String) (value : Value) (apart : field ∉ ["literals", "numbers", "quotients", "integers"]) : Speaks world roll seen (replaced field value fields) := by
   obtain ⟨literals, numbers, quotients, a, b, c, d, e, f, integers, i, j, k⟩ := h
   simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at apart
   exact ⟨literals, numbers, quotients, by rw [lookup_replaced, if_neg (Ne.symm apart.1), a], by rw [lookup_replaced, if_neg (Ne.symm apart.2.1), b], by rw [lookup_replaced, if_neg (Ne.symm apart.2.2.1), c], d, e, f, integers, by rw [lookup_replaced, if_neg (Ne.symm apart.2.2.2), i], j, k⟩
 /-- The field written with what it held says the same. -/
 theorem Fields.kept_again {fields : List (String × Value)} (h : Fields world seen r fields) : Fields world seen r (replaced "kept" (.object r.kept) fields) := by
-  constructor <;> first | exact h.speaks.replaced _ _ (by decide) | (simpa [lookup_replaced] using h.strict) | simp [lookup_replaced, h.log, h.courses, h.promised, h.ids, h.outer, h.core, h.axioms, h.taken, h.called, h.heldAs]
+  constructor <;> first | exact h.speaks.replaced _ _ (by decide) | (simpa [lookup_replaced] using h.strict) | simp [lookup_replaced, h.log, h.courses, h.promised, h.ids, h.outer, h.core, h.axioms, h.taken, h.called, h.heldAs, h.given]
 theorem Fields.log_again {fields : List (String × Value)} (h : Fields world seen r fields) : Fields world seen r (replaced "log" (.object r.log) fields) := by
-  constructor <;> first | exact h.speaks.replaced _ _ (by decide) | (simpa [lookup_replaced] using h.strict) | simp [lookup_replaced, h.kept, h.courses, h.promised, h.ids, h.outer, h.core, h.axioms, h.taken, h.called, h.heldAs]
+  constructor <;> first | exact h.speaks.replaced _ _ (by decide) | (simpa [lookup_replaced] using h.strict) | simp [lookup_replaced, h.kept, h.courses, h.promised, h.ids, h.outer, h.core, h.axioms, h.taken, h.called, h.heldAs, h.given]
 /-- In the world with this declaration too, whatever part names neither it nor its promise stands. -/
 theorem Fact.with {p : Part} {id : Int} {declared : Declared} {block : Option Block} (h : Fact world seen objects r p) (apart : p ≠ .log) (kept : p = .promised → ∃ keys values, MapOf "map<int, bool>" objects keys values r.promised.1 r.promised.2 ∧ id ∉ keys ∧ ∀ other ∈ keys, r.Waits world other) :
     Fact (world.with id declared block) seen objects r p := by
   cases p with
-  | record => obtain ⟨fields, there, is⟩ := h; exact ⟨fields, there, ⟨is.log, is.kept, is.courses, is.promised, is.ids, is.outer, is.core, is.axioms, is.taken, is.called, is.heldAs, is.speaks, is.strict⟩⟩
+  | record => obtain ⟨fields, there, is⟩ := h; exact ⟨fields, there, ⟨is.log, is.kept, is.courses, is.promised, is.ids, is.outer, is.core, is.axioms, is.taken, is.called, is.heldAs, is.speaks, is.given, is.strict⟩⟩
   | log => exact absurd rfl apart
   | promised =>
     obtain ⟨keys, values, is, none, all⟩ := kept rfl
     exact ⟨keys, values, is, fun other among => let ⟨⟨before, known, assumed, blockless⟩, waits⟩ := all other among; have apart : other ≠ id := fun same => none (same ▸ among); ⟨⟨before, by rw [World.with_apart apart, known], assumed, by rw [World.with_block_apart apart, blockless]⟩, waits⟩⟩
-  | kept | courses | ids | outer | core | axioms | taken | called | heldAs => exact h
+  | kept | courses | ids | outer | core | axioms | taken | called | heldAs | counts | beside => exact h
 rests_on Enrolled.tells
 rests_on Fact.with
 end Language.Kernel

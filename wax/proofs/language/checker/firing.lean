@@ -44,7 +44,7 @@ theorem is_count_is {term : Term} {x : Value} {seen : List Object} (state : Stat
     straight [reads]
 rests_on is_count_is
 theorem number_computed_comes (whole : world.Whole) {counting : Counting} (known : world.counting = some counting) (depth : Nat) (less : Below world depth) :
-    ∀ {types : List Term} {s : Site} {state : State} {term : Term} {numbers x : Value}, Stands world types s state.objects → state.globals = s.shared → Numbers world counting (s.seen state.objects) numbers → Held (s.seen state.objects) term x → Fit world types 0 term →
+    ∀ {types : List Term} {s : Site} {state : State} {term : Term} {numbers x : Value}, Stands world types s state.objects → state.globals = s.shared → Numbers world counting s.outside (s.seen state.objects) numbers → Held (s.seen state.objects) term x → Fit world types 0 term →
     Calls (checking depth) (key% "number_computed (Checker, Numbers, Term) -> Term?") [.object s.checker, numbers, x] state (Comes world types s state (Perhaps (Counted world term))) := by
   induction depth using Nat.strongRecOn with
   | _ depth again =>
@@ -72,7 +72,7 @@ theorem number_computed_comes (whole : world.Whole) {counting : Counting} (known
   rintro lead _ ⟨rfl, hl⟩
   have parts := result.heads computes.2
   have apart := result.taken_apart
-  have says := says.seen since.sees
+  have says := says.outside since
   have counted : (∃ n, result.count = some n) → Perhaps (Counted world term) types2 (s.seen objects2) u := fun ⟨n, counts⟩ => .inr ⟨hu.address, result, n, hu, counts, computes⟩
   have count_is := fun locals => is_count_is (world := world) (types := types2) (State.mk locals state.globals objects2 state.world) (by exact hide_sees) hu computes.2
   generalize leads : result.head = leading at hl parts apart
@@ -82,12 +82,12 @@ theorem number_computed_comes (whole : world.Whole) {counting : Counting} (known
   | constant id levels =>
     obtain ⟨zero_id, zero_known, zero_is, zero_some, zero_declared, zero_bare⟩ := whole.bare _ known counting.zero (by simp)
     obtain ⟨next_id, next_known, next_is, next_some, next_declared, next_bare⟩ := whole.bare _ known counting.successor (by simp)
-    obtain ⟨address, _, zero_, successor, _, _, _, _, _, rfl, record, -, held_zero, held_next, -⟩ := _root_.id says
-    have part := part_is (hide_sees record (by nofun))
+    obtain ⟨address, _, _, _, _, rfl, record, -, ⟨zero_, zero_at, held_zero⟩, ⟨successor, next_at, held_next⟩, -⟩ := _root_.id says
+    have part := part_is (record _ since.stands.shows)
     have named_zero : Named (s.seen objects2) zero_id zero_ := Named.is.mpr ⟨[], zero_is ▸ held_zero⟩
     have named_next : Named (s.seen objects2) next_id successor := Named.is.mpr ⟨[], next_is ▸ held_next⟩
     obtain ⟨name, list, rfl, listed⟩ := shaped
-    straight [reads_head, part, List.lookup]
+    straight [reads_head, part, zero_at]
     onward is_constant_of (State.mk _ _ _ _) (by exact hide_sees) hl named_zero
     rintro _ _ ⟨rfl, rfl⟩
     by_cases filled : (Term.constant id levels).is zero_id ∧ result.arguments = []
@@ -110,7 +110,7 @@ theorem number_computed_comes (whole : world.Whole) {counting : Counting} (known
       straight [some_]
     case' neg => straight [is]
     all_goals
-      straight [part, List.lookup]
+      straight [part, next_at]
       onward is_constant_of (State.mk _ _ _ _) (by exact hide_sees) hl named_next
       rintro _ _ ⟨rfl, rfl⟩
       by_cases next : (Term.constant id levels).is next_id
@@ -180,17 +180,18 @@ theorem bound_found {items : List Value} {list : Nat} {key : String} {held : Lis
     rw [show ((place : Int) + 1 - 1).toNat = place by omega] at item_at
     exact ⟨rfl, .inr ⟨place, item_at, is⟩⟩
 rests_on bound_found
-theorem bound_of_is {numbers x list : Value} {term : Term} {seen : List Object} (state : State) (sees : Sees seen state.objects) (reads : ∀ locals, (State.mk locals state.globals state.objects state.world).part "shortcuts" numbers = some list) (says : Bounds world seen list) (hx : Held seen term x) :
+theorem bound_of_is {numbers x list : Value} {term : Term} {roll : List (Nat × Object)} {seen : List Object} (state : State) (shows : Shows roll seen state.objects) (reads : ∀ locals, (State.mk locals state.globals state.objects state.world).part "shortcuts" numbers = some list) (says : Bounds world roll seen list) (hx : Held seen term x) :
     Calls exported (key% "bound_of (Numbers, Term) -> BoundFunction?") [numbers, x] state (Right fun value after => after = state ∧ (value = .nothing ∨ ∃ bound function statements id, ∃ shortcut : Shortcut, value = .object bound ∧
       seen[bound]? = some (.record "BoundFunction" [("function", function), ("kind", .case shortcut.named []), ("statements", statements)]) ∧ term.head.is id ∧ world.shortcut id = some shortcut)) := by
   obtain ⟨address, items, rfl, there, each⟩ := says
-  have here := sees there (by nofun)
+  have sees : Sees seen state.objects := shows.sees
+  have here := there _ shows
   refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [reads]
   ending bound_found (fun place => ∃ bound function statements id, ∃ shortcut : Shortcut, items[place]? = some (.object bound) ∧ Named seen id function ∧
       seen[bound]? = some (.record "BoundFunction" [("function", function), ("kind", .case shortcut.named []), ("statements", statements)]) ∧ term.head.is id ∧ world.shortcut id = some shortcut) (State.mk _ _ _ _) (by exact here) (by
     intro done item locals item_at
-    obtain ⟨bound, function, statements, id, shortcut, rfl, record, named, some_id, kept_⟩ := each item (List.mem_of_getElem? item_at)
+    obtain ⟨bound, function, statements, id, shortcut, rfl, record, named, some_id, kept_, -⟩ := each item (List.mem_of_getElem? item_at)
     obtain ⟨levels, held⟩ := Named.is.mp named
     refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight [part_is (sees record (by nofun)), List.lookup]
@@ -236,12 +237,12 @@ theorem shortcut_fired_is (whole : world.Whole) (depth : Nat) (less : Below worl
   have part := part_is (environment _ h.shows)
   have counted := @number_computed_comes world whole
   refine Calls.right (function := function% "shortcut_fired (Checker, Term) -> Term?") (by known) (by known) (by rfl) fun depth deep => ?_
-  rcases speaks with ⟨rfl, -⟩ | ⟨record, number, zero, successor, truth, yes, no, equality, shortcuts, counting, rfl, there, known, -, hn, hz, hs, hy, ho, bounds⟩
+  rcases speaks with ⟨rfl, -⟩ | ⟨counting, known, -, says⟩
   · straight [fields, Site.fields, List.lookup, environment_is, part, numbers_is, ↓numbers_absent.calls]
     exact ⟨types, .here h, .inl rfl⟩
-  have says : Numbers world counting (s.seen state.objects) (.object record) := ⟨record, number, zero, successor, truth, yes, no, equality, shortcuts, rfl, there, hn, hz, hs, hy, ho, bounds⟩
+  obtain ⟨record, _, shortcuts, _, _, rfl, there, -, -, -, -, -, shortcuts_at, bounds, -⟩ := _root_.id says
   straight [fields, Site.fields, List.lookup, environment_is, part, numbers_is, ↓(numbers_there _).calls]
-  onward bound_of_is (State.mk _ _ _ _) (by exact hide_sees) (list := shortcuts) (fun locals => by straight [part_is (hide_sees there (by nofun)), List.lookup]) bounds hx
+  onward bound_of_is (State.mk _ _ _ _) (by exact h.shows) (list := shortcuts) (fun locals => by straight [part_is (there _ h.shows), shortcuts_at]) bounds hx
   rintro _ _ ⟨rfl, rfl | ⟨bound, function, statements, id, shortcut, rfl, record_is, leads, kept_⟩⟩
   · straight [↓bound_absent.calls]
     exact ⟨types, .here h, .inl rfl⟩
@@ -257,7 +258,7 @@ theorem shortcut_fired_is (whole : world.Whole) (depth : Nat) (less : Below worl
   onward all.item 1 (by omega) (State.mk _ _ _ _) (by exact hide_sees)
   rintro x1 _ ⟨rfl, one, one_at, held_one⟩
   straight []
-  onward counted known depth (less.under (by omega)) (state := State.mk _ _ _ _) (by exact since1.stands) (by exact shares) (by exact says.seen since1.sees) (by exact held_one) (parts.2 one (List.mem_of_getElem? one_at))
+  onward counted known depth (less.under (by omega)) (state := State.mk _ _ _ _) (by exact since1.stands) (by exact shares) (by exact says.outside since1) (by exact held_one) (parts.2 one (List.mem_of_getElem? one_at))
   rintro a _ ⟨types2, objects2, rfl, since2, rfl | ⟨⟨a, rfl⟩, first, n, held2, counts2, computes2⟩⟩
   · straight [↓term_absent.calls]
     exact ⟨types2, since1.then since2, .inl rfl⟩
@@ -265,7 +266,7 @@ theorem shortcut_fired_is (whole : world.Whole) (depth : Nat) (less : Below worl
   onward (all.seen since2.sees).item 2 (by omega) (State.mk _ _ _ _) (by exact hide_sees)
   rintro x2 _ ⟨rfl, other, other_at, held_other⟩
   straight []
-  onward counted known depth (less.under (by omega)) (state := State.mk _ _ _ _) (by exact since2.stands) (by exact shares) (by exact says.seen (since1.then since2).sees) (by exact held_other) (since2.fits (parts.2 other (List.mem_of_getElem? other_at)))
+  onward counted known depth (less.under (by omega)) (state := State.mk _ _ _ _) (by exact since2.stands) (by exact shares) (by exact says.outside (since1.then since2)) (by exact held_other) (since2.fits (parts.2 other (List.mem_of_getElem? other_at)))
   rintro b _ ⟨types3, objects3, rfl, since3, rfl | ⟨⟨b, rfl⟩, second, m, held3, counts3, computes3⟩⟩
   · straight [↓term_absent.calls]
     exact ⟨types3, (since1.then since2).then since3, .inl rfl⟩

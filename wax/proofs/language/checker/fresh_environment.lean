@@ -72,9 +72,10 @@ theorem environment_enrolled (waits : Bool) (objects : List Object) : Enrolled W
     simp [environment_objects, new_map]; omega
   cases p with
   | record =>
-    refine ⟨_, (fresh 40).trans (by simp [environment_objects, new_map]; rfl), ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, ?_⟩⟩
+    refine ⟨_, (fresh 40).trans (by simp [environment_objects, new_map]; rfl), ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, rfl, ?_⟩⟩
     · exact ⟨.nothing, .nothing, .nothing, rfl, rfl, rfl, .inl rfl, .inl ⟨rfl, rfl⟩, .inl ⟨rfl, rfl⟩, .nothing, rfl, .inl rfl, nofun⟩
     · exact ⟨_, rfl, by rfl, fun value => by word_does []⟩
+  | counts | beside => exact ⟨by simp [Roll.new], fun _ none_ => absurd none_ (by simp [Roll.new])⟩
   | log => exact ⟨[], (fresh 0).trans (by simp [environment_objects, new_map]), by simp, by simp [World.empty], by simp [World.empty], rfl⟩
   | kept => exact ⟨[], (fresh 31).trans (by simp [environment_objects, new_map])⟩
   | courses => exact ⟨[], (fresh 26).trans (by simp [environment_objects, new_map])⟩

@@ -30,6 +30,10 @@ check "types declared together, the recursor of each with them, are let in only 
 "inductive_declared_goes rests on Classical.choice, Quot.sound, propext"
 check "the quotients are let in only where the rules license them" "$(theorems_said quotients_told | /usr/bin/grep "^quotients_declared_goes ")" \
 "quotients_declared_goes rests on Classical.choice, Quot.sound, propext"
+check "equality with its laws, and what is true and false with its laws, come in by steps the rules license and leave an environment the next may start from" "$(theorems_said logic_made | /usr/bin/grep "rests on")" \
+"equality_declared_made rests on Classical.choice, Quot.sound, propext
+logic_declared_made rests on Classical.choice, Quot.sound, propext
+fine_first rests on Classical.choice, Quot.sound, propext"
 check "a program that has read none of the checker's constants yet makes an environment of the empty world, and each statement that ends leaves one from which the next may start" "$(theorems_said program_start | /usr/bin/grep "_started ")" \
 "environment_started rests on Classical.choice, Quot.sound, propext
 declared_started rests on Classical.choice, Quot.sound, propext

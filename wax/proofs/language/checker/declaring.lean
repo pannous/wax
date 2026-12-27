@@ -48,7 +48,7 @@ theorem Ready.plain {own : Nat → Bool} {environment : Value} {shared : List (S
     rw [is] at there; cases there
     exact shows.sees is shown⟩
   rw [hide_none]
-  exact ⟨address, fields, log, items, rfl, fun _ shows => there _ (back _ shows), log_is, fun _ shows => listed _ (back _ shows), fun id value high is => let ⟨declared, known, says, founds⟩ := each id value high is; ⟨declared, known, says.seen hide_sees, founds.seen hide_sees⟩, speaks.seen hide_sees,
+  exact ⟨address, fields, log, items, rfl, fun _ shows => there _ (back _ shows), log_is, fun _ shows => listed _ (back _ shows), fun id value high is => let ⟨declared, known, says, founds⟩ := each id value high is; ⟨declared, known, says.seen hide_sees, founds.seen hide_sees⟩, speaks.seen hide_sees back,
     map, keys, values, places, map_is, fun _ shows => mapped _ (back _ shows)⟩
 theorem Ready.more {own : Nat → Bool} {environment : Value} {shared : List (String × Value)} {objects : List Object} (h : Ready world own environment shared objects) (more : List Object) : Ready world own environment shared (objects ++ more) :=
   have sees : Sees _ _ := hide_grows h.old more

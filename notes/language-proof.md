@@ -75,6 +75,13 @@ licensed, `recursing.lean` when a recursor of it is. The files follow the kernel
 both sets of declarations let in under the ids they were given (`given_ids`, `together`). `belonging.lean` shows the world  
 with the block in it as whole as before. A call finds its function among the program's by its place (`found.lean`).  
 
+The laws the kernel makes itself are made by hundreds of small functions that only put terms together. `typing.lean` gives  
+forms a type: what a function takes and gives, an environment, a term, a list of names. A typed function that calls only  
+typed ones keeps what is good of a state (`typed_sound.lean`), and `derived.lean` finds and proves the types of all functions a  
+root reaches. A function that touches the checker's own objects is a door: its promise is proven by hand (`doors`,  
+`environment_doors`, `checker_doors`). So `logic_made.lean` has equality and truth, with their laws, let in by licensed steps  
+alone, without following how each law is put together: a wrong law would be refused.  
+
 ## How a theorem is tied to the source  
 
 - **Pure functions**: `wax verify --lean` writes them as Lean definitions, and the theorem is about those. The proof  

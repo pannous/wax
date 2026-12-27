@@ -329,8 +329,8 @@ theorem numeral_rule_comes (whole : world.Whole) (depth : Nat) {term : Term} {x 
   obtain ⟨address, words, log, items, environment_is, environment, -, -, -, ⟨literals, numbers, quotients, literals_is, numbers_is, -, speaks, speaks', -⟩, -⟩ := since4.stands.tells
   have part := part_is (environment _ since4.stands.shows)
   have concludes {type : Term} {y : Value} (known : world.number = some type) (hy : Held (s.seen objects4) type y) (locals : List (String × Value)) := concluded_comes (state := State.mk locals state.globals objects4 state.world) since4.stands hx hy (.number count known) fits ((whole.literals _ (.inl known)).anywhere types4)
-  rcases speaks' with ⟨rfl, -⟩ | ⟨record, number, _, _, _, _, _, _, _, counting, rfl, there, -, known, held, -⟩
-  · rcases speaks with rfl | ⟨record, number, _, _, _, _, _, _, _, _, rfl, there, held, -, -, -, known, -⟩
+  rcases speaks' with ⟨rfl, -⟩ | ⟨counting, -, known, record, _, _, _, _, rfl, there, ⟨number, number_at, held⟩, -⟩
+  · rcases speaks with rfl | ⟨record, number, _, _, _, _, _, _, _, _, _, rfl, there, held, -, -, -, known, -⟩
     · straight [↓(inverted _).calls, fields, Site.fields, List.lookup, environment_is, part, literals_is, numbers_is, ↓(counts_missing (.inl ⟨rfl, rfl⟩)).calls, ↓literals_absent.calls]
       exact ⟨refused_never (by rfl), by easily⟩
     · straight [↓(inverted _).calls, fields, Site.fields, List.lookup, environment_is, part, literals_is, numbers_is, ↓(counts_missing (.inl ⟨rfl, rfl⟩)).calls, ↓(literals_there _).calls, part_is (hide_sees there (by nofun))]
@@ -338,7 +338,7 @@ theorem numeral_rule_comes (whole : world.Whole) (depth : Nat) {term : Term} {x 
       rintro value _ ⟨types5, objects5, rfl, since5, judged⟩
       straight []
       exact ⟨types5, since.then since5, judged⟩
-  · straight [↓(inverted _).calls, fields, Site.fields, List.lookup, environment_is, part, literals_is, numbers_is, ↓(counts_missing (.inr ⟨⟨record, rfl⟩, rfl⟩)).calls, ↓(placed _).calls, ↓(kept_ _).calls, part_is (hide_sees there (by nofun))]
+  · straight [↓(inverted _).calls, fields, Site.fields, List.lookup, environment_is, part, literals_is, numbers_is, ↓(counts_missing (.inr ⟨⟨record, rfl⟩, rfl⟩)).calls, ↓(placed _).calls, ↓(kept_ _).calls, part_is (there _ since4.stands.shows), number_at]
     onward concludes known held _
     rintro value _ ⟨types5, objects5, rfl, since5, judged⟩
     straight []

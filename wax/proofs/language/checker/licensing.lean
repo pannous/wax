@@ -25,6 +25,9 @@ theorem Fact.shown {seen objects : List Object} {p : Part} (h : Fact world seen 
   case log => obtain ⟨items, there, _⟩ := h; simp only [Roll.places, List.mem_singleton] at among; subst among; exact ⟨_, there, by nofun⟩
   case kept => obtain ⟨items, there⟩ := h; simp only [Roll.places, List.mem_singleton] at among; subst among; exact ⟨_, there, by nofun⟩
   case courses => obtain ⟨items, there⟩ := h; simp only [Roll.places, List.mem_singleton] at among; subst among; exact ⟨_, there, by nofun⟩
+  case counts | beside =>
+    obtain ⟨one, member, rfl⟩ := List.mem_map.mp among
+    exact ⟨_, h.2 one member⟩
   case taken => obtain ⟨_, _, mapped⟩ := h; exact spreads (m := r.taken) mapped _ among
   case called => obtain ⟨_, _, mapped⟩ := h; exact spreads (m := r.called) mapped _ among
   case heldAs => obtain ⟨_, _, mapped⟩ := h; exact spreads (m := r.heldAs) mapped _ among

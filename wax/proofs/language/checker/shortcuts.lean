@@ -261,7 +261,7 @@ theorem shortcut_comes {counting : Counting} {shortcut : Shortcut} {a b : Nat} {
       straight [is, ↓first_number, part, integers_is]
       onward whole_numbers_forced integers_there _
       rintro _ _ ⟨rfl, rfl, record, rfl⟩
-      obtain ⟨_, natural, negative, _, _, _, there, cases_⟩ := splits record rfl
+      obtain ⟨_, natural, negative, _, _, _, there, -, cases_⟩ := splits record rfl
       obtain ⟨held3, held4⟩ := cases_ counting known
       straight [↓(whole_numbers_in_place _).calls, part_is (hide_sees there (by nofun)), List.lookup]
       ending gap_comes (state := State.mk _ _ _ _) (by exact h) (by exact shares) (by exact held4) (by exact hy) (by exact hx) low ((good _ (by simp)).anywhere _)
@@ -271,7 +271,7 @@ theorem shortcut_comes {counting : Counting} {shortcut : Shortcut} {a b : Nat} {
       straight [is, ↓first_number, part, integers_is]
       onward whole_numbers_forced integers_there _
       rintro _ _ ⟨rfl, rfl, record, rfl⟩
-      obtain ⟨_, natural, negative, _, _, _, there, cases_⟩ := splits record rfl
+      obtain ⟨_, natural, negative, _, _, _, there, -, cases_⟩ := splits record rfl
       obtain ⟨held3, held4⟩ := cases_ counting known
       straight [↓(whole_numbers_in_place _).calls, part_is (hide_sees there (by nofun)), List.lookup]
       onward numeral_comes 0 (state := State.mk _ _ _ _) (by exact h)
@@ -284,7 +284,7 @@ theorem shortcut_comes {counting : Counting} {shortcut : Shortcut} {a b : Nat} {
       straight [is, ↓first_number, part, integers_is]
       onward whole_numbers_forced integers_there _
       rintro _ _ ⟨rfl, rfl, record, rfl⟩
-      obtain ⟨_, natural, negative, _, _, _, there, cases_⟩ := splits record rfl
+      obtain ⟨_, natural, negative, _, _, _, there, -, cases_⟩ := splits record rfl
       obtain ⟨held3, held4⟩ := cases_ counting known
       straight [↓(whole_numbers_in_place _).calls, part_is (hide_sees there (by nofun)), List.lookup]
       onward sized_comes (state := State.mk _ _ _ _) (by exact h) (difference_makes _ (by exact ha) (by exact hb) (by omega))
@@ -298,9 +298,9 @@ theorem shortcut_comes {counting : Counting} {shortcut : Shortcut} {a b : Nat} {
       exact ⟨types5, _, rfl, since.then ((since3.then since4).then since5), .inr ⟨held.address, _, held, .whole (by omega) counts, (good _ (by simp)).anywhere _, fit _ _⟩⟩
   all_goals
     straight [Shortcut.named, part, numbers_is]
-    onward counts_forced (speaks.imp And.left fun ⟨address, _, _, _, _, _, _, _, _, _, is, _⟩ => ⟨address, is⟩) _
+    onward counts_forced (speaks.imp And.left fun ⟨_, _, _, address, _, _, _, _, is, _⟩ => ⟨address, is⟩) _
     rintro _ _ ⟨rfl, rfl, record, rfl⟩
-    rcases speaks with ⟨is, -⟩ | ⟨_, number, zero_, successor, truth, yes, no, equality, shortcuts, counting', same, there, known', -, -, -, -, held_yes, held_no, -⟩
+    rcases speaks with ⟨is, -⟩ | ⟨counting', known', -, _, _, _, _, _, same, there, -, -, -, ⟨yes, yes_at, held_yes⟩, ⟨no, no_at, held_no⟩, -⟩
     · cases is
     cases same
     cases known.symm.trans known'
@@ -309,7 +309,7 @@ theorem shortcut_comes {counting : Counting} {shortcut : Shortcut} {a b : Nat} {
     rintro _ _ ⟨rfl, rfl⟩
     have truth_is : ∀ (holds : Bool) locals, Calls exported (key% "truth (Numbers, bool) -> Term") [.object record, .truth holds] (State.mk locals state.globals objects2 state.world) (Right fun value after => after = State.mk locals state.globals objects2 state.world ∧ value = if holds then yes else no) := fun holds locals => by
       refine Calls.plainly (function := _) (by known) (by rfl) ?_
-      cases holds <;> straight [part_is (hide_sees there (by nofun)), List.lookup]
+      cases holds <;> straight [part_is (there _ h.shows), yes_at, no_at]
   · straight [↓(same_ints _ _).calls, (standing_least a b).2.1]
     ending truth_is _ _
     rintro _ _ ⟨rfl, rfl⟩

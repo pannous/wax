@@ -13,7 +13,7 @@ theorem Held.names {objects : List Object} {names others : List Value} {value : 
 
 
 theorem Fields.larger {seen : List Object} {fields : List (String × Value)} {id : Int} {declared : Declared} {block : Option Block} (is : Fields world seen r fields) : Fields (world.with id declared block) seen r fields :=
-  ⟨is.log, is.kept, is.courses, is.promised, is.ids, is.outer, is.core, is.axioms, is.taken, is.called, is.heldAs, is.speaks, is.strict⟩
+  ⟨is.log, is.kept, is.courses, is.promised, is.ids, is.outer, is.core, is.axioms, is.taken, is.called, is.heldAs, is.speaks, is.given, is.strict⟩
 /-- Written at the log's end in a new list, the environment's record written again. -/
 theorem Enrolled.lengthened {state after : State} {fields : List (String × Value)} {items : List Value} {declared : Declared} {block : Option Block} {d : Value} (h : Enrolled world r state.objects) (there : state.objects[r.record]? = some (.record "Environment" fields)) (is : Fields world (r.seen state.objects) r fields)
     (listed : state.objects[r.log]? = some (.list items)) (says : Declares (r.seen state.objects) declared d) (founds : Founds (world.with (items.length + 1) declared block) (r.seen state.objects) (items.length + 1) d)

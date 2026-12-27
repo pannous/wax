@@ -19,7 +19,7 @@ theorem Ready.seen {own : Nat → Bool} {environment : Value} {shared : List (St
     cases (rolled_is among).2.symm.trans there
     exact shows.2 _ (rolled_has (rolled_is among).1 (raw there shown))⟩
   obtain ⟨address, fields, log, items, rfl, there, log_is, listed, each, speaks, map, keys, values, places, map_is, mapped⟩ := h.tells
-  exact ⟨address, fields, log, items, rfl, fun _ shows => there _ (back _ shows), log_is, fun _ shows => listed _ (back _ shows), fun id value high is => let ⟨declared, known, says, founds⟩ := each id value high is; ⟨declared, known, says.seen sees, founds.seen sees⟩, speaks.seen sees,
+  exact ⟨address, fields, log, items, rfl, fun _ shows => there _ (back _ shows), log_is, fun _ shows => listed _ (back _ shows), fun id value high is => let ⟨declared, known, says, founds⟩ := each id value high is; ⟨declared, known, says.seen sees, founds.seen sees⟩, speaks.seen sees back,
     map, keys, values, places, map_is, fun _ shows => mapped _ (back _ shows)⟩
 /-- What stood before a checker was made stands beside it as it was. -/
 theorem Beside.outlasts {own : Nat → Bool} {objects objects' : List Object} (h : Beside world types s held objects') 
