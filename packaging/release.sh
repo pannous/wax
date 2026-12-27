@@ -37,6 +37,8 @@ find "$built/lib" "$licences" -maxdepth 1 \( -name '*.so' -o -name '*.dylib' -o 
 # this machine's own machine code, the builds' locks and what wasmtime started (scripts/lib/wax-host.sh) stay here
 find "$packed/wax-seed" \( -name '*.cwasm' -o -name '.tools.lock*' -o -name '*.started.wasm' \) -delete
 wax/extensions/native/wabt.sh --bundle "$system" "$packed" || fail "wax build's tools were not bundled"
+# Binaryen's package brings no licence
+cp packaging/licences/binaryen "$packed/binaryen/LICENSE" || fail "Binaryen's licence was not copied"
 
 # the machine code of each of wax's modules, for every processor of the system: no run of an installed wax, whose
 # folder may be one it cannot write, compiles its compiler

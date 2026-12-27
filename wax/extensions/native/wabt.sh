@@ -53,7 +53,7 @@ package_fetched() {
 	fi
 	mkdir -p "$3" && tar -xzf "$3.tar.gz" -C "$3" --strip-components 1 && rm -f "$3.tar.gz"
 }
-# binaryen_bundled <system> <folder of the native wax>: Binaryen's tools, the library they load and its licence there
+# binaryen_bundled <system> <folder of the native wax>: Binaryen's tools and the library they load there
 binaryen_bundled() {
 	local machine=$1 package pinned unpacked=$2/$BINARYEN_FOLDER.unpacked bundled=$2/$BINARYEN_FOLDER tool
 	[ "$1" != macos-universal ] || machine=macos-$(uname -m)
@@ -63,7 +63,6 @@ binaryen_bundled() {
 	for tool in "${BINARYEN_TOOLS[@]}"; do mv "$unpacked/bin/$tool" "$bundled/bin/" || return 1; done
 	find "$unpacked/lib" -name '*.dylib' -exec mv {} "$bundled/lib/" \;
 	rm -rf "$unpacked"
-	curl -fsSL --retry 3 "https://raw.githubusercontent.com/$BINARYEN_REPOSITORY/$BINARYEN_RELEASE/LICENSE" -o "$bundled/LICENSE"
 }
 # wabt_fetched <system> <folder>: the release's package of that system, its checksum checked, unpacked as the folder
 wabt_fetched() {
