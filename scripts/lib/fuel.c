@@ -1,0 +1,54 @@
+// fuel.c: runs a wasm module's main under wasmtime and prints the wasm operators it executed, the same on any load
+// (scripts/fuel.sh builds and runs it): fuel <folder of the module> <module> <arguments…>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <wasm.h>
+#include <wasi.h>
+#include <wasmtime.h>
+void warp_config_gc_heap_initial_size_set(wasm_config_t*, uint64_t);
+void warp_config_wasm_stack_set(wasm_config_t*, size_t);
+#define FUEL (1ull << 62)
+#define HEAP_BYTES 3221225472ull
+#define STACK_BYTES (256u << 20)
+static void stopped(const char* what, wasmtime_error_t* error, wasm_trap_t* trap) {
+	wasm_byte_vec_t said = {0, NULL};
+	if (error) wasmtime_error_message(error, &said); else if (trap) wasm_trap_message(trap, &said); else return;
+	fprintf(stderr, "%s: %.*s\n", what, (int)said.size, said.data);
+	exit(1);
+}
+int main(int count, char** given) {
+	wasm_config_t* config = wasm_config_new();
+	wasmtime_config_wasm_gc_set(config, true);
+	wasmtime_config_wasm_function_references_set(config, true);
+	wasmtime_config_wasm_exceptions_set(config, true);
+	wasmtime_config_wasm_tail_call_set(config, true);
+	wasmtime_config_consume_fuel_set(config, true);
+	warp_config_gc_heap_initial_size_set(config, HEAP_BYTES);
+	warp_config_wasm_stack_set(config, STACK_BYTES);
+	wasm_engine_t* engine = wasm_engine_new_with_config(config);
+	FILE* file = fopen(given[2], "rb");
+	if (!file) { perror(given[2]); return 1; }
+	fseek(file, 0, SEEK_END); size_t size = ftell(file); rewind(file);
+	uint8_t* bytes = malloc(size); if (fread(bytes, 1, size, file) != size) return 1;
+	wasmtime_module_t* module; stopped("module", wasmtime_module_new(engine, bytes, size, &module), NULL);
+	wasmtime_store_t* store = wasmtime_store_new(engine, NULL, NULL);
+	wasmtime_context_t* context = wasmtime_store_context(store);
+	stopped("fuel", wasmtime_context_set_fuel(context, FUEL), NULL);
+	wasi_config_t* wasi = wasi_config_new();
+	wasi_config_set_argv(wasi, count - 2, (const char**)given + 2);
+	wasi_config_inherit_stdout(wasi); wasi_config_inherit_stderr(wasi);
+	if (!wasi_config_preopen_dir(wasi, given[1], ".", true) || !wasi_config_preopen_dir(wasi, "/", "/", true)) return 1;
+	stopped("wasi", wasmtime_context_set_wasi(context, wasi), NULL);
+	wasmtime_linker_t* linker = wasmtime_linker_new(engine);
+	stopped("wasi", wasmtime_linker_define_wasi(linker), NULL);
+	wasm_trap_t* trap = NULL; wasmtime_instance_t instance;
+	stopped("instance", wasmtime_linker_instantiate(linker, context, module, &instance, &trap), trap);
+	wasmtime_extern_t entry; stopped("start", NULL, trap);
+	if (!wasmtime_instance_export_get(context, &instance, "main", 4, &entry)) { fprintf(stderr, "no main\n"); return 1; }
+	wasmtime_val_t results[4];
+	wasm_functype_t* type = wasmtime_func_type(context, &entry.of.func);
+	stopped("main", wasmtime_func_call(context, &entry.of.func, NULL, 0, results, wasm_functype_results(type)->size, &trap), trap);
+	uint64_t left; wasmtime_context_get_fuel(context, &left);
+	printf("%.2f G operators\n", (FUEL - left) / 1e9);
+}

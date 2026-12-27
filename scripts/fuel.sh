@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# scripts/fuel.sh <compiler>:<source>…: the wasm operators a compiler runs compiling a source, wasmtime's fuel, the same
+# on every run and under any load (no measure of the collector or of the host's work). Each of the two is a commit or
+# `here`, this tree; a source may be `seed` too, the source at the last change of wax-seed.lock, as test_self.sh compiles.
+# A compiler is taken built from the store (test/wax/test_hello.sh builds a tree's).
+#   scripts/fuel.sh here:here here:seed origin/main:origin/main
+cd "$(dirname "$0")/.." || exit 1
+source scripts/lib/wax-beside.sh
+WASMTIME_HEADERS=/opt/homebrew/include
+WASMTIME_LIBRARY=$(dirname "$(readlink -f "$(command -v wax)")")/lib
+folder=$PWD/data/fuel
+[ $# -gt 0 ] || { awk 'NR > 1 { if (!/^#/) exit; sub(/^# ?/, ""); print }' "$0"; exit 2; }
+# the tree of a commit, unpacked once, or this one
+tree_of() {
+	[ "$1" != here ] || { echo "$PWD"; return; }
+	local commit
+	if [ "$1" = seed ]; then commit=$(git log -1 --format=%H -- wax-seed.lock); else commit=$(git rev-parse --verify --quiet "$1^{commit}") || { echo "no commit $1" >&2; return 1; }; fi
+	[ -d "$folder/$commit" ] || { mkdir -p "$folder/$commit.new" && git archive "$commit" | tar -x -C "$folder/$commit.new" && mv "$folder/$commit.new" "$folder/$commit"; } || return 1
+	echo "$folder/$commit"
+}
+mkdir -p "$folder"
+[ "$folder/fuel" -nt scripts/lib/fuel.c ] || clang -O1 -I"$WASMTIME_HEADERS" scripts/lib/fuel.c -o "$folder/fuel" -L"$WASMTIME_LIBRARY" -lwarp_wasmtime -Wl,-rpath,"$WASMTIME_LIBRARY" || exit 1
+status=0
+for pair in "$@"; do
+	built=$(tree_of "${pair%%:*}") && from=$(tree_of "${pair#*:}") || exit 1
+	store=$WAX_STORE/wax1-$(wax_compiler_key "$built" "$(wax_seed_found)")
+	[ -f "$store/wax1.wasm" ] || { echo "$pair: ${pair%%:*} has no built compiler ($store): run its test/wax/test_hello.sh" >&2; status=1; continue; }
+	# the compiler's own warm state and library module stand beside the source it compiles
+	[ "$from" = "$PWD" ] || for file in "$WAX_WARM" "$WAX_LIBRARY_MODULE"; do cp "$store/${file##*/}" "$from/$file" || exit 1; done
+	counted=$(scripts/job-slot.sh --measure "$folder/fuel" "$store" "$store/wax1.wasm" "$from/wax/compiler.wax" "$folder/out.wasm" 2>&1) || status=1
+	echo "$pair: $(tail -3 <<<"$counted")"
+done
+exit $status
