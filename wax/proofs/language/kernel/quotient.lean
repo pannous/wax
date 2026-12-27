@@ -20,7 +20,7 @@ def Parted (objects : List Object) (quotient rest : Nat) (value : Value) (among 
 
 theorem parted_made {one two : Value} {state : State} {post : Post} : Calls inWords (key% "Division (Magnitude, Magnitude) -> Division") [one, two] state post ↔
     post (.value (.object state.objects.length)) { state with objects := state.objects ++ [.record "Division" [("quotient", one), ("rest", two)]] } := by
-  refine Calls.known (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.known (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does
 
 /-- Before each limb of the quotient: with the rest, the limbs so far give what was read of the number divided. -/
@@ -54,9 +54,9 @@ theorem divided_is {x y : Nat} {one two : Value} {state : State} (first : Whole 
   have scale_fits : Fits scale := (fits_limb (n := 999999999) (by decide)).less (by omega)
   have dfits : Fits (y * scale * 1000000000) := yfits.less (Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.le_trans small_scale (by decide))))
   have walked (address : Nat) (state : State) (post : Post) : Calls inWords (key% "walked (list<int>) -> list<int>") [.object address] state post ↔ post (.value (.object address)) state := by
-    refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     limbs_do []
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   limbs_do [State.part, Object.fields, brecord, bhere, ↓zero_does ys (by omega), ↓last_does ys ybounded (by omega) some_limb, last_is, ↓share_does, show ¬ ys.length = 0 by omega]
   rw [scale_is]
   refine (magnitude_is (n := scale) (by omega)).new ?_

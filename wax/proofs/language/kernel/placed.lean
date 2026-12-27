@@ -3,7 +3,7 @@ import trees
 namespace Language.Kernel
 open Language.Forms
 set_option maxRecDepth 100000
-theorem placed_all_there : exported.function (key% "placed_all (Term, int, list<Term>) -> Term") = some (function% "placed_all (Term, int, list<Term>) -> Term") := by rfl
+theorem placed_all_there : exported.function (key% "placed_all (Term, int, list<Term>) -> Term") = some (function% "placed_all (Term, int, list<Term>) -> Term") := by known
 
 /-- What a walk over a term reads of it, its shape known. -/
 theorem Held.read {objects : List Object} {term : Term} {value : Value} (h : Held objects term value) : ∃ shape, Shaped objects term shape ∧ ∀ state : State, state.objects = objects →
@@ -131,7 +131,7 @@ theorem Term.enclosed_none {id : Int} : ∀ {term : Term} {depth : Nat}, term.ho
   | projection _ _ _ ih => intro depth h; simp only [Term.holdsFree] at h; simp only [Term.enclosed]; rw [ih h]
   | _ => intros; rfl
 
-theorem bound_from_there : exported.function (key% "bound_from (Term, int, int, bool) -> Term") = some (function% "bound_from (Term, int, int, bool) -> Term") := by rfl
+theorem bound_from_there : exported.function (key% "bound_from (Term, int, int, bool) -> Term") = some (function% "bound_from (Term, int, int, bool) -> Term") := by known
 macro "enclosing " facts:term : tactic => `(tactic| (
   refine .of_does bound_from_there rfl ?_
   body_does [↓(inverted _).calls, ↓(same_ints _ _).calls, ↓(added _ _).calls, $facts:term]

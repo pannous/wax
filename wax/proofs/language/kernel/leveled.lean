@@ -10,12 +10,12 @@ theorem constant_made {levels : List Level} {list : Value} (id : Int) (name : St
   have tag : Gives exported (key% "CONSTANT_HASH () -> int") [] (.int 14) := by word_does []
   let sums (done : Nat) : Int := (levels.take done).foldl (fun running level => mixed running level.hash) (mixed 14 id)
   have folded (now : State) (same : now.objects = state.objects) := folded_levels (state := now) (key := key% "λ (fn λ, int, Level) -> int" ∈ "constant (int, text, list<Level>) -> Term") (held := []) (fun done => .int (sums done)) (same ▸ there) (fun done within now post same => by
-    refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     have next : sums (done + 1) = mixed (sums done) levels[done].hash := by simp only [sums]; rw [List.take_succ_eq_append_getElem within, List.foldl_append]; rfl
     rw [next]
     body_does [↓(level_hashed _).calls, ↓(mixes _ _).calls])
   have opens (now : State) (same : now.objects = state.objects) := any_level (state := now) (test := key% "level_open (Level) -> bool") (held := []) Level.isOpen (same ▸ there) (fun level _ _ now post _ => (level_open_is level).calls now post)
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [↓tag.calls, ↓(mixes _ _).calls]
   refine (folded _ (by rfl) _).mpr ?_
   body_does
@@ -45,7 +45,7 @@ macro "place_of% " name:str : term => `(variable% $name ∈ "index_of (list<text
 /-- The place of a text among these, counted from 1, or 0. -/
 theorem text_placed {names : List String} {list : Value} {state : State} (name : String) (there : Items state.objects (names.map .text) list) (post : Post) :
     Calls exported (key% "index_of (list<text>, text) -> int") [list, .text name] state post ↔ post (.value (.int (if name ∈ names then names.idxOf name + 1 else 0))) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does [↓(added _ _).calls, ↓(subtracted _ _).calls]
   refine (count_texts _ _ _ there _ (by rfl) _).mpr ?_
   body_does [↓(added _ _).calls, ↓(subtracted _ _).calls]
@@ -74,7 +74,7 @@ theorem text_placed {names : List String} {list : Value} {state : State} (name :
     rw [List.take_length] at before
     round_does [before, globals, world, objects]
 
-theorem level_with_there : exported.function (key% "level_with (Level, list<text>, list<Level>) -> Level") = some (function% "level_with (Level, list<text>, list<Level>) -> Level") := by rfl
+theorem level_with_there : exported.function (key% "level_with (Level, list<text>, list<Level>) -> Level") = some (function% "level_with (Level, list<text>, list<Level>) -> Level") := by known
 /-- `level_with` puts the levels for the parameters, where there is a level for each name. -/
 theorem level_with_is {names : List String} {levels : List Level} {n l : Value} (whole : names.length ≤ levels.length) (level : Level) (state : State) (hn : Items state.objects (names.map .text) n) (hl : Items state.objects (levels.map Level.held) l) (post : Post) :
     Calls exported (key% "level_with (Level, list<text>, list<Level>) -> Level") [level.held, n, l] state post ↔ post (.value (level.given names levels).held) state := by
@@ -118,7 +118,7 @@ def Remakes (objects : List Object) (key : String) (held : List (String × Value
 theorem under_is {read : Term → Term} {key : String} {held : List (String × Value)} {objects : List Object} {part : Term} (remakes : Remakes objects key held read part) (more : List Object) (state : State) (binder typed x : Value)
     (same : state.objects = objects ++ more) (hx : Held state.objects part x) :
     Calls exported (key% "λ (fn λ<(Term) -> Term>, text, Term, Term) -> Term" ∈ "rebuilt (Term, (Term) -> Term) -> Term") [binder, typed, x] state (New state (Held · (read part))) [(variable% "read" ∈ "rebuilt (Term, (Term) -> Term) -> Term", .function key held)] := by
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does
   refine ⟨_, _, ⟨rfl, rfl⟩, (remakes more (State.mk _ _ _ _) x (by exact same) (by exact hx)).new ?_⟩
   intro value more is
@@ -137,10 +137,10 @@ macro "parts_of " parts:ident : tactic => `(tactic| simp only [Term.parts, List.
 set_option maxHeartbeats 4000000 in
 theorem rebuilt_is {read : Term → Term} {key : String} {held : List (String × Value)} (term : Term) (x : Value) (state : State) (hx : Held state.objects term x) (parts : ∀ part ∈ term.parts, Remakes state.objects key held read part) :
     Makes (key% "rebuilt (Term, (Term) -> Term) -> Term") [x, .function key held] state (term.rebuilt read) := by
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does
   refine Calls.new (state := State.mk _ _ _ _) (holds := (Held · (term.rebuilt read))) ?_ (by intro value more is; body_does; exact ⟨_, _, rfl, rfl, is⟩)
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   cases term with
   | apply p q =>
     parts_of parts
@@ -224,7 +224,7 @@ theorem Term.given_closed {names : List String} {levels : List Level} {term : Te
 
 theorem no_texts {names : List String} {list : Value} {state : State} (there : Items state.objects (names.map .text) list) (post : Post) :
     Calls exported (key% "empty (list<text>) -> bool") [list] state post ↔ post (.value (.truth (names = []))) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does
   refine (count_texts _ _ _ there _ (by rfl) _).mpr ?_
   body_does [↓(same_ints _ _).calls, List.length_eq_zero_iff]
@@ -233,7 +233,7 @@ theorem no_texts {names : List String} {list : Value} {state : State} (there : I
 macro "by_parts" : tactic => `(tactic| (
   refine Calls.new (rebuilt_is _ _ (State.mk _ _ _ _) (by assumption) (by assumption)) ?_
   intro _ _ is; body_does; exact ⟨_, _, Eq.refl _, Eq.refl _, is⟩))
-theorem with_levels_there : exported.function (key% "with_levels (Term, list<text>, list<Level>) -> Term") = some (function% "with_levels (Term, list<text>, list<Level>) -> Term") := by rfl
+theorem with_levels_there : exported.function (key% "with_levels (Term, list<text>, list<Level>) -> Term") = some (function% "with_levels (Term, list<text>, list<Level>) -> Term") := by known
 set_option maxHeartbeats 4000000 in
 /-- `with_levels` puts the levels for the parameters, where there is a level for each name. -/
 theorem with_levels_is {names : List String} {levels : List Level} {n l : Value} (whole : names.length ≤ levels.length) (term : Term) : ∀ (x : Value) (state : State), Held state.objects term x →
@@ -246,7 +246,7 @@ theorem with_levels_is {names : List String} {levels : List Level} {n l : Value}
     have remakes : ∀ part ∈ term.parts, Remakes state.objects (key% "λ (fn λ<list<text>, list<Level>>, Term) -> Term" ∈ "with_levels (Term, list<text>, list<Level>) -> Term")
         [(variable% "names" ∈ "with_levels (Term, list<text>, list<Level>) -> Term", n), (variable% "levels" ∈ "with_levels (Term, list<text>, list<Level>) -> Term", l)] (Term.given names levels) part := by
       intro part inside more now y same hy
-      refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+      refine Calls.of_does (function := _) (by known) (by rfl) ?_
       body_does
       refine Calls.new (parts part inside y (State.mk _ _ _ _) (by exact hy) (by simpa only [same] using hn.later more) (by simpa only [same] using hl.later more)) ?_
       intro value more is
@@ -276,7 +276,7 @@ theorem with_levels_is {names : List String} {levels : List Level} {n l : Value}
           body_does [facts, empty, closed, ↓(inverted _).calls]
           refine Calls.new (mapped_levels (items := held) (value := Level.held) (state := State.mk _ _ _ _) (fun level => (level.given names levels).held) ⟨_, rfl, by exact items⟩ ?_) ?_
           · intro level inside more now post same
-            refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+            refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
             body_does
             refine (level_with_is whole level (State.mk _ _ _ _) (by simpa only [same] using hn.later more) (by simpa only [same] using hl.later more) _).mpr ?_
             body_does

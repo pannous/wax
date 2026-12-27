@@ -4,7 +4,7 @@ namespace Language.Kernel
 open Language.Forms
 set_option maxRecDepth 100000
 theorem walked_does {address : Nat} {state : State} {post : Post} : Calls inWords (key% "walked (list<int>) -> list<int>") [.object address] state post ↔ post (.value (.object address)) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   limbs_do []
 /-- The one variable of `fold` with this name. -/
 macro "folding% " name:str : term => `(variable% $name ∈ "fold (list<int>, int, (int, int) -> int) -> int")
@@ -13,7 +13,7 @@ theorem folded {items : List Int} {address : Nat} {state : State} {key : String}
     (few : items.length < 2 ^ 30) (said : ∀ item ∈ items, inWord item = true)
     (gives : ∀ done (within : done < items.length) now post, now.objects = state.objects → (Calls inWords key [.int (sums done), .int items[done]] now post held ↔ post (.value (.int (sums (done + 1)))) now)) (post : Post) :
     Calls inWords (key% "fold (list<int>, int, (int, int) -> int) -> int") [.object address, .int (sums 0), .function key held] state post ↔ post (.value (.int (sums items.length))) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   have length : (numbers items).length = items.length := by simp [numbers]
   limbs_do [↓walked_does, ↓count_words (items := numbers items) (by omega), there]
   refine Meets.count (fun done now => (now.read (folding% "held·") = some (.object address) ∧ now.read (folding% "combined") = some (.function key held) ∧ now.read (folding% "value") = some (.int (sums done))) ∧
@@ -39,7 +39,7 @@ variable {items : List Int} {address : Nat} {state : State} {key : String} {held
     (gives : ∀ item ∈ items, ∀ now post, now.objects = state.objects → now.globals = state.globals → (Calls inWords key [.int item] now post held ↔ post (.value (.truth (fits item))) now)) (post : Post)
 include there few said gives
 theorem place_found : Calls inWords (key% "index_where (list<int>, (int) -> bool) -> int") [.object address, .function key held] state post ↔ post (.value (.int (position fits items))) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   have length : (numbers items).length = items.length := by simp [numbers]
   have counted := count_words (address := address) (items := numbers items) (by omega)
   limbs_do []
@@ -81,7 +81,7 @@ theorem place_found : Calls inWords (key% "index_where (list<int>, (int) -> bool
       · exact before place (by omega) within'
 /-- The first item that fits, or nothing. -/
 theorem found : Calls inWords (key% "find (list<int>, (int) -> bool) -> int?") [.object address, .function key held] state post ↔ post (.value (((items.find? fits).map Value.int).getD .nothing)) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   limbs_do []
   refine (place_found fits (by exact there) few said (by exact gives) _).mpr ?_
   cases is : items.findIdx? fits with

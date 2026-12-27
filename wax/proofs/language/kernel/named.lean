@@ -3,6 +3,7 @@
 import forms_meet
 import keys
 import terms_forms
+import found
 import names
 namespace Language.Kernel
 open Language.Forms
@@ -94,12 +95,12 @@ theorem outgrown_on {room : Room} {state : State} {name : String} {values : List
     | .words => state.outgrown name values || !inside name values := rfl
 theorem same_texts_on (room : Room) (a b : String) : Gives (on room) (key% "== (text, text) -> bool") [.text a, .text b] (.truth (a = b)) := by
   intro state
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   cases room <;> body_does [operates_on, outgrown_on, State.outgrown, inside]
 theorem same_texts (a b : String) : Gives exported (key% "== (text, text) -> bool") [.text a, .text b] (.truth (a = b)) := same_texts_on .endless a b
 
 variable {room : Room}
-theorem level_same_there : (on room).function (key% "level_same (Level, Level) -> bool") = some (function% "level_same (Level, Level) -> bool") := by rfl
+theorem level_same_there : (on room).function (key% "level_same (Level, Level) -> bool") = some (function% "level_same (Level, Level) -> bool") := by known
 set_option maxHeartbeats 2000000 in
 /-- The kernel's comparison of two levels answers yes for equal levels alone. -/
 theorem level_same_on (a b : Level) : Gives (on room) (key% "level_same (Level, Level) -> bool") [a.held, b.held] (.truth (a = b)) := by

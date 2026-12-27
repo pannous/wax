@@ -124,40 +124,40 @@ theorem Keeping.added {n : Int} {b bucket : Nat} (keeping : Keeping state bigs l
 /-! ### The words of the lists of big ints and of places -/
 theorem bigs_counted {items : List Value} {address : Nat} {post : Post} (there : state.objects[address]? = some (.list items)) (few : items.length < 2 ^ 31) :
     Calls inWords (key% "# (list<Big>) -> int") [.object address] state post ↔ post (.value (.int items.length)) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does [operates_on, Program.operate, Program.outgrown, State.outgrown, inside, State.items, there, Int.natAbs_natCast _ ▸ word_said (n := (items.length : Int)) small]
 theorem lists_counted {items : List Value} {address : Nat} {post : Post} (there : state.objects[address]? = some (.list items)) (few : items.length < 2 ^ 31) :
     Calls inWords (key% "# (list<list<int>>) -> int") [.object address] state post ↔ post (.value (.int items.length)) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does [operates_on, Program.operate, Program.outgrown, State.outgrown, inside, State.items, there, Int.natAbs_natCast _ ▸ word_said (n := (items.length : Int)) small]
 theorem lists_empty {items : List Value} {address : Nat} {post : Post} (there : state.objects[address]? = some (.list items)) (few : items.length < 2 ^ 31) :
     Calls inWords (key% "empty (list<list<int>>) -> bool") [.object address] state post ↔ post (.value (.truth (items = []))) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   limbs_do []
   refine (lists_counted (by exact there) few).mpr ?_
   limbs_do []
 theorem list_there {items : List Value} {address place inner : Nat} {post : Post} (there : state.objects[address]? = some (.list items)) (is : items[place]? = some (.object inner)) (few : items.length < 2 ^ 31) :
     Calls inWords (key% "# (list<list<int>>, int) -> list<int>") [.object address, .int (place + 1)] state post ↔ post (.value (.object inner)) state := by
   have within := (List.getElem?_eq_some_iff.mp is).1
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does [operates_on, Program.operate, Program.outgrown, State.outgrown, inside, State.items, there, is, show ¬ (place : Int) + 1 < 0 by omega, show ¬ (place : Int) < 0 by omega,
     ↓(small_below (small : inWord (place + 1) = true) (small : inWord 0 = true)).calls, ↓(small_difference (small : inWord (place + 1) = true) (small : inWord 1 = true) small).calls]
 theorem list_added {items : List Value} {address : Nat} {item : Value} {post : Post} (there : state.objects[address]? = some (.list items)) (few : items.length < 2 ^ 30) :
     Calls inWords (key% "add (list<list<int>>, list<int>) -> ø") [.object address, item] state post ↔ post (.value .nothing) ⟨state.locals, state.globals, state.objects.set address (.list (items ++ [item])), state.world⟩ := by
-  refine Calls.known (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.known (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does [operates_on, Program.operate, Program.outgrown, State.outgrown, inside, State.items, there, leastUnsaidLength, show ¬ 1073741824 ≤ items.length by omega]
 theorem big_added {items : List Value} {address : Nat} {item : Value} {post : Post} (there : state.objects[address]? = some (.list items)) (few : items.length < 2 ^ 30) :
     Calls inWords (key% "add (list<Big>, Big) -> ø") [.object address, item] state post ↔ post (.value .nothing) ⟨state.locals, state.globals, state.objects.set address (.list (items ++ [item])), state.world⟩ := by
-  refine Calls.known (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.known (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does [operates_on, Program.operate, Program.outgrown, State.outgrown, inside, State.items, there, leastUnsaidLength, show ¬ 1073741824 ≤ items.length by omega]
 theorem nothing_missing {post : Post} : Calls inWords (key% "missing (int?) -> bool") [.nothing] state post ↔ post (.value (.truth true)) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does [operates_on, Program.operate, Program.outgrown, State.outgrown, inside]
 theorem int_missing {n : Int} {post : Post} : Calls inWords (key% "missing (int?) -> bool") [.int n] state post ↔ post (.value (.truth false)) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does [operates_on, Program.operate, Program.outgrown, State.outgrown, inside]
 theorem int_taken {n : Int} (within : -2 ^ 62 ≤ n ∧ n < 2 ^ 62) {post : Post} : Calls inWords (key% "! (int?) -> int") [.int n] state post ↔ post (.value (.int n)) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   limbs_do [↓int_missing, value_held within]
 /-- What `int_of` leaves: the int's word, and the big ints kept with at most one more; nothing but their own lists is written. -/
 def Stored (state : State) (bigs : List Int) (list places : Nat) (buckets : List Nat) (n : Int) : Post := fun outcome after => ∃ value more values buckets',
@@ -187,7 +187,7 @@ theorem int_of_is {n : Int} {b size : Nat} {negative : Bool} (keeping : Keeping 
     (this : Signed state.objects negative size (.object b) (· ∉ list :: places :: buckets)) (is : signed negative size = n) (fits : Fits size) :
     Calls inWords (key% "int_of (Big) -> int") [.object b] state (Stored state bigs list places buckets n) := by
   obtain ⟨_, m, ⟨⟩, record, whole⟩ := id this
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   limbs_do [State.part, Object.fields, record]
   refine (small_size_is (by exact keeping.sizes.grown (List.prefix_refl _) (by rfl)) (by exact fun address late held => absurd (keeping.own _ held).1 (Nat.not_lt.mpr late))).then ?_
   rintro _ ⟨locals, globals, objects, world⟩ ⟨small_size, more, rfl, locals_is, objects_is, output_is, shares, sizes, small_whole⟩

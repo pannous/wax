@@ -7,7 +7,7 @@ variable {kept : List Int}
 theorem on_on {state : State} {one other : World} : (state.on one).on other = state.on other := rfl
 theorem bytes_said {place count file : Nat} (state : State) (cells : 16 ≤ place) (inside : place + count ≤ state.world.memory.length) (few : place + count < 2 ^ 31) (little : file < 2 ^ 32) :
     Calls (onMachine kept) (key% "bytes_written (int, int, int) -> ø") [.int place, .int count, .int file] state (Told (UInt32.ofNat file) (state.world.part place count) state) := by
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   machine_does []
   refine Meets.rounds (fun rest now => ∃ done events, rest + done = count ∧ now.read (variable% "done" ∈ "bytes_written (int, int, int) -> ø") = some (.int done) ∧ now.read (variable% "at" ∈ "bytes_written (int, int, int) -> ø") = some (.int place) ∧
     now.read (variable% "count" ∈ "bytes_written (int, int, int) -> ø") = some (.int count) ∧ now.read (variable% "file" ∈ "bytes_written (int, int, int) -> ø") = some (.int file) ∧ now.globals = state.globals ∧ now.objects = state.objects ∧
@@ -115,7 +115,7 @@ theorem writes {file : Nat} (t : String) (state : State) (few : (bytesOf t).leng
   have size := fun (t : String) => (byte_size t : (bytesOf t).length = t.toUTF8.size)
   have counted : ∀ t : String, (bytesOf t).length < 2 ^ 30 → Gives (onMachine kept) (key% "byte_count (text) -> int") [.text t] (.int (bytesOf t).length) := fun t few => by
     rw [size] at few ⊢; exact machine_size t (by omega)
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   machine_does []
   refine (text_said (file := file) t (State.mk _ _ _ _) few little).then ?_
   rintro _ _ ⟨rfl, world, rfl, said⟩
@@ -138,7 +138,7 @@ theorem writes {file : Nat} (t : String) (state : State) (few : (bytesOf t).leng
 /-- `print` of a text: the text's bytes and a line end go to the standard output, or the program ends after the first of them. -/
 theorem prints (t : String) (state : State) (few : (bytesOf t).length < 2 ^ 30) :
     Calls (onMachine kept) (key% "print (text) -> ø") [.text t] state (Told 1 (bytesOf t ++ bytesOf "\n") state) := by
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   machine_does [↓standard_output.calls]
   refine (writes (file := 1) t (State.mk _ _ _ _) few (by omega)).then ?_
   rintro _ _ ⟨world, events, rfl, seen, ⟨rfl, passed⟩ | ⟨rfl, ended⟩⟩
@@ -151,7 +151,7 @@ theorem prints (t : String) (state : State) (few : (bytesOf t).length < 2 ^ 30) 
 def answered (b : Bool) : String := if b then "yes" else "no"
 theorem answer_text (b : Bool) : Gives (onMachine kept) (key% "text (bool) -> text") [.truth b] (.text (answered b)) := by cases b <;> gives_there [answered]
 theorem prints_answer (b : Bool) (state : State) : Calls (onMachine kept) (key% "print (bool) -> ø") [.truth b] state (Told 1 (bytesOf (answered b) ++ bytesOf "\n") state) := by
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   machine_does [↓(answer_text b).calls]
   refine (prints (answered b) (State.mk _ _ _ _) (few_bytes (by cases b <;> decide))).then ?_
   rintro _ _ ⟨world, events, rfl, seen, ⟨rfl, passed⟩ | ⟨rfl, ended⟩⟩

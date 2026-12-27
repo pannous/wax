@@ -15,7 +15,7 @@ macro_rules
     intro items list objects there state same post
     obtain ⟨address, list_is, there⟩ := there
     subst list_is
-    refine Calls.gives (Calls.of_does (function := _) (by exact Eq.refl _) (by exact Eq.refl _) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by exact Eq.refl _) ?_) post
     subst same
     body_does [State.items, there]))
 def Counts (key : String) : Prop := ∀ (items : List Value) (list : Value) (objects : List Object), Items objects items list → ∀ (state : State), state.objects = objects → ∀ post,
@@ -26,7 +26,7 @@ macro "picks_items" : tactic => `(tactic| (
   intro items list objects there place item is state same post
   obtain ⟨address, list_is, there⟩ := there
   subst list_is
-  refine Calls.gives (Calls.of_does (function := _) (by exact Eq.refl _) (by exact Eq.refl _) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by exact Eq.refl _) ?_) post
   subst same
   have a : ¬ (place : Int) + 1 < 0 := by omega
   have b : ¬ (place : Int) < 0 := by omega
@@ -46,7 +46,7 @@ macro "searches " item:str count:term:max pick:term:max : tactic => do
   let key : TSyntax `str := Syntax.mkStrLit s!"index_where (list<{item.getString}>, ({item.getString}) -> bool) -> int"
   `(tactic| (
   intro α items value list state test held fits there answers
-  refine Calls.of_does (function := _) (by exact Eq.refl _) (by exact Eq.refl _) ?_
+  refine Calls.of_does (function := _) (by known) (by exact Eq.refl _) ?_
   body_does
   refine Meets.loop (fun rest now => ∃ done : Nat, rest + done = items.length ∧ (items.take done).any fits = false ∧ now.read (variable% "xs" ∈ $key:str) = some list ∧ now.read (variable% "fits" ∈ $key:str) = some (.function test held) ∧
     now.read (variable% "at" ∈ $key:str) = some (.int done) ∧ now.globals = state.globals ∧ now.world = state.world ∧ now.objects = state.objects) ?_ items.length _ ⟨0, by omega, by simp, by reads, by reads, by reads, Eq.refl _, Eq.refl _, Eq.refl _⟩
@@ -74,7 +74,7 @@ set_option maxHeartbeats 2000000 in
 theorem search_terms : Searches (key% "index_where (list<Term>, (Term) -> bool) -> int") := by searches "Term" count_terms pick_term
 /-- `any` says whether an item fits. -/
 macro "any_is " search:term:max : tactic => `(tactic| (
-  refine Calls.gives (Calls.of_does (function := _) (by exact Eq.refl _) (by exact Eq.refl _) ?_) _
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by exact Eq.refl _) ?_) _
   body_does
   refine Calls.then ($search _ _ _ (State.mk _ _ _ _) _ _ _ ‹_› ‹_›) ?_
   rintro _ _ ⟨found, outcome_is, after_is, some_fits⟩
@@ -91,16 +91,16 @@ end
 
 theorem level_added {objects : List Object} {items : List Value} {item : Value} (state : State) (same : state.objects = objects ++ [.list items]) (post : Post) :
     Calls exported (key% "add (list<Level>, Level) -> ø") [.object objects.length, item] state post ↔ post (.value .nothing) { state with objects := objects ++ [.list (items ++ [item])] } := by
-  refine Calls.known (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.known (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does [State.items, same]
 macro "mapping% " name:str : term => `(variable% $name ∈ "map (list<Level>, (Level) -> Level) -> list<Level>")
 /-- A list of levels made from another by a function that changes nothing. -/
 theorem mapped_levels {α : Type} {items : List α} {value : α → Value} {list : Value} {state : State} {key : String} {held : List (String × Value)} (result : α → Value) (there : Items state.objects (items.map value) list) (answers : Answers state items value key held result) :
     Calls exported (key% "map (list<Level>, (Level) -> Level) -> list<Level>") [list, .function key held] state (New state (Items · (items.map result))) := by
   have walked (list : Value) (state : State) (post : Post) : Calls exported (key% "walked (list<Level>) -> list<Level>") [list] state post ↔ post (.value list) state := by
-    refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     body_does
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [↓walked]
   refine (count_levels _ _ _ (there.later _) _ rfl _).mpr ?_
   refine ⟨_, rfl, ?_⟩
@@ -129,9 +129,9 @@ theorem folded_levels {α : Type} {items : List α} {value : α → Value} {list
     (gives : ∀ done (within : done < items.length) now post, now.objects = state.objects → (Calls exported key [sums done, value items[done]] now post held ↔ post (.value (sums (done + 1))) now)) (post : Post) :
     Calls exported (key% "fold (list<Level>, int, (int, Level) -> int) -> int") [list, sums 0, .function key held] state post ↔ post (.value (sums items.length)) state := by
   have walked (list : Value) (state : State) (post : Post) : Calls exported (key% "walked (list<Level>) -> list<Level>") [list] state post ↔ post (.value list) state := by
-    refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     body_does
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does [↓walked]
   refine (count_levels _ _ _ there _ (by rfl) _).mpr ?_
   refine ⟨_, rfl, ?_⟩

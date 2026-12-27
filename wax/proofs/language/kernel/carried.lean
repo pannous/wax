@@ -57,7 +57,7 @@ theorem Signed.counted {objects : List Object} {value : Value} (h : Signed objec
 set_option hygiene false in
 /-- Reads both operands of a word on two ints: their signs and sizes, `xs` and `ys`, beside the new objects `m1` and `m2`. -/
 macro "reads_both" : tactic => `(tactic| (
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   limbs_do []
   refine Calls.new (big_is ((numbering.grown (by exact List.prefix_refl _) (by rfl)).holds few one)) ?_
   rintro x m1 xs
@@ -68,7 +68,7 @@ macro "reads_both" : tactic => `(tactic| (
 /-- The other sign on the same size. -/
 theorem negated_is {value : Value} (is : Counted state.objects n value) : Calls inWords (key% "negated (Big) -> Big") [value] state (New state (Counted · (-n))) := by
   obtain ⟨s, x, ⟨a, p, rfl, record, whole⟩, rfl⟩ := is
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   limbs_do [State.part, Object.fields, record, ↓truth_not, ↓big_made]
   exact New.grown (by simp) (Counted.made whole (by cases s <;> simp [signed]))
 theorem not_above_does (h : -2 ^ 62 ≤ a ∧ a < 2 ^ 62 ∧ -2 ^ 62 ≤ b ∧ b < 2 ^ 62) {post : Post} : Calls inWords (key% "<= (int, int) -> bool") [.int a, .int b] state post ↔ post (.value (.truth (a ≤ b))) state := by

@@ -12,18 +12,18 @@ def signed (negative : Bool) (size : Nat) : Int := if negative then -size else s
 def Counted (objects : List Object) (n : Int) (value : Value) (among : Nat → Prop := fun _ => True) : Prop := ∃ negative size, Signed objects negative size value among ∧ signed negative size = n
 theorem big_made {negative magnitude : Value} {state : State} {post : Post} : Calls inWords (key% "Big (bool, Magnitude) -> Big") [negative, magnitude] state post ↔
     post (.value (.object state.objects.length)) { state with objects := state.objects ++ [.record "Big" [("negative", negative), ("magnitude", magnitude)]] } := by
-  refine Calls.known (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.known (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does
 section
 variable {a b : Bool} {state : State} {post : Post}
 theorem truth_not : Calls inWords (key% "not (bool) -> bool") [.truth a] state post ↔ post (.value (.truth !a)) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   cases a <;> body_does
 theorem truths_same : Calls inWords (key% "== (bool, bool) -> bool") [.truth a, .truth b] state post ↔ post (.value (.truth (a = b))) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   cases a <;> cases b <;> body_does [↓truth_not]
 theorem truths_differ : Calls inWords (key% "!= (bool, bool) -> bool") [.truth a, .truth b] state post ↔ post (.value (.truth !(a = b))) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does [↓truth_not, ↓truths_same]
 end
 theorem size_of (sign : Bool) (size : Nat) : (signed sign size).natAbs = size := by cases sign <;> simp [signed]
@@ -42,7 +42,7 @@ theorem multiplied_is {n m : Int} {one two : Value} {state : State} (first : Cou
   obtain ⟨s, x, ⟨a, p, rfl, arecord, awhole⟩, rfl⟩ := first
   obtain ⟨t, y, ⟨b, q, rfl, brecord, bwhole⟩, rfl⟩ := second
   rw [size_of] at nfits mfits
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   limbs_do [State.part, Object.fields, arecord, brecord, ↓truths_differ]
   refine Calls.new (product_is (x := x) (y := y) awhole bwhole nfits mfits) ?_
   rintro _ more whole
@@ -55,7 +55,7 @@ theorem added_is {n m : Int} {one two : Value} {state : State} (first : Counted 
   obtain ⟨s, x, ⟨a, p, rfl, arecord, awhole⟩, rfl⟩ := first
   obtain ⟨t, y, ⟨b, q, rfl, brecord, bwhole⟩, rfl⟩ := second
   rw [size_of] at nfits mfits
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   by_cases same : s = t
   · subst same
     limbs_do [State.part, Object.fields, arecord, brecord, ↓truths_same]
@@ -92,7 +92,7 @@ theorem truncated_is {n m : Int} {one two : Value} {state : State} (first : Coun
   obtain ⟨t, y, ⟨b, q, rfl, brecord, bwhole⟩, rfl⟩ := second
   rw [size_of] at nfits mfits
   have some_y : 0 < y := by apply Nat.pos_of_ne_zero; rintro rfl; cases t <;> simp [signed] at some_m
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   limbs_do [State.part, Object.fields, arecord, brecord]
   refine Calls.new (divided_is (x := x) (y := y) (by exact awhole) (by exact bwhole) some_y (by exact kept_zero) nfits mfits) ?_
   rintro _ more ⟨d, u, v, rfl, drecord, uwhole, vwhole⟩
@@ -113,7 +113,7 @@ theorem order_is {n m : Int} {one two : Value} {state : State} (first : Signed s
     Calls inWords (key% "order (Big, Big) -> int") [one, two] state post ↔ post (.value (.int (if n < m then -1 else if n = m then 0 else 1))) state := by
   obtain ⟨a, p, rfl, arecord, awhole⟩ := first
   obtain ⟨b, q, rfl, brecord, bwhole⟩ := second
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   by_cases s : n < 0 <;> by_cases t : m < 0
   all_goals simp only [s, t, decide_true, decide_false] at arecord brecord
   all_goals limbs_do [State.part, Object.fields, arecord, brecord, ↓truths_differ]

@@ -30,7 +30,7 @@ variable {address : Nat} {state : State} {post : Post}
 theorem set_does (limbs : List Nat) (few : limbs.length < 2 ^ 30) (there : state.objects[address]? = some (.list (digits limbs))) {a b : Int} (h : 1 ≤ a ∧ a ≤ limbs.length ∧ 0 ≤ b ∧ b < 1000000000) :
     Calls inWords (key% "set (int, list<int>, int) -> ø") [.int b, .object address, .int a] state post ↔ post (.value .nothing) ⟨state.locals, state.globals, state.objects.set address (.list (digits (limbs.set (a - 1).toNat b.toNat))), state.world⟩ := by
   obtain ⟨limb, rfl⟩ : ∃ limb : Nat, b = limb := ⟨b.toNat, by omega⟩
-  refine Calls.known (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.known (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   limbs_do []
   simp [Program.operate, Program.outgrown, State.outgrown, inside, State.operate, State.items, there, ← digits_set, digits_count, leastUnsaidLength,
     show ¬ 1073741824 ≤ limbs.length by omega, show ¬ (1 ≤ a → (limbs.length : Int) ≤ a - 1) by omega, called]
@@ -85,12 +85,12 @@ theorem product_is {x y : Nat} {one two : Value} {state : State} (first : Whole 
   obtain ⟨a, as, rfl, arecord, ahere, _⟩ := id xsized
   obtain ⟨b, bs, rfl, brecord, bhere, _⟩ := id ysized
   unfold Listed at ahere bhere
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   limbs_do [State.part, Object.fields, arecord, ahere, brecord, bhere, ↓limbs_count xs xshort, ↓limbs_count ys yshort, ↓range_does]
   refine (range_listed (first := 0) (last := xs.length + ys.length - 1) (count := xs.length + ys.length) (by simp) (by omega) (by omega) (by omega) (by omega)).new ?_
   rintro _ more ⟨places, rfl, _, listed⟩
   have zero (now : State) (item : Int) (post : Post) : Calls inWords (key% "λ (fn λ, int) -> int") [.int item] now post [] ↔ post (.value (.int 0)) now := by
-    refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     limbs_do []
   limbs_do []
   refine (mapped (fun _ => 0) listed (by simp [onward]; omega) (by simp [onward]; intro place _; exact small) (fun item _ more now post _ => zero now item post)).new ?_

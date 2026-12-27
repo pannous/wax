@@ -22,7 +22,7 @@ variable {kept : List Int}
 macro "machine_does" " [" more:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| body_does [operates_on, Program.operate, Program.outgrown, State.outgrown, inside, keeps, bitwise, $more,*])
 /-- The same of a loop's round, its choices settled by what is known. -/
 macro "round_there" " [" more:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| limbs_do [on_read, operates_on, Program.operate, Program.outgrown, State.outgrown, inside, keeps, bitwise, $more,*])
-macro "gives_there" " [" more:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| (intro state; refine Calls.of_does (function := _) (by rfl) (by rfl) ?_; machine_does [$more,*]))
+macro "gives_there" " [" more:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| (intro state; refine Calls.of_does (function := _) (by known) (by rfl) ?_; machine_does [$more,*]))
 section
 variable {a b : Int}
 theorem machine_sum (both : inWord (a + b) = true) : Gives (onMachine kept) (key% "+ (int, int) -> int") [.int a, .int b] (.int (a + b)) := by gives_there [both, word_said both]
@@ -97,35 +97,35 @@ section
 variable {state : State}
 theorem word_set {place word : Nat} (little : place < 2 ^ 32) (few : word < 2 ^ 32) (room : place + 4 ≤ state.world.memory.length) (post : Post) :
     Calls (onMachine kept) (key% "set_memory_word (int, int) -> ø") [.int place, .int word] state post ↔ post (.value .nothing) (state.on (state.world.over place (letters (UInt32.ofNat word)))) := by
-  refine Calls.leaves (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.leaves (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   have inside : inWord (word : Int) = true := small
   have same : ((word : Int) % 4294967296).toNat = word := by omega
   machine_does [low_is little, inside, same, word_of little, put_over (bytes := letters (UInt32.ofNat word)) (address := place) (world := state.world) (by rw [letters_length]; exact room), met]
 theorem byte_set {place : Nat} (byte : UInt8) (little : place < 2 ^ 32) (room : place + 1 ≤ state.world.memory.length) (post : Post) :
     Calls (onMachine kept) (key% "set_memory_byte (int, int) -> ø") [.int place, .int byte.toNat] state post ↔ post (.value .nothing) (state.on (state.world.over place [byte])) := by
-  refine Calls.leaves (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.leaves (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   have := byte.toNat_lt
   have inside : inWord (byte.toNat : Int) = true := small
   have same : UInt8.ofNat ((byte.toNat : Int) % 256).toNat = byte := by rw [show ((byte.toNat : Int) % 256).toNat = byte.toNat by omega]; simp
   machine_does [low_is little, inside, same, word_of little, put_over (bytes := [byte]) (address := place) (world := state.world) room, met]
 theorem word_read {place word : Nat} (little : place < 2 ^ 32) (few : word < 2 ^ 32) (there : state.world.word place = some word) (post : Post) :
     Calls (onMachine kept) (key% "memory_word (int) -> nat: int where it >=") [.int place] state post ↔ post (.value (.int word)) state := by
-  refine Calls.leaves (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.leaves (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   have inside : inWord (word : Int) = true := small
   have said : ¬ leastUnsaidBits ≤ word.log2 := by simpa using word_said inside
   machine_does [low_is little, word_of little, there, said, inside]
 theorem memory_held (count : Nat) (few : count < 2 ^ 31) (post : Post) :
     Calls (onMachine kept) (key% "memory_holding (int) -> ø") [.int count] state post ↔ post (.value .nothing) (state.on (state.world.grown ((page + heldBefore + count) / page))) := by
-  refine Calls.leaves (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.leaves (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   have less : (count : Int) < 2147483648 := by omega
   machine_does [less]
 theorem exits (status : Nat) (little : status < 2 ^ 32) (post : Post) :
     Calls (onMachine kept) (key% "exit (int) -> never") [.int status] state post ↔ post (.stopped "the program has ended") (state.on (state.world.exit (UInt32.ofNat status))) := by
-  refine Calls.leaves (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.leaves (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   machine_does [low_is little, called]
 theorem written_by {file : Nat} {after : World} {error : UInt32} (little : file < 2 ^ 32) (is : state.world.write (UInt32.ofNat file) 0 1 8 = some (after, error)) (post : Post) :
     Calls (onMachine kept) (key% "fd_write (int, int, int, int) -> int") [.int file, .int 0, .int 1, .int 8] state post ↔ post (.value (.int error.toNat)) (state.on after) := by
-  refine Calls.leaves (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.leaves (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   have less : (file : Int) < 4294967296 := by omega
   have := error.toNat_lt
   have inside : inWord (error.toNat : Int) = true := small
@@ -135,7 +135,7 @@ theorem written_by {file : Nat} {after : World} {error : UInt32} (little : file 
 def atOnce : Nat := 67108864
 theorem named_iovec {place count : Nat} (little : place < 2 ^ 32) (few : count < 2 ^ 32) (room : 16 ≤ state.world.memory.length) (post : Post) :
     Calls (onMachine kept) (key% "iovec_named (int, int) -> ø") [.int place, .int count] state post ↔ post (.value .nothing) (state.on (state.world.naming place (min count atOnce))) := by
-  refine Calls.leaves (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.leaves (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   machine_does [↓iovec_cell.calls, ↓word_bytes.calls, ↓address_place.calls, ↓length_place.calls]
   refine (word_set (place := 0) (state := State.mk _ _ _ _) (by omega) little (by simp only []; omega) _).mpr ?_
   machine_does [↓iovec_cell.calls, ↓word_bytes.calls, ↓address_place.calls, ↓length_place.calls, ↓moved_at_once.calls, ↓machine_below.calls]
@@ -165,7 +165,7 @@ theorem placed_bytes {place : Nat} (t : String) (state : State) (little : place 
   have before := less (bytesOf t).length 1 small
   have more := machine_sum (kept := kept) (a := (bytesOf t).length - 1) (b := 1) small
   have from_zero := less (bytesOf t).length 0 small
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   machine_does [↓counted.calls, ↓before, ↓more.calls, ↓from_zero]
   refine ⟨⟨by simp only [leastLimit]; omega, nofun⟩, Meets.loop (fun rest now => ∃ done world, rest + done = (bytesOf t).length ∧ now.read (variable% "at·" ∈ "memory_placed (int, text) -> ø") = some (.int done) ∧
     now.read (limitOf (variable% "at·" ∈ "memory_placed (int, text) -> ø")) = some (.int (bytesOf t).length) ∧ now.read (variable% "first·" ∈ "memory_placed (int, text) -> ø") = some (.int 0) ∧
@@ -206,7 +206,7 @@ theorem bytes_there (t : String) (state : State) (few : (bytesOf t).length < 2 ^
   have size : (bytesOf t).length = t.toUTF8.size := byte_size t
   have counted := machine_size (kept := kept) t (by omega)
   rw [← size] at counted
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   machine_does [↓counted.calls]
   refine (memory_held (state := State.mk _ _ _ _) (bytesOf t).length (by omega) _).mpr ?_
   machine_does [↓bytes_cell.calls]
@@ -229,7 +229,7 @@ theorem fails (state : State) : Calls (onMachine kept) (key% "write_failed () ->
   have size : (bytesOf failure).length = 50 := by rw [show (bytesOf failure).length = _ from byte_size failure]; rfl
   have counted := machine_size (kept := kept) failure (by rw [← show (bytesOf failure).length = _ from byte_size failure]; omega)
   rw [← show (bytesOf failure).length = _ from byte_size failure, size] at counted
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   machine_does [↓write_failed_message.calls]
   refine (bytes_there failure (State.mk _ _ _ _) (by omega)).then ?_
   rintro _ _ ⟨rfl, world, rfl, longer, inside, seen, answers, part⟩

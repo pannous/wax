@@ -130,7 +130,7 @@ theorem _root_.Language.Forms.Calls.then {program : Program} {key : String} {val
   exact ⟨function, after, outcome, known, fits, ends, ended, goes _ _ holds⟩
 
 /-- A short word of the program that changes nothing, computed from its body. -/
-macro "word_does" " [" more:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| (intro state; refine Calls.of_does (function := _) (by rfl) (by rfl) ?_; body_does [$more,*]))
+macro "word_does" " [" more:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic| (intro state; refine Calls.of_does (function := _) (by known) (by rfl) ?_; body_does [$more,*]))
 
 theorem added (a b : Int) : Gives exported (key% "+ (int, int) -> int") [.int a, .int b] (.int (a + b)) := by word_does []
 theorem subtracted (a b : Int) : Gives exported (key% "- (int, int) -> int") [.int a, .int b] (.int (a - b)) := by word_does []
@@ -206,7 +206,7 @@ theorem made (term : Term) {shape : Value} {hash loose : Int} {free parameter : 
     (reach : loose = term.loose) (free_is : free = term.holdsFree) (open_is : parameter = term.holdsParameter) (shaped : Shaped state.objects term shape) :
     Makes (key% "Term (Shape, int, int, bool, bool) -> Term") [shape, .int hash, .int loose, .truth free, .truth parameter] state term := by
   subst reach free_is open_is
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does
   exact ⟨_, _, rfl, rfl, Held.is.mpr ⟨_, _, _, rfl, by simp [Term.object]; rfl, shaped.later _⟩⟩
 /-- Each way through the choices a body makes. -/
@@ -225,7 +225,7 @@ theorem Held.parts {objects : List Object} {term : Term} {value : Value} (h : He
 
 theorem bound_made (index : Nat) (state : State) : Makes (key% "bound (int) -> Term") [.int index] state (.bound index) := by
   have tag : Gives exported (key% "BOUND_HASH () -> int") [] (.int 11) := by word_does []
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [↓tag.calls, ↓(mixes _ _).calls, ↓(added _ _).calls]
   makes made (.bound index) rfl rfl rfl rfl
 
@@ -234,7 +234,7 @@ theorem apply_made {function argument : Term} {x y : Value} (state : State) (hx 
   have tag : Gives exported (key% "APPLY_HASH () -> int") [] (.int 15) := by word_does []
   obtain ⟨_, hx'⟩ := hx.parts
   obtain ⟨_, hy'⟩ := hy.parts
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [↓tag.calls, ↓(mixes _ _).calls, ↓(larger _ _).calls, hx', hy']
   refine ⟨fun a => ⟨fun b => ?_, fun b => ?_⟩, fun a => ⟨fun b => ?_, fun b => ?_⟩⟩ <;>
     makes made (.apply function argument) (by simp [Term.loose]; omega) (by simp [Term.holdsFree, a]) (by simp [Term.holdsParameter, b]) ⟨_, _, rfl, hx, hy⟩
@@ -243,7 +243,7 @@ theorem outside_is {objects : List Object} {body : Term} {y : Value} (h : Held o
     Calls exported (key% "outside (Term) -> int") [y] state post ↔ post (.value (.int (body.loose - 1 : Nat))) state := by
   obtain ⟨_, h'⟩ := h.parts
   refine Calls.gives ?_ post
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [↓(subtracted _ _).calls, ↓(larger _ _).calls, h', same]
   exact ⟨by omega, by subst same; rfl⟩
 
@@ -254,7 +254,7 @@ theorem binder_made {domain body : Term} (term : Term) {shape x y : Value} {tag 
     Makes (key% "binder_made (Shape, int, Term, Term) -> Term") [shape, .int tag, x, y] state term := by
   obtain ⟨_, hx'⟩ := hx.parts
   obtain ⟨_, hy'⟩ := hy.parts
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [↓(mixes _ _).calls, ↓(larger _ _).calls, ↓outside_is hy, hx', hy']
   refine ⟨fun a => ⟨fun b => ?_, fun b => ?_⟩, fun a => ⟨fun b => ?_, fun b => ?_⟩⟩ <;>
     makes made term (by rw [reach]; omega) (by simp [free_is, a]) (by simp [open_is, b]) shaped
@@ -262,20 +262,20 @@ theorem binder_made {domain body : Term} (term : Term) {shape x y : Value} {tag 
 theorem lambda_made {domain body : Term} {x y : Value} (binder : String) (state : State) (hx : Held state.objects domain x) (hy : Held state.objects body y) :
     Makes (key% "lambda (text, Term, Term) -> Term") [.text binder, x, y] state (.lambda domain body) := by
   have tag : Gives exported (key% "LAMBDA_HASH () -> int") [] (.int 16) := by word_does []
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [↓tag.calls]
   makes binder_made (.lambda domain body) hx hy rfl rfl rfl ⟨_, _, _, rfl, hx, hy⟩
 theorem pi_made {domain body : Term} {x y : Value} (binder : String) (state : State) (hx : Held state.objects domain x) (hy : Held state.objects body y) :
     Makes (key% "pi (text, Term, Term) -> Term") [.text binder, x, y] state (.pi domain body) := by
   have tag : Gives exported (key% "PI_HASH () -> int") [] (.int 17) := by word_does []
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [↓tag.calls]
   makes binder_made (.pi domain body) hx hy rfl rfl rfl ⟨_, _, _, rfl, hx, hy⟩
 theorem projection_made {owner : Int} {of : Term} {x y : Value} (field : Int) (state : State) (hx : Named state.objects owner x) (hy : Held state.objects of y) :
     Makes (key% "projection (Term, int, Term) -> Term") [x, .int field, y] state (.projection owner field of) := by
   have tag : Gives exported (key% "PROJECTION_HASH () -> int") [] (.int 20) := by word_does []
   obtain ⟨_, hy'⟩ := hy.parts
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [↓tag.calls, ↓(mixes _ _).calls, hy']
   makes made (.projection owner field of) rfl rfl rfl ⟨_, _, rfl, hx, hy⟩
 theorem let_in_made {type value body : Term} {x y z : Value} (binder : String) (state : State) (hx : Held state.objects type x) (hy : Held state.objects value y) (hz : Held state.objects body z) :
@@ -284,7 +284,7 @@ theorem let_in_made {type value body : Term} {x y z : Value} (binder : String) (
   obtain ⟨_, hx'⟩ := hx.parts
   obtain ⟨_, hy'⟩ := hy.parts
   obtain ⟨_, hz'⟩ := hz.parts
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [↓tag.calls, ↓(mixes _ _).calls, ↓(larger _ _).calls, ↓outside_is hz, hx', hy', hz']
   each_way <;>
     makes made (.letIn type value body) (by simp only [Term.loose]; omega) (by simp_all [Term.holdsFree]) (by simp_all [Term.holdsParameter]) ⟨_, _, _, _, rfl, hx, hy, hz⟩
@@ -302,7 +302,7 @@ theorem count_is {objects : List Object} {terms : List Term} {list : Value} (h :
     Calls exported (key% "# (list<Term>) -> int") [list] state post ↔ post (.value (.int terms.length)) state := by
   obtain ⟨address, items, rfl, there, long, _⟩ := h
   refine Calls.gives ?_ post
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   subst same
   body_does [State.items, there, long]
 /-- `terms#place`, a place counted from 1. -/
@@ -311,7 +311,7 @@ theorem item_is {terms : List Term} {list : Value} {state : State} (h : AllHeld 
   have count := count_is h
   obtain ⟨address, items, rfl, there, long, each⟩ := h
   obtain ⟨item, at_, holds⟩ := each place term is
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   have : ¬ (place : Int) + 1 < 0 := by omega
   have : ¬ (place : Int) < 0 := by omega
   body_does [↓(below _ _).calls, ↓(subtracted _ _).calls, State.items, there, at_, ‹¬ (place : Int) + 1 < 0›, ‹¬ (place : Int) < 0›]

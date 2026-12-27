@@ -23,7 +23,7 @@ theorem sum_is {x y : Nat} {one two : Value} {state : State} (first : Whole stat
   have yshort : ys.length < 2 ^ 31 := by omega
   obtain ⟨a, as, rfl, arecord, ahere, _⟩ := id xsized
   obtain ⟨b, bs, rfl, brecord, bhere, _⟩ := id ysized
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   have arecord' := kept [.list []] arecord
   have brecord' := kept [.list []] brecord
   have ahere' := kept [.list []] ahere
@@ -96,7 +96,7 @@ theorem difference_is {x y : Nat} {one two : Value} {state : State} (first : Who
   have yshort : ys.length < 2 ^ 31 := by omega
   obtain ⟨a, as, rfl, arecord, ahere, _⟩ := id xsized
   obtain ⟨b, bs, rfl, brecord, bhere, _⟩ := id ysized
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   have arecord' := kept [.list []] arecord
   have ahere' := kept [.list []] ahere
   limbs_do [State.part, Object.fields, arecord', ahere', ↓limbs_count xs xshort]

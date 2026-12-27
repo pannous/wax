@@ -4,10 +4,10 @@ namespace Language.Kernel
 open Language.Forms
 set_option maxRecDepth 100000
 theorem negated_does {a : Int} {state : State} {post : Post} (h : -2 ^ 62 < a ∧ a < 2 ^ 62) : Calls inWords (key% "- (int) -> int") [.int a] state post ↔ post (.value (.int (-a))) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   limbs_do []
 theorem size_does {a : Int} {state : State} {post : Post} (h : -2 ^ 62 < a ∧ a < 2 ^ 62) : Calls inWords (key% "abs (int) -> int") [.int a] state post ↔ post (.value (.int a.natAbs)) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   limbs_do [↓negated_does]
   exact ⟨fun _ => by omega, fun _ => by omega⟩
 theorem sized_in {state : State} {list : Value} {post : Post} : Calls inWords (key% "Magnitude (list<int>) -> Magnitude") [list] state post ↔ post (.value (.object state.objects.length)) { state with objects := state.objects ++ [.record "Magnitude" [("limbs", list)]] } := sized_made
@@ -18,7 +18,7 @@ def Splitting (n : Int) (state : State) (rest : Nat) (now : State) : Prop :=
     now.globals = state.globals ∧ now.world = state.world ∧ now.objects = state.objects ++ [.list (digits low)]
 /-- The size of a small int. -/
 theorem magnitude_is {n : Int} {state : State} (word : -2 ^ 62 ≤ n ∧ n < 2 ^ 62) : Calls inWords (key% "magnitude (int) -> Magnitude") [.int n] state (Gets state n.natAbs) := by
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   limbs_do []
   generalize ends_is : (Post.onValue _ _ : Post) = ends
   refine Meets.loop (Splitting n state) ?_ n.natAbs _ ?_

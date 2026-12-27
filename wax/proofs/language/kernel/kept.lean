@@ -14,7 +14,7 @@ theorem word_sum_does (h : -2 ^ 62 ≤ a ∧ a < 2 ^ 62 ∧ -2 ^ 62 ≤ b ∧ b 
   have whole : (a + b).bmod 18446744073709551616 = a + b := by have := in_word_is.mp both; rw [Int.bmod_def]; split <;> omega
   have added (state : State) : inWords.operate state "i64.add" [.int a, .int b] = (state, .value (.int (a + b))) := by word_computes [one, two, whole, both, low]
   have read (state : State) : inWords.operate state "int.reinterpret_i64" [.int (a + b)] = (state, .value (.int (a + b))) := by word_computes [both, low]
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does [added, read]
 theorem word_product_does (h : -2 ^ 62 ≤ a ∧ a < 2 ^ 62 ∧ -2 ^ 62 ≤ b ∧ b < 2 ^ 62 ∧ -2 ^ 62 ≤ a * b ∧ a * b < 2 ^ 62) : Calls inWords (key% "word_product (int, int) -> int") [.int a, .int b] state post ↔ post (.value (.int (a * b))) state := by
   have one : inWord a = true := small
@@ -24,13 +24,13 @@ theorem word_product_does (h : -2 ^ 62 ≤ a ∧ a < 2 ^ 62 ∧ -2 ^ 62 ≤ b �
   have whole : (a * b).bmod 18446744073709551616 = a * b := by have := in_word_is.mp both; rw [Int.bmod_def]; split <;> omega
   have multiplied (state : State) : inWords.operate state "i64.mul" [.int a, .int b] = (state, .value (.int (a * b))) := by word_computes [one, two, whole, both, ← Int.natAbs_mul, low]
   have read (state : State) : inWords.operate state "int.reinterpret_i64" [.int (a * b)] = (state, .value (.int (a * b))) := by word_computes [both, ← Int.natAbs_mul, low]
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does [multiplied, read]
 theorem word_before : Calls inWords (key% "word_difference (int, int) -> int") [.bare 4611686018427387904, .int 1] state post ↔ post (.value (.int 4611686018427387903)) state := by
   have said : ¬ leastUnsaidBits ≤ Nat.log2 4611686018427387903 := word_said (n := 4611686018427387903) (by decide)
   have take (state : State) : inWords.operate state "i64.sub" [.bare 4611686018427387904, .int 1] = (state, .value (.int 4611686018427387903)) := by words_compute
   have number (state : State) : inWords.operate state "int.reinterpret_i64" [.int 4611686018427387903] = (state, .value (.int 4611686018427387903)) := by words_compute
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does [take, number]
 end
 theorem fits_word {n : Nat} (low : n ≤ 4611686018427387904) : Fits n := by
@@ -53,7 +53,7 @@ theorem Sizes.grown {state now : State} {among : Nat → Prop} (sizes : Sizes st
 def SizeKept (state : State) (among : Nat → Prop) (n : Nat) : Post := fun outcome after =>
   ∃ value more, outcome = .value value ∧ after.locals = state.locals ∧ after.objects = state.objects ++ more ∧ after.world = state.world ∧ Shares state after ∧ Sizes after among ∧ Whole after.objects n value among
 theorem one_is {state : State} {among : Nat → Prop} (sizes : Sizes state among) (new : ∀ list, state.objects.length ≤ list → among list) : Calls inWords (key% "ONE () -> Magnitude") [] state (SizeKept state among 1) := by
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   cases there : state.globals.lookup (key% "ONE () -> Magnitude") with
   | some value =>
     limbs_do [there]
@@ -69,7 +69,7 @@ theorem one_is {state : State} {among : Nat → Prop} (sizes : Sizes state among
 /-- The size of the smallest int past the small ones. -/
 theorem small_size_is {state : State} {among : Nat → Prop} (sizes : Sizes state among) (new : ∀ list, state.objects.length ≤ list → among list) :
     Calls inWords (key% "SMALL_SIZE () -> Magnitude") [] state (SizeKept state among 4611686018427387904) := by
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   cases there : state.globals.lookup (key% "SMALL_SIZE () -> Magnitude") with
   | some value =>
     limbs_do [there]
@@ -127,7 +127,7 @@ theorem small_int_is {negative : Bool} {limbs : List Nat} {b m turned : Nat} {st
   generalize worth limbs = whole at *
   have low := in_word_is.mp low
   have record' : now.objects[b]? = _ := same ▸ record
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   cases negative <;> simp only [signed, ite_true, ite_false, Bool.false_eq_true] at low ⊢
   all_goals limbs_do [State.part, Object.fields, record', ↓negated_does, ↓word_product_does, ↓word_sum_does]
   all_goals omega

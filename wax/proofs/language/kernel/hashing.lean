@@ -55,7 +55,7 @@ theorem hash_is {negative : Bool} {limbs : List Nat} {address : Nat} {state : St
   simp only [List.getElem_map, next]
   generalize hashed negative (limbs.take done) = hash at *
   generalize limbs[done] = limb at *
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   limbs_do [↓factor_does.calls, ↓hashes_does.calls]
 rests_on hash_is
 /-- The number of the list an int's place is kept in. -/
@@ -99,7 +99,7 @@ theorem same_kept {bigs : List Int} {list places : Nat} {values buckets : List N
   have brecord_now := same ▸ brecord
   have awhole_now := same ▸ awhole.anywhere
   have bwhole_now := same ▸ bwhole
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   limbs_do [State.part, Object.fields, list_is, ↓big_here, here_now, arecord_now, brecord_now, ↓truths_same]
   refine ⟨fun signs => (sizes_compared (by exact awhole_now) (by exact bwhole_now) (keeping.fits _ (List.getElem_mem within)) fits _).mpr ?_, fun signs same => signs (by rw [same])⟩
   limbs_do []

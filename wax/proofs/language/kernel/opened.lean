@@ -8,7 +8,7 @@ set_option maxRecDepth 100000
 theorem instantiated_is {body value : Term} {b v : Value} (state : State) (closed : value.loose = 0) (hb : Held state.objects body b) (hv : Held state.objects value v) :
     Makes (key% "instantiated (Term, Term) -> Term") [b, v] state (body.placed [value] 0) := by
   obtain ⟨_, _, facts⟩ := hv.read
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [facts, closed, ↓(above _ _).calls]
   past placed_all_is (values := [value]) body 0 0 rfl b _ ?_ ⟨_, [v], rfl, by simp, rfl, fun
     | 0, _, is => ⟨v, rfl, by cases is; exact hv.later _⟩⟩
@@ -26,10 +26,10 @@ theorem instantiated_all_is {body : Term} {values : List Term} {b list : Value} 
       cases at_
       obtain ⟨_, _, facts⟩ := (holds.later more).read
       rw [same] at same'
-      refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+      refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
       body_does [facts, same', closed _ (List.getElem_mem (long ▸ within)), ↓(above _ _).calls]
       cases now'; cases same'; rfl)
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does
   refine (none_loose _ (by rfl) _).mpr ?_
   body_does
@@ -40,7 +40,7 @@ theorem instantiated_all_is {body : Term} {values : List Term} {b list : Value} 
 def Term.under : Nat → Term → Term
   | count + 1, .pi _ body => body.under count
   | _, term => term
-theorem body_under_there : exported.function (key% "body_under (Term, int) -> Term") = some (function% "body_under (Term, int) -> Term") := by rfl
+theorem body_under_there : exported.function (key% "body_under (Term, int) -> Term") = some (function% "body_under (Term, int) -> Term") := by known
 theorem body_under_is (count : Nat) : ∀ (term : Term) (x : Value) (state : State), Held state.objects term x → Makes (key% "body_under (Term, int) -> Term") [x, .int count] state (term.under count) := by
   induction count with
   | zero =>
@@ -87,7 +87,7 @@ theorem body_under_is (count : Nat) : ∀ (term : Term) (x : Value) (state : Sta
 /-- `after_arguments` is what a function type gives after its first arguments. -/
 theorem after_arguments_is {callee : Term} {values : List Term} {c list : Value} (state : State) (closed : ∀ value ∈ values, value.loose = 0) (hc : Held state.objects callee c) (hv : AllHeld state.objects values list) :
     Makes (key% "after_arguments (Term, list<Term>) -> Term") [c, list] state ((callee.under values.length).placed values 0) := by
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does
   refine (count_is hv _ (by rfl) _).mpr ?_
   body_does
@@ -98,7 +98,7 @@ theorem after_arguments_is {callee : Term} {values : List Term} {c list : Value}
 /-- `abstracted` makes the free variable of this id the variable of a binder around the term. -/
 theorem abstracted_is {term : Term} {x : Value} (id : Int) (state : State) (hx : Held state.objects term x) :
     Makes (key% "abstracted (Term, int) -> Term") [x, .int id] state (term.enclosed id false 0) := by
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does
   past bound_from_is (id := id) (constant := false) term 0 0 rfl x _ ?_
   given_back
@@ -122,7 +122,7 @@ theorem Term.replaced_so {id : Int} {value : Term} (term : Term) : ∀ depth, te
 theorem replaced_by_is {term value : Term} {x v : Value} (id : Int) (state : State) (whole : term.loose = 0) (closed : value.loose = 0) (hx : Held state.objects term x) (hv : Held state.objects value v) :
     Makes (key% "replaced_by (Term, int, Term) -> Term") [x, .int id, v] state (Term.replaced id value term) := by
   rw [← Term.replaced_so term 0 (by omega)]
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does
   past abstracted_is (term := term) id _ ?_
   past instantiated_is (body := term.enclosed id false 0) (value := value) _ closed ?_ ?_

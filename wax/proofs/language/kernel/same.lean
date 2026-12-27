@@ -3,8 +3,8 @@ import compared
 namespace Language.Kernel
 open Language.Forms
 set_option maxRecDepth 100000
-theorem same_there : exported.function (key% "same (Term, Term) -> bool") = some (function% "same (Term, Term) -> bool") := by rfl
-theorem same_shape_there : exported.function (key% "same_shape (Shape, Shape) -> bool") = some (function% "same_shape (Shape, Shape) -> bool") := by rfl
+theorem same_there : exported.function (key% "same (Term, Term) -> bool") = some (function% "same (Term, Term) -> bool") := by known
+theorem same_shape_there : exported.function (key% "same_shape (Shape, Shape) -> bool") = some (function% "same_shape (Shape, Shape) -> bool") := by known
 
 /-- `same` says yes only of one term, where the comparison of the shapes does. -/
 theorem same_of_shapes {one other : Term} {x y : Value} (state : State) (hx : Held state.objects one x) (hy : Held state.objects other y)

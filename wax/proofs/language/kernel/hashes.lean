@@ -24,7 +24,7 @@ theorem text_hashed (t : String) : Gives exported (key% "hashed (text, int) -> i
     have : ¬ (place : Int) < 0 := by omega
     word_does [is, this]
   have bytes : Gives exported (key% "byte_count (text) -> int") [.text t] (.int t.toByteArray.toList.length) := by word_does []; exact size
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [↓(above _ _).calls, ↓(subtracted _ _).calls, ↓(added _ _).calls, ↓(anded _ _).calls, ↓(same_ints _ _).calls, ↓bytes.calls, show bitsAnd 16777216 16777215 = 0 by decide]
   unfold textHash
   simp only [String.toUTF8_eq_toByteArray]
@@ -47,7 +47,7 @@ def Level.hash : Level → Int
   | .max left right => mixed (mixed 3 left.hash) right.hash
   | .imax left right => mixed (mixed 4 left.hash) right.hash
   | .parameter name => mixed 5 (textHash name)
-theorem level_hash_there : exported.function (key% "level_hash (Level) -> int") = some (function% "level_hash (Level) -> int") := by rfl
+theorem level_hash_there : exported.function (key% "level_hash (Level) -> int") = some (function% "level_hash (Level) -> int") := by known
 theorem level_hashed (level : Level) : Gives exported (key% "level_hash (Level) -> int") [level.held] (.int level.hash) := by
   have zero : Gives exported (key% "LEVEL_ZERO_HASH () -> int") [] (.int 1) := by word_does []
   have successor : Gives exported (key% "LEVEL_SUCCESSOR_HASH () -> int") [] (.int 2) := by word_does []
@@ -61,7 +61,7 @@ theorem level_hashed (level : Level) : Gives exported (key% "level_hash (Level) 
   | max left right ih jh => intro state; refine .of_does level_hash_there rfl ?_; body_does [Level.held, Level.hash, ↓max.calls, ↓ih.calls, ↓jh.calls, ↓(mixes _ _).calls]
   | imax left right ih jh => intro state; refine .of_does level_hash_there rfl ?_; body_does [Level.held, Level.hash, ↓imax.calls, ↓ih.calls, ↓jh.calls, ↓(mixes _ _).calls]
   | parameter name => intro state; refine .of_does level_hash_there rfl ?_; body_does [Level.held, Level.hash, ↓parameter.calls, ↓hashes.calls, ↓(text_hashed _).calls, ↓(mixes _ _).calls]
-theorem level_open_there : exported.function (key% "level_open (Level) -> bool") = some (function% "level_open (Level) -> bool") := by rfl
+theorem level_open_there : exported.function (key% "level_open (Level) -> bool") = some (function% "level_open (Level) -> bool") := by known
 theorem level_open_is (level : Level) : Gives exported (key% "level_open (Level) -> bool") [level.held] (.truth level.isOpen) := by
   induction level with
   | max left right ih jh | imax left right ih jh =>
@@ -71,7 +71,7 @@ theorem level_open_is (level : Level) : Gives exported (key% "level_open (Level)
   | _ => intro state; refine .of_does level_open_there rfl ?_; body_does [Level.held, Level.isOpen]
 theorem universe_made (level : Level) (state : State) : Makes (key% "universe (Level) -> Term") [level.held] state (.sort level) := by
   have tag : Gives exported (key% "SORT_HASH () -> int") [] (.int 13) := by word_does []
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [↓tag.calls, ↓(level_hashed _).calls, ↓(level_open_is _).calls, ↓(mixes _ _).calls]
   makes made (.sort level) rfl rfl rfl rfl
 end Language.Kernel

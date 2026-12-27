@@ -10,19 +10,19 @@ theorem _root_.Language.Forms.Calls.known {program : Program} {key : String} {va
   ⟨(h.only ·), fun holds => h.then (by rintro _ _ ⟨rfl, rfl⟩; exact holds)⟩
 theorem range_made (first last : Int) (state : State) (post : Post) : Calls exported (key% "Range (int, int) -> Range") [.int first, .int last] state post ↔
     post (.value (.object state.objects.length)) { state with objects := state.objects ++ [.record "Range" [("from", .int first), ("last", .int last)]] } := by
-  refine Calls.known (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.known (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does
 
 /-! ### Two lists of levels alike -/
 
 theorem levels_count {items : List Value} {address : Nat} {objects : List Object} (there : objects[address]? = some (.list items)) (state : State) (same : state.objects = objects) (post : Post) :
     Calls exported (key% "# (list<Level>) -> int") [.object address] state post ↔ post (.value (.int items.length)) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   subst same
   body_does [State.items, there]
 theorem levels_item {items : List Value} {address place : Nat} {item : Value} (is : items[place]? = some item) {objects : List Object} (there : objects[address]? = some (.list items)) (state : State) (same : state.objects = objects) (post : Post) :
     Calls exported (key% "# (list<Level>, int) -> Level") [.object address, .int (place + 1)] state post ↔ post (.value item) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   subst same
   have a : ¬ (place : Int) + 1 < 0 := by omega
   have b : ¬ (place : Int) < 0 := by omega
@@ -30,7 +30,7 @@ theorem levels_item {items : List Value} {address place : Nat} {item : Value} (i
 
 theorem pairwise_levels {left right : List Level} {a b : Nat} (state : State) (ha : state.objects[a]? = some (.list (left.map Level.held))) (hb : state.objects[b]? = some (.list (right.map Level.held))) :
     Calls exported (key% "pairwise (list<Level>, list<Level>, (Level, Level) -> bool) -> bool") [.object a, .object b, .function (key% "level_same (Level, Level) -> bool") []] state (New state (Says (left = right) True)) := by
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [↓levels_count ha, ↓levels_count hb, ↓(same_ints _ _).calls, ↓(added _ _).calls, ↓(subtracted _ _).calls]
   refine ⟨fun long => ?_, fun other => ?_⟩
   · refine (range_made _ _ _ _).mpr ?_
@@ -43,7 +43,7 @@ theorem pairwise_levels {left right : List Level} {a b : Nat} (state : State) (h
       simp only [ints, List.getElem?_map, Option.map_eq_some_iff, List.getElem?_eq_some_iff, List.length_range, List.getElem_range] at there
       obtain ⟨_, ⟨inside, rfl⟩, rfl⟩ := there
       have inside' : place < right.length := by omega
-      refine ⟨_, _, rfl, fun after more objects => Calls.of_does (function := _) (by rfl) (by rfl) ?_⟩
+      refine ⟨_, _, rfl, fun after more objects => Calls.of_does (function := _) (by known) (by rfl) ?_⟩
       have ha' : after.objects[a]? = some (.list (left.map Level.held)) := by rw [objects]; exact kept _ (kept _ (kept _ ha))
       have hb' : after.objects[b]? = some (.list (right.map Level.held)) := by rw [objects]; exact kept _ (kept _ (kept _ hb))
       rw [Int.add_comm]
@@ -72,14 +72,14 @@ theorem Held.compared {objects : List Object} {term : Term} {value : Value} (h :
   simp [State.part, there, Term.object, Object.fields, List.lookup]
 theorem id_is {id : Int} {objects : List Object} {x : Value} (h : Named objects id x) (state : State) (same : state.objects = objects) (post : Post) :
     Calls exported (key% "constant_id (Term) -> int") [x] state post ↔ post (.value (.int id)) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   subst same
   obtain ⟨_, _, _, _, _, rfl, there, -⟩ := h
   body_does [State.part, there, Object.fields]
 theorem is_constant_is {one other : Int} {objects : List Object} {x y : Value} (hx : Named objects one x) (hy : Named objects other y) (state : State) (same : state.objects = objects) (post : Post) :
     Calls exported (key% "is_constant (Term, Term) -> bool") [x, y] state post ↔ post (.value (.truth (one ≠ 0 ∧ one = other))) state := by
   have differs : Gives exported (key% "!= (int, int) -> bool") [.int one, .int 0] (.truth (one ≠ 0)) := by word_does []
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   subst same
   body_does [↓id_is hx, ↓id_is hy, ↓differs.calls, ↓(same_ints _ _).calls]
   exact ⟨fun h => fun _ => h, fun h g => absurd h g⟩
@@ -95,7 +95,7 @@ theorem compared_is {left right : List Int} {a b p q : Nat} {word other_word : S
     word_does [↓(below _ _).calls, ↓(added _ _).calls, this]
   have hp' : Items state.objects (left.map .int) (.object p) := ⟨p, rfl, hp⟩
   have hq' : Items state.objects (right.map .int) (.object q) := ⟨q, rfl, hq⟩
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [State.part, Object.fields, ha, hb, ↓ints_count hp', ↓ints_count hq', ↓(differs _ _).calls, ↓(below _ _).calls, ↓(subtracted _ _).calls]
   have back (value : Value) (h : ∃ order : Int, value = .int order ∧ (order = 0 → left = right)) : New state (fun _ value => ∃ order : Int, value = .int order ∧ (order = 0 → left = right)) (.value value) state := .same h
   refine ⟨fun _ => ⟨fun _ => back _ ⟨_, rfl, by simp⟩, fun _ => back _ ⟨_, rfl, by simp⟩⟩, fun long => ?_⟩

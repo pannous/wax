@@ -39,7 +39,7 @@ theorem ints_count {objects : List Object} {items : List Value} {list : Value} (
     Calls exported (key% "# (list<int>) -> int") [list] state post ↔ post (.value (.int items.length)) state := by
   obtain ⟨address, rfl, there⟩ := h
   refine Calls.gives ?_ post
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   subst same
   body_does [State.items, there]
 theorem ints_item {objects : List Object} {items : List Value} {list : Value} (h : Items objects items list) {place : Nat} {at_ : Int} (counted : at_ = place + 1) {item : Value} (is : items[place]? = some item) (state : State) (same : state.objects = objects) (post : Post) :
@@ -47,7 +47,7 @@ theorem ints_item {objects : List Object} {items : List Value} {list : Value} (h
   have count := ints_count h
   obtain ⟨address, rfl, there⟩ := h
   refine Calls.gives ?_ post
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   subst same counted
   have a : ¬ (place : Int) + 1 < 0 := by omega
   have b : ¬ (place : Int) < 0 := by omega
@@ -59,12 +59,12 @@ def ints (first : Int) (count : Nat) : List Value := (List.range count).map fun 
 def Ranges (objects : List Object) (address : Nat) (first last : Int) : Prop := objects[address]? = some (.record "Range" [("from", .int first), ("last", .int last)])
 theorem range_count {first last : Int} {address : Nat} (state : State) (there : Ranges state.objects address first last) (post : Post) :
     Calls exported (key% "# (Range) -> int") [.object address] state post ↔ post (.value (.int (last - first + 1))) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   unfold Ranges at there
   body_does [↓(added _ _).calls, ↓(subtracted _ _).calls, State.part, Object.fields, there]
 theorem range_item {first last : Int} {address : Nat} (at_ : Int) (state : State) (there : Ranges state.objects address first last) (post : Post) :
     Calls exported (key% "# (Range, int) -> int") [.object address, .int at_] state post ↔ post (.value (.int (first + at_ - 1))) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   unfold Ranges at there
   body_does [↓(added _ _).calls, ↓(subtracted _ _).calls, State.part, Object.fields, there]
 theorem set_last {objects : List Object} {old new : Object} : (objects ++ [old]).set objects.length new = objects ++ [new] := by simp
@@ -73,11 +73,11 @@ theorem int_added {objects : List Object} {items : List Value} {item : Value} (s
   constructor
   · intro h
     have known : Calls exported (key% "add (list<int>, int) -> ø") [.object objects.length, item] state (fun outcome after => outcome = .value .nothing ∧ after = { state with objects := objects ++ [.list (items ++ [item])] }) := by
-      refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+      refine Calls.of_does (function := _) (by known) (by rfl) ?_
       body_does [State.items, same]
     exact (known.only h)
   · intro h
-    refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+    refine Calls.of_does (function := _) (by known) (by rfl) ?_
     body_does [State.items, same]
     exact h
 theorem ints_more {first : Int} {count : Nat} : ints first count ++ [.int (first + count)] = ints first (count + 1) := by simp [ints, List.range_succ]
@@ -85,9 +85,9 @@ theorem range_list (first last : Int) (count : Nat) (long : (count : Int) = last
     Calls exported (key% "list (Range) -> list<int>") [.object address] state (New state (Items · (ints first count))) := by
   have walked : ∀ (state : State) (post : Post), Calls exported (key% "walked (Range) -> Range") [.object address] state post ↔ post (.value (.object address)) state := by
     intro state post
-    refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     body_does
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [↓walked]
   refine (range_count (first := first) (last := last) (State.mk _ _ _ _) ?_ _).mpr ?_
   · exact kept _ there

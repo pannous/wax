@@ -29,25 +29,25 @@ section
 variable {a b : Int} {state : State} {post : Post}
 theorem share_does (h : 0 ≤ a ∧ a < 2 ^ 61 ∧ 0 < b ∧ b ≤ 2 ^ 61) : Calls inWords (key% "÷ (int, int) -> int") [.int a, .int b] state post ↔ post (.value (.int (a / b))) state := (share_is ⟨h.1, h.2.1⟩ h.2.2).calls _ _
 theorem least_does (h : -2 ^ 62 ≤ a ∧ a < 2 ^ 62 ∧ -2 ^ 62 ≤ b ∧ b < 2 ^ 62) : Calls inWords (key% "min (int, int) -> int") [.int a, .int b] state post ↔ post (.value (.int (min a b))) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   limbs_do []
   omega
 /-- The top limb. -/
 theorem last_does (limbs : List Nat) (bounded : Bounded limbs) (few : limbs.length < 2 ^ 31) (some_limb : 0 < limbs.length) {address : Nat} (there : state.objects[address]? = some (.list (digits limbs))) :
     Calls inWords (key% "last (list<int>) -> int") [.object address] state post ↔ post (.value (.int (limbs[limbs.length - 1]?.getD 0 : Nat))) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   limbs_do [↓limbs_count limbs few, there, ↓limb_does limbs bounded few]
 theorem zero_does (limbs : List Nat) (few : limbs.length < 2 ^ 31) {address list : Nat} (record : state.objects[address]? = some (.record "Magnitude" [("limbs", .object list)])) (there : state.objects[list]? = some (.list (digits limbs))) :
     Calls inWords (key% "is_zero (Magnitude) -> bool") [.object address] state post ↔ post (.value (.truth (limbs.length = 0))) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   limbs_do [State.part, Object.fields, record]
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   limbs_do [↓limbs_count limbs few, there]
 end
 /-- A list's limbs, the last first. -/
 theorem turned {limbs : List Nat} {address : Nat} {state : State} (there : state.objects[address]? = some (.list (digits limbs))) (bounded : Bounded limbs) (few : limbs.length < 2 ^ 30) :
     Calls inWords (key% "reverse (list<int>) -> list<int>") [.object address] state (New state (Fresh state.objects.length (digits limbs.reverse))) := by
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   limbs_do [↓limbs_count limbs (Nat.lt_trans few (by decide)), there, ↓range_does]
   refine (range_listed (first := 1) (last := limbs.length) (count := limbs.length) (by simp) (by omega) few (by omega) (by omega)).new ?_
   rintro _ more ⟨places, rfl, _, listed⟩
@@ -56,7 +56,7 @@ theorem turned {limbs : List Nat} {address : Nat} {state : State} (there : state
       Calls inWords (key% "λ (fn λ<list<int>>, int) -> int") [.int item] now post [(variable% "xs" ∈ "reverse (list<int>) -> list<int>", .object address)] ↔ post (.value (.int (limbs.getD (limbs.length - item).toNat 0 : Nat))) now := by
     have within : 1 ≤ item ∧ item ≤ limbs.length := by simp [onward] at held; omega
     have there' : now.objects[address]? = some (.list (digits limbs)) := by rw [is]; exact kept _ (kept _ (kept _ there))
-    refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     limbs_do [↓limbs_count limbs (Nat.lt_trans few (by decide)), there', ↓limb_does limbs bounded (Nat.lt_trans few (by decide))]
     congr 2; omega
   refine (mapped (fun item => (limbs.getD (limbs.length - item).toNat 0 : Nat)) listed (by simp [onward]; omega) (by simp [onward]; intro place _; exact small) opposite).new ?_

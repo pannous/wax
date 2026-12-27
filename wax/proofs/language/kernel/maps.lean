@@ -15,17 +15,17 @@ theorem range_listed {first last : Int} {count range : Nat} {state : State} (the
     (is : last = first + count - 1) (few : count < 2 ^ 30) (low : -2 ^ 60 ≤ first) (high : first < 2 ^ 60) :
     Calls inWords (key% "list (Range) -> list<int>") [.object range] state (New state (Fresh state.objects.length (numbers (onward first count)))) := by
   have walked (state : State) (post : Post) : Calls inWords (key% "walked (Range) -> Range") [.object range] state post ↔ post (.value (.object range)) state := by
-    refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     limbs_do []
   have counted (now : State) (there : now.objects[range]? = some (.record "Range" [("from", .int first), ("last", .int last)])) (post : Post) : Calls inWords (key% "# (Range) -> int") [.object range] now post ↔ post (.value (.int count)) now := by
-    refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     limbs_do [State.part, Object.fields, there]
     omega
   have item (now : State) (there : now.objects[range]? = some (.record "Range" [("from", .int first), ("last", .int last)])) (place : Nat) (within : place < count) (post : Post) : Calls inWords (key% "# (Range, int) -> int") [.object range, .int (place + 1)] now post ↔ post (.value (.int (first + place))) now := by
-    refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     limbs_do [State.part, Object.fields, there]
     omega
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   limbs_do [↓walked, ↓counted, kept [.list []] there]
   refine Meets.count (Filling [(variable% "held·" ∈ "list (Range) -> list<int>", .object range), (variable% "out" ∈ "list (Range) -> list<int>", .object state.objects.length)] (fun done => numbers (onward first done)) state) count rfl (by omega) ?_ ?_ ?_
   · rintro done now within ⟨reads, globals, world, objects⟩
@@ -52,10 +52,10 @@ theorem mapped {items : List Int} {address : Nat} {state : State} {key : String}
     (gives : ∀ item ∈ items, ∀ more now post, now.objects = state.objects ++ more → (Calls inWords key [.int item] now post held ↔ post (.value (.int (result item))) now)) :
     Calls inWords (key% "map (list<int>, (int) -> int) -> list<int>") [.object address, .function key held] state (New state (Fresh state.objects.length (numbers (items.map result)))) := by
   have walked (state : State) (post : Post) : Calls inWords (key% "walked (list<int>) -> list<int>") [.object address] state post ↔ post (.value (.object address)) state := by
-    refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     limbs_do []
   have length : (numbers items).length = items.length := by simp [numbers]
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   limbs_do [↓walked, ↓count_words (items := numbers items) (by omega), kept [.list []] there]
   refine Meets.count (Filling [(variable% "held·" ∈ "map (list<int>, (int) -> int) -> list<int>", .object address), (variable% "f" ∈ "map (list<int>, (int) -> int) -> list<int>", .function key held), (variable% "out" ∈ "map (list<int>, (int) -> int) -> list<int>", .object state.objects.length)] (fun done => numbers ((items.take done).map result)) state) items.length (by rw [length]) (by omega) ?_ ?_ ?_
   · rintro done now within ⟨reads, globals, world, objects⟩

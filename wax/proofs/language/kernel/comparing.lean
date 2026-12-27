@@ -40,7 +40,7 @@ theorem sizes_compared {x y : Nat} {one two : Value} {state : State} (first : Wh
   obtain ⟨a, as, rfl, arecord, ahere, _⟩ := id xsized
   obtain ⟨b, bs, rfl, brecord, bhere, _⟩ := id ysized
   unfold Listed at ahere bhere
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   limbs_do [State.part, Object.fields, arecord, brecord, ahere, bhere, ↓limbs_count xs xshort, ↓limbs_count ys yshort]
   have shorter : xs.length < ys.length → standing (worth xs) (worth ys) = -1 := fun less => by
     have : ¬ worth ys ≤ worth xs := fun more => by have := longer ytopped xbounded more; omega

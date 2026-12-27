@@ -7,7 +7,7 @@ set_option maxRecDepth 100000
 section
 variable {a b : Int} {state : State} {post : Post}
 theorem most_does (h : -2 ^ 62 ≤ a ∧ a < 2 ^ 62 ∧ -2 ^ 62 ≤ b ∧ b < 2 ^ 62) : Calls inWords (key% "max (int, int) -> int") [.int a, .int b] state post ↔ post (.value (.int (max a b))) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   limbs_do []
   omega
 /-- The limb at a place counted from 0, 0 past the last. -/
@@ -16,7 +16,7 @@ theorem limb_of (limbs : List Nat) (bounded : Bounded limbs) (few : limbs.length
   subst same
   obtain ⟨address, list, rfl, record, there, _⟩ := sized
   unfold Listed at there
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   limbs_do [State.part, Object.fields, record, there, ↓limbs_count limbs few, ↓limb_does limbs bounded few]
   refine ⟨fun less => ?_, fun past => ?_⟩
   · limbs_do [there, ↓limb_does limbs bounded few]
@@ -26,7 +26,7 @@ end
 macro "words_compute" : tactic => `(tactic| simp_all [operates_on, Program.outgrown, State.outgrown, State.operate, outside, operation, of_word, worded, wordRows, List.lookup, Value.inside, inWord, ofWord, Int.bmod, inside, shifted])
 theorem range_does {first last : Int} {state : State} {post : Post} : Calls inWords (key% "Range (int, int) -> Range") [.int first, .int last] state post ↔
     post (.value (.object state.objects.length)) { state with objects := state.objects ++ [.record "Range" [("from", .int first), ("last", .int last)]] } := by
-  refine Calls.known (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.known (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does
 theorem set_same {objects : List Object} {place : Nat} {object : Object} (there : objects[place]? = some object) : objects.set place object = objects := by
   apply List.ext_getElem?; intro i
@@ -41,11 +41,11 @@ theorem copied {items : List Value} {address : Nat} {state : State} (there : sta
   have here := kept [.record "Range" [("from", .int 0), ("last", .int (items.length - 1 : Int))]] there
   have ended (state : State) (one : state.objects[address]? = some (.list items)) {range : Nat} (is : state.objects[range]? = some (.record "Range" [("from", .int 0), ("last", .int (items.length - 1 : Int))])) (post : Post) :
       Calls inWords (key% "slice_end (list<int>, Range) -> int") [.object address, .object range] state post ↔ post (.value (.int items.length)) state := by
-    refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     limbs_do [State.part, Object.fields, is, ↓count_words few, one]
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   limbs_do [↓count_words few, there, ↓(small_difference (a := items.length) (b := 1) small small small).calls, ↓range_does]
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   have range : (state.objects ++ [.record "Range" [("from", .int 0), ("last", .int (items.length - 1 : Int))]])[state.objects.length]? = some (.record "Range" [("from", .int 0), ("last", .int (items.length - 1 : Int))]) := by simp
   body_does [State.part, Object.fields, range]
   refine (ended _ here range _).mpr ?_
@@ -56,9 +56,9 @@ theorem joined {first second : List Value} {one two : Nat} {state : State} (here
     (numbers : ∀ item ∈ second, ∃ n, item = .int n ∧ inWord n = true) :
     Calls inWords (key% "+ (list<int>, list<int>) -> list<int>") [.object one, .object two] state (New state (Fresh state.objects.length (first ++ second))) := by
   have walked (state : State) (post : Post) : Calls inWords (key% "walked (list<int>) -> list<int>") [.object two] state post ↔ post (.value (.object two)) state := by
-    refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     body_does
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   limbs_do []
   refine Calls.new (copied here (by omega)) ?_
   rintro _ more ⟨out, rfl, after, copy⟩
