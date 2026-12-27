@@ -226,8 +226,8 @@ class Environment {
 /* a type whose `==` decides Equal: its equality function, and once the provers declared them the two theorems joining
    them, `(a == b) == yes -> Equal(T, a, b)` and back */
 class Bridge { type: Term; equality: Term; sound: Term? = ø; complete: Term? = ø }
-# the types a number, a text and a truth literal are of, and the two truths, each a constant
-class Literals { number: Term; text: Term; truth: Term; yes_case: Term; no_case: Term }
+# the types a text and a truth literal are of, and the two truths, each a constant; a number is of the count's type
+class Literals { text: Term; truth: Term; yes_case: Term; no_case: Term }
 # the pair type and its one case, the unit type and its one case, each a constant
 class Products { pair: Term; intro: Term; unit: Term; one: Term }
 # the quotient type and the maker of its values, each a constant
