@@ -207,6 +207,7 @@ wax/test_theory_elaborate.wax: a choice by a bool computes
 wax/test_theory_elaborate.wax: a count is a number
 wax/test_theory_elaborate.wax: a function's binder takes its type from the one wanted
 wax/test_theory_elaborate.wax: a hole nothing answers cannot be found
+wax/test_theory_elaborate.wax: a law computes through functions calling each other, reached through a third
 wax/test_theory_elaborate.wax: a letter given nothing to find it from cannot be found
 wax/test_theory_elaborate.wax: a list's item at a place nothing proves in range is refused
 wax/test_theory_elaborate.wax: a match takes apart one of two enums that name each other

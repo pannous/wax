@@ -67,7 +67,7 @@ check("a subtype of a subtype passed where the middle one is wanted computes", v
 check("a subtype result read as its parent computes", verified("strip_result", "same(n: nat): nat := n\nf(k: int): int := same(4) + k\nlaw r: f(1) == 5 := refl"), "r: Proved")
 check("a law over a subtype parameter computes the function at it", verified("strip_symbolic", "f(n: nat): int := n + 1\nlaw r(n: nat): f(n) > n"), "r: Proved")
 check("a parameter whose condition reads an earlier one computes", verified("strip_dependent", "below(n: int, m: int where it < n): int := m + 1\nlaw r: below(5, 3) == 4 := refl"), "r: Proved")
-check("a list of a subtype's values computes", verified("strip_list", "count(xs: list<nat>): int := #xs\nlaw r: count([1, 2]) == 2 := refl"), "r: Proved")
+check("a list of a subtype's values computes", verified("strip_list", "counted(xs: list<nat>): int := #xs\nlaw r: counted([1, 2]) == 2 := refl"), "r: Proved")
 check("a field of a subtype computes", verified("strip_field", "class frac { top: int; bottom: int where it != 0 }\nf(q: frac): int := q.bottom + 1\nlaw r: f(frac(1, 2)) == 3 := refl"), "r: Proved")
 check("a constant of a subtype computes", verified("strip_constant", "two: nat := 2\nlaw r: two + 1 == 3 := refl"), "r: Proved")
 check("a match's arms each entering a subtype are proved under their own case", verified("arms_narrowed", "type positive = int where it > 0\nh(n: nat): positive := match n { zero => 1; successor(k) => n }\nlaw r: h(3) == 3 := refl"), "r: Proved")
