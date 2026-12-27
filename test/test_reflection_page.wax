@@ -71,3 +71,10 @@ as_words(x: any) as text := try { f: (text) -> text = x; f("a") } catch e { "ano
 as_numbers(x: any) as text := try { f: (int) -> int = x; "${f(1)}" } catch e { "another type" }
 check("a function an any holds is cast to its own signature, any other cast says so", either.map(as_words) + [as_numbers(either#2)], ["another type", "another type", "2"])
 check("dir of a map lists its keys", dir({name: "Joe", age: 7}), ["name", "age"])
+# a function goes into an any as its written signature, and comes out to be called
+twice(n: int) as int := n * 2
+from_list: (int) -> int = either#1
+actions: map<text, any> = {double: twice, further: (n: int) => n + adder}
+double: (int) -> int = actions["double"]
+further: (int) -> int = actions["further"]
+check("a function kept in a list or a map of any values is taken out and called", [from_list(1), double(4), further(1)], [2, 8, 11])

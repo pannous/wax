@@ -165,6 +165,17 @@ function_converted(n: Node, wanted: Term, s: TypingState, f: TypeFrame?) as Node
 	adapted = adapted_name(own, type, s) ?? refused(n, "a function value of ${type_text(own)} is used as ${type_text(type)}, which it does not take")
 	termed(with_fact(with_fact(with_type_of(n, type), FUNCTION_VALUE, type_fact(own)), ADAPTED, adapted), s, f)
 }
+/* a function put into an any as a value of the signature it writes, `inc(n: int) := n + 1` as an (int) -> int, which the
+   any gives back to be called; ø for any other value, an untyped parameter's function or one whose result is not known yet */
+in_signature(n: Node, wanted: Term, s: TypingState) as Node? := {
+	own = value_type(n) ?? return ø
+	key = function_value_key(own) ?? return ø
+	definition = definition_keyed(key, s) ?? return ø
+	parameters = written_parameters(own, #definition.parameters - (if is_lambda_key(key, s) then 1 else 0), s)
+	if not held_boxed(wanted) or parameters.contains(ø) { return ø }
+	result = result_given(value_function_typed(parameters.compact, own, s) ?? return ø) ?? return ø
+	function_converted(n, function_type_of(parameters.compact, result), s, ø)
+}
 /* a function value an unknown held, as the unknown settled: of the signature, naming its instance for it; of its own
    type where the unknown holds any */
 member_settled(n: Node, s: TypingState, f: TypeFrame?) as Node := {
