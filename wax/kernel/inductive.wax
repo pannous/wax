@@ -26,13 +26,13 @@ class CaseFacts { fields: int; recursive: list<int>; small: bool }
    is too; a block of core's own is declared in core's scope, seen from every scope */
 inductive_declared(e: Environment, written: InductiveBlock, core: bool = no) as InductiveFacts := kept_if_given(e, () => {
 	names = written.types.flat_map(type => [type.name] + type.cases.map(case => case.name))
-	declared = declared_together(e, names, ids => block_declarations(e, written, ids), d => rests_on(e, place(e, d.name), types_written(written), no), core)
+	declared = declared_together(e, names, ids => block_declarations(e, written, ids), (_, id) => rests_on(e, id, types_written(written), no), core)
 	facts = match declared#1.kind {
 		Inductive(held) => held
 		_ => raise "a block's first declaration is its first type"
 	}
 	recursor_names = facts.plain.types.map(type => recursor_name(type.name))
-	declared_together(e, recursor_names, ids => recursors_made(e, facts, ids), d => rested(e, d), core)
+	declared_together(e, recursor_names, ids => recursors_made(e, facts, ids), (d, id) => rested(e, d, id), core)
 	facts
 })!
 # the types of a block's types and of their cases
@@ -80,7 +80,7 @@ instead_of(t: Term, variables: list<Term>, standing: list<Term>) as Term := {
 	(1 to #variables).list().fold(t, (inner, at) => replaced_by(inner, variable_id(variables#at), standing#at))
 }
 # A recursor or a part of the quotients rests on the axioms its type names.
-rested(e: Environment, d: Declaration) := rests_on(e, place(e, d.name), [d.type], no)
+rested(e: Environment, d: Declaration, id: int) := rests_on(e, id, [d.type], no)
 
 /* Checks 1 to 5 on a block made plain (nested.wax), each of its types a variable of the checker; the facts name them
    by their constants */

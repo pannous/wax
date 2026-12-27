@@ -246,18 +246,15 @@ declaration_of(e: Environment, constant: Term) as Declaration := match constant.
 	_ => raise "only a constant names a declaration"
 }
 /* Declarations added together, made given the ids they take, so one may name another before it is added (a block's
-   types in its cases, a recursor in its rules, a quotient's former in its other parts); each checked once the ones
-   before it are added. Where making or a check refuses, none is added */
-declared_together(e: Environment, names: list<text>, made: (list<int>) -> list<Declaration>, checked: (Declaration) -> T, core: bool = no) as list<Declaration> := kept_if_given(e, () => {
+   types in its cases, a recursor in its rules, a quotient's former in its other parts); each checked, with its id, once
+   the ones before it are added. Where making or a check refuses, none is added */
+declared_together(e: Environment, names: list<text>, made: (list<int>) -> list<Declaration>, checked: (Declaration, int) -> T, core: bool = no) as list<Declaration> := kept_if_given(e, () => {
 	size = #e.log
 	declarations = made(ids_given(e, names))
 	if #e.log != size or declarations.map(d => d.name) != names {
 		raise "declarations made together are added by declared_together alone, in the order of their names"
 	}
-	for d in declarations {
-		added(e, d, core)
-		checked(d)
-	}
+	for d in declarations { checked(d, added(e, d, core)) }
 	declarations
 })!
 # the ids declarations of these names take: a promise's own where one waits for the name, else the next new ones
