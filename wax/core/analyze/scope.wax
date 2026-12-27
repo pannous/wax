@@ -278,7 +278,7 @@ parts_named_bound(type: Node, scope: Scope) as Node := match type {
 	_ => type
 }
 /* a type written by a word, `foo` of `k: foo := 3`, or headed by one, `optional` of `optional(int)`, that no definition,
-   case or standard module names is refused as a value's name is; a record any module reached declares, `Exact` of a
+   case or standard module names is refused as a value's name is; a record any module reached declares, `exact` of a
    program using fractions, which uses exact, a word core, the kernel, a layout or a word alias gives, a universe and a
    type's letter name themselves, and a type an operator writes, `(p) -> T`, is built of other types */
 word_known(type: Node, scope: Scope) as Node := {

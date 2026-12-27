@@ -26,7 +26,7 @@ currency_of(code: text): Currency := {
 	found[0]
 }
 # x as a whole number, rounded by the mode
-rounded(x: Exact, mode: Rounding): int := {
+rounded(x: exact, mode: Rounding): int := {
 	whole = floor(x)
 	twice = (x - whole) * 2
 	half = exact(1)
@@ -38,7 +38,7 @@ rounded(x: Exact, mode: Rounding): int := {
 	}
 }
 # an amount in major units counted in the currency's minor units
-in_minor_units(amount: Exact, currency: Currency): Exact := amount * exact(10) ^ currency.decimals
+in_minor_units(amount: exact, currency: Currency): exact := amount * exact(10) ^ currency.decimals
 
 # an amount in major units, an int or a number read as written: refused when finer than the currency's minor unit
 money_of(amount: number, code: text): Money := money_of(from_decimal(text(amount)), currency_of(code))
@@ -55,7 +55,7 @@ same_currency(a: Money, b: Money, operation: text): Money := if a.currency == b.
 -(m: Money): Money := Money(-m.minor, m.currency)
 # m times an exact factor, rounded to minor units by the mode (half to even with *): `money_times(m, fraction(100, 119),
 # HalfEven)` takes the VAT out of a gross amount
-money_times(m: Money, factor: Exact, mode: Rounding): Money := Money(rounded(exact(m.minor) * factor, mode), m.currency)
+money_times(m: Money, factor: exact, mode: Rounding): Money := Money(rounded(exact(m.minor) * factor, mode), m.currency)
 # m times a factor read as written
 money_times(m: Money, factor: number, mode: Rounding): Money := money_times(m, from_decimal(text(factor)), mode)
 *(m: Money, factor: number): Money := money_times(m, factor, HalfEven)
@@ -129,7 +129,7 @@ money_parse(t: text): Money := {
 	if negative then -money else money
 }
 # an exact amount in major units as Money, refused when finer than the currency's minor unit
-money_of(amount: Exact, currency: Currency): Money := {
+money_of(amount: exact, currency: Currency): Money := {
 	scaled = in_minor_units(amount, currency)
 	if not is_whole(scaled) { raise "money: ${amount} is finer than ${currency.code}'s ${currency.decimals} decimals; pass a rounding mode" }
 	Money(int(scaled), currency.code)

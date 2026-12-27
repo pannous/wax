@@ -4,7 +4,7 @@
 # lib/exact.wax, r a whole radicand without square factors, a a rational power of π, x any Real, and α a root: a real
 # root of a polynomial over the reals made before it, the one its polynomial has between two rational bounds, or a
 # function value, sin(x), cos(x) or log(x) of a real x. exact_pi, exact_tau and exact_e are π, τ and ℯ, real(n) and
-# real(x) make one of an int or an Exact. + - * / and whole powers ^ stay exact: √3 * √3 is 3, π/2 stays π/2,
+# real(x) make one of an int or an exact number. + - * / and whole powers ^ stay exact: √3 * √3 is 3, π/2 stays π/2,
 # (√2 + √3)² is 5 + 2√6, 1 / (1 + π) stays 1/(1 + π). √x and root(x, k) take any root of any real: √(1 + √2) is a root
 # of y² - (1 + √2), and its square is 1 + √2 again; x ^ (p/k) is root(x, k) ^ p. exp(x) and exact_e ^ x are ℯ^x for
 # every real x: ℯ^√2, ℯ^π, ℯ^(ℯ^√2); any other positive real to any power is ℯ^(y·log(x)), written x^y: 2^√2, π^ℯ.
@@ -65,7 +65,7 @@ log(x: Real): Real := {
 	t = x.terms[0]
 	whole_log(numerator(t.coefficient)) - whole_log(denominator(t.coefficient)) + whole_log(exact(t.radicand)) / 2 + (if t.pi_power == 0 then ZERO else real(t.pi_power) * function_value(Function.logarithm, "log", exact_pi)) + t.e_power
 }
-whole_log(n: Exact): Real := if n == 1 then ZERO else function_value(Function.logarithm, "log", real(n))
+whole_log(n: exact): Real := if n == 1 then ZERO else function_value(Function.logarithm, "log", real(n))
 log(n: int): Real := log(real(n))
 
 # a whole number over another is exact: 2/3 is the Real 2/3

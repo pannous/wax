@@ -55,3 +55,6 @@ check("a number word the program defines is the program's", seven, "mine")
 counted = 3
 measured_as = 2.5
 check("an int and a float are ordered as floats", [counted < measured_as, measured_as < counted, counted >= measured_as, counted < 3.5], [no, yes, yes, yes])
+half_written: exact = 0.5
+tenth_written: Exact = 0.1
+check("a decimal's type is exact, also written Exact", "${type of 0.1} ${half_written * 2} ${tenth_written + 0.2 == 0.3}", "exact 1 yes")

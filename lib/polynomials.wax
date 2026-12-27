@@ -1,5 +1,5 @@
 # The standard module polynomials: `use polynomials`, polynomials over any field. A polynomial is the list of its
-# coefficients from the constant up, [c0, c1, c2] is c0 + c1·x + c2·x², each of one type T with + - * / and ==: Exact,
+# coefficients from the constant up, [c0, c1, c2] is c0 + c1·x + c2·x², each of one type T with + - * / and ==: exact,
 # Real or a class of your own. The zero polynomial is []. trimmed(p) drops zero leading coefficients, evaluate(p, x) is
 # p's value at x, derivative(p) its derivative, remainder(p, q) what is left of p divided by q, gcd(p, q) their monic
 # greatest common divisor, resultant(p, q) the product of p's leading coefficient to the power of q's degree and of q at
