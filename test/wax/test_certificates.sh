@@ -59,6 +59,9 @@ EOF
 verdicts() { "$wax" verify "$@" "$folder/open_law.wax" 2>/dev/null; }
 cold=$(verdicts --again)
 check "certified runs say what runs without certificates say, the axioms too" "$(verdicts)" "$cold"
+# a program's name is any text: its certificates are named after it, whatever letters it has
+cp "$folder/let_result.wax" "$folder/größe_√2.wax"
+check "the certificates of a program named with letters beyond ASCII bear its name" "$("$wax" verify "$folder/größe_√2.wax" 2>/dev/null | head -1) $(test -s "$folder/größe_√2.certs" && echo written)" "r: Proved written"
 # --all checks the laws of the modules the program uses too, each module's certificates beside it
 cat >"$folder/helper.wax" <<'EOF'
 law swapped(a: int, b: int): a * b == b * a

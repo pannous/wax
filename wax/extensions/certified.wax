@@ -8,6 +8,7 @@ use core.parse.cascade
 use core.errors
 use core.stage
 use hash
+use text
 
 # A program's certificate is kept under this key among those of its proofs, whose keys are their questions' hashes.
 PROGRAM_KEY := 0
@@ -17,7 +18,7 @@ CERTIFICATES_ENDING := ".certs"
 LAW_WORDS := ["law", "theorem"]
 
 # the file of a source's certificates, beside it
-certificates_beside(source: text) as text := (if source.ends_with(SOURCE_ENDING) then source[.. byte_count(source) - byte_count(SOURCE_ENDING)] else source) + CERTIFICATES_ENDING
+certificates_beside(source: text) as text := source.remove_suffix(SOURCE_ENDING) + CERTIFICATES_ENDING
 # The sha256 of the sources a compile read outside the wax folder, the program's among them, in the order read.
 sources_digest(wax_folder: text) as text := read_digest(file => not file.starts_with(wax_folder))
 # The sha256 of the sources a compile read that the filter keeps, in the order read.

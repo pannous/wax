@@ -85,7 +85,7 @@ word_span(r: Reader, word: Node, line: int) as list<int> := {
 	[start, if opener < r.n and OPENERS.contains(slice_of(r, opener, opener + 1)) then bracket_end(r, opener) + 1 else start + #spelling]
 }
 # a file's path from a folder it is in, messages name it from the current one where the program is named from it
-short_path(file: text, folder: text = RULE_WORDS.folder) as text := if file.starts_with(folder) then file[byte_count(folder) ..] else file
+short_path(file: text, folder: text = RULE_WORDS.folder) as text := if file.starts_with(folder) then file[#folder ..] else file
 /* a file as a compiled program names it, from the compiler's folder, the library's or the program's, so a program's bytes are the same
    wherever it and the compiler stand; and where code was written in one, file:line:column */
 steady_path(file: text) as text := short_path(library_place(short_path(file, program.folder + "/")), RULE_WORDS.source)

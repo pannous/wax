@@ -250,13 +250,13 @@ module_written(written: text, files: list<text>) as text := {
 		mark = if file == files#1 then MODULE_MARK else MODULE_MARK + "/" + file_name(file)
 		if written == file { return mark }
 		for start in ["${file}@", "${file_number(file)}${ID_MARK}"] {
-			if written.starts_with(start) { return mark + written[byte_count(start) - 1 ..] }
+			if written.starts_with(start) { return mark + written[#start - 1 ..] }
 		}
 	}
 	if not is_digits(written.split(ID_MARK)#1) { return written }
 	for read in sources_read.keys {
 		start = "${file_number(read)}${ID_MARK}"
-		if written.starts_with(start) { return FILE_MARK + library_name(read) + written[byte_count(start) - 1 ..] }
+		if written.starts_with(start) { return FILE_MARK + library_name(read) + written[#start - 1 ..] }
 	}
 	written
 }

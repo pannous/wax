@@ -24,6 +24,10 @@ check("a file outside is not read", reads.any(said => said.status == 0 or said.o
 check("the refusal names the file and the option", [reads#1.out.contains("../secret.txt"), reads.all(said => said.out.contains("--sandbox"))], [yes, yes])
 check("nor listed, nor said to be there", [untrusted("listed", "print list_files(\"..\")").out.contains("secret.txt"), untrusted("there", "print exists(${secret})").out], [no, "no"])
 check("a file of the folder is read by its whole path", untrusted("whole", "print read(${show(absolute_path(folder + "/a.txt"))})").out, "kept")
+lettered = staged("größe")
+command("mkdir -p ${quoted_path(lettered)}")
+write(lettered + "/wörter.wax", "write(\"ä.txt\", \"kept\")\nprint read(\"ä.txt\")")
+check("a folder is named with any letters", run(["wax", "--sandbox", "wörter.wax"], folder: lettered, merged: yes).out, "kept")
 check("the environment is not seen", untrusted("environment", "use os\nprint env(\"HOME\") ?? \"none\"").out, "none")
 check("the refusal says where files are written", outside.all(said => said.out.contains("--sandbox")), yes)
 
