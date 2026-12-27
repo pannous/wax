@@ -79,16 +79,18 @@ dispatching(called: Node, definitions: list<Signature>, arguments: list<Node>, t
 /* a definition whose letter an argument of a known type binds, wanting that type where an any is given, `==(a: T, b: T)`
    given an any and a Light is ==(Light, Light), `#(m: map<K, V>, key: K)` of a map<text, int> and an any takes a text,
    whose any a test chooses, the definition itself taking the other values; a ø or a function
-   without written types beside the any binds none */
+   without written types beside the any binds none; and one wanting a subtype that writes letters, `list<T> where #it > 0`,
+   whose condition is tested at the types given */
 known_instance(definition: Signature, types: list, s: TypingState) as list<Signature> := {
 	parameters = definition.parameters
 	boxed = (1 to #types).filter(at => held_boxed(types#at) and is_letter(parameters#at))
-	if boxed is empty { return [definition] }
+	narrowing = parameters.any(type => subset_condition(type) != ø and has_letters(type))
+	if boxed is empty and not narrowing { return [definition] }
 	known = (1 to #types).map(at => if held_boxed(types#at) or not valued(types#at) or function_value_key(types#at) != ø then unknown_type(s) else types#at)
 	bound = (taken_back(s.el, () => letters_unbounded(definition, known, s)) ?? []).filter(letter => not letter.type.holds_free)
-	if boxed.all(at => held_boxed(type_keyed(type_text(parameters#at), bound) ?? ANY_TERM)) { return [definition] }
+	if not narrowing and boxed.all(at => held_boxed(type_keyed(type_text(parameters#at), bound) ?? ANY_TERM)) { return [definition] }
 	given = (type: Term?) => if type == ø then ø else letters_given(type!, bound)
-	[Signature(definition.name, definition.key, definition.kind, definition.definer, parameters.map(given), given(definition.result), definition.module, definition.record, definition.shaped, definition.member), definition]
+	[Signature(definition.name, definition.key, definition.kind, definition.definer, parameters.map(given), given(definition.result), definition.module, definition.record, definition.shaped, definition.member)] + (if boxed is empty then [] else [definition])
 }
 /* the definitions taking as many arguments as given; where one takes them without a test when the program runs, none
    wanting a refinement of an argument's type, or a list of tested items, is tested then: two ints, or two nats, take int's `-`, never i64's, whose
@@ -442,7 +444,7 @@ settled_node(n: Node) as Node? := match n { Call(function, arguments) => fact_of
 lone_narrowing(candidates: list<Signature>, types: list, s: TypingState) as Signature? := {
 	counted = counted_for(candidates, types, s)
 	if #counted != 1 or generic_place(counted#1, types, s) != ø { return ø }
-	lone = counted#1
+	lone = known_instance(counted#1, types, s)#1
 	places = tested_places(lone, types, s)
 	if places is not empty and places.all(at => subset_condition(lone.parameters#at!) != ø and conversion(types#at, lone.parameters#at!, s) == Narrowed) then lone else ø
 }

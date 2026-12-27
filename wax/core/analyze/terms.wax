@@ -1234,10 +1234,10 @@ value_headed(n: Node, x: Entering) as Term? := if reads_others(value_type(n)) an
    its function typed with the program's functions, then its body read with `it` its last binder */
 class Condition { type: Term; typed: TypedFunction }
 conditions_typed(s: TypingState) as list<Condition> := TYPES.subtypes.values.map(subtype => condition_typed(subtype, s)).filter(condition => condition != ø).map(condition => condition!)
-# A condition that reads parameters of generic types is typed where it is called, at their types there: ø here.
+# A condition of a generic type, or one that reads parameters of generic types, is typed where it is called, at the types there: ø here.
 condition_typed(subtype: Subtype, s: TypingState) as Condition? := {
 	readings = condition_readings(subtype.condition)
-	if readings.any(has_letters) { return ø }
+	if subtype.letters is not empty { return ø }
 	function = condition_function(subtype.word, s)
 	typed = shaped_typed(function, readings + [narrowed_type(subtype.word)!], s, defined_name(define_of(function, s)))
 	s.holds_of[instance_key(typed)] = condition_name(TYPES.environment, subtype.word)!
@@ -1359,7 +1359,8 @@ premised(x: Entering, proof: Node, case: Term? = ø) as Entering := {
 obligation_statement(obligation: Obligation, reading: Entering, argument: Term) as Term? := {
 	# a reading while typing enters nothing: the obligation entered its condition as it was made (dispatch.wax obliged)
 	if not reading.typing { condition_entered(obligation.type, reading.s, reading.by_key) }
-	before: list<Term> = []
+	# the condition is a function of its subtype's letters first
+	before: list<Term> = arguments(obligation.type).take(#((subtype_of(obligation.type)!).letters))
 	# each value the condition reads and its argument as the condition takes them, the int of a nat or a value of its parent subtype
 	for each in obligation.before { before += [fitted_to(term_of(each, reading) ?? return ø, condition_parent(obligation.type, before) ?? return ø, reading) ?? return ø] }
 	fit = fitted_to(argument, condition_parent(obligation.type, before) ?? return ø, reading) ?? return ø
