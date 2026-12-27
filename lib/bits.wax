@@ -28,8 +28,8 @@ shift_right(n: int, count: int): int := n >>> count
 rotate_left(n: int, count: int): int := prim i64.rotl(int_word(n), count)
 rotate_right(n: int, count: int): int := prim i64.rotr(int_word(n), count)
 
-# the low width bits of n
-bit_mask(width: int): int := (1 << width) - 1
+# the low width bits of n; a whole word's mask is all its ones, though no word holds 1 << 64
+bit_mask(width: int): int := if width == 0 then 0 else (2 << (width - 1)) - 1
 low_bits(n: int, width: int): int := n & bit_mask(width)
 # of the low width bits only
 popcount(n: int, width: int): int := popcount(low_bits(n, width))

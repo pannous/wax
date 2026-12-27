@@ -18,3 +18,4 @@ check("half floats as two bytes and back", "${text(float_bytes(1.0, 16))} ${byte
 # the bit operations of ints past 64 bits, a negative one shifted too
 big = 1 << 70
 check("the bit operations are exact past 64 bits", [big & (big + 5), big | 5, (big + 5) xor big, big >> 68, (0 - big) >> 68], [big, big + 5, 5, 4, -4])
+check("the low bits of -1 of every kind of width", [0, 1, 8, 32, 63, 64].map(width => low_bits(-1, width)), [0, 1, 255, 2^32 - 1, 2^63 - 1, 2^64 - 1])
