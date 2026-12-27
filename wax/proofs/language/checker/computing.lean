@@ -23,24 +23,31 @@ theorem note_is (depth : Nat) {map : Nat} {places : Nat × Nat × Nat} (value : 
     Calls (checking depth) (key% "set (bool, map<int, bool>, int) -> ø") [value, .object map, .int id] state (Comes world types s state fun _ _ _ => True) := by
   have naming := h.checking.naming
   simp only [Naming, names] at naming
-  obtain ⟨keys, values, mapped⟩ := naming
+  obtain ⟨⟨keys, values, mapped⟩, outside⟩ := naming
   refine (truths_set depth value id state mapped).then ?_
   rintro (_ | _ | _ | _ | _ | _ | _ | _) after given <;> first | exact given.elim | trivial | skip
   obtain ⟨else_, keys', values', mapped', -⟩ := given
   have grown := else_.grown
-  have at_ : s.naming = among places := by simp [Site.naming, names]
+  have at_ : s.naming = among places ++ (s.outside.map (·.1) ++ s.beside) := by simp [Site.naming, names]
   have apart : ∀ address ∈ among places, address ∉ s.checker :: s.hypotheses :: s.judgements :: (among s.heads ++ among s.equalities ++ among s.judged) := by
     intro address is
     have := h.checking.apart
     rw [Site.owned, at_, show ∀ a b c (d e : List Nat), a :: b :: c :: (d ++ e) = (a :: b :: c :: d) ++ e from fun _ _ _ _ _ => rfl, List.nodup_append] at this
-    exact fun back => this.2.2 _ back _ is rfl
-  have own : ∀ address ∈ among places, address ∈ s.owned := fun address is => s.naming_owned (at_ ▸ is)
+    exact fun back => this.2.2 _ back _ (List.mem_append_left _ is) rfl
+  have own : ∀ address ∈ among places, address ∈ s.owned := fun address is => s.naming_owned (at_ ▸ List.mem_append_left _ is)
   have next : Checking world (types ++ []) s after.objects := by
     refine h.checking.but [] (h.checking.still rfl grown own) (.inl fun is => apart _ is (by simp)) (.inl ⟨fun is => apart _ is (by simp), rfl⟩) (.inl fun is => apart _ is (by simp)) (.inl fun x at_ is => apart _ is ?_) (.inl fun x at_ is => apart _ is ?_) (.inl fun x at_ is => apart _ is ?_) (.inr ?_)
     · simp only [List.mem_cons, List.mem_append]; exact .inr (.inr (.inr (.inl (.inl (by simpa using at_)))))
     · simp only [List.mem_cons, List.mem_append]; exact .inr (.inr (.inr (.inl (.inr (by simpa using at_)))))
     · simp only [List.mem_cons, List.mem_append]; exact .inr (.inr (.inr (.inr (by simpa using at_))))
-    · simp only [Naming, names]; exact ⟨keys', values', mapped'⟩
+    · simp only [Naming, names]
+      refine ⟨⟨keys', values', mapped'⟩, fun one among => (grown.same one.1 ?_ ?_).trans (outside one among)⟩
+      · exact (List.getElem?_eq_some_iff.mp (outside one among)).1
+      · intro is
+        have all := h.checking.apart
+        simp only [Site.owned, at_] at all
+        have all := (List.nodup_append.mp (List.nodup_cons.mp (List.nodup_cons.mp (List.nodup_cons.mp all).2).2).2).2.1
+        exact (List.nodup_append.mp all).2.2 _ is _ (List.mem_append_left _ (List.mem_map_of_mem among)) rfl
   have since : Since world types s state.objects (types ++ []) after.objects := .of h grown own rfl next
   rw [List.append_nil] at since
   refine ⟨types, after.objects, ?_, since, trivial⟩
@@ -136,7 +143,7 @@ theorem unfolded_is (depth : Nat) (whole : world.Whole) (fired : ∀ less, less 
       · obtain ⟨steps, budget, depth_, fields⟩ := since2.stands.reads
         straight [↓term_absent.calls, fields, Site.fields, List.lookup, ↓(term_missing (.inl ⟨rfl, rfl⟩)).calls, ↓(inverted _).calls]
         have since := since.then since2
-        onward declaration_of_is depth _ (by exact hide_sees) since2.stands.tells (hl.seen since.sees)
+        onward declaration_of_is depth _ (by exact since2.stands.shows) since2.stands.tells (hl.seen since.sees)
         rintro d _ ⟨rfl, declared, known, says⟩
         straight []
         onward unfolding_is _ (by exact hide_sees) says

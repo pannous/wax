@@ -20,6 +20,12 @@ def Each (objects : List Object) {α : Type} (holds : α → Value → Prop) (al
 theorem Each.seen {objects others : List Object} {α : Type} {holds holds' : α → Value → Prop} {all : List α} {value : Value} (sees : Sees objects others) (each : ∀ one value, holds one value → holds' one value) (h : Each objects holds all value) : Each others holds' all value := by
   obtain ⟨address, items, rfl, there, long, all⟩ := h
   exact ⟨address, items, rfl, sees there (by nofun), long, fun place one is => let ⟨item, at_, held⟩ := all place one is; ⟨item, at_, each _ _ held⟩⟩
+/-- A list that begins with these, one by one: what comes after them is of the types added for the containers the block nests in. -/
+def Begins (objects : List Object) {α : Type} (holds : α → Value → Prop) (all : List α) (value : Value) : Prop := ∃ address items, value = .object address ∧ objects[address]? = some (.list items) ∧
+  all.length ≤ items.length ∧ ∀ (place : Nat) one, all[place]? = some one → ∃ item, items[place]? = some item ∧ holds one item
+theorem Begins.seen {objects others : List Object} {α : Type} {holds holds' : α → Value → Prop} {all : List α} {value : Value} (sees : Sees objects others) (each : ∀ one value, holds one value → holds' one value) (h : Begins objects holds all value) : Begins others holds' all value := by
+  obtain ⟨address, items, rfl, there, long, all⟩ := h
+  exact ⟨address, items, rfl, sees there (by nofun), long, fun place one is => let ⟨item, at_, held⟩ := all place one is; ⟨item, at_, each _ _ held⟩⟩
 /-- A case as it is written in its type. -/
 def Cased (objects : List Object) (case : Case) (value : Value) : Prop := ∃ address name type, value = .object address ∧ objects[address]? = some (.record "WrittenCase" [("name", .text name), ("type", type)]) ∧ Held objects case.type type
 def Familied (objects : List Object) (family : Family) (value : Value) : Prop := ∃ address name type cases, value = .object address ∧
@@ -29,8 +35,8 @@ def Blocks (objects : List Object) (block : Block) (value : Value) : Prop := ∃
   fields.lookup "block" = some (.object written) ∧ objects[written]? = some (.record "InductiveBlock" [("levels", levels), ("parameters", .int block.parameters), ("types", families)]) ∧ Items objects (block.levels.map .text) levels ∧
   Each objects (Familied objects) block.families families ∧
   fields.lookup "types" = some constants ∧ Each objects (fun family => Named objects family.id) block.families constants ∧
-  fields.lookup "indices" = some indices ∧ Each objects (fun family value => value = .int (family.indices : Nat)) block.families indices ∧
-  fields.lookup "fields" = some counts ∧ Each objects (fun family => Each objects (fun case value => value = .int (case.fields : Nat)) family.cases) block.families counts ∧
+  fields.lookup "indices" = some indices ∧ Begins objects (fun family value => value = .int (family.indices : Nat)) block.families indices ∧
+  fields.lookup "fields" = some counts ∧ Begins objects (fun family => Each objects (fun case value => value = .int (case.fields : Nat)) family.cases) block.families counts ∧
   fields.lookup "cases" = some ids ∧ Each objects (fun family => Each objects (fun case value => value = .int case.id) family.cases) block.families ids ∧
   fields.lookup "structure" = some (.truth block.plain)
 theorem Cased.seen {objects others : List Object} {case : Case} {value : Value} (sees : Sees objects others) (h : Cased objects case value) : Cased others case value := by
@@ -140,10 +146,39 @@ def Founds (world : World) (objects : List Object) (id : Int) (value : Value) : 
 theorem Founds.seen {world : World} {objects others : List Object} {id : Int} {value : Value} (sees : Sees objects others) (h : Founds world objects id value) : Founds world others id value := by
   obtain ⟨address, name, levels, type, kind, rfl, there, each⟩ := h
   exact ⟨address, name, levels, type, kind, rfl, sees there (by nofun), fun facts is => let ⟨block, known, blocks⟩ := each facts is; ⟨block, known, blocks.seen sees⟩⟩
-/-- The environment's log holds the world's declarations, each at its id. One taken back stays there as an assumption that names nothing. -/
-def Tells (world : World) (objects : List Object) (environment : Value) : Prop := ∃ address fields log items, environment = .object address ∧ objects[address]? = some (.record "Environment" fields) ∧
-  fields.lookup "log" = some (.object log) ∧ objects[log]? = some (.list items) ∧ (∀ (id : Int) value, 0 < id → items[(id - 1).toNat]? = some value → ∃ declared, world.declared id = some declared ∧ Declares objects declared value ∧ Founds world objects id value) ∧ Speaks world objects fields ∧
-  ∃ map keys values places, fields.lookup "taken_back" = some (.object map) ∧ MapOf "map<int, bool>" objects keys values map places
+/-! ### An environment beside a check -/
+
+/-- The objects seen are these, and those of the roll stand as it says. -/
+structure Shows (roll : List (Nat × Object)) (seen objects : List Object) : Prop where
+  sees : Sees seen objects
+  roll : ∀ one ∈ roll, objects[one.1]? = some one.2
+theorem Shows.before {roll : List (Nat × Object)} {seen others objects : List Object} (h : Shows roll others objects) (sees : Sees seen others) : Shows roll seen objects := ⟨sees.then h.sees, h.roll⟩
+/-- The places that are owned, each with what is there. -/
+def rolled (own : Nat → Bool) (objects : List Object) : List (Nat × Object) := ((List.range objects.length).filter own).map fun address => (address, objects[address]?.getD .hidden)
+theorem rolled_has {own : Nat → Bool} {objects : List Object} {address : Nat} {object : Object} (is : own address = true) (there : objects[address]? = some object) : (address, object) ∈ rolled own objects :=
+  List.mem_map.mpr ⟨address, List.mem_filter.mpr ⟨List.mem_range.mpr (List.getElem?_eq_some_iff.mp there).1, is⟩, by simp [there]⟩
+theorem rolled_is {own : Nat → Bool} {objects : List Object} {one : Nat × Object} (h : one ∈ rolled own objects) : own one.1 = true ∧ objects[one.1]? = some one.2 := by
+  obtain ⟨address, among, rfl⟩ := List.mem_map.mp h
+  obtain ⟨low, is⟩ := List.mem_filter.mp among
+  exact ⟨is, by simp [List.mem_range.mp low]⟩
+theorem rolled_apart {own : Nat → Bool} {objects : List Object} : ((rolled own objects).map (·.1)).Nodup := by
+  simp only [rolled, List.map_map, Function.comp_def, List.map_id']
+  exact List.nodup_range.filter _
+theorem rolled_more {own : Nat → Bool} {objects : List Object} (old : ∀ address, own address = true → address < objects.length) (more : List Object) : rolled own (objects ++ more) = rolled own objects := by
+  have none_ : ((List.range more.length).map (objects.length + ·)).filter own = [] := List.filter_eq_nil_iff.mpr fun address among is => by
+    obtain ⟨k, _, rfl⟩ := List.mem_map.mp among; have := old _ is; omega
+  simp only [rolled, List.length_append, List.range_add, List.filter_append, none_, List.append_nil]
+  exact List.map_congr_left fun address among => by rw [List.getElem?_append_left (List.mem_range.mp (List.mem_filter.mp among).1)]
+theorem rolled_none {objects : List Object} : rolled (fun _ => false) objects = [] := by simp [rolled]
+theorem hide_none {objects : List Object} : hide (fun _ => false) objects = objects := by
+  refine List.ext_getElem? fun place => ?_
+  simp only [hide, List.getElem?_mapIdx]; cases objects[place]? <;> rfl
+theorem Shows.rolled {own : Nat → Bool} {objects : List Object} : Shows (rolled own objects) (hide own objects) objects := ⟨hide_sees, fun _ among => (rolled_is among).2⟩
+/-- The environment's log holds the world's declarations, each at its id. One taken back stays there as an assumption that names nothing. The environment, its log and its map stand among these objects or on the roll. -/
+def Tells (world : World) (roll : List (Nat × Object)) (seen : List Object) (environment : Value) : Prop := ∃ address fields log items, environment = .object address ∧ (∀ objects, Shows roll seen objects → objects[address]? = some (.record "Environment" fields)) ∧
+  fields.lookup "log" = some (.object log) ∧ (∀ objects, Shows roll seen objects → objects[log]? = some (.list items)) ∧
+  (∀ (id : Int) value, 0 < id → items[(id - 1).toNat]? = some value → ∃ declared, world.declared id = some declared ∧ Declares seen declared value ∧ Founds world seen id value) ∧ Speaks world seen fields ∧
+  ∃ map keys values places, fields.lookup "taken_back" = some (.object map) ∧ ∀ objects, Shows roll seen objects → MapOf "map<int, bool>" objects keys values map places
 
 theorem Kinded.seen {objects others : List Object} {value : Value} {kind : Kind} (sees : Sees objects others) (h : Kinded objects value kind) : Kinded others value kind := by
   cases h with
@@ -160,22 +195,22 @@ theorem Kinded.seen {objects others : List Object} {value : Value} {kind : Kind}
 theorem Declares.seen {objects others : List Object} {declared : Declared} {value : Value} (sees : Sees objects others) (h : Declares objects declared value) : Declares others declared value := by
   obtain ⟨address, name, levels, type, kind, rfl, there, ⟨list, rfl, names⟩, held, kinded⟩ := h
   exact ⟨address, name, _, type, kind, rfl, sees there (by nofun), ⟨list, rfl, sees names (by nofun)⟩, held.seen sees, kinded.seen sees⟩
-theorem Tells.seen {world : World} {objects others : List Object} {environment : Value} (sees : Sees objects others) (h : Tells world objects environment) : Tells world others environment := by
-  obtain ⟨address, fields, log, items, rfl, there, log_is, listed, each, speaks, map, keys, values, places, map_is, a, b, c, ⟨slots, all, d⟩, rest⟩ := h
-  exact ⟨address, fields, log, items, rfl, sees there (by nofun), log_is, sees listed (by nofun), fun id value high is => let ⟨declared, known, says, founds⟩ := each id value high is; ⟨declared, known, says.seen sees, founds.seen sees⟩, speaks.seen sees,
-    map, keys, values, places, map_is, sees a (by nofun), sees b (by nofun), sees c (by nofun), ⟨slots, all, sees d (by nofun)⟩, rest⟩
+theorem Tells.seen {world : World} {roll : List (Nat × Object)} {objects others : List Object} {environment : Value} (sees : Sees objects others) (h : Tells world roll objects environment) : Tells world roll others environment := by
+  obtain ⟨address, fields, log, items, rfl, there, log_is, listed, each, speaks, map, keys, values, places, map_is, mapped⟩ := h
+  exact ⟨address, fields, log, items, rfl, fun _ shows => there _ (shows.before sees), log_is, fun _ shows => listed _ (shows.before sees), fun id value high is => let ⟨declared, known, says, founds⟩ := each id value high is; ⟨declared, known, says.seen sees, founds.seen sees⟩, speaks.seen sees,
+    map, keys, values, places, map_is, fun _ shows => mapped _ (shows.before sees)⟩
 list_words declaration_list "Declaration"
 
 theorem MapOf.seen {kind : String} {objects others : List Object} {keys : List Int} {values : List Value} {map : Nat} {places : Nat × Nat × Nat} (h : MapOf kind objects keys values map places) (sees : Sees objects others) : MapOf kind others keys values map places := by
   obtain ⟨a, b, c, ⟨slots, all, d⟩, rest⟩ := h
   exact ⟨sees a (by nofun), sees b (by nofun), sees c (by nofun), ⟨slots, all, sees d (by nofun)⟩, rest⟩
 /-- A declaration found is the world's, a type's with its block. -/
-theorem declared_at_founds (depth : Nat) {world : World} {environment : Value} (id : Int) {seen : List Object} (state : State) (sees : Sees seen state.objects) (h : Tells world seen environment) :
+theorem declared_at_founds (depth : Nat) {world : World} {environment : Value} (id : Int) {roll : List (Nat × Object)} {seen : List Object} (state : State) (shows : Shows roll seen state.objects) (h : Tells world roll seen environment) :
     Calls (checking depth) (key% "declared_at (Environment, int) -> Declaration?") [environment, .int id] state (Right fun value after => after = state ∧ (value = .nothing ∨ ∃ declared, world.declared id = some declared ∧ Declares seen declared value ∧ Founds world seen id value)) := by
   obtain ⟨address, fields, log, items, rfl, there, log_is, listed, each, speaks, map, keys, values, places, map_is, mapped⟩ := h
-  have there := sees there (by nofun)
-  have listed := sees listed (by nofun)
-  have mapped := mapped.seen sees
+  have there := there _ shows
+  have listed := listed _ shows
+  have mapped := mapped _ shows
   refine Calls.right (function := function% "declared_at (Environment, int) -> Declaration?") (by known) (by known) (by rfl) fun depth _ => ?_
   have part := part_is there
   have counts := fun locals post => declaration_list_count (State.mk locals state.globals state.objects state.world) listed post
@@ -191,20 +226,20 @@ theorem declared_at_founds (depth : Nat) {world : World} {environment : Value} (
     straight []
     exact .inr (each id value (by omega) (is.2 (by omega)))
   · straight [↓(inverted _).calls]
-theorem declared_at_is (depth : Nat) {world : World} {environment : Value} (id : Int) {seen : List Object} (state : State) (sees : Sees seen state.objects) (h : Tells world seen environment) :
+theorem declared_at_is (depth : Nat) {world : World} {environment : Value} (id : Int) {roll : List (Nat × Object)} {seen : List Object} (state : State) (shows : Shows roll seen state.objects) (h : Tells world roll seen environment) :
     Calls (checking depth) (key% "declared_at (Environment, int) -> Declaration?") [environment, .int id] state (Right fun value after => after = state ∧ (value = .nothing ∨ ∃ declared, world.declared id = some declared ∧ Declares seen declared value)) := by
-  refine (declared_at_founds depth id state sees h).then ?_
+  refine (declared_at_founds depth id state shows h).then ?_
   rintro (_ | _ | _ | _ | _ | _ | _ | _) _ given <;> first | exact given.elim | trivial | skip
   exact ⟨given.1, given.2.imp _root_.id fun ⟨declared, known, says, _⟩ => ⟨declared, known, says⟩⟩
 rests_on declared_at_is
 
 optional_words declaration "Declaration"
-theorem declaration_of_is (depth : Nat) {world : World} {environment x : Value} {id : Int} {levels : List Level} {seen : List Object} (state : State) (sees : Sees seen state.objects) (h : Tells world seen environment) (hx : Held seen (.constant id levels) x) :
+theorem declaration_of_is (depth : Nat) {world : World} {environment x : Value} {id : Int} {levels : List Level} {roll : List (Nat × Object)} {seen : List Object} (state : State) (shows : Shows roll seen state.objects) (h : Tells world roll seen environment) (hx : Held seen (.constant id levels) x) :
     Calls (checking depth) (key% "declaration_of (Environment, Term) -> Declaration") [environment, x] state (Right fun value after => after = state ∧ ∃ declared, world.declared id = some declared ∧ Declares seen declared value) := by
-  obtain ⟨shape, ⟨name, list, rfl, listed⟩, reads⟩ := hx.sight sees
+  obtain ⟨shape, ⟨name, list, rfl, listed⟩, reads⟩ := hx.sight shows.sees
   refine Calls.right (function := function% "declaration_of (Environment, Term) -> Declaration") (by known) (by known) (by rfl) fun depth _ => ?_
   straight [reads]
-  onward declared_at_is depth id _ (by exact sees) h
+  onward declared_at_is depth id _ (by exact shows) h
   rintro _ _ ⟨rfl, rfl | ⟨declared, known, says⟩⟩
   · straight [↓declaration_absent.calls]
     exact ⟨refused_never (by rfl), by easily⟩

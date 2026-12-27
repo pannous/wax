@@ -189,7 +189,7 @@ theorem fieldless_equal_comes (whole : world.Whole) (depth : Nat) (less : Below 
     onward head_is simple c (State.mk _ _ _ _) (by exact hide_sees) held2
     rintro lead _ ⟨rfl, hl⟩
     straight []
-    ending structure_facts_is depth whole (State.mk _ _ _ _) (by exact hide_sees) since2.stands.tells (by exact hl)
+    ending structure_facts_is depth whole (State.mk _ _ _ _) (by exact since2.stands.shows) since2.stands.tells (by exact hl)
     rintro value _ ⟨rfl, is⟩
     exact ⟨types2, _, rfl, since2, is.imp _root_.id fun ⟨there, leads, one_, plain⟩ => ⟨there, simple, computes, leads, one_, plain⟩⟩
   straight []
@@ -239,7 +239,7 @@ theorem structure_eta_comes (whole : world.Whole) (depth : Nat) (less : Below wo
   onward constant_id_of (State.mk _ _ _ _) (by exact hide_sees) hl
   rintro _ _ ⟨rfl, rfl⟩
   straight []
-  onward declared_at_is depth one.head.id (State.mk _ _ _ _) (by exact hide_sees) h.tells
+  onward declared_at_is depth one.head.id (State.mk _ _ _ _) (by exact h.shows) h.tells
   rintro d _ ⟨rfl, rfl | ⟨declared, known, says⟩⟩
   · straight [↓declaration_absent.calls]
     exact none.no
@@ -251,7 +251,7 @@ theorem structure_eta_comes (whole : world.Whole) (depth : Nat) (less : Below wo
   case case of_ owner place count named =>
     straight [↓(declaration_there _).calls, part, fields, Site.fields, List.lookup]
     obtain ⟨levels, constant⟩ := Named.is.mp named
-    onward structure_facts_is depth whole (State.mk _ _ _ _) (by exact hide_sees) h.tells (by exact constant)
+    onward structure_facts_is depth whole (State.mk _ _ _ _) (by exact h.shows) h.tells (by exact constant)
     rintro facts _ ⟨rfl, rfl | ⟨⟨address2, rfl⟩, -, facts, plain⟩⟩
     · straight [↓facts_absent.calls]
       exact none.no
@@ -405,7 +405,7 @@ theorem unfolding_place_is (whole : world.Whole) (depth : Nat) {term : Term} {x 
   case constant id levels =>
     obtain ⟨name, list, rfl, -⟩ := shaped
     straight [reads, fields, Site.fields, List.lookup]
-    onward declared_at_is depth id (State.mk _ _ _ _) (by exact hide_sees) h.tells
+    onward declared_at_is depth id (State.mk _ _ _ _) (by exact h.shows) h.tells
     rintro d _ ⟨rfl, rfl | ⟨declared, known, says⟩⟩
     · straight [↓declaration_absent.calls]
     have says' := says

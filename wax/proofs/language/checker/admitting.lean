@@ -12,13 +12,13 @@ theorem Held.names {objects : List Object} {names others : List Value} {value : 
   cases is; rw [a] at b; cases b; rfl
 
 
-theorem Fields.larger {seen : List Object} {fields : List (String × Value)} {id : Int} {declared : Declared} (is : Fields world seen r fields) : Fields (world.with id declared) seen r fields :=
-  ⟨is.log, is.kept, is.promised, is.ids, is.outer, is.core, is.axioms, is.taken, is.called, is.speaks, is.strict⟩
+theorem Fields.larger {seen : List Object} {fields : List (String × Value)} {id : Int} {declared : Declared} {block : Option Block} (is : Fields world seen r fields) : Fields (world.with id declared block) seen r fields :=
+  ⟨is.log, is.kept, is.courses, is.promised, is.ids, is.outer, is.core, is.axioms, is.taken, is.called, is.speaks, is.strict⟩
 /-- Written at the log's end in a new list, the environment's record written again. -/
-theorem Enrolled.lengthened {state after : State} {fields : List (String × Value)} {items : List Value} {declared : Declared} {d : Value} (h : Enrolled world r state.objects) (there : state.objects[r.record]? = some (.record "Environment" fields)) (is : Fields world (r.seen state.objects) r fields)
-    (listed : state.objects[r.log]? = some (.list items)) (says : Declares (r.seen state.objects) declared d) (founds : Founds world (r.seen state.objects) (items.length + 1) d)
+theorem Enrolled.lengthened {state after : State} {fields : List (String × Value)} {items : List Value} {declared : Declared} {block : Option Block} {d : Value} (h : Enrolled world r state.objects) (there : state.objects[r.record]? = some (.record "Environment" fields)) (is : Fields world (r.seen state.objects) r fields)
+    (listed : state.objects[r.log]? = some (.list items)) (says : Declares (r.seen state.objects) declared d) (founds : Founds (world.with (items.length + 1) declared block) (r.seen state.objects) (items.length + 1) d)
     (same : after = { state with objects := ((state.objects ++ [Object.list [d]]).set r.log (.list (items ++ [d]))).set r.record (.record "Environment" (replaced "log" (.object r.log) fields)) }) :
-    world.Free (items.length + 1) declared ∧ Goes (world.with (items.length + 1) declared) r state after ∧ after.objects[r.log]? = some (.list (items ++ [d])) := by
+    world.Free (items.length + 1) declared ∧ Goes (world.with (items.length + 1) declared block) r state after ∧ after.objects[r.log]? = some (.list (items ++ [d])) := by
   have none_ := h.past listed
   have grown := h.grows [.list [d]] rfl
   have listed' : (state.objects ++ [Object.list [d]])[r.log]? = some (.list items) := kept _ listed
@@ -27,7 +27,7 @@ theorem Enrolled.lengthened {state after : State} {fields : List (String × Valu
   have apart : r.record ≠ r.log := fun one => by have := h.single .record .log r.record (by simp [Roll.places]) (by simp [Roll.places, one]); cases this
   have record_low := (List.getElem?_eq_some_iff.mp there).1
   have recorded := so_far.enrolled.recorded (after := after) (fields := replaced "log" (.object r.log) fields) (Fields.log_again (h := (Fields.larger is).later so_far.sees)) (by rw [same]; rfl)
-  refine ⟨fun before known => (by rw [none_] at known; cases known), so_far.then recorded, ?_⟩
+  refine ⟨⟨fun before known => (by rw [none_] at known; cases known), h.blockless none_⟩, so_far.then recorded, ?_⟩
   rw [same]
   have inside := (List.getElem?_eq_some_iff.mp listed).1
   rw [List.getElem?_set_ne apart, List.getElem?_set_self (by simp; omega)]
@@ -43,12 +43,12 @@ theorem Enrolled.longer {state after : State} {fields : List (String × Value)} 
   exact so_far.then (so_far.enrolled.recorded (after := after) (fields := replaced "kept" (.object r.kept) fields) (Fields.kept_again (h := is.later so_far.sees)) (by rw [same]; rfl))
 rests_on Enrolled.longer
 
-/-- A declaration that is no inductive type takes an id that is free or holds its promise; the environment goes on in the world that has it. -/
-theorem added_is (depth : Nat) (core : Bool) {declared : Declared} {d : Value} (state : State) (h : Enrolled world r state.objects) (says : Declares (r.seen state.objects) declared d)
-    (founds : ∀ id, Founds world (r.seen state.objects) id d) :
-    Calls (checking depth) (key% "added (Environment, Declaration, bool) -> int") [.object r.record, d, .truth core] state (Right fun value after => ∃ id : Int, value = .int id ∧ id ≠ 0 ∧ world.Free id declared ∧ Goes (world.with id declared) r state after) := by
+/-- A declaration takes an id that is free or holds its promise; the environment goes on in the world that has it, and its block where it is a type's. -/
+theorem added_is (depth : Nat) (core : Bool) {declared : Declared} {block : Option Block} {d : Value} (state : State) (h : Enrolled world r state.objects) (says : Declares (r.seen state.objects) declared d)
+    (founds : ∀ id, Founds (world.with id declared block) (r.seen state.objects) id d) :
+    Calls (checking depth) (key% "added (Environment, Declaration, bool) -> int") [.object r.record, d, .truth core] state (Right fun value after => ∃ id : Int, value = .int id ∧ id ≠ 0 ∧ world.Free id declared ∧ Goes (world.with id declared block) r state after) := by
   obtain ⟨fields, there, is⟩ := h.facts .record
-  obtain ⟨items, listed, each, all⟩ := h.facts .log
+  obtain ⟨items, listed, each, all, -⟩ := h.facts .log
   have part := part_is there
   have seen_sees : Sees (r.seen state.objects) state.objects := hide_sees
   have log_low := (List.getElem?_eq_some_iff.mp listed).1
@@ -58,7 +58,7 @@ theorem added_is (depth : Nat) (core : Bool) {declared : Declared} {d : Value} (
   cases core
   · straight [d_part]
     onward promise_of_is depth name _ (by exact h)
-    rintro _ _ ⟨rfl, rfl | ⟨place, before, rfl, known, assumed⟩⟩
+    rintro _ _ ⟨rfl, rfl | ⟨place, before, rfl, known, assumed, blockless, -⟩⟩
     · straight [↓id_missing.calls, ↓(inverted _).calls, part, d_part, is.ids]
       obtain ⟨_, _, ids, -⟩ := h.facts .ids
       onward ids_has depth name _ (by exact ids)
@@ -121,11 +121,11 @@ theorem added_is (depth : Nat) (core : Bool) {declared : Declared} {d : Value} (
       case true =>
         straight []
         exact ⟨refused_never (by rfl), by easily⟩
-      have free : world.Free place declared := fun now known_ => by
+      have free : world.Free place declared := ⟨fun now known_ => by
         rw [known] at known_; cases known_
         obtain ⟨_, _, _⟩ := before
         simp only at assumed levels_same types
-        rw [assumed, levels_same trivial, types trivial]
+        rw [assumed, levels_same trivial, types trivial], blockless⟩
       obtain ⟨keys, values, promised, all_promised⟩ := grown.enrolled.facts .promised
       straight [part, is.promised]
       onward truths_removed depth place _ (by exact promised)
@@ -157,7 +157,7 @@ theorem added_is (depth : Nat) (core : Bool) {declared : Declared} {d : Value} (
       intro longer free_
       have so_far := so_far.then longer
       obtain ⟨fields, there, is⟩ := so_far.enrolled.facts .record
-      obtain ⟨items, listed, -, all⟩ := so_far.enrolled.facts .log
+      obtain ⟨items, listed, -, all, -⟩ := so_far.enrolled.facts .log
       have part := part_is there
       have d_part := part_is ((hide_sees : Sees (r.seen objects_) objects_) (so_far.sees d_there (by nofun)) (by nofun))
       straight [part, d_part, is.log]

@@ -66,7 +66,14 @@ one file for each step: a term computed to its head (`unfolding`, `iota`, `makin
 (`definitional`, `shapes`, `equalled`), a term typed (`concluding`, `stating`, `fielding`, `spelling`, `walking`, `judging`). `tying.lean`  
 and `knotted.lean` close the circle of the three by the depth of the calls. `enrolled.lean`, `enrolling.lean` and  
 `admitting.lean` are about the environment itself, which a declaration changes, and `licensing.lean` puts both together: what  
-`declared` lets in is licensed by the rules. A call finds its function among the program's by its place (`found.lean`).  
+`declared` lets in is licensed by the rules.  
+
+Types declared together go in by `inductive_declared` (`inductive_declared.lean`). `blocks.lean` says when a block is  
+licensed, `recursing.lean` when a recursor of it is. The files follow the kernel: a header and a case gone into  
+(`entering_blocks`, `headers`, `cased`, `positive`), a type inside a container added to the block (`unnesting`, `unwinding`,  
+`restating`), the recursors made from what was found (`making_all`, `motives`, `minors`, `rules_told`, `recursors_licensed`), and  
+both sets of declarations let in under the ids they were given (`given_ids`, `together`). `belonging.lean` shows the world  
+with the block in it as whole as before. A call finds its function among the program's by its place (`found.lean`).  
 
 ## How a theorem is tied to the source  
 

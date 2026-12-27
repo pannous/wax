@@ -100,53 +100,84 @@ theorem Typed.founded {hypotheses : Hypotheses} {term type : Term} : Typed world
   | .field of _ _ _ _ _ _ _ => fun part is => of.founded part is
 rests_on Typed.wider
 rests_on Typed.founded
-/-- What is whole among the declarations it names is so whatever is declared beside. -/
-theorem Fit.wider (within : world.Within larger) {types : List Term} {term : Term} (founded : term.Founded world) : ∀ {depth}, Fit world types depth term → Fit larger types depth term := by
+/-- What is whole is so in any world where what it names takes as many levels. -/
+theorem Fit.grows {types : List Term} {term : Term} (kept : ∀ part ∈ term.named, ∀ now, larger.declared part.1 = some now → ∃ before, world.declared part.1 = some before ∧ now.levels.length = before.levels.length) : ∀ {depth}, Fit world types depth term → Fit larger types depth term := by
   induction term with
   | constant id levels =>
     intro depth fits declared is
-    obtain ⟨before, was⟩ := founded (id, levels.length) (by simp [Term.named])
-    obtain ⟨now, now_is, _⟩ := within.declared was
-    rw [now_is] at is
-    obtain rfl := Option.some.inj is
-    exact fits before was
-  | apply _ _ ih jh | lambda _ _ ih jh | pi _ _ ih jh => exact fun ⟨a, b⟩ => ⟨ih (fun part is => founded part (by simp [Term.named, is])) a, jh (fun part is => founded part (by simp [Term.named, is])) b⟩
-  | letIn _ _ _ ih jh kh => exact fun ⟨a, b, c⟩ => ⟨ih (fun part is => founded part (by simp [Term.named, is])) a, jh (fun part is => founded part (by simp [Term.named, is])) b, kh (fun part is => founded part (by simp [Term.named, is])) c⟩
-  | projection _ _ _ ih => exact fun ⟨one, a⟩ => ⟨one, ih (fun part is => founded part is) a⟩
+    obtain ⟨before, was, same⟩ := kept (id, levels.length) (by simp [Term.named]) declared is
+    exact (fits before was).trans same.symm
+  | apply _ _ ih jh | lambda _ _ ih jh | pi _ _ ih jh => exact fun ⟨a, b⟩ => ⟨ih (fun part is => kept part (by simp [Term.named, is])) a, jh (fun part is => kept part (by simp [Term.named, is])) b⟩
+  | letIn _ _ _ ih jh kh => exact fun ⟨a, b, c⟩ => ⟨ih (fun part is => kept part (by simp [Term.named, is])) a, jh (fun part is => kept part (by simp [Term.named, is])) b, kh (fun part is => kept part (by simp [Term.named, is])) c⟩
+  | projection _ _ _ ih => exact fun ⟨one, a⟩ => ⟨one, ih (fun part is => kept part is) a⟩
   | _ => exact fun h => h
+theorem World.Within.kept (within : world.Within larger) {id : Int} {before now : Declared} (was : world.declared id = some before) (is : larger.declared id = some now) : now.levels = before.levels := by
+  obtain ⟨_, now_is, _⟩ := within.declared (names := before.levels) (type := before.type) (kind := before.kind) was
+  cases now_is.symm.trans is; rfl
+/-- What is whole among the declarations it names is so whatever is declared beside. -/
+theorem Fit.wider (within : world.Within larger) {types : List Term} {term : Term} (founded : term.Founded world) {depth : Nat} (h : Fit world types depth term) : Fit larger types depth term :=
+  h.grows fun part among now is => let ⟨before, was⟩ := founded part among; ⟨before, was, by rw [within.kept was is]⟩
+/-- What a recursor's rule may name: nothing, which has the id 0, one of these, or a declaration. -/
+def Term.Among (world : World) (ids : List Int) (term : Term) : Prop := ∀ part ∈ term.named, part.1 = 0 ∨ part.1 ∈ ids ∨ ∃ declared, world.declared part.1 = some declared
+theorem Term.Among.wider (within : world.Within larger) {ids : List Int} {term : Term} (is : term.Among world ids) : term.Among larger ids := fun part among =>
+  (is part among).imp id (.imp id fun ⟨_, known⟩ => let ⟨_, now, _⟩ := within.declared known; ⟨_, now⟩)
+theorem Fit.among (within : world.Within larger) (unnamed : larger.declared 0 = none) {types : List Term} {term : Term} (named : term.Among world []) {depth : Nat} (h : Fit world types depth term) : Fit larger types depth term :=
+  h.grows fun part among now is => by
+    rcases named part among with none_ | inside | ⟨before, was⟩
+    · rw [none_, unnamed] at is; cases is
+    · cases inside
+    · exact ⟨before, was, by rw [within.kept was is]⟩
 theorem Term.Founded.wider (within : world.Within larger) {term : Term} (is : term.Founded world) : term.Founded larger := fun part among =>
   let ⟨_, known⟩ := is part among; let ⟨_, now, _⟩ := within.declared known; ⟨_, now⟩
 rests_on Fit.wider
 
 /-! ### One more declaration -/
 
-/-- The world with this declaration at this id. -/
-def World.with (world : World) (id : Int) (declared : Declared) : World := { world with declared := fun other => if other = id then some declared else world.declared other }
+/-- The world with this declaration at this id, and the block it is declared in where it is a type's. -/
+def World.with (world : World) (id : Int) (declared : Declared) (block : Option Block := none) : World :=
+  { world with declared := fun other => if other = id then some declared else world.declared other, block := match block with | none => world.block | some block => fun other => if other = id then some block else world.block other }
 /-- The world is whole, and all that its declarations name is declared. -/
 structure World.Settled (world : World) : Prop where
   whole : world.Whole
   types : ∀ id declared, world.declared id = some declared → declared.type.Founded world
   values : ∀ id declared value, world.declared id = some declared → declared.kind = .value value → value.Founded world
-  rules : ∀ id declared facts, world.declared id = some declared → declared.kind = .recursor facts → (∀ rule ∈ facts.rules, rule.Founded world) ∧ ∀ case ∈ facts.cases, ∃ made, world.declared case = some made
+  rules : ∀ id declared facts, world.declared id = some declared → declared.kind = .recursor facts → (∀ rule ∈ facts.rules, rule.Among world []) ∧ ∀ case ∈ facts.cases, ∃ made, world.declared case = some made
   truths : ∀ yes no, world.truths = some (yes, no) → yes.Founded world ∧ no.Founded world
   counting : ∀ counting, world.counting = some counting → ∀ term ∈ [counting.number, counting.zero, counting.successor, counting.yes, counting.no, counting.natural, counting.negative], term.Founded world
   structures : ∀ id single, world.single id = some single → single.type.Founded world
   literals : ∀ type, world.number = some type ∨ world.text = some type → type.Founded world
+  /-- a block an id names has a type of that id -/
+  owned : ∀ id block, world.block id = some block → ∃ family ∈ block.families, family.id = id
+  /-- the type of a recursor, and of a case, has a block -/
+  owners : ∀ id declared, world.declared id = some declared → (∀ facts, declared.kind = .recursor facts → ∃ block, world.block facts.of = some block) ∧ ∀ of fields, declared.kind = .case of fields → ∃ block, world.block of = some block
 
-/-- A new declaration, or one that keeps a promise: the id is free, or an assumption of the same levels and type has it. -/
-def World.Free (world : World) (id : Int) (declared : Declared) : Prop := ∀ before, world.declared id = some before → before = ⟨declared.levels, declared.type, .postulate⟩
-theorem World.with_here {id : Int} {declared : Declared} : (world.with id declared).declared id = some declared := by simp [World.with]
-theorem World.with_apart {id other : Int} {declared : Declared} (apart : other ≠ id) : (world.with id declared).declared other = world.declared other := by simp [World.with, apart]
-theorem World.with_within {id : Int} {declared : Declared} (free : world.Free id declared) : world.Within (world.with id declared) where
+/-- A new declaration, or one that keeps a promise: the id is free, or an assumption of the same levels and type has it, and no block of types. -/
+def World.Free (world : World) (id : Int) (declared : Declared) : Prop := (∀ before, world.declared id = some before → before = ⟨declared.levels, declared.type, .postulate⟩) ∧ world.block id = none
+variable {block : Option Block}
+theorem World.with_here {id : Int} {declared : Declared} : (world.with id declared block).declared id = some declared := by simp [World.with]
+theorem World.with_apart {id other : Int} {declared : Declared} (apart : other ≠ id) : (world.with id declared block).declared other = world.declared other := by simp [World.with, apart]
+theorem World.with_block {id : Int} {declared : Declared} {block : Block} : (world.with id declared (some block)).block id = some block := by simp [World.with]
+theorem World.with_block_apart {id other : Int} {declared : Declared} (apart : other ≠ id) : (world.with id declared block).block other = world.block other := by cases block <;> simp [World.with, apart]
+/-- Whatever has a block is declared. -/
+theorem World.with_blocks {id : Int} {declared : Declared} (blocks : ∀ other block, world.block other = some block → ∃ declared, world.declared other = some declared) : ∀ other block', (world.with id declared block).block other = some block' → ∃ now, (world.with id declared block).declared other = some now := by
+  intro other block' is
+  by_cases same : other = id
+  · subst same; exact ⟨_, World.with_here⟩
+  · rw [with_block_apart same] at is; rw [with_apart same]; exact blocks _ _ is
+theorem World.with_within {id : Int} {declared : Declared} (free : world.Free id declared) : world.Within (world.with id declared block) where
   declared := by
     intro other names type kind is
     by_cases same : other = id
     · subst same
-      have := free _ is
+      have := free.1 _ is
       injection this with a b c
       exact ⟨declared.kind, by rw [with_here, a, b], .inl c⟩
     · exact ⟨kind, by rw [with_apart same, is], .inr rfl⟩
-  single := fun is => is
+  single := by
+    intro other single is
+    by_cases same : other = id
+    · subst same; simp [World.single, free.2] at is
+    · simpa only [World.single, with_block_apart same] using is
   shortcut := fun is => is
   counting := fun is => is
   number := fun is => is
@@ -163,7 +194,7 @@ inductive Direct (good : Term → Prop) : Kind → Prop
 /-- With a declaration whose type and value are whole the world is as settled as before. -/
 theorem World.Settled.with (settled : world.Settled) {id : Int} {declared : Declared} (named : id ≠ 0) (free : world.Free id declared) (type : Fit world [] 0 declared.type) (founded : declared.type.Founded world)
     (kind : Direct (fun value => Fit world [] 0 value ∧ value.Founded world) declared.kind) : (world.with id declared).Settled := by
-  have within := World.with_within free
+  have within := World.with_within (block := none) free
   have back : ∀ {other now}, (world.with id declared).declared other = some now → now = declared ∧ other = id ∨ world.declared other = some now := by
     intro other now is
     by_cases same : other = id
@@ -173,7 +204,7 @@ theorem World.Settled.with (settled : world.Settled) {id : Int} {declared : Decl
   have fits : ∀ {term : Term}, Fit world [] 0 term → term.Founded world → Fit (world.with id declared) [] 0 term := fun fit found => fit.wider within found
   have not_recursor : ∀ {facts}, declared.kind ≠ .recursor facts := fun is => by rw [is] at kind; cases kind
   have kept : ∀ {other before}, world.declared other = some before → ∃ now, (world.with id declared).declared other = some now ∧ now.levels = before.levels := fun {other before} is => let ⟨_, there, _⟩ := within.declared (names := before.levels) (type := before.type) (kind := before.kind) is; ⟨_, there, rfl⟩
-  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, settled.owned, ?_⟩
   · rw [with_apart (Ne.symm named)]; exact whole.unnamed
   · intro other now is
     rcases back is with ⟨rfl, _⟩ | is
@@ -186,7 +217,7 @@ theorem World.Settled.with (settled : world.Settled) {id : Int} {declared : Decl
   · intro other now facts is facts_is rule among
     rcases back is with ⟨rfl, _⟩ | is
     · exact absurd facts_is not_recursor
-    · exact fits (whole.rules _ _ _ is facts_is _ among) ((settled.rules _ _ _ is facts_is).1 _ among)
+    · exact (whole.rules _ _ _ is facts_is _ among).among within (by rw [with_apart (Ne.symm named)]; exact whole.unnamed) ((settled.rules _ _ _ is facts_is).1 _ among)
   · intro other now facts is facts_is
     rcases back is with ⟨rfl, _⟩ | is
     · exact absurd facts_is not_recursor
@@ -218,6 +249,11 @@ theorem World.Settled.with (settled : world.Settled) {id : Int} {declared : Decl
     obtain ⟨other, before, rfl, nonzero, known, none⟩ := whole.bare _ is _ among
     obtain ⟨now, now_is, same⟩ := kept known
     exact ⟨other, now, rfl, nonzero, now_is, by rw [same, none]⟩
+  · intro other block family case is among own case_among
+    obtain ⟨owner, made, owner_is, made_is, long⟩ := whole.families other block family case is among own case_among
+    obtain ⟨owner', owner_now, same⟩ := kept owner_is
+    obtain ⟨made', made_now, same'⟩ := kept made_is
+    exact ⟨owner', made', owner_now, made_now, by rw [same, same', long]⟩
   · intro other now is
     rcases back is with ⟨rfl, _⟩ | is
     · exact founded.wider within
@@ -235,6 +271,10 @@ theorem World.Settled.with (settled : world.Settled) {id : Int} {declared : Decl
   · exact fun counting is term among => (settled.counting _ is _ among).wider within
   · exact fun other single is => (settled.structures _ _ is).wider within
   · exact fun type is => (settled.literals _ is).wider within
+  · intro other now is
+    rcases back is with ⟨rfl, _⟩ | is
+    · exact ⟨fun _ facts_is => absurd facts_is not_recursor, fun of fields case_is => by rw [case_is] at kind; cases kind⟩
+    · exact settled.owners _ _ is
 rests_on World.Settled.with
 
 /-- What lets a declaration in: its type is a type, a theorem's a proposition, and the value offered for it, where there is one, has that type. -/

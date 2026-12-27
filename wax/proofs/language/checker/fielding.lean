@@ -88,7 +88,7 @@ theorem projection_rule_comes (whole : world.Whole) (depth : Nat) (less : Below 
   rintro _ _ ⟨rfl, given, rfl, given_there⟩
   obtain ⟨steps1, budget1, depth1, fields1⟩ := since1.stands.reads
   straight [fields1, Site.fields, List.lookup]
-  onward one_case_facts_is depth _ (by exact hide_sees) since1.stands.tells named1
+  onward one_case_facts_is depth _ (by exact since1.stands.shows) since1.stands.tells named1
   rintro value _ ⟨rfl, rfl | ⟨⟨address, rfl⟩, -, block, case, family, place, known, says, at_, is, indices_none, cases_are, first⟩⟩
   · straight [↓facts_absent.calls]
     exact ⟨refused_never (by rfl), by easily⟩
@@ -119,8 +119,7 @@ theorem projection_rule_comes (whole : world.Whole) (depth : Nat) (less : Below 
   rintro item _ ⟨rfl, -, item_at⟩
   have item_at := item_at (by omega)
   rw [show ((place : Int) + 1 - 1).toNat = place by omega] at item_at
-  obtain ⟨other, at', cases_there⟩ := each _ _ item_at
-  cases at_.symm.trans at'
+  have cases_there := each _ _ item_at _ at_
   obtain ⟨list3, items', rfl, listed', -, each'⟩ := cases_there.item
   straight []
   onward int_list_item 1 (State.mk _ _ _ _) (by exact hide_sees (since2.sees listed' (by nofun)) (by nofun))

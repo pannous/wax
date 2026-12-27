@@ -15,7 +15,7 @@ theorem constant_rule_comes (whole : world.Whole) (depth : Nat) {id : Int} {leve
   obtain ⟨steps, budget, depth_, fields⟩ := h.reads
   refine Calls.right (function := function% "constant_rule (Checker, Term) -> Checked") (by known) (by known) (by rfl) fun depth _ => ?_
   straight [fields, Site.fields, List.lookup]
-  onward declaration_of_is depth _ (by exact hide_sees) h.tells hx
+  onward declaration_of_is depth _ (by exact h.shows) h.tells hx
   rintro _ _ ⟨rfl, declared, known, address, name, own, type, kind, rfl, there, listed, typed, -⟩
   cases named : s.named
   case' none =>
@@ -25,7 +25,7 @@ theorem constant_rule_comes (whole : world.Whole) (depth : Nat) {id : Int} {leve
     obtain ⟨map, places⟩ := at_
     have naming := h.checking.naming
     simp only [Naming, named] at naming
-    obtain ⟨keys, values, mapped⟩ := naming
+    obtain ⟨⟨keys, values, mapped⟩, -⟩ := naming
     straight [fields, Site.fields, List.lookup, named, ↓(noted_missing (.inr ⟨⟨map, rfl⟩, rfl⟩)).calls, ↓(inverted _).calls, ↓(noted_place _).calls, ↓(noted_kept _).calls]
     onward constant_id_is _ (by exact hide_sees) hx
     rintro _ _ ⟨rfl, rfl⟩

@@ -7,19 +7,13 @@ open Language.Forms
 set_option maxRecDepth 100000
 set_option maxHeartbeats 4000000
 
-/-- Objects as long whose first are these begin with these. -/
-theorem begins {before objects : List Object} (long : before.length ≤ objects.length) (same : ∀ address, address < before.length → objects[address]? = before[address]?) : ∃ more, objects = before ++ more := by
-  refine ⟨objects.drop before.length, List.ext_getElem? fun address => ?_⟩
-  by_cases low : address < before.length
-  · rw [List.getElem?_append_left low, same _ low]
-  · rw [List.getElem?_append_right (by omega), List.getElem?_drop]; congr 1; omega
 /-- The constants of a term, in a list of their own: each is one of the objects before, and every id the term names has one. -/
 theorem constants_in_is (depth : Nat) {before : List Object} {term : Term} {x : Value} (state : State) (hx : Held before term x) (sees : Sees before state.objects) (low : before.length ≤ state.objects.length) :
     Calls (checking depth) (key% "constants_in (Term) -> list<Term>") [x] state (Right fun value after => ∃ more place items, value = .object place ∧ after = { state with objects := state.objects ++ more } ∧ state.objects.length ≤ place ∧ (state.objects ++ more)[place]? = some (.list items) ∧
       (∀ item ∈ items, ∃ id, Named before id item) ∧ ∀ id, term.names id → ∃ item ∈ items, Named before id item) := by
   refine Calls.right (function := function% "constants_in (Term) -> list<Term>") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
-  have start : Gathering before (state.objects.length + 3, state.objects.length, state.objects.length + 1, state.objects.length + 2) (fun _ => False) (state.objects ++ [Object.list [], .list [], .list [], .record "map<int, Term>" [("keys", .object state.objects.length), ("values", .object (state.objects.length + 1)), ("slots", .object (state.objects.length + 2))]]) :=
+  have start : Gathering "map<int, Term>" (Named before) before (state.objects.length + 3, state.objects.length, state.objects.length + 1, state.objects.length + 2) (fun _ => False) (state.objects ++ [Object.list [], .list [], .list [], .record "map<int, Term>" [("keys", .object state.objects.length), ("values", .object (state.objects.length + 1)), ("slots", .object (state.objects.length + 2))]]) :=
     ⟨Sees.then sees (Sees.more _), by simp; omega, [], [], ⟨by simp, by simp, by simp, ⟨[], Slots.none, by simp⟩, by simp, by simp, by simp, rfl⟩, by simp, by simp⟩
   onward gathered_is hx depth (m := (state.objects.length + 3, state.objects.length, state.objects.length + 1, state.objects.length + 2)) _ _ (by simpa using start)
   rintro _ ⟨_, _, objects, _⟩ ⟨rfl, went⟩

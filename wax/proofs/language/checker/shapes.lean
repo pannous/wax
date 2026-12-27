@@ -50,14 +50,22 @@ theorem Checking.fresh {type : Term} {objects : List Object} (h : Checking world
   exact new (by simp [List.length_take]; omega) (h.supposed.2 _ _ held_is).known
 theorem typedBy_last {type : Term} : typedBy (types ++ [type]) (types.length + 1) = some type := by
   rw [typedBy, ite_eq_left (by omega), show ((types.length : Int) + 1 - 1).toNat = types.length by omega]; simp
+/-- A new variable, as the kernel makes it, where the checker stands. -/
+theorem hypothesis_varies {type : Term} {x : Value} (binder : String) {state : State} (h : Stands world types s state.objects) (held : Held (s.seen state.objects) type x) (fits : Fit world types 0 type) :
+    Calls exported (key% "hypothesis (Checker, text, Term) -> Term") [.object s.checker, .text binder, x] state (Comes world types s state fun types' objects value =>
+      ∃ id, typedBy types id = none ∧ Varies objects id value ∧ Fit world types' 0 (.free id) ∧ typedBy types' id = some type ∧ ∀ terms : List Term, (∀ term ∈ terms, term.Known types) → Fresh (typedBy types') id type terms) := by
+  refine (hypothesis_is binder state h.checking held fits).then ?_
+  rintro (_ | _ | _ | _ | _ | _ | _ | _) after given <;> first | exact given.elim | trivial | skip
+  obtain ⟨grown, next, made⟩ := given
+  exact ⟨types ++ [type], after.objects, grown.after, .of (more := [type]) h grown (by simp [Site.owned]) rfl next, _, by simp [typedBy], made, ⟨type, typedBy_last⟩, typedBy_last, fun _ all => h.checking.fresh fits all⟩
 /-- A new variable, where the checker stands. -/
 theorem hypothesis_comes {type : Term} {x : Value} (binder : String) {state : State} (h : Stands world types s state.objects) (held : Held (s.seen state.objects) type x) (fits : Fit world types 0 type) :
     Calls exported (key% "hypothesis (Checker, text, Term) -> Term") [.object s.checker, .text binder, x] state (Comes world types s state fun types' objects value =>
       ∃ id, Held objects (.free id) value ∧ Fit world types' 0 (.free id) ∧ typedBy types' id = some type ∧ ∀ terms : List Term, (∀ term ∈ terms, term.Known types) → Fresh (typedBy types') id type terms) := by
-  refine (hypothesis_is binder state h.checking held fits).then ?_
-  rintro (_ | _ | _ | _ | _ | _ | _ | _) after given <;> first | exact given.elim | trivial | skip
-  obtain ⟨grown, next, made⟩ := given
-  exact ⟨types ++ [type], after.objects, grown.after, .of (more := [type]) h grown (by simp [Site.owned]) rfl next, _, made, ⟨type, typedBy_last⟩, typedBy_last, fun _ all => h.checking.fresh fits all⟩
+  refine (hypothesis_varies binder h held fits).then fun outcome after given => ?_
+  cases outcome <;> first | exact given.elim | trivial | skip
+  obtain ⟨types', objects, is, since, id, -, varies, rest⟩ := given
+  exact ⟨types', objects, is, since, id, varies.held, rest⟩
 /-- What the comparison of two binders comes to. -/
 def Bound (world : World) (domain body domain' body' : Term) (types : List Term) (_ : List Object) (value : Value) : Prop := ∃ yes, value = .truth yes ∧ (yes = true → Equal world (typedBy types) domain domain' ∧
   ∃ id, Fresh (typedBy types) id domain [body, body'] ∧ Equal world ((typedBy types).with id domain) (body.read id) (body'.read id))

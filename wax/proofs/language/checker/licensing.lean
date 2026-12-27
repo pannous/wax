@@ -24,6 +24,7 @@ theorem Fact.shown {seen objects : List Object} {p : Part} (h : Fact world seen 
   case record => obtain ⟨fields, there, _⟩ := h; simp only [Roll.places, List.mem_singleton] at among; subst among; exact ⟨_, there, by nofun⟩
   case log => obtain ⟨items, there, _⟩ := h; simp only [Roll.places, List.mem_singleton] at among; subst among; exact ⟨_, there, by nofun⟩
   case kept => obtain ⟨items, there⟩ := h; simp only [Roll.places, List.mem_singleton] at among; subst among; exact ⟨_, there, by nofun⟩
+  case courses => obtain ⟨items, there⟩ := h; simp only [Roll.places, List.mem_singleton] at among; subst among; exact ⟨_, there, by nofun⟩
   case taken => obtain ⟨_, _, mapped⟩ := h; exact spreads (m := r.taken) mapped _ among
   case called => obtain ⟨_, _, mapped⟩ := h; exact spreads (m := r.called) mapped _ among
   case promised => obtain ⟨_, _, mapped, _⟩ := h; exact spreads (m := r.promised) mapped _ among
@@ -54,8 +55,8 @@ structure Equipped (r : Roll) (shared : List (String × Value)) (objects : List 
   constants : Constants (r.seen objects) shared
 theorem Equipped.after {state after : State} (h : Equipped r state.globals state.objects) (goes : Goes world r state after) : Equipped r after.globals after.objects := by
   rw [goes.globals]; exact ⟨h.rows.imp fun _ is => ⟨is.1, is.2.seen goes.sees⟩, h.constants.seen goes.sees⟩
-theorem Enrolled.ready {shared : List (String × Value)} {objects : List Object} (h : Enrolled world r objects) (equipped : Equipped r shared objects) : Ready world (.object r.record) shared objects :=
-  ⟨h.tells, equipped.rows.imp fun _ is => ⟨is.1, is.2.seen hide_sees⟩, equipped.constants.seen hide_sees⟩
+theorem Enrolled.ready {shared : List (String × Value)} {objects : List Object} (h : Enrolled world r objects) (equipped : Equipped r shared objects) : Ready world r.own (.object r.record) shared objects :=
+  ⟨fun address is => let ⟨p, among⟩ := Roll.own_is.mp is; (h.facts p).shown address among, h.tells, equipped.rows, equipped.constants⟩
 
 /-! ### Level parameters named once -/
 
@@ -245,7 +246,7 @@ theorem certified_is (depth : Nat) (core : Bool) (state : State) (h : Enrolled w
     Calls (checking depth) (key% "certified (Environment, Declaration, bool) -> int") [.object r.record, d, .truth core] state (Right fun value after => ∃ id : Int, value = .int id ∧ id ≠ 0 ∧ world.Free id declared ∧ Goes (world.with id declared) r state after) := by
   refine Calls.right (function := function% "certified (Environment, Declaration, bool) -> int") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
-  onward (added_is depth core (State.mk _ _ _ _) (by exact h) (by exact offers.declares) (by exact fun id => offers.founds id)).keeps
+  onward (added_is (block := none) depth core (State.mk _ _ _ _) (by exact h) (by exact offers.declares) (by exact fun id => offers.founds id)).keeps
   rintro _ ⟨locals, globals, objects, output⟩ ⟨⟨id, rfl, nonzero, free, goes⟩, rfl⟩
   have offers := (offers.seen goes.sees).seen hide_sees
   have again := offers
@@ -383,8 +384,9 @@ theorem declared_comes (settled : world.Settled) (depth : Nat) (core : Bool) (st
     straight [↓(inverted _).calls]
   all_goals
     straight [part_is d_there, List.lookup]
-    onward checker_comes (world := world) (state := State.mk _ _ _ _) (by exact enrolled.ready equipped) (by exact names.seen (Sees.more more))
-    rintro _ _ ⟨s, more', rfl, environment_is, shared_is, rfl, stands, sees⟩
+    onward checker_comes (world := world) (state := State.mk _ _ _ _) (by exact (enrolled.ready equipped).plain) (by rw [hide_none]; exact names.seen (Sees.more more))
+    rintro _ _ ⟨s, more', rfl, environment_is, shared_is, rfl, stands, sees, -⟩
+    rw [hide_none] at sees
     have shares := shared_is.symm
     have d_sees := sees d_there (by nofun)
     straight [part_is (hide_sees d_sees (by nofun)), List.lookup]
@@ -428,15 +430,15 @@ rests_on declared_right
 
 /-- A map whose keys are ids, one more of them put in. -/
 theorem promised_put {objects objects' : List Object} {keys keys' : List Int} {values values' : List Value} {id : Int} {declared : Declared} (known : world.declared id = some declared) (assumed : declared.kind = .postulate)
-    (all : ∀ other ∈ keys, ∃ declared, world.declared other = some declared ∧ declared.kind = .postulate) (is : MapOf "map<int, bool>" objects' keys' values' r.promised.1 r.promised.2) (entered : Entered keys values id value keys' values') :
+    (blockless : world.block id = none) (waits : r.waits = true) (all : ∀ other ∈ keys, r.Waits world other) (is : MapOf "map<int, bool>" objects' keys' values' r.promised.1 r.promised.2) (entered : Entered keys values id value keys' values') :
     Fact world (r.seen objects) objects' r .promised := by
   refine ⟨keys', values', is, fun other among => ?_⟩
   obtain ⟨place, within, at_⟩ := List.mem_iff_getElem.mp among
   rcases entered place _ _ (List.getElem?_eq_getElem within) (List.getElem?_eq_getElem (by rw [← is.2.2.2.2.2.2.2]; exact within)) with ⟨old, _⟩ | ⟨new, _⟩
   · exact at_ ▸ all _ (List.mem_of_getElem? old)
-  · exact ⟨declared, by rw [← at_, new]; exact known, assumed⟩
+  · rw [← at_, new]; exact ⟨⟨declared, known, assumed, blockless⟩, waits⟩
 /-- A run of `promise` that ends lets in the axiom it is given, and marks no other declaration as promised. -/
-theorem promise_comes (settled : world.Settled) (depth : Nat) (core named : Bool) (state : State) (assumed : declared.kind = .postulate) (h : Enrolled world r state.objects) (equipped : Equipped r state.globals state.objects) (offers : Offers (r.seen state.objects) declared law offered d) :
+theorem promise_comes (waits : r.waits = true) (settled : world.Settled) (depth : Nat) (core named : Bool) (state : State) (assumed : declared.kind = .postulate) (h : Enrolled world r state.objects) (equipped : Equipped r state.globals state.objects) (offers : Offers (r.seen state.objects) declared law offered d) :
     Calls (checking depth) (key% "promise (Environment, Declaration, bool, bool) -> ø") [.object r.record, d, .truth core, .truth named] state (Right fun _ after => ∃ id : Int, LetIn world r id declared law offered state after) := by
   refine Calls.right (function := function% "promise (Environment, Declaration, bool, bool) -> ø") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
@@ -449,7 +451,7 @@ theorem promise_comes (settled : world.Settled) (depth : Nat) (core named : Bool
   straight [part, is.promised]
   onward (truths_set depth (.truth true) id _ (by exact promised)).keeps
   rintro _ ⟨_, globals2, objects2, output2⟩ ⟨⟨elsewhere, keys', values', promised', entered⟩, rfl⟩
-  have marked := goes.enrolled.goes (after := ⟨state.locals, globals2, objects2, output2⟩) .promised elsewhere.globals elsewhere.world elsewhere.count (fun address outside => elsewhere.same _ fun among => outside (by simp [Roll.places, spread] at among ⊢; exact .inr among)) (promised_put known assumed all promised' entered)
+  have marked := goes.enrolled.goes (after := ⟨state.locals, globals2, objects2, output2⟩) .promised elsewhere.globals elsewhere.world elsewhere.count (fun address outside => elsewhere.same _ fun among => outside (by simp [Roll.places, spread] at among ⊢; exact .inr among)) (promised_put known assumed free.2 waits all promised' entered)
   have so_far := goes.then marked
   cases named
   · straight []
@@ -465,9 +467,9 @@ theorem promise_comes (settled : world.Settled) (depth : Nat) (core named : Bool
     exact ⟨id, free, licensed, after_settled, last.globals, last.output, last.sees, last.enrolled⟩
 rests_on promise_comes
 /-- A run of `promise` that ends lets in an axiom the rules license, and marks only that one as promised. -/
-theorem promise_right (settled : world.Settled) (core named : Bool) {state after : State} {value : Value} (assumed : declared.kind = .postulate) (h : Enrolled world r state.objects) (equipped : Equipped r state.globals state.objects) (offers : Offers (r.seen state.objects) declared law offered d)
+theorem promise_right (waits : r.waits = true) (settled : world.Settled) (core named : Bool) {state after : State} {value : Value} (assumed : declared.kind = .postulate) (h : Enrolled world r state.objects) (equipped : Equipped r state.globals state.objects) (offers : Offers (r.seen state.objects) declared law offered d)
     (runs : Runs exported state (key% "promise (Environment, Declaration, bool, bool) -> ø") [.object r.record, d, .truth core, .truth named] after (.value value)) : ∃ id : Int, LetIn world r id declared law offered state after ∧ Equipped r after.globals after.objects := by
-  obtain ⟨id, let_in⟩ := Calls.finished (fun depth => promise_comes settled depth core named state assumed h equipped offers) runs
+  obtain ⟨id, let_in⟩ := Calls.finished (fun depth => promise_comes waits settled depth core named state assumed h equipped offers) runs
   obtain ⟨free, licensed, settled, goes⟩ := _root_.id let_in
   exact ⟨id, let_in, equipped.after goes⟩
 rests_on promise_right

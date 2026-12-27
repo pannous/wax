@@ -141,7 +141,7 @@ theorem named_id_is (depth : Nat) (name : String) (state : State) (h : Enrolled 
   exact ⟨rfl, given⟩
 /-- A promise found is an assumption of the world. -/
 theorem promise_of_is (depth : Nat) (name : String) (state : State) (h : Enrolled world r state.objects) :
-    Calls (checking depth) (key% "promise_of (Environment, text) -> int?") [.object r.record, .text name] state (Right fun value after => after = state ∧ (value = .nothing ∨ ∃ (id : Int) (declared : Declared), value = .int id ∧ world.declared id = some declared ∧ declared.kind = .postulate)) := by
+    Calls (checking depth) (key% "promise_of (Environment, text) -> int?") [.object r.record, .text name] state (Right fun value after => after = state ∧ (value = .nothing ∨ ∃ (id : Int) (declared : Declared), value = .int id ∧ world.declared id = some declared ∧ declared.kind = .postulate ∧ world.block id = none ∧ r.waits = true)) := by
   obtain ⟨fields, there, is⟩ := h.facts .record
   obtain ⟨keys, values, promised, all⟩ := h.facts .promised
   have part := part_is there
@@ -156,7 +156,8 @@ theorem promise_of_is (depth : Nat) (name : String) (state : State) (h : Enrolle
   cases found
   · straight []
   · straight []
-    exact all _ (is.mp rfl)
+    obtain ⟨⟨before, known, assumed, blockless⟩, waits⟩ := all _ (is.mp rfl)
+    exact ⟨before, known, assumed, blockless, waits⟩
 rests_on promise_of_is
 
 /-! ### The entry -/
@@ -175,12 +176,12 @@ theorem Enrolled.goes {state after : State} (h : Enrolled world r state.objects)
   ⟨globals, output, by rw [Roll.seen_same p long same]; exact fun there _ => there, h.changed p long same now⟩
 theorem set_apart {objects : List Object} {address other : Nat} {object : Object} (apart : other ∉ [address]) : (objects.set address object)[other]? = objects[other]? := List.getElem?_set_ne (fun is => apart (by simp [is]))
 /-- No promise of this id is left. -/
-def Unpromised (world : World) (r : Roll) (objects : List Object) (id : Int) : Prop := ∃ (keys : List Int) (values : List Value), MapOf "map<int, bool>" objects keys values r.promised.1 r.promised.2 ∧ id ∉ keys ∧ ∀ other ∈ keys, ∃ declared, world.declared other = some declared ∧ declared.kind = .postulate
+def Unpromised (world : World) (r : Roll) (objects : List Object) (id : Int) : Prop := ∃ (keys : List Int) (values : List Value), MapOf "map<int, bool>" objects keys values r.promised.1 r.promised.2 ∧ id ∉ keys ∧ ∀ other ∈ keys, r.Waits world other
 theorem Unpromised.still {objects objects' : List Object} {id : Int} (h : Unpromised world r objects id) (same : ∀ address ∈ r.places .promised, objects'[address]? = objects[address]?) : Unpromised world r objects' id :=
   let ⟨keys, values, is, rest⟩ := h; ⟨keys, values, MapHeld.still is same, rest⟩
 /-- With its log telling of one more declaration the environment is that of the larger world. -/
-theorem Enrolled.with {state after : State} {id : Int} {declared : Declared} (h : Enrolled world r state.objects) (globals : after.globals = state.globals) (output : after.world = state.world) (long : after.objects.length = state.objects.length)
-    (same : ∀ address, address ∉ r.places .log → after.objects[address]? = state.objects[address]?) (log : Fact (world.with id declared) (r.seen state.objects) after.objects r .log) (free : Unpromised world r state.objects id) : Goes (world.with id declared) r state after := by
+theorem Enrolled.with {state after : State} {id : Int} {declared : Declared} {block : Option Block} (h : Enrolled world r state.objects) (globals : after.globals = state.globals) (output : after.world = state.world) (long : after.objects.length = state.objects.length)
+    (same : ∀ address, address ∉ r.places .log → after.objects[address]? = state.objects[address]?) (log : Fact (world.with id declared block) (r.seen state.objects) after.objects r .log) (free : Unpromised world r state.objects id) : Goes (world.with id declared block) r state after := by
   have seen := Roll.seen_same .log long same
   have apart : ∀ p, p ≠ .log → ∀ address ∈ r.places p, after.objects[address]? = state.objects[address]? := fun p other address among => same _ fun mine => other (h.single _ _ _ among mine)
   refine ⟨globals, output, by rw [seen]; exact fun there _ => there, h.single, fun q address among => long ▸ h.inside q address among, fun q => ?_⟩
@@ -191,8 +192,8 @@ theorem Enrolled.with {state after : State} {id : Int} {declared : Declared} (h 
 rests_on Enrolled.with
 theorem there_of {α : Type} {found : Option α} {value : α} {next : α → Prop} (is : found = some value) (goes : next value) : There found next := by subst is; exact goes
 /-- A call leaves the variables of its caller as they are. -/
-theorem _root_.Language.Forms.Calls.keeps {program : Program} {key : String} {values : List Value} {state : State} {gives : Value → State → Prop} (h : Calls program key values state (Right gives)) :
-    Calls program key values state (Right fun value after => gives value after ∧ after.locals = state.locals) := by
+theorem _root_.Language.Forms.Calls.keeps {program : Program} {key : String} {values : List Value} {state : State} {gives : Value → State → Prop} {held : List (String × Value)} (h : Calls program key values state (Right gives) held) :
+    Calls program key values state (Right fun value after => gives value after ∧ after.locals = state.locals) held := by
   rcases h with far | ⟨function, after, outcome, known, fits, ends, ended, holds⟩
   · exact .inl far
   · refine .inr ⟨function, after, outcome, known, fits, ends, ended, ?_⟩
@@ -228,20 +229,26 @@ theorem Enrolled.grows {state after : State} (h : Enrolled world r state.objects
   rw [Roll.seen, Roll.seen, hide_more fun address is => let ⟨p, among⟩ := Roll.own_is.mp is; h.inside p _ among]; exact Sees.more _
 /-- The id past the log's end is given to nothing yet. -/
 theorem Enrolled.past {objects : List Object} {items : List Value} (h : Enrolled world r objects) (listed : objects[r.log]? = some (.list items)) : world.declared (items.length + 1) = none := by
-  obtain ⟨items', listed', -, all⟩ := h.facts .log
+  obtain ⟨items', listed', -, all, -⟩ := h.facts .log
   rw [listed] at listed'; cases listed'
   cases is : world.declared (items.length + 1)
   · rfl
   · have := (all _ _ is).2; omega
+/-- An id that is not declared has no block. -/
+theorem Enrolled.blockless {objects : List Object} {id : Int} (h : Enrolled world r objects) (none_ : world.declared id = none) : world.block id = none := by
+  obtain ⟨_, _, _, _, blocks⟩ := h.facts .log
+  cases is : world.block id
+  · rfl
+  · obtain ⟨_, known⟩ := blocks _ _ is; rw [none_] at known; cases known
 /-- A declaration written at the end of the log. -/
-theorem Enrolled.appended {state after : State} {items : List Value} {declared : Declared} {value : Value} (h : Enrolled world r state.objects) (listed : state.objects[r.log]? = some (.list items))
-    (says : Declares (r.seen state.objects) declared value) (founds : Founds world (r.seen state.objects) (items.length + 1) value) (is : after = state.listed r.log (items ++ [value])) : Goes (world.with (items.length + 1) declared) r state after := by
+theorem Enrolled.appended {state after : State} {items : List Value} {declared : Declared} {block : Option Block} {value : Value} (h : Enrolled world r state.objects) (listed : state.objects[r.log]? = some (.list items))
+    (says : Declares (r.seen state.objects) declared value) (founds : Founds (world.with (items.length + 1) declared block) (r.seen state.objects) (items.length + 1) value) (is : after = state.listed r.log (items ++ [value])) : Goes (world.with (items.length + 1) declared block) r state after := by
   subst is
   have none_ := h.past listed
   have inside := (List.getElem?_eq_some_iff.mp listed).1
-  obtain ⟨items', listed', each, all⟩ := h.facts .log
+  obtain ⟨items', listed', each, all, blocks⟩ := h.facts .log
   rw [listed] at listed'; cases listed'
-  refine h.with rfl rfl (by simp [State.listed]) (fun address apart => set_apart apart) ⟨items ++ [value], by simp [State.listed, inside], fun id found high at_ => ?_, fun id found known => ?_⟩ ?_
+  refine h.with rfl rfl (by simp [State.listed]) (fun address apart => set_apart apart) ⟨items ++ [value], by simp [State.listed, inside], fun id found high at_ => ?_, fun id found known => ?_, World.with_blocks blocks⟩ ?_
   · by_cases last : id = items.length + 1
     · subst last
       rw [show ((items.length : Int) + 1 - 1).toNat = items.length by omega, List.getElem?_append_right (by omega)] at at_
@@ -251,24 +258,24 @@ theorem Enrolled.appended {state after : State} {items : List Value} {declared :
         have := (List.getElem?_eq_some_iff.mp at_).1; simp at this; omega
       rw [List.getElem?_append_left low] at at_
       obtain ⟨before, known, says, founds⟩ := each id found high at_
-      exact ⟨before, by rw [World.with_apart last, known], says, founds⟩
+      exact ⟨before, by rw [World.with_apart last, known], says, founds.apart last⟩
   · by_cases last : id = items.length + 1
     · subst last; exact ⟨by omega, by simp⟩
     · rw [World.with_apart last] at known; have := all _ _ known; simp; omega
   · obtain ⟨keys, values, promised, each⟩ := h.facts .promised
     refine ⟨keys, values, promised, fun among => ?_, each⟩
-    obtain ⟨_, known, _⟩ := each _ among
+    obtain ⟨⟨_, known, _⟩, _⟩ := each _ among
     exact absurd known (by simp [none_])
 rests_on Enrolled.appended
 /-- A declaration written in the place of its promise. -/
-theorem Enrolled.kept_promise {state after : State} {items : List Value} {id : Int} {declared before : Declared} {value : Value} (h : Enrolled world r state.objects) (listed : state.objects[r.log]? = some (.list items)) (known : world.declared id = some before)
-    (free : Unpromised world r state.objects id) (says : Declares (r.seen state.objects) declared value) (founds : Founds world (r.seen state.objects) id value) (is : after = state.listed r.log (items.set (id - 1).toNat value)) : Goes (world.with id declared) r state after := by
+theorem Enrolled.kept_promise {state after : State} {items : List Value} {id : Int} {declared before : Declared} {block : Option Block} {value : Value} (h : Enrolled world r state.objects) (listed : state.objects[r.log]? = some (.list items)) (known : world.declared id = some before)
+    (free : Unpromised world r state.objects id) (says : Declares (r.seen state.objects) declared value) (founds : Founds (world.with id declared block) (r.seen state.objects) id value) (is : after = state.listed r.log (items.set (id - 1).toNat value)) : Goes (world.with id declared block) r state after := by
   subst is
   have inside := (List.getElem?_eq_some_iff.mp listed).1
-  obtain ⟨items', listed', each, all⟩ := h.facts .log
+  obtain ⟨items', listed', each, all, blocks⟩ := h.facts .log
   rw [listed] at listed'; cases listed'
   have within := all _ _ known
-  refine h.with rfl rfl (by simp [State.listed]) (fun address apart => set_apart apart) ⟨items.set (id - 1).toNat value, by simp [State.listed, inside], fun other found high at_ => ?_, fun other found is => ?_⟩ free
+  refine h.with rfl rfl (by simp [State.listed]) (fun address apart => set_apart apart) ⟨items.set (id - 1).toNat value, by simp [State.listed, inside], fun other found high at_ => ?_, fun other found is => ?_, World.with_blocks blocks⟩ free
   · by_cases same : other = id
     · subst same
       rw [List.getElem?_set_self (by omega)] at at_
@@ -276,7 +283,7 @@ theorem Enrolled.kept_promise {state after : State} {items : List Value} {id : I
       exact ⟨declared, World.with_here, says, founds⟩
     · rw [List.getElem?_set_ne (by omega)] at at_
       obtain ⟨before, known, says, founds⟩ := each other found high at_
-      exact ⟨before, by rw [World.with_apart same, known], says, founds⟩
+      exact ⟨before, by rw [World.with_apart same, known], says, founds.apart same⟩
   · by_cases same : other = id
     · subst same; simp; omega
     · rw [World.with_apart same] at is; have := all _ _ is; simp; omega

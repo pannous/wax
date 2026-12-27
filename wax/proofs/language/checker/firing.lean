@@ -233,7 +233,7 @@ theorem shortcut_fired_is (whole : world.Whole) (depth : Nat) (less : Below worl
   intro types s state term x h shares hx fits
   obtain ⟨steps, budget, depth_, fields⟩ := h.reads
   obtain ⟨address, words, log, items, environment_is, environment, -, -, -, ⟨literals, numbers, quotients, -, numbers_is, -, -, speaks, -⟩, -⟩ := h.tells
-  have part := part_is (hide_sees environment (by nofun))
+  have part := part_is (environment _ h.shows)
   have counted := @number_computed_comes world whole
   refine Calls.right (function := function% "shortcut_fired (Checker, Term) -> Term?") (by known) (by known) (by rfl) fun depth deep => ?_
   rcases speaks with rfl | ⟨record, number, zero, successor, truth, yes, no, equality, shortcuts, counting, rfl, there, known, -, hn, hz, hs, hy, ho, bounds⟩

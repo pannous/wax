@@ -50,7 +50,7 @@ theorem truth_is (holds : Bool) (state : State) (h : Stands world types s state.
     Calls exported (key% "truth (Checker, bool) -> Term?") [.object s.checker, .truth holds] state (Right fun value after => after = state ∧ (value = .nothing ∨ ∃ yes no, world.truths = some (yes, no) ∧ Held (s.seen state.objects) (if holds then yes else no) value)) := by
   obtain ⟨steps, budget, depth_, fields⟩ := h.reads
   obtain ⟨address, words, log, items, environment_is, environment, -, -, -, ⟨literals, numbers, quotients, literals_is, -, -, speaks, -, -⟩, -⟩ := h.tells
-  have part := part_is (hide_sees environment (by nofun))
+  have part := part_is (environment _ h.shows)
   refine Calls.plainly (function := _) (by known) (by rfl) ?_
   rcases speaks with rfl | ⟨record, number, text, truth, yes, no, a, b, y, n, rfl, there, -, -, hy, hn, -, -, known⟩
   · straight [fields, Site.fields, List.lookup, environment_is, part, literals_is, ↓literals_absent.calls]

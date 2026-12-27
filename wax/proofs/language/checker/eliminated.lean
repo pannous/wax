@@ -30,7 +30,7 @@ theorem eliminated_is (depth : Nat) (whole : world.Whole) (less : Below world de
   onward ids _
   rintro _ _ ⟨rfl, rfl⟩
   straight []
-  onward declared_at_founds depth id _ (by exact hide_sees) h.tells
+  onward declared_at_founds depth id _ (by exact h.shows) h.tells
   rintro d _ ⟨rfl, rfl | ⟨declared, known, says, -⟩⟩
   · straight [↓declaration_absent.calls]
     exact ⟨types, .here h, .inl rfl⟩

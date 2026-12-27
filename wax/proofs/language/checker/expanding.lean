@@ -130,11 +130,12 @@ rests_on is_proposition_comes
 
 /-- The facts of such a type. -/
 def Plain (world : World) (id : Int) : Prop := ∃ single, world.single id = some single ∧ single.plain = true
-theorem structure_facts_is (depth : Nat) (whole : world.Whole) {environment x : Value} {term : Term} {seen : List Object} (state : State) (sees : Sees seen state.objects) (h : Tells world seen environment) (held : Held seen term x) :
+theorem structure_facts_is (depth : Nat) (whole : world.Whole) {environment x : Value} {term : Term} {roll : List (Nat × Object)} {seen : List Object} (state : State) (shows : Shows roll seen state.objects) (h : Tells world roll seen environment) (held : Held seen term x) :
     Calls (checking depth) (key% "structure_facts (Environment, Term) -> InductiveFacts?") [environment, x] state (Right fun value after => after = state ∧ (value = .nothing ∨ (∃ address, value = .object address) ∧ term.is term.id ∧ One world term.id seen value ∧ Plain world term.id)) := by
   refine Calls.right (function := function% "structure_facts (Environment, Term) -> InductiveFacts?") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
-  onward inductive_facts_is depth _ (by exact sees) h held
+  have sees : Sees seen state.objects := shows.sees
+  onward inductive_facts_is depth _ (by exact shows) h held
   rintro value _ ⟨rfl, rfl | ⟨⟨declared, declared_is⟩, block, known, says⟩⟩
   · straight [↓facts_absent.calls]
   have leads : term.is term.id := Term.is_id.mp ⟨fun zero => by rw [zero, whole.unnamed] at declared_is; exact (nomatch declared_is), rfl⟩
@@ -257,7 +258,7 @@ theorem case_standing (depth : Nat) (whole : world.Whole) (less : Below world de
   case' inr =>
     straight [part, List.lookup, k_is, fields, Site.fields, ↓(inverted _).calls]
     obtain ⟨levels_, constant⟩ := Named.is.mp of_named
-    onward structure_facts_is depth whole _ (by exact hide_sees) h.tells constant
+    onward structure_facts_is depth whole _ (by exact h.shows) h.tells constant
     rintro found _ ⟨rfl, rfl | ⟨⟨address2, rfl⟩, -, -, plain_⟩⟩
     · straight [↓(facts_missing (.inl ⟨rfl, rfl⟩)).calls]
       exact ⟨types, none, .inl rfl⟩

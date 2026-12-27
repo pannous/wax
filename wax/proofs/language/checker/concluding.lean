@@ -134,7 +134,7 @@ theorem Term.Known.placed {term value : Term} (h : term.Known types) (is : value
 /-- A variable's record, with the type the checker knows of it. -/
 theorem hypothesis_of_comes (depth : Nat) (id : Int) (state : State) (is : Checking world types s state.objects) :
     Calls (checking depth) (key% "hypothesis_of (Checker, int) -> Hypothesis") [.object s.checker, .int id] state (Right fun value after => after = state ∧ (0 < id →
-      ∃ type address binder x, typedBy types id = some type ∧ value = .object address ∧ (s.seen state.objects)[address]? = some (.record "Hypothesis" [("binder", binder), ("type", x)]) ∧ Held (s.seen state.objects) type x)) := by
+      ∃ type address binder x, typedBy types id = some type ∧ value = .object address ∧ (s.seen state.objects)[address]? = some (.record "Hypothesis" [("binder", .text binder), ("type", x)]) ∧ Held (s.seen state.objects) type x)) := by
   obtain ⟨steps, budget, depth_, fields, there, is_field⟩ := is.recorded
   obtain ⟨⟨items, items_there, count, all⟩, before⟩ := is.supposed
   refine Calls.right (function := function% "hypothesis_of (Checker, int) -> Hypothesis") (by known) (by known) (by rfl) fun depth _ => ?_
@@ -176,7 +176,7 @@ theorem quoted_rule_comes (whole : world.Whole) (depth : Nat) {written : String}
     Calls (checking depth) (key% "quoted_rule (Checker, Term) -> Checked") [.object s.checker, x] state (Comes world types s state (Judgement world (.quoted written))) := by
   obtain ⟨steps, budget, depth_, fields⟩ := h.reads
   obtain ⟨address, words, log, items, environment_is, environment, -, -, -, ⟨literals, numbers, quotients, literals_is, -, -, speaks, -, -⟩, -⟩ := h.tells
-  have part := part_is (hide_sees environment (by nofun))
+  have part := part_is (environment _ h.shows)
   refine Calls.right (function := function% "quoted_rule (Checker, Term) -> Checked") (by known) (by known) (by rfl) fun depth _ => ?_
   rcases speaks with rfl | ⟨record, number, text, truth, yes, no, a, b, y, n, rfl, there, -, held, -, -, -, known, -⟩
   · straight [fields, Site.fields, List.lookup, environment_is, part, literals_is, ↓literals_absent.calls]

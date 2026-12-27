@@ -42,7 +42,7 @@ theorem worded_plain (name : String) (values : List Value) : (worded name values
   · split <;> trivial
   · trivial
 theorem operation_plain (name : String) (values : List Value) : (operation name values).plain := by
-  unfold operation; split <;> first | trivial | (split <;> trivial) | (split <;> first | trivial | (split <;> trivial)) | (unfold of_word; split <;> first | trivial | exact worded_plain ..)
+  unfold operation; split <;> first | trivial | (split <;> trivial) | (split <;> first | trivial | (split <;> trivial)) | (unfold of_word; split <;> first | trivial | exact worded_plain .. | (split <;> trivial))
 theorem outside_plain (world : Host.World) (name : String) (values : List Value) : (outside world name values).2.plain := by
   have low_plain {n : Int} {go : UInt32 → Host.World × Outcome} (h : ∀ n, (go n).2.plain) : (low world n go).2.plain := by unfold low; split; exact h _; trivial
   have met_plain (after : Option Host.World) : (met world after).2.plain := by cases after <;> trivial

@@ -26,4 +26,6 @@ check "a checked declaration takes an id that is free or holds its promise, and 
 check "a declaration checked by itself is let in only where the rules license it: a type for a type, a proposition for a law, a value of that type; a promise lets its axiom in the same way" "$(theorems_said licensing | /usr/bin/grep "_right ")" \
 "declared_right rests on Classical.choice, Quot.sound, propext
 promise_right rests on Classical.choice, Quot.sound, propext"
+check "types declared together, the recursor of each with them, are let in only where the rules license them" "$(theorems_said inductive_declared | /usr/bin/grep "^inductive_declared_goes ")" \
+"inductive_declared_goes rests on Classical.choice, Quot.sound, propext"
 exit "$failures"

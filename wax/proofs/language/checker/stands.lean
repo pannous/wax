@@ -10,7 +10,7 @@ theorem Items.seen {objects others : List Object} {items : List Value} {value : 
 /-- What stands when a function of the checker is asked: the checker keeps to the rules, and its environment tells of the world. -/
 structure Stands (world : World) (types : List Term) (s : Site) (objects : List Object) : Prop where
   checking : Checking world types s objects
-  tells : Tells world (s.seen objects) s.environment
+  tells : Tells world s.outside (s.seen objects) s.environment
   rows : ∃ rows, s.shared.lookup (shared% "TEXT_ROWS" ∈ "row_step (Checker, text, list<Term>) -> Term?") = some rows ∧ TextRows (s.seen objects) rows
   constants : Constants (s.seen objects) s.shared
   /-- the names of the declaration's level parameters -/
@@ -30,6 +30,7 @@ theorem Since.of {state next : State} {places : List Nat} {more : List Term} (h 
     Since world types s state.objects types' next.objects :=
   have sees : Sees (s.seen state.objects) (s.seen next.objects) := grown.sees (own := s.own) fun address at_ => s.own_is.mpr (among _ at_)
   ⟨⟨more, is⟩, sees, ⟨checking, h.tells.seen sees, let ⟨rows, is, there⟩ := h.rows; ⟨rows, is, there.seen sees⟩, h.constants.seen sees, let ⟨names, is⟩ := h.levels; ⟨names, is.seen sees⟩⟩⟩
+theorem Stands.shows (h : Stands world types s objects) : Shows s.outside (s.seen objects) objects := ⟨hide_sees, h.checking.naming.2⟩
 /-- New objects beside leave all as it stands. -/
 theorem Stands.beside (h : Stands world types s objects) (more : List Object) : Since world types s objects types (objects ++ more) :=
   .of (state := ⟨[], [], objects, {}⟩) (next := ⟨[], [], objects ++ more, {}⟩) (places := []) (more := []) h (.more _ _) (by simp) (by simp) (h.checking.beside (state := ⟨[], [], objects, {}⟩) (after := ⟨[], [], objects ++ more, {}⟩) (.more _ _))
@@ -128,6 +129,8 @@ structure World.Whole (world : World) : Prop where
   literals : ∀ type, world.number = some type ∨ world.text = some type → Fit world [] 0 type
   /-- zero and successor are declared, and take no levels -/
   bare : ∀ counting, world.counting = some counting → ∀ term ∈ [counting.zero, counting.successor], ∃ id declared, term = .constant id [] ∧ id ≠ 0 ∧ world.declared id = some declared ∧ declared.levels = []
+  /-- a type of a block and its cases are declared, of as many levels -/
+  families : ∀ id block family case, world.block id = some block → family ∈ block.families → family.id = id → case ∈ family.cases → ∃ owner made, world.declared id = some owner ∧ world.declared case.id = some made ∧ made.levels.length = owner.levels.length
 theorem World.Whole.no_variables (whole : world.Whole) : world.Bare where
   types := fun _ _ is => (whole.types _ _ is).names_none
   structures := fun _ _ is => (whole.structures _ _ is).1.names_none

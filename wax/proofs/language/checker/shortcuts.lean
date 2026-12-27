@@ -135,7 +135,7 @@ theorem first_number {program : Program} {n v : Int} {patterns : List Pattern} {
     (v = n → does program result state post) ∧ (v ≠ n → doesFirst program patterns results (.int v) state post) := by
   by_cases same : v = n <;> simp [doesFirst, Pattern.held, State.hold, same]
 theorem shortcut_comes {counting : Counting} {shortcut : Shortcut} {a b : Nat} {one other : Term} {environment x y : Value} {state : State} (h : Stands world types s state.objects) (shares : state.globals = s.shared) (known : world.counting = some counting) (whole : world.Whole)
-    (tells : Tells world (s.seen state.objects) environment) (hx : Held (s.seen state.objects) one x) (hy : Held (s.seen state.objects) other y) (first : one.count = some a) (second : other.count = some b) (fits_one : Fit world types 0 one) (fits_other : Fit world types 0 other) :
+    (tells : Tells world s.outside (s.seen state.objects) environment) (hx : Held (s.seen state.objects) one x) (hy : Held (s.seen state.objects) other y) (first : one.count = some a) (second : other.count = some b) (fits_one : Fit world types 0 one) (fits_other : Fit world types 0 other) :
     Calls exported (key% "shortcut_value (Environment, Shortcut, Term, Term) -> Term?") [environment, .case shortcut.named [], x, y] state (Comes world types s state (Perhaps (Given world counting shortcut a b))) := by
   have good := whole.counting _ known
   refine Calls.plainly (function := _) (by known) (by rfl) ?_
@@ -250,7 +250,7 @@ theorem shortcut_comes {counting : Counting} {shortcut : Shortcut} {a b : Nat} {
       exact ⟨types4, _, rfl, done⟩
   all_goals
     obtain ⟨address, words, log, items, rfl, environment, -, -, -, ⟨literals, numbers, quotients, -, numbers_is, -, -, speaks, -, integers, integers_is, integers_there, splits⟩, -⟩ := tells
-    have part := part_is (hide_sees environment (by nofun))
+    have part := part_is (environment _ h.shows)
   case difference =>
     straight [Shortcut.named]
     onward sizes_compared (State.mk _ _ _ _) (by exact ha) (by exact hb)

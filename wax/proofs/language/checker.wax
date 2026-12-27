@@ -2,6 +2,7 @@
 use "../../kernel/terms.wax"
 use "../../kernel/environment.wax"
 use "../../kernel/typing.wax"
+use "../../kernel/inductive.wax"
 
 # an axiom, then a definition of its type
 e = Environment()
@@ -12,3 +13,8 @@ promise(e, Declaration("B", [], constant(1, "A", []), DeclarationKind.Axiom))
 print(#e.log)
 print(same(after_arguments(lambda("x", PROP, bound(0)), [free(3)]), free(3)))
 print(same(replaced_by(free(7), 7, PROP), PROP))
+# a block of one type: a leaf, or a function's worth of trees
+tree = InductiveBlock([], 0, [BlockType("Tree", universe(TYPE_LEVEL), [
+	WrittenCase("leaf", pi("Tree", universe(TYPE_LEVEL), bound(0))),
+	WrittenCase("node", pi("Tree", universe(TYPE_LEVEL), pi("inner", pi("x", constant(1, "A", []), bound(1)), bound(1))))])])
+print(#inductive_declared(e, tree).cases#1)
