@@ -152,9 +152,9 @@ jobs:
           for format in deb rpm; do (cd "$unpacked" && ARCH=${arch#*:} nfpm package -f "$GITHUB_WORKSPACE/packaging/linux/nfpm.yaml" -p "$format" -t "$GITHUB_WORKSPACE/dist"); done
         done
         packaging/homebrew/formula.sh "$VERSION" dist >dist/wax.rb
-        (cd dist && sha256sum * >SHA256SUMS && cat SHA256SUMS && ls -lh)
-        # no path or name of the machine that made the seed, nor an address of a person
-        ! tar -xJOf "dist/wax-v$VERSION-x86_64-unknown-linux-gnu.tar.xz" | grep -a -o -E '/Users/[a-z]+/[A-Za-z0-9_./-]{0,60}|[A-Za-z0-9._-]+@pannous\.com' | sort | uniq -c | sort -rn | head -20 | grep .
+        (cd dist && sha256sum -- * >SHA256SUMS && cat SHA256SUMS && ls -lh)
+        # no path or name of the machine that made the seed, nor an address of a person, but the one LICENSE gives for commercial licenses
+        ! tar -xJOf "dist/wax-v$VERSION-x86_64-unknown-linux-gnu.tar.xz" --exclude ./LICENSE --exclude LICENSE | grep -a -o -E '/Users/[a-z]+/[A-Za-z0-9_./-]{0,60}|[A-Za-z0-9._-]+@pannous\.com' | sort | uniq -c | sort -rn | head -20 | grep .
     - uses: actions/upload-artifact@v4
       with:
         name: packages
