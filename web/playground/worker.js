@@ -192,12 +192,13 @@ const NOT_SELF_HOSTED = "not in the self-hosted playground yet";
 const workerBundle = () => ({ error: `deploy: ${NOT_SELF_HOSTED}` });
 
 // the members to offer after the code and a dot (completion.js): the words `dir` gives for its last statement,
-// `xs = [1 2]; dir(xs)` (lib/rule_words.warp), none when that fails
+// `xs = [1 2]; dir(xs)` (wax/extensions/reflection.wax), after the mark it prints itself (driver.js ranAsData), none
+// when that fails
 function memberNames(code) {
 	const last = Math.max(code.lastIndexOf(";"), code.lastIndexOf("\n")) + 1;
-	const { data } = ranAsData(`${code.slice(0, last)}dir(${code.slice(last)})`);
+	const { data } = ranAsData(`${code.slice(0, last)}print(${JSON.stringify(VALUE_MARK.trimEnd())})\ndir(${code.slice(last)})`);
 	try {
-		const names = JSON.parse(data ?? "[]");
+		const names = JSON.parse(data?.split("\n", 1)[0] ?? "[]");
 		return Array.isArray(names) ? names : [];
 	} catch {
 		return [];
