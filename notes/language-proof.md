@@ -73,7 +73,7 @@ and `knotted.lean` close the circle of the three by the depth of the calls. `enr
 - **Pure functions**: `wax verify --lean` writes them as Lean definitions, and the theorem is about those. The proof  
   names them by their wax signature (`names.lean`), so moving a line changes nothing, and a changed rule fails the  
   test (`test/wax/test_language_proof.sh`, the checker's `test/wax/test_checker_proof.sh`). Each builds its modules with  
-  every core it gets, so the suite runs the two one at a time (`# one at a time: lean` at their heads).  
+  two compilers at once, so the suite runs the two one at a time (`# one at a time: lean` at their heads).  
 - **Functions with effects**: `type_of`, `equal` and the emitter keep caches, raise and loop, so the export holds  
   their names only. They need `Runs`, the meaning of the forms of wax/kernel/forms.wax as Lean data, and an export of  
   a function's forms. That is the `Means` of theorem 3 too: one meaning serves both. It is an evaluator given a depth,  
