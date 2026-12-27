@@ -22,12 +22,12 @@ twice(k: int): int := 2 * k
 twice⁻¹(n: int): int? := if n % 2 == 0 then n ÷ 2
 half(n: int): int := match n { twice(k) => k; _ => 0 }
 check("a pattern naming a function with an inverse fits where the inverse gives a value", [half(10), half(7)], [5, 0])
-zero: int := 0
-zero⁻¹(n: int): int? := if n == 0 then n
-successor(k: int): int := k + 1
-successor⁻¹(n: int): int? := if n > 0 then n - 1
-doubled(n: int): int := match n { zero => 0; successor(k) => doubled(k) + 2 }
-check("a bare name with an inverse is a pattern too, zero beside successor(k)", doubled(3), 6)
+nought: int := 0
+nought⁻¹(n: int): int? := if n == 0 then n
+one_more(k: int): int := k + 1
+one_more⁻¹(n: int): int? := if n > 0 then n - 1
+doubled(n: int): int := match n { nought => 0; one_more(k) => doubled(k) + 2 }
+check("a bare name with an inverse is a pattern too, nought beside one_more(k)", doubled(3), 6)
 limit := 5
 at_limit(n: int): text := match n { limit => "at"; _ => "other" }
 check("a bare name of a constant of the subject's type is that value", [at_limit(5), at_limit(4)], ["at", "other"])
