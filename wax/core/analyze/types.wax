@@ -356,7 +356,7 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 	# they may call the program's own records and definitions, held first
 	definitions_held(defines_in(statements_in(program)), s)
 	records_added(statements_in(program), s)
-	overloads_checked(if runs then defined else [], declared, words, s)
+	overloads_checked(declared, words, s)
 	conditions_entered(conditions_typed(s), instances_keyed(s.functions), s)
 	library_typed = library_values(library).map(value => typed_form(value, s, top_frame(s), ø))
 	noted = #widened

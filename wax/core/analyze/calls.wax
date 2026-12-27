@@ -995,12 +995,11 @@ conforms(given: Term?, wanted: Term?, s: TypingState) as bool := {
 	s.conforming[key] = does
 	does
 }
-/* A program adds to a function every program has only where none of its definitions takes these types already
-   (wiki/function.md): `+(n: int, t: Ship)` adds one, `round(x)` and `missing(x: int?)` are taken; a function taking or
-   giving a class or an enum of the program or a module it uses is its own, `√(n: int): Real`; a class's maker belongs
-   to the class, a rule's function to its form. A module's may replace one, but never a type's own word, `text`, or
-   stand beside it, but never lose its own calls to it (loses_to). `running` are a running program's definitions */
-overloads_checked(running: list<Signature>, declared: list<Signature>, library: list<Signature>, s: TypingState) := {
+/* A program or a module it uses may replace a function every program has, `floor(n: int)`, for its own calls, the
+   library's keeping theirs, but never a type's own word, `text`, or lose its own calls to it, `max(a, b)` (loses_to); a
+   function taking or giving a class or an enum of its own is its own overload, `√(n: int): Real`; a class's maker
+   belongs to the class, a rule's function to its form */
+overloads_checked(declared: list<Signature>, library: list<Signature>, s: TypingState) := {
 	words: map<text, list<Signature>> = {}
 	for word in library.filter(word => word.kind == DefinitionKind.Function and not has_fact(word.definer, TYPE_NAMED) and not is_value_defined(s.defines.get(word.key) ?? Empty)) {
 		filed_under(words, word.name, word)
@@ -1008,8 +1007,7 @@ overloads_checked(running: list<Signature>, declared: list<Signature>, library: 
 	own = declared.filter(signature => signature.kind == DefinitionKind.Record or has_fact(signature.definer, TYPE_NAMED)).map(signature => signature.name)
 	for signature in declared {
 		if signature.kind == DefinitionKind.Function and words.has(signature.name) and not (own.contains(signature.name) or has_fact(signature.definer, DERIVED) or (signature.parameters + [signature.result]).any(type => mentions_type(type, own))) {
-			kept = TYPE_WORDS.contains(signature.name) or running.any(each => each.key == signature.key)
-			word = words[signature.name].map(word => reached(word, s)).find(word => if kept then taken_alike(word, reached(signature, s), s) else loses_to(word, reached(signature, s), s)) ?? continue
+			word = words[signature.name].map(word => reached(word, s)).find(word => if TYPE_WORDS.contains(signature.name) then taken_alike(word, reached(signature, s), s) else loses_to(word, reached(signature, s), s)) ?? continue
 			refused(signature.definer, "${signature.name} is a function every program has, ${written_at(word, s)}, which takes these types already: give this one another name, or take a type the program declares, `${signature.name}(s: Ship) := …`")
 		}
 	}
