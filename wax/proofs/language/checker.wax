@@ -1,0 +1,12 @@
+# The kernel's checker of terms and declarations, whose compiled forms the theorems of checker/ speak of
+use "../../kernel/terms.wax"
+use "../../kernel/environment.wax"
+use "../../kernel/typing.wax"
+
+# an axiom, then a definition of its type
+e = Environment()
+declared(e, Declaration("A", [], universe(TYPE_LEVEL), DeclarationKind.Axiom))
+declared(e, Declaration("identity", [], pi("x", constant(1, "A", []), constant(1, "A", [])), DeclarationKind.Defined(lambda("x", constant(1, "A", []), bound(0)))))
+print(#e.log)
+print(same(after_arguments(lambda("x", PROP, bound(0)), [free(3)]), free(3)))
+print(same(replaced_by(free(7), 7, PROP), PROP))

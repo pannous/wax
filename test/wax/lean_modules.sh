@@ -1,0 +1,62 @@
+# the helper of the tests that check wax's own proofs in Lean (source it, with `proof` naming the run's folder): the forms a
+# program exports, the Lean modules of one folder, built after what they import, and what Lean says of them
+source "$(dirname "${BASH_SOURCE[0]}")/compile.sh"
+language="$tree/wax/proofs/language"
+command -v lean >/dev/null || { skipped "the theorems about wax's own source" "no lean on PATH"; exit "$failures"; }
+wax=$(tools_built) || exit 1
+folder="$data/$proof.$$"
+mkdir -p "$folder"
+
+# the program's own forms, as the emitter takes them, written as Lean's Program (wax/prove/forms_exported.wax)
+forms_exported() {
+	local seed_folder="$(dirname "$wax")/wax-seed"
+	[ -f "$folder/forms_exported.wasm" ] || (cd "$seed_folder" && "$wax" --heap-mb 4096 wax.wasm "$tree/wax/prove/forms_exported.wax" "$folder/forms_exported.wasm") >&2 || return 1
+	"$wax" --heap-mb 4096 "$folder/forms_exported.wasm" "$tree/wax/" "$language/$1.wax"
+}
+# The Lean modules, one folder of them: the forms, the kernel's own functions, and the emitted wasm, whose semantics is
+# WasmPi's (notes/language-proof.md "What is reused"), built beside this tree's data, or in a cloud box's
+# toolchain (notes/cloud-toolchain.md)
+LEAN_JOBS=2  # modules Lean reads at once: at most one large one (6 GB) beside another (3 GB), within a job slot's memory
+large=()  # the modules that queue one behind another: those that compute long, and each that reads a program's emitted wasm whole; a test names its own
+wasmpi="$tree/data/lean/wasmpi/.lake/build/lib/lean"
+[ -d "$wasmpi" ] || wasmpi=/opt/wax-toolchain/wasmpi
+wasm_checked=$([ -f "$wasmpi/WasmPi/Execution/Modules.olean" ] && echo yes)
+modules="$folder/modules"
+mkdir -p "$modules"
+cp "$language"/{host,forms,forms_apart,unset,forms_meet,keys}.lean "$modules/"
+{ echo 'import Lean'; cat "$language/names.lean"; } >"$modules/names.lean"
+{ echo 'import names'; cat "$language/words.lean"; } >"$modules/words.lean"
+# a program's exported forms as the module <program>_forms, or of the name given
+forms_module() {
+	forms_exported "$1" >"$folder/$1.forms.lean" || exit 1
+	{ echo 'import forms'; cat "$folder/$1.forms.lean"; } >"$modules/${2:-$1_forms}.lean"
+}
+# every module of the folder built after those it imports; what Lean says of one is in <module>.said
+modules_built() (
+	cd "$modules" || exit 1
+	local module imported before=
+	{
+		echo "all: $(printf '%s ' *.lean | sed 's/\.lean /.olean /g')"
+		printf '%%.olean: %%.lean\n\t@LEAN_PATH="%s:." lean -R . -o $@ $< >$*.said 2>&1\n' "$wasmpi"
+		for module in *.lean; do
+			for imported in $(sed -nE 's/^(public )?import //p' "$module"); do
+				[ ! -f "$imported.lean" ] || echo "${module%.lean}.olean: $imported.olean"
+			done
+		done
+		for module in "${large[@]}"; do
+			[ -f "$module.lean" ] || continue
+			[ -z "$before" ] || echo "$module.olean: | $before.olean"
+			before=$module
+		done
+	} >Makefile
+	make --keep-going --jobs "$LEAN_JOBS" all >"$folder/make.said" 2>&1
+)
+# what Lean says of these modules' theorems: the axioms each rests on, or its errors
+theorems_said() {
+	local module
+	for module; do
+		[ -f "$modules/$module.said" ] || { echo "$module is not checked: one before it failed"; continue; }
+		[ -f "$modules/$module.lean" ] || { cat "$modules/$module.said"; continue; }
+		/usr/bin/grep "rests on\|error" "$modules/$module.said"
+	done
+}
