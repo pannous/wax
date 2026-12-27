@@ -185,12 +185,15 @@ parameters_locals(typed: TypedFunction, s: TypingState, by_key: map<text, TypedF
 		# GUESS: raise takes a text, so the error is raised again by its message
 		locals = try parameters_entered(typed, c, s, by_key) catch (e: text) { typed.entering_locals = no; raise e.message }
 		typed.entering_locals = no
-		typed.arguments = (1 to #typed.arguments).list().map(at => if typed_held(parameters_of(typed), at) then locals#at.domain else typed.arguments#at)
 		typed.locals = locals
+		typed.arguments = (1 to #typed.arguments).list().map(at => if typed_held(parameters_of(typed), at) then named_by_letters(locals#at.domain, typed) else typed.arguments#at)
 		typed.checker = c
 	}
 	typed.locals
 }
+/* a type the kernel reads as typing holds it: a parameter that holds a type is its letter in every type, `a` of
+   `h: Or(a, Even(n))` as of `p: a` */
+named_by_letters(type: Term, typed: TypedFunction) as Term := (1 to #typed.locals).list().filter(at => is_type_parameter(parameters_of(typed)#at)).fold(type, (read, at) => replaced_by(read, variable_id(typed.locals#at.variable), type_term(letters_marked(symbol(typed.locals#at.binder), parameters_of(typed)))))
 /* a function value's function is entered on the checker of the function it is written in, after the binders where it
    is written, so a term typing wrote in either reads in both */
 enclosing_checker(typed: TypedFunction, s: TypingState) as Checker? := (s.gamma_at.get(typed.function.key) ?? return ø).c
@@ -249,7 +252,7 @@ held_read(written: Node?, earlier: list<Node>, typed: TypedFunction, typed_type:
 	}
 	if not reads_values(marked) { return ø }
 	read = family_term(call_written(marked)!, frame, reading, s) ?? return ø
-	entered_type(read, as_written, reading().c, s)
+	entered_type(letters_under(read, reading()), as_written, reading().c, s)
 }
 # whether a type is read under the parameters before it (held_read), so a call reads it at its arguments
 is_held_written(written: Node?, earlier: list<Node>) as bool := is_typed_held(written, earlier) or written_reads(parameters_marked(written ?? return no, earlier)) is not empty
@@ -268,9 +271,9 @@ truths_of(given: Term, wanted: Term, c: Checker, under: list<Local> = []) as Ter
 	_ => lambdas(under, proposition_of(TYPES.environment, apply_all(given, variables(under))))
 }
 /* a family applied to values as the kernel reads it: each value typed in the frame and read as a term
-   (`Even(nat.zero)`), a word as typing holds it, each type as a value's is, as made where the family takes values of it,
+   (`Even(nat.zero)`), a word as typing holds it, each statement the truth it holds, each type as a value's is, as made where the family takes values of it,
    `Equal(int, 1 + 1, 2)` of `Equal(nat, 1 + 1, 2)` */
-family_term(call: list<Node>, frame: TypeFrame, reading: () -> Entering, s: TypingState) as Term? := lettered_parents(family_read(call, item => word_given(item) ?? value_term(item, frame, reading, s), item => { read_item = if is_family_call(item) then family_term(call_written(item)!, frame, reading, s) ?? type_term(item) else if item is Call and not is_type_written(item) then value_term(item, frame, reading, s) ?? type_term(item) else type_term(item); kernel_type(if own_valued(family_type(call#1)) then parent_type(read_item) else read_item)! }, (item, read) => type_of(reading().c, read)) ?? return ø, reading())
+family_term(call: list<Node>, frame: TypeFrame, reading: () -> Entering, s: TypingState) as Term? := lettered_parents(family_read(call, item => word_given(item) ?? value_term(item, frame, reading, s), item => { read_item = if is_family_call(item) then family_term(call_written(item)!, frame, reading, s) ?? type_term(item) else if is_statement_written(item) then statement_held(item, frame, reading(), s)! else if item is Call and not is_type_written(item) then value_term(item, frame, reading, s) ?? type_term(item) else type_term(item); kernel_type(if own_valued(family_type(call#1)) then parent_type(read_item) else read_item)! }, (item, read) => type_of(reading().c, read)) ?? return ø, reading())
 /* a family's value fitted into the type of its place, as an argument is into its parameter's: the place's own, `n` of
    `Even(n)` read out of nat, or a letter's as made (type_notation.wax as_made), `twice(2)` of `Equal(nat, twice(2), 4)`
    read out of nat, `3` of `Equal(int?, 3, 3)` its some; a predicate written there states its truths (relations_stated) */
@@ -297,10 +300,10 @@ value_term(item: Node, frame: TypeFrame, reading: () -> Entering, s: TypingState
    or a letter, `R` of `quotient(T, R)`; ø for any other value */
 word_given(item: Node) as Term? := if item is symbol and (names_function(item) or is_letter_text(text(item)) and fact_of(item, BINDING) == ø) then index_term(item) else ø
 /* whether a family applied in a type's place reads values under the parameters, `Even(double(n))`: a value at one
-   of its places that is no word while typing (word_given) */
+   of its places that is no word while typing (word_given), or a statement or such a family at another */
 reads_values(n: Node?) as bool := {
 	call = call_written(n ?? return no) ?? return no
-	is_family_call(n!) and (2 to #call).list().any(at => takes_value(call, at - 1) and word_given(call#at) == ø)
+	is_family_call(n!) and (2 to #call).list().any(at => if takes_value(call, at - 1) then word_given(call#at) == ø else is_statement_written(call#at) or reads_values(call#at))
 }
 /* A function named at a family's place, as the kernel reads it: the instance of the function of that name at the
    parameters the family's place takes after the arguments before it, typed there when nothing calls it, so naming it
@@ -872,7 +875,7 @@ arm_expected(pattern: Node, subject: Node, f: TypeFrame, expected: Term?, s: Typ
 	from = indices_given(member, facts)
 	at_case = (1 to #from).list().fold(replaced_by(result, variable_id(held.variable), value), (type, at) => if variable_id(from#at) == 0 then type else replaced_by(type, variable_id(from#at), here#at))
 	# a result the case changes nothing of, `Or(b, a)` by a match on an `Or(a, b)`, is expected as it is written
-	if at_case == result then expected else at_case
+	if at_case == result then expected else named_by_letters(at_case, typed)
 }
 # A case's constructor id names this declaration.
 declared_constructor(id: int) as Declaration := declared_at(TYPES.environment, id)!
@@ -1221,9 +1224,9 @@ condition_proved(held: Term, x: Entering) as Term? := {
 /* a type as the kernel reads a value's: every typing type becomes a kernel term here, its families headed at their
    levels on the checker its terms are of */
 kernel_settled(type: Term, s: TypingState, c: Checker = environment_checker()) as Term := entered_type(type, kernel_type, c, s)
-# a type in a body, each letter the binder standing for it, and as the kernel reads it
+# a type in a body, each letter the binder standing for it, and as the kernel reads it, typing's mark of a result left out
 letters_under(type: Term, x: Entering) as Term := if has_letters(type) then parameters_named(type, locals_entered(x)) else type
-type_under(type: Term?, x: Entering) as Term? := renamed(letters_under(kernel_type(type) ?? return ø, x), x.entered, x.variables)
+type_under(type: Term?, x: Entering) as Term? := renamed(returns_dropped(letters_under(kernel_type(type) ?? return ø, x)), x.entered, x.variables)
 kernel_value(n: Node, x: Entering) as Term? := type_under(value_type(n), x)
 /* a value's type as the kernel reads it under a reading: its letters are the reading's binders; a name whose
    type reads other values, `m: int where it < n`, has the type its binder was entered with; the body of the function

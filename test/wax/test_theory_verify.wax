@@ -305,3 +305,9 @@ check("a recursion ending in returns computes in a law", lines_with(returned, "t
 check("a law by induction about a recursion ending in returns", lines_with(returned, "same: Proved"), 1)
 check("a false law about a recursion ending in returns is refused", unproved(verified("returns_false", STEPS_BY_RETURNS + "law more(n: nat): steps(n) == n + 1 := by induction"), "more"), yes)
 check("a choice of nats is split by auto", lines_with(verified("nat_choice", "twice(n: nat): nat := if n == 0 then 0 else n + n\nlaw same(n: nat): twice(n) == n + n := by auto"), "same: Proved"), 1)
+# a part of a proposition beside another is read as it is alone: a family at a value, a statement, what a parameter holds not
+PARTS := "use logic\nenum Even: nat -> Prop { zero: Even(0), step(e: Even(n)): Even(n + 2) }\n"
+check("a case proves its part of a choice", lines_with(verified("parts_case", PARTS + "law right(a: Prop, n: nat, h: Even(n)): Or(a, Even(n)) := Or.right(h)\nlaw one(n: nat, h: n == 1): Or(n == 0, n == 1) := Or.right(h)\nlaw middle(a: Prop, h: not a): Or(a, not a) := Or.right(h)"), ": Proved"), 3)
+check("a proof is made of its parts' proofs", lines_with(verified("parts_joined", PARTS + "law both(a: Prop, n: nat, p: a, h: Even(n)): And(a, Even(n)) := And.intro(p, h)"), "both: Proved"), 1)
+check("a match takes a choice and a pair apart", lines_with(verified("parts_matched", PARTS + "law turned(a: Prop, n: nat, h: Or(a, Even(n))): Or(Even(n), a) := match h { left(p) => Or.right(p); right(q) => Or.left(q) }\nlaw kept(a: Prop, n: nat, h: And(a, n > 0)): Or(n > 0, a) := match h { intro(p, q) => Or.left(q) }"), ": Proved"), 2)
+check("a proof of the other part is refused", lines_with(verified("parts_wrong", PARTS + "law wrong(a: Prop, n: nat, h: Even(n)): Or(a, Even(n)) := Or.left(h)"), "wrong: Proved"), 0)
