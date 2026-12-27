@@ -311,8 +311,8 @@ rests_on(e: Environment, id: int, terms: list<Term>, own: bool) := {
 	e.axioms[id] = resting
 }
 /* a declaration becomes part of the environment, checked first by typing.wax's `declared` or inductive.wax, its name
-   new in the scope being read, or in core's, under every other */
-added(e: Environment, d: Declaration, core: bool = no) := {
+   new in the scope being read, or in core's, under every other; its id */
+added(e: Environment, d: Declaration, core: bool = no) as int := {
 	kept = if core then ø else promise_of(e, d.name)
 	if kept is not ø {
 		at = kept!
@@ -326,7 +326,9 @@ added(e: Environment, d: Declaration, core: bool = no) := {
 		if (if core then e.core else e.ids).has(d.name) { refused(NAME_TAKEN, "${key_word(d.name)} is declared already") }
 		e.log += [d]
 	}
-	if core { e.core[d.name] = #e.log } else { e.ids[d.name] = kept ?? #e.log }
+	id = kept ?? #e.log
+	if core { e.core[d.name] = id } else { e.ids[d.name] = id }
+	id
 }
 
 /* How far the environment reached, so what was declared after is taken back: a refused statement, a search that

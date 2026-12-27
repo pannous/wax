@@ -201,23 +201,26 @@ counted(count: int, word: text) as text := "${count} ${word}" + (if count == 1 t
 declared(e: Environment, d: Declaration, core: bool = no) := {
 	levels_distinct(d.levels)
 	closed(d.type, d.name)
-	value: Term? = match d.kind {
-		Axiom => ø
-		Row(operation) => ø
-		Defined(given) => given
-		Theorem(given) => given
-		Opaque(given) => given
-		_ => refused(UNKNOWN_NAME, "${key_word(d.name)} is of a block, which inductive.wax declares")
-	}
+	value = value_given(d)
 	if value is not ø { closed(value!, d.name) }
 	vouched = e.vouched
-	if vouched(d) {
-		certified(e, d, core)
-		return
+	if not vouched(d) {
+		c = checker(e, d.levels)
+		declaration_rule(c, d, judgement(c, d.type), if value is ø then ø else judgement(c, value!))
 	}
-	c = checker(e, d.levels)
-	declaration_rule(c, d, judgement(c, d.type), if value is ø then ø else judgement(c, value!), core)
+	certified(e, d, core)
 }
+# the value a declaration checked by itself gives, ø for one that gives none
+value_given(d: Declaration) as Term? := match d.kind {
+	Axiom => ø
+	Row(operation) => ø
+	Defined(given) => given
+	Theorem(given) => given
+	Opaque(given) => given
+	_ => refused(UNKNOWN_NAME, "${key_word(d.name)} is of a block, which inductive.wax declares")
+}
+# a declaration known to be good, by a check or a certificate, becomes part of the environment; it rests on what it names, an axiom on itself too
+certified(e: Environment, d: Declaration, core: bool = no) := rests_on(e, added(e, d, core), [d.type, value_given(d)].compact(), d.kind is Axiom)
 /* A name promised its declaration: an axiom, opaque, until the declaration of its name, levels and type keeps the
    promise (environment.wax added) */
 promise(e: Environment, d: Declaration, core: bool = no, called: bool = no) := {
@@ -225,14 +228,8 @@ promise(e: Environment, d: Declaration, core: bool = no, called: bool = no) := {
 	e.promised[#e.log] = yes
 	if called { e.called[#e.log] = yes }
 }
-# a declaration a certificate says this kernel checked, let in without checking it again; it rests on what it names
-certified(e: Environment, d: Declaration, core: bool = no) := {
-	added(e, d, core)
-	rests_on(e, place(e, d.name), [d.type, unfolding(d)].compact(), d.kind is Axiom)
-}
-/* the rule that lets a declaration in: its type is a type, a theorem's a proposition, and its value has its type; it
-   rests on what its type and its value name, an axiom on itself too */
-declaration_rule(c: Checker, d: Declaration, type: Checked, value: Checked?, core: bool) := {
+# the rule that lets a declaration in: its type is a type, a theorem's a proposition, and its value has its type
+declaration_rule(c: Checker, d: Declaration, type: Checked, value: Checked?) := {
 	level = sort_level(c, computed(c, type.type))
 	if d.kind is Theorem and not is_zero(simplified(level)) {
 		refused(NOT_A_PROPOSITION, "${key_word(d.name)} is a law of ${shown_by(c, d.type)}, which is a ${shown_by(c, universe(level))}, no proposition")
@@ -240,8 +237,5 @@ declaration_rule(c: Checker, d: Declaration, type: Checked, value: Checked?, cor
 	if value is not ø and not equal(c, (value!).type, d.type) {
 		refused(VALUE_TYPE, "${key_word(d.name)} is declared a ${shown_by(c, d.type)}, its value ${shown_by(c, (value!).term)} is a ${shown_by(c, (value!).type)}")
 	}
-	added(c.environment, d, core)
-	rested_terms = [d.type] + (if value is ø then [] else [(value!).term])
-	rests_on(c.environment, place(c.environment, d.name), rested_terms, d.kind is Axiom)
 }
 
