@@ -837,7 +837,8 @@ is_family_call(n: Node) as bool := {
 	is_type_former(family_type(call#1)) and (takes_proposition(call#1) or (1 to #call - 1).list().any(at => takes_value(call, at)) or call.drop(1).all(item => is_type_written(item) or names_kernel_type(item) or item is Call and is_family_call(item)))
 }
 # whether a family is of propositions, `Or(a, not a)`, so a call given to it is a statement; any other class's is a value, `Box(first(xs))`
-takes_proposition(head: Node) as bool := arrow_parts(family_type(head)!).any(domain => same(domain, PROP))
+takes_proposition(head: Node) as bool := is_of_propositions(family_type(head)!)
+is_of_propositions(header: Term) as bool := arrow_parts(header).any(domain => same(domain, PROP))
 # whether a name is one the kernel declares in a universe, a type as written, `True` a proposition, or a parameter holding a type
 names_kernel_type(item: Node) as bool := has_fact(item, LETTER) or item is symbol and universe_level((declaration(TYPES.environment, text(item)) ?? return no).type) != ø
 /* whether a family's argument place takes a value: its header's domain there is no universe (`nat` of `nat -> Prop`)
@@ -848,13 +849,13 @@ header_takes_value(header: Term, at: int) as bool := {
 	domains = arrow_parts(header)
 	at < #domains and match domains#at.shape { Sort(level) => no; _ => yes }
 }
-# the header of the family a type applies to values, `nat -> Prop` of `Even(4)`; ø for any other type
+# the header of the family a type applies to values or propositions, `nat -> Prop` of `Even(4)`; ø for any other type
 family_header(type: Term) as Term? := {
 	if arguments(type) is empty { return ø }
 	header = (declared_at(TYPES.environment, constant_id(head(type))) ?? return ø).type
-	if is_type_former(header) and (1 to #arguments(type)).list().any(at => header_takes_value(header, at)) then header else ø
+	if is_type_former(header) and (is_of_propositions(header) or (1 to #arguments(type)).list().any(at => header_takes_value(header, at))) then header else ø
 }
-/* a family applied to values as a program writes it, `Even(4)`: its name, each value as the kernel shows it, a whole
+/* a family applied to values or propositions as a program writes it, `Even(4)`, `And(a, b)`: its name, each value as the kernel shows it, a whole
    number computed, each type as a type; the kernel's own family as the kernel shows it, `a == b`; whole, by its key */
 family_text(type: Term, header: Term, whole: bool) as text := {
 	name = if whole then word_key(constant_id(head(type))) else text(declared_by(type) ?? return kernel_text(type))
