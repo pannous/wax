@@ -426,7 +426,7 @@ subset_term(parent: Term, condition: Node, name: text? = ø, failure: text? = ø
 	letters = unique(letters_in(parent) + condition_letters(condition))
 	word = subset_word(shown, key, parent, if TYPES.environment.core.has(key) then [] else subset_binders(letters, condition), promised: yes)
 	TYPES.subtypes[constant_id(word)] = Subtype(word, condition, failure, letters)
-	apply_all(word, letters.map(word_term))
+	apply_all(word, letters.map(letter => letter_word(letter)))
 }
 /* the subset of a parent's values meeting a condition, `Subset(int, nat holds)`, its condition a function the kernel
    assumes until its function is defined where it is promised (analyze/terms.wax holds_filled), so a value of it is a term while typing goes on;
@@ -533,13 +533,14 @@ narrowed_type(type: Term?) as Term? := {
 	if type == ø or not is_word(head(type!)) or not builds_type(head(type!)) or not ((declared_at(TYPES.environment, constant_id(head(type!))) ?? return ø).kind is Defined) or declared_by(type) != ø { return ø }
 	/* a subtype applied to its letters narrows its parent with the letters given: list<int> of `list<T> where …` of int;
 	   the values its condition reads after them leave the parent as it is: list<int> of `vector(int, #a + #b)` at a and b */
-	given = if subtype_of(type) == ø then arguments(type!) else arguments(type!).take(#((subtype_of(type)!).letters))
-	subset_parent(computed(checker(TYPES.environment, []), apply_all(head(type!), given)))
+	subset_parent(computed(checker(TYPES.environment, []), letters_kept(type!)))
 }
-# the parent of a subset, under the values a dependent condition reads: `int` of `Subset(int, …)`; ø for any other type
+# a subtype given its letters alone, `vector(int)` of `vector(int, 3)`: the values its condition reads left out
+letters_kept(type: Term) as Term := apply_all(head(type), arguments(type).take(#((subtype_of(type) ?? return type).letters)))
+# the parent of a subset, under the values a dependent condition reads: `int` of `Subset(int, …)`; ø for any other type, and for a subtype's word without its letters
 subset_parent(type: Term) as Term? := match type.shape {
 	Lambda(binder, domain, body) => subset_parent(body)
-	_ => if is_constant(head(type), subset_structure()) then arguments(type)#1 else ø
+	_ => if is_constant(head(type), subset_structure()) and (arguments(type)#1).loose == 0 then arguments(type)#1 else ø
 }
 # the place of a type in the table, entered the first time it is met
 type_place(type: Term) as int := {

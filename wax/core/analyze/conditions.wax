@@ -148,7 +148,7 @@ subset_found(tested: Node, s: TypingState, f: TypeFrame) as Finding? := {
 	   of its own; code of no Γ, a function outside the kernel's fragment, finds none. The variable found is a binder's,
 	   a parameter's or a let's, its key the path's */
 	reading = checked_apart(f.gamma ?? return ø)
-	subtypes = TYPES.subtypes.values.filter(each => condition_reads(each.condition) is empty)
+	subtypes = TYPES.subtypes.values.filter(each => each.letters is empty and condition_reads(each.condition) is empty)
 	waited = s.waiting
 	read = entered_only(s, () => term_of(tested, reading))
 	# a call typing cannot read yet leaves the condition finding nothing, not the node typed around it waiting

@@ -134,7 +134,7 @@ same_instance(typed: TypedFunction, key: text, types: list<Term>, s: TypingState
 	if typed.function.key != key { return no }
 	settled = settled_arguments(typed, s)
 	parameters = parameters_in(typed.function, s)
-	#settled == #types and (1 to #types).all(at => settled#at == types#at or is_held_place(parameters, at))
+	#settled == #types and (1 to #types).all(at => settled#at == types#at or typed_held(parameters, at))
 }
 settled_arguments(typed: TypedFunction, s: TypingState) as list<Term> := typed.arguments.map(type => filled(s.el, type))
 /* typed code with every unknown settled, the names its calls name too, its terms as written; a node of none holds
@@ -332,13 +332,14 @@ adapted(wanted: Term, given: Term, s: TypingState) as Term? := {
 	read = read_type(given, wanted, s)
 	if read != ø and type_parts(read) != ø and type_parts(wanted) != ø { return adapted(wanted, read!, s) }
 	wanted_parts = type_parts(wanted)
-	given_parts = type_parts(given)
+	# a subtype given the values its condition reads binds by its letters, `vector(text, 2)` where `vector(T)` is wanted
+	given_parts = type_parts(letters_kept(given))
 	# a subtype binds as the type it narrows: a `pair = list<int> where #it == 2` as its list<int>
 	if head(given) != head(wanted) and narrowed_type(given) != ø {
 		return adapted(wanted, narrowed_type(given)!, s)
 	}
 	# a subtype wanted takes a value of the type it narrows by a check, binding as that type: an int as a `position(xs)`
-	if narrowed_type(wanted) != ø and narrowed_type(given) == ø { return if adapted(narrowed_type(wanted)!, given, s) == ø then ø else wanted }
+	if narrowed_type(wanted) != ø and narrowed_type(given) == ø { return if bound_into(narrowed_type(wanted)!, given, s) then wanted else ø }
 	# a type that fits as it is binds nothing: a shape's value where its type is wanted, a Call where a Node is
 	if wanted_parts == ø or given_parts == ø or #wanted_parts != #given_parts { return given }
 	parts: list<Term> = []
