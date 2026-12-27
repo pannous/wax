@@ -600,8 +600,8 @@ part_typed(n: Node, typed: Node, key: Node, s: TypingState, f: TypeFrame, expect
 	}
 	# an any may hold a map: its entry or the word, read two ways
 	if read_as_any { refused(n, "${typed} is any, so .${key} reads two ways: the entry ${typed}[\"${key}\"] or the word ${word}(${typed}): write one, or give ${typed} its type") }
-	# a call of a function only a module this file does not use defines: name that module
-	if has_fact(n, WRITTEN_CALL) { refused(n, unused_module_said(text(key), named#1.module, file_of(n) ?? ".")) }
+	# a function only a module this file does not use defines, called or after a dot: name that module
+	if has_fact(n, WRITTEN_CALL) or s.kind_rules != ø and named_in(s.library_scopes.get(file_of(n) ?? "") ?? (s.kind_rules!).scope, text(word)) is empty { refused(n, unused_module_said(text(key), named#1.module, file_of(n) ?? ".")) }
 	# the value taken as a call takes its argument: converted, `[1, 2].f` boxing the list where f takes any
 	called = refitted(symbol(text(key)), n)
 	call_chosen(n, called, owned_first(called, [typed], word_scopes(text(word), s), s), [typed], expected, s, f)
