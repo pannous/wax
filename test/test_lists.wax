@@ -273,3 +273,18 @@ for place in [4, 2 ^ 32 + 1, 2 ^ 70, 1 - 2 ^ 32, 0 - 2 ^ 70] {
 	check("a list of three has no slice from ${place}", try one_from(three, place) else [], [])
 }
 check("a write past a list's end changes none of its items", three, [10, 20, 30])
+# a list whose items a later use settles is mapped by a function that writes no result type
+unfilled = []
+check("an empty list is mapped as it is", #(unfilled.map(x => x)), 0)
+counted_later: list<int> = [].map(x => 1)
+counted_later.add(4)
+check("an empty list mapped to ints is a list of ints", counted_later, [4])
+check("an empty list mapped to texts is a list of texts", text(type([].map(x => "a"))), "list<text>")
+summed_later = []
+said_later = summed_later.map(t => "${t}")
+summed_later.add(7)
+check("a list is mapped before its first item settles its type", [text(said_later), text(summed_later)], ["[]", "[7]"])
+filling = []
+walked_later: list<text> = []
+for i in 1 to 3 { walked_later.add(filling.map(x => x * 2).map(x => "n${x}").join("-")); filling.add(i) }
+check("a list filled in a loop is mapped with what it holds then", walked_later, ["", "n2", "n2-n4"])
