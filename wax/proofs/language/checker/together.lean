@@ -47,8 +47,10 @@ theorem together_attempt (depth : Nat) (core : Bool) {names : List String} {list
   refine (declaration_list_count _ (by exact hide_sees listed (by nofun)) _).mpr ?_
   straight []
   refine (text_list_count _ (by exact hide_sees ((grown.then went).sees named (by nofun)) (by nofun)) _).mpr ?_
-  straight []
-  intro as_many
+  have differs (one other : Int) : Gives exported (key% "!= (int, int) -> bool") [.int one, .int other] (.truth (one ≠ other)) := by word_does []
+  straight [↓(differs _ _).calls]
+  refine ⟨fun _ => ⟨raises_never (by rfl), by easily⟩, fun as_many => ?_⟩
+  replace as_many : items.length = names.length := by omega
   refine (declaration_list_count _ (by exact hide_sees listed (by nofun)) _).mpr ?_
   straight [↓(added _ _).calls, ↓(subtracted _ _).calls]
   refine Meets.times (fun done now => now.read (all% "ids") = some (.object objects.length) ∧ now.read (all% "declarations") = some (.object declarations) ∧ now.read (all% "first·") = some (.int 1) ∧
@@ -118,7 +120,7 @@ theorem together_attempt (depth : Nat) (core : Bool) {names : List String} {list
     have whole : (ids.zip entries).take items.length = ids.zip entries := List.take_of_length_le (by rw [List.length_zip, paired.1]; exact Nat.min_le_right _ _)
     rw [whole] at opens enrolled
     turning [declarations_is]
-    exact ⟨ids, entries, ids_long, by have := paired.1; simp only [List.length_map] at as_many; omega, seen sees4 told, opens, rfl, rfl, sees_, enrolled⟩
+    exact ⟨ids, entries, ids_long, by have := paired.1; omega, seen sees4 told, opens, rfl, rfl, sees_, enrolled⟩
 rests_on together_attempt
 
 /-- Declarations made together become part of the environment together. -/
