@@ -114,7 +114,7 @@ refined_at(definition: Signature, types: list, el: Elaboration) as bool := (1 to
    "Optional values and unions") */
 untaken_part(called: Node, counted: list<Signature>, type: Term, at: int, s: TypingState) := {
 	if not is_union(type) { return }
-	untaken = union_parts(type).find(part => not counted.any(definition => takes_held(part, definition.parameters#at, s)))
+	untaken = union_parts(type).find(part => not is_error(part) and not counted.any(definition => takes_held(part, definition.parameters#at, s)))
 	if untaken != ø {
 		refused(called, "this may be given ${type_text(untaken)}, which no ${called} takes: define ${called} for ${type_text(untaken)}")
 	}
@@ -180,8 +180,11 @@ dispatch_body(dispatch: Dispatch, s: TypingState) as Node := {
 	# an object of a class that answers for names and is called with as many values gives its member where no definition takes it (wiki/aspect.md)
 	answering = if untested is empty and types#1 == ANY_TERM then s.records.items.filter(record => text_keyed(record, s) and methods_named(CALL_WORD, record, s).any(method => #method.parameters == #types)) else []
 	members = answering.map(record => Choice([test_of(reads#1, record_term(record), dispatch.name, s)], named_call(text(dispatch.called), dispatch.order, reads, dispatch.name, s)))
-	chained(tried + dispatch.order.flat_map(definition => generic_choices(definition, dispatch, s)) + widened + members, last, dispatch.name)
+	chained(tried + dispatch.order.flat_map(definition => generic_choices(definition, dispatch, s)) + widened + members + passed_errors(dispatch, s).map(at => { error = checked_cast(reads#at, error_part(types#at)!); Choice([test_of(reads#at, error_part(types#at)!, dispatch.name, s)], if gives_values(dispatch, s) then error else raising(error, dispatch.name, s)) }), last, dispatch.name)
 }
+# the places of a union's Error that no definition takes: the call gives that Error, or raises it where it gives no value (wiki/Error.md "Errors are values")
+passed_errors(dispatch: Dispatch, s: TypingState) as list<int> := (1 to #dispatch.types).filter(at => error_part(dispatch.types#at) != ø and not taking_of(dispatch, s).any(definition => takes_held(error_part(dispatch.types#at), definition.parameters#at, s)))
+gives_values(dispatch: Dispatch, s: TypingState) as bool := taking_of(dispatch, s).any(definition => valued(definition.result ?? function_typed(definition, tested_reads(definition, dispatch.reads, dispatch.types, s).map(value_type) + definition.parameters.drop(#dispatch.reads), s, dispatch.name).result))
 # a definition called with these values once each fits the type it wants there
 choice_of(definition: Signature, reads: list<Node>, dispatch: Dispatch, s: TypingState) as Choice := {
 	given = (1 to #reads).map(at => if reads#at is If then checked_cast(reads#at, definition.parameters#at!) else reads#at)
@@ -235,7 +238,7 @@ types_tested(definition: Signature, at: int, type: Term, dispatch: Dispatch, s: 
 dispatch_results(dispatch: Dispatch, s: TypingState) as list<Term?> := {
 	generic = dispatch.order.filter(definition => generic_place(definition, dispatch.types, s) != ø)
 	plain = taking_of(dispatch, s).filter(definition => generic_place(definition, dispatch.types, s) == ø)
-	if generic is empty { return plain.map(definition => if has_letters(definition.result) then ø else kernel_type(definition.result)) }
+	if generic is empty { return plain.map(definition => if has_letters(definition.result) then ø else kernel_type(definition.result)) + passed_errors(dispatch, s).map(at => error_part(dispatch.types#at)) }
 	written = definition => opened_result(definition, lettered(definition, s).names.map(letter => Binding(letter, ANY_TERM)), s)
 	(plain.map(definition => written(definition) ?? function_typed(definition, tested_reads(definition, dispatch.reads, dispatch.types, s).map(value_type) + definition.parameters.drop(#dispatch.reads), s, dispatch.name).result) + generic.map(written)).map(type => kernel_type(type ?? ANY_TERM))
 }
