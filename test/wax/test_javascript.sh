@@ -22,6 +22,9 @@ check "an object's member is set" "$(js_says 'use js URL
 page = URL("https://a.org/docs")
 page.hash = "top"
 print page.href')" "https://a.org/docs#top"
+check "a member named like a library's word is the object's" "$(js_says 'use js URL
+page = URL("https://a.org/docs?lang=en")
+print page.searchParams.get("lang")')" "en"
 check "a wax function given is one JavaScript calls" "$(js_says 'use js Array
 print Array.from([1, 2], x => x * 2)')" "[2, 4]"
 check "a failure of JavaScript is caught" "$(js_says 'use js URL

@@ -1,0 +1,19 @@
+# an object the program knows no type of answers for the names no word takes it by (wiki/aspect.md): the library's words
+# of the same name keep their own values
+use test.check
+
+class Remote { path: text }
+#(of: Remote, name: text): any := Remote(of.path + "." + name)
+call(of: Remote): any := {
+	given: list<any> = [of.path]
+	given
+}
+call(of: Remote, one: any): any := of.path + "(${one})"
+text(of: Remote): text := "remote " + of.path
+held: any = Remote("r")
+check("a member named like a library's word is called with an argument", held.get("x"), "r.get(x)")
+check("and without", held.keys(), ["r.keys"])
+check("a word taking the object comes first", text(held), "remote r")
+entries: any = {k: 1}
+check("a map's own words stay the library's", entries.keys(), ["k"])
+check("and their results keep their type", #entries.keys(), 1)
