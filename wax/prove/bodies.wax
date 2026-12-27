@@ -356,8 +356,11 @@ step_entered(typed: TypedFunction, by_key: map<text, TypedFunction>) := {
 		hint("${assumed.name} is exported by its name only: ${refusal.message}")
 	}
 }
-# whether the function of this key states a law, whose proof its own verdict judges
-proves_law(key: (() -> text)?, by_key: map<text, TypedFunction>) as bool := annotation((by_key.get((key ?? return no)()) ?? return no).define, Proof) != ø
+# whether the function of this key has a verdict of its own, which judges its proof: a law, or one refused, which no key names any more
+proves_law(key: (() -> text)?, by_key: map<text, TypedFunction>) as bool := {
+	own = (key ?? return no)()
+	annotation((by_key.get(own) ?? return own != PROGRAM_KEY).define, Proof) != ø
+}
 # the given theorems entered once, before anything is proved, so a proof search changes nothing; one naming what this program never defines states nothing of it
 theorems_entered(by_key: map<text, TypedFunction>, s: TypingState) := {
 	for name in TYPES.theorems.filter(name => declaration(TYPES.environment, name) == ø) {

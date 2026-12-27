@@ -567,7 +567,7 @@ gamma_opened(typed: TypedFunction, s: TypingState, anew: bool) as Entering? := {
 		return ø
 	}
 	x.typing = yes
-	x.whose = () => instance_key(typed)
+	x.whose = () => if typed.define is Define then instance_key(typed) else typed.function.key
 	typed.unopened = ""
 	typed.gamma = x
 	x

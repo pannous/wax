@@ -298,6 +298,7 @@ STEPS := "steps(n: nat): nat := if n == 0 then 0 else steps(n - 1) + 1\n"
 check("a law at a number leaves no check to the run", checked("law_at_number", STEPS + "law three: steps(3) == 3 := refl"), "")
 check("a call given any int is checked when it runs", checked("call_at_int", STEPS + "at(k: int): int := steps(k)").contains("it >= 0"), yes)
 check("a law at a number below 0 is refused", verified("law_below", STEPS + "law low: steps(-1) == steps(-1) := refl").contains("refused by condition: it >= 0"), yes)
+check("a refused law with a proof says its refusal and nothing more", ["refl", "by steps"].map(proof => #verified("law_below_proof", STEPS + "law low: steps(-1) == steps(-1) := ${proof}").split("\n")), [1, 1])
 # a function that ends in returns, or gives a choice whose values enter the result's subtype, computes in a proof (wiki/proof.md "By induction")
 STEPS_BY_RETURNS := "steps(n: nat): nat := {\n\tif n == 0 { return 0 }\n\treturn steps(n - 1) + 1\n}\n"
 returned = verified("returns_computed", STEPS_BY_RETURNS + "law three: steps(3) == 3 := refl\nlaw same(n: nat): steps(n) == n := by induction")
