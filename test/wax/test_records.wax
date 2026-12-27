@@ -11,8 +11,8 @@ check("an any holding a class of another's shape shows its own class", ran("same
 check("a first record holding a list of itself", ran("first_tree", "class Tree { n: int; kids: list<Tree> }\nt = Tree(1, [Tree(2, [])])\n#t.kids"), "1")
 # a field given only its default has the default's type (wiki/class.md; OK warp-interviewer 2026-11-21 field-default-type)
 check("a field given only its default", ran("field_default", "class Counter { at = 0 }\nc = Counter()\nc.at += 2\nc.at + 1"), "3")
-# fields stand apart by ; or a new line (wiki/class.md): two run together are refused with the separated fields as the fix
-check("fields run together are refused, the fix separating them", ran("fields_together", "class Point { x: int y: int }\nprint(Point(1, 2).x)").contains("x: int; y: int"), yes)
+# a space ends a field as it ends any value in braces (wiki/space.md, README.md)
+check("a field ends where the next one's name begins", ran("fields_together", "class Point { x: int y: int }\nprint(Point(1, 2).x)"), "1")
 /* an enum named as one the language has is the program's own (wiki/use.md: the nearest definition): `E.case` names
    a case of the program's E, never one of the language's E */
 check("a program's enum named as a language one has its own cases", ran("own_enum", "enum Separator { Space, Dash }\nprint(Separator.Dash)"), "Dash")
