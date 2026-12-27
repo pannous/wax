@@ -46,7 +46,7 @@
 — ran to its end
 ✓ the texts of any values are texts where a class gives its own without a result type
 ✓ each any value is shown by its own text
-— took 1 s
+— took 2 s
 — ran to its end
 wax app [check] <page.wax>  the page in a window of the system's web view (check: the text it shows, or its # check: lines checked, no window)
 ✓ no program named is a refusal
@@ -61,7 +61,7 @@ wax app [check] <page.wax>  the page in a window of the system's web view (check
 — ran to its end
 ✗ a check line's steps are done and the page's text compared: got no C function objc_autoreleasePoolPush in this executable or the libraries it links (objc), expected it runs
 ✓ a page is read in the web view
-— took 66 s
+— took 69 s
 — ran to its end
 ✓ a parameter's default fills a missing argument
 ✓ named arguments may come in any order
@@ -102,7 +102,7 @@ wax app [check] <page.wax>  the page in a window of the system's web view (check
 ✓ a call in parentheses converts its result
 ✓ as gives a function its result type
 ✓ as after a call picks the variant of that result
-— took 0 s
+— took 1 s
 — ran to its end
 ✓ as types a variable
 ✓ a variable typed by as picks the variant of that result
@@ -125,7 +125,7 @@ wax app [check] <page.wax>  the page in a window of the system's web view (check
 ✓ a map after = in a then part is the value it assigns
 ✓ ++ and -- increase and decrease by one
 ✓ a name given another type by writing it
-— took 1 s
+— took 2 s
 — ran to its end
 ✓ := with a pipe of functions binds their composition
 ✓ names parted by commas take a list's items
@@ -148,7 +148,7 @@ wax app [check] <page.wax>  the page in a window of the system's web view (check
 ✓ wax fast wraps the largest word + 1
 ✓ a loop over #xs gives its exact value
 ✓ wax fast gives the loop over #xs the same value
-— took 8 s
+— took 9 s
 — ran to its end
 ✓ a local named like a library word stays in its function
 ✓ a typed parameter
@@ -209,7 +209,7 @@ hint: /home/user/wax/test/test_block_page.wax line 39:78: the parameter counts r
 ✓ a parameter named block is a block
 ✓ times runs a block a number of times
 ["3", "4"]
-— took 1 s
+— took 2 s
 — ran to its end
 ✓ true and false are yes and no
 ✓ bool of a value is its truthiness
@@ -220,7 +220,7 @@ hint: /home/user/wax/test/test_block_page.wax line 39:78: the parameter counts r
 ✓ is_even is a predicate
 ✓ has asks a list for an item, as in does
 ✓ even and odd
-— took 1 s
+— took 0 s
 — ran to its end
 hint: /home/user/wax/test/test_broadcasting_page.wax line 7:104: doubled is applied to each item: check("a function whose parameter has no written type is applied to each item wh …
 ✓ map with a block applies it to each item
@@ -228,7 +228,7 @@ hint: /home/user/wax/test/test_broadcasting_page.wax line 7:104: doubled is appl
 ✓ a function whose parameter has no written type is applied to each item where it takes no list
 ✓ a function that takes a list is given the list
 ✓ a function of one text is applied to each text
-— took 1 s
+— took 0 s
 — ran to its end
 ✓ a function of one number broadcasts over a list
 ✓ abs broadcasts over a list
@@ -284,7 +284,7 @@ hint: /home/user/wax/test/test_call_page.wax line 6:51: the parameter counts rea
 — ran to its end
 ✓ 0 is false in a condition
 ✓ an empty list is false in a condition
-— took 0 s
+— took 1 s
 — ran to its end
 ✓ a chain with every link there gives its value
 ✓ a missing first link gives the default
@@ -308,7 +308,7 @@ hint: /home/user/wax/test/test_call_page.wax line 6:51: the parameter counts rea
 ✓ a machine-wide channel gives a map as it was sent
 ✓ and its values in the order they were sent
 ✓ every channel of the name receives each value
-— took 7 s
+— took 8 s
 — ran to its end
 ✓ send v to ch is ch.send(v)
 ✓ channel "chat" is the machine-wide channel of that name, listening from its assignment on
@@ -331,7 +331,7 @@ hint: /home/user/wax/test/test_call_page.wax line 6:51: the parameter counts rea
 ✓ chars lists a text's characters
 ✗ # sets a character safely: got "abc", expected "aβc"
 ✓ count graphemes of a text counts the characters a reader sees
-— took 26 s
+— took 28 s
 — ran to its end
 ✓ a function given to a name is that function
 ✓ a getter reads a changed variable at each use, no global needed
@@ -343,7 +343,7 @@ hint: /home/user/wax/test/test_call_page.wax line 6:51: the parameter counts rea
 ✓ a getter sees a list changed in place
 ✓ a block reads a global variable as it is when called
 ✓ a constant built by a call without effects is built once, at its first read, and kept
-— took 1 s
+— took 0 s
 — ran to its end
 ✗ interpret runs a block fully: got line 18:39: nothing defines interpret, neither as a function nor as a field of int: check("interpret runs a block fully", interpret three, 3), expected it compiles
 ✗ o = {s1: a+b, s2 := a+b}: got line 20:11: a statement is computed without acting, so a proof can state it: o = {s1: a+b, s2 := a+b}, expected it compiles
@@ -355,11 +355,11 @@ hint: /home/user/wax/test/test_call_page.wax line 6:51: the parameter counts rea
 ✓ def with a colon defines
 ✓ a block runs by a call
 ✓ a block parameter takes its argument unevaluated
-— took 6 s
+— took 5 s
 — ran to its end
 ✓ # and // both start a comment
 ✓ there is no difference between statements and expressions: an if gives a value
-— took 0 s
+— took 1 s
 — ran to its end
 ✓ init runs for a call of the class
 ✓ init takes arguments other than the fields
@@ -371,7 +371,7 @@ hint: /home/user/wax/test/test_call_page.wax line 6:51: the parameter counts rea
 ✓ init gives an id to a person of no data
 ✓ init changes the name given, in braces and in brackets
 ✓ a copy keeps its fields as they are
-— took 1 s
+— took 2 s
 — ran to its end
 ✓ inside a method bare field names write the receiver
 ✓ a plain value in a class body is a per-instance default
@@ -421,7 +421,7 @@ hint: /home/user/wax/test/test_call_page.wax line 6:51: the parameter counts rea
 ✓ a value of a class extending another fits a place typed by it
 ✓ a class name of several words is one name
 ✓ a class name of several words prints with a hyphen
-— took 5 s
+— took 6 s
 — ran to its end
 ✓ short options combined, = values, many, positionals and --
 ✓ --no-, a negative number, a choice
@@ -480,7 +480,7 @@ hint: /home/user/wax/test/test_call_page.wax line 6:51: the parameter counts rea
 ✓ a named color is found by its name
 ✓ a color as its CSS number, alpha last
 ✓ a color from a hex code
-— took 1 s
+— took 2 s
 — ran to its end
 ✓ colors in a list print as their names, by color's own text
 — took 1 s
@@ -604,7 +604,7 @@ hint: /home/user/wax/test/test_call_page.wax line 6:51: the parameter counts rea
 — took 1 s
 — ran to its end
 ✓ a const name reads its value
-— took 1 s
+— took 0 s
 — ran to its end
 ✓ a var name may change inside
 — took 1 s
@@ -615,7 +615,7 @@ hint: /home/user/wax/test/test_call_page.wax line 6:51: the parameter counts rea
 ✓ Ruby's initialize names the init
 ✓ PHP's __construct names the init
 ✓ an optional field may be left out
-— took 0 s
+— took 1 s
 — ran to its end
 ✓ a float made into an int is cut, written either way: int(2.7)
 ✓ a float made into an int is cut, written either way: 2.7 as int
@@ -666,7 +666,7 @@ hint: /home/user/wax/test/test_call_page.wax line 6:51: the parameter counts rea
 ✓ as takes the other spellings of list of int, int[] and [int]
 ✓ a range as list, in a typed name and as a result
 ✓ a list of texts is given where a list of ints or texts is wanted
-— took 2 s
+— took 3 s
 — ran to its end
 hint: /home/user/wax/test/test_conversion_page.wax line 51:46: write cast for as!
 hint: /home/user/wax/test/test_conversion_page.wax line 26:32: text here calls the function: the nearer text is a text: number_shown(text: text) := (3 as text) + text
@@ -702,14 +702,14 @@ hint: /home/user/wax/test/test_conversion_page.wax line 49:14: the nearer cast d
 ✓ the wanted type chooses the rule cast calls
 ✓ as! is another spelling of cast
 ✓ a variable may be named cast, before a block too
-— took 1 s
+— took 2 s
 — ran to its end
 ✓ a list of ints is repacked as bytes, the same items
 ✓ an int is made an i32 as written
 ✓ an int too big for an i32 raises under as, as its maker does
 ✓ 2^63 as an i64 raises, an error that can be caught
 ✓ an any as a list of anys keeps the checked cast
-— took 1 s
+— took 0 s
 — ran to its end
 hint: /home/user/wax/test/test_cpp.wax line 11:46: the nearer f does not take (exact) as it is, so this calls the other:
   f(n), line 12 of test_cpp.wax
@@ -719,7 +719,7 @@ hint: /home/user/wax/test/test_cpp.wax line 11:46: the nearer f does not take (e
 ✓ long long is C's int64
 ✓ 0.1f + 0.2 ≈ 0.30000000000000004
 ✓ a function named f is called beside the suffix
-— took 1 s
+— took 0 s
 — ran to its end
 ✓ the next quarter hour
 ✓ weekdays by name, a range
@@ -734,12 +734,12 @@ hint: /home/user/wax/test/test_cpp.wax line 11:46: the nearer f does not take (e
 — took 1 s
 — ran to its end
 ✓ an if after a statement runs it when the condition holds
-— took 1 s
+— took 0 s
 — ran to its end
 ✗ numbered = {1:2 3:4}: got line 4:13: no local_time takes (int, int, LocalTime); the nearest:, expected it compiles
 ✗ a map with number keys needs no commas: got line 5:49: no # takes (function, int); the nearest:, expected it compiles
 
-— took 2 s
+— took 3 s
 — ran to its end
 ✓ a quoted field keeps its comma
 ✓ the rows under the header as maps
@@ -815,14 +815,14 @@ hint: /home/user/wax/test/test_cpp.wax line 11:46: the nearer f does not take (e
 ✓ that list holds the very nodes
 ✓ nodes separated by spaces name each other as nodes with commas do
 ✓ nodes separated by spaces are the list of them
-— took 2 s
+— took 1 s
 — ran to its end
 ✓ parse gives the node data gives
 ✓ the node words read parsed data
 ✓ a text that does not parse is an error try catches
 ✓ quoted code remembers its line
 ✓ quoted code remembers its column
-— took 1 s
+— took 2 s
 — ran to its end
 ✓ a decision whose condition holds lets the program go on
 ✓ a decision whose condition fails raises
@@ -832,10 +832,10 @@ hint: /home/user/wax/test/test_cpp.wax line 11:46: the nearer f does not take (e
 — ran to its end
 ✓ := declares code with it as its parameter
 ✓ def declares a function
-— took 1 s
+— took 0 s
 — ran to its end
 ✓ fun declares a function as def does
-— took 1 s
+— took 0 s
 — ran to its end
 wax dev <page.wax> [port]  the page served at http://localhost:8008, rebuilt and reloaded when it changes
 ✓ no page named is a refusal
@@ -854,22 +854,22 @@ wax dev: version 1 built
 ✓ and the version is served
 ✓ the page is answered with the dev script
 ✓ the state says the version
-— took 12 s
+— took 13 s
 — ran to its end
 ✓ the edits from one list to another
 ✓ a unified diff of two texts
 ✓ a unified diff applied gives the new text
 ✓ how alike two words are
-— took 1 s
+— took 2 s
 — ran to its end
 ✓ use draw gives a canvas to paint on
 ✓ a circle covers its center
 ✓ clear(paper) leaves the paper where nothing is drawn
 ✓ a rect covers the pixels it spans
 ✓ a line covers the pixels it runs through
-painted 320×200: /tmp/warp-9xEsAA/paint.png
+painted 320×200: /tmp/warp-XTPM9f/paint.png
 ✓ save writes the canvas as a PNG
-painted 40×40: /tmp/warp-9xEsAA/paint-2.png
+painted 40×40: /tmp/warp-XTPM9f/paint-2.png
 ✓ plot draws a function's graph from its lowest value to its highest
 ✓ window.possible tells that a run without a window opens none
 ✓ text_mask gives a width, a height and a number for each pixel
@@ -878,12 +878,12 @@ painted 40×40: /tmp/warp-9xEsAA/paint-2.png
 ✓ a canvas given another size is blank again
 — took 18 s
 — ran to its end
-painted 640×480: /tmp/warp-SXBD4Y/paint.png
+painted 640×480: /tmp/warp-Mz7GeP/paint.png
 ✓ show() shows the canvas a used module drew on
-— took 25 s
+— took 26 s
 — ran to its end
 ✓ writing canvas.width and canvas.height makes a canvas of that many pixels
-— took 10 s
+— took 11 s
 — ran to its end
 ✓ a phrase parameter takes the rest of the line as text
 ✓ parentheses stop a phrase
@@ -899,14 +899,14 @@ painted 640×480: /tmp/warp-SXBD4Y/paint.png
 ✓ a call with a phrase goes on after as
 ✓ one quoted text in a call's parentheses is that text
 ✓ more than one is the phrase as written
-— took 1 s
+— took 2 s
 — ran to its end
 ✗ query(q: data) := q: got line 11:10: nothing defines data, neither the program nor the library; did you mean Data?: query(q: data) := q, expected it compiles
 ✗ asked = query {select: [name age], from: people}: got line 12:9: nothing defines query, neither the program nor the library; did you mean every?: asked = query {select: [name age], from: people}, expected it compiles
 ✗ a data parameter keeps bare words as symbols: got this map has no key "from"; write m[key] default 0 or m.get(key), expected it runs
 ✗ a data parameter keeps the structure: got this map has no key "select"; write m[key] default 0 or m.get(key), expected it runs
 ✓ a raw block keeps its foreign text verbatim
-— took 196 s
+— took 210 s
 — ran to its end
 ✓ items of two types make a list of anything
 ✓ a known and an unknown value choose the same definition: describe(3)
@@ -974,10 +974,10 @@ painted 640×480: /tmp/warp-SXBD4Y/paint.png
 — took 1 s
 — ran to its end
 ✓ each used as a value maps
-— took 1 s
+— took 0 s
 — ran to its end
 ✓ a magnitude's feed is the highest floor below it
-— took 3 s
+— took 4 s
 — ran to its end
 ⊘ test_earthquakes_wanted.wax: skipped, no answer from earthquake.usgs.gov (curl: (56) CONNECT tunnel failed, response 403)
 — took 0 s
@@ -987,7 +987,7 @@ painted 640×480: /tmp/warp-SXBD4Y/paint.png
 ✓ an emit gets the value of the program's handler, however deep the call
 ✓ a function limited to IO in its signature prints, and its effects are IO
 ✓ a function that changes a list it is given has the effect State
-— took 43 s
+— took 48 s
 — ran to its end
 ✓ lists multiplied item by item
 ✓ each item plus a number
@@ -1006,7 +1006,7 @@ painted 640×480: /tmp/warp-SXBD4Y/paint.png
 — ran to its end
 ✗ ?. reads the property of a value that is there: got line 4:63: (Get {"a": 1} "?."): int is no function to call: check("?. reads the property of a value that is there", {a: 1}?.a, 1), expected it compiles
 
-— took 5 s
+— took 6 s
 — ran to its end
 ✓ base64
 ✓ base32 and base32hex
@@ -1210,7 +1210,7 @@ painted 640×480: /tmp/warp-SXBD4Y/paint.png
 ✓ x() runs a block once
 ✓ x! runs nothing, it unwraps an optional
 ✓ a glued group calls a function value
-— took 1 s
+— took 0 s
 — ran to its end
 ✗ eval runs its text as a separate program, values given explicitly: got line 4:88: the typing stage reads only kernel forms: check("eval runs its text as a separate program, values given explicitly", eval( …, expected it compiles
 
@@ -1251,7 +1251,7 @@ painted 640×480: /tmp/warp-SXBD4Y/paint.png
 ✓ divide by zero is raised
 ✓ whole numbers divide exactly
 ✓ exact x = …, x: exact = …
-— took 1 s
+— took 2 s
 — ran to its end
 ✓ [] selects from 0
 ✓ # selects from 1
@@ -1301,7 +1301,7 @@ painted 640×480: /tmp/warp-SXBD4Y/paint.png
 ✓ next gives the next event
 ✓ next gives ø once the feed ended
 ✓ an event of a feed of maps reads its entries with a dot
-— took 6 s
+— took 7 s
 — ran to its end
 ✗ class aged { age as int }: got line 4:18: a class member is a field, `name: type` (`addresses: list<text>`) or `name = default`, or a method `name(…) := …`: class aged { age as int }, expected it compiles
 ✓ as gives a field its type
@@ -1322,11 +1322,11 @@ painted 640×480: /tmp/warp-SXBD4Y/paint.png
 ✓ a fresh temporary file is empty
 ✓ after a change of folder the working folder is the new one
 ✓ a relative path starts from the working folder of now
-— took 2 s
+— took 3 s
 — ran to its end
 ✓ a final name reads its value, as a const one does
 ✓ a val name reads its value, as a const one does
-— took 0 s
+— took 1 s
 — ran to its end
 ✓ the end of a range is read once, before the first round
 ✓ for over a range without a name gives each number as it, .. excluding the end
@@ -1385,7 +1385,7 @@ painted 640×480: /tmp/warp-SXBD4Y/paint.png
 — took 1 s
 — ran to its end
 ✓ &f refers to a function without calling it
-— took 0 s
+— took 1 s
 — ran to its end
 ✓ a value given to a global is the program's value
 ✓ a global read back
@@ -1502,7 +1502,7 @@ bell
 ✓ a function changing its list<any> changes the one an any holds
 ✓ a list of other items it would change stops the call, naming the copy
 ✓ a list an any holds is itself beside a list<any>, never a copy
-— took 6 s
+— took 7 s
 — ran to its end
 ✓ a memoized function runs once per argument
 ✓ retry until it succeeds
@@ -1564,7 +1564,7 @@ bell
 ✓ a text word needs no `use text`
 ✓ an exported function writes its result type in every way a function does
 ✓ a type's word where a function is wanted is its conversion
-— took 2 s
+— took 3 s
 — ran to its end
 ✓ a bare function parameter takes any function value
 ✓ functions of one signature in one list, called as chosen: chosen_results#1
@@ -1663,7 +1663,7 @@ nothing given
 ✓ the perimeter of a 4 by 3 rectangle
 ✓ a hexagon of radius 1 has the perimeter 6
 ✓ a regular polygon starts straight right of its center
-— took 1 s
+— took 2 s
 — ran to its end
 ✓ a function changes a global of its file
 ✓ a function value given as any reads a global declared below it
@@ -1679,7 +1679,7 @@ hint: gpu { … } runs on the CPU here, exact in f64
 ✓ gpu { … } runs a map on the graphics card
 ✓ @cpu before a definition is cpu { … } around it
 ✗ a field drawn on the graphics card is read back on the CPU: got 0, expected 1
-— took 147 s
+— took 146 s
 — ran to its end
 ✓ the cheapest path
 ✓ a path's cost
@@ -1693,7 +1693,7 @@ hint: gpu { … } runs on the CPU here, exact in f64
 ✓ the minimum spanning tree
 ✓ disjoint sets joined by unite
 ✓ unite says whether two sets became one
-— took 3 s
+— took 4 s
 — ran to its end
 ✓ the cyclic group of 5 has 5 elements and is an abelian group
 ✓ an element's order in the cyclic group of 6
@@ -1816,7 +1816,7 @@ hint: gpu { … } runs on the CPU here, exact in f64
 ✓ … is a range too
 ✓ a negative position counts from the end
 ✓ a negative index counts from the end
-— took 12 s
+— took 11 s
 — ran to its end
 ✓ INI sections and top-level keys, values kept as texts
 ✓ INI written
@@ -1844,14 +1844,14 @@ hint: gpu { … } runs on the CPU here, exact in f64
 ✓ the texts of ints, characters, yes and no
 ✓ a hole shows its value beside a parameter named text
 ✓ a dollar without braces and an escaped hole stay text
-— took 1 s
+— took 0 s
 — ran to its end
-✗ use interpret: got line 3:1: no module interpret: neither interpret.wax nor interpret.warp beside the program or in /home/user/wax/data/wax-tests/wax1-1eb926d0b2be60cf/bin/wax-seed/lib and its folders: use interpret, expected it compiles
+✗ use interpret: got line 3:1: no module interpret: neither interpret.wax nor interpret.warp beside the program or in /home/user/wax/data/wax-tests/wax1-30ff7a290e823e99/bin/wax-seed/lib and its folders: use interpret, expected it compiles
 ✗ interpret runs a text as code: got line 6:40: nothing defines interpret, neither as a function nor as a field of text: check("interpret runs a text as code", interpret("3 * 4"), 12), expected it compiles
 ✗ with: names the values the code sees: got line 8:66: the typing stage reads only kernel forms: check("with: names the values the code sees", interpret("x * 2", with: { x: x }) …, expected it compiles
 ✗ interpret runs a block fully: got line 9:39: nothing defines interpret, neither as a function nor as a field of int: check("interpret runs a block fully", interpret({ 6 * 7 }), 42), expected it compiles
 5
-— took 2 s
+— took 3 s
 — ran to its end
 ✓ half-open extents that touch share no point
 ✓ overlapping extents merged, sorted
@@ -1869,13 +1869,13 @@ hint: gpu { … } runs on the CPU here, exact in f64
 ✓ it belongs to the innermost block
 ✓ it is the last result at the top level
 ✓ it is the last statement's value
-— took 1 s
+— took 0 s
 — ran to its end
 ✗ all are puts the item left of an operator: got line 7:66: nothing defines are, neither the program nor the library; did you mean pre?: check("all are puts the item left of an operator", all [1, 2, 3] are > 1, no), expected it compiles
 ✓ that filters a list in English
 ✓ all are tests every item with a word called on it
 ✓ that are keeps the items is says yes for
-— took 1 s
+— took 2 s
 — ran to its end
 ✓ a list of any values joins their texts, a class's own among them
 — took 1 s
@@ -1928,7 +1928,7 @@ hint: gpu { … } runs on the CPU here, exact in f64
 ✓ a list of maps given as a list of a class stops the call, naming the cast that makes them
 ✓ a field cast does not find is still required
 ✓ a value of another type is named under cast too
-— took 3 s
+— took 4 s
 — ran to its end
 ✓ a pointer read
 ✓ a patch
@@ -1942,11 +1942,11 @@ hint: gpu { … } runs on the CPU here, exact in f64
 ✓ numbers, texts, arrays and combinators
 ✓ $ref, oneOf, additionalProperties
 ✓ a valid document has no errors
-— took 8 s
+— took 7 s
 — ran to its end
 ✓ a definition written with = after a head
 ✓ an assignment stays one
-— took 1 s
+— took 0 s
 — ran to its end
 ✓ .* multiplies item by item
 ✓ .+ adds item by item
@@ -2011,7 +2011,7 @@ hint: gpu { … } runs on the CPU here, exact in f64
 ✓ a class implements a trait
 ✓ a record takes its fields in brackets
 ✓ a class defines operators among its methods
-— took 2 s
+— took 3 s
 — ran to its end
 ✗ result: got line 51:17: nothing defines result, neither the program nor the library; did you mean rest?: check("result", result, 9), expected it compiles
 ✗ count ring.listeners: got line 21:41: nothing defines listeners, neither as a function nor as a field of function; did you mean Listener?: check("count ring.listeners", count ring.listeners, 2), expected it compiles
@@ -2052,7 +2052,7 @@ hint: gpu { … } runs on the CPU here, exact in f64
 ✓ r.type == R
 ✓ var x = 1; x = 2; x
 ✓ on alarm {level=it.level}; emit alarm{level:5}; level
-— took 118 s
+— took 119 s
 — ran to its end
 ✓ ?: takes the default to the right of an absent value
 ✓ ?: keeps a value that is there
@@ -2060,11 +2060,11 @@ hint: gpu { … } runs on the CPU here, exact in f64
 ✓ Int types a parameter and a result
 ✓ def takes a default parameter
 ✓ fun defines a function of one expression
-— took 0 s
+— took 1 s
 — ran to its end
 ✓ and binds tighter than or
 ✓ true and false are yes and no
-— took 0 s
+— took 1 s
 — ran to its end
 ✓ ⋁ and ∧ are or and and, ∧ binding tighter
 — took 1 s
@@ -2100,7 +2100,7 @@ hint: gpu { … } runs on the CPU here, exact in f64
 ✓ a law of a recursive function leaves the program's value alone
 ✓ a recursive function of an enum may be a subtype's condition
 ✓ a law with its proof leaves the program's value alone
-— took 0 s
+— took 1 s
 — ran to its end
 ✓ a list's length is its count
 ✓ a text's length is its count
@@ -2361,7 +2361,7 @@ handed 1
 ✓ a list of any shows each value as its own type shows it
 ✓ so does a list whose items' types are found
 ✓ and a value of one type or another
-— took 1 s
+— took 2 s
 — ran to its end
 ✓ a map's entries need no commas
 ✓ a semicolon parts the rows of a matrix
@@ -2374,7 +2374,7 @@ handed 1
 ✓ copy is deep
 ✓ clone is deep
 ✓ a list on the right of + concatenates onto a list of any
-— took 3 s
+— took 2 s
 — ran to its end
 ✓ a loop runs while its condition holds
 ✓ an early return's value
@@ -2416,7 +2416,7 @@ handed 1
 ✓ a name a loop gives a number is given a text after it
 ✓ a loop's own name is given a text after it
 ✓ a name an if gives a number is given a text after it
-— took 3 s
+— took 4 s
 — ran to its end
 ✓ the server says what it can do
 ✓ and that it is wax
@@ -2431,7 +2431,7 @@ handed 1
 ✓ go to definition finds where a name is defined
 ✓ hover shows the definition's line
 ✓ a file that does not compile has a diagnostic
-— took 11 s
+— took 12 s
 — ran to its end
 ✓ fast_sin and fast_cos within 1e-11 up to 1000
 ✓ fast_exp within 8e-14 relative
@@ -2439,7 +2439,7 @@ handed 1
 ✓ fast_pow of a negative base and a whole power
 ✓ fast_atan2 within 3e-12 radians
 ✓ two_to by squaring
-— took 27 s
+— took 26 s
 — ran to its end
 ✓ deep merge
 ✓ a path read
@@ -2454,7 +2454,7 @@ handed 1
 ✓ get_or, find_key, filter_values, map_values
 ✓ a copy grows apart from the first
 ✓ map.copy copies the lists inside
-— took 3 s
+— took 4 s
 — ran to its end
 ✓ a = {} starts an empty map
 ✓ a map's first value
@@ -2478,11 +2478,11 @@ handed 1
 ✓ a key named like no word reads an any's map entry
 ✓ a value of a union is a map where it holds one
 ✓ a missing key's error names the key
-— took 3 s
+— took 2 s
 — ran to its end
 ✗ set "a" of: held to: 1: got line 5:1: set takes 1 arguments, T: set "a" of: held to: 1, expected it compiles
 ✗ set … of: … to: writes an entry: got 0, expected 1
-— took 1 s
+— took 2 s
 — ran to its end
 ✓ a heading and a paragraph with emphasis and code
 ✓ a tight list
@@ -2549,7 +2549,7 @@ handed 1
 ✓ a loop in a block makes an element each round
 ✓ a text is escaped
 0
-— took 24 s
+— took 23 s
 — ran to its end
 ✓ the first literal arm that fits
 ✓ a match gives its arm's value: size(0)
@@ -2590,7 +2590,7 @@ handed 1
 — ran to its end
 ✓ a named list pattern takes a list apart
 ✓ a named list pattern builds a list of its parts
-— took 0 s
+— took 1 s
 — ran to its end
 ✓ a phrase head's type words name its parameters: assign a photo to a contact
 ✓ in each part of a head the last word names the parameter, the words before it its type
@@ -2627,14 +2627,14 @@ hint: /home/user/wax/test/test_math.wax line 18:44: the nearer sign does not tak
 ✓ a vector mirrored at a plane
 ✓ whole numbers beside floats in a dot product
 ✓ banker's rounding takes a half to the even number (wiki/Footguns.md)
-— took 13 s
+— took 12 s
 — ran to its end
 ✓ the determinant of a 2 by 2 matrix
 ✓ the solution of a linear system
 ✓ the inverse of a matrix
 ✓ the dot product of two vectors, of floats and of whole numbers
 ✓ matmul takes the dot product of each row and column
-— took 2 s
+— took 1 s
 — ran to its end
 ✓ copy writes bytes and counts them
 ✓ slice reads the bytes back
@@ -2689,7 +2689,7 @@ hint: /home/user/wax/test/test_math.wax line 18:44: the nearer sign does not tak
 ✓ a definition inside a call's brackets is one argument
 ✓ an operator's value is one item of the row
 ✓ a row of cases with a value among them stays cases
-— took 1 s
+— took 0 s
 — ran to its end
 ✓ return a, b gives several values, x, y = f() takes them apart: q
 ✓ return a, b gives several values, x, y = f() takes them apart: r
@@ -2699,7 +2699,7 @@ hint: /home/user/wax/test/test_math.wax line 18:44: the nearer sign does not tak
 — ran to its end
 ✓ use music gives sound's notes
 ✓ use music gives sound's midi numbers
-— took 9 s
+— took 10 s
 — ran to its end
 ✓ a ! whose result is of another type leaves the value alone
 ✓ sort! sorts a list in place
@@ -2711,13 +2711,13 @@ hint: /home/user/wax/test/test_math.wax line 18:44: the nearer sign does not tak
 — took 2 s
 — ran to its end
 ✓ a call ending in ! changes its value in place: x.upper! is x = x.upper()
-— took 0 s
+— took 1 s
 — ran to its end
 ✓ a variable's text grows with +=
 ✓ a variable takes another value
 ✓ a const list is a list
 ✓ uppercase is upper
-— took 0 s
+— took 1 s
 — ran to its end
 ✓ fetch gives a JSON answer as data
 ✓ fetch gives any other answer as its text
@@ -2738,7 +2738,7 @@ hint: /home/user/wax/test/test_math.wax line 18:44: the nearer sign does not tak
 ✓ a quoted pair's parts: key, value, operator and name
 ✓ a quoted call keeps its bracket
 ✓ a quoted list keeps its separator
-— took 3 s
+— took 2 s
 — ran to its end
 ✓ a symbol by its name
 ✓ a node's position
@@ -2796,7 +2796,7 @@ hint: /home/user/wax/test/test_normalization_page.wax line 9:31: write or for ||
 — took 1 s
 — ran to its end
 ✓ an optional field left out is missing
-— took 0 s
+— took 1 s
 — ran to its end
 ✓ 1/3 + 1/3 == 2/3
 ✓ a number next to a name multiplies it: 3x
@@ -2964,14 +2964,14 @@ hint: /home/user/wax/test/test_normalization_page.wax line 9:31: write or for ||
 ✓ a number glued after division multiplies the divisor
 ✓ a number glued after a power multiplies the exponent
 ✓ a fraction glyph is a number
-— took 1 s
+— took 0 s
 — ran to its end
 ✓ the root of x² - 2 between 0 and 2, by bisection
 ✓ the integral of x² from 0 to 3
 ✓ the roots of 1 - 3x + 2x², ascending
 ✓ a value between two points lies on their line
 ✓ the line through three points on y = 1 + 2x
-— took 2 s
+— took 1 s
 — ran to its end
 ✓ square 1 + 2
 ✓ √4+5
@@ -3081,12 +3081,12 @@ hint: /home/user/wax/test/test_normalization_page.wax line 9:31: write or for ||
 ✓ or gives the right side when the left is missing
 ✓ or keeps a value that is there, 0 too
 ✓ or runs its right side only when the left is missing
-— took 3 s
+— took 4 s
 — ran to its end
 ✓ digit runs compare as numbers
 ✓ a text as its runs
 ✓ equal texts, and a shorter text first
-— took 1 s
+— took 0 s
 — ran to its end
 ✓ command gives what a sh line printed
 ✓ exec gives what the command printed
@@ -3109,12 +3109,12 @@ hint: /home/user/wax/test/test_normalization_page.wax line 9:31: write or for ||
 ✓ its positions come along
 ✓ each kind of atom comes back
 ✓ a repeated subtree is written once
-— took 26 s
+— took 25 s
 — ran to its end
 ✗ named = (a:1 b:2 c:3): got line 4:10: the typing stage reads only kernel forms: named = (a:1 b:2 c:3), expected it compiles
 ✗ a group of pairs in round brackets is a named tuple: got line 5:1: no check takes (text, list<any>, int); the nearest:, expected it compiles
 
-— took 21 s
+— took 19 s
 — ran to its end
 ✓ two parts joined by one slash
 ✓ the folder of a path
@@ -3188,7 +3188,7 @@ hint: /home/user/wax/test/test_normalization_page.wax line 9:31: write or for ||
 ✓ a class's pattern names the fields it reads, .. leaves the others out
 ✓ a class's pattern takes only its instances, a field under another name too
 ✓ a parameter is a class's pattern
-— took 7 s
+— took 6 s
 — ran to its end
 ✗ [[1, 2], [3, [1, 5]]] find [1, x]: got line 42:75: nothing defines x, neither the program nor the library: check("[[1, 2], [3, [1, 5]]] find [1, x]", [[1, 2], [3, [1, 5]]] find [1, x], [2 …, expected it compiles
 ✗ match [4, 5, 6] { [a, ...rest] => value.length }: got line 23:98: no length takes (function); the nearest:, expected it compiles
@@ -3247,7 +3247,7 @@ hint: /home/user/wax/test/test_normalization_page.wax line 9:31: write or for ||
 ✓ a right turn around z turns x into y
 ✓ a point is written as it is built
 ✓ e1 meets e2 in e12
-— took 1 s
+— took 2 s
 — ran to its end
 ✓ x|f|g is g(f(x))
 ✓ a value piped into a call is its first argument
@@ -3367,7 +3367,7 @@ hint: /home/user/wax/test/test_normalization_page.wax line 9:31: write or for ||
 ✓ axioms of a law over a class
 ✓ axioms of a law over a case's shape
 ✓ a value of the enum is tested for the case's shape when the program runs
-— took 17 s
+— took 18 s
 — ran to its end
 ✓ a property is an assignment target
 ✓ a field written goes to its class's set
@@ -3384,9 +3384,9 @@ hint: /home/user/wax/test/test_normalization_page.wax line 9:31: write or for ||
   check(name: text, value: T, expected: T), line 3 of check.wax
 define check(a: text, b: Prop, c: text) to take them: check("a implies b between propositions is proved by a function from a's proofs  …
 ✗ test_proposition_page.wax compiled and ran
-— took 0 s
+— took 1 s
 — ran to its end
-✗ a statement over every n is a proposition: got /home/user/wax/data/wax-tests/wax1-1eb926d0b2be60cf/bin/wax-seed/lib/logic.wax line 20:36: b comes from markup, which logic cannot use: name it otherwise: Prop(b: bool): Prop := Equal(bool, b, yes), expected it compiles
+✗ a statement over every n is a proposition: got /home/user/wax/data/wax-tests/wax1-30ff7a290e823e99/bin/wax-seed/lib/logic.wax line 20:36: b comes from markup, which logic cannot use: name it otherwise: Prop(b: bool): Prop := Equal(bool, b, yes), expected it compiles
 ✗ True has its proof: got line 19:41: nothing defines intro, neither as a function nor as a field of Node; did you mean int_of?: check("True has its proof", type of True.intro, True), expected it compiles
 ✓ an equation is a bool, a proposition where one is wanted
 ✓ a false equation is a bool too
@@ -3441,7 +3441,7 @@ define check(a: text, b: Prop, c: text) to take them: check("a implies b between
 ✗ law lift_of(a: fraction): quotient.of(a).lift(f => sign(f.top * f.bottom)) == sign(a.top * a.bottom) := refl: got line 16:76: a statement is computed without acting, so a proof can state it: law lift_of(a: fraction): quotient.of(a).lift(f => sign(f.top * f.bottom)) == si …, expected it compiles
 ✗ law same: add_one == one_more := function_extensionality(n => add_commutes(n, 1)): got line 21:19: no == takes (function, function); the nearest:, expected it compiles
 ✗ type rational = quotient(fraction, same_value): got line 6:17: is: (Call quotient fraction same_value) names no type and no test: define a type (Call quotient fraction same_value), or (Call quotient fraction same_value)(x): bool: type rational = quotient(fraction, same_value), expected it compiles
-✗ law joined_values(a: fraction, b: fraction, h: same_value(a, b)): (quotient.of(a) as rational) == quotient.of(b) := quot: got /home/user/wax/data/wax-tests/wax1-1eb926d0b2be60cf/bin/wax-seed/types.wasm/quotients.wax line 9:17: is: quotient(fraction, same_value) names no type and no test: define a type quotient(fraction, same_value), or quotient(fraction, same_value)(x): bool: rational, expected it compiles
+✗ law joined_values(a: fraction, b: fraction, h: same_value(a, b)): (quotient.of(a) as rational) == quotient.of(b) := quot: got /home/user/wax/data/wax-tests/wax1-30ff7a290e823e99/bin/wax-seed/types.wasm/quotients.wax line 9:17: is: quotient(fraction, same_value) names no type and no test: define a type quotient(fraction, same_value), or quotient(fraction, same_value)(x): bool: rational, expected it compiles
 ✗ made_set: set<int> = quotient.of([2, 1, 2]): got refused by not a function: set is a Type, no function, and is given int, expected it compiles
 ✓ values the relation joins are equal
 ✓ quotient.of makes a value of the quotient
@@ -3461,7 +3461,7 @@ define check(a: text, b: Prop, c: text) to take them: check("a implies b between
 ✓ random_bytes(n) gives n bytes of the host's randomness, new each time
 ✓ random of a list is one of its items
 ✓ random of an enum is one of its cases, each in time
-— took 2 s
+— took 1 s
 — ran to its end
 ✓ random of a list picks an item
 ✓ random bool is a bool
@@ -3480,7 +3480,7 @@ define check(a: text, b: Prop, c: text) to take them: check("a implies b between
 — took 0 s
 — ran to its end
 ✓ a range shows as written
-— took 0 s
+— took 1 s
 — ran to its end
 ✓ a range includes its end
 ✓ upto stops before its end
@@ -3605,7 +3605,7 @@ hint: /home/user/wax/test/test_records_used.wax line 14:12: the nearer marked do
 ✗ x = a{: got line 6:5: nothing defines parent, neither the program nor the library; did you mean print?: c{ parent=$a }, expected it compiles
 ✗ a node refers back to an enclosing node by name with $: got line 8:65: nothing defines x, neither the program nor the library: check("a node refers back to an enclosing node by name with $", x.c.parent.b, 2), expected it compiles
 
-— took 1 s
+— took 2 s
 — ran to its end
 ✓ dir of a list answers once for the list, with its type's words
 ✓ whatever its items are
@@ -3675,7 +3675,7 @@ hint: /home/user/wax/test/test_records_used.wax line 14:12: the nearer marked do
 ✓ more than nine groups
 ✓ $0 is the whole match
 ✓ events reach their handlers beside regex
-— took 20 s
+— took 19 s
 — ran to its end
 ✓ matches as an infix word
 — took 2 s
@@ -3720,18 +3720,18 @@ hint: /home/user/wax/test/test_records_used.wax line 14:12: the nearer marked do
 ✓ a route's body reads its parameters by name
 ✓ a parameter is a name in its route's block, :width:int an int
 ✓ a parameter's name is its route's, whatever else has it
-— took 3 s
+— took 4 s
 — ran to its end
 ✓ a route's parameter is its block's it.name
 ✓ a route's parameter is a name in its block
 ✓ a route's :n:int parameter is an int
-— took 3 s
+— took 4 s
 — ran to its end
 ✓ dx
 ✓ for and until take do and end, one after the other
 ✓ a loop in a function's block
 ✓ a loop in braces stays
-— took 1 s
+— took 0 s
 — ran to its end
 ✓ unless runs its body when the condition is no
 ✓ unless skips its body when the condition is yes
@@ -3777,10 +3777,10 @@ hint: /home/user/wax/test/test_records_used.wax line 14:12: the nearer marked do
 ✓ a case with fields or a spelling by its name too
 ✓ a hole of an enum leaves any other word
 ✓ a rule takes a definition behind any word of an enum
-— took 1 s
+— took 2 s
 — ran to its end
 ✓ a text starts with another
-— took 1 s
+— took 0 s
 — ran to its end
 ✓ a whole number past 64 bits stays exact
 — took 1 s
@@ -3790,7 +3790,7 @@ hint: /home/user/wax/test/test_records_used.wax line 14:12: the nearer marked do
 ✓ a tree's natural height is between 1 and 50 meters
 ✓ every thing stands upright on the ground
 ✓ a scene is drawn as triangles, twelve a box
-— took 2 s
+— took 1 s
 — ran to its end
 ✓ a path written without quotes is a path
 ✓ a path is a text too
@@ -3810,7 +3810,7 @@ hint: /home/user/wax/test/test_records_used.wax line 14:12: the nearer marked do
 ✓ tilde ranges and wildcards
 ✓ a range of sets
 ✓ a prerelease only in a range naming its version
-— took 1 s
+— took 2 s
 — ran to its end
 ✓ a raw block keeps its own operators and words
 ✓ a block without an entry is a fragment shader's body
@@ -3823,7 +3823,7 @@ hint: /home/user/wax/test/test_records_used.wax line 14:12: the nearer marked do
 ✓ a field written through a second name changes the instance both names see
 ✓ a function that adds to its list parameter changes the caller's list
 ✓ x.copy() copies
-— took 0 s
+— took 1 s
 — ran to its end
 ✓ ls: the names, sorted, the hidden ones left out
 ✓ cat: a file's text
@@ -3839,7 +3839,7 @@ hint: /home/user/wax/test/test_records_used.wax line 14:12: the nearer marked do
 ✓ touch makes a missing file empty
 ✓ pwd is the working folder
 ✓ which finds a program on the PATH, ø for none
-— took 3 s
+— took 4 s
 — ran to its end
 ✓ numbers and bools shown: show(3)
 ✓ numbers and bools shown: show(3.5)
@@ -3856,7 +3856,7 @@ hint: /home/user/wax/test/test_records_used.wax line 14:12: the nearer marked do
 — ran to its end
 ✓ without a window the paint loop runs once
 ✓ each frame emits the frame event
-— took 9 s
+— took 10 s
 — ran to its end
 ✓ × is *, and binds tighter than +
 — took 1 s
@@ -3984,7 +3984,7 @@ hint: /home/user/wax/test/test_significant_whitespace_page.wax line 14:68: a bla
 ✓ two splats read back as two
 ✓ splats in front of the eye ordered by depth, the ones behind left out
 ✓ a splat's depth is its distance along the view
-— took 2 s
+— took 1 s
 — ran to its end
 ✓ 10%
 ✓ 50 % of 200
@@ -3999,7 +3999,7 @@ hint: /home/user/wax/test/test_significant_whitespace_page.wax line 14:68: a bla
 ✓ the text module's words need no use
 ✓ the map module's words need no use
 ✓ a relative path made absolute starts at the root and ends with the path, an absolute one stays
-— took 1 s
+— took 2 s
 — ran to its end
 ✓ a value kept in the database is read back by its name
 ✓ database and local are storage
@@ -4032,7 +4032,7 @@ hint: /home/user/wax/test/test_significant_whitespace_page.wax line 14:68: a bla
 ✗ stored_save("users", [User("Ada", 36), User("Bo", 20)]): got line 9:1: nothing defines stored_save, neither as a function nor as a field of text: stored_save("users", [User("Ada", 36), User("Bo", 20)]), expected it compiles
 ✗ a stored table gives its rows back as instances: got line 10:58: nothing defines stored_table, neither as a function nor as a field of text: check("a stored table gives its rows back as instances", stored_table("users", U …, expected it compiles
 ✓ a stored variable keeps its value
-— took 9 s
+— took 8 s
 — ran to its end
 ✓ each letter's vowel point is one more code point
 ✓ count counts code points
@@ -4051,7 +4051,7 @@ hint: /home/user/wax/test/test_significant_whitespace_page.wax line 14:68: a bla
 ✓ the lines of a text
 ✓ upper and lower know all of Unicode
 ✓ upper is Pure, and its helpers' names are free
-— took 1 s
+— took 0 s
 — ran to its end
 ✗ names.upper is upper names: got line 15:42: no upper takes (list<text>); the nearest:, expected it compiles
 ✓ for each byte walks the UTF-8 bytes
@@ -4061,7 +4061,7 @@ hint: /home/user/wax/test/test_significant_whitespace_page.wax line 14:68: a bla
 ✓ upper knows all of Unicode
 ✓ letters of a text are its Unicode letters
 ["a", "b"]
-— took 3 s
+— took 2 s
 — ran to its end
 ✓ levenshtein counts the fewest single-character edits
 ✓ levenshtein counts characters, not bytes
@@ -4191,7 +4191,7 @@ hint: /home/user/wax/test/test_significant_whitespace_page.wax line 14:68: a bla
 ✓ a list of any item type has a condition on an earlier field
 ✓ a list of any item type not meeting its condition is refused
 ✓ a new type's base value is given where one may be missing
-— took 7 s
+— took 6 s
 — ran to its end
 ✓ a subtype may give its own text
 ✓ a subtype is still its parent: + gives an int
@@ -4229,7 +4229,7 @@ hint: /home/user/wax/test/test_significant_whitespace_page.wax line 14:68: a bla
 ✓ a comparison after a switch compares its value
 ✓ a match with a type as key stands in a call's brackets
 ✓ a guard reads the name a typed key gives
-— took 2 s
+— took 1 s
 — ran to its end
 ✓ switch picks the case of the value's key
 ✓ case may stand before a case
@@ -4405,11 +4405,11 @@ hint: "2" spells a number and is joined as a text: int("2") for its number
 ✓ a named letter starts a range
 ✓ 'a' through 'z' is the alphabet
 ✓ a range of positions takes a text's characters
-— took 1 s
+— took 0 s
 — ran to its end
 ✓ wait waits on a shared value, await gives its value
 ✓ await of a cancelled task gives the fallback
-— took 5 s
+— took 4 s
 — ran to its end
 ✓ an instant in a pattern with names
 ✓ a text read by a pattern
@@ -4431,7 +4431,7 @@ hint: "2" spells a number and is joined as a text: int("2") for its number
 ✓ a date's fields
 ✓ dates compare in time's order
 ✓ today is the date now
-— took 3 s
+— took 4 s
 — ran to its end
 ✓ a date literal plus a day
 ✓ a date's field
@@ -4445,7 +4445,7 @@ hint: "2" spells a number and is joined as a text: int("2") for its number
 ✓ a date literal is a date
 ✓ in places an instant in a zone
 ✓ 15:00 is a local time
-— took 3 s
+— took 2 s
 — ran to its end
 ✓ Berlin is two hours east of UTC in summer
 ✓ and one in winter
@@ -4455,13 +4455,13 @@ hint: "2" spells a number and is joined as a text: int("2") for its number
 ✓ a date with a time and Z is an instant
 ✓ a date with a time is a wall time
 ✓ a date with a time and a zone is that place's time
-— took 3 s
+— took 2 s
 — ran to its end
 ✓ a handler never runs in the middle of main
 ✓ a local time is a value, an entry's too, and a slice stays one
 ✓ a weekly timer comes again seven days later, an hour of summer time aside
 ✓ a timer beats beside the daily ones, which wait for their hour
-— took 30 s
+— took 31 s
 — ran to its end
 ✓ TOML tables and arrays
 ✓ TOML written
@@ -4484,7 +4484,7 @@ hint: "2" spells a number and is joined as a text: int("2") for its number
 ✓ a trait's field holds a value of each class
 ✓ a trait's result is a value of each class
 ✓ a trait's list takes a value of each class
-— took 2 s
+— took 3 s
 — ran to its end
 ✓ a number is Comparable
 ✓ sort uses a class's compare
@@ -4527,7 +4527,7 @@ hint: "2" spells a number and is joined as a text: int("2") for its number
 — ran to its end
 ✓ and gives its first operand when it is falsy
 ✓ or gives a default for a missing value
-— took 0 s
+— took 1 s
 — ran to its end
 ✓ try … else gives a missing value's fallback to the name
 ✓ return inside try and inside catch leaves the function with its value
@@ -4537,7 +4537,7 @@ hint: "2" spells a number and is joined as a text: int("2") for its number
 — took 1 s
 — ran to its end
 ✓ type of a value names its inferred type
-— took 1 s
+— took 0 s
 — ran to its end
 ✓ a type after a colon types a variable
 ✓ a field typed with ? may hold ø
@@ -4626,7 +4626,7 @@ hint: "2" spells a number and is joined as a text: int("2") for its number
 ✓ a type a function computes holds what its body's type holds
 ✓ a type a function computes refuses what its body's type refuses
 ✓ a nested function's value is its own in each instance
-— took 7 s
+— took 6 s
 — ran to its end
 ✓ a typed rule fires on its type
 ✓ a typed rule leaves another type alone
@@ -4706,12 +4706,12 @@ hint: "2" spells a number and is joined as a text: int("2") for its number
 ✓ an instance is called through its call methods
 ✓ a class or an enum is given as a type
 ✓ a result n * int is a list of ints
-— took 3 s
+— took 4 s
 — ran to its end
 ✓ an enum T leaves the types module's list<T> generic: [1, 2].reverse()
 ✓ an enum T leaves the types module's list<T> generic: ["x", "y"].join(",")
 ✓ an enum T is that type in the program's own code: [T.tea, T.tee].reverse()#1 == T.tee
-— took 1 s
+— took 0 s
 — ran to its end
 ✓ a one-letter type is generic, every T of a signature the same, the more specific overload wins: text(1 === 1)
 ✓ a one-letter type is generic, every T of a signature the same, the more specific overload wins: text(0 === false)
@@ -4724,13 +4724,13 @@ hint: "2" spells a number and is joined as a text: int("2") for its number
 — took 1 s
 — ran to its end
 ✓ an unannotated name reads the field of what it holds
-— took 1 s
+— took 0 s
 — ran to its end
 ✓ a slider starts in the middle of its range
 ✓ a slider given a value in its range starts there
 — took 1 s
 — ran to its end
-hint: /home/user/wax/data/wax-tests/wax1-1eb926d0b2be60cf/bin/wax-seed/lib/uncertain.wax line 51:74: min here calls the function: the nearer min is a Quantity: spanned(value: float, corners: list<float>): Interval := Interval(value, min(cor …
+hint: /home/user/wax/data/wax-tests/wax1-30ff7a290e823e99/bin/wax-seed/lib/uncertain.wax line 51:74: min here calls the function: the nearer min is a Quantity: spanned(value: float, corners: list<float>): Interval := Interval(value, min(cor …
 ✓ worst-case intervals add their radii
 ✓ a product shows only the digits its spread justifies
 ✓ its bounds keep a guard digit
@@ -4739,7 +4739,7 @@ hint: /home/user/wax/data/wax-tests/wax1-1eb926d0b2be60cf/bin/wax-seed/lib/uncer
 ✓ a tolerance written with its unit carries through a product
 ✓ a measured quantity compares certainly
 ✓ a plain number scales a measured quantity from either side
-— took 2 s
+— took 3 s
 — ran to its end
 ✓ NFC composes
 ✓ NFD decomposes
@@ -4753,7 +4753,7 @@ hint: /home/user/wax/data/wax-tests/wax1-1eb926d0b2be60cf/bin/wax-seed/lib/uncer
 ✓ combining classes
 ✓ letters of every script
 ✓ the letters of a text, of every script
-— took 2 s
+— took 1 s
 — ran to its end
 ✓ Part 0, lines 1 to 8
 ✓ Part 0, lines 9 to 16
@@ -4783,7 +4783,7 @@ hint: /home/user/wax/data/wax-tests/wax1-1eb926d0b2be60cf/bin/wax-seed/lib/uncer
 — took 2 s
 — ran to its end
 ✓ the norm bars ‖x‖ give an absolute value
-— took 1 s
+— took 0 s
 — ran to its end
 ✓ upper case is full and locale-independent
 ✓ lower case is full
@@ -4853,13 +4853,13 @@ hint: /home/user/wax/test/test_units.wax line 31:63: min here calls the function
 — took 3 s
 — ran to its end
 ✓ a quantity's name is its type
-— took 2 s
+— took 1 s
 — ran to its end
 ✓ one definition serves a value
 ✓ a list type is a data type, in Type
 ✓ a generic class given its letter is a data type, in Type
 ✓ a parameter holding a type is a letter whatever its name
-— took 0 s
+— took 1 s
 — ran to its end
 ✓ the type of a value
 ✓ the type of a data type is Type
@@ -4884,14 +4884,14 @@ hint: /home/user/wax/test/test_units.wax line 31:63: min here calls the function
 — took 2 s
 — ran to its end
 ✓ unknown is another word for the missing value
-— took 0 s
+— took 1 s
 — ran to its end
 ✓ a member named like a library's word is called with an argument
 ✓ and without
 ✓ a word taking the object comes first
 ✓ a map's own words stay the library's
 ✓ and their results keep their type
-— took 1 s
+— took 2 s
 — ran to its end
 ✓ percent-encoding of UTF-8 bytes
 ✓ percent-decoding, a stray % kept
@@ -4958,7 +4958,7 @@ hint: /home/user/wax/test/test_units.wax line 31:63: min here calls the function
 ✓ a function of a case maps a list of its enum's values
 ✓ a function of a case raises on another case as a call with it does
 ✓ a call of a function of a case with another case raises
-— took 1 s
+— took 0 s
 — ran to its end
 ✓ a case is its own value
 ✓ match chooses by case
@@ -5022,7 +5022,7 @@ hint: /home/user/wax/test/test_units.wax line 31:63: min here calls the function
 — took 1 s
 — ran to its end
 ✓ a case with fields named by its enum
-— took 0 s
+— took 1 s
 — ran to its end
 ✓ versions compare part by part as whole numbers
 ✓ a missing part counts as 0
@@ -5035,13 +5035,13 @@ hint: /home/user/wax/test/test_units.wax line 31:63: min here calls the function
 ✓ a map answers as JSON the CGI way
 ✓ a path no route takes is written as 404
 ✓ without a request in the environment the request is GET /
-— took 4 s
+— took 3 s
 — ran to its end
 ✓ an exported function is called
 ✓ a path stands for its module
 ✓ the exports are listed with their types
 yes
-— took 4 s
+— took 5 s
 — ran to its end
 ✓ a wax function is a fragment shader
 ✓ the same function runs on the CPU
@@ -5080,7 +5080,7 @@ yes
 ✓ a variable named as an operator of music is the program's
 ✓ the program's function wins over the module's with the same types
 ✓ other languages' words name a program's own values
-— took 10 s
+— took 11 s
 — ran to its end
 ⊘ test_world.wax: skipped, no answer from stream.wikimedia.org (curl: (56) CONNECT tunnel failed, response 403)
 — took 0 s
@@ -5111,7 +5111,7 @@ yes
 ✓ YAML documents
 ✓ YAML read back
 ✓ a YAML key twice is refused
-— took 3 s
+— took 4 s
 — ran to its end
 ✓ zlib's version is a dotted number
 ✓ compressBound gives room for the worst case
@@ -5134,13 +5134,13 @@ yes
 ✓ a record resting on another axiom is refused by the axiom's name
 ✓ use constructive refuses an answer resting on classical choice
 ✓ the sample root_two is Proved by Lean's proof, signed by wean
-— took 307 s
+— took 291 s
 — ran to its end
 ✓ test/apps/comment_board.wax prints what test/apps/expected/comment_board.txt holds
 ✓ test/apps/meeting_planner.wax prints what test/apps/expected/meeting_planner.txt holds
 ✓ test/apps/name_matcher.wax prints what test/apps/expected/name_matcher.txt holds
 ✓ test/apps/recipe_scaler.wax prints what test/apps/expected/recipe_scaler.txt holds
-— took 10 s
+— took 9 s
 — ran to its end
 fatal: expected 'acknowledgments', received 'packfile'
 warning: push negotiation failed; proceeding anyway with push
@@ -5153,7 +5153,7 @@ warning: push negotiation failed; proceeding anyway with push
 ✓ the branch's uncommitted file is kept
 ✓ the detached worktree's uncommitted file is kept
 ✓ the local branch is kept
-fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
+fixtures retained in /home/user/wax/data/branch-review/run.REmhZe
 — took 1 s
 — ran to its end
 ✓ successful publication status
@@ -5187,7 +5187,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ directory winner preserves staged output
 ✓ skipped build accepts a completed competing build
 ✓ skipped build keeps the competing output
-— took 32 s
+— took 31 s
 — ran to its end
 ✓ identical relocated source trees share a key
 ✓ a source rename changes build identity
@@ -5229,7 +5229,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ the native wax tells its programs the library's folder
 ✓ a list<float32> crosses as C's floats, and C's writes are seen
 ✓ two declarations of one C function with the same types share its import
-— took 21 s
+— took 19 s
 — ran to its end
 ✓ a callback's C calls leave the list its C sorts intact
 ✓ a function that gives nothing is called back through c_callback
@@ -5248,6 +5248,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ the types module's certificates leave every verdict as it is without them
 ✓ certified runs say what runs without certificates say, the axioms too
 ✓ the certificates of a program named with letters beyond ASCII bear its name
+✓ a law proved by an assumed value rests on it, with its certificate too
 ✓ wax verify --all checks the laws of the modules the program uses
 ✓ only wax build --certificates writes certificates
 ✓ every law program has the verdicts of a search whether it reads the certificates its own first run wrote
@@ -5261,7 +5262,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ a certificate one build signed is taken by another build of the same kernel
 ✓ a class's own text keeps the certificates of what calls it
 ✓ the first wax verify in a fresh build folder proves a law
-— took 2839 s
+— took 2721 s
 — ran to its end
 ✓ one program receives what another sends on the channel of a name
 — took 13 s
@@ -5332,7 +5333,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ a condition left open in a function whose parameter's condition names an earlier one is refused by name
 ✓ an optional emptied in an arm or a loop is no longer known present after it
 ✓ an optional is still known present after an arm that leaves or changes nothing
-— took 406 s
+— took 412 s
 — ran to its end
 ✓ a program's own text == decides its conditions
 ✓ wax check app.wax out.wasm writes the program without the checks the provers proved
@@ -5343,7 +5344,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ a type the checker gives a term is one its rules give it, and two terms it calls equal are equal by them
 ✓ a checked declaration takes an id that is free or holds its promise, and what was declared before stays
 ✓ a declaration checked by itself is let in only where the rules license it: a type for a type, a proposition for a law, a value of that type; a promise lets its axiom in the same way
-— took 1175 s
+— took 1139 s
 — ran to its end
 ✓ wax runs a file
 ✓ wax run runs a file
@@ -5363,7 +5364,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ a program ending in a pause prints nothing for it
 ✓ a program ending in a pause of milliseconds prints nothing for it
 ✓ a program ending in a field set of a stored row prints nothing for it
-— took 18 s
+— took 19 s
 — ran to its end
 ✓ a build mode before the program: wax release
 ✓ wax format check lists what would change and exits 0 when nothing would
@@ -5375,7 +5376,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ wax format writes a file's canonical layout in place
 ✓ a run whose value is a class holding a function ends well
 ✗ an error in the debug build mode names its file and line: got no, expected yes
-— took 25 s
+— took 26 s
 — ran to its end
 ✓ a debug build runs as a plain one
 ✓ the line table names the wax file
@@ -5412,7 +5413,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ a picture saved as BMP reads back with its size and pixels
 ✓ a picture saved as PNG reads back with its size
 ✓ shown_frames runs headless for its time
-— took 101 s
+— took 95 s
 — ran to its end
 ✓ a function reading a main-level global has the effect State
 ✓ a function naming global y in its body has the effect State
@@ -5472,7 +5473,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ a compiled module's function fails only where its divisor may be 0 or -1
 ✓ a function changing only a list it made itself is Pure
 ✓ a proof for every type that may not end is refused naming the chain
-✗ ! Pure on an untyped function nothing calls is checked at each type its body takes: got "/home/user/wax/data/wax-tests/12977/untyped_claim.wax line 2:18: effects of double: nothing calls it and x may be int or float or text or exact or i64 or i32: write their types, `double(x: int)`: print(effects of double)", expected "Pure"
+✗ ! Pure on an untyped function nothing calls is checked at each type its body takes: got "/home/user/wax/data/wax-tests/17026/untyped_claim.wax line 2:18: effects of double: nothing calls it and x may be int or float or text or exact or i64 or i32: write their types, `double(x: int)`: print(effects of double)", expected "Pure"
 ✓ a self-recursion that shrinks toward a guarded base case is Pure
 ✓ a self-recursion on a field of the case it took apart is Pure
 ✓ a self-recursion that moves away from its base case is Div and still runs
@@ -5512,7 +5513,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ a function's effects are asked after a statement reading a top-level variable, as wax verify finds
 ✓ a function raising where its parameter is 0 cannot fail by a number other than 0, nor in braces
 ✓ a division of ints can fail, by a number written out other than 0 it cannot
-— took 117 s
+— took 104 s
 — ran to its end
 ✓ a write into a field of a given record is State
 ✓ a write into an index of a given list is State
@@ -5525,26 +5526,26 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ a function adding to the list it is given has the effect State
 ✓ a function setting an item of the list it is given has the effect State
 ✓ a function changing what it is given through a name of its own has the effect State
-✗ a block parameter's condition reads the list before it: got "/home/user/wax/data/wax-tests/18081/each_in_xs.wax line 1:1: each is a function every program has, line 164 of lists.wax, which takes these types already: give this one another name, or take a type the program declares, `each(s: Ship) := …`: each(xs: list<T>, f: (x: T where x in xs) -> U): list<U> := xs.map(f)", expected "[2, 4, 6]"
+✗ a block parameter's condition reads the list before it: got "/home/user/wax/data/wax-tests/21774/each_in_xs.wax line 1:1: each is a function every program has, line 164 of lists.wax, which takes these types already: give this one another name, or take a type the program declares, `each(s: Ship) := …`: each(xs: list<T>, f: (x: T where x in xs) -> U): list<U> := xs.map(f)", expected "[2, 4, 6]"
 ✗ gcd falls in the measure @decreasing names, so it ends: got "4\n(Div Fail)", expected "4\nPure"
 ✗ exec runs a process: IO: got "(State IO FFI Div Fail)", expected "IO"
 ✗ a function of a C library brought in with use is FFI: got "(State FFI Fail)", expected "FFI"
 ✗ the math library is Pure: got "Fail", expected "Pure"
-✗ running code given at run time is Eval: got "/home/user/wax/data/wax-tests/18081/evaluating.wax line 1:26: nothing defines interpret, neither as a function nor as a field of text: run_given(code: text) := interpret(code)\n/home/user/wax/data/wax-tests/18081/evaluating.wax line 2:18: this calls run_given (line 1 of evaluating.wax), which wax refuses: print(effects of run_given)", expected "Eval"
+✗ running code given at run time is Eval: got "/home/user/wax/data/wax-tests/21774/evaluating.wax line 1:26: nothing defines interpret, neither as a function nor as a field of text: run_given(code: text) := interpret(code)\n/home/user/wax/data/wax-tests/21774/evaluating.wax line 2:18: this calls run_given (line 1 of evaluating.wax), which wax refuses: print(effects of run_given)", expected "Eval"
 ✗ starting and awaiting a task is Async: got "(State IO Div Fail)", expected "Async"
-✗ a function names the events it emits: got "/home/user/wax/data/wax-tests/18081/asking.wax line 3:18: effects of price: nothing calls it and net may be int or float or text or exact or i64 or i32 or Duration or Color or Quantity or Months: write their types, `price(x: int)`: print(effects of price)", expected "tax_rate"
+✗ a function names the events it emits: got "/home/user/wax/data/wax-tests/21774/asking.wax line 3:18: effects of price: nothing calls it and net may be int or float or text or exact or i64 or i32 or Duration or Color or Quantity or Months: write their types, `price(x: int)`: print(effects of price)", expected "tax_rate"
 ✗ an emit used as a value without a handler is refused: got [], expected ["no handler for event tax_rate"]
 ✗ an emit nobody handles does nothing and warns: got 0, expected 1
-✗ a limit that names the event allows its emit: got "/home/user/wax/data/wax-tests/18081/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/18081/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/18081/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/18081/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/18081/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/18081/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/18081/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/18081/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/18081/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/18081/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/18081/emit_allowed.wax line 3:7: this calls price (line 1 of emit_allowed.wax), which wax refuses: print(price(100) == 120.0)", expected "yes"
+✗ a limit that names the event allows its emit: got "/home/user/wax/data/wax-tests/21774/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/21774/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/21774/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/21774/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/21774/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/21774/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/21774/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/21774/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/21774/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/21774/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/21774/emit_allowed.wax line 3:7: this calls price (line 1 of emit_allowed.wax), which wax refuses: print(price(100) == 120.0)", expected "yes"
 ✗ a while stepping a machine word may wrap and run on: Div: got "(Div Fail)", expected "Div"
-— took 59 s
+— took 48 s
 — ran to its end
 ✓ a generic enum's value shows as its case and its fields
 ✓ a generic enum's case without fields is a value of it
 ✓ two values of a generic enum are equal when their cases and fields are
 ✓ a generic enum's case takes a function of its letter
 ✓ a generic enum is the type of another enum's field
-— took 6 s
+— took 5 s
 — ran to its end
 ✓ a value compared with a type is refused while compiling
 ✓ a text compared with a type is refused while compiling
@@ -5578,7 +5579,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ a file read through .. out of the current folder
 ✓ readlink refuses places outside the memory, an unknown folder and a too long path
 ✓ clock() is the wall clock's milliseconds since 1970
-— took 15 s
+— took 13 s
 — ran to its end
 ✓ a function reads the library's value of the C calls' out-pointers
 — took 4 s
@@ -5606,7 +5607,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ wax format keeps the brackets of a condition's choice in a sum
 ✓ wax format keeps the brackets of a quantity before a call on it
 ✓ wax format keeps a block comment that ends its line there
-— took 16 s
+— took 14 s
 — ran to its end
 ✓ the frames start after the program
 ✓ without a window one frame runs, then the exit
@@ -5625,10 +5626,10 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ the window's size is read and written as a field
 ✓ on exit runs beside any module's own events
 ✓ on exit runs once the timers end the run
-— took 206 s
+— took 184 s
 — ran to its end
 ✓ on exit runs once the run ends
-— took 13 s
+— took 14 s
 — ran to its end
 ✓ code that never finishes adds nothing to a join: an arm that returns, raises or calls a function that always raises
 ✓ a refused function ends only itself: its siblings are typed anyway, each caller is refused naming it, all said together
@@ -5656,7 +5657,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ a question word called with two values is a call nothing defines
 ✓ a function written with = is refused, naming :=
 ✓ a program's postfix ! on int is its own, beside the optional's unwrap
-— took 24 s
+— took 23 s
 — ran to its end
 ✓ a guarded command's output and status are its own
 ✓ a command past the memory cap is killed and its input named
@@ -5664,7 +5665,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ a command past the time cap is killed, its children too
 ✓ a script of short runs may take longer than the time cap
 ✓ a script of short runs past the cap given for it as a whole is killed
-/home/user/wax/test/wax/run.sh: line 304:  1082 Killed                  "$guarded" --whole-seconds "$TEST_SECONDS" bash "${BASH_SOURCE[0]}" one_test "$@" > "$output" 2>&1
+/home/user/wax/test/wax/run.sh: line 304:  3881 Killed                  "$guarded" --whole-seconds "$TEST_SECONDS" bash "${BASH_SOURCE[0]}" one_test "$@" > "$output" 2>&1
 ✓ a test killed partway with its runner is red: it did not run to its end
 ✓ a test the guard killed says after how long
 — took 15 s
@@ -5707,7 +5708,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
   one-fit: one_family has 1, 0 allowed
   wax/core/analyze/fits.wax:69: parts_as_they_are(given: Term, wanted: Term, s: TypingState) as bool := {
   one-fit: parts_as_they_are has 1, 0 allowed
-  wax/core/analyze/terms.wax:1021: proofs_at_indices(given: Term, wanted: Term, s: TypingState) as bool := {
+  wax/core/analyze/terms.wax:1023: proofs_at_indices(given: Term, wanted: Term, s: TypingState) as bool := {
   one-fit: proofs_at_indices has 1, 0 allowed
   wax/core/analyze/fits.wax:379: prover_decides(wanted: Term) as bool := subtype_of(wanted) != ø
   one-fit: prover_decides has 1, 0 allowed
@@ -5739,7 +5740,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
   long-file: wax/core/analyze/effects.wax has 1, 0 allowed
   wax/core/analyze/fits.wax:617: 617 lines
   long-file: wax/core/analyze/fits.wax has 1, 0 allowed
-  wax/core/analyze/inductives.wax:366: 366 lines
+  wax/core/analyze/inductives.wax:370: 370 lines
   long-file: wax/core/analyze/inductives.wax has 1, 0 allowed
   wax/core/analyze/letters.wax:437: 437 lines
   long-file: wax/core/analyze/letters.wax has 1, 0 allowed
@@ -5747,7 +5748,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
   long-file: wax/core/analyze/matching.wax has 1, 0 allowed
   wax/core/analyze/scope.wax:740: 740 lines
   long-file: wax/core/analyze/scope.wax has 1, 0 allowed
-  wax/core/analyze/terms.wax:1420: 1420 lines
+  wax/core/analyze/terms.wax:1422: 1422 lines
   long-file: wax/core/analyze/terms.wax has 1, 0 allowed
   wax/core/emit/emitter.wax:398: 398 lines
   long-file: wax/core/emit/emitter.wax has 1, 0 allowed
@@ -5773,7 +5774,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
   long-file: wax/core/rules/stages.wax has 1, 0 allowed
   wax/core/stage.wax:747: 747 lines
   long-file: wax/core/stage.wax has 1, 0 allowed
-  wax/core/type_notation.wax:1146: 1146 lines
+  wax/core/type_notation.wax:1144: 1144 lines
   long-file: wax/core/type_notation.wax has 1, 0 allowed
   wax/extensions/native/driver.wax:789: 789 lines
   long-file: wax/extensions/native/driver.wax has 1, 0 allowed
@@ -5793,7 +5794,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
   long-file: wax/kernel/terms.wax has 1, 0 allowed
   wax/prove/bodies.wax:382: 382 lines
   long-file: wax/prove/bodies.wax has 1, 0 allowed
-  wax/prove/certificates.wax:405: 405 lines
+  wax/prove/certificates.wax:407: 407 lines
   long-file: wax/prove/certificates.wax has 1, 0 allowed
   wax/prove/laws.wax:643: 643 lines
   long-file: wax/prove/laws.wax has 1, 0 allowed
@@ -5814,7 +5815,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
   wax/core/analyze/fits.wax:391: same shape as wax/core/analyze/fits.wax:387
   same-shape: wax/core/analyze/fits.wax has 1, 0 allowed
   same-shape: wax/core/analyze/scope.wax has 0, the allowlist still says 1: lower it in test/wax/guardrails_allowed.txt
-  wax/core/analyze/terms.wax:883: same shape as wax/core/analyze/effects.wax:268
+  wax/core/analyze/terms.wax:880: same shape as wax/core/analyze/effects.wax:268
   same-shape: wax/core/analyze/terms.wax has 1, 0 allowed
   wax/core/analyze/types.wax:1128: same shape as wax/core/analyze/fits.wax:470
   same-shape: wax/core/analyze/types.wax has 1, 0 allowed
@@ -5846,13 +5847,13 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
   same-shape: wax/kernel/equality.wax has 1, 0 allowed
   wax/kernel/show.wax:49: same shape as wax/core/format.wax:143
   same-shape: wax/kernel/show.wax has 1, 0 allowed
-  wax/kernel/terms.wax:195: same shape as wax/core/type_notation.wax:521
+  wax/kernel/terms.wax:195: same shape as wax/core/type_notation.wax:518
   wax/kernel/terms.wax:413: same shape as wax/kernel/terms.wax:409
   wax/kernel/terms.wax:384: same shape as wax/kernel/terms.wax:380
   wax/kernel/terms.wax:405: same shape as wax/kernel/terms.wax:380
   wax/kernel/terms.wax:354: same shape as wax/kernel/terms.wax:353
   same-shape: wax/kernel/terms.wax has 5, 0 allowed
-  wax/prove/statements.wax:52: same shape as wax/core/analyze/terms.wax:1029
+  wax/prove/statements.wax:52: same shape as wax/core/analyze/terms.wax:1031
   same-shape: wax/prove/statements.wax has 1, 0 allowed
   wax/sugar/laws.wax:9: same shape as wax/sugar/laws.wax:8
   same-shape: wax/sugar/laws.wax has 1, 0 allowed
@@ -6265,16 +6266,16 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
   wax/core/analyze/matching.wax:279: if proof { given += [if f.gamma != ø and (f.gamma!).variables is not empty and binds_name(parts#at) 
   wax/core/analyze/matching.wax:301: f.casts += [with_type_of(placed_like(Set(with_name_fact(part, TYPE, type_fact(wanted)), cast), part)
   copied-growth: wax/core/analyze/matching.wax has 5, 2 allowed
-  wax/core/analyze/terms.wax:215: locals += [entered(c, text(names#at), held ?? entered_type(parameters_named(type, locals), kernel_ty
-  wax/core/analyze/terms.wax:362: given += [(if family == ø then ø else place_function(family!, #given + 1, given, part, s)) ?? kernel
-  wax/core/analyze/terms.wax:395: frame.variables += [Binding(place_key(parameter_nodes(typed)#at), typed.arguments#at)]
-  wax/core/analyze/terms.wax:925: e.bridges += [Bridge(type, constant_of(e, name, []))]
-  wax/core/analyze/terms.wax:1075: field_types += [field_type]
-  wax/core/analyze/terms.wax:1076: field_locals += [entered(x.c, text(names#at), field_type)]
-  wax/core/analyze/terms.wax:1160: given += [fit]
-  wax/core/analyze/terms.wax:1349: keys += [key]
-  wax/core/analyze/terms.wax:1350: globals += [n]
-  wax/core/analyze/terms.wax:1368: for each in obligation.before { before += [fitted_to(term_of(each, reading) ?? return ø, condition_p
+  wax/core/analyze/terms.wax:212: locals += [entered(c, text(names#at), held ?? entered_type(parameters_named(type, locals), kernel_ty
+  wax/core/analyze/terms.wax:359: given += [(if family == ø then ø else place_function(family!, #given + 1, given, part, s)) ?? kernel
+  wax/core/analyze/terms.wax:392: frame.variables += [Binding(place_key(parameter_nodes(typed)#at), typed.arguments#at)]
+  wax/core/analyze/terms.wax:922: e.bridges += [Bridge(type, constant_of(e, name, []))]
+  wax/core/analyze/terms.wax:1077: field_types += [field_type]
+  wax/core/analyze/terms.wax:1078: field_locals += [entered(x.c, text(names#at), field_type)]
+  wax/core/analyze/terms.wax:1162: given += [fit]
+  wax/core/analyze/terms.wax:1351: keys += [key]
+  wax/core/analyze/terms.wax:1352: globals += [n]
+  wax/core/analyze/terms.wax:1370: for each in obligation.before { before += [fitted_to(term_of(each, reading) ?? return ø, condition_p
   copied-growth: wax/core/analyze/terms.wax has 10, 0 allowed
   wax/core/analyze/types.wax:194: s.functions += [typed]
   wax/core/analyze/types.wax:783: if definitions_keyed(key, s) is empty { s.definitions += [function_of(define)] }
@@ -6319,7 +6320,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
   copied-growth: wax/core/emit/wasm.wax has 20, 19 allowed
   wax/core/parse/tokens.wax:58: joined += [placed_like(symbol("^"), run#i), placed_like(Number(superscript_value(spelling_of(run, i,
   copied-growth: wax/core/parse/tokens.wax has 1, 0 allowed
-  wax/core/type_notation.wax:608: match at.shape { Pi(binder, domain, body) => { parameters += [domain]; names += [binder]; at = body 
+  wax/core/type_notation.wax:605: match at.shape { Pi(binder, domain, body) => { parameters += [domain]; names += [binder]; at = body 
   copied-growth: wax/core/type_notation.wax has 1, 0 allowed
   wax/extensions/debug/dwarf.wax:73: starts += [at]
   wax/extensions/debug/dwarf.wax:96: number_offsets += [offset]
@@ -6424,7 +6425,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ hmac, sha256 by default
 ✓ hmac with sha1
 ✓ hmac with a key longer than sha512's block
-— took 5 s
+— took 4 s
 — ran to its end
 ✓ print a text
 ✓ statements run in order
@@ -6453,7 +6454,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ a machine with less memory than the reserve has one job slot
 ✓ a machine whose memory is not read has none
 ✓ waiters run in the order they arrived
-/home/user/wax/test/wax/test_job_slot.sh: line 43:  5150 Killed                  WARP_COMPILER_STORE=$scratch "$job_slot" "$@" bash -c 'echo "start $0" >>"$1"; sleep '$WORK_SECONDS'; echo "end $0" >>"$1"' "$name" "$scratch/log"
+/home/user/wax/test/wax/test_job_slot.sh: line 43:  7904 Killed                  WARP_COMPILER_STORE=$scratch "$job_slot" "$@" bash -c 'echo "start $0" >>"$1"; sleep '$WORK_SECONDS'; echo "end $0" >>"$1"' "$name" "$scratch/log"
 ✓ a waiter killed mid-queue is skipped, the next runs
 ✓ an --alone run waits its turn in the queue and runs by itself
 ✓ a mark of a dead process is removed, one of a living process stays
@@ -6474,7 +6475,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ a YCbCr JPEG's size and colors
 ✓ a JPEG sampled 4:2:0 reads each half's color
 ✓ a gray JPEG's pixels are grays
-— took 9 s
+— took 8 s
 — ran to its end
 ✓ a function type over a Type(1) into data is a Type(2)
 ✗ the witness of an exists is not projected: got "", expected "refused by elimination"
@@ -6489,7 +6490,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✗ a type depends on no reading of the world: got "", expected "refused by effect"
 ✗ a host operation does not unfold in a proof: got "", expected "refused by value type"
 ✗ a proof is not taken out of an any: got "", expected "refused by effect"
-— took 45 s
+— took 40 s
 — ran to its end
 ✓ the kernel takes a count only as its one literal: none below zero, none with a limb out of range, no Large for a small one
 ✓ a name promised twice is one promise: a declaration made between the two is not declared again with another value
@@ -6522,7 +6523,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ a finished call of deposit's emitted wasm changes that account's balance by the amount and no other object
 ✓ lists that are made, read, grown and written are compiled to what their forms mean
 ✓ a variable all functions share, a constant kept from its first read and a text's bytes are compiled to what their forms mean
-— took 2146 s
+— took 2044 s
 — ran to its end
 ✓ a law without binders that holds is Proved by computing it
 ✓ a law without binders that breaks is FAILED
@@ -6578,7 +6579,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ a law's call may leave its parentheses out
 ✓ a false law whose proof fails shows its counterexample
 ✓ a law that raises at a value shows the value
-— took 453 s
+— took 419 s
 — ran to its end
 ✓ a law proved by computing is accepted by Lean
 ✓ a law proved for every value of its parameter is accepted by Lean
@@ -6597,7 +6598,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ a law on texts stands in the Lean file
 ✓ a function not seen to end is accepted by Lean
 ✓ its body stands in the Lean file
-— took 302 s
+— took 276 s
 — ran to its end
 ✓ lib/PHP.wax compiles alone
 ✓ lib/R.wax compiles alone
@@ -6775,7 +6776,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ lib/logic.wax verifies
 ✓ lib/math.laws.wax verifies
 ✓ lib/text.laws.wax verifies
-— took 363 s
+— took 391 s
 — ran to its end
 ✓ libm's C functions come from its own module, use m
 — took 4 s
@@ -6899,7 +6900,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ the program's own rule wins over a module's
 ✓ the program's own event is heard beside signals, keys and markup
 ✓ its fields are read as the event's beside frames
-— took 108 s
+— took 115 s
 — ran to its end
 ✓ a pattern's rest part is matched by a list pattern
 ✓ a compiled module's match on a case the program makes prints only its result
@@ -7090,7 +7091,7 @@ fixtures retained in /home/user/wax/data/branch-review/run.tRyMWb
 ✓ wax format and wax optimize without a file say how they are used
 ✓ an option wax build does not have is refused, and nothing is built
 ✓ wax build --help shows each form of it
-— took 1232 s
+— took 1251 s
 — ran to its end
 ✓ 1+2 * 3 → 1 + 2 * 3
 ✓ (1 + 2) * 3 → (1 + 2) * 3
@@ -7219,11 +7220,11 @@ other(a: int) as int := a → # a value as itself
 @read wrapped(a: int) as int := a
 # the other
 @inline other(a: int) as int := a
-— took 88 s
+— took 108 s
 — ran to its end
 ✗ format brackets the reading taken inside a call's brackets once: got "square(x: int) as int := x * x\nprint(((square of 3) + \"a\"))", expected "square(x: int): int := x * x\nprint((square of 3) + \"a\")"
-✗ a parameter of kind type takes a type, as one of Type does: got "/home/user/wax/data/wax-tests/22119/lower_type.wax line 2:7: no f takes (Type); the nearest:\n  f(a: type) as (a) -> a, line 1 of lower_type.wax\ndefine f(a: Type) to take them: print f(int)(3)", expected "3"
-✗ a type named after a universe is that universe: got "/home/user/wax/data/wax-tests/22119/universe_alias.wax line 1:13: this gives Type(1), the type name says it gives Type: type kind = Type", expected "3"
+✗ a parameter of kind type takes a type, as one of Type does: got "/home/user/wax/data/wax-tests/4488/lower_type.wax line 2:7: no f takes (Type); the nearest:\n  f(a: type) as (a) -> a, line 1 of lower_type.wax\ndefine f(a: Type) to take them: print f(int)(3)", expected "3"
+✗ a type named after a universe is that universe: got "/home/user/wax/data/wax-tests/4488/universe_alias.wax line 1:13: this gives Type(1), the type name says it gives Type: type kind = Type", expected "3"
 — took 4 s
 — ran to its end
 ✓ optimize says each function nothing calls
@@ -7236,7 +7237,7 @@ other(a: int) as int := a → # a value as itself
 ✓ a function another file of the folder calls stays
 ✓ a function a sibling only mentions is removed
 ✓ wax optimize is a command of the native wax
-— took 9 s
+— took 10 s
 — ran to its end
 ✓ optimize says each use nothing reaches
 ✓ optimize writes the program without it
@@ -7246,7 +7247,7 @@ other(a: int) as int := a → # a value as itself
 ✓ input is missing at the input's end
 ✓ input shows its prompt first
 ✓ stdin gives all of standard input
-— took 11 s
+— took 12 s
 — ran to its end
 ✓ a new overload of a library word for the program's own type is a method
 ✓ a name of several functions as a value is its overload set
@@ -7261,7 +7262,7 @@ other(a: int) as int := a → # a value as itself
 ✗ a program's own case none, a word for ø, is refused, naming none: got no, expected yes
 ✓ a braceless call beside another is refused with both readings
 ✓ a braceless call before a comparison reads two ways with an untyped parameter
-— took 5 s
+— took 6 s
 — ran to its end
 ✓ a package reads only its own files while it is compiled
 ✓ a project's own folders in packages/ use each other
@@ -7276,7 +7277,7 @@ other(a: int) as int := a → # a value as itself
 ✓ links, submodules, compiled modules and proxies are refused
 ✓ what is refused leaves nothing behind
 ✓ a repository of another protocol is refused
-— took 9 s
+— took 10 s
 — ran to its end
 left to the page: // an unclear line is an error that offers its readings say(x) := x : playground.wax line 3:1: say 3 == 3 reads two ways: say(3) == 3 or say(3 == 3): say 3 == 3
 ✓ the page's window takes the width a program gives it
@@ -7285,7 +7286,7 @@ left to the page: // an unclear line is an error that offers its readings say(x)
 ✓ uniscript is spelled out in the page
 ✓ a program reaches the page's JavaScript
 ⊘ the tour in the page: skipped, no browser here
-— took 129 s
+— took 123 s
 — ran to its end
 ✓ an RGB PNG's size and colors
 ✓ an RGBA PNG keeps its alpha
@@ -7306,7 +7307,7 @@ left to the page: // an unclear line is an error that offers its readings say(x)
 ✓ a loop is no proof
 ✓ a raise is no proof
 ✗ a tested law proves nothing: got "", expected "refused by unproved law"
-✗ an axiom is reported: got "[]", expected "[twin_primes]"
+✓ an axiom is reported
 ✗ wax verify: a by in a recursive proof's arm is answered: got no, expected yes
 ✓ a proof for every type that may not end is no proof
 ✓ a fold computes in a law as in a run
@@ -7324,7 +7325,7 @@ left to the page: // an unclear line is an error that offers its readings say(x)
 ✓ a law stopped by a refused function it calls names that function's reason
 ✓ axioms of a law over a program's enum
 ✓ a law over a case's shape reading its field is proved by refl
-— took 183 s
+— took 181 s
 — ran to its end
 ✓ an if on a proposition an enum declares is refused
 ✓ a implies b over propositions is the function from a's proofs to b's
@@ -7338,7 +7339,7 @@ left to the page: // an unclear line is an error that offers its readings say(x)
 ✓ type of a law shows its statement as written
 ✓ type of a decision's proof shows the condition it decided
 ✓ type of a decision's proof at the top level shows the condition it decided
-— took 9 s
+— took 8 s
 — ran to its end
 ✓ refl proves what computes to the same
 ✓ refl refuses what computes to different values
@@ -7349,14 +7350,14 @@ left to the page: // an unclear line is an error that offers its readings say(x)
 ✓ two propositions defined together
 ✓ refl proves a == a for any number
 ✗ False has no proof: got 0, expected 1
-✗ excluded middle needs no use: got "/home/user/wax/data/wax-tests/12482/classical_default.wax line 2:27: (Call not A) is no type: law either(A: Prop): A or not A := excluded_middle(A)", expected "either: Proved, rests on excluded_middle"
-✗ use constructive refuses a proof resting on excluded middle: got "/home/user/wax/data/wax-tests/12482/constructive.wax line 3:27: (Call not A) is no type: law either(A: Prop): A or not A := excluded_middle(A)", expected "either: refused by constructive logic: it rests on excluded_middle, a classical axiom, which `use constructive` refuses"
-— took 27 s
+✗ excluded middle needs no use: got "/home/user/wax/data/wax-tests/17484/classical_default.wax line 2:27: (Call not A) is no type: law either(A: Prop): A or not A := excluded_middle(A)", expected "either: Proved, rests on excluded_middle"
+✗ use constructive refuses a proof resting on excluded middle: got "/home/user/wax/data/wax-tests/17484/constructive.wax line 3:27: (Call not A) is no type: law either(A: Prop): A or not A := excluded_middle(A)", expected "either: refused by constructive logic: it rests on excluded_middle, a classical axiom, which `use constructive` refuses"
+— took 26 s
 — ran to its end
 ✗ a function that tells joined values apart is refused: got "", expected "refused by unproved condition"
 ✓ wax verify: a law of ints that fails at the largest word is never proved of i64
-✗ lift of a made value is the function applied: got "lift_of: /home/user/wax/data/wax-tests/14420/lift_of.wax line 5:76: a statement is computed without acting, so a proof can state it: law lift_of(a: fraction): quotient.of(a).lift(f => sign(f.top * f.bottom)) == si …", expected "lift_of: Proved"
-✗ values the relation joins give equal quotient values, resting on quotient_sound: got "/home/user/wax/data/wax-tests/14420/joined.wax line 4:75: this calls == (line 155 of prelude.wax), which wax refuses; first: /home/user/wax/wax/types/quotients.wax line 25:57: refused by argument type: no any takes (fraction 217 1:7, fraction 217 1:7); the nearest:\n  any(value: T) as any, line 262 of prelude.wax\ndefine any(a: fraction 217 1:7, b: fraction 217 1:7) to take them: equals(a: quotient(T, R), b: quotient(T, R)) as bool := R(carrier(a), carrier(b) …: law joined(a: fraction, b: fraction, h: same_value(a, b)): quotient.of(a) == quo …", expected "joined: Proved\n[quotient_sound]"
+✗ lift of a made value is the function applied: got "lift_of: /home/user/wax/data/wax-tests/19189/lift_of.wax line 5:76: a statement is computed without acting, so a proof can state it: law lift_of(a: fraction): quotient.of(a).lift(f => sign(f.top * f.bottom)) == si …", expected "lift_of: Proved"
+✗ values the relation joins give equal quotient values, resting on quotient_sound: got "/home/user/wax/data/wax-tests/19189/joined.wax line 4:75: this calls == (line 155 of prelude.wax), which wax refuses; first: /home/user/wax/wax/types/quotients.wax line 25:57: refused by argument type: no any takes (fraction 217 1:7, fraction 217 1:7); the nearest:\n  any(value: T) as any, line 262 of prelude.wax\ndefine any(a: fraction 217 1:7, b: fraction 217 1:7) to take them: equals(a: quotient(T, R), b: quotient(T, R)) as bool := R(carrier(a), carrier(b) …: law joined(a: fraction, b: fraction, h: same_value(a, b)): quotient.of(a) == quo …", expected "joined: Proved\n[quotient_sound]"
 — took 17 s
 — ran to its end
 ✓ raise stops the program with its message
@@ -7378,7 +7379,7 @@ left to the page: // an unclear line is an error that offers its readings say(x)
 ✓ a function of one expression names where that begins
 ✓ a program's last statement names its place
 ✓ a function ending in the operation that failed names its place, not the call
-— took 19 s
+— took 18 s
 — ran to its end
 ✓ 1 3. 0xFF 1_000 1e3 1.5e-3 3.25 → 1 3. 0xFF 1_000 1e3 1.5e-3 3.25
 ✓ numbers read as their value
@@ -7590,7 +7591,7 @@ print Math.floor(2.7) is formatted once and for all
 ✓ xs = [1, 2, 3]
 print xs[(#xs - 1) .. #xs] → xs = [1, 2, 3]
 print xs[#xs - 1 .. #xs]
-— took 129 s
+— took 128 s
 — ran to its end
 ✓ a used module's class
 ✓ an any holding a class of another's shape shows its own class
@@ -7633,7 +7634,7 @@ print xs[#xs - 1 .. #xs]
 ⊘ graphics/meshlet_grid.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
 ⊘ sound/sound_kick_samples.wax: skipped, ./kick.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
 ✓ every sample with a kept text prints it
-— took 1571 s
+— took 1606 s
 — ran to its end
 ✓ a command is refused
 ✓ C's own functions are refused, however they are named
@@ -7662,7 +7663,7 @@ print xs[#xs - 1 .. #xs]
 ✓ a failing program says its line
 ✓ a program that changed its file is told no line of another
 ✓ only a program is run so
-— took 90 s
+— took 93 s
 — ran to its end
 ✓ the compiler wax makes of itself compiles a program that runs
 ✓ wax built by itself is a fixed point: wax2 is wax1's bytes
@@ -7672,11 +7673,11 @@ print xs[#xs - 1 .. #xs]
 — rejected: 0
 — empty roots: 0
 — by effect: 0
-— formed by typing: 2737
+— formed by typing: 2740
 — unopened functions: 0
 — waits for unknowns nothing settles: 0
 ⊘ this machine's time counts no instructions: wax1 compiles the seed's source within 610 G instructions and 1%
-— took 415 s
+— took 440 s
 — ran to its end
 ✓ wax serve answers the program's routes
 ✓ wax serve serves the page beside the routes
@@ -7688,7 +7689,7 @@ print xs[#xs - 1 .. #xs]
 ✓ wax dev answers this machine alone
 ✓ a program that serves itself answers this machine alone under wax serve
 ✓ and its network when told to, serving itself
-— took 128 s
+— took 134 s
 — ran to its end
 ✓ a big int, a list of them and a raise cross to and from a module of wax build --wasm
 ✓ a big int, a list of them and a raise cross to and from a module of wax verify
@@ -7719,7 +7720,7 @@ print xs[#xs - 1 .. #xs]
 ⊘ the MIDI outputs are listed, none sounding: skipped, MIDI is not built into this wax yet (macOS has it)
 ⊘ --muted is --mute, said: skipped, MIDI is not built into this wax yet (macOS has it)
 ⊘ a file played gives a sound of the file's length: skipped, tone.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
-— took 116 s
+— took 121 s
 — ran to its end
 ✓ conditional soundness schemas check without logical axioms
 — took 1 s
@@ -7775,7 +7776,7 @@ print xs[#xs - 1 .. #xs]
 ✓ a call proved by the module's law runs
 ✓ a call without a proved law runs
 ✓ the proved call carries no test
-— took 29 s
+— took 28 s
 — ran to its end
 ✓ a value that does not meet the condition is refused
 ✓ a literal argument that breaks a parameter's condition is refused
@@ -7784,7 +7785,7 @@ print xs[#xs - 1 .. #xs]
 ✓ a refused program prints nothing before the refusal
 ✓ a sized list of the wrong length in a case is refused
 ✓ a type holds a sized list of itself
-✗ a parameter's type reads an earlier parameter: an index of the list given: got "/home/user/wax/data/wax-tests/31110/position_met.wax line 2:7: no first takes (list<int>, int); the nearest:\n  first(xs: list, i: where(int, (Call => it (Call >= it 1)))(xs)), line 1 of position_met.wax\n  first(m: map<K, V>) as V, line 88 of maps.wax\ndefine first(a: list<int>, b: int) to take them: print first([5, 6, 7], 2)", expected "6"
+✗ a parameter's type reads an earlier parameter: an index of the list given: got "/home/user/wax/data/wax-tests/4114/position_met.wax line 2:7: no first takes (list<int>, int); the nearest:\n  first(xs: list, i: where(int, (Call => it (Call >= it 1)))(xs)), line 1 of position_met.wax\n  first(m: map<K, V>) as V, line 88 of maps.wax\ndefine first(a: list<int>, b: int) to take them: print first([5, 6, 7], 2)", expected "6"
 ✗ a literal that does not fit its declared word is refused while compiling (wiki/number.md): got "", expected "refused by condition"
 ✓ a value a subtype's name refuses is refused naming the condition
 ✓ a list of a subtype copied as a list of its type may change
@@ -7814,10 +7815,10 @@ print xs[#xs - 1 .. #xs]
 ✓ one definition at two levels: a type
 ✓ a definition's levels are found where it is used
 ✓ a name is a binder or a declaration
-✗ an enum's case is declared under its type's name: got "/home/user/wax/data/wax-tests/32763/enum_case.wax line 2:12: intro takes a value for each of its fields: left, right: type of And.intro", expected "(a: Prop) -> (b: Prop) -> a -> b -> And(a, b)"
-✗ enums that name each other are one block: got "/home/user/wax/data/wax-tests/32763/mutual.wax line 3:12: next takes a value for each of its fields: e: type of Odd.next", expected "(n: nat) -> Even(n) -> Odd(n + 1)"
-✗ the axioms a law rests on: got "[]\n[]\nchoice: Axiom\nanything: /home/user/wax/data/wax-tests/32763/axioms.wax line 2:1: refused by proof: this proof gives the kernel no term to check; a law's proof is refl, its statement computed, by the laws it follows from, or unproven: law anything(a: Prop): a := choice(a), the kernel only assumes choice (Noncomputable), so a proof cannot compute it\nitself: Proved", expected "[choice]\n[]\nchoice: Axiom\nanything: Proved, rests on choice\nitself: Proved"
-✗ two proofs of one proposition are equal: got "P: Axiom\nh1: Axiom\nh2: Axiom\nQ: Axiom\nQ: Axiom\nq: /home/user/wax/data/wax-tests/32763/proofs.wax line 5:10: a statement is computed without acting, so a proof can state it: axiom q: Q(h1), the kernel only assumes Q (Noncomputable), so a proof cannot compute it\nirrelevant: /home/user/wax/data/wax-tests/32763/proofs.wax line 6:13: a statement is computed without acting, so a proof can state it: irrelevant: Q(h2) := q, the kernel only assumes Q (Noncomputable), so a proof cannot compute it", expected ""
+✗ an enum's case is declared under its type's name: got "/home/user/wax/data/wax-tests/5713/enum_case.wax line 2:12: intro takes a value for each of its fields: left, right: type of And.intro", expected "(a: Prop) -> (b: Prop) -> a -> b -> And(a, b)"
+✗ enums that name each other are one block: got "/home/user/wax/data/wax-tests/5713/mutual.wax line 3:12: next takes a value for each of its fields: e: type of Odd.next", expected "(n: nat) -> Even(n) -> Odd(n + 1)"
+✗ the axioms a law rests on: got "[]\n[]\nchoice: Axiom\nanything: /home/user/wax/data/wax-tests/5713/axioms.wax line 2:1: refused by proof: this proof gives the kernel no term to check; a law's proof is refl, its statement computed, by the laws it follows from, or unproven: law anything(a: Prop): a := choice(a), the kernel only assumes choice (Noncomputable), so a proof cannot compute it\nitself: Proved", expected "[choice]\n[]\nchoice: Axiom\nanything: Proved, rests on choice\nitself: Proved"
+✗ two proofs of one proposition are equal: got "P: Axiom\nh1: Axiom\nh2: Axiom\nQ: Axiom\nQ: Axiom\nq: /home/user/wax/data/wax-tests/5713/proofs.wax line 5:10: a statement is computed without acting, so a proof can state it: axiom q: Q(h1), the kernel only assumes Q (Noncomputable), so a proof cannot compute it\nirrelevant: /home/user/wax/data/wax-tests/5713/proofs.wax line 6:13: a statement is computed without acting, so a proof can state it: irrelevant: Q(h2) := q, the kernel only assumes Q (Noncomputable), so a proof cannot compute it", expected ""
 ✓ yes is not no
 ✓ two proofs of one proposition are equal under binders too
 ✗ a proof is never taken apart into data: got "", expected "refused by value type"
@@ -7835,7 +7836,7 @@ print xs[#xs - 1 .. #xs]
 ✓ a program runs beside a proof by induction
 ✓ wax verify proves that law by induction
 ✓ a proof still in the making never stops the program
-— took 67 s
+— took 65 s
 — ran to its end
 ✓ a sum regrouped and reordered is Proved
 ✓ a bound widened by one is Proved
@@ -7857,20 +7858,20 @@ print xs[#xs - 1 .. #xs]
 ✓ a common divisor divides the sum, the values put in and the product spread
 ✓ one more than twice a number is odd
 ✓ an odd number leaves 1 over 2: a premise a != b splits into a < b and b < a
-— took 95 s
+— took 90 s
 — ran to its end
 ✓ both of two comparisons hold
 ✓ one of two comparisons holds
 ✓ a proposition implies itself
 ✓ a comparison that fails does not hold
-✗ both of two propositions hold, a proof of each: got "both_equal: /home/user/wax/data/wax-tests/6864/both_equal.wax line 1:17: nothing defines And, neither as a function nor as a field of Prop: law both_equal: And(Equal(nat, 1, 1), Equal(nat, 2, 2))", expected "both_equal: Proved"
-✗ one of two propositions holds, a proof of it: got "one_equal: /home/user/wax/data/wax-tests/6864/one_equal.wax line 1:16: nothing defines Or, neither as a function nor as a field of Prop: law one_equal: Or(Equal(nat, 1, 2), Equal(nat, 2, 2))", expected "one_equal: Proved"
+✗ both of two propositions hold, a proof of each: got "both_equal: /home/user/wax/data/wax-tests/12515/both_equal.wax line 1:17: nothing defines And, neither as a function nor as a field of Prop: law both_equal: And(Equal(nat, 1, 1), Equal(nat, 2, 2))", expected "both_equal: Proved"
+✗ one of two propositions holds, a proof of it: got "one_equal: /home/user/wax/data/wax-tests/12515/one_equal.wax line 1:16: nothing defines Or, neither as a function nor as a field of Prop: law one_equal: Or(Equal(nat, 1, 2), Equal(nat, 2, 2))", expected "one_equal: Proved"
 ✓ a law stated with implies applies to a goal it implies
-✗ a goal stated with not is proved by a law concluding False: got "/home/user/wax/data/wax-tests/6864/no_is_no_yes.wax line 1:23: not's p is a type, and this is a value: law no_is_no_yes: not Equal(bool, bool.no, bool.yes)", expected "no_is_no_yes: Proved"
-✗ and joins two propositions nothing decides: got "both_equal_and: /home/user/wax/data/wax-tests/6864/both_equal_and.wax line 1:38: nothing defines And, neither as a function nor as a field of Prop: law both_equal_and: Equal(nat, 1, 1) and Equal(nat, 2, 2)", expected "both_equal_and: Proved"
-✗ or joins two propositions nothing decides: got "one_equal_or: /home/user/wax/data/wax-tests/6864/one_equal_or.wax line 1:36: nothing defines Or, neither as a function nor as a field of Prop: law one_equal_or: Equal(nat, 1, 2) or Equal(nat, 2, 2)", expected "one_equal_or: Proved"
+✗ a goal stated with not is proved by a law concluding False: got "/home/user/wax/data/wax-tests/12515/no_is_no_yes.wax line 1:23: not's p is a type, and this is a value: law no_is_no_yes: not Equal(bool, bool.no, bool.yes)", expected "no_is_no_yes: Proved"
+✗ and joins two propositions nothing decides: got "both_equal_and: /home/user/wax/data/wax-tests/12515/both_equal_and.wax line 1:38: nothing defines And, neither as a function nor as a field of Prop: law both_equal_and: Equal(nat, 1, 1) and Equal(nat, 2, 2)", expected "both_equal_and: Proved"
+✗ or joins two propositions nothing decides: got "one_equal_or: /home/user/wax/data/wax-tests/12515/one_equal_or.wax line 1:36: nothing defines Or, neither as a function nor as a field of Prop: law one_equal_or: Equal(nat, 1, 2) or Equal(nat, 2, 2)", expected "one_equal_or: Proved"
 ✓ not of a bool is a bool
-✗ not of a proposition is a proposition: got "/home/user/wax/data/wax-tests/6864/not_prop.wax line 1:13: not's p is a type, and this is a value: type of not Equal(nat, 1, 2)", expected "Prop"
+✗ not of a proposition is a proposition: got "/home/user/wax/data/wax-tests/12515/not_prop.wax line 1:13: not's p is a type, and this is a value: type of not Equal(nat, 1, 2)", expected "Prop"
 ✓ an overload taking the value's own type wins over one reached through a conversion
 ✗ a choice by a comparison is a choice of data: got "function", expected "nat -> bool"
 ✓ the page's square law, its x a whole number, is Proved
@@ -7878,12 +7879,12 @@ print xs[#xs - 1 .. #xs]
 ✓ a law of a float's == is no Equal, never Proved: y == y fails at NaN
 ✓ an axiom of Or over its own propositions is an Axiom
 ✓ a function type names a parameter that is a proof of a not
-— took 56 s
+— took 55 s
 — ran to its end
 ✗ fact(n) > 0 is Proved with its helper law first, both Proved: got "positive_product: Untested\nfact_positive: Untested", expected "positive_product: Proved\nfact_positive: Proved"
 ✓ the page's named twice law with its for line is Proved
-✗ a proposition a function gives is read as its call inside a type: got "middle: Axiom\neither: /home/user/wax/data/wax-tests/9224/negated_inside.wax line 4:1: refused by value type: this gives Or<a, 217#1 negated (Prop) -> Prop<a>>, the function says it gives Or(p, notp): law either(p: Prop): Or(p, not p) := middle(p), the kernel only assumes middle (Noncomputable), so a proof cannot compute it", expected "middle: Axiom\neither: Proved"
-— took 59 s
+✗ a proposition a function gives is read as its call inside a type: got "middle: Axiom\neither: /home/user/wax/data/wax-tests/14402/negated_inside.wax line 4:1: refused by value type: this gives Or<a, 217#1 negated (Prop) -> Prop<a>>, the function says it gives Or(p, notp): law either(p: Prop): Or(p, not p) := middle(p), the kernel only assumes middle (Noncomputable), so a proof cannot compute it", expected "middle: Axiom\neither: Proved"
+— took 60 s
 — ran to its end
 ✓ a function that only computes is Pure
 ✓ a recursion that may not end is Div
@@ -7891,7 +7892,7 @@ print xs[#xs - 1 .. #xs]
 ✓ a law whose proof may not end is refused
 ✓ a proof by a function that may not end is refused
 ✓ a bound of effects holds for a function that only computes
-✗ an effect's word in any case is that effect, with a note: got "/home/user/wax/data/wax-tests/11070/effects_case.wax line 1:23: ! io names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: g(n: nat): nat := n ! io\n/home/user/wax/data/wax-tests/11070/effects_case.wax line 2:12: this calls g (line 1 of effects_case.wax), which wax refuses: effects of g", expected "got it: io is IO\nPure"
+✗ an effect's word in any case is that effect, with a note: got "/home/user/wax/data/wax-tests/16248/effects_case.wax line 1:23: ! io names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: g(n: nat): nat := n ! io\n/home/user/wax/data/wax-tests/16248/effects_case.wax line 2:12: this calls g (line 1 of effects_case.wax), which wax refuses: effects of g", expected "got it: io is IO\nPure"
 ✓ a word that is no effect is refused
 ✓ an effect bound on a value that is no function is misplaced
 ✓ a function calling one that may not end may not end too
@@ -7922,18 +7923,18 @@ print xs[#xs - 1 .. #xs]
 ✓ a law of a constant that read another's instance through a function is not Proved
 ✓ a condition of what a constant's instance holds is checked as the program runs
 ✓ a law of constants of numbers, texts and cases is Proved
-— took 120 s
+— took 122 s
 — ran to its end
-✗ a loop that returns early computes without acting, so a law reads its function's value: got "first_one: /home/user/wax/data/wax-tests/15276/loop_returns_early.wax line 9:1: refused by value type: this gives Equal(int, 1, 1), the function says it gives Equal(int, first_big([10]), 1): law first_one: Equal(int, first_big([10]), 1) := Equal.refl(int, 1)", expected "first_one: Proved"
+✗ a loop that returns early computes without acting, so a law reads its function's value: got "first_one: /home/user/wax/data/wax-tests/20753/loop_returns_early.wax line 9:1: refused by value type: this gives Equal(int, 1, 1), the function says it gives Equal(int, first_big([10]), 1): law first_one: Equal(int, first_big([10]), 1) := Equal.refl(int, 1)", expected "first_one: Proved"
 ✓ a while counting up toward a nat bound ends: no Div
 ✓ a while over nat locals counting up toward a nat bound is Pure
-— took 16 s
+— took 18 s
 — ran to its end
 ✓ a letter's type is found from the argument
 ✓ and its level too
 ✗ a letter given nothing to find it from cannot be found: got "", expected "refused by cannot find"
-✗ letters whose types depend on each other are found: got "/home/user/wax/data/wax-tests/16198/compose.wax line 3:27: refused by value type: this gives function, the function says it gives Type -> Type: f: (x: Type) -> Type := x => x\n/home/user/wax/data/wax-tests/16198/compose.wax line 5:17: this calls f (line 3 of compose.wax), which wax refuses: type of compose(f, f)", expected "Type -> Type"
-✗ a function's binder takes its type from the one wanted: got "int\nf: /home/user/wax/data/wax-tests/16198/twice.wax line 3:27: refused by value type: this gives function, the function says it gives Type -> Type: f: (x: Type) -> Type := x => x", expected "int"
+✗ letters whose types depend on each other are found: got "/home/user/wax/data/wax-tests/21496/compose.wax line 3:27: refused by value type: this gives function, the function says it gives Type -> Type: f: (x: Type) -> Type := x => x\n/home/user/wax/data/wax-tests/21496/compose.wax line 5:17: this calls f (line 3 of compose.wax), which wax refuses: type of compose(f, f)", expected "Type -> Type"
+✗ a function's binder takes its type from the one wanted: got "int\nf: /home/user/wax/data/wax-tests/21496/twice.wax line 3:27: refused by value type: this gives function, the function says it gives Type -> Type: f: (x: Type) -> Type := x => x", expected "int"
 ✓ an overloaded name is the declaration its arguments fit
 ✓ a name unknown in an overloaded call's argument is refused as unknown, not taken for an argument that fits no declaration
 ✓ a level name nothing defines is a level parameter
@@ -7954,7 +7955,7 @@ print xs[#xs - 1 .. #xs]
 ✓ recursion over a list
 ✓ a proof by induction
 ✓ a call of itself on no field may not end: Div
-✗ a recursor called takes its motive from the type wanted: got "double: /home/user/wax/data/wax-tests/16198/recursor.wax line 1:18: successor takes a value for each of its fields: n: enum nat { zero, successor(n: nat) }\nr: /home/user/wax/data/wax-tests/16198/recursor.wax line 4:10: this calls double (line 3 of recursor.wax), which wax refuses: r: Equal(double(nat.successor(nat.zero)), nat.successor(nat.successor(nat.zero)) …", expected ""
+✗ a recursor called takes its motive from the type wanted: got "double: /home/user/wax/data/wax-tests/21496/recursor.wax line 1:18: successor takes a value for each of its fields: n: enum nat { zero, successor(n: nat) }\nr: /home/user/wax/data/wax-tests/21496/recursor.wax line 4:10: this calls double (line 3 of recursor.wax), which wax refuses: r: Equal(double(nat.successor(nat.zero)), nat.successor(nat.successor(nat.zero)) …", expected ""
 ✗ a recursor takes apart its own type: got "", expected "refused by pattern"
 ✗ a case has one arm: got "", expected "refused by pattern"
 ✓ a match has one arm for the cases left out
@@ -7969,7 +7970,7 @@ print xs[#xs - 1 .. #xs]
 ✓ a trait's operation at a letter's type is the definition's to be given
 ✓ a type's own definitions are its instance, and sort computes with them
 ✓ a type without the trait's operation is refused naming the trait
-✗ a choice by a bool computes: got "/home/user/wax/data/wax-tests/16198/if_bool.wax line 7:33: an enum's case is a name, `Dime`, a name with fields, `Circle(r: float)`, or a name with its spelling, `Error = \"error\"`: enum Decidable(p: Prop): Type { is_false(h: Not(p)): Decidable(p), is_true(h: p) …", expected ""
+✗ a choice by a bool computes: got "/home/user/wax/data/wax-tests/21496/if_bool.wax line 7:33: an enum's case is a name, `Dime`, a name with fields, `Circle(r: float)`, or a name with its spelling, `Error = \"error\"`: enum Decidable(p: Prop): Type { is_false(h: Not(p)): Decidable(p), is_true(h: p) …", expected ""
 ✓ a choice by a proposition nothing decides is refused
 ✓ recursion on a field's field computes
 ✓ recursion on a field's field with a parameter that changes
@@ -7982,47 +7983,47 @@ print xs[#xs - 1 .. #xs]
 ✓ a numeral in a case's field is read at the type an overload's parameter wants
 ✓ the elaborator's door without the wax tree says how to give it
 ✓ the wax tree may stand after the program
-✗ two types joined by or are their union, one of the two written either way round: got "/home/user/wax/wax/types/prelude.wax line 221:29: this calls empty (line 220 of prelude.wax), which wax refuses; first: refused by argument type: Type is a Type(1), and ?.recursor[1] takes a Type: truthy(x: T) as bool := not empty(x)\none: /home/user/wax/data/wax-tests/16198/union_order.wax line 2:19: this calls truthy (line 221 of prelude.wax), which wax refuses; first: refused by argument type: Type is a Type(1), and ?.recursor[1] takes a Type: law one: (id(nat) or bool) == (bool or nat) := refl", expected ""
-✗ a union holds each type once: got "/home/user/wax/wax/types/prelude.wax line 221:29: this calls empty (line 220 of prelude.wax), which wax refuses; first: refused by argument type: Type is a Type(1), and ?.recursor[1] takes a Type: truthy(x: T) as bool := not empty(x)\nonce: /home/user/wax/data/wax-tests/16198/union_once.wax line 1:16: this calls truthy (line 221 of prelude.wax), which wax refuses; first: refused by argument type: Type is a Type(1), and ?.recursor[1] takes a Type: law once: (nat or bool or nat) == (bool or nat) := refl", expected ""
-✗ a union of one type is that type: got "/home/user/wax/wax/types/prelude.wax line 221:29: this calls empty (line 220 of prelude.wax), which wax refuses; first: refused by argument type: Type is a Type(1), and ?.recursor[1] takes a Type: truthy(x: T) as bool := not empty(x)\none: /home/user/wax/data/wax-tests/16198/union_one.wax line 1:15: this calls truthy (line 221 of prelude.wax), which wax refuses; first: refused by argument type: Type is a Type(1), and ?.recursor[1] takes a Type: law one: (nat or nat) == nat := refl", expected ""
+✗ two types joined by or are their union, one of the two written either way round: got "/home/user/wax/wax/types/prelude.wax line 221:29: this calls empty (line 220 of prelude.wax), which wax refuses; first: refused by argument type: Type is a Type(1), and ?.recursor[1] takes a Type: truthy(x: T) as bool := not empty(x)\none: /home/user/wax/data/wax-tests/21496/union_order.wax line 2:19: this calls truthy (line 221 of prelude.wax), which wax refuses; first: refused by argument type: Type is a Type(1), and ?.recursor[1] takes a Type: law one: (id(nat) or bool) == (bool or nat) := refl", expected ""
+✗ a union holds each type once: got "/home/user/wax/wax/types/prelude.wax line 221:29: this calls empty (line 220 of prelude.wax), which wax refuses; first: refused by argument type: Type is a Type(1), and ?.recursor[1] takes a Type: truthy(x: T) as bool := not empty(x)\nonce: /home/user/wax/data/wax-tests/21496/union_once.wax line 1:16: this calls truthy (line 221 of prelude.wax), which wax refuses; first: refused by argument type: Type is a Type(1), and ?.recursor[1] takes a Type: law once: (nat or bool or nat) == (bool or nat) := refl", expected ""
+✗ a union of one type is that type: got "/home/user/wax/wax/types/prelude.wax line 221:29: this calls empty (line 220 of prelude.wax), which wax refuses; first: refused by argument type: Type is a Type(1), and ?.recursor[1] takes a Type: truthy(x: T) as bool := not empty(x)\none: /home/user/wax/data/wax-tests/21496/union_one.wax line 1:15: this calls truthy (line 221 of prelude.wax), which wax refuses; first: refused by argument type: Type is a Type(1), and ?.recursor[1] takes a Type: law one: (nat or nat) == nat := refl", expected ""
 ✓ a union of types is a type
 ✓ a value of no part of a union is refused
 ✓ an optional value holds a value of its type
-✗ ø where an optional value is wanted is the value missing: got "fallback: /home/user/wax/data/wax-tests/16198/optional_missing.wax line 2:1: the kernel refuses what typing made of this function: refused by value type: fallback is declared a { held·1: ?<nat> = y; { value·3: ?<nat> = held·1; bool.recursor[1]((_: bool) => int, 7, projection(·Subset, 1, ?.recursor[1](nat, (_: ?<nat>) => nat, ·Fail[1](nat, ·Subset.intro(int, int, int.natural(·count.zero), Equal.refl[1](bool, int(int.natural(·count.zero))))), (value: nat) => value, value·3)), present(value·3)) } } == 7, its value Equal.refl[1](int, { held·1: ?<nat> = y; { value·3: ?<nat> = held·1; bool.recursor[1]((_: bool) => int, 7, projection(·Subset, 1, ?.recursor[1](nat, (_: ?<nat>) => nat, ·Fail[1](nat, ·Subset.intro(int, int, int.natural(·count.zero), Equal.refl[1](bool, int(int.natural(·count.zero))))), (value: nat) => value, value·3)), present(value·3)) } }) is a { held·1: ?<nat> = y; { value·3: ?<nat> = held·1; bool.recursor[1]((_: bool) => int, 7, projection(·Subset, 1, ?.recursor[1](nat, (_: ?<nat>) => nat, ·Fail[1](nat, ·Subset.intro(int, int, int.natural(·count.zero), Equal.refl[1](bool, int(int.natural(·count.zero))))), (value: nat) => value, value·3)), present(value·3)) } } == { held·1: ?<nat> = y; { value·3: ?<nat> = held·1; bool.recursor[1]((_: bool) => int, 7, projection(·Subset, 1, ?.recursor[1](nat, (_: ?<nat>) => nat, ·Fail[1](nat, ·Subset.intro(int, int, int.natural(·count.zero), Equal.refl[1](bool, int(int.natural(·count.zero))))), (value: nat) => value, value·3)), present(value·3)) } }: law fallback: (y or 7) == 7 := refl", expected ""
+✗ ø where an optional value is wanted is the value missing: got "fallback: /home/user/wax/data/wax-tests/21496/optional_missing.wax line 2:1: the kernel refuses what typing made of this function: refused by value type: fallback is declared a { held·1: ?<nat> = y; { value·3: ?<nat> = held·1; bool.recursor[1]((_: bool) => int, 7, projection(·Subset, 1, ?.recursor[1](nat, (_: ?<nat>) => nat, ·Fail[1](nat, ·Subset.intro(int, int, int.natural(·count.zero), Equal.refl[1](bool, int(int.natural(·count.zero))))), (value: nat) => value, value·3)), present(value·3)) } } == 7, its value Equal.refl[1](int, { held·1: ?<nat> = y; { value·3: ?<nat> = held·1; bool.recursor[1]((_: bool) => int, 7, projection(·Subset, 1, ?.recursor[1](nat, (_: ?<nat>) => nat, ·Fail[1](nat, ·Subset.intro(int, int, int.natural(·count.zero), Equal.refl[1](bool, int(int.natural(·count.zero))))), (value: nat) => value, value·3)), present(value·3)) } }) is a { held·1: ?<nat> = y; { value·3: ?<nat> = held·1; bool.recursor[1]((_: bool) => int, 7, projection(·Subset, 1, ?.recursor[1](nat, (_: ?<nat>) => nat, ·Fail[1](nat, ·Subset.intro(int, int, int.natural(·count.zero), Equal.refl[1](bool, int(int.natural(·count.zero))))), (value: nat) => value, value·3)), present(value·3)) } } == { held·1: ?<nat> = y; { value·3: ?<nat> = held·1; bool.recursor[1]((_: bool) => int, 7, projection(·Subset, 1, ?.recursor[1](nat, (_: ?<nat>) => nat, ·Fail[1](nat, ·Subset.intro(int, int, int.natural(·count.zero), Equal.refl[1](bool, int(int.natural(·count.zero))))), (value: nat) => value, value·3)), present(value·3)) } }: law fallback: (y or 7) == 7 := refl", expected ""
 ✓ T? and T or ø are one type
 ✓ a value of no part of an optional is refused
 ✓ an operator is the call of its spelling
 ✓ operators group as the table says
 ✓ an equality test is a bool
-✗ a count is a number: got "hint: /home/user/wax/data/wax-tests/16198/operator_count.wax line 1:32: the parameter counts read it as empty(list(where(int, (Call => it (Call >= it 0))))): type of #list.item(nat, 1, list.empty(nat))\n/home/user/wax/data/wax-tests/16198/operator_count.wax line 1:28: refused by argument type: no list takes (Type); the nearest:\n  list(r: Range) as list<int>, line 242 of prelude.wax\n  list(xs: list<T>) as list<U>, line 249 of prelude.wax\n  list(cs: list<codepoint>) as list<text>, line 218 of texts.wax\ndefine list(a: Type) to take them: type of #list.item(nat, 1, list.empty(nat))", expected "nat"
+✗ a count is a number: got "hint: /home/user/wax/data/wax-tests/21496/operator_count.wax line 1:32: the parameter counts read it as empty(list(where(int, (Call => it (Call >= it 0))))): type of #list.item(nat, 1, list.empty(nat))\n/home/user/wax/data/wax-tests/21496/operator_count.wax line 1:28: refused by argument type: no list takes (Type); the nearest:\n  list(r: Range) as list<int>, line 242 of prelude.wax\n  list(xs: list<T>) as list<U>, line 249 of prelude.wax\n  list(cs: list<codepoint>) as list<text>, line 218 of texts.wax\ndefine list(a: Type) to take them: type of #list.item(nat, 1, list.empty(nat))", expected "nat"
 ✓ a call no declaration of its operator fits is refused
 ✓ a call no declaration fits names why each does not, a refusal inside an argument included
-✗ a call on a union of a number takes the number's declaration: got "number: /home/user/wax/data/wax-tests/16198/union_call_number.wax line 5:1: the kernel refuses what typing made of this function: refused by value type: number is declared a projection(·Subset, 1, size(bool(s)) == 3, its value Equal.refl[1](int, projection(·Subset, 1, size(bool(s))) is a projection(·Subset, 1, size(bool(s)) == projection(·Subset, 1, size(bool(s)): law number: size(s) == 3 := refl", expected ""
-✗ a call on a union of a bool takes the bool's declaration: got "s: /home/user/wax/data/wax-tests/16198/union_call_bool.wax line 4:23: nothing defines yes, neither as a function nor as a field of Type; did you mean yes?: s: nat or bool := bool.yes\none: /home/user/wax/data/wax-tests/16198/union_call_bool.wax line 5:15: this calls s (line 4 of union_call_bool.wax), which wax refuses: law one: size(s) == 1 := refl", expected ""
-✗ a call on a union of three parts takes nothing's declaration: got "zero: /home/user/wax/data/wax-tests/16198/union_call_nothing.wax line 5:11: this may be given ø, which no size takes: define size for ø: law zero: size(s) == 0 := refl", expected ""
+✗ a call on a union of a number takes the number's declaration: got "number: /home/user/wax/data/wax-tests/21496/union_call_number.wax line 5:1: the kernel refuses what typing made of this function: refused by value type: number is declared a projection(·Subset, 1, size(bool(s)) == 3, its value Equal.refl[1](int, projection(·Subset, 1, size(bool(s))) is a projection(·Subset, 1, size(bool(s)) == projection(·Subset, 1, size(bool(s)): law number: size(s) == 3 := refl", expected ""
+✗ a call on a union of a bool takes the bool's declaration: got "s: /home/user/wax/data/wax-tests/21496/union_call_bool.wax line 4:23: nothing defines yes, neither as a function nor as a field of Type; did you mean yes?: s: nat or bool := bool.yes\none: /home/user/wax/data/wax-tests/21496/union_call_bool.wax line 5:15: this calls s (line 4 of union_call_bool.wax), which wax refuses: law one: size(s) == 1 := refl", expected ""
+✗ a call on a union of three parts takes nothing's declaration: got "zero: /home/user/wax/data/wax-tests/21496/union_call_nothing.wax line 5:11: this may be given ø, which no size takes: define size for ø: law zero: size(s) == 0 := refl", expected ""
 ✓ a call on a union has the type its declarations give
-✗ a call on two unions takes the declaration of both values: got "s: /home/user/wax/data/wax-tests/16198/union_call_two.wax line 5:23: nothing defines yes, neither as a function nor as a field of Type; did you mean yes?: s: nat or bool := bool.yes\nthree: /home/user/wax/data/wax-tests/16198/union_call_two.wax line 7:17: this calls s (line 5 of union_call_two.wax), which wax refuses: law three: pair(s, t) == 3 := refl", expected ""
-✗ any holds a number: got "/home/user/wax/data/wax-tests/16198/any_number.wax line 1:32: empty takes every value, so the arms after it never run: write \"empty\" for its text, a case name, or this arm last: kind(a: any): nat := match a { empty => 0; truth(b) => 1; number(n) => 2; words( …", expected ""
-✗ any holds a text: got "/home/user/wax/data/wax-tests/16198/any_text.wax line 1:32: empty takes every value, so the arms after it never run: write \"empty\" for its text, a case name, or this arm last: kind(a: any): nat := match a { empty => 0; truth(b) => 1; number(n) => 2; words( …", expected ""
-✗ any holds a list of anys: got "/home/user/wax/data/wax-tests/16198/any_list.wax line 1:32: empty takes every value, so the arms after it never run: write \"empty\" for its text, a case name, or this arm last: kind(a: any): nat := match a { empty => 0; truth(b) => 1; number(n) => 2; words( …", expected ""
-✗ any holds nothing: got "/home/user/wax/data/wax-tests/16198/any_nothing.wax line 1:32: empty takes every value, so the arms after it never run: write \"empty\" for its text, a case name, or this arm last: kind(a: any): nat := match a { empty => 0; truth(b) => 1; number(n) => 2; words( …", expected ""
-✗ a match takes apart one of two enums that name each other: got "two: /home/user/wax/data/wax-tests/16198/mutual_match.wax line 4:1: the kernel refuses what typing made of this function: refused by value type: two is declared a projection(·Subset, 1, length(forest.more(tree.leaf, forest.more(tree.leaf, forest.empty)))) == 2, its value Equal.refl[1](int, projection(·Subset, 1, length(forest.more(tree.leaf, forest.more(tree.leaf, forest.empty))))) is a projection(·Subset, 1, length(forest.more(tree.leaf, forest.more(tree.leaf, forest.empty)))) == projection(·Subset, 1, length(forest.more(tree.leaf, forest.more(tree.leaf, forest.empty)))): law two: length(forest.more(tree.leaf, forest.more(tree.leaf, forest.empty))) == …, the kernel only assumes length (Div), so a proof cannot compute it", expected ""
+✗ a call on two unions takes the declaration of both values: got "s: /home/user/wax/data/wax-tests/21496/union_call_two.wax line 5:23: nothing defines yes, neither as a function nor as a field of Type; did you mean yes?: s: nat or bool := bool.yes\nthree: /home/user/wax/data/wax-tests/21496/union_call_two.wax line 7:17: this calls s (line 5 of union_call_two.wax), which wax refuses: law three: pair(s, t) == 3 := refl", expected ""
+✗ any holds a number: got "/home/user/wax/data/wax-tests/21496/any_number.wax line 1:32: empty takes every value, so the arms after it never run: write \"empty\" for its text, a case name, or this arm last: kind(a: any): nat := match a { empty => 0; truth(b) => 1; number(n) => 2; words( …", expected ""
+✗ any holds a text: got "/home/user/wax/data/wax-tests/21496/any_text.wax line 1:32: empty takes every value, so the arms after it never run: write \"empty\" for its text, a case name, or this arm last: kind(a: any): nat := match a { empty => 0; truth(b) => 1; number(n) => 2; words( …", expected ""
+✗ any holds a list of anys: got "/home/user/wax/data/wax-tests/21496/any_list.wax line 1:32: empty takes every value, so the arms after it never run: write \"empty\" for its text, a case name, or this arm last: kind(a: any): nat := match a { empty => 0; truth(b) => 1; number(n) => 2; words( …", expected ""
+✗ any holds nothing: got "/home/user/wax/data/wax-tests/21496/any_nothing.wax line 1:32: empty takes every value, so the arms after it never run: write \"empty\" for its text, a case name, or this arm last: kind(a: any): nat := match a { empty => 0; truth(b) => 1; number(n) => 2; words( …", expected ""
+✗ a match takes apart one of two enums that name each other: got "two: /home/user/wax/data/wax-tests/21496/mutual_match.wax line 4:1: the kernel refuses what typing made of this function: refused by value type: two is declared a projection(·Subset, 1, length(forest.more(tree.leaf, forest.more(tree.leaf, forest.empty)))) == 2, its value Equal.refl[1](int, projection(·Subset, 1, length(forest.more(tree.leaf, forest.more(tree.leaf, forest.empty))))) is a projection(·Subset, 1, length(forest.more(tree.leaf, forest.more(tree.leaf, forest.empty)))) == projection(·Subset, 1, length(forest.more(tree.leaf, forest.more(tree.leaf, forest.empty)))): law two: length(forest.more(tree.leaf, forest.more(tree.leaf, forest.empty))) == …, the kernel only assumes length (Div), so a proof cannot compute it", expected ""
 ✓ a list literal is the prelude's list of its items
-✗ an optional type as a call's last argument: got "/home/user/wax/wax/types/prelude.wax line 221:29: this calls empty (line 220 of prelude.wax), which wax refuses; first: refused by argument type: Type is a Type(1), and ?.recursor[1] takes a Type: truthy(x: T) as bool := not empty(x)\nsame: /home/user/wax/data/wax-tests/16198/optional_argument.wax line 1:16: this calls truthy (line 221 of prelude.wax), which wax refuses; first: refused by argument type: Type is a Type(1), and ?.recursor[1] takes a Type: law same: (nat or ø) == (nat?) := refl", expected ""
+✗ an optional type as a call's last argument: got "/home/user/wax/wax/types/prelude.wax line 221:29: this calls empty (line 220 of prelude.wax), which wax refuses; first: refused by argument type: Type is a Type(1), and ?.recursor[1] takes a Type: truthy(x: T) as bool := not empty(x)\nsame: /home/user/wax/data/wax-tests/21496/optional_argument.wax line 1:16: this calls truthy (line 221 of prelude.wax), which wax refuses; first: refused by argument type: Type is a Type(1), and ?.recursor[1] takes a Type: law same: (nat or ø) == (nat?) := refl", expected ""
 ✓ a host's operation giving a type that may be a proposition proves nothing
 ✗ only the language every program gets names the host's operations: a program's would be believed unproved: got "", expected "refused by host's operation"
-✗ an item of a list is read by its place, the place proved in range from the list's type: got "second: /home/user/wax/data/wax-tests/16198/list_item_read.wax line 2:1: the kernel refuses what typing made of this function: refused by value type: second is declared a list.item(int, 5, list.item(int, 6, list.empty(int))) # 2 == 6, its value Equal.refl[1](int, list.item(int, 5, list.item(int, 6, list.empty(int))) # 2) is a list.item(int, 5, list.item(int, 6, list.empty(int))) # 2 == list.item(int, 5, list.item(int, 6, list.empty(int))) # 2: law second: [5, 6]#2 == 6 := refl", expected ""
+✗ an item of a list is read by its place, the place proved in range from the list's type: got "second: /home/user/wax/data/wax-tests/21496/list_item_read.wax line 2:1: the kernel refuses what typing made of this function: refused by value type: second is declared a list.item(int, 5, list.item(int, 6, list.empty(int))) # 2 == 6, its value Equal.refl[1](int, list.item(int, 5, list.item(int, 6, list.empty(int))) # 2) is a list.item(int, 5, list.item(int, 6, list.empty(int))) # 2 == list.item(int, 5, list.item(int, 6, list.empty(int))) # 2: law second: [5, 6]#2 == 6 := refl", expected ""
 ✗ a list's item at a place nothing proves in range is refused: got "", expected "refused by unproved condition"
-✗ a text's letter is read by its place: got "b: /home/user/wax/data/wax-tests/16198/text_item_read.wax line 1:1: the kernel refuses what typing made of this function: refused by value type: b is declared a (\"abc\" # 2) == \"b\", its value Equal.refl[1](bool, (\"abc\" # 2) == \"b\") is a (\"abc\" # 2) == \"b\" == (\"abc\" # 2) == \"b\": law b: \"abc\"#2 == \"b\" := refl", expected ""
+✗ a text's letter is read by its place: got "b: /home/user/wax/data/wax-tests/21496/text_item_read.wax line 1:1: the kernel refuses what typing made of this function: refused by value type: b is declared a (\"abc\" # 2) == \"b\", its value Equal.refl[1](bool, (\"abc\" # 2) == \"b\") is a (\"abc\" # 2) == \"b\" == (\"abc\" # 2) == \"b\": law b: \"abc\"#2 == \"b\" := refl", expected ""
 ✗ two modules that each declare the same name are both accepted: got "Side 217 2:6\nSide 218 1:6", expected "Side\nSide"
 ✓ a value of a used module's type is no value of the program's type of the same name
 ✓ a nested match's arm gives no call on its own fields the course's
 ✓ a field named in a later field's type is no letter the case finds
 ✓ a refusal shows a list type as a program writes it, Stack<nat>
-✗ a pattern inside a pattern computes: got "r: /home/user/wax/data/wax-tests/16198/nested_pattern.wax line 5:4: a result is read as the kernel reads it, so the functions it calls are typed before it: r: Same(left_leaf(tree.node(tree.leaf, tree.leaf)), flag.on) := Same.refl\nleft_leaf: /home/user/wax/data/wax-tests/16198/nested_pattern.wax line 3:50: this calls r (line 5 of nested_pattern.wax), which wax refuses: left_leaf(t: tree): flag := match t { node(leaf, r) => flag.on; _ => flag.off }", expected ""
-✗ a pattern inside a pattern falls to the next arm: got "r: /home/user/wax/data/wax-tests/16198/nested_falls.wax line 5:4: a result is read as the kernel reads it, so the functions it calls are typed before it: r: Same(left_leaf(tree.node(tree.node(tree.leaf, tree.leaf), tree.leaf)), flag.o …\nleft_leaf: /home/user/wax/data/wax-tests/16198/nested_falls.wax line 3:50: this calls r (line 5 of nested_falls.wax), which wax refuses: left_leaf(t: tree): flag := match t { node(leaf, r) => flag.on; _ => flag.off }", expected ""
-✗ a proof by cases on its subject: got "/home/user/wax/data/wax-tests/16198/cases_motive.wax line 2:84: refused by unknown name: nothing defines k, neither the program nor the library: enum Split: nat -> Prop { zero: Split(nat.zero), more(k: nat): Split(nat.success …", expected "Split(nat.zero)"
-✗ a proof by cases two patterns deep: got "/home/user/wax/data/wax-tests/16198/cases_nested.wax line 2:139: refused by unknown name: nothing defines k, neither the program nor the library: enum Split2: nat -> Prop { zero: Split2(nat.zero), one: Split2(nat.successor(nat …", expected "Split2(nat.zero)"
+✗ a pattern inside a pattern computes: got "r: /home/user/wax/data/wax-tests/21496/nested_pattern.wax line 5:4: a result is read as the kernel reads it, so the functions it calls are typed before it: r: Same(left_leaf(tree.node(tree.leaf, tree.leaf)), flag.on) := Same.refl\nleft_leaf: /home/user/wax/data/wax-tests/21496/nested_pattern.wax line 3:50: this calls r (line 5 of nested_pattern.wax), which wax refuses: left_leaf(t: tree): flag := match t { node(leaf, r) => flag.on; _ => flag.off }", expected ""
+✗ a pattern inside a pattern falls to the next arm: got "r: /home/user/wax/data/wax-tests/21496/nested_falls.wax line 5:4: a result is read as the kernel reads it, so the functions it calls are typed before it: r: Same(left_leaf(tree.node(tree.node(tree.leaf, tree.leaf), tree.leaf)), flag.o …\nleft_leaf: /home/user/wax/data/wax-tests/21496/nested_falls.wax line 3:50: this calls r (line 5 of nested_falls.wax), which wax refuses: left_leaf(t: tree): flag := match t { node(leaf, r) => flag.on; _ => flag.off }", expected ""
+✗ a proof by cases on its subject: got "/home/user/wax/data/wax-tests/21496/cases_motive.wax line 2:84: refused by unknown name: nothing defines k, neither the program nor the library: enum Split: nat -> Prop { zero: Split(nat.zero), more(k: nat): Split(nat.success …", expected "Split(nat.zero)"
+✗ a proof by cases two patterns deep: got "/home/user/wax/data/wax-tests/21496/cases_nested.wax line 2:139: refused by unknown name: nothing defines k, neither the program nor the library: enum Split2: nat -> Prop { zero: Split2(nat.zero), one: Split2(nat.successor(nat …", expected "Split2(nat.zero)"
 ✓ a match takes apart a value of an enum with a parameter
 ✓ a proof by cases into a proposition
 ✓ a door run on a wax tree keeps its warm state outside the tree's sources
@@ -8040,7 +8041,7 @@ print xs[#xs - 1 .. #xs]
 ✓ a law computes through a block that ends by a return after a name given
 ✓ a law computes through functions of an int calling each other
 ✓ a law computes through three functions calling each other in turn
-— took 392 s
+— took 384 s
 — ran to its end
 ✓ a value is taken out of an any by a check when the program runs
 ✓ a case finds the letter its argument gives
@@ -8048,17 +8049,17 @@ print xs[#xs - 1 .. #xs]
 ✗ a family over a program's function of a nat is read, Even(z(n)): got "zero has no constructor in the kernel", expected "ok"
 ✓ a case that uses a letter at two types is refused naming it
 ✗ a case that nothing tells the letter of says which, over the language's nat: got no, expected yes
-✗ a law computes a list's item at a position: got "r: /home/user/wax/data/wax-tests/21917/item_at.wax line 2:1: the kernel refuses what typing made of this function: refused by value type: r is declared a head_of(list.item(int, 10, list.empty(int))) == 10, its value Equal.refl[1](int, head_of(list.item(int, 10, list.empty(int)))) is a head_of(list.item(int, 10, list.empty(int))) == head_of(list.item(int, 10, list.empty(int))): law r: head_of([10]) == 10 := refl", expected ""
-✗ a law computes a comparison of a list's item: got "r: /home/user/wax/data/wax-tests/21917/item_compared.wax line 2:1: the kernel refuses what typing made of this function: refused by value type: r is declared a over_nine(list.item(int, 10, list.empty(int))) == bool.yes, its value Equal.refl[1](bool, over_nine(list.item(int, 10, list.empty(int))) == bool.yes) is a over_nine(list.item(int, 10, list.empty(int))) == bool.yes == over_nine(list.item(int, 10, list.empty(int))) == bool.yes: law r: over_nine([10]) == yes := refl", expected ""
+✗ a law computes a list's item at a position: got "r: /home/user/wax/data/wax-tests/26448/item_at.wax line 2:1: the kernel refuses what typing made of this function: refused by value type: r is declared a head_of(list.item(int, 10, list.empty(int))) == 10, its value Equal.refl[1](int, head_of(list.item(int, 10, list.empty(int)))) is a head_of(list.item(int, 10, list.empty(int))) == head_of(list.item(int, 10, list.empty(int))): law r: head_of([10]) == 10 := refl", expected ""
+✗ a law computes a comparison of a list's item: got "r: /home/user/wax/data/wax-tests/26448/item_compared.wax line 2:1: the kernel refuses what typing made of this function: refused by value type: r is declared a over_nine(list.item(int, 10, list.empty(int))) == bool.yes, its value Equal.refl[1](bool, over_nine(list.item(int, 10, list.empty(int))) == bool.yes) is a over_nine(list.item(int, 10, list.empty(int))) == bool.yes == over_nine(list.item(int, 10, list.empty(int))) == bool.yes: law r: over_nine([10]) == yes := refl", expected ""
 ✓ a match that splits a middle column reads the last one
-— took 30 s
+— took 28 s
 — ran to its end
-✗ excluded middle written a or not a is an axiom: got "/home/user/wax/data/wax-tests/23041/middle_or.wax line 1:29: (Call not a) is no type: axiom middle(a: Prop): a or not a", expected "middle: Axiom"
+✗ excluded middle written a or not a is an axiom: got "/home/user/wax/data/wax-tests/27524/middle_or.wax line 1:29: (Call not a) is no type: axiom middle(a: Prop): a or not a", expected "middle: Axiom"
 ✓ excluded middle written as Or of a and not a is an axiom
-✗ a law resting on excluded middle is Proved: got "middle: Axiom\nmiddle: Axiom\neither: /home/user/wax/data/wax-tests/23041/middle_law.wax line 3:1: refused by proof: this proof gives the kernel no term to check; a law's proof is refl, its statement computed, by the laws it follows from, or unproven: law either(p: Prop): Or(p, not p) := middle(p), the kernel only assumes middle (Noncomputable), so a proof cannot compute it", expected "middle: Axiom\neither: Proved"
-— took 10 s
+✗ a law resting on excluded middle is Proved: got "middle: Axiom\nmiddle: Axiom\neither: /home/user/wax/data/wax-tests/27524/middle_law.wax line 3:1: refused by proof: this proof gives the kernel no term to check; a law's proof is refl, its statement computed, by the laws it follows from, or unproven: law either(p: Prop): Or(p, not p) := middle(p), the kernel only assumes middle (Noncomputable), so a proof cannot compute it", expected "middle: Axiom\neither: Proved"
+— took 11 s
 — ran to its end
-✗ a law over a number is proved by induction, its step by an earlier law and the hypothesis: got "zero_add: Proved\nsuccessor_equal: /home/user/wax/data/wax-tests/23556/zero_add.wax line 1:114: refused by argument type: no recursor takes (list<Equal(α3152, a, a)>, Equal(nat, a + 1, a + 1), nat, Equal(int, a, b)); the nearest:\n  recursor(on_bytes: T, on_chars: T, self: CountUnit) as T, line 209 of texts.wax\n  recursor(base: T, step: (nat, T) -> T, n: nat) as T, line 158 of numbers.wax\n  recursor(on_True: T, on_False: T, on_Empty: T, on_Number: (value: number) -> T, on_Text: (value: text) -> T, on_Symbol: (value: text) -> T, on_Error: (node: Node, T) -> T, on_Key: (left: Node, op: Op, right: Node, T, T) -> T, on_List: (items: list<Node>, bracket: Bracket, separator: Separator) -> T, on_Data: (value: any) -> T, on_Meta: (node: Node, data: Node, T, T) -> T, on_Metadata: (line: int, column: int, facts: list<Node>) -> T, self: Node) as T, line 23 of nodes.wax\ndefine recursor(a: list<Equal(α3152, a, a)>, b: Equal(nat, a + 1, a + 1), c: nat, d: Equal(int, a, b)) to take them: law successor_equal(a: nat, b: nat, h: Equal(nat, a, b)): Equal(nat, nat.success …", expected "successor_equal: Proved\nzero_add: Proved"
+✗ a law over a number is proved by induction, its step by an earlier law and the hypothesis: got "zero_add: Proved\nsuccessor_equal: /home/user/wax/data/wax-tests/28046/zero_add.wax line 1:114: refused by argument type: no recursor takes (list<Equal(α3152, a, a)>, Equal(nat, a + 1, a + 1), nat, Equal(int, a, b)); the nearest:\n  recursor(on_bytes: T, on_chars: T, self: CountUnit) as T, line 209 of texts.wax\n  recursor(base: T, step: (nat, T) -> T, n: nat) as T, line 158 of numbers.wax\n  recursor(on_True: T, on_False: T, on_Empty: T, on_Number: (value: number) -> T, on_Text: (value: text) -> T, on_Symbol: (value: text) -> T, on_Error: (node: Node, T) -> T, on_Key: (left: Node, op: Op, right: Node, T, T) -> T, on_List: (items: list<Node>, bracket: Bracket, separator: Separator) -> T, on_Data: (value: any) -> T, on_Meta: (node: Node, data: Node, T, T) -> T, on_Metadata: (line: int, column: int, facts: list<Node>) -> T, self: Node) as T, line 23 of nodes.wax\ndefine recursor(a: list<Equal(α3152, a, a)>, b: Equal(nat, a + 1, a + 1), c: nat, d: Equal(int, a, b)) to take them: law successor_equal(a: nat, b: nat, h: Equal(nat, a, b)): Equal(nat, nat.success …", expected "successor_equal: Proved\nzero_add: Proved"
 ✗ fact(n) > 0 is proved along fact's own recursion with its helper law, left unproven here: got "positive_product: Unproven\nfact_positive: Untested", expected "positive_product: Unproven\nfact_positive: Unproven"
 ✗ fact(n) > 0 alone stays Tested: got "fact_positive: Untested", expected "fact_positive: Tested"
 ✓ twice(x) == 2 * x is proved along x, the sum turned by the laws of adding
@@ -8069,31 +8070,31 @@ print xs[#xs - 1 .. #xs]
 ✓ a fact about a function's value is proved by the cases of its enum
 ✓ a fact about a function's value for every number gives the next one
 ✓ square(-x) == square(x) is proved along the cases of an integer
-— took 140 s
+— took 136 s
 — ran to its end
-✗ And.intro takes both proofs: got "/home/user/wax/data/wax-tests/27822/and_intro.wax line 2:12: intro takes a value for each of its fields: left, right: type of And.intro", expected "(a: Prop) -> (b: Prop) -> a -> b -> And(a, b)"
-✗ a law's statement is its type: got "/home/user/wax/data/wax-tests/27822/swap_type.wax line 2:9: refused by unknown name: nothing defines and_swap, neither the program nor the library: type of and_swap", expected "(a: Prop) -> (b: Prop) -> And(a, b) -> And(b, a)"
+✗ And.intro takes both proofs: got "/home/user/wax/data/wax-tests/32237/and_intro.wax line 2:12: intro takes a value for each of its fields: left, right: type of And.intro", expected "(a: Prop) -> (b: Prop) -> a -> b -> And(a, b)"
+✗ a law's statement is its type: got "/home/user/wax/data/wax-tests/32237/swap_type.wax line 2:9: refused by unknown name: nothing defines and_swap, neither the program nor the library: type of and_swap", expected "(a: Prop) -> (b: Prop) -> And(a, b) -> And(b, a)"
 ✓ Decidable is data
 ✗ a recursor's computing is refl's to prove: a wrong value is refused: got "refused by unknown name", expected "refused by value type"
 ✗ Exists eliminates into Prop only: its witness stays inside proofs: got "", expected "refused by argument type"
 ✓ the axiom is the only door to an unproved statement
 ✗ not is a function to a proposition: got "bool", expected "Prop"
-✗ an exists is proved by its witness and a proof for it: got "/home/user/wax/data/wax-tests/27822/exists_witness.wax line 2:35: refused by unknown name: nothing defines n, neither the program nor the library: law some_sum: exists n: nat where n + n == 4 := Exists.witness(2, refl)", expected ""
-✗ Exists.intro is another name of Exists.witness: got "/home/user/wax/data/wax-tests/27822/exists_intro.wax line 2:35: refused by unknown name: nothing defines n, neither the program nor the library: law some_sum: exists n: nat where n + n == 4 := Exists.intro(2, refl)", expected ""
+✗ an exists is proved by its witness and a proof for it: got "/home/user/wax/data/wax-tests/32237/exists_witness.wax line 2:35: refused by unknown name: nothing defines n, neither the program nor the library: law some_sum: exists n: nat where n + n == 4 := Exists.witness(2, refl)", expected ""
+✗ Exists.intro is another name of Exists.witness: got "/home/user/wax/data/wax-tests/32237/exists_intro.wax line 2:35: refused by unknown name: nothing defines n, neither the program nor the library: law some_sum: exists n: nat where n + n == 4 := Exists.intro(2, refl)", expected ""
 ✓ and's two proofs change places
 ✓ or's cases change places
 ✓ a match takes the proof it names and leaves the other out
 ✓ a proof of one proposition is none of another
 ✓ the proofs of an and stand in its order
 ✓ a match leaving a field out computes
-— took 45 s
+— took 42 s
 — ran to its end
 ✓ a recursion moving a number down by one toward its guarded bound computes
 ✓ a recursion moving a number down by two toward its guarded bound computes
 ✓ a recursion moving a number away from its guarded bound may not end: Div
 ✓ an arm of a recursion's match reads the parameter as the value it took apart
 ✓ a recursion choosing by an operator's comparison toward its bound computes
-— took 85 s
+— took 81 s
 — ran to its end
 ✓ a tree's size through the map of its children ends with no measure written
 ✓ a tree's size through its children's field ends with no measure written
@@ -8116,16 +8117,16 @@ print xs[#xs - 1 .. #xs]
 ✓ an operator declared for two types is chosen by the values given: two written numbers
 ✗ an operator declared for two types is chosen by the values given: a list: got "function", expected "list<nat> -> list<nat>"
 ✗ a chain of twelve overloaded operators is read as the one type they keep: got "function", expected "nat -> nat"
-— took 13 s
+— took 14 s
 — ran to its end
-✗ a rational, a set and a map are data: got "/home/user/wax/data/wax-tests/32320/types.wax line 1:6: refused by unknown name: nothing defines type_of, neither the program nor the library; did you mean eye_of?: type of rational", expected "Type\nType\nType"
+✗ a rational, a set and a map are data: got "/home/user/wax/data/wax-tests/4583/types.wax line 1:6: refused by unknown name: nothing defines type_of, neither the program nor the library; did you mean eye_of?: type of rational", expected "Type\nType\nType"
 ✓ half is not two thirds: refused
 ✓ a bottom of zero is refused
 ✓ a text of two code points is no char: refused
-— took 12 s
+— took 13 s
 — ran to its end
 ✗ half is two quarters: 1/2 == 2/4: got "halves: typing gave the kernel no term of it, the kernel only assumes quotient (Pure), so a proof cannot compute it", expected "halves: Proved"
-✗ a set equal to itself in another order: got "/home/user/wax/data/wax-tests/470/set_order.wax line 1:20: set's T is a type, and this is a value: law reordered: set([1, 2, 2]) == set([2, 1])", expected "reordered: Proved"
+✗ a set equal to itself in another order: got "/home/user/wax/data/wax-tests/5240/set_order.wax line 1:20: set's T is a type, and this is a value: law reordered: set([1, 2, 2]) == set([2, 1])", expected "reordered: Proved"
 — took 8 s
 — ran to its end
 ✓ 2 + 2 == 4 by computing
@@ -8147,7 +8148,7 @@ print xs[#xs - 1 .. #xs]
 ✓ successors over a literal compute to the count
 ✓ successors over a name bound to a literal compute to the count
 ✓ a sum over successors of a literal computes
-— took 66 s
+— took 69 s
 — ran to its end
 ✓ unnamed law reports its statement text
 ✓ assume, statement by reason, contradiction of assumption, and ☑ prove not P(1)
@@ -8159,13 +8160,13 @@ print xs[#xs - 1 .. #xs]
 ✓ contradiction step whose false is not proved is refused
 ✓ a law claiming more than its contradiction proves is not proved
 ✓ a contradiction of another assumption than the one assumed is not proved
-— took 38 s
+— took 40 s
 — ran to its end
-✗ Even and Odd name each other: one block, each recursor taking both motives: got "/home/user/wax/data/wax-tests/2472/even_odd.wax line 2:68: refused by unknown name: nothing defines n, neither the program nor the library: enum Even: nat -> Prop { zero: Even(nat.zero), step(n: nat, h: Odd(n)): Even(nat …", expected ""
+✗ Even and Odd name each other: one block, each recursor taking both motives: got "/home/user/wax/data/wax-tests/7328/even_odd.wax line 2:68: refused by unknown name: nothing defines n, neither the program nor the library: enum Even: nat -> Prop { zero: Even(nat.zero), step(n: nat, h: Odd(n)): Even(nat …", expected ""
 ✓ a law over a match on a program's enum computes to Proved
 ✓ a law over a class with a list field computes to Proved
 ✓ a law over a class with a function field computes to Proved
-— took 17 s
+— took 18 s
 — ran to its end
 ✗ a block's names are lets: got "function", expected "nat -> nat"
 ✓ a let computes
@@ -8180,7 +8181,7 @@ print xs[#xs - 1 .. #xs]
 ✓ a choice's parts join again for the rest of the block
 ✓ a choice without an else keeps the name's value
 ✓ a return in a part skips the rest of the block
-✗ a name both parts give is seen after the choice: got "/home/user/wax/data/wax-tests/3202/statements_both.wax line 3:2: refused by unknown name: nothing defines t, neither the program nor the library: t", expected ""
+✗ a name both parts give is seen after the choice: got "/home/user/wax/data/wax-tests/8079/statements_both.wax line 3:2: refused by unknown name: nothing defines t, neither the program nor the library: t", expected ""
 ✓ choices in a row each see the one before
 ✓ a choice inside a choice joins too
 ✓ a wrong value after a choice is refused
@@ -8197,7 +8198,7 @@ print xs[#xs - 1 .. #xs]
 ✓ a while that may not end has no value a law reads
 ✓ a while over nat runs its body while its condition holds
 ✓ a return in a while over nat is the function's value
-— took 150 s
+— took 126 s
 — ran to its end
 ✓ a part of a value written with a type is never given a value as if it were a name
 — took 7 s
@@ -8210,12 +8211,12 @@ print xs[#xs - 1 .. #xs]
 ✓ the proof a subtype's value carries proves its condition again
 ✓ a condition nothing proves is refused by wax verify --strict
 ✓ a condition written with the parameter's own name is refused by wax verify --strict where nothing proves it
-✗ a definition whose condition names it is a type: got "/home/user/wax/data/wax-tests/4090/where_definition.wax line 2:6: refused by unknown name: nothing defines type_of, neither the program nor the library; did you mean eye_of?: type of one_only", expected "Type"
+✗ a definition whose condition names it is a type: got "/home/user/wax/data/wax-tests/8838/where_definition.wax line 2:6: refused by unknown name: nothing defines type_of, neither the program nor the library; did you mean eye_of?: type of one_only", expected "Type"
 ✓ a value tested against a subtype is a bool, yes where the condition holds and no where it fails
 ✓ a value tested against a subtype computes to its condition's truth there
 ✓ a binder giving a subtype's value is no fact about its argument: wax verify --strict refuses the call
-✗ an overload whose condition computes to no does not fit: got "/home/user/wax/data/wax-tests/4090/overload_condition.wax line 3:14: refused by condition: it == 1: type of pick(2)", expected "nat"
-✗ a condition written with operators: got "/home/user/wax/data/wax-tests/4090/where_operators.wax line 1:23: refused by argument type: no == takes (nat, int); the nearest:\n  ==(a: int, b: int) as bool, line 123 of prelude.wax\n  ==(a: float, b: float) as bool, line 144 of prelude.wax\n  ==(xs: list<T>, ys: any) as bool, line 48 of lists.wax\ndefine ==(a: nat, b: int) to take them: type of (nat where it == 1)", expected "Type"
+✗ an overload whose condition computes to no does not fit: got "/home/user/wax/data/wax-tests/8838/overload_condition.wax line 3:14: refused by condition: it == 1: type of pick(2)", expected "nat"
+✗ a condition written with operators: got "/home/user/wax/data/wax-tests/8838/where_operators.wax line 1:23: refused by argument type: no == takes (nat, int); the nearest:\n  ==(a: int, b: int) as bool, line 123 of prelude.wax\n  ==(a: float, b: float) as bool, line 144 of prelude.wax\n  ==(xs: list<T>, ys: any) as bool, line 48 of lists.wax\ndefine ==(a: nat, b: int) to take them: type of (nat where it == 1)", expected "Type"
 ✓ a type with parameters
 ✓ a text of one character is a char
 ✗ a text of two characters is no char: got "", expected "refused by condition"
@@ -8230,7 +8231,7 @@ print xs[#xs - 1 .. #xs]
 ✗ a position proved in range from the loop's bounds leaves no check: got "total_is: Proved, rests on Fail", expected ""
 ✗ a position one past the loop's own is proved from its bounds: got "steps_is: Proved, rests on Fail", expected ""
 ✓ a position from a count taken before the list shrank is still checked when the program runs
-✗ a position of a list is a number that indexes it: got "/home/user/wax/data/wax-tests/4090/position_first.wax line 2:7: no first takes (list<int>, int); the nearest:\n  first(xs: list, i: where(int, (Call => it (Call >= it 1)))(xs)), line 1 of position_first.wax\n  first(m: map<K, V>) as V, line 88 of maps.wax\ndefine first(a: list<int>, b: int) to take them: print(first([5, 6, 7], 2))", expected "6"
+✗ a position of a list is a number that indexes it: got "/home/user/wax/data/wax-tests/8838/position_first.wax line 2:7: no first takes (list<int>, int); the nearest:\n  first(xs: list, i: where(int, (Call => it (Call >= it 1)))(xs)), line 1 of position_first.wax\n  first(m: map<K, V>) as V, line 88 of maps.wax\ndefine first(a: list<int>, b: int) to take them: print(first([5, 6, 7], 2))", expected "6"
 ✓ a list's item at a for's place up to its count is proved in range, no check left
 ✓ a list's item at an index below its count is proved in range, no check left
 ✓ a subtype parameter read as its parent computes in a law
@@ -8252,10 +8253,10 @@ print xs[#xs - 1 .. #xs]
 ✓ an arm's condition proves no more than it says
 ✓ laws over a new type of int are proved as over int
 ✓ a law true through a new type's condition is proved of its values, not of every int
-— took 294 s
+— took 258 s
 — ran to its end
 ✗ a parameter's condition proves the value made of it: got "function", expected "(name: text where #it > 0) -> char"
-✗ two vectors of one length: got "dot_is: /home/user/wax/data/wax-tests/8937/dot.wax line 3:1: the kernel refuses what typing made of this function: refused by value type: dot_is is declared a projection(·Subset, 1, dot(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), ·Subset.intro(list<nat>, n):(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat))))), list.item(nat, ·Subset.intro(int, int, 4, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 5, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 6, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), Equal.refl[1](bool, bool.yes)))) == 32, its value Equal.refl[1](int, projection(·Subset, 1, dot(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), ·Subset.intro(list<nat>, n):(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat))))), list.item(nat, ·Subset.intro(int, int, 4, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 5, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 6, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), Equal.refl[1](bool, bool.yes))))) is a projection(·Subset, 1, dot(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), ·Subset.intro(list<nat>, n):(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat))))), list.item(nat, ·Subset.intro(int, int, 4, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 5, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 6, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), Equal.refl[1](bool, bool.yes)))) == projection(·Subset, 1, dot(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), ·Subset.intro(list<nat>, n):(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat))))), list.item(nat, ·Subset.intro(int, int, 4, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 5, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 6, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), Equal.refl[1](bool, bool.yes)))): law dot_is: dot([1, 2, 3], [4, 5, 6]) == 32 := refl", expected ""
+✗ two vectors of one length: got "dot_is: /home/user/wax/data/wax-tests/13270/dot.wax line 3:1: the kernel refuses what typing made of this function: refused by value type: dot_is is declared a projection(·Subset, 1, dot(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), ·Subset.intro(list<nat>, n):(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat))))), list.item(nat, ·Subset.intro(int, int, 4, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 5, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 6, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), Equal.refl[1](bool, bool.yes)))) == 32, its value Equal.refl[1](int, projection(·Subset, 1, dot(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), ·Subset.intro(list<nat>, n):(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat))))), list.item(nat, ·Subset.intro(int, int, 4, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 5, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 6, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), Equal.refl[1](bool, bool.yes))))) is a projection(·Subset, 1, dot(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), ·Subset.intro(list<nat>, n):(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat))))), list.item(nat, ·Subset.intro(int, int, 4, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 5, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 6, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), Equal.refl[1](bool, bool.yes)))) == projection(·Subset, 1, dot(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), ·Subset.intro(list<nat>, n):(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat))))), list.item(nat, ·Subset.intro(int, int, 4, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 5, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 6, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), Equal.refl[1](bool, bool.yes)))): law dot_is: dot([1, 2, 3], [4, 5, 6]) == 32 := refl", expected ""
 ✓ two vectors of two lengths are refused
 ✓ an append of two vectors is a vector of the two lengths' sum
 ✗ an append of two vectors is no vector of another length: got "", expected "refused by condition"
@@ -8263,11 +8264,11 @@ print xs[#xs - 1 .. #xs]
 ✓ a function that is not injective is refused as one
 ✓ a function value over a subtype computes
 ✓ a value narrowed by an if computes where the subtype is wanted
-✗ an overload chosen by a condition computes: got "r: /home/user/wax/data/wax-tests/8937/strip_overload.wax line 3:1: the kernel refuses what typing made of this function: refused by value type: r is declared a pick(1) == 10, its value Equal.refl[1](int, pick(1)) is a pick(1) == pick(1): law r: pick(1) == 10 := refl", expected "r: Proved"
+✗ an overload chosen by a condition computes: got "r: /home/user/wax/data/wax-tests/13270/strip_overload.wax line 3:1: the kernel refuses what typing made of this function: refused by value type: r is declared a pick(1) == 10, its value Equal.refl[1](int, pick(1)) is a pick(1) == pick(1): law r: pick(1) == 10 := refl", expected "r: Proved"
 ✓ a name given a subtype's value in a block computes
 ✓ a recursive function over a subtype computes
 ✓ a value narrowed by an if statement computes where a return gives it to the subtype
-— took 63 s
+— took 61 s
 — ran to its end
 ✓ an untyped function's type is found from its call
 ✓ an untyped function called with two kinds is one version per kind
@@ -8294,14 +8295,14 @@ print xs[#xs - 1 .. #xs]
 ✓ a law the provers can prove is Proved
 ✗ a broken law shows its counterexample: got "wrong_add: Untested", expected "wrong_add: FAILED, counterexample n = nat.successor(nat.zero)"
 ✓ a law the values cannot decide is Untested
-✗ a proof that uses an axiom is Proved and names what it rests on: got "fact: Axiom\ngiven: Axiom\nuses_given: Proved", expected "fact: Axiom\ngiven: Axiom\nuses_given: Proved, rests on fact, given"
+✗ a proof that uses an axiom is Proved and names what it rests on: got "fact: Axiom\ngiven: Axiom\nuses_given: Proved, rests on given", expected "fact: Axiom\ngiven: Axiom\nuses_given: Proved, rests on fact, given"
 ✗ a law whose two sides compute to the same is Proved without a proof: got "four: Untested", expected "four: Proved"
 ✓ a law whose sides compute to the same for every value of its parameters is Proved
-✗ a law the provers proved proves the laws after it: got "add_zero_right: Proved\ntwice_zero: /home/user/wax/data/wax-tests/13477/prover_used.wax line 2:53: nothing defines add_zero_right, neither as a function nor as a field of int: law twice_zero(m: nat): Equal(nat, m + 0 + 0, m) := add_zero_right(m + 0)", expected "add_zero_right: Proved\ntwice_zero: Proved"
+✗ a law the provers proved proves the laws after it: got "add_zero_right: Proved\ntwice_zero: /home/user/wax/data/wax-tests/18008/prover_used.wax line 2:53: nothing defines add_zero_right, neither as a function nor as a field of int: law twice_zero(m: nat): Equal(nat, m + 0 + 0, m) := add_zero_right(m + 0)", expected "add_zero_right: Proved\ntwice_zero: Proved"
 ✓ a law that is one of its hypotheses is proved
 ✓ a law over a parameter whose condition names an earlier one is proved by that condition
 ✓ a law the prelude's symmetry concludes from a hypothesis is proved
-✗ a law is proved by rewriting both sides with earlier laws that shrink them: got "/home/user/wax/data/wax-tests/13477/by_rewriting.wax line 1:110: refused by unknown name: nothing defines equal_congruent, neither the program nor the library: law multiply_one_left(n: nat): Equal(nat, 1 * n, n) := match n { zero => Equal.r …", expected "multiply_one_left: Proved\nboth: Proved"
+✗ a law is proved by rewriting both sides with earlier laws that shrink them: got "/home/user/wax/data/wax-tests/18008/by_rewriting.wax line 1:110: refused by unknown name: nothing defines equal_congruent, neither the program nor the library: law multiply_one_left(n: nat): Equal(nat, 1 * n, n) := match n { zero => Equal.r …", expected "multiply_one_left: Proved\nboth: Proved"
 ✗ a theorem is proved by the law its `by` names: got "turned: refused by proof: by add_commutes: nothing defines add_commutes, neither the program nor the library; a by names a law the program or the library defines: check its spelling", expected "turned: Proved"
 ✗ a theorem is proved by the laws its `by` names, one after the other: got "swap: refused by proof: refused by unproved law: add_zero is Tested, so it proves nothing", expected "swap: Proved"
 ✗ laws `by` names that rewrite without end are refused: got "refused by proof", expected "refused by endless rewriting"
@@ -8343,7 +8344,7 @@ print xs[#xs - 1 .. #xs]
 ✓ an ill-typed axiom shows its refusal
 ✓ an axiom with a level parameter is taken as true
 ✓ a law proved after an axiom with a level parameter
-✗ a dividend is its truncated quotient times the divisor plus its remainder: got "rebuilt: /home/user/wax/data/wax-tests/13477/truncated_by.wax line 1:53: truncated_quotient is defined in floats, which this file does not use: add use \"/home/user/wax/wax/types/floats.wax\": theorem rebuilt(a: int, b: int where it != 0): a == truncated_quotient(a, b) * b …", expected "rebuilt: Proved"
+✗ a dividend is its truncated quotient times the divisor plus its remainder: got "rebuilt: /home/user/wax/data/wax-tests/18008/truncated_by.wax line 1:53: truncated_quotient is defined in floats, which this file does not use: add use \"/home/user/wax/wax/types/floats.wax\": theorem rebuilt(a: int, b: int where it != 0): a == truncated_quotient(a, b) * b …", expected "rebuilt: Proved"
 ✓ no value is proved of a quotient by zero
 ✓ no value is proved of a remainder by zero
 ✓ a caught division by zero is not proved to be its quotient
@@ -8387,9 +8388,9 @@ print xs[#xs - 1 .. #xs]
 ✓ a postulate is an axiom
 ✓ a conjecture is a law
 ✓ a claim is a law
-✗ assume a: p, then assume the opposite, proves p implies not not p: got "doubly_negated: /home/user/wax/data/wax-tests/13477/doubly_negated.wax line 1:36: -> writes a function type; a function value is written with =>: `(a, b) => a + b`: theorem doubly_negated(p: Prop): p implies not not p :=", expected "doubly_negated: Proved"
+✗ assume a: p, then assume the opposite, proves p implies not not p: got "doubly_negated: /home/user/wax/data/wax-tests/18008/doubly_negated.wax line 1:36: -> writes a function type; a function value is written with =>: `(a, b) => a + b`: theorem doubly_negated(p: Prop): p implies not not p :=", expected "doubly_negated: Proved"
 ✓ a constructive proof stands under use constructive
-✗ a bool implies itself by the function giving its proof: got "bool_self_implies: /home/user/wax/data/wax-tests/13477/bool_self_implies.wax line 1:1: refused by value type: this gives function, the function says it gives (Case a (Arm yes a) (Arm no yes)): law bool_self_implies(a: bool): a implies a := h => h", expected "bool_self_implies: Proved"
+✗ a bool implies itself by the function giving its proof: got "bool_self_implies: /home/user/wax/data/wax-tests/18008/bool_self_implies.wax line 1:1: refused by value type: this gives function, the function says it gives (Case a (Arm yes a) (Arm no yes)): law bool_self_implies(a: bool): a implies a := h => h", expected "bool_self_implies: Proved"
 ✓ a proof of a family at a computed value proves it at the value as written
 ✓ a law computes a function that gives its parameter a new value
 ✓ a law that an enum's value equals itself is Proved
@@ -8490,9 +8491,18 @@ print xs[#xs - 1 .. #xs]
 ✓ a proof is made of its parts' proofs
 ✓ a match takes a choice and a pair apart
 ✓ a proof of the other part is refused
-— took 904 s
+✓ a proof read out of an assumed value rests on it
+✓ a proof read out of an axiom's value rests on it
+✓ a proof read out of an assumed function's value rests on it
+✓ a proof read out of an assumed value of any type rests on it
+✓ a proof read out of an assumed enum's case rests on it
+✓ propositions naming each other with other letters are refused
+✓ an assumed function giving an enum the kernel cannot make is named
+✓ an assumed function giving an int states nothing
+✓ a number where a type is asked is refused
+— took 807 s
 — ran to its end
-✗ an implication in unicode proves a bound widened by one, as the named hypothesis does: got "widened, for every (Call in a ℕ): int, (Call in b ℕ): int: /home/user/wax/data/wax-tests/16060/widened.wax line 1:26: refused by argument type: no < takes (function, function); the nearest:\n  <(a: int, b: int) as bool, line 125 of prelude.wax\n  <(a: float, b: float) as bool, line 146 of prelude.wax\n  <(a: text, b: text) as bool, line 445 of texts.wax\ndefine <(a: function, b: function) to take them: law widened(a∈ℕ, b∈ℕ): a < b ⇒ a < b + 1", expected "widened: Proved"
+✗ an implication in unicode proves a bound widened by one, as the named hypothesis does: got "widened, for every (Call in a ℕ): int, (Call in b ℕ): int: /home/user/wax/data/wax-tests/19920/widened.wax line 1:26: refused by argument type: no < takes (function, function); the nearest:\n  <(a: int, b: int) as bool, line 125 of prelude.wax\n  <(a: float, b: float) as bool, line 146 of prelude.wax\n  <(a: text, b: text) as bool, line 445 of texts.wax\ndefine <(a: function, b: function) to take them: law widened(a∈ℕ, b∈ℕ): a < b ⇒ a < b + 1", expected "widened: Proved"
 ✓ a by that names no laws proves nothing
 ✓ a parameter of a family over a computed index reads its index with the program's functions
 ✓ by runs the laws it names as steps, one after the other
@@ -8504,26 +8514,26 @@ print xs[#xs - 1 .. #xs]
 ✓ a case whose result names its enum's value parameter proves that member
 ✓ a case whose field is a value proves its enum
 ✓ a refused proof shows its statement as written
-✗ a case's field may name the fields before it: got "/home/user/wax/data/wax-tests/16060/field_names_field.wax line 1:49: refused by unknown name: nothing defines n, neither the program nor the library: enum Some: Prop { witness(n: nat, e: Equal(nat, n + n, 4)): Some }", expected "s: Proved"
-✗ a proof that two types are equal casts a value of one to the other: got "this list has no item at this place\n/home/user/wax/data/wax-tests/16060/cast_kept.wax line 1:6: this calls cast (line 1 of cast_kept.wax), which wax refuses: cast(e: A == B, x: A): B := match e { refl => x }", expected "kept: Proved"
-✗ a level may be one above a named level: got "/home/user/wax/data/wax-tests/16060/level_above.wax line 1:32: a universe's level is a whole number from 0, `max(u, v)` or a one-letter name: (Call + u 1) is none: raised(T: Type(u + 1)): Type(u + 1) := T", expected "Type(1)"
-— took 109 s
+✗ a case's field may name the fields before it: got "/home/user/wax/data/wax-tests/19920/field_names_field.wax line 1:49: refused by unknown name: nothing defines n, neither the program nor the library: enum Some: Prop { witness(n: nat, e: Equal(nat, n + n, 4)): Some }", expected "s: Proved"
+✗ a proof that two types are equal casts a value of one to the other: got "this list has no item at this place\n/home/user/wax/data/wax-tests/19920/cast_kept.wax line 1:6: this calls cast (line 1 of cast_kept.wax), which wax refuses: cast(e: A == B, x: A): B := match e { refl => x }", expected "kept: Proved"
+✗ a level may be one above a named level: got "/home/user/wax/data/wax-tests/19920/level_above.wax line 1:32: a universe's level is a whole number from 0, `max(u, v)` or a one-letter name: (Call + u 1) is none: raised(T: Type(u + 1)): Type(u + 1) := T", expected "Type(1)"
+— took 95 s
 — ran to its end
 ✓ an endless loop ends at the cap, what it printed out
 ✓ --backtrace shows the function the cap ended
 ✓ a law past the cap is Untested, the law after it keeps its verdict
 ✓ a top level past the cap runs no law, and wax verify says so
 ✓ --seconds after the command is told its place
-— took 24 s
+— took 21 s
 — ran to its end
 ✓ a timer runs its block at each period once main is over, until the run ends
 ✓ two timers keep their own beats
 ✓ exit in a timer's block ends the run with its status
 ✓ a weekly timer waits for its day and hour
-— took 22 s
+— took 20 s
 — ran to its end
-✗ a parameter asks for a list of values that conform to a trait: got "/home/user/wax/data/wax-tests/21826/smallest.wax line 4:48: nothing defines name, neither as a function nor as a field of held_Comparable: print smallest([aged(\"Ann\", 3), aged(\"Bo\", 1)]).name", expected "Bo"
-— took 17 s
+✗ a parameter asks for a list of values that conform to a trait: got "/home/user/wax/data/wax-tests/25183/smallest.wax line 4:48: nothing defines name, neither as a function nor as a field of held_Comparable: print smallest([aged(\"Ann\", 3), aged(\"Bo\", 1)]).name", expected "Bo"
+— took 16 s
 — ran to its end
 ✓ a sort of values that are not Comparable names the trait and the word to define
 ✓ a claim of a trait is refused until its word is defined
@@ -8533,20 +8543,20 @@ print xs[#xs - 1 .. #xs]
 ✓ an operator of values it does not take is refused naming their types, no trait
 ✓ < of a class without an order names the trait and the word to define alone
 ✓ a call only a trait's definition takes names the trait, its word taking any type
-— took 10 s
+— took 9 s
 — ran to its end
 ✓ two vectors of different lengths
 ✗ a unit mismatch is found when compiling: got "", expected "refused by argument type"
 ✓ a type depends only on values computed without acting
 ✓ a condition reading a global that a second function writes is refused while compiling
 ✓ a list is no int or text
-✗ in debug mode wax check lists the obligations left to the run: got "got it: wax check is wax verify\n/home/user/wax/data/wax-tests/wax1-1eb926d0b2be60cf/bin/wax-seed/types/texts.wax line 11:26: #it == 1 is checked when the program runs: char(t: text) as char := t\nrests on: list.count (types/list_items.wax), list.map (types/lists.wax), list.fold (types/lists.wax), list.count (types/memory_lists.wax), int.power (types/prelude.wax), quotient.of (types/quotients.wax), quotient.lift (types/quotients.wax), types.wasm (compiled and trusted), kernel/compute.wax, kernel/counting.wax, kernel/environment.wax, kernel/equal.wax, kernel/equality.wax, kernel/forms.wax, kernel/inductive.wax, kernel/levels.wax, kernel/logic.wax, kernel/magnitude.wax, kernel/nested.wax, kernel/numbers.wax, kernel/opcodes.wax, kernel/primitives.wax, kernel/quotients.wax, kernel/recursors.wax, kernel/show.wax, kernel/surface.wax, kernel/terms.wax, kernel/typing.wax", expected "line 2:5: #line == 1 is checked when the program runs: line as char"
+✗ in debug mode wax check lists the obligations left to the run: got "got it: wax check is wax verify\n/home/user/wax/data/wax-tests/wax1-30ff7a290e823e99/bin/wax-seed/types/texts.wax line 11:26: #it == 1 is checked when the program runs: char(t: text) as char := t\nrests on: list.count (types/list_items.wax), list.map (types/lists.wax), list.fold (types/lists.wax), list.count (types/memory_lists.wax), int.power (types/prelude.wax), quotient.of (types/quotients.wax), quotient.lift (types/quotients.wax), types.wasm (compiled and trusted), kernel/compute.wax, kernel/counting.wax, kernel/environment.wax, kernel/equal.wax, kernel/equality.wax, kernel/forms.wax, kernel/inductive.wax, kernel/levels.wax, kernel/logic.wax, kernel/magnitude.wax, kernel/nested.wax, kernel/numbers.wax, kernel/opcodes.wax, kernel/primitives.wax, kernel/quotients.wax, kernel/recursors.wax, kernel/show.wax, kernel/surface.wax, kernel/terms.wax, kernel/typing.wax", expected "line 2:5: #line == 1 is checked when the program runs: line as char"
 ✓ wax check --strict refuses what is not proved
 ✓ a name given another type holds that type from there on
 ✓ where an if joins two types, the name holds their union
 ✓ a loop that gives a name another type: each round reads what the round before gave it
 ✓ a type with a length in brackets is a vector of it
-— took 34 s
+— took 31 s
 — ran to its end
 ✓ a value in an any shows itself by its own type's show
 ✓ a call deferred till its unknowns settle
@@ -8566,7 +8576,7 @@ print xs[#xs - 1 .. #xs]
 ✓ a misspelt class before braces names the one near it
 ✓ an unknown name with none near it gets no suggestion
 ✓ a one-letter name nothing defines is refused
-— took 17 s
+— took 16 s
 — ran to its end
 ✗ levels do not include each other: got "", expected "refused by argument type"
 ✗ a universe never holds itself: got "", expected "refused by value type"
@@ -8580,7 +8590,7 @@ print xs[#xs - 1 .. #xs]
 ✓ a last call of a function that gives nothing is refused where an int is written
 ✓ so is the call as an if's arm
 ✓ a function value may end in a call of the function around it that gives nothing
-— took 13 s
+— took 12 s
 — ran to its end
 ✓ usage tells the overloads and the local apart, a group each
 ✓ usage of a name used in another file lists it there, the folder by default
@@ -8612,7 +8622,7 @@ print xs[#xs - 1 .. #xs]
 ✓ apply of a typed rule replaces the whole site the compiler read it from, a site of another type kept
 ✓ fix writes the canonical layout ending in one line end, no blank line added
 ✓ fix writes a plain word's canonical word where the compiler reads it so, a field of that name kept
-— took 50 s
+— took 46 s
 — ran to its end
 ✓ warn prints a warning and the program runs on
 ✗ a getter whose body has effects gets a got-it warning at its definition (wiki/charged.md): got 0, expected 1
@@ -8628,8 +8638,8 @@ print xs[#xs - 1 .. #xs]
 ✓ a WAGI request answered CGI-style
 ✓ a WAGI POST's body is read from standard input, a form's fields too
 ✓ a server listens on the address it is given
-Ran{status: 137, out: "serving http://127.0.0.1:44255", err: ""}
-— took 12 s
+Ran{status: 137, out: "serving http://127.0.0.1:40899", err: ""}
+— took 11 s
 — ran to its end
 /home/user/wax/test/wax/test_words_wanted.wax line 6:52: no % takes (Type, int); the nearest:
   %(a: int, b: int) as int, line 49 of types.wasm
@@ -8639,9 +8649,9 @@ define %(a: Type, b: int) to take them: check("a word's remainder is Euclidean",
 ✗ test_words_wanted.wax compiled and ran
 — took 1 s
 — ran to its end
-
-wax tests: 6331 ✓, 303 ✗, 23 ⊘ skipped in 500 tests, 10818 s; failed: test_R_wanted.wax test_agnostic_wanted.wax test_ampersand_wanted.wax test_app_wanted.wax test_block_wanted.wax test_char_wanted.wax test_charged_wanted.wax test_class_wanted.wax test_crystal_wanted.wax test_dsl_wanted.wax test_effects_wanted.wax test_elvis_wanted.wax test_equality_wanted.wax test_errors_wanted.wax test_evaluation_wanted.wax test_fast_ints_wanted.wax test_fields_wanted.wax test_functions_wanted.wax test_graphics_wanted.wax test_indexing_wanted.wax test_interpret_wanted.wax test_iteration_wanted.wax test_julia_wanted.wax test_keyword_wanted.wax test_maps_wanted.wax test_markup_wanted.wax test_node_wanted.wax test_number_wanted.wax test_operator_wanted.wax test_optional_wanted.wax test_pair_wanted.wax test_pattern_matching_wanted.wax test_pipe_wanted.wax test_proof_wanted.wax test_proposition_page.wax test_proposition_wanted.wax test_quotient_wanted.wax test_reference_wanted.wax test_reflection_wanted.wax test_return_wanted.wax test_storage_wanted.wax test_string_wanted.wax test_subtype_lists_wanted.wax test_type_wanted.wax test_universe_wanted.wax test_use_wanted.wax wax/test_cli_wanted.wax wax/test_effects.wax wax/test_effects_refusals_wanted.wax wax/test_guardrails.wax wax/test_indexing_wanted.wax wax/test_kernel_pitfalls_wanted.wax wax/test_modules.wax wax/test_multi_value_wanted.wax wax/test_operators_wanted.wax wax/test_overloading_wanted.wax wax/test_proof_refusals_wanted.wax wax/test_proposition_refusals_wanted.wax wax/test_quotient_refusals_wanted.wax wax/test_subtype_wanted.wax wax/test_theory.wax wax/test_theory_arithmetic.wax wax/test_theory_connectives.wax wax/test_theory_connectives_wanted.wax wax/test_theory_effects.wax wax/test_theory_effects_wanted.wax wax/test_theory_elaborate.wax wax/test_theory_elaborate_wanted.wax wax/test_theory_excluded_middle_wanted.wax wax/test_theory_induction.wax wax/test_theory_logic.wax wax/test_theory_overloads.wax wax/test_theory_prelude_checked.wax wax/test_theory_prelude_checked_wanted.wax wax/test_theory_recursors_wanted.wax wax/test_theory_statements.wax wax/test_theory_subtypes.wax wax/test_theory_subtypes_wanted.wax wax/test_theory_untyped.wax wax/test_theory_verify.wax wax/test_theory_verify_wanted.wax wax/test_trait_wanted.wax wax/test_type_wanted.wax wax/test_universe_refusals_wanted.wax wax/test_warning_wanted.wax wax/test_words_wanted.wax 
+wax tests: 6342 ✓, 302 ✗, 23 ⊘ skipped in 500 tests, 10006 s; failed: test_R_wanted.wax test_agnostic_wanted.wax test_ampersand_wanted.wax test_app_wanted.wax test_block_wanted.wax test_char_wanted.wax test_charged_wanted.wax test_class_wanted.wax test_crystal_wanted.wax test_dsl_wanted.wax test_effects_wanted.wax test_elvis_wanted.wax test_equality_wanted.wax test_errors_wanted.wax test_evaluation_wanted.wax test_fast_ints_wanted.wax test_fields_wanted.wax test_functions_wanted.wax test_graphics_wanted.wax test_indexing_wanted.wax test_interpret_wanted.wax test_iteration_wanted.wax test_julia_wanted.wax test_keyword_wanted.wax test_maps_wanted.wax test_markup_wanted.wax test_node_wanted.wax test_number_wanted.wax test_operator_wanted.wax test_optional_wanted.wax test_pair_wanted.wax test_pattern_matching_wanted.wax test_pipe_wanted.wax test_proof_wanted.wax test_proposition_page.wax test_proposition_wanted.wax test_quotient_wanted.wax test_reference_wanted.wax test_reflection_wanted.wax test_return_wanted.wax test_storage_wanted.wax test_string_wanted.wax test_subtype_lists_wanted.wax test_type_wanted.wax test_universe_wanted.wax test_use_wanted.wax wax/test_cli_wanted.wax wax/test_effects.wax wax/test_effects_refusals_wanted.wax wax/test_guardrails.wax wax/test_indexing_wanted.wax wax/test_kernel_pitfalls_wanted.wax wax/test_modules.wax wax/test_multi_value_wanted.wax wax/test_operators_wanted.wax wax/test_overloading_wanted.wax wax/test_proof_refusals_wanted.wax wax/test_proposition_refusals_wanted.wax wax/test_quotient_refusals_wanted.wax wax/test_subtype_wanted.wax wax/test_theory.wax wax/test_theory_arithmetic.wax wax/test_theory_connectives.wax wax/test_theory_connectives_wanted.wax wax/test_theory_effects.wax wax/test_theory_effects_wanted.wax wax/test_theory_elaborate.wax wax/test_theory_elaborate_wanted.wax wax/test_theory_excluded_middle_wanted.wax wax/test_theory_induction.wax wax/test_theory_logic.wax wax/test_theory_overloads.wax wax/test_theory_prelude_checked.wax wax/test_theory_prelude_checked_wanted.wax wax/test_theory_recursors_wanted.wax wax/test_theory_statements.wax wax/test_theory_subtypes.wax wax/test_theory_subtypes_wanted.wax wax/test_theory_untyped.wax wax/test_theory_verify.wax wax/test_theory_verify_wanted.wax wax/test_trait_wanted.wax wax/test_type_wanted.wax wax/test_universe_refusals_wanted.wax wax/test_warning_wanted.wax wax/test_words_wanted.wax 
 fixed, green now (test/wax/run.sh --known records them in test/reds.txt):
 test_subtype_wanted.wax: the type of i names the argument before it
 wax/test_playground.sh: the page loads
-census failed: got it stopped at: scripts/wax-census.wax line 439:23: this calls probe (line 249 of wax-census.wax), which wax refuses: total = added(total, probe(file))
+wax/test_proof_refusals_wanted.wax: an axiom is reported
+census failed: it stopped at: scripts/wax-census.wax line 439:23: this calls probe (line 249 of wax-census.wax), which wax refuses
