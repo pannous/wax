@@ -114,7 +114,7 @@ refined_at(definition: Signature, types: list, el: Elaboration) as bool := (1 to
    "Optional values and unions") */
 untaken_part(called: Node, counted: list<Signature>, type: Term, at: int, s: TypingState) := {
 	if not is_union(type) { return }
-	untaken = union_parts(type).find(part => not counted.any(definition => takes_held(part, definition.parameters#at, s)))
+	untaken = union_parts(type).find(part => not is_error(part) and not counted.any(definition => takes_held(part, definition.parameters#at, s)))
 	if untaken != ø {
 		refused(called, "this may be given ${type_text(untaken)}, which no ${called} takes: define ${called} for ${type_text(untaken)}")
 	}
@@ -180,7 +180,9 @@ dispatch_body(dispatch: Dispatch, s: TypingState) as Node := {
 	# an object of a class that answers for names and is called with as many values gives its member where no definition takes it (wiki/aspect.md)
 	answering = if untested is empty and types#1 == ANY_TERM then s.records.items.filter(record => text_keyed(record, s) and methods_named(CALL_WORD, record, s).any(method => #method.parameters == #types)) else []
 	members = answering.map(record => Choice([test_of(reads#1, record_term(record), dispatch.name, s)], named_call(text(dispatch.called), dispatch.order, reads, dispatch.name, s)))
-	chained(tried + dispatch.order.flat_map(definition => generic_choices(definition, dispatch, s)) + widened + members, last, dispatch.name)
+	# an Error no definition takes is raised, with its own message (wiki/Error.md "Errors are values")
+	errors = (1 to #types).filter(at => error_part(types#at) != ø and not taking.any(definition => takes_held(error_part(types#at), definition.parameters#at, s))).map(at => Choice([test_of(reads#at, error_part(types#at)!, dispatch.name, s)], raising(checked_cast(reads#at, error_part(types#at)!), dispatch.name, s)))
+	chained(tried + dispatch.order.flat_map(definition => generic_choices(definition, dispatch, s)) + widened + members + errors, last, dispatch.name)
 }
 # a definition called with these values once each fits the type it wants there
 choice_of(definition: Signature, reads: list<Node>, dispatch: Dispatch, s: TypingState) as Choice := {
