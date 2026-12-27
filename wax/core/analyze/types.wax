@@ -513,7 +513,7 @@ form_typed(n: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := ma
 	Item(subject, key) => item_typed(n, subject, key, s, f)
 	Fn(parameters, body) => function_value_typed(n, parameters, body, s, f)
 	# a proof's word, `refl`, also where it names a library case, as Equal.refl, wherever its enum is not the type wanted
-	Symbol(name) => if PROOF_WORDS.contains(name) and (question_word(n, name) or expected != ø and is_bound(n, DefinitionKind.Case) and expected_holder(enum_declaring(s.records, n), expected) == ø) then proof_typed(n, name, expected) else name_typed(n, s, f, expected)
+	Symbol(name) => if PROOF_WORDS.contains(name) and (question_word(n, name) or expected != ø and is_bound(n, DefinitionKind.Case) and expected_holder(enum_declaring(s.records, n), expected, s) == ø) then proof_typed(n, name, expected) else name_typed(n, s, f, expected)
 	# a narrow float wanted is made of the numeral by its own word: `x: float32 = 1.5` (wiki/primitive.md)
 	Number(value) => if expected != ø and WORD_LAYOUTS.get(type_text(expected!)) == F32 then word_called(n, type_text(expected!), [typed_form(n, s, f, ø)], expected, s, f) else if value is int or has_fact(n, WHOLE_DIGITS) then with_type_of(n, if value is int then whole_type(n, value, expected) else INT_TERM) else if expected == FLOAT_TERM then with_type_of(n, FLOAT_TERM) else decimal_typed(n, s, f)
 	/* a type as a value, typed already (type_value), stays the type it denotes when a statement in a type's place is
@@ -1187,7 +1187,7 @@ case_call_typed(n: Node, called: Node, arguments: list<Node>, s: TypingState, f:
 	}
 	values = arranged_in(fields, arguments) ?? refused(n, "${called} takes a value for each of its fields: ${field_names(fields)}")
 	written = case_result(case) != ø
-	known = if written then ø else expected_holder(enum, expected)
+	known = if written then ø else expected_holder(enum, expected, s)
 	made = case_signature(enum, case, called, s)
 	in_known = if known == ø then [] else case_in(made, letters_filled(enum, known!), s)
 	typed = (1 to #values).map(at => typed_form(values#at, s, f, if known == ø then field_wanted(fields#at, enum) else in_known#at))
@@ -1205,7 +1205,7 @@ case_index(item: Node, s: TypingState, f: TypeFrame) as Term := {
 }
 /* the type of its enum a place expects of a case, `Stack<text>` of `words: Stack<text> = Stack.item("a", Stack.empty)`,
    its letters filled before the values are typed; ø where it expects another type or the enum's any-instance */
-expected_holder(enum: Node, expected: Term?) as Term? := if expected != ø and of_enum(expected!, enum) and not is_any_instance(expected!) and not (expected!).holds_free then expected else ø
+expected_holder(enum: Node, expected: Term?, s: TypingState) as Term? := if expected != ø and of_enum(expected!, enum) and not is_any_instance(expected!) and not has_unknowns(expected, s.el) then expected else ø
 # whether a type is an enum's own, whatever its letters hold
 of_enum(type: Term, enum: Node) as bool := head(type) == head(record_term(enum))
 case_typed_as(n: Node, called: Node, given: list, s: TypingState, holder: Term? = ø, f: TypeFrame? = ø) as Node := {

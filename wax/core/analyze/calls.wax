@@ -100,6 +100,8 @@ statement_held(written: Node?, frame: TypeFrame, reading: Entering, s: TypingSta
 }
 # a statement in a type's place typed with the body, so the functions it calls are typed with it; any other type as written
 statement_typed(written: Node, s: TypingState, f: TypeFrame) as Node := if is_statement_written(written) then typed_form(written, s, f, ø) else written
+# the statements a written type holds: itself, or those given to a family, `n > 0` of `And(a, n > 0)`
+statements_in(written: Node?) as list<Node> := if is_statement_written(written) then [written!] else if written != ø and is_family_call(written!) then (call_written(written!)!).drop(1).flat_map(statements_in) else []
 /* a statement's proposition where the functions it calls are entered already; while typing, before they are, ø: the
    kernel reads it as it enters the function (terms.wax kernel_result)
    A call in a type's place is read by what it gives: a bool, the truth it holds, `a + 0 == a`; a type, which a function
@@ -1318,9 +1320,9 @@ body_typed(typed: TypedFunction, definition: Signature, name: Node, parameters: 
 	frame.typed_function = typed
 	# a hypothesis, `h: a <= b`, is the truth the kernel reads under the parameters before it (terms.wax parameters_locals)
 	items = items_of(parameters)
-	hypotheses = items.map(declared_type).filter(is_statement_written)
+	hypotheses = items.map(declared_type).flat_map(statements_in)
 	typed.define = refitted(Define(signed_name(typed, s), parameters, body), define_of(definition, s))
-	for hypothesis in hypotheses { statement_typed(hypothesis!, s, reading_frame(typed)) }
+	for hypothesis in hypotheses { statement_typed(hypothesis, s, reading_frame(typed)) }
 	if (1 to #typed.arguments).any(at => is_held_place(items, at)) { parameters_locals(typed, s, instances_keyed(s.functions)) }
 	frame.gamma = gamma_opened(typed, s, yes)
 	frame.parameter_reads = (1 to #typed.arguments).map(at => parameter_read(items#at, typed.arguments#at))
@@ -1339,7 +1341,7 @@ body_typed(typed: TypedFunction, definition: Signature, name: Node, parameters: 
 	family = stated == ø and is_held_written(typed.written, items)
 	if family {
 		typed.define = refitted(Define(name, with_items(parameters, typed_parameters), body), define_of(definition, s))
-		typed.result = kernel_result(typed, instances_keyed(s.functions), s) ?? refused(typed.written!, "a result is read as the kernel reads it, so the functions it calls are typed before it")
+		typed.result = named_by_letters(kernel_result(typed, instances_keyed(s.functions), s) ?? refused(typed.written!, "a result is read as the kernel reads it, so the functions it calls are typed before it"), typed)
 		frame.result = typed.result
 	}
 	wanted = if family then typed.result else stated ?? written
