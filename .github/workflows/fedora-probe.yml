@@ -1,0 +1,21 @@
+name: fedora-probe
+on:
+  push:
+    branches: [fedora-probe]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+    - run: gh run download 52031177601 -R "$GITHUB_REPOSITORY" -n packages -D dist
+    - run: |
+        docker run --rm -v "$PWD:/wax:ro" fedora:latest bash -c '
+          r=$(ls /wax/dist/*x86_64.rpm); grep -rn weak /etc/dnf /usr/share/dnf5 /etc/yum* 2>/dev/null; dnf --version | head -3
+          rpm -qp --recommends $r; rpm -qp --requires $r; rpm -qp --qf "[%{RECOMMENDNAME} %{RECOMMENDFLAGS} %{RECOMMENDVERSION}\n]" $r
+          for o in "" "--setopt=install_weak_deps=True" "--setopt=install_weak_deps=1"; do echo "== option: $o"; dnf install --assumeno $o $r 2>&1 | tail -25; done
+          echo "== gcc alone"; dnf install --assumeno gcc 2>&1 | tail -8; dnf --dump-main-config 2>/dev/null | grep -i -e weak -e exclude'
