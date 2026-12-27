@@ -25,11 +25,15 @@ jobs:
         gh run download 52036353376 -R "$GITHUB_REPOSITORY" -n packages -D dist
         mkdir "$HOME/wax-installed" "$HOME/linked" && tar -xJf dist/wax-v0.1.0-${{ matrix.target }}.tar.xz -C "$HOME/wax-installed" && rm -rf dist
         ln -s "$HOME/wax-installed/wax" "$HOME/linked/wax" && echo "$HOME/linked" >>"$GITHUB_PATH"
+    - name: bash of today
+      if: runner.os == 'macOS'
+      run: brew install bash
     - name: what the machine has
       run: which wax cc bash; which wasm2c || echo "no wasm2c"; bash --version | head -1; free -g 2>/dev/null || sysctl hw.memsize
     - name: a clone built
       run: |
-        git clone -q --depth 1 -b build-from-clone "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" wax && cd wax
+        git clone -q -b first-release "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" wax && cd wax
+        git -c user.name=trial -c user.email=trial@localhost merge -q -m trial origin/build-from-clone
         time bash test/wax/test_hello.sh
     - name: where the new wax is
       if: always()
