@@ -148,6 +148,9 @@ heeds(event: PageEvent, handler: (event: Happening) -> any) := {
 	if event == mount or event == cleanup { present[next_place("${event}")] = added }
 	ø
 }
+# in a block of plain wax, `button { on click { count += 1 }; "+1" }`, the handler is a call of `on`
+on(event: PageEvent, handler: block) := heeds(event, handler)
+on(event: PageEvent, handler: (event: Happening) -> any) := heeds(event, handler)
 # the place of the drawing with the number of what it asked for there, `0/2#1`: the same in the next drawing
 next_place(kind: text) as text := {
 	at = place.join("/") + kind
@@ -287,7 +290,11 @@ press(page: Page, label: text) := {
 # a visitor types into the field of that id, name or label; a bound field's value takes it
 fill(page: Page, field: text, value: any) := {
 	typed[field] = value
-	for made in elements(page.root).filter(made => names_of(made).contains(field)) { edited(page, made, Happening(value: value)) }
+	for made in elements(page.root).filter(made => names_of(made).contains(field)) {
+		# (its id's value, `$who`, is this too)
+		for name in names_of(made) { typed[name] = value }
+		edited(page, made, Happening(value: value))
+	}
 	drawn(page)
 	ø
 }

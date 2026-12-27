@@ -64,15 +64,17 @@ next_shown(time: LocalTime, now: int, weekday: Weekday? = ø) as int := {
 	raise "no day of the week shows ${time}"
 }
 
-# the run's end: the timers fire in turn, the one due first next
-timers_run() := {
-	while timers is not empty {
-		next = timers.min_by(timer => timer.timing.due)
-		wait = next.timing.due - wall_clock_ms()
-		if wait > 0 { sleep_ms(wait) }
-		later = (next.timing.next)(next.timing.due, wall_clock_ms())
-		if later == ø { timers.remove_at(timers.index_where(timer => same_object(timer, next)) - 1) } else { next.timing.due = later! }
-		next.handler()
-	}
+# the next timer due run, once it is due; the milliseconds till then, ø without a timer
+timers_due() as int? := {
+	if timers is empty { return ø }
+	next = timers.min_by(timer => timer.timing.due)
+	wait = next.timing.due - wall_clock_ms()
+	if wait > 0 { return wait }
+	later = (next.timing.next)(next.timing.due, wall_clock_ms())
+	if later == ø { timers.remove_at(timers.index_where(timer => same_object(timer, next)) - 1) } else { next.timing.due = later! }
+	next.handler()
+	0
 }
+# the run's end: the timers fire in turn, the one due first next
+timers_run() := { while timers is not empty { sleep_ms(timers_due() ?? 0) } }
 listen(RUN_END, ended => timers_run(), yes)
