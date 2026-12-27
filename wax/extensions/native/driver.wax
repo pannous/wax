@@ -31,10 +31,8 @@ c_callback_fired(slot: int, a: int, b: int, c: int, d: int, e: int, f: int) as i
 MODULE_TEMPLATE := "/wax-XXXXXX.wasm"
 # the module starting those a build links (linking.wax modules_starting), in WebAssembly's text
 STARTING_TEMPLATE := "/wax-starting-XXXXXX.wat"
-STARTING_SUFFIX := ".wat"
 # the exports a build's trim keeps (linking.wax exports_kept)
 KEPT_TEMPLATE := "/wax-kept-XXXXXX.json"
-KEPT_SUFFIX := ".json"
 # `wax test [<area>…]`: wax's tests of the tree the current folder is in, test/wax/run.sh, all of them or those of each area
 TESTS_SCRIPT := "test/wax/run.sh"
 # the option that tells a program its own file, which storage keeps its values beside (lib/storage.wax)
@@ -62,7 +60,6 @@ REST_SEPARATOR := ", "
 /* the verdicts of the kernel and of the run each written to a temporary file of this template, and how a verdict line
    reads; the verify program's option naming where it writes the program compiled, its laws' trial callers exported */
 VERDICTS_TEMPLATE := "/wax-verdicts-XXXXXX.txt"
-VERDICTS_SUFFIX := ".txt"
 /* the verify program's option naming where it writes the program's module, each law's trial caller exported for the
    run (spelled the same in verify/options.wax)
    `wax verify --lean <file.lean> <program.wax>`: the verify program's option naming where it writes what the kernel
@@ -136,17 +133,13 @@ command_line() as list<text> := {
 	}
 	words
 }
-# The result contains the text followed by the list's items from item `from` (from 1) on.
-followed(first: text, xs: list<text>, from: int) as list<text> := {
-	joined = [first]
-	for i in from .. #xs + 1 { joined.add(xs#i) }
-	joined
-}
 
-# a new file in the temporary folder by the template, `suffix_bytes` of it kept; its path
-temporary_made(template: text, suffix: text) as text := {
+# what a template's name holds for mkstemps to fill in
+TEMPLATE_FILLED := "XXXXXX"
+# a new file in the temporary folder by the template, what follows its filled part kept; its path
+temporary_made(template: text) as text := {
 	path = temporary_path(template)
-	close(mkstemps(path, byte_count(suffix)))
+	close(mkstemps(path, byte_count(template.split(TEMPLATE_FILLED).last)))
 	path
 }
 /* a program file, as warp tells one (core/native/warp.warp is_warp_file): its name ends in .wax or .warp, or a file of
@@ -166,7 +159,7 @@ tested(words: list<text>) := {
 tree_above(folder: text) as text := if folder == "" then "" else if access(folder + "/" + TESTS_SCRIPT, EXISTS) == 0 then folder else tree_above(folder_of(folder))
 # the check tool run on these arguments, its lines and refusal the run's, no proof searched of the laws named: its exit status
 check_status(arguments: list<text>, unsearched: list<text> = []) as int := {
-	named = temporary_made(VERDICTS_TEMPLATE, VERDICTS_SUFFIX)
+	named = temporary_made(VERDICTS_TEMPLATE)
 	file_written(named, "wb", unsearched.join("\n"))
 	status = system("${quoted(executable_path)} ${quoted(seed_part(CHECK_PART))} <${quoted(named)} ${CommandOption.Seed} ${quoted(seed_part(""))} ${CommandOption.Unsearched} ${quoted(arguments)}")
 	unlink(named)
@@ -197,7 +190,7 @@ verified(words: list<text>) := {
 	   run checks of the conditions it proved */
 	module = if #given > 2 and given.last.ends_with(MODULE_SUFFIX) then given.last else ""
 	# `--all`: then each module of source the program uses, in turn, its laws' verdicts named after it, `logic.swapped: Proved`
-	used = if words.contains(All) then temporary_made(VERDICTS_TEMPLATE, VERDICTS_SUFFIX) else ""
+	used = if words.contains(All) then temporary_made(VERDICTS_TEMPLATE) else ""
 	checked = if #given < 2 then LawsChecked([], [], no) else laws_checked(given#2, forwarded.value, module, certificates_given(words) + answers_given(answers.value) + (if used == "" then "" else " ${CommandOption.Used} ${quoted(used)}"))
 	modules = if used == "" then [] else lines_of(file_text(used)).filter(file => file != "")
 	if used != "" { unlink(used) }
@@ -206,11 +199,11 @@ verified(words: list<text>) := {
 	for line in shown { print line }
 	# a program that was not read has no verdict to rest on anything
 	if checked.refused and shown is empty { exit(1) }
-	verdicts = shown.map(verdict_read).compact()
+	verdicts = verdicts_of(shown)
 	# a program typing refused has no run to leave conditions to, and its refusals are said once, above
 	failed = checked.refused or verdicts.any(verdict => verdict.said.starts_with(FAILED))
 	# a law no proof was found of is not searched again
-	unsearched = checked.verdicts.map(verdict_read).compact().filter(verdict => not verdict.said.starts_with(PROVED)).map(verdict => verdict.law)
+	unsearched = verdicts_of(checked.verdicts).filter(verdict => not verdict.said.starts_with(PROVED)).map(verdict => verdict.law)
 	# the check certifies the program where no law is refused or FAILED (extensions/certified.wax)
 	left = #given >= 2 and not checked.refused and check_status((if strict then [text(CommandOption.Strict)] else []) + (if failed then [] else [text(CommandOption.Certified)]) + [given#2], unsearched) != 0
 	claims = seed_listed("grep -o '${KERNEL_CLAIM}[^)]*)' ${TYPES_FOLDER}/*${WAX_SUFFIX}").map(claim => "${claim.split(KERNEL_CLAIM).last.split(")")#1} (${claim.split(":")#1})")
@@ -265,7 +258,7 @@ certificates_unused(why: text) as list<text> := {
 # Return the lines a shell command prints in the seed folder (the native code has no folder listing of its own).
 seed_listed(command: text) as list<text> := command_listed("cd ${quoted(seed_part(""))} && ${command}")
 command_listed(command: text) as list<text> := {
-	listing = temporary_made(VERDICTS_TEMPLATE, VERDICTS_SUFFIX)
+	listing = temporary_made(VERDICTS_TEMPLATE)
 	system("${command} >${quoted(listing)} 2>/dev/null")
 	lines = lines_of(file_text(listing))
 	unlink(listing)
@@ -276,6 +269,13 @@ names_folder(place: text) as bool := system("test -d ${quoted(place)}") == 0
 is_place(name: text) as bool := system("test -e ${quoted(name)}") == 0
 # the program files of a place, the file itself or the .wax files in a folder, the folders' own order kept
 place_files(place: text) as list<text> := if names_folder(place) then command_listed("find ${quoted(place)} -name '*${WAX_SUFFIX}' | sed 's#^[.]/##' | sort") else [place]
+# the program files of the place a command's word at `at` names, the current folder's without one; a place of none refused
+files_named(given: list<text>, at: int) as list<text> := {
+	place = if #given < at then DEFAULT_PLACE else given#at
+	files = place_files(place)
+	if files is empty { eprint("wax: no ${WAX_SUFFIX} file in ${place}"); exit(2) }
+	files
+}
 # A command's words refused with its usage, naming the word that is no option of it; exit status 2.
 usage_refused(action: Action, stray: text? = ø) := {
 	written = row_doing(action).written
@@ -295,8 +295,7 @@ usage_ran(action: Action, words: list<text>) := {
 	taken = if action == Action.Rename then 2 else 1
 	stray = given.find(word => word.starts_with(OPTION_START))
 	if stray != ø or #given < taken or #given > taken + 1 { usage_refused(action, stray) }
-	files = place_files(if #given > taken then given#(taken + 1) else DEFAULT_PLACE)
-	if files is empty { eprint("wax: no ${WAX_SUFFIX} file in ${given#(taken + 1)}"); exit(2) }
+	files = files_named(given, taken + 1)
 	renamed: list<text> = if action == Action.Rename then [CommandOption.Rename, given#2] else []
 	command: list<text> = [executable_path, seed_part(USAGE_PART), Seed, seed_part("")] + told + renamed + [given#1] + files
 	tool_ran(command)
@@ -312,12 +311,11 @@ fix_ran(words: list<text>) := {
 	given = words.drop(if checking then 2 else 1)
 	if given is not empty and given#1 == RULES_WORD { rules_aliased(FIX_COMMAND, words, checking) }
 	if #given > 1 or given.any(word => word.starts_with(OPTION_START)) { usage_refused(Action.Fix) }
-	files = place_files(if given is empty then DEFAULT_PLACE else given#1)
-	if files is empty { eprint("wax: no ${WAX_SUFFIX} file in ${given#1}"); exit(2) }
+	files = files_named(given, 1)
 	# Apply the default rules, then the whole layout as wax format writes it.
 	fixed = succeeded(fix_command([], checking, files))
-	laid = files.map(file => if checking then not layout_listed(file) else layout_written(file))
-	exit(if fixed and laid.all(ok => ok) then 0 else 1)
+	laid = laid_out(files, checking)
+	exit(if fixed and laid then 0 else 1)
 }
 # Build fix.wasm's command line with the rule file's option, check's option, then the files.
 fix_command(rules: list<text>, checking: bool, files: list<text>) as list<text> := [executable_path, seed_part(FIX_PART), Seed, seed_part("")] + rules + (if checking then [text(Check)] else []) + files
@@ -335,19 +333,19 @@ applied(words: list<text>, laid: bool = no) := {
 	given = words.drop(if checking then 2 else 1)
 	if given is empty or #given > 2 or given.any(word => word.starts_with(OPTION_START)) { usage_refused(Action.Apply) }
 	listing = checking or #given == 1
-	files = place_files(if #given == 1 then DEFAULT_PLACE else given#2)
-	if files is empty { eprint("wax: no ${WAX_SUFFIX} file in ${given#2}"); exit(2) }
+	files = files_named(given, 2)
 	ruled = succeeded(fix_command([CommandOption.Rules, given#1], listing, files))
-	layout = if not laid then [] else files.map(file => if listing then not layout_listed(file) else layout_written(file))
-	clean = ruled and layout.all(ok => ok)
+	clean = (not laid or laid_out(files, listing)) and ruled
 	if #given == 1 and not clean {
 		eprint("wax: nothing written; to write these, name the place: wax ${if laid then "${FORMAT_COMMAND} ${RULES_WORD}" else APPLY_COMMAND} ${given#1} .")
 	}
 	exit(if clean then 0 else 1)
 }
+# each file written in wax's canonical layout, or only what that would change listed; whether none was refused or listed
+laid_out(files: list<text>, listing: bool) as bool := files.map(file => if listing then not layout_listed(file) else layout_written(file)).all(ok => ok)
 # a file written in wax's canonical layout, left as it is where that is its layout already; whether the format took it
 layout_written(file: text) as bool := {
-	canonical = temporary_made(FORMATTED_TEMPLATE, WAX_SUFFIX)
+	canonical = temporary_made(FORMATTED_TEMPLATE)
 	took = system("${formatted_into(file, canonical)} && { cmp -s ${quoted(canonical)} ${quoted(file)} || cat ${quoted(canonical)} >${quoted(file)}; }") == 0
 	unlink(canonical)
 	took
@@ -389,9 +387,9 @@ laws_checked(program: text, lean: text = "", built: text = "", certificates: tex
 	global run_input
 	global time_cap_seconds
 	global trial_cap_seconds
-	ran = temporary_made(VERDICTS_TEMPLATE, VERDICTS_SUFFIX)
-	module = temporary_made(MODULE_TEMPLATE, MODULE_SUFFIX)
-	broken = temporary_made(VERDICTS_TEMPLATE, VERDICTS_SUFFIX)
+	ran = temporary_made(VERDICTS_TEMPLATE)
+	module = temporary_made(MODULE_TEMPLATE)
+	broken = temporary_made(VERDICTS_TEMPLATE)
 	unlink(broken)
 	system("${PIPE_MAKER} ${quoted(broken)}")
 	building = if built == "" then "" else "${CommandOption.Built} ${quoted(built)}"
@@ -429,7 +427,7 @@ laws_checked(program: text, lean: text = "", built: text = "", certificates: tex
 /* the run's verdicts: a law prints its start (prove/verdicts.wax STARTED) before its verdict, so a start no verdict
    follows is a trapped law's and takes that law's verdict; any other line is the program's own */
 run_verdicts(lines: list<text>, trapped: list<text>) as list<Verdict> := {
-	read = lines.map(verdict_read).compact()
+	read = verdicts_of(lines)
 	stopped = 0
 	verdicts: list<Verdict> = []
 	for at in 1 to #read {
@@ -455,12 +453,14 @@ verdict_read(line: text) as Verdict? := {
 	at = (2 to #parts).list().find(at => VERDICT_WORDS.any(word => parts#at.starts_with(word))) ?? return ø
 	Verdict(parts.take(at - 1).join(LAW_SEPARATOR), parts.drop(at - 1).join(LAW_SEPARATOR))
 }
+# the verdicts the lines state
+verdicts_of(lines: list<text>) as list<Verdict> := lines.map(verdict_read).compact()
 /* the kernel's verdict of each law, and beside it the run's: a run that failed says so whatever the kernel says (a
    Proved law that fails when it runs shows its translation is wrong), one that held makes an Untested law Tested; a law
    only the run gave a verdict, the theory having refused it, keeps its place; a Proved law whose trial ran out of time
    stays Proved and says so. In the program's order, the run's, then the laws only the kernel gave a verdict */
 verdicts_joined(kernel: list<text>, tried: list<Verdict>) as list<text> := {
-	proved = kernel.map(verdict_read).compact()
+	proved = verdicts_of(kernel)
 	shown = tried.map(trial => Verdict(trial.law, verdict_beside(proved.find(verdict => verdict.law == trial.law), trial)))
 	(shown + proved.filter(verdict => not tried.any(trial => trial.law == verdict.law))).map(verdict => verdict.law + LAW_SEPARATOR + verdict.said)
 }
@@ -510,7 +510,7 @@ DIFF_TEMPLATE := "/wax-diff-XXXXXX.txt"
 HUNK_START := "@@ "
 # Return the spans [a, b, c, d] of each hunk of the git diff the arguments ask; git's refusal the run's.
 hunks_of(arguments: text) as list<list<int>> := {
-	diff = temporary_made(DIFF_TEMPLATE, ".txt")
+	diff = temporary_made(DIFF_TEMPLATE)
 	refused = system("git diff --no-color -U0 ${arguments} >${quoted(diff)} || test $? = 1") != 0
 	hunks = lines_of(file_text(diff)).filter(line => line.starts_with(HUNK_START))
 	unlink(diff)
@@ -530,7 +530,7 @@ formatted_into(file: text, canonical: text) as text := "${quoted(executable_path
    formatted line, "" where the layout drops it; the lines a hunk adds beyond those it replaces go with its last line.
    Whether any would, or the format refused the file */
 layout_listed(file: text, only: list<int>? = ø) as bool := {
-	canonical = temporary_made(FORMATTED_TEMPLATE, WAX_SUFFIX)
+	canonical = temporary_made(FORMATTED_TEMPLATE)
 	refused = system(formatted_into(file, canonical)) != 0
 	wanted = file_text(canonical).split("\n")
 	hunks = if refused then [] else hunks_of("--no-index -- ${quoted(file)} ${quoted(canonical)}")
@@ -581,13 +581,13 @@ wasm_built(program: text, base: text, passes: text, compiling: list<text>, certi
 		exit(1)
 	}
 	used = linked_modules(module)
-	starting = temporary_made(STARTING_TEMPLATE, STARTING_SUFFIX)
+	starting = temporary_made(STARTING_TEMPLATE)
 	file_written(starting, "wb", modules_starting(used))
 	# the program first, so its exports (main, warp/start, memory) keep their names; a module's clashing ones are renamed
 	merged = ([Linked(module, PROGRAM_NAME)] + used + [Linked(starting, STARTING_NAME)]).map(linked => "${quoted(linked.path)} ${quoted(linked.name)}").join(" ")
 	full = base + FULL_ENDING
 	trimmed = base + MODULE_SUFFIX
-	kept = temporary_made(KEPT_TEMPLATE, KEPT_SUFFIX)
+	kept = temporary_made(KEPT_TEMPLATE)
 	file_written(kept, "wb", exports_kept(module))
 	linking = "wasm-merge ${BINARYEN_FEATURES} -g ${merged} --rename-export-conflicts -o ${quoted(full)}"
 	reached = "wasm-metadce ${BINARYEN_FEATURES} -g ${quoted(full)} --graph-file ${quoted(kept)} -o ${quoted(trimmed)} >/dev/null"
@@ -656,7 +656,7 @@ options_taken(given: list<text>) as list<text> := {
 			if Backtrace == option { interruption = INTERRUPTED }
 			if Portable == option { portable = yes }
 		}
-		words = followed(words#1, words, if is_cap_option(option) then 4 else 3)
+		words = [words#1] + words.drop(if is_cap_option(option) then 3 else 2)
 	}
 	wax_run_options_set(told)
 	words
@@ -720,7 +720,7 @@ console_started(words: list<text>) := {
 module_file_ran(words: list<text>) := {
 	global run_input = words#2
 	sandbox_begun()
-	if not module_ran(module_loaded(words#2), followed(words#2, words, 3), words#2) { ended(run_status()) }
+	if not module_ran(module_loaded(words#2), words.drop(1), words#2) { ended(run_status()) }
 }
 /* the program's module, compiled or kept from an earlier run; then run: the module, the program's arguments after its
    name (source_named), which is its first */
@@ -751,7 +751,7 @@ page_ran(module: text, said: text, words: list<text>) := {
 # a program's run begun: its input named, the file its module goes to made and given
 run_begun(program: text) as text := {
 	global run_input = program
-	global module_file = temporary_made(MODULE_TEMPLATE, MODULE_SUFFIX)
+	global module_file = temporary_made(MODULE_TEMPLATE)
 	module_file
 }
 # a program's module run, or the run ended where there is none; a program given as code has no file to be told
@@ -760,7 +760,7 @@ built_ran(module: int, words: list<text>, code: text) := {
 	named = source_named(words#2, code)
 	if code is empty { wax_run_options_set("${wax_run_options()}${PROGRAM_OPTION}=${named}\n") }
 	sources = program_hashed(0, named, code)
-	if not module_ran(module, followed(named, words, 3), named) {
+	if not module_ran(module, [named] + words.drop(2), named) {
 		status = run_status()
 		sandbox_said()
 		# a program that changed its own files has no place in them, and none is read for it from outside a sandbox
@@ -782,6 +782,6 @@ if command.words is not empty and words.drop(2).any(word => HELP_OPTIONS.contain
 }
 compile_options = compile_options + command.compiled_with
 sandbox_checked(command.action)
-ran(command.action, if command.words is empty then words else followed(words#1, words, 3))
+ran(command.action, if command.words is empty then words else [words#1] + words.drop(2))
 # (an exit, not a value: the program shows none, so its module holds no text)
 ended(0)

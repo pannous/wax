@@ -12,7 +12,6 @@ USE_MARK := "use "
 INCLUDE_MARK := "include "
 QUOTE := 34
 NEWLINE := 10
-MODULE_ENDING := ".wax"
 PROGRAM_CACHE := "program"
 # one compiled under --sandbox, which holds no file from outside the folder
 SANDBOXED_CACHE := "sandboxed"
@@ -158,7 +157,7 @@ module_named(path: text, file: text) as text := {
 	if access(beside(path, file), EXISTS) == 0 { return beside(path, file) }
 	if access(seed_part(LIBRARY_PART + "/" + file), EXISTS) == 0 { return "" }
 	package_named = yes
-	name = bytes_between(file, 0, byte_count(file) - byte_count(MODULE_ENDING))
+	name = bytes_between(file, 0, byte_count(file) - byte_count(WAX_SUFFIX))
 	found_above(path, PACKAGES_FOLDER + "/" + name + "/" + file)
 }
 # the file of that name in the nearest folder from a path's own up to the root, "" where none holds it
@@ -171,4 +170,4 @@ found_above(path: text, name: text) as text := {
 	""
 }
 # A module name gives its file's path, with dots for folders: "shapes.round" is "shapes/round.wax".
-module_path(name: text) as text := name.trim().split(" ")#1.replace(".", "/") + MODULE_ENDING
+module_path(name: text) as text := name.trim().split(" ")#1.replace(".", "/") + WAX_SUFFIX

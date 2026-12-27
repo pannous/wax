@@ -34,7 +34,7 @@ console(compiler: int) := {
 	history: list<text> = if on_terminal() then history_read() else []
 	line = entry_read(history)
 	while line != "" {
-		global module_file = line_path(session, lines + 1, MODULE_SUFFIX)
+		global module_file = line_path(session, lines + 1)
 		written = compiled(compiler, STANDARD_INPUT_PATH, module_file, line_code(line, session, kept, words_of))
 		time_cap_begun(context)
 		defined: list<text> = if written then instance_words(linker, context, module_file, module_file, yes) else []
@@ -45,7 +45,7 @@ console(compiler: int) := {
 		}
 		line = entry_read(history)
 	}
-	for n in (1) .. lines + 2 { unlink(line_path(session, n, MODULE_SUFFIX)) }
+	for n in 1 .. lines + 2 { unlink(line_path(session, n)) }
 	rmdir(session)
 }
 # Keep the lines that define no word defined again by the new line.
@@ -86,14 +86,14 @@ line_read(prompt: text, history: list<text>) as text := {
 }
 # The console edits its lines and keeps them in the history when it reads a terminal.
 on_terminal() as bool := isatty(STANDARD_INPUT) % BOOL_BYTE != 0
-# <session>/<n><suffix>
-line_path(session: text, n: int, suffix: text) as text := "${session}/${n}${suffix}"
+# <session>/<n>.wasm
+line_path(session: text, n: int) as text := "${session}/${n}${MODULE_SUFFIX}"
 /* The code contains the entry, then a use of each kept earlier entry's module and the libraries that entry uses (after
    it, so the compiler reports the entry as line 1). */
 line_code(line: text, session: text, kept: list<int>, words_of: list<list<text>>) as text := {
 	code = line
 	for n in kept {
-		code += "use \"${line_path(session, n, MODULE_SUFFIX)}\"\n"
+		code += "use \"${line_path(session, n)}\"\n"
 		for word in words_of#n { if word.starts_with(USE_LINE) { code += word + "\n" } }
 	}
 	code

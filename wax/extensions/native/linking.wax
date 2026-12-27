@@ -152,10 +152,9 @@ compiler_path = seed_part(COMPILER_PART)
 class Linked { path: text, name: text }
 # the modules a module imports by a .wasm name, found as the loader finds them, each once after those held and after its own
 linked_modules(importer: text, held: list<Linked> = []) as list<Linked> := {
-	for imported in module_items(module_compiled(importer), wasmtime_module_imports) {
-		name = vector_text(wasm_importtype_module(imported))
-		path = if name.ends_with(MODULE_SUFFIX) then module_path(name, importer) else ""
-		if path != "" and not held.any(linked => linked.path == path) {
+	for name in imported_modules(module_compiled(importer)) {
+		path = module_path(name, importer)
+		if not held.any(linked => linked.path == path) {
 			held = linked_modules(path, held) + [Linked(path, name)]
 		}
 	}
