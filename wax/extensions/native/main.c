@@ -202,7 +202,7 @@ void wax_old_seeds_deleted(const char* cache) {
 		snprintf(renamed, sizeof renamed, "%s.old-%s", cache, entry->d_name);
 		if (!old_seed_renamed(folder, renamed)) continue;
 		snprintf(deleting, sizeof deleting, "rm -rf '%s'", renamed);
-		system(deleting);
+		(void)!system(deleting);
 	}
 	closedir(listed);
 }
