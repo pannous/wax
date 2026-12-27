@@ -1,0 +1,332 @@
+✓ short options combined, = values, many, positionals and --
+✓ --no-, a negative number, a choice
+✓ a value not among the choices
+✓ a required option left out
+✓ an unknown option
+✓ the other refusals
+✓ -h gives help and checks nothing
+✓ the help text
+✓ a command with global options
+✓ a command's positional
+✓ an unknown command
+✓ a command without options
+✓ the help of a program with commands
+✓ the help of one command
+✓ a positional missing, one too many
+— took 4 s
+— ran to its end
+✓ try … else gives the fallback when the body raises
+✓ an index out of range raises, and try catches it
+✓ a function dividing by zero raises, and try catches it
+✓ a function taking the remainder by zero raises, and try catches it
+✓ a big int divided by zero raises, and try catches it
+✓ rem by zero raises, and try catches it
+✓ a division by zero names itself
+✓ a list's place 0 raises, and try catches it
+✓ a write past a list's end raises, and try catches it
+✓ catch names the Error, which knows its text
+✓ throw is raise
+✓ a catch that names no Error
+✓ the caught Error kept as a value
+✓ ?? replaces a missing value
+✓ or replaces every falsy value
+✓ the code after an assert whose condition holds runs on
+✓ assert raises when its condition fails
+✓ ?? raise raises for a missing value
+✓ ?? raise gives a value that is there
+✓ a try of code giving nothing names its own value
+✓ a failable value holds an Error that failed tests
+✓ a failable value holds its value when it succeeds
+✓ an Error given where a type without Error is wanted stops the program with it
+✓ an Error is empty
+✓ a failable value or a default is the default when it failed
+✓ a failable value, int??, holds an int, ø or an Error
+✓ a failable value or a default is its int when it holds one
+✓ a text's place past its end raises, and try catches it
+✓ a place in a loop whose list an alias shrinks is still checked, and try catches it
+✓ a place in a list an any holds is checked too, and try catches it
+✓ catch names the raised text itself
+✓ raise carries any value: a raised number caught is that number
+✓ the message of a raised value is its text
+✓ a catch of a type takes a raised value of that type
+✓ a catch of a type lets a value of another type go on to the next catch
+✓ a function value in a catch reads the caught Error
+✓ a failable value ?? a default is the default when it failed, as with or (wiki/Error.md)
+✓ finally runs after the catch, the catch's value kept
+✓ a try whose body returns and whose catch raises ends its function either way
+✓ a bare try of a raise holds an Error
+✓ the Error a bare try keeps has the raised text
+✓ a bare try of code that succeeds is its value
+✓ x default y is y when x raises or is missing, else x
+✓ default binds tighter than a call beside it
+✓ otherwise, failing, except and rescue are default
+✓ assert … else raises the text after else
+✓ an operator's word before else is the variable
+✓ an assert ends a function, a try and a function value
+✓ a variable of optional type holds an Error, which knows its text and gives way to or
+✓ a variable of optional type given a value holds the value
+✓ a variable of optional type holds an Error it is given later
+✓ a held value followed by failed is that test
+✓ a value found to be an Error is read as one
+✓ a function for errors and one for any value are chosen between for each kind of argument
+— took 2 s
+— ran to its end
+✗ try X except Y is the same fallback: got line 8:1: no check takes (text, Error or float, int); the nearest:, expected it compiles
+✗ effects of a function that can fail name Fail, try removes it: got line 11:89: effects of divided: nothing calls it and x may be int or float or exact: write their types, `divided(x: int)`: check("effects of a function that can fail name Fail, try removes it", [text(eff …, expected it compiles
+✓ default gives a fallback for a missing key
+✓ default keeps a falsy value
+✓ otherwise, failing, except and rescue are default
+✓ assert … else raises the text after else
+✓ finally runs whatever happens, the try's value stays the result
+✓ finally runs when the try raises, the Error its value
+✓ a bare try keeps the raised Error as its value, failed tests it
+✓ an integer divided by zero raises, as any error
+✓ an Error held in an optional variable is tested by failed
+✓ an Error held in a failable variable is tested by failed
+— took 3 s
+— ran to its end
+✓ a file written, deleted once, then gone
+✓ the temporary folder is there, without a trailing /
+✓ appended lines
+✓ a glob matches the last part
+✓ a folder is a folder and a plain file is none
+✓ a deleted file is gone
+✓ a fresh temporary file is empty
+✓ after a change of folder the working folder is the new one
+✓ a relative path starts from the working folder of now
+— took 3 s
+— ran to its end
+✓ wax verify proves a law
+✓ wax verify writes the certificates of the proofs it found beside the program
+✓ a law proved with the certificates of an earlier run is proved
+✓ wax verify --again trusts no certificate and writes them afresh
+✓ a missing certificate file is said in a line, the law proved by searching
+✓ a certificate file wax's key did not sign is refused by name
+✓ the types module's certificates leave every verdict as it is without them
+✓ certified runs say what runs without certificates say, the axioms too
+✓ the certificates of a program named with letters beyond ASCII bear its name
+✓ wax verify --all checks the laws of the modules the program uses
+✓ only wax build --certificates writes certificates
+✓ every law program has the verdicts of a search whether it reads the certificates its own first run wrote
+✓ the certificate check gives no verdict on a program whose runs end at a limit
+✓ kept declarations the key did not sign turn their certificates off in a line, the law proved by searching
+✓ a run with verify's warm state says what the run without it said
+✓ a program with laws is not certified until wax verify certifies it
+✓ wax verify --stage-costs says each stage's cost
+✓ wax verify without a program says how it is called
+✓ wax verify refuses an option it has not
+✓ a certificate one build signed is taken by another build of the same kernel
+✓ a class's own text keeps the certificates of what calls it
+✓ the first wax verify in a fresh build folder proves a law
+— took 2946 s
+— ran to its end
+✓ wax runs a file
+✓ wax run runs a file
+✓ wax runs code given in a file's place
+✓ code starting with a command's name as a variable is code
+✓ wax help lists the commands
+✓ a float result exits 0
+✓ a failed run exits 1
+✓ wax format finds the folder of a dotted use above a program named from its own folder
+✓ a module used by its path and by its dotted name is one module
+✓ wax format rewrites every .wax file below a folder in place
+✓ exit alone ends the run, with or without its brackets
+✓ a block kept with := exits when it is called
+✓ wax format refuses a file whose meaning it would change
+✓ the refusal of wax format names the line that would change
+✓ a file wax format refuses stays as it was
+✓ a program ending in a pause prints nothing for it
+✓ a program ending in a pause of milliseconds prints nothing for it
+✓ a program ending in a field set of a stored row prints nothing for it
+— took 161 s
+— ran to its end
+✓ a build mode before the program: wax release
+✓ wax format check lists what would change and exits 0 when nothing would
+✓ wax build makes an executable that runs without wax
+✓ --no-window runs a program
+✓ exec runs a command and gives what it printed
+✓ wax --sandbox refuses a process
+✓ a whole-number result is printed and the run exits 0
+✓ wax format writes a file's canonical layout in place
+✓ a run whose value is a class holding a function ends well
+✗ an error in the debug build mode names its file and line: got no, expected yes
+— took 36 s
+— ran to its end
+✓ a file's text
+✓ a file read is a text like any
+✓ a file that cannot be read
+✓ the command line, the program first
+✓ the run's environment, each entry zero-ended
+✓ bytes written to a file, made or emptied first
+✓ args are the command line after the program's file, program its file and folder
+✓ write_bytes writes a file's bytes, read gives them back
+✓ read_bytes gives a file's bytes back, NULs and all
+✓ a program without code runs and prints nothing
+✓ a folder is no file to read or measure
+✓ a file larger than one call of the host moves is written and read whole
+✓ wall_clock_ms is the wall clock's milliseconds since 1970
+✓ list_files names a folder's files
+✓ exists tests a path, a leading ~ is the home folder, started_env a variable
+✓ a file read through a link to an absolute path
+✓ a file read through .. out of the current folder
+✓ readlink refuses places outside the memory, an unknown folder and a too long path
+✓ clock() is the wall clock's milliseconds since 1970
+— took 16 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 7 s
+— ran to its end
+✓ a used module's function, its statements run first
+✓ a module uses its own modules and variables
+✓ a module used twice runs once
+✓ a call passing over a used module's function names both and how to call it
+✓ a used module's function for other types is passed over silently
+✓ modules may use each other
+✓ a missing file is refused at its include
+✓ a missing file is refused at its embedded
+✓ a module of rules only
+✓ a used module's rule
+✓ a rule reaches the files using a module that uses it
+✓ a rule does not fire in a file that does not use its module
+✓ a used module's case with fields
+✓ a used module's class and bare case
+✓ a program's own case hides the module's
+✓ a used module's case matched with its field
+✓ a used module's pattern builds its shape
+✓ a pattern builds its shape, a rest hole taking a list
+✓ a pattern held in a map is a Node wherever one is wanted
+✓ a pattern's rest hole read as its part
+✓ a used module's pattern takes its shape apart in an arm
+✓ a pattern's rest hole takes the rest of its shape in an arm
+✓ a module in a folder uses one beside its folder, loaded once
+✓ a used module's word hides the types module's of the same parameters
+✓ a.twice is the used module a's word, beside the program's own twice
+✓ two used modules defining one name are refused naming both, even where nothing calls it
+✓ two used modules defining one word identically are no clash
+✓ two used modules taking one C function identically are no clash
+✓ a variable named like a used module is the variable: a.twice() is twice(a)
+✓ a used module's code keeps its own class where the program declares another of that name
+✓ two used modules each keep their own class of one name
+✓ a class name two used modules share is refused where the program writes it, naming both
+✓ a class named by its module is that module's, made and as a type
+✓ a module's variable is named by the module
+✓ a variable named like a used module keeps its own fields
+✓ the program's own class of that name hides both
+✓ a function value whose body is refused names the body's fault
+✓ a call of a case name picks the case taking its values: Key(a, op, b) is Node's beside a used module's fieldless Key
+✓ a module is one module however often a program names it
+✓ an included file's definitions are the program's own; its use is found beside it
+✓ a host calls an exported overload by its header line
+✓ a program uses a compiled module as it uses its source
+✓ a compiled module that exports no function declares nothing
+✓ a compiled module's classes, generic functions and values work in the program using it
+✓ a value a compiled module assigns twice is one value in the program using it
+✓ a program changes a used module's variable
+✓ a program's own variable is read back where one used module has a function of its name and another a variable
+✓ a host calls a word's one function by its plain word
+✓ a program uses a compiled module whose one function is exported by its plain word too
+✓ a module exports a word's overloads under their plain word, as the dispatcher
+✓ a program calls a list and a text function of a module declaring a recursive record
+✓ a raise in a used compiled module is caught by the program
+✓ a value a used compiled module computes at its top level is set for the program
+✓ a used compiled module's statements run once where the program calls it
+✓ a used compiled module's statements run once where the program calls nothing of it
+✓ a compiled module two others use starts once
+✓ use folder brings in a word of a file beside it
+✓ use name brings in the module of that name beside the program
+✓ use name brings in a standard module from the library beside the compiler
+✓ use name finds the library's own module before its folders'
+✓ import name brings in a module from a folder of the library
+✓ ini keeps the keys before any section
+✓ the list module's words take typed lists
+✓ path globs a class of letters, machine_math raises two
+✓ a library word takes an any holding its type
+✓ a module's alias reads in the module and the file using it
+✓ an alias of a rule's word starts its phrase
+✓ a module's alias stays out of a file not using it
+✓ a used file's raw word takes its block verbatim
+✓ a global declared with its type is written and read
+✓ a used module's global declared with its type is written and read
+✓ a used module's global reads in the modules using it
+✓ a standard word without its use runs without a hint
+✓ a module runs whose used module's module has a global, beside a C binding of its own
+✓ a word of a module every program has runs without its use and without a hint
+✓ an operator a used module places binds by its place
+✓ an operator reads as before in a file that does not use the module placing it
+✓ a case word as a type means its own module's enum beside another module's case of that name
+✓ a module's word the file does not use names the use that reaches it
+✓ a word no use of the file reaches offers no use
+✓ a program uses a compiled module whose source is gone, its rule among its words
+✓ a library replacing a word every program has compiles as a module, and its word serves the program
+✓ a library with an enum of plain cases may replace a word every program has
+✓ a module's function taking a text by a type's own word is refused, naming both places
+✓ a module's function taking more than a word every program has is refused, naming both places
+✓ a type's own equals from another module is what == and != compare by
+✓ a constant a compiled module defines is a value in the program using it
+✓ a constant of a function type a compiled module defines is a value the program using it calls
+✓ use with dots brings in the module its folders name, the first one found above the program
+✓ an operator of a module used by its dotted name reads in the lines below the use
+✗ a compiled module and the program using it share the values of a file both use: got "0", expected "2"
+✓ a case a compiled module makes is matched by the program using it
+✓ p.describe takes its type's own word, as describe(p) does
+✓ a program's class fraction beside the library's makes the program's fractions
+✓ a compiled module's decision is called as its source's is
+✓ a program named json.wax that uses json reaches the library's json
+✓ a nearer folder named as a dotted use's first word, holding no such module, hides none
+✓ a file used by its path and by its dotted name is one module, the program named from its folder
+✓ a program and the module it uses run after their folder is moved
+✓ a dotted use no folder above holds reads the compiler's own file
+✓ an unknown uniscript entity is refused, naming it
+✓ a program writing \:world is the program writing 🌍
+✓ a saved consumer reads replacement callback state across modules
+✓ a library's inner file uses its own library's module
+✓ a word of a module's rule runs without its use and without a hint
+✓ an operator of two modules is refused, naming both
+✓ the program's own rule wins over a module's
+— took 89 s
+— ran to its end
+✓ a pattern's rest part is matched by a list pattern
+✓ a compiled module's match on a case the program makes prints only its result
+— took 5 s
+— ran to its end
+✓ a command is refused
+✓ C's own functions are refused, however they are named
+✓ C's memory is not read
+✓ a library of C is refused
+✓ a file in the folder is written and read
+✓ a file outside is not written
+✓ a file outside is not read
+✓ the refusal names the file and the option
+✓ nor listed, nor said to be there
+✓ a file of the folder is read by its whole path
+✓ a folder is named with any letters
+✓ the environment is not seen
+✓ the refusal says where files are written
+✓ a module of the folder is used
+✓ a module outside is refused
+✓ no file outside is compiled into it
+✓ one of the folder is
+✓ a package is not fetched
+✓ one already there is used
+✓ fetch reaches the network
+✓ an answer of an error raises
+✓ a header is no file
+✓ nor one C is given
+✓ a file is no address
+✓ a failing program says its line
+✓ a program that changed its file is told no line of another
+✓ only a program is run so
+— took 93 s
+— ran to its end
