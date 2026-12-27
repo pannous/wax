@@ -452,7 +452,7 @@ function evaluatedNatively(code, file, hooks) {
 		const compiled = compiledOnce(code, source, withHints(source, warnings, hooks.print));
 		if (compiled.failure) {
 			const refusal = withoutHints(source, compiled.failure, warnings);
-			return { ...report(refusal, FAILURE_STATUS, source), fixes: usesProposed(refusal).map(use => usingFix(code, use)), warnings, overflowed: compiled.overflowed };
+			return { ...report(refusal, FAILURE_STATUS, source, code), fixes: usesProposed(refusal).map(use => usingFix(code, use)), warnings, overflowed: compiled.overflowed };
 		}
 		hooks.module?.(compiled.module);
 		let saysNothing = true;
@@ -465,7 +465,7 @@ function evaluatedNatively(code, file, hooks) {
 			// a page listens after main for its markup's events and its timers (lib/timers.warp, host-timers.js)
 			if (status === 0 && (events.length || holder.timers?.length || served !== undefined)) hooks.listen?.(holder, events);
 			// runtime_warnings: what the host words said once a run (host-gpu.js warnOnce, @gpu on the CPU, `warn`)
-			return { ...report(status === 0 ? "" : said, status, source), html, served, warnings, runtime_warnings: holder?.warnings ?? [] };
+			return { ...report(status === 0 ? "" : said, status, source, code), html, served, warnings, runtime_warnings: holder?.warnings ?? [] };
 		});
 	});
 }
@@ -544,11 +544,25 @@ function pageEventHandled(holder, event, detail) {
 	}
 }
 
-const report = (value, status, file) => ({ value, error: status !== 0 && value !== "", error_at: placeNamed(value, file), status, warnings: [], runtime_warnings: [], hints: [], notes: [] });
-// the place in the program a failure names: the compiler's (placeSaid), else a shader's, last ` at 5:22` (host-gpu.js)
-const SHADER_PLACE = / at (\d+):(\d+)/g;
-function placeNamed(value, file) {
-	const said = String(value).split("\n").map(line => placeSaid(line, file)).find(Boolean);
-	const [, line, column] = [...String(value).matchAll(SHADER_PLACE)].at(-1) ?? [];
-	return said ?? (line ? { line: Number(line), column: Number(column) } : undefined);
+function report(value, status, file, code) {
+	const { said, place } = shaderPlaced(String(value), code);
+	return { value: said, error: status !== 0 && said !== "", error_at: placeNamed(said, file) ?? place, status, warnings: [], runtime_warnings: [], hints: [], notes: [] };
+}
+// the place in the program a failure of the compiler's names
+const placeNamed = (value, file) => value.split("\n").map(line => placeSaid(line, file)).find(Boolean);
+// a shader's errors count from the shader's own start and quote their lines (host-gpu.js checkedModule): each whose line
+// stands exactly once in the program says the program's place, ` at 6:22`, the first of them the failure's; any other
+// stays as the GPU counts it
+const SHADER_PLACE = /at line \d+ of the shader, column (\d+): `([^`]*)`/g;
+const indentOf = line => line.length - line.trimStart().length;
+function shaderPlaced(said, code) {
+	const lines = code.split("\n");
+	let place;
+	return { said: said.replace(SHADER_PLACE, (whole, column, quoted) => {
+		const standing = lines.flatMap((line, index) => quoted.trim() && line.trim() === quoted.trim() ? [index] : []);
+		if (standing.length !== 1) return whole;
+		const found = { line: standing[0] + 1, column: Number(column) - indentOf(quoted) + indentOf(lines[standing[0]]) };
+		place ??= found;
+		return `at ${found.line}:${found.column}`;
+	}), place };
 }
