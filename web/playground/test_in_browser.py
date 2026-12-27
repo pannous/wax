@@ -239,9 +239,9 @@ PAGE_ELEMENTS = "(a handler reads the value of the page's element of an id: $who
 PAGE_ELEMENTS_CODE = 'greeting = "-"\nhtml{ div{ input{ id: "who" } button{ on click { greeting = "Hello " + $who }, "Greet" } p{ greeting } } }'
 PAGE_ELEMENTS_NAME = "Ada"
 PAGE_ELEMENTS_SHOWN = "Hello Ada"
-# `warp build --site`: a markup program built as a static site, its page loaded and its button clicked (cards
-# blockcompiler-entries, build-site: built sites on page_render/page_event); checked last, it leaves the playground's page
-BUILT_SITE = "(a site warp build --site built shows its page and runs its handlers)"
+# `wax build --site`: a markup program built as a static site, its page loaded and its button clicked; checked last, it
+# leaves the playground's page (.github/workflows/pages.yml's job built-site runs it alone, on a machine with a native wax)
+BUILT_SITE = "(a site wax build --site built shows its page and runs its handlers)"
 BUILT_SITE_CODE = 'count = 0\nhtml{ div{ h1{ "Count " + count } button{ on click { count += 1 }, "add" } } }\n'
 BUILT_SITE_FOLDER = "data/site-check"
 BUILT_SITE_SHOWN = ["Count 0", "Count 1"]  # the heading after main, after the click
@@ -320,7 +320,8 @@ FIREFOX_TERMINATED_PROMISING = ["uncaught exception: undefined"]  # card firefox
 FIREFOX_SKIPPED_SAMPLES = {"warp_compiled_wgsl_shader": "its worker, replaced, logs 'uncaught exception: undefined'"}
 EXPECTED_CONSOLE = {SHADER_ERROR: ["Error while parsing WGSL", "errors while creating shader module", "parsing error"],
 	STOP_BUTTON: FIREFOX_TERMINATED_PROMISING, CLIPBOARD_READ: FIREFOX_TERMINATED_PROMISING,
-	BUG_BUTTON: ["403"]}  # the browser logs the refused wrong token itself
+	BUG_BUTTON: ["403"],  # the browser logs the refused wrong token itself
+	BUILT_SITE: ["favicon.ico"], DEV_VALUES: ["favicon.ico"]}  # which the browser asks of every site, and a built one has none
 # card safari-shared-buffers: a task's answer buffer, like a GPU job's, is reused once read
 MANY_TASKS = "(many tasks in one run)"
 MANY_TASKS_CODE = """use tasks
@@ -1091,13 +1092,13 @@ def page_elements_wrong():
 
 def built_site_wrong(folder=BUILT_SITE_FOLDER, options=(), reloads=False, expected=BUILT_SITE_SHOWN):
 	"""the site's heading after main and after a click on its button (and after a reload of the page)"""
-	program = os.path.join(REPOSITORY, folder, "app.warp")
+	program = os.path.join(REPOSITORY, folder, "app.wax")
 	os.makedirs(os.path.dirname(program), exist_ok=True)
 	with open(program, "w") as file:
 		file.write(BUILT_SITE_CODE)
-	built = subprocess.run(["warp", "build", "--site", *options, program], capture_output=True, text=True, env={**os.environ, "WARP_WINDOW": "0"})
+	built = subprocess.run(["wax", "build", "--site", *options, program], capture_output=True, text=True)
 	if built.returncode:
-		return [f"warp build --site failed: {(built.stderr or built.stdout).strip()[-300:]}"]
+		return [f"wax build --site failed: {(built.stderr or built.stdout).strip()[-300:]}"]
 	browser("open", f"http://127.0.0.1:{PORT}/{folder}/site/index.html")
 	shown = browser("eval", f"""(async () => {{
 		{SITE_HEADING}

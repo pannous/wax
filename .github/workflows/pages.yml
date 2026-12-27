@@ -123,6 +123,26 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # api.github.com's limit for samples/web/live_region (console_watch.mjs)
       run: python3 web/playground/test_in_browser.py --examples --part ${{ matrix.part }} --site _site
 
+  # a site `wax build --site` makes, opened and clicked in headless Chrome: a blank one is red. The tree's
+  # native wax builds it, made with the cloud's toolchain
+  built-site:
+    if: ${{ !inputs.skip_checks && github.event_name != 'push' }}
+    continue-on-error: *trial
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v7
+    - name: The toolchain and the seed
+      run: sudo -E bash scripts/cloud-toolchain.sh "$PWD"
+    - name: Install agent-browser (headless Chrome)
+      run: npm install -g agent-browser && agent-browser install
+    # compile.sh puts the tree's own wax first on PATH, tools_built the tools its commands run beside it
+    - name: A built site shows its page and runs its handlers
+      run: |
+        . /etc/profile.d/wax-toolchain.sh
+        web/playground/build.sh
+        bash -c 'source test/wax/compile.sh && tools_built && python3 web/playground/test_in_browser.py --examples "(a site wax build --site built shows its page and runs its handlers)"'
+
   # the same in headless Firefox: the runner's own, driven by firefox_driver.mjs
   tour-firefox:
     needs: build
