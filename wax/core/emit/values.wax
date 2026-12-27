@@ -68,6 +68,8 @@ big_digits(n: Node, m: WasmModule) as text? := if m.fast then ø else big_writte
 constant(n: Node, m: WasmModule) as Code? := match n {
 	Number(value) => {
 		if big_digits(n, m) != ø then ø
+		# hex and binary spell the bits of a fast build's word, `0xFFFFFFFFFFFFFFFF`, a decimal its number
+		else if m.fast and has_fact(n, WHOLE_DIGITS) and ["x", "b"].any(mark => (text_of(fact_of(n, WRITTEN)) ?? "").ascii_lower().contains(mark)) then Code(I64, i64_const(word_int(int_word(int(text_of(fact_of(n, WHOLE_DIGITS))!)))))
 		else if has_fact(n, WHOLE_DIGITS) then too_big(n, text_of(fact_of(n, WHOLE_DIGITS))!)
 		else if not value is int then Code(F64, f64_const(value))
 		else if valued_type(n) != ø and WORD_LAYOUTS.get(type_text(type_of(n))) == I32 then Code(I32, i32_const(value))

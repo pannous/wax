@@ -5,6 +5,7 @@ use folder
 use core.stage
 use core.paths
 use core.parse.operator_table
+use kernel.magnitude
 # The reader reads a text's holes as code, token by token (reader.wax read_token).
 
 QUOTES := "\"'`“‘«"
@@ -149,8 +150,8 @@ radix(letter: text) as int := if letter == 'x' then 16 else if letter == 'b' the
 radix_read(r: Reader, sign: text, from: int, base: int) := {
 	end = from
 	while end < r.n and (is_hex_digit(r.code[end]) or r.code[end] == '_') { end += 1 }
-	value = digits_value(slice_of(r, from, end).replace("_", ""), base)
-	number_token(r, Number(if sign == "-" then 0 - value else value), end)
+	value = chars(slice_of(r, from, end).replace("_", "")).fold(magnitude(0), (value, digit) => sum(product(value, magnitude(base)), magnitude(digits_value(digit, base))))
+	number_token(r, whole((if sign == "-" then sign else "") + digits(value)), end)
 }
 
 # an int as written; past the largest int's digits (compared as texts of one length), which no i64 holds, an int
