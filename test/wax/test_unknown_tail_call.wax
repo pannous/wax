@@ -6,9 +6,15 @@ OUTER := "outer(n: int) as any := { if n == 0 { return \"end\" }\n\tinner(n - 1)
 OUTER_CHOICE := "outer(n: int) as any := if n == 0 then \"end\" else inner(n - 1)\n"
 SHOWN := "inner(n: int) := \"n\" + outer(n)\nprint inner(3)"
 NOTHING := "inner(n: int) := { seen = outer(n)\n\tprint seen }\ninner(3)"
-REFUSED := "this gives no value, the function says it gives any"
+GIVEN := "end\nø\nø\nø"
+whole(program: text) := program.replace("as any", "as int").replace("\"end\"", "1")
+REFUSED := "this gives ø, the function says it gives int"
 check("a last call of a function calling back gives its value", ran("tail_call", OUTER + SHOWN), "nnnnend")
 check("so does the call as an if's arm", ran("tail_choice", OUTER_CHOICE + SHOWN), "nnnnend")
 check("a class shows an any it holds by the value's own text", ran("class_any_text", "class Crate { inside: any; text() := \"crate of \" + text(inside) }\nthings: list<any> = [1, Crate(\"Bo\"), Crate(Crate(2))]\nprint things.map(x => text(x)).join(\"-\")"), "1-crate of Bo-crate of crate of 2")
-check("a last call of a function that never gives a value is refused", ran("tail_nothing", OUTER + NOTHING).contains(REFUSED), yes)
-check("so is the call as an if's arm", ran("choice_nothing", OUTER_CHOICE + NOTHING).contains(REFUSED), yes)
+check("a last call of a function that gives nothing gives ø where an any is written", ran("tail_nothing", OUTER + NOTHING), GIVEN)
+check("so does the call as an if's arm that gives nothing", ran("choice_nothing", OUTER_CHOICE + NOTHING), GIVEN)
+check("a last call of a function that gives nothing is refused where an int is written", ran("tail_no_int", whole(OUTER + NOTHING)).contains(REFUSED), yes)
+check("so is the call as an if's arm", ran("choice_no_int", whole(OUTER_CHOICE + NOTHING)).contains(REFUSED), yes)
+WALK := "deeper(write: () -> any) := { write() }\nwalk(n: int) := { print n\n\tif n > 0 { deeper(() => { print \"in\"; walk(n - 1) }) } }\nwalk(2)"
+check("a function value may end in a call of the function around it that gives nothing", ran("walk_nothing", WALK), "2\nin\n1\nin\n0")
