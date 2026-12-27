@@ -1,5 +1,14 @@
-# The browser page a program runs in (web/playground/native/page.wax answers it there): none natively, so nothing is told
-# and an answer goes nowhere
-in_browser_page(): bool := no
-page_told(): text := "{}"
-page_answered(answer: text) := ø
+# The browser page a program runs in (web/playground/native/page.wax answers it there). Natively only `wax app` gives one,
+# the page of its window (lib/app/window.wax); without it nothing is told and an answer goes nowhere
+class BrowserPage { told: text, answer: (text) -> any }
+global browser_page = BrowserPage("{}", answer => ø)
+global in_window = no
+in_browser_page(): bool := in_window
+page_told(): text := browser_page.told
+page_answered(answer: text) := { (browser_page.answer)(answer); ø }
+# the page the program runs in from now on: what shows the program's answers
+page_opened(answer: (text) -> any) := {
+	browser_page.answer = answer
+	in_window = yes
+}
+page_tell(told: text) := { browser_page.told = told }

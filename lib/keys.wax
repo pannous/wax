@@ -44,8 +44,10 @@ key_of(code: int): Key := match code {
 	63313 => Key.control
 	63314 => Key.alt
 	63315 => Key.meta
-	other => lower(text(codepoint(code))) as Key
+	other => key_named(lower(text(codepoint(code))))
 }
+# the key a window or a page names, "Escape", "a"; Key.none for one without a case
+key_named(name: text): Key := try { name as Key } catch e { Key.none }
 
 # the key held now, the last pressed of those held, Key.none for none (headless always)
 held_key(): Key := key_of(key_code_held())

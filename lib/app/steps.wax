@@ -1,0 +1,16 @@
+/* What a visitor does on a page, as lib/app/command.wax writes a check line's steps (step_lines): `click` a label, `type` a value into a
+   field, `submit`; a step a line, its words by tabs, click⇥+1 */
+use markup
+
+enum VisitorStep { click, type, submit }
+STEP_SEPARATOR := "\t"
+visited(page: Page, steps: text) as Page := {
+	for step in steps.split("\n").filter(step => step != "") {
+		words = step.split(STEP_SEPARATOR)
+		if words[0] == VisitorStep.click and #words == 2 { press(page, words[1]) }
+		else if words[0] == VisitorStep.type and #words == 3 { fill(page, words[1], words[2]) }
+		else if words[0] == VisitorStep.submit and #words == 1 { submit(page) }
+		else { raise "a step on a page is click <label>, type <field> <value> or submit, not ${words.join(" ")}" }
+	}
+	page
+}
