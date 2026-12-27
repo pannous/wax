@@ -92,7 +92,8 @@ wax_linked() {
 	case $(uname -s) in
 		Darwin) WAX_LINKED=(-L"$1/lib" -lwarp_wasmtime -Wl,-rpath,@executable_path/lib) ;;
 		MINGW* | MSYS*) WAX_LINKED=(-L"$1/lib" -Wl,--whole-archive -lwarp_wasmtime -Wl,--no-whole-archive) ;;
-		*) WAX_LINKED=(-L"$1/lib" -lwarp_wasmtime -Wl,-rpath,'$ORIGIN/lib') ;;
+		# (its functions are found by name, so a gcc that links as needed, as Ubuntu's does, would leave the library out)
+		*) WAX_LINKED=(-L"$1/lib" -Wl,--no-as-needed -lwarp_wasmtime -Wl,-rpath,'$ORIGIN/lib') ;;
 	esac
 }
 # wax_seed_found: the seed the native wax on PATH starts from, wax.wasm in the wax-seed/ beside it (scripts/refresh-seed.sh)
