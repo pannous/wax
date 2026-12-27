@@ -78,3 +78,8 @@ actions: map<text, any> = {double: twice, further: (n: int) => n + adder}
 double: (int) -> int = actions["double"]
 further: (int) -> int = actions["further"]
 check("a function kept in a list or a map of any values is taken out and called", [from_list(1), double(4), further(1)], [2, 8, 11])
+# a function of several forms is a value whose form each call chooses, and shows as its name
+quantity(n: int) := n
+quantity(words: text) := #words
+quantities: list<any> = [quantity, 1]
+check("a function of several forms shows as its name", ["${[quantity, 1]}", show(quantity), "${quantity}", "${quantities}"], ["[quantity, 1]", "quantity", "quantity", "[quantity, 1]"])
