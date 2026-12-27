@@ -248,14 +248,12 @@ declaration_of(e: Environment, constant: Term) as Declaration := match constant.
    types in its cases, a recursor in its rules, a quotient's former in its other parts); each checked once the ones
    before it are added. Where making or a check refuses, none is added */
 declared_together(e: Environment, names: list<text>, made: (list<int>) -> list<Declaration>, checked: (Declaration) -> T, core: bool = no) as list<Declaration> := kept_if_given(e, () => {
-	size = #e.log
-	declarations = made(ids_given(e, names))
-	if #e.log != size or declarations.map(d => d.name) != names {
-		raise "declarations made together are added by declared_together alone, in the order of their names"
-	}
-	for d in declarations {
-		added(e, d, core)
-		checked(d)
+	ids = ids_given(e, names)
+	declarations = made(ids)
+	if declarations.map(d => d.name) != names { raise "declarations made together are made in the order of their names" }
+	for at in 1 to #declarations {
+		if added(e, declarations#at, core) != ids#at { raise "a declaration takes the id it was given" }
+		checked(declarations#at)
 	}
 	declarations
 })!
