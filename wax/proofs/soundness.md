@@ -25,7 +25,7 @@ calling a parameter `sound` does not prove that the implemented checker satisfie
 | Evidence | What it establishes | What remains trusted |  
 |---|---|---|  
 | A fresh source proof accepted by wax | The running checker accepts this proof of this statement. | The rules, checker implementation, its build and execution. |  
-| A reported empty `axioms of` list | The checker reports no object-language axiom dependencies for that declaration. | Dependency accounting and the implementation trust base. |  
+| A reported empty `axioms of` list | The checker reports no object-language axiom dependencies for that declaration. | Dependency accounting and the implementation trust base. The list covers the axioms the kernel is given by name; a type taken for a word that nothing declares, `axiom «Even(0)» : Type` in what `wax verify --lean` writes, is not in it. |  
 | A reused certificate or compiled theorem | A result from a trusted producer is available under the reuse contract. | The producer's check, provenance, applicable statement and dependencies, and dependency disclosure. |  
 | An independently checked Lean proof | Lean accepts the exact statement and proof it receives, relative to their axioms. | Lean's trust base and correspondence with the intended wax statement. |  
 | Tests, examples and self-hosting | Particular executions satisfy their checks; some regressions and counterexamples are excluded. | The universal claims that these executions do not cover. |  
