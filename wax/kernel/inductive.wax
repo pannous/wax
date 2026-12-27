@@ -94,7 +94,7 @@ inductive_checked(e: Environment, written: InductiveBlock, constants: list<Term>
 	plain = unnested(c, block, parameters, types)
 	b = BlockCheck(plain.block, c, parameters, plain.types)
 	headers_checked(b)
-	cases = plain.block.types.map(type => type.cases.map(case => case_checked(b, case, type.name)))
+	cases = (1 to #plain.block.types).list().map(at => plain.block.types#at.cases.map(case => case_checked(b, case, at)))
 	# Check each case in plain form and type it as written, including its containers and their arguments.
 	for type in block.types { for case in type.cases { level_of(c, case.type) } }
 	one = #plain.block.types == 1
@@ -167,9 +167,9 @@ parameters_passed(b: BlockCheck, t: Term, name: text, rule: text) as Term := {
 # --- check 2 to 4: a case
 
 /* One case: its type, after the block's parameters its fields, each in a universe the block's allows (check 3) and
-   holding the block's types only where strict positivity allows (check 4), and at the end its own type applied to
-   the parameters and its indices (check 2) */
-case_checked(b: BlockCheck, case: WrittenCase, of: text) as CaseFacts := {
+   holding the block's types only where strict positivity allows (check 4), and at the end its own type, by its place,
+   applied to the parameters and its indices (check 2) */
+case_checked(b: BlockCheck, case: WrittenCase, of: int) as CaseFacts := {
 	level_of(b.c, case.type)
 	fields = binders_entered(b.c, parameters_passed(b, case.type, case.name, CASE_TYPE))
 	proofs: list<bool> = []
@@ -184,8 +184,8 @@ case_checked(b: BlockCheck, case: WrittenCase, of: text) as CaseFacts := {
 		proofs += [is_zero(level)]
 	}
 	result = computed(b.c, fields.rest)
-	if occurrence(b, result, case.name) != type_names(b.block).index_of(of) {
-		refused(CASE_RESULT, "${key_word(case.name)} makes ${shown_by(b.c, result)}, no ${of}")
+	if occurrence(b, result, case.name) != of {
+		refused(CASE_RESULT, "${key_word(case.name)} makes ${shown_by(b.c, result)}, no ${b.block.types#of.name}")
 	}
 	indices = arguments(result).drop(#b.parameters)
 	small = (1 to #fields.entered).all(at => proofs#at or indices.any(index => same(index, fields.entered#at.variable)))
