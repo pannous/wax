@@ -344,13 +344,13 @@ before_both(b: Building, left: Term, right: Term, h: Term) as Term := {
    counts, an int x being difference(ups(x), downs(x)) (prove/integers/bridges.wax ·sum_crossed, ·natural_difference) */
 int_declared(e: Environment) := {
 	header = universe(TYPE_LEVEL)
-	count = constant_of(e, COUNT, [])
+	count = (e.numbers!).number
 	cases = INT_CASES.map(case => WrittenCase("${INT_WORD}.${case}", pi(INT_WORD, header, pi("n", count, bound(1)))))
 	facts = inductive_declared(e, InductiveBlock([], 0, [BlockType(INT_WORD, header, cases)]))
 	b = building(e)
 	int = facts.types#1
 	truth = (e.literals!).truth
-	zero = named(b, COUNT_ZERO)
+	zero = (e.numbers!).zero
 	ups = (t: Term) => called(b, UPS, [t])
 	downs = (t: Term) => called(b, DOWNS, [t])
 	add = (l: Term, r: Term) => called(b, ADD, [l, r])
