@@ -1,0 +1,37 @@
+# a promise is kept by what does not rest on it, and what was declared on a promise rests on what its declaration came to
+# rest on (wiki/proof.md "What a proof rests on"): the kernel called directly, as no program is known to ask it so
+use test.check
+use "../../wax/core/type_notation.wax"
+use "../../wax/kernel/terms.wax"
+use "../../wax/kernel/environment.wax"
+use "../../wax/kernel/typing.wax"
+use "../../wax/kernel/inductive.wax"
+
+e = core_environment()
+ABSURD := pi("A", PROP, bound(0))
+SORT := universe(TYPE_LEVEL)
+# what the kernel answers a refusal with, by the rule that made it
+why(message: text) as text := if message.contains(OWN_PROMISE) then "refused" else message
+promised(name: text, type: Term) := promise(e, Declaration(name, [], type, DeclarationKind.Axiom))
+proved(name: text, by: text) as text := try { declared(e, Declaration(name, [], ABSURD, DeclarationKind.Theorem(constant_of(e, by, [])))); "taken" } catch refusal { why(refusal.message) }
+# a type whose one case takes a function from the type into itself, written as the word given
+taken_with(name: text, field: Term) as text := try {
+	inductive_declared(e, InductiveBlock([], 0, [BlockType(name, SORT, [WrittenCase(name + ".made", pi(name, SORT, pi("no", field, bound(1))))])]))
+	"taken"
+} catch refusal { why(refusal.message) }
+
+promised("alone", ABSURD)
+check("a promise is not kept by itself", proved("alone", "alone"), "refused")
+promised("one", ABSURD)
+proved("two", "one")
+check("nor by a theorem proved from it", proved("one", "two"), "refused")
+
+promised("Seen", SORT)
+declared(e, Declaration("Into", [], SORT, DeclarationKind.Defined(pi("x", constant_of(e, "Seen", []), constant_of(e, "Seen", [])))))
+check("a type's case does not hide the type behind a word of its promise", taken_with("Seen", constant_of(e, "Into", [])), "refused")
+
+promised("later", ABSURD)
+proved("first", "later")
+declared(e, Declaration("given", [], ABSURD, DeclarationKind.Axiom))
+check("a promise is kept by an axiom", proved("later", "given"), "taken")
+check("a theorem proved from a promise rests on what keeps it", axioms_named(e, "first"), ["given"])

@@ -220,7 +220,11 @@ value_given(d: Declaration) as Term? := match d.kind {
 	_ => refused(UNKNOWN_NAME, "${key_word(d.name)} is of a block, which inductive.wax declares")
 }
 # a declaration known to be good, by a check or a certificate, becomes part of the environment; it rests on what it names, an axiom on itself too
-certified(e: Environment, d: Declaration, core: bool = no) as int := rests_on(e, added(e, d, core), [d.type, value_given(d)].compact(), d.kind is Axiom)
+certified(e: Environment, d: Declaration, core: bool = no) as int := {
+	parts = [d.type, value_given(d)].compact()
+	if not core { apart_from(e, [promise_of(e, d.name)].compact(), parts, d.name) }
+	rests_on(e, added(e, d, core), parts, d.kind is Axiom)
+}
 /* A name promised its declaration: an axiom, opaque, until the declaration of its name, levels and type keeps the
    promise (environment.wax added) */
 promise(e: Environment, d: Declaration, core: bool = no, called: bool = no) := {

@@ -308,12 +308,13 @@ kind_of(parts: int, sort: Term = DATA_TERM) as Term := (1 to parts).fold(sort, (
 axiom_added(e: Environment, name: text, type: Term, core: bool = no, promised: bool = no) as int := {
 	axiom = Declaration(name, term_levels(type), type, DeclarationKind.Axiom)
 	if promised { promise(e, axiom, core) } else if core { declared(e, axiom, yes) } else { added(e, axiom) }
-	rests_on(e, (if core then e.core else e.ids)[name], [type], universe_level(result_of(type)) == ø)
+	rests_on(e, (if core then e.core else e.ids)[name], [type], promised or universe_level(result_of(type)) == ø)
 }
-# a promise kept by the axiom it was promised as: a word nothing declares stays opaque
+# a promise kept by the axiom it was promised as: a word nothing declares stays opaque, a type or a function of data, which states nothing
 kept_opaque(name: text) := {
 	if promise_of(TYPES.environment, name) == ø { return }
-	added(TYPES.environment, declaration(TYPES.environment, name)!)
+	word = declaration(TYPES.environment, name)!
+	rests_on(TYPES.environment, added(TYPES.environment, word), [word.type], no)
 }
 # a promise kept by the value it was promised as, the kernel checking it at the promised type
 kept_by(name: text, value: Term) := declared(TYPES.environment, Declaration(name, [], (declaration(TYPES.environment, name)!).type, Defined(value)))
@@ -434,7 +435,7 @@ subset_assumed(parent: Term, key: text, binders: list<Local>, promised: bool) as
 	type = pis(binders, pi("_", held, BOOL_TERM))
 	id = axiom_added(TYPES.environment, condition, type, yes, promised)
 	# a condition answers yes or no, a type with known values, so it states nothing and nothing resting on it names it
-	rests_on(TYPES.environment, id, [type], no)
+	if not promised { rests_on(TYPES.environment, id, [type], no) }
 	lambdas(binders, apply_all(subset_structure(), [held, apply_all(constant(id, condition, []), binders.map(each => each.variable))]))
 }
 /* the values a subtype's condition reads as the kernel's binders, after the letters their types write, each a type,

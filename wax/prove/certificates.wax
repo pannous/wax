@@ -167,7 +167,7 @@ certificate_made(e: Environment, key: int, asked: text, statement: Term, proof: 
 	c = checker(e, [])
 	c.named = {}
 	equal(c, type_of(c, proof), statement)
-	certificate_of_check(c, key, asked, [statement, proof].flat_map(constants_in).flat_map(used => e.axioms.get(constant_id(used)) ?? []))
+	certificate_of_check(c, key, asked, [statement, proof].flat_map(constants_in).flat_map(used => resting(e, constant_id(used))))
 }
 /* A certificate of what a check named and the axioms of its proof. A lemma the provers declared is there in another run
    only once that run searched too, so what the lemma rests on stands in its place. A constant the check
@@ -338,7 +338,7 @@ declaration_certificate(e: Environment, d: Declaration) as Certificate? := {
 	if value != ø { equal(c, type_of(c, value!), d.type) }
 	# an axiom rests on itself, which the kernel adds as it lets the axiom in: it is no axiom the certificate waits for
 	id = named_id(e, d.name)!
-	certificate_of_check(c, hashed(asked, CERTIFIED_HASHES), asked, (e.axioms.get(id) ?? []).filter(axiom => axiom != id))
+	certificate_of_check(c, hashed(asked, CERTIFIED_HASHES), asked, resting(e, id).filter(axiom => axiom != id))
 }
 
 /* Write the run's certificates to its file: the ones the file held, and the ones the run wrote in place of any of the

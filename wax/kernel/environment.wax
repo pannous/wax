@@ -25,6 +25,7 @@ VALUE_TYPE := "value type"
 CONDITION := "condition"
 NOT_A_PROPOSITION := "not a proposition"
 NAME_TAKEN := "name taken"
+OWN_PROMISE := "own promise"
 NOT_CLOSED := "not closed"
 GAVE_UP := "gave up"
 ENUM_HEADER := "enum header"
@@ -293,22 +294,26 @@ declared_names(e: Environment) as list<text> := {
 }
 /* Every axiom a declaration rests on (`axioms of name`): an axiom rests on itself, any other declaration on what the
    names in its type and its value rest on, an opaque value's names too
-   the axioms a declaration of this name rests on, none for a name the kernel holds no declaration of */
+   the axioms a declaration of this name rests on, but for the promises the compile itself keeps (promises_kept), none for a name the kernel holds no declaration of */
 axioms_named(e: Environment, name: text) as list<text> := {
 	id = named_id(e, name) ?? return []
 	axioms_of(e, constant(id, name, []))
 }
 axioms_of(e: Environment, constant: Term) as list<text> := {
-	axioms_kept = e.axioms.get(constant_id(constant)) ?? []
-	axioms_kept.map(id => e.log#id.name)
+	resting(e, constant_id(constant)).filter(id => e.called.has(id) or not e.promised.has(id)).map(id => e.log#id.name)
 }
+# What keeps a promise rests on none it keeps, else it would be its own reason.
+apart_from(e: Environment, promises: list<int>, terms: list<Term>, name: text) := {
+	if terms.flat_map(constants_in).any(used => resting(e, constant_id(used)).any(axiom => promises.contains(axiom))) {
+		refused(OWN_PROMISE, "${key_word(name)} is declared through its own promise")
+	}
+}
+# the axioms the declaration of this id rests on: a promise kept since stands for what its declaration rests on
+resting(e: Environment, id: int) as list<int> := (e.axioms.get(id) ?? []).flat_map(axiom => if axiom == id then [axiom] else resting(e, axiom)).unique
 # what the declaration of this id rests on, through the constants of these terms; `own` is yes for an axiom: it rests on itself, as Fail does; the id
 rests_on(e: Environment, id: int, terms: list<Term>, own: bool) as int := {
-	resting: list<int> = if own or e.log#id.name == FAIL_WORD then [id] else []
-	for used in terms.flat_map(constants_in) {
-		for axiom in e.axioms.get(constant_id(used)) ?? [] { if not resting.contains(axiom) { resting += [axiom] } }
-	}
-	e.axioms[id] = resting
+	itself = if own or e.log#id.name == FAIL_WORD then [id] else []
+	e.axioms[id] = (itself + terms.flat_map(constants_in).flat_map(used => resting(e, constant_id(used)))).unique
 	id
 }
 /* a declaration becomes part of the environment, checked first by typing.wax's `declared` or inductive.wax, its name

@@ -37,6 +37,7 @@ inductive_declared(e: Environment, written: InductiveBlock, core: bool = no) as 
 })!
 # Given their ids, check the block's types and cases, with each case naming the types by their constants.
 block_declarations(e: Environment, written: InductiveBlock, ids: list<int>) as list<Declaration> := {
+	apart_from(e, ids, written.types.flat_map(type => [type.type] + type.cases.map(case => case.type)), written.types#1.name)
 	type_places = (1 to #written.types).list()
 	firsts = type_places.map(at => 1 + written.types.take(at - 1).map(type => 1 + #type.cases).sum())
 	constants = type_places.map(at => {
