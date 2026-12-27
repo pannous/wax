@@ -1,0 +1,82 @@
+✓ dir of a list answers once for the list, with its type's words
+✓ whatever its items are
+✓ dir of a text lists its type's words, the program's own too
+✓ dir of an int lists its type's words, no class made of one
+✓ a word no use of the program reaches is left out
+✓ each word once, sorted
+— took 2 s
+— ran to its end
+✓ a function, a closure, a number, a text and a map in an any: only the function values are functions
+✓ a function in an any is no map
+✓ an instance's methods and dir
+✓ a class lists its methods and fields as its instances do
+✓ a function knows its name, parameters, signature and result type
+✓ a library function knows its name, parameters, signature and result type
+✓ a function's body and definition are its source as written
+✓ the comment right above a definition is its doc, which help shows below the signature
+✓ a text as the first statement of a body is the doc and is not run
+✓ a function without a doc has the empty one
+✓ a body written as a text with a hole is that text as written
+✓ a definition over several lines is kept whole
+✓ a real field wins over a reflection word
+✓ help of a class names its fields and methods, its doc below
+✓ help of a class lists the fields it inherits, and no methods where it has none
+✓ dir of a function lists its words
+✓ &area is the function area itself, never called
+✓ help of an instance is its class's help
+✓ a field or a map entry named help keeps its value
+✓ a function's reads are the program's values it names, as they are now
+✓ f.effects says what a call does besides computing
+✓ a function in a text is its name
+✓ a function in a list shows as its name, one without a name as its type
+✓ a library's functions in a list show their names
+✓ a function held among other values shows its name, one without a name as function
+✓ a list of functions of two shapes shows their names
+✓ a function kept in a field of any type is called as before
+✓ a function an any holds is cast to its own signature, any other cast says so
+✓ dir of a map lists its keys
+✓ a function kept in a list or a map of any values is taken out and called
+— took 3 s
+— ran to its end
+✗ f.name: got line 26:18: nothing defines name, neither as a function nor as a field of function: check("f.name", f.name, "gcd"), expected it compiles
+✓ dir(p)
+✓ p4.class == Point4
+✓ dir({a: 1, b: 2})
+✓ "area3(width: int, height: int) := width * height"
+✓ "width * height"
+✓ twice.doc
+✓ twice2.doc
+✓ f2(12, 18)
+✓ f3 is function
+— took 19 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 9 s
+— ran to its end
+✓ print next prints the definition, its doc above it
+✓ print(next) prints the definition, its doc above it
+✓ print function next prints the definition, its doc above it
+✓ a function without parameters is called by its bare name
+— took 189 s
+— ran to its end
+✓ every sample of the playground's menu has a name of its own
+✓ the samples' packages are fetched
+✓ every headless sample compiles
+⊘ acceleration/gpu_f16.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ graphics/meshlet_grid.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ sound/sound_kick_samples.wax: skipped, ./kick.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+✓ every sample with a kept text prints it
+— took 1852 s
+— ran to its end
