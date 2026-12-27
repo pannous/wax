@@ -213,7 +213,7 @@ type_test_typed(n: Node, arguments: list, s: TypingState, f: TypeFrame) as Node 
 	if is_bound(tested, DefinitionKind.Case) {
 		return typed_form(placed_like(Case(subject, [Arm(tested, True), Arm(symbol(WILDCARD), False)]), n), s, f, ø)
 	}
-	typed = typed_form(subject, s, f, result_chosen(subject, written, s))
+	typed = typed_form(subject, s, f, if refines_int(written) then ø else result_chosen(subject, written, s))
 	type = value_of(typed, "to test")
 	if has_fact(typed, DENOTES) and universe_level(written) == ø { return known_tested(typed, converts_freely(fact_type(fact_of(typed, DENOTES)), written, s), n, s, f) }
 	# A Node kind's word, `n is symbol`, tests the kind (core/analyze/shapes.wax kind_named).
