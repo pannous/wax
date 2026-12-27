@@ -3,6 +3,7 @@
 # lib/earthquakes.wax, lib/polymarket.wax) makes its feed with streamed, polled or watched and names its URL.
 # A stream is read in windows of curl; each window resumes from the last event's id, so nothing is lost between windows.
 use process
+use lib.host.native.requests
 use json
 use text
 use units
@@ -72,9 +73,8 @@ stream_window(stream: Stream): list<any> := {
 }
 
 sse_command(stream: Stream): list<text> := {
-	words = ["curl", "-sN", "--max-time", "${STREAM_WINDOW_SECONDS}", "-A", USER_AGENT, "-H", "Accept: text/event-stream"]
-	resumed = if stream.last_id == "" then [] else ["-H", "Last-Event-ID: ${stream.last_id}"]
-	words + resumed + [stream.url]
+	resumed = if stream.last_id == "" then [] else ["Last-Event-ID: ${stream.last_id}"]
+	curl_words(stream.url, ["Accept: text/event-stream"] + resumed, ["-sN", "--max-time", "${STREAM_WINDOW_SECONDS}", "-A", USER_AGENT])
 }
 
 # a source asked again each period: poll() gives its current items, key(item) tells them apart; the feed gives each

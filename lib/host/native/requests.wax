@@ -1,11 +1,21 @@
 # The requests of `use net`, made by curl, run by its argument vector, so no shell sees the URL; in a page the browser makes
 # them (web/playground/native/requests.wax)
 use os
+use text
 
-# curl's words for every request: silent but for its errors, following redirects, an error answer a failure
-CURL := ["curl", "-sSL", "--fail-with-body"]
+# curl's words for every request: the web alone, each address as it is written
+CURL := ["curl", "--globoff", "--proto", "=http,https"]
+# silent but for its errors, following redirects, an error answer a failure
+ANSWERED := ["-sSL", "--fail-with-body"]
+WEB_ADDRESSES := ["http://", "https://"]
 
-got(url: text, headers: list<text>): text := curled(url, headers, [])
-posted(url: text, headers: list<text>, body: text): text := curled(url, headers, ["--data-binary", body])
-# each header, then the request's own words, the URL last
-curled(url: text, headers: list<text>, request: list<text>): text := exec(CURL + headers.flat_map(line => ["-H", line]) + request + [url])
+got(url: text, headers: list<text>): text := exec(curl_words(url, headers, ANSWERED))
+posted(url: text, headers: list<text>, body: text): text := exec(curl_words(url, headers, ANSWERED + ["--data-raw", body]))
+/* the words of a request, its own options and headers, the address last. curl reads a file for a header that starts with @, and
+   an option or a file for an address that starts with - or @, so neither gets there */
+curl_words(url: text, headers: list<text>, options: list<text>): list<text> := {
+	if not WEB_ADDRESSES.any(start => lower(url).starts_with(start)) { raise "a request goes to an address of http:// or https://, not ${url}" }
+	for line in headers { if not is_header(line) { raise "a header is a name and its value on one line, not so ${line.split(":")#1}" } }
+	CURL + options + headers.flat_map(line => ["-H", line]) + [url]
+}
+is_header(line: text): bool := line.contains(":") and not ["@", ":"].any(mark => line.starts_with(mark)) and not ["\n", "\r"].any(end => line.contains(end))

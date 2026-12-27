@@ -1,14 +1,47 @@
-# lib/net.wax's words, as wiki/standard-library.md (net) shows them, against files curl reads by file:// URLs
+# lib/net.wax's words, as wiki/standard-library.md (net) shows them, against a server of this machine
 use test.check
 use net
+use feeds
+use os
 use file
 
+# a server of this folder's files that answers a POST with its body and a GET of /headers with the request's headers
+SERVER := "
+import http.server
+class Echo(http.server.SimpleHTTPRequestHandler):
+    def said(self, answer):
+        self.send_response(200); self.end_headers(); self.wfile.write(answer)
+    def do_GET(self): self.said(str(self.headers).encode()) if self.path == '/headers' else super().do_GET()
+    def do_POST(self): self.said(self.rfile.read(int(self.headers['Content-Length'])))
+    def log_message(self, *words): pass
+server = http.server.HTTPServer(('127.0.0.1', 0), Echo)
+print(server.server_port, flush=True)
+server.serve_forever()
+"
+folder = temp_dir()
+write("${folder}/server.py", SERVER)
+server = command("cd ${quoted_path(folder)} && python3 -u server.py >port.txt 2>&1 & echo $!").trim()
+for turn in 1 to 100 { if not (exists("${folder}/port.txt") and read("${folder}/port.txt").contains("\n")) { sleep_ms(100) } }
+address = "http://127.0.0.1:" + read("${folder}/port.txt").trim()
 answer_file(content: text): text := {
-	path = temp_file()
-	write(path, content)
-	"file://" + path
+	write("${folder}/answer", content)
+	address + "/answer"
 }
 check("fetch gives a JSON answer as data", fetch(answer_file("{\"name\": \"wax\", \"tags\": [1, 2]}")).json, "{\"name\":\"wax\",\"tags\":[1,2]}")
 check("fetch gives any other answer as its text", fetch(answer_file("plain words\n")), "plain words")
 check("fetch with headers gives the answer too", fetch(answer_file("[3]"), {"Accept": "application/json"}).json, "[3]")
-check("a failed request raises curl's complaint", try { fetch("file:///nowhere/at/all") } catch e { e.message.contains("curl") }, yes)
+check("a failed request raises curl's complaint", try { fetch(address + "/nowhere") } catch e { e.message.contains("curl") }, yes)
+check("the headers are sent", text(fetch(address + "/headers", {"X-Told": "a: b"})).contains("X-Told: a: b"), yes)
+
+# the program's texts are what is sent, never a file's name or a word of curl's
+secret = "${folder}/secret.txt"
+write(secret, "secret")
+check("a body that starts with @ arrives as written", post(address, "@" + secret), "@" + secret)
+refused(request: () -> any): text := try { "answered ${request()}" } catch e { e.message }
+check("a header names no file", refused(() => fetch(address + "/headers", {"@" + secret: ""})).contains("a header is a name and its value"), yes)
+check("nor does it bring another", refused(() => fetch(address + "/headers", {"X-Told": "a\nX-More: b"})).contains("a header is a name and its value"), yes)
+no_addresses = ["@" + secret, "-K" + secret, "-o${folder}/made", "file://" + secret, secret]
+check("an address is one of the web", no_addresses.map(url => refused(() => fetch(url))).filter(said => not said.contains("http:// or https://")), [])
+check("a feed's too", no_addresses.map(url => refused(() => streamed(url).next())).filter(said => not said.contains("http:// or https://")), [])
+check("a scheme's letter case is free", fetch(answer_file("plain").replace("http", "HTTP")), "plain")
+command("kill ${server}; rm -rf ${quoted_path(folder)}")
