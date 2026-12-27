@@ -332,7 +332,7 @@ window_answered(called: text, member: text, arguments: any): any? := {
 			shown_view = hidden_view()
 			application_made(POLICY_ACCESSORY)
 			told(application(), "finishLaunching")
-			web.app_window = app_window_made(run_option("app-window") ?? "warp")
+			web.app_window = app_window_made(run_option("program") ?? "wax")
 			web.app_window_open = yes
 			window_shown(web.app_window, shown_view)
 		}

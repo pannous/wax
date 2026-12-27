@@ -665,6 +665,8 @@ ran(action: Action, words: list<text>) := match action {
 	Console => console_started(words)
 	Action.Build => built(words)
 	Action.Dev => library_command_ran(DEV_COMMAND, "dev", words)
+	Action.Serve => page_ran(SERVE_MODULE, SERVED, words)
+	Action.App => if #words == 2 and words#2 != CHECK_WORD then page_ran(WINDOW_MODULE, IN_WINDOW, words) else library_command_ran(APP_COMMAND, "app", words)
 	Action.Test => tested(words)
 	Verify => verified(words)
 	Format => formatted(words)
@@ -697,11 +699,24 @@ program_ran(words: list<text>) := {
 	code = code_of(words#2)
 	built_ran(program_module(words#2, compiler_hash(), code), words, code)
 }
-/* a command written as a library program, `wax dev`, `wax build --site`, run as `wax <its file> <command>
+/* a command written as a library program, `wax dev`, `wax app check`, `wax build --site`, run as `wax <its file> <command>
    <arguments…>` runs it */
 DEV_COMMAND := "lib/dev/server.wax"
+APP_COMMAND := "lib/app/command.wax"
 SITE_COMMAND := "lib/site/command.wax"
 library_command_ran(file: text, command: text, words: list<text>) := program_ran([words#1, seed_part(file), command] + words.drop(1))
+/* a page or server run with what the library adds: `wax app page.wax` and `wax serve app.wax` run the line of wax that uses
+   the library's module, then the program, then does what is said; the program's file is told as in its own run */
+SERVE_MODULE := "lib/app/serve.wax"
+SERVED := "app_served()"
+WINDOW_MODULE := "lib/app/window.wax"
+IN_WINDOW := "window_run()"
+CHECK_WORD := "check"
+page_ran(module: text, said: text, words: list<text>) := {
+	if #words < 2 or access(words#2, EXISTS) != 0 { eprint("this takes a program's file: wax serve app.wax, wax app page.wax"); exit(2) }
+	wax_run_options_set("${wax_run_options()}${PROGRAM_OPTION}=${words#2}\n")
+	program_ran([words#1, "use ${show(seed_part(module))}; use ${show(words#2)}; ${said}"] + words.drop(2))
+}
 # a program's run begun: its input named, the file its module goes to made and given
 run_begun(program: text) as text := {
 	global run_input = program
