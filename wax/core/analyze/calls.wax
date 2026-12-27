@@ -368,17 +368,19 @@ letters_kept(call: Node, definition: Signature, given: list, taken: list, s: Typ
 }
 # a typed call of the definition meant, of the arguments taken
 call_typed_of(meant: Signature, called: Node, taken: list, n: Node, s: TypingState, f: TypeFrame?) as Node := {
-	chosen = function_typed(meant, taken.map(value_type), s, n, denoted: denoted_types(taken))
+	# what is proven of every proposition is one proof, typed at its own letters
+	proof = if meant.parameters.any(is_prop) then own_typed(meant, s, n) else ø
+	chosen = proof ?? function_typed(meant, taken.map(value_type), s, n, denoted: denoted_types(taken))
 	if f != ø { called_reads(chosen, n, s, f!) }
 	call = result_of(refitted(Call(calling(called, chosen, s), taken), n), chosen)
 	if has_fact(body_of(chosen), DENOTES) { call = with_fact(call, DENOTES, fact_of(body_of(chosen), DENOTES)!) }
 	# a function a rule reads as a test, `n is even`, gives yes or no
 	if text(hole_type(called)) == PREDICATE_HOLE and not typed_bool(call) { refused(n, "${called} is no test: it gives ${type_text(value_type(call))}, not bool") }
 	# a call of a law is a proof of its statement at the arguments, `easy(n)` of `n * n >= 0`
-	if f == ø or not is_held_written(chosen.written, parameters_of(chosen)) { return call }
+	if f == ø or proof == ø and not is_held_written(chosen.written, parameters_of(chosen)) { return call }
 	result = chosen.result ?? return call
-	stated = statement_at(result, chosen, taken, s, f!) ?? return call
-	with_type_of(call, stated)
+	stated = statement_at(if proof == ø then result else parameters_named(result, parameters_locals(chosen, s)), chosen, taken, s, f!) ?? return call
+	with_type_of(call, if (f!).gamma == ø then stated else named_by_letters(stated, locals_entered((f!).gamma!)))
 }
 /* a dispatcher's call that is its lone definition's call once the obligations its tested arguments make are decided yes
    while compiling: no run check, no Fail (wiki/type.md "Proved or checked"); the dispatcher takes only the arguments
@@ -1355,7 +1357,7 @@ body_typed(typed: TypedFunction, definition: Signature, name: Node, parameters: 
 	family = stated == ø and is_held_written(typed.written, items)
 	if family {
 		typed.define = refitted(Define(name, with_items(parameters, typed_parameters), body), define_of(definition, s))
-		typed.result = named_by_letters(kernel_result(typed, instances_keyed(s.functions), s) ?? refused(typed.written!, "a result is read as the kernel reads it, so the functions it calls are typed before it"), typed)
+		typed.result = named_by_letters(kernel_result(typed, instances_keyed(s.functions), s) ?? refused(typed.written!, "a result is read as the kernel reads it, so the functions it calls are typed before it"), typed.locals)
 		frame.result = typed.result
 	}
 	wanted = if family then typed.result else stated ?? written
