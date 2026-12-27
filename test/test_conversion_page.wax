@@ -49,3 +49,5 @@ check("a type declares its own lossy rule: a channel stops at its limit", (300 c
 kept: byte = cast(300)
 check("the wanted type chooses the rule cast calls", kept, 44)
 check("as! is another spelling of cast", 300 as! byte, 44)
+cast_of(cast: int) := match cast { 5 => "five"; _ => "other" }
+check("a variable may be named cast, before a block too", [cast_of(5), if kept { "yes" } else { "no" }], ["five", "yes"])
