@@ -483,7 +483,7 @@ binder_place(x: Entering, key: text) as int := {
    reads it; one holding a value the reading does not bind, `Even(n)` of a law over `n`, is no term here */
 denoted_term(n: Node, x: Entering) as Term? := {
 	type = fact_type(fact_of(n, DENOTES)) ?? return ø
-	read = renamed(kernel_type(type) ?? return ø, x.entered, x.variables)
+	read = type_under(type, x) ?? return ø
 	if free_variables(read).all(id => x.variables.any(variable => variable_id(variable) == id)) then entered_type(read, as_written, x.c, x.s) else ø
 }
 /* A typed node's term is ø if the node is not pure. Where the term maker reads (TermMaker reads), it is the one typing
