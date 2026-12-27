@@ -1,0 +1,14 @@
+# a function with a written result may end in a call of one whose result is found only from its body (wiki/type-inference.md)
+use scripted
+use test.check
+
+OUTER := "outer(n: int) as any := { if n == 0 { return \"end\" }\n\tinner(n - 1) }\n"
+OUTER_CHOICE := "outer(n: int) as any := if n == 0 then \"end\" else inner(n - 1)\n"
+SHOWN := "inner(n: int) := \"n\" + outer(n)\nprint inner(3)"
+NOTHING := "inner(n: int) := { seen = outer(n)\n\tprint seen }\ninner(3)"
+REFUSED := "this gives no value, the function says it gives any"
+check("a last call of a function calling back gives its value", ran("tail_call", OUTER + SHOWN), "nnnnend")
+check("so does the call as an if's arm", ran("tail_choice", OUTER_CHOICE + SHOWN), "nnnnend")
+check("a class shows an any it holds by the value's own text", ran("class_any_text", "class Crate { inside: any; text() := \"crate of \" + text(inside) }\nthings: list<any> = [1, Crate(\"Bo\"), Crate(Crate(2))]\nprint things.map(x => text(x)).join(\"-\")"), "1-crate of Bo-crate of crate of 2")
+check("a last call of a function that never gives a value is refused", ran("tail_nothing", OUTER + NOTHING).contains(REFUSED), yes)
+check("so is the call as an if's arm", ran("choice_nothing", OUTER_CHOICE + NOTHING).contains(REFUSED), yes)
