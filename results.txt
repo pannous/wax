@@ -1,0 +1,70 @@
+wax app [check] <page.wax>  the page in a window of the system's web view (check: the text it shows, or its # check: lines checked, no window)
+✓ no program named is a refusal
+wax app [check] <page.wax>  the page in a window of the system's web view (check: the text it shows, or its # check: lines checked, no window)
+✓ two programs named is a refusal too
+✓ a check's steps are one line each, the words by tabs
+✓ a quoted word keeps its commas and spaces
+✓ white space compares as one space
+✓ a page's HTML starts with a tag
+✓ a failure's words are no page
+— took 8 s
+— ran to its end
+✗ a check line's steps are done and the page's text compared: got no C function objc_autoreleasePoolPush in this executable or the libraries it links (objc), expected it runs
+✓ a page is read in the web view
+— took 96 s
+— ran to its end
+wax dev <page.wax> [port]  the page served at http://localhost:8008, rebuilt and reloaded when it changes
+✓ no page named is a refusal
+no page no_such_page.wax, a .wax file
+wax dev <page.wax> [port]  the page served at http://localhost:8008, rebuilt and reloaded when it changes
+✓ a page that is not there is a refusal too
+✓ a file of no build is answered 404
+✓ a page with no extension of ours is any bytes
+✓ a file's type is its extension's
+✓ an answer says the dev server's headers
+✓ and its body's length
+— took 9 s
+— ran to its end
+wax dev: version 1 built
+✓ the program is built into a version
+✓ and the version is served
+✓ the page is answered with the dev script
+✓ the state says the version
+— took 18 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 8 s
+— ran to its end
+✓ wax serve answers the program's routes
+✓ wax serve serves the page beside the routes
+✓ the page's program is served too
+✓ no address reaches a file outside the site
+✓ a program with neither is refused
+✓ wax serve answers this machine alone
+✓ and its network when told to
+✓ wax dev answers this machine alone
+✓ a program that serves itself answers this machine alone under wax serve
+✓ and its network when told to, serving itself
+— took 948 s
+— ran to its end
+✓ wax build --site writes the page, the program and the scripts
+✓ the site's page names the program
+✓ the built page shows itself, and its button works
+✓ without a folder named the site is beside the page
+✓ a page that does not compile says why, and fails
+wax dev never said serving: 
+✗ test_site.wax compiled and ran
+— took 775 s
+— ran to its end
