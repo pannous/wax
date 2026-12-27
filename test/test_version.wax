@@ -6,3 +6,6 @@ check("versions compare part by part as whole numbers", version("1.9") < version
 check("a missing part counts as 0", version("1.2.0") == version("1.2"), yes)
 check("a leading v is no part", text(version("v1.2.3")), "1.2.3")
 check("a greater version is not below a smaller", version("2.0") < version("1.10"), no)
+# a name of the program's own wins before an operator, where the library word would take the next word as written
+next_version(version: int) := version + 1
+check("a parameter named version is the program's own", next_version(3), 4)

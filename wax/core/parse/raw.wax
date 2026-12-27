@@ -57,7 +57,7 @@ bracketed_text(r: Reader, open: int) := {
    other, `version("1.9")`. After a blank, a phrase is the rest of a spaced
    call's argument, up to a separator, a line comment, a bracket it did not open or a block's `{`; a word also ends
    at a blank, and its call closes like a glued call: `version 1.9 < version 1.10.0` compares two versions. Format
-   writes it back as written. A word at its item's end is plain. */
+   writes it back as written. A word at its item's end, or a `word` word before an operator, is plain. */
 phrase_text(r: Reader, blank_ends: bool) := {
 	if peek_at(r, r.at) == "(" {
 		close = bracket_end(r, r.at)
@@ -72,7 +72,7 @@ phrase_text(r: Reader, blank_ends: bool) := {
 		end += 1
 	}
 	while end > start and BLANKS.contains(r.code[end - 1]) { end -= 1 }
-	if start == r.at or end == start { return ø }
+	if start == r.at or end == start or blank_ends and is_operation(slice_of(r, start, end)) { return ø }
 	words = Text(slice_of(r, start, end))
 	written = if blank_ends then Text(slice_of(r, r.at, end)) else words
 	r.blank = not blank_ends
@@ -81,6 +81,8 @@ phrase_text(r: Reader, blank_ends: bool) := {
 	# a block after it is the next argument, tight or spaced: `send alarm{level: 3}`
 	r.blank = yes
 }
+# whether the word after a name is an operator, `version + 1`, `version as text`: the name is then the program's own
+is_operation(word: text) as bool := word.codepoints.all(c => is_glyph(c)) or infix_spelled(word)
 # whether code is one quoted text: its quote stands at its start, its end and nowhere between
 is_quoted(written: text) as bool := #written > 1 and QUOTES.contains(written#1) and written.ends_with(written#1) and #written.split(written#1) == 3
 # whether a definition's result type follows here, `: text`, or `as text` on a line that defines: a call goes on `as text` too
