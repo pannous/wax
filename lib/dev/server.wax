@@ -74,7 +74,7 @@ dev_command(arguments: list<text>) as int := {
 	site.builds = temp_dir()
 	site.stamp = site.builds + STAMP_NAME
 	rebuilt()
-	listener = listening(port)
+	listener = listening(port, OWN_ADDRESS)
 	print "wax dev: serving ${site.source} at http://localhost:${bound_port(listener)} (Ctrl-C stops)"
 	while yes {
 		client = accept(listener, 0, 0)

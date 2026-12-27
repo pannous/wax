@@ -15,7 +15,7 @@ app_served() := {
 	program = run_option("program") ?? ""
 	if drawn_last != ø and not answers_root() { site_routes(program) }
 	if routes is empty { raise "${program} has neither a page nor a route to serve" }
-	serve()
+	serve(address: address_given(OWN_ADDRESS))
 }
 site_routes(program: text) := {
 	folder = temp_dir()
