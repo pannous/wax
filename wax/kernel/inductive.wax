@@ -22,11 +22,11 @@ class BlockCheck {
 class CaseFacts { fields: int; recursive: list<int>; small: bool }
 
 /* The block checked, then its types and their cases declared, each case naming the types by their constants and
-   resting on the axioms its type names; the recursors are made from the facts. Where a recursor is refused, the block
+   resting on the axioms any of the block names, as none of it stands without the rest; the recursors are made from the facts. Where a recursor is refused, the block
    is too; a block of core's own is declared in core's scope, seen from every scope */
 inductive_declared(e: Environment, written: InductiveBlock, core: bool = no) as InductiveFacts := kept_if_given(e, () => {
 	names = written.types.flat_map(type => [type.name] + type.cases.map(case => case.name))
-	declared = declared_together(e, names, ids => block_declarations(e, written, ids), d => rested(e, d), core)
+	declared = declared_together(e, names, ids => block_declarations(e, written, ids), d => rests_on(e, place(e, d.name), types_written(written), no), core)
 	facts = match declared#1.kind {
 		Inductive(held) => held
 		_ => raise "a block's first declaration is its first type"
@@ -35,9 +35,11 @@ inductive_declared(e: Environment, written: InductiveBlock, core: bool = no) as 
 	declared_together(e, recursor_names, ids => recursors_made(e, facts, ids), d => rested(e, d), core)
 	facts
 })!
+# the types of a block's types and of their cases
+types_written(written: InductiveBlock) as list<Term> := written.types.flat_map(type => [type.type] + type.cases.map(case => case.type))
 # Given their ids, check the block's types and cases, with each case naming the types by their constants.
 block_declarations(e: Environment, written: InductiveBlock, ids: list<int>) as list<Declaration> := {
-	apart_from(e, ids, written.types.flat_map(type => [type.type] + type.cases.map(case => case.type)), written.types#1.name)
+	apart_from(e, ids, types_written(written), written.types#1.name)
 	type_places = (1 to #written.types).list()
 	firsts = type_places.map(at => 1 + written.types.take(at - 1).map(type => 1 + #type.cases).sum())
 	constants = type_places.map(at => {
@@ -77,7 +79,7 @@ over_types(c: Checker, t: Term, variables: list<Term>, block: InductiveBlock) as
 instead_of(t: Term, variables: list<Term>, standing: list<Term>) as Term := {
 	(1 to #variables).list().fold(t, (inner, at) => replaced_by(inner, variable_id(variables#at), standing#at))
 }
-# A declaration of a block or binding statement rests on the axioms its type names.
+# A recursor or a part of the quotients rests on the axioms its type names.
 rested(e: Environment, d: Declaration) := rests_on(e, place(e, d.name), [d.type], no)
 
 /* Checks 1 to 5 on a block made plain (nested.wax), each of its types a variable of the checker; the facts name them

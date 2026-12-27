@@ -36,8 +36,14 @@ declared(e, Declaration("given", [], ABSURD, DeclarationKind.Axiom))
 check("a promise is kept by an axiom", proved("later", "given"), "taken")
 check("a theorem proved from a promise rests on what keeps it", axioms_named(e, "first"), ["given"])
 
-# a promise whose type names another one, kept by a declaration that is then taken back
+# a promise a proof may say it rests on
 waits(name: text, type: Term) := promise(e, Declaration(name, [], type, DeclarationKind.Axiom), no, yes)
+waits("Hidden", SORT)
+taken_with("Hiding", pi("x", constant_of(e, "Hidden", []), ABSURD))
+check("a type rests on what its cases name", axioms_named(e, "Hiding"), ["Hidden"])
+check("so it does not keep a promise one of them names", try { declared(e, Declaration("Hidden", [], SORT, DeclarationKind.Defined(constant_of(e, "Hiding", [])))); "taken" } catch refusal { why(refusal.message) }, "refused")
+
+# a promise whose type names another one, kept by a declaration that is then taken back
 waits("ground", SORT)
 UPON := pi("x", constant_of(e, "ground", []), SORT)
 waits("upon", UPON)
