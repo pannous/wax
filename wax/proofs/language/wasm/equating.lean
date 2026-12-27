@@ -76,7 +76,7 @@ theorem equates (carries : ∀ start, Carries Kernel.inWords functions m (layout
     have start := stand.entered (declared := declared) (names := [firstText, secondText]) (state := state) (by simp) rfl rfl (by decide) (held_alike (one := runtime) (two := runtime_from s.turned) rfl held)
     have returned := body_meets (d := d) (under := under) (rest := rest) (own := own) (final := final) (outcome := outcome) (gives := .truth) (carries s.turned) (by omega) (fun e low => (calls_meet (carries s.turned) e (by omega)).1) (fun e low => (calls_meet (carries s.turned) e (by omega)).2)
       one fits compiled ready2 start (by exact ends) (Nat.le_of_lt less) fallen valued called
-    obtain ⟨last, out, ends, is, objects, globals⟩ := Kernel.comparing_is (state := { state with locals := [(firstText, .text a), (secondText, .text b)] }) is_a.few is_b.few rfl (by simp [State.read, List.lookup, firstText, secondText])
+    obtain ⟨last, out, ends, is, objects, globals⟩ := (Kernel.comparing_is (state := { state with locals := [(firstText, .text a), (secondText, .text b)] }) is_a.few is_b.few rfl (by simp [State.read, List.lookup, firstText, secondText])).ends
     obtain ⟨s', vs, value, quiet, rfl, stands, h⟩ := runtime_returned (s := s) (good := fun _ value => value = .truth (a = b)) (inner := { state with locals := [(firstText, .text a), (secondText, .text b)] }) (held.outside.as rfl rfl) ready ⟨last, out, _, [], ends, is, by simpa using numbering.grown ⟨[], by simp [objects]⟩ globals, nofun, rfl⟩ returned
     cases stands
     exact ⟨s', quiet, h⟩

@@ -84,11 +84,11 @@ theorem address_place : Gives (onMachine kept) (key% "field_address (int, Iovec,
 theorem length_place : Gives (onMachine kept) (key% "field_address (int, Iovec, int) -> int") [.int 0, .case (case% "Length") [], .int 4] (.int 4) := word_field (place := 1) (by omega) length_index
 
 /-- A call known to end so meets all that holds of that ending. -/
-theorem _root_.Language.Forms.Calls.leaves {program : Program} {key : String} {values : List Value} {state after : State} {outcome : Outcome} (h : Calls program key values state (fun o a => o = outcome ∧ a = after)) (post : Post) :
+theorem _root_.Language.Forms.Calls.leaves {program : Program} {key : String} {values : List Value} {state after : State} {outcome : Outcome} (h : Calls program key values state (fun o a => o = outcome ∧ a = after)) (post : Post) [Forms.Whole program] :
     Calls program key values state post ↔ post outcome after := by
-  refine ⟨h.only, fun holds => ?_⟩
-  obtain ⟨function, _, _, known, fits, ends, ended, rfl, rfl⟩ := h
-  exact ⟨function, _, _, known, fits, ends, ended, holds⟩
+  refine ⟨fun g => h.only g, fun holds => ?_⟩
+  obtain ⟨function, _, _, known, fits, ends, ended, rfl, rfl⟩ := h.ends
+  exact .inr ⟨function, _, _, known, fits, ends, ended, holds⟩
 theorem low_is {world : World} {n : Nat} {go : UInt32 → World × Outcome} (h : n < 2 ^ 32) : low world n go = go (UInt32.ofNat n) := by
   rw [low, ite_eq_left ⟨by omega, by omega⟩, Int.toNat_natCast]
 theorem word_of {n : Nat} (h : n < 2 ^ 32) : (UInt32.ofNat n).toNat = n := UInt32.toNat_ofNat_of_lt' h

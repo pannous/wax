@@ -49,6 +49,8 @@ inductive Form where
   | share (key : String) (value : Form)
   /-- A constant's value, computed where it is first asked for and shared from then on. -/
   | kept (key : String) (value : Form)
+  /-- What the body gives, or where it raises a text what the handler gives, the text held under this name. -/
+  | tried (body : Form) (key : String) (handler : Form)
   /-- A form the export has no case for; a run that meets it is stuck. -/
   | other (word : String)
 deriving Repr, Inhabited
@@ -77,10 +79,19 @@ structure Class where
   fields : List String
   tag : Nat
   parts : List String
+/-- How deep a proof follows the runs of these functions: of one that goes deeper it says nothing. -/
+structure Reach where
+  depth : Nat
+  functions : List String
+  /-- Functions that only ever fail: a proof follows neither them nor what their arguments do. -/
+  refusing : List String := []
+deriving Repr, Inhabited
 structure Program where
   functions : List Function
   statements : List Form
   room : Room := .endless
+  /-- Read by proofs alone, never by a run: without one, a proof about a form says that it ends. -/
+  reach : Option Reach := none
 deriving Repr, Inhabited
 
 inductive Value where
@@ -125,10 +136,12 @@ def chosen : List Pattern → List Form → Value → Option (List (String × Va
 inductive Object where
   | record (word : String) (fields : List (String × Value))
   | list (items : List Value)
+  /-- One a proof leaves out: no run makes it, and one that asks for it is stuck. -/
+  | hidden
 deriving Repr, BEq, Inhabited
 def Object.fields : Object → List (String × Value)
   | .record _ fields => fields
-  | .list _ => []
+  | _ => []
 
 /-- What a run changes: the variables of the function that runs, the program's own, the objects, and what it shares with the host. -/
 structure State where
@@ -150,6 +163,15 @@ inductive Outcome where
   | stuck (why : String)
   | deeper
 deriving Repr, BEq, Inhabited
+
+/-- Whether a proof takes a call of this function as the failure it is. -/
+def Program.refuses (program : Program) (key : String) : Bool := match program.reach with
+  | some reach => reach.refusing.contains key
+  | none => false
+/-- The endings of a run that comes to nothing. -/
+def Outcome.fails : Outcome → Prop
+  | .raised _ | .stopped _ | .stuck _ => True
+  | _ => False
 
 def Program.function (program : Program) (key : String) : Option Function := program.functions.find? (·.key == key)
 
@@ -220,7 +242,8 @@ def Value.inside : Value → Option Int
 /-- A machine's own operations on words, as whole numbers before they are cut to 64 bits. -/
 def wordRows : List (String × (Int → Int → Int)) :=
   [("i64.add", (· + ·)), ("i64.sub", (· - ·)), ("i64.mul", (· * ·)), ("i64.and", bitsAnd), ("i64.or", bitsOr), ("i64.xor", bitsXor),
-   ("i64.shl", fun a n => shifted a (n % 64)), ("i64.shr_s", fun a n => shifted a (-(n % 64)))]
+   ("i64.shl", fun a n => shifted a (n % 64)), ("i64.shr_s", fun a n => shifted a (-(n % 64))),
+   ("i64.shr_u", fun a n => shifted (a % 2 ^ 64) (-(n % 64)))]
 /-- What such an operation gives; it asks for no room. An operation on ints says nothing of a word that is none. -/
 def worded (name : String) (values : List Value) : Outcome := match wordRows.lookup name, values with
   | some row, [a, b] => match a.inside, b.inside with
@@ -254,6 +277,7 @@ def operation : String → List Value → Outcome
   | "int.shr", [.int a, .int n] => .value (.int (shifted a (-n)))
   | "ref.is_null", [a] => .value (.truth (a matches .nothing))
   | "text.equal", [.text a, .text b] => .value (.truth (a = b))
+  | "tag_equal", [.case a [], .case b []] => .value (.truth (a = b))
   | "text.join", [.text a, .text b] => .value (.text (a ++ b))
   | "optional_value", [.nothing] => .stopped "a value that is missing"
   | "optional_value", [a] | "box", [a] => .value a
@@ -269,6 +293,8 @@ def operation : String → List Value → Outcome
 def unsaid : String := "nothing is said of this run"
 /-- What wax says of a list's place that holds no item. -/
 def noItem : Outcome := .raised (.text "this list has no item at this place")
+/-- What wax says where the last item of an empty list is asked for. -/
+def noneLeft : Outcome := .raised (.text "pop of an empty list")
 /-- What is done with an int as a word of 32 bits. -/
 def low (world : World) (n : Int) (go : UInt32 → World × Outcome) : World × Outcome :=
   if 0 ≤ n ∧ n < 2 ^ 32 then go (UInt32.ofNat n.toNat) else (world, .stuck pastMemory)
@@ -308,6 +334,11 @@ def State.operate (state : State) : String → List Value → State × Outcome
   | "list_set", [.object address, .int place, value] => match state.items address with
     | some items => if ¬ (0 ≤ place ∧ place < items.length) then (state, noItem) else ({ state with objects := state.objects.set address (.list (items.set place.toNat value)) }, .value .nothing)
     | none => (state, .stuck "an item set in no list")
+  | "list_pop", [.object address] => match state.items address with
+    | some items => match items.getLast? with
+      | some last => ({ state with objects := state.objects.set address (.list items.dropLast) }, .value last)
+      | none => (state, noneLeft)
+    | none => (state, .stuck "the last item of no list")
   | "list_slice", [.object address, .int start, .int count] => match state.items address with
     | some items => if 0 ≤ start ∧ 0 ≤ count ∧ start + count ≤ items.length then state.made (.list ((items.drop start.toNat).take count.toNat)) else (state, noItem)
     | none => (state, .stuck "a slice of no list")
@@ -356,6 +387,11 @@ def Program.operate (program : Program) (state : State) (name : String) (values 
   if program.outgrown state name values then (state, .stuck unsaid) else state.operate name values
 /-- The program on a machine, or in its words alone. -/
 def Program.within (program : Program) (room : Room) : Program := { program with room }
+
+/-- What a `try` takes of an ending: a raised text. -/
+def Outcome.caught : Outcome → Option Value
+  | .raised (.text said) => some (.text said)
+  | _ => none
 
 /-- Runs forms in turn; the values where each gave one, else how the first that gave none ended. -/
 def runAll (run : State → Form → State × Outcome) : State → List Form → State × (List Value ⊕ Outcome)
@@ -523,6 +559,10 @@ def run (program : Program) : Nat → State → Form → State × Outcome
       | none => match run program depth state value with
         | (state, .value value) => (state.share key value, .value value)
         | ending => ending
+    | .tried body key handler =>
+      match (run program depth state body).2.caught with
+      | some value => run program depth ((run program depth state body).1.write key value) handler
+      | none => run program depth state body
     | .other word => (state, .stuck s!"the form {word}")
 
 /-! ### More depth changes nothing about a run that ends -/
@@ -598,6 +638,13 @@ theorem run_deeper (program : Program) (depth : Nat) : ∀ state form,
       split at h
       · split at h <;> simp_all
       · simp_all
+    case tried body key handler =>
+      have b : (run program depth state body).2 ≠ .deeper := by
+        intro e; apply h; rw [e]; dsimp only [Outcome.caught]; exact e
+      rw [ih _ _ b]
+      split at h
+      · exact ih _ _ h
+      · rfl
     case set key value =>
       rw [ih]; intro e; apply h; split <;> simp_all
     case give value =>
@@ -744,6 +791,13 @@ theorem run_within (program : Program) (whole : program.room = .endless) (room :
       split at h
       · split at h <;> simp_all
       · simp_all
+    case tried body key handler =>
+      have b : (run (program.within room) depth state body).2 ≠ .stuck unsaid := by
+        intro e; apply h; rw [e]; dsimp only [Outcome.caught]; exact e
+      rw [ih _ _ b]
+      split at h
+      · exact ih _ _ h
+      · rfl
     case set key value =>
       rw [ih]; intro e; apply h; split <;> simp_all
     case give value =>
@@ -939,6 +993,17 @@ theorem Ends.fits {patterns : List Pattern} {results : List Form} {value : Value
 theorem Ends.set {key : String} {value : Value} (h : Ends program state form after (.value value)) :
     Ends program state (.set key form) (after.write key value) (.value value) := by
   obtain ⟨_, d, h⟩ := h; exact ⟨by simp, d + 1, by simp only [run, h]⟩
+
+theorem Ends.caught {key : String} {handler : Form} {value : Value} (h : Ends program state form after outcome) (is : outcome.caught = some value) (rest : Ends program (after.write key value) handler last' ending) :
+    Ends program state (.tried form key handler) last' ending := by
+  obtain ⟨ended, a, h⟩ := h; obtain ⟨rests, b, rest⟩ := rest
+  refine ⟨rests, a + b + 1, ?_⟩
+  have h := (run_from program a b state form (by rw [h]; exact ended)).trans h
+  have rest := (run_from program b a _ handler (by rw [rest]; exact rests)).trans rest
+  rw [Nat.add_comm] at rest
+  simp only [run, h, is, rest]
+theorem Ends.untried {key : String} {handler : Form} (h : Ends program state form after outcome) (is : outcome.caught = none) : Ends program state (.tried form key handler) after outcome := by
+  obtain ⟨ended, d, h⟩ := h; exact ⟨ended, d + 1, by simp only [run, h, is]⟩
 
 theorem Ends.shared {key : String} {value : Value} (there : state.globals.lookup key = some value) : Ends program state (.shared key) state (.value value) :=
   ⟨by simp, 1, by simp only [run, there]⟩
@@ -1238,11 +1303,11 @@ theorem read_write {state : State} {key other : String} {value : Value} : (state
 
 /-! The evaluator itself, on 10! by its recursion. -/
 def factorial : Program := ⟨[⟨"factorial", ["n"], .choose (.prim "int.lt" [.name "n", .number 2]) (.number 1)
-  (.prim "int.mul" [.name "n", .call "factorial" [.prim "int.sub" [.name "n", .number 1]]])⟩], [], .endless⟩
+  (.prim "int.mul" [.name "n", .call "factorial" [.prim "int.sub" [.name "n", .number 1]]])⟩], [], .endless, none⟩
 #guard (run factorial 100 {} (.call "factorial" [.number 10])).2 == .value (.int 3628800)
 def summed : Program := ⟨[⟨"summed", ["n"], .block [.set "total" (.number 0),
   .count "i" (.name "n") (.block [.choose (.prim "i64.eq" [.name "i", .number 3]) .again .nothing,
-    .set "total" (.prim "int.add" [.name "total", .name "i"])]), .name "total"]⟩], [], .endless⟩
+    .set "total" (.prim "int.add" [.name "total", .name "i"])]), .name "total"]⟩], [], .endless, none⟩
 #guard (run summed 100 {} (.call "summed" [.number 10])).2 == .value (.int 52)
 
 end Language.Forms

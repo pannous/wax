@@ -6,8 +6,8 @@ set_option maxRecDepth 100000
 
 /-- What a call is known to give and leave is all there is to say of it. -/
 theorem _root_.Language.Forms.Calls.known {program : Program} {key : String} {values : List Value} {state after : State} {outcome : Outcome}
-    (h : Calls program key values state (fun o a => o = outcome ∧ a = after)) (post : Post) : Calls program key values state post ↔ post outcome after :=
-  ⟨h.only, fun holds => h.then (by rintro _ _ ⟨rfl, rfl⟩; exact holds)⟩
+    (h : Calls program key values state (fun o a => o = outcome ∧ a = after)) (post : Post) [Whole program] : Calls program key values state post ↔ post outcome after :=
+  ⟨(h.only ·), fun holds => h.then (by rintro _ _ ⟨rfl, rfl⟩; exact holds)⟩
 theorem range_made (first last : Int) (state : State) (post : Post) : Calls exported (key% "Range (int, int) -> Range") [.int first, .int last] state post ↔
     post (.value (.object state.objects.length)) { state with objects := state.objects ++ [.record "Range" [("from", .int first), ("last", .int last)]] } := by
   refine Calls.known (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
@@ -74,7 +74,7 @@ theorem id_is {id : Int} {objects : List Object} {x : Value} (h : Named objects 
     Calls exported (key% "constant_id (Term) -> int") [x] state post ↔ post (.value (.int id)) state := by
   refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
   subst same
-  obtain ⟨_, _, _, _, _, _, _, rfl, there⟩ := h
+  obtain ⟨_, _, _, _, _, rfl, there, -⟩ := h
   body_does [State.part, there, Object.fields]
 theorem is_constant_is {one other : Int} {objects : List Object} {x y : Value} (hx : Named objects one x) (hy : Named objects other y) (state : State) (same : state.objects = objects) (post : Post) :
     Calls exported (key% "is_constant (Term, Term) -> bool") [x, y] state post ↔ post (.value (.truth (one ≠ 0 ∧ one = other))) state := by

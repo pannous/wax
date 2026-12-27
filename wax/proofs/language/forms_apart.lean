@@ -106,6 +106,10 @@ theorem run_apart {program : Program} (words : program.room = .words) (depth : N
       · split
         · next is => have same := one is; exact same
         · exact ih _ _
+    case tried body key handler =>
+      split
+      · exact (ih _ _).trans (ih _ _)
+      · exact ih _ _
     all_goals (repeat' split) <;> first | rfl | (next is => first | (have same := all is; exact same) | (have same := one is; exact same)) | exact ih _ _
 theorem ends_apart {program : Program} (words : program.room = .words) (ends : Ends program state form after ending) : after.world = state.world := by
   obtain ⟨_, depth, is⟩ := ends

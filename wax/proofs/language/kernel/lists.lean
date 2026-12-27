@@ -15,9 +15,9 @@ end Language.Forms
 namespace Language.Forms
 /-- A call ends in one way only: what is known of it holds of every other account of it. -/
 theorem Calls.only {program : Program} {key : String} {values : List Value} {state after : State} {outcome : Outcome} {post : Post} (h : Calls program key values state (fun o a => o = outcome ∧ a = after))
-    (g : Calls program key values state post) : post outcome after := by
-  obtain ⟨function, a, o, known, _, ends, _, rfl, rfl⟩ := h
-  obtain ⟨function', a', o', known', _, ends', _, holds⟩ := g
+    (g : Calls program key values state post) [Whole program] : post outcome after := by
+  obtain ⟨function, a, o, known, _, ends, _, rfl, rfl⟩ := h.ends
+  obtain ⟨function', a', o', known', _, ends', _, holds⟩ := g.ends
   cases known.symm.trans known'
   obtain ⟨rfl, rfl⟩ := ends.same ends'
   exact holds
@@ -28,7 +28,7 @@ set_option maxRecDepth 100000
 /-- Computes what a round of a loop does, the variables known by what is read of them. -/
 syntax "round_does" " [" Lean.Parser.Tactic.simpLemma,* "]" : tactic
 macro_rules
-  | `(tactic| round_does [$more,*]) => `(tactic| simp [if_does, ↓first_case, ↓first_any, ↓first_name, ↓on_value, ↓on_given, ↓on_raised, ↓on_rounds, ↓on_rounds_given, ↓on_rounds_raised, ↓there, ↓chooses, ↓does, ↓doesAll, read_write, write_objects, write_globals, write_output, hold_done, hold_next, State.operate, outside, operation, operates_all, held_case, held_name, held_any, all_held, none_held, last, called_value, called_given, called_raised, -List.append_assoc, $more,*])
+  | `(tactic| round_does [$more,*]) => `(tactic| simp [if_does, ↓first_case, ↓first_any, ↓first_name, ↓on_value, ↓on_given, ↓on_raised, ↓on_rounds, ↓on_rounds_given, ↓on_rounds_raised, ↓there, ↓chooses, ↓does, ↓doesAll, read_write, write_objects, write_globals, write_output, hold_done, hold_next, State.operate, outside, operation, operates_all, refuses_none, refuses_never, Bool.false_eq_true, ↓reduceIte, held_case, held_name, held_any, all_held, none_held, last, called_value, called_given, called_raised, -List.append_assoc, $more,*])
 
 /-- A list of wax that holds these items. -/
 def Items (objects : List Object) (items : List Value) (value : Value) : Prop := ∃ address, value = .object address ∧ objects[address]? = some (.list items)

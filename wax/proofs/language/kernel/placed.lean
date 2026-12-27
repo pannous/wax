@@ -100,7 +100,7 @@ theorem placed_all_is {values : List Term} {list : Value} (term : Term) : ∀ (d
     exact New.same hx
   | large limbs =>
     intro depth d at_ x state hx hv
-    obtain ⟨_, ⟨number, word, list, rfl, items⟩, facts⟩ := hx.read
+    obtain ⟨_, ⟨number, list, rfl, items⟩, facts⟩ := hx.read
     placing facts
     exact New.same hx
   | _ =>
@@ -212,7 +212,7 @@ theorem bound_from_is {id : Int} {constant : Bool} (term : Term) : ∀ (depth : 
          given_back)
   | large limbs =>
     intro depth d at_ x state hx
-    obtain ⟨_, ⟨number, word, list, rfl, items⟩, facts⟩ := hx.read
+    obtain ⟨_, ⟨number, list, rfl, items⟩, facts⟩ := hx.read
     enclosing facts
     all_goals exact New.same hx
   | _ =>

@@ -24,6 +24,7 @@ def Form.writes (key : String) : Form → Bool
   | .choose condition yes no => condition.writes key || yes.writes key || no.writes key
   | .loop condition body => condition.writes key || body.writes key
   | .give form | .get form _ | .share _ form | .kept _ form => form.writes key
+  | .tried body own handler => own == key || body.writes key || handler.writes key
   | .put subject _ value => subject.writes key || value.writes key
   | _ => false
 def Form.anyWrites (key : String) : List Form → Bool
@@ -165,6 +166,11 @@ theorem run_keeps {program : Program} {key : String} : ∀ depth state form, For
           rw [State.counting, write_keeps unset.1.1.1, write_keeps unset.1.1.2]; exact this
         · exact this
       | _ => exact this
+    case tried body own handler =>
+      have := ih state body unset.1.2
+      split
+      · exact ((ih _ _ unset.2).trans (write_keeps unset.1.1)).trans this
+      · exact this
     case fits subject patterns results =>
       have := ih state subject unset.1.1
       generalize run program depth state subject = asked at this ⊢

@@ -26,6 +26,7 @@ def Level.held : Level → Value
   | .imax left right => .case (case% "Imax") [left.held, right.held]
   | .parameter name => .case (case% "Parameter") [.text name]
 
+instance : Whole exported := ⟨rfl⟩
 theorem look_here {α : Type} {key : String} {value : α} {rest : List (String × α)} : ((key, value) :: rest).lookup key = some value := by simp [List.lookup]
 theorem look_past {α : Type} {key other : String} {value : α} {rest : List (String × α)} (h : (key == other) = false) : ((other, value) :: rest).lookup key = rest.lookup key := by simp [List.lookup, h]
 
@@ -64,21 +65,23 @@ end
 
 /-- The forms alone say what each operation gives, however large. -/
 theorem operates_all {state : State} {name : String} {values : List Value} : exported.operate state name values = state.operate name values := rfl
+theorem refuses_none {room : Room} {key : String} : Program.refuses { exported with room } key = false := rfl
+theorem refuses_never {key : String} : exported.refuses key = false := rfl
 /-- Computes what a body does down to its calls. -/
 syntax "body_does" (" [" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
 macro_rules
-  | `(tactic| body_does [$more,*]) => `(tactic| simp [if_does, ↓first_case, ↓first_any, ↓first_name, ↓on_value, ↓on_given, ↓on_raised, ↓there, ↓chooses, ↓does, ↓doesAll, State.read, State.write, hold_done, hold_next, State.operate, outside, operation, operates_all, held_case, held_name, held_any, all_held, none_held, replaced, last, called_value, called_given, called_raised, look_here, look_past, -List.append_assoc, $more,*])
+  | `(tactic| body_does [$more,*]) => `(tactic| simp [if_does, ↓first_case, ↓first_any, ↓first_name, ↓on_value, ↓on_given, ↓on_raised, ↓there, ↓chooses, ↓does, ↓doesAll, State.read, State.write, hold_done, hold_next, State.operate, outside, operation, operates_all, refuses_none, refuses_never, Bool.false_eq_true, ↓reduceIte, held_case, held_name, held_any, all_held, none_held, replaced, last, called_value, called_given, called_raised, look_here, look_past, -List.append_assoc, $more,*])
   | `(tactic| body_does) => `(tactic| body_does [])
 
 abbrev Gives (program : Program) (key : String) (values : List Value) (value : Value) : Prop :=
   ∀ state, Calls program key values state (fun outcome after => outcome = .value value ∧ after = state)
 
 /-- What it gives in every state, it gives a call from outside, which changes nothing. -/
-theorem Gives.run {program : Program} {before : State} {key : String} {values : List Value} {value : Value} (h : Gives program key values value) : Runs program before key values before (.value value) := by
-  obtain ⟨function, after, outcome, known, fits, ends, ended, is, same⟩ := h before
+theorem Gives.run {program : Program} {before : State} {key : String} {values : List Value} {value : Value} (h : Gives program key values value) [Whole program] : Runs program before key values before (.value value) := by
+  obtain ⟨function, after, outcome, known, fits, ends, ended, is, same⟩ := (h before).ends
   have run := runs_of_ends known fits ends ended
   rwa [is, same] at run
-theorem Gives.calls {program : Program} {key : String} {values : List Value} {value : Value} (h : Gives program key values value) (state : State) (post : Post) :
+theorem Gives.calls {program : Program} {key : String} {values : List Value} {value : Value} (h : Gives program key values value) (state : State) (post : Post) [Whole program] :
     Calls program key values state post ↔ post (.value value) state := (h state).gives post
 
 /-- The program in this much room. -/

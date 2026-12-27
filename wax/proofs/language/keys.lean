@@ -13,6 +13,7 @@ partial def callees : Form → List String
   | .apply form forms | .fits form _ forms => callees form ++ forms.flatMap callees
   | .set _ form | .give form | .get form _ | .share _ form | .kept _ form => callees form
   | .put a _ b | .count _ a b | .loop a b => callees a ++ callees b
+  | .tried a _ b => callees a ++ callees b
   | .choose a b c => callees a ++ callees b ++ callees c
   | _ => []
 /-- The one function of the program with this signature; of several, the one that the function `caller` calls. -/
@@ -28,6 +29,7 @@ partial def words : Form → List String
   | .case word parts => word :: parts.flatMap words
   | .block forms | .call _ forms | .prim _ forms | .listed forms | .record _ _ forms => forms.flatMap words
   | .set _ form | .give form | .get form _ | .share _ form | .kept _ form | .count _ form _ => words form
+  | .tried a _ b => words a ++ words b
   | .choose a b c => words a ++ words b ++ words c
   | .fits subject patterns results => words subject ++ patterns.flatMap asked ++ results.flatMap words
   | _ => []
@@ -64,6 +66,7 @@ partial def written : Form → List String
   | .block forms | .call _ forms | .prim _ forms | .listed forms | .record _ _ forms | .case _ forms => forms.flatMap written
   | .give form | .get form _ | .share _ form | .kept _ form => written form
   | .loop a b | .put a _ b => written a ++ written b
+  | .tried a key b => key :: written a ++ written b
   | .choose a b c => written a ++ written b ++ written c
   | .apply form forms | .fits form _ forms => written form ++ forms.flatMap written
   | _ => []
