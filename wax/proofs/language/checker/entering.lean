@@ -46,7 +46,7 @@ theorem Held.hashed {objects : List Object} {term : Term} {value : Value} (h : H
   exact ⟨hash, fun more state same => by simp [State.part, same, kept more there, Term.object, Object.fields, List.lookup]⟩
 theorem kept_made (of result : Value) (state : State) (post : Post) : Calls exported (key% "Kept (Term, Term) -> Kept") [of, result] state post ↔
     post (.value (.object state.objects.length)) { state with objects := state.objects ++ [.record "Kept" [("of", of), ("result", result)]] } := by
-  refine Calls.known (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.known (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does
 
 /-- `remember` keeps a good result; it changes the memory's own lists alone. -/
@@ -58,7 +58,7 @@ theorem remember_is (depth : Nat) {own : Nat → Bool} {good : Term → Term →
   obtain ⟨hash, hashed⟩ := (hx.seen hide_sees).hashed
   have hash_is := fun (now : State) (still : now.objects = state.objects) => hashed [] now (by simpa using still)
   have memory_is := part_is (hide_sees at_memory (by nofun))
-  refine Calls.right (function := function% "remember (Memory, Term, Term) -> ø") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "remember (Memory, Term, Term) -> ø") (by known) (by known) (by rfl) fun depth _ => ?_
   straight [memory_is, hash_is, List.lookup]
   onward keeps_get _ _ _ mapped
   rintro found after ⟨rfl, found_is⟩

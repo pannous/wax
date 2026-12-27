@@ -19,7 +19,7 @@ theorem AllHeld.cut {objects : List Object} {terms : List Term} {items : List Va
 
 theorem ranged (first last : Int) (state : State) (post : Post) : Calls exported (key% "Range (int, int) -> Range") [.int first, .int last] state post ↔
     post (.value (.object state.objects.length)) { state with objects := state.objects ++ [.record "Range" [("from", .int first), ("last", .int last)]] } := by
-  refine Calls.known (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.known (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does
 
 /-- The items from one place on, up to another. -/
@@ -29,7 +29,7 @@ theorem cut_is {terms : List Term} {list : Value} {state : State} {range from_ :
   have counted := count_is all
   obtain ⟨address, items, rfl, there, long, each⟩ := all
   have ended (now : State) (same : now.objects = state.objects) (post : Post) : Calls exported (key% "slice_end (list<Term>, Range) -> int") [.object address, .object range] now post ↔ post (.value (.int (count + from_))) now := by
-    refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     body_does [State.part, Object.fields, same, is, ↓(below _ _).calls, ↓(added _ _).calls]
     refine (counted _ (by rfl) _).mpr ?_
     body_does [State.part, Object.fields, is, ↓(below _ _).calls, ↓(added _ _).calls]
@@ -39,7 +39,7 @@ theorem cut_is {terms : List Term} {list : Value} {state : State} {range from_ :
     · refine (counted _ (by rfl) _).mpr ?_
       body_does [long]
       exact ⟨by omega, by cases now; cases same; rfl⟩
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [State.part, Object.fields, is]
   refine (ended _ (by rfl) _).mpr ?_
   body_does [State.part, Object.fields, State.items, is, ↓(subtracted _ _).calls, there, long]
@@ -49,7 +49,7 @@ theorem cut_is {terms : List Term} {list : Value} {state : State} {range from_ :
 
 theorem taken_is {terms : List Term} {list : Value} {state : State} (count : Nat) (all : AllHeld state.objects terms list) (within : count ≤ terms.length) :
     Calls exported (key% "take (list<Term>, int) -> list<Term>") [list, .int count] state (New state (AllHeld · (terms.take count))) := by
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [↓(subtracted _ _).calls]
   refine (ranged _ _ _ _).mpr ?_
   body_does
@@ -63,7 +63,7 @@ theorem dropped_is {terms : List Term} {list : Value} {state : State} (count : N
   have least (a b : Int) : Gives exported (key% "min (int, int) -> int") [.int a, .int b] (.int (min a b)) := by
     word_does [↓(below _ _).calls]
     constructor <;> intro h <;> omega
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does
   refine (counted _ (by rfl) _).mpr ?_
   body_does [↓(least _ _).calls, show min (count : Int) terms.length = count by omega]
@@ -89,12 +89,12 @@ set_option maxHeartbeats 1000000 in
 theorem apply_all_is {function : Term} {values : List Term} {f list : Value} (state : State) (hf : Held state.objects function f) (hv : AllHeld state.objects values list) :
     Makes (key% "apply_all (Term, list<Term>) -> Term") [f, list] state (function.applied values) := by
   have walked (list : Value) (state : State) (post : Post) : Calls exported (key% "walked (list<Term>) -> list<Term>") [list] state post ↔ post (.value list) state := by
-    refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     body_does
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does
   refine Calls.new (state := State.mk _ _ _ _) (holds := (Held · (function.applied values))) ?_ (by intro value more is; body_does; exact ⟨_, _, rfl, rfl, is⟩)
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [↓walked]
   refine (count_is hv _ (by rfl) _).mpr ?_
   refine ⟨_, rfl, ?_⟩
@@ -148,7 +148,7 @@ macro "beta% " name:str : term => `(variable% $name ∈ "beta (Term, list<Term>)
 set_option maxHeartbeats 4000000 in
 theorem beta_is {function : Term} {given : List Term} {f list : Value} (state : State) (closed : ∀ value ∈ given, value.loose = 0) (hf : Held state.objects function f) (hv : AllHeld state.objects given list) :
     Makes (key% "beta (Term, list<Term>) -> Term") [f, list] state (function.given_all given) := by
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does
   generalize ends : Post.onValue _ _ = post
   refine Meets.loop (fun rest now => ∃ (done : Nat) (value : Value), rest + done = given.length ∧ done ≤ function.binders ∧ Held state.objects (function.within done) value ∧ now.read (beta% "body") = some value ∧ now.read (beta% "eaten") = some (.int done) ∧

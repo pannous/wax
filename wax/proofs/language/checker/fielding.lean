@@ -56,7 +56,7 @@ theorem projection_rule_comes (whole : world.Whole) (depth : Nat) (less : Below 
     Calls (checking depth) (key% "projection_rule (Checker, Term, int, Checked) -> Checked") [.object s.checker, y, .int field, j] state (Comes world types s state (Judgement world (.projection owner field of))) := by
   obtain ⟨type, one, x1, y1, rfl, there, hx1, hy1, typed, fits, fits_type⟩ := judged.parts
   have differs (one other : Int) : Gives exported (key% "!= (int, int) -> bool") [.int one, .int other] (.truth (one ≠ other)) := by word_does []
-  refine Calls.right (function := function% "projection_rule (Checker, Term, int, Checked) -> Checked") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "projection_rule (Checker, Term, int, Checked) -> Checked") (by known) (by known) (by rfl) fun depth _ => ?_
   straight [part_is (hide_sees there (by nofun)), List.lookup]
   onward (less depth (by omega)).computed (state := State.mk _ _ _ _) (by exact h) (by exact shares) (by exact hy1) fits_type
   rintro z _ ⟨types1, objects1, rfl, since1, result, held1, computes⟩
@@ -64,7 +64,7 @@ theorem projection_rule_comes (whole : world.Whole) (depth : Nat) (less : Below 
   obtain ⟨old, constant⟩ := Named.is.mp named1
   obtain ⟨shape, ⟨name, list, rfl, -⟩, reads⟩ := constant.sight hide_sees
   have names : ∀ locals, Calls exported (key% "constant_name (Term) -> text") [y] ⟨locals, state.globals, objects1, state.world⟩ (Right fun value after => after = ⟨locals, state.globals, objects1, state.world⟩ ∧ value = .text name) := fun locals => by
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight [reads]
   straight []
   onward names _

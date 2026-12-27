@@ -50,7 +50,7 @@ theorem size_either (n : Nat) {sign : Int} (is : sign = 1 ∨ sign = -1) : Gives
 theorem limb_any {limbs : List Int} {address list : Nat} (index : Nat) (state : State) (record : state.objects[address]? = some (.record "Magnitude" [("limbs", .object list)])) (there : state.objects[list]? = some (.list (limbs.map .int))) :
     Calls exported (key% "limb (Magnitude, int) -> int") [.object address, .int index] state (Right fun value after => after = state ∧ value = .int (limbs.getD index 0)) := by
   have counts := fun locals post => int_list_count (State.mk locals state.globals state.objects state.world) there post
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [part_is record, List.lookup, ↓counts, List.length_map, ↓(below _ _).calls, ↓(placed_from _ (Int.natCast_nonneg index)).calls]
   refine ⟨fun within => ?_, fun past => ?_⟩
   · refine Calls.ends_so (int_list_item (index + 1) (State.mk _ _ _ _) (by exact there)) ?_
@@ -65,7 +65,7 @@ theorem trimmed_whole {items : List Value} {top : Int} {address : Nat} (some_ : 
     Calls exported (key% "trimmed (list<int>) -> Magnitude") [.object address] state (Right fun value after => ∃ more made list, after = { state with objects := state.objects ++ more } ∧ value = .object made ∧
       ∀ before : List Object, before.length = state.objects.length → (before ++ more)[made]? = some (.record "Magnitude" [("limbs", .object list)]) ∧ (before ++ more)[list]? = some (.list (items ++ [.int top]))) := by
   have counts := fun locals post => int_list_count (State.mk locals state.globals state.objects state.world) there post
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [↓counts, List.length_append]
   refine Meets.loop (fun _ now => now.read (variable% "count" ∈ "trimmed (list<int>) -> Magnitude") = some (.int (items.length + 1)) ∧ now.read (variable% "limbs" ∈ "trimmed (list<int>) -> Magnitude") = some (.object address) ∧
     now.globals = state.globals ∧ now.world = state.world ∧ now.objects = state.objects) ?_ 0 _ ⟨by reads, by reads, rfl, rfl, rfl⟩
@@ -105,7 +105,7 @@ theorem sum_any {xs : List Int} {a as : Nat} {two : Value} (state : State) (arec
   have brecord' := Language.Kernel.kept [.list []] brecord
   have ahere' := Language.Kernel.kept [.list []] ahere
   have bhere' : (state.objects ++ [.list []])[bs]? = some (.list (digits [])) := Language.Kernel.kept [.list []] bhere
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [part_is arecord', part_is brecord', List.lookup]
   refine (int_list_count _ (by exact ahere') _).mpr ?_
   straight [part_is brecord', List.lookup]
@@ -155,7 +155,7 @@ theorem sum_any {xs : List Int} {a as : Nat} {two : Value} (state : State) (arec
         simp only [List.append_assoc] at record there
         exact .inr ⟨low, carry, made, list, length, rfl, by simpa only [List.append_assoc] using record, by simpa [digits, Function.comp_def] using there⟩⟩
 theorem magnitude_either {sign : Int} (is : sign = 1 ∨ sign = -1) (n : Nat) (state : State) : Calls exported (key% "magnitude (int) -> Magnitude") [.int (sign * n)] state (Sizes state n) := by
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight []
   refine Meets.loop (Shrinking sign n state) ?_ n _ ⟨[], by simp [worth], by simp [Bounded], by simp [Topped], by reads, by reads, rfl, rfl, rfl⟩
   rintro rest ⟨locals, _, _, _⟩ ⟨low, same, bounded, topped, limbs_is, rest_is, rfl, rfl, rfl⟩
@@ -201,7 +201,7 @@ theorem magnitude_either {sign : Int} (is : sign = 1 ∨ sign = -1) (n : Nat) (s
 /-- Any limbs as an int: some number. -/
 theorem whole_any {limbs : List Int} {address list : Nat} (state : State) (record : state.objects[address]? = some (.record "Magnitude" [("limbs", .object list)])) (there : state.objects[list]? = some (.list (limbs.map .int))) :
     Calls exported (key% "whole (Magnitude) -> int") [.object address] state (Grows state fun _ result => ∃ value, result = .int value) := by
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [part_is record, List.lookup]
   onward int_list_reversed (State.mk _ _ _ _) (by exact there)
   rintro _ _ ⟨more, turned, rfl, rfl, -, there⟩
@@ -212,7 +212,7 @@ theorem whole_any {limbs : List Int} {address list : Nat} (state : State) (recor
     rintro _ _ ⟨rfl, rfl⟩
     exact ⟨more, rfl, _, rfl⟩
   · intro done item is now _
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight [↓a_billion.calls, ↓(multiplied _ _).calls, ↓(added _ _).calls]
     rw [List.take_add_one, is, List.foldl_append]; rfl
 /-- The literal of limbs that are no count's: a numeral, or those limbs. -/
@@ -221,10 +221,10 @@ theorem count_literal_any {limbs : List Int} {address list : Nat} {state : State
     Calls exported (key% "count_literal (Magnitude) -> Term") [.object address] state (Comes world types s state fun _ objects value => ∃ literal, Held objects literal value ∧ ((∃ number, literal = .numeral number) ∨ literal = .large limbs)) := by
   obtain ⟨largest, kept_there, most⟩ := h.constants.largest
   have kept_ : ∀ locals post, Calls exported (key% "LARGEST_MAGNITUDE () -> Magnitude") [] (State.mk locals state.globals state.objects state.world) post ↔ post (.value largest) (State.mk locals state.globals state.objects state.world) := fun locals post => by
-    refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     straight [shares, kept_there]
   obtain ⟨parts, ⟨most_at, most_list, rfl, most_record, most_there, -⟩, -, -, -⟩ := most
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [↓kept_]
   onward (compared_is (right := parts.map Int.ofNat) (State.mk _ _ _ _) (by exact hide_sees record (by nofun)) (by exact hide_sees most_record (by nofun)) (by exact hide_sees there (by nofun)) (by exact hide_sees (by simpa [Listed, digits, Function.comp_def] using most_there) (by nofun))).fresh
   rintro _ _ ⟨more, rfl, order, rfl, -⟩
@@ -267,7 +267,7 @@ theorem numeral_rule_comes (whole : world.Whole) (depth : Nat) {term : Term} {x 
   have spelled : ∀ locals, Calls exported (key% "whole_of (Term) -> Magnitude?") [x] (State.mk locals state.globals state.objects state.world) (Comes world types s (State.mk locals state.globals state.objects state.world) fun _ objects value =>
       ∃ address, value = .object address ∧ ((∃ n, Whole objects n value) ∨ ∃ limbs list, term = .large limbs ∧ objects[address]? = some (.record "Magnitude" [("limbs", .object list)]) ∧ objects[list]? = some (.list (limbs.map .int)))) := fun locals => by
     obtain ⟨shape, shaped, reads⟩ := hx.sight hide_sees
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     rcases literal with ⟨number, rfl⟩ | ⟨limbs, rfl⟩
     · obtain rfl := shaped
       straight [reads]
@@ -285,7 +285,7 @@ theorem numeral_rule_comes (whole : world.Whole) (depth : Nat) {term : Term} {x 
       exact ⟨⟨types, .here h⟩, .inr ⟨list, record, there⟩⟩
   have placed (value : Value) : Gives exported (key% "by_method (Numbers) -> Numbers") [value] value := by word_does []
   have kept_ (value : Value) : Gives exported (key% "in_place (Numbers) -> Numbers") [value] value := by word_does []
-  refine Calls.right (function := function% "numeral_rule (Checker, Term) -> Checked") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "numeral_rule (Checker, Term) -> Checked") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   onward spelled _
   rintro _ _ ⟨types1, objects1, rfl, since1, address, rfl, either⟩

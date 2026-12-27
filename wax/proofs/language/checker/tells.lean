@@ -176,7 +176,7 @@ theorem declared_at_founds (depth : Nat) {world : World} {environment : Value} (
   have there := sees there (by nofun)
   have listed := sees listed (by nofun)
   have mapped := mapped.seen sees
-  refine Calls.right (function := function% "declared_at (Environment, int) -> Declaration?") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "declared_at (Environment, int) -> Declaration?") (by known) (by known) (by rfl) fun depth _ => ?_
   have part := part_is there
   have counts := fun locals post => declaration_list_count (State.mk locals state.globals state.objects state.world) listed post
   straight [part, log_is, map_is, ↓counts, ↓(at_least _ _).calls, ↓(at_most _ _).calls]
@@ -202,7 +202,7 @@ optional_words declaration "Declaration"
 theorem declaration_of_is (depth : Nat) {world : World} {environment x : Value} {id : Int} {levels : List Level} {seen : List Object} (state : State) (sees : Sees seen state.objects) (h : Tells world seen environment) (hx : Held seen (.constant id levels) x) :
     Calls (checking depth) (key% "declaration_of (Environment, Term) -> Declaration") [environment, x] state (Right fun value after => after = state ∧ ∃ declared, world.declared id = some declared ∧ Declares seen declared value) := by
   obtain ⟨shape, ⟨name, list, rfl, listed⟩, reads⟩ := hx.sight sees
-  refine Calls.right (function := function% "declaration_of (Environment, Term) -> Declaration") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "declaration_of (Environment, Term) -> Declaration") (by known) (by known) (by rfl) fun depth _ => ?_
   straight [reads]
   onward declared_at_is depth id _ (by exact sees) h
   rintro _ _ ⟨rfl, rfl | ⟨declared, known, says⟩⟩
@@ -215,7 +215,7 @@ theorem declaration_of_is (depth : Nat) {world : World} {environment x : Value} 
 theorem unfolding_is {declared : Declared} {value : Value} {seen : List Object} (state : State) (sees : Sees seen state.objects) (h : Declares seen declared value) :
     Calls exported (key% "unfolding (Declaration) -> Term?") [value] state (Right fun found after => after = state ∧ (found = .nothing ∨ ∃ term, declared.kind = .value term ∧ Held seen term found)) := by
   obtain ⟨address, name, levels, type, kind, rfl, there, _, _, kinded⟩ := h
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   have part := part_is (sees there (by nofun))
   generalize declared.kind = kind' at kinded
   cases kinded <;> straight [part, List.lookup] <;> exact .inr (by assumption)

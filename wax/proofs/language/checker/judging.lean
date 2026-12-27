@@ -9,7 +9,6 @@ set_option maxRecDepth 100000
 set_option maxHeartbeats 4000000
 variable {world : World} {types : List Term} {s : Site}
 
-optional_words listed_ints "list<int>"
 optional_words checked "Checked"
 
 theorem There.here {α : Type} {found : Option α} {value : α} {next : α → Prop} (is : found = some value) (so : next value) : There found next := by rw [is]; exact so
@@ -24,7 +23,7 @@ theorem Stands.anew {objects more : List Object} {address : Nat} {object : Objec
 theorem checked_list_same {address : Nat} {items : List Value} (at_ : Int) (state : State) (there : state.objects[address]? = some (.list items)) :
     Calls exported (key% "# (list<Checked>, int) -> Checked") [.object address, .int at_] state (Right fun value after => after = state ∧ value ∈ items ∧ items[(if at_ < 0 then at_ + items.length else at_ - 1).toNat]? = some value) := by
   have counts := fun locals post => checked_list_count (State.mk locals state.globals state.objects state.world) there post
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   straight [↓(below _ _).calls, ↓(subtracted _ _).calls, ↓(added _ _).calls, ↓counts, item_operates there]
   refine ⟨fun low => item_right fun value inside is => ⟨rfl, List.mem_of_getElem? is, by rwa [if_pos low]⟩, fun high => item_right fun value inside is => ⟨rfl, List.mem_of_getElem? is, by rw [if_neg (by omega)]; rw [show (at_ - 1).toNat = at_.toNat - 1 by omega]; exact is⟩⟩
 
@@ -36,7 +35,7 @@ theorem earlier_judgement_comes (depth : Nat) {term : Term} {x : Value} {state :
   obtain ⟨keys, values, mapped, all⟩ := h.checking.indexed
   obtain ⟨hash, parts⟩ := (hx.seen hide_sees).parts
   have hash_is := fun locals => (parts (State.mk locals state.globals state.objects state.world) rfl).1
-  refine Calls.right (function := function% "earlier_judgement (Checker, Term) -> Checked?") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "earlier_judgement (Checker, Term) -> Checked?") (by known) (by known) (by rfl) fun depth _ => ?_
   straight [fields, Site.fields, hash_is, List.lookup]
   onward places_get depth _ _ (by exact mapped)
   rintro found _ ⟨rfl, found_is⟩
@@ -121,7 +120,7 @@ def JudgesTerms (world : World) (depth : Nat) : Prop := ∀ {types : List Term} 
 theorem judgement_comes (depth : Nat) (walks : ∀ less, less < depth → Walks world less) : JudgesTerms world depth := by
   intro types s state term x h shares hx known
   have fills (value : Value) : Gives exported (key% "λ (fn λ, Term) -> Term" ∈ "checker (Environment, list<text>) -> Checker") [value] value := by word_does []
-  refine Calls.right (function := function% "judgement (Checker, Term) -> Checked") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "judgement (Checker, Term) -> Checked") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   onward earlier_judgement_comes depth (state := State.mk _ _ _ _) (by exact h) (by exact hx)
   rintro found _ ⟨types1, objects1, rfl, since1, found_is⟩

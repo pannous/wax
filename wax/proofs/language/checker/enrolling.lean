@@ -25,7 +25,7 @@ macro_rules
         have low := (List.getElem?_eq_some_iff.mp there).1
         have extended : ∀ locals, Calls exported (key% $extend) [.object a, .object b] (State.mk locals state.globals state.objects state.world) (Right fun _ after => after = (State.mk locals state.globals state.objects state.world).listed a (items ++ others)) := by
           intro locals
-          refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+          refine Calls.plainly (function := _) (by known) (by rfl) ?_
           straight [↓(walks _).calls]
           refine ($(named "_count") _ (by exact beside) _).mpr ?_
           refine ⟨_, rfl, Meets.each (fun done now => now.read (variable% "xs" ∈ $extend) = some (.object a) ∧ now.read (variable% "held·" ∈ $extend) = some (.object b) ∧ now.globals = state.globals ∧ now.world = state.world ∧
@@ -43,7 +43,7 @@ macro_rules
             exact ⟨⟨xs_is, held_is, by rw [List.take_add_one, is, List.append_assoc]; rfl⟩, rfl⟩
           · rintro ⟨locals, _, _, _⟩ ⟨xs_is, held_is, rfl, rfl, rfl⟩
             turning [State.listed]
-        refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+        refine Calls.plainly (function := _) (by known) (by rfl) ?_
         straight []
         onward extended _
         rintro _ _ rfl
@@ -59,7 +59,7 @@ theorem texts_same {a b : Nat} {one other : List String} (state : State) (there 
   have counts' := fun locals post => text_list_count (State.mk locals state.globals state.objects state.world) beside post
   have same : ∀ locals, Calls exported (key% "== (list<text>, list<text>) -> bool") [.object a, .object b] (State.mk locals state.globals state.objects state.world) (Right fun value after => after = State.mk locals state.globals state.objects state.world ∧ ∃ yes, value = .truth yes ∧ (yes = true → one = other)) := by
     intro locals
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight [↓counts, ↓counts', ↓(differ _ _).calls, ↓(subtracted _ _).calls, ↓(added _ _).calls]
     intro long
     refine Meets.each (fun done now => now.read (variable% "xs" ∈ "== (list<text>, list<text>) -> bool") = some (.object a) ∧ now.read (variable% "ys" ∈ "== (list<text>, list<text>) -> bool") = some (.object b) ∧ now.read (variable% "first·" ∈ "== (list<text>, list<text>) -> bool") = some (.int 1) ∧
@@ -90,7 +90,7 @@ theorem texts_same {a b : Nat} {one other : List String} (state : State) (there 
       by_cases within : place < one.length
       · exact behind place within
       · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight []
   onward same _
   rintro _ _ ⟨rfl, yes, rfl, is⟩
@@ -126,7 +126,7 @@ theorem named_id_is (depth : Nat) (name : String) (state : State) (h : Enrolled 
     Calls (checking depth) (key% "named_id (Environment, text) -> int?") [.object r.record, .text name] state (Right fun value after => after = state ∧ (value = .nothing ∨ ∃ n : Int, value = .int n)) := by
   obtain ⟨fields, there, is⟩ := h.facts .record
   have part := part_is there
-  refine Calls.right (function := function% "named_id (Environment, text) -> int?") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "named_id (Environment, text) -> int?") (by known) (by known) (by rfl) fun depth _ => ?_
   straight [part, is.ids]
   onward name_get depth name _ (by exact h.facts .ids)
   rintro _ _ ⟨rfl, rfl | ⟨n, rfl⟩⟩
@@ -145,7 +145,7 @@ theorem promise_of_is (depth : Nat) (name : String) (state : State) (h : Enrolle
   obtain ⟨fields, there, is⟩ := h.facts .record
   obtain ⟨keys, values, promised, all⟩ := h.facts .promised
   have part := part_is there
-  refine Calls.right (function := function% "promise_of (Environment, text) -> int?") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "promise_of (Environment, text) -> int?") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   onward named_id_is depth name _ (by exact h)
   rintro _ _ ⟨rfl, rfl | ⟨n, rfl⟩⟩
@@ -165,15 +165,14 @@ rests_on promise_of_is
 structure Goes (world : World) (r : Roll) (state after : State) : Prop where
   globals : after.globals = state.globals
   output : after.world = state.world
-  long : state.objects.length ≤ after.objects.length
   sees : Sees (r.seen state.objects) (r.seen after.objects)
   enrolled : Enrolled world r after.objects
 theorem Goes.then {first last : World} {state now after : State} (one : Goes first r state now) (two : Goes last r now after) : Goes last r state after :=
-  ⟨two.globals.trans one.globals, two.output.trans one.output, Nat.le_trans one.long two.long, Sees.then one.sees two.sees, two.enrolled⟩
+  ⟨two.globals.trans one.globals, two.output.trans one.output, Sees.then one.sees two.sees, two.enrolled⟩
 /-- One part changed. -/
 theorem Enrolled.goes {state after : State} (h : Enrolled world r state.objects) (p : Part) (globals : after.globals = state.globals) (output : after.world = state.world) (long : after.objects.length = state.objects.length)
     (same : ∀ address, address ∉ r.places p → after.objects[address]? = state.objects[address]?) (now : Fact world (r.seen state.objects) after.objects r p) : Goes world r state after :=
-  ⟨globals, output, Nat.le_of_eq long.symm, by rw [Roll.seen_same p long same]; exact fun there _ => there, h.changed p long same now⟩
+  ⟨globals, output, by rw [Roll.seen_same p long same]; exact fun there _ => there, h.changed p long same now⟩
 theorem set_apart {objects : List Object} {address other : Nat} {object : Object} (apart : other ∉ [address]) : (objects.set address object)[other]? = objects[other]? := List.getElem?_set_ne (fun is => apart (by simp [is]))
 /-- No promise of this id is left. -/
 def Unpromised (world : World) (r : Roll) (objects : List Object) (id : Int) : Prop := ∃ (keys : List Int) (values : List Value), MapOf "map<int, bool>" objects keys values r.promised.1 r.promised.2 ∧ id ∉ keys ∧ ∀ other ∈ keys, ∃ declared, world.declared other = some declared ∧ declared.kind = .postulate
@@ -184,12 +183,20 @@ theorem Enrolled.with {state after : State} {id : Int} {declared : Declared} (h 
     (same : ∀ address, address ∉ r.places .log → after.objects[address]? = state.objects[address]?) (log : Fact (world.with id declared) (r.seen state.objects) after.objects r .log) (free : Unpromised world r state.objects id) : Goes (world.with id declared) r state after := by
   have seen := Roll.seen_same .log long same
   have apart : ∀ p, p ≠ .log → ∀ address ∈ r.places p, after.objects[address]? = state.objects[address]? := fun p other address among => same _ fun mine => other (h.single _ _ _ among mine)
-  refine ⟨globals, output, Nat.le_of_eq long.symm, by rw [seen]; exact fun there _ => there, h.single, fun q address among => long ▸ h.inside q address among, fun q => ?_⟩
+  refine ⟨globals, output, by rw [seen]; exact fun there _ => there, h.single, fun q address among => long ▸ h.inside q address among, fun q => ?_⟩
   rw [seen]
   by_cases is : q = .log
   · exact is ▸ log
   · exact ((h.facts q).still (fun there _ => there) (apart q is)).with is fun _ => free.still (apart .promised nofun)
 rests_on Enrolled.with
+theorem there_of {α : Type} {found : Option α} {value : α} {next : α → Prop} (is : found = some value) (goes : next value) : There found next := by subst is; exact goes
+/-- A call leaves the variables of its caller as they are. -/
+theorem _root_.Language.Forms.Calls.keeps {program : Program} {key : String} {values : List Value} {state : State} {gives : Value → State → Prop} (h : Calls program key values state (Right gives)) :
+    Calls program key values state (Right fun value after => gives value after ∧ after.locals = state.locals) := by
+  rcases h with far | ⟨function, after, outcome, known, fits, ends, ended, holds⟩
+  · exact .inl far
+  · refine .inr ⟨function, after, outcome, known, fits, ends, ended, ?_⟩
+    revert holds; cases called outcome <;> first | exact fun is => ⟨is, rfl⟩ | exact id
 /-- A name given an id. -/
 theorem name_put (depth : Nat) {m : MapPlaces} (p : Part) (is : p = .ids ∧ m = r.ids ∨ p = .core ∧ m = r.core) (n : Int) (name : String) (state : State) (h : Enrolled world r state.objects) :
     Calls (checking depth) (key% "set (int, map<text, int>, text) -> ø") [.int n, .object m.1, .text name] state (Right fun _ after => Goes world r state after) := by
@@ -217,7 +224,7 @@ rests_on name_put
 /-- New objects beside the old. -/
 theorem Enrolled.grows {state after : State} (h : Enrolled world r state.objects) (more : List Object) (is : after = { state with objects := state.objects ++ more }) : Goes world r state after := by
   subst is
-  refine ⟨rfl, rfl, by simp, ?_, h.beside more⟩
+  refine ⟨rfl, rfl, ?_, h.beside more⟩
   rw [Roll.seen, Roll.seen, hide_more fun address is => let ⟨p, among⟩ := Roll.own_is.mp is; h.inside p _ among]; exact Sees.more _
 /-- The id past the log's end is given to nothing yet. -/
 theorem Enrolled.past {objects : List Object} {items : List Value} (h : Enrolled world r objects) (listed : objects[r.log]? = some (.list items)) : world.declared (items.length + 1) = none := by

@@ -21,14 +21,14 @@ theorem Since.no {one other : Term} {state : State} {types' : List Term} {object
 theorem Since.extends {types' : List Term} {objects after : List Object} (since : Since world types s objects types' after) : Later (typedBy types) (typedBy types') := by obtain ⟨⟨more, rfl⟩, _⟩ := since; exact typedBy_later _ _
 theorem terms_equal_comes (depth : Nat) (less : Below world depth) : Compares (key% "terms_equal (Checker, Term, Term, Comparer?) -> bool") world depth := by
   intro types s state one other x y h shares hx hy fits fits'
-  refine Calls.right (function := function% "terms_equal (Checker, Term, Term, Comparer?) -> bool") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "terms_equal (Checker, Term, Term, Comparer?) -> bool") (by known) (by known) (by rfl) fun depth _ => ?_
   straight [↓comparer_absent.calls]
   onward (less depth (by omega)).equal (state := State.mk _ _ _ _) (by exact h) (by exact shares) (by exact hx) (by exact hy) fits fits'
   rintro _ _ ⟨types1, objects1, rfl, since, is⟩
   straight []
   exact ⟨types1, since, is⟩
 theorem levels_matched_is (depth : Nat) (a b : Level) (state : State) : Calls (checking depth) (key% "levels_matched (Level, Level, Comparer?) -> bool") [a.held, b.held, .nothing] state (Right (Yes (a.Same b) state)) := by
-  refine Calls.right (function := function% "levels_matched (Level, Level, Comparer?) -> bool") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "levels_matched (Level, Level, Comparer?) -> bool") (by known) (by known) (by rfl) fun depth _ => ?_
   straight [↓comparer_absent.calls]
   onward levels_equal_is depth a b _
   rintro _ _ ⟨yes, more, rfl, rfl, means⟩
@@ -66,7 +66,7 @@ theorem bodies_equal_comes (depth : Nat) (less : Below world depth) {domain body
     (hx : Held (s.seen state.objects) domain x) (hy : Held (s.seen state.objects) body y) (hu : Held (s.seen state.objects) domain' u) (hv : Held (s.seen state.objects) body' v)
     (fx : Fit world types 0 domain) (fy : Fit world types 1 body) (fu : Fit world types 0 domain') (fv : Fit world types 1 body') :
     Calls (checking depth) (key% "bodies_equal (Checker, text, Term, Term, Term, Term, Comparer?) -> bool") [.object s.checker, .text binder, x, y, u, v, .nothing] state (Comes world types s state (Bound world domain body domain' body')) := by
-  refine Calls.right (function := function% "bodies_equal (Checker, text, Term, Term, Term, Term, Comparer?) -> bool") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "bodies_equal (Checker, text, Term, Term, Term, Term, Comparer?) -> bool") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   onward terms_equal_comes depth (less.under (by omega)) (state := State.mk _ _ _ _) (by exact h) (by exact shares) (by exact hx) (by exact hu) fx fu
   rintro _ _ ⟨types1, objects1, rfl, since1, yes, rfl, domains⟩
@@ -98,12 +98,12 @@ theorem AllEqual.whole {one other : Term} (heads : Equal world (typedBy types) o
   rwa [one.taken_apart, other.taken_apart] at this
 theorem alike_comes (depth : Nat) : Below world depth → Compares (key% "alike (Checker, Term, Term, Comparer?) -> bool") world depth := by
   induction depth with
-  | zero => exact fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ => Calls.right (function := function% "alike (Checker, Term, Term, Comparer?) -> bool") (by rfl) (by rfl) (by rfl) fun _ is => absurd is (by omega)
+  | zero => exact fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ => Calls.right (function := function% "alike (Checker, Term, Term, Comparer?) -> bool") (by known) (by known) (by rfl) fun _ is => absurd is (by omega)
   | succ depth again =>
     intro less types s state one other x y h shares hx hy fits fits'
     have none : Since world types s state.objects types state.objects := .here h
     have less : Below world depth := less.under (by omega)
-    refine Calls.right (function := function% "alike (Checker, Term, Term, Comparer?) -> bool") (by rfl) (by rfl) (by rfl) fun before is => ?_
+    refine Calls.right (function := function% "alike (Checker, Term, Term, Comparer?) -> bool") (by known) (by known) (by rfl) fun before is => ?_
     obtain rfl : before = depth := by omega
     obtain ⟨shape, shaped, reads⟩ := hx.sight hide_sees
     obtain ⟨shape', shaped', reads'⟩ := hy.sight hide_sees
@@ -150,7 +150,7 @@ theorem alike_comes (depth : Nat) : Below world depth → Compares (key% "alike 
       straight [reads, reads', ↓(same_ints _ _).calls]
       refine ⟨fun same => ?_, fun _ => mismatch⟩
       onward levels_paired before (as := levels) (bs := levels') (State.mk _ _ _ _) ⟨_, rfl, by exact hide_sees there (by nofun)⟩ ⟨_, rfl, by exact hide_sees there' (by nofun)⟩ (fun less a b now => by
-        refine Calls.right (function := _) (by rfl) (by rfl) (by rfl) fun last _ => ?_
+        refine Calls.right (function := _) (by known) (by rfl) (by rfl) fun last _ => ?_
         straight []
         ending levels_matched_is _ _ _ _
         rintro _ _ ⟨yes, more, rfl, rfl, means⟩
@@ -198,7 +198,7 @@ theorem alike_comes (depth : Nat) : Below world depth → Compares (key% "alike 
       onward pairwise_terms before (state := State.mk _ _ _ _) (by exact since.stands) (by exact all.seen since3.sees) (by exact all') (by
         intro less_ under types' now a b u v now_since same at_ at_' hu hv
         obtain ⟨locals, _, _, _⟩ := now
-        refine Calls.right (function := _) (by rfl) (by rfl) (by rfl) fun last _ => ?_
+        refine Calls.right (function := _) (by known) (by rfl) (by rfl) fun last _ => ?_
         straight []
         refine Calls.ends_so (terms_equal_comes last (less.under (by omega)) (state := State.mk _ _ _ _) (by exact now_since.stands) (by exact same.trans shares) (by exact hu) (by exact hv)
           (now_since.fits (since.fits ((one.heads fits).2 a at_))) (now_since.fits (since.fits ((other.heads fits').2 b at_')))) ?_

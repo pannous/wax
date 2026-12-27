@@ -58,7 +58,7 @@ theorem Checking.supposed_fits {objects : List Object} (h : Checking world types
   rwa [List.take_append_drop] at this
 theorem checked_makes (term type : Value) (state : State) (post : Post) : Calls exported (key% "Checked (Term, Term) -> Checked") [term, type] state post ↔
     post (.value (.object state.objects.length)) { state with objects := state.objects ++ [.record "Checked" [("term", term), ("type", type)]] } := by
-  refine Calls.known (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.known (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does
 /-- What a rule concludes is a judgement, and the checker keeps it. -/
 theorem concluded_comes {term type : Term} {x y : Value} {state : State} (h : Stands world types s state.objects) (hx : Held (s.seen state.objects) term x) (hy : Held (s.seen state.objects) type y)
@@ -70,7 +70,7 @@ theorem concluded_comes {term type : Term} {x y : Value} {state : State} (h : St
   have low := is.inside s.judgements (by simp [Site.owned])
   have inside := is.inside s.checker (by simp [Site.owned])
   have there' : (state.objects ++ [Object.record "Checked" [("term", x), ("type", y)]])[s.checker]? = some (.record "Checker" fields) := by rw [List.getElem?_append_left inside]; exact there
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight []
   refine (checked_makes _ _ _ _).mpr ?_
   straight [part_is there', is_field, Site.fields, List.lookup]
@@ -137,7 +137,7 @@ theorem hypothesis_of_comes (depth : Nat) (id : Int) (state : State) (is : Check
       ∃ type address binder x, typedBy types id = some type ∧ value = .object address ∧ (s.seen state.objects)[address]? = some (.record "Hypothesis" [("binder", binder), ("type", x)]) ∧ Held (s.seen state.objects) type x)) := by
   obtain ⟨steps, budget, depth_, fields, there, is_field⟩ := is.recorded
   obtain ⟨⟨items, items_there, count, all⟩, before⟩ := is.supposed
-  refine Calls.right (function := function% "hypothesis_of (Checker, int) -> Hypothesis") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "hypothesis_of (Checker, int) -> Hypothesis") (by known) (by known) (by rfl) fun depth _ => ?_
   have part := part_is there
   straight [part, is_field, Site.fields, List.lookup]
   have item := fun locals => binder_list_item id (State.mk locals state.globals state.objects state.world) items_there
@@ -150,9 +150,9 @@ theorem free_rule_comes (depth : Nat) {id : Int} {x : Value} {state : State} (h 
     Calls (checking depth) (key% "free_rule (Checker, Term) -> Checked") [.object s.checker, x] state (Comes world types s state (Judgement world (.free id))) := by
   obtain ⟨shape, rfl, reads⟩ := hx.sight hide_sees
   have ids : ∀ locals, Calls exported (key% "variable_id (Term) -> int") [x] (State.mk locals state.globals state.objects state.world) (Right fun value after => after = State.mk locals state.globals state.objects state.world ∧ value = .int id) := fun locals => by
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight [reads]
-  refine Calls.right (function := function% "free_rule (Checker, Term) -> Checked") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "free_rule (Checker, Term) -> Checked") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   onward ids _
   rintro _ _ ⟨rfl, rfl⟩
@@ -177,7 +177,7 @@ theorem quoted_rule_comes (whole : world.Whole) (depth : Nat) {written : String}
   obtain ⟨steps, budget, depth_, fields⟩ := h.reads
   obtain ⟨address, words, log, items, environment_is, environment, -, -, -, ⟨literals, numbers, quotients, literals_is, -, -, speaks, -, -⟩, -⟩ := h.tells
   have part := part_is (hide_sees environment (by nofun))
-  refine Calls.right (function := function% "quoted_rule (Checker, Term) -> Checked") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "quoted_rule (Checker, Term) -> Checked") (by known) (by known) (by rfl) fun depth _ => ?_
   rcases speaks with rfl | ⟨record, number, text, truth, yes, no, a, b, y, n, rfl, there, -, held, -, -, -, known, -⟩
   · straight [fields, Site.fields, List.lookup, environment_is, part, literals_is, ↓literals_absent.calls]
     exact ⟨refused_never (by rfl), by easily⟩
@@ -203,7 +203,7 @@ theorem apply_rule_comes (depth : Nat) (less : Below world depth) {function argu
     Calls (checking depth) (key% "apply_rule (Checker, Checked, Checked) -> Checked") [.object s.checker, f, a] state (Comes world types s state (Judgement world (.apply function argument))) := by
   obtain ⟨type, one, x, y, rfl, there, hx, hy, typed, fits, fits_type⟩ := first.parts
   obtain ⟨given, two, u, v, rfl, there', hu, hv, typed', fits', fits_given⟩ := second.parts
-  refine Calls.right (function := function% "apply_rule (Checker, Checked, Checked) -> Checked") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "apply_rule (Checker, Checked, Checked) -> Checked") (by known) (by known) (by rfl) fun depth _ => ?_
   straight [part_is (hide_sees there (by nofun)), List.lookup]
   onward (less depth (by omega)).computed (state := State.mk _ _ _ _) (by exact h) (by exact shares) (by exact hy) fits_type
   rintro z _ ⟨types1, objects1, rfl, since1, result, held1, computes⟩
@@ -251,7 +251,7 @@ theorem lambda_rule_comes (depth : Nat) (less : Below world depth) {domain body 
     Calls (checking depth) (key% "lambda_rule (Checker, Term, text, Checked, Term, Checked) -> Checked") [.object s.checker, x, .text binder, d, v, b] state (Comes world types s state (Judgement world (.lambda domain body))) := by
   obtain ⟨sort, one, x1, y1, rfl, there, hx1, hy1, typed, fits, fits_type⟩ := first.parts
   obtain ⟨given, two, x2, y2, rfl, there', hx2, hy2, typed', fits', fits_given⟩ := second.parts
-  refine Calls.right (function := function% "lambda_rule (Checker, Term, text, Checked, Term, Checked) -> Checked") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "lambda_rule (Checker, Term, text, Checked, Term, Checked) -> Checked") (by known) (by known) (by rfl) fun depth _ => ?_
   straight [part_is (hide_sees there (by nofun)), List.lookup]
   onward (less depth (by omega)).computed (state := State.mk _ _ _ _) (by exact h) (by exact shares) (by exact hy1) fits_type
   rintro z _ ⟨types1, objects1, rfl, since1, result, held1, computes⟩
@@ -260,7 +260,7 @@ theorem lambda_rule_comes (depth : Nat) (less : Below world depth) {domain body 
   rintro _ _ ⟨rfl, level, rfl, rfl⟩
   obtain ⟨shape, rfl, reads⟩ := (hv.seen since1.sees).sight hide_sees
   have ids : ∀ locals, Calls exported (key% "variable_id (Term) -> int") [v] (State.mk locals state.globals objects1 state.world) (Right fun value after => after = State.mk locals state.globals objects1 state.world ∧ value = .int id) := fun locals => by
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight [reads]
   have body_type := part_is (hide_sees (since1.sees there' (by nofun)) (by nofun))
   straight [part_is (hide_sees (since1.sees there (by nofun)) (by nofun)), body_type, List.lookup]
@@ -291,7 +291,7 @@ theorem pi_rule_comes (depth : Nat) (less : Below world depth) {domain body : Te
     Calls (checking depth) (key% "pi_rule (Checker, Term, Checked, Checked) -> Checked") [.object s.checker, x, d, b] state (Comes world types s state (Judgement world (.pi domain body))) := by
   obtain ⟨sort, one, x1, y1, rfl, there, hx1, hy1, typed, fits, fits_type⟩ := first.parts
   obtain ⟨given, two, x2, y2, rfl, there', hx2, hy2, typed', fits', fits_given⟩ := second.parts
-  refine Calls.right (function := function% "pi_rule (Checker, Term, Checked, Checked) -> Checked") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "pi_rule (Checker, Term, Checked, Checked) -> Checked") (by known) (by known) (by rfl) fun depth _ => ?_
   straight [part_is (hide_sees there (by nofun)), List.lookup]
   onward (less depth (by omega)).computed (state := State.mk _ _ _ _) (by exact h) (by exact shares) (by exact hy1) fits_type
   rintro z _ ⟨types1, objects1, rfl, since1, result, held1, computes⟩
@@ -324,7 +324,7 @@ theorem let_rule_comes (depth : Nat) (less : Below world depth) {type value body
   obtain ⟨sort, one, x1, y1, rfl, there1, hx1, hy1, typed1, fits1, fits_sort⟩ := first.parts
   obtain ⟨given, two, x2, y2, rfl, there2, hx2, hy2, typed2, fits2, fits_given⟩ := second.parts
   obtain ⟨result, three, x3, y3, rfl, there3, hx3, hy3, typed3, fits3, fits_result⟩ := third.parts
-  refine Calls.right (function := function% "let_rule (Checker, Term, text, Checked, Checked, Checked) -> Checked") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "let_rule (Checker, Term, text, Checked, Checked, Checked) -> Checked") (by known) (by known) (by rfl) fun depth _ => ?_
   straight [part_is (hide_sees there1 (by nofun)), List.lookup]
   onward (less depth (by omega)).computed (state := State.mk _ _ _ _) (by exact h) (by exact shares) (by exact hy1) fits_sort
   rintro z _ ⟨types1, objects1, rfl, since1, sorted, held1, computes⟩
@@ -349,7 +349,7 @@ rests_on let_rule_comes
 theorem levels_declared_comes (depth : Nat) {level : Level} {state : State} (h : Stands world types s state.objects) :
     Calls (checking depth) (key% "levels_declared (Checker, Level) -> ø") [.object s.checker, level.held] state (Comes world types s state fun _ _ _ => True) := by
   have walks (value : Value) : Gives exported (key% "walked (list<text>) -> list<text>") [value] value := by word_does []
-  refine Calls.right (function := function% "levels_declared (Checker, Level) -> ø") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "levels_declared (Checker, Level) -> ø") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   onward level_parameters_is level _
   rintro _ _ ⟨names, more, list, rfl, rfl, high, there⟩
@@ -377,7 +377,7 @@ rests_on levels_declared_comes
 /-- A sort lies in the next one. -/
 theorem sort_rule_comes (depth : Nat) {level : Level} {state : State} (h : Stands world types s state.objects) :
     Calls (checking depth) (key% "sort_rule (Checker, Level) -> Checked") [.object s.checker, level.held] state (Comes world types s state (Judgement world (.sort level))) := by
-  refine Calls.right (function := function% "sort_rule (Checker, Level) -> Checked") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "sort_rule (Checker, Level) -> Checked") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   onward levels_declared_comes depth (state := State.mk _ _ _ _) (by exact h)
   rintro _ _ ⟨types1, objects1, rfl, since1, -⟩

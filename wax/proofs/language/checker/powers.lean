@@ -19,7 +19,7 @@ theorem raised_makes {x : Nat} {one unit : Value} (k : Nat) (state : State) (fir
     Calls exported (key% "raised (Magnitude, int) -> Magnitude") [one, .int k] state (Powers unit state (x ^ k)) := by
   induction k using Nat.strongRecOn generalizing state with
   | _ k less =>
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [↓(same_ints _ _).calls]
   refine ⟨fun zero => ?_, fun more => ?_⟩
   · obtain rfl : k = 0 := by omega

@@ -36,7 +36,7 @@ theorem Checking.counts {state : State} (is : Checking world types s state.objec
 theorem stepped_is (depth : Nat) (state : State) (is : Checking world types s state.objects) :
     Calls (checking depth) (key% "stepped (Checker) -> ø") [.object s.checker] state (Right fun _ after => Grown state after [s.checker] ∧ Checking world types s after.objects) := by
   obtain ⟨steps, budget, depth_, fields, there, held⟩ := is.recorded
-  refine Calls.right (function := function% "stepped (Checker) -> ø") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "stepped (Checker) -> ø") (by known) (by known) (by rfl) fun depth _ => ?_
   have part := part_is there
   have put := changed_is there
   have again := fun fields => part_put (word := "Checker") (fields := fields) there
@@ -51,13 +51,13 @@ rests_on stepped_is
 
 theorem free_made (id : Int) (state : State) : Makes (key% "free (int) -> Term") [.int id] state (.free id) := by
   have tag : Gives exported (key% "FREE_HASH () -> int") [] (.int 12) := by word_does []
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [↓tag.calls, ↓(mixes _ _).calls, ↓(added _ _).calls]
   makes made (.free id) rfl rfl rfl rfl
 /-- A new object beside the old. -/
 theorem binder_is (binder type : Value) (state : State) (post : Post) : Calls exported (key% "Hypothesis (text, Term) -> Hypothesis") [binder, type] state post ↔
     post (.value (.object state.objects.length)) { state with objects := state.objects ++ [.record "Hypothesis" [("binder", binder), ("type", type)]] } := by
-  refine Calls.known (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.known (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does
 
 /-- What does not change what the checker owns leaves all it keeps. -/
@@ -113,7 +113,7 @@ theorem hypothesis_is {type : Term} {x : Value} (binder : String) (state : State
       Grown state after [s.hypotheses] ∧ Checking world (types ++ [type]) s after.objects ∧ Held (s.seen after.objects) (.free (types.length + 1)) value) := by
   obtain ⟨steps, budget, depth_, fields, there, is_field⟩ := is.recorded
   obtain ⟨⟨items, items_there, count, all⟩, before⟩ := is.supposed
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   have part := part_is there
   straight [part, is_field, Site.fields, List.lookup, ↓(binder_is _ _ _)]
   have low := is.inside s.hypotheses (by simp [Site.owned])
@@ -144,7 +144,7 @@ theorem hypothesis_of_is (id : Int) (state : State) (is : Checking world types s
       ∃ type address binder x, typedBy types id = some type ∧ value = .object address ∧ (s.seen state.objects)[address]? = some (.record "Hypothesis" [("binder", binder), ("type", x)]) ∧ Held (s.seen state.objects) type x)) := by
   obtain ⟨steps, budget, depth_, fields, there, is_field⟩ := is.recorded
   obtain ⟨⟨items, items_there, count, all⟩, before⟩ := is.supposed
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   have part := part_is there
   straight [part, is_field, Site.fields, List.lookup]
   have item := fun locals => binder_list_item id (State.mk locals state.globals state.objects state.world) items_there

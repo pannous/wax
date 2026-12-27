@@ -23,7 +23,7 @@ theorem applying_one_comes (depth : Nat) (less : Below world depth) (judges : �
     (known : argument.Known types) (ha : Held (s.seen state.objects) argument a) (first : Judgement world function types (s.seen state.objects) f) :
     Calls (checking depth) (key% "λ (fn λ<Checker>, Checked, Term) -> Checked" ∈ "rules_walked (Checker, Term) -> Checked") [f, a] state (Comes world types s state (Judgement world (.apply function argument)))
       [(variable% "c" ∈ "rules_walked (Checker, Term) -> Checked", .object s.checker)] := by
-  refine Calls.right (function := _) (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := _) (by known) (by rfl) (by rfl) fun depth _ => ?_
   straight []
   onward judges depth (by omega) (state := State.mk _ _ _ _) (by exact h) (by exact shares) (by exact ha) known
   rintro second _ ⟨types1, objects1, rfl, since1, judged⟩
@@ -39,7 +39,7 @@ theorem applying_comes (depth : Nat) (less : Below world depth) (judges : ∀ le
       (Comes world types s state (Judgement world (function.applied given))) := by
   have walks (value : Value) : Gives exported (key% "walked (list<Term>) -> list<Term>") [value] value := by word_does []
   obtain ⟨address, items, rfl, there, long, each⟩ := _root_.id all
-  refine Calls.right (function := function% "fold (list<Term>, Checked, (Checked, Term) -> Checked) -> Checked") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "fold (list<Term>, Checked, (Checked, Term) -> Checked) -> Checked") (by known) (by known) (by rfl) fun depth _ => ?_
   straight [↓(walks _).calls]
   refine (term_list_count _ (by exact hide_sees there (by nofun)) _).mpr ?_
   refine ⟨_, rfl, Meets.times (fun done now => ∃ types' objects', ∃ value, Since world types s state.objects types' objects' ∧ now.objects = objects' ∧ now.globals = state.globals ∧ now.world = state.world ∧
@@ -68,7 +68,7 @@ theorem applying_comes (depth : Nat) (less : Below world depth) (judges : ∀ le
 theorem rules_walked_comes (whole : world.Whole) (depth : Nat) (less : Below world depth) (judges : ∀ less, less < depth → JudgesTerms world less) : Walks world depth := by
   intro types s state term x h shares hx known
   obtain ⟨shape, shaped, reads⟩ := hx.sight hide_sees
-  refine Calls.right (function := function% "rules_walked (Checker, Term) -> Checked") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "rules_walked (Checker, Term) -> Checked") (by known) (by known) (by rfl) fun depth _ => ?_
   cases term <;> simp only [Shaped] at shaped
   case bound =>
     subst shaped

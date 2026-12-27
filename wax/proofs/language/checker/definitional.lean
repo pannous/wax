@@ -27,7 +27,7 @@ theorem kept_pair_comes (depth : Nat) {one other : Term} {x y : Value} {state : 
 
 theorem proofs_equal_comes (depth : Nat) (less : Below world depth) : Compares (key% "proofs_equal (Checker, Term, Term, Comparer?) -> bool") world depth := by
   intro types s state one other x y h shares hx hy fits fits'
-  refine Calls.right (function := function% "proofs_equal (Checker, Term, Term, Comparer?) -> bool") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "proofs_equal (Checker, Term, Term, Comparer?) -> bool") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   onward (less depth (by omega)).typed (state := State.mk _ _ _ _) (by exact h) (by exact shares) (by exact hx) fits
   rintro t _ ⟨types1, objects1, rfl, since1, type, held1, typed, fits1⟩
@@ -51,7 +51,7 @@ theorem is_literal_is {term : Term} {x : Value} {seen : List Object} (state : St
     Calls exported (key% "is_literal (Term) -> bool") [x] state (Right fun value after => after = state ∧ ∃ yes, value = .truth yes) := by
   obtain ⟨shape, shaped, reads⟩ := hx.sight sees
   have counts (locals : List (String × Value)) : Calls exported (key% "is_count (Term) -> bool") [x] (State.mk locals state.globals state.objects state.world) (Right fun value after => after = State.mk locals state.globals state.objects state.world ∧ ∃ yes, value = .truth yes) := by
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     cases term <;> simp only [Shaped] at shaped
     all_goals
       first
@@ -60,7 +60,7 @@ theorem is_literal_is {term : Term} {x : Value} {seen : List Object} (state : St
         | obtain ⟨_, _, _, rfl, _⟩ := shaped
         | obtain ⟨_, _, rfl, _⟩ := shaped
       straight [reads]
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight []
   onward counts _
   rintro _ _ ⟨rfl, yes, rfl⟩
@@ -77,7 +77,7 @@ theorem is_literal_is {term : Term} {x : Value} {seen : List Object} (state : St
 theorem literal_opened_comes (whole : world.Whole) (depth : Nat) (less : Below world depth) : Compares (key% "literal_opened (Checker, Term, Term, Comparer?) -> bool") world depth := by
   intro types s state one other x y h shares hx hy fits fits'
   have none : Since world types s state.objects types state.objects := .here h
-  refine Calls.right (function := function% "literal_opened (Checker, Term, Term, Comparer?) -> bool") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "literal_opened (Checker, Term, Term, Comparer?) -> bool") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   onward is_literal_is (State.mk _ _ _ _) (by exact hide_sees) hx
   rintro _ _ ⟨rfl, literal, rfl⟩
@@ -114,7 +114,7 @@ theorem eta_comes (depth : Nat) (less : Below world depth) : Compares (key% "eta
   have none : Since world types s state.objects types state.objects := .here h
   obtain ⟨shape, shaped, reads⟩ := hx.sight hide_sees
   obtain ⟨shape', shaped', reads'⟩ := hy.sight hide_sees
-  refine Calls.right (function := function% "eta (Checker, Term, Term, Comparer?) -> bool") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "eta (Checker, Term, Term, Comparer?) -> bool") (by known) (by known) (by rfl) fun depth _ => ?_
   cases one <;> simp only [Shaped] at shaped
   case lambda domain body =>
     obtain ⟨binder, a, b, rfl, ha, hb⟩ := shaped
@@ -174,13 +174,13 @@ theorem One.whole {id : Int} {objects : List Object} {value : Value} (whole : wo
 /-- Two terms of a structure without fields. -/
 theorem fieldless_equal_comes (whole : world.Whole) (depth : Nat) (less : Below world depth) : Compares (key% "fieldless_equal (Checker, Term, Term, Comparer?) -> bool") world depth := by
   intro types s state one other x y h shares hx hy fits fits'
-  refine Calls.right (function := function% "fieldless_equal (Checker, Term, Term, Comparer?) -> bool") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "fieldless_equal (Checker, Term, Term, Comparer?) -> bool") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   onward (less depth (by omega)).typed (state := State.mk _ _ _ _) (by exact h) (by exact shares) (by exact hx) fits
   rintro t _ ⟨types1, objects1, rfl, since1, type, held1, typed, fits1⟩
   have structured (locals : List (String × Value)) : Calls (checking depth) (key% "structure_of (Checker, Term) -> InductiveFacts?") [.object s.checker, t] (State.mk locals state.globals objects1 state.world)
       (Comes world types1 s (State.mk locals state.globals objects1 state.world) fun types objects value => value = .nothing ∨ (∃ address, value = .object address) ∧ ∃ simple : Term, Computes world types type simple ∧ simple.head.is simple.head.id ∧ One world simple.head.id objects value ∧ Plain world simple.head.id) := by
-    refine Calls.right (function := function% "structure_of (Checker, Term) -> InductiveFacts?") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+    refine Calls.right (function := function% "structure_of (Checker, Term) -> InductiveFacts?") (by known) (by known) (by rfl) fun depth _ => ?_
     obtain ⟨steps, budget, depth_, fields⟩ := since1.stands.reads
     straight [fields, Site.fields, List.lookup]
     onward (less depth (by omega)).computed (state := State.mk _ _ _ _) (by exact since1.stands) (by exact shares) (by exact held1) fits1
@@ -231,7 +231,7 @@ theorem structure_eta_comes (whole : world.Whole) (depth : Nat) (less : Below wo
   intro types s state one other x y h shares hx hy fits fits'
   have none : Since world types s state.objects types state.objects := .here h
   obtain ⟨steps, budget, depth_, fields⟩ := h.reads
-  refine Calls.right (function := function% "structure_eta (Checker, Term, Term, Comparer?) -> bool") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "structure_eta (Checker, Term, Term, Comparer?) -> bool") (by known) (by known) (by rfl) fun depth _ => ?_
   straight [fields, Site.fields, List.lookup]
   onward head_is one x (State.mk _ _ _ _) (by exact hide_sees) hx
   rintro lead _ ⟨rfl, hl⟩
@@ -303,7 +303,7 @@ theorem structure_eta_comes (whole : world.Whole) (depth : Nat) (less : Below wo
       obtain ⟨given_at, items, rfl, given_there, given_long, each⟩ := all.seen ((((since2.then since3).then since4).then since5).then next).sees
       have inside : single.parameters + done < one.arguments.length := by omega
       obtain ⟨u, u_at, hu⟩ := each (single.parameters + done) one.arguments[single.parameters + done] (by simp [inside])
-      refine Calls.right (function := _) (by rfl) (by rfl) (by rfl) fun last _ => ?_
+      refine Calls.right (function := _) (by known) (by rfl) (by rfl) fun last _ => ?_
       straight [↓(added _ _).calls]
       onward term_list_item _ _ (by exact hide_sees given_there (by nofun))
       rintro _ _ ⟨rfl, -, is⟩
@@ -347,7 +347,7 @@ theorem structure_eta_comes (whole : world.Whole) (depth : Nat) (less : Below wo
 theorem both_ways_comes (key : String) (depth : Nat) (rule : ∀ less, less < depth → Compares key world less) {one other : Term} {x y : Value} {state : State} (h : Stands world types s state.objects) (shares : state.globals = s.shared)
     (hx : Held (s.seen state.objects) one x) (hy : Held (s.seen state.objects) other y) (fits : Fit world types 0 one) (fits' : Fit world types 0 other) :
     Calls (checking depth) (key% "both_ways (Checker, Term, Term, Comparer?, (Checker, Term, Term, Comparer?) -> bool) -> bool") [.object s.checker, x, y, .nothing, .function key []] state (Comes world types s state (Equals world one other)) := by
-  refine Calls.right (function := function% "both_ways (Checker, Term, Term, Comparer?, (Checker, Term, Term, Comparer?) -> bool) -> bool") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "both_ways (Checker, Term, Term, Comparer?, (Checker, Term, Term, Comparer?) -> bool) -> bool") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   refine ⟨_, _, ⟨rfl, rfl⟩, ?_⟩
   onward rule depth (by omega) (state := State.mk _ _ _ _) (by exact h) (by exact shares) (by exact hx) (by exact hy) fits fits'
@@ -360,7 +360,7 @@ theorem both_ways_comes (key : String) (depth : Nat) (rule : ∀ less, less < de
   exact ⟨types2, _, rfl, since1.then since2, yes, rfl, fun is => .turned (means is)⟩
 theorem unlike_equal_comes (whole : world.Whole) (depth : Nat) (less : Below world depth) : Compares (key% "unlike_equal (Checker, Term, Term, Comparer?) -> bool") world depth := by
   intro types s state one other x y h shares hx hy fits fits'
-  refine Calls.right (function := function% "unlike_equal (Checker, Term, Term, Comparer?) -> bool") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "unlike_equal (Checker, Term, Term, Comparer?) -> bool") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   onward both_ways_comes _ depth (fun less_ _ => literal_opened_comes whole less_ (less.under (by omega))) (state := State.mk _ _ _ _) (by exact h) (by exact shares) (by exact hx) (by exact hy) fits fits'
   rintro _ _ ⟨types1, objects1, rfl, since1, yes, rfl, means⟩
@@ -395,7 +395,7 @@ theorem unlike_equal_comes (whole : world.Whole) (depth : Nat) (less : Below wor
 theorem unfolding_place_is (whole : world.Whole) (depth : Nat) {term : Term} {x : Value} (state : State) (h : Stands world types s state.objects) (hx : Held (s.seen state.objects) term x) :
     Calls (checking depth) (key% "unfolding_place (Checker, Term) -> int") [.object s.checker, x] state (Right fun value after => after = state ∧ ∃ place : Int, value = .int place) := by
   obtain ⟨steps, budget, depth_, fields⟩ := h.reads
-  refine Calls.right (function := function% "unfolding_place (Checker, Term) -> int") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "unfolding_place (Checker, Term) -> int") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   onward head_is term x (State.mk _ _ _ _) (by exact hide_sees) hx
   rintro lead _ ⟨rfl, hl⟩

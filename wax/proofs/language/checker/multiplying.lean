@@ -66,7 +66,7 @@ theorem product_makes {x y : Nat} {one two : Value} (state : State) (first : Who
   obtain ⟨b, bs, rfl, brecord, bhere, _⟩ := id ysized
   have ahere' : state.objects[as]? = some (.list (digits xs)) := ahere
   have bhere' : state.objects[bs]? = some (.list (digits ys)) := bhere
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [part_is arecord, List.lookup]
   refine (int_list_count _ (by exact ahere') _).mpr ?_
   straight [part_is brecord, List.lookup]
@@ -79,7 +79,7 @@ theorem product_makes {x y : Nat} {one two : Value} (state : State) (first : Who
   straight []
   have zeroed (place : Nat) (item : Value) (is : (ints 0 (xs.length + ys.length))[place]? = some item) (now : State) : Calls exported (key% "λ (fn λ, int) -> int" ∈ "product (Magnitude, Magnitude) -> Magnitude") [item] now
       (Right fun value after => after = now ∧ (digits (List.replicate (xs.length + ys.length) 0))[place]? = some value) [] := by
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight []
     have := (List.getElem?_eq_some_iff.mp is).1
     simp [ints] at this

@@ -36,7 +36,7 @@ def Measuring (n : Nat) (base : State) (rest : Nat) (now : State) : Prop :=
   ∃ low : List Nat, worth low + 1000000000 ^ low.length * rest = n ∧ Bounded low ∧ (rest = 0 → Topped low) ∧ now.read (measuring% "limbs") = some (.object base.objects.length) ∧ now.read (measuring% "rest") = some (.int rest) ∧
     now.globals = base.globals ∧ now.world = base.world ∧ now.objects = base.objects ++ [.list (digits low)]
 theorem magnitude_counted (n : Nat) (state : State) : Calls exported (key% "magnitude (int) -> Magnitude") [.int n] state (Sizes state n) := by
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight []
   refine Meets.loop (Measuring n state) ?_ n _ ⟨[], by simp [worth], by simp [Bounded], by simp [Topped], by reads, by reads, rfl, rfl, rfl⟩
   rintro rest ⟨locals, _, _, _⟩ ⟨low, same, bounded, topped, limbs_is, rest_is, rfl, rfl, rfl⟩
@@ -93,12 +93,12 @@ theorem firm_made {objects more : List Object} {n changing : Nat} {value : Value
 theorem lesser (a b : Int) : Gives exported (key% "min (int, int) -> int") [.int a, .int b] (.int (min a b)) := by word_does [↓(below _ _).calls]; omega
 theorem division_makes (quotient rest : Value) (state : State) (post : Post) : Calls exported (key% "Division (Magnitude, Magnitude) -> Division") [quotient, rest] state post ↔
     post (.value (.object state.objects.length)) { state with objects := state.objects ++ [.record "Division" [("quotient", quotient), ("rest", rest)]] } := by
-  refine Calls.known (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.known (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does
 /-- The top limb of a size that is not 0. -/
 theorem top_limb {limbs : List Nat} {address : Nat} (state : State) (there : state.objects[address]? = some (.list (digits limbs))) (some_limb : 0 < limbs.length) (post : Post) :
     Calls exported (key% "last (list<int>) -> int") [.object address] state post ↔ post (.value (.int (limbs.getD (limbs.length - 1) 0 : Nat))) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   have counts := fun locals post => int_list_count (State.mk locals state.globals state.objects state.world) there post
   have reads := fun locals post => limb_read (State.mk locals state.globals state.objects state.world) there (place := limbs.length - 1) (by omega) post
   rw [show ((limbs.length - 1 : Nat) : Int) + 1 = limbs.length by omega] at reads

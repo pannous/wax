@@ -25,7 +25,7 @@ macro_rules
           Calls exported (key% $sought) [.object list, .function key held] state (Right fun value after => after = state ∧
             ((value = .int 0 ∧ ∀ place < items.length, ¬ fits place) ∨ ∃ place : Nat, value = .int (place + 1) ∧ place < items.length ∧ fits place ∧ ∀ before < place, ¬ fits before)) := by
         have counts := fun locals post => $(named "_count") (State.mk locals state.globals state.objects state.world) there post
-        refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+        refine Calls.plainly (function := _) (by known) (by rfl) ?_
         straight []
         refine Meets.loop (fun rest now => ∃ done : Nat, rest + done = items.length ∧ (∀ before < done, ¬ fits before) ∧ now.read (variable% "at" ∈ $sought) = some (.int done) ∧ now.read (variable% "xs" ∈ $sought) = some (.object list) ∧ now.read (variable% "fits" ∈ $sought) = some (.function key held) ∧
           now.globals = state.globals ∧ now.world = state.world ∧ now.objects = state.objects) ?_ items.length _ ⟨0, by omega, by omega, by reads, by reads, by reads, rfl, rfl, rfl⟩
@@ -52,7 +52,7 @@ macro_rules
 list_sought term_list "Term"
 theorem leads_is {term : Term} {id : Int} {x y : Value} {seen : List Object} (state : State) (sees : Sees seen state.objects) (hx : Held seen term x) (hy : Named seen id y) :
     Calls exported (key% "λ (fn λ<Term>, Term) -> bool" ∈ "case_place (RecursorFacts, Term) -> int") [y] state (Right fun value after => after = state ∧ ∃ leads, value = .truth leads ∧ (leads = true ↔ term.head.is id)) [((variable% "t" ∈ "case_place (RecursorFacts, Term) -> int"), x)] := by
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight []
   onward head_is term x _ (by exact sees) hx
   rintro lead _ ⟨rfl, hl⟩
@@ -64,7 +64,7 @@ theorem case_place_is {facts : Recursor} {value x : Value} {term : Term} {seen :
     Calls exported (key% "case_place (RecursorFacts, Term) -> int") [value, x] state (Right fun value after => after = state ∧ ∃ place, value = .int place ∧ LeadsTo facts.cases term place) := by
   obtain ⟨address, of_, cases, fields, rules, a, b, c, rfl, there, named, ⟨items, listed, all⟩, counts, rules_there, sum⟩ := says
   have part := part_is (sees there (by nofun))
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [part, List.lookup]
   refine (term_list_sought (fun place => ∃ case, facts.cases[place]? = some case ∧ term.head.is case) (State.mk _ _ _ _) (by exact sees listed (by nofun)) ?_).ends_so ?_
   · intro done item locals at_
@@ -86,10 +86,10 @@ theorem slice_never {items : List Value} {list range : Nat} {start last : Int} (
     Calls exported (key% "slice (list<Term>, Range) -> list<Term>") [.object list, .object range] state (Right fun _ _ => False) := by
   have counts := fun locals post => term_list_count (State.mk locals state.globals state.objects state.world) there post
   have part := part_is ranges
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [part, List.lookup]
   have ends : Calls exported (key% "slice_end (list<Term>, Range) -> int") [.object list, .object range] ⟨[(variable% "xs" ∈ "slice (list<Term>, Range) -> list<Term>", .object list), (variable% "r" ∈ "slice (list<Term>, Range) -> list<Term>", .object range)], state.globals, state.objects, state.world⟩ (Right fun value after => after = ⟨[(variable% "xs" ∈ "slice (list<Term>, Range) -> list<Term>", .object list), (variable% "r" ∈ "slice (list<Term>, Range) -> list<Term>", .object range)], state.globals, state.objects, state.world⟩ ∧ ∃ last, value = .int last) := by
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight [part, List.lookup, ↓counts, ↓(below _ _).calls, ↓(added _ _).calls]
   onward ends
   rintro _ _ ⟨rfl, last, rfl⟩
@@ -107,7 +107,7 @@ theorem dropped_never {terms : List Term} {x : Value} {count : Int} {seen : List
     word_does [↓(below _ _).calls]
     constructor <;> intro h <;> omega
   have counts := fun locals post => hx.counts (State.mk locals state.globals state.objects state.world) sees post
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [↓counts, ↓(least _ _).calls, ↓(subtracted _ _).calls, show min count (terms.length : Int) = count by omega]
   refine (ranged _ _ _ _).mpr ?_
   straight []
@@ -117,7 +117,7 @@ theorem dropped_never {terms : List Term} {x : Value} {count : Int} {seen : List
 /-- The last arguments of a term, which has at least so many. -/
 theorem case_fields_comes {term : Term} {count : Nat} {x : Value} {state : State} (h : Stands world types s state.objects) (hx : Held (s.seen state.objects) term x) :
     Calls exported (key% "case_fields (Term, int) -> list<Term>") [x, .int count] state (Comes world types s state fun _ objects value => count ≤ term.arguments.length ∧ AllHeld objects (term.arguments.drop (term.arguments.length - count)) value) := by
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight []
   onward arguments_comes (by exact h) hx
   rintro one _ ⟨types1, objects1, rfl, since1, h1⟩

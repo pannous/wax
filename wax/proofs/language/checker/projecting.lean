@@ -26,13 +26,13 @@ theorem type_place_is {block : Block} {id : Int} {value x : Value} {seen : List 
   obtain ⟨address, fields, written, levels, families, constants, indices, counts, ids, rfl, there, -, -, -, -, types_is, constants_there, -⟩ := says
   obtain ⟨list, items, rfl, listed, long, each⟩ := constants_there.item
   have part := part_is (sees there (by nofun))
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [part, types_is]
   refine (term_list_sought (fun place => id ≠ 0 ∧ ∃ family, block.families[place]? = some family ∧ family.id = id) (State.mk _ _ _ _) (by exact sees listed (by nofun)) ?_).ends_so ?_
   · intro done item locals at_
     obtain ⟨family, family_at, named⟩ := each done item at_
     obtain ⟨levels, held⟩ := Named.is.mp named
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight []
     refine (is_constant_of (State.mk _ _ _ _) (by exact sees) held hx).ends_so ?_
     rintro _ _ ⟨rfl, rfl⟩
@@ -61,7 +61,7 @@ theorem One.single {id : Int} {objects : List Object} {value : Value} {block : B
 optional_words facts "InductiveFacts"
 theorem inductive_facts_is (depth : Nat) {environment x : Value} {term : Term} {seen : List Object} (state : State) (sees : Sees seen state.objects) (h : Tells world seen environment) (hx : Held seen term x) :
     Calls (checking depth) (key% "inductive_facts (Environment, Term) -> InductiveFacts?") [environment, x] state (Right fun value after => after = state ∧ (value = .nothing ∨ (∃ declared, world.declared term.id = some declared) ∧ ∃ block, world.block term.id = some block ∧ Blocks seen block value)) := by
-  refine Calls.right (function := function% "inductive_facts (Environment, Term) -> InductiveFacts?") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "inductive_facts (Environment, Term) -> InductiveFacts?") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   onward constant_id_of _ (by exact sees) hx
   rintro _ _ ⟨rfl, rfl⟩
@@ -81,7 +81,7 @@ theorem inductive_facts_is (depth : Nat) {environment x : Value} {term : Term} {
 rests_on inductive_facts_is
 theorem one_case_facts_is (depth : Nat) {environment x : Value} {id : Int} {seen : List Object} (state : State) (sees : Sees seen state.objects) (h : Tells world seen environment) (hx : Named seen id x) :
     Calls (checking depth) (key% "one_case_facts (Environment, Term) -> InductiveFacts?") [environment, x] state (Right fun value after => after = state ∧ (value = .nothing ∨ (∃ address, value = .object address) ∧ One world id seen value)) := by
-  refine Calls.right (function := function% "one_case_facts (Environment, Term) -> InductiveFacts?") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "one_case_facts (Environment, Term) -> InductiveFacts?") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   obtain ⟨levels_, constant⟩ := Named.is.mp hx
   onward inductive_facts_is depth _ (by exact sees) h constant
@@ -145,7 +145,7 @@ theorem block_case_comes {block : Block} {family : Family} {case : Case} {place 
   obtain ⟨list2, items2, rfl, listed2, -, each2⟩ := ids_there.item
   obtain ⟨levels, held⟩ := Named.is.mp hx
   obtain ⟨shape, ⟨name, list3, rfl, listed3⟩, reads⟩ := held.sight hide_sees
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight []
   onward own _
   rintro _ _ ⟨rfl, rfl⟩
@@ -176,7 +176,7 @@ theorem block_case_comes {block : Block} {family : Family} {case : Case} {place 
   obtain ⟨other, at', address7, name7, type7, rfl, there7, -⟩ := each6 _ _ (item_at (by omega))
   rw [cases_are] at at'; cases at'
   have levels_is : ∀ locals, Calls exported (key% "constant_levels (Term) -> list<Level>") [x] ⟨locals, state.globals, state.objects, state.world⟩ (Right fun value after => after = ⟨locals, state.globals, state.objects, state.world⟩ ∧ value = .object list3) := fun locals => by
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight [reads]
   straight [part_is (hide_sees there7 (by nofun)), List.lookup]
   onward levels_is _
@@ -201,7 +201,7 @@ theorem field_of_comes (depth : Nat) (whole : world.Whole) (less : Below world d
   intro types s state owner field of x y h shares named hy low fits
   have none : Since world types s state.objects types state.objects := .here h
   obtain ⟨steps, budget, depth_, fields⟩ := h.reads
-  refine Calls.right (function := function% "field_of (Checker, Term, int, Term) -> Term?") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "field_of (Checker, Term, int, Term) -> Term?") (by known) (by known) (by rfl) fun depth _ => ?_
   straight [fields, Site.fields, List.lookup]
   onward one_case_facts_is depth _ (by exact hide_sees) h.tells named
   rintro value _ ⟨rfl, rfl | ⟨⟨address, rfl⟩, real, block, case, family, place, known, says, at_, is, indices_none, cases_are, first⟩⟩

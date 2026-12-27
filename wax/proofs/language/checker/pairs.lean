@@ -12,7 +12,7 @@ theorem any_pair {means : Prop} {list : Nat} {items : List Value} {test : String
     Calls exported (key% "any (list<Kept>, (Kept) -> bool) -> bool") [.object list, .function test held] state (Right (Yes means state)) := by
   have searched (locals : List (String × Value)) : Calls exported (key% "index_where (list<Kept>, (Kept) -> bool) -> int") [.object list, .function test held] (State.mk locals state.globals state.objects state.world)
       (Right fun value after => ∃ (found : Int) (more : List Object), value = .int found ∧ after = State.mk locals state.globals (state.objects ++ more) state.world ∧ (found > 0 → means)) := by
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight []
     refine Meets.loop (fun rest now => ∃ done : Nat, rest + done = items.length ∧ now.read (searching% "at") = some (.int done) ∧ now.read (searching% "xs") = some (.object list) ∧ now.read (searching% "fits") = some (.function test held) ∧
       now.globals = state.globals ∧ now.world = state.world ∧ ∃ more, now.objects = state.objects ++ more) ?_ items.length _ ⟨0, by omega, by reads, by reads, by reads, rfl, rfl, [], by simp⟩
@@ -29,7 +29,7 @@ theorem any_pair {means : Prop} {list : Nat} {items : List Value} {test : String
     rintro _ _ ⟨yes, others, rfl, rfl, means⟩
     turning [read_made, write_made]
     exact ⟨fun yes_is => ⟨⟨more ++ others, by simp⟩, means yes_is⟩, fun _ => ⟨rest - 1, by omega, done + 1, by omega, by simp, xs_is, fits_is, more ++ others, by simp⟩⟩
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight []
   onward searched _
   rintro _ _ ⟨found, more, rfl, rfl, is⟩
@@ -50,7 +50,7 @@ theorem kept_pair_is (depth : Nat) {own : Nat → Bool} {good : Term → Term �
         (State.mk locals state.globals (state.objects ++ more) state.world) (Right (Yes (good a b) (State.mk locals state.globals (state.objects ++ more) state.world))) := by
     refine any_pair _ listed fun item is others locals => ?_
     obtain ⟨of, result, keeps, well⟩ := each _ is
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     have sees : Sees (hide own state.objects) (hide own (state.objects ++ more ++ others)) := by rw [List.append_assoc]; exact hide_grows old _
     obtain ⟨pair, u, v, rfl, pair_there, hu, hv⟩ := keeps.seen sees
     have pair_is := part_is (hide_sees pair_there (by nofun))
@@ -70,7 +70,7 @@ theorem kept_pair_is (depth : Nat) {own : Nat → Bool} {good : Term → Term �
     refine (same_apart _ hv' (hy.seen further) (fun address is => by have := old _ is; simp; omega)).ends_so ?_
     rintro _ _ ⟨yes, more', rfl, rfl, is'⟩
     exact ⟨yes, new ++ more', rfl, by simp only [List.append_assoc], fun yes => is yes_is ▸ is' yes ▸ well⟩
-  refine Calls.right (function := function% "kept_pair (Memory, Term, Term) -> bool") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "kept_pair (Memory, Term, Term) -> bool") (by known) (by known) (by rfl) fun depth _ => ?_
   straight [memory_is, hash_is, List.lookup]
   onward keeps_get _ _ _ mapped
   rintro found after ⟨rfl, found_is⟩

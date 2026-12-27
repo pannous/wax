@@ -62,7 +62,7 @@ simproc ↓calls_stay (Calls _ _ _ _ _ _) := fun call => do
   unless parts.size == 6 do throwError "odd {parts.size} {repr call}"
   if let .lit (.strVal key) := parts[1]! then
     if parts[0]!.isAppOf ``checking && !endless.contains key then
-      let other := mkExpectedPropHint (← mkEqRefl (mkConst ``false)) (← mkEq (← mkAppM ``List.contains #[mkConst ``endless, mkStrLit key]) (mkConst ``false))
+      let other := mkAppN (mkConst ``stays_outside) #[toExpr key.toList, mkStrLit key, mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``String) (mkStrLit key), mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``true)]
       let proof ← mkAppOptM ``ends_as_before #[parts[0]!.getArg! 0, mkStrLit key, parts[2]!, parts[3]!, parts[4]!, parts[5]!, other]
       let some (_, there) := (← inferType proof).iff? | return .continue
       return .visit { expr := there, proof? := ← mkPropExt proof }
@@ -140,12 +140,12 @@ macro_rules
     let named (part : String) := Lean.mkIdentFrom name (name.getId.appendAfter part)
     `(theorem $(named "_count") {address : Nat} {items : List Value} (state : State) (there : state.objects[address]? = some (.list items)) (post : Post) :
           Calls exported (key% $count) [.object address] state post ↔ post (.value (.int items.length)) state := by
-        refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+        refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
         straight [count_operates there]
       theorem $(named "_item") {address : Nat} {items : List Value} (at_ : Int) (state : State) (there : state.objects[address]? = some (.list items)) :
           Calls exported (key% $taken) [.object address, .int at_] state (Right fun value after => after = state ∧ Item items at_ value) := by
         have counts := fun locals post => $(named "_count") (State.mk locals state.globals state.objects state.world) there post
-        refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+        refine Calls.of_does (function := _) (by known) (by rfl) ?_
         straight [↓(below _ _).calls, ↓(subtracted _ _).calls, ↓(added _ _).calls, ↓counts, item_operates there]
         refine ⟨fun low => item_right fun value inside is => ⟨rfl, List.mem_of_getElem? is, fun high => by omega⟩, fun high => item_right fun value inside is => ⟨rfl, List.mem_of_getElem? is, fun _ => ?_⟩⟩
         rwa [show (at_ - 1).toNat = at_.toNat - 1 by omega])
@@ -160,7 +160,7 @@ macro_rules
     `(list_reads $name $item
       theorem $(named "_add") {address : Nat} {items : List Value} (value : Value) (state : State) (there : state.objects[address]? = some (.list items)) :
           Calls exported (key% $add) [.object address, value] state (Right fun _ after => after = state.listed address (items ++ [value])) := by
-        refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+        refine Calls.of_does (function := _) (by known) (by rfl) ?_
         straight [add_operates there, State.listed, Right])
 syntax "list_set " ident str : command
 open Lean in
@@ -173,7 +173,7 @@ macro_rules
     `(theorem $(named "_set") {address : Nat} {items : List Value} (value : Value) (at_ : Int) (state : State) (there : state.objects[address]? = some (.list items)) :
           Calls exported (key% $set) [value, .object address, .int at_] state (Right fun result after => ∃ place, (0 < at_ → place = (at_ - 1).toNat) ∧ after = state.listed address (items.set place value)) := by
         have counts := fun locals post => $(named "_count") (State.mk locals state.globals state.objects state.world) there post
-        refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+        refine Calls.of_does (function := _) (by known) (by rfl) ?_
         straight [↓(below _ _).calls, ↓(subtracted _ _).calls, ↓(added _ _).calls, ↓counts, set_operates there]
         constructor <;> (intro; split <;> simp [noItem, called, Right, State.listed]) <;> exact ⟨_, by omega, rfl⟩)
 list_words int_list "int"
@@ -192,7 +192,7 @@ list_set kept_list "list<Kept>"
 /-- The last item taken off a list. -/
 theorem int_list_pop {address : Nat} {items : List Value} (state : State) (there : state.objects[address]? = some (.list items)) :
     Calls exported (key% "pop (list<int>) -> int") [.object address] state (Right fun _ after => after = state.listed address items.dropLast) := by
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   straight [pop_operates there]
   cases items.getLast? <;> simp [noneLeft, called, Right, State.listed]
 
@@ -214,9 +214,9 @@ theorem worded_words (name : String) (values : List Value) : Words (worded name 
 theorem Integral.reinterpreted {value : Value} (is : Integral value) (state : State) : state.operate "int.reinterpret_i64" [value] = (state, .value value) := by obtain ⟨n, rfl | rfl⟩ := is <;> rfl
 /-- An operation on ints given a word that is none: nothing is said of the run, so any claim of its value holds. -/
 theorem below_bare {n : Int} {b : Value} {gives : Value → State → Prop} (state : State) : Calls exported (key% "< (int, int) -> bool") [.bare n, b] state (Right gives) := by
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [of_word, worded, called, Right, wordRows]
 theorem added_bare {n : Int} {b : Value} {gives : Value → State → Prop} (state : State) : Calls exported (key% "+ (int, int) -> int") [.bare n, b] state (Right gives) := by
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [of_word, worded, called, Right, wordRows]
 end Language.Kernel

@@ -96,7 +96,7 @@ theorem Walked.put (h : Walked slots passed slot (.int n)) (empty : slots[cell s
   rw [List.getElem?_set_ne this, held]
 end
 theorem position_fixed {at_ : Value} (whole : Integral at_) (state : State) : Calls exported (key% "position_of_index (int) -> int") [at_] state (Right fun value after => after = state ∧ ∃ n, at_ = .int n ∧ value = .int (if n < 0 then n else n + 1)) := by
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   obtain ⟨n, rfl | rfl⟩ := whole
   · straight [↓(below _ _).calls, ↓(added _ _).calls]
     exact ⟨fun low => fun no => absurd no (by omega), fun high no => absurd no (by omega)⟩
@@ -113,7 +113,7 @@ theorem slot_read {address : Nat} {items : List Value} (n : Int) (state : State)
   have counts := fun locals post => int_list_count (State.mk locals state.globals state.objects state.world) there post
   rw [← cell_is]
   generalize (if n < 0 then n else n + 1) = at_
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   straight [↓(below _ _).calls, ↓(subtracted _ _).calls, ↓(added _ _).calls, ↓counts, item_operates there]
   exact ⟨fun low => item_right fun value inside is => ⟨rfl, by rw [ite_eq_left low]; exact is⟩, fun high => item_right fun value inside is => ⟨rfl, by rw [ite_eq_right (by omega), show (at_ - 1).toNat = at_.toNat - 1 by omega]; exact is⟩⟩
 theorem slot_put {address : Nat} {items : List Value} (value : Value) (n : Int) (state : State) (there : state.objects[address]? = some (.list items)) :
@@ -121,7 +121,7 @@ theorem slot_put {address : Nat} {items : List Value} (value : Value) (n : Int) 
   have counts := fun locals post => int_list_count (State.mk locals state.globals state.objects state.world) there post
   rw [← cell_is]
   generalize (if n < 0 then n else n + 1) = at_
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   straight [↓(below _ _).calls, ↓(subtracted _ _).calls, ↓(added _ _).calls, ↓counts, set_operates there]
   constructor <;> (intro side; split <;> simp [noItem, called, Right, State.listed]) <;> first | rw [ite_eq_left side] | rw [ite_eq_right (by omega), show (at_ - 1).toNat = at_.toNat - 1 by omega]
 
@@ -178,7 +178,7 @@ macro_rules
           (all : AllPlaces taken) (key_is : all_keys[place]? = some key) :
           Calls (checking depth) (key% $slotted_key) [.object slots, .object keys, .int ((place + 1 : Nat) : Int)] state (Right fun _ after => ∃ more, AllPlaces more ∧ more.length = taken.length ∧ Leads more (Keyed.slot key taken.length) (place + 1) ∧
             (∀ slot other, other ≠ 0 → Leads taken slot other → Leads more slot other) ∧ after = state.listed slots more) := by
-        refine Calls.right (function := function% $slotted_key) (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+        refine Calls.right (function := function% $slotted_key) (by known) (by known) (by rfl) fun depth _ => ?_
         straight []
         onward $(listing "_item") _ _ (by exact keys_there)
         rintro found after ⟨rfl, -, item⟩
@@ -215,7 +215,7 @@ macro_rules
       theorem $(named "_index") {keys : List $type} {address : Nat} (key : $type) (state : State) (there : state.objects[address]? = some (.list (keys.map $held))) :
           Calls exported (key% $index_key) [.object address, $held key] state (Right fun value after => after = state ∧ Placed keys key value) := by
         have counts := fun locals post => $(listing "_count") (State.mk locals state.globals state.objects state.world) there post
-        refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+        refine Calls.plainly (function := _) (by known) (by rfl) ?_
         straight [↓counts, ↓(subtracted _ _).calls, ↓(added _ _).calls]
         refine Meets.each (fun done now => now.read (variable% "xs" ∈ $index_key) = some (.object address) ∧ now.read (variable% "item" ∈ $index_key) = some ($held key) ∧ now.read (variable% "first·" ∈ $index_key) = some (.int 1) ∧ now.globals = state.globals ∧ now.world = state.world ∧ now.objects = state.objects ∧ ∀ before : Nat, before < done → keys[before]? ≠ some key)
           keys.length rfl ?_ ⟨by reads, by reads, by reads, rfl, rfl, rfl, fun _ no => absurd no (by omega)⟩ ?_
@@ -245,7 +245,7 @@ key_words "text"
 
 theorem empty_is {address : Nat} {items : List Value} (state : State) (there : state.objects[address]? = some (.list items)) (post : Post) : Calls exported (key% "empty (list<int>) -> bool") [.object address] state post ↔ post (.value (.truth items.isEmpty)) state := by
   have counts := fun locals post => int_list_count (State.mk locals state.globals state.objects state.world) there post
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   straight [↓counts, ↓(same_ints _ _).calls]
   cases items <;> rfl
 theorem AllPlaces.dropLast {items : List Value} (h : AllPlaces items) : AllPlaces items.dropLast := fun _ is => h _ (List.dropLast_subset _ is)
@@ -255,7 +255,7 @@ theorem AllPlaces.more {items : List Value} (h : AllPlaces items) (n : Nat) : Al
   · exact ⟨n, by simpa using is⟩
 theorem wanted_is (count : Nat) (state : State) : Calls exported (key% "slots_wanted (int) -> int") [.int count] state (Right fun value after => after = state ∧ ∃ size : Int, value = .int size) := by
   have from_ : Gives exported (key% "INDEXED_FROM () -> int") [] (.int 8) := by word_does []
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [↓from_.calls, ↓(at_most _ _).calls, ↓(multiplied _ _).calls]
   intro _
   refine Meets.loop (fun rest now => ∃ size : Int, 0 < size ∧ rest = (2 * count - size).toNat ∧ now.read (variable% "size" ∈ "slots_wanted (int) -> int") = some (.int size) ∧ now.read (variable% "count" ∈ "slots_wanted (int) -> int") = some (.int count) ∧
@@ -357,19 +357,19 @@ macro_rules
     let key_count := Syntax.mkStrLit s!"# (list<{k}>) -> int"
     let set_key := Syntax.mkStrLit s!"set ({v}, map<{k}, {v}>, {k}) -> ø"
     `(theorem $(named "_held_keys") {keys : List $type} {values : List Value} {map : Nat} {places : Nat × Nat × Nat} {said : List Value → Prop} (state : State) (is : MapHeld $kind state.objects keys values map places said) (post : Post) : Calls exported (key% $keys_key) [.object map] state post ↔ post (.value (.object places.1)) state := by
-        refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+        refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
         body_does [State.part, Object.fields, is.1]
       theorem $(named "_held_values") {keys : List $type} {values : List Value} {map : Nat} {places : Nat × Nat × Nat} {said : List Value → Prop} (state : State) (is : MapHeld $kind state.objects keys values map places said) (post : Post) : Calls exported (key% $values_key) [.object map] state post ↔ post (.value (.object places.2.1)) state := by
-        refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+        refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
         body_does [State.part, Object.fields, is.1]
       theorem $(named "_held_slots") {keys : List $type} {values : List Value} {map : Nat} {places : Nat × Nat × Nat} {said : List Value → Prop} (state : State) (is : MapHeld $kind state.objects keys values map places said) (post : Post) : Calls exported (key% $slots_key) [.object map] state post ↔ post (.value (.object places.2.2)) state := by
-        refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+        refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
         body_does [State.part, Object.fields, is.1]
       theorem $(named "_place") (depth : Nat) {keys : List $type} {values : List Value} {map : Nat} {places : Nat × Nat × Nat} (key : $type) (state : State) (is : MapOf $kind state.objects keys values map places) :
           Calls (checking depth) (key% $place_key) [.object map, $held key] state
             (Right fun value after => after = state ∧ Placed keys key value) := by
         obtain ⟨map_there, keys_there, values_there, ⟨slots, all, slots_there⟩, -⟩ := id is
-        refine Calls.right (function := function% $place_key) (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+        refine Calls.right (function := function% $place_key) (by known) (by known) (by rfl) fun depth _ => ?_
         have keys_is := fun locals post => $(named "_held_keys") (State.mk locals state.globals state.objects state.world) is post
         have slots_is := fun locals post => $(named "_held_slots") (State.mk locals state.globals state.objects state.world) is post
         have counts := fun locals post => int_list_count (State.mk locals state.globals state.objects state.world) slots_there post
@@ -424,7 +424,7 @@ macro_rules
           Calls (checking depth) (key% $reslotted_key) [.object map, .truth one_more] state (Right fun _ after => ∃ more, AllPlaces more ∧ (more = [] ∨ Reaches keys more keys.length) ∧ after = state.listed places.2.2 more) := by
         obtain ⟨map_there, keys_there, values_there, ⟨slots, ⟨all, nearly⟩, slots_there⟩, -, apart, -⟩ := id is
         have inside : places.2.2 < state.objects.length := (List.getElem?_eq_some_iff.mp slots_there).1
-        refine Calls.right (function := function% $reslotted_key) (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+        refine Calls.right (function := function% $reslotted_key) (by known) (by known) (by rfl) fun depth _ => ?_
         have keys_is := fun locals post => $(named "_held_keys") (State.mk locals state.globals state.objects state.world) is post
         have slots_is := fun locals post => $(named "_held_slots") (State.mk locals state.globals state.objects state.world) is post
         have counts := fun locals post => int_list_count (State.mk locals state.globals state.objects state.world) slots_there post
@@ -510,7 +510,7 @@ macro_rules
           Calls (checking depth) (key% $set_key) [value, .object map, $held key] state
             (Right fun _ after => Elsewhere state after [places.1, places.2.1, places.2.2] ∧ ∃ keys' values', MapOf $kind after.objects keys' values' map places ∧ Entered keys values key value keys' values') := by
         obtain ⟨map_there, keys_there, values_there, ⟨slots, all, slots_there⟩, one, two, three, length⟩ := id is
-        refine Calls.right (function := function% $set_key) (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+        refine Calls.right (function := function% $set_key) (by known) (by known) (by rfl) fun depth _ => ?_
         have keys_is := fun locals post => $(named "_held_keys") (State.mk locals state.globals state.objects state.world) is post
         have values_is := fun locals post => $(named "_held_values") (State.mk locals state.globals state.objects state.world) is post
         straight []
@@ -560,7 +560,7 @@ macro_rules
     `(theorem $(named "_taken") (depth : Nat) {keys : List $type} {values : List Value} {map : Nat} {places : Nat × Nat × Nat} (key : $type) (state : State) (is : MapOf $kind state.objects keys values map places) :
           Calls (checking depth) (key% $taken_key) [.object map, $held key] state (Right fun value after => after = state ∧ Holds keys values key value) := by
         have values_is := fun locals post => $(named "_held_values") (State.mk locals state.globals state.objects state.world) is post
-        refine Calls.right (function := function% $taken_key) (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+        refine Calls.right (function := function% $taken_key) (by known) (by known) (by rfl) fun depth _ => ?_
         straight []
         onward $(named "_place") _ _ _ is
         rintro _ after ⟨rfl, at_, rfl, found, -⟩
@@ -587,7 +587,7 @@ macro_rules
     `(theorem $(named "_get") (depth : Nat) {keys : List $type} {values : List Value} {map : Nat} {places : Nat × Nat × Nat} (key : $type) (state : State) (is : MapOf $kind state.objects keys values map places) :
           Calls (checking depth) (key% $get_key) [.object map, $held key] state (Right fun value after => after = state ∧ (value = .nothing ∨ Holds keys values key value)) := by
         have values_is := fun locals post => $(named "_held_values") (State.mk locals state.globals state.objects state.world) is post
-        refine Calls.right (function := function% $get_key) (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+        refine Calls.right (function := function% $get_key) (by known) (by known) (by rfl) fun depth _ => ?_
         straight []
         onward $(named "_place") _ _ _ is
         rintro _ after ⟨rfl, at_, rfl, found, -⟩
@@ -612,7 +612,7 @@ macro_rules
     let has_key := Syntax.mkStrLit s!"has (map<{k}, {v}>, {k}) -> bool"
     `(theorem $(named "_has") (depth : Nat) {keys : List $type} {values : List Value} {map : Nat} {places : Nat × Nat × Nat} (key : $type) (state : State) (is : MapOf $kind state.objects keys values map places) :
           Calls (checking depth) (key% $has_key) [.object map, $held key] state (Right fun value after => after = state ∧ ∃ b, value = .truth b ∧ (b = true ↔ key ∈ keys)) := by
-        refine Calls.right (function := function% $has_key) (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+        refine Calls.right (function := function% $has_key) (by known) (by known) (by rfl) fun depth _ => ?_
         straight []
         onward $(named "_place") _ _ _ is
         rintro _ after ⟨rfl, at_, rfl, found, absent⟩

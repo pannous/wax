@@ -31,6 +31,7 @@ macro_rules
         have fails (value : Value) : Gives exported (key% $failed) [value] (.truth false) := by word_does []
         word_does [↓($(named "_missing") (.inr ⟨⟨address, rfl⟩, rfl⟩)).calls, ↓(inverted _).calls, ↓(fails _).calls])
 optional_words term "Term"
+optional_words listed_ints "list<int>"
 
 /-! ### Lists of terms -/
 
@@ -40,7 +41,7 @@ theorem extended_is {a b : Nat} {items others : List Value} (state : State) (apa
   have walks (value : Value) : Gives exported (key% "walked (list<Term>) -> list<Term>") [value] value := by word_does []
   have low := (List.getElem?_eq_some_iff.mp there).1
   have unchanged : state.objects = state.objects.set a (.list items) := by have := (List.getElem?_eq_some_iff.mp there).2; rw [← this, List.set_getElem_self]
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [↓(walks _).calls]
   refine (term_list_count _ (by exact beside) _).mpr ?_
   refine ⟨_, rfl, Meets.each (fun done now => now.read (extending% "xs") = some (.object a) ∧ now.read (extending% "held·") = some (.object b) ∧ now.globals = state.globals ∧ now.world = state.world ∧
@@ -65,7 +66,7 @@ theorem mapped_ints {items results : List Value} {list : Nat} {state : State} {k
     (each : ∀ (place : Nat) item, items[place]? = some item → ∀ more now, now.objects = state.objects ++ more → Calls exported key [item] now (Right fun value after => after = now ∧ results[place]? = some value) held) :
     Calls exported (key% "map (list<int>, (int) -> Term) -> list<Term>") [.object list, .function key held] state (Right fun value after => Joined state results value after) := by
   have walks (value : Value) : Gives exported (key% "walked (list<int>) -> list<int>") [value] value := by word_does []
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [↓(walks _).calls]
   refine (int_list_count _ (by exact kept _ there) _).mpr ?_
   refine ⟨_, rfl, Meets.each (fun done now => now.read (making% "held·") = some (.object list) ∧ now.read (making% "f") = some (.function key held) ∧ now.read (making% "out") = some (.object state.objects.length) ∧ now.globals = state.globals ∧ now.world = state.world ∧
@@ -93,7 +94,7 @@ theorem mapped_ints {items results : List Value} {list : Nat} {state : State} {k
 
 theorem reversed_is {items : List Value} {list : Nat} (state : State) (there : state.objects[list]? = some (.list items)) :
     Calls exported (key% "reverse (list<Term>) -> list<Term>") [.object list] state (Right fun value after => Joined state items.reverse value after) := by
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight []
   refine (term_list_count _ (by exact there) _).mpr ?_
   straight []
@@ -107,7 +108,7 @@ theorem reversed_is {items : List Value} {list : Nat} (state : State) (there : s
     obtain ⟨within, rfl⟩ : place < items.length ∧ item = .int (1 + place) := by
       have := List.getElem?_eq_some_iff.mp is; obtain ⟨low, is⟩ := this; exact ⟨by simpa [ints] using low, by rw [← is]; simp [ints]⟩
     have there' : now.objects[list]? = some (.list items) := by rw [same]; simp only [List.append_assoc]; exact kept _ there
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight []
     refine (term_list_count _ (by exact there') _).mpr ?_
     straight [↓(added _ _).calls, ↓(subtracted _ _).calls]
@@ -149,7 +150,7 @@ theorem Term.taken_apart (term : Term) : term.head.applied term.arguments = term
     simp only [Term.applied] at ih
     simp only [Term.head, Term.arguments, Term.applied, List.foldl_append, List.foldl_cons, List.foldl_nil, ih]
   | _ => rfl
-theorem head_there : exported.function (key% "head (Term) -> Term") = some (function% "head (Term) -> Term") := by rfl
+theorem head_there : exported.function (key% "head (Term) -> Term") = some (function% "head (Term) -> Term") := by known
 theorem head_is {seen : List Object} (term : Term) : ∀ (x : Value) (state : State), Sees seen state.objects → Held seen term x → Calls exported (key% "head (Term) -> Term") [x] state (Right fun value after => after = state ∧ Held seen term.head value) := by
   induction term with
   | apply function argument ih _ =>
@@ -193,14 +194,14 @@ theorem Holding.reverse {objects : List Object} {terms : List Term} {items : Lis
 macro "taking% " name:str : term => `(variable% $name ∈ "arguments (Term) -> list<Term>")
 theorem added_term {a b : Nat} {items others : List Value} (state : State) (apart : a ≠ b) (there : state.objects[a]? = some (.list items)) (beside : state.objects[b]? = some (.list others)) :
     Calls exported (key% "+= (list<Term>, list<Term>) -> list<Term>") [.object a, .object b] state (Right fun value after => value = .object a ∧ after = state.listed a (items ++ others)) := by
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight []
   onward extended_is _ apart (by exact there) (by exact beside)
   rintro _ _ rfl
   straight [State.listed]
 theorem arguments_is {seen : List Object} (term : Term) (x : Value) (state : State) (sees : Sees seen state.objects) (hx : Held seen term x) :
     Calls exported (key% "arguments (Term) -> list<Term>") [x] state (Right fun value after => ∃ items, Joined state items value after ∧ Holding seen term.arguments items) := by
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight []
   refine Meets.loop (fun rest now => ∃ (left : Term) (y : Value) (taken : List Term) (items : List Value) (more : List Object), rest = sizeOf left ∧ now.read (taking% "rest") = some y ∧ now.read (taking% "found") = some (.object state.objects.length) ∧ Held seen left y ∧
     term.arguments = left.arguments ++ taken.reverse ∧ Holding seen taken items ∧ now.globals = state.globals ∧ now.world = state.world ∧ now.objects = state.objects ++ .list items :: more) ?_ _ _ ⟨term, x, [], [], [], rfl, by reads, by reads, hx, by simp, ⟨rfl, by simp⟩, rfl, rfl, by simp [write_objects]⟩

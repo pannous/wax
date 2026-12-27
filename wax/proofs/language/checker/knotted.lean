@@ -14,7 +14,7 @@ theorem judges_terms (whole : world.Whole) (depth : Nat) : Below world depth →
   exact judgement_comes depth fun below under => rules_walked_comes whole below (less.under (Nat.le_of_lt under)) fun deeper low => ih deeper (Nat.lt_trans low under) (less.under (Nat.le_of_lt (Nat.lt_trans low under)))
 theorem judges (whole : world.Whole) (depth : Nat) (less : Below world depth) : Judges world depth := by
   intro types s state term x h shares hx fits
-  refine Calls.right (function := function% "type_of (Checker, Term) -> Term") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "type_of (Checker, Term) -> Term") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   onward judges_terms whole depth (less.under (by omega)) (state := State.mk _ _ _ _) (by exact h) (by exact shares) (by exact hx) fits.known
   rintro made _ ⟨types1, objects1, rfl, since1, judged⟩

@@ -83,7 +83,7 @@ theorem remembered_is (depth : Nat) {own : Nat → Bool} {good : Term → Term �
   obtain ⟨hash, parts⟩ := (hx.seen hide_sees).parts
   have at_memory := hide_sees at_memory (by nofun)
   have hash_is := fun locals => (parts (State.mk locals state.globals state.objects state.world) rfl).1
-  refine Calls.right (function := function% "remembered (Memory, Term) -> Term?") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "remembered (Memory, Term) -> Term?") (by known) (by known) (by rfl) fun depth _ => ?_
   have memory_is := part_is at_memory
   straight [memory_is, hash_is, List.lookup]
   onward keeps_get _ _ _ mapped

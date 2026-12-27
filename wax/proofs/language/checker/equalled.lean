@@ -35,7 +35,7 @@ macro_rules
 theorem equal_by_rules_comes (whole : world.Whole) (depth : Nat) (less : Below world depth) (folds : ∀ less, less < depth → Folds world less) (unfolds : ∀ less, less < depth → Step (key% "unfolded (Checker, Term) -> Term?") world less)
     {one other : Term} {x y : Value} {state : State} (h : Stands world types s state.objects) (shares : state.globals = s.shared) (hx : Held (s.seen state.objects) one x) (hy : Held (s.seen state.objects) other y) (fits : Fit world types 0 one) (fits' : Fit world types 0 other) :
     Calls (checking depth) (key% "equal_by_rules (Checker, Term, Term) -> bool") [.object s.checker, x, y] state (Comes world types s state (Equals world one other)) := by
-  refine Calls.right (function := function% "equal_by_rules (Checker, Term, Term) -> bool") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "equal_by_rules (Checker, Term, Term) -> bool") (by known) (by known) (by rfl) fun depth _ => ?_
   have less : Below world depth := less.under (by omega)
   straight []
   onward proofs_equal_comes depth less (state := State.mk _ _ _ _) (by exact h) (by exact shares) (by exact hx) (by exact hy) fits fits'
@@ -107,7 +107,7 @@ theorem equal_by_rules_comes (whole : world.Whole) (depth : Nat) (less : Below w
 theorem equal_comes (whole : world.Whole) (depth : Nat) (less : Below world depth) (folds : ∀ less, less < depth → Folds world less) (unfolds : ∀ less, less < depth → Step (key% "unfolded (Checker, Term) -> Term?") world less)
     {one other : Term} {x y : Value} {state : State} (h : Stands world types s state.objects) (shares : state.globals = s.shared) (hx : Held (s.seen state.objects) one x) (hy : Held (s.seen state.objects) other y) (fits : Fit world types 0 one) (fits' : Fit world types 0 other) :
     Calls (checking depth) (key% "equal (Checker, Term, Term) -> bool") [.object s.checker, x, y] state (Comes world types s state (Equals world one other)) := by
-  refine Calls.right (function := function% "equal (Checker, Term, Term) -> bool") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "equal (Checker, Term, Term) -> bool") (by known) (by known) (by rfl) fun depth _ => ?_
   have less : Below world depth := less.under (by omega)
   straight []
   onward same_comes (state := State.mk _ _ _ _) (by exact h) (by exact hx) (by exact hy)

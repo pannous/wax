@@ -18,12 +18,12 @@ theorem induct_major : Gives exported (key% "quotient_major (QuotientPart) -> in
 theorem quotient_stays (depth : Nat) {part : String} {x y : Value} {state : State} (a : part ≠ case% "Lift") (b : part ≠ case% "Induct") :
     Calls (checking depth) (key% "quotient_step (Checker, QuotientPart, list<Term>) -> Term?") [y, .case part [], x] state (Right fun value after => after = state ∧ value = .nothing) := by
   have major : Gives exported (key% "quotient_major (QuotientPart) -> int") [.case part []] (.int 0) := by word_does [↓(same_parts _ _).calls, a, b]
-  refine Calls.right (function := function% "quotient_step (Checker, QuotientPart, list<Term>) -> Term?") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "quotient_step (Checker, QuotientPart, list<Term>) -> Term?") (by known) (by known) (by rfl) fun depth _ => ?_
   straight [↓major.calls, ↓(same_ints _ _).calls]
 
 theorem eliminated_is (depth : Nat) (whole : world.Whole) (less : Below world depth) (computed : ∀ less, less < depth → CaseComputed world less) (standing : ∀ less, less < depth → CaseStanding world less) : Eliminates world depth := by
   intro types s state id levels given x list h shares hx hg fits all
-  refine Calls.right (function := function% "eliminated (Checker, Term, list<Term>) -> Term?") (by rfl) (by rfl) (by rfl) fun depth is => ?_
+  refine Calls.right (function := function% "eliminated (Checker, Term, list<Term>) -> Term?") (by known) (by known) (by rfl) fun depth is => ?_
   obtain ⟨steps, budget, depth_, fields⟩ := h.reads
   have ids := fun locals => constant_id_is (State.mk locals state.globals state.objects state.world) hide_sees hx
   straight [fields, Site.fields, List.lookup]

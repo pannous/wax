@@ -17,15 +17,15 @@ theorem row_placed (depth : Nat) {seen : List Object} {rows : Value} (h : TextRo
   have part := part_is (sees there (by nofun))
   have counts := fun locals post => int_list_count (State.mk locals state.globals state.objects state.world) (sees slots_there (by nofun)) post
   have keys_is : ∀ locals post, Calls exported (key% "held_keys (map<text, text>) -> list<text>") [.object map] (State.mk locals state.globals state.objects state.world) post ↔ post (.value (.object keys)) _ := fun locals post => by
-    refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     body_does [part, List.lookup]
   have slots_is : ∀ locals post, Calls exported (key% "held_slots (map<text, text>) -> list<int>") [.object map] (State.mk locals state.globals state.objects state.world) post ↔ post (.value (.object slots)) _ := fun locals post => by
-    refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     body_does [part, List.lookup]
   have empty_is : ∀ locals post, Calls exported (key% "empty (list<int>) -> bool") [.object slots] (State.mk locals state.globals state.objects state.world) post ↔ post (.value (.truth true)) _ := fun locals post => by
-    refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     body_does [↓counts, ↓(same_ints _ _).calls]
-  refine Calls.right (function := function% "key_place (map<text, text>, text) -> int") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "key_place (map<text, text>, text) -> int") (by known) (by known) (by rfl) fun depth _ => ?_
   straight [↓keys_is, ↓slots_is, ↓empty_is]
   refine (text_placed (names := ["text.equal", "text.join"]) (state := State.mk _ _ _ _) operation ⟨_, rfl, (by exact sees keys_there (by nofun))⟩ _).mpr ?_
   simp only [Post.onValue, List.mem_cons, List.idxOf_cons, List.not_mem_nil, rowPlace]
@@ -39,7 +39,7 @@ theorem row_placed (depth : Nat) {seen : List Object} {rows : Value} (h : TextRo
 theorem quoted_made (value : String) (state : State) : Makes (key% "quoted (text) -> Term") [.text value] state (.quoted value) := by
   have tag : Gives exported (key% "QUOTED_HASH () -> int") [] (.int 21) := by word_does []
   have size : Gives exported (key% "NAME_HASHES () -> int") [] (.int 16777216) := by word_does []
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [↓tag.calls, ↓size.calls, ↓(mixes _ _).calls, ↓(text_hashed _).calls]
   makes made (.quoted value) rfl rfl rfl rfl
 theorem quoted_comes (value : String) {state : State} (h : Stands world types s state.objects) :
@@ -51,7 +51,7 @@ theorem truth_is (holds : Bool) (state : State) (h : Stands world types s state.
   obtain ⟨steps, budget, depth_, fields⟩ := h.reads
   obtain ⟨address, words, log, items, environment_is, environment, -, -, -, ⟨literals, numbers, quotients, literals_is, -, -, speaks, -, -⟩, -⟩ := h.tells
   have part := part_is (hide_sees environment (by nofun))
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   rcases speaks with rfl | ⟨record, number, text, truth, yes, no, a, b, y, n, rfl, there, -, -, hy, hn, -, -, known⟩
   · straight [fields, Site.fields, List.lookup, environment_is, part, literals_is, ↓literals_absent.calls]
   have part' := part_is (hide_sees there (by nofun))
@@ -60,7 +60,7 @@ theorem truth_is (holds : Bool) (state : State) (h : Stands world types s state.
 def folded (operation one other : String) (yes no : Term) : Term := if operation = "text.join" then .quoted (one ++ other) else if one = other then yes else no
 theorem row_has (depth : Nat) {seen : List Object} {rows : Value} (h : TextRows seen rows) (operation : String) (state : State) (sees : Sees seen state.objects) :
     Calls (checking depth) (key% "has (map<text, text>, text) -> bool") [rows, .text operation] state (Right fun value after => after = state ∧ value = .truth (decide (rowPlace operation > 0))) := by
-  refine Calls.right (function := function% "has (map<text, text>, text) -> bool") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "has (map<text, text>, text) -> bool") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   onward row_placed depth h operation (State.mk _ _ _ _) (by exact sees)
   rintro _ _ ⟨rfl, rfl⟩
@@ -71,9 +71,9 @@ theorem row_there (depth : Nat) {seen : List Object} {rows : Value} (h : TextRow
   obtain ⟨map, keys, values, slots, rfl, there, keys_there, values_there, slots_there⟩ := h
   have part := part_is (sees there (by nofun))
   have values_is : ∀ locals post, Calls exported (key% "held_values (map<text, text>) -> list<text>") [.object map] (State.mk locals state.globals state.objects state.world) post ↔ post (.value (.object values)) _ := fun locals post => by
-    refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     body_does [part, List.lookup]
-  refine Calls.right (function := function% "# (map<text, text>, text) -> text") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "# (map<text, text>, text) -> text") (by known) (by known) (by rfl) fun depth _ => ?_
   have values_there := sees values_there (by nofun)
   straight []
   onward placed depth _
@@ -91,7 +91,7 @@ theorem texts_folded_comes (depth : Nat) {operation : String} (is : operation = 
     Calls (checking depth) (key% "texts_folded (Checker, text, Term, Term) -> Term?") [.object s.checker, .text operation, x, y] state (Comes world types s state fun _ objects value => value = .nothing ∨
       ∃ a b yes no, one = .quoted a ∧ other = .quoted b ∧ (operation = "text.equal" → world.truths = some (yes, no)) ∧ Held objects (folded operation a b yes no) value) := by
   obtain ⟨rows, shared_is, rows_there⟩ := h.rows
-  refine Calls.right (function := function% "texts_folded (Checker, text, Term, Term) -> Term?") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "texts_folded (Checker, text, Term, Term) -> Term?") (by known) (by known) (by rfl) fun depth _ => ?_
   obtain ⟨shape, shaped, reads⟩ := hx.sight hide_sees
   obtain ⟨shape', shaped', reads'⟩ := hy.sight hide_sees
   have looks := fun locals globals => row_there depth rows_there is (State.mk locals globals state.objects state.world) (by exact hide_sees)
@@ -151,7 +151,7 @@ theorem row_comes (depth : Nat) (whole : world.Whole) (less : Below world depth)
     (h : Stands world types s state.objects) (shares : state.globals = s.shared) (hg : AllHeld (s.seen state.objects) given x) (fits : ∀ value ∈ given, Fit world types 0 value) :
     Calls (checking depth) (key% "row_step (Checker, text, list<Term>) -> Term?") [.object s.checker, .text operation, x] state (Comes world types s state (Perhaps (Result world ((Term.constant id levels).applied given)))) := by
   obtain ⟨rows, shared_is, rows_there⟩ := h.rows
-  refine Calls.right (function := function% "row_step (Checker, text, list<Term>) -> Term?") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "row_step (Checker, text, list<Term>) -> Term?") (by known) (by known) (by rfl) fun depth _ => ?_
   have counts := fun locals globals post => hg.counts (State.mk locals globals state.objects state.world) hide_sees post
   have has := fun locals globals => row_has depth rows_there operation (State.mk locals globals state.objects state.world) (by exact hide_sees)
   have none : Since world types s state.objects types state.objects := .here h

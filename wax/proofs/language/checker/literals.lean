@@ -13,7 +13,7 @@ theorem ints_from_ints {items results : List Value} {list : Nat} {state : State}
     (each : ∀ (place : Nat) item, items[place]? = some item → ∀ more now, now.objects = state.objects ++ more → Calls exported key [item] now (Right fun value after => after = now ∧ results[place]? = some value) held) :
     Calls exported (key% "map (list<int>, (int) -> int) -> list<int>") [.object list, .function key held] state (Right fun value after => Joined state results value after) := by
   have walks (value : Value) : Gives exported (key% "walked (list<int>) -> list<int>") [value] value := by word_does []
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [↓(walks _).calls]
   refine (int_list_count _ (by exact Language.Kernel.kept _ there) _).mpr ?_
   refine ⟨_, rfl, Meets.each (fun done now => now.read (transforming% "held·") = some (.object list) ∧ now.read (transforming% "f") = some (.function key held) ∧ now.read (transforming% "out") = some (.object state.objects.length) ∧ now.globals = state.globals ∧ now.world = state.world ∧
@@ -41,7 +41,7 @@ theorem ints_from_ints {items results : List Value} {list : Nat} {state : State}
 
 theorem int_list_reversed {items : List Value} {list : Nat} (state : State) (there : state.objects[list]? = some (.list items)) :
     Calls exported (key% "reverse (list<int>) -> list<int>") [.object list] state (Right fun value after => Joined state items.reverse value after) := by
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight []
   refine (int_list_count _ (by exact there) _).mpr ?_
   straight []
@@ -55,7 +55,7 @@ theorem int_list_reversed {items : List Value} {list : Nat} (state : State) (the
     obtain ⟨within, rfl⟩ : place < items.length ∧ item = .int (1 + place) := by
       have := List.getElem?_eq_some_iff.mp is; obtain ⟨low, is⟩ := this; exact ⟨by simpa [ints] using low, by rw [← is]; simp [ints]⟩
     have there' : now.objects[list]? = some (.list items) := by rw [same]; simp only [List.append_assoc]; exact Language.Kernel.kept _ there
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight []
     refine (int_list_count _ (by exact there') _).mpr ?_
     straight [↓(added _ _).calls, ↓(subtracted _ _).calls]
@@ -73,7 +73,7 @@ theorem int_list_folded {items : List Int} {list : Nat} {state : State} {key : S
     (each : ∀ (done : Nat) item, items[done]? = some item → ∀ now, now.objects = state.objects → Calls exported key [.int (sums done), .int item] now (Right fun value after => after = now ∧ value = .int (sums (done + 1))) held) :
     Calls exported (key% "fold (list<int>, int, (int, int) -> int) -> int") [.object list, .int (sums 0), .function key held] state (Right fun value after => after = state ∧ value = .int (sums items.length)) := by
   have walks (value : Value) : Gives exported (key% "walked (list<int>) -> list<int>") [value] value := by word_does []
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [↓(walks _).calls]
   refine (int_list_count _ (by exact there) _).mpr ?_
   refine ⟨_, rfl, Meets.each (fun done now => now.read (summing% "held·") = some (.object list) ∧ now.read (summing% "combined") = some (.function key held) ∧ now.read (summing% "value") = some (.int (sums done)) ∧ now.globals = state.globals ∧ now.world = state.world ∧
@@ -99,7 +99,7 @@ theorem whole_is {n : Nat} {value : Value} (state : State) (is : Whole state.obj
     Calls exported (key% "whole (Magnitude) -> int") [value] state (Grows state fun _ result => result = .int n) := by
   obtain ⟨limbs, ⟨address, list, rfl, record, there, -⟩, rfl, -, -⟩ := is
   have there' : state.objects[list]? = some (.list (digits limbs)) := there
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [part_is record, List.lookup]
   onward int_list_reversed (State.mk _ _ _ _) (by exact there')
   rintro _ _ ⟨more, turned, rfl, rfl, -, there⟩
@@ -112,7 +112,7 @@ theorem whole_is {n : Nat} {value : Value} (state : State) (is : Whole state.obj
     rintro _ _ ⟨rfl, rfl⟩
     exact ⟨more, rfl, rfl⟩
   · intro done item is now _
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight [↓a_billion.calls, ↓(multiplied _ _).calls, ↓(added _ _).calls]
     rw [List.getElem?_map, Option.map_eq_some_iff] at is
     obtain ⟨limb, is, rfl⟩ := is
@@ -131,7 +131,7 @@ theorem unlike_ints (a b : Int) : Gives exported (key% "!= (int, int) -> bool") 
 /-- A limb of a list that stands. -/
 theorem limb_read {limbs : List Nat} {address place : Nat} (state : State) (there : state.objects[address]? = some (.list (digits limbs))) (within : place < limbs.length) (post : Post) :
     Calls exported (key% "# (list<int>, int) -> int") [.object address, .int (place + 1)] state post ↔ post (.value (.int limbs[place])) state := by
-  refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   have counts := fun locals post => int_list_count (State.mk locals state.globals state.objects state.world) there post
   straight [↓(below _ _).calls, ↓(subtracted _ _).calls, ↓(added _ _).calls, ↓counts, item_operates there]
   refine ⟨fun low => by omega, fun _ => ?_⟩
@@ -152,7 +152,7 @@ theorem sizes_compared {x y : Nat} {one two : Value} (state : State) (first : Wh
   have shorter' : ys.length < xs.length → standing (worth xs) (worth ys) = 1 := fun less => by
     have : ¬ worth xs ≤ worth ys := fun more => by have := longer xtopped ybounded more; omega
     unfold standing; rw [ite_eq_right (by omega), ite_eq_right (by omega)]
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [part_is arecord, part_is brecord, List.lookup, ↓xcounts, ↓ycounts, digits_count, ↓(unlike_ints _ _).calls, ↓(below _ _).calls, ↓(subtracted _ _).calls]
   refine ⟨fun differ => ⟨fun less => (shorter less).symm, fun more => (shorter' (by omega)).symm⟩, fun same => ?_⟩
   refine Meets.loop (fun rest now => Alike xs ys a b state rest now) ?_ xs.length _ ⟨Nat.le_refl _, by rw [List.drop_length, List.drop_of_length_le (by omega)], by reads, by reads, by reads, rfl, rfl, rfl⟩
@@ -179,7 +179,7 @@ rests_on whole_is
 rests_on sizes_compared
 theorem numeral_made (value : Int) (state : State) : Makes (key% "numeral (int) -> Term") [.int value] state (.numeral value) := by
   have tag : Gives exported (key% "NUMERAL_HASH () -> int") [] (.int 19) := by word_does []
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [↓tag.calls, ↓(mixes _ _).calls]
   makes made (.numeral value) rfl rfl rfl rfl
 end Language.Kernel

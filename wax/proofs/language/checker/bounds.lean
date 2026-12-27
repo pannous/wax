@@ -140,10 +140,10 @@ theorem Level.split {name : String} {a b : Level} (none : (a.given [name] [.zero
 
 theorem level_at_most_is (depth : Nat) : ∀ (a b : Level) (state : State), Calls (checking depth) (key% "level_at_most (Level, Level) -> bool") [a.held, b.held] state (Right (Yes (a.AtMost b) state)) := by
   induction depth with
-  | zero => exact fun a b state => Calls.right (function := function% "level_at_most (Level, Level) -> bool") (by rfl) (by rfl) (by rfl) fun _ is => absurd is (by omega)
+  | zero => exact fun a b state => Calls.right (function := function% "level_at_most (Level, Level) -> bool") (by known) (by known) (by rfl) fun _ is => absurd is (by omega)
   | succ depth again =>
     intro a b state
-    refine Calls.right (function := function% "level_at_most (Level, Level) -> bool") (by rfl) (by rfl) (by rfl) fun less is => ?_
+    refine Calls.right (function := function% "level_at_most (Level, Level) -> bool") (by known) (by known) (by rfl) fun less is => ?_
     obtain rfl : less = depth := by omega
     obtain ⟨left, ha, one⟩ := simplified_is a; obtain ⟨right, hb, other⟩ := simplified_is b
     obtain ⟨first, hl⟩ := undecided_is left; obtain ⟨second, hr⟩ := undecided_is right
@@ -178,7 +178,7 @@ theorem level_at_most_is (depth : Nat) : ∀ (a b : Level) (state : State), Call
 /-! ### The same level -/
 
 theorem levels_equal_is (depth : Nat) (a b : Level) (state : State) : Calls (checking depth) (key% "levels_equal (Level, Level) -> bool") [a.held, b.held] state (Right (Yes (a.Same b) state)) := by
-  refine Calls.right (function := function% "levels_equal (Level, Level) -> bool") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "levels_equal (Level, Level) -> bool") (by known) (by known) (by rfl) fun depth _ => ?_
   straight [↓(level_same_is _ _).calls]
   refine ⟨fun same => ⟨_, [], rfl, by simp, fun _ given => by rw [same]⟩, fun _ => ?_⟩
   onward level_at_most_is _ _ _ _

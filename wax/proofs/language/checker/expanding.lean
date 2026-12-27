@@ -26,7 +26,7 @@ theorem terms_from_ints {own : Nat → Bool} {items : List Value} {terms : List 
     cases is : own state.objects.length
     · rfl
     · exact absurd (inside _ is) (Nat.lt_irrefl _)
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [↓(walks _).calls]
   refine (int_list_count _ (by exact kept _ there) _).mpr ?_
   refine ⟨_, rfl, Meets.each (fun done now => now.read (making% "held·") = some (.object list) ∧ now.read (making% "f") = some (.function key held) ∧ now.read (making% "out") = some (.object state.objects.length) ∧ now.globals = state.globals ∧ now.world = state.world ∧
@@ -88,7 +88,7 @@ rests_on terms_from_ints
 theorem sort_level_is (depth : Nat) {term : Term} {x : Value} {state : State} (h : Stands world types s state.objects) (hx : Held (s.seen state.objects) term x) :
     Calls (checking depth) (key% "sort_level (Checker, Term) -> Level") [.object s.checker, x] state (Right fun value after => after = state ∧ ∃ level, term = .sort level ∧ value = level.held) := by
   obtain ⟨shape, shaped, reads⟩ := hx.sight hide_sees
-  refine Calls.right (function := function% "sort_level (Checker, Term) -> Level") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "sort_level (Checker, Term) -> Level") (by known) (by known) (by rfl) fun depth _ => ?_
   cases term <;> simp only [Shaped] at shaped
   all_goals
     first
@@ -103,7 +103,7 @@ rests_on sort_level_is
 def Lies (world : World) (type : Term) (types : List Term) (_ : List Object) (value : Value) : Prop := ∃ yes sort level, value = .truth yes ∧ Typed world (typedBy types) type sort ∧ Equal world (typedBy types) sort (.sort level) ∧ (yes = true ↔ level.Same .zero)
 theorem level_of_comes (depth : Nat) (less : Below world depth) {term : Term} {x : Value} {state : State} (h : Stands world types s state.objects) (shares : state.globals = s.shared) (hx : Held (s.seen state.objects) term x) (fits : Fit world types 0 term) :
     Calls (checking depth) (key% "level_of (Checker, Term) -> Level") [.object s.checker, x] state (Comes world types s state fun types _ value => ∃ sort level, value = Level.held level ∧ Typed world (typedBy types) term sort ∧ Equal world (typedBy types) sort (.sort level)) := by
-  refine Calls.right (function := function% "level_of (Checker, Term) -> Level") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "level_of (Checker, Term) -> Level") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   onward (less depth (by omega)).typed (state := State.mk _ _ _ _) (by exact h) (by exact shares) (by exact hx) fits
   rintro t _ ⟨types1, objects1, rfl, since1, sort, held1, typed, fits1⟩
@@ -117,7 +117,7 @@ theorem level_of_comes (depth : Nat) (less : Below world depth) {term : Term} {x
 rests_on level_of_comes
 theorem is_proposition_comes (depth : Nat) (less : Below world depth) {term : Term} {x : Value} {state : State} (h : Stands world types s state.objects) (shares : state.globals = s.shared) (hx : Held (s.seen state.objects) term x) (fits : Fit world types 0 term) :
     Calls (checking depth) (key% "is_proposition (Checker, Term) -> bool") [.object s.checker, x] state (Comes world types s state (Lies world term)) := by
-  refine Calls.right (function := function% "is_proposition (Checker, Term) -> bool") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "is_proposition (Checker, Term) -> bool") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   onward level_of_comes depth (less.under (by omega)) (state := State.mk _ _ _ _) (by exact h) (by exact shares) (by exact hx) fits
   rintro _ _ ⟨types1, objects1, rfl, since1, sort, level, rfl, typed, equal⟩
@@ -132,7 +132,7 @@ rests_on is_proposition_comes
 def Plain (world : World) (id : Int) : Prop := ∃ single, world.single id = some single ∧ single.plain = true
 theorem structure_facts_is (depth : Nat) (whole : world.Whole) {environment x : Value} {term : Term} {seen : List Object} (state : State) (sees : Sees seen state.objects) (h : Tells world seen environment) (held : Held seen term x) :
     Calls (checking depth) (key% "structure_facts (Environment, Term) -> InductiveFacts?") [environment, x] state (Right fun value after => after = state ∧ (value = .nothing ∨ (∃ address, value = .object address) ∧ term.is term.id ∧ One world term.id seen value ∧ Plain world term.id)) := by
-  refine Calls.right (function := function% "structure_facts (Environment, Term) -> InductiveFacts?") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "structure_facts (Environment, Term) -> InductiveFacts?") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   onward inductive_facts_is depth _ (by exact sees) h held
   rintro value _ ⟨rfl, rfl | ⟨⟨declared, declared_is⟩, block, known, says⟩⟩
@@ -161,7 +161,7 @@ rests_on structure_facts_is
 theorem constant_levels_is {id : Int} {levels : List Level} {x : Value} {seen : List Object} (state : State) (sees : Sees seen state.objects) (hx : Held seen (.constant id levels) x) :
     Calls exported (key% "constant_levels (Term) -> list<Level>") [x] state (Right fun value after => after = state ∧ Items seen (levels.map Level.held) value) := by
   obtain ⟨shape, ⟨name, list, rfl, listed⟩, reads⟩ := hx.sight sees
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [reads]
   exact ⟨_, rfl, listed⟩
 theorem leveled_comes {id : Int} {levels : List Level} {x l : Value} {state : State} (h : Stands world types s state.objects) (hx : Named (s.seen state.objects) id x) (hl : Items (s.seen state.objects) (levels.map Level.held) l) :
@@ -170,9 +170,9 @@ theorem leveled_comes {id : Int} {levels : List Level} {x l : Value} {state : St
   obtain ⟨shape, ⟨name, list, rfl, -⟩, reads⟩ := held.sight hide_sees
   have ids := fun locals => named_id_of (State.mk locals state.globals state.objects state.world) hide_sees hx
   have names : ∀ locals, Calls exported (key% "constant_name (Term) -> text") [x] (State.mk locals state.globals state.objects state.world) (Right fun value after => after = State.mk locals state.globals state.objects state.world ∧ value = .text name) := fun locals => by
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight [reads]
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight []
   onward ids _
   rintro _ _ ⟨rfl, rfl⟩
@@ -187,7 +187,7 @@ rests_on leveled_comes
 /-- A list has no fewer than no items. -/
 theorem take_never {items : List Value} {list : Nat} {count : Int} (state : State) (negative : count < 0) (there : state.objects[list]? = some (.list items)) :
     Calls exported (key% "take (list<Term>, int) -> list<Term>") [.object list, .int count] state (Right fun _ _ => False) := by
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [↓(subtracted _ _).calls]
   refine (ranged _ _ _ _).mpr ?_
   straight []
@@ -196,10 +196,10 @@ theorem take_never {items : List Value} {list : Nat} {count : Int} (state : Stat
   have ends := fun locals => (show Calls exported (key% "slice (list<Term>, Range) -> list<Term>") [.object list, .object state.objects.length] (State.mk locals state.globals (state.objects ++ [Object.record "Range" [("from", .int 0), ("last", .int (count - 1))]]) state.world) (Right fun _ _ => False) from by
     have counts := fun locals post => term_list_count (State.mk locals state.globals (state.objects ++ [Object.record "Range" [("from", .int 0), ("last", .int (count - 1))]]) state.world) there post
     have part := part_is ranges
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight [part, List.lookup]
     have ends : ∀ locals post, Calls exported (key% "slice_end (list<Term>, Range) -> int") [.object list, .object state.objects.length] (State.mk locals state.globals (state.objects ++ [Object.record "Range" [("from", .int 0), ("last", .int (count - 1))]]) state.world) post ↔ post (.value (.int count)) (State.mk locals state.globals (state.objects ++ [Object.record "Range" [("from", .int 0), ("last", .int (count - 1))]]) state.world) := fun locals post => by
-      refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+      refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
       straight [part, List.lookup, ↓counts, ↓(below _ _).calls, ↓(added _ _).calls]
       omega
     straight [part, List.lookup, ↓ends, ↓(subtracted _ _).calls]
@@ -234,7 +234,7 @@ macro "projects_from% " facts:term:max value:term:max : term => `([(variable% "f
 theorem projects_makes {term : Term} {facts : Recursor} {value x : Value} (field : Int) (state : State) (says : Recurs state.objects value facts) (hx : Held state.objects term x) :
     Calls exported projects_key [.int field] state (New state (Held · (.projection facts.of field term))) (projects_from% value x) := by
   obtain ⟨address, of_, cases, counts, rules, parameters, motives, minors, rfl, there, of_named, -⟩ := says
-  refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [State.part, Object.fields, there]
   refine Calls.new (projection_made field (State.mk _ _ _ _) (by exact of_named) (by exact hx)) fun result more made => ?_
   body_does
@@ -247,7 +247,7 @@ theorem case_standing (depth : Nat) (whole : world.Whole) (less : Below world de
   obtain ⟨steps, budget, depth_, fields⟩ := h.reads
   obtain ⟨address, of_, cases, counts, rules, parameters, motives, minors, rfl, there, of_named, ⟨items, cases_there, all⟩, counts_there, -, -⟩ := _root_.id says
   have part := part_is (hide_sees there (by nofun))
-  refine Calls.right (function := function% "case_standing (Checker, RecursorFacts, Term) -> Term?") (by rfl) (by rfl) (by rfl) fun depth deep => ?_
+  refine Calls.right (function := function% "case_standing (Checker, RecursorFacts, Term) -> Term?") (by known) (by known) (by rfl) fun depth deep => ?_
   have lower : Below world depth := less.under (by omega)
   have kinds : facts.k = true ∨ facts.k = false := by cases facts.k <;> simp
   rcases kinds with k_is | k_is

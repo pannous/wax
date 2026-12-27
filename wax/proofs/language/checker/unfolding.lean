@@ -24,7 +24,7 @@ macro "computing% " name:str : term => `(variable% $name ∈ "computed_folded (C
 theorem list_empty {objects : List Object} {terms : List Term} {list : Value} (h : AllHeld objects terms list) (state : State) (sees : Sees objects state.objects) :
     Calls exported (key% "empty (list<Term>) -> bool") [list] state (Right fun value after => after = state ∧ value = .truth terms.isEmpty) := by
   obtain ⟨address, items, rfl, there, long, -⟩ := h
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight []
   refine (term_list_count _ (by exact sees there (by nofun)) _).mpr ?_
   straight [↓(same_ints _ _).calls]
@@ -32,7 +32,7 @@ theorem list_empty {objects : List Object} {terms : List Term} {list : Value} (h
 theorem computed_folded_is (depth : Nat) (eliminates : ∀ less, less < depth → Eliminates world less) (projects : ∀ less, less < depth → Projects world less)
     {types : List Term} {s : Site} {state : State} {term : Term} {x : Value} (h : Stands world types s state.objects) (shares : state.globals = s.shared) (hx : Held (s.seen state.objects) term x) (fits : Fit world types 0 term) :
     Calls (checking depth) (key% "computed_folded (Checker, Term) -> Term") [.object s.checker, x] state (Comes world types s state (Result world term)) := by
-  refine Calls.right (function := function% "computed_folded (Checker, Term) -> Term") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "computed_folded (Checker, Term) -> Term") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   refine Meets.turns (fun now => ∃ types' objects v result, Since world types s state.objects types' objects ∧ now.objects = objects ∧ now.globals = state.globals ∧ now.world = state.world ∧
     now.read (computing% "c") = some (.object s.checker) ∧ now.read (computing% "result") = some v ∧ Held (s.seen objects) result v ∧ Computes world types' term result) ?_ _ ⟨types, state.objects, x, term, .here h, rfl, rfl, rfl, by reads, by reads, hx, .here fits⟩
@@ -129,7 +129,7 @@ theorem computed_is (depth : Nat) (whole : world.Whole) (eliminates : ∀ less, 
     (fired : ∀ less, less < depth → Step (key% "shortcut_fired (Checker, Term) -> Term?") world less)
     {types : List Term} {s : Site} {state : State} {term : Term} {x : Value} (h : Stands world types s state.objects) (shares : state.globals = s.shared) (hx : Held (s.seen state.objects) term x) (fits : Fit world types 0 term) :
     Calls (checking depth) (key% "computed (Checker, Term) -> Term") [.object s.checker, x] state (Comes world types s state (Result world term)) := by
-  refine Calls.right (function := function% "computed (Checker, Term) -> Term") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "computed (Checker, Term) -> Term") (by known) (by known) (by rfl) fun depth _ => ?_
   obtain ⟨shape, -, reads⟩ := hx.sight hide_sees
   obtain ⟨steps, budget, depth_, fields⟩ := h.reads
   cases free : term.holdsFree

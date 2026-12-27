@@ -10,7 +10,7 @@ set_option maxHeartbeats 2000000
 list_words text_list "text"
 /-- Raising gives no value. -/
 theorem raises (said : String) (state : State) : Calls exported (key% "raise (text) -> never") [.text said] state (Right fun _ _ => False) := by
-  refine Calls.plainly (function := function% "raise (text) -> never") (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := function% "raise (text) -> never") (by known) (by rfl) ?_
   straight []
   exact ⟨by nofun, trivial⟩
 /-- What a call gives is this value, where it gives any. -/
@@ -21,12 +21,12 @@ macro_rules
     theorem $name (a b : Value) : ∃ value, Integral value ∧ Fixed (key% $key) [a, b] value := by
       rcases worded_words $row [a, b] with ⟨value, is, whole⟩ | ⟨why, is⟩
       · refine ⟨value, whole, fun state => ?_⟩
-        refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+        refine Calls.of_does (function := _) (by known) (by rfl) ?_
         straight []
         simp only [show exported.operate = State.operate from rfl, show ∀ state : State, state.operate $row [a, b] = (state, worded $row [a, b]) from fun state => rfl, is]
         simp [on_value, whole.reinterpreted, called, Right]
       · refine ⟨.int 0, .int 0, fun state => ?_⟩
-        refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+        refine Calls.of_does (function := _) (by known) (by rfl) ?_
         straight []
         simp only [show exported.operate = State.operate from rfl, show ∀ state : State, state.operate $row [a, b] = (state, worded $row [a, b]) from fun state => rfl, is]
         simp [Post.onValue, called, Right])
@@ -42,14 +42,14 @@ theorem int_slot_fixed (n size : Int) : ∃ value, Integral value ∧ Fixed (key
   obtain ⟨folded, _, folded_is⟩ := xor_fixed product shift
   obtain ⟨slot, whole, slot_is⟩ := and_fixed folded (.int (size - 1))
   have folds : Fixed (key% "high_folded (int, int) -> int") [product, .int 16] folded := fun state => by
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight []
     onward shift_is _
     rintro _ _ ⟨rfl, rfl⟩
     straight []
     exact (folded_is _).ends_so fun _ _ ⟨is, given⟩ => ⟨by rw [is], given⟩
   refine ⟨slot, whole, fun state => ?_⟩
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [↓spread.calls]
   onward product_is _
   rintro _ _ ⟨rfl, rfl⟩
@@ -70,7 +70,7 @@ theorem remainder_fixed (a b : Int) : ∃ n, Fixed (key% "% (int, int) -> int") 
   by_cases none_ : b = 0
   · subst none_
     refine ⟨0, fun state => ?_⟩
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight [↓(same_ints _ _).calls, ↓zero.calls]
     ending raises _ _
     exact fun _ _ is => is.elim
@@ -88,7 +88,7 @@ theorem hashed_fixed (t : String) (size : Int) : Fixed (key% "hashed (text, int)
   have byte (place : Nat) (byte : UInt8) (is : t.toByteArray.toList[place]? = some byte) : Gives exported (key% "byte_at (text, int) -> int") [.text t, .int place] (.int byte.toNat) := by
     have : ¬ (place : Int) < 0 := by omega
     word_does [is, this]
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [↓(above _ _).calls, ↓(subtracted _ _).calls, ↓(anded _ _).calls, ↓(same_ints _ _).calls, ↓bytes.calls, ↓(added _ _).calls]
   generalize t.toByteArray.toList = all at *
   refine ⟨fun _ => ⟨fun _ => ?_, fun _ => ?_⟩, fun _ => ?_⟩
@@ -110,7 +110,7 @@ theorem hashed_fixed (t : String) (size : Int) : Fixed (key% "hashed (text, int)
       turning [hash_is]
 theorem text_slot_fixed (t : String) (size : Int) : ∃ value, Integral value ∧ Fixed (key% "slot_of (text, int) -> int") [.text t, .int size] value := by
   refine ⟨.int (t.toByteArray.toList.foldl (hashStep size) 0), .int _, fun state => ?_⟩
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight []
   exact (hashed_fixed _ _ _).ends_so fun _ _ ⟨is, given⟩ => ⟨by rw [is], given⟩
 rests_on int_slot_fixed

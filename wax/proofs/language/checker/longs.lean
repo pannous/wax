@@ -17,12 +17,12 @@ theorem divided_makes {x y : Nat} {one two nought : Value} (state : State) (firs
   have some_limb : 0 < ys.length := by cases ys with | nil => simp [worth] at some_divisor | cons => simp
   have top_low := limb_below ybounded (ys.length - 1)
   have not_zero : ∀ locals post, Calls exported (key% "is_zero (Magnitude) -> bool") [.object b] (State.mk locals state.globals state.objects state.world) post ↔ post (.value (.truth false)) (State.mk locals state.globals state.objects state.world) := fun locals post => by
-    refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     straight [part_is brecord, List.lookup]
     refine (empty_is (State.mk _ _ _ _) (by exact bhere') _).mpr ?_
     straight []
     cases ys with | nil => simp at some_limb | cons => simp [digits]
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [↓not_zero, ↓a_billion.calls, part_is brecord, List.lookup]
   refine (top_limb (State.mk _ _ _ _) (by exact bhere') some_limb _).mpr ?_
   generalize ys.getD (ys.length - 1) 0 = t at *

@@ -237,8 +237,8 @@ theorem World.Settled.with (settled : world.Settled) {id : Int} {declared : Decl
   · exact fun type is => (settled.literals _ is).wider within
 rests_on World.Settled.with
 
-/-- What lets a declaration in: its type is a type, a theorem's a proposition, and its value has that type. -/
-structure Licensed (world : World) (hypotheses : Hypotheses) (declared : Declared) (law : Bool) : Prop where
-  typed : ∃ sort level, Typed world hypotheses declared.type sort ∧ Equal world hypotheses sort (.sort level) ∧ (law = true → level.Same .zero)
-  valued : ∀ value, declared.kind = .value value → ∃ type, Typed world hypotheses value type ∧ Equal world hypotheses type declared.type
+/-- What lets a declaration in: its type is a type, a theorem's a proposition, and the value offered for it, where there is one, has that type. -/
+structure Licensed (world : World) (hypotheses : Hypotheses) (type : Term) (law : Bool) (offered : Option Term) : Prop where
+  typed : ∃ sort level, Typed world hypotheses type sort ∧ Equal world hypotheses sort (.sort level) ∧ (law = true → level.Same .zero)
+  valued : ∀ value, offered = some value → ∃ given, Typed world hypotheses value given ∧ Equal world hypotheses given type
 end Language.Kernel

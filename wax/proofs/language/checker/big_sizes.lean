@@ -21,7 +21,7 @@ theorem a_billion : Gives exported (key% "LIMB () -> int") [] (.int 1000000000) 
 theorem placed_from (index : Int) (low : 0 ≤ index) : Gives exported (key% "position_of_index (int) -> int") [.int index] (.int (index + 1)) := by word_does [↓(below _ _).calls, ↓(added _ _).calls]; omega
 theorem magnitude_makes (list : Value) (state : State) (post : Post) : Calls exported (key% "Magnitude (list<int>) -> Magnitude") [list] state post ↔
     post (.value (.object state.objects.length)) { state with objects := state.objects ++ [.record "Magnitude" [("limbs", list)]] } := by
-  refine Calls.known (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.known (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does
 
 /-- The first items of a list, as a new one. -/
@@ -30,15 +30,15 @@ theorem int_list_taken {items : List Value} {address : Nat} (state : State) (the
   have ends (now : State) (range : Nat) (at_ : now.objects[address]? = some (.list items)) (is : now.objects[range]? = some (.record "Range" [("from", .int 0), ("last", .int (n - 1))])) (post : Post) :
       Calls exported (key% "slice_end (list<int>, Range) -> int") [.object address, .object range] now post ↔ post (.value (.int n)) now := by
     have counts := fun locals post => int_list_count (State.mk locals now.globals now.objects now.world) at_ post
-    refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     straight [part_is is, ↓counts, ↓(below _ _).calls, ↓(added _ _).calls, List.lookup]
     omega
   have slices (now : State) (range : Nat) (at_ : now.objects[address]? = some (.list items)) (is : now.objects[range]? = some (.record "Range" [("from", .int 0), ("last", .int (n - 1))])) :
       Calls exported (key% "slice (list<int>, Range) -> list<int>") [.object address, .object range] now (Right fun value after => value = .object now.objects.length ∧ after = { now with objects := now.objects ++ [.list (items.take n)] }) := by
     have ends := fun locals post => ends (State.mk locals now.globals now.objects now.world) range at_ is post
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight [part_is is, List.lookup, ↓ends, ↓(subtracted _ _).calls, slice_operates at_ (Int.natCast_nonneg _) (Int.ofNat_le.mpr within)]
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [↓(subtracted _ _).calls]
   refine (range_makes _ _ _ _).mpr ?_
   straight []
@@ -51,7 +51,7 @@ theorem trimmed_makes {limbs : List Nat} {address : Nat} (state : State) (there 
     Calls exported (key% "trimmed (list<int>) -> Magnitude") [.object address] state (Sizes state (worth limbs)) := by
   have there' : state.objects[address]? = some (.list (digits limbs)) := there
   have counts := fun locals post => int_list_count (State.mk locals state.globals state.objects state.world) there' post
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [↓counts, digits_count]
   refine Meets.loop (fun rest now => rest ≤ limbs.length ∧ now.read (variable% "count" ∈ "trimmed (list<int>) -> Magnitude") = some (.int rest) ∧ now.read (variable% "limbs" ∈ "trimmed (list<int>) -> Magnitude") = some (.object address) ∧
     now.globals = state.globals ∧ now.world = state.world ∧ now.objects = state.objects ∧ worth (limbs.take rest) = worth limbs) ?_ limbs.length _ ⟨Nat.le_refl _, by reads, by reads, rfl, rfl, rfl, by simp⟩
@@ -90,7 +90,7 @@ theorem limb_is {limbs : List Nat} {value : Value} (index : Nat) (state : State)
   obtain ⟨address, list, rfl, record, there, -⟩ := sized
   have there' : state.objects[list]? = some (.list (digits limbs)) := there
   have counts := fun locals post => int_list_count (State.mk locals state.globals state.objects state.world) there' post
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [part_is record, List.lookup, ↓counts, digits_count, ↓(below _ _).calls, ↓(placed_from _ (Int.natCast_nonneg index)).calls]
   refine ⟨fun within => ?_, fun past => ?_⟩
   · refine Calls.ends_so (int_list_item (index + 1) (State.mk _ _ _ _) (by exact there')) ?_
@@ -111,7 +111,7 @@ theorem difference_makes {x y : Nat} {one two : Value} (state : State) (first : 
   obtain ⟨b, bs, rfl, brecord, bhere, _⟩ := id ysized
   have arecord' := Language.Kernel.kept [.list []] arecord
   have ahere' : (state.objects ++ [.list []])[as]? = some (.list (digits xs)) := Language.Kernel.kept [.list []] ahere
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [part_is arecord', List.lookup]
   refine (int_list_count _ (by exact ahere') _).mpr ?_
   straight [↓(subtracted _ _).calls, ↓(added _ _).calls, digits_count]

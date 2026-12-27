@@ -30,10 +30,10 @@ theorem at_levels_comes {names : List String} {type rule : Term} {kind : Kind} {
   obtain ⟨address, name, names', type', kind', rfl, there, listed, -⟩ := says
   obtain ⟨shape, ⟨name', list, rfl, levels_there⟩, reads⟩ := hx.sight hide_sees
   have part := part_is (hide_sees there (by nofun))
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [part, List.lookup]
   have levels_is : ∀ locals, Calls exported (key% "constant_levels (Term) -> list<Level>") [x] ⟨locals, state.globals, state.objects, state.world⟩ (Right fun value after => after = ⟨locals, state.globals, state.objects, state.world⟩ ∧ value = .object list) := fun locals => by
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight [reads]
   onward levels_is _
   rintro _ _ ⟨rfl, rfl⟩
@@ -126,12 +126,12 @@ theorem iota_comes (depth : Nat) (whole : world.Whole) (computed : ∀ less, les
   obtain ⟨address, of_, cases, fields, rules, a, b, c, rfl, there, named, ⟨items, listed, all⟩, counts_there, rules_there, sum⟩ := tells
   have shared_is : ∀ state' : State, Sees (s.seen state.objects) state'.objects → Calls exported (key% "shared_by (RecursorFacts) -> int") [.object address] state' (Right fun value after => after = state' ∧ value = .int facts.shared) := fun state' sees => by
     have part := part_is (sees there (by nofun))
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight [part, List.lookup, ↓(added _ _).calls]
     omega
   have before_is : ∀ state' : State, Sees (s.seen state.objects) state'.objects → Calls exported (key% "before_major (RecursorFacts) -> int") [.object address] state' (Right fun value after => after = state' ∧ value = .int ((facts.shared + facts.indices : Nat) : Int)) := fun state' sees => by
     have part := part_is (sees there (by nofun))
-    refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+    refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight []
     onward shared_is (State.mk _ _ _ _) (by exact sees)
     rintro _ _ ⟨rfl, rfl⟩
@@ -139,7 +139,7 @@ theorem iota_comes (depth : Nat) (whole : world.Whole) (computed : ∀ less, les
   obtain ⟨taken, taken_is⟩ : ∃ taken, facts.shared + facts.indices = taken := ⟨_, rfl⟩
   rw [taken_is] at before_is
   have counts := fun locals globals post => hg.counts (State.mk locals globals state.objects state.world) hide_sees post
-  refine Calls.right (function := function% "iota (Checker, RecursorFacts, (Term) -> Term, list<Term>) -> Term?") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "iota (Checker, RecursorFacts, (Term) -> Term, list<Term>) -> Term?") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   onward shared_is (State.mk _ _ _ _) (by exact hide_sees)
   rintro _ _ ⟨rfl, rfl⟩

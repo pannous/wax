@@ -47,7 +47,7 @@ macro_rules
     let remove := Syntax.mkStrLit s!"remove_at (list<{of}>, int) -> {of}"
     `(theorem $(named "_popped") {address : Nat} {items : List Value} (state : State) (there : state.objects[address]? = some (.list items)) :
           Calls exported (key% $pop) [.object address] state (Right fun _ after => after = state.listed address items.dropLast) := by
-        refine Calls.of_does (function := _) (by rfl) (by rfl) ?_
+        refine Calls.of_does (function := _) (by known) (by rfl) ?_
         straight [pop_operates there]
         cases items.getLast? <;> simp [noneLeft, called, Right, State.listed]
       theorem $(named "_removed") {address : Nat} {items : List Value} (at_ : Nat) (within : at_ < items.length) (state : State) (there : state.objects[address]? = some (.list items)) :
@@ -56,7 +56,7 @@ macro_rules
         have counts : ∀ now more post, now.objects = state.objects.set address (.list more) → (Calls exported (key% $count) [.object address] now post ↔ post (.value (.int more.length)) now) :=
           fun now more post same => $(named "_count") now (by rw [same]; simp [inside]) post
         have counts_first := fun locals post => $(named "_count") (State.mk locals state.globals state.objects state.world) there post
-        refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+        refine Calls.plainly (function := _) (by known) (by rfl) ?_
         straight [↓(below _ _).calls, ↓(at_least _ _).calls, ↓counts_first, ↓(position at_ (by omega)).calls]
         refine ⟨fun no => absurd no (by omega), fun no => absurd no (by omega), fun _ => ?_⟩
         onward $(named "_item") _ _ (by exact there)
@@ -111,7 +111,7 @@ macro_rules
           Calls (checking depth) (key% $remove_key) [.object map, $held key] state (Right fun _ after => Elsewhere state after [places.1, places.2.1, places.2.2] ∧ ∃ keys', (∃ values', MapOf $kind after.objects keys' values' map places) ∧ key ∉ keys' ∧
             ∀ other ∈ keys', other ∈ keys) := by
         obtain ⟨map_there, keys_there, values_there, ⟨slots, all, slots_there⟩, one, two, three, length⟩ := id is
-        refine Calls.right (function := function% $remove_key) (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+        refine Calls.right (function := function% $remove_key) (by known) (by known) (by rfl) fun depth _ => ?_
         have keys_is := fun locals post => $(named "_held_keys") (State.mk locals state.globals state.objects state.world) is post
         straight []
         onward $(named "_place") _ _ _ is
@@ -124,7 +124,7 @@ macro_rules
           have cut {α β : Type} (f : α → β) (items : List α) : (items.map f).eraseIdx n = (items.eraseIdx n).map f := by
             apply List.ext_getElem?; intro i; simp only [List.getElem?_eraseIdx, List.getElem?_map]; split <;> rfl
           have values_is : ∀ now post, now.objects[map]? = state.objects[map]? → (Calls exported (key% $values_key) [.object map] now post ↔ post (.value (.object places.2.1)) now) := fun now post same =>
-            Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) (by body_does [State.part, Object.fields, same, map_there])) post
+            Calls.gives (Calls.of_does (function := _) (by known) (by rfl) (by body_does [State.part, Object.fields, same, map_there])) post
           obtain ⟨a, b, c⟩ := MapHeld.apart is
           have inside := (List.getElem?_eq_some_iff.mp keys_there).1
           have inside' := (List.getElem?_eq_some_iff.mp values_there).1

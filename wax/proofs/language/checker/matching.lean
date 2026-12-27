@@ -23,11 +23,11 @@ theorem all_ints {depth list : Nat} {items : List Value} {key : String} {held : 
     (each : ∀ less, less < depth → ∀ done item (now : State), items[done]? = some item → kept done now.objects → now.globals = state.globals → now.world = state.world → Calls (checking less) key [item] now (Right (Tested kept done now)) held)
     (start : kept 0 state.objects) :
     Calls (checking depth) (key% "all (list<int>, (int) -> bool) -> bool") [.object list, .function key held] state (Right (Passed kept items.length state)) := by
-  refine Calls.right (function := function% "all (list<int>, (int) -> bool) -> bool") (by rfl) (by rfl) (by rfl) fun before whole => ?_
+  refine Calls.right (function := function% "all (list<int>, (int) -> bool) -> bool") (by known) (by known) (by rfl) fun before whole => ?_
   have inverse (less : Nat) (low : less < before) (done : Nat) (item : Value) (now : State) (at_ : items[done]? = some item) (is : kept done now.objects) (g : now.globals = state.globals) (w : now.world = state.world) :
       Calls (checking less) (key% "λ (fn λ<(int) -> bool>, int) -> bool" ∈ "all (list<int>, (int) -> bool) -> bool") [item] now (Right fun value after => ∃ (yes : Bool) (objects : List Object), value = .truth !yes ∧ after = { now with objects := objects } ∧ kept (if yes then done + 1 else done) objects)
         [(variable% "fits" ∈ "all (list<int>, (int) -> bool) -> bool", .function key held)] := by
-    refine Calls.right (function := _) (by rfl) (by rfl) (by rfl) fun last _ => ?_
+    refine Calls.right (function := _) (by known) (by rfl) (by rfl) fun last _ => ?_
     straight []
     refine ⟨_, _, ⟨rfl, rfl⟩, ?_⟩
     onward each last (by omega) done item (State.mk _ _ _ _) at_ (by exact is) g w
@@ -37,7 +37,7 @@ theorem all_ints {depth list : Nat} {items : List Value} {key : String} {held : 
   have searched (locals : List (String × Value)) : Calls (checking before) (key% "index_where (list<int>, (int) -> bool) -> int") [.object list, .function (key% "λ (fn λ<(int) -> bool>, int) -> bool" ∈ "all (list<int>, (int) -> bool) -> bool") [(variable% "fits" ∈ "all (list<int>, (int) -> bool) -> bool", .function key held)]]
       (State.mk locals state.globals state.objects state.world)
       (Right fun value after => ∃ (found : Int) (done : Nat) (objects : List Object), value = .int found ∧ after = State.mk locals state.globals objects state.world ∧ kept done objects ∧ (found = 0 → done = items.length)) := by
-    refine Calls.right (function := function% "index_where (list<int>, (int) -> bool) -> int") (by rfl) (by rfl) (by rfl) fun last _ => ?_
+    refine Calls.right (function := function% "index_where (list<int>, (int) -> bool) -> int") (by known) (by known) (by rfl) fun last _ => ?_
     straight []
     refine Meets.turns (fun now => ∃ (done : Nat) (objects : List Object), now.objects = objects ∧ now.globals = state.globals ∧ now.world = state.world ∧ now.read (finding% "at") = some (.int done) ∧ now.read (finding% "xs") = some (.object list) ∧
       now.read (finding% "fits") = some (.function (key% "λ (fn λ<(int) -> bool>, int) -> bool" ∈ "all (list<int>, (int) -> bool) -> bool") [(variable% "fits" ∈ "all (list<int>, (int) -> bool) -> bool", .function key held)]) ∧ kept done objects ∧ done ≤ items.length) ?_ _
@@ -85,7 +85,7 @@ theorem levels_paired (depth : Nat) {as bs : List Level} {x y : Value} {key : St
     (each : ∀ less (a b : Level) (now : State), Calls (checking less) key [a.held, b.held] now (Right (Yes (a.Same b) now)) held) :
     Calls (checking depth) (key% "pairwise (list<Level>, list<Level>, (Level, Level) -> bool) -> bool") [x, y, .function key held] state
       (Right (Yes (as.length = bs.length ∧ ∀ (place : Nat) one other, as[place]? = some one → bs[place]? = some other → one.Same other) state)) := by
-  refine Calls.right (function := function% "pairwise (list<Level>, list<Level>, (Level, Level) -> bool) -> bool") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "pairwise (list<Level>, list<Level>, (Level, Level) -> bool) -> bool") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   refine (count_levels _ _ _ hx _ (by rfl) _).mpr ?_
   straight []
@@ -107,7 +107,7 @@ theorem levels_paired (depth : Nat) {as bs : List Level} {x y : Value} {key : St
   case each =>
     rintro less _ done item ⟨locals, _, _, _⟩ at_ ⟨more', rfl, listed, before⟩ rfl rfl
     obtain ⟨low, rfl⟩ := counted_item _ _ _ at_
-    refine Calls.right (function := _) (by rfl) (by rfl) (by rfl) fun last _ => ?_
+    refine Calls.right (function := _) (by known) (by rfl) (by rfl) fun last _ => ?_
     straight []
     refine (pick_level _ _ _ (hx.later more') done as[done].held (by simp [low]) _ (by rfl) _).mpr ?_
     straight []
@@ -148,7 +148,7 @@ theorem pairwise_terms (depth : Nat) {as bs : List Term} {x y : Value} {key : St
   obtain ⟨two, ys, rfl, two_there, two_long, two_each⟩ := hy
   have raw_one := hide_sees one_there (by nofun)
   have raw_two := hide_sees two_there (by nofun)
-  refine Calls.right (function := function% "pairwise (list<Term>, list<Term>, (Term, Term) -> bool) -> bool") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "pairwise (list<Term>, list<Term>, (Term, Term) -> bool) -> bool") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   refine (term_list_count _ (by exact raw_one) _).mpr ?_
   straight []
@@ -173,7 +173,7 @@ theorem pairwise_terms (depth : Nat) {as bs : List Term} {x y : Value} {key : St
   case each =>
     rintro less _ done item ⟨locals, _, _, _⟩ at_ ⟨types', since, listed, seen, before⟩ rfl rfl
     obtain ⟨low, rfl⟩ := counted_item _ _ _ at_
-    refine Calls.right (function := _) (by rfl) (by rfl) (by rfl) fun last _ => ?_
+    refine Calls.right (function := _) (by known) (by rfl) (by rfl) fun last _ => ?_
     obtain ⟨u, u_at, hu⟩ := one_each done as[done] (by simp [low])
     obtain ⟨v, v_at, hv⟩ := two_each done bs[done] (by simp [long ▸ low])
     straight []

@@ -13,7 +13,7 @@ theorem Held.names {objects : List Object} {names others : List Value} {value : 
 
 
 theorem Fields.larger {seen : List Object} {fields : List (String × Value)} {id : Int} {declared : Declared} (is : Fields world seen r fields) : Fields (world.with id declared) seen r fields :=
-  ⟨is.log, is.kept, is.promised, is.ids, is.outer, is.core, is.axioms, is.taken, is.speaks⟩
+  ⟨is.log, is.kept, is.promised, is.ids, is.outer, is.core, is.axioms, is.taken, is.called, is.speaks, is.strict⟩
 /-- Written at the log's end in a new list, the environment's record written again. -/
 theorem Enrolled.lengthened {state after : State} {fields : List (String × Value)} {items : List Value} {declared : Declared} {d : Value} (h : Enrolled world r state.objects) (there : state.objects[r.record]? = some (.record "Environment" fields)) (is : Fields world (r.seen state.objects) r fields)
     (listed : state.objects[r.log]? = some (.list items)) (says : Declares (r.seen state.objects) declared d) (founds : Founds world (r.seen state.objects) (items.length + 1) d)
@@ -46,7 +46,7 @@ rests_on Enrolled.longer
 /-- A declaration that is no inductive type takes an id that is free or holds its promise; the environment goes on in the world that has it. -/
 theorem added_is (depth : Nat) (core : Bool) {declared : Declared} {d : Value} (state : State) (h : Enrolled world r state.objects) (says : Declares (r.seen state.objects) declared d)
     (founds : ∀ id, Founds world (r.seen state.objects) id d) :
-    Calls (checking depth) (key% "added (Environment, Declaration, bool) -> ø") [.object r.record, d, .truth core] state (Right fun _ after => ∃ id : Int, id ≠ 0 ∧ world.Free id declared ∧ Goes (world.with id declared) r state after) := by
+    Calls (checking depth) (key% "added (Environment, Declaration, bool) -> int") [.object r.record, d, .truth core] state (Right fun value after => ∃ id : Int, value = .int id ∧ id ≠ 0 ∧ world.Free id declared ∧ Goes (world.with id declared) r state after) := by
   obtain ⟨fields, there, is⟩ := h.facts .record
   obtain ⟨items, listed, each, all⟩ := h.facts .log
   have part := part_is there
@@ -54,7 +54,7 @@ theorem added_is (depth : Nat) (core : Bool) {declared : Declared} {d : Value} (
   have log_low := (List.getElem?_eq_some_iff.mp listed).1
   obtain ⟨address, name, levels, type, kind, rfl, d_there, names, held, kinded⟩ := id says
   have d_part := part_is (seen_sees d_there (by nofun))
-  refine Calls.right (function := function% "added (Environment, Declaration, bool) -> ø") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "added (Environment, Declaration, bool) -> int") (by known) (by known) (by rfl) fun depth _ => ?_
   cases core
   · straight [d_part]
     onward promise_of_is depth name _ (by exact h)
@@ -82,10 +82,10 @@ theorem added_is (depth : Nat) (core : Bool) {declared : Declared} {d : Value} (
         have d_part_ := part_is ((hide_sees : Sees (r.seen objects) objects) (goes.sees d_there (by nofun)) (by nofun))
         have counts := fun locals post => declaration_list_count (State.mk locals state.globals objects state.world) listed_ post
         straight [part_, d_part_, is_.log, is_.ids, ↓counts, ↓id_absent.calls]
-        onward name_put depth .ids (.inl ⟨rfl, rfl⟩) _ name _ (by exact goes.enrolled)
-        rintro _ after went
+        onward (name_put depth .ids (.inl ⟨rfl, rfl⟩) _ name _ (by exact goes.enrolled)).keeps
+        rintro _ ⟨_, _, _, _⟩ ⟨went, rfl⟩
         straight []
-        exact ⟨_, by omega, free, ⟨went.globals, went.output, Nat.le_trans goes.long went.long, Sees.then goes.sees went.sees, went.enrolled⟩⟩
+        exact ⟨by omega, free, ⟨went.globals, went.output, Sees.then goes.sees went.sees, went.enrolled⟩⟩
       · straight []
         exact ⟨refused_never (by rfl), by easily⟩
     · straight [↓(id_given _).calls, ↓(inverted _).calls, ↓(id_taken _).calls, part, d_part, is.log]
@@ -171,10 +171,10 @@ theorem added_is (depth : Nat) (core : Bool) {declared : Declared} {d : Value} (
       have part := part_is there
       have d_part := part_is ((hide_sees : Sees (r.seen _) _) (so_far.sees d_there (by nofun)) (by nofun))
       straight [State.listed, part, d_part, is.ids, ↓(id_there _).calls]
-      onward name_put depth .ids (.inl ⟨rfl, rfl⟩) _ name _ (by exact so_far.enrolled)
-      rintro _ after went
+      onward (name_put depth .ids (.inl ⟨rfl, rfl⟩) _ name _ (by exact so_far.enrolled)).keeps
+      rintro _ ⟨_, _, _, _⟩ ⟨went, rfl⟩
       straight []
-      exact ⟨place, by omega, free, ⟨went.globals, went.output, Nat.le_trans so_far.long went.long, Sees.then so_far.sees went.sees, went.enrolled⟩⟩
+      exact ⟨by omega, free, ⟨went.globals, went.output, Sees.then so_far.sees went.sees, went.enrolled⟩⟩
   · straight [↓id_missing.calls, ↓(inverted _).calls, part, d_part, is.core]
     obtain ⟨_, _, cores, -⟩ := h.facts .core
     onward ids_has depth name _ (by exact cores)
@@ -197,11 +197,11 @@ theorem added_is (depth : Nat) (core : Bool) {declared : Declared} {d : Value} (
       have part_ := part_is there_
       have d_part_ := part_is ((hide_sees : Sees (r.seen objects) objects) (goes.sees d_there (by nofun)) (by nofun))
       have counts := fun locals post => declaration_list_count (State.mk locals state.globals objects state.world) listed_ post
-      straight [part_, d_part_, is_.log, is_.core, ↓counts]
-      onward name_put depth .core (.inr ⟨rfl, rfl⟩) _ name _ (by exact goes.enrolled)
-      rintro _ after went
+      straight [part_, d_part_, is_.log, is_.core, ↓counts, ↓id_absent.calls]
+      onward (name_put depth .core (.inr ⟨rfl, rfl⟩) _ name _ (by exact goes.enrolled)).keeps
+      rintro _ ⟨_, _, _, _⟩ ⟨went, rfl⟩
       straight []
-      exact ⟨_, by omega, free, ⟨went.globals, went.output, Nat.le_trans goes.long went.long, Sees.then goes.sees went.sees, went.enrolled⟩⟩
+      exact ⟨by omega, free, ⟨went.globals, went.output, Sees.then goes.sees went.sees, went.enrolled⟩⟩
     · straight []
       exact ⟨refused_never (by rfl), by easily⟩
 

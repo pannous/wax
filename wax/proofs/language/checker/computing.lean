@@ -13,7 +13,7 @@ theorem noted_kept (map : Value) : Gives exported (key% "in_place (map<int, bool
 theorem constant_id_is {seen : List Object} {id : Int} {levels : List Level} {x : Value} (state : State) (sees : Sees seen state.objects) (hx : Held seen (.constant id levels) x) :
     Calls exported (key% "constant_id (Term) -> int") [x] state (Right fun value after => after = state ∧ value = .int id) := by
   obtain ⟨shape, ⟨name, list, rfl, listed⟩, reads⟩ := hx.sight sees
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [reads]
 /-- The value of a checker's field. -/
 theorem Stands.reads {objects : List Object} (h : Stands world types s objects) : ∃ steps budget depth, ∀ (state : State) (name : String), state.objects = objects → state.part name (.object s.checker) = (s.fields steps budget depth).lookup name := by
@@ -67,7 +67,7 @@ theorem deeper_comes (depth : Nat) {key : String} {held : List (String × Value)
   have least : Gives exported (key% "DEPTH_BUDGET () -> int") [] (.int 10000) := by word_does []
   have at_least (a b : Int) : Gives exported (key% ">= (int, int) -> bool") [.int a, .int b] (.truth (a ≥ b)) := by word_does []
   obtain ⟨steps, budget, depth_, fields, there, is⟩ := h.checking.recorded
-  refine Calls.right (function := function% "deeper (Checker, () -> Term) -> Term") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "deeper (Checker, () -> Term) -> Term") (by known) (by known) (by rfl) fun depth _ => ?_
   have part := part_is there
   have put := changed_is there
   straight [part, put, is, Site.fields, List.lookup, ↓least.calls, ↓(at_least _ _).calls, ↓(added _ _).calls]
@@ -102,7 +102,7 @@ theorem World.Whole.unfolds (whole : world.Whole) {term value : Term} {id : Int}
   exact ⟨long, equal, .applied fits'.2 (.given _ _ (good.anywhere _))⟩
 theorem unfolded_is (depth : Nat) (whole : world.Whole) (fired : ∀ less, less < depth → Step (key% "shortcut_fired (Checker, Term) -> Term?") world less) : Step (key% "unfolded (Checker, Term) -> Term?") world depth := by
   intro types s state term x h shares hx fits
-  refine Calls.right (function := function% "unfolded (Checker, Term) -> Term?") (by rfl) (by rfl) (by rfl) fun depth is => ?_
+  refine Calls.right (function := function% "unfolded (Checker, Term) -> Term?") (by known) (by known) (by rfl) fun depth is => ?_
   straight []
   onward head_is term x _ (by exact hide_sees) hx
   rintro lead _ ⟨rfl, hl⟩

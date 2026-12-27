@@ -7,7 +7,7 @@ set_option maxHeartbeats 1000000
 
 theorem range_makes (first last : Int) (state : State) (post : Post) : Calls exported (key% "Range (int, int) -> Range") [.int first, .int last] state post ↔
     post (.value (.object state.objects.length)) { state with objects := state.objects ++ [.record "Range" [("from", .int first), ("last", .int last)]] } := by
-  refine Calls.known (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+  refine Calls.known (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   body_does
 
 /-- A new list of these items, other new objects before it. -/
@@ -37,14 +37,14 @@ macro_rules
         have ends (now : State) (range : Nat) (at_ : now.objects[address]? = some (.list items)) (is : now.objects[range]? = some (.record "Range" [("from", .int 0), ("last", .int (items.length - 1 : Int))])) (post : Post) :
             Calls exported (key% $slice_end) [.object address, .object range] now post ↔ post (.value (.int items.length)) now := by
           have counts := fun locals post => $(named "_count") (State.mk locals now.globals now.objects now.world) at_ post
-          refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+          refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
           straight [part_is is, ↓counts, ↓(below _ _).calls, ↓(added _ _).calls, List.lookup]
         have slices (now : State) (range : Nat) (at_ : now.objects[address]? = some (.list items)) (is : now.objects[range]? = some (.record "Range" [("from", .int 0), ("last", .int (items.length - 1 : Int))])) :
             Calls exported (key% $slice) [.object address, .object range] now (Right fun value after => value = .object now.objects.length ∧ after = { now with objects := now.objects ++ [.list (items)] }) := by
           have ends := fun locals post => ends (State.mk locals now.globals now.objects now.world) range at_ is post
-          refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+          refine Calls.plainly (function := _) (by known) (by rfl) ?_
           straight [part_is is, List.lookup, ↓ends, ↓(subtracted _ _).calls, slice_operates at_ (Int.natCast_nonneg _) (Int.le_refl _)]
-        refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+        refine Calls.plainly (function := _) (by known) (by rfl) ?_
         refine ($(named "_count") _ (by exact there) _).mpr ?_
         straight [↓(subtracted _ _).calls]
         refine (range_makes _ _ _ _).mpr ?_
@@ -55,7 +55,7 @@ macro_rules
       theorem $(named "_joined") {a b : Nat} {items others : List Value} (state : State) (there : state.objects[a]? = some (.list items)) (beside : state.objects[b]? = some (.list others)) :
           Calls exported (key% $plus) [.object a, .object b] state (Right fun value after => Joined state (items ++ others) value after) := by
         have walks (value : Value) : Gives exported (key% $walked) [value] value := by word_does []
-        refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+        refine Calls.plainly (function := _) (by known) (by rfl) ?_
         straight []
         onward $(named "_copy") _ (by exact there)
         rintro _ _ ⟨more, out, rfl, rfl, high, listed⟩

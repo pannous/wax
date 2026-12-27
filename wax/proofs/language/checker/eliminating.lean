@@ -23,7 +23,7 @@ theorem Term.is_id {term : Term} {id : Int} : (term.id ≠ 0 ∧ term.id = id) �
 theorem constant_id_of {seen : List Object} {term : Term} {x : Value} (state : State) (sees : Sees seen state.objects) (hx : Held seen term x) :
     Calls exported (key% "constant_id (Term) -> int") [x] state (Right fun value after => after = state ∧ value = .int term.id) := by
   obtain ⟨shape, shaped, reads⟩ := hx.sight sees
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   cases term <;> simp only [Shaped] at shaped
   all_goals
     first
@@ -36,13 +36,13 @@ theorem named_id_of {seen : List Object} {id : Int} {x : Value} (state : State) 
     Calls exported (key% "constant_id (Term) -> int") [x] state (Right fun value after => after = state ∧ value = .int id) := by
   obtain ⟨a, name, list, hash, levels, rfl, there, -⟩ := hx
   have part := part_is (sees there (by nofun))
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [part, List.lookup]
 open Classical in
 theorem is_constant_of {seen : List Object} {term : Term} {id : Int} {x y : Value} (state : State) (sees : Sees seen state.objects) (hx : Held seen term x) (hy : Named seen id y) :
     Calls exported (key% "is_constant (Term, Term) -> bool") [x, y] state (Right fun value after => after = state ∧ value = .truth (decide (term.is id))) := by
   have ids := fun locals => constant_id_of (State.mk locals state.globals state.objects state.world) sees hx
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight []
   onward ids _
   rintro _ _ ⟨rfl, rfl⟩
@@ -112,7 +112,7 @@ theorem AllHeld.item {objects : List Object} {terms : List Term} {list : Value} 
 open Classical in
 theorem made_by_comes {term : Term} {id : Int} {count : Int} {x y : Value} {state : State} (h : Stands world types s state.objects) (hx : Held (s.seen state.objects) term x) (hy : Named (s.seen state.objects) id y) :
     Calls exported (key% "made_by (Term, Term, int) -> bool") [x, y, .int count] state (Comes world types s state fun _ _ value => value = .truth (decide ((term.arguments.length : Int) = count ∧ term.head.is id))) := by
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight []
   onward arguments_comes (by exact h) hx
   rintro given _ ⟨types1, objects1, rfl, since1, all⟩

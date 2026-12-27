@@ -43,7 +43,7 @@ theorem sum_makes {x y : Nat} {one two : Value} (state : State) (first : Whole s
   have brecord' := Language.Kernel.kept [.list []] brecord
   have ahere' : (state.objects ++ [.list []])[as]? = some (.list (digits xs)) := Language.Kernel.kept [.list []] ahere
   have bhere' : (state.objects ++ [.list []])[bs]? = some (.list (digits ys)) := Language.Kernel.kept [.list []] bhere
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [part_is arecord', part_is brecord', List.lookup]
   refine (int_list_count _ (by exact ahere') _).mpr ?_
   straight [part_is brecord', List.lookup]

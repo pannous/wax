@@ -19,7 +19,7 @@ theorem large_any {limbs : List Int} {number list : Nat} {state : State} (h : St
     intro done item is now _
     rw [(mixes _ _).calls]
     exact ⟨rfl, by rw [List.take_add_one, is, List.foldl_append]; rfl⟩)
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [part_is (hide_sees record (by nofun)), List.lookup, ↓tag.calls]
   onward folded _
   rintro _ _ ⟨rfl, rfl⟩
@@ -39,9 +39,9 @@ theorem count_literal_comes {n : Nat} {value : Value} {state : State} (h : Stand
     Calls exported (key% "count_literal (Magnitude) -> Term") [value] state (Comes world types s state (LiteralOf n)) := by
   obtain ⟨largest, kept_there, most⟩ := h.constants.largest
   have kept_ : ∀ locals post, Calls exported (key% "LARGEST_MAGNITUDE () -> Magnitude") [] (State.mk locals state.globals state.objects state.world) post ↔ post (.value largest) (State.mk locals state.globals state.objects state.world) := fun locals post => by
-    refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+    refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     straight [shares, kept_there]
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [↓kept_]
   onward sizes_compared (State.mk _ _ _ _) (by exact is.seen hide_sees) (by exact most.seen hide_sees)
   rintro _ _ ⟨rfl, rfl⟩
@@ -76,7 +76,7 @@ theorem next_comes {counting : Counting} {n : Nat} {numbers x : Value} {literal 
     (is : literal.count = some (n + 1)) (fewer : smaller.count = some n) (fits : Fit world types 0 smaller) (hx : Held (s.seen state.objects) smaller x) :
     Calls exported (key% "next (Numbers, Term) -> Term") [numbers, x] state (Comes world types s state (Result world literal)) := by
   obtain ⟨address, _, _, successor, _, _, _, _, _, rfl, record, -, -, held, -⟩ := says
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight [part_is (hide_sees record (by nofun)), List.lookup]
   ending Stands.makes (state := State.mk _ _ _ _) (by exact h) (apply_made _ (by exact held) (by exact hx)) fun sees held => held.seen sees
   rintro value _ ⟨types1, objects1, rfl, since1, held1⟩
@@ -101,7 +101,7 @@ theorem opened_comes {counting : Counting} {numbers x : Value} {term : Term} {st
     Calls exported (key% "opened (Numbers, Term) -> Term") [numbers, x] state (Comes world types s state (Result world term)) := by
   have none : Since world types s state.objects types state.objects := .here h
   obtain ⟨shape, shaped, reads⟩ := hx.sight hide_sees
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   cases term
   case numeral value =>
     obtain rfl := shaped
@@ -124,7 +124,7 @@ theorem opened_comes {counting : Counting} {numbers x : Value} {term : Term} {st
     obtain ⟨number, list, rfl, record, there⟩ := shaped
     obtain ⟨one, kept_there, single⟩ := h.constants.one
     have kept_ : ∀ locals post, Calls exported (key% "ONE () -> Magnitude") [] (State.mk locals state.globals state.objects state.world) post ↔ post (.value one) (State.mk locals state.globals state.objects state.world) := fun locals post => by
-      refine Calls.gives (Calls.of_does (function := _) (by rfl) (by rfl) ?_) post
+      refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
       straight [shares, kept_there]
     have large : Whole (s.seen state.objects) (worth parts) (.object number) := ⟨parts, ⟨number, list, rfl, record, by simpa [digits, Listed, Function.comp_def] using there, trivial⟩, rfl, bounded, topped⟩
     straight [reads, ↓kept_]
@@ -157,7 +157,7 @@ theorem as_case_comes {term : Term} {x : Value} {state : State} (h : Stands worl
   obtain ⟨steps, budget, depth_, fields⟩ := h.reads
   obtain ⟨address, words, log, items, environment_is, environment, -, -, -, ⟨literals, numbers, quotients, -, numbers_is, -, -, speaks, -⟩, -⟩ := h.tells
   have part := part_is (hide_sees environment (by nofun))
-  refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+  refine Calls.plainly (function := _) (by known) (by rfl) ?_
   rcases speaks with rfl | ⟨record, number, zero, successor, truth, yes, no, equality, shortcuts, counting, rfl, there, known, -, says⟩
   · straight [fields, Site.fields, List.lookup, environment_is, part, numbers_is, ↓numbers_absent.calls]
     exact ⟨types, none, _, hx, .here fits⟩
@@ -169,11 +169,11 @@ rests_on as_case_comes
 
 theorem case_computed (depth : Nat) (whole : world.Whole) (less : ∀ less, less < depth → Kernel world less) : CaseComputed world depth := by
   intro types s state term x h shares hx fits
-  refine Calls.right (function := function% "case_computed (Checker, Term) -> Term") (by rfl) (by rfl) (by rfl) fun depth deep => ?_
+  refine Calls.right (function := function% "case_computed (Checker, Term) -> Term") (by known) (by known) (by rfl) fun depth deep => ?_
   straight []
   onward deeper_comes depth (state := State.mk _ _ _ _) (gives := Result world term) (by exact h) (fun sees is => let ⟨result, held, computes⟩ := is; ⟨result, held.seen sees, computes⟩) (by
     intro less_ under now same since
-    refine Calls.right (function := _) (by rfl) (by rfl) (by rfl) fun inner is => ?_
+    refine Calls.right (function := _) (by known) (by rfl) (by rfl) fun inner is => ?_
     straight []
     ending (less inner (by omega)).computed (state := State.mk _ _ _ _) (by exact since.stands) (by exact same.trans shares) (by exact hx.seen since.sees) (since.fits fits)
     rintro value _ ⟨types2, objects2, rfl, since2, held⟩

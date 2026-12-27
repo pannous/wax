@@ -42,7 +42,7 @@ macro_rules
     `(missing_word $name $item
       theorem $(mkIdentFrom name (name.getId.appendAfter "_taken")) (state : State) (is : value = .nothing ∨ ∃ address, value = .object address) :
           Calls exported (key% $taken) [value] state (Right fun found after => after = state ∧ found = value ∧ ∃ address, value = .object address) := by
-        refine Calls.plainly (function := _) (by rfl) (by rfl) ?_
+        refine Calls.plainly (function := _) (by known) (by rfl) ?_
         rcases is with rfl | ⟨address, rfl⟩
         · straight [↓($missing (.inl ⟨rfl, rfl⟩)).calls]
           refine (raises _ _).then ?_
@@ -60,7 +60,7 @@ theorem quotient_made (depth : Nat) (less : Below world depth) {id : Int} {level
     Calls (checking depth) (key% "quotient_step (Checker, QuotientPart, list<Term>) -> Term?") [.object s.checker, part, x] state (Comes world types s state (Perhaps (Result world ((Term.constant id levels).applied given)))) := by
   have function_at : Gives exported (key% "QUOTIENT_FUNCTION () -> int") [] (.int 4) := by word_does []
   have in_place (x : Value) : Gives exported (key% "in_place (Quotients) -> Quotients") [x] x := by word_does []
-  refine Calls.right (function := function% "quotient_step (Checker, QuotientPart, list<Term>) -> Term?") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "quotient_step (Checker, QuotientPart, list<Term>) -> Term?") (by known) (by known) (by rfl) fun depth _ => ?_
   have counts := fun locals post => hg.counts (State.mk locals state.globals state.objects state.world) hide_sees post
   straight [↓majors.calls, ↓(same_ints _ _).calls, ↓counts, ↓(Language.Kernel.below _ _).calls]
   refine ⟨fun zero => by omega, fun _ => ⟨fun few => ⟨types, .here h, .inl rfl⟩, fun enough => ?_⟩⟩

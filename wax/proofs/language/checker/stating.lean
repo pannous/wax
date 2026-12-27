@@ -13,7 +13,7 @@ theorem constant_rule_comes (whole : world.Whole) (depth : Nat) {id : Int} {leve
   have walks (value : Value) : Gives exported (key% "walked (list<Level>) -> list<Level>") [value] value := by word_does []
   have differs (one other : Int) : Gives exported (key% "!= (int, int) -> bool") [.int one, .int other] (.truth (one ≠ other)) := by word_does []
   obtain ⟨steps, budget, depth_, fields⟩ := h.reads
-  refine Calls.right (function := function% "constant_rule (Checker, Term) -> Checked") (by rfl) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := function% "constant_rule (Checker, Term) -> Checked") (by known) (by known) (by rfl) fun depth _ => ?_
   straight [fields, Site.fields, List.lookup]
   onward declaration_of_is depth _ (by exact hide_sees) h.tells hx
   rintro _ _ ⟨rfl, declared, known, address, name, own, type, kind, rfl, there, listed, typed, -⟩

@@ -39,6 +39,9 @@ def asking : List String := [key% "pairwise (list<Term>, list<Term>, (Term, Term
   key% "both_ways (Checker, Term, Term, Comparer?, (Checker, Term, Term, Comparer?) -> bool) -> bool", key% "fold (list<Term>, Checked, (Checked, Term) -> Checked) -> Checked", key% "flat_map (list<Term>, (Term) -> list<Term>) -> list<Term>"]
 /-- The functions whose runs may go on for ever, those that look a key up in a map or put it there, those that compute a term and the one that splits a level's parameters, and the ones that may refuse. -/
 def endless : List String := (coming_to% "key_place" "key_slotted" "deeper" "stepped" "declaration_of" "sort_level" "levels_declared" "hypothesis_of" "numeral_rule" "quoted_rule" "level_at_most") ++ asking
+/-- Their names as numbers, so that a call of another function is told from theirs at once. -/
+theorem endless_packed : Packed endless (numbers_of% endless) := ⟨letters_of% endless, by computes, by computes⟩
+theorem stays_outside (letters : List Char) (key : String) (is : String.ofList letters = key) (no : (numbers_of% endless).all (fun number => !number.beq (packed letters)) = true) : endless.contains key = false := endless_packed.outside letters is no
 /-- The checker, followed so deep. -/
 abbrev checking (depth : Nat) : Program := exported.followed endless depth refusing
 
@@ -50,7 +53,7 @@ theorem ends_as_before (other : endless.contains key = false) : Calls (checking 
 theorem operates_followed {name : String} : (checking depth).operate state name values = state.operate name values := rfl
 
 theorem raises_never {arguments : List Form} (inner : allInner arguments = true) : Never (checking depth) (key% "raise (text) -> never") arguments := by
-  refine .of_body (function := function% "raise (text) -> never") (by rfl) inner fun state after outcome ends => ?_
+  refine .of_body (function := function% "raise (text) -> never") (by known) inner fun state after outcome ends => ?_
   obtain ⟨over, depth, ran⟩ := ends
   rcases depth with _ | _ | depth
   · simp only [run] at ran; cases ran; exact absurd rfl over
@@ -61,7 +64,7 @@ theorem raises_never {arguments : List Form} (inner : allInner arguments = true)
     · cases ran; trivial
     · cases value <;> (cases ran; trivial)
 theorem refused_never {arguments : List Form} (inner : allInner arguments = true) : Never (checking depth) (key% "refused (text, text) -> never") arguments :=
-  .of_body (function := function% "refused (text, text) -> never") (by rfl) inner fun state after outcome ends => raises_never (by rfl) state after outcome ends
+  .of_body (function := function% "refused (text, text) -> never") (by known) inner fun state after outcome ends => raises_never (by rfl) state after outcome ends
 end
 
 /-- What a function of the checker does where it comes to a value; that it may fail, or go on for ever, is allowed. -/
