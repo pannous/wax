@@ -40,9 +40,16 @@ wax/extensions/native/wabt.sh --bundle "$system" "$packed" || fail "wax build's 
 
 # the machine code of each of wax's modules, for every processor of the system: no run of an installed wax, whose
 # folder may be one it cannot write, compiles its compiler
-code_made() { "$packed/wax" --portable "$@" </dev/null >/dev/null 2>&1; [ -n "$(find "$packed/wax-seed" -name "$(basename "${!#}" .wasm)-*.cwasm")" ] || fail "no machine code was made of ${!#}"; }
+code_made() {
+	local said
+	said=$("$packed/wax" --portable "$@" </dev/null 2>&1)
+	[ -n "$(find "$packed/wax-seed" -name "$(basename "${!#}" .wasm)-*.cwasm")" ] || fail "no machine code was made of ${!#}: ${said:0:1000}"
+}
 for module in "$packed/wax-seed"/*.wasm; do code_made "$module"; done
 for pattern in "${CAPPED_MODULES[@]}"; do for module in "$packed/wax-seed"/$pattern; do code_made --backtrace "$module"; done; done
+# what wax verify keeps of the types module it read (wax/prove/verify_warm.wax), whatever law it is given
+echo 'law 1 + 1 == 2' >"$target/law.wax" && "$packed/wax" verify "$target/law.wax" >/dev/null; rm -f "$target/law.wax"
+[ -s "$packed/wax-seed/verify.warm" ] || fail "wax verify kept no state"
 touch "$target/made"
 "$root/packaging/check.sh" "$packed/wax" || fail "the packed wax fails its check"
 find "$packed/wax-seed" -name "$PROGRAM_CODE" -delete
