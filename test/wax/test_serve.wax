@@ -44,3 +44,6 @@ page = "use markup\nhtml{ p{ \"open\" } }"
 check("wax serve answers this machine alone", asked_from_network(served("own", page)), "")
 check("and its network when told to", asked_from_network(served("shared_page", page, "--port 0 --address 0.0.0.0")).contains("<title>shared_page</title>"), yes)
 check("wax dev answers this machine alone", asked_from_network(served("developed", page, "0", "dev")), "")
+serving_itself = "use router\nuse web\nget \"/\" { \"open\" }\nserve()"
+check("a program that serves itself answers this machine alone under wax serve", asked_from_network(served("itself", serving_itself)), "")
+check("and its network when told to, serving itself", asked_from_network(served("itself_shared", serving_itself, "--port 0 --address 0.0.0.0")), "open")
