@@ -114,9 +114,6 @@ jobs:
     - run: scripts/compiler-build.sh place "$PWD" compiler.tar.xz
     - name: the archive
       run: mkdir dist && packaging/release.sh dist
-    - name: the native build's log
-      if: failure()
-      run: find data -name build.log -exec sh -c 'echo "== $1"; tail -40 "$1"' _ {} \;
     - name: no binary asks for a newer glibc than the floor
       if: runner.os == 'Linux'
       run: |

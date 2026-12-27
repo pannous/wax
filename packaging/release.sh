@@ -34,8 +34,8 @@ packed=$target/wax-v$version
 [ ! -e "$packed" ] || fail "$packed is there already"
 mkdir -p "$packed/lib" && cp "$built/wax" LICENSE "$packed/" && cp -R "$built/wax-seed" "$packed/" || fail "the native wax was not copied"
 find "$built/lib" "$licences" -maxdepth 1 \( -name '*.so' -o -name '*.dylib' -o -name 'LICENSE*' \) -exec cp -L {} "$packed/lib/" \;
-# this machine's own machine code and the builds' locks stay here
-find "$packed/wax-seed" \( -name '*.cwasm' -o -name '.tools.lock*' \) -delete
+# this machine's own machine code, the builds' locks and what wasmtime started (scripts/lib/wax-host.sh) stay here
+find "$packed/wax-seed" \( -name '*.cwasm' -o -name '.tools.lock*' -o -name '*.started.wasm' \) -delete
 wax/extensions/native/wabt.sh --bundle "$system" "$packed" || fail "wax build's tools were not bundled"
 
 # the machine code of each of wax's modules, for every processor of the system: no run of an installed wax, whose
