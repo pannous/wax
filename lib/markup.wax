@@ -10,6 +10,7 @@
    in the page, or by its key under `keyed(item) { … }`. `to_html(page)` is the page's HTML, which a page shown as
    text is too. `press(page, "+1")`, `fill(page, "name", "Ann")` and `submit(page)` act on the page as a visitor does. */
 use html
+use events
 use signals
 use router
 use json
