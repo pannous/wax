@@ -11,16 +11,20 @@ use lib.host.native.gpu
 use lib.host.native.window
 use lib.host.native.paint
 
+# what the passes last drew into a field, by its name in the set of fields; its numbers copied from the GPU once one is read
+class DrawnField { name: text, fields: int, numbers: list<float>? = ø }
 # a field's size: `width` numbers at each of its columns × rows cells
-class FieldSize { width: int, columns: int, rows: int }
-/* a field the passes draw and read on the GPU, `ink(x, y)` or `ink(p)` its value at a cell: a number where the field
-   holds one, else a vector */
+class FieldSize { width: int, columns: int, rows: int, drawn: DrawnField? = ø }
+/* a field the passes draw and read on the GPU, `ink(x, y)` or `ink(p)` its value at a cell, for the program too: a number
+   where the field holds one, else a vector */
 class GpuField<T> {
 	start: T    # what each cell holds before a pass draws it
 	size: FieldSize
-	call(x: float, y: float) as T := raise FIELD_ON_CPU
-	call(cell: list<float>) as T := raise FIELD_ON_CPU
 }
+call(field: GpuField<float>, x: float, y: float) as float := numbers_between(field.size, x, y)#1
+call(field: GpuField<float>, cell: list<float>) as float := numbers_between(field.size, cell#1, cell#2)#1
+call(field: GpuField<list<float>>, x: float, y: float) as list<float> := numbers_between(field.size, x, y)
+call(field: GpuField<list<float>>, cell: list<float>) as list<float> := numbers_between(field.size, cell#1, cell#2)
 width(field: GpuField<T>) as int := field.size.width
 columns(field: GpuField<T>) as int := field.size.columns
 rows(field: GpuField<T>) as int := field.size.rows
@@ -32,7 +36,43 @@ vector_field(width: int, columns: int, rows: int) as GpuField<list<float>> := {
 	start: list<float> = [0.0 for number in 1 to width]
 	GpuField(start, FieldSize(width, columns, rows))
 }
-FIELD_ON_CPU := "a field is on the graphics card: only a function that paint's list runs there reads it, `paint([ink: soften, show])`"
+
+# a field's numbers at a place, blended from the four cells around it, as a shader reads them between the cells' centers
+numbers_between(size: FieldSize, x: float, y: float) as list<float> := {
+	left = floor(x)
+	top = floor(y)
+	row(at: float) := blended(numbers_at(size, left, at), numbers_at(size, left + 1, at), x - left)
+	blended(row(top), row(top + 1), y - top)
+}
+blended(a: list<float>, b: list<float>, part: float) as list<float> := if part == 0 then a else [a[i] * (1 - part) + b[i] * part for i in 0 ..< #a]
+# the numbers of a cell, the nearest one's for a cell outside the field; zeros before a pass drew the field
+numbers_at(size: FieldSize, column: float, row: float) as list<float> := {
+	drawn = size.drawn ?? return [0.0 for number in 1 to size.width]
+	numbers = drawn.numbers ?? numbers_copied(size, drawn)
+	drawn.numbers = numbers
+	first = (int(clamp(row, 0, size.rows - 1)) * size.columns + int(clamp(column, 0, size.columns - 1))) * size.width
+	numbers[first ..< first + size.width]
+}
+# a field's numbers, cell by cell and row by row: a picture with a pixel for each number, whose color is the number's bits
+NUMBERS_SHOWN := "@fragment fn main(@builtin(position) at: vec4f) -> @location(0) vec4f { let place = vec2i(at.xy); let cell = vec2f(f32(place.x / WIDTH), f32(place.y)); return unpack4x8unorm(bitcast<u32>(field_NAME((cell + 0.5) / SCALE)[place.x % WIDTH])).zyxw; }"
+FIELD_WIDTH := "WIDTH"
+numbers_copied(size: FieldSize, drawn: DrawnField) as list<float> := {
+	shader = NUMBERS_SHOWN.replace(FIELD_HOLE, drawn.name).replace(FIELD_WIDTH, text(size.width)).replace(FIELD_SCALE, cells_scale(size.columns, size.rows))
+	host_gpu_picture_sized(shader, drawn.fields, size.columns * size.width, size.rows, {}).map(bits => float_of_word(bits))
+}
+# the number whose 32 bits, as a float32 holds it, are these; infinity or no number at the highest exponent
+FRACTION_BITS := 23
+EXPONENT_OFFSET := 127
+MOST_EXPONENT := 0xFF
+INFINITY := 1.0 / 0.0
+float_of_word(bits: int) as float := {
+	exponent = (bits >> FRACTION_BITS) & MOST_EXPONENT
+	fraction = float(bits & 0x7FFFFF) / 2.0 ^ FRACTION_BITS
+	size = if exponent == 0 then fraction * 2.0 ^ (1 - EXPONENT_OFFSET)
+	else if exponent < MOST_EXPONENT then (1 + fraction) * 2.0 ^ (exponent - EXPONENT_OFFSET)
+	else if fraction == 0 then INFINITY else INFINITY - INFINITY
+	if bits >= 0x80000000 then -size else size
+}
 
 # a pass: the field it draws (none for the last), its WGSL shader, the values it reads now, and for a pass of a program
 # function the fields the program declares by name
@@ -66,9 +106,13 @@ passes_drawn(passes: list<Pass>, width: int, height: int) as ShownPass? := {
 	if names[0 .. #names - 1].any(name => name == "") { raise "each pass before the last draws into a field: fix: name it, `velocity: advect`" }
 	size = fields_size(shown, width, height)
 	if shown.declared != ø { names = shown.declared.keys() }
-	if shown.declared != ø and shown.name != "" {
-		run_passes(passes, names, fields_kept(names, size), size)
-		return ø
+	if shown.declared != ø {
+		fields = fields_kept(names, size)
+		for name in names { (shown.declared!)[name].drawn = DrawnField(name, fields) }
+		if shown.name != "" {
+			run_passes(passes, names, fields, size)
+			return ø
+		}
 	}
 	# a last shader whose field is read draws into it too, then shows it
 	read_back = passes.any(pass => reads_field(pass.shader, shown.name))
@@ -101,7 +145,8 @@ fields_size(pass: Pass, width: int, height: int): list<int> := {
 }
 # what a pixel `at` is divided by to sample a field: a text shader's `$dye(at)` reads at a pixel of the painting, a
 # function's `dye(x, y)` at a cell of the fields
-read_scale(pass: Pass, size: list<int>): text := if pass.declared != ø then "vec2f(${size[0]}.0, ${size[1]}.0)" else "values.size"
+read_scale(pass: Pass, size: list<int>): text := if pass.declared != ø then cells_scale(size[0], size[1]) else "values.size"
+cells_scale(columns: int, rows: int) as text := "vec2f(${columns}.0, ${rows}.0)"
 # a shader's reads of the fields, `values.dye(at)` as its `$dye(at)` was written, as reads of the field at that pixel
 FIELD_HOLE := "NAME"
 FIELD_SCALE := "SCALE"

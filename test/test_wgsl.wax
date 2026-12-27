@@ -25,6 +25,11 @@ blow(x, y) := [ink(x, y), x / 3]
 shown(x, y) := [ink(x, y), wind(x, y).x, wind([x, y]).y]
 windy = yes
 edge(x, y) := [if windy then step(2, x) else 0.5, 0, 0]
+level = field(1, 3, 2)
+drift = field(2, 3, 2)
+slope(x, y) := x + 10 * y - 5
+turned(x, y) := [level(x, y), -x / 4]
+raised(x, y) := level(x, y) + 1
 if gpu_paints() {
 	check("a wax function gives the graphics card the pixels it gives the CPU", rendered(translated_shader(ring.kernel, ring.reads), 2, 2), rendered(ring, 2, 2))
 	check("a function of no parameters is a value the shader reads", rendered(translated_shader(dyed.kernel, dyed.reads), 2, 1), rendered(dyed, 2, 1))
@@ -38,5 +43,11 @@ if gpu_paints() {
 	check("the next list reads the fields as they were left, one of vectors too", rendered([shown], 4, 1), [0xFF808000, 0xFF000055, 0xFF8080AA, 0xFF0000FF])
 	red = shader { return vec4f(1.0, 0.0, 0.0, 1.0); }
 	check("a list of one shader, which reads no field, shows it", rendered([red], 2, 1), [0xFFFF0000, 0xFFFF0000])
+	check("a field nothing drew reads as zero", level(1, 1), 0)
+	paint([level: slope, drift: turned])
+	check("the program reads a drawn field at a cell, a point and between cells", [level(2, 1), level([0, 0]), level(0.5, 1)], [7, -5, 5.5])
+	check("a field of vectors reads as vectors", [drift(1, 0), drift(2, 1)], [[-4, -0.25], [7, -0.5]])
+	paint([level: raised])
+	check("and reads anew once drawn again", level(2, 1), 8)
 	check("a shader reads a yes or no of the program", rendered([edge], 4, 1), [0xFF000000, 0xFF000000, 0xFFFF0000, 0xFFFF0000])
 }
