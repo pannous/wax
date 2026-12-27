@@ -1,0 +1,212 @@
+wax app [check] <page.wax>  the page in a window of the system's web view (check: the text it shows, or its # check: lines checked, no window)
+✓ no program named is a refusal
+wax app [check] <page.wax>  the page in a window of the system's web view (check: the text it shows, or its # check: lines checked, no window)
+✓ two programs named is a refusal too
+✓ a check's steps are one line each, the words by tabs
+✓ a quoted word keeps its commas and spaces
+✓ white space compares as one space
+✓ a page's HTML starts with a tag
+✓ a failure's words are no page
+— took 7 s
+— ran to its end
+✗ a check line's steps are done and the page's text compared: got no C function objc_autoreleasePoolPush in this executable or the libraries it links (objc), expected it runs
+✓ a page is read in the web view
+— took 82 s
+— ran to its end
+wax dev <page.wax> [port]  the page served at http://localhost:8008, rebuilt and reloaded when it changes
+✓ no page named is a refusal
+no page no_such_page.wax, a .wax file
+wax dev <page.wax> [port]  the page served at http://localhost:8008, rebuilt and reloaded when it changes
+✓ a page that is not there is a refusal too
+✓ a file of no build is answered 404
+✓ a page with no extension of ours is any bytes
+✓ a file's type is its extension's
+✓ an answer says the dev server's headers
+✓ and its body's length
+— took 8 s
+— ran to its end
+wax dev: version 1 built
+✓ the program is built into a version
+✓ and the version is served
+✓ the page is answered with the dev script
+✓ the state says the version
+— took 16 s
+— ran to its end
+✓ the last listener's value is the emit's
+✓ every listener ran, in order
+✓ a once listener is gone after its run
+✓ a removed listener runs no more
+✓ an event nobody listens to gives ø
+✓ cleared, an event has no listeners
+✓ a listener that gives no value runs
+✓ an event is sent by its name with its data, one nobody handles does nothing
+✓ an emit's value is its handler's answer
+✓ trigger sends an event as emit does
+✓ on an event's name runs at each such event, a frame's handler apart
+✓ it is the event's data in its handler
+✓ a click's handler is given where the pointer is
+✓ a name of several words needs no quotes
+✓ a handler's code may follow a colon
+✓ before is given the call's argument, after runs past a return, the value stays
+✓ several arguments are named each, or it is their list
+— took 16 s
+— ran to its end
+✓ a key is its browser name
+✓ ESC is the escape key
+✓ RETURN is the enter key
+✓ a letter key shows as its letter
+✓ no key is held without a window
+✓ on key runs its block naming the key that went down
+✓ on key Key.escape runs for that key alone
+— took 13 s
+— ran to its end
+✓ elements nest and say their texts
+✓ a key at the page's top is a fact of the page, inside an element its attribute
+✓ a loop makes its items each round
+✓ a condition makes its items when it holds
+✓ a handler is code, not content
+✓ a handler runs when its event comes
+✓ a page's one row may be a loop
+✓ a handler may lead its element's items
+✓ a computed tag is the element its value names
+✓ a tag's name as a key is an element, any other key an attribute
+✓ a style's keys are its rules
+✓ a function typed html makes its element where it is called
+✓ a kebab key is an attribute
+✓ a submit handler gets the form's named fields as event.fields
+✓ an id of the markup names its element in the page's code, $ its value
+✓ a kebab key takes one value of its row, as any key
+✓ if and else make the items of the one that holds
+✓ an if and else alone in an element
+✓ an animation is its name and its length, the rest of its row more items
+✓ an element's transition joins its style, a text or a map
+✓ a page route's :n:int parameter is an int
+✓ a page route's parameter is a name in its block
+✓ a bound field shows its variable and writes it
+✓ a map's entry named as a tag is the entry
+✓ a component keeps its variable, each instance its own
+✓ a component's lower-case plural lists its instances, read and written from outside
+✓ a row's key: keeps its state with the item when the list changes order
+✓ a bound field writes its component's variable
+✓ a component keeps a list a handler adds to, each instance its own
+✓ a one is a value of an attribute, no is none
+✓ mount runs as a component comes to the page, cleanup as it leaves
+✓ a page's route answers a request with its HTML
+✓ a handler on one row calls with a space as any code does
+✓ a component keeps what a handler changes in an item of its list
+✓ a loop alone in a loop and an if alone in one make their markup
+✓ an input's type text leaves the word text
+✓ an input's type from a variable and from a component's parameter
+✓ an id, a for and a type take plain words
+✓ an id written as a plain word is a name in the page's code
+✓ a trait beside markup holds its values
+— took 12 s
+— ran to its end
+✗ attributes are named arguments: got line 13:49: no a has parameters of these names:, expected it compiles
+✗ page = html(title: "Counter") {: got line 25:8: no html has parameters of these names:, expected it compiles
+✗ press(page, "+1"): got line 29:7: nothing defines page, neither the program nor the library; did you mean Page?: press(page, "+1"), expected it compiles
+✗ press(page, "+1"): got line 30:7: nothing defines page, neither the program nor the library; did you mean Page?: press(page, "+1"), expected it compiles
+✗ a handler writes a signal and the page shows it: got line 31:74: nothing defines page, neither the program nor the library; did you mean Page?: check("a handler writes a signal and the page shows it", to_html(element(page, " …, expected it compiles
+✓ a tag's block is its content
+✓ tags nest by their blocks
+✓ a list a block ends in is its content in order
+✓ a loop in a block makes an element each round
+✓ a text is escaped
+0
+— took 29 s
+— ran to its end
+✓ whenever runs each time the condition comes to hold
+✓ on change runs after a write that changed the value
+✓ on set runs after each write
+✓ once runs the first time the condition holds
+✓ a listener writing what it hears does not loop
+✓ a signal reads as its value where no word takes the signal itself
+✓ a plain copy shares the signal, so it follows
+✓ a typed copy copies the value, and does not follow
+✓ the value copies, and does not follow
+✓ a listener on one object's field hears that object only
+✓ a function's own variable is not the program's
+✓ a function's listener hears its parameter's field
+✓ a listener on a map's field hears that field, not the variable it was made from
+✓ a method's write of its field is its own object's
+✓ on add runs with the item added
+✓ on change hears an item added
+✓ on remove runs with each item removed from that list
+✓ on change hears items removed and written
+✓ on add hears an item added by +=
+✓ on add hears each item added once, in order
+✓ what += adds is worked out once
+✓ a signal is written with += in a function and in its block
+✓ a removed listener hears no more
+✓ a signal in a text is its value
+✓ a map's remove works beside a listener's
+— took 5 s
+— ran to its end
+✓ a handler never runs in the middle of main
+✓ a local time is a value, an entry's too, and a slice stays one
+✓ a weekly timer comes again seven days later, an hour of summer time aside
+✓ a timer beats beside the daily ones, which wait for their hour
+— took 35 s
+— ran to its end
+✓ test/apps/comment_board.wax prints what test/apps/expected/comment_board.txt holds
+✓ test/apps/meeting_planner.wax prints what test/apps/expected/meeting_planner.txt holds
+✓ test/apps/name_matcher.wax prints what test/apps/expected/name_matcher.txt holds
+✓ test/apps/recipe_scaler.wax prints what test/apps/expected/recipe_scaler.txt holds
+— took 448 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 8 s
+— ran to its end
+✓ wax serve answers the program's routes
+✓ wax serve serves the page beside the routes
+✓ the page's program is served too
+✓ no address reaches a file outside the site
+✓ a program with neither is refused
+✓ wax serve answers this machine alone
+✓ and its network when told to
+✓ wax dev answers this machine alone
+— took 404 s
+— ran to its end
+✓ wax build --site writes the page, the program and the scripts
+✓ the site's page names the program
+✓ the built page shows itself, and its button works
+✓ without a folder named the site is beside the page
+✓ a page that does not compile says why, and fails
+✓ wax dev serves the page with the script that reloads it
+✓ wax dev tells the page the version
+✓ wax dev serves the program
+✓ a failed build keeps the last good one and tells the page why
+
+— took 57 s
+— ran to its end
+✓ a timer runs its block at each period once main is over, until the run ends
+✓ two timers keep their own beats
+✓ exit in a timer's block ends the run with its status
+✓ a weekly timer waits for its day and hour
+— took 23 s
+— ran to its end
+✓ a route's status, headers and text
+✓ a typed parameter and the query
+✓ a typed parameter takes only its type
+✓ a repeated parameter takes the rest of the path
+✓ a form's POST answers by sending the browser back
+✓ a POST's body
+✓ an answer that is no text is JSON
+✓ a WAGI request answered CGI-style
+✓ a WAGI POST's body is read from standard input, a form's fields too
+✓ a server listens on the address it is given
+Ran{status: 137, out: "serving http://127.0.0.1:43609", err: ""}
+— took 12 s
+— ran to its end
