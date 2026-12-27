@@ -186,14 +186,14 @@ parameters_locals(typed: TypedFunction, s: TypingState, by_key: map<text, TypedF
 		locals = try parameters_entered(typed, c, s, by_key) catch (e: text) { typed.entering_locals = no; raise e.message }
 		typed.entering_locals = no
 		typed.locals = locals
-		typed.arguments = (1 to #typed.arguments).list().map(at => if typed_held(parameters_of(typed), at) then named_by_letters(locals#at.domain, typed) else typed.arguments#at)
+		typed.arguments = (1 to #typed.arguments).list().map(at => if typed_held(parameters_of(typed), at) then named_by_letters(locals#at.domain, locals) else typed.arguments#at)
 		typed.checker = c
 	}
 	typed.locals
 }
 /* a type the kernel reads as typing holds it: a parameter that holds a type is its letter in every type, `a` of
    `h: Or(a, Even(n))` as of `p: a` */
-named_by_letters(type: Term, typed: TypedFunction) as Term := (1 to #typed.locals).list().filter(at => is_type_parameter(parameters_of(typed)#at)).fold(type, (read, at) => replaced_by(read, variable_id(typed.locals#at.variable), type_term(letters_marked(symbol(typed.locals#at.binder), parameters_of(typed)))))
+named_by_letters(type: Term, locals: list<Local>) as Term := locals.filter(local => universe_level(local.domain) != ø).fold(type, (read, local) => replaced_by(read, variable_id(local.variable), letter_word(local.binder, universe_level(local.domain))))
 /* a function value's function is entered on the checker of the function it is written in, after the binders where it
    is written, so a term typing wrote in either reads in both */
 enclosing_checker(typed: TypedFunction, s: TypingState) as Checker? := (s.gamma_at.get(typed.function.key) ?? return ø).c
@@ -877,7 +877,7 @@ arm_expected(pattern: Node, subject: Node, f: TypeFrame, expected: Term?, s: Typ
 	from = indices_given(member, facts)
 	at_case = (1 to #from).list().fold(replaced_by(result, variable_id(held.variable), value), (type, at) => if variable_id(from#at) == 0 then type else replaced_by(type, variable_id(from#at), here#at))
 	# a result the case changes nothing of, `Or(b, a)` by a match on an `Or(a, b)`, is expected as it is written
-	if at_case == result then expected else named_by_letters(at_case, typed)
+	if at_case == result then expected else named_by_letters(at_case, typed.locals)
 }
 # A case's constructor id names this declaration.
 declared_constructor(id: int) as Declaration := declared_at(TYPES.environment, id)!
