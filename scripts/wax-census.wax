@@ -133,7 +133,7 @@ typing_joined(modules: list<Module>) := {
 }
 # a module's statements bound one by one, as probe binds a file's (which reports their refusals)
 bound_alone(module: Module, modules: list<Module>) as list := {
-	bound_each(identified_program(lowered_program(language, module.code), library_around(module, types), modules_of_uses(module, modules)), no)
+	bound_each(identified_program(lowered_program(language, module.code), library_around(module, types), modules_of_uses(language, module, modules)), no)
 }
 # a program's identified statements bound one by one, as the compiler binds them (a type's definition not), those that bind kept;
 # each refusal reported where it is `shown`
@@ -225,7 +225,7 @@ defining_file(name: text) as text := {
 used_around(file: text) as list<Module> := {
 	try {
 		modules = modules_of(file)
-		return modules_of_uses(modules#(#modules), modules)
+		return modules_of_uses(language, modules#(#modules), modules)
 	} catch e { report("declare", e.message) }
 	[]
 }
