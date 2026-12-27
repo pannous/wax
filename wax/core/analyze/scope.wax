@@ -215,7 +215,7 @@ family_bound(type: Node, scope: Scope, depth: int) as Node? := {
 	head = type_named_bound(call#1, scope)
 	if not is_type_former(family_type(head)) { return ø }
 	code = call_written(fact_of(type, AS_CODE) ?? type) ?? call
-	arguments = (1 to #call - 1).list().map(at => if (takes_value([head] + call.drop(1), at) and not is_value_letter(code#(at + 1), scope)) or is_code_call(code#(at + 1), scope) or code#(at + 1) is Call and not is_type_written(code#(at + 1)) and names_function_in((call_written(code#(at + 1))!)#1, scope) then bound(code#(at + 1), scope, depth) else type_bound(call#(at + 1), scope, depth))
+	arguments = (1 to #call - 1).list().map(at => if (takes_value([head] + call.drop(1), at) and not is_value_letter(code#(at + 1), scope)) then bound(code#(at + 1), scope, depth) else type_bound(with_fact(call#(at + 1), AS_CODE, code#(at + 1)), scope, depth))
 	match type {
 		Call(called, items) => refitted(Call(head, arguments), type)
 		Key(name, op, parts) => match parts {

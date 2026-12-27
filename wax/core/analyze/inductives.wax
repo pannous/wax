@@ -361,6 +361,6 @@ found_solved(el: Elaboration, id: int, constructor: Declaration, parameters: lis
 /* the type a constructor gives for these values, each of its field's own type as the kernel reads a value's, one reading
    earlier fields checked as it is applied; ø where they are other values */
 fields_given(type: Term, arguments: list, x: Entering) as Term? := match type.shape {
-	Pi(binder, domain, body) => if arguments is not empty and (domain.loose > 0 or same(returns_dropped(kernel_value(arguments#1, x) ?? return ø), domain)) then fields_given(body, arguments.drop(1), x) else ø
+	Pi(binder, domain, body) => if arguments is not empty and (domain.loose > 0 or same(kernel_value(arguments#1, x) ?? return ø, domain)) then fields_given(body, arguments.drop(1), x) else ø
 	_ => if arguments is empty then type else ø
 }
