@@ -55,6 +55,8 @@ answered(n: Node, word: text, of: Node, s: TypingState, f: TypeFrame) as Node :=
 reflected(n: Node, subject: Node, key: Node, s: TypingState, f: TypeFrame) as Node? := {
 	if not (key is text and names_definitions(subject)) or holds_value(subject) or not text(key) in REFLECTION.first and own_word(key, s, parameter => record_named(s.records, type_given(parameter)) == ø) then ø else self_told(n, scoped_definitions(subject, s)#1, key, no, s, f)
 }
+# what a value's type says of itself by a word asked of the value, `dir(xs)`
+type_told(n: Node, word: text, of: Node, s: TypingState, f: TypeFrame) as Node? := if not REFLECTION.of_type.has(word) or not holds_value(of) then ø else typed_form(placed_like(REFLECTION.of_type[word](value_type(typed_form(of, s, f, ø)), s) ?? return ø, n), s, f, ø)
 # what one definition with parameters says of itself, or a class by its constructor of an instance
 self_told(n: Node, told: list<Signature>, key: Node, instance: bool, s: TypingState, f: TypeFrame) as Node? := {
 	if REFLECTION.answer == ø or #told != 1 or (told#1).parameters is empty then ø else typed_form(placed_like((REFLECTION.answer!)(told#1, text(key), instance, s) ?? return ø, n), s, f, ø)
@@ -168,7 +170,7 @@ call_typed(n: Node, called: Node, arguments: list, s: TypingState, f: TypeFrame,
 	if levelled != ø { return call_typed(n, levelled!, arguments, s, f, expected) }
 	if holds_value(called) { return value_call_typed(n, called, arguments, s, f, expected) }
 	# `methods(P)` is `P.methods`
-	told = if #arguments == 1 then reflected(n, arguments#1, Text(text(called)), s, f) else ø
+	told = if #arguments == 1 then reflected(n, arguments#1, Text(text(called)), s, f) ?? type_told(n, text(called), arguments#1, s, f) else ø
 	if told != ø { return told! }
 	scopes = scoped_definitions(called, s)
 	candidates = owned(scopes.flat_map(scope => scope), called, s)
