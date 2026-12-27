@@ -1,14 +1,14 @@
 # the helper of wax's shell tests (source it): ran <name> <program> is what the program printed, compiled by wax, the
 # new compiler, and run, or the compiler's error. Its modules run on the native wax on PATH (wax/extensions/native)
 source "$(dirname "${BASH_SOURCE[0]}")/../native/checks.sh"
-wax=$(command -v wax) || { echo "no native wax on PATH: scripts/refresh-seed.sh installs it" >&2; exit 2; }
+wax=$(command -v wax) && wax=$(readlink -f "$wax") || { echo "no native wax on PATH: scripts/refresh-seed.sh installs it" >&2; exit 2; }
 tree="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 source_compiler="$tree/wax/compiler.wax"
 source "$tree/scripts/lib/wax-beside.sh"
 source "$tree/scripts/lib/platform.sh"
 source "$tree/wax/extensions/native/wabt.sh"
 # with no wasm2c on PATH, the one a release of wax carries beside itself
-PATH="$PATH:$(dirname "$(readlink -f "$wax")")/$WABT_RELEASE/bin"
+PATH="$PATH:$(dirname "$wax")/$WABT_RELEASE/bin"
 # the folder runs go in, and the compilers built, one folder each named by their inputs (wax_compiler_key), in the store
 # every tree shares, else in the tree's data/ (scripts/lib/platform.sh)
 data=$(wax_tree_data "$tree") || exit 1
