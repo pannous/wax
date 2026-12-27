@@ -13,6 +13,10 @@ BROADCAST_NOTE := "squared is applied to each item"
 squares(parameter: text) := "squared(${parameter}) := n * n\nprint squared([1, 2])"
 check("a function of no written type applied to each item is said in a note", lines_with(ran("broadcast_noted", squares("n")), BROADCAST_NOTE), 1)
 check("a function of a written type is applied to each item without one", ran("broadcast_typed", squares("n: int")), "[1, 4]")
+# a call the program's own function does not take, and the library's does, says so (wiki/use.md)
+OTHER_CALLED := "so this calls the other"
+check("a call passing over the program's own function for the library's gets a note", lines_with(ran("passed_over", "upper(n: int) := n + 1\nprint upper(\"abc\")\nprint upper(1)"), OTHER_CALLED), 1)
+check("a function for a type of the program stands beside the library's without one", ran("beside_library", "class Shade { red: int }\ntext(s: Shade) := \"shade \${s.red}\"\nprint text(5)\nprint text(Shade(1))"), "5\nshade 1")
 # throw, fail and panic are other names of raise (wiki/keyword.md)
 check("throw is another name of raise", ran("thrown", "throw \"bad\""), "bad")
 # a text that spells a number joined with an int gets its hint once a run, however often a loop joins one (wiki/string.md)

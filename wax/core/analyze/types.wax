@@ -163,6 +163,8 @@ class TypingState {
 	reads: list<Read> = []
 	ways: Ways? = ø
 	reading: text = ""
+	# the program's own file, the last of those typed, after the modules it uses
+	program: text = ""
 	/* the list and map types values were boxed into an any as, and the dispatches that choose among generic definitions
 	   by them (core/analyze/dispatch.wax) */
 	boxed: list<Term> = []
@@ -331,7 +333,7 @@ class TypeFrame {
    bound when typing first reaches it (core/analyze/calls.wax reached), the typed rules firing as it is typed; its
    definitions and those of the modules it uses first checked against the functions every program has (words) */
 typed_program(program: Block, from: Library, rules: KindRules, declared: list<Signature>, words: list<Signature>, defined: list<Signature>, runs: bool, widened: list<WiderType>) as Block := {
-	s = TypingState(kind_rules: rules, library_scopes: from.scopes, widened: widened)
+	s = TypingState(kind_rules: rules, library_scopes: from.scopes, program: keys(rules.uses).last, widened: widened)
 	# a message shows a program's variable and hole by its name (type_notation.wax kernel_text)
 	TYPES.variables = s.el.c.hypotheses
 	library = statements_in(from.code)
