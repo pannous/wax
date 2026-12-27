@@ -110,7 +110,7 @@ theorem one_case_facts_is (depth : Nat) {environment x : Value} {id : Int} {roll
   rintro item _ ⟨rfl, -, item_at⟩
   have item_at := item_at (by omega)
   rw [show ((index : Int) + 1 - 1).toNat = index by omega] at item_at
-  obtain ⟨other, at', address', name', type', cases', rfl, there', cases_there⟩ := each _ _ item_at
+  obtain ⟨other, at', address', name', type', cases', rfl, there', -, cases_there⟩ := each _ _ item_at
   cases at_.symm.trans at'
   obtain ⟨list', items', rfl, listed', long', -⟩ := cases_there.item
   straight [part_is (sees there' (by nofun)), List.lookup]
@@ -175,7 +175,7 @@ theorem block_case_at {block : Block} {family : Family} {case : Case} {place at_
   rintro item _ ⟨rfl, -, item_at⟩
   have item_at := item_at (by omega)
   rw [show ((place : Int) + 1 - 1).toNat = place by omega] at item_at
-  obtain ⟨other, at', address5, name5, type5, cases5, rfl, there5, cases_there⟩ := each _ _ item_at
+  obtain ⟨other, at', address5, name5, type5, cases5, rfl, there5, -, cases_there⟩ := each _ _ item_at
   cases at_.symm.trans at'
   obtain ⟨list6, items6, rfl, listed6, -, each6⟩ := cases_there.item
   straight [part_is (hide_sees there5 (by nofun)), List.lookup]

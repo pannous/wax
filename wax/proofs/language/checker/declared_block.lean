@@ -56,7 +56,7 @@ theorem Inducts.blocks {objects : List Object} {types : List Term} {nesting : Ne
   · intro place family is
     obtain ⟨type, type_is, rfl⟩ := WrittenBlock.family_at is
     obtain ⟨item, item_is, t, name, x, c, rfl, type_there, held, cases_⟩ := each place (type.turned (written.given · (written.constants names ids))) (by simp [WrittenBlock.turned, type_is])
-    refine ⟨_, item_is, t, name, x, c, rfl, type_there, ?_⟩
+    refine ⟨_, item_is, t, name, x, c, rfl, type_there, ⟨_, held⟩, ?_⟩
     obtain ⟨l, items, rfl, cases_there, count, each⟩ := cases_
     refine ⟨l, items, rfl, cases_there, by simpa [WrittenBlock.family, WrittenType.turned] using count, fun place case is => ?_⟩
     obtain ⟨written_, case_is, rfl⟩ := by simpa [WrittenBlock.family, List.getElem?_mapIdx] using is

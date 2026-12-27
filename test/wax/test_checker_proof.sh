@@ -28,4 +28,16 @@ check "a declaration checked by itself is let in only where the rules license it
 promise_right rests on Classical.choice, Quot.sound, propext"
 check "types declared together, the recursor of each with them, are let in only where the rules license them" "$(theorems_said inductive_declared | /usr/bin/grep "^inductive_declared_goes ")" \
 "inductive_declared_goes rests on Classical.choice, Quot.sound, propext"
+check "the quotients are let in only where the rules license them" "$(theorems_said quotients_told | /usr/bin/grep "^quotients_declared_goes ")" \
+"quotients_declared_goes rests on Classical.choice, Quot.sound, propext"
+check "a program that has read none of the checker's constants yet makes an environment of the empty world, and each statement that ends leaves one from which the next may start" "$(theorems_said program_start | /usr/bin/grep "_started ")" \
+"environment_started rests on Classical.choice, Quot.sound, propext
+declared_started rests on Classical.choice, Quot.sound, propext
+promise_started rests on Classical.choice, Quot.sound, propext
+inductive_started rests on Classical.choice, Quot.sound, propext
+quotients_started rests on Classical.choice, Quot.sound, propext"
+check "a run that makes a constant at its first read ends as one that had it from the start" "$(theorems_said program_start | /usr/bin/grep "^runs_like ")" \
+"runs_like rests on Classical.choice, Quot.sound, propext"
+check "this program's first statements, evaluated, end in a state these theorems start from" "$(/usr/bin/grep "opens where" "$modules/first_statements.said")" \
+"the program opens where the theorems start: true"
 exit "$failures"

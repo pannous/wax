@@ -29,7 +29,7 @@ theorem Begins.seen {objects others : List Object} {α : Type} {holds holds' : �
 /-- A case as it is written in its type. -/
 def Cased (objects : List Object) (case : Case) (value : Value) : Prop := ∃ address name type, value = .object address ∧ objects[address]? = some (.record "WrittenCase" [("name", .text name), ("type", type)]) ∧ Held objects case.type type
 def Familied (objects : List Object) (family : Family) (value : Value) : Prop := ∃ address name type cases, value = .object address ∧
-  objects[address]? = some (.record "BlockType" [("name", .text name), ("type", type), ("cases", cases)]) ∧ Each objects (Cased objects) family.cases cases
+  objects[address]? = some (.record "BlockType" [("name", .text name), ("type", type), ("cases", cases)]) ∧ (∃ header, Held objects header type) ∧ Each objects (Cased objects) family.cases cases
 /-- What the record of a block's facts says, each type's and case's own at its place. -/
 def Blocks (objects : List Object) (block : Block) (value : Value) : Prop := ∃ address fields written levels families constants indices counts ids, value = .object address ∧ objects[address]? = some (.record "InductiveFacts" fields) ∧
   fields.lookup "block" = some (.object written) ∧ objects[written]? = some (.record "InductiveBlock" [("levels", levels), ("parameters", .int block.parameters), ("types", families)]) ∧ Items objects (block.levels.map .text) levels ∧
@@ -42,7 +42,7 @@ def Blocks (objects : List Object) (block : Block) (value : Value) : Prop := ∃
 theorem Cased.seen {objects others : List Object} {case : Case} {value : Value} (sees : Sees objects others) (h : Cased objects case value) : Cased others case value := by
   obtain ⟨address, name, type, rfl, there, held⟩ := h; exact ⟨address, name, type, rfl, sees there (by nofun), held.seen sees⟩
 theorem Familied.seen {objects others : List Object} {family : Family} {value : Value} (sees : Sees objects others) (h : Familied objects family value) : Familied others family value := by
-  obtain ⟨address, name, type, cases, rfl, there, listed⟩ := h; exact ⟨address, name, type, cases, rfl, sees there (by nofun), listed.seen sees fun _ _ => Cased.seen sees⟩
+  obtain ⟨address, name, type, cases, rfl, there, ⟨header, held⟩, listed⟩ := h; exact ⟨address, name, type, cases, rfl, sees there (by nofun), ⟨header, held.seen sees⟩, listed.seen sees fun _ _ => Cased.seen sees⟩
 theorem Blocks.seen {objects others : List Object} {block : Block} {value : Value} (sees : Sees objects others) (h : Blocks objects block value) : Blocks others block value := by
   obtain ⟨address, fields, written, levels, families, constants, indices, counts, ids, rfl, there, block_is, block_there, ⟨list, rfl, names⟩, a, b, c, d, e, f, g, h, i, j⟩ := h
   exact ⟨address, fields, written, _, _, constants, indices, counts, ids, rfl, sees there (by nofun), block_is, sees block_there (by nofun), ⟨list, rfl, sees names (by nofun)⟩, a.seen sees fun _ _ => Familied.seen sees,
@@ -125,11 +125,11 @@ theorem Splits.seen {world : World} {objects others : List Object} {value : Valu
 def Speaks (world : World) (objects : List Object) (fields : List (String × Value)) : Prop := ∃ literals numbers quotients, fields.lookup "literals" = some literals ∧ fields.lookup "numbers" = some numbers ∧ fields.lookup "quotients" = some quotients ∧
   (literals = .nothing ∨ ∃ address number text truth yes no a b y n, literals = .object address ∧ objects[address]? = some (.record "Literals" [("number", number), ("text", text), ("truth", truth), ("yes_case", yes), ("no_case", no)]) ∧
     Held objects a number ∧ Held objects b text ∧ Held objects y yes ∧ Held objects n no ∧ (numbers = .nothing → world.number = some a) ∧ world.text = some b ∧ world.truths = some (y, n)) ∧
-  (numbers = .nothing ∨ ∃ address number zero successor truth yes no equality shortcuts, ∃ counting : Counting, numbers = .object address ∧
+  (numbers = .nothing ∧ world.counting = none ∨ ∃ address number zero successor truth yes no equality shortcuts, ∃ counting : Counting, numbers = .object address ∧
     objects[address]? = some (.record "Numbers" [("number", number), ("zero", zero), ("successor", successor), ("truth", truth), ("yes_case", yes), ("no_case", no), ("equality", equality), ("shortcuts", shortcuts)]) ∧
     world.counting = some counting ∧ world.number = some counting.number ∧
     Held objects counting.number number ∧ Held objects counting.zero zero ∧ Held objects counting.successor successor ∧ Held objects counting.yes yes ∧ Held objects counting.no no ∧ Bounds world objects shortcuts) ∧
-  (quotients = .nothing ∨ ∃ address former made id, quotients = .object address ∧ objects[address]? = some (.record "Quotients" [("former", former), ("made", made)]) ∧ Named objects id made ∧ world.made = some id) ∧
+  (quotients = .nothing ∧ world.made = none ∨ ∃ address former made id, quotients = .object address ∧ objects[address]? = some (.record "Quotients" [("former", former), ("made", made)]) ∧ Named objects id made ∧ world.made = some id) ∧
   ∃ integers, fields.lookup "integers" = some integers ∧ (integers = .nothing ∨ ∃ address, integers = .object address) ∧ Splits world objects integers
 theorem Speaks.seen {world : World} {objects others : List Object} {fields : List (String × Value)} (sees : Sees objects others) (h : Speaks world objects fields) : Speaks world others fields := by
   obtain ⟨literals, numbers, quotients, a, b, c, d, e, f, integers, i, j, k⟩ := h

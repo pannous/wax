@@ -119,8 +119,12 @@ Beside Lean's three axioms:
 | `Fail` stands in no statement and no proof | the kernel holds `Fail : (A : Sort u) → A` as a row that `axioms of` names, so an environment with it is no `Declared` one of theorem 1 |  
 | a signed certificate's proof was checked, effects included | the trust model of wiki/proof.md |  
 
-Preconditions the checker theorem carries until a proof about their makers discharges them: a promise is kept without a  
-circle, and the kernel's constants that are kept once made (`ONE`, `PROP` …) are made before a check begins.  
+A precondition the checker theorem carries until a proof about its maker discharges it: a promise is kept without a circle.  
+
+The kernel's constants that are kept once made (`ONE`, `PROP` …) need not be made before a check begins: `run_like` in  
+`checker/kept_constants.lean` says of any program that a run which makes such a constant at its first read ends as one that  
+had it from the start, with its objects at other places. The checker's theorems speak of the second run, `checker/program_start.lean`  
+carries them to the first. The same theorem serves every later claim that an object's place does not matter.  
 
 A kept answer of the checker may come from under a binder, beside variables supposed there. A judgement needs none of them  
 but those its terms reach: named in them, or in the type of a reached one (`Typed.alone`, `Equal.alone` in  

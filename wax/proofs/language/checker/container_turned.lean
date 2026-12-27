@@ -59,7 +59,7 @@ theorem block_case_any {block : Block} {at_case : Nat} {levels : List Level} {va
   rintro item _ ⟨rfl, -, item_at⟩
   have item_at := item_at (by omega)
   rw [show ((place : Int) + 1 - 1).toNat = place by omega] at item_at
-  obtain ⟨other, at', address5, name5, type5, cases5, rfl, there5, cases_there⟩ := each _ _ item_at
+  obtain ⟨other, at', address5, name5, type5, cases5, rfl, there5, -, cases_there⟩ := each _ _ item_at
   cases at_.symm.trans at'
   obtain ⟨list6, items6, rfl, listed6, -, each6⟩ := cases_there.item
   straight [part_is (hide_sees there5 (by nofun)), List.lookup]

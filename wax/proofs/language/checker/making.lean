@@ -72,7 +72,7 @@ theorem quotient_made (depth : Nat) (less : Below world depth) {id : Int} {level
   obtain ⟨steps, budget, depth_, fields⟩ := since1.stands.reads
   obtain ⟨address, words, log, items, environment_is, environment, -, -, -, ⟨literals, numbers, quotients, -, -, quotients_is, -, -, speaks, -⟩, -⟩ := since1.stands.tells
   have part := part_is (environment _ since1.stands.shows)
-  rcases speaks with rfl | ⟨record, former, maker, maker_id, rfl, there, named, known⟩
+  rcases speaks with ⟨rfl, -⟩ | ⟨record, former, maker, maker_id, rfl, there, named, known⟩
   · straight [fields, Site.fields, List.lookup, environment_is, part, quotients_is]
     onward quotients_taken _ (.inl rfl)
     rintro _ _ ⟨-, -, _, bad⟩; cases bad

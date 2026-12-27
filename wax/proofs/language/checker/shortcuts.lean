@@ -298,9 +298,9 @@ theorem shortcut_comes {counting : Counting} {shortcut : Shortcut} {a b : Nat} {
       exact ⟨types5, _, rfl, since.then ((since3.then since4).then since5), .inr ⟨held.address, _, held, .whole (by omega) counts, (good _ (by simp)).anywhere _, fit _ _⟩⟩
   all_goals
     straight [Shortcut.named, part, numbers_is]
-    onward counts_forced (speaks.imp id fun ⟨address, _, _, _, _, _, _, _, _, _, is, _⟩ => ⟨address, is⟩) _
+    onward counts_forced (speaks.imp And.left fun ⟨address, _, _, _, _, _, _, _, _, _, is, _⟩ => ⟨address, is⟩) _
     rintro _ _ ⟨rfl, rfl, record, rfl⟩
-    rcases speaks with is | ⟨_, number, zero_, successor, truth, yes, no, equality, shortcuts, counting', same, there, known', -, -, -, -, held_yes, held_no, -⟩
+    rcases speaks with ⟨is, -⟩ | ⟨_, number, zero_, successor, truth, yes, no, equality, shortcuts, counting', same, there, known', -, -, -, -, held_yes, held_no, -⟩
     · cases is
     cases same
     cases known.symm.trans known'

@@ -27,6 +27,7 @@ theorem Fact.shown {seen objects : List Object} {p : Part} (h : Fact world seen 
   case courses => obtain ⟨items, there⟩ := h; simp only [Roll.places, List.mem_singleton] at among; subst among; exact ⟨_, there, by nofun⟩
   case taken => obtain ⟨_, _, mapped⟩ := h; exact spreads (m := r.taken) mapped _ among
   case called => obtain ⟨_, _, mapped⟩ := h; exact spreads (m := r.called) mapped _ among
+  case heldAs => obtain ⟨_, _, mapped⟩ := h; exact spreads (m := r.heldAs) mapped _ among
   case promised => obtain ⟨_, _, mapped, _⟩ := h; exact spreads (m := r.promised) mapped _ among
   case ids => obtain ⟨_, _, mapped, _⟩ := h; exact spreads (m := r.ids) mapped _ among
   case outer => obtain ⟨_, _, mapped, _⟩ := h; exact spreads (m := r.outer) mapped _ among
@@ -247,7 +248,7 @@ theorem certified_is (depth : Nat) (core : Bool) (state : State) (h : Enrolled w
   refine Calls.right (function := function% "certified (Environment, Declaration, bool) -> int") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   onward (added_is (block := none) depth core (State.mk _ _ _ _) (by exact h) (by exact offers.declares) (by exact fun id => offers.founds id)).keeps
-  rintro _ ⟨locals, globals, objects, output⟩ ⟨⟨id, rfl, nonzero, free, goes⟩, rfl⟩
+  rintro _ ⟨locals, globals, objects, output⟩ ⟨⟨id, rfl, nonzero, -, free, goes⟩, rfl⟩
   have offers := (offers.seen goes.sees).seen hide_sees
   have again := offers
   obtain ⟨address, name, levels, type, kind, rfl, d_there, _, held, offered_is⟩ := again

@@ -236,7 +236,7 @@ theorem shortcut_fired_is (whole : world.Whole) (depth : Nat) (less : Below worl
   have part := part_is (environment _ h.shows)
   have counted := @number_computed_comes world whole
   refine Calls.right (function := function% "shortcut_fired (Checker, Term) -> Term?") (by known) (by known) (by rfl) fun depth deep => ?_
-  rcases speaks with rfl | ⟨record, number, zero, successor, truth, yes, no, equality, shortcuts, counting, rfl, there, known, -, hn, hz, hs, hy, ho, bounds⟩
+  rcases speaks with ⟨rfl, -⟩ | ⟨record, number, zero, successor, truth, yes, no, equality, shortcuts, counting, rfl, there, known, -, hn, hz, hs, hy, ho, bounds⟩
   · straight [fields, Site.fields, List.lookup, environment_is, part, numbers_is, ↓numbers_absent.calls]
     exact ⟨types, .here h, .inl rfl⟩
   have says : Numbers world counting (s.seen state.objects) (.object record) := ⟨record, number, zero, successor, truth, yes, no, equality, shortcuts, rfl, there, hn, hz, hs, hy, ho, bounds⟩

@@ -168,7 +168,7 @@ theorem as_case_comes {term : Term} {x : Value} {state : State} (h : Stands worl
   obtain ⟨address, words, log, items, environment_is, environment, -, -, -, ⟨literals, numbers, quotients, -, numbers_is, -, -, speaks, -⟩, -⟩ := h.tells
   have part := part_is (environment _ h.shows)
   refine Calls.plainly (function := _) (by known) (by rfl) ?_
-  rcases speaks with rfl | ⟨record, number, zero, successor, truth, yes, no, equality, shortcuts, counting, rfl, there, known, -, says⟩
+  rcases speaks with ⟨rfl, -⟩ | ⟨record, number, zero, successor, truth, yes, no, equality, shortcuts, counting, rfl, there, known, -, says⟩
   · straight [fields, Site.fields, List.lookup, environment_is, part, numbers_is, ↓numbers_absent.calls]
     exact ⟨types, none, _, hx, .here fits⟩
   straight [fields, Site.fields, List.lookup, environment_is, part, numbers_is, ↓(numbers_there _).calls]

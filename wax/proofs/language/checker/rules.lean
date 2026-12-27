@@ -100,6 +100,8 @@ structure World where
   truths : Option (Term × Term)
   /-- the maker of a quotient's values -/
   made : Option Int
+  /-- how many ids are given so far, those taken back included -/
+  given : Nat
 def World.single (world : World) (id : Int) : Option Single := (world.block id).bind (·.single id)
 
 /-- The count a literal is. -/

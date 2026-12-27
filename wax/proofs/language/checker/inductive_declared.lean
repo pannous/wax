@@ -61,12 +61,12 @@ theorem inductive_attempt (settled : world.Settled) (counted : world.Counted) (c
   rintro _ _ ⟨more, rfl, dnames, dnames_long, list, rfl, list_there⟩
   have went := h.grows (state := State.mk locals0 globals objects output) more rfl
   straight []
-  onward (declared_together_goes depth core (says := BlockMade world names written) (state := State.mk _ _ _ _) BlockMade.seen (fun ⟨_, _, _, _, _, _, _, _, _, _, _, ⟨address, is, _⟩, _⟩ => ⟨address, is⟩) (by exact went.enrolled) (by exact list_there)
+  onward (declared_together_goes depth core (says := BlockMade world names written) (lets := fun _ _ => True) (state := State.mk _ _ _ _) BlockMade.seen (fun ⟨_, _, _, _, _, _, _, _, _, _, _, ⟨address, is, _⟩, _⟩ => ⟨address, is⟩) (by exact went.enrolled) (by exact list_there)
     (fun less _ now ids given goes long _ ids_there => by
       have goes := went.then ⟨goes.globals, goes.output, goes.sees, goes.enrolled⟩
       exact block_entries_told settled less goes.enrolled (equipped.after goes) (writes.seen goes.sees) (levelled.seen goes.sees) (named.seen goes.sees) ids_there (by rw [long, dnames_long]; simp [WrittenBlock.first]))
-    (fun less _ => checks _ (.inl rfl) less)).keeps
-  rintro value ⟨_, globals', objects1, output'⟩ ⟨⟨ids, entries, ids_long, -, made_, opens, goes⟩, rfl⟩
+    (fun _ _ _ _ _ _ _ _ _ _ _ => trivial) (fun less _ world now declared d _ goes => checks _ (.inl rfl) less world now declared d goes.enrolled)).keeps
+  rintro value ⟨_, globals', objects1, output'⟩ ⟨⟨ids, entries, ids_long, -, made_, opens, -, goes⟩, rfl⟩
   have enough : ids.length = written.first written.types.length := by rw [ids_long, dnames_long]; simp [WrittenBlock.first]
   have so_far : Goes _ r (State.mk locals0 globals objects output) _ := went.then goes.wherever
   obtain ⟨types, nesting, made, plain, frame, found, taken, f, groups, rfl, inducted, ⟨out, rfl, listed⟩, heads, facts_given, k_is⟩ := made_
@@ -93,14 +93,14 @@ theorem inductive_attempt (settled : world.Settled) (counted : world.Counted) (c
   have went' := so_far.enrolled.grows (state := State.mk locals0 globals' objects1 output') more' rfl
   have all_far := so_far.then went'.wherever
   straight []
-  onward (declared_together_goes depth core (state := State.mk _ _ _ _) (says := RecursorsMade (world.grown (written.added names ids frame.indices found taken.plain)) (written.block names ids frame.indices found taken.plain) (names.map .parameter) (nesting.closing written.parameters (made ++ plain)) (nesting.nested (written.constants names ids)) frame taken found (recursor_levels taken.anywhere names))
+  onward (declared_together_goes depth core (state := State.mk _ _ _ _) (lets := fun _ _ => True) (says := RecursorsMade (world.grown (written.added names ids frame.indices found taken.plain)) (written.block names ids frame.indices found taken.plain) (names.map .parameter) (nesting.closing written.parameters (made ++ plain)) (nesting.nested (written.constants names ids)) frame taken found (recursor_levels taken.anywhere names))
     (fun _ is => is) (fun ⟨_, _, _, is⟩ => is) (by exact went'.enrolled) (by exact list_there')
     (fun less _ now recursor_ids given goes long free ids_there => by
       have goes' := went'.then ⟨goes.globals, goes.output, goes.sees, goes.enrolled⟩
       obtain ⟨facts, there, k_is⟩ := k_is
       exact recursor_entries_told inducted enough opens rfl settled settled' counted' less goes'.enrolled (equipped.after (so_far.then goes'.wherever)) (facts_given.seen goes'.sees) ⟨facts, goes'.sees there (by nofun), k_is⟩ ids_there (long.trans rnames_long) (free calm))
-    (fun less _ => checks _ (.inr rfl) less)).keeps
-  rintro value ⟨_, globals', objects2, output'⟩ ⟨⟨recursor_ids, entries, recursor_ids_long, -, ⟨told, rfl, recursed, -⟩, opens', goes'⟩, rfl⟩
+    (fun _ _ _ _ _ _ _ _ _ _ _ => trivial) (fun less _ world now declared d _ goes => checks _ (.inr rfl) less world now declared d goes.enrolled)).keeps
+  rintro value ⟨_, globals', objects2, output'⟩ ⟨⟨recursor_ids, entries, recursor_ids_long, -, ⟨told, rfl, recursed, -⟩, opens', -, goes'⟩, rfl⟩
   have last : Goes _ r (State.mk locals0 _ objects _) _ := all_far.then goes'.wherever
   straight []
   obtain ⟨_, _, _, _, _, _, _, _, told_long, _⟩ := id recursed

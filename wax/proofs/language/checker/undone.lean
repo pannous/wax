@@ -108,7 +108,7 @@ theorem container_cases_goes (whole : world.Whole) (owned : world.Owned) (depth 
     exact absurd is (none_of real index family at_)
   have item_at := item_at (by omega)
   rw [show ((index : Int) + 1 - 1).toNat = index by omega] at item_at
-  obtain ⟨other, at', address5, name5, type5, cases5, rfl, there5, cases_there⟩ := each _ _ item_at
+  obtain ⟨other, at', address5, name5, type5, cases5, rfl, there5, -, cases_there⟩ := each _ _ item_at
   cases at_.symm.trans at'
   straight [part_is (hide_sees there5 (by nofun)), List.lookup]
   exact ⟨block, known, family, ⟨index, at_, is, first⟩, cases_there⟩

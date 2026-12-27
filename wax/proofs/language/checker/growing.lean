@@ -135,7 +135,7 @@ rests_on Fit.wider
 
 /-- The world with this declaration at this id, and the block it is declared in where it is a type's. -/
 def World.with (world : World) (id : Int) (declared : Declared) (block : Option Block := none) : World :=
-  { world with declared := fun other => if other = id then some declared else world.declared other, block := match block with | none => world.block | some block => fun other => if other = id then some block else world.block other }
+  { world with given := max world.given id.toNat, declared := fun other => if other = id then some declared else world.declared other, block := match block with | none => world.block | some block => fun other => if other = id then some block else world.block other }
 /-- The world is whole, and all that its declarations name is declared. -/
 structure World.Settled (world : World) : Prop where
   whole : world.Whole
@@ -185,12 +185,13 @@ theorem World.with_within {id : Int} {declared : Declared} (free : world.Free id
   truths := fun is => is
   made := fun is => is
 
-/-- A declaration that computes by nothing or by its value. -/
+/-- A declaration that computes by nothing, by its value or as a way out of a quotient. -/
 inductive Direct (good : Term → Prop) : Kind → Prop
   | postulate : Direct good .postulate
   | opaque : Direct good .opaque
   | texts : Direct good (.texts operation)
   | value : good value → Direct good (.value value)
+  | quotient : Direct good (.quotient part)
 /-- With a declaration whose type and value are whole the world is as settled as before. -/
 theorem World.Settled.with (settled : world.Settled) {id : Int} {declared : Declared} (named : id ≠ 0) (free : world.Free id declared) (type : Fit world [] 0 declared.type) (founded : declared.type.Founded world)
     (kind : Direct (fun value => Fit world [] 0 value ∧ value.Founded world) declared.kind) : (world.with id declared).Settled := by

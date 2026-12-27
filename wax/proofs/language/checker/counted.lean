@@ -11,15 +11,15 @@ variable {world larger : World} {written : WrittenBlock} {names : List String} {
 
 /-- The type begins with just these parameters and these binders after them, and ends in none of the parameters. -/
 def Term.Counts (parameters more : Nat) (type : Term) : Prop := type.spans = parameters + more ∧ type.Fixed parameters
-/-- What is declared of a type of the block, and of its cases, has the counts the block has; no other of its types has its id. -/
+/-- What is declared of a type of the block has as many levels as it; that and what is declared of its cases have the counts the block has, and a case's type is the block's own; no other of its types has its id. -/
 def World.Counts (world : World) (block : Block) (family : Family) : Prop :=
-  (∀ other ∈ block.families, other.id = family.id → other = family) ∧ (∃ declared, world.declared family.id = some declared ∧ declared.type.Counts block.parameters family.indices) ∧ ∀ case ∈ family.cases, ∃ made, world.declared case.id = some made ∧ made.type.Counts block.parameters case.fields
+  (∀ other ∈ block.families, other.id = family.id → other = family) ∧ (∃ declared, world.declared family.id = some declared ∧ declared.levels.length = block.levels.length ∧ declared.type.Counts block.parameters family.indices) ∧ ∀ case ∈ family.cases, ∃ made, world.declared case.id = some made ∧ made.type = case.type ∧ made.type.Counts block.parameters case.fields
 /-- So it is for every block. -/
 def World.Counted (world : World) : Prop := ∀ id block, world.block id = some block → ∀ family ∈ block.families, family.id = id → world.Counts block family
 theorem World.Counts.wider {block : Block} {family : Family} (within : world.Within larger) (h : world.Counts block family) : larger.Counts block family := by
-  obtain ⟨alone, ⟨declared, is, counts⟩, each⟩ := h
+  obtain ⟨alone, ⟨declared, is, long, counts⟩, each⟩ := h
   obtain ⟨_, now, _⟩ := within.declared (names := declared.levels) (type := declared.type) (kind := declared.kind) is
-  refine ⟨alone, ⟨_, now, counts⟩, fun case among => ?_⟩
+  refine ⟨alone, ⟨_, now, long, counts⟩, fun case among => ?_⟩
   obtain ⟨made, is, counts⟩ := each case among
   obtain ⟨_, now, _⟩ := within.declared (names := made.levels) (type := made.type) (kind := made.kind) is
   exact ⟨_, now, counts⟩
@@ -99,7 +99,7 @@ theorem Inducted.counted (h : Inducted world names written types nesting made pl
   obtain ⟨place, family_is⟩ := List.getElem?_of_mem family_in
   obtain ⟨type, type_is, rfl⟩ := WrittenBlock.family_at family_is
   obtain ⟨header, cases⟩ := h.counts (ids := ids) type_is
-  refine ⟨fun other other_in same => ?_, ⟨_, (added.here _ (WrittenBlock.added_among.mpr ⟨place, type, type_is, List.mem_cons_self⟩)).1, header⟩, fun case case_in => ?_⟩
+  refine ⟨fun other other_in same => ?_, ⟨_, (added.here _ (WrittenBlock.added_among.mpr ⟨place, type, type_is, List.mem_cons_self⟩)).1, by rfl, header⟩, fun case case_in => ?_⟩
   · obtain ⟨at_, other_is⟩ := List.getElem?_of_mem other_in
     obtain ⟨type', type_is', rfl⟩ := WrittenBlock.family_at other_is
     have apart : ids.Nodup := by have := added.apart; rwa [WrittenBlock.added_ids enough] at this
@@ -109,7 +109,7 @@ theorem Inducted.counted (h : Inducted world names written types nesting made pl
   refine ⟨_, declared_, ?_⟩
   obtain ⟨at_, is⟩ := List.getElem?_of_mem case_in
   obtain ⟨case', at_is, rfl⟩ := by simpa [WrittenBlock.family, List.getElem?_mapIdx] using is
-  exact cases at_ case' at_is
+  exact ⟨by rfl, cases at_ case' at_is⟩
 rests_on Inducted.counted
 
 /-! ### A container's own block -/
@@ -136,7 +136,7 @@ theorem Inducted.container_counts (h : Inducted world names written types nestin
   obtain ⟨rfl, rfl⟩ := heads
   subst arguments
   cases block_is.symm.trans block_is'
-  obtain ⟨-, ⟨_, declares', counts⟩, each_case⟩ := counted _ _ block_is family family_in own
+  obtain ⟨-, ⟨_, declares', -, counts⟩, each_case⟩ := counted _ _ block_is family family_in own
   rw [own, declares] at declares'; cases declares'
   have left {declared : Declared} {more : Nat} (counts : declared.type.Counts block.parameters more) : (nesting.at levels args declared).spans = written.parameters + more := by
     obtain ⟨long, fixed⟩ := counts
@@ -152,7 +152,7 @@ theorem Inducted.container_counts (h : Inducted world names written types nestin
   simp only [List.getElem_map]
   have low'' : at_ < plain[place].cases.length := by omega
   obtain ⟨made', made_is, restated, -⟩ := each at_ _ _ (List.getElem?_eq_getElem low') (List.getElem?_eq_getElem low'')
-  obtain ⟨_, made_is', counts⟩ := each_case _ (List.getElem_mem low')
+  obtain ⟨_, made_is', -, counts⟩ := each_case _ (List.getElem_mem low')
   rw [made_is] at made_is'; cases made_is'
   have written_counts := all at_ _ _ (List.getElem?_eq_getElem low'') (List.getElem?_eq_getElem low)
   have := (restated.counts stood.leads nodup (by rw [params]; exact written_counts)).1

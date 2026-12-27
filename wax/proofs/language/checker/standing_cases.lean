@@ -43,7 +43,7 @@ theorem type_cases_goes {block : Block} {levels : List Level} {place : Nat} {fam
   rintro item _ ⟨rfl, -, item_at⟩
   have item_at := item_at (by omega)
   rw [show ((place : Int) + 1 - 1).toNat = place by omega] at item_at
-  obtain ⟨_, at', address, name, type, cases_, rfl, there, cases_there⟩ := each _ _ item_at
+  obtain ⟨_, at', address, name, type, cases_, rfl, there, -, cases_there⟩ := each _ _ item_at
   cases at_.symm.trans at'
   obtain ⟨list2, items2, rfl, listed2, long2, -⟩ := cases_there
   straight [part_is (hide_sees there (by nofun)), List.lookup]

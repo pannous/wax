@@ -236,7 +236,7 @@ theorem Enrolled.past {objects : List Object} {items : List Value} (h : Enrolled
   · have := (all _ _ is).2; omega
 /-- An id that is not declared has no block. -/
 theorem Enrolled.blockless {objects : List Object} {id : Int} (h : Enrolled world r objects) (none_ : world.declared id = none) : world.block id = none := by
-  obtain ⟨_, _, _, _, blocks⟩ := h.facts .log
+  obtain ⟨_, _, _, _, blocks, -⟩ := h.facts .log
   cases is : world.block id
   · rfl
   · obtain ⟨_, known⟩ := blocks _ _ is; rw [none_] at known; cases known
@@ -246,9 +246,9 @@ theorem Enrolled.appended {state after : State} {items : List Value} {declared :
   subst is
   have none_ := h.past listed
   have inside := (List.getElem?_eq_some_iff.mp listed).1
-  obtain ⟨items', listed', each, all, blocks⟩ := h.facts .log
+  obtain ⟨items', listed', each, all, blocks, count⟩ := h.facts .log
   rw [listed] at listed'; cases listed'
-  refine h.with rfl rfl (by simp [State.listed]) (fun address apart => set_apart apart) ⟨items ++ [value], by simp [State.listed, inside], fun id found high at_ => ?_, fun id found known => ?_, World.with_blocks blocks⟩ ?_
+  refine h.with rfl rfl (by simp [State.listed]) (fun address apart => set_apart apart) ⟨items ++ [value], by simp [State.listed, inside], fun id found high at_ => ?_, fun id found known => ?_, World.with_blocks blocks, by simp only [World.with, List.length_append, List.length_singleton]; omega⟩ ?_
   · by_cases last : id = items.length + 1
     · subst last
       rw [show ((items.length : Int) + 1 - 1).toNat = items.length by omega, List.getElem?_append_right (by omega)] at at_
@@ -272,10 +272,10 @@ theorem Enrolled.kept_promise {state after : State} {items : List Value} {id : I
     (free : Unpromised world r state.objects id) (says : Declares (r.seen state.objects) declared value) (founds : Founds (world.with id declared block) (r.seen state.objects) id value) (is : after = state.listed r.log (items.set (id - 1).toNat value)) : Goes (world.with id declared block) r state after := by
   subst is
   have inside := (List.getElem?_eq_some_iff.mp listed).1
-  obtain ⟨items', listed', each, all, blocks⟩ := h.facts .log
+  obtain ⟨items', listed', each, all, blocks, count⟩ := h.facts .log
   rw [listed] at listed'; cases listed'
   have within := all _ _ known
-  refine h.with rfl rfl (by simp [State.listed]) (fun address apart => set_apart apart) ⟨items.set (id - 1).toNat value, by simp [State.listed, inside], fun other found high at_ => ?_, fun other found is => ?_, World.with_blocks blocks⟩ free
+  refine h.with rfl rfl (by simp [State.listed]) (fun address apart => set_apart apart) ⟨items.set (id - 1).toNat value, by simp [State.listed, inside], fun other found high at_ => ?_, fun other found is => ?_, World.with_blocks blocks, by simp only [World.with, List.length_set]; omega⟩ free
   · by_cases same : other = id
     · subst same
       rw [List.getElem?_set_self (by omega)] at at_

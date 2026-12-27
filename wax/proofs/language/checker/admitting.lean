@@ -13,7 +13,7 @@ theorem Held.names {objects : List Object} {names others : List Value} {value : 
 
 
 theorem Fields.larger {seen : List Object} {fields : List (String × Value)} {id : Int} {declared : Declared} {block : Option Block} (is : Fields world seen r fields) : Fields (world.with id declared block) seen r fields :=
-  ⟨is.log, is.kept, is.courses, is.promised, is.ids, is.outer, is.core, is.axioms, is.taken, is.called, is.speaks, is.strict⟩
+  ⟨is.log, is.kept, is.courses, is.promised, is.ids, is.outer, is.core, is.axioms, is.taken, is.called, is.heldAs, is.speaks, is.strict⟩
 /-- Written at the log's end in a new list, the environment's record written again. -/
 theorem Enrolled.lengthened {state after : State} {fields : List (String × Value)} {items : List Value} {declared : Declared} {block : Option Block} {d : Value} (h : Enrolled world r state.objects) (there : state.objects[r.record]? = some (.record "Environment" fields)) (is : Fields world (r.seen state.objects) r fields)
     (listed : state.objects[r.log]? = some (.list items)) (says : Declares (r.seen state.objects) declared d) (founds : Founds (world.with (items.length + 1) declared block) (r.seen state.objects) (items.length + 1) d)
@@ -46,9 +46,9 @@ rests_on Enrolled.longer
 /-- A declaration takes an id that is free or holds its promise; the environment goes on in the world that has it, and its block where it is a type's. -/
 theorem added_is (depth : Nat) (core : Bool) {declared : Declared} {block : Option Block} {d : Value} (state : State) (h : Enrolled world r state.objects) (says : Declares (r.seen state.objects) declared d)
     (founds : ∀ id, Founds (world.with id declared block) (r.seen state.objects) id d) :
-    Calls (checking depth) (key% "added (Environment, Declaration, bool) -> int") [.object r.record, d, .truth core] state (Right fun value after => ∃ id : Int, value = .int id ∧ id ≠ 0 ∧ world.Free id declared ∧ Goes (world.with id declared block) r state after) := by
+    Calls (checking depth) (key% "added (Environment, Declaration, bool) -> int") [.object r.record, d, .truth core] state (Right fun value after => ∃ id : Int, value = .int id ∧ id ≠ 0 ∧ (core = true → id = world.given + 1) ∧ world.Free id declared ∧ Goes (world.with id declared block) r state after) := by
   obtain ⟨fields, there, is⟩ := h.facts .record
-  obtain ⟨items, listed, each, all, -⟩ := h.facts .log
+  obtain ⟨items, listed, each, all, -, given_is⟩ := h.facts .log
   have part := part_is there
   have seen_sees : Sees (r.seen state.objects) state.objects := hide_sees
   have log_low := (List.getElem?_eq_some_iff.mp listed).1
@@ -201,7 +201,7 @@ theorem added_is (depth : Nat) (core : Bool) {declared : Declared} {block : Opti
       onward (name_put depth .core (.inr ⟨rfl, rfl⟩) _ name _ (by exact goes.enrolled)).keeps
       rintro _ ⟨_, _, _, _⟩ ⟨went, rfl⟩
       straight []
-      exact ⟨by omega, free, ⟨went.globals, went.output, Sees.then goes.sees went.sees, went.enrolled⟩⟩
+      exact ⟨by omega, by omega, free, ⟨went.globals, went.output, Sees.then goes.sees went.sees, went.enrolled⟩⟩
     · straight []
       exact ⟨refused_never (by rfl), by easily⟩
 

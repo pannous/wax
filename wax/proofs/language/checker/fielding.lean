@@ -138,7 +138,7 @@ theorem projection_rule_comes (whole : world.Whole) (depth : Nat) (less : Below 
   rintro item _ ⟨rfl, -, item_at⟩
   have item_at := item_at (by omega)
   rw [show ((place : Int) + 1 - 1).toNat = place by omega] at item_at
-  obtain ⟨other, at', address5, name5, type5, cases5, rfl, there5, cases_there⟩ := each4 _ _ item_at
+  obtain ⟨other, at', address5, name5, type5, cases5, rfl, there5, -, cases_there⟩ := each4 _ _ item_at
   cases at_.symm.trans at'
   obtain ⟨list6, items6, rfl, listed6, -, each6⟩ := cases_there.item
   straight [part_is (hide_sees (onto.sees there5 (by nofun)) (by nofun)), List.lookup]
