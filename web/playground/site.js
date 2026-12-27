@@ -9,6 +9,15 @@
 const SITE_ROOT = "warp-root";
 const SITE_MODULE = "app.wasm";
 const SITE_WORKER = "web/playground/site-worker.js";
+// the folder a host serves the site in, `/` or a project's `/shop/`: a route `/users/2` has the address `/shop/users/2`,
+// and the folder's index.html is the route `/`
+const SITE_FOLDER = new URL(".", location.href).pathname;
+const SITE_INDEX = "index.html";
+const routeOf = path => {
+	const inside = path.startsWith(SITE_FOLDER) ? path.slice(SITE_FOLDER.length) : path.slice(1);
+	return ROOT_PATH + (inside === SITE_INDEX ? "" : inside);
+};
+const addressOf = route => SITE_FOLDER + route.slice(1);
 
 // resolves once no reload for isolation is coming: a Worker started before would have its request aborted (Firefox:
 // NS_BINDING_ABORTED)
@@ -27,7 +36,7 @@ let serving = false; // whether the program has routes, which answer the page's 
 let navigated = false; // the next page shown follows a link: the focus moves there
 
 function request(method, target, body = "") {
-	worker.postMessage({ request: requestOf(method, target, body), referer: location.pathname });
+	worker.postMessage({ request: requestOf(method, target, body), referer: routeOf(location.pathname) });
 }
 
 // the answer of the program's routes: its page shown, a redirect followed (the address moves along), a failure on the
@@ -37,7 +46,7 @@ function served({ served, method, referer }) {
 	serving = true;
 	const { redirect, failed, html, text } = answerOf(served, method, referer);
 	if (redirect) {
-		history.replaceState(null, "", redirect);
+		history.replaceState(null, "", addressOf(redirect));
 		return request("GET", redirect);
 	}
 	if (failed || html === undefined) return console.error("warp:", text);
@@ -58,8 +67,8 @@ function submitted(event, found) {
 	const form = event.target;
 	const method = (form.getAttribute("method") ?? "get").toUpperCase();
 	const encoded = new URLSearchParams(new FormData(form, event.submitter)).toString();
-	const path = new URL(form.getAttribute("action") ?? "", location.href).pathname;
-	request(method, method === "GET" ? `${path}?${encoded}` : path, method === "GET" ? "" : encoded);
+	const target = routeOf(new URL(form.getAttribute("action") ?? "", location.href).pathname);
+	request(method, method === "GET" ? `${target}?${encoded}` : target, method === "GET" ? "" : encoded);
 }
 
 async function startSite() {
@@ -84,7 +93,7 @@ async function startSite() {
 		if (shared) worker.postMessage(shared);
 		followPointer(document.body);
 	}
-	worker.postMessage({ start: { module: new URL(SITE_MODULE, document.baseURI).href, stored: keptValues(), session: keptValues([SESSION_STORE]), kept: await keptInDatabase(), request: requestOf("GET", location.pathname + location.search) } });
+	worker.postMessage({ start: { module: new URL(SITE_MODULE, document.baseURI).href, stored: keptValues(), session: keptValues([SESSION_STORE]), kept: await keptInDatabase(), request: requestOf("GET", routeOf(location.pathname) + location.search) } });
 	listenToElements(root(), (found, happened) => {
 		if (happened.type === "submit") submitted(happened, found);
 		if (found) worker.postMessage(found);

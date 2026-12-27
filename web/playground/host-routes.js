@@ -36,10 +36,12 @@ function followSiteLinks(goTo) {
 		const url = new URL(link.href, location.href);
 		if (url.origin !== location.origin) return;
 		happened.preventDefault();
-		if (url.pathname + url.search !== location.pathname + location.search) history.pushState(null, "", url);
-		goTo(url.pathname);
+		const route = routeOf(url.pathname); // site.js, as addressOf
+		const address = addressOf(route) + url.search;
+		if (address !== location.pathname + location.search) history.pushState(null, "", address);
+		goTo(route);
 	});
-	addEventListener("popstate", () => goTo(location.pathname));
+	addEventListener("popstate", () => goTo(routeOf(location.pathname)));
 }
 
 // after going to another route, focus moves to what the route shows (notes/web_framework.md): its main
