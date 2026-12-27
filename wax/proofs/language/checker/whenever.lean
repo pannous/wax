@@ -16,19 +16,19 @@ theorem ends_followed {state after : State} {form : Form} {outcome : Outcome} : 
   simp only [Ends, run_followed]
 
 /-- What the program's calls do they do however deep they are followed. -/
-theorem Calls.followed {key : String} {values : List Value} {state : State} {post : Post} {held : List (String × Value)} (h : Calls program key values state post held) (whole : program.reach = none := by rfl) :
+theorem Calls.followed {key : String} {values : List Value} {state : State} {post : Post} {held : List (String × Value)} (h : Calls program key values state post held) [Whole program] :
     Calls (program.followed functions depth refusing) key values state post held := by
-  obtain ⟨function, after, outcome, known, fits, ends, rest⟩ := h.ends whole
+  obtain ⟨function, after, outcome, known, fits, ends, rest⟩ := h.ends
   exact .inr ⟨function, after, outcome, known, fits, ends_followed.mpr ends, rest⟩
 
 /-- The calls of every other function are those of the program. -/
-theorem followed_calls {key : String} {values : List Value} {state : State} {post : Post} {held : List (String × Value)} (other : key ∉ functions) (whole : program.reach = none := by rfl) :
+theorem followed_calls {key : String} {values : List Value} {state : State} {post : Post} {held : List (String × Value)} (other : key ∉ functions) [Whole program] :
     Calls (program.followed functions depth refusing) key values state post held ↔ Calls program key values state post held := by
   constructor
   · rintro (⟨reach, _, is, inside, _⟩ | ⟨function, after, outcome, known, fits, ends, rest⟩)
     · cases is; exact absurd inside other
     · exact .inr ⟨function, after, outcome, known, fits, ends_followed.mp ends, rest⟩
-  · exact fun h => h.followed whole
+  · exact fun h => h.followed
 
 /-- A call at one depth, from its body with the calls inside at the depth before. -/
 theorem Calls.of_inside {key : String} {function : Function} {values : List Value} {state : State} {post : Post} {held : List (String × Value)} (inside : key ∈ functions)
