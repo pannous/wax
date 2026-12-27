@@ -66,6 +66,11 @@ await(job: Task): any := {
 	if job.failure != "" { raise job.failure }
 	job.value
 }
+# a task put into a place typed as a value is awaited there, `n: int = go f(3)`
+@read int(job: Task) as int := await(job) as int
+@read float(job: Task) as float := await(job) as float
+@read text(job: Task) as text := await(job) as text
+@read bool(job: Task) as bool := await(job) as bool
 # `finish job` is `await job`
 finish(job: Task): any := await(job)
 # every task's value, in their order

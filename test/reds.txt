@@ -3,8 +3,6 @@ test_agnostic_wanted.wax: example:
 test_ampersand_wanted.wax: & between two functions composes them in reading order
 test_app_wanted.wax: a check line's steps are done and the page's text compared
 test_app_wanted.wax: a page is read in the web view
-test_async_wanted.wax: a task put into a place typed as a value is awaited
-test_async_wanted.wax: awaited: int = go { tripled(3) }
 test_char_wanted.wax: # sets a character safely
 test_char_wanted.wax: replaced#2 = 'β'
 test_charged_wanted.wax: global reads the variable as it is when called
