@@ -86,23 +86,22 @@ answers_taken(file: text, folder: text) := {
 		if lines#at != "" { try answer_read(lines#at) catch (refusal: text) { eprint "${file} line ${at} is refused: ${refusal.message}" } }
 	}
 }
+# A record's format, read before the rest of it, which another format may write otherwise.
+class RecordFormat { format: int }
+# What this wax reads of a record: its question's digest, the records and axioms its proof uses and who checked it.
+class AnswerRecord { question: text; uses: list<any>; axioms: list<Named>; checkers: list<Named> }
+class Named { name: text }
 # A record this wax takes is kept by its question's digest; any other raises why it is refused.
 answer_read(line: text) := {
-	record = try parse_json(line) as map<text, any> catch (e: text) { raise "it is no JSON object" }
-	format = "${record.get("format")}"
-	if format != "${RECORD_FORMAT}" { raise "its format is ${format}, this wax reads ${RECORD_FORMAT}" }
-	if names_in(record, "uses") is not empty { raise "its proof is built on other records" }
-	axioms = names_in(record, "axioms")
+	format = (parse(line) cast RecordFormat).format
+	if format != RECORD_FORMAT { raise "its format is ${format}, this wax reads ${RECORD_FORMAT}" }
+	record = parse(line) cast AnswerRecord
+	if record.uses is not empty { raise "its proof is built on other records" }
+	axioms = record.axioms.map(axiom => axiom.name)
 	foreign = axioms.find(axiom => not LEAN_AXIOMS.contains(axiom))
 	if foreign != ø { raise "its proof rests on the axiom ${foreign!}" }
-	checkers = names_in(record, "checkers")
-	if checkers is empty { raise "it names no checker" }
-	ANSWERS.given["${record.get("question")}"] = checkers.unique + axioms.filter(axiom => axiom == CLASSICAL_CHOICE)
-}
-# The names a record's list holds, each a text or an object with a name.
-names_in(record: map<text, any>, field: text) as list<text> := {
-	held = record.get(field) ?? raise "it has no ${field}"
-	(held as list<any>).map(each => if is_map(each) then "${(each as map<text, any>).get("name")}" else "${each}")
+	if record.checkers is empty { raise "it names no checker" }
+	ANSWERS.given[record.question] = record.checkers.map(checker => checker.name).unique + axioms.filter(axiom => axiom == CLASSICAL_CHOICE)
 }
 
 /* The theorem of a statement a record answers comes in under this name, resting on what the record says; no where none
