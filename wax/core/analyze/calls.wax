@@ -1298,7 +1298,7 @@ shaped_typed(definition: Signature, argument_types: list, s: TypingState, at: No
 			typed.called_unknown = no
 			typed.stopped = ø
 			body_typed(typed, definition, name, parameters, body, letters, written, s)
-			retyping = typed.called_unknown and (valued(typed.result) or typed.jumps or typed.stopped == ø)
+			retyping = typed.called_unknown and (valued(typed.result) or typed.jumps or typed.stopped == ø and s.awaited.has(typed.unknown_result))
 			typed.gives_nothing = retyping and not (valued(typed.result) or typed.jumps)
 			if retyping { trial_undone(trial, s) }
 		}

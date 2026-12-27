@@ -106,6 +106,8 @@ class TypingState {
 	givers: map<text, Node> = {}
 	# the functions of the function values met, by their keys, and the keys of the variables they capture
 	lambdas: map<text, Node> = {}
+	# the functions a value is wanted of before their result is known, by what they say of it (TypedFunction unknown_result)
+	awaited: map<text, bool> = {}
 	/* each subtype's condition as the function written once for it, by its word's id (core/analyze/dispatch.wax
 	   condition_function) */
 	conditions_made: map<int, Signature> = {}
