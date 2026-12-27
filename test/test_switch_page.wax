@@ -36,3 +36,5 @@ check("a comma lists two keys or more for one case", [1, 2, 5, 9].map(count_name
 check("a comparison after a switch compares its value", switch 3 { 1: "one"; 3: "three" } == "three", yes)
 word = "x"
 check("a match with a type as key stands in a call's brackets", [text(match 4 { int => "int"; _ => "other" }), text(match word { int => "int"; _ => "other" })], ["int", "other"])
+sized(v: int or text): text := match v { n: int if n > 3 => "big ${n}"; n: int => "small ${n}"; t: text if t == "x" => "ex"; t: text => t }
+check("a guard reads the name a typed key gives", [sized(5), sized(2), sized("x"), sized("y")], ["big 5", "small 2", "ex", "y"])

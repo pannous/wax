@@ -20,7 +20,8 @@ rule pattern_bound { $before..., $name: Symbol, $between..., $other: Symbol, $af
 rule pattern_bound { $before..., $name: Symbol, $after... } $whole => $name
 rule pattern_bound $pattern $whole => $whole
 # Keys that test a value (wiki/switch.md): alternatives are an arm each, a range takes the ints in it,
-# `>= 18` the values it holds of, `ø` a missing value, and `i: int` names a value of its type
+# `>= 18` the values it holds of, `ø` a missing value, and `i: int` names a value of its type,
+# which a guard after it reads: `i: int if i > 3`
 rule match $subject... { $before...; ($first | $second => $result); $after... } => match $subject... { $before...; $first => $result; $second => $result; $after... }
 rule match $subject... { $before...; ($first or $second => $result); $after... } => match $subject... { $before...; $first => $result; $second => $result; $after... }
 rule match $subject... { $before...; ($low .. $high => $result); $after... } => { held = $subject...; arm_tested held [$before...] (held in ($low .. $high)) $result [$after...] }
@@ -31,6 +32,7 @@ rule match $subject... { $before...; (<= $bound => $result); $after... } => { he
 rule match $subject... { $before...; (>= $bound => $result); $after... } => { held = $subject...; arm_tested held [$before...] (held >= $bound) $result [$after...] }
 rule match $subject... { $before...; (ø => $result); $after... } => { held = $subject...; arm_tested held [$before...] (held == ø) $result [$after...] }
 rule match $subject... { $before...; (($name: Symbol): $type => $result); $after... } => { held = $subject...; arm_tested held [$before...] (held is $type) { $name = held as $type; $result } [$after...] }
+rule match $subject... { $before...; ($name: Symbol): $type if ($condition => $result); $after... } => { held = $subject...; arm_tested held [$before...] (held is $type and { $name = held as $type; $condition }) { $name = held as $type; $result } [$after...] }
 # A pattern match becomes Case (wax/kernel/forms.wax; wiki/pattern-matching.md): `match x { 1 => "one"; _ => "other" }`
 rule match $subject... { ($pattern => $result)... } => Case($subject, Arm($pattern, $result)...)
 # `is` tests one pattern outside a match, its names the then branch's (wiki/pattern-matching.md "is"). A list is a
