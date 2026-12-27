@@ -32,8 +32,16 @@ GUARD_STEPS := 100000
 /* the closed term of a function that calls itself, ø for any other: a call in it may have waited for the proof of its
    argument's condition, `f(n - 1)` of a nat, and names the function once that proof is there */
 recursive_term(typed: TypedFunction, x: Entering) as Term? := {
-	held = closed_term(typed, x) ?? return ø
+	held = calls_opened(closed_term(typed, x) ?? return ø, [instance_key(typed)], x)
 	if names_constant(held, instance_key(typed)) then held else ø
+}
+/* a body with each function being entered around it that it calls read as its own body there, so of functions that call
+   each other the one entered innermost calls only itself: oddly(n - 1) calls evenly(n - 2), whose body calls oddly */
+calls_opened(t: Term, within: list<text>, x: Entering) as Term := {
+	name = constants_in(t).map(constant_name).find(called => called not in within and x.s.entering.has(called) and promise_of(TYPES.environment, called) != ø) ?? return t
+	around = x.by_key.get(name) ?? return t
+	body = closed_term(around, proving_reading(around.gamma ?? return t, x.by_key)) ?? return t
+	calls_opened(instantiated(bound_from(t, 0, named_id(TYPES.environment, name)!, constant: yes), body), within + [name], x)
 }
 /* A structural recursion compiled from the term typing wrote of its body (bodies.wax closed_define), its calls of itself
    applications of the instance's promised constant: the course of the parameter the body takes apart, or that a choice
