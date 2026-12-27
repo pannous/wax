@@ -341,7 +341,7 @@ async function gpuRendered({ shader, width, height, values, canvas }) {
 	if (indirectBuffer) device.queue.writeBuffer(indirectBuffer, 0, new Uint32Array(indirect));
 	const encoder = device.createCommandEncoder();
 	if (withDepth) pyramidBuffer(device, width, height);
-	if (compute) await dispatchCull(device, encoder, compute, workgroups, { ...(uniform?.named ?? {}), ...Object.fromEntries(kept.map(({ name, buffer }) => [name, buffer])), ...indexBuffer ? { [INDICES_NAME]: indexBuffer } : {}, ...indirectBuffer ? { [INDIRECT_NAME]: indirectBuffer } : {}, ...keptPyramid ? { pyramid: keptPyramid.buffer } : {} });
+	if (compute) await dispatchCull(device, encoder, compute, workgroups, { ...(uniform?.named ?? {}), ...keptPyramid ? { pyramid: keptPyramid.buffer } : {} }, { ...Object.fromEntries(kept.map(({ name, buffer }) => [name, buffer])), ...indexBuffer ? { [INDICES_NAME]: indexBuffer } : {}, ...indirectBuffer ? { [INDIRECT_NAME]: indirectBuffer } : {} });
 	const pass = encoder.beginRenderPass({
 		colorAttachments: [paperAttachment(image)],
 		...depth ? { depthStencilAttachment: { view: depth.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" } } : {},
@@ -547,16 +547,17 @@ function uniformBinding(device, groupLayout, bytes, previous, arrays, extras = [
 	return { buffers: [...buffer ? [buffer] : [], ...storages.filter((storage, at) => !arrays[at].buffer), ...extraBuffers], bindings: device.createBindGroup({ layout: groupLayout, entries }), named };
 }
 
-// the compute shader writes buffers the draw then reads. Its storage names are the value names, plus indices and indirect.
-async function dispatchCull(device, encoder, shader, workgroups, named) {
+// the compute shader writes buffers the draw then reads. Its storage names are the value names, whose
+// numbers are floats, plus its own fields, indices and indirect, each of the type it declares.
+async function dispatchCull(device, encoder, shader, workgroups, floats, typed) {
 	const declared = storageArrays(shader);
 	if (declared.length > MOST_BOUND_ARRAYS) throw new Error("a compute shader binds at most 8 arrays");
 	if (!declared.length) throw new Error("the compute shader declares no storage array");
 	const bound = declared.map(array => {
-		const buffer = named[array.name];
+		const buffer = typed[array.name] ?? floats[array.name];
 		if (!buffer) throw new Error(`the compute shader's array ${array.name} has no values`);
 		const integer = array.element === "u32" || array.element === "i32";
-		if (integer && array.name !== INDICES_NAME && array.name !== INDIRECT_NAME) throw new Error(`${array.name} is float values, and the compute shader asks for ${array.element}`);
+		if (integer && !(array.name in typed)) throw new Error(`${array.name} is float values, and the compute shader asks for ${array.element}`);
 		return { binding: array.binding, buffer };
 	});
 	const module = await gpuModule(device, shader);
