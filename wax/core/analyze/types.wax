@@ -851,6 +851,8 @@ set_typed(n: Node, place: Node, value: Node, s: TypingState, f: TypeFrame, expec
 		setter_called(n, held, key, value, s, f) ?? signal_set(n, part_got(place, held, key, s, f, ø), value, s, f) ?? varying_set(n, held, key, value, s, f) ?? item_set_typed(n, part_got(place, held, key, s, f, ø), value, s, f)
 	}
 	Item(subject, key) => item_set_typed(n, typed_form(place, s, f, ø), value, s, f)
+	# read already, by the typed rule that sets it: `m["k"].sort!`
+	Call(called, arguments) => item_set_typed(n, place, value, s, f)
 	_ => if is_bound(place, DefinitionKind.Field) then varying_set(n, typed_form(receiver_of(place), s, f, ø), Text(text(place)), value, s, f) ?? item_set_typed(n, typed_form(receiver_field(place), s, f, ø), value, s, f) else name_set_typed(n, place, value, s, f, expected)
 }
 # a variable or field holding a signal is written by its set, `count += 1`; ø for one given another signal and any other
@@ -892,6 +894,7 @@ widened(name: Node, types: list<Term?>, at: Node, s: TypingState, collection: Te
 items_widened(held: Node, given: Term?, at: Node, s: TypingState) := if is_variable(held) and type_word(value_type(held)!) in COLLECTION_WORDS then widened(held, [arguments(value_type(held)!).last, given], at, s, value_type(held))
 name_set_typed(n: Node, place: Node, value: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 	name = declared_name(place)
+	if not name is symbol { rule_refused(n, UNKNOWN_NAME, NO_PLACE) }
 	# a local written `any` holds the type of what it is given (a later other type retypes it), a global the program changes, any
 	said = declared_type(place)
 	read = written_type(said)
@@ -964,6 +967,7 @@ opened(type: Term?, s: TypingState) as Term? := if type == LIST_TERM then list_t
 NAME_HOLDS := "the name holds"
 FIELD_HOLDS := "the field holds"
 PLACE_HOLDS := "the place holds"
+NO_PLACE := "nothing holds this value, so it has no place to change: give it a name first"
 LIST_HOLDS := "the list holds"
 ITEM_HOLDS := "its place holds"
 FUNCTION_TAKES := "the function takes"
@@ -979,7 +983,7 @@ item_set_typed(n: Node, read: Node, value: Node, s: TypingState, f: TypeFrame) a
 	/* an item or an entry, read by a call of `#`, `xs[0]`, `m["a"]`, is given its value by its subject's set, as is a
 	   field of a class with a set (wiki/property.md) */
 	match place {
-		Call(called, arguments) => if text(called) == PLACE_WORD or text(called) == GETTER_WORD and #arguments == 2 then return word_called(n, SET_WORD, [given, arguments#1, arguments#2], ø, s, f) else if text(called) == ITEM_AT_INDEX then return word_called(n, SET_AT_INDEX, [given] + arguments, ø, s, f) else if text(called).starts_with(FIELD_MARK) then refused(n, "the fields of an any are only read: give the value its type first, `card: Card = item`")
+		Call(called, arguments) => if text(called) == PLACE_WORD or text(called) == GETTER_WORD and #arguments == 2 then return word_called(n, SET_WORD, [given, arguments#1, arguments#2], ø, s, f) else if text(called) == ITEM_AT_INDEX then return word_called(n, SET_AT_INDEX, [given] + arguments, ø, s, f) else if text(called).starts_with(FIELD_MARK) then refused(n, "the fields of an any are only read: give the value its type first, `card: Card = item`") else refused(n, NO_PLACE)
 		Get(subject, key) => if hooked(SET_WORD, value_type(subject), s, f) then return word_called(n, SET_WORD, [given, subject, key_text(key)], ø, s, f)
 		_ => ø
 	}
