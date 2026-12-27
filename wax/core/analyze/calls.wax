@@ -1004,8 +1004,9 @@ overloads_checked(running: list<Signature>, declared: list<Signature>, library: 
 	}
 }
 /* whether a definition loses calls to a word taking narrower types, `f(t, n)` to `f(t: Tag, n: text)`: the most specific
-   is called; an int read as a float is the int's word's anyway, `sign(x: float)` beside `sign(x: int)` */
-loses_to(word: Signature, signature: Signature, s: TypingState) as bool := converts_into(word.parameters, signature.parameters, s) and not converts_into(signature.parameters, word.parameters, s) and not (1 to #word.parameters).any(at => conversion(word.parameters#at, signature.parameters#at, s) == Conversion.Read)
+   is called; an int read as a float is the int's word's anyway, `sign(x: float)` beside `sign(x: int)`, and a plain value
+   is no word's of a condition, `fraction(n: int, d: int)` beside one whose `d` is an `int where it != 0` */
+loses_to(word: Signature, signature: Signature, s: TypingState) as bool := converts_into(word.parameters, signature.parameters, s) and not converts_into(signature.parameters, word.parameters, s) and not (1 to #word.parameters).any(at => subset_condition(word.parameters#at) != ø or conversion(word.parameters#at, signature.parameters#at, s) == Conversion.Read)
 # whether two definitions take the same values: as many parameters, a value reaching both of each pair
 taken_alike(word: Signature, signature: Signature, s: TypingState) as bool := {
 	if #word.parameters != #signature.parameters { return no }
