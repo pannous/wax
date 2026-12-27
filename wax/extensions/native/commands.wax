@@ -85,6 +85,7 @@ options() as list<Usage> := [
 	Usage(Portable, "The machine code kept beside a module runs on every processor of this system, in place of being made for this one"),
 	Usage(NoWindow, "No window opens: a program that paints runs headless, one that opens a window or a sound device itself is stopped"),
 	Usage(Mute, "No sound plays (also --muted)"),
+	Usage(Sandbox, "A program you do not trust: it reaches the network, reads and writes files only in the current folder, sees no environment variables, and starts no process, sound or C library"),
 	Usage(StageCosts, "What each stage of the program's compile cost, the program compiled anew")
 ]
 # Each alternative spelling of an option is accepted with a note naming the canonical spelling.
@@ -93,7 +94,7 @@ OPTION_ALIASES := { (text(Muted)): text(Mute) }
 COMMAND_ALIASES := { "check": "verify", "trust": "verify" }
 is_cap_option(word: text) as bool := [MemoryGb, Seconds, HeapMb].any(option => option == word)
 # The program can request a supplied option by name (lib/os.wax run_option).
-is_told_option(word: text) as bool := [NoWindow, Mute, NoGc, Backtrace, Portable].any(option => option == canonical_option(word))
+is_told_option(word: text) as bool := [NoWindow, Mute, Sandbox, NoGc, Backtrace, Portable].any(option => option == canonical_option(word))
 # The program's compile is given the option.
 is_compile_option(word: text) as bool := [StageCosts, Fast].any(option => option == word)
 # Return an option's canonical spelling.

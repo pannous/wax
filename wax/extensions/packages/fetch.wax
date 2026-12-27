@@ -126,6 +126,7 @@ fetched(name: text, project: text) as text? := {
 	inside = "${PACKAGES_FOLDER}/${name}"
 	origin = origin_of(name, entries_of("${project}/${PINS_FILE}"))
 	home = holding_above("${project}/${PINS_FILE}", folder => exists("${folder}/${inside}"))
+	if home == ø and sandboxed() { raise "the package ${name} is not here, and wax --sandbox fetches none: wax fetch ${name} does" }
 	if home == ø { return if downloaded(name, "${project}/${PACKAGES_FOLDER}", origin) then "${project}/${inside}" else ø }
 	folder = "${home!}/${inside}"
 	record = entries_of("${folder}/${FETCHED_RECORD}")

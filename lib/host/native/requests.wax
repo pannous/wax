@@ -1,10 +1,20 @@
 # The requests of `use net`, made by curl, run by its argument vector, so no shell sees the URL; in a page the browser makes
-# them (web/playground/native/requests.wax)
+# them (web/playground/native/requests.wax), under --sandbox the native wax, as the program may start no process
 use os
+use text
+use foreign
 use lib.host.native.curl
 
 # silent but for its errors, following redirects, an error answer a failure
 ANSWERED := ["-sSL", "--fail-with-body"]
+# curl's exit status, a line end, and the answer or what curl said (wax/extensions/native/main.c)
+sandbox_requested(url: text, headers: text, body: text, posting: i64): bytes from 'c'
 
-got(url: text, headers: list<text>): text := exec(curl_words(url, headers, ANSWERED))
-posted(url: text, headers: list<text>, body: text): text := exec(curl_words(url, headers, ANSWERED + ["--data-raw", body]))
+got(url: text, headers: list<text>): text := requested(url, headers, ø)
+posted(url: text, headers: list<text>, body: text): text := requested(url, headers, body)
+requested(url: text, headers: list<text>, body: text?): text := {
+	words = curl_words(url, headers, ANSWERED + (if body is ø then [] else ["--data-raw", body!]))
+	if sandboxed() { return answered_text(url, split_off(sandbox_requested(url, headers.join("\n"), body ?? "", if body is ø then 0 else 1), "\n")) }
+	exec(words)
+}
+answered_text(url: text, answer: list<text>): text := printed(Ran(int(answer#1), without_line_ends(answer#2), without_line_ends(answer#2)), "a request of ${url}")

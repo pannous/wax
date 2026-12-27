@@ -38,8 +38,14 @@ NO_RESULT := -1
 # the C names this file finds, the library of main.c's
 callback_name() as int32 := prim data_address("wax_host_callback")
 /* the WASI calls main.c answers in place of wasmtime's: path_readlink, wasmtime's following no link to an absolute path
-   (types/host.wax real_path); clock_time_get, wasmtime's refusing the CPU clocks, with wax's instructions clock */
-wasi_answers() as map<text, int32> := { "path_readlink": prim data_address("wax_path_readlink"), "clock_time_get": prim data_address("wax_clock_time_get") }
+   (types/host.wax real_path); clock_time_get, wasmtime's refusing the CPU clocks, with wax's instructions clock;
+   under --sandbox links are read by wasmtime's, which stays in the folder */
+wasi_answers() as map<text, int32> := {
+	global sandboxed
+	answers: map<text, int32> = { "clock_time_get": prim data_address("wax_clock_time_get") }
+	if not sandboxed { answers["path_readlink"] = prim data_address("wax_path_readlink") }
+	answers
+}
 c_library() as int32 := prim data_address("c")
 fired_name() as int32 := prim data_address("c_callback_fired")
 FIRED_NAME_BYTES := 16
@@ -71,6 +77,29 @@ headless_checked(word: int) := {
 		eprint("wax: ${slot_text(word, NAME_SLOT)} from ${slot_text(word, LIBRARY_SLOT)} opens a window or a sound device: refused under --no-window")
 		exit(1)
 	}
+}
+/* The C functions a program under --sandbox may call, each with the function that answers it: what the native wax tells
+   the program, a request over the network, and the copies of what these give, checked to be of nothing else (main.c). */
+GRANTED := {
+	"wax_run_options": "wax_run_options"
+	"wax_library_folder": "wax_library_folder"
+	"sandbox_requested": "sandbox_requested"
+	"memcpy": "sandbox_copied"
+	"strnlen": "sandbox_length"
+	"free": "sandbox_freed"
+}
+# The C function an import's record names, of the process or a library; under --sandbox one not granted stops the run.
+function_found(word: int) as int := {
+	global sandboxed
+	headless_checked(word)
+	if not sandboxed { return native_function(long_at(word + LIBRARY_SLOT), long_at(word + NAME_SLOT)) }
+	name = slot_text(word, NAME_SLOT)
+	library = slot_text(word, LIBRARY_SLOT)
+	if library != "c" or not GRANTED.has(name) {
+		eprint("wax: capability denied: ${name} from ${library}, which wax --sandbox does not grant")
+		exit(FAILED_STATUS)
+	}
+	native_function(host_of(c_library()), host_of(c_text(GRANTED[name])))
 }
 # The function returns the C string in an import record's slot as text.
 slot_text(word: int, slot: int) as text := c_copied(long_at(word + slot), strlen(long_at(word + slot)))
@@ -125,8 +154,7 @@ host_word_answered(word: int, caller: int, given: int, count: int, results: int,
 	outer: int = calling
 	global calling = caller
 	if long_at(word + FUNCTION_SLOT) == 0 {
-		headless_checked(word)
-		set_long_at(word + FUNCTION_SLOT, native_function(long_at(word + LIBRARY_SLOT), long_at(word + NAME_SLOT)))
+		set_long_at(word + FUNCTION_SLOT, function_found(word))
 	}
 	function = long_at(word + FUNCTION_SLOT)
 	size = long_at(word + STRUCT_SLOT)

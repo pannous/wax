@@ -88,6 +88,14 @@ time_cap_seconds: int = 1800
 trial_cap_seconds: int = 10
 # A run under --no-window opens no window or sound device (host_words.wax headless_checked).
 windowless: bool = no
+/* A program run under --sandbox (wiki/cli.md) reads and writes only in its current folder, WASI's check of every path,
+   sees no environment, calls only the C functions granted it
+   (host_words.wax GRANTED) and runs no machine code kept beside a module, where it could have put its own. */
+sandboxed: bool = no
+/* the folders a run under --sandbox reads besides the current one, by the name each has there: those of wax's own compile of the
+   program (programs.wax), none while the program runs */
+class Mounted { folder: text; named: text }
+mounted: list<Mounted> = []
 GB := 1073741824
 NO_CAP := -1
 # wasmtime reports these messages when a store passes its time cap, its GC heap or its memory cap.
@@ -249,7 +257,8 @@ engine_back(used: Engine) := {
 }
 /* a store's context, within the run's caps, whose WASI gives the host argument list, the standard files (standard
    input the text given, else the command's; standard output and error the files at `output` and `errors`, else the command's), the
-   environment, the current folder by its real name (types/host.wax real_path follows links from it) and the root */
+   environment, the current folder by its real name (types/host.wax real_path follows links from it) and the root, under --sandbox the
+   current folder again, for paths written from the root */
 context_made(arguments: list<text>) as int := wasmtime_store_context(store_made(arguments))
 store_made(arguments: list<text>, input: text = "", output: text = "", errors: text = "") as int := {
 	global engine
@@ -262,9 +271,14 @@ store_made(arguments: list<text>, input: text = "", output: text = "", errors: t
 	if input is empty { wasi_config_inherit_stdin(wasi) } else { wasi_config_set_stdin_bytes(wasi, byte_vector(input)) }
 	if output is empty { wasi_config_inherit_stdout(wasi) } else { wasi_config_set_stdout_file(wasi, output) }
 	if errors is empty { wasi_config_inherit_stderr(wasi) } else { wasi_config_set_stderr_file(wasi, errors) }
-	wasi_config_inherit_env(wasi)
-	wasi_config_preopen_dir(wasi, ".", realpath(".", 0), 1)
-	wasi_config_preopen_dir(wasi, "/", "/", 1)
+	global sandboxed
+	current = realpath(".", 0)
+	root = if sandboxed then current else "/"
+	if not sandboxed { wasi_config_inherit_env(wasi) }
+	wasi_config_preopen_dir(wasi, ".", current, 1)
+	wasi_config_preopen_dir(wasi, root, root, 1)
+	global mounted
+	for shared in mounted { wasi_config_preopen_dir(wasi, shared.folder, shared.named, 1) }
 	checked(wasmtime_context_set_wasi(context, wasi))
 	store
 }
@@ -395,7 +409,8 @@ vector_text(vector: int) as text := c_copied(long_at(vector + 8), long_at(vector
    something is run and gone): the words it exports, a console line's declared ones too, none where it was not kept. An
    imported module's machine code is kept beside it, as the tool's is (compiler.wax module_loaded), a console line's not. */
 instance_words(linker: int, context: int, name: text, importer: text, main: bool) as list<text> := {
-	path = module_path(name, importer)
+	global sandboxed
+	path = if sandboxed then sandboxed_path(name, importer) else module_path(name, importer)
 	module = if main then module_compiled(path) else module_loaded(path)
 	instance = if module == 0 then 0 else if main then instance_ran(linker, context, module, path, main) else instance_shared(linker, context, module, path)
 	exported: list<text> = if instance == 0 then [] else own_words(module)
@@ -403,6 +418,22 @@ instance_words(linker: int, context: int, name: text, importer: text, main: bool
 	needs_declared = instance != 0 and (main or exported is empty)
 	words = exported + (if needs_declared then section_text(path, DECLARED_SECTION).split("\n").filter(word => word != "") else [])
 	if words is empty or failed(wasmtime_linker_define_instance(linker, context, name, byte_count(name), instance), host_block(8)) then [] else words
+}
+/* the file of a module a program under --sandbox imports, its links followed: of the current folder or wax's own library,
+   as the program reads no other; a name of any other file, one with a zero byte that cuts its path too, stops the run */
+sandboxed_path(name: text, importer: text) as text := {
+	path = realpath(module_path(name, importer), 0)
+	if path.ends_with(MODULE_SUFFIX) and [".", seed_part("")].any(folder => lies_in(path, folder)) { return path }
+	eprint("wax: capability denied: the module ${name}, which is not in the current folder: wax --sandbox reads no other")
+	exit(FAILED_STATUS)
+	""
+}
+lies_in(path: text, folder: text) as bool := (realpath(path, 0) + "/").starts_with(realpath(folder, 0) + "/")
+/* whether machine code is kept in the folder and read from it: under --sandbox only in wax's own folder, and there not where the
+   current folder holds it, as the program could put its own there */
+keeps_code(folder: text) as bool := {
+	global sandboxed
+	not sandboxed or lies_in(folder, seed_part("")) and not lies_in(folder, ".")
 }
 # the instances of the used modules by their files, so one file is one module whatever names its importers give it
 instances: map<text, int> = {}

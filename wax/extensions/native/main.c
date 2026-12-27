@@ -266,6 +266,109 @@ void time_cap_set(int64_t seconds, const char* said, const char* file) {
 	if (!watching) { watching = 1; thread_started(cap_watching, NULL); }
 }
 
+// What a program under --sandbox may call of C (host_words.wax GRANTED). A pointer it gives is checked: its memory, or
+// the texts C gave it, are all it reads and writes; anything else ends the run
+#ifdef PROGRAM_HOST_WORD
+#include "native/system.h"
+enum { ANSWER_LENGTH_BYTES = sizeof(int64_t), CURL_WORDS = 10, SHELL_STATUS_BYTES = 16 };
+extern char** environ;
+// the last request's answer, its length and then its bytes, till the program has copied it
+static char* request_answer = NULL;
+static size_t request_answer_size = 0;
+static void sandbox_ended(const char* why) {
+	fprintf(stderr, "wax: capability denied: %s, which wax --sandbox does not grant\n", why);
+	exit(1);
+}
+// the bytes from `at` to the end of the block of that size, 0 for a place outside it
+static size_t bytes_from(const char* at, const char* block, size_t size) {
+	return block && (uintptr_t)at >= (uintptr_t)block && (uintptr_t)at - (uintptr_t)block < size ? size - ((uintptr_t)at - (uintptr_t)block) : 0;
+}
+// the bytes from a place of the calling program's memory to its end
+static size_t program_bytes(const void* at) {
+	size_t size;
+	const char* memory = (const char*)caller_memory(calling, &size);
+	return bytes_from(at, memory, size);
+}
+// the bytes from a place of what C gave the program to its end
+static size_t given_bytes(const char* at) {
+	size_t options = bytes_from(at, run_options, strlen(run_options) + 1);
+	size_t folder = bytes_from(at, library_folder, strlen(library_folder) + 1);
+	return options ? options : folder ? folder : bytes_from(at, request_answer, request_answer_size);
+}
+void* sandbox_copied(void* into, const char* from, size_t count) {
+	if (count > program_bytes(into) || count > given_bytes(from)) sandbox_ended("a copy of memory that is not the program's");
+	return memcpy(into, from, count);
+}
+size_t sandbox_length(const char* text, size_t limit) {
+	size_t readable = given_bytes(text);
+	if (!readable) sandbox_ended("a text that is not the program's");
+	return strnlen(text, limit < readable ? limit : readable);
+}
+void sandbox_freed(void* pointer) {
+	if (pointer != request_answer) sandbox_ended("memory freed that is not the program's");
+	free(request_answer);
+	request_answer = NULL;
+}
+// a text of the program's memory, which ends in it
+static char* program_text(char* text) {
+	size_t readable = program_bytes(text);
+	if (!readable || strnlen(text, readable) == readable) sandbox_ended("a text that is not the program's");
+	return text;
+}
+// curl run with these words, its output and errors in the file; its exit status, or -1 where it did not start
+static int curl_ran(char** words, FILE* output) {
+	posix_spawn_file_actions_t actions;
+	pid_t child;
+	int status = -1;
+	posix_spawn_file_actions_init(&actions);
+	posix_spawn_file_actions_adddup2(&actions, fileno(output), STDOUT_FILENO);
+	posix_spawn_file_actions_adddup2(&actions, fileno(output), STDERR_FILENO);
+	bool started = !posix_spawnp(&child, words[0], &actions, NULL, words, environ);
+	posix_spawn_file_actions_destroy(&actions);
+	if (!started || waitpid(child, &status, 0) < 0) return -1;
+	return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+}
+// a request over http or https, its headers a line each, posting the body when it is one: curl's exit status, a line
+// end, and what the URL answered or what curl said, as a length and its bytes. Each text of the program is one word of
+// curl's, never an option, and curl reads no settings of the user's
+void* sandbox_requested(char* url, char* headers, char* body, int64_t posting) {
+	program_text(url), program_text(headers), program_text(body);
+	// curl takes other addresses for a file or an option of its own
+	if (strncasecmp(url, "http://", 7) && strncasecmp(url, "https://", 8)) sandbox_ended("a request to no address of http:// or https://");
+	size_t lines = 1;
+	for (const char* c = headers; *c; c++) lines += *c == '\n';
+	char* header_text = strdup(headers);
+	char** words = calloc(CURL_WORDS + 2 * lines + 5, sizeof *words);
+	FILE* output = tmpfile();
+	if (!header_text || !words || !output) sandbox_ended("a request without memory or a temporary file");
+	char* fixed[CURL_WORDS] = {"curl", "-q", "-sS", "-L", "--fail-with-body", "--proto", "=http,https", "--proto-redir", "=http,https", "--globoff"};
+	size_t count = CURL_WORDS;
+	memcpy(words, fixed, sizeof fixed);
+	char* rest = NULL;
+	for (char* line = strtok_r(header_text, "\n", &rest); line; line = strtok_r(NULL, "\n", &rest)) {
+		if (*line == '@') sandbox_ended("a header read from a file");
+		words[count++] = "-H", words[count++] = line;
+	}
+	if (posting) words[count++] = "--data-raw", words[count++] = body;
+	words[count++] = "--url", words[count++] = url;
+	int status = curl_ran(words, output);
+	fseek(output, 0, SEEK_END);
+	long said = ftell(output);
+	if (said < 0) sandbox_ended("a request whose answer cannot be read back");
+	size_t size = (size_t)said;
+	rewind(output);
+	free(request_answer);
+	request_answer = malloc(ANSWER_LENGTH_BYTES + SHELL_STATUS_BYTES + size);
+	if (!request_answer) sandbox_ended("an answer larger than the memory");
+	int64_t length = snprintf(request_answer + ANSWER_LENGTH_BYTES, SHELL_STATUS_BYTES, "%d\n", status);
+	length += (int64_t)fread(request_answer + ANSWER_LENGTH_BYTES + length, 1, size, output);
+	memcpy(request_answer, &length, ANSWER_LENGTH_BYTES);
+	request_answer_size = ANSWER_LENGTH_BYTES + (size_t)length;
+	fclose(output), free(words), free(header_text);
+	return request_answer;
+}
+#endif
+
 // the program's `finished()` runs its events, frames and timers (lib/events.wax), as after a module's run (run.wax ended)
 void run_finished(w2c_program* program) {
 #ifdef PROGRAM_FINISHED
