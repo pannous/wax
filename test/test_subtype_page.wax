@@ -107,6 +107,9 @@ half(n: even int) := n + 2
 check("a place of a type narrowed by a yes/no function takes a value it says yes for", half(4), 6)
 halved(n: int) := half(n)
 check("a value the function says no for is refused", failure(() => { h = halved(3); "met" }).starts_with("half: refused by condition: even(it),"), yes)
+area(width: nat, height: int where it > 0) as int := width * height
+area_of(width: int, height: int) as int := area(width, height)
+check("of a call's values tested when it runs the first its condition refuses is named", [text(area_of(2, 3)), failure(() => { a = area_of(-2, 3); "met" }).split(",")#1, failure(() => { a = area_of(2, -3); "met" }).split(",")#1], ["6", "area: refused by condition: it >= 0", "area: refused by condition: it > 0"])
 check("is asks whether a value is of the narrowed type", [4 is even int, 3 is even int], [yes, no])
 grown_up(p: person) as bool := p.age >= 18
 greet(p: grown_up person) := "hello " + p.name
