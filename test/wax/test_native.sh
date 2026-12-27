@@ -773,6 +773,6 @@ check "a function named in the console is shown as its type, the lines after it 
 (text) -> text
 4
 5"
-exit $((failures > 0))
 # machine code any processor of the system reads, which a release carries (packaging/release.sh)
 check "wax --portable runs a program" "$(cd "$stage" && "$native_wax" --portable hello.wax 2>&1)" "Hello"
+exit $((failures > 0))
