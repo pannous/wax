@@ -250,6 +250,7 @@ declaration_of(e: Environment, constant: Term) as Declaration := match constant.
 declared_together(e: Environment, names: list<text>, made: (list<int>) -> list<Declaration>, checked: (Declaration) -> T, core: bool = no) as list<Declaration> := kept_if_given(e, () => {
 	ids = ids_given(e, names)
 	declarations = made(ids)
+	if #declarations != #names { raise "declarations made together are as many as their names" }
 	for at in 1 to #declarations {
 		if added(e, declarations#at, core) != ids#at { raise "a declaration takes the id it was given" }
 		checked(declarations#at)

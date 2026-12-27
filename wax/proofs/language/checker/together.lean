@@ -18,7 +18,7 @@ macro "asked% " name:str : term => `(variable% $name ∈ "declared_together (Env
 
 /-- What declarations made together leave: each took an id that was free or its promise's, and the environment goes on in the world with all of them. -/
 def Together (world : World) (r : Roll) (names : List String) (says : List Int → List Entry → List Object → Value → Prop) (state : State) (value : Value) (after : State) : Prop :=
-  ∃ (ids : List Int) (entries : List Entry), ids.length = names.length ∧ entries.length ≤ ids.length ∧ says ids entries (r.seen after.objects) value ∧ world.Opens (ids.zip entries) ∧ Goes (world.grown (ids.zip entries)) r state after
+  ∃ (ids : List Int) (entries : List Entry), ids.length = names.length ∧ entries.length = ids.length ∧ says ids entries (r.seen after.objects) value ∧ world.Opens (ids.zip entries) ∧ Goes (world.grown (ids.zip entries)) r state after
 
 /-- The attempt itself. -/
 theorem together_attempt (depth : Nat) (core : Bool) {names : List String} {list : Nat} {made checked : String} {making checking_ : List (String × Value)} {says : List Int → List Entry → List Object → Value → Prop} {state : State}
@@ -44,6 +44,11 @@ theorem together_attempt (depth : Nat) (core : Bool) {names : List String} {list
   have so_far := grown.then went
   have ids_there := went.sees ids_there (by nofun)
   straight []
+  refine (declaration_list_count _ (by exact hide_sees listed (by nofun)) _).mpr ?_
+  straight []
+  refine (text_list_count _ (by exact hide_sees ((grown.then went).sees named (by nofun)) (by nofun)) _).mpr ?_
+  straight []
+  intro as_many
   refine (declaration_list_count _ (by exact hide_sees listed (by nofun)) _).mpr ?_
   straight [↓(added _ _).calls, ↓(subtracted _ _).calls]
   refine Meets.times (fun done now => now.read (all% "ids") = some (.object objects.length) ∧ now.read (all% "declarations") = some (.object declarations) ∧ now.read (all% "first·") = some (.int 1) ∧
@@ -113,7 +118,7 @@ theorem together_attempt (depth : Nat) (core : Bool) {names : List String} {list
     have whole : (ids.zip entries).take items.length = ids.zip entries := List.take_of_length_le (by rw [List.length_zip, paired.1]; exact Nat.min_le_right _ _)
     rw [whole] at opens enrolled
     turning [declarations_is]
-    exact ⟨ids, entries, ids_long, by rw [← paired.1]; exact few, seen sees4 told, opens, rfl, rfl, sees_, enrolled⟩
+    exact ⟨ids, entries, ids_long, by have := paired.1; simp only [List.length_map] at as_many; omega, seen sees4 told, opens, rfl, rfl, sees_, enrolled⟩
 rests_on together_attempt
 
 /-- Declarations made together become part of the environment together. -/
