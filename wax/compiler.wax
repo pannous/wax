@@ -66,7 +66,7 @@ SWITCHES: list<text> = [Debug, StageCosts, Certified, Fast]
 given = sourced.filter(word => not word in SWITCHES)
 costs_asked = StageCosts in sourced
 certificate_asked = Certified in sourced
-stage_costs.on = costs_asked
+if costs_asked { stage_costs.on = yes; cost_charged(Stage.Compile) }
 
 language = extended_language()
 language.build.debug = Debug in sourced

@@ -20,12 +20,13 @@ use types.host
 # wax's own WASI clock id, past WASI's four: the instructions the process retired, which the native wax and its programs answer (lib/native/wasi.c)
 INSTRUCTIONS_CLOCK := 4
 /* what each stage of a compile costs (--stage-costs): the instructions retired while it ran, outside the stages it ran
-   inside, so a used file read while another is typed counts as reading; a host without the clock leaves it unavailable;
+   inside, so a used file read while another is typed counts as reading; `start` is the host's work before the compiler
+   runs, its machine code made where none is kept; a host without the clock leaves it unavailable;
    the nodes the kernel's reading walked for want of the term typing writes, the terms it found but turned down, and the
    terms typing read from a node's form itself, and the functions outside the kernel's fragment, whose nodes hold Empty */
-enum Stage { Compile = "compile", Read = "read", Operators = "operators", Shape = "shape", Declare = "declare", DeclaredRules = "declared rules", Lower = "lower", Bind = "bind", Type = "type and typed rules", Emit = "emit", Encode = "encode" }
+enum Stage { Start = "start", Compile = "compile", Read = "read", Operators = "operators", Shape = "shape", Declare = "declare", DeclaredRules = "declared rules", Lower = "lower", Bind = "bind", Type = "type and typed rules", Emit = "emit", Encode = "encode" }
 class CostLedger { on: bool; running: Stage; since: int; spent: map<text, int>; unavailable: bool; walked: int = 0; rejected: int = 0; formed: int = 0; unopened: int = 0; unsettled: int = 0; empty_roots: int = 0; by_effect: int = 0 }
-stage_costs = CostLedger(no, Stage.Compile, 0, {}, no)
+stage_costs = CostLedger(no, Stage.Start, 0, {}, no)
 costed(stage: Stage, work: () -> T) as T := {
 	if not stage_costs.on { return work() }
 	outer = cost_charged(stage)
