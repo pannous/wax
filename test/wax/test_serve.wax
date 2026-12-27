@@ -6,14 +6,14 @@ use test.wax.scripted
 
 # what a server at a port the system picks says of its address, once it serves
 class Served { process: int, address: text }
-served(name: text, code: text) as Served := {
+served(name: text, code: text, words: text = "--port 0", server: text = "serve") as Served := {
 	said_there = staged("${name}.txt")
-	process = int(command("wax serve ${quoted_path(written(name, code))} --port 0 >${quoted_path(said_there)} 2>&1 & echo $!").trim())
+	process = int(command("wax ${server} ${quoted_path(written(name, code))} ${words} >${quoted_path(said_there)} 2>&1 & echo $!").trim())
 	for turn in 1 to 400 {
-		if read(said_there).contains("serving http") { return Served(process, first_match(read(said_there), "http://localhost:[0-9]+")!) }
+		if read(said_there).contains("http://") { return Served(process, first_match(read(said_there), "http://[a-z0-9.]+:[0-9]+")!) }
 		sleep_ms(100)
 	}
-	raise "wax serve never served: ${read(said_there)}"
+	raise "wax ${server} never served: ${read(said_there)}"
 }
 asked(server: Served, path: text): text := command("curl -s --path-as-is ${quoted_path(server.address + path)}")
 
@@ -31,3 +31,16 @@ command("kill ${shop.process}")
 
 refused = run(["wax", "serve", written("nothing", "x = 1")], merged: yes)
 check("a program with neither is refused", [refused.status != 0, refused.out.contains("neither a page nor a route")], [yes, yes])
+
+# this machine's address in its network, where a server for this machine alone answers nobody
+network_address = command("python3 -c 'import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect((\"192.0.2.1\", 9)); print(s.getsockname()[0])'").trim()
+asked_from_network(server: Served) as text := {
+	port = server.address.split(":").last
+	answer = run(["curl", "-s", "--noproxy", "*", "http://${network_address}:${port}/"]).out
+	command("kill ${server.process}")
+	answer
+}
+page = "use markup\nhtml{ p{ \"open\" } }"
+check("wax serve answers this machine alone", asked_from_network(served("own", page)), "")
+check("and its network when told to", asked_from_network(served("shared_page", page, "--port 0 --address 0.0.0.0")).contains("<title>shared_page</title>"), yes)
+check("wax dev answers this machine alone", asked_from_network(served("developed", page, "0", "dev")), "")

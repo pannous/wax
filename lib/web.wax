@@ -14,6 +14,8 @@ PORT_OPTION := "--port"
 # the address a server listens on, `./app --address 127.0.0.1`, else every address of the machine
 ADDRESS_OPTION := "--address"
 EVERY_ADDRESS := "0.0.0.0"
+# the address of this machine alone, which wax dev and wax serve listen on
+OWN_ADDRESS := "127.0.0.1"
 BACKLOG := 64
 READ_BYTES := 65536
 HEAD_END := CRLF + CRLF
@@ -80,7 +82,7 @@ option_given(option: text, default: text): text := {
 	if at == 0 or at == #args then default else args[at]
 }
 port_given(): int := int(option_given(PORT_OPTION, "${DEFAULT_PORT}"))
-address_given(): text := option_given(ADDRESS_OPTION, EVERY_ADDRESS)
+address_given(default: text = EVERY_ADDRESS): text := option_given(ADDRESS_OPTION, default)
 
 # the system's name, Darwin or Linux
 system_name(): text := {
