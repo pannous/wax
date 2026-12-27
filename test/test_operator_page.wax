@@ -55,3 +55,7 @@ odds = [1 3]
 two = 2
 check("is in and is not in are in and not in", [3 is in odds, two is in odds, two is not in odds, 1 + two is not in odds], [yes, no, yes, no])
 check("is not beside them keeps its meaning", [two is not 3, two is not int], [yes, no])
+# an operator's result is written as a function's, after `as` (wiki/function.md)
+infix operator ⋈(a: int, b: int) as int := a * 10 + b
+suffix operator pairs(n: int) as int := n * 2
+check("an operator declared with its result after as is applied", [4 ⋈ 2, 3 pairs], [42, 6])

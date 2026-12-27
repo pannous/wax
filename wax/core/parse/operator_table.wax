@@ -62,17 +62,18 @@ declared_word(item: Node) as text := match item {
 # A precedence declaration names the operator's spelling, the operator it is placed against, and whether it is above it.
 class Placement { spelling: text, other: text, above: bool, written: Node }
 
-/* a head with parameters without the result type written after it, `⊕(a, b)` of `⊕(a, b): T` (a call, or a glyph's
+/* a head with parameters without the result type written after it, `⊕(a, b)` of `⊕(a, b): T` or `⊕(a, b) as T` (a call, or a glyph's
    glued run); a typed name, a rule's `$name: Symbol`, stays as it is and declares nothing */
 untyped(item: Node) as Node := match item {
 	Key(head, Colon, type) => if head is Key or head is List then head else item
+	List(phrase, Bracket.None, Space) => phrase#1
 	_ => item
 }
 /* the words of a phrase declaring an operator, its declaring word and the spelling, and for a placement the placing
-   words: `[fixity] operator ⊕`, its parameters glued after it with a result type or none (`⊕(a, b)`, `⊕(a, b): T`),
+   words: `[fixity] operator ⊕`, its parameters glued after it with a result type or none (`⊕(a, b)`, `⊕(a, b) as T`, `⊕(a, b): T`),
    `operator ⊕ has precedence above|below *`, or `circumfix operator ‖ ‖`, its two glyphs; none for any other phrase */
 declaration_words(language: Language, items: list) as list<text> := {
-	tokens = tokens_of(language, items)
+	tokens = tokens_of(language, result_joined(items))
 	words = spelled_words(tokens)
 	start = if words#1 == operator_word then 1 else if #words > 1 and words#2 == operator_word then 2 else 0
 	if start == 0 or not declaring_words.any(row => row.word == words#1) and not Circumfix == words#1 { return [] }
@@ -82,6 +83,8 @@ declaration_words(language: Language, items: list) as list<text> := {
 	declares = #rest == 1 or parameters or #rest == 5 and [precedence_above, precedence_below].contains(rest[(1) .. 4])
 	if declares then [words#1] + (if parameters then [rest#1] else rest) else []
 }
+# a declaration's items, its head and the result after it one phrase, read as a function's is: `⊕(a, b) as T`
+result_joined(items: list) as list := { head = items.index_of(symbol(operator_word)); if items.drop(head + 1).take(1) == [symbol(RESULT_WORD)] then items.take(head) + [phrase_list(items.drop(head))] else items }
 
 # A word glued after another is spelled with it: `operator ⊕s(a, b)` declares `⊕s`.
 spelled_words(tokens: list) as list<text> := {

@@ -63,12 +63,12 @@ operated(language: Language, n: Node) as Node := replaced(n, operated_form(langu
 operated_form(language: Language, n: Node) as Node := match n {
 	List(items, Bracket.None, Separator.None) => phrase_read(language, glued_tokens(language, items))
 	/* an operator's declaration is no phrase of operators, only its items are read: `suffix operator ³ := …` declares ³,
-	   never applies it */
+	   never applies it; its head with the result after it, `⊕(a, b) as T`, is read as a function's is */
 	List(items, Bracket.None, Space) => {
 		colon_led = colon_block(language, items, rule_led(language, items))
 		if colon_led != ø then colon_led!
 		else if declaration_words(language, items) is empty then phrase_read(language, tokens_of(language, items))
-		else phrase_list(items.map(item => operated(language, item)))
+		else phrase_list(result_joined(items).map(item => operated(language, item)))
 	}
 	List(items, bracket, Space) => in_brackets(phrase_read(language, tokens_of(language, items)), bracket)
 	# a row led by a block rule's word, `for key, value in m: print key`, gives its last item the colon block
