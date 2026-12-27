@@ -510,7 +510,8 @@ defaults_given(definition: Signature, given: list, s: TypingState, f: TypeFrame)
    the kernel's Π instantiated, `7 != 0` of `divided(7, 2)`; ø for a type read as written */
 held_at(definition: Signature, at: int, given: list, s: TypingState, f: TypeFrame) as Term? := {
 	parameters = parameters_in(definition, s)
-	if not is_held_place(parameters, at) { return ø }
+	# a condition over letters is read once its argument binds them
+	if not is_held_place(parameters, at) or at > #given and has_letters(definition.parameters#at) { return ø }
 	typed = function_typed(definition, given.map(value_type) + definition.parameters.drop(#given), s, parameters#at)
 	held = parameters_locals(typed, s)#at.domain
 	# where the provers answer, a statement not read at a call's arguments checks no proof given for it: the call is refused
@@ -542,9 +543,8 @@ takes_map(parameter: Node) as bool := {
    reads earlier fields, `items: n * int`, is shared as its parent, so its count stays (fits.wax shared) */
 field_read(read: Node, field: Node, holder: Term, record: Node, s: TypingState, f: TypeFrame?) as Node := {
 	type = field_type_in(field, holder, record)
-	if reads_fields(field) { return with_type_of(shared(with_type_of(read, reading_type_in(field, holder, record)), type, s), type) }
-	if type == ø or has_letters(type) or not letter_field(field, record) { return with_type_of(read, type) }
-	converted(with_type_of(read, ANY_TERM), type!, s, read, FIELD_HOLDS, f)
+	value = if has_letters(type) or not letter_field(field, record) then with_type_of(read, type) else converted(with_type_of(read, ANY_TERM), type, s, read, FIELD_HOLDS, f)
+	if reads_fields(field) then with_type_of(shared(with_type_of(value, reading_type_in(field, holder, record)), type, s), type) else value
 }
 /* A value's part by a text key, `x.f`: a field of x's record type, a hole of x's declared pattern, else a call of the
    function f that takes x alone, `f(x)`; a map's value by its key (core/analyze/data.wax); on an any or a union, the
@@ -857,7 +857,7 @@ typed_held(parameters: list<Node>, at: int) as bool := is_typed_held(declared_ty
 # the types a call's arguments bind its letters by: a proof's none
 binding_types(definition: Signature, given: list, s: TypingState) as list := {
 	parameters = parameters_in(definition, s)
-	(1 to #given).map(at => if is_held_place(parameters, at) then ø else value_type(given#at))
+	(1 to #given).map(at => if typed_held(parameters, at) then ø else value_type(given#at))
 }
 # an argument of the type the call's answers give it, `xs` of a list<α1> the call settles as a list<int>
 with_answers(argument: Node, s: TypingState) as Node := {
