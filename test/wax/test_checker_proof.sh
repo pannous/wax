@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The theorems about the kernel's own checker (notes/language-proof.md "Checker"): the compiled forms of wax/kernel/typing.wax
 # exported as Lean's Program, and Lean checks that what `type_of` and `equal` answer follows from the kernel's rules.
+# one at a time: lean
 proof=checker_proof
 source "$(dirname "$0")/lean_modules.sh"
 

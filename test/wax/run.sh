@@ -58,6 +58,9 @@ TOOK="— took"
 # within HOST_SECONDS the test is skipped, its known reds staying
 READS='^# reads: '
 HOST_SECONDS=10
+# the line of a test that would slow another down past its cap, naming what the two contend for, `# one at a time: lean`:
+# such tests take turns, one waiting before it has a job slot and before its time counts
+ONE_AT_A_TIME='^# one at a time: '
 HOST_RETRIES=2
 SKIPPED_FOR="skipped, no answer from"
 # what a cut program that fails for a reason of its own returns
@@ -238,13 +241,20 @@ ended() {
 	local seconds=$(seconds_taken "$1") killed=$(grep -m1 '^guarded.sh: killed' "$(outputs "$1")")
 	echo "✗ $(basename "$1") ran to its end: got stopped${seconds:+ after $((seconds / 60)) minutes}${killed:+, $killed}" >>"$(outputs "$1")"
 }
+# one test in a job slot of its own, after those before it that it takes turns with
+in_turn() {
+	local turn=$(sed -n "s/$ONE_AT_A_TIME//p" "$1") run=("$job_slot" --restartable bash "${BASH_SOURCE[0]}" one_run "$@")
+	source "$here/../../scripts/lib/slots.sh"
+	[ -z "$turn" ] || [ -z "${QUEUE_LOCK:-}" ] || run=("${QUEUE_LOCK[@]}" "$results/$turn.turn" "${run[@]}")
+	exec "${run[@]}"
+}
 # every test run in a job slot, niced (all_run <module or ""> <all: yes or no> <known: yes or no> <tests>), then the
 # summary written, compared with the baseline; a test waiting for its slot says so in its output
 all_run() {
 	local module=$1 all=$2 record=$3 status
 	shift 3
 	started=$(date +%s)
-	printf '%s\n' "$@" | xargs -P "$cores" -I{} "$job_slot" --restartable bash "${BASH_SOURCE[0]}" one_run {} "$module"
+	printf '%s\n' "$@" | xargs -P "$cores" -I{} bash "${BASH_SOURCE[0]}" in_turn {} "$module"
 	for test in "$@"; do ended "$test"; done
 	summed "$@" >"$SUMMARY"
 	compared "$@" >>"$SUMMARY"; status=$?
@@ -276,6 +286,7 @@ host_missing() {
 		said=$(curl -sSI --retry "$HOST_RETRIES" --retry-all-errors --max-time "$HOST_SECONDS" -o /dev/null "https://$host/" 2>&1) || { echo "$host (${said##*$'\n'})"; return; }
 	done
 }
+[ "$1" = in_turn ] && { shift; in_turn "$@"; }
 [ "$1" = one_run ] && {
 	shift
 	output=$(outputs "$1")

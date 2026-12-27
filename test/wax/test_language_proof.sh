@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The theorems about wax's own source (notes/language-proof.md): `wax verify --lean` exports the functions a program of
 # wax/proofs/language names, and Lean checks the theorems beside it about those exported definitions.
+# one at a time: lean
 proof=language_proof
 source "$(dirname "$0")/lean_modules.sh"
 large=(printed beginning)
