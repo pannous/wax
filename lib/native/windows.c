@@ -21,12 +21,13 @@
 
 // WASI's random_get: the system's random numbers (the C runtime's rand_s), four bytes at a time
 errno_t __cdecl rand_s(unsigned int* number);
-static void arc4random_buf(void* buffer, size_t length) {
+static int getentropy(void* buffer, size_t length) {
 	for (size_t at = 0; at < length; at += sizeof(unsigned int)) {
 		unsigned int number;
-		rand_s(&number);
+		if (rand_s(&number) != 0) return -1;
 		memcpy((char*)buffer + at, &number, length - at < sizeof number ? length - at : sizeof number);
 	}
+	return 0;
 }
 // strndup by a name of its own: some mingw headers declare it, some don't
 #define strndup posix_strndup

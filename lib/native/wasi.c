@@ -13,6 +13,8 @@ enum { SEEK_FROM_START = 0, SEEK_FROM_HERE = 1 };
 enum { WASI_FAILED = 29, WASI_INVALID = 28, WASI_UNSUPPORTED = 58 }; // EIO, EINVAL, ENOTSUP
 // wax's own WASI clock id, past WASI's four: the instructions the process retired (core/stage.wax costed)
 enum { INSTRUCTIONS_CLOCK = 4 };
+// the most random bytes one getentropy gives
+enum { ENTROPY_BYTES = 256 };
 // a clock subscription of poll_oneoff: its timeout in nanoseconds at 24, relative; the event it gives, its bytes
 enum { TIMEOUT_AT = 24, EVENT_BYTES = 32, NANOS_PER_SECOND = 1000000000 };
 
@@ -142,7 +144,9 @@ uint32_t w2c_wasi__snapshot__preview1_clock_time_get(struct w2c_wasi__snapshot__
 	return answer;
 }
 uint32_t w2c_wasi__snapshot__preview1_random_get(struct w2c_wasi__snapshot__preview1* wasi, uint32_t buffer, uint32_t length) {
-	arc4random_buf(at(wasi, buffer), length);
+	uint8_t* bytes = at(wasi, buffer);
+	for (size_t filled = 0; filled < length; filled += ENTROPY_BYTES)
+		if (getentropy(bytes + filled, length - filled < ENTROPY_BYTES ? length - filled : ENTROPY_BYTES) != 0) return WASI_FAILED;
 	return 0;
 }
 // a sleep: the first subscription's relative timeout slept, its event given back (the types module's sleep_ms)
