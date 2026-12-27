@@ -129,7 +129,7 @@ command_line() as list<text> := {
 	addresses = text_address(text_made(4 * memory_word(count_at)))
 	args_get(addresses, text_address(text_made(memory_word(bytes_count_at))))
 	words: list<text> = []
-	for i in (0) .. memory_word(count_at) {
+	for i in 0 .. memory_word(count_at) {
 		words.add(c_text_from(host_of(c_address(memory_word(addresses + 4 * i)))))
 	}
 	words
@@ -137,7 +137,7 @@ command_line() as list<text> := {
 # The result contains the text followed by the list's items from item `from` (from 1) on.
 followed(first: text, xs: list<text>, from: int) as list<text> := {
 	joined = [first]
-	for i in (from) .. #xs + 1 { joined.add(xs#i) }
+	for i in from .. #xs + 1 { joined.add(xs#i) }
 	joined
 }
 
@@ -233,7 +233,9 @@ certificates_given(words: list<text>) as text := {
 certificates_signed(signature: text, files: list<text>) as list<text> := {
 	missing = files.find(file => system("test -f '${file}'") != 0)
 	if missing != ø { return certificates_unused("${missing!} is missing") }
-	if system("command -v ${SIGNATURE_CHECKER} >/dev/null 2>&1") != 0 { return certificates_unused("no ${SIGNATURE_CHECKER} checks the signature ${signature}") }
+	if system("command -v ${SIGNATURE_CHECKER} >/dev/null 2>&1") != 0 {
+		return certificates_unused("no ${SIGNATURE_CHECKER} checks the signature ${signature}")
+	}
 	named = if #files == 1 then "${files[0]} is" else "the ${#files} certificate files ${signature} covers are"
 	if not is_signed(files, signature, CERTIFICATE_SIGNER, CERTIFICATE_NAMESPACE) {
 		return certificates_unused("${named} not signed by the key ${seed_part(SIGNERS_PART)} names")
@@ -246,7 +248,9 @@ is_signed(files: list<text>, signature: text, signer: text, namespace: text) as 
    said in a line, and the questions stay open */
 answers_given(file: text) as text := {
 	if file == "" { return "" }
-	if is_signed([file], file + SIGNATURE_SUFFIX, ANSWERS_SIGNER, ANSWERS_NAMESPACE) { return " ${CommandOption.Answers} '${file}'" }
+	if is_signed([file], file + SIGNATURE_SUFFIX, ANSWERS_SIGNER, ANSWERS_NAMESPACE) {
+		return " ${CommandOption.Answers} '${file}'"
+	}
 	eprint("wax verify: ${file} is not signed by the key ${seed_part(SIGNERS_PART)} names for ${ANSWERS_SIGNER}: its answers are not taken")
 	""
 }
@@ -427,10 +431,10 @@ run_verdicts(lines: list<text>, trapped: list<text>) as list<Verdict> := {
 	stopped = 0
 	verdicts: list<Verdict> = []
 	for at in 1 to #read {
-		if (read#at).said != STARTED { verdicts += [read#at] }
-		else if at == #read or (read#(at + 1)).said == STARTED {
+		if read#at.said != STARTED { verdicts += [read#at] }
+		else if at == #read or read#(at + 1).said == STARTED {
 			stopped += 1
-			verdicts += [Verdict((read#at).law, trapped#stopped)]
+			verdicts += [Verdict(read#at.law, trapped#stopped)]
 		}
 	}
 	verdicts
@@ -446,7 +450,7 @@ class Verdict { law: text; said: text }
 # Return the verdict a line states, or ø for a line that states none, a refusal.
 verdict_read(line: text) as Verdict? := {
 	parts = line.split(LAW_SEPARATOR)
-	at = (2 to #parts).list().find(at => VERDICT_WORDS.any(word => (parts#at).starts_with(word))) ?? return ø
+	at = (2 to #parts).list().find(at => VERDICT_WORDS.any(word => parts#at.starts_with(word))) ?? return ø
 	Verdict(parts.take(at - 1).join(LAW_SEPARATOR), parts.drop(at - 1).join(LAW_SEPARATOR))
 }
 /* the kernel's verdict of each law, and beside it the run's: a run that failed says so whatever the kernel says (a
@@ -460,14 +464,18 @@ verdicts_joined(kernel: list<text>, tried: list<Verdict>) as list<text> := {
 }
 verdict_beside(proved: Verdict?, tried: Verdict) as text := {
 	kernel = (proved ?? return tried.said).said
-	if tried.said.starts_with(FAILED) { return if kernel.starts_with(PROVED) then tried.said + DISAGREEMENT else tried.said }
-	if kernel.starts_with(PROVED) and tried.said.contains(PAST_THE_CAP) { return kernel.replace(PROVED, tried.said.replace(UNTESTED, PROVED)) }
+	if tried.said.starts_with(FAILED) {
+		return if kernel.starts_with(PROVED) then tried.said + DISAGREEMENT else tried.said
+	}
+	if kernel.starts_with(PROVED) and tried.said.contains(PAST_THE_CAP) {
+		return kernel.replace(PROVED, tried.said.replace(UNTESTED, PROVED))
+	}
 	if kernel.starts_with(UNTESTED) or kernel == TESTED then tried.said else kernel
 }
 # Return the lines of a text, leaving out empty lines.
 lines_of(t: text) as list<text> := t.split("\n").filter(line => not line is empty)
-# `wax format app.wax samples`: each program file written in its canonical layout in place (wiki/cli.md); other words are
-# the compiler's own command of that name
+/* `wax format app.wax samples`: each program file written in its canonical layout in place (wiki/cli.md); other words are
+   the compiler's own command of that name */
 FORMAT_COMMAND := "format"
 OPTIMIZE_COMMAND := "optimize"
 CHECK_COMMAND := "check"
@@ -494,8 +502,8 @@ format_checked(given: list<text>) := {
 	}
 	exit(if layout_listed(given.last, if since then changed_lines(given.last, given#2) else ø) then 1 else 0)
 }
-# git's unified diff without context: a hunk `@@ -a,b +c,d @@` names the lines a to a + b - 1 of the old file that the
-# lines c to c + d - 1 of the new one replace
+/* git's unified diff without context: a hunk `@@ -a,b +c,d @@` names the lines a to a + b - 1 of the old file that the
+   lines c to c + d - 1 of the new one replace */
 DIFF_TEMPLATE := "/wax-diff-XXXXXX.txt"
 HUNK_START := "@@ "
 # Return the spans [a, b, c, d] of each hunk of the git diff the arguments ask; git's refusal the run's.
@@ -513,7 +521,7 @@ span_of(field: text) as list<int> := {
 	[int(parts#1), if #parts > 1 then int(parts#2) else 1]
 }
 # the lines of the file, counted from 1, that git diff shows changed since a ref
-changed_lines(file: text, ref: text) as list<int> := hunks_of("'${ref}' -- '${file}'").flat_map(hunk => ((hunk#3) .. hunk#3 + hunk#4).list())
+changed_lines(file: text, ref: text) as list<int> := hunks_of("'${ref}' -- '${file}'").flat_map(hunk => (hunk#3 .. hunk#3 + hunk#4).list())
 # Return the shell command that writes a file in wax's canonical layout into another file.
 formatted_into(file: text, canonical: text) as text := "'${executable_path}' '${compiler_path}' ${FORMAT_COMMAND} '${file}' >'${canonical}'"
 /* each line of the file the layout would change, of the given lines (counted from 1) where some are, printed with its
@@ -526,7 +534,7 @@ layout_listed(file: text, only: list<int>? = ø) as bool := {
 	hunks = if refused then [] else hunks_of("--no-index -- '${file}' '${canonical}'")
 	unlink(canonical)
 	if refused { return yes }
-	listed = hunks.flat_map(hunk => ((0) .. max(hunk#2, hunk#4)).list().filter(at => only == ø or (only!).contains(hunk_line(hunk, at))).map(at => "${file}:${hunk_line(hunk, at)}: layout: ${if at < hunk#4 then wanted[hunk#3 + at - 1] else ""}"))
+	listed = hunks.flat_map(hunk => (0 .. max(hunk#2, hunk#4)).list().filter(at => only == ø or only!.contains(hunk_line(hunk, at))).map(at => "${file}:${hunk_line(hunk, at)}: layout: ${if at < hunk#4 then wanted[hunk#3 + at - 1] else ""}"))
 	for line in listed { print line }
 	listed is not empty
 }

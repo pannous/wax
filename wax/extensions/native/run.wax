@@ -32,7 +32,7 @@ EXTERN_VALUE_OFFSET := 8
 module_items(module: int, filled_by: (int, int) -> ø) as list<int> := {
 	vector = host_block(VECTOR_BYTES)
 	filled_by(module, vector)
-	((0) .. long_at(vector)).map(i => vector_item(vector, i))
+	(0 .. long_at(vector)).map(i => vector_item(vector, i))
 }
 # the names a module exports
 export_names_of(module: int) as list<text> := module_items(module, wasmtime_module_exports).map(item => vector_text(wasm_exporttype_name(item)))
@@ -454,7 +454,9 @@ module_ran(module: int, arguments: list<text>, importer: text, input: text = "",
 	global finishing
 	global interruption
 	store = store_made(arguments, input, errors: errors)
-	if interruption == UNINTERRUPTED { time_cap_set(time_cap_seconds, TIME_CAP_PASSED + "\n\n" + time_cap_said(), module_file) }
+	if interruption == UNINTERRUPTED {
+		time_cap_set(time_cap_seconds, TIME_CAP_PASSED + "\n\n" + time_cap_said(), module_file)
+	}
 	ran = module != 0 and instance_ran(linker_made(), wasmtime_store_context(store), module, importer, yes) != 0
 	if finishing != wasmtime_store_context(store) {
 		time_cap_lifted()

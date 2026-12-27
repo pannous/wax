@@ -6,11 +6,35 @@ use extensions.native.linking
 use extensions.options
 
 # A command's action tells driver.wax what to run: a case with no fields has only its tag in the native build.
-enum Action { Program, Proved, Module, Console, Build, Test, Verify, Format, Uses, Rename, Fix, Apply, Optimize, Fetch, Dev, Version, Help }
+enum Action {
+	Program
+	Proved
+	Module
+	Console
+	Build
+	Test
+	Verify
+	Format
+	Uses
+	Rename
+	Fix
+	Apply
+	Optimize
+	Fetch
+	Dev
+	Version
+	Help
+}
 /* Help shows how a command or option is written and what it does; any of a command's words picks it and its action.
    A row without words is picked by the argument's form: a module by its suffix, otherwise a program; a build mode's row
    hands its compile options to the program's compile. */
-class Usage { written: text, meaning: text, words: list<text> = [], action: Action = Action.Program, compiled_with: list<text> = [] }
+class Usage {
+	written: text
+	meaning: text
+	words: list<text> = []
+	action: Action = Action.Program
+	compiled_with: list<text> = []
+}
 # This spelling of `wax format check` appears in its row and its refusal of other arguments.
 FORMAT_CHECK_WRITTEN := "wax format check [--since <ref>] <file.wax>"
 # These options show the whole help on their own or a command's usage after the command.
