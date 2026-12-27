@@ -3,12 +3,4 @@
 use prove.goals
 use prove.introduction
 
-by_fact(goal: Goal) as Term? := {
-	hypothesis = by_hypothesis(goal)
-	if hypothesis is not ø { return hypothesis }
-	for law in laws_of(goal) {
-		proof = applied_law(goal, law, instance => yes, premise => premise_answered(goal, premise))
-		if proof is not ø { return proof }
-	}
-	ø
-}
+by_fact(goal: Goal) as Term? := by_hypothesis(goal) ?? laws_of(goal).first_given(law => applied_law(goal, law, instance => yes, premise => premise_answered(goal, premise)))

@@ -43,13 +43,7 @@ NEGATION_FACT := "·negation"
 GIVEN_FACT := "·given"
 
 by_induction(goal: Goal) as Term? := along_any(goal, goal.parameters)
-along_any(goal: Goal, parameters: list<Term>) as Term? := {
-	for parameter in parameters {
-		proof = along(goal, parameter)
-		if proof is not ø { return proof }
-	}
-	ø
-}
+along_any(goal: Goal, parameters: list<Term>) as Term? := parameters.first_given(parameter => along(goal, parameter))
 /* the goal proved along a parameter's type, the parameter its value and the goal over it its motive, the hypotheses
    about the parameter its premises again, so each case has them at its own value alone; ø for a parameter the goal does not
    use, one no recursion takes where the goal calls one, `a` of `double(b) == b or a > 5`, whose cases the recursion

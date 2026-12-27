@@ -102,7 +102,7 @@ all_hold(b: Building, tests: list<Term>, holds: list<Term>) as Term := {
 	truth = (b.e.literals!).truth
 	rest = joined(b, tests.drop(1))
 	turned = flipped(b.c, Identity(truth, tests#1, (b.e.literals!).yes_case, holds#1))
-	rewritten(b.c, turned, all_hold(b, tests.drop(1), holds.drop(1)), t => truth_stated(b.e, both(b, t, rest)))
+	rewritten(b.c, turned, all_hold(b, tests.drop(1), holds.drop(1)), t => yes_stated(b, both(b, t, rest)))
 }
 # The join of the tests is yes, so each test is.
 each_holds(b: Building, tests: list<Term>, told: Term) as list<Term> := {
@@ -112,7 +112,7 @@ each_holds(b: Building, tests: list<Term>, told: Term) as list<Term> := {
 }
 # Two values of one case are equal when their fields are: each field replaced in turn.
 case_equal(b: Building, type: Term, mine: Taken, theirs: Taken, equal: list<Term>) as Term := {
-	if mine.fields is empty { return reflexive(b.e, TYPE_LEVEL, type, mine.value) }
+	if mine.fields is empty { return by_itself(b, type, mine.value) }
 	steps = (1 to #mine.fields).list().map(k => mapped(b.c, type, z => apply_all(head(mine.value), variables(theirs.fields.take(k - 1)) + [z] + variables(mine.fields.drop(k))), Identity(mine.fields#k.domain, mine.fields#k.variable, theirs.fields#k.variable, equal#k)))
 	followed(b.c, steps).proof
 }

@@ -29,10 +29,10 @@ truncated_bound(b: Building, name: text, positive: bool, upper: bool) := {
 	zero = zero_of(b)
 	one = int_numeral(b.e, 1)
 	below = (l: Term, r: Term) => called(b, BELOW, [l, r])
-	signed = (y: Term) => truth_stated(b.e, if positive then below(zero, y) else below(y, zero))
+	signed = (y: Term) => yes_stated(b, if positive then below(zero, y) else below(y, zero))
 	distance = (y: Term) => if positive then y else minus(b, y)
 	opposite = (y: Term) => if positive then minus(b, y) else y
-	stated = (t: Term, y: Term) => truth_stated(b.e, if upper then below(t, distance(y)) else below(opposite(y), t))
+	stated = (t: Term, y: Term) => yes_stated(b, if upper then below(t, distance(y)) else below(opposite(y), t))
 	law = (x: Term, y: Term) => stated(called(b, TRUNCATED_REMAINDER, [x, y]), y)
 	premised = (x: Term, y: Term) => pis(premise_locals(b, [signed(y)]), law(x, y))
 	refused = (x: Term, y: Term) => assuming(b, signed(y), h => refuted(b, law(x, y), h))
@@ -42,8 +42,8 @@ truncated_bound(b: Building, name: text, positive: bool, upper: bool) := {
 		known = if natural == upper then called(b, REMAINDER_BOUND, [sized(b, i, p), k]) else yes_holds(b)
 		if upper then counted_yes(b, sum(b, t, one), distance(y), known, not natural) else counted_yes(b, sum(b, opposite(y), one), t, known, not natural)
 	})
-	a = entered(b.c, "a", int)
-	c = entered(b.c, "b", int)
+	a = an_int(b, "a")
+	c = an_int(b, "b")
 	h = entered(b.c, "h", signed(c.variable))
 	proof = both_split(b, premised, (i, p, j, q) => {
 		x = valued(b, i, p)

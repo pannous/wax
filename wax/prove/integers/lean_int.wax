@@ -40,9 +40,9 @@ both_split(b: Building, stated: (Term, Term) -> Term, case: (int, Term, int, Ter
 
 # int's equal_integers says yes to itself, says yes only to equal ints, and says yes to equal ints.
 int_bridge_declared(b: Building) := {
-	int = named(b, INT_WORD)
+	int = int_of(b)
 	zero = named(b, COUNT_ZERO)
-	x = entered(b.c, "x", int)
+	x = an_int(b, "x")
 	theorem(b, EQUAL_INTEGERS_ITSELF, [x], told(b, x.variable, x.variable), () => called(b, COUNT_EQUALS_ITSELF, [called(b, ADD, [called(b, UPS, [x.variable]), called(b, DOWNS, [x.variable])])]))
 	# Two negatives' counts are told equal when shifted by zero's add: `(zero + n == zero + m) == yes`.
 	unshifted = (m: Term, n: Term, h: Term) => {
@@ -54,8 +54,8 @@ int_bridge_declared(b: Building) := {
 	# For every b, a's cases use b's cases: two different cases are never told equal.
 	sound_at = (left: Term, right: Term) => pis([entered(b.c, "h", told(b, left, right))], ints_equal(b, left, right))
 	against = (at: int, m: Term) => function_of(b, "r", int, right => int_split(b, Zero, t => sound_at(valued(b, at, m), t), (other, n) => assuming(b, told(b, valued(b, at, m), valued(b, other, n)), proof => if other == at then same(at, m, n, proof) else refuted(b, ints_equal(b, valued(b, at, m), valued(b, other, n)), proof)), right))
-	a = entered(b.c, "a", int)
-	r = entered(b.c, "r", int)
+	a = an_int(b, "a")
+	r = an_int(b, "r")
 	h = entered(b.c, "h", told(b, a.variable, r.variable))
 	every = int_split(b, Zero, t => for_every(b, int, y => sound_at(t, y)), against, a.variable)
 	theorem(b, EQUALS_SOUND, [a, r, h], ints_equal(b, a.variable, r.variable), () => apply(apply(every, r.variable), h.variable))
@@ -70,8 +70,8 @@ step_laws_declared(b: Building) := {
 	int = int_of(b)
 	zero = named(b, COUNT_ZERO)
 	one = valued(b, 1, successor(b, zero))
-	c = entered(b.c, "c", count_of(b))
-	stepped = (name: text, binders: list<Local>, left: Term, right: Term) => theorem(b, name, binders, ints_equal(b, left, right), () => reflexive(b.e, TYPE_LEVEL, int, left))
+	c = a_count(b, "c")
+	stepped = (name: text, binders: list<Local>, left: Term, right: Term) => theorem(b, name, binders, ints_equal(b, left, right), () => by_itself(b, int, left))
 	stepped(NATURAL_STEP, [c], sum(b, valued(b, 1, c.variable), one), valued(b, 1, successor(b, c.variable)))
 	stepped(NEGATIVE_ZERO_STEP, [], sum(b, valued(b, 2, zero), one), valued(b, 1, zero))
 	stepped(NEGATIVE_STEP, [c], sum(b, valued(b, 2, successor(b, c.variable)), one), valued(b, 2, c.variable))

@@ -20,11 +20,7 @@ KEPT := "g"
 by_cases_apart(goal: Goal) as Term? := {
 	wanted = filled(goal.el, goal.statement)
 	if open(goal.el, wanted) { return ø }
-	for parameter in goal.parameters {
-		proof = apart(goal.el.c, filled(goal.el, type_of(goal.el.c, parameter)), parameter, wanted)
-		if proof is not ø { return proof }
-	}
-	ø
+	goal.parameters.first_given(parameter => apart(goal.el.c, filled(goal.el, type_of(goal.el.c, parameter)), parameter, wanted))
 }
 # A hypothesis whose sides compute to different cases proves the goal; any other hypothesis yields ø.
 apart(c: Checker, given_type: Term, given: Term, wanted: Term) as Term? := {

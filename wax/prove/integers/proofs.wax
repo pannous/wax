@@ -24,6 +24,14 @@ equation_theorem(b: Building, name: text, binders: list<Local>, i: Identity) := 
 # An equation represents a proof of `value == yes`.
 yes_known(b: Building, value: Term, proof: Term) as Identity := Identity(truth_of(b), value, (b.e.literals!).yes_case, proof)
 
+# a truth value stated to be yes
+yes_stated(b: Building, value: Term) as Term := truth_stated(b.e, value)
+# the proof of `value == value`, both sides computing alike
+by_itself(b: Building, type: Term, value: Term) as Term := reflexive(b.e, TYPE_LEVEL, type, value)
+# the variables a law of counts or of ints is stated over
+a_count(b: Building, name: text) as Local := entered(b.c, name, named(b, COUNT))
+an_int(b: Building, name: text) as Local := entered(b.c, name, named(b, INT_WORD))
+
 # A call to that two-place function gives its two operands; any other term gives ø.
 operands(b: Building, t: Term, function: text) as list<Term>? := if #arguments(t) == 2 and is_constant(head(t), named(b, function)) then arguments(t) else ø
 
@@ -57,12 +65,12 @@ truth_laws_declared(b: Building) := {
 	truths = b.e.literals!
 	a = entered(b.c, "a", truths.truth)
 	c = entered(b.c, "b", truths.truth)
-	h = entered(b.c, "h", truth_stated(b.e, both(b, a.variable, c.variable)))
+	h = entered(b.c, "h", yes_stated(b, both(b, a.variable, c.variable)))
 	part_law = (name: text, gives: (Term) -> Term, at_yes: (Term) -> Term) => {
-		motive = function_of(b, "t", truths.truth, t => pis([entered(b.c, "h", truth_stated(b.e, both(b, t, c.variable)))], truth_stated(b.e, gives(t))))
-		at_no = assuming(b, truth_stated(b.e, both(b, truths.no_case, c.variable)), proof => refuted(b, truth_stated(b.e, gives(truths.no_case)), proof))
-		cases = truth_split(b.e, Zero, motive, at_no, assuming(b, truth_stated(b.e, both(b, truths.yes_case, c.variable)), at_yes), a.variable)
-		theorem(b, name, [a, c, h], truth_stated(b.e, gives(a.variable)), () => apply(cases, h.variable))
+		motive = function_of(b, "t", truths.truth, t => pis([entered(b.c, "h", yes_stated(b, both(b, t, c.variable)))], yes_stated(b, gives(t))))
+		at_no = assuming(b, yes_stated(b, both(b, truths.no_case, c.variable)), proof => refuted(b, yes_stated(b, gives(truths.no_case)), proof))
+		cases = truth_split(b.e, Zero, motive, at_no, assuming(b, yes_stated(b, both(b, truths.yes_case, c.variable)), at_yes), a.variable)
+		theorem(b, name, [a, c, h], yes_stated(b, gives(a.variable)), () => apply(cases, h.variable))
 	}
 	part_law(BOTH_FIRST, t => t, proof => yes_holds(b))
 	part_law(BOTH_SECOND, t => c.variable, proof => proof)
