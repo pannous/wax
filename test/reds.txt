@@ -1,8 +1,6 @@
 test_agnostic_wanted.wax: an indented block after a colon is the braced one
 test_agnostic_wanted.wax: example:
 test_ampersand_wanted.wax: & between two functions composes them in reading order
-test_app_wanted.wax: a check line's steps are done and the page's text compared
-test_app_wanted.wax: a page is read in the web view
 test_char_wanted.wax: # sets a character safely
 test_char_wanted.wax: replaced#2 = 'β'
 test_charged_wanted.wax: global reads the variable as it is when called

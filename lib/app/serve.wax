@@ -1,0 +1,32 @@
+/* `wax serve app.wax` (wiki/cli.md): the program's routes served over HTTP (lib/web.wax), and its page where no route of
+   its own answers "/": the page's site as `wax build --site` writes it, its handlers live in the browser. The program
+   that serves itself, `serve()`, does so before this is asked */
+use web
+use router
+use markup
+use file
+use os
+use path
+use lib.site.command
+
+SITE_ROOT := "/"
+SITE_INDEX := "index.html"
+answers_root() as bool := routes.any(route => route.method == "GET" and route_matches(route.pattern, SITE_ROOT))
+app_served() := {
+	program = run_option("program") ?? ""
+	if drawn_last != ø and not answers_root() { site_routes(program) }
+	if routes is empty { raise "${program} has neither a page nor a route to serve" }
+	serve()
+}
+site_routes(program: text) := {
+	folder = temp_dir()
+	site_built(program, folder)
+	get(ANY_PATH, () => {
+		asked = request().path
+		file = path_join(folder, if asked == SITE_ROOT then SITE_INDEX else asked[1 ..])
+		if asked.contains("..") or not exists(file) { status(NOT_FOUND); return "${NO_ROUTE}GET ${asked}" }
+		for name in keys(SITE_HEADERS) { header(name, SITE_HEADERS[name]) }
+		header("Content-Type", content_type(file))
+		read(file)
+	})
+}

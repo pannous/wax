@@ -1,0 +1,30 @@
+# `wax serve app.wax` (wiki/cli.md, wiki/html.md Routes): a program's routes and its page served, with the wax command on
+# the PATH, asked as a browser asks them
+use os
+use test.check
+use test.wax.scripted
+
+# what a server at a port the system picks says of its address, once it serves
+class Served { process: int, address: text }
+served(name: text, code: text) as Served := {
+	said_there = staged("${name}.txt")
+	process = int(command("wax serve ${quoted_path(written(name, code))} --port 0 >${quoted_path(said_there)} 2>&1 & echo $!").trim())
+	for turn in 1 to 400 {
+		if read(said_there).contains("serving http") { return Served(process, first_match(read(said_there), "http://localhost:[0-9]+")!) }
+		sleep_ms(100)
+	}
+	raise "wax serve never served: ${read(said_there)}"
+}
+asked(server: Served, path: text): text := command("curl -s ${quoted_path(server.address + path)}")
+
+routes = served("routes", "use router\nget \"/hello/:who\" { \"hello \${it.who}\" }\nget \"/data\" { {n: 1} }")
+check("wax serve answers the program's routes", [asked(routes, "/hello/Ann"), asked(routes, "/data"), asked(routes, "/other")], ["hello Ann", "{\"n\":1}", "no route answers GET /other"])
+command("kill ${routes.process}")
+
+shop = served("shop", "use router\nuse markup\nget \"/api/count\" { 7 }\nhtml{ p{ \"open\" } }")
+check("wax serve serves the page beside the routes", [asked(shop, "/").contains("<title>shop</title>"), asked(shop, "/api/count")], [yes, "7"])
+check("the page's program is served too", command("curl -s ${shop.address}/app.wasm | head -c 4 | tail -c 3"), "asm")
+command("kill ${shop.process}")
+
+refused = run(["wax", "serve", written("nothing", "x = 1")], merged: yes)
+check("a program with neither is refused", [refused.status != 0, refused.out.contains("neither a page nor a route")], [yes, yes])

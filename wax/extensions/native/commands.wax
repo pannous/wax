@@ -21,6 +21,8 @@ enum Action {
 	Apply
 	Optimize
 	Fetch
+	App
+	Serve
 	Dev
 	Version
 	Help
@@ -60,6 +62,8 @@ commands() as list<Usage> := [
 	Usage("wax build --wasm [-g] [--trim=unused|none] [--whole-library] <file.wax>", "The program as one WebAssembly module, app.wasm, the modules it uses linked in (app.full.wasm untrimmed, app.mod.wasm alone); -g: with the wax lines debuggers break and step at (wiki/debug.md); --whole-library: app.mod.wasm holds the types library itself", [], Action.Build),
 	Usage("wax build --site[=<folder>] <page.wax>", "The page as a static site, site/ beside it unless a folder is named, which any static host serves", [], Action.Build),
 	Usage("wax dev <page.wax> [port]", "The page served at http://localhost:8008, rebuilt and reloaded when it changes", ["dev"], Action.Dev),
+	Usage("wax serve <app.wax> [--port <n>] [--address <ip>]", "The program's routes and page served at http://localhost:8080", ["serve"], Action.Serve),
+	Usage("wax app [check] <page.wax>", "The page in a window of its own, the system's web view (macOS); check: the text it shows, or its # check: lines checked, no window", ["app"], Action.App),
 	Usage("wax test [<area>…]", "wax's tests, all or those of each area (test/wax/run.sh)", ["test"], Action.Test),
 	Usage("wax verify [--strict] [--all] [--again] [--lean <file.lean> [--questions]] [--answers <file>] <file.wax> [out.wasm]", "Each law of the program Proved, Tested, FAILED, Untested, Unproven or an Axiom, a verdict a line; then the conditions its types leave to be checked when it runs; then what the verdicts rest on: their axioms and the kernel. --strict exits 1 on anything unproved; --all checks the laws of the modules it uses too; --again trusts no certificate; --lean writes what the kernel accepted as a Lean file, with --questions also each law and by the provers left open, for Lean to prove; --answers takes the signed records of such questions proved by wean and Lean, and a law they prove names both; with out.wasm the program compiled there without the checks of the conditions proved", ["verify"], Verify),
 	Usage("wax format <file.wax|folder>…", "Each .wax file rewritten in place in canonical spelling, each reading typing decided spelled out", ["format"], Format),
