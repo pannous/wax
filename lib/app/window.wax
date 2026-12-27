@@ -1,0 +1,39 @@
+/* The window of `wax app page.wax` (wiki/cli.md): the program `use lib.app.window; use "page.wax"; window_run()` shows the
+   page the program draws in the system's web view, its handlers live, as a browser page does (lib/markup.wax page_event),
+   its `on key` and timers too, until the window is closed. The module comes first, so the program runs in a browser page
+   from its start: `serve()` leaves its routes to the page */
+use markup
+use json
+use keys
+use timers
+use lib.host.native.page
+use lib.host.native.webview
+
+EVENT_JOINER := "·"
+SHOW_PAGE := "warpShowPage"
+EXIT_CLOSED := 0
+
+called_in_view(module: text, member: text, arguments: list<any>) as any := foreign_call(JS_RUNTIME, module, member, 1, arguments)
+
+page_opened(html => called_in_view("globalThis", SHOW_PAGE, [html]))
+
+window_run() := {
+	page_shown()
+	called_in_view(APP_WINDOW, "show", [])
+	while yes {
+		# (a view asked to wait -1 waits till something happens)
+		happened: any = called_in_view(APP_WINDOW, "next", [timers_due() ?? -1])
+		if happened == ø { exit(EXIT_CLOSED) }
+		page_happened(happened as map<text, any>)
+		page_shown()
+	}
+}
+# an event of the page, `{"event": "click·1", "detail": {…}}`, a key's or the tick of a timer
+page_happened(happened: map<text, any>) := {
+	event = "${happened["event"]}"
+	if event == TICK_EVENT { return ø }
+	detail = happened["detail"] as map<text, any>
+	if event == KEY_EVENT { emitted(KEY_EVENT, key_named("${detail["key"]}")); return ø }
+	page_tell(to_json({handler: int(event.split(EVENT_JOINER).last), ids: detail["ids"], value: detail.get("value"), fields: detail.get("fields") ?? {}}))
+	page_event()
+}
