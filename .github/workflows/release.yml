@@ -1,6 +1,7 @@
-# A release of wax: a tag v<version>, matching WAX_VERSION (wax/extensions/native/commands.wax), publishes on GitHub an
+# A release of wax: a tag v<version>, matching WAX_VERSION (wax/extensions/native/commands.wax), drafts on GitHub an
 # archive for each system (packaging/release.sh), the .deb and .rpm made of them (packaging/linux/nfpm.yaml), the Homebrew
 # formula naming them (packaging/homebrew/formula.sh), for pannous/homebrew-tap, and notes/releases/v<version>.md.
+# The draft is published by hand once its files are checked: gh release edit v<version> --draft=false
 # A push to the branch release-check builds, installs and checks the same and publishes nothing.
 # The compiler is built once, on Linux, and is the same bytes everywhere (scripts/compiler-build.sh); each system builds
 # its own native wax with it. Every package is installed on a fresh machine and does there what packaging/check.sh asks
@@ -226,4 +227,4 @@ jobs:
       with:
         name: packages
         path: dist
-    - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "Wax ${{ needs.compiler.outputs.version }}" --notes-file "notes/releases/$GITHUB_REF_NAME.md"
+    - run: gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --title "Wax ${{ needs.compiler.outputs.version }}" --notes-file "notes/releases/$GITHUB_REF_NAME.md"
