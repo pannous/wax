@@ -273,3 +273,7 @@ check("the program's own rule wins over a module's", ran("own_rule", "rule share
 heard_beside(module: text, data: text) := ran("heard_beside_${module}", "use ${module}\nheat = 0\non alarm { heat += ${data}.level }\nemit alarm{level: 2}\nprint heat")
 check("the program's own event is heard beside signals, keys and markup", ["signals", "keys", "markup"].map(module => heard_beside(module, "it")), ["2", "2", "2"])
 check("its fields are read as the event's beside frames", heard_beside("frames", "event"), "2")
+# a word a rule writes is the library's, whatever a module defines for the library's types; a type of the module's own
+# keeps its definition, and so does an operator the module writes itself
+write(staged("own_words.wax"), "+(a: int, b: int) := 5\n-(a: int, b: int) := 5\nwalked(xs: list<int>) := [0]\nreverse(xs: list<int>) := [0]\nclass Bag { kept: list<int> }\nwalked(b: Bag) := b.kept\ncounted(n: int) as text := {\n	seen = \"\"\n	for i in 1 to n { seen += \"\${i}\" }\n	for i in 1 .. n { seen += \"\${i}\" }\n	for i in n down to 1 { seen += \"\${i}\" }\n	for x in [7, 8] { seen += \"\${x}\" }\n	for x in Bag([4, 6]) { seen += \"\${x}\" }\n	seen\n}\nadded(n: int) as text := { x = n; x += 1; \"\${x} \${n + 1}\" }\n")
+check("a loop in a module defining its own +, -, walked and reverse of a library type goes over what it names", ran("own_words_loop", "use \"own_words.wax\"\nprint counted(3)\nprint added(3)"), "123123217846\n5 5")

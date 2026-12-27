@@ -356,7 +356,8 @@ call_chosen(n: Node, called: Node, scopes: list, given: list, expected: Term?, s
    the program's, or a used module's that takes these arguments only converted or checked, `odd(n: nat)` an int; one
    written for a type of the program, `text(c: Color)`, or an operator stands beside the others, and a call a rule wrote
    is not the program's: none is passed over */
-passed_over(n: Node, called: Node, meant: Signature, candidates: list<Signature>, given: list, s: TypingState) as Signature? := if (file_of(n) ?? "") != s.program or has_fact(called, DERIVED) or not is_alpha(meant.name#1) or not candidates.any(one => one.key == meant.key) then ø else candidates.find(own => own.module != meant.module and takes_count(own, #given, s) and (own.module == s.program or s.library_scopes.has(meant.module) and not s.library_scopes.has(own.module) and takes(own, given, s, (argument, wanted) => conversion(value_type(argument), wanted, s) != ø)) and own.parameters.compact().flat_map(constants_in).map(word => file_of(declared_by(word) ?? Empty)).compact().all(file => s.library_scopes.has(file)))
+passed_over(n: Node, called: Node, meant: Signature, candidates: list<Signature>, given: list, s: TypingState) as Signature? := if (file_of(n) ?? "") != s.program or has_fact(called, DERIVED) or not is_alpha(meant.name#1) or not candidates.any(one => one.key == meant.key) then ø else candidates.find(own => own.module != meant.module and takes_count(own, #given, s) and (own.module == s.program or s.library_scopes.has(meant.module) and not s.library_scopes.has(own.module) and takes(own, given, s, (argument, wanted) => conversion(value_type(argument), wanted, s) != ø)) and takes_library_types(own, s))
+takes_library_types(own: Signature, s: TypingState) as bool := own.parameters.compact().flat_map(constants_in).map(word => file_of(declared_by(word) ?? Empty)).compact().all(file => s.library_scopes.has(file))
 /* the letters of a list or a map read as one of wider parts where the call writes into it, each the list's own type:
    `ps.add(3)` of a list<positive> is add's at T = positive, so the 3 is checked; none where the call only reads
    (wiki/subtype.md) */
@@ -820,7 +821,9 @@ preferred(definitions: list<Signature>, test: (Signature) -> bool) as list<Signa
 }
 # A call passes arguments with these types.
 passed_types(given: list) as list<Term> := given.map(argument => value_of(argument, "to pass"))
-candidates_of(called: Node, scopes: list, s: TypingState) as list<Signature> := owned(scopes.flat_map(scope => scope).map(definition => reached(definition, s)), called, s)
+candidates_of(called: Node, scopes: list, s: TypingState) as list<Signature> := rule_candidates(owned(scopes.flat_map(scope => scope).map(definition => reached(definition, s)), called, s), scopes, called, s)
+# a word a rule writes, the + of `for i in 1 to 3`, is its own file's or the library's; another file's only takes a type of a program's own
+rule_candidates(definitions: list<Signature>, scopes: list, called: Node, s: TypingState) as list<Signature> := if not has_fact(called, DERIVED) or s.library_scopes is empty or #scopes.filter(scope => #scope > 0) < 2 then definitions else preferred(definitions, one => s.library_scopes.has(one.module) or one.module == text_of(fact_of(called, DERIVED)) or not takes_library_types(one, s))
 /* a word called through a type takes only the definitions (shaped, so their parameter types read alike) with a
    parameter or result of exactly that type; where none has one, or the first parameter takes a type, the type is the
    call's first argument, `print(Long)` */

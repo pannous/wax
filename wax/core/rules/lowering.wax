@@ -143,7 +143,7 @@ lowered_form(language: Language, n: Node) as Node := match n {
 	False => n
 	Empty => n
 	Symbol(name) => n
-	Call(called, arguments) => operator_lowered(language, n, text(called), arguments)
+	Call(called, arguments) => operator_lowered(language, n, called, arguments)
 	Key(head, Op.None, List(items, Curly, separator)) => {
 		if head is symbol then linked(language, n) ?? Key(head, Op.None, fields_lowered(language, items, separator, n))
 		else block_given(language, head, List(items, Curly, separator), n)
@@ -205,7 +205,7 @@ is_embedded(head: Node) as bool := head is symbol and Embedded == text(head)
 embedded_text(n: Node, head: Node, group: Node) as Node := try Text(read(beside(text_of(fact_of(head, DERIVED)) ?? file_of(n) ?? "", text(arguments_of(group)#1)))) catch (e: text) { refused(n, e.message) }
 
 # Defining operators become kernel forms; other operators become calls to their functions.
-operator_lowered(language: Language, n: Node, spelling: text, arguments: list) as Node := match spelling {
+operator_lowered(language: Language, n: Node, called: Node, arguments: list) as Node := match text(called) {
 	"=" => {
 		right = arguments#2
 		value = if is_code_block(right) and names_it(right) then it_function(language, right) else lowered(language, right)
@@ -213,8 +213,8 @@ operator_lowered(language: Language, n: Node, spelling: text, arguments: list) a
 	}
 	":=" => defined(language, n, arguments#1, body_lowered(language, arguments#2))
 	_ => {
-		if FUNCTION_ARROWS.contains(spelling) then Fn(parameter_list(language, arguments#1), lowered(language, arguments#2))
-		else Call(symbol(spelling), all_lowered(language, arguments))
+		if FUNCTION_ARROWS.contains(text(called)) then Fn(parameter_list(language, arguments#1), lowered(language, arguments#2))
+		else Call(called, all_lowered(language, arguments))
 	}
 }
 
