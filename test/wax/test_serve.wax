@@ -47,3 +47,11 @@ check("wax dev answers this machine alone", asked_from_network(served("developed
 serving_itself = "use router\nuse web\nget \"/\" { \"open\" }\nserve()"
 check("a program that serves itself answers this machine alone under wax serve", asked_from_network(served("itself", serving_itself)), "")
 check("and its network when told to, serving itself", asked_from_network(served("itself_shared", serving_itself, "--port 0 --address 0.0.0.0")), "open")
+# a page that does not compile when wax dev starts: the visitor and the terminal are told why, and the page is there once it compiles
+mended = served("mended", "print missing_word", "0", "dev")
+told_why = [asked(mended, "/").contains("/warp-dev/state"), asked(mended, "/warp-dev/state").contains("nothing defines missing_word"), read(staged("mended.txt")).contains("nothing defines missing_word")]
+check("wax dev shows why a page does not compile yet", told_why, [yes, yes, yes])
+sleep_ms(1100)
+written("mended", page)
+check("and the page once it compiles", asked(mended, "/").contains("<title>mended</title>"), yes)
+command("kill ${mended.process}")
