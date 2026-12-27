@@ -4,3 +4,13 @@ use test.check
 check("a list is built item by item with <<", []<<1<<2<<3, [1, 2, 3])
 check("<< puts an item at the end of a list", [1]<<2<<3, [1, 2, 3])
 check("<< of two whole numbers still shifts", 1 << 3, 8)
+# in braces a value ends where the next name begins
+check("a map's spaced entries stand apart", {a: 1 b: 2}.b, 2)
+check("a text ends before the next entry's name", {a: "x" b: 2}, {a: "x", b: 2})
+check("a row of entries is shown as it is written", "${data { a: 1 b: 2 }}", "{ a: 1 b: 2 }")
+class Person{ name: text  age: int }
+alice = Person{ name: "Alice"  age: 30 }
+check("a class's fields and an instance's values stand apart by spaces", alice.age + 1, 31)
+class Note { title: text }
+class Board { notes: Note list name: text }
+check("a type of two words ends before the next field", Board([Note("milk")], "home").name, "home")
