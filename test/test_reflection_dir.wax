@@ -8,4 +8,5 @@ check("dir of a list answers once for the list, with its type's words", listed(d
 check("whatever its items are", dir(["a", "b"]), dir([1, 2]))
 check("dir of a text lists its type's words, the program's own too", listed(dir("hi"), ["upper", "split", "twice", "sorted"]), ["upper", "split", "twice"])
 check("dir of an int lists its type's words, no class made of one", listed(dir(5), ["abs", "even", "upper", "Crate"]), ["abs", "even"])
+check("a word no use of the program reaches is left out", listed(dir(5), ["abs", "fd_read"]), ["abs"])
 check("each word once, sorted", dir("hi"), dir("hi").unique.sorted())
