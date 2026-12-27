@@ -97,7 +97,8 @@ instance_entered(typed: TypedFunction, by_key: map<text, TypedFunction>, s: Typi
 	/* where the compile proves (wax verify's laws), a law holds by its proof, else it is refused: only one written an
 	   axiom or unproven is assumed (wiki/proof.md), and one calling itself is the effects' to judge; a plain build proves
 	   nothing and assumes it */
-	if value == ø and stated and not calls_itself(typed) and not is_axiom(typed.define) and not question_word(unwrapped(body_of(typed)), UNPROVEN_WORD) and TYPES.refused != ø and not TYPES.refused!.has(name) {
+	given = is_axiom(typed.define) or question_word(unwrapped(body_of(typed)), UNPROVEN_WORD)
+	if value == ø and stated and not calls_itself(typed) and not given and TYPES.refused != ø and not TYPES.refused!.has(name) {
 		return entering_refused(name, warning_of(written_name(typed.define), "refused by proof: this proof gives the kernel no term to check; a law's proof is refl, its statement computed, by the laws it follows from, or unproven"))
 	}
 	/* a closed signature is checked by the kernel before anything reads it, defined or assumed, its level letters its
@@ -113,14 +114,10 @@ instance_entered(typed: TypedFunction, by_key: map<text, TypedFunction>, s: Typi
 		TYPES.defined += 1
 		holds_filled(name, s)
 	} else {
-		/* an assumed statement, however it was written (`unproven`, `@axiom`, a proof refused), is an axiom what rests on it
-		   names (wiki/proof.md "What a proof rests on"); an assumed function of data computes what is unknown, no statement,
-		   and so does an open signature, one with letters or unknowns, which the kernel never checked */
-		# one whose result is a subtype claims its condition, so a proof of that condition rests on it
-		assumed_type = signature ?? type
-		result_checker = checker(TYPES.environment, term_levels(assumed_type))
-		claims = value == ø and subset_parts((binders_opened(assumed_type, binders_counted(assumed_type), (at, binder, domain) => entered(result_checker, binder, domain).variable)!).type, result_checker) != ø
-		rests_on(TYPES.environment, named_id(TYPES.environment, name)!, [assumed_type], stated or claims)
+		/* what is assumed is an axiom, named by all that rests on it (wiki/proof.md "What a proof rests on"): a value may hold
+		   a proof as a statement does. Only a function the program does not state as given, of a type shown to have a value,
+		   states nothing: `byte_count` of a text, an int */
+		if not given and not stated and signature != ø and known_value(signature!, checker(TYPES.environment, term_levels(signature!))) != ø { rests_on(TYPES.environment, named_id(TYPES.environment, name)!, [signature!], no) }
 		TYPES.assumed += 1
 	}
 	named_constant(name)
@@ -971,9 +968,14 @@ failed(type: Term, c: Checker) as Term := {
 	}
 	apply_all(named_constant(name, [level_of(c, type)]), [type, known].compact())
 }
-# a type's first case that is of the type with a known value for each field it takes: 0, no, []; ø where none is found
+/* a type's first case that is of the type with a known value for each field it takes: 0, no, []; a function type's, the
+   function giving its result's; ø where none is found */
 known_value(type: Term, c: Checker, above: list<Term> = []) as Term? := {
 	found = computed(c, type)
+	if found.shape is Pi {
+		argument = entered(c, NO_BINDER, taken(found))
+		return lambdas([argument], known_value((binders_opened(found, 1, (at, binder, domain) => argument.variable)!).type, c, above) ?? return ø)
+	}
 	facts = inductive_facts(TYPES.environment, head(found)) ?? return ø
 	unfound: Term? = ø
 	if above.contains(found) then ø else (1 to #facts.cases#(type_place(facts, head(found)))).list().fold(unfound, (kept: Term?, place: int) => kept ?? known_case(apply_all(block_case(facts, head(found), place), arguments(found).take(facts.block.parameters)), found, c, above + [found]))

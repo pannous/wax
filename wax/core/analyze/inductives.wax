@@ -288,15 +288,15 @@ enums_counted(ids: list<int>, why: text) := for id in ids { TYPES.enums[id] = wh
    parameters, of the type its header gives it, under one for each type of the block; each binder stands where a field
    names its type */
 case_type(case: CaseTyped, enum: EnumRead, ids: list<int>, keys: list<text>, headers: list<Term>) as Term := {
-	result = case.result ?? enum.whole
-	if head(result) != head(enum.whole) {
-		raise("${case.name} gives ${type_text(result)}, and a case of ${enum.key} gives a ${enum.key}")
-	}
 	(1 to #keys).list().reverse.fold(case_over(case, enum, ids), (body, at) => pi(keys#at, headers#at, body))
 }
 # a case's type under its enum's letters, the words of `outer` bound before them
 case_over(case: CaseTyped, enum: EnumRead, outer: list<int>) as Term := {
-	fields = (1 to #case.fields).list().reverse.fold(case.result ?? enum.whole, (body, at) => pi(case.binders#at, case.fields#at!, words_bound(body, [constant_id(named_word(case.binders#at))])))
+	result = case.result ?? enum.whole
+	if head(result) != head(enum.whole) {
+		refused(case.node!, "${case.name} gives ${type_text(result)}, and a case of ${type_text(enum.word)} gives a ${type_text(enum.word)}")
+	}
+	fields = (1 to #case.fields).list().reverse.fold(result, (body, at) => pi(case.binders#at, case.fields#at!, words_bound(body, [constant_id(named_word(case.binders#at))])))
 	letters = arguments(enum.whole)
 	domains = domains_of(header_of(enum))
 	found = (1 to #case.found).list().reverse.fold(fields, (body, at) => pi(type_text(case.found#at.word), case.found#at.domain, found_closed(body, case.found#at)))

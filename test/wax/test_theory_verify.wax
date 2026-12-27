@@ -312,3 +312,15 @@ check("a case proves its part of a choice", lines_with(verified("parts_case", PA
 check("a proof is made of its parts' proofs", lines_with(verified("parts_joined", PARTS + "law both(a: Prop, n: nat, p: a, h: Even(n)): And(a, Even(n)) := And.intro(p, h)"), "both: Proved"), 1)
 check("a match takes a choice and a pair apart", lines_with(verified("parts_matched", PARTS + "law turned(a: Prop, n: nat, h: Or(a, Even(n))): Or(Even(n), a) := match h { left(p) => Or.right(p); right(q) => Or.left(q) }\nlaw kept(a: Prop, n: nat, h: And(a, n > 0)): Or(n > 0, a) := match h { intro(p, q) => Or.left(q) }"), ": Proved"), 2)
 check("a proof of the other part is refused", lines_with(verified("parts_wrong", PARTS + "law wrong(a: Prop, n: nat, h: Even(n)): Or(a, Even(n)) := Or.left(h)"), "wrong: Proved"), 0)
+# whatever is assumed is named, a value that holds a proof as a statement is (wiki/proof.md "What a proof rests on")
+HAS := "class Has { proof: False }\n"
+resting_on_given(name: text, program: text): bool := lines_with(verified(name, program + "\naxioms of wrong"), "wrong: Proved, rests on given") == 1 and verified(name, program + "\naxioms of wrong").contains("[given]")
+check("a proof read out of an assumed value rests on it", resting_on_given("assumed_value", HAS + "given: Has := unproven\ntheorem wrong: False := given.proof"), yes)
+check("a proof read out of an axiom's value rests on it", resting_on_given("axiom_value", HAS + "axiom given: Has\ntheorem wrong: False := given.proof"), yes)
+check("a proof read out of an assumed function's value rests on it", resting_on_given("assumed_function", HAS + "given(n: int): Has := unproven\ntheorem wrong: False := given(3).proof"), yes)
+check("a proof read out of an assumed value of any type rests on it", resting_on_given("assumed_generic", HAS + "given(T: Type): T := unproven\ntheorem wrong: False := given(Has).proof"), yes)
+check("a proof read out of an assumed enum's case rests on it", resting_on_given("assumed_case", "enum Held { only(e: False) }\ngiven: Held := unproven\ntheorem wrong: False := match given { only(e) => e }"), yes)
+# an enum the kernel makes no block of has no value it knows, so a function assumed to give one is named; one of an int is not
+UNEVEN_DATA := "enum Left { l(r: Right<int>), make }\nenum Right<T> { r(l: Left, t: T) }\n"
+check("an assumed function giving an enum the kernel cannot make is named", lines_with(verified("assumed_uneven", UNEVEN_DATA + "made(n: int): Left := made(n + 1)\ntheorem kept(n: int): Equal(Left, made(n), made(n)) := Equal.refl"), "kept: Proved, rests on made"), 1)
+check("an assumed function giving an int states nothing", lines_with(verified("assumed_int", "counted(n: int): int := counted(n + 1)\ntheorem even(n: int): Equal(int, counted(n), counted(n)) := Equal.refl\naxioms of even"), "[]"), 1)

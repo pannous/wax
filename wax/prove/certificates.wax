@@ -52,6 +52,8 @@ DECLARATION_MARK := "@declared "
    what the check of its proof rested on: each constant by the sha256 of its type, and the ones the check computed by, by
    the sha256 of their type and value. */
 class Certificate { key: int; kernel: text; digest: text; axioms: list<text>; typed: list<Node>; computed: list<Node> }
+# what a theorem it proves rests on: its axioms, and what each constant its check named rests on in this run (lasting.wax taken)
+resting(given: Certificate) as list<text> := given.axioms + (given.typed + given.computed).map(rest => text(items_of(rest)#1))
 /* The certificates of a run: the wax folder its files' paths are written below, the file the certificates are
    written to, "" for none, the files in the wax folder found signed, whether the run takes none (`--again`), the
    files read so far, the ones written so far, the own file's, the ones given by their questions' hashes, each
@@ -275,7 +277,7 @@ theorem_given(e: Environment, name: text, statement: Term) as bool := {
 }
 # A theorem comes in by its certificate, kept for the certificates of the proofs that name it.
 taken_by(e: Environment, name: text, statement: Term, given: Certificate) := {
-	taken(e, name, statement, given.axioms)
+	taken(e, name, statement, given.resting())
 	CERTIFICATES.taken[name] = given
 }
 /* The lemmas the provers declared, in this search or an earlier one, that a check named, by their ids: each proof checked

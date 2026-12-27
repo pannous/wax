@@ -62,6 +62,16 @@ check "certified runs say what runs without certificates say, the axioms too" "$
 # a program's name is any text: its certificates are named after it, whatever letters it has
 cp "$folder/let_result.wax" "$folder/größe_√2.wax"
 check "the certificates of a program named with letters beyond ASCII bear its name" "$("$wax" verify "$folder/größe_√2.wax" 2>/dev/null | head -1) $(test -s "$folder/größe_√2.certs" && echo written)" "r: Proved written"
+# a certificate rests on what its laws rest on: a proof by an assumed value names it, searched or taken from its certificate
+cat >"$folder/assumed_value.wax" <<'EOF'
+class Has { proof: Equal(int, 1, 2) }
+given: Has := unproven
+theorem one_two: Equal(int, 1, 2) := given.proof
+law later(a: int): a + 2 == a + 1 := by one_two
+EOF
+later() { "$wax" verify "$folder/assumed_value.wax" 2>/dev/null | grep '^later:'; }
+check "a law proved by an assumed value rests on it, with its certificate too" "$(later; later)" "later: Proved, rests on given
+later: Proved, rests on given"
 # --all checks the laws of the modules the program uses too, each module's certificates beside it
 cat >"$folder/helper.wax" <<'EOF'
 law swapped(a: int, b: int): a * b == b * a
