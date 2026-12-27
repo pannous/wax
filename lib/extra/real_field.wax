@@ -299,15 +299,14 @@ in(x: Exact, set: NumberSet): bool := real(x) in set
 in(n: int, set: NumberSet): bool := real(n) in set
 
 # DONE (card library-widening) one widening instead of these pairs
-# an int on either side is the real it is
-widen(like: Real, n: int): Real := real(n)
+# an int or a decimal on either side is the real it is
+widen(like: Real, x: Exact): Real := real(x)
 
 # --- comparing
 
 # equal where the sums cross-multiplied are zero: by Schanuel's theorem no other terms cancel
 ==(a: Real, b: Real): bool := vanishes(summed(multiplied(a.terms, lines(b)) + negated(multiplied(b.terms, lines(a)))))
 !=(a: Real, b: Real): bool := not (a == b)
-==(a: Real, b: Exact): bool := a == real(b)
 # -1, 0 or 1: equal reals are equal, others by their difference's bounds, refined until they tell
 order(a: Real, b: Real): int := sign(a - b)
 <(a: Real, b: Real): bool := order(a, b) < 0

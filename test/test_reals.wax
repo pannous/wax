@@ -65,3 +65,5 @@ check("real x = π / 3", "${third_of_pi} ${pi * 2}", "π/3 2π")
 check("ℯ is exact under use reals too", "${π * 2 + ℯ}", "2π + ℯ")
 use regex
 check("regular expressions beside the reals", first_match("order 66", "[0-9]+"), "66")
+check("π beside a decimal", [π > 3.14, π < 3.15, 3.14 < π, π == 3.14], [yes, yes, yes, no])
+check("a decimal added to π and taken off again", [0.5 + π - π == 1/2, 2.5 * π > 7.8], [yes, yes])

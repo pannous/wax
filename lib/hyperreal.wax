@@ -57,7 +57,7 @@ part(x: Hyperreal, power: int): Real := if power >= x.low and power < x.low + #x
 }
 
 # DONE (card library-widening) one widening instead of these pairs
-# a real or an int on either side is the hyperreal it is; a Real widens ints itself, so its own pairs are written
+# a real, an int or a decimal on either side is the hyperreal it is; a Real widens ints itself, so its own pairs are written
 +(a: Hyperreal, b: Real): Hyperreal := a + hyper(b)
 +(a: Real, b: Hyperreal): Hyperreal := hyper(a) + b
 -(a: Hyperreal, b: Real): Hyperreal := a - hyper(b)
@@ -66,7 +66,7 @@ part(x: Hyperreal, power: int): Real := if power >= x.low and power < x.low + #x
 *(a: Real, b: Hyperreal): Hyperreal := hyper(a) * b
 /(a: Hyperreal, b: Real): Hyperreal := a / hyper(b)
 /(a: Real, b: Hyperreal): Hyperreal := hyper(a) / b
-widen(like: Hyperreal, n: int): Hyperreal := hyper(n)
+widen(like: Hyperreal, x: Exact): Hyperreal := hyper(real(x))
 
 # --- comparing
 
@@ -74,6 +74,10 @@ widen(like: Hyperreal, n: int): Hyperreal := hyper(n)
 sign(x: Hyperreal): int := if x.parts is empty then 0 else order(x.parts[0], real(0))
 ==(a: Hyperreal, b: Hyperreal): bool := (a - b).parts is empty
 <(a: Hyperreal, b: Hyperreal): bool := sign(a - b) < 0
+==(a: Hyperreal, b: Real): bool := a == hyper(b)
+==(a: Real, b: Hyperreal): bool := hyper(a) == b
+<(a: Hyperreal, b: Real): bool := a < hyper(b)
+<(a: Real, b: Hyperreal): bool := hyper(a) < b
 
 # --- text
 
