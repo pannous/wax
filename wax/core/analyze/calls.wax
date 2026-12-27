@@ -110,7 +110,7 @@ statement_term(written: Node, frame: TypeFrame, reading: Entering, s: TypingStat
 	/* typed in the frame of its function under its Γ, so the calls it makes hold their terms; while its locals are
 	   being entered, a hypothesis's, under the reading that reads it, the parameters before it */
 	held = typed_form(written, s, frame, ø)
-	found = term_of(held, reading) ?? denoted_held(held, frame.typed_function, reading, s)
+	found = term_of(held, reading) ?? denoted_held(held, reading, s)
 	# a call in it that waits for a proof, `f(n + 1)` of a nat, is decided here, a type being read before the body
 	if found == ø and TYPES.proving and frame.gamma != ø and (frame.gamma!).typing {
 		frame.gamma = proving_reading(frame.gamma!, instances_keyed(s.functions))
@@ -128,7 +128,7 @@ type_computed(written: Node, type: Term, reading: Entering, s: TypingState) as T
 	if unread == "" then computed_type else refused(written, "${code_shown(written)} is a type computed by a function" + unread)
 }
 # a type a statement writes, under the parameters it names; ø for any other statement
-denoted_held(held: Node, typed: TypedFunction?, reading: Entering, s: TypingState) as Term? := kernel_settled(parameters_named(fact_type(fact_of(held, DENOTES)) ?? return ø, if typed == ø then [] else parameters_locals(typed!, s, reading.by_key)), s, reading.c)
+denoted_held(held: Node, reading: Entering, s: TypingState) as Term? := kernel_settled(letters_under(fact_type(fact_of(held, DENOTES)) ?? return ø, reading), s, reading.c)
 /* A call: its arguments typed, each expecting its parameter's written type when only one definition takes that many
    arguments; then the function it means, typed for these argument types */
 call_typed(n: Node, called: Node, arguments: list, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
@@ -1335,6 +1335,8 @@ body_typed(typed: TypedFunction, definition: Signature, name: Node, parameters: 
 	for hypothesis in hypotheses { statement_typed(hypothesis, s, reading_frame(typed)) }
 	if (1 to #typed.arguments).any(at => is_held_place(items, at)) { parameters_locals(typed, s, instances_keyed(s.functions)) }
 	frame.gamma = gamma_opened(typed, s, yes)
+	# a hypothesis that writes a type, `h: a implies b`, is of that type, so its proof is called as a function's value
+	typed.arguments = (1 to #typed.arguments).list().map(at => fact_type(fact_of(statement_typed(letters_marked(declared_type(items#at) ?? Empty, items), s, reading_frame(typed)), DENOTES)) ?? typed.arguments#at)
 	frame.parameter_reads = (1 to #typed.arguments).map(at => parameter_read(items#at, typed.arguments#at))
 	typed_parameters = (1 to #typed.arguments).map(at => parameter_typed(items#at, typed.arguments#at, frame)).map(parameter => match parameter {
 		Key(label, Colon, type) => refitted(Key(label, Colon, statement_typed(type, s, frame)), parameter)
