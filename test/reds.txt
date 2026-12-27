@@ -209,7 +209,6 @@ wax/test_theory_elaborate.wax: a hole nothing answers cannot be found
 wax/test_theory_elaborate.wax: a letter given nothing to find it from cannot be found
 wax/test_theory_elaborate.wax: a list's item at a place nothing proves in range is refused
 wax/test_theory_elaborate.wax: a match takes apart one of two enums that name each other
-wax/test_theory_elaborate.wax: a parameter that stays meets a result that is a function
 wax/test_theory_elaborate.wax: a pattern inside a pattern computes
 wax/test_theory_elaborate.wax: a pattern inside a pattern falls to the next arm
 wax/test_theory_elaborate.wax: a proof by cases on its subject
