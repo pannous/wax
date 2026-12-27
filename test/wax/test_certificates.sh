@@ -59,6 +59,16 @@ EOF
 verdicts() { "$wax" verify "$@" "$folder/open_law.wax" 2>/dev/null; }
 cold=$(verdicts --again)
 check "certified runs say what runs without certificates say, the axioms too" "$(verdicts)" "$cold"
+# a certificate rests on what its laws rest on: a proof by an assumed value names it, searched or taken from its certificate
+cat >"$folder/assumed_value.wax" <<'EOF'
+class Has { proof: Equal(int, 1, 2) }
+given: Has := unproven
+theorem one_two: Equal(int, 1, 2) := given.proof
+law later(a: int): a + 2 == a + 1 := by one_two
+EOF
+later() { "$wax" verify "$folder/assumed_value.wax" 2>/dev/null | grep '^later:'; }
+check "a law proved by an assumed value rests on it, with its certificate too" "$(later; later)" "later: Proved, rests on given
+later: Proved, rests on given"
 # --all checks the laws of the modules the program uses too, each module's certificates beside it
 cat >"$folder/helper.wax" <<'EOF'
 law swapped(a: int, b: int): a * b == b * a
