@@ -7,12 +7,13 @@ name: Playground
 # The Integrator pushes main after its tests and never waits for this. Every push to main that changes the compiler,
 # the library or the page is built and deployed at once; by hand (`gh workflow run Playground -R pannous/wax`) for a
 # branch check. A failure keeps the last good site up and is fixed forward.
-# Twice a day the tour runs over main in headless Chrome alone, nothing deployed: a red one means an example broke that
-# web/playground/tour-reds.txt does not list.
+# Twice a day the tour runs over main in headless Chrome, the first time in Firefox too, nothing deployed: a red one means
+# an example broke that web/playground/tour-reds.txt does not list; one that fails in Firefox alone gets a card.
 # A branch's run is a trial: it ends green, mailing nobody, though its tours fail; read which in the jobs' logs.
 on:
   schedule:
-  - cron: '17 4,12 * * *'
+  - cron: '17 4 * * *' # with Firefox: tour-firefox names this line
+  - cron: '17 12 * * *'
   push:
     branches: [main]
     paths: [wax/**, lib/**, web/playground/**, test/wax/compile.sh, scripts/lib/**, wax-seed.lock, .github/workflows/pages.yml, samples/**]
@@ -146,7 +147,7 @@ jobs:
   # the same in headless Firefox: the runner's own, driven by firefox_driver.mjs
   tour-firefox:
     needs: build
-    if: ${{ !inputs.skip_checks && github.event_name == 'workflow_dispatch' }}
+    if: ${{ !inputs.skip_checks && (github.event_name == 'workflow_dispatch' || github.event.schedule == '17 4 * * *') }}
     continue-on-error: *trial
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 60
