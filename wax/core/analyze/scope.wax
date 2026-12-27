@@ -459,11 +459,11 @@ type_test_bound(n: Node, called: Node, arguments: list, scope: Scope, depth: int
 argument_bound(argument: Node, scope: Scope, depth: int) as Node := if is_named(argument) then field_bound(argument, scope, depth) else bound(argument, scope, depth)
 arguments_bound(arguments: list, scope: Scope, depth: int) as list := arguments.map(argument => argument_bound(argument, scope, depth))
 /* the words after a function taking a phrase are its text where one of them names nothing, `on stop the machine {…}`
-   (wiki/signal.md, wiki/dsl.md); words that all name something are code, `on frame {…}` */
+   (wiki/signal.md, wiki/dsl.md), or a single one names something of another module, `on stop {…}`; else code, `on frame {…}` */
 phrase_given(n: Node, called: Node, arguments: list, scope: Scope) as list := {
 	if not has_fact(n, Fact.Phrased) or not named_in(scope, text(called)).any(definition => has_fact(definition.definer, TAKES_PHRASE)) { return arguments }
 	words = leading_words(arguments)
-	if words.any(word => names_nothing(text(word), scope)) then [placed_like(Text(words.join(" ")), arguments#1)] + arguments.drop(#words) else arguments
+	if words.any(word => names_nothing(text(word), scope)) or #words == 1 and #arguments == 2 and names_elsewhere(text(words#1), scope.standard.get(text(words#1)) ?? [], scope.standard.get(text(called)) ?? [], scope) then [placed_like(Text(words.join(" ")), arguments#1)] + arguments.drop(#words) else arguments
 }
 /* a raw block's word that takes a second argument is given the program's values the block names, `$ripple` of
    `shader { … }`, each a function that reads it (wiki/dsl.md) */
@@ -475,6 +475,8 @@ values_given(called: Node, arguments: list, scope: Scope) as list := {
 	arguments + [List(held.map(name => Key(symbol(name), Colon, function_giving(symbol(name), arguments#1, name))), Curly, Comma)]
 }
 names_nothing(name: text, scope: Scope) as bool := named_in(scope, name) is empty and not scope.standard.has(name) and word_aliased(name) == name
+# whether a name is a library function's, or of the standard modules that offer it, none of them among the others
+names_elsewhere(name: text, modules: list<text>, others: list<text>, scope: Scope) as bool := not modules.any(file => file in others) and named_in(scope, name).all(definition => definition.kind == DefinitionKind.Library or file_of(definition.definer) in modules)
 is_named(argument: Node) as bool := match argument { Key(name, Colon, value) => name is symbol; _ => no }
 /* an instance's field or a map's entry, `x: 1`: its value bound, its name a word, no variable
    a field's name is a name; a key written as a value, `"${file}": x`, is read as any value is */

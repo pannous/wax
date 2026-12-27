@@ -78,3 +78,8 @@ moved: list<any> = []
 before move(across, up) { moved.add(across * up) }
 before move { moved.add(it) }
 check("several arguments are named each, or it is their list", [move(3, 4), "${moved}"], [7, "[12, [3, 4]]"])
+# an event named as a function of the library is, `stop` of tasks: its name still needs no quotes
+stops = 0
+on stop { stops += 1 }
+emit stop
+check("an event may have the name of a library's function", stops, 1)

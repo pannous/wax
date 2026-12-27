@@ -297,8 +297,6 @@ test_number_wanted.wax: text(real_x / 3)
 test_keyword_wanted.wax: added(all [1, 2], 10)
 test_keyword_wanted.wax: count ring.listeners
 test_keyword_wanted.wax: interpret held_code
-test_keyword_wanted.wax: on ring {1}
-test_keyword_wanted.wax: on ring {2}
 test_keyword_wanted.wax: result
 test_operator_wanted.wax: a binder a∈ℕ is a: nat
 test_operator_wanted.wax: length of characters in "hello"
