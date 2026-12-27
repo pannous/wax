@@ -6,25 +6,30 @@ permissions:
   contents: read
   actions: read
 jobs:
-  probe:
+  clone:
     strategy:
+      fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+        os: [ubuntu-24.04, macos-15]
+        wasm2c: [none, bundled]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-    - uses: actions/checkout@v4
-      with:
-        ref: first-release
-    - run: gh run download 52031177601 -R "$GITHUB_REPOSITORY" -n packages -D dist
-    - run: |
-        docker run -d --name installed -v "$PWD:/wax:ro" "fedora:latest" sleep infinity
-        docker exec installed bash -ec '
-          case $(uname -m) in x86_64) deb=amd64 rpm=x86_64 ;; *) deb=arm64 rpm=aarch64 ;; esac
-          if command -v apt-get >/dev/null; then apt-get update -q >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -q /wax/dist/wax-lang_*_$deb.deb >/dev/null
-          # (dnf leaves out a recommended gcc that needs newer versions of what is installed: the system is brought up to date)
-          else dnf upgrade -y -q && dnf install -y -q /wax/dist/wax-lang-*.$rpm.rpm; fi
-          useradd -m someone'
-        docker exec -u someone -w /home/someone -e HOME=/home/someone installed /wax/packaging/check.sh
+    - name: wax installed from a release's archive
+      run: |
+        case $(uname -s) in Darwin) t=aarch64-apple-darwin ;; *) t=x86_64-unknown-linux-gnu ;; esac
+        gh run download 52036353376 -R "$GITHUB_REPOSITORY" -n packages -D dist
+        mkdir "$HOME/wax-installed" && tar -xJf dist/wax-v0.1.0-$t.tar.xz -C "$HOME/wax-installed" && rm -rf dist
+        echo "$HOME/wax-installed" >>"$GITHUB_PATH"
+        [ "${{ matrix.wasm2c }}" = none ] || echo "$HOME/wax-installed/wasm2c-gc-5/bin" >>"$GITHUB_PATH"
+    - name: what the machine has
+      run: which wax wasm2c cc rsync bash; bash --version | head -1; (free -g || sysctl hw.memsize) 2>/dev/null; true
+    - name: a clone built
+      run: |
+        git clone -q --depth 1 -b first-release "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" wax && cd wax
+        time bash test/wax/test_hello.sh
+    - name: where the new wax is
+      if: always()
+      run: cd wax && git status --short | head; find . -name wax -type f -perm -u+x | head; for w in $(find . -path '*/bin/wax' -type f | head -1); do $w version; $w '1+1'; done
