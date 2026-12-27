@@ -34,7 +34,7 @@ proposition_of(e: Environment, statement: Term) as Term := {
 	said_yes = same(statement, truths.yes_case)
 	if said_yes or same(statement, truths.no_case) { return constant_of(e, if said_yes then TRUE else FALSE, []) }
 	split = arguments(statement)
-	if statement.loose == 0 and #split == 4 and constant_name(head(statement)) == recursor_name(constant_name(truths.truth)) and same(split#2, truths.yes_case) {
+	if statement.loose == 0 and #split == 4 and is_constant(head(statement), truths.split) and same(split#2, truths.yes_case) {
 		return pi("_", proposition_of(e, split#4), proposition_of(e, split#3))
 	}
 	equality_of(e, statement) ?? truth_stated(e, statement)
@@ -46,8 +46,7 @@ restated(e: Environment, statement: Term) as Term := {
 }
 # bool's recursor into a sort of this level takes the motive, the arm at no, the arm at yes, and the truth to split.
 truth_split(e: Environment, level: Level, motive: Term, at_no: Term, at_yes: Term, truth: Term) as Term := {
-	bool_recursor = constant_of(e, recursor_name(constant_name((e.literals!).truth)), [level])
-	apply_all(bool_recursor, [motive, at_no, at_yes, truth])
+	apply_all(at_levels((e.literals!).split, [level]), [motive, at_no, at_yes, truth])
 }
 
 # `false_elim(c: Sort(u), h: False): c` derives anything from a proof of False using False's recursor.
