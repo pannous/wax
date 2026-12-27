@@ -15,7 +15,7 @@ served(name: text, code: text) as Served := {
 	}
 	raise "wax serve never served: ${read(said_there)}"
 }
-asked(server: Served, path: text): text := command("curl -s ${quoted_path(server.address + path)}")
+asked(server: Served, path: text): text := command("curl -s --path-as-is ${quoted_path(server.address + path)}")
 
 routes = served("routes", "use router\nget \"/hello/:who\" { \"hello \${it.who}\" }\nget \"/data\" { {n: 1} }")
 check("wax serve answers the program's routes", [asked(routes, "/hello/Ann"), asked(routes, "/data"), asked(routes, "/other")], ["hello Ann", "{\"n\":1}", "no route answers GET /other"])
@@ -24,6 +24,9 @@ command("kill ${routes.process}")
 shop = served("shop", "use router\nuse markup\nget \"/api/count\" { 7 }\nhtml{ p{ \"open\" } }")
 check("wax serve serves the page beside the routes", [asked(shop, "/").contains("<title>shop</title>"), asked(shop, "/api/count")], [yes, "7"])
 check("the page's program is served too", command("curl -s ${shop.address}/app.wasm | head -c 4 | tail -c 3"), "asm")
+outside = written("outside", "secret = 1")
+above = "/../../../../../../../../../../.."
+check("no address reaches a file outside the site", ["/", above].map(before => asked(shop, before + outside)), ["/", above].map(before => "no route answers GET ${before}${outside}"))
 command("kill ${shop.process}")
 
 refused = run(["wax", "serve", written("nothing", "x = 1")], merged: yes)

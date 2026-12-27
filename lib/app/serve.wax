@@ -4,7 +4,6 @@
 use web
 use router
 use markup
-use file
 use os
 use path
 use lib.site.command
@@ -21,12 +20,14 @@ app_served() := {
 site_routes(program: text) := {
 	folder = temp_dir()
 	site_built(program, folder)
+	files = site_files(folder)
 	get(ANY_PATH, () => {
 		asked = request().path
-		file = path_join(folder, if asked == SITE_ROOT then SITE_INDEX else asked[1 ..])
-		if asked.contains("..") or not exists(file) { status(NOT_FOUND); return "${NO_ROUTE}GET ${asked}" }
+		file = if asked == SITE_ROOT then SITE_INDEX else asked[1 ..]
+		# the site's own files alone, so no address reaches another file of the machine
+		if not files.contains(file) { status(NOT_FOUND); return "${NO_ROUTE}GET ${asked}" }
 		for name in keys(SITE_HEADERS) { header(name, SITE_HEADERS[name]) }
 		header("Content-Type", content_type(file))
-		read(file)
+		read(path_join(folder, file))
 	})
 }

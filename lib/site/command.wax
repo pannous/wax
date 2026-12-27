@@ -57,6 +57,9 @@ compiled_for_browser(program: text, module: text, compiler: text) := {
 }
 real_folder(folder: text) as text := command("cd ${quoted_path(folder)} && pwd -P")
 
+# the files a site has, at their paths in its folder
+site_files(folder: text) as list<text> := command("cd ${quoted_path(folder)} && find . -type f | sed 's|^\\./||'").trim().split("\n")
+
 # the program's site written into the folder; what stops it raises, the compiler's words
 site_built(program: text, folder: text) := {
 	scripts = quoted_path(script_folder())
@@ -71,8 +74,7 @@ site_built(program: text, folder: text) := {
 	tags = PAGE_SCRIPTS.map(script => "<script src=\"${SCRIPTS_AT}/${script}\"></script>").join("")
 	write("${folder}/index.html", INDEX_PAGE.replace("TITLE", basename(program).replace(SOURCE_EXTENSION, "")).replace("SCRIPTS", tags))
 	# the files the site has, so its scripts ask for no other (host-files.js)
-	files = command("cd ${at} && find . -type f | sed 's|^\\./||'").split("\n")
-	write("${folder}/${SCRIPTS_AT}/served-files.js", "const SERVED_FILES = new Set(${to_json(files)});\n")
+	write("${folder}/${SCRIPTS_AT}/served-files.js", "const SERVED_FILES = new Set(${to_json(site_files(folder))});\n")
 }
 
 # the page a command is given; ø where it is missing, said with how the command is written
