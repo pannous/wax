@@ -786,6 +786,7 @@ type_term(n: Node) as Term := {
 	}
 	match n {
 		Call(called, items) => refused(n, "${n} is no type")
+		Number(value) => refused(n, "${n} is a number, no type")
 		# `[int]`, a list of int (wiki/type.md)
 		List(items, bracket, separator) => if bracket == Bracket.Square and #items == 1 then list_type(type_term(items#1)) else any_instance(word_named(n))
 		Empty => EMPTY_TERM
