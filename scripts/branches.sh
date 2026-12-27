@@ -24,6 +24,8 @@ now=$(date +%s)
 
 # how many of a branch's commits main lacks, counted by patch, so a commit landed under another hash counts as landed
 unlanded() { git cherry "$MAIN" "$1" 2>/dev/null | grep -c '^+'; }
+# a branch of someone's work: not main, the cloud's runs, nor release-<version>, which stays on a release's commit
+is_work() { case $1 in main|origin|origin/HEAD|"$MAIN"|origin/cloud-*|origin/land-cloud-*|origin/suite-running|release-[0-9]*|origin/release-[0-9]*) return 1 ;; esac; }
 kept() { local tree; for tree in "${KEPT_TREES[@]}"; do [ "$1" = "$tree" ] && return 0; done; return 1; }
 # a branch made from main with no commit of its own yet: a worker's fresh start, never landed work
 FIRST_PARENTS_READ=3000
@@ -60,7 +62,7 @@ done < <(git worktree list --porcelain -z)
 echo "unmerged (all work branches, any age):"
 git for-each-ref --format='%(refname:short)' refs/heads refs/remotes/origin |
 while IFS= read -r ref; do
-	case "$ref" in origin|origin/HEAD|"$MAIN"|origin/cloud-*|origin/land-cloud-*|origin/suite-running|main) continue ;; esac
+	is_work "$ref" || continue
 	count=$(unlanded "$ref")
 	[ "$count" = 0 ] || echo "  REVIEW $ref  +$count: commits not on main; check owner and handoff"
 done
@@ -80,7 +82,7 @@ done
 # a local branch no worktree holds, whose commits are all on main: nobody's work any more
 held=$(git worktree list --porcelain | awk '/^branch /{sub("refs/heads/", "", $2); print $2}')
 git for-each-ref --format='%(refname:short)' refs/heads | while read -r branch; do
-	[ "$branch" = main ] || grep -qx "$branch" <<<"$held" && continue
+	! is_work "$branch" || grep -qx "$branch" <<<"$held" && continue
 	[ "$(unlanded "$branch")" = 0 ] && ! fresh "$branch" || continue
 	if [ -n "$remove" ]; then git branch -D "$branch" >/dev/null && echo "  removed $branch (no worktree)"; else echo "  $branch (no worktree)"; fi
 done
@@ -92,7 +94,7 @@ waited() { local oldest; oldest=$(git cherry "$MAIN" "$1" 2>/dev/null | awk '/^\
 archived() { local tag="archive/${1#origin/}"; git rev-parse -q --verify "refs/tags/$tag" >/dev/null && tag="$tag-$(date +%m%d%H%M)"; git tag "$tag" "$1" && git push -q origin "refs/tags/$tag" >&2 && echo "$tag"; }
 git for-each-ref --format='%(refname:short)' refs/heads refs/remotes/origin |
 while read -r ref; do
-	case $ref in origin|origin/HEAD|"$MAIN"|origin/cloud-*|origin/land-cloud-*|origin/suite-running|main) continue ;; esac
+	is_work "$ref" || continue
 	hours=$(waited "$ref") || continue
 	[ $hours -ge $(( STALE_HOURS - WARN_HOURS )) ] || continue
 	count=$(unlanded "$ref")
