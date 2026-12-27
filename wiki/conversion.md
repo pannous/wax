@@ -6,7 +6,7 @@ A value gets to another type in exactly four ways. Each has one spelling and one
 |---|---|---|---|  
 | it [[fits]] | nothing | the compiler | only for an `any`, loudly, at that place |  
 | it is repacked | nothing | the compiler | no |  
-| it is made into one | `T(x)` or `x as T`; lossy: `x as! T` | you | yes, loudly |  
+| it is made into one | `T(x)` or `x as T`; lossy: `x cast T` | you | yes, loudly |  
 | it is tested | `if x`, `x is empty` | you | no |  
 
 ## 1. Fitting: automatic, and never changes the value  
@@ -95,16 +95,19 @@ The compiler juggles between linear memory classes and boxed node classes and We
 holding a T is that T, checked when the program runs. The built-in ones behave as in Python: a float made into an int  
 is cut toward zero.  
 
-A value that does not fit the wanted type fails with an error that can be caught. `x as! T` forces it, by the one  
+A value that does not fit the wanted type fails with an error that can be caught. `x cast T` forces it, by the one  
 lossy rule the wanted type declares: an int or byte wraps, a colour channel or sound sample stops at its limit, a map  
 made into a class drops the fields it does not know. A type without such a rule (an enum, a value read from a text)  
-refuses `as!`. The compiler refuses a conversion it already knows will not fit.  
+refuses `cast`. The compiler refuses a conversion it already knows will not fit.  
+
+A type declares its rule as the function `cast` that gives it:  
+`cast(n: int) as Channel := Channel(min(max(n, 0), 255))`.  
 
 ```wax
 int 2.7                // 2
 2.7 as int             // 2
 300 as byte            // error: too big for a byte
-300 as! byte           // 44
+300 cast byte          // 44
 text 3                 // "3"
 list 1 to 3            // [1, 2, 3]
 celsius(f: fahrenheit) := celsius((f.degrees - 32) * 5 / 9)

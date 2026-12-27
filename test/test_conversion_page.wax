@@ -36,3 +36,16 @@ check("a | between numbers is no type", [printed 101 | 128, (3 as int) | 4], [23
 # an int found to fit a machine word is still an int: its arithmetic does not wrap
 twice_a_word(n: int) as int := if n is i32 then n * 2 else 0
 check("an int that is an i32 keeps its own arithmetic", [twice_a_word(2147483647), twice_a_word(2 ^ 40)], [4294967294, 0])
+# `x cast T` forces a value by the one lossy rule T declares; a type without one refuses it
+check("cast forces a value by the wanted type's lossy rule: an int wraps into a byte", 300 cast byte, 44)
+check("cast wraps an int into an i32: 2^40", 2 ^ 40 cast i32, 0)
+check("cast wraps an int into an i32: 2^31", 2 ^ 31 cast i32, -2147483648)
+check("cast wraps 2^63 into an i64", "${(2 ^ 63) cast i64}", "-9223372036854775808")
+check("cast wraps a negative int into a byte", -1 cast byte, 255)
+check("cast forces each item of a list", [300, 2] cast list<byte>, [44, 2])
+class Channel { level: int }
+cast(n: int) as Channel := Channel(min(max(n, 0), 255))
+check("a type declares its own lossy rule: a channel stops at its limit", (300 cast Channel).level, 255)
+kept: byte = cast(300)
+check("the wanted type chooses the rule cast calls", kept, 44)
+check("as! is another spelling of cast", 300 as! byte, 44)

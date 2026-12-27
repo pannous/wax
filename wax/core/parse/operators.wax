@@ -189,7 +189,7 @@ tokens_read(language: Language, tokens: list) as Node := {
 		joined = if expecting_operand or after == ø then ø else two_words(next!, after!)
 		if joined != ø { tokens = tokens[.. i] + [joined!] + tokens.drop(i + 2); continue }
 		two_worded = if expecting_operand or next == ø then ø else two_words(token, next!)
-		if two_worded != ø { tokens = tokens[.. i - 1] + [two_worded!] + tokens.drop(i + 1); continue }
+		if two_worded != ø { note_discouraged(token.item, spelling_written(token.item) + spelling_written((next!).item)); tokens = tokens[.. i - 1] + [two_worded!] + tokens.drop(i + 1); continue }
 		closer = if expecting_operand then closing_at(language, tokens, i) else 0
 		if closer > 0 {
 			enclosed = tokens_read(language, tokens[(i) .. closer - 1])

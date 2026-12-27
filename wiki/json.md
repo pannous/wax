@@ -25,3 +25,6 @@ a value is made into the field's type, `"40"` for an int is 40.
 A field with a default takes it when missing, an optional field (`b: text?`) is ø. Nested classes and lists are  
 checked too, and the error names the path: `address.zip must be int, received text "x"`, `scores[2] must be int,  
 received text "x"`. A class with a constructor (`init`) is refused for now.  
+
+`parse(source) cast Class` drops the fields the class does not know, in the classes it holds too:  
+`(parse("{id: 7, name: \"Ada\", age: 36}") cast User).id` is 7. A missing field or one of the wrong type is still an error.  

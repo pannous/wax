@@ -351,7 +351,7 @@ A module without IO calls has no WASI import at all (maybe indirect, through mod
 Wax: Types Number, num, rational, exact are unbounded  
 Numbers are typed with the safe types by default  
 i64 [[fast]] path wraps or overflows, in fast mode we don't care!  
-`2^100 → 1267650600228229401496703205376`. Wrapping is an explicit opt-out: `(2^63) as! i64 → -9223372036854775808`; `(2^63) as i64` is an error that can be caught.  
+`2^100 → 1267650600228229401496703205376`. Wrapping is an explicit opt-out: `(2^63) cast i64 → -9223372036854775808`; `(2^63) as i64` is an error that can be caught.  
 `law square(x) >= 0` now holds at runtime; `law` still turns a false property into a loud failure:  
 `dec(x) := x-1⏎law dec(x) >= 0⏎dec(0) → Error('law (dec x)>=0 violated: counterexample x=0')`  
 <!-- [DESIGN.md → Progressive verification](DESIGN.md#progressive-verification-law) -->.  
@@ -372,7 +372,7 @@ while `[.1 .2]` stays a two-element list. `2em`, `1e`, `1_` are not numbers.
 ### Proof model matches unbounded integers  
 **A prover over a mismatched numeric type** can prove statements the runtime violates or reject statements it satisfies.  
 Wax proves a law over the unbounded `int` the program runs: `law square(x) >= 0` is both true at runtime for `3037000500` and proved universally.  
-Explicit `as! i64` values still wrap. Details in [[law]].  
+Explicit `cast i64` values still wrap. Details in [[law]].  
 (`test_proof_model_matches_unbounded_int`, `tests/test_law.rs`)  
 
 ### Closures capturing loop variables  

@@ -108,6 +108,8 @@ operators = [
 	Operator("to", "to", infix: "range"),
 	Operator("..", "upto", infix: "range", prefix: "range", postfix: "range"),
 	Operator("as", "as", infix: "casting"),
+	# `300 cast byte` is 44, by the lossy rule the type declares (sugar/types.wax)
+	Operator("cast", "cast", infix: "casting"),
 	Operator("??", "coalesce", infix: "coalescing"),
 	# `x default y` (extensions/fallbacks.wax)
 	Operator("default", "default", infix: "coalescing"),
@@ -173,7 +175,7 @@ aliases = [
 	Alias("...", "to", Fixity.Infix), Alias("…", "to"), Alias("..=", "to"), Alias("..<", ".."),
 	Alias("~~", "~"), Alias("^^", "xor"), Alias("⊼", "nand"), Alias("!", "not", Prefix), Alias("¬", "not"),
 	Alias("&&", "and", discouraged: yes), Alias("||", "or", discouraged: yes), Alias("⇒", "implies"), Alias("→", "->"),
-	Alias("∧", "and"), Alias("⋀", "and"), Alias("∨", "or"), Alias("⋁", "or"), Alias("∈", "in"), Alias("not in", "∉", Fixity.Infix), Alias("is in", "in", Fixity.Infix), Alias("is ∉", "∉", Fixity.Infix), Alias("∃", "exists"),
+	Alias("∧", "and"), Alias("⋀", "and"), Alias("∨", "or"), Alias("⋁", "or"), Alias("∈", "in"), Alias("not in", "∉", Fixity.Infix), Alias("is in", "in", Fixity.Infix), Alias("is ∉", "∉", Fixity.Infix), Alias("as !", "cast", Fixity.Infix), Alias("as!", "cast", Fixity.Infix, discouraged: yes), Alias("∃", "exists"),
 	# words written between operands
 	Alias("plus", "+", Fixity.Infix), Alias("minus", "-", Fixity.Infix), Alias("times", "*", Fixity.Infix), Alias("mod", "%", Fixity.Infix), Alias("modulo", "%", Fixity.Infix), Alias("div", "÷", Fixity.Infix),
 	Alias("equals", "==", Fixity.Infix), Alias("through", "to", Fixity.Infix), Alias("upto", "..", Fixity.Infix), Alias("be", ":=", Fixity.Infix),

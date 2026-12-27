@@ -67,7 +67,7 @@ arm_typed(arm: Arm, subject: Node, type: Term, s: TypingState, f: TypeFrame, exp
 /* an arm's result led by the casts its pattern's names take their values by, a block's lets: each name bound in a
    scope of their own, `v` of `full(v)` on a box<nat>, and the block's term read once the scope closes, as a block's is */
 cast_led(casts: list<Node>, typing: () -> Node, result: Node, s: TypingState, f: TypeFrame) as Node := if casts is empty then typing() else termed(scoped(f, () => {
-	bound = casts.map(cast => match cast { Set(place, value) => typed_like(refitted(Set(with_binder_made(place, value, s, f), value), cast), cast); _ => cast })
+	bound = casts.map(taking => match taking { Set(place, value) => typed_like(refitted(Set(with_binder_made(place, value, s, f), value), taking), taking); _ => taking })
 	typed = typing()
 	typed_like(refitted(Block(bound + [typed]), result), typed)
 }), s, f)
