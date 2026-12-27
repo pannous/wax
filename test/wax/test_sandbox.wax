@@ -54,7 +54,8 @@ for turn in 1 to 100 { if not (exists(folder + "/server.txt") and read(folder + 
 address = "http://127.0.0.1:" + first_match(read(folder + "/server.txt"), "port ([0-9]+)")!.replace("port ", "")
 check("fetch reaches the network", untrusted("fetched", "use net\nprint fetch(\"${address}/a.txt\")").out, "kept")
 check("an answer of an error raises", untrusted("missing", "use net\nprint fetch(\"${address}/none.txt\")").out.contains("404"), yes)
-check("a header is no file", denied("header", "use net\nprint fetch(\"${address}/a.txt\", {\"@/etc/hosts\": \"\"})"), yes)
+check("a header is no file", untrusted("header", "use net\nprint fetch(\"${address}/a.txt\", {\"@/etc/hosts\": \"\"})").out.contains("a header is a name and its value"), yes)
+check("nor one C is given", denied("header_by_c", "sandbox_requested(url: text, headers: text, body: text, posting: i64): bytes from 'c'\nprint sandbox_requested(\"${address}/a.txt\", \"@/etc/hosts\", \"\", 0)"), yes)
 no_addresses = ["file://" + absolute_path(staged("secret.txt")), "@" + absolute_path(staged("secret.txt")), "-K" + absolute_path(staged("secret.txt"))]
 asked = no_addresses.map(url => untrusted("filed", "use net\nprint fetch(${show(url)})")) + no_addresses.map(url => untrusted("filed_by_c", "sandbox_requested(url: text, headers: text, body: text, posting: i64): bytes from 'c'\nprint sandbox_requested(${show(url)}, \"\", \"\", 0)"))
 check("a file is no address", asked.filter(said => said.status == 0 or said.out.contains("host: secret") or said.out.contains("secret\n")).map(said => said.out), [])
