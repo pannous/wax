@@ -346,7 +346,8 @@ class Reach {
 }
 mark(e: Environment) as Reach := Reach(#e.log, #e.courses, #e.kept)
 /* the environment taken back to a reach: each declaration made since is taken back and loses its name, its type and
-   its value, its id stays given, so a term or a kept answer naming it finds nothing; the bindings and the courses are what they were then */
+   its value, its id stays given, so a term or a kept answer naming it finds nothing; the bindings and the courses are what they were then,
+   and a promise kept since waits again, the earlier first, as a type names only earlier ones */
 back_to(e: Environment, reach: Reach) := {
 	for id in reach.size + 1 to #e.log {
 		e.taken_back[id] = yes
@@ -359,11 +360,11 @@ back_to(e: Environment, reach: Reach) := {
 		e.log#id = Declaration(name, [], PROP, DeclarationKind.Axiom)
 	}
 	e.courses = e.courses.take(reach.courses)
-	for at in e.kept.drop(reach.kept) {
+	for at in e.kept.drop(reach.kept).sorted {
 		d = e.log#at
 		e.log#at = Declaration(d.name, d.levels, d.type, DeclarationKind.Axiom)
 		e.promised[at] = yes
-		e.axioms[at] = [at]
+		rests_on(e, at, [d.type], yes)
 	}
 	e.kept = e.kept.take(reach.kept)
 }
