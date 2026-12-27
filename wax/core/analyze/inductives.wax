@@ -190,10 +190,11 @@ block_entered(enums: list<EnumRead>, s: TypingState) := {
 	keys = enums.map(enum => enum.key)
 	counts = enums.map(enum => #arguments(enum.whole)).unique()
 	if #counts > 1 {
-		hint("${keys.join(", ")} take ${counts.join(" and ")} letters: a block's enums take as many each, so their cases have no recursor")
-		return enums_assumed(enums, ENUM_OPEN)
+		reason = "${enums.map(enum => type_text(enum.word)).join(", ")} take ${counts.join(" and ")} letters: a block's enums take as many each, so their cases have no recursor"
+		hint(reason)
+		return enums_assumed(enums, ENUM_OPEN, reason)
 	}
-	if enums.any(enum => enum.sort == ø) { return enums_assumed(enums, ENUM_OPEN) }
+	if enums.any(enum => enum.sort == ø) { return enums_assumed(enums, ENUM_OPEN, "the kernel knows no such sort") }
 	headers = enums.map(header_of)
 	try {
 		indexed = enums.map(enum => enum.cases.map(case => case_indexed(case, arguments(enum.whole), s)))
@@ -205,7 +206,7 @@ block_entered(enums: list<EnumRead>, s: TypingState) := {
 				refused((open!).node!, "${enums#at.key} is written a ${type_text(enums#at.sort!)}, and the kernel cannot read its case ${open!.name}")
 			}
 		}
-		if indexed.any(cases => cases.any(is_open)) { return enums_assumed(enums, ENUM_OPEN) }
+		if indexed.any(cases => cases.any(is_open)) { return enums_assumed(enums, ENUM_OPEN, "a field's type is open") }
 		types = (1 to #enums).list().map(at => BlockType(enums#at.key, headers#at, indexed#at.map(case => WrittenCase(case_constructed(enums#at.key, case.name), case_type(case, enums#at, ids, keys, headers)))))
 		if not equality_bound(enums#1, types) {
 			inductive_declared(TYPES.environment, InductiveBlock([], #arguments(enums#1.whole), types))
@@ -217,13 +218,16 @@ block_entered(enums: list<EnumRead>, s: TypingState) := {
 		kept: map<text, text> = TYPES.refused ?? {}
 		for enum in enums { kept[enum.key] = warning_of(enum.cases#1.node!, refusal.message) }
 		# DONE (card nested-inductive, b5b16a8dd) the kernel takes an enum holding a list of itself, wax/nodes.wax's Node
-		return enums_assumed(enums, ENUM_REFUSED)
+		return enums_assumed(enums, ENUM_REFUSED, refusal.message)
 	}
 	enums_counted(ids, ENUM_DEFINED)
 	constructors_kept(enums)
 }
-# an enum the kernel holds no block of, counted by why, its cases assumed
-enums_assumed(enums: list<EnumRead>, why: text) := {
+/* an enum the kernel holds no block of, counted by why, its cases assumed; a proposition is refused, as its cases
+   would be statements taken as true that no axiom of the program states (wiki/proof.md "What a proof rests on") */
+enums_assumed(enums: list<EnumRead>, why: text, reason: text) := {
+	stated = enums.find(enum => is_prop(result_of(header_of(enum))))
+	if stated != ø { refused(declared_by(stated!.word)!, reason) }
 	enums_counted(enums.map(enum => constant_id(enum.word)), why)
 	cases_assumed(enums)
 }
@@ -288,15 +292,15 @@ enums_counted(ids: list<int>, why: text) := for id in ids { TYPES.enums[id] = wh
    parameters, of the type its header gives it, under one for each type of the block; each binder stands where a field
    names its type */
 case_type(case: CaseTyped, enum: EnumRead, ids: list<int>, keys: list<text>, headers: list<Term>) as Term := {
-	result = case.result ?? enum.whole
-	if head(result) != head(enum.whole) {
-		raise("${case.name} gives ${type_text(result)}, and a case of ${enum.key} gives a ${enum.key}")
-	}
 	(1 to #keys).list().reverse.fold(case_over(case, enum, ids), (body, at) => pi(keys#at, headers#at, body))
 }
 # a case's type under its enum's letters, the words of `outer` bound before them
 case_over(case: CaseTyped, enum: EnumRead, outer: list<int>) as Term := {
-	fields = (1 to #case.fields).list().reverse.fold(case.result ?? enum.whole, (body, at) => pi(case.binders#at, case.fields#at!, words_bound(body, [constant_id(named_word(case.binders#at))])))
+	result = case.result ?? enum.whole
+	if head(result) != head(enum.whole) {
+		raise("${case.name} gives ${type_text(result)}, and a case of ${enum.key} gives a ${enum.key}")
+	}
+	fields = (1 to #case.fields).list().reverse.fold(result, (body, at) => pi(case.binders#at, case.fields#at!, words_bound(body, [constant_id(named_word(case.binders#at))])))
 	letters = arguments(enum.whole)
 	domains = domains_of(header_of(enum))
 	found = (1 to #case.found).list().reverse.fold(fields, (body, at) => pi(type_text(case.found#at.word), case.found#at.domain, found_closed(body, case.found#at)))
