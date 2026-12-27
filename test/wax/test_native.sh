@@ -773,6 +773,12 @@ check "a function named in the console is shown as its type, the lines after it 
 (text) -> text
 4
 5"
+# another user of the folder reads the machine code kept there, and one who cannot is told so
+check "every user reads the machine code kept" "$(find "$stage/kept/wax-seed" -maxdepth 1 -name 'wax-*.cwasm' ! -perm -044 | wc -l | tr -d ' ')" "0"
+unreadable_said() { chmod 000 "$stage"/kept/wax-seed/wax-*.cwasm && (cd "$stage" && printf '%s\n' 'print "Hello again"' >unread.wax && "$stage/kept/wax" unread.wax 2>&1 | sed 's/, so it is compiled again: .*//'); }
+if [ "$(id -u)" = 0 ]; then skipped "machine code that cannot be read is said to be so" "root reads every file"
+else check "machine code that cannot be read is said to be so" "$(unreadable_said)" "wax: this machine code cannot be read
+Hello again"; fi
 # machine code any processor of the system reads, which a release carries (packaging/release.sh)
 check "wax --portable runs a program" "$(cd "$stage" && "$native_wax" --portable hello.wax 2>&1)" "Hello"
 exit $((failures > 0))
