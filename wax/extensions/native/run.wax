@@ -64,6 +64,9 @@ WASM_STACK_BYTES := 251658240
 INTERRUPTED := 1
 UNINTERRUPTED := 0
 interruption: int = UNINTERRUPTED
+/* whether machine code uses only what every processor of this system has, in place of all this one has (`--portable`):
+   what a release carries, made on one machine and read on others (packaging/release.sh) */
+portable: bool = no
 /* macOS's confstr name of the user's temporary folder, which a run without TMPDIR (as under cron) uses, and the
    bytes its path may take */
 USER_TEMPORARY_FOLDER := 65537
@@ -213,6 +216,7 @@ engine_started() := {
 	wasmtime_config_memory_may_move_set(config, HEAP_MAY_MOVE)
 	warp_config_wasm_stack_set(config, WASM_STACK_BYTES)
 	wasmtime_config_epoch_interruption_set(config, interruption)
+	if portable { checked(wasmtime_config_target_set(config, wax_system_target())) }
 	engine = wasm_engine_new_with_config(config)
 	if interruption == INTERRUPTED { epoch_ticker_started(engine) }
 }

@@ -98,6 +98,9 @@ wasmtime_config_memory_reservation_for_growth_set(config: i64, bytes: i64): ø f
 wasmtime_config_memory_guard_size_set(config: i64, bytes: i64): ø from "c"
 wasmtime_config_memory_may_move_set(config: i64, enabled: i64): ø from "c"
 warp_config_wasm_stack_set(config: i64, bytes: i64): ø from "c"
+wasmtime_config_target_set(config: i64, target: text): i64 from "c"
+# this system as wasmtime names it (main.c)
+wax_system_target(): text from "c"
 wasm_engine_new_with_config(config: i64): i64 from "c"
 wasmtime_store_new(engine: i64, data: i64, finalizer: i64): i64 from "c"
 # Set a store's caps: memory bytes, table elements, instances, tables, memories; -1 means none.

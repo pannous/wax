@@ -579,7 +579,7 @@ wasm_built(program: text, base: text, passes: text, compiling: list<text>, certi
 	reached = "wasm-metadce ${BINARYEN_FEATURES} -g '${full}' --graph-file '${kept}' -o '${trimmed}' >/dev/null"
 	optimized = [passes, UNREAD_DROPPED].map(each => "wasm-opt ${BINARYEN_FEATURES} -g ${each} '${trimmed}' -o '${trimmed}'").join(" && ")
 	trimming = if passes == "" then "cp '${full}' '${trimmed}'" else "${reached} && ${optimized}"
-	if system("${linking} && ${trimming}") != 0 {
+	if system("PATH='${seed_part(BINARYEN_PART)}':\"$PATH\"; ${linking} && ${trimming}") != 0 {
 		eprint(BINARYEN_MISSING)
 		exit(1)
 	}
@@ -609,8 +609,8 @@ script_ran(command: list<text>) := exit(system(command.join(" ")) ÷ STATUS_UNIT
 /* the command line with the run's options taken off it, each before the program: its caps, `--memory-gb <n>`,
    `--seconds <n>`, and its heap, `--heap-mb <n>` (run.wax memory_cap_gb, time_cap_seconds, heap_mb); the options told
    to the programs it runs, `--no-window` as a line `no-window=yes` (main.c run_options), which also stops a window or
-   sound device opened (run.wax windowless), `--no-gc`, which also runs them without a collector (run.wax collector), and
-   `--backtrace`, which has their machine code ask the clock (run.wax interruption); and the options handed to the
+   sound device opened (run.wax windowless), `--no-gc`, which also runs them without a collector (run.wax collector),
+   `--backtrace`, which has their machine code ask the clock (run.wax interruption), and `--portable` (run.wax portable); and the options handed to the
    program's compile, `--stage-costs` (compiler.wax compile_options) */
 options_taken(given: list<text>) as list<text> := {
 	global memory_cap_gb
@@ -620,6 +620,7 @@ options_taken(given: list<text>) as list<text> := {
 	global heap_mb
 	global collector
 	global interruption
+	global portable
 	global compile_options
 	words = given
 	told = ""
@@ -635,6 +636,7 @@ options_taken(given: list<text>) as list<text> := {
 			windowless = windowless or NoWindow == option
 			if NoGc == option { collector = NO_COLLECTOR }
 			if Backtrace == option { interruption = INTERRUPTED }
+			if Portable == option { portable = yes }
 		}
 		words = followed(words#1, words, if is_cap_option(option) then 4 else 3)
 	}

@@ -1,0 +1,32 @@
+# The .deb and .rpm of a release (nfpm, https://nfpm.goreleaser.com/), made by .github/workflows/release.yml:
+#   cd <the unpacked archive> && VERSION=<version> ARCH=<amd64|arm64> nfpm package -f <repository>/packaging/linux/nfpm.yaml -p <deb|rpm> -t <folder>
+# The archive (packaging/release.sh) whole as /usr/lib/wax, /usr/bin/wax a link to its wax
+name: wax-lang
+version: ${VERSION}
+arch: ${ARCH}
+platform: linux
+section: devel
+priority: optional
+maintainer: pannous <https://github.com/pannous/wax>
+description: |-
+  Wax: one notation for data, programs and proofs, compiled to WebAssembly.
+  The native wax with its compiler, library and what `wax build` runs, in /usr/lib/wax.
+vendor: pannous
+homepage: https://wax.pannous.com/
+license: AGPL-3.0-or-later
+depends:
+  - bash
+recommends:
+  - gcc # what `wax build` compiles with
+overrides:
+  deb:
+    depends: [bash, "libc6 (>= 2.35)", libgcc-s1]
+  rpm:
+    depends: [bash, "glibc >= 2.35", libgcc]
+contents:
+  - src: ./
+    dst: /usr/lib/wax
+    type: tree
+  - src: /usr/lib/wax/wax
+    dst: /usr/bin/wax
+    type: symlink

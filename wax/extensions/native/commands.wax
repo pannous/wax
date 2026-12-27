@@ -58,6 +58,7 @@ options() as list<Usage> := [
 	Usage("${CommandOption.HeapMb} <n>", "The GC heap in MB, one size that never grows (default ${heap_mb}): a run whose live data outgrows half of it stops"),
 	Usage(NoGc, "No garbage collector: the run stops once it has allocated the whole heap"),
 	Usage(Backtrace, "The functions running when the time cap ends the run are listed; its machine code runs slower"),
+	Usage(Portable, "The machine code kept beside a module runs on every processor of this system, in place of being made for this one"),
 	Usage(NoWindow, "No window opens: a program that paints runs headless, one that opens a window or a sound device itself is stopped"),
 	Usage(Mute, "No sound plays (also --muted)"),
 	Usage(StageCosts, "What each stage of the program's compile cost, the program compiled anew")
@@ -68,7 +69,7 @@ OPTION_ALIASES := { (text(Muted)): text(Mute) }
 COMMAND_ALIASES := { "check": "verify", "trust": "verify" }
 is_cap_option(word: text) as bool := [MemoryGb, Seconds, HeapMb].any(option => option == word)
 # The program can request a supplied option by name (lib/os.wax run_option).
-is_told_option(word: text) as bool := [NoWindow, Mute, NoGc, Backtrace].any(option => option == canonical_option(word))
+is_told_option(word: text) as bool := [NoWindow, Mute, NoGc, Backtrace, Portable].any(option => option == canonical_option(word))
 # The program's compile is given the option.
 is_compile_option(word: text) as bool := [StageCosts, Fast].any(option => option == word)
 # Return an option's canonical spelling.

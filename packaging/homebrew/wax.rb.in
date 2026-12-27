@@ -1,0 +1,46 @@
+# `brew install pannous/tap/wax`: a release of wax as packed for each system. Written by packaging/homebrew/formula.sh of
+# https://github.com/pannous/wax
+class Wax < Formula
+  desc "One notation for data, programs and proofs, compiled to WebAssembly"
+  homepage "https://wax.pannous.com/"
+  version "@VERSION@"
+  license "AGPL-3.0-or-later"
+
+  RELEASE = "@URL@/wax-v#{version}".freeze
+
+  on_macos do
+    on_arm do
+      url "#{RELEASE}-aarch64-apple-darwin.tar.xz"
+      sha256 "@aarch64-apple-darwin@"
+    end
+    on_intel do
+      url "#{RELEASE}-x86_64-apple-darwin.tar.xz"
+      sha256 "@x86_64-apple-darwin@"
+    end
+  end
+
+  on_linux do
+    on_arm do
+      url "#{RELEASE}-aarch64-unknown-linux-gnu.tar.xz"
+      sha256 "@aarch64-unknown-linux-gnu@"
+    end
+    on_intel do
+      url "#{RELEASE}-x86_64-unknown-linux-gnu.tar.xz"
+      sha256 "@x86_64-unknown-linux-gnu@"
+    end
+  end
+
+  def install
+    # the native wax finds its compiler, library and tools beside its real path
+    libexec.install Dir["*"]
+    bin.install_symlink libexec/"wax"
+  end
+
+  test do
+    (testpath/"hello.wax").write <<~WAX
+      names = ["Ada", "Alan"]
+      for name in names { print "Hello ${name}" }
+    WAX
+    assert_equal "Hello Ada\nHello Alan\n", shell_output("#{bin}/wax hello.wax")
+  end
+end

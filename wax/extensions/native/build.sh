@@ -25,9 +25,10 @@
 # <executable>.build/
 set -euo pipefail
 C_COMPILER=cc
-# -std=gnu23: wasm2c writes C23 (static asserts without a message), and glibc shows POSIX (sigaction, sigaltstack) only
+# -std=gnu2x: wasm2c writes C23 (static asserts without a message), by the name compilers before gcc 14 and clang 18 know
+# too, and glibc shows POSIX (sigaction, sigaltstack) only
 # to a GNU dialect
-C_FLAGS="-O2 -std=gnu23"
+C_FLAGS="-O2 -std=gnu2x"
 MODULE_NAME=program
 WASM2C_RUNTIME=share/wabt/wasm2c
 WABT_HEADERS=include
@@ -116,7 +117,7 @@ compiled() {
 # runtime_compiled: the folder of the wabt's runtime compiled, kept for its sources, the C compiler and its flags
 runtime_compiled() {
 	local kept making part
-	kept=$KEPT_FOLDER/wasm2c-runtime-$({ cat "$wabt/$WASM2C_RUNTIME"/* "$wabt/$WABT_HEADERS"/wasm-rt*.h; "$C_COMPILER" --version; echo "$C_FLAGS"; } | shasum | cut -c1-$RUNTIME_KEY_DIGITS)
+	kept=$KEPT_FOLDER/wasm2c-runtime-$({ cat "$wabt/$WASM2C_RUNTIME"/* "$wabt/$WABT_HEADERS"/wasm-rt*.h; "$C_COMPILER" --version; echo "$C_FLAGS"; } | sha256_of | cut -c1-$RUNTIME_KEY_DIGITS)
 	if [ ! -d "$kept" ]; then
 		making=$kept.$$
 		mkdir -p "$making"
@@ -125,6 +126,7 @@ runtime_compiled() {
 	fi
 	echo "$kept"
 }
+command -v "$C_COMPILER" >/dev/null || { echo "wax build: no C compiler, $C_COMPILER, on the PATH (macOS: xcode-select --install; Debian, Ubuntu: apt install gcc; Fedora: dnf install gcc)" >&2; exit 1; }
 if [ -n "$module" ]; then
 	wabt=$(wabt_folder "$here/../../..")
 	building="$executable.build"

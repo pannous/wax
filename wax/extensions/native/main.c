@@ -137,6 +137,21 @@ const char* wax_library_folder(void) { return library_folder; }
 static const char* run_options = NULL;
 void wax_run_options_set(const char* options) { run_options = strdup(options); }
 const char* wax_run_options(void) { return run_options; }
+// this system by wasmtime's name for it, whose machine code for a named system uses only what each of its processors has
+const char* wax_system_target(void) {
+#if defined(__aarch64__)
+#define PROCESSOR "aarch64"
+#else
+#define PROCESSOR "x86_64"
+#endif
+#if defined(__APPLE__)
+	return PROCESSOR "-apple-darwin";
+#elif defined(_WIN32)
+	return PROCESSOR "-pc-windows-gnu";
+#else
+	return PROCESSOR "-unknown-linux-gnu";
+#endif
+}
 // an address of the program's memory as a host pointer: the glue hands an address argument over translated (glue.awk
 // c_value), so the translated address is the answer (c.wax host_of)
 void* wax_host_pointer(void* translated) { return translated; }

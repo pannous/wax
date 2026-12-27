@@ -58,6 +58,8 @@ enum CommandOption {
 	# a run's caps, its GC heap, a run without a window, sound or collector, and one that shows where its time cap met it (`--muted` is another word for `--mute`)
 	MemoryGb = "--memory-gb", Seconds = "--seconds", HeapMb = "--heap-mb", NoWindow = "--no-window", Mute = "--mute",
 	Muted = "--muted", NoGc = "--no-gc", Backtrace = "--backtrace",
+	# and one whose machine code any machine of its system can run
+	Portable = "--portable",
 	# every command's own usage, and wax's version
 	Help = "--help", HelpShort = "-h", Version = "--version"
 }
