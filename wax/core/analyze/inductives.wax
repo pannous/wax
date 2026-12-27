@@ -298,7 +298,7 @@ case_type(case: CaseTyped, enum: EnumRead, ids: list<int>, keys: list<text>, hea
 case_over(case: CaseTyped, enum: EnumRead, outer: list<int>) as Term := {
 	result = case.result ?? enum.whole
 	if head(result) != head(enum.whole) {
-		raise("${case.name} gives ${type_text(result)}, and a case of ${enum.key} gives a ${enum.key}")
+		refused(case.node!, "${case.name} gives ${type_text(result)}, and a case of ${type_text(enum.word)} gives a ${type_text(enum.word)}")
 	}
 	fields = (1 to #case.fields).list().reverse.fold(result, (body, at) => pi(case.binders#at, case.fields#at!, words_bound(body, [constant_id(named_word(case.binders#at))])))
 	letters = arguments(enum.whole)

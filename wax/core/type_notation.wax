@@ -433,7 +433,7 @@ subset_assumed(parent: Term, key: text, binders: list<Local>, promised: bool) as
 	condition = key + CONDITION_HOLDS
 	type = pis(binders, pi("_", held, BOOL_TERM))
 	id = axiom_added(TYPES.environment, condition, type, yes, promised)
-	# an assumed function of data states nothing, so nothing resting on it names it (analyze/terms.wax instance_entered)
+	# a condition answers yes or no, a type with known values, so it states nothing and nothing resting on it names it
 	rests_on(TYPES.environment, id, [type], no)
 	lambdas(binders, apply_all(subset_structure(), [held, apply_all(constant(id, condition, []), binders.map(each => each.variable))]))
 }
