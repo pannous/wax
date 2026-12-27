@@ -3,7 +3,7 @@
 # lib/earthquakes.wax, lib/polymarket.wax) makes its feed with streamed, polled or watched and names its URL.
 # A stream is read in windows of curl; each window resumes from the last event's id, so nothing is lost between windows.
 use process
-use lib.host.native.requests
+use lib.host.native.curl
 use json
 use text
 use units
