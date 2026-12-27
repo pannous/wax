@@ -45,7 +45,7 @@ comments_lost(code: Node, again: Node) as list<int> := {
 	for part in nodes_in(again) { for word in comment_words(part) { kept[word] = yes } }
 	nodes_in(code).filter(part => comment_words(part).any(word => not kept.has(word))).map(part => line_of(part) ?? 0)
 }
-comment_words(part: Node) as list<text> := [COMMENT, TRAILING].flat_map(fact => match fact_of(part, fact) {
+comment_words(part: Node) as list<text> := [COMMENT, TRAILING, ENDING].flat_map(fact => match fact_of(part, fact) {
 	Text(lines) => lines.replace("\n", " ").split(" ").filter(word => word != "" and not COMMENT_MARKS.contains(word))
 	_ => []
 })

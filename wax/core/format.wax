@@ -98,8 +98,6 @@ call_text(language: Language, call: Node, called: Node, arguments: list) as text
 	if #arguments == 2 and group_of(language, spelling, Infix) != "" {
 		left = if Op.Define == spelling then definition_head_text(language, arguments#1) else operand_text(language, arguments#1, call, Side.Left)
 		gap = if group_of(language, spelling, Infix) == glue_group then "" else " "
-		# a spelling that is postfix too reads infix by its spacing alone: its compound left operand bracketed, `(x * 2) ! Pure`, an atom kept, `1 .. 2`
-		if group_of(language, spelling, Postfix) != "" and group_written(language, arguments#1) != "" { left = "(${left})" }
 		if two_sided(language, spelling) and arguments.any(side => is_open_side(side, call)) {
 			return open_text(language, arguments, call, spelling)
 		}
@@ -175,6 +173,9 @@ needs_brackets(language: Language, operand: Node, call: Node, side: Side) as boo
 	if side == Side.Right and open_ended(language, operand) { return outer == glue_group }
 	ending = open_end(language, operand)
 	if side == Side.Left and ending != "" and not binds_tighter(language, ending, outer) { return yes }
+	# a spelling that is postfix too reads infix by its spacing alone: what binds looser than the postfix is bracketed before it, `(x * 2) ! Pure`; `i + 1 .. n` needs none
+	postfix = match call { Call(called, arguments) => if #arguments == 2 then group_of(language, formatted(language, called), Postfix) else ""; _ => "" }
+	if side == Side.Left and postfix != "" and not binds_tighter(language, inner, postfix) { return yes }
 	if inner == outer {
 		grouping = group_named(language, outer).grouping
 		return not (grouping == Grouping.Left and side == Side.Left or grouping == Grouping.Right and side == Side.Right)
@@ -311,7 +312,8 @@ blocked(lines: list<text>) as list<text> := {
 	result
 }
 # A line's own comment follows its code, then comments on lines of their own follow it.
-trailing_text(lines: list<text>, indent: text) as text := if lines is empty then "" else (if lines#1 == "" then "" else " " + lines#1) + comment_lines(lines.drop(1), indent).map(line => "\n" + line).join("")
+trailing_text(lines: list<text>, indent: text) as text := if lines is empty then "" else " " + lines#1 + lines_after(lines.drop(1), indent)
+lines_after(comments: list<text>, indent: text) as text := comment_lines(comments, indent).map(line => "\n" + line).join("")
 
 # an item of a list; in a phrase a key before the last item is tight, but in braces before another key, which ends its value (a hole's key takes one item anyway), a sign-led item bracketed when asked;
 # what a block-taking word leads runs to its colon, `if x > 1: print x`

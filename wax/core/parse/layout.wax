@@ -129,7 +129,7 @@ new_line(r: Reader) := {
 	r.blank = yes
 	line_told(r)
 	# A run of empty lines counts as one empty line.
-	if peek(r, 0) == "\n" and (r.comments is empty or r.comments.last != "") { pending(r, "") }
+	if r.at < r.n and peek(r, 0) == "\n" and (r.comments is empty or r.comments.last != "") { pending(r, "") }
 	# Inside a bracket, a trailing operator continues the row like a comma: `f(a, (k) =>⏎\tk)` is one function.
 	if r.opened.length > 0 and not r.opened.last.indented { return if ends_in_operator(r) then ø else separated_line(r) }
 	indentation(r)

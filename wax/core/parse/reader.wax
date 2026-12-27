@@ -34,7 +34,7 @@ notation(source: text, file: text, told: (text, int) -> map<text, text> = untold
 	r = Reader{ code: code, n: code.length, told: told, lines: source.split("\n") }
 	read_tokens(r)
 	# what the building refuses is of nodes not yet marked with the file, so it is said here
-	if r.error == "" then filed(try built(r.tokens) catch (e: text) { raise file_said(file) + e.message }, file) else Error(Key(Text(r.error), Colon, filed(r.failure, file)))
+	if r.error == "" then filed(try commented(built(r.tokens), r.comments, ENDING) catch (e: text) { raise file_said(file) + e.message }, file) else Error(Key(Text(r.error), Colon, filed(r.failure, file)))
 })
 # Each part of n with a position is marked with the file it was read from, as is n itself.
 filed(n: Node, file: text) as Node := {
@@ -50,11 +50,6 @@ read_tokens(r: Reader) := {
 	indentation(r)
 	while r.at < r.n and r.error == "" { read_token(r) }
 	if r.error != "" { return ø }
-	# Place each comment after the last code on its own line after the last statement.
-	if r.top_atom != ø and r.comments is not empty {
-		top = r.top_atom!
-		top.node = commented(top.node, [""] + r.comments, TRAILING)
-	}
 	while r.indents.length > 0 { dedent(r) }
 	if r.opened.length > 0 { failed_at(r, "this bracket is never closed", r.opened.last.line, r.opened.last.column) }
 }
@@ -126,7 +121,7 @@ key_token(r: Reader, op: Op) := {
 line_comment(r: Reader, opener: int) := {
 	end = r.at
 	while end < r.n and r.code[end] != "\n" { end += 1 }
-	noted(r, COMMENT_MARK + slice_of(r, r.at + opener, end))
+	noted(r, (COMMENT_MARK + slice_of(r, r.at + opener, end)).trim())
 	r.at = end
 	r.blank = yes
 }

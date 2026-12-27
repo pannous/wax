@@ -29,6 +29,7 @@ use core.analyze.dispatch
 use core.parse.operators
 use core.rules.stages
 use core.format
+use core.parse.lexemes
 use core.emit.wasm
 use core.emit.emitter
 use core.emit.functions
@@ -119,7 +120,7 @@ formatted(file: text, gone: list<Node> = []) as text := {
 	read_in(language, file, () => {
 		words_known(language, code)
 		program = groupings_written(language, read_as_typed(without_statements(operated_program(language, code, aliases_kept: yes), gone)))
-		kept_meaning(language, file, code, program, statements_text(language, [program], Bracket.None), gone is empty)
+		kept_meaning(language, file, code, program, statements_text(language, [program], Bracket.None) + lines_after(said(code, ENDING), ""), gone is empty)
 	})
 }
 /* the program's own functions nothing calls: typed only once called, as a used module's are, typing leaves them out.

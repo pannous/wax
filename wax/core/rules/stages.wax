@@ -388,7 +388,7 @@ regrouped(language: Language, rules: Rules, items: list, phrase: Node) as Node :
 	if #rule_applied(language, rules, phrase) > 0 then phrase
 	else inner_rewritten(language, rules, items, phrase) ?? phrase
 }
-declares(items: list) as bool := items#1 == symbol(text(Keyword.Rule)) or items#1 == symbol(text(Keyword.Pattern))
+declares(items: list) as bool := [text(Keyword.Rule), text(Keyword.Pattern), text(ModuleWord.Use)].any(word => items#1 == symbol(word))
 
 /* A rule's result as the items it stands for in its list or block: a statement sequence, `A; B`, its statements; a row a
    rule wrote, `$a, $rest...`, its items; none for a rule that wrote nothing, `()`. Each item keeps the rule that wrote it. */

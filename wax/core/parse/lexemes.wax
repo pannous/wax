@@ -8,6 +8,8 @@ use core.stage
 COMMENT_MARK := "#"
 COMMENT := "comment"
 TRAILING := "trailing"
+# the comments on lines after a program's last code, a fact of the whole program
+ENDING := "ending"
 # A bracket whose items start on a later line is printed with each item on its own line.
 OWN_LINES := "own lines"
 
@@ -43,7 +45,6 @@ class Reader {
 	indent_char: text = ""
 	comments: list<text> = []
 	line_atom: Lexeme? = ø
-	top_atom: Lexeme? = ø
 	error: text = ""
 	failure: Node = Empty
 	angle_closers: list<int> = []
@@ -88,7 +89,6 @@ added(r: Reader, kind: LexemeKind, node: Node, line: int, column: int, end: int)
 		t.node = commented(positioned(node, line, column), r.comments, COMMENT)
 		r.comments = []
 		r.line_atom = t
-		if r.opened.length == 0 { r.top_atom = t }
 	}
 	r.tokens.add(t)
 	r.at = end
