@@ -14,7 +14,7 @@ recipe = [
 	Ingredient("eggs", "2", ""),
 	Ingredient("vanilla", "1 1/2", "tsp")
 ]
-scaled(amount: text, servings: int): Exact := parse_fraction(amount) * fraction(servings, RECIPE_SERVINGS)
+scaled(amount: text, servings: int): exact := parse_fraction(amount) * fraction(servings, RECIPE_SERVINGS)
 rows = recipe.map(i => [i.name, i.unit] + SERVINGS.map(s => mixed_text(scaled(i.amount, s))))
 print(table_text(rows, headers: ["ingredient", "unit"] + SERVINGS.map(s => "for ${s}")))
 print("flour for 6, exactly: ${text(scaled("2 1/4", 6))} cups")

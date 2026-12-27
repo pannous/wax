@@ -1,24 +1,21 @@
-# The standard module exact (wiki/number.md): `use exact`. An Exact is a number without bounds or rounding, a whole
+# The standard module exact (wiki/number.md): `use exact`. An exact number is one without bounds or rounding, a whole
 # numerator over a positive whole denominator in lowest terms (types/exact.wax). exact(n), exact(n, d) and exact("2/3"),
-# exact("-1.25"), exact("0.3̅") make one; + - * / ÷ % and the comparisons take an Exact or an int on either side, ^ a
+# exact("-1.25"), exact("0.3̅") make one; + - * / ÷ % and the comparisons take an exact number or an int on either side, ^ a
 # whole power, and a whole number over another is exact. text(x) is "2/3" or "-5", decimal(x) the decimal with its period
 # overlined, "0.3̅"; numerator, denominator, abs, floor, ceil and round (halves away from zero) stay exact; float(x) is
 # the nearest float, int(x) truncates toward zero.
 
-type exact = Exact
-
-exact(n: int): Exact := n
-exact(n: int, d: int): Exact := exact_of(n, d, no)
-is_whole(x: Exact): bool := x.bottom == 1
-numerator(x: Exact): Exact := x.top
-denominator(x: Exact): Exact := x.bottom
+exact(n: int, d: int): exact := exact_of(n, d, no)
+is_whole(x: exact): bool := x.bottom == 1
+numerator(x: exact): exact := x.top
+denominator(x: exact): exact := x.bottom
 # a whole number over another is exact, as warp's are: 1/3 + 1/3 is 2/3, 1/10 + 2/10 == 3/10 (wiki/number.md)
-/(a: int, b: int): Exact := exact(a, b)
+/(a: int, b: int): exact := exact(a, b)
 # x as a decimal, its period overlined: 1/8 is 0.125, 2/3 is 0.6̅, 1/6 is 0.16̅
-decimal(x: Exact): text := text(Exact(x.top, x.bottom, yes))
+decimal(x: exact): text := text(exact(x.top, x.bottom, yes))
 
 # "-5", "2/3", "1.25", "0.3̅", "-0.16̅" as the exact number they write
-exact(written: text): Exact := {
+exact(written: text): exact := {
 	t = trim(written)
 	negative = t.starts_with("-")
 	body = if negative or t.starts_with("+") then t[1:] else t
@@ -29,7 +26,7 @@ exact(written: text): Exact := {
 	if negative then -value else value
 }
 # a decimal without sign, its period's digits each followed by an overline
-decimal_value(body: text, written: text): Exact := {
+decimal_value(body: text, written: text): exact := {
 	halves = body.split(".")
 	if #halves > 2 or halves[0] == "" or not is_digits(halves[0]) { raise "exact: ${written} is no number" }
 	if #halves == 1 { return exact(int(halves[0])) }

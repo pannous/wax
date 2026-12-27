@@ -59,3 +59,6 @@ check("as i64 works its value out as an exact int, and the word it makes wraps",
 summand = 2^62
 word_summand: i64 = summand
 check("a sum of ints too big for a word raises under as, a sum of words wraps", "${try "${(summand + summand) as i64}" else "raised"} ${(word_summand + word_summand) as i64}", "raised -9223372036854775808")
+half_written: exact = 0.5
+tenth_written: Exact = 0.1
+check("a decimal's type is exact, also written Exact", "${type of 0.1} ${half_written * 2} ${tenth_written + 0.2 == 0.3}", "exact 1 yes")

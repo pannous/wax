@@ -4,7 +4,7 @@
 # c·√r·π^a·ℯ^x·α^k…: c a rational of lib/exact.wax, r a whole radicand without square factors, a a rational power of
 # π, x any Real, and α a root: a real root of a polynomial over the reals made before it, the one its polynomial has
 # between two rational bounds. exact_pi, exact_tau and exact_e are π, τ and ℯ, real(n) and real(x) make one of an int
-# or an Exact. + - * / and whole powers ^ stay exact: √3 * √3 is 3, π/2 stays π/2, (√2 + √3)² is 5 + 2√6,
+# or an exact number. + - * / and whole powers ^ stay exact: √3 * √3 is 3, π/2 stays π/2, (√2 + √3)² is 5 + 2√6,
 # 1 / (1 + π) stays 1/(1 + π). √x and root(x, k) take any root of any real: √(1 + √2) is a root of y² - (1 + √2), and
 # its square is 1 + √2 again; x ^ (p/k) is root(x, k) ^ p. exp(x) and exact_e ^ x are ℯ^x for every real x: ℯ^√2,
 # ℯ^π, ℯ^(ℯ^√2).
