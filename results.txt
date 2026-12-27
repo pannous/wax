@@ -1,0 +1,426 @@
+✓ a receive runs the tasks until one sent a value
+✓ the values come in the order they were sent
+✓ the last value sent before the close is received too
+✓ receiving on a closed, empty channel is an error
+✓ sending on a closed channel is an error
+✓ a loop over a channel receives until it is closed and empty
+✓ a list sent through a channel is received whole
+✓ an empty list grows by a value held as any
+✓ send v to ch sends the value
+✓ a machine-wide channel gives a map as it was sent
+✓ and its values in the order they were sent
+✓ every channel of the name receives each value
+— took 7 s
+— ran to its end
+✓ send v to ch is ch.send(v)
+✓ channel "chat" is the machine-wide channel of that name, listening from its assignment on
+— took 7 s
+— ran to its end
+✓ a phrase parameter takes the rest of the line as text
+✓ parentheses stop a phrase
+✓ a word parameter takes the blank-free word after it
+✓ a block parameter takes wax code to run later
+✓ a raw block keeps its foreign text verbatim, its comments too
+✓ dedented takes a raw block's common indentation off
+✓ html in a raw block
+✓ a raw block's $name reads the program's value
+✓ a phrase ends at a block, the next argument
+✓ a raw word's other parameter may hold a function type
+✓ a function of a phrase writes its result type after as
+✓ a call with a phrase goes on after as
+✓ one quoted text in a call's parentheses is that text
+✓ more than one is the phrase as written
+— took 2 s
+— ran to its end
+✗ query(q: data) := q: got line 11:10: nothing defines data, neither the program nor the library; did you mean Data?: query(q: data) := q, expected it compiles
+✗ asked = query {select: [name age], from: people}: got line 12:9: nothing defines query, neither the program nor the library; did you mean every?: asked = query {select: [name age], from: people}, expected it compiles
+✗ a data parameter keeps bare words as symbols: got this map has no key "from"; write m[key] default 0 or m.get(key), expected it runs
+✗ a data parameter keeps the structure: got this map has no key "select"; write m[key] default 0 or m.get(key), expected it runs
+✓ a raw block keeps its foreign text verbatim
+— took 189 s
+— ran to its end
+✓ add … to: puts the item at the list's end
+✓ the call reads as the phrase
+— took 0 s
+— ran to its end
+✓ the last listener's value is the emit's
+✓ every listener ran, in order
+✓ a once listener is gone after its run
+✓ a removed listener runs no more
+✓ an event nobody listens to gives ø
+✓ cleared, an event has no listeners
+✓ a listener that gives no value runs
+✓ an event is sent by its name with its data, one nobody handles does nothing
+✓ an emit's value is its handler's answer
+✓ trigger sends an event as emit does
+✓ on an event's name runs at each such event, a frame's handler apart
+✓ it is the event's data in its handler
+✓ a click's handler is given where the pointer is
+✓ a name of several words needs no quotes
+✓ a handler's code may follow a colon
+✓ before is given the call's argument, after runs past a return, the value stays
+✓ several arguments are named each, or it is their list
+✓ an event may have the name of a library's function
+— took 12 s
+— ran to its end
+✓ a key is its browser name
+✓ ESC is the escape key
+✓ RETURN is the enter key
+✓ a letter key shows as its letter
+✓ no key is held without a window
+✓ on key runs its block naming the key that went down
+✓ on key Key.escape runs for that key alone
+— took 10 s
+— ran to its end
+✓ if 2 > 1 {'yes'} else {'no'}
+✓ if big_x > 1 then 'big' else 'small'
+✓ w
+✓ s7
+✓ 2 in [1, 2]
+✓ returned(1)
+✓ cs
+✓ doubled_def(4)
+✓ Point(1, 2).y
+✓ y5
+✓ z7
+✓ g1
+✓ true and false
+✓ not true
+✓ 1 xor 0
+✓ 9 minus 4
+✓ 3 plus 4
+✓ 5 mod 3
+✓ modulo is the word of mod
+✓ 7 rem 3
+✓ 3 as text
+✓ nothing_in is empty
+✓ ["bbb", "a", "cc"].sort(by: it => it.length)
+✓ [x * 2 for x in 1..4 if x > 1]
+✓ es
+✓ Color.green as int
+✓ C().double()
+✓ tx
+✓ "oops"
+✓ 3‼
+✓ sqrt(16)
+✓ define is def
+✓ func is def
+✓ record is class
+✓ def and its other words take a := body: fun g(x) := x * 3
+✓ p.fields
+✓ attributes and members are fields
+✓ test counts its checks
+✓ a modifier's word before a name its body reads is the function of that parameter
+✓ a modifier's word stays a name of the program's own
+✓ var makes a variable that changes
+✓ var takes a written type
+✓ var stays a name
+✓ a class implements a trait
+✓ a record takes its fields in brackets
+✓ a class defines operators among its methods
+— took 2 s
+— ran to its end
+✗ result: got line 51:17: nothing defines result, neither the program nor the library; did you mean rest?: check("result", result, 9), expected it compiles
+✗ count ring.listeners: got line 21:41: nothing defines listeners, neither as a function nor as a field of function; did you mean Listener?: check("count ring.listeners", count ring.listeners, 2), expected it compiles
+✗ interpret held_code: got line 60:30: nothing defines interpret, neither as a function nor as a field of Node: check("interpret held_code", interpret held_code, 42), expected it compiles
+✗ added(all [1, 2], 10): got line 66:38: no all takes (int, int); the nearest:, expected it compiles
+✗ quoted = data(n + 1): got /home/user/wax/wax/prove/laws.wax line 418:126: no names_nothing takes (text, Scope); the nearest:, expected it compiles
+✗ quoted == data(n + 1): got line 16:32: nothing defines quoted, neither the program nor the library; did you mean unquoted?: check("quoted == data(n + 1)", quoted == data(n + 1), yes), expected it compiles
+✗ held_code = data 6*7: got /home/user/wax/wax/prove/laws.wax line 418:126: no names_nothing takes (text, Scope); the nearest:, expected it compiles
+✓ tried
+✓ try { 1 /! 0 } catch { 'caught' }
+✓ kept failed
+✓ lx
+✓ ticked and ⊤
+✓ not ❌
+✓ Doubling(3).x
+✓ level
+✓ if ex < 3 {'a'} elif ex < 6 {'b'} else {'c'}
+✓ switch sx { 1: 'one' 2: 'two' default: 'many' }
+✓ match mx { 1: 'one' _: 'many' }
+✓ empty_map["a"] default 0
+✓ once_hits
+✓ Pair(1, 2).b
+✓ Square(3).area()
+✓ (V(1) + V(2)).x
+✓ square(3)
+✓ true nand true
+✓ 1 + 1 is 2
+✓ 3 is not 4
+✓ 7 div 2
+✓ [1, 2] contains 2
+✓ 3 down to 1
+✓ 0.1 + 0.2 circa 0.3
+✓ 3 is an int
+✓ an article after is, before a type, says nothing: "a" is a number
+✓ if neg failed then 1 else 2
+✓ await(job)
+✓ Q.methods
+✓ pf.params
+✓ sf.signature
+✓ r.type == R
+✓ var x = 1; x = 2; x
+✓ on alarm {level=it.level}; emit alarm{level:5}; level
+— took 266 s
+— ran to its end
+✓ elements nest and say their texts
+✓ a key at the page's top is a fact of the page, inside an element its attribute
+✓ a loop makes its items each round
+✓ a condition makes its items when it holds
+✓ a handler is code, not content
+✓ a handler runs when its event comes
+✓ a page's one row may be a loop
+✓ a handler may lead its element's items
+✓ a computed tag is the element its value names
+✓ a tag's name as a key is an element, any other key an attribute
+✓ a style's keys are its rules
+✓ a function typed html makes its element where it is called
+✓ a kebab key is an attribute
+✓ a submit handler gets the form's named fields as event.fields
+✓ an id of the markup names its element in the page's code, $ its value
+✓ a kebab key takes one value of its row, as any key
+✓ if and else make the items of the one that holds
+✓ an if and else alone in an element
+✓ an animation is its name and its length, the rest of its row more items
+✓ an element's transition joins its style, a text or a map
+✓ a page route's :n:int parameter is an int
+✓ a page route's parameter is a name in its block
+✓ a bound field shows its variable and writes it
+✓ a map's entry named as a tag is the entry
+✓ a component keeps its variable, each instance its own
+✓ a component's lower-case plural lists its instances, read and written from outside
+✓ a row's key: keeps its state with the item when the list changes order
+✓ a bound field writes its component's variable
+✓ a component keeps a list a handler adds to, each instance its own
+✓ a one is a value of an attribute, no is none
+✓ mount runs as a component comes to the page, cleanup as it leaves
+✓ a page's route answers a request with its HTML
+✓ a handler on one row calls with a space as any code does
+✓ a component keeps what a handler changes in an item of its list
+✓ a loop alone in a loop and an if alone in one make their markup
+✓ an input's type text leaves the word text
+✓ an input's type from a variable and from a component's parameter
+✓ an id, a for and a type take plain words
+✓ an id written as a plain word is a name in the page's code
+✓ a trait beside markup holds its values
+— took 10 s
+— ran to its end
+✗ attributes are named arguments: got line 13:49: no a has parameters of these names:, expected it compiles
+✗ page = html(title: "Counter") {: got line 25:8: no html has parameters of these names:, expected it compiles
+✗ press(page, "+1"): got line 29:7: nothing defines page, neither the program nor the library; did you mean Page?: press(page, "+1"), expected it compiles
+✗ press(page, "+1"): got line 30:7: nothing defines page, neither the program nor the library; did you mean Page?: press(page, "+1"), expected it compiles
+✗ a handler writes a signal and the page shows it: got line 31:74: nothing defines page, neither the program nor the library; did you mean Page?: check("a handler writes a signal and the page shows it", to_html(element(page, " …, expected it compiles
+✓ a tag's block is its content
+✓ tags nest by their blocks
+✓ a list a block ends in is its content in order
+✓ a loop in a block makes an element each round
+✓ a text is escaped
+0
+— took 21 s
+— ran to its end
+✓ a raw block keeps its own operators and words
+✓ a block without an entry is a fragment shader's body
+✓ a block with its own entry stays as written
+✓ a pass names the values of its own
+✓ and leaves the shader it was made of
+— took 14 s
+— ran to its end
+✓ whenever runs each time the condition becomes true
+✓ on change runs at every change
+✓ on set runs at every write
+✓ once runs the first time the condition holds
+✓ a := value is a derived signal its listeners watch
+✓ a signal's type is its name, unquoted
+✓ it is the new value in a change listener
+✓ value is it in a change listener
+— took 16 s
+— ran to its end
+/home/user/wax/test/test_signals.wax line 90:1: no on takes (text, list<Player>, function); the nearest:
+  on(event: ListEvent, watched: list<T>, act: function), line 79 of signals.wax
+  on(event: ListEvent, watched: list<T>, act: (it: T) -> any), line 80 of signals.wax
+define on(a: text, b: list<Player>, c: function) to take them: on add reds.players { it.team = reds.name }
+✗ test_signals.wax compiled and ran
+— took 20 s
+— ran to its end
+✓ await gives the task's value
+✓ a second await gives the same value
+hint: stop pauses the task; to end it: cancel it
+✓ a stopped task is paused, an await resumes it
+✓ a paused task resumed runs to its end
+✓ a cancelled task's await raises
+✓ an error inside the task is the await's
+✓ a handler runs once the task finishes
+✓ every task's value
+✓ a shared value is every task's
+✓ a shared list is one for every task
+✓ wait lets the others run until its condition holds
+✓ await of a cancelled task gives the fallback after or
+✓ a program's variable may have the name of a word tasks bring
+— took 3 s
+— ran to its end
+✓ go runs a call as a task without braces
+— took 2 s
+— ran to its end
+✓ a handler never runs in the middle of main
+✓ a local time is a value, an entry's too, and a slice stays one
+✓ a weekly timer comes again seven days later, an hour of summer time aside
+✓ a timer beats beside the daily ones, which wait for their hour
+— took 16 s
+— ran to its end
+✓ import is another spelling of use
+✓ version is a plain name where no version follows
+✓ a definition with another number of arguments adds to the module's word
+✓ a standard module's word works without its use
+✓ a module's word named without its use brings the names its blocks read, event of on
+✓ a module's function read as a word after a dot needs no use either
+✓ a class's field and a map's key of that name win
+✓ so does one in a file the program uses
+✓ so does a library's word where the built-in word of its name takes other values
+✓ first of a list and of a text need no use
+✓ a file whose only statement is an include gives the words it includes
+— took 17 s
+— ran to its end
+✓ shared makes a variable every task reaches
+✓ a date literal is a date
+✓ a word of music after its amount is that long
+✓ matches tests a text by a pattern
+✓ a unit after a space
+✓ as converts to a unit
+✓ a function of math
+✓ a variable named as an operator of music is the program's
+✓ the program's function wins over the module's with the same types
+✓ other languages' words name a program's own values
+— took 10 s
+— ran to its end
+/home/user/wax/wax/prove/laws.wax line 418:126: no names_nothing takes (text, Scope); the nearest:
+  names_nothing(name: text, taking: text, scope: Scope) as bool, line 477 of scope.wax
+define names_nothing(a: text, b: Scope) to take them: free = names_used(stated).unique.filter(name => not written.contains(name) and ( …
+/home/user/wax/wax/prove/laws.wax line 418:48: this calls λ (line 418 of laws.wax), which wax refuses: free = names_used(stated).unique.filter(name => not written.contains(name) and ( …
+/home/user/wax/wax/prove/laws.wax line 413:43: this calls λ (line 413 of laws.wax), which wax refuses: top_level_statements(code).map(statement => {
+/home/user/wax/wax/prove/laws.wax line 123:68: this calls laws_quantified (line 411 of laws.wax), which wax refuses: split = hypotheses_split(refitted(rebuilt_statements(shaped_code, laws_quantifie …
+/home/user/wax/wax/prove/laws.wax line 203:10: this calls program_typed (line 109 of laws.wax), which wax refuses: front = program_typed(wax_folder, program, tried: tried)
+/home/user/wax/wax/prove/verify.wax line 92:10: this calls laws_typed (line 202 of laws.wax), which wax refuses: typed = laws_typed(arguments.wax_folder, door_program(arguments), tried: argumen …
+wax-beside: wax/prove/verify.wax did not compile beside /home/user/wax/data/wax-tests/wax1-98c2692115fabb58/wax-seed/wax.wasm (kept in /home/user/wax/data/wax-tests/wax1-98c2692115fabb58/wax-seed/verify.wasm.failed: the runs after this one fail at once)
+run: cannot start 
+✗ test_effects_refusals_wanted.wax compiled and ran
+— took 4 s
+— ran to its end
+/home/user/wax/wax/prove/laws.wax line 418:126: no names_nothing takes (text, Scope); the nearest:
+  names_nothing(name: text, taking: text, scope: Scope) as bool, line 477 of scope.wax
+define names_nothing(a: text, b: Scope) to take them: free = names_used(stated).unique.filter(name => not written.contains(name) and ( …
+/home/user/wax/wax/prove/laws.wax line 418:48: this calls λ (line 418 of laws.wax), which wax refuses: free = names_used(stated).unique.filter(name => not written.contains(name) and ( …
+/home/user/wax/wax/prove/laws.wax line 413:43: this calls λ (line 413 of laws.wax), which wax refuses: top_level_statements(code).map(statement => {
+/home/user/wax/wax/prove/laws.wax line 123:68: this calls laws_quantified (line 411 of laws.wax), which wax refuses: split = hypotheses_split(refitted(rebuilt_statements(shaped_code, laws_quantifie …
+/home/user/wax/wax/prove/laws.wax line 203:10: this calls program_typed (line 109 of laws.wax), which wax refuses: front = program_typed(wax_folder, program, tried: tried)
+/home/user/wax/wax/prove/verify.wax line 92:10: this calls laws_typed (line 202 of laws.wax), which wax refuses: typed = laws_typed(arguments.wax_folder, door_program(arguments), tried: argumen …
+wax-beside: wax/prove/verify.wax did not compile beside /home/user/wax/data/wax-tests/wax1-98c2692115fabb58/wax-seed/wax.wasm (kept in /home/user/wax/data/wax-tests/wax1-98c2692115fabb58/wax-seed/verify.wasm.failed: the runs after this one fail at once)
+run: cannot start 
+✗ test_frames.wax compiled and ran
+— took 4 s
+— ran to its end
+/home/user/wax/wax/prove/laws.wax line 418:126: no names_nothing takes (text, Scope); the nearest:
+  names_nothing(name: text, taking: text, scope: Scope) as bool, line 477 of scope.wax
+define names_nothing(a: text, b: Scope) to take them: free = names_used(stated).unique.filter(name => not written.contains(name) and ( …
+/home/user/wax/wax/prove/laws.wax line 418:48: this calls λ (line 418 of laws.wax), which wax refuses: free = names_used(stated).unique.filter(name => not written.contains(name) and ( …
+/home/user/wax/wax/prove/laws.wax line 413:43: this calls λ (line 413 of laws.wax), which wax refuses: top_level_statements(code).map(statement => {
+/home/user/wax/wax/prove/laws.wax line 123:68: this calls laws_quantified (line 411 of laws.wax), which wax refuses: split = hypotheses_split(refitted(rebuilt_statements(shaped_code, laws_quantifie …
+/home/user/wax/wax/prove/laws.wax line 203:10: this calls program_typed (line 109 of laws.wax), which wax refuses: front = program_typed(wax_folder, program, tried: tried)
+/home/user/wax/wax/prove/verify.wax line 92:10: this calls laws_typed (line 202 of laws.wax), which wax refuses: typed = laws_typed(arguments.wax_folder, door_program(arguments), tried: argumen …
+wax-beside: wax/prove/verify.wax did not compile beside /home/user/wax/data/wax-tests/wax1-98c2692115fabb58/wax-seed/wax.wasm (kept in /home/user/wax/data/wax-tests/wax1-98c2692115fabb58/wax-seed/verify.wasm.failed: the runs after this one fail at once)
+run: cannot start 
+✗ test_frames_wanted.wax compiled and ran
+— took 4 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 7 s
+— ran to its end
+/home/user/wax/wax/prove/laws.wax line 418:126: no names_nothing takes (text, Scope); the nearest:
+  names_nothing(name: text, taking: text, scope: Scope) as bool, line 477 of scope.wax
+define names_nothing(a: text, b: Scope) to take them: free = names_used(stated).unique.filter(name => not written.contains(name) and ( …
+/home/user/wax/wax/prove/laws.wax line 418:48: this calls λ (line 418 of laws.wax), which wax refuses: free = names_used(stated).unique.filter(name => not written.contains(name) and ( …
+/home/user/wax/wax/prove/laws.wax line 413:43: this calls λ (line 413 of laws.wax), which wax refuses: top_level_statements(code).map(statement => {
+/home/user/wax/wax/prove/laws.wax line 123:68: this calls laws_quantified (line 411 of laws.wax), which wax refuses: split = hypotheses_split(refitted(rebuilt_statements(shaped_code, laws_quantifie …
+/home/user/wax/wax/prove/laws.wax line 203:10: this calls program_typed (line 109 of laws.wax), which wax refuses: front = program_typed(wax_folder, program, tried: tried)
+/home/user/wax/wax/prove/verify.wax line 92:10: this calls laws_typed (line 202 of laws.wax), which wax refuses: typed = laws_typed(arguments.wax_folder, door_program(arguments), tried: argumen …
+wax-beside: wax/prove/verify.wax did not compile beside /home/user/wax/data/wax-tests/wax1-98c2692115fabb58/wax-seed/wax.wasm (kept in /home/user/wax/data/wax-tests/wax1-98c2692115fabb58/wax-seed/verify.wasm.failed: the runs after this one fail at once)
+run: cannot start 
+✗ test_modules.wax compiled and ran
+— took 6 s
+— ran to its end
+/home/user/wax/wax/prove/laws.wax line 418:126: no names_nothing takes (text, Scope); the nearest:
+  names_nothing(name: text, taking: text, scope: Scope) as bool, line 477 of scope.wax
+define names_nothing(a: text, b: Scope) to take them: free = names_used(stated).unique.filter(name => not written.contains(name) and ( …
+/home/user/wax/wax/prove/laws.wax line 418:48: this calls λ (line 418 of laws.wax), which wax refuses: free = names_used(stated).unique.filter(name => not written.contains(name) and ( …
+/home/user/wax/wax/prove/laws.wax line 413:43: this calls λ (line 413 of laws.wax), which wax refuses: top_level_statements(code).map(statement => {
+/home/user/wax/wax/prove/laws.wax line 123:68: this calls laws_quantified (line 411 of laws.wax), which wax refuses: split = hypotheses_split(refitted(rebuilt_statements(shaped_code, laws_quantifie …
+/home/user/wax/wax/prove/laws.wax line 203:10: this calls program_typed (line 109 of laws.wax), which wax refuses: front = program_typed(wax_folder, program, tried: tried)
+/home/user/wax/wax/prove/verify.wax line 92:10: this calls laws_typed (line 202 of laws.wax), which wax refuses: typed = laws_typed(arguments.wax_folder, door_program(arguments), tried: argumen …
+wax-beside: wax/prove/verify.wax did not compile beside /home/user/wax/data/wax-tests/wax1-98c2692115fabb58/wax-seed/wax.wasm (kept in /home/user/wax/data/wax-tests/wax1-98c2692115fabb58/wax-seed/verify.wasm.failed: the runs after this one fail at once)
+run: cannot start 
+✗ test_modules_wanted.wax compiled and ran
+— took 4 s
+— ran to its end
+/home/user/wax/wax/prove/laws.wax line 418:126: no names_nothing takes (text, Scope); the nearest:
+  names_nothing(name: text, taking: text, scope: Scope) as bool, line 477 of scope.wax
+define names_nothing(a: text, b: Scope) to take them: free = names_used(stated).unique.filter(name => not written.contains(name) and ( …
+/home/user/wax/wax/prove/laws.wax line 418:48: this calls λ (line 418 of laws.wax), which wax refuses: free = names_used(stated).unique.filter(name => not written.contains(name) and ( …
+/home/user/wax/wax/prove/laws.wax line 413:43: this calls λ (line 413 of laws.wax), which wax refuses: top_level_statements(code).map(statement => {
+/home/user/wax/wax/prove/laws.wax line 123:68: this calls laws_quantified (line 411 of laws.wax), which wax refuses: split = hypotheses_split(refitted(rebuilt_statements(shaped_code, laws_quantifie …
+/home/user/wax/wax/prove/laws.wax line 203:10: this calls program_typed (line 109 of laws.wax), which wax refuses: front = program_typed(wax_folder, program, tried: tried)
+/home/user/wax/wax/prove/verify.wax line 92:10: this calls laws_typed (line 202 of laws.wax), which wax refuses: typed = laws_typed(arguments.wax_folder, door_program(arguments), tried: argumen …
+wax-beside: wax/prove/verify.wax did not compile beside /home/user/wax/data/wax-tests/wax1-98c2692115fabb58/wax-seed/wax.wasm (kept in /home/user/wax/data/wax-tests/wax1-98c2692115fabb58/wax-seed/verify.wasm.failed: the runs after this one fail at once)
+run: cannot start 
+✗ test_reader.wax compiled and ran
+— took 4 s
+— ran to its end
+✓ every sample of the playground's menu has a name of its own
+/home/user/wax/wax/prove/laws.wax line 418:126: no names_nothing takes (text, Scope); the nearest:
+  names_nothing(name: text, taking: text, scope: Scope) as bool, line 477 of scope.wax
+define names_nothing(a: text, b: Scope) to take them: free = names_used(stated).unique.filter(name => not written.contains(name) and ( …
+/home/user/wax/wax/prove/laws.wax line 418:48: this calls λ (line 418 of laws.wax), which wax refuses: free = names_used(stated).unique.filter(name => not written.contains(name) and ( …
+/home/user/wax/wax/prove/laws.wax line 413:43: this calls λ (line 413 of laws.wax), which wax refuses: top_level_statements(code).map(statement => {
+/home/user/wax/wax/prove/laws.wax line 123:68: this calls laws_quantified (line 411 of laws.wax), which wax refuses: split = hypotheses_split(refitted(rebuilt_statements(shaped_code, laws_quantifie …
+/home/user/wax/wax/prove/laws.wax line 203:10: this calls program_typed (line 109 of laws.wax), which wax refuses: front = program_typed(wax_folder, program, tried: tried)
+/home/user/wax/wax/prove/verify.wax line 92:10: this calls laws_typed (line 202 of laws.wax), which wax refuses: typed = laws_typed(arguments.wax_folder, door_program(arguments), tried: argumen …
+wax-beside: wax/prove/verify.wax did not compile beside /home/user/wax/data/wax-tests/wax1-98c2692115fabb58/wax-seed/wax.wasm (kept in /home/user/wax/data/wax-tests/wax1-98c2692115fabb58/wax-seed/verify.wasm.failed: the runs after this one fail at once)
+✗ test_samples.sh exited 1
+— took 1 s
+— ran to its end
+/home/user/wax/wax/prove/laws.wax line 418:126: no names_nothing takes (text, Scope); the nearest:
+  names_nothing(name: text, taking: text, scope: Scope) as bool, line 477 of scope.wax
+define names_nothing(a: text, b: Scope) to take them: free = names_used(stated).unique.filter(name => not written.contains(name) and ( …
+/home/user/wax/wax/prove/laws.wax line 418:48: this calls λ (line 418 of laws.wax), which wax refuses: free = names_used(stated).unique.filter(name => not written.contains(name) and ( …
+/home/user/wax/wax/prove/laws.wax line 413:43: this calls λ (line 413 of laws.wax), which wax refuses: top_level_statements(code).map(statement => {
+/home/user/wax/wax/prove/laws.wax line 123:68: this calls laws_quantified (line 411 of laws.wax), which wax refuses: split = hypotheses_split(refitted(rebuilt_statements(shaped_code, laws_quantifie …
+/home/user/wax/wax/prove/laws.wax line 203:10: this calls program_typed (line 109 of laws.wax), which wax refuses: front = program_typed(wax_folder, program, tried: tried)
+/home/user/wax/wax/prove/verify.wax line 92:10: this calls laws_typed (line 202 of laws.wax), which wax refuses: typed = laws_typed(arguments.wax_folder, door_program(arguments), tried: argumen …
+wax-beside: wax/prove/verify.wax did not compile beside /home/user/wax/data/wax-tests/wax1-98c2692115fabb58/wax-seed/wax.wasm (kept in /home/user/wax/data/wax-tests/wax1-98c2692115fabb58/wax-seed/verify.wasm.failed: the runs after this one fail at once)
+run: cannot start 
+✗ test_tasks.wax compiled and ran
+— took 3 s
+— ran to its end
+/home/user/wax/wax/prove/laws.wax line 418:126: no names_nothing takes (text, Scope); the nearest:
+  names_nothing(name: text, taking: text, scope: Scope) as bool, line 477 of scope.wax
+define names_nothing(a: text, b: Scope) to take them: free = names_used(stated).unique.filter(name => not written.contains(name) and ( …
+/home/user/wax/wax/prove/laws.wax line 418:48: this calls λ (line 418 of laws.wax), which wax refuses: free = names_used(stated).unique.filter(name => not written.contains(name) and ( …
+/home/user/wax/wax/prove/laws.wax line 413:43: this calls λ (line 413 of laws.wax), which wax refuses: top_level_statements(code).map(statement => {
+/home/user/wax/wax/prove/laws.wax line 123:68: this calls laws_quantified (line 411 of laws.wax), which wax refuses: split = hypotheses_split(refitted(rebuilt_statements(shaped_code, laws_quantifie …
+/home/user/wax/wax/prove/laws.wax line 203:10: this calls program_typed (line 109 of laws.wax), which wax refuses: front = program_typed(wax_folder, program, tried: tried)
+/home/user/wax/wax/prove/verify.wax line 92:10: this calls laws_typed (line 202 of laws.wax), which wax refuses: typed = laws_typed(arguments.wax_folder, door_program(arguments), tried: argumen …
+wax-beside: wax/prove/verify.wax did not compile beside /home/user/wax/data/wax-tests/wax1-98c2692115fabb58/wax-seed/wax.wasm (kept in /home/user/wax/data/wax-tests/wax1-98c2692115fabb58/wax-seed/verify.wasm.failed: the runs after this one fail at once)
+run: cannot start 
+✗ test_timers_wanted.wax compiled and ran
+— took 4 s
+— ran to its end
