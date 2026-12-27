@@ -81,7 +81,7 @@ content_type(file: text) as text := CONTENT_TYPES.get(file.split(".").last) ?? O
 dev_answer(status: int, content: text, body: text) as text := http_text(Answer(status, content, DEV_HEADERS, body))
 
 dev_command(arguments: list<text>) as int := {
-	site.source = page_given(arguments, USAGE)
+	site.source = page_given(arguments, USAGE) ?? return EXIT_FAILED
 	port = if #arguments > 1 then int(arguments[1]) else DEV_PORT
 	site.builds = temp_dir()
 	site.stamp = site.builds + STAMP_NAME

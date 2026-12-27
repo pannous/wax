@@ -59,18 +59,17 @@ site_built(program: text, folder: text) := {
 	write("${folder}/${SCRIPTS_AT}/served-files.js", "const SERVED_FILES = new Set(${to_json(files)});\n")
 }
 
-# the page a command is given; else it says which is missing and how the command is written, and ends
-page_given(files: list<text>, usage: text) as text := {
+# the page a command is given; ø where it is missing, said with how the command is written
+page_given(files: list<text>, usage: text) as text? := {
 	if #files > 0 and files[0].ends_with(SOURCE_EXTENSION) and exists(files[0]) { return files[0] }
 	if #files > 0 { print "no page ${files[0]}, a ${SOURCE_EXTENSION} file" }
 	print usage
-	exit(EXIT_FAILED)
-	""
+	ø
 }
 
 site_command(arguments: list<text>) as int := {
 	option = arguments.find(word => word.starts_with(SITE_OPTION)) ?? SITE_OPTION
-	page = page_given(arguments.filter(word => not word.starts_with("-")), SITE_USAGE)
+	page = page_given(arguments.filter(word => not word.starts_with("-")), SITE_USAGE) ?? return EXIT_FAILED
 	named = option.split("=").drop(1).join("=")
 	folder = if named != "" then named else path_join(dirname(page), DEFAULT_SITE)
 	site_built(page, folder)
