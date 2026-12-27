@@ -88,8 +88,8 @@ answers_taken(file: text, folder: text) := {
 }
 # A record's format, read before the rest of it, which another format may write otherwise.
 class RecordFormat { format: int }
-# What this wax reads of a record: its question's digest, the records and axioms its proof uses and who checked it.
-class AnswerRecord { question: text; uses: list<any>; axioms: list<Named>; checkers: list<Named> }
+# What this wax reads of a record: its question's digest, the digests of the records and the axioms its proof uses and who checked it.
+class AnswerRecord { question: text; uses: list<text>; axioms: list<Named>; checkers: list<Named> }
 class Named { name: text }
 # A record this wax takes is kept by its question's digest; any other raises why it is refused.
 answer_read(line: text) := {

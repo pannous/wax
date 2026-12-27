@@ -37,25 +37,36 @@ REPOSITORY := "^(https://)?[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_.-]+)+$"
 
 # where a package comes from: the repository's url, the version asked for ("" for none), in the registry or on its own
 class Origin { url: text; version: text; registry: bool }
+# a pin that names its repository, `{repository: owner/repo, version: 1.2.3}`
+class Pin { repository: text; version: text? }
+# what a package's folder says of it: the repository it stands for, the tag and commit it was fetched at
+class Description { repository: text?; tag: text?; commit: text? }
 
 # the entries of a YAML file, none where there is no file
-entries_of(path: text) as map<text, any> := {
+entries_of(path: text) as map := {
 	entries = if exists(path) then parse_yaml(read(path)) else ø
 	if entries is ø then {} else if entries is map then entries else raise "${path} is no list of `name: value` lines"
 }
-/* where packages.wax sends a package: `1.0.0` the registry's tag, `owner/repo` or a git url with `@version` or its
-   default branch, `{repository: owner/repo, version: 1.2.3}`; without a line the registry's highest version */
-origin_of(name: text, pins: map<text, any>) as Origin := {
-	if not pins.has(name) { return Origin(REGISTRY, "", yes) }
-	pin = pins[name]
-	if pin is map { return Origin(repository_url(written_text(name, pin["repository"])), if keys(pin).contains("version") then version_written(name, pin["version"]) else "", no) }
-	parts = written_text(name, pin).split(VERSION_MARK)
-	if parts#1 matches VERSION { return Origin(REGISTRY, parts#1, yes) }
-	Origin(repository_url(parts#1), if #parts > 1 then version_written(name, parts#2) else "", no)
+described(path: text) as Description := entries_of(path) cast Description
+# where the packages.wax of a project sends each package it names
+pins_of(project: text) as map<text, Origin> := {
+	pins: map<text, Origin> = {}
+	for name, pin in entries_of("${project}/${PINS_FILE}") { pins[name] = origin_of(name, pin) }
+	pins
 }
-# a pin's part as text; 1.10 is read as the number 1.1, so it is refused, never taken for a version
-written_text(name: text, part: any) as text := if part is text then part else raise "${PINS_FILE}: ${name}: write a version as 1.2.3, a repository as owner/repo"
-version_written(name: text, part: any) as text := if written_text(name, part) matches VERSION then written_text(name, part) else raise "${PINS_FILE}: ${name}: ${part} is no version, write 1.2.3"
+/* where a pin sends its package: `1.0.0` the registry's tag, `owner/repo` or a git url with `@version` or its default
+   branch, or a Pin's fields; 1.10 is read as the number 1.1, so it is refused, never taken for a version */
+origin_of(name: text, pin: text) as Origin := {
+	parts = pin.split(VERSION_MARK)
+	if parts#1 matches VERSION { return Origin(REGISTRY, parts#1, yes) }
+	Origin(repository_url(parts#1), if #parts > 1 then version_checked(name, parts#2) else "", no)
+}
+origin_of(name: text, fields: map) as Origin := {
+	pin = fields cast Pin
+	Origin(repository_url(pin.repository), if pin.version == ø then "" else version_checked(name, pin.version!), no)
+}
+origin_of(name: text, pin: number) as Origin := raise "${PINS_FILE}: ${name}: write a version as 1.2.3, a repository as owner/repo"
+version_checked(name: text, version: text) as text := if version matches VERSION then version else raise "${PINS_FILE}: ${name}: ${version} is no version, write 1.2.3"
 repository_url(written: text) as text := {
 	if not written matches REPOSITORY { raise "${PINS_FILE}: ${written} is no repository: write owner/repo or an ${SECURE} address" }
 	if written.starts_with(SECURE) then written else GITHUB + written
@@ -79,7 +90,7 @@ tag_wanted(name: text, origin: Origin) as text? := {
 # a downloaded package wax does not take, refused before it gets its name
 package_checked(name: text, folder: text, listed: text) := {
 	if not exists("${folder}/${name}.wax") { raise "package ${name} holds no ${name}.wax" }
-	if entries_of("${folder}/${MANIFEST_FILE}").has("repository") {
+	if described("${folder}/${MANIFEST_FILE}").repository != ø {
 		raise "package ${name} stands for a repository with a prebuilt library, which wax does not fetch yet"
 	}
 	for line in listed.split("\n") {
@@ -124,14 +135,15 @@ downloaded(name: text, packages: text, origin: Origin) as bool := {
 fetched(name: text, project: text) as text? := {
 	if not name matches PACKAGE_NAME { raise "${name} is no package name: small letters, digits and _" }
 	inside = "${PACKAGES_FOLDER}/${name}"
-	origin = origin_of(name, entries_of("${project}/${PINS_FILE}"))
+	# without a pin the registry's highest version
+	origin = pins_of(project).get(name) ?? Origin(REGISTRY, "", yes)
 	home = holding_above("${project}/${PINS_FILE}", folder => exists("${folder}/${inside}"))
 	if home == ø and sandboxed() { raise "the package ${name} is not here, and wax --sandbox fetches none: wax fetch ${name} does" }
 	if home == ø { return if downloaded(name, "${project}/${PACKAGES_FOLDER}", origin) then "${project}/${inside}" else ø }
 	folder = "${home!}/${inside}"
-	record = entries_of("${folder}/${FETCHED_RECORD}")
-	if origin.version == "" or not record.has("commit") { return folder }
-	there = "${record["tag"]}"
+	record = described("${folder}/${FETCHED_RECORD}")
+	if origin.version == "" or record.commit == ø { return folder }
+	there = record.tag ?? ""
 	if not [name + VERSION_MARK + origin.version, origin.version, "v" + origin.version].contains(there) { raise "${PINS_FILE} pins ${name} ${origin.version}, ${folder} holds ${there}: remove that folder to fetch the pinned one" }
 	folder
 }
@@ -183,7 +195,7 @@ program_fetched(file: text) := {
 }
 names_fetched(names: list<text>) := {
 	project = project_of("./${PINS_FILE}")
-	wanted = if names is empty then entries_of("${project}/${PINS_FILE}").keys else names
+	wanted = if names is empty then pins_of(project).keys else names
 	if wanted is empty { raise "no package named, and no ${PINS_FILE} here or above names one" }
 	for name in wanted {
 		folder = fetched(name, project)
