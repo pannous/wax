@@ -111,10 +111,12 @@ memory_free_bytes() {
 MEMORY_TO_START=$((MEMORY_RESERVED + JOB_PEAK_MEMORY))
 MEMORY_TO_STOP=$JOB_PEAK_MEMORY
 memory_below() { [ "$(memory_free_bytes)" -lt "$1" ]; }
+# at least one: a run alone starts whatever the memory (scripts/job-slot.sh memory_to_start)
 job_slots() {
 	cat "$slot_store/job-slots/count" 2>/dev/null && return
-	local by_cores=$(job_cores) by_memory=$(( ($(memory_bytes) - MEMORY_RESERVED) / JOB_PEAK_MEMORY ))
+	local by_cores=$(job_cores) memory=$(memory_bytes)
+	[ "$by_cores" -ge 1 ] && [ "${memory:-0}" -ge 1 ] || { echo "job_slots: getconf or memory_bytes read nothing (cores $by_cores, memory ${memory:-0}); write a count to $slot_store/job-slots/count" >&2; return 1; }
+	local by_memory=$(( (memory - MEMORY_RESERVED) / JOB_PEAK_MEMORY ))
 	local slots=$(( by_cores < by_memory ? by_cores : by_memory ))
-	[ "$slots" -ge 1 ] || { echo "job_slots: $slots job slots (cores $by_cores, memory $by_memory): memory_bytes or getconf read nothing; write a count to $slot_store/job-slots/count" >&2; return 1; }
-	echo "$slots"
+	echo $(( slots > 1 ? slots : 1 ))
 }

@@ -44,6 +44,11 @@ release_slots() { rm -f "$scratch/gate"; }
 # the log as one line
 log_line() { tr '\n' ' ' <"$scratch/log"; }
 
+# job_slots_with <bytes of memory>: the slots of a machine with that much, no count written
+job_slots_with() { (slot_store=$scratch/none; memory=$1; memory_bytes() { echo "$memory"; }; job_slots); }
+check "a machine with less memory than the reserve has one job slot" "$(job_slots_with $((4 << 30)))" "1"
+check "a machine whose memory is not read has none" "$(job_slots_with "" 2>&1 | grep -o 'read nothing')" "read nothing"
+
 fresh_store 1
 hold_slot
 for name in A B C D; do job_slot_run $name; done

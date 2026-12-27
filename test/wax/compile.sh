@@ -6,6 +6,9 @@ tree="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 source_compiler="$tree/wax/compiler.wax"
 source "$tree/scripts/lib/wax-beside.sh"
 source "$tree/scripts/lib/platform.sh"
+source "$tree/wax/extensions/native/wabt.sh"
+# with no wasm2c on PATH, the one a release of wax carries beside itself
+PATH="$PATH:$(dirname "$(readlink -f "$wax")")/$WABT_RELEASE/bin"
 # the folder runs go in, and the compilers built, one folder each named by their inputs (wax_compiler_key), in the store
 # every tree shares, else in the tree's data/ (scripts/lib/platform.sh)
 data=$(wax_tree_data "$tree") || exit 1
