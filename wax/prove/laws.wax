@@ -562,7 +562,7 @@ statement_proved(e: Environment, name: text, statement: Term) as bool := {
 	if theorem_given(e, name, statement) { return yes }
 	asked = if QUESTIONS.kept then theorem_asked(e, name, statement) else ø
 	if asked != ø { asked_openly(asked!, Question(statement, law: name)) }
-	proof = proof_found(elaboration(e, []), statement, [])
+	proof = lemmas_kept(e, () => proof_found(elaboration(e, []), statement, []))
 	if proof == ø and not record_answers(e, name, statement) { return no }
 	if asked != ø { answered(asked!) }
 	if proof != ø { declared(e, Declaration(name, [], statement, Theorem(proof!))) }
@@ -591,10 +591,9 @@ proof_verdict(law: TypedLaw, d: Declaration) as TypedVerdict := if not d.kind is
 by_answer(by: ByHole, split: Split) as Term? := {
 	e = TYPES.environment
 	steps = (1 to #by.laws).list().map(at => {
-		law_node = by.laws#at
-		name = match law_node { Get(_, law_name) => law_name; _ => law_node }
+		name = cited(by.laws#at)
 		given = if at <= #by.values then by.values#at else ø
-		STEPS.get(text(name)) ?? law_step(lemma(e, text(name), by.function, split) ?? unproved_refused(name), given)
+		STEPS.get(name) ?? law_step(lemma(e, name, by.function, split) ?? unproved_refused(name), given)
 	})
 	elaborated_over(by.c, el => {
 		goal = by_goal(el, by)
@@ -627,7 +626,7 @@ lemma_proved(e: Environment, name: text, function: (text) -> Term?, split: Split
 }
 /* why a law a `by` names is no lemma: a law stated but not proved, the program's or a used module's, proves nothing,
    and a name nothing defines refuses the proof with its fix-it, a misspelt law never left assumed */
-unproved_refused(law: Node) := if declared_constant(LAW_FUNCTION + text(law)) is ø then refused(PROOF_REFUSED, "by ${law}: ${nothing_defines(law)}; a by names a law the program or the library defines: check its spelling") else refused(PROOF_REFUSED, "refused by unproved law: ${law} is Tested, so it proves nothing")
+unproved_refused(law: text) := if declared_constant(LAW_FUNCTION + law) is ø then refused(PROOF_REFUSED, "by ${law}: ${nothing_defines(symbol(law))}; a by names a law the program or the library defines: check its spelling") else refused(PROOF_REFUSED, "refused by unproved law: ${law} is Tested, so it proves nothing")
 /* A law's statement over its function's binders as the kernel states it: each parameter, a subtype's value carrying
    the proof of its condition, then each hypothesis at the parameters, over `statement == yes`, its function's value at
    them, `Π n: nat, …` */

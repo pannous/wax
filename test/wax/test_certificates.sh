@@ -23,6 +23,24 @@ proved() { "$wax" verify "$@" "$folder/let_result.wax" 2>/dev/null | head -1; }
 check "wax verify writes the certificates of the proofs it found beside the program" "$(proved) $(test -s "$own" && echo written)" "r: Proved written"
 check "a law proved with the certificates of an earlier run is proved" "$(proved)" "r: Proved"
 check "wax verify --again trusts no certificate and writes them afresh" "$(printf 'no certificates' >"$own"; echo $("$wax" verify --again "$folder/let_result.wax" 2>&1 | grep -c 'let_result.certs holds') $(proved) $("$wax" verify "$folder/let_result.wax" 2>&1 | grep -c 'let_result.certs holds'))" "0 r: Proved 0"
+# a later run takes every certificate an earlier one wrote and says so by saying nothing; a changed definition is proved or
+# refused anew, also where a law rests on it through a law of an earlier run
+printf 'grown(n: int) as int := n + 1\nlaw grows(n: int): grown(n) > n\n' >"$folder/later.wax"
+later() { "$wax" verify "$folder/later.wax" 2>&1 | grep -v '^rests on'; }
+check "a second wax verify of a law found by searching turns no certificate down" "$(later; later)" "grows: Proved
+grows: Proved"
+printf 'law again(n: int): grown(n) > n := by grows\n' >>"$folder/later.wax"
+check "a law by a law of an earlier run turns no certificate down in the next" "$(later; later)" "grows: Proved
+again: Proved
+grows: Proved
+again: Proved"
+cp "$tree/samples/proofs/√2_irrational.wax" "$tree/samples/proofs/helpers.wax" "$folder/"
+cited_axioms() { "$wax" verify "$folder/√2_irrational.wax" 2>&1 | grep -cE '^certificates:|^√2 ∉ ℚ: Proved'; }
+check "a proof by a module's axioms turns no certificate down in the next run" "$(cited_axioms; cited_axioms)" "1
+1"
+printf 'grown(n: int) as int := n - 5\nlaw grows(n: int): grown(n) > n\nlaw again(n: int): grown(n) > n := by grows\n' >"$folder/later.wax"
+check "a changed definition gets the changed program's verdicts" "$(later | grep -v '^certificates:')" "grows: FAILED, counterexample n = 0
+again: FAILED, counterexample n = 0"
 # a wax without its certificate file, or with one wax's key did not sign, says so in a line and proves by searching
 cloned "$(dirname "$wax")" "$folder/bin" && rm -f "$folder/bin/wax-seed/types/types.certs"*
 cloned_verified() { "$folder/bin/wax" verify "$folder/let_result.wax"; }
