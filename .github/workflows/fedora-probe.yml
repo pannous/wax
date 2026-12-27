@@ -10,26 +10,27 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15]
-        wasm2c: [none, bundled]
+        include:
+        - { os: ubuntu-24.04, target: x86_64-unknown-linux-gnu }
+        - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu }
+        - { os: macos-15, target: aarch64-apple-darwin }
+        - { os: macos-15-intel, target: x86_64-apple-darwin }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-    - name: wax installed from a release's archive
+    - name: wax installed from a release's archive, linked as brew links it
       run: |
-        case $(uname -s) in Darwin) t=aarch64-apple-darwin ;; *) t=x86_64-unknown-linux-gnu ;; esac
         gh run download 52036353376 -R "$GITHUB_REPOSITORY" -n packages -D dist
-        mkdir "$HOME/wax-installed" && tar -xJf dist/wax-v0.1.0-$t.tar.xz -C "$HOME/wax-installed" && rm -rf dist
-        echo "$HOME/wax-installed" >>"$GITHUB_PATH"
-        [ "${{ matrix.wasm2c }}" = none ] || echo "$HOME/wax-installed/wasm2c-gc-5/bin" >>"$GITHUB_PATH"
+        mkdir "$HOME/wax-installed" "$HOME/linked" && tar -xJf dist/wax-v0.1.0-${{ matrix.target }}.tar.xz -C "$HOME/wax-installed" && rm -rf dist
+        ln -s "$HOME/wax-installed/wax" "$HOME/linked/wax" && echo "$HOME/linked" >>"$GITHUB_PATH"
     - name: what the machine has
-      run: which wax wasm2c cc rsync bash; bash --version | head -1; (free -g || sysctl hw.memsize) 2>/dev/null; true
+      run: which wax cc bash; which wasm2c || echo "no wasm2c"; bash --version | head -1; free -g 2>/dev/null || sysctl hw.memsize
     - name: a clone built
       run: |
-        git clone -q --depth 1 -b first-release "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" wax && cd wax
+        git clone -q --depth 1 -b build-from-clone "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" wax && cd wax
         time bash test/wax/test_hello.sh
     - name: where the new wax is
       if: always()
-      run: cd wax && git status --short | head; find . -name wax -type f -perm -u+x | head; for w in $(find . -path '*/bin/wax' -type f | head -1); do $w version; $w '1+1'; done
+      run: cd wax && git status --short | head; for built in data/wax-tests/wax1-*/bin/wax; do ls -l "$built"; "$built" version; "$built" '1+1'; done
