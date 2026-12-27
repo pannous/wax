@@ -207,12 +207,14 @@ holes_after(s: TypingState) as Checker := {
 }
 parameters_entered(typed: TypedFunction, c: Checker, s: TypingState, by_key: map<text, TypedFunction>) as list<Local> := {
 	locals: list<Local> = []
+	# a function value's types name the parameters around it too, `p: a` of `p => f(p)` in a law over a
+	around = locals_entered(s.gamma_at.get(typed.function.key) ?? fresh_reading(c, by_key, s))
 	names = parameter_nodes(typed)
 	for at in 1 to #typed.arguments {
 		before = fresh_reading(c, by_key, s).under(locals, names.take(at - 1).map(place_key))
 		type = typed.arguments#at
 		held = held_read(declared_type(parameters_of(typed)#at), parameters_of(typed).take(at - 1), typed, type, reading_frame(typed, s, before), () => before, s)
-		locals += [entered(c, text(names#at), held ?? entered_type(parameters_named(type, locals), kernel_type, c, s))]
+		locals += [entered(c, text(names#at), held ?? entered_type(parameters_named(type, around + locals), kernel_type, c, s))]
 	}
 	locals
 }
@@ -1268,7 +1270,8 @@ value_type_filled(typed: TypedFunction, s: TypingState, signature: Term? = ø) :
 	c = holes_after(s)
 	locals = captures.map(capture => entered(c, "·capture", DATA_TERM))
 	value = if signature != ø and not own then signature! else kernel_headed(parts_as(filled(s.el, function_type_of(typed.arguments.drop(if own then 1 else 0), typed.result ?? return)), part => locals#((1 to #captures).list().find(at => same(captures#at, part)) ?? return ø).variable), c, s)
-	kept_by(word, lambdas(locals, value))
+	# a function between propositions is a proof, no data: its word stays assumed
+	if not is_proposition(c, value) { kept_by(word, lambdas(locals, value)) }
 }
 /* a subtype's condition function, once the kernel defines it, keeps the promise of the holds its subtype was given
    (core/type_notation.wax subset_assumed): the kernel checks the function at the holds' own type */
