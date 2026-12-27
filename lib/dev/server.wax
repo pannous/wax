@@ -19,19 +19,8 @@ DEV_SCRIPT := "dev.js"
 PAGE_END := "</body>"
 INDEX := "/index.html"
 STAMP_NAME := "/built"
-CONTENT_TYPES := {
-	"html": "text/html; charset=utf-8"
-	"js": "text/javascript"
-	"wasm": "application/wasm"
-	"json": "application/json"
-	"css": "text/css"
-	"txt": "text/plain; charset=utf-8"
-	"svg": "image/svg+xml"
-	"png": "image/png"
-}
-OTHER_CONTENT := "application/octet-stream"
-# the page's Workers share memory only cross-origin isolated; and a reloaded page asks anew, never a cached build
-DEV_HEADERS := ["Cross-Origin-Opener-Policy: same-origin", "Cross-Origin-Embedder-Policy: require-corp", "Cache-Control: no-store"]
+# a reloaded page asks anew, never a cached build
+DEV_HEADERS := keys(SITE_HEADERS).map(name => "${name}: ${SITE_HEADERS[name]}") + ["Cache-Control: no-store"]
 
 /* what the server has built: the build folders live under one fresh folder, one a version, so a failed build leaves the
    last good one serving; the failure the compiler's words, kept for the page */
@@ -77,7 +66,6 @@ answered(path: text) as text := {
 	if path == "/" or path == INDEX { body = body.replace(PAGE_END, "<script>\n${dev_script()}\n</script>\n${PAGE_END}") }
 	dev_answer(200, content_type(file), body)
 }
-content_type(file: text) as text := CONTENT_TYPES.get(file.split(".").last) ?? OTHER_CONTENT
 dev_answer(status: int, content: text, body: text) as text := http_text(Answer(status, content, DEV_HEADERS, body))
 
 dev_command(arguments: list<text>) as int := {

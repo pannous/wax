@@ -1,19 +1,16 @@
-/* `wax app [check] <file>` (wiki/cli.md): the page the program draws in a window of the system's web view, its handlers
-   live, till the window is closed (lib/app/window.wax); `check` prints the text the page shows instead, read in a hidden
-   web view, no window. A program with check lines (`# check: click "+1", click "+1" → count: 2`) is checked instead: each
-   line from a fresh run, its steps done as a visitor does them, the page's text then holding the text after →. The program
-   is run as a module of a line of wax that names the page's module first */
+/* `wax app check <file>` (wiki/cli.md): the text the page shows, read in a hidden web view of the system, no window. A
+   program with check lines (`# check: click "+1", click "+1" → count: 2`) is checked instead: each line from a fresh run,
+   its steps done as a visitor does them, the page's text then holding the text after →. The program is run as a module of
+   a line of wax. `wax app <file>` shows the page in a window (lib/app/window.wax), run by the native wax itself */
 use os
 use file
-use c
 use lib.host.native.webview
 use lib.host.native.platform
 
 THIS_FILE := "app/command.wax"
 CHECK_WORD := "check"
 USAGE := "wax app [check] <page.wax>  the page in a window of the system's web view (check: the text it shows, or its # check: lines checked, no window)"
-WINDOW_MODULE := "window"
-STEPS_MODULE := "steps"
+STEPS_MODULE := "/app/steps.wax"
 PAGE_START := "<"
 CHECK_PREFIX := "# check: "
 CHECK_ARROW := " → "
@@ -22,16 +19,12 @@ QUOTE := "\""
 STEP_BREAK := ","
 BLANK := " "
 EXIT_FAILED := 1
-# the exit status is the high byte of what C's system answers
-STATUS_UNIT := 256
 
-# the sh line running the program as a module after the one of this folder, then what is said
-page_run(module: text, file: text, said: text, options: text = "") as text := {
-	program = "use ${show("${library_folder()}/app/${module}.wax")}; use ${show(file)}; ${said}"
-	wax_command("${options}${quoted_path(program)}")
-}
 # the page the program shows after the steps, its HTML; the run's failure raises
-page_html(file: text, steps: text) as text := command(page_run(STEPS_MODULE, file, "print to_html(visited(document(), ${show(steps)}))", "--no-window "))
+page_html(file: text, steps: text) as text := {
+	program = "use ${show(library_folder() + STEPS_MODULE)}; use ${show(file)}; print to_html(visited(document(), ${show(steps)}))"
+	command(wax_command("--no-window ${quoted_path(program)}"))
+}
 is_page(html: text) as bool := html.trim().starts_with(PAGE_START)
 
 /* a check's steps as lib/app/steps.wax takes them, one a line, the words by tabs: `click "+1", type "name" "Ann"` is
@@ -91,22 +84,17 @@ shows_no_page(file: text, shown: text) as int := {
 }
 
 app_command(arguments: list<text>) as int := {
-	checking = #arguments > 0 and arguments[0] == CHECK_WORD
-	files = if checking then arguments[1 ..] else arguments
-	if #files != 1 {
+	if #arguments != 2 or arguments[0] != CHECK_WORD {
 		print USAGE
 		return EXIT_FAILED
 	}
-	file = files[0]
+	file = arguments[1]
 	check_lines = read(file).split("\n").filter(line => line.starts_with(CHECK_PREFIX))
-	if checking and #check_lines > 0 { return if checks_failed(file, check_lines) == 0 then 0 else EXIT_FAILED }
-	if checking {
-		html = page_html(file, "")
-		if not is_page(html) { return shows_no_page(file, html) }
-		print webview_page_text(html)
-		return 0
-	}
-	system(page_run(WINDOW_MODULE, file, "window_run()", if windowless() then "--no-window " else "")) ÷ STATUS_UNIT
+	if #check_lines > 0 { return if checks_failed(file, check_lines) == 0 then 0 else EXIT_FAILED }
+	html = page_html(file, "")
+	if not is_page(html) { return shows_no_page(file, html) }
+	print webview_page_text(html)
+	0
 }
 
 # the program being run, not a module used by one
