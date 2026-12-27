@@ -36,17 +36,21 @@ run_option(name: text) as text? := {
 windowless() as bool := run_option("no-window") != ø
 # no sound plays (`--mute`)
 muted() as bool := run_option("mute") != ø
+# a program not trusted (`--sandbox`): no process, C library, environment or file outside the current folder
+sandboxed() as bool := run_option("sandbox") != ø
+# a program run and waited for, but under --sandbox, where the native wax starts none
+process_ran(words: list<text>) as Ran := if sandboxed() then raise "capability denied: ${words#1}, as wax --sandbox starts no process" else run(words)
 
 # a path, or any text, as one word of a sh line: in single quotes, each ' in it as '\''
 quoted_path(path: text) as text := "'" + path.replace("'", "'\\''") + "'"
 
 /* `command("ls | wc -l")`: a sh line run, what it printed; the explicit opt-in to text as shell. A failing line raises
    its exit status and what it said on stderr */
-command(line: text) as text := printed(run(["sh", "-c", line]), "sh -c " + line)
+command(line: text) as text := printed(process_ran(["sh", "-c", line]), "sh -c " + line)
 # `sh "crontab -l"`: a command written as sh writes it, its words split at blanks, as exec takes them
 sh(line: text) as list<text> := line.split(" ").filter(word => word != "")
 # `exec(["crontab", "-l"])`: the argument vector run without a shell's expansions, what it printed; a failure raises
-exec(words: list<text>) as text := printed(run(words), words.join(" "))
+exec(words: list<text>) as text := printed(process_ran(words), words.join(" "))
 # `exec sh "ls -l"`: the line's words as its writing splits them, no shell; `exec("sh", "ls -l")` the same (wiki/cli.md)
 SH_WRITING := "sh"
 exec(split: (text) -> list<text>, line: text) as text := exec(split(line))

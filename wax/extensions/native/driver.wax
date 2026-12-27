@@ -617,14 +617,17 @@ script_ran(command: list<text>) := exit(system(command.join(" ")) ÷ STATUS_UNIT
 /* the command line with the run's options taken off it, each before the program: its caps, `--memory-gb <n>`,
    `--seconds <n>`, and its heap, `--heap-mb <n>` (run.wax memory_cap_gb, time_cap_seconds, heap_mb); the options told
    to the programs it runs, `--no-window` as a line `no-window=yes` (main.c run_options), which also stops a window or
-   sound device opened (run.wax windowless), `--no-gc`, which also runs them without a collector (run.wax collector),
-   `--backtrace`, which has their machine code ask the clock (run.wax interruption), and `--portable` (run.wax portable); and the options handed to the
+   sound device opened (run.wax windowless), `--sandbox` (sandbox_begun), `--no-gc`, which also runs them without a
+   collector (run.wax collector), `--backtrace`, which has their machine code ask the clock (run.wax interruption), and
+   `--portable` (run.wax portable); and the options handed to the
    program's compile, `--stage-costs` (compiler.wax compile_options) */
+sandbox_given: bool = no
 options_taken(given: list<text>) as list<text> := {
 	global memory_cap_gb
 	global time_cap_seconds
 	global trial_cap_seconds
 	global windowless
+	global sandbox_given
 	global heap_mb
 	global collector
 	global interruption
@@ -642,6 +645,7 @@ options_taken(given: list<text>) as list<text> := {
 		else {
 			told = told + bytes_between(option, 2, byte_count(option)) + "=yes\n"
 			windowless = windowless or NoWindow == option
+			sandbox_given = sandbox_given or Sandbox == option
 			if NoGc == option { collector = NO_COLLECTOR }
 			if Backtrace == option { interruption = INTERRUPTED }
 			if Portable == option { portable = yes }
@@ -678,6 +682,20 @@ ran(action: Action, words: list<text>) := match action {
 	Action.Module => module_file_ran(words)
 	Action.Program => program_ran(words)
 }
+/* what runs next is the program of a `wax --sandbox`, no longer wax's own compile of it (run.wax sandboxed); only a
+   command that runs one program takes the option, so none runs code outside the sandbox it was given for */
+SANDBOXED_ACTIONS: list<Action> := [Action.Program, Action.Module]
+sandbox_begun() := {
+	global sandbox_given
+	global sandboxed = sandbox_given
+}
+sandbox_checked(action: Action) := {
+	global sandbox_given
+	if sandbox_given and not SANDBOXED_ACTIONS.contains(action) {
+		eprint("wax: --sandbox runs a program: wax --sandbox app.wax")
+		exit(2)
+	}
+}
 # the console, on a terminal after the version, as warp's console starts
 console_started(words: list<text>) := {
 	global collector
@@ -688,6 +706,7 @@ console_started(words: list<text>) := {
 # a compiled module, `wax m.wasm [arguments…]`: run as it is, its arguments from its file on
 module_file_ran(words: list<text>) := {
 	global run_input = words#2
+	sandbox_begun()
 	if not module_ran(module_loaded(words#2), followed(words#2, words, 3), words#2) { ended(run_status()) }
 }
 /* the program's module, compiled or kept from an earlier run; then run: the module, the program's arguments after its
@@ -710,11 +729,16 @@ run_begun(program: text) as text := {
 }
 # a program's module run, or the run ended where there is none; a program given as code has no file to be told
 built_ran(module: int, words: list<text>, code: text) := {
+	global sandboxed
 	if module == 0 { ended(run_status()) }
 	named = source_named(words#2, code)
 	if code is empty { wax_run_options_set("${wax_run_options()}${PROGRAM_OPTION}=${named}\n") }
+	sandbox_begun()
 	if not module_ran(module, followed(named, words, 3), named) {
 		status = run_status()
+		if sandboxed { eprint("wax: --sandbox lets it read and write files only in ${realpath(".", 0)}") }
+		# the program is over: what compiles it again for the raise's place is wax's own
+		global sandboxed = no
 		raise_place_said(named, code)
 		ended(status)
 	}
@@ -732,6 +756,7 @@ if command.words is not empty and words.drop(2).any(word => HELP_OPTIONS.contain
 	ended(0)
 }
 compile_options = compile_options + command.compiled_with
+sandbox_checked(command.action)
 ran(command.action, if command.words is empty then words else followed(words#1, words, 3))
 # (an exit, not a value: the program shows none, so its module holds no text)
 ended(0)

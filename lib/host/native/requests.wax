@@ -1,11 +1,19 @@
 # The requests of `use net`, made by curl, run by its argument vector, so no shell sees the URL; in a page the browser makes
-# them (web/playground/native/requests.wax)
+# them (web/playground/native/requests.wax), under --sandbox the native wax, as the program may start no process
 use os
+use text
+use foreign
 
-# curl's words for every request: silent but for its errors, following redirects, an error answer a failure
-CURL := ["curl", "-sSL", "--fail-with-body"]
+# curl's words for every request: silent but for its errors, following redirects, an error answer a failure, each URL as it is written
+CURL := ["curl", "-sSL", "--fail-with-body", "--globoff"]
+# curl's exit status, a line end, and the answer or what curl said (wax/extensions/native/main.c)
+sandbox_requested(url: text, headers: text, body: text, posting: i64): bytes from 'c'
 
-got(url: text, headers: list<text>): text := curled(url, headers, [])
-posted(url: text, headers: list<text>, body: text): text := curled(url, headers, ["--data-binary", body])
-# each header, then the request's own words, the URL last
-curled(url: text, headers: list<text>, request: list<text>): text := exec(CURL + headers.flat_map(line => ["-H", line]) + request + [url])
+got(url: text, headers: list<text>): text := requested(url, headers, ø)
+posted(url: text, headers: list<text>, body: text): text := requested(url, headers, body)
+# each header, then the posted body, the URL last
+requested(url: text, headers: list<text>, body: text?): text := {
+	if sandboxed() { return answered_text(url, split_off(sandbox_requested(url, headers.join("\n"), body ?? "", if body is ø then 0 else 1), "\n")) }
+	exec(CURL + headers.flat_map(line => ["-H", line]) + (if body is ø then [] else ["--data-raw", body!]) + [url])
+}
+answered_text(url: text, answer: list<text>): text := printed(Ran(int(answer#1), without_line_ends(answer#2), without_line_ends(answer#2)), "a request of ${url}")

@@ -47,6 +47,8 @@ compiler_hash() as int := {
    (wax.wasm's: wax-<hash>.cwasm). This wasmtime reads its own machine code there, or compiles and writes it for the
    next run. A missing module is reported and returns 0. */
 module_loaded(path: text) as int := {
+	global sandboxed
+	if sandboxed { return module_compiled(path) }
 	size_at = host_block(8)
 	bytes = file_read(path, size_at)
 	if bytes == 0 { return said_none("wax: no module at ${path}") }

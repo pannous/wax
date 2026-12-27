@@ -1,0 +1,47 @@
+# `wax --sandbox program.wax` (wiki/cli.md Sandbox): a program not trusted, run by the wax command on the PATH in a folder
+# of its own: it reaches the network and writes there, and nothing outside
+use os
+use test.check
+use test.wax.scripted
+
+folder = staged("home")
+command("rm -rf ${quoted_path(folder)} ${quoted_path(staged("outside.txt"))}; mkdir -p ${quoted_path(folder)}; ln -s ../outside.txt ${quoted_path(folder + "/link.txt")}")
+# what a program not trusted says and prints
+untrusted(name: text, code: text): Ran := run(["wax", "--sandbox", absolute_path(written(name, code))], folder: folder, merged: yes)
+denied(name: text, code: text): bool := { said = untrusted(name, code); said.status != 0 and said.out.contains("capability denied") and said.out.contains("--sandbox") }
+
+check("a command is refused", denied("exec", "exec(\"sh\", \"echo hi\")"), yes)
+check("C's own functions are refused, however they are named", [denied("system", "use c\nsystem(\"echo hi\")"), denied("own", "shell(line: text): i32 from 'c'\nsystem(command: text): i32 from 'c'\nsystem(\"echo hi\")")], [yes, yes])
+check("C's memory is not read", denied("peek", "use foreign\nc_copied(4096, 8)"), yes)
+check("a library of C is refused", denied("library", "use sqlite3\nsqlite3_open(\":memory:\")"), yes)
+check("a file in the folder is written and read", untrusted("inside", "write(\"a.txt\", \"kept\")\nprint read(\"a.txt\")").out, "kept")
+outside = [untrusted("above", "write(\"../outside.txt\", \"a\")"), untrusted("linked", "write(\"link.txt\", \"a\")"), untrusted("rooted", "write(${show(absolute_path(staged("outside.txt")))}, \"a\")")]
+check("a file outside is not written", [outside.any(said => said.status == 0), exists(staged("outside.txt"))], [no, no])
+command("echo secret > ${quoted_path(staged("secret.txt"))}; ln -sf ../secret.txt ${quoted_path(folder + "/seen.txt")}")
+secret = show(absolute_path(staged("secret.txt")))
+reads = [untrusted("read_above", "print read(\"../secret.txt\")"), untrusted("read_linked", "print read(\"seen.txt\")"), untrusted("read_rooted", "print read(${secret})")]
+check("a file outside is not read", reads.any(said => said.status == 0 or said.out.contains("secret\n")), no)
+check("the refusal names the file and the option", [reads#1.out.contains("../secret.txt"), reads.all(said => said.out.contains("--sandbox"))], [yes, yes])
+check("nor listed, nor said to be there", [untrusted("listed", "print list_files(\"..\")").out.contains("secret.txt"), untrusted("there", "print exists(${secret})").out], [no, "no"])
+check("a file of the folder is read by its whole path", untrusted("whole", "print read(${show(absolute_path(folder + "/a.txt"))})").out, "kept")
+check("the environment is not seen", untrusted("environment", "use os\nprint env(\"HOME\") ?? \"none\"").out, "none")
+check("the refusal says where files are written", outside.all(said => said.out.contains("--sandbox")), yes)
+
+# a used module (`use "two.wasm"`) in the folder is linked, one outside is not read
+module_of_two(place: text): text := command("cd ${quoted_path(place)} && wax build --wasm two.wax")
+for place in [folder, staged("")] { write(path_join(place, "two.wax"), "double(x: int) as int := 2 * x\n"); module_of_two(place) }
+uses_two(place: text): text := "use ${show(absolute_path(path_join(place, "two.wasm")))}\nprint double(4)"
+check("a module of the folder is used", untrusted("near", uses_two(folder)).out, "8")
+check("a module outside is refused", denied("far", uses_two(staged(""))), yes)
+
+# a server of the folder, at a port it says
+server = int(command("cd ${quoted_path(folder)} && python3 -u -m http.server 0 --bind 127.0.0.1 >server.txt 2>&1 & echo $!").trim())
+for turn in 1 to 100 { if not (exists(folder + "/server.txt") and read(folder + "/server.txt").contains("port ")) { sleep_ms(100) } }
+address = "http://127.0.0.1:" + first_match(read(folder + "/server.txt"), "port ([0-9]+)")!.replace("port ", "")
+check("fetch reaches the network", untrusted("fetched", "use net\nprint fetch(\"${address}/a.txt\")").out, "kept")
+check("an answer of an error raises", untrusted("missing", "use net\nprint fetch(\"${address}/none.txt\")").out.contains("404"), yes)
+check("a header is no file", denied("header", "use net\nprint fetch(\"${address}/a.txt\", {\"@/etc/hosts\": \"\"})"), yes)
+check("a file is no address", untrusted("filed", "use net\nprint fetch(\"file:///etc/hosts\")").status != 0, yes)
+command("kill ${server}")
+check("a failing program says its line", untrusted("failing", "x = 1\nraise \"stopped\"").out.contains("failing.wax line 2"), yes)
+check("only a program is run so", run(["wax", "--sandbox", "test"], merged: yes).status, 2)
