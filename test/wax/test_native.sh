@@ -779,6 +779,15 @@ unreadable_said() { chmod 000 "$stage"/kept/wax-seed/wax-*.cwasm && (cd "$stage"
 if [ "$(id -u)" = 0 ]; then skipped "machine code that cannot be read is said to be so" "root reads every file"
 else check "machine code that cannot be read is said to be so" "$(unreadable_said)" "wax: this machine code cannot be read
 Hello again"; fi
+# a sound that is the program's last act is heard out before the run ends, here on SDL's silent device; the first run compiles it
+if [ "$(uname -s)" = Darwin ]; then
+	printf '%s\n' 'use sound' 'loudness = 0.0' 'play(A4, 3s)' >"$stage/last_sound.wax"
+	last_sound_played() { (cd "$stage" && SDL_AUDIO_DRIVER=dummy "$native_wax" last_sound.wax >/dev/null 2>&1); }
+	last_sound_played
+	started=$SECONDS
+	last_sound_played
+	check "a program ending in a sound of 3 s runs until it is heard" "$((SECONDS - started >= 3))" "1"
+else skipped "a program ending in a sound of 3 s runs until it is heard" "SDL3 is not part of this system's setup"; fi
 # machine code any processor of the system reads, which a release carries (packaging/release.sh)
 check "wax --portable runs a program" "$(cd "$stage" && "$native_wax" --portable hello.wax 2>&1)" "Hello"
 exit $((failures > 0))

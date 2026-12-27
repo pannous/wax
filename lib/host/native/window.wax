@@ -13,6 +13,7 @@ use os
 use SDL3
 use c
 use file
+use events
 use lib.host.native.platform
 use lib.host.native.gpu
 use lib.host.window_state
@@ -285,6 +286,7 @@ window_pixels(): list<int> := {
 # a run that painted one picture leaves it in the window until the window is closed (or Escape), shown again as the
 # window comes into sight (it opens behind the app in front) or changes size; an animation's window closes with its run
 window_run_ended() := { while window.open_now and on_screen.frames == 1 and SDL_WaitEvent(on_screen.event) { still_event_taken() } }
+listen(RUN_OVER, ended => window_run_ended(), no)
 # the console waiting for its next line: the events that came in taken, so the picture a line painted shows as after a
 # run, and closes the same way (card image-import-fix)
 window_waited() := { while window.open_now and SDL_PollEvent(on_screen.event) { still_event_taken() } }

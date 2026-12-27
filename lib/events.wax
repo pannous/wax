@@ -58,14 +58,16 @@ unlisten(listener: Listener) := unlisten(listener.event, listener.number)
 listeners_cleared(event: text) := listeners[event] = []
 
 # the run's end: what still waits for events runs out, the frames and the timers, each a listener of RUN_END, once, then
-# `on exit { … }`. It gives no value, as the host calls it
+# `on exit { … }`, then what still sounds or shows, each a listener of RUN_OVER. It gives no value, as the host calls it
 RUN_END := "run_end"
 EXIT_EVENT := "exit"
+RUN_OVER := "run_over"
 # an error of theirs ends the run as the program's own does, its message on stderr
 export finished() := {
 	try {
 		emitted(RUN_END, ø)
 		emitted(EXIT_EVENT, ø)
+		emitted(RUN_OVER, ø)
 	} catch failure {
 		eprint("${failure}")
 		exit(1)

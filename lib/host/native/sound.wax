@@ -13,6 +13,7 @@ use SDL3
 use c
 use file
 use bits
+use events
 use lib.host.native.platform
 
 SAMPLE_BYTES := 2
@@ -54,6 +55,7 @@ sounds_heard_out() := {
 	SDL_Delay(DEVICE_TAIL_MS)
 	finished_closed()
 }
+listen(RUN_OVER, ended => sounds_heard_out(), no)
 
 # little-endian 16-bit samples (a list of bytes), the channels interleaved, sounding from now on: no where none can (no
 # SDL3, no audio device here); a quiet run's yes, sounding nothing
