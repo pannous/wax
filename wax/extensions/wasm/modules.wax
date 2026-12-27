@@ -12,6 +12,10 @@ use core.bindings
 use core.analyze.calls
 use core.analyze.declarations
 use core.analyze.effects
+use core.analyze.fits
+use core.analyze.terms
+use core.analyze.types
+use core.analyze.variables
 use core.emit.functions
 use kernel.opcodes
 use core.emit.wasm
@@ -37,12 +41,16 @@ LINKED_MARK := "<linked>"
 /* the entry of a module's wax section beside its files' that holds its kernel's declarations of the functions it
    compiles once and of the laws it proved: [key: [[level, …], type, value], …] (kernel_entry) */
 KERNEL_ENTRY := "<kernel>"
+# the entry holding the variables of the source files compiled into the module, by name and file, each with whether it changes
+VARIABLES_ENTRY := "<variables>"
 ID_MARK := "#"
 FILE_MARK := "<file>"
 
 /* the modules the compiler holds in its own bytes (the library, library.wax) by the path each stands for; each is
    written once beside that path, named by its hash, where a host links it */
 held_modules: map<text, text> = {}
+# the variables each compiled module brought in holds of source files compiled into it (VARIABLES_ENTRY), by its path
+copied_variables: map<text, map<text, bool>> = {}
 # A module's bytes come from held modules, or from its path if it is not held.
 module_read(path: text) as text := if held_modules.has(path) then held_modules[path] else read(path)
 # A held module is written beside the path it stands for, in a file named by its hash.
@@ -67,7 +75,7 @@ module_brought(language: Language, path: text) as bool := {
 	match unpack(section, written => in_module(written, path)) {
 		List(files, bracket, separator) => for file in files {
 			match file {
-				Key(Text(at), op, List(kept, square, comma)) => if at == KERNEL_ENTRY then carried_brought(kept, path) else file_brought(language, at, kept)
+				Key(Text(at), op, List(kept, square, comma)) => if at == KERNEL_ENTRY then carried_brought(kept, path) else if at == VARIABLES_ENTRY then { copied_variables[path] = variables_read(kept) } else file_brought(language, at, kept)
 				_ => raise "${path}: its wax section holds no file: compile it again"
 			}
 		}
@@ -151,6 +159,28 @@ library_exports(modules: list<Module>) as list<Signature> := {
 	}
 	exported
 }
+/* the variables a program reads of the source files compiled into it, `count (tally.wax)`, each with whether it changes:
+   one given another value, or one holding an object, which may change inside */
+variables_copied(own: Module, typed_code: list<Node>) as map<text, bool> := {
+	changed = typed_code.flat_map(statement => global_changes(statement, no)).map(change => change.key)
+	copied: map<text, bool> = {}
+	for name in globals_read(typed_code.filter(statement => not statement is Set or file_of(statement_place(statement)) == own.file)) {
+		file = file_of(definer_of(name)!) ?? own.file
+		if file != own.file and file.ends_with(SOURCE_ENDING) and not file.contains(MODULE_ENDING) { copied["${name} (${library_name(file)})"] = place_key(definer_of(name)!) in changed or not is_plain(value_type(name)) }
+	}
+	copied
+}
+variables_read(kept: list<Node>) as map<text, bool> := { read: map<text, bool> = {}; for entry in kept { match entry { Key(Text(name), op, changes) => { read[name] = changes is True }; _ => ø } }; read }
+# a changing variable of a source file compiled into two of the program and the modules it uses is refused: each would have its own
+copies_refused(own: Module, copied: map<text, bool>, modules: list<Module>) := {
+	holders: map<text, map<text, bool>> = {}
+	holders[own.file] = copied
+	for module in modules { if copied_variables.has(module.file) { holders[module.file] = copied_variables[module.file] } }
+	for name in holders.values.flat_map(held => held.keys).unique {
+		holding = holders.keys.filter(file => holders[file].has(name))
+		if #holding > 1 and holding.any(file => holders[file][name]) { raise "${holding.map(file_name).join(" and ")} would each have their own ${name}: use the source of ${file_name(holding.last)}, or, for a file of your own, compile it too and use its .wasm in each" }
+	}
+}
 /* The functions that test an any for each list and map type a program boxes, themselves or by what they call: each program
    compiles its own, for a module knows none of the program's types */
 open_functions(code: list<Node>) as list<text> := {
@@ -173,7 +203,7 @@ defined_by(statement: Node, ids: list<text>) as bool := declaration_of(statement
    header line, so the statements keep their order and their ids; then each file it carries, and the kernel's
    declarations of the functions compiled once. Each path in them, a place's or a use's, and each id is written
    inside the module, so a use reads no file beside it and keys each definition as the module did */
-module_section(language: Language, file: text, module: Module, exports: list<ModuleExport>, carried: list<text>, typed: list) as text := {
+module_section(language: Language, file: text, module: Module, exports: list<ModuleExport>, carried: list<text>, typed: list, copied: map<text, bool>) as text := {
 	claims = claims_by_header(typed)
 	placed = (statement: Node) => line_place(statement_place(statement))
 	values = exports.filter(item => item.kind == GLOBAL_KIND)
@@ -197,7 +227,7 @@ module_section(language: Language, file: text, module: Module, exports: list<Mod
 		}), Bracket.None, Newline), operated.code), operated.words)
 	}
 	files = written_files(file) + carried
-	pack(List([file_entry(file, stubbed(file))] + carried.map(path => file_entry(path, stubbed(path))) + [kernel_entry(compiled, files)], Square, Comma), written => module_written(written, files))
+	pack(List([file_entry(file, stubbed(file))] + carried.map(path => file_entry(path, stubbed(path))) + [kernel_entry(compiled, files), Key(Text(VARIABLES_ENTRY), Colon, List(copied.keys.map(name => Key(Text(name), Colon, if copied[name] then True else False)), Square, Comma))], Square, Comma), written => module_written(written, files))
 }
 /* A program imports a module's start without calling it: the host starts each module it links once, before the program,
    so a module's statements run once however many modules and programs use it. */
