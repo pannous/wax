@@ -86,6 +86,7 @@ addHostPart({
 			url_got: (url, headers) => textGiven(holder, answerText(getSync(textAt(url), 0, false, linesOf(textAt(headers))))),
 			url_posted: (url, headers, body) => textGiven(holder, answerText(postSync(textAt(url), textAt(body), linesOf(textAt(headers))))),
 			// what `use js` asks of JavaScript (native/javascript.wax), a promise waited for where the browser can
+			// (answered by this Worker, never by the page: the API key and the owner's token in the page's storage stay out of reach)
 			js_answered: holder.pausing(request => {
 				const { held, member, arguments: values } = JSON.parse(textAt(request));
 				const label = `js ${typeof held === "string" ? held : held.type}.${member}`;
