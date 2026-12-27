@@ -78,3 +78,8 @@ actions: map<text, any> = {double: twice, further: (n: int) => n + adder}
 double: (int) -> int = actions["double"]
 further: (int) -> int = actions["further"]
 check("a function kept in a list or a map of any values is taken out and called", [from_list(1), double(4), further(1)], [2, 8, 11])
+# a function that gives nothing, or never returns, is shown as any other
+greeted(name: text) := { print "hi ${name}" }
+stopped(n: int): never := raise "stop"
+check("a function that gives nothing shows its name", [show(greeted), "${stopped}", "${[greeted]}"], ["greeted", "stopped", "[greeted]"])
+check("a function without a name that gives nothing shows its type", show((n: int) => print n), "(int) -> ø")

@@ -218,11 +218,21 @@ shown_answer(x: T) := show(x)
 shown_answer(x: T?) as text := show(x)
 shown_answer(xs: list<T>) as text := show(xs)
 shown_answer(f: (A) -> U) as text := if arguments() is empty then "(${A}) -> ${U}" else show(f(input_rest().trim() as A))
+shown_answer(f: (A) -> ø) as text := {
+	if arguments() is empty { return "(${A}) -> ø" }
+	f(input_rest().trim() as A)
+	show(ø)
+}
 # a function is shown as its name, one written without a name as its type, `(text) -> text` (wiki/function.md)
 show(f: (A) -> U) as text := function_shown(f, "(${A}) -> ${U}")
 show(f: () -> U) as text := function_shown(f, "() -> ${U}")
 show(f: (A, B) -> U) as text := function_shown(f, "(${A}, ${B}) -> ${U}")
 show(f: (A, B, C) -> U) as text := function_shown(f, "(${A}, ${B}, ${C}) -> ${U}")
+# one that gives nothing is a function too: its result is ø itself, which no letter stands for
+show(f: (A) -> ø) as text := function_shown(f, "(${A}) -> ø")
+show(f: () -> ø) as text := function_shown(f, "() -> ø")
+show(f: (A, B) -> ø) as text := function_shown(f, "(${A}, ${B}) -> ø")
+show(f: (A, B, C) -> ø) as text := function_shown(f, "(${A}, ${B}, ${C}) -> ø")
 # a function an any holds, whose type is not at hand
 function_held(f: any) as text := function_shown(f, "function")
 # (a proof held as a function is nothing when the program runs)
