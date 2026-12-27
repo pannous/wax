@@ -1,5 +1,5 @@
-# `brew install pannous/tap/wax`: a release of wax as packed for each system. Written by packaging/homebrew/formula.sh of
-# https://github.com/pannous/wax
+# `brew install pannous/tap/wax`: a release of wax as packed for each system.
+# Written by packaging/homebrew/formula.sh of https://github.com/pannous/wax
 class Wax < Formula
   desc "One notation for data, programs and proofs, compiled to WebAssembly"
   homepage "https://wax.pannous.com/"

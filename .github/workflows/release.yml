@@ -205,11 +205,13 @@ jobs:
         path: dist
     - name: installed by the system's package manager, used by a user who may not write its folder
       run: |
-        docker run --rm -v "$PWD:/wax:ro" "${{ matrix.image }}" bash -ec '
+        docker run -d --name installed -v "$PWD:/wax:ro" "${{ matrix.image }}" sleep infinity
+        docker exec installed bash -ec '
           case $(uname -m) in x86_64) deb=amd64 rpm=x86_64 ;; *) deb=arm64 rpm=aarch64 ;; esac
           if command -v apt-get >/dev/null; then apt-get update -q >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -q /wax/dist/wax-lang_*_$deb.deb >/dev/null
           else dnf install -y -q /wax/dist/wax-lang-*.$rpm.rpm; fi
-          useradd -m someone && su someone -c "cd && /wax/packaging/check.sh"'
+          useradd -m someone'
+        docker exec -u someone -w /home/someone -e HOME=/home/someone installed /wax/packaging/check.sh
 
   publish:
     needs: [compiler, homebrew, linux]

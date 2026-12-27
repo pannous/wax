@@ -56,6 +56,8 @@ find "$packed/wax-seed" -name "$PROGRAM_CODE" -delete
 written=$(find "$packed" -type f -newer "$target/made")
 [ -z "$written" ] || fail "a first use wrote a part of wax, which the archive must hold: $written"
 rm "$target/made"
+# whoever installs it, every user reads it (machine code is written for its writer alone, compiler.wax bytes_kept)
+chmod -R u+w,a+rX,go-w "$packed"
 (cd "$packed" && COPYFILE_DISABLE=1 tar -cf - -- *) | xz -T0 >"$archive" || fail "$archive was not written"
 du -sh "$packed" "$archive" >&2
 rm -rf "$packed"
