@@ -1,7 +1,5 @@
-Chrome: (a WGSL error at its place in the program)
 Chrome: (a program reads the clipboard)
 Chrome: (members listed after a dot)
-Firefox: (a WGSL error at its place in the program)
 Firefox: (a program reads the clipboard)
 Firefox: (members listed after a dot)
 # the runner's software GPU offers no f16
