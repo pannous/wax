@@ -15,6 +15,7 @@ use core.analyze.types
 use core.analyze.terms
 use core.analyze.holes
 use core.analyze.letters
+use prove.statements
 
 # the binder a node waiting for a function not typed yet holds in its place (postponed)
 PENDING_NAME := "·pending"
@@ -34,7 +35,7 @@ postponed(n: Node, x: Entering, s: TypingState, f: TypeFrame) as Node := {
 		last_at == at
 	}).map(at => x.entered#at)
 	local = entered(x.c, PENDING_NAME, closed_over(x.c, value_headed(n, x) ?? return n, over, no))
-	waits = Pending(n, local, x, over, is_body(n, f.typed_function))
+	waits = Pending(n, local, x, over, if is_body(n, f.typed_function) then f.typed_function else ø)
 	# a statement outside every function waits with the late ones, for the end of typing
 	if f.typed_function == ø { s.late += [waits] } else { f.typed_function!.pending += [waits] }
 	s.open[variable_id(local.variable)] = yes
@@ -74,10 +75,11 @@ asks_proof(n: Node) as bool := match n {
 	_ => no
 }
 /* a waiting node read once more under the answers typing found since it waited: its parts' types and its Γ's locals'
-   alike, so `marks = []` read in a loop is the list of the item type its `+=` answered (M6) */
-answered_read(node: Node, x: Entering, s: TypingState, whole: bool = no) as Term? := {
+   alike, so `marks = []` read in a loop is the list of the item type its `+=` answered (M6); a whole body that
+   leaves by its returns has no value of its own and gives its function's result */
+answered_read(node: Node, x: Entering, s: TypingState, whole: TypedFunction? = ø) as Term? := {
 	settled = settled_everywhere(node, s)
-	if whole then body_form(settled, x, yes) else typing_formed(settled, x)
+	if whole == ø then typing_formed(settled, x) else body_term(settled, x, value_headed(settled, x) ?? kernel_result(whole!, x.by_key, s) ?? return ø)
 }
 /* a term read by the kernel's entry, its locals still waiting once typing is done read there once more, where the
    provers answer, each standing for that term, or its refusal raised there; one they find no proof for stays free, an
