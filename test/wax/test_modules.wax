@@ -268,3 +268,7 @@ check("a library's inner file uses its own library's module", ran("use_own_libra
 check("a word of a module's rule runs without its use and without a hint", ran("unused_rule", "shared total = 0\nprint total"), "0")
 check("an operator of two modules is refused, naming both", ran("unused_twice", "print [1.0] ⋏ [2.0]").contains("⋏ comes from pga and pga_draw: write use pga or use pga_draw"), yes)
 check("the program's own rule wins over a module's", ran("own_rule", "rule shared $x: int => $x + 40\nprint (shared 2)"), "42")
+# a module that adds to a standard word leaves the word whole: the program's own event beside a module with an `on` of its own (wiki/use.md)
+heard_beside(module: text, data: text) := ran("heard_beside_${module}", "use ${module}\nheat = 0\non alarm { heat += ${data}.level }\nemit alarm{level: 2}\nprint heat")
+check("the program's own event is heard beside signals, keys and markup", ["signals", "keys", "markup"].map(module => heard_beside(module, "it")), ["2", "2", "2"])
+check("its fields are read as the event's beside frames", heard_beside("frames", "event"), "2")
