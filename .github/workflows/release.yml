@@ -209,8 +209,8 @@ jobs:
         docker exec installed bash -ec '
           case $(uname -m) in x86_64) deb=amd64 rpm=x86_64 ;; *) deb=arm64 rpm=aarch64 ;; esac
           if command -v apt-get >/dev/null; then apt-get update -q >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -q /wax/dist/wax-lang_*_$deb.deb >/dev/null
-          # (what a package recommends comes with it on Fedora, but not in its container image)
-          else dnf install -y -q --setopt=install_weak_deps=True /wax/dist/wax-lang-*.$rpm.rpm; fi
+          # (dnf leaves out a recommended gcc that needs newer versions of what is installed: the system is brought up to date)
+          else dnf upgrade -y -q && dnf install -y -q /wax/dist/wax-lang-*.$rpm.rpm; fi
           useradd -m someone'
         docker exec -u someone -w /home/someone -e HOME=/home/someone installed /wax/packaging/check.sh
 
