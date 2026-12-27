@@ -65,7 +65,8 @@ of the calls inside (`whenever.lean`). What the checker keeps between two calls 
 one file for each step: a term computed to its head (`unfolding`, `iota`, `making`, `expanding`, `opening`), two terms compared  
 (`definitional`, `shapes`, `equalled`), a term typed (`concluding`, `stating`, `fielding`, `spelling`, `walking`, `judging`). `tying.lean`  
 and `knotted.lean` close the circle of the three by the depth of the calls. `enrolled.lean`, `enrolling.lean` and  
-`admitting.lean` are about the environment itself, which a declaration changes.  
+`admitting.lean` are about the environment itself, which a declaration changes, and `licensing.lean` puts both together: what  
+`declared` lets in is licensed by the rules. A call finds its function among the program's by its place (`found.lean`).  
 
 ## How a theorem is tied to the source  
 
@@ -112,6 +113,12 @@ Beside Lean's three axioms:
 
 Preconditions the checker theorem carries until a proof about their makers discharges them: a promise is kept without a  
 circle, and the kernel's constants that are kept once made (`ONE`, `PROP` …) are made before a check begins.  
+
+A judgement of the checker holds beside the variables the check supposed, for a kept answer may come from under a binder.  
+Theorem 1 needs it without them where the term names none (strengthening): a lemma about `Typed` and `Equal`, still open.  
+A model alone does not give it, for a supposed variable's type may be empty.  
+The way there: what the checker computes and infers names no variable its input does not reach, so each judgement can  
+say of itself that it holds beside those variables alone; only a chain of equalities needs its middle term looked at.  
 
 A count has one literal, and the kernel refuses every other spelling (`numeral_rule`; the proof found that it must: with -1  
 or an empty Large as a count, `n + 0 = n` and what the literals compute to contradict each other). So a term from a file's  

@@ -22,4 +22,7 @@ check "a type the checker gives a term is one its rules give it, and two terms i
 equal_right rests on Classical.choice, Quot.sound, propext"
 check "a checked declaration takes an id that is free or holds its promise, and what was declared before stays" "$(theorems_said admitting | /usr/bin/grep "^added_is ")" \
 "added_is rests on Classical.choice, Quot.sound, propext"
+check "a declaration checked by itself is let in only where the rules license it: a type for a type, a proposition for a law, a value of that type; a promise lets its axiom in the same way" "$(theorems_said licensing | /usr/bin/grep "_right ")" \
+"declared_right rests on Classical.choice, Quot.sound, propext
+promise_right rests on Classical.choice, Quot.sound, propext"
 exit "$failures"
