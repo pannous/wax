@@ -228,13 +228,13 @@ words_added_to(language: Language, module: Module, used: list<Module>) as map<te
 	added: map<text, list<text>> = {}
 	seen = (word, file) => file == module.file or used.any(each => each.file == file and word in names_declared(each))
 	for adding in used {
-		for word in names_declared(adding).filter(name => language.build.standard.has(name)) {
-			for file in adding.uses.filter(file => is_standard_word(language, word, file) and not seen(word, file)) { continued(added, file, [word]) }
+		for file in adding.uses.filter(file => file.split("/").contains(LIBRARY_FOLDER)) {
+			for word in names_declared(adding).filter(name => language.build.standard.has(name) and is_standard_word(language, name, file) and not seen(name, file)) { continued(added, file, [word]) }
 		}
 	}
 	added
 }
-is_standard_word(language: Language, word: text, file: text) as bool := language.build.standard[word].any(source => own_library_file(source, file) == file)
+is_standard_word(language: Language, word: text, file: text) as bool := language.build.standard[word].any(source => file.ends_with(source.split("/").last) and own_library_file(source, file) == file)
 names_declared(module: Module) as list<text> := module.signatures.map(signature => signature.name)
 narrowed(used: Module, words: list<text>) as Module := if words is empty then used else Module(used.file, used.code, used.uses, used.signatures.filter(signature => signature.name in words))
 /* A standard module's word named without its `use` (wiki/use.md "Library folders"): the modules again, each standard
