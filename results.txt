@@ -1,0 +1,1055 @@
+✓ the end of a range is read once, before the first round
+✓ for over a range without a name gives each number as it, .. excluding the end
+✓ ... includes the end
+✓ upto excludes the end
+✓ a function's loop adds to its list with +=
+✓ a for loop without a name gives it
+✓ for each names its item
+✓ for each walks the units a word gives
+✓ for each walks a map by its keys
+✓ a comprehension over a text gives its characters
+✓ a comprehension over a map gives its keys
+✓ a comprehension walks a program's own class as a loop does
+✓ where after a loop's list takes the items its condition holds for
+✓ where after a loop's list takes the items of a class
+✓ where after a loop's range takes the numbers its condition holds for
+✓ where after a loop's text takes the characters its condition holds for
+— took 1 s
+— ran to its end
+✓ a value given to a global is the program's value
+✓ a global read back
+✓ a function gives back its parameter
+✓ a function's local
+✓ a function sees a global set before its call
+✓ round brackets group one value
+✓ round brackets around statements run them in order
+✓ a function value passed and called twice
+✓ a function value reads its function's parameter
+✓ a function value made by a function value keeps what both read
+✓ one function value called with an int and a text
+✓ a function value of two parameters
+✓ the list words take function values: [1, 2].all(x => x < limit)
+✓ the list words take function values: [1, 5].any(x => x > limit)
+✓ the list words take function values: ["a", "b"].contains("c")
+✓ the list words take function values: [4, 5].contains(5)
+✓ a call before its function's definition line
+✓ a function's name passed as a value: apply(inc, 2)
+✓ a function's name passed as a value: named_inc(named_inc(5))
+✓ the list words take a function's name: [1, 2].all(is_small)
+✓ the list words take a function's name: [4, 5].any(is_small)
+✓ a call of the value another call gives: adder(2)(40)
+✓ a call of the value another call gives: (x => x * 3)(5)
+✓ a parameter of a function type takes a function value, its letters bound by typing the value's function
+✓ a constant's name is its value: n + 1
+✓ a constant's name is its value: doubled(n)
+✓ a return given as an argument
+✓ a function calls itself
+✓ a parameter's default
+✓ an uncalled function of a bare list
+✓ named arguments
+✓ a parameter's default names a value of the program
+✓ a field's default is a case of an enum
+✓ a generic function's instance chooses the overload its types make most specific: map<text, V> over map<K, V>: keys_named(text_key, text_keyed)
+✓ a generic function's instance chooses the overload its types make most specific: map<text, V> over map<K, V>: keys_named(1, int_keyed)
+✓ a function giving an int or a text fits a function giving any: text(run_any(x => 1, 3))
+✓ a function giving an int or a text fits a function giving any: text(run_any(x => "a ${x}", 3))
+✓ a function giving an int or a text fits a function giving any: text(apply_any(inc_one, 3))
+✓ a named function given to a map entry or a variable of a function type: shouts["a"]("x")
+✓ a named function given to a map entry or a variable of a function type: shout_held("y")
+✓ a lambda held in a class's field, called through the field: Acting(x => x + 1).act(2)
+✓ a lambda held in a class's field, called through the field: Acting(x => x + step).act(2)
+✓ a lambda giving an int, passed on into a field of a function giving any
+✓ a function value read from a map, called twice through a parameter: twice_typed(steps["one"], 3)
+✓ a function value read from a map, called twice through a parameter: twice_typed(steps["ten"], 3)
+✓ a list of function values, each called through the list: growing[0](3)
+✓ a list of function values, each called through the list: growing[1](3)
+✓ a function value chosen by if
+✓ function values capturing a variable, called through their list
+✓ a value of the list given to a written function type
+✓ an overloaded name as a value takes the definition its function type wants
+✓ a function taking any is a value where a narrower parameter is wanted
+✓ a function value's parameter takes the wanted one widened
+✓ a variable given a second function value
+✓ function values called through a loop over their list
+✓ Function arguments don't need commas
+✓ Function arguments spread if no list overload defined
+✓ a method read without parentheses takes its receiver as a call does
+✓ a lambda added to a list of functions takes the list's function type
+✓ letters only function values bind are bound by their signatures
+✓ a function whose bare return stands beside an assignment at its end runs
+✓ a lambda goes to the overload taking as many parameters as it does
+✓ a map written out goes to the overload taking a map of any values
+hi
+hi
+✓ a function written to give ø drops its last value, its bare return beside it
+✓ a function that gives nothing fits a function type's result letter
+✓ a program's own type hides the library's of its name, in library code too
+✓ one-character literals read as texts beside the texts a letter is bound to
+✓ a held list of characters reads as texts where texts are wanted
+✓ a lambda adding to a list fits an any-result parameter
+✓ a lambda added to a list of a function type, then called
+✓ lambdas giving nothing joined to a list of () -> any, then called
+✓ a closure that gives nothing fits a list of functions giving ø
+ring
+bell
+✓ a lambda or a function that gives nothing is held by a name of a function type giving ø
+✓ a function calling itself in last place runs a million deep
+✓ two functions calling each other in last place run a million deep
+✓ a parameter named like its type is its value, the word in a type's place its type
+✓ a list settled as texts earlier meets one-character literals beside it
+✓ a map of any settled earlier takes a value of another type at a key
+✓ a function value calling a function that gives number fits a function giving any
+✓ a capturing function value of no parameters fits a parameter of the bare function type
+✓ a type's name is a function's too
+✓ a field holding a function is called though the library has a word of its name
+✓ a melody on an any is measured beside a list of songs
+✓ a melody holding a chord on an any is measured, its length asked for inside itself
+✓ a list of any is no list of functions or ints where another function takes any
+✓ a parameter's default calls a library's word
+✓ a function may have the name of a type that takes a value, word(64)
+✓ a function that calls itself gives what its other arms give
+✓ its result may be a float
+✓ its result may be a text
+✓ a value followed by a test's name is that test
+✓ not before a test or a call denies it
+✓ a function kept as a value reads a list given after it
+✓ a function kept as a value reads a list made of one filled after it
+✓ a name of several functions as a value chooses for each call
+✓ a function a call gives is passed on
+✓ a name given a function with := is that function
+✓ a value chosen at run time keeps its result beside a definition that gives nothing
+✓ a function beside an enum's case of its name leaves a map its remove
+✓ a word given values is the library's function, though an enum has a case of its name
+✓ an enum's case beside a function of its name is the case
+✓ two functions given to one overloaded word are told apart
+✓ a word with several results given an any gives the one wanted
+✓ an item of a list of functions is a function
+✓ a parameter typed any takes an empty list as one value
+✓ an empty list given to an any beside another argument
+✓ a function reading a list<any> takes a list of any items held by an any
+✓ and a list of the program's own class
+✓ a function changing its list<any> changes the one an any holds
+✓ a list of other items it would change stops the call, naming the copy
+✓ a list an any holds is itself beside a list<any>, never a copy
+— took 5 s
+— ran to its end
+✓ a case named number leaves the library's number its type
+— took 1 s
+— ran to its end
+✓ every item fits a test
+✓ an item fits a test
+✓ a list holds an item
+✓ texts joined by a separator
+✓ an item's position, 0 for none: [10, 20].index_of(20)
+✓ an item's position, 0 for none: [10, 20].index_of(5)
+✓ the first item that fits a test
+✓ two lists joined: #joined
+✓ two lists joined: joined#3
+✓ each item's result
+✓ the items that fit a test
+✓ the items of optionals that hold a value
+✓ each item's list of results, joined
+✓ an item in a list: 2 in [1, 2]
+✓ an item in a list: 5 in [1, 2]
+✓ the items combined from a first value
+✓ a row in brackets is a list: [1, 2 / 3, 4] holds two rows: #rows
+✓ a row in brackets is a list: [1, 2 / 3, 4] holds two rows: rows#2#1
+✓ rows of keys in braces are one map
+✓ a slice takes the items at a range's places, counting from 0, up to the list's end: #sliced
+✓ a slice takes the items at a range's places, counting from 0, up to the list's end: sliced#1
+✓ an empty list takes its item type from what is added: doubles#3
+✓ an empty list takes its item type from what is added: #squares(4)
+✓ an empty list takes its item type from what is added: counted([])
+✓ an empty list nothing adds to counts no items: #[]
+✓ an empty list nothing adds to counts no items: count_before
+✓ an empty list nothing adds to counts no items: #nothing_added
+✓ a one-letter text beside texts is a text
+✓ the first items of a list, and the rest after them
+✓ a list's items summed
+✓ a list sorted by a key, equal keys in their order
+✓ an empty list typed by its later use: added_later.sum()
+✓ an empty list typed by its later use: #never_added
+✓ a list sorted by a key named by
+✓ a list's items spread into another list: #spread
+✓ a list's items spread into another list: spread#5
+✓ a list's last item
+✓ a list of lists shown and searched, each word typed for its item type
+✓ an empty list beside lists of ints is one too
+✓ a list's text is its items' texts in brackets: text([1, 2, 3])
+✓ a list's text is its items' texts in brackets: text([[1], [2, 3]])
+✓ a list's count, also written length or size: counting.count
+✓ a list's count, also written length or size: counting.length
+✓ a list's count, also written length or size: [1].size
+✓ two lists are equal when their items are, in order: [1, 2] == [1, 2]
+✓ two lists are equal when their items are, in order: [1, 2] == [2, 1]
+✓ two lists are equal when their items are, in order: ["a"] != ["a", "b"]
+✓ a list's items joined by their texts
+✓ a copied list grows apart from the first: #original
+✓ a copied list grows apart from the first: #copied
+✓ += grows a list in place: grown += [5, 6] and grown += 7
+✓ + makes a new list: [#grown, #appended]
+✓ += on an empty list is + on it: started += [5 6]
+✓ += on a list of anything is + on it: anything += [5 6]
+✓ a field's [] is each instance's own list: second_bag.items after first_bag.items += [1]
+✓ a list's items without their repeats, each where it first appears
+✓ an optional value is in a list when it is there, a missing one in none: found(2) in [1, 2]
+✓ an optional value is in a list when it is there, a missing one in none: found(3) in [1, 2]
+✓ an optional value is in a list when it is there, a missing one in none: found(0) in [1, 2]
+✓ an optional value is in a list when it is there, a missing one in none: [1, 2].contains(found(1))
+✓ a missing value is in a list that holds a missing value: found(0) in [found(1), found(0)]
+✓ a missing value is in a list that holds a missing value: found(0) in [found(1)]
+✓ a list finds its first item that fits a test, none when no item does
+✓ a list of optional ints takes an int, which it holds as an int?: #optionals
+✓ a list of optional ints takes an int, which it holds as an int?: optionals#3 ?? 0
+✓ an empty list where an optional list is the result is a list of the item type it holds
+✓ a function of any list called on a list before its item type settles and on one of that type is one function: emptiness_before#1
+✓ a function of any list called on a list before its item type settles and on one of that type is one function: emptiness_before#2
+✓ a function of any list called on a list before its item type settles and on one of that type is one function: empty(unsettled)
+✓ a list of a shape's values joins a list of the type it narrows
+✓ a program's own length and count are two names; size still reads as count
+✓ a list of items that have an order sorts by itself
+✓ a list sorted by a comparison
+✓ a slice by indexes, xs[1:3]
+✓ a slice by expressions, xs[start - 1: end - 1] and xs[0:end - 3]
+✓ a key's value takes the rest of its phrase, glued or not
+✓ a slice open at its end, xs[1:] and xs[end - 2:]
+✓ reverse gives the items in the other order, a new list
+✓ min and max of a list: its least and greatest item
+✓ the library's # read through an item
+✓ product of a list, of ints and of floats
+✓ ø added to a list of optionals
+✓ a list's text quotes its texts, as show does
+✓ items chained after a call with a named block argument
+✓ a list started empty is the list of what is added, for a generic too
+✓ a list<any> parameter takes a list<int>
+✓ a slice is the list of its items
+✓ a slice of a slice
+✓ an item set in a slice changes the slice
+✓ an item set in a slice leaves the list it is cut from
+✓ an item added to a slice ends the slice
+✓ an item added to a slice leaves the list it is cut from
+✓ an item set in the list leaves a slice cut from it
+✓ an item added to the list leaves a slice cut from it
+✓ a slice's item popped is its last
+✓ an item popped from a slice leaves the list it is cut from
+✓ a bare list parameter given an empty list nothing settles: vacant([])
+✓ an empty list filled from a bare list parameter, its function's result the body's: #gathered([1, 2])
+✓ an if's arms join before a letter takes them: a list<Node> through an arm narrowed to a Symbol
+✓ a slice and the list it is cut from each add after the list grew
+✓ an item added where a slice still sees the list leaves the slice
+✓ each runs a function on every item
+✓ a plural type word is a list of its singular
+✓ a plural type word is a list also where a function has the word
+✓ a declared type is itself before the plural of another
+✓ a plain number is written into a list of a subtype
+✓ a number known when the program runs is checked at the write
+✓ slice(from, end) stops before its end
+✓ a parenthesized filter is closed: its slice is the filtered list's
+✓ xs#(2 to 3) is positions 2 through 3
+✓ xs#(2…3) is a range too
+✓ Todo list is a list of Todo
+✓ and as a field's type
+✓ a class the program names `Shop list` is that class
+✓ a list's items join in a type each fits, whichever comes first
+✓ a list of three has no item at place 4
+✓ a list of three takes no item at place 4
+✓ a list of three has no slice from 4
+✓ a list of three has no item at place 4294967297
+✓ a list of three takes no item at place 4294967297
+✓ a list of three has no slice from 4294967297
+✓ a list of three has no item at place 1180591620717411303424
+✓ a list of three takes no item at place 1180591620717411303424
+✓ a list of three has no slice from 1180591620717411303424
+✓ a list of three has no item at place -4294967295
+✓ a list of three takes no item at place -4294967295
+✓ a list of three has no slice from -4294967295
+✓ a list of three has no item at place -1180591620717411303424
+✓ a list of three takes no item at place -1180591620717411303424
+✓ a list of three has no slice from -1180591620717411303424
+✓ a write past a list's end changes none of its items
+— took 4 s
+— ran to its end
+✓ space, comma and semicolon in brackets form the same list
+✓ a block's items run in order, the last one its value
+✓ a function's block yields its last item
+✓ a map written on two lines keeps both keys: keys_on_lines.a
+✓ a map written on two lines keeps both keys: keys_on_lines.b
+✓ a space before a glued sign starts a new item; spaced or glued minus subtracts: [a -1]
+✓ a space before a glued sign starts a new item; spaced or glued minus subtracts: [a - 1]
+✓ a space before a glued sign starts a new item; spaced or glued minus subtracts: [a-1]
+✓ outside brackets too, a value before a glued sign starts a list: a -1
+✓ += with a list joins it
+✓ the list words work as a method or as a function: [3 1 1 2].unique()
+✓ the list words work as a method or as a function: unique([3 1 1 2])
+✓ a spread splices a list into a list literal
+✓ pop gives the last item
+✓ a map is shared by the names holding it
+✓ copy gives a list that grows apart
+✓ 1 to 4 includes 4, 1..4 does not: #(1 to 4)
+✓ 1 to 4 includes 4, 1..4 does not: #(1..4)
+✓ in is yes or no: 2 in held
+✓ in is yes or no: 5 in held
+✓ add appends
+✓ round brackets with commas are a plain list
+✓ + appends an item that is no list
+✓ an empty list started with [] takes an item
+✓ Python's pop takes out the item at a place counting from 0: popped.pop(1)
+✓ Python's pop takes out the item at a place counting from 0: #popped
+✓ Python's clear takes every item out
+✓ Python's extend adds a list's items in place
+✓ Python's reversed and tuple: reversed([1 2 3])
+✓ Python's reversed and tuple: tuple([1 2])
+✓ Python's pop of a map gives a key's value and takes the key out: popped_map.pop("a")
+✓ Python's pop of a map gives a key's value and takes the key out: #popped_map
+✓ Python's update gives a map another map's keys
+✓ Python's setdefault gives a missing key its default: defaulted.setdefault("b", 3)
+✓ Python's setdefault gives a missing key its default: defaulted.setdefault("a", 9)
+✓ Python's setdefault gives a missing key its default: #defaulted
+✓ size, count and # count items, len too: size(counted)
+✓ size, count and # count items, len too: count(counted)
+✓ size, count and # count items, len too: #counted
+✓ size, count and # count items, len too: counted.size
+✓ size, count and # count items, len too: len(counted)
+✓ norm is a list's Euclidean length, length stays the count: norm([3, 4])
+✓ norm is a list's Euclidean length, length stays the count: norm([3.0, 4.0])
+✓ a map is shown in wax notation
+✓ a spread written *xs as in Python, beside a product
+✓ values parted by blanks in round brackets are a list
+✓ a round list of spaced values counts its items
+✓ values parted by blanks are a list without brackets too
+✓ round lists of spaced values join as lists do
+✓ Python's index counts from 0, wax's index_of from 1: [10 20 30].index(20)
+✓ Python's index counts from 0, wax's index_of from 1: [10 20 30].index_of(20)
+✓ spaced values given to a name are a list
+✓ a definition naming it takes it as its parameter
+✓ a block naming it is a function of it
+✓ where keeps the items that fit a condition on it
+✓ a function value's own it stays its own
+✓ a space before a glued sign starts a new item outside brackets too
+✓ values parted by blanks in braces are a list
+✓ list of a type declares a typed list
+✓ a number times a type with a middle dot is a list of that many items: 3·int
+✓ xs.count(2) is how often 2 is in xs
+✓ max and min of a list and a bound hold each item to it
+✓ a slice from one place up to another
+✓ a list of any shows each value as its own type shows it
+✓ so does a list whose items' types are found
+✓ and a value of one type or another
+— took 1 s
+— ran to its end
+✓ a map's entries need no commas
+✓ a semicolon parts the rows of a matrix
+✓ a function of a number given a list maps over it
+✓ Python's items gives a map's entries
+✓ a plural type name is a list of it
+✓ the first item of a split text
+✓ 10·byte is ten initialized bytes
+✓ int list is [int] in English order
+✓ copy is deep
+✓ clone is deep
+✓ a list on the right of + concatenates onto a list of any
+— took 2 s
+— ran to its end
+✓ a loop runs while its condition holds
+✓ an early return's value
+✓ the end's value when no return runs
+✓ a return in one part of an If
+✓ a counting loop's sum
+✓ a comparison chooses
+✓ break leaves the loop
+✓ continue starts the next run
+✓ a block of one keyword phrase
+✓ until loops until its condition holds
+✓ for counts through a range
+✓ for takes each item of a list
+✓ continue in a for moves to the next item
+✓ a for inside a for
+✓ a range held in a name counts its ints
+✓ a for loop walks a range, written or named, by its # word: written
+✓ a for loop walks a range, written or named, by its # word: held
+✓ a block indented below a loop is its body
+✓ a range walked without naming its item names it it
+✓ a loop's head ends in a colon: for and while
+✓ a range's end is read once: for i in 0..n { n = 10 } runs n times
+✓ a for over an empty list or a range counting down runs no round
+✓ break leaves a for
+✓ writing a for's item leaves the list's item
+✓ writing the loop's name changes only this round
+✓ a range ending below its start runs no round
+✓ a loop in a function ends by its return
+✓ for walks an instance by its next() until ø
+✓ a for loop walks a falling range
+✓ a for loop walks a list an any holds
+✓ a loop over keys and values is all a block holds
+✓ a sum that starts at 0 adds floats
+✓ a break leaves the loop with the sum so far
+✓ a continue goes on with the sum so far
+✓ a while's condition reads the number its body makes a float
+✓ a sum in nested loops adds floats
+✓ a number a loop replaces by a text is either
+✓ a name a loop gives a number is given a text after it
+✓ a loop's own name is given a text after it
+✓ a name an if gives a number is given a text after it
+— took 2 s
+— ran to its end
+✓ float arithmetic and comparison
+✓ float division
+✓ a call picks the overload of its operands' types: if 2 * 3 == 6 then "int" else "other"
+✓ a call picks the overload of its operands' types: if 2.0 * 3.0 != 6.5 then "float" else "other"
+✓ a group is computed first
+✓ compound assignments
+✓ the largest int is an int
+✓ the texts of floats: "${0.1 as float} ${1.5 as float} ${1.0e21 as float} ${-0.0 as float} ${(1.0 as float) / 3.0} ${(0.1 as float) + 0.2} ${2.5e-5 as float} ${0.000001 as float} ${-2.5 as float}"
+✓ the texts of floats: "${(1.0 as float) / 0.0} ${(-1.0 as float) / 0.0} ${(0.0 as float) / 0.0} ${trunc(2.7)} ${floor(-2.5)} ${ceil(2.1)}"
+✓ the smaller and the larger of two ints: min(3, 2)
+✓ the smaller and the larger of two ints: max(3, 2)
+✓ % of ints is Euclidean, the remainder never negative, and ÷ its quotient (wiki/Footguns.md): -7 ÷ 2
+✓ % of ints is Euclidean, the remainder never negative, and ÷ its quotient (wiki/Footguns.md): -7 % 3
+✓ % of ints is Euclidean, the remainder never negative, and ÷ its quotient (wiki/Footguns.md): 7 % -3
+✓ % of ints is Euclidean, the remainder never negative, and ÷ its quotient (wiki/Footguns.md): 7 ÷ -3
+✓ a power of an int and of a float: text(2 ^ 10)
+✓ a power of an int and of a float: text(1.5 ^ 2)
+✓ a power of an int and of a float: text(2.0 ^ -1)
+✓ a negated power past the largest int is exact, alone and in a list
+✓ an int's sign turned by a leading -
+✓ a float read from its text
+✓ a number read from a text beyond an int's range
+✓ a character made from its code
+✓ a character's code, and a float's 64 bits as an int: ord('a')
+✓ a character's code, and a float's 64 bits as an int: float_bits(1.0)
+✓ a value made into its own type is itself
+✓ a value as a bool: no and 0 written as text are no, any other value its truth: bool("no")
+✓ a value as a bool: no and 0 written as text are no, any other value its truth: bool("0")
+✓ a value as a bool: no and 0 written as text are no, any other value its truth: bool("yes")
+✓ a value as a bool: no and 0 written as text are no, any other value its truth: bool("")
+✓ a value as a bool: no and 0 written as text are no, any other value its truth: bool([])
+✓ a value as a bool: no and 0 written as text are no, any other value its truth: bool(3)
+✓ a value as a bool: no and 0 written as text are no, any other value its truth: "no" as bool
+✓ a float's whole part, toward zero: int(2.7)
+✓ a float's whole part, toward zero: 2.7 as int
+✓ a float's whole part, toward zero: int(-2.7)
+✓ rem and ⦼ give the truncated remainder, of the dividend's sign (wiki/Footguns.md): -7 rem 3
+✓ rem and ⦼ give the truncated remainder, of the dividend's sign (wiki/Footguns.md): -7 ⦼ 3
+✓ rem and ⦼ give the truncated remainder, of the dividend's sign (wiki/Footguns.md): 7 rem -3
+✓ an int widens to a float: compared, added, passed, and a number against an int
+✓ chr is another name of char
+✓ comparisons chain: 3 > 2 > 1
+✓ comparisons chain: 1 < 3 < 2
+✓ a program's function chained is its own beside a chain of comparisons
+✓ a comparison compared with ==
+✓ a chain's middle value is computed once: 1 < counted(2) < 3
+✓ a chain's middle value is computed once: calls == 1
+✓ round gives a float's nearest whole number, a half away from zero: round(2.5)
+✓ round gives a float's nearest whole number, a half away from zero: round(-2.5)
+✓ round gives a float's nearest whole number, a half away from zero: round(1.4)
+✓ round gives a float's nearest whole number, a half away from zero: (7.6).round
+✓ a shift left and a shift right that keeps the sign: (1 << 4) - 1
+✓ a shift left and a shift right that keeps the sign: -16 >> 2
+✓ a shift right that shifts zeros in: -1 >>> 60
+✓ a shift right past every bit leaves the sign
+✓ a big int is its quotient times the divisor and the rest
+✓ exclusive or, of ints bit by bit and of bools
+✓ bits_float turns float_bits back: a float's 64 bits and the float of them
+✓ abs gives a number's distance from zero
+✓ min and max of two floats, as of two ints
+✓ a square root: sqrt(16.0)
+✓ a square root: sqrt(2.0) * sqrt(2.0) > 1.99
+✓ √ of a float
+✓ √ of a perfect square, before a call
+✓ a number's int stays an int through arithmetic chosen when the program runs
+✓ a float to a float power: 2.0 ^ 0.5 is √2
+✓ zero to a float power: 0.0 ^ 0.5 is 0
+✓ equality chains: 1 + 1 == 2 == 2
+✓ equality chains: 1 + 1 == 2 == 3
+✓ % of words is Euclidean as of ints (wiki/Footguns.md): -7 % 3 as i64
+✓ ÷ of words is Euclidean as of ints (wiki/Footguns.md): -7 ÷ 2 as i64
+✓ x is float asks whether a float holds x without loss (wiki/Footguns.md): 3 is, 2^53 + 1 is not
+✓ where x is float holds, the branch reads x as a float
+✓ an int of a float past 64 bits is that float's exact int: int(2.0^80)
+✓ a float32 global holds its value
+✓ a float32 held in an any keeps its value
+✓ the smallest int is written as one negative literal
+✓ a float's remainder is never negative
+✓ tau is two pi, euler e
+✓ an int past 64 bits as a float is the nearest float
+✓ a chain of four values
+✓ a held int meets a float
+✓ two held ints stay exact
+✓ a list of ints and floats has a sum
+✓ two equal negative factors give their exact product
+✓ a product of small factors is no other big int
+— took 6 s
+— ran to its end
+✓ a decimal without its leading zero
+✓ a number glued to a name multiplies it
+✓ a number glued to a square multiplies the square
+✓ a negated number glued to a square stays negated
+✓ a number glued before a power multiplies the power
+✓ a number glued after division multiplies the divisor
+✓ a number glued after a power multiplies the exponent
+✓ a fraction glyph is a number
+— took 0 s
+— ran to its end
+✓ a program's own infix word repeats a list
+✓ a circumfix operator: ‖-5‖+1
+✓ a circumfix operator: ⌊3.7⌋
+✓ a circumfix operator: ⌈3.2⌉
+✓ a circumfix operator: ⟦2.6⟧
+✓ circumfix operators nest: ‖2 - ⌈7.5⌉‖
+✓ a program's own circumfix operator: ⟨3⟩ + 1
+✓ a sign glued after a suffix operator adds: 2³+1
+✓ superscript digits are a power
+✓ a negative superscript power of a float
+✓ a word that names another operator is the program's own once it declares it
+✓ a variable named like a word operator stands before an operator: if by > 0
+✓ a line ending in and continues on the lines indented below it
+✓ a condition ending its line in or goes on below
+✓ a parameter's condition over two lines
+✓ a line ending in mod continues
+✓ a variable named as such an operator may end a line
+✓ after an operator such a name ends the head of a block
+— took 1 s
+— ran to its end
+✓ unless runs its body when the condition is no
+✓ unless skips its body when the condition is yes
+✓ a program's own rule
+✓ a result type written with as
+✓ a hole inside a template text
+✓ a rest hole in brackets takes an empty group
+✓ a block pattern fits statements parted by ;: swapped { "x"; "y" }
+✓ a block pattern fits statements parted by line ends: swapped { "p" "q" } on lines
+✓ two repeated groups in a row: klass P { x: int; y: int }
+✓ two repeated groups in a row: klass Q { x: int; f := 1 }
+✓ a template that is a repetition, with and without the rest it repeats
+✓ a block pattern of two parts fits a group of one item
+✓ a rule that writes nothing leaves its place in the list
+✓ a row a rule writes joins the list it lands in
+✓ in braces a line's comma row gives its items to a repetition
+✓ a rule's result in a group of one gives way to the key it became
+✓ a key in brackets in a pattern fits the key written bare
+✓ a rule of one word rewrites that word standing alone, a template writes a literal by its case: shout
+✓ a rule of one word rewrites that word standing alone, a template writes a literal by its case: (shout 1)
+✓ a rule of one word rewrites that word standing alone, a template writes a literal by its case: text(never)
+✓ a rule's function hole takes a name the program declares as a function
+✓ a program's own function beats a rule of its name
+✓ a program's own function beats a typed rule of its name
+✓ a rule guarded by a word it never writes defines a typed function
+✓ a parameter of a definition a rule writes hides a function of its name
+✓ a rule's typed hole whose type holds a hole takes both parts
+✓ a leading annotation belongs to the whole operation
+✓ a leading annotation belongs to the whole value of a key
+✓ a leading annotation belongs to the whole enum it leads
+✓ a rule without the annotation still reads its pattern
+✓ a rule asking for an annotation spends it on what it writes
+✓ a rule's own names leave the program's variables of those names alone
+✓ a rule's template calls the library's map, not a parameter named map
+✓ a rule's template calls the library's walked, not a variable named walked
+✓ a program's walked of its own type lets for walk it
+✓ a one-line block of a phrase fits a single hole
+✓ a rule's own name leaves the texts of its template as written
+✓ a rule's lambda reads its own parameter, never the program's function of that name
+✓ a rule's call of a class makes it, beside another library's type of its name
+✓ a rule for each word an enum names
+✓ a hole of an enum takes its cases' names
+✓ a case with fields or a spelling by its name too
+✓ a hole of an enum leaves any other word
+✓ a rule takes a definition behind any word of an enum
+— took 1 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 5 s
+— ran to its end
+✓ lib/PHP.wax compiles alone
+✓ lib/R.wax compiles alone
+✓ lib/agent.wax compiles alone
+✓ lib/app/command.wax compiles alone
+✓ lib/app/serve.wax compiles alone
+✓ lib/app/steps.wax compiles alone
+✓ lib/app/window.wax compiles alone
+✓ lib/audio.wax compiles alone
+✓ lib/bits.wax compiles alone
+✓ lib/c.wax compiles alone
+✓ lib/callbacks.wax compiles alone
+✓ lib/channels.wax compiles alone
+✓ lib/cli.wax compiles alone
+✓ lib/clustering.wax compiles alone
+✓ lib/code.wax compiles alone
+✓ lib/collections.wax compiles alone
+✓ lib/collector.wax compiles alone
+✓ lib/color.wax compiles alone
+✓ lib/complex.wax compiles alone
+✓ lib/compress.wax compiles alone
+✓ lib/constructive.wax compiles alone
+✓ lib/cron.wax compiles alone
+✓ lib/crypto.wax compiles alone
+✓ lib/csv.wax compiles alone
+✓ lib/dev/server.wax compiles alone
+✓ lib/diff.wax compiles alone
+✓ lib/display.wax compiles alone
+✓ lib/draw.wax compiles alone
+✓ lib/earthquakes.wax compiles alone
+✓ lib/encoding.wax compiles alone
+✓ lib/english.wax compiles alone
+✓ lib/events.wax compiles alone
+✓ lib/exact.wax compiles alone
+✓ lib/exact_reals.wax compiles alone
+✓ lib/extra/cpp.wax compiles alone
+✓ lib/extra/fast_decimals.wax compiles alone
+✓ lib/extra/haskell.wax compiles alone
+✓ lib/extra/julia.wax compiles alone
+✓ lib/extra/kotlin.wax compiles alone
+✓ lib/extra/netbase.wax compiles alone
+✓ lib/extra/real_field.wax compiles alone
+✓ lib/extra/ruby.wax compiles alone
+✓ lib/extra/spoken.wax compiles alone
+✓ lib/extra/tex.wax compiles alone
+✓ lib/fast.wax compiles alone
+✓ lib/fast_math.wax compiles alone
+✓ lib/feeds.wax compiles alone
+✓ lib/file.wax compiles alone
+✓ lib/foreign.wax compiles alone
+✓ lib/forest.wax compiles alone
+✓ lib/fractions.wax compiles alone
+✓ lib/frames.wax compiles alone
+✓ lib/functions.wax compiles alone
+✓ lib/geometry.wax compiles alone
+✓ lib/gpu_passes.wax compiles alone
+✓ lib/graphs.wax compiles alone
+✓ lib/hash.wax compiles alone
+✓ lib/host/native.wax compiles alone
+✓ lib/host/native/curl.wax compiles alone
+✓ lib/host/native/gpu.wax compiles alone
+✓ lib/host/native/javascript.wax compiles alone
+✓ lib/host/native/page.wax compiles alone
+✓ lib/host/native/paint.wax compiles alone
+✓ lib/host/native/platform.wax compiles alone
+✓ lib/host/native/requests.wax compiles alone
+✓ lib/host/native/sound.wax compiles alone
+✓ lib/host/native/webview.wax compiles alone
+✓ lib/host/native/window.wax compiles alone
+✓ lib/host/window_state.wax compiles alone
+✓ lib/html.wax compiles alone
+✓ lib/hyperreal.wax compiles alone
+✓ lib/i18n.wax compiles alone
+✓ lib/idna.wax compiles alone
+✓ lib/image.wax compiles alone
+✓ lib/ini.wax compiles alone
+✓ lib/intervals.wax compiles alone
+✓ lib/jpeg.wax compiles alone
+✓ lib/json.wax compiles alone
+✓ lib/json_tools.wax compiles alone
+✓ lib/keys.wax compiles alone
+✓ lib/laws.wax compiles alone
+✓ lib/list.wax compiles alone
+✓ lib/lsp/lsp.wax compiles alone
+✓ lib/machine_math.wax compiles alone
+✓ lib/map.wax compiles alone
+✓ lib/markdown.wax compiles alone
+✓ lib/markup.wax compiles alone
+✓ lib/math.wax compiles alone
+✓ lib/math/group.wax compiles alone
+✓ lib/matrix.wax compiles alone
+✓ lib/memory.wax compiles alone
+✓ lib/meshlets.wax compiles alone
+✓ lib/money.wax compiles alone
+✓ lib/mouse.wax compiles alone
+✓ lib/music.wax compiles alone
+✓ lib/native/SDL2.wax compiles alone
+✓ lib/native/SDL3.wax compiles alone
+✓ lib/native/js.wax compiles alone
+✓ lib/native/m.wax compiles alone
+✓ lib/native/python.wax compiles alone
+✓ lib/native/raylib.wax compiles alone
+✓ lib/native/sqlite3.wax compiles alone
+✓ lib/native/uniscript_c.wax compiles alone
+✓ lib/native/wasm.wax compiles alone
+✓ lib/native/z.wax compiles alone
+✓ lib/net.wax compiles alone
+✓ lib/numerals.wax compiles alone
+✓ lib/numeric.wax compiles alone
+✓ lib/ordering.wax compiles alone
+✓ lib/os.wax compiles alone
+✓ lib/path.wax compiles alone
+✓ lib/pga.wax compiles alone
+✓ lib/pga_draw.wax compiles alone
+✓ lib/png.wax compiles alone
+✓ lib/polymarket.wax compiles alone
+✓ lib/polynomials.wax compiles alone
+✓ lib/powershell.wax compiles alone
+✓ lib/primitive.wax compiles alone
+✓ lib/process.wax compiles alone
+✓ lib/random.wax compiles alone
+✓ lib/reals.wax compiles alone
+✓ lib/regex.wax compiles alone
+✓ lib/router.wax compiles alone
+✓ lib/scene.wax compiles alone
+✓ lib/script.wax compiles alone
+✓ lib/semver.wax compiles alone
+✓ lib/shaders.wax compiles alone
+✓ lib/shell.wax compiles alone
+✓ lib/shown_frames.wax compiles alone
+✓ lib/signals.wax compiles alone
+✓ lib/site/command.wax compiles alone
+✓ lib/site/native/gpu.wax compiles alone
+✓ lib/site/native/javascript.wax compiles alone
+✓ lib/site/native/page.wax compiles alone
+✓ lib/site/native/requests.wax compiles alone
+✓ lib/site/native/sound.wax compiles alone
+✓ lib/site/native/window.wax compiles alone
+✓ lib/slugs.wax compiles alone
+✓ lib/sorted.wax compiles alone
+✓ lib/sound.wax compiles alone
+✓ lib/splats.wax compiles alone
+✓ lib/storage.wax compiles alone
+✓ lib/strsim.wax compiles alone
+✓ lib/symbolic.wax compiles alone
+✓ lib/tables.wax compiles alone
+✓ lib/tasks.wax compiles alone
+✓ lib/template.wax compiles alone
+✓ lib/terminal.wax compiles alone
+✓ lib/tests.wax compiles alone
+✓ lib/text.wax compiles alone
+✓ lib/time.wax compiles alone
+✓ lib/timers.wax compiles alone
+✓ lib/toml.wax compiles alone
+✓ lib/ui.wax compiles alone
+✓ lib/uncertain.wax compiles alone
+✓ lib/unicode.wax compiles alone
+✓ lib/unicode_data.wax compiles alone
+✓ lib/uniscript.wax compiles alone
+✓ lib/units.wax compiles alone
+✓ lib/url.wax compiles alone
+✓ lib/uuid.wax compiles alone
+✓ lib/version.wax compiles alone
+✓ lib/wagi.wax compiles alone
+✓ lib/web.wax compiles alone
+✓ lib/wgsl.wax compiles alone
+✓ lib/wgsl_translation.wax compiles alone
+✓ lib/wikipedia.wax compiles alone
+✓ lib/window.wax compiles alone
+✓ lib/xml.wax compiles alone
+✓ lib/yaml.wax compiles alone
+✓ lib/classical.wax verifies
+✓ lib/logic.laws.wax verifies
+✓ lib/logic.proof.wax verifies
+✓ lib/logic.wax verifies
+✓ lib/math.laws.wax verifies
+✓ lib/text.laws.wax verifies
+— took 374 s
+— ran to its end
+✓ a used module's function, its statements run first
+✓ a module uses its own modules and variables
+✓ a module used twice runs once
+✓ a call passing over a used module's function names both and how to call it
+✓ a used module's function for other types is passed over silently
+✓ modules may use each other
+✓ a missing file is refused at its include
+✓ a missing file is refused at its embedded
+✓ a module of rules only
+✓ a used module's rule
+✓ a rule reaches the files using a module that uses it
+✓ a rule does not fire in a file that does not use its module
+✓ a used module's case with fields
+✓ a used module's class and bare case
+✓ a program's own case hides the module's
+✓ a used module's case matched with its field
+✓ a used module's pattern builds its shape
+✓ a pattern builds its shape, a rest hole taking a list
+✓ a pattern held in a map is a Node wherever one is wanted
+✓ a pattern's rest hole read as its part
+✓ a used module's pattern takes its shape apart in an arm
+✓ a pattern's rest hole takes the rest of its shape in an arm
+✓ a module in a folder uses one beside its folder, loaded once
+✓ a used module's word hides the types module's of the same parameters
+✓ a.twice is the used module a's word, beside the program's own twice
+✓ two used modules defining one name are refused naming both, even where nothing calls it
+✓ two used modules defining one word identically are no clash
+✓ two used modules taking one C function identically are no clash
+✓ a variable named like a used module is the variable: a.twice() is twice(a)
+✓ a used module's code keeps its own class where the program declares another of that name
+✓ two used modules each keep their own class of one name
+✓ a class name two used modules share is refused where the program writes it, naming both
+✓ a class named by its module is that module's, made and as a type
+✓ a module's variable is named by the module
+✓ a variable named like a used module keeps its own fields
+✓ the program's own class of that name hides both
+✓ a function value whose body is refused names the body's fault
+✓ a call of a case name picks the case taking its values: Key(a, op, b) is Node's beside a used module's fieldless Key
+✓ a module is one module however often a program names it
+✓ an included file's definitions are the program's own; its use is found beside it
+✓ a host calls an exported overload by its header line
+✓ a program uses a compiled module as it uses its source
+✓ a compiled module that exports no function declares nothing
+✓ a compiled module's classes, generic functions and values work in the program using it
+✓ a value a compiled module assigns twice is one value in the program using it
+✓ a program changes a used module's variable
+✓ a program's own variable is read back where one used module has a function of its name and another a variable
+✓ a host calls a word's one function by its plain word
+✓ a program uses a compiled module whose one function is exported by its plain word too
+✓ a module exports a word's overloads under their plain word, as the dispatcher
+✓ a program calls a list and a text function of a module declaring a recursive record
+✓ a raise in a used compiled module is caught by the program
+✓ a value a used compiled module computes at its top level is set for the program
+✓ a used compiled module's statements run once where the program calls it
+✓ a used compiled module's statements run once where the program calls nothing of it
+✓ a compiled module two others use starts once
+✓ use folder brings in a word of a file beside it
+✓ use name brings in the module of that name beside the program
+✓ use name brings in a standard module from the library beside the compiler
+✓ use name finds the library's own module before its folders'
+✓ import name brings in a module from a folder of the library
+✓ ini keeps the keys before any section
+✓ the list module's words take typed lists
+✓ path globs a class of letters, machine_math raises two
+✓ a library word takes an any holding its type
+✓ a module's alias reads in the module and the file using it
+✓ an alias of a rule's word starts its phrase
+✓ a module's alias stays out of a file not using it
+✓ a used file's raw word takes its block verbatim
+✓ a global declared with its type is written and read
+✓ a used module's global declared with its type is written and read
+✓ a used module's global reads in the modules using it
+✓ a standard word without its use runs without a hint
+✓ a module runs whose used module's module has a global, beside a C binding of its own
+✓ a word of a module every program has runs without its use and without a hint
+✓ an operator a used module places binds by its place
+✓ an operator reads as before in a file that does not use the module placing it
+✓ a case word as a type means its own module's enum beside another module's case of that name
+✓ a module's word the file does not use names the use that reaches it
+✓ a word no use of the file reaches offers no use
+✓ a word no use of the file reaches is refused after a dot as in a call
+✓ a program uses a compiled module whose source is gone, its rule among its words
+✓ a library replacing a word every program has compiles as a module, and its word serves the program
+✓ a library with an enum of plain cases may replace a word every program has
+✓ a module's function taking a text by a type's own word is refused, naming both places
+✓ a module's function taking more than a word every program has is refused, naming both places
+✓ a type's own equals from another module is what == and != compare by
+✓ a constant a compiled module defines is a value in the program using it
+✓ a constant of a function type a compiled module defines is a value the program using it calls
+✓ use with dots brings in the module its folders name, the first one found above the program
+✓ an operator of a module used by its dotted name reads in the lines below the use
+✗ a compiled module and the program using it share the values of a file both use: got "0", expected "2"
+✓ a case a compiled module makes is matched by the program using it
+✓ p.describe takes its type's own word, as describe(p) does
+✓ a program's class fraction beside the library's makes the program's fractions
+✓ a compiled module's decision is called as its source's is
+✓ a program named json.wax that uses json reaches the library's json
+✓ a nearer folder named as a dotted use's first word, holding no such module, hides none
+✓ a file used by its path and by its dotted name is one module, the program named from its folder
+✓ a program and the module it uses run after their folder is moved
+✓ a dotted use no folder above holds reads the compiler's own file
+✓ an unknown uniscript entity is refused, naming it
+✓ a program writing \:world is the program writing 🌍
+✓ a saved consumer reads replacement callback state across modules
+✓ a library's inner file uses its own library's module
+✓ a word of a module's rule runs without its use and without a hint
+✓ an operator of two modules is refused, naming both
+✓ the program's own rule wins over a module's
+✓ the program's own event is heard beside signals, keys and markup
+✓ its fields are read as the event's beside frames
+✓ a loop in a module defining its own +, -, walked and reverse of a library type goes over what it names
+— took 146 s
+— ran to its end
+✓ a pattern's rest part is matched by a list pattern
+✓ a compiled module's match on a case the program makes prints only its result
+— took 4 s
+— ran to its end
+✓ 1+2 * 3 → 1 + 2 * 3
+✓ (1 + 2) * 3 → (1 + 2) * 3
+✓ 2^3^2 → 2 ^ 3 ^ 2
+✓ 8 - 4 - 2 → 8 - 4 - 2
+✓ x ≤ y → x <= y
+✓ a plus b → a + b
+✓ yes and true → yes and yes
+✓ x += 1 → x += 1
+✓ f = x => x → f = x => x
+✓ f: (int)->int → f: (int) -> int
+✓ x  +=1 → x += 1
+✓ x = c?1 : 2 → x = c ? 1 : 2
+✓ print if c then 1 else 2 → print (if c then 1 else 2)
+✓ not a and b → not a and b
+✓ [a -1] → [a, -1]
+✓ area(r: int) as int := r * r
+a = 5
+print area a * 2 → area(r: int) as int := r * r
+a = 5
+print(area(a * 2))
+✓ [1 2] → [1 2]
+✓ [1 -2] → [1, -2]
+✓ a number glued to a word multiplies it, spaced they are a list
+✓ [a - 1] → [a - 1]
+✓ a-b → a - b
+✓ print -x → print (-x)
+✓ print 1 + 2 → print 1 + 2
+✓ (square 3) * 3 → (square 3) * 3
+✓ square(3) * 3 → square(3) * 3
+✓ 1 + (2 * 3) → 1 + 2 * 3
+✓ infix operator ⊕(a, b) := a * b
+1 ⊕ (2 * 3)
+(1 ⊕ 2) * 3 → infix operator ⊕(a, b) := a * b
+1 ⊕ 2 * 3
+(1 ⊕ 2) * 3
+✓ infix operator ⊗ := left * right
+operator ⊗ has precedence above *
+2 * (3 ⊗ 4) → infix operator ⊗ := left * right
+operator ⊗ has precedence above *
+2 * 3 ⊗ 4
+✓ infix operator divides(d, n) := n % d == 0
+3 divides (2 * 6) → infix operator divides(d, n) := n % d == 0
+3 divides 2 * 6
+✓ suffix operator ³ := it * it * it → suffix operator ³ := it * it * it
+✓ a placed operator binds by its place
+✓ a suffix operator doubles
+✓ a suffix operator cubes
+✓ total := fold + → total := fold +
+✓ twice(x): int := x * 2 → twice(x) as int := x * 2
+✓ twice(x) -> int := x * 2 → twice(x) as int := x * 2
+✓ twice(x) as int := x * 2 → twice(x) as int := x * 2
+✓ x: int := 3 → x: int := 3
+✓ x: int = 3 → x: int = 3
+✓ Coin::Dime → Coin.Dime
+✓ x = p . x+1 → x = p.x + 1
+✓ rule show { ($k: $v)... } => 1 → rule show { ($k: $v)... } => 1
+✓ y = x! → y = x!
+✓ z = !x → z = not x
+✓ x = f(a) ?? return ø → x = f(a) ?? return ø
+✓ x = f(a) ?? return text 0 → x = f(a) ?? return text 0
+✓ n = if s < 0 then 0 - s else s → n = if s < 0 then 0 - s else s
+✓ z = a ?? if c {1} else {2} → z = a ?? if c { 1 } else { 2 }
+✓ y = 1 + f 2 → y = 1 + f 2
+✓ (1 + f 2) * 3 → (1 + f 2) * 3
+✓ fitted(given: int, wanted: int) := if wanted == 0 then given else try converted_value(given, wanted) catch (e: text) { try converted_again(given, wanted) catch (f: text) { given } } → fitted(given: int, wanted: int) := if wanted == 0 then given else try converted_value(given, wanted) catch (e: text) {
+	try converted_again(given, wanted) catch (f: text) { given }
+}
+✓ short(x: int) := try g(x) catch (e: text) { x } → short(x: int) := try g(x) catch (e: text) { x }
+✓ a match after an assignment keeps its arms
+✓ an if after ?? takes its blocks
+✓ x = if c then 1
+	else 2 → x = if c then 1 else 2
+✓ a line ending in then or else takes the next line, and only that one
+✓ a word inside a rule's phrase is the program's own outside that phrase
+✓ if c
+	print "a" → if c {
+	print "a"
+}
+✓ r = 2.. → r = 2 ..
+✓ q = ..3 → q = .. 3
+✓ x = ø → x = ø
+✓ an operator glued to brackets is a call, as f(x) is
+✓ 2 * no + 1 → 2 * no + 1
+✓ an operator overloaded for two texts, the built-in kept for two ints
+✓ an operator overloaded for a class
+✓ a declared operator with its result type
+✓ a free glyph names a function
+✓ a symbol glued to a word is declared as one operator
+✓ a chain of truth values is refused naming both readings
+✓ x is not ø → x is not ø
+✓ (a * not b) + c → (a * not b) + c
+✓ of in no order with + is refused where both readings fit
+✓ print of a number compared with a text is refused with the message for ==
+✓ f() as int := { if yes { return -1 }; 0 } → f() as int := { if yes { return -1 }; 0 }
+✓ for i in -2 to 2 { print(i) } → for i in -2 to 2 { print(i) }
+✓ f(a: bool, b: bool) := for k in [1] {
+	if a {
+		print(1)
+	} else if b {
+		print(2)
+	}
+} → f(a: bool, b: bool) := for k in [1] {
+	if a {
+		print(1)
+	} else if b {
+		print(2)
+	}
+}
+✓ g() := {
+	for x in [1] {
+		print(x)
+	} # done
+	x = 1
+} → g() := {
+	for x in [1] {
+		print(x)
+	} # done
+	x = 1
+}
+✓ # a value as itself
+@read wrapped(a: int) as int := a
+# the other
+@inline
+other(a: int) as int := a → # a value as itself
+@read wrapped(a: int) as int := a
+# the other
+@inline other(a: int) as int := a
+— took 93 s
+— ran to its end
+✗ format brackets the reading taken inside a call's brackets once: got "square(x: int) as int := x * x\nprint(((square of 3) + \"a\"))", expected "square(x: int): int := x * x\nprint((square of 3) + \"a\")"
+✗ a parameter of kind type takes a type, as one of Type does: got "/home/user/wax/data/wax-tests/13845/lower_type.wax line 2:7: no f takes (Type); the nearest:\n  f(a: type) as (a) -> a, line 1 of lower_type.wax\ndefine f(a: Type) to take them: print f(int)(3)", expected "3"
+✗ a type named after a universe is that universe: got "/home/user/wax/data/wax-tests/13845/universe_alias.wax line 1:13: this gives Type(1), the type name says it gives Type: type kind = Type", expected "3"
+— took 4 s
+— ran to its end
+✓ a new overload of a library word for the program's own type is a method
+✓ a name of several functions as a value is its overload set
+✓ a type's own words are chosen by the value an any holds
+✓ an any's call keeps its overload where a list is held in an any later
+✓ overloads giving unlike types are chosen by the value held
+— took 7 s
+— ran to its end
+✓ a call two functions fit equally is refused as ambiguous, naming both
+✗ a program's own refl() replacing the language's word is refused, naming refl: got no, expected yes
+✗ a program's own True := 0 replacing the language's word is refused, naming True: got no, expected yes
+✗ a program's own case none, a word for ø, is refused, naming none: got no, expected yes
+✓ a braceless call beside another is refused with both readings
+✓ a braceless call before a comparison reads two ways with an untyped parameter
+— took 6 s
+— ran to its end
+✓ a repeated part matched and written once per match
+✓ a repeated key
+✓ a rule writing two statements
+✓ a glued pattern rule writing a glued kernel form
+✓ a repetition that takes nothing writes nothing
+✓ a comprehension lists a value for each item its condition keeps
+✓ a comprehension over two lists
+✓ a comprehension over three lists
+✓ a typed rule writing a kernel form
+✓ a typed rule holding a value under a name
+✓ a list pattern, spaced or with commas
+✓ a refusal in a pattern's braces names its line
+✓ a module's rule makes its own class, beside another module's type of that name
+— took 10 s
+— ran to its end
+✓ every sample of the playground's menu has a name of its own
+✓ the samples' packages are fetched
+✓ every headless sample compiles
+⊘ acceleration/gpu_f16.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ graphics/meshlet_grid.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ sound/sound_kick_samples.wax: skipped, ./kick.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+✓ every sample with a kept text prints it
+— took 1436 s
+— ran to its end
+✓ the compiler wax makes of itself compiles a program that runs
+✓ wax built by itself is a fixed point: wax2 is wax1's bytes
+— wax1 retired no instructions compiling the seed's source
+— stage costs: unavailable, this host has no instructions clock
+— walked: 0
+— rejected: 0
+— empty roots: 0
+— by effect: 0
+— formed by typing: 2738
+— unopened functions: 0
+— waits for unknowns nothing settles: 0
+⊘ this machine's time counts no instructions: wax1 compiles the seed's source within 610 G instructions and 1%
+— took 426 s
+— ran to its end
