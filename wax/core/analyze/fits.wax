@@ -391,7 +391,7 @@ at_tails(n: Node, f: (Node) -> Node) as Node? := match n {
 	}), n)
 	_ => ø
 }
-# code whose value is wanted: a function whose unknown result it is, is typed again once that is known (calls.wax shaped_typed)
+# notes that a still unknown result is wanted, so its function is typed again (calls.wax shaped_typed)
 awaited(n: Node, s: TypingState) as Node := { if value_type(n) == ø and has_fact(n, RESULT_UNKNOWN) { s.awaited[text_of(fact_of(n, RESULT_UNKNOWN))!] = yes }; n }
 converted(n: Node, wanted: Term, s: TypingState, at: Node, place: text, f: TypeFrame?, before: list<Node> = [], said: text? = ø) as Node := {
 	# Code that never finishes gives nothing to convert.
