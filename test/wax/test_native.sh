@@ -419,6 +419,8 @@ choice: Axiom
 got it: wax check is wax verify"
 cp "$(dirname "$0")/native_resting.wax" "$stage/resting.wax"
 check "wax verify of a program names the axioms its laws rest on first" "$(cd "$stage" && "$native_wax" verify resting.wax | grep -c '^rests on: fact, given, ')" "1"
+check "wax verify of a file it cannot read says so and nothing more" "$(cd "$stage" && "$native_wax" verify nosuch.wax 2>&1; echo "exit $?")" "cannot read nosuch.wax
+exit 1"
 # a native wax built standalone holds its seed (build.sh --standalone): it runs with no seed folder beside it, its seed
 # unpacked into the cache folder of the user's home once
 native_wax_built "$stage/standalone" --standalone >/dev/null && rm -rf "$stage/standalone/wax-seed"

@@ -204,6 +204,8 @@ verified(words: list<text>) := {
 	shown = checked.verdicts + modules.flat_map(file => laws_checked(file, certificates: certificates_given(words)).verdicts.map(verdict => "${file.split("/").last.split(WAX_SUFFIX)#1}.${verdict}"))
 	for line in checked.said { eprint(line) }
 	for line in shown { print line }
+	# a program that was not read has no verdict to rest on anything
+	if checked.refused and shown is empty { exit(1) }
 	verdicts = shown.map(verdict_read).compact()
 	# a program typing refused has no run to leave conditions to, and its refusals are said once, above
 	failed = checked.refused or verdicts.any(verdict => verdict.said.starts_with(FAILED))
