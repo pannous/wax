@@ -98,11 +98,13 @@ ALLOCATION_REFUSED := "allocation size too large"
 MEMORY_CAP_PASSED := "out of memory"
 # The run names its input program or module when it passes a cap (driver.wax).
 run_input: text = ""
-/* a C bool's byte, a path's mode that asks whether it is there, the mode of a file the driver writes (rw-r--r--); C's
-   whence for fseek is WASI's (types/host.wax FROM_START, FROM_END) */
+/* a C bool's byte, a path's modes that ask whether it is there and whether it can be read, the mode of a file the driver
+   writes (rw-r--r--); C's whence for fseek is WASI's (types/host.wax FROM_START, FROM_END) */
 BOOL_BYTE := 256
 FAILED_STATUS := 1
 EXISTS := 0
+READABLE := 4
+KEPT_FILE_MODE := 420
 MODULE_SUFFIX := ".wasm"
 WASI_MODULE := "wasi_snapshot_preview1"
 # what a program's run calls, and a used module's: its top level but the value shown (core/emit/emitter.wax)

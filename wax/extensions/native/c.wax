@@ -77,6 +77,7 @@ unlink(path: text): i64 from "c"
 realpath(path: text, resolved: i64): text from "c"
 # 0 where the path names a file there
 access(path: text, mode: i64): i64 from "c"
+chmod(path: text, mode: i64): i64 from "c"
 _NSGetExecutablePath(path: text, size_at: i64): i64 from "c"
 # Run the command in the shell and return its wait status.
 system(command: text): i64 from "c"
