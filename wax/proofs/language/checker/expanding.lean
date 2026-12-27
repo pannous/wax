@@ -323,6 +323,8 @@ theorem case_standing (depth : Nat) (whole : world.Whole) (less : Below world de
     have equal := since2'.later computes.1
     have typed := (since2.then since2').typed typed
     have parts := ty.heads computes.2
+    have within := (computes.since since2').3.then (typed.within whole.no_variables)
+    have given_all := (Inside.applied.mp (ty.taken_apart.symm ▸ within : (ty.head.applied ty.arguments).Within _ _)).2
     obtain ⟨owner, owner_known, cases_levels⟩ := whole.cases id _ facts known rfl
     obtain ⟨case_real, case_levels⟩ := cases_levels case (List.mem_of_getElem? case_at)
     have fits7 : Fit world types7 0 ((Term.constant case levels).applied (ty.arguments.take taken)) := Fit.applied (fun value at_ => since2'.fits (parts.2 value (List.mem_of_mem_take at_))) (fun declared known' => by
@@ -339,8 +341,8 @@ theorem case_standing (depth : Nat) (whole : world.Whole) (less : Below world de
     · straight []
       exact ⟨types9, since''.then last, .inl rfl⟩
     · straight []
-      refine ⟨types9, since''.then last, .inr ⟨held7.address, _, case, held7.seen last.sees, ⟨?_, last.fits fits7⟩, case_at, ?_⟩⟩
-      · exact .only known k_is case_at (last.typed typed) (whole_ ▸ last.later equal) (since9.typed typed8) (.past (means rfl) (.turned (last.later equal)))
+      refine ⟨types9, since''.then last, .inr ⟨held7.address, _, case, held7.seen last.sees, ⟨?_, last.fits fits7, .later (Inside.applied.mpr ⟨.bare rfl, fun value among => given_all value (List.mem_of_mem_take among)⟩) last.extends⟩, case_at, ?_⟩⟩
+      · exact .only known k_is case_at (last.typed typed) (whole_ ▸ last.later equal) (whole_ ▸ (computes.since (since2'.then last)).3) (since9.typed typed8) ((computes.since (since2'.then last)).equaled (means rfl))
       · rw [Term.head_applied]; exact ⟨levels, rfl, case_real⟩
   · obtain ⟨single, single_is, flat⟩ := plain.resolve_left (by simp [k_is])
     obtain ⟨cases_is, fields_is, indices_is⟩ := whole.singles id _ facts single known rfl single_is
@@ -384,12 +386,14 @@ theorem case_standing (depth : Nat) (whole : world.Whole) (less : Below world de
     have later := ((since9.then since10).then since11).then since12
     have all_taken : ty.arguments.take taken = ty.arguments := List.take_of_length_le (by omega)
     rw [all_taken] at held12 fits7
-    refine ⟨types12, _, rfl, since''.then last, .inr ⟨held12.address, _, single.case, held12, ⟨?_, ?_⟩, by rw [cases_is]; rfl, ?_⟩⟩
+    refine ⟨types12, _, rfl, since''.then last, .inr ⟨held12.address, _, single.case, held12, ⟨?_, ?_, Inside.applied.mpr ⟨Term.Within.later (Inside.applied.mpr ⟨Inside.bare (term := .constant single.case levels) rfl, given_all⟩) last.extends, fun value at_ => ?_⟩⟩, by rw [cases_is]; rfl, ?_⟩⟩
     · have := Equal.expanded single_is flat (last.typed typed) (whole_ ▸ last.later equal) (whole_ ▸ later.typed sorted) (later.later lies) not_zero
       simpa [Term.applied] using this
     · refine Fit.applied (fun value at_ => ?_) (last.fits fits7)
       obtain ⟨place, -, rfl⟩ := List.mem_map.mp at_
       exact ⟨by omega, (since''.then last).fits fits⟩
+    · obtain ⟨place, -, rfl⟩ := List.mem_map.mp at_
+      exact fun _ at_ => .named at_
     · rw [Term.head_applied, Term.head_applied]; exact ⟨levels, rfl, case_real⟩
 rests_on case_standing
 end Language.Kernel

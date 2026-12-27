@@ -102,7 +102,7 @@ theorem literal_opened_comes (whole : world.Whole) (depth : Nat) (less : Below w
   refine ⟨fun _ => ?_, fun _ => since.no⟩
   ending terms_equal_comes depth (less.under (by omega)) (state := State.mk _ _ _ _) (by exact since2.stands) (by exact shares) (by exact held1.seen since2.sees) (by exact hy.seen since.sees) (since2.fits computes.2) (since.fits fits')
   rintro _ _ ⟨types3, objects3, rfl, since3, yes, rfl, means⟩
-  exact ⟨types3, _, rfl, since.then since3, yes, rfl, fun is => .past ((since2.then since3).later computes.1) (means is)⟩
+  exact ⟨types3, _, rfl, since.then since3, yes, rfl, fun is => (computes.since (since2.then since3)).equals (means is)⟩
 
 /-- One term applied to another. -/
 theorem applied_comes {function argument : Term} {x y : Value} {state : State} (h : Stands world types s state.objects) (hx : Held (s.seen state.objects) function x) (hy : Held (s.seen state.objects) argument y) :
@@ -130,7 +130,7 @@ theorem eta_comes (depth : Nat) (less : Below world depth) : Compares (key% "eta
     case lambda => exact none.no
     all_goals
       onward hypothesis_comes binder (state := State.mk _ _ _ _) (by exact h) (by exact ha) fits.1
-      rintro variable_ _ ⟨types1, objects1, rfl, since1, id, held, free, fresh⟩
+      rintro variable_ _ ⟨types1, objects1, rfl, since1, id, held, free, known, fresh⟩
       have fresh := fresh [body, _] (List.forall_mem_cons.mpr ⟨fits.2.known, List.forall_mem_cons.mpr ⟨fits'.known, by simp⟩⟩)
       straight []
       onward instantiated_comes (state := State.mk _ _ _ _) (by exact since1.stands) rfl (by exact hb.seen since1.sees) (by exact held)
@@ -144,7 +144,7 @@ theorem eta_comes (depth : Nat) (less : Below world depth) : Compares (key% "eta
         (Fit.placed (values := [.free id]) (by simpa using (since2.then since3).fits free) (by simpa using since.fits fits.2)) (by exact ⟨since.fits fits', (since2.then since3).fits free⟩)
       rintro _ _ ⟨types4, objects4, rfl, since4, yes, rfl, means⟩
       straight []
-      exact ⟨types4, since.then since4, yes, rfl, fun is => .function (fresh.later ((since2.then since3).then since4).extends) (means is)⟩
+      exact ⟨types4, since.then since4, yes, rfl, fun is => .function (fresh.later ((since2.then since3).then since4).extends) ((Hypotheses.with_known (((since2.then since3).then since4).extends known)).symm ▸ means is)⟩
   all_goals
     first
       | subst shaped
@@ -224,7 +224,7 @@ theorem fieldless_equal_comes (whole : world.Whole) (depth : Nat) (less : Below 
   rintro _ _ ⟨types4, objects4, rfl, since4, yes, rfl, means⟩
   have last := since3.then since4
   obtain ⟨levels, whole_⟩ := leads.whole
-  exact ⟨types4, _, rfl, since.then last, yes, rfl, fun is => .fieldless single_is plain (by omega) ((since2.then last).typed typed) (since4.typed typed') (means is) (whole_ ▸ last.later computes.1)⟩
+  exact ⟨types4, _, rfl, since.then last, yes, rfl, fun is => .fieldless single_is plain (by omega) ((since2.then last).typed typed) (since4.typed typed') (means is) (whole_ ▸ last.later computes.1) (whole_ ▸ (computes.since last).3)⟩
 
 /-- A structure's case given all its fields is any term of its type whose fields these are. -/
 theorem structure_eta_comes (whole : world.Whole) (depth : Nat) (less : Below world depth) : Compares (key% "structure_eta (Checker, Term, Term, Comparer?) -> bool") world depth := by

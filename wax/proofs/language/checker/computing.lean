@@ -99,7 +99,10 @@ theorem World.Whole.unfolds (whole : world.Whole) {term value : Term} {id : Int}
   subst is
   have equal := (Equal.delta (hypotheses := typedBy types) known long).applied (given := term.arguments)
   rw [← leads, term.taken_apart] at equal
-  exact ⟨long, equal, .applied fits'.2 (.given _ _ (good.anywhere _))⟩
+  refine ⟨long, equal, .applied fits'.2 (.given _ _ (good.anywhere _)), fun id at_ => .named ?_⟩
+  rcases frees_applied.mp at_ with at_ | ⟨argument, among, at_⟩
+  · rw [frees_given, good.names_none] at at_; cases at_
+  · exact term.taken_apart ▸ frees_applied.mpr (.inr ⟨argument, among, at_⟩)
 theorem unfolded_is (depth : Nat) (whole : world.Whole) (fired : ∀ less, less < depth → Step (key% "shortcut_fired (Checker, Term) -> Term?") world less) : Step (key% "unfolded (Checker, Term) -> Term?") world depth := by
   intro types s state term x h shares hx fits
   refine Calls.right (function := function% "unfolded (Checker, Term) -> Term?") (by known) (by known) (by rfl) fun depth is => ?_

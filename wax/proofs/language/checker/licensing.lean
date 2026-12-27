@@ -328,9 +328,9 @@ rests_on declaration_rule_comes
 
 /-! ### A declaration checked and let in -/
 
-/-- Let in under an id: it is the declaration's own or that of its promise, the environment goes on in the world that has it, a world as settled as before, and the rules license it. -/
+/-- Let in under an id: it is the declaration's own or that of its promise, the environment goes on in the world that has it, a world as settled as before, and the rules license it, no variable supposed. -/
 def LetIn (world : World) (r : Roll) (id : Int) (declared : Declared) (law : Bool) (offered : Option Term) (state after : State) : Prop :=
-  ∃ types : List Term, world.Free id declared ∧ Licensed world (typedBy types) declared.type law offered ∧ (world.with id declared).Settled ∧ Goes (world.with id declared) r state after
+  world.Free id declared ∧ Licensed world .none declared.type law offered ∧ (world.with id declared).Settled ∧ Goes (world.with id declared) r state after
 /-- A whole term without free variables is whole where nothing is supposed. -/
 theorem Fit.bare {types : List Term} {term : Term} : ∀ {depth}, Fit world types depth term → term.holdsFree = false → Fit world [] depth term := by
   induction term with
@@ -413,14 +413,14 @@ theorem declared_comes (settled : world.Settled) (depth : Nat) (core : Bool) (st
     rintro _ _ ⟨id, rfl, nonzero, free, last⟩
     obtain ⟨_, _, _, _, _, _, _, _, typed, fits, _⟩ := first.parts
     have all := (goes.then went).then ⟨last.globals, last.output, last.sees, last.enrolled⟩
-    exact ⟨id, rfl, types3, free, licensed, settled.with nonzero free (fits.bare closed) typed.founded (offered_is.direct _ goods), all.globals, all.output, all.sees, all.enrolled⟩
+    exact ⟨id, rfl, free, licensed.unsupposed whole.no_variables (fits.bare closed).names_none (fun value is => (goods value is).1.names_none), settled.with nonzero free (fits.bare closed) typed.founded (offered_is.direct _ goods), all.globals, all.output, all.sees, all.enrolled⟩
 rests_on declared_comes
 /-- A run of `declared` that ends lets in a declaration the rules license. -/
 theorem declared_right (settled : world.Settled) (core : Bool) {state after : State} {value : Value} (h : Enrolled world r state.objects) (equipped : Equipped r state.globals state.objects) (offers : Offers (r.seen state.objects) declared law offered d)
     (runs : Runs exported state (key% "declared (Environment, Declaration, bool) -> int") [.object r.record, d, .truth core] after (.value value)) : ∃ id : Int, value = .int id ∧ LetIn world r id declared law offered state after ∧ Equipped r after.globals after.objects := by
   have is := Calls.finished (fun depth => declared_comes settled depth core state h equipped offers) runs
   obtain ⟨id, given, let_in⟩ := is
-  obtain ⟨types, free, licensed, settled, goes⟩ := _root_.id let_in
+  obtain ⟨free, licensed, settled, goes⟩ := _root_.id let_in
   exact ⟨id, given, let_in, equipped.after goes⟩
 rests_on declared_right
 
@@ -441,7 +441,7 @@ theorem promise_comes (settled : world.Settled) (depth : Nat) (core named : Bool
   refine Calls.right (function := function% "promise (Environment, Declaration, bool, bool) -> ø") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   onward (declared_comes settled depth core (State.mk _ _ _ _) (by exact h) (by exact equipped) (by exact offers)).keeps
-  rintro _ ⟨locals, globals, objects, output⟩ ⟨⟨id, rfl, types, free, licensed, after_settled, goes⟩, rfl⟩
+  rintro _ ⟨locals, globals, objects, output⟩ ⟨⟨id, rfl, free, licensed, after_settled, goes⟩, rfl⟩
   have known : (world.with id declared).declared id = some declared := World.with_here
   obtain ⟨_, there, is⟩ := goes.enrolled.facts .record
   have part := part_is there
@@ -453,7 +453,7 @@ theorem promise_comes (settled : world.Settled) (depth : Nat) (core named : Bool
   have so_far := goes.then marked
   cases named
   · straight []
-    exact ⟨id, types, free, licensed, after_settled, so_far.globals, so_far.output, so_far.sees, so_far.enrolled⟩
+    exact ⟨id, free, licensed, after_settled, so_far.globals, so_far.output, so_far.sees, so_far.enrolled⟩
   · obtain ⟨_, there, is⟩ := so_far.enrolled.facts .record
     have part := part_is there
     obtain ⟨keys, values, called⟩ := so_far.enrolled.facts .called
@@ -462,13 +462,13 @@ theorem promise_comes (settled : world.Settled) (depth : Nat) (core named : Bool
     rintro _ after ⟨elsewhere, keys', values', called', -⟩
     straight []
     have last := so_far.then (so_far.enrolled.goes (after := after) .called elsewhere.globals elsewhere.world elsewhere.count (fun address outside => elsewhere.same _ fun among => outside (by simp [Roll.places, spread] at among ⊢; exact .inr among)) ⟨keys', values', called'⟩)
-    exact ⟨id, types, free, licensed, after_settled, last.globals, last.output, last.sees, last.enrolled⟩
+    exact ⟨id, free, licensed, after_settled, last.globals, last.output, last.sees, last.enrolled⟩
 rests_on promise_comes
 /-- A run of `promise` that ends lets in an axiom the rules license, and marks only that one as promised. -/
 theorem promise_right (settled : world.Settled) (core named : Bool) {state after : State} {value : Value} (assumed : declared.kind = .postulate) (h : Enrolled world r state.objects) (equipped : Equipped r state.globals state.objects) (offers : Offers (r.seen state.objects) declared law offered d)
     (runs : Runs exported state (key% "promise (Environment, Declaration, bool, bool) -> ø") [.object r.record, d, .truth core, .truth named] after (.value value)) : ∃ id : Int, LetIn world r id declared law offered state after ∧ Equipped r after.globals after.objects := by
   obtain ⟨id, let_in⟩ := Calls.finished (fun depth => promise_comes settled depth core named state assumed h equipped offers) runs
-  obtain ⟨types, free, licensed, settled, goes⟩ := _root_.id let_in
+  obtain ⟨free, licensed, settled, goes⟩ := _root_.id let_in
   exact ⟨id, let_in, equipped.after goes⟩
 rests_on promise_right
 end Language.Kernel

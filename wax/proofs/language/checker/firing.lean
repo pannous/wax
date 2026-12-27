@@ -100,7 +100,7 @@ theorem number_computed_comes (whole : world.Whole) {counting : Counting} (known
       rintro value _ ⟨types3, objects3, rfl, since3, held3⟩
       have same : result = counting.zero := by rw [← apart, none, zero_is]; exact bare_leads zero_declared zero_bare is parts.1
       refine ⟨types3, _, rfl, since.then since3, .inr ⟨held3.address, _, 0, held3, by simp [Term.count], ?_⟩⟩
-      exact (computes.since since3).then ⟨by rw [same]; exact .turned (.none known (by simp [Term.count])), by simp [Fit]⟩
+      exact (computes.since since3).then ⟨by rw [same]; exact .turned (.none known (by simp [Term.count])), by simp [Fit], .bare rfl⟩
     by_cases is : (Term.constant id levels).is zero_id
     case' pos =>
       straight [is]
@@ -142,9 +142,9 @@ theorem number_computed_comes (whole : world.Whole) {counting : Counting} (known
       refine ⟨types5, _, rfl, since.then past, given5.imp _root_.id fun ⟨there, sum, held5, gives, fit⟩ => ⟨there, sum, n + 1, held5, ?_⟩⟩
       cases gives with
       | sum counts5 =>
-        refine ⟨counts5, (computes.since past).then ⟨?_, fit⟩⟩
+        refine ⟨counts5, (computes.since past).then ⟨?_, fit, .bare (Term.count_bare counts5)⟩⟩
         rw [same]
-        exact .past (.apply (.here _) (computes3.since (since4.then since5)).1) (.turned (.next known counts5 counts3))
+        exact .past (fun _ at_ => by rw [successor_bare whole known counts3] at at_; cases at_) (.apply (.here _) (computes3.since (since4.then since5)).1) (.turned (.next known counts5 counts3))
   | _ =>
     simp only [Shaped] at shaped
     first
@@ -278,13 +278,13 @@ theorem shortcut_fired_is (whole : world.Whole) (depth : Nat) (less : Below worl
   ending shortcut_comes (shortcut := shortcut) (state := State.mk _ _ _ _) (by exact since4.stands) (by exact shares) known whole since4.stands.tells (by exact held2.seen past2.sees) (by exact held3.seen since4.sees) counts2 counts3 (past2.fits computes2.2) (since4.fits computes3.2)
   rintro value _ ⟨types5, objects5, rfl, since5, given5⟩
   have past := past2.then since5
-  refine ⟨types5, _, rfl, (since1.then since2).then past, given5.imp _root_.id fun ⟨there, result, held5, gives, fit⟩ => ⟨there, result, held5, ?_, fit⟩⟩
+  refine ⟨types5, _, rfl, (since1.then since2).then past, given5.imp _root_.id fun ⟨there, result, held5, gives, fit⟩ => ⟨there, result, held5, ?_, fit, .bare (gives.names_none whole known)⟩⟩
   obtain ⟨levels, constant, -⟩ := leads
   have arguments_are : term.arguments = [one, other] := by
     match args : term.arguments with
     | [a, b] => rw [args] at one_at other_at; simp at one_at other_at; rw [one_at, other_at]
     | [] | [_] | _ :: _ :: _ :: _ => rw [args] at two; simp at two <;> omega
   rw [← term.taken_apart, constant, arguments_are]
-  exact .past (.apply (.apply (.here _) (computes2.since past).1) (computes3.since (since4.then since5)).1) (.shortcut kept_ known counts2 counts3 gives)
+  exact .past (fun _ at_ => by simp [Term.frees, Term.count_bare counts2, Term.count_bare counts3] at at_) (.apply (.apply (.here _) (computes2.since past).1) (computes3.since (since4.then since5)).1) (.shortcut kept_ known counts2 counts3 gives)
 rests_on shortcut_fired_is
 end Language.Kernel

@@ -18,7 +18,6 @@ theorem Equals.no {one other : Term} {objects : List Object} : Equals world one 
 theorem Since.no {one other : Term} {state : State} {types' : List Term} {objects : List Object} (since : Since world types s state.objects types' objects) :
     ∃ types'', Since world types s state.objects types'' objects ∧ Equals world one other types'' (s.seen objects) (.truth false) := ⟨types', since, .no⟩
 
-theorem Since.extends {types' : List Term} {objects after : List Object} (since : Since world types s objects types' after) : Later (typedBy types) (typedBy types') := by obtain ⟨⟨more, rfl⟩, _⟩ := since; exact typedBy_later _ _
 theorem terms_equal_comes (depth : Nat) (less : Below world depth) : Compares (key% "terms_equal (Checker, Term, Term, Comparer?) -> bool") world depth := by
   intro types s state one other x y h shares hx hy fits fits'
   refine Calls.right (function := function% "terms_equal (Checker, Term, Term, Comparer?) -> bool") (by known) (by known) (by rfl) fun depth _ => ?_
@@ -43,25 +42,25 @@ theorem Checking.fresh {type : Term} {objects : List Object} (h : Checking world
   have new {term : Term} {more : List Term} (within : more.length ≤ types.length) (known : term.Known more) : ((types.length : Int) + 1) ∉ term.frees := fun at_ => by
     obtain ⟨_, is⟩ := known _ at_
     have := (typedBy_cut is).2; omega
-  refine ⟨?_, new (Nat.le_refl _) fits.known, fun term at_ => new (Nat.le_refl _) (all term at_), fun term at_ other named => ?_⟩
-  · rw [typedBy, ite_eq_left (by omega), show ((types.length : Int) + 1 - 1).toNat = types.length by omega]; simp
-  · obtain ⟨held, held_is⟩ := all term at_ _ named
-    refine ⟨held, typedBy_later _ _ held_is, ?_⟩
-    have high := (typedBy_cut held_is).1
-    rw [typedBy, ite_eq_left high] at held_is
-    exact new (by simp [List.length_take]; omega) (h.supposed.2 _ _ held_is).known
+  refine ⟨new (Nat.le_refl _) fits.known, fun term at_ => new (Nat.le_refl _) (all term at_), fun term at_ other named => ?_⟩
+  obtain ⟨held, held_is⟩ := all term at_ _ named
+  refine ⟨held, typedBy_later _ _ held_is, ?_⟩
+  have high := (typedBy_cut held_is).1
+  rw [typedBy, ite_eq_left high] at held_is
+  exact new (by simp [List.length_take]; omega) (h.supposed.2 _ _ held_is).known
+theorem typedBy_last {type : Term} : typedBy (types ++ [type]) (types.length + 1) = some type := by
+  rw [typedBy, ite_eq_left (by omega), show ((types.length : Int) + 1 - 1).toNat = types.length by omega]; simp
 /-- A new variable, where the checker stands. -/
 theorem hypothesis_comes {type : Term} {x : Value} (binder : String) {state : State} (h : Stands world types s state.objects) (held : Held (s.seen state.objects) type x) (fits : Fit world types 0 type) :
     Calls exported (key% "hypothesis (Checker, text, Term) -> Term") [.object s.checker, .text binder, x] state (Comes world types s state fun types' objects value =>
-      ∃ id, Held objects (.free id) value ∧ Fit world types' 0 (.free id) ∧ ∀ terms : List Term, (∀ term ∈ terms, term.Known types) → Fresh (typedBy types') id type terms) := by
+      ∃ id, Held objects (.free id) value ∧ Fit world types' 0 (.free id) ∧ typedBy types' id = some type ∧ ∀ terms : List Term, (∀ term ∈ terms, term.Known types) → Fresh (typedBy types') id type terms) := by
   refine (hypothesis_is binder state h.checking held fits).then ?_
   rintro (_ | _ | _ | _ | _ | _ | _ | _) after given <;> first | exact given.elim | trivial | skip
   obtain ⟨grown, next, made⟩ := given
-  have new := fun terms all => h.checking.fresh (terms := terms) fits all
-  exact ⟨types ++ [type], after.objects, grown.after, .of (more := [type]) h grown (by simp [Site.owned]) rfl next, _, made, ⟨type, (new [] (by simp)).typed⟩, new⟩
+  exact ⟨types ++ [type], after.objects, grown.after, .of (more := [type]) h grown (by simp [Site.owned]) rfl next, _, made, ⟨type, typedBy_last⟩, typedBy_last, fun _ all => h.checking.fresh fits all⟩
 /-- What the comparison of two binders comes to. -/
 def Bound (world : World) (domain body domain' body' : Term) (types : List Term) (_ : List Object) (value : Value) : Prop := ∃ yes, value = .truth yes ∧ (yes = true → Equal world (typedBy types) domain domain' ∧
-  ∃ id, Fresh (typedBy types) id domain [body, body'] ∧ Equal world (typedBy types) (body.read id) (body'.read id))
+  ∃ id, Fresh (typedBy types) id domain [body, body'] ∧ Equal world ((typedBy types).with id domain) (body.read id) (body'.read id))
 theorem bodies_equal_comes (depth : Nat) (less : Below world depth) {domain body domain' body' : Term} {x y u v : Value} (binder : String) {state : State} (h : Stands world types s state.objects) (shares : state.globals = s.shared)
     (hx : Held (s.seen state.objects) domain x) (hy : Held (s.seen state.objects) body y) (hu : Held (s.seen state.objects) domain' u) (hv : Held (s.seen state.objects) body' v)
     (fx : Fit world types 0 domain) (fy : Fit world types 1 body) (fu : Fit world types 0 domain') (fv : Fit world types 1 body') :
@@ -74,7 +73,7 @@ theorem bodies_equal_comes (depth : Nat) (less : Below world depth) {domain body
   refine ⟨fun _ => ⟨types1, since1, false, rfl, by nofun⟩, fun is => ?_⟩
   have domains := domains is
   onward hypothesis_comes binder (state := State.mk _ _ _ _) (by exact since1.stands) (by exact hx.seen since1.sees) (since1.fits fx)
-  rintro variable_ _ ⟨types2, objects2, rfl, since2, id, held, free, fresh⟩
+  rintro variable_ _ ⟨types2, objects2, rfl, since2, id, held, free, known, fresh⟩
   have since := since1.then since2
   have fresh := fresh [body, body'] (by simp only [List.mem_cons, List.not_mem_nil, or_false]; rintro _ (rfl | rfl) <;> exact (since1.fits ‹_›).known)
   straight []
@@ -88,7 +87,7 @@ theorem bodies_equal_comes (depth : Nat) (less : Below world depth) {domain body
   ending terms_equal_comes depth (less.under (by omega)) (state := State.mk _ _ _ _) (by exact since4.stands) (by exact shares) (by exact held3.seen since4.sees) (by exact held4) (opened fy) (opened fv)
   rintro _ _ ⟨types5, objects5, rfl, since5, yes, rfl, bodies⟩
   have last := (since3.then since4).then since5
-  exact ⟨types5, _, rfl, since.then last, yes, rfl, fun is => ⟨(since2.then last).later domains, id, fresh.later last.extends, bodies is⟩⟩
+  exact ⟨types5, _, rfl, since.then last, yes, rfl, fun is => ⟨(since2.then last).later domains, id, fresh.later last.extends, (Hypotheses.with_known (last.extends known)).symm ▸ bodies is⟩⟩
 
 /-! ### Two terms of one shape -/
 

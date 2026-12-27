@@ -52,8 +52,11 @@ def Supposed (world : World) (types : List Term) (s : Site) (objects : List Obje
 def Judged (term type : Term) (value : Value) : Prop := (∃ address x y, value = .object address ∧ (s.seen objects)[address]? = some (.record "Checked" [("term", x), ("type", y)]) ∧ Held (s.seen objects) term x ∧ Held (s.seen objects) type y) ∧
   Typed world (typedBy types) term type ∧ Fit world types 0 term ∧ Fit world types 0 type
 def Judging : Prop := ∃ items, objects[s.judgements]? = some (.list items) ∧ ∀ value ∈ items, ∃ term type, Judged world types s objects term type value
-/-- What a term computes to: an equal one, of variables that have types. -/
-def Computes (of result : Term) : Prop := Equal world (typedBy types) of result ∧ Fit world types 0 result
+/-- What a term computes to: an equal one, of variables that have types and that the term reaches. -/
+structure Computes (of result : Term) : Prop where
+  equal : Equal world (typedBy types) of result
+  fits : Fit world types 0 result
+  within : result.Within (typedBy types) of
 def Indexed : Prop := ∃ keys values, MapOf "map<int, list<int>>" objects keys values s.judgedMap s.judged ∧ ∀ value ∈ values, ∃ address ints, value = .object address ∧ (s.seen objects)[address]? = some (.list (List.map Value.int ints))
 def Naming : Prop := match s.named with | none => True | some (map, places) => ∃ keys values, MapOf "map<int, bool>" objects keys values map places
 /-- What stands of a checker. -/
@@ -122,7 +125,7 @@ theorem Checking.but (h : Checking world types s objects) {places : List Nat} (m
     (equalities : (∀ address ∈ among s.equalities, address ∉ places) ∨ Remembers s.own after (Equal world (typedBy (types ++ more))) s.equalitiesAt s.equalitiesMap s.equalities)
     (indexed : (∀ address ∈ among s.judged, address ∉ places) ∨ Indexed s after) (naming : (∀ address ∈ s.naming, address ∉ places) ∨ Naming s after) :
     Checking world (types ++ more) s after := by
-  have better : ∀ of result, Computes world types of result → Computes world (types ++ more) of result := fun _ _ ⟨equal, known⟩ => ⟨equal.later (typedBy_later _ _), known.later _⟩
+  have better : ∀ of result, Computes world types of result → Computes world (types ++ more) of result := fun _ _ ⟨equal, known, within⟩ => ⟨equal.later (typedBy_later _ _), known.later _, within.later (typedBy_later _ _)⟩
   have out := h.maps
   refine ⟨h.apart, fun address at_ => Nat.lt_of_lt_of_le (h.inside address at_) still.long, h.maps, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · refine recorded.elim (fun apart => ?_) id

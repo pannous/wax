@@ -127,7 +127,7 @@ theorem rules_walked_comes (whole : world.Whole) (depth : Nat) (less : Below wor
     obtain ⟨-, -, -, fits, -⟩ := _root_.id first
     straight []
     onward hypothesis_comes binder (state := State.mk _ _ _ _) (by exact since1.stands) (by exact hd.seen since1.sees) fits
-    rintro variable_ _ ⟨types2, objects2, rfl, since2, id, hv, fits_free, new⟩
+    rintro variable_ _ ⟨types2, objects2, rfl, since2, id, hv, fits_free, given_type, new⟩
     have since := since1.then since2
     have body_known : body.Known types1 := (show body.Known types from fun id at_ => known id (by simp [Term.frees, at_])).later since1
     have fresh := new [body] (by simpa using body_known)
@@ -140,7 +140,7 @@ theorem rules_walked_comes (whole : world.Whole) (depth : Nat) (less : Below wor
     have onto := since3.then since4
     have all := since.then onto
     straight []
-    ending lambda_rule_comes depth (less.under (by omega)) binder (state := State.mk _ _ _ _) (by exact since4.stands) (by exact shares) (by exact hx.seen all.sees) (by exact hv.seen onto.sees) (fresh.later onto.extends) (by exact first.since (since2.then onto)) (by exact second)
+    ending lambda_rule_comes depth (less.under (by omega)) binder (state := State.mk _ _ _ _) (by exact since4.stands) (by exact shares) (by exact hx.seen all.sees) (by exact hv.seen onto.sees) (fresh.later onto.extends) (by exact onto.extends given_type) (by exact first.since (since2.then onto)) (by exact second)
     rintro value _ ⟨types5, objects5, rfl, since5, judged⟩
     exact ⟨types5, _, rfl, all.then since5, judged⟩
   case pi domain body =>
@@ -151,7 +151,7 @@ theorem rules_walked_comes (whole : world.Whole) (depth : Nat) (less : Below wor
     obtain ⟨-, -, -, fits, -⟩ := _root_.id first
     straight []
     onward hypothesis_comes binder (state := State.mk _ _ _ _) (by exact since1.stands) (by exact hd.seen since1.sees) fits
-    rintro variable_ _ ⟨types2, objects2, rfl, since2, id, hv, fits_free, new⟩
+    rintro variable_ _ ⟨types2, objects2, rfl, since2, id, hv, fits_free, given_type, new⟩
     have since := since1.then since2
     have body_known : body.Known types1 := (show body.Known types from fun id at_ => known id (by simp [Term.frees, at_])).later since1
     have fresh := new [body] (by simpa using body_known)
@@ -164,7 +164,7 @@ theorem rules_walked_comes (whole : world.Whole) (depth : Nat) (less : Below wor
     have onto := since3.then since4
     have all := since.then onto
     straight []
-    ending pi_rule_comes depth (less.under (by omega)) (state := State.mk _ _ _ _) (by exact since4.stands) (by exact shares) (by exact hx.seen all.sees) (fresh.later onto.extends) (by exact first.since (since2.then onto)) (by exact second)
+    ending pi_rule_comes depth (less.under (by omega)) (state := State.mk _ _ _ _) (by exact since4.stands) (by exact shares) (by exact hx.seen all.sees) (fresh.later onto.extends) (by exact onto.extends given_type) (by exact first.since (since2.then onto)) (by exact second)
     rintro value _ ⟨types5, objects5, rfl, since5, judged⟩
     exact ⟨types5, _, rfl, all.then since5, judged⟩
   case letIn type value body =>

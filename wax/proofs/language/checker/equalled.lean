@@ -20,10 +20,10 @@ set_option hygiene false in
 open Lean in
 macro_rules
   | `(tactic| refolds $since $held $computes then $goes) => `(tactic| (
-    onward unfolds depth (by omega) (state := State.mk _ _ _ _) (by exact Since.stands $since) (by exact shares) (by exact $held) (And.right $computes)
+    onward unfolds depth (by omega) (state := State.mk _ _ _ _) (by exact Since.stands $since) (by exact shares) (by exact $held) (Computes.fits $computes)
     rintro found _ ⟨types4, objects4, rfl, since4, rfl | ⟨⟨address, rfl⟩, between, held4, next4⟩⟩
     · turning [read_made, write_made, c_is, left_is, right_is, ↓term_absent.calls]
-      onward folds depth (by omega) (state := State.mk _ _ _ _) (by exact since4.stands) (by exact shares) (by exact Held.seen since4.sees $held) (And.right (Computes.since $computes since4))
+      onward folds depth (by omega) (state := State.mk _ _ _ _) (by exact since4.stands) (by exact shares) (by exact Held.seen since4.sees $held) (Computes.fits (Computes.since $computes since4))
       rintro folded _ ⟨types5, objects5, rfl, since5, result, held5, next5⟩
       have computed := (Computes.since $computes (since4.then since5)).then next5
       ($goes)
@@ -47,7 +47,7 @@ theorem equal_by_rules_comes (whole : world.Whole) (depth : Nat) (less : Below w
   have c_is (objects : List Object) : (State.mk locals state.globals objects state.world).read (ruling% "c") = some (.object s.checker) := c_is
   have left_is (objects : List Object) : (State.mk locals state.globals objects state.world).read (ruling% "left") = some u := left_is
   have right_is (objects : List Object) : (State.mk locals state.globals objects state.world).read (ruling% "right") = some v := right_is
-  have joins {types' : List Term} {before objects : List Object} (since : Since world types1 s before types' objects) (is : Equal world (typedBy types') left right) : Equal world (typedBy types') one other := .past (since.later computes.1) (.past is (.turned (since.later computes'.1)))
+  have joins {types' : List Term} {before objects : List Object} (since : Since world types1 s before types' objects) (is : Equal world (typedBy types') left right) : Equal world (typedBy types') one other := (computes.since since).equals ((computes'.since since).equaled is)
   turning [read_made, write_made, c_is, left_is, right_is]
   onward same_comes (state := State.mk _ _ _ _) (by exact since1.stands) (by exact hu) (by exact hv)
   rintro _ _ ⟨types2, objects2, rfl, since2, yes, rfl, means⟩
@@ -79,7 +79,7 @@ theorem equal_by_rules_comes (whole : world.Whole) (depth : Nat) (less : Below w
     turning [read_made, write_made, c_is, left_is, right_is, ↓(same_ints _ _).calls, on_value_left, on_rounds_left]
     onward unlike_equal_comes whole depth less (state := State.mk _ _ _ _) (by exact since3.stands) (by exact shares) (by exact hu) (by exact hv) computes.2 computes'.2
     rintro _ _ ⟨types4, objects4, rfl, since4, yes, rfl, means⟩
-    exact ⟨types4, _, rfl, since.then since4, yes, rfl, fun is => .past (since4.later computes.1) (.past (means is) (.turned (since4.later computes'.1)))⟩
+    exact ⟨types4, _, rfl, since.then since4, yes, rfl, fun is => (computes.since since4).equals ((computes'.since since4).equaled (means is))⟩
   turning [read_made, write_made, c_is, left_is, right_is, ↓(same_ints _ _).calls]
   refine (fun rest => ⟨fun a => ⟨fun b => absurd ⟨a, b⟩ ended, fun _ => rest⟩, fun _ => rest⟩) ?_
   by_cases low : place' ≤ place <;> by_cases high : place ≤ place'
@@ -151,7 +151,7 @@ theorem equal_comes (whole : world.Whole) (depth : Nat) (less : Below world dept
   cases yes
   · straight []
     exact since.no
-  have equal : Equal world (typedBy types7) one other := .past ((since6.then since7).later computes.1) (.past (means rfl) (.turned (since7.later computes'.1)))
+  have equal : Equal world (typedBy types7) one other := (computes.since (since6.then since7)).equals ((computes'.since since7).equaled (means rfl))
   obtain ⟨steps, budget, depth_, fields⟩ := since7.stands.reads
   straight [fields, Site.fields, List.lookup]
   onward equality_kept depth (state := State.mk _ _ _ _) (by exact since7.stands) (by exact hx.seen since.sees) (by exact hy.seen since.sees) equal

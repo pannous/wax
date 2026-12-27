@@ -64,6 +64,10 @@ theorem Fit.known {term : Term} : ∀ {depth}, Fit world types depth term → te
   | letIn _ _ _ ih jh kh => intro _ ⟨a, b, c⟩ id at_; simp only [Term.frees, List.mem_append] at at_; exact at_.elim (·.elim (ih a id) (jh b id)) (kh c id)
   | projection _ _ _ ih => exact fun h => ih h.2
   | _ => intro _ _ id at_; simp [Term.frees] at at_
+/-- Where no variable is supposed a whole term names none. -/
+theorem Fit.names_none {term : Term} {depth : Nat} (h : Fit world [] depth term) : term.frees = [] := List.eq_nil_iff_forall_not_mem.mpr fun id at_ => by
+  obtain ⟨_, is⟩ := h.known id at_
+  simp [typedBy] at is
 
 /-- Values put for the outermost variables. -/
 theorem Fit.placed {values : List Term} (all : ∀ value ∈ values, Fit world types 0 value) {term : Term} : ∀ {depth}, Fit world types (depth + values.length) term → Fit world types depth (term.placed values depth) := by
@@ -136,8 +140,21 @@ theorem Term.Steps.equal {one other : Term} (step : one.Steps other) : Equal wor
   induction step with
   | beta => exact .beta
   | head _ _ ih => exact .apply ih (.here _)
+theorem Term.Steps.frees {one other : Term} (step : one.Steps other) : other.frees ⊆ one.frees := by
+  induction step with
+  | beta =>
+    intro id at_
+    simp only [Term.frees, List.mem_append]
+    rcases frees_placed_all at_ with at_ | ⟨_, among, at_⟩
+    · exact .inl (.inr at_)
+    · exact .inr (List.mem_singleton.mp among ▸ at_)
+  | head _ _ ih => exact fun id at_ => by simp only [Term.frees, List.mem_append] at at_ ⊢; exact at_.imp_left (ih ·)
 theorem Term.Reaches.equal {one other : Term} (steps : one.Reaches other) : Equal world hypotheses one other := by
   induction steps with
   | here => exact .here _
-  | step first _ ih => exact .past first.equal ih
+  | step first last ih => exact .past (fun id at_ => .inl (.named (first.frees at_))) first.equal ih
+theorem Term.Reaches.frees {one other : Term} (steps : one.Reaches other) : other.frees ⊆ one.frees := by
+  induction steps with
+  | here => exact fun _ at_ => at_
+  | step first _ ih => exact fun _ at_ => first.frees (ih at_)
 end Language.Kernel

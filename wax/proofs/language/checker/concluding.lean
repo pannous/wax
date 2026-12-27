@@ -230,7 +230,7 @@ theorem apply_rule_comes (depth : Nat) (less : Below world depth) {function argu
     have all := since'.then since4
     straight []
     ending concluded_comes (state := State.mk _ _ _ _) (by exact since4.stands) (by exact held3.seen since4.sees) (by exact held4)
-      (.apply (all.typed typed) (((since2.then since3).then since4).later computes.1) (all.typed typed') ((since3.then since4).later (means rfl))) ⟨all.fits fits, all.fits fits'⟩
+      (.apply (all.typed typed) (((since2.then since3).then since4).later computes.1) (computes.since ((since2.then since3).then since4)).3 (all.typed typed') ((since3.then since4).later (means rfl))) ⟨all.fits fits, all.fits fits'⟩
       (Fit.placed (values := [_]) (by simpa using all.fits fits') (by simpa using ((since2.then since3).then since4).fits computes.2.2))
     rintro value _ ⟨types5, objects5, rfl, since5, judged⟩
     exact ⟨types5, _, rfl, all.then since5, judged⟩
@@ -246,7 +246,7 @@ rests_on apply_rule_comes
 
 /-- A function whose body has a type, its variable made the binder's. -/
 theorem lambda_rule_comes (depth : Nat) (less : Below world depth) {domain body : Term} {id : Int} {x d v b : Value} (binder : String) {state : State} (h : Stands world types s state.objects) (shares : state.globals = s.shared)
-    (hx : Held (s.seen state.objects) (.lambda domain body) x) (hv : Held (s.seen state.objects) (.free id) v) (fresh : Fresh (typedBy types) id domain [body])
+    (hx : Held (s.seen state.objects) (.lambda domain body) x) (hv : Held (s.seen state.objects) (.free id) v) (fresh : Fresh (typedBy types) id domain [body]) (given_type : typedBy types id = some domain)
     (first : Judgement world domain types (s.seen state.objects) d) (second : Judgement world (body.read id) types (s.seen state.objects) b) :
     Calls (checking depth) (key% "lambda_rule (Checker, Term, text, Checked, Term, Checked) -> Checked") [.object s.checker, x, .text binder, d, v, b] state (Comes world types s state (Judgement world (.lambda domain body))) := by
   obtain ⟨sort, one, x1, y1, rfl, there, hx1, hy1, typed, fits, fits_type⟩ := first.parts
@@ -276,7 +276,7 @@ theorem lambda_rule_comes (depth : Nat) (less : Below world depth) {domain body 
   have all := since.then since3
   straight []
   ending concluded_comes (state := State.mk _ _ _ _) (by exact since3.stands) (by exact hx.seen all.sees) (by exact held3)
-    (.lambda (all.typed typed) ((since2.then since3).later computes.1) (fresh.later all.extends) (all.typed typed')) ⟨all.fits fits, all.fits fits'.unplaced⟩ ⟨all.fits fits, all.fits (Fit.enclosed id false fits_given)⟩
+    (.lambda (all.typed typed) ((since2.then since3).later computes.1) (fresh.later all.extends) ((Hypotheses.with_known (all.extends given_type)).symm ▸ all.typed typed')) ⟨all.fits fits, all.fits fits'.unplaced⟩ ⟨all.fits fits, all.fits (Fit.enclosed id false fits_given)⟩
   rintro value _ ⟨types4, objects4, rfl, since4, judged⟩
   exact ⟨types4, _, rfl, all.then since4, judged⟩
 rests_on lambda_rule_comes
@@ -286,7 +286,7 @@ theorem imax_level_is (left right : Level) : ∃ level : Level, Gives exported (
   exact ⟨level, by word_does [↓ha.calls, ↓hb.calls, ↓is.calls], fun given => by rw [same given]; simp only [Level.value, one given, other given]⟩
 /-- A function type lies at the level its domain and its result give. -/
 theorem pi_rule_comes (depth : Nat) (less : Below world depth) {domain body : Term} {id : Int} {x d b : Value} {state : State} (h : Stands world types s state.objects) (shares : state.globals = s.shared)
-    (hx : Held (s.seen state.objects) (.pi domain body) x) (fresh : Fresh (typedBy types) id domain [body])
+    (hx : Held (s.seen state.objects) (.pi domain body) x) (fresh : Fresh (typedBy types) id domain [body]) (given_type : typedBy types id = some domain)
     (first : Judgement world domain types (s.seen state.objects) d) (second : Judgement world (body.read id) types (s.seen state.objects) b) :
     Calls (checking depth) (key% "pi_rule (Checker, Term, Checked, Checked) -> Checked") [.object s.checker, x, d, b] state (Comes world types s state (Judgement world (.pi domain body))) := by
   obtain ⟨sort, one, x1, y1, rfl, there, hx1, hy1, typed, fits, fits_type⟩ := first.parts
@@ -312,7 +312,7 @@ theorem pi_rule_comes (depth : Nat) (less : Below world depth) {domain body : Te
   have all := since.then since3
   straight []
   ending concluded_comes (state := State.mk _ _ _ _) (by exact since3.stands) (by exact hx.seen all.sees) (by exact held3)
-    (.pi (all.typed typed) ((since2.then since3).later computes.1) (fresh.later all.extends) (all.typed typed') (since3.later computes'.1) same) ⟨all.fits fits, all.fits fits'.unplaced⟩ trivial
+    (.pi (all.typed typed) ((since2.then since3).later computes.1) (fresh.later all.extends) ((Hypotheses.with_known (all.extends given_type)).symm ▸ all.typed typed') ((Hypotheses.with_known (all.extends given_type)).symm ▸ since3.later computes'.1) same) ⟨all.fits fits, all.fits fits'.unplaced⟩ trivial
   rintro value _ ⟨types4, objects4, rfl, since4, judged⟩
   exact ⟨types4, _, rfl, all.then since4, judged⟩
 rests_on pi_rule_comes

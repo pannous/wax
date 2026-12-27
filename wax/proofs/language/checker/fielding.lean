@@ -18,15 +18,15 @@ theorem Fit.under (count : Nat) : ∀ {term : Term} {depth}, Fit world types dep
     | _ => exact h.deeper (Nat.le_add_right _ _)
 
 /-- The type left of a case's after its first fields, each a projection of the value `of`. -/
-def Reached (world : World) (hypotheses : Hypotheses) (owner : Int) (of : Term) (proof : Prop) (start : Term) : Nat → Term → Prop
+def FieldsPast (world : World) (hypotheses : Hypotheses) (owner : Int) (of : Term) (proof : Prop) (start : Term) : Nat → Term → Prop
   | 0, rest => rest = start
-  | done + 1, rest => ∃ domain body, Reached world hypotheses owner of proof start done (.pi domain body) ∧ (proof → 0 < body.loose → Proposition world hypotheses domain) ∧ rest = body.placed [.projection owner (done + 1) of] 0
+  | done + 1, rest => ∃ domain body, FieldsPast world hypotheses owner of proof start done (.pi domain body) ∧ (proof → 0 < body.loose → Proposition world hypotheses domain) ∧ rest = body.placed [.projection owner (done + 1) of] 0
 theorem Since.kept {objects after : List Object} {types' : List Term} (h : Since world types s objects types' after) : Later (typedBy types) (typedBy types') := by
   obtain ⟨⟨more, rfl⟩, _⟩ := h; exact typedBy_later _ _
-theorem Reached.later {before after : Hypotheses} (more : Later before after) {owner : Int} {of start : Term} {proof : Prop} : ∀ {done : Nat} {rest : Term}, Reached world before owner of proof start done rest → Reached world after owner of proof start done rest
+theorem FieldsPast.later {before after : Hypotheses} (more : Later before after) {owner : Int} {of start : Term} {proof : Prop} : ∀ {done : Nat} {rest : Term}, FieldsPast world before owner of proof start done rest → FieldsPast world after owner of proof start done rest
   | 0, _, is => is
   | _ + 1, _, ⟨domain, body, reached, sound, is⟩ => ⟨domain, body, reached.later more, fun proves loose => (sound proves loose).later more, is⟩
-theorem Reached.fielded {hypotheses : Hypotheses} {owner : Int} {of start result : Term} {proof : Prop} : ∀ {done left : Nat} {rest : Term}, Reached world hypotheses owner of proof start done rest → Fielded world hypotheses owner of proof done left rest result →
+theorem FieldsPast.fielded {hypotheses : Hypotheses} {owner : Int} {of start result : Term} {proof : Prop} : ∀ {done left : Nat} {rest : Term}, FieldsPast world hypotheses owner of proof start done rest → Fielded world hypotheses owner of proof done left rest result →
     Fielded world hypotheses owner of proof 0 (done + left) start result
   | 0, left, _, is, fielded => by cases is; rwa [Nat.zero_add]
   | done + 1, left, _, ⟨_, _, reached, sound, is⟩, fielded => by
@@ -50,7 +50,7 @@ def Reaching (world : World) (types : List Term) (s : Site) (state : State) (own
   ∃ types' objects', ∃ done : Nat, ∃ v rest, Since world types s state.objects types' objects' ∧ now.objects = objects' ∧ now.globals = state.globals ∧ now.world = state.world ∧
     now.read (fielding% "c") = some (.object s.checker) ∧ now.read (fielding% "structure") = some y ∧ now.read (fielding% "field") = some (.int (field + 1)) ∧ now.read (fielding% "of") = some x ∧
     now.read (fielding% "proof") = some (.truth proof) ∧ now.read (fielding% "rest") = some v ∧ now.read (fielding% "at") = some (.int (done + 1)) ∧ done ≤ field ∧
-    Held (s.seen objects') rest v ∧ Fit world types' 0 rest ∧ Reached world (typedBy types') owner of sound start done rest
+    Held (s.seen objects') rest v ∧ Fit world types' 0 rest ∧ FieldsPast world (typedBy types') owner of sound start done rest
 theorem projection_rule_comes (whole : world.Whole) (depth : Nat) (less : Below world depth) {owner field : Int} {of : Term} {y j : Value} {state : State} (h : Stands world types s state.objects) (shares : state.globals = s.shared)
     (named : Named (s.seen state.objects) owner y) (judged : Judgement world of types (s.seen state.objects) j) :
     Calls (checking depth) (key% "projection_rule (Checker, Term, int, Checked) -> Checked") [.object s.checker, y, .int field, j] state (Comes world types s state (Judgement world (.projection owner field of))) := by
@@ -273,9 +273,9 @@ theorem projection_rule_comes (whole : world.Whole) (depth : Nat) (less : Below 
         have onto := since9.then since10
         have all10 := all8.then onto
         have typed_field : Typed world (typedBy types10) (.projection owner (done + 1) of) domain :=
-          .field (all10.typed typed) ((onto7.then (since8.then onto)).later (applied_is ▸ computes.1)) single counted
+          .field (all10.typed typed) ((onto7.then (since8.then onto)).later (applied_is ▸ computes.1)) (applied_is ▸ (computes.since (onto7.then (since8.then onto))).3) single counted
             (((((since4.then since5).then since6).then since7).then (since8.then onto)).typed (applied_is ▸ typed_sort)) (((((since4.then since5).then since6).then since7).then (since8.then onto)).later equal_sort)
-            (by have := Reached.fielded (reached.later onto.kept) (.here fun same => (sound same).later since10.kept); rw [← begins] at this; exact this)
+            (by have := FieldsPast.fielded (reached.later onto.kept) (.here fun same => (sound same).later since10.kept); rw [← begins] at this; exact this)
         onward concluded_comes (state := State.mk _ _ _ _) (by exact since10.stands) (by exact held10) (by exact hd.seen onto.sees) typed_field ⟨by omega, all10.fits fits⟩ (onto.fits fit_rest.1)
         rintro value _ ⟨types11, objects11, rfl, since11, judged11⟩
         turning []

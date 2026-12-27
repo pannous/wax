@@ -200,14 +200,19 @@ theorem row_comes (depth : Nat) (whole : world.Whole) (less : Below world depth)
   refine ⟨types3, _, ⟨shares.symm, rfl⟩, (since1.then since2).then since3, .inr ⟨held.address, _, held, ?_⟩⟩
   have a_is := (a_is.since since2).since since3
   have b_is := b_is.since since3
-  refine ⟨.past (.apply (.apply (.here _) a_is.1) b_is.1) (gives _ a b yes no truths), ?_⟩
-  unfold folded
-  split
-  · trivial
-  · have good := whole.truths yes no (truths (is.resolve_right (by assumption)))
-    split
-    · exact good.1.anywhere _
-    · exact good.2.anywhere _
+  refine ⟨.past (fun _ at_ => by simp [Term.applied, Term.frees] at at_) (.apply (.apply (.here _) a_is.1) b_is.1) (gives _ a b yes no truths), ?_, .bare ?_⟩ <;> unfold folded
+  · split
+    · trivial
+    · have good := whole.truths yes no (truths (is.resolve_right (by assumption)))
+      split
+      · exact good.1.anywhere _
+      · exact good.2.anywhere _
+  · split
+    · rfl
+    · have good := whole.truths yes no (truths (is.resolve_right (by assumption)))
+      split
+      · exact good.1.names_none
+      · exact good.2.names_none
 rests_on row_comes
 rests_on row_there
 rests_on truth_is

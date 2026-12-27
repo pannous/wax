@@ -114,11 +114,11 @@ Beside Lean's three axioms:
 Preconditions the checker theorem carries until a proof about their makers discharges them: a promise is kept without a  
 circle, and the kernel's constants that are kept once made (`ONE`, `PROP` …) are made before a check begins.  
 
-A judgement of the checker holds beside the variables the check supposed, for a kept answer may come from under a binder.  
-Theorem 1 needs it without them where the term names none (strengthening): a lemma about `Typed` and `Equal`, still open.  
-A model alone does not give it, for a supposed variable's type may be empty.  
-The way there: what the checker computes and infers names no variable its input does not reach, so each judgement can  
-say of itself that it holds beside those variables alone; only a chain of equalities needs its middle term looked at.  
+A kept answer of the checker may come from under a binder, beside variables supposed there. A judgement needs none of them  
+but those its terms reach: named in them, or in the type of a reached one (`Typed.alone`, `Equal.alone` in  
+`checker/reaching.lean`), so one about terms without a variable needs none (`Typed.unsupposed`). A model alone does not  
+give it, for a supposed variable's type may be empty. Therefore each rule with a term in between its ends says that this  
+term reaches nothing new, and each thing the checker computes or infers is proven to keep to it.  
 
 A count has one literal, and the kernel refuses every other spelling (`numeral_rule`; the proof found that it must: with -1  
 or an empty Large as a count, `n + 0 = n` and what the literals compute to contradict each other). So a term from a file's  

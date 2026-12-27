@@ -24,19 +24,32 @@ theorem judges (whole : world.Whole) (depth : Nat) (less : Below world depth) : 
 /-- What the kernel computes, what type it gives and what it calls equal, however deep it goes, is so by its rules. -/
 theorem kernel (whole : world.Whole) (depth : Nat) : Kernel world depth := kernel_comes whole (judges whole) depth
 theorem judgements (whole : world.Whole) (depth : Nat) : JudgesTerms world depth := judges_terms whole depth fun below _ => kernel whole below
-/-- A run of `type_of` that comes to a value gives a type the term has by the rules. -/
+/-- The variables supposed before a check are all that its terms reach. -/
+theorem Stands.supposed {types : List Term} {s : Site} {objects : List Object} (h : Stands world types s objects) (more : List Term) :
+    Closed (typedBy (types ++ more)) (fun id => ∃ type, typedBy types id = some type) ∧ (typedBy (types ++ more)).only (fun id => ∃ type, typedBy types id = some type) = typedBy types := by
+  refine ⟨fun id type ⟨was, was_is⟩ is other at_ => ?_, ?_⟩
+  · obtain rfl : was = type := Option.some.inj ((typedBy_later _ _ was_is).symm.trans is)
+    exact (h.checking.supposed_fits was_is).known other at_
+  · funext id
+    unfold Hypotheses.only
+    split
+    · next is => obtain ⟨type, is⟩ := is; rw [is]; exact typedBy_later _ _ is
+    · next no => cases is : typedBy types id with | none => rfl | some type => exact absurd ⟨type, is⟩ no
+/-- A run of `type_of` that comes to a value gives a type the term has by the rules, of the variables supposed before alone. -/
 theorem type_of_right (whole : world.Whole) {types : List Term} {s : Site} {state after : State} {term : Term} {x value : Value} (h : Stands world types s state.objects) (shares : state.globals = s.shared) (hx : Held (s.seen state.objects) term x) (fits : Fit world types 0 term)
     (runs : Runs exported state (key% "type_of (Checker, Term) -> Term") [.object s.checker, x] after (.value value)) :
-    ∃ more type, Stands world (types ++ more) s after.objects ∧ Held (s.seen after.objects) type value ∧ Typed world (typedBy (types ++ more)) term type := by
+    ∃ more type, Stands world (types ++ more) s after.objects ∧ Held (s.seen after.objects) type value ∧ Typed world (typedBy types) term type := by
   obtain ⟨types', objects', rfl, ⟨⟨more, rfl⟩, _, stands⟩, type, held, typed, _⟩ := Calls.finished (fun depth => (kernel whole depth).typed h shares hx fits) runs
-  exact ⟨more, type, stands, held, typed⟩
+  have ⟨closed, alone⟩ := h.supposed more
+  exact ⟨more, type, stands, held, alone ▸ (typed.alone whole.no_variables closed fits.known).1⟩
 /-- A run of `equal` that comes to yes is of terms the rules make equal. -/
 theorem equal_right (whole : world.Whole) {types : List Term} {s : Site} {state after : State} {one other : Term} {x y : Value} (h : Stands world types s state.objects) (shares : state.globals = s.shared) (hx : Held (s.seen state.objects) one x) (hy : Held (s.seen state.objects) other y)
     (fits : Fit world types 0 one) (fits' : Fit world types 0 other) (runs : Runs exported state (key% "equal (Checker, Term, Term) -> bool") [.object s.checker, x, y] after (.value (.truth true))) :
-    ∃ more, Stands world (types ++ more) s after.objects ∧ Equal world (typedBy (types ++ more)) one other := by
+    ∃ more, Stands world (types ++ more) s after.objects ∧ Equal world (typedBy types) one other := by
   obtain ⟨types', objects', rfl, ⟨⟨more, rfl⟩, _, stands⟩, alike, is, equal⟩ := Calls.finished (fun depth => (kernel whole depth).equal h shares hx hy fits fits') runs
   cases is
-  exact ⟨more, stands, equal rfl⟩
+  have ⟨closed, alone⟩ := h.supposed more
+  exact ⟨more, stands, alone ▸ (equal rfl).alone whole.no_variables closed fits.known fits'.known⟩
 rests_on type_of_right
 rests_on equal_right
 rests_on kernel

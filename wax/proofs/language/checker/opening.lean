@@ -72,6 +72,16 @@ def Numbers (world : World) (counting : Counting) (objects : List Object) (value
 theorem Numbers.seen {counting : Counting} {objects others : List Object} {value : Value} (h : Numbers world counting objects value) (sees : Sees objects others) : Numbers world counting others value := by
   obtain ⟨address, number, zero, successor, truth, yes, no, equality, shortcuts, is, there, a, b, c, d, e, f⟩ := h
   exact ⟨address, number, zero, successor, truth, yes, no, equality, shortcuts, is, sees there (by nofun), a.seen sees, b.seen sees, c.seen sees, d.seen sees, e.seen sees, f.seen sees⟩
+theorem successor_bare {counting : Counting} {smaller : Term} {n : Nat} (whole : world.Whole) (known : world.counting = some counting) (is : smaller.count = some n) : (Term.apply counting.successor smaller).frees = [] := by
+  simp [Term.frees, (whole.counting _ known counting.successor (by simp)).names_none, Term.count_bare is]
+theorem Shortcut.Gives.names_none {counting : Counting} {shortcut : Shortcut} {a b : Nat} {result : Term} (whole : world.Whole) (known : world.counting = some counting) (gives : shortcut.Gives counting a b result) : result.frees = [] := by
+  have bare {term : Term} (among : term ∈ [counting.number, counting.zero, counting.successor, counting.yes, counting.no, counting.natural, counting.negative]) : term.frees = [] := (whole.counting _ known _ among).names_none
+  cases gives with
+  | whole _ is => simp [Term.frees, bare (term := counting.natural) (by simp), Term.count_bare is]
+  | below _ is => simp [Term.frees, bare (term := counting.negative) (by simp), Term.count_bare is]
+  | same | within => exact bare (by simp)
+  | unlike | above => exact bare (by simp)
+  | _ => exact Term.count_bare (by assumption)
 theorem next_comes {counting : Counting} {n : Nat} {numbers x : Value} {literal smaller : Term} {state : State} (h : Stands world types s state.objects) (known : world.counting = some counting) (whole : world.Whole) (says : Numbers world counting (s.seen state.objects) numbers)
     (is : literal.count = some (n + 1)) (fewer : smaller.count = some n) (fits : Fit world types 0 smaller) (hx : Held (s.seen state.objects) smaller x) :
     Calls exported (key% "next (Numbers, Term) -> Term") [numbers, x] state (Comes world types s state (Result world literal)) := by
@@ -80,7 +90,7 @@ theorem next_comes {counting : Counting} {n : Nat} {numbers x : Value} {literal 
   straight [part_is (hide_sees record (by nofun)), List.lookup]
   ending Stands.makes (state := State.mk _ _ _ _) (by exact h) (apply_made _ (by exact held) (by exact hx)) fun sees held => held.seen sees
   rintro value _ ⟨types1, objects1, rfl, since1, held1⟩
-  exact ⟨types1, _, rfl, since1, _, held1, .next known is fewer, since1.fits (⟨(whole.counting _ known _ (by simp)).anywhere _, fits⟩ : Fit world types 0 (.apply counting.successor smaller))⟩
+  exact ⟨types1, _, rfl, since1, _, held1, .next known is fewer, since1.fits (⟨(whole.counting _ known _ (by simp)).anywhere _, fits⟩ : Fit world types 0 (.apply counting.successor smaller)), .bare (successor_bare whole known fewer)⟩
 rests_on next_comes
 
 /-- New objects beside those a check may read are beside all. -/
@@ -109,7 +119,7 @@ theorem opened_comes {counting : Counting} {numbers x : Value} {term : Term} {st
     refine ⟨fun zero => ?_, fun more => ?_⟩
     · obtain ⟨address, _, zero_, _, _, _, _, _, _, rfl, record, -, held, -⟩ := says
       straight [part_is (hide_sees record (by nofun)), List.lookup]
-      exact ⟨types, none, _, held, .none known (by simp [Term.count, zero]), (whole.counting _ known _ (by simp)).anywhere _⟩
+      exact ⟨types, none, _, held, .none known (by simp [Term.count, zero]), (whole.counting _ known _ (by simp)).anywhere _, .bare (whole.counting _ known _ (by simp)).names_none⟩
     · have low : 0 ≤ value := fits
       straight [↓(subtracted _ _).calls]
       have fewer_is : (Term.numeral (value - 1)).count = some (value - 1).toNat := by unfold Term.count; exact ite_eq_left (by omega)

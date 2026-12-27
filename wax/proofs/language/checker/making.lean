@@ -16,7 +16,6 @@ theorem Equal.argument {hypotheses : Hypotheses} {function one other : Term} (be
 theorem cut_at {α : Type} {all : List α} {place : Nat} {one : α} (is : all[place]? = some one) : all = all.take place ++ one :: all.drop (place + 1) := by
   obtain ⟨inside, rfl⟩ := List.getElem?_eq_some_iff.mp is
   rw [List.getElem_cons_drop, List.take_append_drop]
-theorem Computes.fits {of result : Term} (is : Computes world types of result) : Fit world types 0 result := is.2
 
 /-- An object just made is seen. -/
 theorem Stands.fresh {objects : List Object} (h : Stands world types s objects) (object : Object) : (s.seen (objects ++ [object]))[objects.length]? = some object := by
@@ -123,9 +122,17 @@ theorem quotient_made (depth : Nat) (less : Below world depth) {id : Int} {level
   have third_is : last = third := by rw [arguments_are] at third_there; exact Option.some.inj third_there
   subst third_is
   have fits1 := since1.all fits
-  refine Computes.since (types := types1) ⟨?_, ?_⟩ ((since2.then past).then since7)
+  have all_given := Term.Within.arguments (hypotheses := typedBy types1) (function := .constant id levels) (given := given)
+  have made_all := computes.3.then (all_given _ (List.mem_of_getElem? at_))
+  have pieces := (Inside.applied.mp (made_is ▸ made_all : ((Term.constant maker_id others).applied made.arguments).Within _ _)).2
+  refine Computes.since (types := types1) ⟨?_, ?_, Inside.applied.mpr ⟨all_given _ (List.mem_of_getElem? function_there), fun value at_ => ?_⟩⟩ ((since2.then past).then since7)
   · rw [show (Term.constant id levels).applied given = _ from congrArg _ cut]
-    refine .past (.argument _ _ computes.1) ?_
+    refine .past (fun id at_ => .inl (cut ▸ (Inside.applied.mpr ⟨.bare rfl, fun one among => ?_⟩ : ((Term.constant _ levels).applied (given.take (major - 1) ++ made :: given.drop major)).Within _ _) id at_)) (.argument _ _ computes.1) ?_
+    · rcases List.mem_append.mp among with among | among
+      · exact all_given _ (List.mem_of_mem_take among)
+      · rcases List.mem_cons.mp among with rfl | among
+        · exact made_all
+        · exact all_given _ (List.mem_of_mem_drop among)
     have := (rule (typedBy types1) maker_id others carrier relation last function _ known length before3).applied (given := given.drop major)
     rw [← arguments_are, ← made_is, ← Term.applied_append, List.append_assoc] at this
     exact this
@@ -133,5 +140,8 @@ theorem quotient_made (depth : Nat) (less : Below world depth) {id : Int} {level
     rcases List.mem_append.mp at_ with at_ | at_
     · exact List.mem_singleton.mp at_ ▸ parts.2 last (by simp [arguments_are])
     · exact fits1 _ (List.mem_of_mem_drop at_)
+  · rcases List.mem_append.mp at_ with at_ | at_
+    · exact List.mem_singleton.mp at_ ▸ pieces last (by simp [arguments_are])
+    · exact all_given _ (List.mem_of_mem_drop at_)
 rests_on quotient_made
 end Language.Kernel

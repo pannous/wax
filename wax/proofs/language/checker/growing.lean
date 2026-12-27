@@ -23,10 +23,10 @@ theorem World.Within.known (within : world.Within larger) {id : Int} {names : Li
   · exact absurd assumed computes
   · exact there
 mutual
-theorem Equal.wider (within : world.Within larger) {one other : Term} : Equal world hypotheses one other → Equal larger hypotheses one other
+theorem Equal.wider (within : world.Within larger) {hypotheses : Hypotheses} {one other : Term} : Equal world hypotheses one other → Equal larger hypotheses one other
   | .here term => .here term
   | .turned is => .turned (is.wider within)
-  | .past is next => .past (is.wider within) (next.wider within)
+  | .past reached is next => .past reached (is.wider within) (next.wider within)
   | .sort is => .sort is
   | .constant long same => .constant long same
   | .apply is next => .apply (is.wider within) (next.wider within)
@@ -49,23 +49,23 @@ theorem Equal.wider (within : world.Within larger) {one other : Term} : Equal wo
   | .function fresh same => .function fresh (same.wider within)
   | .structure known plain long count one other same each => .structure (within.single known) plain long count (one.wider within) (other.wider within) (same.wider within) fun place field is => (each place field is).wider within
   | .expanded known plain typed is lies sort level => .expanded (within.single known) plain (typed.wider within) (is.wider within) (lies.wider within) (sort.wider within) level
-  | .fieldless known plain empty one other same is => .fieldless (within.single known) plain empty (one.wider within) (other.wider within) (same.wider within) (is.wider within)
-  | .only known k case typed is made same => .only (within.known known (by nofun)) k case (typed.wider within) (is.wider within) (made.wider within) (same.wider within)
-theorem Typed.wider (within : world.Within larger) {term type : Term} : Typed world hypotheses term type → Typed larger hypotheses term type
+  | .fieldless known plain empty one other same is reached => .fieldless (within.single known) plain empty (one.wider within) (other.wider within) (same.wider within) (is.wider within) reached
+  | .only known k case typed is reached made same => .only (within.known known (by nofun)) k case (typed.wider within) (is.wider within) reached (made.wider within) (same.wider within)
+theorem Typed.wider (within : world.Within larger) {hypotheses : Hypotheses} {term type : Term} : Typed world hypotheses term type → Typed larger hypotheses term type
   | .free is => .free is
   | .sort => .sort
   | .constant known long => let ⟨_, is, _⟩ := within.declared known; .constant is long
-  | .apply function is argument given => .apply (function.wider within) (is.wider within) (argument.wider within) (given.wider within)
+  | .apply function is reached argument given => .apply (function.wider within) (is.wider within) reached (argument.wider within) (given.wider within)
   | .lambda domain sort fresh body => .lambda (domain.wider within) (sort.wider within) fresh (body.wider within)
   | .pi domain sort fresh body sort' level => .pi (domain.wider within) (sort.wider within) fresh (body.wider within) (sort'.wider within) level
   | .letIn type sort value given body => .letIn (type.wider within) (sort.wider within) (value.wider within) (given.wider within) (body.wider within)
   | .number is known => .number is (within.number known)
   | .text known => .text (within.text known)
-  | .field of is known long lies sort fielded => .field (of.wider within) (is.wider within) (within.single known) long (lies.wider within) (sort.wider within) (fielded.wider within)
-theorem Fielded.wider (within : world.Within larger) {owner : Int} {of : Term} {proof : Prop} {done left : Nat} {type result : Term} : Fielded world hypotheses owner of proof done left type result → Fielded larger hypotheses owner of proof done left type result
+  | .field of is reached known long lies sort fielded => .field (of.wider within) (is.wider within) reached (within.single known) long (lies.wider within) (sort.wider within) (fielded.wider within)
+theorem Fielded.wider (within : world.Within larger) {hypotheses : Hypotheses} {owner : Int} {of : Term} {proof : Prop} {done left : Nat} {type result : Term} : Fielded world hypotheses owner of proof done left type result → Fielded larger hypotheses owner of proof done left type result
   | .here proposition => .here fun is => (proposition is).wider within
   | .later proposition next => .later (fun is loose => (proposition is loose).wider within) (next.wider within)
-theorem Proposition.wider (within : world.Within larger) {type : Term} : Proposition world hypotheses type → Proposition larger hypotheses type
+theorem Proposition.wider (within : world.Within larger) {hypotheses : Hypotheses} {type : Term} : Proposition world hypotheses type → Proposition larger hypotheses type
   | .is typed sort level => .is (typed.wider within) (sort.wider within) level
 end
 
@@ -90,14 +90,14 @@ theorem Term.placed_named {values : List Term} {part : Int × Nat} : ∀ {term :
   | _ => intro depth h; simp [Term.named] at h
 theorem Term.Founded.of_placed {term : Term} {values : List Term} {depth : Nat} (h : (term.placed values depth).Founded world) : term.Founded world := fun part is => h part (Term.placed_named is)
 /-- A term that has a type names only what is declared. -/
-theorem Typed.founded {term type : Term} : Typed world hypotheses term type → term.Founded world
+theorem Typed.founded {hypotheses : Hypotheses} {term type : Term} : Typed world hypotheses term type → term.Founded world
   | .free _ | .sort | .text _ => fun _ is => by simp [Term.named] at is
   | .constant known _ => fun part is => by simp only [Term.named, List.mem_singleton] at is; subst is; exact ⟨_, known⟩
-  | .apply function _ argument _ => fun part is => by simp only [Term.named, List.mem_append] at is; exact is.elim (function.founded part) (argument.founded part)
+  | .apply function _ _ argument _ => fun part is => by simp only [Term.named, List.mem_append] at is; exact is.elim (function.founded part) (argument.founded part)
   | .lambda domain _ _ body | .pi domain _ _ body _ _ => fun part is => by simp only [Term.named, List.mem_append] at is; exact is.elim (domain.founded part) (body.founded.of_placed part)
   | .letIn type _ value _ body => fun part is => by simp only [Term.named, List.mem_append] at is; exact is.elim (·.elim (type.founded part) (value.founded part)) (body.founded.of_placed part)
   | .number (literal := literal) is _ => fun part named => by cases literal <;> simp [Term.named, Term.count] at named is
-  | .field of _ _ _ _ _ _ => fun part is => of.founded part is
+  | .field of _ _ _ _ _ _ _ => fun part is => of.founded part is
 rests_on Typed.wider
 rests_on Typed.founded
 /-- What is whole among the declarations it names is so whatever is declared beside. -/
@@ -241,4 +241,9 @@ rests_on World.Settled.with
 structure Licensed (world : World) (hypotheses : Hypotheses) (type : Term) (law : Bool) (offered : Option Term) : Prop where
   typed : ∃ sort level, Typed world hypotheses type sort ∧ Equal world hypotheses sort (.sort level) ∧ (law = true → level.Same .zero)
   valued : ∀ value, offered = some value → ∃ given, Typed world hypotheses value given ∧ Equal world hypotheses given type
+/-- A declaration without free variables is licensed with no variable supposed. -/
+theorem Licensed.unsupposed (bare : world.Bare) {type : Term} {law : Bool} {offered : Option Term} (h : Licensed world hypotheses type law offered) (named : type.frees = []) (all : ∀ value, offered = some value → value.frees = []) : Licensed world .none type law offered where
+  typed := let ⟨sort, level, typed, equal, is⟩ := h.typed; have ⟨alone, bare_⟩ := typed.unsupposed bare named; ⟨sort, level, alone, equal.unsupposed bare bare_ rfl, is⟩
+  valued := fun value is => let ⟨given, typed, equal⟩ := h.valued value is; have ⟨alone, bare_⟩ := typed.unsupposed bare (all value is); ⟨given, alone, equal.unsupposed bare bare_ named⟩
+rests_on Licensed.unsupposed
 end Language.Kernel

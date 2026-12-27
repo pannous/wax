@@ -35,13 +35,21 @@ theorem Stands.beside (h : Stands world types s objects) (more : List Object) : 
   .of (state := ⟨[], [], objects, {}⟩) (next := ⟨[], [], objects ++ more, {}⟩) (places := []) (more := []) h (.more _ _) (by simp) (by simp) (h.checking.beside (state := ⟨[], [], objects, {}⟩) (after := ⟨[], [], objects ++ more, {}⟩) (.more _ _))
 theorem Since.later (h : Since world types s objects types' after) {of result : Term} (is : Equal world (typedBy types) of result) : Equal world (typedBy types') of result := by
   obtain ⟨⟨more, rfl⟩, _⟩ := h; exact is.later (typedBy_later _ _)
+theorem Since.extends {types' : List Term} {objects after : List Object} (since : Since world types s objects types' after) : Later (typedBy types) (typedBy types') := by obtain ⟨⟨more, rfl⟩, _⟩ := since; exact typedBy_later _ _
 theorem Since.typed (h : Since world types s objects types' after) {term type : Term} (is : Typed world (typedBy types) term type) : Typed world (typedBy types') term type := by
   obtain ⟨⟨more, rfl⟩, _⟩ := h; exact is.later (typedBy_later _ _)
 theorem Since.fits (h : Since world types s objects types' after) {term : Term} {depth : Nat} (is : Fit world types depth term) : Fit world types' depth term := by
   obtain ⟨⟨more, rfl⟩, _⟩ := h; exact is.later _
-theorem Computes.since {of result : Term} (is : Computes world types of result) (h : Since world types s objects types' after) : Computes world types' of result := ⟨h.later is.1, h.fits is.2⟩
-theorem Computes.then {one next other : Term} (first : Computes world types one next) (last : Computes world types next other) : Computes world types one other := ⟨.past first.1 last.1, last.2⟩
-theorem Computes.here {term : Term} (fits : Fit world types 0 term) : Computes world types term term := ⟨.here _, fits⟩
+theorem Computes.since {of result : Term} (is : Computes world types of result) (h : Since world types s objects types' after) : Computes world types' of result := ⟨h.later is.1, h.fits is.2, let ⟨⟨_, more⟩, _, _⟩ := h; more ▸ is.3.later (typedBy_later _ _)⟩
+theorem Computes.then {one next other : Term} (first : Computes world types one next) (last : Computes world types next other) : Computes world types one other := ⟨.past (fun id at_ => .inl (first.3 id at_)) first.1 last.1, last.2, last.3.then first.3⟩
+/-- What the computed term is equal to, the term is. -/
+theorem Computes.equals {one next other : Term} (first : Computes world types one next) (is : Equal world (typedBy types) next other) : Equal world (typedBy types) one other := .past (fun id at_ => .inl (first.3 id at_)) first.1 is
+theorem Computes.equaled {one next other : Term} (last : Computes world types other next) (is : Equal world (typedBy types) one next) : Equal world (typedBy types) one other := .past (fun id at_ => .inr (last.3 id at_)) is (.turned last.1)
+theorem Term.Within.applied {hypotheses : Hypotheses} {one other : Term} {given : List Term} (h : one.Within hypotheses other) : (one.applied given).Within hypotheses (other.applied given) :=
+  Inside.applied.mpr ⟨h.of_part fun _ at_ => frees_applied.mpr (.inl at_), fun value among _ at_ => .named (frees_applied.mpr (.inr ⟨value, among, at_⟩))⟩
+/-- All that is made of what the term reaches, the arguments it is applied to among it. -/
+theorem Term.Within.arguments {hypotheses : Hypotheses} {function : Term} {given : List Term} : ∀ value ∈ given, value.Within hypotheses (function.applied given) := (Inside.applied.mp Term.Within.here).2
+theorem Computes.here {term : Term} (fits : Fit world types 0 term) : Computes world types term term := ⟨.here _, fits, .here⟩
 
 /-- What a function of the checker comes to: all stands again, and this holds of its value among the types known then. -/
 def Comes (world : World) (types : List Term) (s : Site) (state : State) (gives : List Term → List Object → Value → Prop) : Post := Right fun value after =>
@@ -120,6 +128,10 @@ structure World.Whole (world : World) : Prop where
   literals : ∀ type, world.number = some type ∨ world.text = some type → Fit world [] 0 type
   /-- zero and successor are declared, and take no levels -/
   bare : ∀ counting, world.counting = some counting → ∀ term ∈ [counting.zero, counting.successor], ∃ id declared, term = .constant id [] ∧ id ≠ 0 ∧ world.declared id = some declared ∧ declared.levels = []
+theorem World.Whole.no_variables (whole : world.Whole) : world.Bare where
+  types := fun _ _ is => (whole.types _ _ is).names_none
+  structures := fun _ _ is => (whole.structures _ _ is).1.names_none
+  literals := fun _ is => (whole.literals _ is).names_none
 theorem Fit.anywhere {term : Term} {depth : Nat} (h : Fit world [] depth term) (types : List Term) : Fit world types depth term := h.later types
 
 /-- What `type_of` comes to: the type the rules give the term. -/
