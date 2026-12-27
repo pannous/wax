@@ -1,0 +1,11 @@
+# dir of a value lists the words of its type (wiki/reflection.md)
+use test.check
+
+listed(names: list<text>, wanted: list<text>) as list<text> := wanted.filter(word => word in names)
+twice(t: text) := t + t
+class Crate { size: int }
+check("dir of a list answers once for the list, with its type's words", listed(dir([1, 2]), ["count", "sorted", "map", "upper"]), ["count", "sorted", "map"])
+check("whatever its items are", dir(["a", "b"]), dir([1, 2]))
+check("dir of a text lists its type's words, the program's own too", listed(dir("hi"), ["upper", "split", "twice", "sorted"]), ["upper", "split", "twice"])
+check("dir of an int lists its type's words, no class made of one", listed(dir(5), ["abs", "even", "upper", "Crate"]), ["abs", "even"])
+check("each word once, sorted", dir("hi"), dir("hi").unique.sorted())

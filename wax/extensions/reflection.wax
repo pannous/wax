@@ -68,13 +68,14 @@ signature_answers(definition: Signature, s: TypingState) as map<text, () -> Node
 	return_type: () => Text(result_text(definition, s))
 }
 /* the words the code sees of the functions taking a value of this type first, by the type's own word or one it refines, each
-   once; ø for a type whose own dir says it, a class's or a map's */
+   once, no class among them, which makes a value of its own; ø for a type whose own dir says it, a class's or a map's */
 words_taking(type: Term?, s: TypingState) as Node? := {
 	if type == ø or type == ANY_TERM { return ø }
 	words = refined_from(type!).map(type_word)
 	taking = (d: Signature) => #d.parameters > 0 and d.parameters#1 != ø and type_word((d.parameters#1)!) in words
 	if definitions_named(DIR_WORD, s).any(taking) { return ø }
-	data_list(s.definitions.filter(d => taking(d) and module_seen(d.module, s) and not is_operator(symbol(d.name))).map(d => d.name).unique.sorted().map(name => Text(name)))
+	classes = s.records.items.map(record_name)
+	data_list(s.definitions.filter(d => taking(d) and module_seen(d.module, s) and not is_operator(symbol(d.name)) and not d.name in classes).map(d => d.name).unique.sorted().map(name => Text(name)))
 }
 lines_of(lines: list<text>) as text := lines.join("\n")
 names_quoted(n: Node) as Node := match n {
