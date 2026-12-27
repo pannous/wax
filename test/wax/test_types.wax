@@ -37,3 +37,6 @@ check("a misspelt class before braces names the one near it", suggested("near_cl
 check("an unknown name with none near it gets no suggestion", suggested("near_nothing", "print(zzyzxqwvk)"), "")
 # a program that never defines its x is told so, whatever library names a function x
 check("a one-letter name nothing defines is refused", unknown_named("unknown_x", "print(x)"), 1)
+# a list says which of its items gives nothing, by its place
+nothing_listed(name: text, items: text): text := ran(name, "bye() := { print \"bye\" }\nprint [${items}]")
+check("a list's item that gives nothing is refused where it stands", [nothing_listed("nothing_alone", "bye").contains("line 2:8: this gives no value to hold in the list"), nothing_listed("nothing_among", "1, bye()").contains("line 2:11: this gives no value to hold in the list")], [yes, yes])

@@ -118,7 +118,10 @@ list_typed(n: Node, items: list, separator: Separator, s: TypingState, f: TypeFr
 	item = if items is empty then wanted ?? unknown_type(s) else common_type(typed, wanted, s)
 	# items all ø are of an optional the list's uses settle, as a name given only ø holds one: `[ø]` added to a list<int?>
 	if item == EMPTY_TERM { item = optional_type(unknown_type(s)) }
-	if item == ø or not all_fit(typed, item, s) { refused(n, "a list's items are of one type") }
+	if item == ø or not all_fit(typed, item, s) {
+		for value in typed { value_of(value, "to hold in the list") }
+		refused(n, "a list's items are of one type")
+	}
 	values = typed.map(value => read_as(value, item, s, f))
 	if memory_of(s) != ø {
 		return built_in_memory(n, (memory_of(s)!).built_by["list"], values.map(value => [value]), list_type(item), s, f)
