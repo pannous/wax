@@ -1329,11 +1329,11 @@ obligation_entered(obligation: Obligation, by_key: map<text, TypedFunction>, s: 
 	/* a statement reading none of the parameters is closed, `3` as a nat result of any parameters; one reading them is
 	   settled where the provers are loaded and prove it at every value of the parameters, `n * 2` as a nat of a nat n,
 	   or a block's value at each value its paths end with (prove/bodies.wax open_met) */
-	if free_variables(statement) is empty { return closed_obligation_holds(obligation, statement) }
 	# a build computes a closed obligation and proves none (wiki/effect.md): one reading the parameters is wax verify's
-	found = (TERMS.meets ?? return no)(obligation, statement, reading)
-	# proved where it stands, under what its place knows, it is settled: the parameters alone know less
-	if found and at != ø { obligation.settled = yes }
+	closed = free_variables(statement) is empty
+	found = if closed then closed_obligation_holds(obligation, statement) else (TERMS.meets ?? return no)(obligation, statement, reading)
+	# computed yes, or proved where it stands, under what its place knows, it is settled: the parameters alone know less
+	if found and (closed or at != ø) { obligation.settled = yes }
 	found
 }
 # the top level's variables these nodes read, one for each assignment reaching them
