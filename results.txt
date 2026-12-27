@@ -1,0 +1,24 @@
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 8 s
+— ran to its end
+✓ every sample of the playground's menu has a name of its own
+✓ the samples' packages are fetched
+✓ every headless sample compiles
+⊘ acceleration/gpu_f16.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ graphics/meshlet_grid.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ sound/sound_kick_samples.wax: skipped, ./kick.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+✓ every sample with a kept text prints it
+— took 1842 s
+— ran to its end
