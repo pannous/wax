@@ -44,6 +44,7 @@ class Spot { city: text; zip: int? }
 class Quake { mag: float; spot: Spot; near: list<Spot> = []; depth: int = 7 }
 quake := parse("{\"mag\": 5, \"alert\": 1, \"spot\": {\"city\": \"Rome\", \"land\": \"IT\"}, \"near\": [{\"city\": \"Ostia\", \"zip\": \"12\", \"x\": null}]}") cast Quake
 check("cast drops the unknown fields of a class and of the classes in it", "${quake.mag} ${quake.spot.city} ${quake.near#1.city} ${quake.near#1.zip} ${quake.depth}", "5 Rome Ostia 12 7")
+check("cast drops the unknown fields of every item of a list", (parse("[{\"city\": \"Rome\", \"land\": \"IT\"}, {\"city\": \"Bonn\", \"zip\": 5}]") cast list<Spot>).map(spot => "${spot.city} ${spot.zip ?? 0}"), ["Rome 0", "Bonn 5"])
 quake_read(json: text) := try "${(parse(json) cast Quake).mag}" catch (e: text) { e.message }
 check("a field cast does not find is still required", quake_read("{\"other\": 1}"), "mag is required")
 check("a value of another type is named under cast too", quake_read("{\"mag\": \"x\"}"), "mag must be float, received text \"x\"")
