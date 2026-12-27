@@ -50,14 +50,15 @@ MEANING_COLUMN := 38
 commands() as list<Usage> := [
 	Usage("wax <file|code> [arguments…]", "Run a program: a .wax file, or code given in its place"),
 	Usage("wax run <file|code> [arguments…]", "The same", ["run"], Action.Program),
+	Usage("wax debug <file|code> [arguments…]", "The same, by the name of its build mode, the default (wiki/cli.md)", ["debug"], Action.Program),
 	Usage("wax release <file|code> [arguments…]", "Run it in the release build mode: its errors name no place (wiki/cli.md)", ["release"], Action.Program),
 	Usage("wax fast <file|code> [arguments…]", "Run it in the fast build mode: every int a machine word wrapping at 64 bits, no run-time checks (wiki/fast.md)", ["fast"], Action.Program, [Fast]),
 	Usage("wax proved <file.wax> [arguments…]", "Run it in the proved build mode: only once every condition its types leave is proved, else refused naming the first left (wax verify --strict)", ["proved"], Action.Proved),
 	Usage("wax <module.wasm> [arguments…]", "Run a compiled module as it is", [], Action.Module),
 	Usage("wax repl", "The console: each line run, its value shown (wax alone too)", ["repl"], Console),
 	Usage("wax build <file.wax>", "The program as a native executable named as it (build.sh)", ["build"], Action.Build),
-	Usage("wax build --wasm [-g] [--trim=unused|none] [--whole-library] <file.wax>", "The program as one WebAssembly module, app.wasm, the modules it uses linked in (app.full.wasm untrimmed, app.mod.wasm alone); -g: with the wax lines debuggers break and step at (wiki/debug.md); --whole-library: app.mod.wasm holds the types library itself"),
-	Usage("wax build --site[=<folder>] <page.wax>", "The page as a static site, site/ beside it unless a folder is named, which any static host serves"),
+	Usage("wax build --wasm [-g] [--trim=unused|none] [--whole-library] <file.wax>", "The program as one WebAssembly module, app.wasm, the modules it uses linked in (app.full.wasm untrimmed, app.mod.wasm alone); -g: with the wax lines debuggers break and step at (wiki/debug.md); --whole-library: app.mod.wasm holds the types library itself", [], Action.Build),
+	Usage("wax build --site[=<folder>] <page.wax>", "The page as a static site, site/ beside it unless a folder is named, which any static host serves", [], Action.Build),
 	Usage("wax dev <page.wax> [port]", "The page served at http://localhost:8008, rebuilt and reloaded when it changes", ["dev"], Action.Dev),
 	Usage("wax test [<area>…]", "wax's tests, all or those of each area (test/wax/run.sh)", ["test"], Action.Test),
 	Usage("wax verify [--strict] [--all] [--again] [--lean <file.lean> [--questions]] [--answers <file>] <file.wax> [out.wasm]", "Each law of the program Proved, Tested, FAILED, Untested, Unproven or an Axiom, a verdict a line; then the conditions its types leave to be checked when it runs; then what the verdicts rest on: their axioms and the kernel. --strict exits 1 on anything unproved; --all checks the laws of the modules it uses too; --again trusts no certificate; --lean writes what the kernel accepted as a Lean file, with --questions also each law and by the provers left open, for Lean to prove; --answers takes the signed records of such questions proved by wean and Lean, and a law they prove names both; with out.wasm the program compiled there without the checks of the conditions proved", ["verify"], Verify),
@@ -90,8 +91,8 @@ options() as list<Usage> := [
 ]
 # Each alternative spelling of an option is accepted with a note naming the canonical spelling.
 OPTION_ALIASES := { (text(Muted)): text(Mute) }
-# Each alternative command word is accepted with a note: `wax check` and `wax trust` are `wax verify`.
-COMMAND_ALIASES := { "check": "verify", "trust": "verify" }
+# Each alternative command word is accepted with a note: `wax check` and `wax trust` are `wax verify`, `wax lint` is `wax format`.
+COMMAND_ALIASES := { "check": "verify", "trust": "verify", "lint": "format" }
 is_cap_option(word: text) as bool := [MemoryGb, Seconds, HeapMb].any(option => option == word)
 # The program can request a supplied option by name (lib/os.wax run_option).
 is_told_option(word: text) as bool := [NoWindow, Mute, Sandbox, NoGc, Backtrace, Portable].any(option => option == canonical_option(word))
@@ -116,6 +117,8 @@ row_doing(action: Action) as Usage := {
 
 # Help lists the commands, then the options.
 help() as text := version_line() + "\nits commands:\n" + listed(commands()) + "\noptions:\n" + listed(options())
+# A command's own usage: every form of it.
+usage_of(action: Action) as text := listed(commands().filter(usage => usage.action == action))
 # List the usages one per line, with each meaning in the meaning column.
 listed(usages: list<Usage>) as text := usages.map(usage => "  " + spaced_to(usage.written, MEANING_COLUMN - 2) + usage.meaning).join("\n")
 # Pad the text with blanks to the given width, adding at least one blank.

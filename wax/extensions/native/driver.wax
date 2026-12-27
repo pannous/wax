@@ -108,6 +108,8 @@ USAGE_PART := "usage.wasm"
 FIX_PART := "fix.wasm"
 # `wax fix rules <file>`: the rule file it applies, alone, instead of the default rules
 RULES_WORD := "rules"
+# `wax format help` shows its usage (wiki/cli.md)
+HELP_WORD := "help"
 APPLY_COMMAND := "apply"
 FIX_COMMAND := "fix"
 DEFAULT_PLACE := "."
@@ -483,7 +485,7 @@ compiler_ran(command: text, words: list<text>) := module_file_ran([words#1, comp
 /* `wax format check <file.wax>` lists the lines the format would change, the file formatted into a temporary file of
    this template */
 FORMATTED_TEMPLATE := "/wax-formatted-XXXXXX.wax"
-formatted(words: list<text>) := if words#2 == RULES_WORD or #words > 2 and words#2 == CHECK_COMMAND and words#3 == RULES_WORD then rules_aliased(FORMAT_COMMAND, words, words#2 == CHECK_COMMAND) else if words#2 == CHECK_COMMAND then format_checked(words.drop(2)) else if words.drop(1).all(is_place) then exit(if words.drop(1).flat_map(place_files).map(formatted_in_place).all(took => took) then 0 else 1) else compiler_ran(FORMAT_COMMAND, words)
+formatted(words: list<text>) := if #words < 2 then usage_refused(Action.Format) else if words#2 == HELP_WORD then print(usage_of(Action.Format)) else if words#2 == RULES_WORD or #words > 2 and words#2 == CHECK_COMMAND and words#3 == RULES_WORD then rules_aliased(FORMAT_COMMAND, words, words#2 == CHECK_COMMAND) else if words#2 == CHECK_COMMAND then format_checked(words.drop(2)) else if words.drop(1).all(is_place) then exit(if words.drop(1).flat_map(place_files).map(formatted_in_place).all(took => took) then 0 else 1) else compiler_ran(FORMAT_COMMAND, words)
 # a file laid out in place, named on stderr where that changed it; whether the format took it
 formatted_in_place(file: text) as bool := {
 	before = file_text(file)
@@ -540,12 +542,16 @@ layout_listed(file: text, only: list<int>? = ø) as bool := {
 }
 # Return the file's line, counted from 1, that a hunk's line at the place rewrites.
 hunk_line(hunk: list<int>, at: int) as int := max(hunk#1 + max(min(at, hunk#2 - 1), 0), 1)
+# `wax build`'s options but `--trim=<level>` and `--site`
+BUILD_OPTIONS := [Wasm, Debug, Certificates, WholeLibrary]
 # the program built by the compiler this wax runs
 built(words: list<text>) := {
 	given = words.drop(1)
 	options = given.filter(word => word.starts_with(OPTION_START))
 	program = given.find(word => not word.starts_with(OPTION_START)) ?? ""
 	if options.any(option => option.starts_with(Site)) { return library_command_ran(SITE_COMMAND, "build", words) }
+	stray = options.find(option => not option.starts_with(Trim) and not BUILD_OPTIONS.any(known => known == option))
+	if stray != ø { usage_refused(Action.Build, stray) }
 	if not program.ends_with(WAX_SUFFIX) { eprint("wax build takes a .wax file: wax build app.wax makes app"); exit(2) }
 	base = bytes_between(program, 0, byte_count(program) - byte_count(WAX_SUFFIX))
 	# `--certificates`: the build proves what it compiles with the certificates that still hold, writing the rest (wiki/cli.md)
@@ -676,7 +682,7 @@ ran(action: Action, words: list<text>) := match action {
 	Action.Rename => usage_ran(action, words)
 	Action.Fix => fix_ran(words)
 	Action.Apply => applied(words)
-	Action.Optimize => compiler_ran(OPTIMIZE_COMMAND, words)
+	Action.Optimize => if #words < 2 then usage_refused(Action.Optimize) else compiler_ran(OPTIMIZE_COMMAND, words)
 	Action.Fetch => exit(if fetch_ran([FETCH_COMMAND] + words.drop(1)) then 0 else 1)
 	Action.Proved => proved_ran(words)
 	Action.Module => module_file_ran(words)
@@ -756,7 +762,7 @@ engine_started()
 command = if #words < 2 then row_doing(Action.Console) else command_of(words#2)
 # a command followed by --help or -h shows its own usage and runs nothing: `wax rename --help`
 if command.words is not empty and words.drop(2).any(word => HELP_OPTIONS.contains(word)) {
-	print(listed(commands().filter(usage => usage.action == command.action)))
+	print(usage_of(command.action))
 	ended(0)
 }
 compile_options = compile_options + command.compiled_with

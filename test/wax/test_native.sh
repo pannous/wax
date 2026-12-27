@@ -790,4 +790,18 @@ if [ "$(uname -s)" = Darwin ]; then
 else skipped "a program ending in a sound of 3 s runs until it is heard" "SDL3 is not part of this system's setup"; fi
 # machine code any processor of the system reads, which a release carries (packaging/release.sh)
 check "wax --portable runs a program" "$(cd "$stage" && "$native_wax" --portable hello.wax 2>&1)" "Hello"
+# the words wiki/cli.md names, and a command given what it does not take
+named="$stage/named" && mkdir -p "$named" && printf '%s\n' 'x=1+2' 'print x' >"$named/spaced.wax"
+check "wax debug runs a program" "$(cd "$named" && "$native_wax" debug spaced.wax 2>&1)" "3"
+check "wax lint is wax format, with a note" "$(cd "$named" && "$native_wax" lint check spaced.wax 2>&1)" "got it: wax lint is wax format
+spaced.wax:1: layout: x = 1 + 2"
+check "wax format help shows its usage" "$(cd "$named" && "$native_wax" format help 2>&1 | grep -c '^  wax format ')" "3"
+check "wax format and wax optimize without a file say how they are used" "$(cd "$named" && for word in format optimize; do "$native_wax" $word 2>&1; echo "exit $?"; done)" "wax: it is wax format <file.wax|folder>…
+exit 2
+wax: it is wax optimize <file.wax>
+exit 2"
+check "an option wax build does not have is refused, and nothing is built" "$(cd "$named" && "$native_wax" build --wsam spaced.wax 2>&1; echo "exit $?"; ls)" "wax: --wsam is no option of this command; it is wax build <file.wax>
+exit 2
+spaced.wax"
+check "wax build --help shows each form of it" "$("$native_wax" build --help | grep -c '^  wax build ')" "3"
 exit $((failures > 0))
