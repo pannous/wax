@@ -18,3 +18,5 @@ check("an inner function that reads nothing around it calls itself", plain(5), 1
 attempted(times: int, test: () -> bool, used: bool = no) as bool := test() or used
 summed(n: int) := { attempted = (a: int, b: int, c: int) => a + b + c; attempted(n, 1, 2) }
 check("a local function named as one that takes code is given its arguments' values", summed(1), 4)
+twice_run(act: block) := [act(), act()]
+check("a block given to a function defines a function of its own", twice_run { half(x: int) := x ÷ 2; half(14) }, [7, 7])
