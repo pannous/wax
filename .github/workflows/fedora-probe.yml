@@ -7,15 +7,24 @@ permissions:
   actions: read
 jobs:
   probe:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: first-release
     - run: gh run download 52031177601 -R "$GITHUB_REPOSITORY" -n packages -D dist
     - run: |
-        docker run --rm -v "$PWD:/wax:ro" fedora:latest bash -c '
-          r=$(ls /wax/dist/*x86_64.rpm); grep -rn weak /etc/dnf /usr/share/dnf5 /etc/yum* 2>/dev/null; dnf --version | head -3
-          rpm -qp --recommends $r; rpm -qp --requires $r; rpm -qp --qf "[%{RECOMMENDNAME} %{RECOMMENDFLAGS} %{RECOMMENDVERSION}\n]" $r
-          for o in "" "--setopt=install_weak_deps=True" "--setopt=install_weak_deps=1"; do echo "== option: $o"; dnf install --assumeno $o $r 2>&1 | tail -25; done
-          echo "== gcc alone"; dnf install --assumeno gcc 2>&1 | tail -8; dnf --dump-main-config 2>/dev/null | grep -i -e weak -e exclude'
+        docker run -d --name installed -v "$PWD:/wax:ro" "fedora:latest" sleep infinity
+        docker exec installed bash -ec '
+          case $(uname -m) in x86_64) deb=amd64 rpm=x86_64 ;; *) deb=arm64 rpm=aarch64 ;; esac
+          if command -v apt-get >/dev/null; then apt-get update -q >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -q /wax/dist/wax-lang_*_$deb.deb >/dev/null
+          # (dnf leaves out a recommended gcc that needs newer versions of what is installed: the system is brought up to date)
+          else dnf upgrade -y -q && dnf install -y -q /wax/dist/wax-lang-*.$rpm.rpm; fi
+          useradd -m someone'
+        docker exec -u someone -w /home/someone -e HOME=/home/someone installed /wax/packaging/check.sh
