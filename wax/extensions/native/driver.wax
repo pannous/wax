@@ -738,12 +738,12 @@ built_ran(module: int, words: list<text>, code: text) := {
 	if module == 0 { sandbox_said(); ended(run_status()) }
 	named = source_named(words#2, code)
 	if code is empty { wax_run_options_set("${wax_run_options()}${PROGRAM_OPTION}=${named}\n") }
+	sources = program_hashed(0, named, code)
 	if not module_ran(module, followed(named, words, 3), named) {
 		status = run_status()
 		sandbox_said()
-		# the program is over: what compiles it again for the raise's place is wax's own
-		global sandboxed = no
-		raise_place_said(named, code)
+		# a program that changed its own files has no place in them, and none is read for it from outside a sandbox
+		if program_hashed(0, named, code) == sources { raise_place_said(named, code) }
 		ended(status)
 	}
 }

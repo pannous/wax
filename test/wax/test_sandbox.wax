@@ -61,4 +61,14 @@ asked = no_addresses.map(url => untrusted("filed", "use net\nprint fetch(${show(
 check("a file is no address", asked.filter(said => said.status == 0 or said.out.contains("host: secret") or said.out.contains("secret\n")).map(said => said.out), [])
 command("kill ${server}")
 check("a failing program says its line", untrusted("failing", "x = 1\nraise \"stopped\"").out.contains("failing.wax line 2"), yes)
+# a program that put another file in its own place, by writing itself anew or by a link, is not looked up in that file
+swapping(name: text, change: text) := {
+	fails = change + "\nraise \"stopped\"\n"
+	write(staged("outside.wax"), "print \"secret\"\n" * 40 + fails)
+	write("${folder}/${name}.wax", "print \"told\"\n" * 30 + fails)
+	run(["wax", "--sandbox", name + ".wax"], folder: folder, merged: yes).out
+}
+command("ln -sf ../outside.wax ${quoted_path(folder + "/other.wax")}")
+swapped = [swapping("rewritten", "write(\"rewritten.wax\", \"use \\\"../outside.wax\\\"\\nprint 1\\n\")"), swapping("relinked", "rename(\"other.wax\", \"relinked.wax\")")]
+check("a program that changed its file is told no line of another", swapped.map(said => [said.contains("stopped"), said.contains("secret") or said.contains(" line ")]), [[yes, no], [yes, no]])
 check("only a program is run so", run(["wax", "--sandbox", "test"], merged: yes).status, 2)

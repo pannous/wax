@@ -9,19 +9,22 @@ use types.host
 use extensions.native.run
 use extensions.native.linking
 use extensions.native.compiler
+use extensions.native.programs
 use extensions.wasm.sections
 use extensions.options
 
 /* the program compiled to the run's module file with its places, saying nothing: what its compile says was said before it
-   ran, and only the raise's own text shows where it fails */
+   ran, and only the raise's own text shows where it fails; under --sandbox it reads no more than that one did (stage_made) */
 compiled_with_places(program: text, code: text) as bool := {
 	global module_file
 	shown = dup(STANDARD_ERROR)
 	unheard = fopen("/dev/null", "wb")
 	dup2(fileno(unheard), STANDARD_ERROR)
+	stage = stage_made(program, code)
 	program_engine = engine_changed(AUTO_COLLECTOR, UNINTERRUPTED)
 	done = module_ran(module_loaded(compiler_path), [compiler_path, text(CommandOption.Debug), program, module_file], compiler_path, code)
 	engine_back(program_engine)
+	stage_taken(stage, program)
 	dup2(shown, STANDARD_ERROR)
 	done
 }
