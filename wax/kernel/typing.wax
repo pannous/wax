@@ -198,7 +198,7 @@ counted(count: int, word: text) as text := "${count} ${word}" + (if count == 1 t
    its terms are closed, its type is a type, and its value's type equals its type; a theorem's type is a proposition.
    An inductive block comes in through inductive.wax, which makes its declarations itself; a row, a host operation, is
    checked as an axiom is, but rests on nothing. `core` declares it in core's scope (environment.wax added) */
-declared(e: Environment, d: Declaration, core: bool = no) := {
+declared(e: Environment, d: Declaration, core: bool = no) as int := {
 	levels_distinct(d.levels)
 	closed(d.type, d.name)
 	value = value_given(d)
@@ -220,13 +220,13 @@ value_given(d: Declaration) as Term? := match d.kind {
 	_ => refused(UNKNOWN_NAME, "${key_word(d.name)} is of a block, which inductive.wax declares")
 }
 # a declaration known to be good, by a check or a certificate, becomes part of the environment; it rests on what it names, an axiom on itself too
-certified(e: Environment, d: Declaration, core: bool = no) := rests_on(e, added(e, d, core), [d.type, value_given(d)].compact(), d.kind is Axiom)
+certified(e: Environment, d: Declaration, core: bool = no) as int := rests_on(e, added(e, d, core), [d.type, value_given(d)].compact(), d.kind is Axiom)
 /* A name promised its declaration: an axiom, opaque, until the declaration of its name, levels and type keeps the
    promise (environment.wax added) */
 promise(e: Environment, d: Declaration, core: bool = no, called: bool = no) := {
-	declared(e, d, core)
-	e.promised[#e.log] = yes
-	if called { e.called[#e.log] = yes }
+	id = declared(e, d, core)
+	e.promised[id] = yes
+	if called { e.called[id] = yes }
 }
 # the rule that lets a declaration in: its type is a type, a theorem's a proposition, and its value has its type
 declaration_rule(c: Checker, d: Declaration, type: Checked, value: Checked?) := {

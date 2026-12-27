@@ -38,6 +38,8 @@ refused
 refused
 refused"
 
+check "a name promised twice is one promise: a declaration made between the two is not declared again with another value" "$("$wax" "$language/examples/promises.wax" 2>&1)" "declared once"
+
 functions_exported levels && { echo 'import Lean'; cat "$folder/levels.export.lean" "$language/names.lean" "$language/integers.lean" "$language/levels.lean" | sed '/^import /d'; } >"$modules/levels.lean"
 if [ "$wasm_checked" ]; then
 	functions_exported factorial

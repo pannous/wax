@@ -1,0 +1,17 @@
+# A promise made twice is one promise: what was declared between the two stays as it is, its value too.
+use "../../../core/pipeline.wax"
+use "../../../core/type_notation.wax"
+use "../../../kernel/terms.wax"
+use "../../../kernel/environment.wax"
+use "../../../kernel/counting.wax"
+use "../../../kernel/numbers.wax"
+use "../../../kernel/typing.wax"
+
+e = core_environment()
+count = constant_of(e, COUNT, [])
+promised = Declaration("awaited", [], count, DeclarationKind.Axiom)
+valued(value: int) := Declaration("settled", [], count, DeclarationKind.Defined(numeral(value)))
+promise(e, promised)
+declared(e, valued(0))
+promise(e, promised)
+try { declared(e, valued(1)); print "declared again with another value" } catch { print "declared once" }
