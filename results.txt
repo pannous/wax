@@ -1,0 +1,159 @@
+✓ try … else gives the fallback when the body raises
+✓ an index out of range raises, and try catches it
+✓ a function dividing by zero raises, and try catches it
+✓ a function taking the remainder by zero raises, and try catches it
+✓ a big int divided by zero raises, and try catches it
+✓ rem by zero raises, and try catches it
+✓ a division by zero names itself
+✓ a list's place 0 raises, and try catches it
+✓ a write past a list's end raises, and try catches it
+✓ catch names the Error, which knows its text
+✓ throw is raise
+✓ a catch that names no Error
+✓ the caught Error kept as a value
+✓ ?? replaces a missing value
+✓ or replaces every falsy value
+✓ the code after an assert whose condition holds runs on
+✓ assert raises when its condition fails
+✓ ?? raise raises for a missing value
+✓ ?? raise gives a value that is there
+✓ a try of code giving nothing names its own value
+✓ a failable value holds an Error that failed tests
+✓ a failable value holds its value when it succeeds
+✓ an Error given where a type without Error is wanted stops the program with it
+✓ an Error is empty
+✓ a failable value or a default is the default when it failed
+✓ a failable value, int??, holds an int, ø or an Error
+✓ a failable value or a default is its int when it holds one
+✓ a text's place past its end raises, and try catches it
+✓ a place in a loop whose list an alias shrinks is still checked, and try catches it
+✓ a place in a list an any holds is checked too, and try catches it
+✓ catch names the raised text itself
+✓ raise carries any value: a raised number caught is that number
+✓ the message of a raised value is its text
+✓ a catch of a type takes a raised value of that type
+✓ a catch of a type lets a value of another type go on to the next catch
+✓ a function value in a catch reads the caught Error
+✓ a failable value ?? a default is the default when it failed, as with or (wiki/Error.md)
+✓ finally runs after the catch, the catch's value kept
+✓ a try whose body returns and whose catch raises ends its function either way
+✓ a bare try of a raise holds an Error
+✓ the Error a bare try keeps has the raised text
+✓ a bare try of code that succeeds is its value
+✓ x default y is y when x raises or is missing, else x
+✓ default binds tighter than a call beside it
+✓ otherwise, failing, except and rescue are default
+✓ assert … else raises the text after else
+✓ an operator's word before else is the variable
+✓ an assert ends a function, a try and a function value
+✓ a variable of optional type holds an Error, which knows its text and gives way to or
+✓ a variable of optional type given a value holds the value
+✓ a variable of optional type holds an Error it is given later
+✓ a held value followed by failed is that test
+✓ a value found to be an Error is read as one
+✓ a function for errors and one for any value are chosen between for each kind of argument
+✓ an Error used in a calculation or given to a function that takes none is raised with its own message
+✓ a value that may be an Error calculates as the value it is
+— took 3 s
+— ran to its end
+✗ effects of a function that can fail name Fail, try removes it: got line 11:89: effects of divided: nothing calls it and x may be int or float or exact: write their types, `divided(x: int)`: check("effects of a function that can fail name Fail, try removes it", [text(eff …, expected it compiles
+✓ default gives a fallback for a missing key
+✓ default keeps a falsy value
+✓ otherwise, failing, except and rescue are default
+✓ try X except Y is the same fallback
+✓ assert … else raises the text after else
+✓ finally runs whatever happens, the try's value stays the result
+✓ finally runs when the try raises, the Error its value
+✓ a bare try keeps the raised Error as its value, failed tests it
+✓ an integer divided by zero raises, as any error
+✓ an Error held in an optional variable is tested by failed
+✓ an Error held in a failable variable is tested by failed
+— took 3 s
+— ran to its end
+✗ a plain result type that can answer ø is read as optional, with a warning: got this gives ø, the function says it gives int: (), expected it compiles
+✗ def half(x: int) as int { if x < 0 { return ø }; x / 2 }: got this gives ø, the function says it gives int: (), expected it compiles
+✓ or gives the right side when the left is missing
+✓ or keeps a value that is there, 0 too
+✓ or runs its right side only when the left is missing
+— took 4 s
+— ran to its end
+✓ unless runs its body when the condition is no
+✓ unless skips its body when the condition is yes
+✓ a program's own rule
+✓ a result type written with as
+✓ a hole inside a template text
+✓ a rest hole in brackets takes an empty group
+✓ a block pattern fits statements parted by ;: swapped { "x"; "y" }
+✓ a block pattern fits statements parted by line ends: swapped { "p" "q" } on lines
+✓ two repeated groups in a row: klass P { x: int; y: int }
+✓ two repeated groups in a row: klass Q { x: int; f := 1 }
+✓ a template that is a repetition, with and without the rest it repeats
+✓ a block pattern of two parts fits a group of one item
+✓ a rule that writes nothing leaves its place in the list
+✓ a row a rule writes joins the list it lands in
+✓ in braces a line's comma row gives its items to a repetition
+✓ a rule's result in a group of one gives way to the key it became
+✓ a key in brackets in a pattern fits the key written bare
+✓ a rule of one word rewrites that word standing alone, a template writes a literal by its case: shout
+✓ a rule of one word rewrites that word standing alone, a template writes a literal by its case: (shout 1)
+✓ a rule of one word rewrites that word standing alone, a template writes a literal by its case: text(never)
+✓ a rule's function hole takes a name the program declares as a function
+✓ a program's own function beats a rule of its name
+✓ a program's own function beats a typed rule of its name
+✓ a rule guarded by a word it never writes defines a typed function
+✓ a parameter of a definition a rule writes hides a function of its name
+✓ a rule's typed hole whose type holds a hole takes both parts
+✓ a leading annotation belongs to the whole operation
+✓ a leading annotation belongs to the whole value of a key
+✓ a leading annotation belongs to the whole enum it leads
+✓ a rule without the annotation still reads its pattern
+✓ a rule asking for an annotation spends it on what it writes
+✓ a rule's own names leave the program's variables of those names alone
+✓ a rule's template calls the library's map, not a parameter named map
+✓ a rule's template calls the library's walked, not a variable named walked
+✓ a program's walked of its own type lets for walk it
+✓ a one-line block of a phrase fits a single hole
+✓ a rule's own name leaves the texts of its template as written
+✓ a rule's lambda reads its own parameter, never the program's function of that name
+✓ a rule's call of a class makes it, beside another library's type of its name
+✓ a rule for each word an enum names
+✓ a hole of an enum takes its cases' names
+✓ a case with fields or a spelling by its name too
+✓ a hole of an enum leaves any other word
+✓ a rule takes a definition behind any word of an enum
+— took 1 s
+— ran to its end
+✓ try … else gives a missing value's fallback to the name
+✓ return inside try and inside catch leaves the function with its value
+— took 1 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 8 s
+— ran to its end
+✓ a repeated part matched and written once per match
+✓ a repeated key
+✓ a rule writing two statements
+✓ a glued pattern rule writing a glued kernel form
+✓ a repetition that takes nothing writes nothing
+✓ a comprehension lists a value for each item its condition keeps
+✓ a comprehension over two lists
+✓ a comprehension over three lists
+✓ a typed rule writing a kernel form
+✓ a typed rule holding a value under a name
+✓ a list pattern, spaced or with commas
+✓ a refusal in a pattern's braces names its line
+✓ a module's rule makes its own class, beside another module's type of that name
+— took 185 s
+— ran to its end
