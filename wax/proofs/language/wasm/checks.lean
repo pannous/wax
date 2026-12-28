@@ -5,6 +5,7 @@ import helpers
 import closures
 import slices
 import held
+import tags
 namespace Language.Wasm
 open _root_.Wasm Language.Words
 open Language.Forms (Form Pattern Program limitOf)
@@ -1188,8 +1189,9 @@ abbrev itemsSliced : String := "list_slice"
 abbrev itemPopped : String := "list_pop"
 /-- What gives a list an array of its own: no operation of the forms, but what those that write to a list call. -/
 abbrev listOwned : String := "list_owned"
+abbrev tagEqual : String := "tag_equal"
 /-- The module's own functions, none of the program's. -/
-abbrev helperKeys : List String := [itemRead, itemAdded, itemSet, itemsSliced, itemPopped, listOwned, memoryHeld]
+abbrev helperKeys : List String := [itemRead, itemAdded, itemSet, itemsSliced, itemPopped, listOwned, memoryHeld, tagEqual]
 
 /-- What stands in the table for a function used as a value: no function of the forms, but one that hands its parameters on. -/
 abbrev handing : String := "handing"
@@ -1222,7 +1224,12 @@ theorem one_int_is {locals : List local_} (h : one_int locals = true) : locals =
 
 /-- The type of the place's check: the struct every list is one of. -/
 def baseOf (code : List instr) : typeidx := (code.findSome? fun | .STRUCT_GET none base _ => some base | _ => none).getD 0
-/-- A function that does an operation on lists has the code that does it. -/
+/-- The comparisons of parts in the code that compares two cases: each the tag it is for and what it does. -/
+def blocksOf : List instr → List (u32 × List instr)
+  | .CONST (.I32 tag) :: .RELOP (.inn .I32) (.int .EQ) :: .IF (._RESULT none) code [] :: rest => (tag, code) :: blocksOf rest
+  | _ :: rest => blocksOf rest
+  | [] => []
+/-- A function that does an operation has the code that does it. -/
 def helps (places : Places) (entries : List Entry) (operation : String) (signature : Signature) (f : func) : Bool := match signature.takes with
   | .list item :: more => match places.lists.lookup item with
     | some made => item != .nothing && item != .never &&
@@ -1243,6 +1250,8 @@ def helps (places : Places) (entries : List Entry) (operation : String) (signatu
           | some refusal => all_alike (set_code made (baseOf f.body) owned.place refusal) f.body
           | none => false
     | none => false
+  | [.enum one, .enum other] => operation == tagEqual && signature.gives == .truth && f.locals.isEmpty && all_alike (tags_code (baseOf f.body) (blocksOf f.body)) f.body &&
+    places.cases.all fun (_, made) => !(made.enum == one || made.enum == other) || made.parts.isEmpty && (blocksOf f.body).all fun (tag, _) => tag != made.tag
   | [.int] => operation == memoryHeld && signature.gives == .nothing && one_int f.locals && all_alike held_code f.body
   | _ => false
 
@@ -1387,13 +1396,27 @@ theorem owns_known {heap : Heap functions} (check : compiles program places entr
   match takes, gives, count, size with
   | [one], [], _, _ => exact owned_owns known serves.listed at_address found type (by rw [code, all_alike_is same, ← locals]) blank home
 
+/-- No two of the module's cases have one tag. -/
+theorem tagged_is {heap : Heap functions} (check : compiles program places entries = true) (serves : heap.Serves m places room) : heap.Tagged := fun _ _ _ _ one other same => by
+  rw [← serves.cases] at one other
+  simp only [compiles, Bool.and_eq_true] at check
+  exact apart_tags check.1.1.2 one other same
+
 theorem helps_operates {heap : Heap functions} (check : compiles program places entries = true) (installed : Installed functions m entries) (serves : heap.Serves m places room)
-    (member : (operation, signature, f) ∈ entries) (one : operation = itemRead ∨ operation = itemsSliced ∨ operation = itemPopped ∨ operation = itemAdded ∨ operation = itemSet ∨ operation = memoryHeld) : heap.Operates m signature.place operation signature.takes signature.gives := by
-  obtain ⟨right, address, callee, takes, gives, at_address, found, code, home, type, size, count⟩ := helps_known check installed member (by rcases one with rfl | rfl | rfl | rfl | rfl | rfl <;> simp)
+    (member : (operation, signature, f) ∈ entries) (one : operation = itemRead ∨ operation = itemsSliced ∨ operation = itemPopped ∨ operation = itemAdded ∨ operation = itemSet ∨ operation = memoryHeld ∨ operation = tagEqual) : heap.Operates m signature.place operation signature.takes signature.gives := by
+  obtain ⟨right, address, callee, takes, gives, at_address, found, code, home, type, size, count⟩ := helps_known check installed member (by rcases one with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp)
   obtain ⟨place, takes_are, given⟩ := signature
   unfold helps at right
   split at right <;> try cases right
   rotate_left
+  · next one other is =>
+    simp only at is size count at_address
+    subst is
+    simp only [Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at right
+    obtain ⟨⟨⟨⟨rfl, rfl⟩, no_locals⟩, same⟩, plain⟩ := right
+    refine tags_operates (tagged_is check serves) at_address found type ⟨count, size⟩ (by rw [code, all_alike_is same, ← no_locals]) home fun word made known either => ?_
+    have := List.all_eq_true.mp plain _ (lookup_mem (serves.cases ▸ known))
+    rcases either with rfl | rfl <;> simpa using this
   · next is =>
     simp only at is size count at_address
     subst is
@@ -1409,10 +1432,11 @@ theorem helps_operates {heap : Heap functions} (check : compiles program places 
   simp only [Bool.and_eq_true, bne_iff_ne] at right
   obtain ⟨⟨some_item, real⟩, right⟩ := right
   rw [serves.lists] at known
-  rcases one with rfl | rfl | rfl | rfl | rfl | rfl
-  rotate_right
-  · simp [memoryHeld, listOwned, itemRead, itemsSliced, itemPopped, itemAdded, itemSet] at right
-    split at right <;> cases right
+  rcases one with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rotate_right 2
+  iterate 2
+    · simp [tagEqual, memoryHeld, listOwned, itemRead, itemsSliced, itemPopped, itemAdded, itemSet] at right
+      split at right <;> cases right
   · simp only [show (itemRead = listOwned) = False from eq_false (by decide), ite_false, ite_true, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at right
     obtain ⟨⟨⟨rfl, rfl⟩, no_locals⟩, right⟩ := right
     split at right <;> try cases right
@@ -1449,10 +1473,7 @@ theorem compiles_carries {heap : Heap functions} (check : compiles program place
     (serves : heap.Serves m places room) (machine : room ≠ .endless := by nofun) : Carries (program.within room) functions m heap (moduleOf program places entries) where
   machine := machine
   serves := serves
-  tagged _ _ _ _ one other same := by
-    rw [← serves.cases] at one other
-    simp only [compiles, Bool.and_eq_true] at check
-    exact apart_tags check.1.1.2 one other same
+  tagged := tagged_is check serves
   operator _ _ _ known _ _ _ ends := operatorOf_is (program := program.within room) known ends
   constant _ _ known := constantOf_is (program := program.within room) known
   defined _ _ known := known
@@ -1461,7 +1482,7 @@ theorem compiles_carries {heap : Heap functions} (check : compiles program place
     split at known <;> try cases known
     next one =>
     obtain ⟨rfl, f, member⟩ := helping_is known
-    exact helps_operates check installed serves member (by simp only [List.mem_cons, List.not_mem_nil, or_false] at one; obtain ⟨one, other⟩ := one; rcases one with one | one | one | one | one | one | one <;> simp_all)
+    exact helps_operates check installed serves member (by simp only [List.mem_cons, List.not_mem_nil, or_false] at one; obtain ⟨one, other⟩ := one; rcases one with one | one | one | one | one | one | one | one <;> simp_all)
   function key signature known := by
     simp only [moduleOf] at known
     split at known <;> try cases known
