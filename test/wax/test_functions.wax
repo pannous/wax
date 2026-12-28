@@ -41,6 +41,8 @@ check("and each of them works", ran("any_in_written", "xs = [1, 2]\nprint(xs.any
 # a function's name is one value wherever it is written, so what holds it compares as its other parts do (wiki/equality.md)
 check("two instances holding the same function are equal, one holding another is not", ran("held_function", "class Button { label: text; on_press: () -> any }\nhi() := print(\"hi\")\nbye() := print(\"bye\")\nprint([Button(\"x\", hi) == Button(\"x\", hi), Button(\"x\", hi) == Button(\"x\", bye)])"), "[yes, no]")
 check("and a function is equal to itself, held or named", ran("held_named", "class Step { act: (int) -> int }\ntwice(x: int) := 2 * x\nprint([twice == twice, Step(twice).act == twice, twice in [twice]])"), "[yes, yes, yes]")
+# functions of one signature in a list are of that function type (wiki/function.md)
+check("a list of functions is searched and mapped", ran("function_list", "same(x: int) := x\nnext(x: int) := x + 1\nsteps = [same, next]\nprint([next in steps, steps[1] == next])\nprint(steps.index(next))\nprint(steps.map(step => step(2)))"), "[yes, yes]\n1\n[2, 3]")
 # nat is the library's type and an int: a call of odd(2) would be the library's
 check("a function every program has, redefined for a library type of its parameter's kind, is refused at the definition", matches_of(ran("own_odd", "odd(n: nat) as bool := yes\nprint odd(2)"), "line 1:1: odd is a function every program has").join("\n"), "line 1:1: odd is a function every program has")
 # a function every program has, defined anew giving the program's own type, is its own overload, chosen by the type expected
