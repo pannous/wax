@@ -43,7 +43,6 @@ based(language: Language, file: text) := {
 }
 # the types module declared, its grammar the base: every file is read in it
 types_declared(language: Language, wax_folder: text, types_file: text = TYPES_FILE) as Module := {
-	program_operated(language, in_folder(wax_folder, types_file))
 	types = module_declared(declared_file(language, in_folder(wax_folder, types_file)))
 	grammar = language.grammars[types.file]
 	based(language, types.file)
@@ -63,6 +62,23 @@ read_notation(language: Language, file: text) as Node := {
 	code = readable(notation_of(language, file))
 	if code is Empty then with_fact(List([], Bracket.None, Newline), SOURCE_FILE, Text(file)) else code
 }
+/* a file's notation, each `include "file"` in it replaced by that file's statements, so its uses, operators and rules are
+   read as if written there (wiki/use.md) */
+notation_included(language: Language, file: text) as Node := {
+	notation = read_notation(language, file)
+	lines = top_level_statements(notation)
+	if lines.all(line => phrase_text(line, text(Include)) == ø) then notation else refitted(List(lines.flat_map(line => included(language, file, line)), Bracket.None, Newline), notation)
+}
+# a line of a file, or the statements of the file it includes, which is read once and gives nothing to itself
+included(language: Language, file: text, line: Node) as list<Node> := {
+	target = beside(file, phrase_text(line, text(Include)) ?? return [line])
+	if not language.operated.has(target) {
+		language.operated[target] = Operated(Empty, [])
+		language.operated[target].code = code_named_by(line, target, () => notation_included(language, target))
+	}
+	language.operated[target].includer = file
+	top_level_statements(language.operated[target].code)
+}
 # The pipeline reads a file's notation in one scan and receives each line before it is read.
 notation_of(language: Language, file: text) as Node := {
 	language.unparsed[file] = {}
@@ -76,7 +92,7 @@ line_told(language: Language, file: text, line: text, at: int, source: text) as 
 	if line.starts_with("${ModuleWord.Use} ") {
 		statement = notation("\n" * (at - 1) + line, file) # the line at its own place in the file, where a refusal names it
 		for used in used_files(statement) {
-			code_named_by(language, statement, used)
+			code_named_by(statement, used, () => operated_file(language, used))
 			if language.unparsed.has(used) { words.update(language.unparsed[used]) }
 		}
 	}
@@ -107,10 +123,10 @@ declared_file(language: Language, file: text) as Node := {
 	}
 	operated.declared!
 }
-/* a file's code with its operators read, each `include "file"` in it replaced by that file's statements, as they are
-   (wiki/use.md); a program's file has the names it defines at its top known before its operators are read */
+/* a file's code with its operators read; a program's file has the names it defines at its top known before its
+   operators are read */
 operated_file(language: Language, file: text) as Node := operated_once(language, file, no)
-code_named_by(language: Language, statement: Node, file: text) as Node := try operated_file(language, file) catch (e: text) { if exists(file) { raise e.message }; refused(statement, e.message) }
+code_named_by(statement: Node, file: text, reading: () -> Node) as Node := try reading() catch (e: text) { if exists(file) { raise e.message }; refused(statement, e.message) }
 program_operated(language: Language, file: text) as Node := operated_once(language, file, yes)
 /* each file read and operated once a compile, or brought in operated already (extensions/warm.wax), by the build's
    bringer of its ending */
@@ -118,10 +134,10 @@ operated_once(language: Language, file: text, program: bool) as Node := {
 	if not language.operated.has(file) and not brought(language, file, "." + file.split(".").last) {
 		# A use back to this file while it is read finds it taken.
 		language.operated[file] = Operated(Empty, [])
-		notation = language.build.openers.fold(read_notation(language, file), (code, opener) => opener(code))
+		notation = language.build.openers.fold(notation_included(language, file), (code, opener) => opener(code))
 		# the files it uses first, so their operators read in it too, `use math` before ‖x‖; a use back finds it read
 		language.operated[file] = Operated(notation, words_named(notation))
-		read_in_own(language, file, used_files(notation), () => operated_notation(language, file, notation))
+		read_in_own(language, file, used_files(notation), () => operated_program(language, language.build.readers.fold(notation, (code, reader) => reader(code))))
 	}
 	if program { for word in language.operated[file].words { grammar_of(language, file).words[word] = yes } }
 	language.operated[file].code
@@ -159,27 +175,6 @@ read_in(language: Language, file: text, work: () -> T) as T := {
 	done = work()
 	language.grammar = held
 	done
-}
-# The compiler reads a file's operators and brings its includes into its notation.
-operated_notation(language: Language, file: text, notation: Node) as Node := {
-	code = operated_program(language, language.build.readers.fold(notation, (code, reader) => reader(code)))
-	match code {
-		List(lines, Bracket.None, Newline) => refitted(List(lines.flat_map(line => included(language, file, line)), Bracket.None, Newline), code)
-		_ => if phrase_text(code, text(Include)) == ø then code else refitted(List(included(language, file, code), Bracket.None, Newline), code)
-	}
-}
-# This returns a line of a file, or the lines of the file it includes.
-included(language: Language, file: text, line: Node) as list<Node> := {
-	path = phrase_text(line, text(Include)) ?? return [line]
-	# The including file sees the included file's declarations from here on (wiki/use.md).
-	target = beside(file, path)
-	code = code_named_by(language, line, target)
-	joined(language.grammar, grammar_of(language, target))
-	language.operated[target].includer = file
-	match code {
-		List(lines, Bracket.None, Newline) => lines
-		_ => [code]
-	}
 }
 # a file with the modules it uses, theirs first, each declared after the modules it uses, so their rules shape it
 declared_modules(language: Language, file: text) as list<Module> := {

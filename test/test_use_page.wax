@@ -2,6 +2,7 @@
 use test.check
 use test.words_elsewhere
 use test.include_alone
+use test.include_signs
 import math
 
 check("import is another spelling of use", floor 2.5, 2.0)
@@ -22,3 +23,5 @@ check("so does one in a file the program uses", letter_count("a1 b!"), 2)
 check("so does a library's word where the built-in word of its name takes other values", [digits(1234), [1, 2, 3].split(1)#2], [[1, 2, 3, 4], [2, 3]])
 check("first of a list and of a text need no use", ["${[3, 1].first} ${first([4, 5])}", "zoë".first], ["3 4", "z"])
 check("a file whose only statement is an include gives the words it includes", thrice(2), 6)
+check("an included file's operator, alias and rule are read below its include, as if written there", signs_joined(4), 64)
+check("and they reach the program using the including file", [coming(4 ⊞ 2), twofold 4], [43, 8])

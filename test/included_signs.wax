@@ -1,0 +1,5 @@
+# what test/include_signs.wax includes: an operator, an alias and a rule (test_use_page.wax)
+infix operator ⊞(a: int, b: int): int := a * 10 + b
+following(n: int) as int := n + 1
+alias coming => following
+rule twofold $x => $x * 2
