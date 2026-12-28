@@ -18,9 +18,7 @@ module_read() {
 	local name=$1; shift
 	forms_module "$name"
 	{ printf 'import %s\n' decoded "${name}_forms"; [ $# = 0 ] || cat "$@"; cat "$language/wasm/$name.lean"; } >"$modules/$name.lean"
-	# the kernel files it uses are the ones beside the compiler, so the types module and the program share one copy of them, as in the export
-	sed "s|\"\.\./\.\./|\"$(dirname "$wax")/wax-seed/|" "$language/$name.wax" >"$modules/$name.wax"
-	(cd "$modules" && "$wax" build --wasm --whole-library "$name.wax") >"$modules/$name.said" 2>&1 || { rm "$modules/$name.lean"; return; }
+	module_emitted "$name" || { rm "$modules/$name.lean"; return; }
 	large=("$name" "${large[@]}")
 }
 # the functions of a program's module whose code is what their forms compile to, each named once; more of them may come, none may go
@@ -122,7 +120,7 @@ carried_not_above_is rests on Classical.choice, Quot.sound, propext
 carried_above_is rests on Classical.choice, Quot.sound, propext
 carried_not_below_is rests on Classical.choice, Quot.sound, propext"
 
-[ "$wasm_checked" ] || { check "the theorems about the emitted wasm" "NOT CHECKED: no built WasmPi at $wasmpi" "checked"; exit "$failures"; }
+wasm_needed
 check "a host that takes every byte keeps what the proofs ask of one, and a write changes the program's memory only where its count goes" "$(theorems_said a_host)" \
 "willing_answers rests on Quot.sound, propext
 Language.Host.World.write_keeps rests on Quot.sound, propext"

@@ -6,17 +6,20 @@
 proof=checker_proof
 source "$(dirname "$0")/lean_modules.sh"
 LEAN_JOBS=2  # a large module takes up to 6.7 GB, any other up to 2.3 GB
-alone=(checker_constants)
+alone=(checker_constants checker_in_wasm)
 large=(shapes checker_constants equating firing walking occurring matching opening same iota fresh_environment fixed_door quotients_told quotient_parts ints_declared found counts_declared licensing)
 
 cp "$language"/checker/*.lean "$modules/"
+[ "$wasm_checked" ] && module_emitted checker || rm "$modules/checker_in_wasm.lean"
 # the shared modules these stand on, read against this program's own forms
 imported() { sed -nE 's/^import //p' "$modules"/*.lean | sort -u; }
 added=yes
 while [ "$added" ]; do
 	added=
 	for module in $(imported); do
-		[ -f "$modules/$module.lean" ] || [ ! -f "$language/kernel/$module.lean" ] || { cp "$language/kernel/$module.lean" "$modules/"; added=yes; }
+		for shared in kernel wasm; do
+			[ -f "$modules/$module.lean" ] || [ ! -f "$language/$shared/$module.lean" ] || { cp "$language/$shared/$module.lean" "$modules/"; added=yes; }
+		done
 	done
 done
 forms_module checker terms_forms
@@ -57,4 +60,11 @@ check "the counts and the ints, with the shortcuts bound to their functions, com
 int_declared_made rests on Classical.choice, Quot.sound, propext"
 check "the axioms the kernel lists for a name are each one its declaration comes to, but for a promise that waits, and no other" "$(theorems_said axioms_told | /usr/bin/grep "^axioms_named_shown ")" \
 "axioms_named_shown rests on Classical.choice, Quot.sound, propext"
+wasm_needed
+check "a finished call of the checker's emitted functions lets in only what the rules license, or the machine had no room for it" "$(theorems_said checker_in_wasm | /usr/bin/grep "_in_wasm \|_compile ")" \
+"checker_compile rests on Classical.choice, Quot.sound, propext
+declared_in_wasm rests on Classical.choice, Quot.sound, propext
+promise_in_wasm rests on Classical.choice, Quot.sound, propext
+inductive_in_wasm rests on Classical.choice, Quot.sound, propext
+quotients_in_wasm rests on Classical.choice, Quot.sound, propext"
 exit "$failures"
