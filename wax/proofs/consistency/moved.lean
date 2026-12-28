@@ -161,7 +161,7 @@ theorem World.Linked.placed (linked : world.Linked chains patterns equalities) (
     have stands := (linked.grounded (ℓ := pattern.names.length) lets laid (fun pattern among => less pattern (List.mem_cons_of_mem _ among)) placed (placed.steady linked) formed M.constant fun _ _ _ _ => rfl).1
     obtain ⟨shut, all⟩ := linked.only_stands lets shut laid placed.sane (fun id is => formed.only id (fun pattern among same => is (.inl (.inr (.inl ⟨pattern, among, same ▸ Pattern.type_among⟩)))) fun _ {_ _} _ => rfl) stands
     have said := Pattern.Fits.right placed.sane shut all fits right
-    have sane : (E.snoc (.inductive (pattern.text M).block)) ⊢ ok := .snoc placed.sane (.inductive (Template.Text.block_right said))
+    have sane : (E.snoc (.inductive (pattern.text M).block)) ⊢ ok := .snoc placed.sane (.inductive (Branching.Text.block_right said))
     let pre : Env.Prefix E (E.snoc (.inductive (pattern.text M).block)) := .step .refl
     obtain ⟨M', formed', alike⟩ := formed.moved pre (placed.moved_alike (equalities := equalities) pre sane) fun _ among => (laid.each _ among).1.said
     refine ⟨_, _, ⟨.step since, .step axiomless (by rintro ⟨⟩)⟩, placed.moved pre sane, _, .more .here formed' ?_⟩

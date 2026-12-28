@@ -1,6 +1,6 @@
 /- Each word of a type at some levels, with others put for the level parameters of these, is the word at what the levels become. -/
 import equality_stands
-import templates
+import branches
 import texts
 namespace Language.Kernel
 open Metalean
@@ -32,43 +32,51 @@ variable {letters : Nat} {η : Head ζ (.inductive (lettered letters).sig)}
   | nil => exact (made_instL put_).trans (congrArg₂ (fun levels held => made η levels (Fin.mk 0 (Nat.succ_pos letters)) held) none_is (funext fun i => i.elim0))
   | cons letter rest ih => exact (made_instL put_).trans (congrArg₂ (fun levels held => made η levels letter.succ held) none_is (funext fun _ => ih))
 end Chain
-namespace Template
-variable {t : Template} {text : t.Text ζ} {η : Head ζ (.inductive t.sig)} {levels : Fin t.levels → Metalean.Level ℓ} {ps : Subst ζ ℓ t.params n} {into : Metalean.Level ℓ} {motive of : Expr ζ ℓ n} {minors : Fin t.cases → Expr ζ ℓ n} {case : Fin t.cases}
+namespace Branching
+variable {t : Branching} {text : t.Text ζ} {η : Head ζ (.inductive t.sig)} {levels : Fin t.levels → Metalean.Level ℓ} {ps : Subst ζ ℓ t.params n} {into : Metalean.Level ℓ} {motive of one : Expr ζ ℓ n} {shown : Fin t.cases → Expr ζ ℓ n} {case : Fin t.cases} {held : Fin (t.size case) → Expr ζ ℓ n}
 theorem args_instL : (args η levels ps){put_} = args η (fun p => (levels p){put_}) fun p => (ps p){put_} := by simp only [args, ← IndArgs.instL_eq, IndArgs.instL]; congr 1; exact Chain.none_is
 @[simp] theorem kind_instL : (kind η levels ps){put_} = kind η (fun p => (levels p){put_}) fun p => (ps p){put_} := by rw [kind, IndArgs.ind_instL, args_instL]; exact congrArg _ Chain.none_is
-@[simp] theorem made_instL {xs : Subst ζ ℓ (t.params + t.fields case) n} {held : Expr ζ ℓ n} : (made η levels case xs held){put_} = made η (fun p => (levels p){put_}) case (fun v => (xs v){put_}) (held{put_}) := by rw [made, IndArgs.ctor_instL, args_instL]; rfl
-theorem elimination_instL : (elimination η levels ps into motive minors){put_} = elimination η (fun p => (levels p){put_}) (fun p => (ps p){put_}) (into{put_}) (motive{put_}) fun case => (minors case){put_} := by
+@[simp] theorem made_instL : (made η levels ps case held){put_} = made η (fun p => (levels p){put_}) (fun p => (ps p){put_}) case fun place => (held place){put_} := by rw [made, IndArgs.ctor_instL, args_instL]; rfl
+theorem elimination_instL : (elimination η levels ps into motive shown){put_} = elimination η (fun p => (levels p){put_}) (fun p => (ps p){put_}) (into{put_}) (motive{put_}) fun case => (shown case){put_} := by
   change Eliminator.instL _ _ = _
   simp only [elimination, Eliminator.instL, args_instL]; congr 1 <;> exact Chain.none_is
-@[simp] theorem taken_instL : (taken η levels ps into motive minors of){put_} = taken η (fun p => (levels p){put_}) (fun p => (ps p){put_}) (into{put_}) (motive{put_}) (fun case => (minors case){put_}) (of{put_}) := by
-  rw [taken, Eliminator.apply_instL, elimination_instL]; exact congrArg (fun f => Eliminator.apply _ _ f _) Chain.none_is
+@[simp] theorem given_held_instL (place : Fin (t.size case)) : (given_held n case place : Expr ζ ℓ _){put_} = given_held n case place := by unfold given_held; split <;> rfl
 @[simp] theorem type_word_instL : (type_word text η levels){put_} = type_word text η fun p => (levels p){put_} := by simp [type_word]
 @[simp] theorem called_instL : (called text η levels ps){put_} = called text η (fun p => (levels p){put_}) fun p => (ps p){put_} := by simp [called]; rfl
-@[simp] theorem case_word_instL : (case_word text η levels case){put_} = case_word text η (fun p => (levels p){put_}) case := by
-  rw [case_word, Ctx.lam_instL, Ctx.instL_instL, case_word]
-  refine congrArg (fun e => Ctx.lam e _) ?_
+theorem lies_instL {xs : Subst ζ ℓ (t.fields case) n} {field : Fin (t.fields case)} : (text.lies levels ps xs field){put_} = text.lies (fun p => (levels p){put_}) (fun p => (ps p){put_}) (fun p => (xs p){put_}) field := by
+  simp [Text.lies]; rfl
+theorem entries_instL : (text.entries η levels case){put_} = text.entries η (fun p => (levels p){put_}) case := by
+  rw [Text.entries, Ctx.ofEntries_instL]
+  refine congrArg Ctx.ofEntries (funext fun place => ?_)
+  unfold Text.entry
   split
-  · simp; rfl
-  · simp
-@[simp] theorem cased_instL {xs : Subst ζ ℓ (t.params + t.fields case) n} {held : Expr ζ ℓ n} : (cased text η levels case xs held){put_} = cased text η (fun p => (levels p){put_}) case (fun v => (xs v){put_}) (held{put_}) := by
-  unfold cased; split <;> simp <;> rfl
-@[simp] theorem tells_instL {xs : Subst ζ ℓ (t.params + t.fields case) n} : (tells text η levels motive case xs){put_} = tells text η (fun p => (levels p){put_}) (motive{put_}) case fun v => (xs v){put_} := by
-  unfold tells; split
-  · simp; rfl
-  · simp
+  · refine (lies_instL put_).trans (congrArg (fun xs => text.lies _ _ xs _) (funext fun before => ?_)); split <;> rfl
+  · exact called_instL put_
+@[simp] theorem held_at_instL : (text.held_at η levels case ps){put_} = text.held_at η (fun p => (levels p){put_}) case fun p => (ps p){put_} := by simp [Text.held_at, entries_instL]; rfl
+@[simp] theorem case_word_instL : (case_word text η levels case){put_} = case_word text η (fun p => (levels p){put_}) case := by
+  simp [case_word, Text.whole]
+@[simp] theorem cased_instL : (cased text η levels ps case held){put_} = cased text η (fun p => (levels p){put_}) (fun p => (ps p){put_}) case fun place => (held place){put_} := by simp [cased]; rfl
 theorem asked_instL : (asked text η levels ps motive case){put_} = asked text η (fun p => (levels p){put_}) (fun p => (ps p){put_}) (motive{put_}) case := by
-  simp only [asked, Ctx.pi_instL, tells_instL]
-  refine congrArg₂ (fun e Γ => Ctx.pi e Γ) (congrArg₂ (fun motive xs => tells text η _ motive case xs) (by simp) ?_) ?_
-  · exact Subst.instL_liftN put_ ps (t.fields case)
-  · simp only [Text.at]; simp; rfl
+  simp [asked, hoped]; rfl
+theorem turned_instL : (turned text η levels ps motive case one){put_} = turned text η (fun p => (levels p){put_}) (fun p => (ps p){put_}) (motive{put_}) case (one{put_}) := by
+  rw [turned, turned, Ctx.lam_instL, Text.gives, Ctx.instL_append]
+  refine congrArg₂ Ctx.lam ?_ (congrArg₂ (· ++ ·) (by simp; rfl) ((Lifting.tele_instL put_ _).trans (congrArg Lifting.tele (funext fun _ => ?_))))
+  · simp only [Expr.instL_apps, Expr.wkN_instL]
+    exact congrArg₂ (fun held hopes => Expr.apps (Expr.apps _ held) hopes) (funext (given_held_instL put_)) rfl
+  · change Lifting.instL _ _ = _
+    simp [Lifting.instL]
+theorem taken_instL : (taken text η levels ps into motive shown of){put_} = taken text η (fun p => (levels p){put_}) (fun p => (ps p){put_}) (into{put_}) (motive{put_}) (fun case => (shown case){put_}) (of{put_}) := by
+  rw [taken, Eliminator.apply_instL, elimination_instL, taken]
+  exact congrArg₂ (fun shown is => Eliminator.apply (elimination _ _ _ _ _ shown) _ is _) (funext fun _ => turned_instL put_) Chain.none_is
 theorem recursor_instL : (recursor text η levels into){put_} = recursor text η (fun p => (levels p){put_}) (into{put_}) := by
   have shared_ : (shared text η levels into){put_} = shared text η (fun p => (levels p){put_}) (into{put_}) := by
     simp only [shared, Ctx.instL_append]
     refine congrArg₂ (fun (a : Ctx ζ ℓ' 0 (t.params + 1)) (b : Ctx ζ ℓ' (t.params + 1) _) => a ++ b) ?_ ?_
     · simp
     · rw [Ctx.ofTypes_instL]; exact congrArg Ctx.ofTypes (funext fun case => asked_instL put_)
-  simp only [recursor, Ctx.lam_instL, shared_]; simp; rfl
-end Template
+  rw [recursor, Ctx.lam_instL, shared_]
+  exact congrArg (Ctx.lam · _) (congrArg₂ Expr.lam (called_instL put_) (taken_instL put_))
+end Branching
 namespace Equals
 variable {η : Head ζ (.inductive Eq.sig)} {l into : Metalean.Level ℓ} {T a b P m h : Expr ζ ℓ n}
 theorem args_instL : (args η l T a){put_} = args η (l{put_}) (T{put_}) (a{put_}) := by

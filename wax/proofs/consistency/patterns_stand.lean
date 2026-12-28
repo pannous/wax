@@ -11,14 +11,6 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {world : W
 theorem Typed.stood (sane : E ⊢ ok) {before : World} {M : Meanings ζ} (shut : before.Shut) (all : ∀ id, Stands ℓ E M before id) {t type : Term} (typed : Typed before .none t type) (given_ : String → Metalean.Level ℓ) :
     E[.nil] ⊢ t.means M given_ (fun _ => .prop) : type.means M given_ fun _ => .prop :=
   (typed.sound shut (fun _ _ _ _ _ _ => all) sane .nil ⟨fun id _ => all id, fun _ _ _ known => by simp [Hypotheses.none] at known⟩).1
-/-- A type an environment declares is well said there. -/
-theorem Template.Text.stood {t : Template} {text : t.Text ζ} {η : Head ζ (.inductive t.sig)} (at_ : (E.get η).block = text.block) (sane : E ⊢ ok) : text.Right E := by
-  have well : InductiveWF E text.block := at_ ▸ (sane.entryWF η).block
-  exact {
-    params := well.params.ctxWF
-    field := fun case place => ((well.ctors 0 case).ordinary place).typeExact
-    below := fun case place => ((well.ctors 0 case).ordinary place).levelOK.symm.imp_right And.right
-    above := well.flags.impredicative }
 /-- A level worth no more than another is read as no higher. -/
 theorem Level.meant_low {one other : Level} (low : ∀ given, one.value given ≤ other.value given) (given_ : String → Metalean.Level ℓ) : one.meant given_ ≤ other.meant given_ := fun ν => by
   rw [Level.meant_value, Level.meant_value]; exact low _
@@ -45,13 +37,13 @@ theorem allowed {M : Meanings ζ} (right : pattern.Right) (levels : List (Metale
   | false => exact .inr (by simp [inner_into, Pattern.into, anywhere, Level.meant])
   | true =>
     obtain ⟨apart, ways⟩ := right.anywhere anywhere
-    refine .inl (Template.Text.large E apart (fun case place => Level.meant_low ((right.below _ (List.getElem_mem case.isLt) place place.isLt).resolve_right (by simp [apart])) _) ?_)
+    refine .inl (Branching.Text.large E apart (fun case place => Level.meant_low ((right.below _ (List.getElem_mem case.isLt) place place.isLt).resolve_right (by simp [apart])) _) ?_)
     rcases ways with never | empty | ⟨shape, one⟩
     · refine .inl fun ν => ?_
       exact Nat.one_le_iff_ne_zero.mpr fun zero => never _ ((Level.meant_value (l := pattern.level) (given_ := own_level pattern.names)).symm.trans zero)
-    · exact .inr (.inl (by simp [template, empty]))
-    · refine .inr (.inr (decide_eq_true ⟨by simp [template, one], fun case => ?_, apart⟩))
-      have none_ : ∀ one ∈ pattern.cases, one.holds = false := by simp [one, (right.single _ one).1]
+    · exact .inr (.inl (by simp [empty]))
+    · refine .inr (.inr (decide_eq_true ⟨by simp [one], fun case => ?_, apart⟩))
+      have none_ : ∀ one ∈ pattern.cases, one.holds = 0 := by intro other among; rw [one, List.mem_singleton] at among; exact among ▸ (right.single _ one).1
       exact none_ _ (List.getElem_mem case.isLt)
 end Pattern
 
@@ -140,7 +132,7 @@ theorem type_among : pattern.type ∈ pattern.ids := List.mem_map.mpr ⟨_, List
 theorem case_among (case : Fin pattern.cases.length) : pattern.cases[case].id ∈ pattern.ids := List.mem_map.mpr ⟨_, List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, List.getElem_mem case.isLt, rfl⟩)), rfl⟩
 theorem recursor_among : pattern.recursor ∈ pattern.ids := List.mem_map.mpr ⟨_, List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_singleton_self _)), rfl⟩
 theorem Declared.type_is (declared : pattern.Declared world) : world.declared pattern.type = some ⟨pattern.names, pattern.header, .postulate⟩ := declared.each _ List.mem_cons_self
-theorem Declared.case_is (declared : pattern.Declared world) (case : Fin pattern.cases.length) : world.declared pattern.cases[case].id = some ⟨pattern.names, pattern.case_type pattern.cases[case], .case pattern.type (pattern.cases[case].fields + pattern.cases[case].holds.toNat)⟩ :=
+theorem Declared.case_is (declared : pattern.Declared world) (case : Fin pattern.cases.length) : world.declared pattern.cases[case].id = some ⟨pattern.names, pattern.case_type pattern.cases[case], .case pattern.type (pattern.cases[case].size)⟩ :=
   declared.each (_, _, none) (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, List.getElem_mem case.isLt, rfl⟩)))
 theorem Declared.recursor_is (declared : pattern.Declared world) : world.declared pattern.recursor = some ⟨pattern.levels, pattern.recursor_type, .recursor pattern.facts⟩ := declared.each (_, _, none) (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_singleton_self _)))
 theorem Declared.kinds (declared : pattern.Declared world) {id : Int} (among : id ∈ pattern.ids) (known : Kernel.Declared) (is : world.declared id = some known) : known.kind = .postulate ∨ (∃ of fields, known.kind = .case of fields) ∨ id = pattern.recursor ∧ known.kind = .recursor pattern.facts := by
@@ -166,10 +158,10 @@ variable (at_ : (E.get η).block = (pattern.text M).block) (sane : E ⊢ ok) (ri
 include at_ sane read
 /-- The type given what makes it a type is given all its parameters, and these fit. -/
 theorem type_given (good : E[Γ] ⊢ ok) {levels : List (Metalean.Level ℓ)} {arguments : List (Expr ζ ℓ n)} {l : Metalean.Level ℓ} (typed : E[Γ] ⊢ M.call pattern.type levels arguments : .sort l) :
-    levels.length = pattern.names.length ∧ arguments.length = pattern.params ∧ M.call pattern.type levels arguments = Template.called (pattern.text M) η (by_place _ levels) (listed arguments) ∧ E[Γ] ⊢ listed arguments ⊣ (pattern.text M).params{by_place pattern.template.levels levels} ∧ l = pattern.level.meant (by_name pattern.names levels) := by
+    levels.length = pattern.names.length ∧ arguments.length = pattern.params ∧ M.call pattern.type levels arguments = Branching.called (pattern.text M) η (by_place _ levels) (listed arguments) ∧ E[Γ] ⊢ listed arguments ⊣ (pattern.text M).params{by_place pattern.template.levels levels} ∧ l = pattern.level.meant (by_name pattern.names levels) := by
   obtain ⟨_, head⟩ := appList_head typed
   obtain ⟨long, is⟩ := reads_long read.type sane good head
-  have function_ := closed_anywhere (Γ := Γ) (Template.type_typed (levels := by_place pattern.template.levels levels) at_ (Template.Text.stood at_ sane))
+  have function_ := closed_anywhere (Γ := Γ) (Branching.type_typed (levels := by_place pattern.template.levels levels) at_ (Branching.Text.stood at_ sane))
   rw [Meanings.call, is] at typed ⊢
   obtain ⟨all, listed_, fit, type⟩ := closed_given sane good function_ (fun _ _ => Chain.sort_no_function sane good) (fun _ _ _ _ => Chain.sort_no_function sane good) typed
   refine ⟨long, all.trans (Nat.zero_add _), listed_, fit, ?_⟩
@@ -184,7 +176,7 @@ theorem case_stands (fielded : pattern.Fielded M) (case : Fin pattern.cases.leng
     (fun _ known levels long => by
       cases (declared.case_is case).symm.trans known
       rw [case_type_read said read right.distinct case long, read.case_, ite_eq_left long]
-      exact Template.case_word_typed at_ sane (Template.Text.stood at_ sane) case)
+      exact Branching.case_word_typed at_ sane (Branching.Text.stood at_ sane) case)
     (fun _ known kind => by cases (declared.case_is case).symm.trans known; cases kind)
     (fun _ _ _ known kind k of => absurd (of ▸ case_among case) (alone.proofs _ _ _ known kind k))
     (fun _ known is => absurd is (alone.counts _ known _ (case_among case)))
@@ -197,7 +189,7 @@ theorem recursor_stands (fielded : pattern.Fielded M) : Stands ℓ E M world pat
     (fun _ known levels long => by
       cases declared.recursor_is.symm.trans known
       rw [recursor_type_read said read, read.recursor, ite_eq_left long]
-      exact Template.recursor_typed at_ sane (Template.Text.stood at_ sane) (allowed right levels))
+      exact Branching.recursor_typed at_ sane (Branching.Text.stood at_ sane) (allowed right levels))
     (fun _ known _ _ n Γ good levels others before parameters fields place case rule A long case_is count rule_is typed => by
       cases declared.recursor_is.symm.trans known
       simp only [facts, Nat.add_zero] at long case_is count rule_is ⊢
@@ -218,7 +210,7 @@ theorem recursor_stands (fielded : pattern.Fielded M) : Stands ℓ E M world pat
       change E[Γ] ⊢ M.call pattern.recursor levels (before ++ [M.call pattern.cases[case].id others (parameters ++ fields)]) ≡ ((pattern.rule case pattern.cases[case]).means M (by_name pattern.levels levels) fun _ => (.prop : Expr ζ ℓ 0)).wkClosed.appList (before ++ fields) : A
       rw [rule_]
       rw [Meanings.call, Meanings.call, recursor_, case_] at typed ⊢
-      exact Template.recursor_given (t := pattern.template) at_ sane (Template.Text.stood at_ sane) good (allowed right levels) (long.trans (by simp only [shared, template]; omega)) (Option.some.inj count).symm typed)
+      exact Branching.recursor_given (t := pattern.template) at_ sane (Branching.Text.stood at_ sane) good (allowed right levels) (long.trans (by simp only [shared]; omega)) (Option.some.inj count).symm typed)
     (fun _ _ _ known kind k of => absurd (of ▸ recursor_among) (alone.proofs _ _ _ known kind k))
     (fun _ known is => absurd is (alone.counts _ known _ recursor_among))
     (fun _ known => by rw [World.single, alone.blocks _ recursor_among right.type_apart.1] at known; cases known)
@@ -228,8 +220,8 @@ theorem recursor_stands (fielded : pattern.Fielded M) : Stands ℓ E M world pat
 
 omit at_ sane read in
 include declared in
-theorem single_is {single : Single} (known : world.single pattern.type = some single) : ∃ case : Fin pattern.cases.length, pattern.cases = [pattern.cases[case]] ∧ single = ⟨pattern.params, pattern.cases[case].id, pattern.cases[case].fields + pattern.cases[case].holds.toNat, pattern.names, pattern.case_type pattern.cases[case], pattern.plain⟩ := by
-  obtain ⟨shape, one, rfl⟩ : ∃ shape, pattern.cases = [shape] ∧ single = ⟨pattern.params, shape.id, shape.fields + shape.holds.toNat, pattern.names, pattern.case_type shape, pattern.plain⟩ := by
+theorem single_is {single : Single} (known : world.single pattern.type = some single) : ∃ case : Fin pattern.cases.length, pattern.cases = [pattern.cases[case]] ∧ single = ⟨pattern.params, pattern.cases[case].id, pattern.cases[case].size, pattern.names, pattern.case_type pattern.cases[case], pattern.plain⟩ := by
+  obtain ⟨shape, one, rfl⟩ : ∃ shape, pattern.cases = [shape] ∧ single = ⟨pattern.params, shape.id, shape.size, pattern.names, pattern.case_type shape, pattern.plain⟩ := by
     rw [World.single, declared.block, Option.bind_some, Block.single, block] at known
     simp only [List.find?_cons, decide_true] at known
     rcases is : pattern.cases with _ | ⟨shape, _ | ⟨_, _⟩⟩ <;> rw [is] at known <;> cases known
@@ -237,10 +229,10 @@ theorem single_is {single : Single} (known : world.single pattern.type = some si
   have is : pattern.cases[0]'(by simp [one]) = shape := by simp [one]
   exact ⟨⟨0, by simp [one]⟩, by rw [Fin.getElem_fin, is]; exact one, by rw [Fin.getElem_fin, is]⟩
 omit at_ sane read in
-theorem lone_of (right : pattern.Right) {case : Fin pattern.cases.length} (one : pattern.cases = [pattern.cases[case]]) : pattern.cases[case].holds = false ∧ (pattern.above = false → pattern.template.lone = true) := by
+theorem lone_of (right : pattern.Right) {case : Fin pattern.cases.length} (one : pattern.cases = [pattern.cases[case]]) : pattern.cases[case].holds = 0 ∧ (pattern.above = false → pattern.template.lone = true) := by
   have holds := (right.single _ one).1
   refine ⟨holds, fun above => decide_eq_true ⟨by change pattern.cases.length = 1; rw [one]; rfl, fun other => ?_, above⟩⟩
-  have : ∀ shape ∈ pattern.cases, shape.holds = false := by rw [one]; simpa using holds
+  have : ∀ shape ∈ pattern.cases, shape.holds = 0 := by intro other among; rw [one, List.mem_singleton] at among; exact among ▸ holds
   exact this _ (List.getElem_mem other.isLt)
 end Pattern
 /-- The rest of so many binders, after some. -/
@@ -305,14 +297,61 @@ theorem Unfolds.is {M : Meanings ζ} {given_ : String → Metalean.Level ℓ} {p
         rw [env, show (fun id => ((free id).wk).subst (Subst.id.extend (part done))) = free from funext fun id => by rw [Expr.wk_subst_extend, Expr.subst_id]] at next
         obtain ⟨low, is⟩ := ih (done := done + 1) (rest := rest) (by omega) next
         exact ⟨by omega, by rwa [show done + 1 + left = done + (left + 1) by omega] at is⟩
-theorem Term.raised_none {t : Term} : ∀ {depth : Nat}, t.raised 0 depth = t := by induction t <;> intros <;> first | rfl | simp_all [Term.raised]
 /-- Past the fields taken, the parameters are found. -/
 theorem after_params {part : Nat → Expr ζ ℓ n} {parameters : List (Expr ζ ℓ n)} {params : Nat} (long : parameters.length = params) (done : Nat) (p : Fin params) : after part (put 0 parameters fun _ => .prop) done (done + (params - 1 - p)) = (listed parameters : Subst ζ ℓ (0 + params) n) (Fin.natAdd 0 p) := by
   subst long
   rw [after_is, ite_eq_right (by omega), Nat.add_sub_cancel_left, put, ite_eq_right (Nat.not_lt_zero _), ite_eq_left (by omega), listed, Fin.val_natAdd]
   congr 2; omega
+/-- Where a case holds no value of the type, each it holds stands at the place its number says, and its type is as it was given. -/
+theorem Shape.whole {shape : Shape} (none_ : shape.holds = 0) : shape.places false = List.range shape.size := by
+  refine List.filter_eq_self.mpr fun place low => beq_iff_eq.mpr ?_
+  have low := List.mem_range.mp low
+  cases is : shape.turns[place] with
+  | false => exact List.getElem?_eq_some_iff.mpr ⟨low, is⟩
+  | true => exact absurd (Shape.places_are.mpr (List.getElem?_eq_some_iff.mpr ⟨low, is⟩)) (by rw [List.length_eq_zero_iff.mp none_]; exact List.not_mem_nil)
+theorem Shape.all_fields {shape : Shape} (none_ : shape.holds = 0) : shape.fields = shape.size := by rw [Shape.fields, Shape.whole none_, List.length_range]
+theorem Shape.whole_at {shape : Shape} (none_ : shape.holds = 0) {place : Nat} (low : place < shape.fields) : (shape.places false)[place] = place := by simp only [Shape.whole none_, List.getElem_range]
+theorem gathered_same {function : Bool} {types types' : Nat → Term} {body : Term} {count : Nat} (same : ∀ place, place < count → types place = types' place) : Term.gathered function count types body = Term.gathered function count types' body := by
+  have general : ∀ places : List Nat, (∀ place ∈ places, place < count) → places.foldr (fun place body => (if function then Term.lambda else Term.pi) (types place) body) body = places.foldr (fun place body => (if function then Term.lambda else Term.pi) (types' place) body) body := fun places => by
+    induction places with
+    | nil => exact fun _ => rfl
+    | cons place rest ih => exact fun low => by rw [List.foldr_cons, List.foldr_cons, same _ (low _ List.mem_cons_self), ih fun other is => low _ (List.mem_cons_of_mem _ is)]
+  exact general _ fun _ is => List.mem_range.mp is
+theorem listed_append {one other : List (Expr ζ ℓ n)} {count more : Nat} (long : one.length = count) : (listed (one ++ other) : Subst ζ ℓ (count + more) n) = Fin.append (listed one) (listed other) := funext fun place => by
+  subst long
+  induction place using Fin.addCases with
+  | left place => rw [Fin.append_left]; exact congrArg (·.getD .prop) (List.getElem?_append_left place.isLt)
+  | right place => rw [Fin.append_right]; exact congrArg (·.getD .prop) ((List.getElem?_append_right (Nat.le_add_right _ _)).trans (congrArg (other[·]?) (Nat.add_sub_cancel_left _ _)))
 namespace Pattern
 variable {pattern : Pattern} {M : Meanings ζ} {η : Head ζ (.inductive pattern.template.sig)}
+/-- The type a field has, given the parameters and those before it, is what it says, these read so. -/
+theorem lies_is (said : pattern.Spoken M) {levels : List (Metalean.Level ℓ)} (long : levels.length = pattern.names.length) (case : Fin pattern.cases.length) (field : Fin pattern.cases[case].fields) {ps : Subst ζ ℓ (0 + pattern.params) n} {xs : Subst ζ ℓ pattern.cases[case].fields n} {free : Int → Expr ζ ℓ n} {bound : Nat → Expr ζ ℓ n}
+    (early : ∀ one : Fin field.val, bound (field - 1 - one) = xs (one.castLE field.isLt.le)) (late : ∀ p : Fin pattern.params, bound (field + (pattern.params - 1 - p)) = ps (Fin.natAdd 0 p)) :
+    Branching.Text.lies (t := pattern.template) (pattern.text M) (by_place pattern.template.levels levels) ps (case := case) xs field = (pattern.cases[case].field field).meant M (by_name pattern.names levels) free bound := by
+  obtain ⟨loose, bare, _⟩ := said.fields _ (List.getElem_mem case.isLt) field field.isLt
+  refine ((congrArg (Expr.subst _) (field_at (M := M) said long case field (free := fun _ => .prop))).trans Term.meant_subst).trans ?_
+  refine Term.meant_congr (by simp [bare]) fun index below => ?_
+  have reach : index < field.val + pattern.params := Nat.lt_of_lt_of_le below loose
+  by_cases inner : index < field.val
+  · obtain ⟨one, rfl⟩ : ∃ one : Fin field.val, index = field.val - 1 - one := ⟨⟨field.val - 1 - index, by omega⟩, by simp only; omega⟩
+    exact (congrArg (Expr.subst _) (Links.deeper_at one)).trans ((Fin.append_right _ _ one).trans (early one).symm)
+  · obtain ⟨p, rfl⟩ : ∃ p : Fin pattern.params, index = field.val + (pattern.params - 1 - p) := ⟨⟨pattern.params - 1 - (index - field.val), by omega⟩, by simp only; omega⟩
+    refine (congrArg (Expr.subst _) (Links.deeper_past.trans ((congrArg (Expr.wkN · field.val) (Links.deeper_at p)).trans (Expr.var_wkN _ _)))).trans ?_
+    exact (Fin.append_left _ _ (Fin.natAdd 0 p)).trans (late p).symm
+/-- The type of a case that holds no value of the type. -/
+theorem lone_case_type {shape : Shape} (none_ : shape.holds = 0) : pattern.case_type shape = .gathered false pattern.params pattern.param (.gathered false shape.fields shape.field (pattern.at_type shape.fields)) := by
+  rw [case_type, ← Shape.all_fields none_]
+  refine congrArg _ (gathered_same fun place low => ?_)
+  have at_ : place = (shape.places false)[(⟨place, low⟩ : Fin shape.fields).val] := (Shape.whole_at none_ low).symm
+  rw [lies_field ⟨place, low⟩ at_]
+  refine Term.renumbered_still fun index => ?_
+  by_cases inner : index < place
+  · have := Shape.past_early (place := place) ⟨place, low⟩ at_ ⟨place - 1 - index, by simp only; omega⟩
+    simp only [Shape.whole_at none_] at this
+    rw [show index = place - 1 - (place - 1 - index) by omega, this]
+  · have := Shape.past_late (place := place) ⟨place, low⟩ at_ (index - place)
+    simp only at this
+    rwa [show place + (index - place) = index by omega] at this
 variable (at_ : (E.get η).block = (pattern.text M).block) (sane : E ⊢ ok) (right : pattern.Right) (said : pattern.Spoken M) (declared : pattern.Declared world) (alone : pattern.Alone world) (read : pattern.Read M η) (fielded : pattern.Fielded M)
 include at_ sane said in
 /-- Nothing is taken out of a proof of what holds a value that is no proof, where the next field is of this value. -/
@@ -322,10 +361,8 @@ theorem hidden_unfolds {n : Nat} {Γ : Ctx ζ ℓ 0 n} {case : Fin pattern.cases
   obtain ⟨some_, never, next⟩ := hidden
   -- the first field is no proof
   have first : ¬ E[Γ] ⊢ (pattern.cases[case].field 0).meant M (by_name pattern.names levels) (fun _ => .prop) (put 0 parameters fun _ => .prop) : .prop := fun typed => by
-    have there := (((Template.Text.stood at_ sane).field case ⟨0, some_⟩).instLevel (by_place pattern.template.levels levels)).substitution (Γ₂ := Γ) (σ := listed parameters) (by exact params)
-    have is := field_moved (M := M) (by_ := 0) (bound := put 0 parameters fun _ => .prop) (free := fun _ => .prop) (given_ := by_name pattern.names levels) said levels_ case ⟨0, some_⟩ (ps := listed parameters) (fun p => by have := after_params (part := part) long 0 p; simpa [after] using this) fun _ _ => rfl
-    rw [Term.raised_none] at is
-    have there := (congrArg (fun e => Defeq E Γ e e _) is).mp there
+    have there := Branching.lies_typed (t := pattern.template) (Branching.Text.stood at_ sane) (xs := fun _ => .prop) params (case := case) ⟨0, some_⟩ fun before less => absurd less (Nat.not_lt_zero _)
+    rw [lies_is said levels_ case ⟨0, some_⟩ (free := fun _ => .prop) (bound := put 0 parameters fun _ => .prop) nofun fun p => by have := after_params (part := part) long 0 p; simpa [after] using this] at there
     have zero_ := (there.uniqTy sane good typed).sort_inj sane good
     refine never (fun name => (by_name pattern.names levels name).eval fun _ => 0) ?_
     rw [← Level.meant_value]
@@ -353,50 +390,42 @@ include at_ sane right said read declared fielded
 theorem single_stands (zeroed : world.Zeroed) {single : Single} (known : world.single pattern.type = some single) : single.Stands ℓ E M world pattern.type pattern.level := by
   obtain ⟨case, one, rfl⟩ := single_is declared known
   obtain ⟨holds, lone⟩ := lone_of right one
-  have spoken := Template.Text.stood at_ sane
+  have spoken := Branching.Text.stood at_ sane
   have given_ := fun {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} (good : E[Γ] ⊢ ok) {levels : List (Metalean.Level ℓ)} {arguments : List (Expr ζ ℓ n)} {l : Metalean.Level ℓ} => type_given (Γ := Γ) at_ sane read good (levels := levels) (arguments := arguments) (l := l)
+  have total := Shape.all_fields holds
   -- a case given as many as it takes, where that has a type
-  have cased_ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} (good : E[Γ] ⊢ ok) {levels : List (Metalean.Level ℓ)} {parameters fields : List (Expr ζ ℓ n)} {A : Expr ζ ℓ n} (long : parameters.length = pattern.params) (count : fields.length = pattern.cases[case].fields) (typed : E[Γ] ⊢ M.call pattern.cases[case].id levels (parameters ++ fields) : A) :
-      E[Γ] ⊢ M.call pattern.cases[case].id levels (parameters ++ fields) : M.call pattern.type levels parameters ∧ E[Γ] ⊢ (listed (parameters ++ fields) : Subst ζ ℓ (0 + pattern.params + pattern.cases[case].fields) n) ⊣ ((pattern.text M).whole case){by_place pattern.template.levels levels} ∧
-        E[Γ] ⊢ M.call pattern.cases[case].id levels (parameters ++ fields) ≡ Template.made η (by_place _ levels) case (listed (parameters ++ fields)) .prop : M.call pattern.type levels parameters := by
+  have cased_ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} (good : E[Γ] ⊢ ok) {levels : List (Metalean.Level ℓ)} {parameters fields : List (Expr ζ ℓ n)} {A : Expr ζ ℓ n} (long : parameters.length = pattern.params) (count : fields.length = pattern.cases[case].size) (typed : E[Γ] ⊢ M.call pattern.cases[case].id levels (parameters ++ fields) : A) :
+      E[Γ] ⊢ M.call pattern.cases[case].id levels (parameters ++ fields) ≡ Branching.made η (by_place _ levels) (listed parameters) case (listed fields) : M.call pattern.type levels parameters ∧ E[Γ] ⊢ (listed parameters : Subst ζ ℓ (0 + pattern.params) n) ⊣ (pattern.text M).params{by_place pattern.template.levels levels} ∧
+        Branching.Fits (t := pattern.template) E Γ (pattern.text M) (Branching.kind η (by_place _ levels) (listed parameters)) (by_place _ levels) (listed parameters) case (listed fields) (listed fields) := by
     obtain ⟨_, head⟩ := appList_head typed
     obtain ⟨levels_, is⟩ := reads_long (read.case_ case) sane good head
-    have type_ : M.constant pattern.type levels = Template.type_word (pattern.text M) η (by_place _ levels) := by rw [read.type, ite_eq_left levels_]
-    have function_ := closed_anywhere (Γ := Γ) (Template.case_word_typed (levels := by_place pattern.template.levels levels) at_ sane spoken case)
-    have all : (parameters ++ fields).length = 0 + pattern.params + pattern.cases[case].fields := by rw [List.length_append]; omega
-    have call_is : M.call pattern.cases[case].id levels (parameters ++ fields) = Template.cased (pattern.text M) η (by_place pattern.template.levels levels) case (listed (parameters ++ fields)) .prop := by
-      rw [Meanings.call, is, listed_fits all]; exact (ite_eq_right (c := pattern.template.holds case = true) (fun is => absurd (holds.symm.trans is) nofun)).symm
-    have fit : E[Γ] ⊢ (listed (parameters ++ fields) : Subst ζ ℓ (0 + pattern.params + pattern.cases[case].fields) n) ⊣ ((pattern.text M).whole case){by_place pattern.template.levels levels} := by
-      rw [Meanings.call, is, listed_fits all] at typed
-      exact (closed_inverted sane good function_ typed).1
-    have lead : Template.leading (t := pattern.template) (count := pattern.cases[case].fields) (listed (parameters ++ fields)) = (listed parameters : Subst ζ ℓ (0 + pattern.params) n) := funext fun p => by
-      have low : p.val < 0 + pattern.params := p.isLt
-      change (parameters ++ fields)[p.val]?.getD .prop = parameters[p.val]?.getD .prop
-      rw [List.getElem?_append_left (by omega)]
-    have made_ := Template.cased_is (held := .prop) at_ sane good spoken fit fun is => absurd (holds.symm.trans is) nofun
-    have made_ := (congrArg (fun ps => Defeq E Γ _ _ (Template.kind η (by_place pattern.template.levels levels) ps)) lead).mp made_
-    have params := lead ▸ Template.leading_same fit
-    have call_type : M.call pattern.type levels parameters = Template.called (pattern.text M) η (by_place _ levels) (listed parameters) := by rw [Meanings.call, type_, listed_fits (count := 0 + pattern.params) (by omega)]; rfl
-    have made_' := Defeq.defeqDF (Template.called_is at_ spoken params).symm made_
-    rw [call_is, call_type]; exact ⟨made_'.left, fit, made_'⟩
+    have type_ : M.constant pattern.type levels = Branching.type_word (pattern.text M) η (by_place _ levels) := by rw [read.type, ite_eq_left levels_]
+    have function_ := closed_anywhere (Γ := Γ) (Branching.case_word_typed (levels := by_place pattern.template.levels levels) at_ sane spoken case)
+    have call_is : M.call pattern.cases[case].id levels (parameters ++ fields) = Branching.cased (pattern.text M) η (by_place pattern.template.levels levels) (listed parameters) case (listed fields) := by
+      rw [Meanings.call, is, listed_fits (count := 0 + pattern.params + pattern.cases[case].size) (by rw [List.length_append]; omega), listed_append (by omega)]; rfl
+    rw [call_is] at typed ⊢
+    obtain ⟨params, fits⟩ := Branching.whole_fits.mp (closed_inverted sane good function_ typed).1
+    have is := Branching.called_is (η := η) at_ spoken params
+    have fits := fits.retyped (.ofDefEq is)
+    have call_type : M.call pattern.type levels parameters = Branching.called (pattern.text M) η (by_place _ levels) (listed parameters) := by rw [Meanings.call, type_, listed_fits (count := 0 + pattern.params) (by omega)]; rfl
+    exact ⟨call_type ▸ .defeqDF is.symm (Branching.cased_is at_ sane spoken params fits), params, fits⟩
   have projection := fun apart place low {ℓ n : Nat} => fielded.type apart _ one place low (ℓ := ℓ) (n := n)
-  have total : pattern.cases[case].fields + pattern.cases[case].holds.toNat = pattern.cases[case].fields := by rw [holds]; rfl
   -- a value of the type at these parameters
   have value_ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} (good : E[Γ] ⊢ ok) {levels : List (Metalean.Level ℓ)} {parameters : List (Expr ζ ℓ n)} {e : Expr ζ ℓ n} (typed : E[Γ] ⊢ e : M.call pattern.type levels parameters) :
-      levels.length = pattern.names.length ∧ E[Γ] ⊢ (listed parameters : Subst ζ ℓ (0 + pattern.params) n) ⊣ (pattern.text M).params{by_place pattern.template.levels levels} ∧ E[Γ] ⊢ e : Template.kind η (by_place pattern.template.levels levels) (listed parameters) ∧
-        E[Γ] ⊢ M.call pattern.type levels parameters ≡ Template.kind η (by_place pattern.template.levels levels) (listed parameters) typ := by
+      levels.length = pattern.names.length ∧ E[Γ] ⊢ (listed parameters : Subst ζ ℓ (0 + pattern.params) n) ⊣ (pattern.text M).params{by_place pattern.template.levels levels} ∧ E[Γ] ⊢ e : Branching.kind η (by_place pattern.template.levels levels) (listed parameters) ∧
+        E[Γ] ⊢ M.call pattern.type levels parameters ≡ Branching.kind η (by_place pattern.template.levels levels) (listed parameters) typ := by
     obtain ⟨_, lies⟩ := typed.regular
     obtain ⟨levels_, _, call_is, params, _⟩ := given_ good lies
-    have is := Template.called_is (η := η) at_ spoken params
+    have is := Branching.called_is (η := η) at_ spoken params
     rw [call_is] at typed ⊢
     exact ⟨levels_, params, .defeqDF is typed, .ofDefEq is⟩
   exact {
     ranks := fun shortcut _ _ _ _ _ typed is => by rw [typed.level_of (world := world.computing shortcut) zeroed declared.type_is gathered_ends is]; exact fun _ => rfl
     proof := fun zero _ _ good levels parameters l typed => by rw [(given_ good typed).2.2.2.2]; exact zero.meant _
     long := fun good _ _ _ typed => (given_ good typed).2.1
-    case_ := fun good levels parameters fields A long count typed => (cased_ good long (count.trans total) typed).1
+    case_ := fun good levels parameters fields A long count typed => (cased_ good long count typed).1.left
     field := fun {n Γ} good levels parameters fields place value A long count is typed => by
-      have count : fields.length = pattern.cases[case].fields := count.trans total
+      have count : fields.length = pattern.cases[case].size := count
       have long : parameters.length = pattern.params := long
       have low : place < pattern.cases[case].fields := by have := (List.getElem?_eq_some_iff.mp is).1; omega
       cases apart : pattern.above with
@@ -406,72 +435,57 @@ theorem single_stands (zeroed : world.Zeroed) {single : Single} (known : world.s
       have projection := fun place low {ℓ n : Nat} => projection apart place low (ℓ := ℓ) (n := n)
       rw [projection place low] at typed ⊢
       obtain ⟨_, of_⟩ := field_of sane good typed
-      obtain ⟨of_, fit, made_⟩ := cased_ good long count of_
-      have first := field_same sane good (e' := Template.made η (by_place pattern.template.levels levels) case (listed (parameters ++ fields)) .prop) (fun other => (of_.uniqTy sane good other).conv made_) typed
-      have second := Template.field_computes (t := pattern.template) (case := case) (held := .prop) at_ sane good lone ⟨place, low⟩ fit
-      have there : (listed (parameters ++ fields) : Subst ζ ℓ (0 + pattern.params + pattern.cases[case].fields) n) (Fin.natAdd (0 + pattern.params) ⟨place, low⟩) = value := by
-        change (parameters ++ fields)[0 + pattern.params + place]?.getD .prop = value
-        rw [List.getElem?_append_right (by omega), show 0 + pattern.params + place - parameters.length = place by rw [show parameters.length = pattern.params from long]; omega, is]; rfl
+      obtain ⟨made_, params, fits⟩ := cased_ good long count of_
+      have first := field_same sane good (e' := Branching.made η (by_place pattern.template.levels levels) (listed parameters) case (listed fields)) (fun other => (made_.left.uniqTy sane good other).conv made_) typed
+      obtain ⟨_, second⟩ := Branching.field_computes (t := pattern.template) at_ sane good lone ⟨place, low⟩ params fits
+      have there : (listed fields : Subst ζ ℓ pattern.cases[case].size n) (Branching.at_field (t := pattern.template) (case := case) ⟨place, low⟩) = value := by
+        change fields[(pattern.cases[case].places false)[place]]?.getD .prop = value
+        rw [Shape.whole_at holds, is]; rfl
       have second := there ▸ second
       exact first.trans ((second.left.uniqTy sane good first.right).conv second)
     unfolds := fun {n Γ} good levels parameters e place T long typed unfolds => by
       obtain ⟨levels_, params, of_, _⟩ := value_ good typed
       have type_is : (pattern.case_type pattern.cases[case]).under pattern.params = Term.rest pattern.cases[case].fields pattern.cases[case].field (pattern.at_type pattern.cases[case].fields) pattern.cases[case].fields := by
-        rw [case_type, under_gathered, ite_eq_right (c := pattern.cases[case].holds = true) (fun is => absurd (holds.symm.trans is) nofun), rest_gathered]
+        rw [lone_case_type holds, under_gathered, rest_gathered]
       change Unfolds E Γ _ _ 0 place (((pattern.case_type pattern.cases[case]).under pattern.params).meant M (by_name pattern.names levels) (fun _ => .prop) (put 0 parameters fun _ => .prop)) T at unfolds
       rw [type_is] at unfolds
       obtain ⟨low, is⟩ := Unfolds.is (done := 0) (fun domain more same => by
         have read_ := at_type_read (given_ := by_name pattern.names levels) (free := fun _ => .prop) read (after_params (part := fun done => M.projection pattern.type (done + 1) e) long pattern.cases[case].fields)
         rw [own_levels_is right.distinct levels_] at read_
-        have := (Template.called_is (η := η) at_ spoken params)
-        have this := (congrArg (fun e => Defeq E Γ e (Template.kind η (by_place pattern.template.levels levels) (listed parameters)) _) (read_.symm.trans same)).mp this
-        exact Template.kind_never sane good (.ofDefEq this.symm)) (Nat.zero_add _) unfolds
+        have := (Branching.called_is (η := η) at_ spoken params)
+        have this := (congrArg (fun e => Defeq E Γ e (Branching.kind η (by_place pattern.template.levels levels) (listed parameters)) _) (read_.symm.trans same)).mp this
+        exact Branching.kind_never sane good (.ofDefEq this.symm)) (Nat.zero_add _) unfolds
       cases apart : pattern.above with
       | true => exact (hidden_unfolds at_ sane said good long levels_ params ((right.single _ one).2 apart) low (right.above apart) unfolds).elim
       | false =>
       have lone := lone apart
       have projection := fun place low {ℓ n : Nat} => projection apart place low (ℓ := ℓ) (n := n)
       rw [projection place low]
-      have there := Template.field_congruent (t := pattern.template) at_ sane lone case ⟨place, low⟩ params of_
-      have same : T = (pattern.text M).taken_of (by_place pattern.template.levels levels) (listed parameters) case ⟨place, low⟩ e := by
-        obtain ⟨loose, bare, _⟩ := said.fields _ (List.getElem_mem case.isLt) place low
+      have there := Branching.field_congruent (t := pattern.template) (case := case) at_ sane lone ⟨place, low⟩ params of_
+      have same : T = Branching.Text.lies (t := pattern.template) (pattern.text M) (by_place pattern.template.levels levels) (listed parameters) (case := case) (fun before => .proj before e) ⟨place, low⟩ := by
         rw [is, Nat.zero_add]
-        refine Eq.trans ?_ (Template.Text.taken_of_is (t := pattern.template) case ⟨place, low⟩).symm
-        refine Eq.trans ?_ ((congrArg (Expr.subst _) (field_at (M := M) said levels_ case ⟨place, low⟩ (free := fun _ => .prop))).trans Term.meant_subst).symm
-        refine Term.meant_congr (by simp [bare]) fun index below => ?_
-        have reach : index < place + pattern.params := Nat.lt_of_lt_of_le below loose
-        by_cases inner : index < place
-        · rw [after_is, ite_eq_left inner]
-          obtain ⟨before, rfl⟩ : ∃ before : Fin place, index = place - 1 - before := ⟨⟨place - 1 - index, by omega⟩, by simp only; omega⟩
-          rw [show place - 1 - (place - 1 - before.val) = before by omega]
-          refine Eq.trans (projection before (Nat.lt_trans before.isLt low) e) ?_
-          refine Eq.symm ((congrArg (Expr.subst _) (Links.deeper_at before)).trans ?_)
-          exact Fin.append_right _ _ before
-        · obtain ⟨p, rfl⟩ : ∃ p : Fin pattern.params, index = place + (pattern.params - 1 - p) := ⟨⟨pattern.params - 1 - (index - place), by omega⟩, by simp only; omega⟩
-          refine Eq.trans ?_ (congrArg (Expr.subst _) (Links.deeper_past.trans ((congrArg (Expr.wkN · place) (Links.deeper_at p)).trans (Expr.var_wkN _ _)))).symm
-          exact (after_params long place p).trans (Fin.append_left _ _ (Fin.natAdd 0 p)).symm
+        refine (lies_is said levels_ case ⟨place, low⟩ (fun one => ?_) (after_params long place)).symm
+        have less := one.isLt
+        simp only at less ⊢
+        rw [after_is, ite_eq_left (by omega), show place - 1 - (place - 1 - one.val) = one by omega]
+        exact projection one (Nat.lt_trans less low) e
       rw [same]; exact there.left
     eta := fun plain _ _ _ good levels parameters e long typed => by
       have apart := (right.plain plain).1
       have lone := lone apart
       have projection := fun place low {ℓ n : Nat} => projection apart place low (ℓ := ℓ) (n := n)
       obtain ⟨levels_, params, of_, same⟩ := value_ good typed
-      have whole := same.symm.conv (Template.eta_cased (t := pattern.template) at_ sane good spoken lone case params of_)
+      have whole := same.symm.conv (Branching.eta_cased (t := pattern.template) at_ sane good spoken lone case params of_)
       refine (congrArg (fun other => Defeq E _ e other _) ?_).mp whole
-      change _ = M.call pattern.cases[case].id levels (parameters ++ (List.range (pattern.cases[case].fields + pattern.cases[case].holds.toNat)).map _)
-      rw [total, Meanings.call, read.case_, ite_eq_left levels_]
-      refine (ite_eq_right (c := pattern.template.holds case = true) (fun is => absurd (holds.symm.trans is) nofun)).trans (appList_fits (by rw [List.length_append, List.length_map, List.length_range, show parameters.length = pattern.params from long]; exact congrArg (· + _) (Nat.zero_add _).symm) fun v => ?_).symm
-      induction v using Fin.addCases with
-      | left p =>
-        have low : p.val < parameters.length := by rw [show parameters.length = pattern.params from long]; exact Nat.lt_of_lt_of_eq p.isLt (Nat.zero_add _)
-        refine Eq.trans (List.getElem?_append_left low) ?_
-        refine (List.getElem?_eq_getElem low).trans (congrArg some ?_)
-        rw [Fin.append_left, listed, List.getElem?_eq_getElem low]; rfl
-      | right f =>
-        have at_ : (Fin.natAdd (0 + pattern.params) f).val = parameters.length + f.val := by rw [Fin.val_natAdd, show parameters.length = pattern.params from long]; omega
-        refine Eq.trans (congrArg (fun index => (parameters ++ _)[index]?) at_) ?_
-        rw [List.getElem?_append_right (by omega), Nat.add_sub_cancel_left, List.getElem?_map, List.getElem?_range (show f.val < pattern.cases[case].fields from f.isLt), Fin.append_right]
-        exact congrArg some (projection f f.isLt e) }
+      change _ = M.call pattern.cases[case].id levels (parameters ++ (List.range pattern.cases[case].size).map _)
+      rw [Meanings.call, read.case_, ite_eq_left levels_]
+      have long : parameters.length = pattern.params := long
+      refine (listed_fits (count := 0 + pattern.params + pattern.cases[case].size) (by rw [List.length_append, List.length_map, List.length_range]; omega)).trans (congrArg _ ((listed_append (by omega)).trans (congrArg (Fin.append _) (funext fun place => ?_)))) |>.symm
+      have low : place.val < pattern.cases[case].fields := Nat.lt_of_lt_of_eq place.isLt total.symm
+      rw [show place = Branching.at_field (t := pattern.template) (case := case) ⟨place, low⟩ from Fin.ext (Shape.whole_at holds low).symm, Branching.parts_field, listed]
+      refine Eq.trans (b := M.projection pattern.type (place.val + 1) e) (congrArg (Option.getD · Expr.prop) (a₂ := some _) ?_) (projection place low e)
+      change (List.map _ _)[(pattern.cases[case].places false)[place.val]]? = _
+      rw [Shape.whole_at holds, List.getElem?_map, List.getElem?_range (show place.val < pattern.cases[case].size from place.isLt)]; rfl }
 include alone in
 theorem type_stands (zeroed : world.Zeroed) : Stands ℓ E M world pattern.type :=
   stands_where (facts := pattern.facts) (declared.kinds type_among) (alone.shortcut _ type_among) (alone.text _ type_among)
@@ -479,7 +493,7 @@ theorem type_stands (zeroed : world.Zeroed) : Stands ℓ E M world pattern.type 
     (fun _ known levels long => by
       cases declared.type_is.symm.trans known
       rw [header_read said long, read.type, ite_eq_left long]
-      exact Template.type_typed at_ (Template.Text.stood at_ sane))
+      exact Branching.type_typed at_ (Branching.Text.stood at_ sane))
     (fun _ _ _ same => absurd same.symm right.type_apart.1)
     (fun _ _ _ known kind k of => absurd (of ▸ type_among) (alone.proofs _ _ _ known kind k))
     (fun _ known is => absurd is (alone.counts _ known _ type_among))

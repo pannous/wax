@@ -58,7 +58,7 @@ theorem Links.rule_rests {rule : Term} (among : rule ∈ links.facts.rules) {id 
           rcases among with (rfl | ⟨_, _, rfl⟩) | rfl <;> exact is.elim
     · exact is.elim
 theorem World.Linked.single (linked : world.Linked chains patterns equalities) {id : Int} {single : Single} (known : world.single id = some single) : (∃ links ∈ chains, id = links.type ∧ ∃ case, links.cases = [(case, false)] ∧ single = ⟨0, case, 0, links.names, links.word links.type, links.plain⟩) ∨
-    ∃ pattern ∈ patterns, id = pattern.type ∧ ∃ case : Fin pattern.cases.length, single = ⟨pattern.params, pattern.cases[case].id, pattern.cases[case].fields + pattern.cases[case].holds.toNat, pattern.names, pattern.case_type pattern.cases[case], pattern.plain⟩ :=
+    ∃ pattern ∈ patterns, id = pattern.type ∧ ∃ case : Fin pattern.cases.length, single = ⟨pattern.params, pattern.cases[case].id, pattern.cases[case].size, pattern.names, pattern.case_type pattern.cases[case], pattern.plain⟩ :=
   (linked.blocks id fun none_ => by simp [World.single, none_] at known).imp
     (fun ⟨links, among, same⟩ => ⟨links, among, same, Links.single_is (linked.stand _ among).2 (linked.stand _ among).1 (same ▸ known)⟩)
     fun other => other.elim (fun ⟨pattern, among, same⟩ => ⟨pattern, among, same, let ⟨case, _, is⟩ := Pattern.single_is (linked.patterned _ among).2 (same ▸ known); ⟨case, is⟩⟩)

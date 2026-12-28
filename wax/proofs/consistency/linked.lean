@@ -153,20 +153,41 @@ theorem World.Listed.two {chains : List Links} {patterns : List Pattern} {equali
     · obtain ⟨_, declared, some_, _, older, _, apart, fits⟩ := listed.laid.each _ among
       have whole := Option.some.inj ((same ▸ declared.block).symm.trans is)
       have params : pattern.params = 0 := congrArg Block.parameters whole
-      have cases_ : pattern.cases.map (fun shape => (⟨shape.id, shape.fields + shape.holds.toNat, pattern.case_type shape⟩ : Case)) = [⟨one, fields, of⟩, ⟨two, fields', of'⟩] := by
+      have cases_ : pattern.cases.map (fun shape => (⟨shape.id, shape.size, pattern.case_type shape⟩ : Case)) = [⟨one, fields, of⟩, ⟨two, fields', of'⟩] := by
         have := congrArg Block.families whole
         simp only [Pattern.block, List.cons.injEq, Family.mk.injEq, true_and, and_true] at this; exact this.2
       obtain ⟨shape, inside, more⟩ := some_.resolve_left (by omega)
-      have there : (⟨shape.id, shape.fields + shape.holds.toNat, pattern.case_type shape⟩ : Case) ∈ [⟨one, fields, of⟩, ⟨two, fields', of'⟩] := cases_ ▸ List.mem_map.mpr ⟨shape, inside, rfl⟩
+      have there : (⟨shape.id, shape.size, pattern.case_type shape⟩ : Case) ∈ [⟨one, fields, of⟩, ⟨two, fields', of'⟩] := cases_ ▸ List.mem_map.mpr ⟨shape, inside, rfl⟩
+      have low : shape.fields ≤ shape.size := Nat.le_trans (List.length_filter_le _ _) (Nat.le_of_eq List.length_range)
       have made : pattern.case_type shape = .pi (.constant type []) (.constant type []) := by
         simp only [List.mem_cons, List.not_mem_nil, or_false, Case.mk.injEq] at there
         rcases there with ⟨_, count, rfl⟩ | ⟨_, count, rfl⟩
         · exact own.resolve_left (by omega)
         · exact own'.resolve_left (by omega)
-      obtain ⟨count, is⟩ : ∃ count, shape.fields = count + 1 := ⟨shape.fields - 1, by omega⟩
+      -- the one place it has is another value's, whose type is over nothing
+      rw [Pattern.case_type, params, Term.gathered, Term.gathered, List.range_zero, List.foldr_nil] at made
+      obtain ⟨count, is⟩ : ∃ count, shape.size = count + 1 := ⟨shape.size - 1, by omega⟩
+      have one_ : count = 0 := by
+        rw [is, List.range_succ_eq_map, List.foldr_cons] at made
+        injection made with _ made
+        cases count with
+        | zero => rfl
+        | succ count => rw [List.range_succ_eq_map] at made; cases made
+      subst one_
+      have other : shape.turns[0]? = some false := by
+        obtain ⟨low, is_⟩ : (shape.places false)[0]'more ∈ List.range shape.turns.length ∧ (shape.turns[(shape.places false)[0]'more]? == some false) = true := List.mem_filter.mp (List.getElem_mem more)
+        have low := List.mem_range.mp low
+        have zero : (shape.places false)[0]'more = 0 := by change shape.turns.length = _ at is; omega
+        rw [zero] at is_; exact beq_iff_eq.mp is_
+      have first : (shape.field (shape.before 0)).renumbered (shape.past 0) 0 = .constant type [] := by
+        rw [is, List.range_succ_eq_map, List.foldr_cons] at made
+        injection made with made
+        rwa [Pattern.lies, other, ite_eq_right (by nofun)] at made
+      have none_ : shape.before 0 = 0 := by simp [Shape.before]
+      rw [none_] at first
       have first : shape.field 0 = .constant type [] := by
-        rw [Pattern.case_type, params, is, Term.gathered, Term.gathered, List.range_zero, List.foldr_nil, List.range_succ_eq_map, List.foldr_cons] at made
-        injection made
+        generalize shape.field 0 = t at first
+        cases t <;> simp [Term.renumbered] at first; obtain ⟨rfl, rfl⟩ := first; rfl
       have known := fits.names.fields shape inside 0 more type (by rw [first]; rfl)
       obtain ⟨_, known⟩ := Option.ne_none_iff_exists'.mp known
       exact apart type (List.mem_map.mpr ⟨_, List.mem_cons_self, same.symm⟩) (World.only_declared.mp known).1

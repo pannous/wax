@@ -18,8 +18,8 @@ theorem Pattern.text_same (said : pattern.Says) (names : pattern.Names among) (a
   field := fun case place => by
     refine (Term.meant_map alike (names.fields _ (List.getElem_mem case.isLt) place place.isLt)).trans (Term.meant_congr (by simp [(said.fields _ (List.getElem_mem case.isLt) place place.isLt).2.1]) fun index _ => ?_)
     exact (congrFun deeper_map index).trans (congrArg (fun bound => Links.deeper bound place index) deeper_map)
-theorem Template.Text.Same.block {t : Template} {text : t.Text ζ} {text' : t.Text ζ'} (same : text.Same within text') (ranks : text.rank = text'.rank) : text.block.map within = text'.block := by
-  simp only [Template.Text.block, Inductive.map, Ctor.map, Field.map]
+theorem Branching.Text.Same.block {t : Branching} {text : t.Text ζ} {text' : t.Text ζ'} (same : text.Same within text') (ranks : text.rank = text'.rank) : text.block.map within = text'.block := by
+  simp only [Branching.Text.block, Inductive.map, Ctor.map, Field.map]
   rw [same.params, ranks]
   congr 1
   · exact Chain.none_is
@@ -30,15 +30,15 @@ theorem Template.Text.Same.block {t : Template} {text : t.Text ζ} {text' : t.Te
 theorem Pattern.reading_map (said : pattern.Says) (names : pattern.Names among) (alike : M.Alike within M' among) {η : Head ζ (.inductive pattern.template.sig)} {id : Int} {levels : List (Metalean.Level ℓ)} : (pattern.reading M η id levels).map within = pattern.reading M' (η.map within) id levels := by
   have same := Pattern.text_same said names alike
   unfold Pattern.reading; repeat' split
-  all_goals first | exact untyped_map _ | exact Template.type_word_map same | exact Template.recursor_map same | exact Template.case_word_map same
+  all_goals first | exact untyped_map _ | exact Branching.type_word_map same | exact Branching.recursor_map same | exact Branching.case_word_map same
 /-- Read by words that are alike it says the same. -/
 theorem Pattern.text_alike {M' : Meanings ζ} (said : pattern.Says) (names : pattern.Names among) (alike : M.Alike le_rfl M' among) : pattern.text M = pattern.text M' := by
   have same := Pattern.text_same said names alike
   have params := same.params; have fields := same.field
   rw [Ctx.map_refl] at params
   have fields : (pattern.text M).field = (pattern.text M').field := funext fun case => funext fun place => by have := fields case place; simpa using this
-  change Template.Text.mk _ _ _ = Template.Text.mk _ _ _
-  exact congrArg₂ (fun params field => Template.Text.mk params field _) params fields
+  change Branching.Text.mk _ _ _ = Branching.Text.mk _ _ _
+  exact congrArg₂ (fun params field => Branching.Text.mk params field _) params fields
 theorem Pattern.reading_instL {η : Head ζ (.inductive pattern.template.sig)} {id : Int} {ℓ' : Nat} (put_ : Param ℓ → Metalean.Level ℓ') {levels : List (Metalean.Level ℓ)} : (pattern.reading M η id levels){put_} = pattern.reading M η id (levels.map (·{put_})) := by
   have inner : (pattern.inner_levels levels).map (·{put_}) = pattern.inner_levels (levels.map (·{put_})) := by
     simp only [Pattern.inner_levels, List.map_map]; exact List.map_congr_left fun name _ => congrFun (named_instL put_) name
@@ -46,11 +46,11 @@ theorem Pattern.reading_instL {η : Head ζ (.inductive pattern.template.sig)} {
   unfold Pattern.reading
   simp only [List.length_map]
   repeat' split
-  · exact (Template.type_word_instL put_).trans (congrArg _ (levels_instL put_))
+  · exact (Branching.type_word_instL put_).trans (congrArg _ (levels_instL put_))
   · exact untyped_instL put_
-  · rw [Template.recursor_instL, levels_instL, inner, into_]
+  · rw [Branching.recursor_instL, levels_instL, inner, into_]
   · exact untyped_instL put_
-  · exact (Template.case_word_instL put_).trans (congrArg (fun levels => Template.case_word _ _ levels _) (levels_instL put_))
+  · exact (Branching.case_word_instL put_).trans (congrArg (fun levels => Branching.case_word _ _ levels _) (levels_instL put_))
   · exact untyped_instL put_
   · exact untyped_instL put_
 

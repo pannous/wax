@@ -202,10 +202,10 @@ theorem Formed.words_built (linked : world.Linked chains patterns equalities) {p
     · obtain ⟨pattern, among, inside⟩ := own
       obtain ⟨η, forms⟩ := formed.each linked.laid pattern among
       have right := (linked.patterned _ among).1
-      have said := Template.Text.stood forms.at_ sane
+      have said := Branching.Text.stood forms.at_ sane
       rw [forms.constant id inside]
       unfold Pattern.reading; repeat' split
-      all_goals first | exact nothing | exact .of (Template.type_typed forms.at_ said) | exact .of (Template.case_word_typed forms.at_ sane said _) | exact .of (Template.recursor_typed forms.at_ sane said (Pattern.allowed right levels))
+      all_goals first | exact nothing | exact .of (Branching.type_typed forms.at_ said) | exact .of (Branching.case_word_typed forms.at_ sane said _) | exact .of (Branching.recursor_typed forms.at_ sane said (Pattern.allowed right levels))
     rw [(formed.apart fun pattern among inside => own ⟨pattern, among, inside⟩).1]
     simp only [Placed.words, readings]
     split
