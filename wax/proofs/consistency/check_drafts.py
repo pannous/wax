@@ -14,7 +14,7 @@ HERE = Path(__file__).parent
 LEAN = ["lean", "+leanprover/lean4:v4.34.1"]
 THEOREMS = ["came_alone", "came_linked"]
 # what is said over the rules taken is said here over the drafts they were taken from
-SHARED = ["alone", "links", "linked"]
+SHARED = ["alone", "links", "patterns", "linked"]
 
 
 def needed(module, texts):

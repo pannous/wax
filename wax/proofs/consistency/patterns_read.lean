@@ -60,6 +60,18 @@ theorem Term.raised_meant {t : Term} {by_ : Nat} {M : Meanings ζ} {given_ : Str
     | succ index => by_cases low : index < depth <;> simp [low, inward, Nat.add_right_comm]
   induction t <;> intros <;> first | rfl | simp_all [Term.raised, Term.meant]
 
+/-- Where such a term is read as one thing, whatever it mentions is given alike. -/
+theorem Term.Clear.meant_mentions {t : Term} (clear : t.Clear) {M : Meanings ζ} {given_ : String → Metalean.Level ℓ} : ∀ {n depth : Nat} {free free' : Int → Expr ζ ℓ n} {bound bound' : Nat → Expr ζ ℓ n}, t.Mentions depth → t.meant M given_ free bound = t.meant M given_ free' bound' → bound depth = bound' depth := by
+  have deep {n depth : Nat} {bound bound' : Nat → Expr ζ ℓ n} (same : inward bound (depth + 1) = inward bound' (depth + 1)) : bound depth = bound' depth := by
+    have := congrArg (fun e : Expr ζ ℓ (n + 1) => e.inst .prop) same
+    simpa [inward] using this
+  induction t with
+  | bound index => intro _ _ _ _ _ _ is same; cases is; exact same
+  | lambda _ _ ih jh | pi _ _ ih jh => intro _ _ _ _ _ _ is same; simp only [Term.meant] at same; injection same with _ a b; exact is.elim (ih clear.1 · a) fun is => deep (jh clear.2 is b)
+  | apply _ _ ih jh => intro _ _ _ _ _ _ is same; simp only [Term.meant] at same; injection same with _ a b; exact is.elim (ih clear.1 · a) (jh clear.2 · b)
+  | letIn _ _ _ ih jh kh => intro _ _ _ _ _ _ is same; simp only [Term.meant] at same; injection same with _ a b c; exact is.elim (ih clear.1 · a) fun is => is.elim (jh clear.2.1 · b) fun is => deep (kh clear.2.2 is c)
+  | _ => intro _ _ _ _ _ _ is; exact is.elim
+
 /-! ### Many binders -/
 
 /-- A telescope of these types. -/
@@ -163,9 +175,10 @@ structure Read (pattern : Pattern) (M : Meanings ζ) (η : Head ζ (.inductive p
   type : ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant pattern.type levels = if levels.length = pattern.names.length then Template.type_word (pattern.text ζ) η (by_place _ levels) else untyped
   case_ : ∀ (place : Fin pattern.cases.length) {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant pattern.cases[place].id levels = if levels.length = pattern.names.length then Template.case_word (pattern.text ζ) η (by_place _ levels) place else untyped
   recursor : ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant pattern.recursor levels = if levels.length = pattern.levels.length then Template.recursor (pattern.text ζ) η (by_place _ (pattern.inner_levels levels)) (pattern.inner_into levels) else untyped
-/-- Its fields are read as MetaLean's where it has one case, and each other as nothing. -/
+/-- Its fields are read as MetaLean's where it has one case that holds nothing above it, and each other as nothing. -/
 structure Fielded (pattern : Pattern) (M : Meanings ζ) : Prop where
-  type : ∀ shape, pattern.cases = [shape] → ∀ place, place < shape.fields → ∀ {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection pattern.type (place + 1) e = .proj place e
+  type : pattern.above = false → ∀ shape, pattern.cases = [shape] → ∀ place, place < shape.fields → ∀ {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection pattern.type (place + 1) e = .proj place e
+  hidden : pattern.above = true → ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection pattern.type field e = untyped
   part : ∀ id ∈ pattern.ids, ∀ field, (∀ {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped) ∨ ∀ {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = .proj (field - 1).toNat e
 /-- The levels a constant of its own is read at. -/
 def own_levels (pattern : Pattern) (given_ : String → Metalean.Level ℓ) : List (Metalean.Level ℓ) := (pattern.names.map Level.parameter).map (·.meant given_)

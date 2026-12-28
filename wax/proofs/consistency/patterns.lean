@@ -8,6 +8,13 @@ def Term.Clear : Term → Prop
   | .apply a b | .lambda a b | .pi a b => a.Clear ∧ b.Clear
   | .letIn a b c => a.Clear ∧ b.Clear ∧ c.Clear
   | _ => False
+/-- It names the binder this far out. -/
+def Term.Mentions : Nat → Term → Prop
+  | depth, .bound index => index = depth
+  | depth, .apply a b => a.Mentions depth ∨ b.Mentions depth
+  | depth, .lambda a b | depth, .pi a b => a.Mentions depth ∨ b.Mentions (depth + 1)
+  | depth, .letIn a b c => a.Mentions depth ∨ b.Mentions depth ∨ c.Mentions (depth + 1)
+  | _, _ => False
 /-- The same term where so many binders more stand between it and those from this depth on. -/
 def Term.raised (by_ : Nat) : Nat → Term → Term
   | depth, .bound index => .bound (if index < depth then index else index + by_)
@@ -83,7 +90,9 @@ structure Says : Prop where
   fields : ∀ shape ∈ pattern.cases, ∀ place, place < shape.fields → (shape.field place).Clear ∧ (shape.field place).loose ≤ place + pattern.params ∧ (shape.field place).frees = [] ∧ (shape.field place).Owns pattern.names
   ranks : ∀ shape ∈ pattern.cases, ∀ place, place < shape.fields → ∀ name ∈ (shape.rank place).parameters, name ∈ pattern.names
   level : ∀ name ∈ pattern.level.parameters, name ∈ pattern.names
-/-- What lets it in: its parameters are types, and each field a type of its level, by the rules alone where nothing is declared; no field lies above it but in a proposition; it is taken apart no further than its cases allow; and where it has one case, that holds no value of it and nothing above it. -/
+/-- No field may be taken out of a case where that is a proof: the first is no proof itself, and the next names it. -/
+def _root_.Language.Kernel.Shape.Hidden (shape : Shape) : Prop := 0 < shape.fields ∧ (∀ given, (shape.rank 0).value given ≠ 0) ∧ (shape.fields = 1 ∨ (shape.field 1).Mentions 0)
+/-- What lets it in: its parameters are types, and each field a type of its level, by the rules alone where nothing is declared; no field lies above it but in a proposition; it is taken apart no further than its cases allow; and where it has one case, that holds no value of it, and nothing above it but what is hidden. -/
 structure Right : Prop where
   said : pattern.Says
   distinct : pattern.names.Nodup
@@ -93,8 +102,8 @@ structure Right : Prop where
   below : ∀ shape ∈ pattern.cases, ∀ place, place < shape.fields → (∀ given, (shape.rank place).value given ≤ pattern.level.value given) ∨ pattern.above = true
   above : pattern.above = true → pattern.level.Same .zero
   anywhere : pattern.anywhere = true → pattern.above = false ∧ ((∀ given, pattern.level.value given ≠ 0) ∨ pattern.cases = [] ∨ ∃ shape, pattern.cases = [shape])
-  plain : pattern.plain = true → ∃ shape, pattern.cases = [shape]
-  single : ∀ shape, pattern.cases = [shape] → shape.holds = false ∧ pattern.above = false
+  plain : pattern.plain = true → pattern.above = false ∧ ∃ shape, pattern.cases = [shape]
+  single : ∀ shape, pattern.cases = [shape] → shape.holds = false ∧ (pattern.above = true → shape.Hidden)
 /-- The world has all that it declares. -/
 structure Declared (pattern : Pattern) (world : World) : Prop where
   each : ∀ one ∈ pattern.added, world.declared one.1 = some one.2.1

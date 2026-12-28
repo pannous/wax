@@ -15,6 +15,7 @@ structure Template where
   level : Metalean.Level levels
   above : Bool
 namespace Template
+open Chain (none_is function_wk)
 variable (t : Template)
 /-- A type of one case that holds no value of the type. -/
 def lone : Bool := decide (t.cases = 1 ∧ (∀ case, t.holds case = false) ∧ t.above = false)
@@ -109,7 +110,6 @@ def made (η : Head ζ (.inductive t.sig)) (levels : Fin t.levels → Metalean.L
 def elimination (η : Head ζ (.inductive t.sig)) (levels : Fin t.levels → Metalean.Level ℓ) (ps : Subst ζ ℓ t.params n) (into : Metalean.Level ℓ) (motive : Expr ζ ℓ n) (minors : Fin t.cases → Expr ζ ℓ n) : Eliminator ζ ℓ n t.sig :=
   ⟨args η levels ps, nofun, nofun, nofun, into, fun _ => motive, fun _ => minors, fun _ _ _ => .leaf⟩
 def taken (η : Head ζ (.inductive t.sig)) (levels : Fin t.levels → Metalean.Level ℓ) (ps : Subst ζ ℓ t.params n) (into : Metalean.Level ℓ) (motive : Expr ζ ℓ n) (minors : Fin t.cases → Expr ζ ℓ n) (of : Expr ζ ℓ n) : Expr ζ ℓ n := (elimination η levels ps into motive minors).apply 0 nofun of
-theorem none_is {α : Fin 0 → Sort _} {f g : (i : Fin 0) → α i} : f = g := funext fun i => i.elim0
 variable {η : Head ζ (.inductive t.sig)} {levels : Fin t.levels → Metalean.Level ℓ} {ps ps' : Subst ζ ℓ t.params n} {into : Metalean.Level ℓ} {motive of held held' : Expr ζ ℓ n} {minors : Fin t.cases → Expr ζ ℓ n} {σ : Subst ζ ℓ n m} {case : Fin t.cases} {xs xs' : Subst ζ ℓ (t.params + t.fields case) n}
 theorem args_subst : (args η levels ps).subst σ = args η levels (ps.comp σ) := by simp only [args, IndArgs.subst]; congr 1; exact none_is
 @[simp] theorem kind_subst : (kind η levels ps).subst σ = kind η levels (ps.comp σ) := by rw [kind, IndArgs.ind_subst, args_subst]; exact congrArg _ none_is
@@ -443,7 +443,6 @@ theorem lifted_fits (right : text.Right E) (fit : E[Γ] ⊢ ps ⊣ text.params{l
 theorem fits_wk (fit : E[Γ] ⊢ xs ⊣ (text.whole case){levels}) {type : Expr ζ ℓ n} : E[Γ.snoc type] ⊢ (fun v => (xs v).wk) ⊣ (text.whole case){levels} := fun v => by
   have := (fit v).wk type
   rwa [← Expr.subst_wk ((Ctx.get _ _).subst _), Expr.subst_subst, comp_wk] at this
-theorem function_wk' {type : Expr ζ ℓ n} : (Expr.forallE type (.sort into)).wk = .forallE type.wk (.sort into) := Chain.function_wk
 theorem tells_is (at_ : (E.get η).block = text.block) (sane : E ⊢ ok) (right : text.Right E) (good : E[Γ] ⊢ ok) (fit : E[Γ] ⊢ xs ⊣ (text.whole case){levels}) (what : E[Γ] ⊢ motive : .forallE (kind η levels (leading xs)) (.sort into)) : ∃ u, E[Γ] ⊢ tells text η levels motive case xs ≡ shows η levels motive case xs : .sort u := by
   unfold tells shows
   split
@@ -452,7 +451,7 @@ theorem tells_is (at_ : (E.get η).block = text.block) (sane : E ⊢ ok) (right 
     have good_ := good.snoc ⟨_, k_.left⟩
     have fit_ := fits_wk fit (type := called text η levels (leading xs))
     have what_ := what.wk (called text η levels (leading xs))
-    rw [function_wk', kind_wk] at what_
+    rw [function_wk, kind_wk] at what_
     have last_ : E[Γ.snoc (called text η levels (leading xs))] ⊢ .var (Fin.last n) : kind η levels (leading fun v => (xs v).wk) := by
       have := Defeq.defeqDF (k_.wk _) k_.left.varLast
       rwa [kind_wk] at this
@@ -460,7 +459,7 @@ theorem tells_is (at_ : (E.get η).block = text.block) (sane : E ⊢ ok) (right 
     have good__ := good_.snoc ⟨_, one⟩
     have fit__ := fits_wk fit_ (type := .app motive.wk (.var (Fin.last n)))
     have what__ := what_.wk (.app motive.wk (.var (Fin.last n)))
-    rw [function_wk', kind_wk] at what__
+    rw [function_wk, kind_wk] at what__
     have last__ := last_.wk (.app motive.wk (.var (Fin.last n)))
     rw [kind_wk, Chain.var_wk] at last__
     have two := what__.app (cased_is at_ sane good__ right fit__ (held := .var (Fin.last n).castSucc) fun _ => last__)
@@ -790,11 +789,5 @@ theorem Text.fields_is (case : Fin t.cases) : (text.fields case _ (Nat.le_refl _
 theorem Text.at_is (case : Fin t.cases) : text.at case levels ps = .ofEntries fun place => ((text.field case place){levels}).subst (ps.liftN place) := by rw [Text.at, Text.fields_is, Ctx.ofEntries_substN]
 theorem case_type_is (case : Fin t.cases) : case_type text η levels case = text.params{levels}.pi ((text.fields case _ (Nat.le_refl _)){levels}.pi (if t.holds case then .forallE (called text η levels (leading .var)) (called text η levels (leading .var)).wk else called text η levels (leading .var))) := by
   rw [case_type, Text.whole, Ctx.instL_append, Ctx.pi, Tele.foldr_append]
-/-- What it says, said in every environment alike, as it names no other type. -/
-structure Everywhere (t : Template) where
-  text (ζ : Sigs) : t.Text ζ
-  right : ∀ {ζ : Sigs} (E : Env ζ), E ⊢ ok → (text ζ).Right E
-  still : ∀ {ζ ζ' : Sigs} (within : ζ ≤ ζ'), (text ζ).block.map within = (text ζ').block
-def Everywhere.declarable (every : t.Everywhere) : Declarable := ⟨t.sig, fun ζ => (every.text ζ).block, fun E sane => Text.block_right (every.right E sane), every.still⟩
 end Template
 end Language.Kernel

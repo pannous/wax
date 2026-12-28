@@ -4,12 +4,14 @@ namespace Language.Kernel
 open Metalean
 open scoped Metalean.Domain
 
-/-- A type that every environment of MetaLean may declare, as it names no other. -/
+/-- A type said in every environment of MetaLean alike. -/
 structure Declarable where
   sig : IndSig
   block (ζ : Sigs) : Inductive ζ sig
-  right : ∀ {ζ : Sigs} (E : Env ζ), E ⊢ ok → InductiveWF E (block ζ)
-  still : ∀ {ζ ζ' : Sigs} (within : ζ ≤ ζ'), (block ζ).map within = block ζ'
+/-- Every environment may declare it, as it names no other type. -/
+structure Declarable.Right (new : Declarable) : Prop where
+  well : ∀ {ζ : Sigs} (E : Env ζ), E ⊢ ok → InductiveWF E (new.block ζ)
+  still : ∀ {ζ ζ' : Sigs} (within : ζ ≤ ζ'), (new.block ζ).map within = new.block ζ'
 /-- Such a type: how many level parameters it has, its cases, which of them hold a value, and the level it lies in. -/
 structure Chain where
   levels : Nat
@@ -560,28 +562,33 @@ theorem eta (at_ : (E.get η).block = chain.block ζ) (sane : E ⊢ ok) (good : 
   exact this.symm
 #print axioms recursor_applied
 /-- It names no other type. -/
-def declarable (chain : Chain) : Declarable := ⟨chain.sig, chain.block, fun E _ => chain.block_wf E, chain.block_map⟩
+def declarable (chain : Chain) : Declarable := ⟨chain.sig, chain.block⟩
+theorem declarable_right (chain : Chain) : chain.declarable.Right := ⟨fun E _ => chain.block_wf E, chain.block_map⟩
 end Chain
 
 /-! ### An environment that declares as many as are asked for -/
 
 namespace Declarable
-/-- One more such type declared after all there are. -/
-theorem declared_after (new : Declarable) {ζ : Sigs} {E : Env ζ} (since : Env.Prefix ClassicalEnv.E E) (axiomless : since.Forall (¬IsAxiom ·)) (sane : E ⊢ ok) : ∃ (ζ' : Sigs) (E' : Env ζ') (since : Env.Prefix ClassicalEnv.E E'), since.Forall (¬IsAxiom ·) ∧ E' ⊢ ok ∧
-    ∃ (here : Head ζ' (.inductive new.sig)) (there : ∀ {ι}, Head ζ (.inductive ι) → Head ζ' (.inductive ι)), (E'.get here).block = new.block ζ' ∧ ∀ (other : Declarable) (η : Head ζ (.inductive other.sig)), (E.get η).block = other.block ζ → (E'.get (there η)).block = other.block ζ' :=
-  ⟨_, E.snoc (.inductive (new.block ζ)), .step since, .step axiomless nofun, .snoc sane (.inductive (new.right E sane)), .here, .there, (congrArg Entry.block (Env.get_here E (.inductive (new.block ζ)))).trans (new.still _),
-    fun other η is => (congrArg Entry.block (Env.get_there E (.inductive (new.block ζ)) η)).trans ((Entry.block_map _ _).trans ((congrArg (Inductive.map _) is).trans (other.still _)))⟩
-theorem declared {α : Type} (shape : α → Declarable) (all : List α) : ∃ (ζ : Sigs) (E : Env ζ) (since : Env.Prefix ClassicalEnv.E E), since.Forall (¬IsAxiom ·) ∧ E ⊢ ok ∧
-    ∃ heads : (place : Fin all.length) → Head ζ (.inductive (shape all[place]).sig), ∀ place, (E.get (heads place)).block = (shape all[place]).block ζ := by
+/-- A grown environment, without axioms of its own as the one before it was, where each such type declared before still is. -/
+structure Grown {ζ ζ' : Sigs} (E : Env ζ) (E' : Env ζ') : Prop where
+  sane : E' ⊢ ok
+  since : ∃ since : Env.Prefix ClassicalEnv.E E', since.Forall (¬IsAxiom ·)
+  keeps : ∀ (old : Declarable), old.Right → (∃ η : Head ζ (.inductive old.sig), (E.get η).block = old.block ζ) → ∃ η : Head ζ' (.inductive old.sig), (E'.get η).block = old.block ζ'
+/-- More such types declared after all there are. -/
+theorem declared {α : Type} (shape : α → Declarable) (all : List α) (rights : ∀ one ∈ all, (shape one).Right) {ζ : Sigs} {E : Env ζ} (sane : E ⊢ ok) (since : ∃ since : Env.Prefix ClassicalEnv.E E, since.Forall (¬IsAxiom ·)) :
+    ∃ (ζ' : Sigs) (E' : Env ζ'), Grown E E' ∧ ∀ one ∈ all, ∃ η : Head ζ' (.inductive (shape one).sig), (E'.get η).block = (shape one).block ζ' := by
   induction all with
-  | nil => exact ⟨_, ClassicalEnv.E, .refl, .refl, ClassicalEnv.wf₇, fun place => place.elim0, fun place => place.elim0⟩
+  | nil => exact ⟨ζ, E, ⟨sane, since, fun _ _ is => is⟩, nofun⟩
   | cons first rest ih =>
-    obtain ⟨_, _, since, axiomless, sane, heads, each⟩ := ih
-    obtain ⟨ζ, E, since, axiomless, sane, here, there, here_, there_⟩ := declared_after (shape first) since axiomless sane
-    refine ⟨ζ, E, since, axiomless, sane, Fin.cases here fun place => there (heads place), fun place => ?_⟩
-    cases place using Fin.cases with
-    | zero => exact here_
-    | succ place => exact there_ _ _ (each place)
+    obtain ⟨ζ₁, E₁, grown, each⟩ := ih fun one among => rights one (List.mem_cons_of_mem _ among)
+    have right := rights first List.mem_cons_self
+    have keeps : ∀ (old : Declarable), old.Right → (∃ η : Head ζ₁ (.inductive old.sig), (E₁.get η).block = old.block ζ₁) → ∃ η : Head _ (.inductive old.sig), ((E₁.snoc (.inductive ((shape first).block ζ₁))).get η).block = old.block _ := fun old right ⟨η, is⟩ =>
+      ⟨.there η, (congrArg Entry.block (Env.get_there E₁ (.inductive ((shape first).block ζ₁)) η)).trans ((Entry.block_map _ _).trans ((congrArg (Inductive.map _) is).trans (right.still _)))⟩
+    obtain ⟨since, axiomless⟩ := grown.since
+    refine ⟨_, E₁.snoc (.inductive ((shape first).block ζ₁)), ⟨.snoc grown.sane (.inductive (right.well E₁ grown.sane)), ⟨.step since, .step axiomless nofun⟩, fun old right' is => keeps old right' (grown.keeps old right' is)⟩, fun one among => ?_⟩
+    rcases List.mem_cons.mp among with rfl | among
+    · exact ⟨.here, (congrArg Entry.block (Env.get_here E₁ (.inductive ((shape one).block ζ₁)))).trans (right.still _)⟩
+    · exact keeps _ (rights one (List.mem_cons_of_mem _ among)) (each one among)
 #print axioms declared
 end Declarable
 end Language.Kernel

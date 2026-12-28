@@ -1,12 +1,13 @@
 /- Worlds of declarations, promises, types whose cases hold nothing or one value of the type itself, the texts and the counts' literals prove no falsehood. -/
 import links_stand
+import patterns_name
 import linked
 import texts
 import consistent
 namespace Language.Kernel
 open Metalean
 
-variable {world : World} {all : Dependences} {chains : List Links} {links : Links}
+variable {world : World} {all : Dependences} {chains : List Links} {patterns : List Pattern} {links : Links}
 /-! ### What the constants of such a type name -/
 
 theorem Links.over_rests {function : Bool} {body : Term} {id : Int} (is : (links.over function body).rests world id) : links.motive.rests world id ∨ (∃ place, (links.minor place).rests world id) ∨ body.rests world id := by
@@ -57,91 +58,127 @@ theorem Links.rule_rests {rule : Term} (among : rule ∈ links.facts.rules) {id 
         · simp only [List.mem_append, List.mem_cons, List.mem_map, List.not_mem_nil, or_false] at among
           rcases among with (rfl | ⟨_, _, rfl⟩) | rfl <;> exact is.elim
     · exact is.elim
-theorem World.Linked.single (linked : world.Linked chains) {id : Int} {single : Single} (known : world.single id = some single) : ∃ links ∈ chains, id = links.type ∧ ∃ case, links.cases = [(case, false)] ∧ single = ⟨0, case, 0, links.names, links.word links.type, links.plain⟩ := by
-  obtain ⟨links, among, rfl⟩ := linked.blocks id fun none_ => by simp [World.single, none_] at known
-  exact ⟨links, among, rfl, Links.single_is (linked.stand _ among).2 (linked.stand _ among).1 known⟩
-theorem World.Linked.recursor (linked : world.Linked chains) (stepped : world.Stepped all (grounds chains)) {id : Int} {declared : Declared} {facts : Recursor} (known : world.declared id = some declared) (kind : declared.kind = .recursor facts) : ∃ links ∈ chains, id = links.recursor ∧ facts = links.facts := by
-  rcases stepped.each _ _ known with ⟨links, among, inside⟩ | ⟨_, _, by_, _⟩
+theorem World.Linked.single (linked : world.Linked chains patterns) {id : Int} {single : Single} (known : world.single id = some single) : (∃ links ∈ chains, id = links.type ∧ ∃ case, links.cases = [(case, false)] ∧ single = ⟨0, case, 0, links.names, links.word links.type, links.plain⟩) ∨
+    ∃ pattern ∈ patterns, id = pattern.type ∧ ∃ case : Fin pattern.cases.length, single = ⟨pattern.params, pattern.cases[case].id, pattern.cases[case].fields + pattern.cases[case].holds.toNat, pattern.names, pattern.case_type pattern.cases[case], pattern.plain⟩ :=
+  (linked.blocks id fun none_ => by simp [World.single, none_] at known).imp
+    (fun ⟨links, among, same⟩ => ⟨links, among, same, Links.single_is (linked.stand _ among).2 (linked.stand _ among).1 (same ▸ known)⟩)
+    fun ⟨pattern, among, same⟩ => ⟨pattern, among, same, let ⟨case, _, is⟩ := Pattern.single_is (linked.patterned _ among).2.1 (same ▸ known); ⟨case, is⟩⟩
+theorem World.Linked.recursor (linked : world.Linked chains patterns) (stepped : world.Stepped all (grounds chains patterns)) {id : Int} {declared : Declared} {facts : Recursor} (known : world.declared id = some declared) (kind : declared.kind = .recursor facts) :
+    (∃ links ∈ chains, id = links.recursor ∧ facts = links.facts) ∨ ∃ pattern ∈ patterns, id = pattern.recursor ∧ facts = pattern.facts := by
+  rcases stepped.each _ _ known with (⟨links, among, inside⟩ | ⟨pattern, among, inside⟩) | ⟨_, _, by_, _⟩
   · rcases (linked.stand _ among).2.kinds inside _ known with ⟨is, _⟩ | ⟨_, _, is⟩ | ⟨is, rfl⟩
     · rw [kind] at is; cases is
     · rw [kind] at is; cases is
-    · cases kind; exact ⟨links, among, is, rfl⟩
+    · cases kind; exact .inl ⟨links, among, is, rfl⟩
+  · rcases (linked.patterned _ among).2.1.kinds inside _ known with is | ⟨_, _, is⟩ | ⟨is, same⟩
+    · rw [kind] at is; cases is
+    · rw [kind] at is; cases is
+    · cases kind.symm.trans same; exact .inr ⟨pattern, among, is, rfl⟩
   · rw [kind] at by_; cases by_
 /-- The constants of the counts are those of one of these types, and so are the truths. -/
-theorem World.Linked.counts_ground (linked : world.Linked chains) {counting : Counting} (known : world.counting = some counting) {id : Int} (is : counting.number.uses id ∨ counting.zero.uses id ∨ counting.successor.uses id) : grounds chains id := by
+theorem World.Linked.counts_ground (linked : world.Linked chains patterns) {counting : Counting} (known : world.counting = some counting) {id : Int} (is : counting.number.uses id ∨ counting.zero.uses id ∨ counting.successor.uses id) : grounds chains patterns id := by
   obtain ⟨links, among, zero, successor, _, _, _, number_, zero_, successor_, _⟩ := linked.counts _ known
   rw [number_, zero_, successor_] at is
   rcases is with rfl | rfl | rfl
-  · exact ⟨links, among, Links.type_among⟩
-  · exact ⟨links, among, Links.case_among zero⟩
-  · exact ⟨links, among, Links.case_among successor⟩
-theorem World.Linked.truths_ground (linked : world.Linked chains) {yes no : Term} (known : world.truths = some (yes, no)) {id : Int} (is : yes.rests world id ∨ no.rests world id) : grounds chains id := by
+  · exact .inl ⟨links, among, Links.type_among⟩
+  · exact .inl ⟨links, among, Links.case_among zero⟩
+  · exact .inl ⟨links, among, Links.case_among successor⟩
+theorem World.Linked.truths_ground (linked : world.Linked chains patterns) {yes no : Term} (known : world.truths = some (yes, no)) {id : Int} (is : yes.rests world id ∨ no.rests world id) : grounds chains patterns id := by
   obtain ⟨links, among, one, two, _, _, _, rfl, rfl⟩ := linked.truths _ _ known
   rcases is with rfl | rfl
-  · exact ⟨links, among, Links.case_among one⟩
-  · exact ⟨links, among, Links.case_among two⟩
+  · exact .inl ⟨links, among, Links.case_among one⟩
+  · exact .inl ⟨links, among, Links.case_among two⟩
 /-- No constant of these types is the type of the texts. -/
-theorem World.Linked.text_apart (linked : world.Linked chains) {id : Int} (is : world.text = some (.constant id [])) : ¬ grounds chains id := fun ⟨links, among, inside⟩ => by
+theorem World.Linked.text_apart (linked : world.Linked chains patterns) {id : Int} (is : world.text = some (.constant id [])) : ¬ grounds chains patterns id := fun inside => by
   obtain ⟨_, same, known, blockless⟩ := linked.texts _ is
   cases same
-  have stands := (linked.stand _ among).2
-  rcases stands.kinds inside _ known with ⟨_, rfl⟩ | ⟨_, _, is⟩ | ⟨_, is⟩
-  · rw [stands.block] at blockless; cases blockless
-  · cases is
-  · cases congrArg Declared.kind is
-theorem World.Linked.zeroed (linked : world.Linked chains) : world.Zeroed := fun _ known => let ⟨_, _, _, _, _, _, _, _, zero, _⟩ := linked.counts _ known; ⟨_, zero⟩
+  rcases inside with ⟨links, among, inside⟩ | ⟨pattern, among, inside⟩
+  · have stands := (linked.stand _ among).2
+    rcases stands.kinds inside _ known with ⟨_, rfl⟩ | ⟨_, _, is⟩ | ⟨_, is⟩
+    · rw [stands.block] at blockless; cases blockless
+    · cases is
+    · cases congrArg Declared.kind is
+  · obtain ⟨_, stands, some_⟩ := linked.patterned _ among
+    obtain ⟨one, there, rfl⟩ := List.mem_map.mp inside
+    have is := (stands.each _ there).symm.trans known
+    simp only [Pattern.added, List.mem_cons, List.mem_append, List.mem_map, List.not_mem_nil, or_false] at there
+    rcases there with (rfl | ⟨_, _, rfl⟩) | rfl
+    · rw [stands.block] at blockless; cases blockless
+    · cases congrArg Declared.kind (Option.some.inj is)
+    · cases congrArg Declared.kind (Option.some.inj is)
+theorem World.Linked.zeroed (linked : world.Linked chains patterns) : world.Zeroed := fun _ known => let ⟨_, _, _, _, _, _, _, _, zero, _⟩ := linked.counts _ known; ⟨_, zero⟩
 theorem apart_places (apart : chains.Pairwise fun one other => ∀ id ∈ one.ids, id ∉ other.ids) {one other : Fin chains.length} {id : Int} (first : id ∈ chains[one].ids) (second : id ∈ chains[other].ids) : one = other := by
   rcases Nat.lt_trichotomy one other with low | same | low
   · exact absurd second (List.pairwise_iff_getElem.mp apart _ _ one.isLt other.isLt low _ first)
   · exact Fin.ext same
   · exact absurd first (List.pairwise_iff_getElem.mp apart _ _ other.isLt one.isLt low _ second)
 /-- Two of these types that share a constant are one. -/
-theorem World.Linked.once (linked : world.Linked chains) {one other : Links} (among : one ∈ chains) (among' : other ∈ chains) {id : Int} (inside : id ∈ one.ids) (inside' : id ∈ other.ids) : one = other := by
+theorem World.Linked.once (linked : world.Linked chains patterns) {one other : Links} (among : one ∈ chains) (among' : other ∈ chains) {id : Int} (inside : id ∈ one.ids) (inside' : id ∈ other.ids) : one = other := by
   obtain ⟨place, low, rfl⟩ := List.getElem_of_mem among
   obtain ⟨place', low', rfl⟩ := List.getElem_of_mem among'
   cases apart_places linked.apart (one := ⟨place, low⟩) (other := ⟨place', low'⟩) inside inside'; rfl
-theorem World.Linked.zero_apart (linked : world.Linked chains) (among : links ∈ chains) : ∀ counting, world.counting = some counting → ∀ levels, counting.zero ≠ .constant links.type levels := fun _ known _ same => by
+theorem World.Linked.once_patterned (linked : world.Linked chains patterns) {one other : Pattern} (among : one ∈ patterns) (among' : other ∈ patterns) {id : Int} (inside : id ∈ one.ids) (inside' : id ∈ other.ids) : one = other := by
+  by_contra not
+  obtain ⟨place, low, rfl⟩ := List.getElem_of_mem among
+  obtain ⟨place', low', rfl⟩ := List.getElem_of_mem among'
+  rcases Nat.lt_trichotomy place place' with less | same | less
+  · exact List.pairwise_iff_getElem.mp linked.distinct _ _ low low' less _ inside inside'
+  · subst same; exact not rfl
+  · exact List.pairwise_iff_getElem.mp linked.distinct _ _ low' low less _ inside' inside
+theorem World.Linked.zero_apart (linked : world.Linked chains patterns) (among : links ∈ chains) : ∀ counting, world.counting = some counting → ∀ levels, counting.zero ≠ .constant links.type levels := fun _ known _ same => by
   obtain ⟨other, among', zero, _, _, _, _, _, zero_, _⟩ := linked.counts _ known
   rw [zero_] at same
   injection same with same
   obtain rfl := linked.once among among' Links.type_among (same ▸ Links.case_among zero)
   exact (linked.stand _ among).1.type_apart.2 zero same
 /-- What such a world is read from: the constants of its types, and the type of the texts. -/
-def World.ground (world : World) (chains : List Links) (id : Int) : Prop := grounds chains id ∨ world.text = some (.constant id [])
-theorem World.Linked.told (linked : world.Linked chains) (stepped : world.Stepped all (grounds chains)) : world.Told all (world.ground chains) where
+def World.ground (world : World) (chains : List Links) (patterns : List Pattern) (id : Int) : Prop := grounds chains patterns id ∨ world.text = some (.constant id [])
+theorem World.Linked.told (linked : world.Linked chains patterns) (stepped : world.Stepped all (grounds chains patterns)) : world.Told all (world.ground chains patterns) where
   toStepped := stepped.wider ⟨fun is => ⟨_, is, .inr rfl⟩, id, id, id, id, id, id, id⟩ rfl fun _ => .inl
   brings := fun one id based brings => by
     cases brings with
     | type known is =>
-      rcases based with ⟨links, among, inside⟩ | text
+      rcases based with (⟨links, among, inside⟩ | ⟨pattern, among, inside⟩) | text
       · have stands := (linked.stand _ among).2
         obtain ⟨entry, there, rfl⟩ := List.mem_map.mp inside
         cases (stands.each _ there).symm.trans known
         simp only [Links.added, List.mem_cons, List.mem_append, List.mem_map, List.not_mem_nil, or_false] at there
         rcases there with (rfl | ⟨_, _, rfl⟩) | rfl
         · exact is.elim
-        · exact .inl ⟨links, among, Links.case_type_rests is⟩
-        · exact .inl ⟨links, among, Links.recursor_type_rests is⟩
+        · exact .inl (.inl ⟨links, among, Links.case_type_rests is⟩)
+        · exact .inl (.inl ⟨links, among, Links.recursor_type_rests is⟩)
+      · obtain ⟨right, stands, _⟩ := linked.patterned _ among
+        exact .inl (.inr ⟨pattern, among, (Pattern.declared_keeps right stands inside known).rests _ is⟩)
       · obtain ⟨_, same, known', _⟩ := linked.texts _ text
         cases same; cases known.symm.trans known'; exact is.elim
     | value known kind =>
-      rcases based with ⟨links, among, inside⟩ | text
+      rcases based with (⟨links, among, inside⟩ | ⟨pattern, among, inside⟩) | text
       · rcases (linked.stand _ among).2.kinds inside _ known with ⟨is, _⟩ | ⟨_, _, is⟩ | ⟨_, rfl⟩ <;> first | (rw [kind] at is; cases is) | cases kind
+      · rcases (linked.patterned _ among).2.1.kinds inside _ known with is | ⟨_, _, is⟩ | ⟨_, is⟩ <;> (rw [kind] at is; cases is)
       · obtain ⟨_, same, known', _⟩ := linked.texts _ text
         cases same; cases known.symm.trans known'; cases kind
     | rule known kind rule is =>
-      obtain ⟨links, among, _, rfl⟩ := linked.recursor stepped known kind
-      exact .inl ⟨links, among, Links.rule_rests rule is⟩
-    | proof known kind _ _ case_ =>
-      obtain ⟨links, among, _, rfl⟩ := linked.recursor stepped known kind
-      obtain ⟨low, is⟩ := List.getElem?_eq_some_iff.mp case_
-      simp only [Links.facts, List.getElem_map] at is
-      exact .inl ⟨links, among, is ▸ Links.case_among ⟨0, by simpa [Links.facts] using low⟩⟩
+      rcases linked.recursor stepped known kind with ⟨links, among, _, rfl⟩ | ⟨pattern, among, _, rfl⟩
+      · exact .inl (.inl ⟨links, among, Links.rule_rests rule is⟩)
+      · exact .inl (.inr ⟨pattern, among, (Pattern.rule_keeps (linked.patterned _ among).1.said rule).rests _ is⟩)
+    | proof known kind k _ case_ =>
+      rcases linked.recursor stepped known kind with ⟨links, among, _, rfl⟩ | ⟨_, _, _, rfl⟩
+      · obtain ⟨low, is⟩ := List.getElem?_eq_some_iff.mp case_
+        simp only [Links.facts, List.getElem_map] at is
+        exact .inl (.inl ⟨links, among, is ▸ Links.case_among ⟨0, by simpa [Links.facts] using low⟩⟩)
+      · cases k
     | case known =>
-      obtain ⟨links, among, _, case, cases_, rfl⟩ := linked.single known
-      exact .inl ⟨links, among, by have := Links.case_among (links := links) ⟨0, by simp [cases_]⟩; simpa [cases_] using this⟩
-    | owner known => obtain ⟨links, among, rfl, _⟩ := linked.single known; exact .inl ⟨links, among, Links.type_among⟩
-    | fields known is => obtain ⟨links, among, _, _, _, rfl⟩ := linked.single known; exact .inl ⟨links, among, by rw [show id = links.type from is]; exact Links.type_among⟩
+      rcases linked.single known with ⟨links, among, _, case, cases_, rfl⟩ | ⟨pattern, among, _, case, rfl⟩
+      · exact .inl (.inl ⟨links, among, by have := Links.case_among (links := links) ⟨0, by simp [cases_]⟩; simpa [cases_] using this⟩)
+      · exact .inl (.inr ⟨pattern, among, Pattern.case_among case⟩)
+    | owner known =>
+      rcases linked.single known with ⟨links, among, rfl, _⟩ | ⟨pattern, among, rfl, _⟩
+      · exact .inl (.inl ⟨links, among, Links.type_among⟩)
+      · exact .inl (.inr ⟨pattern, among, Pattern.type_among⟩)
+    | fields known is =>
+      rcases linked.single known with ⟨links, among, _, _, _, rfl⟩ | ⟨pattern, among, _, case, rfl⟩
+      · exact .inl (.inl ⟨links, among, by rw [show id = links.type from is]; exact Links.type_among⟩)
+      · exact .inl (.inr ⟨pattern, among, (Pattern.case_type_keeps (linked.patterned _ among).1.said (List.getElem_mem case.isLt)).rests _ is⟩)
     | counts known _ is => exact .inl (linked.counts_ground known is)
     | shortcut known | signs known => exact absurd known (linked.shortcuts _ _)
     | truths _ _ known is => exact .inl (linked.truths_ground known is)
@@ -150,18 +187,21 @@ theorem World.Linked.told (linked : world.Linked chains) (stepped : world.Steppe
   texts := fun _ known id is => by obtain ⟨_, rfl, _⟩ := linked.texts _ known; exact .inr (by rw [known, show id = _ from is])
   truths := fun _ _ known _ is => .inl (linked.truths_ground known is)
   recursors := fun _ _ _ known kind k => by
-    obtain ⟨links, among, _, rfl⟩ := linked.recursor stepped known kind
-    refine ⟨.inl ⟨links, among, Links.type_among⟩, fun case h levels arguments type case_ typed => ?_⟩
-    obtain ⟨_, id, cases_⟩ := (linked.stand _ among).1.k k
-    have stands := (linked.stand _ among).2
-    have : case = id := by simpa [Links.facts, cases_] using case_.symm
-    subst this
-    have known := stands.case_is ⟨0, by simp [cases_]⟩
-    simp only [cases_, Fin.getElem_fin, List.getElem_cons_zero, Links.case_type, Bool.false_eq_true, ↓reduceIte] at known
-    exact typed.case_alone linked.zeroed (linked.zero_apart among) stands.type_is known
+    rcases linked.recursor stepped known kind with ⟨links, among, _, rfl⟩ | ⟨_, _, _, rfl⟩
+    · refine ⟨.inl (.inl ⟨links, among, Links.type_among⟩), fun case h levels arguments type case_ typed => ?_⟩
+      obtain ⟨_, id, cases_⟩ := (linked.stand _ among).1.k k
+      have stands := (linked.stand _ among).2
+      have : case = id := by simpa [Links.facts, cases_] using case_.symm
+      subst this
+      have known := stands.case_is ⟨0, by simp [cases_]⟩
+      simp only [cases_, Fin.getElem_fin, List.getElem_cons_zero, Links.case_type, Bool.false_eq_true, ↓reduceIte] at known
+      exact typed.case_alone linked.zeroed (linked.zero_apart among) stands.type_is known
+    · cases k
   singles := fun id known => by
     obtain ⟨single, known⟩ := Option.ne_none_iff_exists'.mp known
-    obtain ⟨links, among, rfl, _⟩ := linked.single known; exact .inl ⟨links, among, Links.type_among⟩
+    rcases linked.single known with ⟨links, among, rfl, _⟩ | ⟨pattern, among, rfl, _⟩
+    · exact .inl (.inl ⟨links, among, Links.type_among⟩)
+    · exact .inl (.inr ⟨pattern, among, Pattern.type_among⟩)
   shortcuts := fun _ _ known => absurd known (linked.shortcuts _ _)
 
 theorem names_own {names : List String} {name : String} (is : name ∈ (names.map Level.parameter).flatMap Level.parameters) : name ∈ names := by simpa [Level.parameters] using is
@@ -209,9 +249,9 @@ theorem Links.rule_own {rule : Term} (among : rule ∈ links.facts.rules) : ∀ 
       · simp only [List.mem_append, List.mem_cons, List.mem_map, List.not_mem_nil, or_false] at among
         rcases among with (rfl | ⟨_, _, rfl⟩) | rfl <;> cases is
   · cases is
-theorem World.Linked.owned (linked : world.Linked chains) (stepped : world.Stepped all (grounds chains)) : world.Owned where
+theorem World.Linked.owned (linked : world.Linked chains patterns) (stepped : world.Stepped all (grounds chains patterns)) : world.Owned where
   types := fun id declared known => by
-    rcases stepped.each _ _ known with ⟨links, among, inside⟩ | ⟨_, _, _, licensed, _⟩
+    rcases stepped.each _ _ known with (⟨links, among, inside⟩ | ⟨pattern, among, inside⟩) | ⟨_, _, _, licensed, _⟩
     · obtain ⟨entry, there, rfl⟩ := List.mem_map.mp inside
       cases ((linked.stand _ among).2.each _ there).symm.trans known
       simp only [Links.added, List.mem_cons, List.mem_append, List.mem_map, List.not_mem_nil, or_false] at there
@@ -220,15 +260,18 @@ theorem World.Linked.owned (linked : world.Linked chains) (stepped : world.Stepp
       · intro name is
         cases holds : case.2 <;> simp only [Links.case_type, holds, Bool.false_eq_true, ↓reduceIte, Links.word, Term.parameters, List.mem_append, or_self] at is <;> exact names_own is
       · exact Links.recursor_type_own
+    · exact (Pattern.declared_keeps (linked.patterned _ among).1 (linked.patterned _ among).2.1 inside known).own
     · exact licensed.owns _ (by simp)
   values := fun id declared value known kind => by
-    by_cases based : grounds chains id
-    · obtain ⟨links, among, inside⟩ := based
-      rcases (linked.stand _ among).2.kinds inside _ known with ⟨is, _⟩ | ⟨_, _, is⟩ | ⟨_, rfl⟩ <;> first | (rw [kind] at is; cases is) | cases kind
+    by_cases based : grounds chains patterns id
+    · rcases based with ⟨links, among, inside⟩ | ⟨pattern, among, inside⟩
+      · rcases (linked.stand _ among).2.kinds inside _ known with ⟨is, _⟩ | ⟨_, _, is⟩ | ⟨_, rfl⟩ <;> first | (rw [kind] at is; cases is) | cases kind
+      · rcases (linked.patterned _ among).2.1.kinds inside _ known with is | ⟨_, _, is⟩ | ⟨_, is⟩ <;> (rw [kind] at is; cases is)
     · exact stepped.value_own known based kind
   rules := fun _ declared _ known kind rule among' => by
-    obtain ⟨links, among, is, rfl⟩ := linked.recursor stepped known kind
-    subst is; cases (linked.stand _ among).2.recursor_is.symm.trans known; exact Links.rule_own among'
+    rcases linked.recursor stepped known kind with ⟨links, among, is, rfl⟩ | ⟨pattern, among, is, rfl⟩ <;> subst is
+    · cases (linked.stand _ among).2.recursor_is.symm.trans known; exact Links.rule_own among'
+    · cases (linked.patterned _ among).2.1.recursor_is.symm.trans known; exact (Pattern.rule_keeps (world := world) (linked.patterned _ among).1.said among').own
   counting := fun _ known => by
     obtain ⟨_, _, _, _, _, _, _, number_, zero_, successor_, truths⟩ := linked.counts _ known
     obtain ⟨_, _, _, _, _, _, _, yes_, no_⟩ := linked.truths _ _ truths
@@ -236,7 +279,10 @@ theorem World.Linked.owned (linked : world.Linked chains) (stepped : world.Stepp
   signs := by simp [linked.signs]
   truths := fun _ _ known => by obtain ⟨_, _, _, _, _, _, _, rfl, rfl⟩ := linked.truths _ _ known; exact ⟨rfl, rfl⟩
   text := fun _ known => let ⟨id, is, _⟩ := linked.texts _ known; ⟨id, is⟩
-  singles := fun _ _ known => by obtain ⟨links, _, _, _, _, rfl⟩ := linked.single known; exact fun _ => names_own
+  singles := fun _ _ known => by
+    rcases linked.single known with ⟨links, _, _, _, _, rfl⟩ | ⟨pattern, among, _, case, rfl⟩
+    · exact fun _ => names_own
+    · exact (Pattern.case_type_keeps (world := world) (linked.patterned _ among).1.said (List.getElem_mem case.isLt)).own
 
 /-! ### What they are read as -/
 
@@ -252,13 +298,13 @@ theorem Links.Right.once (right : links.Right) {one other : Fin links.cases.leng
   have := right.apart
   simp only [Links.ids, Links.added, List.map_cons, List.map_append, List.map_map, List.cons_append, List.nodup_cons, List.nodup_append, List.map_nil] at this
   refine ⟨Fin.ext ((List.Nodup.getElem_inj this.2.1 (hi := by simp) (hj := by simp)).mp (by simpa using same)), this.2.2.2 _ (List.mem_map.mpr ⟨_, List.getElem_mem one.isLt, rfl⟩) _ (by simp)⟩
-theorem Links.reading_is (right : links.Right) {η : Head ζ (.inductive links.chain.sig)} {M : Meanings ζ} (constants : ∀ id ∈ links.ids, ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant id levels = links.reading η id levels) (projection : ∀ id field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped) : links.Read M η where
+theorem Links.reading_is (right : links.Right) {η : Head ζ (.inductive links.chain.sig)} {M : Meanings ζ} (constants : ∀ id ∈ links.ids, ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant id levels = links.reading η id levels) (projection : ∀ id ∈ links.ids, ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped) : links.Read M η where
   type := fun levels => (constants _ Links.type_among levels).trans (ite_eq_left rfl)
   case_ := fun place _ levels => by
     have some_ : ∃ other : Fin links.cases.length, links.cases[other].1 = links.cases[place].1 := ⟨place, rfl⟩
     rw [constants _ (Links.case_among place), Links.reading, ite_eq_right (right.type_apart.2 place), ite_eq_right (right.once rfl).2, dite_eq_left some_, (right.once some_.choose_spec).1]
   recursor := fun levels => by rw [constants _ Links.recursor_among, Links.reading, ite_eq_right right.type_apart.1, ite_eq_left rfl]
-  projection := fun id _ => projection id
+  projection := projection
 /-- What the words that are of no such type are read as: the type of the texts, a text, what joins and compares them, and the counts. -/
 structure Others (ζ : Sigs) where
   texts : {ℓ : Nat} → Expr ζ ℓ 0
@@ -267,40 +313,50 @@ structure Others (ζ : Sigs) where
   number : Nat → {ℓ : Nat} → Expr ζ ℓ 0
 open Classical in
 /-- Each constant of these types read by the type it belongs to, and the others so. -/
-noncomputable def readings (world : World) (chains : List Links) (heads : (place : Fin chains.length) → Head ζ (.inductive chains[place].chain.sig)) (others : Others ζ) : Meanings ζ where
+noncomputable def readings (world : World) (chains : List Links) (heads : (place : Fin chains.length) → Head ζ (.inductive chains[place].chain.sig)) (patterns : List Pattern) (forms : (pattern : Pattern) → pattern ∈ patterns → Head ζ (.inductive pattern.template.sig)) (others : Others ζ) : Meanings ζ where
   constant id _ levels := if own : ∃ place : Fin chains.length, id ∈ chains[place].ids then chains[own.choose].reading (heads own.choose) id levels
+    else if own : ∃ pattern, ∃ _ : pattern ∈ patterns, id ∈ pattern.ids then own.choose.reading (forms _ own.choose_spec.choose) id levels
     else if operates : ∃ operation declared, world.declared id = some declared ∧ declared.kind = .texts operation ∧ levels.length = declared.levels.length then others.operation operates.choose
     else if world.text = some (.constant id []) ∧ levels.length = 0 then others.texts else untyped
   number count _ := others.number count
   text value _ := others.text value
-  projection _ _ _ _ _ := untyped
-  projection_subst := rfl
-variable {others : Others ζ} {heads : (place : Fin chains.length) → Head ζ (.inductive chains[place].chain.sig)}
-theorem readings_own (linked : world.Linked chains) {place : Fin chains.length} {id : Int} (inside : id ∈ chains[place].ids) {ℓ : Nat} {levels : List (Metalean.Level ℓ)} : (readings world chains heads others).constant id levels = chains[place].reading (heads place) id levels := by
+  projection id field _ _ e := if ∃ pattern ∈ patterns, id = pattern.type ∧ pattern.above = false ∧ ∃ shape, pattern.cases = [shape] ∧ 0 < field ∧ field ≤ shape.fields then .proj (field - 1).toNat e else untyped
+  projection_subst := by intros; split <;> simp [untyped, Expr.subst]
+variable {others : Others ζ} {heads : (place : Fin chains.length) → Head ζ (.inductive chains[place].chain.sig)} {forms : (pattern : Pattern) → pattern ∈ patterns → Head ζ (.inductive pattern.template.sig)}
+theorem readings_own (linked : world.Linked chains patterns) {place : Fin chains.length} {id : Int} (inside : id ∈ chains[place].ids) {ℓ : Nat} {levels : List (Metalean.Level ℓ)} : (readings world chains heads patterns forms others).constant id levels = chains[place].reading (heads place) id levels := by
   have own : ∃ place : Fin chains.length, id ∈ chains[place].ids := ⟨place, inside⟩
   refine (dite_eq_left own).trans ?_
   exact congrArg (fun place : Fin chains.length => chains[place].reading (heads place) id levels) (apart_places linked.apart own.choose_spec inside)
-theorem grounds_place {id : Int} : grounds chains id ↔ ∃ place : Fin chains.length, id ∈ chains[place].ids :=
-  ⟨fun ⟨_, among, inside⟩ => by obtain ⟨place, low, rfl⟩ := List.getElem_of_mem among; exact ⟨⟨place, low⟩, inside⟩, fun ⟨place, inside⟩ => ⟨_, List.getElem_mem place.isLt, inside⟩⟩
-theorem readings_operation {id : Int} (apart : ¬ grounds chains id) {declared : Declared} {operation : Texts} (known : world.declared id = some declared) (kind : declared.kind = .texts operation) {ℓ : Nat} {levels : List (Metalean.Level ℓ)} (long : levels.length = declared.levels.length) :
-    (readings world chains heads others).constant id levels = others.operation operation := by
+theorem readings_pattern (linked : world.Linked chains patterns) {pattern : Pattern} (among : pattern ∈ patterns) {id : Int} (inside : id ∈ pattern.ids) {ℓ : Nat} {levels : List (Metalean.Level ℓ)} : (readings world chains heads patterns forms others).constant id levels = pattern.reading (forms pattern among) id levels := by
+  have own : ∃ pattern, ∃ _ : pattern ∈ patterns, id ∈ pattern.ids := ⟨pattern, among, inside⟩
+  refine (dite_eq_right fun ⟨place, inside'⟩ => linked.between _ (List.getElem_mem place.isLt) _ among _ inside' inside).trans ((dite_eq_left own).trans ?_)
+  have same := linked.once_patterned own.choose_spec.choose among own.choose_spec.choose_spec inside
+  have general : ∀ (other : Pattern) (among' : other ∈ patterns), other = pattern → other.reading (forms other among') id levels = pattern.reading (forms pattern among) id levels := by rintro _ _ rfl; rfl
+  exact general _ _ same
+open Classical in
+/-- What is of no such type is read by none. -/
+theorem readings_apart {id : Int} (apart : ¬ grounds chains patterns id) {ℓ : Nat} {levels : List (Metalean.Level ℓ)} {rest : Expr ζ ℓ 0} (is : (if operates : ∃ operation declared, world.declared id = some declared ∧ declared.kind = .texts operation ∧ levels.length = declared.levels.length then others.operation operates.choose
+    else if world.text = some (.constant id []) ∧ levels.length = 0 then others.texts else untyped) = rest) : (readings world chains heads patterns forms others).constant id levels = rest :=
+  (dite_eq_right fun ⟨place, inside⟩ => apart (.inl ⟨_, List.getElem_mem place.isLt, inside⟩)).trans ((dite_eq_right fun ⟨_, among, inside⟩ => apart (.inr ⟨_, among, inside⟩)).trans is)
+theorem readings_operation {id : Int} (apart : ¬ grounds chains patterns id) {declared : Declared} {operation : Texts} (known : world.declared id = some declared) (kind : declared.kind = .texts operation) {ℓ : Nat} {levels : List (Metalean.Level ℓ)} (long : levels.length = declared.levels.length) :
+    (readings world chains heads patterns forms others).constant id levels = others.operation operation := by
   have operates : ∃ operation declared, world.declared id = some declared ∧ declared.kind = .texts operation ∧ levels.length = declared.levels.length := ⟨_, _, known, kind, long⟩
-  refine (dite_eq_right (grounds_place.not.mp apart)).trans ((dite_eq_left operates).trans (congrArg (others.operation ·) ?_))
+  refine readings_apart apart ((dite_eq_left operates).trans (congrArg (others.operation ·) ?_))
   obtain ⟨_, known', kind', _⟩ := operates.choose_spec
   cases known.symm.trans known'; exact Kind.texts.inj (kind'.symm.trans kind)
-theorem readings_none {id : Int} (apart : ¬ grounds chains id) (untold : world.text ≠ some (.constant id [])) {declared : Declared} (known : world.declared id = some declared) {ℓ : Nat} {levels : List (Metalean.Level ℓ)} (short : levels.length ≠ declared.levels.length) :
-    (readings world chains heads others).constant id levels = untyped :=
-  (dite_eq_right (grounds_place.not.mp apart)).trans ((dite_eq_right fun ⟨_, _, known', _, long⟩ => short (by cases known.symm.trans known'; exact long)).trans (ite_eq_right fun is => untold is.1))
-theorem readings_text (linked : world.Linked chains) {id : Int} (is : world.text = some (.constant id [])) {ℓ : Nat} {levels : List (Metalean.Level ℓ)} : (readings world chains heads others).constant id levels = if levels.length = 0 then others.texts else untyped := by
+theorem readings_none {id : Int} (apart : ¬ grounds chains patterns id) (untold : world.text ≠ some (.constant id [])) {declared : Declared} (known : world.declared id = some declared) {ℓ : Nat} {levels : List (Metalean.Level ℓ)} (short : levels.length ≠ declared.levels.length) :
+    (readings world chains heads patterns forms others).constant id levels = untyped :=
+  readings_apart apart ((dite_eq_right fun ⟨_, _, known', _, long⟩ => short (by cases known.symm.trans known'; exact long)).trans (ite_eq_right fun is => untold is.1))
+theorem readings_text (linked : world.Linked chains patterns) {id : Int} (is : world.text = some (.constant id [])) {ℓ : Nat} {levels : List (Metalean.Level ℓ)} : (readings world chains heads patterns forms others).constant id levels = if levels.length = 0 then others.texts else untyped := by
   obtain ⟨_, same, known, _⟩ := linked.texts _ is
   cases same
-  refine (dite_eq_right (grounds_place.not.mp (linked.text_apart is))).trans ((dite_eq_right fun ⟨_, _, known', kind, _⟩ => by cases known.symm.trans known'; cases kind).trans ?_)
+  refine readings_apart (linked.text_apart is) ((dite_eq_right fun ⟨_, _, known', kind, _⟩ => by cases known.symm.trans known'; cases kind).trans ?_)
   simp [is]
 
 /-! ### The words that are of no such type -/
 
 /-- A literal is its first case, or its second around the literal before it. -/
-theorem numbers_read (linked : world.Linked chains) : ∃ number : Nat → {ℓ : Nat} → Expr ζ ℓ 0, ∀ counting, world.counting = some counting → ∃ (place : Fin chains.length) (zero successor : Fin chains[place].cases.length),
+theorem numbers_read (linked : world.Linked chains patterns) : ∃ number : Nat → {ℓ : Nat} → Expr ζ ℓ 0, ∀ counting, world.counting = some counting → ∃ (place : Fin chains.length) (zero successor : Fin chains[place].cases.length),
     chains[place].names = [] ∧ chains[place].cases[zero].2 = false ∧ chains[place].cases[successor].2 = true ∧ counting.number = .constant chains[place].type [] ∧ counting.zero = .constant chains[place].cases[zero].1 [] ∧ counting.successor = .constant chains[place].cases[successor].1 [] ∧
       ∀ {ℓ : Nat}, (number 0 : Expr ζ ℓ 0) = Chain.word (heads place) (by_place _ []) zero ∧ ∀ count, (number (count + 1) : Expr ζ ℓ 0) = .app (Chain.word (heads place) (by_place _ []) successor) (number count) := by
   cases is : world.counting with
@@ -320,7 +376,7 @@ theorem comparison_closed {truth : Head ζ (.inductive links.chain.sig)} {yes no
 theorem Links.word_bare (names : links.names = []) {id : Int} : Term.constant id [] = links.word id := by rw [Links.word, names]; rfl
 theorem Links.levels_bare (names : links.names = []) {ℓ : Nat} {given_ : String → Metalean.Level ℓ} : links.own_levels given_ = [] := by simp [Links.own_levels, names]
 /-- What joins two texts, and what compares them with the truths of the world. -/
-theorem operations_read (linked : world.Linked chains) (η : Head ζ (.inductive (Chain.lettered letters).sig)) : ∃ operation : Texts → {ℓ : Nat} → Expr ζ ℓ 0, (∀ {ℓ : Nat}, (operation .joined : Expr ζ ℓ 0) = Chain.joining η) ∧ ∀ yes no, world.truths = some (yes, no) → ∃ (place : Fin chains.length) (one two : Fin chains[place].cases.length),
+theorem operations_read (linked : world.Linked chains patterns) (η : Head ζ (.inductive (Chain.lettered letters).sig)) : ∃ operation : Texts → {ℓ : Nat} → Expr ζ ℓ 0, (∀ {ℓ : Nat}, (operation .joined : Expr ζ ℓ 0) = Chain.joining η) ∧ ∀ yes no, world.truths = some (yes, no) → ∃ (place : Fin chains.length) (one two : Fin chains[place].cases.length),
     chains[place].names = [] ∧ chains[place].cases[one].2 = false ∧ chains[place].cases[two].2 = false ∧ yes = .constant chains[place].cases[one].1 [] ∧ no = .constant chains[place].cases[two].1 [] ∧
       ∀ {ℓ : Nat}, (operation .equal : Expr ζ ℓ 0) = comparison η (heads place) one two := by
   cases is : world.truths with
@@ -332,7 +388,7 @@ theorem operations_read (linked : world.Linked chains) (η : Head ζ (.inductive
     cases same
     exact ⟨⟨place, low⟩, one, two, names, holds, holds', yes_, no_, rfl⟩
 /-- The type of the texts stands. -/
-theorem text_stands {E : Env ζ} (sane : E ⊢ ok) (linked : world.Linked chains) (stepped : world.Stepped all (grounds chains)) {η : Head ζ (.inductive (Chain.lettered letters).sig)} (at_ : (E.get η).block = (Chain.lettered letters).block ζ) {M : Meanings ζ} {id : Int} (is : world.text = some (.constant id []))
+theorem text_stands {E : Env ζ} (sane : E ⊢ ok) (linked : world.Linked chains patterns) (stepped : world.Stepped all (grounds chains patterns)) {η : Head ζ (.inductive (Chain.lettered letters).sig)} (at_ : (E.get η).block = (Chain.lettered letters).block ζ) {M : Meanings ζ} {id : Int} (is : world.text = some (.constant id []))
     (constant : ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant id levels = if levels.length = 0 then Chain.texts η else untyped) (text : ∀ value {ℓ : Nat}, (M.text value : Expr ζ ℓ 0) = Chain.spelled η (letters_of value)) (projection : ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped) : Stands E M world id := by
   obtain ⟨_, same, known, blockless⟩ := linked.texts _ is
   cases same
@@ -350,8 +406,9 @@ theorem text_stands {E : Env ζ} (sane : E ⊢ ok) (linked : world.Linked chains
     value := fun _ _ is kind => never is (by simp [kind])
     iota := fun _ _ is kind => never is (by simp [kind])
     proofs := fun _ _ _ known kind _ of => by
-      obtain ⟨links, among, _, rfl⟩ := linked.recursor stepped known kind
-      exact absurd ⟨links, among, by rw [← of]; exact Links.type_among⟩ apart
+      rcases linked.recursor stepped known kind with ⟨links, among, _, rfl⟩ | ⟨pattern, among, _, rfl⟩
+      · exact absurd (.inl ⟨links, among, by rw [← of]; exact Links.type_among⟩) apart
+      · exact absurd (.inr ⟨pattern, among, by rw [← of]; exact Pattern.type_among⟩) apart
     quotient := fun _ _ _ is kind => never is (by simp [kind])
     joined := fun _ is kind => never is (by simp [kind])
     compared := fun _ _ _ is kind => never is (by simp [kind])
@@ -366,7 +423,7 @@ variable {E : Env ζ} {M : Meanings ζ} {ℓ n : Nat} {η : Head ζ (.inductive 
 /-- An expression each weakening of which is itself. -/
 theorem closed_is {e : {n : Nat} → Expr ζ ℓ n} (still : ∀ {n m : Nat} {σ : Subst ζ ℓ n m}, (e (n := n)).subst σ = e) : (e (n := 0)).wkClosed = e (n := n) := by rw [← Expr.subst_closed _ (fun v => v.elim0)]; exact still
 /-- What joins and compares texts does so in MetaLean. -/
-theorem operated (sane : E ⊢ ok) (linked : world.Linked chains) (at_ : (E.get η).block = (Chain.lettered letters).block ζ) (each : ∀ place, (E.get (heads place)).block = chains[place].chain.block ζ) (read : ∀ place : Fin chains.length, chains[place].Read M (heads place)) {operation : Texts → {ℓ : Nat} → Expr ζ ℓ 0}
+theorem operated (sane : E ⊢ ok) (linked : world.Linked chains patterns) (at_ : (E.get η).block = (Chain.lettered letters).block ζ) (each : ∀ place, (E.get (heads place)).block = chains[place].chain.block ζ) (read : ∀ place : Fin chains.length, chains[place].Read M (heads place)) {operation : Texts → {ℓ : Nat} → Expr ζ ℓ 0}
     (joins : ∀ {ℓ : Nat}, (operation .joined : Expr ζ ℓ 0) = Chain.joining η)
     (compares : ∀ yes no, world.truths = some (yes, no) → ∃ (place : Fin chains.length) (one two : Fin chains[place].cases.length), chains[place].names = [] ∧ chains[place].cases[one].2 = false ∧ chains[place].cases[two].2 = false ∧ yes = .constant chains[place].cases[one].1 [] ∧ no = .constant chains[place].cases[two].1 [] ∧
       ∀ {ℓ : Nat}, (operation .equal : Expr ζ ℓ 0) = comparison η (heads place) one two)
@@ -437,37 +494,63 @@ theorem operated (sane : E ⊢ ok) (linked : world.Linked chains) (at_ : (E.get 
         rw [ite_eq_left same, case_]; exact this
       · rw [ite_eq_right (letters_same.not.mpr same)] at this
         rw [ite_eq_right same, case_]; exact this }
-theorem World.Linked.alone (linked : world.Linked chains) (stepped : world.Stepped all (grounds chains)) {place : Fin chains.length} : chains[place].Alone world where
+theorem World.Linked.alone (linked : world.Linked chains patterns) (stepped : world.Stepped all (grounds chains patterns)) {place : Fin chains.length} : chains[place].Alone world where
   blocks := fun id inside apart => by
     by_contra known
-    obtain ⟨other, among, is⟩ := linked.blocks id known
-    obtain ⟨place', low, rfl⟩ := List.getElem_of_mem among
-    have := apart_places linked.apart (one := place) (other := ⟨place', low⟩) inside (by rw [is]; exact Links.type_among)
-    subst this; exact apart is
+    rcases linked.blocks id known with ⟨other, among, is⟩ | ⟨pattern, among, is⟩
+    · obtain ⟨place', low, rfl⟩ := List.getElem_of_mem among
+      have := apart_places linked.apart (one := place) (other := ⟨place', low⟩) inside (by rw [is]; exact Links.type_among)
+      subst this; exact apart is
+    · exact linked.between _ (List.getElem_mem place.isLt) _ among _ inside (is ▸ Pattern.type_among)
   shortcut := fun _ _ => linked.shortcuts _
-  text := fun id inside is => linked.text_apart is ⟨_, List.getElem_mem place.isLt, inside⟩
+  text := fun id inside is => linked.text_apart is (.inl ⟨_, List.getElem_mem place.isLt, inside⟩)
   proofs := fun _ _ _ known kind k of => by
-    obtain ⟨other, among, _, rfl⟩ := linked.recursor stepped known kind
-    obtain ⟨place', low, rfl⟩ := List.getElem_of_mem among
-    have := apart_places linked.apart (one := place) (other := ⟨place', low⟩) of Links.type_among
-    subst this; exact ⟨rfl, ((linked.stand _ among).1.k k).1⟩
+    rcases linked.recursor stepped known kind with ⟨other, among, _, rfl⟩ | ⟨_, _, _, rfl⟩
+    · obtain ⟨place', low, rfl⟩ := List.getElem_of_mem among
+      have := apart_places linked.apart (one := place) (other := ⟨place', low⟩) of Links.type_among
+      subst this; exact ⟨rfl, ((linked.stand _ among).1.k k).1⟩
+    · cases k
+theorem World.Linked.alone_patterned (linked : world.Linked chains patterns) (stepped : world.Stepped all (grounds chains patterns)) {pattern : Pattern} (among : pattern ∈ patterns) : pattern.Alone world where
+  blocks := fun id inside apart => by
+    by_contra known
+    rcases linked.blocks id known with ⟨links, among', is⟩ | ⟨other, among', is⟩
+    · exact linked.between _ among' _ among _ (is ▸ Links.type_among) inside
+    · obtain rfl := linked.once_patterned among' among (is ▸ Pattern.type_among) inside; exact apart is
+  shortcut := fun _ _ => linked.shortcuts _
+  text := fun id inside is => linked.text_apart is (.inr ⟨_, among, inside⟩)
+  proofs := fun _ _ _ known kind k => by
+    rcases linked.recursor stepped known kind with ⟨links, among', _, rfl⟩ | ⟨_, _, _, rfl⟩
+    · exact linked.between _ among' _ among _ Links.type_among
+    · cases k
+  counts := fun _ known id inside is => by
+    obtain ⟨links, among', _, _, _, _, _, number_, _⟩ := linked.counts _ known
+    rw [number_] at is; injection is with is
+    exact linked.between _ among' _ among _ (is ▸ Links.type_among) inside
 
 /-- No term is a proof of `∀ A: Prop, A` in a world of definitions, laws, opaque values, types whose cases hold nothing or one value of the type itself, texts and the counts' literals, some of them promised first, where a value of its type vouches for whatever else is only supposed. -/
-theorem consistent_linked {vouching : Int → Option Term} (linked : world.Linked chains) (stepped : world.Stepped all (grounds chains)) (vouched : world.Vouched all (fun id => world.block id ≠ none ∨ world.text = some (.constant id [])) vouching) : ¬ ∃ proof, Typed world .none proof falsehood := by
+theorem consistent_linked {vouching : Int → Option Term} (linked : world.Linked chains patterns) (stepped : world.Stepped all (grounds chains patterns)) (vouched : world.Vouched all (fun id => world.block id ≠ none ∨ world.text = some (.constant id [])) vouching) : ¬ ∃ proof, Typed world .none proof falsehood := by
   have told := linked.told (vouched.stepped stepped)
-  have valued := vouched.valued (ground := world.ground chains) fun id => Or.imp_left fun blocked => let ⟨links, among, is⟩ := linked.blocks id blocked; ⟨links, among, is ▸ Links.type_among⟩
-  obtain ⟨_, _, since, axiomless, sane, heads, each⟩ := Declarable.declared (fun links : Links => links.chain.declarable) chains
-  obtain ⟨ζ, E, since, axiomless, sane, text, there, text_at, there_⟩ := Declarable.declared_after (Chain.lettered letters).declarable since axiomless sane
+  have valued := vouched.valued (ground := world.ground chains patterns) fun id => Or.imp_left fun blocked => (linked.blocks id blocked).imp (fun ⟨links, among, is⟩ => ⟨links, among, is ▸ Links.type_among⟩) fun ⟨pattern, among, is⟩ => ⟨pattern, among, is ▸ Pattern.type_among⟩
+  -- an environment that declares each of these types, those of both kinds and the texts
+  obtain ⟨_, _, grown, each⟩ := Declarable.declared (fun links : Links => links.chain.declarable) chains (fun links _ => links.chain.declarable_right) ClassicalEnv.wf₇ ⟨.refl, .refl⟩
+  obtain ⟨_, _, grown', each'⟩ := Declarable.declared (fun chain : Chain => chain.declarable) [.lettered letters] (fun chain _ => chain.declarable_right) grown.sane grown.since
+  obtain ⟨ζ, E, last, patterned⟩ := Declarable.declared Pattern.declarable patterns (fun pattern among => Pattern.declarable_right (linked.patterned _ among).1) grown'.sane grown'.since
+  have sane := last.sane
+  obtain ⟨since, axiomless⟩ := last.since
+  obtain ⟨text, text_at⟩ := last.keeps _ (Chain.lettered letters).declarable_right (each' _ (List.mem_singleton_self _))
   obtain ⟨heads, each⟩ : ∃ heads : (place : Fin chains.length) → Head ζ (.inductive chains[place].chain.sig), ∀ place, (E.get (heads place)).block = chains[place].chain.block ζ :=
-    ⟨fun place => there (heads place), fun place => there_ chains[place].chain.declarable _ (each place)⟩
+    Classical.axiomOfChoice fun place : Fin chains.length => last.keeps _ chains[place].chain.declarable_right (grown'.keeps _ chains[place].chain.declarable_right (each _ (List.getElem_mem place.isLt)))
+  let forms : (pattern : Pattern) → pattern ∈ patterns → Head ζ (.inductive pattern.template.sig) := fun pattern among => (patterned pattern among).choose
+  have formed : ∀ (pattern : Pattern) (among : pattern ∈ patterns), (E.get (forms pattern among)).block = (pattern.text ζ).block := fun pattern among => (patterned pattern among).choose_spec
   have shut : world.Shut := linked.settled.shut (linked.owned stepped)
   obtain ⟨number, numbers⟩ := numbers_read (heads := heads) linked
   obtain ⟨operation, joins, compares⟩ := operations_read (heads := heads) linked text
-  let words : Meanings ζ := readings world chains heads ⟨Chain.texts text, fun value {_} => Chain.spelled text (letters_of value), operation, number⟩
+  let words : Meanings ζ := readings world chains heads patterns forms ⟨Chain.texts text, fun value {_} => Chain.spelled text (letters_of value), operation, number⟩
   let M := told.meanings words
-  have projection : ∀ id field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped := fun _ _ {_ _} _ => rfl
+  have projection : ∀ id, (∀ pattern ∈ patterns, id ≠ pattern.type) → ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped := fun _ apart _ {_ _} _ => ite_eq_right fun ⟨_, among, is, _⟩ => apart _ among is
   have read : ∀ place : Fin chains.length, chains[place].Read M (heads place) := fun place => Links.reading_is (linked.stand _ (List.getElem_mem place.isLt)).1
-    (fun id inside {_} levels => (told.ground_is (.inl (.inl ⟨_, List.getElem_mem place.isLt, inside⟩))).trans (readings_own linked inside)) projection
+    (fun id inside {_} levels => (told.ground_is (.inl (.inl (.inl ⟨_, List.getElem_mem place.isLt, inside⟩)))).trans (readings_own linked inside))
+    fun _ inside => projection _ fun _ among same => linked.between _ (List.getElem_mem place.isLt) _ among _ inside (same ▸ Pattern.type_among)
   have text_is : ∀ {id}, world.text = some (.constant id []) → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant id levels = if levels.length = 0 then Chain.texts text else untyped :=
     fun {_} is {_} levels => (told.ground_is (.inl (.inr is))).trans (readings_text linked is)
   have counted : ∀ place : Fin chains.length, chains[place].Counted M world := fun place => ⟨fun counting known id inside is => by
@@ -479,14 +562,34 @@ theorem consistent_linked {vouching : Int → Option Term} (linked : world.Linke
     have word_ := fun (case : Fin chains[place].cases.length) {ℓ : Nat} => ((read place).case_ case ([] : List (Metalean.Level ℓ))).trans (ite_eq_left (by rw [names]; rfl))
     refine ⟨rfl, names, zero, successor, holds, holds', zero_, successor_, fun {_} => ⟨reads.1.trans (word_ zero).symm, fun count => (reads.2 count).trans ?_⟩⟩
     rw [word_ successor]; rfl⟩
-  refine consistent_standing since axiomless sane shut (told.stands (words := words) sane shut valued (fun _ _ _ _ _ _ => rfl) (fun id based => ?_) fun id declared what known kind => ?_)
-  · rcases based with ⟨links, among, inside⟩ | is
+  have formed_ : ∀ (pattern : Pattern) (among : pattern ∈ patterns), pattern.Read M (forms pattern among) := fun pattern among => Pattern.reading_is (linked.patterned _ among).1
+    fun id inside {_} levels => (told.ground_is (.inl (.inl (.inr ⟨_, among, inside⟩)))).trans (readings_pattern linked among inside)
+  have fielded : ∀ pattern ∈ patterns, pattern.Fielded M := fun pattern among => {
+    type := fun apart shape one place low {_ _} e => (ite_eq_left ⟨pattern, among, rfl, apart, shape, one, by omega, by omega⟩).trans (by rw [show ((place : Int) + 1 - 1).toNat = place by omega])
+    hidden := fun above _ {_ _} _ => ite_eq_right fun ⟨_, among', same, apart, _⟩ => by
+      obtain rfl := linked.once_patterned among among' Pattern.type_among (same ▸ Pattern.type_among)
+      exact absurd (above.symm.trans apart) nofun
+    part := fun id _ field => by
+      by_cases is : ∃ pattern ∈ patterns, id = pattern.type ∧ pattern.above = false ∧ ∃ shape, pattern.cases = [shape] ∧ 0 < field ∧ field ≤ shape.fields
+      · exact .inr fun {_ _} _ => ite_eq_left is
+      · exact .inl fun {_ _} _ => ite_eq_right is }
+  have unfielded : ∀ id, world.single id = none → ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), words.projection id field e = untyped := fun id none_ field {_ _} e => ite_eq_right fun ⟨pattern, among, is, _, shape, one, _⟩ => by
+    have := (linked.patterned _ among).2.1.block
+    subst is
+    rw [World.single, this] at none_
+    simp [Block.single, Pattern.block, one] at none_
+  refine consistent_standing since axiomless sane shut (told.stands (words := words) sane shut valued unfielded (fun id based => ?_) fun id declared what known kind => ?_)
+  · rcases based with (⟨links, among, inside⟩ | ⟨pattern, among, inside⟩) | is
     · obtain ⟨place, low, rfl⟩ := List.getElem_of_mem among
       obtain ⟨right, declared⟩ := linked.stand _ among
       exact Links.all_stand (each ⟨place, low⟩) sane right declared (linked.alone stepped (place := ⟨place, low⟩)) (read ⟨place, low⟩) (counted ⟨place, low⟩) linked.zeroed id inside
-    · exact text_stands sane linked stepped text_at is (text_is is) (fun _ {_} => rfl) (projection id)
-  · have apart : ¬ grounds chains id := fun ⟨links, among, inside⟩ => by
-      rcases (linked.stand _ among).2.kinds inside _ known with ⟨is, _⟩ | ⟨_, _, is⟩ | ⟨_, rfl⟩ <;> first | (rw [kind] at is; cases is) | cases kind
+    · obtain ⟨right, declared, _⟩ := linked.patterned _ among
+      exact Pattern.all_stand (formed _ among) sane right declared (linked.alone_patterned stepped among) (formed_ _ among) (fielded _ among) linked.zeroed id inside
+    · exact text_stands sane linked stepped text_at is (text_is is) (fun _ {_} => rfl) (projection id fun _ among same => linked.text_apart is (.inr ⟨_, among, same ▸ Pattern.type_among⟩))
+  · have apart : ¬ grounds chains patterns id := fun inside => by
+      rcases inside with ⟨links, among, inside⟩ | ⟨pattern, among, inside⟩
+      · rcases (linked.stand _ among).2.kinds inside _ known with ⟨is, _⟩ | ⟨_, _, is⟩ | ⟨_, rfl⟩ <;> first | (rw [kind] at is; cases is) | cases kind
+      · rcases (linked.patterned _ among).2.1.kinds inside _ known with is | ⟨_, _, is⟩ | ⟨_, is⟩ <;> (rw [kind] at is; cases is)
     have untold : world.text ≠ some (.constant id []) := fun is => by
       obtain ⟨_, same, known', _⟩ := linked.texts _ is
       cases same; cases known.symm.trans known'; cases kind
@@ -496,7 +599,7 @@ theorem consistent_linked {vouching : Int → Option Term} (linked : world.Linke
     · next short => exact readings_none apart untold known short
 #print axioms consistent_linked
 /-- The same where nothing else is only supposed: what `World.Came.linked` gives. -/
-theorem consistent_linked_plain (linked : world.Linked chains) (stepped : world.Stepped all (grounds chains)) (supposes_nothing : ∀ id declared, world.declared id = some declared → declared.kind = .postulate → world.block id ≠ none ∨ world.text = some (.constant id [])) : ¬ ∃ proof, Typed world .none proof falsehood :=
+theorem consistent_linked_plain (linked : world.Linked chains patterns) (stepped : world.Stepped all (grounds chains patterns)) (supposes_nothing : ∀ id declared, world.declared id = some declared → declared.kind = .postulate → world.block id ≠ none ∨ world.text = some (.constant id [])) : ¬ ∃ proof, Typed world .none proof falsehood :=
   consistent_linked linked stepped (stepped.vouched supposes_nothing)
 #print axioms consistent_linked_plain
 end Language.Kernel

@@ -1,5 +1,6 @@
 /- What a world keeps of the steps it came by, however they went: each declaration licensed as the world is now, and which of its constants are types with cases, texts, truths and counts. -/
 import links
+import patterns
 namespace Language.Kernel
 
 variable {world : World}
@@ -36,26 +37,32 @@ theorem Dependences.founded_with {all : Dependences} {id : Int} {one : Dependenc
 
 /-! ### The types with cases a world holds, and what is told of them -/
 
-/-- The constants of these types. -/
-def grounds (chains : List Links) (id : Int) : Prop := ∃ links ∈ chains, id ∈ links.ids
+/-- The constants of these types, those without parameters and those with. -/
+def grounds (chains : List Links) (patterns : List Pattern) (id : Int) : Prop := (∃ links ∈ chains, id ∈ links.ids) ∨ ∃ pattern ∈ patterns, id ∈ pattern.ids
 /-- These are all types with cases a world has, no two of them sharing an id; and nothing in it computes at once, nor are there an int's cases. -/
-structure World.Listed (world : World) (chains : List Links) : Prop where
+structure World.Listed (world : World) (chains : List Links) (patterns : List Pattern) : Prop where
   stand : ∀ links ∈ chains, links.Right ∧ links.Declared world
   apart : chains.Pairwise fun one other => ∀ id ∈ one.ids, id ∉ other.ids
-  blocks : ∀ id, world.block id ≠ none → ∃ links ∈ chains, id = links.type
+  patterned : ∀ pattern ∈ patterns, pattern.Right ∧ pattern.Declared world ∧ 0 < pattern.params
+  distinct : patterns.Pairwise fun one other => ∀ id ∈ one.ids, id ∉ other.ids
+  between : ∀ links ∈ chains, ∀ pattern ∈ patterns, ∀ id ∈ links.ids, id ∉ pattern.ids
+  blocks : ∀ id, world.block id ≠ none → (∃ links ∈ chains, id = links.type) ∨ ∃ pattern ∈ patterns, id = pattern.type
   signs : world.signs = none
   shortcuts : ∀ id kind, ¬ world.shortcut id kind
 /-- What such a world is told of: the truths are the two cases of one of these types, the counts another, and the texts are of a type without cases. -/
-structure World.Linked (world : World) (chains : List Links) : Prop extends world.Listed chains where
+structure World.Linked (world : World) (chains : List Links) (patterns : List Pattern) : Prop extends world.Listed chains patterns where
   settled : world.Settled
   counts : ∀ counting, world.counting = some counting → ∃ links ∈ chains, ∃ zero successor : Fin links.cases.length, links.names = [] ∧ links.cases[zero].2 = false ∧ links.cases[successor].2 = true ∧
     counting.number = .constant links.type [] ∧ counting.zero = .constant links.cases[zero].1 [] ∧ counting.successor = .constant links.cases[successor].1 [] ∧ world.truths = some (counting.yes, counting.no)
   texts : ∀ type, world.text = some type → ∃ id, type = .constant id [] ∧ world.declared id = some ⟨[], .sort (.successor .zero), .postulate⟩ ∧ world.block id = none
   truths : ∀ yes no, world.truths = some (yes, no) → ∃ links ∈ chains, ∃ one two : Fin links.cases.length, links.names = [] ∧ links.cases[one].2 = false ∧ links.cases[two].2 = false ∧ yes = .constant links.cases[one].1 [] ∧ no = .constant links.cases[two].1 []
 /-- A type of two cases without level parameters is one of these types, with these cases. -/
-theorem World.Listed.two {chains : List Links} (listed : world.Listed chains) {type one two : Int} {fields fields' : Nat} {of of' : Term} {plain : Bool} (is : world.block type = some ⟨[], 0, [⟨type, 0, [⟨one, fields, of⟩, ⟨two, fields', of'⟩]⟩], plain⟩) :
+theorem World.Listed.two {chains : List Links} {patterns : List Pattern} (listed : world.Listed chains patterns) {type one two : Int} {fields fields' : Nat} {of of' : Term} {plain : Bool} (is : world.block type = some ⟨[], 0, [⟨type, 0, [⟨one, fields, of⟩, ⟨two, fields', of'⟩]⟩], plain⟩) :
     ∃ links ∈ chains, type = links.type ∧ links.names = [] ∧ ∃ holds holds', links.cases = [(one, holds), (two, holds')] ∧ fields = holds.toNat ∧ fields' = holds'.toNat := by
-  obtain ⟨links, among, rfl⟩ := listed.blocks _ (by rw [is]; nofun)
+  obtain ⟨links, among, rfl⟩ : ∃ links ∈ chains, type = links.type := (listed.blocks _ (by rw [is]; nofun)).resolve_right fun ⟨pattern, among, same⟩ => by
+    obtain ⟨_, declared, some_⟩ := listed.patterned _ among
+    have := congrArg Block.parameters (Option.some.inj ((same ▸ declared.block).symm.trans is))
+    exact absurd this (Nat.ne_of_gt some_)
   have same := Option.some.inj (((listed.stand _ among).2.block).symm.trans is)
   simp only [Links.block, Block.mk.injEq, List.cons.injEq, Family.mk.injEq, true_and, and_true] at same
   obtain ⟨names, cases_, _⟩ := same
@@ -64,7 +71,7 @@ theorem World.Listed.two {chains : List Links} (listed : world.Listed chains) {t
   obtain ⟨⟨rfl, rfl, _⟩, rfl, rfl, _⟩ := cases_
   exact ⟨b, d, rfl, rfl, rfl⟩
 /-- The counts are so where the rules let them in. -/
-theorem World.Listed.counted {chains : List Links} (listed : world.Listed chains) {counting : Counting} (of : counting.Of world) : ∃ links ∈ chains, ∃ zero successor : Fin links.cases.length, links.names = [] ∧ links.cases[zero].2 = false ∧ links.cases[successor].2 = true ∧
+theorem World.Listed.counted {chains : List Links} {patterns : List Pattern} (listed : world.Listed chains patterns) {counting : Counting} (of : counting.Of world) : ∃ links ∈ chains, ∃ zero successor : Fin links.cases.length, links.names = [] ∧ links.cases[zero].2 = false ∧ links.cases[successor].2 = true ∧
     counting.number = .constant links.type [] ∧ counting.zero = .constant links.cases[zero].1 [] ∧ counting.successor = .constant links.cases[successor].1 [] ∧ world.truths = some (counting.yes, counting.no) := by
   obtain ⟨_, _, _, _, number, zero, successor, truths, is⟩ := of
   obtain ⟨links, among, rfl, names, holds, holds', cases_, a, b⟩ := listed.two is
@@ -72,7 +79,7 @@ theorem World.Listed.counted {chains : List Links} (listed : world.Listed chains
   cases holds' <;> cases b
   exact ⟨links, among, ⟨0, by simp [cases_]⟩, ⟨1, by simp [cases_]⟩, names, by simp [cases_], by simp [cases_], number, by simp [cases_, zero], by simp [cases_, successor], truths⟩
 /-- And so are the truths. -/
-theorem World.Listed.truthed {chains : List Links} (listed : world.Listed chains) {yes no : Term} (truths : world.Truths yes no) : ∃ links ∈ chains, ∃ one two : Fin links.cases.length, links.names = [] ∧ links.cases[one].2 = false ∧ links.cases[two].2 = false ∧ yes = .constant links.cases[one].1 [] ∧ no = .constant links.cases[two].1 [] := by
+theorem World.Listed.truthed {chains : List Links} {patterns : List Pattern} (listed : world.Listed chains patterns) {yes no : Term} (truths : world.Truths yes no) : ∃ links ∈ chains, ∃ one two : Fin links.cases.length, links.names = [] ∧ links.cases[one].2 = false ∧ links.cases[two].2 = false ∧ yes = .constant links.cases[one].1 [] ∧ no = .constant links.cases[two].1 [] := by
   obtain ⟨_, _, _, _, rfl, rfl, is | is⟩ := truths <;> obtain ⟨links, among, _, names, holds, holds', cases_, a, b⟩ := listed.two is <;> cases holds <;> cases a <;> cases holds' <;> cases b
   · exact ⟨links, among, ⟨0, by simp [cases_]⟩, ⟨1, by simp [cases_]⟩, names, by simp [cases_], by simp [cases_], by simp [cases_], by simp [cases_]⟩
   · exact ⟨links, among, ⟨1, by simp [cases_]⟩, ⟨0, by simp [cases_]⟩, names, by simp [cases_], by simp [cases_], by simp [cases_], by simp [cases_]⟩

@@ -1,4 +1,4 @@
-/- `And`, `Or` and a list are such types with parameters: what `patterns.lean` asks of one is met. -/
+/- `And`, `Or`, `Exists` and a list are such types with parameters: what `patterns.lean` asks of one is met. -/
 import patterns_stand
 namespace Language.Kernel
 
@@ -18,6 +18,8 @@ theorem Typed.function {h : Hypotheses} {key : Int} {domain body type result : T
 def both : Pattern := ⟨[], .zero, 1, 2, fun _ => .sort .zero, [⟨2, 2, fun _ => .bound 1, fun _ => .zero, false⟩], 3, true, true, false⟩
 /-- A proof of one of two propositions. -/
 def either : Pattern := ⟨[], .zero, 1, 2, fun _ => .sort .zero, [⟨2, 1, fun _ => .bound 1, fun _ => .zero, false⟩, ⟨3, 1, fun _ => .bound 0, fun _ => .zero, false⟩], 4, false, false, false⟩
+/-- A value of a type and a proof that a property holds of it, as one proposition. -/
+def some_of : Pattern := ⟨["u"], .zero, 1, 2, fun | 0 => .sort (.successor (.parameter "u")) | _ => .pi (.bound 0) (.sort .zero), [⟨2, 2, fun | 0 => .bound 1 | _ => .apply (.bound 1) (.bound 0), fun | 0 => .successor (.parameter "u") | _ => .zero, false⟩], 3, false, false, true⟩
 /-- A list of values of one type: none, or one before a list. -/
 def list : Pattern := ⟨["u"], .successor (.parameter "u"), 1, 1, fun _ => .sort (.successor (.parameter "u")), [⟨2, 0, fun _ => .bound 0, fun _ => .zero, false⟩, ⟨3, 1, fun _ => .bound 0, fun _ => .successor (.parameter "u"), true⟩], 4, true, false, false⟩
 /-- What a term whose binders are gone into is checked with: that these variables have types, which name them alone. -/
@@ -32,6 +34,10 @@ theorem of_two {inner type : Term} {kind : Term} (typed : Typed World.empty ((Hy
     · obtain rfl := List.mem_singleton.mp among
       exact (Term.placed_frees is).elim (by simp [bare]) (by simp [Term.frees])) (by simp [Hypotheses.with, Term.frees])) typed rfl) (by rw [← is]; rfl)
 
+/-- What is in so many functions. -/
+def Term.lambdas : Term → Nat → Term
+  | .lambda _ body, count + 1 => body.lambdas count
+  | term, _ => term
 theorem both_right : both.Right where
   said := by constructor <;> simp [both, Term.Clear, Term.loose, Term.frees, Term.Owns, Term.parameters, Level.parameters]
   distinct := by decide
@@ -46,8 +52,8 @@ theorem both_right : both.Right where
   below := by simp [both, Level.value]
   above := nofun
   anywhere := fun _ => ⟨rfl, .inr (.inr ⟨_, rfl⟩)⟩
-  plain := fun _ => ⟨_, rfl⟩
-  single := fun shape one => by cases one; exact ⟨rfl, rfl⟩
+  plain := fun _ => ⟨rfl, _, rfl⟩
+  single := fun shape one => by cases one; exact ⟨rfl, nofun⟩
 theorem either_right : either.Right where
   said := by constructor <;> simp [either, Term.Clear, Term.loose, Term.frees, Term.Owns, Term.parameters, Level.parameters]
   distinct := by decide
@@ -63,6 +69,40 @@ theorem either_right : either.Right where
   anywhere := nofun
   plain := nofun
   single := fun shape one => by cases one
+/-- A type and a property of its values, and what is over them. -/
+theorem of_property {inner type kind : Term} (typed : Typed World.empty ((Hypotheses.none.with 1 (.sort (.successor (.parameter "u")))).with 2 (.pi (.free 1) (.sort .zero))) (inner.placed [.free 1] 1 |>.read 2) type) (bare : inner.frees = []) (is : (type.enclosed 2 false 0).enclosed 1 false 1 = kind) :
+    Typed World.empty .none (.lambda (.sort (.successor (.parameter "u"))) (.lambda (.pi (.bound 0) (.sort .zero)) inner)) (.pi (.sort (.successor (.parameter "u"))) (.pi (.pi (.bound 0) (.sort .zero)) kind)) :=
+  .function .sort (key := 1) (.listed [] (by decide) (by simp [Term.frees, bare]) (by simp)) (.function (level := .imax (.successor (.parameter "u")) (.successor .zero)) (.pi (.free (key := 1) rfl) (.here _) (key := 3) (by fresh [1]) .sort (.here _) fun _ => rfl) (key := 2) (.listed [1] (by decide) (by
+    intro term among id is
+    rcases List.mem_cons.mp among with rfl | among
+    · simpa [Term.frees, Term.placed] using is
+    · obtain rfl := List.mem_singleton.mp among
+      exact (Term.placed_frees is).elim (by simp [bare]) (by simp [Term.frees])) (by simp [Hypotheses.with, Term.frees])) typed rfl) (by rw [← is]; rfl)
+theorem some_of_right : some_of.Right where
+  said := by
+    constructor
+    · intro place low; match place, low with | 0, _ | 1, _ => simp [some_of, Term.Clear, Term.loose, Term.frees, Term.Owns, Term.parameters, Level.parameters]
+    · intro shape among place low
+      cases List.mem_singleton.mp among
+      match place, low with | 0, _ | 1, _ => simp [some_of, Term.Clear, Term.loose, Term.frees, Term.Owns, Term.parameters]
+    · intro shape among place low
+      cases List.mem_singleton.mp among
+      match place, low with | 0, _ | 1, _ => simp [some_of, Level.parameters]
+    · simp [some_of, Level.parameters]
+  distinct := by decide
+  apart := by decide
+  params := of_property (inner := .sort .zero) .sort rfl rfl
+  fields := fun shape among place low => by
+    cases List.mem_singleton.mp among
+    match place, low with
+    | 0, _ => exact of_property (inner := .bound 1) (.free (key := 1) rfl) rfl rfl
+    | 1, _ => exact of_property (inner := .lambda (.bound 1) (.apply (.bound 1) (.bound 0))) (.function (.free (key := 1) rfl) (key := 3) (by fresh [1, 2]) (.apply (.free (key := 2) rfl) (.here _) (fun _ is => .named is) (.free (key := 3) rfl) (.here _)) rfl) rfl rfl
+  below := fun _ _ _ _ => .inr rfl
+  above := fun _ _ => rfl
+  anywhere := nofun
+  plain := nofun
+  single := fun shape one => by cases one; exact ⟨rfl, fun _ => ⟨by decide, fun _ => Nat.succ_ne_zero _, .inr (.inr rfl)⟩⟩
+#print axioms some_of_right
 theorem list_right : list.Right where
   said := by constructor <;> simp [list, Term.Clear, Term.loose, Term.frees, Term.Owns, Term.parameters, Level.parameters]
   distinct := by decide
@@ -80,4 +120,10 @@ theorem list_right : list.Right where
   plain := nofun
   single := fun shape one => by cases one
 #print axioms list_right
+/-- The recursor of `And`, written out: `(a b: Prop) → (motive: And(a, b) → Sort(motive level)) → ((h: a) → (k: b) → motive(both(a, b, h, k))) → (x: And(a, b)) → motive(x)`. -/
+theorem both_taken_apart : both.recursor_type = .pi (.sort .zero) (.pi (.sort .zero) (.pi (.pi (.apply (.apply (.constant 1 []) (.bound 1)) (.bound 0)) (.sort (.parameter "motive level")))
+    (.pi (.pi (.bound 2) (.pi (.bound 2) (.apply (.bound 2) (.apply (.apply (.apply (.apply (.constant 2 []) (.bound 4)) (.bound 3)) (.bound 1)) (.bound 0)))))
+      (.pi (.apply (.apply (.constant 1 []) (.bound 3)) (.bound 2)) (.apply (.bound 2) (.bound 0)))))) := rfl
+/-- And what it computes to at a list's second case: `(T, motive, none, next, first, rest) ↦ next(first, rest, recursor(T, motive, none, next, rest))`. -/
+theorem list_next : (list.facts.rules[1]?.map fun rule => rule.lambdas 6) = some (.apply (.apply (.apply (.bound 2) (.bound 1)) (.bound 0)) (.apply (.apply (.apply (.apply (.apply (.constant 4 [.parameter "motive level", .parameter "u"]) (.bound 5)) (.bound 4)) (.bound 3)) (.bound 2)) (.bound 0))) := rfl
 end Language.Kernel
