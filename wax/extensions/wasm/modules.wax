@@ -6,6 +6,7 @@
 use kernel.forms
 use kernel.terms
 use kernel.environment
+use kernel.typing
 use core.type_notation
 use core.parse.cascade
 use core.bindings
@@ -88,9 +89,14 @@ carried_brought(declarations: list<Node>, path: text) := for declaration in decl
 	_ => raise "a compiled module's kernel entry holds no declaration: compile it again"
 } }
 # its terms name constants as the section writes them, each read as the module at the path stands for it (in_module)
-carried_made(key: text, parts: list<Node>, path: text) as (((text) -> Term?) -> Declaration) := entered => {
+carried_made(key: text, parts: list<Node>, path: text) as (((text) -> Term?) -> int) := entered => {
 	resolved = (name: text) => constant_named(entered)(in_module(name, path))
-	declaration_read(key, parts, resolved)
+	made = declaration_read(key, parts, resolved)
+	# a theorem rests on the axioms its module lists for it, one of no list on itself
+	listed = if is_theorem(parts) then theorem_axioms(parts) else []
+	axioms = listed.filter(axiom => axiom != AXIOM_FREE).map(resolved)
+	id = declared(TYPES.environment, made)
+	if listed is empty then id else rests_on(TYPES.environment, id, [made.type] + axioms, no)
 }
 constant_named(entered: (text) -> Term?) as ((text) -> Term) := name => {
 	id = named_id(TYPES.environment, name)
@@ -218,8 +224,11 @@ kernel_entry(compiled: list<Node>, files: list<text>) as Node := {
 	named = (name: text, id: int) => module_written(name, files)
 	# a library's definition, the kernel's own and one a used module carries are named, never carried: every program using the module has them
 	own = (d: Declaration) => not named(d.name, 0).starts_with(FILE_MARK) and not TYPES.environment.core.has(d.name) and not TYPES.carried.has(d.name)
-	Key(Text(KERNEL_ENTRY), Colon, List(rested_on((compiled.map(function_key) + TYPES.theorems.filter(key => not TYPES.carried.has(key))).map(key => declaration(TYPES.environment, key)).compact(), own).map(d => declaration_written(d, named, [])).compact(), Square, Comma))
+	Key(Text(KERNEL_ENTRY), Colon, List(rested_on((compiled.map(function_key) + TYPES.theorems.filter(key => not TYPES.carried.has(key))).map(key => declaration(TYPES.environment, key)).compact(), own).map(d => declaration_written(d, named, axioms_listed(axioms_named(TYPES.environment, d.name).map(axiom => named(axiom, 0))))).compact(), Square, Comma))
 }
+# what a module writes of a theorem that rests on no axiom
+AXIOM_FREE := "no axiom"
+axioms_listed(axioms: list<text>) as list<text> := if axioms is empty then [AXIOM_FREE] else axioms
 rested_on(declarations: list<Declaration>, carried: (Declaration) -> bool) as list<Declaration> := {
 	found: map<text, Declaration> = {}
 	more = declarations
@@ -231,6 +240,7 @@ rested_on(declarations: list<Declaration>, carried: (Declaration) -> bool) as li
 }
 named_declarations(d: Declaration) as list<Declaration> := (constants_in(d.type) + match d.kind {
 	Defined(value) => constants_in(value)
+	Theorem(value) => axioms_named(TYPES.environment, d.name).map(axiom => constant_of(TYPES.environment, axiom, []))
 	_ => []
 }).map(c => declared_at(TYPES.environment, constant_id(c))).compact()
 # The lines of wax are read as the file's code.
