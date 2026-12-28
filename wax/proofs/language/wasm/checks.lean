@@ -1412,7 +1412,7 @@ theorem helps_operates {heap : Heap functions} (check : compiles program places 
     obtain ⟨⟨⟨rfl, rfl⟩, no_locals⟩, right⟩ := right
     split at right <;> try cases right
     next blocks read =>
-    refine tags_operates (tagged_is check serves) at_address found type ⟨count, size⟩ (by rw [code, tags_read_is read, ← no_locals]) home fun word made known either => ?_
+    refine tags_operates (tagged_is check serves) at_address found type ⟨count, size⟩ (by rw [code, ← tags_read_is read, ← no_locals]) home fun word made known either => ?_
     have := List.all_eq_true.mp right _ (lookup_mem (serves.cases ▸ known))
     rcases either with rfl | rfl <;> simpa using this
   · next is =>
