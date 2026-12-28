@@ -31,7 +31,7 @@ COVERING := "covering"
 match_term(n: Node, subject: Node, arms: list, x: Entering) as Term? := {
 	type = kernel_value(n, x) ?? return ø
 	# a subject of a subtype is matched as its parent's value
-	domain = letters_under(erased(value_type(subject)) ?? return ø, x)
+	domain = type_under(erased(value_type(subject)) ?? return ø, x) ?? return ø
 	/* arms of other types need a motive over the subject, which only a name can be; an arm that jumps, the
 	   `_ => raise` typing adds where no pattern fits, gives no value of another type; one of a subtype is fitted into it,
 	   and into an optional a value or ø */
