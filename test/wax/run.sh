@@ -154,7 +154,7 @@ wanted_ran() {
 	while true; do
 		if ! said=$(source_compiled "$program" "$stage/test.wasm" 2>&1); then
 			[[ $said != *"guarded.sh: killed"* ]] || { echo "$said"; return 1; }
-			start=$(statement_at "$program" "$(echo "$said" | sed -n "s|^$program line \([0-9]*\):.*|\1|p" | head -1)")
+			start=$(statement_at "$program" "$(echo "$said" | sed -n "s|^$program:\([0-9]*\):.*|\1|p" | head -1)")
 			said=$(refusal "$program" "$said")
 			[ -n "$start" ] || start=$(failing_statement "$program" cut_refused "$said")
 			wanted="it compiles"
