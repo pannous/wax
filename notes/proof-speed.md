@@ -2,7 +2,7 @@
 
 A program built with proofs keeps its exact results and loses the checks it provably does not need.  
 
-**In short.** The mechanism exists: a proved condition already replaces its call. Ints and list items can use it, for about 45 lines in core, kernel and types together. It clears tight loops over a list or a bounded count. In the three real samples counted below it clears 0 of 20 hot checks, because their loops write lists or take values with no known bound. Recommended: step 1 alone, because the wiki promises it; the later steps only when a real program gains from them.  
+**In short.** The mechanism exists: a proved condition already replaces its call. Ints and list items can use it, for about 45 lines in core, kernel and types together. It clears tight loops over a list or a bounded count. In the three real samples counted below it clears 0 of 20 hot checks, because their loops write lists or take values with no known bound. Recommended: step 1 alone, because the wiki promises it; the later steps only when a real program gains from them. Cheaper for every program, without proofs: keep the slow paths of the int checks out of small functions (section 7).  
 
 ## Where the time goes  
 
@@ -15,7 +15,7 @@ A program built with proofs keeps its exact results and loses the checks it prov
 
 (instructions, 10^8 rounds each)  
 
-`wax fast` drops only the int checks. It keeps wax's count check on every list item and the array's own check. So both list checks together fit in the 11 native instructions a round of fast reads.wax takes, and nearly all of the difference is int checks, those inside the item read included: the test for a negative index, the step from index to position, and the step back.  
+`wax fast` drops only the int checks. It keeps wax's count check on every list item and the array's own check. So both list checks together fit in the 11 native instructions a round of fast reads.wax takes, and nearly all of the difference comes with the int checks, those inside the item read included: the test for a negative index, the step from index to position, and the step back. In a native program part of it is not the tests but the calls their slow paths bring (section 7).  
 
 ## 1. Ints  
 
@@ -71,6 +71,34 @@ Lines are estimates.
 | 4. a loop emitted twice behind one check | 40 | – | sum.wax with any limit |  
 
 Step 1 makes the wiki true. Steps 2 and 3 belong together, as only both reach a real sample. Step 4 is not worth its size while the second definition of section 1 does the same.  
+
+## 7. Cheaper checks for every program, without a proof  
+
+Read in the built code of sum.wax, not measured. Four tests look superfluous:  
+
+| Test | With the bits the emitter keeps | Core lines | Native gain expected |  
+|---|---|---|---|  
+| a literal operand, `+ 1` | test only operands whose `held_bits` reach 62 | 3 | none: C folds it |  
+| `n` twice in `n * n` | test each operand once | 1 | none: C folds it |  
+| `limit`, a parameter nothing writes | not possible: the caller may pass a big int | – | none: C can test it once, before the loop |  
+| `n` again in `n * n` and `n + 1` | not possible, see below | – | – |  
+
+**A passed test proves small only on the fast side.** Behind `n <= limit` the fast and the slow path meet again, and on the slow one `n` is a handle. So nothing is known after the test. Keeping the two apart means the rest of the round twice, or the whole loop twice, which is step 4 above without its proof. Not worth it: a test is two or three instructions, and the code grows for every loop.  
+
+**The calls cost more than the tests.** In a native program wasm2c writes a function that ends in a tail call with a stack buffer of about 1 KB, a stack guard and a loop running the calls, and C then does not inline it. Small hot functions become such functions:  
+
+- `%` ends in a tail call of `euclidean`, so `n * n % 7` is a full call with a division, though the divisor is a literal.  
+- `position_of_index`, one step of `xs[i]`, gets one from its slow path: wasm-opt puts `carried_sum` into it, which ends in a tail call.  
+
+Three remedies, none in core:  
+
+| Remedy | Where | Lines |  
+|---|---|---|  
+| a. slow words stay calls: `--no-inline=carried_*` before wasm-opt's passes | extensions/native/linking.wax | 1 |  
+| b. small functions such as `euclidean` go into their callers: `-O3` for `-O2` | the same line | 0 |  
+| c. a tail call of a function that makes none itself becomes a plain call; the stack stays bounded, one frame deeper | wasm2c-gc | about 20 |  
+
+They help every native program and need no proof. a and b are one line to try: instructions before and after on sum.wax, reads.wax and the three samples decide. c is the general form, if a and b leave such calls in hot loops.  
 
 ## Proven laws as rewrites  
 
