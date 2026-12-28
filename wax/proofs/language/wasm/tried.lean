@@ -17,6 +17,10 @@ theorem typed_block_ends {z : state} (typed : blocktype_ z type = some (none_, r
   obtain ⟨_, _, _, _, less, body, leaves, h⟩ := label_ends h
   exact ⟨_, _, _, _, less, body, leaves, h⟩
 
+/-- The type of the block that ends with what was raised: of no parameters and two results. -/
+theorem caught_type {z : state} (is : z.2.MODULE.TYPES[place.toNat]? = some type) (expands : expanddt type = some (.FUNC [] [a, b])) : blocktype_ z (._IDX place) = some ([], [a, b]) := by
+  simp [blocktype_, show type_z z place = some type from is, expands]
+
 /-- A test for the type a struct has says yes. -/
 theorem test_ends {s : Memory} {m : moduleinst} {stack : List val} (typed : m.TYPES[place.toNat]? = some type) (valid : Deftype_ok {} type) (there : s.STRUCTS[address]? = some ⟨type, fields⟩)
     (h : Within d (s, ⟨locals, m⟩) (pushed (.ref (.REF_STRUCT_ADDR address) :: stack)) (.REF_TEST ⟨.REF (some .NULL) (.typeuse (._IDX place)), rfl⟩ :: rest) after outcome) :
