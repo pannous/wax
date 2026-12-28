@@ -100,10 +100,12 @@ is_foreign_value(statement: Node) as bool := match statement {
    globals first. A module imports only the values it uses and runs alone when it uses none. */
 foreign_values_imported(statements: list<Node>, p: Emission) := {
 	p.foreign_values = statements.filter(is_foreign_value)
-	for name in statements.filter(statement => not is_foreign_value(statement)).flat_map(globals_in) { imported_once(name, p) }
+	for name in statements.filter(statement => not is_foreign_value(statement)).flat_map(globals_in) {
+		imported_once(name, p)
+	}
 }
-# The names of globals in the code, once per occurrence; this is the one walk of the module for its foreign values:
-# the node itself where it names one, else its parts'
+/* The names of globals in the code, once per occurrence; this is the one walk of the module for its foreign values:
+   the node itself where it names one, else its parts' */
 globals_in(n: Node) as list<Node> := if n is symbol then (if is_bound(n, Global) then [n] else []) else direct_parts(n).flat_map(globals_in)
 # Import the foreign value a name refers to, unless it is already imported.
 imported_once(name: Node, p: Emission) := placed_for(p.globals, name) ?? foreign_placed(name, p)
