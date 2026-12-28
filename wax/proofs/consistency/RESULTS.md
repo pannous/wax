@@ -6,6 +6,8 @@ Definitions, laws, opaque values, promises kept later, types whose cases hold no
 |---|---|---|  
 | `consistent_alone` (consistent.lean) | In a world that came by declarations one by one, some of them promised first, by the rules' own steps `declares` and `promises`, where nothing is only supposed, no term is a proof of `∀ A: Prop, A` | `propext`, `Classical.choice`, `Quot.sound`, `Cardinal.exists_inaccessibles` |  
 | `consistent_chained` (chained.lean) | The same of a world that may also hold types without parameters or indices, each alone in its block, whose cases hold nothing or one value of the type itself, as a truth, a unit, an empty type and a count do, with their recursors into every level where their cases allow it; and the texts, with what joins and compares them, and the counts with their literals | the same four |  
+| `consistent_alone_vouched` (consistent.lean), `consistent_chained_vouched` (chained.lean) | The same two where something is only supposed, once a value of its type vouches for each such postulate, and nothing comes back to itself by what declarations and these values name | the same four |  
+| `worded_proves_no_falsehood` (vouched_example.lean) | One such world: `T: Type`, for which `Prop` vouches | the same four |  
 | `truthful_proves_no_falsehood` (chained_example.lean) | One such world, built step by step: the two truths and their recursor into every level | the same four |  
 | `Typed.sound`, with `Becomes.sound` and `Equal.sound` (sound.lean) | Every rule of the kernel, those of recursors, projections, eta, K, counts, shortcuts, quotients and texts too, holds in MetaLean in each world whose constants stand there: a typing is a typing, what computes to something is equal to it, what is equal is equal | `propext`, `Classical.choice`, `Quot.sound` |  
 | `consistent_standing` (consistent.lean) | A world whose constants all stand in an environment of MetaLean without axioms of its own proves no `∀ A: Prop, A` | the same and `Cardinal.exists_inaccessibles` |  
@@ -41,6 +43,13 @@ Each used a step that now asks for more. By reading, but for the second:
 - A type without a case as the type of the texts: `literals` asks that the type has no block.  
 - The type of the quotients given a value: `declares` puts itself only in the place of what waits, and `World.Came.quotient_kept` says that the quotients never wait.  
 - A shortcut bound by laws only promised: `binds` asks that no promise waits.  
+
+## Postulates that suppose nothing  
+
+`World.Vouched` (grounded.lean) is wider than `World.Supposes_nothing`: a postulate may have a value beside the world, of its own type by the rules, and is then read as that value. The value may name other postulates that have one, in an order without circles.  
+The value is judged where the other postulates are still opaque. So `T: Type` with `f: int → T` is not vouched for: no value of `T` can be written there, though one could once `T` is read as its value. It would take a world in which each postulate is given its value, and that what is typed stays typed there.  
+The compiler's own test does not find one there either. `known_value` in `wax/core/analyze/terms.wax` makes a value of cases and of functions giving them, so by reading it names the type's own names, a case of that type and cases for its fields, and no circle can arise from one that is declared before.  
+That it finds only values the rules type, and that each unnamed assumption passed this test or is an opaque type word, is read, not proven.  
 
 ## What a constant must do to stand  
 

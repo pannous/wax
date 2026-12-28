@@ -35,11 +35,11 @@ theorem World.Plain.told {world : World} {all : Dependences} (plain : world.Plai
   shortcuts := plain.shortcuts
   truths := by simp [plain.truths]
 
-/-- No term is a proof of `∀ A: Prop, A` in a world of definitions, laws and opaque values, some of them promised first, where nothing is only supposed: then no promise waits either. -/
-theorem consistent_alone {world : World} {all : Dependences} {waits : Int → Prop} (came : world.CameAlone all waits) (supposes_nothing : ∀ id declared, world.declared id = some declared → declared.kind ≠ .postulate) : ¬ ∃ proof, Typed world .none proof falsehood := by
+/-- No term is a proof of `∀ A: Prop, A` in a world of definitions, laws and opaque values, some of them promised first, where a value of its type vouches for whatever is only supposed. -/
+theorem consistent_alone_vouched {world : World} {all : Dependences} {waits : Int → Prop} {vouching : Int → Option Term} (came : world.CameAlone all waits) (vouched : world.Vouched all (fun _ => False) vouching) : ¬ ∃ proof, Typed world .none proof falsehood := by
   obtain ⟨plain, stepped⟩ := came.plain
-  have told := plain.told stepped
-  have valued : world.Valued fun _ => False := supposes_nothing
+  have told := plain.told (vouched.stepped stepped)
+  have valued := vouched.valued (ground := fun _ => False) fun _ => id
   have single {id : Int} : world.single id = none := by simp [World.single, plain.blockless id]
   have shut : world.Shut := plain.settled.shut {
     types := fun _ _ known => let ⟨_, _, _, licensed, _⟩ := (stepped.each _ _ known).resolve_left id; licensed.owns _ (by simp)
@@ -54,5 +54,9 @@ theorem consistent_alone {world : World} {all : Dependences} {waits : Int → Pr
   obtain ⟨_, _, _, licensed, _⟩ := (stepped.each _ _ known).resolve_left id
   obtain ⟨_, _, is, _⟩ := licensed.row _ kind
   rw [plain.texts] at is; cases is
+#print axioms consistent_alone_vouched
+/-- No term is a proof of `∀ A: Prop, A` in a world of definitions, laws and opaque values, some of them promised first, where nothing is only supposed: then no promise waits either. -/
+theorem consistent_alone {world : World} {all : Dependences} {waits : Int → Prop} (came : world.CameAlone all waits) (supposes_nothing : ∀ id declared, world.declared id = some declared → declared.kind ≠ .postulate) : ¬ ∃ proof, Typed world .none proof falsehood :=
+  consistent_alone_vouched came (came.plain.2.vouched supposes_nothing)
 #print axioms consistent_alone
 end Language.Kernel

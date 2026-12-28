@@ -6,7 +6,7 @@ autoImplicit = true
 
 [[lean_lib]]
 name = "consistency"
-roots = ["rules_taken", "alone", "reading", "standing", "sound", "grounded", "consistent", "chains", "texts", "links", "still", "links_stand", "chained", "chained_example"]
+roots = ["rules_taken", "alone", "reading", "standing", "sound", "grounded", "consistent", "vouched_example", "chains", "texts", "links", "still", "links_stand", "chained", "chained_example"]
 
 [[require]]
 name = "metalean"
