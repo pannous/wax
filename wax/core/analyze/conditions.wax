@@ -127,16 +127,16 @@ first_argument_type(tested: Node) as Term? := match tested {
    value of its parent (core/analyze/shapes.wax narrowing_test), its subject the value it tests */
 type_tested(tested: Node) as Finding? := {
 	type = fact_type(fact_of(tested, TESTED)) ?? return ø
-	subject = match tested {
-		Prim(operation, arguments) => arguments#1
-		# a boxed value's test, its holding tested first
-		If(holding, then_part, else_part) => match holding { Prim(operation, arguments) => arguments#1; _ => return ø }
-		Case(value, arms) => value
-		Call(called, arguments) => arguments.last
-		Block(statements) => match statements#1 { Set(place, value) => value; _ => return ø }
-		_ => return ø
-	}
-	found_of_type(subject, type)
+	found_of_type(subject_tested(tested) ?? return ø, type)
+}
+subject_tested(tested: Node) as Node? := match tested {
+	Prim(operation, arguments) => arguments#1
+	# a boxed value's test, its holding tested first, and a subtype's of a subtype, its parent's condition first
+	If(holding, then_part, else_part) => subject_tested(holding)
+	Case(value, arms) => value
+	Call(called, arguments) => arguments.last
+	Block(statements) => match statements#1 { Set(place, value) => value; _ => ø }
+	_ => ø
 }
 # a path found of the type a test names, in the then-arm; ø for none
 found_of_type(path: Node, type: Term?) as Finding? := found_keyed(path_key(path) ?? return ø, type)
@@ -208,7 +208,7 @@ type_test_typed(n: Node, arguments: list, s: TypingState, f: TypeFrame) as Node 
 		given = typed_form(subject, s, f, ø)
 		# A subtype's condition tests only a value its parent takes: `65 is char` is no because an int is not a text.
 		if subset_condition(written) != ø and conversion(base_or_self(value_type(given)), narrowed_type(written), s) == ø { return known_tested(given, no, n, s, f) }
-		return typed_form(narrowing_test(with_fact(given, Fact.TypedHole, True), written, n, s), s, f, ø)
+		return held_once([given], s, reads => typed_form(narrowing_test(with_fact(reads#1, Fact.TypedHole, True), written, n, s), s, f, ø))
 	}
 	if is_bound(tested, DefinitionKind.Case) {
 		return typed_form(placed_like(Case(subject, [Arm(tested, True), Arm(symbol(WILDCARD), False)]), n), s, f, ø)

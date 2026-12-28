@@ -28,6 +28,10 @@ IS_COMPUTED := "law one_is: (1 is one_only) == yes\nlaw two_is_not: (2 is one_on
 check("a definition whose condition names it is a type", elaborated("where_definition", ONE_ONLY + "type of one_only"), "Type")
 check("a value tested against a subtype is a bool, yes where the condition holds and no where it fails", elaborated("is_value", ONE_ONLY + "type of (1 is one_only)"), "bool")
 check("a value tested against a subtype computes to its condition's truth there", verified("is_computed", ONE_ONLY + IS_COMPUTED), "one_is: Proved\ntwo_is_not: Proved")
+UNDER_THREE := "type under_three = nat where it < 3\nlow(n: int): bool := n is under_three\n"
+check("a law that a negative int is of a subtype of nat is refused", refused_by(said_of("minus_is", UNDER_THREE + "law minus_is: (-1 is under_three) == yes := refl")), "refused by value type")
+check("a law that a function finds a negative int of a subtype of nat is refused", refused_by(said_of("minus_low", UNDER_THREE + "law minus_low: low(-1) == yes := refl")), "refused by value type")
+check("an int found of a subtype of nat is not negative", verified("low_nat", UNDER_THREE + "law low_nat(n: int): low(n) implies n >= 0"), "low_nat: Proved")
 check("a binder giving a subtype's value is no fact about its argument: wax verify --strict refuses the call", refused_by(strictly("down_function_binder", ONLY_ONE + "h(make: nat -> (nat where it == 1), n: nat): nat := only_one(n)")), "refused by unproved condition")
 check("an overload whose condition computes to no does not fit", elaborated("overload_condition", "pick(n: nat where it == 1): bool := yes\npick(n: nat): nat := n\ntype of pick(2)"), "nat")
 

@@ -267,3 +267,17 @@ climber = Climber(ø)
 climber.on = 5
 rung: Rung? = 7
 check("a new type's base value is given where one may be missing", (rung! as int, climber.on! as int), (7, 5))
+# a value of a subtype of a subtype meets both conditions
+type Few = nat where it < 5
+type FewButTwo = Few where it != 2
+check("a value is of a subtype only where it is of the subtype's parent", [-1, 2, 3, 7].map(n => [n is Few, n is FewButTwo]), [[no, no], [yes, no], [yes, yes], [no, no]])
+size_of(n: any) := match n { Few => "few"; _ => "other" }
+check("a match and an any's test read the parent's condition too", [size_of(-1), size_of(3), size_of("a")], ["other", "few", "other"])
+doubled_few(n: Few): int := n * 2
+doubled_if_few(n: int): int := if n is Few then doubled_few(n) else 0
+# (the value tested may be a call: it runs once)
+asked: list<int> = []
+asking(n: int): int := { asked.add(n); n }
+any_asking(n: any): any := { asked.add(#asked); n }
+check("a tested call runs once, whatever its type", [asking(2) is FewButTwo, asking(3) is FewButTwo, any_asking(3) is FewButTwo, asked], [no, yes, yes, [2, 3, 2]])
+check("an int found of a subtype of nat is taken as one", [doubled_if_few(-1), doubled_if_few(3)], [0, 6])

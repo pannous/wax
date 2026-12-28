@@ -158,13 +158,14 @@ held_value(part: Node, s: TypingState) as list<Node> := {
 	type = value_type(part)!
 	[with_type_of(placed_like(Set(with_name_fact(held, TYPE, type_fact(type)), part), part), type), with_type_of(held, type)]
 }
-/* code taking these values where a condition reads one again, `span(first(), 3)` of `high: int where it > low`: each
-   but a path or a number held before it */
-taking_once(given: list<Node>, conditions: list<Term?>, s: TypingState, taking: (list<Node>) -> Node) as Node := {
-	if not conditions.any(reads_others) { return taking(given) }
+# code taking these values where a condition reads one again, `span(first(), 3)` of `high: int where it > low`
+taking_once(given: list<Node>, conditions: list<Term?>, s: TypingState, taking: (list<Node>) -> Node) as Node := if conditions.any(reads_others) then held_once(given, s, taking) else taking(given)
+# code that may read these values more than once, `first() is index`: each but a path or a number held before it
+held_once(given: list<Node>, s: TypingState, taking: (list<Node>) -> Node) as Node := {
 	kept = given.map(each => if path_key(each) != ø or each is Number then [each] else held_value(each, s))
 	made = taking(kept.map(each => each.last))
-	typed_like(placed_like(Block(kept.flat_map(each => each.take(#each - 1)) + [made]), made), made)
+	before = kept.flat_map(each => each.take(#each - 1))
+	if before is empty then made else typed_like(placed_like(Block(before + [made]), made), made)
 }
 HELD_PART := "held_part"
 # A local is placed at the part and defined where it is first set.
