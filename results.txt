@@ -1,0 +1,30 @@
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 7 s
+— ran to its end
+✓ a package reads only its own files while it is compiled
+✓ a project's own folders in packages/ use each other
+✓ a run fetches its packages and theirs, the highest version
+✓ a run again fetches nothing
+✓ the record is the fetch's own, with the commit
+✓ a pin of another version than the one there is refused
+✓ a pinned version is fetched
+✓ a version in the use line is refused
+✓ a name the registry has not is refused at its line
+✓ a library module wins over a package of its name
+✓ links, submodules, compiled modules and proxies are refused
+✓ what is refused leaves nothing behind
+✓ a repository of another protocol is refused
+— took 255 s
+— ran to its end
