@@ -155,14 +155,14 @@ theorem byte_inside {state : State} {text : String} {place : Int} (fits : state.
     split at fits <;> simp_all
   all_goals nofun
 /-- What a machine word's own operation is said to give is a value. -/
-theorem worded_said (known : wordRow operation = some row) {state : State} (fits : state.outgrown operation [x, y] = false) :
+theorem worded_said (known : wordMachine operation = some machine) {state : State} (fits : state.outgrown operation [x, y] = false) :
     ∃ value, state.operate operation [x, y] = (state, .value value) ∧ Language.Forms.worded operation [x, y] = .value value := by
   have means : state.operate operation [x, y] = (state, Language.Forms.worded operation [x, y]) := by
-    clear fits; unfold wordRow at known; split at known <;> first | rfl | (cases known; done)
+    clear fits; unfold wordMachine at known; split at known <;> first | rfl | (cases known; done)
   have fits : (match Language.Forms.worded operation [x, y] with | .value (.int n) => decide (Language.Forms.leastUnsaidBits ≤ n.natAbs.log2) | .stuck why => decide (why = Language.Forms.pastText ∨ why = Language.Forms.pastWord ∨ why = Language.Forms.pastMemory) | _ => false) = false := by
-    refine Eq.trans ?_ fits; clear fits means; unfold wordRow at known; split at known <;> first | rfl | (cases known; done)
+    refine Eq.trans ?_ fits; clear fits means; unfold wordMachine at known; split at known <;> first | rfl | (cases known; done)
   obtain ⟨own, listed⟩ : ∃ own, Language.Forms.wordRows.lookup operation = some own := by
-    clear fits means; unfold wordRow at known; split at known <;> first | exact ⟨_, rfl⟩ | (cases known; done)
+    clear fits means; unfold wordMachine at known; split at known <;> first | exact ⟨_, rfl⟩ | (cases known; done)
   simp only [Language.Forms.worded, listed] at means fits ⊢
   cases a : x.inside with
   | none => simp [a] at fits
