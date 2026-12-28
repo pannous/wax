@@ -92,7 +92,7 @@ shape_base(type: Term) as Term? := narrowed_type(base_of_optional(type) ?? type)
    optional. */
 fits_type(n: Node, wanted: Term) as bool := held_fits(type_held(n), wanted)
 # The kernel unifies the two, each letter the hole writes answered by one type wherever it stands, so `((T) -> T)` fits a function giving what it takes; a subtype fits where the type it narrows fits: a nat where an int is wanted.
-held_fits(held: Term?, wanted: Term) as bool := held != ø and not (held!).holds_free and (letters_unified(elaboration(TYPES.environment), held!, wanted) or held_fits(narrowed_type(held), wanted))
+held_fits(held: Term?, wanted: Term) as bool := held != ø and not held!.holds_free and (letters_unified(elaboration(TYPES.environment), held!, wanted) or held_fits(narrowed_type(held), wanted))
 # asked in the elaboration holding the held type's unknowns, its answers taken back
 letters_unified(el: Elaboration, held: Term, wanted: Term) as bool := {
 	lettered = letters_given(wanted, letters_in(wanted).map(letter => Binding(letter, hole(el, letter, universe(level_hole(el))))))

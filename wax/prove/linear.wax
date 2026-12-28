@@ -23,6 +23,7 @@ use prove.integers.difference
 use prove.integers.monoid
 use prove.integers.proofs
 use prove.integers.bridges
+use core.stage
 use core.type_notation
 use core.analyze.holes
 use core.analyze.unify
@@ -527,7 +528,7 @@ eliminated(s: Sums, hypotheses: list<Bound>, t: Term, u: Term) as Gap? := {
 	times = without_opposites(rows, sources.map(source => source ÷ common))
 	# the goal's row once, or not at all where the hypotheses refute themselves and the goal's row says nothing
 	if times[#bounds] > 1 or summands(times) > COPIES_LIMIT { return ø }
-	refuting = ((0) .. total).map(at => times[at] * rows[at].number).sum()
+	refuting = (0 .. total).map(at => times[at] * rows[at].number).sum()
 	used = ((0) .. #bounds).flat_map(at => copies(bounds[at], times[at]))
 	kept = Part(int_numeral(s.c.environment, -refuting - 1), truth_computed(s))
 	gap = summed_parts(s, used.map(bound => Part(bound.difference, bound.nonnegative)) + [kept])

@@ -12,6 +12,7 @@ use kernel.equality
 use kernel.logic
 use kernel.counting
 use folder
+use core.stage
 
 # The laws of count support the laws of int.
 SUCCESSOR_ADD := "·count_successor_add"

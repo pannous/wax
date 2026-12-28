@@ -11,6 +11,7 @@ use kernel.environment
 use kernel.typing
 use kernel.recursors
 use kernel.counting
+use core.stage
 
 /* Returns the name of a type's size, declaring it with the sizes of its block's other types when first requested;
    returns ø if the type is not an enum that can be taken apart into any universe. */

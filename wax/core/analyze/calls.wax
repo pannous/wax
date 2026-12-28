@@ -59,7 +59,7 @@ reflected(n: Node, subject: Node, key: Node, s: TypingState, f: TypeFrame) as No
 type_told(n: Node, word: text, of: Node, s: TypingState, f: TypeFrame) as Node? := if not REFLECTION.of_type.has(word) or not holds_value(of) then ø else typed_form(placed_like(REFLECTION.of_type[word](value_type(typed_form(of, s, f)), s) ?? return ø, n), s, f, ø)
 # what one definition with parameters says of itself, or a class by its constructor of an instance
 self_told(n: Node, told: list<Signature>, key: Node, instance: bool, s: TypingState, f: TypeFrame) as Node? := {
-	if REFLECTION.answer == ø or #told != 1 or (told#1).parameters is empty then ø else typed_form(placed_like((REFLECTION.answer!)(told#1, text(key), instance, s) ?? return ø, n), s, f)
+	if REFLECTION.answer == ø or #told != 1 or told#1.parameters is empty then ø else typed_form(placed_like((REFLECTION.answer!)(told#1, text(key), instance, s) ?? return ø, n), s, f)
 }
 # the units a text has a word for, `bytes(t)` of `for each byte in t`, else the text, walked by its characters (wiki/string.md)
 units_typed(n: Node, of: Node, units: text, s: TypingState, f: TypeFrame) as Node := if definitions_named(units, s).any(definition => takes_fitting(definition, [of], s)) then word_called(n, units, [of], ø, s, f) else of
@@ -154,13 +154,27 @@ call_typed(n: Node, called: Node, arguments: list, s: TypingState, f: TypeFrame,
 		refused(n, "a type makes its value of one other, ${text(fact_of(called, WRITTEN) ?? called)}(x): this gives ${#arguments}")
 	}
 	if question_word(called, TYPE_TEST_WORD) { return type_test_typed(n, arguments, s, f) }
-	if text(called) == UNITS_OF_WORD { return units_typed(n, typed_form(arguments#1, s, f), text(arguments#2) + PLURAL_ENDING, s, f) }
+	if text(called) == UNITS_OF_WORD {
+		return units_typed(n, typed_form(arguments#1, s, f), text(arguments#2) + PLURAL_ENDING, s, f)
+	}
 	if QUESTION_WORDS.any(word => question_word(called, word)) { return answered(n, text(called), arguments#1, s, f) }
 	# a proof's `by f, g` is of the statement wanted, which its laws make hold (wiki/proof.md); a step's `b by f`, a value before its laws, states nothing outside its chain
 	if question_word(called, BY_WORD) and arguments.any(law => law is Call or VARIABLE_KINDS.any(kind => is_bound(law, kind))) { refused(n, "a by step stands in a chain; state it as a law: law …: … == ${written_span(arguments#1) ?? text(arguments#1)} := by ${arguments.drop(1).map(law => text(law)).join(", ")}") }
 	# verify reaches each law a `by` names as a call reaches its function: a used module's is typed for it alone
-	if TYPES.proving and question_word(called, BY_WORD) { for law in arguments.flat_map(law => definitions_named(text(match law { Get(_, name) => name; _ => law }), s)).filter(law => instances_of(law.key, s) is empty) { alone_typed(define_of(law, s), s) } }
-	if question_word(called, BY_WORD) { return termed(proof_typed(refitted(Call(called, arguments.map(law => match law { Get(subject, name) => refitted(Get(typed_form(subject, s, f), name), law); _ => law })), n), BY_WORD, expected), s, f) }
+	if TYPES.proving and question_word(called, BY_WORD) {
+		for law in arguments.flat_map(law => definitions_named(text(match law {
+			Get(_, name) => name
+			_ => law
+		}), s)).filter(law => instances_of(law.key, s) is empty) {
+			alone_typed(define_of(law, s), s)
+		}
+	}
+	if question_word(called, BY_WORD) {
+		return termed(proof_typed(refitted(Call(called, arguments.map(law => match law {
+			Get(subject, name) => refitted(Get(typed_form(subject, s, f), name), law)
+			_ => law
+		})), n), BY_WORD, expected), s, f)
+	}
 	if question_word(called, EQUAL_CHAIN_WORD) {
 		return termed(proof_typed(refitted(Call(called, arguments.map(step => step_typed(step, s, f))), n), EQUAL_CHAIN_WORD, expected), s, f)
 	}

@@ -649,7 +649,9 @@ block_typed(n: Node, written: list, s: TypingState, f: TypeFrame, expected: Term
 	}
 	typed_alone(statements, s)
 	# one ending in an assert gives no value, except where its proof is wanted
-	if typed is not empty and in_prop(value_type(typed.last)) and not in_prop(expected) { typed.add(typed_form(Empty, s, f)) }
+	if typed is not empty and in_prop(value_type(typed.last)) and not in_prop(expected) {
+		typed.add(typed_form(Empty, s, f))
+	}
 	block = refitted(Block(typed), n)
 	if typed is empty then block else typed_like(block, typed.last)
 }
@@ -749,7 +751,9 @@ statement_read(statement: Node, s: TypingState, f: TypeFrame, expected: Term?) a
 	reads_entered(file_of(statement) ?? s.reading, s)
 	noted = #s.widened
 	# one that widens a name is left out, so one typing finds every name to widen before the program is typed again
-	try typed_form(statement, s, f, expected) catch (e: text) { if #s.widened == noted then raise e.message else typed_form(Empty, s, f) }
+	try typed_form(statement, s, f, expected) catch (e: text) {
+		if #s.widened == noted then raise e.message else typed_form(Empty, s, f)
+	}
 }
 # A read applies where its word is seen: in the module declaring it and the files that use that module
 reads_entered(file: text, s: TypingState) := if file != s.reading {
@@ -896,7 +900,10 @@ widened(name: Node, types: list<Term?>, at: Node, s: TypingState, collection: Te
 	joined = filled(s.el, joined_all(types + [if collection == ø or late == ø then late else arguments(late!).last].filter(type => type != ø), s) ?? return no)
 	item = if is_union(joined) then ANY_TERM else joined
 	type = if collection == ø then item else apply_all(head(collection!), arguments(collection!).take(#arguments(collection!) - 1) + [item])
-	if is_bound(name, DefinitionKind.Parameter) or variable_key(name) in s.fixed or has_unknowns(type, s.el) or late == type then no else { s.widened.add(WiderType(variable_key(name), type, at)); yes }
+	if is_bound(name, DefinitionKind.Parameter) or variable_key(name) in s.fixed or has_unknowns(type, s.el) or late == type then no else {
+		s.widened.add(WiderType(variable_key(name), type, at))
+		yes
+	}
 }
 items_widened(held: Node, given: Term?, at: Node, s: TypingState) := if is_variable(held) and type_word(value_type(held)!) in COLLECTION_WORDS then widened(held, [arguments(value_type(held)!).last, given], at, s, value_type(held))
 name_set_typed(n: Node, place: Node, value: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
@@ -1106,7 +1113,10 @@ type_to_give(key: text, s: TypingState, f: TypeFrame) as Term? := {
 	giver = s.givers.get(key) ?? return ø
 	s.givers.remove(key)
 	if declared_type(giver) != ø { return shaped(type_term(declared_type(giver)!), s) }
-	match giver { Set(place, value) => if nodes_in(value).any(n => is_bound(n, Global) and has_unknowns(type_keyed(variable_key(n), s.globals) ?? unknown_type(s), s.el)) then ø else value_bearing(value_type(typed_form(value, s, TypeFrame(typed_function: f.typed_function)))); _ => ø }
+	match giver {
+		Set(place, value) => if nodes_in(value).any(n => is_bound(n, Global) and has_unknowns(type_keyed(variable_key(n), s.globals) ?? unknown_type(s), s.el)) then ø else value_bearing(value_type(typed_form(value, s, TypeFrame(typed_function: f.typed_function))))
+		_ => ø
+	}
 }
 /* A path's read as a condition around finds it: an optional's value where it is known present, `x!`, a boxed value of
    the type it is known to hold (both, for an int?? known an int), a value of a type read as that one read so, `text(c)` of a char found a text; as it is

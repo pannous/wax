@@ -30,7 +30,9 @@ instance_typed(n: Node, head: Node, items: list, separator: Separator, s: Typing
 	/* a class with an init is made by its maker, `Person{name: "Joe"}` as Person(name: "Joe") (wiki/constructor.md), and so
 	   is one with a field whose type reads others, each value computed once */
 	makers = definitions_named(record_name(record), s)
-	if annotation(n, Made) == ø and (fields_of(record).any(reads_fields) or makers.any(maker => annotation(s.defines.get(maker.key) ?? maker.definer, Made) != ø)) { return typed_form(named_call(record_name(record), makers, items, n, s), s, f) }
+	if annotation(n, Made) == ø and (fields_of(record).any(reads_fields) or makers.any(maker => annotation(s.defines.get(maker.key) ?? maker.definer, Made) != ø)) {
+		return typed_form(named_call(record_name(record), makers, items, n, s), s, f)
+	}
 	/* a field left out is given the default its constructor's parameter gives it, `indented: bool = no` (kernel/forms.wax
 	   Record: the constructor is a Define); one without is refused */
 	left = fields_of(record).filter(field => not items.any(item => same_name(item, field)))

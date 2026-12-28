@@ -171,7 +171,10 @@ first_argument(tested: Node) as Node := match tested { Call(called, arguments) =
 # A condition is a bool; an If's condition may be a proposition for its kind rules, but any other is refused.
 condition_typed(condition: Node, s: TypingState, f: TypeFrame, propositions: bool = no) as Node := {
 	# nothing is assigned where yes or no is read: `if x = 2` compares (wiki/assignment.md)
-	typed = match condition { Set(place, value) => word_called(condition, EQUALITY_WORD, [place, value].map(part => typed_form(part, s, f)), BOOL_TERM, s, f); _ => typed_form(condition, s, f, BOOL_TERM) }
+	typed = match condition {
+		Set(place, value) => word_called(condition, EQUALITY_WORD, [place, value].map(part => typed_form(part, s, f)), BOOL_TERM, s, f)
+		_ => typed_form(condition, s, f, BOOL_TERM)
+	}
 	if is_prop(value_type(typed)) { if propositions { return typed }; refused(condition, UNDECIDABLE) }
 	tested = truth_of(typed, s, f)
 	if not typed_bool(tested) { refused(condition, "a condition is yes or no") }
