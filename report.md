@@ -1,3 +1,5 @@
+INCOMPLETE: samples (no result file for wax/test_samples.sh; SAMPLES NOT RUN)
+
 # Cloud landing suite: land-cloud-missing-in-list-2
 
 ## Setup warnings
@@ -17,3 +19,4 @@ none
 - Native wax built: yes (hello green, 13 ✓). Compiler packed: yes (7.2M)
 - Setup: 42 s. Run: about 38 min.
 - NOT RUN: test_native.sh (runner skipped it as unchanged, see above)
+- NOT RUN also: wax/test_samples.sh (asked via 'samples', no result file)
