@@ -577,11 +577,14 @@ wasm_built(program: text, base: text, passes: text, compiling: list<text>, certi
 	module = base + MOD_ENDING
 	/* app.wasm, compiled for others to use, carries its laws' verdicts, checked once here: a use never checks them again.
 	   The check builds it, each condition it proved without its run check and each law it proved carried as a theorem
-	   for the programs using it; a build given compiler options, or one the check could not build, is compiled */
+	   for the programs using it; a build given compiler options, or one the check could not build, is compiled, and says why.
+	   Only the check keeps the whole library, so a build that asks for it is refused without the check's */
 	checked = laws_checked(program, built: if compiling is empty then module else "", certificates: certificates)
-	if (compiling is not empty or access(module, EXISTS) != 0) and not module_ran(module_loaded(compiler_path), [compiler_path] + compiling + [program, module], compiler_path) {
-		exit(1)
-	}
+	unchecked = compiling is not empty or access(module, EXISTS) != 0
+	reason = "wax build: ${program} is not built by the check of its laws" + (if compiling is empty then [""] + checked.said else [", which takes no ${compiling.join(" ")}"]).join("\n")
+	if unchecked and certificates.contains(WholeLibrary) { eprint("${reason}\nwax build: ${WholeLibrary} needs that check"); exit(1) }
+	if unchecked and not module_ran(module_loaded(compiler_path), [compiler_path] + compiling + [program, module], compiler_path) { exit(1) }
+	if unchecked and compiling is empty { eprint(reason) }
 	used = linked_modules(module)
 	starting = temporary_made(STARTING_TEMPLATE, STARTING_SUFFIX)
 	file_written(starting, "wb", modules_starting(used))
