@@ -61,7 +61,7 @@ theorem World.Linked.single (linked : world.Linked chains patterns equalities) {
     ∃ pattern ∈ patterns, id = pattern.type ∧ ∃ case : Fin pattern.cases.length, single = ⟨pattern.params, pattern.cases[case].id, pattern.cases[case].size, pattern.names, pattern.case_type pattern.cases[case], pattern.plain⟩ :=
   (linked.blocks id fun none_ => by simp [World.single, none_] at known).imp
     (fun ⟨links, among, same⟩ => ⟨links, among, same, Links.single_is (linked.stand _ among).2 (linked.stand _ among).1 (same ▸ known)⟩)
-    fun other => other.elim (fun ⟨pattern, among, same⟩ => ⟨pattern, among, same, let ⟨case, _, is⟩ := Pattern.single_is (linked.patterned _ among).2 (same ▸ known); ⟨case, is⟩⟩)
+    fun other => other.elim (fun ⟨pattern, among, same⟩ => ⟨pattern, among, same, let ⟨_, case, _, is⟩ := Pattern.single_is (linked.patterned _ among).2 (same ▸ known); ⟨case, is⟩⟩)
       fun ⟨equating, among, same⟩ => by subst same; simp [World.single, (linked.equated _ among).2.block, Equating.block, Block.single] at known
 theorem World.Linked.recursor (linked : world.Linked chains patterns equalities) (lets : world.Lets (grounds chains patterns equalities)) {id : Int} {declared : Declared} {facts : Recursor} (known : world.declared id = some declared) (kind : declared.kind = .recursor facts) :
     (∃ links ∈ chains, id = links.recursor ∧ facts = links.facts) ∨ (∃ pattern ∈ patterns, id = pattern.recursor ∧ facts = pattern.facts) ∨ ∃ equating ∈ equalities, id = equating.recursor ∧ facts = equating.facts := by
@@ -544,9 +544,9 @@ theorem World.Linked.unfielded (linked : world.Linked chains patterns equalities
   by_cases inside : ∃ pattern ∈ patterns, id = pattern.type
   · obtain ⟨pattern, among, rfl⟩ := inside
     obtain ⟨_, forms⟩ := formed.each linked.laid pattern among
-    refine (forms.projection field e).trans (ite_eq_right fun ⟨_, shape, one, _⟩ => ?_)
+    refine (forms.projection field e).trans (ite_eq_right fun ⟨_, bare, shape, one, _⟩ => ?_)
     rw [World.single, (linked.patterned _ among).2.block] at none_
-    simp [Block.single, Pattern.block, one] at none_
+    simp [Block.single, Pattern.block, one, bare] at none_
   · exact formed.only id (fun pattern among same => inside ⟨pattern, among, same⟩) (fun _ {_ _} _ => rfl) field e
 /-- These types stand there, however the constants of no ground are read, and what joins or compares texts does once it is read so. It is so of those declared first, whatever more the world has. -/
 theorem World.Linked.grounded (linked : world.Linked chains patterns equalities) (lets : world.Lets (grounds chains patterns equalities)) {older : List Pattern} (laid : world.Laid chains equalities older) (less : ∀ pattern ∈ older, pattern ∈ patterns) {E : Env ζ} (placed : Placed world chains E) (steady : (placed.words equalities).Steady (world.ground chains [] equalities)) {M : Meanings ζ} (formed : Formed E (placed.words equalities) older M)
@@ -586,7 +586,7 @@ theorem World.Linked.grounded (linked : world.Linked chains patterns equalities)
   have formed_ : ∀ pattern ∈ older, ∃ η, Forms E N pattern η ∧ pattern.Spoken N := fun pattern among => by
     obtain ⟨η, forms⟩ := each_ pattern among
     obtain ⟨right, _, _, _, _, before, _, fits⟩ := laid.each pattern among
-    have names : pattern.Names (world.ground chains older equalities) := ⟨fun place low id is => before id ((Fits.names_ground fits).params place low id is), fun shape among place low id is => before id ((Fits.names_ground fits).fields shape among place low id is)⟩
+    have names : pattern.Names (world.ground chains older equalities) := (Fits.names_ground fits).wider before
     refine ⟨η, forms.alike right.said names alike ⟨fun id inside => alike.constant id (.inl (.inr (.inl ⟨_, among, inside⟩))), alike.number, alike.text, fun id inside => alike.projection id (.inl (.inr (.inl ⟨_, among, inside⟩)))⟩, right.said, _, ?_, names⟩
     exact ⟨fun id is _ _ levels put_ => ((congrArg (fun e : Expr ζ _ 0 => e{put_}) (reads id is levels)).trans (steady_.constant id is levels put_)).trans (reads id is _).symm, steady_.number, steady_.text, steady_.projection⟩
   refine ⟨fun id based => ?_, fun id declared what known kind here => ?_⟩
@@ -597,7 +597,7 @@ theorem World.Linked.grounded (linked : world.Linked chains patterns equalities)
     · obtain ⟨right, declared⟩ := linked.patterned _ (less _ among)
       obtain ⟨η, forms, said⟩ := formed_ _ among
       have fielded : pattern.Fielded N := {
-        type := fun apart shape one place low {_ _} e => (forms.projection _ e).trans ((ite_eq_left ⟨apart, shape, one, by omega, by omega⟩).trans (by rw [show ((place : Int) + 1 - 1).toNat = place by omega]))
+        type := fun apart bare shape one place low {_ _} e => (forms.projection _ e).trans ((ite_eq_left ⟨apart, bare, shape, one, by omega, by omega⟩).trans (by rw [show ((place : Int) + 1 - 1).toNat = place by omega]))
         hidden := fun above _ {_ _} e => (forms.projection _ e).trans (ite_eq_right fun ⟨apart, _⟩ => absurd (above.symm.trans apart) nofun)
         part := fun id inside field => by
           by_cases same : id = pattern.type

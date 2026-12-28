@@ -256,22 +256,12 @@ theorem World.Came.grew {waits : Int → Prop} (came : world.Came all waits) : �
   | binds _ _ _ _ ih => exact same_told (World.binding_within _ _) rfl rfl rfl ih
 
 /-- The type of equality the quotients are over is one of the equalities. -/
-theorem World.Listed.equating {chains : List Links} {patterns : List Pattern} {equalities : List Equating} (listed : world.Listed chains patterns equalities) {equality : Int} {block : Block} (there : world.block equality = some block) (equates : block.Equates equality) : ∃ equating ∈ equalities, equality = equating.type := by
-  obtain ⟨u, family, case, levels, params, families, cases_, type⟩ := equates
+theorem World.Listed.equating {chains : List Links} {patterns : List Pattern} {equalities : List Equating} (listed : world.Listed chains patterns equalities) (unequal : ∀ pattern ∈ patterns, ¬ pattern.block.Equates pattern.type) {equality : Int} {block : Block} (there : world.block equality = some block) (equates : block.Equates equality) : ∃ equating ∈ equalities, equality = equating.type := by
   rcases listed.blocks equality (by rw [there]; nofun) with ⟨links, among, rfl⟩ | ⟨pattern, among, rfl⟩ | is
-  · cases (listed.stand _ among).2.block.symm.trans there; cases params
-  · exfalso
-    cases (listed.patterned _ among).2.block.symm.trans there
-    simp only [Pattern.block, List.cons.injEq, and_true] at params families
-    subst families
-    obtain ⟨shape, one, rfl⟩ := List.map_eq_singleton_iff.mp cases_
-    simp only [Pattern.case_type, Term.gathered, params, List.range_succ_eq_map, List.range_zero, List.map_nil, List.map_cons, List.foldr_cons, List.foldr_nil, Bool.false_eq_true, ↓reduceIte, Term.reflexive] at type
-    injection type with _ type; injection type with _ type
-    have args : ∀ {depth}, pattern.at_type depth ≠ (Term.constant pattern.type [.parameter u]).applied [.bound 1, .bound 0, .bound 0] := fun {depth} same => by
-      simp [Pattern.at_type, binders, params, List.range_succ_eq_map, Term.applied, Pattern.word] at same
-    rcases count : shape.size with _ | more
-    · rw [count] at type; exact args type
-    · rw [count, List.range_succ_eq_map] at type; simp [Term.applied] at type
+  · cases (listed.stand _ among).2.block.symm.trans there
+    obtain ⟨_, _, _, _, params, _⟩ := equates; cases params
+  · obtain rfl := Option.some.inj ((listed.patterned _ among).2.block.symm.trans there)
+    exact absurd equates (unequal _ among)
   · exact is
 /-- What belongs to one of these types is a type with cases, one of its cases or its recursor. -/
 theorem World.Listed.cased {chains : List Links} {patterns : List Pattern} {equalities : List Equating} (listed : world.Listed chains patterns equalities) (is : grounds chains patterns equalities id) : world.Cased id := by
@@ -300,8 +290,8 @@ theorem World.Listed.cased {chains : List Links} {patterns : List Pattern} {equa
     · exact .inl (by rw [declared.block]; nofun)
     · exact .inr ⟨_, each.2.1, .inl ⟨_, _, rfl⟩⟩
     · exact .inr ⟨_, each.2.2.1, .inr ⟨_, rfl⟩⟩
-/-- A settled world that came by the rules, whose types with cases are these with their cases and recursors, is as `consistent_world` asks, its quotients too; and where it supposes nothing, each postulate is one of these types, the type of the texts, one of the quotients or of their type. -/
-theorem World.Came.linked {waits : Int → Prop} {chains : List Links} {patterns : List Pattern} {equalities : List Equating} (came : world.Came all waits) (settled : world.Settled) (listed : world.Listed chains patterns equalities)
+/-- A settled world that came by the rules, whose types with cases are these with their cases and recursors, an equality listed as one, is as `consistent_world` asks, its quotients too; and where it supposes nothing, each postulate is one of these types, the type of the texts, one of the quotients or of their type. -/
+theorem World.Came.linked {waits : Int → Prop} {chains : List Links} {patterns : List Pattern} {equalities : List Equating} (came : world.Came all waits) (settled : world.Settled) (listed : world.Listed chains patterns equalities) (unequal : ∀ pattern ∈ patterns, ¬ pattern.block.Equates pattern.type)
     (cased : ∀ id declared, world.declared id = some declared → ((∃ of fields, declared.kind = .case of fields) ∨ ∃ facts, declared.kind = .recursor facts) → grounds chains patterns equalities id) :
     ∃ parting, world.Linked chains patterns equalities ∧ world.Divided chains patterns equalities parting ∧ (∃ values, world.Grew (world.basis chains patterns equalities parting) (all.beside (world.basis chains patterns equalities parting)) values) ∧
       (world.Supposes_nothing → ∀ id declared, world.declared id = some declared → declared.kind = .postulate → world.block id ≠ none ∨ world.text = some (.constant id []) ∨ (∃ one ∈ parting, id ∈ one.ids) ∨ declared.type = Quotients.former) := by
@@ -312,7 +302,7 @@ theorem World.Came.linked {waits : Int → Prop} {chains : List Links} {patterns
     exact ⟨id, rfl, settled.text_is is known type kind, blockless⟩
   refine ⟨parting, { toListed := listed, settled := settled, counts := fun _ is => listed.counted (kept.counts _ is), truths := fun _ _ is => listed.truthed (kept.truths _ _ is), signs := kept.signs, texts }, ?_, grew _ (fun id is => .inl (.inl (is.elim (fun is => ?_) fun ⟨_, known, kind⟩ => cased id _ known kind))) fun one among id inside => .inr ⟨one, among, inside⟩, fun supposes id declared known kind => ?_⟩
   · refine ⟨fun one among => ?_, fun one among id inside is => ?_⟩ <;> cases among <;> obtain ⟨declared, distinct, apart, block, there, equates⟩ := keeps
-    · exact ⟨distinct, declared, listed.equating there equates⟩
+    · exact ⟨distinct, declared, listed.equating unequal there equates⟩
     · have blockless := (apart id inside).1
       obtain ⟨entry, among, rfl⟩ := List.mem_map.mp (Parting.blockless.2 ▸ inside)
       have known := declared.each _ among

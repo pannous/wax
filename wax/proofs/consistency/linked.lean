@@ -56,7 +56,7 @@ theorem World.only_within {among : Int → Prop} : (world.only among).Within wor
 /-- These types, the last declared first: each has parameters or holds a value of another type, shares no constant with those before it, and is let in by a world that declares these alone, beside the types without parameters, the equalities and the type of the texts. -/
 inductive World.Laid (world : World) (chains : List Links) (equalities : List Equating) : List Pattern → Prop
   | none : world.Laid chains equalities []
-  | more {pattern : Pattern} {older : List Pattern} : world.Laid chains equalities older → pattern.Right → pattern.Declared world → (0 < pattern.params ∨ ∃ shape ∈ pattern.cases, 0 < shape.fields) → (∀ id ∈ pattern.ids, ¬ world.ground chains older equalities id) →
+  | more {pattern : Pattern} {older : List Pattern} : world.Laid chains equalities older → pattern.Right → pattern.Declared world → (0 < pattern.params ∨ 0 < pattern.indices ∨ ∃ shape ∈ pattern.cases, 0 < shape.fields) → (∀ id ∈ pattern.ids, ¬ world.ground chains older equalities id) →
       pattern.Fits (world.only (world.ground chains older equalities)) → world.Laid chains equalities (pattern :: older)
 /-- These are all types with cases a world has, no two of them sharing an id; and nothing in it computes at once. -/
 structure World.Listed (world : World) (chains : List Links) (patterns : List Pattern) (equalities : List Equating) : Prop where
@@ -87,7 +87,7 @@ theorem World.ground_more {pattern : Pattern} {id : Int} : world.ground chains (
     · exact .inl (.inr (.inr is))
     · exact .inr is
 /-- Each of them, and what was there before it. -/
-theorem World.Laid.each (laid : world.Laid chains equalities patterns) : ∀ pattern ∈ patterns, pattern.Right ∧ pattern.Declared world ∧ (0 < pattern.params ∨ ∃ shape ∈ pattern.cases, 0 < shape.fields) ∧ (∀ id ∈ pattern.ids, ¬ world.ground chains [] equalities id) ∧
+theorem World.Laid.each (laid : world.Laid chains equalities patterns) : ∀ pattern ∈ patterns, pattern.Right ∧ pattern.Declared world ∧ (0 < pattern.params ∨ 0 < pattern.indices ∨ ∃ shape ∈ pattern.cases, 0 < shape.fields) ∧ (∀ id ∈ pattern.ids, ¬ world.ground chains [] equalities id) ∧
     ∃ older, (∀ id, world.ground chains older equalities id → world.ground chains patterns equalities id) ∧ (∀ id ∈ pattern.ids, ¬ world.ground chains older equalities id) ∧ pattern.Fits (world.only (world.ground chains older equalities)) := by
   induction laid with
   | none => exact nofun
@@ -155,8 +155,11 @@ theorem World.Listed.two {chains : List Links} {patterns : List Pattern} {equali
       have params : pattern.params = 0 := congrArg Block.parameters whole
       have cases_ : pattern.cases.map (fun shape => (⟨shape.id, shape.size, pattern.case_type shape⟩ : Case)) = [⟨one, fields, of⟩, ⟨two, fields', of'⟩] := by
         have := congrArg Block.families whole
-        simp only [Pattern.block, List.cons.injEq, Family.mk.injEq, true_and, and_true] at this; exact this.2
-      obtain ⟨shape, inside, more⟩ := some_.resolve_left (by omega)
+        simp only [Pattern.block, List.cons.injEq, Family.mk.injEq, and_true] at this; exact this.2.2
+      have bare : pattern.indices = 0 := by
+        have := congrArg Block.families whole
+        simp only [Pattern.block, List.cons.injEq, Family.mk.injEq, and_true] at this; exact this.2.1
+      obtain ⟨shape, inside, more⟩ := (some_.resolve_left (by omega)).resolve_left (by omega)
       have there : (⟨shape.id, shape.size, pattern.case_type shape⟩ : Case) ∈ [⟨one, fields, of⟩, ⟨two, fields', of'⟩] := cases_ ▸ List.mem_map.mpr ⟨shape, inside, rfl⟩
       have low : shape.fields ≤ shape.size := Nat.le_trans (List.length_filter_le _ _) (Nat.le_of_eq List.length_range)
       have made : pattern.case_type shape = .pi (.constant type []) (.constant type []) := by
@@ -179,12 +182,12 @@ theorem World.Listed.two {chains : List Links} {patterns : List Pattern} {equali
         have low := List.mem_range.mp low
         have zero : (shape.places false)[0]'more = 0 := by change shape.turns.length = _ at is; omega
         rw [zero] at is_; exact beq_iff_eq.mp is_
-      have first : (shape.field (shape.before 0)).renumbered (shape.past 0) 0 = .constant type [] := by
+      have first : shape.seen 0 0 0 (shape.field (shape.before false 0)) = .constant type [] := by
         rw [is, List.range_succ_eq_map, List.foldr_cons] at made
         injection made with made
         rwa [Pattern.lies, other, ite_eq_right (by nofun)] at made
-      have none_ : shape.before 0 = 0 := by simp [Shape.before]
-      rw [none_] at first
+      have none_ : shape.before false 0 = 0 := by simp [Shape.before]
+      rw [none_, Shape.seen] at first
       have first : shape.field 0 = .constant type [] := by
         generalize shape.field 0 = t at first
         cases t <;> simp [Term.renumbered] at first; obtain ⟨rfl, rfl⟩ := first; rfl

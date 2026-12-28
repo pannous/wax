@@ -191,31 +191,53 @@ theorem sorted_before {numbers : List Nat} (sorted : numbers.Pairwise (· < ·))
     simp only [List.length_take] at low'
     rw [List.getElem_take]
     exact decide_eq_true (List.pairwise_iff_getElem.mp sorted _ _ (by omega) low (by omega))
-variable {place : Nat} (field : Fin shape.fields) (is : place = (shape.places false)[field.val]'field.isLt)
-include is
-/-- As many others stand before one as its number says. -/
-theorem before_field : shape.before place = field := is ▸ sorted_before places_sorted field field.isLt
-/-- So its type finds the others before it where they stand, and the parameters past all that stands before it. -/
-theorem past_early (one : Fin field.val) : shape.past place (field.val - 1 - one) = place - 1 - (shape.places false)[one.val]'(Nat.lt_trans one.isLt field.isLt) := by
-  have low := Nat.lt_trans one.isLt field.isLt
-  rw [past, before_field field is, ite_eq_left (by omega), show field.val - 1 - (field.val - 1 - one.val) = one.val by omega, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem low]; rfl
-theorem past_late (more : Nat) : shape.past place (field.val + more) = place + more := by
-  rw [past, before_field field is, ite_eq_right (by omega)]; omega
-theorem early_one (one : Fin field.val) : (shape.places false)[one.val]'(Nat.lt_trans one.isLt field.isLt) < place := is ▸ List.pairwise_iff_getElem.mp places_sorted _ _ (Nat.lt_trans one.isLt field.isLt) field.isLt one.isLt
-theorem not_own : ¬ shape.turns[place]? = some true := fun other => by
+/-- As many of a kind stand before one as its number says. -/
+theorem before_at (at_ : Fin (shape.places own).length) : shape.before own ((shape.places own)[at_]) = at_ := sorted_before places_sorted at_ at_.isLt
+theorem before_low {place : Nat} : shape.before own place ≤ (shape.places own).length := List.length_filter_le _ _
+/-- All of them stand before the end. -/
+theorem before_end : shape.before own shape.size = (shape.places own).length := by
+  rw [before, List.filter_eq_self.mpr fun place among => decide_eq_true (List.getElem?_eq_some_iff.mp (places_are.mp among)).1]
+/-- One stands before a place where its number is among those before it. -/
+theorem before_one {place : Nat} (one : Fin (shape.places own).length) (low : one.val < shape.before own place) : (shape.places own)[one] < place := by
+  by_contra late
+  have none_ : ((shape.places own).drop one.val).filter (· < place) = [] := List.filter_eq_nil_iff.mpr fun other among => by
+    obtain ⟨index, low', rfl⟩ := List.getElem_of_mem among
+    rw [List.length_drop] at low'
+    rw [List.getElem_drop, decide_eq_true_eq]
+    have : (shape.places own)[one.val] ≤ (shape.places own)[one.val + index] := by
+      rcases Nat.eq_zero_or_pos index with rfl | some_
+      · exact Nat.le_refl _
+      · exact Nat.le_of_lt (List.pairwise_iff_getElem.mp places_sorted _ _ one.isLt (by omega) (by omega))
+    exact fun less => late (Nat.lt_of_le_of_lt this less)
+  have split := congrArg (fun numbers => (numbers.filter (· < place)).length) (List.take_append_drop one.val (shape.places own))
+  simp only [List.filter_append, none_, List.append_nil] at split
+  have := List.length_filter_le (· < place) ((shape.places own).take one.val)
+  rw [split, List.length_take] at this
+  exact absurd low (by rw [before]; omega)
+theorem own_at_is (at_ : Fin shape.holds) : shape.own_at at_ = (shape.places true)[at_] := by rw [own_at, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem at_.isLt]; rfl
+theorem not_own (field : Fin shape.fields) : ¬ shape.turns[(shape.places false)[field]]? = some true := fun other => by
   have := places_are.mp (List.getElem_mem (l := shape.places false) field.isLt)
-  rw [← is, other] at this; cases this
+  rw [show (shape.places false)[field.val] = (shape.places false)[field] from rfl, other] at this; cases this
+theorem turn_behind (one : Fin shape.holds) (field : Fin shape.fields) (low : field.val < shape.before false (shape.own_at one)) : shape.turn.symm (.inl field) < shape.turn.symm (.inr one) := by
+  have := before_one field low
+  rwa [own_at_is] at this
 end Shape
 namespace Pattern
 variable {pattern : Pattern}
 /-- The type in MetaLean. -/
-@[reducible] noncomputable def template (pattern : Pattern) : Branching := ⟨pattern.names.length, 0 + pattern.params, pattern.cases.length, fun case => pattern.cases[case].fields, fun case => pattern.cases[case].holds, fun case => pattern.cases[case].size, fun case => pattern.cases[case].turn, fun _ => Shape.turn_early, pattern.level.meant (own_level pattern.names), pattern.above⟩
+@[reducible] noncomputable def template (pattern : Pattern) : Branching := ⟨pattern.names.length, 0 + pattern.params, pattern.indices, pattern.cases.length, fun case => pattern.cases[case].fields, fun case => pattern.cases[case].holds, fun case => pattern.cases[case].size, fun case => pattern.cases[case].turn, fun _ => Shape.turn_early, fun case own => pattern.cases[case].before false (pattern.cases[case].own_at own), fun _ _ => Shape.before_low, fun _ => Shape.turn_behind, pattern.level.meant (own_level pattern.names), pattern.above⟩
 /-- What is read within the parameters. -/
 def inside (ζ : Sigs) (ℓ params : Nat) : Nat → Expr ζ ℓ (0 + params) := Links.deeper (fun _ => .prop) params
+/-- What is said over the parameters and so many of the others a case holds. -/
+noncomputable def told (pattern : Pattern) (M : Meanings ζ) (count : Nat) (term : Term) : Expr ζ pattern.names.length (0 + pattern.params + count) :=
+  term.meant M (own_level pattern.names) (fun _ => (((.prop : Expr ζ _ 0).wkN pattern.params).wkN count)) (Links.deeper (inside ζ _ pattern.params) count)
 noncomputable def text (pattern : Pattern) (M : Meanings ζ) : pattern.template.Text ζ where
   params := tele M (own_level pattern.names) (fun _ => .prop) (fun _ => .prop) pattern.param pattern.params
-  field case place := (pattern.cases[case].field place).meant M (own_level pattern.names) (fun _ => (((.prop : Expr ζ _ 0).wkN pattern.params).wkN place)) (Links.deeper (inside ζ _ pattern.params) place)
+  indices := tele M (own_level pattern.names) (fun _ => (.prop : Expr ζ _ 0).wkN pattern.params) (inside ζ _ pattern.params) pattern.index pattern.indices
+  field case place := pattern.told M place (pattern.cases[case].field place)
   rank case place := (pattern.cases[case].rank place).meant (own_level pattern.names)
+  aim case own i := pattern.told M _ (pattern.cases[case].aim own i)
+  target case i := pattern.told M _ (pattern.cases[case].target i)
 /-- What it says names only what keeps under other levels. -/
 structure Spoken (pattern : Pattern) (M : Meanings ζ) : Prop extends pattern.Says where
   steady : ∃ among, M.Steady among ∧ pattern.Names among
@@ -228,13 +250,80 @@ theorem tele_instL {among : Int → Prop} {names : List String} {levels : List (
   congr 1; funext id; exact Expr.wkN_instL ..
 theorem params_at (spoken : pattern.Spoken M) {levels : List (Metalean.Level ℓ)} (long : levels.length = pattern.names.length) : (pattern.text M).params{by_place pattern.template.levels levels} = tele M (by_name pattern.names levels) (fun _ => .prop) (fun _ => .prop) pattern.param pattern.params :=
   let ⟨_, steady, names⟩ := spoken.steady; (tele_instL long steady names.params).trans rfl
-theorem field_at (spoken : pattern.Spoken M) {levels : List (Metalean.Level ℓ)} (long : levels.length = pattern.names.length) (case : Fin pattern.cases.length) (place : Fin pattern.cases[case].fields) {free : Int → Expr ζ ℓ (0 + pattern.params + place)} :
-    ((pattern.text M).field case place){by_place pattern.template.levels levels} = (pattern.cases[case].field place).meant M (by_name pattern.names levels) free (Links.deeper (inside ζ ℓ pattern.params) place) := by
-  obtain ⟨_, bare, _⟩ := spoken.fields _ (List.getElem_mem case.isLt) place place.isLt
-  obtain ⟨_, steady, names⟩ := spoken.steady
-  refine (Term.meant_instL steady (names.fields _ (List.getElem_mem case.isLt) place place.isLt)).trans ?_
+/-- A term over the parameters and so many of the others, that keeps under other levels. -/
+structure Known (pattern : Pattern) (M : Meanings ζ) (count : Nat) (term : Term) : Prop where
+  within : pattern.Within (count + pattern.params) term
+  steady : ∃ among, M.Steady among ∧ ∀ id, term.uses id → among id
+namespace Spoken
+variable (spoken : pattern.Spoken M)
+include spoken
+theorem known_field (case : Fin pattern.cases.length) (field : Fin pattern.cases[case].fields) : pattern.Known M field (pattern.cases[case].field field) :=
+  let ⟨_, steady, names⟩ := spoken.steady; ⟨spoken.fields _ (List.getElem_mem case.isLt) field field.isLt, _, steady, names.fields _ (List.getElem_mem case.isLt) field field.isLt⟩
+theorem known_aim (case : Fin pattern.cases.length) (own : Fin pattern.cases[case].holds) (i : Fin pattern.indices) : pattern.Known M (pattern.cases[case].before false (pattern.cases[case].own_at own)) (pattern.cases[case].aim own i) :=
+  let ⟨_, steady, names⟩ := spoken.steady; ⟨spoken.aims _ (List.getElem_mem case.isLt) own own.isLt i i.isLt, _, steady, names.aims _ (List.getElem_mem case.isLt) own own.isLt i i.isLt⟩
+theorem known_target (case : Fin pattern.cases.length) (i : Fin pattern.indices) : pattern.Known M pattern.cases[case].fields (pattern.cases[case].target i) :=
+  let ⟨_, steady, names⟩ := spoken.steady; ⟨spoken.targets _ (List.getElem_mem case.isLt) i i.isLt, _, steady, names.targets _ (List.getElem_mem case.isLt) i i.isLt⟩
+end Spoken
+/-- What is said so is read at any levels as it is at its own. -/
+theorem told_at {count : Nat} {t : Term} (known : pattern.Known M count t) {levels : List (Metalean.Level ℓ)} (long : levels.length = pattern.names.length) {free : Int → Expr ζ ℓ (0 + pattern.params + count)} :
+    (pattern.told M count t){by_place pattern.names.length levels} = t.meant M (by_name pattern.names levels) free (Links.deeper (inside ζ ℓ pattern.params) count) := by
+  obtain ⟨⟨_, bare, _⟩, _, steady, names⟩ := known
+  refine (Term.meant_instL steady names).trans ?_
   refine (congrArg (fun given_ => Term.meant M given_ _ _ _) (funext fun _ => own_level_is long)).trans ?_
-  exact Term.meant_congr (by simp [bare]) fun index _ => (congrFun (deeper_instL (levels := by_place pattern.names.length levels)) index).trans (congrArg (fun bound => Links.deeper bound place index) deeper_instL)
+  exact Term.meant_congr (by simp [bare]) fun index _ => (congrFun (deeper_instL (levels := by_place pattern.names.length levels)) index).trans (congrArg (fun bound => Links.deeper bound count index) deeper_instL)
+/-- And given its parameters and these others it is what it says, with these in the places of its binders. -/
+theorem told_given {count k : Nat} {t : Term} (known : pattern.Known M count t) {levels : List (Metalean.Level ℓ)} (long : levels.length = pattern.names.length) {ps : Subst ζ ℓ (0 + pattern.params) n} {xs : Subst ζ ℓ k n} {low : count ≤ k} {given_ : String → Metalean.Level ℓ} (named : ∀ name ∈ pattern.names, given_ name = by_name pattern.names levels name) {free : Int → Expr ζ ℓ n} {bound : Nat → Expr ζ ℓ n}
+    (early : ∀ one : Fin count, bound (count - 1 - one) = xs (one.castLE low)) (late : ∀ p : Fin pattern.params, bound (count + (pattern.params - 1 - p)) = ps (Fin.natAdd 0 p)) :
+    t.meant M given_ free bound = ((pattern.told M count t){by_place pattern.names.length levels}).subst (Branching.given ps xs low) := by
+  obtain ⟨loose, bare, owns⟩ := known.within
+  refine Eq.symm (((congrArg (Expr.subst _) (told_at known long (free := fun _ => .prop))).trans Term.meant_subst).trans ?_)
+  refine (Term.meant_levels fun name is => (named name (owns name is)).symm).trans (Term.meant_congr (by simp [bare]) fun index below => ?_)
+  change (Links.deeper (inside ζ ℓ pattern.params) count index).subst (Fin.append ps fun before : Fin count => xs (before.castLE low)) = _
+  have reach : index < count + pattern.params := Nat.lt_of_lt_of_le below loose
+  by_cases inner : index < count
+  · obtain ⟨one, rfl⟩ : ∃ one : Fin count, index = count - 1 - one := ⟨⟨count - 1 - index, by omega⟩, by simp only; omega⟩
+    exact (congrArg (Expr.subst _) (Links.deeper_at one)).trans ((Fin.append_right _ _ one).trans (early one).symm)
+  · obtain ⟨p, rfl⟩ : ∃ p : Fin pattern.params, index = count + (pattern.params - 1 - p) := ⟨⟨pattern.params - 1 - (index - count), by omega⟩, by simp only; omega⟩
+    refine (congrArg (Expr.subst _) (Links.deeper_past.trans ((congrArg (Expr.wkN · count) (Links.deeper_at p)).trans (Expr.var_wkN _ _)))).trans ?_
+    exact (Fin.append_left _ _ (Fin.natAdd 0 p)).trans (late p).symm
+/-- So it is where it is seen from past what a case holds. -/
+theorem seen_read {shape : Shape} {place depth gap count : Nat} {t : Term} (known : pattern.Known M count t) (here : shape.before false place = count) (low : count ≤ shape.fields) {levels : List (Metalean.Level ℓ)} (long : levels.length = pattern.names.length) {ps : Subst ζ ℓ (0 + pattern.params) n} {xs : Subst ζ ℓ shape.fields n} {given_ : String → Metalean.Level ℓ} (named : ∀ name ∈ pattern.names, given_ name = by_name pattern.names levels name) {free : Int → Expr ζ ℓ n} {bound : Nat → Expr ζ ℓ n}
+    (early : ∀ one : Fin shape.fields, (shape.places false)[one] < place → bound (depth - 1 - (shape.places false)[one]) = xs one) (late : ∀ p : Fin pattern.params, bound (depth + gap + (pattern.params - 1 - p)) = ps (Fin.natAdd 0 p)) :
+    (shape.seen place depth gap t).meant M given_ free bound = ((pattern.told M count t){by_place pattern.names.length levels}).subst (Branching.given ps xs low) := by
+  subst here
+  rw [Shape.seen, Term.renumbered_meant]
+  refine told_given known long named (fun one => ?_) fun p => ?_
+  · have low := Nat.lt_of_lt_of_le one.isLt low
+    have less := one.isLt
+    simp only [Nat.not_lt_zero, ↓reduceIte, Nat.sub_zero, Nat.add_zero]
+    rw [ite_eq_left (by omega), show shape.before false place - 1 - (shape.before false place - 1 - one.val) = one by omega, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem low]
+    exact early ⟨one, low⟩ (Shape.before_one ⟨one, low⟩ less)
+  · simp only [Nat.not_lt_zero, ↓reduceIte, Nat.sub_zero, Nat.add_zero]
+    rw [ite_eq_right (by omega), Nat.add_sub_cancel_left, Nat.add_comm]
+    exact late p
+/-! ### Terms read place by place -/
+
+/-- These terms are read as those expressions, as many. -/
+def _root_.Language.Kernel.Termwise (M : Meanings ζ) (given_ : String → Metalean.Level ℓ) (free : Int → Expr ζ ℓ n) (bound : Nat → Expr ζ ℓ n) {count : Nat} (terms : List Term) (xs : Subst ζ ℓ count n) : Prop :=
+  terms.length = count ∧ ∀ place : Fin count, (terms.map (·.meant M given_ free bound))[place.val]? = some (xs place)
+section
+variable {count more : Nat} {terms others : List Term} {xs : Subst ζ ℓ count n} {ys : Subst ζ ℓ more n} {given_ : String → Metalean.Level ℓ} {free : Int → Expr ζ ℓ n} {bound : Nat → Expr ζ ℓ n}
+theorem _root_.Language.Kernel.Termwise.append (one : Termwise M given_ free bound terms xs) (other : Termwise M given_ free bound others ys) : Termwise M given_ free bound (terms ++ others) (Fin.append xs ys) := by
+  refine ⟨by rw [List.length_append, one.1, other.1], fun place => ?_⟩
+  rw [List.map_append]
+  induction place using Fin.addCases with
+  | left place => rw [Fin.append_left, ← one.2 place]; exact List.getElem?_append_left (by rw [List.length_map, one.1]; exact place.isLt)
+  | right place => rw [Fin.append_right, ← other.2 place]; exact (List.getElem?_append_right (by rw [List.length_map, one.1]; exact Nat.le_add_right _ _)).trans (by rw [List.length_map, one.1]; exact congrArg (_[·]?) (Nat.add_sub_cancel_left _ _))
+theorem _root_.Language.Kernel.Termwise.applied (reads : Termwise M given_ free bound terms xs) {f : Term} : (f.applied terms).meant M given_ free bound = (f.meant M given_ free bound).apps xs := by
+  rw [Links.applied_meant]; exact appList_fits (by rw [List.length_map, reads.1]) reads.2
+theorem _root_.Language.Kernel.Termwise.range {g : Nat → Term} (each : ∀ place : Fin count, (g place).meant M given_ free bound = xs place) : Termwise M given_ free bound ((List.range count).map g) xs :=
+  ⟨by simp, fun place => by rw [List.getElem?_map, List.getElem?_map, List.getElem?_range place.isLt]; exact congrArg some (each place)⟩
+theorem _root_.Language.Kernel.Termwise.binders {depth : Nat} (each : ∀ place : Fin count, bound (depth + (count - 1 - place)) = xs place) : Termwise M given_ free bound (Kernel.binders count depth) xs := .range each
+theorem _root_.Language.Kernel.Termwise.counted {depth total : Nat} (is : total = count) (each : ∀ place : Fin count, bound (depth + (total - 1 - place)) = xs place) : Termwise M given_ free bound (Kernel.binders total depth) xs := by subst is; exact .binders each
+/-- The parameters among the binders. -/
+theorem params_reads {ps : Subst ζ ℓ (0 + pattern.params) n} {depth : Nat} (are : ∀ p : Fin pattern.params, bound (depth + (pattern.params - 1 - p)) = ps (Fin.natAdd 0 p)) : Termwise M given_ free bound (Kernel.binders pattern.params depth) ps :=
+  Termwise.counted (Nat.zero_add _).symm fun place => by obtain ⟨p, rfl⟩ := none_before place; rw [← are]; exact congrArg (fun at_ => bound (depth + (pattern.params - 1 - at_))) (Nat.zero_add _)
+end
 /-! ### Its words -/
 
 variable {η : Head ζ (.inductive pattern.template.sig)}
@@ -248,111 +337,98 @@ structure Read (pattern : Pattern) (M : Meanings ζ) (η : Head ζ (.inductive p
   recursor : ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant pattern.recursor levels = if levels.length = pattern.levels.length then Branching.recursor (pattern.text M) η (by_place _ (pattern.inner_levels levels)) (pattern.inner_into levels) else untyped
 /-- Its fields are read as MetaLean's where it has one case that holds nothing above it, and each other as nothing. -/
 structure Fielded (pattern : Pattern) (M : Meanings ζ) : Prop where
-  type : pattern.above = false → ∀ shape, pattern.cases = [shape] → ∀ place, place < shape.fields → ∀ {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection pattern.type (place + 1) e = .proj place e
+  type : pattern.above = false → pattern.indices = 0 → ∀ shape, pattern.cases = [shape] → ∀ place, place < shape.fields → ∀ {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection pattern.type (place + 1) e = .proj place e
   hidden : pattern.above = true → ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection pattern.type field e = untyped
   part : ∀ id ∈ pattern.ids, ∀ field, (∀ {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped) ∨ ∀ {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = .proj (field - 1).toNat e
 /-- The levels a constant of its own is read at. -/
 def own_levels (pattern : Pattern) (given_ : String → Metalean.Level ℓ) : List (Metalean.Level ℓ) := (pattern.names.map Level.parameter).map (·.meant given_)
 theorem own_levels_long {given_ : String → Metalean.Level ℓ} : (pattern.own_levels given_).length = pattern.names.length := by simp [own_levels]
-theorem at_type_read (read : pattern.Read M η) {ps : Subst ζ ℓ (0 + pattern.params) n} {depth : Nat} (are : ∀ p : Fin pattern.params, bound (depth + (pattern.params - 1 - p)) = ps (Fin.natAdd 0 p)) :
-    (pattern.at_type depth).meant M given_ free bound = Branching.called (pattern.text M) η (by_place _ (pattern.own_levels given_)) ps := by
-  rw [at_type, Links.applied_meant, word, Term.meant, read.type, ite_eq_left (by simp)]
-  refine appList_fits (by simp [binders_long]) fun place => ?_
-  obtain ⟨p, rfl⟩ := none_before place
-  rw [binders_read, ← are]
-  simp
+theorem at_type_read (read : pattern.Read M η) {ps : Subst ζ ℓ (0 + pattern.params) n} {is : Subst ζ ℓ pattern.indices n} {depth : Nat} {indices : List Term} (are : ∀ p : Fin pattern.params, bound (depth + (pattern.params - 1 - p)) = ps (Fin.natAdd 0 p)) (spots : Termwise M given_ free bound indices is) :
+    (pattern.at_type depth indices).meant M given_ free bound = Branching.called (pattern.text M) η (by_place _ (pattern.own_levels given_)) ps is := by
+  rw [at_type, ((params_reads are).append spots).applied, word, Term.meant, read.type, ite_eq_left (by simp)]; rfl
 theorem at_case_read (read : pattern.Read M η) (case : Fin pattern.cases.length) {ps : Subst ζ ℓ (0 + pattern.params) n} {held : Fin pattern.cases[case].size → Expr ζ ℓ n} {depth depth' : Nat} (are : ∀ p : Fin pattern.params, bound (depth + (pattern.params - 1 - p)) = ps (Fin.natAdd 0 p))
     (held_ : ∀ place : Fin pattern.cases[case].size, bound (depth' + (pattern.cases[case].size - 1 - place)) = held place) :
     (pattern.at_case pattern.cases[case] depth depth').meant M given_ free bound = Branching.cased (pattern.text M) η (by_place _ (pattern.own_levels given_)) ps case held := by
-  rw [at_case, Links.applied_meant, word, Term.meant, read.case_, ite_eq_left (by simp), List.map_append]
-  refine appList_fits (by simp [binders_long]) fun place => ?_
-  rw [binders_read, binders_read]
-  induction place using Fin.addCases with
-  | left place =>
-    obtain ⟨p, rfl⟩ := none_before place
-    refine Eq.trans ?_ (congrArg some (Fin.append_left ps held (Fin.natAdd 0 p)).symm)
-    change (_ ++ _)[0 + p.val]? = _
-    rw [Nat.zero_add, List.getElem?_append_left (by simp), ← are]; simp
-  | right place =>
-    refine Eq.trans ?_ (congrArg some (Fin.append_right ps held place).symm)
-    have low : place.val < pattern.cases[case].size := place.isLt
-    change (_ ++ _)[0 + pattern.params + place.val]? = _
-    rw [Nat.zero_add, List.getElem?_append_right (by simp)]
-    refine Eq.trans ?_ (congrArg some (held_ place))
-    simp
-theorem lies_field {shape : Shape} {place : Nat} (field : Fin shape.fields) (is : place = (shape.places false)[field.val]'field.isLt) : pattern.lies shape place = (shape.field field).renumbered (shape.past place) 0 :=
-  (ite_eq_right (Shape.not_own field is)).trans (by rw [Shape.before_field field is])
-theorem lies_own {shape : Shape} {place : Nat} (own : Fin shape.holds) (is : place = (shape.places true)[own.val]'own.isLt) : pattern.lies shape place = pattern.at_type place :=
-  ite_eq_left (is ▸ Shape.places_are.mp (List.getElem_mem own.isLt))
-/-- What stands at a place of a case has the type MetaLean's has there, read within so many binders more. -/
-theorem place_read (spoken : pattern.Spoken M) (read : pattern.Read M η) {levels : List (Metalean.Level ℓ)} (long : levels.length = pattern.names.length) (own : pattern.own_levels given_ = levels) (case : Fin pattern.cases.length) {ps : Subst ζ ℓ (0 + pattern.params) n} {by_ : Nat} (are : ∀ p : Fin pattern.params, bound (by_ + (pattern.params - 1 - p)) = ps (Fin.natAdd 0 p)) (named : ∀ name ∈ pattern.names, given_ name = by_name pattern.names levels name)
-    (place : Fin pattern.cases[case].size) {free : Int → Expr ζ ℓ (n + place)} : ((pattern.lies pattern.cases[case] place).raised by_ place).meant M given_ free (Links.deeper bound place) = ((pattern.text M).entry η (by_place pattern.template.levels levels) case place).subst (ps.liftN place) := by
-  have outer_at_ : ∀ (place : Nat) (p : Fin pattern.params), Links.deeper bound place (place + (by_ + (pattern.params - 1 - p))) = (ps (Fin.natAdd 0 p)).wkN place := fun place p => by rw [Links.deeper_past, are]
-  rw [Term.raised_meant]
+  rw [at_case, ((params_reads are).append (.binders held_)).applied, word, Term.meant, read.case_, ite_eq_left (by simp)]; rfl
+/-- The indices of a value of the type itself, and of a case, are read as MetaLean's. -/
+theorem aims_read (spoken : pattern.Spoken M) {levels : List (Metalean.Level ℓ)} (long : levels.length = pattern.names.length) (case : Fin pattern.cases.length) (own : Fin pattern.cases[case].holds) {depth gap : Nat} {ps : Subst ζ ℓ (0 + pattern.params) n} {xs : Subst ζ ℓ pattern.cases[case].fields n} (named : ∀ name ∈ pattern.names, given_ name = by_name pattern.names levels name)
+    (early : ∀ one : Fin pattern.cases[case].fields, (pattern.cases[case].places false)[one] < pattern.cases[case].own_at own → bound (depth - 1 - (pattern.cases[case].places false)[one]) = xs one) (late : ∀ p : Fin pattern.params, bound (depth + gap + (pattern.params - 1 - p)) = ps (Fin.natAdd 0 p)) :
+    Termwise M given_ free bound (pattern.aims pattern.cases[case] own depth gap) ((pattern.text M).aims (by_place pattern.template.levels levels) ps (case := case) xs own) := .range fun i => seen_read (spoken.known_aim case own i) rfl Shape.before_low long named early late
+theorem targets_read (spoken : pattern.Spoken M) {levels : List (Metalean.Level ℓ)} (long : levels.length = pattern.names.length) (case : Fin pattern.cases.length) {depth gap : Nat} {ps : Subst ζ ℓ (0 + pattern.params) n} {xs : Subst ζ ℓ pattern.cases[case].fields n} (named : ∀ name ∈ pattern.names, given_ name = by_name pattern.names levels name)
+    (early : ∀ one : Fin pattern.cases[case].fields, bound (depth - 1 - (pattern.cases[case].places false)[one]) = xs one) (late : ∀ p : Fin pattern.params, bound (depth + gap + (pattern.params - 1 - p)) = ps (Fin.natAdd 0 p)) :
+    Termwise M given_ free bound (pattern.targets pattern.cases[case] depth gap) ((pattern.text M).targets (by_place pattern.template.levels levels) ps case xs) := .range fun i => seen_read (spoken.known_target case i) Shape.before_end (Nat.le_refl _) long named (fun one _ => early one) late
+theorem lies_field {shape : Shape} {gap : Nat} (field : Fin shape.fields) : pattern.lies shape gap (shape.places false)[field] = shape.seen (shape.places false)[field] (shape.places false)[field] gap (shape.field field) :=
+  (ite_eq_right (Shape.not_own field)).trans (by rw [Shape.before_at])
+theorem lies_own {shape : Shape} {gap : Nat} (own : Fin shape.holds) : pattern.lies shape gap (shape.places true)[own] = pattern.at_type ((shape.places true)[own] + gap) (pattern.aims shape own (shape.places true)[own] gap) :=
+  (ite_eq_left (Shape.places_are.mp (List.getElem_mem own.isLt))).trans (by rw [Shape.before_at])
+/-- What stands at a place of a case has the type MetaLean's has there, seen from past so many binders more. -/
+theorem place_read (spoken : pattern.Spoken M) (read : pattern.Read M η) {levels : List (Metalean.Level ℓ)} (long : levels.length = pattern.names.length) (own : pattern.own_levels given_ = levels) (case : Fin pattern.cases.length) {ps : Subst ζ ℓ (0 + pattern.params) n} {gap : Nat} (are : ∀ p : Fin pattern.params, bound (gap + (pattern.params - 1 - p)) = ps (Fin.natAdd 0 p)) (named : ∀ name ∈ pattern.names, given_ name = by_name pattern.names levels name)
+    (place : Fin pattern.cases[case].size) {free : Int → Expr ζ ℓ (n + place)} : (pattern.lies pattern.cases[case] gap place).meant M given_ free (Links.deeper bound place) = ((pattern.text M).entry η (by_place pattern.template.levels levels) case place).subst (ps.liftN place) := by
+  have outer_at_ : ∀ (place : Nat) (p : Fin pattern.params), Links.deeper bound place (place + gap + (pattern.params - 1 - p)) = (ps (Fin.natAdd 0 p)).wkN place := fun place p => by rw [Nat.add_assoc, Links.deeper_past, are]
+  have early : ∀ (place : Nat) (one : Fin pattern.cases[case].fields), (pattern.cases[case].places false)[one] < place → (Links.deeper bound place (place - 1 - (pattern.cases[case].places false)[one]) : Expr ζ ℓ (n + place)) = Branching.seen (t := pattern.template) n case place one := fun place one low => (Links.deeper_at ⟨_, low⟩).trans (Branching.seen_low (t := pattern.template) (case := case) (before := one) low).symm
+  have lead : ∀ place : Nat, Subst.comp (fun p : Fin (0 + pattern.params) => (.var (p.castAdd place) : Expr ζ ℓ _)) (ps.liftN place) = fun p => (ps p).wkN place := fun place => funext fun p => Subst.liftN_castAdd ..
   revert free
-  refine Branching.places (t := pattern.template) (case := case) (motive := fun place : Fin pattern.cases[case].size => ∀ {free : Int → Expr ζ ℓ (n + place)}, (pattern.lies pattern.cases[case] place).meant M given_ free (fun index => Links.deeper bound place (if index < place.val then index else index + by_)) = ((pattern.text M).entry η (by_place pattern.template.levels levels) case place).subst (ps.liftN place)) (fun field free => ?_) (fun one free => ?_) place
-  · let shape := pattern.cases[case]
-    let place := Branching.at_field (t := pattern.template) (case := case) field
-    have at_ : place.val = (shape.places false)[field.val]'field.isLt := rfl
-    obtain ⟨loose, bare, owns⟩ := spoken.fields _ (List.getElem_mem case.isLt) field field.isLt
-    have right_ : ((pattern.text M).entry η (by_place pattern.template.levels levels) case place).subst (ps.liftN place) = _ := (congrArg (Expr.subst _) (Branching.entry_at_field field)).trans (Branching.lies_subst.trans ((congrArg (Expr.subst _) (field_at (M := M) spoken long case field (free := fun _ => .prop))).trans Term.meant_subst))
-    refine Eq.trans ?_ right_.symm
-    change (pattern.lies shape place.val).meant M given_ free _ = _
-    rw [lies_field field at_, Term.renumbered_meant]
-    refine (Term.meant_levels fun name is => named name (owns name is)).trans ?_
-    refine Term.meant_congr (by simp [bare]) fun index below => ?_
-    have reach : index < field.val + pattern.params := Nat.lt_of_lt_of_le below loose
-    change Links.deeper bound place.val (if shape.past place.val index < place.val then shape.past place.val index else shape.past place.val index + by_) = _
-    by_cases inner : index < field.val
-    · obtain ⟨one, rfl⟩ : ∃ one : Fin field.val, index = field.val - 1 - one := ⟨⟨field.val - 1 - index, by omega⟩, by simp only; omega⟩
-      have less := Shape.early_one field at_ one
-      rw [Shape.past_early field at_, ite_eq_left (by omega), Links.deeper_at (bound := bound) (count := place.val) ⟨_, less⟩, Links.deeper_at one]
-      refine Eq.symm ((Fin.append_right _ _ one).trans ?_)
-      exact (congrArg (Expr.subst (ps.liftN place.val)) (dite_eq_left less)).trans (Subst.liftN_var ps ⟨_, less⟩)
-    · obtain ⟨p, rfl⟩ : ∃ p : Fin pattern.params, index = field.val + (pattern.params - 1 - p) := ⟨⟨pattern.params - 1 - (index - field.val), by omega⟩, by simp only; omega⟩
-      rw [Shape.past_late field at_, ite_eq_right (by omega), show place.val + (pattern.params - 1 - p) + by_ = place.val + (by_ + (pattern.params - 1 - p)) by omega]
-      refine (outer_at_ place p).trans (Eq.symm ?_)
-      rw [Links.deeper_past, inside, Links.deeper_at, Expr.var_wkN]
-      exact (Fin.append_left _ _ (Fin.natAdd 0 p)).trans (Subst.liftN_castAdd ..)
-  · let shape := pattern.cases[case]
-    let place := Branching.at_own (t := pattern.template) (case := case) one
-    have at_ : place.val = (shape.places true)[one.val]'one.isLt := rfl
-    refine Eq.trans ?_ (congrArg (Expr.subst _) (Branching.entry_at_own one)).symm
-    change (pattern.lies shape place.val).meant M given_ free _ = _
-    rw [lies_own one at_, Branching.called_subst]
-    refine (at_type_read read fun p => ?_).trans (by rw [own])
-    rw [ite_eq_right (by omega), show place.val + (pattern.params - 1 - p) + by_ = place.val + (by_ + (pattern.params - 1 - p)) by omega]
-    refine (outer_at_ place p).trans ?_
-    exact (Subst.liftN_castAdd ..).symm
-/-- All a case holds, read within so many binders more. -/
-theorem held_read (spoken : pattern.Spoken M) (read : pattern.Read M η) {levels : List (Metalean.Level ℓ)} (long : levels.length = pattern.names.length) (own : pattern.own_levels given_ = levels) (case : Fin pattern.cases.length) {ps : Subst ζ ℓ (0 + pattern.params) n} {by_ : Nat} (are : ∀ p : Fin pattern.params, bound (by_ + (pattern.params - 1 - p)) = ps (Fin.natAdd 0 p)) (named : ∀ name ∈ pattern.names, given_ name = by_name pattern.names levels name) :
-    tele M given_ free bound (fun place => (pattern.lies pattern.cases[case] place).raised by_ place) pattern.cases[case].size = (pattern.text M).held_at η (by_place pattern.template.levels levels) case ps := by
+  refine Branching.places (t := pattern.template) (case := case) (motive := fun place : Fin pattern.cases[case].size => ∀ {free : Int → Expr ζ ℓ (n + place)}, (pattern.lies pattern.cases[case] gap place).meant M given_ free (Links.deeper bound place) = ((pattern.text M).entry η (by_place pattern.template.levels levels) case place).subst (ps.liftN place)) (fun field free => ?_) (fun one free => ?_) place
+  · rw [Branching.entry_at_field, Branching.lies_subst, lead, Branching.seen_lifted]
+    refine (congrArg (Term.meant M given_ · _ _) (lies_field field)).trans ?_
+    exact seen_read (spoken.known_field case field) (Shape.before_at field) field.isLt.le long named (early _) (outer_at_ _)
+  · rw [Branching.entry_at_own, Branching.called_subst, Branching.aims_subst, lead, Branching.seen_lifted]
+    refine (congrArg (Term.meant M given_ · _ _) (lies_own one)).trans ?_
+    refine (at_type_read (ps := fun p => (ps p).wkN _) read (outer_at_ _) (aims_read (levels := levels) (ps := fun p => (ps p).wkN _) spoken long case one named (fun field low => early _ field ?_) (outer_at_ _))).trans (by rw [own]; rfl)
+    rwa [Shape.own_at_is] at low
+/-- All a case holds, seen from past so many binders more. -/
+theorem held_read (spoken : pattern.Spoken M) (read : pattern.Read M η) {levels : List (Metalean.Level ℓ)} (long : levels.length = pattern.names.length) (own : pattern.own_levels given_ = levels) (case : Fin pattern.cases.length) {ps : Subst ζ ℓ (0 + pattern.params) n} {gap : Nat} (are : ∀ p : Fin pattern.params, bound (gap + (pattern.params - 1 - p)) = ps (Fin.natAdd 0 p)) (named : ∀ name ∈ pattern.names, given_ name = by_name pattern.names levels name) :
+    tele M given_ free bound (pattern.lies pattern.cases[case] gap) pattern.cases[case].size = (pattern.text M).held_at η (by_place pattern.template.levels levels) case ps := by
   rw [Branching.Text.held_at, Branching.Text.entries, Ctx.ofEntries_substN]
   exact congrArg Ctx.ofEntries (funext fun place => place_read spoken read long own case are named place)
-theorem at_type_wk {free' : Int → Expr ζ ℓ (n + 1)} {depth : Nat} {free : Int → Expr ζ ℓ (n + 1)} : (pattern.at_type (depth + 1)).meant M given_ free (inward bound) = (pattern.at_type depth).meant M given_ free' fun index => (bound index).wk := by
-  rw [at_type, at_type, Links.applied_meant, Links.applied_meant, binders_read, binders_read]
-  refine congrArg₂ Expr.appList rfl (List.map_congr_left fun place _ => ?_)
-  rw [Nat.add_right_comm]; rfl
-theorem header_read (spoken : pattern.Spoken M) {levels : List (Metalean.Level ℓ)} (long : levels.length = pattern.names.length) : pattern.header.means M (by_name pattern.names levels) (fun _ => (.prop : Expr ζ ℓ 0)) = ((pattern.text M).params{by_place pattern.template.levels levels}).pi (.sort pattern.template.level{by_place pattern.template.levels levels}) := by
-  rw [params_at (M := M) spoken long, Term.means, header, gathered_read]
-  refine congrArg (fun l => Ctx.pi (.sort l) _) ?_
-  refine Eq.symm ((Level.meant_given (level := pattern.level) (given_ := own_level pattern.names) (levels := by_place pattern.names.length levels)).trans ?_)
-  exact congrArg (Level.meant · pattern.level) (funext fun _ => own_level_is long)
 theorem own_levels_is {levels : List (Metalean.Level ℓ)} (distinct : pattern.names.Nodup) (long : levels.length = pattern.names.length) : pattern.own_levels (by_name pattern.names levels) = levels := names_read distinct long
 theorem inside_is (p : Fin pattern.params) : inside ζ ℓ pattern.params (0 + (pattern.params - 1 - p)) = .var (Fin.natAdd 0 p) := (congrArg (inside ζ ℓ pattern.params) (Nat.zero_add _)).trans (Links.deeper_at p)
-theorem var_lifted {count : Nat} : Subst.liftN (Expr.var : Subst ζ ℓ n n) count = Expr.var := Subst.liftN_id ..
+theorem lifted_given {count : Nat} {ps : Subst ζ ℓ (0 + pattern.params) n} : ps.liftN count = Branching.given (fun p => (ps p).wkN count) (fun one : Fin count => .var (one.natAdd n)) (Nat.le_refl _) := funext fun v => by
+  induction v using Fin.addCases with
+  | left p => exact (Subst.liftN_castAdd ..).trans (Fin.append_left (fun p => (ps p).wkN count) _ p).symm
+  | right one => exact (Subst.liftN_var ..).trans (Fin.append_right _ (fun one : Fin count => (.var (one.natAdd n) : Expr ζ ℓ _)) one).symm
+/-- Its indices, seen from past so many binders more than the parameters. -/
+theorem spots_read (spoken : pattern.Spoken M) {levels : List (Metalean.Level ℓ)} (long : levels.length = pattern.names.length) {ps : Subst ζ ℓ (0 + pattern.params) n} {gap : Nat} (are : ∀ p : Fin pattern.params, bound (gap + (pattern.params - 1 - p)) = ps (Fin.natAdd 0 p)) (named : ∀ name ∈ pattern.names, given_ name = by_name pattern.names levels name) :
+    tele M given_ free bound (fun i => (pattern.index i).raised gap i) pattern.indices = (pattern.text M).spots (by_place pattern.template.levels levels) ps := by
+  obtain ⟨_, steady, names⟩ := spoken.steady
+  refine Eq.symm ((congrArg (Ctx.substN ps _) (Ctx.ofEntries_instL ..)).trans ((Ctx.ofEntries_substN ..).trans (congrArg Ctx.ofEntries (funext fun i => ?_))))
+  have known : pattern.Known M i (pattern.index i) := ⟨spoken.indices i i.isLt, _, steady, names.indices i i.isLt⟩
+  rw [lifted_given, Term.raised_meant]
+  refine (told_given known long named (fun one => ?_) fun p => ?_).symm
+  · rw [ite_eq_left (by have := one.isLt; omega)]; exact Links.deeper_at one
+  · rw [ite_eq_right (by omega), show i.val + (pattern.params - 1 - p) + gap = i + (gap + (pattern.params - 1 - p)) by omega, Links.deeper_past, are]
+theorem spots_here (spoken : pattern.Spoken M) {levels : List (Metalean.Level ℓ)} (long : levels.length = pattern.names.length) {ps : Subst ζ ℓ (0 + pattern.params) n} (are : ∀ p : Fin pattern.params, bound (0 + (pattern.params - 1 - p)) = ps (Fin.natAdd 0 p)) (named : ∀ name ∈ pattern.names, given_ name = by_name pattern.names levels name) :
+    tele M given_ free bound pattern.index pattern.indices = (pattern.text M).spots (by_place pattern.template.levels levels) ps :=
+  (congrArg (tele M given_ free bound · _) (funext fun _ => (Term.renumbered_still fun _ => rfl).symm)).trans (spots_read (gap := 0) spoken long are named)
+/-- The type at parameters further out, and at the indices just before. -/
+theorem at_spots_read (read : pattern.Read M η) {levels : List (Metalean.Level ℓ)} (own : pattern.own_levels given_ = levels) {ps : Subst ζ ℓ (0 + pattern.params) n} {gap : Nat} (are : ∀ p : Fin pattern.params, bound (gap + (pattern.params - 1 - p)) = ps (Fin.natAdd 0 p)) {free : Int → Expr ζ ℓ _} :
+    (pattern.at_type (pattern.indices + gap) (binders pattern.indices 0)).meant M given_ free (Links.deeper bound pattern.indices) = Branching.called (pattern.text M) η (by_place pattern.template.levels levels) (fun p => (ps p).wkN pattern.indices) fun i => .var (i.natAdd n) := by
+  subst own
+  exact at_type_read read (fun p => by rw [Nat.add_assoc, Links.deeper_past, are]) (.binders fun i => by rw [Nat.zero_add]; exact Links.deeper_at i)
+/-- What is to be shown of a value at its indices. -/
+theorem motive_read (spoken : pattern.Spoken M) (read : pattern.Read M η) {levels : List (Metalean.Level ℓ)} (long : levels.length = pattern.names.length) (own : pattern.own_levels given_ = levels) {ps : Subst ζ ℓ (0 + pattern.params) n} (are : ∀ p : Fin pattern.params, bound (0 + (pattern.params - 1 - p)) = ps (Fin.natAdd 0 p)) (named : ∀ name ∈ pattern.names, given_ name = by_name pattern.names levels name) :
+    pattern.motive.meant M given_ free bound = (pattern.text M).claims (by_place pattern.template.levels levels) ps (pattern.into.meant given_) (Branching.called (pattern.text M) η (by_place pattern.template.levels levels)) := by
+  rw [motive, gathered_read, spots_here spoken long are named]
+  exact congrArg (Ctx.pi · _) (congrArg (Expr.forallE · _) (at_spots_read (gap := 0) read own are))
+theorem all_read {levels : List (Metalean.Level ℓ)} : (pattern.text M).all{by_place pattern.template.levels levels} = (pattern.text M).params{by_place pattern.template.levels levels} ++ (pattern.text M).spots (by_place pattern.template.levels levels) .var := by
+  rw [Branching.Text.all, Ctx.instL_append, Branching.Text.spots]; exact congrArg (_ ++ ·) (Ctx.substN_id _).symm
+theorem header_read (spoken : pattern.Spoken M) {levels : List (Metalean.Level ℓ)} (long : levels.length = pattern.names.length) : pattern.header.means M (by_name pattern.names levels) (fun _ => (.prop : Expr ζ ℓ 0)) = ((pattern.text M).all{by_place pattern.template.levels levels}).pi (.sort pattern.template.level{by_place pattern.template.levels levels}) := by
+  rw [all_read, params_at (M := M) spoken long, Term.means, header, gathered_read, gathered_read]
+  refine (congrArg (fun Δ => Ctx.pi (Ctx.pi _ Δ) _) (spots_here (ps := .var) (bound := inside ζ ℓ pattern.params) spoken long inside_is fun _ _ => rfl)).trans ?_
+  refine Eq.trans ?_ (Tele.foldr_append Expr.forallE _ _ _).symm
+  refine congrArg (fun l => Ctx.pi (Ctx.pi (.sort l) _) _) ?_
+  refine Eq.symm ((Level.meant_given (level := pattern.level) (given_ := own_level pattern.names) (levels := by_place pattern.names.length levels)).trans ?_)
+  exact congrArg (Level.meant · pattern.level) (funext fun _ => own_level_is long)
 theorem case_type_read (spoken : pattern.Spoken M) (read : pattern.Read M η) (distinct : pattern.names.Nodup) (case : Fin pattern.cases.length) {levels : List (Metalean.Level ℓ)} (long : levels.length = pattern.names.length) :
     (pattern.case_type pattern.cases[case]).means M (by_name pattern.names levels) (fun _ => (.prop : Expr ζ ℓ 0)) = Branching.case_type (pattern.text M) η (by_place pattern.template.levels levels) case := by
   have own := own_levels_is distinct long
-  have held : tele M (by_name pattern.names levels) (fun _ => (.prop : Expr ζ ℓ 0).wkN pattern.params) (inside ζ ℓ pattern.params) (pattern.lies pattern.cases[case]) pattern.cases[case].size = (pattern.text M).held_at η (by_place pattern.template.levels levels) case .var := by
-    refine Eq.trans (congrArg (fun types => tele M _ _ _ types _) (funext fun place => ?_)) (held_read (by_ := 0) (ps := .var) spoken read long own case inside_is fun _ _ => rfl)
-    exact (Term.renumbered_still fun _ => rfl).symm
+  have late : ∀ p : Fin pattern.params, Links.deeper (inside ζ ℓ pattern.params) pattern.cases[case].size (pattern.cases[case].size + 0 + (pattern.params - 1 - p)) = .var ((Fin.natAdd 0 p).castAdd _) := fun p =>
+    (congrArg (Links.deeper _ _) (Nat.add_assoc _ _ _)).trans (Links.deeper_past.trans ((congrArg (Expr.wkN · _) (inside_is p)).trans (Expr.var_wkN _ _)))
   rw [Term.means, case_type, gathered_read, gathered_read, Branching.case_type, Branching.Text.whole]
   refine Eq.trans ?_ (Tele.foldr_append Expr.forallE _ _ _).symm
   rw [params_at (M := M) spoken long]
-  refine congrArg (fun body => Ctx.pi body _) (Eq.trans (congrArg (Ctx.pi _) held) (congrArg (fun body => Ctx.pi body _) ?_))
-  refine (at_type_read read fun p => ?_).trans (congrArg (fun levels => Branching.called (pattern.text M) η (by_place _ levels) _) own)
-  exact Links.deeper_past.trans ((congrArg (Expr.wkN · _) ((congrArg (inside ζ ℓ pattern.params) (Nat.zero_add _).symm).trans (inside_is p))).trans (Expr.var_wkN _ _))
+  refine congrArg (fun body => Ctx.pi body _) (congrArg₂ Ctx.pi ?_ (held_read (gap := 0) (ps := .var) spoken read long own case inside_is fun _ _ => rfl))
+  exact (at_type_read read late (targets_read spoken long case (fun _ _ => rfl) (fun one => Links.deeper_at ⟨_, Shape.places_low one⟩) late)).trans (congrArg (fun levels => Branching.called (pattern.text M) η (by_place _ levels) _ _) own)
 /-- The level parameters of its recursor hold those of the type. -/
 theorem names_levels {name : String} (is : name ∈ pattern.names) : name ∈ pattern.levels := by unfold Pattern.levels; split <;> simp [is]
 theorem inner_named {levels : List (Metalean.Level ℓ)} : ∀ name ∈ pattern.names, by_name pattern.levels levels name = by_name pattern.names (pattern.inner_levels levels) name := fun name is => by
@@ -373,36 +449,41 @@ theorem outer_is (p : Fin pattern.params) : outer ζ ℓ pattern.params (1 + (pa
 theorem minor_read (spoken : pattern.Spoken M) (read : pattern.Read M η) {levels : List (Metalean.Level ℓ)} (long : levels.length = pattern.names.length) (named : ∀ name ∈ pattern.names, given_ name = by_name pattern.names levels name) (own : pattern.own_levels given_ = levels) (place : Fin pattern.cases.length) {free : Int → Expr ζ ℓ _} :
     (pattern.minor place).meant M given_ free (Links.deeper (outer ζ ℓ pattern.params) place) = (Branching.asked (pattern.text M) η (by_place pattern.template.levels levels) (fun p : Fin (0 + pattern.params) => .var p.castSucc) (.var (Fin.last _)) place).wkN place := by
   have found : pattern.cases[place.val]? = some pattern.cases[place] := List.getElem?_eq_getElem place.isLt
-  have are : ∀ p : Fin pattern.params, Links.deeper (outer ζ ℓ pattern.params) place (place + 1 + (pattern.params - 1 - p)) = Subst.comp (fun p : Fin (0 + pattern.params) => .var p.castSucc) (Subst.wkN place.val) (Fin.natAdd 0 p) := fun p => by
-    refine (congrArg (Links.deeper (outer ζ ℓ pattern.params) place) (Nat.add_assoc _ _ _)).trans (Links.deeper_past.trans ?_)
-    exact (congrArg (Expr.wkN · place.val) (outer_is p)).trans (Expr.wkN_eq_subst _ _)
-  have goal_ : Links.deeper (outer ζ ℓ pattern.params) place place = (Expr.var (Fin.last (0 + pattern.params))).subst (Subst.wkN place.val) := by
-    exact Links.deeper_here.trans (Expr.wkN_eq_subst _ _)
-  refine Eq.trans ?_ ((Expr.wkN_eq_subst _ _).trans (Branching.asked_subst (t := pattern.template) (case := place) (σ := Subst.wkN place.val))).symm
   let shape := pattern.cases[place]
-  let ps : Subst ζ ℓ (0 + pattern.params) _ := Subst.comp (fun p : Fin (0 + pattern.params) => .var p.castSucc) (Subst.wkN place.val)
-  rw [minor, found, Branching.asked]
+  let ps : Subst ζ ℓ (0 + pattern.params) (0 + pattern.params + 1 + place) := fun p => (Expr.var p.castSucc).wkN place
+  let goal_ : Expr ζ ℓ (0 + pattern.params + 1 + place) := (Expr.var (Fin.last (0 + pattern.params))).wkN place
+  have are : ∀ p : Fin pattern.params, Links.deeper (outer ζ ℓ pattern.params) place (place + 1 + (pattern.params - 1 - p)) = ps (Fin.natAdd 0 p) := fun p =>
+    (congrArg (Links.deeper (outer ζ ℓ pattern.params) place) (Nat.add_assoc _ _ _)).trans (Links.deeper_past.trans (congrArg (Expr.wkN · place.val) (outer_is p)))
+  -- what each binder is, seen from past all the case holds and so many hopes
+  let inner : (hopes : Nat) → Nat → Expr ζ ℓ (0 + pattern.params + 1 + place + shape.size + hopes) := Links.deeper (Links.deeper (Links.deeper (outer ζ ℓ pattern.params) place) shape.size)
+  have goal_at : ∀ hopes, inner hopes (shape.size + hopes + place) = (goal_.wkN shape.size).wkN hopes := fun hopes => by
+    rw [show shape.size + hopes + place.val = hopes + (shape.size + place) by omega]
+    exact Links.deeper_past.trans (congrArg (Expr.wkN · hopes) (Links.deeper_past.trans (congrArg (Expr.wkN · shape.size) Links.deeper_here)))
+  have params_at_ : ∀ hopes (p : Fin pattern.params), inner hopes (shape.size + hopes + (place + 1) + (pattern.params - 1 - p)) = ((ps (Fin.natAdd 0 p)).wkN shape.size).wkN hopes := fun hopes p => by
+    rw [show shape.size + hopes + (place.val + 1) + (pattern.params - 1 - p) = hopes + (shape.size + (place + 1 + (pattern.params - 1 - p))) by omega]
+    exact Links.deeper_past.trans (congrArg (Expr.wkN · hopes) (Links.deeper_past.trans (congrArg (Expr.wkN · shape.size) (are p))))
+  have held_at_ : ∀ hopes (at_ : Fin shape.size), inner hopes (shape.size + hopes - 1 - at_) = (Expr.var (at_.natAdd (0 + pattern.params + 1 + place))).wkN hopes := fun hopes at_ => by
+    rw [show shape.size + hopes - 1 - at_.val = hopes + (shape.size - 1 - at_) by have := at_.isLt; omega]
+    exact Links.deeper_past.trans (congrArg (Expr.wkN · hopes) (Links.deeper_at at_))
+  rw [Branching.asked_wkN, minor, found]
   refine gathered_read.trans ((congrArg (Ctx.pi _) (held_read spoken read long own place are named)).trans (congrArg (fun body => Ctx.pi body _) ?_))
-  -- what each binder further out is, past all the case holds
-  have goal' : Links.deeper (Links.deeper (outer ζ ℓ pattern.params) place) shape.size (shape.size + place) = _ := Links.deeper_past.trans (congrArg (Expr.wkN · shape.size) goal_)
-  have held : ∀ at_ : Fin shape.size, Links.deeper (Links.deeper (outer ζ ℓ pattern.params) place) shape.size (shape.size - 1 - at_) = .var (at_.natAdd _) := Links.deeper_at
   refine gathered_read.trans (congrArg₂ Ctx.pi ?_ (congrArg Ctx.ofEntries (funext fun one => ?_)))
-  · refine Eq.trans (congrArg₂ Expr.app (Links.deeper_past.trans (congrArg (Expr.wkN · shape.holds) goal')) (at_case_read (ps := fun p => ((ps p).wkN shape.size).wkN shape.holds) (held := fun at_ => (Expr.var (at_.natAdd _)).wkN shape.holds) read place (fun p => ?_) fun at_ => ?_)) ?_
-    · exact (congrArg (Links.deeper _ _) (by omega)).trans (Links.deeper_past.trans (congrArg (Expr.wkN · shape.holds) (Links.deeper_past.trans (congrArg (Expr.wkN · shape.size) (are p)))))
-    · exact Links.deeper_past.trans (congrArg (Expr.wkN · shape.holds) (held at_))
-    · rw [own]
-      exact (congrArg (Expr.app _) Branching.cased_wkN.symm).trans (app_wkN).symm
-  · have found_ : (shape.places true).getD one.val 0 = (shape.places true)[one.val]'one.isLt := by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem one.isLt]; rfl
-    change Expr.app (Links.deeper _ one.val (one.val + (shape.size + place))) (Links.deeper _ one.val (one.val + (shape.size - 1 - (shape.places true).getD one.val 0))) = _
-    rw [found_]
-    refine (congrArg₂ Expr.app (Links.deeper_past.trans (congrArg (Expr.wkN · one.val) goal')) (Links.deeper_past.trans (congrArg (Expr.wkN · one.val) (held ⟨_, Shape.places_low one⟩)))).trans (app_wkN).symm
+  · refine Eq.trans ?_ Branching.due_wkN.symm
+    refine congrArg₂ Expr.app ((targets_read spoken long place named (fun one => held_at_ shape.holds ⟨_, Shape.places_low one⟩) (params_at_ shape.holds)).applied.trans (congrArg (Expr.apps · _) (goal_at shape.holds))) ?_
+    refine (at_case_read read place (params_at_ shape.holds) fun at_ => ?_).trans ((congrArg (fun levels => Branching.cased (pattern.text M) η (by_place _ levels) _ place _) own).trans Branching.cased_wkN.symm)
+    change inner shape.holds (shape.holds + (shape.size - 1 - at_)) = _
+    rw [show shape.holds + (shape.size - 1 - at_.val) = shape.size + shape.holds - 1 - at_ by have : at_.val < shape.size := at_.isLt; omega]
+    exact held_at_ shape.holds at_
+  · refine Eq.trans ?_ (Branching.hoped_wkN (t := pattern.template) (text := pattern.text M) (case := place) (own := one) (k := one.val)).symm
+    refine congrArg₂ Expr.app ((aims_read spoken long place one named (fun field _ => held_at_ one ⟨_, Shape.places_low field⟩) (params_at_ one)).applied.trans (congrArg (Expr.apps · _) (goal_at one))) ?_
+    change inner one (shape.size + one - 1 - shape.own_at one) = _
+    rw [Shape.own_at_is]; exact held_at_ one ⟨_, Shape.places_low one⟩
 /-- A function of all it takes, or the type of one, is read as such in MetaLean. -/
 theorem over_read (spoken : pattern.Spoken M) (read : pattern.Read M η) {levels : List (Metalean.Level ℓ)} (function : Bool) (body : Term) : (pattern.over function body).means M (by_name pattern.levels levels) (fun _ => (.prop : Expr ζ ℓ 0)) =
     (if function then Ctx.lam else Ctx.pi) (body.meant M (by_name pattern.levels levels) (fun _ => (((.prop : Expr ζ ℓ 0).wkN pattern.params).wk).wkN pattern.cases.length) (Links.deeper (outer ζ ℓ pattern.params) pattern.cases.length)) (Branching.shared (pattern.text M) η (by_place pattern.template.levels (pattern.inner_levels levels)) (pattern.inner_into levels)) := by
   have params := params_read (M := M) spoken inner_long (inner_named (levels := levels)) (free := fun _ => .prop)
-  have motive_ : pattern.motive.meant M (by_name pattern.levels levels) (fun _ => (.prop : Expr ζ ℓ 0).wkN pattern.params) (inside ζ ℓ pattern.params) = .forallE (Branching.called (pattern.text M) η (by_place _ (pattern.inner_levels levels)) .var) (.sort (pattern.inner_into levels)) := by
-    refine congrArg₂ Expr.forallE ((at_type_read read inside_is).trans ?_) rfl
-    rw [own_levels_inner]
+  have motive_ : pattern.motive.meant M (by_name pattern.levels levels) (fun _ => (.prop : Expr ζ ℓ 0).wkN pattern.params) (inside ζ ℓ pattern.params) = (pattern.text M).claims (by_place pattern.template.levels (pattern.inner_levels levels)) .var (pattern.inner_into levels) (Branching.called (pattern.text M) η (by_place pattern.template.levels (pattern.inner_levels levels))) :=
+    motive_read spoken read inner_long own_levels_inner inside_is inner_named
   have minors : tele M (by_name pattern.levels levels) (fun _ => ((.prop : Expr ζ ℓ 0).wkN pattern.params).wk) (outer ζ ℓ pattern.params) pattern.minor pattern.cases.length = Ctx.ofTypes fun case => Branching.asked (pattern.text M) η (by_place pattern.template.levels (pattern.inner_levels levels)) (fun p : Fin pattern.template.params => .var p.castSucc) (.var (Fin.last pattern.template.params)) case :=
     congrArg Ctx.ofEntries (funext fun place => minor_read spoken read inner_long inner_named own_levels_inner place)
   rw [Term.means, over, gathered_read]
@@ -419,10 +500,14 @@ theorem over_read (spoken : pattern.Spoken M) (read : pattern.Read M η) {levels
 theorem shared_params (p : Fin pattern.params) : Links.deeper (outer ζ ℓ pattern.params) pattern.cases.length (pattern.cases.length + 1 + (pattern.params - 1 - p)) = .var ((Fin.natAdd 0 p).castSucc.castAdd _) :=
   (congrArg (Links.deeper (outer ζ ℓ pattern.params) _) (Nat.add_assoc _ _ _)).trans (Links.deeper_past.trans ((congrArg (Expr.wkN · _) (outer_is p)).trans (Expr.var_wkN _ _)))
 theorem recursor_type_read (spoken : pattern.Spoken M) (read : pattern.Read M η) {levels : List (Metalean.Level ℓ)} : pattern.recursor_type.means M (by_name pattern.levels levels) (fun _ => (.prop : Expr ζ ℓ 0)) = Branching.recursor_type (pattern.text M) η (by_place pattern.template.levels (pattern.inner_levels levels)) (pattern.inner_into levels) := by
-  refine (over_read spoken read false _).trans (congrArg (fun body => Ctx.pi body _) ?_)
+  refine (over_read spoken read false _).trans (Eq.trans ?_ (Tele.foldr_append Expr.forallE _ _ _).symm)
+  refine congrArg (fun body => Ctx.pi body _) ?_
   have goal_ : Links.deeper (outer ζ ℓ pattern.params) pattern.cases.length pattern.cases.length = Expr.var ((Fin.last (0 + pattern.params)).castAdd pattern.cases.length) := Links.deeper_here.trans (Expr.var_wkN _ _)
-  refine congrArg₂ Expr.forallE ((at_type_read (ps := (Branching.Shares.leads (t := pattern.template) .var)) read shared_params).trans ?_) (congrArg₂ Expr.app (congrArg Expr.wk goal_) rfl)
-  rw [own_levels_inner]
+  rw [gathered_read, spots_read (levels := pattern.inner_levels levels) (ps := Branching.Shares.leads (t := pattern.template) .var) spoken inner_long shared_params inner_named]
+  refine congrArg (fun body => Ctx.pi body _) (congrArg₂ Expr.forallE (at_spots_read read own_levels_inner shared_params) (congrArg (Expr.app · _) ?_))
+  refine (Termwise.applied (xs := fun i : Fin pattern.indices => (Expr.var (i.natAdd _)).wk) (.binders fun i => ?_)).trans (congrArg₂ Expr.apps ?_ (funext fun i => Chain.var_wk))
+  · exact (congrArg (inward _) (Nat.add_comm _ _)).trans (congrArg Expr.wk (Links.deeper_at i))
+  · exact congrArg Expr.wk (Links.deeper_past.trans (congrArg (Expr.wkN · _) goal_))
 /-- Each of the shared, seen from within them all. -/
 theorem shares_is (v : Fin (0 + pattern.params + 1 + pattern.cases.length)) : Links.deeper (outer ζ ℓ pattern.params) pattern.cases.length (pattern.shared - 1 - v) = .var v := by
   induction v using Fin.addCases with
@@ -443,25 +528,22 @@ theorem rule_read (spoken : pattern.Spoken M) (read : pattern.Read M η) (case :
   refine (over_read spoken read true _).trans (Eq.trans ?_ (Tele.foldr_append Expr.lam _ _ _).symm)
   refine congrArg (fun body => Ctx.lam body _) ?_
   let shape := pattern.cases[case]
-  have params := shared_params (ζ := ζ) (ℓ := ℓ) (pattern := pattern)
-  refine gathered_read.trans ((congrArg (Ctx.lam _) (held_read (ps := Branching.Shares.leads (t := pattern.template) .var) spoken read inner_long own_levels_inner case params inner_named)).trans (congrArg (fun body => Ctx.lam body _) ?_))
+  refine gathered_read.trans ((congrArg (Ctx.lam _) (held_read (ps := Branching.Shares.leads (t := pattern.template) .var) spoken read inner_long own_levels_inner case shared_params inner_named)).trans (congrArg (fun body => Ctx.lam body _) ?_))
   -- what each binder is, seen from within all the case holds
   have further : ∀ v : Fin (0 + pattern.params + 1 + pattern.cases.length), Links.deeper (Links.deeper (outer ζ ℓ pattern.params) pattern.cases.length) shape.size (shape.size + (pattern.shared - 1 - v)) = .var (v.castAdd _) := fun v =>
     Links.deeper_past.trans ((congrArg (Expr.wkN · _) (shares_is v)).trans (Expr.var_wkN _ _))
+  have params_ : ∀ p : Fin pattern.params, Links.deeper (Links.deeper (outer ζ ℓ pattern.params) pattern.cases.length) shape.size (shape.size + (pattern.cases.length + 1) + (pattern.params - 1 - p)) = .var (((Fin.natAdd 0 p).castSucc.castAdd _).castAdd _) := fun p =>
+    (congrArg (Links.deeper _ _) (Nat.add_assoc _ _ _)).trans (Links.deeper_past.trans ((congrArg (Expr.wkN · _) (shared_params p)).trans (Expr.var_wkN _ _)))
   have minor_ : Links.deeper (Links.deeper (outer ζ ℓ pattern.params) pattern.cases.length) shape.size (shape.size + (pattern.cases.length - 1 - case)) = .var ((case.natAdd (0 + pattern.params + 1)).castAdd _) :=
     (congrArg (Links.deeper _ _) (by simp only [shared, Fin.val_natAdd]; omega)).trans (further (case.natAdd _))
   have held : ∀ place : Fin shape.size, Links.deeper (Links.deeper (outer ζ ℓ pattern.params) pattern.cases.length) shape.size (shape.size - 1 - place) = .var (place.natAdd _) := Links.deeper_at
-  rw [Links.applied_meant, List.map_append, appList_append, binders_read]
-  refine (appList_fits (count := shape.holds) (xs := fun own => Branching.again (pattern.text M) η (by_place pattern.template.levels (pattern.inner_levels levels)) (pattern.inner_into levels) (fun p => .var (p.castAdd _)) (.var ((Branching.at_own (t := pattern.template) (case := case) own).natAdd _))) (by simp [shape]) fun own => ?_).trans (congrArg (Expr.apps · _) ?_)
-  · rw [List.getElem?_map, List.getElem?_map, List.getElem?_eq_getElem own.isLt]
-    refine congrArg some (congrArg₂ Expr.app ?_ (held (Branching.at_own (t := pattern.template) (case := case) own)))
-    rw [Links.applied_meant, binders_read, Term.meant, read.recursor, ite_eq_left (by simp), names_again.1, names_again.2]
-    refine appList_fits (by simp only [List.length_map, List.length_range, shared]; omega) fun v => ?_
-    have low : v.val < pattern.shared := Nat.lt_of_lt_of_eq v.isLt (by simp only [shared]; omega)
-    simp only [List.getElem?_map, List.getElem?_range low, Option.map_some]
-    exact congrArg some (further v)
-  · refine (appList_fits (count := shape.size) (xs := fun place => .var (place.natAdd _)) (by simp [shape]) fun place => ?_).trans (congrArg (Expr.apps · _) minor_)
-    rw [List.getElem?_map, List.getElem?_range (show place.val < pattern.cases[case].size from place.isLt)]
-    exact congrArg some ((congrArg (Links.deeper _ _) (Nat.zero_add _)).trans (held place))
+  rw [Links.applied_meant, List.map_append, appList_append]
+  refine (appList_fits (count := shape.holds) (xs := fun own => Branching.again (pattern.text M) η (by_place pattern.template.levels (pattern.inner_levels levels)) (pattern.inner_into levels) (fun p => .var (p.castAdd _)) ((pattern.text M).aims (by_place pattern.template.levels (pattern.inner_levels levels)) (fun p => .var ((p.castSucc.castAdd _).castAdd _)) (case := case) (fun field => .var ((Branching.at_field (t := pattern.template) (case := case) field).natAdd _)) own) (.var ((Branching.at_own (t := pattern.template) (case := case) own).natAdd _))) (by simp [shape]) (Termwise.range fun own => ?_).2).trans (congrArg (Expr.apps · _) ?_)
+  · rw [Branching.again_is]
+    refine congrArg₂ Expr.app ?_ (by change Links.deeper _ shape.size (shape.size - 1 - shape.own_at own) = _; rw [Shape.own_at_is]; exact held (Branching.at_own (t := pattern.template) (case := case) own))
+    refine ((Termwise.counted (xs := fun p : Fin (0 + pattern.params + 1 + pattern.cases.length) => .var (p.castAdd _)) (by simp only [shared]; omega) further).append (aims_read (levels := pattern.inner_levels levels) spoken inner_long case own inner_named (fun field _ => held ⟨_, Shape.places_low field⟩) params_)).applied.trans (congrArg (Expr.apps · _) ?_)
+    rw [Term.meant, read.recursor, ite_eq_left (by simp), names_again.1, names_again.2]
+  · refine (appList_fits (count := shape.size) (xs := fun place => .var (place.natAdd _)) (by simp [Kernel.binders, shape]) (Termwise.binders fun place => ?_).2).trans (congrArg (Expr.apps · _) minor_)
+    exact (congrArg (Links.deeper _ _) (Nat.zero_add _)).trans (held place)
 end Pattern
 end Language.Kernel

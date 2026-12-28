@@ -38,44 +38,50 @@ theorem into_own : ∀ name ∈ pattern.into.parameters, name ∈ pattern.levels
 variable (said : pattern.Says)
 include said
 theorem param_owns {place : Nat} (low : place < pattern.params) : (pattern.param place).Owns pattern.names := (said.params place low).2.2
+theorem index_owns {place : Nat} (low : place < pattern.indices) : (pattern.index place).Owns pattern.names := (said.indices place low).2.2
 theorem field_owns {shape : Shape} (among : shape ∈ pattern.cases) {place : Nat} (low : place < shape.fields) : (shape.field place).Owns pattern.names := (said.fields shape among place low).2.2
 omit said in
-theorem at_type_owns {depth : Nat} : (pattern.at_type depth).Owns pattern.names := (Term.Owns.word fun _ is => is).applied .binders
+theorem at_type_owns {depth : Nat} {indices : List Term} (each : ∀ one ∈ indices, one.Owns pattern.names) : (pattern.at_type depth indices).Owns pattern.names :=
+  (Term.Owns.word fun _ is => is).applied fun one is => (List.mem_append.mp is).elim (Term.Owns.binders one) (each one)
 omit said in
 theorem at_case_owns {shape : Shape} {params held : Nat} : (pattern.at_case shape params held).Owns pattern.names :=
   (Term.Owns.word fun _ is => is).applied fun one is => (List.mem_append.mp is).elim (Term.Owns.binders one) (Term.Owns.binders one)
-theorem lies_owns {shape : Shape} (among : shape ∈ pattern.cases) {place : Nat} (low : place < shape.size) : (pattern.lies shape place).Owns pattern.names := by
-  unfold lies
-  split
-  · exact at_type_owns
-  · next other =>
-    have is : shape.turns[place]? = some false := by
-      rw [List.getElem?_eq_getElem low] at other ⊢
-      cases is : shape.turns[place] with
-      | false => rfl
-      | true => exact absurd (congrArg some is) other
-    obtain ⟨at_, less, same⟩ := List.getElem_of_mem (Shape.places_are.mpr is)
-    rw [Shape.before_field ⟨at_, less⟩ same.symm]
-    exact (field_owns said among less).renumbered
-theorem header_owns : pattern.header.Owns pattern.names := .gathered (fun _ => param_owns said) said.level
+theorem aims_own {shape : Shape} (among : shape ∈ pattern.cases) {own depth gap : Nat} (low : own < shape.holds) : ∀ one ∈ pattern.aims shape own depth gap, one.Owns pattern.names := fun one is => by
+  obtain ⟨i, inside, rfl⟩ := List.mem_map.mp is
+  exact (said.aims shape among own low i (List.mem_range.mp inside)).2.2.renumbered
+theorem targets_own {shape : Shape} (among : shape ∈ pattern.cases) {depth gap : Nat} : ∀ one ∈ pattern.targets shape depth gap, one.Owns pattern.names := fun one is => by
+  obtain ⟨i, inside, rfl⟩ := List.mem_map.mp is
+  exact (said.targets shape among i (List.mem_range.mp inside)).2.2.renumbered
+theorem lies_owns {shape : Shape} (among : shape ∈ pattern.cases) {gap place : Nat} (low : place < shape.size) : (pattern.lies shape gap place).Owns pattern.names := by
+  obtain ⟨one, is⟩ := Shape.seat_once.2 (⟨place, low⟩ : Fin shape.size)
+  have is := congrArg Fin.val is
+  cases one with
+  | inl field => rw [← show (shape.places false)[field] = place from is, lies_field]; exact (field_owns said among field.isLt).renumbered
+  | inr own => rw [← show (shape.places true)[own] = place from is, lies_own]; exact at_type_owns (aims_own said among own.isLt)
+theorem header_owns : pattern.header.Owns pattern.names := .gathered (fun _ => param_owns said) (.gathered (fun _ => index_owns said) said.level)
 theorem case_type_owns {shape : Shape} (among : shape ∈ pattern.cases) : (pattern.case_type shape).Owns pattern.names :=
-  .gathered (fun _ => param_owns said) (.gathered (fun _ => lies_owns said among) at_type_owns)
+  .gathered (fun _ => param_owns said) (.gathered (fun _ => lies_owns said among) (at_type_owns (targets_own said among)))
 theorem minor_owns {place : Nat} : (pattern.minor place).Owns pattern.names := by
   unfold minor
   split
-  · next shape found => exact .gathered (fun _ low => (lies_owns said (List.mem_of_getElem? found) low).renumbered) (.gathered (fun _ _ => .apply .bound .bound) (.apply .bound at_case_owns))
+  · next shape found =>
+    have among := List.mem_of_getElem? found
+    exact .gathered (fun _ => lies_owns said among) (.gathered (fun _ low => .apply (Term.Owns.bound.applied (aims_own said among low)) .bound) (.apply (Term.Owns.bound.applied (targets_own said among)) at_case_owns))
   · exact nofun
 theorem over_owns {function : Bool} {body : Term} (last : body.Owns pattern.levels) : (pattern.over function body).Owns pattern.levels :=
-  .gathered (fun _ low => (param_owns said low).more names_levels_all) (.binder (.binder (function := false) (at_type_owns.more names_levels_all) into_own) (.gathered (fun _ _ => (minor_owns said).more names_levels_all) last))
-theorem recursor_type_owns : pattern.recursor_type.Owns pattern.levels := over_owns said (.binder (function := false) (at_type_owns.more names_levels_all) (.apply .bound .bound))
+  .gathered (fun _ low => (param_owns said low).more names_levels_all) (.binder (.gathered (fun _ low => (index_owns said low).more names_levels_all) (.binder (function := false) ((at_type_owns .binders).more names_levels_all) into_own)) (.gathered (fun _ _ => (minor_owns said).more names_levels_all) last))
+theorem recursor_type_owns : pattern.recursor_type.Owns pattern.levels :=
+  over_owns said (.gathered (fun _ low => ((index_owns said low).renumbered).more names_levels_all) (.binder (function := false) ((at_type_owns .binders).more names_levels_all) (.apply (Term.Owns.bound.applied .binders) .bound)))
 theorem rule_owns {rule : Term} (among : rule ∈ pattern.facts.rules) : rule.Owns pattern.levels := by
   obtain ⟨place, low, rfl⟩ := List.getElem_of_mem among
   simp only [facts, List.getElem_mapIdx, Pattern.rule]
   have low : place < pattern.cases.length := by simpa [facts] using low
-  refine over_owns said (.gathered (fun _ low' => ((lies_owns said (List.getElem_mem low) low').renumbered).more names_levels_all) (Term.Owns.bound.applied fun one is => ?_))
+  have among := List.getElem_mem low
+  refine over_owns said (.gathered (fun _ low' => (lies_owns said among low').more names_levels_all) (Term.Owns.bound.applied fun one is => ?_))
   rcases List.mem_append.mp is with is | is
   · exact Term.Owns.binders one is
-  · obtain ⟨own, _, rfl⟩ := List.mem_map.mp is; exact .apply ((Term.Owns.word fun _ is => is).applied .binders) .bound
+  · obtain ⟨own, inside, rfl⟩ := List.mem_map.mp is
+    exact .apply ((Term.Owns.word fun _ is => is).applied fun one is => (List.mem_append.mp is).elim (Term.Owns.binders one) fun is => (aims_own said among (List.mem_range.mp inside) one is).more names_levels_all) .bound
 omit said in
 /-- The type of each constant it declares names its own level parameters alone. -/
 theorem declared_owns (right : pattern.Right) (stands : pattern.Declared world) {id : Int} (among : id ∈ pattern.ids) {declared : Kernel.Declared} (known : world.declared id = some declared) : declared.type.Owns declared.levels := by
