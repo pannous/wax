@@ -18,9 +18,18 @@ structure Layout where
   boxes : List (Ty × typeidx)
   memory : memaddr
   start : Array datainst
+  /-- The tag its raises throw by. -/
+  tag : tagaddr
   /-- The types whose structs nobody writes: those of cases, functions as values and boxes. -/
   frozen : List typeidx
   separate {object : Ty} {place other : typeidx} {type : deftype} : holder classes lists object = some place → types place = some type → other ∈ frozen → types other ≠ some type
+
+/-- A text: its struct, of the type the module's texts have, and the array of its bytes, neither an object's. -/
+def Layout.spells (layout : Layout) (s : Memory) (v : val) (t : String) : Prop := ∃ address type array start size more held, v = .ref (.REF_STRUCT_ADDR address) ∧
+  s.STRUCTS[address]? = some ⟨type, #[.val (.ref (.REF_ARRAY_ADDR array)), .val (number (.I32 start)), .val (number (.I32 size)), more]⟩ ∧ size.toNat = t.toUTF8.size ∧ start.toNat + size.toNat ≤ 2 ^ 32 ∧
+  s.ARRAYS[array]? = some held ∧ (∀ (i : Nat) (b : byte), t.toUTF8.toList[i]? = some b → held.FIELDS[start.toNat + i]? = some (.pack (.PACK .I8 (UInt64.ofNat b.toNat)))) ∧
+  (∀ entry ∈ s.placed ++ s.others, entry.1 ≠ address) ∧ (∀ other ∈ s.arrays ++ s.otherArrays, other ≠ array) ∧
+  ∀ made, layout.spelling = some made → layout.types made.place = some type
 
 /-- What is one half's own: its globals, and which functions it has as values. -/
 structure Layout.Side (layout : Layout) where
@@ -36,16 +45,9 @@ structure Layout.Side (layout : Layout) where
 /-- This global is one of them. -/
 def Layout.Side.has {layout : Layout} (side : layout.Side) (address : globaladdr) : Prop := (∃ c ∈ side.constants, address = c.held ∨ address = c.filled) ∨ ∃ entry ∈ side.shared, address ∈ entry.2.places
 
-/-- A text: its struct and the array of its bytes, neither an object's. -/
-def Memory.spells (s : Memory) (v : val) (t : String) : Prop := ∃ address type array start size more held, v = .ref (.REF_STRUCT_ADDR address) ∧
-  s.STRUCTS[address]? = some ⟨type, #[.val (.ref (.REF_ARRAY_ADDR array)), .val (number (.I32 start)), .val (number (.I32 size)), more]⟩ ∧ size.toNat = t.toUTF8.size ∧ start.toNat + size.toNat ≤ 2 ^ 32 ∧
-  s.ARRAYS[array]? = some held ∧ (∀ (i : Nat) (b : byte), t.toUTF8.toList[i]? = some b → held.FIELDS[start.toNat + i]? = some (.pack (.PACK .I8 (UInt64.ofNat b.toNat)))) ∧
-  (∀ entry ∈ s.placed ++ s.others, entry.1 ≠ address) ∧ ∀ other ∈ s.arrays ++ s.otherArrays, other ≠ array
-
-
 /-- One half's constants are there where they are said to be. -/
 def Layout.Side.Kept {layout : Layout} (mine : layout.Side) (holds : Memory → u64 → Int → Prop) (s : Memory) : Prop :=
-  ∀ c ∈ mine.constants, ∃ one two yes, s.GLOBALS[c.held]? = some one ∧ s.GLOBALS[c.filled]? = some two ∧ two.VALUE = number (.I32 yes) ∧ (yes ≠ 0 → Fills holds Memory.spells s one.VALUE c.value)
+  ∀ c ∈ mine.constants, ∃ one two yes, s.GLOBALS[c.held]? = some one ∧ s.GLOBALS[c.filled]? = some two ∧ two.VALUE = number (.I32 yes) ∧ (yes ≠ 0 → Fills holds layout.spells s one.VALUE c.value)
 
 namespace Layout
 variable (layout : Layout)
@@ -54,7 +56,7 @@ def holder : Ty → Option typeidx := Language.Wasm.holder layout.classes layout
 def Written (type : deftype) : Prop := ∃ object place, layout.holder object = some place ∧ layout.types place = some type
 
 /-- A step of one half's own. -/
-abbrev Steps (mine : layout.Side) (holds : Memory → u64 → Int → Prop) (s s' : Memory) : Prop := Own (frozenOf layout.cases layout.closing mine.closures layout.boxes) layout.holder layout.types mine.constants mine.shared holds Memory.spells s s'
+abbrev Steps (mine : layout.Side) (holds : Memory → u64 → Int → Prop) (s s' : Memory) : Prop := Own (frozenOf layout.cases layout.closing mine.closures layout.boxes) layout.holder layout.types mine.constants mine.shared holds layout.spells s s'
 
 /-- What the one half did only added to its own objects and left everything of the other's as it was. -/
 structure Spares (mine : layout.Side) (s s' : Memory) : Prop where
@@ -69,7 +71,7 @@ structure Spares (mine : layout.Side) (s s' : Memory) : Prop where
   items : ∀ array ∈ s.otherArrays, s'.ARRAYS[array]? = s.ARRAYS[array]?
   globals : ∀ address, ¬ mine.has address → s'.GLOBALS[address]? = s.GLOBALS[address]?
   frozen : ∀ (address : structaddr) (kept : structinst), s.STRUCTS[address]? = some kept → ¬ layout.Written kept.TYPE → s'.STRUCTS[address]? = some kept
-  texts : ∀ v t, s.spells v t → s'.spells v t
+  texts : ∀ v t, layout.spells s v t → layout.spells s' v t
 
 /-- What stays from the module's start on, whichever half runs: the tables, the data segments, the tags, the globals of neither half, each text, each struct nobody
     writes, and the place of each object and of each int kept. -/
@@ -78,7 +80,7 @@ structure Since (mine other : layout.Side) (first s : Memory) : Prop where
   data : ∃ more, s.DATAS = first.DATAS ++ more
   tags : s.TAGS = first.TAGS
   globals : ∀ address, ¬ mine.has address → ¬ other.has address → s.GLOBALS[address]? = first.GLOBALS[address]?
-  texts : ∀ v t, first.spells v t → s.spells v t
+  texts : ∀ v t, layout.spells first v t → layout.spells s v t
   frozen : ∀ (address : structaddr) (kept : structinst), first.STRUCTS[address]? = some kept → ¬ layout.Written kept.TYPE → s.STRUCTS[address]? = some kept
   placed : first.placed <+: s.placed
   others : first.others <+: s.others
@@ -117,9 +119,9 @@ theorem Spares.trans (one : layout.Spares mine s s') (two : layout.Spares mine s
   frozen address kept there still := two.frozen address kept (one.frozen address kept there still) still
   texts v t is := two.texts v t (one.texts v t is)
 
-theorem _root_.Language.Wasm.Memory.spells.turned (h : s.spells v t) : s.turned.spells v t := by
-  obtain ⟨address, type, array, start, size, more, held, a, b, c, d, e, f, g, h⟩ := h
-  exact ⟨address, type, array, start, size, more, held, a, b, c, d, e, f, fun entry member => g entry (by simpa [Memory.turned, or_comm] using member), fun other member => h other (by simpa [Memory.turned, or_comm] using member)⟩
+theorem spells.turned (h : layout.spells s v t) : layout.spells s.turned v t := by
+  obtain ⟨address, type, array, start, size, more, held, a, b, c, d, e, f, g, h, is⟩ := h
+  exact ⟨address, type, array, start, size, more, held, a, b, c, d, e, f, fun entry member => g entry (by simpa [Memory.turned, or_comm] using member), fun other member => h other (by simpa [Memory.turned, or_comm] using member), is⟩
 theorem Since.step (h : layout.Since mine other first s) (spares : layout.Spares mine s s') : layout.Since mine other first s' where
   tables := spares.tables.trans h.tables
   data := let ⟨a, x⟩ := h.data; let ⟨b, y⟩ := spares.data; ⟨a ++ b, by rw [y, x, Array.append_assoc]⟩
@@ -167,7 +169,7 @@ theorem Fills.later {text : Memory → val → String → Prop} (h : Fills holds
   all_goals obtain ⟨word, is, h⟩ := h; exact ⟨word, is, by first | exact numbers _ _ h | exact h⟩
 
 theorem Side.Kept.later (h : mine.Kept holds s) (same : ∀ address, mine.has address → s'.GLOBALS[address]? = s.GLOBALS[address]?) (numbers : ∀ word n, holds s word n → holds s' word n)
-    (texts : ∀ v t, s.spells v t → s'.spells v t) : mine.Kept holds s' := fun c member =>
+    (texts : ∀ v t, layout.spells s v t → layout.spells s' v t) : mine.Kept holds s' := fun c member =>
   let ⟨one, two, yes, a, b, c', d⟩ := h c member
   ⟨one, two, yes, (same _ (.inl ⟨c, member, .inl rfl⟩)).trans a, (same _ (.inl ⟨c, member, .inr rfl⟩)).trans b, c', fun some => Fills.later (d some) numbers texts⟩
 
@@ -211,8 +213,8 @@ theorem InOrder.grows (h : layout.InOrder mine other functions first s) (structs
   · refine ⟨rfl, ⟨#[], Array.append_empty.symm⟩, rfl, List.prefix_append .., rfl, rfl, rfl, ?_, ?_, fun _ _ => rfl, fun _ _ there _ => grown there, ?_⟩
     · intro entry member; exact Array.getElem?_append_left (inside entry (by simp [member]))
     · intro array member; exact Array.getElem?_append_left (within_ array (by simp [member]))
-    · rintro v t ⟨address, type, array, start, size, more, held, a, b, c, d, e, f, g, i⟩
-      refine ⟨address, type, array, start, size, more, held, a, grown b, c, d, grown e, f, ?_, ?_⟩
+    · rintro v t ⟨address, type, array, start, size, more, held, a, b, c, d, e, f, g, i, is⟩
+      refine ⟨address, type, array, start, size, more, held, a, grown b, c, d, grown e, f, ?_, ?_, is⟩
       · intro entry member
         simp only [s', List.mem_append] at member
         rcases member with (old | new) | old
@@ -268,8 +270,8 @@ theorem InOrder.own (h : layout.InOrder mine other functions first s) (step : la
     · intro place kept' is still
       refine (apart _ ?_).trans is
       rintro rfl; cases there.symm.trans is; exact still written
-    · rintro v t ⟨address', type, array, start, size, more, held, a, b, c, d, e, f, g, i⟩
-      exact ⟨address', type, array, start, size, more, held, a, (apart _ (g _ (List.mem_append_left _ own))).trans b, c, d, e, f, g, i⟩
+    · rintro v t ⟨address', type, array, start, size, more, held, a, b, c, d, e, f, g, i, is⟩
+      exact ⟨address', type, array, start, size, more, held, a, (apart _ (g _ (List.mem_append_left _ own))).trans b, c, d, e, f, g, i, is⟩
   | item items own there =>
     rename_i array kept
     have inside := (Array.getElem?_eq_some_iff.mp there).1
@@ -282,8 +284,8 @@ theorem InOrder.own (h : layout.InOrder mine other functions first s) (step : la
       · subst same; exact ⟨⟨kept.TYPE, items⟩, by simp [inside]⟩
       · exact ⟨kept', (apart _ same).trans a⟩
     refine ⟨rfl, ⟨#[], Array.append_empty.symm⟩, rfl, List.prefix_refl _, rfl, rfl, rfl, fun _ _ => rfl, fun one member => apart _ (by rintro rfl; exact h.arrays_apart _ own member), fun _ _ => rfl, fun _ _ h _ => h, ?_⟩
-    · rintro v t ⟨address, type, array', start, size, more, held, a, b, c, d, e, f, g, i⟩
-      exact ⟨address, type, array', start, size, more, held, a, b, c, d, (apart _ (i _ (List.mem_append_left _ own))).trans e, f, g, i⟩
+    · rintro v t ⟨address, type, array', start, size, more, held, a, b, c, d, e, f, g, i, is⟩
+      exact ⟨address, type, array', start, size, more, held, a, b, c, d, (apart _ (i _ (List.mem_append_left _ own))).trans e, f, g, i, is⟩
   | keep member _ _ _ =>
     rename_i c v one two _ _ _
     have one := h.put (new := { one with VALUE := v }) (.inl ⟨_, member, .inl rfl⟩)
@@ -318,12 +320,12 @@ theorem InOrder.beyond (h : layout.InOrder mine other functions first s) (more :
 theorem _root_.Language.Wasm.Own.inside {s s' : Memory} (own : Own nobody owner kinds fixed common stands letters s s') : s'.MEMS = s.MEMS ∧ s'.DATAS = s.DATAS := by cases own <;> exact ⟨rfl, rfl⟩
 
 /-- A text more is one of nobody's. -/
-theorem InOrder.written (h : layout.InOrder mine other functions first s) (size_is : size.toNat = t.toUTF8.size) :
+theorem InOrder.written (h : layout.InOrder mine other functions first s) (typed : ∀ made, layout.spelling = some made → layout.types made.place = some place) (size_is : size.toNat = t.toUTF8.size) :
     layout.InOrder mine other functions first (s.written items place size t.toUTF8.toList) ∧ layout.Spares mine s (s.written items place size t.toUTF8.toList) ∧
-      (s.written items place size t.toUTF8.toList).spells (.ref (.REF_STRUCT_ADDR s.STRUCTS.size)) t := by
+      layout.spells (s.written items place size t.toUTF8.toList) (.ref (.REF_STRUCT_ADDR s.STRUCTS.size)) t := by
   have grows := h.grows #[⟨place, #[.val (.ref (.REF_ARRAY_ADDR s.ARRAYS.size)), .val (number (.I32 0)), .val (number (.I32 size)), .val (number (.I32 0))]⟩] #[⟨items, lettered t.toUTF8.toList⟩] #[] [] [] (by simp) (by simp) (by simp)
   simp only [Array.append_empty, List.append_nil] at grows
-  refine ⟨grows.1, grows.2, s.STRUCTS.size, place, s.ARRAYS.size, 0, size, _, _, rfl, by simp [Memory.written]; rfl, size_is, ?_, by simp [Memory.written]; rfl, ?_, ?_, ?_⟩
+  refine ⟨grows.1, grows.2, s.STRUCTS.size, place, s.ARRAYS.size, 0, size, _, _, rfl, by simp [Memory.written]; rfl, size_is, ?_, by simp [Memory.written]; rfl, ?_, ?_, ?_, typed⟩
   · have := size.toNat_lt; simp; omega
   · intro i b is; have is : t.toByteArray.toList[i]? = some b := is; simp only [lettered, List.getElem?_toArray, List.getElem?_map, show (0 : u32).toNat = 0 from rfl, Nat.zero_add, is, Option.map_some]
   · intro entry member same
@@ -348,7 +350,7 @@ structure Numbers (layout : Layout) (mine other : layout.Side) (functions : Arra
 def heap (numbers : layout.Numbers mine other functions first) : Heap functions where
   ready s := layout.InOrder mine other functions first s ∧ mine.Kept numbers.holds s ∧ numbers.ready s
   holds := numbers.holds
-  text := Memory.spells
+  text := layout.spells
   spelling := layout.spelling
   cases := layout.cases
   classes := layout.classes
@@ -362,6 +364,7 @@ def heap (numbers : layout.Numbers mine other functions first) : Heap functions 
   boxes := layout.boxes
   memory := layout.memory
   start := layout.start
+  tag := layout.tag
   functions_kept ready := ready.1.functions
   small ready := numbers.small ready.2.2
   range ready := numbers.range ready.2.2
@@ -375,16 +378,16 @@ def heap (numbers : layout.Numbers mine other functions first) : Heap functions 
   shared_apart := mine.shared_apart
   shared_two := mine.shared_two
   constants_apart := mine.constants_apart
-  text_made _ _ _ ready size := by
-    obtain ⟨order, spares, is⟩ := ready.1.written size
+  text_made known _ typed ready size := by
+    obtain ⟨order, spares, is⟩ := ready.1.written (fun made is => Option.some.inj (known.symm.trans is) ▸ typed) size
     obtain ⟨still, numbers'⟩ := numbers.spared ready.2.2 order spares (fun _ is => ⟨_, is.as rfl rfl⟩)
     exact ⟨⟨order, ready.2.1.later (fun _ _ => rfl) numbers' spares.texts, still⟩, numbers', spares.texts, is⟩
   text_held is := by
     obtain ⟨address, _, _, _, _, _, _, rfl, _⟩ := is
     exact ⟨address, rfl⟩
-  text_there _ _ is := by
-    obtain ⟨address, type, array, start, size, more, held, a, b, c, d, e, f, _⟩ := is
-    exact ⟨address, type, array, start, size, more, held, a, b, c, d, e, f⟩
+  text_there known _ is := by
+    obtain ⟨address, type, array, start, size, more, held, a, b, c, d, e, f, _, _, typed⟩ := is
+    exact ⟨address, type, array, start, size, more, held, a, b, typed _ known, c, d, e, f⟩
   own ready step := by
     obtain ⟨order, spares⟩ := ready.1.own step
     obtain ⟨still, numbers'⟩ := numbers.spared ready.2.2 order spares fun _ is => ⟨_, is.as step.inside.1 step.inside.2⟩
@@ -406,7 +409,7 @@ def Outward (functions : Array funcinst) (m : moduleinst) (places : Places) : Pr
   ∃ address callee, m.FUNCS[x.toNat]? = some address ∧ Hosted.function address = some name ∧ functions[address]? = some callee ∧ callee.CODE = .host ()
 /-- What the module's start puts at its places, in globals neither half writes. -/
 structure Starts (numbers : layout.Numbers mine other functions first) (m : moduleinst) (places : Places) : Prop where
-  texts : ∀ t x, places.texts.lookup t = some x → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ (¬ mine.has address ∧ ¬ other.has address) ∧ first.GLOBALS[address]? = some kept ∧ first.spells kept.VALUE t
+  texts : ∀ t x, places.texts.lookup t = some x → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ (¬ mine.has address ∧ ¬ other.has address) ∧ first.GLOBALS[address]? = some kept ∧ layout.spells first kept.VALUE t
   built : ∀ word parts x, places.built.lookup (word, parts) = some x → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ (¬ mine.has address ∧ ¬ other.has address) ∧ first.GLOBALS[address]? = some kept ∧
     ∀ made, layout.cases.lookup word = some made → Stands (layout.heap numbers) first (.enum made.enum) (.case word (parts.map Literal.value)) [kept.VALUE]
   literals : ∀ t x, places.literals.lookup t = some x → ∃ segment, m.DATAS[x.toNat]? = some segment ∧ first.DATAS[segment]? = some ⟨t.toUTF8⟩
@@ -456,6 +459,7 @@ theorem stands_alike (h : Stands (layout.heap one) s type value vs) : Stands (la
   | inner known kept typed there names size _ ih => exact .inner known kept typed there names size ih
   | closure known slot closing typed there _ ih => exact .closure known slot closing typed there ih
   | absent => exact .absent
+  | present refers _ ih => exact .present refers ih
   | boxed known typed there plain _ ih => exact .boxed known typed there plain ih
 theorem held_alike (h : Held (layout.heap one) objects globals world s) : Held (layout.heap two) objects globals world s where
   outside := h.outside

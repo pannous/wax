@@ -96,7 +96,7 @@ def does : instr → Rule
         callee.CODE = .wasm (.mk place locals body) ∧ values.length = takes.length ∧ held = vals_to_instrs values ++ [.REF_FUNC_ADDR address] ∧
         given = [.FRAME_ gives.length { LOCALS := (values.map some ++ locals.map fun l => default_val l.t).toArray, MODULE := callee.MODULE } [.LABEL_ gives.length [] body]])
   | .THROW x => fun z held after given => ∃ values tag type takes place, tag_z z x = some tag ∧ as_deftype tag.TYPE = some type ∧ expanddt type = some (.FUNC takes []) ∧
-      values.length = takes.length ∧ held = vals_to_instrs values ∧ after = add_exninst z #[⟨place, values.toArray⟩] ∧ given = [.REF_EXN_ADDR (exninst_z z).size, .THROW_REF]
+      (moduleinst_z z).TAGS[x.toNat]? = some place ∧ values.length = takes.length ∧ held = vals_to_instrs values ∧ after = add_exninst z #[⟨place, values.toArray⟩] ∧ given = [.REF_EXN_ADDR (exninst_z z).size, .THROW_REF]
   | .REF_IS_NULL => fun z held after given => ∃ value r, held = [value] ∧ instr_is_ref value = some r ∧ after = z ∧
       ((r = .REF_NULL_ADDR ∧ given = [.CONST (.I32 1)]) ∨ (r ≠ .REF_NULL_ADDR ∧ given = [.CONST (.I32 0)]))
   | .REF_EQ => fun z held after given => ∃ one two r r', held = [one, two] ∧ instr_is_ref one = some r ∧ instr_is_ref two = some r' ∧ after = z ∧
@@ -105,6 +105,8 @@ def does : instr → Rule
   /- a cast gives its own value, or it traps where the value is of no type below the one it names -/
   | .REF_CAST type => fun z held after given => ∃ value r, held = [value] ∧ instr_is_ref value = some r ∧ after = z ∧
       (given = [value] ∨ (¬ Ref_ok (state_store z) r (inst_reftype (state_frame z).MODULE type) ∧ given = [.TRAP]))
+  | .REF_TEST type => fun z held after given => ∃ value r, held = [value] ∧ instr_is_ref value = some r ∧ after = z ∧
+      (given = [.CONST (.I32 1)] ∨ (¬ Ref_ok (state_store z) r (inst_reftype (state_frame z).MODULE type) ∧ given = [.CONST (.I32 0)]))
   | .STRUCT_GET sign _ place => fun z held after given => after = z ∧ ((held = [.REF_NULL_ADDR] ∧ given = [.TRAP]) ∨
       ∃ address kept type field value, held = [.REF_STRUCT_ADDR address] ∧ (structinst_z z)[address]? = some kept ∧ kept.FIELDS[place.toNat]? = some field ∧
         unpackfield_ type sign field = some value ∧ given = [val_to_instr value])
@@ -255,6 +257,8 @@ theorem own_follows {start next : config} (step : Step start next) : ¬ Amid Ref
     case global_get => exact ⟨_, by assumption, rfl, rfl, rfl⟩
     case ref_cast_succeed => exact ⟨_, _, rfl, by assumption, rfl, .inl rfl⟩
     case ref_cast_fail => exact ⟨_, _, rfl, by assumption, rfl, .inr ⟨by assumption, rfl⟩⟩
+    case ref_test_true => exact ⟨_, _, rfl, by assumption, rfl, .inl rfl⟩
+    case ref_test_false => exact ⟨_, _, rfl, by assumption, rfl, .inr ⟨by assumption, rfl⟩⟩
     case struct_get_null => exact ⟨rfl, .inl ⟨rfl, rfl⟩⟩
     case array_get_null => exact ⟨_, rfl, .inl ⟨rfl, rfl⟩⟩
     case array_get_oob => exact ⟨_, rfl, .inr ⟨_, _, rfl, by assumption, .inl ⟨by assumption, rfl⟩⟩⟩
@@ -284,7 +288,7 @@ theorem own_follows {start next : config} (step : Step start next) : ¬ Amid Ref
     case load_num_val => exact ⟨_, _, rfl, rfl, by assumption, .inr ⟨by assumption, by simp_all⟩⟩
     case struct_get_struct => exact ⟨rfl, .inr ⟨_, _, _, _, _, rfl, by assumption, by assumption, by assumption, rfl⟩⟩
   | local_set | global_set => intro kept taken known same; root same; exact ⟨_, by assumption, rfl, rfl⟩
-  | throw => intro kept taken known same; root same; exact ⟨_, _, _, _, _, by assumption, by assumption, by assumption, by omega, rfl, rfl, by simp_all⟩
+  | throw => intro kept taken known same; root same; exact ⟨_, _, _, _, _, by assumption, by assumption, by assumption, by assumption, by omega, rfl, rfl, by simp_all⟩
   | struct_new => intro kept taken known same; root same; exact ⟨_, _, _, _, by assumption, by assumption, by omega, by assumption, rfl, rfl, by simp_all⟩
   | struct_set_null => intro kept taken known same; root same; exact ⟨_, .inl ⟨rfl, rfl, rfl⟩⟩
   | struct_set_struct => intro kept taken known same; root same; exact ⟨_, .inr ⟨_, _, _, _, _, rfl, by assumption, by assumption, by assumption, by assumption, by assumption, rfl⟩⟩
