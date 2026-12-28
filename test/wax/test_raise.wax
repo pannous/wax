@@ -31,6 +31,9 @@ halved = "half(n: int): int := {\n\tif n % 2 == 1 { raise \"odd \${n}\" }\n\tn �
 check("an uncaught raise in a function names its line", run_from_source("raised_line", halved + "print try half(3) else 0\nprint half(5)"), "0\nodd 5\nraised_line.wax line 2:18: if n % 2 == 1 { raise \"odd \${n}\" }")
 check("a failed assert names its line", run_from_source("assert_line", "x = 3\nassert x == 4"), "assertion failed\nassert_line.wax line 2:1: assert x == 4")
 check("a raise in a library names the program's line that called it", run_from_source("library_line", "use json\nt = \"{\"\nprint parse_json(t)").split("\n").last, "library_line.wax line 3:1: print parse_json(t)")
+# a check the program holds once, a subtype's or a class's, names the line that failed it, not the first that passed it
+check("a value its subtype refuses names its own line", run_from_source("subtype_line", "type positive = int where it > 0\nn: positive = 1\nx = -3\nm: positive = x").split("\n").last, "subtype_line.wax line 4:1: m: positive = x")
+check("a map that lacks a class's field names the line of its cast", run_from_source("cast_line", "class Quake { mag: float; place: text }\na: any = {mag: 1, place: \"x\"}\nb: any = {mag: 2}\nq = a cast Quake\nr = b cast Quake").split("\n").last, "cast_line.wax line 5:5: r = b cast Quake")
 # the place is where the statement begins that failed, also in a function of one expression and for the program's last
 check("a function of one expression names where that begins", run_from_source("divided_in_function", "f(x) := 1 + 10 ÷ x; f(0)"), "divide by zero\ndivided_in_function.wax line 1:9: f(x) := 1 + 10 ÷ x; f(0)")
 check("a program's last statement names its place", run_from_source("divided_last", "print \"a\"\nr = 10 ÷ 0"), "a\ndivide by zero\ndivided_last.wax line 2:1: r = 10 ÷ 0")

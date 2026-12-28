@@ -394,10 +394,10 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 	for word in TYPES.environment.promised.keys().map(id => TYPES.environment.log#id.name).filter(name => name.starts_with(FUNCTION_VALUE_KEY)) { kept_opaque(word) }
 	promises_kept(TYPES.environment)
 	gammas_released(s)
-	written = s.lambdas.values() + s.dispatchers + s.conditions_made.values().map(made => define_of(made, s))
+	written = functions_typed_from(s.lambdas.values() + s.conditions_made.values().map(made => define_of(made, s)), s) + functions_typed_from(s.dispatchers, s).map(shared_code)
 	# the records stand first, shaped: the program's own leave the statements; its functions follow the library's, before the function values calling them
 	placed = statements_in(instances_placed(refitted(Block(statements), typed), s)).filter(statement => not statement is Record)
-	whole = refitted(Block(s.records.items + functions_typed_from(defines, s) + placed.filter(statement => statement is Define) + functions_typed_from(written, s).map(define => instances_placed(define, s)) + placed.filter(statement => not statement is Define)), typed)
+	whole = refitted(Block(s.records.items + functions_typed_from(defines, s) + placed.filter(statement => statement is Define) + written.map(define => instances_placed(define, s)) + placed.filter(statement => not statement is Define)), typed)
 	uncalled_left(if s.unknowns is not empty then settled_everywhere(whole, s) else whole, s)
 }
 # Γ, an obligation's and a function's, is this typing's, read no more once all have entered, so the typing is let go before emit
@@ -803,6 +803,8 @@ settled_value(n: Node, s: TypingState) as Node? := {
 }
 # the Defines each of these definitions became, each definition's in the order typed
 functions_typed_from(definitions: list, s: TypingState) as list := definitions.flat_map(definition => instances_of(function_key(definition), s).map(typed => typed.define))
+# a function typing writes once, a subtype's check or a class's cast, stands at no line: a raise in it is shown at the line that called it
+shared_code(define: Node) as Node := match define { Define(name, parameters, body) => refitted(Define(name, parameters, refitted(Block(statements_in(body).map(statement => positioned(statement, NO_LINE, NO_LINE))), body)), define); _ => define }
 
 /* a Try typed: its body, and its handler in place, in the function around it, its parameter the caught Error, a Node;
    its value the two joined; where no type is wanted, a body that gives nothing beside a handler that gives a value is
