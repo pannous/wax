@@ -16,13 +16,13 @@ E2
 check "a function value that calls another local function runs in the verified build" "$("$wax" "$stage/app.wasm" 2>&1)" "9"
 # a law of a built module that its search proved from an axiom: what rests on the law rests on the axiom (wiki/proof.md)
 cubes='(a: int, b: int, c: int): a * a * a + b * b * b + c * c * c != 114'
-printf '%s\n' "axiom cubes$cubes" "law searched$cubes" >"$stage/cubes.wax"
-printf '%s\n' 'use "cubes.wasm"' "law again$cubes" >"$stage/again.wax"
-told=$(cd "$stage" && "$wax" verify cubes.wax cubes.wasm >cubes.txt 2>&1; "$wax" verify again.wax 2>&1 | grep '^again:')
+printf '%s\n' "axiom cubes$cubes" "law searched$cubes" >"$stage/sums.wax"
+printf '%s\n' 'use "sums.wasm"' "law again$cubes" >"$stage/again.wax"
+told=$(cd "$stage" && "$wax" verify sums.wax sums.wasm >sums.txt 2>&1; "$wax" verify again.wax 2>&1 | grep '^again:')
 check "a law resting on a built module's law names the axiom under it" "$told" "again: Proved, rests on cubes"
 # and a program asking for the axioms of a used file's law, axiom or theorem is told them, from source and from a module
-printf '%s\n' "theorem written$cubes := cubes(a, b, c)" >>"$stage/cubes.wax"
+printf '%s\n' "theorem written$cubes := cubes(a, b, c)" >>"$stage/sums.wax"
 asked() { printf '%s\n' "use \"$1\"" 'axioms of cubes' 'axioms of searched' 'axioms of written' >"$stage/asked.wax"; (cd "$stage" && echo $("$wax" verify asked.wax 2>&1 | grep '^\[\|^axioms of')); }
-check "wax verify says the axioms of a used file's laws" "$(asked cubes.wax)" "[cubes] [cubes] [cubes]"
-check "wax verify says the axioms of a built module's laws" "$(cd "$stage" && "$wax" verify cubes.wax cubes.wasm >cubes.txt 2>&1; asked cubes.wasm)" "[cubes] [cubes] [cubes]"
+check "wax verify says the axioms of a used file's laws" "$(asked sums.wax)" "[cubes] [cubes] [cubes]"
+check "wax verify says the axioms of a built module's laws" "$(cd "$stage" && "$wax" verify sums.wax sums.wasm >sums.txt 2>&1; asked sums.wasm)" "[cubes] [cubes] [cubes]"
 exit $((failures > 0))
