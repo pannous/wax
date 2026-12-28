@@ -251,11 +251,23 @@ def _root_.Language.Forms.Pattern.fits_any : Pattern → Bool | .any | .name _ =
 def case_test (root : typeidx) (path : List instr) (tag : u32) : List instr :=
   path ++ [.REF_IS_NULL, .IF (._RESULT (some (.numtype (.inn .I32)))) [.CONST (.I32 0)] (path ++ [.STRUCT_GET none root 0, .CONST (.I32 tag), .RELOP (.inn .I32) (.int .EQ)])]
 
+/-- The type of what is there, where an enum's value may be missing. -/
+def Ty.there : Ty → Ty | .optional (.enum name) => .enum name | type => type
+theorem Stands.when_there {type : Ty} (h : Stands heap s type value [v]) (is : type.there = .enum key) : (value = .nothing ∧ v = .ref .REF_NULL_ADDR) ∨ Stands heap s (.enum key) value [v] := by
+  unfold Ty.there at is
+  split at is
+  · cases is
+    cases h with
+    | absent => exact .inl ⟨rfl, rfl⟩
+    | boxed _ _ _ plain => rcases plain with e | e <;> cases e
+    | present _ inner => exact .inr inner
+  · subst is; exact .inr h
+
 mutual
 /-- The test whether the value this code reads fits; none for a pattern whose test is not read yet. -/
 def tested (m : Places) : Pattern → Ty → List instr → Option (List instr)
   | .case word parts, type, path => match m.cases.lookup word with
-    | some shape => if type = .enum shape.enum ∧ parts.length = shape.parts.length then
+    | some shape => if type.there = .enum shape.enum ∧ parts.length = shape.parts.length then
         match all_tested m parts shape.parts path shape.place 0 with
         | some more => some (case_test m.root path shape.tag ++ more)
         | none => none
@@ -288,7 +300,7 @@ def opened (cases : List (String × Shape)) (size : Nat) (subject : localidx) : 
         some ((key, place, type) :: slots, rest) else none
     | _ => none
   | .case word parts, type, path, slots, code => match cases.lookup word with
-    | some shape => if type = .enum shape.enum then all_opened cases size subject parts shape.parts path shape.place 0 slots code else none
+    | some shape => if type.there = .enum shape.enum then all_opened cases size subject parts shape.parts path shape.place 0 slots code else none
     | none => none
   | _, _, _, slots, code => some (slots, code)
 def all_opened (cases : List (String × Shape)) (size : Nat) (subject : localidx) : List Pattern → List Ty → List instr → typeidx → Nat → Slots → List instr → Option (Slots × List instr)
@@ -430,6 +442,16 @@ theorem case_test_ends {s : Memory} {m : moduleinst} {stack : List val} (ready :
   cases leaves
   exact truths (by simpa using h)
 
+theorem case_test_absent {s : Memory} {m : moduleinst} {stack : List val} (ready : heap.ready s) (fetch : Fetches heap s m subject whole path (.ref .REF_NULL_ADDR))
+    (at_ : At locals subject whole) (h : Within d (s, ⟨locals, m⟩) (pushed stack) (case_test root path asked ++ rest) after outcome) :
+    Within d (s, ⟨locals, m⟩) (pushed (number (.I32 (boolToU32 false)) :: stack)) rest after outcome := by
+  rw [case_test, List.append_assoc] at h
+  obtain ⟨between, inside, given, body, leaves, h⟩ := choice_ends (absent_ends (fetch (.same ready) at_ h))
+  have body : Within d (s, ⟨locals, m⟩) (pushed []) ([.CONST (.I32 0)] ++ []) between inside := by simpa using body
+  obtain ⟨rfl, rfl⟩ := ends_done (straight_ends (stack' := [number (.I32 0)]) (locals' := locals) rfl body)
+  cases leaves
+  exact truths (by simpa [boolToU32] using h)
+
 mutual
 theorem tested_ends (serves : heap.Serves m places room) (tagged : heap.Tagged) : ∀ (pattern : Pattern) {type path test value v} {locals : Locals} {d stack rest after outcome}, tested places pattern type path = some test → d ≤ 2 ^ 62 → heap.ready s →
     Stands heap s type value [v] → Fetches heap s m subject whole path v → At locals subject whole → Within d (s, ⟨locals, m⟩) (pushed stack) (test ++ rest) after outcome →
@@ -441,10 +463,13 @@ theorem tested_ends (serves : heap.Serves m places room) (tagged : heap.Tagged) 
     next asked known =>
     split at is <;> try cases is
     next right =>
-    obtain ⟨rfl, count⟩ := right
+    obtain ⟨its, count⟩ := right
     split at is <;> cases is
     next more parts_is =>
     rw [List.append_assoc] at h
+    rcases stands.when_there its with ⟨rfl, rfl⟩ | stands
+    · have := all_tested_ends serves tagged patterns parts_is count short ready (values := []) (yes := false) nofun at_ (case_test_absent ready fetch at_ h)
+      simpa [Pattern.held] using this
     obtain ⟨found, made, kind, address, parts, vs, rfl, rfl, known', enum, type_is, there, parts_count, vs_count, stand⟩ := stands.of_case
     have h := case_test_ends ready fetch there at_ h
     have same : (made.tag == asked.tag) = decide (found = word) := by
@@ -587,7 +612,8 @@ theorem opened_ends (ready : heap.ready s) (typed : heap.Typed m) : ∀ (pattern
     next asked known =>
     split at is <;> try cases is
     next right =>
-    subst right
+    rcases stands.when_there right with ⟨rfl, rfl⟩ | stands
+    · simp [Pattern.held] at holds
     obtain ⟨found, made, kind, address, parts, vs, rfl, rfl, known', enum, type_is, there, parts_count, vs_count, stand⟩ := stands.of_case
     unfold Pattern.held at holds
     split at holds <;> try cases holds
