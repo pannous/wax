@@ -14,7 +14,7 @@ has_letters(type: Term?) as bool := type != ø and ((type!).holds_parameter or i
 /* An empty list's item type before a use settles it, α1, α2 … (data.wax list_typed): a hole of the typing state's
    elaboration (holes.wax), bound like a letter by the calls that use the list and answered so, `xs + [1]` settles it
    to int; filled in everywhere once the program is typed, any where nothing answered it */
-NO_RESULT := "this function gives no value where one may be taken: end it in a value, or write the type of what it is given, `xs: list<int> = []`"
+NO_RESULT_VALUE := "this function gives no value where one may be taken: end it in a value, or write the type of what it is given, `xs: list<int> = []`"
 unknown_type(s: TypingState, letter: text = UNKNOWN_MARK, domain: Term = DATA_TERM) as Term := {
 	unknown_hole = hole(s.el, letter, domain)
 	s.unknowns[variable_id(unknown_hole)] = unknown_hole
@@ -83,7 +83,7 @@ unknown_kept(key: int, s: TypingState) := {
    in a library function, whose caller a refusal names, it is refused at once */
 deferred_typed(definition: Signature, types: list, letters: list<Binding>, s: TypingState, at: Node, waiting: list<Binding>) as TypedFunction := {
 	typed = TypedFunction(definition, types)
-	typed.result = opened_result(definition, letters, s) ?? (if s.within != ø and has_fact(define_of((s.within!).function, s), Fact.Unbound) then refused(at, NO_RESULT) else unknown_type(s))
+	typed.result = opened_result(definition, letters, s) ?? (if s.within != ø and has_fact(define_of((s.within!).function, s), Fact.Unbound) then refused(at, NO_RESULT_VALUE) else unknown_type(s))
 	s.deferred += [Deferred(at, typed, waiting)]
 	typed
 }
@@ -97,7 +97,7 @@ all_settled(s: TypingState) := {
 			for type in call.given.arguments + call.letters.map(letter => letter.type) { any_where_open(type, s) }
 			result = filled(s.el, call.given.result!)
 			settled = function_typed(call.given.function, call.given.arguments.map(type => filled(s.el, type)), s, call.at, call.letters.map(letter => Binding(letter.key, filled(s.el, letter.type))), result: if is_hole(s.el, result) then ø else result)
-			if is_hole(s.el, result) { unknown_settled(result, if valued(settled.result) then settled.result! else refused(define_of(call.given.function, s), NO_RESULT), s) }
+			if is_hole(s.el, result) { unknown_settled(result, if valued(settled.result) then settled.result! else refused(define_of(call.given.function, s), NO_RESULT_VALUE), s) }
 			s.settled_calls[called_key(call.given, s)] = declared_name(signed_name(settled, s))
 		}
 		if no s.deferred { for unknown_hole in s.unknowns.values() { any_where_open(unknown_hole, s) } }
