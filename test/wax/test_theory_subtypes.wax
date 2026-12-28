@@ -32,6 +32,8 @@ UNDER_THREE := "type under_three = nat where it < 3\nlow(n: int): bool := n is u
 check("a law that a negative int is of a subtype of nat is refused", refused_by(said_of("minus_is", UNDER_THREE + "law minus_is: (-1 is under_three) == yes := refl")), "refused by value type")
 check("a law that a function finds a negative int of a subtype of nat is refused", refused_by(said_of("minus_low", UNDER_THREE + "law minus_low: low(-1) == yes := refl")), "refused by value type")
 check("an int found of a subtype of nat is not negative", verified("low_nat", UNDER_THREE + "law low_nat(n: int): low(n) implies n >= 0"), "low_nat: Proved")
+TREE_COUNTED := "type under_ten = int where it < 10\nenum Tree { leaf(value: int); branch(left: Tree, right: Tree) }\nfirst_leaf(t: Tree): int := match t { leaf(value) => value; branch(left, right) => first_leaf(left) }\ncounted(t: Tree): int := match t {\n\tleaf(value) => if value is under_ten then 1 else 0\n\tbranch(left, right) => if first_leaf(right) is under_ten then counted(left) else counted(right)\n}\nlaw leaf_counted: counted(leaf(4)) == 1\nlaw branch_counted: counted(branch(leaf(4), leaf(2))) == 1"
+check("a law of a function that tests a call's value against a subtype is proved", verified("tree_counted", TREE_COUNTED), "leaf_counted: Proved\nbranch_counted: Proved")
 check("a binder giving a subtype's value is no fact about its argument: wax verify --strict refuses the call", refused_by(strictly("down_function_binder", ONLY_ONE + "h(make: nat -> (nat where it == 1), n: nat): nat := only_one(n)")), "refused by unproved condition")
 check("an overload whose condition computes to no does not fit", elaborated("overload_condition", "pick(n: nat where it == 1): bool := yes\npick(n: nat): nat := n\ntype of pick(2)"), "nat")
 

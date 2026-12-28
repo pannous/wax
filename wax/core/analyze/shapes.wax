@@ -176,7 +176,7 @@ narrowing_tested(read: Node, type: Term, s: TypingState, before: list<Node> = []
 	/* a boxed value, an any's, a union's or an optional's, is of the narrowing where it holds the type the narrowing narrows and passes
 	   the test as that type: `x is char` of an any holding 1 never counts the 1 */
 	parent = narrowed_type(type)
-	if parent != ø and (held_boxed(value_type(read)) or base_of_optional(value_type(read)) != ø) {
+	if parent != ø and boxed_value(read) {
 		held = parent_type(parent!)
 		return If(boxed_tested(read, held, read), narrowing_tested(unboxed(read, held, read), type, s, before), False)
 	}
@@ -185,6 +185,9 @@ narrowing_tested(read: Node, type: Term, s: TypingState, before: list<Node> = []
 	if condition != ø { return condition_called(type, before + [read], read, s) }
 	Case(read, [Arm(shape_pattern(type, s), True), Arm(symbol(WILDCARD), False)])
 }
+boxed_value(read: Node) as bool := held_boxed(value_type(read)) or base_of_optional(value_type(read)) != ø
+# the test of a narrowing reads the value twice: a boxed one's holding first, a subtype's parent's condition first
+tested_twice(read: Node, type: Term) as bool := boxed_value(read) or subset_condition(narrowed_type(type)) != ø
 /* the raise where a value is not of the narrowing wanted, naming the place that wanted it: of a shape, or the condition
    a subtype's value does not meet, led by the failure its type names */
 other_shape(type: Term, at: Node, s: TypingState) as text := {

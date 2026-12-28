@@ -208,7 +208,8 @@ type_test_typed(n: Node, arguments: list, s: TypingState, f: TypeFrame) as Node 
 		given = typed_form(subject, s, f, ø)
 		# A subtype's condition tests only a value its parent takes: `65 is char` is no because an int is not a text.
 		if subset_condition(written) != ø and conversion(base_or_self(value_type(given)), narrowed_type(written), s) == ø { return known_tested(given, no, n, s, f) }
-		return held_once([given], s, reads => typed_form(narrowing_test(with_fact(reads#1, Fact.TypedHole, True), written, n, s), s, f, ø))
+		tested_as = (reads: list<Node>) => typed_form(narrowing_test(with_fact(reads#1, Fact.TypedHole, True), written, n, s), s, f, ø)
+		return if tested_twice(given, written) then held_once([given], s, tested_as) else tested_as([given])
 	}
 	if is_bound(tested, DefinitionKind.Case) {
 		return typed_form(placed_like(Case(subject, [Arm(tested, True), Arm(symbol(WILDCARD), False)]), n), s, f, ø)
