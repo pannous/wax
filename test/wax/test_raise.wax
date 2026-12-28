@@ -35,3 +35,6 @@ check("a raise in a library names the program's line that called it", run_from_s
 check("a function of one expression names where that begins", run_from_source("divided_in_function", "f(x) := 1 + 10 ÷ x; f(0)"), "divide by zero\ndivided_in_function.wax line 1:9: f(x) := 1 + 10 ÷ x; f(0)")
 check("a program's last statement names its place", run_from_source("divided_last", "print \"a\"\nr = 10 ÷ 0"), "a\ndivide by zero\ndivided_last.wax line 2:1: r = 10 ÷ 0")
 check("a function ending in the operation that failed names its place, not the call", run_from_source("divided_at_end", "f(x) := 10 ÷ x; f(0)"), "divide by zero\ndivided_at_end.wax line 1:9: f(x) := 10 ÷ x; f(0)")
+# wiki/Error.md "Errors are values": an error value nothing uses is told so, once a line; one held or tried is used
+unused_errors = "f(x) := if x < 0 then error \"neg\" else x\ntwice(x) := {\n\tf(x)\n\tx\n}\nr = f(1)\ntry f(-1)\nprint twice(1)\nprint twice(1.5)"
+check("a call whose Error nothing uses is told so once", lines_with(wax_said([written("unused_error", unused_errors)]), "nothing uses this Error"), 1)

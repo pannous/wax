@@ -297,9 +297,10 @@ readings_typed(n: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node? 
 }
 # a reading that does not fit, or compares what gives nothing, `(print a) == b`, is no reading (wiki/ambiguity.md)
 compares_nothing(reading: Node?) as bool := reading == ø or direct_parts(reading!).any(part => match part { Block(statements) => statements.last is Empty; _ => no })
-# the notes of a reading being tried, held until it is taken: a reading that does not fit says nothing
+# the notes of a reading being tried, held until it is taken: a reading that does not fit says nothing; and those said, each once however often its code is typed
 held_notes: list<list<text>> = []
-noted(note: text) := if held_notes is empty then hint(note) else held_notes.last.add(note)
+notes_said: list<text> = []
+noted(note: text) := if held_notes is not empty then held_notes.last.add(note) else if not notes_said.contains(note) { hint(note); notes_said.add(note) }
 # a reading typed, ø where its types do not fit, what its trial added taken back
 reading_typed(reading: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node? := {
 	trial = trial_taken(s)
