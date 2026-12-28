@@ -457,10 +457,10 @@ theorem positions {ι ι' : IndSig} {one : Head ζ (.inductive ι)} {other : Hea
 theorem consistent_linked {vouching : Int → Option Term} (linked : world.Linked chains) (stepped : world.Stepped all (grounds chains)) (vouched : world.Vouched all (fun id => world.block id ≠ none ∨ world.text = some (.constant id [])) vouching) : ¬ ∃ proof, Typed world .none proof falsehood := by
   have told := linked.told (vouched.stepped stepped)
   have valued := vouched.valued (ground := world.ground chains) fun id => Or.imp_left fun blocked => let ⟨links, among, is⟩ := linked.blocks id blocked; ⟨links, among, is ▸ Links.type_among⟩
-  obtain ⟨_, _, since, axiomless, sane, heads, each, distinct⟩ := Chain.declared Links.chain chains
-  obtain ⟨ζ, E, since, axiomless, sane, text, there, text_at, there_, places⟩ := Chain.declared_after (Chain.lettered letters) since axiomless sane
+  obtain ⟨_, _, since, axiomless, sane, heads, each, distinct⟩ := Declarable.declared (fun links : Links => links.chain.declarable) chains
+  obtain ⟨ζ, E, since, axiomless, sane, text, there, text_at, there_, places⟩ := Declarable.declared_after (Chain.lettered letters).declarable since axiomless sane
   obtain ⟨heads, each, distinct⟩ : ∃ heads : (place : Fin chains.length) → Head ζ (.inductive chains[place].chain.sig), (∀ place, (E.get (heads place)).block = chains[place].chain.block ζ) ∧ ∀ one other, (heads one).position = (heads other).position → one = other :=
-    ⟨fun place => there (heads place), fun place => there_ _ _ (each place), fun one other same => distinct one other ((places _).1.symm.trans (same.trans (places _).1))⟩
+    ⟨fun place => there (heads place), fun place => there_ chains[place].chain.declarable _ (each place), fun one other same => distinct one other ((places _).1.symm.trans (same.trans (places _).1))⟩
   have shut : world.Shut := linked.settled.shut (linked.owned stepped)
   obtain ⟨number, numbers⟩ := numbers_read (heads := heads) linked
   obtain ⟨operation, joins, compares⟩ := operations_read (heads := heads) linked text

@@ -4,6 +4,12 @@ namespace Language.Kernel
 open Metalean
 open scoped Metalean.Domain
 
+/-- A type that every environment of MetaLean may declare, as it names no other. -/
+structure Declarable where
+  sig : IndSig
+  block (ζ : Sigs) : Inductive ζ sig
+  right : ∀ {ζ : Sigs} (E : Env ζ), E ⊢ ok → InductiveWF E (block ζ)
+  still : ∀ {ζ ζ' : Sigs} (within : ζ ≤ ζ'), (block ζ).map within = block ζ'
 /-- Such a type: how many level parameters it has, its cases, which of them hold a value, and the level it lies in. -/
 structure Chain where
   levels : Nat
@@ -538,17 +544,37 @@ theorem word_inverted (at_ : (E.get η).block = chain.block ζ) (sane : E ⊢ ok
     obtain rfl := stuck sane good (fun _ _ => kind_no_function sane good) word_ typed
     exact ⟨Nat.zero_le _, by simp, fun _ => word_⟩
 
+/-- A type of one case that holds nothing has no more values than that. -/
+theorem eta (at_ : (E.get η).block = chain.block ζ) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (lone : chain.lone = true) {case : Fin chain.cases} {held : Fin (chain.holds case).toNat → Expr ζ ℓ n} (of_ : E[Γ] ⊢ of : kind η levels) : E[Γ] ⊢ of ≡ made η levels case held : kind η levels := by
+  have structure_ : IsStructure chain.sig 0 case := {
+    ctor_unique := fun d => Fin.ext (by have := (of_decide_eq_true lone).1; have := d.isLt; have := case.isLt; simp only at *; omega)
+    no_indices := Fin.isEmpty
+    enabled := lone
+    no_recursive := fun j => (lone_empty lone case).elim j
+    eta := lone }
+  have empty := lone_empty lone case
+  have is : structure_.rebuildTerm (args η levels) of = made η levels case held := congrArg₂ (fun f g => IndArgs.ctor (args η levels) 0 case f g) none_is (funext fun i => empty.elim i)
+  have type_is : (args η levels : IndArgs ζ ℓ n chain.sig).ind 0 (fun i => i.elim0) = kind η levels := congrArg _ none_is
+  have := Defeq.etaStruct (E := E) (Γ := Γ) (maj := of) (a := args η levels) (is := fun i => i.elim0) structure_ (fun i => i.elim0) (fun i => i.elim0) (type_is ▸ of_) (by rw [is, type_is]; exact made_congruent (levels := levels) (held := held) (held' := held) at_ sane good fun i => empty.elim i)
+  rw [is, type_is] at this
+  exact this.symm
+#print axioms recursor_applied
+/-- It names no other type. -/
+def declarable (chain : Chain) : Declarable := ⟨chain.sig, chain.block, fun E _ => chain.block_wf E, chain.block_map⟩
+end Chain
+
 /-! ### An environment that declares as many as are asked for -/
 
+namespace Declarable
 /-- One more such type declared after all there are. -/
-theorem declared_after (chain : Chain) {ζ : Sigs} {E : Env ζ} (since : Env.Prefix ClassicalEnv.E E) (axiomless : since.Forall (¬IsAxiom ·)) (sane : E ⊢ ok) : ∃ (ζ' : Sigs) (E' : Env ζ') (since : Env.Prefix ClassicalEnv.E E'), since.Forall (¬IsAxiom ·) ∧ E' ⊢ ok ∧
-    ∃ (here : Head ζ' (.inductive chain.sig)) (there : ∀ {ι}, Head ζ (.inductive ι) → Head ζ' (.inductive ι)), (E'.get here).block = chain.block ζ' ∧ (∀ (other : Chain) (η : Head ζ (.inductive other.sig)), (E.get η).block = other.block ζ → (E'.get (there η)).block = other.block ζ') ∧
+theorem declared_after (new : Declarable) {ζ : Sigs} {E : Env ζ} (since : Env.Prefix ClassicalEnv.E E) (axiomless : since.Forall (¬IsAxiom ·)) (sane : E ⊢ ok) : ∃ (ζ' : Sigs) (E' : Env ζ') (since : Env.Prefix ClassicalEnv.E E'), since.Forall (¬IsAxiom ·) ∧ E' ⊢ ok ∧
+    ∃ (here : Head ζ' (.inductive new.sig)) (there : ∀ {ι}, Head ζ (.inductive ι) → Head ζ' (.inductive ι)), (E'.get here).block = new.block ζ' ∧ (∀ (other : Declarable) (η : Head ζ (.inductive other.sig)), (E.get η).block = other.block ζ → (E'.get (there η)).block = other.block ζ') ∧
       ∀ {ι} (η : Head ζ (.inductive ι)), (there η).position = η.position ∧ η.position < here.position :=
-  ⟨_, E.snoc (.inductive (chain.block ζ)), .step since, .step axiomless nofun, .snoc sane (.inductive (chain.block_wf E)), .here, .there, (congrArg Entry.block (Env.get_here E (.inductive (chain.block ζ)))).trans (chain.block_map _),
-    fun other η is => (congrArg Entry.block (Env.get_there E (.inductive (chain.block ζ)) η)).trans ((Entry.block_map _ _).trans ((congrArg (Inductive.map _) is).trans (other.block_map _))), fun η => ⟨rfl, η.position_lt⟩⟩
-theorem declared {α : Type} (shape : α → Chain) (chains : List α) : ∃ (ζ : Sigs) (E : Env ζ) (since : Env.Prefix ClassicalEnv.E E), since.Forall (¬IsAxiom ·) ∧ E ⊢ ok ∧
-    ∃ heads : (place : Fin chains.length) → Head ζ (.inductive (shape chains[place]).sig), (∀ place, (E.get (heads place)).block = (shape chains[place]).block ζ) ∧ ∀ one other, (heads one).position = (heads other).position → one = other := by
-  induction chains with
+  ⟨_, E.snoc (.inductive (new.block ζ)), .step since, .step axiomless nofun, .snoc sane (.inductive (new.right E sane)), .here, .there, (congrArg Entry.block (Env.get_here E (.inductive (new.block ζ)))).trans (new.still _),
+    fun other η is => (congrArg Entry.block (Env.get_there E (.inductive (new.block ζ)) η)).trans ((Entry.block_map _ _).trans ((congrArg (Inductive.map _) is).trans (other.still _))), fun η => ⟨rfl, η.position_lt⟩⟩
+theorem declared {α : Type} (shape : α → Declarable) (all : List α) : ∃ (ζ : Sigs) (E : Env ζ) (since : Env.Prefix ClassicalEnv.E E), since.Forall (¬IsAxiom ·) ∧ E ⊢ ok ∧
+    ∃ heads : (place : Fin all.length) → Head ζ (.inductive (shape all[place]).sig), (∀ place, (E.get (heads place)).block = (shape all[place]).block ζ) ∧ ∀ one other, (heads one).position = (heads other).position → one = other := by
+  induction all with
   | nil => exact ⟨_, ClassicalEnv.E, .refl, .refl, ClassicalEnv.wf₇, fun place => place.elim0, fun place => place.elim0, fun place => place.elim0⟩
   | cons first rest ih =>
     obtain ⟨_, _, since, axiomless, sane, heads, each, apart⟩ := ih
@@ -565,21 +591,6 @@ theorem declared {α : Type} (shape : α → Chain) (chains : List α) : ∃ (ζ
       | succ one => cases other using Fin.cases with
         | zero => exact absurd same (Nat.ne_of_lt (below one))
         | succ other => exact congrArg Fin.succ (apart one other ((places _).1.symm.trans (same.trans (places _).1)))
-/-- A type of one case that holds nothing has no more values than that. -/
-theorem eta (at_ : (E.get η).block = chain.block ζ) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (lone : chain.lone = true) {case : Fin chain.cases} {held : Fin (chain.holds case).toNat → Expr ζ ℓ n} (of_ : E[Γ] ⊢ of : kind η levels) : E[Γ] ⊢ of ≡ made η levels case held : kind η levels := by
-  have structure_ : IsStructure chain.sig 0 case := {
-    ctor_unique := fun d => Fin.ext (by have := (of_decide_eq_true lone).1; have := d.isLt; have := case.isLt; simp only at *; omega)
-    no_indices := Fin.isEmpty
-    enabled := lone
-    no_recursive := fun j => (lone_empty lone case).elim j
-    eta := lone }
-  have empty := lone_empty lone case
-  have is : structure_.rebuildTerm (args η levels) of = made η levels case held := congrArg₂ (fun f g => IndArgs.ctor (args η levels) 0 case f g) none_is (funext fun i => empty.elim i)
-  have type_is : (args η levels : IndArgs ζ ℓ n chain.sig).ind 0 (fun i => i.elim0) = kind η levels := congrArg _ none_is
-  have := Defeq.etaStruct (E := E) (Γ := Γ) (maj := of) (a := args η levels) (is := fun i => i.elim0) structure_ (fun i => i.elim0) (fun i => i.elim0) (type_is ▸ of_) (by rw [is, type_is]; exact made_congruent (levels := levels) (held := held) (held' := held) at_ sane good fun i => empty.elim i)
-  rw [is, type_is] at this
-  exact this.symm
-#print axioms recursor_applied
 #print axioms declared
-end Chain
+end Declarable
 end Language.Kernel

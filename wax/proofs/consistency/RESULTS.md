@@ -12,6 +12,7 @@ Definitions, laws, opaque values, promises kept later, types whose cases hold no
 | `truthful_proves_no_falsehood` (chained_example.lean) | One world with types: the two truths and their recursor into every level | the same four |  
 | `Typed.sound`, with `Becomes.sound` and `Equal.sound` (sound.lean) | Every rule of the kernel, those of recursors, projections, eta, K, counts, shortcuts, quotients and texts too, holds in MetaLean in each world whose constants stand there: a typing is a typing, what computes to something is equal to it, what is equal is equal | `propext`, `Classical.choice`, `Quot.sound` |  
 | `consistent_standing` (consistent.lean) | A world whose constants all stand in an environment of MetaLean without axioms of its own proves no `∀ A: Prop, A` | the same and `Cardinal.exists_inaccessibles` |  
+| `Template.recursor_computes`, `Template.eta`, `Template.field_computes` (templates.lean) | In MetaLean, a type with parameters, whose cases hold values of types over these and at the end perhaps one value of the type itself, is declared; its type, its cases and its recursor as functions of all they take have the types wax gives such words, and the recursor computes at each case as its rule does; where it has one case that holds no value of the type, a value is no more than its fields | `propext`, `Classical.choice`, `Quot.sound` |  
 | `Links.all_stand` (links_stand.lean) | Such a type, its cases and its recursor stand in every environment of MetaLean that declares it; so does the count type with its numbers | `propext`, `Classical.choice`, `Quot.sound` |  
 | `Chain.joining_computes`, `Chain.comparing_computes` (texts.lean) | The texts as a type of MetaLean with a case for each letter: joining and comparing are functions of it that compute, on any two texts written out, as they do on the texts | `propext`, `Classical.choice`, `Quot.sound` |  
 | `World.Came.alone` (came_alone.lean) | A world that came by the rules and has no type with cases came by `declares` and `promises` alone, so `consistent_alone` speaks of it | `propext`, `Classical.choice`, `Quot.sound` |  
@@ -87,6 +88,7 @@ Two conditions of `sound.lean` are about the rules themselves:
 
 - Shortcuts. The laws of a function are proven, so they hold as propositions; the rule makes `f(3, 4)` and `7` one by definition. For a function whose value gets stuck on a proof, nothing says that MetaLean's `≡` has that equation. `Stands.shortcut` asks for it. A model in sets, where what is proven equal is one, would have it; MetaLean's syntax may not.  
 - Quotients. MetaLean's quotient of a type in `Sort u` lies in `Sort (max 1 u)`, wax's in `Sort u`. The two differ at Prop, so wax's cannot be read as MetaLean's for a level that may be either.  
+- `Exists`. MetaLean takes no field out of a value of a proposition that holds what lies above it, whatever the field. Wax lets a field be taken where it is a proof, so for `Exists: (A: Sort u) → (A → Prop) → Prop` the first one at `A: Prop`, by reading. An expression of MetaLean for that field would need `A`, which the value alone does not name. An `Exists` over `Type u` alone has no such field.  
 - Recursive or indexed propositions of one case with fields: MetaLean has no elimination of them into every level, wax does.  
 
 ## The way the model goes  
@@ -98,6 +100,8 @@ Two conditions of `sound.lean` are about the rules themselves:
   so a name may be promised first and get its value later, and what is only supposed meanwhile is of no concern. A world stands once its ground does.  
 - `consistent.lean`: declarations alone, where the ground is empty and nothing is added to MetaLean's environment.  
 - `chains.lean`: the types of MetaLean whose cases hold nothing or one value of the type, their recursor as a function, and an environment that declares as many as are asked for, each under a head of its own.  
+- `applied.lean`: closed functions of MetaLean, and what they are once given what they take.  
+- `templates.lean`: the types of MetaLean with parameters, as `And`, `Or`, a pair or a list. Not joined to wax's declarations: that such a type of wax is read as one of these is not shown.  
 - `texts.lean`: the type of the texts among them, with a case for the empty text and one for each letter before a text, and what joins and compares two as folds of the first.  
 - `links.lean`, `links_stand.lean`, `chained.lean`: the same types as wax declares them, that they stand, and worlds with them as ground.  
 - `linked.lean`, `came_linked.lean`: what such a world keeps of the steps it came by, and that `World.Came` gives it.  
