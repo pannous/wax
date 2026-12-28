@@ -178,7 +178,7 @@ theorem counted_proves_no_falsehood : ¬ ∃ proof, Typed counted.world .none pr
     have all : ∀ one ∈ counted.added, (match one.2.1.kind with | .postulate => true | _ => false) = true → one.2.2.isSome = true ∨ one.1 ∈ dividing.ids := by decide
     rcases all _ among (by simp [kind]) with some_ | inside
     · left; rw [(counted_has among).2]; intro none_; rw [show entry.2 = none from none_] at some_; cases some_
-    · exact .inr (.inr ⟨dividing, rfl, inside⟩)
+    · exact .inr (.inr (.inl ⟨dividing, rfl, inside⟩))
 #print axioms counted_proves_no_falsehood
 
 /-! ### The functions computed at once, over this world's recursors -/

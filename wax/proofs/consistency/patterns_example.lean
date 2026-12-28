@@ -1,21 +1,10 @@
 /- `And`, `Or`, `Exists`, a pair and a list are such types with parameters, in whatever world they are declared: what `parametric.lean` asks of one is met. -/
 import patterns_stand
+import derivations
 namespace Language.Kernel
 
 variable {world : World}
 
-/-- A variable none of these reaches, where they reach only the listed ones, each with a type that names listed ones alone. -/
-theorem Fresh.listed {h : Hypotheses} {key : Int} {domain : Term} {terms : List Term} (listed : List Int) (new : key ∉ listed) (within : ∀ term ∈ domain :: terms, ∀ id ∈ term.frees, id ∈ listed) (known : ∀ id ∈ listed, ∃ type, h id = some type ∧ ∀ other ∈ type.frees, other ∈ listed) : Fresh h key domain terms where
-  apart := fun term among id reached => by
-    have inside : id ∈ listed := by
-      induction reached with
-      | named is => exact within _ among _ is
-      | typed _ is names ih => obtain ⟨_, is', closed⟩ := known _ ih; cases is.symm.trans is'; exact closed _ names
-    obtain ⟨type, is, _⟩ := known _ inside
-    exact ⟨fun same => new (same ▸ inside), type, is⟩
-/-- A function whose binder is this variable has the type of one. -/
-theorem Typed.function {h : Hypotheses} {key : Int} {domain body type result : Term} {level : Level} (domain_ : Typed world h domain (.sort level)) (fresh : Fresh h key domain [body]) (inner : Typed world (h.with key domain) (body.read key) type) (is : type.enclosed key false 0 = result) : Typed world h (.lambda domain body) (.pi domain result) :=
-  is ▸ .lambda domain_ (.here _) fresh inner
 /-- Proofs of both of two propositions. -/
 def both : Pattern := ⟨[], .zero, 1, 2, fun _ => .sort .zero, [⟨2, 2, fun _ => .bound 1, fun _ => .zero, false⟩], 3, true, true, false⟩
 /-- A proof of one of two propositions. -/
@@ -26,8 +15,6 @@ def some_of : Pattern := ⟨["u"], .zero, 1, 2, fun | 0 => .sort (.successor (.p
 def list : Pattern := ⟨["u"], .successor (.parameter "u"), 12, 1, fun _ => .sort (.successor (.parameter "u")), [⟨13, 0, fun _ => .bound 0, fun _ => .zero, false⟩, ⟨14, 1, fun _ => .bound 0, fun _ => .successor (.parameter "u"), true⟩], 15, true, false, false⟩
 /-- A value of each of two types. -/
 def pair : Pattern := ⟨["u"], .successor (.parameter "u"), 16, 2, fun _ => .sort (.successor (.parameter "u")), [⟨17, 2, fun _ => .bound 1, fun _ => .successor (.parameter "u"), false⟩], 18, true, true, false⟩
-/-- What a term whose binders are gone into is checked with: that these variables have types, which name them alone. -/
-macro "fresh" listed:term : tactic => `(tactic| exact .listed $listed (by decide) (by decide) (by simp [Hypotheses.with, Hypotheses.none, Term.frees]))
 /-- Two propositions, or two types, and what is over them. -/
 theorem of_two {level : Level} {inner type : Term} {kind : Term} (typed : Typed world ((Hypotheses.none.with 1 (.sort level)).with 2 (.sort level)) (inner.placed [.free 1] 1 |>.read 2) type) (bare : inner.frees = []) (is : (type.enclosed 2 false 0).enclosed 1 false 1 = kind) :
     Typed world .none (.lambda (.sort level) (.lambda (.sort level) inner)) (.pi (.sort level) (.pi (.sort level) kind)) :=

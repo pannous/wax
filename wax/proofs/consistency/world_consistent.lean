@@ -4,6 +4,7 @@ import normal_forms
 import moved
 import shortcuts
 import quotients_stand
+import derivations
 namespace Language.Kernel
 open Metalean
 
@@ -242,16 +243,18 @@ theorem Formed.words_built (linked : world.Linked chains patterns equalities) {p
       | zero => rw [(is (ℓ := ℓ)).1]; exact word _ _ _
       | succ count ih => rw [(is (ℓ := ℓ)).2]; exact .app (word _ _ _) ih
 variable {dividing : Option Dividing}
-/-- No term is a proof of `∀ A: Prop, A` in a world of definitions, laws, opaque values, types whose cases hold nothing or one value of the type itself, types whose fields name types declared before, equalities, quotients, texts and the counts' literals, whatever was promised first, where a value of its type vouches for whatever else is only supposed; nor in one where functions are computed at once besides, whose own values compute to the same. -/
-theorem consistent_world {bound : World} (is : bound.unbound = world) (computed : bound.Computed) (linked : world.Linked chains patterns equalities) (divided : world.Divided chains patterns equalities dividing) (grew : world.Grew (world.basis chains patterns equalities dividing) all values)
-    (vouched : world.Vouched all (fun id => world.block id ≠ none ∨ world.text = some (.constant id []) ∨ ∃ one ∈ dividing, id ∈ one.ids) vouching) : ¬ ∃ proof, Typed bound .none proof falsehood := by
-  have lets : world.Lets (grounds chains patterns equalities) := fun id declared known => (grew.lets id declared known).elim (fun inside => by
+/-- What is no type with cases stands by itself: the type of the texts, the quotients, and each declaration let in by itself. -/
+theorem World.Linked.lets (linked : world.Linked chains patterns equalities) (divided : world.Divided chains patterns equalities dividing) (grew : world.Grew (world.basis chains patterns equalities dividing) all values) : world.Lets (grounds chains patterns equalities) := fun id declared known => (grew.lets id declared known).elim (fun inside => by
     rcases inside with (inside | is) | ⟨one, among, inside⟩
     · exact .inl inside
     · obtain ⟨_, same, there, _⟩ := linked.texts _ is
       cases same; cases known.symm.trans there
       exact .inr (Declared.lone_by (law := false) (offered := none) .supposed (by simp [Term.Owns, Term.parameters, Level.parameters]))
     · exact .inr ((divided.right one among).2.1.lone inside known)) .inr
+/-- No term is a proof of `∀ A: Prop, A` in a world of definitions, laws, opaque values, types whose cases hold nothing or one value of the type itself, types whose fields name types declared before, equalities, quotients, texts and the counts' literals, whatever was promised first, where a value of its type vouches for whatever else is only supposed; nor in one where functions are computed at once besides, whose own values compute to the same. -/
+theorem consistent_world {bound : World} (is : bound.unbound = world) (computed : bound.Computed) (linked : world.Linked chains patterns equalities) (divided : world.Divided chains patterns equalities dividing) (grew : world.Grew (world.basis chains patterns equalities dividing) all values)
+    (vouched : world.Vouched all (fun id => world.block id ≠ none ∨ world.text = some (.constant id []) ∨ ∃ one ∈ dividing, id ∈ one.ids) vouching) : ¬ ∃ proof, Typed bound .none proof falsehood := by
+  have lets := linked.lets divided grew
   have shut : world.Shut := linked.settled.shut (linked.owned lets)
   have based := linked.based lets
   have history := grew.history
@@ -378,9 +381,19 @@ theorem consistent_world {bound : World} (is : bound.unbound = world) (computed 
   have m := ClassicalEnv.model.{0}.extend since axiomless placed.sane
   simpa using (m.soundness (m.separates placed.sane) (t := .falseTy) lower ![] .nil).mem
 #print axioms consistent_world
-/-- The same where nothing else is only supposed: what `World.Came.linked` gives. -/
+/-- The same where nothing else is only supposed: what `World.Came.linked` gives. What has the type of the quotients is vouched for by the type itself. -/
 theorem consistent_world_plain (linked : world.Linked chains patterns equalities) (divided : world.Divided chains patterns equalities dividing) (grew : world.Grew (world.basis chains patterns equalities dividing) all values)
-    (supposes_nothing : ∀ id declared, world.declared id = some declared → declared.kind = .postulate → world.block id ≠ none ∨ world.text = some (.constant id []) ∨ ∃ one ∈ dividing, id ∈ one.ids) : ¬ ∃ proof, Typed world .none proof falsehood :=
-  consistent_world (vouching := fun _ => none) (World.unbound_same linked.shortcuts) (fun id kind _ known => absurd known (linked.shortcuts id kind)) linked divided grew ⟨fun id declared known kind => .inl (supposes_nothing id declared known kind), by simpa using grew.history.founded⟩
+    (supposes_nothing : ∀ id declared, world.declared id = some declared → declared.kind = .postulate → world.block id ≠ none ∨ world.text = some (.constant id []) ∨ (∃ one ∈ dividing, id ∈ one.ids) ∨ declared.type = Quotients.former) : ¬ ∃ proof, Typed world .none proof falsehood := by
+  refine consistent_world (vouching := fun _ => some Quotients.carrier) (World.unbound_same linked.shortcuts) (fun id kind _ known => absurd known (linked.shortcuts id kind)) linked divided grew ⟨fun id declared known kind => ?_, ?_⟩
+  · rcases supposes_nothing id declared known kind with is | is | is | is
+    · exact .inl (.inl is)
+    · exact .inl (.inr (.inl is))
+    · exact .inl (.inr (.inr is))
+    · have own := (linked.owned (linked.lets divided grew)).types _ _ known
+      obtain ⟨levels, type, _⟩ := declared
+      cases kind; cases is
+      exact .inr ⟨_, rfl, Quotients.carrier_vouches own⟩
+  · have none_ : ∀ used, ¬ ∃ value, some Quotients.carrier = some value ∧ value.uses used := fun used ⟨_, is, uses⟩ => by cases is; exact Quotients.carrier_bare used uses
+    simpa only [none_, or_false] using grew.history.founded
 #print axioms consistent_world_plain
 end Language.Kernel
