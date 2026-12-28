@@ -37,6 +37,7 @@ enum Modifier { global, public, def, const }
 rule ($word: Modifier $head := $body) => ($head := $body)
 # `def f(x) { x * 2 }` (wiki/keyword.md def) means f(x) := { x * 2 }.
 rule def $head $body: Braces => ($head := $body)
+rule def ($head as $type) $body: Braces => ($head: $type := $body)
 # A result type after `:` or `->` binds looser than the block, so the block comes with it: `def f(x): int or text { … }`.
 pattern Bodied = $type $body
 rule def ($head -> $result) => def $head: $result

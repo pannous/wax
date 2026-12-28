@@ -151,7 +151,8 @@ rule member_named "copied" $field => $field: copy(self.$field, shallow)
 rule member_named (beside $parameters $member) $field => beside $field $parameters $member
 rule beside $field [$ahead..., $field, $rest...] $member => ()
 rule beside $field [$ahead..., ($field: $type), $rest...] $member => ()
-rule beside $field $parameters $member => (member_as "field" $member)
+rule beside $field $parameters ($member: $type?) => $member: $type? = ø
+rule beside $field $parameters $member => $member
 rule member_named $part $field => ()
 
 # a generic enum or class, `enum list<T> {…}`, `class Pair<A, B> {…}` (wiki/enum.md "Arguments and result types"): its

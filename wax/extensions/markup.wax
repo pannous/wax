@@ -25,8 +25,8 @@ rule markup_ids $word (id: $id $rest...) => $word $id
 rule markup_ids $word ($key : $value $item $rest...) => markup_ids $word ($item $rest...)
 rule markup_ids $word $other => ()
 # a function typed html makes markup, `bold() as html := b{"bold"}`: its element, in the element it is called in
-rule ($head as html := { $items... }) => ($head as Element := { (markup_item $items)... })
-rule ($head as html := $tag{ $items... }) => ($head as Element := markup_item $tag{ $items... })
+rule ($name($parameters...): html := { $items... }) => ($name($parameters...): Element := { (markup_item $items)... })
+rule ($name($parameters...): html := $tag{ $items... }) => ($name($parameters...): Element := markup_item $tag{ $items... })
 # a component's instances, `counters` of Counter, whose fields are its kept variables (wax/extensions/components.wax)
 rule kept_class $state [$first, $others...] => class $state { at: int; ($first: any = ø); ($others: any = ø)... }
 rule kept_read $state $prefix => (get(of: $state, field: text): any := states($prefix + field)#(of.at).value)
