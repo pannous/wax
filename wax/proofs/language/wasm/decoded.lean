@@ -516,6 +516,7 @@ elab "compiled_functions " name:ident file:str : command => do
   let body (x : funcidx) : Option func := m.funcs[x.toNat - taken]?
   let adapters := tabled.zipIdx.filterMap fun (x, slot) => do return (withoutPlaces (← (functionNames bytes).lookup x.toNat), slot, x, ← body x)
   let used := (program.functions.flatMap fun f => closedIn f.body).eraseDups
+  let handed_on := adapters.filterMap fun (_, _, _, f) => f.body.findSome? fun | .CALL own => some own | _ => none
   let nothing_kept := (typesOf m).findIdx? (· matches .SUB _ _ (.STRUCT [])) |>.map UInt32.ofNat
   let Found := (String × Closure) × Option (String × Kind) × List Entry
   let known (key : String) (names_kept : List String) : List Found := ((do
@@ -535,19 +536,27 @@ elab "compiled_functions " name:ident file:str : command => do
         | some _ => (body own).map fun g => [(key, ⟨own, .inner key :: takes, gives⟩, g)]
       return (made (some slot) inner ⟨own, if inner.isSome then .inner key :: takes else takes, gives⟩, some (kind, ⟨takes, gives, f.typeidx_⟩), (handing, ⟨x, .function kind :: takes, gives⟩, f) :: more) : Option Found)
     /- one that is only called by its own name has no place in the table -/
-    let near := if !placed.isEmpty then [] else (names.filter (·.1 = own_name)).filterMap fun (_, place) => (do
+    let near := (names.filter (·.1 = own_name)).filterMap fun (_, place) => (do
       let own := UInt32.ofNat place
+      if handed_on.contains own then none
       let g ← body own
       let inner ← if held.isEmpty then nothing_kept else g.body.findSome? fun | .STRUCT_GET none x _ => some x | _ => none
       return (made none (some inner) ⟨own, .inner key :: takes, gives⟩, none, [(key, ⟨own, .inner key :: takes, gives⟩, g)]) : Option Found)
     return placed ++ near) : Option (List Found)).getD []
-  let candidates := used.map fun (key, names) => known key names
-  let first := candidates.filterMap List.head?
+  let candidates := (used.map fun (key, names) => known key names).filter (!·.isEmpty)
   let closed (chosen : List Found) : Places × List Entry :=
     ({ places with closures := chosen.map (·.1), kinds := (chosen.filterMap (·.2.1)).eraseDups }, all ++ helpers ++ chosen.flatMap (·.2.2))
-  let chosen := candidates.filterMap fun several => match several with
-    | [] | [_] => several.head?
-    | _ => several.find? fun one => let (places, entries) := closed (one :: first.filter (·.1.1 ≠ one.1.1)); one.1.2.right program places entries one.1.1
+  /- one that keeps another is right only beside the right one of that: as many rounds as change something -/
+  let rec settled (fuel : Nat) (chosen : List Found) : List Found := match fuel with
+    | 0 => chosen
+    | fuel + 1 =>
+      let right (one : Found) : Bool := let (places, entries) := closed (one :: chosen.filter (·.1.1 ≠ one.1.1)); one.1.2.right program places entries one.1.1
+      let (next, changed) := (candidates.zip chosen).foldl (init := ([], false)) fun (next, changed) (several, one) =>
+        if right one then (next.concat one, changed) else match several.find? right with
+          | some better => (next.concat better, true)
+          | none => (next.concat one, changed)
+      if changed then settled fuel next else (candidates.zip next).filterMap fun (several, one) => if several.length = 1 ∨ right one then some one else none
+  let chosen := settled 10 (candidates.filterMap List.head?)
   let (places, entries) := closed chosen
   /- refused for its own code, not for a function it calls -/
   let own := (entries.filter fun one => !Entry.right program places entries one).map (·.1) ++ (places.closures.filter fun (key, made) => !made.right program places entries key).map (·.1)
