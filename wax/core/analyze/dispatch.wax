@@ -174,7 +174,7 @@ dispatch_body(dispatch: Dispatch, s: TypingState) as Node := {
 	taking = taking_of(dispatch, s)
 	untested = taking.filter(definition => tested_places(definition, types, s) == [])
 	tested = taking.filter(definition => tested_places(definition, types, s) != [])
-	last = if untested is empty then raised("${dispatch.called}: ${refusal(dispatch, tested, s)}", dispatch.name, s) else named_call(text(dispatch.called), untested, reads, dispatch.name, s)
+	last = if untested is empty then refusal(dispatch, tested, s) else named_call(text(dispatch.called), untested, reads, dispatch.name, s)
 	tried = tested.map(definition => choice_of(definition, reads, dispatch, s))
 	widened = tested.filter(definition => widened_reads(definition, dispatch, s) != reads).map(definition => choice_of(definition, widened_reads(definition, dispatch, s), dispatch, s))
 	# an object of a class that answers for names and is called with as many values gives its member where no definition takes it (wiki/aspect.md)
@@ -196,11 +196,15 @@ widened_reads(definition: Signature, dispatch: Dispatch, s: TypingState) as list
 	if not at in tested_places(definition, dispatch.types, s) then held
 	else new_reads(definition.parameters#at ?? ANY_TERM, s.reads).filter(read => is_plain(read.read)).fold(held, (otherwise, read) => placed_like(If(boxed_tested(held, read.given, dispatch.name), named_call(read.word, [definition_keyed(read.key, s)!], [held], dispatch.name, s), otherwise), dispatch.name))
 })
-/* why no definition took the values: the one place tested, `initial("")` refused by its parameter's condition, wanted
-   at the definition (a dispatcher serves every call of its types), else that none takes their types */
-refusal(dispatch: Dispatch, tested: list<Signature>, s: TypingState) as text := {
-	places = if #tested == 1 then tested_places(tested#1, dispatch.types, s) else []
-	if #places == 1 then other_shape(tested#1.parameters#(places#1)!, tested#1.definer, s) else "no definition takes these values' types"
+/* the raise saying why no definition took the values: the first place whose test fails where one definition is tested,
+   `initial("")` refused by its parameter's condition, wanted at the definition (a dispatcher serves every call of its
+   types), else that none takes their types */
+refusal(dispatch: Dispatch, tested: list<Signature>, s: TypingState) as Node := {
+	said = (why: text) => raised("${dispatch.called}: ${why}", dispatch.name, s)
+	if #tested != 1 { return said("no definition takes these values' types") }
+	missed = tested_places(tested#1, dispatch.types, s).map(at => said(other_shape(tested#1.parameters#at!, tested#1.definer, s)))
+	tests = tests_of(tested#1, dispatch.reads, dispatch.types, s, dispatch.name)
+	(1 to #missed - 1).list().reverse.fold(missed.last, (later, at) => placed_like(If(tests#at, later, missed#at), dispatch.name))
 }
 # These definitions take the values once their tests pass.
 taking_of(dispatch: Dispatch, s: TypingState) as list<Signature> := dispatch.order.filter(definition => takes_fitting(definition, tested_reads(definition, dispatch.reads, dispatch.types, s), s))
