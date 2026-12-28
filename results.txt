@@ -1,0 +1,386 @@
+✓ gzip and back
+✓ zlib and back
+✓ raw deflate and back
+✓ bytes back as bytes
+✓ Adler-32
+✓ CRC-32
+✓ zlib's own bytes for hello
+✓ repeats shrink and come back
+✓ corrupt input raises
+— took 2 s
+— ran to its end
+✗ 0.3̅ * 3: got line 6:22: nothing defines ̅, neither the program nor the library: check("0.3̅ * 3", 0.3̅ * 3, 1), expected it compiles
+✗ text((1/3) as decimal): got line 7:44: nothing defines as, neither as a function nor as a field of exact: check("text((1/3) as decimal)", text((1/3) as decimal), "0.3̅"), expected it compiles
+✓ numerator(6/8)
+✓ denominator(-1/3)
+✓ 16.sqrt
+✓ text(xs#1 * 4)
+✓ yes * 3
+✓ 3 .* 3
+✓ ⌊2.7⌋
+✓ ⌈2.2⌉
+✓ try 1 / 0 else 7
+✓ one plus two
+✓ 2 ↑ 3
+✓ 8 ↓ 2
+✓ 3½
+✗ text(real_x / 3): got "2/3", expected "0.6̅"
+✓ text((5 ± 1) + (2 ± 1))
+✓ type(3) is int
+✓ an int is unbounded: big: int = 2^70
+✓ a numeral is a nat where a nat is wanted
+✓ (9223372036854775807 as i64) + 1
+✓ divisions of integers are exact
+✓ i32 wraps as the machine does
+✓ an int sum is exact in every instance: twice of a small and of the largest word
+✓ an int sum past the largest word is exact
+✓ two whole numbers past 64 bits made two ways are equal
+✓ a shift past 64 bits is exact
+✓ a counted loop's sum of squares
+✓ a counter given a value in its loop's body is exact past 64 bits
+✓ a function passed by name to fold adds exactly past the largest word
+✓ a nat holds a numeral and is an int
+✓ a nat is made by its name, as any type is (wiki/conversion.md)
+✓ a unary minus binds weaker than ^: -2^2
+✓ a power of exact numbers stays exact: 2 ^ 100
+✓ a division of two int parameters stays exact: halved(1, 3) + halved(1, 3)
+✓ an int carries past 64 bits: 9223372036854775807 + 1
+✓ an int's product grows past 64 bits: product of 1 to 30
+— took 5 s
+— ran to its end
+✓ float arithmetic and comparison
+✓ float division
+✓ a call picks the overload of its operands' types: if 2 * 3 == 6 then "int" else "other"
+✓ a call picks the overload of its operands' types: if 2.0 * 3.0 != 6.5 then "float" else "other"
+✓ a group is computed first
+✓ compound assignments
+✓ the largest int is an int
+✓ the texts of floats: "${0.1 as float} ${1.5 as float} ${1.0e21 as float} ${-0.0 as float} ${(1.0 as float) / 3.0} ${(0.1 as float) + 0.2} ${2.5e-5 as float} ${0.000001 as float} ${-2.5 as float}"
+✓ the texts of floats: "${(1.0 as float) / 0.0} ${(-1.0 as float) / 0.0} ${(0.0 as float) / 0.0} ${trunc(2.7)} ${floor(-2.5)} ${ceil(2.1)}"
+✓ the smaller and the larger of two ints: min(3, 2)
+✓ the smaller and the larger of two ints: max(3, 2)
+✓ % of ints is Euclidean, the remainder never negative, and ÷ its quotient (wiki/Footguns.md): -7 ÷ 2
+✓ % of ints is Euclidean, the remainder never negative, and ÷ its quotient (wiki/Footguns.md): -7 % 3
+✓ % of ints is Euclidean, the remainder never negative, and ÷ its quotient (wiki/Footguns.md): 7 % -3
+✓ % of ints is Euclidean, the remainder never negative, and ÷ its quotient (wiki/Footguns.md): 7 ÷ -3
+✓ a power of an int and of a float: text(2 ^ 10)
+✓ a power of an int and of a float: text(1.5 ^ 2)
+✓ a power of an int and of a float: text(2.0 ^ -1)
+✓ a negated power past the largest int is exact, alone and in a list
+✓ an int's sign turned by a leading -
+✓ a float read from its text
+✓ a number read from a text beyond an int's range
+✓ a character made from its code
+✓ a character's code, and a float's 64 bits as an int: ord('a')
+✓ a character's code, and a float's 64 bits as an int: float_bits(1.0)
+✓ a value made into its own type is itself
+✓ a value as a bool: no and 0 written as text are no, any other value its truth: bool("no")
+✓ a value as a bool: no and 0 written as text are no, any other value its truth: bool("0")
+✓ a value as a bool: no and 0 written as text are no, any other value its truth: bool("yes")
+✓ a value as a bool: no and 0 written as text are no, any other value its truth: bool("")
+✓ a value as a bool: no and 0 written as text are no, any other value its truth: bool([])
+✓ a value as a bool: no and 0 written as text are no, any other value its truth: bool(3)
+✓ a value as a bool: no and 0 written as text are no, any other value its truth: "no" as bool
+✓ a float's whole part, toward zero: int(2.7)
+✓ a float's whole part, toward zero: 2.7 as int
+✓ a float's whole part, toward zero: int(-2.7)
+✓ rem and ⦼ give the truncated remainder, of the dividend's sign (wiki/Footguns.md): -7 rem 3
+✓ rem and ⦼ give the truncated remainder, of the dividend's sign (wiki/Footguns.md): -7 ⦼ 3
+✓ rem and ⦼ give the truncated remainder, of the dividend's sign (wiki/Footguns.md): 7 rem -3
+✓ an int widens to a float: compared, added, passed, and a number against an int
+✓ chr is another name of char
+✓ comparisons chain: 3 > 2 > 1
+✓ comparisons chain: 1 < 3 < 2
+✓ a program's function chained is its own beside a chain of comparisons
+✓ a comparison compared with ==
+✓ a chain's middle value is computed once: 1 < counted(2) < 3
+✓ a chain's middle value is computed once: calls == 1
+✓ round gives a float's nearest whole number, a half away from zero: round(2.5)
+✓ round gives a float's nearest whole number, a half away from zero: round(-2.5)
+✓ round gives a float's nearest whole number, a half away from zero: round(1.4)
+✓ round gives a float's nearest whole number, a half away from zero: (7.6).round
+✓ a shift left and a shift right that keeps the sign: (1 << 4) - 1
+✓ a shift left and a shift right that keeps the sign: -16 >> 2
+✓ a shift right that shifts zeros in: -1 >>> 60
+✓ a shift right past every bit leaves the sign
+✓ a big int is its quotient times the divisor and the rest
+✓ exclusive or, of ints bit by bit and of bools
+✓ bits_float turns float_bits back: a float's 64 bits and the float of them
+✓ abs gives a number's distance from zero
+✓ min and max of two floats, as of two ints
+✓ a square root: sqrt(16.0)
+✓ a square root: sqrt(2.0) * sqrt(2.0) > 1.99
+✓ √ of a float
+✓ √ of a perfect square, before a call
+✓ a number's int stays an int through arithmetic chosen when the program runs
+✓ a float to a float power: 2.0 ^ 0.5 is √2
+✓ zero to a float power: 0.0 ^ 0.5 is 0
+✓ equality chains: 1 + 1 == 2 == 2
+✓ equality chains: 1 + 1 == 2 == 3
+✓ % of words is Euclidean as of ints (wiki/Footguns.md): -7 % 3 as i64
+✓ ÷ of words is Euclidean as of ints (wiki/Footguns.md): -7 ÷ 2 as i64
+✓ x is float asks whether a float holds x without loss (wiki/Footguns.md): 3 is, 2^53 + 1 is not
+✓ where x is float holds, the branch reads x as a float
+✓ an int of a float past 64 bits is that float's exact int: int(2.0^80)
+✓ a float32 global holds its value
+✓ a float32 held in an any keeps its value
+✓ the smallest int is written as one negative literal
+✓ a float's remainder is never negative
+✓ tau is two pi, euler e
+✓ an int past 64 bits as a float is the nearest float
+✓ a chain of four values
+✓ a held int meets a float
+✓ two held ints stay exact
+✓ a list of ints and floats has a sum
+✓ two equal negative factors give their exact product
+✓ a product of small factors is no other big int
+✓ a negated decimal of a whole value takes a power first
+— took 6 s
+— ran to its end
+✓ a decimal without its leading zero
+✓ a number glued to a name multiplies it
+✓ a number glued to a square multiplies the square
+✓ a negated number glued to a square stays negated
+✓ a number glued before a power multiplies the power
+✓ a number glued after division multiplies the divisor
+✓ a number glued after a power multiplies the exponent
+✓ a fraction glyph is a number
+— took 1 s
+— ran to its end
+✓ wax format keeps a pattern's parts written as a group
+✓ wax format keeps a raw text holding a hole opener raw
+✓ wax format keeps the words between a rule's holes
+✓ wax format keeps a return of a negative number one statement
+✓ wax format keeps a count of an unwrapped value's field a count of the field
+✓ wax format keeps a rule's pattern starting with ø
+✓ wax format keeps the words of a phrase apart
+✓ wax format keeps the parentheses of a count used as a position
+✓ wax format keeps the indentation of a line inside a comment block
+✓ wax format writes a text holding a backslash raw
+✓ wax format keeps the backslash before a hole opener in a text holding »
+✓ wax format writes an invisible character of a text as its code
+✓ wax format writes a space other than the plain one as its code
+✓ wax format keeps a comment before a compound assignment once
+✓ wax format keeps a chain of comparisons as written
+✓ wax format keeps a chain of four values as written
+✓ wax format keeps a function named as a chain's word
+✓ wax format keeps a file of comments only
+✓ wax format keeps a comment inside a line, on a line of its own above
+✓ wax format closes a pair of signs
+✓ wax format keeps the brackets of a condition's choice in a sum
+✓ wax format keeps the brackets of a quantity before a call on it
+✓ wax format keeps a block comment that ends its line there
+✓ wax format keeps the brackets of a negative number before a power
+✓ wax format keeps an operator that is a letter apart from its list
+✓ wax format keeps a text over lines with a hole beside its operator
+✓ wax format keeps a word and its argument over lines one statement
+— took 151 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 6 s
+— ran to its end
+✓ a native hello
+✓ a native program calls C
+✓ a native program with an if and a match as statements
+✓ a native program with an if as a while body's last statement
+✓ a native program's finished() runs after its main
+✓ a native program's finished() runs after exit(0)
+✓ a native program's finished() stays out of a failed run
+✓ wax hello.wax prints Hello
+✓ wax help lists the commands and the options
+✓ wax --help and wax -h are wax help
+✓ wax version shows wax's version, when the native wax was built and the compiler's stamp, as warp version does
+✓ wax help starts with the version line
+✓ a stored variable is kept across runs
+✓ a program given as code keeps its values for the run
+✓ stored values lie beside the program that keeps them
+✓ wax run runs a program
+✓ wax repl is the console
+✓ an unknown option is refused with the options, never run as code
+✓ a native wax run shows the program's value
+✓ a native wax run of a program through a link
+✓ wax test runs the areas' tests
+✓ wax test runs the tree's tests from a folder below it
+✓ wax build makes a program a native executable named as it
+✓ wax build builds a program of a map
+✓ a built program catches a raise
+✓ a built program's on exit runs at its end
+✓ a built program collects its garbage
+✓ a built program leaves no build folder
+✓ wax build downloads its wasm2c the first time
+✓ a wasm2c of another checksum is refused
+✓ a release's wasm2c goes beside its native wax
+✓ wax runs code given in place of a file
+✓ a native list read and write past the end raise, and try catches them
+✓ wax --no-window refuses a program that opens a window
+✓ wax runs code given in place of a file without a TMPDIR
+✓ a program file stays after its run
+✓ the console keeps a definition and runs each line once
+✓ the console runs a line that only prints once, after a value
+✓ a native wax run links a module the program uses
+✓ a missing module is said once
+✓ the console keeps a value for the lines after it
+✓ the native wax keeps the compiler's machine code beside it, one for each heap size
+✓ a program runs again from its kept machine code, compiled anew when a file it uses changes
+✓ a copy of a program names its own file in an error
+✓ wax runs a compiled module with its arguments
+✓ a run names the word its module no longer exports
+✓ a used module's finished runs at the run's end
+✓ a link to the native wax runs a program
+✓ the native wax runs wax's compiler from its source
+✓ wax's compiler run from its source uses a library module
+✓ C calls back a function of the program the native wax runs
+✓ a native program's texts
+✓ a native program matches a text it built against a literal
+✓ a native program's lists
+✓ a native program's lists joined and copied
+✓ a native program's records
+✓ a native program's maps
+✓ a native program's slices
+✓ a native slice and its list each keep their items when the other is written
+✓ C calls back the export of a module the program uses
+✓ a run past its time cap stops, naming the cap and the program
+✓ the console edits its line: arrows, Home/End, Ctrl+A/E, deletes, word moves, the lines before
+✓ a native program picks and compares an enum's cases
+✓ a native program's uncaught raise says its text and exits with 1
+✓ a native list<float32> crosses as C's floats, and C's writes are seen
+✓ C's doubles cross both ways, whatever their bits
+✓ wax names the line of code given in place of a file
+✓ a misspelled event is named
+✓ a program run again says its compile's hints again
+✓ wax fast runs a program's file, its ints wrapping
+✓ a plain run after a fast one is exact
+✓ an event of the page is known
+✓ the console names the line of an error
+✓ code given uses a file of the current folder
+✓ wax - runs the program standard input gives
+✓ a compiler with no library beside it compiles hello
+✓ a compiler with no library beside it nor above it says so where a program uses it
+✓ a compiler in wax's tree, the library beside its folder, compiles hello
+✓ wax --no-window runs the program windowless
+✓ wax verify gives each axiom and law its verdict, from any folder
+✓ a module two others use starts once in a direct run
+✓ a law whose trial runs out of stack is Untested, saying why
+✓ a law without a name whose trial stops is shown once, by its statement
+✓ a counterexample is found before a larger trial runs out of stack
+✓ a law whose trial raises is FAILED
+✓ wax verify lists the kernel's files on its rests-on line
+✓ wax check and wax trust are wax verify, with a note
+✓ wax verify of a program names the axioms its laws rest on first
+✓ wax verify of a file it cannot read says so and nothing more
+✓ a standalone wax runs a program and verifies a file with no seed folder beside it
+✓ a standalone wax keeps its seed in the system's cache folder
+✓ a standalone wax follows XDG_CACHE_HOME
+✓ a new standalone wax deletes the old seeds no run holds
+✓ a run marks its seed as used
+⊘ a standalone wax needs no library but the system's: skipped, no static libwarp_wasmtime.a beside this machine's wax
+✓ wax format prints the program in canonical spelling
+✓ a native record crosses to C as the struct its fields make
+✓ a native function value runs, its captures kept and a function given by name
+✓ a native optional holds a number, a record or ø
+✓ a native optional holds an enum's first case
+✓ a native record after a text reads its float
+✓ a native program's C calls back a function value
+✓ a record crosses to C as its struct and comes back as C wrote it
+✓ wax runs a class extending another
+✓ a native program calls C from a library named by its path
+✓ wax format keeps an else-if chain over lines
+✓ wax format writes a result type after as
+✓ wax format keeps an atom before .. unbracketed
+✓ a program compiled by a compiler named by a relative path runs from any folder
+✓ a native program shows a class without fields
+✓ a native program with an enum beside a class
+✓ an error in a used module names its full path
+✓ runs at the same moment get 48 temporary files of their own
+✓ wax format check exits 0 when nothing would change
+✓ wax format check lists each line that would change and exits 1
+✓ wax release runs the program
+✓ wax format spaces an operator of a used module
+✓ wax format spaces an operator of a used module that refuses a form
+✓ a file both included and used is refused, naming both
+✓ wax build --wasm links a program and its modules into app.full.wasm, which runs alone
+✓ wax build --wasm links a program and its modules into app.wasm, which runs alone
+✓ a module linked by wax build --wasm is started, its raise caught by the program
+✓ a linked module starts after the one it uses, its top-level values made
+✓ wax build --wasm --trim=none keeps the linked module whole, the default trims it
+✓ a program compiles to the same bytes in any folder
+✓ wax build --wasm drops what a program never reaches
+✓ a trimmed module keeps the functions it exports, which another program calls
+✓ a linked module names no folder to find modules in
+✓ wax verify file.wax out.wasm compiles the program, its prints too
+✓ a seed folder holding no wax source compiles hello and a program using a library module
+✓ a seed folder holding no wax source builds a native executable
+✓ wax build works from a folder outside the tree
+✓ a native build refuses raising a number, naming the fix
+✓ the console sets a value an earlier line gave
+✓ the console replaces a function a later line defines again
+✓ the console keeps an overload of other parameter types
+✓ the console keeps a class
+✓ the console keeps a function without parameter types, and its replacement
+✓ the console keeps an enum
+✓ the console keeps a library a line uses
+✓ the console takes a use after a value, and keeps both
+✓ the console reads a class of several lines
+✓ the console reads an entry of several lines
+✓ wax format check --since lists only the lines changed since the ref
+✓ a program is compiled anew when a module it uses by name changes
+✓ wax format keeps \e and \0 written as escapes
+✓ wax format check lists the lines format drops and rewrites, not the unchanged ones after them
+✓ a run holds 64 MB in the default heap
+✓ a run whose live data outgrows half its heap stops
+✓ a run makes many times its heap of garbage, collected
+✓ a run without a collector stops once it has allocated its heap
+✓ a program that paused collecting stops when its heap is full
+✓ a program that resumed collecting runs on
+✓ a program collecting itself while paused runs on
+✓ wax format keeps #ys!.last as it reads
+✓ a script a test run starts tests the run's compiler
+✓ a run past its GC heap names the heap and its option
+✓ wax --stage-costs says what each stage of the program's compile cost
+✓ a program uses a plain wasm module's exported function
+✓ a wasm module is used by its file's name, and takes a program's ints
+✓ a program may be named types/types.wax
+✓ parse reads a text as code, and raises where it cannot
+✓ print shows parsed code as code
+✓ a list shows the code it holds as code
+✓ a text shows the code in its hole as code
+✓ a program's last line shows its code as code
+✓ parsed code is the same code however it is spaced
+✓ data quotes code and takes it apart
+✓ a node's parts are read by their names
+✓ a program that is a function takes the result piped into it
+✓ a function of a text takes the piped text as it is
+✓ a function named in the console is shown as its type, the lines after it left alone
+✓ every user reads the machine code kept
+⊘ machine code that cannot be read is said to be so: skipped, root reads every file
+⊘ a program ending in a sound of 3 s runs until it is heard: skipped, SDL3 is not part of this system's setup
+✓ wax --portable runs a program
+✓ wax debug runs a program
+✓ wax lint is wax format, with a note
+✓ wax format help shows its usage
+✓ wax format and wax optimize without a file say how they are used
+✓ an option wax build does not have is refused, and nothing is built
+✓ wax build --help shows each form of it
+— took 946 s
+— ran to its end
+✓ every sample of the playground's menu has a name of its own
+✓ the samples' packages are fetched
+✓ every headless sample compiles
+⊘ acceleration/gpu_f16.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ graphics/meshlet_grid.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ sound/sound_kick_samples.wax: skipped, ./kick.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+✓ every sample with a kept text prints it
+— took 1265 s
+— ran to its end
