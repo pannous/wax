@@ -38,8 +38,6 @@ NEVER := [NEVER_LAYOUT]
 /* the labels wasm's structured instructions open, so a jump can count how far out its target is
    the labels code is emitted inside: a loop's exit and next run, a try's catch (a call inside it returns to it), others */
 enum Label { Exit, Next, Caught, Other }
-# These bindings have variables in the function's frame.
-FRAME_BINDINGS := [DefinitionKind.Local, DefinitionKind.Parameter, Capture]
 
 /* The module of a program: its statements but the value shown become `warp/start`, which a host runs once for a
    module a program uses, and `main`, which the host runs for the program, runs it, then shows the value: the script

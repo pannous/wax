@@ -70,7 +70,7 @@ type_definer(statement: Node, name: Node) as Node := match statement {
 # a node of data named as a variable is, `a = 5; n{ b: a, a{v: 1} }`, reads two ways: refused (wiki/data.md)
 node_name_checked(n: Node, made: Node, scope: Scope) as Node := {
 	name = annotated(n, Annotation.NamedNode) ?? return n
-	variable = named_in(scope, text(name)).find(definition => [DefinitionKind.Local, DefinitionKind.Global, DefinitionKind.Parameter, DefinitionKind.Capture].contains(definition.kind) and not same_definer(definition.definer, made)) ?? return n
+	variable = named_in(scope, text(name)).find(definition => LEXICAL_KINDS.contains(definition.kind) and not same_definer(definition.definer, made)) ?? return n
 	refused(n, "${name} names a node and a variable both: rename one")
 }
 # These statements have a value to compute; a type's name has none, and its uses are the type.
@@ -565,9 +565,11 @@ body_bound(parameters: List, body: Node, scope: Scope, depth: int, result: Node?
 body_scope(parameters: List, scope: Scope, depth: int, result: Node? = ø) as Scope := lettered(within(scope, parameter_definitions(parameters, depth + 1) + receiver_fields(parameters, scope, depth + 1)), items_of(parameters).map(p => declared_type(p) ?? Empty) + [result ?? Empty])
 /* a scope that knows the letters its function's types write, its parameters' and its result's: `R` of
    `equals(a: quotient(T, R), …)`, `U` of `list(xs: list<T>): list<U>` */
-lettered(scope: Scope, types: list<Node>) as Scope := Scope(scope.layers, scope.looped, scope.standard, scope.declaring, scope.letters + types.flat_map(type => nodes_in(type).filter(n => n is symbol and is_letter_text(text(n))).map(n => text(n))))
+lettered(scope: Scope, types: list<Node>) as Scope := knowing(scope, types.flat_map(nodes_in).filter(n => n is symbol and is_letter_text(text(n))))
 # a scope that knows the parameters these records' headers name, `p` of `enum Decidable(p: Prop)`, as its recursor's types write them
-headers_known(scope: Scope, records: list<Node>) as Scope := Scope(scope.layers, scope.looped, scope.standard, scope.declaring, scope.letters + records.flat_map(record_letters).map(letter => text(letter)))
+headers_known(scope: Scope, records: list<Node>) as Scope := knowing(scope, records.flat_map(record_letters))
+# the scope that knows these letters besides its own
+knowing(scope: Scope, letters: list<Node>) as Scope := Scope(scope.layers, scope.looped, scope.standard, scope.declaring, scope.letters + letters.map(letter => text(letter)))
 /* A Try's handler, run in place: its parameter, the caught Error, one more of the function around it, which its body
    reads and returns from as its own */
 handler_bound(handler: Fn, scope: Scope, depth: int) as Node := match handler { Fn(parameters, body) => {
@@ -616,12 +618,8 @@ captured_definers(n: Node) as list<Node> := match n {
 /* whether a defining name belongs to a function around the one at depth, or to the program's run, not to the program's
    globals or the library */
 from_enclosing_function(definer: Node, scope: Scope, depth: int) as bool := {
-	for definition in defined_in(scope, text(definer)) {
-		if same_definer(definition.definer, definer) {
-			return (definition.depth > PROGRAM_DEPTH or run_variable(definition, scope)) and definition.depth <= depth
-		}
-	}
-	no
+	definition = defined_in(scope, text(definer)).find(each => same_definer(each.definer, definer)) ?? return no
+	(definition.depth > PROGRAM_DEPTH or run_variable(definition, scope)) and definition.depth <= depth
 }
 
 /* a call of a word nothing defines on a value, `h.act(2)`, read `act(h, 2)`: a call of what the value's field of that
@@ -705,12 +703,8 @@ qualified_case(n: Node, subject: Node, key: Node, scope: Scope, given: int = 0) 
 	}
 	# The innermost enum the scope sees by that name: a case of another enum so named does not belong to it.
 	meant = record_meant(scope, text(subject))
-	for definition in named_in(scope, text(key)) {
-		if definition.owner == text(subject) and (definition.kind == DefinitionKind.Case or definition.fields != given) and (meant == ø or file_of(definition.definer) == file_of((meant!).definer)) {
-			return with_fact(with_fact(with_binding(placed_like(symbol(text(key)), n), definition.kind), DEFINED_AT, definition.definer), WITH_ENUM, True)
-		}
-	}
-	ø
+	definition = named_in(scope, text(key)).find(each => each.owner == text(subject) and (each.kind == DefinitionKind.Case or each.fields != given) and (meant == ø or file_of(each.definer) == file_of((meant!).definer))) ?? return ø
+	with_fact(with_fact(with_binding(placed_like(symbol(text(key)), n), definition.kind), DEFINED_AT, definition.definer), WITH_ENUM, True)
 }
 /* a call through a type, `nat.recursor(3)`, or a value of it, `nat.zero`: the word, its definitions to be those taking
    or giving that type, else the subject its first argument (calls.wax call_typed); ø where the subject is no record

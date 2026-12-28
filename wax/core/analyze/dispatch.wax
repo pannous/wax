@@ -284,13 +284,7 @@ fits_generic(dispatch: Dispatch, type: Term, s: TypingState) as bool := dispatch
 })
 /* Each boxed list and map type appears once after its unknowns have settled; a type with unknowns waits. A union in it
    is held as an any, so `list<int or text>` is list<any>, which no test at run time tells apart */
-boxed_known(s: TypingState) as list<Term> := {
-	known: list<Term> = []
-	for type in s.boxed.map(each => parts_as(filled(s.el, each), part => if is_union(part) then ANY_TERM else ø)) {
-		if not has_unknowns(type, s.el) and is_container(type, s) and not known.any(other => other == type) { known.add(type) }
-	}
-	known
-}
+boxed_known(s: TypingState) as list<Term> := s.boxed.map(each => parts_as(filled(s.el, each), part => if is_union(part) then ANY_TERM else ø)).filter(type => not has_unknowns(type, s.el) and is_container(type, s)).unique
 # The dispatcher is typed again with choices for types boxed since; its written result leaves its callers as typed.
 dispatcher_retyped(dispatch: Dispatch, s: TypingState) := {
 	key = place_key(dispatch.name)
@@ -484,10 +478,14 @@ obliged(at: Node, argument: Node, type: Term, s: TypingState, f: TypeFrame?, bef
 	made = Obligation(line, argument, type, s.within, before: before, gamma: if f == ø then ø else f!.gamma)
 	# made again by a body typed again, the one listed is read as that typing left it: its argument under its Γ, to be decided again
 	listed = obligations.index_where(kept => same_obligation(kept, made))
-	if listed == 0 { obligations.add(made) } else if obligations#listed.settled { obligations#listed = made } else {
+	if listed == 0 {
+		obligations.add(made)
+		return #obligations
+	}
+	if obligations#listed.settled { obligations#listed = made } else {
 		obligations#listed.argument = argument
 		obligations#listed.within = made.within
 		obligations#listed.gamma = made.gamma
 	}
-	if listed == 0 then #obligations else listed
+	listed
 }

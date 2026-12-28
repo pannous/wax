@@ -175,7 +175,7 @@ certificate_made(e: Environment, key: int, asked: text, statement: Term, proof: 
 certificate_of_check(c: Checker, key: int, asked: text, axioms: list<int>) as Certificate := {
 	e = c.environment
 	lemmas = lemmas_checked(c)
-	given = lemmas.map(id => CERTIFICATES.taken.get(e.log#id.name)).filter(each => each != ø).map(each => each!)
+	given = lemmas.map(id => CERTIFICATES.taken.get(e.log#id.name)).compact()
 	names = c.named!
 	kept = names.keys().filter(id => not lemmas.contains(id)).sorted()
 	computed = kept.filter(id => names[id] and unfolding(e.log#id) != ø)
@@ -209,14 +209,13 @@ certificate_held(e: Environment, asked: text, names: list<text>) as Certificate?
 }
 # How a question's lookup ended: its certificate taken, none given, or why the one given no longer holds.
 enum Lookup { hit, unasked, kernel_changed, axiom_gone, type_changed, value_changed, other_question }
-LOOKUPS := [Lookup.hit, Lookup.unasked, Lookup.kernel_changed, Lookup.axiom_gone, Lookup.type_changed, Lookup.value_changed, Lookup.other_question]
 looked_up(found: Lookup, given: Certificate?) as Certificate? := {
 	CERTIFICATES.lookups[text(found)] = (CERTIFICATES.lookups.get(text(found)) ?? 0) + 1
 	given
 }
 # One line on how a run's lookups ended where a certificate given no longer held, so a run that takes none says why.
-lookups_said() := if LOOKUPS.any(found => found != Lookup.hit and found != Lookup.unasked and CERTIFICATES.lookups.has(text(found))) {
-	eprint "certificates: ${LOOKUPS.map(found => "${CERTIFICATES.lookups.get(text(found)) ?? 0} ${text(found).replace("_", " ")}").join(", ")}"
+lookups_said() := if Lookup.any(found => found != Lookup.hit and found != Lookup.unasked and CERTIFICATES.lookups.has(text(found))) {
+	eprint "certificates: ${Lookup.map(found => "${CERTIFICATES.lookups.get(text(found)) ?? 0} ${text(found).replace("_", " ")}").join(", ")}"
 }
 /* The quiet questions a run searched and found no proof of (a measure's, ø says only that the code may run on), kept
    beside its own certificates file by their sha256, with every source the run read outside the provers' folders and
