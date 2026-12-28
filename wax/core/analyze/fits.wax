@@ -479,7 +479,10 @@ repacked(n: Node, way: Conversion, wanted: Term, s: TypingState, f: TypeFrame?) 
 	# a bare `list` settled by a range's read, `(1 to 3) as list`, is the list read from it
 	Settled => if reads_as(filled(s.el, wanted), value_type(n)!, s) then as_read(n, filled(s.el, wanted), s, f) else n
 	Boxed => boxed(boxing_noted(n, wanted, s), wanted, s)
-	Wrapped => if value_type(n) == EMPTY_TERM then empty_as(n, wanted) else boxed(repacked(n, conversion(value_type(n), base_of_optional(wanted), s)!, base_of_optional(wanted)!, s, f), wanted, s)
+	Wrapped => {
+		type = held_optional(value_type(n)!, wanted)
+		if value_type(n) == EMPTY_TERM then empty_as(n, type) else boxed(repacked(n, conversion(value_type(n), base_of_optional(type), s)!, base_of_optional(type)!, s, f), type, s)
+	}
 	Adapted => function_converted(n, wanted, s, f)
 	Conversion.Held => copy_shared(settled_for(word_called(n, type_word(wanted), if type_word(wanted) == LIST_TYPE then [n, with_type_of(placed_like(True, n), BOOL_TERM)] else [n], wanted, s, f), wanted, s), n, wanted)
 	# its term kept by the conversion rule (terms.wax term_converted), its type the kernel's equal
@@ -546,6 +549,14 @@ shared_refused(at: Node, value: Node) := {
 }
 # a place given a value of a type that takes all it holds, a float where an exact decimal or an int is, declared of it holds both
 wider_said(given: Term, wanted: Term, at: Node, s: TypingState) as text := match at { Set(place, value) => if conversion(wanted, given, s) == ø then "" else ": to hold both, declare ${match place { Get(subject, key) => "`${text(key)}: ${type_text(given)}`"; Symbol(name) => "`${name}: ${type_text(given)}`"; _ => "it list<${type_text(given)}> where it is made" }}"; _ => "" }
+/* the type a value is of where an optional is wanted: a bare `list?` or `map?` holds the value's own list or map, one of
+   any items for an ø; any other optional is itself */
+held_optional(given: Term, wanted: Term) as Term := {
+	kind = base_of_optional(wanted)
+	if not kind in [LIST_TERM, MAP_TERM] { return wanted }
+	if given == EMPTY_TERM { return optional_type(if kind == LIST_TERM then ANY_LIST else map_type(ANY_TERM, ANY_TERM)) }
+	if type_word(base_of(given)) == type_word(kind!) then optional_type(given) else wanted
+}
 # an ø given as an optional, and each part giving it its ø (at_tails), so each is the optional's own
 empty_as(n: Node, wanted: Term) as Node := with_type_of(at_tails(n, part => empty_part(part, wanted)) ?? (if n is symbol then Empty else n), wanted)
 empty_part(n: Node, wanted: Term) as Node := if value_type(n) == EMPTY_TERM and not jumps(n) then empty_as(n, wanted) else n

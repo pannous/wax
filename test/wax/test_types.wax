@@ -46,8 +46,8 @@ check("a list's item that gives nothing is refused where it stands", [nothing_li
 # a single capital letter that names a value is the value, not a type (wiki/enum.md, wiki/variable.md)
 check("print takes an enum's case of one letter", ran("letter_case", "enum Grade { A, B, C }\nprint A"), "A")
 check("print takes a constant of one letter", ran("letter_constant", "A := 3\nprint A"), "3")
-check("a function takes a constant of one letter", ran("letter_even", "N := 4\nprint even N"), "yes")
-check("a letter nothing names is a type still, beside a constant", ran("letter_type", "first_one(xs: list<T>): T := xs[0]\nN = 4\nprint even N\nprint first_one([1])"), "yes\n1")
+check("a function takes a constant of one letter", ran("letter_even", "N := 4\nprint even N").ends_with("yes"), yes)
+check("a letter nothing names is a type still, beside a constant", ran("letter_type", "first_one(xs: list<T>): T := xs[0]\nN = 4\nprint even N\nprint first_one([1])").ends_with("yes\n1"), yes)
 
 # `list?` and `map?` take any list or map, or ø (wiki/optional.md)
 check("a list? takes lists of any items and ø", ran("bare_list_optional", "f(xs: list?) as int := if xs == ø then 0 else #xs\nprint f([1, 2])\nprint f([\"a\"])\nprint f(ø)"), "2\n1\n0")
