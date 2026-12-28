@@ -55,8 +55,8 @@ pair_type(b: Built, first: Level, second: Level, a: Term, c: Term) as Term := ap
 # The unit type at the pairs' level has one value.
 unit_of(b: Built) as Term := at_levels(b.products.unit, [b.pairs])
 one_of(b: Built) as Term := at_levels(b.products.one, [b.pairs])
-# This makes a pair of values of `a` and `c`, two types at the pairs' level.
-pair_made(b: Built, a: Term, c: Term, first: Term, second: Term) as Term := apply_all(at_levels(b.products.intro, [b.pairs, b.pairs]), [a, c, first, second])
+# This makes a pair of values of `a` and `c`, two types at the pairs' level. The type `a` may be at another level, the motive's values'.
+pair_made(b: Built, level: Level, a: Term, c: Term, first: Term, second: Term) as Term := apply_all(at_levels(b.products.intro, [level, b.pairs]), [a, c, first, second])
 the_motive(b: Built) as Term := b.m.motives#1.variable
 motive_at(b: Built, indices: list<Term>, value: Term) as Term := motive_applied(b.m, 1, indices, value)
 # A recursion's step gets a pair of the motive at a value and the values below it.
@@ -125,12 +125,11 @@ course_made(b: Built, major: Major) as Declaration := {
 	minors = b.m.cases#1.map(case => {
 		hypotheses = hypotheses_of(b, case, own, unit)
 		below_value = own_places(case).reverse().fold(Chain(one_of(b), unit), (rest, at) => {
-			induction = case.inductions#at
-			first = course_value_type(b, induction.indices, induction.field)
-			Chain(pair_made(b, first, rest.type, hypotheses#at.variable, rest.value), pair_type(b, b.pairs, b.pairs, first, rest.type))
+			first = own(case.inductions#at)
+			Chain(pair_made(b, b.pairs, first, rest.type, hypotheses#at.variable, rest.value), pair_type(b, b.pairs, b.pairs, first, rest.type))
 		})
 		made = apply_all(step.variable, case.indices + [case.value, below_value.value])
-		pair = apply_all(at_levels(b.products.intro, [b.values, b.pairs]), [motive_at(b, case.indices, case.value), below_at(b, case.indices, case.value), made, below_value.value])
+		pair = pair_made(b, b.values, motive_at(b, case.indices, case.value), below_at(b, case.indices, case.value), made, below_value.value)
 		lambdas(case.fields + hypotheses, pair)
 	})
 	motives = [lambdas(major_binders(major), course_value_type(b, indices, at))] + container_motives(b, unit)

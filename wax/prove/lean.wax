@@ -101,15 +101,17 @@ named_constants(d: Declaration) as list<Term> := constants_in(d.type) + match d.
 
 # Write a declaration as Lean source; its type's block or Lean writes a case, recursor or quotient part.
 declaration_lean(e: Environment, x: LeanExport, d: Declaration) as text := match d.kind {
-	Axiom => "${AXIOM_WORD} ${named(d.name, d.levels)} : ${lean_term(x, d.type, 0)}\n"
+	Axiom => stated_lean(x, AXIOM_WORD, d) + "\n"
 	Defined(value) => valued_lean(x, DEFINITION_WORD, d, value)
 	Theorem(value) => valued_lean(x, THEOREM_WORD, d, value)
 	Opaque(value) => valued_lean(x, OPAQUE_WORD, d, value)
-	Row(operation) => if TEXT_ROWS.has(operation) then "${DEFINITION_WORD} ${lean_name(d.name)} : ${lean_term(x, d.type, 0)} := ${LEAN_TEXT_ROWS[TEXT_ROWS[operation]]}\n" else "${AXIOM_WORD} ${named(d.name, d.levels)} : ${lean_term(x, d.type, 0)}\n"
+	Row(operation) => if TEXT_ROWS.has(operation) then "${stated_lean(x, DEFINITION_WORD, d)} := ${LEAN_TEXT_ROWS[TEXT_ROWS[operation]]}\n" else stated_lean(x, AXIOM_WORD, d) + "\n"
 	Inductive(facts) => if facts.block.types#1.name == d.name then block_lean(x, facts) else ""
 	_ => ""
 }
-valued_lean(x: LeanExport, word: text, d: Declaration, value: Term) as text := "${word} ${named(d.name, d.levels)} : ${lean_term(x, d.type, 0)} :=\n  ${lean_term(x, value, 0)}\n"
+valued_lean(x: LeanExport, word: text, d: Declaration, value: Term) as text := "${stated_lean(x, word, d)} :=\n  ${lean_term(x, value, 0)}\n"
+# a declaration's word, its name and its type
+stated_lean(x: LeanExport, word: text, d: Declaration) as text := "${word} ${named(d.name, d.levels)} : ${lean_term(x, d.type, 0)}"
 
 /* An inductive block: its types in one `mutual` group, each over the block's parameters, named by depth as every
    binder is; a structure, one case of fields and no indices, as a `structure`, so a projection reads its

@@ -166,8 +166,8 @@ unmatched(rows: list<list<Node>>, types: list<Term>, s: TypingState) as list<Nod
 	if item_type(types#1) != ø and rows.any(row => list_pattern_items(row#1) != ø) { return list_missing(rows, types, s) }
 	member = enum_member(types#1)
 	if member == ø or rows.all(row => fits_any(row#1)) {
-		rest = unmatched(rows.filter(row => fits_any(row#1)).map(row => row[1 ..]), types[1 ..], s)
-		return if rest == ø then ø else [symbol(WILDCARD)] + rest
+		rest = unmatched(rows.filter(row => fits_any(row#1)).map(row => row[1 ..]), types[1 ..], s) ?? return ø
+		return [symbol(WILDCARD)] + rest
 	}
 	cases_missing(rows, types, member!, s)
 }
@@ -198,8 +198,8 @@ shape_missing(rows: list<list<Node>>, types: list<Term>, s: TypingState) as list
 	holes = hole_types(form, s)
 	taken = form_taken(form, s)
 	kept = rows.filter(row => fits_any(row#1) or form_parts(taken, row#1) != ø)
-	inner = unmatched(kept.map(row => (if fits_any(row#1) then wildcards(#holes) else form_parts(taken, row#1) ?? []) + row[1 ..]), holes + types[1 ..], s)
-	if inner == ø then ø else [Call(symbol(type_text(types#1)), inner[.. #holes])] + inner[#holes ..]
+	inner = unmatched(kept.map(row => (if fits_any(row#1) then wildcards(#holes) else form_parts(taken, row#1) ?? []) + row[1 ..]), holes + types[1 ..], s) ?? return ø
+	[Call(symbol(type_text(types#1)), inner[.. #holes])] + inner[#holes ..]
 }
 # The row's first pattern opens into patterns of the case's fields: a name, `_` or a bare case fits each field.
 case_opened(row: list<Node>, count: int) as list<Node> := (if row#1 is symbol then wildcards(count) else case_fields(row#1)) + row[1 ..]

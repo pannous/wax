@@ -115,8 +115,9 @@ effects_written(s: TypingState, statements: list) := {
 	arguments_written(program, joining)
 	for own in joining.own.values() + [program] { for value in own.shared { shared_refused(value, value) } }
 	for typed in s.functions.filter(typed => typed.define is Define and fact_of(typed.define, EFFECTS) == ø) {
-		found = shown_of(instance_key(typed), joining)
-		typed.define = with_fact(typed.define, EFFECTS, Text(effects_text(found, failing_claim(own_of(instance_key(typed), joining), typed))))
+		key = instance_key(typed)
+		found = shown_of(key, joining)
+		typed.define = with_fact(typed.define, EFFECTS, Text(effects_text(found, failing_claim(own_of(key, joining), typed))))
 		counted = if found is empty then [PURE_WORD] else found.map(effect => text(effect))
 		for effect in counted { TYPES.effects[effect] = (TYPES.effects.get(effect) ?? 0) + 1 }
 	}
@@ -163,7 +164,6 @@ reaches(key: text, x: Joining, memo: map<text, bool>, test: (text) -> bool) as b
 		}
 	}
 	for each in seen.keys() { memo[each] = no }
-	memo[key] = no
 	no
 }
 /* A function that may fail and gives a proof is a decision, `assert(c)`: its proof comes of running it, so it is no
@@ -244,17 +244,18 @@ found_of(key: text, x: Joining) as list<Effect> := x.found.get(key) ?? raise "ef
 own_of(key: text, x: Joining) as Own := {
 	known = x.own.get(key)
 	if known != ø { return known! }
+	typed = x.by_key[key]
 	# A call back to the function may fail for any input while its body is being read.
 	x.own[key] = Own([], [], [], ø)
 	# the types module compiled as the program is its own library, with no scopes around it (pipeline.wax typed_modules)
-	own = Own([], [], parameter_nodes(x.by_key[key]).map(place_key), library: x.s.library_scopes is empty or x.s.library_scopes.has(file_of(x.by_key[key].define) ?? ""))
-	body = body_of(x.by_key[key])
+	own = Own([], [], parameter_nodes(typed).map(place_key), library: x.s.library_scopes is empty or x.s.library_scopes.has(file_of(typed.define) ?? ""))
+	body = body_of(typed)
 	# An axiom has no computation: Noncomputable. Reading a module's value has no effect because the module computed it.
-	if is_axiom(x.by_key[key].define) {
+	if is_axiom(typed.define) {
 		own.effects = [Effect.Noncomputable]
 	} else if fact_of(body, CLAIMED) != ø and is_foreign(body) {
-		claimed_own(fact_of(body, CLAIMED)!, x.by_key[key], own)
-	} else if not (is_foreign(body) and is_value_defined(x.by_key[key].define)) {
+		claimed_own(fact_of(body, CLAIMED)!, typed, own)
+	} else if not (is_foreign(body) and is_value_defined(typed.define)) {
 		effects_in(body, no, own, x)
 	}
 	# A parameter assigned by the body may not hold the value given by the caller.
@@ -293,7 +294,7 @@ is_foreign(n: Node) as bool := match n { Prim(operation, arguments) => Primitive
 effects_in_each(parts: list, caught: bool, own: Own, x: Joining) := for part in parts {
 	effects_in(part, caught, own, x)
 }
-claimed_effects(body: Node) as list<Effect> := effects_named(effect_words(fact_of(body, CLAIMED)!))
+claimed_effects(body: Node) as list<Effect> := effects_named(effect_words(fact_of(body, CLAIMED) ?? return []))
 # the effects words name, the others (Pure, a Fail(b)'s parameters) left out
 effects_named(words: list<text>) as list<Effect> := words.flat_map(word => if EFFECT_ALIASES.has(word) then [EFFECT_ALIASES[word]] else if EFFECT_NAMES.contains(word) then [Effect(word)] else [])
 /* the effects a claim writes, one or a phrase of several, `! IO`, `! (IO FFI)`, as `effects of` writes them, and
@@ -531,12 +532,8 @@ local_set(place: Node, value: Node, own: Own, x: Joining) := {
 }
 /* a value made where it is written: a literal, a new record or case, or a host operation's new value (an operation is
    told apart first, and a call's arm comes before a list's, whose pattern a call matches too) */
-is_made(value: Node, x: Joining) as bool := if value is Prim then made_operation(value) else made_written(value, x)
-made_operation(value: Node) as bool := match value {
+is_made(value: Node, x: Joining) as bool := match value {
 	Prim(operation, arguments) => MADE_OPERATIONS.contains(text(operation))
-	_ => no
-}
-made_written(value: Node, x: Joining) as bool := match value {
 	Call(called, arguments) => is_bound(called, DefinitionKind.Case) or makes_record(called, x)
 	# a form is a round list, `(Get s "items")`, a value it reads and none made
 	List(items, bracket, separator) => bracket != Bracket.Round
@@ -557,10 +554,10 @@ callee_of(called: Node, x: Joining) as Own? := {
 	if x.by_key.has(key) then own_of(key, x) else ø
 }
 # A local may have a part that holds a value it did not make.
-whole_lost(key: text, own: Own) := if own.whole.contains(key) { own.whole = own.whole.filter(held => held != key) }
+whole_lost(key: text, own: Own) := { own.whole = own.whole.filter(held => held != key) }
 # a value made with each of its parts made too, `Runs([], [])`, a number or a text as the plainest
-is_whole(value: Node, x: Joining) as bool := if value is Prim then no else whole_written(value, x)
-whole_written(value: Node, x: Joining) as bool := match value {
+is_whole(value: Node, x: Joining) as bool := match value {
+	Prim(operation, arguments) => no
 	Call(called, arguments) => is_made(value, x) and arguments.all(argument => is_whole(unwrapped(argument), x))
 	Number(n) => yes
 	Text(t) => yes
@@ -725,4 +722,4 @@ resting_on(n: Node, x: Joining) as text? := {
 	chain_to(call.key, Effect.Noncomputable, [], x)
 }
 # whether a typed function's body claims this effect
-claims(typed: TypedFunction, effect: Effect) as bool := fact_of(body_of(typed), CLAIMED) != ø and claimed_effects(body_of(typed)).contains(effect)
+claims(typed: TypedFunction, effect: Effect) as bool := claimed_effects(body_of(typed)).contains(effect)
