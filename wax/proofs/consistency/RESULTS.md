@@ -5,7 +5,8 @@ Definitions, laws, opaque values, promises kept later and types whose cases hold
 | Theorem | In plain words | Axioms |  
 |---|---|---|  
 | `consistent_alone` (consistent.lean) | In a world that came by declarations one by one, some of them promised first, by the rules' own steps `declares` and `promises`, where nothing is only supposed, no term is a proof of `∀ A: Prop, A` | `propext`, `Classical.choice`, `Quot.sound`, `Cardinal.exists_inaccessibles` |  
-| `consistent_chained` (chained.lean) | The same of a world that may also hold types without parameters or indices, each alone in its block, whose cases hold nothing or one value of the type itself, as a truth, a unit, an empty type and a count do, with their recursors into every level | the same four |  
+| `consistent_chained` (chained.lean) | The same of a world that may also hold types without parameters or indices, each alone in its block, whose cases hold nothing or one value of the type itself, as a truth, a unit, an empty type and a count do, with their recursors into every level where their cases allow it | the same four |  
+| `truthful_proves_no_falsehood` (chained_example.lean) | One such world, built step by step: the two truths and their recursor into every level | the same four |  
 | `Typed.sound`, with `Becomes.sound` and `Equal.sound` (sound.lean) | Every rule of the kernel, those of recursors, projections, eta, K, counts, shortcuts, quotients and texts too, holds in MetaLean in each world whose constants stand there: a typing is a typing, what computes to something is equal to it, what is equal is equal | `propext`, `Classical.choice`, `Quot.sound` |  
 | `consistent_standing` (consistent.lean) | A world whose constants all stand in an environment of MetaLean without axioms of its own proves no `∀ A: Prop, A` | the same and `Cardinal.exists_inaccessibles` |  
 | `Links.all_stand` (links_stand.lean) | Such a type, its cases and its recursor stand in every environment of MetaLean that declares it; so does the count type with its numbers | `propext`, `Classical.choice`, `Quot.sound` |  
@@ -18,7 +19,8 @@ Definitions, laws, opaque values, promises kept later and types whose cases hold
 `take_rules.py --check` says whether `rules_taken.lean` is still the text of the rules.  
 
 `consistent_chained` speaks of `World.CameChained`, a relation of its own, not of `World.Came` yet. Its steps `declares` and `promises` are the rules' word for word. Its step `chain` states the type, the cases, the recursor and its rules as terms (links.lean),  
-where the rules have them from `Inducted` and `Making.Licenses`. That the two agree is read, not proven: the counterpart of `World.Came.alone` for it is missing. No example of such a world is built in Lean either.  
+where the rules have them from `Inducted` and `Making.Licenses`. That the two agree is read, not proven: the counterpart of `World.Came.alone` for it is missing.  
+It cannot say that every such block has this recursor: `Unwound` lets a block be made plain with types added that no case asks for, and then it has a recursor with more to show. So it should ask of the world that each recursor in it has the type stated in links.lean; `Making.shared` then rules such types out, and `LicensedBlock` gives `Links.Right`.
 
 It leaves out, and says so in its premises:  
 
