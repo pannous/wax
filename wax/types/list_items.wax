@@ -4,10 +4,13 @@
 add(xs: list<T>, item: T) := prim list_add(xs, item)
 # The last item is removed from the list and returned; an empty list raises an error.
 pop(xs: list<T>) as T := prim list_pop(xs)
+/* How many items stand before a place in a list of `count`: the machine's own rows, without an int's checks, as a small
+   place gives a small int and a big int's handle (big.wax) stays past every list's count, which refuses it. */
+items_before(at: int, count: int) as int := if prim i64.lt_s(at, 0) then word_sum(at, count) else word_difference(at, 1)
 # A list's item is returned at a place counting from 1, `xs#2`, a negative one from the end, `xs#-1`; a place outside the list raises an error.
-#(xs: list<T>, at: int) as T := prim list_item(xs, if at < 0 then at + #xs else at - 1)
+#(xs: list<T>, at: int) as T := prim list_item(xs, items_before(at, #xs))
 # A list's item at a place counting from 1 is set to a given value, `xs#2 = 5`.
-set(to: T, of: list<T>, at: int) := prim list_set(of, if at < 0 then at + #of else at - 1, to)
+set(to: T, of: list<T>, at: int) := prim list_set(of, items_before(at, #of), to)
 # A list's items are returned at the places of a range, counting from 0, up to its end: `[1, 2, 3][1 .. 9]` is [2, 3].
 slice(xs: list<T>, r: Range) as list<T> := prim list_slice(xs, r.from, slice_end(xs, r) - r.from)
 /* Each list item takes its type's width in bytes (as in memory_lists.wax, which a native build takes in place

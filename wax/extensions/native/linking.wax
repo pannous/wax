@@ -30,8 +30,9 @@ FULL_ENDING := ".full.wasm"
 BINARYEN_FEATURES := "--all-features --disable-compact-imports --disable-custom-descriptors"
 /* app.wasm's trim, wasm-opt's passes over what the kept exports reach (exports_kept): all of them by default,
    `--trim=unused` only drops what nothing reaches, `--trim=none` keeps the module as linked. The linked module is whole,
-   so a function value no call of its type can reach is dropped too (closed world) */
-TRIMMED := "-O2 --closed-world"
+   so a function value no call of its type can reach is dropped too (closed world). What raises a message stays a call
+   (core/emit/host.wax raised), so the code that may raise stays small enough for C to inline */
+TRIMMED := "--no-inline='raise *' -O2 --closed-world"
 TRIM_PASSES := { "unused": "--closed-world --remove-unused-module-elements", "none": "" }
 /* then a value nothing reads is dropped even where making it could trap, such as the text constants the start makes for
    functions already dropped. These passes only delete: with ignored traps, -O2 would move a read before what sets it */
