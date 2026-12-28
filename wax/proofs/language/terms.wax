@@ -11,3 +11,5 @@ lifted() as Term := pi("T", universe(Parameter("u")), pi("x", bound(0), apply(co
 print(same(with_levels(lifted(), ["v", "u"], [Zero, TYPE_LEVEL]), pi("T", universe(TYPE_LEVEL), pi("x", bound(0), apply(constant(5, "list", [Successor(TYPE_LEVEL)]), bound(1))))))
 print(same(after_arguments(lifted(), [free(3), free(4)]), apply(constant(5, "list", [Successor(Parameter("u"))]), free(3))))
 print(same(replaced_by(lambda("x", PROP, apply(bound(0), free(7))), 7, PROP), lambda("x", PROP, apply(bound(0), PROP))))
+# a number past a word, read from its digits as the module does before it is first used
+print(int_of_digits("12345678901234567890"))
