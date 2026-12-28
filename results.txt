@@ -1,0 +1,21 @@
+left to the page: // an unclear line is an error that offers its readings say(x) := x : playground.wax line 3:1: say 3 == 3 reads two ways: say(3) == 3 or say(3 == 3): say 3 == 3
+✓ the page's window takes the width a program gives it
+✓ a raylib program paints its frames in the page
+✓ fetch gives a program the text of a file the page serves
+✓ uniscript is spelled out in the page
+✓ a program reaches the page's JavaScript
+⊘ the tour in the page: skipped, no browser here
+— took 136 s
+— ran to its end
+✓ wax build --site writes the page, the program and the scripts
+✓ the site's page names the program
+✓ the built page shows itself, and its button works
+✓ without a folder named the site is beside the page
+✓ a page that does not compile says why, and fails
+✓ wax dev serves the page with the script that reloads it
+✓ wax dev tells the page the version
+✓ wax dev serves the program
+✓ a failed build keeps the last good one and tells the page why
+
+— took 307 s
+— ran to its end
