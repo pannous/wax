@@ -490,15 +490,20 @@ def loosened (program : Program) (places : Places) (entries : List Entry) : Plac
     | none => []
   { places with bounds := places.bounds.filter fun (key, _) => !wrong.contains key }
 
+syntax left_out_names := " without " str,+
 /-- `compiled_functions name "file.wasm"`: `name.entries`, the functions of the module whose code the checker reads as what
     the forms in `Language.Forms.exported` compile to, its cases `exported_cases`, `name.places`, where it has what they share, and `name.raising`,
-    the function that raises a text. -/
-elab "compiled_functions " name:ident file:str : command => do
+    the function that raises a text; `without "a", "b"`: the forms are those of `exported.without name.left_out`, the keys of the functions named. -/
+elab "compiled_functions " name:ident file:str out:(left_out_names)? : command => do
   let bytes ← IO.FS.readBinFile file.getString
   let .ok m := Binary.parseModule bytes | throwError "no module"
   let names := (functionNames bytes).map fun (place, name) => (inModule name, place)
   let taken := m.imports.countP fun i => match i.externtype_ with | .FUNC _ => true | _ => false
   let program ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr Program (mkConst ``Program) (mkConst `Language.Forms.exported)
+  let unproven : List String := match out with | some out => (out.raw[1].getSepArgs.filterMap (·.isStrLit?)).toList | none => []
+  let left_out := (program.functions.map (·.key)).filter fun key => unproven.contains (inForms key)
+  if left_out.length ≠ unproven.length then throwError "{unproven} are not each one function: {left_out}"
+  let program := program.without left_out
   let cases ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr (List Case) (mkApp (mkConst ``List [0]) (mkConst ``Case)) (mkConst `Language.Forms.exported_cases)
   let classes ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr (List Language.Forms.Class) (mkApp (mkConst ``List [0]) (mkConst ``Language.Forms.Class)) (mkConst `Language.Forms.exported_classes)
   let slow (row : Row) : funcidx := UInt32.ofNat ((names.lookup row.word).getD 0)
@@ -626,6 +631,7 @@ elab "compiled_functions " name:ident file:str : command => do
   logInfo m!"compiled right: {(program.functions.filter fun f => (entries.lookup f.key).isSome).length} of the program's {program.functions.length} functions, {(program.functions.filter fun f => (all.lookup f.key).isSome).length} of them over types known here{"".intercalate (all.map fun (key, _) => if (entries.lookup key).isSome then s!"\n  {inForms key}" else s!"\n  not {inForms key}{if own.contains key then ": its own code" else ""}")}"
   let defined (name : Name) (type value : Expr) := addDecl <| .defnDecl { name, levelParams := [], type, value, hints := .abbrev, safety := .safe }
   Elab.Command.liftTermElabM do
+    defined (name.getId ++ `left_out) (toTypeExpr (List String)) (toExpr left_out)
     defined (name.getId ++ `entries) (toTypeExpr (List Entry)) (toExpr entries)
     let row := mkConst ``Row
     let cases := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder, .both, .either, .differing, .shift_left, .shift_right].map fun r => toExpr (slow r)
