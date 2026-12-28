@@ -63,6 +63,8 @@ namespace Layout
 def address (m : moduleinst) (x : globalidx) : globaladdr := (m.GLOBALS[x.toNat]?).getD 0
 /-- The variable a place of the module holds. -/
 def shared_at (m : moduleinst) (one : Sharing) : Shared := ⟨address m one.held, one.filled.map (address m), one.type⟩
+/-- The tag a module throws by: its first. -/
+def first_tag (m : moduleinst) : tagaddr := (m.TAGS[0]?).getD 0
 /-- What a module's types are for. -/
 def of (m : moduleinst) (places : Places) (base : u32) (start : Array datainst)
     (separate : ∀ {object : Ty} {place other : typeidx} {type : deftype}, Language.Wasm.holder places.classes places.lists object = some place → m.TYPES[place.toNat]? = some type →
@@ -77,7 +79,7 @@ def of (m : moduleinst) (places : Places) (base : u32) (start : Array datainst)
   boxes := places.boxes
   memory := (m.MEMS[0]?).getD 0
   start := start
-  tag := (m.TAGS[0]?).getD 0
+  tag := first_tag m
   frozen := frozenOf places.cases places.closing places.closures places.boxes
   separate := separate
 
@@ -162,15 +164,18 @@ rests_on named
 /-- The function at this place throws the text it is given, as the value raised and as its text. -/
 def Raising (functions : Array funcinst) (m : moduleinst) (first : store) (x : funcidx) : Prop := ∃ address callee one gives place thrown tag type a b,
   m.FUNCS[x.toNat]? = some address ∧ functions[address]? = some callee ∧ callee.MODULE = m ∧ expanddt callee.TYPE = some (.FUNC [one] gives) ∧
-    callee.CODE = .wasm ⟨place, [], [.LOCAL_GET 0, .LOCAL_GET 0, .THROW thrown]⟩ ∧ tag_z (first, ⟨#[], m⟩) thrown = some tag ∧ as_deftype tag.TYPE = some type ∧ expanddt type = some (.FUNC [a, b] [])
+    callee.CODE = .wasm ⟨place, [], [.LOCAL_GET 0, .LOCAL_GET 0, .THROW thrown]⟩ ∧ tag_z (first, ⟨#[], m⟩) thrown = some tag ∧ as_deftype tag.TYPE = some type ∧ expanddt type = some (.FUNC [a, b] []) ∧ m.TAGS[thrown.toNat]? = some (first_tag m)
+/-- Where the module catches a raise it catches what is thrown so, in a block that leaves the value raised and its text. -/
+def Catching (m : moduleinst) (places : Places) : Prop := ∀ x place, places.catching = some (x, place) →
+  m.TAGS[x.toNat]? = some (first_tag m) ∧ ∃ type a b, m.TYPES[place.toNat]? = some type ∧ expanddt type = some (.FUNC [] [a, b])
 /-- Where a list has not the item asked for, the module makes the text that says so and raises it. -/
 def Refusing (places : Places) : Prop := ∀ t code, places.refusals.lookup t = some code → ∃ made x n place,
   places.spelling = some made ∧ places.literals.lookup t = some x ∧ n.toNat = t.toUTF8.size ∧ places.raise = some place ∧ code = text_code made x n ++ [.CALL place, .UNREACHABLE]
 
 variable {layout : Layout} {mine other : layout.Side} {functions : Array funcinst} {first : Memory} {m : moduleinst} {places : Places}
-theorem Raising.raises (raising : Raising functions m first x) (numbers : layout.Numbers mine other functions first) : (layout.heap numbers).Raises m x := by
-  obtain ⟨address, callee, one, gives, place, thrown, tag, type, a, b, at_address, found, home, typed, code, tagged, is_type, expands⟩ := raising
-  refine raises_text at_address found typed code fun s locals ready => ⟨tag, type, a, b, ?_, is_type, expands⟩
+theorem Raising.raises (raising : Raising functions m first x) (is_tag : layout.tag = first_tag m) (numbers : layout.Numbers mine other functions first) : (layout.heap numbers).Raises m x := by
+  obtain ⟨address, callee, one, gives, place, thrown, tag, type, a, b, at_address, found, home, typed, code, tagged, is_type, expands, by_first⟩ := raising
+  refine raises_text at_address found typed code (by rw [home, by_first]; exact congrArg some is_tag.symm) fun s locals ready => ⟨tag, type, a, b, ?_, is_type, expands⟩
   rw [home, ← tagged]
   simp only [tag_z, show (s : store).TAGS = first.TAGS from ready.1.since.tags]
 
@@ -182,22 +187,27 @@ structure Half (numbers : layout.Numbers mine other functions first) (m : module
   named : (layout.heap numbers).Named m places
   shaped : (layout.heap numbers).Shaped m places
   starts : layout.Starts numbers m places
+  tag : layout.tag = first_tag m
   raising : ∀ place, places.raise = some place → Raising functions m first place
+  catching : Catching m places
   refusing : Refusing places
   joining : Joined functions m places
 theorem Half.serves {numbers : layout.Numbers mine other functions first} (half : layout.Half numbers m places)
     (slow : ∀ ints, room = .machine ints → ∀ row : Row, row.bitwise = false → (layout.heap numbers).Slow ints m row (places.slow row))
+    (digits : ∀ place, places.digits = some place → ∃ ints, room = .machine ints ∧ (layout.heap numbers).Counts m place ints ∧ ∀ n ∈ places.large, n ∈ ints)
     (equal : ∀ place, places.equal = some place → (layout.heap numbers).Equates m place) : (layout.heap numbers).Serves m places room where
   toFinds := half.starts.finds
   toNamed := half.named
   toShaped := half.shaped
   slow := slow
-  raise place is := (half.raising place is).raises numbers
+  raise place is := (half.raising place is).raises half.tag numbers
+  catching x place is := by have := half.catching x place is; rwa [← half.tag] at this
+  digits := digits
   equal := equal
   join place is := let ⟨_, spelled, joining⟩ := half.joining place is; joins half.shaped (half.named.spelling.symm.trans spelled) joining
   refuses t code is := by
     obtain ⟨made, x, n, place, spelled, literal, size, raise, rfl⟩ := half.refusing t code is
-    exact refuses_text ((half.raising place raise).raises numbers) half.shaped half.starts.finds (half.named.spelling.symm.trans spelled) literal size
+    exact refuses_text ((half.raising place raise).raises half.tag numbers) half.shaped half.starts.finds (half.named.spelling.symm.trans spelled) literal size
 /-- What the start leaves does not ask how the numbers are read further on. -/
 theorem Half.alike {one two : layout.Numbers mine other functions first} (same : one.holds = two.holds) (half : layout.Half one m places) : layout.Half two m places where
   named := ⟨half.named.kept, half.named.shared, half.named.spelling, half.named.unfilled, half.named.cases, half.named.classes, half.named.lists, half.named.closures, half.named.closing, half.named.boxes⟩
@@ -205,7 +215,9 @@ theorem Half.alike {one two : layout.Numbers mine other functions first} (same :
   starts := { half.starts with built := fun word parts x known =>
     let ⟨address, kept, a, b, c, d⟩ := half.starts.built word parts x known
     ⟨address, kept, a, b, c, fun made is => stands_alike same (d made is)⟩ }
+  tag := half.tag
   raising := half.raising
+  catching := half.catching
   refusing := half.refusing
   joining := half.joining
 
@@ -214,12 +226,13 @@ def Answered (program runtime : Places) (entries : List Entry) : Prop := ∀ row
   signature ∈ (moduleOf Language.Forms.exported runtime entries).functions key ∧ signature.place = program.slow row ∧ signature.takes = [.int, .int] ∧ signature.gives = if row.compares then .truth else .int
 /-- The program's half has all that is asked of a heap: its slow words are the runtime's functions, which do the operations of ints. -/
 theorem program_serves {kept : List Int} {program run : Places} {entries : List Entry} (allowed : Allowed kept) (apart : ∀ address, mine.has address → ¬ other.has address)
-    (check : compiles Language.Forms.exported run entries = true) (installed : Installed functions m entries) (alone : run.equal = none) (answered : Answered program run entries)
+    (check : compiles Language.Forms.exported run entries = true) (installed : Installed functions m entries) (alone : run.equal = none ∧ run.digits = none) (answered : Answered program run entries)
     (half : layout.Half (runtime (mine := mine) (other := other) (functions := functions) (first := first)) m run)
     (own : layout.Half (machine (first := first) (functions := functions) kept apart) m program)
+    (digits : ∀ place, program.digits = some place → (layout.heap (machine (first := first) (functions := functions) kept apart)).Counts m place kept ∧ ∀ n ∈ program.large, n ∈ kept)
     (compares : ∀ place, program.equal = some place → Compares functions m (moduleOf Language.Forms.exported run entries) place) :
     (layout.heap (machine (first := first) (functions := functions) kept apart)).Serves m program (.machine kept) := by
-  have carries := fun start => compiles_carries (room := .words) check installed ((half.alike (one := runtime) (two := runtime_from start) rfl).serves (fun _ is => by cases is) fun _ is => by rw [alone] at is; cases is)
+  have carries := fun start => compiles_carries (room := .words) check installed ((half.alike (one := runtime) (two := runtime_from start) rfl).serves (fun _ is => by cases is) (fun _ is => by rw [alone.2] at is; cases is) fun _ is => by rw [alone.1] at is; cases is)
   exact own.serves (fun ints is row plain => by
     cases is
     obtain ⟨key, signature, is, known, place, takes, gives⟩ := answered row plain
@@ -231,7 +244,7 @@ theorem program_serves {kept : List Int} {program run : Places} {entries : List 
       exact ⟨address, at_address⟩
     obtain ⟨address, at_address⟩ := there
     rw [← place]
-    exact slow_is allowed carries is at_address known takes gives) fun place is => equates carries (compares place is)
+    exact slow_is allowed carries is at_address known takes gives) (fun place is => ⟨kept, rfl, digits place is⟩) fun place is => equates carries (compares place is)
 rests_on program_serves
 end Layout
 end Language.Wasm
