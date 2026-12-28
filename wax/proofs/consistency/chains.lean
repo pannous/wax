@@ -540,23 +540,31 @@ theorem word_inverted (at_ : (E.get η).block = chain.block ζ) (sane : E ⊢ ok
 
 /-! ### An environment that declares as many as are asked for -/
 
+/-- One more such type declared after all there are. -/
+theorem declared_after (chain : Chain) {ζ : Sigs} {E : Env ζ} (since : Env.Prefix ClassicalEnv.E E) (axiomless : since.Forall (¬IsAxiom ·)) (sane : E ⊢ ok) : ∃ (ζ' : Sigs) (E' : Env ζ') (since : Env.Prefix ClassicalEnv.E E'), since.Forall (¬IsAxiom ·) ∧ E' ⊢ ok ∧
+    ∃ (here : Head ζ' (.inductive chain.sig)) (there : ∀ {ι}, Head ζ (.inductive ι) → Head ζ' (.inductive ι)), (E'.get here).block = chain.block ζ' ∧ (∀ (other : Chain) (η : Head ζ (.inductive other.sig)), (E.get η).block = other.block ζ → (E'.get (there η)).block = other.block ζ') ∧
+      ∀ {ι} (η : Head ζ (.inductive ι)), (there η).position = η.position ∧ η.position < here.position :=
+  ⟨_, E.snoc (.inductive (chain.block ζ)), .step since, .step axiomless nofun, .snoc sane (.inductive (chain.block_wf E)), .here, .there, (congrArg Entry.block (Env.get_here E (.inductive (chain.block ζ)))).trans (chain.block_map _),
+    fun other η is => (congrArg Entry.block (Env.get_there E (.inductive (chain.block ζ)) η)).trans ((Entry.block_map _ _).trans ((congrArg (Inductive.map _) is).trans (other.block_map _))), fun η => ⟨rfl, η.position_lt⟩⟩
 theorem declared {α : Type} (shape : α → Chain) (chains : List α) : ∃ (ζ : Sigs) (E : Env ζ) (since : Env.Prefix ClassicalEnv.E E), since.Forall (¬IsAxiom ·) ∧ E ⊢ ok ∧
     ∃ heads : (place : Fin chains.length) → Head ζ (.inductive (shape chains[place]).sig), (∀ place, (E.get (heads place)).block = (shape chains[place]).block ζ) ∧ ∀ one other, (heads one).position = (heads other).position → one = other := by
   induction chains with
   | nil => exact ⟨_, ClassicalEnv.E, .refl, .refl, ClassicalEnv.wf₇, fun place => place.elim0, fun place => place.elim0, fun place => place.elim0⟩
   | cons first rest ih =>
-    obtain ⟨ζ, E, since, axiomless, sane, heads, each, apart⟩ := ih
-    refine ⟨_, E.snoc (.inductive ((shape first).block ζ)), .step since, .step axiomless nofun, .snoc sane (.inductive ((shape first).block_wf E)), Fin.cases .here fun place => (heads place).there, fun place => ?_, fun one other same => ?_⟩
+    obtain ⟨_, _, since, axiomless, sane, heads, each, apart⟩ := ih
+    obtain ⟨ζ, E, since, axiomless, sane, here, there, here_, there_, places⟩ := declared_after (shape first) since axiomless sane
+    refine ⟨ζ, E, since, axiomless, sane, Fin.cases here fun place => there (heads place), fun place => ?_, fun one other same => ?_⟩
     · cases place using Fin.cases with
-      | zero => exact (congrArg Entry.block (Env.get_here E (.inductive ((shape first).block ζ)))).trans ((shape first).block_map _)
-      | succ place => exact (congrArg Entry.block (Env.get_there E (.inductive ((shape first).block ζ)) (heads place))).trans ((Entry.block_map _ _).trans ((congrArg (Inductive.map _) (each place)).trans (Chain.block_map _ _)))
-    · cases one using Fin.cases with
+      | zero => exact here_
+      | succ place => exact there_ _ _ (each place)
+    · have below := fun place => (places (heads place)).1 ▸ (places (heads place)).2
+      cases one using Fin.cases with
       | zero => cases other using Fin.cases with
         | zero => rfl
-        | succ other => exact absurd same.symm (Nat.ne_of_lt (heads other).position_lt)
+        | succ other => exact absurd same.symm (Nat.ne_of_lt (below other))
       | succ one => cases other using Fin.cases with
-        | zero => exact absurd same (Nat.ne_of_lt (heads one).position_lt)
-        | succ other => exact congrArg Fin.succ (apart one other same)
+        | zero => exact absurd same (Nat.ne_of_lt (below one))
+        | succ other => exact congrArg Fin.succ (apart one other ((places _).1.symm.trans (same.trans (places _).1)))
 /-- A type of one case that holds nothing has no more values than that. -/
 theorem eta (at_ : (E.get η).block = chain.block ζ) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (lone : chain.lone = true) {case : Fin chain.cases} {held : Fin (chain.holds case).toNat → Expr ζ ℓ n} (of_ : E[Γ] ⊢ of : kind η levels) : E[Γ] ⊢ of ≡ made η levels case held : kind η levels := by
   have structure_ : IsStructure chain.sig 0 case := {
