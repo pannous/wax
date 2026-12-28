@@ -478,7 +478,7 @@ renamed(t: Term, from: list<Term>, to: list<Term>) as Term := (1 to #from).filte
 # the same reading with a free variable taken for a value, in every binder's term
 valued(x: Entering, of: Term, value: Term) as Entering := reread(x, x.binders, x.variables.map(variable => replaced_by(variable, variable_id(of), value)), x.entered)
 # the same reading over other binders, their variables and the ones they were entered as, every other part carried
-reread(x: Entering, binders: list<text>, variables: list<Term>, entered: list<Term>, c: Checker = x.c) as Entering := Entering(binders, variables, entered, c, x.by_key, x.s, x.lets_unfolded, x.typing, x.whose)
+reread(x: Entering, binders: list<text>, variables: list<Term>, entered: list<Term>, c: Checker? = ø) as Entering := Entering(binders, variables, entered, c ?? x.c, x.by_key, x.s, x.lets_unfolded, x.typing, x.whose)
 # the same reading on a checker of its own over the same hypotheses, so what one read computes is not kept on a function's Γ
 checked_apart(x: Entering) as Entering := reread(x, x.binders, x.variables, x.entered, holes_after(x.s))
 # Γ where typing read code, read as the provers read: on a checker of its own, each function it calls entered, so a call unfolds
