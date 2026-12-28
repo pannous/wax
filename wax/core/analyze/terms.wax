@@ -148,7 +148,7 @@ unreached_typed(key: text, s: TypingState) as TypedFunction? := {
 	function_typed(definition, definition.parameters, s, definition.definer)
 }
 carried_entered(key: text, by_key: map<text, TypedFunction>, s: TypingState) as Term? := {
-	declared(TYPES.environment, TYPES.carried[key](callee => callee_entered(callee, by_key, s)))
+	TYPES.carried[key](callee => callee_entered(callee, by_key, s))
 	named_constant(key)
 }
 /* a refusal met reading a function's value, a proof's `by` the provers find none for: kept by its key where the compile
