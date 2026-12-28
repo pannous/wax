@@ -32,18 +32,28 @@ CURL_ASKED := ["curl", "-q", "-sS", "--globoff", "--proto", "=http,https", "--ma
 OK_STATUS := 200
 LOGIN_NEEDED := 401
 PROGRAM_EXTENSION := ".wax"
+EXIT_FAILED := 1
 
 # what the service answered: its status and its JSON's fields
 class Said { status: int, fields: map<text, any> }
 asked(words: list<text>) as Said := {
 	lines = exec(CURL_ASKED + words).trim().split("\n")
-	Said(int(lines.last), try parse_json(lines[0 .. #lines - 2].join("\n")) catch { {} })
+	Said(int(lines.last), fields_of(lines[0 .. #lines - 1].join("\n")))
+}
+# a JSON object's fields, none where the text is something else
+fields_of(answer: text) as map<text, any> := {
+	if not answer.starts_with("{") { return no_fields() }
+	as_data_map(parse_json(answer))
+}
+no_fields() as map<text, any> := {
+	fields: map<text, any> = {}
+	fields
 }
 
 # the address without a slash at its end; one the session would cross a network to unencrypted is refused
 service_checked(address: text) as text := {
-	service = if address.ends_with("/") then address[0 .. #address - 2] else address
-	if not service.starts_with(ENCRYPTED) and not matches(service, OWN_MACHINE) { raise "wax deploy sends your login only over ${ENCRYPTED}, not to ${address}" }
+	service = if address.ends_with("/") then address[0 .. #address - 1] else address
+	if not service.starts_with(ENCRYPTED) and not matches(service, OWN_MACHINE) { raise "your login goes only over ${ENCRYPTED}, not to ${address}" }
 	service
 }
 # the file holding the login at the service, as the header line curl reads from it
@@ -56,9 +66,8 @@ logged_in(service: text) := {
 	print "log in with GitHub in your browser: ${page}"
 	run([if on_mac() then "open" else "xdg-open", page], merged: yes)
 	for turn in 1 to LOGIN_TRIES {
-		told = asked(["${service}/ticket?ticket=${ticket}"]).fields.get("login")
-		if told != ø {
-			login = told!["warpHosting"]
+		login = login_of(asked(["${service}/ticket?ticket=${ticket}"]).fields)
+		if login is not empty {
 			file = login_file(service)
 			command("umask 077 && mkdir -p ${quoted_path(dirname(file))} && : > ${quoted_path(file)}")
 			write(file, "Authorization: Bearer ${login["session"]}\n")
@@ -68,6 +77,11 @@ logged_in(service: text) := {
 		sleep_ms(LOGIN_PAUSE_MS)
 	}
 	raise "nobody logged in"
+}
+# the login a ticket holds, its session and name; empty until somebody logged in
+login_of(ticket: map<text, any>) as map<text, any> := {
+	if not ticket.has("login") { return no_fields() }
+	as_data_map(as_data_map(ticket["login"])["warpHosting"])
 }
 HEX := "0123456789abcdef"
 hex_pair(byte: int) as text := HEX[byte ÷ 16] + HEX[byte % 16]
@@ -93,13 +107,21 @@ hosted_module(program: text, folder: text) as text := {
 	if built.status != 0 { raise built.out }
 	"${folder}/app.wasm"
 }
-deployed(service: text, name: text, program: text) := {
+# the program built and sent; the address it answers at
+sent_program(service: text, name: text, program: text, folder: text) as text := {
+	module = hosted_module(program, folder)
+	said = asked_as_user(service, ["-H", "Content-Type: application/wasm", "--data-binary", "@${module}", "${service}${DEPLOY_PATH}?name=${name}"])
+	"${said.fields["url"]}"
+}
+deployed(service: text, name: text, program: text) as text := {
 	folder = temp_dir()
-	try {
-		module = hosted_module(program, folder)
-		said = asked_as_user(service, ["-H", "Content-Type: application/wasm", "--data-binary", "@${module}", "${service}${DEPLOY_PATH}?name=${name}"])
-		print "${said.fields["url"]}"
-	} finally command("rm -rf ${quoted_path(folder)}")
+	clear = () => { command("rm -rf ${quoted_path(folder)}") }
+	address = try sent_program(service, name, program, folder) catch (e: text) {
+		clear()
+		raise e
+	}
+	clear()
+	address
 }
 
 # the word after the option, ø where the option is not given
@@ -115,14 +137,19 @@ deploy_command(arguments: list<text>) as int := {
 		print "removed ${removed!}"
 		return 0
 	}
-	program = arguments.last ?? ""
+	program = if arguments is empty then "" else arguments.last
 	if not program.ends_with(PROGRAM_EXTENSION) or not exists(program) {
 		print DEPLOY_USAGE
-		return 1
+		return EXIT_FAILED
 	}
 	name = word_after(arguments, NAME_OPTION) ?? basename(program).replace(PROGRAM_EXTENSION, "").replace("_", "-")
-	deployed(service, name, program)
+	print deployed(service, name, program)
 	0
 }
 
-if program.file.ends_with(DEPLOY_FILE) { exit(deploy_command(args[1 ..])) }
+if program.file.ends_with(DEPLOY_FILE) {
+	exit(try deploy_command(args[1 ..]) catch (e: text) {
+		print "wax deploy: ${e}"
+		EXIT_FAILED
+	})
+}
