@@ -16,7 +16,7 @@ index i = find "b" in: "abc"  // 1
 If we don't specify the type here, we get an ambiguity error  
 
 An index (from 0) and a position (from 1) are both ints, and wax tracks which one a value is. `xs.index_of(x)`  
-gives an index. `argmax(xs)` and `argmin(xs)` give an index. `xs.insert(v, at: i)` takes an index. A variable  
+gives a position, 0 where x is not in it. `argmax(xs)` and `argmin(xs)` give an index. `xs.insert(v, at: i)` takes an index. A variable  
 can be declared either one: `p: position`, `i: index`. When one meets the other's brackets it is converted, so  
 `xs = [10 20 30]; xs[xs.index_of(20)]` is 20. Arithmetic keeps the kind: `xs[xs.index_of(10) + 1]` is 20, the  
 next item. The difference of two positions is a plain count. Adding two positions, or two indexes, is an error.  
