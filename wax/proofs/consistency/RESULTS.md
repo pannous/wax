@@ -22,10 +22,10 @@ Definitions, laws, opaque values, promises kept later, types whose cases hold no
 
 `Cardinal.exists_inaccessibles` is MetaLean's one axiom: there are enough inaccessible cardinals to model the levels.  
 
-`lake build` checks all but the three of `World.Came`. `check_drafts.py <folder>` checks those beside `World.Came` itself: it compiles the drafts that `history.lean` needs, in about half an hour on four cores, and only once for each folder.  
+`lake build` checks all but the three of `World.Came`. `check_rules.py <folder>` checks those beside `World.Came` itself: it compiles the rules that `history.lean` needs, in about half an hour on four cores, and only once for each folder.  
 `take_rules.py --check` says whether `rules_taken.lean` is still the text of the rules.  
 
-`World.Came` is stated in the drafts, which Lean 4.34.1 compiles, and MetaLean needs Lean 4.38. So `World.Came.linked` and `consistent_linked_plain` are never in one file: that the two together say it of `World.Came` is read. They are apart only by the Lean that checks them. What the first gives and the second takes is `linked.lean`, which both compile, over the same text of the rules.  
+`World.Came` is stated in the rules, which Lean 4.34.1 compiles, and MetaLean needs Lean 4.38. So `World.Came.linked` and `consistent_linked_plain` are never in one file: that the two together say it of `World.Came` is read. They are apart only by the Lean that checks them. What the first gives and the second takes is `linked.lean`, which both compile, over the same text of the rules.  
 
 Of its types with cases a world is asked that they are as links.lean or patterns.lean states them (`World.Listed`), and not that the rules make them so: a type with its recursor's type and rules as terms, and `Links.Right` or `Pattern.Right`, what it says and how far it may be taken apart.  
 `LicensedBlock` gives `Links.Right`, by reading, and of `Pattern.Right` how far; that the types of fields are typed where nothing is declared is asked besides. The recursor's type it cannot give for every block: `Unwound` lets a block be made plain with types added that no case asks for, and then its recursor has more to show. `Making.shared` rules such types out where the recursor has the type stated.  

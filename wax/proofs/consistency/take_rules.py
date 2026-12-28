@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Takes the kernel's rules, unchanged, out of the drafts of the checker theorem into rules_taken.lean: take_rules.py [--check]
+"""Takes the kernel's rules, unchanged, out of the modules of main into rules_taken.lean: take_rules.py [--check]
 rules.lean goes in whole. Of every other module only the definitions the statement needs go in, each as it is written there."""
 import argparse
 import re
 import subprocess
 from pathlib import Path
 
-COMMIT = "871320ae701e79578166b9bef73f031c6eb1895d"
-FOLDER = "probes/language/blocks_after/knot"
+COMMIT = "6d67f525"
+LANGUAGE = "wax/proofs/language"
+FOLDER = f"{LANGUAGE}/checker"
+# where a module of the rules may lie
+FOLDERS = [FOLDER, f"{LANGUAGE}/kernel", LANGUAGE]
 TAKEN = Path(__file__).parent / "rules_taken.lean"
 # a name of the rules that this Lean reads as a word of its own is written in quotes: the name is the same
 RESERVED = re.compile(r"(?<![\w.«])(given)(?![\w.»'])")
@@ -26,7 +29,7 @@ AFTER = """
 limbs: Bounded | Topped
 reaching: Hypotheses.none
 fitting: typedBy | Fit
-standing: World.Whole
+stands: World.Whole
 growing: Term.named | Term.Founded | Term.Among | World.with | World.Settled | World.Free | Licensed
 gathering: Term.uses
 dependence: Dependence | Dependences | Dependences.Names | Dependences.Reaches | Dependences.with
@@ -42,8 +45,11 @@ VARIABLES = "variable {world larger : World} {block : Option Block}\n\n"
 
 
 def lines_of(module):
-    source = f"{COMMIT}:{FOLDER}/{module}.lean"
-    return subprocess.run(["git", "show", source], check=True, capture_output=True, text=True, cwd=TAKEN.parent).stdout.splitlines()
+    for folder in FOLDERS:
+        shown = subprocess.run(["git", "show", f"{COMMIT}:{folder}/{module}.lean"], capture_output=True, text=True, cwd=TAKEN.parent)
+        if shown.returncode == 0:
+            return shown.stdout.splitlines()
+    raise SystemExit(f"{module}.lean lies in none of {', '.join(FOLDERS)} at {COMMIT}")
 
 
 def definition(lines, name):

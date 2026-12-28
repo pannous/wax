@@ -1,5 +1,5 @@
 /- What `chained.lean` asks of a world it has where it came by the rules, `World.Came`: each declaration that is no type with cases is licensed as the world is now, nothing comes back to itself, and the counts, the truths and the texts are what they were let in as.
-   This is said of `World.Came` itself, so it is checked beside the drafts of the checker theorem: check_drafts.py. -/
+   This is said of `World.Came` itself, so it is checked beside the kernel's rules: check_rules.py. -/
 import history
 import linked
 namespace Language.Kernel

@@ -1,5 +1,5 @@
 /- What `consistent.lean` says of worlds of declarations alone it says of `World.Came`: a world that came by the rules and has no block of types came by the steps `declares` and `promises` alone.
-   This is said of `World.Came` itself, so it is checked beside the drafts of the checker theorem: check_drafts.py. -/
+   This is said of `World.Came` itself, so it is checked beside the kernel's rules: check_rules.py. -/
 import history
 import alone
 namespace Language.Kernel
