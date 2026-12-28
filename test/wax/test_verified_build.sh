@@ -20,4 +20,9 @@ printf '%s\n' "axiom cubes$cubes" "law searched$cubes" >"$stage/cubes.wax"
 printf '%s\n' 'use "cubes.wasm"' "law again$cubes" >"$stage/again.wax"
 told=$(cd "$stage" && "$wax" verify cubes.wax cubes.wasm >cubes.txt 2>&1; "$wax" verify again.wax 2>&1 | grep '^again:')
 check "a law resting on a built module's law names the axiom under it" "$told" "again: Proved, rests on cubes"
+# and a program asking for the axioms of a used file's law, axiom or theorem is told them, from source and from a module
+printf '%s\n' "theorem written$cubes := cubes(a, b, c)" >>"$stage/cubes.wax"
+asked() { printf '%s\n' "use \"$1\"" 'axioms of cubes' 'axioms of searched' 'axioms of written' >"$stage/asked.wax"; (cd "$stage" && echo $("$wax" verify asked.wax 2>&1 | grep '^\[\|^axioms of')); }
+check "wax verify says the axioms of a used file's laws" "$(asked cubes.wax)" "[cubes] [cubes] [cubes]"
+check "wax verify says the axioms of a built module's laws" "$(cd "$stage" && "$wax" verify cubes.wax cubes.wasm >cubes.txt 2>&1; asked cubes.wasm)" "[cubes] [cubes] [cubes]"
 exit $((failures > 0))

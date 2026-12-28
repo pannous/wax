@@ -122,7 +122,7 @@ program_typed(wax_folder: text, program: text, tried: bool = no, rules: text = "
 	# with a law's function the program writes itself, `law_x(a: int) := …`
 	lines = stated.map(line_of)
 	split.stated = stated + top_level_statements(split.code).filter(statement => split.laws.contains(defined_word(statement)) and not lines.contains(line_of(statement)))
-	split.code = appended(split.code, laws_used(front, split.code, program, wax_folder) + (if tried then trial_callers(split) else []), program, front)
+	split.code = appended(split.code, laws_used(front, split.code, program, wax_folder) + asking(split.asked, used_modules(front, split.code)) + (if tried then trial_callers(split) else []), program, front)
 	TYPES.refused = {}
 	TYPES.rests = {}
 	# the build's provers, a quiet question's, back after the program is typed
@@ -157,6 +157,13 @@ program_module(typed: LawsTyped, tried: bool = yes, whole: bool = no) as list<in
 }
 # A top-level statement defines a word, `f` of `f(n: int) := …`; any other statement gives "".
 defined_word(statement: Node) as text := match statement { Call(defines, parts) => text(head_word(parts#1)); _ => "" }
+/* a used module's law or definition a question names, asked in a function nothing calls: typing reaches it as a call
+   would, and the question is answered once the proofs are complete */
+ASKING_FUNCTION := "asking_"
+asking(asked: list<text>, modules: list<Module>) as list<text> := {
+	words = asked.flat_map(name => [name, LAW_FUNCTION + name]).unique
+	words.filter(word => modules.any(module => module.signatures.any(definition => definition.name == word))).map(word => "${ASKING_FUNCTION}${word}() := ${AXIOMS_OF_WORD}(${word})")
+}
 /* each law's trial caller, after the use of the library their words come from; none for a program of no law */
 trial_callers(laws: Split) as list<text> := if laws.trials is empty then [] else [TRIALS_USE] + laws.trials
 /* the code with lines read after it as the program's own code is, on the lines after the program's last, one blank line
@@ -196,7 +203,7 @@ sources_beside(folder: text) as list<text> := ([folder] + listed_in(folder).filt
    typing refuses is a failed verdict of its own, `bad: refused by value type: …`, after the others; one refused for a
    function it rests on names that function, whose own reason and module are said once a run; the keys of the laws
    left unproven, those of the modules it uses too */
-class LawsTyped { laws: list<TypedLaw>; answers: list<text>; asked: list<text>; front: ProgramTyped; unproven: list<text> }
+class LawsTyped { laws: list<TypedLaw>; answers: list<text>; asked: list<text>; reached: (text) -> Declaration?; front: ProgramTyped; unproven: list<text> }
 laws_typed(wax_folder: text, program: text, tried: bool = no) as LawsTyped := {
 	front = program_typed(wax_folder, program, tried: tried)
 	split = front.split
@@ -259,7 +266,7 @@ laws_typed(wax_folder: text, program: text, tried: bool = no) as LawsTyped := {
 	for law in laws { law.unproved = resting_on(kernel_name(law)).find(axiom => refused.contains(axiom)) }
 	order = defines.map(function_key)
 	ordered = laws.sorted(by: law => if order.contains(law.key) then order.index_of(law.key) else #order + 1)
-	LawsTyped(ordered, statements_in(front.typed).map(answer_in).filter(answer => has_fact(answer, ANSWERED)).map(answer => text(answer)), split.asked, front, defines.filter(statement => is_unproven(proof_of(statement))).map(function_key))
+	LawsTyped(ordered, statements_in(front.typed).map(answer_in).filter(answer => has_fact(answer, ANSWERED)).map(answer => text(answer)), split.asked, name => lemma(TYPES.environment, name, function => declared_constant(keys.get(function) ?? return ø), split), front, defines.filter(statement => is_unproven(proof_of(statement))).map(function_key))
 }
 /* a refused verdict for each law the program writes on a line no judged statement comes from, whatever lost it on the
    way: named by its function, or by its words where no rule made one of it */
