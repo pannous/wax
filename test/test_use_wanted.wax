@@ -1,5 +1,6 @@
 # the forms wiki/use.md shows that wax does not build yet: each red line is a to-do, fixed by building the form
 use test.check
+use version
 
 check("versions compare part by part", version 1.9 < version 1.10.0, yes)
 check("a missing part of a version is 0", version 1.2.0 == version 1.2, yes)

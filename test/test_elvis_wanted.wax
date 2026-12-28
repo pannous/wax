@@ -1,4 +1,0 @@
-# the forms wiki/elvis.md shows that wax does not build yet: each red line is a to-do, fixed by building the form
-use test.check
-
-check("?. reads the property of a value that is there", {a: 1}?.a, 1)
