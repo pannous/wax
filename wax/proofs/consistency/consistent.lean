@@ -1,16 +1,13 @@
-/- A world of definitions, laws and opaque values alone, each naming no level parameter but its own, proves no falsehood. -/
+/- A world of definitions, laws and opaque values alone, none left without its value, proves no falsehood. -/
 import sound
 namespace Language.Kernel
 open Metalean
 
-/-- A world as declarations let in one by one make it: the step `declares` of `World.Became` from the empty world, with two premises more, which the rules lack.
-    Each declaration names no level parameter but its own; the kernel's `levels_declared` asks that. And no operation on texts is declared, as `Kind.By` lets it have any type. -/
+/-- A world as declarations let in one by one make it: the step `declares` of `World.Became` from the empty world, word for word, and no other step. -/
 inductive World.CameAlone : World → Dependences → Prop
   | same : World.CameAlone World.empty fun _ => none
-  | declares {world : World} {all : Dependences} {id : Int} {declared : Declared} {own : Prop} {law : Bool} {offered : Option Term} : World.CameAlone world all → world.Free id declared → declared.kind.By law offered → Licensed world .none declared.type law offered →
-      (∀ used, Uses (declared.type :: offered.toList) used → ¬ all.Reaches used id) → (world.with id declared).Settled →
-      (∀ term ∈ declared.type :: offered.toList, ∀ name ∈ term.parameters, name ∈ declared.levels) → (∀ operation, declared.kind ≠ .texts operation) →
-      World.CameAlone (world.with id declared) (all.with id ⟨Uses (declared.type :: offered.toList), own⟩)
+  | declares {world : World} {all : Dependences} {id : Int} {declared : Declared} {own : Prop} {law : Bool} {offered : Option Term} : World.CameAlone world all → world.Free id declared → declared.kind.By law offered → Licensed world .none declared law offered →
+      (∀ used, Uses (declared.type :: offered.toList) used → ¬ all.Reaches used id) → (world.with id declared).Settled → World.CameAlone (world.with id declared) (all.with id ⟨Uses (declared.type :: offered.toList), own⟩)
 
 variable {ζ : Sigs} {ℓ n : Nat} {given_ : String → Metalean.Level ℓ}
 /-- The reading rests on the constants the term names alone. -/
@@ -38,13 +35,14 @@ structure World.Told (world : World) (all : Dependences) : Prop where
   counts : world.counting = none
   texts : world.text = none
   whole : ∀ id declared, world.declared id = some declared → declared.type.frees = [] ∧ ∀ value, declared.kind = .value value → value.frees = []
-  each : ∀ id declared, world.declared id = some declared → ∃ law offered, declared.kind.By law offered ∧ Licensed world .none declared.type law offered ∧ (∀ operation, declared.kind ≠ .texts operation) ∧
-    (∀ term ∈ declared.type :: offered.toList, ∀ name ∈ term.parameters, name ∈ declared.levels) ∧ ∀ used, Uses (declared.type :: offered.toList) used → all.Names id used
+  each : ∀ id declared, world.declared id = some declared → ∃ law offered, declared.kind.By law offered ∧ Licensed world .none declared law offered ∧ ∀ used, Uses (declared.type :: offered.toList) used → all.Names id used
   /-- no declaration comes back to itself -/
   founded : WellFounded fun used id => all.Names id used
-theorem Licensed.wider {larger : World} (within : world.Within larger) {type : Term} {law : Bool} {offered : Option Term} (h : Licensed world .none type law offered) : Licensed larger .none type law offered where
+theorem Licensed.wider {larger : World} (within : world.Within larger) {declared : Declared} {law : Bool} {offered : Option Term} (h : Licensed world .none declared law offered) : Licensed larger .none declared law offered where
+  owns := h.owns
   typed := let ⟨sort, level, typed, is, zero⟩ := h.typed; ⟨sort, level, typed.wider within, is.wider within, zero⟩
   valued := fun value is => let ⟨given', typed, same⟩ := h.valued value is; ⟨given', typed.wider within, same.wider within⟩
+  row := fun operation is => let ⟨text, truth, known, ⟨id, no, _, truths, there⟩, same⟩ := h.row operation is; let ⟨now, there, _⟩ := within.declared there; ⟨text, truth, within.text known, ⟨id, no, now, within.truths truths, there⟩, same.wider within⟩
 /-- A declaration none of whose names comes to it leaves no circle. -/
 theorem Dependences.founded_with {all : Dependences} {id : Int} {one : Dependence} (founded : WellFounded fun used id => all.Names id used) (apart : ∀ used, one.names used → ¬ all.Reaches used id) : WellFounded fun used other => (all.with id one).Names other used := by
   have still {other used : Int} (not : other ≠ id) (names : (all.with id one).Names other used) : all.Names other used := by simpa [Dependences.Names, Dependences.with, not] using names
@@ -64,34 +62,35 @@ theorem Dependences.founded_with {all : Dependences} {id : Int} {one : Dependenc
 theorem World.CameAlone.told {world : World} {all : Dependences} (h : world.CameAlone all) : world.Told all := by
   induction h with
   | same => exact ⟨fun _ => rfl, rfl, rfl, by simp [World.empty], by simp [World.empty], ⟨fun _ => ⟨_, fun _ names => by simp [Dependences.Names] at names⟩⟩⟩
-  | @declares world all id declared own law offered _ free by_ licensed apart settled own_levels textless ih =>
+  | @declares world all id declared own law offered _ free by_ licensed apart settled ih =>
     have within : world.Within (world.with id declared) := World.with_within free
     refine ⟨ih.blockless, ih.counts, ih.texts, fun other known at_ => ⟨(settled.whole.types _ _ at_).bare, fun value kind => (settled.whole.values _ _ _ at_ kind).bare⟩, fun other known at_ => ?_, Dependences.founded_with ih.founded apart⟩
     by_cases same : other = id
     · subst same; rw [World.with_here] at at_; cases at_
-      exact ⟨law, offered, by_, licensed.wider within, textless, own_levels, fun used uses => ⟨_, by simp [Dependences.with]; rfl, uses⟩⟩
+      exact ⟨law, offered, by_, licensed.wider within, fun used uses => ⟨_, by simp [Dependences.with]; rfl, uses⟩⟩
     · rw [World.with_apart same] at at_
-      obtain ⟨law, offered, by_, licensed, textless, own_levels, names⟩ := ih.each _ _ at_
-      exact ⟨law, offered, by_, licensed.wider within, textless, own_levels, fun used uses => by simpa [Dependences.Names, Dependences.with, same] using names used uses⟩
+      obtain ⟨law, offered, by_, licensed, names⟩ := ih.each _ _ at_
+      exact ⟨law, offered, by_, licensed.wider within, fun used uses => by simpa [Dependences.Names, Dependences.with, same] using names used uses⟩
 
 /-- The declaration of this id, and the value it was let in with. -/
 structure World.Offers (world : World) (all : Dependences) (id : Int) (declared : Declared) (value : Term) : Prop where
   known : world.declared id = some declared
-  by_ : ∃ law, declared.kind.By law (some value) ∧ Licensed world .none declared.type law (some value)
+  by_ : ∃ law, declared.kind.By law (some value) ∧ Licensed world .none declared law (some value)
   own : ∀ term ∈ [declared.type, value], ∀ name ∈ term.parameters, name ∈ declared.levels
   names : ∀ used, Uses [declared.type, value] used → all.Names id used
 /-- Where nothing is only supposed, each declaration has its value. -/
 theorem World.Told.offers {world : World} {all : Dependences} (told : world.Told all) (supposes_nothing : ∀ id declared, world.declared id = some declared → declared.kind ≠ .postulate) {id : Int} {declared : Declared} (known : world.declared id = some declared) :
     ∃ value, world.Offers all id declared value := by
-  obtain ⟨law, offered, by_, licensed, textless, own, names⟩ := told.each _ _ known
+  obtain ⟨law, offered, by_, licensed, names⟩ := told.each _ _ known
   cases offered with
-  | some value => exact ⟨value, known, ⟨law, by_, licensed⟩, own, names⟩
+  | some value => exact ⟨value, known, ⟨law, by_, licensed⟩, licensed.owns, names⟩
   | none =>
     have := supposes_nothing _ _ known
+    have textless := licensed.row
     generalize declared.kind = kind at by_ this textless
     cases by_ with
     | supposed => exact absurd rfl this
-    | texts operation => exact absurd rfl (textless operation)
+    | texts operation => obtain ⟨_, _, is, _⟩ := textless operation rfl; rw [told.texts] at is; cases is
 /-- A value the declaration computes to is the one it was let in with. -/
 theorem World.Offers.value_is {world : World} {all : Dependences} {id : Int} {declared : Declared} {value other : Term} (offers : world.Offers all id declared value) (kind : declared.kind = .value other) : other = value := by
   obtain ⟨law, by_, _⟩ := offers.by_; rw [kind] at by_; cases by_; rfl
@@ -124,10 +123,10 @@ theorem World.Told.comes {world : World} {all : Dependences} (told : world.Told 
   induction comes with
   | named is => exact ⟨_, offers.names _ ⟨t, among, is⟩, .here⟩
   | type _ known is ih =>
-    obtain ⟨used, names, reaches⟩ := ih; obtain ⟨_, _, _, _, _, _, all_names⟩ := told.each _ _ known
+    obtain ⟨used, names, reaches⟩ := ih; obtain ⟨_, _, _, _, all_names⟩ := told.each _ _ known
     exact ⟨used, names, further reaches (all_names _ ⟨_, List.mem_cons_self, is⟩)⟩
   | value _ known kind is ih =>
-    obtain ⟨used, names, reaches⟩ := ih; obtain ⟨_, _, by_, _, _, _, all_names⟩ := told.each _ _ known
+    obtain ⟨used, names, reaches⟩ := ih; obtain ⟨_, _, by_, _, all_names⟩ := told.each _ _ known
     rw [kind] at by_; cases by_
     exact ⟨used, names, further reaches (all_names _ ⟨_, by simp, is⟩)⟩
 theorem World.Told.plain {world : World} {all : Dependences} (told : world.Told all) (supposes_nothing : ∀ id declared, world.declared id = some declared → declared.kind ≠ .postulate) : world.Plain where

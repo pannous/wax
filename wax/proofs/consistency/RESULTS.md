@@ -1,10 +1,10 @@
 # Do the kernel's rules prove a falsehood?  
 
-As they are stated, yes: two premises are missing. With both added, worlds of definitions, laws and opaque values prove none.  
+Worlds of definitions, laws and opaque values prove none.  
 
 | Theorem | In plain words | Axioms |  
 |---|---|---|  
-| `consistent_alone` (consistent.lean) | In a world that came by declarations one by one, each naming no level parameter but its own and none an operation on texts, where no postulate is left, no term is a proof of `∀ A: Prop, A` | `propext`, `Classical.choice`, `Quot.sound`, `Cardinal.exists_inaccessibles` |  
+| `consistent_alone` (consistent.lean) | In a world that came by declarations one by one, by the rules' own step `declares` and nothing asked beside it, where no postulate is left, no term is a proof of `∀ A: Prop, A` | `propext`, `Classical.choice`, `Quot.sound`, `Cardinal.exists_inaccessibles` |  
 | `inconsistent` (falsehood_declared.lean) | The goal theorem is false: a world came by the rules, supposes nothing, and holds a proof of `∀ A: Prop, A` | `propext`, `Quot.sound` |  
 | `definitions_prove_falsehood` (falsehood_declared.lean) | Three licensed definitions, with nothing supposed, are enough for a proof of `∀ A: Prop, A` | `propext`, `Quot.sound` |  
 
@@ -23,7 +23,7 @@ As they are stated, yes: two premises are missing. With both added, worlds of de
 4. `proofs` makes any two values of a proposition equal, so `∀ A: Prop, A → A` equals `∀ A: Prop, A`, and the proof of the one is a proof of the other.  
 
 The premise to add to `Licensed`: every level parameter of the type and of the value offered is among the declaration's. A block needs the same of its headers and cases.  
-The kernel's own code asks it, as read: `levels_declared` in `wax/kernel/typing.wax`. `consistent_alone` has it as a premise.  
+The rules ask it now: `Licensed.owns`.  
 
 ## Missing: what an operation on texts is declared as  
 
@@ -44,7 +44,7 @@ The premise to add: that constant is a postulate, and no later declaration keeps
 - `consistent.lean`: each constant is read as the reading of its value, opaque or not, so no declaration is added to MetaLean's environment. The order is that of what names what, which has no circle, not the order of the declarations:  
   so a name may be promised first and get its value later, and what is only supposed meanwhile is of no concern.  
 
-Not modelled: types with cases, recursors, projections, counts, quotients, texts. `consistent_alone` speaks of `World.CameAlone`: the step `declares` of `World.Became` from the empty world, with the two premises more.  
+Not modelled: types with cases, recursors, projections, counts, quotients, texts. `consistent_alone` speaks of `World.CameAlone`: the step `declares` of `World.Became` from the empty world.  
 Its premise that no postulate is left is what `Supposes_nothing` says of such a world, which has no type with cases, no texts and no quotients.  
 The step for types with cases is not among the rules taken: `Inducted` rests on `familyKind`, which speaks of the objects of emitted code.  
 `Becomes.only` leaves the arguments of the case it gives free to name variables not reached. No falsehood was found by that, but a model of the inductive types meets it.  

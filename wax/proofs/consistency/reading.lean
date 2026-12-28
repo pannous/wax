@@ -20,12 +20,6 @@ theorem Level.meant_value {given_ : String → Metalean.Level ℓ} {ν : Fin ℓ
 /-- Levels worth the same are read as one. -/
 theorem Level.Same.meant {one other : Level} (same : one.Same other) (given_ : String → Metalean.Level ℓ) : one.meant given_ = other.meant given_ :=
   Metalean.Level.ext fun ν => by rw [Level.meant_value, Level.meant_value, same]
-/-- The parameters a level names. -/
-def Level.parameters : Level → List String
-  | .zero => []
-  | .successor of => of.parameters
-  | .max a b | .imax a b => a.parameters ++ b.parameters
-  | .parameter name => [name]
 /-- What a declaration's parameters are read as where it is given these levels. -/
 def passed (names : List String) (levels : List Level) (given_ : String → Metalean.Level ℓ) : String → Metalean.Level ℓ := fun name => (levels[names.idxOf name]?.getD .zero).meant given_
 theorem Level.given_meant {names : List String} {levels : List Level} {given_ : String → Metalean.Level ℓ} {l : Level} (own : ∀ name ∈ l.parameters, name ∈ names) (long : levels.length = names.length) :
@@ -166,14 +160,6 @@ theorem Term.enclosed_meant {t : Term} {key : Int} : ∀ {n depth : Nat} {free :
 theorem Term.enclosed_means {t : Term} {key : Int} {free : Int → Expr ζ ℓ n} (whole : t.loose = 0) : (t.enclosed key false 0).meant M given_ (fun id => (free id).wk) (inward fun _ => .prop) = t.means M given_ (entering free key) := by
   rw [Term.enclosed_meant]; exact Term.meant_congr (fun _ _ => rfl) (by omega)
 
-/-- The level parameters a term names. -/
-def Term.parameters : Term → List String
-  | .sort level => level.parameters
-  | .constant _ levels => levels.flatMap Level.parameters
-  | .apply a b | .lambda a b | .pi a b => a.parameters ++ b.parameters
-  | .letIn a b c => a.parameters ++ b.parameters ++ c.parameters
-  | .projection _ _ of => of.parameters
-  | _ => []
 /-- A term at levels given for its parameters: all it names must be among them. -/
 theorem Term.given_meant {names : List String} {levels : List Level} {t : Term} (own : ∀ name ∈ t.parameters, name ∈ names) (long : levels.length = names.length) :
     ∀ {n : Nat} {free : Int → Expr ζ ℓ n} {bound : Nat → Expr ζ ℓ n}, (t.given names levels).meant M given_ free bound = t.meant M (passed names levels given_) free bound := by
