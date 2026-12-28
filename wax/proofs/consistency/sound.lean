@@ -234,8 +234,9 @@ theorem Backed.counted {t : Term} {counting : Counting} (shut : world.Shut) (bac
   rw [is, is_zero, is_successor, closed, closed, closed, ← a, b, Expr.wkClosed_app]
   exact ⟨rfl, rfl, c.wkClosed⟩
 
-/-- Where some recursor takes each proof of a proposition for its one case, all constants stand: the case may be given whatever has the right type. -/
-def Takes (E : Env ζ) (M : Meanings ζ) (world : World) : Prop := ∀ id declared facts, world.declared id = some declared → declared.kind = .recursor facts → facts.k = true → ∀ other, Stands E M world other
+/-- Where a recursor takes each proof for its one case, that case may be given whatever has the right type, constants included that nothing else comes to: they stand all, or the case is given nothing. -/
+def Takes (E : Env ζ) (M : Meanings ζ) (world : World) : Prop := ∀ id declared facts, world.declared id = some declared → declared.kind = .recursor facts → facts.k = true →
+  (∀ other, Stands E M world other) ∨ ∀ case (h : Hypotheses) levels given type, facts.cases[0]? = some case → Typed world h ((Term.constant case levels).applied given) type → given = []
 
 /-- What lies in a sort that computes to this one lies in it. -/
 theorem lies {t type : Term} {level : Level} (typed : E[Γ] ⊢ t.means M given_ free : type.means M given_ free ∧ type.loose = 0 ∧ (∀ id ∈ type.frees, Reached h t id) ∧ Backed E M world type) (holds : Holds E M world given_ Γ free h t)
@@ -381,19 +382,21 @@ theorem Becomes.sound (shut : world.Shut) (takes : Takes E M world) (sane : E �
       have is := single.eta plain (fun zero => level ((single.ranks _ _ _ _ _ lies sort).then zero.given)) good _ _ _ (single.long good _ _ _ type_.right) (.defeqDF type_ one_)
       rw [Term.call_means, List.map_append, List.map_map]
       exact (is.left.uniqTy sane good typed).conv is
-  | .only known k case_ typed is reached made same, whole, holds, held => by
+  | .only (facts := facts) (levels := levels) (parameters := parameters) known k case_ typed is reached made same, whole, holds, held => by
     obtain ⟨one_, wt, rt, bt⟩ := typed.sound shut takes sane good holds
     have ht := holds.within rt bt
-    obtain ⟨_, _, sp⟩ := is.sound shut takes sane good wt ht (ht.held.within reached)
-    have all := takes _ _ _ known rfl k
-    have hc : Holds E M world given_ Γ free h _ := ⟨fun id _ => all id, held⟩
+    obtain ⟨_, bp, sp⟩ := is.sound shut takes sane good wt ht (ht.held.within reached)
+    have owns : ((Term.constant facts.of levels).applied parameters).rests world facts.of := Term.applied_rests.mpr (.inl rfl)
+    have hc : Holds E M world given_ Γ free h _ := ⟨(takes _ _ _ known rfl k).elim (fun all id _ => all id) fun alone => by
+      obtain rfl := alone _ _ _ _ _ case_ made
+      exact (bp.brought owns (.proof known rfl k rfl case_)).within fun _ is => .named is, held⟩
     obtain ⟨case_, wc, rc, bc⟩ := made.sound shut takes sane good hc
     refine ⟨made.whole, hc.backed, fun typed => ?_⟩
     obtain ⟨_, t_⟩ := one_.regular
     obtain ⟨_, c_⟩ := case_.regular
     have type_ := sp t_
     rw [Term.call_means] at type_
-    obtain rfl := (all _).proofs _ _ known rfl k good _ _ _ type_.right
+    obtain rfl := (bp.here owns).proofs _ _ _ known rfl k rfl good _ _ _ type_.right
     have types := same.sound shut takes sane good wc wt (hc.within rc bc) ht c_ t_
     exact (one_.uniqTy sane good typed).conv (.proofIrrel t_ one_ (.defeqDF types case_))
 /-- Two terms of types that the rules make equal are equal, at the type of the first. -/

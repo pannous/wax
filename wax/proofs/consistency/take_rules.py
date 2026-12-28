@@ -32,6 +32,7 @@ gathering: Term.uses
 dependence: Dependence | Dependences | Dependences.Names | Dependences.Reaches | Dependences.with
 depending: Uses
 history: Kind.By | World.empty | falsehood
+grown: Entry | World.grown | World.Opens
 growing: World.Within | World.Within.single | World.Within.known | Shortcut.Gives.wider | mutual Becomes.wider | World.with_here | World.with_apart | World.with_block_apart | World.with_within
 """
 # the variables the theorems taken speak of
