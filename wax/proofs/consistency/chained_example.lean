@@ -1,5 +1,5 @@
-/- A world that holds the truths: what `consistent_linked` asks is met. -/
-import chained
+/- A world that holds the truths: what `consistent_world` asks is met. -/
+import world_consistent
 namespace Language.Kernel
 /-! ### A world grown by more declarations at once -/
 
@@ -145,7 +145,7 @@ theorem truthful_settled : truthful.Settled := by
     owners := fun id declared is => ⟨fun facts kind => by obtain rfl := (facts_ is kind).1; exact ⟨_, b1⟩, fun of fields kind => by
       rcases cases_ is with ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> cases kind
       exact ⟨_, b1⟩⟩ }
-/-- It is as `consistent_linked` asks. -/
+/-- It is as `consistent_world` asks. -/
 theorem truthful_linked : truthful.Linked [truth] [] [] where
   stand := fun links among => by
     cases List.mem_singleton.mp among
@@ -164,11 +164,9 @@ theorem truthful_linked : truthful.Linked [truth] [] [] where
   counts := fun _ is => by rw [truthful, grown_rest.1] at is; cases is
   texts := fun _ is => by rw [truthful, grown_rest.2.1] at is; cases is
   truths := fun _ _ is => by rw [truthful, grown_rest.2.2.1] at is; cases is
-theorem truthful_stepped : truthful.Stepped (fun _ => none) (grounds [truth] [] []) where
-  each := fun id declared is => .inl (.inl ⟨truth, List.mem_singleton_self _, by obtain ⟨one, inside, same⟩ := List.mem_map.mp (truthful_declared is); cases same; exact List.mem_map_of_mem inside⟩)
-  founded := ⟨fun _ => ⟨_, fun _ ⟨_, is, _⟩ => by cases is⟩⟩
+theorem truthful_grew : truthful.Grew (truthful.ground [truth] [] []) (fun _ => none) (fun _ => none) := .start fun id declared is => .inl (.inl ⟨truth, List.mem_singleton_self _, by obtain ⟨one, inside, same⟩ := List.mem_map.mp (truthful_declared is); cases same; exact List.mem_map_of_mem inside⟩)
 theorem truthful_proves_no_falsehood : ¬ ∃ proof, Typed truthful .none proof falsehood :=
-  consistent_linked_plain truthful_linked truthful_stepped fun id declared is kind => by
+  consistent_world_plain truthful_linked truthful_grew fun id declared is kind => by
     have := truthful_declared is
     simp only [Links.added, truth, List.map_cons, List.map_nil, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at this
     rcases this with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩

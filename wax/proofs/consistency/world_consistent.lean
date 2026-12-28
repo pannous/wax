@@ -158,7 +158,7 @@ theorem World.Grew.vouched_typed (full : Full E) (rests : world.Rests ground E w
         have value_is : vouched_values world values vouching id = some value := by
           obtain ⟨_, _, _⟩ := declared; cases kind; simp only [vouched_values, none_, known, is]
         have all_ := rests.all_stand self history before (grew.typed full rests self before)
-        have takes : Takes E (words.but now) world := fun _ _ _ _ _ _ => .inl all_
+        have takes : Takes E (words.but now) world := fun _ _ _ _ _ _ => all_
         have holds {given_ : String → Metalean.Level ℓ} {t : Term} : Holds E (words.but now) world given_ #t[] (fun _ => .prop) .none t := ⟨fun _ _ => all_ _, fun _ _ _ known => by simp [Hypotheses.none] at known⟩
         obtain ⟨_, _, type_typed, _⟩ := licensed.typed
         obtain ⟨_, value_typed, same⟩ := licensed.valued value rfl
@@ -273,7 +273,7 @@ theorem consistent_world (linked : world.Linked chains patterns equalities) (gre
   have self : world.Within world := ⟨fun is => ⟨_, is, .inr rfl⟩, id, id, id, id, id, id, id⟩
   have all_ := rests.all_stand self history reads (grew.typed (Full.is placed.sane) rests self reads)
   rintro ⟨proof, typed⟩
-  have proven := (typed.sound shut (fun _ _ _ _ _ _ => .inl all_) (Full.sane placed.sane) .nil (given_ := fun _ => (.zero : Metalean.Level 0)) (free := fun _ => .prop) ⟨fun id _ => all_ id, fun _ _ _ known => by simp [Hypotheses.none] at known⟩).1
+  have proven := (typed.sound shut (fun _ _ _ _ _ _ => all_) (Full.sane placed.sane) .nil (given_ := fun _ => (.zero : Metalean.Level 0)) (free := fun _ => .prop) ⟨fun id _ => all_ id, fun _ _ _ known => by simp [Hypotheses.none] at known⟩).1
   -- and what is read is of the smaller environment, which proves no falsehood
   have built_ := placed.words_built linked (equalities := equalities) (ℓ := 0)
   have words_old : ∀ id (levels : List (Metalean.Level 0)), Old pre (words.constant id levels) := fun id levels => ⟨_, built_.1 id levels, (placed.moved_constant right pre (Full.sane placed.sane)).symm⟩
@@ -336,4 +336,8 @@ theorem consistent_world (linked : world.Linked chains patterns equalities) (gre
   have m := ClassicalEnv.model.{0}.extend since axiomless placed.sane
   simpa using (m.soundness (m.separates placed.sane) (t := .falseTy) lower ![] .nil).mem
 #print axioms consistent_world
+/-- The same where nothing else is only supposed: what `World.Came.linked` gives. -/
+theorem consistent_world_plain (linked : world.Linked chains patterns equalities) (grew : world.Grew (world.ground chains patterns equalities) all values) (supposes_nothing : ∀ id declared, world.declared id = some declared → declared.kind = .postulate → world.block id ≠ none ∨ world.text = some (.constant id [])) : ¬ ∃ proof, Typed world .none proof falsehood :=
+  consistent_world (vouching := fun _ => none) linked grew ⟨fun id declared known kind => .inl (supposes_nothing id declared known kind), by simpa using grew.history.founded⟩
+#print axioms consistent_world_plain
 end Language.Kernel

@@ -241,9 +241,8 @@ theorem Backed.counted {t : Term} {counting : Counting} (shut : world.Shut) (bac
   rw [is, is_zero, is_successor, closed, closed, closed, ← a, b, Expr.wkClosed_app]
   exact ⟨rfl, rfl, c.wkClosed⟩
 
-/-- Where a recursor takes each proof for its one case, that case may be given whatever has the right type, constants included that nothing else comes to: they stand all, or the case is given nothing. -/
-def Takes (E : Env ζ) (M : Meanings ζ) (world : World) : Prop := ∀ id declared facts, world.declared id = some declared → declared.kind = .recursor facts → facts.k = true →
-  (∀ other, Stands E M world other) ∨ ∀ case (h : Hypotheses) levels given type, facts.cases[0]? = some case → Typed world h ((Term.constant case levels).applied given) type → given = []
+/-- Where a recursor takes each proof for its one case, that case may be given whatever has the right type, constants included that nothing else comes to: they stand all. -/
+def Takes (E : Env ζ) (M : Meanings ζ) (world : World) : Prop := ∀ id declared facts, world.declared id = some declared → declared.kind = .recursor facts → facts.k = true → ∀ other, Stands E M world other
 
 /-- What lies in a sort that computes to this one lies in it. -/
 theorem lies {t type : Term} {level : Level} (typed : E[Γ] ⊢ t.means M given_ free : type.means M given_ free ∧ type.loose = 0 ∧ (∀ id ∈ type.frees, Reached h t id) ∧ Backed E M world type) (holds : Holds E M world given_ Γ free h t)
@@ -396,9 +395,7 @@ theorem Becomes.sound (shut : world.Shut) (takes : Takes E M world) (sane : E �
     have ht := holds.within rt bt
     obtain ⟨_, bp, sp⟩ := is.sound shut takes sane good wt ht (ht.held.within reached)
     have owns : ((Term.constant facts.of levels).applied parameters).rests world facts.of := Term.applied_rests.mpr (.inl rfl)
-    have hc : Holds E M world given_ Γ free h _ := ⟨(takes _ _ _ known rfl k).elim (fun all id _ => all id) fun alone => by
-      obtain rfl := alone _ _ _ _ _ case_ made
-      exact (bp.brought owns (.proof known rfl k rfl case_)).within fun _ is => .named is, held⟩
+    have hc : Holds E M world given_ Γ free h _ := ⟨fun id _ => takes _ _ _ known rfl k id, held⟩
     obtain ⟨case_, wc, rc, bc⟩ := made.sound shut takes sane good hc
     refine ⟨made.whole, hc.backed, fun typed => ?_⟩
     obtain ⟨_, t_⟩ := one_.regular

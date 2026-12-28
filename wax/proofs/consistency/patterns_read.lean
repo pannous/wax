@@ -1,6 +1,6 @@
 /- What a type with parameters says as wax declares it is read as what MetaLean's says. -/
 import links_stand
-import consistent
+import grounded
 import patterns
 import templates
 namespace Language.Kernel

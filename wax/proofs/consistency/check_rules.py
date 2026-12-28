@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks came_alone.lean and came_linked.lean beside the rules of main, whose `World.Came` they speak of: check_rules.py <empty folder> [--jobs 3]
+"""Checks came_promises.lean and came_linked.lean beside the rules of main, whose `World.Came` they speak of: check_rules.py <empty folder> [--jobs 3]
 The rules are written to the folder at the commit of take_rules.py and compiled there with Lean 4.34.1, those that `history` needs and no other.
 Some of them read the forms of wax/proofs/language/checker.wax, which wax writes: `wax` is to be on the path, its seed beside it (scripts/cloud-toolchain.sh)."""
 import argparse
@@ -14,9 +14,9 @@ from take_rules import COMMIT, LANGUAGE, lines_of
 
 HERE = Path(__file__).parent
 LEAN = ["lean", "+leanprover/lean4:v4.34.1"]
-THEOREMS = ["came_alone", "came_linked"]
+THEOREMS = ["came_promises", "came_linked"]
 # what is said over the rules taken is said here over the rules they were taken from
-SHARED = ["alone", "links", "patterns", "equality", "linked"]
+SHARED = ["links", "patterns", "equality", "linked"]
 # the forms of the checker's program, and what the modules that import nothing are read after, as test/wax/lean_modules.sh puts them together
 FORMS = "terms_forms"
 FIRST = {"names": "Lean", "words": "names", FORMS: "forms"}
@@ -65,11 +65,16 @@ def compile_all(folder, jobs):
     for module in THEOREMS:
         needed(module, texts, folder)
 
+    # what was compiled anew: what imports it is stale, whatever its own text
+    anew = set()
+
     def compiled(module):
-        text, _ = texts[module]
+        text, imports = texts[module]
         source, result = folder / f"{module}.lean", folder / f"{module}.olean"
-        if result.exists() and source.read_text() == text:
+        if result.exists() and source.read_text() == text and anew.isdisjoint(imports):
             return True
+        anew.add(module)
+        result.unlink(missing_ok=True)
         source.write_text(text)
         run = subprocess.run([*LEAN, "-R", ".", "-o", result.name, source.name], cwd=folder, capture_output=True, text=True, env={**os.environ, "LEAN_PATH": str(folder.resolve())})
         if run.returncode or module in THEOREMS:

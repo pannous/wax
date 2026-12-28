@@ -5,20 +5,6 @@ import equality
 namespace Language.Kernel
 
 variable {world : World}
-theorem Licensed.wider {larger : World} (within : world.Within larger) {declared : Declared} {law : Bool} {offered : Option Term} (h : Licensed world .none declared law offered) : Licensed larger .none declared law offered where
-  owns := h.owns
-  typed := let ⟨sort, level, typed, is, zero⟩ := h.typed; ⟨sort, level, typed.wider within, is.wider within, zero⟩
-  valued := fun value is => let ⟨given', typed, same⟩ := h.valued value is; ⟨given', typed.wider within, same.wider within⟩
-  row := fun operation is => let ⟨text, truth, known, ⟨id, no, _, truths, there⟩, same⟩ := h.row operation is; let ⟨now, there, _⟩ := within.declared there; ⟨text, truth, within.text known, ⟨id, no, now, within.truths truths, there⟩, same.wider within⟩
-/-- What a world keeps of each declaration, whatever steps it came by: some constants are its ground, and each other one was let in by itself, licensed as the world is now. -/
-structure World.Stepped (world : World) (all : Dependences) (ground : Int → Prop) : Prop where
-  each : ∀ id declared, world.declared id = some declared → ground id ∨ ∃ law offered, declared.kind.By law offered ∧ Licensed world .none declared law offered ∧ ∀ used, Uses (declared.type :: offered.toList) used → all.Names id used
-  /-- no declaration comes back to itself -/
-  founded : WellFounded fun used id => all.Names id used
-/-- The same declarations with more told of them, and more ground. -/
-theorem World.Stepped.wider {world larger : World} {all : Dependences} {ground more : Int → Prop} (stepped : world.Stepped all ground) (within : world.Within larger) (still : larger.declared = world.declared) (grown : ∀ id, ground id → more id) : larger.Stepped all more where
-  each := fun id declared known => (stepped.each id declared (still ▸ known)).imp (grown id) fun ⟨law, offered, by_, licensed, names⟩ => ⟨law, offered, by_, licensed.wider within, names⟩
-  founded := stepped.founded
 /-- A declaration none of whose names comes to it leaves no circle. -/
 theorem Dependences.founded_with {all : Dependences} {id : Int} {one : Dependence} (founded : WellFounded fun used id => all.Names id used) (apart : ∀ used, one.names used → ¬ all.Reaches used id) : WellFounded fun used other => (all.with id one).Names other used := by
   have still {other used : Int} (not : other ≠ id) (names : (all.with id one).Names other used) : all.Names other used := by simpa [Dependences.Names, Dependences.with, not] using names
@@ -36,26 +22,14 @@ theorem Dependences.founded_with {all : Dependences} {id : Int} {one : Dependenc
     · exact same ▸ here
     · exact ⟨_, fun used names => ih used (still same names)⟩
 
-/-- The order the declarations came in: each that is no ground was let in, with this value where it has one, by what was there before it, which is ground or came earlier. So no declaration has taken the place of a promise after something else was let in by that promise. -/
-structure World.Timed (world : World) (ground : Int → Prop) (values : Int → Option Term) (before : Int → Int → Prop) : Prop where
-  founded : WellFounded before
-  each : ∀ id declared, world.declared id = some declared → ground id ∨ ∃ smaller law, smaller.Within world ∧ (∀ other, smaller.declared other ≠ none → ground other ∨ before other id) ∧ declared.kind.By law (values id) ∧ Licensed smaller .none declared law (values id) ∧
-    (∀ used, Uses (declared.type :: (values id).toList) used → smaller.declared used ≠ none) ∧ ∀ other, smaller.single other ≠ none → smaller.declared other ≠ none
-
 /-- A world as it came, one declaration of no ground after the other, each let in by the world as it was then: a new one, or one in the place of what was only supposed, which nothing it names comes back to. Beside it stand what each names, and the value it was let in with, where it has one. The ground, whatever steps that took, is not told of. -/
 inductive World.Grew (ground : Int → Prop) : World → Dependences → (Int → Option Term) → Prop
   | start {world : World} : (∀ id declared, world.declared id = some declared → ground id) → world.Grew ground (fun _ => none) (fun _ => none)
   | declares {world : World} {all : Dependences} {values : Int → Option Term} {id : Int} {declared : Declared} {own : Prop} {law : Bool} {offered : Option Term} : world.Grew ground all values → ¬ ground id → world.Free id declared → (∀ other, world.single other ≠ none → world.declared other ≠ none) →
       declared.kind.By law offered → Licensed world .none declared law offered → (∀ used, Uses (declared.type :: offered.toList) used → ¬ all.Reaches used id) → (world.with id declared).Grew ground (all.with id ⟨Uses (declared.type :: offered.toList), own⟩) (fun other => if other = id then offered else values other)
   | wider {world larger : World} {all : Dependences} {values : Int → Option Term} : world.Grew ground all values → world.Within larger → (∀ id declared, larger.declared id = some declared → ground id ∨ world.declared id = some declared) → larger.Grew ground all values
-/-- The same with more ground. -/
-theorem World.Timed.wider {ground more : Int → Prop} {values : Int → Option Term} {before : Int → Int → Prop} (timed : world.Timed ground values before) (grown : ∀ id, ground id → more id) : world.Timed more values before where
-  founded := timed.founded
-  each := fun id declared known => (timed.each id declared known).imp (grown id) fun ⟨smaller, law, within, earlier, rest⟩ => ⟨smaller, law, within, fun other is => (earlier other is).imp_left (grown other), rest⟩
 /-- Each declaration of no ground was let in by itself, and what it says names no level parameter but its own. -/
 def World.Lets (world : World) (ground : Int → Prop) : Prop := ∀ id declared, world.declared id = some declared → ground id ∨ ∃ law offered, declared.kind.By law offered ∧ ∀ term ∈ declared.type :: offered.toList, term.Owns declared.levels
-theorem World.Stepped.lets {all : Dependences} {ground : Int → Prop} (stepped : world.Stepped all ground) : world.Lets ground := fun id declared known => (stepped.each id declared known).imp_right fun ⟨law, offered, by_, licensed, _⟩ => ⟨law, offered, by_, licensed.owns⟩
-theorem World.Timed.lets {ground : Int → Prop} {values : Int → Option Term} {before : Int → Int → Prop} (timed : world.Timed ground values before) : world.Lets ground := fun id declared known => (timed.each id declared known).imp_right fun ⟨_, law, _, _, by_, licensed, _⟩ => ⟨law, _, by_, licensed.owns⟩
 
 /-! ### The types with cases a world holds, and what is told of them -/
 

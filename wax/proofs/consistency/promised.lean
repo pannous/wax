@@ -1,6 +1,6 @@
 /- Worlds whose declarations came one after the other, some in the place of a promise: each stands in MetaLean where every type has a value.
    A value let in where a promise still waits may rest on whatever that promise is; so it is judged with the promise, and all that comes to it, read as some value of its type, before the promise is read as what kept it. Here a recursor may take each proof for its one case whatever that case is given, as the equality's does. -/
-import timed
+import narrower
 namespace Language.Kernel
 open Metalean
 
@@ -159,7 +159,7 @@ theorem World.Grew.typed (full : Full E) (rests : whole.Rests ground E words) (g
         E[#t[]] ⊢ declared.type.means (words.but constant) (by_name declared.levels levels) (fun _ => .prop) typ ∧ (∀ value, offered = some value → E[#t[]] ⊢ value.means (words.but constant) (by_name declared.levels levels) (fun _ => .prop) : declared.type.means (words.but constant) (by_name declared.levels levels) fun _ => .prop) ∧
           ∀ operation, declared.kind = .texts operation → E[#t[]] ⊢ words.constant id levels : declared.type.means (words.but constant) (by_name declared.levels levels) fun _ => .prop := by
       have all_ := rests.all_stand inside_ history before (ih inside_ before)
-      have takes : Takes E (words.but constant) world := fun _ _ _ _ _ _ => .inl all_
+      have takes : Takes E (words.but constant) world := fun _ _ _ _ _ _ => all_
       have holds {given_ : String → Metalean.Level ℓ} {t : Term} : Holds E (words.but constant) world given_ #t[] (fun _ => .prop) .none t := ⟨fun _ _ => all_ _, fun _ _ _ known => by simp [Hypotheses.none] at known⟩
       obtain ⟨sort, level, type_typed, is, _⟩ := licensed.typed
       have type_whole : declared.type.loose = 0 := type_typed.whole
