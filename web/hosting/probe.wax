@@ -1,0 +1,20 @@
+# what test_hosting.py asks a hosted program: each limit of its unit reached once, by plain Wax
+use router
+use net
+use os
+
+visits = 0
+MEGABYTE := "0123456789abcdef" * 65536
+get "/visits" { visits += 1; visits }
+get "/names" { print "a line of the log"; "Grüße" }
+post "/echo" { request().body }
+get "/fetch" { try "${fetch(request().query["url"])}" catch (e: text) { "refused: ${e}" } }
+get "/environment" { env("HOME") ?? "none" }
+get "/run" { try exec(["id"]) catch (e: text) { "refused: ${e}" } }
+get "/spin" { n = 0; while yes { n = (n + 1) % 7 }; n }
+get "/grow" { kept: list<text> = []; while yes { kept.add(MEGABYTE + #kept) }; #kept }
+get "/fill" {
+	written = 0
+	try { for part in 1 to 200 { write("part${part}.txt", MEGABYTE); written = part } } catch (e: text) { print e }
+	written
+}

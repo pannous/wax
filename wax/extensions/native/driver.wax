@@ -675,6 +675,7 @@ ran(action: Action, words: list<text>) := match action {
 	Console => console_started(words)
 	Action.Build => built(words)
 	Action.Dev => library_command_ran(DEV_COMMAND, "dev", words)
+	Action.Deploy => library_command_ran(DEPLOY_COMMAND, "deploy", words)
 	Action.Serve => page_ran(SERVE_MODULE, SERVED, words)
 	Action.App => if #words == 2 and words#2 != CHECK_WORD then page_ran(WINDOW_MODULE, IN_WINDOW, words) else library_command_ran(APP_COMMAND, "app", words)
 	Action.Test => tested(words)
@@ -735,6 +736,7 @@ program_ran(words: list<text>) := {
 DEV_COMMAND := "lib/dev/server.wax"
 APP_COMMAND := "lib/app/command.wax"
 SITE_COMMAND := "lib/site/command.wax"
+DEPLOY_COMMAND := "lib/lambda/command.wax"
 library_command_ran(file: text, command: text, words: list<text>) := program_ran([words#1, seed_part(file), command] + words.drop(1))
 /* a page or server run with what the library adds: `wax app page.wax` and `wax serve app.wax` run the line of wax that uses
    the library's module, then the program, then does what is said; the program's file is told as in its own run */
