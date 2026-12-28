@@ -281,3 +281,5 @@ asking(n: int): int := { asked.add(n); n }
 any_asking(n: any): any := { asked.add(#asked); n }
 check("a tested call runs once, whatever its type", [asking(2) is FewButTwo, asking(3) is FewButTwo, any_asking(3) is FewButTwo, asked], [no, yes, yes, [2, 3, 2]])
 check("an int found of a subtype of nat is taken as one", [doubled_if_few(-1), doubled_if_few(3)], [0, 6])
+doubled_if_two(n: any): int := if n is FewButTwo then doubled_few(n) else 0
+check("an any found of a subtype of a subtype is taken as one", [doubled_if_two(-1), doubled_if_two(2), doubled_if_two(3), doubled_if_two("a")], [0, 0, 6, 0])
