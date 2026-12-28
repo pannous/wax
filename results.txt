@@ -1,0 +1,23 @@
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 8 s
+— ran to its end
+✓ wax build --site writes the page, the program and the scripts
+✓ the site's page names the program
+✓ the built page shows itself, and its button works
+✗ DIAGNOSE build: got ["0", "/home/user/wax/data/wax-tests/18444/heard site: the site of /home/user/wax/data/wax-tests/18444/heard.wax"], expected ["?"]
+✗ DIAGNOSE files: got "/home/user/wax/data/wax-tests/18444/heard site:\ntotal 220\ndrwxr-xr-x 3 root root   4096 Dec 28 20:47 .\ndrwxr-xr-x 4 root root   4096 Dec 28 20:47 ..\n-rw-r--r-- 1 root root 204405 Dec 28 20:47 app.wasm\n-rw-r--r-- 1 root root   2917 Dec 28 20:47 coi-serviceworker.js\n-rw-r--r-- 1 root root    745 Dec 28 20:47 index.html\ndrwxr-xr-x 3 root root   4096 Dec 28 20:47 web\n\n/home/user/wax/data/wax-tests/18444/heard site/web/playground:\ntotal 480\ndrwxr-xr-x 3 root root  4096 Dec 28 20:47 .\ndrwxr-xr-x 3 root root  4096 Dec 28 20:47 ..\n-rw-r--r-- 1 root root 12292 Dec 28 20:47 canvas.js\n-rw-r--r-- 1 root root  2917 Dec 28 20:47 coi-serviceworker.js\n-rw-r--r-- 1 root root 10547 Dec 28 20:47 components.js\n-rw-r--r-- 1 root root  3216 Dec 28 20:47 dev.js\n-rw-r--r-- 1 root root 33288 Dec 28 20:47 driver.js\n-rw-r--r-- 1 root root   792 Dec 28 20:47 host-compiler.js\n-rw-r--r-- 1 root root 31227 Dec 28 20:47 host-files.js\n-rw-r--r-- 1 root root 27069 Dec 28 20:47 host-foreign.js\n-rw-r--r-- 1 root root 82722 Dec 28 20:47 host-gpu.js\n-rw-r--r-- 1 root root  8363 Dec 28 20:47 host-hashes.js\n-rw-r--r-- 1 root root 17428 Dec 28 20:47 host-media.js\n-rw-r--r-- 1 root root  1994 Dec 28 20:47 host-memory.js\n-rw-r--r-- 1 root root  7497 Dec 28 20:47 host-page.js\n-rw-r--r-- 1 root root  1132 Dec 28 20:47 host-random.js\n-rw-r--r-- 1 root root  3779 Dec 28 20:47 host-routes.js\n-rw-r--r-- 1 root root 21576 Dec 28 20:47 host-sound.js\n-rw-r--r-- 1 root root  5538 Dec 28 20:47 host-sqlite.js\n-rw-r--r-- 1 root root 15620 Dec 28 20:47 host-tasks.js\n-rw-r--r-- 1 root root  3127 Dec 28 20:47 host-timers.js\n-rw-r--r-- 1 root root 25777 Dec 28 20:47 host.js\n-rw-r--r-- 1 root root  2050 Dec 28 20:47 imports.js\n-rw-r--r-- 1 root root  1049 Dec 28 20:47 js-members.js\n-rw-r--r-- 1 root root  2605 Dec 28 20:47 kept-database.js\n-rw-r--r-- 1 root root   978 Dec 28 20:47 markup-forms.js\n-rw-r--r-- 1 root root  4242 Dec 28 20:47 markup-transitions.js\n-rw-r--r-- 1 root root  9188 Dec 28 20:47 markup.js\n-rw-r--r-- 1 root root  1129 Dec 28 20:47 served-files.js\ntotal 52\ndrwxr-xr-x 2 root root  4096 Dec 28 20:37 .\ndrwxr-xr-x 4 root root  4096 Dec 28 20:37 ..\n-rwxr-xr-x 1 root root 44318 Dec 28 20:37 libc.wasm\n/home/user/wax/data/wax-tests/wax1-3e2e2c745c0a7f80/bin/wax\n/usr/bin/grep\ngrep (GNU grep) 3.11", expected "?"
+✗ DIAGNOSE grep: got "c\tc\tstrnlen\nc\tc\tmemcpy\nstatus 0\n2962:warp.c_functionsc\tc\tstrnlen\ti64,i64\ti64\tnumber\t\t\t\n2963-c\tc\tmemcpy\taddress,i64,i64\ti64\tnumber\t\t\t\n2964-page\tpage\tpage_told\t\ti64\tnumber\t\t\t\n2965-page\tpage\tpage_answered\taddress\tvoid\tnumber\t\t\t\n2966-wax.library/tmp/warp-MLQgem\n2967-wax.declareduse markup", expected "?"
+— took 271 s
+— ran to its end
