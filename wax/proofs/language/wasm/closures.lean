@@ -9,27 +9,19 @@ open Language.Forms (Value State)
 
 variable {functions : Array funcinst} {heap : Heap functions}
 
-/-- What stands beside a function's place in its value: a struct of what it keeps; where it keeps nothing nobody reads it. -/
-def Keeps (heap : Heap functions) (s : Memory) (made : Closure) (held : List (String × Value)) (beside : val) : Prop :=
-  match made.kept with
-  | none => held = []
-  | some place => ∃ type inner, ∃ vs : List val, heap.types place = some type ∧ beside = .ref (.REF_STRUCT_ADDR inner) ∧ s.STRUCTS[inner]? = some ⟨type, (vs.map .val).toArray⟩ ∧ held.map (·.1) = made.captured.map (·.1) ∧
-      vs.length = made.captured.length ∧ ∀ (i : Nat) name type entry v, made.captured[i]? = some (name, type) → held[i]? = some entry → vs[i]? = some v → Stands heap s type entry.2 [v]
-
-theorem Keeps.later (h : Keeps heap s made held beside) (known : heap.closures.lookup key = some made) (later : heap.Later s s') : Keeps heap s' made held beside := by
-  unfold Keeps at h ⊢
-  split at h
-  · exact h
-  · next kept =>
-    obtain ⟨type, inner, vs, typed, is, there, names, size, stand⟩ := h
-    exact ⟨type, inner, vs, typed, is, later.2.2.2.1 _ _ there ⟨_, Heap.kept_frozen known kept, typed⟩, names, size, fun i name type entry v a b c => (stand i name type entry v a b c).later later⟩
-
 /-- A function's value, taken apart. -/
-theorem Stands.of_function (h : Stands heap s (.function word) value [v]) : ∃ key made held address type beside, value = .function key held ∧ v = .ref (.REF_STRUCT_ADDR address) ∧ heap.closures.lookup key = some made ∧
-    made.kind = word ∧ s.STRUCTS[address]? = some ⟨type, #[.val (number (.I32 (heap.base + UInt32.ofNat made.slot))), .val beside]⟩ ∧ Keeps heap s made held beside := by
+theorem Stands.of_function (h : Stands heap s (.function word) value [v]) : ∃ key made slot held address type beside, value = .function key held ∧ v = .ref (.REF_STRUCT_ADDR address) ∧ heap.closures.lookup key = some made ∧
+    made.kind = word ∧ made.slot = some slot ∧ s.STRUCTS[address]? = some ⟨type, #[.val (number (.I32 (heap.base + UInt32.ofNat slot))), .val beside]⟩ ∧ Stands heap s (.inner key) (.function key held) [beside] := by
+  cases h with | closure known slot _ _ there beside => exact ⟨_, _, _, _, _, _, _, rfl, rfl, known, rfl, slot, there, beside⟩
+theorem Stands.is_inner (h : Stands heap s (.inner key) value vs) : ∃ held v, value = .function key held ∧ vs = [v] := by cases h <;> exact ⟨_, _, rfl, rfl⟩
+/-- The struct of what a function keeps, taken apart. -/
+theorem Stands.of_inner {made : Closure} (h : Stands heap s (.inner key) value [v]) (known : heap.closures.lookup key = some made) (kept : made.kept = some place) :
+    ∃ held address type, ∃ vs : List val, value = .function key held ∧ v = .ref (.REF_STRUCT_ADDR address) ∧ heap.types place = some type ∧ s.STRUCTS[address]? = some ⟨type, (vs.map .val).toArray⟩ ∧
+      held.map (·.1) = made.captured.map (·.1) ∧ vs.length = made.captured.length ∧
+      ∀ (i : Nat) name type entry v, made.captured[i]? = some (name, type) → held[i]? = some entry → vs[i]? = some v → Stands heap s type entry.2 [v] := by
   cases h with
-  | @plain _ _ _ _ beside _ known none _ _ there => exact ⟨_, _, _, _, _, _, rfl, rfl, known, rfl, there, by simp [Keeps, none]⟩
-  | closure known kept _ _ inner_typed there inside names size stand => exact ⟨_, _, _, _, _, _, rfl, rfl, known, rfl, there, by simp only [Keeps, kept]; exact ⟨_, _, _, inner_typed, rfl, inside, names, size, stand⟩⟩
+  | free known' none => cases known.symm.trans known'; simp [kept] at none
+  | inner known' kept' typed there names size stand => cases known.symm.trans known'; cases kept.symm.trans kept'; exact ⟨_, _, _, _, rfl, rfl, typed, there, names, size, stand⟩
 
 /-- The variables a function's value keeps, read in turn. -/
 theorem gathered_ends {pins : Pins} {state : State} {locals : Locals} (good : Good heap pins size slots state s locals) : ∀ {captured : List (String × Ty)} {code}, gathered slots captured = some code →
@@ -68,8 +60,8 @@ theorem closed_ends {s : Memory} {m : moduleinst} {stack vs : List val} (closed 
 
 /-- A function's place in the table on the stack. -/
 theorem table_place_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : heap.Serves m places room) (known : places.base = some start) (ready : heap.ready s)
-    (h : Within d (s, ⟨locals, m⟩) (pushed stack) (table_place start made ++ rest) after outcome) :
-    Within d (s, ⟨locals, m⟩) (pushed (number (.I32 (heap.base + UInt32.ofNat made.slot)) :: stack)) rest after outcome := by
+    (h : Within d (s, ⟨locals, m⟩) (pushed stack) (table_place start slot ++ rest) after outcome) :
+    Within d (s, ⟨locals, m⟩) (pushed (number (.I32 (heap.base + UInt32.ofNat slot)) :: stack)) rest after outcome := by
   obtain ⟨address, kept, at_address, at_kept, is⟩ := serves.base _ known s ready
   have h := global_ends at_address at_kept h
   rw [is] at h
