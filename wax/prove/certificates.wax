@@ -234,7 +234,9 @@ unproved_given() as map<text, bool> := {
 		given: map<text, bool> = {}
 		file = CERTIFICATES.file + UNPROVED_ENDING
 		held = if CERTIFICATES.again or not exists(file) then [] else items_of(unpack(read(file)))
-		if #held == 3 and text(held#1) == proving_hash(items_of(held#2).map(text)) { for digest in items_of(held#3) { given[text(digest)] = yes } }
+		if #held == 3 and text(held#1) == proving_hash(items_of(held#2).map(text)) {
+			for digest in items_of(held#3) { given[text(digest)] = yes }
+		}
 		UNPROVED.given = given
 	}
 	UNPROVED.given!
