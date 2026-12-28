@@ -12,33 +12,36 @@ variable {ζ ζ' : Sigs} {ℓ n : Nat} {within : ζ ≤ ζ'}
 
 variable {M : Meanings ζ} {M' : Meanings ζ'} {among : Int → Prop} {pattern : Pattern}
 /-- Whatever it names is something. -/
-theorem Pattern.Names.anything : pattern.Names fun _ => True := ⟨fun _ _ _ _ => trivial, fun _ _ _ _ => trivial, fun _ _ _ _ _ _ => trivial, fun _ _ _ _ _ _ _ _ => trivial, fun _ _ _ _ _ _ => trivial⟩
+theorem Pattern.Names.anything : pattern.Names fun _ => True := ⟨by intros; trivial, by intros; trivial, by intros; trivial, by intros; trivial, by intros; trivial⟩
 theorem Pattern.told_same {count : Nat} {t : Term} (bare : t.frees = []) (names : ∀ id, t.uses id → among id) (alike : M.Alike within M' among) : (pattern.told M count t).map within = pattern.told M' count t :=
   (Term.meant_map alike names).trans (Term.meant_congr (by simp [bare]) fun index _ => (congrFun deeper_map index).trans (congrArg (fun bound => Links.deeper bound count index) deeper_map))
 theorem Pattern.text_same (said : pattern.Says) (names : pattern.Names among) (alike : M.Alike within M' among) : (pattern.text M).Same within (pattern.text M') where
   params := by
     refine (Ctx.ofEntries_map _ within).trans (congrArg Ctx.ofEntries (funext fun place => ?_))
     exact (Term.meant_map alike (names.params place place.isLt)).trans (Term.meant_congr (by simp [(said.params place place.isLt).2.1]) fun index _ => congrFun deeper_map index)
-  indices := (Ctx.ofEntries_map _ within).trans (congrArg Ctx.ofEntries (funext fun place => told_same (said.indices place place.isLt).2.1 (names.indices place place.isLt) alike))
-  field := fun case place => told_same (said.fields _ (List.getElem_mem case.isLt) place place.isLt).2.1 (names.fields _ (List.getElem_mem case.isLt) place place.isLt) alike
-  aim := fun case own i => told_same (said.aims _ (List.getElem_mem case.isLt) own own.isLt i i.isLt).2.1 (names.aims _ (List.getElem_mem case.isLt) own own.isLt i i.isLt) alike
-  target := fun case i => told_same (said.targets _ (List.getElem_mem case.isLt) i i.isLt).2.1 (names.targets _ (List.getElem_mem case.isLt) i i.isLt) alike
+  indices := fun s => (Ctx.ofEntries_map _ within).trans (congrArg Ctx.ofEntries (funext fun place => told_same (said.indices _ (kin_among s) place place.isLt).2.1 (names.indices _ (kin_among s) place place.isLt) alike))
+  field := fun case place => told_same (said.fields _ (kin_among case.1) _ (shape_among case) place place.isLt).2.1 (names.fields _ (kin_among case.1) _ (shape_among case) place place.isLt) alike
+  aim := fun case own i => by
+    have low := i.isLt
+    simp only [of_is said] at low
+    exact told_same (said.aims _ (kin_among case.1) _ (shape_among case) own own.isLt i low).2.1 (names.aims _ (kin_among case.1) _ (shape_among case) own own.isLt i low) alike
+  target := fun case i => told_same (said.targets _ (kin_among case.1) _ (shape_among case) i i.isLt).2.1 (names.targets _ (kin_among case.1) _ (shape_among case) i i.isLt) alike
 theorem Branching.Text.Same.block {t : Branching} {text : t.Text ζ} {text' : t.Text ζ'} (same : text.Same within text') (ranks : text.rank = text'.rank) : text.block.map within = text'.block := by
   simp only [Branching.Text.block, Inductive.map, Ctor.map, Field.map]
   rw [same.params, ranks]
   congr 1
   · exact Chain.none_is
-  · exact funext fun _ => same.indices
+  · exact funext same.indices
   · funext _ case; congr 1
-    · funext place; exact congrArg (Metalean.Field.mk · _) (same.field case place)
-    · exact funext fun own => congrArg PosField.leaf (funext fun i => (Expr.map_subst ..).trans (congrArg₂ Expr.subst (funext fun v => by induction v using Fin.addCases <;> simp [given]) (same.aim case own i)))
-    · exact funext fun i => same.target case i
+    · funext place; exact congrArg (Metalean.Field.mk · _) (same.field ⟨_, case⟩ place)
+    · exact funext fun own => congrArg PosField.leaf (funext fun i => (Expr.map_subst ..).trans (congrArg₂ Expr.subst (funext fun v => by induction v using Fin.addCases <;> simp [given]) (same.aim ⟨_, case⟩ own i)))
+    · exact funext fun i => same.target ⟨_, case⟩ i
 /-- In one environment it is then the same. -/
 theorem Branching.Text.Same.alike {t : Branching} {text text' : t.Text ζ} (same : text.Same le_rfl text') (ranks : text.rank = text'.rank) : text = text' := by
   obtain ⟨params, indices, field, aim, target⟩ := same
   obtain ⟨_, _, _, _, _, _⟩ := text; obtain ⟨_, _, _, _, _, _⟩ := text'
   simp only [Ctx.map_refl, Expr.map_refl] at params indices field aim target
-  cases ranks; cases params; cases indices
+  cases ranks; cases params; cases (funext indices : _ = _)
   cases (funext fun case => funext (field case) : _ = _)
   cases (funext fun case => funext fun own => funext (aim case own) : _ = _)
   cases (funext fun case => funext (target case) : _ = _)
@@ -56,7 +59,7 @@ theorem Pattern.reading_instL {η : Head ζ (.inductive pattern.template.sig)} {
   unfold Pattern.reading
   simp only [List.length_map]
   repeat' split
-  · exact (Branching.type_word_instL put_).trans (congrArg _ (levels_instL put_))
+  · exact (Branching.type_word_instL put_).trans (congrArg (fun levels => Branching.type_word _ _ levels _) (levels_instL put_))
   · exact untyped_instL put_
   · rw [Branching.recursor_instL, levels_instL, inner, into_]
   · exact untyped_instL put_
@@ -66,15 +69,15 @@ theorem Pattern.reading_instL {η : Head ζ (.inductive pattern.template.sig)} {
 
 /-! ### Words with one type more, and with as many as there are -/
 
-/-- A field that is taken of its values: it has one case, with this field, and no index, and holds nothing above it. -/
-def Pattern.Taken (pattern : Pattern) (field : Int) : Prop := pattern.above = false ∧ pattern.indices = 0 ∧ ∃ shape, pattern.cases = [shape] ∧ 0 < field ∧ field ≤ shape.fields
+/-- What is taken of the values of this one of the types: it has one case, which holds so many, and no index, and holds nothing above it. -/
+def Pattern.Taken (pattern : Pattern) (id field : Int) : Prop := pattern.above = false ∧ ∃ kin ∈ pattern.kinds, kin.type = id ∧ kin.indices = 0 ∧ ∃ shape, kin.cases = [shape] ∧ 0 < field ∧ field ≤ shape.size
 open Classical in
 /-- These words, and those of one type more. -/
 noncomputable def Meanings.adding (M : Meanings ζ) (pattern : Pattern) (η : Head ζ (.inductive pattern.template.sig)) : Meanings ζ where
   constant id _ levels := if id ∈ pattern.ids then pattern.reading M η id levels else M.constant id levels
   number count _ := M.number count
   text value _ := M.text value
-  projection id field _ _ e := if id = pattern.type then if pattern.Taken field then .proj (field - 1).toNat e else untyped else M.projection id field e
+  projection id field _ _ e := if id ∈ pattern.types then if pattern.Taken id field then .proj (field - 1).toNat e else untyped else M.projection id field e
   projection_subst := by intros; split <;> (try split) <;> simp [untyped, Expr.subst, M.projection_subst]
 /-- The environment declares each of these types, the last first, as it is said by the words of those before it; and these are the words of all, over some to start with. -/
 inductive Formed (E : Env ζ) (base : Meanings ζ) : List Pattern → Meanings ζ → Prop
@@ -82,7 +85,7 @@ inductive Formed (E : Env ζ) (base : Meanings ζ) : List Pattern → Meanings �
   | more {pattern : Pattern} {older : List Pattern} {M : Meanings ζ} (η : Head ζ (.inductive pattern.template.sig)) : Formed E base older M → (E.get η).block = (pattern.text M).block → Formed E base (pattern :: older) (M.adding pattern η)
 variable {E : Env ζ} {base : Meanings ζ} {world : World} {chains : List Links} {patterns : List Pattern} {equalities : List Equating}
 theorem Meanings.adding_apart {η : Head ζ (.inductive pattern.template.sig)} {id : Int} (apart : id ∉ pattern.ids) : (∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), (M.adding pattern η).constant id levels = M.constant id levels) ∧ ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), (M.adding pattern η).projection id field e = M.projection id field e :=
-  ⟨fun _ => ite_eq_right apart, fun _ {_ _} _ => ite_eq_right fun same : id = pattern.type => apart (same.symm ▸ Pattern.type_among)⟩
+  ⟨fun _ => ite_eq_right apart, fun _ {_ _} _ => ite_eq_right fun is => apart (Pattern.types_among is)⟩
 /-- What was named before is read as before. -/
 theorem Meanings.adding_alike {η : Head ζ (.inductive pattern.template.sig)} (apart : ∀ id, among id → id ∉ pattern.ids) : M.Alike le_rfl (M.adding pattern η) among where
   constant := fun id is _ _ => (Expr.map_refl _).trans ((adding_apart (apart id is)).1 _).symm
@@ -102,7 +105,7 @@ theorem Formed.apart (formed : Formed E base patterns M) {id : Int} (apart : ∀
     have here := Meanings.adding_apart (M := ‹_›) (η := ‹_›) (apart _ List.mem_cons_self)
     exact ⟨fun levels => (here.1 levels).trans (before.1 levels), fun field {_ _} e => (here.2 field e).trans (before.2 field e)⟩
 /-- A field of what is no type of these is read as at the start. -/
-theorem Formed.only (formed : Formed E base patterns M) (id : Int) (apart : ∀ pattern ∈ patterns, id ≠ pattern.type) (untyped_ : ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), base.projection id field e = untyped) : ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped := by
+theorem Formed.only (formed : Formed E base patterns M) (id : Int) (apart : ∀ pattern ∈ patterns, id ∉ pattern.types) (untyped_ : ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), base.projection id field e = untyped) : ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped := by
   induction formed with
   | none => exact untyped_
   | more _ _ _ ih => exact fun field {_ _} e => (ite_eq_right (apart _ List.mem_cons_self)).trans (ih (fun pattern among => apart pattern (List.mem_cons_of_mem _ among)) field e)
@@ -111,7 +114,7 @@ open Classical in
 structure Forms (E : Env ζ) (M : Meanings ζ) (pattern : Pattern) (η : Head ζ (.inductive pattern.template.sig)) : Prop where
   at_ : (E.get η).block = (pattern.text M).block
   constant : ∀ id ∈ pattern.ids, ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant id levels = pattern.reading M η id levels
-  projection : ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection pattern.type field e = if pattern.Taken field then .proj (field - 1).toNat e else untyped
+  projection : ∀ id ∈ pattern.types, ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = if pattern.Taken id field then .proj (field - 1).toNat e else untyped
 /-- Words that are alike for all it says and for its own constants read it alike. -/
 theorem Forms.alike {M' : Meanings ζ} {η : Head ζ (.inductive pattern.template.sig)} (forms : Forms E M pattern η) (said : pattern.Says) (names : pattern.Names among) (alike : M.Alike le_rfl M' among) (own : M.Alike le_rfl M' (· ∈ pattern.ids)) : Forms E M' pattern η := by
   have same := Pattern.text_alike said names alike
@@ -119,7 +122,7 @@ theorem Forms.alike {M' : Meanings ζ} {η : Head ζ (.inductive pattern.templat
   exact {
     at_ := by rw [← same]; exact forms.at_
     constant := fun id inside _ levels => by have := own.constant id inside levels; simp only [Expr.map_refl] at this; rw [← this, ← reading]; exact forms.constant id inside levels
-    projection := fun field {_ _} e => by have := own.projection pattern.type Pattern.type_among field e; simp only [Expr.map_refl] at this; rw [← this]; exact forms.projection field e }
+    projection := fun id is field {_ _} e => by have := own.projection id (Pattern.types_among is) field e; simp only [Expr.map_refl] at this; rw [← this]; exact forms.projection id is field e }
 theorem Fits.names_ground {older : List Pattern} (fits : pattern.Fits (world.only (world.ground chains older equalities))) : pattern.Names (world.ground chains older equalities) :=
   have known : ∀ {id}, (world.only (world.ground chains older equalities)).declared id ≠ none → world.ground chains older equalities id := fun is => let ⟨_, is⟩ := Option.ne_none_iff_exists'.mp is; (World.only_declared.mp is).1
   fits.names.wider fun _ => known
@@ -134,7 +137,7 @@ theorem Formed.each (formed : Formed E base patterns M) : world.Laid chains equa
       rcases List.mem_cons.mp among with rfl | among
       · have same := Pattern.text_alike right.said (Fits.names_ground fits) alike
         have reading : ∀ {id : Int} {ℓ : Nat} {levels : List (Metalean.Level ℓ)}, pattern.reading M η id levels = pattern.reading (M.adding pattern η) η id levels := by intros; unfold Pattern.reading; rw [same]
-        exact ⟨η, same ▸ at_, fun id inside _ levels => (ite_eq_left inside).trans reading, fun field {_ _} e => ite_eq_left rfl⟩
+        exact ⟨η, same ▸ at_, fun id inside _ levels => (ite_eq_left inside).trans reading, fun id is field {_ _} e => ite_eq_left is⟩
       · obtain ⟨η', forms⟩ := ih laid pattern among
         obtain ⟨right', _, _, _, _, less, _, fits'⟩ := laid.each pattern among
         refine ⟨η', forms.alike right'.said (among := world.ground chains older equalities) ((Fits.names_ground fits').wider less) alike ?_⟩

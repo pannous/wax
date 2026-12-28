@@ -53,10 +53,10 @@ noncomputable def World.only (world : World) (among : Int → Prop) : World :=
 theorem World.only_declared {among : Int → Prop} {id : Int} {declared : Declared} : (world.only among).declared id = some declared ↔ among id ∧ world.declared id = some declared := by simp [World.only]
 theorem World.only_block {among : Int → Prop} {id : Int} {block : Block} : (world.only among).block id = some block ↔ among id ∧ world.block id = some block := by simp [World.only]
 theorem World.only_within {among : Int → Prop} : (world.only among).Within world := ⟨fun is => ⟨_, (World.only_declared.mp is).2, .inr rfl⟩, fun is => (World.only_block.mp is).2, False.elim, id, id, id, id, id⟩
-/-- These types, the last declared first: each has parameters or holds a value of another type, shares no constant with those before it, and is let in by a world that declares these alone, beside the types without parameters, the equalities and the type of the texts. -/
+/-- These types, the last declared first: each is more than links.lean has, shares no constant with those before it, and is let in by a world that declares these alone, beside the types without parameters, the equalities and the type of the texts. -/
 inductive World.Laid (world : World) (chains : List Links) (equalities : List Equating) : List Pattern → Prop
   | none : world.Laid chains equalities []
-  | more {pattern : Pattern} {older : List Pattern} : world.Laid chains equalities older → pattern.Right → pattern.Declared world → (0 < pattern.params ∨ 0 < pattern.indices ∨ ∃ shape ∈ pattern.cases, 0 < shape.fields) → (∀ id ∈ pattern.ids, ¬ world.ground chains older equalities id) →
+  | more {pattern : Pattern} {older : List Pattern} : world.Laid chains equalities older → pattern.Right → pattern.Declared world → pattern.Wider → (∀ id ∈ pattern.ids, ¬ world.ground chains older equalities id) →
       pattern.Fits (world.only (world.ground chains older equalities)) → world.Laid chains equalities (pattern :: older)
 /-- These are all types with cases a world has, no two of them sharing an id; and nothing in it computes at once. -/
 structure World.Listed (world : World) (chains : List Links) (patterns : List Pattern) (equalities : List Equating) : Prop where
@@ -66,7 +66,7 @@ structure World.Listed (world : World) (chains : List Links) (patterns : List Pa
   equalities_apart : equalities.Pairwise fun one other => ∀ id ∈ one.ids, id ∉ other.ids
   unlike : ∀ equating ∈ equalities, ∀ id ∈ equating.ids, ∀ links ∈ chains, id ∉ links.ids
   laid : world.Laid chains equalities patterns
-  blocks : ∀ id, world.block id ≠ none → (∃ links ∈ chains, id = links.type) ∨ (∃ pattern ∈ patterns, id = pattern.type) ∨ ∃ equating ∈ equalities, id = equating.type
+  blocks : ∀ id, world.block id ≠ none → (∃ links ∈ chains, id = links.type) ∨ (∃ pattern ∈ patterns, id ∈ pattern.types) ∨ ∃ equating ∈ equalities, id = equating.type
   shortcuts : ∀ id kind, ¬ world.shortcut id kind
 section
 variable {chains : List Links} {patterns older : List Pattern} {equalities : List Equating}
@@ -87,7 +87,7 @@ theorem World.ground_more {pattern : Pattern} {id : Int} : world.ground chains (
     · exact .inl (.inr (.inr is))
     · exact .inr is
 /-- Each of them, and what was there before it. -/
-theorem World.Laid.each (laid : world.Laid chains equalities patterns) : ∀ pattern ∈ patterns, pattern.Right ∧ pattern.Declared world ∧ (0 < pattern.params ∨ 0 < pattern.indices ∨ ∃ shape ∈ pattern.cases, 0 < shape.fields) ∧ (∀ id ∈ pattern.ids, ¬ world.ground chains [] equalities id) ∧
+theorem World.Laid.each (laid : world.Laid chains equalities patterns) : ∀ pattern ∈ patterns, pattern.Right ∧ pattern.Declared world ∧ pattern.Wider ∧ (∀ id ∈ pattern.ids, ¬ world.ground chains [] equalities id) ∧
     ∃ older, (∀ id, world.ground chains older equalities id → world.ground chains patterns equalities id) ∧ (∀ id ∈ pattern.ids, ¬ world.ground chains older equalities id) ∧ pattern.Fits (world.only (world.ground chains older equalities)) := by
   induction laid with
   | none => exact nofun
@@ -151,18 +151,27 @@ theorem World.Listed.two {chains : List Links} {patterns : List Pattern} {equali
   obtain ⟨links, among, rfl⟩ : ∃ links ∈ chains, type = links.type := (listed.blocks _ (by rw [is]; nofun)).resolve_right fun other => by
     rcases other with ⟨pattern, among, same⟩ | ⟨equating, among, same⟩
     · obtain ⟨_, declared, some_, _, older, _, apart, fits⟩ := listed.laid.each _ among
-      have whole := Option.some.inj ((same ▸ declared.block).symm.trans is)
+      have whole := Option.some.inj ((declared.block _ same).symm.trans is)
       have params : pattern.params = 0 := congrArg Block.parameters whole
-      have cases_ : pattern.cases.map (fun shape => (⟨shape.id, shape.size, pattern.case_type shape⟩ : Case)) = [⟨one, fields, of⟩, ⟨two, fields', of'⟩] := by
-        have := congrArg Block.families whole
-        simp only [Pattern.block, List.cons.injEq, Family.mk.injEq, and_true] at this; exact this.2.2
-      have bare : pattern.indices = 0 := by
-        have := congrArg Block.families whole
-        simp only [Pattern.block, List.cons.injEq, Family.mk.injEq, and_true] at this; exact this.2.1
-      obtain ⟨shape, inside, more⟩ := (some_.resolve_left (by omega)).resolve_left (by omega)
-      have there : (⟨shape.id, shape.size, pattern.case_type shape⟩ : Case) ∈ [⟨one, fields, of⟩, ⟨two, fields', of'⟩] := cases_ ▸ List.mem_map.mpr ⟨shape, inside, rfl⟩
-      have low : shape.fields ≤ shape.size := Nat.le_trans (List.length_filter_le _ _) (Nat.le_of_eq List.length_range)
-      have made : pattern.case_type shape = .pi (.constant type []) (.constant type []) := by
+      have families := congrArg Block.families whole
+      obtain ⟨kin, alone⟩ : ∃ kin, pattern.kinds = [kin] := by
+        rcases kinds : pattern.kinds with _ | ⟨kin, _ | ⟨_, _⟩⟩
+        · rw [Pattern.block, kinds] at families; cases families
+        · exact ⟨kin, rfl⟩
+        · rw [Pattern.block, kinds] at families; simp [List.mapIdx_cons] at families
+      simp only [Pattern.block, alone, List.mapIdx_cons, List.mapIdx_nil, Pattern.family, List.cons.injEq, Family.mk.injEq, and_true] at families
+      obtain ⟨kin_type, bare, cases_⟩ := families
+      have own_kin : pattern.kin 0 = kin := by simp [Pattern.kin, alone]
+      obtain ⟨shape, inside, more⟩ : ∃ shape ∈ kin.cases, 0 < shape.fields ∨ 1 < shape.holds := by
+        rcases some_ with some_ | some_ | ⟨other, among, some_⟩
+        · omega
+        · simp [alone] at some_
+        · cases List.mem_singleton.mp (alone ▸ among); exact some_.resolve_left (by omega)
+      have there : (⟨shape.id, shape.size, pattern.case_type 0 shape⟩ : Case) ∈ [⟨one, fields, of⟩, ⟨two, fields', of'⟩] := cases_ ▸ List.mem_map.mpr ⟨shape, inside, rfl⟩
+      have low : ∀ own, (shape.places own).length ≤ shape.size := fun _ => Nat.le_trans (List.length_filter_le _ _) (Nat.le_of_eq List.length_range)
+      have low_ : shape.fields ≤ shape.size := low false
+      have low' : shape.holds ≤ shape.size := low true
+      have made : pattern.case_type 0 shape = .pi (.constant type []) (.constant type []) := by
         simp only [List.mem_cons, List.not_mem_nil, or_false, Case.mk.injEq] at there
         rcases there with ⟨_, count, rfl⟩ | ⟨_, count, rfl⟩
         · exact own.resolve_left (by omega)
@@ -177,8 +186,9 @@ theorem World.Listed.two {chains : List Links} {patterns : List Pattern} {equali
         | zero => rfl
         | succ count => rw [List.range_succ_eq_map] at made; cases made
       subst one_
-      have other : shape.turns[0]? = some false := by
-        obtain ⟨low, is_⟩ : (shape.places false)[0]'more ∈ List.range shape.turns.length ∧ (shape.turns[(shape.places false)[0]'more]? == some false) = true := List.mem_filter.mp (List.getElem_mem more)
+      have more := more.resolve_right (by omega)
+      have other : shape.turns[0]?.map Option.isSome = some false := by
+        obtain ⟨low, is_⟩ : (shape.places false)[0]'more ∈ List.range shape.turns.length ∧ (shape.turns[(shape.places false)[0]'more]?.map Option.isSome == some false) = true := List.mem_filter.mp (List.getElem_mem more)
         have low := List.mem_range.mp low
         have zero : (shape.places false)[0]'more = 0 := by change shape.turns.length = _ at is; omega
         rw [zero] at is_; exact beq_iff_eq.mp is_
@@ -191,9 +201,9 @@ theorem World.Listed.two {chains : List Links} {patterns : List Pattern} {equali
       have first : shape.field 0 = .constant type [] := by
         generalize shape.field 0 = t at first
         cases t <;> simp [Term.renumbered] at first; obtain ⟨rfl, rfl⟩ := first; rfl
-      have known := fits.names.fields shape inside 0 more type (by rw [first]; rfl)
+      have known := fits.names.fields kin (by simp [alone]) shape inside 0 more type (by rw [first]; rfl)
       obtain ⟨_, known⟩ := Option.ne_none_iff_exists'.mp known
-      exact apart type (List.mem_map.mpr ⟨_, List.mem_cons_self, same.symm⟩) (World.only_declared.mp known).1
+      exact apart type (by rw [Pattern.ids, Pattern.added, alone]; simp [Pattern.own, kin_type]) (World.only_declared.mp known).1
     · exact absurd (congrArg Block.parameters (Option.some.inj ((same ▸ (listed.equated _ among).2.block).symm.trans is))) (by decide : ¬ (2 = 0))
   have same := Option.some.inj (((listed.stand _ among).2.block).symm.trans is)
   simp only [Links.block, Block.mk.injEq, List.cons.injEq, Family.mk.injEq, true_and, and_true] at same

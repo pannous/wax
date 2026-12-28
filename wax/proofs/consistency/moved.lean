@@ -124,10 +124,10 @@ theorem World.Linked.only_stands (linked : world.Linked chains patterns equaliti
         · rw [kind] at is; cases is
         · rw [kind] at is; cases is
         · cases kind; exact .inl (.inl ⟨links, among, Links.type_among⟩)
-      · rcases (laid.each _ among).2.1.kinds inside _ known with is | ⟨_, _, is⟩ | ⟨_, is⟩
+      · rcases (laid.each _ among).2.1.kinds inside known with ⟨_, is⟩ | ⟨_, _, is⟩ | ⟨s, _, is⟩
         · rw [kind] at is; cases is
         · rw [kind] at is; cases is
-        · cases kind.symm.trans is; exact .inl (.inr (.inl ⟨pattern, among, Pattern.type_among⟩))
+        · cases kind.symm.trans is; exact .inl (.inr (.inl ⟨pattern, among, Pattern.type_among s⟩))
       · rcases (linked.equated _ among).2.kinds inside _ known with is | ⟨_, _, is⟩ | ⟨_, is⟩
         · rw [kind] at is; cases is
         · rw [kind] at is; cases is
@@ -159,7 +159,7 @@ theorem World.Linked.placed (linked : world.Linked chains patterns equalities) (
     intro less
     obtain ⟨ζ, E, ⟨since, axiomless⟩, placed, M, formed⟩ := ih fun pattern among => less pattern (List.mem_cons_of_mem _ among)
     have stands := (linked.grounded (ℓ := pattern.names.length) lets laid (fun pattern among => less pattern (List.mem_cons_of_mem _ among)) placed (placed.steady linked) formed M.constant fun _ _ _ _ => rfl).1
-    obtain ⟨shut, all⟩ := linked.only_stands lets shut laid placed.sane (fun id is => formed.only id (fun pattern among same => is (.inl (.inr (.inl ⟨pattern, among, same ▸ Pattern.type_among⟩)))) fun _ {_ _} _ => rfl) stands
+    obtain ⟨shut, all⟩ := linked.only_stands lets shut laid placed.sane (fun id is => formed.only id (fun pattern among same => is (.inl (.inr (.inl ⟨pattern, among, Pattern.types_among same⟩)))) fun _ {_ _} _ => rfl) stands
     have said := Pattern.Fits.right placed.sane shut all fits right
     have sane : (E.snoc (.inductive (pattern.text M).block)) ⊢ ok := .snoc placed.sane (.inductive (Branching.Text.block_right said))
     let pre : Env.Prefix E (E.snoc (.inductive (pattern.text M).block)) := .step .refl

@@ -322,12 +322,12 @@ theorem consistent_world {bound : World} (is : bound.unbound = world) (computed 
   have text_old : ∀ value, Old pre (words.text value : Expr _ 0 0) := fun value => by rw [text_is]; exact ⟨_, built_.2.2 value, alike.text value⟩
   have projection_old : ∀ owner field, (∀ {n : Nat} (e : Expr _ 0 n), words.projection owner field e = untyped) ∨ ∃ place, ∀ {n : Nat} (e : Expr _ 0 n), words.projection owner field e = .proj place e := fun owner field => by
     rw [projection_is]
-    by_cases own : ∃ pattern ∈ patterns, owner = pattern.type
-    · obtain ⟨pattern, among, rfl⟩ := own
+    by_cases own : ∃ pattern ∈ patterns, owner ∈ pattern.types
+    · obtain ⟨pattern, among, type⟩ := own
       obtain ⟨_, forms⟩ := formed'.each linked.laid pattern among
-      by_cases is : pattern.Taken field
-      · exact .inr ⟨_, fun {_} e => (forms.projection field e).trans (ite_eq_left is)⟩
-      · exact .inl fun {_} e => (forms.projection field e).trans (ite_eq_right is)
+      by_cases is : pattern.Taken owner field
+      · exact .inr ⟨_, fun {_} e => (forms.projection owner type field e).trans (ite_eq_left is)⟩
+      · exact .inl fun {_} e => (forms.projection owner type field e).trans (ite_eq_right is)
     · exact .inl fun {_} e => formed'.only owner (fun pattern among same => own ⟨pattern, among, same⟩) (fun _ {_ _} _ => rfl) field e
   have constant_old : ∀ id (levels : List (Metalean.Level 0)), Old pre (constant id levels) := fun id => by
     induction founded.apply id with
