@@ -428,6 +428,9 @@ result_wanted(argument: Node, at: int, outer: list<Signature>, s: TypingState) a
 	taken = outer.map(definition => parameter_type_at(definition, at)).compact().unique()
 	named = if names_function(argument) then taken.filter(type => case_named(type, argument, s) != ø or function_wanted(type) != ø and scoped_definitions(argument, s).flat_map(scope => scope).any(definition => #definition.parameters == #((function_wanted(type)!).parameters))) else if is_map_written(argument) then taken.filter(type => key_type(type) != ø and not has_letters(type)) else []
 	if #named == 1 { return named#1 }
+	functions = named.map(function_wanted).compact()
+	# several function types leave open what the function takes: `each`'s two make `Level` in `[1, 2].each(Level)` its conversion
+	if named is not empty and #functions == #named { return function_type_of((functions#1!).parameters.map(type => unknown_type(s)), unknown_type(s)) }
 	results = results_written(argument, s)
 	if #results < 2 { return ø }
 	taking = outer.filter(definition => results.any(result => wants_at(definition, at, result)))
