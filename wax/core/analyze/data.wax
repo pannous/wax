@@ -69,11 +69,11 @@ instance_from_map(n: Node, record: Node, source: Node, casting: bool, s: TypingS
 			type = written_type(declared_type(field)) ?? ANY_TERM
 			default = defaulting(record, field, s)
 			left_out = if default != ø then [parameter_default(default!)] else if base_of_optional(type) != ø then [Empty()] else []
-			placed_like(Key(declared_name(field), Colon, types_call("entry_made", [reads#1, Text(text(declared_name(field))), made_into(type, n, casting, s)] + left_out, n, s)), n)
+			placed_like(Key(declared_name(field), Colon, types_call("entry_made", [reads#1, Text(name_text(field)), made_into(type, n, casting, s)] + left_out, n, s)), n)
 		})
 		placed_like(Key(record_type(record), Op.None, List(fields, Curly, Comma)), n)
 	}, s)
-	names = typed_form(placed_like(List(fields_of(record).map(field => Text(text(declared_name(field)))), Square, Comma), n), s, TypeFrame(), ø)
+	names = typed_form(placed_like(List(fields_of(record).map(field => Text(name_text(field))), Square, Comma), n), s, TypeFrame(), ø)
 	word_called(n, text(name), [word_called(n, if casting then "fields_known" else "fields_held", [source, names], ø, s, ø)], record_term(record), s, ø)
 }
 types_call(word: text, given: list, at: Node, s: TypingState) as Node := named_call(word, definitions_named(word, s), given, at, s)
@@ -101,7 +101,7 @@ defaulting(record: Node, field: Node, s: TypingState) as Node? := {
 class Valued { item: Node; field: Node; value: Node; typed: Node }
 field_valued(item: Node, record: Node, s: TypingState, f: TypeFrame) as Valued := match item {
 	Key(name, Colon, value) => {
-		field = field_named(record, name) ?? refused(name, "${record_name(record)} has no field of this name${near_said(name, fields_of(record).map(field => text(declared_name(field))))}")
+		field = field_named(record, name) ?? refused(name, "${record_name(record)} has no field of this name${near_said(name, fields_of(record).map(name_text))}")
 		Valued(item, field, value, typed_form(value, s, f, field_wanted(field, record)))
 	}
 	_ => refused(item, NOT_A_FIELD)

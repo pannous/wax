@@ -101,7 +101,7 @@ letters_unified(el: Elaboration, held: Term, wanted: Term) as bool := {
 	parts = if arguments(wanted) is empty then arguments(held).map(part_hole) else arguments(lettered)
 	taken_back(el, () => unified(el, held, apply_all(head(lettered), parts)))
 }
-type_held(n: Node) as Term? := fact_type(fact_of(n, TYPE)) ?? fact_type(fact_of(fact_of(n, DEFINED_AT) ?? return ø, SIGNATURE))
+type_held(n: Node) as Term? := valued_type(n) ?? type_fact_of(fact_of(n, DEFINED_AT) ?? return ø, SIGNATURE)
 # Every field writes its type.
 field_type(field: Node) as Term := written_type(declared_type(field)) ?? refused(field, "a field has a type")
 # whether a field's type reads earlier fields, `high: int where it >= low`
@@ -231,7 +231,7 @@ letter_field(field: Node, record: Node) as bool := varies_with(written_type(decl
    others is checked for these */
 field_checked(given: Node, field: Node, holder: Term, record: Node, value: Node, s: TypingState, f: TypeFrame?, wanted: Term? = ø, fields: list<Node> = []) as Node := {
 	type = if reads_fields(field) then reading_type_in(field, holder, record) else wanted ?? field_type_in(field, holder, record)
-	before = earlier(type, constructor_fields(record, case_holding(record, field)).map(each => text(declared_name(each))), fields)
+	before = earlier(type, constructor_fields(record, case_holding(record, field)).map(name_text), fields)
 	known = not reads_fields(field) or ([given] + before).all(each => is_bound(each, DefinitionKind.Parameter)) and before.map(each => text(each)) == condition_reads(subset_condition(type)!).map(each => text(each))
 	fitting = converted(if known then given else with_type_of(given, parent_type(value_type(given)!)), type, s, placed_like(Set(declared_name(field), value), value), FIELD_HOLDS, f, before)
 	if letter_field(field, record) then converted(fitting, ANY_TERM, s, value, FIELD_HOLDS, f) else fitting
@@ -446,7 +446,7 @@ built_as(n: Node, wanted: Term?) as bool := wanted != ø and TYPES.case_shapes.h
 # whether two types are members of one family, whatever their indices: a case fits a subject of its family
 one_family(given: Term, wanted: Term, s: TypingState) as bool := family_header(given) != ø and letters_unified(s.el, given, head(wanted))
 # whether a type is a family applied to parts the kernel reads as they are, no letter and no unknown among them
-closed_member(type: Term, s: TypingState) as bool := #arguments(type) > 0 and not has_letters(type) and not has_unknowns(type, s.el) and is_type_former((declared_at(TYPES.environment, constant_id(head(type))) ?? return no).type)
+closed_member(type: Term, s: TypingState) as bool := #arguments(type) > 0 and not has_letters(type) and not has_unknowns(type, s.el) and is_type_former((head_declared(type) ?? return no).type)
 # whether two types are one family applied to indices the kernel's conversion finds equal
 same_family_member(given: Term, wanted: Term, s: TypingState) as bool := given != wanted and head(given) == head(wanted) and subset_condition(given) == ø and #arguments(given) == #arguments(wanted) and closed_member(given, s) and closed_member(wanted, s) and equal(holes_after(s), kernel_settled(given, s), kernel_settled(wanted, s))
 # said where a type given and the one wanted read alike, each of the value a name held where it was read: the names given another value in between

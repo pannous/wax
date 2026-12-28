@@ -259,7 +259,7 @@ subject_holder(called: Node, subject: Term?, s: TypingState) as Term? := {
 		if bound is empty then holder_bound(enum, case, made, bound, called, s, subject) else subject
 	}
 }
-field_names(fields: list) as text := fields.map(field => text(declared_name(field))).join(", ")
+field_names(fields: list) as text := fields.map(name_text).join(", ")
 # A case pattern, `Circle(r)`, has a pattern for each field, of the field's type.
 case_pattern_typed(pattern: Call, type: Term, s: TypingState, f: TypeFrame) as Node := match pattern {
 	Call(written, parts) => {

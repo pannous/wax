@@ -130,14 +130,14 @@ type_computed(written: Node, type: Term, reading: Entering, s: TypingState) as T
 	if unread == "" then computed_type else refused(written, "${code_shown(written)} is a type computed by a function" + unread)
 }
 # a type a statement writes, under the parameters it names; ø for any other statement
-denoted_held(held: Node, reading: Entering, s: TypingState) as Term? := kernel_settled(letters_under(fact_type(fact_of(held, DENOTES)) ?? return ø, reading), s, reading.c)
+denoted_held(held: Node, reading: Entering, s: TypingState) as Term? := kernel_settled(letters_under(type_fact_of(held, DENOTES) ?? return ø, reading), s, reading.c)
 /* A call: its arguments typed, each expecting its parameter's written type when only one definition takes that many
    arguments; then the function it means, typed for these argument types */
 call_typed(n: Node, called: Node, arguments: list, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 	if is_bound(called, DefinitionKind.Case) { return case_call_typed(n, called, arguments, s, f, expected) }
 	letter = letter_function(called, s, f)
 	if letter != ø {
-		return if has_fact(letter!, DENOTES) and #arguments == 1 then converted(typed_form(arguments#1, s, f, ø), fact_type(fact_of(letter!, DENOTES))!, s, n, "the type made is", f) else call_typed(n, letter!, arguments, s, f, expected)
+		return if has_fact(letter!, DENOTES) and #arguments == 1 then converted(typed_form(arguments#1, s, f, ø), type_fact_of(letter!, DENOTES)!, s, n, "the type made is", f) else call_typed(n, letter!, arguments, s, f, expected)
 	}
 	# A family applied to values in a value's place is the type it writes, as in `Even(4)`.
 	if has_fact(called, DECLARED_BY) and is_family_call(n) { return type_value(type_read(n, f, s), n, s) }
@@ -252,7 +252,7 @@ implicit_typed(n: Node, called: Node, given: list, written: Node, candidates: li
 	}
 	definition = fitting#1
 	letters = letters_written(definition)
-	types = (1 to #letters).map(at => fact_type(fact_of(given#at, DENOTES)) ?? refused(given#at, "${called}[${written}] takes the type of ${letters#at} here, and this is no type"))
+	types = (1 to #letters).map(at => type_fact_of(given#at, DENOTES) ?? refused(given#at, "${called}[${written}] takes the type of ${letters#at} here, and this is no type"))
 	for at in 1 to #letters {
 		universe = universe_of(types#at!)
 		if not levels_equal(universe_level(universe)!, level) {
@@ -396,7 +396,7 @@ settled_directly(call: Node, lone: Signature, called: Node, given: list, taken: 
 # whether a value is of a record its class reads through `get(of: Signal)`, a generic one too, `get(of: Kept<T>)`
 got_from(argument: Node, s: TypingState) as bool := methods_named(GETTER_WORD, record_named(s.records, value_type(argument)), s).any(method => #method.parameters == 1) or cases_listed(argument, s) is not empty
 # an enum's cases in their written order, bool's no and yes, the list the enum's name is where no word takes a type, `#Op` (wiki/enum.md)
-cases_listed(argument: Node, s: TypingState) as list<Node> := if fact_type(fact_of(argument, DENOTES)) == BOOL_TERM then [False, True] else cases_of(record_named(s.records, fact_type(fact_of(argument, DENOTES))) ?? return []).map(case => case_bound(case_name(case), fact_type(fact_of(argument, DENOTES))!, s))
+cases_listed(argument: Node, s: TypingState) as list<Node> := if type_fact_of(argument, DENOTES) == BOOL_TERM then [False, True] else cases_of(record_named(s.records, type_fact_of(argument, DENOTES)) ?? return []).map(case => case_bound(case_name(case), type_fact_of(argument, DENOTES)!, s))
 # a word's functions whose first parameter is of the record
 methods_named(word: text, record: Node?, s: TypingState) as list<Signature> := if record == ø then [] else definitions_named(word, s).filter(definition => definition.parameters is not empty and record_named(s.records, definition.parameters#1 ?? ANY_TERM) == record)
 /* whether a field of the value's class is read or written through its word, `get(of: Row, name: text)` or
@@ -496,7 +496,7 @@ arranged_in(parameters: list<Node>, arguments: list) as list? := {
 	}
 	placed
 }
-trails(argument: Node, parameter: Node, parameters: list<Node>) as bool := text(declared_name(argument)) == BLOCK_WORD and same_object(parameter, parameters.last) and (is_function_type(type_given(parameter)) or type_given(parameter) in [BLOCK_TERM, FUNCTION_TERM])
+trails(argument: Node, parameter: Node, parameters: list<Node>) as bool := name_text(argument) == BLOCK_WORD and same_object(parameter, parameters.last) and (is_function_type(type_given(parameter)) or type_given(parameter) in [BLOCK_TERM, FUNCTION_TERM])
 named_value(argument: Node) as Node := match argument {
 	Key(name, Colon, value) => value
 	_ => refused(argument, "a named argument is written name: value")
@@ -528,7 +528,7 @@ held_at(definition: Signature, at: int, given: list, s: TypingState, f: TypeFram
 	typed = function_typed(definition, given.map(value_type) + definition.parameters.drop(#given), s, parameters#at)
 	held = parameters_locals(typed, s)#at.domain
 	# where the provers answer, a statement not read at a call's arguments checks no proof given for it: the call is refused
-	statement_at(held, typed, given, s, f) ?? (if TYPES.proving and typed_held(parameters, at) and (f.gamma != ø or f.typed_function != ø) then rule_refused(if at <= #given then given#at else parameters#at, UNPROVED_CONDITION_RULE, "${definition.name} takes ${text(declared_name(parameters#at))} as ${type_text(held)} of the arguments given, one of which the provers read no value of here: name that argument before this call") else ø)
+	statement_at(held, typed, given, s, f) ?? (if TYPES.proving and typed_held(parameters, at) and (f.gamma != ø or f.typed_function != ø) then rule_refused(if at <= #given then given#at else parameters#at, UNPROVED_CONDITION_RULE, "${definition.name} takes ${name_text(parameters#at)} as ${type_text(held)} of the arguments given, one of which the provers read no value of here: name that argument before this call") else ø)
 }
 /* a statement of a typed definition, a hypothesis's or its result's, at a call: the parameters it reads replaced by
    their arguments' terms, read under Γ where the call stands and fitted as the parameters take them; judged where proved */
@@ -574,7 +574,7 @@ part_typed(n: Node, typed: Node, key: Node, s: TypingState, f: TypeFrame, expect
 	record = record_named(s.records, held)
 	# a field another word for the key names, `r.count` of a class with a length (wiki/alias.md)
 	twin = if record == ø or field_named(record!, key) != ø or own_word(key, s, parameter => type_given(parameter) == held) then ø else fields_of(record!).find(field => word_aliased(declared_name(field)) == word_aliased(key))
-	if twin != ø { return part_typed(n, typed, placed_like(Text(text(declared_name(twin!))), key), s, f, expected) }
+	if twin != ø { return part_typed(n, typed, placed_like(Text(name_text(twin!)), key), s, f, expected) }
 	in_parts = union_field_types(held, key, s)
 	reader = if read_as_any or in_parts.any(type => type != ø) then field_dispatching(key, s) else ø
 	if reader != ø { return converted(typed_form(named_call(reader.name, [reader], [typed], n, s), s, f, expected), if #in_parts == 1 then in_parts#1 ?? ANY_TERM else ANY_TERM, s, n, FIELD_HOLDS, f) }
@@ -598,7 +598,7 @@ part_typed(n: Node, typed: Node, key: Node, s: TypingState, f: TypeFrame, expect
 		# an any's key named like no word is a map's entry, chosen when the program runs (wiki/map.md): `json.parse(t).name`;
 		# a value whose type a `#` reads by a text key, its entry too: a tag's, `cat.x` (wiki/data.md)
 		if read_as_any or text_keyed(record, s) { return entry_read_typed(n, if holds_map(held) then converted(typed, ANY_TERM, s, typed, ITEM_HOLDS, f) else typed, key_text(key), TEXT_TERM, s, f) }
-		return (if record == ø then ø else self_told(n, definitions_named(record_name(record!), s), key, yes, s, f)) ?? refused_for(n, key, "nothing defines ${key}, neither as a function nor as a field of ${type_text(held)}${near_said(key, cases_listed(typed, s).map(case => text(case)) + (if record == ø then [] else fields_of(record!).map(field => text(declared_name(field)))) + s.definitions.map(definition => definition.name))}", s)
+		return (if record == ø then ø else self_told(n, definitions_named(record_name(record!), s), key, yes, s, f)) ?? refused_for(n, key, "nothing defines ${key}, neither as a function nor as a field of ${type_text(held)}${near_said(key, cases_listed(typed, s).map(case => text(case)) + (if record == ø then [] else fields_of(record!).map(name_text)) + s.definitions.map(definition => definition.name))}", s)
 	}
 	# an any may hold a map: its entry or the word, read two ways
 	if read_as_any { refused(n, "${typed} is any, so .${key} reads two ways: the entry ${typed}[\"${key}\"] or the word ${word}(${typed}): write one, or give ${typed} its type") }
@@ -835,7 +835,7 @@ owners(definitions: list<Signature>, called: Node, s: TypingState) as list<Signa
 	definitions.map(definition => reached(definition, s)).filter(definition => (definition.parameters + [definition.result]).any(type => type_text(type) == owner) and not definition.parameters.take(1).any(type => universe_level(type) != ø))
 }
 # the types the arguments are where they are types, `int` of `identity(int, 3)`; ø for other values
-denoted_types(given: list) as list<Term?> := given.map(argument => fact_type(fact_of(argument, DENOTES)))
+denoted_types(given: list) as list<Term?> := given.map(argument => type_fact_of(argument, DENOTES))
 /* whether a definition takes these arguments, each one fitting its parameter
    (a parameter typed by generic letters takes an argument whose type binds them alike, and one of a function type a
    function value whose function gives that type's result for its parameters, see letters_bound); the arguments known
@@ -1067,7 +1067,7 @@ parameters_proposed(types: list) as text := (1 to #types).map(at => "${PARAMETER
 does_word(given: Term, word: Node, s: TypingState) as bool := {
 	taken = word_taken(word, shaped(given, s))
 	# a trait's field is the class's own field of that name
-	definitions_named(text(declared_name(word)), s).any(definition => does_as(definition, taken, s)) or field_named(record_named(s.records, given) ?? return no, declared_name(word)) != ø
+	definitions_named(name_text(word), s).any(definition => does_as(definition, taken, s)) or field_named(record_named(s.records, given) ?? return no, declared_name(word)) != ø
 }
 /* the types a protocol's required word takes for a value of this type, the protocol's place that type, `compare(b:
    Comparable)` of an int (int, int) */
@@ -1471,7 +1471,7 @@ levelled_type(called: Node, s: TypingState) as Term? := {
 	names = level_names(definition)
 	named = parameter_texts(definition, s)
 	binders = unnamed_letters(definition, s).map(letter => Binding(letter, universe(written#1))) + (1 to #named).map(at => Binding(named#at, definition.parameters#at!))
-	c = checker(TYPES.environment, [])
+	c = environment_checker()
 	bound: list<Binding> = []
 	given = (type: Term) => letters_given(at_levels(type, names, written), bound)
 	for binder in binders {

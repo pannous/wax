@@ -52,8 +52,6 @@ instances_keyed(functions: list<TypedFunction>) as map<text, TypedFunction> := {
 	by_key
 }
 instance_key(typed: TypedFunction) as text := function_key(typed.define)
-# This checker reads the kernel's closed types and terms in the compile's environment without level variables.
-environment_checker() as Checker := checker(TYPES.environment, [])
 /* a typed function's constant, entered the first time: defined where its body is pure and the kernel takes it, else
    assumed. While it is being entered its name is taken, so a call back to it finds no constant and leaves it opaque */
 instance_entered(typed: TypedFunction, by_key: map<text, TypedFunction>, s: TypingState) as Term? := {
@@ -277,7 +275,7 @@ family_term(call: list<Node>, frame: TypeFrame, reading: () -> Entering, s: Typi
    `Even(n)` read out of nat, or a letter's as made (type_notation.wax as_made), `twice(2)` of `Equal(nat, twice(2), 4)`
    read out of nat, `3` of `Equal(int?, 3, 3)` its some; a predicate written there states its truths (relations_stated) */
 lettered_parents(family: Term, x: Entering) as Term := {
-	type = (declared_at(TYPES.environment, constant_id(head(family))) ?? return family).type
+	type = (head_declared(family) ?? return family).type
 	domains = domains_of(type)
 	given = if arguments(family).any(each => each.shape is Lambda) then relations_stated(type, arguments(family), x.c) else arguments(family)
 	place = (at: int) => if binder_index(domains#at) != ø then parent_type(given#(at - 1 - binder_index(domains#at)!)) else domains#at
@@ -367,7 +365,7 @@ as_written(type: Term?) as Term? := type
 kernel_headed(t: Term, c: Checker, s: TypingState) as Term := if not t.holds_parameter and not writes_function(t) then t else match t.shape {
 	Apply(function, argument) => {
 		if same(function, RETURNS_TERM) { return kernel_headed(argument, c, s) }
-		family = declared_at(TYPES.environment, constant_id(head(t)))
+		family = head_declared(t)
 		given: list<Term> = []
 		# each part as typing has settled it so far, `R` of `quotient(T, R)` the relation the type wanted gave
 		for part in arguments(t).map(each => filled(s.el, each)) {
@@ -497,7 +495,7 @@ binder_place(x: Entering, key: text) as int := {
 /* a closed type written as a value, `Holds` of `same(Holds)`, `int?` of `pick(int?, 3)`: the type it names as the kernel
    reads it; one holding a value the reading does not bind, `Even(n)` of a law over `n`, is no term here */
 denoted_term(n: Node, x: Entering) as Term? := {
-	type = fact_type(fact_of(n, DENOTES)) ?? return ø
+	type = type_fact_of(n, DENOTES) ?? return ø
 	read = type_under(type, x) ?? return ø
 	if free_variables(read).all(id => x.variables.any(variable => variable_id(variable) == id)) then entered_type(read, as_written, x.c, x.s) else ø
 }
@@ -532,7 +530,7 @@ fn_term(n: Node, x: Entering) as Term? := {
 class LambdaRead { typed: TypedFunction; names: list<Node>; body: Node }
 lambda_read(n: Node, x: Entering) as LambdaRead? := {
 	# its own type names it, kept apart where the value converts to a signature
-	own = fact_type(fact_of(n, FUNCTION_VALUE)) ?? value_type(n)
+	own = type_fact_of(n, FUNCTION_VALUE) ?? value_type(n)
 	typed = one_typed([function_value_key(own) ?? return ø], x) ?? lambda_typed_now(n, own, x.s) ?? return ø
 	match typed.define {
 		Define(name, parameters, body) => LambdaRead(typed, parameter_nodes(typed).drop(1), body)
@@ -542,7 +540,7 @@ lambda_read(n: Node, x: Entering) as LambdaRead? := {
 # a function value whose written parameter types are the same for every call, `(k: int) => …`, typed when a type's term reads it before any call does
 lambda_typed_now(n: Node, own: Term?, s: TypingState) as TypedFunction? := match n {
 	Fn(parameters, body) => {
-		types = items_of(parameters).map(parameter => declared_type(parameter))
+		types = items_of(parameters).map(declared_type)
 		if not types.all(type => type != ø and once_typed(type_term(type!), s.records)) { return ø }
 		typed = value_function_typed(types.map(type => type_term(type!)), own, s) ?? return ø
 		if typed.define is Define { TYPE_ONLY_LAMBDAS[function_key(typed.define)] = yes }
@@ -650,7 +648,7 @@ termed(n: Node, s: TypingState, f: TypeFrame?) as Node := if f == ø or term_fac
 # whether a node is this function's body, whose value, a return in it included, is the function's
 is_body(n: Node, typed: TypedFunction?) as bool := n is Block and typed != ø and same_place(n, body_of(typed!))
 # one whose letters, its own or a part's, are not found yet, read once they are
-unsettled(n: Node, el: Elaboration) as bool := nodes_in(n).any(part => has_unknowns(fact_type(fact_of(part, TYPE)), el))
+unsettled(n: Node, el: Elaboration) as bool := nodes_in(n).any(part => has_unknowns(valued_type(part), el))
 # each part holds a closed term, one a reading under no binders reads: a term of a local is read where Γ binds it (termed)
 terms_held(parts: list) as bool := parts.all(part => free_variables(term_written(part) ?? return no) is empty)
 /* a let's or loop's name holds its local as its TERM, made once on its function's checker, at its value's type, and
@@ -659,7 +657,7 @@ terms_held(parts: list) as bool := parts.all(part => free_variables(term_written
 with_binder_made(place: Node, value: Node, s: TypingState, f: TypeFrame) as Node := {
 	x = f.gamma ?? return place
 	key = binding_key(declared_name(place))
-	local = entered(x.c, text(declared_name(place)), value_headed(value, x) ?? { f.gamma = again(x, [key]); return place })
+	local = entered(x.c, name_text(place), value_headed(value, x) ?? { f.gamma = again(x, [key]); return place })
 	# a global's local is the one every reading of the top level takes for it (global_local)
 	if f.typed_function == ø {
 		s.global_values[key] = local
@@ -748,7 +746,7 @@ field_term(receiver: Node, field: Node, x: Entering) as Term? := {
 	type = value_type(receiver) ?? return ø
 	record = record_named(x.s.records, type) ?? return ø
 	if one_case_facts(TYPES.environment, head(type)) == ø { return ø }
-	at = fields_of(record).index_where(each => text(declared_name(each)) == text(field))
+	at = fields_of(record).index_where(each => name_text(each) == text(field))
 	if at <= 0 { return ø }
 	read = projection(head(type), at, term_of(receiver, x) ?? return ø)
 	# one whose condition reads other fields is typed as its parent (fits.wax listed_like)
@@ -1036,7 +1034,7 @@ parameters_given(type: Term, facts: InductiveFacts) as list<Term> := arguments(t
 indices_given(type: Term, facts: InductiveFacts) as list<Term> := arguments(type).drop(facts.block.parameters)
 # whether both are settled propositions of one enum with the same parameters, `Even(a)` and `Even(b)`; an equation is itself what the provers would be asked
 proofs_at_indices(given: Term, wanted: Term, s: TypingState) as bool := {
-	members = [given, wanted].map(type => enum_member(type)).compact()
+	members = [given, wanted].map(enum_member).compact()
 	#members == 2 and in_prop(wanted) and head(members#1) == head(members#2) and not is_equality(environment_checker(), head(members#1)) and not members.any(type => has_unknowns(type, s.el)) and parameters_given(members#1, member_facts(members#1)) == parameters_given(members#2, member_facts(members#1))
 }
 # a motive at a value of its family: at the value's indices, then the value
@@ -1067,7 +1065,7 @@ list_case(items: list) as int? := if items is not empty and rest_named(items#1) 
 # a case's constructor through the definition naming it: the kernel's refl of a program's enum of equality's shape
 block_case(id: int) as int := match declared_constructor(id).kind { Defined(value) => constant_id(head(value)); _ => id }
 # a type unfolded to a member of its block, the kernel's Equal(int, a, b) of a program's `Equal(int, a, b)`; ø for a type of no block
-block_member(type: Term) as Term? := match (declared_at(TYPES.environment, constant_id(head(type))) ?? return ø).kind {
+block_member(type: Term) as Term? := match (head_declared(type) ?? return ø).kind {
 	Inductive(facts) => type
 	_ => block_member(unfolded(environment_checker(), type) ?? return ø)
 }
@@ -1427,7 +1425,7 @@ closed_answer(statement: Term) as bool? := try decided(TYPES.environment, statem
 /* whether an argument computes to a whole number the machine's word cannot hold: its run wraps where the kernel's
    exact sum would not, so the check stays for the run */
 past_word(argument: Term) as bool := {
-	c = checker(TYPES.environment, [])
+	c = environment_checker()
 	c.budget = OBLIGATION_BUDGET
 	count = try {
 		value = computed(c, argument)

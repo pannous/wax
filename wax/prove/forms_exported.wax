@@ -86,7 +86,7 @@ form_lean(form: Node) as text := match form {
 	Fn(parameters, body) => function_value(form, captures_of(form))
 	Get(subject, Text(field)) => ".get ${part(subject)} ${quoted(field)}"
 	Key(head, Op.None, List(items, Curly, separator)) => {
-		names = items.map(item => quoted(text(declared_name(item))))
+		names = items.map(item => quoted(name_text(item)))
 		".record ${quoted(type_text(type_term(head)))} ${bracketed(names)} ${listed(items.map(item => match item { Key(name, Op.Colon, value) => value; _ => item }))}"
 	}
 	Call(called, arguments) => if called is symbol and is_case(called) then ".case ${word(called)} ${listed(arguments)}" else call_lean(called, arguments)
@@ -138,7 +138,7 @@ cases_lean(records: Records) as text := {
 # A class as its `.record` forms name it: its fields, its instances' tag and the fields' types.
 class_lean(record: Record) as text := {
 	fields = fields_of(record)
-	"⟨${quoted(type_text(record_term(record)))}, ${bracketed(fields.map(field => quoted(text(declared_name(field)))))}, ${class_tag(record)}, ${bracketed(fields.map(field => quoted(type_text(field_declared(field, record)))))}⟩"
+	"⟨${quoted(type_text(record_term(record)))}, ${bracketed(fields.map(field => quoted(name_text(field))))}, ${class_tag(record)}, ${bracketed(fields.map(field => quoted(type_text(field_declared(field, record)))))}⟩"
 }
 
 wax_folder = args#1

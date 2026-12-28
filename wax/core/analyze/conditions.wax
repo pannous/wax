@@ -126,7 +126,7 @@ first_argument_type(tested: Node) as Term? := match tested {
 /* the variable a typed condition finds of a type, in the then-arm: `x is int` of a number x, a narrowing's test of a
    value of its parent (core/analyze/shapes.wax narrowing_test), its subject the value it tests */
 type_tested(tested: Node) as Finding? := {
-	type = fact_type(fact_of(tested, TESTED)) ?? return ø
+	type = type_fact_of(tested, TESTED) ?? return ø
 	subject = match tested {
 		Prim(operation, arguments) => arguments#1
 		# a boxed value's test, its holding tested first
@@ -215,7 +215,7 @@ type_test_typed(n: Node, arguments: list, s: TypingState, f: TypeFrame) as Node 
 	}
 	typed = typed_form(subject, s, f, if refines_int(written) then ø else result_chosen(subject, written, s))
 	type = value_of(typed, "to test")
-	if has_fact(typed, DENOTES) and universe_level(written) == ø { return known_tested(typed, converts_freely(fact_type(fact_of(typed, DENOTES)), written, s), n, s, f) }
+	if has_fact(typed, DENOTES) and universe_level(written) == ø { return known_tested(typed, converts_freely(type_fact_of(typed, DENOTES), written, s), n, s, f) }
 	# A Node kind's word, `n is symbol`, tests the kind (core/analyze/shapes.wax kind_named).
 	kind = kind_named(tested, type, s)
 	if kind != ø { return typed_form(narrowing_test(subject, kind, n, s), s, f, ø) }

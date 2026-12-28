@@ -333,7 +333,7 @@ sorted(sort: Node) as Term? := {
 	if level != ø { return universe(level!) }
 	match sort {
 		Call(arrow, items) => if text(arrow) == FUNCTION_ARROW and #items == 2 then indexed(items_or_one(items#1), sorted(items#2)) else ø
-		List(items, Round, separator) => if #items == 1 then sorted(items#1) else ø
+		List([one], Round, _) => sorted(one)
 		_ => ø
 	}
 }
@@ -390,6 +390,10 @@ declared_word(name: text, declared: Node) as Term := {
 	TYPES.declared[id] = declared
 	own
 }
+# the declaration of the word heading a type or any other term; ø where none does
+head_declared(t: Term) as Declaration? := declared_at(TYPES.environment, constant_id(head(t)))
+# This checker reads the kernel's closed types and terms in the compile's environment without level variables.
+environment_checker() as Checker := checker(TYPES.environment, [])
 # A word's key is the name the environment declares it under.
 word_key(id: int) as text := (declared_at(TYPES.environment, id)!).name
 # Return the declaration of the record a record's own word names, or ø for any other type.
@@ -436,7 +440,7 @@ subset_assumed(parent: Term, key: text, binders: list<Local>, promised: bool) as
 /* the values a subtype's condition reads as the kernel's binders, after the letters their types write, each a type,
    as a function's letters are: `position(xs: list<T>)` is a function of T and of a list<T> */
 subset_binders(names: list<text>, condition: Node) as list<Local> := {
-	c = checker(TYPES.environment, [])
+	c = environment_checker()
 	letters = names.map(letter => entered(c, letter, DATA_TERM))
 	letters + condition_readings(condition).map(type => entered(c, "_", kernel_type(letters_as(type, letters))!))
 }
@@ -508,7 +512,7 @@ as_made(type: Term, dropped: (Term) -> bool = part => yes) as Term := if takes_o
 parent_read(value: Term, type: Term) as Term := if subset_condition(type) == ø then value else parent_read(projection(subset_structure(), 1, value), narrowed_type(type)!)
 # a type out of every subtype it is, `int` of a nat
 parent_type(type: Term) as Term := if subset_condition(type) == ø then type else parent_type(narrowed_type(type) ?? return type)
-takes_own_values(family: Term) as bool := own_valued((declared_at(TYPES.environment, constant_id(family)) ?? return no).type)
+takes_own_values(family: Term) as bool := own_valued((head_declared(family) ?? return no).type)
 # whether a family's type takes values of the types it is given first
 own_valued(family_type: Term?) as bool := domains_of(family_type ?? return no).any(domain => domain.shape is Bound)
 domains_of(type: Term) as list<Term> := match type.shape {
@@ -518,15 +522,15 @@ domains_of(type: Term) as list<Term> := match type.shape {
 /* whether an application makes a type: its head a type's former, typing's own word or no constant; a function's or a
    case's makes a value */
 builds_type(head: Term) as bool := {
-	type = (declared_at(TYPES.environment, constant_id(head)) ?? return yes).type
+	type = (head_declared(head) ?? return yes).type
 	binders_counted(type) == 0 or is_type_former(type)
 }
 # the type a shape's word narrows, `Node` of Define, ø for any other type, a new type `type Port < int where …` among them
 narrowed_type(type: Term?) as Term? := {
-	if type == ø or not is_word(head(type!)) or not builds_type(head(type!)) or not ((declared_at(TYPES.environment, constant_id(head(type!))) ?? return ø).kind is Defined) or declared_by(type) != ø { return ø }
+	if type == ø or not is_word(head(type!)) or not builds_type(head(type!)) or not ((head_declared(type!) ?? return ø).kind is Defined) or declared_by(type) != ø { return ø }
 	/* a subtype applied to its letters narrows its parent with the letters given: list<int> of `list<T> where …` of int;
 	   the values its condition reads after them leave the parent as it is: list<int> of `vector(int, #a + #b)` at a and b */
-	subset_parent(computed(checker(TYPES.environment, []), letters_kept(type!)))
+	subset_parent(computed(environment_checker(), letters_kept(type!)))
 }
 # a subtype given its letters alone, `vector(int)` of `vector(int, 3)`: the values its condition reads left out
 letters_kept(type: Term) as Term := apply_all(head(type), arguments(type).take(#((subtype_of(type) ?? return type).letters)))
@@ -547,8 +551,9 @@ type_place(type: Term) as int := {
 # a type as a fact holds it, its place, and the type a fact holds
 type_fact(type: Term) as Node := Number(type_place(type))
 fact_type(fact: Node?) as Term? := match fact { Number(place) => TYPES.terms#place; _ => ø }
+type_fact_of(n: Node, name: text) as Term? := fact_type(fact_of(n, name))
 # The typing stage gives a form's value this type, or ø for a statement without a value.
-valued_type(n: Node) as Term? := fact_type(fact_of(n, TYPE))
+valued_type(n: Node) as Term? := type_fact_of(n, TYPE)
 # the digits of an int literal past the small ints (kernel/magnitude.wax SMALL_LIMIT), which runs as a big int; else ø
 big_written(n: Node) as text? := match n {
 	Number(value) => {
@@ -762,7 +767,7 @@ refused_type(type: Term, why: text) as never := raise("${why}: ${type_text(type)
 /* The door: a type as a program writes it read into its term. `list<int>`, `int?`, `(int) -> text`, `40⋅byte` (a
    list of bytes), a function value's `fn<"key", int>`; a name alone is its word */
 type_term(n: Node) as Term := {
-	known = fact_type(fact_of(n, TYPE))
+	known = valued_type(n)
 	if known != ø and fact_of(n, LETTER) == ø { return known! }
 	sort = universe_written(n)
 	if sort != ø { return universe(sort!) }
@@ -850,7 +855,7 @@ header_takes_value(header: Term, at: int) as bool := {
 # the header of the family a type applies to values or propositions, `nat -> Prop` of `Even(4)`; ø for any other type
 family_header(type: Term) as Term? := {
 	if arguments(type) is empty { return ø }
-	header = (declared_at(TYPES.environment, constant_id(head(type))) ?? return ø).type
+	header = (head_declared(type) ?? return ø).type
 	if is_type_former(header) and (is_of_propositions(header) or (1 to #arguments(type)).any(at => header_takes_value(header, at))) then header else ø
 }
 /* a family applied to values or propositions as a program writes it, `Even(4)`, `And(a, b)`: its name, each value as the kernel shows it, a whole
@@ -860,7 +865,7 @@ family_text(type: Term, header: Term, whole: bool) as text := {
 	parts = arguments(type)
 	"${name}(${(1 to #parts).map(at => if header_takes_value(header, at) then value_shown(parts#at) else type_text(parts#at, whole)).join(", ")})"
 }
-value_shown(value: Term) as text := if value.holds_free then kernel_text(out_of_subsets(value)) else int_shown(computed(checker(TYPES.environment, []), value)) ?? kernel_text(value)
+value_shown(value: Term) as text := if value.holds_free then kernel_text(out_of_subsets(value)) else int_shown(computed(environment_checker(), value)) ?? kernel_text(value)
 /* the type of a call's head, its word's: the program's type word as declared with its header (word_named declares it
    the first time, the same word each time), else the kernel's declaration of the name (`Equal`), which is looked up,
    never declared; ø for a name neither holds yet */
@@ -891,7 +896,7 @@ is_type_former(type: Term?) as bool := match (type ?? return no).shape {
    own), so only the kernel's readings fill it */
 any_items(type: Term) as Term := {
 	if lacks_values(type) { return any_items(narrowed_type(type)!) }
-	family = if is_word(type) then declared_at(TYPES.environment, constant_id(type)) else ø
+	family = if is_word(type) then head_declared(type) else ø
 	if family != ø and is_type_former((family!).type) {
 		places = arrow_parts((family!).type)
 		return apply_all(type, places.take(#places - 1).map(place => ANY_TERM))
@@ -941,7 +946,7 @@ function_word(name: text) as Term := word_keyed(name, NAMED_FUNCTION_MARK + name
 # the name of the function a word of a family's value names, ø for any other term
 function_word_name(word: Term) as text? := {
 	if not is_word(word) { return ø }
-	key = (declared_at(TYPES.environment, constant_id(word)) ?? return ø).name
+	key = (head_declared(word) ?? return ø).name
 	if key.starts_with(NAMED_FUNCTION_MARK) then constant_name(word) else ø
 }
 /* a family call as the kernel holds it: its head applied to each argument, a value as `value` reads it, a type as `type`
@@ -1052,7 +1057,7 @@ universe_binder(n: Node) as Term? := {
 	match parts#1 {
 		Key(name, Colon, type) => {
 			domain = universe(universe_written(type) ?? return ø)
-			variable = hypothesis(checker(TYPES.environment, []), text(name), domain)
+			variable = hypothesis(environment_checker(), text(name), domain)
 			pi(text(name), domain, abstracted(type_term(substituted(parts#2, text(name), with_fact(name, TYPE, type_fact(variable)))), variable_id(variable)))
 		}
 		_ => ø
@@ -1093,7 +1098,7 @@ arm_result(arm: Arm) as Node := match arm { Arm(pattern, result) => result }
 statements_written(n: Node) as list<Node>? := match n {
 	Block(items) => items
 	List(items, Curly, separator) => items
-	List(items, Round, separator) => if #items == 1 then statements_written(items#1) else ø
+	List([one], Round, _) => statements_written(one)
 	_ => ø
 }
 either_parts(held: Node, chosen: Node) as BothParts? := {
@@ -1129,7 +1134,7 @@ written_parts(n: Node) as list<Node>? := match n {
 	Key(name, Op.None, List(items, Less, separator)) => [name] + items
 	List(items, Bracket.None, separator) => if #items == 2 and [OPTIONAL_MARK, FAILABLE_MARK].contains(text(items#2)) then [items#2, items#1] else ø
 	Call(called, items) => if text(called) == FUNCTION_ARROW and #items == 2 then [called] + items_or_one(items#1) + [items#2] else ø
-	List(items, Round, separator) => if #items == 1 then written_parts(items#1) else ø
+	List([one], Round, _) => written_parts(one)
 	_ => ø
 }
 # the parts a written type of this word has, `int` of `int?`; ø for code of another word

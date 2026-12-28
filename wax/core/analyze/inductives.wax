@@ -74,10 +74,10 @@ class CaseTyped {
 class LetterFound { word: Term; domain: Term; variable: Term? = ø }
 enum_cases(record: Node, letters: list<Term>) as list<CaseTyped> := record_cases(record).map(case => {
 	found = case_letters(case, letters)
-	allowed = letters + found.map(each => each.word) + case_fields(case).map(field => named_word(text(declared_name(field))))
+	allowed = letters + found.map(each => each.word) + case_fields(case).map(field => named_word(name_text(field)))
 	written = case_result(case)
 	result = if written == ø then ø else closed_type(written_type(written), allowed)
-	CaseTyped(text(case_name(case)), place_key(case_name(case)), case_fields(case).map(field => text(declared_name(field))), case_fields(case).map(field => closed_type(kernel_type(written_type(declared_type(field))), allowed)), found, result, written != ø and result == ø, case)
+	CaseTyped(text(case_name(case)), place_key(case_name(case)), case_fields(case).map(name_text), case_fields(case).map(field => closed_type(kernel_type(written_type(declared_type(field))), allowed)), found, result, written != ø and result == ø, case)
 })
 # an enum's cases, a class's its one case, its constructor taking its fields (C1b: a class is a one-case block)
 record_cases(record: Node) as list<Node> := if is_structure(record) then [refitted(Call(record_declared(record), fields_of(record)), record)] else cases_of(record)
@@ -91,7 +91,7 @@ record_letter_terms(record: Node) as list<Term> := record_letters(record_declare
    names by what the scope defines, else by the bindings scope gave them
    (a case's own field names are no letters it finds: `m` of `pair(m: nat, e: Even(m))` is a field) */
 found_written(case: Node, own: list<Term>, scope: Scope? = ø) as list<LetterFound> := {
-	named = own + case_fields(case).map(field => word_term(text(declared_name(field))))
+	named = own + case_fields(case).map(field => word_term(name_text(field)))
 	(case_fields(case).map(declared_type) + [case_result(case)]).flat_map(written => if written == ø then [] else found_in(if scope == ø then written! else type_named_bound(written!, scope!), named, scope))
 }
 /* a name in a family's value place that nothing defines and the enum does not take, `n` of `Even(n)`: a letter its
@@ -123,7 +123,7 @@ found_distinct(all: list<LetterFound>, case: text) as list<LetterFound> := {
    case_type to abstract over */
 case_indexed(case: CaseTyped, letters: list<Term>, s: TypingState) as CaseTyped := {
 	node = case.node!
-	c = checker(TYPES.environment, [])
+	c = environment_checker()
 	values = case.found.filter(each => each.domain != DATA_TERM)
 	locals = values.map(each => entered(c, type_text(each.word), each.domain))
 	found = case.found.map(each => {

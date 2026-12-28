@@ -73,7 +73,7 @@ adapting_function(form: Node, own: Term, p: Emission) as int := {
 		captures = local_get(0) + cast
 	}
 	forwarded = captures + (1 to #parameters).flat_map(local_get) + instruction(CALL, [function.index])
-	named_function(added_function(p.m, [captures_layout(p.m)] + parameters, signature_results(parts, p.m, p.records), [], forwarded), text(declared_name(fact_of(form, ADAPTED)!)), p)
+	named_function(added_function(p.m, [captures_layout(p.m)] + parameters, signature_results(parts, p.m, p.records), [], forwarded), name_text(fact_of(form, ADAPTED)!), p)
 }
 # This function put into the shared table, the slot after its own holding one that gives its name.
 named_function(called: int, name: text, p: Emission) as int := {

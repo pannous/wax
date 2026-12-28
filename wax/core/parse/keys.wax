@@ -62,7 +62,7 @@ key_read(language: Language, n: Node, left: Node, spelling: text, right: Node) a
    x = x + 1, (Call = x (Call + x 1)), both calls written_as `+=`: `wax format` prints it again, a type's own += is found */
 infix_call(language: Language, spelling: text, left: Node, right: Node) as Node := {
 	assigns = is_assignment(language, spelling)
-	if assigns and text(declared_name(last_assigned(left))) == IT_WORD {
+	if assigns and name_text(last_assigned(left)) == IT_WORD {
 		refused(left, "it is a block's parameter; name the variable otherwise")
 	}
 	if assigns and arrow_parts(language, left) != ø { return arrow_assigned(language, spelling, left, right) }

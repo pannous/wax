@@ -179,7 +179,7 @@ in_signature(n: Node, wanted: Term, s: TypingState) as Node? := {
 /* a function value an unknown held, as the unknown settled: of the signature, naming its instance for it; of its own
    type where the unknown holds any */
 member_settled(n: Node, s: TypingState, f: TypeFrame?) as Node := {
-	own = fact_type(fact_of(n, FUNCTION_VALUE)) ?? return n
+	own = type_fact_of(n, FUNCTION_VALUE) ?? return n
 	type = value_type(n) ?? return n
 	if has_fact(n, ADAPTED) { return n }
 	if type == ANY_TERM then boxed(with_type_of(n, own), ANY_TERM, s) else function_converted(with_type_of(n, own), type, s, f)
@@ -210,7 +210,7 @@ shape_taking(typed: TypedFunction, parts: FunctionType, s: TypingState) as Typed
 type_made(n: Node, called: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 	applied = fact_of(called, APPLIED)
 	if applied != ø { return typed_form(named_call(MAKE_WORD, definitions_named(MAKE_WORD, s), (call_written(applied!)!).drop(1), n, s), s, f, expected) }
-	made = filled(s.el, type_keyed(text(called), f.letters) ?? fact_type(fact_of(typed_form(called, s, f, ø), DENOTES)) ?? refused(called, "this type is not known where it is called"))
+	made = filled(s.el, type_keyed(text(called), f.letters) ?? type_fact_of(typed_form(called, s, f, ø), DENOTES) ?? refused(called, "this type is not known where it is called"))
 	word = word_of(made) ?? refused(called, "${type_text(made)} has no maker")
 	settled_for(typed_form(named_call(word, definitions_named(word, s).filter(definition => computes(definition) and word_of(reached(definition, s).result ?? made) == word), [], n, s), s, f, expected), made, s)
 }

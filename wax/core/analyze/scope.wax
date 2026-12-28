@@ -471,7 +471,7 @@ values_given(called: Node, arguments: list, scope: Scope) as list := {
 	written = if #arguments == 1 then text_of(fact_of(arguments#1, WRITTEN)) ?? "" else ""
 	if arguments.any(argument => has_fact(argument, Fact.RunLater)) and names_variable(called, scope) { return arguments.map(argument => match argument { Fn(parameters, code) => if has_fact(argument, Fact.RunLater) then code else argument; _ => argument }) }
 	if not written.starts_with("{") or not named_in(scope, text(called)).any(definition => definition.fields == 2) { return arguments }
-	held = written.split(HOLE_SIGN).drop(1).map(led => name_leading(led)).unique.filter(name => named_in(scope, name).any(definition => LEXICAL_KINDS.contains(definition.kind)))
+	held = written.split(HOLE_SIGN).drop(1).map(name_leading).unique.filter(name => named_in(scope, name).any(definition => LEXICAL_KINDS.contains(definition.kind)))
 	arguments + [List(held.map(name => Key(symbol(name), Colon, function_giving(symbol(name), arguments#1, name))), Curly, Comma)]
 }
 names_nothing(name: text, scope: Scope) as bool := named_in(scope, name) is empty and not scope.standard.has(name) and word_aliased(name) == name
@@ -586,7 +586,7 @@ receiver_fields(parameters: List, scope: Scope, depth: int) as list<Definition> 
 	self_name = parameter_name(receiver)
 	if text(self_name) != SELF_WORD { return [] }
 	record = record_meant(scope, class_name) ?? return []
-	(fields_of(record.definer).map(field => text(declared_name(field))) + every_definition(scope).filter(definition => definition.getter_of == class_name).map(definition => definition.name)).map(name => Definition(name, DefinitionKind.Field, self_name, depth))
+	(fields_of(record.definer).map(name_text) + every_definition(scope).filter(definition => definition.getter_of == class_name).map(definition => definition.name)).map(name => Definition(name, DefinitionKind.Field, self_name, depth))
 }
 parameter_definitions(parameters: List, depth: int) as list<Definition> := items_of(parameters).map(p => Definition(text(parameter_name(p)), DefinitionKind.Parameter, parameter_name(p), depth))
 

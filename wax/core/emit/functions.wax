@@ -42,7 +42,7 @@ function_placed(form: Define, p: Emission) as Placed := match form {
 		results = if valued(signed) then [signed] else []
 		placed = filed(p.functions, Placed(function_place, reserved_function(p.m, types, results), signed, types))
 		named_function(p.m, placed.index, header_line(form))
-		word = runtime_word(text(declared_name(name)), items_of(parameters).map(parameter => type_given(parameter)))
+		word = runtime_word(name_text(name), items_of(parameters).map(parameter => type_given(parameter)))
 		if word != ø { p.helpers[word!] = placed.index }
 		placed
 	}
@@ -97,7 +97,7 @@ in_place_function(key: text, p: Emission) as Placed? := {
 SIGNATURE_LESS := "this function reached the emitter without its signature"
 # A typed function's parameter and result types come from its signature.
 signed_parts(name: Node) as FunctionType := {
-	function_parts(fact_type(fact_of(name, SIGNATURE))) ?? refused(name, SIGNATURE_LESS)
+	function_parts(type_fact_of(name, SIGNATURE)) ?? refused(name, SIGNATURE_LESS)
 }
 signed_result(name: Node, p: Emission) as list<int> := result_layout(signed_parts(name).result, p, name)
 /* A value of a type where any holds it: the test whether any holds one, and the code taking it out, cast to the GC
@@ -164,7 +164,7 @@ is_in_place(definition: Define) as bool := match definition {
 	Define(name, parameters, body) => match body {
 		Prim(operation, given) => {
 			if not given.all(each => each is symbol) { return no }
-			parameter_words = items_of(parameters).map(parameter => text(declared_name(parameter)))
+			parameter_words = items_of(parameters).map(name_text)
 			given.map(each => text(each)) == parameter_words
 		}
 		_ => no
@@ -223,7 +223,7 @@ reached_only(program: Node, exports: list<text>) as Node := {
 }
 # whether a statement runs or its definition is a root: exported, or a runtime word; never an axiom or a type-only lambda
 rooted(statement: Node, exports: list<text>) as bool := match statement {
-	Define(name, parameters, body) => not droppable(statement) and (is_exported(statement, exports) or runtime_named(text(declared_name(name))))
+	Define(name, parameters, body) => not droppable(statement) and (is_exported(statement, exports) or runtime_named(name_text(name)))
 	_ => yes
 }
 is_exported(statement: Node, exports: list<text>) as bool := statement is Define and (exports.contains(export_key(defined_name(statement))) or has_fact(defined_name(statement), EXPORTED_AS))

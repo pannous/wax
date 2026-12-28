@@ -32,7 +32,7 @@ defined_in(statements: list, scope: Scope, depth: int) as list<Definition> := {
 	made
 }
 definitions_made_by(n: Node, scope: Scope, depth: int) as list<Definition> := match n {
-	Define(name, parameters, body) => [Definition(text(declared_name(name)), DefinitionKind.Function, type_definer(n, declared_name(name)), depth, written_word(declared_type(name)), #items_of(parameters), types: universe_written(declared_type(name) ?? Empty) != ø, getter_of: text(annotated(n, Getter) ?? Empty))]
+	Define(name, parameters, body) => [Definition(name_text(name), DefinitionKind.Function, type_definer(n, declared_name(name)), depth, written_word(declared_type(name)), #items_of(parameters), types: universe_written(declared_type(name) ?? Empty) != ø, getter_of: text(annotated(n, Getter) ?? Empty))]
 	Record(name, fields, variants) => [Definition(text(name), DefinitionKind.Record, n, depth)] + cases_of(n).map(case => Definition(text(case_name(case)), DefinitionKind.Case, case_name(case), depth, text(name), #case_fields(case)))
 	Set(place, value) => assigned_variables(n, declared_name(place), scope, depth) + definitions_made_by(value, scope, depth)
 	Block(statements) => []
@@ -153,6 +153,6 @@ globals_named(block: Node) as list<text> := fact_items(block, VARIABLES).flat_ma
 }) + direct_parts(block).flat_map(global_declared)
 # A statement declares a name as the program's with `global x = …`.
 global_declared(statement: Node) as list<text> := match statement {
-	Set(place, value) => if declares_global(statement) then [text(declared_name(place))] else []
+	Set(place, value) => if declares_global(statement) then [name_text(place)] else []
 	_ => []
 }
