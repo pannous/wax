@@ -75,7 +75,7 @@ theorem World.Within.then {larger : World} (one : smaller.Within world) (other :
   truths := fun is => other.truths (one.truths is)
   made := fun is => other.made (one.made is)
 /-- A constant of no ground stands once it has its type, computes to its value where it has one, computes at each value made of a quotient where it is a function on one, and joins or compares texts where it is said to. -/
-theorem World.Based.stands (based : world.Based ground) {id : Int} (apart : ¬ ground id) (part : ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped)
+theorem World.Based.stands (based : world.Based ground) {id : Int} (apart : ¬ ground id) (part : ∀ field, (∀ {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped) ∨ ∀ {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = .proj (field - 1).toNat e)
     (each : ∀ declared, world.declared id = some declared → (∀ (levels : List (Metalean.Level ℓ)), levels.length ≠ declared.levels.length → M.constant id levels = untyped) ∧
       (∀ (levels : List (Metalean.Level ℓ)), levels.length = declared.levels.length → E[#t[]] ⊢ M.constant id levels : declared.type.means M (by_name declared.levels levels) fun _ => .prop) ∧
       (∀ value, declared.kind = .value value → ∀ (levels : List (Metalean.Level ℓ)), levels.length = declared.levels.length → M.constant id levels = value.means M (by_name declared.levels levels) fun _ => .prop) ∧
@@ -95,5 +95,22 @@ theorem World.Based.stands (based : world.Based ground) {id : Int} (apart : ¬ g
   counts := fun _ known is => absurd (based.counts _ known id (by rw [is]; rfl)) apart
   texts := fun known => absurd (based.texts _ known id rfl) apart
   single := fun _ known => absurd (based.singles _ (by simp [known])) apart
-  part := fun field => .inl (part field)
+  part := part
+/-- What rests on this ground rests on a wider one. -/
+theorem World.Based.wider {more : Int → Prop} (based : world.Based ground) (within : ∀ id, ground id → more id) : world.Based more :=
+  ⟨fun _ _ _ known kind => within _ (based.recursors _ _ _ known kind), fun id is => within _ (based.singles id is), fun _ _ is => within _ (based.shortcuts _ _ is), fun _ known _ is => within _ (based.counts _ known _ is), fun _ known _ is => within _ (based.texts _ known _ is)⟩
+/-- What the rules let in is well said in MetaLean once every constant of the world that lets it in stands: its type is one, and its value has that type. -/
+theorem Licensed.stood {declared : Declared} {law : Bool} {offered : Option Term} (licensed : Licensed world .none declared law offered) (shut : world.Shut) (all : ∀ id, Stands ℓ E M world id) (sane : E ⊢ ok) (given_ : String → Metalean.Level ℓ) :
+    E[#t[]] ⊢ declared.type.means M given_ (fun _ => .prop) typ ∧ ∀ value, offered = some value → E[#t[]] ⊢ value.means M given_ (fun _ => .prop) : declared.type.means M given_ fun _ => .prop := by
+  have takes : Takes ℓ E M world := fun _ _ _ _ _ _ => all
+  have holds {t : Term} : Holds E M world given_ #t[] (fun _ => .prop) .none t := ⟨fun _ _ => all _, fun _ _ _ known => by simp [Hypotheses.none] at known⟩
+  obtain ⟨sort, level, type_typed, is, _⟩ := licensed.typed
+  obtain ⟨t_, sort_whole, _, _⟩ := type_typed.sound shut takes sane .nil holds
+  obtain ⟨_, s_⟩ := t_.regular
+  have lies := Defeq.defeqDF ((is.sound shut takes sane .nil sort_whole holds holds.held).2.2 s_) t_
+  refine ⟨⟨_, lies⟩, fun value is => ?_⟩
+  obtain ⟨_, value_typed, same⟩ := licensed.valued value is
+  obtain ⟨v_, whole_, _, _⟩ := value_typed.sound shut takes sane .nil holds
+  obtain ⟨_, g_⟩ := v_.regular
+  exact .defeqDF (same.sound shut takes sane .nil whole_ type_typed.whole holds holds g_ t_) v_
 end Language.Kernel

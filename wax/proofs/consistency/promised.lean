@@ -110,7 +110,7 @@ theorem World.Rests.all_stand (rests : whole.Rests ℓ ground E words) (within :
   obtain ⟨grounded, operated⟩ := rests.stands constant reads.grounded
   by_cases apart : ground id
   · exact (grounded id apart).narrower within
-  refine (rests.based.narrower within).stands apart (rests.part id apart) (fun declared known => ?_) rests.sane
+  refine (rests.based.narrower within).stands apart (fun field => .inl (rests.part id apart field)) (fun declared known => ?_) rests.sane
   obtain ⟨⟨law, by_⟩, _⟩ := (history.each id declared known).resolve_left apart
   have read := reads.each id declared apart known
   have operated_ : ∀ operation, declared.kind = .texts operation → Operated E (words.but constant) world id declared operation := fun operation kind =>
@@ -161,26 +161,18 @@ theorem World.Grew.typed (full : Full E) (rests : whole.Rests ℓ ground E words
       have all_ := rests.all_stand inside_ history before (ih inside_ before)
       have takes : Takes ℓ E (words.but constant) world := fun _ _ _ _ _ _ => all_
       have holds {given_ : String → Metalean.Level ℓ} {t : Term} : Holds E (words.but constant) world given_ #t[] (fun _ => .prop) .none t := ⟨fun _ _ => all_ _, fun _ _ _ known => by simp [Hypotheses.none] at known⟩
-      obtain ⟨sort, level, type_typed, is, _⟩ := licensed.typed
-      have type_whole : declared.type.loose = 0 := type_typed.whole
-      obtain ⟨t_, sort_whole, _, _⟩ := type_typed.sound shut takes rests.sane .nil (holds (given_ := by_name declared.levels levels))
-      obtain ⟨_, s_⟩ := t_.regular
-      have same := (is.sound shut takes rests.sane .nil sort_whole holds holds.held).2.2 s_
-      have lies := Defeq.defeqDF same t_
-      refine ⟨⟨_, lies⟩, fun value is => ?_, fun operation kind => ?_⟩
-      · obtain ⟨_, value_typed, same⟩ := licensed.valued value is
-        obtain ⟨v_, whole_, _, _⟩ := value_typed.sound shut takes rests.sane .nil (holds (given_ := by_name declared.levels levels))
-        obtain ⟨_, g_⟩ := v_.regular
-        exact .defeqDF (same.sound shut takes rests.sane .nil whole_ type_whole holds holds g_ t_) v_
-      · obtain ⟨text, truth, text_known, truth_known, same⟩ := licensed.row _ kind
-        obtain ⟨yes, no, _, truths, there⟩ := truth_known
-        obtain ⟨_, there', _⟩ := inside_.declared there
-        obtain ⟨text_id, rfl⟩ := shut.text _ text_known
-        have typed := operates operation kind levels long _ _ (inside_.text text_known) ⟨yes, no, _, inside_.truths truths, there'⟩
-        obtain ⟨_, lies⟩ := typed.regular
-        have truth_shut := shut.types _ _ there
-        have whole_ : (operation.type (.constant text_id []) truth).loose = 0 := by cases operation <;> simp [Texts.type, Term.loose, show truth.loose = 0 from truth_shut.whole]
-        exact .defeqDF (same.sound shut takes rests.sane .nil whole_ type_whole holds holds lies t_) typed
+      obtain ⟨⟨_, lies⟩, value_⟩ := licensed.stood shut all_ rests.sane (by_name declared.levels levels)
+      have type_whole : declared.type.loose = 0 := let ⟨_, _, typed, _⟩ := licensed.typed; typed.whole
+      refine ⟨⟨_, lies⟩, value_, fun operation kind => ?_⟩
+      obtain ⟨text, truth, text_known, truth_known, same⟩ := licensed.row _ kind
+      obtain ⟨yes, no, _, truths, there⟩ := truth_known
+      obtain ⟨_, there', _⟩ := inside_.declared there
+      obtain ⟨text_id, rfl⟩ := shut.text _ text_known
+      have typed := operates operation kind levels long _ _ (inside_.text text_known) ⟨yes, no, _, inside_.truths truths, there'⟩
+      obtain ⟨_, lies_⟩ := typed.regular
+      have truth_shut := shut.types _ _ there
+      have whole_ : (operation.type (.constant text_id []) truth).loose = 0 := by cases operation <;> simp [Texts.type, Term.loose, show truth.loose = 0 from truth_shut.whole]
+      exact .defeqDF (same.sound shut takes rests.sane .nil whole_ type_whole holds holds lies_ lies) typed
     have now_known : whole.declared id = some declared ∨ declared.kind = .postulate := by
       obtain ⟨now, there, same⟩ := inside.declared (names := declared.levels) (type := declared.type) (kind := declared.kind) (World.with_here (world := world) (id := id) (declared := declared) (block := none))
       rcases same with same | rfl

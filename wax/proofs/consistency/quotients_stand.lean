@@ -75,7 +75,7 @@ theorem Read.made_level (read : parting.Read M η same) (sane : E ⊢ ok) {Γ : 
 /-- Every constant of the quotients stands. -/
 theorem all_stand (at_ : (E.get same).block = Eq.block) (own : (E.get η).eqHead = same) (sane : E ⊢ ok) {ground : Int → Prop} (based : world.Based ground) (declared : parting.Declared world) (apart : ∀ id ∈ parting.ids, ¬ ground id) (read : parting.Read M η same)
     (untyped_ : ∀ id ∈ parting.ids, ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped) : ∀ id ∈ parting.ids, Stands 0 E M world id := fun id among =>
-  based.stands (apart id among) (untyped_ id among) (sane := sane) fun known is => by
+  based.stands (apart id among) (fun field => .inl (untyped_ id among field)) (sane := sane) fun known is => by
     have distinct := read.own
     simp only [ids, List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or] at distinct
     have none_ (levels : List (Metalean.Level 0)) (short : levels.length ≠ known.levels.length) : M.constant id levels = untyped := by

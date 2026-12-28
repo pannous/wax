@@ -256,44 +256,47 @@ theorem World.Came.grew {waits : Int → Prop} (came : world.Came all waits) : �
   | binds _ _ _ _ ih => exact same_told (World.binding_within _ _) rfl rfl rfl ih
 
 /-- The type of equality the quotients are over is one of the equalities. -/
-theorem World.Listed.equating {chains : List Links} {patterns : List Pattern} {equalities : List Equating} (listed : world.Listed chains patterns equalities) (unequal : ∀ pattern ∈ patterns, ∀ id ∈ pattern.types, ¬ pattern.block.Equates id) {equality : Int} {block : Block} (there : world.block equality = some block) (equates : block.Equates equality) : ∃ equating ∈ equalities, equality = equating.type := by
+theorem World.Listed.equating {chains : List Links} {layers : List Layer} {equalities : List Equating} (listed : world.Listed chains layers equalities) (unequal : ∀ pattern, .types pattern ∈ layers → ∀ id ∈ pattern.types, ¬ pattern.block.Equates id) {equality : Int} {block : Block} (there : world.block equality = some block) (equates : block.Equates equality) : ∃ equating ∈ equalities, equality = equating.type := by
   rcases listed.blocks equality (by rw [there]; nofun) with ⟨links, among, rfl⟩ | ⟨pattern, among, type⟩ | is
   · cases (listed.stand _ among).2.block.symm.trans there
     obtain ⟨_, _, _, _, params, _⟩ := equates; cases params
   · obtain rfl := Option.some.inj (((listed.patterned _ among).2.block _ type).symm.trans there)
     exact absurd equates (unequal _ among _ type)
   · exact is
-/-- What belongs to one of these types is a type with cases, one of its cases or its recursor. -/
-theorem World.Listed.cased {chains : List Links} {patterns : List Pattern} {equalities : List Equating} (listed : world.Listed chains patterns equalities) (is : grounds chains patterns equalities id) : world.Cased id := by
-  rcases is with ⟨links, among, inside⟩ | ⟨pattern, among, inside⟩ | ⟨equating, among, inside⟩
+/-- What belongs to one of these types is a type with cases, one of its cases or its recursor; what does not is a value. -/
+theorem World.Listed.cased {chains : List Links} {layers : List Layer} {equalities : List Equating} (listed : world.Listed chains layers equalities) (is : grounds chains layers equalities id) : world.Cased id ∨ ∃ declared, world.declared id = some declared ∧ ((∃ value, declared.kind = .value value) ∨ declared.kind = .opaque) := by
+  rcases is with ⟨links, among, inside⟩ | ⟨pattern | one, among, inside⟩ | ⟨equating, among, inside⟩
   · obtain ⟨_, declared⟩ := listed.stand _ among
     obtain ⟨one, there, rfl⟩ := List.mem_map.mp inside
     have known := declared.each _ there
     simp only [Links.added, List.mem_cons, List.mem_append, List.mem_map, List.not_mem_nil, or_false] at there
     rcases there with (rfl | ⟨_, _, rfl⟩) | rfl
-    · exact .inl (by rw [declared.block]; nofun)
-    · exact .inr ⟨_, known, .inl ⟨_, _, rfl⟩⟩
-    · exact .inr ⟨_, known, .inr ⟨_, rfl⟩⟩
+    · exact .inl (.inl (by rw [declared.block]; nofun))
+    · exact .inl (.inr ⟨_, known, .inl ⟨_, _, rfl⟩⟩)
+    · exact .inl (.inr ⟨_, known, .inr ⟨_, rfl⟩⟩)
   · obtain ⟨_, declared⟩ := listed.patterned _ among
     have there := inside
     obtain ⟨one, among_, rfl⟩ := List.mem_map.mp inside
     have known := declared.each _ among_
     rcases declared.kinds there known with ⟨type, _⟩ | kind | ⟨_, _, kind⟩
-    · exact .inl (by rw [declared.block _ type]; nofun)
-    · exact .inr ⟨_, known, .inl kind⟩
-    · exact .inr ⟨_, known, .inr ⟨_, kind⟩⟩
+    · exact .inl (.inl (by rw [declared.block _ type]; nofun))
+    · exact .inl (.inr ⟨_, known, .inl kind⟩)
+    · exact .inl (.inr ⟨_, known, .inr ⟨_, kind⟩⟩)
+  · cases List.mem_singleton.mp inside
+    obtain ⟨there, _, kind⟩ := listed.valued one among
+    exact .inr ⟨_, there, kind.imp_left fun kind => ⟨_, kind⟩⟩
   · obtain ⟨_, declared⟩ := listed.equated _ among
     have each := declared.each
     simp only [Equating.added, List.forall_mem_cons] at each
     simp only [Equating.ids, List.mem_cons, List.not_mem_nil, or_false] at inside
     rcases inside with rfl | rfl | rfl
-    · exact .inl (by rw [declared.block]; nofun)
-    · exact .inr ⟨_, each.2.1, .inl ⟨_, _, rfl⟩⟩
-    · exact .inr ⟨_, each.2.2.1, .inr ⟨_, rfl⟩⟩
+    · exact .inl (.inl (by rw [declared.block]; nofun))
+    · exact .inl (.inr ⟨_, each.2.1, .inl ⟨_, _, rfl⟩⟩)
+    · exact .inl (.inr ⟨_, each.2.2.1, .inr ⟨_, rfl⟩⟩)
 /-- A settled world that came by the rules, whose types with cases are these with their cases and recursors, an equality listed as one, is as `consistent_world` asks, its quotients too; and where it supposes nothing, each postulate is one of these types, the type of the texts, one of the quotients or of their type. -/
-theorem World.Came.linked {waits : Int → Prop} {chains : List Links} {patterns : List Pattern} {equalities : List Equating} (came : world.Came all waits) (settled : world.Settled) (listed : world.Listed chains patterns equalities) (unequal : ∀ pattern ∈ patterns, ∀ id ∈ pattern.types, ¬ pattern.block.Equates id)
-    (cased : ∀ id declared, world.declared id = some declared → ((∃ of fields, declared.kind = .case of fields) ∨ ∃ facts, declared.kind = .recursor facts) → grounds chains patterns equalities id) :
-    ∃ parting, world.Linked chains patterns equalities ∧ world.Divided chains patterns equalities parting ∧ (∃ values, world.Grew (world.basis chains patterns equalities parting) (all.beside (world.basis chains patterns equalities parting)) values) ∧
+theorem World.Came.linked {waits : Int → Prop} {chains : List Links} {layers : List Layer} {equalities : List Equating} (came : world.Came all waits) (settled : world.Settled) (listed : world.Listed chains layers equalities) (unequal : ∀ pattern, .types pattern ∈ layers → ∀ id ∈ pattern.types, ¬ pattern.block.Equates id)
+    (cased : ∀ id declared, world.declared id = some declared → ((∃ of fields, declared.kind = .case of fields) ∨ ∃ facts, declared.kind = .recursor facts) → grounds chains layers equalities id) :
+    ∃ parting, world.Linked chains layers equalities ∧ world.Divided chains layers equalities parting ∧ (∃ values, world.Grew (world.basis chains layers equalities parting) (all.beside (world.basis chains layers equalities parting)) values) ∧
       (world.Supposes_nothing → ∀ id declared, world.declared id = some declared → declared.kind = .postulate → world.block id ≠ none ∨ world.text = some (.constant id []) ∨ (∃ one ∈ parting, id ∈ one.ids) ∨ declared.type = Quotients.former) := by
   have kept := came.kept
   obtain ⟨parting, keeps, grew⟩ := came.grew
@@ -306,17 +309,19 @@ theorem World.Came.linked {waits : Int → Prop} {chains : List Links} {patterns
     · have blockless := (apart id inside).1
       obtain ⟨entry, among, rfl⟩ := List.mem_map.mp (Parting.blockless.2 ▸ inside)
       have known := declared.each _ among
-      have which : entry.2.1.levels ≠ [] ∧ (∀ of fields, entry.2.1.kind ≠ .case of fields) ∧ ∀ facts, entry.2.1.kind ≠ .recursor facts := by
+      have which : entry.2.1.levels ≠ [] ∧ (∀ of fields, entry.2.1.kind ≠ .case of fields) ∧ (∀ facts, entry.2.1.kind ≠ .recursor facts) ∧ (∀ value, entry.2.1.kind ≠ .value value) ∧ entry.2.1.kind ≠ .opaque := by
         simp only [Parting.added, Quotients.parts, Quotients.entries, List.zip_cons_cons, List.zip_nil_right, List.mem_cons, List.not_mem_nil, or_false] at among
-        rcases among with rfl | rfl | rfl | rfl <;> exact ⟨nofun, nofun, nofun⟩
+        rcases among with rfl | rfl | rfl | rfl <;> exact ⟨nofun, nofun, nofun, nofun, nofun⟩
       rcases is with is | is
-      · rcases listed.cased is with is | ⟨_, there, kinds⟩
+      · rcases listed.cased is with (is | ⟨_, there, kinds⟩) | ⟨_, there, kinds⟩
         · exact is blockless
         · cases known.symm.trans there
-          exact kinds.elim (fun ⟨_, _, kind⟩ => which.2.1 _ _ kind) fun ⟨_, kind⟩ => which.2.2 _ kind
+          exact kinds.elim (fun ⟨_, _, kind⟩ => which.2.1 _ _ kind) fun ⟨_, kind⟩ => which.2.2.1 _ kind
+        · cases known.symm.trans there
+          exact kinds.elim (fun ⟨_, kind⟩ => which.2.2.2.1 _ kind) which.2.2.2.2
       · obtain ⟨_, same, there, _⟩ := texts _ is
         cases same; rw [Option.some.inj (known.symm.trans there)] at which; exact which.1 rfl
-  · exact (listed.blocks id is).imp (fun ⟨links, among, same⟩ => ⟨links, among, same ▸ List.mem_map.mpr ⟨_, List.mem_cons_self, rfl⟩⟩) (Or.imp (fun ⟨pattern, among, type⟩ => ⟨pattern, among, Pattern.types_among type⟩) fun ⟨equating, among, same⟩ => ⟨equating, among, same ▸ List.mem_cons_self⟩)
+  · exact (listed.blocks id is).imp (fun ⟨links, among, same⟩ => ⟨links, among, same ▸ List.mem_map.mpr ⟨_, List.mem_cons_self, rfl⟩⟩) (Or.imp (fun ⟨pattern, among, type⟩ => ⟨.types pattern, among, Pattern.types_among type⟩) fun ⟨equating, among, same⟩ => ⟨equating, among, same ▸ List.mem_cons_self⟩)
   · rcases supposes id declared known kind with is | is | ⟨maker, is, same⟩
     · exact .inl is
     · exact .inr (.inl is)

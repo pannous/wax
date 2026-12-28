@@ -42,10 +42,22 @@ def World.Lets (world : World) (ground : Int → Prop) : Prop := ∀ id declared
 
 /-! ### The types with cases a world holds, and what is told of them -/
 
-/-- The constants of these types, those without parameters, those with, and the equalities. -/
-def grounds (chains : List Links) (patterns : List Pattern) (equalities : List Equating) (id : Int) : Prop := (∃ links ∈ chains, id ∈ links.ids) ∨ (∃ pattern ∈ patterns, id ∈ pattern.ids) ∨ ∃ equating ∈ equalities, id ∈ equating.ids
+/-- A definition, a law or an opaque value, and its value. -/
+structure Valued where
+  id : Int
+  declared : Declared
+  value : Term
+/-- What a world has besides, one after the other: types declared together, or a value. -/
+inductive Layer where
+  | types (pattern : Pattern)
+  | value (one : Valued)
+def Layer.ids : Layer → List Int
+  | .types pattern => pattern.ids
+  | .value one => [one.id]
+/-- The constants of these types, those without parameters, those with and the values between them, and the equalities. -/
+def grounds (chains : List Links) (layers : List Layer) (equalities : List Equating) (id : Int) : Prop := (∃ links ∈ chains, id ∈ links.ids) ∨ (∃ layer ∈ layers, id ∈ layer.ids) ∨ ∃ equating ∈ equalities, id ∈ equating.ids
 /-- What such a world is read from: the constants of its types, and the type of the texts. -/
-def World.ground (world : World) (chains : List Links) (patterns : List Pattern) (equalities : List Equating) (id : Int) : Prop := grounds chains patterns equalities id ∨ world.text = some (.constant id [])
+def World.ground (world : World) (chains : List Links) (layers : List Layer) (equalities : List Equating) (id : Int) : Prop := grounds chains layers equalities id ∨ world.text = some (.constant id [])
 open Classical in
 /-- The world with no other declarations than these. -/
 noncomputable def World.only (world : World) (among : Int → Prop) : World :=
@@ -53,25 +65,33 @@ noncomputable def World.only (world : World) (among : Int → Prop) : World :=
 theorem World.only_declared {among : Int → Prop} {id : Int} {declared : Declared} : (world.only among).declared id = some declared ↔ among id ∧ world.declared id = some declared := by simp [World.only]
 theorem World.only_block {among : Int → Prop} {id : Int} {block : Block} : (world.only among).block id = some block ↔ among id ∧ world.block id = some block := by simp [World.only]
 theorem World.only_within {among : Int → Prop} : (world.only among).Within world := ⟨fun is => ⟨_, (World.only_declared.mp is).2, .inr rfl⟩, fun is => (World.only_block.mp is).2, False.elim, id, id, id, id, id⟩
-/-- These types, the last declared first: each is more than links.lean has, shares no constant with those before it, and is let in by a world that declares these alone, beside the types without parameters, the equalities and the type of the texts. -/
-inductive World.Laid (world : World) (chains : List Links) (equalities : List Equating) : List Pattern → Prop
+/-- A value is let in by the world before it, where all it names is declared. -/
+structure Valued.Fits (one : Valued) (world before : World) : Prop where
+  declared : world.declared one.id = some one.declared
+  licensed : ∃ law, one.declared.kind.By law (some one.value) ∧ Licensed before .none one.declared law (some one.value)
+  names : ∀ used, Uses [one.declared.type, one.value] used → before.declared used ≠ none
+/-- The world has it, and the world before lets it in; types are more than links.lean has. -/
+def Layer.Fits (world before : World) : Layer → Prop
+  | .types pattern => pattern.Right ∧ pattern.Declared world ∧ pattern.Wider ∧ pattern.Fits before
+  | .value one => one.Fits world before
+/-- These types and values, the last first: each shares no constant with those before it, and is let in by a world that declares these alone, beside the types without parameters, the equalities and the type of the texts. -/
+inductive World.Laid (world : World) (chains : List Links) (equalities : List Equating) : List Layer → Prop
   | none : world.Laid chains equalities []
-  | more {pattern : Pattern} {older : List Pattern} : world.Laid chains equalities older → pattern.Right → pattern.Declared world → pattern.Wider → (∀ id ∈ pattern.ids, ¬ world.ground chains older equalities id) →
-      pattern.Fits (world.only (world.ground chains older equalities)) → world.Laid chains equalities (pattern :: older)
+  | more {layer : Layer} {older : List Layer} : world.Laid chains equalities older → (∀ id ∈ layer.ids, ¬ world.ground chains older equalities id) → layer.Fits world (world.only (world.ground chains older equalities)) → world.Laid chains equalities (layer :: older)
 /-- These are all types with cases a world has, no two of them sharing an id; and nothing in it computes at once. -/
-structure World.Listed (world : World) (chains : List Links) (patterns : List Pattern) (equalities : List Equating) : Prop where
+structure World.Listed (world : World) (chains : List Links) (layers : List Layer) (equalities : List Equating) : Prop where
   stand : ∀ links ∈ chains, links.Right ∧ links.Declared world
   apart : chains.Pairwise fun one other => ∀ id ∈ one.ids, id ∉ other.ids
   equated : ∀ equating ∈ equalities, equating.Right ∧ equating.Declared world
   equalities_apart : equalities.Pairwise fun one other => ∀ id ∈ one.ids, id ∉ other.ids
   unlike : ∀ equating ∈ equalities, ∀ id ∈ equating.ids, ∀ links ∈ chains, id ∉ links.ids
-  laid : world.Laid chains equalities patterns
-  blocks : ∀ id, world.block id ≠ none → (∃ links ∈ chains, id = links.type) ∨ (∃ pattern ∈ patterns, id ∈ pattern.types) ∨ ∃ equating ∈ equalities, id = equating.type
+  laid : world.Laid chains equalities layers
+  blocks : ∀ id, world.block id ≠ none → (∃ links ∈ chains, id = links.type) ∨ (∃ pattern, .types pattern ∈ layers ∧ id ∈ pattern.types) ∨ ∃ equating ∈ equalities, id = equating.type
   shortcuts : ∀ id kind, ¬ world.shortcut id kind
 section
-variable {chains : List Links} {patterns older : List Pattern} {equalities : List Equating}
-theorem World.ground_more {pattern : Pattern} {id : Int} : world.ground chains (pattern :: patterns) equalities id ↔ id ∈ pattern.ids ∨ world.ground chains patterns equalities id := by
-  have first : (∃ one ∈ pattern :: patterns, id ∈ one.ids) ↔ id ∈ pattern.ids ∨ ∃ one ∈ patterns, id ∈ one.ids := by simp
+variable {chains : List Links} {layers older : List Layer} {equalities : List Equating}
+theorem World.ground_more {layer : Layer} {id : Int} : world.ground chains (layer :: layers) equalities id ↔ id ∈ layer.ids ∨ world.ground chains layers equalities id := by
+  have first : (∃ one ∈ layer :: layers, id ∈ one.ids) ↔ id ∈ layer.ids ∨ ∃ one ∈ layers, id ∈ one.ids := by simp
   unfold World.ground grounds; rw [first]
   constructor
   · rintro ((is | (is | is) | is) | is)
@@ -87,34 +107,42 @@ theorem World.ground_more {pattern : Pattern} {id : Int} : world.ground chains (
     · exact .inl (.inr (.inr is))
     · exact .inr is
 /-- Each of them, and what was there before it. -/
-theorem World.Laid.each (laid : world.Laid chains equalities patterns) : ∀ pattern ∈ patterns, pattern.Right ∧ pattern.Declared world ∧ pattern.Wider ∧ (∀ id ∈ pattern.ids, ¬ world.ground chains [] equalities id) ∧
-    ∃ older, (∀ id, world.ground chains older equalities id → world.ground chains patterns equalities id) ∧ (∀ id ∈ pattern.ids, ¬ world.ground chains older equalities id) ∧ pattern.Fits (world.only (world.ground chains older equalities)) := by
+theorem World.Laid.each (laid : world.Laid chains equalities layers) : ∀ layer ∈ layers, (∀ id ∈ layer.ids, ¬ world.ground chains [] equalities id) ∧
+    ∃ older, (∀ id, world.ground chains older equalities id → world.ground chains layers equalities id) ∧ (∀ id ∈ layer.ids, ¬ world.ground chains older equalities id) ∧ layer.Fits world (world.only (world.ground chains older equalities)) := by
   induction laid with
   | none => exact nofun
-  | @more first older _ right declared some_ apart fits ih =>
-    intro pattern among
+  | @more first older _ apart fits ih =>
+    intro layer among
     rcases List.mem_cons.mp among with rfl | among
-    · exact ⟨right, declared, some_, fun id inside is => apart id inside (is.imp_left fun is => is.imp_right fun is => is.imp_left fun ⟨_, none_, _⟩ => nomatch none_), _, fun _ is => World.ground_more.mpr (.inr is), apart, fits⟩
-    · obtain ⟨a, b, c, d, before, less, e⟩ := ih pattern among
-      exact ⟨a, b, c, d, before, fun id is => World.ground_more.mpr (.inr (less id is)), e⟩
+    · exact ⟨fun id inside is => apart id inside (is.imp_left fun is => is.imp_right fun is => is.imp_left fun ⟨_, none_, _⟩ => nomatch none_), _, fun _ is => World.ground_more.mpr (.inr is), apart, fits⟩
+    · obtain ⟨start, before, less, rest⟩ := ih layer among
+      exact ⟨start, before, fun id is => World.ground_more.mpr (.inr (less id is)), rest⟩
 /-- Two that share a constant are one. -/
-theorem World.Laid.once (laid : world.Laid chains equalities patterns) : ∀ one ∈ patterns, ∀ other ∈ patterns, ∀ id ∈ one.ids, id ∈ other.ids → one = other := by
+theorem World.Laid.once (laid : world.Laid chains equalities layers) : ∀ one ∈ layers, ∀ other ∈ layers, ∀ id ∈ one.ids, id ∈ other.ids → one = other := by
   induction laid with
   | none => exact nofun
-  | @more first older _ _ _ _ apart _ ih =>
+  | @more first older _ apart _ ih =>
     intro one among other among' id inside inside'
     rcases List.mem_cons.mp among with rfl | before <;> rcases List.mem_cons.mp among' with rfl | before'
     · rfl
     · exact absurd (.inl (.inr (.inl ⟨_, before', inside'⟩))) (apart id inside)
     · exact absurd (.inl (.inr (.inl ⟨_, before, inside⟩))) (apart id inside')
     · exact ih one before other before' id inside inside'
-theorem World.Listed.patterned (listed : world.Listed chains patterns equalities) : ∀ pattern ∈ patterns, pattern.Right ∧ pattern.Declared world := fun pattern among => let ⟨right, declared, _⟩ := listed.laid.each pattern among; ⟨right, declared⟩
-theorem World.Listed.between (listed : world.Listed chains patterns equalities) : ∀ links ∈ chains, ∀ pattern ∈ patterns, ∀ id ∈ links.ids, id ∉ pattern.ids := fun _ among pattern among' id inside inside' => (listed.laid.each pattern among').2.2.2.1 id inside' (.inl (.inl ⟨_, among, inside⟩))
-theorem World.Listed.beside (listed : world.Listed chains patterns equalities) : ∀ equating ∈ equalities, ∀ id ∈ equating.ids, ¬ ((∃ links ∈ chains, id ∈ links.ids) ∨ ∃ pattern ∈ patterns, id ∈ pattern.ids) := fun _ among id inside is =>
-  is.elim (fun ⟨_, among', inside'⟩ => listed.unlike _ among id inside _ among' inside') fun ⟨pattern, among', inside'⟩ => (listed.laid.each pattern among').2.2.2.1 id inside' (.inl (.inr (.inr ⟨_, among, inside⟩)))
+theorem World.Listed.patterned (listed : world.Listed chains layers equalities) : ∀ pattern, .types pattern ∈ layers → pattern.Right ∧ pattern.Declared world := fun _ among => let ⟨_, _, _, _, right, declared, _⟩ := listed.laid.each _ among; ⟨right, declared⟩
+/-- What a value is declared as is no type with cases, none of its cases and no recursor. -/
+theorem World.Listed.valued (listed : world.Listed chains layers equalities) : ∀ one, .value one ∈ layers → world.declared one.id = some one.declared ∧ one.declared.Lone ∧ (one.declared.kind = .value one.value ∨ one.declared.kind = .opaque) := fun _ among => by
+  obtain ⟨_, _, _, _, declared, ⟨_, by_, licensed⟩, _⟩ := listed.laid.each _ among
+  refine ⟨declared, Declared.lone_by by_ licensed.owns, ?_⟩
+  generalize Declared.kind _ = kind at by_
+  cases by_ with
+  | value => exact .inl rfl
+  | «opaque» => exact .inr rfl
+theorem World.Listed.between (listed : world.Listed chains layers equalities) : ∀ links ∈ chains, ∀ layer ∈ layers, ∀ id ∈ links.ids, id ∉ layer.ids := fun _ among layer among' id inside inside' => (listed.laid.each layer among').1 id inside' (.inl (.inl ⟨_, among, inside⟩))
+theorem World.Listed.beside (listed : world.Listed chains layers equalities) : ∀ equating ∈ equalities, ∀ id ∈ equating.ids, ¬ ((∃ links ∈ chains, id ∈ links.ids) ∨ ∃ layer ∈ layers, id ∈ layer.ids) := fun _ among id inside is =>
+  is.elim (fun ⟨_, among', inside'⟩ => listed.unlike _ among id inside _ among' inside') fun ⟨layer, among', inside'⟩ => (listed.laid.each layer among').1 id inside' (.inl (.inr (.inr ⟨_, among, inside⟩)))
 end
 /-- What such a world is told of: the truths are the two cases of one of these types, the counts another, the int's cases two constants, and the texts are of a type without cases. -/
-structure World.Linked (world : World) (chains : List Links) (patterns : List Pattern) (equalities : List Equating) : Prop extends world.Listed chains patterns equalities where
+structure World.Linked (world : World) (chains : List Links) (layers : List Layer) (equalities : List Equating) : Prop extends world.Listed chains layers equalities where
   settled : world.Settled
   counts : ∀ counting, world.counting = some counting → ∃ links ∈ chains, ∃ zero successor : Fin links.cases.length, links.names = [] ∧ links.cases[zero].2 = false ∧ links.cases[successor].2 = true ∧
     counting.number = .constant links.type [] ∧ counting.zero = .constant links.cases[zero].1 [] ∧ counting.successor = .constant links.cases[successor].1 [] ∧ world.truths = some (counting.yes, counting.no)
@@ -137,20 +165,20 @@ structure Declared (parting : Parting) (world : World) : Prop where
   made : world.made = some parting.maker
 end Parting
 /-- What a world is read from: its ground, and its quotients where it has them. -/
-def World.basis (world : World) (chains : List Links) (patterns : List Pattern) (equalities : List Equating) (parting : Option Parting) (id : Int) : Prop := world.ground chains patterns equalities id ∨ ∃ one ∈ parting, id ∈ one.ids
+def World.basis (world : World) (chains : List Links) (layers : List Layer) (equalities : List Equating) (parting : Option Parting) (id : Int) : Prop := world.ground chains layers equalities id ∨ ∃ one ∈ parting, id ∈ one.ids
 /-- These are the quotients a world has: over one of its equalities, under ids of their own. -/
-structure World.Divided (world : World) (chains : List Links) (patterns : List Pattern) (equalities : List Equating) (parting : Option Parting) : Prop where
+structure World.Divided (world : World) (chains : List Links) (layers : List Layer) (equalities : List Equating) (parting : Option Parting) : Prop where
   right : ∀ one ∈ parting, one.ids.Nodup ∧ one.Declared world ∧ ∃ equating ∈ equalities, one.equality = equating.type
-  apart : ∀ one ∈ parting, ∀ id ∈ one.ids, ¬ world.ground chains patterns equalities id
-theorem World.undivided {world : World} {chains : List Links} {patterns : List Pattern} {equalities : List Equating} : world.Divided chains patterns equalities none := ⟨nofun, nofun⟩
+  apart : ∀ one ∈ parting, ∀ id ∈ one.ids, ¬ world.ground chains layers equalities id
+theorem World.undivided {world : World} {chains : List Links} {layers : List Layer} {equalities : List Equating} : world.Divided chains layers equalities none := ⟨nofun, nofun⟩
 /-- A case that holds a value of the type itself, or none. -/
 def Links.Own (type : Int) (fields : Nat) (of : Term) : Prop := fields = 0 ∨ of = .pi (.constant type []) (.constant type [])
 /-- A type of two such cases, without level parameters, is one of the types without parameters, with these cases. -/
-theorem World.Listed.two {chains : List Links} {patterns : List Pattern} {equalities : List Equating} (listed : world.Listed chains patterns equalities) {type one two : Int} {fields fields' : Nat} {of of' : Term} {plain : Bool} (is : world.block type = some ⟨[], 0, [⟨type, 0, [⟨one, fields, of⟩, ⟨two, fields', of'⟩]⟩], plain⟩)
+theorem World.Listed.two {chains : List Links} {layers : List Layer} {equalities : List Equating} (listed : world.Listed chains layers equalities) {type one two : Int} {fields fields' : Nat} {of of' : Term} {plain : Bool} (is : world.block type = some ⟨[], 0, [⟨type, 0, [⟨one, fields, of⟩, ⟨two, fields', of'⟩]⟩], plain⟩)
     (own : Links.Own type fields of) (own' : Links.Own type fields' of') : ∃ links ∈ chains, type = links.type ∧ links.names = [] ∧ ∃ holds holds', links.cases = [(one, holds), (two, holds')] ∧ fields = holds.toNat ∧ fields' = holds'.toNat := by
   obtain ⟨links, among, rfl⟩ : ∃ links ∈ chains, type = links.type := (listed.blocks _ (by rw [is]; nofun)).resolve_right fun other => by
     rcases other with ⟨pattern, among, same⟩ | ⟨equating, among, same⟩
-    · obtain ⟨_, declared, some_, _, older, _, apart, fits⟩ := listed.laid.each _ among
+    · obtain ⟨_, older, _, apart, _, declared, some_, fits⟩ := listed.laid.each _ among
       have whole := Option.some.inj ((declared.block _ same).symm.trans is)
       have params : pattern.params = 0 := congrArg Block.parameters whole
       have families := congrArg Block.families whole
@@ -203,7 +231,7 @@ theorem World.Listed.two {chains : List Links} {patterns : List Pattern} {equali
         cases t <;> simp [Term.renumbered] at first; obtain ⟨rfl, rfl⟩ := first; rfl
       have known := fits.names.fields kin (by simp [alone]) shape inside 0 more type (by rw [first]; rfl)
       obtain ⟨_, known⟩ := Option.ne_none_iff_exists'.mp known
-      exact apart type (by rw [Pattern.ids, Pattern.added, alone]; simp [Pattern.own, kin_type]) (World.only_declared.mp known).1
+      exact apart type (by rw [Layer.ids, Pattern.ids, Pattern.added, alone]; simp [Pattern.own, kin_type]) (World.only_declared.mp known).1
     · exact absurd (congrArg Block.parameters (Option.some.inj ((same ▸ (listed.equated _ among).2.block).symm.trans is))) (by decide : ¬ (2 = 0))
   have same := Option.some.inj (((listed.stand _ among).2.block).symm.trans is)
   simp only [Links.block, Block.mk.injEq, List.cons.injEq, Family.mk.injEq, true_and, and_true] at same
@@ -213,7 +241,7 @@ theorem World.Listed.two {chains : List Links} {patterns : List Pattern} {equali
   obtain ⟨⟨rfl, rfl, _⟩, rfl, rfl, _⟩ := cases_
   exact ⟨b, d, rfl, rfl, rfl⟩
 /-- The counts are so where the rules let them in. -/
-theorem World.Listed.counted {chains : List Links} {patterns : List Pattern} {equalities : List Equating} (listed : world.Listed chains patterns equalities) {counting : Counting} (of : counting.Of world) : ∃ links ∈ chains, ∃ zero successor : Fin links.cases.length, links.names = [] ∧ links.cases[zero].2 = false ∧ links.cases[successor].2 = true ∧
+theorem World.Listed.counted {chains : List Links} {layers : List Layer} {equalities : List Equating} (listed : world.Listed chains layers equalities) {counting : Counting} (of : counting.Of world) : ∃ links ∈ chains, ∃ zero successor : Fin links.cases.length, links.names = [] ∧ links.cases[zero].2 = false ∧ links.cases[successor].2 = true ∧
     counting.number = .constant links.type [] ∧ counting.zero = .constant links.cases[zero].1 [] ∧ counting.successor = .constant links.cases[successor].1 [] ∧ world.truths = some (counting.yes, counting.no) := by
   obtain ⟨_, _, _, _, number, zero, successor, truths, is⟩ := of
   obtain ⟨links, among, rfl, names, holds, holds', cases_, a, b⟩ := listed.two is (.inl rfl) (.inr (by rw [number]))
@@ -221,7 +249,7 @@ theorem World.Listed.counted {chains : List Links} {patterns : List Pattern} {eq
   cases holds' <;> cases b
   exact ⟨links, among, ⟨0, by simp [cases_]⟩, ⟨1, by simp [cases_]⟩, names, by simp [cases_], by simp [cases_], number, by simp [cases_, zero], by simp [cases_, successor], truths⟩
 /-- And so are the truths. -/
-theorem World.Listed.truthed {chains : List Links} {patterns : List Pattern} {equalities : List Equating} (listed : world.Listed chains patterns equalities) {yes no : Term} (truths : world.Truths yes no) : ∃ links ∈ chains, ∃ one two : Fin links.cases.length, links.names = [] ∧ links.cases[one].2 = false ∧ links.cases[two].2 = false ∧ yes = .constant links.cases[one].1 [] ∧ no = .constant links.cases[two].1 [] := by
+theorem World.Listed.truthed {chains : List Links} {layers : List Layer} {equalities : List Equating} (listed : world.Listed chains layers equalities) {yes no : Term} (truths : world.Truths yes no) : ∃ links ∈ chains, ∃ one two : Fin links.cases.length, links.names = [] ∧ links.cases[one].2 = false ∧ links.cases[two].2 = false ∧ yes = .constant links.cases[one].1 [] ∧ no = .constant links.cases[two].1 [] := by
   obtain ⟨_, _, _, _, rfl, rfl, is | is⟩ := truths <;> obtain ⟨links, among, _, names, holds, holds', cases_, a, b⟩ := listed.two is (.inl rfl) (.inl rfl) <;> cases holds <;> cases a <;> cases holds' <;> cases b
   · exact ⟨links, among, ⟨0, by simp [cases_]⟩, ⟨1, by simp [cases_]⟩, names, by simp [cases_], by simp [cases_], by simp [cases_], by simp [cases_]⟩
   · exact ⟨links, among, ⟨1, by simp [cases_]⟩, ⟨0, by simp [cases_]⟩, names, by simp [cases_], by simp [cases_], by simp [cases_], by simp [cases_]⟩
