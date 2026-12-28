@@ -1,0 +1,46 @@
+# Hosting of Wax programs  
+
+`wax deploy app.wax` puts a program's routes at `https://<name>.lambda.pannous.com`; `wax deploy --remove <name>` takes  
+them away. The command is lib/lambda/command.wax, the service is web/hosting.  
+
+## The way of a program  
+
+1. `wax deploy` compiles it on the author's machine into one module, with the loop that answers its routes  
+   (lib/lambda/answers.wax). The server never compiles Wax: a small program takes over 2 GB to compile and 85 MB to run.  
+2. It sends the module with the session of the hosting's GitHub login. The login asks GitHub for no rights; its session  
+   is kept in `~/.config/wax/logins/<service>`, a file for each service, read by curl itself, so no process list shows it.  
+   It goes over https alone, and no redirect is followed. A GitHub token is refused by the service without being passed on.  
+3. The daemon (wax_lambda.py) asks the login's `/me` whose session it is, takes a WebAssembly module and nothing else, and  
+   starts the program's unit, wax-lambda@.service. `wax --sandbox` turns the module into machine code in there.  
+4. Each request goes through a named pipe into the program's standard input, `<mark> <bytes>` and the bytes; the answer  
+   comes out of its standard output the same way. The mark is new for each request; what else is printed is the log.  
+
+A program answers one request at a time, 32 may wait. It starts at its first request, keeps its variables while it  
+runs, and stops after 15 minutes without a request. A failed deploy leaves the program that was there before.  
+
+## What holds a program  
+
+- Two layers, each enough alone: `wax --sandbox` (no process, no C, no file outside its folder) and the unit.  
+- Network: the unit denies all of 127.0.0.0/8, ::1, the private and link-local ranges and each address of the machine,  
+  with no exception; the pipes need none. The installer writes the machine's addresses, so none is in the repository. The filter sees  
+  packets, so a public name of a private address is refused as well. Names are looked up at a public resolver.  
+- 192 MB of memory (a 64 MB heap), half a processor, 64 tasks, 30 s for an answer (60 s for the first, which starts it), 1 MB  
+  asked, 16 MB answered, a module of 4 MB.  
+- Disk: 64 MB each, on a filesystem of a fixed size, so the server's own disk never fills. A program whose share is full stops at  
+  its next write and starts again at the next request.  
+- 20 programs, 5 for each user.  
+
+## The server  
+
+Linux with systemd 258 or newer, wax's package, python3, curl. As root in a copy of web/hosting:  
+
+    ./install.sh --domain lambda.pannous.com --identity <the login's /me>  
+
+The web server in front ends TLS and hands `<domain>/native/…` and `*.<domain>` to 127.0.0.1:8891 with the Host header kept; it asks  
+`/native/ask?domain=…` before it gets a certificate for a name.  
+
+## Tests  
+
+`.github/workflows/hosting.yml` installs it on a Linux machine with a systemd as new as the server's and asks it as people do  
+(web/hosting/test_hosting.py): deploys, answers, refusals and each limit reached once. isolation.py runs in a program's unit  
+in wax's place, so the unit is tested without the sandbox.  
