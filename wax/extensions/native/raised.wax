@@ -29,7 +29,7 @@ compiled_with_places(program: text, code: text) as bool := {
 	done
 }
 /* The line and column of the innermost of those calls in the program's own files, not in wax's own library and types,
-   written below the raise's text with its source, `fails.wax line 4:2: if n % 2 == 1 { raise "odd ${n}" }`. */
+   written below the raise's text with its source, `fails.wax:4:2: if n % 2 == 1 { raise "odd ${n}" }`. */
 raise_place_said(program: text, code: text) := {
 	global module_file
 	global raised_calls
@@ -44,6 +44,6 @@ raise_place_said(program: text, code: text) := {
 	line = int(place#4)
 	given = place#6 == STANDARD_INPUT_PATH
 	source = (if given then code else file_text(place#6)).split("\n")
-	named = if given then "" else place#6.split("/").last + " "
-	eprint("${named}line ${line}:${place#5}: ${(source#line).trim()}")
+	named = if given then "line " else place#6.split("/").last + ":"
+	eprint("${named}${line}:${place#5}: ${(source#line).trim()}")
 }

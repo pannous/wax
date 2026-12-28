@@ -24,7 +24,7 @@ COMPILE_REFUSAL_IS_OUTPUT := " || true"
 # what the server answers: the whole text of a file at each change (textDocumentSync 1)
 CAPABILITIES := { "textDocumentSync": 1, "definitionProvider": yes, "hoverProvider": yes }
 # what stands between the file and the place in a refusal
-REFUSED_AT := " line "
+REFUSED_AT := ":"
 SERVER_NAME := "wax"
 /* the operators of a definition, `sq(a) := a * a`, `x = 1`, `count: 3`, and the words before a defined name,
    `def f(x) {…}`, `global g = 2`, `enum E {…}` */
@@ -106,7 +106,7 @@ published(uri: text, diagnostics: list<any>) := sent({
 })
 /* the compiler's refusal of a text, none when it compiles: the text is written beside its file, so that its `use`s
    resolve from the file's folder, compiled without running and removed again. The compiler's first line reads
-   `<file as written> line <line>:<column>: <sentence>`, the file named from the folder the compile runs in */
+   `<file as written>:<line>:<column>: <sentence>`, the file named from the folder the compile runs in */
 diagnostics_of(uri: text, source: text) as list<any> := {
 	checked = path_of(uri) + CHECK_SUFFIX
 	write(checked, source)

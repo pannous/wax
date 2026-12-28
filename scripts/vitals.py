@@ -68,7 +68,7 @@ TEST_LINE = re.compile(r"(\d+) ✓, (\d+) ✗")
 COVERAGE_LINE = re.compile(r"^coverage: lib modules (\d+)/(\d+), samples (\d+)/(\d+) at (\w+) (.+)$", re.MULTILINE)
 CENSUS_LINE = re.compile(r"(\d+) statements, (\d+) lowered, (\d+) bound(?:, typed: (\w+), emitted: (\w+))?")  # a preload file has no typed/emitted: it is typed by function
 CENSUS_TOTAL = re.compile(r"(\d+) of (\d+) files typed whole, (\d+) of (\d+) functions typed")
-REFUSAL_POSITION = re.compile(r"^\S+ line \d+:\d+: ")  # the file and place a refusal names, which differ per use
+REFUSAL_POSITION = re.compile(r"^\S+:\d+:\d+: ")  # the file and place a refusal names, which differ per use
 
 
 def git(*args):

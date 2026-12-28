@@ -64,7 +64,7 @@ no_addresses = ["file://" + absolute_path(staged("secret.txt")), "@" + absolute_
 asked = no_addresses.map(url => untrusted("filed", "use net\nprint fetch(${show(url)})")) + no_addresses.map(url => untrusted("filed_by_c", "sandbox_requested(url: text, headers: text, body: text, posting: i64): bytes from 'c'\nprint sandbox_requested(${show(url)}, \"\", \"\", 0)"))
 check("a file is no address", asked.filter(said => said.status == 0 or said.out.contains("host: secret") or said.out.contains("secret\n")).map(said => said.out), [])
 command("kill ${server}")
-check("a failing program says its line", untrusted("failing", "x = 1\nraise \"stopped\"").out.contains("failing.wax line 2"), yes)
+check("a failing program says its line", untrusted("failing", "x = 1\nraise \"stopped\"").out.contains("failing.wax:2"), yes)
 # a program that put another file in its own place, by writing itself anew or by a link, is not looked up in that file
 swapping(name: text, change: text) := {
 	fails = change + "\nraise \"stopped\"\n"

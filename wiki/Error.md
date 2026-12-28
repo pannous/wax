@@ -53,7 +53,7 @@ error does. The statement is the one that failed, also inside a function called 
 ```text
 f(x) := 10 ÷ x; f(0)
 » divide by zero
-» sample.wax line 1:9: f(x) := 10 ÷ x; f(0)
+» sample.wax:1:9: f(x) := 10 ÷ x; f(0)
 ```
 A compiled module run without its source prints the message alone.  
 

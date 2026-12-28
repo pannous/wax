@@ -4,7 +4,7 @@
    user's code, whichever stage found it. Kernel forms carry the position of the code they were
    lowered from (core/stage.wax):
 
-     hello.wax line 2:1: the emitter takes no call but print of a text yet: print 3 */
+     hello.wax:2:1: the emitter takes no call but print of a text yet: print 3 */
 
 use kernel.forms
 use core.stage
@@ -90,11 +90,11 @@ short_path(file: text, folder: text = RULE_WORDS.folder) as text := if file.star
    wherever it and the compiler stand; and where code was written in one, file:line:column */
 steady_path(file: text) as text := short_path(library_place(short_path(file, program.folder + "/")), RULE_WORDS.source)
 place_of_code(code: Node) as text := "${steady_path(file_of(code) ?? STANDARD_INPUT_PATH)}:${line_of(code)}:${column_of(code)}"
-/* `hello.wax line 2:1: `, `line 2:1: ` for code no file holds or read from standard input, or nothing for code without
-   a position */
+/* `hello.wax:2:1: `, `line 2:1: ` for code read from standard input, `2:1: ` for code no file holds, or nothing for code
+   without a position */
 place_of(code: Node) as text := {
 	at = position_of(code) ?? return ""
-	file_said(file_of(code) ?? STANDARD_INPUT_PATH) + "line ${at.line}:${at.column}: "
+	file_said(file_of(code) ?? "") + "${at.line}:${at.column}: "
 }
-file_said(file: text) as text := if file == STANDARD_INPUT_PATH then "" else short_path(file) + " "
+file_said(file: text) as text := if file == STANDARD_INPUT_PATH then "line " else if file == "" then "" else short_path(file) + ":"
 # DONE the types module's STANDARD_INPUT_PATH once the seed holds it

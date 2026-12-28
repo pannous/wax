@@ -96,7 +96,7 @@ class Box<T> { item: T }
 squared(n: int) := n * n
 water = Temperature(100.0)
 [water.fahrenheit(), Box(42).item + 3.squared()]` },
-	"welcoming errors": { value: 'playground.wax line 3:1: say 3 == 3 reads two ways: say(3) == 3 or say(3 == 3): say 3 == 3', code: `// an unclear line is an error that offers its readings
+	"welcoming errors": { value: 'playground.wax:3:1: say 3 == 3 reads two ways: say(3) == 3 or say(3 == 3): say 3 == 3', code: `// an unclear line is an error that offers its readings
 say(x) := x
 say 3 == 3` },
 	ambiguity: { value: "6", code: `// when code could mean two things, wax says which one it took

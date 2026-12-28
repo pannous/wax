@@ -30,8 +30,8 @@ METERS_SETTLED="walked 0, rejected 0, empty roots 0, by effect 0"
 # the refusals of wax's own source known red, each by its place and the card that turns it green; any other refusal
 # of reading, lowering or binding fails the check
 KNOWN_REFUSALS=(
-	"wax/types/quotients.wax line 17:73" # card census-quotients: quotient.of, read by untyped-claims' Q1 reading
-	"wax/types/quotients.wax line 21:6"  # card census-quotients: a proposition's `for a: A` binder, the same
+	"wax/types/quotients.wax:17:73" # card census-quotients: quotient.of, read by untyped-claims' Q1 reading
+	"wax/types/quotients.wax:21:6"  # card census-quotients: a proposition's `for a: A` binder, the same
 )
 
 source "$(dirname "$0")/compile.sh"

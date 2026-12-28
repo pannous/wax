@@ -477,7 +477,7 @@ owner_of(file: text) as text := {
 	if rows is empty then NO_OWNER else rows#1.owner
 }
 # the file a family's root is refused in, as its refusal names it first (core/errors.wax place_of)
-root_file(family: Family) as text := family.root.message.split(" line ")#1
+root_file(family: Family) as text := family.root.message.split(":")#1
 # each closure typed and emitted whole, the slowest first: where a faster compiler pays most
 for whole in closures.values.filter(each => each.file != "").sorted(by: each => -each.ms) {
 	print "closure\t${whole.ms} ms\t${whole.file} and the ${whole.modules - 1} modules it reaches, typed: ${whole.typed}"

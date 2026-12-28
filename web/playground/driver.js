@@ -470,10 +470,10 @@ function evaluatedNatively(code, file, hooks) {
 	});
 }
 
-// ---- what the compiler says of the program (wax/core/errors.wax place_of): `[file ]line 3:5: message`, an error, each
+// ---- what the compiler says of the program (wax/core/errors.wax place_of): `file:3:5: message` or `line 3:5: message`, an error, each
 // `use` it proposes a button (playground.js fixButtons); with `hint: ` before it a hint
 
-const PLACE_SAID = /^(?:(.+?) )?line (\d+):(\d+): /;
+const PLACE_SAID = /^(?:line |(?:(.+?):)?)(\d+):(\d+): /;
 const HINT = "hint: ";
 const USES_PROPOSED = /: write (use [\w.]+(?: or use [\w.]+)*)(?=: |$)/gm; // the refused code follows
 const ALTERNATIVE = " or ";

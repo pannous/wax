@@ -242,7 +242,7 @@ wax_library_verified() {
 	for module in $(wax_library_laws "$2"); do
 		status=0
 		output=$("$1" verify "$2/$module" 2>&1) || status=$?
-		refusal=$(printf '%s\n' "$output" | grep -m1 -E "$module line [0-9]+:[0-9]+: ")
+		refusal=$(printf '%s\n' "$output" | grep -m1 -E "$module:[0-9]+:[0-9]+: ")
 		if [ "$status" != 0 ] && { [ "$status" != 1 ] || [ -z "$refusal" ]; }; then
 			refusal="verifier exited $status: $output"
 			fatal=1
