@@ -151,7 +151,7 @@ adds floats. The same holds for numbers of several kinds in one list: with `xs =
 two ints stay exact. A difference is an int: `0 - 3` is -3, and `#xs - 1` is -1 for an empty list. `i32` and `i64` are the  
 machine words, written where wrapping is wanted: they wrap as the machine does, `(2^63 - 1 as i64) + 1` is  
 -2^63. A word and an int convert exactly where they meet. Where a word is wanted, the whole sum is worked out in  
-words: with `a = 2^62` and `b = 2^62`, `x: i64 = a + b` is -2^63, while `a + b` on its own is 2^63. `÷` and `%` are Euclidean on every whole-number type: the remainder is never negative, `-7 as i64 % 3 == 2`.  
+words: with `a = 2^62` and `b = 2^62`, `x: i64 = a + b` is -2^63, while `a + b` on its own is 2^63. `÷` and `%` are Euclidean on every whole-number type: the remainder is never negative, `(-7 as i64) % 3 == 2`.  
 <!--  
 Technical details not meant for the user-facing spec.  
 A machine word stays one wherever it goes, through a local, a field, a result or a loop, and a numeral beside it is that word's: `through_local(n: i64) := { x = n; x * 4 }` gives 0 for 2^62. A machine word with a plain int gives an exact int: `mixed(a: i64, b: int) := a * b` gives 18446744073709551616 for `mixed(2^62, 4)`. `x: float` rounds as the machine does. A sum of ints past 64 bits is still an int, so a condition on it is still checked when the program runs (`f(x: int where it > 0)` called with `2^63 + 1`); a sum of words is a word, so `f(a: i64, b: i64): i64 := a + b` leaves nothing to check. A literal that does not fit its declared type is refused  
