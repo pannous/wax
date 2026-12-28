@@ -5,7 +5,8 @@
 # seconds: 7200
 proof=checker_proof
 source "$(dirname "$0")/lean_modules.sh"
-LEAN_JOBS=2  # a large module takes up to 6.6 GB, any other up to 2.1 GB
+LEAN_JOBS=2  # a large module takes up to 6.7 GB, any other up to 2.3 GB
+alone=(checker_constants)
 large=(shapes checker_constants equating firing walking occurring matching opening same iota fresh_environment fixed_door quotients_told quotient_parts ints_declared found counts_declared licensing)
 
 cp "$language"/checker/*.lean "$modules/"
