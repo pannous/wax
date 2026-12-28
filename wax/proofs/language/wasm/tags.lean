@@ -14,6 +14,24 @@ def tags_code (root : typeidx) (blocks : List (u32 × List instr)) : List instr 
   [.LOCAL_GET 0, .STRUCT_GET none root 0, .LOCAL_GET 1, .STRUCT_GET none root 0, .RELOP (.inn .I32) (.int .EQ), .TESTOP (.inn .I32) .EQZ, .IF (._RESULT none) [.CONST (.I32 0), .RETURN] []] ++
     (blocks.flatMap (parts_block root) ++ [.CONST (.I32 1)])
 
+/-- The code read as such: each tag it asks for and what it does then. -/
+def blocks_read (root : typeidx) : List instr → Option (List (u32 × List instr))
+  | [.CONST (.I32 yes)] => if yes = 1 then some [] else none
+  | .LOCAL_GET subject :: .STRUCT_GET none base field :: .CONST (.I32 tag) :: .RELOP (.inn .I32) (.int .EQ) :: .IF (._RESULT none) code [] :: rest =>
+    if subject = 0 ∧ base = root ∧ field = 0 then (blocks_read root rest).map ((tag, code) :: ·) else none
+  | _ => none
+def tags_read (root : typeidx) (code : List instr) : Option (List (u32 × List instr)) := (after_code (tags_code root [] |>.take 7) code).bind (blocks_read root)
+theorem blocks_read_is {root : typeidx} {code : List instr} {blocks : List (u32 × List instr)} (h : blocks_read root code = some blocks) : code = blocks.flatMap (parts_block root) ++ [.CONST (.I32 1)] := by
+  fun_induction blocks_read root code generalizing blocks <;> try cases h
+  · subst_vars; rfl
+  · next is ih =>
+    obtain ⟨rfl, rfl, rfl⟩ := is
+    obtain ⟨more, read, rfl⟩ := Option.map_eq_some_iff.mp h
+    rw [ih read]; rfl
+theorem tags_read_is {root : typeidx} {code : List instr} {blocks : List (u32 × List instr)} (h : tags_read root code = some blocks) : code = tags_code root blocks := by
+  obtain ⟨rest, after, read⟩ := Option.bind_eq_some_iff.mp h
+  rw [after_code_is after, blocks_read_is read]; rfl
+
 /-- The comparisons of parts are passed over by a case whose tag is none of theirs. -/
 theorem blocks_passed {s : store} {m : moduleinst} {locals : Locals} (at_ : locals[0]? = some (some (.ref (.REF_STRUCT_ADDR address)))) (there : s.STRUCTS[address]? = some ⟨type, fields⟩) {own : u32} (first : fields[0]? = some (.val (number (.I32 own)))) :
     ∀ {blocks : List (u32 × List instr)}, (∀ block ∈ blocks, block.1 ≠ own) → Within d (s, ⟨locals, m⟩) (pushed []) (blocks.flatMap (parts_block root) ++ rest) after outcome → Within d (s, ⟨locals, m⟩) (pushed []) rest after outcome
