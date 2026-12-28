@@ -89,7 +89,7 @@ theorem product_is {x y : Nat} {one two : Value} {state : State} (first : Whole 
   limbs_do [State.part, Object.fields, arecord, ahere, brecord, bhere, ↓limbs_count xs xshort, ↓limbs_count ys yshort, ↓range_does]
   refine (range_listed (first := 0) (last := xs.length + ys.length - 1) (count := xs.length + ys.length) (by simp) (by omega) (by omega) (by omega) (by omega)).new ?_
   rintro _ more ⟨places, rfl, _, listed⟩
-  have zero (now : State) (item : Int) (post : Post) : Calls inWords (key% "λ (fn λ, int) -> int") [.int item] now post [] ↔ post (.value (.int 0)) now := by
+  have zero (now : State) (item : Int) (post : Post) : Calls inWords (key% "λ (fn λ, int) -> int" ∈ "product (Magnitude, Magnitude) -> Magnitude") [.int item] now post [] ↔ post (.value (.int 0)) now := by
     refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
     limbs_do []
   limbs_do []

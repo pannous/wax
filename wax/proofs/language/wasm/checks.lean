@@ -1482,22 +1482,34 @@ theorem one_part_more {holds : Nat → Prop} {count : Nat} (before : ∀ part, p
   if same : part = count then same ▸ last else before part (by omega)
 /-- How many parts a module's functions are read in: the kernel keeps what it has worked out until a theorem's end, so one theorem about them all takes too much room. -/
 def READ_IN_PARTS : Nat := 32
+/-- How many of them one Lean module reads: what Lean keeps of them adds up there too. -/
+def PARTS_AT_ONCE : Nat := 4
 open Lean in
+/-- The names a side's checks go by: what is looked up in it, that this is so, and each part. -/
+def of_side (side : Ident) (part : Name) : Ident := mkIdentFrom side (side.getId ++ part)
+open Lean in
+def of_checks (name : Ident) (part : String) : Ident := mkIdentFrom name (name.getId.appendAfter part)
+open Lean in
+def exported_for (name : Ident) : Ident := mkIdentFrom name `exported
+/-- The functions of a side, found by the numbers of their keys. -/
+syntax "compiled_looked " ident " : " ident : command
+/-- These many parts of a side's functions, from this one of such stretches on. -/
+syntax "compiled_parts " ident " : " ident " at " num : command
+/-- `theorem name : compiles exported side.places side.entries`, from the parts read before. -/
 syntax "compiled_by_parts " ident " : " ident : command
 open Lean in
-/-- `theorem name : compiles exported side.places side.entries`, its functions read part by part, found by the numbers of their keys. -/
 macro_rules
+  | `(compiled_looked $name : $side) => do
+  let (look, entries, program) := (of_checks name "_look", of_side side `entries, exported_for name)
+  return mkNullNode #[← `(noncomputable def $look : Looked := looked_by $(mkIdentFrom side (side.getId.getPrefix ++ `numbers)) $(of_side side `numbers) $program $entries),
+    ← `(theorem $(of_checks name "_looks") : $look = looked $program $entries := looked_by_is (by decide +kernel) (by decide +kernel))]
+  | `(compiled_parts $name : $side at $stretch) => do
+  let parts := (Array.range PARTS_AT_ONCE).map (stretch.getNat * PARTS_AT_ONCE + ·)
+  return mkNullNode (← parts.mapM fun part =>
+    `(theorem $(of_checks name s!"_{part}") : ($(of_checks name "_look")).compiled_part $(of_side side `places) $(of_side side `entries) READ_IN_PARTS $(quote part) = true := by decide +kernel))
   | `(compiled_by_parts $name : $side) => do
-  let of_side (part : Name) := mkIdentFrom side (side.getId ++ part)
-  let named (part : String) := mkIdentFrom name (name.getId.appendAfter part)
-  let (functions, entries, look) := (mkIdentFrom side (side.getId.getPrefix ++ `numbers), of_side `numbers, named "_look")
-  let program := mkIdentFrom name `exported
-  let parts := Array.range READ_IN_PARTS
-  let each ← parts.mapM fun part => `(theorem $(named s!"_{part}") : ($look).compiled_part $(of_side `places) $(of_side `entries) READ_IN_PARTS $(quote part) = true := by decide +kernel)
-  let every ← parts.foldlM (init := ← `(fun _ below => absurd below (Nat.not_lt_zero _))) fun before part => `(one_part_more $before $(named s!"_{part}"))
-  let found := #[← `(noncomputable def $look : Looked := looked_by $functions $entries $program $(of_side `entries)),
-    ← `(theorem $(named "_looks") : $look = looked $program $(of_side `entries) := looked_by_is (by decide +kernel) (by decide +kernel))]
-  return mkNullNode (((found ++ each).map (·.raw)).push (← `(theorem $name : compiles $program $(of_side `places) $(of_side `entries) = true := compiles_in_parts READ_IN_PARTS (by decide) $(named "_looks") (by decide +kernel) $every)))
+  let every ← (Array.range READ_IN_PARTS).foldlM (init := ← `(fun _ below => absurd below (Nat.not_lt_zero _))) fun before part => `(one_part_more $before $(of_checks name s!"_{part}"))
+  `(theorem $name : compiles $(exported_for name) $(of_side side `places) $(of_side side `entries) = true := compiles_in_parts READ_IN_PARTS (by decide) $(of_checks name "_looks") (by decide +kernel) $every)
 
 /-- The functions stand in a store as the module declares them. -/
 def Installed (functions : Array funcinst) (m : moduleinst) (entries : List Entry) : Prop :=

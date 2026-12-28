@@ -6,14 +6,15 @@
 proof=checker_proof
 source "$(dirname "$0")/lean_modules.sh"
 LEAN_JOBS=2  # a large module takes up to 6.7 GB, any other up to 2.3 GB
-alone=(checker_constants program_read)
-large=(shapes checker_constants equating firing walking occurring matching opening same iota fresh_environment fixed_door quotients_told quotient_parts ints_declared found counts_declared licensing)
+alone=(checker_constants)
+large=(shapes checker_constants equating firing walking occurring matching opening same iota fresh_environment fixed_door quotients_told quotient_parts ints_declared found counts_declared licensing program_read)
 
 cp "$language"/checker/*.lean "$modules/"
 [ "$wasm_checked" ] || rm "$modules/checker_in_wasm.lean"
 # what the model of the rules (wax/proofs/consistency) says of the rules themselves
 consistency="$tree/wax/proofs/consistency"
 for module in links parametric equated linked came_promises came_linked; do sed 's/^import rules_taken$/import history/' "$consistency/$module.lean" >"$modules/$module.lean"; done
+program_read checker
 # the shared modules these stand on, read against this program's own forms
 imported() { sed -nE 's/^import //p' "$modules"/*.lean | sort -u; }
 added=yes
@@ -25,7 +26,6 @@ while [ "$added" ]; do
 		done
 	done
 done
-program_read checker
 modules_built
 check "Lean takes every module about the checker, no theorem left open" "$(cd "$modules" && /usr/bin/grep -m1 "error\|sorry" ./*.said)" ""
 check "a type the checker gives a term is one its rules give it, and two terms it calls equal are equal by them" "$(theorems_said knotted | /usr/bin/grep "_right ")" \
