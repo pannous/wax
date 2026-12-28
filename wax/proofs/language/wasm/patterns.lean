@@ -61,8 +61,8 @@ structure Places where
   classes : List (String × Class)
   /-- The structs and the arrays that hold the program's lists, by their items' types. -/
   lists : List (Ty × Listing)
-  /-- The code that raises where a list has no item at a place. -/
-  refusal : Option (List instr)
+  /-- The code that raises where a list has not the item asked for, by what it says. -/
+  refusals : List (String × List instr)
   /-- How many bits the program's variables need at most, where that is known. -/
   bounds : List (String × Nat)
   /-- the types a function names, for what its code gives by its struct alone, which types may share: something missing, a list of no items;
@@ -135,7 +135,7 @@ structure Heap.Serves (heap : Heap functions) (m : moduleinst) (places : Places)
   raise : ∀ place, places.raise = some place → heap.Raises m place
   equal : ∀ place, places.equal = some place → heap.Equates m place
   join : ∀ place, places.join = some place → heap.Joins m place
-  refuses : ∀ code, places.refusal = some code → heap.Refuses m code noSuchItem
+  refuses : ∀ t code, places.refusals.lookup t = some code → heap.Refuses m code t
 
 /-- A global gives what it holds, and holds what it is given. -/
 theorem global_ends {s : store} {m : moduleinst} {stack : List val} (at_address : m.GLOBALS[x.toNat]? = some address) (at_kept : s.GLOBALS[address]? = some kept)

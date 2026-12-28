@@ -159,7 +159,7 @@ theorem worded_said (known : wordMachine operation = some machine) {state : Stat
     ∃ value, state.operate operation [x, y] = (state, .value value) ∧ Language.Forms.worded operation [x, y] = .value value := by
   have means : state.operate operation [x, y] = (state, Language.Forms.worded operation [x, y]) := by
     clear fits; unfold wordMachine at known; split at known <;> first | rfl | (cases known; done)
-  have fits : (match Language.Forms.worded operation [x, y] with | .value (.int n) => decide (Language.Forms.leastUnsaidBits ≤ n.natAbs.log2) | .stuck why => decide (why = Language.Forms.pastText ∨ why = Language.Forms.pastWord ∨ why = Language.Forms.pastMemory) | _ => false) = false := by
+  have fits : (match Language.Forms.worded operation [x, y] with | .value (.int n) => decide (Language.Forms.leastUnsaidBits ≤ n.natAbs.log2) | .stuck why => decide (why = Language.Forms.pastText ∨ why = Language.Forms.pastWord ∨ why = Language.Forms.pastMemory ∨ why = Language.Forms.noMeaning) | _ => false) = false := by
     refine Eq.trans ?_ fits; clear fits means; unfold wordMachine at known; split at known <;> first | rfl | (cases known; done)
   obtain ⟨own, listed⟩ : ∃ own, Language.Forms.wordRows.lookup operation = some own := by
     clear fits means; unfold wordMachine at known; split at known <;> first | exact ⟨_, rfl⟩ | (cases known; done)
@@ -222,6 +222,11 @@ theorem row_asked (known : rowOf operation = some row) (some_divisor : row.divid
 theorem outside_inside {world : Language.Host.World} (small : Language.Forms.inside operation values = true) : Language.Forms.outside world operation values = (world, Language.Forms.operation operation values) := by
   unfold Language.Forms.outside
   split <;> first | rfl | exact nomatch small
+/-- Of an operation without a meaning nothing is said. -/
+theorem unmeant_much (known : operation ∈ Language.Forms.unmeant) (state : State) (values : List Value) : state.outgrown operation values = true := by
+  simp only [Language.Forms.unmeant, List.mem_cons, List.not_mem_nil, or_false] at known
+  rcases known with rfl | rfl | rfl | rfl | rfl <;>
+    simp [State.outgrown, State.operate, Language.Forms.outside, Language.Forms.operation, Language.Forms.of_word, Language.Forms.worded, Language.Forms.wordRows, List.lookup, Language.Forms.unmeant]
 /-- What is computed ahead is what the operation gives, in any state. -/
 theorem computed_is (h : computed operation values = some value) (program : Program) (state : State) : program.operate state operation values = (state, .value value) := by
   unfold computed at h
@@ -1452,6 +1457,10 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     · exact .unsaid give1 much
     exact .inl ⟨_, s2, locals1, _, [_], .cons (.prim give1 same (by simp)) .nil, .cons .truth .nil, later1.trans later2.later, good1.quiet later2, by
       rw [List.singleton_append, pushed_cons]; exact h⟩
+  | unmeant _ known ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    rw [List.append_assoc] at h
+    exact (ih low ready good h).then .prim fun give1 _ _ _ _ => .unsaid give1 (operate_much carries.machine (unmeant_much known _ _))
   | joined _ known ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h

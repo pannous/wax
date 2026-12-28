@@ -444,5 +444,75 @@ theorem add_operates {made : Listing} {callee : funcinst} (known : heap.lists.lo
     simpa [Span.fields] using h
   · exact .inl (by simp [State.outgrown, State.items, object, Nat.not_lt.mp big])
 rests_on add_operates
+
+/-! ### The last item taken off -/
+
+def taking_code (made : Listing) (refusal : List instr) (down : u32) : List instr :=
+  [.LOCAL_GET 0, .STRUCT_GET none made.place 0, .TESTOP (.inn .I32) .EQZ, .IF (._RESULT none) refusal [],
+   .LOCAL_GET 0, .LOCAL_GET 0, .STRUCT_GET none made.place 0, .CONST (.I32 down), .BINOP (.inn .I32) (.int .ADD), .STRUCT_SET made.place 0,
+   .LOCAL_GET 0, .STRUCT_GET none made.place 1, .LOCAL_GET 0, .STRUCT_GET none made.place 2, .LOCAL_GET 0, .STRUCT_GET none made.place 0, .BINOP (.inn .I32) (.int .ADD), .ARRAY_GET none made.items]
+def pop_code (made : Listing) (refusal : List instr) : List instr := taking_code made refusal 4294967295
+
+/-- The function that takes a list's last item off does what the forms say of it. -/
+theorem pop_operates {made : Listing} {callee : funcinst} (known : heap.lists.lookup item = some made) (listed : heap.Listed m) (at_address : m.FUNCS[x.toNat]? = some address) (found : functions[address]? = some callee)
+    (typed : expanddt callee.TYPE = some (.FUNC takes gives)) (sizes : takes.length = 1 ∧ gives.length = 1) (code : callee.CODE = .wasm ⟨place, [], pop_code made refusal⟩) (home : callee.MODULE = m)
+    (refuses : heap.Refuses m refusal noItemLeft) : heap.Operates m x "list_pop" [.list item] item := by
+  subst home
+  refine ⟨address, at_address, fun {d s own under values vs type rest after outcome state} ready objects stands h => ?_⟩
+  cases stands with | cons list none =>
+  cases none
+  obtain ⟨v, rfl⟩ := list.single nofun
+  obtain ⟨where_, struct_, kind, span, source, items, rfl, rfl, there, object, at_struct, own_array, at_source, few, plain, count, room, shares, start, are⟩ := objects.list_ list
+  obtain ⟨lower, between, inside, _, body, fallen, gone, _⟩ := reference_ends (arguments := [.ref (.REF_STRUCT_ADDR struct_)]) (by rw [heap.functions_kept ready]; exact found) typed code sizes.1.symm (by simpa [pushed] using h)
+  have operates : state.operate "list_pop" [.object where_] = match items.getLast? with
+      | some last => ({ state with objects := state.objects.set where_ (.list items.dropLast) }, .value last)
+      | none => (state, Language.Forms.noneLeft) := by
+    simp only [State.operate, Language.Forms.outside, State.items, object]
+    cases items.getLast? <;> rfl
+  let locals : Locals := #[some (.ref (.REF_STRUCT_ADDR struct_))]
+  /- the kernel counts such a number down one by one where it meets it -/
+  obtain ⟨down, is_down⟩ : ∃ down : u32, down = 4294967295 := ⟨_, rfl⟩
+  have body : Within lower (s, ⟨locals, callee.MODULE⟩) [] (taking_code made refusal down) between inside := by simpa [locals, pop_code, ← is_down] using body
+  have body := looks_ends (s := s.tostore) (locals := locals) (locals' := locals) (stack := []) (stack' := [number (.I32 (boolToU32 (decide (span.count = 0))))])
+    (code := [.LOCAL_GET 0, .STRUCT_GET none made.place 0, .TESTOP (.inn .I32) .EQZ]) (by looking [locals, at_struct]; rfl) (by simpa [taking_code] using body)
+  obtain ⟨mid, ending, given, chosen, leaves, body⟩ := choice_ends body
+  by_cases none_left : span.count = 0
+  · rw [ite_eq_right (by simp [none_left, boolToU32])] at chosen
+    obtain ⟨s', exception, quiet, raised, rfl, rfl⟩ := refuses ready chosen
+    cases leaves
+    obtain ⟨rfl, rfl⟩ := ends_thrown body
+    obtain ⟨rfl, rfl⟩ := fallen (.inr ⟨_, rfl⟩)
+    have empty : items = [] := List.length_eq_zero_iff.mp (by rw [← count, none_left]; rfl)
+    subst empty
+    exact .inr ⟨s', quiet.later, by rw [operates]; exact objects.quiet quiet, .inr ⟨rfl, _, exception, by rw [operates]; rfl, raised, rfl⟩⟩
+  rw [ite_eq_left (by simp [none_left, boolToU32])] at chosen
+  obtain ⟨rfl, rfl⟩ := ends_done chosen
+  cases leaves
+  have some_left : span.count.toNat ≠ 0 := fun is => none_left (UInt32.toNat_inj.mp is)
+  have next : (span.count + down).toNat = items.length - 1 := by
+    have : down.toNat = 4294967295 := by rw [is_down]; simp
+    have := span.count.toNat_lt
+    rw [UInt32.toNat_add]; omega
+  obtain ⟨last, is_last⟩ : ∃ last, items[items.length - 1]? = some last := ⟨_, List.getElem?_eq_getElem (by omega)⟩
+  have ends_so : items.getLast? = some last := by rw [List.getLast?_eq_getElem?]; exact is_last
+  rw [ends_so] at operates
+  obtain ⟨v, at_v, good⟩ := are _ _ is_last
+  have typing := listed.known ready known there at_struct
+  have body := list_put (v := number (.I32 (span.count + down))) (code := [.LOCAL_GET 0, .LOCAL_GET 0, .STRUCT_GET none made.place 0, .CONST (.I32 down), .BINOP (.inn .I32) (.int .ADD)]) (locals := locals) (s := s.tostore) typing at_struct (by looking [locals, at_struct]) (by simpa using body)
+  obtain ⟨later, held⟩ := objects.popped ready there object at_struct next
+  have at_two : (s.STRUCTS.set! struct_ ⟨kind, { span with count := span.count + down }.fields⟩)[struct_]? = some ⟨kind, { span with count := span.count + down }.fields⟩ := set_there (Array.getElem?_eq_some_iff.mp at_struct).1
+  have at_two' := at_two
+  simp only [Array.set!_eq_setIfInBounds, Span.fields] at at_two'
+  have at_last : (span.start + (span.count + down)).toNat = span.start.toNat + (items.length - 1) := by
+    simp only [Span.stop] at room
+    rw [UInt32.toNat_add, next]; omega
+  have fetched : source.FIELDS[(span.start + (span.count + down)).toNat]? = some (.val v) := by rw [at_last]; exact at_v
+  have body := looks_ends (rest := []) (s := { s.tostore with STRUCTS := s.STRUCTS.set! struct_ ⟨kind, { span with count := span.count + down }.fields⟩ }) (locals := locals) (locals' := locals) (stack := []) (stack' := [v])
+    (code := [.LOCAL_GET 0, .STRUCT_GET none made.place 1, .LOCAL_GET 0, .STRUCT_GET none made.place 2, .LOCAL_GET 0, .STRUCT_GET none made.place 0, .BINOP (.inn .I32) (.int .ADD), .ARRAY_GET none made.items])
+    (by looking [locals, at_two', at_source, -UInt32.toNat_add, fetched]) (by simpa [Span.fields] using body)
+  obtain ⟨rfl, rfl⟩ := ends_done body
+  refine .inr ⟨_, later, by rw [operates]; exact held, .inl ⟨last, [v], by rw [operates], good.later later, ?_⟩⟩
+  exact (gone [v] sizes.2.symm (.inl rfl)).higher (Nat.le_of_lt ‹_›)
+rests_on pop_operates
 end Language.Wasm
 
