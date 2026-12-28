@@ -55,10 +55,8 @@ use prove.verify_warm
    read from source */
 WARM_STATE := embedded("../warm.packed")
 LIBRARY := embedded("../types.wasm")
-/* the rules the front reads laws by, the name each law's function takes, and the name of its trial caller, which the
-   run calls (native/run.wax) */
+/* the rules the front reads laws by, and the name of a law's trial caller, which the run calls (native/run.wax) */
 VERIFY_RULES := "extensions/verify_rules.wax"
-LAW_FUNCTION := "law_"
 TRIAL_FUNCTION := "tried_"
 # A trial caller uses law_tried and law_trial from this library (lib/laws.wax).
 TRIALS_MODULE := "laws"
