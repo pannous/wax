@@ -11,7 +11,7 @@ set_option linter.unusedSectionVars false
 abbrev oneText : List instr := [.LOCAL_GET 0, .LOCAL_GET 1, .REF_EQ, .IF (._RESULT none) [.CONST (.I32 1), .RETURN] []]
 
 /-- A value spells one text. -/
-theorem Memory.spells.one {s : Memory} {v : val} {t t' : String} (h : s.spells v t) (g : s.spells v t') : t = t' := by
+theorem Layout.spells.one {layout : Layout} {s : Memory} {v : val} {t t' : String} (h : layout.spells s v t) (g : layout.spells s v t') : t = t' := by
   obtain ⟨address, type, array, start, size, more, held, rfl, at_struct, count, _, at_array, bytes, _⟩ := h
   obtain ⟨address', type', array', start', size', more', held', same, at_struct', count', _, at_array', bytes', _⟩ := g
   cases same
@@ -25,7 +25,7 @@ theorem Memory.spells.one {s : Memory} {v : val} {t t' : String} (h : s.spells v
     have := congrArg UInt64.toNat same
     rw [UInt64.toNat_ofNat', UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at this
     exact UInt8.toNat_inj.mp this
-theorem Memory.spells.few {s : Memory} {v : val} {t : String} (h : s.spells v t) : t.toUTF8.size < 2 ^ 32 := by
+theorem Layout.spells.few {layout : Layout} {s : Memory} {v : val} {t : String} (h : layout.spells s v t) : t.toUTF8.size < 2 ^ 32 := by
   obtain ⟨_, _, _, _, size, _, _, _, _, count, _⟩ := h
   exact count ▸ size.toNat_lt
 
