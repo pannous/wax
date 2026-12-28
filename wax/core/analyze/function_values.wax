@@ -243,7 +243,7 @@ name_as_value(n: Node) as Node := with_type_of(n, function_value_type(place_key(
 # A name's functions as one value, each call of it choosing among them: `each => area(each)`, of as many arguments as are wanted, else as the shortest takes.
 overload_set(n: Node, count: int, s: TypingState, f: TypeFrame) as Node := {
 	untyped: Term? = ø
-	keyed = with_fact(n, DEFINER, Text("${declaration_place(n)} ${n}"))
+	keyed = with_fact(n, DEFINER, placed_definer(n, "${n}"))
 	reads = parameters_of(keyed, (1 to count).map(at => untyped))
 	typed_form(with_fact(placed_like(Fn(List(reads, Round, Comma), Call(n, reads)), n), DEFINER, fact_of(keyed, DEFINER)!), s, f, ø)
 }
