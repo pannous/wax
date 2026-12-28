@@ -3,6 +3,7 @@
 import layout
 import sound
 import carried
+import told_digits
 import forms_apart
 namespace Language.Wasm
 open _root_.Wasm Language.Words Language.Forms
@@ -234,6 +235,24 @@ theorem slow_is {row : Row} {signature : Signature} (allowed : Allowed kept) (ca
     obtain ⟨v, rfl, whole⟩ := word_answered (kept := kept) (apart := apart) right stands
     exact ⟨s', v, quiet, whole, h⟩
 rests_on slow_is
+/-- And its function that reads a number's digits gives the number, of at most 63 of them. -/
+theorem digits_are {signature : Signature} (allowed : Allowed kept) (carries : ∀ start, Carries Kernel.inWords functions m (layout.heap (runtime_from (mine := mine) (other := other) (functions := functions) (first := first) start)) signatures)
+    {address : funcaddr} (at_address : m.FUNCS[signature.place.toNat]? = some address) (known : signature ∈ signatures.functions (key% "int_of_digits (text) -> int")) (takes : signature.takes = [.text]) (gives : signature.gives = .int) :
+    (layout.heap (machine (functions := functions) (first := first) kept apart)).Counts m signature.place kept := by
+  refine ⟨address, at_address, fun {_ _ _ _ v _ _ _ _ n} short member few ready is h => ?_⟩
+  obtain ⟨s', vs, value, quiet, right, stands, h⟩ := runtime_called allowed carries known at_address (good := fun ints value => Kernel.Stands ints n value) (values := [.text (toString n)]) (vs := [v])
+    (fun numbering few' => by
+      have length := Kernel.decimals_length (by decide) few
+      rw [Kernel.numeral_is]
+      refine (Kernel.int_of_digits_is numbering few' (Kernel.decimals_decimal n) (by omega) (List.length_pos_iff.mpr (Kernel.decimals_some n))).then ?_
+      rintro _ _ ⟨value, more, rfl, numbering', new, stands, _⟩
+      rw [Kernel.decimals_spell] at new stands
+      exact ⟨value, more, rfl, numbering', fun m member' => .inr (new m member' ▸ member), stands⟩) short ready
+    (takes ▸ .cons (one := [v]) (more := []) (.text is.turned) .nil) h
+  rw [gives] at stands
+  obtain ⟨v, rfl, word, rfl, holds⟩ := word_answered (kept := kept) (apart := apart) right stands
+  exact ⟨s', word, quiet, holds, h⟩
+rests_on digits_are
 end
 end Layout
 end Language.Wasm

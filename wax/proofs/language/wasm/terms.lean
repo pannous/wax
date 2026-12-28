@@ -24,16 +24,25 @@ theorem terms_answered : Layout.Answered module.program.places module.runtime.pl
   cases is : Layout.carried row with
   | none => rw [is] at known; cases known
   | some key => rw [is] at known; exact ⟨key, slowPlace row, rfl, of_decide_eq_true known, rest⟩
+/-- Where the module puts the runtime's reading of a number's digits. -/
+noncomputable abbrev digitsPlace : Signature := ((module.runtime.entries.lookup (key% "int_of_digits (text) -> int")).map (·.1)).getD ⟨0, [], .nothing⟩
+/-- A number past a word that the program writes is read from its digits by that function, and has at most 63 of them. -/
+theorem terms_spelled : (∀ place, module.program.places.digits = some place → Layout.DigitsRead module.runtime.places module.runtime.entries place) ∧ ∀ n ∈ module.program.places.large, Spellable n.natAbs := by
+  obtain ⟨known, place, takes, gives, few⟩ : digitsPlace ∈ (moduleOf exported module.runtime.places module.runtime.entries).functions (key% "int_of_digits (text) -> int") ∧ module.program.places.digits = some digitsPlace.place ∧
+    digitsPlace.takes = [.text] ∧ digitsPlace.gives = .int ∧ ∀ n ∈ module.program.places.large, Spellable n.natAbs := by decide +kernel
+  exact ⟨fun _ is => ⟨digitsPlace, known, Option.some.inj (place.symm.trans is), takes, gives⟩, few⟩
 theorem terms_refusing : Layout.Refusing module.program.places ∧ Layout.Refusing module.runtime.places :=
   ⟨Layout.refusing_from (by decide +kernel), Layout.refusing_from (by decide +kernel)⟩
-/-- So what these functions ask of a heap, the loaded module's own has: the ints past a word are the ones its runtime keeps. -/
+/-- So what these functions ask of a heap, the loaded module's own has: the ints past a word are the ones its runtime keeps, those the program writes among them. -/
 theorem terms_serve {layout : Layout} {mine other : layout.Side} {functions : Array funcinst} {first : Memory} {m : moduleinst} {kept : List Int} (allowed : Layout.Allowed kept) (apart : ∀ address, mine.has address → ¬ other.has address)
     (installed : Installed functions m module.runtime.entries) (runs : layout.Half (Layout.runtime (mine := mine) (other := other) (functions := functions) (first := first)) m module.runtime.places)
     (own : layout.Half (Layout.machine (first := first) (functions := functions) kept apart) m module.program.places)
+    (large : ∀ n ∈ module.program.places.large, n ∈ kept)
     (compares : ∀ place, module.program.places.equal = some place → Layout.Compares functions m (moduleOf exported module.runtime.places module.runtime.entries) place) :
     (layout.heap (Layout.machine (first := first) (functions := functions) kept apart)).Serves m module.program.places (.machine kept) :=
-  Layout.program_serves allowed apart runtime_compiles installed ⟨rfl, rfl⟩ terms_answered runs own (fun _ is => by cases is) compares
+  Layout.program_serves allowed apart runtime_compiles installed ⟨rfl, rfl⟩ terms_answered runs own (fun place is => ⟨terms_spelled.1 place is, fun n member => ⟨large n member, terms_spelled.2 n member⟩⟩) compares
 rests_on terms_answered
+rests_on terms_spelled
 rests_on terms_serve
 rests_on terms_refusing
 

@@ -105,11 +105,12 @@ big_is rests on Classical.choice, Quot.sound, propext
 folded rests on Classical.choice, Quot.sound, propext
 found rests on Classical.choice, Quot.sound, propext"
 check "the compiled kernel keeps each int past the small ones once, at a place that stands for it" \
-"$(theorems_said kept hashing handles)" \
+"$(theorems_said kept hashing handles told_digits)" \
 "small_int_is rests on Classical.choice, Quot.sound, propext
 small_size_is rests on Classical.choice, Quot.sound, propext
 hash_is rests on Classical.choice, Quot.sound, propext
-int_of_is rests on Classical.choice, Quot.sound, propext"
+int_of_is rests on Classical.choice, Quot.sound, propext
+int_of_digits_is rests on Classical.choice, Quot.sound, propext"
 check "the compiled kernel's functions for ints past the machine's words add, multiply, divide and compare as ints" "$(theorems_said carried)" \
 "carried_sum_is rests on Classical.choice, Quot.sound, propext
 carried_difference_is rests on Classical.choice, Quot.sound, propext
@@ -133,6 +134,7 @@ check "code that the checker accepts stands for its forms" "$(theorems_said chec
 check "the runtime's own code does the int operations past a word for the program that shares its store, compares its texts and joins them" "$(theorems_said equality runtime equating joining loaded)" \
 "comparing_is rests on Classical.choice, Quot.sound, propext
 slow_is rests on Classical.choice, Quot.sound, propext
+digits_are rests on Classical.choice, Quot.sound, propext
 equates rests on Classical.choice, Quot.sound, propext
 joins rests on Classical.choice, Quot.sound, propext
 named rests on Quot.sound, propext
@@ -173,10 +175,11 @@ check_read "loops, counted loops, break, continue, early returns, raises and % a
   greatest_divisor(int, int) → int"
 check "a finished call of the kernel's emitted level_same answers whether two levels are one, for all levels" "$(theorems_said terms)" \
 "terms_compile rests on Classical.choice, Quot.sound, propext
-runtime_compiles rests on propext
+runtime_compiles rests on Classical.choice, Quot.sound, propext
 terms_answered rests on propext
+terms_spelled rests on propext
 terms_serve rests on Classical.choice, Quot.sound, propext
-terms_refusing rests on propext
+terms_refusing rests on Quot.sound, propext
 level_same_in_wasm rests on Classical.choice, Quot.sound, propext
 placed_all_in_wasm rests on Classical.choice, Quot.sound, propext
 bound_from_in_wasm rests on Classical.choice, Quot.sound, propext
@@ -221,6 +224,9 @@ check_compiled "the library's big ints, which do the int operations past the mac
   difference(Magnitude, Magnitude) → Magnitude
   product(Magnitude, Magnitude) → Magnitude
   divided(Magnitude, Magnitude) → Division
+  digits(Magnitude) → text
+  magnitude_of_digits(text) → Magnitude
+  int_of_digits(text) → int
   big(int) → Big
   int_of(Big) → int
   carried_sum(int, int) → int

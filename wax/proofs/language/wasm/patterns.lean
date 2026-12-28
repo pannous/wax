@@ -139,7 +139,7 @@ structure Heap.Serves (heap : Heap functions) (m : moduleinst) (places : Places)
   slow : ∀ ints, room = .machine ints → ∀ row : Row, row.bitwise = false → heap.Slow ints m row (places.slow row)
   raise : ∀ place, places.raise = some place → heap.Raises m place
   catching : ∀ x place, places.catching = some (x, place) → m.TAGS[x.toNat]? = some heap.tag ∧ ∃ type a b, m.TYPES[place.toNat]? = some type ∧ expanddt type = some (.FUNC [] [a, b])
-  digits : ∀ place, places.digits = some place → ∃ ints, room = .machine ints ∧ heap.Counts m place ints ∧ ∀ n ∈ places.large, n ∈ ints
+  digits : ∀ place, places.digits = some place → ∃ ints, room = .machine ints ∧ heap.Counts m place ints ∧ ∀ n ∈ places.large, n ∈ ints ∧ Spellable n.natAbs
   equal : ∀ place, places.equal = some place → heap.Equates m place
   join : ∀ place, places.join = some place → heap.Joins m place
   refuses : ∀ t code, places.refusals.lookup t = some code → heap.Refuses m code t

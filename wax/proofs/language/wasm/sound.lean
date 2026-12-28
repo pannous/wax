@@ -876,7 +876,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     cases stands with | text is =>
     rw [pushed_append] at h
     obtain ⟨_, h⟩ := call_reference at_address h
-    obtain ⟨s2, word, quiet, holds, h⟩ := counts (Nat.le_trans low short) (all _ written) later1.1 is h
+    obtain ⟨s2, word, quiet, holds, h⟩ := counts (Nat.le_trans low short) (all _ written).1 (all _ written).2 later1.1 is h
     rw [← pushed_append] at h
     exact .inl ⟨state1, s2, locals1, _, [int64 word], .cons .number .nil, .cons (.int holds) .nil, later1.trans quiet.later, good1.quiet quiet, h⟩
   | fitted fits _ ih =>
