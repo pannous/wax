@@ -40,10 +40,22 @@ module_emitted() {
 	sed "s|\"\.\./\.\./|\"$(dirname "$wax")/wax-seed/|" "$language/$1.wax" >"$modules/$1.wax"
 	(cd "$modules" && "$wax" build --wasm --whole-library "$1.wax") >"$modules/$1.said" 2>&1
 }
-# the program that program_read.lean reads whole: its forms as terms_forms, its emitted module as program.mod.wasm
+# the program that program_read.lean reads whole: its forms as terms_forms, its emitted module as program.mod.wasm, its
+# functions read by modules program_part_<n>, one after the other
+PROGRAM_STRETCHES=8  # READ_IN_PARTS over PARTS_AT_ONCE (wasm/checks.lean); one too few and program_read finds a part missing
 program_read() {
+	local at part
 	forms_module "$1" terms_forms
-	[ -z "$wasm_checked" ] || { module_emitted "$1" && mv "$modules/$1.mod.wasm" "$modules/program.mod.wasm"; }
+	[ "$wasm_checked" ] || return 0
+	module_emitted "$1" && mv "$modules/$1.mod.wasm" "$modules/program.mod.wasm" || return 1
+	cp "$language/wasm/program_code.lean" "$modules/"
+	large+=(program_code)
+	for ((at = 0; at < PROGRAM_STRETCHES; at++)); do
+		part=program_part_$at
+		large+=("$part")
+		printf '%s\n' 'import program_code' 'namespace Language.Wasm' 'variable [Hosted]' "compiled_parts program_compiles : module.program at $at" 'end Language.Wasm' >"$modules/$part.lean"
+	done
+	printf 'import %s\n' "${large[@]}" | /usr/bin/grep program_part_ >"$modules/program_parts.lean"
 }
 # every module of the folder built after those it imports; what Lean says of one is in <module>.said
 modules_built() (

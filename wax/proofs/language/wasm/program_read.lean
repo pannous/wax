@@ -1,15 +1,12 @@
 /- A whole program read from its emitted wasm: that each function's code is what its forms compile to, that the runtime beside it answers for what
    passes a word, and what a finished call gives. The program is the one whose forms the folder holds, its wasm beside them. -/
-import decoded
 import loaded
 import finished
-import terms_forms
+import program_parts
 namespace Language.Wasm
 open _root_.Wasm Language.Forms
 variable [Hosted]
 set_option linter.unusedSectionVars false
-compiled_functions module "program.mod.wasm"
-
 compiled_by_parts program_compiles : module.program
 rests_on program_compiles
 /-- The functions that keep and compute the ints past a word, which are wax too, compiled into the same module. -/
