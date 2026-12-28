@@ -44,7 +44,7 @@ CERTIFICATE_PAUSE = 5
 # a WebAssembly module's first bytes: magic and version. A precompiled one is an ELF file
 MODULE_START = b"\0asm\x01\0\0\0"
 SESSION = re.compile(r"^Bearer warp\.[A-Za-z0-9_.-]+$")  # the hosting's own session: a GitHub token is refused unread
-NAME_PATTERN = re.compile(r"^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$")
+NAME_PATTERN = re.compile(r"^[a-z0-9]([a-z0-9-]{0,25}[a-z0-9])?$")
 DEPLOY = "/native/deploy"
 ASK = "/native/ask"
 UNIT = "wax-lambda@{}.service"
@@ -243,11 +243,11 @@ class Hosting:
 
     def deploy(self, name, module, who):
         if not NAME_PATTERN.match(name or ""):
-            raise Refusal(400, "a name is lower-case letters, digits and dashes, at most 40")
+            raise Refusal(400, "a name is lower-case letters, digits and dashes, at most 27")
         if not module.startswith(MODULE_START):
             raise Refusal(415, "a program is sent as a WebAssembly module, as wax deploy does")
-        new = self.claim(name, who)
         with self.deploying[name]:
+            new = self.claim(name, who)
             folder = os.path.join(self.folder, name)
             os.makedirs(folder, exist_ok=True)
             file, previous = os.path.join(folder, MODULE), os.path.join(folder, PREVIOUS)
@@ -288,12 +288,12 @@ class Hosting:
         return False
 
     def remove(self, name, who):
-        entry = self.names().get(name)
-        if not entry:
-            raise Refusal(404, f"no program {name}")
-        if entry["owner"] != who["id"]:
-            raise Refusal(403, f"{name} belongs to someone else")
         with self.deploying[name]:
+            entry = self.names().get(name)
+            if not entry:
+                raise Refusal(404, f"no program {name}")
+            if entry["owner"] != who["id"]:
+                raise Refusal(403, f"{name} belongs to someone else")
             self.forget(name)
         return {"removed": name}
 

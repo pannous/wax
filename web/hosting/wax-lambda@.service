@@ -18,6 +18,9 @@ Restart=no
 TimeoutStopSec=5
 
 DynamicUser=yes
+# named after the program: without a name systemd takes the unit's, wax-lambda, which is the daemon's user. No program's
+# name has an underscore, so none is another user's; a user's name ends at 31 letters, so a program's at 27
+User=wax_%i
 StateDirectory=wax-lambda-data/%i
 StateDirectoryQuota=64M
 WorkingDirectory=/var/lib/wax-lambda-data/%i
