@@ -33,7 +33,7 @@ theorem World.Plain.told {world : World} {all : Dependences} (plain : world.Plai
   recursors := fun _ _ _ known kind => by obtain ⟨_, _, by_, _⟩ := (stepped.each _ _ known).resolve_left id; rw [kind] at by_; cases by_
   singles := fun id known => known (by simp [World.single, plain.blockless id])
   shortcuts := plain.shortcuts
-  operations := fun _ _ _ known kind => by obtain ⟨_, _, _, licensed, _⟩ := (stepped.each _ _ known).resolve_left id; obtain ⟨_, _, is, _⟩ := licensed.row _ kind; rw [plain.texts] at is; cases is
+  truths := by simp [plain.truths]
 
 /-- No term is a proof of `∀ A: Prop, A` in a world of definitions, laws and opaque values, some of them promised first, where nothing is only supposed: then no promise waits either. -/
 theorem consistent_alone {world : World} {all : Dependences} {waits : Int → Prop} (came : world.CameAlone all waits) (supposes_nothing : ∀ id declared, world.declared id = some declared → declared.kind ≠ .postulate) : ¬ ∃ proof, Typed world .none proof falsehood := by
@@ -43,13 +43,16 @@ theorem consistent_alone {world : World} {all : Dependences} {waits : Int → Pr
   have single {id : Int} : world.single id = none := by simp [World.single, plain.blockless id]
   have shut : world.Shut := plain.settled.shut {
     types := fun _ _ known => let ⟨_, _, _, licensed, _⟩ := (stepped.each _ _ known).resolve_left id; licensed.owns _ (by simp)
-    values := fun _ _ _ known kind => let ⟨_, offers⟩ := told.offers valued known id; offers.value_is kind ▸ offers.own _ (by simp)
+    values := fun _ _ _ known kind => stepped.value_own known id kind
     rules := fun _ _ _ known kind => by obtain ⟨_, _, by_, _⟩ := (stepped.each _ _ known).resolve_left id; rw [kind] at by_; cases by_
     counting := by simp [plain.counts]
     signs := by simp [plain.signs]
     truths := by simp [plain.truths]
     text := by simp [plain.texts]
     singles := by simp [single] }
-  exact consistent_standing .refl .refl ClassicalEnv.wf₇ shut (told.stands (words := Meanings.nothing) ClassicalEnv.wf₇ shut valued (fun _ _ _ _ _ _ => rfl) fun _ => False.elim)
+  refine consistent_standing .refl .refl ClassicalEnv.wf₇ shut (told.stands (words := Meanings.nothing) ClassicalEnv.wf₇ shut valued (fun _ _ _ _ _ _ => rfl) (fun _ => False.elim) fun _ _ _ known kind => ?_)
+  obtain ⟨_, _, _, licensed, _⟩ := (stepped.each _ _ known).resolve_left id
+  obtain ⟨_, _, is, _⟩ := licensed.row _ kind
+  rw [plain.texts] at is; cases is
 #print axioms consistent_alone
 end Language.Kernel

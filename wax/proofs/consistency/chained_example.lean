@@ -139,7 +139,7 @@ theorem truthful_proves_no_falsehood : ¬ ∃ proof, Typed truthful .none proof 
     have := truthful_declared is
     simp only [Links.added, truth, List.map_cons, List.map_nil, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at this
     rcases this with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · rw [show truthful.block 1 = some truth.block from (grown_here (world := World.empty) truth_right.apart (1, _, _) List.mem_cons_self).2]; nofun
+    · left; rw [show truthful.block 1 = some truth.block from (grown_here (world := World.empty) truth_right.apart (1, _, _) List.mem_cons_self).2]; nofun
     all_goals cases kind
 #print axioms truthful_proves_no_falsehood
 end Language.Kernel

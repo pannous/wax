@@ -77,6 +77,8 @@ structure World.Stepped (world : World) (all : Dependences) (ground : Int → Pr
   each : ∀ id declared, world.declared id = some declared → ground id ∨ ∃ law offered, declared.kind.By law offered ∧ Licensed world .none declared law offered ∧ ∀ used, Uses (declared.type :: offered.toList) used → all.Names id used
   /-- no declaration comes back to itself -/
   founded : WellFounded fun used id => all.Names id used
+/-- A constant that joins or compares texts. -/
+def World.Operates (world : World) (id : Int) : Prop := ∃ declared operation, world.declared id = some declared ∧ declared.kind = .texts operation
 /-- The ground is whole. -/
 structure World.Told (world : World) (all : Dependences) (ground : Int → Prop) : Prop extends World.Stepped world all ground where
   /-- the ground brings nothing but ground, and so do literals -/
@@ -87,7 +89,8 @@ structure World.Told (world : World) (all : Dependences) (ground : Int → Prop)
   /-- a type of one case is ground, and so is what computes at once -/
   singles : ∀ id, world.single id ≠ none → ground id
   shortcuts : ∀ id kind, world.shortcut id kind → ground id
-  operations : ∀ id declared operation, world.declared id = some declared → declared.kind = .texts operation → ground id
+  /-- the truths a comparison of texts gives are ground -/
+  truths : ∀ yes no, world.truths = some (yes, no) → ∀ id, yes.rests world id ∨ no.rests world id → ground id
 theorem Licensed.wider {larger : World} (within : world.Within larger) {declared : Declared} {law : Bool} {offered : Option Term} (h : Licensed world .none declared law offered) : Licensed larger .none declared law offered where
   owns := h.owns
   typed := let ⟨sort, level, typed, is, zero⟩ := h.typed; ⟨sort, level, typed.wider within, is.wider within, zero⟩
@@ -120,6 +123,14 @@ theorem World.Stepped.with {world : World} {all : Dependences} {ground : Int →
     · rw [World.with_apart same] at at_
       exact (told.each _ _ at_).imp_right fun ⟨law, offered, by_, licensed, names⟩ => ⟨law, offered, by_, licensed.wider within, fun used uses => by simpa [Dependences.Names, Dependences.with, same] using names used uses⟩
   founded := Dependences.founded_with told.founded apart
+/-- A value that is read names only the level parameters of its declaration. -/
+theorem World.Stepped.value_own {world : World} {all : Dependences} {ground : Int → Prop} (stepped : world.Stepped all ground) {id : Int} {declared : Declared} {value : Term} (known : world.declared id = some declared) (apart : ¬ ground id) (kind : declared.kind = .value value) : ∀ name ∈ value.parameters, name ∈ declared.levels := by
+  obtain ⟨_, _, by_, licensed, _⟩ := (stepped.each _ _ known).resolve_left apart
+  rw [kind] at by_; cases by_; exact licensed.owns _ (by simp)
+/-- The same declarations with more told of them, and more ground. -/
+theorem World.Stepped.wider {world larger : World} {all : Dependences} {ground more : Int → Prop} (stepped : world.Stepped all ground) (within : world.Within larger) (still : larger.declared = world.declared) (grown : ∀ id, ground id → more id) : larger.Stepped all more where
+  each := fun id declared known => (stepped.each id declared (still ▸ known)).imp (grown id) fun ⟨law, offered, by_, licensed, names⟩ => ⟨law, offered, by_, licensed.wider within, names⟩
+  founded := stepped.founded
 /-- The declaration of this id, and the value it was let in with. -/
 structure World.Offers (world : World) (all : Dependences) (id : Int) (declared : Declared) (value : Term) : Prop where
   known : world.declared id = some declared
@@ -129,13 +140,13 @@ structure World.Offers (world : World) (all : Dependences) (id : Int) (declared 
 /-- Every constant but the ground has a value. -/
 def World.Valued (world : World) (ground : Int → Prop) : Prop := ∀ id declared, world.declared id = some declared → declared.kind = .postulate → ground id
 variable {world : World} {all : Dependences} {ground : Int → Prop}
-theorem World.Told.offers (told : world.Told all ground) (valued : world.Valued ground) {id : Int} {declared : Declared} (known : world.declared id = some declared) (apart : ¬ ground id) : ∃ value, world.Offers all id declared value := by
-  obtain ⟨law, offered, by_, licensed, names⟩ := (told.each _ _ known).resolve_left apart
+theorem World.Told.offers (told : world.Told all ground) (valued : world.Valued ground) {id : Int} {declared : Declared} (known : world.declared id = some declared) (apart : ¬ (ground id ∨ world.Operates id)) : ∃ value, world.Offers all id declared value := by
+  obtain ⟨law, offered, by_, licensed, names⟩ := (told.each _ _ known).resolve_left fun is => apart (.inl is)
   cases offered with
   | some value => exact ⟨value, known, ⟨law, by_, licensed⟩, licensed.owns, names⟩
   | none =>
-    have never := fun is => apart (valued _ _ known is)
-    have never' := fun operation is => apart (told.operations _ _ operation known is)
+    have never := fun is => apart (.inl (valued _ _ known is))
+    have never' := fun operation is => apart (.inr ⟨_, operation, known, is⟩)
     generalize declared.kind = kind at by_ never never'
     cases by_ with
     | supposed => exact absurd rfl never
@@ -145,19 +156,19 @@ theorem World.Offers.value_is {world : World} {all : Dependences} {id : Int} {de
   obtain ⟨law, by_, _⟩ := offers.by_; rw [kind] at by_; cases by_; rfl
 
 open Classical in
-/-- Each constant read as the value it was let in with, whose own constants are read so before it; the ground, and all other words, as these say. -/
+/-- Each constant read as the value it was let in with, whose own constants are read so before it; the ground, what joins or compares texts, and all other words, as these say. -/
 noncomputable def World.Told.constants (told : world.Told all ground) (words : Meanings ζ) : Int → {ℓ : Nat} → List (Metalean.Level ℓ) → Expr ζ ℓ 0 :=
   told.founded.fix (C := fun _ => {ℓ : Nat} → List (Metalean.Level ℓ) → Expr ζ ℓ 0) fun id earlier {_} levels =>
-    if ground id then words.constant id levels
+    if ground id ∨ world.Operates id then words.constant id levels
     else if offers : ∃ declared value, world.Offers all id declared value ∧ levels.length = declared.levels.length then
       offers.choose_spec.choose.means (words.but fun used {_} levels => if names : all.Names id used then earlier used names levels else .prop) (by_name offers.choose.levels levels) fun _ => .prop
     else untyped
 noncomputable def World.Told.meanings (told : world.Told all ground) (words : Meanings ζ) : Meanings ζ := words.but (told.constants words)
 variable {words : Meanings ζ}
-theorem World.Told.ground_is (told : world.Told all ground) {id : Int} (is : ground id) {ℓ : Nat} {levels : List (Metalean.Level ℓ)} : (told.meanings words).constant id levels = words.constant id levels := by
+theorem World.Told.ground_is (told : world.Told all ground) {id : Int} (is : ground id ∨ world.Operates id) {ℓ : Nat} {levels : List (Metalean.Level ℓ)} : (told.meanings words).constant id levels = words.constant id levels := by
   change told.constants words id levels = _
   rw [World.Told.constants, WellFounded.fix_eq, ite_eq_left is]
-theorem World.Told.meanings_is (told : world.Told all ground) {id : Int} {declared : Declared} {value : Term} (apart : ¬ ground id) (offers : world.Offers all id declared value) {ℓ : Nat} (levels : List (Metalean.Level ℓ)) (long : levels.length = declared.levels.length) :
+theorem World.Told.meanings_is (told : world.Told all ground) {id : Int} {declared : Declared} {value : Term} (apart : ¬ (ground id ∨ world.Operates id)) (offers : world.Offers all id declared value) {ℓ : Nat} (levels : List (Metalean.Level ℓ)) (long : levels.length = declared.levels.length) :
     ∃ value, world.Offers all id declared value ∧ (told.meanings words).constant id levels = value.means (told.meanings words) (by_name declared.levels levels) fun _ => .prop := by
   have some_ : ∃ declared value, world.Offers all id declared value ∧ levels.length = declared.levels.length := ⟨_, _, offers, long⟩
   have chosen := some_.choose_spec.choose_spec.1
@@ -168,7 +179,7 @@ theorem World.Told.meanings_is (told : world.Told all ground) {id : Int} {declar
   have read : by_name some_.choose.levels levels = by_name declared.levels levels := by rw [same]
   refine (congrArg (fun given_ => Term.means _ given_ _ _) read).trans (Term.meant_named fun part among _ _ => by
     rw [dite_eq_left (chosen.names _ ⟨_, by simp, Term.uses_named among⟩)]; rfl)
-theorem World.Told.meanings_none (told : world.Told all ground) {id : Int} (apart : ¬ ground id) {ℓ : Nat} {levels : List (Metalean.Level ℓ)} (none_ : ¬ ∃ declared value, world.Offers all id declared value ∧ levels.length = declared.levels.length) :
+theorem World.Told.meanings_none (told : world.Told all ground) {id : Int} (apart : ¬ (ground id ∨ world.Operates id)) {ℓ : Nat} {levels : List (Metalean.Level ℓ)} (none_ : ¬ ∃ declared value, world.Offers all id declared value ∧ levels.length = declared.levels.length) :
     (told.meanings words).constant id levels = untyped := by
   change told.constants words id levels = _
   rw [World.Told.constants, WellFounded.fix_eq, ite_eq_right apart, dite_eq_right none_]
@@ -179,15 +190,15 @@ theorem World.Told.rests (told : world.Told all ground) {t : Term} {id : Int} (i
   | numeral | large => obtain ⟨_, known, is⟩ := is; exact .inr (told.counts _ known _ is)
   | quoted => obtain ⟨_, known, is⟩ := is; exact .inr (told.texts _ known _ is)
   | _ => simp_all [Term.rests, Term.uses] <;> grind
-/-- What a declaration's type and value come to is ground, or come to from what they name. -/
-theorem World.Told.comes (told : world.Told all ground) {id : Int} {declared : Declared} {value t : Term} (offers : world.Offers all id declared value) (among : t ∈ [declared.type, value]) {last : Int} (comes : t.Comes world last) :
+/-- What a term comes to is ground, or come to from what the term names. -/
+theorem World.Told.comes (told : world.Told all ground) {id : Int} {t : Term} (own : ∀ used, t.uses used → all.Names id used) {last : Int} (comes : t.Comes world last) :
     ground last ∨ ∃ used, all.Names id used ∧ all.Reaches used last := by
   have further {used other last : Int} (reaches : all.Reaches used other) (names : all.Names other last) : all.Reaches used last := by
     induction reaches with
     | here => exact .through names .here
     | through step _ ih => exact .through step (ih names)
   induction comes with
-  | named is => exact (told.rests is).symm.imp_right fun is => ⟨_, offers.names _ ⟨t, among, is⟩, .here⟩
+  | named is => exact (told.rests is).symm.imp_right fun is => ⟨_, own _ is, .here⟩
   | @brings last other _ is ih =>
     by_cases based : ground other
     · exact .inl (told.brings _ _ based is)
@@ -202,10 +213,66 @@ theorem World.Told.comes (told : world.Told all ground) {id : Int} {declared : D
     | owner known => exact .inl (told.singles _ (by simp [known]))
     | counts known one => exact absurd (told.counts _ known _ one) based
     | shortcut known | signs known => exact absurd (told.shortcuts _ _ known) based
-    | truths known kind | texts known kind => exact absurd (told.operations _ _ _ known kind) based
-/-- Every constant stands in MetaLean, once the ground does. -/
+    | truths _ _ known is => exact .inl (told.truths _ _ known _ is)
+    | texts _ _ known is => exact .inl (told.texts _ known _ is)
+/-- What joins or compares texts is read so: as nothing where it is not given its own levels, else as a function of two texts that computes as the rules say. -/
+structure Operated (E : Env ζ) (M : Meanings ζ) (world : World) (id : Int) (declared : Declared) (operation : Texts) : Prop where
+  none_ : ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), levels.length ≠ declared.levels.length → M.constant id levels = untyped
+  type : ∀ text truth, world.text = some text → world.Truth truth → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), levels.length = declared.levels.length → E[#t[]] ⊢ M.constant id levels : (operation.type text truth).means M (by_name declared.levels levels) fun _ => .prop
+  joined : operation = .joined → ∀ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ levels one other A, E[Γ] ⊢ M.call id levels [(M.text one).wkClosed, (M.text other).wkClosed] : A →
+    E[Γ] ⊢ M.call id levels [(M.text one).wkClosed, (M.text other).wkClosed] ≡ (M.text (one ++ other)).wkClosed : A
+  compared : operation = .equal → ∀ yes no, world.truths = some (yes, no) → ∀ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ levels one other A, E[Γ] ⊢ M.call id levels [(M.text one).wkClosed, (M.text other).wkClosed] : A →
+    ∀ (given_ : String → Metalean.Level ℓ) free, E[Γ] ⊢ M.call id levels [(M.text one).wkClosed, (M.text other).wkClosed] ≡ (if one = other then yes else no).means M given_ free : A
+/-- What joins or compares texts stands: the rules give it the type of such a function. -/
+theorem World.Told.operation_stands (sane : E ⊢ ok) (shut : world.Shut) (told : world.Told all ground) (takes : Takes E (told.meanings words) world) (none_ : ∀ id, world.single id = none → ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), words.projection id field e = untyped)
+    (based : ∀ id, ground id → Stands E (told.meanings words) world id) {id : Int} (apart : ¬ ground id) {declared : Declared} {operation : Texts} (known : world.declared id = some declared) (kind : declared.kind = .texts operation) (operated : Operated E (told.meanings words) world id declared operation)
+    (holds : ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), Holds E (told.meanings words) world (by_name declared.levels levels) #t[] (fun _ => .prop) .none declared.type) : Stands E (told.meanings words) world id := by
+  obtain ⟨_, _, by_, licensed, _⟩ := (told.each _ _ known).resolve_left apart
+  obtain ⟨text, truth, text_known, truth_known, same⟩ := licensed.row _ kind
+  obtain ⟨_, _, type_typed, _, _⟩ := licensed.typed
+  have only {other : Declared} (is : world.declared id = some other) : other = declared := Option.some.inj (is.symm.trans known)
+  have grounded {t : Term} (each : ∀ id, t.rests world id → ground id) : Backed E (told.meanings words) world t := fun last comes => based _ (by
+    induction comes with
+    | named is => exact each _ is
+    | brings _ is ih => exact told.brings _ _ ih is)
+  have text_ground : ∀ id, text.rests world id → ground id := fun id is => (told.rests is).elim (told.texts _ text_known id) fun is => is
+  have truth_ground : ∀ id, truth.rests world id → ground id := fun id is => by
+    obtain ⟨yes, no, _, truths, there⟩ := truth_known
+    exact told.brings _ _ (told.truths _ _ truths yes (.inl rfl)) (.type there is)
+  obtain ⟨text_id, rfl⟩ := shut.text _ text_known
+  have truth_shut : truth.loose = 0 ∧ truth.frees = [] := by obtain ⟨_, _, _, _, there⟩ := truth_known; exact ⟨(shut.types _ _ there).whole, (shut.types _ _ there).bare⟩
+  have whole : (operation.type (.constant text_id []) truth).loose = 0 := by cases operation <;> simp [Texts.type, Term.loose, truth_shut.1]
+  have bare : (operation.type (.constant text_id []) truth).frees = [] := by cases operation <;> simp [Texts.type, Term.frees, truth_shut.2]
+  have backed : Backed E (told.meanings words) world (operation.type (.constant text_id []) truth) := grounded fun id is => by
+    cases operation <;> simp only [Texts.type] at is <;> rcases is with is | is | is <;> first | exact text_ground _ is | exact truth_ground _ is
+  exact {
+    long := fun other is _ _ _ good levels _ typed => by
+      cases only is
+      by_contra short
+      rw [operated.none_ levels short] at typed
+      exact untyped_is sane good (by simpa [untyped] using typed)
+    type := fun other is _ levels long => by
+      cases only is
+      have typed := operated.type _ _ text_known truth_known levels long
+      obtain ⟨_, lies⟩ := typed.regular
+      exact .defeqDF (same.sound shut takes sane .nil whole (shut.types _ _ known).whole ⟨backed, .bare bare⟩ (holds levels) lies (type_typed.sound shut takes sane .nil (holds levels)).1) typed
+    value := fun _ _ is kind' => by cases only is; rw [kind] at kind'; cases kind'
+    iota := fun _ _ is kind' => by cases only is; rw [kind] at kind'; cases kind'
+    proofs := fun _ _ _ known kind k same => absurd (same ▸ (told.recursors _ _ _ known kind k).1) apart
+    quotient := fun _ _ _ is kind' => by cases only is; rw [kind] at kind'; cases kind'
+    joined := fun _ is kind' => by cases only is; rw [kind] at kind'; cases kind'; exact operated.joined rfl
+    compared := fun _ yes no is kind' truths => by cases only is; rw [kind] at kind'; cases kind'; exact operated.compared rfl yes no truths
+    shortcut := fun _ _ known => absurd (told.shortcuts _ _ known) apart
+    counts := fun _ known is => absurd (told.counts _ known id (.inl (by rw [is]; rfl))) apart
+    texts := fun known => absurd (told.texts _ known id rfl) apart
+    single := fun _ known => absurd (told.singles _ (by simp [known])) apart
+    part := fun good _ _ _ typed => by
+      by_cases single : world.single id = none
+      · exact (untyped_is sane good ((none_ id single _ _) ▸ typed)).elim
+      · exact absurd (told.singles _ single) apart }
+/-- Every constant stands in MetaLean, once the ground does, and what joins and compares texts is read so. -/
 theorem World.Told.stands (sane : E ⊢ ok) (shut : world.Shut) (told : world.Told all ground) (valued : world.Valued ground) (none_ : ∀ id, world.single id = none → ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), words.projection id field e = untyped)
-    (based : ∀ id, ground id → Stands E (told.meanings words) world id) (id : Int) : Stands E (told.meanings words) world id := by
+    (based : ∀ id, ground id → Stands E (told.meanings words) world id) (operated : ∀ id declared operation, world.declared id = some declared → declared.kind = .texts operation → Operated E (told.meanings words) world id declared operation) (id : Int) : Stands E (told.meanings words) world id := by
   have takes : Takes E (told.meanings words) world := fun _ _ _ known kind k => .inr (told.recursors _ _ _ known kind k).2
   suffices ∀ last, all.Reaches id last → Stands E (told.meanings words) world last from this id .here
   induction told.founded.apply id with
@@ -216,12 +283,18 @@ theorem World.Told.stands (sane : E ⊢ ok) (shut : world.Shut) (told : world.To
     | here =>
       by_cases apart : ground id
       · exact based _ apart
+      have holds {declared : Declared} {ℓ : Nat} {levels : List (Metalean.Level ℓ)} {t : Term} (own : ∀ used, t.uses used → all.Names id used) : Holds E (told.meanings words) world (by_name declared.levels levels) #t[] (fun _ => .prop) .none t :=
+        ⟨fun last comes => (told.comes own comes).elim (based last) fun ⟨used, names, reaches⟩ => ih used names last reaches, fun _ _ _ known => by simp [Hypotheses.none] at known⟩
+      by_cases operates : world.Operates id
+      · obtain ⟨declared, operation, known, kind⟩ := operates
+        obtain ⟨_, _, _, _, names⟩ := (told.each _ _ known).resolve_left apart
+        exact told.operation_stands sane shut takes none_ based apart known kind (operated _ _ _ known kind) fun _ => holds fun used uses => names used ⟨_, List.mem_cons_self, uses⟩
+      have apart' : ¬ (ground id ∨ world.Operates id) := fun is => is.elim apart operates
       have valued_ {declared : Declared} (known : world.declared id = some declared) {ℓ : Nat} (levels : List (Metalean.Level ℓ)) (long : levels.length = declared.levels.length) :
           ∃ value, world.Offers all id declared value ∧ (told.meanings words).constant id levels = value.means (told.meanings words) (by_name declared.levels levels) (fun _ => .prop) ∧ E[#t[]] ⊢ (told.meanings words).constant id levels : declared.type.means (told.meanings words) (by_name declared.levels levels) fun _ => .prop := by
-        obtain ⟨_, offers⟩ := told.offers valued known apart
-        obtain ⟨value, offers, is⟩ := told.meanings_is (words := words) apart offers levels long
-        have holds {t : Term} (among : t ∈ [declared.type, value]) : Holds E (told.meanings words) world (by_name declared.levels levels) #t[] (fun _ => .prop) .none t :=
-          ⟨fun last comes => (told.comes offers among comes).elim (based last) fun ⟨used, names, reaches⟩ => ih used names last reaches, fun _ _ _ known => by simp [Hypotheses.none] at known⟩
+        obtain ⟨_, offers⟩ := told.offers valued known apart'
+        obtain ⟨value, offers, is⟩ := told.meanings_is (words := words) apart' offers levels long
+        have holds {t : Term} (among : t ∈ [declared.type, value]) := holds (declared := declared) (levels := levels) fun used uses => offers.names used ⟨t, among, uses⟩
         obtain ⟨_, _, licensed⟩ := offers.by_
         obtain ⟨_, _, type_typed, _, _⟩ := licensed.typed
         obtain ⟨_, value_typed, same⟩ := licensed.valued value rfl
@@ -231,12 +304,12 @@ theorem World.Told.stands (sane : E ⊢ ok) (shut : world.Shut) (told : world.To
         refine ⟨value, offers, is, is ▸ ?_⟩
         exact .defeqDF (same.sound shut takes sane .nil whole type_typed.whole ⟨backed, fun _ _ _ known => by simp [Hypotheses.none] at known⟩ (holds (by simp)) g_ t_) v_
       have never {declared : Declared} (known : world.declared id = some declared) : (∃ value, declared.kind = .value value) ∨ declared.kind = .opaque := by
-        obtain ⟨_, _, ⟨_, by_, _⟩, _⟩ := told.offers valued known apart
+        obtain ⟨_, _, ⟨_, by_, _⟩, _⟩ := told.offers valued known apart'
         generalize declared.kind = kind at by_; cases by_ <;> simp
       exact {
         long := fun declared known _ _ _ good levels _ typed => by
           by_contra short
-          rw [told.meanings_none apart (fun ⟨_, _, offers, long⟩ => short (by cases known.symm.trans offers.known; exact long))] at typed
+          rw [told.meanings_none apart' (fun ⟨_, _, offers, long⟩ => short (by cases known.symm.trans offers.known; exact long))] at typed
           exact untyped_is sane good (by simpa [untyped] using typed)
         type := fun _ known _ levels long => let ⟨_, _, _, typed⟩ := valued_ known levels long; typed
         value := fun _ _ known kind _ levels long => by obtain ⟨_, offers, is, typed⟩ := valued_ known levels long; rw [offers.value_is kind, ← is]; exact typed
