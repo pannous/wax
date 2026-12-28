@@ -4,6 +4,10 @@ import records
 import helpers
 namespace Language.Wasm
 open _root_.Wasm Language.Words
+theorem _root_.Language.Kernel.byte_size (x : String) : x.toUTF8.toList.length = x.toUTF8.size := by rw [_root_.Wasm.ByteArray.toList_eq_data_toList]; exact Array.length_toList
+theorem joined_bytes (a b : String) : (a ++ b).toUTF8.toList = a.toUTF8.toList ++ b.toUTF8.toList := by
+  rw [_root_.Wasm.ByteArray.toList_eq_data_toList, _root_.Wasm.ByteArray.toList_eq_data_toList, _root_.Wasm.ByteArray.toList_eq_data_toList]
+  simp [String.toUTF8]
 variable [Hosted]
 set_option linter.unusedSectionVars false
 
@@ -114,6 +118,24 @@ theorem written_quiet {s : Memory} (ready : heap.ready s) (spelled : heap.spelli
     kept := fun entry member => let ⟨_, _, _, there, _⟩ := heap.placed ready entry member; kept_grown there
     items := fun array member => let ⟨_, there⟩ := heap.arrays_there ready array member; Array.getElem?_append_left (Array.getElem?_eq_some_iff.mp there).1
     globals := fun _ _ _ _ => rfl }, is⟩
+/-- Nor does a part taken of a text. -/
+theorem viewed_quiet {s : Memory} (ready : heap.ready s) (spelled : heap.spelling = some made) (typed : heap.types made.place = some type) (is : heap.text s (.ref (.REF_STRUCT_ADDR address)) t)
+    (there : s.STRUCTS[address]? = some ⟨type, text_fields array start size shares⟩) (cut : t = front ++ part ++ rest) (skips : skipped.toNat = front.toUTF8.size) (counts : count.toNat = part.toUTF8.size) :
+    heap.Quiet s (s.viewed address type array start size shares skipped count) ∧ heap.text (s.viewed address type array start size shares skipped count) (.ref (.REF_STRUCT_ADDR s.STRUCTS.size)) part := by
+  obtain ⟨ready', holds, texts, is'⟩ := heap.text_viewed spelled typed ready is there cut skips counts
+  generalize is_after : s.viewed address type array start size shares skipped count = after at ready' holds texts is' ⊢
+  have old {place : structaddr} {kept : structinst} (other : address ≠ place) (there : s.STRUCTS[place]? = some kept) : after.STRUCTS[place]? = some kept := by
+    subst is_after
+    have still : (s.STRUCTS.set! address ⟨type, text_fields array start size (shares + 1)⟩)[place]? = some kept := by rw [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_ne other]; exact there
+    exact (Array.getElem?_append_left (Array.getElem?_eq_some_iff.mp still).1).trans still
+  exact ⟨{
+    still := fun _ is => by subst is_after; exact is.as rfl rfl
+    later := ⟨ready', holds, texts, fun place kept at_ ⟨other, member, same⟩ => old (by rintro rfl; cases there.symm.trans at_; exact heap.text_free spelled typed member same) at_, fun _ _ there => by subst is_after; exact there⟩
+    objects := by subst is_after; rfl
+    arrays := by subst is_after; rfl
+    kept := fun entry member => let ⟨_, _, _, at_, _⟩ := heap.placed ready entry member; (old (heap.text_apart ready is entry member).symm at_).trans at_.symm
+    items := fun _ _ => by subst is_after; rfl
+    globals := fun _ _ _ _ => by subst is_after; rfl }, is'⟩
 /-- A byte of an array, as a number, its first bit read as a sign or not. -/
 theorem byte_signed {s : store} {m : moduleinst} {stack : List val} {held : arrayinst} {sign : sx} (there : s.ARRAYS[address]? = some held) (is : held.FIELDS[i.toNat]? = some (.pack (.PACK .I8 (UInt64.ofNat b.toNat))))
     (h : Within d (s, ⟨locals, m⟩) (pushed (number (.I32 i) :: .ref (.REF_ARRAY_ADDR address) :: stack)) (.ARRAY_GET (some sign) x :: rest) after outcome) :

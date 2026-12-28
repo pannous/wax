@@ -20,9 +20,9 @@ def mark : Nat → deftype → List Nat
       | .mk writes (.valtype (.numtype (.inn .I32))) => [if writes.isSome then 1 else 0, 4]
       | .mk writes _ => [if writes.isSome then 1 else 0, 5]
     | _ => []
-/-- The types of a half's objects are none of the types whose structs nobody writes. -/
+/-- The types of a half's objects and texts are none of the types whose structs nobody writes. -/
 def separated (types : Array deftype) (places : Places) : Bool :=
-  (places.classes.map (·.2.place) ++ places.lists.map (·.2.place)).all fun place => (frozenOf places.cases places.closing places.closures places.boxes).all fun other =>
+  (places.classes.map (·.2.place) ++ places.lists.map (·.2.place) ++ places.spelling.toList.map (·.place)).all fun place => (frozenOf places.cases places.closing places.closures places.boxes).all fun other =>
     match types[place.toNat]?, types[other.toNat]? with
     | some one, some two => mark 2 one != mark 2 two
     | _, _ => true
@@ -34,10 +34,14 @@ theorem holder_in {classes : List (String × Class)} {lists : List (Ty × Listin
     simp only [List.mem_append, List.mem_map]
   · exact .inl ⟨_, lookup_mem known, rfl⟩
   · exact .inr ⟨_, lookup_mem known, rfl⟩
-theorem separate_of {m : moduleinst} {places : Places} (check : separated m.TYPES places = true) {object : Ty} {place other : typeidx} {type : deftype} (is : holder places.classes places.lists object = some place)
+theorem separate_of {m : moduleinst} {places : Places} (check : separated m.TYPES places = true) {place other : typeidx} {type : deftype} (is : Changing places.classes places.lists places.spelling place)
     (typed : m.TYPES[place.toNat]? = some type) (member : other ∈ frozenOf places.cases places.closing places.closures places.boxes) : m.TYPES[other.toNat]? ≠ some type := by
   intro same
-  have differ := List.all_eq_true.mp (List.all_eq_true.mp check _ (holder_in is)) _ member
+  have inside : place ∈ places.classes.map (·.2.place) ++ places.lists.map (·.2.place) ++ places.spelling.toList.map (·.place) := by
+    rcases is with ⟨_, is⟩ | ⟨made, known, rfl⟩
+    · exact List.mem_append_left _ (holder_in is)
+    · exact List.mem_append_right _ (by simp [known])
+  have differ := List.all_eq_true.mp (List.all_eq_true.mp check _ inside) _ member
   simp [typed, same] at differ
 
 /-! ### Two halves of one store -/

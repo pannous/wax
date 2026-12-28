@@ -17,7 +17,7 @@ theorem same_word32 (a b : u32) : relopTyped (.inn .I32) (.int .EQ) (.I32 a) (.I
 theorem turned (yes : Bool) : itestopTyped (.inn .I32) .EQZ (.I32 (boolToU32 yes)) = boolToU32 !yes := by cases yes <;> rfl
 
 /-- A place lies among so many exactly where its word does, and is that word. -/
-theorem place_word (ready : heap.ready s) (holds : heap.holds s word p) (few : count < 2 ^ 32) : (word.toNat < count ↔ 0 ≤ p ∧ p < count) ∧ (word.toNat < count → p = word.toNat) := by
+theorem place_word (ready : heap.ready s) (holds : heap.holds s word p) (few : count ≤ 2 ^ 32) : (word.toNat < count ↔ 0 ≤ p ∧ p < count) ∧ (word.toNat < count → p = word.toNat) := by
   have small : ∀ {w : u64}, w.toNat < count → w.toBitVec.toInt = w.toNat ∧ Small w.toBitVec.toInt := fun {w} less => by
     have is : w.toBitVec.toInt = w.toNat := by rw [BitVec.toInt_eq_toNat_of_lt (by have : w.toBitVec.toNat = w.toNat := rfl; omega)]; rfl
     exact ⟨is, by rw [is]; constructor <;> omega⟩
@@ -31,6 +31,7 @@ theorem place_word (ready : heap.ready s) (holds : heap.holds s word p) (few : c
     have same := (heap.one_word ready holds ((heap.small ready small).mpr (show _ = p by omega))).mpr rfl
     rw [same]; omega
 
+theorem taken32 (a b : u32) : binopTyped (.inn .I32) (.int .SUB) (.I32 a) (.I32 b) = [.I32 (a - b)] := rfl
 theorem added32 (a b : u32) : binopTyped (.inn .I32) (.int .ADD) (.I32 a) (.I32 b) = [.I32 (a + b)] := rfl
 theorem less32 (a b : u32) : binopTyped (.inn .I32) (.int .SUB) (.I32 a) (.I32 b) = [.I32 (a - b)] := rfl
 theorem doubled32 (a b : u32) : binopTyped (.inn .I32) (.int .MUL) (.I32 a) (.I32 b) = [.I32 (a * b)] := rfl
@@ -66,7 +67,7 @@ theorem checked_ends {s : Memory} {m : moduleinst} {locals : Locals} {span : Spa
     (h : Within d (s, ⟨locals, m⟩) [] (place_checked base refusal ++ rest) after outcome) :
     (0 ≤ p ∧ p < span.count.toNat ∧ p = word.toNat ∧ Within d (s, ⟨locals, m⟩) [] rest after outcome) ∨
     (¬ (0 ≤ p ∧ p < span.count.toNat) ∧ ∃ (s' : Memory) (exception : exnaddr), heap.Quiet s s' ∧ heap.raised s' exception noSuchItem ∧ after = ((s' : store), ⟨locals, m⟩) ∧ outcome = .thrown exception) := by
-  have ⟨below, is⟩ := place_word ready holds span.count.toNat_lt
+  have ⟨below, is⟩ := place_word ready holds (Nat.le_of_lt span.count.toNat_lt)
   have runs : looks s locals [] [.LOCAL_GET 1, .LOCAL_GET 0, .STRUCT_GET none base 0, widen, .RELOP (.inn .I64) (.int (.LT .U)), .TESTOP (.inn .I32) .EQZ] =
       some (locals, [number (.I32 (boolToU32 !decide (word.toNat < span.count.toNat)))]) := by looking [list, at_, there]
   have h := looks_ends runs (by simpa [place_checked] using h)

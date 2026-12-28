@@ -67,7 +67,7 @@ def shared_at (m : moduleinst) (one : Sharing) : Shared := ⟨address m one.held
 def first_tag (m : moduleinst) : tagaddr := (m.TAGS[0]?).getD 0
 /-- What a module's types are for. -/
 def of (m : moduleinst) (places : Places) (base : u32) (start : Array datainst)
-    (separate : ∀ {object : Ty} {place other : typeidx} {type : deftype}, Language.Wasm.holder places.classes places.lists object = some place → m.TYPES[place.toNat]? = some type →
+    (separate : ∀ {place other : typeidx} {type : deftype}, Changing places.classes places.lists places.spelling place → m.TYPES[place.toNat]? = some type →
       other ∈ frozenOf places.cases places.closing places.closures places.boxes → m.TYPES[other.toNat]? ≠ some type) : Layout where
   spelling := places.spelling
   cases := places.cases

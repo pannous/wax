@@ -226,7 +226,8 @@ theorem shifted_right (a : Int) (n : Nat) : shifted a (-n) = a >>> n := by
   | zero => simp [shifted]
   | succ n => rw [shifted, ite_eq_left (by omega)]; simp
 
-/-- Reading a byte at a place outside of its text means nothing: no code asks whether the place is one of the text's. -/
+/-- Reading a byte at a place outside of its text means nothing: no code asks whether the place is one of the text's. Nor does a part of a text
+    that does not begin and end with whole characters of it. -/
 def pastText : String := "a byte past a text's end"
 /-- The 64-bit word of an int is said to hold it where the int needs no more than 63 bits, its sign one of them. -/
 def pastWord : String := "an int past a machine's word, or a word where an int is asked"
@@ -234,7 +235,7 @@ def pastMemory : String := "a place past the end of the memory"
 /-- The operation that stands for the body of a function left out: nothing is said of a run that comes to it. -/
 def leftOut : String := "a function left out"
 /-- What the library makes a text with and shares its bytes by. A text of the forms never changes and has no place, so they give these no meaning. -/
-def unmeant : List String := ["array.new_default", "array.set", "array.copy", "text.view", "ref.eq", leftOut]
+def unmeant : List String := ["array.new_default", "array.set", "array.copy", "ref.eq", leftOut]
 /-- Operations of which nothing is said on a machine: those without a meaning, and those whose emitted code is not proven. -/
 def untold : List String := "int.text" :: unmeant
 def noMeaning : String := "an operation the forms give no meaning to"
@@ -257,7 +258,41 @@ def worded (name : String) (values : List Value) : Outcome := match wordRows.loo
     | some a, some b => .value (ofWord ((row a b).bmod (2 ^ 64)))
     | _, _ => .stuck pastWord
   | _, values => .stuck (if unmeant.contains name then noMeaning else if values.any (· matches .bare _) then pastWord else s!"the operation {name} on these values")
-/-- What is asked of one word, and the operations on two. -/
+/-- The characters that fill the first so many bytes, and the ones after them. -/
+def filling : Nat → List Char → Option (List Char × List Char)
+  | 0, chars => some ([], chars)
+  | _ + 1, [] => none
+  | n + 1, char :: chars => if char.utf8Size ≤ n + 1 then (filling (n + 1 - char.utf8Size) chars).map fun (first, rest) => (char :: first, rest) else none
+/-- The part of a text from the one byte up to the other. -/
+def viewed (text : String) (start stop : Int) : Option String :=
+  if 0 ≤ start ∧ start ≤ stop then (filling start.toNat text.toList).bind fun (_, rest) => (filling (stop - start).toNat rest).map fun (part, _) => String.ofList part else none
+theorem filling_is : ∀ {chars : List Char} {n : Nat} {first rest : List Char}, filling n chars = some (first, rest) → chars = first ++ rest ∧ first.utf8Encode.size = n
+  | _, 0, _, _, h => by simp only [filling, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h; exact ⟨rfl, rfl⟩
+  | [], _ + 1, _, _, h => by simp [filling] at h
+  | char :: chars, n + 1, first, rest, h => by
+    unfold filling at h
+    split at h <;> try cases h
+    next fits =>
+    simp only [Option.map_eq_some_iff, Prod.exists, Prod.mk.injEq] at h
+    obtain ⟨more, _, is, rfl, rfl⟩ := h
+    obtain ⟨rfl, size⟩ := filling_is is
+    refine ⟨rfl, ?_⟩
+    have one : [char].utf8Encode.size = char.utf8Size := by simp [List.utf8Encode]
+    rw [List.utf8Encode_cons, ByteArray.size_append, one, size]; omega
+/-- A part of a text stands between what is before it and what is after it. -/
+theorem viewed_is (h : viewed text start stop = some part) : ∃ before after, text = before ++ part ++ after ∧ start = before.toUTF8.size ∧ stop = start + part.toUTF8.size := by
+  unfold viewed at h
+  split at h <;> try cases h
+  next order =>
+  simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.exists] at h
+  obtain ⟨before, _, one, part', after, two, rfl⟩ := h
+  obtain ⟨all, first_size⟩ := filling_is one
+  obtain ⟨rfl, size⟩ := filling_is two
+  refine ⟨String.ofList before, String.ofList after, ?_, ?_, ?_⟩
+  · rw [← String.toList_inj]; simp [all]
+  · show start = (String.ofList before).toByteArray.size; rw [String.toByteArray_ofList, first_size]; omega
+  · show stop = start + (String.ofList part').toByteArray.size; rw [String.toByteArray_ofList, size]; omega
+/-- What is asked of one word, what makes a text of a word or of a part of a text, and the operations on two words. -/
 def of_word : String → List Value → Outcome
   | "int.small", [.int a] => .value (.truth (inWord a))
   | "int.small", [.bare _] => .value (.truth false)
@@ -265,6 +300,9 @@ def of_word : String → List Value → Outcome
   | "int.text", [.int a] => if inWord a then .value (.text (toString a)) else .stuck pastWord
   | "int.reinterpret_i64", [.int a] => .value (.int a)
   | "int.reinterpret_i64", [.bare a] => .value (.bare a)
+  | "text.view", [.text a, .int start, .int stop] => match viewed a start stop with
+    | some part => .value (.text part)
+    | none => .stuck pastText
   | name, values => worded name values
 /-- What the operations the slice uses compute; an int is any whole number (kernel/primitives.wax INT_ROWS). -/
 def operation : String → List Value → Outcome

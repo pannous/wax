@@ -150,6 +150,12 @@ def Memory.written (s : Memory) (items place : deftype) (size : u32) (bytes : Li
   { s with ARRAYS := s.ARRAYS ++ #[⟨items, lettered bytes⟩],
            STRUCTS := s.STRUCTS ++ #[⟨place, #[.val (.ref (.REF_ARRAY_ADDR s.ARRAYS.size)), .val (number (.I32 0)), .val (number (.I32 size)), .val (number (.I32 0))]⟩] }
 
+/-- What the struct of a text holds: its array, where the text starts in it, its bytes, and how many share the array. -/
+def text_fields (array : arrayaddr) (start size shares : u32) : Array fieldval := #[.val (.ref (.REF_ARRAY_ADDR array)), .val (number (.I32 start)), .val (number (.I32 size)), .val (number (.I32 shares))]
+/-- A store in which one more text shares the bytes of this one. -/
+def Memory.viewed (s : Memory) (address : structaddr) (type : deftype) (array : arrayaddr) (start size shares skipped count : u32) : Memory :=
+  { s with STRUCTS := s.STRUCTS.set! address ⟨type, text_fields array start size (shares + 1)⟩ ++ #[⟨type, text_fields array (start + skipped) count 1⟩] }
+
 /-- A variable every function reads and writes, or a constant kept from its first read on: the global that holds it and its type, and for a
     constant the one that says whether it is there. -/
 structure Shared where
@@ -250,8 +256,16 @@ structure Heap (functions : Array funcinst) where
   text_held : text s v t → ∃ address, v = .ref (.REF_STRUCT_ADDR address)
   /-- A text is such a struct, its bytes in the array from its start on. -/
   text_there : spelling = some made → ready s → text s v t → ∃ address type array start size more held, v = .ref (.REF_STRUCT_ADDR address) ∧
-    s.STRUCTS[address]? = some ⟨type, #[.val (.ref (.REF_ARRAY_ADDR array)), .val (number (.I32 start)), .val (number (.I32 size)), more]⟩ ∧ types made.place = some type ∧ size.toNat = t.toUTF8.size ∧ start.toNat + size.toNat ≤ 2 ^ 32 ∧
+    s.STRUCTS[address]? = some ⟨type, text_fields array start size more⟩ ∧ types made.place = some type ∧ size.toNat = t.toUTF8.size ∧ start.toNat + size.toNat ≤ 2 ^ 32 ∧
     s.ARRAYS[array]? = some held ∧ ∀ (i : Nat) (b : byte), t.toUTF8.toList[i]? = some b → held.FIELDS[start.toNat + i]? = some (.pack (.PACK .I8 (UInt64.ofNat b.toNat)))
+  /-- A text's struct is no object's, nor of a type whose structs nobody writes. -/
+  text_apart : ready s → text s (.ref (.REF_STRUCT_ADDR address)) t → ∀ entry ∈ s.placed, entry.1 ≠ address
+  text_free : spelling = some made → types made.place = some type → other ∈ frozenOf cases closing closures boxes → types other ≠ some type
+  /-- A struct that shares a text's bytes is the part of it they spell, and one made disturbs nothing else. -/
+  text_viewed : spelling = some made → types made.place = some type → ready s → text s (.ref (.REF_STRUCT_ADDR address)) t → s.STRUCTS[address]? = some ⟨type, text_fields array began size shares⟩ →
+    t = first ++ part ++ rest → skipped.toNat = first.toUTF8.size → count.toNat = part.toUTF8.size →
+    ready (s.viewed address type array began size shares skipped count) ∧ (∀ word n, holds s word n → holds (s.viewed address type array began size shares skipped count) word n) ∧
+      (∀ v u, text s v u → text (s.viewed address type array began size shares skipped count) v u) ∧ text (s.viewed address type array began size shares skipped count) (.ref (.REF_STRUCT_ADDR s.STRUCTS.size)) part
   /-- What the program does with its own disturbs nothing else. -/
   own : ready s → Own (frozenOf cases closing closures boxes) (holder classes lists) types constants shared holds text s s' → ready s' ∧ (∀ word n, holds s word n → holds s' word n) ∧ ∀ v t, text s v t → text s' v t
   /-- What the program does with its memory and its host neither. -/
