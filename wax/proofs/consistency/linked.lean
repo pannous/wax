@@ -28,8 +28,17 @@ inductive World.Grew (ground : Int → Prop) : World → Dependences → (Int �
   | declares {world : World} {all : Dependences} {values : Int → Option Term} {id : Int} {declared : Declared} {own : Prop} {law : Bool} {offered : Option Term} : world.Grew ground all values → ¬ ground id → world.Free id declared → (∀ other, world.single other ≠ none → world.declared other ≠ none) →
       declared.kind.By law offered → Licensed world .none declared law offered → (∀ used, Uses (declared.type :: offered.toList) used → ¬ all.Reaches used id) → (world.with id declared).Grew ground (all.with id ⟨Uses (declared.type :: offered.toList), own⟩) (fun other => if other = id then offered else values other)
   | wider {world larger : World} {all : Dependences} {values : Int → Option Term} : world.Grew ground all values → world.Within larger → (∀ id declared, larger.declared id = some declared → ground id ∨ world.declared id = some declared) → larger.Grew ground all values
-/-- Each declaration of no ground was let in by itself, and what it says names no level parameter but its own. -/
-def World.Lets (world : World) (ground : Int → Prop) : Prop := ∀ id declared, world.declared id = some declared → ground id ∨ ∃ law offered, declared.kind.By law offered ∧ ∀ term ∈ declared.type :: offered.toList, term.Owns declared.levels
+/-- It is no recursor, and what it says names no level parameter but its own. -/
+structure Declared.Lone (declared : Declared) : Prop where
+  bare : ∀ facts, declared.kind ≠ .recursor facts
+  type : declared.type.Owns declared.levels
+  value : ∀ value, declared.kind = .value value → value.Owns declared.levels
+theorem Declared.lone_by {declared : Declared} {law : Bool} {offered : Option Term} (by_ : declared.kind.By law offered) (owns : ∀ term ∈ declared.type :: offered.toList, term.Owns declared.levels) : declared.Lone where
+  bare := fun _ kind => by rw [kind] at by_; cases by_
+  type := owns _ List.mem_cons_self
+  value := fun _ kind => by rw [kind] at by_; cases by_; exact owns _ (by simp)
+/-- Each declaration of no ground stands by itself. -/
+def World.Lets (world : World) (ground : Int → Prop) : Prop := ∀ id declared, world.declared id = some declared → ground id ∨ declared.Lone
 
 /-! ### The types with cases a world holds, and what is told of them -/
 
@@ -112,6 +121,28 @@ structure World.Linked (world : World) (chains : List Links) (patterns : List Pa
   signs : ∀ natural negative, world.signs = some (natural, negative) → ∃ one two, natural = .constant one [] ∧ negative = .constant two []
   texts : ∀ type, world.text = some type → ∃ id, type = .constant id [] ∧ world.declared id = some ⟨[], .sort (.successor .zero), .postulate⟩ ∧ world.block id = none
   truths : ∀ yes no, world.truths = some (yes, no) → ∃ links ∈ chains, ∃ one two : Fin links.cases.length, links.names = [] ∧ links.cases[one].2 = false ∧ links.cases[two].2 = false ∧ yes = .constant links.cases[one].1 [] ∧ no = .constant links.cases[two].1 []
+/-- The quotients of a world: over which type of equality, and the ids of a quotient, the maker of its values and the two functions out of it. -/
+structure Dividing where
+  equality : Int
+  quotient : Int
+  maker : Int
+  lifter : Int
+  inducter : Int
+namespace Dividing
+def added (dividing : Dividing) : List (Int × Entry) := Quotients.parts dividing.equality dividing.quotient dividing.maker dividing.lifter dividing.inducter
+def ids (dividing : Dividing) : List Int := [dividing.quotient, dividing.maker, dividing.lifter, dividing.inducter]
+/-- The world has all that they declare, and knows their maker. -/
+structure Declared (dividing : Dividing) (world : World) : Prop where
+  each : ∀ one ∈ dividing.added, world.declared one.1 = some one.2.1
+  made : world.made = some dividing.maker
+end Dividing
+/-- What a world is read from: its ground, and its quotients where it has them. -/
+def World.basis (world : World) (chains : List Links) (patterns : List Pattern) (equalities : List Equating) (dividing : Option Dividing) (id : Int) : Prop := world.ground chains patterns equalities id ∨ ∃ one ∈ dividing, id ∈ one.ids
+/-- These are the quotients a world has: over one of its equalities, under ids of their own. -/
+structure World.Divided (world : World) (chains : List Links) (patterns : List Pattern) (equalities : List Equating) (dividing : Option Dividing) : Prop where
+  right : ∀ one ∈ dividing, one.ids.Nodup ∧ one.Declared world ∧ ∃ equating ∈ equalities, one.equality = equating.type
+  apart : ∀ one ∈ dividing, ∀ id ∈ one.ids, ¬ world.ground chains patterns equalities id
+theorem World.undivided {world : World} {chains : List Links} {patterns : List Pattern} {equalities : List Equating} : world.Divided chains patterns equalities none := ⟨nofun, nofun⟩
 /-- A case that holds a value of the type itself, or none. -/
 def Links.Own (type : Int) (fields : Nat) (of : Term) : Prop := fields = 0 ∨ of = .pi (.constant type []) (.constant type [])
 /-- A type of two such cases, without level parameters, is one of the types without parameters, with these cases. -/

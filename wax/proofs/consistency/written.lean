@@ -2,17 +2,18 @@
 import rules_taken
 namespace Language.Kernel
 
-/-- All that a world declares, each with its block where it is a type's; and the counts, the int's cases and the truths it knows. -/
+/-- All that a world declares, each with its block where it is a type's; and the counts, the int's cases, the truths and the maker of a quotient's values it knows. -/
 structure Written where
   added : List (Int × Entry)
   counting : Option Counting
   signs : Option (Term × Term)
   truths : Option (Term × Term)
+  made : Option Int := none
 namespace Written
 variable (written : Written)
 def find (id : Int) : Option Entry := (written.added.find? (·.1 = id)).map (·.2)
 /-- The world that declares just these. -/
-def world : World := { World.empty with declared := fun id => (written.find id).map (·.1), block := fun id => (written.find id).bind (·.2), counting := written.counting, signs := written.signs, truths := written.truths }
+def world : World := { World.empty with declared := fun id => (written.find id).map (·.1), block := fun id => (written.find id).bind (·.2), counting := written.counting, signs := written.signs, truths := written.truths, made := written.made }
 /-- It names what is declared alone, at as many levels, and no binder further out than so many; there are no literals in it. -/
 def Fits : Nat → Term → Prop
   | depth, .bound index => index < depth
@@ -36,7 +37,7 @@ theorem some_of {α : Type} {what : Option α} {good : α → Prop} (is : Some w
 def Alike (one other : Int) : Prop := Some (written.find one) fun a => Some (written.find other) fun b => a.1.levels.length = b.1.levels.length
 /-- What this one computes by speaks of what is declared, and of its type's cases as they are. -/
 def Computes (id : Int) : Kind → Prop
-  | .postulate => True
+  | .postulate | .quotient _ => True
   | .case of fields => Some (written.world.block of) fun block => ∀ single ∈ block.single of, single.case = id ∧ single.fields = fields
   | .recursor facts => (∀ rule ∈ facts.rules, written.Fits 0 rule) ∧ (∀ case ∈ facts.cases, case ≠ 0 ∧ written.Alike case facts.of) ∧ (written.find facts.of).isSome ∧
       Some (written.world.block facts.of) fun block => ∀ single ∈ block.single facts.of, facts.cases = [single.case] ∧ facts.fields = [single.fields] ∧ facts.indices = 0

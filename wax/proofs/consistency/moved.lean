@@ -168,4 +168,11 @@ theorem World.Linked.placed (linked : world.Linked chains patterns equalities) (
     refine (congrArg Entry.block (Env.get_here E (.inductive (pattern.text M).block))).trans ?_
     exact (Pattern.text_same right.said (among := fun _ => True) ⟨fun _ _ _ _ => trivial, fun _ _ _ _ _ _ => trivial⟩ alike).block rfl
 #print axioms World.Linked.placed
+/-- And one that has the quotients over the equality of these types besides. -/
+theorem World.Linked.placed_divided (linked : world.Linked chains patterns equalities) (lets : world.Lets (grounds chains patterns equalities)) (shut : world.Shut) : ∃ (ζ : Sigs) (E : Env ζ), (∃ since : Env.Prefix ClassicalEnv.E E, since.Forall (¬IsAxiom ·)) ∧ ∃ (placed : Placed world chains E) (M : Meanings ζ) (η : Head ζ .init_quot), (E.get η).eqHead = placed.same ∧ Formed E (placed.words equalities) patterns M := by
+  obtain ⟨ζ, E, ⟨since, axiomless⟩, placed, M, formed⟩ := linked.placed lets shut
+  have sane : (E.snoc (.init_quot placed.same)) ⊢ ok := .snoc placed.sane (.quot placed.same_at)
+  let pre : Env.Prefix E (E.snoc (.init_quot placed.same)) := .step .refl
+  obtain ⟨M', formed', _⟩ := formed.moved pre (placed.moved_alike (equalities := equalities) pre sane) fun _ among => (linked.patterned _ among).1.said
+  exact ⟨_, _, ⟨.step since, .step axiomless (by rintro ⟨⟩)⟩, placed.moved pre sane, M', .here, congrArg Entry.eqHead (Env.get_here E (.init_quot placed.same)), formed'⟩
 end Language.Kernel

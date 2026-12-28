@@ -65,7 +65,7 @@ theorem World.Linked.single (linked : world.Linked chains patterns equalities) {
       fun ⟨equating, among, same⟩ => by subst same; simp [World.single, (linked.equated _ among).2.block, Equating.block, Block.single] at known
 theorem World.Linked.recursor (linked : world.Linked chains patterns equalities) (lets : world.Lets (grounds chains patterns equalities)) {id : Int} {declared : Declared} {facts : Recursor} (known : world.declared id = some declared) (kind : declared.kind = .recursor facts) :
     (∃ links ∈ chains, id = links.recursor ∧ facts = links.facts) ∨ (∃ pattern ∈ patterns, id = pattern.recursor ∧ facts = pattern.facts) ∨ ∃ equating ∈ equalities, id = equating.recursor ∧ facts = equating.facts := by
-  rcases lets _ _ known with (⟨links, among, inside⟩ | ⟨pattern, among, inside⟩ | ⟨equating, among, inside⟩) | ⟨_, _, by_, _⟩
+  rcases lets _ _ known with (⟨links, among, inside⟩ | ⟨pattern, among, inside⟩ | ⟨equating, among, inside⟩) | lone
   · rcases (linked.stand _ among).2.kinds inside _ known with ⟨is, _⟩ | ⟨_, _, is⟩ | ⟨is, rfl⟩
     · rw [kind] at is; cases is
     · rw [kind] at is; cases is
@@ -78,7 +78,7 @@ theorem World.Linked.recursor (linked : world.Linked chains patterns equalities)
     · rw [kind] at is; cases is
     · rw [kind] at is; cases is
     · cases kind.symm.trans same; exact .inr (.inr ⟨equating, among, is, rfl⟩)
-  · rw [kind] at by_; cases by_
+  · exact absurd kind (lone.bare _)
 /-- The constants of the counts are those of one of these types, and so are the truths. -/
 theorem World.Linked.counts_ground (linked : world.Linked chains patterns equalities) {counting : Counting} (known : world.counting = some counting) {id : Int} (is : counting.number.uses id ∨ counting.zero.uses id ∨ counting.successor.uses id) : grounds chains patterns equalities id := by
   obtain ⟨links, among, zero, successor, _, _, _, number_, zero_, successor_, _⟩ := linked.counts _ known
@@ -189,7 +189,7 @@ theorem Links.rule_own {rule : Term} (among : rule ∈ links.facts.rules) : ∀ 
   · cases is
 theorem World.Linked.owned (linked : world.Linked chains patterns equalities) (lets : world.Lets (grounds chains patterns equalities)) : world.Owned where
   types := fun id declared known => by
-    rcases lets _ _ known with (⟨links, among, inside⟩ | ⟨pattern, among, inside⟩ | ⟨equating, among, inside⟩) | ⟨_, _, _, owns⟩
+    rcases lets _ _ known with (⟨links, among, inside⟩ | ⟨pattern, among, inside⟩ | ⟨equating, among, inside⟩) | lone
     · obtain ⟨entry, there, rfl⟩ := List.mem_map.mp inside
       cases ((linked.stand _ among).2.each _ there).symm.trans known
       simp only [Links.added, List.mem_cons, List.mem_append, List.mem_map, List.not_mem_nil, or_false] at there
@@ -200,15 +200,14 @@ theorem World.Linked.owned (linked : world.Linked chains patterns equalities) (l
       · exact Links.recursor_type_own
     · exact Pattern.declared_owns (linked.patterned _ among).1 (linked.patterned _ among).2 inside known
     · exact Equating.type_own (linked.equated _ among).2 inside known
-    · exact owns _ (by simp)
+    · exact lone.type
   values := fun id declared value known kind => by
     by_cases based : grounds chains patterns equalities id
     · rcases based with ⟨links, among, inside⟩ | ⟨pattern, among, inside⟩ | ⟨equating, among, inside⟩
       · rcases (linked.stand _ among).2.kinds inside _ known with ⟨is, _⟩ | ⟨_, _, is⟩ | ⟨_, rfl⟩ <;> first | (rw [kind] at is; cases is) | cases kind
       · rcases (linked.patterned _ among).2.kinds inside _ known with is | ⟨_, _, is⟩ | ⟨_, is⟩ <;> (rw [kind] at is; cases is)
       · rcases (linked.equated _ among).2.kinds inside _ known with is | ⟨_, _, is⟩ | ⟨_, is⟩ <;> (rw [kind] at is; cases is)
-    · obtain ⟨_, _, by_, owns⟩ := (lets _ _ known).resolve_left based
-      rw [kind] at by_; cases by_; exact owns _ (by simp)
+    · exact ((lets _ _ known).resolve_left based).value _ kind
   rules := fun _ declared _ known kind rule among' => by
     rcases linked.recursor lets known kind with ⟨links, among, is, rfl⟩ | ⟨pattern, among, is, rfl⟩ | ⟨equating, among, is, rfl⟩ <;> subst is
     · cases (linked.stand _ among).2.recursor_is.symm.trans known; exact Links.rule_own among'

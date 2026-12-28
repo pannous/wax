@@ -115,7 +115,7 @@ theorem World.Rests.all_stand (rests : whole.Rests ℓ ground E words) (within :
   have read := reads.each id declared apart known
   have operated_ : ∀ operation, declared.kind = .texts operation → Operated E (words.but constant) world id declared operation := fun operation kind =>
     (operated id declared operation (within.known (names := declared.levels) (type := declared.type) (kind := declared.kind) known (by rw [kind]; nofun)) kind (read.operates operation kind)).narrower within
-  refine ⟨fun levels short => ?_, fun levels long => typed id declared apart known levels long, fun value kind levels long => read.gives value ?_ levels long, fun facts kind => ?_, fun part kind => ?_, operated_⟩
+  refine ⟨fun levels short => ?_, fun levels long => typed id declared apart known levels long, fun value kind levels long => read.gives value ?_ levels long, fun facts kind => ?_, fun part _ kind => ?_, operated_⟩
   · by_cases operates : ∃ operation, declared.kind = .texts operation
     · obtain ⟨operation, kind⟩ := operates; exact (operated_ operation kind).none_ levels short
     · exact read.short (fun operation kind => operates ⟨operation, kind⟩) levels short

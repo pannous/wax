@@ -84,6 +84,10 @@ structure Single.Stands (ℓ : Nat) (E : Env ζ) (M : Meanings ζ) (world : Worl
     E[Γ] ⊢ e ≡ M.call single.case levels (parameters ++ (List.range single.fields).map fun (place : Nat) => M.projection id ((place : Int) + 1) e) : M.call id levels parameters
 /-- How many arguments a function on a quotient takes before the value of the quotient. -/
 def Quotienting.before : Quotienting → Nat | .lift => 5 | .induct => 4
+/-- A function on a quotient computes at a value made of one of the type's own: it gives what the function it was given does. -/
+def Quotienting.Computes (part : Quotienting) (ℓ : Nat) (E : Env ζ) (M : Meanings ζ) (id maker : Int) : Prop := ∀ {n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ levels others (before : List (Expr ζ ℓ n)) function carrier relation value A,
+  before.length = part.before → before[3]? = some function → E[Γ] ⊢ M.call id levels (before ++ [M.call maker others [carrier, relation, value]]) : A →
+  E[Γ] ⊢ M.call id levels (before ++ [M.call maker others [carrier, relation, value]]) ≡ .app function value : A
 /-- A constant stands in MetaLean, where levels are given with so many parameters: it is read as a closed expression of its type, and computes there as the rules say. -/
 structure Stands (ℓ : Nat) (E : Env ζ) (M : Meanings ζ) (world : World) (id : Int) : Prop where
   /-- given as many levels as it is declared at -/
@@ -96,9 +100,7 @@ structure Stands (ℓ : Nat) (E : Env ζ) (M : Meanings ζ) (world : World) (id 
     E[Γ] ⊢ M.call id levels (before ++ [M.call case others (parameters ++ fields)]) ≡ (rule.means M (by_name declared.levels levels) fun _ => (.prop : Expr ζ ℓ 0)).wkClosed.appList (before.take facts.shared ++ fields) : A
   /-- where a recursor of it takes each proof for the one case, it lies in Prop -/
   proofs : ∀ other declared facts, world.declared other = some declared → declared.kind = .recursor facts → facts.k = true → facts.of = id → ∀ {n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ levels parameters l, E[Γ] ⊢ M.call id levels parameters : .sort l → l = .zero
-  quotient : ∀ declared part maker, world.declared id = some declared → declared.kind = .quotient part → world.made = some maker → ∀ {n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ levels others (before : List (Expr ζ ℓ n)) function carrier relation value A,
-    before.length = part.before → before[3]? = some function → E[Γ] ⊢ M.call id levels (before ++ [M.call maker others [carrier, relation, value]]) : A →
-    E[Γ] ⊢ M.call id levels (before ++ [M.call maker others [carrier, relation, value]]) ≡ .app function value : A
+  quotient : ∀ declared part maker, world.declared id = some declared → declared.kind = .quotient part → world.made = some maker → part.Computes ℓ E M id maker
   joined : ∀ declared, world.declared id = some declared → declared.kind = .texts .joined → ∀ {n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ levels one other A,
     E[Γ] ⊢ M.call id levels [(M.text one).wkClosed, (M.text other).wkClosed] : A → E[Γ] ⊢ M.call id levels [(M.text one).wkClosed, (M.text other).wkClosed] ≡ (M.text (one ++ other)).wkClosed : A
   compared : ∀ declared yes no, world.declared id = some declared → declared.kind = .texts .equal → world.truths = some (yes, no) → ∀ {n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ levels one other A,

@@ -2,6 +2,7 @@
 import equality_stands
 import templates
 import texts
+import quotients
 namespace Language.Kernel
 open Metalean
 
@@ -99,4 +100,15 @@ theorem elimination_map : (elimination η l into T a P m).map within = eliminati
 @[simp] theorem case_word_map : (case_word η l).map within = case_word (η.map within) l := by simp [case_word, over_case]
 @[simp] theorem recursor_word_map : (recursor_word η l into).map within = recursor_word (η.map within) l into := by simp [recursor_word, over_all, over_rule, over_case, aim, called, made]
 end Equals
+namespace Quotiented
+variable {within} {η : Head ζ .init_quot} {same : Head ζ (.inductive Eq.sig)} {l into : Metalean.Level ℓ} {T r a B f h q P : Expr ζ ℓ n}
+@[simp] theorem kind_map : (kind η l T r).map within = kind (η.map within) l (T.map within) (r.map within) := by unfold kind; split <;> rfl
+@[simp] theorem made_map : (made η l T r a).map within = made (η.map within) l (T.map within) (r.map within) (a.map within) := by unfold made; split <;> rfl
+@[simp] theorem lifted_map : (lifted η l into T r B f h q).map within = lifted (η.map within) l into (T.map within) (r.map within) (B.map within) (f.map within) (h.map within) (q.map within) := by unfold lifted; split <;> rfl
+@[simp] theorem induced_map : (induced η l T r P h q).map within = induced (η.map within) l (T.map within) (r.map within) (P.map within) (h.map within) (q.map within) := by unfold induced; split <;> rfl
+@[simp] theorem kind_word_map : (kind_word η l).map within = kind_word (η.map within) l := by simp [kind_word, over_kind]
+@[simp] theorem made_word_map : (made_word η l).map within = made_word (η.map within) l := by simp [made_word, over_made, over_kind]
+@[simp] theorem lifted_word_map : (lifted_word η same l into).map within = lifted_word (η.map within) (same.map within) l into := by simp [lifted_word, over_lifted, over_kind, respects, Equals.called, called]
+@[simp] theorem induced_word_map : (induced_word η l).map within = induced_word (η.map within) l := by simp [induced_word, over_induced, over_kind, shown, called_made, called]
+end Quotiented
 end Language.Kernel

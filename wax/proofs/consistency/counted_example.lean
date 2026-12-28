@@ -1,4 +1,4 @@
-/- One world with the truths, the counts, the equality, a list, a pair, a record of a list of counts and of a list of pairs of them, and an int whose two cases hold a count each: what `consistent_world` asks is met. -/
+/- One world with the truths, the counts, the equality and the quotients over it, a list, a pair, a record of a list of counts and of a list of pairs of them, and an int whose two cases hold a count each: what `consistent_world` asks is met. -/
 import world_consistent
 import patterns_example
 import written
@@ -10,6 +10,7 @@ def truth : Links := ⟨[], .successor .zero, 1, [(2, false), (3, false)], 4, tr
 /-- None, and the one after another. -/
 def count : Links := ⟨[], .successor .zero, 5, [(6, false), (7, true)], 8, true, false, false⟩
 def equality : Equating := ⟨"u", 9, 10, 11⟩
+def dividing : Dividing := ⟨9, 26, 27, 28, 29⟩
 /-- A list of counts, and a list of pairs of counts. -/
 def counts_kept : Pattern := ⟨[], .successor .zero, 19, 0, fun _ => .sort .zero, [⟨20, 2, fun
   | 0 => .apply (.constant 12 [.zero]) (.constant 5 [])
@@ -17,10 +18,11 @@ def counts_kept : Pattern := ⟨[], .successor .zero, 19, 0, fun _ => .sort .zer
 /-- An int: a count, or what is below zero. -/
 def int : Pattern := ⟨[], .successor .zero, 22, 0, fun _ => .sort .zero, [⟨23, 1, fun _ => .constant 5 [], fun _ => .successor .zero, false⟩, ⟨24, 1, fun _ => .constant 5 [], fun _ => .successor .zero, false⟩], 25, true, false, false⟩
 def counted : Written where
-  added := truth.added ++ count.added ++ equality.added ++ list.added ++ pair.added ++ counts_kept.added ++ int.added
+  added := truth.added ++ count.added ++ equality.added ++ list.added ++ pair.added ++ counts_kept.added ++ int.added ++ dividing.added
   counting := some ⟨.constant 5 [], .constant 6 [], .constant 7 [], .constant 3 [], .constant 2 []⟩
   signs := some (.constant 23 [], .constant 24 [])
   truths := some (.constant 3 [], .constant 2 [])
+  made := some 27
 theorem counted_sound : counted.Sound := by decide
 theorem counted_has {one : Int × Entry} (among : one ∈ counted.added) : counted.world.declared one.1 = some one.2.1 ∧ counted.world.block one.1 = one.2.2 := Written.here counted_sound.1 among
 theorem truth_right : truth.Right where
@@ -143,23 +145,40 @@ theorem counted_linked : counted.world.Linked [truth, count] [int, counts_kept, 
   signs := fun _ _ is => by cases is; exact ⟨_, _, rfl, rfl⟩
   texts := nofun
   truths := fun _ _ is => by cases is; exact ⟨truth, by simp, ⟨1, by decide⟩, ⟨0, by decide⟩, rfl, rfl, rfl, rfl, rfl⟩
+theorem counted_divided : counted.world.Divided [truth, count] [int, counts_kept, pair, list] [equality] (some dividing) where
+  right := fun one among => by
+    cases among
+    exact ⟨by decide, ⟨fun one inside => (counted_has (by simp [counted, inside])).1, rfl⟩, equality, by simp, rfl⟩
+  apart := fun one among id inside is => by
+    cases among
+    have apart : ∀ id ∈ dividing.ids, id ∉ truth.ids ++ count.ids ++ int.ids ++ counts_kept.ids ++ pair.ids ++ list.ids ++ equality.ids := by decide
+    refine apart id inside ?_
+    rcases is with (⟨_, among, is⟩ | ⟨_, among, is⟩ | ⟨_, among, is⟩) | is
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at among
+      rcases among with rfl | rfl <;> simp only [List.mem_append, is, true_or, or_true]
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at among
+      rcases among with rfl | rfl | rfl | rfl <;> simp only [List.mem_append, is, true_or, or_true]
+    · cases List.mem_singleton.mp among; simp only [List.mem_append, is, or_true]
+    · cases is
 theorem counted_proves_no_falsehood : ¬ ∃ proof, Typed counted.world .none proof falsehood := by
-  refine consistent_world_plain counted_linked (.start fun id declared is => ?_) fun id declared is kind => ?_
+  refine consistent_world_plain counted_linked counted_divided (.start fun id declared is => ?_) fun id declared is kind => ?_
   · obtain ⟨entry, among, _⟩ := Written.find_declared is
     simp only [counted, List.mem_append] at among
     have inside {added : List (Int × Entry)} (is : (id, entry) ∈ added) : id ∈ added.map (·.1) := List.mem_map_of_mem (f := (·.1)) is
-    rcases among with (((((is | is) | is) | is) | is) | is) | is
-    · exact .inl (.inl ⟨truth, by simp, inside is⟩)
-    · exact .inl (.inl ⟨count, by simp, inside is⟩)
-    · exact .inl (.inr (.inr ⟨equality, by simp, inside is⟩))
-    · exact .inl (.inr (.inl ⟨list, by simp, inside is⟩))
-    · exact .inl (.inr (.inl ⟨pair, by simp, inside is⟩))
-    · exact .inl (.inr (.inl ⟨counts_kept, by simp, inside is⟩))
-    · exact .inl (.inr (.inl ⟨int, by simp, inside is⟩))
+    rcases among with ((((((is | is) | is) | is) | is) | is) | is) | is
+    · exact .inl (.inl (.inl ⟨truth, by simp, inside is⟩))
+    · exact .inl (.inl (.inl ⟨count, by simp, inside is⟩))
+    · exact .inl (.inl (.inr (.inr ⟨equality, by simp, inside is⟩)))
+    · exact .inl (.inl (.inr (.inl ⟨list, by simp, inside is⟩)))
+    · exact .inl (.inl (.inr (.inl ⟨pair, by simp, inside is⟩)))
+    · exact .inl (.inl (.inr (.inl ⟨counts_kept, by simp, inside is⟩)))
+    · exact .inl (.inl (.inr (.inl ⟨int, by simp, inside is⟩)))
+    · exact .inr ⟨dividing, rfl, inside is⟩
   · obtain ⟨entry, among, rfl⟩ := Written.find_declared is
-    have all : ∀ one ∈ counted.added, (match one.2.1.kind with | .postulate => true | _ => false) = true → one.2.2.isSome = true := by decide
-    have some_ := all _ among (by simp [kind])
-    left; rw [(counted_has among).2]; intro none_; rw [show entry.2 = none from none_] at some_; cases some_
+    have all : ∀ one ∈ counted.added, (match one.2.1.kind with | .postulate => true | _ => false) = true → one.2.2.isSome = true ∨ one.1 ∈ dividing.ids := by decide
+    rcases all _ among (by simp [kind]) with some_ | inside
+    · left; rw [(counted_has among).2]; intro none_; rw [show entry.2 = none from none_] at some_; cases some_
+    · exact .inr (.inr ⟨dividing, rfl, inside⟩)
 #print axioms counted_proves_no_falsehood
 
 /-! ### The functions computed at once, over this world's recursors -/

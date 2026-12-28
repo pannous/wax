@@ -74,12 +74,12 @@ theorem World.Within.then {larger : World} (one : smaller.Within world) (other :
   text := fun is => other.text (one.text is)
   truths := fun is => other.truths (one.truths is)
   made := fun is => other.made (one.made is)
-/-- A constant of no ground stands once it has its type, computes to its value where it has one, and joins or compares texts where it is said to. -/
+/-- A constant of no ground stands once it has its type, computes to its value where it has one, computes at each value made of a quotient where it is a function on one, and joins or compares texts where it is said to. -/
 theorem World.Based.stands (based : world.Based ground) {id : Int} (apart : ¬ ground id) (part : ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped)
     (each : ∀ declared, world.declared id = some declared → (∀ (levels : List (Metalean.Level ℓ)), levels.length ≠ declared.levels.length → M.constant id levels = untyped) ∧
       (∀ (levels : List (Metalean.Level ℓ)), levels.length = declared.levels.length → E[#t[]] ⊢ M.constant id levels : declared.type.means M (by_name declared.levels levels) fun _ => .prop) ∧
       (∀ value, declared.kind = .value value → ∀ (levels : List (Metalean.Level ℓ)), levels.length = declared.levels.length → M.constant id levels = value.means M (by_name declared.levels levels) fun _ => .prop) ∧
-      (∀ facts, declared.kind ≠ .recursor facts) ∧ (∀ part, declared.kind ≠ .quotient part) ∧ ∀ operation, declared.kind = .texts operation → Operated E M world id declared operation) (sane : E ⊢ ok) : Stands ℓ E M world id where
+      (∀ facts, declared.kind ≠ .recursor facts) ∧ (∀ part maker, declared.kind = .quotient part → world.made = some maker → part.Computes ℓ E M id maker) ∧ ∀ operation, declared.kind = .texts operation → Operated E M world id declared operation) (sane : E ⊢ ok) : Stands ℓ E M world id where
   long := fun _ known _ _ good levels _ typed => by
     by_contra short
     rw [(each _ known).1 levels short] at typed
@@ -88,7 +88,7 @@ theorem World.Based.stands (based : world.Based ground) {id : Int} (apart : ¬ g
   value := fun _ value known kind levels long => by rw [← (each _ known).2.2.1 value kind levels long]; exact (each _ known).2.1 levels long
   iota := fun _ _ known kind => absurd kind ((each _ known).2.2.2.1 _)
   proofs := fun _ _ _ known kind _ same => absurd (same ▸ based.recursors _ _ _ known kind) apart
-  quotient := fun _ _ _ known kind => absurd kind ((each _ known).2.2.2.2.1 _)
+  quotient := fun _ _ _ known => (each _ known).2.2.2.2.1 _ _
   joined := fun _ known kind => ((each _ known).2.2.2.2.2 _ kind).joined rfl
   compared := fun _ _ _ known kind truths => ((each _ known).2.2.2.2.2 _ kind).compared rfl _ _ truths
   shortcut := fun _ _ known => absurd (based.shortcuts _ _ known) apart
