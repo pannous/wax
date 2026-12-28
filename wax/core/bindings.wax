@@ -123,7 +123,9 @@ parameter_retyped(parameter: Node, retyped: (Node) -> Node) as Node := match par
 # A parameter's or result's type marks the words of its condition that name earlier parameters.
 type_depending(written: Node?, earlier: list<Node>) as Node? := {
 	type = letters_marked(written ?? return ø, earlier)
-	if type is symbol and earlier.any(each => name_text(each) == text(type) and text(declared_type(each) ?? Empty) == BOOL_TYPE) { return with_fact(type, STATED, type) }
+	if type is symbol and earlier.any(each => name_text(each) == text(type) and text(declared_type(each) ?? Empty) == BOOL_TYPE) {
+		return with_fact(type, STATED, type)
+	}
 	subset = subset_written(type) ?? return type
 	condition = parameters_marked(subset#2, earlier)
 	if condition_reads(condition) is empty then type else refitted(Call((call_written(type!)!)#1, [subset#1, condition]), type!)

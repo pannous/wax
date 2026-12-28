@@ -69,7 +69,11 @@ lowered_program(language: Language, program: Node) as Block := costed(Stage.Lowe
 	block = lowered_block(language, statements_of(program))
 	replaced(program, block)
 })
-global_named(n: Node) as list<text> := match n { Variable(name, kind) => if is_kind_word(kind, Global) then [name_text(name)] else []; Call(called, parts) => if #parts == 2 then global_named(parts#1) else []; _ => [] }
+global_named(n: Node) as list<text> := match n {
+	Variable(name, kind) => if is_kind_word(kind, Global) then [name_text(name)] else []
+	Call(called, parts) => if #parts == 2 then global_named(parts#1) else []
+	_ => []
+}
 
 /* Statements become one Block. A Variable alone, `global x`, names the variable x throughout the block without code.
    The Block records it in the VARIABLES fact, [x: global] (core/analyze/scope.wax). */

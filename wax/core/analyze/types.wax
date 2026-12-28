@@ -657,7 +657,10 @@ block_typed(n: Node, written: list, s: TypingState, f: TypeFrame, expected: Term
 result_read(statement: Node, above: list<Node>, s: TypingState, f: TypeFrame) as Node := {
 	if statement is Define or f.typed_function != ø { return statement }
 	unbound = nodes_in(statement).find(reads_result) ?? return statement
-	at = (1 to #above).reverse.find(at => match above#at { Set(place, value) => IT_WORD == text(place); _ => valued(value_type(above#at)) and not in_prop(value_type(above#at)) }) ?? undefined_refused(unbound)
+	at = (1 to #above).reverse.find(at => match above#at {
+		Set(place, value) => IT_WORD == text(place)
+		_ => valued(value_type(above#at)) and not in_prop(value_type(above#at))
+	}) ?? undefined_refused(unbound)
 	if not above#at is Set {
 		result = above#at
 		name = with_type_of(with_binding(name_once(IT_WORD, result, s), Global), value_type(result)!)

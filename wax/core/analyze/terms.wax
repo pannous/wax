@@ -813,7 +813,10 @@ kernel_called(n: Node, called: Node, arguments: list, x: Entering, read: (Node) 
 			if at <= 0 { return ø }
 			if unified(el, domain, type_of(el.c, given#at)) { return given#at }
 			# a function given where another is wanted answers the unknowns of its result, `U` of `Shape -> U` by `Circle -> int`
-			if domain.shape is Pi and type_of(el.c, given#at).shape is Pi { under = [entered(el.c, "·argument", taken(domain)).variable]; unified(el, after_arguments(domain, under), after_arguments(type_of(el.c, given#at), under)) }
+			if domain.shape is Pi and type_of(el.c, given#at).shape is Pi {
+				under = [entered(el.c, "·argument", taken(domain)).variable]
+				unified(el, after_arguments(domain, under), after_arguments(type_of(el.c, given#at), under))
+			}
 			fitted_to(given#at, filled(el, domain), x) ?? rule_refused(arguments#at, ARGUMENT_TYPE, "${called} takes ${names#at!} as ${shown(filled(el, domain))} here, and this is ${shown(type_of(el.c, given#at))}")
 		})
 		if not unified(el, instance.conclusion, result) { return ø }
@@ -987,7 +990,7 @@ known_value(type: Term, c: Checker, above: list<Term> = []) as Term? := {
 	}
 	facts = inductive_facts(TYPES.environment, head(found)) ?? return ø
 	unfound: Term? = ø
-	if above.contains(found) then ø else (1 to #facts.cases#(type_place(facts, head(found)))).fold(unfound, (kept: Term?, place: int) => kept ?? known_case(apply_all(block_case(facts, head(found), place), arguments(found).take(facts.block.parameters)), found, c, above + [found]))
+	if above.contains(found) then ø else (1 to #facts.cases#type_place(facts, head(found))).fold(unfound, (kept: Term?, place: int) => kept ?? known_case(apply_all(block_case(facts, head(found), place), arguments(found).take(facts.block.parameters)), found, c, above + [found]))
 }
 known_case(value: Term, wanted: Term, c: Checker, above: list<Term>) as Term? := {
 	type = computed(c, type_of(c, value))

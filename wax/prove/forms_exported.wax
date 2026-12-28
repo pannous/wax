@@ -41,7 +41,10 @@ case_pattern(case: Node, parts: list<Node>) as text? := {
 	".case ${word(case)} ${bracketed(all_given(parts.map(pattern_lean)) ?? return ø)}"
 }
 match_lean(subject: Node, arms: list<Node>) as text := {
-	patterns = all_given(arms.map(arm => match arm { Arm(pattern, result) => pattern_lean(pattern); _ => ø })) ?? return other("Case")
+	patterns = all_given(arms.map(arm => match arm {
+		Arm(pattern, result) => pattern_lean(pattern)
+		_ => ø
+	})) ?? return other("Case")
 	".fits ${part(subject)} ${bracketed(patterns)} ${listed(arms.map(arm => match arm { Arm(pattern, result) => result; _ => arm }))}"
 }
 /* A function value is its function's key and what it captures, by the names its body reads. A λ's function takes the
