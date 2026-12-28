@@ -37,3 +37,8 @@ check("a file wax format refuses stays as it was", read(unsafe_file), unsafe + "
 check("a program ending in a pause prints nothing for it", ran("paused", "use units\nprint 1\nsleep(1ms)"), "1")
 check("a program ending in a pause of milliseconds prints nothing for it", ran("paused_ms", "print 1\nsleep_ms(1)"), "1")
 check("a program ending in a field set of a stored row prints nothing for it", ran("row_set", "use storage\nclass Pet { age: int }\nstored pets: [Pet]\npets.add(Pet(3))\nrex = pets#1\nrex.age += 1"), "")
+# a file's name is never read by the shell wax starts its tools with (wiki/cli.md "Formatting")
+mkdir(path_join(script.stage, "it's"))
+apostrophe = written("it's/a'b", "x=1+2")
+wax_ran(["format", path_join(script.stage, "it's")])
+check("wax format and wax format check take a file and a folder with an apostrophe in their names", [read(apostrophe), text(wax_ran(["format", "check", apostrophe]).status)], ["x = 1 + 2\n", "0"])

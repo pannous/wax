@@ -68,6 +68,9 @@ library_shared(path: text) as text := {
 	}
 	module
 }
+# a word, or each of a command's words, quoted for the shell, which reads nothing in it: a space or a `'` of a file's name is kept
+quoted(word: text) as text := "'" + word.replace("'", "'\\''") + "'"
+quoted(words: list<text>) as text := words.map(word => quoted(word)).join(" ")
 # the command that makes a module and the ones beside it again
 build_command(module: text) as text := "wax build --wasm ${module.replace(MOD_ENDING, MODULE_SUFFIX).replace(MODULE_SUFFIX, WAX_SUFFIX)}"
 
@@ -126,18 +129,18 @@ seed_folder_found() as text := {
 /* the seed built into this executable unpacked into the folder, through a part renamed to it, so a run never reads
    half of it (another run's, renamed first, is the one kept); a seed not unpacked is said and ends the run */
 seed_unpacked(cache: text, folder: text) := {
-	system("mkdir -p '${cache}'")
+	system("mkdir -p ${quoted(cache)}")
 	part = mkdtemp(cache + PART_SUFFIX)
 	archive = part + SEED_ARCHIVE
 	file = mkstemps(archive, 0)
 	c_write(file, wax_seed(), wax_seed_size())
 	close(file)
-	if system("tar -xf '${archive}' -C '${part}'") != 0 {
+	if system("tar -xf ${quoted(archive)} -C ${quoted(part)}") != 0 {
 		eprint("wax: the seed built into wax was not unpacked into ${part}")
 		exit(1)
 	}
 	unlink(archive)
-	if rename(part, folder) == 0 then 0 else system("rm -rf '${part}'")
+	if rename(part, folder) == 0 then 0 else system("rm -rf ${quoted(part)}")
 }
 # A part of wax is looked up only by its name in the seed folder; this is its path.
 seed_part(name: text) as text := seed_folder + name
