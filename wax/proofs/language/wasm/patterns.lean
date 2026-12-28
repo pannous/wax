@@ -190,7 +190,7 @@ def alike : instr → instr → Bool
   | .LOAD (.inn .I32) none x a, .LOAD (.inn .I32) none y b => x == y && a == b
   | .STORE (.inn .I32) kind x a, .STORE (.inn .I32) other y b => (kind, x, a) == (other, y, b)
   | .IF (._RESULT none) yes no, .IF (._RESULT none) yes' no' => all_alike yes yes' && all_alike no no'
-  | .REF_IS_NULL, .REF_IS_NULL | .DROP, .DROP | .UNREACHABLE, .UNREACHABLE | .ARRAY_LEN, .ARRAY_LEN | .TESTOP (.inn .I32) .EQZ, .TESTOP (.inn .I32) .EQZ |
+  | .REF_IS_NULL, .REF_IS_NULL | .DROP, .DROP | .UNREACHABLE, .UNREACHABLE | .RETURN, .RETURN | .ARRAY_LEN, .ARRAY_LEN | .TESTOP (.inn .I32) .EQZ, .TESTOP (.inn .I32) .EQZ |
     .CVTOP (.inn .I64) (.inn .I32) (.EXTEND .U), .CVTOP (.inn .I64) (.inn .I32) (.EXTEND .U) | .CVTOP (.inn .I32) (.inn .I64) .WRAP, .CVTOP (.inn .I32) (.inn .I64) .WRAP => true
   | _, _ => false
 def all_alike : List instr → List instr → Bool

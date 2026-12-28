@@ -1224,11 +1224,6 @@ theorem one_int_is {locals : List local_} (h : one_int locals = true) : locals =
 
 /-- The type of the place's check: the struct every list is one of. -/
 def baseOf (code : List instr) : typeidx := (code.findSome? fun | .STRUCT_GET none base _ => some base | _ => none).getD 0
-/-- The comparisons of parts in the code that compares two cases: each the tag it is for and what it does. -/
-def blocksOf : List instr → List (u32 × List instr)
-  | .CONST (.I32 tag) :: .RELOP (.inn .I32) (.int .EQ) :: .IF (._RESULT none) code [] :: rest => (tag, code) :: blocksOf rest
-  | _ :: rest => blocksOf rest
-  | [] => []
 /-- A function that does an operation has the code that does it. -/
 def helps (places : Places) (entries : List Entry) (operation : String) (signature : Signature) (f : func) : Bool := match signature.takes with
   | .list item :: more => match places.lists.lookup item with
@@ -1250,8 +1245,9 @@ def helps (places : Places) (entries : List Entry) (operation : String) (signatu
           | some refusal => all_alike (set_code made (baseOf f.body) owned.place refusal) f.body
           | none => false
     | none => false
-  | [.enum one, .enum other] => operation == tagEqual && signature.gives == .truth && f.locals.isEmpty && all_alike (tags_code (baseOf f.body) (blocksOf f.body)) f.body &&
-    places.cases.all fun (_, made) => !(made.enum == one || made.enum == other) || made.parts.isEmpty && (blocksOf f.body).all fun (tag, _) => tag != made.tag
+  | [.enum one, .enum other] => operation == tagEqual && signature.gives == .truth && f.locals.isEmpty && match tags_read (baseOf f.body) f.body with
+    | some blocks => places.cases.all fun (_, made) => !(made.enum == one || made.enum == other) || made.parts.isEmpty && blocks.all fun (tag, _) => tag != made.tag
+    | none => false
   | [.int] => operation == memoryHeld && signature.gives == .nothing && one_int f.locals && all_alike held_code f.body
   | _ => false
 
@@ -1413,9 +1409,11 @@ theorem helps_operates {heap : Heap functions} (check : compiles program places 
     simp only at is size count at_address
     subst is
     simp only [Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at right
-    obtain ⟨⟨⟨⟨rfl, rfl⟩, no_locals⟩, same⟩, plain⟩ := right
-    refine tags_operates (tagged_is check serves) at_address found type ⟨count, size⟩ (by rw [code, all_alike_is same, ← no_locals]) home fun word made known either => ?_
-    have := List.all_eq_true.mp plain _ (lookup_mem (serves.cases ▸ known))
+    obtain ⟨⟨⟨rfl, rfl⟩, no_locals⟩, right⟩ := right
+    split at right <;> try cases right
+    next blocks read =>
+    refine tags_operates (tagged_is check serves) at_address found type ⟨count, size⟩ (by rw [code, tags_read_is read, ← no_locals]) home fun word made known either => ?_
+    have := List.all_eq_true.mp right _ (lookup_mem (serves.cases ▸ known))
     rcases either with rfl | rfl <;> simpa using this
   · next is =>
     simp only at is size count at_address
