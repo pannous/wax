@@ -53,7 +53,7 @@ commands() as list<Usage> := [
 	Usage("wax <file|code> [arguments…]", "Run a program: a .wax file, or code given in its place"),
 	Usage("wax run <file|code> [arguments…]", "The same", ["run"], Action.Program),
 	Usage("wax debug <file|code> [arguments…]", "The same, by the name of its build mode, the default (wiki/cli.md)", ["debug"], Action.Program),
-	Usage("wax release <file|code> [arguments…]", "Run it in the release build mode: its errors name no place (wiki/cli.md)", ["release"], Action.Program),
+	Usage("wax release <file|code> [arguments…]", "Run it in the release build mode (wiki/cli.md)", ["release"], Action.Program),
 	Usage("wax fast <file|code> [arguments…]", "Run it in the fast build mode: every int a machine word wrapping at 64 bits, no run-time checks (wiki/fast.md)", ["fast"], Action.Program, [Fast]),
 	Usage("wax proved <file.wax> [arguments…]", "Run it in the proved build mode: only once every condition its types leave is proved, else refused naming the first left (wax verify --strict)", ["proved"], Action.Proved),
 	Usage("wax <module.wasm> [arguments…]", "Run a compiled module as it is", [], Action.Module),
