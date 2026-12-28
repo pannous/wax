@@ -14,13 +14,6 @@ theorem consistent_standing {ζ : Sigs} {E : Env ζ} {M : Meanings ζ} {world : 
   simpa using (m.soundness (m.separates sane) (t := .falseTy) proven ![] .nil).mem
 #print axioms consistent_standing
 
-/-- What is given where no function is: nothing gives it a type. -/
-def untyped {ζ : Sigs} {ℓ n : Nat} : Expr ζ ℓ n := .app .prop .prop
-theorem untyped_is {ζ : Sigs} {E : Env ζ} (sane : E ⊢ ok) {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} (good : E[Γ] ⊢ ok) {A : Expr ζ ℓ n} : ¬ E[Γ] ⊢ untyped : A := fun typed => by
-  obtain ⟨_, _, function_, _⟩ := Defeq.app_inv typed
-  have e := congrArg unpack (typeValue_eq sane good (Defeq.sort_inv function_))
-  simp [value, eval_eq E Γ (.sort _), eval_pi, pi, evaluate] at e
-
 variable {ζ : Sigs} {ℓ n : Nat} {given_ : String → Metalean.Level ℓ}
 /-- The same words but for the constants, which are read as these say. -/
 def Meanings.but (M : Meanings ζ) (constant : Int → {ℓ : Nat} → List (Metalean.Level ℓ) → Expr ζ ℓ 0) : Meanings ζ := { M with constant := constant }
@@ -259,10 +252,7 @@ theorem World.Told.operation_stands (sane : E ⊢ ok) (shut : world.Shut) (told 
     counts := fun _ known is => absurd (told.counts _ known id (.inl (by rw [is]; rfl))) apart
     texts := fun known => absurd (told.texts _ known id rfl) apart
     single := fun _ known => absurd (told.singles _ (by simp [known])) apart
-    part := fun good _ _ _ typed => by
-      by_cases single : world.single id = none
-      · exact (untyped_is sane good ((none_ id single _ _) ▸ typed)).elim
-      · exact absurd (told.singles _ single) apart }
+    part := fun field => .inl (none_ id (by_contra fun single => apart (told.singles _ single)) field) }
 /-- Every constant stands in MetaLean, once the ground does, and what joins and compares texts is read so. -/
 theorem World.Told.stands (sane : E ⊢ ok) (shut : world.Shut) (told : world.Told all ground) (valued : world.Valued all ground) (none_ : ∀ id, world.single id = none → ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), words.projection id field e = untyped)
     (based : ∀ id, ground id → Stands E (told.meanings words) world id) (operated : ∀ id declared operation, world.declared id = some declared → declared.kind = .texts operation → Operated E (told.meanings words) world id declared operation) (id : Int) : Stands E (told.meanings words) world id := by
@@ -318,8 +308,5 @@ theorem World.Told.stands (sane : E ⊢ ok) (shut : world.Shut) (told : world.To
         counts := fun _ known is => absurd (told.counts _ known id (.inl (by rw [is]; rfl))) apart
         texts := fun known => absurd (told.texts _ known id rfl) apart
         single := fun _ known => absurd (told.singles _ (by simp [known])) apart
-        part := fun good _ _ _ typed => by
-          by_cases single : world.single id = none
-          · exact (untyped_is sane good ((none_ id single _ _) ▸ typed)).elim
-          · exact absurd (told.singles _ single) apart }
+        part := fun field => .inl (none_ id (by_contra fun single => apart (told.singles _ single)) field) }
 end Language.Kernel

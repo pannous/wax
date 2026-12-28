@@ -1,5 +1,6 @@
 /- Each constant of a type whose cases hold nothing, or one value of the type itself, stands in an environment that declares that type. -/
 import grounded
+import applied
 import chains
 import links
 import still
@@ -25,6 +26,38 @@ theorem names_read {names : List String} {levels : List (Metalean.Level ℓ)} (d
   simp [Level.meant, by_name, distinct.idxOf_getElem, List.getElem?_eq_getElem low']
 
 /-! ### What its words are read as -/
+
+/-- A constant that is a type, a case or this recursor stands once what is its alone does: no other word is about it. -/
+theorem stands_where {ζ : Sigs} {E : Env ζ} {M : Meanings ζ} {world : World} {id recursor : Int} {facts : Recursor} (kinds : ∀ known, world.declared id = some known → known.kind = .postulate ∨ (∃ of fields, known.kind = .case of fields) ∨ id = recursor ∧ known.kind = .recursor facts)
+    (shortcut : ∀ kind, ¬ world.shortcut id kind) (text : world.text ≠ some (.constant id []))
+    (long : ∀ declared, world.declared id = some declared → ∀ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ levels A, E[Γ] ⊢ (M.constant id levels).wkClosed : A → levels.length = declared.levels.length)
+    (type : ∀ declared, world.declared id = some declared → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), levels.length = declared.levels.length → E[#t[]] ⊢ M.constant id levels : declared.type.means M (by_name declared.levels levels) fun _ => .prop)
+    (iota : ∀ declared, world.declared id = some declared → declared.kind = .recursor facts → id = recursor → ∀ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ levels others (before parameters fields : List (Expr ζ ℓ n)) (place : Nat) case rule A,
+      before.length = facts.shared + facts.indices → facts.cases[place]? = some case → facts.fields[place]? = some fields.length → facts.rules[place]? = some rule → E[Γ] ⊢ M.call id levels (before ++ [M.call case others (parameters ++ fields)]) : A →
+      E[Γ] ⊢ M.call id levels (before ++ [M.call case others (parameters ++ fields)]) ≡ (rule.means M (by_name declared.levels levels) fun _ => (.prop : Expr ζ ℓ 0)).wkClosed.appList (before.take facts.shared ++ fields) : A)
+    (proofs : ∀ other declared facts, world.declared other = some declared → declared.kind = .recursor facts → facts.k = true → facts.of = id → ∀ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ levels parameters l, E[Γ] ⊢ M.call id levels parameters : .sort l → l = .zero)
+    (counts : ∀ counting, world.counting = some counting → counting.number = .constant id [] → ∀ {ℓ : Nat} (given_ : String → Metalean.Level ℓ) count, (M.number 0 = counting.zero.means M given_ fun _ => (.prop : Expr ζ ℓ 0)) ∧
+      (M.number (count + 1) = .app (counting.successor.means M given_ fun _ => (.prop : Expr ζ ℓ 0)) (M.number count)) ∧ E[#t[]] ⊢ M.number count : counting.number.means M given_ fun _ => .prop)
+    (single : ∀ single, world.single id = some single → ∃ level, single.Stands E M world id level)
+    (part : ∀ field, (∀ {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped) ∨ ∀ {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = .proj (field - 1).toNat e) : Stands E M world id := by
+  have never {known : Kernel.Declared} {Any : Prop} (is : world.declared id = some known) (not : known.kind ≠ .postulate ∧ (∀ of fields, known.kind ≠ .case of fields) ∧ ∀ facts, known.kind ≠ .recursor facts) : Any := by
+    rcases kinds _ is with is | ⟨_, _, is⟩ | ⟨_, is⟩
+    · exact absurd is not.1
+    · exact absurd is (not.2.1 _ _)
+    · exact absurd is (not.2.2 _)
+  exact {
+    long, type, counts, single, proofs, part
+    value := fun _ _ is kind => never is (by simp [kind])
+    iota := fun _ _ is kind => by
+      rcases kinds _ is with none_ | ⟨_, _, none_⟩ | ⟨same, recurs⟩
+      · rw [kind] at none_; cases none_
+      · rw [kind] at none_; cases none_
+      · cases kind.symm.trans recurs; exact iota _ is kind same
+    quotient := fun _ _ _ is kind => never is (by simp [kind])
+    joined := fun _ is kind => never is (by simp [kind])
+    compared := fun _ _ _ is kind => never is (by simp [kind])
+    shortcut := fun _ _ known => absurd known (shortcut _)
+    texts := fun known => absurd known text }
 
 namespace Links
 variable {links : Links}
@@ -127,20 +160,6 @@ theorem names_again {names : List String} {levels : List (Metalean.Level ℓ)} {
   simp [by_name, Level.meant, List.getElem?_eq_getElem low]
 theorem own_levels_is {levels : List (Metalean.Level ℓ)} (distinct : links.names.Nodup) (long : levels.length = links.names.length) : links.own_levels (by_name links.names levels) = levels := names_read distinct long
 theorem own_levels_inner {levels : List (Metalean.Level ℓ)} : links.own_levels (by_name links.levels levels) = links.inner_levels levels := by simp [own_levels, inner_levels, Level.meant]
-theorem appList_apps {f : Expr ζ ℓ n} : ∀ {args : List (Expr ζ ℓ n)}, f.appList args = f.apps fun i : Fin args.length => args[i] := fun {args} => by
-  induction args using List.reverseRecOn with
-  | nil => rfl
-  | append_singleton early last ih =>
-    rw [appList_snoc, ih]
-    have : ∀ {count : Nat} (is : (early ++ [last]).length = count + 1), f.apps (fun i : Fin (early ++ [last]).length => (early ++ [last])[i]) = (f.apps fun i : Fin count => (early ++ [last])[i.val]'(by omega)).app ((early ++ [last])[count]'(by omega)) := by
-      intro count is
-      have general : ∀ {k : Nat} (same : k = count + 1) (g : Fin k → Expr ζ ℓ n), f.apps g = (f.apps fun i : Fin count => g ⟨i.val, by omega⟩).app (g ⟨count, by omega⟩) := by rintro _ rfl g; exact Expr.apps_last f g
-      exact general is _
-    rw [this (count := early.length) (by simp)]
-    congr 1
-    · congr 1; funext i; simp [List.getElem_append_left i.isLt]
-    · simp
-
 /-! ### Each stands -/
 
 /-- What the rest of the world says of it: no other word is about its constants, and what takes each proof for its one case finds it in Prop. -/
@@ -191,7 +210,7 @@ structure Counted (links : Links) (M : Meanings ζ) (world : World) : Prop where
     ∃ zero successor : Fin links.cases.length, links.cases[zero].2 = false ∧ links.cases[successor].2 = true ∧ counting.zero = .constant links.cases[zero].1 [] ∧ counting.successor = .constant links.cases[successor].1 [] ∧
       ∀ {ℓ : Nat}, (M.number 0 : Expr ζ ℓ 0) = M.constant links.cases[zero].1 [] ∧ ∀ count, (M.number (count + 1) : Expr ζ ℓ 0) = .app (M.constant links.cases[successor].1 []) (M.number count)
 /-- Any constant of its own stands, once what is its alone does. -/
-theorem stands_so (sane : E ⊢ ok) (declared : links.Declared world) (alone : links.Alone world) {id : Int} (among : id ∈ links.ids) (untold : ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped)
+theorem stands_so (declared : links.Declared world) (alone : links.Alone world) {id : Int} (among : id ∈ links.ids) (untold : ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped)
     (long : ∀ declared, world.declared id = some declared → ∀ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ levels A, E[Γ] ⊢ (M.constant id levels).wkClosed : A → levels.length = declared.levels.length)
     (type : ∀ declared, world.declared id = some declared → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), levels.length = declared.levels.length → E[#t[]] ⊢ M.constant id levels : declared.type.means M (by_name declared.levels levels) fun _ => .prop)
     (iota : id = links.recursor → ∀ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ levels others (before parameters fields : List (Expr ζ ℓ n)) (place : Nat) case rule A,
@@ -202,26 +221,9 @@ theorem stands_so (sane : E ⊢ ok) (declared : links.Declared world) (alone : l
       (M.number (count + 1) = .app (counting.successor.means M given_ fun _ => (.prop : Expr ζ ℓ 0)) (M.number count)) ∧ E[#t[]] ⊢ M.number count : counting.number.means M given_ fun _ => .prop)
     (single : ∀ single, world.single id = some single → ∃ level, single.Stands E M world id level) : Stands E M world id := by
   have kinds := declared.kinds among
-  have never {known : Kernel.Declared} {Any : Prop} (is : world.declared id = some known) (not : known.kind ≠ .postulate ∧ (∀ of fields, known.kind ≠ .case of fields) ∧ ∀ facts, known.kind ≠ .recursor facts) : Any := by
-    rcases kinds _ is with ⟨is, _⟩ | ⟨_, _, is⟩ | ⟨_, rfl⟩
-    · exact absurd is not.1
-    · exact absurd is (not.2.1 _ _)
-    · exact absurd rfl (not.2.2 _)
-  exact {
-    long, type, counts, single
-    value := fun _ _ is kind => never is (by simp [kind])
-    iota := fun _ _ is kind => by
-      rcases kinds _ is with ⟨none_, _⟩ | ⟨_, _, none_⟩ | ⟨same, rfl⟩
-      · rw [kind] at none_; cases none_
-      · rw [kind] at none_; cases none_
-      · cases kind; exact iota same
-    proofs := fun _ _ _ known kind k of => proofs (alone.proofs _ _ _ known kind k (of ▸ among)).2 (of ▸ (alone.proofs _ _ _ known kind k (of ▸ among)).1)
-    quotient := fun _ _ _ is kind => never is (by simp [kind])
-    joined := fun _ is kind => never is (by simp [kind])
-    compared := fun _ _ _ is kind => never is (by simp [kind])
-    shortcut := fun _ _ known => absurd known (alone.shortcut _ among _)
-    texts := fun known => absurd known (alone.text _ among)
-    part := fun good _ _ _ typed => (untyped_is sane good (untold _ _ ▸ typed)).elim }
+  refine stands_where (facts := links.facts) (fun known is => (kinds _ is).imp And.left (.imp_right fun ⟨same, is⟩ => ⟨same, by rw [is]⟩)) (alone.shortcut _ among) (alone.text _ among) long type (fun _ known _ same => ?_)
+    (fun _ _ _ known kind k of => proofs (alone.proofs _ _ _ known kind k (of ▸ among)).2 (of ▸ (alone.proofs _ _ _ known kind k (of ▸ among)).1)) counts single fun field => .inl (untold field)
+  cases (declared.recursor_is).symm.trans (same ▸ known); exact iota same
 theorem recursor_among : links.recursor ∈ links.ids := List.mem_map.mpr ⟨_, List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_singleton_self _)), rfl⟩
 theorem case_among (place : Fin links.cases.length) : links.cases[place].1 ∈ links.ids := List.mem_map.mpr ⟨_, List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, List.getElem_mem place.isLt, rfl⟩)), rfl⟩
 theorem type_among : links.type ∈ links.ids := List.mem_map.mpr ⟨_, List.mem_cons_self, rfl⟩
@@ -257,7 +259,7 @@ theorem case_typed (place : Fin links.cases.length) {levels : List (Metalean.Lev
   · rw [Term.means, read.type_word, own_levels_is right.distinct long]
 theorem case_stands (place : Fin links.cases.length) : Stands E M world links.cases[place].1 :=
   have apart := right.type_apart.2 place
-  stands_so sane declared alone (case_among place) (read.projection _ (case_among place))
+  stands_so declared alone (case_among place) (read.projection _ (case_among place))
     (fun _ known _ _ _ good _ _ typed => by cases (declared.case_is place).symm.trans known; exact read.case_long sane good place typed)
     (fun _ known _ _ long => by cases (declared.case_is place).symm.trans known; exact case_typed at_ sane right declared alone read counted place long)
     (fun same => by have := (declared.case_is place).symm.trans (same ▸ declared.recursor_is); have := congrArg Declared.kind (Option.some.inj this); cases this)
@@ -300,7 +302,7 @@ theorem number_typed {counting : Counting} (known : world.counting = some counti
     have := this.app ih
     rw [Expr.inst, Chain.kind_subst] at this
     rw [next, read.case_, ite_eq_left long]; exact this
-theorem single_stands (zeroed : world.Zeroed) (others : ∀ other, world.single other ≠ none → ∀ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ (levels levels' : List (Metalean.Level ℓ)) (parameters : List (Expr ζ ℓ n)), levels.length = links.names.length → E[Γ] ⊢ Chain.kind η (by_place _ levels) ≡ M.call other levels' parameters typ → links.type = other)
+theorem single_stands (zeroed : world.Zeroed)
     {single : Single} (known : world.single links.type = some single) : single.Stands E M world links.type links.level := by
   obtain ⟨id, cases_, rfl⟩ := single_is declared right known
   have count : links.cases.length = 1 := by rw [cases_]; rfl
@@ -341,16 +343,10 @@ theorem single_stands (zeroed : world.Zeroed) (others : ∀ other, world.single 
       rw [reads long] at typed ⊢
       have := Chain.eta at_ sane good lone (case := place) (held := fun _ => .prop) typed
       have same := (Chain.word_none (chain := links.chain) (η := η) (levels := by_place _ levels) (case := place) holds) ▸ this
-      rw [Meanings.call, case_reads long]; exact same
-    apart := fun good levels parameters other levels' parameters' known same => by
-      obtain ⟨_, lies⟩ := same.left
-      obtain ⟨long, rfl⟩ := alone_ good lies
-      rw [reads long] at same
-      exact others _ known good _ _ _ long same
-    congruent := fun good _ _ _ _ _ _ _ typed => (untyped_is sane good (read.projection _ type_among _ _ ▸ typed)).elim }
-theorem type_stands (zeroed : world.Zeroed) (others : ∀ other, world.single other ≠ none → ∀ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ (levels levels' : List (Metalean.Level ℓ)) (parameters : List (Expr ζ ℓ n)), levels.length = links.names.length → E[Γ] ⊢ Chain.kind η (by_place _ levels) ≡ M.call other levels' parameters typ → links.type = other) :
+      rw [Meanings.call, case_reads long]; exact same }
+theorem type_stands (zeroed : world.Zeroed) :
     Stands E M world links.type :=
-  stands_so sane declared alone type_among (read.projection _ type_among)
+  stands_so declared alone type_among (read.projection _ type_among)
     (fun _ known _ _ _ good _ _ typed => by cases declared.type_is.symm.trans known; exact read.type_long sane good typed)
     (fun _ known _ levels long => by
       cases declared.type_is.symm.trans known
@@ -360,7 +356,7 @@ theorem type_stands (zeroed : world.Zeroed) (others : ∀ other, world.single ot
     (fun same => absurd same.symm right.type_apart.1)
     (fun zero _ _ _ _ good levels parameters l typed => type_level at_ sane right declared alone read counted good zero levels parameters l typed)
     (fun _ known is => number_typed at_ sane right declared alone read counted known is)
-    fun _ known => ⟨_, single_stands at_ sane right declared alone read counted zeroed others known⟩
+    fun _ known => ⟨_, single_stands at_ sane right declared alone read counted zeroed known⟩
 
 omit at_ sane right declared alone read counted in
 theorem appList_range {f : Expr ζ ℓ n} {g : Nat → Expr ζ ℓ n} : ∀ {count : Nat}, f.appList ((List.range count).map g) = f.apps fun place : Fin count => g place := fun {count} => by
@@ -464,7 +460,7 @@ theorem recursor_computes {Γ : Ctx ζ ℓ 0 n} (good : E[Γ] ⊢ ok) (levels ot
   rw [rule_, appList_append, shown_]
   exact (computes.left.uniqTy sane good typed).conv computes
 theorem recursor_stands : Stands E M world links.recursor :=
-  stands_so sane declared alone recursor_among (read.projection _ recursor_among)
+  stands_so declared alone recursor_among (read.projection _ recursor_among)
     (fun _ known _ _ _ good _ _ typed => by cases declared.recursor_is.symm.trans known; exact read.recursor_long sane good typed)
     (fun _ known _ levels long => by
       cases declared.recursor_is.symm.trans known
@@ -475,12 +471,12 @@ theorem recursor_stands : Stands E M world links.recursor :=
     (fun _ known is => absurd (counted.is _ known _ recursor_among is).1 right.type_apart.1)
     (fun _ known => by rw [alone.single_none recursor_among right.type_apart.1] at known; cases known)
 /-- Every constant it declares stands. -/
-theorem all_stand (zeroed : world.Zeroed) (others : ∀ other, world.single other ≠ none → ∀ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ (levels levels' : List (Metalean.Level ℓ)) (parameters : List (Expr ζ ℓ n)), levels.length = links.names.length → E[Γ] ⊢ Chain.kind η (by_place _ levels) ≡ M.call other levels' parameters typ → links.type = other) :
+theorem all_stand (zeroed : world.Zeroed) :
     ∀ id ∈ links.ids, Stands E M world id := fun id among => by
   obtain ⟨one, inside, rfl⟩ := List.mem_map.mp among
   simp only [added, List.mem_cons, List.mem_append, List.mem_map, List.not_mem_nil, or_false] at inside
   rcases inside with (rfl | ⟨case, inside, rfl⟩) | rfl
-  · exact type_stands at_ sane right declared alone read counted zeroed others
+  · exact type_stands at_ sane right declared alone read counted zeroed
   · obtain ⟨place, low, rfl⟩ := List.getElem_of_mem inside
     exact case_stands at_ sane right declared alone read counted ⟨place, low⟩
   · exact recursor_stands at_ sane right declared alone read counted

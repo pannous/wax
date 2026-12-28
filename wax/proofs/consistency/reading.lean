@@ -5,6 +5,7 @@ import Metalean.SetSemantics.Consistency
 import Metalean.Injectivity.Inversion
 namespace Language.Kernel
 open Metalean
+open scoped Metalean.Domain
 
 /-! ### Levels -/
 
@@ -304,4 +305,13 @@ theorem Term.enclosed_frees {key id : Int} {t : Term} : ∀ {depth : Nat}, id �
   | letIn _ _ _ ih jh kh => intro depth is; simp only [Term.enclosed, Term.frees, List.mem_append] at is ⊢; exact is.elim (·.elim (fun is => (ih is).imp_left (.inl ∘ .inl)) fun is => (jh is).imp_left (.inl ∘ .inr)) fun is => (kh is).imp_left .inr
   | projection _ _ _ ih => intro depth is; exact ih is
   | _ => intro depth is; simp [Term.enclosed, Term.frees] at is
+
+/-! ### What has no type -/
+
+/-- What is given where no function is: nothing gives it a type. -/
+def untyped {ζ : Sigs} {ℓ n : Nat} : Expr ζ ℓ n := .app .prop .prop
+theorem untyped_is {ζ : Sigs} {E : Env ζ} (sane : E ⊢ ok) {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} (good : E[Γ] ⊢ ok) {A : Expr ζ ℓ n} : ¬ E[Γ] ⊢ untyped : A := fun typed => by
+  obtain ⟨_, _, function_, _⟩ := Defeq.app_inv typed
+  have e := congrArg unpack (typeValue_eq sane good (Defeq.sort_inv function_))
+  simp [value, eval_eq E Γ (.sort _), eval_pi, pi, evaluate] at e
 end Language.Kernel

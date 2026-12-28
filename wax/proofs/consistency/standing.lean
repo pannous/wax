@@ -80,9 +80,6 @@ structure Single.Stands (E : Env ζ) (M : Meanings ζ) (world : World) (id : Int
   /-- a value that is no proof is no more than its fields -/
   eta : single.plain = true → ¬ level.Same .zero → ∀ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ levels parameters e, parameters.length = single.parameters → E[Γ] ⊢ e : M.call id levels parameters →
     E[Γ] ⊢ e ≡ M.call single.case levels (parameters ++ (List.range single.fields).map fun (place : Nat) => M.projection id ((place : Int) + 1) e) : M.call id levels parameters
-  /-- no other type of one case is it -/
-  apart : ∀ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ levels parameters other levels' parameters', world.single other ≠ none → E[Γ] ⊢ M.call id levels parameters ≡ M.call other levels' parameters' typ → id = other
-  congruent : ∀ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ levels parameters field e e' A, E[Γ] ⊢ e ≡ e' : M.call id levels parameters → E[Γ] ⊢ M.projection id field e : A → E[Γ] ⊢ M.projection id field e ≡ M.projection id field e' : A
 /-- How many arguments a function on a quotient takes before the value of the quotient. -/
 def Quotienting.before : Quotienting → Nat | .lift => 5 | .induct => 4
 /-- A constant stands in MetaLean: it is read as a closed expression of its type, and computes there as the rules say. -/
@@ -112,6 +109,6 @@ structure Stands (E : Env ζ) (M : Meanings ζ) (world : World) (id : Int) : Pro
     (M.number (count + 1) = .app (counting.successor.means M given_ fun _ => (.prop : Expr ζ ℓ 0)) (M.number count)) ∧ E[#t[]] ⊢ M.number count : counting.number.means M given_ fun _ => .prop
   texts : world.text = some (.constant id []) → ∀ {ℓ : Nat} (given_ : String → Metalean.Level ℓ) value, E[#t[]] ⊢ M.text value : (Term.constant id []).means M given_ fun _ => .prop
   single : ∀ single, world.single id = some single → ∃ level, single.Stands E M world id level
-  /-- a field is of a value of a type of one case -/
-  part : ∀ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ field e A, E[Γ] ⊢ M.projection id field e : A → world.single id ≠ none ∧ ∃ levels parameters, E[Γ] ⊢ e : M.call id levels parameters
+  /-- a field is read as MetaLean's of its place, or as nothing -/
+  part : ∀ field, (∀ {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped) ∨ ∀ {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = .proj (field - 1).toNat e
 end Language.Kernel

@@ -360,7 +360,7 @@ theorem text_stands {E : Env ζ} (sane : E ⊢ ok) (linked : world.Linked chains
     texts := fun _ _ _ value => by
       rw [text, Term.means, Term.meant, List.map_nil, constant]; exact Chain.spelled_typed at_ sane .nil
     single := fun _ known => by simp [World.single, blockless] at known
-    part := fun good _ _ _ typed => (untyped_is sane good (projection _ _ ▸ typed)).elim }
+    part := fun field => .inl (projection field) }
 
 variable {E : Env ζ} {M : Meanings ζ} {ℓ n : Nat} {η : Head ζ (.inductive (Chain.lettered letters).sig)}
 /-- An expression each weakening of which is itself. -/
@@ -451,16 +451,15 @@ theorem World.Linked.alone (linked : world.Linked chains) (stepped : world.Stepp
     obtain ⟨place', low, rfl⟩ := List.getElem_of_mem among
     have := apart_places linked.apart (one := place) (other := ⟨place', low⟩) of Links.type_among
     subst this; exact ⟨rfl, ((linked.stand _ among).1.k k).1⟩
-theorem positions {ι ι' : IndSig} {one : Head ζ (.inductive ι)} {other : Head ζ (.inductive ι')} (same : ι = ι') (heads : HEq one other) : one.position = other.position := by subst same; cases heads; rfl
 
 /-- No term is a proof of `∀ A: Prop, A` in a world of definitions, laws, opaque values, types whose cases hold nothing or one value of the type itself, texts and the counts' literals, some of them promised first, where a value of its type vouches for whatever else is only supposed. -/
 theorem consistent_linked {vouching : Int → Option Term} (linked : world.Linked chains) (stepped : world.Stepped all (grounds chains)) (vouched : world.Vouched all (fun id => world.block id ≠ none ∨ world.text = some (.constant id [])) vouching) : ¬ ∃ proof, Typed world .none proof falsehood := by
   have told := linked.told (vouched.stepped stepped)
   have valued := vouched.valued (ground := world.ground chains) fun id => Or.imp_left fun blocked => let ⟨links, among, is⟩ := linked.blocks id blocked; ⟨links, among, is ▸ Links.type_among⟩
-  obtain ⟨_, _, since, axiomless, sane, heads, each, distinct⟩ := Declarable.declared (fun links : Links => links.chain.declarable) chains
-  obtain ⟨ζ, E, since, axiomless, sane, text, there, text_at, there_, places⟩ := Declarable.declared_after (Chain.lettered letters).declarable since axiomless sane
-  obtain ⟨heads, each, distinct⟩ : ∃ heads : (place : Fin chains.length) → Head ζ (.inductive chains[place].chain.sig), (∀ place, (E.get (heads place)).block = chains[place].chain.block ζ) ∧ ∀ one other, (heads one).position = (heads other).position → one = other :=
-    ⟨fun place => there (heads place), fun place => there_ chains[place].chain.declarable _ (each place), fun one other same => distinct one other ((places _).1.symm.trans (same.trans (places _).1))⟩
+  obtain ⟨_, _, since, axiomless, sane, heads, each⟩ := Declarable.declared (fun links : Links => links.chain.declarable) chains
+  obtain ⟨ζ, E, since, axiomless, sane, text, there, text_at, there_⟩ := Declarable.declared_after (Chain.lettered letters).declarable since axiomless sane
+  obtain ⟨heads, each⟩ : ∃ heads : (place : Fin chains.length) → Head ζ (.inductive chains[place].chain.sig), ∀ place, (E.get (heads place)).block = chains[place].chain.block ζ :=
+    ⟨fun place => there (heads place), fun place => there_ chains[place].chain.declarable _ (each place)⟩
   have shut : world.Shut := linked.settled.shut (linked.owned stepped)
   obtain ⟨number, numbers⟩ := numbers_read (heads := heads) linked
   obtain ⟨operation, joins, compares⟩ := operations_read (heads := heads) linked text
@@ -484,16 +483,7 @@ theorem consistent_linked {vouching : Int → Option Term} (linked : world.Linke
   · rcases based with ⟨links, among, inside⟩ | is
     · obtain ⟨place, low, rfl⟩ := List.getElem_of_mem among
       obtain ⟨right, declared⟩ := linked.stand _ among
-      refine Links.all_stand (each ⟨place, low⟩) sane right declared (linked.alone stepped (place := ⟨place, low⟩)) (read ⟨place, low⟩) (counted ⟨place, low⟩) linked.zeroed (fun other known {_ _ _} good levels levels' parameters long same => ?_) id inside
-      obtain ⟨single, known⟩ := Option.ne_none_iff_exists'.mp known
-      obtain ⟨other, among', rfl, _⟩ := linked.single known
-      obtain ⟨place', low', rfl⟩ := List.getElem_of_mem among'
-      have stands' := linked.stand _ among'
-      obtain ⟨_, lies⟩ := same.right
-      obtain ⟨long', rfl⟩ := Links.type_alone (each ⟨place', low'⟩) sane stands'.1 stands'.2 (linked.alone stepped (place := ⟨place', low'⟩)) (read ⟨place', low'⟩) (counted ⟨place', low'⟩) good lies
-      rw [show M.call chains[place'].type levels' [] = Chain.kind (heads ⟨place', low'⟩) (by_place _ levels') from Links.type_read (each ⟨place', low'⟩) sane stands'.1 stands'.2 (linked.alone stepped (place := ⟨place', low'⟩)) (read ⟨place', low'⟩) (counted ⟨place', low'⟩) long'] at same
-      obtain ⟨shape, heads_, _⟩ := TypeEq.ind_head (a₁ := Chain.args (heads ⟨place, low⟩) _) (a₂ := Chain.args (heads ⟨place', low'⟩) _) sane good same
-      cases distinct _ _ (positions shape heads_); rfl
+      exact Links.all_stand (each ⟨place, low⟩) sane right declared (linked.alone stepped (place := ⟨place, low⟩)) (read ⟨place, low⟩) (counted ⟨place, low⟩) linked.zeroed id inside
     · exact text_stands sane linked stepped text_at is (text_is is) (fun _ {_} => rfl) (projection id)
   · have apart : ¬ grounds chains id := fun ⟨links, among, inside⟩ => by
       rcases (linked.stand _ among).2.kinds inside _ known with ⟨is, _⟩ | ⟨_, _, is⟩ | ⟨_, rfl⟩ <;> first | (rw [kind] at is; cases is) | cases kind

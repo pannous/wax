@@ -305,26 +305,11 @@ theorem field_congruent (at_ : (E.get η).block = text.block) (sane : E ⊢ ok) 
   exact this
 theorem field_computes (at_ : (E.get η).block = text.block) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (lone : t.lone = true) (place : Fin (t.fields case)) (fit : E[Γ] ⊢ xs ⊣ (text.whole case){levels}) :
     E[Γ] ⊢ .proj place (made η levels case xs held) ≡ xs (place.natAdd _) : text.taken_of levels (leading xs) case place (made η levels case xs held) := by
-  induction place using Fin.strong_induction_on with | ind place ih => ?_
-  have never : t.holds case = false := (of_decide_eq_true lone).2.1 case
-  have made_ : E[Γ] ⊢ made η levels case xs held : kind η levels (leading xs) := made_same at_ sane good fit fun holds => by rw [never] at holds; cases holds
-  have params := (args_same (η := η) at_ (leading_same fit)).params
-  have fields := fields_same at_ fit
   have h := (projectible lone case).toProjectible
-  have left := field_congruent at_ sane lone case place (leading_same fit) made_
-  obtain ⟨_, lies⟩ := left.regular
-  have type_is : h.projectionType E (args η levels (leading xs)) (.inl place) (made η levels case xs held) = text.taken_of levels (leading xs) case place (made η levels case xs held) := by
-    change h.projType _ _ _ _ = _
-    rw [Projectible.projType, show (args η levels (leading xs) : IndArgs ζ ℓ n t.sig).head = η from rfl, at_]; rfl
-  have right : E[Γ] ⊢ xs (place.natAdd _) : text.taken_of levels (leading xs) case place (made η levels case xs held) := by
-    have cases_ := (sane.entryWF η).block.ctors 0 case
-    have same := cases_.ordinaryFieldExpr_congr (sane.entryWF η).block.params place (ls := levels) (ps₁ := leading xs) (ps₂ := leading xs) (fds₁ := fun f => .proj f (made η levels case xs held)) (fds₂ := fun f => xs (f.natAdd _)) params fun before low => by
-      have := ih before low
-      rw [at_]; exact this
-    have there := Defeq.defeqDF same.symm (fields place)
-    rw [at_] at there; exact there
-  have := Defeq.projCtor (E := E) (Γ := Γ) (a := args η levels (leading xs)) (f := .inl place) (fs := fun f => xs (f.natAdd _)) (xs := fun _ => held) h params (fun i => i.elim0) fields (fun i => (Text.lone_empty lone case).elim i) (type_is ▸ lies) (by have := left; rw [← type_is] at this; exact this) (by have := right; rw [← type_is] at this; exact this)
-  exact type_is ▸ this
+  have := h.projection_ctor sane (.id good) (.inl place) (a := args η levels (leading xs)) (fs := fun f => xs (f.natAdd _)) (xs := fun _ => held) (args_same (η := η) at_ (leading_same fit)).params (fun i => i.elim0) (fields_same at_ fit) fun i => (Text.lone_empty lone case).elim i
+  change E[Γ] ⊢ _ ≡ _ : h.projType _ _ _ _ at this
+  rw [Projectible.projType, show (args η levels (leading xs) : IndArgs ζ ℓ n t.sig).head = η from rfl, at_] at this
+  exact this
 theorem eta (at_ : (E.get η).block = text.block) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (lone : t.lone = true) (case : Fin t.cases) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (of_ : E[Γ] ⊢ of : kind η levels ps) :
     E[Γ] ⊢ of ≡ made η levels case (Fin.append ps fun place => .proj place of) held : kind η levels ps := by
   have h := projectible lone case
@@ -573,6 +558,7 @@ theorem recursor_applied (at_ : (E.get η).block = text.block) (sane : E ⊢ ok)
 /-- The parameters and fields of a case, where the shared and the fields are given. -/
 def joined (case : Fin t.cases) (all : Shares t ζ ℓ n) (fds : Subst ζ ℓ (t.fields case) n) : Subst ζ ℓ (t.params + t.fields case) n := Fin.append all.leads fds
 theorem joined_leading {fds : Subst ζ ℓ (t.fields case) n} : leading (joined case all fds) = all.leads := funext fun p => Fin.append_left _ _ p
+theorem joined_field {fds : Subst ζ ℓ (t.fields case) n} (f : Fin (t.fields case)) : joined case all fds (f.natAdd _) = fds f := Fin.append_right _ _ f
 /-- The recursor given the shared and a value. -/
 def again (text : t.Text ζ) (η : Head ζ (.inductive t.sig)) (levels : Fin t.levels → Metalean.Level ℓ) (into : Metalean.Level ℓ) (all : Shares t ζ ℓ n) (of : Expr ζ ℓ n) : Expr ζ ℓ n := ((recursor text η levels into).wkClosed.apps all).app of
 theorem again_subst : (again text η levels into all of).subst σ = again text η levels into (all.comp σ) (of.subst σ) := by rw [again, Expr.subst, Expr.subst_apps, Expr.wkClosed_subst]; rfl

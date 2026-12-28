@@ -568,29 +568,20 @@ end Chain
 namespace Declarable
 /-- One more such type declared after all there are. -/
 theorem declared_after (new : Declarable) {ζ : Sigs} {E : Env ζ} (since : Env.Prefix ClassicalEnv.E E) (axiomless : since.Forall (¬IsAxiom ·)) (sane : E ⊢ ok) : ∃ (ζ' : Sigs) (E' : Env ζ') (since : Env.Prefix ClassicalEnv.E E'), since.Forall (¬IsAxiom ·) ∧ E' ⊢ ok ∧
-    ∃ (here : Head ζ' (.inductive new.sig)) (there : ∀ {ι}, Head ζ (.inductive ι) → Head ζ' (.inductive ι)), (E'.get here).block = new.block ζ' ∧ (∀ (other : Declarable) (η : Head ζ (.inductive other.sig)), (E.get η).block = other.block ζ → (E'.get (there η)).block = other.block ζ') ∧
-      ∀ {ι} (η : Head ζ (.inductive ι)), (there η).position = η.position ∧ η.position < here.position :=
+    ∃ (here : Head ζ' (.inductive new.sig)) (there : ∀ {ι}, Head ζ (.inductive ι) → Head ζ' (.inductive ι)), (E'.get here).block = new.block ζ' ∧ ∀ (other : Declarable) (η : Head ζ (.inductive other.sig)), (E.get η).block = other.block ζ → (E'.get (there η)).block = other.block ζ' :=
   ⟨_, E.snoc (.inductive (new.block ζ)), .step since, .step axiomless nofun, .snoc sane (.inductive (new.right E sane)), .here, .there, (congrArg Entry.block (Env.get_here E (.inductive (new.block ζ)))).trans (new.still _),
-    fun other η is => (congrArg Entry.block (Env.get_there E (.inductive (new.block ζ)) η)).trans ((Entry.block_map _ _).trans ((congrArg (Inductive.map _) is).trans (other.still _))), fun η => ⟨rfl, η.position_lt⟩⟩
+    fun other η is => (congrArg Entry.block (Env.get_there E (.inductive (new.block ζ)) η)).trans ((Entry.block_map _ _).trans ((congrArg (Inductive.map _) is).trans (other.still _)))⟩
 theorem declared {α : Type} (shape : α → Declarable) (all : List α) : ∃ (ζ : Sigs) (E : Env ζ) (since : Env.Prefix ClassicalEnv.E E), since.Forall (¬IsAxiom ·) ∧ E ⊢ ok ∧
-    ∃ heads : (place : Fin all.length) → Head ζ (.inductive (shape all[place]).sig), (∀ place, (E.get (heads place)).block = (shape all[place]).block ζ) ∧ ∀ one other, (heads one).position = (heads other).position → one = other := by
+    ∃ heads : (place : Fin all.length) → Head ζ (.inductive (shape all[place]).sig), ∀ place, (E.get (heads place)).block = (shape all[place]).block ζ := by
   induction all with
-  | nil => exact ⟨_, ClassicalEnv.E, .refl, .refl, ClassicalEnv.wf₇, fun place => place.elim0, fun place => place.elim0, fun place => place.elim0⟩
+  | nil => exact ⟨_, ClassicalEnv.E, .refl, .refl, ClassicalEnv.wf₇, fun place => place.elim0, fun place => place.elim0⟩
   | cons first rest ih =>
-    obtain ⟨_, _, since, axiomless, sane, heads, each, apart⟩ := ih
-    obtain ⟨ζ, E, since, axiomless, sane, here, there, here_, there_, places⟩ := declared_after (shape first) since axiomless sane
-    refine ⟨ζ, E, since, axiomless, sane, Fin.cases here fun place => there (heads place), fun place => ?_, fun one other same => ?_⟩
-    · cases place using Fin.cases with
-      | zero => exact here_
-      | succ place => exact there_ _ _ (each place)
-    · have below := fun place => (places (heads place)).1 ▸ (places (heads place)).2
-      cases one using Fin.cases with
-      | zero => cases other using Fin.cases with
-        | zero => rfl
-        | succ other => exact absurd same.symm (Nat.ne_of_lt (below other))
-      | succ one => cases other using Fin.cases with
-        | zero => exact absurd same (Nat.ne_of_lt (below one))
-        | succ other => exact congrArg Fin.succ (apart one other ((places _).1.symm.trans (same.trans (places _).1)))
+    obtain ⟨_, _, since, axiomless, sane, heads, each⟩ := ih
+    obtain ⟨ζ, E, since, axiomless, sane, here, there, here_, there_⟩ := declared_after (shape first) since axiomless sane
+    refine ⟨ζ, E, since, axiomless, sane, Fin.cases here fun place => there (heads place), fun place => ?_⟩
+    cases place using Fin.cases with
+    | zero => exact here_
+    | succ place => exact there_ _ _ (each place)
 #print axioms declared
 end Declarable
 end Language.Kernel

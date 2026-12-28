@@ -64,4 +64,37 @@ theorem pi_same {m : Nat} {Δ : Ctx ζ ℓ n m} {one other : Expr ζ ℓ m} {l :
   | snoc Δ t ih =>
     have .snoc whole ⟨_, t_⟩ := whole
     exact ih whole (.forallEDF t_ same same)
+theorem appList_apps {f : Expr ζ ℓ n} : ∀ {args : List (Expr ζ ℓ n)}, f.appList args = f.apps fun i : Fin args.length => args[i] := fun {args} => by
+  induction args using List.reverseRecOn with
+  | nil => rfl
+  | append_singleton early last ih =>
+    rw [appList_snoc, ih]
+    have : ∀ {count : Nat} (is : (early ++ [last]).length = count + 1), f.apps (fun i : Fin (early ++ [last]).length => (early ++ [last])[i]) = (f.apps fun i : Fin count => (early ++ [last])[i.val]'(by omega)).app ((early ++ [last])[count]'(by omega)) := by
+      intro count is
+      have general : ∀ {k : Nat} (same : k = count + 1) (g : Fin k → Expr ζ ℓ n), f.apps g = (f.apps fun i : Fin count => g ⟨i.val, by omega⟩).app (g ⟨count, by omega⟩) := by rintro _ rfl g; exact Expr.apps_last f g
+      exact general is _
+    rw [this (count := early.length) (by simp)]
+    congr 1
+    · congr 1; funext i; simp [List.getElem_append_left i.isLt]
+    · simp
+/-- A function given a list is given it place by place. -/
+theorem appList_fits {f : Expr ζ ℓ n} {count : Nat} {args : List (Expr ζ ℓ n)} {xs : Fin count → Expr ζ ℓ n} (long : args.length = count) (same : ∀ place : Fin count, args[place.val]? = some (xs place)) : f.appList args = f.apps xs := by
+  subst long
+  rw [appList_apps]
+  refine congrArg _ (funext fun place => ?_)
+  have := same place
+  rw [List.getElem?_eq_getElem place.isLt] at this
+  exact Option.some.inj this
+/-- A closed function given less than it takes is a function still. -/
+theorem closed_fewer (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) {Δ : Ctx ζ ℓ 0 k} : ∀ {T : Expr ζ ℓ k} {f A : Expr ζ ℓ n} {args : List (Expr ζ ℓ n)}, E[Γ] ⊢ f : (Δ.pi T).wkClosed → E[Γ] ⊢ f.appList args : A → args.length < k → ∃ domain body, E[Γ] ⊢ A ≡ .forallE domain body typ := by
+  induction Δ with
+  | nil => exact fun _ _ low => absurd low (Nat.not_lt_zero _)
+  | @snoc k Δ t ih =>
+    intro T f A args function_ typed low
+    by_cases less : args.length < k
+    · exact ih (T := .forallE t T) function_ typed less
+    · have long : args.length = k := by omega
+      have is := appList_fits (f := f) (xs := fun place : Fin k => args[place.val]'(long ▸ place.isLt)) long fun place => List.getElem?_eq_getElem _
+      rw [is] at typed
+      exact ⟨_, _, typed.uniqTy sane good (closed_inverted sane good (T := .forallE t T) function_ typed).2⟩
 end Language.Kernel
