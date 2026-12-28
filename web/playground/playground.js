@@ -337,7 +337,6 @@ function newWorker(restarts = 0) {
 			if (data.type === "window") return resizeWindow(data, $("paintings")); // canvas.js
 			if (data.type === "full screen") return fullScreen(data.full);
 			if (data.type === "key answered") return keyAnswered(data.status); // assistant.js
-			if (data.type === "dispatch") return dispatchToPage(data.event); // markup.js
 			if (!data) return;
 			if (stalled) watchStart();
 			// the standby starts unseen: its stages and its loading are not the shown worker's
