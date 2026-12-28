@@ -191,7 +191,7 @@ def reads_halved (self : Slots → List Form → List instr → Option Read) : S
     | _ => none
 /-- What an operation without a meaning gives, and the instruction its code ends with. -/
 def unmeant_ends : String → Option (Ty × (instr → Bool))
-  | "array.new_default" | "text.view" => some (.text, (· matches .STRUCT_NEW _))
+  | "array.new_default" => some (.text, (· matches .STRUCT_NEW _))
   | "array.set" => some (.nothing, (· matches .ARRAY_SET _))
   | "array.copy" => some (.nothing, (· matches .ARRAY_COPY _ _))
   | "ref.eq" => some (.truth, (· matches .REF_EQ))
@@ -454,6 +454,12 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
       | some ([.text, held], after, a :: .LOCAL_SET i :: .LOCAL_SET t :: rest), some made =>
         if held.plain = .int ∧ after.unused t ∧ after.unused i ∧ (t.toNat < size ∧ i.toNat < size) ∧ t ≠ i then
           (after_code (letter_code made t i) (a :: .LOCAL_SET i :: .LOCAL_SET t :: rest)).map fun rest => ([.small 8], after, rest)
+        else none
+      | _, _ => none
+    | [.prim "text.view" forms], code => match reads_halved (self false labels) slots forms code, m.spelling with
+      | some ([.text, .narrow, .narrow], after, .LOCAL_SET j :: .LOCAL_SET i :: .LOCAL_SET t :: rest), some made =>
+        if after.unused t ∧ after.unused i ∧ after.unused j ∧ (t.toNat < size ∧ i.toNat < size ∧ j.toNat < size) ∧ t ≠ i ∧ t ≠ j ∧ i ≠ j then
+          (after_code (view_code made t i j) (.LOCAL_SET j :: .LOCAL_SET i :: .LOCAL_SET t :: rest)).map fun rest => ([.text], after, rest)
         else none
       | _, _ => none
     | [.prim "int.small" [form]], code => match self false labels slots [form] code with
@@ -1026,6 +1032,17 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       obtain ⟨first, rfl, first_is⟩ := ih inner
       rw [after_code_is tail]
       exact ⟨first ++ letter_code _ _ _, by simp, .letter (by have fitted := Compiled.widened Ty.plain Ty.fits_plain first_is; rw [List.map_cons, List.map_cons, plain] at fitted; exact fitted) known t_unused i_unused sizes apart⟩
+    · split at h <;> try cases h
+      next inner known =>
+      split at h <;> try cases h
+      next is =>
+      obtain ⟨t_unused, i_unused, j_unused, sizes, apart⟩ := is
+      rw [Option.map_eq_some_iff] at h
+      obtain ⟨rest, tail, same⟩ := h
+      cases same
+      obtain ⟨first, rfl, first_is⟩ := reads_halved_is ih inner
+      rw [after_code_is tail]
+      exact ⟨first ++ view_code _ _ _ _, by simp, .view first_is known t_unused i_unused j_unused sizes apart⟩
     · split at h <;> try cases h
       next inner =>
       split at h <;> try cases h

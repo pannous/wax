@@ -145,6 +145,11 @@ def kept_type : Value → Ty
 def kept_code (held filled : globalidx) (result : Option valtype) (code : List instr) : List instr :=
   [.GLOBAL_GET filled, .IF (._RESULT result) [.GLOBAL_GET held] (code ++ [.GLOBAL_SET held, .CONST (.I32 1), .GLOBAL_SET filled, .GLOBAL_GET held])]
 
+/-- The part of a text between two of its bytes, all held in locals of their own meanwhile: a text that shares the bytes, and the count of those sharing them one more. -/
+def view_code (made : Listing) (t start stop : localidx) : List instr :=
+  [.LOCAL_SET stop, .LOCAL_SET start, .LOCAL_SET t, .LOCAL_GET t, .LOCAL_GET t, .STRUCT_GET none made.place 3, .CONST (.I32 1), .BINOP (.inn .I32) (.int .ADD), .STRUCT_SET made.place 3,
+   .LOCAL_GET t, .STRUCT_GET none made.place 0, .LOCAL_GET t, .STRUCT_GET none made.place 1, .LOCAL_GET start, .BINOP (.inn .I32) (.int .ADD), .LOCAL_GET stop, .LOCAL_GET start, .BINOP (.inn .I32) (.int .SUB), .CONST (.I32 1),
+   .STRUCT_NEW made.place]
 /-- A text's byte at a place, both held in locals of their own while it is read. -/
 def letter_code (made : Listing) (t i : localidx) : List instr :=
   [narrow, .LOCAL_SET i, .LOCAL_SET t, .LOCAL_GET t, .STRUCT_GET none made.place 0, .LOCAL_GET t, .STRUCT_GET none made.place 1, .LOCAL_GET i, .BINOP (.inn .I32) (.int .ADD), .ARRAY_GET (some .U) made.items, widen]
@@ -285,6 +290,8 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       Compiled m size gives last labels slots [.prim "array.len" [subject]] [.small 32] (code ++ [.STRUCT_GET none made.place 2, widen]) after
   | letter : Compiled m size gives false labels slots forms [.text, .int] code after → m.spelling = some made → after.unused t → after.unused i → t.toNat < size ∧ i.toNat < size → t ≠ i →
       Compiled m size gives last labels slots [.prim "array.get_u" forms] [.small 8] (code ++ letter_code made t i) after
+  | view : Compiled m size gives false labels slots forms [.text, .narrow, .narrow] code after → m.spelling = some made → after.unused t → after.unused i → after.unused j → t.toNat < size ∧ i.toNat < size ∧ j.toNat < size → t ≠ i ∧ t ≠ j ∧ i ≠ j →
+      Compiled m size gives last labels slots [.prim "text.view" forms] [.text] (code ++ view_code made t i j) after
   /-- a value that may be missing: missing, there, whether it is there, and the value there; a type whose values are always there asks nothing -/
   | absent : Compiled m size gives last labels slots [.nothing] [.optional item] [.REF_NULL none_type] slots
   | boxed : Compiled m size gives false labels slots [form] [item] code after → m.boxes.lookup item = some box → item = .int ∨ item = .truth →
@@ -430,7 +437,7 @@ theorem Compiled.grows (h : Compiled m size gives last labels slots forms types 
   | row _ _ _ _ _ _ _ ih | bare _ _ _ ih | fitted _ _ ih | digits _ _ _ ih => exact ih
   | numbering _ _ ih | narrowed _ ih | crossed _ _ ih | unmeant _ _ ih | helped _ _ ih | counted _ ih | listed _ _ _ _ ih | equal _ _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
   | raise _ _ ih | same _ _ ih | joined _ _ ih | boxed _ _ _ ih | missing _ ih | opened _ _ _ ih | found _ _ ih | there _ _ _ ih => exact ih
-  | word _ _ ih | worded _ _ ih | reread _ ih | small _ _ _ ih | letters _ _ ih | letter _ _ _ _ _ _ ih => exact ih
+  | word _ _ ih | worded _ _ ih | reread _ ih | small _ _ _ ih | letters _ _ ih | letter _ _ _ _ _ _ ih | view _ _ _ _ _ _ _ ih => exact ih
   | call _ _ ih | closure _ _ _ _ _ ih | apply_own _ _ ih | hand_own _ _ _ _ ih => exact ih
   | _ => exact id
 

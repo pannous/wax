@@ -7,9 +7,6 @@ open _root_.Wasm Language.Words
 variable [Hosted]
 set_option linter.unusedSectionVars false
 
-theorem joined_bytes (a b : String) : (a ++ b).toUTF8.toList = a.toUTF8.toList ++ b.toUTF8.toList := by
-  rw [_root_.Wasm.ByteArray.toList_eq_data_toList, _root_.Wasm.ByteArray.toList_eq_data_toList, _root_.Wasm.ByteArray.toList_eq_data_toList]
-  simp [String.toUTF8]
 theorem empty_text {t : String} (none : t.toUTF8.size = 0) : t = "" :=
   Kernel.same_text (by rw [List.eq_nil_of_length_eq_zero ((Kernel.byte_size t).trans none), List.eq_nil_of_length_eq_zero (Kernel.byte_size "")])
 
@@ -94,7 +91,7 @@ theorem joins {m : moduleinst} {made : Listing} (shaped : (layout.heap numbers).
   have none_there {n : u32} {t : String} (count : n.toNat = t.toUTF8.size) (is : n = 0) : t = "" := empty_text (by rw [← count, is]; rfl)
   obtain ⟨e1, e2, e3, e4, e5, ends⟩ : ∃ e1 e2 e3 e4 e5, Within lower (s.tostore, ⟨#[some (.ref (.REF_STRUCT_ADDR text)), some (.ref (.REF_STRUCT_ADDR text')), e1, e2, e3, e4, e5], m⟩) [] (joining_code made slow copied) between last :=
     ⟨_, _, _, _, _, by simpa using ends⟩
-  have ends := looks_ends (code := none_of made 1) (locals' := #[some (.ref (.REF_STRUCT_ADDR text)), some (.ref (.REF_STRUCT_ADDR text')), e1, e2, e3, e4, e5]) (stack := []) (stack' := [number (.I32 (boolToU32 (decide (size' = 0))))]) (by looking [none_of, bytes_of, at_struct', zero_word]) ends
+  have ends := looks_ends (code := none_of made 1) (locals' := #[some (.ref (.REF_STRUCT_ADDR text)), some (.ref (.REF_STRUCT_ADDR text')), e1, e2, e3, e4, e5]) (stack := []) (stack' := [number (.I32 (boolToU32 (decide (size' = 0))))]) (by looking [none_of, bytes_of, text_fields, at_struct', zero_word]) ends
   have ends := early_ends (v := .ref (.REF_STRUCT_ADDR text)) rfl ends
   by_cases no_b : size' = 0
   · rw [ite_eq_left (by simpa using no_b)] at ends
@@ -102,7 +99,7 @@ theorem joins {m : moduleinst} {made : Listing} (shaped : (layout.heap numbers).
     refine ⟨s, .ref (.REF_STRUCT_ADDR text), .same ready, ?_, by simpa using (valued [.ref (.REF_STRUCT_ADDR text)] one.symm (.inr ⟨[], rfl⟩)).higher (Nat.le_of_lt less)⟩
     rw [none_there count' no_b, String.append_empty]; exact is_a
   rw [ite_eq_right (by simpa using no_b)] at ends
-  have ends := looks_ends (code := none_of made 0) (locals' := #[some (.ref (.REF_STRUCT_ADDR text)), some (.ref (.REF_STRUCT_ADDR text')), e1, e2, e3, e4, e5]) (stack := []) (stack' := [number (.I32 (boolToU32 (decide (size = 0))))]) (by looking [none_of, bytes_of, at_struct, zero_word]) ends
+  have ends := looks_ends (code := none_of made 0) (locals' := #[some (.ref (.REF_STRUCT_ADDR text)), some (.ref (.REF_STRUCT_ADDR text')), e1, e2, e3, e4, e5]) (stack := []) (stack' := [number (.I32 (boolToU32 (decide (size = 0))))]) (by looking [none_of, bytes_of, text_fields, at_struct, zero_word]) ends
   have ends := early_ends (v := .ref (.REF_STRUCT_ADDR text')) rfl ends
   by_cases no_a : size = 0
   · rw [ite_eq_left (by simpa using no_a)] at ends
@@ -111,7 +108,7 @@ theorem joins {m : moduleinst} {made : Listing} (shaped : (layout.heap numbers).
     rw [none_there count no_a, String.empty_append]; exact is_b
   rw [ite_eq_right (by simpa using no_a)] at ends
   have ends := looks_ends (code := bytes_of made 0 ++ bytes_of made 1) (locals' := #[some (.ref (.REF_STRUCT_ADDR text)), some (.ref (.REF_STRUCT_ADDR text')), e1, e2, e3, e4, e5]) (stack := []) (stack' := [int64 size'.toUInt64, int64 size.toUInt64])
-    (by looking [bytes_of, at_struct, at_struct']) ends
+    (by looking [bytes_of, text_fields, at_struct, at_struct']) ends
   obtain ⟨sum, computes, sum_is⟩ : ∃ sum, binopTyped (.inn .I64) (.int .ADD) (.I64 size.toUInt64) (.I64 size'.toUInt64) = [.I64 sum] ∧ sum.toNat = size.toNat + size'.toNat :=
     ⟨size.toUInt64 + size'.toUInt64, rfl, by rw [UInt64.toNat_add, UInt32.toNat_toUInt64, UInt32.toNat_toUInt64]; exact Nat.mod_eq_of_lt (by omega)⟩
   have low := size.toNat_lt; have low' := size'.toNat_lt
@@ -138,14 +135,14 @@ theorem joins {m : moduleinst} {made : Listing} (shaped : (layout.heap numbers).
   have ends : Within lower (made_of (List.replicate n.toNat 0), _) _ _ between last := ends
   have ends := looks_ends (code := .LOCAL_TEE 6 :: .DROP :: .LOCAL_GET 0 :: .CONST (.I64 0) :: (bytes_of made 0 ++ [.LOCAL_GET 6, .CONST (.I64 0)])) (stack := [.ref (.REF_STRUCT_ADDR s.STRUCTS.size)])
     (locals' := #[some (.ref (.REF_STRUCT_ADDR text)), some (.ref (.REF_STRUCT_ADDR text')), some (int64 size.toUInt64), some (int64 size'.toUInt64), some (int64 sum), some (number (.I32 n)), some (.ref (.REF_STRUCT_ADDR s.STRUCTS.size))])
-    (stack' := [int64 0, .ref (.REF_STRUCT_ADDR s.STRUCTS.size), int64 size.toUInt64, int64 0, .ref (.REF_STRUCT_ADDR text)]) (by looking [bytes_of, one_there]) ends
+    (stack' := [int64 0, .ref (.REF_STRUCT_ADDR s.STRUCTS.size), int64 size.toUInt64, int64 0, .ref (.REF_STRUCT_ADDR text)]) (by looking [text_fields, bytes_of, one_there]) ends
   have zeros : List.replicate n.toNat (0 : byte) = [] ++ (List.replicate a.toUTF8.size 0 ++ List.replicate b.toUTF8.size 0) := by rw [count_n, count, count', List.nil_append, List.replicate_append_replicate]
   have ends := copied_call (stack := []) (coded _) bytes (Nat.ne_of_gt beyond) (one_there _) (in_store _) ((in_array _).trans (by rw [zeros])) (one_bytes _) (by simp at few ⊢; omega) count (by simp) rfl inside
     (fun is => no_a (UInt32.toNat_inj.mp (count.trans is))) are ends
   rw [put] at ends
   have ends := looks_ends (code := .LOCAL_GET 1 :: .CONST (.I64 0) :: (bytes_of made 1 ++ .LOCAL_GET 6 :: bytes_of made 0)) (stack := [])
     (locals' := #[some (.ref (.REF_STRUCT_ADDR text)), some (.ref (.REF_STRUCT_ADDR text')), some (int64 size.toUInt64), some (int64 size'.toUInt64), some (int64 sum), some (number (.I32 n)), some (.ref (.REF_STRUCT_ADDR s.STRUCTS.size))])
-    (stack' := [int64 size.toUInt64, .ref (.REF_STRUCT_ADDR s.STRUCTS.size), int64 size'.toUInt64, int64 0, .ref (.REF_STRUCT_ADDR text')]) (by looking [bytes_of, one_there, other_there]) ends
+    (stack' := [int64 size.toUInt64, .ref (.REF_STRUCT_ADDR s.STRUCTS.size), int64 size'.toUInt64, int64 0, .ref (.REF_STRUCT_ADDR text')]) (by looking [text_fields, bytes_of, one_there, other_there]) ends
   have ends := copied_call (stack := []) (front := a.toUTF8.toList) (old := List.replicate b.toUTF8.size 0) (back := []) (coded _) bytes (Nat.ne_of_gt beyond') (other_there _) (in_store _) ((in_array _).trans (by simp)) (other_bytes _)
     (by rw [List.append_nil, List.length_append, Kernel.byte_size, List.length_replicate]; exact few) count' (by simp) (by rw [UInt32.toNat_toUInt64, count, Kernel.byte_size]) inside' (fun is => no_b (UInt32.toNat_inj.mp (count'.trans is))) are' ends
   rw [put, List.append_nil, ← joined_bytes] at ends
