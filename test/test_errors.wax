@@ -100,3 +100,9 @@ sort_of(x: T) := "other"
 sort_held(x: any) := sort_of(x)
 sort_node(x: Node) := sort_of(x)
 check("a function for errors and one for any value are chosen between for each kind of argument", [sort_held(3), sort_held(error "a"), sort_node(Text("a")), sort_node(error "a")], ["other", "error", "other", "error"])
+# wiki/Error.md "Errors are values": an Error used in a calculation is raised, with its own message
+sign_next(x) := sign_refused(x) + 1
+sign_doubled(n: int) := n * 2
+halved = try 10 / 2
+check("an Error used in a calculation or given to a function that takes none is raised with its own message", [try text(sign_next(0 - 1)) catch e { e.message }, try text(sign_doubled(sign_refused(0 - 1))) catch e { e.message }, text(sign_next(3)), text(sign_doubled(sign_refused(3)))], ["neg", "neg", "4", "6"])
+check("a value that may be an Error calculates as the value it is", max(halved * 2, 3), 10)
