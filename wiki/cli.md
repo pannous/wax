@@ -105,7 +105,7 @@ A word before the program picks the build mode, as C's `-O` levels do: `wax rele
 | `fast` | no | ints wrap at 64 bits, no runtime checks | optimized |  
 | `proved` | yes | exact | optimized, built only once every condition its types leave is proved |  
 
-`wax fails.wax` says what went wrong and where: `fails.wax:5:2: print xs[5]`; `wax fast fails.wax` says only  
+`wax fails.wax` says what went wrong and where: `fails.wax line 5:2: print xs[5]`; `wax fast fails.wax` says only  
 what. A program built with `wax build` says what went wrong, but not the line; `wax app.wax` names it.  
 `wax proved app.wax` refuses a program whose types leave a condition to be checked when it runs,  
 naming the first, as `wax verify --strict` does. A program may still raise an error of its own, as `xs[5]` past the  
