@@ -14,7 +14,7 @@ has_letters(type: Term?) as bool := type != ø and ((type!).holds_parameter or i
 /* An empty list's item type before a use settles it, α1, α2 … (data.wax list_typed): a hole of the typing state's
    elaboration (holes.wax), bound like a letter by the calls that use the list and answered so, `xs + [1]` settles it
    to int; filled in everywhere once the program is typed, any where nothing answered it */
-UNSETTLED := "this value's type is not settled yet where a function without a written result type takes it: write its type, `xs: list<int> = []`"
+NO_RESULT := "this function gives no value where one may be taken: end it in a value, or write the type of what it is given, `xs: list<int> = []`"
 unknown_type(s: TypingState, letter: text = UNKNOWN_MARK, domain: Term = DATA_TERM) as Term := {
 	unknown_hole = hole(s.el, letter, domain)
 	s.unknowns[variable_id(unknown_hole)] = unknown_hole
@@ -79,28 +79,31 @@ unknown_kept(key: int, s: TypingState) := {
 	answer_kept(s.el, key)
 }
 /* A call of a function for types an unknown still holds: typed once the unknowns settle, so no instance is made for a
-   guess; meanwhile of its written result type, which a function typed later must write */
+   guess; meanwhile of its written result type, or of an unknown that a use or the function, once typed, settles;
+   in a library function, whose caller a refusal names, it is refused at once */
 deferred_typed(definition: Signature, types: list, letters: list<Binding>, s: TypingState, at: Node, waiting: list<Binding>) as TypedFunction := {
 	typed = TypedFunction(definition, types)
-	typed.result = opened_result(definition, letters, s) ?? refused(at, UNSETTLED)
+	typed.result = opened_result(definition, letters, s) ?? (if s.within != ø and has_fact(define_of((s.within!).function, s), Fact.Unbound) then refused(at, NO_RESULT) else unknown_type(s))
 	s.deferred += [Deferred(at, typed, waiting)]
 	typed
 }
-/* every unknown settled, one nothing settled as any (it held no item that mattered), then the deferred calls' functions
-   typed for the settled types; a function's own deferred calls are typed in turn */
+/* the deferred calls' functions typed in their order, each for its settled types, its result settling its call's
+   unknown; a function's own deferred calls are typed in turn. An unknown nothing settled, which held no item, is any */
 all_settled(s: TypingState) := {
 	while s.deferred or s.unknowns.values().any(unknown_hole => is_hole(s.el, filled(s.el, unknown_hole))) {
-		for unknown_hole in s.unknowns.values() {
-			if is_hole(s.el, filled(s.el, unknown_hole)) { unknown_settled(unknown_hole, ANY_TERM, s) }
-		}
 		waiting = s.deferred
 		s.deferred = []
 		for call in waiting {
-			settled = function_typed(call.given.function, call.given.arguments.map(type => filled(s.el, type)), s, call.at, call.letters.map(letter => Binding(letter.key, filled(s.el, letter.type))))
+			for type in call.given.arguments + call.letters.map(letter => letter.type) { any_where_open(type, s) }
+			result = filled(s.el, call.given.result!)
+			settled = function_typed(call.given.function, call.given.arguments.map(type => filled(s.el, type)), s, call.at, call.letters.map(letter => Binding(letter.key, filled(s.el, letter.type))), result: if is_hole(s.el, result) then ø else result)
+			if is_hole(s.el, result) { unknown_settled(result, if valued(settled.result) then settled.result! else refused(define_of(call.given.function, s), NO_RESULT), s) }
 			s.settled_calls[called_key(call.given, s)] = declared_name(signed_name(settled, s))
 		}
+		if no s.deferred { for unknown_hole in s.unknowns.values() { any_where_open(unknown_hole, s) } }
 	}
 }
+any_where_open(type: Term, s: TypingState) := for id in free_variables(filled(s.el, type)) { if s.el.holes.has(id) { unknown_settled(s.unknowns[id], ANY_TERM, s) } }
 # The key of the instance a call names has its unknowns settled.
 called_key(typed: TypedFunction, s: TypingState) as text := place_key(facts_settled(declared_name(signed_name(typed, s)), s))
 /* instances of a function its unknowns settled alike are one, the first kept: `empty` typed for a list<α7> and then

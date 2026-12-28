@@ -376,7 +376,7 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 	if s.refusals { refusals_kept(s) }
 	for retyping in s.retypings { hint(retyping) }
 	if memory_of(s) == ø { exported_dispatchers(kept, s) }
-	dispatches_completed(s)
+	try dispatches_completed(s) catch (e: text) { refused_all(s, [e.message]) }
 	slow_words_typed(defines, typed, s)
 	statements = values_read(library_typed, typed_code(typed, s)) + statements_in(typed)
 	s.typed_all = yes
