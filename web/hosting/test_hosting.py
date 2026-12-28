@@ -25,6 +25,7 @@ FRONT = ("127.0.0.1", 9000)
 SERVICE_PORT = 9555
 DATA = pathlib.Path("/var/lib/private/wax-lambda-data")
 UNIT = "wax-lambda@{}.service"
+OTHER_UNIT = "cron.service"
 people = {"warp.alice": {"id": 1, "login": "alice"}, "warp.bob": {"id": 2, "login": "bob"}}
 logging_in = "warp.alice"
 seen_authorizations = []
@@ -206,6 +207,14 @@ def unit_alone_holds():
     subprocess.run(["systemctl", "stop", UNIT.format("probe")], check=True)
 
 
+def daemon_reaches_its_units_alone():
+    def refused(*words):
+        ran = subprocess.run(["runuser", "-u", "wax-lambda", "--", "systemctl", "--no-ask-password", *words], capture_output=True, text=True)
+        return ran.returncode != 0 and "enied" in ran.stderr
+    others = [("stop",), ("start",), ("clean", "--what=state")]
+    check("the daemon's user starts, stops and cleans no other unit", [refused(*verb, OTHER_UNIT) for verb in others], [True] * len(others))
+
+
 def names_go(home):
     subprocess.run(["systemctl", "restart", "wax-lambda.service"], check=True)
     for _ in range(40):
@@ -237,6 +246,7 @@ if __name__ == "__main__":
         uploads_refused()
         limits_hold(alice)
         unit_alone_holds()
+        daemon_reaches_its_units_alone()
         names_go(alice)
     print(f"{len(failed)} checks failed" if failed else "every check passed")
     sys.exit(bool(failed))
