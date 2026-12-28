@@ -472,6 +472,12 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
     | [.prim "int.reinterpret_i64" [form]], code => match self false labels slots [form] code with
       | some ([type], after, .NOP :: rest) => if type.plain = .int then some ([.int], after, rest) else none
       | _ => none
+    | [.prim "i32.wrap_i64" [form]], code => match self false labels slots [form] code with
+      | some ([type], after, .CVTOP (.inn .I32) (.inn .I64) .WRAP :: rest) => if type.plain = .int then some ([.narrow], after, rest) else none
+      | _ => none
+    | [.prim "i64.extend_i32_u" [form]], code => match self false labels slots [form] code with
+      | some ([.narrow], after, .CVTOP (.inn .I64) (.inn .I32) (.EXTEND .U) :: rest) => some ([.small 32], after, rest)
+      | _ => none
     | [.prim "list_count" [subject]], code => match self false labels slots [subject] code with
       | some ([.list _], after, .STRUCT_GET none _ 0 :: .CVTOP (.inn .I64) (.inn .I32) (.EXTEND .U) :: rest) => some ([.small 32], after, rest)
       | _ => none
@@ -1076,6 +1082,16 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       next plain =>
       obtain ⟨first, rfl, first_is⟩ := ih inner
       exact ⟨first ++ [_], by simp, .reread (by have fitted := Compiled.widened Ty.plain Ty.fits_plain first_is; rw [List.map_cons, plain] at fitted; exact fitted)⟩
+    · split at h <;> try cases h
+      next inner =>
+      split at h <;> cases h
+      next plain =>
+      obtain ⟨first, rfl, first_is⟩ := ih inner
+      exact ⟨first ++ [_], by simp, .halved (by have fitted := Compiled.widened Ty.plain Ty.fits_plain first_is; rw [List.map_cons, plain] at fitted; exact fitted)⟩
+    · split at h <;> cases h
+      next inner =>
+      obtain ⟨first, rfl, first_is⟩ := ih inner
+      exact ⟨first ++ [_], by simp, .whole first_is⟩
     · split at h <;> cases h
       next inner =>
       obtain ⟨first, rfl, first_is⟩ := ih inner
