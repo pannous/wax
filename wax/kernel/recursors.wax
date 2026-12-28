@@ -82,7 +82,7 @@ class Making {
 recursors_made(e: Environment, facts: InductiveFacts, ids: list<int>) as list<Declaration> := {
 	m = making(e, facts)
 	m.ids = ids
-	made = (1 to #m.block.types).map(at => recursor_made(m, at))
+	made = (1 to #m.block.types).list().map(at => recursor_made(m, at))
 	for d in made { level_of(checker(e, d.levels), d.type) }
 	made
 }
@@ -97,7 +97,7 @@ making(e: Environment, facts: InductiveFacts) as Making := {
 	m = Making(facts, c, levels, block, types)
 	standing_cases = (type: Term) => {
 		case_count = #declared.types#type_place(facts, type).cases
-		(1 to case_count).map(place => block_case(facts, type, place))
+		(1 to case_count).list().map(place => block_case(facts, type, place))
 	}
 	m.cases_standing = facts.types.map(standing_cases)
 	for added in 1 to #facts.nested {

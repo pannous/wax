@@ -44,11 +44,11 @@ block_declarations(e: Environment, written: InductiveBlock, ids: list<int>) as l
 		constant(ids#(firsts#at), written.types#at.name, type_levels)
 	})
 	facts = inductive_checked(e, written, constants)
-	facts.cases = type_places.map(at => (1 to #written.types#at.cases).map(place => ids#(firsts#at + place)))
+	facts.cases = type_places.map(at => (1 to #written.types#at.cases).list().map(place => ids#(firsts#at + place)))
 	block = facts.block
-	(1 to #block.types).flat_map(at => {
+	(1 to #block.types).list().flat_map(at => {
 		type = block.types#at
-		case_declarations = (1 to #type.cases).map(place => {
+		case_declarations = (1 to #type.cases).list().map(place => {
 			written_case = type.cases#place
 			made_case = Constructor(constants#at, place, facts.fields#at#place)
 			Declaration(written_case.name, block.levels, written_case.type, made_case)
@@ -74,7 +74,7 @@ over_types(c: Checker, t: Term, variables: list<Term>, block: InductiveBlock) as
 }
 # Replace each variable in a term with the term standing in its place.
 instead_of(t: Term, variables: list<Term>, standing: list<Term>) as Term := {
-	(1 to #variables).fold(t, (inner, at) => replaced_by(inner, variable_id(variables#at), standing#at))
+	(1 to #variables).list().fold(t, (inner, at) => replaced_by(inner, variable_id(variables#at), standing#at))
 }
 # A declaration of a block or binding statement rests on the axioms its type names.
 rested(e: Environment, d: Declaration) := rests_on(e, place(e, d.name), [d.type], no)
