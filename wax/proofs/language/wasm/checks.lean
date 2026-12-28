@@ -117,6 +117,20 @@ theorem chosen_is {read : Bool → Option Read} (h : chosen read last = some typ
     next same => exact .inr ⟨rfl, _, _, by rw [is, after_code_is same, List.append_nil]⟩
   · cases h
 
+/-- A caught form read with its code: the form and the handler, each by `self`, and between them the code that keeps what was raised. -/
+def reads_tried (m : Module) (size : Nat) (self : Bool → List Label → Slots → List Form → List instr → Option Read) (last : Bool) (labels : List Label) (slots : Slots) (body : Form) (key : String) (handler : Form) : List instr → Option (Ty × List instr)
+  | .BLOCK (._RESULT result) (.BLOCK (._IDX caught) [.TRY_TABLE (._RESULT _) [.CATCH x 0] inside, .BR 1] :: .LOCAL_SET value :: .LOCAL_SET said :: code) :: rest => match m.spelling, (code[6]? : Option instr) with
+    | some made, some (.LOCAL_SET place) => match after_code ((caught_code made.place x value said place).drop 2) code with
+      | some code => match chosen (fun last => self last (.tried :: .arm :: .arm :: labels) slots [body] inside) false, chosen (fun last => self last (.arm :: labels) ((.own key, place, .text) :: slots) [handler] code) last with
+        | some one, some other =>
+          let type := one.joined other
+          if m.catching = some (x, caught) ∧ (slots.unused value ∧ value.toNat < size) ∧ (slots.unused said ∧ said.toNat < size) ∧ slots.takes key place size .text ∧ type.or_never one ∧ type.or_never other ∧
+              (type = .never ∨ result.toList.length = type.size) then some (type, rest) else none
+        | _, _ => none
+      | none => none
+    | _, _ => none
+  | _ => none
+
 /-- A match's arms read with their code, each result by `self`: their types and the code left. -/
 def reads_arms (m : Places) (size : Nat) (self : Bool → List Label → Slots → List Form → List instr → Option Read) (last : Bool) (subject : localidx) (of : Ty) (result : Option valtype) (slots : Slots) :
     List String → List Label → List Pattern → List Form → List instr → Option (List Ty × List instr)
@@ -202,14 +216,14 @@ theorem started_is {made : Class} (h : made.started code = some rest) : code = m
   · split at h <;> cases h; next no => simp [no]
 
 /-- What is given to a function, read, and then the call of one of these functions; or the call in place of the function around it. -/
-def calling (gives : Ty) (last : Bool) (signatures : List Signature) : Option Read → Option Read
+def calling (gives : Ty) (last : Bool) (labels : List Label) (signatures : List Signature) : Option Read → Option Read
   | some (types, after, .CALL place :: rest) => (signatures.find? fun signature => Ty.all_fit types signature.takes ∧ place = signature.place).map fun signature => ([signature.gives], after, rest)
   | some (types, after, .RETURN_CALL place :: rest) => match signatures.find? fun signature => Ty.all_fit types signature.takes ∧ place = signature.place with
-    | some signature => if last = true ∧ signature.gives.fits gives then some ([.never], after, rest) else none
+    | some signature => if last = true ∧ signature.gives.fits gives ∧ catchers labels = [] then some ([.never], after, rest) else none
     | none => none
   | _ => none
-theorem calling_is {given : Option Read} (h : calling gives last signatures given = some (types, after, rest)) : ∃ found signature tail, given = some (found, after, tail) ∧ signature ∈ signatures ∧ Ty.all_fit found signature.takes ∧
-    ((types = [signature.gives] ∧ tail = .CALL signature.place :: rest) ∨ (last = true ∧ signature.gives.fits gives ∧ types = [.never] ∧ tail = .RETURN_CALL signature.place :: rest)) := by
+theorem calling_is {given : Option Read} (h : calling gives last labels signatures given = some (types, after, rest)) : ∃ found signature tail, given = some (found, after, tail) ∧ signature ∈ signatures ∧ Ty.all_fit found signature.takes ∧
+    ((types = [signature.gives] ∧ tail = .CALL signature.place :: rest) ∨ (last = true ∧ signature.gives.fits gives ∧ .tried ∉ labels ∧ types = [.never] ∧ tail = .RETURN_CALL signature.place :: rest)) := by
   unfold calling at h
   split at h
   · simp only [Option.map_eq_some_iff] at h
@@ -226,7 +240,7 @@ theorem calling_is {given : Option Read} (h : calling gives last signatures give
     have is := List.find?_some found
     simp only [decide_eq_true_eq] at is
     obtain ⟨fits, rfl⟩ := is
-    exact ⟨_, signature, _, rfl, List.mem_of_find?_eq_some found, fits, .inr ⟨hands.1, hands.2, rfl, rfl⟩⟩
+    exact ⟨_, signature, _, rfl, List.mem_of_find?_eq_some found, fits, .inr ⟨hands.1, hands.2.1, catchers_none hands.2.2, rfl, rfl⟩⟩
   · cases h
 
 /-- A function's place in the table, the function read without it, and the struct of both. -/
@@ -360,6 +374,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
           if type.or_never yes_type ∧ type.or_never no_type ∧ (type = .never ∨ result.toList.length = type.size) then some ([type], between, rest) else none
         | _, _ => none
       | _ => none
+    | [.tried body key handler], code => (reads_tried m size self last labels slots body key handler code).map fun (type, rest) => ([type], slots, rest)
     | [.fits subject patterns results], code => match self false labels slots [subject] code with
       | some ([of], between, .LOCAL_SET place :: code) =>
         if of ≠ .nothing ∧ between.unused place ∧ place.toNat < size then
@@ -458,13 +473,13 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
       | some ([.function word], between, .LOCAL_SET place :: .LOCAL_GET again :: .STRUCT_GET none struct 1 :: code) => match m.kinds.lookup word, m.closing with
         | some kind, some closing =>
           if again = place ∧ struct = closing ∧ between.unused place ∧ place.toNat < size ∧ between.lookup (.asked between.length) = none then
-            match self false [] ((.asked between.length, place, .function word) :: between) arguments code with
+            match self false (catchers labels) ((.asked between.length, place, .function word) :: between) arguments code with
             | some (types, _, .LOCAL_GET last :: .STRUCT_GET none struct' 0 :: .CALL_INDIRECT table type :: rest) =>
               if Ty.all_fit types kind.takes ∧ last = place ∧ struct' = closing ∧ table = 0 ∧ type = .ofIdx kind.place then some ([kind.gives], between, rest) else none
             | _ => none
           else none
         | _, _ => none
-      | some ([.inner key], _, _) => calling gives last (m.signed (.keeping key)) (self false labels slots (function :: arguments) code)
+      | some ([.inner key], _, _) => calling gives last labels (m.signed (.keeping key)) (self false labels slots (function :: arguments) code)
       | _ => none
     | [.prim operation forms], code => if operation ∈ Language.Forms.untold then reads_unmeant gives (own false labels) slots operation forms code else match m.crossing operation forms.length with
       | some (type, crossing) => match reads_narrow (own false labels) slots forms code with
@@ -492,7 +507,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
         | some ([type], after, rest) => if after = slots then some ([type], slots, rest) else none
         | _ => none
       | _, _, some ([type], after, rest) => some ([type], after, rest)
-      | _, forms, _ => calling gives last (m.functions key) (self false labels slots forms code)
+      | _, forms, _ => calling gives last labels (m.functions key) (self false labels slots forms code)
     | _, _ => none
 
 /-- Whether this is the number the other value is. -/
@@ -555,6 +570,25 @@ theorem chosen_compiled {self : Bool → List Label → Slots → List Form → 
   rcases chosen_is h with ⟨_, read⟩ | ⟨rfl, _, _, read⟩
   · obtain ⟨_, same, is⟩ := ih read; rw [List.append_nil] at same; subst same; exact ⟨_, is⟩
   · obtain ⟨_, same, is⟩ := ih read; subst same; exact ⟨_, .dropped is⟩
+
+theorem reads_tried_compiled {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self) (h : reads_tried m size self last labels slots body key handler code = some (type, rest)) :
+    ∃ used, code = used ++ rest ∧ Compiled m size gives last labels slots [.tried body key handler] [type] used slots := by
+  unfold reads_tried at h
+  split at h <;> try cases h
+  split at h <;> try cases h
+  next spelled _ =>
+  split at h <;> try cases h
+  next kept =>
+  split at h <;> try cases h
+  next one other =>
+  dsimp only at h
+  generalize Ty.joined _ _ = type at h
+  split at h <;> cases h
+  next is =>
+  obtain ⟨catching, value_free, said_free, takes, one_fits, other_fits, shape⟩ := is
+  obtain ⟨_, body_is⟩ := chosen_compiled ih one
+  obtain ⟨_, handler_is⟩ := chosen_compiled ih other
+  exact ⟨[_], by rw [after_code_is kept]; rfl, .tried body_is spelled catching value_free said_free takes handler_is one_fits other_fits shape⟩
 
 theorem reads_arms_compiled {result : Option valtype} {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self) :
     ∀ {patterns forms taken labels code types rest}, reads_arms m.toPlaces size self last subject of result slots taken labels patterns forms code = some (types, rest) →
@@ -825,6 +859,11 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       obtain ⟨_, one_is⟩ := chosen_compiled ih yes
       obtain ⟨_, other_is⟩ := chosen_compiled ih no
       exact ⟨first ++ [_], by simp, .choose first_is one_is other_is is.1 is.2.1 is.2.2⟩
+    · simp only [Option.map_eq_some_iff] at h
+      obtain ⟨⟨_, _⟩, read, is⟩ := h
+      cases is
+      obtain ⟨used, same, compiled⟩ := reads_tried_compiled ih read
+      exact ⟨used, same, compiled⟩
     · split at h <;> try cases h
       rotate_left
       · next inner =>
@@ -1007,11 +1046,11 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
         obtain ⟨first, rfl, first_is⟩ := ih inner
         obtain ⟨used, rfl, compiled⟩ := ih given
         exact ⟨first ++ .LOCAL_SET _ :: .LOCAL_GET _ :: .STRUCT_GET none _ 1 :: (used ++ [_, _, _]), by simp, .apply first_is known closing unused inside fresh (.fitted fits compiled)⟩
-      obtain ⟨given, signature, tail, inner, member, fits, ⟨rfl, rfl⟩ | ⟨rfl, same, rfl, rfl⟩⟩ := calling_is h
+      obtain ⟨given, signature, tail, inner, member, fits, ⟨rfl, rfl⟩ | ⟨rfl, same, free, rfl, rfl⟩⟩ := calling_is h
       · obtain ⟨first, rfl, first_is⟩ := ih inner
         exact ⟨first ++ [_], by simp, .apply_own (.fitted fits first_is) member⟩
       · obtain ⟨first, rfl, first_is⟩ := ih inner
-        exact ⟨first ++ [_], by simp, .hand_own (.fitted fits first_is) member same⟩
+        exact ⟨first ++ [_], by simp, .hand_own (.fitted fits first_is) member same free⟩
     · split at h
       · next known => exact reads_unmeant_is own_ih known h
       split at h
@@ -1078,11 +1117,11 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
         obtain ⟨form, known, inner⟩ := Option.bind_eq_some_iff.mp found
         obtain ⟨first, rfl, first_is⟩ := own_ih inner
         exact ⟨first, rfl, .word known first_is⟩
-      obtain ⟨given, signature, tail, inner, member, fits, ⟨rfl, rfl⟩ | ⟨rfl, same, rfl, rfl⟩⟩ := calling_is h
+      obtain ⟨given, signature, tail, inner, member, fits, ⟨rfl, rfl⟩ | ⟨rfl, same, free, rfl, rfl⟩⟩ := calling_is h
       · obtain ⟨first, rfl, first_is⟩ := ih inner
         exact ⟨first ++ [_], by simp, .call (.fitted fits first_is) member⟩
       · obtain ⟨first, rfl, first_is⟩ := ih inner
-        exact ⟨first ++ [_], by simp, .hand (.fitted fits first_is) member same⟩
+        exact ⟨first ++ [_], by simp, .hand (.fitted fits first_is) member same free⟩
     · cases h
 
 theorem reads_compiled : ∀ fuel, Reads m size gives (reads m wants size gives fuel) := by

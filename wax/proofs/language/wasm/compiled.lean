@@ -70,6 +70,7 @@ def Ty.or_never (type one : Ty) : Prop := one.fits type ∨ one = .never
 theorem catchers_tried : ∀ {labels : List Label}, Label.tried ∈ catchers labels ↔ .tried ∈ labels
   | [] => .rfl
   | label :: labels => by cases label <;> simp [catchers, catchers_tried (labels := labels)]
+theorem catchers_none {labels : List Label} (h : catchers labels = []) : .tried ∉ labels := fun is => by rw [← catchers_tried, h] at is; cases is
 theorem catchers_first : ∀ labels : List Label, first Label.exits (catchers labels) = none ∧ first Label.rounds (catchers labels) = none
   | [] => ⟨rfl, rfl⟩
   | label :: labels => by cases label <;> first | exact ⟨rfl, rfl⟩ | exact catchers_first labels
