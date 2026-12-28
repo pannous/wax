@@ -1,0 +1,1478 @@
+✓ short options combined, = values, many, positionals and --
+✓ --no-, a negative number, a choice
+✓ a value not among the choices
+✓ a required option left out
+✓ an unknown option
+✓ the other refusals
+✓ -h gives help and checks nothing
+✓ the help text
+✓ a command with global options
+✓ a command's positional
+✓ an unknown command
+✓ a command without options
+✓ the help of a program with commands
+✓ the help of one command
+✓ a positional missing, one too many
+— took 4 s
+— ran to its end
+✓ lists multiplied item by item
+✓ each item plus a number
+✓ float lists
+✓ lists subtracted
+✓ neighbours: decimals, methods, ranges
+✓ a field read before * stays a field read
+✓ whole numbers divided item by item give floats
+✓ each item raised to a power
+✓ lists raised item by item
+✓ .^ binds before .*
+✓ lists of two number types combine item by item
+✓ whole numbers in a list meet a float on either side
+✓ a list of floats meets whole numbers
+— took 2 s
+— ran to its end
+✓ try … else gives the fallback when the body raises
+✓ an index out of range raises, and try catches it
+✓ a function dividing by zero raises, and try catches it
+✓ a function taking the remainder by zero raises, and try catches it
+✓ a big int divided by zero raises, and try catches it
+✓ rem by zero raises, and try catches it
+✓ a division by zero names itself
+✓ a list's place 0 raises, and try catches it
+✓ a write past a list's end raises, and try catches it
+✓ catch names the Error, which knows its text
+✓ throw is raise
+✓ a catch that names no Error
+✓ the caught Error kept as a value
+✓ ?? replaces a missing value
+✓ or replaces every falsy value
+✓ the code after an assert whose condition holds runs on
+✓ assert raises when its condition fails
+✓ ?? raise raises for a missing value
+✓ ?? raise gives a value that is there
+✓ a try of code giving nothing names its own value
+✓ a failable value holds an Error that failed tests
+✓ a failable value holds its value when it succeeds
+✓ an Error given where a type without Error is wanted stops the program with it
+✓ an Error is empty
+✓ a failable value or a default is the default when it failed
+✓ a failable value, int??, holds an int, ø or an Error
+✓ a failable value or a default is its int when it holds one
+✓ a text's place past its end raises, and try catches it
+✓ a place in a loop whose list an alias shrinks is still checked, and try catches it
+✓ a place in a list an any holds is checked too, and try catches it
+✓ catch names the raised text itself
+✓ raise carries any value: a raised number caught is that number
+✓ the message of a raised value is its text
+✓ a catch of a type takes a raised value of that type
+✓ a catch of a type lets a value of another type go on to the next catch
+✓ a function value in a catch reads the caught Error
+✓ a failable value ?? a default is the default when it failed, as with or (wiki/Error.md)
+✓ finally runs after the catch, the catch's value kept
+✓ a try whose body returns and whose catch raises ends its function either way
+✓ a bare try of a raise holds an Error
+✓ the Error a bare try keeps has the raised text
+✓ a bare try of code that succeeds is its value
+✓ x default y is y when x raises or is missing, else x
+✓ default binds tighter than a call beside it
+✓ otherwise, failing, except and rescue are default
+✓ assert … else raises the text after else
+✓ an operator's word before else is the variable
+✓ an assert ends a function, a try and a function value
+✓ a variable of optional type holds an Error, which knows its text and gives way to or
+✓ a variable of optional type given a value holds the value
+✓ a variable of optional type holds an Error it is given later
+✓ a held value followed by failed is that test
+✓ a value found to be an Error is read as one
+✓ a function for errors and one for any value are chosen between for each kind of argument
+— took 2 s
+— ran to its end
+✗ try X except Y is the same fallback: got line 8:1: no check takes (text, Error or float, int); the nearest:, expected it compiles
+✗ effects of a function that can fail name Fail, try removes it: got line 11:89: effects of divided: nothing calls it and x may be int or float or exact: write their types, `divided(x: int)`: check("effects of a function that can fail name Fail, try removes it", [text(eff …, expected it compiles
+✓ default gives a fallback for a missing key
+✓ default keeps a falsy value
+✓ otherwise, failing, except and rescue are default
+✓ assert … else raises the text after else
+✓ finally runs whatever happens, the try's value stays the result
+✓ finally runs when the try raises, the Error its value
+✓ a bare try keeps the raised Error as its value, failed tests it
+✓ an integer divided by zero raises, as any error
+✓ an Error held in an optional variable is tested by failed
+✓ an Error held in a failable variable is tested by failed
+— took 3 s
+— ran to its end
+✓ a value given to a global is the program's value
+✓ a global read back
+✓ a function gives back its parameter
+✓ a function's local
+✓ a function sees a global set before its call
+✓ round brackets group one value
+✓ round brackets around statements run them in order
+✓ a function value passed and called twice
+✓ a function value reads its function's parameter
+✓ a function value made by a function value keeps what both read
+✓ one function value called with an int and a text
+✓ a function value of two parameters
+✓ the list words take function values: [1, 2].all(x => x < limit)
+✓ the list words take function values: [1, 5].any(x => x > limit)
+✓ the list words take function values: ["a", "b"].contains("c")
+✓ the list words take function values: [4, 5].contains(5)
+✓ a call before its function's definition line
+✓ a function's name passed as a value: apply(inc, 2)
+✓ a function's name passed as a value: named_inc(named_inc(5))
+✓ the list words take a function's name: [1, 2].all(is_small)
+✓ the list words take a function's name: [4, 5].any(is_small)
+✓ a call of the value another call gives: adder(2)(40)
+✓ a call of the value another call gives: (x => x * 3)(5)
+✓ a parameter of a function type takes a function value, its letters bound by typing the value's function
+✓ a constant's name is its value: n + 1
+✓ a constant's name is its value: doubled(n)
+✓ a return given as an argument
+✓ a function calls itself
+✓ a parameter's default
+✓ an uncalled function of a bare list
+✓ named arguments
+✓ a parameter's default names a value of the program
+✓ a field's default is a case of an enum
+✓ a generic function's instance chooses the overload its types make most specific: map<text, V> over map<K, V>: keys_named(text_key, text_keyed)
+✓ a generic function's instance chooses the overload its types make most specific: map<text, V> over map<K, V>: keys_named(1, int_keyed)
+✓ a function giving an int or a text fits a function giving any: text(run_any(x => 1, 3))
+✓ a function giving an int or a text fits a function giving any: text(run_any(x => "a ${x}", 3))
+✓ a function giving an int or a text fits a function giving any: text(apply_any(inc_one, 3))
+✓ a named function given to a map entry or a variable of a function type: shouts["a"]("x")
+✓ a named function given to a map entry or a variable of a function type: shout_held("y")
+✓ a lambda held in a class's field, called through the field: Acting(x => x + 1).act(2)
+✓ a lambda held in a class's field, called through the field: Acting(x => x + step).act(2)
+✓ a lambda giving an int, passed on into a field of a function giving any
+✓ a function value read from a map, called twice through a parameter: twice_typed(steps["one"], 3)
+✓ a function value read from a map, called twice through a parameter: twice_typed(steps["ten"], 3)
+✓ a list of function values, each called through the list: growing[0](3)
+✓ a list of function values, each called through the list: growing[1](3)
+✓ a function value chosen by if
+✓ function values capturing a variable, called through their list
+✓ a value of the list given to a written function type
+✓ an overloaded name as a value takes the definition its function type wants
+✓ a function taking any is a value where a narrower parameter is wanted
+✓ a function value's parameter takes the wanted one widened
+✓ a variable given a second function value
+✓ function values called through a loop over their list
+✓ Function arguments don't need commas
+✓ Function arguments spread if no list overload defined
+✓ a method read without parentheses takes its receiver as a call does
+✓ a lambda added to a list of functions takes the list's function type
+✓ letters only function values bind are bound by their signatures
+✓ a function whose bare return stands beside an assignment at its end runs
+✓ a lambda goes to the overload taking as many parameters as it does
+✓ a map written out goes to the overload taking a map of any values
+hi
+hi
+✓ a function written to give ø drops its last value, its bare return beside it
+✓ a function that gives nothing fits a function type's result letter
+✓ a program's own type hides the library's of its name, in library code too
+✓ one-character literals read as texts beside the texts a letter is bound to
+✓ a held list of characters reads as texts where texts are wanted
+✓ a lambda adding to a list fits an any-result parameter
+✓ a lambda added to a list of a function type, then called
+✓ lambdas giving nothing joined to a list of () -> any, then called
+✓ a closure that gives nothing fits a list of functions giving ø
+ring
+bell
+✓ a lambda or a function that gives nothing is held by a name of a function type giving ø
+✓ a function calling itself in last place runs a million deep
+✓ two functions calling each other in last place run a million deep
+✓ a parameter named like its type is its value, the word in a type's place its type
+✓ a list settled as texts earlier meets one-character literals beside it
+✓ a map of any settled earlier takes a value of another type at a key
+✓ a function value calling a function that gives number fits a function giving any
+✓ a capturing function value of no parameters fits a parameter of the bare function type
+✓ a type's name is a function's too
+✓ a field holding a function is called though the library has a word of its name
+✓ a melody on an any is measured beside a list of songs
+✓ a melody holding a chord on an any is measured, its length asked for inside itself
+✓ a list of any is no list of functions or ints where another function takes any
+✓ a parameter's default calls a library's word
+✓ a function may have the name of a type that takes a value, word(64)
+✓ a function that calls itself gives what its other arms give
+✓ its result may be a float
+✓ its result may be a text
+✓ a value followed by a test's name is that test
+✓ not before a test or a call denies it
+✓ a function kept as a value reads a list given after it
+✓ a function kept as a value reads a list made of one filled after it
+✓ a name of several functions as a value chooses for each call
+✓ a function a call gives is passed on
+✓ a name given a function with := is that function
+✓ a value chosen at run time keeps its result beside a definition that gives nothing
+✓ a function beside an enum's case of its name leaves a map its remove
+✓ a word given values is the library's function, though an enum has a case of its name
+✓ an enum's case beside a function of its name is the case
+✓ two functions given to one overloaded word are told apart
+✓ a word with several results given an any gives the one wanted
+✓ an item of a list of functions is a function
+✓ a parameter typed any takes an empty list as one value
+✓ an empty list given to an any beside another argument
+✓ a function reading a list<any> takes a list of any items held by an any
+✓ and a list of the program's own class
+✓ a function changing its list<any> changes the one an any holds
+✓ a list of other items it would change stops the call, naming the copy
+✓ a list an any holds is itself beside a list<any>, never a copy
+— took 7 s
+— ran to its end
+✓ the server says what it can do
+✓ and that it is wax
+✓ a message's frame counts the line break print adds
+✓ a message that asks nothing is answered with nothing
+✓ the name at a column is the word around it
+✓ a column past a word's end still finds it
+✓ a file uri is a path
+✓ and a path a file uri
+— took 196 s
+— ran to its end
+✓ go to definition finds where a name is defined
+✓ hover shows the definition's line
+✓ a file that does not compile has a diagnostic
+— took 71 s
+— ran to its end
+✓ an optional field may be missing
+✓ parsing as an optional gives the number when it parses
+✓ parsing as an optional gives a missing number when it does not
+✓ a value as an optional type converts as plain as does: 3 as float?
+✓ ! throws where the value is missing, and a try catches it
+✓ ! gives the value where there is one
+✓ a lambda assigned straight to an optional function field is that function
+✓ a value found or returned is the list a recursion through its items reads
+✓ an optional conversion raises what its value raises
+✓ an optional number takes an int, a float and none
+✓ an optional float takes an int
+✓ an optional number field takes an int
+✓ a function found present in a map is called, a missing one gives ø
+✓ or gives an optional's value unless it is missing
+✓ an optional function takes a function, a function's name or none
+✓ an optional function's default is a function
+✓ a field holds a function or none
+✓ a number picks the definition taking a number beside an optional function's
+✓ a name that starts as ø holds the number or bool it is given
+✓ a while tests that a name holds a value and its body reads it
+✓ a number that may be missing counts down in a while
+✓ after a while its condition's finding is not taken as known
+✓ or keeps a 0 or an empty text found present before
+✓ a bool found present before is no where it holds no
+✓ and reads a bool found present before by its value
+✓ as takes a value the first part of an or found present
+✓ a declared optional given a number is that number
+✓ a name that starts as ø and is given a number is that number
+✓ or keeps a 0 the name was just given
+✓ a bool the name was just given is read by its value
+✓ a loop that empties the name ends, the name then missing
+✓ a name given a value in a loop's round may still be missing after it
+— took 3 s
+— ran to its end
+✓ try … else gives a missing value's fallback to the name
+✓ return inside try and inside catch leaves the function with its value
+— took 1 s
+— ran to its end
+✓ wax runs a file
+✓ wax run runs a file
+✓ wax runs code given in a file's place
+✓ code starting with a command's name as a variable is code
+✓ wax help lists the commands
+✓ a float result exits 0
+✓ a failed run exits 1
+✓ wax format finds the folder of a dotted use above a program named from its own folder
+✓ a module used by its path and by its dotted name is one module
+✓ wax format rewrites every .wax file below a folder in place
+✓ exit alone ends the run, with or without its brackets
+✓ a block kept with := exits when it is called
+✓ wax format refuses a file whose meaning it would change
+✓ the refusal of wax format names the line that would change
+✓ a file wax format refuses stays as it was
+✓ a program ending in a pause prints nothing for it
+✓ a program ending in a pause of milliseconds prints nothing for it
+✓ a program ending in a field set of a stored row prints nothing for it
+— took 25 s
+— ran to its end
+✓ a build mode before the program: wax release
+✓ wax format check lists what would change and exits 0 when nothing would
+✓ wax build makes an executable that runs without wax
+✓ --no-window runs a program
+✓ exec runs a command and gives what it printed
+✓ wax --sandbox refuses a process
+✓ a whole-number result is printed and the run exits 0
+✓ wax format writes a file's canonical layout in place
+✓ a run whose value is a class holding a function ends well
+✗ an error in the debug build mode names its file and line: got no, expected yes
+— took 47 s
+— ran to its end
+✓ a debug build runs as a plain one
+✓ the line table names the wax file
+✓ the line table has a row for each statement's line
+✓ a trap's backtrace names its wax line
+✓ a breakpoint at a wax line stops there
+✓ a breakpoint shows the parameters and variables with their values
+✓ a function of one statement has that statement's line
+— took 13 s
+— ran to its end
+✓ a law with assume, by, contradiction of assumption and ☑ runs directly
+✓ a theorem with proof steps runs directly
+✓ a lemma with proof steps runs directly
+✓ ∃a,b:int ... ∧ ... proof steps run directly
+✓ 2b² is 2 * b²
+✓ wax/proofs/sqrt2/√2_irrational.wax compiles directly
+✓ wax/proofs/sqrt2/√2_irrational.wax runs directly
+✓ the √2 proof with 2b² and 4k² verifies
+✓ an enum's parameter p is its own, not the p of a library
+✓ a proposition with a witness stands beside a page's markup
+— took 40 s
+— ran to its end
+✗ one-fit
+  wax/core/analyze/calls.wax:860: argument_taken(argument: Node, parameters: list<Node>, at: int, held: Term?, wanted: Term?, s: Typin
+  one-fit: argument_taken has 1, 0 allowed
+  wax/core/analyze/conditions.wax:245: asked_when_run(wanted: Term, type: Term, records: Records) as bool := type != wanted and wanted != A
+  one-fit: asked_when_run has 1, 0 allowed
+  wax/core/analyze/letters.wax:350: binds(wanted: Term, given: Term?, s: TypingState) as bool := taken_back(s.el, () => bound_into(wante
+  one-fit: binds has 1, 0 allowed
+  wax/core/analyze/letters.wax:308: bound_into(wanted: Term, given: Term?, s: TypingState) as bool := unified(s.el, wanted, adapted(want
+  one-fit: bound_into has 1, 0 allowed
+  wax/core/analyze/fits.wax:440: built_as(n: Node, wanted: Term?) as bool := wanted != ø and TYPES.case_shapes.has(constant_id(head(w
+  one-fit: built_as has 1, 0 allowed
+  wax/core/analyze/fits.wax:253: converts_freely(given: Term?, wanted: Term?, s: TypingState) as bool := conversion(given, wanted, s)
+  one-fit: converts_freely has 1, 0 allowed
+  wax/core/analyze/calls.wax:916: converts_into(given: list<Term?>, wanted: list<Term?>, s: TypingState) as bool := #given == #wanted 
+  one-fit: converts_into has 1, 0 allowed
+  wax/core/analyze/fits.wax:257: counted(given: Term?, wanted: Term?) as bool := given == BOOL_TERM and wanted == INT_TERM
+  one-fit: counted has 1, 0 allowed
+  wax/core/analyze/fits.wax:599: extends_class(given: Term, wanted: Term, records: Records) as bool := {
+  one-fit: extends_class has 1, 0 allowed
+  one-fit: fits_exactly has 0, the allowlist still says 1: lower it in test/wax/guardrails_allowed.txt
+  wax/core/analyze/letters.wax:398: function_value_bound(wanted: FunctionType, value: Term, s: TypingState) as bool := {
+  one-fit: function_value_bound has 1, 0 allowed
+  wax/core/analyze/fits.wax:77: held_as_it_is(given: Term, wanted: Term, s: TypingState) as bool := match conversion(given, wanted, 
+  one-fit: held_as_it_is has 1, 0 allowed
+  wax/core/analyze/fits.wax:95: held_fits(held: Term?, wanted: Term) as bool := held != ø and not (held!).holds_free and (letters_un
+  one-fit: held_fits has 1, 0 allowed
+  wax/core/analyze/calls.wax:1196: items_read(given: Term?, wanted: Term?, s: TypingState) as bool := item_type(wanted) != ø and (conve
+  one-fit: items_read has 1, 0 allowed
+  wax/core/analyze/dispatch.wax:108: items_tested(given: Term?, wanted: Term?, s: TypingState) as bool := given != wanted and item_type(g
+  one-fit: items_tested has 1, 0 allowed
+  wax/core/analyze/fits.wax:97: letters_unified(el: Elaboration, held: Term, wanted: Term) as bool := {
+  one-fit: letters_unified has 1, 0 allowed
+  wax/core/analyze/fits.wax:375: narrows(given: Term, wanted: Term, s: TypingState) as bool := narrowed_type(wanted) != ø or narrowed
+  one-fit: narrows has 1, 0 allowed
+  wax/core/analyze/fits.wax:445: one_family(given: Term, wanted: Term, s: TypingState) as bool := family_header(given) != ø and lette
+  one-fit: one_family has 1, 0 allowed
+  wax/core/analyze/fits.wax:69: parts_as_they_are(given: Term, wanted: Term, s: TypingState) as bool := {
+  one-fit: parts_as_they_are has 1, 0 allowed
+  wax/core/analyze/terms.wax:1021: proofs_at_indices(given: Term, wanted: Term, s: TypingState) as bool := {
+  one-fit: proofs_at_indices has 1, 0 allowed
+  wax/core/analyze/fits.wax:377: prover_decides(wanted: Term) as bool := subtype_of(wanted) != ø
+  one-fit: prover_decides has 1, 0 allowed
+  wax/core/analyze/fits.wax:361: read_keeps(given: Term, wanted: Term, s: TypingState) as bool := (read_found(given, wanted, s.reads)
+  one-fit: read_keeps has 1, 0 allowed
+  wax/core/analyze/fits.wax:449: same_family_member(given: Term, wanted: Term, s: TypingState) as bool := given != wanted and head(gi
+  one-fit: same_family_member has 1, 0 allowed
+  one-fit: same_type has 0, the allowlist still says 1: lower it in test/wax/guardrails_allowed.txt
+  one-fit: same_types has 0, the allowlist still says 1: lower it in test/wax/guardrails_allowed.txt
+  wax/core/analyze/fits.wax:583: settled_container(wanted: Term, n: Node, s: TypingState) as bool := type_word(wanted) == type_word(v
+  one-fit: settled_container has 1, 0 allowed
+  wax/core/analyze/dispatch.wax:379: takes_held(given: Term?, wanted: Term?, s: TypingState) as bool := wanted == ø or has_letters(wanted
+  one-fit: takes_held has 1, 0 allowed
+  wax/core/analyze/fits.wax:596: tested_when_run(wanted: Term, given: Term, records: Records) as bool := boxed_fit(wanted, given, rec
+  one-fit: tested_when_run has 1, 0 allowed
+  wax/core/analyze/calls.wax:921: type_converts(given: Term?, wanted: Term?, s: TypingState) as bool := {
+  one-fit: type_converts has 1, 0 allowed
+  wax/core/analyze/fits.wax:285: way_kept(given: Term, wanted: Term, s: TypingState) as Conversion? := {
+  one-fit: way_kept has 1, 0 allowed
+  wax/core/analyze/fits.wax:296: way_of(given: Term, wanted: Term, s: TypingState) as Conversion? := {
+  one-fit: way_of has 1, 0 allowed
+✓ emit-infers-type
+✓ dynamic-prim
+✓ one-ranking
+✗ long-file
+  wax/core/analyze/dispatch.wax:482: 482 lines
+  long-file: wax/core/analyze/dispatch.wax has 1, 0 allowed
+  wax/core/analyze/effects.wax:728: 728 lines
+  long-file: wax/core/analyze/effects.wax has 1, 0 allowed
+  wax/core/analyze/fits.wax:615: 615 lines
+  long-file: wax/core/analyze/fits.wax has 1, 0 allowed
+  wax/core/analyze/inductives.wax:366: 366 lines
+  long-file: wax/core/analyze/inductives.wax has 1, 0 allowed
+  wax/core/analyze/letters.wax:437: 437 lines
+  long-file: wax/core/analyze/letters.wax has 1, 0 allowed
+  wax/core/analyze/matching.wax:303: 303 lines
+  long-file: wax/core/analyze/matching.wax has 1, 0 allowed
+  wax/core/analyze/scope.wax:738: 738 lines
+  long-file: wax/core/analyze/scope.wax has 1, 0 allowed
+  wax/core/analyze/terms.wax:1420: 1420 lines
+  long-file: wax/core/analyze/terms.wax has 1, 0 allowed
+  wax/core/emit/emitter.wax:398: 398 lines
+  long-file: wax/core/emit/emitter.wax has 1, 0 allowed
+  wax/core/emit/primitives.wax:395: 395 lines
+  long-file: wax/core/emit/primitives.wax has 1, 0 allowed
+  wax/core/emit/values.wax:365: 365 lines
+  long-file: wax/core/emit/values.wax has 1, 0 allowed
+  wax/core/emit/wasm.wax:408: 408 lines
+  long-file: wax/core/emit/wasm.wax has 1, 0 allowed
+  wax/core/format.wax:337: 337 lines
+  long-file: wax/core/format.wax has 1, 0 allowed
+  wax/core/parse/atoms.wax:308: 308 lines
+  long-file: wax/core/parse/atoms.wax has 1, 0 allowed
+  wax/core/parse/operators.wax:445: 445 lines
+  long-file: wax/core/parse/operators.wax has 1, 0 allowed
+  wax/core/pipeline.wax:323: 323 lines
+  long-file: wax/core/pipeline.wax has 1, 0 allowed
+  wax/core/rules/lowering.wax:573: 573 lines
+  long-file: wax/core/rules/lowering.wax has 1, 0 allowed
+  wax/core/rules/patterns.wax:351: 351 lines
+  long-file: wax/core/rules/patterns.wax has 1, 0 allowed
+  wax/core/rules/stages.wax:516: 516 lines
+  long-file: wax/core/rules/stages.wax has 1, 0 allowed
+  wax/core/stage.wax:747: 747 lines
+  long-file: wax/core/stage.wax has 1, 0 allowed
+  wax/core/type_notation.wax:1146: 1146 lines
+  long-file: wax/core/type_notation.wax has 1, 0 allowed
+  wax/extensions/native/driver.wax:766: 766 lines
+  long-file: wax/extensions/native/driver.wax has 1, 0 allowed
+  wax/extensions/native/run.wax:570: 570 lines
+  long-file: wax/extensions/native/run.wax has 1, 0 allowed
+  wax/extensions/proof_steps.wax:302: 302 lines
+  long-file: wax/extensions/proof_steps.wax has 1, 0 allowed
+  wax/extensions/wasm/modules.wax:407: 407 lines
+  long-file: wax/extensions/wasm/modules.wax has 1, 0 allowed
+  wax/kernel/counting.wax:473: 473 lines
+  long-file: wax/kernel/counting.wax has 1, 0 allowed
+  wax/kernel/environment.wax:499: 499 lines
+  long-file: wax/kernel/environment.wax has 1, 0 allowed
+  wax/kernel/inductive.wax:327: 327 lines
+  long-file: wax/kernel/inductive.wax has 1, 0 allowed
+  wax/kernel/terms.wax:431: 431 lines
+  long-file: wax/kernel/terms.wax has 1, 0 allowed
+  wax/prove/bodies.wax:382: 382 lines
+  long-file: wax/prove/bodies.wax has 1, 0 allowed
+  wax/prove/certificates.wax:405: 405 lines
+  long-file: wax/prove/certificates.wax has 1, 0 allowed
+  wax/prove/laws.wax:643: 643 lines
+  long-file: wax/prove/laws.wax has 1, 0 allowed
+  wax/prove/linear.wax:908: 908 lines
+  long-file: wax/prove/linear.wax has 1, 0 allowed
+  wax/prove/recursion.wax:456: 456 lines
+  long-file: wax/prove/recursion.wax has 1, 0 allowed
+  wax/prove/statements.wax:308: 308 lines
+  long-file: wax/prove/statements.wax has 1, 0 allowed
+  wax/types/lists.wax:310: 310 lines
+  long-file: wax/types/lists.wax has 1, 0 allowed
+  wax/types/prelude.wax:363: 363 lines
+  long-file: wax/types/prelude.wax has 1, 0 allowed
+  wax/types/texts.wax:493: 493 lines
+  long-file: wax/types/texts.wax has 1, 0 allowed
+✓ repeated-code
+✗ same-shape
+  wax/core/analyze/fits.wax:389: same shape as wax/core/analyze/fits.wax:385
+  same-shape: wax/core/analyze/fits.wax has 1, 0 allowed
+  same-shape: wax/core/analyze/scope.wax has 0, the allowlist still says 1: lower it in test/wax/guardrails_allowed.txt
+  wax/core/analyze/terms.wax:883: same shape as wax/core/analyze/effects.wax:268
+  same-shape: wax/core/analyze/terms.wax has 1, 0 allowed
+  wax/core/analyze/types.wax:1126: same shape as wax/core/analyze/fits.wax:468
+  same-shape: wax/core/analyze/types.wax has 1, 0 allowed
+  wax/core/analyze/variables.wax:141: same shape as wax/core/analyze/variables.wax:136
+  same-shape: wax/core/analyze/variables.wax has 1, 0 allowed
+  wax/core/emit/values.wax:326: same shape as wax/core/emit/values.wax:271
+  same-shape: wax/core/emit/values.wax has 1, 0 allowed
+  same-shape: wax/core/parse/operators.wax has 0, the allowlist still says 1: lower it in test/wax/guardrails_allowed.txt
+  wax/core/stage.wax:677: same shape as wax/core/analyze/declarations.wax:270
+  same-shape: wax/core/stage.wax has 1, 0 allowed
+  wax/extensions/clauses.wax:82: same shape as wax/core/rules/lowering.wax:443
+  same-shape: wax/extensions/clauses.wax has 1, 0 allowed
+  wax/extensions/native/c.wax:30: same shape as wax/extensions/native/c.wax:19
+  same-shape: wax/extensions/native/c.wax has 1, 0 allowed
+  wax/extensions/routes.wax:21: same shape as wax/extensions/language_modules.wax:11
+  same-shape: wax/extensions/routes.wax has 1, 0 allowed
+  wax/extensions/rule_words.wax:56: same shape as wax/extensions/rule_words.wax:48
+  same-shape: wax/extensions/rule_words.wax has 1, 0 allowed
+  wax/extensions/term_bytes.wax:138: same shape as wax/extensions/term_bytes.wax:137
+  same-shape: wax/extensions/term_bytes.wax has 1, 0 allowed
+  wax/extensions/warm.wax:105: same shape as wax/extensions/spaced_names.wax:33
+  same-shape: wax/extensions/warm.wax has 1, 0 allowed
+  wax/extensions/wasm/modules.wax:213: same shape as wax/extensions/wasm/modules.wax:171
+  wax/extensions/wasm/modules.wax:365: same shape as wax/extensions/wasm/modules.wax:364
+  same-shape: wax/extensions/wasm/modules.wax has 2, 0 allowed
+  wax/kernel/equal.wax:97: same shape as wax/kernel/equal.wax:93
+  same-shape: wax/kernel/equal.wax has 1, 0 allowed
+  wax/kernel/equality.wax:70: same shape as wax/kernel/equality.wax:66
+  same-shape: wax/kernel/equality.wax has 1, 0 allowed
+  wax/kernel/show.wax:49: same shape as wax/core/format.wax:143
+  same-shape: wax/kernel/show.wax has 1, 0 allowed
+  wax/kernel/terms.wax:195: same shape as wax/core/type_notation.wax:521
+  wax/kernel/terms.wax:413: same shape as wax/kernel/terms.wax:409
+  wax/kernel/terms.wax:384: same shape as wax/kernel/terms.wax:380
+  wax/kernel/terms.wax:405: same shape as wax/kernel/terms.wax:380
+  wax/kernel/terms.wax:354: same shape as wax/kernel/terms.wax:353
+  same-shape: wax/kernel/terms.wax has 5, 0 allowed
+  wax/prove/statements.wax:52: same shape as wax/core/analyze/terms.wax:1029
+  same-shape: wax/prove/statements.wax has 1, 0 allowed
+  wax/sugar/laws.wax:9: same shape as wax/sugar/laws.wax:8
+  same-shape: wax/sugar/laws.wax has 1, 0 allowed
+  wax/sugar/matching.wax:26: same shape as wax/sugar/matching.wax:25
+  same-shape: wax/sugar/matching.wax has 1, 0 allowed
+  wax/sugar/records.wax:89: same shape as wax/sugar/records.wax:88
+  wax/sugar/records.wax:90: same shape as wax/sugar/records.wax:88
+  wax/sugar/records.wax:24: same shape as wax/sugar/records.wax:14
+  same-shape: wax/sugar/records.wax has 3, 1 allowed
+  wax/types/characters.wax:39: same shape as wax/types/characters.wax:38
+  same-shape: wax/types/characters.wax has 1, 0 allowed
+  wax/types/host.wax:116: same shape as wax/types/host.wax:112
+  same-shape: wax/types/host.wax has 1, 0 allowed
+  wax/types/prelude.wax:249: same shape as wax/types/lists.wax:158
+  same-shape: wax/types/prelude.wax has 1, 0 allowed
+✗ boxed-any
+  wax/extensions/packages/fetch.wax:42: entries_of(path: text) as map<text, any> := {
+  boxed-any: entries_of has 1, 0 allowed
+  wax/extensions/packages/fetch.wax:48: origin_of(name: text, pins: map<text, any>) as Origin := {
+  boxed-any: origin_of has 1, 0 allowed
+  wax/extensions/packages/fetch.wax:58: version_written(name: text, part: any) as text := if written_text(name, part) matches VERSION then w
+  boxed-any: version_written has 1, 0 allowed
+  wax/prove/answers.wax:92: class AnswerRecord { question: text; uses: list<any>; axioms: list<Named>; checkers: list<Named> }
+  boxed-any: wax/prove/answers.wax has 1, 0 allowed
+  wax/extensions/packages/fetch.wax:57: written_text(name: text, part: any) as text := if part is text then part else raise 
+  boxed-any: written_text has 1, 0 allowed
+✓ emit-boxes
+✓ get-reads-places
+✗ one-owner
+  wax/core/sections.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/core/sections.wax has 1, 0 allowed
+  wax/extensions/all.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/all.wax has 1, 0 allowed
+  wax/extensions/certified.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/certified.wax has 1, 0 allowed
+  wax/extensions/clauses.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/clauses.wax has 1, 0 allowed
+  wax/extensions/clock_times.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/clock_times.wax has 1, 0 allowed
+  wax/extensions/components.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/components.wax has 1, 0 allowed
+  wax/extensions/data.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/data.wax has 1, 0 allowed
+  wax/extensions/debug/dwarf.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/debug/dwarf.wax has 1, 0 allowed
+  wax/extensions/extended.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/extended.wax has 1, 0 allowed
+  wax/extensions/fallbacks.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/fallbacks.wax has 1, 0 allowed
+  wax/extensions/language_modules.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/language_modules.wax has 1, 0 allowed
+  wax/extensions/lasting.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/lasting.wax has 1, 0 allowed
+  wax/extensions/law_runs.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/law_runs.wax has 1, 0 allowed
+  wax/extensions/law_statements.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/law_statements.wax has 1, 0 allowed
+  wax/extensions/laws.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/laws.wax has 1, 0 allowed
+  wax/extensions/listed_keys.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/listed_keys.wax has 1, 0 allowed
+  wax/extensions/listeners.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/listeners.wax has 1, 0 allowed
+  wax/extensions/markup.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/markup.wax has 1, 0 allowed
+  wax/extensions/modifiers.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/modifiers.wax has 1, 0 allowed
+  wax/extensions/named_patterns.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/named_patterns.wax has 1, 0 allowed
+  wax/extensions/names.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/names.wax has 1, 0 allowed
+  wax/extensions/narrowed.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/narrowed.wax has 1, 0 allowed
+  wax/extensions/options.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/options.wax has 1, 0 allowed
+  wax/extensions/owned.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/owned.wax has 1, 0 allowed
+  wax/extensions/packages/fetch.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/packages/fetch.wax has 1, 0 allowed
+  wax/extensions/phrases.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/phrases.wax has 1, 0 allowed
+  wax/extensions/proof_steps.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/proof_steps.wax has 1, 0 allowed
+  wax/extensions/reading/parse.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/reading/parse.wax has 1, 0 allowed
+  wax/extensions/reflection.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/reflection.wax has 1, 0 allowed
+  wax/extensions/reread.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/reread.wax has 1, 0 allowed
+  wax/extensions/routes.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/routes.wax has 1, 0 allowed
+  wax/extensions/rules.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/rules.wax has 1, 0 allowed
+  wax/extensions/schedule.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/schedule.wax has 1, 0 allowed
+  wax/extensions/schemas.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/schemas.wax has 1, 0 allowed
+  wax/extensions/spaced_names.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/spaced_names.wax has 1, 0 allowed
+  wax/extensions/spaced_units.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/spaced_units.wax has 1, 0 allowed
+  wax/extensions/static.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/static.wax has 1, 0 allowed
+  wax/extensions/term_bytes.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/term_bytes.wax has 1, 0 allowed
+  wax/extensions/text_patterns.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/text_patterns.wax has 1, 0 allowed
+  wax/extensions/text_pieces.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/text_pieces.wax has 1, 0 allowed
+  wax/extensions/type_keys.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/type_keys.wax has 1, 0 allowed
+  wax/extensions/typed_cache.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/typed_cache.wax has 1, 0 allowed
+  wax/extensions/unheard_events.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/unheard_events.wax has 1, 0 allowed
+  wax/extensions/usage/canonical.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/usage/canonical.wax has 1, 0 allowed
+  wax/extensions/usage/edits.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/usage/edits.wax has 1, 0 allowed
+  wax/extensions/usage/fix.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/usage/fix.wax has 1, 0 allowed
+  wax/extensions/usage/usage.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/usage/usage.wax has 1, 0 allowed
+  wax/extensions/verify_rules.wax:1: under 0 rows of notes/agents/wax-owner.md "Owners", not one
+  one-owner: wax/extensions/verify_rules.wax has 1, 0 allowed
+✓ core-no-extension
+✓ kernel-emitted
+✗ in-tree
+  wax/core/analyze/effects.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/core/analyze/effects.wax has 1, 0 allowed
+  wax/core/analyze/flow.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/core/analyze/flow.wax has 1, 0 allowed
+  wax/core/analyze/groups.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/core/analyze/groups.wax has 1, 0 allowed
+  wax/core/analyze/holes.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/core/analyze/holes.wax has 1, 0 allowed
+  wax/core/analyze/inductives.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/core/analyze/inductives.wax has 1, 0 allowed
+  wax/core/analyze/sizes.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/core/analyze/sizes.wax has 1, 0 allowed
+  wax/core/analyze/terms.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/core/analyze/terms.wax has 1, 0 allowed
+  wax/core/analyze/unify.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/core/analyze/unify.wax has 1, 0 allowed
+  wax/core/emit/erasure.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/core/emit/erasure.wax has 1, 0 allowed
+  wax/core/sections.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/core/sections.wax has 1, 0 allowed
+  wax/extensions/all.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/all.wax has 1, 0 allowed
+  wax/extensions/certified.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/certified.wax has 1, 0 allowed
+  wax/extensions/clauses.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/clauses.wax has 1, 0 allowed
+  wax/extensions/clock_times.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/clock_times.wax has 1, 0 allowed
+  wax/extensions/components.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/components.wax has 1, 0 allowed
+  wax/extensions/data.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/data.wax has 1, 0 allowed
+  wax/extensions/debug/dwarf.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/debug/dwarf.wax has 1, 0 allowed
+  wax/extensions/extended.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/extended.wax has 1, 0 allowed
+  wax/extensions/fallbacks.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/fallbacks.wax has 1, 0 allowed
+  wax/extensions/language_modules.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/language_modules.wax has 1, 0 allowed
+  wax/extensions/lasting.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/lasting.wax has 1, 0 allowed
+  wax/extensions/law_runs.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/law_runs.wax has 1, 0 allowed
+  wax/extensions/law_statements.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/law_statements.wax has 1, 0 allowed
+  wax/extensions/laws.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/laws.wax has 1, 0 allowed
+  wax/extensions/listed_keys.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/listed_keys.wax has 1, 0 allowed
+  wax/extensions/listeners.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/listeners.wax has 1, 0 allowed
+  wax/extensions/markup.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/markup.wax has 1, 0 allowed
+  wax/extensions/modifiers.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/modifiers.wax has 1, 0 allowed
+  wax/extensions/named_patterns.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/named_patterns.wax has 1, 0 allowed
+  wax/extensions/names.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/names.wax has 1, 0 allowed
+  wax/extensions/narrowed.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/narrowed.wax has 1, 0 allowed
+  wax/extensions/native/raised.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/native/raised.wax has 1, 0 allowed
+  wax/extensions/options.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/options.wax has 1, 0 allowed
+  wax/extensions/owned.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/owned.wax has 1, 0 allowed
+  wax/extensions/packages/fetch.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/packages/fetch.wax has 1, 0 allowed
+  wax/extensions/phrases.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/phrases.wax has 1, 0 allowed
+  wax/extensions/proof_steps.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/proof_steps.wax has 1, 0 allowed
+  wax/extensions/reading/parse.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/reading/parse.wax has 1, 0 allowed
+  wax/extensions/reflection.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/reflection.wax has 1, 0 allowed
+  wax/extensions/reread.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/reread.wax has 1, 0 allowed
+  wax/extensions/routes.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/routes.wax has 1, 0 allowed
+  wax/extensions/schedule.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/schedule.wax has 1, 0 allowed
+  wax/extensions/schemas.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/schemas.wax has 1, 0 allowed
+  wax/extensions/spaced_names.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/spaced_names.wax has 1, 0 allowed
+  wax/extensions/spaced_units.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/spaced_units.wax has 1, 0 allowed
+  wax/extensions/static.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/static.wax has 1, 0 allowed
+  wax/extensions/term_bytes.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/term_bytes.wax has 1, 0 allowed
+  wax/extensions/text_patterns.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/text_patterns.wax has 1, 0 allowed
+  wax/extensions/text_pieces.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/text_pieces.wax has 1, 0 allowed
+  wax/extensions/type_keys.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/type_keys.wax has 1, 0 allowed
+  wax/extensions/typed_cache.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/typed_cache.wax has 1, 0 allowed
+  wax/extensions/unheard_events.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/unheard_events.wax has 1, 0 allowed
+  wax/extensions/usage/canonical.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/usage/canonical.wax has 1, 0 allowed
+  wax/extensions/usage/edits.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/usage/edits.wax has 1, 0 allowed
+  wax/extensions/usage/fix.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/usage/fix.wax has 1, 0 allowed
+  wax/extensions/usage/usage.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/usage/usage.wax has 1, 0 allowed
+  wax/extensions/wasm/sections.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/extensions/wasm/sections.wax has 1, 0 allowed
+  wax/kernel/counting.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/kernel/counting.wax has 1, 0 allowed
+  wax/kernel/equality.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/kernel/equality.wax has 1, 0 allowed
+  wax/kernel/logic.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/kernel/logic.wax has 1, 0 allowed
+  wax/kernel/magnitude.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/kernel/magnitude.wax has 1, 0 allowed
+  wax/laws/types/algebra.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/laws/types/algebra.wax has 1, 0 allowed
+  wax/laws/types/prelude.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/laws/types/prelude.wax has 1, 0 allowed
+  wax/proofs/language/accounts.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/proofs/language/accounts.wax has 1, 0 allowed
+  wax/proofs/language/cases.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/proofs/language/cases.wax has 1, 0 allowed
+  wax/proofs/language/checker.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/proofs/language/checker.wax has 1, 0 allowed
+  wax/proofs/language/examples/literals.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/proofs/language/examples/literals.wax has 1, 0 allowed
+  wax/proofs/language/examples/promises.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/proofs/language/examples/promises.wax has 1, 0 allowed
+  wax/proofs/language/factorial.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/proofs/language/factorial.wax has 1, 0 allowed
+  wax/proofs/language/levels.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/proofs/language/levels.wax has 1, 0 allowed
+  wax/proofs/language/loops.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/proofs/language/loops.wax has 1, 0 allowed
+  wax/proofs/language/sentences.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/proofs/language/sentences.wax has 1, 0 allowed
+  wax/proofs/language/shared.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/proofs/language/shared.wax has 1, 0 allowed
+  wax/proofs/language/squares.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/proofs/language/squares.wax has 1, 0 allowed
+  wax/proofs/language/terms.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/proofs/language/terms.wax has 1, 0 allowed
+  wax/proofs/sqrt2/helpers.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/proofs/sqrt2/helpers.wax has 1, 0 allowed
+  wax/proofs/sqrt2/√2_irrational.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/proofs/sqrt2/√2_irrational.wax has 1, 0 allowed
+  wax/prove/answers.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/answers.wax has 1, 0 allowed
+  wax/prove/apart.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/apart.wax has 1, 0 allowed
+  wax/prove/certificates.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/certificates.wax has 1, 0 allowed
+  wax/prove/check.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/check.wax has 1, 0 allowed
+  wax/prove/computing.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/computing.wax has 1, 0 allowed
+  wax/prove/courses.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/courses.wax has 1, 0 allowed
+  wax/prove/enum_laws.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/enum_laws.wax has 1, 0 allowed
+  wax/prove/equal_fields.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/equal_fields.wax has 1, 0 allowed
+  wax/prove/facts.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/facts.wax has 1, 0 allowed
+  wax/prove/forms_exported.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/forms_exported.wax has 1, 0 allowed
+  wax/prove/goals.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/goals.wax has 1, 0 allowed
+  wax/prove/induction.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/induction.wax has 1, 0 allowed
+  wax/prove/integer_laws.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/integer_laws.wax has 1, 0 allowed
+  wax/prove/integers/bridges.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/integers/bridges.wax has 1, 0 allowed
+  wax/prove/integers/counts.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/integers/counts.wax has 1, 0 allowed
+  wax/prove/integers/difference.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/integers/difference.wax has 1, 0 allowed
+  wax/prove/integers/lean_int.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/integers/lean_int.wax has 1, 0 allowed
+  wax/prove/integers/machine_int.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/integers/machine_int.wax has 1, 0 allowed
+  wax/prove/integers/monoid.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/integers/monoid.wax has 1, 0 allowed
+  wax/prove/integers/proofs.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/integers/proofs.wax has 1, 0 allowed
+  wax/prove/introduction.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/introduction.wax has 1, 0 allowed
+  wax/prove/laws.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/laws.wax has 1, 0 allowed
+  wax/prove/lean.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/lean.wax has 1, 0 allowed
+  wax/prove/linear.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/linear.wax has 1, 0 allowed
+  wax/prove/loops.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/loops.wax has 1, 0 allowed
+  wax/prove/matches.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/matches.wax has 1, 0 allowed
+  wax/prove/options.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/options.wax has 1, 0 allowed
+  wax/prove/prove.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/prove.wax has 1, 0 allowed
+  wax/prove/recursion.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/recursion.wax has 1, 0 allowed
+  wax/prove/rewriting.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/rewriting.wax has 1, 0 allowed
+  wax/prove/statements.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/statements.wax has 1, 0 allowed
+  wax/prove/steps.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/steps.wax has 1, 0 allowed
+  wax/prove/verdicts.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/verdicts.wax has 1, 0 allowed
+  wax/prove/verify.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/verify.wax has 1, 0 allowed
+  wax/prove/verify_warm.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/verify_warm.wax has 1, 0 allowed
+  wax/prove/waits.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/prove/waits.wax has 1, 0 allowed
+  wax/sugar/events.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/sugar/events.wax has 1, 0 allowed
+  wax/sugar/laws.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/sugar/laws.wax has 1, 0 allowed
+  wax/types/big.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/types/big.wax has 1, 0 allowed
+  wax/types/case_data.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/types/case_data.wax has 1, 0 allowed
+  wax/types/cells.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/types/cells.wax has 1, 0 allowed
+  wax/types/effects.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/types/effects.wax has 1, 0 allowed
+  wax/types/equality.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/types/equality.wax has 1, 0 allowed
+  wax/types/exact.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/types/exact.wax has 1, 0 allowed
+  wax/types/questions.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/types/questions.wax has 1, 0 allowed
+  wax/types/quotients.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/types/quotients.wax has 1, 0 allowed
+  wax/types/tags.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/types/tags.wax has 1, 0 allowed
+  wax/types/traits.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/types/traits.wax has 1, 0 allowed
+  wax/types/words.wax:1: no line in the tree of notes/agents/wax-owner.md
+  in-tree: wax/types/words.wax has 1, 0 allowed
+✗ copied-growth
+  wax/core/analyze/calls.wax:211: compound assignment's own operator before them, `xs += [5]` growing xs in place where a type declare
+  wax/core/analyze/calls.wax:494: placed += [if given then named_value(given#1) else if defaulted(parameter) then parameter_default(pa
+  wax/core/analyze/calls.wax:517: made += [held_fitted(typed_form(parameter_default(parameters#at), s, f, if held == ø then wanted els
+  wax/core/analyze/calls.wax:611: refused_for(n: Node, word: Node, why: text, s: TypingState) := { if s.kind_rules != ø { (s.kind_rule
+  wax/core/analyze/calls.wax:767: /* the type of the item a call adds to its first argument, `xs.add(1.5)`, `xs += ["a"]`: a definitio
+  wax/core/analyze/calls.wax:1249: s.refusals += [refusal]
+  wax/core/analyze/calls.wax:1420: frame.variables += [Binding(place_key(declared_name(parameter)), type)]
+  copied-growth: wax/core/analyze/calls.wax has 7, 3 allowed
+  copied-growth: wax/core/analyze/data.wax has 1, the allowlist still says 4: lower it in test/wax/guardrails_allowed.txt
+  wax/core/analyze/effects.wax:390: own.assigned += [parameter_at(place, own)]
+  wax/core/analyze/effects.wax:527: if has_fact(value, SHARED_AS) and not has_fact(declared_name(place), FRESH) { own.copied = own.copie
+  copied-growth: wax/core/analyze/effects.wax has 2, 0 allowed
+  wax/core/analyze/flow.wax:53: s.rebound_globals += [definer]
+  wax/core/analyze/flow.wax:89: typed += [scoped(f, typing, at)]
+  wax/core/analyze/flow.wax:90: if not jumps(typed.last) { found_after += [f.present] }
+  wax/core/analyze/flow.wax:91: ends += [f.bound]
+  copied-growth: wax/core/analyze/flow.wax has 4, 0 allowed
+  copied-growth: wax/core/analyze/function_values.wax has 0, the allowlist still says 1: lower it in test/wax/guardrails_allowed.txt
+  wax/core/analyze/groups.wax:24: w.way += [key]
+  wax/core/analyze/groups.wax:37: w.groups += [group]
+  copied-growth: wax/core/analyze/groups.wax has 2, 0 allowed
+  wax/core/analyze/holes.wax:45: el.trail += [Trailed(id, hole.answer)]
+  wax/core/analyze/holes.wax:51: el.level_trail += [name]
+  wax/core/analyze/holes.wax:79: el.scope += [variable]
+  wax/core/analyze/holes.wax:100: el.c.levels += [name]
+  wax/core/analyze/holes.wax:235: instance.holes += [found]
+  copied-growth: wax/core/analyze/holes.wax has 5, 0 allowed
+  wax/core/analyze/inductives.wax:174: for at in 1 to #values { frame.variables += [Binding(place_key(definers#at), values#at.domain)] }
+  copied-growth: wax/core/analyze/inductives.wax has 1, 0 allowed
+  wax/core/analyze/letters.wax:86: s.deferred += [Deferred(at, typed, waiting)]
+  wax/core/analyze/letters.wax:236: for at in 1 to #bound.names { holes += [hole(s.el, bound.names#at, instantiated_all(bound.domains#at
+  wax/core/analyze/letters.wax:264: domains += [under_letters(names, letter.type)]
+  wax/core/analyze/letters.wax:265: names += [letter.key]
+  wax/core/analyze/letters.wax:346: for at in 1 to #wanted_parts { parts += [adapted(wanted_parts#at, given_parts#at, s) ?? return ø] }
+  copied-growth: wax/core/analyze/letters.wax has 5, 2 allowed
+  wax/core/analyze/matching.wax:26: typed += [raising_arm(other_shape(type, n, s), n, subject, type, s, f, expected)]
+  wax/core/analyze/matching.wax:35: if witness != ø and not in_prop(expected) { typed += [raising_arm("no case for ${pattern_text(witnes
+  wax/core/analyze/matching.wax:277: typed_parts += [if proof then pattern_typed(parts#at, next_field_type(constructor, given) ?? own, s,
+  wax/core/analyze/matching.wax:279: if proof { given += [if f.gamma != ø and (f.gamma!).variables is not empty and binds_name(parts#at) 
+  wax/core/analyze/matching.wax:301: f.casts += [with_type_of(placed_like(Set(with_name_fact(part, TYPE, type_fact(wanted)), cast), part)
+  copied-growth: wax/core/analyze/matching.wax has 5, 2 allowed
+  wax/core/analyze/terms.wax:215: locals += [entered(c, text(names#at), held ?? entered_type(parameters_named(type, locals), kernel_ty
+  wax/core/analyze/terms.wax:362: given += [(if family == ø then ø else place_function(family!, #given + 1, given, part, s)) ?? kernel
+  wax/core/analyze/terms.wax:395: frame.variables += [Binding(place_key(parameter_nodes(typed)#at), typed.arguments#at)]
+  wax/core/analyze/terms.wax:925: e.bridges += [Bridge(type, constant_of(e, name, []))]
+  wax/core/analyze/terms.wax:1075: field_types += [field_type]
+  wax/core/analyze/terms.wax:1076: field_locals += [entered(x.c, text(names#at), field_type)]
+  wax/core/analyze/terms.wax:1160: given += [fit]
+  wax/core/analyze/terms.wax:1349: keys += [key]
+  wax/core/analyze/terms.wax:1350: globals += [n]
+  wax/core/analyze/terms.wax:1368: for each in obligation.before { before += [fitted_to(term_of(each, reading) ?? return ø, condition_p
+  copied-growth: wax/core/analyze/terms.wax has 10, 0 allowed
+  wax/core/analyze/types.wax:194: s.functions += [typed]
+  wax/core/analyze/types.wax:785: if definitions_keyed(key, s) is empty { s.definitions += [function_of(define)] }
+  wax/core/analyze/types.wax:835: if not jumps(given) { f.returns += [value_type(given)] }
+  wax/core/analyze/types.wax:904: if is_bound(name, Global) and f.typed_function != ø and not key in f.sets { f.sets += [key] }
+  wax/core/analyze/types.wax:948: if wraps(held, type) and type not in [EMPTY_TERM, ANY_TERM] { f.present = f.present + [found_present
+  wax/core/analyze/types.wax:949: if findings is not empty { f.held = f.held + [HeldCondition(key, findings)] }
+  wax/core/analyze/types.wax:1073: s.function_globals += [n]
+  wax/core/analyze/types.wax:1074: if place_key(defined_at(n)) in s.unset and not read_late(n, f) { f.late += [n] }
+  wax/core/analyze/types.wax:1089: s.unset += [place_key(defined_at(n))]
+  wax/core/analyze/types.wax:1166: s.globals += [variable]
+  wax/core/analyze/types.wax:1168: f.variables += [variable]
+  copied-growth: wax/core/analyze/types.wax has 11, 6 allowed
+  wax/core/analyze/unify.wax:75: el.problems += [Problem(left, right)]
+  wax/core/analyze/unify.wax:130: el.level_problems += [LevelProblem(left, right)]
+  copied-growth: wax/core/analyze/unify.wax has 2, 0 allowed
+  copied-growth: wax/core/emit/emitter.wax has 0, the allowlist still says 1: lower it in test/wax/guardrails_allowed.txt
+  wax/core/emit/function_values.wax:80: p.m.referenced += [called, added_function(p.m, [], [text_layout(p.m)], [], text_literal(name, p.m).i
+  copied-growth: wax/core/emit/function_values.wax has 1, 0 allowed
+  copied-growth: wax/core/emit/host.wax has 0, the allowlist still says 1: lower it in test/wax/guardrails_allowed.txt
+  copied-growth: wax/core/emit/places.wax has 0, the allowlist still says 1: lower it in test/wax/guardrails_allowed.txt
+  wax/core/emit/wasm.wax:96: bytes += [rest % 0x80 + 0x80]
+  wax/core/emit/wasm.wax:106: bytes += [rest % 0x80 + 0x80]
+  wax/core/emit/wasm.wax:184: m.types += [type]
+  wax/core/emit/wasm.wax:191: m.groups += [RecursionGroup(#m.types, #types, yes)]
+  wax/core/emit/wasm.wax:200: m.naming += [name]
+  wax/core/emit/wasm.wax:204: m.reserved += [#m.types]
+  wax/core/emit/wasm.wax:205: m.types += [[]]
+  wax/core/emit/wasm.wax:219: m.groups += [RecursionGroup(m.reserved#1, #m.types - m.reserved#1, no)]
+  wax/core/emit/wasm.wax:234: entries += [m.types#(at + 1)]
+  wax/core/emit/wasm.wax:236: entries += [[REC_GROUP] + counted(m.types[(at) .. at + group.count])]
+  wax/core/emit/wasm.wax:245: m.imports += [named(module) + named(name) + [FUNCTION_KIND] + unsigned(type_index)]
+  wax/core/emit/wasm.wax:246: m.imported_functions += [ImportedFunction(module, name, parameters, results)]
+  wax/core/emit/wasm.wax:259: m.functions += [DefinedFunction(added_type(m, function_type(parameters, results)), [])]
+  wax/core/emit/wasm.wax:277: m.globals += [DefinedGlobal(type, mutability, initial)]
+  wax/core/emit/wasm.wax:287: m.global_imports += [named(module) + named(name) + [GLOBAL_KIND] + type + [MUTABLE]]
+  wax/core/emit/wasm.wax:292: m.exports += [named(name) + [kind] + unsigned(index)]
+  wax/core/emit/wasm.wax:303: m.tags += [[EXCEPTION_TAG] + unsigned(added_type(m, function_type(parameters, [])))]
+  wax/core/emit/wasm.wax:309: m.tag_imports += [named(module) + named(name) + [TAG_KIND, EXCEPTION_TAG] + unsigned(tag_type)]
+  wax/core/emit/wasm.wax:325: m.texts += [bytes]
+  wax/core/emit/wasm.wax:359: if #m.memory_data != 0 { passive += [[ACTIVE_SEGMENT] + i32_const(DATA_ADDRESS) + END + bytes_vector
+  copied-growth: wax/core/emit/wasm.wax has 20, 19 allowed
+  wax/core/parse/tokens.wax:58: joined += [placed_like(symbol("^"), run#i), placed_like(Number(superscript_value(spelling_of(run, i,
+  copied-growth: wax/core/parse/tokens.wax has 1, 0 allowed
+  wax/core/type_notation.wax:608: match at.shape { Pi(binder, domain, body) => { parameters += [domain]; names += [binder]; at = body 
+  copied-growth: wax/core/type_notation.wax has 1, 0 allowed
+  wax/extensions/debug/dwarf.wax:73: starts += [at]
+  wax/extensions/debug/dwarf.wax:96: number_offsets += [offset]
+  wax/extensions/debug/dwarf.wax:127: for byte in function.marked { if byte < 0 { marks += [[address, 0 - byte]] } else { address += 1 } }
+  wax/extensions/debug/dwarf.wax:148: if in_file != file { program += [SET_FILE] + unsigned(in_file) }
+  wax/extensions/debug/dwarf.wax:149: program += [ADVANCE_LINE] + signed(place.line - line) + [ADVANCE_PC] + unsigned(mark#1 - at) + [COPY
+  copied-growth: wax/extensions/debug/dwarf.wax has 5, 0 allowed
+  wax/extensions/native/console.wax:44: words_of += [defined]
+  copied-growth: wax/extensions/native/console.wax has 1, 0 allowed
+  wax/extensions/native/driver.wax:434: if read#at.said != STARTED { verdicts += [read#at] }
+  wax/extensions/native/driver.wax:437: verdicts += [Verdict(read#at.law, trapped#stopped)]
+  wax/extensions/native/driver.wax:644: else if is_compile_option(option) { compile_options = compile_options + [option] }
+  wax/extensions/native/driver.wax:646: told = told + bytes_between(option, 2, byte_count(option)) + "=yes\n"
+  copied-growth: wax/extensions/native/driver.wax has 4, 0 allowed
+  wax/extensions/native/programs.wax:76: mounted += [Mounted(stage, folder_of(program_path(program)))]
+  wax/extensions/native/programs.wax:124: hashed_files += [file]
+  copied-growth: wax/extensions/native/programs.wax has 2, 0 allowed
+  wax/extensions/native/run.wax:362: if not started { unlinked += [module_name] }
+  wax/extensions/native/run.wax:521: if law_trapped(context, item, trap_at) { trapped += [trap_verdict(long_at(trap_at))] }
+  copied-growth: wax/extensions/native/run.wax has 2, 0 allowed
+  wax/extensions/packages/fetch.wax:162: if #words == 1 { needed += [words#1] }
+  wax/extensions/packages/fetch.wax:180: done += [name]
+  copied-growth: wax/extensions/packages/fetch.wax has 2, 0 allowed
+  wax/extensions/reflection.wax:93: for each in called { if #each.parameters > 0 and (file_of(each.definer) == file_of(first.definer) or
+  wax/extensions/reflection.wax:171: if is_value_read(name, s) and not found.any(known => text(known) == text(name)) { found += [name] }
+  copied-growth: wax/extensions/reflection.wax has 2, 0 allowed
+  wax/extensions/usage/usage.wax:70: unread += [file]
+  copied-growth: wax/extensions/usage/usage.wax has 1, 0 allowed
+  wax/extensions/wasm/modules.wax:86: if is_theorem(parts) { TYPES.theorems += [key] }
+  copied-growth: wax/extensions/wasm/modules.wax has 1, 0 allowed
+  wax/kernel/counting.wax:296: for at in 1 to #kinds { (b.e.numbers!).shortcuts += [BoundFunction(functions#at, kinds#at, statement
+  wax/kernel/counting.wax:409: e.bridges += [Bridge(int, named(b, EQUAL_INTEGERS))]
+  copied-growth: wax/kernel/counting.wax has 2, 0 allowed
+  wax/kernel/environment.wax:265: for name in names { ids += [promise_of(e, name) ?? #e.log + #ids.filter(id => id > #e.log) + 1] }
+  wax/kernel/environment.wax:309: for axiom in e.axioms.get(constant_id(used)) ?? [] { if not resting.contains(axiom) { resting += [ax
+  wax/kernel/environment.wax:324: e.kept += [at]
+  wax/kernel/environment.wax:328: e.log += [d]
+  copied-growth: wax/kernel/environment.wax has 4, 0 allowed
+  wax/kernel/inductive.wax:127: entered += [inside.variable]
+  wax/kernel/inductive.wax:149: b.indices += [#indices.entered]
+  wax/kernel/inductive.wax:183: if positive(b, field, case.name) { recursive += [at] }
+  wax/kernel/inductive.wax:184: proofs += [is_zero(level)]
+  copied-growth: wax/kernel/inductive.wax has 4, 0 allowed
+  wax/kernel/nested.wax:95: u.containers += [container]
+  wax/kernel/nested.wax:100: u.added += [BlockType(name, header, added_cases)]
+  wax/kernel/nested.wax:101: u.types += [hypothesis(u.c, name, header)]
+  copied-growth: wax/kernel/nested.wax has 3, 0 allowed
+  wax/kernel/recursors.wax:32: binders += [inside]
+  wax/kernel/recursors.wax:108: m.cases_standing += [cases]
+  copied-growth: wax/kernel/recursors.wax has 2, 0 allowed
+  wax/kernel/terms.wax:214: Apply(function, argument) => { found += [argument]; rest = function }
+  copied-growth: wax/kernel/terms.wax has 1, 0 allowed
+  wax/prove/bodies.wax:230: read += [if given and before.any(spoken) or restated != type then hypothesis(x.c, hypothesis_of(x.c,
+  wax/prove/bodies.wax:304: if not quiet { CARRIED.found += [Carried(met, (x.whose ?? (() => ""))())] }
+  copied-growth: wax/prove/bodies.wax has 2, 0 allowed
+  wax/prove/courses.wax:47: e.courses += [place(e, name)]
+  copied-growth: wax/prove/courses.wax has 1, 0 allowed
+  wax/prove/equal_fields.wax:45: steps += [mapped(c, type, value => apply_all(head(from), theirs.take(at - 1) + [value] + mine.drop(a
+  copied-growth: wax/prove/equal_fields.wax has 1, 0 allowed
+  wax/prove/goals.wax:55: goal.parameters += [parameter]
+  copied-growth: wax/prove/goals.wax has 1, 0 allowed
+  wax/prove/laws.wax:249: if why != ø { laws += [TypedLaw(name, key, ø, refused: refused_over(why!, assumed))]; continue }
+  wax/prove/laws.wax:250: laws += [TypedLaw(name, key, id(function), premised!, proof, split.binders.get(function) ?? [], assu
+  wax/prove/laws.wax:372: split.asked += [text(items_of(arguments)#1)]
+  wax/prove/laws.wax:469: if caller != ø { split.trials += [caller!] }
+  wax/prove/laws.wax:471: split.laws += [law.name]
+  wax/prove/laws.wax:532: UNSEARCHED.laws += [name]
+  copied-growth: wax/prove/laws.wax has 6, 0 allowed
+  wax/prove/lean.wax:77: x.lines += ["${named}${THEOREM_WORD} ${quoted_name(name)} : ${statement} := ${UNANSWERED}\n"]
+  wax/prove/lean.wax:91: if written != "" { x.lines += [written] }
+  copied-growth: wax/prove/lean.wax has 2, 0 allowed
+  wax/prove/rewriting.wax:135: done.steps += [step]
+  wax/prove/rewriting.wax:136: done.terms += [step.around(step.equation.right)]
+  copied-growth: wax/prove/rewriting.wax has 2, 0 allowed
+  wax/prove/statements.wax:177: given.keys += [key]
+  wax/prove/statements.wax:178: given.names += [text(place!)]
+  wax/prove/statements.wax:179: given.types += [type_of(x.c, x.variables#at)]
+  wax/prove/statements.wax:203: premises += [entered(x.c, NO_BINDER, truth_stated(TYPES.environment, obligation_statement(each.meets
+  wax/prove/statements.wax:221: proofs += [obligation_proof(statement, x, Arithmetic) ?? {
+  wax/prove/statements.wax:291: premises += [entered(x.c, NO_BINDER, fact)]
+  wax/prove/statements.wax:292: proofs += [proof!]
+  copied-growth: wax/prove/statements.wax has 7, 0 allowed
+  wax/prove/waits.wax:40: if f.typed_function == ø { s.late += [waits] } else { f.typed_function!.pending += [waits] }
+  wax/prove/waits.wax:59: else if late and s.waiting and s.waits_for_unknown { s.late += [p] }
+  copied-growth: wax/prove/waits.wax has 2, 0 allowed
+  wax/types/lists.wax:77: /* a list grown in place, its items shared (wiki/list.md): `xs += [5, 6]` adds 5 and 6 to the end of
+  copied-growth: wax/types/lists.wax has 1, 0 allowed
+  wax/types/tags.wax:14: for item in t.items { if item is Tag and item.name == name { tagged += [item] } }
+  copied-growth: wax/types/tags.wax has 1, 0 allowed
+✓ no-warp
+✓ one-ranking finds a sort outside ranked
+— took 38 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 8 s
+— ran to its end
+✓ a used module's function, its statements run first
+✓ a module uses its own modules and variables
+✓ a module used twice runs once
+✓ a call passing over a used module's function names both and how to call it
+✓ a used module's function for other types is passed over silently
+✓ modules may use each other
+✓ a missing file is refused at its include
+✓ a missing file is refused at its embedded
+✓ a module of rules only
+✓ a used module's rule
+✓ a rule reaches the files using a module that uses it
+✓ a rule does not fire in a file that does not use its module
+✓ a used module's case with fields
+✓ a used module's class and bare case
+✓ a program's own case hides the module's
+✓ a used module's case matched with its field
+✓ a used module's pattern builds its shape
+✓ a pattern builds its shape, a rest hole taking a list
+✓ a pattern held in a map is a Node wherever one is wanted
+✓ a pattern's rest hole read as its part
+✓ a used module's pattern takes its shape apart in an arm
+✓ a pattern's rest hole takes the rest of its shape in an arm
+✓ a module in a folder uses one beside its folder, loaded once
+✓ a used module's word hides the types module's of the same parameters
+✓ a.twice is the used module a's word, beside the program's own twice
+✓ two used modules defining one name are refused naming both, even where nothing calls it
+✓ two used modules defining one word identically are no clash
+✓ two used modules taking one C function identically are no clash
+✓ a variable named like a used module is the variable: a.twice() is twice(a)
+✓ a used module's code keeps its own class where the program declares another of that name
+✓ two used modules each keep their own class of one name
+✓ a class name two used modules share is refused where the program writes it, naming both
+✓ a class named by its module is that module's, made and as a type
+✓ a module's variable is named by the module
+✓ a variable named like a used module keeps its own fields
+✓ the program's own class of that name hides both
+✓ a function value whose body is refused names the body's fault
+✓ a call of a case name picks the case taking its values: Key(a, op, b) is Node's beside a used module's fieldless Key
+✓ a module is one module however often a program names it
+✓ an included file's definitions are the program's own; its use is found beside it
+✓ a host calls an exported overload by its header line
+✓ a program uses a compiled module as it uses its source
+✓ a compiled module that exports no function declares nothing
+✓ a compiled module's classes, generic functions and values work in the program using it
+✓ a value a compiled module assigns twice is one value in the program using it
+✓ a program changes a used module's variable
+✓ a program's own variable is read back where one used module has a function of its name and another a variable
+✓ a host calls a word's one function by its plain word
+✓ a program uses a compiled module whose one function is exported by its plain word too
+✓ a module exports a word's overloads under their plain word, as the dispatcher
+✓ a program calls a list and a text function of a module declaring a recursive record
+✓ a raise in a used compiled module is caught by the program
+✓ a value a used compiled module computes at its top level is set for the program
+✓ a used compiled module's statements run once where the program calls it
+✓ a used compiled module's statements run once where the program calls nothing of it
+✓ a compiled module two others use starts once
+✓ use folder brings in a word of a file beside it
+✓ use name brings in the module of that name beside the program
+✓ use name brings in a standard module from the library beside the compiler
+✓ use name finds the library's own module before its folders'
+✓ import name brings in a module from a folder of the library
+✓ ini keeps the keys before any section
+✓ the list module's words take typed lists
+✓ path globs a class of letters, machine_math raises two
+✓ a library word takes an any holding its type
+✓ a module's alias reads in the module and the file using it
+✓ an alias of a rule's word starts its phrase
+✓ a module's alias stays out of a file not using it
+✓ a used file's raw word takes its block verbatim
+✓ a global declared with its type is written and read
+✓ a used module's global declared with its type is written and read
+✓ a used module's global reads in the modules using it
+✓ a standard word without its use runs without a hint
+✓ a module runs whose used module's module has a global, beside a C binding of its own
+✓ a word of a module every program has runs without its use and without a hint
+✓ an operator a used module places binds by its place
+✓ an operator reads as before in a file that does not use the module placing it
+✓ a case word as a type means its own module's enum beside another module's case of that name
+✓ a module's word the file does not use names the use that reaches it
+✓ a word no use of the file reaches offers no use
+✓ a program uses a compiled module whose source is gone, its rule among its words
+✓ a library replacing a word every program has compiles as a module, and its word serves the program
+✓ a library with an enum of plain cases may replace a word every program has
+✓ a module's function taking a text by a type's own word is refused, naming both places
+✓ a module's function taking more than a word every program has is refused, naming both places
+✓ a type's own equals from another module is what == and != compare by
+✓ a constant a compiled module defines is a value in the program using it
+✓ a constant of a function type a compiled module defines is a value the program using it calls
+✓ use with dots brings in the module its folders name, the first one found above the program
+✓ an operator of a module used by its dotted name reads in the lines below the use
+✗ a compiled module and the program using it share the values of a file both use: got "0", expected "2"
+✓ a case a compiled module makes is matched by the program using it
+✓ p.describe takes its type's own word, as describe(p) does
+✓ a program's class fraction beside the library's makes the program's fractions
+✓ a compiled module's decision is called as its source's is
+✓ a program named json.wax that uses json reaches the library's json
+✓ a nearer folder named as a dotted use's first word, holding no such module, hides none
+✓ a file used by its path and by its dotted name is one module, the program named from its folder
+✓ a program and the module it uses run after their folder is moved
+✓ a dotted use no folder above holds reads the compiler's own file
+✓ an unknown uniscript entity is refused, naming it
+✓ a program writing \:world is the program writing 🌍
+✓ a saved consumer reads replacement callback state across modules
+✓ a library's inner file uses its own library's module
+✓ a word of a module's rule runs without its use and without a hint
+✓ an operator of two modules is refused, naming both
+✓ the program's own rule wins over a module's
+✓ the program's own event is heard beside signals, keys and markup
+✓ its fields are read as the event's beside frames
+— took 146 s
+— ran to its end
+✓ a pattern's rest part is matched by a list pattern
+✓ a compiled module's match on a case the program makes prints only its result
+— took 5 s
+— ran to its end
+✓ a new overload of a library word for the program's own type is a method
+✓ a name of several functions as a value is its overload set
+✓ a type's own words are chosen by the value an any holds
+✓ an any's call keeps its overload where a list is held in an any later
+✓ overloads giving unlike types are chosen by the value held
+— took 7 s
+— ran to its end
+✓ a call two functions fit equally is refused as ambiguous, naming both
+✗ a program's own refl() replacing the language's word is refused, naming refl: got no, expected yes
+✗ a program's own True := 0 replacing the language's word is refused, naming True: got no, expected yes
+✗ a program's own case none, a word for ø, is refused, naming none: got no, expected yes
+✓ a braceless call beside another is refused with both readings
+✓ a braceless call before a comparison reads two ways with an untyped parameter
+— took 6 s
+— ran to its end
+✓ raise stops the program with its message
+✓ raise stands where a value is wanted
+✓ the value when raise does not run
+✓ an error line, and the program runs on
+✓ a hint is a got-it line on the standard error, the program going on
+✓ a function of no written type applied to each item is said in a note
+✓ a function of a written type is applied to each item without one
+✓ a call passing over the program's own function for the library's gets a note
+✓ a function for a type of the program stands beside the library's without one
+✓ throw is another name of raise
+✓ the hint on a text spelling a number comes once a run
+✓ a class's constructor named as in JavaScript gets a note naming init
+✓ a raise names its line and column
+✓ an uncaught raise in a function names its line
+✓ a failed assert names its line
+✓ a raise in a library names the program's line that called it
+✓ a function of one expression names where that begins
+✓ a program's last statement names its place
+✓ a function ending in the operation that failed names its place, not the call
+✓ a call whose Error nothing uses is told so once
+— took 23 s
+— ran to its end
+✓ every sample of the playground's menu has a name of its own
+✓ the samples' packages are fetched
+✓ every headless sample compiles
+⊘ acceleration/gpu_f16.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ graphics/meshlet_grid.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ sound/sound_kick_samples.wax: skipped, ./kick.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+✓ every sample with a kept text prints it
+— took 1751 s
+— ran to its end
+✓ a law with its proof is Proved
+✓ an unproven law shows as Unproven, and so does a law resting on it
+✓ an axiom is taken as true
+✓ axioms of lists the unproven law a law rests on
+✓ a wrong proof is refused
+✓ a law the provers can prove is Proved
+✗ a broken law shows its counterexample: got "wrong_add: Untested", expected "wrong_add: FAILED, counterexample n = nat.successor(nat.zero)"
+✓ a law the values cannot decide is Untested
+✗ a proof that uses an axiom is Proved and names what it rests on: got "fact: Axiom\ngiven: Axiom\nuses_given: Proved", expected "fact: Axiom\ngiven: Axiom\nuses_given: Proved, rests on fact, given"
+✗ a law whose two sides compute to the same is Proved without a proof: got "four: Untested", expected "four: Proved"
+✓ a law whose sides compute to the same for every value of its parameters is Proved
+✗ a law the provers proved proves the laws after it: got "add_zero_right: Proved\ntwice_zero: /home/user/wax/data/wax-tests/17576/prover_used.wax line 2:53: nothing defines add_zero_right, neither as a function nor as a field of int: law twice_zero(m: nat): Equal(nat, m + 0 + 0, m) := add_zero_right(m + 0)", expected "add_zero_right: Proved\ntwice_zero: Proved"
+✓ a law that is one of its hypotheses is proved
+✓ a law over a parameter whose condition names an earlier one is proved by that condition
+✓ a law the prelude's symmetry concludes from a hypothesis is proved
+✗ a law is proved by rewriting both sides with earlier laws that shrink them: got "/home/user/wax/data/wax-tests/17576/by_rewriting.wax line 1:110: refused by unknown name: nothing defines equal_congruent, neither the program nor the library: law multiply_one_left(n: nat): Equal(nat, 1 * n, n) := match n { zero => Equal.r …", expected "multiply_one_left: Proved\nboth: Proved"
+✗ a theorem is proved by the law its `by` names: got "turned: refused by proof: by add_commutes: nothing defines add_commutes, neither the program nor the library; a by names a law the program or the library defines: check its spelling", expected "turned: Proved"
+✗ a theorem is proved by the laws its `by` names, one after the other: got "swap: refused by proof: refused by unproved law: add_zero is Tested, so it proves nothing", expected "swap: Proved"
+✗ laws `by` names that rewrite without end are refused: got "refused by proof", expected "refused by endless rewriting"
+✗ a theorem is proved by the laws `by` names in parentheses: got "swap: refused by proof: refused by unproved law: add_zero is Tested, so it proves nothing", expected "swap: Proved"
+✓ a program using a compiled module gets its laws' verdicts
+✓ a law over a subtype is proved through its condition
+✓ a law of negative whole numbers computes to its verdict
+✓ a law of whole numbers that computes to no fails
+✓ a law over a subtype is proved by linear arithmetic over its condition
+✓ a law is proved from a hypothesis parameter
+✓ a law from a hypothesis parameter, as the wiki shows it
+✓ a theorem proved by computing its two sides is Proved
+✓ a function named raised, as the compiler names what it exports for a raise, is a program's like any other
+✓ refl of two sides that compute apart is refused
+✓ by hands the statement to the provers with the laws it names
+✓ a law := unproven is Unproven
+✓ a law proved by an unproven law is Unproven
+✓ a law proved by an unproven law of a module it uses is Unproven
+✓ a law for every type rests on no axiom
+✓ a proof by an axiom of the library, which nothing else calls, rests on it
+✓ a law proved by a law whose proof is refused is refused
+✓ an axiom is reported, and a proof using it rests on it
+✓ a proof by recursion at n - 1 is not Proved
+✓ a function that counts down while its number is above zero computes in a proof
+✓ a function that returns early at zero computes in a proof
+✓ a hypothesis is a proof of its statement
+✓ a law proved by refl is Proved
+✓ a proof by an if proves the statement in each case
+✓ a proof's words leave other unknown names refused, in a function nobody calls too
+✓ a law name by misspells is refused, not assumed
+✓ a by that names no laws proves nothing
+✗ a proposition implies itself by the function giving its proof: got "refused by proof: law self_implies := (Fn (h) h): a law's proof is refl, its statement computed, or by the laws it follows from", expected "self_implies: Proved"
+✓ a law over a program's enum cases computes to Proved
+✓ a law over a class's field computes to Proved
+✓ a law over a class with text and class fields computes to Proved
+✓ a law equating any two values of a subtype is not proved
+✓ a law rebuilding a class that another extends is not proved
+✓ a law whose typing is refused takes its place with the reason and fails the run
+✓ an ill-typed axiom shows its refusal
+✓ an axiom with a level parameter is taken as true
+✓ a law proved after an axiom with a level parameter
+✗ a dividend is its truncated quotient times the divisor plus its remainder: got "rebuilt: /home/user/wax/data/wax-tests/17576/truncated_by.wax line 1:53: truncated_quotient is defined in floats, which this file does not use: add use \"/home/user/wax/wax/types/floats.wax\": theorem rebuilt(a: int, b: int where it != 0): a == truncated_quotient(a, b) * b …", expected "rebuilt: Proved"
+✓ no value is proved of a quotient by zero
+✓ no value is proved of a remainder by zero
+✓ a caught division by zero is not proved to be its quotient
+✓ a quotient is proved where its divisor is not zero
+✓ a quotient by a divisor that is not zero is proved to be the function's value
+✓ a half and its rest are proved to make the whole
+✓ a law over a choice is proved at each of its cases
+✗ a dividend is its Euclidean quotient times the divisor plus its remainder: got "rebuilt: refused by proof: by euclidean_identity: nothing defines euclidean_identity, neither the program nor the library; a by names a law the program or the library defines: check its spelling", expected "rebuilt: Proved"
+✗ the Euclidean remainder is never negative: got "never_negative: refused by proof: by remainder_nonnegative: nothing defines remainder_nonnegative, neither the program nor the library; a by names a law the program or the library defines: check its spelling", expected "never_negative: Proved"
+✗ the Euclidean remainder is below the divisor's distance from zero: got "under_divisor: refused by proof: by remainder_below: nothing defines remainder_below, neither the program nor the library; a by names a law the program or the library defines: check its spelling", expected "under_divisor: Proved"
+✓ a law proved by refl is Proved
+✓ a proof's words leave other unknown names refused, in a function nobody calls too
+✓ refl is no proof of an equation whose sides differ
+✓ a wrong proof fails the run
+✓ a law with a refused hypothesis has one verdict, under its own name
+✓ a refused function is said once a run
+✓ each law resting on a refused function names it
+✓ a program's own Equal is the core's, so the prelude's symmetry proves a law it states
+✓ a program names the library's Equal and Equal.refl
+✓ a law proved after an axiom over a type parameter
+✓ a law of a function whose callee grows its list is run, never proved from the list as it was given
+✓ a law of a function calling a function value it is given is run, never proved from the list as it was given
+✓ a function whose nat result the provers prove from its nat parameter computes
+✓ a nat result the provers prove from a callee's nat result computes
+✓ a nat result the provers prove through a let's value computes
+✓ a match on a nat by zero and successor computes, each arm's result a nat
+✓ a law over a function matching a nat by zero and successor is proved at each arm
+✓ a type whose value calls a types-library function computes
+✓ a law handing a function value to a function computes
+✓ a function whose block holds a function over a plain list verifies as it runs
+✓ a proof matches an Equal proof by refl: the equation turned
+✓ a proof matches an Equal proof by refl: two equations chained
+✓ refl given its type and its value proves a law of any value
+✓ a proof by refl of another equation than the one matched is refused, its law named
+✓ refl proves an equation over a parameter whose sides are the same
+✓ a law proved from an assumed function's subtype result rests on that function
+✓ sorry leaves a proof open: Unproven
+✓ pending leaves a proof open: Unproven
+✓ a lemma is a theorem
+✓ a corollary is a theorem
+✓ a postulate is an axiom
+✓ a conjecture is a law
+✓ a claim is a law
+✗ assume a: p, then assume the opposite, proves p implies not not p: got "doubly_negated: /home/user/wax/data/wax-tests/17576/doubly_negated.wax line 1:36: -> writes a function type; a function value is written with =>: `(a, b) => a + b`: theorem doubly_negated(p: Prop): p implies not not p :=", expected "doubly_negated: Proved"
+✓ a constructive proof stands under use constructive
+✗ a bool implies itself by the function giving its proof: got "bool_self_implies: /home/user/wax/data/wax-tests/17576/bool_self_implies.wax line 1:1: refused by value type: this gives function, the function says it gives (Case a (Arm yes a) (Arm no yes)): law bool_self_implies(a: bool): a implies a := h => h", expected "bool_self_implies: Proved"
+✓ a proof of a family at a computed value proves it at the value as written
+✓ a law computes a function that gives its parameter a new value
+✓ a law that an enum's value equals itself is Proved
+✓ a law that two cases of an enum differ is Proved
+✓ a law that two cases of an enum are one is FAILED
+✓ an enum whose cases hold values compares them by their parts
+✓ a law that a recursive enum's value equals itself is Proved
+✓ an Equal over nat of a call of a function taking a nat is proved by computing
+✓ a law that equal values of an enum are equal the other way round is Proved
+✓ a law that equality of an enum's values carries over a third is Proved
+✓ a law that a function gives equal values of equal values of an enum is Proved
+✓ a law of a function matching on an enum's cases is Proved
+✓ a law of a function branching on an enum's test is Proved
+✓ equal values of an enum whose cases hold values are equal the other way round
+✓ a law that ø is missing is Proved
+✓ a law of a value wrapped into an optional is Proved
+✓ a law of an optional's value read with ! is Proved
+✓ a law of ?? on an optional holding a value is Proved
+✓ a law that ø tests as missing through != ø is Proved
+✓ a law over a field of a class that holds its own type computes to Proved
+✓ a law over a field of a class that holds a map of itself computes to Proved
+✓ a refusal shows a family's values by their case names
+✓ a parameter's family type names the parameter before it
+✓ a case finds its letter from a parameter's value
+✓ a parameter's family type at a case's value takes it
+✓ an argument of another member of the family is refused
+✓ a law whose by is refused is no axiom another law rests on
+✓ a by step outside a chain is refused, in a plain build and a verified one
+✓ a by step's fix-it names the step's own value and laws
+✓ a law states equality of lists of a subtype, the list type as it is written
+✓ a law states equality of a function's values of a subtype, proved by refl
+✓ a law states equality of optional values, the optional type written as an argument
+✓ a law states equality of optional values, a plain value given where the optional is wanted
+✓ a law over a text is Proved, resting on no word core declares
+✓ a match on a text by its literals computes
+✓ a match on a node by a text inside its case computes
+✓ a law computes a generic function called at an optional type
+✓ a bool match with a catch-all arm computes at each case
+✓ a nat is matched by zero and successor beside an enum's case named zero
+✓ a by names a law of a module the program uses
+✓ two fallbacks of one raise are not proved equal
+✓ two handlers of one raise are not proved equal
+✓ two fallbacks of a given list's missing item are not proved equal
+✓ two fallbacks of a missing key are not proved equal
+✓ a law about every function is not proved by an item of a list that may be empty
+✓ a law about every function is not proved by a function reading such an item
+✓ a law about every function is not proved by the last item of a list that may be empty
+✓ a law about every function is not proved by what pop takes off an empty list
+✓ a law about a call given an empty list is not refused
+✓ a law about every function is not proved by the value of an optional that may be missing
+✓ a law of a value a condition found present is Proved
+✓ a proof proves the law a used file states
+✓ a used file's proof proves the law of the file using it
+✓ a used file's proof proves the law another used file states
+✓ a proof naming no law of the program or of a used file is refused
+✓ a false law over an exists is said and not Proved
+✓ a law over the values a predicate holds of is Proved by its hypothesis
+✓ a law giving another predicate than its hypothesis is not Proved
+✓ a law over a hypothesis at computed values is Proved by it
+✓ a law giving other values than its hypothesis is not Proved
+✓ a law without a name is said and not Proved
+✓ a law's function typing leaves out is said and not Proved
+✓ a word of a law as a variable states none
+✓ a law without a name holds for every value of its names
+✓ a law of two names says the type of each
+✓ a name has the type of the parameter it is passed to
+✓ a name passed to a nat is a nat
+✓ a false short law is not Proved
+✓ a misspelled word of a law is seen in its verdict
+✓ a value the program defines stands for itself
+✓ a binder without a type is shown with the type it got
+✓ a misspelled word of a law is hinted at
+✓ a value a library defines keeps its meaning in a law
+✓ a tree mirrored twice is the tree
+✓ a tree mirrored once is not every tree
+✓ a proof by a used module's theorem that has a hypothesis is Proved and rests on nothing
+✓ a proof that needs a value of a type without any names Fail
+✓ a law about a remainder rests on nothing
+✓ Fail proves no law by itself
+✓ a parameter's proof that fails is the one thing said
+✓ a proof fits its statement at an equal value
+✓ the equality a proof was fitted by is named
+✓ a premise's equality fits a proof
+✓ a proof at another value is refused naming the equality missing
+✓ a law by induction on a number, its cases zero and successor
+✓ a law resting on one by induction
+✓ a false law by induction is refused
+✓ a proof missing a case is refused
+✓ a law at a number leaves no check to the run
+✓ a call given any int is checked when it runs
+✓ a law at a number below 0 is refused
+✓ a refused law with a proof says its refusal and nothing more
+✓ a recursion ending in returns computes in a law
+✓ a law by induction about a recursion ending in returns
+✓ a false law about a recursion ending in returns is refused
+✓ a choice of nats is split by auto
+✓ a case proves its part of a choice
+✓ a proof is made of its parts' proofs
+✓ a match takes a choice and a pair apart
+✓ a proof of the other part is refused
+— took 906 s
+— ran to its end
+✗ an implication in unicode proves a bound widened by one, as the named hypothesis does: got "widened, for every (Call in a ℕ): int, (Call in b ℕ): int: /home/user/wax/data/wax-tests/15729/widened.wax line 1:26: refused by argument type: no < takes (function, function); the nearest:\n  <(a: int, b: int) as bool, line 125 of prelude.wax\n  <(a: float, b: float) as bool, line 146 of prelude.wax\n  <(a: text, b: text) as bool, line 445 of texts.wax\ndefine <(a: function, b: function) to take them: law widened(a∈ℕ, b∈ℕ): a < b ⇒ a < b + 1", expected "widened: Proved"
+✓ a by that names no laws proves nothing
+✓ a parameter of a family over a computed index reads its index with the program's functions
+✓ by runs the laws it names as steps, one after the other
+✓ a law's step rewrites, and what it leaves unproved refuses the proof
+✓ auto tries every step until the statement is proved
+✓ grind is another name of auto
+✓ a step of wax's own is named like a law
+✓ a bare by's fix-it writes by auto
+✓ a case whose result names its enum's value parameter proves that member
+✓ a case whose field is a value proves its enum
+✓ a refused proof shows its statement as written
+✗ a case's field may name the fields before it: got "/home/user/wax/data/wax-tests/15729/field_names_field.wax line 1:49: refused by unknown name: nothing defines n, neither the program nor the library: enum Some: Prop { witness(n: nat, e: Equal(nat, n + n, 4)): Some }", expected "s: Proved"
+✗ a proof that two types are equal casts a value of one to the other: got "this list has no item at this place\n/home/user/wax/data/wax-tests/15729/cast_kept.wax line 1:6: this calls cast (line 1 of cast_kept.wax), which wax refuses: cast(e: A == B, x: A): B := match e { refl => x }", expected "kept: Proved"
+✗ a level may be one above a named level: got "/home/user/wax/data/wax-tests/15729/level_above.wax line 1:32: a universe's level is a whole number from 0, `max(u, v)` or a one-letter name: (Call + u 1) is none: raised(T: Type(u + 1)): Type(u + 1) := T", expected "Type(1)"
+— took 112 s
+— ran to its end
