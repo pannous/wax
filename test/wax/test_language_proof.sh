@@ -6,7 +6,7 @@
 proof=language_proof
 source "$(dirname "$0")/lean_modules.sh"
 LEAN_JOBS=2  # a large module takes up to 7 GB, any other up to 2.6 GB
-large=(shared printed beginning)
+large=(shared program_read printed beginning)
 
 # a program's functions as Lean's definitions (`wax verify --lean`)
 functions_exported() { "$wax" verify --lean "$folder/$1.export.lean" "$language/$1.wax" >"$modules/$1.said" 2>&1; }
@@ -45,9 +45,9 @@ functions_exported levels && { echo 'import Lean'; cat "$folder/levels.export.le
 if [ "$wasm_checked" ]; then
 	functions_exported factorial
 	module_read factorial "$folder/factorial.export.lean" "$language/integers.lean" "$language/factorial.lean"
-	for program in terms loops cases sentences accounts squares shared; do module_read "$program"; done
-else forms_module terms
+	for program in loops cases sentences accounts squares shared; do module_read "$program"; done
 fi
+program_read terms
 modules_built
 check "Lean takes every module, no theorem left open" "$(cd "$modules" && /usr/bin/grep -m1 "error\|sorry" ./*.said)" ""
 
@@ -172,14 +172,15 @@ check_read "loops, counted loops, break, continue, early returns, raises and % a
   triangle(int) → int
   power(int, int) → int
   greatest_divisor(int, int) → int"
-check "a finished call of the kernel's emitted level_same answers whether two levels are one, for all levels" "$(theorems_said terms)" \
-"terms_compile rests on Classical.choice, Quot.sound, propext
+check "the kernel's emitted module, the runtime in it, is what their forms compile to, and does what is asked of a heap" "$(theorems_said program_read)" \
+"program_compiles rests on Classical.choice, Quot.sound, propext
 runtime_compiles rests on Classical.choice, Quot.sound, propext
-terms_answered rests on propext
-terms_spelled rests on propext
-terms_serve rests on Classical.choice, Quot.sound, propext
-terms_refusing rests on Quot.sound, propext
-level_same_in_wasm rests on Classical.choice, Quot.sound, propext
+program_answered rests on propext
+program_spelled rests on propext
+program_serves rests on Classical.choice, Quot.sound, propext
+program_refusing rests on Quot.sound, propext"
+check "a finished call of the kernel's emitted level_same answers whether two levels are one, for all levels" "$(theorems_said terms)" \
+"level_same_in_wasm rests on Classical.choice, Quot.sound, propext
 placed_all_in_wasm rests on Classical.choice, Quot.sound, propext
 bound_from_in_wasm rests on Classical.choice, Quot.sound, propext
 same_in_wasm rests on Classical.choice, Quot.sound, propext
@@ -187,7 +188,7 @@ with_levels_in_wasm rests on Classical.choice, Quot.sound, propext
 after_arguments_in_wasm rests on Classical.choice, Quot.sound, propext
 replaced_by_in_wasm rests on Classical.choice, Quot.sound, propext"
 check "the kernel's emitted module, once loaded and started, has the store those calls begin with" "$(theorems_said beginning)" \
-"terms_loaded rests on Classical.choice, Quot.sound, propext
+"program_loaded rests on Classical.choice, Quot.sound, propext
 begins rests on Quot.sound, propext
 program_installed rests on Quot.sound, propext
 joins rests on Quot.sound, propext
@@ -201,14 +202,14 @@ Goes.wrapped rests on Classical.choice, Quot.sound, propext
 Goes.tried rests on Classical.choice, Quot.sound, propext
 statements_say rests on Classical.choice, Quot.sound, propext
 main_says rests on Classical.choice, Quot.sound, propext"
-check_compiled "print and what it does with the memory it shares with the host are compiled to what their forms mean" terms \
+check_compiled "print and what it does with the memory it shares with the host are compiled to what their forms mean" program_read \
 "  bytes_placed(text) → int
   print(text)
   print(bool)
   write(text, int, bool)
   bytes_written(int, int, int)
   write_failed() → never"
-check_compiled "the kernel's level and term functions, the hash of a text among them, are compiled to what their forms mean" terms \
+check_compiled "the kernel's level and term functions, the hash of a text among them, are compiled to what their forms mean" program_read \
 "  hashed(text, int) → int
   level_hash(Level) → int
   level_with(Level, list<text>, list<Level>) → Level
@@ -216,7 +217,7 @@ check_compiled "the kernel's level and term functions, the hash of a text among 
   after_arguments(Term, list<Term>) → Term
   replaced_by(Term, int, Term) → Term
   with_levels(Term, list<text>, list<Level>) → Term"
-check_compiled "the library's big ints, which do the int operations past the machine's words, are compiled to what their forms mean" terms \
+check_compiled "the library's big ints, which do the int operations past the machine's words, are compiled to what their forms mean" program_read \
 "  trimmed(list<int>) → Magnitude
   magnitude(int) → Magnitude
   compared(Magnitude, Magnitude) → int

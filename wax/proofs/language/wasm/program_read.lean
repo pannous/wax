@@ -1,7 +1,9 @@
 /- A whole program read from its emitted wasm: that each function's code is what its forms compile to, that the runtime beside it answers for what
    passes a word, and what a finished call gives. The program is the one whose forms the folder holds, its wasm beside them. -/
+import decoded
 import loaded
 import finished
+import terms_forms
 namespace Language.Wasm
 open _root_.Wasm Language.Forms
 variable [Hosted]
@@ -63,7 +65,7 @@ theorem new_in_wasm {holds : List Object → Value → Prop} (gives : Calls expo
     Gave heap kept before key given values stop result holds := by
   obtain ⟨installed, serves, _, _, _, _, _, at_address, ready, objects, arguments, invoked, run, short, final⟩ := call
   obtain ⟨known, rfl, rfl⟩ := emitted
-  have whole := compiled_all (program := exported) rfl (compiles_carries program_compiles installed serves) known at_address ready objects arguments invoked run short final
+  have whole := compiled_whole (program := exported) rfl (compiles_carries program_compiles installed serves) known at_address ready objects arguments invoked run short final
   refine whole.imp id ?_
   intro ⟨_, ending, means, _, is, _, held, answers⟩
   obtain ⟨_, _, _, defined, fits, ends, ended, value, more, is_value, is_after, holds⟩ := gives.ends

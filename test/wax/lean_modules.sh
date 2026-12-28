@@ -40,6 +40,11 @@ module_emitted() {
 	sed "s|\"\.\./\.\./|\"$(dirname "$wax")/wax-seed/|" "$language/$1.wax" >"$modules/$1.wax"
 	(cd "$modules" && "$wax" build --wasm --whole-library "$1.wax") >"$modules/$1.said" 2>&1
 }
+# the program that program_read.lean reads whole: its forms as terms_forms, its emitted module as program.mod.wasm
+program_read() {
+	forms_module "$1" terms_forms
+	[ -z "$wasm_checked" ] || { module_emitted "$1" && mv "$modules/$1.mod.wasm" "$modules/program.mod.wasm"; }
+}
 # every module of the folder built after those it imports; what Lean says of one is in <module>.said
 modules_built() (
 	cd "$modules" || exit 1
