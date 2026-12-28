@@ -7,7 +7,8 @@
 # as the tag archive/<branch> on origin, then the branch goes, remote and local (its worktree too when untouched; a
 # worktree in use is reported overdue for its owner to land now). Branches due within WARN_HOURS are listed as due.
 # A cloud run's branch land-cloud-<name> and its claim are finished once cloud-results/<name> reports their very commit,
-# a report REPORT_HOURS after it was made, unless its branch still waits to land: listed, and with --remove they go.
+# a report REPORT_HOURS after it was made, unless its branch still waits to land: listed, and with --remove they go,
+# a report kept as the tag archive/cloud-results/<name>.
 set -uo pipefail
 STALE_HOURS=12
 WARN_HOURS=4
@@ -124,7 +125,9 @@ while read -r report made; do
 	for ref in "$name" "cloud-claim/$name"; do
 		[ -n "$commit" ] && [[ $(git rev-parse -q --verify "origin/$ref") == "$commit"* ]] && finished+=("$ref")
 	done
-	[ $(( (now - made) / 3600 )) -ge $REPORT_HOURS ] && ! awaited "$name" && finished+=("${report#origin/}")
+	[ $(( (now - made) / 3600 )) -ge $REPORT_HOURS ] && ! awaited "$name" || continue
+	[ -z "$remove" ] || archived "$report" >/dev/null || { echo "  kept $report: archiving failed"; continue; }
+	finished+=("${report#origin/}")
 done < <(git for-each-ref --format='%(refname:short) %(committerdate:unix)' refs/remotes/origin/cloud-results)
 if [ ${#finished[@]} != 0 ]; then
 	did=

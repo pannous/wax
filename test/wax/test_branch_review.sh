@@ -63,5 +63,7 @@ holds "a branch pushed on since its report stays" on_origin land-cloud-moved
 holds "a run without a report stays" on_origin land-cloud-running
 holds "so does its claim" on_origin cloud-claim/land-cloud-running
 holds "a report of 3 days goes" gone cloud-results/land-cloud-landed
+holds "and is kept as a tag" git -C "$RUN/origin.git" show refs/tags/archive/cloud-results/land-cloud-landed:report.md
+holds "a report that stays gets no tag" test "$(git -C "$RUN/origin.git" tag | grep -c cloud-results)" = 1
 holds "but stays while its branch waits to land" on_origin cloud-results/land-cloud-local-only-2
 printf 'fixtures retained in %s\n' "$RUN"
