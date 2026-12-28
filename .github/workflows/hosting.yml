@@ -19,7 +19,7 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     # built once for a compiler and library, so a change of the hosting alone is asked in minutes
-    - uses: actions/cache@v4
+    - uses: actions/cache/restore@v4
       id: built
       with:
         path: built
@@ -35,10 +35,15 @@ jobs:
         source test/wax/compile.sh && made=$(dirname "$(tools_built)")
         cp -RL "$made" built
         cp -RLn "$(dirname "$(readlink -f "$(command -v wax)")")/lib" built/ || true
+        # what wax build runs, as a release carries it
+        wax/extensions/native/wabt.sh --bundle linux-x86_64 built
+    - uses: actions/cache/save@v4
+      if: steps.built.outputs.cache-hit != 'true'
+      with:
+        path: built
+        key: ${{ steps.built.outputs.cache-primary-key }}
     - name: wax where its package puts it
       run: |
-        # what wax build runs, which the package holds beside it
-        command -v wasm-merge >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q binaryen; }
         sudo cp -R built /usr/lib/wax && sudo chmod -R a+rX /usr/lib/wax && sudo ln -s /usr/lib/wax/wax /usr/bin/wax
         /usr/bin/wax version && /usr/bin/wax '1 + 1'
     - name: addresses of the machine as a server has them
