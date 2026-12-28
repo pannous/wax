@@ -92,10 +92,11 @@ carried_brought(declarations: list<Node>, path: text) := for declaration in decl
 carried_made(key: text, parts: list<Node>, path: text) as (((text) -> Term?) -> int) := entered => {
 	resolved = (name: text) => constant_named(entered)(in_module(name, path))
 	made = declaration_read(key, parts, resolved)
-	# a theorem rests on the axioms its module lists for it, never on itself
-	axioms = if is_theorem(parts) then theorem_axioms(parts).map(resolved) else []
+	# a theorem rests on the axioms its module lists for it, one of no list on itself
+	listed = if is_theorem(parts) then theorem_axioms(parts) else []
+	axioms = listed.filter(axiom => axiom != AXIOM_FREE).map(resolved)
 	id = declared(TYPES.environment, made)
-	if is_theorem(parts) then rests_on(TYPES.environment, id, [made.type] + axioms, no) else id
+	if listed is empty then id else rests_on(TYPES.environment, id, [made.type] + axioms, no)
 }
 constant_named(entered: (text) -> Term?) as ((text) -> Term) := name => {
 	id = named_id(TYPES.environment, name)
@@ -223,8 +224,11 @@ kernel_entry(compiled: list<Node>, files: list<text>) as Node := {
 	named = (name: text, id: int) => module_written(name, files)
 	# a library's definition, the kernel's own and one a used module carries are named, never carried: every program using the module has them
 	own = (d: Declaration) => not named(d.name, 0).starts_with(FILE_MARK) and not TYPES.environment.core.has(d.name) and not TYPES.carried.has(d.name)
-	Key(Text(KERNEL_ENTRY), Colon, List(rested_on((compiled.map(function_key) + TYPES.theorems.filter(key => not TYPES.carried.has(key))).map(key => declaration(TYPES.environment, key)).compact(), own).map(d => declaration_written(d, named, axioms_named(TYPES.environment, d.name).map(axiom => named(axiom, 0)))).compact(), Square, Comma))
+	Key(Text(KERNEL_ENTRY), Colon, List(rested_on((compiled.map(function_key) + TYPES.theorems.filter(key => not TYPES.carried.has(key))).map(key => declaration(TYPES.environment, key)).compact(), own).map(d => declaration_written(d, named, axioms_listed(axioms_named(TYPES.environment, d.name).map(axiom => named(axiom, 0))))).compact(), Square, Comma))
 }
+# what a module writes of a theorem that rests on no axiom
+AXIOM_FREE := "no axiom"
+axioms_listed(axioms: list<text>) as list<text> := if axioms is empty then [AXIOM_FREE] else axioms
 rested_on(declarations: list<Declaration>, carried: (Declaration) -> bool) as list<Declaration> := {
 	found: map<text, Declaration> = {}
 	more = declarations
