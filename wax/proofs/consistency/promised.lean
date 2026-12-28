@@ -47,6 +47,12 @@ theorem World.Grew.history (grew : world.Grew ground all values) : world.History
     · rw [World.with_apart same] at is; rw [ite_eq_right same]
       exact (ih.each _ _ is).imp_right fun ⟨by_, names⟩ => ⟨by_, fun used uses => by simpa [Dependences.Names, Dependences.with, same] using names used uses⟩
 
+/-- What has a value joins or compares no texts. -/
+theorem World.History.told (history : world.History ground all values) {id : Int} {declared : Declared} (apart : ¬ ground id) (known : world.declared id = some declared) : (∀ value operation, values id = some value → declared.kind ≠ .texts operation) ∧ ∀ used, Uses (declared.type :: (values id).toList) used → all.Names id used := by
+  obtain ⟨⟨law, by_⟩, names⟩ := (history.each id declared known).resolve_left apart
+  refine ⟨fun value operation is kind => ?_, names⟩
+  rw [kind, is] at by_; cases by_
+
 /-! ### Constants read anew -/
 
 open Classical in
@@ -70,13 +76,13 @@ theorem anew_step {constant : Int → {ℓ : Nat} → List (Metalean.Level ℓ) 
 variable {constant : Int → {ℓ : Nat} → List (Metalean.Level ℓ) → Expr ζ ℓ 0} {kept : Int → Prop}
 open Classical in
 /-- Read so, what is kept is as it was, and each other declaration is read as it is to be. -/
-theorem anew_is (history : world.History ground all values) (inside : ∀ id, ground id → kept id) :
-    (∀ id, kept id → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), anew E words constant world kept values history.founded id levels = constant id levels) ∧
-    ∀ id declared, ¬ kept id → world.declared id = some declared → Full E → ReadAs E words (anew E words constant world kept values history.founded) id declared (values id) := by
+theorem anew_is (founded : WellFounded fun used id => all.Names id used) (told : ∀ id declared, ¬ kept id → world.declared id = some declared → (∀ value operation, values id = some value → declared.kind ≠ .texts operation) ∧ ∀ used, Uses (declared.type :: (values id).toList) used → all.Names id used) :
+    (∀ id, kept id → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), anew E words constant world kept values founded id levels = constant id levels) ∧
+    ∀ id declared, ¬ kept id → world.declared id = some declared → Full E → ReadAs E words (anew E words constant world kept values founded) id declared (values id) := by
   refine ⟨fun id is {_} levels => (anew_step id levels).trans (ite_eq_left is), fun id declared apart known full => ?_⟩
-  obtain ⟨⟨law, by_⟩, names⟩ := (history.each id declared known).resolve_left fun is => apart (inside id is)
-  have step_ := fun {ℓ : Nat} (levels : List (Metalean.Level ℓ)) => anew_step (E := E) (words := words) (constant := constant) (world := world) (kept := kept) (values := values) (founded := history.founded) id levels
-  generalize anew E words constant world kept values history.founded = now at step_ ⊢
+  obtain ⟨by_, names⟩ := told id declared apart known
+  have step_ := fun {ℓ : Nat} (levels : List (Metalean.Level ℓ)) => anew_step (E := E) (words := words) (constant := constant) (world := world) (kept := kept) (values := values) (founded := founded) id levels
+  generalize anew E words constant world kept values founded = now at step_ ⊢
   have read : ∀ t ∈ declared.type :: (values id).toList, ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)),
       t.means (words.but fun used {_} levels => if all.Names id used then now used levels else .prop) (by_name declared.levels levels) (fun _ => .prop) = t.means (words.but now) (by_name declared.levels levels) fun _ => (.prop : Expr ζ _ 0) :=
     fun t among _ _ => Term.meant_named fun part inside _ _ => by rw [ite_eq_left (names _ ⟨t, among, Term.uses_named inside⟩)]
@@ -85,7 +91,7 @@ theorem anew_is (history : world.History ground all values) (inside : ∀ id, gr
     short := fun never _ levels short => by
       rw [step_, ite_eq_right fun ⟨operation, kind⟩ => never operation kind, ite_eq_right short]
     gives := fun value is _ levels long => by
-      have never : ¬ ∃ operation, declared.kind = .texts operation := fun ⟨operation, kind⟩ => by rw [kind, is] at by_; cases by_
+      have never : ¬ ∃ operation, declared.kind = .texts operation := fun ⟨operation, kind⟩ => by_ value operation is kind
       rw [step_, ite_eq_right never, ite_eq_left long, is]
       exact read value (by simp [is]) levels
     operates := fun operation is _ levels => by rw [step_]; exact ite_eq_left ⟨operation, is⟩
@@ -197,8 +203,7 @@ theorem World.Grew.typed (full : Full E) (rests : whole.Rests ground E words) (g
     have here : ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), levels.length = declared.levels.length → E[#t[]] ⊢ constant id levels : declared.type.means (words.but constant) (by_name declared.levels levels) fun _ => .prop := by
       -- what it says, where these are read so that all there was before it stands
       obtain ⟨now, before, agrees⟩ : ∃ now : Int → {ℓ : Nat} → List (Metalean.Level ℓ) → Expr ζ ℓ 0, Reads E words now world ground values ∧ ∀ used, Uses (declared.type :: offered.toList) used → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), now used levels = constant used levels := by
-        have inside_kept : ∀ other, ground other → (ground other ∨ ¬ all.Reaches other id) := fun _ => .inl
-        obtain ⟨as_before, anew_⟩ := anew_is (E := E) (words := words) (constant := constant) (kept := fun other => ground other ∨ ¬ all.Reaches other id) history inside_kept
+        obtain ⟨as_before, anew_⟩ := anew_is (E := E) (words := words) (constant := constant) (kept := fun other => ground other ∨ ¬ all.Reaches other id) history.founded fun other known stays is => history.told (fun inside => stays (.inl inside)) is
         refine ⟨_, ⟨fun other inside {_} levels => (as_before other (.inl inside) levels).trans (reads.grounded other inside levels), fun other known apart' is => ?_⟩, fun used uses {_} levels => as_before used (.inr (circle used uses)) levels⟩
         by_cases stays : ground other ∨ ¬ all.Reaches other id
         · have away := stays.resolve_left apart'

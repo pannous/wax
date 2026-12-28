@@ -391,15 +391,15 @@ theorem readings_text (linked : world.Linked chains patterns equalities) {id : I
 /-! ### The words that are of no such type -/
 
 /-- A literal is its first case, or its second around the literal before it. -/
-theorem numbers_read (linked : world.Linked chains patterns equalities) : ∃ number : Nat → {ℓ : Nat} → Expr ζ ℓ 0, ∀ counting, world.counting = some counting → ∃ (place : Fin chains.length) (zero successor : Fin chains[place].cases.length),
+theorem numbers_read (linked : world.Linked chains patterns equalities) : ∃ number : Nat → {ℓ : Nat} → Expr ζ ℓ 0, (world.counting = none → ∀ count {ℓ : Nat}, (number count : Expr ζ ℓ 0) = untyped) ∧ ∀ counting, world.counting = some counting → ∃ (place : Fin chains.length) (zero successor : Fin chains[place].cases.length),
     chains[place].names = [] ∧ chains[place].cases[zero].2 = false ∧ chains[place].cases[successor].2 = true ∧ counting.number = .constant chains[place].type [] ∧ counting.zero = .constant chains[place].cases[zero].1 [] ∧ counting.successor = .constant chains[place].cases[successor].1 [] ∧
       ∀ {ℓ : Nat}, (number 0 : Expr ζ ℓ 0) = Chain.word (heads place) (by_place _ []) zero ∧ ∀ count, (number (count + 1) : Expr ζ ℓ 0) = .app (Chain.word (heads place) (by_place _ []) successor) (number count) := by
   cases is : world.counting with
-  | none => exact ⟨fun _ => untyped, nofun⟩
+  | none => exact ⟨fun _ => untyped, fun _ _ {_} => rfl, nofun⟩
   | some counting =>
     obtain ⟨links, among, zero, successor, names, holds, holds', number_, zero_, successor_, _⟩ := linked.counts _ is
     obtain ⟨place, low, rfl⟩ := List.getElem_of_mem among
-    refine ⟨fun count {_} => count.rec (Chain.word (heads ⟨place, low⟩) (by_place _ []) zero) fun _ before => .app (Chain.word (heads ⟨place, low⟩) (by_place _ []) successor) before, fun _ same => ?_⟩
+    refine ⟨fun count {_} => count.rec (Chain.word (heads ⟨place, low⟩) (by_place _ []) zero) fun _ before => .app (Chain.word (heads ⟨place, low⟩) (by_place _ []) successor) before, nofun, fun _ same => ?_⟩
     cases same
     exact ⟨⟨place, low⟩, zero, successor, names, holds, holds', number_, zero_, successor_, rfl, fun _ => rfl⟩
 /-- Whether two texts are the same, told by these two cases. -/
@@ -411,15 +411,15 @@ theorem comparison_closed {truth : Head ζ (.inductive links.chain.sig)} {yes no
 theorem Links.word_bare (names : links.names = []) {id : Int} : Term.constant id [] = links.word id := by rw [Links.word, names]; rfl
 theorem Links.levels_bare (names : links.names = []) {ℓ : Nat} {given_ : String → Metalean.Level ℓ} : links.own_levels given_ = [] := by simp [Links.own_levels, names]
 /-- What joins two texts, and what compares them with the truths of the world. -/
-theorem operations_read (linked : world.Linked chains patterns equalities) (η : Head ζ (.inductive (Chain.lettered letters).sig)) : ∃ operation : Texts → {ℓ : Nat} → Expr ζ ℓ 0, (∀ {ℓ : Nat}, (operation .joined : Expr ζ ℓ 0) = Chain.joining η) ∧ ∀ yes no, world.truths = some (yes, no) → ∃ (place : Fin chains.length) (one two : Fin chains[place].cases.length),
+theorem operations_read (linked : world.Linked chains patterns equalities) (η : Head ζ (.inductive (Chain.lettered letters).sig)) : ∃ operation : Texts → {ℓ : Nat} → Expr ζ ℓ 0, (∀ {ℓ : Nat}, (operation .joined : Expr ζ ℓ 0) = Chain.joining η) ∧ (world.truths = none → ∀ {ℓ : Nat}, (operation .equal : Expr ζ ℓ 0) = Chain.joining η) ∧ ∀ yes no, world.truths = some (yes, no) → ∃ (place : Fin chains.length) (one two : Fin chains[place].cases.length),
     chains[place].names = [] ∧ chains[place].cases[one].2 = false ∧ chains[place].cases[two].2 = false ∧ yes = .constant chains[place].cases[one].1 [] ∧ no = .constant chains[place].cases[two].1 [] ∧
       ∀ {ℓ : Nat}, (operation .equal : Expr ζ ℓ 0) = comparison η (heads place) one two := by
   cases is : world.truths with
-  | none => exact ⟨fun _ {_} => Chain.joining η, rfl, nofun⟩
+  | none => exact ⟨fun _ {_} => Chain.joining η, rfl, fun _ {_} => rfl, nofun⟩
   | some both =>
     obtain ⟨links, among, one, two, names, holds, holds', yes_, no_⟩ := linked.truths _ _ is
     obtain ⟨place, low, rfl⟩ := List.getElem_of_mem among
-    refine ⟨fun what {_} => match what with | .joined => Chain.joining η | .equal => comparison η (heads ⟨place, low⟩) one two, rfl, fun _ _ same => ?_⟩
+    refine ⟨fun what {_} => match what with | .joined => Chain.joining η | .equal => comparison η (heads ⟨place, low⟩) one two, rfl, nofun, fun _ _ same => ?_⟩
     cases same
     exact ⟨⟨place, low⟩, one, two, names, holds, holds', yes_, no_, rfl⟩
 /-- The type of the texts stands. -/
@@ -601,14 +601,33 @@ theorem World.Linked.based (linked : world.Linked chains patterns equalities) (l
 /-- MetaLean's equality, as one of the types an environment is asked to declare. -/
 def equality_declarable : Declarable := ⟨Eq.sig, fun _ => Eq.block⟩
 theorem equality_declarable_right : equality_declarable.Right := ⟨fun E _ => Eq.wf E, Eq.block_map⟩
-/-- These words in this environment, where the ground of the world stands, however the constants of no ground are read: only what joins or compares texts is to be read as they say. -/
-structure World.Grounded (world : World) (chains : List Links) (patterns : List Pattern) (equalities : List Equating) {ζ : Sigs} (E : Env ζ) (words : Meanings ζ) : Prop where
+/-- Where each of these types is declared in an environment, and what the counts and what joins or compares texts are there. -/
+structure Placed (world : World) (chains : List Links) (patterns : List Pattern) {ζ : Sigs} (E : Env ζ) where
   sane : E ⊢ ok
-  since : ∃ since : Env.Prefix ClassicalEnv.E E, since.Forall (¬IsAxiom ·)
-  unfielded : ∀ id, world.single id = none → ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), words.projection id field e = untyped
-  stands : ∀ constant : Int → {ℓ : Nat} → List (Metalean.Level ℓ) → Expr ζ ℓ 0, (∀ id, world.ground chains patterns equalities id ∨ world.Operates id → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), constant id levels = words.constant id levels) →
-    (∀ id, world.ground chains patterns equalities id → Stands E (words.but constant) world id) ∧ ∀ id declared operation, world.declared id = some declared → declared.kind = .texts operation → Operated E (words.but constant) world id declared operation
-theorem World.Linked.grounded (linked : world.Linked chains patterns equalities) (lets : world.Lets (grounds chains patterns equalities)) : ∃ (ζ : Sigs) (E : Env ζ) (words : Meanings ζ), world.Grounded chains patterns equalities E words := by
+  text : Head ζ (.inductive (Chain.lettered letters).sig)
+  text_at : (E.get text).block = (Chain.lettered letters).block ζ
+  same : Head ζ (.inductive Eq.sig)
+  same_at : (E.get same).block = Eq.block
+  heads : (place : Fin chains.length) → Head ζ (.inductive chains[place].chain.sig)
+  each : ∀ place, (E.get (heads place)).block = chains[place].chain.block ζ
+  forms : (pattern : Pattern) → pattern ∈ patterns → Head ζ (.inductive pattern.template.sig)
+  formed : ∀ (pattern : Pattern) (among : pattern ∈ patterns), (E.get (forms pattern among)).block = (pattern.text ζ).block
+  number : Nat → {ℓ : Nat} → Expr ζ ℓ 0
+  uncounted : world.counting = none → ∀ count {ℓ : Nat}, (number count : Expr ζ ℓ 0) = untyped
+  numbers : ∀ counting, world.counting = some counting → ∃ (place : Fin chains.length) (zero successor : Fin chains[place].cases.length),
+    chains[place].names = [] ∧ chains[place].cases[zero].2 = false ∧ chains[place].cases[successor].2 = true ∧ counting.number = .constant chains[place].type [] ∧ counting.zero = .constant chains[place].cases[zero].1 [] ∧ counting.successor = .constant chains[place].cases[successor].1 [] ∧
+      ∀ {ℓ : Nat}, (number 0 : Expr ζ ℓ 0) = Chain.word (heads place) (by_place _ []) zero ∧ ∀ count, (number (count + 1) : Expr ζ ℓ 0) = .app (Chain.word (heads place) (by_place _ []) successor) (number count)
+  operation : Texts → {ℓ : Nat} → Expr ζ ℓ 0
+  joins : ∀ {ℓ : Nat}, (operation .joined : Expr ζ ℓ 0) = Chain.joining text
+  untrue : world.truths = none → ∀ {ℓ : Nat}, (operation .equal : Expr ζ ℓ 0) = Chain.joining text
+  compares : ∀ yes no, world.truths = some (yes, no) → ∃ (place : Fin chains.length) (one two : Fin chains[place].cases.length),
+    chains[place].names = [] ∧ chains[place].cases[one].2 = false ∧ chains[place].cases[two].2 = false ∧ yes = .constant chains[place].cases[one].1 [] ∧ no = .constant chains[place].cases[two].1 [] ∧
+      ∀ {ℓ : Nat}, (operation .equal : Expr ζ ℓ 0) = comparison text (heads place) one two
+/-- What the words of the world are read as there. -/
+noncomputable def Placed.words {E : Env ζ} (placed : Placed world chains patterns E) (equalities : List Equating) : Meanings ζ :=
+  readings world chains placed.heads patterns placed.forms equalities placed.same ⟨Chain.texts placed.text, fun value {_} => Chain.spelled placed.text (letters_of value), placed.operation, placed.number⟩
+/-- An environment without axioms of its own that declares them all. -/
+theorem World.Linked.placed (linked : world.Linked chains patterns equalities) : ∃ (ζ : Sigs) (E : Env ζ), (∃ since : Env.Prefix ClassicalEnv.E E, since.Forall (¬IsAxiom ·)) ∧ Nonempty (Placed world chains patterns E) := by
   -- an environment that declares each of these types, those of both kinds, the equality and the texts
   obtain ⟨_, _, grown, each⟩ := Declarable.declared (fun links : Links => links.chain.declarable) chains (fun links _ => links.chain.declarable_right) ClassicalEnv.wf₇ ⟨.refl, .refl⟩
   obtain ⟨_, _, grown', each'⟩ := Declarable.declared (fun chain : Chain => chain.declarable) [.lettered letters] (fun chain _ => chain.declarable_right) grown.sane grown.since
@@ -621,22 +640,27 @@ theorem World.Linked.grounded (linked : world.Linked chains patterns equalities)
     Classical.axiomOfChoice fun place : Fin chains.length => last.keeps _ chains[place].chain.declarable_right (grown''.keeps _ chains[place].chain.declarable_right (grown'.keeps _ chains[place].chain.declarable_right (each _ (List.getElem_mem place.isLt))))
   let forms : (pattern : Pattern) → pattern ∈ patterns → Head ζ (.inductive pattern.template.sig) := fun pattern among => (patterned pattern among).choose
   have formed : ∀ (pattern : Pattern) (among : pattern ∈ patterns), (E.get (forms pattern among)).block = (pattern.text ζ).block := fun pattern among => (patterned pattern among).choose_spec
-  obtain ⟨number, numbers⟩ := numbers_read (heads := heads) linked
-  obtain ⟨operation, joins, compares⟩ := operations_read (heads := heads) linked text
-  let words : Meanings ζ := readings world chains heads patterns forms equalities same ⟨Chain.texts text, fun value {_} => Chain.spelled text (letters_of value), operation, number⟩
-  have unfielded : ∀ id, world.single id = none → ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), words.projection id field e = untyped := fun id none_ field {_ _} e => ite_eq_right fun ⟨pattern, among, is, _, shape, one, _⟩ => by
+  obtain ⟨number, uncounted, numbers⟩ := numbers_read (heads := heads) linked
+  obtain ⟨operation, joins, untrue, compares⟩ := operations_read (heads := heads) linked text
+  exact ⟨ζ, E, last.since, ⟨⟨sane, text, text_at, same, same_at, heads, each, forms, formed, number, uncounted, numbers, operation, joins, untrue, compares⟩⟩⟩
+theorem World.Linked.unfielded (linked : world.Linked chains patterns equalities) {E : Env ζ} (placed : Placed world chains patterns E) : ∀ id, world.single id = none → ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), (placed.words equalities).projection id field e = untyped := fun id none_ field {_ _} e => ite_eq_right fun ⟨pattern, among, is, _, shape, one, _⟩ => by
     have := (linked.patterned _ among).2.1.block
     subst is
     rw [World.single, this] at none_
     simp [Block.single, Pattern.block, one] at none_
-  refine ⟨ζ, E, words, sane, last.since, unfielded, fun constant reads => ?_⟩
-  let M := words.but constant
+/-- The ground stands there, however the constants of no ground are read, and what joins or compares texts does once it is read so. -/
+theorem World.Linked.grounded (linked : world.Linked chains patterns equalities) (lets : world.Lets (grounds chains patterns equalities)) {E : Env ζ} (placed : Placed world chains patterns E) (constant : Int → {ℓ : Nat} → List (Metalean.Level ℓ) → Expr ζ ℓ 0)
+    (reads : ∀ id, world.ground chains patterns equalities id → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), constant id levels = (placed.words equalities).constant id levels) :
+    (∀ id, world.ground chains patterns equalities id → Stands E ((placed.words equalities).but constant) world id) ∧ ∀ id declared operation, world.declared id = some declared → declared.kind = .texts operation →
+      (∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), constant id levels = (placed.words equalities).constant id levels) → Operated E ((placed.words equalities).but constant) world id declared operation := by
+  obtain ⟨sane, text, text_at, same, same_at, heads, each, forms, formed, number, uncounted, numbers, operation, joins, untrue, compares⟩ := placed
+  let M := Meanings.but (Placed.words ⟨sane, text, text_at, same, same_at, heads, each, forms, formed, number, uncounted, numbers, operation, joins, untrue, compares⟩ equalities) constant
   have projection : ∀ id, (∀ pattern ∈ patterns, id ≠ pattern.type) → ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped := fun _ apart _ {_ _} _ => ite_eq_right fun ⟨_, among, is, _⟩ => apart _ among is
   have read : ∀ place : Fin chains.length, chains[place].Read M (heads place) := fun place => Links.reading_is (linked.stand _ (List.getElem_mem place.isLt)).1
-    (fun id inside {_} levels => (reads _ (.inl (.inl (.inl ⟨_, List.getElem_mem place.isLt, inside⟩))) levels).trans (readings_own linked inside))
+    (fun id inside {_} levels => (reads _ (.inl (.inl ⟨_, List.getElem_mem place.isLt, inside⟩)) levels).trans (readings_own linked inside))
     fun _ inside => projection _ fun _ among same => linked.between _ (List.getElem_mem place.isLt) _ among _ inside (same ▸ Pattern.type_among)
   have text_is : ∀ {id}, world.text = some (.constant id []) → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant id levels = if levels.length = 0 then Chain.texts text else untyped :=
-    fun {_} is {_} levels => (reads _ (.inl (.inr is)) levels).trans (readings_text linked is)
+    fun {_} is {_} levels => (reads _ (.inr is) levels).trans (readings_text linked is)
   have counted : ∀ place : Fin chains.length, chains[place].Counted M world := fun place => ⟨fun counting known id inside is => by
     obtain ⟨other, zero, successor, names, holds, holds', number_, zero_, successor_, reads⟩ := numbers _ known
     rw [number_] at is
@@ -647,7 +671,7 @@ theorem World.Linked.grounded (linked : world.Linked chains patterns equalities)
     refine ⟨rfl, names, zero, successor, holds, holds', zero_, successor_, fun {_} => ⟨reads.1.trans (word_ zero).symm, fun count => (reads.2 count).trans ?_⟩⟩
     rw [word_ successor]; rfl⟩
   have formed_ : ∀ (pattern : Pattern) (among : pattern ∈ patterns), pattern.Read M (forms pattern among) := fun pattern among => Pattern.reading_is (linked.patterned _ among).1
-    fun id inside {_} levels => (reads _ (.inl (.inl (.inr (.inl ⟨_, among, inside⟩)))) levels).trans (readings_pattern linked among inside)
+    fun id inside {_} levels => (reads _ (.inl (.inr (.inl ⟨_, among, inside⟩))) levels).trans (readings_pattern linked among inside)
   have fielded : ∀ pattern ∈ patterns, pattern.Fielded M := fun pattern among => {
     type := fun apart shape one place low {_ _} e => (ite_eq_left ⟨pattern, among, rfl, apart, shape, one, by omega, by omega⟩).trans (by rw [show ((place : Int) + 1 - 1).toNat = place by omega])
     hidden := fun above _ {_ _} _ => ite_eq_right fun ⟨_, among', same, apart, _⟩ => by
@@ -657,7 +681,7 @@ theorem World.Linked.grounded (linked : world.Linked chains patterns equalities)
       by_cases is : ∃ pattern ∈ patterns, id = pattern.type ∧ pattern.above = false ∧ ∃ shape, pattern.cases = [shape] ∧ 0 < field ∧ field ≤ shape.fields
       · exact .inr fun {_ _} _ => ite_eq_left is
       · exact .inl fun {_ _} _ => ite_eq_right is }
-  refine ⟨fun id based => ?_, fun id declared what known kind => ?_⟩
+  refine ⟨fun id based => ?_, fun id declared what known kind here => ?_⟩
   · rcases based with (⟨links, among, inside⟩ | ⟨pattern, among, inside⟩ | ⟨equating, among, inside⟩) | is
     · obtain ⟨place, low, rfl⟩ := List.getElem_of_mem among
       obtain ⟨right, declared⟩ := linked.stand _ among
@@ -665,7 +689,7 @@ theorem World.Linked.grounded (linked : world.Linked chains patterns equalities)
     · obtain ⟨right, declared, _⟩ := linked.patterned _ among
       exact Pattern.all_stand (formed _ among) sane right declared (linked.alone_patterned lets among) (formed_ _ among) (fielded _ among) linked.zeroed id inside
     · obtain ⟨right, declared⟩ := linked.equated _ among
-      exact Equating.all_stand same_at sane right declared (linked.alone_equated lets among) (Equating.reading_is right fun id inside {_} levels => (reads _ (.inl (.inl (.inr (.inr ⟨_, among, inside⟩)))) levels).trans (readings_equating linked among inside)) (fun id inside => projection id fun _ among' is => linked.beside _ among _ inside (.inr ⟨_, among', is ▸ Pattern.type_among⟩)) id inside
+      exact Equating.all_stand same_at sane right declared (linked.alone_equated lets among) (Equating.reading_is right fun id inside {_} levels => (reads _ (.inl (.inr (.inr ⟨_, among, inside⟩))) levels).trans (readings_equating linked among inside)) (fun id inside => projection id fun _ among' is => linked.beside _ among _ inside (.inr ⟨_, among', is ▸ Pattern.type_among⟩)) id inside
     · exact text_stands sane linked lets text_at is (text_is is) (fun _ {_} => rfl) (projection id fun _ among same => linked.text_apart is (.inr (.inl ⟨_, among, same ▸ Pattern.type_among⟩)))
   · have apart : ¬ grounds chains patterns equalities id := fun inside => by
       rcases inside with ⟨links, among, inside⟩ | ⟨pattern, among, inside⟩ | ⟨equating, among, inside⟩
@@ -675,7 +699,7 @@ theorem World.Linked.grounded (linked : world.Linked chains patterns equalities)
     have untold : world.text ≠ some (.constant id []) := fun is => by
       obtain ⟨_, same, known', _⟩ := linked.texts _ is
       cases same; cases known.symm.trans known'; cases kind
-    refine operated (heads := heads) sane linked text_at each read joins compares (fun id is {_} => text_is is []) (fun _ {_} => rfl) fun {_} levels => (reads _ (.inr ⟨_, _, known, kind⟩) levels).trans ?_
+    refine operated (heads := heads) sane linked text_at each read joins compares (fun id is {_} => text_is is []) (fun _ {_} => rfl) fun {_} levels => (here levels).trans ?_
     split
     · next long => exact readings_operation apart known kind long
     · next short => exact readings_none apart untold known short
@@ -684,21 +708,20 @@ theorem World.Linked.grounded (linked : world.Linked chains patterns equalities)
 theorem consistent_linked {vouching : Int → Option Term} (linked : world.Linked chains patterns []) (stepped : world.Stepped all (grounds chains patterns [])) (vouched : world.Vouched all (fun id => world.block id ≠ none ∨ world.text = some (.constant id [])) vouching) : ¬ ∃ proof, Typed world .none proof falsehood := by
   have told := linked.told (vouched.stepped stepped)
   have valued := vouched.valued (ground := world.ground chains patterns []) fun id => Or.imp_left linked.blocks_ground
-  obtain ⟨ζ, E, words, grounded⟩ := linked.grounded stepped.lets
-  obtain ⟨since, axiomless⟩ := grounded.since
+  obtain ⟨ζ, E, ⟨since, axiomless⟩, ⟨placed⟩⟩ := linked.placed
   have shut : world.Shut := linked.settled.shut (linked.owned stepped.lets)
-  obtain ⟨based, operated⟩ := grounded.stands (told.constants words) fun _ is {_} _ => told.ground_is is
-  exact consistent_standing since axiomless grounded.sane shut (told.stands (words := words) grounded.sane shut valued grounded.unfielded based operated)
+  obtain ⟨based, operated⟩ := linked.grounded stepped.lets placed (told.constants (placed.words [])) fun _ is {_} _ => told.ground_is (.inl is)
+  exact consistent_standing since axiomless placed.sane shut (told.stands placed.sane shut valued (linked.unfielded placed) based fun id declared what known kind => operated id declared what known kind fun {_} _ => told.ground_is (.inr ⟨_, _, known, kind⟩))
 #print axioms consistent_linked
 /-- No term is a proof of `∀ A: Prop, A` in such a world with equalities too, whose declarations came one after the other: none has taken the place of a promise after something else was let in by that. -/
 theorem consistent_timed {values : Int → Option Term} {before : Int → Int → Prop} (linked : world.Linked chains patterns equalities) (timed : world.Timed (grounds chains patterns equalities) values before) (supposes_nothing : ∀ id declared, world.declared id = some declared → declared.kind = .postulate → world.block id ≠ none ∨ world.text = some (.constant id [])) : ¬ ∃ proof, Typed world .none proof falsehood := by
-  obtain ⟨ζ, E, words, grounded⟩ := linked.grounded timed.lets
-  obtain ⟨since, axiomless⟩ := grounded.since
+  obtain ⟨ζ, E, ⟨since, axiomless⟩, ⟨placed⟩⟩ := linked.placed
+  have lets := timed.lets
   have shut : world.Shut := linked.settled.shut (linked.owned timed.lets)
   have based := linked.based timed.lets
   have timed := timed.wider (more := world.ground chains patterns equalities) fun _ => .inl
-  obtain ⟨stands, operated⟩ := grounded.stands (timed.constants words) fun _ is {_} _ => timed.ground_is is
-  exact consistent_standing since axiomless grounded.sane shut (timed.stands (words := words) grounded.sane shut based (fun id apart => grounded.unfielded id (by_contra fun is => apart (based.singles id is))) (fun id declared known kind => (supposes_nothing id declared known kind).imp linked.blocks_ground fun is => is) stands operated)
+  obtain ⟨stands, operated⟩ := linked.grounded lets placed (timed.constants (placed.words equalities)) fun _ is {_} _ => timed.ground_is (.inl is)
+  exact consistent_standing since axiomless placed.sane shut (timed.stands placed.sane shut based (fun id apart => linked.unfielded placed id (by_contra fun is => apart (based.singles id is))) (fun id declared known kind => (supposes_nothing id declared known kind).imp linked.blocks_ground fun is => is) stands fun id declared what known kind => operated id declared what known kind fun {_} _ => timed.ground_is (.inr ⟨_, _, known, kind⟩))
 #print axioms consistent_timed
 /-- The same where nothing else is only supposed: what `World.Came.linked` gives. -/
 theorem consistent_linked_plain (linked : world.Linked chains patterns []) (stepped : world.Stepped all (grounds chains patterns [])) (supposes_nothing : ∀ id declared, world.declared id = some declared → declared.kind = .postulate → world.block id ≠ none ∨ world.text = some (.constant id [])) : ¬ ∃ proof, Typed world .none proof falsehood :=
