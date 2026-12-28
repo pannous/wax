@@ -1,0 +1,29 @@
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 8 s
+— ran to its end
+✓ wax build --site writes the page, the program and the scripts
+✓ the site's page names the program
+✓ the built page shows itself, and its button works
+✓ a built page hears an event of the program's own
+✗ only a site whose program calls C carries C's functions: got [no, no], expected [yes, no]
+✓ without a folder named the site is beside the page
+✓ a page that does not compile says why, and fails
+✓ wax dev serves the page with the script that reloads it
+✓ wax dev tells the page the version
+✓ wax dev serves the program
+✓ a failed build keeps the last good one and tells the page why
+
+— took 381 s
+— ran to its end
