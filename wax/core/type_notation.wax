@@ -384,12 +384,8 @@ declared_word(name: text, declared: Node) as Term := {
 	id = constant_id(own)
 	if not TYPES.declared.has(id) {
 		if core_place(name) != ø and not languages { refused(declared, "${name} is a type of the language's own: give yours another name") }
-		if TYPES.names.has(name) {
-			TYPES.shared[TYPES.names[name]] = yes
-			TYPES.shared[id] = yes
-		} else {
-			TYPES.names[name] = id
-		}
+		# of the types that share a name the first read shows by it, the program's own before the language's; each later one by its key
+		if TYPES.names.has(name) { TYPES.shared[id] = yes } else { TYPES.names[name] = id }
 	}
 	TYPES.declared[id] = declared
 	own
