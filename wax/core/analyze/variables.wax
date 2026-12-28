@@ -119,7 +119,7 @@ function_defined_by(statement: Node) as Node? := match statement {
    runs whenever it is called. */
 class Change { name: text; key: text; line: int; anytime: bool }
 global_changes(n: Node, in_function: bool) as list<Change> := match n {
-	Set(place, value) => (if is_change(place) then [Change(text(place), place_key(defined_at(place)), line_of(place) ?? refused(place, "a change without a position"), in_function)] else []) + global_changes(value, in_function)
+	Set(place, value) => (if is_change(place) then [Change(text(place), variable_key(place), line_of(place) ?? refused(place, "a change without a position"), in_function)] else []) + global_changes(value, in_function)
 	Define(name, parameters, body) => global_changes(body, yes)
 	Fn(parameters, body) => global_changes(body, yes)
 	_ => direct_parts(n).flat_map(part => global_changes(part, in_function))

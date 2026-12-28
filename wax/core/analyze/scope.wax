@@ -397,7 +397,7 @@ pattern_bound(pattern: Node, scope: Scope, depth: int) as Node := match named_pa
 pattern_name_bound(name: Node, scope: Scope, depth: int) as Node := {
 	if has_fact(name, WITH_ENUM) { return name }
 	if not names_case(name, scope) { return resolved(name, scope, depth) }
-	with_fact(with_binding(name, DefinitionKind.Case), DEFINED_AT, definitions_meant(text(name), scope)#1.definer)
+	with_definer(name, DefinitionKind.Case, definitions_meant(text(name), scope)#1.definer)
 }
 # the shape a declared pattern's call stands for, `Pair(a, b)` as its builder takes it apart
 pattern_shape(called: Node, fields: list, scope: Scope) as Node := pattern_taken(called, fields, pattern_builder_meant(called, scope) ?? refused(called, "no declared pattern builds this shape"))
@@ -707,7 +707,7 @@ qualified_case(n: Node, subject: Node, key: Node, scope: Scope, given: int = 0) 
 	meant = record_meant(scope, text(subject))
 	for definition in named_in(scope, text(key)) {
 		if definition.owner == text(subject) and (definition.kind == DefinitionKind.Case or definition.fields != given) and (meant == ø or file_of(definition.definer) == file_of((meant!).definer)) {
-			return with_fact(with_fact(with_binding(placed_like(symbol(text(key)), n), definition.kind), DEFINED_AT, definition.definer), WITH_ENUM, True)
+			return with_fact(with_definer(placed_like(symbol(text(key)), n), definition.kind, definition.definer), WITH_ENUM, True)
 		}
 	}
 	ø

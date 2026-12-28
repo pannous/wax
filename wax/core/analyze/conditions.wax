@@ -51,7 +51,7 @@ if_typed(n: Node, condition: Node, then_part: Node, else_part: Node, s: TypingSt
 /* `a and b` with a itself where a is falsy, `0 and 5` is 0 (wiki/truthiness.md): a held once, or read again where it is
    a path, so what it finds holds in b; ø of a bool or a proposition a */
 operand_kept(n: Node, condition: Node, second: Node, s: TypingState, f: TypeFrame) as Node? := {
-	first = typed_form(condition, s, f, ø)
+	first = typed_form(condition, s, f)
 	if value_type(first) == ø or typed_bool(first) or is_prop(value_type(first)) { return ø }
 	kept = if path_key(first) != ø then [first] else held_value(first, s)
 	refitted(Block(kept.take(#kept - 1) + [refitted(If(kept.last, second, kept.last), n)]), n)
@@ -171,7 +171,7 @@ first_argument(tested: Node) as Node := match tested { Call(called, arguments) =
 # A condition is a bool; an If's condition may be a proposition for its kind rules, but any other is refused.
 condition_typed(condition: Node, s: TypingState, f: TypeFrame, propositions: bool = no) as Node := {
 	# nothing is assigned where yes or no is read: `if x = 2` compares (wiki/assignment.md)
-	typed = match condition { Set(place, value) => word_called(condition, EQUALITY_WORD, [place, value].map(part => typed_form(part, s, f, ø)), BOOL_TERM, s, f); _ => typed_form(condition, s, f, BOOL_TERM) }
+	typed = match condition { Set(place, value) => word_called(condition, EQUALITY_WORD, [place, value].map(part => typed_form(part, s, f)), BOOL_TERM, s, f); _ => typed_form(condition, s, f, BOOL_TERM) }
 	if is_prop(value_type(typed)) { if propositions { return typed }; refused(condition, UNDECIDABLE) }
 	tested = truth_of(typed, s, f)
 	if not typed_bool(tested) { refused(condition, "a condition is yes or no") }
@@ -205,20 +205,20 @@ type_test_typed(n: Node, arguments: list, s: TypingState, f: TypeFrame) as Node 
 	written = type_term(held_trait(held, s) ?? written_of(held))
 	if narrowed_type(written) != ø {
 		# The test uses the typed value so it knows when the value is boxed (core/analyze/shapes.wax narrowing_tested).
-		given = typed_form(subject, s, f, ø)
+		given = typed_form(subject, s, f)
 		# A subtype's condition tests only a value its parent takes: `65 is char` is no because an int is not a text.
 		if subset_condition(written) != ø and conversion(base_or_self(value_type(given)), narrowed_type(written), s) == ø { return known_tested(given, no, n, s, f) }
-		return typed_form(narrowing_test(with_fact(given, Fact.TypedHole, True), written, n, s), s, f, ø)
+		return typed_form(narrowing_test(with_fact(given, Fact.TypedHole, True), written, n, s), s, f)
 	}
 	if is_bound(tested, DefinitionKind.Case) {
-		return typed_form(placed_like(Case(subject, [Arm(tested, True), Arm(symbol(WILDCARD), False)]), n), s, f, ø)
+		return typed_form(placed_like(Case(subject, [Arm(tested, True), Arm(symbol(WILDCARD), False)]), n), s, f)
 	}
 	typed = typed_form(subject, s, f, if refines_int(written) then ø else result_chosen(subject, written, s))
 	type = value_of(typed, "to test")
 	if has_fact(typed, DENOTES) and universe_level(written) == ø { return known_tested(typed, converts_freely(fact_type(fact_of(typed, DENOTES)), written, s), n, s, f) }
 	# A Node kind's word, `n is symbol`, tests the kind (core/analyze/shapes.wax kind_named).
 	kind = kind_named(tested, type, s)
-	if kind != ø { return typed_form(narrowing_test(subject, kind, n, s), s, f, ø) }
+	if kind != ø { return typed_form(narrowing_test(subject, kind, n, s), s, f) }
 	if not names_type(tested, s) {
 		refused(tested, "is: ${tested} names no type and no test: define a type ${tested}, or ${tested}(x): bool")
 	}
@@ -257,7 +257,7 @@ read_back(typed: Node, word: text, given: Term, at: Node, s: TypingState, f: Typ
 conformers(class: Term, s: TypingState) as list<Term> := s.records.items.filter(record => annotation(record, Protocol) == ø).map(record_term).filter(type => declared_base(type, s.records) == ø and conforms(type, class, s))
 # A test answered at compile time still runs the tested value for its effects.
 known_tested(typed: Node, holds: bool, n: Node, s: TypingState, f: TypeFrame) as Node := {
-	known = typed_form(if holds then True else False, s, f, ø)
+	known = typed_form(if holds then True else False, s, f)
 	with_type_of(placed_like(Block([typed, known]), n), value_type(known))
 }
 # The test checks the type of a value held by an any when the program runs.

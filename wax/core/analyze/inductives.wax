@@ -177,13 +177,13 @@ index_read(item: Node, values: list<LetterFound>, definers: list<Node>, reading:
 	frame.gamma = reading()
 	# typing's Γ, which promises a function the index calls before the kernel takes it in
 	(frame.gamma!).typing = yes
-	typed = typed_form(written, s, frame, ø)
+	typed = typed_form(written, s, frame)
 	term_of(typed, reading()) ?? refused(item, "an index may call only what the kernel computes without this enum: its own constructors are made after its cases")
 }
 # The parameter for a letter a case finds is named like the case and used to type its indices.
 found_definer(word: Term, case: Node) as Node := {
 	bare = name_for(type_text(word), case_name(case))
-	with_fact(with_fact(with_binding(bare, DefinitionKind.Parameter), DEFINED_AT, bare), FOUND_LETTER, True)
+	with_fact(with_definer(bare, DefinitionKind.Parameter, bare), FOUND_LETTER, True)
 }
 /* One block of enums declared, filling their words, each case's definer then naming its constructor, or each left the
    axiom it is, counted by why */

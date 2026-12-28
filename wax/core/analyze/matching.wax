@@ -59,7 +59,7 @@ arm_typed(arm: Arm, subject: Node, type: Term, s: TypingState, f: TypeFrame, exp
 		tested = pattern_typed(pattern, type, s, f)
 		casts = f.casts
 		shape = shape_named(pattern, s)
-		known = if shape != ø and is_variable(subject) and narrowed_type(shape) != ø then [Finding(place_key(defined_at(subject)), 1, shape)] else []
+		known = if shape != ø and is_variable(subject) and narrowed_type(shape) != ø then [Finding(variable_key(subject), 1, shape)] else []
 		given = cast_led(casts, () => present_typed(result, known, s, f, expected), result, s, f)
 		typed_like(refitted(Arm(tested, given), arm), given)
 	}
@@ -126,7 +126,7 @@ pattern_typed(pattern: Node, type: Term, s: TypingState, f: TypeFrame) as Node :
 inverse_pattern_typed(pattern: Call, type: Term, s: TypingState, f: TypeFrame) as Node := match pattern {
 	Call(called, parts) => {
 		if #parts > 1 { refused(pattern, "${called}${INVERSE_MARK} gives one value, so the pattern names one field of it") }
-		given = typed_form(placed_like(Call(fact_of(pattern, INVERSE)!, [with_fact(with_type_of(placed_like(symbol(WILDCARD), pattern), type), Fact.TypedHole, True)]), pattern), s, f, ø)
+		given = typed_form(placed_like(Call(fact_of(pattern, INVERSE)!, [with_fact(with_type_of(placed_like(symbol(WILDCARD), pattern), type), Fact.TypedHole, True)]), pattern), s, f)
 		base = base_of_optional(value_type(given)) ?? refused(pattern, "${called}${INVERSE_MARK} gives no optional, so it cannot say where ${called} does not fit")
 		with_type_of(with_fact(refitted(Call(called, parts.map(part => pattern_typed(part, base, s, f))), pattern), INVERSE, unboxed(given, base, pattern)), type)
 	}
@@ -245,7 +245,7 @@ shape_named(pattern: Node, s: TypingState) as Term? := shaped(word_term(text(fac
 names_subject_case(pattern: Node, type: Term, s: TypingState) as bool := pattern is symbol and case_named(type, pattern, s) != ø
 
 # The case of a name in an enum is returned, or ø where the type is no enum or has no such case.
-case_named(type: Term, name: Node, s: TypingState) as Node? := cases_of(record_named(s.records, type) ?? return ø).find(case => text(case_name(case)) == text(name) and (not has_fact(name, WITH_ENUM) or place_key(defined_at(name)) == place_key(case_name(case))))
+case_named(type: Term, name: Node, s: TypingState) as Node? := cases_of(record_named(s.records, type) ?? return ø).find(case => text(case_name(case)) == text(name) and (not has_fact(name, WITH_ENUM) or variable_key(name) == place_key(case_name(case))))
 case_in_enum_typed(name: Node, s: TypingState, subject: Term? = ø) as Node := case_typed_as(name, name, [], s, subject_holder(name, subject, s))
 /* the type a case pattern's value has on a subject of its enum: the subject's; of a case writing the member it gives,
    that member, or the subject's where the match finds the member's letters, `refl` on an `Equal(int, a, b)`;

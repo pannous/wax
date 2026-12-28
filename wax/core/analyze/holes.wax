@@ -52,7 +52,7 @@ level_answer_given(el: Elaboration, name: text, value: Level) := {
 	el.level_answers[name] = value
 }
 # a type the checker finds holds the answers found since: `x: T`, T's level answered after x was gone into
-elaboration(e: Environment, levels: list<text>) as Elaboration := elaboration_over(checker(e, levels))
+elaboration(e: Environment) as Elaboration := elaboration_over(checker(e, []))
 # Create an elaboration over a checker that already holds binders.
 elaboration_over(c: Checker) as Elaboration := {
 	el = Elaboration(c)

@@ -146,7 +146,7 @@ class TypingState {
 	resumed: map<int, Node> = {}
 	# the empty lists' item types a use has to settle, α1, α2 …, holes of the elaboration that answers them, by id
 	unknowns: map<int, Term> = {}
-	el: Elaboration = elaboration(TYPES.environment, [])
+	el: Elaboration = elaboration(TYPES.environment)
 	# Calls to functions typed only after their unknowns settle.
 	deferred: list<Deferred> = []
 	/* the instance each deferred call got once its unknowns settled, by the key of the one it was given till then: the
@@ -359,9 +359,9 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 	records_added(statements_in(program), s)
 	overloads_checked(if runs then defined else [], declared, words, s)
 	conditions_entered(conditions_typed(s), instances_keyed(s.functions), s)
-	library_typed = library_values(library).map(value => typed_form(value, s, top_frame(s), ø))
+	library_typed = library_values(library).map(value => typed_form(value, s, top_frame(s)))
 	noted = #widened
-	typed = try typed_form(program, s, top_frame(s), ø) catch (e: text) { refused_all(s, [e.message]) }
+	typed = try typed_form(program, s, top_frame(s)) catch (e: text) { refused_all(s, [e.message]) }
 	global_reads_checked(noted, s)
 	/* A build proves nothing (wiki/proof.md): where the provers answer, wax verify's, the library's laws tell the kernel
 	   what the words their statements call compute; only those calling a word the program
@@ -485,7 +485,7 @@ typed_like(n: Node, source: Node) as Node := if jumps(source) then jumping(n) el
    that fits it (core/rules/typed.wax); the code a typed rule's hole took as it is, once typed
    a type in type notation where a universe is wanted, the body of `vector(T, n: nat): Type := list<T> where #it == n`, is
    the type as a value, as a type's name is (names_type_value); a universe stays the kernel's to judge, `bad: Type := Type` */
-typed_form(n: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := termed(if typed_already(n) and (fact_of(n, TYPE) != ø or fact_of(n, Fact.TypedHole) is True) then n else if universe_level(expected) != ø and universe_written(n) == ø and is_type_written(n) then written_type_value(n, s, f) else kind_rewritten(readings_typed(n, s, f, expected) ?? form_typed(n, s, f, expected), s, f, expected), s, f)
+typed_form(n: Node, s: TypingState, f: TypeFrame, expected: Term? = ø) as Node := termed(if typed_already(n) and (fact_of(n, TYPE) != ø or fact_of(n, Fact.TypedHole) is True) then n else if universe_level(expected) != ø and universe_written(n) == ø and is_type_written(n) then written_type_value(n, s, f) else kind_rewritten(readings_typed(n, s, f, expected) ?? form_typed(n, s, f, expected), s, f, expected), s, f)
 form_typed(n: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := match n {
 	Block(statements) => block_typed(n, statements, s, f, expected)
 	Define(name, parameters, body) => n
@@ -506,7 +506,7 @@ form_typed(n: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := ma
 	Try(body, handler) => try_typed(n, body, handler, s, f, expected)
 	# a Case of a yes arm then a no arm is the If kernel/forms.wax writes, typed as one
 	Case(subject, arms) => {
-		parts = if_parts(n) ?? return case_typed(n, typed_form(subject, s, f, ø), arms, s, f, expected)
+		parts = if_parts(n) ?? return case_typed(n, typed_form(subject, s, f), arms, s, f, expected)
 		if_typed(n, parts.condition, parts.then_part, parts.else_part, s, f, expected)
 	}
 	Return(value) => return_typed(n, value, s, f)
@@ -515,7 +515,7 @@ form_typed(n: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := ma
 	Record(name, fields, variants) => s.records.items.find(record => place_key(record_declared(record)) == place_key(name)) ?? refused(n, "typing holds no record declared here: the pipeline lost it")
 	Key(head, Op.None, List(items, Bracket.Curly, separator)) => instance_typed(n, head, items, separator, s, f)
 	Key(head, Op.None, List(items, Less, separator)) => type_value(type_term(n), n, s)
-	Get(subject, key) => reflected(n, subject, key, s, f) ?? part_got(n, typed_form(subject, s, f, ø), key, s, f, expected)
+	Get(subject, key) => reflected(n, subject, key, s, f) ?? part_got(n, typed_form(subject, s, f), key, s, f, expected)
 	List(items, Square, separator) => list_typed(n, items, separator, s, f, expected)
 	List(items, Bracket.Curly, separator) => map_typed(n, items, separator, s, f, expected)
 	Item(subject, key) => item_typed(n, subject, key, s, f)
@@ -523,7 +523,7 @@ form_typed(n: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := ma
 	# a proof's word, `refl`, also where it names a library case, as Equal.refl, wherever its enum is not the type wanted
 	Symbol(name) => if PROOF_WORDS.contains(name) and (question_word(n, name) or expected != ø and is_bound(n, DefinitionKind.Case) and expected_holder(enum_declaring(s.records, n), expected, s) == ø) then proof_typed(n, name, expected) else name_typed(n, s, f, expected)
 	# a narrow float wanted is made of the numeral by its own word: `x: float32 = 1.5` (wiki/primitive.md)
-	Number(value) => if expected != ø and WORD_LAYOUTS.get(type_text(expected!)) == F32 then word_called(n, type_text(expected!), [typed_form(n, s, f, ø)], expected, s, f) else if value is int or has_fact(n, WHOLE_DIGITS) then with_type_of(n, if value is int then whole_type(n, value, expected) else INT_TERM) else if expected == FLOAT_TERM then with_type_of(n, FLOAT_TERM) else decimal_typed(n, s, f)
+	Number(value) => if expected != ø and WORD_LAYOUTS.get(type_text(expected!)) == F32 then word_called(n, type_text(expected!), [typed_form(n, s, f)], expected, s, f) else if value is int or has_fact(n, WHOLE_DIGITS) then with_type_of(n, if value is int then whole_type(n, value, expected) else INT_TERM) else if expected == FLOAT_TERM then with_type_of(n, FLOAT_TERM) else decimal_typed(n, s, f)
 	/* a type as a value, typed already (type_value), stays the type it denotes when a statement in a type's place is
 	   typed again as the kernel reads it (core/analyze/calls.wax statement_term) */
 	Text(value) => if has_fact(n, DENOTES) then n else if #value == 1 and expected != ø and type_text(expected!) == CODEPOINT_TYPE then with_type_of(refitted(Number(ord(value.codepoints#1)), n), CODEPOINT_TERM) else with_type_of(n, TEXT_TERM)
@@ -540,7 +540,7 @@ decimal_typed(n: Node, s: TypingState, f: TypeFrame) as Node := {
 	written = GLYPH_DECIMALS.keys.fold((text_of(fact_of(n, WRITTEN)) ?? "${n}").replace("_", ""), (digits, glyph) => digits.replace(glyph, GLYPH_DECIMALS[glyph]))
 	if fast_of(s) or written.contains("e") or written.contains("E") { return with_type_of(n, FLOAT_TERM) }
 	halves = written.split(".")
-	made = typed_form(placed_like(Call(fact_of(n, DECIMAL)!, [whole(halves.join("")), Number(#(halves#2))].map(part => placed_like(part, n))), n), s, f, ø)
+	made = typed_form(placed_like(Call(fact_of(n, DECIMAL)!, [whole(halves.join("")), Number(#(halves#2))].map(part => placed_like(part, n))), n), s, f)
 	if value_type(made) == FLOAT_TERM then with_type_of(n, FLOAT_TERM) else with_fact(made, DECIMAL, n)
 }
 # a whole numeral's type: the whole word wanted, `x: i32 = 5`, else int; refused where it does not fit the word's bits
@@ -649,7 +649,7 @@ block_typed(n: Node, written: list, s: TypingState, f: TypeFrame, expected: Term
 	}
 	typed_alone(statements, s)
 	# one ending in an assert gives no value, except where its proof is wanted
-	if typed is not empty and in_prop(value_type(typed.last)) and not in_prop(expected) { typed.add(typed_form(Empty, s, f, ø)) }
+	if typed is not empty and in_prop(value_type(typed.last)) and not in_prop(expected) { typed.add(typed_form(Empty, s, f)) }
 	block = refitted(Block(typed), n)
 	if typed is empty then block else typed_like(block, typed.last)
 }
@@ -680,9 +680,9 @@ given_in(loop: Node, s: TypingState) as list<text> := nodes_in(loop).flat_map(n 
 	_ => if is_changed(n, s) then variables_named(n) else []
 })
 # whether a name is a global some code gives another value than its first
-is_changed(n: Node, s: TypingState) as bool := is_bound(n, Global) and place_key(defined_at(n)) in s.changed_globals
+is_changed(n: Node, s: TypingState) as bool := is_bound(n, Global) and variable_key(n) in s.changed_globals
 # the variables code names, each by its definer's place
-variables_named(code: Node) as list<text> := nodes_in(code).filter(n => n is symbol and fact_of(n, DEFINED_AT) != ø).map(n => place_key(defined_at(n)))
+variables_named(code: Node) as list<text> := nodes_in(code).filter(n => n is symbol and fact_of(n, DEFINED_AT) != ø).map(variable_key)
 /* A statement whose value is a proof, `assert(n > 0)`, is known by the statements after it in its block, and a choice's
    answer where its other arm never finishes, `n != 0` after `if n == 0 { return 0 }`. */
 known_after(before: Entering?, typed: Node, f: TypeFrame) as Node := {
@@ -749,7 +749,7 @@ statement_read(statement: Node, s: TypingState, f: TypeFrame, expected: Term?) a
 	reads_entered(file_of(statement) ?? s.reading, s)
 	noted = #s.widened
 	# one that widens a name is left out, so one typing finds every name to widen before the program is typed again
-	try typed_form(statement, s, f, expected) catch (e: text) { if #s.widened == noted then raise e.message else typed_form(Empty, s, f, ø) }
+	try typed_form(statement, s, f, expected) catch (e: text) { if #s.widened == noted then raise e.message else typed_form(Empty, s, f) }
 }
 # A read applies where its word is seen: in the module declaring it and the files that use that module
 reads_entered(file: text, s: TypingState) := if file != s.reading {
@@ -848,24 +848,24 @@ part_got(n: Node, held: Node, key: Node, s: TypingState, f: TypeFrame, expected:
 setter_called(n: Node, held: Node, key: Node, value: Node, s: TypingState, f: TypeFrame) as Node? := {
 	record = record_named(s.records, value_type(held)) ?? return ø
 	if not key is text or field_named(record, key) != ø { return ø }
-	word_called(n, text(key), [held, typed_form(value, s, f, ø)], ø, s, f)
+	word_called(n, text(key), [held, typed_form(value, s, f)], ø, s, f)
 }
 # A value given to a name: its type the one the name holds, written or given before; the value expected it
 set_typed(n: Node, place: Node, value: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := match place {
 	Get(subject, key) => {
 		forgotten(path_key(place) ?? "", f)
-		held = typed_form(subject, s, f, ø)
+		held = typed_form(subject, s, f)
 		setter_called(n, held, key, value, s, f) ?? signal_set(n, part_got(place, held, key, s, f, ø), value, s, f) ?? varying_set(n, held, key, value, s, f) ?? item_set_typed(n, part_got(place, held, key, s, f, ø), value, s, f)
 	}
-	Item(subject, key) => item_set_typed(n, typed_form(place, s, f, ø), value, s, f)
+	Item(subject, key) => item_set_typed(n, typed_form(place, s, f), value, s, f)
 	# read already, by the typed rule that sets it: `m["k"].sort!`
 	Call(called, arguments) => item_set_typed(n, place, value, s, f)
-	_ => if is_bound(place, DefinitionKind.Field) then varying_set(n, typed_form(receiver_of(place), s, f, ø), Text(text(place)), value, s, f) ?? item_set_typed(n, typed_form(receiver_field(place), s, f, ø), value, s, f) else name_set_typed(n, place, value, s, f, expected)
+	_ => if is_bound(place, DefinitionKind.Field) then varying_set(n, typed_form(receiver_of(place), s, f), Text(text(place)), value, s, f) ?? item_set_typed(n, typed_form(receiver_field(place), s, f), value, s, f) else name_set_typed(n, place, value, s, f, expected)
 }
 # a variable or field holding a signal is written by its set, `count += 1`; ø for one given another signal and any other
 signal_set(n: Node, read: Node, value: Node, s: TypingState, f: TypeFrame) as Node? := {
 	if not got_from(read, s) { return ø }
-	given = typed_form(value, s, f, ø)
+	given = typed_form(value, s, f)
 	if record_named(s.records, value_type(given)) == record_named(s.records, value_type(read)) then ø else word_called(n, SET_WORD, [given, read], ø, s, f)
 }
 /* a field varying with a parameter, `item: T`, `items: list<T>`, given a value of its type in its holder, boxed as a
@@ -880,15 +880,15 @@ varying_set(n: Node, held: Node, key: Node, value: Node, s: TypingState, f: Type
 	if not letter_field(field, record) and not reads_fields(field) or [GETTER_WORD, SET_WORD].any(word => hooked(word, holder, s, f)) { return ø }
 	wanted = field_type_in(field, holder!, record)
 	given = typed_form(value, s, f, wanted)
-	refitted(Set(with_type_of(refitted(Get(held, key), n), if letter_field(field, record) then ANY_TERM else wanted), field_checked(given, field, holder!, record, value, s, f, fields: fields_of(record).map(each => typed_form(placed_like(Get(held, Text(text(declared_name(each)))), n), s, f, ø)))), n)
+	refitted(Set(with_type_of(refitted(Get(held, key), n), if letter_field(field, record) then ANY_TERM else wanted), field_checked(given, field, holder!, record, value, s, f, fields: fields_of(record).map(each => typed_form(placed_like(Get(held, Text(text(declared_name(each)))), n), s, f)))), n)
 }
 # a receiver's field named bare in a method, `c`, as the Get `self.c` (core/analyze/scope.wax receiver_fields)
 receiver_field(name: Node) as Node := placed_like(Get(receiver_of(name), Text(text(name))), name)
-receiver_of(name: Node) as Node := with_fact(with_binding(symbol(SELF_WORD), DefinitionKind.Parameter), DEFINED_AT, fact_of(name, DEFINED_AT) ?? refused(name, "a receiver's field is bound"))
+receiver_of(name: Node) as Node := with_definer(symbol(SELF_WORD), DefinitionKind.Parameter, fact_of(name, DEFINED_AT) ?? refused(name, "a receiver's field is bound"))
 /* A type a later line gives a name whose type wax guessed from its first value: the program is typed again, the name
    holding it from that first value on (core/rules/typed.wax, wiki/type.md). */
 class WiderType { key: text; type: Term; at: Node }
-widening_of(name: Node, s: TypingState) as WiderType? := s.widened.reverse.find(each => each.key == place_key(defined_at(name)))
+widening_of(name: Node, s: TypingState) as WiderType? := s.widened.reverse.find(each => each.key == variable_key(name))
 widened_type(name: Node, s: TypingState) as Term? := (widening_of(name, s) ?? return ø).type
 # the name holds the type these and its last widening join in, any where that is a union, or the collection it holds has items of it; no where that is no news, and for a parameter, whose type its function or the call gives
 widened(name: Node, types: list<Term?>, at: Node, s: TypingState, collection: Term? = ø) as bool := {
@@ -896,7 +896,7 @@ widened(name: Node, types: list<Term?>, at: Node, s: TypingState, collection: Te
 	joined = filled(s.el, joined_all(types + [if collection == ø or late == ø then late else arguments(late!).last].filter(type => type != ø), s) ?? return no)
 	item = if is_union(joined) then ANY_TERM else joined
 	type = if collection == ø then item else apply_all(head(collection!), arguments(collection!).take(#arguments(collection!) - 1) + [item])
-	if is_bound(name, DefinitionKind.Parameter) or place_key(defined_at(name)) in s.fixed or has_unknowns(type, s.el) or late == type then no else { s.widened.add(WiderType(place_key(defined_at(name)), type, at)); yes }
+	if is_bound(name, DefinitionKind.Parameter) or variable_key(name) in s.fixed or has_unknowns(type, s.el) or late == type then no else { s.widened.add(WiderType(variable_key(name), type, at)); yes }
 }
 items_widened(held: Node, given: Term?, at: Node, s: TypingState) := if is_variable(held) and type_word(value_type(held)!) in COLLECTION_WORDS then widened(held, [arguments(value_type(held)!).last, given], at, s, value_type(held))
 name_set_typed(n: Node, place: Node, value: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
@@ -908,13 +908,13 @@ name_set_typed(n: Node, place: Node, value: Node, s: TypingState, f: TypeFrame, 
 	# a statement written is the truth it holds under the function's Γ, as a law's own statement is, which a `by` proves
 	written = if said != ø and is_family_call(said!) then type_read(said!, f, s) else if is_statement_written(said) and f.gamma != ø then statement_held(said, f, f.gamma!, s) else if read == ø then ø else opened(letters_given(read!, f.letters), s)
 	declared = if written != ø and shaped(written, s) == ANY_TERM and not is_changed(name, s) then ø else written
-	key = place_key(defined_at(name))
+	key = variable_key(name)
 	if is_bound(name, Global) and f.typed_function != ø and not key in f.sets { f.sets += [key] }
 	if declared != ø or is_kind_word(fact_of(n, Fact.Assigns), DefinitionKind.Local) { s.fixed.add(key) }
 	wanted = if declared != ø then shaped(declared, s) else variable_type(name, s, f) ?? widened_type(name, s)
 	# a type written where the name holds another is a binding of its own, as a value of another type is
 	if declared != ø and not is_definer(name) and not key in s.unset and (variable_type(name, s, f) ?? wanted!) != wanted! { rebound(name, s, f) }
-	signalled = if declared == ø and wanted != ø and not is_definer(name) then signal_set(n, typed_form(name, s, f, ø), value, s, f) else ø
+	signalled = if declared == ø and wanted != ø and not is_definer(name) then signal_set(n, typed_form(name, s, f), value, s, f) else ø
 	if signalled != ø { return signalled! }
 	# a list keeps its own items' type where they do not fit the type guessed from the name's first list
 	guessed: Term? = if item_type(wanted) != ø and not key in s.fixed then wanted else ø
@@ -939,7 +939,7 @@ name_set_typed(n: Node, place: Node, value: Node, s: TypingState, f: TypeFrame, 
 	   `set(to: 5, of: x)`, else is a binding of its own (core/analyze/flow.wax), unless the name keeps its type */
 	fitted = if wanted == ø then given else try converted(given, wanted, s, n, NAME_HOLDS, f) catch (e: text) {
 		try converted(got(given, s, f), wanted, s, n, NAME_HOLDS, f) catch (unread: text) {
-			try return word_called(n, SET_WORD, [given, typed_form(name, s, f, ø)], ø, s, f) catch (unset: text) {
+			try return word_called(n, SET_WORD, [given, typed_form(name, s, f)], ø, s, f) catch (unset: text) {
 				if key in s.fixed { raise e.message }
 				if is_bound(name, Global) and f.typed_function != ø { widened(name, [wanted, type], n, s) }
 				rebound(name, s, f)
@@ -1015,7 +1015,7 @@ called_reads(chosen: TypedFunction, at: Node, s: TypingState, f: TypeFrame) := {
 		f.late += chosen.late.filter(name => not read_late(name, f))
 		return
 	}
-	pending = chosen.late.filter(name => place_key(defined_at(name)) in s.unset)
+	pending = chosen.late.filter(name => variable_key(name) in s.unset)
 	if pending {
 		refused(at, "this call runs code that reads ${pending#1} before the statement that gives it its value: give ${pending#1} its value before this call runs")
 	}
@@ -1061,7 +1061,7 @@ name_typed(n: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 	if is_bound(n, DefinitionKind.Case) and (case != ø or not kernel_meant(n, expected)) {
 		return case_call_typed(case ?? n, case ?? n, [], s, f, expected)
 	}
-	if is_bound(n, DefinitionKind.Field) { return typed_form(receiver_field(n), s, f, ø) }
+	if is_bound(n, DefinitionKind.Field) { return typed_form(receiver_field(n), s, f) }
 	letter = letter_function(n, s, f)
 	if letter != ø { return if fact_of(letter!, DENOTES) != ø then letter! else name_typed(letter!, s, f, expected) }
 	if names_type_value(n, expected, s) { return type_value(type_term(n), n, s) }
@@ -1080,7 +1080,7 @@ name_typed(n: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 	type = variable_type(n, s, f) ?? read_before_given(n, s, f)
 	if is_bound(n, Global) and f.typed_function != ø {
 		s.function_globals += [n]
-		if place_key(defined_at(n)) in s.unset and not read_late(n, f) { f.late += [n] }
+		if variable_key(n) in s.unset and not read_late(n, f) { f.late += [n] }
 	}
 	n = read_bound(n, f)
 	if f.gamma != ø { current_checked(n, f.gamma!) }
@@ -1093,9 +1093,9 @@ is_law(definition: Signature, s: TypingState) as bool := match define_of(definit
    (wiki/Footguns.md: free variables are read at call time): of a type its statement settles */
 read_before_given(n: Node, s: TypingState, f: TypeFrame) as Term? := {
 	if not is_bound(n, Global) or f.typed_function == ø { return ø }
-	type = widened_type(n, s) ?? type_to_give(place_key(defined_at(n)), s, f) ?? unknown_type(s)
+	type = widened_type(n, s) ?? type_to_give(variable_key(n), s, f) ?? unknown_type(s)
 	remembered(n, type, s, f)
-	s.unset += [place_key(defined_at(n))]
+	s.unset += [variable_key(n)]
 	type
 }
 # the last statement giving each global its value, held for a function that reads it before
@@ -1106,7 +1106,7 @@ type_to_give(key: text, s: TypingState, f: TypeFrame) as Term? := {
 	giver = s.givers.get(key) ?? return ø
 	s.givers.remove(key)
 	if declared_type(giver) != ø { return shaped(type_term(declared_type(giver)!), s) }
-	match giver { Set(place, value) => if nodes_in(value).any(n => is_bound(n, Global) and has_unknowns(type_keyed(place_key(defined_at(n)), s.globals) ?? unknown_type(s), s.el)) then ø else value_bearing(value_type(typed_form(value, s, TypeFrame(typed_function: f.typed_function), ø))); _ => ø }
+	match giver { Set(place, value) => if nodes_in(value).any(n => is_bound(n, Global) and has_unknowns(type_keyed(variable_key(n), s.globals) ?? unknown_type(s), s.el)) then ø else value_bearing(value_type(typed_form(value, s, TypeFrame(typed_function: f.typed_function)))); _ => ø }
 }
 /* A path's read as a condition around finds it: an optional's value where it is known present, `x!`, a boxed value of
    the type it is known to hold (both, for an int?? known an int), a value of a type read as that one read so, `text(c)` of a char found a text; as it is
@@ -1137,7 +1137,7 @@ unboxed(read: Node, type: Term, at: Node) as Node := with_type_of(placed_like(Pr
    a written place, `types#1`, and the place a condition gives its value, `(x = v) is int`; ø for any other form. A path
    is found until something gives it, or a path it is part of, a new value. */
 path_key(n: Node) as text? := match n {
-	Symbol(name) => if is_variable(n) then place_key(defined_at(n)) else ø
+	Symbol(name) => if is_variable(n) then variable_key(n) else ø
 	Get(subject, key) => "${path_key(subject) ?? return ø}${path_step(key) ?? return ø}"
 	Set(place, value) => path_key(place)
 	_ => ø
@@ -1166,7 +1166,7 @@ names_constant(n: Node, expected: Term?, s: TypingState) as bool := {
 # A name's binding keeps the program's globals, or the frame's locals and parameters.
 variables_of(name: Node, s: TypingState, f: TypeFrame) as list<Binding> := if is_bound(name, Global) then s.globals else f.variables
 remembered(name: Node, type: Term, s: TypingState, f: TypeFrame) := {
-	first = place_key(defined_at(name))
+	first = variable_key(name)
 	forgotten(first, f)
 	definer = rebound_definer(name, f.bound)
 	variables_added(name, Binding(if definer == ø then first else place_key(definer!), type), s, f)
@@ -1184,8 +1184,10 @@ type_keyed(key: text, bindings: list<Binding>) as Term? := (bindings.find(each =
 # The type a surrounding condition finds for a variable, or ø if none finds it.
 found_type(key: text, present: list<Finding>) as Term? := (present.find(finding => finding.key == key) ?? return ø).type
 defined_at(name: Node) as Node := fact_of(name, DEFINED_AT) ?? undefined_refused(name)
+# the key of the variable a name means, by the name that defines it
+variable_key(name: Node) as text := place_key(defined_at(name))
 # whether a name is the one that defines its variable, its first value rather than a change
-is_definer(name: Node) as bool := place_key(name) == place_key(defined_at(name))
+is_definer(name: Node) as bool := place_key(name) == variable_key(name)
 
 /* A case of an enum, `Dime`, or a case given its fields' values, `Circle(3)`: a value of the enum's type
    of the enum's letters as its values bind them, as a call binds a definition's (letters.wax letters_bound) */
@@ -1236,7 +1238,7 @@ case_typed_as(n: Node, called: Node, given: list, s: TypingState, holder: Term? 
    of another module), none when neither says one */
 prim_typed(n: Node, operation: Node, arguments: list, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 	# A primitive written by the typing stage, a test or a checked cast, keeps its type.
-	given = arguments.map(argument => typed_form(argument, s, f, ø))
+	given = arguments.map(argument => typed_form(argument, s, f))
 	typed = with_type_of(refitted(Prim(operation, given), n), value_type(n) ?? row_type(text(operation)) ?? (if wants_value(expected) then expected else ø))
 	with_closed_term(typed, given, s, f)
 }

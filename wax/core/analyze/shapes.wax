@@ -78,7 +78,7 @@ shaped_key(n: Node, s: TypingState) as Node := match n {
 	_ => n
 }
 # A field given only its default, `at = 0`, has the default's type, as a parameter does (wiki/class.md).
-default_typed(name: Node, default: Node, s: TypingState) as Node := if declared_type(name) != ø then name else refitted(Key(name, Colon, written_of(value_of(typed_form(default, s, TypeFrame(), ø), "to give the field"))), name)
+default_typed(name: Node, default: Node, s: TypingState) as Node := if declared_type(name) != ø then name else refitted(Key(name, Colon, written_of(value_of(typed_form(default, s, TypeFrame()), "to give the field"))), name)
 
 /* The builder of a declared pattern of this name, which its taken shape and holes mark (core/rules/patterns.wax
    pattern_builder); ø for any other name */
@@ -128,7 +128,7 @@ pattern_part(n: Node, typed: Node, key: Node, s: TypingState, case: Node? = ø) 
 	if not (form_parts(taken, taken) ?? []).contains(symbol(HOLE_SIGN + text(key))) { return ø }
 	# The variable's id is the read's place: typing counts no definers.
 	definer = with_fact(placed_like(symbol(text(key)), n), DEFINER, Text("${file_number(file_of(n) ?? "")}@${line_of(n)}:${column_of(n)}"))
-	part = with_fact(with_binding(definer, DefinitionKind.Local), DEFINED_AT, definer)
+	part = with_definer(definer, DefinitionKind.Local, definer)
 	# read on the case's enum, a value of another case has no such field
 	others = if case == ø or #cases_of(record_named(s.records, enum)!) == 1 then [] else [Arm(symbol(WILDCARD), field_missing(key, n, s))]
 	placed_like(Case(typed, [Arm(shape_marked(bound_shape(substituted(taken, HOLE_SIGN + text(key), part), enum, s), type, s), part)] + others), n)
@@ -160,7 +160,7 @@ bound_shape(taken: Node, enum: Term, s: TypingState) as Node := {
 	}
 }
 # a case's name as the case of that name in this enum, whatever else has the name; any other name as it is
-case_bound(name: Node, enum: Term, s: TypingState) as Node := with_fact(with_binding(name, DefinitionKind.Case), DEFINED_AT, case_name(case_named(enum, name, s) ?? return name))
+case_bound(name: Node, enum: Term, s: TypingState) as Node := with_definer(name, DefinitionKind.Case, case_name(case_named(enum, name, s) ?? return name))
 /* A kind word after `is` on a value of an enum, `n is symbol` on a Node: the enum's case of that name in lower case,
    as a shape (wiki/Footguns.md "Tiny surprises"); ø where the value is of no enum or no case is named so */
 kind_named(word: Node, type: Term?, s: TypingState) as Term? := {

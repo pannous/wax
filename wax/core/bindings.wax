@@ -48,6 +48,8 @@ enum DefinitionKind { Local, Parameter, Capture, Global, Function, Library, Case
 kind_word(kind: DefinitionKind) as text := ascii_lower(text(kind))
 is_kind_word(word: Node?, kind: DefinitionKind) as bool := match word { Symbol(name) => name == kind_word(kind); _ => no }
 with_binding(n: Node, kind: DefinitionKind) as Node := with_fact(n, BINDING, symbol(kind_word(kind)))
+# a name of this kind bound to the name that defines it
+with_definer(n: Node, kind: DefinitionKind, definer: Node) as Node := with_fact(with_binding(n, kind), DEFINED_AT, definer)
 is_bound(n: Node, kind: DefinitionKind) as bool := is_kind_word(fact_of(n, BINDING), kind)
 # A name names a function when it refers to a function in the program or the library.
 names_function(n: Node) as bool := is_bound(n, DefinitionKind.Function) or is_bound(n, DefinitionKind.Library)
@@ -138,7 +140,7 @@ letters_marked(type: Node, earlier: list<Node>) as Node := {
    parameter, a type parameter's word its letter (core/analyze/terms.wax held_read) */
 parameters_marked(type: Node, earlier: list<Node>) as Node := {
 	named = if type is symbol then earlier.find(each => text(declared_name(each)) == text(type)) else ø
-	if named == ø then rebuilt(type, part => parameters_marked(part, earlier)) else if is_type_parameter(named!) then letters_marked(type, earlier) else with_fact(with_fact(with_binding(type, DefinitionKind.Parameter), DEFINED_AT, declared_name(named!)), PARAMETER_TYPE, declared_type(named!) ?? Empty)
+	if named == ø then rebuilt(type, part => parameters_marked(part, earlier)) else if is_type_parameter(named!) then letters_marked(type, earlier) else with_fact(with_definer(type, DefinitionKind.Parameter, declared_name(named!)), PARAMETER_TYPE, declared_type(named!) ?? Empty)
 }
 # A parameter holds a type when its declared type is a universe.
 is_type_parameter(parameter: Node) as bool := declared_type(parameter) != ø and universe_written(declared_type(parameter)!) != ø
