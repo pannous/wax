@@ -2,7 +2,7 @@
 
 A program built with proofs keeps its exact results and loses the checks it provably does not need.  
 
-**In short.** The mechanism exists: a proved condition already replaces its call. Ints and list items can use it, for about 45 lines in core, kernel and types together. It clears tight loops over a list or a bounded count. In the three real samples counted below it clears 0 of 20 hot checks, because their loops write lists or take values with no known bound. Recommended instead: cheaper checks for every program, without proofs (section 7). They save 28 to 60 % of the instructions in four of five programs measured, two of the three samples among them. Step 1 comes after them, since the wiki promises it; the later steps only when a real program gains from them.  
+**In short.** The mechanism exists: a proved condition already replaces its call. Ints and list items can use it, for about 45 lines in core, kernel and types together. It clears tight loops over a list or a bounded count. In the three real samples counted below it clears 0 of 20 hot checks, because their loops write lists or take values with no known bound. Recommended instead: cheaper checks for every program, without proofs (section 7). A, B and C there save 28 to 71 % of the instructions in four of five programs measured, two of the three samples among them. Step 1 comes after them, since the wiki promises it; the later steps only when a real program gains from them.  
 
 ## Where the time goes  
 
@@ -94,13 +94,21 @@ Native programs, in G instructions; the output is the same in every variant:
 
 A is built from wax's source. C is a mark set in the written C by a script, before the C compiler reads it, not yet by wasm2c-gc. The three samples run on larger input: a sieve to 3 000 000, two texts of about 300 characters, a picture of 800 × 500 made but not saved.  
 
-**B is not worth its core lines beside C.** Changed by hand in the built module, with C: reads 6.12 → 5.92, sieve 0.83 → 0.75, levenshtein and image nothing (image and sum compared with A by hand as well). Without C it seems to save a quarter to a third, but that is the frame of C's slow path again, which C removes for every check at once.  
+**B beside step 1.** Both changed by hand in the built module, with A by hand and C:  
+
+| | reads | sieve | levenshtein | image |  
+|---|---|---|---|---|  
+| A and C | 6.11 | 0.83 | 1.86 | 1.16 |  
+| with B | 2.92 | 0.59 | 1.86 | 1.16 |  
+| with step 1 everywhere | 2.82 | 0.51 | 1.85 | 1.05 |  
+
+The last row is a bound: the sign test, both steps and the count check are gone from every list read and write, also where nothing proves them, and the array's own check stays. Of these programs only reads can be proved (section 5). B gives it nearly the same without a proof, and helps sieve too. The one comparison is what counts: a range test followed by the count check gains only 3 % on reads.  
 
 **What does not help:** plain calls in place of tail calls (with A, sum 7.12: C then inlines the slow path whole), a function of its own for the correction of a negative remainder (C inlines it back), and `--no-inline=carried_*` in wasm-opt alone, as C inlines again.  
 
 **levenshtein** spends about 97 % of its time looking for a character by its place. The library remembers the last place found, but of one text only, and the program reads two in turn, so every read starts at the front (`character_offset`, types/texts.wax). With the last two texts remembered, by hand in the program: 1.86 → 0.126, and 220 → 2.6 for texts five times as long.  
 
-**Order:** A, then C, and the two remembered texts beside them. B only if a program shows a gain that C does not give.  
+**Order:** A, then C, then B, and the two remembered texts beside them. After B, step 1 saves 3 % on reads, so the promise of the wiki speaks for it, not speed.  
 
 ## Proven laws as rewrites  
 
