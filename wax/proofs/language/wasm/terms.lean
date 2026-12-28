@@ -2,6 +2,7 @@
 import loaded
 import opened
 import same
+import finished
 namespace Language.Wasm
 open _root_.Wasm Language.Forms Language.Kernel
 variable [Hosted]
@@ -46,22 +47,12 @@ rests_on terms_spelled
 rests_on terms_serve
 rests_on terms_refusing
 
-/-- Where the module puts a function of this key, and its type. -/
-noncomputable abbrev placeOf (key : String) : Signature := ((module.program.entries.lookup key).map (·.1)).getD ⟨0, [], .nothing⟩
-/-- The module has a function of this key whose code is what its forms compile to, of this type. -/
-def Emitted (key : String) (takes : List Ty) (gives : Ty) : Prop :=
-  placeOf key ∈ (moduleOf exported module.program.places module.program.entries).functions key ∧ (placeOf key).takes = takes ∧ (placeOf key).gives = gives
-noncomputable instance {key : String} {takes : List Ty} {gives : Ty} : Decidable (Emitted key takes gives) := inferInstanceAs (Decidable (_ ∧ _ ∧ _))
+/-- The module's own function of this key: its place, that its code is what its forms compile to, and a finished call of it. -/
+noncomputable abbrev placeOf (key : String) : Signature := placeAmong module.program.entries key
+abbrev Emitted (key : String) (takes : List Ty) (gives : Ty) : Prop := EmittedAmong exported module.program.places module.program.entries key takes gives
+abbrev Finished {functions : Array funcinst} : Heap functions → moduleinst → List Int → State → String → List Ty → List Value → config → _root_.Wasm.result → Prop := FinishedAmong module.program.places module.program.entries
 
 variable {functions : Array funcinst} {m : moduleinst} {stop : config} {result : result} {kept : List Int} {heap : Heap functions} {before : State} {key : String} {takes : List Ty} {given : Ty} {values : List Value}
-
-/-- A call of the module's function of this key, from outside, on words that stand for these values, that came to its end in fewer than 2^62 steps, in whatever order they came:
-    the module's functions stand in the store, whose objects and globals are the state's, and the heap serves them. -/
-structure Finished (heap : Heap functions) (m : moduleinst) (kept : List Int) (before : State) (key : String) (takes : List Ty) (values : List Value) (stop : config) (result : _root_.Wasm.result) : Prop where
-  installed : Installed functions m module.program.entries
-  serves : heap.Serves m module.program.places (.machine kept)
-  came : ∃ (s : Memory) (address : funcaddr) (words : List val) (start : config) (steps : Nat), m.FUNCS[(placeOf key).place.toNat]? = some address ∧ heap.ready s ∧ Held heap before.objects before.globals before.world s ∧
-    StandAll heap s takes values words ∧ Invoke_ s address words.reverse start ∧ Takes steps start stop ∧ steps < 2 ^ 62 ∧ stop.2 = result_to_instrs result
 
 /-- A finished call of `level_same`'s emitted code answers whether the two levels are one, for all levels. -/
 theorem level_same_in_wasm (a b : Level) (call : Finished heap m kept before (key% "level_same (Level, Level) -> bool") [.enum "Level", .enum "Level"] [a.held, b.held] stop result) :
@@ -76,7 +67,7 @@ rests_on level_same_in_wasm
 
 /-- The call gave a value that holds so, in a store whose objects are the ones before and new ones; or its run needs more room than a machine has: an int of 2 ^ 30 bits, a list as long. -/
 def Gave (heap : Heap functions) (kept : List Int) (before : State) (key : String) (given : Ty) (values : List Value) (stop : config) (result : _root_.Wasm.result) (holds : List Object → Value → Prop) : Prop :=
-  (∃ after, Runs (exported.within (.machine kept)) before key values after (.stuck unsaid)) ∨
+  Cramped exported kept before key values ∨
   ∃ (after : Memory) (more : List Object) (value : Value) (answer : List val), stop.1.1 = after ∧ Held heap (before.objects ++ more) before.globals before.world after ∧ result = .VALS answer ∧
     holds (before.objects ++ more) value ∧ Stands heap after given value answer
 /-- A finished call of emitted code gives what its forms give. -/
