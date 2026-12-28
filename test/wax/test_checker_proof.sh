@@ -2,9 +2,11 @@
 # The theorems about the kernel's own checker (notes/language-proof.md "Checker"): the compiled forms of wax/kernel/typing.wax
 # exported as Lean's Program, and Lean checks that what `type_of` and `equal` answer follows from the kernel's rules.
 # one at a time: lean
+# seconds: 7200
 proof=checker_proof
 source "$(dirname "$0")/lean_modules.sh"
-large=(shapes checker_constants equating firing walking occurring matching opening same)  # each takes 3 GB and more
+LEAN_JOBS=2  # a large module takes up to 6.6 GB, any other up to 2.1 GB
+large=(shapes checker_constants equating firing walking occurring matching opening same iota fresh_environment fixed_door quotients_told quotient_parts ints_declared found counts_declared licensing)
 
 cp "$language"/checker/*.lean "$modules/"
 # the shared modules these stand on, read against this program's own forms
