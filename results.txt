@@ -1,0 +1,359 @@
+✓ a stack gives its last item first
+✓ a queue gives its first item first
+✓ a priority queue gives its smallest first
+✓ the items of an intersection
+✓ a deque takes and gives at both ends
+✓ an empty stack refuses pop
+✓ a counter counts each value
+✓ an LRU cache forgets its least recently used key
+✓ a push into a full ring drops its oldest item
+✓ a set is read as the list of its values
+✓ a queue is read as the list of its items
+✓ a collection without items is empty
+— took 2 s
+— ran to its end
+✓ a list, a text and an optional are conditions by their truthiness
+✓ an optional tested bare is its value where present: plus_one(2)
+✓ an optional tested bare is its value where present: plus_one(ø)
+✓ 0, 0.0, an empty text or list and a missing value are empty, and falsy: text(0 is empty) + " " + text(0.0 is empty) + " " + text("" is empty) + " " + text([] is empty) + " " + text(missing is empty) + " " + text(3 is empty)
+✓ 0, 0.0, an empty text or list and a missing value are empty, and falsy: (if 0 then "t" else "f") + (if [1] then "t" else "f") + (if "" then "t" else "f")
+✓ an optional holding 0 is falsy
+✓ a guard whose block never finishes leaves the variable present for the statements after it, in a loop's body too: reads_of(5)
+✓ a guard whose block never finishes leaves the variable present for the statements after it, in a loop's body too: reads_of(0)
+✓ a guard whose block never finishes leaves the variable present for the statements after it, in a loop's body too: counted(2)
+✓ a guard whose block never finishes leaves the variable present for the statements after it, in a loop's body too: counted(0)
+✓ a guard inside a loop's body or a try's part narrows only there: after them the variable may still be missing: looped(0) + " " + looped(5)
+✓ a guard inside a loop's body or a try's part narrows only there: after them the variable may still be missing: tried(0) + " " + tried(5)
+✓ a guard inside a loop's body or a try's part narrows only there: after them the variable may still be missing: handled(0) + " " + handled(5)
+✓ a variable given a new value after its guard may be missing again
+✓ a guard of either test, a or b, leaves what neither finds for the statements after it: read_either(5)
+✓ a guard of either test, a or b, leaves what neither finds for the statements after it: read_either(0)
+✓ a guard of either test, a or b, leaves what neither finds for the statements after it: read_either(9)
+✓ a condition of a test and a list, a and xs, is yes when the test holds and the list has items
+✓ no before a value tests it for emptiness, no alone is the literal: told
+✓ no before a value tests it for emptiness, no alone is the literal: [text(b) + " " + text([1, ø].contains(ø))]
+✓ a condition finds a field of a variable present as it finds the variable
+✓ what a condition finds of a variable holds in a function value that captures it
+✓ a shape test narrows an optional value to the shape, as it does a present one
+✓ a condition finds an item at a written place present, on the right of an or too: first_or([4, ø])
+✓ a condition finds an item at a written place present, on the right of an or too: first_or([ø, 2])
+✓ a condition finds an item at a written place present, on the right of an or too: first_or([-3])
+✓ a is not b is not (a is b): five is not empty
+✓ a is not b is not (a is b): no_items is not empty
+✓ a is not b is not (a is b): 3 is not text
+✓ a comparison with ø tests whether the value is missing, whatever its type compares by
+✓ a variable named as a rule's word leaves the rule's word alone: escape_text(ø)
+✓ a variable named as a rule's word leaves the rule's word alone: escape_text(1)
+✓ a variable named as a rule's word leaves the rule's word alone: text(missing == ø)
+✓ a variable holding a condition carries what the condition found: tally_of(Tally(4))
+✓ a value or a condition, as a condition, reads the value's truthiness: while waiting or n < 2
+✓ a or b is a's value when a is not empty
+✓ a list made empty and grown by +=
+✓ a condition reads an or of lists by the result's truthiness: either_list([], [1]) + " " + either_list([], [])
+✓ an or of a list and a bool reads each value by its own truth: valued([], no) + " " + valued([], yes)
+— took 1 s
+— ran to its end
+✓ the end of a range is read once, before the first round
+✓ for over a range without a name gives each number as it, .. excluding the end
+✓ ... includes the end
+✓ upto excludes the end
+✓ a function's loop adds to its list with +=
+✓ a for loop without a name gives it
+✓ for each names its item
+✓ for each walks the units a word gives
+✓ for each walks a map by its keys
+✓ a comprehension over a text gives its characters
+✓ a comprehension over a map gives its keys
+✓ a comprehension walks a program's own class as a loop does
+✓ where after a loop's list takes the items its condition holds for
+✓ where after a loop's list takes the items of a class
+✓ where after a loop's range takes the numbers its condition holds for
+✓ where after a loop's text takes the characters its condition holds for
+— took 0 s
+— ran to its end
+✓ every item fits a test
+✓ an item fits a test
+✓ a list holds an item
+✓ texts joined by a separator
+✓ an item's position, 0 for none: [10, 20].index_of(20)
+✓ an item's position, 0 for none: [10, 20].index_of(5)
+✓ the first item that fits a test
+✓ two lists joined: #joined
+✓ two lists joined: joined#3
+✓ each item's result
+✓ the items that fit a test
+✓ the items of optionals that hold a value
+✓ each item's list of results, joined
+✓ an item in a list: 2 in [1, 2]
+✓ an item in a list: 5 in [1, 2]
+✓ the items combined from a first value
+✓ a row in brackets is a list: [1, 2 / 3, 4] holds two rows: #rows
+✓ a row in brackets is a list: [1, 2 / 3, 4] holds two rows: rows#2#1
+✓ rows of keys in braces are one map
+✓ a slice takes the items at a range's places, counting from 0, up to the list's end: #sliced
+✓ a slice takes the items at a range's places, counting from 0, up to the list's end: sliced#1
+✓ an empty list takes its item type from what is added: doubles#3
+✓ an empty list takes its item type from what is added: #squares(4)
+✓ an empty list takes its item type from what is added: counted([])
+✓ an empty list nothing adds to counts no items: #[]
+✓ an empty list nothing adds to counts no items: count_before
+✓ an empty list nothing adds to counts no items: #nothing_added
+✓ a one-letter text beside texts is a text
+✓ the first items of a list, and the rest after them
+✓ a list's items summed
+✓ a list sorted by a key, equal keys in their order
+✓ an empty list typed by its later use: added_later.sum()
+✓ an empty list typed by its later use: #never_added
+✓ a list sorted by a key named by
+✓ a list's items spread into another list: #spread
+✓ a list's items spread into another list: spread#5
+✓ a list's last item
+✓ a list of lists shown and searched, each word typed for its item type
+✓ an empty list beside lists of ints is one too
+✓ a list's text is its items' texts in brackets: text([1, 2, 3])
+✓ a list's text is its items' texts in brackets: text([[1], [2, 3]])
+✓ a list's count, also written length or size: counting.count
+✓ a list's count, also written length or size: counting.length
+✓ a list's count, also written length or size: [1].size
+✓ two lists are equal when their items are, in order: [1, 2] == [1, 2]
+✓ two lists are equal when their items are, in order: [1, 2] == [2, 1]
+✓ two lists are equal when their items are, in order: ["a"] != ["a", "b"]
+✓ a list's items joined by their texts
+✓ a copied list grows apart from the first: #original
+✓ a copied list grows apart from the first: #copied
+✓ += grows a list in place: grown += [5, 6] and grown += 7
+✓ + makes a new list: [#grown, #appended]
+✓ += on an empty list is + on it: started += [5 6]
+✓ += on a list of anything is + on it: anything += [5 6]
+✓ a field's [] is each instance's own list: second_bag.items after first_bag.items += [1]
+✓ a list's items without their repeats, each where it first appears
+✓ an optional value is in a list when it is there, a missing one in none: found(2) in [1, 2]
+✓ an optional value is in a list when it is there, a missing one in none: found(3) in [1, 2]
+✓ an optional value is in a list when it is there, a missing one in none: found(0) in [1, 2]
+✓ an optional value is in a list when it is there, a missing one in none: [1, 2].contains(found(1))
+✓ a missing value is in a list that holds a missing value: found(0) in [found(1), found(0)]
+✓ a missing value is in a list that holds a missing value: found(0) in [found(1)]
+✓ a list finds its first item that fits a test, none when no item does
+✓ a list of optional ints takes an int, which it holds as an int?: #optionals
+✓ a list of optional ints takes an int, which it holds as an int?: optionals#3 ?? 0
+✓ an empty list where an optional list is the result is a list of the item type it holds
+✓ a function of any list called on a list before its item type settles and on one of that type is one function: emptiness_before#1
+✓ a function of any list called on a list before its item type settles and on one of that type is one function: emptiness_before#2
+✓ a function of any list called on a list before its item type settles and on one of that type is one function: empty(unsettled)
+✓ a list of a shape's values joins a list of the type it narrows
+✓ a program's own length and count are two names; size still reads as count
+✓ a list of items that have an order sorts by itself
+✓ a list sorted by a comparison
+✓ a slice by indexes, xs[1:3]
+✓ a slice by expressions, xs[start - 1: end - 1] and xs[0:end - 3]
+✓ a key's value takes the rest of its phrase, glued or not
+✓ a slice open at its end, xs[1:] and xs[end - 2:]
+✓ reverse gives the items in the other order, a new list
+✓ min and max of a list: its least and greatest item
+✓ the library's # read through an item
+✓ product of a list, of ints and of floats
+✓ ø added to a list of optionals
+✓ a list's text quotes its texts, as show does
+✓ items chained after a call with a named block argument
+✓ a list started empty is the list of what is added, for a generic too
+✓ a list<any> parameter takes a list<int>
+✓ a slice is the list of its items
+✓ a slice of a slice
+✓ an item set in a slice changes the slice
+✓ an item set in a slice leaves the list it is cut from
+✓ an item added to a slice ends the slice
+✓ an item added to a slice leaves the list it is cut from
+✓ an item set in the list leaves a slice cut from it
+✓ an item added to the list leaves a slice cut from it
+✓ a slice's item popped is its last
+✓ an item popped from a slice leaves the list it is cut from
+✓ a bare list parameter given an empty list nothing settles: vacant([])
+✓ an empty list filled from a bare list parameter, its function's result the body's: #gathered([1, 2])
+✓ an if's arms join before a letter takes them: a list<Node> through an arm narrowed to a Symbol
+✓ a slice and the list it is cut from each add after the list grew
+✓ an item added where a slice still sees the list leaves the slice
+✓ each runs a function on every item
+✓ a plural type word is a list of its singular
+✓ a plural type word is a list also where a function has the word
+✓ a declared type is itself before the plural of another
+✓ a plain number is written into a list of a subtype
+✓ a number known when the program runs is checked at the write
+✓ slice(from, end) stops before its end
+✓ a parenthesized filter is closed: its slice is the filtered list's
+✓ xs#(2 to 3) is positions 2 through 3
+✓ xs#(2…3) is a range too
+✓ Todo list is a list of Todo
+✓ and as a field's type
+✓ a class the program names `Shop list` is that class
+✓ a list's items join in a type each fits, whichever comes first
+✓ a list of three has no item at place 4
+✓ a list of three takes no item at place 4
+✓ a list of three has no slice from 4
+✓ a list of three has no item at place 4294967297
+✓ a list of three takes no item at place 4294967297
+✓ a list of three has no slice from 4294967297
+✓ a list of three has no item at place 1180591620717411303424
+✓ a list of three takes no item at place 1180591620717411303424
+✓ a list of three has no slice from 1180591620717411303424
+✓ a list of three has no item at place -4294967295
+✓ a list of three takes no item at place -4294967295
+✓ a list of three has no slice from -4294967295
+✓ a list of three has no item at place -1180591620717411303424
+✓ a list of three takes no item at place -1180591620717411303424
+✓ a list of three has no slice from -1180591620717411303424
+✓ a write past a list's end changes none of its items
+✓ an empty list is mapped as it is
+✓ an empty list mapped to ints is a list of ints
+✓ an empty list mapped to texts is a list of texts
+✓ a list is mapped before its first item settles its type
+✓ a list filled in a loop is mapped with what it holds then
+— took 4 s
+— ran to its end
+✓ space, comma and semicolon in brackets form the same list
+✓ a block's items run in order, the last one its value
+✓ a function's block yields its last item
+✓ a map written on two lines keeps both keys: keys_on_lines.a
+✓ a map written on two lines keeps both keys: keys_on_lines.b
+✓ a space before a glued sign starts a new item; spaced or glued minus subtracts: [a -1]
+✓ a space before a glued sign starts a new item; spaced or glued minus subtracts: [a - 1]
+✓ a space before a glued sign starts a new item; spaced or glued minus subtracts: [a-1]
+✓ outside brackets too, a value before a glued sign starts a list: a -1
+✓ += with a list joins it
+✓ the list words work as a method or as a function: [3 1 1 2].unique()
+✓ the list words work as a method or as a function: unique([3 1 1 2])
+✓ a spread splices a list into a list literal
+✓ pop gives the last item
+✓ a map is shared by the names holding it
+✓ copy gives a list that grows apart
+✓ 1 to 4 includes 4, 1..4 does not: #(1 to 4)
+✓ 1 to 4 includes 4, 1..4 does not: #(1..4)
+✓ in is yes or no: 2 in held
+✓ in is yes or no: 5 in held
+✓ add appends
+✓ round brackets with commas are a plain list
+✓ + appends an item that is no list
+✓ an empty list started with [] takes an item
+✓ Python's pop takes out the item at a place counting from 0: popped.pop(1)
+✓ Python's pop takes out the item at a place counting from 0: #popped
+✓ Python's clear takes every item out
+✓ Python's extend adds a list's items in place
+✓ Python's reversed and tuple: reversed([1 2 3])
+✓ Python's reversed and tuple: tuple([1 2])
+✓ Python's pop of a map gives a key's value and takes the key out: popped_map.pop("a")
+✓ Python's pop of a map gives a key's value and takes the key out: #popped_map
+✓ Python's update gives a map another map's keys
+✓ Python's setdefault gives a missing key its default: defaulted.setdefault("b", 3)
+✓ Python's setdefault gives a missing key its default: defaulted.setdefault("a", 9)
+✓ Python's setdefault gives a missing key its default: #defaulted
+✓ size, count and # count items, len too: size(counted)
+✓ size, count and # count items, len too: count(counted)
+✓ size, count and # count items, len too: #counted
+✓ size, count and # count items, len too: counted.size
+✓ size, count and # count items, len too: len(counted)
+✓ norm is a list's Euclidean length, length stays the count: norm([3, 4])
+✓ norm is a list's Euclidean length, length stays the count: norm([3.0, 4.0])
+✓ a map is shown in wax notation
+✓ a spread written *xs as in Python, beside a product
+✓ values parted by blanks in round brackets are a list
+✓ a round list of spaced values counts its items
+✓ values parted by blanks are a list without brackets too
+✓ round lists of spaced values join as lists do
+✓ Python's index counts from 0, wax's index_of from 1: [10 20 30].index(20)
+✓ Python's index counts from 0, wax's index_of from 1: [10 20 30].index_of(20)
+✓ spaced values given to a name are a list
+✓ a definition naming it takes it as its parameter
+✓ a block naming it is a function of it
+✓ where keeps the items that fit a condition on it
+✓ a function value's own it stays its own
+✓ a space before a glued sign starts a new item outside brackets too
+✓ values parted by blanks in braces are a list
+✓ list of a type declares a typed list
+✓ a number times a type with a middle dot is a list of that many items: 3·int
+✓ xs.count(2) is how often 2 is in xs
+✓ max and min of a list and a bound hold each item to it
+✓ a slice from one place up to another
+✓ a list of any shows each value as its own type shows it
+✓ so does a list whose items' types are found
+✓ and a value of one type or another
+— took 1 s
+— ran to its end
+✓ a map's entries need no commas
+✓ a semicolon parts the rows of a matrix
+✓ a function of a number given a list maps over it
+✓ Python's items gives a map's entries
+✓ a plural type name is a list of it
+✓ the first item of a split text
+✓ 10·byte is ten initialized bytes
+✓ int list is [int] in English order
+✓ copy is deep
+✓ clone is deep
+✓ a list on the right of + concatenates onto a list of any
+— took 2 s
+— ran to its end
+✓ 1…5 includes 5
+✓ 1...5 includes its end too
+✓ 1..5 excludes 5
+✓ a loop over 1…5
+✓ list of a range lists its items
+✓ sum of a range adds its items
+✓ down to is a falling range
+✓ a range's sum is reckoned without walking it
+✓ a range shows as written, one left open too
+— took 1 s
+— ran to its end
+✓ a range includes its end
+✓ upto stops before its end
+✓ a range's ends in its other spelling
+✓ upto in words stops before its end
+✓ a range as an item key slices, open on either side: xs[2 ..]
+✓ a range as an item key slices, open on either side: xs[.. 2]
+✓ a range as an item key slices, open on either side: xs[1 .. 3]
+✓ a range mapped, each int's result in order
+✓ a range is a list of its numbers wherever a list is wanted
+✓ a range that holds no number is empty
+— took 1 s
+— ran to its end
+✓ a sorted map's keys in order
+✓ the i-th smallest key and its value
+✓ a key's rank, 0 when absent
+✓ the keys between two
+✓ set gives a new map and leaves the receiver
+✓ a sorted set's items in order
+✓ set operations
+✓ a set's items stand beside whether it holds an item
+✓ a sorted set is read as the list of its items
+✓ a sorted set without items is empty
+— took 1 s
+— ran to its end
+✓ an empty text is falsy
+✓ 0.0 is falsy
+✓ a list holding 0 is truthy
+✓ a map with a field is truthy, whatever it holds
+✓ and gives its second operand when the first is truthy
+✓ and gives its first operand when that is falsy, along a chain too
+✓ or gives its second operand when the first is falsy
+✓ a condition reads the truthiness of or's result
+✓ and/or is not if/else: a falsy middle falls through
+✓ or gives a default for an empty text
+✓ a known zero equals 0
+✓ a known zero is not missing
+✓ a missing value held as any gives way to a default
+✓ a missing value held as any is empty and counts as no
+✓ a value or a yes or no is a yes or no, written or held
+— took 1 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 6 s
+— ran to its end
