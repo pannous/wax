@@ -63,3 +63,17 @@ jobs:
         [ -f checks.txt ] && { echo '```'; cut -c1-400 checks.txt; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
         sudo journalctl -u 'wax-lambda*' --no-pager | tail -150
         systemctl --version | head -1; sudo systemd-analyze security --no-pager wax-lambda@probe.service | tail -3
+    - name: why the clean is denied
+      if: ${{ !cancelled() }}
+      run: |
+        U=wax-lambda@probe.service
+        sudo systemctl stop $U || true
+        echo 'polkit.addRule(function (a, s) { polkit.log("ASKED " + a.id + " unit=" + a.lookup("unit") + " verb=" + a.lookup("verb") + " user=" + s.user); return polkit.Result.NOT_HANDLED; });' | sudo tee /etc/polkit-1/rules.d/10-asked.rules >/dev/null
+        sleep 2; sudo systemctl log-level debug
+        since=$(date '+%F %T')
+        echo "--- systemctl"; sudo -u wax-lambda systemctl clean --what=state $U || true
+        echo "--- no-block"; sudo -u wax-lambda systemctl --no-block clean --what=state $U || true
+        echo "--- busctl"; sudo -u wax-lambda busctl call org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager CleanUnit sas $U 1 state || true
+        echo "--- root"; sudo systemctl clean --what=state $U || true
+        sudo systemctl log-level info
+        sudo journalctl --since "$since" --no-pager | grep -iE "polkit|asked|clean|denied|apparmor|selinux" | cut -c1-400 | head -80
