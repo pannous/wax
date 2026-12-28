@@ -227,7 +227,6 @@ check_compiled "the library's big ints, which do the int operations past the mac
   product(Magnitude, Magnitude) → Magnitude
   divided(Magnitude, Magnitude) → Division
   magnitude_of_digits(text) → Magnitude
-  int_of_digits(text) → int
   big(int) → Big
   int_of(Big) → int
   carried_sum(int, int) → int
@@ -235,7 +234,8 @@ check_compiled "the library's big ints, which do the int operations past the mac
   carried_product(int, int) → int
   carried_quotient(int, int) → int
   carried_remainder(int, int) → int
-  carried_below(int, int) → bool"
+  carried_below(int, int) → bool
+  int_of_digits(text) → int"
 check_read "functions that match an enum's cases, literals and cases inside cases, and build new ones are compiled to what their forms mean" cases \
 "cases_compile rests on Classical.choice, Quot.sound, propext" \
 "  value(Expression) → int
