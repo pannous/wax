@@ -36,7 +36,10 @@ runs, and stops after 15 minutes without a request. A failed deploy leaves the p
 
 Linux with systemd 258 or newer, wax's package, python3, curl. As root in a copy of web/hosting:  
 
-    ./install.sh --domain lambda.pannous.com --identity <the login's /me>  
+    ./install.sh --domain lambda.pannous.com --identity <the login's /me> --users <numbers of GitHub accounts>  
+
+Only the listed accounts deploy; `--users anyone` opens it to all. An account is listed by its number (`gh api users/<login>  
+--jq .id`), as a login's name can pass to someone else.  
 
 The web server in front ends TLS and hands `<domain>/native/…` and `*.<domain>` to 127.0.0.1:8891 with the Host header kept; it asks  
 `/native/ask?domain=…` before it gets a certificate for a name.  
