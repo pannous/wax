@@ -542,7 +542,7 @@ lambda_read(n: Node, x: Entering) as LambdaRead? := {
 # a function value whose written parameter types are the same for every call, `(k: int) => …`, typed when a type's term reads it before any call does
 lambda_typed_now(n: Node, own: Term?, s: TypingState) as TypedFunction? := match n {
 	Fn(parameters, body) => {
-		types = items_of(parameters).map(parameter => declared_type(parameter))
+		types = items_of(parameters).map(declared_type)
 		if not types.all(type => type != ø and once_typed(type_term(type!), s.records)) { return ø }
 		typed = value_function_typed(types.map(type => type_term(type!)), own, s) ?? return ø
 		if typed.define is Define { TYPE_ONLY_LAMBDAS[function_key(typed.define)] = yes }
@@ -1036,7 +1036,7 @@ parameters_given(type: Term, facts: InductiveFacts) as list<Term> := arguments(t
 indices_given(type: Term, facts: InductiveFacts) as list<Term> := arguments(type).drop(facts.block.parameters)
 # whether both are settled propositions of one enum with the same parameters, `Even(a)` and `Even(b)`; an equation is itself what the provers would be asked
 proofs_at_indices(given: Term, wanted: Term, s: TypingState) as bool := {
-	members = [given, wanted].map(type => enum_member(type)).compact()
+	members = [given, wanted].map(enum_member).compact()
 	#members == 2 and in_prop(wanted) and head(members#1) == head(members#2) and not is_equality(environment_checker(), head(members#1)) and not members.any(type => has_unknowns(type, s.el)) and parameters_given(members#1, member_facts(members#1)) == parameters_given(members#2, member_facts(members#1))
 }
 # a motive at a value of its family: at the value's indices, then the value

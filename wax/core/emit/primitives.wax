@@ -74,7 +74,7 @@ text_operation(name: text, p: Emission, f: Frame) as WasmOperation? := {
 held_operation(f: Frame, takes: list<list<int>>, gives: list<list<int>>, body: (list<int>) -> list<int>) as WasmOperation := {
 	key = (at: int) => "operand ${at} held as ${takes#at}"
 	held = (1 to #takes).map(at => (placed_by_key(f.slots, key(at)) ?? slotted(f, key(at), takes#at)).index)
-	WasmOperation(takes, gives, held.reverse.flat_map(slot => local_set(slot)) + body(held))
+	WasmOperation(takes, gives, held.reverse.flat_map(local_set) + body(held))
 }
 # A field of the text in a local, and the place in its array of the byte at the offset in another local.
 text_field(local: int, field: TextField, p: Emission) as list<int> := {

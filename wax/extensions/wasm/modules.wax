@@ -44,7 +44,7 @@ FILE_MARK := "<file>"
    written once beside that path, named by its hash, where a host links it */
 held_modules: map<text, text> = {}
 # A module's bytes come from held modules, or from its path if it is not held.
-module_read(path: text) as text := if held_modules.has(path) then held_modules[path] else read(path)
+module_read(path: text) as text := held_modules.get(path) ?? read(path)
 # A held module is written beside the path it stands for, in a file named by its hash.
 held_file(path: text) as text := path.replace(".wasm", "-${fingerprint(held_modules[path])}.wasm")
 /* the name a module importing the one at the path links it by, resolved now: a held module's file name, which the host

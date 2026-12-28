@@ -342,7 +342,7 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 	signatures = from.signatures + declared
 	defines = defines_in(library)
 	# the records declare wrote, then those of the definitions lowering wrote beside them
-	s.definitions = signatures.filter(signature => is_function(signature))
+	s.definitions = signatures.filter(is_function)
 	definitions_held(defines, s)
 	kept = defined.filter(definition => not replaced(definition, defined))
 	records_added(library, s)
@@ -410,7 +410,7 @@ gammas_released(s: TypingState) := {
 uncalled_left(program: Node, s: TypingState) as Node := {
 	if not obligations.any(obligation => obligation.settled) { return program }
 	called = called_keys(statements_in(program).map(statement => match statement { Define(name, parameters, body) => body; _ => statement }))
-	written = (s.dispatchers + s.conditions_made.values().map(made => define_of(made, s))).map(define => function_key(define))
+	written = (s.dispatchers + s.conditions_made.values().map(made => define_of(made, s))).map(function_key)
 	unused = (statement: Node) => match statement { Define(name, parameters, body) => written.contains(function_key(statement)) and fact_of(name, EXPORTED_AS) == ø and not called.contains(function_key(statement)); _ => no }
 	if not statements_in(program).any(unused) { return program }
 	uncalled_left(refitted(Block(statements_in(program).filter(statement => not unused(statement))), program), s)

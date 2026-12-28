@@ -41,7 +41,7 @@ member_typed(member: Node) as Node := {
 	named_by_type(member, if TYPE_WORDS.contains(small_name(word)) then small_name(word) else word)
 }
 # the types a program names: the built-in ones, its own and those of the modules it uses
-types_known(language: Language, program: Node) as list<text> := TYPE_WORDS + modules_seen(language, program).flat_map(module => types_declared(module))
+types_known(language: Language, program: Node) as list<text> := TYPE_WORDS + modules_seen(language, program).flat_map(types_declared)
 # a program and the modules it uses
 modules_seen(language: Language, program: Node) as list<Node> := [program] + used_files(program).map(file => operated_file(language, text(file)))
 # A head whose names say nothing stays as written: `int j := 7` is no function.

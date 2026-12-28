@@ -196,7 +196,7 @@ fields_once(record: Node) as Node := {
 	record
 }
 # These records describe what a declared program's top level declares, in the order written.
-signatures_of(program: Node) as list<Signature> := top_level_statements(program).map(statement => declaration_of(statement)).compact().map(signature_declared)
+signatures_of(program: Node) as list<Signature> := top_level_statements(program).map(declaration_of).compact().map(signature_declared)
 # A record is a function's when its kind is Function.
 is_function(signature: Signature) as bool := signature.kind == DefinitionKind.Function
 # a function that computes a value: a type's name with parameters, `n * T`, gives a type

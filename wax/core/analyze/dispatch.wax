@@ -415,7 +415,7 @@ raising(raised: Node, at: Node, s: TypingState) as Node := named_call(RAISE_WORD
    the narrowing, else a raise naming the place that wanted it */
 narrowed_call(n: Node, wanted: Term, at: Node, s: TypingState, f: TypeFrame?, before: list<Node> = []) as Node := {
 	# one for each subtype given its letters, `int where it < n` wherever n is, the values its condition reads passed
-	shared = reads_left_out(wanted, before.map(read => term_written(read)))
+	shared = reads_left_out(wanted, before.map(term_written))
 	name = name_once("${NARROWING_WORD}(${type_text(shared, yes)}${before.map(read => ", " + type_text(value_type(read), yes)).join("")})", n, s)
 	# Each shape and the types of the values its condition reads before it share one function wherever it is wanted.
 	made_once(name, [narrowed_type(wanted) ?? NODE_TERM, TEXT_TERM] + before.map(read => value_type(read)!), [shared], reads => placed_like(If(narrowing_test(reads#1, shared, name, s, reads.drop(2)), reads#1, raising(reads#2, name, s)), name), s)

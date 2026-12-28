@@ -527,7 +527,7 @@ eliminated(s: Sums, hypotheses: list<Bound>, t: Term, u: Term) as Gap? := {
 	times = without_opposites(rows, sources.map(source => source ÷ common))
 	# the goal's row once, or not at all where the hypotheses refute themselves and the goal's row says nothing
 	if times[#bounds] > 1 or summands(times) > COPIES_LIMIT { return ø }
-	refuting = ((0) .. total).map(at => times[at] * rows[at].number).fold(0, (sum, part) => sum + part)
+	refuting = ((0) .. total).map(at => times[at] * rows[at].number).sum()
 	used = ((0) .. #bounds).flat_map(at => copies(bounds[at], times[at]))
 	kept = Part(int_numeral(s.c.environment, -refuting - 1), truth_computed(s))
 	gap = summed_parts(s, used.map(bound => Part(bound.difference, bound.nonnegative)) + [kept])
@@ -549,7 +549,7 @@ summed_parts(s: Sums, parts: list<Part>) as Part := {
 with_new(unknowns: list<Term>, term: Term) as list<Term> := if unknowns.any(known => same(known, term)) then unknowns else unknowns + [term]
 # The row `a - b` over the unknowns found.
 difference_row(unknowns: list<Term>, a: Normal, b: Normal) as Row := Row(unknowns.map(atom => counted(a, atom) - counted(b, atom)), a.number - b.number, [])
-counted(found: Normal, atom: Term) as int := found.unknowns.filter(x => same(x, atom)).fold(0, (count, x) => count + 1)
+counted(found: Normal, atom: Term) as int := #found.unknowns.filter(x => same(x, atom))
 unit(at: int, size: int) as list<int> := ((0) .. size).map(place => if place == at then 1 else 0)
 copies(item: T, times: int) as list<T> := ((0) .. times).map(place => item)
 divisor(a: int, b: int) as int := if b == 0 then a else divisor(b, a % b)
@@ -594,7 +594,7 @@ without_opposites(rows: list<Row>, times: list<int>) as list<int> := {
 	left
 }
 # how many terms a sum by these numbers has, each copied as often as its number says
-summands(times: list<int>) as int := times.fold(0, (sum, count) => sum + abs(count))
+summands(times: list<int>) as int := times.map(abs).sum()
 # whether two rows sum to `0 >= 0`, an equation read both ways
 opposite_rows(p: Row, q: Row) as bool := p.number == -q.number and paired(p.coefficients, q.coefficients, (a, b) => a + b).all(sum => sum == 0)
 # a row `g·x + n >= 0` whose coefficients' divisor g divides no n: over the rationals x may lie between two whole numbers

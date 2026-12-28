@@ -1207,7 +1207,7 @@ names_bare_kind(type: Term?) as bool := {
 /* whether a type is a kind's bare word itself, by its word, never by its spelling: a function value's own type is
    spelled function too */
 is_bare_kind(type: Term) as bool := type in BARE_KIND_TERMS
-BARE_KIND_TERMS = BARE_KINDS.map(kind => core_word(kind))
+BARE_KIND_TERMS = BARE_KINDS.map(core_word)
 # the type a refusal asks to write in full: `list<…>` for a bare list, else an example
 full_type_hint(written: Term?) as text := if names_bare_kind(written) then type_text(base_or_self(written)) + "<…>" else "int"
 # A refusal names these definitions, each on a line of its own.

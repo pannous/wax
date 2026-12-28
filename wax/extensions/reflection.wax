@@ -143,7 +143,7 @@ statement_end(r: Reader, statement: Node) as int := {
 	}
 	end
 }
-places_in(code: Node) as list<Position> := nodes_in(code).map(n => position_of(n)).compact()
+places_in(code: Node) as list<Position> := nodes_in(code).map(position_of).compact()
 start_of(r: Reader, code: Node) as int := places_in(code).map(at => offset_of(r, at)).min
 offset_of(r: Reader, at: Position) as int := r.lines.take(at.line - 1).map(line => #line + 1).sum() + at.column - 1
 # a part of the definition up to its end, as written

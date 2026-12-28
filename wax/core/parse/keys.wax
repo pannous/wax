@@ -11,8 +11,7 @@ use core.language
    `if c: f()` (wiki/for.md) */
 rule_led(language: Language, items: list) as bool := #items > 1 and leads_block(language, spelling_written(items#1))
 leads_block(language: Language, word: text) as bool := {
-	leading = language.grammar.phrase_words.leading
-	leading.has(word) and leading[word]
+	language.grammar.phrase_words.leading.get(word) ?? no
 }
 colon_read(language: Language, left: Node, right: Node) as Node := {
 	read = chosen(operated(language, left), operated(language, right))
