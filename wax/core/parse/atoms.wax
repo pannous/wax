@@ -128,15 +128,13 @@ number_read(r: Reader) := {
 	}
 	unsigned = written.replace("_", "")
 	value = number_written((if sign == "-" then sign else "") + unsigned, is_float)
-	number_token(r, if sign == "" then value else with_fact(value, SIGNED, sign_phrase(sign, number_written(unsigned, is_float))), end)
+	number_token(r, if sign == "" then value else with_fact(value, SIGNED, sign_phrase(sign, as_spelled(number_written(unsigned, is_float), slice_of(r, r.at + 1, end)))), end)
 }
 # a sign glued to the number it signs, `-3` as written
 sign_phrase(sign: text, magnitude: Node) as Node := List([symbol(sign), magnitude], Bracket.None, Separator.None)
 # a number's token, the spelling the program wrote kept where its value prints another, `0xFF`, `1_000` (format.wax)
-number_token(r: Reader, value: Node, end: int) := {
-	written = slice_of(r, r.at, end)
-	atom_token(r, if written == "${value}" then value else with_fact(value, WRITTEN, Text(written)), end)
-}
+number_token(r: Reader, value: Node, end: int) := atom_token(r, as_spelled(value, slice_of(r, r.at, end)), end)
+as_spelled(value: Node, written: text) as Node := if written == "${value}" then value else with_fact(value, WRITTEN, Text(written))
 number_written(written: text, is_float: bool) as Node := if is_float then Number(float(written)) else whole(written)
 
 # This returns the position after the digits from `at` on, including `_` between two digits.
