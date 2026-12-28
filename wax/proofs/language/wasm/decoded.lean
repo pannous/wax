@@ -541,6 +541,7 @@ elab "compiled_functions " name:ident file:str : command => do
   let adapters := tabled.zipIdx.filterMap fun (x, slot) => do return (withoutPlaces (← (functionNames bytes).lookup x.toNat), slot, x, ← body x)
   let used := (program.functions.flatMap fun f => closedIn f.body).eraseDups
   let handed_on := adapters.filterMap fun (_, _, _, f) => f.body.findSome? fun | .CALL own => some own | _ => none
+  let alike := program.functions.map (·.key)
   let nothing_kept := (typesOf m).findIdx? (· matches .SUB _ _ (.STRUCT [])) |>.map UInt32.ofNat
   let Found := (String × Closure) × Option (String × Kind) × List Entry
   let known (key : String) (names_kept : List String) : List Found := ((do
@@ -566,7 +567,10 @@ elab "compiled_functions " name:ident file:str : command => do
       let g ← body own
       let inner ← if held.isEmpty then nothing_kept else g.body.findSome? fun | .STRUCT_GET none x _ => some x | _ => none
       return (made none (some inner) ⟨own, .inner key :: takes, gives⟩, none, [(key, ⟨own, .inner key :: takes, gives⟩, g)]) : Option Found)
-    return placed ++ near) : Option (List Found)).getD []
+    /- of several of one name the emitted code has them in the program's order -/
+    let before := (alike.takeWhile (· ≠ key)).countP (withoutPlaces · = withoutPlaces key)
+    let placed := placed.mergeSort fun one other => one.1.2.own.place.toNat ≤ other.1.2.own.place.toNat
+    return placed.drop before ++ placed.take before ++ near) : Option (List Found)).getD []
   let candidates := (used.map fun (key, names) => known key names).filter (!·.isEmpty)
   let closed (chosen : List Found) : Places × List Entry :=
     ({ places with closures := chosen.map (·.1), kinds := (chosen.filterMap (·.2.1)).eraseDups }, all ++ helpers ++ chosen.flatMap (·.2.2))
