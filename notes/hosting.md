@@ -29,6 +29,7 @@ runs, and stops after 15 minutes without a request. A failed deploy leaves the p
 - Disk: 64 MB each, on a filesystem of a fixed size, so the server's own disk never fills. A program whose share is full stops at  
   its next write and starts again at the next request.  
 - 20 programs, 5 for each user.  
+- A removed program: wax-lambda-removal@.service stops it and deletes its folder; its name is free only once that succeeded.  
 
 ## The server  
 
