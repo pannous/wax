@@ -1,0 +1,6 @@
+name = "consistency"
+defaultTargets = ["consistency"]
+
+[[lean_lib]]
+name = "consistency"
+roots = ["rules_taken", "falsehood_proven"]
