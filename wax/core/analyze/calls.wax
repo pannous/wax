@@ -1412,7 +1412,10 @@ result_written(f: TypeFrame) as text? := code_shown((f.typed_function ?? return 
 parameter_read(parameter: Node, type: Term) as Node := with_type_of(with_fact(with_binding(placed_like(symbol(text(parameter_name(parameter))), parameter), DefinitionKind.Parameter), DEFINED_AT, parameter_name(parameter)), type)
 /* A parameter is of its written type, its letters bound, whatever an argument gives: `f(x: int?)` takes 3 and ø as an
    int?; none written, or one that takes its argument's own type, it is of the argument's type */
-parameter_type(written: Term?, bound: Term?, given: Term, records: Records) as Term := if written == ø or takes_own_type(written, records) then given else bound!
+parameter_type(written: Term?, bound: Term?, given: Term, records: Records) as Term := if written == ø or takes_own_type(written, records) then given else if bare_optional(written) then optional_type(if given == EMPTY_TERM then any_container(base_of(written!)) else given) else bound!
+# `list?` or `map?`, a list or a map of any items or ø: with ø given its items are any
+bare_optional(written: Term?) as bool := base_of_optional(written) in [LIST_TERM, MAP_TERM]
+any_container(kind: Term) as Term := if kind == LIST_TERM then ANY_LIST else map_type(ANY_TERM, ANY_TERM)
 /* whether a parameter of this written type is typed anew for each type given: a bare `list`, `enum` or `function`,
    which take any list, enum or function value, a function type, whose function values each type it, and a protocol */
 takes_own_type(written: Term, records: Records) as bool := own_kind(written, records) or function_parts(written) != ø
@@ -1441,10 +1444,15 @@ function_of(definition: Define) as Signature := match definition {
    values each type it anew: typed even when nothing calls it */
 all_typed(definition: Signature, records: Records) as bool := definition.parameters.all(type => once_typed(type, records))
 # a written type that types its parameter once for every call: none missing, no generic letter, none typed anew
-once_typed(type: Term?, records: Records) as bool := type != ø and not has_letters(type) and not takes_own_type(type, records)
+once_typed(type: Term?, records: Records) as bool := type != ø and not has_letters(type) and not takes_own_type(type, records) and not bare_optional(type)
 /* whether a definition's parameters all have their types written whole, no letter and no kind among them, a function
    type allowed: typed at them alone, so its errors show, though each call types it anew */
-written_whole(definition: Signature, records: Records) as bool := definition.parameters.all(type => type != ø and not has_letters(type) and not own_kind(type!, records)) and not has_letters(definition.result)
+written_whole(definition: Signature, records: Records) as bool := definition.parameters.all(type => type != ø and not has_letters(type) and not own_kind(type!, records) and not holds_bare_kind(type!)) and not has_letters(definition.result)
+# whether a type is a bare `list` or `list?`, or a function type taking or giving one, whose items only a call's argument tells
+holds_bare_kind(type: Term) as bool := {
+	parts = function_parts(type)
+	names_bare_kind(type) or parts != ø and (parts!.parameters + [parts!.result]).any(part => holds_bare_kind(part))
+}
 /* `type of x`: x's static type as a value, x itself never run; a type's type is its universe; a function at a
    written level, `type of identity[1]`, is its definition's type at that level */
 type_of_typed(n: Node, of: Node, s: TypingState, f: TypeFrame) as Node := {

@@ -42,3 +42,18 @@ check("a one-letter name nothing defines is refused", unknown_named("unknown_x",
 # a list says which of its items gives nothing, by its place
 nothing_listed(name: text, items: text): text := ran(name, "bye() := { print \"bye\" }\nprint [${items}]")
 check("a list's item that gives nothing is refused where it stands", [nothing_listed("nothing_alone", "bye").contains("line 2:8: this gives no value to hold in the list"), nothing_listed("nothing_among", "1, bye()").contains("line 2:11: this gives no value to hold in the list")], [yes, yes])
+
+# a single capital letter that names a value is the value, not a type (wiki/enum.md, wiki/variable.md)
+check("print takes an enum's case of one letter", ran("letter_case", "enum Grade { A, B, C }\nprint A"), "A")
+check("print takes a constant of one letter", ran("letter_constant", "A := 3\nprint A"), "3")
+check("a function takes a constant of one letter", ran("letter_even", "N := 4\nprint even N"), "yes")
+check("a letter nothing names is a type still, beside a constant", ran("letter_type", "first_one(xs: list<T>): T := xs[0]\nN = 4\nprint even N\nprint first_one([1])"), "yes\n1")
+
+# `list?` and `map?` take any list or map, or ø (wiki/optional.md)
+check("a list? takes lists of any items and ø", ran("bare_list_optional", "f(xs: list?) as int := if xs == ø then 0 else #xs\nprint f([1, 2])\nprint f([\"a\"])\nprint f(ø)"), "2\n1\n0")
+check("a list? with a default may be left out", ran("bare_list_default", "f(xs: list? = ø) := #(xs ?? [])\nprint f()\nprint f([1])"), "0\n1")
+check("a map? takes a map and ø", ran("bare_map_optional", "f(m: map?) := if m == ø then 0 else #m\nprint f({a: 1})\nprint f(ø)"), "1\n0")
+check("a list? is walked", ran("bare_list_walked", "f(xs: list?) := for x in xs ?? [] { print x }\nf([1, 2])"), "1\n2")
+check("a list? takes a list<int>?", ran("bare_list_maybe", "maybe(n: int) as list<int>? := if n > 0 then [n] else ø\nf(xs: list?) := #(xs ?? [])\nprint f(maybe(1))\nprint f(maybe(0))"), "1\n0")
+check("a block gives a list?", ran("bare_list_block", "f(g: (int) -> list?) as int := #(g(1) ?? return 0)\nprint(f(x => [x, x]))"), "2")
+check("a block gives a list", ran("list_block", "f(g: (int) -> list) as int := #g(1)\nprint(f(x => [x, x]))"), "2")
