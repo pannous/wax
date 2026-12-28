@@ -102,8 +102,8 @@ def shared (word : String) (takes : List String) (gives : String) : String := s!
 def inForms (key : String) : String := match headed (withoutPlaces key) with
   | some (word, takes, gives) => shared word takes gives
   | none => withoutPlaces key
-def inModule (name : String) : String := match headed (withoutPlaces name) with
-  | some (word, takes, gives) => shared word (takes.map fun p => ((parted " = " ((parted ": " p).getLast!)).head!)) gives
+def inModule (name : String) : String := match headed name with
+  | some (word, takes, gives) => withoutPlaces (shared word (takes.map fun p => ((parted " = " ((parted ": " p).getLast!)).head!)) gives)
   | none => match (withoutPlaces name).splitOn ": " with
     | [word, gives] => shared word [] gives
     | _ => name
