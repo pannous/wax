@@ -870,7 +870,7 @@ Examples: markup, styles, transitions; samples: html, html_dsl, hello_div, compu
 
 A click, a key or typed text runs the program's handler, and only what changed is drawn again.  
 
-Examples: "element events", "fine updates"; samples: counter, page_elements, page_custom_event, live_region  
+Examples: "element events", "fine updates"; samples: counter, page_elements, live_region  
 
 ### Components  
 
