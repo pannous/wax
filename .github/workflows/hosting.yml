@@ -52,7 +52,7 @@ jobs:
         sudo ip addr add 198.51.100.7/32 dev public && sudo ip addr add 2001:db8::7/128 dev public nodad
     - name: the hosting installed, and again
       run: |
-        for time in first again; do sudo web/hosting/install.sh --domain hosted.test --identity http://127.0.0.1:9000/me --no-certificates --data-size 1G; done
+        for time in first again; do sudo web/hosting/install.sh --domain hosted.test --identity http://127.0.0.1:9000/me --users 1,2 --no-certificates --data-size 1G; done
     - name: the hosting asked
       run: |
         sudo python3 web/hosting/test_hosting.py | tee checks.txt
