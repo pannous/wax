@@ -9,3 +9,17 @@ things: list<any> = [1, "x", Badge("Ann")]
 shown = things.map(x => text(x))
 check("the texts of any values are texts where a class gives its own without a result type", kind(shown), "texts")
 check("each any value is shown by its own text", shown.join("-"), "1-x-badge of Ann")
+# a definition that an argument of known type cannot fit is no candidate, so the one left gives its own result
+picked(xs: list<T>, f: (T) -> U) as list<U> := xs.map(f)
+picked(xs: list<T>, count: int) as text := "a count"
+same(g: any): list<any> := picked(g, x => x)
+check("a function beside an any value leaves out the definition that takes a number", same([0.25, 1.5]), [0.25, 1.5])
+counted(g: any) as text := picked(g, 3)
+check("a number beside an any value leaves out the definition that takes a function", counted([1]), "a count")
+# a function that gives a value is meant where the values are given back (wiki/each.md)
+given(g: any): list<any> := g.each(x => x)
+check("each on an any value gives the function's results", given([0.25, 1.5]), [0.25, 1.5])
+noted: list<any> = []
+note_all(g: any) := g.each(x => noted.add(x))
+note_all(["a", 2])
+check("each on an any value runs a function that gives nothing", noted, ["a", 2])
