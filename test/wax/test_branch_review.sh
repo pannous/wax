@@ -35,4 +35,33 @@ holds "a detached commit not on main is listed" grep -F "  +1  $RUN/detached com
 holds "the branch's uncommitted file is kept" test -f "$RUN/fresh worker/example.wax"
 holds "the detached worktree's uncommitted file is kept" test -f "$RUN/detached worker/proof.lean"
 holds "the local branch is kept" git -C "$RUN/main" show-ref --verify --quiet refs/heads/local-only
+# cloud runs on origin: ran <name> <days ago> [<commit>] reports that commit tested, the main one where none is given
+baseline=$(git -C "$RUN/main" rev-parse main) later=$(git -C "$RUN/main" rev-parse local-only)
+pushed() { git -C "$RUN/main" push -q origin "$1:refs/heads/$2"; }
+ran() {
+	local blob tree
+	blob=$(printf '# Cloud landing suite\n\n- Branch: %s, %.7s, "test: a run"; first parent 0123456\n' "$1" "${3:-$baseline}" | git -C "$RUN/main" hash-object -w --stdin)
+	tree=$(printf '100644 blob %s\treport.md\n' "$blob" | git -C "$RUN/main" mktree)
+	pushed "$(GIT_COMMITTER_DATE="$(($(date +%s) - $2 * 86400)) +0000" git -C "$RUN/main" commit-tree "$tree" -m 'test: a report')" "cloud-results/$1"
+}
+for name in "done" moved running; do pushed "$baseline" "land-cloud-$name"; pushed "$baseline" "cloud-claim/land-cloud-$name"; done
+pushed "$later" land-cloud-moved
+ran land-cloud-done 0
+ran land-cloud-moved 0
+ran land-cloud-landed 3
+ran land-cloud-local-only-2 3
+(cd "$RUN/main" && bash "$SCANNER") > "$RUN/listed.txt"
+on_origin() { git -C "$RUN/origin.git" show-ref --verify --quiet "refs/heads/$1"; }
+gone() { ! on_origin "$1"; }
+holds "a finished cloud run's branch is listed" grep -Fx "  land-cloud-done" "$RUN/listed.txt"
+holds "and stays without --remove" on_origin land-cloud-done
+(cd "$RUN/main" && bash "$SCANNER" --remove) > "$RUN/removed.txt"
+holds "with --remove a reported run's branch goes" gone land-cloud-done
+holds "its claim too" gone cloud-claim/land-cloud-done
+holds "its new report stays" on_origin cloud-results/land-cloud-done
+holds "a branch pushed on since its report stays" on_origin land-cloud-moved
+holds "a run without a report stays" on_origin land-cloud-running
+holds "so does its claim" on_origin cloud-claim/land-cloud-running
+holds "a report of 3 days goes" gone cloud-results/land-cloud-landed
+holds "but stays while its branch waits to land" on_origin cloud-results/land-cloud-local-only-2
 printf 'fixtures retained in %s\n' "$RUN"

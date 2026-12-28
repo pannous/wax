@@ -6,9 +6,12 @@
 # STALE_HOURS is stale: no branch stays unmerged longer. Listed with its count and age; with --remove its tip is kept
 # as the tag archive/<branch> on origin, then the branch goes, remote and local (its worktree too when untouched; a
 # worktree in use is reported overdue for its owner to land now). Branches due within WARN_HOURS are listed as due.
+# A cloud run's branch land-cloud-<name> and its claim are finished once cloud-results/<name> reports their very commit,
+# a report REPORT_HOURS after it was made, unless its branch still waits to land: listed, and with --remove they go.
 set -uo pipefail
 STALE_HOURS=12
 WARN_HOURS=4
+REPORT_HOURS=48
 STATUS_LINES=20
 # a tree changed this recently is someone's work in progress, never removed
 UNTOUCHED_MINUTES=120
@@ -108,3 +111,23 @@ while read -r ref; do
 		*) [ -n "$tree" ] && git worktree remove "$tree"; git branch -D "$ref" >/dev/null ;;
 	esac && echo "  removed $ref  +$count  ${hours} h, tip kept as $tag"
 done
+
+echo "finished cloud runs:"
+# the commit a report says it tested, as short as it is written there
+tested() { git show "$1:report.md" 2>/dev/null | grep -m1 '^[-* ]*Branch' | grep -oE '\b[0-9a-f]{7,40}\b' | head -1; }
+waiting=$(git for-each-ref --format='%(refname:short)' refs/heads refs/remotes/origin | while read -r ref; do is_work "$ref" && [ "$(unlanded "$ref")" != 0 ] && echo "${ref#origin/}"; done)
+# whether the run <name> tested a branch that still waits to land: land-cloud-<branch>, or land-cloud-<branch>-2 …
+awaited() { local branch; for branch in $waiting; do case ${1#land-cloud-} in "$branch"|"$branch"-*) return 0 ;; esac; done; return 1; }
+finished=()
+while read -r report made; do
+	name=${report#origin/cloud-results/} commit=$(tested "$report")
+	for ref in "$name" "cloud-claim/$name"; do
+		[ -n "$commit" ] && [[ $(git rev-parse -q --verify "origin/$ref") == "$commit"* ]] && finished+=("$ref")
+	done
+	[ $(( (now - made) / 3600 )) -ge $REPORT_HOURS ] && ! awaited "$name" && finished+=("${report#origin/}")
+done < <(git for-each-ref --format='%(refname:short) %(committerdate:unix)' refs/remotes/origin/cloud-results)
+if [ ${#finished[@]} != 0 ]; then
+	did=
+	[ -n "$remove" ] && { git push -q origin --delete "${finished[@]}" && did="removed " || did="NOT REMOVED "; }
+	printf "  $did%s\n" "${finished[@]}"
+fi
