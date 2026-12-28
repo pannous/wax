@@ -80,8 +80,8 @@ coursed(typed: TypedFunction, place: int, taken: Term, wrap: (Term) -> Term, bod
 	plain = Course(instance_key(typed), place, (value: Term) => value, by_equations, wrap)
 	split = taken_apart_into(domain, motive, (id, r) => minor_of(id, ø, r, value => ø, x, (inside, value, fields) => {
 		before: list<Local> = []
-		known = riding.fold(before, (met: list<Local>, variable: Term) => met + entered(x.c, NO_BINDER, all_replaced(type_of(x.c, variable), [taken] + riding, [value] + variables(met))))
-		at_case = (t: Term) => all_replaced(t, [taken] + riding, [value] + variables(known))
+		known = riding.fold(before, (met: list<Local>, variable: Term) => met + entered(x.c, NO_BINDER, instead_of(type_of(x.c, variable), [taken] + riding.take(#met), [value] + variables(met))))
+		at_case = (t: Term) => instead_of(t, [taken] + riding, [value] + variables(known))
 		within = inside.under(known, known.map(each => NO_BINDER))
 		cased = opened(at_case(body), instance_key(typed), x.c)
 		next = taken_value(cased, by_equations)
@@ -119,8 +119,6 @@ impossible(known: list<Local>, type: Term, c: Checker) as Term? := absurd(type, 
 absurd(type: Term, proof: Term, c: Checker) as Term := apply_all(named_constant(FALSE_ELIM, [level_of(c, type)]), [type, apply(named_constant(NO_IS_NOT_YES), proof)])
 # the variables whose types read a value, what is known of it
 facts_riding(value: Term, x: Entering) as list<Term> := x.variables.filter(variable => holds_variable(type_of(x.c, variable), value))
-# a term with each of the first variables replaced by the value at its place
-all_replaced(t: Term, replaced: list<Term>, values: list<Term>) as Term := (1 to #values).list().fold(t, (so_far: Term, at: int) => replaced_by(so_far, variable_id(replaced#at), values#at))
 /* the value a term takes apart where it is made: its recursor's major premise, or the free variable a choice's
    condition waits on */
 taken_value(t: Term, c: Checker) as Term? := {
@@ -153,7 +151,7 @@ course_made(typed: TypedFunction, place: int, recursed: Term, wrap: (Term) -> Te
 	riding = facts_riding(recursed, x)
 	if riding is not empty and subset_parts(type_of(x.c, x.variables#place), x.c) == ø { return ø }
 	facts_at = (value: Term) => riding.map(fact => entered(x.c, NO_BINDER, replaced_by(type_of(x.c, fact), variable_id(recursed), value)))
-	wrapped = (value: Term, facts: list<Term>) => all_replaced(wrap(recursed), [recursed] + riding, [value] + facts)
+	wrapped = (value: Term, facts: list<Term>) => instead_of(wrap(recursed), [recursed] + riding, [value] + facts)
 	motive_facts = facts_at(motive_value.variable)
 	taking = (term: Term) => replaced_by(term, recursed_id, wrapped(motive_value.variable, variables(motive_facts)))
 	motive = lambdas([motive_value], pis(motive_facts + others.map(at => Local(locals#at.binder, taking(locals#at.domain), locals#at.variable)), taking(result)))
@@ -167,7 +165,7 @@ course_made(typed: TypedFunction, place: int, recursed: Term, wrap: (Term) -> Te
 	step_others = others.map(at => entered(x.c, "_", replaced_by(locals#at.domain, recursed_id, wrapped(step_value.variable, variables(step_facts)))))
 	step_locals = [step_value, step_below] + step_facts + step_others
 	# the body at the step's value, the other parameters the step's own
-	at_step = (1 to #others).list().fold(all_replaced(body, [recursed] + riding, [step_value.variable] + variables(step_facts)), (t, at) => replaced_by(t, variable_id(x.variables#(others#at)), step_others#at.variable))
+	at_step = instead_of(body, [recursed] + riding + others.map(at => x.variables#at), [step_value.variable] + variables(step_facts + step_others))
 	inside = x.under(step_locals, [x.binders#place, NO_BINDER] + riding.map(fact => NO_BINDER) + others.map(at => x.binders#at))
 	course = Course(instance_key(typed), place, below_of, by_equations, wrap, proven: riding is not empty)
 	step = compiled(at_step, Compiling(course, [Known(step_value.variable, step_below.variable)], [], 0), inside) ?? return ø

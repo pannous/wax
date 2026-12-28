@@ -50,7 +50,7 @@ law_step(law: Declaration, given: Term? = ø) as ((Goal) -> list<Goal>?) := goal
 with_given(el: Elaboration, instance: LawInstance, given: Term?) as LawInstance := {
 	if given == ø { return instance }
 	for premise in instance.holes {
-		if not is_proposition(el.c, filled(el, type_of(el.c, premise))) and unified(el, premise, given!) { return instance }
+		if not is_proposition(el.c, filled_type(el, premise)) and unified(el, premise, given!) { return instance }
 	}
 	instance
 }

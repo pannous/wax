@@ -823,7 +823,7 @@ kernel_called(n: Node, called: Node, arguments: list, x: Entering, read: (Node) 
 		})
 		if not unified(el, instance.conclusion, result) { return ø }
 		for value in instance.holes.filter(value => unanswered(el, value) != ø and is_proposition(el.c, type_of(el.c, value))) {
-			if not unified(el, value, hole_proved(filled(el, type_of(el.c, value)), n, called, x) ?? return ø) { return ø }
+			if not unified(el, value, hole_proved(filled_type(el, value), n, called, x) ?? return ø) { return ø }
 		}
 		filled(el, instance.proof)
 	})

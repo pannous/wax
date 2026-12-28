@@ -52,7 +52,7 @@ rewritten_proof(goal: Goal, statement: Term) as Term? := {
 	laws = laws_of(goal).map(law => rewriter_of(goal, law.name, () => instance_of(el, law), goal.named.any(named => named.name == law.name)))
 	/* A hypothesis rewrites like a law `by` names, even where it does not orient: a goal concerns what it assumes,
 	   often an equation of two variables, which no order turns down. It rewrites once at each place. */
-	given = goal.parameters.map(parameter => rewriter_of(goal, GIVEN + "${variable_id(parameter)}", () => bridged_instance(el, LawInstance(parameter, [], filled(el, type_of(el.c, parameter)))), yes))
+	given = goal.parameters.map(parameter => rewriter_of(goal, GIVEN + "${variable_id(parameter)}", () => bridged_instance(el, LawInstance(parameter, [], filled_type(el, parameter))), yes))
 	rules = (laws + given).compact()
 	if rules is empty { return ø }
 	left = rewritten(goal, rules, equation.left)

@@ -37,22 +37,20 @@ by_introduction(goal: Goal) as Term? := {
 # A hypothesis whose type is the goal, or a conjunct of an And hypothesis.
 by_hypothesis(goal: Goal) as Term? := goal.parameters.flat_map(parameter => hypothesis_parts(goal.el, parameter)).find(part => kept_if(goal.el, () => unified(goal.el, type_of(goal.el.c, part), goal.statement)))
 hypothesis_parts(el: Elaboration, h: Term) as list<Term> := {
-	type = computed(el.c, filled(el, type_of(el.c, h)))
+	type = computed(el.c, filled_type(el, h))
 	name = constant_name(head(type))
-	if not (name == "And" or name.ends_with(" And")) or #arguments(type) != 2 { return [h] }
-	left = arguments(type)#1
-	right = arguments(type)#2
-	recursor = declaration(el.c.environment, recursor_name((declared_at(el.c.environment, constant_id(head(type))) ?? return [h]).name)) ?? return [h]
-	rec = constant(named_id(el.c.environment, recursor.name)!, recursor.name, recursor.levels.map(_ => Level.Zero))
-	proj_l = apply_all(rec, [left, right, lambda("_", type, left), lambda("l", left, lambda("r", right, bound(1))), h])
-	proj_r = apply_all(rec, [left, right, lambda("_", type, right), lambda("l", left, lambda("r", right, bound(0))), h])
-	[h] + hypothesis_parts(el, proj_l) + hypothesis_parts(el, proj_r)
+	sides = arguments(type)
+	if not (name == "And" or name.ends_with(" And")) or #sides != 2 { return [h] }
+	recursor = case_recursor(el.c, type) ?? return [h]
+	taken = constant_of(el.c.environment, recursor.name, recursor.levels.map(_ => Level.Zero))
+	side = (at: int) => apply_all(taken, sides + [lambda("_", type, sides#at), lambda("l", sides#1, lambda("r", sides#2, bound(2 - at))), h])
+	[h] + [1, 2].flat_map(at => hypothesis_parts(el, side(at)))
 }
 /* An open premise of a law's conclusion receives a proof of its type; a failed attempt takes its answers back.
    A value premise is never guessed: the conclusion and other premises give it a value, or the law fails open. */
 premise_answered(goal: Goal, premise: Term) as bool := {
 	el = goal.el
-	wanted = filled(el, type_of(el.c, premise))
+	wanted = filled_type(el, premise)
 	if not is_proposition(el.c, wanted) { return yes }
 	if goal.depth == PREMISE_DEPTH { return no }
 	kept_if(el, () => unified(el, premise, first_proof(Goal(el, goal.parameters, wanted, goal.named, goal.depth + 1), PREMISE_PROVERS) ?? return no))

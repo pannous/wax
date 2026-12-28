@@ -58,7 +58,7 @@ along(goal: Goal, value: Term) as Term? := {
 	el = goal.el
 	type = computed(el.c, type_of(el.c, value))
 	recursor = case_recursor(el.c, type) ?? return ø
-	of_value = (parameter: Term) => uses(filled(el, type_of(el.c, parameter)), value)
+	of_value = (parameter: Term) => uses(filled_type(el, parameter), value)
 	about = binders_among(goal.parameters.filter(of_value))
 	reverted = Goal(el, goal.parameters.filter(parameter => not of_value(parameter)), closed_filled(el, goal.statement, about, no), goal.named, goal.depth)
 	if not uses(reverted.statement, value) or calls_recursion(el.c.environment, reverted.statement) and not recursion_takes(el.c.environment, reverted.statement, value) { return ø }
@@ -94,7 +94,7 @@ valued(el: Elaboration, hole: Term, value: Term, type: Term) as bool := unified(
    taken on along its own fields as deep as it was where the goal calls a recursion. */
 case_proved(goal: Goal, premise: Term, recursive: bool) as bool := {
 	el = goal.el
-	case = goal_of(el, filled(el, type_of(el.c, premise)), goal.named)
+	case = goal_of(el, filled_type(el, premise), goal.named)
 	binders = binders_among(case.parameters)
 	held = binders.flat_map(binder => facts_held(el, binder)).filter(fact => variable_id(fact) == 0)
 	known = held.map(fact => scoped(el, GIVEN_FACT, type_of(el.c, fact)))
@@ -113,7 +113,7 @@ recursion_takes(e: Environment, t: Term, value: Term) as bool := is_recursion(e,
 /* the facts a fact holds: a pair's both parts, the one value of the unit type none, and what a premise that computes
    gives, `natural(j) >= 0` of the goal at a nat below */
 facts_held(el: Elaboration, fact: Term) as list<Term> := {
-	type = computed(el.c, filled(el, type_of(el.c, fact)))
+	type = computed(el.c, filled_type(el, fact))
 	products = el.c.environment.products!
 	if is_constant(head(type), products.pair) { return [1, 2].flat_map(at => facts_held(el, projection(products.pair, at, fact))) }
 	if is_constant(head(type), products.unit) { return [] }
@@ -142,7 +142,7 @@ by_branching(goal: Goal) as Term? := {
 	if goal.depth >= BRANCH_DEPTH or open(el, statement) { return ø }
 	branch = branch_in(el.c, statement, t => t, 0) ?? order_branch(goal, statement) ?? return ø
 	for fact in goal.parameters {
-		equation = equation_of(el.c, filled(el, type_of(el.c, fact)))
+		equation = equation_of(el.c, filled_type(el, fact))
 		if branch.choice.given is empty and equation is not ø and same((equation!).left, branch.choice.decided) and is_truth_case(el.c, (equation!).right) {
 			return settled(goal, branch, fact, equation!)
 		}
@@ -163,7 +163,7 @@ order_branch(goal: Goal, statement: Term) as Branch? := {
 	truth = hypothesis(el.c, CHOSEN_TRUTH, (e.literals!).truth)
 	kept = closed_over(el.c, statement, [truth], yes)
 	for fact in goal.parameters {
-		apart = unequal_stated(sums, filled(el, type_of(el.c, fact)), fact)
+		apart = unequal_stated(sums, filled_type(el, fact), fact)
 		if apart is not ø {
 			ends = (apart!).ends
 			decided = apply_all(constant_of(e, NOT_ABOVE, []), ends)
@@ -177,7 +177,7 @@ order_branch(goal: Goal, statement: Term) as Branch? := {
 }
 # This checks whether a fact states a truth's value.
 decided_by_fact(goal: Goal, truth: Term) as bool := goal.parameters.any(fact => {
-	equation = equation_of(goal.el.c, filled(goal.el, type_of(goal.el.c, fact)))
+	equation = equation_of(goal.el.c, filled_type(goal.el, fact))
 	equation is not ø and same((equation!).left, truth)
 })
 # This checks whether a term is yes or no as written.

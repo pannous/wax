@@ -24,7 +24,7 @@ by_equal_fields(goal: Goal) as Term? := {
 fields_proof(c: Checker, known: list<Identity>, type: Term, left: Term, right: Term) as Term? := (values_equal(c, known, type, left, right) ?? return ø).proof
 # the equation a hypothesis states, a truth `(a == b) == yes` by its type's bridge; ø for any other
 equation_known(el: Elaboration, h: Term) as Identity? := {
-	instance = bridged_instance(el, LawInstance(h, [], filled(el, type_of(el.c, h))))
+	instance = bridged_instance(el, LawInstance(h, [], filled_type(el, h)))
 	equation = equation_of(el.c, instance.conclusion) ?? return ø
 	Identity(equation.type, equation.left, equation.right, instance.proof)
 }

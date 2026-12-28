@@ -13,6 +13,7 @@ use kernel.terms
 use kernel.levels
 use kernel.environment
 use kernel.compute
+use kernel.typing
 
 LEVEL_HOLE := "?"
 
@@ -81,6 +82,8 @@ scoped(el: Elaboration, binder: text, type: Term) as Term := {
 }
 # Close a term over binders, first filling the term and each binder's type so no answered hole remains.
 closed_filled(el: Elaboration, t: Term, variables: list<Term>, function: bool) as Term := closed_typed(el.c, filled(el, t), variables, function, variable => filled(el, variable_type_in(el, variable)))
+# the type of a term, its answered holes filled in
+filled_type(el: Elaboration, t: Term) as Term := filled(el, type_of(el.c, t))
 # Return the type of a hole or binder variable.
 variable_type_in(el: Elaboration, variable: Term) as Term := hypothesis_of(el.c, variable_id(variable)).type
 

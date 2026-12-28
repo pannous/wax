@@ -69,10 +69,10 @@ by_linear_arithmetic(goal: Goal) as Term? := {
 	wanted = filled(el, goal.statement)
 	if open(el, wanted) { return ø }
 	s = sums_of(el.c) ?? return ø
-	stated = (facts: list<Term>) => facts.map(fact => Stated(filled(el, type_of(el.c, fact)), fact))
+	stated = (facts: list<Term>) => facts.map(fact => Stated(filled_type(el, fact), fact))
 	/* what a counting loop's round premise says of its place (bridges.wax round_facts): bounds only, its atoms no law's
 	   trigger, so a round's goals meet the laws they meet outside a loop */
-	rounds = goal.parameters.flat_map(parameter => round_facts(el.c, parameter, filled(el, type_of(el.c, parameter))))
+	rounds = goal.parameters.flat_map(parameter => round_facts(el.c, parameter, filled_type(el, parameter)))
 	arithmetic(goal, s, stated(goal.parameters), stated(rounds), wanted)
 }
 # A hypothesis: its statement and its proof.
@@ -245,7 +245,7 @@ trigger_heads(goal: Goal, s: Sums, law: Declaration) as list<int> := attempt(goa
 /* The atoms of an instance's conclusion that contain every value the instance takes: `truncated_quotient(a, b) * b`
    and `truncated_remainder(a, b)` both meet the truncated identity */
 law_triggers(el: Elaboration, s: Sums, instance: LawInstance) as list<Term> := {
-	values = instance.holes.filter(hole => not is_proposition(el.c, filled(el, type_of(el.c, hole))))
+	values = instance.holes.filter(hole => not is_proposition(el.c, filled_type(el, hole)))
 	compared_sides(s, filled(el, instance.conclusion)).flat_map(side => atoms_of(s, side)).filter(part => not is_hole_applied(el, part) and values.all(hole => occurrences(part, hole_id(hole)) > 0))
 }
 # the int sides a statement compares: an equation of ints, or a truth made yes comparing two; none for another
