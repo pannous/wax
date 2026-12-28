@@ -25,18 +25,12 @@ module_used(statement: Node) as list<Node> := {
 	if not paths.any(path => shared_modules.has(path)) { return [statement] }
 	paths.map(path => placed_like(phrase_list([symbol(text(ModuleWord.Use)), Text(shared_modules.get(path) ?? path)]), statement))
 }
-/* A program's modules, each file it shares a module already: those of a program using a compiled module, or of one that
-   only defines, which others use compiled. */
-modules_shared(language: Language, file: text, written: (text) -> list<int>) as list<Module> := {
-	modules = declared_modules(language, file)
-	linked = not runs_statements(modules.last.code) or modules.any(module => module.file.ends_with(MODULE_ENDING))
-	if is_library(program.folder, file) or not linked or not modules.take(#modules - 1).any(is_shared) { return modules }
-	for used in sources_beneath(file) {
-		sources_let_go(language)
-		if is_shared(declared_modules(language, used).last) { shared_written(used, written) }
-	}
-	sources_let_go(language)
-	declared_modules(language, file)
+# Whether the program shares files, each of which is then a module, those a file uses before it.
+files_shared(folder: text, file: text, modules: list<Module>, written: (text) -> list<int>) as bool := {
+	if is_library(folder, file) { return no }
+	shared = modules.take(#modules - 1).filter(is_shared).map(module => module.file)
+	for used in sources_beneath(file).filter(used => used in shared) { shared_written(used, written) }
+	shared is not empty
 }
 # The files beside the compiler, its standard library, are no program's to write beside.
 is_shared(module: Module) as bool := is_own_source(module.file) and (runs_statements(module.code) or module.signatures.any(is_value))
@@ -53,10 +47,4 @@ shared_written(file: text, written: (text) -> list<int>) := {
 	module = file.replace(SOURCE_ENDING, "-${fingerprint(sources.join("") + held_modules.keys.map(linked_name).join(""))}${MODULE_ENDING}")
 	if not exists(module) { write_bytes(module, written(file)) }
 	shared_modules[file] = module
-}
-# The programs' own files are read again, for a use of a file shared since links its module.
-sources_let_go(language: Language) := for file in language.operated.keys.filter(is_own_source) {
-	language.operated.remove(file)
-	language.grammars.remove(file)
-	language.modules.remove(module_key(file))
 }

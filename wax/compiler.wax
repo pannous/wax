@@ -70,14 +70,18 @@ costs_asked = StageCosts in sourced
 certificate_asked = Certified in sourced
 if costs_asked { stage_costs.on = yes; cost_charged(Stage.Compile) }
 
-language = extended_language()
-language.build.debug = Debug in sourced
-language.build.fast = Fast in sourced
+language = language_asked()
+language_asked() as Language := {
+	made = extended_language()
+	made.build.debug = Debug in sourced
+	made.build.fast = Fast in sourced
+	if given#1 == NATIVE_COMMAND { made.build.memory = NATIVE_MEMORY }
+	made
+}
 # a proof speaks of exact ints, which a fast build's wrapping words are not
 if certificate_asked and language.build.fast { raise "${Fast} and ${Certified} together: a fast build's ints wrap at 64 bits, a certificate's are exact; certify without ${Fast}" }
 # A native build reads its own library files (memory.wax files) from the start, including their warm state entries.
 if given#1 == NATIVE_COMMAND {
-	language.build.memory = NATIVE_MEMORY
 	placed_files.update(NATIVE_MEMORY.files)
 }
 if #given < 2 {
@@ -88,7 +92,8 @@ shown_by(language)
    built next, holds the module beside it, the one that compiler holds; from sources, as the compilers bootstrap, and in
    a native build (whose texts are not the GC ones the module holds) and a fast one (whose ints are machine words, which the
    module's exact ones are not), the types module's files, operated in the warm state */
-warm = warmed(language, program.folder, if from_sources then "" else WARM_STATE, BUILD_RULES, if given#1 == WARM_COMMAND then read(in_folder(program.folder, LIBRARY_MODULE)) else if from_sources or given#1 == NATIVE_COMMAND or language.build.fast then "" else LIBRARY, given#1)
+warm = language_warmed(language)
+language_warmed(language: Language) as Warmed := warmed(language, program.folder, if from_sources then "" else WARM_STATE, BUILD_RULES, if given#1 == WARM_COMMAND then read(in_folder(program.folder, LIBRARY_MODULE)) else if from_sources or given#1 == NATIVE_COMMAND or language.build.fast then "" else LIBRARY, given#1)
 types = warm.types
 /* a program's file by its path from the root, so every file its uses reach has one path, the one the types module's uses
    spell; standard input keeps its name */
@@ -99,15 +104,29 @@ source_file(named: text) as text := {
 	if file.starts_with("/") { RULE_WORDS.source = folder_of(file) + "/" }
 	file
 }
-written_module(file: text) as list<int> := {
-	modules = modules_shared(language, file, written_module)
-	module_written(language, program.folder, warm, modules, typed_modules(language, modules, types, file, only: yes), file)
+# the compile at hand, begun anew for each file a program shares
+class Compile { language: Language; warm: Warmed }
+compile = Compile(language, warm)
+begun_again() := {
+	compile_begun()
+	compile.language = language_asked()
+	shown_by(compile.language)
+	compile.warm = language_warmed(compile.language)
 }
-# The program in the file becomes a module (extensions/wasm/library.wax module_written).
-compiled(file: text) as list := {
-	built = written_module(file)
+written_module(file: text, used_compiled: bool = yes) as list<int> := {
+	modules = declared_modules(compile.language, file)
+	if (used_compiled or modules.any(module => module.file.ends_with(MODULE_ENDING))) and files_shared(program.folder, file, modules, shared => { begun_again(); written_module(shared) }) {
+		begun_again()
+		modules = declared_modules(compile.language, file)
+	}
+	module_written(compile.language, program.folder, compile.warm, modules, typed_modules(compile.language, modules, compile.warm.types, file, only: yes), file)
+}
+/* The program in the file becomes a module (extensions/wasm/library.wax module_written); one written beside its source is
+   for others to use. */
+compiled(file: text, module: text) as list := {
+	built = written_module(file, normalized_path(absolute_path(module)) in [MODULE_ENDING, ".mod" + MODULE_ENDING].map(ending => normalized_path(absolute_path(file)).replace(SOURCE_ENDING, ending)))
 	# what the run says of a program with laws wax verify has not certified, the native wax says it (extensions/certified.wax)
-	said = if certificate_asked then uncertified_said(program_operated(language, file), file, program.folder) else ""
+	said = if certificate_asked then uncertified_said(program_operated(compile.language, file), file, program.folder) else ""
 	if said == "" then built else built + custom_section(UNCERTIFIED_SECTION, said.bytes)
 }
 
@@ -179,9 +198,9 @@ else if given#1 == WARM_COMMAND {
 	for end in NATIVE_MEMORY.files.keys { placed_files.remove(end) }
 	write_bytes(given#2, bytes(warm_state(language, program.folder, types, language.operated.keys.filter(file => not file in common))))
 }
-else if given#1 == NATIVE_COMMAND { write_bytes(given#3, compiled(source_file(given#2))) }
+else if given#1 == NATIVE_COMMAND { write_bytes(given#3, compiled(source_file(given#2), given#3)) }
 else {
-	write_bytes(given#2, compiled(source_file(given#1)))
+	write_bytes(given#2, compiled(source_file(given#1), given#2))
 	held_written()
 }
 if costs_asked { costs_said() }

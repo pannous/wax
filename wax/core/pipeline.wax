@@ -17,6 +17,12 @@ use core.stage
 use core.bindings
 use core.parse.cascade
 use core.analyze.modules
+use core.errors
+use core.type_notation
+use core.analyze.types
+use core.analyze.dispatch
+use core.analyze.calls
+use core.rules.termination
 
 # SCRIPT on the block of a program run as a script, whose last value it shows: a rule may ask it, `where script`
 SCRIPT := "script"
@@ -180,6 +186,15 @@ included(language: Language, file: text, line: Node) as list<Node> := {
 		List(lines, Bracket.None, Newline) => lines
 		_ => [code]
 	}
+}
+# What one compile keeps is let go, so the run can compile another file as its first.
+compile_begun() := {
+	global sources_read = {}
+	global TYPES = TypeTerms()
+	global TYPED_NAMES = Definers("typed")
+	global obligations = []
+	global typed_readings = {}
+	global terminating_sets = {}
 }
 # a file with the modules it uses, theirs first, each declared after the modules it uses, so their rules shape it
 declared_modules(language: Language, file: text) as list<Module> := {
