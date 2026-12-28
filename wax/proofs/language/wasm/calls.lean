@@ -12,8 +12,9 @@ abbrev int64 (word : u64) : val := number (.I64 word)
 theorem ends_one {v : val} (h : Within d z stack (val_to_instr v :: rest) after outcome) : Within d z (stack ++ [val_to_instr v]) rest after outcome :=
   values_within (given := [val_to_instr v]) (values_cons (val_to_instr_is_val _) values_nil) h
 
-/-- `small`: an int whose size needs at most this many bits; `narrow`: an int's lower 32 bits, as the memory and the host take them; `never`: the type of a form that ends without a value. -/
-inductive Ty where | int | small (bits : Nat) | narrow | truth | text | enum (name : String) | record (name : String) | list (item : Ty) | optional (item : Ty) | function (kind : String) | nothing | never
+/-- `small`: an int whose size needs at most this many bits; `narrow`: an int's lower 32 bits, as the memory and the host take them; `inner`: this one function of the program
+    as the struct of what it keeps, without a place in the table; `never`: the type of a form that ends without a value. -/
+inductive Ty where | int | small (bits : Nat) | narrow | truth | text | enum (name : String) | record (name : String) | list (item : Ty) | optional (item : Ty) | function (kind : String) | inner (key : String) | nothing | never
 deriving DecidableEq, Repr
 /-- How many values of the stack one of this type is. -/
 def Ty.size : Ty → Nat | .nothing | .never => 0 | _ => 1
@@ -85,13 +86,20 @@ structure Listing where
   place : typeidx
   items : typeidx
 deriving DecidableEq, Repr
-/-- How a module holds a function used as a value: a struct of its place in the table and, where it keeps some of the variables around it,
-    a struct of them; `kind` names what it takes and gives. -/
+/-- A function's place in the module and its type. -/
+structure Signature where
+  place : funcidx
+  takes : List Ty
+  gives : Ty
+deriving DecidableEq, Repr
+/-- How a module holds a function used as a value: a struct of its place in the table, where it has one, and, where it keeps some of the variables
+    around it, a struct of them; `kind` names what it takes and gives. `own` is the function itself, which is given the second struct first. -/
 structure Closure where
   kind : String
-  slot : Nat
+  slot : Option Nat
   captured : List (String × Ty)
   kept : Option typeidx
+  own : Signature
 deriving DecidableEq, Repr
 
 /-- The types whose structs nobody writes: those of the cases, of the functions as values, of what these keep and of the boxes. -/

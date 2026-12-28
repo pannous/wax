@@ -9,13 +9,6 @@ variable [Hosted]
 set_option linter.unusedSectionVars false
 open Language.Forms (Form Value State Pattern Program Give limitOf)
 
-/-- A function's place in the module and its type. -/
-structure Signature where
-  place : funcidx
-  takes : List Ty
-  gives : Ty
-deriving DecidableEq
-
 structure Module extends Places where
   functions : String → List Signature
   /-- The functions that do an operation on values of these types. -/
@@ -26,6 +19,21 @@ structure Module extends Places where
   constant : String → Option Form
   /-- The program's functions. -/
   defined : String → Option Language.Forms.Function
+
+/-- A function of the program as its module calls it: by its arguments alone, or, where it keeps variables, by the struct of these first. -/
+inductive Called where | named (key : String) | keeping (key : String)
+def Called.key : Called → String | .named key | .keeping key => key
+/-- The functions of the module that are that one. -/
+def Module.signed (m : Module) : Called → List Signature
+  | .named key => m.functions key
+  | .keeping key => match m.closures.lookup key with
+    | some made => if made.kept.isSome then [made.own] else []
+    | none => []
+/-- The variables its body starts with, given these values. -/
+def Called.starts (called : Called) (parameters : List String) (values : List Value) (locals : List (String × Value)) : Prop := match called, values with
+  | .named _, values => parameters.length = values.length ∧ locals = parameters.zip values
+  | .keeping key, .function word held :: values => word = key ∧ parameters.length = values.length ∧ locals = held ++ parameters.zip values
+  | .keeping _, _ => False
 
 def rowOf (name : String) : Option Row := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder, .both, .either, .differing, .shift_left, .shift_right].find? (·.name == name)
 def Row.ty (row : Row) : Ty := if row.compares then .truth else .int
@@ -137,7 +145,7 @@ def gathered (slots : Slots) : List (String × Ty) → Option (List instr)
     | some (place, held), some code => if held.fits type ∧ type ≠ .nothing then some (.LOCAL_GET place :: code) else none
     | _, _ => none
 /-- A function's place in the table. -/
-def table_place (start : globalidx) (made : Closure) : List instr := [.GLOBAL_GET start, .CONST (.I32 (UInt32.ofNat made.slot)), .BINOP (.inn .I32) (.int .ADD)]
+def table_place (start : globalidx) (slot : Nat) : List instr := [.GLOBAL_GET start, .CONST (.I32 (UInt32.ofNat slot)), .BINOP (.inn .I32) (.int .ADD)]
 
 /-- What puts on the stack what stands before an instance's fields. -/
 def Class.start (made : Class) : List instr := if made.tagged then [.CONST (.I32 made.tag)] else []
@@ -179,17 +187,23 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | truth : Compiled m size gives last labels slots [.truth yes] [.truth] [.CONST (.I32 (boolToU32 yes))] slots
   | nothing : Compiled m size gives last labels slots [.nothing] [.nothing] [] slots
   | name : slots.lookup (.own key) = some (place, type) → Compiled m size gives last labels slots [.name key] [type] [.LOCAL_GET place] slots
-  /-- a function as a value: one that keeps nothing, and one with the variables it keeps -/
-  | plain : m.closures.lookup key = some made → made.kept = none → m.closing = some place → m.base = some start →
-      Compiled m size gives last labels slots [.function key []] [.function made.kind] (table_place start made ++ [.REF_NULL none_type, .STRUCT_NEW place]) slots
-  | closure : m.closures.lookup key = some made → made.kept = some inner → m.closing = some place → m.base = some start → gathered slots made.captured = some code →
-      Compiled m size gives last labels slots [.function key (made.captured.map (·.1))] [.function made.kind] (table_place start made ++ (code ++ [.STRUCT_NEW inner, .STRUCT_NEW place])) slots
+  /-- a function without its place in the table: one that keeps nothing, and one with the variables it keeps; and either with its place, as any of its kind -/
+  | free : m.closures.lookup key = some made → made.kept = none → Compiled m size gives last labels slots [.function key []] [.inner key] [.REF_NULL none_type] slots
+  | inner : m.closures.lookup key = some made → made.kept = some inner → gathered slots made.captured = some code →
+      Compiled m size gives last labels slots [.function key (made.captured.map (·.1))] [.inner key] (code ++ [.STRUCT_NEW inner]) slots
+  | closure : Compiled m size gives false labels slots [form] [.inner key] code after → m.closures.lookup key = some made → made.slot = some slot → m.closing = some place → m.base = some start →
+      Compiled m size gives last labels slots [form] [.function made.kind] (table_place start slot ++ (code ++ [.STRUCT_NEW place])) after
   /-- a call of a function's value, which waits in a local while the arguments are computed; none of these leaves a loop around the call -/
   | apply : Compiled m size gives false labels slots [function] [.function word] code between → m.kinds.lookup word = some kind → m.closing = some struct →
       between.unused place → place.toNat < size → between.lookup (.asked depth) = none →
       Compiled m size gives false [] ((.asked depth, place, .function word) :: between) arguments kind.takes rest after →
       Compiled m size gives last labels slots [.apply function arguments] [kind.gives]
         (code ++ .LOCAL_SET place :: .LOCAL_GET place :: .STRUCT_GET none struct 1 :: (rest ++ [.LOCAL_GET place, .STRUCT_GET none struct 0, .CALL_INDIRECT 0 (.ofIdx kind.place)])) between
+  /-- a call of a known function's value: of the function itself, which is given what it keeps first; and one in place of the running function -/
+  | apply_own : Compiled m size gives false labels slots (function :: arguments) signature.takes code after → signature ∈ m.signed (.keeping key) →
+      Compiled m size gives last labels slots [.apply function arguments] [signature.gives] (code ++ [.CALL signature.place]) after
+  | hand_own : Compiled m size gives false labels slots (function :: arguments) signature.takes code after → signature ∈ m.signed (.keeping key) → signature.gives.fits gives →
+      Compiled m size gives true labels slots [.apply function arguments] [.never] (code ++ [.RETURN_CALL signature.place]) after
   | set : Compiled m size gives false labels slots [value] [type] code after → type ≠ .nothing → after.free place (.own key) → place.toNat < size →
       (after.lookup (.own key) = none ∨ after.lookup (.own key) = some (place, type)) →
       Compiled m size gives last labels slots [.set key value] [type] (code ++ [.LOCAL_TEE place]) ((key, place, type) :: after)
@@ -395,7 +409,7 @@ theorem Compiled.grows (h : Compiled m size gives last labels slots forms types 
   | numbering _ _ ih | narrowed _ ih | crossed _ _ ih | helped _ _ ih | counted _ ih | listed _ _ _ _ ih | equal _ _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
   | raise _ _ ih | same _ _ ih | joined _ _ ih | boxed _ _ _ ih | missing _ ih | opened _ _ _ ih | found _ _ ih | there _ _ _ ih => exact ih
   | word _ _ ih | worded _ _ ih | reread _ ih | small _ _ _ ih | letters _ _ ih | letter _ _ _ _ _ _ ih => exact ih
-  | call _ _ ih => exact ih
+  | call _ _ ih | closure _ _ _ _ _ ih | apply_own _ _ ih | hand_own _ _ _ ih => exact ih
   | _ => exact id
 
 /-- Each value seen as one of the wider type. -/

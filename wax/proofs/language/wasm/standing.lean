@@ -55,14 +55,16 @@ inductive Stands (heap : Heap functions) (s : Memory) : Ty → Value → List va
   /-- An object is held by its place, the same place among the objects of the store and of the forms. -/
   | record : s.placed[place]? = some (address, .record word) → Stands heap s (.record word) (.object place) [.ref (.REF_STRUCT_ADDR address)]
   | list : s.placed[place]? = some (address, .list item) → Stands heap s (.list item) (.object place) [.ref (.REF_STRUCT_ADDR address)]
-  /-- a function that keeps nothing: its place in the table; what stands beside it nobody reads -/
-  | plain {made : Closure} : heap.closures.lookup key = some made → made.kept = none → heap.closing = some place → heap.types place = some type →
-      s.STRUCTS[address]? = some ⟨type, #[.val (number (.I32 (heap.base + UInt32.ofNat made.slot))), .val beside]⟩ → Stands heap s (.function made.kind) (.function key []) [.ref (.REF_STRUCT_ADDR address)]
-  /-- a function and the struct of the variables it keeps -/
-  | closure {made : Closure} {held : List (String × Value)} {vs : List val} : heap.closures.lookup key = some made → made.kept = some inner_place → heap.closing = some place → heap.types place = some type →
-      heap.types inner_place = some inner_type → s.STRUCTS[address]? = some ⟨type, #[.val (number (.I32 (heap.base + UInt32.ofNat made.slot))), .val (.ref (.REF_STRUCT_ADDR inner))]⟩ →
-      s.STRUCTS[inner]? = some ⟨inner_type, (vs.map .val).toArray⟩ → held.map (·.1) = made.captured.map (·.1) → vs.length = made.captured.length →
+  /-- a function without its place in the table: one that keeps nothing is nothing, so nobody reads what stands there; another is the struct of the
+      variables it keeps -/
+  | free {made : Closure} : heap.closures.lookup key = some made → made.kept = none → Stands heap s (.inner key) (.function key []) [v]
+  | inner {made : Closure} {held : List (String × Value)} {vs : List val} : heap.closures.lookup key = some made → made.kept = some place → heap.types place = some type →
+      s.STRUCTS[address]? = some ⟨type, (vs.map .val).toArray⟩ → held.map (·.1) = made.captured.map (·.1) → vs.length = made.captured.length →
       (∀ (i : Nat) name type entry v, made.captured[i]? = some (name, type) → held[i]? = some entry → vs[i]? = some v → Stands heap s type entry.2 [v]) →
+      Stands heap s (.inner key) (.function key held) [.ref (.REF_STRUCT_ADDR address)]
+  /-- a function as any of its kind: a struct of its place in the table and of itself without it -/
+  | closure {made : Closure} : heap.closures.lookup key = some made → made.slot = some slot → heap.closing = some place → heap.types place = some type →
+      s.STRUCTS[address]? = some ⟨type, #[.val (number (.I32 (heap.base + UInt32.ofNat slot))), .val beside]⟩ → Stands heap s (.inner key) (.function key held) [beside] →
       Stands heap s (.function made.kind) (.function key held) [.ref (.REF_STRUCT_ADDR address)]
   /-- a value that may be missing: no reference, or a box with it -/
   | absent : Stands heap s (.optional item) .nothing [.ref .REF_NULL_ADDR]
@@ -89,12 +91,12 @@ theorem Stands.later (h : Stands heap s type value vs) (later : heap.Later s s')
   | list there => exact .list (later.2.2.2.2 _ _ there)
   | truth => exact .truth
   | nothing => exact .nothing
-  | plain known none closing typed there => exact .plain known none closing typed (later.2.2.2.1 _ _ there ⟨_, Heap.closing_frozen closing, typed⟩)
+  | free known none => exact .free known none
   | absent => exact .absent
   | present refers _ ih => exact .present refers ih
   | boxed known typed there plain _ ih => exact .boxed known typed (later.2.2.2.1 _ _ there ⟨_, Heap.box_frozen known, typed⟩) plain ih
-  | closure known kept closing typed inner_typed there inside names size _ ih =>
-    exact .closure known kept closing typed inner_typed (later.2.2.2.1 _ _ there ⟨_, Heap.closing_frozen closing, typed⟩) (later.2.2.2.1 _ _ inside ⟨_, Heap.kept_frozen known kept, inner_typed⟩) names size ih
+  | inner known kept typed there names size _ ih => exact .inner known kept typed (later.2.2.2.1 _ _ there ⟨_, Heap.kept_frozen known kept, typed⟩) names size ih
+  | closure known slot closing typed there _ ih => exact .closure known slot closing typed (later.2.2.2.1 _ _ there ⟨_, Heap.closing_frozen closing, typed⟩) ih
 theorem StandAll.one (h : StandAll heap s [type] [value] vs) : Stands heap s type value vs := by
   cases h with | cons one none => cases none; simpa using one
 theorem Stands.all (h : Stands heap s type value vs) : StandAll heap s [type] [value] vs := by simpa using StandAll.cons h .nil
@@ -103,7 +105,7 @@ theorem Stands.all (h : Stands heap s type value vs) : StandAll heap s [type] [v
 theorem Stands.reference (h : Stands heap s type value vs) (refers : type.refers = true) : ∃ address, vs = [.ref (.REF_STRUCT_ADDR address)] := by
   cases h with
   | text is => obtain ⟨address, rfl⟩ := heap.text_held is; exact ⟨address, rfl⟩
-  | case | record | list | plain | closure => exact ⟨_, rfl⟩
+  | case | record | list | closure => exact ⟨_, rfl⟩
   | _ => simp [Ty.refers] at refers
 theorem Ty.fits_cases {type wider : Ty} (fits : type.fits wider) : type = wider ∨ (∃ bits, type = .small bits ∧ (wider = .int ∨ ∃ more, wider = .small more ∧ bits ≤ more)) ∨ (type.refers = true ∧ wider = .optional type) := by
   unfold Ty.fits at fits
