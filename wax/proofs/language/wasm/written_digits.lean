@@ -212,4 +212,56 @@ theorem written_loop (ready : heap.ready s) (spelled : heap.spelling = some made
     · rw [digits_one one] at long; rw [ite_eq_left (by omega), decimals, ite_eq_left one, Nat.mod_eq_of_lt one]; rfl
     · rw [digits_more one] at long; rw [ite_eq_right (by have := Kernel.decimals_some (k / 10); have := List.length_pos_iff.mpr this; omega), decimals.eq_def k, ite_eq_right one, List.append_assoc]; rfl
 end
+/-- What `negated_digits` compiles to: the digits of the number below. -/
+def negated_code (made : Listing) (slow : Row → funcidx) (rem tens owned : funcidx) (numerals : globalidx) : List instr :=
+  [.CONST (.I64 1), .LOCAL_TEE 1, .DROP, .LOCAL_GET 0, .LOCAL_TEE 2, .DROP] ++ .BLOCK (._RESULT none) [.LOOP (._RESULT none) (counted_round slow tens)] :: ([.LOCAL_GET 1, narrow, .LOCAL_SET 7, .LOCAL_GET 7] ++ .ARRAY_NEW_DEFAULT made.items ::
+    ([.CONST (.I32 0), .LOCAL_GET 7, .CONST (.I32 0)] ++ .STRUCT_NEW made.place :: ([.LOCAL_TEE 8, .DROP, .LOCAL_GET 0, .LOCAL_TEE 9, .DROP, .CONST (.I64 1), .LOCAL_TEE 10, .DROP, .CONST (.I64 0), .LOCAL_TEE 11, .DROP, .LOCAL_GET 1, .CONST (.I64 1)] ++
+      (row_code .sum 3 4 6 (slow .sum) ++ ([.LOCAL_GET 10] ++ (row_code .difference 3 4 6 (slow .difference) ++ ([.LOCAL_SET 12, .CONST (.I64 0), .LOCAL_TEE 11, .DROP] ++ .BLOCK (._RESULT none) [.LOOP (._RESULT none) (written_round made slow rem tens owned numerals)] ::
+        [.LOCAL_GET 8])))))))
+
+/-- The digits of a small number, given as its negative, are written into a new text and nothing else changes. -/
+theorem negated_ends {made : Listing} {items place : deftype} {slow : Row → funcidx} {rem tens owned : funcidx} {numerals : globalidx} (ready : heap.ready s) (spelled : heap.spelling = some made) (items_is : heap.types made.items = some items) (place_is : heap.types made.place = some place)
+    (bytes : Bytes m made.items items) (structs : Spelled m made.place place) (tens_ : Tens s.FUNCS m slow rem tens)
+    (finds : ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[numerals.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧ heap.text s kept.VALUE "0123456789")
+    {k : Nat} (low : Small (-(k : Int))) (rest_held : heap.holds s rest (-(k : Int))) {x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12 x13 x14 x15 x16 after outcome} (h : Within d (s.tostore, ⟨#[some (int64 rest), x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16], m⟩) [] (negated_code made slow rem tens owned numerals) after outcome) :
+    ∃ (s' : Memory) (locals : Locals) (v : val), heap.Quiet s s' ∧ heap.text s' v (Kernel.numeral (decimals k)) ∧ after = (s'.tostore, ⟨locals, m⟩) ∧ outcome = .values (pushed [v]) := by
+  have h := looks_ends (code := [.CONST (.I64 1), .LOCAL_TEE 1, .DROP, .LOCAL_GET 0, .LOCAL_TEE 2, .DROP]) (stack := []) (locals' := #[some (int64 rest), some (int64 1), some (int64 rest), x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16]) (stack' := []) (by looking []) h
+  obtain ⟨_, _, _, _, _, body, leaves, h⟩ := block_ends (stack := []) h
+  obtain ⟨count, fin, r1, r2, r3, r4, rfl, rfl, count_held⟩ := counted_ends ready tens_ k (c := 1) low (by have := few_digits low; omega) rest_held (holds_small ready 1) body
+  obtain rfl := leaves_here (continuation := []) leaves
+  have some_ := List.length_pos_iff.mpr (Kernel.decimals_some k)
+  have few := few_digits low
+  rw [show 1 + (decimals k).length - 1 = (decimals k).length by omega] at count_held
+  have count_is := low_word ready count_held (by unfold Small; omega)
+  obtain ⟨size, size_word, size_is⟩ : ∃ size, count.toUInt32 = size ∧ size.toNat = (decimals k).length := ⟨_, rfl, cut_word count_is (by omega)⟩
+  rw [← size_is] at count_is
+  have h := looks_ends (code := [.LOCAL_GET 1, narrow, .LOCAL_SET 7, .LOCAL_GET 7]) (stack := []) (locals' := #[some (int64 rest), some (int64 count), fin, r1, r2, r3, r4, some (number (.I32 size)), x8, x9, x10, x11, x12, x13, x14, x15, x16]) (stack' := [number (.I32 size)]) (by looking [size_word]) h
+  have h := letters_fresh (stack := []) bytes h
+  have h := looks_ends (code := [.CONST (.I32 0), .LOCAL_GET 7, .CONST (.I32 0)]) (stack := [.ref (.REF_ARRAY_ADDR s.ARRAYS.size)]) (locals' := #[some (int64 rest), some (int64 count), fin, r1, r2, r3, r4, some (number (.I32 size)), x8, x9, x10, x11, x12, x13, x14, x15, x16]) (stack' := [number (.I32 0), number (.I32 size), number (.I32 0), .ref (.REF_ARRAY_ADDR s.ARRAYS.size)]) (by looking []) h
+  obtain ⟨in_module, fields, expands, four, plain⟩ := structs
+  have h := struct_ends (vs := [number (.I32 0), number (.I32 size), number (.I32 0), .ref (.REF_ARRAY_ADDR s.ARRAYS.size)]) (stack := []) in_module expands plain (by simp [four]) h
+  have h : Within _ ((s.written items place size (List.replicate size.toNat 0)).tostore, _) _ _ after outcome := h
+  rw [show List.replicate size.toNat (0 : byte) = half_bytes size.toNat [] by simp [half_bytes]] at h
+  have quiet (left : Nat) (digits : List Nat) (decimal : Kernel.Decimal digits) (same : size.toNat = left + digits.length) := written_quiet (t := half_written left digits) ready spelled items_is place_is (by rw [half_size decimal]; exact same)
+  have none_ : Kernel.Decimal [] := fun _ is => nomatch is
+  have ready' := (quiet size.toNat [] none_ (by simp)).1.later.1
+  rw [half_is none_] at ready'
+  have low_size : Small (size.toNat : Int) := by unfold Small; omega
+  have count_held := (heap.small ready' (by rw [count_is]; exact low_size)).mpr count_is
+  have h := looks_ends (code := [.LOCAL_TEE 8, .DROP, .LOCAL_GET 0, .LOCAL_TEE 9, .DROP, .CONST (.I64 1), .LOCAL_TEE 10, .DROP, .CONST (.I64 0), .LOCAL_TEE 11, .DROP, .LOCAL_GET 1, .CONST (.I64 1)]) (stack := [.ref (.REF_STRUCT_ADDR s.STRUCTS.size)]) (locals' := #[some (int64 rest), some (int64 count), fin, r1, r2, r3, r4, some (number (.I32 size)), some (.ref (.REF_STRUCT_ADDR s.STRUCTS.size)), some (int64 rest), some (int64 1), some (int64 0), x12, x13, x14, x15, x16]) (stack' := [int64 1, int64 count]) (by looking []) h
+  obtain ⟨_, f1, ⟨past, rfl, past_is⟩, h⟩ := row_still (stack := []) (a := size.toNat) (b := 1) .sum (by simp [Row.name, Language.Forms.inside, Language.Forms.inWord]; omega) nofun (fun n is => by cases is; unfold Small; omega) ready' count_held (holds_small ready' 1) (by simp) (by decide) h
+  have h := looks_ends (code := [.LOCAL_GET 10]) (stack := [int64 past]) (locals' := #[some (int64 rest), some (int64 count), fin, some (int64 count), some (int64 1), r3, some f1, some (number (.I32 size)), some (.ref (.REF_STRUCT_ADDR s.STRUCTS.size)), some (int64 rest), some (int64 1), some (int64 0), x12, x13, x14, x15, x16]) (stack' := [int64 1, int64 past]) (by looking []) h
+  obtain ⟨_, f2, ⟨limit, rfl, limit_is⟩, h⟩ := row_still (stack := []) (a := size.toNat + 1) (b := 1) .difference (by simp [Row.name, Language.Forms.inside, Language.Forms.inWord]; omega) nofun (fun n is => by cases is; unfold Small; omega) ready' past_is (holds_small ready' 1) (by simp) (by decide) h
+  have h := looks_ends (code := [.LOCAL_SET 12, .CONST (.I64 0), .LOCAL_TEE 11, .DROP]) (stack := [int64 limit]) (locals' := #[some (int64 rest), some (int64 count), fin, some (int64 past), some (int64 1), r3, some f2, some (number (.I32 size)), some (.ref (.REF_STRUCT_ADDR s.STRUCTS.size)), some (int64 rest), some (int64 1), some (int64 0), some (int64 limit), x13, x14, x15, x16]) (stack' := []) (by looking []) h
+  have limit_is := low_word ready' limit_is (by unfold Small; omega)
+  obtain ⟨_, _, _, _, _, body, leaves, h⟩ := block_ends (stack := []) h
+  obtain ⟨locals, there, rfl, rfl⟩ := written_loop ready spelled items_is place_is bytes tens_ finds count_is (by rw [limit_is]; omega) size.toNat k (.inr size_is) low none_ (by simp) (at_ := 0) (by decide) (low_word ready rest_held low) body
+  obtain rfl := leaves_here (continuation := []) leaves
+  rw [ite_eq_right (by omega), List.append_nil] at h
+  have h := straight_ends (code := [.LOCAL_GET 8]) (rest := []) (stack := []) (stack' := [.ref (.REF_STRUCT_ADDR s.STRUCTS.size)]) (by rw [straight_get there]; rfl) h
+  obtain ⟨rfl, rfl⟩ := ends_done h
+  have decimal := Kernel.decimals_decimal k
+  have done := quiet 0 (decimals k) decimal (by omega)
+  rw [half_is decimal] at done
+  exact ⟨_, locals, .ref (.REF_STRUCT_ADDR s.STRUCTS.size), done.1, by have := done.2; rwa [half_written, List.replicate_zero, String.ofList_nil, String.empty_append] at this, rfl, rfl⟩
 end Language.Wasm
