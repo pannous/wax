@@ -100,7 +100,7 @@ refitted(built: Node, original: Node) as Node := {
 }
 
 # the values of a list in which none is missing, ø where one is
-all_given(values: list<T?>) as list<T>? := if values.contains(ø) then ø else values.compact()
+all_given(values: list<T?>) as list<T>? := if values.any(value => value == ø) then ø else values.compact()
 
 /* n with each fact of the original whose name it holds no fact of: what n learned itself wins; Empty carries none, and
    no node its term, which is derived from its own parts */
