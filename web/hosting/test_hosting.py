@@ -8,6 +8,7 @@ import http.server
 import json
 import os
 import pathlib
+import pwd
 import re
 import socket
 import subprocess
@@ -97,6 +98,12 @@ def shown(name, *properties):
     return dict(line.split("=", 1) for line in said.splitlines())
 
 
+def user_of(name):
+    """the number of the user a running program's process has on the machine"""
+    status = pathlib.Path(f"/proc/{shown(name, 'MainPID')['MainPID']}/status").read_text()
+    return int(re.search(r"^Uid:\s+(\d+)", status, re.M).group(1))
+
+
 def own_addresses():
     said = subprocess.run(["ip", "-o", "addr", "show"], capture_output=True, text=True).stdout
     addresses = [line.split()[3].split("/")[0] for line in said.splitlines()]
@@ -181,6 +188,8 @@ def limits_hold(home):
     check("its files end at its share", files >> 20, lambda size: 40 <= size <= 64)
     check("and it answers the next", asked("probe", "/visits")[0], 200)
     check("the other program still answers", asked("worker", "/")[0], 200)
+    users = [0, pwd.getpwnam("wax-lambda").pw_uid, user_of("worker"), user_of("probe")]
+    check("each program has a user of its own, neither root nor the daemon's", users, lambda got: len(set(got)) == len(got))
     check("the unit's limits are set", shown("probe", "MemoryMax", "CPUQuotaPerSecUSec", "TasksMax"), {"MemoryMax": str(192 << 20), "CPUQuotaPerSecUSec": "500ms", "TasksMax": "64"})
 
 
@@ -201,7 +210,7 @@ def unit_alone_holds():
     check("no unix socket", report.get("unix"), lambda got: "refused" in str(got))
     check("it writes in its own folder alone", {path: said.split(":")[0] for path, said in report.get("written", {}).items()}, {"/etc/x": "refused", "/usr/x": "refused", "/var/lib/wax-lambda/x": "refused", "own.txt": "written"})
     check("it sees no home and no file of another program", report.get("seen"), lambda got: got and all("refused" in str(each) for each in got.values()))
-    check("it is not root", report.get("root"), False)
+    check("it is neither root nor the daemon's user", report.get("user"), lambda got: got not in (None, 0, pwd.getpwnam("wax-lambda").pw_uid))
     (settings / "isolation.conf").unlink()
     subprocess.run(["systemctl", "daemon-reload"], check=True)
     subprocess.run(["systemctl", "stop", UNIT.format("probe")], check=True)
