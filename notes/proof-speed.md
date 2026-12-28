@@ -78,30 +78,29 @@ Step 1 makes the wiki true. Steps 2 and 3 belong together, as only both reach a 
 
 **Three other costs count**, each paid for the rare case in every round:  
 
-- **A. `%` and `÷`** compute both corrections, `r + b` and `r - b`, each with its int checks, before they ask whether the remainder is negative. Better: answer at once where it is not, the rest in a function of its own. Plain wax in types/prelude.wax, 0 core lines.  
+- **A. `%` and `÷`** compute both corrections, `r + b` and `r - b`, each with its int checks, before they ask whether the remainder is negative. Better: ask first, and correct only a negative one. Plain wax in types/prelude.wax, 0 core lines.  
 - **B. `xs[i]`** tests the sign, steps to the position, steps back and compares the count. Better: one unsigned comparison with the count, which a negative index and a big int both fail, then the slow path. About 12 core lines and 2 in types (estimate).  
-- **C. Tail calls.** wasm2c gives a function that ends in one a stack buffer of 1 KB and a loop running the calls, and C does not inline it. Better: a plain call where the called function ends in no tail call itself, again until nothing changes; only rings of tail calls keep the loop, so the stack stays bounded. About 20 lines in wasm2c-gc, 0 core lines (estimate).  
+- **C. The loop of a tail call.** wasm2c gives a function that ends in a tail call a stack buffer of 1 KB, a stack guard and a loop running the calls. The slow path of an int check is such a function; where C inlines it, the fast path pays for its frame on every call. Better: every function that holds such a loop is `noinline` in the C written. No tail call changes, so the stack stays as bounded as it is. A few lines in wasm2c-gc (estimate), 0 core lines.  
 
 Native programs, in G instructions; the output is the same in every variant:  
 
 | Built with | sum | reads | sieve | levenshtein | image |  
 |---|---|---|---|---|---|  
-| today (`-O2`) | 7.62 | 9.91 | 1.20 | 1.86 | 1.62 |  
-| `-O3` | 7.62 | 9.91 | 1.21 | 1.86 | 1.62 |  
-| `--no-inline=carried_*` | 7.62 | 9.91 | 1.20 | 1.86 | 1.62 |  
-| A | 3.12 | 9.91 | 1.20 | 1.86 | 1.43 |  
-| B | 7.62 | 7.21 | 0.83 | 1.86 | 1.62 |  
-| C | 8.12 | 7.81 | 0.99 | 1.86 | 1.37 |  
-| A, B and C | 3.02 | 6.01 | 0.75 | 1.86 | 1.16 |  
-| saved | 60 % | 39 % | 37 % | 0 % | 28 % |  
+| today (`-O2`; `-O3` gives the same) | 7.62 | 9.91 | 1.20 | 1.86 | 1.62 |  
+| A | 6.42 | 9.91 | 1.20 | 1.86 | 1.57 |  
+| C | 8.12 | 6.11 | 0.82 | 1.86 | 1.35 |  
+| A and C | 3.52 | 6.11 | 0.81 | 1.86 | 1.19 |  
+| saved by A and C | 54 % | 38 % | 32 % | 0 % | 27 % |  
 
-Native file in KB, today and with A, B and C: 124 and 124, only image goes from 577 to 561.  
+A is built from wax's source. C is a mark set in the written C by a script, before the C compiler reads it, not yet by wasm2c-gc. The three samples run on larger input: a sieve to 3 000 000, two texts of about 300 characters, a picture of 800 × 500 made but not saved.  
 
-The three samples run on larger input: a sieve to 3 000 000, two texts of about 300 characters, a picture of 800 × 500 made but not saved. A, B and C are changes by hand in the built module, not in wax's source, so they show what is possible; each needs a build from source to confirm it. C alone makes sum.wax slower, as C then decides differently what to inline; with A it does not.  
+**B is not worth its core lines beside C.** Changed by hand in the built module, with C: reads 6.12 → 5.92, sieve 0.83 → 0.75, levenshtein and image nothing (image and sum compared with A by hand as well). Without C it seems to save a quarter to a third, but that is the frame of C's slow path again, which C removes for every check at once.  
 
-**Real programs gain**, sieve 37 %, image 28 %, where proofs clear none of their checks. levenshtein gains nothing: it spends about 19 000 instructions a round, by its text reads. `a[i - 1]` looks for the character from the start of the text on every read (`character_offset`, types/texts.wax). That is a matter of its own, and the largest one here.  
+**What does not help:** plain calls in place of tail calls (with A, sum 7.12: C then inlines the slow path whole), a function of its own for the correction of a negative remainder (C inlines it back), and `--no-inline=carried_*` in wasm-opt alone, as C inlines again.  
 
-**Order:** A first, no core line and the largest gain; then C; then B, after which step 1 saves only one comparison.  
+**levenshtein** spends about 97 % of its time looking for a character by its place. The library remembers the last place found, but of one text only, and the program reads two in turn, so every read starts at the front (`character_offset`, types/texts.wax). With the last two texts remembered, by hand in the program: 1.86 → 0.126, and 220 → 2.6 for texts five times as long.  
+
+**Order:** A, then C, and the two remembered texts beside them. B only if a program shows a gain that C does not give.  
 
 ## Proven laws as rewrites  
 
