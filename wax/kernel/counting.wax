@@ -148,13 +148,14 @@ count_declared(e: Environment) := {
 	header = universe(TYPE_LEVEL)
 	zero_case = WrittenCase(COUNT_ZERO, pi(COUNT, header, bound(0)))
 	successor_case = WrittenCase(COUNT_SUCCESSOR, pi(COUNT, header, pi("c", bound(0), bound(1))))
-	inductive_declared(e, InductiveBlock([], 0, [BlockType(COUNT, header, [zero_case, successor_case])]))
+	facts = inductive_declared(e, InductiveBlock([], 0, [BlockType(COUNT, header, [zero_case, successor_case])]))
 	b = building(e)
-	count = named(b, COUNT)
+	count = facts.types#1
+	zero = block_case(facts, count, 1)
 	truths = e.literals!
-	e.numbers = Numbers(count, named(b, COUNT_ZERO), named(b, COUNT_SUCCESSOR), truths.truth, truths.yes_case, truths.no_case, named(b, EQUAL))
+	equality_checked(e, named(b, EQUAL), NO_NUMBERS)
+	e.numbers = Numbers(count, zero, block_case(facts, count, 2), truths.truth, truths.yes_case, truths.no_case, named(b, EQUAL))
 	to_count = (t: Term) => count
-	zero = named(b, COUNT_ZERO)
 	defined_over(b, PREDECESSOR, count, ["n"], count, x => counted(b, TYPE_LEVEL, to_count, zero, (k, r) => k, x#1))
 	defined_over(b, IS_ZERO, count, ["n"], truths.truth, x => counted(b, TYPE_LEVEL, t => truths.truth, truths.yes_case, (k, r) => truths.no_case, x#1))
 	defined_over(b, ADD, count, ["m", "n"], count, x => counted(b, TYPE_LEVEL, to_count, x#1, (k, r) => successor(b, r), x#2))
@@ -343,13 +344,13 @@ before_both(b: Building, left: Term, right: Term, h: Term) as Term := {
    counts, an int x being difference(ups(x), downs(x)) (prove/integers/bridges.wax ·sum_crossed, ·natural_difference) */
 int_declared(e: Environment) := {
 	header = universe(TYPE_LEVEL)
-	count = constant_of(e, COUNT, [])
+	count = (e.numbers!).number
 	cases = INT_CASES.map(case => WrittenCase("${INT_WORD}.${case}", pi(INT_WORD, header, pi("n", count, bound(1)))))
-	inductive_declared(e, InductiveBlock([], 0, [BlockType(INT_WORD, header, cases)]))
+	facts = inductive_declared(e, InductiveBlock([], 0, [BlockType(INT_WORD, header, cases)]))
 	b = building(e)
-	int = named(b, INT_WORD)
+	int = facts.types#1
 	truth = (e.literals!).truth
-	zero = named(b, COUNT_ZERO)
+	zero = (e.numbers!).zero
 	ups = (t: Term) => called(b, UPS, [t])
 	downs = (t: Term) => called(b, DOWNS, [t])
 	add = (l: Term, r: Term) => called(b, ADD, [l, r])
@@ -407,7 +408,7 @@ int_declared(e: Environment) := {
 	defined_over(b, NOT_BELOW, int, ["a", "b"], truth, x => called(b, NOT_ABOVE, [x#2, x#1]))
 	defined_over(b, UNEQUAL, int, ["a", "b"], truth, x => called(b, NEGATED, [called(b, EQUAL_INTEGERS, [x#1, x#2])]))
 	e.bridges += [Bridge(int, named(b, EQUAL_INTEGERS))]
-	e.integers = Integers(int, case_of(b, 1), case_of(b, 2), named(b, SUM), named(b, MINUS), named(b, NOT_ABOVE))
+	e.integers = Integers(int, block_case(facts, int, 1), block_case(facts, int, 2), named(b, SUM), named(b, MINUS), named(b, NOT_ABOVE))
 	shortcut_fixed(b, Difference, DIFFERENCE)
 	/* int's ÷ and % truncated, as the host's div_s and rem_s (Lean's Int.tdiv and Int.tmod): the sizes' quotient,
 	   negative where the cases differ, and the sizes' remainder with the dividend's sign */

@@ -100,9 +100,9 @@ theorem sort_level_is (depth : Nat) {term : Term} {x : Value} {state : State} (h
     try exact ⟨refused_never (by rfl), by easily⟩
 rests_on sort_level_is
 /-- Whether a type lies in Prop. -/
-def Lies (world : World) (type : Term) (types : List Term) (_ : List Object) (value : Value) : Prop := ∃ yes sort level, value = .truth yes ∧ Typed world (typedBy types) type sort ∧ Equal world (typedBy types) sort (.sort level) ∧ (yes = true ↔ level.Same .zero)
+def Lies (world : World) (type : Term) (types : List Term) (_ : List Object) (value : Value) : Prop := ∃ yes sort level, value = .truth yes ∧ Typed world (typedBy types) type sort ∧ Becomes world (typedBy types) sort (.sort level) ∧ (yes = true ↔ level.Same .zero)
 theorem level_of_comes (depth : Nat) (less : Below world depth) {term : Term} {x : Value} {state : State} (h : Stands world types s state.objects) (shares : state.globals = s.shared) (hx : Held (s.seen state.objects) term x) (fits : Fit world types 0 term) :
-    Calls (checking depth) (key% "level_of (Checker, Term) -> Level") [.object s.checker, x] state (Comes world types s state fun types _ value => ∃ sort level, value = Level.held level ∧ Typed world (typedBy types) term sort ∧ Equal world (typedBy types) sort (.sort level)) := by
+    Calls (checking depth) (key% "level_of (Checker, Term) -> Level") [.object s.checker, x] state (Comes world types s state fun types _ value => ∃ sort level, value = Level.held level ∧ Typed world (typedBy types) term sort ∧ Becomes world (typedBy types) sort (.sort level)) := by
   refine Calls.right (function := function% "level_of (Checker, Term) -> Level") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   onward (less depth (by omega)).typed (state := State.mk _ _ _ _) (by exact h) (by exact shares) (by exact hx) fits
@@ -130,11 +130,12 @@ rests_on is_proposition_comes
 
 /-- The facts of such a type. -/
 def Plain (world : World) (id : Int) : Prop := ∃ single, world.single id = some single ∧ single.plain = true
-theorem structure_facts_is (depth : Nat) (whole : world.Whole) {environment x : Value} {term : Term} {seen : List Object} (state : State) (sees : Sees seen state.objects) (h : Tells world seen environment) (held : Held seen term x) :
+theorem structure_facts_is (depth : Nat) (whole : world.Whole) {environment x : Value} {term : Term} {roll : List (Nat × Object)} {seen : List Object} (state : State) (shows : Shows roll seen state.objects) (h : Tells world roll seen environment) (held : Held seen term x) :
     Calls (checking depth) (key% "structure_facts (Environment, Term) -> InductiveFacts?") [environment, x] state (Right fun value after => after = state ∧ (value = .nothing ∨ (∃ address, value = .object address) ∧ term.is term.id ∧ One world term.id seen value ∧ Plain world term.id)) := by
   refine Calls.right (function := function% "structure_facts (Environment, Term) -> InductiveFacts?") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
-  onward inductive_facts_is depth _ (by exact sees) h held
+  have sees : Sees seen state.objects := shows.sees
+  onward inductive_facts_is depth _ (by exact shows) h held
   rintro value _ ⟨rfl, rfl | ⟨⟨declared, declared_is⟩, block, known, says⟩⟩
   · straight [↓facts_absent.calls]
   have leads : term.is term.id := Term.is_id.mp ⟨fun zero => by rw [zero, whole.unnamed] at declared_is; exact (nomatch declared_is), rfl⟩
@@ -257,7 +258,7 @@ theorem case_standing (depth : Nat) (whole : world.Whole) (less : Below world de
   case' inr =>
     straight [part, List.lookup, k_is, fields, Site.fields, ↓(inverted _).calls]
     obtain ⟨levels_, constant⟩ := Named.is.mp of_named
-    onward structure_facts_is depth whole _ (by exact hide_sees) h.tells constant
+    onward structure_facts_is depth whole _ (by exact h.shows) h.tells constant
     rintro found _ ⟨rfl, rfl | ⟨⟨address2, rfl⟩, -, -, plain_⟩⟩
     · straight [↓(facts_missing (.inl ⟨rfl, rfl⟩)).calls]
       exact ⟨types, none, .inl rfl⟩
@@ -320,7 +321,7 @@ theorem case_standing (depth : Nat) (whole : world.Whole) (less : Below world de
     have since2' := (((since3.then since4).then since5).then since6).then since7
     have since'' := since.then since2'
     have part4 := part_is (hide_sees (since''.sees there (by nofun)) (by nofun))
-    have equal := since2'.later computes.1
+    have equal := since2'.onward computes.1
     have typed := (since2.then since2').typed typed
     have parts := ty.heads computes.2
     have within := (computes.since since2').3.then (typed.within whole.no_variables)
@@ -342,7 +343,7 @@ theorem case_standing (depth : Nat) (whole : world.Whole) (less : Below world de
       exact ⟨types9, since''.then last, .inl rfl⟩
     · straight []
       refine ⟨types9, since''.then last, .inr ⟨held7.address, _, case, held7.seen last.sees, ⟨?_, last.fits fits7, .later (Inside.applied.mpr ⟨.bare rfl, fun value among => given_all value (List.mem_of_mem_take among)⟩) last.extends⟩, case_at, ?_⟩⟩
-      · exact .only known k_is case_at (last.typed typed) (whole_ ▸ last.later equal) (whole_ ▸ (computes.since (since2'.then last)).3) (since9.typed typed8) ((computes.since (since2'.then last)).equaled (means rfl))
+      · exact .only known k_is case_at (last.typed typed) (whole_ ▸ last.onward equal) (whole_ ▸ (computes.since (since2'.then last)).3) (since9.typed typed8) ((computes.since (since2'.then last)).equaled (means rfl))
       · rw [Term.head_applied]; exact ⟨levels, rfl, case_real⟩
   · obtain ⟨single, single_is, flat⟩ := plain.resolve_left (by simp [k_is])
     obtain ⟨cases_is, fields_is, indices_is⟩ := whole.singles id _ facts single known rfl single_is
@@ -387,7 +388,7 @@ theorem case_standing (depth : Nat) (whole : world.Whole) (less : Below world de
     have all_taken : ty.arguments.take taken = ty.arguments := List.take_of_length_le (by omega)
     rw [all_taken] at held12 fits7
     refine ⟨types12, _, rfl, since''.then last, .inr ⟨held12.address, _, single.case, held12, ⟨?_, ?_, Inside.applied.mpr ⟨Term.Within.later (Inside.applied.mpr ⟨Inside.bare (term := .constant single.case levels) rfl, given_all⟩) last.extends, fun value at_ => ?_⟩⟩, by rw [cases_is]; rfl, ?_⟩⟩
-    · have := Equal.expanded single_is flat (last.typed typed) (whole_ ▸ last.later equal) (whole_ ▸ later.typed sorted) (later.later lies) not_zero
+    · have := Becomes.expanded single_is flat (last.typed typed) (whole_ ▸ last.onward equal) (whole_ ▸ later.typed sorted) (later.onward lies) not_zero
       simpa [Term.applied] using this
     · refine Fit.applied (fun value at_ => ?_) (last.fits fits7)
       obtain ⟨place, -, rfl⟩ := List.mem_map.mp at_

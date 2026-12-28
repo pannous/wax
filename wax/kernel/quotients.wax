@@ -26,9 +26,9 @@ quotients_declared(e: Environment, equality: Term) := {
 	if e.quotients is not ø { refused(QUOTIENTS, "the quotients are declared already") }
 	equality_checked(e, equality, QUOTIENTS)
 	names = [QUOTIENT, QUOTIENT_OF, QUOTIENT_LIFT, QUOTIENT_INDUCT]
-	declared_together(e, names, ids => quotient_parts(e, equality, ids), part => {
+	declared_together(e, names, ids => quotient_parts(e, equality, ids), (part, id) => {
 		level_of(checker(e, part.levels), part.type)
-		rested(e, part)
+		rested(e, part, id)
 	}, yes)
 	# The parts take the last ids, in the order of their names.
 	first = size(e) - #names

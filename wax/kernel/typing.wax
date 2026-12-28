@@ -117,9 +117,8 @@ let_rule(c: Checker, t: Term, binder: text, type: Checked, value: Checked, body:
 # a number has the count's number type; it is the one literal of its count, so none is below zero and no Large is small or has a limb out of range
 numeral_rule(c: Checker, t: Term) as Checked := {
 	if not same(count_literal(sum(whole_of(t)!, ZERO)), t) { refused(NO_NUMBERS, "the number ${shown_by(c, t)} is not written as a count is") }
-	if c.environment.numbers is not ø { return concluded(c, t, (c.environment.numbers!).number) }
-	declared_literals = c.environment.literals ?? refused(NO_NUMBERS, "the number ${shown_by(c, t)} belongs to no type: no numbers are declared")
-	concluded(c, t, declared_literals.number)
+	numbers = c.environment.numbers ?? refused(NO_NUMBERS, "the number ${shown_by(c, t)} belongs to no type: no numbers are declared")
+	concluded(c, t, numbers.number)
 }
 # a text has the literals' text type
 quoted_rule(c: Checker, t: Term) as Checked := {
@@ -220,7 +219,11 @@ value_given(d: Declaration) as Term? := match d.kind {
 	_ => refused(UNKNOWN_NAME, "${key_word(d.name)} is of a block, which inductive.wax declares")
 }
 # a declaration known to be good, by a check or a certificate, becomes part of the environment; it rests on what it names, an axiom on itself too
-certified(e: Environment, d: Declaration, core: bool = no) as int := rests_on(e, added(e, d, core), [d.type, value_given(d)].compact(), d.kind is Axiom)
+certified(e: Environment, d: Declaration, core: bool = no) as int := {
+	parts = [d.type, value_given(d)].compact()
+	if not core { apart_from(e, [promise_of(e, d.name)].compact(), parts, d.name) }
+	rests_on(e, added(e, d, core), parts, d.kind is Axiom)
+}
 /* A name promised its declaration: an axiom, opaque, until the declaration of its name, levels and type keeps the
    promise (environment.wax added) */
 promise(e: Environment, d: Declaration, core: bool = no, called: bool = no) := {
@@ -228,12 +231,14 @@ promise(e: Environment, d: Declaration, core: bool = no, called: bool = no) := {
 	e.promised[id] = yes
 	if called { e.called[id] = yes }
 }
-# the rule that lets a declaration in: its type is a type, a theorem's a proposition, and its value has its type
+# the rule that lets a declaration in: its type is a type, a theorem's a proposition, a text row's the row's own, and its value has its type
 declaration_rule(c: Checker, d: Declaration, type: Checked, value: Checked?) := {
 	level = sort_level(c, computed(c, type.type))
 	if d.kind is Theorem and not is_zero(simplified(level)) {
 		refused(NOT_A_PROPOSITION, "${key_word(d.name)} is a law of ${shown_by(c, d.type)}, which is a ${shown_by(c, universe(level))}, no proposition")
 	}
+	row = match d.kind { Row(operation) => text_row(c.environment, operation); _ => ø }
+	if row is not ø and not equal(c, row!, d.type) { refused(VALUE_TYPE, "${key_word(d.name)} is declared a ${shown_by(c, d.type)}, its row is a ${shown_by(c, row!)}") }
 	if value is not ø and not equal(c, (value!).type, d.type) {
 		refused(VALUE_TYPE, "${key_word(d.name)} is declared a ${shown_by(c, d.type)}, its value ${shown_by(c, (value!).term)} is a ${shown_by(c, (value!).type)}")
 	}

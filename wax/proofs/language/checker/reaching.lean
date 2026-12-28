@@ -71,7 +71,8 @@ def Closed (hypotheses : Hypotheses) (some_ : Int → Prop) : Prop := ∀ id typ
 structure World.Bare (world : World) : Prop where
   types : ∀ id declared, world.declared id = some declared → declared.type.frees = []
   structures : ∀ id single, world.single id = some single → single.type.frees = []
-  literals : ∀ type, world.number = some type ∨ world.text = some type → type.frees = []
+  literals : ∀ type, world.text = some type → type.frees = []
+  counting : ∀ counting, world.counting = some counting → counting.number.frees = []
 
 variable {hypotheses : Hypotheses} {some_ : Int → Prop}
 def Inside (some_ : Int → Prop) (term : Term) : Prop := ∀ id ∈ term.frees, some_ id
@@ -99,30 +100,30 @@ theorem Closed.more {key : Int} {domain : Term} (h : Closed hypotheses some_) (i
   · next apart => exact .inr (h id type (among.resolve_left apart) there other at_)
 theorem only_with {key : Int} {domain : Term} : (hypotheses.with key domain).only (or_this some_ key) = (hypotheses.only some_).with key domain := by
   funext id; unfold Hypotheses.only Hypotheses.with or_this; by_cases is : id = key <;> simp [is]
-theorem Fresh.only {key : Int} {domain : Term} {terms : List Term} (h : Fresh hypotheses key domain terms) (all : ∀ term ∈ terms, Inside some_ term) : Fresh (hypotheses.only some_) key domain terms :=
-  ⟨h.own, h.unnamed, fun term among other at_ => let ⟨held, is, apart⟩ := h.untyped term among other at_; ⟨held, by simp [Hypotheses.only, all term among other at_, is], apart⟩⟩
+theorem Fresh.only {key : Int} {domain : Term} {terms : List Term} (h : Fresh hypotheses key domain terms) (closed : Closed hypotheses some_) (own : Inside some_ domain) (all : ∀ term ∈ terms, Inside some_ term) : Fresh (hypotheses.only some_) key domain terms := by
+  have back {term : Term} (inside : Inside some_ term) {other : Int} (reached : Reached (hypotheses.only some_) term other) : some_ other ∧ Reached hypotheses term other := by
+    induction reached with
+    | named at_ => exact ⟨inside _ at_, .named at_⟩
+    | typed _ there at_ earlier =>
+      simp only [Hypotheses.only, earlier.1, ite_true] at there
+      exact ⟨closed _ _ earlier.1 there _ at_, .typed earlier.2 there at_⟩
+  refine ⟨fun term among other reached => ?_⟩
+  obtain ⟨inside, reached⟩ := back (List.forall_mem_cons.mpr ⟨own, all⟩ term among) reached
+  obtain ⟨apart, held, is⟩ := h.apart term among other reached
+  exact ⟨apart, held, by simp [Hypotheses.only, inside, is]⟩
 theorem both_so {a b : Term} {P : Term → Prop} (one : P a) (other : P b) : ∀ term ∈ [a, b], P term := by simp [one, other]
 
 theorem parts {a b : Term} (h : ∀ id ∈ a.frees ++ b.frees, some_ id) : Inside some_ a ∧ Inside some_ b := ⟨fun id at_ => h id (List.mem_append_left _ at_), fun id at_ => h id (List.mem_append_right _ at_)⟩
 theorem parts3 {a b c : Term} (h : ∀ id ∈ a.frees ++ b.frees ++ c.frees, some_ id) : Inside some_ a ∧ Inside some_ b ∧ Inside some_ c :=
   ⟨fun id at_ => h id (List.mem_append_left _ (List.mem_append_left _ at_)), fun id at_ => h id (List.mem_append_left _ (List.mem_append_right _ at_)), fun id at_ => h id (List.mem_append_right _ at_)⟩
 mutual
-theorem Equal.alone (bare : world.Bare) {hypotheses : Hypotheses} {some_ : Int → Prop} {one other : Term} (h : Equal world hypotheses one other) (closed : Closed hypotheses some_) (left : Inside some_ one) (right : Inside some_ other) : Equal world (hypotheses.only some_) one other := match h with
+theorem Becomes.alone (bare : world.Bare) {hypotheses : Hypotheses} {some_ : Int → Prop} {one other : Term} (h : Becomes world hypotheses one other) (closed : Closed hypotheses some_) (left : Inside some_ one) (right : Inside some_ other) : Becomes world (hypotheses.only some_) one other := match h with
   | .here _ => .here _
-  | .turned a => .turned (a.alone bare closed right left)
   | .past s a b =>
-    have mid := fun id at_ => (s id at_).elim (fun h => (h.stays closed left).1) (fun h => (h.stays closed right).1)
-    .past (fun id at_ => (s id at_).imp (fun h => (h.stays closed left).2) (fun h => (h.stays closed right).2)) (a.alone bare closed left mid) (b.alone bare closed mid right)
-  | .sort a => .sort a
-  | .constant a b => .constant a b
+    have mid := fun id at_ => ((s id at_).stays closed left).1
+    .past (fun id at_ => ((s id at_).stays closed left).2) (a.alone bare closed left mid) (b.alone bare closed mid right)
   | .apply a b => .apply (a.alone bare closed (parts left).1 (parts right).1) (b.alone bare closed (parts left).2 (parts right).2)
   | .projection a => .projection (a.alone bare closed left right)
-  | .lambda a b c =>
-    have ⟨domain, body⟩ := parts left; have ⟨domain', body'⟩ := parts right
-    .lambda (a.alone bare closed domain domain') (b.only (both_so body body')) (only_with ▸ c.alone bare (closed.more domain) body.read body'.read)
-  | .pi a b c =>
-    have ⟨domain, body⟩ := parts left; have ⟨domain', body'⟩ := parts right
-    .pi (a.alone bare closed domain domain') (b.only (both_so body body')) (only_with ▸ c.alone bare (closed.more domain) body.read body'.read)
   | .beta => .beta
   | .zeta => .zeta
   | .delta a b => .delta a b
@@ -135,26 +136,45 @@ theorem Equal.alone (bare : world.Bare) {hypotheses : Hypotheses} {some_ : Int �
   | .none a b => .none a b
   | .next a b c => .next a b c
   | .shortcut a b c d e => .shortcut a b c d e
-  | .proofs a b c d =>
-    have b' := b.alone bare closed left; have c' := c.alone bare closed right
-    .proofs (a.alone bare closed b'.2) b'.1 c'.1 (d.alone bare closed b'.2 c'.2)
-  | .function a b =>
-    have ⟨domain, body⟩ := parts left
-    .function (a.only (both_so body right)) (only_with ▸ b.alone bare (closed.more domain) body.read (Inside.pair.mpr ⟨right.more, fun id at_ => by simp only [Term.frees, List.mem_singleton] at at_; exact .inl at_⟩))
-  | .structure a b c d e f g h =>
-    have e' := e.alone bare closed left; have f' := f.alone bare closed right
-    .structure a b c d e'.1 f'.1 (g.alone bare closed e'.2 f'.2) fun place field is => (h place field is).alone bare closed ((Inside.applied.mp left).2 field (List.mem_append_right _ (List.mem_of_getElem? is))) right
   | .expanded a b c d e f g =>
     have c' := c.alone bare closed left
     have owner := Inside.applied.mpr ⟨Inside.bare rfl, fun argument among => (Inside.applied.mp right).2 argument (List.mem_append_left _ among)⟩
     have e' := e.alone bare closed owner
     .expanded a b c'.1 (d.alone bare closed c'.2 owner) e'.1 (f.alone bare closed e'.2 (Inside.bare rfl)) g
-  | .fieldless a b c d e f g s =>
-    have d' := d.alone bare closed left; have e' := e.alone bare closed right
-    .fieldless a b c d'.1 e'.1 (f.alone bare closed d'.2 e'.2) (g.alone bare closed d'.2 (d'.2.within closed s).1) (d'.2.within closed s).2
   | .only a b c d e s f g =>
     have d' := d.alone bare closed left; have f' := f.alone bare closed right
     .only a b c d'.1 (e.alone bare closed d'.2 (d'.2.within closed s).1) (d'.2.within closed s).2 f'.1 (g.alone bare closed f'.2 d'.2)
+  | .first a b => .first a b
+  | .successor a b c => .successor a b c
+theorem Equal.alone (bare : world.Bare) {hypotheses : Hypotheses} {some_ : Int → Prop} {one other : Term} (h : Equal world hypotheses one other) (closed : Closed hypotheses some_) (left : Inside some_ one) (right : Inside some_ other) : Equal world (hypotheses.only some_) one other := match h with
+  | .here _ => .here _
+  | .turned a => .turned (a.alone bare closed right left)
+  | .computed s a b =>
+    have mid := fun id at_ => ((s id at_).stays closed left).1
+    .computed (fun id at_ => ((s id at_).stays closed left).2) (a.alone bare closed left mid) (b.alone bare closed mid right)
+  | .sort a => .sort a
+  | .constant a b => .constant a b
+  | .apply a b => .apply (a.alone bare closed (parts left).1 (parts right).1) (b.alone bare closed (parts left).2 (parts right).2)
+  | .projection a => .projection (a.alone bare closed left right)
+  | .lambda a b c =>
+    have ⟨domain, body⟩ := parts left; have ⟨domain', body'⟩ := parts right
+    .lambda (a.alone bare closed domain domain') (b.only closed domain (both_so body body')) (only_with ▸ c.alone bare (closed.more domain) body.read body'.read)
+  | .pi a b c =>
+    have ⟨domain, body⟩ := parts left; have ⟨domain', body'⟩ := parts right
+    .pi (a.alone bare closed domain domain') (b.only closed domain (both_so body body')) (only_with ▸ c.alone bare (closed.more domain) body.read body'.read)
+  | .proofs a b c d =>
+    have b' := b.alone bare closed left; have c' := c.alone bare closed right
+    .proofs (a.alone bare closed b'.2) b'.1 c'.1 (d.alone bare closed b'.2 c'.2)
+  | .function t c s d a b =>
+    have ⟨domain, body⟩ := parts left
+    have t' := t.alone bare closed right; have ⟨pi, s⟩ := t'.2.within closed s
+    .function t'.1 (c.alone bare closed t'.2 pi) s (d.alone bare closed domain (parts pi).1) (a.only closed domain (both_so body right)) (only_with ▸ b.alone bare (closed.more domain) body.read (Inside.pair.mpr ⟨right.more, fun id at_ => by simp only [Term.frees, List.mem_singleton] at at_; exact .inl at_⟩))
+  | .structure a b c d e f g h =>
+    have e' := e.alone bare closed left; have f' := f.alone bare closed right
+    .structure a b c d e'.1 f'.1 (g.alone bare closed e'.2 f'.2) fun place field is => (h place field is).alone bare closed ((Inside.applied.mp left).2 field (List.mem_append_right _ (List.mem_of_getElem? is))) right
+  | .fieldless a b c d e f g s =>
+    have d' := d.alone bare closed left; have e' := e.alone bare closed right
+    .fieldless a b c d'.1 e'.1 (f.alone bare closed d'.2 e'.2) (g.alone bare closed d'.2 (d'.2.within closed s).1) (d'.2.within closed s).2
 /-- Its variables' types supposed alone, a term has the type still, and that names none beside them. -/
 theorem Typed.alone (bare : world.Bare) {hypotheses : Hypotheses} {some_ : Int → Prop} {term type : Term} (h : Typed world hypotheses term type) (closed : Closed hypotheses some_) (named : Inside some_ term) : Typed world (hypotheses.only some_) term type ∧ Inside some_ type := match h with
   | .free a => have among := named _ (by simp [Term.frees]); ⟨.free (by simp [Hypotheses.only, among, a]), closed _ _ among a⟩
@@ -167,20 +187,20 @@ theorem Typed.alone (bare : world.Bare) {hypotheses : Hypotheses} {some_ : Int �
   | .lambda (key := key) a b c d =>
     have ⟨domain, body⟩ := parts named
     have a' := a.alone bare closed domain; have d' := d.alone bare (closed.more domain) body.read
-    ⟨.lambda a'.1 (b.alone bare closed a'.2 (Inside.bare rfl)) (c.only (by simpa using body)) (only_with ▸ d'.1), fun id at_ => by
+    ⟨.lambda a'.1 (b.alone bare closed a'.2 (Inside.bare rfl)) (c.only closed domain (by simpa using body)) (only_with ▸ d'.1), fun id at_ => by
       simp only [Term.frees, List.mem_append] at at_
       exact at_.elim (domain id) fun at_ => (d'.2 id (frees_enclosed at_).1).resolve_left (frees_enclosed at_).2⟩
   | .pi a b c d e f =>
     have ⟨domain, body⟩ := parts named
     have a' := a.alone bare closed domain; have d' := d.alone bare (closed.more domain) body.read
-    ⟨.pi a'.1 (b.alone bare closed a'.2 (Inside.bare rfl)) (c.only (by simpa using body)) (only_with ▸ d'.1) (only_with ▸ e.alone bare (closed.more domain) d'.2 (Inside.bare rfl)) f, Inside.bare rfl⟩
+    ⟨.pi a'.1 (b.alone bare closed a'.2 (Inside.bare rfl)) (c.only closed domain (by simpa using body)) (only_with ▸ d'.1) (only_with ▸ e.alone bare (closed.more domain) d'.2 (Inside.bare rfl)) f, Inside.bare rfl⟩
   | .letIn a b c d e =>
     have ⟨type, value, body⟩ := parts3 named
     have a' := a.alone bare closed type; have c' := c.alone bare closed value
     have e' := e.alone bare closed (body.placed fun value_ among => by obtain rfl := List.mem_singleton.mp among; exact value)
     ⟨.letIn a'.1 (b.alone bare closed a'.2 (Inside.bare rfl)) c'.1 (d.alone bare closed c'.2 type) e'.1, e'.2⟩
-  | .number a b => ⟨.number a b, Inside.bare (bare.literals _ (.inl b))⟩
-  | .text a => ⟨.text a, Inside.bare (bare.literals _ (.inr a))⟩
+  | .number a b => ⟨.number a b, Inside.bare (bare.counting _ b)⟩
+  | .text a => ⟨.text a, Inside.bare (bare.literals _ a)⟩
   | .field a b s c d e f g =>
     have a' := a.alone bare closed named; have ⟨owner, s⟩ := a'.2.within closed s
     have e' := e.alone bare closed owner
@@ -216,4 +236,6 @@ rests_on Typed.unsupposed
 theorem Equal.unsupposed (bare : world.Bare) {hypotheses : Hypotheses} {one other : Term} (h : Equal world hypotheses one other) (left : one.frees = []) (right : other.frees = []) : Equal world .none one other :=
   Hypotheses.only_none ▸ h.alone bare (some_ := fun _ => False) (fun _ _ no => no.elim) (Inside.bare left) (Inside.bare right)
 rests_on Equal.unsupposed
+theorem Becomes.unsupposed (bare : world.Bare) {hypotheses : Hypotheses} {one other : Term} (h : Becomes world hypotheses one other) (left : one.frees = []) (right : other.frees = []) : Becomes world .none one other :=
+  Hypotheses.only_none ▸ h.alone bare (some_ := fun _ => False) (fun _ _ no => no.elim) (Inside.bare left) (Inside.bare right)
 end Language.Kernel

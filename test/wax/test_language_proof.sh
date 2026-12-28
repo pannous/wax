@@ -2,9 +2,11 @@
 # The theorems about wax's own source (notes/language-proof.md): `wax verify --lean` exports the functions a program of
 # wax/proofs/language names, and Lean checks the theorems beside it about those exported definitions.
 # one at a time: lean
+# seconds: 7200
 proof=language_proof
 source "$(dirname "$0")/lean_modules.sh"
-large=(printed beginning)
+LEAN_JOBS=2  # a large module takes up to 7 GB, any other up to 2.6 GB
+large=(shared printed beginning)
 
 # a program's functions as Lean's definitions (`wax verify --lean`)
 functions_exported() { "$wax" verify --lean "$folder/$1.export.lean" "$language/$1.wax" >"$modules/$1.said" 2>&1; }

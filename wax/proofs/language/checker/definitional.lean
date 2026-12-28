@@ -43,7 +43,7 @@ theorem proofs_equal_comes (depth : Nat) (less : Below world depth) : Compares (
   ending terms_equal_comes depth (less.under (by omega)) (state := State.mk _ _ _ _) (by exact since3.stands) (by exact shares) (by exact held1.seen (since2.then since3).sees) (by exact held3) ((since2.then since3).fits fits1) fits3
   rintro _ _ ⟨types4, objects4, rfl, since4, yes, rfl, means⟩
   have last := since3.then since4
-  exact ⟨types4, _, rfl, since.then last, yes, rfl, fun is' => .proofs (.is (last.typed sorted) (last.later leveled) (zero.mp is)) ((since2.then last).typed typed) (since4.typed typed') (means is')⟩
+  exact ⟨types4, _, rfl, since.then last, yes, rfl, fun is' => .proofs (.is (last.typed sorted) (last.onward leveled) (zero.mp is)) ((since2.then last).typed typed) (since4.typed typed') (means is')⟩
 
 /-! ### Terms of unlike shapes -/
 
@@ -108,7 +108,19 @@ theorem literal_opened_comes (whole : world.Whole) (depth : Nat) (less : Below w
 theorem applied_comes {function argument : Term} {x y : Value} {state : State} (h : Stands world types s state.objects) (hx : Held (s.seen state.objects) function x) (hy : Held (s.seen state.objects) argument y) :
     Calls exported (key% "apply (Term, Term) -> Term") [x, y] state (Comes world types s state fun _ => (Held · (.apply function argument))) :=
   h.makes (apply_made (state.hiding s.own) hx hy) fun sees held => held.seen sees
-/-- A function is any other term it is equal to where both are given one new variable. -/
+/-- What is new to a term applied to a binder's variable is new to the term. -/
+theorem Fresh.opened {hypotheses : Hypotheses} {id : Int} {domain body other : Term} (h : Fresh hypotheses id domain [body, .apply other (.bound 0)]) : Fresh hypotheses id domain [body, other] := by
+  have more {to : Int} (reached : Reached hypotheses other to) : Reached hypotheses (.apply other (.bound 0)) to := by
+    induction reached with
+    | named at_ => exact .named (by simpa [Term.frees] using at_)
+    | typed _ there at_ earlier => exact .typed earlier there at_
+  refine ⟨fun term among to reached => ?_⟩
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at among
+  rcases among with rfl | rfl | rfl
+  · exact h.apart _ (by simp) _ reached
+  · exact h.apart _ (by simp) _ reached
+  · exact h.apart _ (by simp) _ (more reached)
+/-- A function is any other term that takes the same type and is equal to it where both are given one new variable. -/
 theorem eta_comes (depth : Nat) (less : Below world depth) : Compares (key% "eta (Checker, Term, Term, Comparer?) -> bool") world depth := by
   intro types s state one other x y h shares hx hy fits fits'
   have none : Since world types s state.objects types state.objects := .here h
@@ -126,25 +138,45 @@ theorem eta_comes (depth : Nat) (less : Below world depth) : Compares (key% "eta
         | obtain ⟨_, _, _, _, rfl, _⟩ := shaped'
         | obtain ⟨_, _, _, rfl, _⟩ := shaped'
         | obtain ⟨_, _, rfl, _⟩ := shaped'
-      straight [reads', ↓(domain_entered_is _).calls]
+      straight [reads']
     case lambda => exact none.no
     all_goals
-      onward hypothesis_comes binder (state := State.mk _ _ _ _) (by exact h) (by exact ha) fits.1
-      rintro variable_ _ ⟨types1, objects1, rfl, since1, id, held, free, known, fresh⟩
-      have fresh := fresh [body, _] (List.forall_mem_cons.mpr ⟨fits.2.known, List.forall_mem_cons.mpr ⟨fits'.known, by simp⟩⟩)
+      onward (less depth (by omega)).typed (state := State.mk _ _ _ _) (by exact h) (by exact shares) (by exact hy) fits'
+      rintro t _ ⟨types1, objects1, rfl, since1, type, held1, typed, fits1⟩
       straight []
-      onward instantiated_comes (state := State.mk _ _ _ _) (by exact since1.stands) rfl (by exact hb.seen since1.sees) (by exact held)
-      rintro opened _ ⟨types2, objects2, rfl, since2, held2⟩
-      straight []
-      onward applied_comes (state := State.mk _ _ _ _) (by exact since2.stands) (by exact hy.seen (since1.then since2).sees) (by exact held.seen since2.sees)
-      rintro given _ ⟨types3, objects3, rfl, since3, held3⟩
-      have since := (since1.then since2).then since3
-      straight []
-      onward terms_equal_comes depth (less.under (by omega)) (state := State.mk _ _ _ _) (by exact since3.stands) (by exact shares) (by exact held2.seen since3.sees) (by exact held3)
-        (Fit.placed (values := [.free id]) (by simpa using (since2.then since3).fits free) (by simpa using since.fits fits.2)) (by exact ⟨since.fits fits', (since2.then since3).fits free⟩)
-      rintro _ _ ⟨types4, objects4, rfl, since4, yes, rfl, means⟩
-      straight []
-      exact ⟨types4, since.then since4, yes, rfl, fun is => .function (fresh.later ((since2.then since3).then since4).extends) ((Hypotheses.with_known (((since2.then since3).then since4).extends known)).symm ▸ means is)⟩
+      onward (less depth (by omega)).computed (state := State.mk _ _ _ _) (by exact since1.stands) (by exact shares) (by exact held1) fits1
+      rintro z _ ⟨types2, objects2, rfl, since2, result, held2, computes⟩
+      have since := since1.then since2
+      obtain ⟨shape, shaped, reads⟩ := held2.sight hide_sees
+      cases result <;> simp only [Shaped] at shaped
+      case pi taken result =>
+        obtain ⟨_, d, _, rfl, hd, -⟩ := shaped
+        straight [reads]
+        onward since2.stands.makes (state := State.mk _ _ _ _) (bound_made 0 _) fun sees held => held.seen sees
+        rintro first _ ⟨types3, objects3, rfl, since3, held3⟩
+        straight []
+        onward applied_comes (state := State.mk _ _ _ _) (by exact since3.stands) (by exact hy.seen (since.then since3).sees) (by exact held3)
+        rintro given _ ⟨types4, objects4, rfl, since4, held4⟩
+        have after := since3.then since4
+        have all := since.then after
+        straight []
+        have opened_fits : Fit world types4 1 (.apply _ (.bound 0)) := ⟨(all.fits fits').deeper (Nat.zero_le _), by simp [Fit]⟩
+        ending bodies_equal_comes depth (less.under (by omega)) binder (state := State.mk _ _ _ _) (by exact since4.stands) (by exact shares) (by exact ha.seen all.sees) (by exact hb.seen all.sees) (by exact hd.seen after.sees) (by exact held4)
+          (all.fits fits.1) (all.fits fits.2) (after.fits computes.2.1) opened_fits
+        rintro _ _ ⟨types5, objects5, rfl, since5, yes, rfl, means⟩
+        have last := after.then since5
+        refine ⟨types5, _, rfl, since.then last, yes, rfl, fun is => ?_⟩
+        obtain ⟨domains, id, fresh, same⟩ := means is
+        have opened : ((Term.apply _ (.bound 0)).read id) = .apply _ (.free id) := congrArg (Term.apply · (.free id)) (Term.placed_none (Nat.le_of_eq fits'.closed))
+        exact .function ((since2.then last).typed typed) (last.onward computes.1) (computes.since last).3 domains fresh.opened (opened ▸ same)
+      all_goals
+        first
+          | subst shaped
+          | obtain ⟨_, _, _, _, rfl, _⟩ := shaped
+          | obtain ⟨_, _, _, rfl, _⟩ := shaped
+          | obtain ⟨_, _, rfl, _⟩ := shaped
+        straight [reads]
+        exact since.no
   all_goals
     first
       | subst shaped
@@ -189,7 +221,7 @@ theorem fieldless_equal_comes (whole : world.Whole) (depth : Nat) (less : Below 
     onward head_is simple c (State.mk _ _ _ _) (by exact hide_sees) held2
     rintro lead _ ⟨rfl, hl⟩
     straight []
-    ending structure_facts_is depth whole (State.mk _ _ _ _) (by exact hide_sees) since2.stands.tells (by exact hl)
+    ending structure_facts_is depth whole (State.mk _ _ _ _) (by exact since2.stands.shows) since2.stands.tells (by exact hl)
     rintro value _ ⟨rfl, is⟩
     exact ⟨types2, _, rfl, since2, is.imp _root_.id fun ⟨there, leads, one_, plain⟩ => ⟨there, simple, computes, leads, one_, plain⟩⟩
   straight []
@@ -224,7 +256,7 @@ theorem fieldless_equal_comes (whole : world.Whole) (depth : Nat) (less : Below 
   rintro _ _ ⟨types4, objects4, rfl, since4, yes, rfl, means⟩
   have last := since3.then since4
   obtain ⟨levels, whole_⟩ := leads.whole
-  exact ⟨types4, _, rfl, since.then last, yes, rfl, fun is => .fieldless single_is plain (by omega) ((since2.then last).typed typed) (since4.typed typed') (means is) (whole_ ▸ last.later computes.1) (whole_ ▸ (computes.since last).3)⟩
+  exact ⟨types4, _, rfl, since.then last, yes, rfl, fun is => .fieldless single_is plain (by omega) ((since2.then last).typed typed) (since4.typed typed') (means is) (whole_ ▸ last.onward computes.1) (whole_ ▸ (computes.since last).3)⟩
 
 /-- A structure's case given all its fields is any term of its type whose fields these are. -/
 theorem structure_eta_comes (whole : world.Whole) (depth : Nat) (less : Below world depth) : Compares (key% "structure_eta (Checker, Term, Term, Comparer?) -> bool") world depth := by
@@ -239,7 +271,7 @@ theorem structure_eta_comes (whole : world.Whole) (depth : Nat) (less : Below wo
   onward constant_id_of (State.mk _ _ _ _) (by exact hide_sees) hl
   rintro _ _ ⟨rfl, rfl⟩
   straight []
-  onward declared_at_is depth one.head.id (State.mk _ _ _ _) (by exact hide_sees) h.tells
+  onward declared_at_is depth one.head.id (State.mk _ _ _ _) (by exact h.shows) h.tells
   rintro d _ ⟨rfl, rfl | ⟨declared, known, says⟩⟩
   · straight [↓declaration_absent.calls]
     exact none.no
@@ -251,7 +283,7 @@ theorem structure_eta_comes (whole : world.Whole) (depth : Nat) (less : Below wo
   case case of_ owner place count named =>
     straight [↓(declaration_there _).calls, part, fields, Site.fields, List.lookup]
     obtain ⟨levels, constant⟩ := Named.is.mp named
-    onward structure_facts_is depth whole (State.mk _ _ _ _) (by exact hide_sees) h.tells (by exact constant)
+    onward structure_facts_is depth whole (State.mk _ _ _ _) (by exact h.shows) h.tells (by exact constant)
     rintro facts _ ⟨rfl, rfl | ⟨⟨address2, rfl⟩, -, facts, plain⟩⟩
     · straight [↓facts_absent.calls]
       exact none.no
@@ -405,7 +437,7 @@ theorem unfolding_place_is (whole : world.Whole) (depth : Nat) {term : Term} {x 
   case constant id levels =>
     obtain ⟨name, list, rfl, -⟩ := shaped
     straight [reads, fields, Site.fields, List.lookup]
-    onward declared_at_is depth id (State.mk _ _ _ _) (by exact hide_sees) h.tells
+    onward declared_at_is depth id (State.mk _ _ _ _) (by exact h.shows) h.tells
     rintro d _ ⟨rfl, rfl | ⟨declared, known, says⟩⟩
     · straight [↓declaration_absent.calls]
     have says' := says

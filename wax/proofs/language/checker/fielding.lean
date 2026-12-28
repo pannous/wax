@@ -52,8 +52,8 @@ def Reaching (world : World) (types : List Term) (s : Site) (state : State) (own
     now.read (fielding% "proof") = some (.truth proof) ∧ now.read (fielding% "rest") = some v ∧ now.read (fielding% "at") = some (.int (done + 1)) ∧ done ≤ field ∧
     Held (s.seen objects') rest v ∧ Fit world types' 0 rest ∧ FieldsPast world (typedBy types') owner of sound start done rest
 theorem projection_rule_comes (whole : world.Whole) (depth : Nat) (less : Below world depth) {owner field : Int} {of : Term} {y j : Value} {state : State} (h : Stands world types s state.objects) (shares : state.globals = s.shared)
-    (named : Named (s.seen state.objects) owner y) (judged : Judgement world of types (s.seen state.objects) j) :
-    Calls (checking depth) (key% "projection_rule (Checker, Term, int, Checked) -> Checked") [.object s.checker, y, .int field, j] state (Comes world types s state (Judgement world (.projection owner field of))) := by
+    (named : Named (s.seen state.objects) owner y) (judged : Judgement world s.names of types (s.seen state.objects) j) :
+    Calls (checking depth) (key% "projection_rule (Checker, Term, int, Checked) -> Checked") [.object s.checker, y, .int field, j] state (Comes world types s state (Judgement world s.names (.projection owner field of))) := by
   obtain ⟨type, one, x1, y1, rfl, there, hx1, hy1, typed, fits, fits_type⟩ := judged.parts
   have differs (one other : Int) : Gives exported (key% "!= (int, int) -> bool") [.int one, .int other] (.truth (one ≠ other)) := by word_does []
   refine Calls.right (function := function% "projection_rule (Checker, Term, int, Checked) -> Checked") (by known) (by known) (by rfl) fun depth _ => ?_
@@ -88,7 +88,7 @@ theorem projection_rule_comes (whole : world.Whole) (depth : Nat) (less : Below 
   rintro _ _ ⟨rfl, given, rfl, given_there⟩
   obtain ⟨steps1, budget1, depth1, fields1⟩ := since1.stands.reads
   straight [fields1, Site.fields, List.lookup]
-  onward one_case_facts_is depth _ (by exact hide_sees) since1.stands.tells named1
+  onward one_case_facts_is depth _ (by exact since1.stands.shows) since1.stands.tells named1
   rintro value _ ⟨rfl, rfl | ⟨⟨address, rfl⟩, -, block, case, family, place, known, says, at_, is, indices_none, cases_are, first⟩⟩
   · straight [↓facts_absent.calls]
     exact ⟨refused_never (by rfl), by easily⟩
@@ -119,8 +119,7 @@ theorem projection_rule_comes (whole : world.Whole) (depth : Nat) (less : Below 
   rintro item _ ⟨rfl, -, item_at⟩
   have item_at := item_at (by omega)
   rw [show ((place : Int) + 1 - 1).toNat = place by omega] at item_at
-  obtain ⟨other, at', cases_there⟩ := each _ _ item_at
-  cases at_.symm.trans at'
+  have cases_there := each _ _ item_at _ at_
   obtain ⟨list3, items', rfl, listed', -, each'⟩ := cases_there.item
   straight []
   onward int_list_item 1 (State.mk _ _ _ _) (by exact hide_sees (since2.sees listed' (by nofun)) (by nofun))
@@ -139,7 +138,7 @@ theorem projection_rule_comes (whole : world.Whole) (depth : Nat) (less : Below 
   rintro item _ ⟨rfl, -, item_at⟩
   have item_at := item_at (by omega)
   rw [show ((place : Int) + 1 - 1).toNat = place by omega] at item_at
-  obtain ⟨other, at', address5, name5, type5, cases5, rfl, there5, cases_there⟩ := each4 _ _ item_at
+  obtain ⟨other, at', address5, name5, type5, cases5, rfl, there5, -, cases_there⟩ := each4 _ _ item_at
   cases at_.symm.trans at'
   obtain ⟨list6, items6, rfl, listed6, -, each6⟩ := cases_there.item
   straight [part_is (hide_sees (onto.sees there5 (by nofun)) (by nofun)), List.lookup]
@@ -273,10 +272,10 @@ theorem projection_rule_comes (whole : world.Whole) (depth : Nat) (less : Below 
         have onto := since9.then since10
         have all10 := all8.then onto
         have typed_field : Typed world (typedBy types10) (.projection owner (done + 1) of) domain :=
-          .field (all10.typed typed) ((onto7.then (since8.then onto)).later (applied_is ▸ computes.1)) (applied_is ▸ (computes.since (onto7.then (since8.then onto))).3) single counted
-            (((((since4.then since5).then since6).then since7).then (since8.then onto)).typed (applied_is ▸ typed_sort)) (((((since4.then since5).then since6).then since7).then (since8.then onto)).later equal_sort)
+          .field (all10.typed typed) ((onto7.then (since8.then onto)).onward (applied_is ▸ computes.1)) (applied_is ▸ (computes.since (onto7.then (since8.then onto))).3) single counted
+            (((((since4.then since5).then since6).then since7).then (since8.then onto)).typed (applied_is ▸ typed_sort)) (((((since4.then since5).then since6).then since7).then (since8.then onto)).onward equal_sort)
             (by have := FieldsPast.fielded (reached.later onto.kept) (.here fun same => (sound same).later since10.kept); rw [← begins] at this; exact this)
-        onward concluded_comes (state := State.mk _ _ _ _) (by exact since10.stands) (by exact held10) (by exact hd.seen onto.sees) typed_field ⟨by omega, all10.fits fits⟩ (onto.fits fit_rest.1)
+        onward concluded_comes (state := State.mk _ _ _ _) (by exact since10.stands) (by exact held10) (by exact hd.seen onto.sees) typed_field ⟨by omega, all10.fits fits⟩ (onto.fits fit_rest.1) judged.owns
         rintro value _ ⟨types11, objects11, rfl, since11, judged11⟩
         turning []
         exact ⟨types11, all10.then since11, judged11⟩

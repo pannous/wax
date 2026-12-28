@@ -29,7 +29,7 @@ theorem checked_list_same {address : Nat} {items : List Value} (at_ : Int) (stat
 
 macro "earlier% " name:str : term => `(variable% $name ∈ "earlier_judgement (Checker, Term) -> Checked?")
 theorem earlier_judgement_comes (depth : Nat) {term : Term} {x : Value} {state : State} (h : Stands world types s state.objects) (hx : Held (s.seen state.objects) term x) :
-    Calls (checking depth) (key% "earlier_judgement (Checker, Term) -> Checked?") [.object s.checker, x] state (Comes world types s state (Perhaps (Judgement world term))) := by
+    Calls (checking depth) (key% "earlier_judgement (Checker, Term) -> Checked?") [.object s.checker, x] state (Comes world types s state (Perhaps (Judgement world s.names term))) := by
   have walks (value : Value) : Gives exported (key% "walked (list<int>) -> list<int>") [value] value := by word_does []
   obtain ⟨steps, budget, depth_, fields⟩ := h.reads
   obtain ⟨keys, values, mapped, all⟩ := h.checking.indexed
@@ -68,7 +68,7 @@ theorem earlier_judgement_comes (depth : Nat) {term : Term} {x : Value} {state :
       turning [held_is, c_is, t_is, fields2, Site.fields, List.lookup]
       onward checked_list_same _ _ (by exact items_there)
       rintro item _ ⟨rfl, among, item_at⟩
-      obtain ⟨other, type, ⟨⟨address, y, z, rfl, judged_there, hy, hz⟩, typed, fits, fits'⟩⟩ := each _ among
+      obtain ⟨other, type, ⟨⟨address, y, z, rfl, judged_there, hy, hz⟩, typed, fits, fits', owns⟩⟩ := each _ among
       have inside := fun address own => since2.stands.checking.inside address (s.own_is.mp own)
       turning [held_is, c_is, t_is, part_is (hide_sees judged_there (by nofun)), List.lookup]
       onward same_apart (State.mk _ _ _ _) (by exact hy) (by exact hx.seen (since.then since2).sees) inside
@@ -85,7 +85,7 @@ theorem earlier_judgement_comes (depth : Nat) {term : Term} {x : Value} {state :
       rintro item _ ⟨rfl, -, item_at'⟩
       cases item_at.symm.trans item_at'
       cases means is
-      exact ⟨types2, _, rfl, since.then onto, .inr ⟨⟨address, rfl⟩, type, ⟨address, y, z, rfl, since3.sees judged_there (by nofun), hy.seen since3.sees, hz.seen since3.sees⟩, typed, fits, fits'⟩⟩
+      exact ⟨types2, _, rfl, since.then onto, .inr ⟨⟨address, rfl⟩, type, ⟨address, y, z, rfl, since3.sees judged_there (by nofun), hy.seen since3.sees, hz.seen since3.sees⟩, typed, fits, fits', owns⟩⟩
     · rintro ⟨locals, _, _, _⟩ ⟨types2, objects2, since2, rfl, rfl, rfl, held_is, c_is, t_is⟩
       turning []
       exact ⟨types2, since.then since2, .inl rfl⟩
@@ -114,9 +114,9 @@ rests_on judged_kept
 
 /-- What the rules come to, `depth` calls deep, for a term whose variables have types. -/
 def Walks (world : World) (depth : Nat) : Prop := ∀ {types : List Term} {s : Site} {state : State} {term : Term} {x : Value}, Stands world types s state.objects → state.globals = s.shared → Held (s.seen state.objects) term x → term.Known types →
-  Calls (checking depth) (key% "rules_walked (Checker, Term) -> Checked") [.object s.checker, x] state (Comes world types s state (Judgement world term))
+  Calls (checking depth) (key% "rules_walked (Checker, Term) -> Checked") [.object s.checker, x] state (Comes world types s state (Judgement world s.names term))
 def JudgesTerms (world : World) (depth : Nat) : Prop := ∀ {types : List Term} {s : Site} {state : State} {term : Term} {x : Value}, Stands world types s state.objects → state.globals = s.shared → Held (s.seen state.objects) term x → term.Known types →
-  Calls (checking depth) (key% "judgement (Checker, Term) -> Checked") [.object s.checker, x] state (Comes world types s state (Judgement world term))
+  Calls (checking depth) (key% "judgement (Checker, Term) -> Checked") [.object s.checker, x] state (Comes world types s state (Judgement world s.names term))
 theorem judgement_comes (depth : Nat) (walks : ∀ less, less < depth → Walks world less) : JudgesTerms world depth := by
   intro types s state term x h shares hx known
   have fills (value : Value) : Gives exported (key% "λ (fn λ, Term) -> Term" ∈ "checker (Environment, list<text>) -> Checker") [value] value := by word_does []
@@ -185,6 +185,6 @@ theorem judgement_comes (depth : Nat) (walks : ∀ less, less < depth → Walks 
     refine (checked_makes _ _ _ _).mpr ?_
     straight []
     have since7 := since.stands.beside [Object.record "Checked" [("term", y), ("type", z)]]
-    exact ⟨_, since.then since7, type, ⟨_, y, z, rfl, since.stands.fresh _, hy.seen since7.sees, hz.seen since7.sees⟩, typed, fits, fits'⟩
+    exact ⟨_, since.then since7, type, ⟨_, y, z, rfl, since.stands.fresh _, hy.seen since7.sees, hz.seen since7.sees⟩, typed, fits, fits', ended.owns⟩
 rests_on judgement_comes
 end Language.Kernel

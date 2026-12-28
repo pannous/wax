@@ -117,13 +117,15 @@ bodies_equal(c: Checker, binder: text, domain: Term, body: Term, other_domain: T
 	terms_equal(c, instantiated(body, variable), instantiated(other_body, variable), k)
 }
 
-/* Function eta: `x => f(x)` equals `f`. A function and a nonfunction term are compared by applying both to
-   one variable; two functions are compared by their binders. */
+/* Function eta: `x => f(x)` equals `f`. A function and a nonfunction term are compared by their binders, the other
+   opened as `x => f(x)` at the domain its type takes. */
 eta(c: Checker, function: Term, other: Term, k: Comparer?) as bool := match function.shape {
 	Lambda(binder, domain, body) => {
 		if other.shape is Lambda { return no }
-		variable = hypothesis(c, binder, domain_entered(domain, k))
-		terms_equal(c, instantiated(body, variable), apply(other, variable), k)
+		match computed(c, type_of(c, other)).shape {
+			Pi(_, taken, result) => bodies_equal(c, binder, domain, body, taken, apply(other, bound(0)), k)
+			_ => no
+		}
 	}
 	_ => no
 }

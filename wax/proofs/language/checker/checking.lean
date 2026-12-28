@@ -11,6 +11,8 @@ structure Site where
   checker : Nat
   environment : Value
   levels : Value
+  /-- the names of the declaration's level parameters -/
+  names : List String
   hypotheses : Nat
   judgements : Nat
   headsAt : Nat
@@ -24,7 +26,11 @@ structure Site where
   named : Option (Nat × Nat × Nat × Nat)
   /-- what the module's shared variables hold -/
   shared : List (String × Value)
-def Site.naming (s : Site) : List Nat := match s.named with | some (_, places) => among places | none => []
+  /-- what else changes while the checker is at work, and is not its own -/
+  beside : List Nat := []
+  /-- what stands outside the check, each as it is: the environment's own places -/
+  outside : List (Nat × Object) := []
+def Site.naming (s : Site) : List Nat := (match s.named with | some (_, places) => among places | none => []) ++ (s.outside.map (·.1) ++ s.beside)
 /-- The records of the maps, which stay. -/
 def Site.maps (s : Site) : List Nat := s.headsMap :: s.equalitiesMap :: s.judgedMap :: match s.named with | some (map, _) => [map] | none => []
 /-- The objects that change. -/
@@ -46,19 +52,20 @@ variable (world : World) (types : List Term) (s : Site) (objects : List Object)
 def Recorded : Prop := ∃ steps budget depth fields, objects[s.checker]? = some (.record "Checker" fields) ∧ ∀ name, fields.lookup name = (s.fields steps budget depth).lookup name
 /-- Each variable's type stands in the checker's list, and is whole among the variables before it. -/
 def Supposed (world : World) (types : List Term) (s : Site) (objects : List Object) : Prop := (∃ items, objects[s.hypotheses]? = some (.list items) ∧ items.length = types.length ∧
-    ∀ (place : Nat) value, items[place]? = some value → ∃ type address binder x, types[place]? = some type ∧ value = .object address ∧ (s.seen objects)[address]? = some (.record "Hypothesis" [("binder", binder), ("type", x)]) ∧ Held (s.seen objects) type x) ∧
+    ∀ (place : Nat) value, items[place]? = some value → ∃ type address binder x, types[place]? = some type ∧ value = .object address ∧ (s.seen objects)[address]? = some (.record "Hypothesis" [("binder", .text binder), ("type", x)]) ∧ Held (s.seen objects) type x) ∧
   ∀ (place : Nat) type, types[place]? = some type → Fit world (types.take place) 0 type
 /-- The value is a judgement that keeps to the rules. -/
 def Judged (term type : Term) (value : Value) : Prop := (∃ address x y, value = .object address ∧ (s.seen objects)[address]? = some (.record "Checked" [("term", x), ("type", y)]) ∧ Held (s.seen objects) term x ∧ Held (s.seen objects) type y) ∧
-  Typed world (typedBy types) term type ∧ Fit world types 0 term ∧ Fit world types 0 type
+  Typed world (typedBy types) term type ∧ Fit world types 0 term ∧ Fit world types 0 type ∧ term.Owns s.names
 def Judging : Prop := ∃ items, objects[s.judgements]? = some (.list items) ∧ ∀ value ∈ items, ∃ term type, Judged world types s objects term type value
-/-- What a term computes to: an equal one, of variables that have types and that the term reaches. -/
+/-- What a term computes to: what it becomes, of variables that have types and that the term reaches. -/
 structure Computes (of result : Term) : Prop where
-  equal : Equal world (typedBy types) of result
+  becomes : Becomes world (typedBy types) of result
   fits : Fit world types 0 result
   within : result.Within (typedBy types) of
 def Indexed : Prop := ∃ keys values, MapOf "map<int, list<int>>" objects keys values s.judgedMap s.judged ∧ ∀ value ∈ values, ∃ address ints, value = .object address ∧ (s.seen objects)[address]? = some (.list (List.map Value.int ints))
-def Naming : Prop := match s.named with | none => True | some (map, places) => ∃ keys values, MapOf "map<int, bool>" objects keys values map places
+/-- What the checker names for a while, and what stands outside. -/
+def Naming : Prop := (match s.named with | none => True | some (map, places) => ∃ keys values, MapOf "map<int, bool>" objects keys values map places) ∧ ∀ one ∈ s.outside, objects[one.1]? = some one.2
 /-- What stands of a checker. -/
 structure Checking : Prop where
   apart : s.owned.Nodup
@@ -88,8 +95,8 @@ theorem Supposed.on (h : Supposed world types s objects) (sees : Sees (s.seen ob
   obtain ⟨type, address, binder, x, at_, rfl, record, held⟩ := each place value is
   exact ⟨type, address, binder, x, at_, rfl, sees record (by nofun), held.seen sees⟩
 theorem Judged.on {term type : Term} {value : Value} (h : Judged world types s objects term type value) (sees : Sees (s.seen objects) (s.seen after)) (more : List Term) : Judged world (types ++ more) s after term type value := by
-  obtain ⟨⟨address, x, y, rfl, there, hx, hy⟩, typed, one, two⟩ := h
-  exact ⟨⟨address, x, y, rfl, sees there (by nofun), hx.seen sees, hy.seen sees⟩, typed.later (typedBy_later _ _), one.later _, two.later _⟩
+  obtain ⟨⟨address, x, y, rfl, there, hx, hy⟩, typed, one, two, owns⟩ := h
+  exact ⟨⟨address, x, y, rfl, sees there (by nofun), hx.seen sees, hy.seen sees⟩, typed.later (typedBy_later _ _), one.later _, two.later _, owns⟩
 theorem Judging.on (h : Judging world types s objects) (sees : Sees (s.seen objects) (s.seen after)) (same : after[s.judgements]? = objects[s.judgements]?) (more : List Term) : Judging world (types ++ more) s after := by
   obtain ⟨items, there, each⟩ := h
   exact ⟨items, same.trans there, fun value is => let ⟨term, type, judged⟩ := each value is; ⟨term, type, judged.on sees more⟩⟩
@@ -111,12 +118,14 @@ theorem Indexed.on (h : Indexed s objects) (sees : Sees (s.seen objects) (s.seen
 theorem Naming.on (h : Naming s objects) (sees : Sees (s.seen objects) (s.seen after)) (same : ∀ address ∈ s.naming, after[address]? = objects[address]?) (out : ∀ map ∈ s.maps, s.own map = false) : Naming s after := by
   unfold Naming at h ⊢
   unfold Site.naming at same; unfold Site.maps at out
+  obtain ⟨h, outside⟩ := h
+  refine ⟨?_, fun one among => (same _ (List.mem_append_right _ (List.mem_append_left _ (List.mem_map_of_mem among)))).trans (outside one among)⟩
   split at h
   · trivial
   · next map places is =>
     rw [is] at same out
     obtain ⟨keys, values, mapped⟩ := h
-    exact ⟨keys, values, mapped.on (out map (by simp)) sees same⟩
+    exact ⟨keys, values, mapped.on (out map (by simp)) sees fun address at_ => same address (List.mem_append_left _ at_)⟩
 
 /-- A checker still stands where what changed stands again and the rest was let be. -/
 theorem Checking.but (h : Checking world types s objects) {places : List Nat} (more : List Term) (still : Still s objects after places)

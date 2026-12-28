@@ -294,10 +294,10 @@ subset_value(t: Term) as Term? := match t.shape {
 	Projection(structure, field, value) => if field == 1 and is_constant(structure, subset_structure()) then value else ø
 	_ => ø
 }
-# the types a number, a text and a truth literal are of, and the two truths, bool's cases
+# the types a text and a truth literal are of, and the two truths, bool's cases
 literals_declared(e: Environment) := {
 	truths = TRUTH_WORDS.map(word => constant_of(e, case_constructed(BOOL_TYPE, word), []))
-	e.literals = Literals(INT_TERM, TEXT_TERM, BOOL_TERM, truths#2, truths#1)
+	e.literals = Literals(TEXT_TERM, BOOL_TERM, constant_of(e, recursor_name(BOOL_TYPE), [Zero]), truths#2, truths#1)
 }
 # the type of a word of parts that are data, giving data or this sort
 kind_of(parts: int, sort: Term = DATA_TERM) as Term := (1 to parts).fold(sort, (kind, at) => pi("_", DATA_TERM, kind))
@@ -308,12 +308,13 @@ kind_of(parts: int, sort: Term = DATA_TERM) as Term := (1 to parts).fold(sort, (
 axiom_added(e: Environment, name: text, type: Term, core: bool = no, promised: bool = no) as int := {
 	axiom = Declaration(name, term_levels(type), type, DeclarationKind.Axiom)
 	if promised { promise(e, axiom, core) } else if core { declared(e, axiom, yes) } else { added(e, axiom) }
-	rests_on(e, (if core then e.core else e.ids)[name], [type], universe_level(result_of(type)) == ø)
+	rests_on(e, (if core then e.core else e.ids)[name], [type], promised or universe_level(result_of(type)) == ø)
 }
-# a promise kept by the axiom it was promised as: a word nothing declares stays opaque
+# a promise kept by the axiom it was promised as: a word nothing declares stays opaque, a type or a function of data, which states nothing
 kept_opaque(name: text) := {
 	if promise_of(TYPES.environment, name) == ø { return }
-	added(TYPES.environment, declaration(TYPES.environment, name)!)
+	word = declaration(TYPES.environment, name)!
+	rests_on(TYPES.environment, added(TYPES.environment, word), [word.type], no)
 }
 # a promise kept by the value it was promised as, the kernel checking it at the promised type
 kept_by(name: text, value: Term) := declared(TYPES.environment, Declaration(name, [], (declaration(TYPES.environment, name)!).type, Defined(value)))
@@ -430,7 +431,7 @@ subset_assumed(parent: Term, key: text, binders: list<Local>, promised: bool) as
 	type = pis(binders, pi("_", held, BOOL_TERM))
 	id = axiom_added(TYPES.environment, condition, type, yes, promised)
 	# a condition answers yes or no, a type with known values, so it states nothing and nothing resting on it names it
-	rests_on(TYPES.environment, id, [type], no)
+	if not promised { rests_on(TYPES.environment, id, [type], no) }
 	lambdas(binders, apply_all(subset_structure(), [held, apply_all(constant(id, condition, []), binders.map(each => each.variable))]))
 }
 /* the values a subtype's condition reads as the kernel's binders, after the letters their types write, each a type,

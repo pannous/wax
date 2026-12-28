@@ -18,6 +18,14 @@ theorem Each.item {objects : List Object} {α : Type} {holds : α → Value → 
   cases at_.symm.trans at'
   exact ⟨_, List.getElem?_eq_getElem within, holds⟩
 
+theorem Begins.item {objects : List Object} {α : Type} {holds : α → Value → Prop} {all : List α} {value : Value} (h : Begins objects holds all value) : ∃ address items, value = .object address ∧ objects[address]? = some (.list items) ∧ all.length ≤ items.length ∧
+    ∀ (place : Nat) item, items[place]? = some item → ∀ one, all[place]? = some one → holds one item := by
+  obtain ⟨address, items, rfl, there, long, each⟩ := h
+  refine ⟨address, items, rfl, there, long, fun place item at_ one is => ?_⟩
+  obtain ⟨other, at', holds⟩ := each place one is
+  cases at_.symm.trans at'
+  exact holds
+
 /-- Where a type stands in its block: 0, or the first place whose type has its id. -/
 def PlacedType (block : Block) (id : Int) (place : Int) : Prop := (place = 0 ∧ (id ≠ 0 → ∀ (index : Nat) family, block.families[index]? = some family → family.id ≠ id)) ∨ ∃ (index : Nat) (family : Family), place = index + 1 ∧ id ≠ 0 ∧ block.families[index]? = some family ∧ family.id = id ∧ ∀ before < index, ∀ other, block.families[before]? = some other → other.id ≠ id
 open Classical in
@@ -59,32 +67,33 @@ theorem One.single {id : Int} {objects : List Object} {value : Value} {block : B
   simp only [World.single, known, Option.bind_some, Block.single, find_first (test := (·.id = id)) at_ (by simpa using is) (fun before low other at' => by simpa using first before low other at')]
 
 optional_words facts "InductiveFacts"
-theorem inductive_facts_is (depth : Nat) {environment x : Value} {term : Term} {seen : List Object} (state : State) (sees : Sees seen state.objects) (h : Tells world seen environment) (hx : Held seen term x) :
+theorem inductive_facts_is (depth : Nat) {environment x : Value} {term : Term} {roll : List (Nat × Object)} {seen : List Object} (state : State) (shows : Shows roll seen state.objects) (h : Tells world roll seen environment) (hx : Held seen term x) :
     Calls (checking depth) (key% "inductive_facts (Environment, Term) -> InductiveFacts?") [environment, x] state (Right fun value after => after = state ∧ (value = .nothing ∨ (∃ declared, world.declared term.id = some declared) ∧ ∃ block, world.block term.id = some block ∧ Blocks seen block value)) := by
   refine Calls.right (function := function% "inductive_facts (Environment, Term) -> InductiveFacts?") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
-  onward constant_id_of _ (by exact sees) hx
+  onward constant_id_of _ (by exact shows.sees) hx
   rintro _ _ ⟨rfl, rfl⟩
   straight []
-  onward declared_at_founds depth term.id _ (by exact sees) h
+  onward declared_at_founds depth term.id _ (by exact shows) h
   rintro value _ ⟨rfl, rfl | ⟨declared, known, says, founds⟩⟩
   · straight [↓declaration_absent.calls]
   obtain ⟨address, name, levels, type, kind, rfl, there, each⟩ := founds
   obtain ⟨_, _, _, _, _, same, there', -, -, kinded⟩ := says
   cases same
   cases there.symm.trans there'
-  straight [↓(declaration_there _).calls, part_is (sees there (by nofun)), List.lookup]
+  straight [↓(declaration_there _).calls, part_is (shows.sees there (by nofun)), List.lookup]
   obtain ⟨name_, type_, kind_⟩ := declared
   cases kinded with
   | type => straight []; exact .inr ⟨⟨_, known⟩, each _ rfl⟩
   | _ => straight []
 rests_on inductive_facts_is
-theorem one_case_facts_is (depth : Nat) {environment x : Value} {id : Int} {seen : List Object} (state : State) (sees : Sees seen state.objects) (h : Tells world seen environment) (hx : Named seen id x) :
+theorem one_case_facts_is (depth : Nat) {environment x : Value} {id : Int} {roll : List (Nat × Object)} {seen : List Object} (state : State) (shows : Shows roll seen state.objects) (h : Tells world roll seen environment) (hx : Named seen id x) :
     Calls (checking depth) (key% "one_case_facts (Environment, Term) -> InductiveFacts?") [environment, x] state (Right fun value after => after = state ∧ (value = .nothing ∨ (∃ address, value = .object address) ∧ One world id seen value)) := by
   refine Calls.right (function := function% "one_case_facts (Environment, Term) -> InductiveFacts?") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
+  have sees : Sees seen state.objects := shows.sees
   obtain ⟨levels_, constant⟩ := Named.is.mp hx
-  onward inductive_facts_is depth _ (by exact sees) h constant
+  onward inductive_facts_is depth _ (by exact shows) h constant
   rintro value _ ⟨rfl, rfl | ⟨-, block, known, says⟩⟩
   · straight [↓facts_absent.calls]
   obtain ⟨address, fields, written, levels, families, constants, indices, counts, ids, rfl, there, block_is, block_there, levels_are, families_there, types_is, constants_there, indices_is, indices_there, rest⟩ := _root_.id says
@@ -101,7 +110,7 @@ theorem one_case_facts_is (depth : Nat) {environment x : Value} {id : Int} {seen
   rintro item _ ⟨rfl, -, item_at⟩
   have item_at := item_at (by omega)
   rw [show ((index : Int) + 1 - 1).toNat = index by omega] at item_at
-  obtain ⟨other, at', address', name', type', cases', rfl, there', cases_there⟩ := each _ _ item_at
+  obtain ⟨other, at', address', name', type', cases', rfl, there', -, cases_there⟩ := each _ _ item_at
   cases at_.symm.trans at'
   obtain ⟨list', items', rfl, listed', long', -⟩ := cases_there.item
   straight [part_is (sees there' (by nofun)), List.lookup]
@@ -114,8 +123,7 @@ theorem one_case_facts_is (depth : Nat) {environment x : Value} {id : Int} {seen
   rintro item _ ⟨rfl, -, item_at⟩
   have item_at := item_at (by omega)
   rw [show ((index : Int) + 1 - 1).toNat = index by omega] at item_at
-  obtain ⟨other, at', rfl⟩ := each2 _ _ item_at
-  cases at_.symm.trans at'
+  obtain rfl := each2 _ _ item_at _ at_
   straight [↓(same_ints _ _).calls]
   refine fun none => ?_
   obtain ⟨case, cases_are⟩ := List.length_eq_one_iff.mp (long'.symm.trans (by omega))
@@ -135,16 +143,15 @@ theorem own_place_is {block : Block} {family : Family} {place : Nat} {value x : 
     · exact ⟨rfl, rfl⟩
     · exact absurd is (none place high family at_)
 
-/-- The one case of a type as a constant. -/
-theorem block_case_comes {block : Block} {family : Family} {case : Case} {place : Nat} {value x : Value} {id : Int} {state : State} (h : Stands world types s state.objects) (says : Blocks (s.seen state.objects) block value) (at_ : block.families[place]? = some family)
-    (is : family.id = id) (cases_are : family.cases = [case]) (first : ∀ before < place, ∀ other, block.families[before]? = some other → other.id ≠ id) (real : id ≠ 0) (hx : Named (s.seen state.objects) id x) :
-    Calls exported (key% "block_case (InductiveFacts, Term, int) -> Term") [value, x, .int 1] state (Comes world types s state fun _ objects value => Named objects case.id value) := by
-  have own := fun locals => own_place_is (state := State.mk locals state.globals state.objects state.world) (by exact hide_sees) says at_ is first real hx
-  obtain ⟨address, fields, written, levels, families, constants, indices, counts, ids, rfl, there, block_is, block_there, -, families_there, -, -, -, -, -, -, ids_is, ids_there, -⟩ := says
+/-- A case of a type as a constant at the type's levels. -/
+theorem block_case_at {block : Block} {family : Family} {case : Case} {place at_case : Nat} {levels : List Level} {value x : Value} {id : Int} {state : State} (h : Stands world types s state.objects) (says : Blocks (s.seen state.objects) block value) (at_ : block.families[place]? = some family)
+    (is : family.id = id) (case_at : family.cases[at_case]? = some case) (first : ∀ before < place, ∀ other, block.families[before]? = some other → other.id ≠ id) (real : id ≠ 0) (hx : Held (s.seen state.objects) (.constant id levels) x) :
+    Calls exported (key% "block_case (InductiveFacts, Term, int) -> Term") [value, x, .int (at_case + 1)] state (Comes world types s state fun _ objects value => Held objects (.constant case.id levels) value) := by
+  have own := fun locals => own_place_is (state := State.mk locals state.globals state.objects state.world) (by exact hide_sees) says at_ is first real (Named.is.mpr ⟨levels, hx⟩)
+  obtain ⟨address, fields, written, block_levels, families, constants, indices, counts, ids, rfl, there, block_is, block_there, -, families_there, -, -, -, -, -, -, ids_is, ids_there, -⟩ := says
   obtain ⟨list, items, rfl, listed, -, each⟩ := families_there.item
   obtain ⟨list2, items2, rfl, listed2, -, each2⟩ := ids_there.item
-  obtain ⟨levels, held⟩ := Named.is.mp hx
-  obtain ⟨shape, ⟨name, list3, rfl, listed3⟩, reads⟩ := held.sight hide_sees
+  obtain ⟨shape, ⟨name, list3, rfl, listed3⟩, reads⟩ := hx.sight hide_sees
   refine Calls.plainly (function := _) (by known) (by rfl) ?_
   straight []
   onward own _
@@ -158,23 +165,25 @@ theorem block_case_comes {block : Block} {family : Family} {case : Case} {place 
   cases at_.symm.trans at'
   obtain ⟨list4, items4, rfl, listed4, -, each4⟩ := cases_there.item
   straight []
-  onward int_list_item 1 (State.mk _ _ _ _) (by exact hide_sees listed4 (by nofun))
+  onward int_list_item (at_case + 1) (State.mk _ _ _ _) (by exact hide_sees listed4 (by nofun))
   rintro item _ ⟨rfl, -, item_at⟩
   obtain ⟨other, at', rfl⟩ := each4 _ _ (item_at (by omega))
-  rw [cases_are] at at'; cases at'
+  rw [show ((at_case : Int) + 1 - 1).toNat = at_case by omega] at at'
+  cases case_at.symm.trans at'
   straight [part_is (hide_sees there (by nofun)), block_is, part_is (hide_sees block_there (by nofun)), List.lookup]
   onward family_list_item (place + 1) (State.mk _ _ _ _) (by exact hide_sees listed (by nofun))
   rintro item _ ⟨rfl, -, item_at⟩
   have item_at := item_at (by omega)
   rw [show ((place : Int) + 1 - 1).toNat = place by omega] at item_at
-  obtain ⟨other, at', address5, name5, type5, cases5, rfl, there5, cases_there⟩ := each _ _ item_at
+  obtain ⟨other, at', address5, name5, type5, cases5, rfl, there5, -, cases_there⟩ := each _ _ item_at
   cases at_.symm.trans at'
   obtain ⟨list6, items6, rfl, listed6, -, each6⟩ := cases_there.item
   straight [part_is (hide_sees there5 (by nofun)), List.lookup]
-  onward written_list_item 1 (State.mk _ _ _ _) (by exact hide_sees listed6 (by nofun))
+  onward written_list_item (at_case + 1) (State.mk _ _ _ _) (by exact hide_sees listed6 (by nofun))
   rintro item _ ⟨rfl, -, item_at⟩
   obtain ⟨other, at', address7, name7, type7, rfl, there7, -⟩ := each6 _ _ (item_at (by omega))
-  rw [cases_are] at at'; cases at'
+  rw [show ((at_case : Int) + 1 - 1).toNat = at_case by omega] at at'
+  cases case_at.symm.trans at'
   have levels_is : ∀ locals, Calls exported (key% "constant_levels (Term) -> list<Level>") [x] ⟨locals, state.globals, state.objects, state.world⟩ (Right fun value after => after = ⟨locals, state.globals, state.objects, state.world⟩ ∧ value = .object list3) := fun locals => by
     refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight [reads]
@@ -184,7 +193,16 @@ theorem block_case_comes {block : Block} {family : Family} {case : Case} {place 
   straight []
   ending Stands.makes (state := State.mk _ _ _ _) (by exact h) (constant_made (levels := levels) case.id name7 _ ⟨_, rfl, by exact listed3⟩) fun sees held => held.seen sees
   rintro value _ ⟨types1, objects1, rfl, since1, held1⟩
-  exact ⟨types1, _, rfl, since1, Named.is.mpr ⟨levels, held1⟩⟩
+  exact ⟨types1, _, rfl, since1, held1⟩
+/-- The one case of a type as a constant. -/
+theorem block_case_comes {block : Block} {family : Family} {case : Case} {place : Nat} {value x : Value} {id : Int} {state : State} (h : Stands world types s state.objects) (says : Blocks (s.seen state.objects) block value) (at_ : block.families[place]? = some family)
+    (is : family.id = id) (cases_are : family.cases = [case]) (first : ∀ before < place, ∀ other, block.families[before]? = some other → other.id ≠ id) (real : id ≠ 0) (hx : Named (s.seen state.objects) id x) :
+    Calls exported (key% "block_case (InductiveFacts, Term, int) -> Term") [value, x, .int 1] state (Comes world types s state fun _ objects value => Named objects case.id value) := by
+  obtain ⟨levels, held⟩ := Named.is.mp hx
+  refine (block_case_at (at_case := 0) h says at_ is (by rw [cases_are]; rfl) first real held).then ?_
+  rintro (_ | _ | _ | _ | _ | _ | _ | _) _ given <;> first | exact given.elim | trivial | skip
+  obtain ⟨types', objects', rfl, since, held⟩ := given
+  exact ⟨types', objects', rfl, since, Named.is.mpr ⟨levels, held⟩⟩
 rests_on block_case_comes
 
 /-- The field at its place of the value its one case made. -/
@@ -194,7 +212,7 @@ theorem field_computes {single : Single} {owner : Int} {field : Int} {made of va
   refine ⟨?_, (made.heads computes.2).2 value (List.mem_of_getElem? at_), .of_part (part := of) (.then (fun _ held => .named (made.taken_apart ▸ frees_applied.mpr (.inr ⟨value, List.mem_of_getElem? at_, held⟩))) computes.3) fun _ at_ => at_⟩
   obtain ⟨place, rfl⟩ : ∃ place : Nat, field = place + 1 := ⟨(field - 1).toNat, by omega⟩
   rw [show ((single.parameters : Int) + (place + 1) - 1).toNat = single.parameters + place by omega] at at_
-  refine .past (next := .projection owner (place + 1) made) (fun id at_ => .inl (Term.Within.of_part (part := of) (term := .projection owner (place + 1) of) computes.3 (fun _ at_ => at_) id at_)) (.projection (owner' := owner) computes.1) ?_
+  refine .past (next := .projection owner (place + 1) made) (fun id at_ => (Term.Within.of_part (part := of) (term := .projection owner (place + 1) of) computes.3 (fun _ at_ => at_) id at_)) (.projection computes.1) ?_
   rw [whole, ← List.take_append_drop single.parameters made.arguments]
   exact .field known (by simp; omega) (by simp; omega) (by rw [List.getElem?_drop]; exact at_)
 theorem field_of_comes (depth : Nat) (whole : world.Whole) (less : Below world depth) : Projects world depth := by
@@ -203,7 +221,7 @@ theorem field_of_comes (depth : Nat) (whole : world.Whole) (less : Below world d
   obtain ⟨steps, budget, depth_, fields⟩ := h.reads
   refine Calls.right (function := function% "field_of (Checker, Term, int, Term) -> Term?") (by known) (by known) (by rfl) fun depth _ => ?_
   straight [fields, Site.fields, List.lookup]
-  onward one_case_facts_is depth _ (by exact hide_sees) h.tells named
+  onward one_case_facts_is depth _ (by exact h.shows) h.tells named
   rintro value _ ⟨rfl, rfl | ⟨⟨address, rfl⟩, real, block, case, family, place, known, says, at_, is, indices_none, cases_are, first⟩⟩
   · straight [↓facts_absent.calls]
     exact ⟨types, none, .inl rfl⟩
@@ -232,8 +250,7 @@ theorem field_of_comes (depth : Nat) (whole : world.Whole) (less : Below world d
   rintro item _ ⟨rfl, -, item_at⟩
   have item_at := item_at (by omega)
   rw [show ((place : Int) + 1 - 1).toNat = place by omega] at item_at
-  obtain ⟨other, at', cases_there⟩ := each _ _ item_at
-  cases at_.symm.trans at'
+  have cases_there := each _ _ item_at _ at_
   obtain ⟨list', items', rfl, listed', -, each'⟩ := cases_there.item
   straight []
   onward int_list_item 1 (State.mk _ _ _ _) (by exact hide_sees (since'.sees listed' (by nofun)) (by nofun))
