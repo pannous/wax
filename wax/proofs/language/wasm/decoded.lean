@@ -503,7 +503,7 @@ elab "compiled_functions " name:ident file:str out:(left_out_names)? : command =
   let literals := literalsOf m
   let large := (program.functions.flatMap fun f => (formsIn f.body).filterMap fun | .number n => if Language.Words.Small n then none else some n | _ => none).eraseDups
   let catching := m.funcs.findSome? fun f => seek (fun | .BLOCK (._IDX caught) (.TRY_TABLE _ (.CATCH x _ :: _) _ :: _) :: _ => some (x, caught) | _ => none) f.body
-  let places : Places := ⟨slow, texts, builtOf m texts shapes, (literals.head?).map (·.2.1), literals.map fun (t, _, data) => (t, data), (m.imports.filter fun i => match i.externtype_ with | .FUNC _ => true | _ => false).zipIdx.map fun (i, place) => (i.name_, UInt32.ofNat place), (names.lookup "raise_text").map UInt32.ofNat, catching, (names.lookup "int_of_digits(text) → int").map UInt32.ofNat, large, (names.lookup "equal(text, text) → bool").map UInt32.ofNat, (names.lookup "joined(text, text) → text").map UInt32.ofNat, shapes, classes, lists, refusals, boundsOf program, [], [], [], [], closingOf m, baseOfTable m, tabledOf m, [], boxesOf m, ((rootOf (typesOf m)).map (·.1)).getD 0⟩
+  let places : Places := ⟨slow, texts, builtOf m texts shapes, (literals.head?).map (·.2.1), literals.map fun (t, _, data) => (t, data), (m.imports.filter fun i => match i.externtype_ with | .FUNC _ => true | _ => false).zipIdx.map fun (i, place) => (i.name_, UInt32.ofNat place), (names.lookup "raise_text").map UInt32.ofNat, catching, (names.lookup "int_of_digits(text) → int").map UInt32.ofNat, large, (names.lookup "equal(text, text) → bool").map UInt32.ofNat, (names.lookup "joined(text, text) → text").map UInt32.ofNat, (names.lookup "text(int) → text").map UInt32.ofNat, shapes, classes, lists, refusals, boundsOf program, [], [], [], [], closingOf m, baseOfTable m, tabledOf m, [], boxesOf m, ((rootOf (typesOf m)).map (·.1)).getD 0⟩
   /- the constants computed once: a function of no parameters that asks a global whether another holds its number -/
   let known := moduleOf program places []
   let places : Places := { places with kept := program.functions.flatMap fun f => match numbered known 100 [] f.body with
@@ -619,7 +619,7 @@ elab "compiled_functions " name:ident file:str out:(left_out_names)? : command =
     let row := mkConst ``Row
     let cases := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder, .both, .either, .differing, .shift_left, .shift_right].map fun r => toExpr (slow r)
     let slow := Expr.lam `row row (mkAppN (mkConst ``Row.rec [1]) (#[.lam `row row (mkConst ``funcidx) .default] ++ cases.toArray ++ #[.bvar 0])) .default
-    let write (part : Name) (places : Places) := defined (part ++ `places) (mkConst ``Places) (mkAppN (mkConst ``Places.mk) #[slow, toExpr places.texts, toExpr places.built, toExpr places.spelling, toExpr places.literals, toExpr places.outward, toExpr places.raise, toExpr places.catching, toExpr places.digits, toExpr places.large, toExpr places.equal, toExpr places.join, toExpr places.cases, toExpr places.classes, toExpr places.lists, toExpr places.refusals, toExpr places.bounds, toExpr places.wants, toExpr places.kept, toExpr places.shared, toExpr places.closures, toExpr places.closing, toExpr places.base, toExpr places.table, toExpr places.kinds, toExpr places.boxes, toExpr places.root])
+    let write (part : Name) (places : Places) := defined (part ++ `places) (mkConst ``Places) (mkAppN (mkConst ``Places.mk) #[slow, toExpr places.texts, toExpr places.built, toExpr places.spelling, toExpr places.literals, toExpr places.outward, toExpr places.raise, toExpr places.catching, toExpr places.digits, toExpr places.large, toExpr places.equal, toExpr places.join, toExpr places.tells, toExpr places.cases, toExpr places.classes, toExpr places.lists, toExpr places.refusals, toExpr places.bounds, toExpr places.wants, toExpr places.kept, toExpr places.shared, toExpr places.closures, toExpr places.closing, toExpr places.base, toExpr places.table, toExpr places.kinds, toExpr places.boxes, toExpr places.root])
     write name.getId places
     /- the two halves of a module that keeps big ints: the runtime, which is what its slow words and the reading of a number's digits call, with the variables and constants that code reads, and the program -/
     let slows := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder].map places.slow ++ places.digits.toList
@@ -632,7 +632,8 @@ elab "compiled_functions " name:ident file:str out:(left_out_names)? : command =
           shared := places.shared.filter fun (_, one) => reads.contains one.held == runtime
           equal := places.equal.filter fun x => !runtime || runs.contains x
           digits := places.digits.filter fun _ => !runtime
-          join := places.join.filter fun x => !runtime || runs.contains x } entries
+          join := places.join.filter fun x => !runtime || runs.contains x
+          tells := places.tells.filter fun x => !runtime || runs.contains x } entries
         write (name.getId ++ part) places
         let there := entries.map fun (_, signature, _) => signature.place
         defined (name.getId ++ part ++ `entries) (toTypeExpr (List Entry)) (mkApp2 (mkConst ``standing) (toExpr there) (mkConst (name.getId ++ `entries)))

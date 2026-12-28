@@ -111,7 +111,8 @@ theorem started_apart (member : x ∈ program.started ++ runtime.started) : ¬ b
 variable {functions : Array funcinst} {sources : List subtype}
 /-- The program's half finds what it asks for. -/
 theorem half (outward : Layout.Outward functions m program) (numbers : begins.layout.Numbers begins.mine begins.other functions s.fresh) (loaded : Loaded sources m.TYPES.toList) (shapes : shapes_written sources program = true)
-    (raising : ∀ place, program.raise = some place → Layout.Raising functions m s place) (catching : Layout.Catching m program) (refusing : Layout.Refusing program) (joining : Layout.Joined functions m program) : begins.layout.Half numbers m program where
+    (raising : ∀ place, program.raise = some place → Layout.Raising functions m s place) (catching : Layout.Catching m program) (refusing : Layout.Refusing program) (joining : Layout.Joined functions m program)
+    (telling : ∀ place, program.tells = some place → Telling functions m program place) : begins.layout.Half numbers m program where
   named := Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_left _ is)) ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   shaped := Layout.shaped numbers (Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_left _ is)) ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩) rfl loaded shapes
   starts := Layout.started numbers (Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_left _ is)) ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩) rfl loaded shapes rfl (memory_at begins.memory) outward begins.one ⟨rfl, rfl⟩
@@ -121,9 +122,11 @@ theorem half (outward : Layout.Outward functions m program) (numbers : begins.la
   catching := catching
   refusing := refusing
   joining := joining
+  telling := telling
 /-- And the runtime's half. -/
 theorem other_half (outward : Layout.Outward functions m runtime) (numbers : begins.layout.Numbers begins.other begins.mine functions s.fresh.turned) (loaded : Loaded sources m.TYPES.toList) (shapes : shapes_written sources runtime = true)
-    (raising : ∀ place, runtime.raise = some place → Layout.Raising functions m s place) (catching : Layout.Catching m runtime) (refusing : Layout.Refusing runtime) (joining : Layout.Joined functions m runtime) : begins.layout.Half numbers m runtime where
+    (raising : ∀ place, runtime.raise = some place → Layout.Raising functions m s place) (catching : Layout.Catching m runtime) (refusing : Layout.Refusing runtime) (joining : Layout.Joined functions m runtime)
+    (telling : ∀ place, runtime.tells = some place → Telling functions m runtime place) : begins.layout.Half numbers m runtime where
   named := Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_right _ is)) begins.same
   shaped := Layout.shaped numbers (Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_right _ is)) begins.same) rfl loaded shapes
   starts := Layout.started numbers (Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_right _ is)) begins.same) rfl loaded shapes rfl (memory_at begins.memory) outward begins.two ⟨rfl, rfl⟩
@@ -133,6 +136,7 @@ theorem other_half (outward : Layout.Outward functions m runtime) (numbers : beg
   catching := catching
   refusing := refusing
   joining := joining
+  telling := telling
 
 /-- The start leaves the store in order. -/
 theorem in_order : begins.layout.InOrder begins.mine begins.other s.FUNCS s.fresh s.fresh where

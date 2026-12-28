@@ -8,13 +8,6 @@ set_option linter.unusedSectionVars false
 set_option linter.unusedSimpArgs false
 variable {functions : Array funcinst} {heap : Heap functions} {m : moduleinst} {s : Memory}
 
-/-- The function at this place spells the numbers of a kind, each as this text, and changes nothing that is there. -/
-def Heap.Tells (heap : Heap functions) (m : moduleinst) (x : funcidx) (kind : Int → Prop) (spelling : Int → String) : Prop :=
-  ∃ address callee takes gives, m.FUNCS[x.toNat]? = some address ∧ functions[address]? = some callee ∧ expanddt callee.TYPE = some (.FUNC takes gives) ∧ takes.length = 1 ∧
-    ∀ {d} {s : Memory} {own under word n type rest after outcome}, kind n → heap.ready s → heap.holds s word n →
-      Within d (s.tostore, own) (under ++ pushed [int64 word] ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) after outcome →
-        ∃ (s' : Memory) (u : val), heap.Quiet s s' ∧ heap.text s' u (spelling n) ∧ Within d (s'.tostore, own) (under ++ [val_to_instr u]) rest after outcome
-
 /-- How the body of such a function ends: with the text, or in the call of another one. -/
 def Spelled_well (heap : Heap functions) (m : moduleinst) (s : Memory) (t : String) (after : state) (outcome : Outcome) : Prop :=
   (∃ (s' : Memory) (u : val), after.1 = s'.tostore ∧ heap.Quiet s s' ∧ heap.text s' u t ∧ outcome = .values (pushed [u])) ∨
@@ -127,4 +120,14 @@ theorem told_tells {made : Listing} {items place : deftype} {slow : Row → func
     obtain ⟨address, _, _, _, at_address, _⟩ := id negated
     obtain ⟨rfl, type, rfl⟩ := return_call_ends at_address side
     exact .inr ⟨_, _, _, less, 0 - n, address, type, rfl, negated, ⟨by unfold Small at *; omega, by omega⟩, less_is, spelled_above below, at_address, rfl⟩
+
+/-- The function at this place spells an int, with the functions, the texts and the texts' type it does so by. -/
+def Telling (functions : Array funcinst) (m : moduleinst) (places : Places) (x : funcidx) : Prop := ∃ made slow slow' rem tens owned not_place big negated joined minus numerals result result',
+  places.spelling = some made ∧ places.join = some joined ∧ places.literals.lookup "-" = some minus ∧ places.texts.lookup "0123456789" = some numerals ∧ Tens functions m slow' rem tens ∧
+  Coded functions m not_place 1 1 0 (not_code result') ∧ Coded functions m negated 1 1 16 (negated_code made slow' rem tens owned numerals) ∧ Coded functions m x 1 1 4 (told_code made slow not_place big negated joined minus result)
+theorem Telling.tells {places : Places} (telling : Telling functions m places x) (spelled : heap.spelling = places.spelling) (shaped : heap.Shaped m places) (finds : heap.Finds m places) (join : ∀ place, places.join = some place → heap.Joins m place) : heap.Tells m x Small toString := by
+  obtain ⟨made, slow, slow', rem, tens, owned, not_place, big, negated, joined, minus, numerals, result, result', spelling, joins, at_minus, at_numerals, tens_, not_, negated_, told⟩ := telling
+  obtain ⟨items, place, items_is, place_is, bytes, structs, _⟩ := shaped.spelled _ (spelled.trans spelling)
+  exact told_tells (spelled.trans spelling) items_is place_is bytes structs (finds.literals _ _ at_minus) not_ (negated_tells (spelled.trans spelling) items_is place_is bytes structs tens_ (finds.texts _ _ at_numerals) negated_) (join _ joins) told
+rests_on Telling.tells
 end Language.Wasm

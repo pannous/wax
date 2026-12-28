@@ -131,12 +131,13 @@ check "a finished call of code that stands for forms ends as the forms mean: a v
 compiled_whole rests on Classical.choice, Quot.sound, propext"
 check "code that the checker accepts stands for its forms" "$(theorems_said checks)" \
 "compiles_carries rests on Classical.choice, Quot.sound, propext"
-check "the runtime's own code does the int operations past a word for the program that shares its store, compares its texts and joins them" "$(theorems_said equality runtime equating joining loaded)" \
+check "the runtime's own code does the int operations past a word for the program that shares its store, compares its texts and joins them, and spells its ints" "$(theorems_said equality runtime equating joining spelling_numbers loaded)" \
 "comparing_is rests on Classical.choice, Quot.sound, propext
 slow_is rests on Classical.choice, Quot.sound, propext
 digits_are rests on Classical.choice, Quot.sound, propext
 equates rests on Classical.choice, Quot.sound, propext
 joins rests on Classical.choice, Quot.sound, propext
+Telling.tells rests on Classical.choice, Quot.sound, propext
 named rests on Quot.sound, propext
 program_serves rests on Classical.choice, Quot.sound, propext"
 check "print passes a text's bytes and a line's end on to the host, all of them or the first ones and the program ends, whatever the host answers" \
@@ -192,6 +193,7 @@ check "the kernel's emitted module, once loaded and started, has the store those
 begins rests on Quot.sound, propext
 program_installed rests on Quot.sound, propext
 joins rests on Quot.sound, propext
+tells rests on Quot.sound, propext
 compares rests on Classical.choice, Quot.sound, propext
 loaded_serves rests on Classical.choice, Quot.sound, propext
 statements_run rests on Classical.choice, Quot.sound, propext"

@@ -285,6 +285,10 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       Compiled m size gives last labels slots [.prim "text.equal" forms] [.truth] (code ++ [.CALL place]) after
   | joined : Compiled m size gives false labels slots forms [.text, .text] code after → m.join = some place →
       Compiled m size gives last labels slots [.prim "text.join" forms] [.text] (code ++ [.CALL place]) after
+  | told : Compiled m size gives false labels slots forms [.int] code after → m.tells = some place →
+      Compiled m size gives last labels slots [.prim "int.text" forms] [.text] (code ++ [.CALL place]) after
+  | hand_told : Compiled m size gives false labels slots forms [.int] code after → m.tells = some place → Ty.text.fits gives → .tried ∉ labels →
+      Compiled m size gives true labels slots [.prim "int.text" forms] [.never] (code ++ [.RETURN_CALL place]) after
   /-- how many bytes a text has, and one of them -/
   | letters : Compiled m size gives false labels slots [subject] [.text] code after → m.spelling = some made →
       Compiled m size gives last labels slots [.prim "array.len" [subject]] [.small 32] (code ++ [.STRUCT_GET none made.place 2, widen]) after
@@ -307,7 +311,7 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | crossed : Compiled m size gives false labels slots forms (List.replicate forms.length .narrow) code after → m.crossing operation forms.length = some (type, more) →
       Compiled m size gives last labels slots [.prim operation forms] [type] (code ++ more) after
   /-- an operation without a meaning in the forms: of what comes after its arguments nothing is said -/
-  | unmeant : Compiled m size gives false labels slots forms types code after → operation ∈ Language.Forms.untold → Compiled m size gives last labels slots [.prim operation forms] [type] (code ++ more) after
+  | unmeant : Compiled m size gives false labels slots forms types code after → operation ∈ Language.Forms.unmeant → Compiled m size gives last labels slots [.prim operation forms] [type] (code ++ more) after
   /-- an operation a function of the module does -/
   | helped : Compiled m size gives false labels slots forms takes code after → m.helpers operation takes = some signature →
       Compiled m size gives last labels slots [.prim operation forms] [signature.gives] (code ++ [.CALL signature.place]) after
@@ -436,7 +440,7 @@ theorem Compiled.grows (h : Compiled m size gives last labels slots forms types 
   | count _ _ _ _ _ _ ih _ => exact ih
   | row _ _ _ _ _ _ _ ih | bare _ _ _ ih | fitted _ _ ih | digits _ _ _ ih => exact ih
   | numbering _ _ ih | narrowed _ ih | crossed _ _ ih | unmeant _ _ ih | helped _ _ ih | counted _ ih | listed _ _ _ _ ih | equal _ _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
-  | raise _ _ ih | same _ _ ih | joined _ _ ih | boxed _ _ _ ih | missing _ ih | opened _ _ _ ih | found _ _ ih | there _ _ _ ih => exact ih
+  | raise _ _ ih | same _ _ ih | joined _ _ ih | told _ _ ih | hand_told _ _ _ _ ih | boxed _ _ _ ih | missing _ ih | opened _ _ _ ih | found _ _ ih | there _ _ _ ih => exact ih
   | word _ _ ih | worded _ _ ih | reread _ ih | small _ _ _ ih | letters _ _ ih | letter _ _ _ _ _ _ ih | view _ _ _ _ _ _ _ ih => exact ih
   | call _ _ ih | closure _ _ _ _ _ ih | apply_own _ _ ih | hand_own _ _ _ _ ih => exact ih
   | _ => exact id

@@ -2,6 +2,7 @@
 import equating
 import texts
 import joining
+import spelling_numbers
 import checks
 namespace Language.Wasm
 open _root_.Wasm Language.Words
@@ -210,6 +211,9 @@ structure Half (numbers : layout.Numbers mine other functions first) (m : module
   catching : Catching m places
   refusing : Refusing places
   joining : Joined functions m places
+  telling : ∀ place, places.tells = some place → Telling functions m places place
+theorem Half.joins {numbers : layout.Numbers mine other functions first} (half : layout.Half numbers m places) (place : funcidx) (is : places.join = some place) : (layout.heap numbers).Joins m place :=
+  let ⟨_, spelled, joining⟩ := half.joining place is; Layout.joins half.shaped (half.named.spelling.symm.trans spelled) joining
 theorem Half.serves {numbers : layout.Numbers mine other functions first} (half : layout.Half numbers m places)
     (slow : ∀ ints, room = .machine ints → ∀ row : Row, row.bitwise = false → (layout.heap numbers).Slow ints m row (places.slow row))
     (digits : ∀ place, places.digits = some place → ∃ ints, room = .machine ints ∧ (layout.heap numbers).Counts m place ints ∧ ∀ n ∈ places.large, n ∈ ints ∧ Spellable n.natAbs)
@@ -222,7 +226,8 @@ theorem Half.serves {numbers : layout.Numbers mine other functions first} (half 
   catching x place is := by have := half.catching x place is; rwa [← half.tag] at this
   digits := digits
   equal := equal
-  join place is := let ⟨_, spelled, joining⟩ := half.joining place is; joins half.shaped (half.named.spelling.symm.trans spelled) joining
+  join := half.joins
+  tells place is := (half.telling place is).tells half.named.spelling.symm half.shaped half.starts.finds half.joins
   refuses t code is := by
     obtain ⟨made, x, n, place, spelled, literal, size, raise, rfl⟩ := half.refusing t code is
     exact refuses_text ((half.raising place raise).raises half.tag numbers) half.shaped half.starts.finds (half.named.spelling.symm.trans spelled) literal size
@@ -238,6 +243,7 @@ theorem Half.alike {one two : layout.Numbers mine other functions first} (same :
   catching := half.catching
   refusing := half.refusing
   joining := half.joining
+  telling := half.telling
 
 /-- A slow word of the program is the runtime's function for its row. -/
 def Answered (program runtime : Places) (entries : List Entry) : Prop := ∀ row : Row, row.bitwise = false → ∃ key signature, carried row = some key ∧

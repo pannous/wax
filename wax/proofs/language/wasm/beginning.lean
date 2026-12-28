@@ -108,13 +108,55 @@ theorem joins : Joining (left one other).1.FUNCS (left one other).2 textStruct j
 rests_on joins
 theorem program_joined : Layout.Joined (left one other).1.FUNCS (left one other).2 module.program.places :=
   fun _ is => ⟨textStruct, by rfl, Option.some.inj (is.symm.trans (by rfl : module.program.places.join = some joiner)) ▸ joins one other⟩
+theorem runtime_joined : Layout.Joined (left one other).1.FUNCS (left one other).2 module.runtime.places :=
+  fun _ is => ⟨textStruct, by rfl, Option.some.inj (is.symm.trans (by rfl : module.runtime.places.join = some joiner)) ▸ joins one other⟩
+/-- The first function a code calls, and the one it ends in a call of, outside of its blocks. -/
+def calledFirst (code : List instr) : funcidx := (code.findSome? fun | .CALL x => some x | _ => none).getD 0
+def calledLast (code : List instr) : funcidx := (code.findSome? fun | .RETURN_CALL x => some x | _ => none).getD 0
+noncomputable def bodyOf (place : funcidx) : func := (terms.whole.funcs[place.toNat - 2]?).getD ⟨0, [], []⟩
+/-- The branches of the last choice of a code. -/
+def choiceOf (code : List instr) : List instr × List instr := match code.getLast? with
+  | some (.IF _ yes no) => (yes, no)
+  | _ => ([], [])
+def choiceType (code : List instr) : valtype := (code.findSome? fun | .IF (._RESULT (some gives)) _ _ => some gives | _ => none).getD (.numtype (.inn .I64))
+/-- The function that spells an int, and those it does so by. -/
+noncomputable def teller : funcidx := module.program.places.tells.getD 0
+noncomputable abbrev choice : List instr × List instr := choiceOf (bodyOf teller).body
+noncomputable def opposite : funcidx := calledFirst (bodyOf teller).body
+noncomputable def digitsWriter : funcidx := calledFirst (choiceOf choice.2).1
+/-- The two loops of the function that writes digits: one counts them, one writes them. -/
+noncomputable def digitLoops : List (List instr) := (bodyOf digitsWriter).body.filterMap fun | .BLOCK _ (.LOOP _ round :: _) => some round | _ => none
+noncomputable abbrev writingLoop : List instr := digitLoops.getLastD []
+noncomputable def lastDigit : funcidx := calledFirst writingLoop
+noncomputable def withoutLast : funcidx := calledFirst (digitLoops.headD [])
+noncomputable def digitsOwner : funcidx := (writingLoop.findSome? fun | .IF _ [_, .CALL x] _ => some x | _ => none).getD 0
+noncomputable def remaindering : funcidx := calledLast (bodyOf lastDigit).body
+noncomputable def quotienting : funcidx := calledLast (bodyOf withoutLast).body
+noncomputable abbrev quotientChoice : List instr × List instr := ((bodyOf quotienting).body.findSome? fun | .IF _ yes no => some (yes, no) | _ => none).getD ([], [])
+theorem tens_told : Tens (left one other).1.FUNCS (left one other).2 module.program.places.slow lastDigit withoutLast :=
+  ⟨(choiceOf (bodyOf remaindering).body).1, quotientChoice.1, remaindering, quotienting, calledLast quotientChoice.2,
+   coded_from (left_is one other) types_written (place := (bodyOf lastDigit).typeidx_) (declared := (bodyOf lastDigit).locals) (of_decide_eq_true (by computed)) (by computed) (by computed),
+   coded_from (left_is one other) types_written (place := (bodyOf remaindering).typeidx_) (declared := (bodyOf remaindering).locals) (of_decide_eq_true (by computed)) (by computed) (by computed),
+   coded_from (left_is one other) types_written (place := (bodyOf withoutLast).typeidx_) (declared := (bodyOf withoutLast).locals) (of_decide_eq_true (by computed)) (by computed) (by computed),
+   coded_from (left_is one other) types_written (place := (bodyOf quotienting).typeidx_) (declared := (bodyOf quotienting).locals) (of_decide_eq_true (by computed)) (by computed) (by computed),
+   coded_from (left_is one other) types_written (place := (bodyOf (calledLast quotientChoice.2)).typeidx_) (declared := (bodyOf (calledLast quotientChoice.2)).locals) (of_decide_eq_true (by computed)) (by computed) (by computed)⟩
+theorem tells : Telling (left one other).1.FUNCS (left one other).2 module.program.places teller :=
+  ⟨textStruct, module.program.places.slow, module.program.places.slow, lastDigit, withoutLast, digitsOwner, opposite, calledLast choice.1, digitsWriter, joiner,
+   (module.program.places.literals.lookup "-").getD 0, (module.program.places.texts.lookup "0123456789").getD 0, choiceType (bodyOf teller).body, choiceType (bodyOf opposite).body,
+   by rfl, by rfl, by rfl, by rfl, tens_told one other,
+   coded_from (left_is one other) types_written (place := (bodyOf opposite).typeidx_) (declared := (bodyOf opposite).locals) (of_decide_eq_true (by computed)) (by computed) (by computed),
+   coded_from (left_is one other) types_written (place := (bodyOf digitsWriter).typeidx_) (declared := (bodyOf digitsWriter).locals) (of_decide_eq_true (by computed)) (by computed) (by computed),
+   coded_from (left_is one other) types_written (place := (bodyOf teller).typeidx_) (declared := (bodyOf teller).locals) (of_decide_eq_true (by computed)) (by computed) (by computed)⟩
+rests_on tells
+theorem program_told : ∀ place, module.program.places.tells = some place → Telling (left one other).1.FUNCS (left one other).2 module.program.places place :=
+  fun _ is => Option.some.inj (is.symm.trans (by rfl : module.program.places.tells = some teller)) ▸ tells one other
 /-- The two halves of the loaded module, whichever way their words are read. -/
 theorem program_half (served : Served one other) (numbers : (begins one other).layout.Numbers (begins one other).mine (begins one other).other (left one other).1.FUNCS (left one other).1.fresh) :
     (begins one other).layout.Half numbers (left one other).2 module.program.places :=
-  (begins one other).half (outward_at one other served rfl) numbers (leaves_typed (left_is one other) types_written) program_shapes (fun _ is => raises_at (.inl is) ▸ raising one other) (catching_from (left_is one other) types_written (by computed)) terms_refusing.1 (program_joined one other)
+  (begins one other).half (outward_at one other served rfl) numbers (leaves_typed (left_is one other) types_written) program_shapes (fun _ is => raises_at (.inl is) ▸ raising one other) (catching_from (left_is one other) types_written (by computed)) terms_refusing.1 (program_joined one other) (program_told one other)
 theorem runtime_half (served : Served one other) (numbers : (begins one other).layout.Numbers (begins one other).other (begins one other).mine (left one other).1.FUNCS (left one other).1.fresh.turned) :
     (begins one other).layout.Half numbers (left one other).2 module.runtime.places :=
-  (begins one other).other_half (outward_at one other served rfl) numbers (leaves_typed (left_is one other) types_written) runtime_shapes (fun _ is => raises_at (.inr is) ▸ raising one other) (catching_from (left_is one other) types_written (by computed)) terms_refusing.2 (fun _ is => by cases is)
+  (begins one other).other_half (outward_at one other served rfl) numbers (leaves_typed (left_is one other) types_written) runtime_shapes (fun _ is => raises_at (.inr is) ▸ raising one other) (catching_from (left_is one other) types_written (by computed)) terms_refusing.2 (runtime_joined one other) (fun _ is => by cases is)
 
 /-- The heap the program of the loaded module has, on a machine that keeps these ints past a word. -/
 noncomputable abbrev programHeap (kept : List Int) : Heap (left one other).1.FUNCS :=
@@ -126,10 +168,12 @@ theorem comparison_is : terms.whole.funcs[comparer.toNat - 2]? = some ⟨compari
 theorem compares : Layout.Compares (left one other).1.FUNCS (left one other).2 (moduleOf exported module.runtime.places module.runtime.entries) comparer :=
   compares_from (left_is one other) types_written (of_decide_eq_true (by computed)) comparison_is (by computed) (by decide +kernel)
 rests_on compares
+/-- The program writes no number past a word. -/
+theorem large_none : module.program.places.large = [] := by decide +kernel
 /-- It has all that the program's functions ask of a heap. -/
 theorem loaded_serves (served : Served one other) {kept : List Int} (allowed : Layout.Allowed kept) :
     (programHeap one other kept).Serves (left one other).2 module.program.places (.machine kept) :=
-  terms_serve allowed (begins one other).apart (runtime_installed one other) (runtime_half one other served _) (program_half one other served _) fun _ is => Option.some.inj (is.symm.trans (by rfl : module.program.places.equal = some comparer)) ▸ compares one other
+  terms_serve allowed (begins one other).apart (runtime_installed one other) (runtime_half one other served _) (program_half one other served _) (fun _ is => by rw [large_none] at is; cases is) fun _ is => Option.some.inj (is.symm.trans (by rfl : module.program.places.equal = some comparer)) ▸ compares one other
 rests_on loaded_serves
 
 /-! ### The first statements: the runtime makes its variables -/
