@@ -38,6 +38,7 @@ install -m 0644 wax_lambda.py $FOLDER/
 install -m 0644 resolv.conf nsswitch.conf $SETTINGS/
 install -m 0644 wax-lambda.service wax-lambda@.service $UNITS/
 install -m 0644 wax-lambda.rules /etc/polkit-1/rules.d/50-wax-lambda.rules
+install -D -m 0644 wax-lambda.conf /etc/dbus-1/system.d/wax-lambda.conf
 echo "OPTIONS=${options[*]}" >$SETTINGS/options
 # this machine's own addresses, which reach its services past any firewall
 { echo '[Service]'; ip -o addr show | awk '{split($4, address, "/"); print "IPAddressDeny=" address[1]}' | sort -u; } >$PROGRAM_SETTINGS/addresses.conf
@@ -66,6 +67,7 @@ install -d -m 0700 /var/lib/private
 install -d -m 0755 $DATA
 printf '[Unit]\nRequiresMountsFor=%s\n' $DATA | tee $PROGRAM_SETTINGS/files.conf >/dev/null
 systemctl daemon-reload
+systemctl reload dbus.service
 systemctl enable --now "$mount_unit"
 systemctl enable wax-lambda.service
 systemctl restart wax-lambda.service
