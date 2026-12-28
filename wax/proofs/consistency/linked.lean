@@ -122,26 +122,26 @@ structure World.Linked (world : World) (chains : List Links) (patterns : List Pa
   texts : ∀ type, world.text = some type → ∃ id, type = .constant id [] ∧ world.declared id = some ⟨[], .sort (.successor .zero), .postulate⟩ ∧ world.block id = none
   truths : ∀ yes no, world.truths = some (yes, no) → ∃ links ∈ chains, ∃ one two : Fin links.cases.length, links.names = [] ∧ links.cases[one].2 = false ∧ links.cases[two].2 = false ∧ yes = .constant links.cases[one].1 [] ∧ no = .constant links.cases[two].1 []
 /-- The quotients of a world: over which type of equality, and the ids of a quotient, the maker of its values and the two functions out of it. -/
-structure Dividing where
+structure Parting where
   equality : Int
   quotient : Int
   maker : Int
   lifter : Int
   inducter : Int
-namespace Dividing
-def added (dividing : Dividing) : List (Int × Entry) := Quotients.parts dividing.equality dividing.quotient dividing.maker dividing.lifter dividing.inducter
-def ids (dividing : Dividing) : List Int := [dividing.quotient, dividing.maker, dividing.lifter, dividing.inducter]
+namespace Parting
+def added (parting : Parting) : List (Int × Entry) := Quotients.parts parting.equality parting.quotient parting.maker parting.lifter parting.inducter
+def ids (parting : Parting) : List Int := [parting.quotient, parting.maker, parting.lifter, parting.inducter]
 /-- The world has all that they declare, and knows their maker. -/
-structure Declared (dividing : Dividing) (world : World) : Prop where
-  each : ∀ one ∈ dividing.added, world.declared one.1 = some one.2.1
-  made : world.made = some dividing.maker
-end Dividing
+structure Declared (parting : Parting) (world : World) : Prop where
+  each : ∀ one ∈ parting.added, world.declared one.1 = some one.2.1
+  made : world.made = some parting.maker
+end Parting
 /-- What a world is read from: its ground, and its quotients where it has them. -/
-def World.basis (world : World) (chains : List Links) (patterns : List Pattern) (equalities : List Equating) (dividing : Option Dividing) (id : Int) : Prop := world.ground chains patterns equalities id ∨ ∃ one ∈ dividing, id ∈ one.ids
+def World.basis (world : World) (chains : List Links) (patterns : List Pattern) (equalities : List Equating) (parting : Option Parting) (id : Int) : Prop := world.ground chains patterns equalities id ∨ ∃ one ∈ parting, id ∈ one.ids
 /-- These are the quotients a world has: over one of its equalities, under ids of their own. -/
-structure World.Divided (world : World) (chains : List Links) (patterns : List Pattern) (equalities : List Equating) (dividing : Option Dividing) : Prop where
-  right : ∀ one ∈ dividing, one.ids.Nodup ∧ one.Declared world ∧ ∃ equating ∈ equalities, one.equality = equating.type
-  apart : ∀ one ∈ dividing, ∀ id ∈ one.ids, ¬ world.ground chains patterns equalities id
+structure World.Divided (world : World) (chains : List Links) (patterns : List Pattern) (equalities : List Equating) (parting : Option Parting) : Prop where
+  right : ∀ one ∈ parting, one.ids.Nodup ∧ one.Declared world ∧ ∃ equating ∈ equalities, one.equality = equating.type
+  apart : ∀ one ∈ parting, ∀ id ∈ one.ids, ¬ world.ground chains patterns equalities id
 theorem World.undivided {world : World} {chains : List Links} {patterns : List Pattern} {equalities : List Equating} : world.Divided chains patterns equalities none := ⟨nofun, nofun⟩
 /-- A case that holds a value of the type itself, or none. -/
 def Links.Own (type : Int) (fields : Nat) (of : Term) : Prop := fields = 0 ∨ of = .pi (.constant type []) (.constant type [])

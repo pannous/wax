@@ -10,7 +10,7 @@ def truth : Links := ⟨[], .successor .zero, 1, [(2, false), (3, false)], 4, tr
 /-- None, and the one after another. -/
 def count : Links := ⟨[], .successor .zero, 5, [(6, false), (7, true)], 8, true, false, false⟩
 def equality : Equating := ⟨"u", 9, 10, 11⟩
-def dividing : Dividing := ⟨9, 26, 27, 28, 29⟩
+def parting : Parting := ⟨9, 26, 27, 28, 29⟩
 /-- A list of counts, and a list of pairs of counts. -/
 def counts_kept : Pattern := ⟨[], .successor .zero, 19, 0, fun _ => .sort .zero, [⟨20, [false, false], fun
   | 0 => .apply (.constant 12 [.zero]) (.constant 5 [])
@@ -18,7 +18,7 @@ def counts_kept : Pattern := ⟨[], .successor .zero, 19, 0, fun _ => .sort .zer
 /-- An int: a count, or what is below zero. -/
 def int : Pattern := ⟨[], .successor .zero, 22, 0, fun _ => .sort .zero, [⟨23, [false], fun _ => .constant 5 [], fun _ => .successor .zero⟩, ⟨24, [false], fun _ => .constant 5 [], fun _ => .successor .zero⟩], 25, true, false, false⟩
 def counted : Written where
-  added := truth.added ++ count.added ++ equality.added ++ list.added ++ pair.added ++ counts_kept.added ++ int.added ++ tree.added ++ dividing.added
+  added := truth.added ++ count.added ++ equality.added ++ list.added ++ pair.added ++ counts_kept.added ++ int.added ++ tree.added ++ parting.added
   counting := some ⟨.constant 5 [], .constant 6 [], .constant 7 [], .constant 3 [], .constant 2 []⟩
   signs := some (.constant 23 [], .constant 24 [])
   truths := some (.constant 3 [], .constant 2 [])
@@ -146,13 +146,13 @@ theorem counted_linked : counted.world.Linked [truth, count] [tree, int, counts_
   signs := fun _ _ is => by cases is; exact ⟨_, _, rfl, rfl⟩
   texts := nofun
   truths := fun _ _ is => by cases is; exact ⟨truth, by simp, ⟨1, by decide⟩, ⟨0, by decide⟩, rfl, rfl, rfl, rfl, rfl⟩
-theorem counted_divided : counted.world.Divided [truth, count] [tree, int, counts_kept, pair, list] [equality] (some dividing) where
+theorem counted_divided : counted.world.Divided [truth, count] [tree, int, counts_kept, pair, list] [equality] (some parting) where
   right := fun one among => by
     cases among
     exact ⟨by decide, ⟨fun one inside => (counted_has (by simp [counted, inside])).1, rfl⟩, equality, by simp, rfl⟩
   apart := fun one among id inside is => by
     cases among
-    have apart : ∀ id ∈ dividing.ids, id ∉ truth.ids ++ count.ids ++ tree.ids ++ int.ids ++ counts_kept.ids ++ pair.ids ++ list.ids ++ equality.ids := by decide
+    have apart : ∀ id ∈ parting.ids, id ∉ truth.ids ++ count.ids ++ tree.ids ++ int.ids ++ counts_kept.ids ++ pair.ids ++ list.ids ++ equality.ids := by decide
     refine apart id inside ?_
     rcases is with (⟨_, among, is⟩ | ⟨_, among, is⟩ | ⟨_, among, is⟩) | is
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at among
@@ -175,12 +175,12 @@ theorem counted_proves_no_falsehood : ¬ ∃ proof, Typed counted.world .none pr
     · exact .inl (.inl (.inr (.inl ⟨counts_kept, by simp, inside is⟩)))
     · exact .inl (.inl (.inr (.inl ⟨int, by simp, inside is⟩)))
     · exact .inl (.inl (.inr (.inl ⟨tree, by simp, inside is⟩)))
-    · exact .inr ⟨dividing, rfl, inside is⟩
+    · exact .inr ⟨parting, rfl, inside is⟩
   · obtain ⟨entry, among, rfl⟩ := Written.find_declared is
-    have all : ∀ one ∈ counted.added, (match one.2.1.kind with | .postulate => true | _ => false) = true → one.2.2.isSome = true ∨ one.1 ∈ dividing.ids := by decide
+    have all : ∀ one ∈ counted.added, (match one.2.1.kind with | .postulate => true | _ => false) = true → one.2.2.isSome = true ∨ one.1 ∈ parting.ids := by decide
     rcases all _ among (by simp [kind]) with some_ | inside
     · left; rw [(counted_has among).2]; intro none_; rw [show entry.2 = none from none_] at some_; cases some_
-    · exact .inr (.inr (.inl ⟨dividing, rfl, inside⟩))
+    · exact .inr (.inr (.inl ⟨parting, rfl, inside⟩))
 #print axioms counted_proves_no_falsehood
 
 /-! ### The functions computed at once, over this world's recursors -/
