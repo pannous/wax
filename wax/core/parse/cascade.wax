@@ -115,7 +115,7 @@ begins_pair(run: list<Lexeme>) as bool := first_key(run) > 0 and run[first_key(r
    value (`a: b c`), unless an operator stands beside it (cut_run). A hole's `:` takes one run, its type: `$c: Node $then: Node` are two typed holes
    (warp's notes/first_principles.md "Holes") */
 spaced(written: list<list<Lexeme>>) as list<Node> := {
-	runs = cut_beside_operator(written)
+	runs = cut_beside_operator(result_typed(written))
 	split = splitting_run(runs)
 	if split < 0 { return holes_typed(runs.map(glued_run)) }
 	run = runs[split]
@@ -123,6 +123,16 @@ spaced(written: list<list<Lexeme>>) as list<Node> := {
 	value = phrase_of(phrase_annotated(runs[(split + 1) .. runs.length]), Space)
 	if run.length == 1 then [keyed(phrase_of(spaced(before), Space), run.last.op, value)]
 	else spaced(before) + [keyed(glued_run(run[(0) .. run.length - 1]), run.last.op, value)]
+}
+/* `as` in a definition's head is the `:` before its type, which runs to the `:=`, the `=` or a def's block:
+   `f(x) as int or text := …`, `def f(x) as (int) -> int { … }`, `person as text = "Joe"` (wiki/return.md, wiki/as.md) */
+result_typed(runs: list<list<Lexeme>>) as list<list<Lexeme>> := {
+	place = runs.index_where(run => run.last.kind == LexemeKind.Key or run[0].node == Symbol("as"))
+	if place < 2 or runs#place.last.kind == LexemeKind.Key { return runs }
+	defines = runs[0][0].node == Symbol("def") or runs.drop(place).any(run => run.last.kind == LexemeKind.Key and run.last.op != Colon)
+	if not defines { return runs }
+	word = runs#place#1
+	runs.take(place - 1) + [[Lexeme(LexemeKind.Key, Symbol(text(Colon)), word.bracket, word.separator, no, word.line, word.column)]] + runs.drop(place)
 }
 /* An operator never takes a key as its operand: a run beside an operator's run has its key cut out to stand between
    blanks, keying the whole phrase before it with the rest: `xs[start - 1: end - 1]`, `xs[0:end - 1]` */
