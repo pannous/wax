@@ -195,7 +195,7 @@ joins rests on Quot.sound, propext
 compares rests on Classical.choice, Quot.sound, propext
 loaded_serves rests on Classical.choice, Quot.sound, propext
 statements_run rests on Classical.choice, Quot.sound, propext"
-check "the kernel program's emitted main, called in the store its loading leaves, passes yes, yes, no, yes, yes and yes on to the host, each on its line, or the first bytes of that and the program ends" "$(theorems_said printed wrapped program)" \
+check "the kernel program's emitted main, called in the store its loading leaves, passes yes, yes, no, yes, yes, yes and yes on to the host, each on its line, or the first bytes of that and the program ends" "$(theorems_said printed wrapped program)" \
 "program_says rests on Classical.choice, Quot.sound, propext
 Goes.wrapped rests on Classical.choice, Quot.sound, propext
 Goes.tried rests on Classical.choice, Quot.sound, propext

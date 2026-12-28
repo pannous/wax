@@ -34,7 +34,7 @@ theorem Goes.wrapped {s : store} {m : moduleinst} (goes : Goes s address gone st
   goes_as coded there fun short h => (goes.call at_address short h).imp (.imp .inl id) id
 /-- And so does a function that tries the call, for nothing is raised in it. -/
 theorem Goes.tried {s : store} {m : moduleinst} (goes : Goes s address gone stopped) (at_address : m.FUNCS[x.toNat]? = some address)
-    (coded : Coded s.FUNCS m y 0 0 declared (.BLOCK type [.TRY_TABLE type' catches [.CALL x], .RETURN] :: caught)) (there : m.FUNCS[y.toNat]? = some outer) : Goes s outer gone stopped := by
+    (coded : Coded s.FUNCS m y 0 0 declared (.BLOCK type [.TRY_TABLE type' clauses [.CALL x], .RETURN] :: caught)) (there : m.FUNCS[y.toNat]? = some outer) : Goes s outer gone stopped := by
   refine goes_as coded there fun short h => ?_
   obtain ⟨d1, z1, inside, given, _, less1, h1, leaves1, rest1⟩ := open_block_ends h
   obtain ⟨d2, z2, inside2, given2, _, less2, h2, leaves2, rest2⟩ := try_ends h1
