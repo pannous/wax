@@ -703,7 +703,7 @@ qualified_case(n: Node, subject: Node, key: Node, scope: Scope, given: int = 0) 
 	}
 	# The innermost enum the scope sees by that name: a case of another enum so named does not belong to it.
 	meant = record_meant(scope, text(subject))
-	definition = named_in(scope, text(key)).find(each => each.owner == text(subject) and (each.kind == DefinitionKind.Case or each.fields != given) and (meant == ø or file_of(each.definer) == file_of((meant!).definer))) ?? return ø
+	definition = named_in(scope, text(key)).find(each => each.owner == text(subject) and (each.kind == DefinitionKind.Case or each.fields != given) and (meant == ø or file_of(each.definer) == file_of(meant!.definer))) ?? return ø
 	with_fact(with_fact(with_binding(placed_like(symbol(text(key)), n), definition.kind), DEFINED_AT, definition.definer), WITH_ENUM, True)
 }
 /* a call through a type, `nat.recursor(3)`, or a value of it, `nat.zero`: the word, its definitions to be those taking
