@@ -202,12 +202,13 @@ inductive Prim : String → List Ty → Kind → Prop
   | opposite : Prim "i32.eqz" [.truth] (.plain .truth)
   | bytes : Prim "array.len" [.text] (.plain .int)
   | byte : Prim "array.get_u" [.text, .int] (.plain .int)
+  | part : Prim "text.view" [.text, .int, .int] (.plain .text)
   | digits : Prim "int.text" [.int] (.plain .text)
   | count {of : Ty} : Prim "list_count" [.list of] (.plain .int)
   | item {of : Ty} : Prim "list_item" [.list of, .int] (.plain of)
   | slice {of : Ty} : Prim "list_slice" [.list of, .int, .int] (.filling of)
   /-- none of these has a meaning yet -/
-  | stuck {name : String} {types : List Ty} : name ∈ ["array.new_default", "array.copy", "text.view"] → Prim name types (.plain .never)
+  | stuck {name : String} {types : List Ty} : name ∈ ["array.new_default", "array.copy"] → Prim name types (.plain .never)
 /-- A value of the one type is one of the other. -/
 inductive Sub : Ty → Ty → Prop
   | any {of : Ty} : Sub of .any
