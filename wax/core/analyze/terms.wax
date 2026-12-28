@@ -1034,10 +1034,11 @@ recursor_through(type: Term, facts: InductiveFacts, motive: Term, arguments: lis
 parameters_given(type: Term, facts: InductiveFacts) as list<Term> := arguments(type).take(facts.block.parameters)
 # the indices a member of a family is at, `b` of Equal(T, a, b)
 indices_given(type: Term, facts: InductiveFacts) as list<Term> := arguments(type).drop(facts.block.parameters)
-# whether both are settled propositions of one enum with the same parameters, `Even(a)` and `Even(b)`; an equation is itself what the provers would be asked
+/* whether both are settled propositions of one enum with the same parameters, `Even(a)` and `Even(b)`, or two equations
+   of one type; one of a value to itself, `a == a`, says nothing the provers are not asked anyway */
 proofs_at_indices(given: Term, wanted: Term, s: TypingState) as bool := {
-	members = [given, wanted].map(type => enum_member(type)).compact()
-	#members == 2 and in_prop(wanted) and head(members#1) == head(members#2) and not is_equality(environment_checker(), head(members#1)) and not members.any(type => has_unknowns(type, s.el)) and parameters_given(members#1, member_facts(members#1)) == parameters_given(members#2, member_facts(members#1))
+	members = [given, wanted].map(block_member).compact()
+	#members == 2 and in_prop(wanted) and head(members#1) == head(members#2) and not members.any(type => has_unknowns(type, s.el)) and (if is_equality(environment_checker(), head(members#1)) then arguments(members#1)#1 == arguments(members#2)#1 and arguments(members#1)#2 != arguments(members#1)#3 else parameters_given(members#1, member_facts(members#1)) == parameters_given(members#2, member_facts(members#1)))
 }
 # a motive at a value of its family: at the value's indices, then the value
 motive_at(motive: Term, value: Term, facts: InductiveFacts, c: Checker) as Term := beta(motive, indices_given(type_of(c, value), facts) + [value])
