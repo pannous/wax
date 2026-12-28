@@ -13,6 +13,7 @@ wax build app.wax        # the executable app, one file that runs without wax
 wax build --site page.wax  # the page as a static site, site/ beside it (--site=<folder>), any static host serves it
 wax dev page.wax         # serve a page, reloaded when it changes
 wax serve app.wax        # serve its page and routes
+wax deploy app.wax       # its routes at https://<name>.lambda.pannous.com (--remove <name> takes them away)
 wax app page.wax         # show its page in a window of its own (macOS web view)
 ```
 
