@@ -18,6 +18,7 @@ forms_exported() {
 # toolchain (notes/cloud-toolchain.md)
 LEAN_JOBS=3  # modules Lean reads at once: at most one large one (7 GB) beside two others (2.6 GB each)
 large=()  # the modules that queue one behind another: those that compute long, and each that reads a program's emitted wasm whole; a test names its own
+alone=()  # the modules that take so much memory that nothing is built beside them; a test names its own
 wasmpi="$tree/data/lean/wasmpi/.lake/build/lib/lean"
 [ -d "$wasmpi" ] || wasmpi=/opt/wax-toolchain/wasmpi
 wasm_checked=$([ -f "$wasmpi/WasmPi/Execution/Modules.olean" ] && echo yes)
@@ -50,7 +51,12 @@ modules_built() (
 			before=$module
 		done
 	} >Makefile
-	made() { make --keep-going --jobs "$1" all >>"$folder/make.said" 2>&1; }
+	made() {
+		for module in "${alone[@]}"; do
+			make --keep-going --jobs "$1" $(sed -nE "s/^$module\.olean: (\| )?//p" Makefile); make "$module.olean"
+		done
+		make --keep-going --jobs "$1" all
+	} >>"$folder/make.said" 2>&1
 	made "$LEAN_JOBS" || made 1  # a module that found too little memory beside another is taken alone
 )
 # what Lean says of these modules' theorems: the axioms each rests on, or its errors

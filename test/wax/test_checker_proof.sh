@@ -2,8 +2,12 @@
 # The theorems about the kernel's own checker (notes/language-proof.md "Checker"): the compiled forms of wax/kernel/typing.wax
 # exported as Lean's Program, and Lean checks that what `type_of` and `equal` answer follows from the kernel's rules.
 # one at a time: lean
+# seconds: 7200
 proof=checker_proof
 source "$(dirname "$0")/lean_modules.sh"
+LEAN_JOBS=2  # a large module takes up to 6.7 GB, any other up to 2.3 GB
+alone=(checker_constants)
+large=(shapes checker_constants equating firing walking occurring matching opening same iota fresh_environment fixed_door quotients_told quotient_parts ints_declared found counts_declared licensing)
 
 cp "$language"/checker/*.lean "$modules/"
 # the shared modules these stand on, read against this program's own forms
@@ -44,4 +48,13 @@ check "a run that makes a constant at its first read ends as one that had it fro
 "runs_like rests on Classical.choice, Quot.sound, propext"
 check "this program's first statements, evaluated, end in a state these theorems start from" "$(/usr/bin/grep "opens where" "$modules/first_statements.said")" \
 "the program opens where the theorems start: true"
+check "no declaration keeps a promise that its type or its value rests on" "$(theorems_said depending | /usr/bin/grep "^\(apart_from_is\) ")" \
+"apart_from_is rests on Classical.choice, Quot.sound, propext"
+check "what a declaration is said to rest on is each axiom reached from its type and its value, and no other" "$(theorems_said depending | /usr/bin/grep "^\(rests_on_is\) ")" \
+"rests_on_is rests on Classical.choice, Quot.sound, propext"
+check "the counts and the ints, with the shortcuts bound to their functions, come in by steps the rules license" "$(theorems_said numbers_made | /usr/bin/grep "^\(count_declared_made\|int_declared_made\) ")" \
+"count_declared_made rests on Classical.choice, Quot.sound, propext
+int_declared_made rests on Classical.choice, Quot.sound, propext"
+check "the axioms the kernel lists for a name are each one its declaration comes to, but for a promise that waits, and no other" "$(theorems_said axioms_told | /usr/bin/grep "^axioms_named_shown ")" \
+"axioms_named_shown rests on Classical.choice, Quot.sound, propext"
 exit "$failures"
