@@ -75,8 +75,7 @@ theorem new_in_wasm {holds : List Object → Value → Prop} (gives : Calls expo
     Gave heap kept before key given values stop result holds := by
   obtain ⟨installed, serves, _, _, _, _, _, at_address, ready, objects, arguments, invoked, run, short, final⟩ := call
   obtain ⟨known, rfl, rfl⟩ := emitted
-  have whole := compiled_whole (program := exported) (keys := []) rfl ((Program.without_none exported).symm ▸ compiles_carries terms_compile installed serves) known at_address ready objects arguments invoked run short final
-  rw [Program.without_none] at whole
+  have whole := compiled_all (program := exported) rfl (compiles_carries terms_compile installed serves) known at_address ready objects arguments invoked run short final
   refine whole.imp id ?_
   intro ⟨_, ending, means, _, is, _, held, answers⟩
   obtain ⟨_, _, _, defined, fits, ends, ended, value, more, is_value, is_after, holds⟩ := gives.ends
