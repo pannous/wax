@@ -87,16 +87,16 @@ theorem choice_yes {s : store} (h : Within d (s, ⟨locals, m⟩) (pushed [numbe
 def divided_code (refuse : List instr) (code : List instr) : List instr :=
   [.LOCAL_GET 1, .CONST (.I64 0), .RELOP (.inn .I64) (.int .EQ)] ++ .IF (._RESULT (some (.numtype (.inn .I64)))) refuse code :: []
 def remainder_code (refuse : List instr) (slow : funcidx) : List instr := divided_code refuse ([.LOCAL_GET 0, .LOCAL_GET 1] ++ row_code .remainder 2 3 4 slow)
-def euclidean_code (slow slow' : funcidx) : List instr := [.LOCAL_GET 0, .CONST (.I64 0)] ++ (row_code .not_below 5 6 7 slow ++ [.IF (._RESULT (some (.numtype (.inn .I64)))) [.LOCAL_GET 2]
-  ([.LOCAL_GET 1, .CONST (.I64 0)] ++ (row_code .above 5 6 7 slow' ++ [.IF (._RESULT (some (.numtype (.inn .I64)))) [.LOCAL_GET 3] [.LOCAL_GET 4]]))])
-def quotient_code (refuse : List instr) (slow : Row → funcidx) (euclidean : funcidx) : List instr :=
+def quotient_code (refuse : List instr) (slow : Row → funcidx) : List instr :=
   divided_code refuse ([.LOCAL_GET 0, .LOCAL_GET 1] ++ (row_code .quotient 2 3 4 (slow .quotient) ++ ([.LOCAL_TEE 5, .DROP, .LOCAL_GET 0, .LOCAL_GET 1] ++ (row_code .remainder 2 3 4 (slow .remainder) ++
-    ([.LOCAL_GET 1, .LOCAL_GET 5, .LOCAL_GET 5, .CONST (.I64 1)] ++ (row_code .difference 2 3 4 (slow .difference) ++ ([.LOCAL_GET 5, .CONST (.I64 1)] ++ (row_code .sum 2 3 4 (slow .sum) ++ [.RETURN_CALL euclidean])))))))) ++ [.UNREACHABLE]
+    ([.LOCAL_TEE 6, .DROP, .LOCAL_GET 6, .CONST (.I64 0)] ++ (row_code .not_below 2 3 7 (slow .not_below) ++ [.IF (._RESULT (some (.numtype (.inn .I64)))) [.LOCAL_GET 5]
+      ([.LOCAL_GET 1, .CONST (.I64 0)] ++ (row_code .above 2 3 7 (slow .above) ++ [.IF (._RESULT (some (.numtype (.inn .I64)))) ([.LOCAL_GET 5, .CONST (.I64 1)] ++ row_code .difference 2 3 4 (slow .difference))
+        ([.LOCAL_GET 5, .CONST (.I64 1)] ++ row_code .sum 2 3 4 (slow .sum))]))]))))))
 def tens_code (slow rem quotient : funcidx) : List instr := [.LOCAL_GET 0, .LOCAL_GET 0, .CONST (.I64 10), .CALL rem] ++ (row_code .difference 1 2 3 slow ++ [.CONST (.I64 10), .RETURN_CALL quotient])
 /-- The functions at these places give a number's last digit and the number without it. -/
-def Tens (functions : Array funcinst) (m : moduleinst) (slow : Row → funcidx) (rem tens : funcidx) : Prop := ∃ refuse refuse' remainder quotient euclidean,
+def Tens (functions : Array funcinst) (m : moduleinst) (slow : Row → funcidx) (rem tens : funcidx) : Prop := ∃ refuse refuse' remainder quotient,
   Coded functions m rem 2 1 0 [.LOCAL_GET 0, .LOCAL_GET 1, .RETURN_CALL remainder] ∧ Coded functions m remainder 2 1 3 (remainder_code refuse (slow .remainder)) ∧
-  Coded functions m tens 1 1 3 (tens_code (slow .difference) rem quotient) ∧ Coded functions m quotient 2 1 4 (quotient_code refuse' slow euclidean) ∧ Coded functions m euclidean 5 1 3 (euclidean_code (slow .not_below) (slow .above))
+  Coded functions m tens 1 1 3 (tens_code (slow .difference) rem quotient) ∧ Coded functions m quotient 2 1 6 (quotient_code refuse' slow)
 
 theorem in_words (h : Small n) : Language.Forms.inWord n = true := by simpa [Language.Forms.inWord, Small] using h
 /-- A small number's word holds it. -/
@@ -129,55 +129,32 @@ theorem remainder_passes (ready : heap.ready s) (coded : Coded s.FUNCS m x 2 1 3
   obtain ⟨rfl, rfl⟩ := ends_done h
   exact ⟨rfl, .inl ⟨_, ⟨word, rfl, is⟩, rfl⟩⟩
 
-theorem euclidean_passes (ready : heap.ready s) (coded : Coded s.FUNCS m x 5 1 3 (euclidean_code one' two')) (one : heap.holds s u 0) :
-    Passes m s x [p, q, k, w, int64 u] (· = k) := by
-  refine passes_from coded fun more three h => ?_
-  match more, three with
-  | [e1, e2, e3], _ =>
-  have h := looks_ends (code := [.LOCAL_GET 0, .CONST (.I64 0)]) (stack := []) (locals' := #[some (int64 u), some w, some k, some q, some p, e1, e2, e3]) (stack' := [int64 0, int64 u]) (by looking []) h
-  obtain ⟨_, fast, right, h⟩ := row_still .not_below (by decide) nofun nofun ready one (holds_small (n := 0) ready 0) (by simp) (by decide) h
+/-- A multiple of ten divided by ten. -/
+theorem quotient_passes (ready : heap.ready s) (coded : Coded s.FUNCS m x 2 1 6 (quotient_code refuse slow)) (one : heap.holds s u a) (low : Small a) (whole : a.tmod 10 = 0) :
+    Passes m s x [int64 10, int64 u] (heap.whole (a.tdiv 10) s) := by
+  have ten : heap.holds s 10 10 := holds_small ready 10
+  have quotient_low : Small (a.tdiv 10) := by have := tenth_low low; unfold Small; omega
+  refine passes_from coded fun more six h => ?_
+  match more, six with
+  | [e1, e2, e3, e4, e5, e6], _ =>
+  have h := divided_ends (rest := []) ready ten (by decide) rfl h
+  refine choice_no h fun h => ?_
+  have h := looks_ends (code := [.LOCAL_GET 0, .LOCAL_GET 1]) (stack := []) (locals' := #[some (int64 u), some (int64 10), e1, e2, e3, e4, e5, e6]) (stack' := [int64 10, int64 u]) (by looking []) h
+  obtain ⟨_, f1, ⟨q, rfl, q_is⟩, h⟩ := row_still .quotient (by simp [Row.name, Language.Forms.inside, in_words low, in_words quotient_low]; decide) (fun _ => by decide) (fun n is => by cases is; exact quotient_low) ready one ten (by simp) (by decide) h
+  have h := looks_ends (code := [.LOCAL_TEE 5, .DROP, .LOCAL_GET 0, .LOCAL_GET 1]) (stack := [int64 q]) (locals' := #[some (int64 u), some (int64 10), some (int64 u), some (int64 10), some f1, some (int64 q), e5, e6]) (stack' := [int64 10, int64 u]) (by looking []) h
+  obtain ⟨_, f2, ⟨r, rfl, r_is⟩, h⟩ := row_still .remainder (by simp [Row.name, Language.Forms.inside, in_words low]; decide) (fun _ => by decide) (fun n is => by cases is; rw [whole]; unfold Small; decide) ready one ten (by simp) (by decide) h
+  rw [whole] at r_is
+  have h := looks_ends (code := [.LOCAL_TEE 6, .DROP, .LOCAL_GET 6, .CONST (.I64 0)]) (stack := [int64 r]) (locals' := #[some (int64 u), some (int64 10), some (int64 u), some (int64 10), some f2, some (int64 q), some (int64 r), e6]) (stack' := [int64 0, int64 r]) (by looking []) h
+  obtain ⟨_, fast, right, h⟩ := row_still .not_below (by decide) nofun nofun ready r_is (holds_small (n := 0) ready 0) (by simp) (by decide) h
   have right : _ = number (.I32 1) := right
   subst right
   refine choice_yes h fun h => ?_
-  have h := looks_ends (code := [.LOCAL_GET 2]) (rest := []) (stack := []) (locals' := #[some (int64 u), some w, some k, some q, some p, some (int64 u), some (int64 0), some fast]) (stack' := [k]) (by looking []) h
+  have h := looks_ends (code := [.LOCAL_GET 5]) (rest := []) (stack := []) (locals' := #[some (int64 u), some (int64 10), some (int64 r), some (int64 0), some f2, some (int64 q), some (int64 r), some fast]) (stack' := [int64 q]) (by looking []) h
   obtain ⟨rfl, rfl⟩ := ends_done h
-  exact ⟨rfl, .inl ⟨_, rfl, rfl⟩⟩
-
-/-- A multiple of ten divided by ten. -/
-theorem quotient_passes (ready : heap.ready s) (coded : Coded s.FUNCS m x 2 1 4 (quotient_code refuse slow euclidean)) (rest_ : Coded s.FUNCS m euclidean 5 1 3 (euclidean_code one' two')) (one : heap.holds s u a) (low : Small a) (whole : a.tmod 10 = 0) :
-    Passes m s x [int64 10, int64 u] (heap.whole (a.tdiv 10) s) := by
-  have ten : heap.holds s 10 10 := holds_small ready 10
-  have unit : heap.holds s 1 1 := holds_small ready 1
-  have less := tenth_low low
-  have quotient_low : Small (a.tdiv 10) := by unfold Small; omega
-  refine passes_from coded fun more four h => ?_
-  match more, four with
-  | [e1, e2, e3, e4], _ =>
-  have h := divided_ends (rest := [.UNREACHABLE]) ready ten (by decide) rfl h
-  obtain ⟨_, _, _, h, leaves, after_⟩ := choice_not (stack := []) h
-  have h := looks_ends (code := [.LOCAL_GET 0, .LOCAL_GET 1]) (stack := []) (locals' := #[some (int64 u), some (int64 10), e1, e2, e3, e4]) (stack' := [int64 10, int64 u]) (by looking []) h
-  obtain ⟨_, f1, ⟨q, rfl, q_is⟩, h⟩ := row_still .quotient (by simp [Row.name, Language.Forms.inside, in_words low, in_words quotient_low]; decide) (fun _ => by decide) (fun n is => by cases is; exact quotient_low) ready one ten (by simp) (by decide) h
-  have h := looks_ends (code := [.LOCAL_TEE 5, .DROP, .LOCAL_GET 0, .LOCAL_GET 1]) (stack := [int64 q]) (locals' := #[some (int64 u), some (int64 10), some (int64 u), some (int64 10), some f1, some (int64 q)]) (stack' := [int64 10, int64 u]) (by looking []) h
-  obtain ⟨_, f2, ⟨r, rfl, r_is⟩, h⟩ := row_still .remainder (by simp [Row.name, Language.Forms.inside, in_words low]; decide) (fun _ => by decide) (fun n is => by cases is; rw [whole]; unfold Small; decide) ready one ten (by simp) (by decide) h
-  rw [whole] at r_is
-  have h := looks_ends (code := [.LOCAL_GET 1, .LOCAL_GET 5, .LOCAL_GET 5, .CONST (.I64 1)]) (stack := [int64 r]) (locals' := #[some (int64 u), some (int64 10), some (int64 u), some (int64 10), some f2, some (int64 q)]) (stack' := [int64 1, int64 q, int64 q, int64 10, int64 r]) (by looking []) h
-  obtain ⟨_, f3, ⟨w, rfl, _⟩, h⟩ := row_still .difference (by simp [Row.name, Language.Forms.inside, Language.Forms.inWord]; omega) nofun (fun n is => by cases is; unfold Small; omega) ready q_is unit (by simp) (by decide) h
-  have h := looks_ends (code := [.LOCAL_GET 5, .CONST (.I64 1)]) (stack := [int64 w, int64 q, int64 10, int64 r]) (locals' := #[some (int64 u), some (int64 10), some (int64 q), some (int64 1), some f3, some (int64 q)]) (stack' := [int64 1, int64 q, int64 w, int64 q, int64 10, int64 r]) (by looking []) h
-  obtain ⟨_, f4, ⟨w', rfl, _⟩, h⟩ := row_still .sum (by simp [Row.name, Language.Forms.inside, Language.Forms.inWord]; omega) nofun (fun n is => by cases is; unfold Small; omega) ready q_is unit (by simp) (by decide) h
-  have last := ((euclidean_passes (m := m) (p := int64 w') (q := int64 w) (k := int64 q) (w := int64 10) ready rest_ r_is).last h)
-  obtain ⟨same, ⟨v, is, rfl⟩ | ⟨y, given, address, type, passes, at_address, rfl⟩⟩ := last
-  · obtain ⟨_, _, _, _, at_, _⟩ := euclidean_passes (m := m) (p := int64 w') (q := int64 w) (k := int64 q) (w := int64 10) ready rest_ r_is
-    obtain ⟨_, _, no⟩ := return_call_ends at_ h
-    cases no
-  · cases leaves
-    have after_ := values_within (given := pushed given ++ [.REF_FUNC_ADDR address]) (rest := .RETURN_CALL_REF type :: [.UNREACHABLE]) (stack := []) (values_append pushed_values (values_cons (by simp [instr_is_val]) values_nil)) (by simpa [pushed, vals_to_instrs] using after_)
-    obtain ⟨rfl, rfl⟩ := ends_tail after_
-    exact ⟨same, .inr ⟨y, given, address, type, by
-      obtain ⟨a, b, c, e, h1, h2, h3, h4, does⟩ := passes
-      exact ⟨a, b, c, e, h1, h2, h3, h4, fun h => by obtain ⟨v, rfl, h⟩ := does h; exact ⟨_, ⟨q, rfl, q_is⟩, h⟩⟩, at_address, by simp⟩⟩
+  exact ⟨rfl, .inl ⟨_, ⟨q, rfl, q_is⟩, rfl⟩⟩
 
 theorem rem_passes (ready : heap.ready s) (tens : Tens s.FUNCS m slow rem tens_) (one : heap.holds s u a) (low : Small a) : Passes m s rem [int64 10, int64 u] (heap.whole (a.tmod 10) s) := by
-  obtain ⟨_, _, _, _, _, coded, remainder, _⟩ := tens
+  obtain ⟨_, _, _, _, coded, remainder, _⟩ := tens
   refine passes_from coded fun more none h => ?_
   cases List.length_eq_zero_iff.mp none
   have h := looks_ends (code := [.LOCAL_GET 0, .LOCAL_GET 1]) (stack := []) (locals' := #[some (int64 u), some (int64 10)]) (stack' := [int64 10, int64 u]) (by looking []) h
@@ -185,7 +162,7 @@ theorem rem_passes (ready : heap.ready s) (tens : Tens s.FUNCS m slow rem tens_)
 /-- A small number without its last digit. -/
 theorem tens_passes (ready : heap.ready s) (tens : Tens s.FUNCS m slow rem x) (one : heap.holds s u a) (low : Small a) : Passes m s x [int64 u] (heap.whole (a.tdiv 10) s) := by
   have last := rem_passes ready tens one low
-  obtain ⟨_, _, _, _, _, _, _, coded, quotient, euclidean⟩ := tens
+  obtain ⟨_, _, _, _, _, _, coded, quotient⟩ := tens
   refine passes_from coded fun more three h => ?_
   match more, three with
   | [e1, e2, e3], _ =>
@@ -197,7 +174,7 @@ theorem tens_passes (ready : heap.ready s) (tens : Tens s.FUNCS m slow rem x) (o
   have whole := Int.mul_tdiv_add_tmod a 10
   have same : a - a.tmod 10 = 10 * a.tdiv 10 := by omega
   rw [same] at is low'
-  exact Int.mul_tdiv_cancel_left (a.tdiv 10) (show (10 : Int) ≠ 0 by decide) ▸ (quotient_passes ready quotient euclidean is low'.2 (Int.mul_tmod_right 10 _)).last h
+  exact Int.mul_tdiv_cancel_left (a.tdiv 10) (show (10 : Int) ≠ 0 by decide) ▸ (quotient_passes ready quotient is low'.2 (Int.mul_tmod_right 10 _)).last h
 rests_on tens_passes
 end
 end Language.Wasm
