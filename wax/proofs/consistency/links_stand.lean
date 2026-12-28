@@ -179,6 +179,16 @@ theorem Right.large (right : links.Right) (levels : List (Metalean.Level ℓ)) :
         have none_ : ∀ one ∈ links.cases, one.2 = false := by simp [one]
         exact none_ _ (List.getElem_mem case.isLt)⟩))
 theorem allowed_of {into : Metalean.Level ℓ} (large : (links.chain.block ζ).LargeElim E ∨ into = .zero) : (links.chain.block ζ).RecAllowed E into := large
+/-- What is under each of its ids. -/
+theorem Declared.kinds (declared : links.Declared world) {id : Int} (among : id ∈ links.ids) (known : Kernel.Declared) (is : world.declared id = some known) :
+    known.kind = .postulate ∧ id = links.type ∨ (∃ of fields, known.kind = .case of fields) ∨ id = links.recursor ∧ known = ⟨links.levels, links.recursor_type, .recursor links.facts⟩ := by
+  obtain ⟨one, inside, rfl⟩ := List.mem_map.mp among
+  cases (declared.each _ inside).symm.trans is
+  simp only [added, List.mem_cons, List.mem_append, List.mem_map, List.not_mem_nil, or_false] at inside
+  rcases inside with (rfl | ⟨_, _, rfl⟩) | rfl
+  · exact .inl ⟨rfl, rfl⟩
+  · exact .inr (.inl ⟨_, _, rfl⟩)
+  · exact .inr (.inr ⟨rfl, rfl⟩)
 /-- A count is as many of the second case of the counts' type around its first. -/
 structure Counted (links : Links) (M : Meanings ζ) (world : World) : Prop where
   is : ∀ counting, world.counting = some counting → ∀ id ∈ links.ids, counting.number = .constant id [] → id = links.type ∧ links.names = [] ∧
@@ -195,16 +205,9 @@ theorem stands_so (sane : E ⊢ ok) (declared : links.Declared world) (alone : l
     (counts : ∀ counting, world.counting = some counting → counting.number = .constant id [] → ∀ {ℓ : Nat} (given_ : String → Metalean.Level ℓ) count, (M.number 0 = counting.zero.means M given_ fun _ => (.prop : Expr ζ ℓ 0)) ∧
       (M.number (count + 1) = .app (counting.successor.means M given_ fun _ => (.prop : Expr ζ ℓ 0)) (M.number count)) ∧ E[#t[]] ⊢ M.number count : counting.number.means M given_ fun _ => .prop)
     (single : ∀ single, world.single id = some single → ∃ level, single.Stands E M world id level) : Stands E M world id := by
-  have kinds : ∀ known, world.declared id = some known → known.kind = .postulate ∨ (∃ of fields, known.kind = .case of fields) ∨ id = links.recursor ∧ known = ⟨links.levels, links.recursor_type, .recursor links.facts⟩ := fun known is => by
-    obtain ⟨one, inside, rfl⟩ := List.mem_map.mp among
-    cases (declared.each _ inside).symm.trans is
-    simp only [added, List.mem_cons, List.mem_append, List.mem_map, List.mem_singleton, List.not_mem_nil, or_false] at inside
-    rcases inside with (rfl | ⟨_, _, rfl⟩) | rfl
-    · exact .inl rfl
-    · exact .inr (.inl ⟨_, _, rfl⟩)
-    · exact .inr (.inr ⟨rfl, rfl⟩)
+  have kinds := declared.kinds among
   have never {known : Kernel.Declared} {Any : Prop} (is : world.declared id = some known) (not : known.kind ≠ .postulate ∧ (∀ of fields, known.kind ≠ .case of fields) ∧ ∀ facts, known.kind ≠ .recursor facts) : Any := by
-    rcases kinds _ is with is | ⟨_, _, is⟩ | ⟨_, rfl⟩
+    rcases kinds _ is with ⟨is, _⟩ | ⟨_, _, is⟩ | ⟨_, rfl⟩
     · exact absurd is not.1
     · exact absurd is (not.2.1 _ _)
     · exact absurd rfl (not.2.2 _)
@@ -212,7 +215,7 @@ theorem stands_so (sane : E ⊢ ok) (declared : links.Declared world) (alone : l
     long, type, counts, single
     value := fun _ _ is kind => never is (by simp [kind])
     iota := fun _ _ is kind => by
-      rcases kinds _ is with none_ | ⟨_, _, none_⟩ | ⟨same, rfl⟩
+      rcases kinds _ is with ⟨none_, _⟩ | ⟨_, _, none_⟩ | ⟨same, rfl⟩
       · rw [kind] at none_; cases none_
       · rw [kind] at none_; cases none_
       · cases kind; exact iota same
@@ -231,6 +234,18 @@ theorem Right.type_apart (right : links.Right) : links.recursor ≠ links.type �
   simp only [ids, added, List.map_cons, List.map_append, List.map_map, List.cons_append, List.nodup_cons, List.mem_append, List.map_nil, List.mem_singleton] at this
   exact ⟨fun same => this.1 (.inr same.symm), fun place same => this.1 (.inl (List.mem_map.mpr ⟨_, List.getElem_mem place.isLt, same⟩))⟩
 theorem Alone.single_none (alone : links.Alone world) {id : Int} (among : id ∈ links.ids) (apart : id ≠ links.type) : world.single id = none := by simp [World.single, alone.blocks _ among apart]
+
+/-- A type of one case, which holds nothing. -/
+theorem single_is (declared : links.Declared world) (right : links.Right) {single : Single} (known : world.single links.type = some single) : ∃ id, links.cases = [(id, false)] ∧ single = ⟨0, id, 0, links.names, links.word links.type, links.plain⟩ := by
+  rw [World.single, declared.block, Option.bind_some, Block.single, block] at known
+  simp only [List.find?_cons, decide_true] at known
+  rcases cases_ : links.cases with _ | ⟨⟨id, holds⟩, _ | ⟨_, _⟩⟩
+  · rw [cases_] at known; cases known
+  · rw [cases_] at known
+    cases holds with
+    | true => exact absurd cases_ (right.single id)
+    | false => cases known; exact ⟨id, rfl, rfl⟩
+  · rw [cases_] at known; cases known
 
 variable (at_ : (E.get η).block = links.chain.block ζ) (sane : E ⊢ ok) (right : links.Right) (declared : links.Declared world) (alone : links.Alone world) (read : links.Read M η) (counted : links.Counted M world)
 include at_ sane right declared alone read counted
@@ -289,20 +304,9 @@ theorem number_typed {counting : Counting} (known : world.counting = some counti
     have := this.app ih
     rw [Expr.inst, Chain.kind_subst] at this
     rw [next, read.case_, ite_eq_left long]; exact this
-/-- A type of one case, which holds nothing. -/
-theorem single_is {single : Single} (known : world.single links.type = some single) : ∃ id, links.cases = [(id, false)] ∧ single = ⟨0, id, 0, links.names, links.word links.type, links.plain⟩ := by
-  rw [World.single, declared.block, Option.bind_some, Block.single, block] at known
-  simp only [List.find?_cons, decide_true] at known
-  rcases cases_ : links.cases with _ | ⟨⟨id, holds⟩, _ | ⟨_, _⟩⟩
-  · rw [cases_] at known; cases known
-  · rw [cases_] at known
-    cases holds with
-    | true => exact absurd cases_ (right.single id)
-    | false => cases known; exact ⟨id, rfl, rfl⟩
-  · rw [cases_] at known; cases known
 theorem single_stands (zeroed : world.Zeroed) (others : ∀ other, world.single other ≠ none → ∀ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ (levels levels' : List (Metalean.Level ℓ)) (parameters : List (Expr ζ ℓ n)), levels.length = links.names.length → E[Γ] ⊢ Chain.kind η (by_place _ levels) ≡ M.call other levels' parameters typ → links.type = other)
     {single : Single} (known : world.single links.type = some single) : single.Stands E M world links.type links.level := by
-  obtain ⟨id, cases_, rfl⟩ := single_is at_ sane right declared alone read counted known
+  obtain ⟨id, cases_, rfl⟩ := single_is declared right known
   have count : links.cases.length = 1 := by rw [cases_]; rfl
   let place : Fin links.cases.length := ⟨0, by omega⟩
   have at_place : links.cases[place] = (id, false) := by simp [place, cases_]
