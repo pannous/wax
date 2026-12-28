@@ -16,7 +16,7 @@ forms_exported() {
 # The Lean modules, one folder of them: the forms, the kernel's own functions, and the emitted wasm, whose semantics is
 # WasmPi's (notes/language-proof.md "What is reused"), built beside this tree's data, or in a cloud box's
 # toolchain (notes/cloud-toolchain.md)
-LEAN_JOBS=2  # modules Lean reads at once: at most one large one (6 GB) beside another (3 GB), within a job slot's memory
+LEAN_JOBS=3  # modules Lean reads at once: at most one large one (7 GB) beside two others (2.6 GB each)
 large=()  # the modules that queue one behind another: those that compute long, and each that reads a program's emitted wasm whole; a test names its own
 wasmpi="$tree/data/lean/wasmpi/.lake/build/lib/lean"
 [ -d "$wasmpi" ] || wasmpi=/opt/wax-toolchain/wasmpi
