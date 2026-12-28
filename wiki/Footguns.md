@@ -861,7 +861,7 @@ Footguns no language can remove in general, because the limit is mathematical or
 Wax: effects are over-approximated (the union of everything reachable, `tests/test_effects.rs`), costs are declared in  
 signatures and checked by benchmarks, never derived in general <!-- [DESIGN.md → Cautions](DESIGN.md#cautions) -->.  
 Truly impossible to decide in general; Wax handles both sides without a proof assistant.  
-Runtime: exact step counts on request: `use fuel` in the program or `wax fuel <steps> app.wax` count fuel  
+Runtime: exact step counts on request: `use fuel` in the program counts fuel  
 (default 10^11 steps, `out of fuel after N steps`), which makes calls about four times slower.  
 Compile time: the effect system has Koka's `Div`. Recursion that moves one parameter by a positive literal toward a guarded  
 literal bound (`fib(n) := n<2 ? n : fib(n-1)+fib(n-2)`) is total; `while`, unguarded or unbounded recursion  

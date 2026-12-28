@@ -93,7 +93,10 @@ dot([1, 2, 3], [4, 5])        // refused when compiling: n can't be 3 and 2
 Result types that compute. append(a: vector(T, m), b: vector(T, n)): vector(T, m + n)  
 
 Indexes that need no check.  
-`at(xs: list<T>, p: position(xs)): T := xs#p`  
+```
+type position(xs: list<T>) = nat where 1 <= it and it <= #xs
+at(xs: list<T>, p: position(xs)): T := xs#p
+```
 The letter isn't a number but a whole list, xs. position(xs) means "a number from 1 to #xs", so xs#p can't go out of range and needs no run-time check.  
 
 ### Units  

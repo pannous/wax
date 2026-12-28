@@ -23,9 +23,4 @@ stop the program (see [[Error]]).
 
 The playground has a "show … and up" select.  
 
-## Strict  
-
-`wax --strict` makes warnings from normal up errors.  
-
-`--strict=<level>` fails from that level instead: `--strict=severe` fails only on severe warnings, `--strict=weak` on  
-weak ones too. Hints never fail. See also [[strict]] and [[Footguns]].  
+See also [[Footguns]].  
