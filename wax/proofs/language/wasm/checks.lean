@@ -268,6 +268,15 @@ theorem tabled_is {read : List instr → Option Read} (h : tabled m read code = 
   obtain ⟨base, rfl, closing⟩ := is
   exact ⟨_, _, _, _, _, _, base, closing, known, placed, rfl, inner, rfl⟩
 
+/-- A call: a constant's value in its place, a word's meaning in its place, or the function called. -/
+def reads_call (m : Module) (gives : Ty) (own self : Bool → List Label → Slots → List Form → List instr → Option Read) (last : Bool) (labels : List Label) (slots : Slots) (key : String) (forms : List Form) (code : List instr) : Option Read :=
+  match m.constant key, forms, (m.operator key forms).bind fun form => own false labels slots [form] code with
+  | some form, [], _ => match own false labels slots [form] code with
+    | some ([type], after, rest) => if after = slots then some ([type], slots, rest) else none
+    | _ => calling gives last labels (m.functions key) (self false labels slots [] code)
+  | _, _, some ([type], after, rest) => some ([type], after, rest)
+  | _, forms, _ => calling gives last labels (m.functions key) (self false labels slots forms code)
+
 /-- One form read with its code, the forms in it by `self`, by `own` where the size of an int counts; none where the code is another. -/
 def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self : Bool → List Label → Slots → List Form → List instr → Option Read)
     (last : Bool) (labels : List Label) (slots : Slots) (forms : List Form) (code : List instr) : Option Read :=
@@ -280,6 +289,9 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
         | none => none
       | _ => none
     | [.number n], .CONST (.I64 word) :: rest => if word.toBitVec.toInt = n ∧ Small n ∧ n.natAbs < 2 ^ bitsOf n then some ([.small (bitsOf n)], slots, rest) else none
+    | [.number (.ofNat n)], code => match self false labels slots [.text (toString n)] code with
+      | some ([.text], after, .CALL x :: rest) => if m.digits = some x ∧ (n : Int) ∈ m.large then some ([.int], after, rest) else none
+      | _ => none
     | [.text t], .GLOBAL_GET x :: rest => if m.texts.lookup t = some x then some ([.text], slots, rest) else none
     | [.text t], .CONST (.I32 0) :: .CONST (.I32 n) :: .ARRAY_NEW_DATA items x :: .CONST (.I32 0) :: .CONST (.I32 n') :: .CONST (.I32 0) :: .STRUCT_NEW place :: rest => match m.spelling with
       | some made => if m.literals.lookup t = some x ∧ n.toNat = t.toUTF8.size ∧ n' = n ∧ items = made.items ∧ place = made.place then some ([.text], slots, rest) else none
@@ -502,12 +514,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
         | some type => (after_code [row.machine] (machine :: rest)).map fun rest => ([type], after, rest)
         | none => none
       | _, _ => none
-    | [.call key forms], code => match m.constant key, forms, (m.operator key forms).bind fun form => own false labels slots [form] code with
-      | some form, [], _ => match own false labels slots [form] code with
-        | some ([type], after, rest) => if after = slots then some ([type], slots, rest) else none
-        | _ => none
-      | _, _, some ([type], after, rest) => some ([type], after, rest)
-      | _, forms, _ => calling gives last labels (m.functions key) (self false labels slots forms code)
+    | [.call key forms], code => reads_call m gives own self last labels slots key forms code
     | _, _ => none
 
 /-- Whether this is the number the other value is. -/
@@ -702,6 +709,36 @@ theorem tabled_compiled (ih : Reads m size gives self) (h : tabled m (self false
   obtain ⟨first, rfl, first_is⟩ := ih inner
   exact ⟨table_place _ _ ++ (first ++ [_]), by simp, .closure first_is known placed closing base⟩
 
+theorem calling_compiled {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self)
+    (h : calling gives last labels (m.functions key) (self false labels slots forms code) = some (types, after, rest)) :
+    ∃ used, code = used ++ rest ∧ Compiled m size gives last labels slots [.call key forms] types used after := by
+  obtain ⟨given, signature, tail, inner, member, fits, ⟨rfl, rfl⟩ | ⟨rfl, same, free, rfl, rfl⟩⟩ := calling_is h
+  · obtain ⟨first, rfl, first_is⟩ := ih inner
+    exact ⟨first ++ [_], by simp, .call (.fitted fits first_is) member⟩
+  · obtain ⟨first, rfl, first_is⟩ := ih inner
+    exact ⟨first ++ [_], by simp, .hand (.fitted fits first_is) member same free⟩
+
+theorem reads_call_compiled {own self : Bool → List Label → Slots → List Form → List instr → Option Read} (own_ih : Reads m size gives own) (ih : Reads m size gives self)
+    (h : reads_call m gives own self last labels slots key forms code = some (types, after, rest)) :
+    ∃ used, code = used ++ rest ∧ Compiled m size gives last labels slots [.call key forms] types used after := by
+  unfold reads_call at h
+  split at h
+  · next known =>
+    split at h
+    next inner =>
+      split at h <;> cases h
+      next same =>
+      subst same
+      obtain ⟨first, rfl, first_is⟩ := own_ih inner
+      exact ⟨first, rfl, .constant known first_is⟩
+    exact calling_compiled ih h
+  · next found =>
+    cases h
+    obtain ⟨form, known, inner⟩ := Option.bind_eq_some_iff.mp found
+    obtain ⟨first, rfl, first_is⟩ := own_ih inner
+    exact ⟨first, rfl, .word known first_is⟩
+  exact calling_compiled ih h
+
 set_option maxHeartbeats 1000000 in
 theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size gives self) : Reads m size gives (reads_one m wants size gives own self) := by
     intro last labels slots forms code types after rest h
@@ -717,6 +754,12 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       exact ⟨_, (List.append_assoc ..).symm, .cons first_is next_is⟩
     · split at h <;> cases h
       next is => exact ⟨[_], rfl, .number is.1 is.2.1 is.2.2⟩
+    · split at h <;> try cases h
+      next inner =>
+      split at h <;> cases h
+      next is =>
+      obtain ⟨first, rfl, first_is⟩ := ih inner
+      exact ⟨first ++ [_], by simp, .digits is.1 is.2 first_is⟩
     · split at h <;> cases h
       next is => exact ⟨[_], rfl, .text is⟩
     · split at h <;> try cases h
@@ -1103,25 +1146,7 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       obtain ⟨first, rfl, first_is⟩ := own_ih inner
       rw [after_code_is head]
       exact ⟨first ++ [_], by simp, .bare first_is known none_fails⟩
-    · split at h
-      · next known =>
-        split at h <;> try cases h
-        next inner =>
-        split at h <;> cases h
-        next same =>
-        subst same
-        obtain ⟨first, rfl, first_is⟩ := own_ih inner
-        exact ⟨first, rfl, .constant known first_is⟩
-      · next found =>
-        cases h
-        obtain ⟨form, known, inner⟩ := Option.bind_eq_some_iff.mp found
-        obtain ⟨first, rfl, first_is⟩ := own_ih inner
-        exact ⟨first, rfl, .word known first_is⟩
-      obtain ⟨given, signature, tail, inner, member, fits, ⟨rfl, rfl⟩ | ⟨rfl, same, free, rfl, rfl⟩⟩ := calling_is h
-      · obtain ⟨first, rfl, first_is⟩ := ih inner
-        exact ⟨first ++ [_], by simp, .call (.fitted fits first_is) member⟩
-      · obtain ⟨first, rfl, first_is⟩ := ih inner
-        exact ⟨first ++ [_], by simp, .hand (.fitted fits first_is) member same free⟩
+    · exact reads_call_compiled own_ih ih h
     · cases h
 
 theorem reads_compiled : ∀ fuel, Reads m size gives (reads m wants size gives fuel) := by

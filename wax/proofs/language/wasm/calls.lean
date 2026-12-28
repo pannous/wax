@@ -337,6 +337,12 @@ def Heap.Computes (m : moduleinst) (x : funcidx) (asked : Int → Int → Prop) 
     Within d (s, own) (under ++ pushed [int64 two, int64 one] ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) after outcome →
       ∃ (s' : Memory) (v : val), heap.Quiet s s' ∧ right a b s' v ∧ Within d (s', own) (under ++ [val_to_instr v]) rest after outcome
 
+/-- The function at this place gives the number whose digits it is called with, where it is one of these ints. -/
+def Heap.Counts (m : moduleinst) (x : funcidx) (ints : List Int) : Prop :=
+  ∃ address, m.FUNCS[x.toNat]? = some address ∧ ∀ {d} {s : Memory} {own under v type rest after outcome} {n : Nat}, d ≤ 2 ^ 62 → (n : Int) ∈ ints → heap.ready s → heap.text s v (toString n) →
+    Within d (s, own) (under ++ pushed [v] ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) after outcome →
+      ∃ (s' : Memory) (word : u64), heap.Quiet s s' ∧ heap.holds s' word n ∧ Within d (s', own) (under ++ pushed [int64 word]) rest after outcome
+
 /-- The function at this place raises the text it is called with: a finished run with the call in it ends in an exception. -/
 def Heap.Raises (m : moduleinst) (x : funcidx) : Prop :=
   ∃ address, m.FUNCS[x.toNat]? = some address ∧ ∀ {d} {s : Memory} {own under v t type rest after outcome}, heap.ready s → heap.text s v t →

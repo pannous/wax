@@ -170,39 +170,28 @@ where made : List instr → List (String × Listing × dataidx)
     | .IF _ one other :: _ => made one ++ made other
     | .BLOCK _ inside :: _ | .LOOP _ inside :: _ | .TRY_TABLE _ _ inside :: _ => made inside
     | _ => []) ++ made rest
+/-- Every form inside a form, then the form itself: in the order they run. -/
+partial def formsIn (form : Language.Forms.Form) : List Language.Forms.Form := List.flatMap formsIn (match form with
+  | .block forms | .call _ forms | .prim _ forms | .case _ forms | .record _ _ forms | .listed forms => forms
+  | .choose condition yes no => [condition, yes, no]
+  | .loop condition body | .count _ condition body => [condition, body]
+  | .fits subject _ results => subject :: results
+  | .apply function arguments => function :: arguments
+  | .set _ value | .give value | .get value _ | .share _ value | .kept _ value => [value]
+  | .put subject _ value => [subject, value]
+  | .tried body _ handler => [body, handler]
+  | _ => []) ++ [form]
 /-- The functions a form makes values of, each with the variables it keeps. -/
-partial def closedIn : Language.Forms.Form → List (String × List String)
+def closedIn (form : Language.Forms.Form) : List (String × List String) := (formsIn form).flatMap fun
   | .function key names => [(key, names)]
-  | .block forms | .call _ forms | .prim _ forms | .case _ forms | .record _ _ forms | .listed forms => forms.flatMap closedIn
-  | .choose condition yes no => [condition, yes, no].flatMap closedIn
-  | .loop condition body | .count _ condition body => closedIn condition ++ closedIn body
-  | .fits subject _ results => (subject :: results).flatMap closedIn
-  | .apply function arguments => (function :: arguments).flatMap closedIn
-  | .set _ value | .give value | .get value _ | .share _ value | .kept _ value => closedIn value
-  | .put subject _ value => closedIn subject ++ closedIn value
   | _ => []
 /-- The functions a form calls, by their keys. -/
-partial def calledIn : Language.Forms.Form → List String
-  | .call key forms => key :: forms.flatMap calledIn
-  | .block forms | .prim _ forms | .case _ forms | .record _ _ forms | .listed forms => forms.flatMap calledIn
-  | .choose condition yes no => [condition, yes, no].flatMap calledIn
-  | .loop condition body | .count _ condition body => calledIn condition ++ calledIn body
-  | .fits subject _ results => (subject :: results).flatMap calledIn
-  | .apply function arguments => (function :: arguments).flatMap calledIn
-  | .set _ value | .give value | .get value _ | .share _ value | .kept _ value => calledIn value
-  | .put subject _ value => calledIn subject ++ calledIn value
+def calledIn (form : Language.Forms.Form) : List String := (formsIn form).flatMap fun
+  | .call key _ => [key]
   | _ => []
 /-- The variables and constants a form reads or writes that every function shares. -/
-partial def sharedIn : Language.Forms.Form → List String
-  | .shared key => [key]
-  | .share key value | .kept key value => key :: sharedIn value
-  | .block forms | .call _ forms | .prim _ forms | .case _ forms | .record _ _ forms | .listed forms => forms.flatMap sharedIn
-  | .choose condition yes no => [condition, yes, no].flatMap sharedIn
-  | .loop condition body | .count _ condition body => sharedIn condition ++ sharedIn body
-  | .fits subject _ results => (subject :: results).flatMap sharedIn
-  | .apply function arguments => (function :: arguments).flatMap sharedIn
-  | .set _ value | .give value | .get value _ => sharedIn value
-  | .put subject _ value => sharedIn subject ++ sharedIn value
+def sharedIn (form : Language.Forms.Form) : List String := (formsIn form).flatMap fun
+  | .shared key | .share key _ | .kept key _ => [key]
   | _ => []
 /-- What a function's name says of it as a value: what it is given, what it gives and the types of what it keeps, `λ (fn λ<int>, text) -> bool` a `(text) -> bool` that keeps an int. -/
 def closureNamed (key : String) : Option (List String × String × List String) := do
@@ -362,16 +351,8 @@ where
     | [] => []
 
 /-- Each variable a form writes, with what is written there or the limit it counts to. -/
-partial def writtenIn : Language.Forms.Form → List (String × Language.Forms.Form)
-  | .set key value => (key, value) :: writtenIn value
-  | .count key limit body => (key, limit) :: writtenIn limit ++ writtenIn body
-  | .block forms | .call _ forms | .prim _ forms | .case _ forms | .record _ _ forms | .listed forms => forms.flatMap writtenIn
-  | .choose condition yes no => [condition, yes, no].flatMap writtenIn
-  | .loop condition body => writtenIn condition ++ writtenIn body
-  | .fits subject _ results => (subject :: results).flatMap writtenIn
-  | .apply function arguments => (function :: arguments).flatMap writtenIn
-  | .give value | .get value _ | .share _ value | .kept _ value => writtenIn value
-  | .put subject _ value => writtenIn subject ++ writtenIn value
+def writtenIn (form : Language.Forms.Form) : List (String × Language.Forms.Form) := (formsIn form).flatMap fun
+  | .set key value | .count key value _ => [(key, value)]
   | _ => []
 /-- How many bits each variable of the program needs at most, as its writes show it. No proof trusts this: the checker looks
     whether every write keeps to it. -/
@@ -434,15 +415,8 @@ partial def wantedIn (program : Program) (places : Places) (named : String → O
   if makes f.body then ((signed f.key ++ there f.body).flatMap parts).eraseDups else []
 
 /-- The variables a form fills that every function shares, in order, each with what fills it. -/
-partial def filledIn : Language.Forms.Form → List (String × Language.Forms.Form)
-  | .share key value => filledIn value ++ [(key, value)]
-  | .block forms | .call _ forms | .prim _ forms | .case _ forms | .record _ _ forms | .listed forms => forms.flatMap filledIn
-  | .choose condition yes no => [condition, yes, no].flatMap filledIn
-  | .loop condition body | .count _ condition body => filledIn condition ++ filledIn body
-  | .fits subject _ results => (subject :: results).flatMap filledIn
-  | .apply function arguments => (function :: arguments).flatMap filledIn
-  | .set _ value | .give value | .get value _ | .kept _ value => filledIn value
-  | .put subject _ value => filledIn subject ++ filledIn value
+def filledIn (form : Language.Forms.Form) : List (String × Language.Forms.Form) := (formsIn form).flatMap fun
+  | .share key value => [(key, value)]
   | _ => []
 /-- The globals code fills with a program's variables, in order: each is read back at once and left. -/
 partial def fillsOf : List instr → List globalidx
@@ -523,8 +497,9 @@ elab "compiled_functions " name:ident file:str out:(left_out_names)? : command =
   let lists := lists.filterMap fun (name, made) => (typeNamed (program.functions.map (·.key)) shapes classes name).bind fun | .list item => some (item, made) | _ => none
   let refusals := [(itemRead, noSuchItem), (itemPopped, noItemLeft)].filterMap fun (wanted, said) => (helpers.findSome? fun (operation, _, f) => if operation = wanted then f.body.findSome? fun | .IF _ code _ => some code | _ => none else none).map (said, ·)
   let literals := literalsOf m
+  let large := (program.functions.flatMap fun f => (formsIn f.body).filterMap fun | .number n => if Language.Words.Small n then none else some n | _ => none).eraseDups
   let catching := m.funcs.findSome? fun f => seek (fun | .BLOCK (._IDX caught) (.TRY_TABLE _ (.CATCH x _ :: _) _ :: _) :: _ => some (x, caught) | _ => none) f.body
-  let places : Places := ⟨slow, texts, builtOf m texts shapes, (literals.head?).map (·.2.1), literals.map fun (t, _, data) => (t, data), (m.imports.filter fun i => match i.externtype_ with | .FUNC _ => true | _ => false).zipIdx.map fun (i, place) => (i.name_, UInt32.ofNat place), (names.lookup "raise_text").map UInt32.ofNat, catching, (names.lookup "equal(text, text) → bool").map UInt32.ofNat, (names.lookup "joined(text, text) → text").map UInt32.ofNat, shapes, classes, lists, refusals, boundsOf program, [], [], [], [], closingOf m, baseOfTable m, tabledOf m, [], boxesOf m, ((rootOf (typesOf m)).map (·.1)).getD 0⟩
+  let places : Places := ⟨slow, texts, builtOf m texts shapes, (literals.head?).map (·.2.1), literals.map fun (t, _, data) => (t, data), (m.imports.filter fun i => match i.externtype_ with | .FUNC _ => true | _ => false).zipIdx.map fun (i, place) => (i.name_, UInt32.ofNat place), (names.lookup "raise_text").map UInt32.ofNat, catching, (names.lookup "int_of_digits(text) → int").map UInt32.ofNat, large, (names.lookup "equal(text, text) → bool").map UInt32.ofNat, (names.lookup "joined(text, text) → text").map UInt32.ofNat, shapes, classes, lists, refusals, boundsOf program, [], [], [], [], closingOf m, baseOfTable m, tabledOf m, [], boxesOf m, ((rootOf (typesOf m)).map (·.1)).getD 0⟩
   /- the constants computed once: a function of no parameters that asks a global whether another holds its number -/
   let known := moduleOf program places []
   let places : Places := { places with kept := program.functions.flatMap fun f => match numbered known 100 [] f.body with
@@ -640,7 +615,7 @@ elab "compiled_functions " name:ident file:str out:(left_out_names)? : command =
     let row := mkConst ``Row
     let cases := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder, .both, .either, .differing, .shift_left, .shift_right].map fun r => toExpr (slow r)
     let slow := Expr.lam `row row (mkAppN (mkConst ``Row.rec [1]) (#[.lam `row row (mkConst ``funcidx) .default] ++ cases.toArray ++ #[.bvar 0])) .default
-    let write (part : Name) (places : Places) := defined (part ++ `places) (mkConst ``Places) (mkAppN (mkConst ``Places.mk) #[slow, toExpr places.texts, toExpr places.built, toExpr places.spelling, toExpr places.literals, toExpr places.outward, toExpr places.raise, toExpr places.catching, toExpr places.equal, toExpr places.join, toExpr places.cases, toExpr places.classes, toExpr places.lists, toExpr places.refusals, toExpr places.bounds, toExpr places.wants, toExpr places.kept, toExpr places.shared, toExpr places.closures, toExpr places.closing, toExpr places.base, toExpr places.table, toExpr places.kinds, toExpr places.boxes, toExpr places.root])
+    let write (part : Name) (places : Places) := defined (part ++ `places) (mkConst ``Places) (mkAppN (mkConst ``Places.mk) #[slow, toExpr places.texts, toExpr places.built, toExpr places.spelling, toExpr places.literals, toExpr places.outward, toExpr places.raise, toExpr places.catching, toExpr places.digits, toExpr places.large, toExpr places.equal, toExpr places.join, toExpr places.cases, toExpr places.classes, toExpr places.lists, toExpr places.refusals, toExpr places.bounds, toExpr places.wants, toExpr places.kept, toExpr places.shared, toExpr places.closures, toExpr places.closing, toExpr places.base, toExpr places.table, toExpr places.kinds, toExpr places.boxes, toExpr places.root])
     write name.getId places
     /- the two halves of a module that keeps big ints: the runtime, which is what its slow words call, with the variables and constants that code reads, and the program -/
     let slows := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder].map places.slow

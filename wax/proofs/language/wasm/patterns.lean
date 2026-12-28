@@ -53,6 +53,9 @@ structure Places where
   raise : Option funcidx
   /-- The tag of what it throws, and the type of a block that ends with it caught: the value raised and its text. -/
   catching : Option (tagidx × typeidx)
+  /-- The function that gives the number some digits spell, and the numbers past a word that the program writes, which are computed so. -/
+  digits : Option funcidx
+  large : List Int
   /-- The function that compares two texts. -/
   equal : Option funcidx
   /-- The function that joins two texts. -/
@@ -136,6 +139,7 @@ structure Heap.Serves (heap : Heap functions) (m : moduleinst) (places : Places)
   slow : ∀ ints, room = .machine ints → ∀ row : Row, row.bitwise = false → heap.Slow ints m row (places.slow row)
   raise : ∀ place, places.raise = some place → heap.Raises m place
   catching : ∀ x place, places.catching = some (x, place) → m.TAGS[x.toNat]? = some heap.tag ∧ ∃ type a b, m.TYPES[place.toNat]? = some type ∧ expanddt type = some (.FUNC [] [a, b])
+  digits : ∀ place, places.digits = some place → ∃ ints, room = .machine ints ∧ heap.Counts m place ints ∧ ∀ n ∈ places.large, n ∈ ints
   equal : ∀ place, places.equal = some place → heap.Equates m place
   join : ∀ place, places.join = some place → heap.Joins m place
   refuses : ∀ t code, places.refusals.lookup t = some code → heap.Refuses m code t
