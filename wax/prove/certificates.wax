@@ -344,7 +344,7 @@ declaration_certificate(e: Environment, d: Declaration) as Certificate? := {
 /* Write the run's certificates to its file: the ones the file held, and the ones the run wrote in place of any of the
    same question; never another file's, so a library's file holds only the questions it asks itself; never one in the
    wax folder, whose certificates come signed (scripts/certify.sh). */
-certificates_written() := if CERTIFICATES.file != "" and not CERTIFICATES.file.starts_with(LASTING.folder) {
+certificates_written() := if CERTIFICATES.file != "" and not in_wax(CERTIFICATES.file, LASTING.folder) {
 	declarations_certified(TYPES.environment)
 	pulled_from(CERTIFICATES.file)
 	kept: map<int, Certificate> = CERTIFICATES.own.copy()
@@ -369,7 +369,7 @@ certificates_taken(folder: text, program: text, written: text, signed: list<text
 pulled(names: list<text>) := for name in names { pulled_from(certificates_file(source_of(name))) }
 pulled_from(file: text) := if not CERTIFICATES.pulled.has(file) {
 	CERTIFICATES.pulled[file] = yes
-	held = if CERTIFICATES.again or not exists(file) or (file.starts_with(LASTING.folder) and not CERTIFICATES.signed.contains(file)) then [] else certificates_in(file)
+	held = if CERTIFICATES.again or not exists(file) or (in_wax(file, LASTING.folder) and not CERTIFICATES.signed.contains(file)) then [] else certificates_in(file)
 	# the program's own file is read first, and its certificate for a question stands where a module's file holds another
 	for c in held {
 		CERTIFICATES.given[c.key] = CERTIFICATES.given.get(c.key) ?? c
@@ -384,12 +384,13 @@ source_of(name: text) as text := {
 }
 # A module's certificates file: the types module's in its folder, any other beside its source.
 certificates_file(source: text) as text := {
-	if source.starts_with(LASTING.folder + TYPES_FOLDER) { return LASTING.folder + TYPES_CERTIFICATES }
-	certificates_beside(source)
+	file = full_path(source)
+	if file.starts_with(LASTING.folder + TYPES_FOLDER) { return LASTING.folder + TYPES_CERTIFICATES }
+	certificates_beside(file)
 }
-# The program's certificate written among those of its proofs, in place of the one its file held (certified.wax).
-program_certified(program: text, wax_folder: text) := {
-	file = certificates_file(program)
+# The program's certificate written among those of its proofs, in place of the one its file held (certified.wax); a file of wax's own gets none.
+program_certified(program: text, wax_folder: text) := if not in_wax(program, wax_folder) {
+	file = certificates_beside(program)
 	held = certificate_entries(file).filter(entry => not is_program_entry(entry))
 	write(file, pack(listed(held + [certificate_node(Certificate(PROGRAM_KEY, "", sources_digest(wax_folder), [], [], []))])))
 }

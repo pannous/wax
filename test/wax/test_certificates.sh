@@ -48,6 +48,15 @@ check "a missing certificate file is said in a line, the law proved by searching
 cp "$own" "$folder/bin/wax-seed/types/types.certs"
 check "a certificate file wax's key did not sign is refused by name" "$(cloned_verified 2>&1 >/dev/null | grep -o 'types.certs is not signed by the key')" "types.certs is not signed by the key"
 check "the types module's certificates leave every verdict as it is without them" "$("$wax" verify "$folder/let_result.wax" 2>/dev/null)" "$(cloned_verified 2>/dev/null)"
+# wax verify of a file of the library leaves the certificates signed with it as they are, whichever way the file is named
+cloned "$(dirname "$wax")" "$folder/library"
+library_certificates() { (cd "$folder/library/wax-seed" && find lib -name 'file.certs*' | LC_ALL=C sort | xargs cksum); }
+library_kept() {
+	local before; before=$(library_certificates)
+	(cd "$folder/library/wax-seed" && ../wax verify "$1" >/dev/null 2>&1)
+	test "$(library_certificates)" = "$before" && echo kept
+}
+check "wax verify of a library file leaves wax's own certificates as they are" "$(library_kept lib/file.wax) $(library_kept "$folder/library/wax-seed/lib/file.wax")" "kept kept"
 # a law its search leaves open stays open with the certificates of that search: a certificate never upgrades a verdict
 cat >"$folder/open_law.wax" <<'EOF'
 law added_alike(a: i64, b: i64): a + b == b + a
