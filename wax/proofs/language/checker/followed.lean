@@ -30,7 +30,7 @@ elab "coming_to% " names:str* : term => do
   let program ← exportedProgram
   let refusing ← unsafe Meta.evalExpr (List String) (toTypeExpr (List String)) (mkConst ``refusing)
   let starts := names.toList.map (·.getString ++ " (")
-  let first := (program.functions.map (·.key)).filter fun key => starts.any fun start => (withoutPlaces key).startsWith start
+  let first := ((← exportedTitles).filter fun (_, title) => starts.any (withoutPlaces title).startsWith).map (·.1)
   return toExpr (comingTo program refusing first)
 /-- The functions that ask another one they are given, most of each item: the kernel gives them its own comparisons, which may go on for ever, so what they come to is followed too. They end where what they ask ends, and other functions call them as before. One more prints a term where it refuses, which need not end. -/
 def asking : List String := [key% "pairwise (list<Term>, list<Term>, (Term, Term) -> bool) -> bool", key% "λ (fn λ<(Term, Term) -> bool, list<Term>, list<Term>>, int) -> bool" ∈ "pairwise (list<Term>, list<Term>, (Term, Term) -> bool) -> bool",

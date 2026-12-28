@@ -9,7 +9,7 @@ open Lean Elab Term in
 /-- `statement% 2 ∈ "signature"`: the statement at this place, from 0, of the body of a function of `exported`; `statement% 2 1` its part at the place 1, an argument where it is a call. -/
 elab "statement% " places:num+ " ∈ " signature:str : term => do
   let exported ← exportedProgram
-  let some function := (functionKey exported signature.getString).bind exported.function | throwError "no one function {signature}"
+  let some function := (functionKey (← exportedTitles) exported signature.getString).bind exported.function | throwError "no one function {signature}"
   let part (form : Form) (place : TSyntax `num) : TermElabM Form := match form with
     | .block forms | .call _ forms => match forms[place.getNat]? with
       | some form => return form

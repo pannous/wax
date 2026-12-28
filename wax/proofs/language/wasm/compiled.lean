@@ -320,7 +320,7 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   /-- a new list, its items' array holding just them -/
   | listed : m.lists.lookup item = some made → item ≠ .nothing → n.toNat = forms.length → Compiled m size gives false labels slots forms (List.replicate forms.length item) code after →
       Compiled m size gives last labels slots [.listed forms] [.list item] (.CONST (.I32 n) :: (code ++ [.ARRAY_NEW_FIXED made.items n, .CONST (.I32 0), .CONST (.I32 0), .STRUCT_NEW made.place])) after
-  | word : m.operator key forms = some form → Compiled m size gives false labels slots [form] [type] code after →
+  | word : m.operator key forms = some form → Compiled m size gives last labels slots [form] [type] code after →
       Compiled m size gives last labels slots [.call key forms] [type] code after
   | call : Compiled m size gives false labels slots forms signature.takes code after → signature ∈ m.functions key →
       Compiled m size gives last labels slots [.call key forms] [signature.gives] (code ++ [.CALL signature.place]) after

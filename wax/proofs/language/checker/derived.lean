@@ -237,7 +237,7 @@ def foundIn (key : String) : MetaM (Function × Expr) := do
 /-- What a function takes and gives. -/
 def signatureOf (key : String) : List Ty × Kind :=
   let (given, gives) := Infer.signature key
-  (if (withoutPlaces key).startsWith "λ" then given.drop 1 else given, if Infer.filling key then (match gives with | .list of => .filling of | of => .plain of) else .plain gives)
+  (if (Infer.titleOf key).startsWith "λ" then given.drop 1 else given, if Infer.filling key then (match gives with | .list of => .filling of | of => .plain of) else .plain gives)
 /-- Forms already typed, each brought to its type. -/
 def allOf (made : List (Expr × Kind × Expr)) (types : List Ty) : W (Expr × Expr) := do match made, types with
   | [], [] => return (listIs formIs [], ← rule ``AllTypes.nil #[])
@@ -521,7 +521,7 @@ elab "typed_functions" ground:ident " doors " doors:ident* : command => Elab.Com
       addDecl (.thmDecl { name, levelParams := [], type, value := proof })
     catch problem =>
       failed := failed + 1
-      logError m!"{withoutPlaces key}: {problem.toMessageData}"
+      logError m!"{Infer.titleOf key}: {problem.toMessageData}"
   if failed == 0 then
     let motive ← withLocalDeclD `key textIs fun key => withLocalDeclD `signature (mkConst ``Signature) fun signature => withLocalDeclD `is (mkApp2 signedType key signature) fun is => mkLambdaFVars #[key, signature, is] (mkAppN (mkConst ``Entry) #[world, lexicon, ground, mkConst ``exported, key, signature])
     let type ← withLocalDeclD `key textIs fun key => withLocalDeclD `signature (mkConst ``Signature) fun signature => withLocalDeclD `is (mkApp2 signedType key signature) fun is => mkForallFVars #[key, signature, is] (mkAppN (mkConst ``Entry) #[world, lexicon, ground, mkConst ``exported, key, signature])

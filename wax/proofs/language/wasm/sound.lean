@@ -1854,10 +1854,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
   | word known _ ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     have same := carries.operator _ _ _ known
-    refine (ih low ready good h).then (fun stop => (same _ _ _ stop.ends).stops fun value same => Stops.no_value (value := value) (same ▸ stop)) fun give1 stand1 later1 good1 h => ?_
-    cases stand1 with | cons value none =>
-    cases none
-    exact .inl ⟨_, _, _, _, _, .cons (same _ _ _ give1.ends) .nil, value.all, later1, good1, by simpa using h⟩
+    exact (ih low ready good h).from (.same ready) (fun give => .cons (same _ _ _ give.ends) .nil) (fun stop => (same _ _ _ stop.ends).stops fun value same => Stops.no_value (value := value) (same ▸ stop)) rfl
   | call first known ih => exact ih.calling carries calls .call known first.grows
   | hand _ known same free ih => exact ih.handing carries .call known same free
   | apply_own first known ih => exact ih.calling carries calls .apply known first.grows

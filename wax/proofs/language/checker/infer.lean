@@ -12,7 +12,9 @@ partial def Ty.show : Ty → String
   | .function g r => s!"({", ".intercalate (g.map Ty.show)}) -> {Ty.show r}"
 instance : BEq Ty := ⟨fun a b => Ty.show a == Ty.show b⟩
 instance : BEq Kind := ⟨fun | .plain a, .plain b => a == b | .filling a, .filling b => a == b | _, _ => false⟩
-def filling (key : String) : Bool := ["copy (list", "slice (list"].any (·.isPrefixOf (withoutPlaces key))
+/-- A function as the source names it, with its types. -/
+def titleOf : String → String := titled exported_titles
+def filling (key : String) : Bool := ["copy (list", "slice (list"].any (·.isPrefixOf (titleOf key))
 def term : Ty := .atom "Term"
 def written : Ty := .record "WrittenCase" [("name", .text), ("type", term)]
 def blockType : Ty := .record "BlockType" [("name", .text), ("type", term), ("cases", .list written)]
@@ -73,9 +75,9 @@ partial def given : List Char → List Char
   | _ :: s => given s
   | [] => []
 def signature (key : String) : List Ty × Ty :=
-  let (g, s) := types (given ((withoutPlaces key).toList.drop 1))
+  let (g, s) := types (given ((titleOf key).toList.drop 1))
   let r := match s with | ' ' :: '-' :: '>' :: ' ' :: s => (type s).1 | _ => .any
-  let is (name : String) := (name ++ " (").isPrefixOf (withoutPlaces key)
+  let is (name : String) := (name ++ " (").isPrefixOf (titleOf key)
   (if is "projection" then .atom "Owner" :: g.drop 1 else if is "bound" then [.natural] else if is "bound_from" then [term, .natural, .int, .truth] else if is "shortcut_fixed" then (g.set 1 (.atom "FixedShortcut")) else if is "InductiveBlock" then [.list .text, .natural, .list blockType] else g, if is "inductive_declared" then .any else r)
 
 partial def sub : Ty → Ty → Bool
@@ -197,7 +199,7 @@ partial def kind (f : Form) (want : Ty := .any) : M Kind := do match f with
     let held ← captured.mapM fun c => do match (← get).vars.lookup c with | some (.plain t) => return t | _ => bad s!"{key} holds {c}"; return .any
     modify fun s => { s with made := (key, captured.zip held) :: s.made }
     let (g, r) := signature key
-    return .plain (.function (g.drop (if (withoutPlaces key).startsWith "λ" then 1 else 0)) r)
+    return .plain (.function (g.drop (if (titleOf key).startsWith "λ" then 1 else 0)) r)
   | .apply f fs => match (← value f) with
     | .function g r => all fs g "apply"; return .plain r
     | t => bad s!"apply of {Ty.show t}"; return .plain .any
@@ -209,7 +211,7 @@ partial def kind (f : Form) (want : Ty := .any) : M Kind := do match f with
   | .other w => bad s!"other {w}"; return .plain .any
 end
 def doors : List String := ["declared (Environment, Declaration, bool)", "inductive_declared (", "quotients_declared (", "refused (", "apply (", "pi (", "lambda (", "let_in (", "projection (", "constant (", "free (", "bound (", "universe (", "checker (", "entered (", "hypothesis (", "arguments (", "bound_from (", "numeral (", "large (", "shortcut_fixed (", "named_id (", "PROP ()", "TYPE_LEVEL ()", "FOR_M ()", "FOR_N ()", "INT_CASES ()", "bound_function (", "Numbers (", "set (int, map<text, int>", "+= (list<Bridge>", "+= (list<BoundFunction>"]
-def isDoor (k : String) : Bool := doors.any (·.isPrefixOf (withoutPlaces k))
+def isDoor (k : String) : Bool := doors.any (·.isPrefixOf (titleOf k))
 structure Found where
   key : String
   held : List (String × Ty)
@@ -218,7 +220,7 @@ structure Found where
 def study (key : String) (held : List (String × Ty)) : Option (Found × List (String × List (String × Ty)) × List String) := do
   let f ← exported.function key
   let (g, r) := signature key
-  let closure := (withoutPlaces key).startsWith "λ"
+  let closure := (titleOf key).startsWith "λ"
   let g := if closure then g.drop 1 else g
   let names := (match f with | ⟨_, ps, _⟩ => ps)
   return ((fun (_, s) => (⟨key, held, s.vars, s.errors⟩, s.made, callees f.body)) <| ((do
@@ -238,7 +240,7 @@ partial def walk (seen : List Found) : List (String × List (String × Ty)) → 
   | (k, held) :: more => if isDoor k || addsTo k || seen.any (·.key == k) then walk seen more else match study k held with
     | none => walk seen more
     | some (one, made, called) => walk (one :: seen) (made ++ ((called.eraseDups.filter fun c => !(made.any (·.1 == c))).map (·, [])) ++ more)
-def roots : List String := exported.functions.map (·.key) |>.filter fun k => ["λ (fn λ, text, Term) -> bool", "equality_declared (Environment)", "logic_declared (Environment)", "count_declared (Environment)", "int_declared (Environment)", "fixing_proof (Building"].any (·.isPrefixOf (withoutPlaces k))
+def roots : List String := exported.functions.map (·.key) |>.filter fun k => ["λ (fn λ, text, Term) -> bool", "equality_declared (Environment)", "logic_declared (Environment)", "count_declared (Environment)", "int_declared (Environment)", "fixing_proof (Building"].any (·.isPrefixOf (titleOf k))
 def found : List Found := walk [] (roots.map (·, []))
 /-- The parts of a function that are typed by the rules, where others of it are not: which of its forms, from one to before another, and what its variables hold where they begin. -/
 structure Stretches where
@@ -252,7 +254,7 @@ def stretches : List Stretches := [
 def setIn (forms : List Form) : List String := forms.filterMap fun | .set name _ => some name | _ => none
 /-- The function these are of, their forms, and what is held where they begin, by the variables' whole names. -/
 def Stretches.found (one : Stretches) : Option (Function × List (List Form) × List (String × Ty)) := do
-  let function ← exported.functions.find? fun f => one.function.isPrefixOf (withoutPlaces f.key)
+  let function ← exported.functions.find? fun f => one.function.isPrefixOf (titleOf f.key)
   let .block forms := function.body | none
   let names := function.parameters ++ setIn forms
   return (function, one.ranges.map fun (start, stop) => (forms.take stop).drop start, one.held.filterMap fun (name, of) => (names.find? (withoutPlaces · == name)).map (·, of))
@@ -268,5 +270,5 @@ def report : IO Unit := do
     if let some (_, errors) := one.study then for error in errors do IO.println ("    " ++ error)
   let all := found
   IO.println s!"{all.length} functions, {(all.filter (·.errors.isEmpty)).length} typed"
-  for f in all do unless f.errors.isEmpty do IO.println (withoutPlaces f.key ++ "\n    " ++ "\n    ".intercalate (f.errors.eraseDups.map fun e => String.ofList (e.toList.take 260)))
+  for f in all do unless f.errors.isEmpty do IO.println (titleOf f.key ++ "\n    " ++ "\n    ".intercalate (f.errors.eraseDups.map fun e => String.ofList (e.toList.take 260)))
 end Language.Infer

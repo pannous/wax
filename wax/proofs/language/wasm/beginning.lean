@@ -1,6 +1,6 @@
-/- The module of terms.wax as its host loads it: its instantiation, its start and the first statements of its program leave the store the theorems
+/- The program's module as its host loads it: its instantiation, its start and the first statements of its program leave the store the theorems
    about the kernel's emitted functions ask for. The module is the emitted file read whole, and each equation about it is computed by Lean's kernel. -/
-import terms
+import program_read
 import whole
 import halves
 namespace Language.Wasm
@@ -8,7 +8,7 @@ open _root_.Wasm Language.Forms
 variable [Hosted]
 set_option linter.unusedSectionVars false
 set_option maxRecDepth 100000
-whole_module terms "terms.mod.wasm"
+whole_module emitted "program.mod.wasm"
 
 /-! ### What its start leaves -/
 
@@ -22,20 +22,20 @@ structure Served (one other : funcinst) : Prop where
   exits : other.CODE = .host ()
   first : Hosted.function 0 = some "fd_write"
   second : Hosted.function 1 = some "proc_exit"
-theorem leaves_some : (leaves (host_store one other) terms.whole host_functions).isSome = true := by computed
+theorem leaves_some : (leaves (host_store one other) emitted.whole host_functions).isSome = true := by computed
 /-- The store after the start, and the module in it. -/
-noncomputable abbrev left : store × moduleinst := (leaves (host_store one other) terms.whole host_functions).get (leaves_some one other)
+noncomputable abbrev left : store × moduleinst := (leaves (host_store one other) emitted.whole host_functions).get (leaves_some one other)
 theorem got {o : Option (α × β)} (h : o.isSome = true) : o = some ((o.get h).1, (o.get h).2) := (Option.some_get h).symm
-theorem left_is : leaves (host_store one other) terms.whole host_functions = some ((left one other).1, (left one other).2) := got _
-theorem terms_startable : startable terms.whole 2 = true := by computed
+theorem left_is : leaves (host_store one other) emitted.whole host_functions = some ((left one other).1, (left one other).2) := got _
+theorem program_startable : startable emitted.whole 2 = true := by computed
 /-- Each finished run of the module's instantiation leaves it, or traps as the table did not grow. -/
-theorem terms_loaded {steps : Nat} {start stop : config} {result : result} (loads : Instantiate (host_store one other) terms.whole host_functions start) (run : Takes steps start stop) (final : stop.2 = result_to_instrs result) :
-    result = .TRAP ∨ (stop.1 = ((left one other).1, ⟨#[], (left one other).2⟩) ∧ result = .VALS []) := leaves_is loads (left_is one other) terms_startable run final
-rests_on terms_loaded
+theorem program_loaded {steps : Nat} {start stop : config} {result : result} (loads : Instantiate (host_store one other) emitted.whole host_functions start) (run : Takes steps start stop) (final : stop.2 = result_to_instrs result) :
+    result = .TRAP ∨ (stop.1 = ((left one other).1, ⟨#[], (left one other).2⟩) ∧ result = .VALS []) := leaves_is loads (left_is one other) program_startable run final
+rests_on program_loaded
 
-theorem types_written : types_right [] terms.whole.types = true := by computed
-theorem program_shapes : shapes_written (written_types terms.whole.types) module.program.places = true := by computed
-theorem runtime_shapes : shapes_written (written_types terms.whole.types) module.runtime.places = true := by computed
+theorem types_written : types_right [] emitted.whole.types = true := by computed
+theorem program_shapes : shapes_written (written_types emitted.whole.types) module.program.places = true := by computed
+theorem runtime_shapes : shapes_written (written_types emitted.whole.types) module.runtime.places = true := by computed
 /-- Where the module has a text's struct and the array of its bytes. -/
 noncomputable def spelling : Listing := module.program.places.spelling.getD ⟨0, 0⟩
 theorem program_began : Began (left one other).1 (left one other).2 module.program.places where
@@ -77,8 +77,8 @@ rests_on program_installed
 
 /-- The function that raises a text, its type and the type of the tag it throws with. -/
 noncomputable def raiser : funcidx := module.program.places.raise.getD 0
-noncomputable def raiserType : typeidx := ((terms.whole.funcs[raiser.toNat - 2]?).map (·.typeidx_)).getD 0
-noncomputable def thrownType : typeidx := match terms.whole.tags with | ⟨._IDX x⟩ :: _ => x | _ => 0
+noncomputable def raiserType : typeidx := ((emitted.whole.funcs[raiser.toNat - 2]?).map (·.typeidx_)).getD 0
+noncomputable def thrownType : typeidx := match emitted.whole.tags with | ⟨._IDX x⟩ :: _ => x | _ => 0
 theorem raising : Layout.Raising (left one other).1.FUNCS (left one other).2 (left one other).1 raiser :=
   raising_from (left_is one other) types_written (place := raiserType) (q := thrownType) (thrown := 0) (gives := 0) (of_decide_eq_true (by computed)) (by computed) (by computed) (by computed) (by computed)
 theorem raises_at {place : funcidx} : module.program.places.raise = some place ∨ module.runtime.places.raise = some place → place = raiser := by
@@ -95,9 +95,9 @@ theorem outward_at (served : Served one other) {places : Places} (is : places.ou
   · exact ⟨1, other, by computed, served.second, by computed, served.exits⟩
 /-- The function that joins two texts, and the one it copies their bytes with. -/
 noncomputable def joiner : funcidx := module.program.places.join.getD 0
-noncomputable def joining : func := (terms.whole.funcs[joiner.toNat - 2]?).getD ⟨0, [], []⟩
+noncomputable def joining : func := (emitted.whole.funcs[joiner.toNat - 2]?).getD ⟨0, [], []⟩
 noncomputable def copier : funcidx := (joining.body.findSome? fun | .CALL x => some x | _ => none).getD 0
-noncomputable def copying : func := (terms.whole.funcs[copier.toNat - 2]?).getD ⟨0, [], []⟩
+noncomputable def copying : func := (emitted.whole.funcs[copier.toNat - 2]?).getD ⟨0, [], []⟩
 /-- The function that gives a text its own bytes before they are written over. -/
 noncomputable def owner : funcidx := (copying.body.findSome? fun | .IF _ [_, .CALL x] _ => some x | _ => none).getD 0
 noncomputable abbrev textStruct : Listing := module.program.places.spelling.getD ⟨0, 0⟩
@@ -113,7 +113,7 @@ theorem runtime_joined : Layout.Joined (left one other).1.FUNCS (left one other)
 /-- The first function a code calls, and the one it ends in a call of, outside of its blocks. -/
 def calledFirst (code : List instr) : funcidx := (code.findSome? fun | .CALL x => some x | _ => none).getD 0
 def calledLast (code : List instr) : funcidx := (code.findSome? fun | .RETURN_CALL x => some x | _ => none).getD 0
-noncomputable def bodyOf (place : funcidx) : func := (terms.whole.funcs[place.toNat - 2]?).getD ⟨0, [], []⟩
+noncomputable def bodyOf (place : funcidx) : func := (emitted.whole.funcs[place.toNat - 2]?).getD ⟨0, [], []⟩
 /-- The branches of the last choice of a code. -/
 def choiceOf (code : List instr) : List instr × List instr := match code.getLast? with
   | some (.IF _ yes no) => (yes, no)
@@ -153,18 +153,18 @@ theorem program_told : ∀ place, module.program.places.tells = some place → T
 /-- The two halves of the loaded module, whichever way their words are read. -/
 theorem program_half (served : Served one other) (numbers : (begins one other).layout.Numbers (begins one other).mine (begins one other).other (left one other).1.FUNCS (left one other).1.fresh) :
     (begins one other).layout.Half numbers (left one other).2 module.program.places :=
-  (begins one other).half (outward_at one other served rfl) numbers (leaves_typed (left_is one other) types_written) program_shapes (fun _ is => raises_at (.inl is) ▸ raising one other) (catching_from (left_is one other) types_written (by computed)) terms_refusing.1 (program_joined one other) (program_told one other)
+  (begins one other).half (outward_at one other served rfl) numbers (leaves_typed (left_is one other) types_written) program_shapes (fun _ is => raises_at (.inl is) ▸ raising one other) (catching_from (left_is one other) types_written (by computed)) program_refusing.1 (program_joined one other) (program_told one other)
 theorem runtime_half (served : Served one other) (numbers : (begins one other).layout.Numbers (begins one other).other (begins one other).mine (left one other).1.FUNCS (left one other).1.fresh.turned) :
     (begins one other).layout.Half numbers (left one other).2 module.runtime.places :=
-  (begins one other).other_half (outward_at one other served rfl) numbers (leaves_typed (left_is one other) types_written) runtime_shapes (fun _ is => raises_at (.inr is) ▸ raising one other) (catching_from (left_is one other) types_written (by computed)) terms_refusing.2 (runtime_joined one other) (fun _ is => by cases is)
+  (begins one other).other_half (outward_at one other served rfl) numbers (leaves_typed (left_is one other) types_written) runtime_shapes (fun _ is => raises_at (.inr is) ▸ raising one other) (catching_from (left_is one other) types_written (by computed)) program_refusing.2 (runtime_joined one other) (fun _ is => by cases is)
 
 /-- The heap the program of the loaded module has, on a machine that keeps these ints past a word. -/
 noncomputable abbrev programHeap (kept : List Int) : Heap (left one other).1.FUNCS :=
   (begins one other).layout.heap (Layout.machine (first := (left one other).1.fresh) (functions := (left one other).1.FUNCS) kept (begins one other).apart)
 /-- The function that compares two texts. -/
 noncomputable def comparer : funcidx := module.program.places.equal.getD 0
-noncomputable def comparison : func := (terms.whole.funcs[comparer.toNat - 2]?).getD ⟨0, [], []⟩
-theorem comparison_is : terms.whole.funcs[comparer.toNat - 2]? = some ⟨comparison.typeidx_, comparison.locals, oneText ++ comparison.body.drop 4⟩ := by computed
+noncomputable def comparison : func := (emitted.whole.funcs[comparer.toNat - 2]?).getD ⟨0, [], []⟩
+theorem comparison_is : emitted.whole.funcs[comparer.toNat - 2]? = some ⟨comparison.typeidx_, comparison.locals, oneText ++ comparison.body.drop 4⟩ := by computed
 theorem compares : Layout.Compares (left one other).1.FUNCS (left one other).2 (moduleOf exported module.runtime.places module.runtime.entries) comparer :=
   compares_from (left_is one other) types_written (of_decide_eq_true (by computed)) comparison_is (by computed) (by decide +kernel)
 rests_on compares
@@ -173,16 +173,16 @@ theorem large_none : module.program.places.large = [] := by decide +kernel
 /-- It has all that the program's functions ask of a heap. -/
 theorem loaded_serves (served : Served one other) {kept : List Int} (allowed : Layout.Allowed kept) :
     (programHeap one other kept).Serves (left one other).2 module.program.places (.machine kept) :=
-  terms_serve allowed (begins one other).apart (runtime_installed one other) (runtime_half one other served _) (program_half one other served _) (fun _ is => by rw [large_none] at is; cases is) fun _ is => Option.some.inj (is.symm.trans (by rfl : module.program.places.equal = some comparer)) ▸ compares one other
+  program_serves allowed (begins one other).apart (runtime_installed one other) (runtime_half one other served _) (program_half one other served _) (fun _ is => by rw [large_none] at is; cases is) fun _ is => Option.some.inj (is.symm.trans (by rfl : module.program.places.equal = some comparer)) ▸ compares one other
 rests_on loaded_serves
 
 /-! ### The first statements: the runtime makes its variables -/
 
 /-- The function that runs the program's statements, and the first of these. -/
-noncomputable def statementsPlace : Nat := (terms.whole.exports.findSome? fun
+noncomputable def statementsPlace : Nat := (emitted.whole.exports.findSome? fun
   | ⟨name, .FUNC x⟩ => if name = "warp/start" then some x.toNat else none
   | _ => none).getD 0
-noncomputable def beginning : func := (terms.whole.funcs[statementsPlace - 2]?).getD ⟨0, [], []⟩
+noncomputable def beginning : func := (emitted.whole.funcs[statementsPlace - 2]?).getD ⟨0, [], []⟩
 abbrev firsts : Form := .block (exported.statements.take 3)
 noncomputable def opening : Option Read := reads (moduleOf exported module.runtime.places module.runtime.entries) [] beginning.locals.length .nothing 1000 false [] [] [firsts] beginning.body
 omit [Hosted] in theorem opening_there : opening.isSome = true := by decide +kernel
@@ -200,7 +200,7 @@ theorem firsts_give : Give Kernel.inWords { world } [firsts] (variables world) [
 theorem variables_number : Kernel.Numbering (variables world) [] :=
   ⟨2, 3, [], [], .object 1, ⟨rfl, rfl, rfl, rfl, rfl, fun _ _ is => (nomatch is), fun _ is => (nomatch is), .nil, .inl ⟨rfl, rfl⟩, by decide, ⟨fun _ is => (nomatch is), fun _ is => (nomatch is)⟩⟩, rfl,
     [], ⟨1, 0, rfl, rfl, rfl, by decide⟩, rfl, fun _ is => (nomatch is), fun _ is => (nomatch is)⟩
-theorem beginning_is : terms.whole.funcs[statementsPlace - 2]? = some ⟨beginning.typeidx_, beginning.locals, beginning.body⟩ := by computed
+theorem beginning_is : emitted.whole.funcs[statementsPlace - 2]? = some ⟨beginning.typeidx_, beginning.locals, beginning.body⟩ := by computed
 
 /-- The other statements, and the reading of their code. -/
 abbrev others : Form := .block (exported.statements.drop 3)
@@ -215,6 +215,6 @@ theorem statements_run (served : Served one other) {kept : List Int} (allowed : 
     (at_address : (left one other).2.FUNCS[statementsPlace]? = some address) (h : Within d ((left one other).1, own) (under ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) final outcome) :
     ∃ s : Memory, Returned (exported.within (.machine kept)) (programHeap one other kept) .nothing { world := first_world (left one other).1 (left one other).2 } others s own under rest d final outcome :=
   (begins one other).ran (left_is one other) types_written runtime_compiles (runtime_installed one other) ⟨rfl, rfl⟩ (runtime_half one other served) (x := statementsPlace) (of_decide_eq_true (by computed)) beginning_is (by computed) opening_is firsts_give variables_number
-    (compiles_carries terms_compile (program_installed one other) (loaded_serves one other served allowed)) closing_is closing_fits short at_address h
+    (compiles_carries program_compiles (program_installed one other) (loaded_serves one other served allowed)) closing_is closing_fits short at_address h
 rests_on statements_run
 end Language.Wasm

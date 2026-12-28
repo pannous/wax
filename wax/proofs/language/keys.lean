@@ -16,9 +16,11 @@ partial def callees : Form → List String
   | .tried a _ b => callees a ++ callees b
   | .choose a b c => callees a ++ callees b ++ callees c
   | _ => []
+/-- What the source calls the function of this key, with its types: a key is short, `titles` has each function's whole name. -/
+def titled (titles : List (String × String)) (key : String) : String := withoutPlaces ((titles.lookup key).getD key)
 /-- The one function of the program with this signature; of several, the one that the function `caller` calls. -/
-def functionKey (program : Program) (signature : String) (caller : Option String := none) : Option String :=
-  let named := fun signature => (program.functions.filter (withoutPlaces ·.key == signature)).map (·.key)
+def functionKey (titles : List (String × String)) (program : Program) (signature : String) (caller : Option String := none) : Option String :=
+  let named := fun signature => (titles.filter (withoutPlaces ·.2 == signature)).map (·.1)
   let called := fun key => match caller with
     | some caller => (named caller).any fun caller => ((program.function caller).map (callees ·.body)).any (·.contains key)
     | none => true
@@ -44,11 +46,14 @@ def caseKey (program : Program) (name : String) : Option String :=
 open Lean Elab Term in
 /-- The program whose forms the file that speaks of its keys has read. -/
 def exportedProgram : TermElabM Program := do unsafe Meta.evalExpr Program (mkConst ``Program) (mkConst `Language.Forms.exported)
+open Lean Elab Term in
+def exportedTitles : TermElabM (List (String × String)) := do
+  unsafe Meta.evalExpr (List (String × String)) (toTypeExpr (List (String × String))) (mkConst `Language.Forms.exported_titles)
 /-- A key of `exported`, found when Lean reads the file: `key% "name (types) -> type"` a function's, `case% "Name"` a case's.
     Where several modules have the function, `∈ "signature"` names one that calls it. -/
 syntax "key% " str (" ∈ " str)? : term
 open Lean Elab Term in
-def elabKey (signature : TSyntax `str) (caller : Option (TSyntax `str)) : TermElabM Expr := do match functionKey (← exportedProgram) signature.getString (caller.map (·.getString)) with
+def elabKey (signature : TSyntax `str) (caller : Option (TSyntax `str)) : TermElabM Expr := do match functionKey (← exportedTitles) (← exportedProgram) signature.getString (caller.map (·.getString)) with
   | some key => return mkStrLit key
   | none => throwError "no one function {signature}"
 elab_rules : term
@@ -76,7 +81,7 @@ syntax "variable% " str (num)? " ∈ " str (" ∈ " str)? : term
 open Lean Elab Term in
 def elabVariable (name signature : TSyntax `str) (place : Option (TSyntax `num)) (caller : Option (TSyntax `str)) : TermElabM Expr := do
   let exported ← exportedProgram
-  let some function := (functionKey exported signature.getString (caller.map (·.getString))).bind exported.function | throwError "no one function {signature}"
+  let some function := (functionKey (← exportedTitles) exported signature.getString (caller.map (·.getString))).bind exported.function | throwError "no one function {signature}"
   let named := (function.parameters ++ written function.body).eraseDups.filter fun key => withoutPlaces ((key.dropEndWhile Char.isDigit).toString) == name.getString
   let some key := (match place with | some place => named[place.getNat - 1]? | none => if let [key] := named then some key else none) | throwError "no one variable {name}: {named}"
   return mkStrLit key
@@ -91,7 +96,7 @@ open Lean Elab Term in
 /-- The function of `exported` with this signature, as it stands there. -/
 elab "function% " signature:str : term => do
   let exported ← exportedProgram
-  match (functionKey exported signature.getString).bind exported.function with
+  match (functionKey (← exportedTitles) exported signature.getString).bind exported.function with
   | some function => return toExpr function
   | none => throwError "no one function {signature}"
 

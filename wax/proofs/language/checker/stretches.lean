@@ -42,7 +42,7 @@ open Lean Elab Term in
 /-- The forms of a function's body from this one up to that one, as they stand there. -/
 elab "forms% " start:num ", " stop:num " from " signature:str : term => do
   let exported ← exportedProgram
-  match (functionKey exported signature.getString).bind exported.function with
+  match (functionKey (← exportedTitles) exported signature.getString).bind exported.function with
   | some ⟨_, _, .block forms⟩ => return toExpr ((forms.take stop.getNat).drop start.getNat)
   | _ => throwError "no one function {signature} of several forms"
 

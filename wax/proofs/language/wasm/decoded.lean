@@ -3,6 +3,7 @@
 import WasmPi.Binary.Modules
 import WasmPi.Execution.Configurations
 import checks
+import keys
 import Lean
 open Lean Wasm
 syntax "quotes " ident* : command
@@ -85,22 +86,41 @@ def parted (between text : String) : List String :=
       else if c = '-' ∧ rest.head? = some '>' then go fuel depth ('>' :: '-' :: part) rest.tail
       else go fuel (if c = '(' ∨ c = '<' then depth + 1 else if c = ')' ∨ c = '>' then depth - 1 else depth) (c :: part) rest
   go (text.length + 1) 0 [] text.toList
-/-- A function's word, its parameters and what it gives, `ø` for nothing. The word ends where the first parenthesis starts. -/
+/-- A text before its last parenthesis and what stands in that: the parameters of `narrowed(char: text where #it == 1)(text, text)`. -/
+def lastOf (text : String) : String × String :=
+  let rec go (depth : Nat) (inside : List Char) : List Char → List Char × List Char
+    | ')' :: rest => go (depth + 1) (')' :: inside) rest
+    | '(' :: rest => if depth ≤ 1 then (rest.reverse, inside.dropLast) else go (depth - 1) ('(' :: inside) rest
+    | c :: rest => go depth (c :: inside) rest
+    | [] => ([], inside)
+  let (before, inside) := go 0 [] text.trimAscii.toString.toList.reverse
+  (String.ofList before, String.ofList inside)
+/-- A function's word, its parameters and what it gives, `ø` for nothing. -/
 def headed (name : String) : Option (String × List String × String) := match (name.replace " → " " -> ").splitOn "(" with
   | word :: first :: more =>
     let rest := "(" ++ "(".intercalate (first :: more)
     match parted " -> " rest with
-    | [takes] => some (word.trimAscii.toString, inside takes, "ø")
-    | takes :: gives => some (word.trimAscii.toString, inside takes, " -> ".intercalate gives)
+    | takes :: gives =>
+      let (before, inside) := lastOf takes
+      some ((word ++ before).trimAscii.toString, if inside.isEmpty then [] else parted ", " inside, if gives.isEmpty then "ø" else " -> ".intercalate gives)
     | [] => none
   | _ => none
-where inside (all : String) : List String := let all := ((all.drop 1).dropEnd 1).toString; if all.isEmpty then [] else parted ", " all
 /-- A function's name as both spell it. -/
 def shared (word : String) (takes : List String) (gives : String) : String := s!"{word}({", ".intercalate takes}){if gives = "ø" then "" else s!" → {gives}"}"
+/-- What a list's name says of its items: `list<int>` is a list of `int`. -/
+def itemsNamed (name : String) : Option String := if name.startsWith "list<" && name.endsWith ">" then some ((name.drop 5).dropEnd 1).toString else none
+/-- The type whose values a condition picks: `char: text where #it == 1` is a `text`. -/
+def pickedFrom (name : String) : Option String := match parted " where " name with
+  | held :: _ :: _ => (parted ": " held).getLast?
+  | _ => none
+/-- The same type as the module's names have it: `list<char>` for `list<char: text where #it == 1>`. -/
+partial def called (name : String) : String := match itemsNamed name with
+  | some item => s!"list<{called item}>"
+  | none => if (pickedFrom name).isSome then (parted ": " name).head! else name
 /-- A function's name with its parameters' types and its result's, as both spellings share it: the forms' `50#1 factorial
     (int) -> int` and the module's `factorial(n: int) → int`. -/
 def inForms (key : String) : String := match headed (withoutPlaces key) with
-  | some (word, takes, gives) => shared word takes gives
+  | some (word, takes, gives) => shared word (takes.map called) (called gives)
   | none => withoutPlaces key
 def inModule (name : String) : String := match headed name with
   | some (word, takes, gives) => withoutPlaces (shared word (takes.map fun p => ((parted " = " ((parted ": " p).getLast!)).head!)) gives)
@@ -108,13 +128,11 @@ def inModule (name : String) : String := match headed name with
     | [word, gives] => shared word [] gives
     | _ => name
 
-/-- What a list's name says of its items: `list<int>` is a list of `int`. -/
-def itemsNamed (name : String) : Option String := if name.startsWith "list<" && name.endsWith ">" then some ((name.drop 5).dropEnd 1).toString else none
 /-- A type by its name, an enum's or a class's where the module's tables have it: with its place where they do, else without; `fn 56#631 λ<int>` the one of the program's `functions`
     whose key begins with `56#631 λ`. -/
 partial def typeNamed (functions : List String) (cases : List (String × Shape)) (classes : List (String × Class)) : String → Option Ty
   | "int" => some .int | "bool" => some .truth | "text" => some .text | "ø" => some .nothing | "never" => some .never
-  | name => if name.startsWith "(" then some (.function (withoutPlaces name)) else if name.endsWith "?" then (typeNamed functions cases classes (name.dropEnd 1).toString).map .optional else match itemsNamed name with
+  | name => if let some whole := pickedFrom name then typeNamed functions cases classes whole else if name.startsWith "(" then some (.function (withoutPlaces name)) else if name.endsWith "?" then (typeNamed functions cases classes (name.dropEnd 1).toString).map .optional else match itemsNamed name with
     | some item => (typeNamed functions cases classes item).map .list
     | none => match name.dropPrefix? "fn " with
       | some one => (functions.find? (·.startsWith s!"{(one.toString.splitOn "<").head!} (")).map .inner
@@ -152,8 +170,8 @@ partial def reached (body : funcidx → Option func) (there : List funcidx) : Li
   | [] => there
   | x :: rest => if there.contains x then reached body there rest else
     reached body (x :: there) (((body x).map fun f => everywhere (fun | .CALL x | .RETURN_CALL x => some x | _ => none) f.body).getD [] ++ rest)
-/-- The entries at these places. -/
-def standing (places : List funcidx) (entries : List Entry) : List Entry := entries.filter fun (_, signature, _) => places.contains signature.place
+/-- The entries among all that are marked so. -/
+def standing (among : List Bool) (entries : List Entry) : List Entry := (among.zip entries).filterMap fun (stands, entry) => if stands then some entry else none
 
 /-- The first of this in some code or in the code inside it. -/
 partial def seek (found : List instr → Option α) : List instr → Option α
@@ -245,7 +263,7 @@ def mapNamed (name : String) : Option Language.Forms.Class := if name.startsWith
     | _ => none
   else none
 /-- What a table by the module's names holds for a type as the forms name it: with its place, where two of the program's classes share a name. -/
-def standsFor (table : List (String × α)) (name : String) : Option α := table.lookup name <|> table.lookup (withoutPlaces name)
+def standsFor (table : List (String × α)) (name : String) : Option α := table.lookup name <|> table.lookup (withoutPlaces name) <|> table.lookup (called name)
 /-- The struct each named type stands in: as functions take or give one, and as the structs and arrays these are hold it. -/
 partial def structsOf (m : module_) (named : List (String × func)) (classes : List Language.Forms.Class) : List (String × typeidx) :=
   let types := typesOf m
@@ -275,8 +293,8 @@ def listsOf (m : module_) (structs : List (String × typeidx)) : List (String ×
 /-- The module's own functions for lists of one type, as their names say: `list_item list<int>`. -/
 def helperNamed (named : String → Option Ty) (place : Nat) (name : String) : Option (String × Signature) := do
   if withoutPlaces name = memoryHeld then return (memoryHeld, ⟨UInt32.ofNat place, [.int], .nothing⟩)
-  let [operation, list] := (withoutPlaces name).splitOn " " | none
-  let .list item ← named list | none
+  let operation :: list := (withoutPlaces name).splitOn " " | none
+  let .list item ← named (" ".intercalate list) | none
   let signature := Signature.mk (UInt32.ofNat place)
   match operation with
   | "list_item" => some (itemRead, signature [.list item, .int] item)
@@ -293,7 +311,8 @@ partial def heldNamed (m : module_) (cases : List Case) (classes : List (String 
   match name with
   | "int" => some (.int, .numtype (.inn .I64)) | "bool" => some (.truth, .numtype (.inn .I32))
   | "text" => (textType m).map fun place => (.text, struct place)
-  | name => if name.startsWith "(" then (closingOf m).map fun place => (.function name, struct place)
+  | name => if let some whole := pickedFrom name then heldNamed m cases classes lists whole
+    else if name.startsWith "(" then (closingOf m).map fun place => (.function name, struct place)
     else if name.endsWith "?" then do
       let (item, held) ← heldNamed m cases classes lists (name.dropEnd 1).toString
       return (.optional item, ← match held with | .reftype _ => some held | _ => ((boxesOf m).lookup item).map struct)
@@ -368,7 +387,7 @@ where
       | .name key => match (written.filter (·.1 = key)).map (·.2) with
         | [] => none
         | values => (values.mapM (needs written depth)).map (·.foldl max 0)
-      | .call key forms => match operatorOf program key forms, constantOf program key with
+      | .call key forms => match operatorOf (program.function key) forms, constantOf (program.function key) with
         | some form, _ => needs written depth form
         | _, some form => needs written depth form
         | _, _ => none
@@ -468,6 +487,36 @@ def loosened (program : Program) (places : Places) (entries : List Entry) : Plac
     | none => []
   { places with bounds := places.bounds.filter fun (key, _) => !wrong.contains key }
 
+/-- The program with other keys for its functions. -/
+partial def rekeyed (named : String → String) (program : Program) : Program :=
+  { program with functions := program.functions.map fun f => ⟨named f.key, f.parameters, form f.body⟩, statements := program.statements.map form }
+where form : Language.Forms.Form → Language.Forms.Form
+  | .block forms => .block (forms.map form)
+  | .set key value => .set key (form value)
+  | .call key forms => .call (named key) (forms.map form)
+  | .choose condition yes no => .choose (form condition) (form yes) (form no)
+  | .loop condition body => .loop (form condition) (form body)
+  | .count key limit body => .count key (form limit) (form body)
+  | .give value => .give (form value)
+  | .prim operation forms => .prim operation (forms.map form)
+  | .case word forms => .case word (forms.map form)
+  | .fits subject patterns results => .fits (form subject) patterns (results.map form)
+  | .record word fields forms => .record word fields (forms.map form)
+  | .get subject field => .get (form subject) field
+  | .put subject field value => .put (form subject) field (form value)
+  | .listed forms => .listed (forms.map form)
+  | .function key captured => .function (named key) captured
+  | .apply function forms => .apply (form function) (forms.map form)
+  | .shared key => .shared (named key)
+  | .share key value => .share (named key) (form value)
+  | .kept key value => .kept (named key) (form value)
+  | .tried body key handler => .tried (form body) key (form handler)
+  | same => same
+/-- A term with other texts. -/
+def retold (named : String → String) (term : Expr) : Expr := term.replace fun
+  | .lit (.strVal text) => if named text == text then none else some (toExpr (named text))
+  | _ => none
+
 syntax left_out_names := " without " str,+
 /-- `compiled_functions name "file.wasm"`: `name.entries`, the functions of the module whose code the checker reads as what
     the forms in `Language.Forms.exported` compile to, its cases `exported_cases`, `name.places`, where it has what they share, and `name.raising`,
@@ -478,6 +527,11 @@ elab "compiled_functions " name:ident file:str out:(left_out_names)? : command =
   let names := (functionNames bytes).map fun (place, name) => (inModule name, place)
   let taken := m.imports.countP fun i => match i.externtype_ with | .FUNC _ => true | _ => false
   let program ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr Program (mkConst ``Program) (mkConst `Language.Forms.exported)
+  /- the module names its functions by their whole names: those stand for the keys until something is defined -/
+  let titles ← Elab.Command.liftTermElabM Language.Forms.exportedTitles
+  let whole := Std.HashMap.ofList titles
+  let short := Std.HashMap.ofList (titles.map Prod.swap)
+  let program := rekeyed (fun key => whole.getD key key) program
   let unproven : List String := match out with | some out => (out.raw[1].getSepArgs.filterMap (·.isStrLit?)).toList | none => []
   let left_out := (program.functions.map (·.key)).filter fun key => unproven.contains (inForms key)
   if left_out.length ≠ unproven.length then throwError "{unproven} are not each one function: {left_out}"
@@ -612,8 +666,11 @@ elab "compiled_functions " name:ident file:str out:(left_out_names)? : command =
   let (places, entries) := accepted program (loosened program places entries) entries
   let all := all ++ (chosen.flatMap (·.2.2)).filter fun (key, _) => key ≠ handing ∧ (all.lookup key).isNone
   logInfo m!"compiled right: {(program.functions.filter fun f => (entries.lookup f.key).isSome).length} of the program's {program.functions.length} functions, {(program.functions.filter fun f => (all.lookup f.key).isSome).length} of them over types known here{"".intercalate (all.map fun (key, _) => if (entries.lookup key).isSome then s!"\n  {inForms key}" else s!"\n  not {inForms key}{if own.contains key then ": its own code" else ""}")}"
-  let defined (name : Name) (type value : Expr) := addDecl <| .defnDecl { name, levelParams := [], type, value, hints := .abbrev, safety := .safe }
+  let short_of (key : String) := short.getD key key
+  let defined (name : Name) (type value : Expr) := addDecl <| .defnDecl { name, levelParams := [], type, value := retold short_of value, hints := .abbrev, safety := .safe }
   Elab.Command.liftTermElabM do
+    let numbers (part : Name) (keys : List String) := defined (part ++ `numbers) (toTypeExpr (List Nat)) (toExpr (keys.map (key_number ∘ short_of)))
+    numbers name.getId (program.functions.map (·.key))
     defined (name.getId ++ `left_out) (toTypeExpr (List String)) (toExpr left_out)
     defined (name.getId ++ `entries) (toTypeExpr (List Entry)) (toExpr entries)
     let row := mkConst ``Row
@@ -626,6 +683,7 @@ elab "compiled_functions " name:ident file:str out:(left_out_names)? : command =
     if slows.all fun x => entries.any fun (_, signature, _) => signature.place = x then
       let runs := reached (fun x => m.funcs[x.toNat - taken]?) [] slows
       let reads := (runs.filterMap fun x => m.funcs[x.toNat - taken]?).flatMap fun f => everywhere (fun | .GLOBAL_GET x => some x | _ => none) f.body
+      let all_entries := entries
       let half (part : Name) (runtime : Bool) := do
         let (places, entries) := accepted program { places with
           kept := places.kept.filter fun one => reads.contains one.held == runtime
@@ -636,7 +694,9 @@ elab "compiled_functions " name:ident file:str out:(left_out_names)? : command =
           tells := places.tells.filter fun x => !runtime || runs.contains x } entries
         write (name.getId ++ part) places
         let there := entries.map fun (_, signature, _) => signature.place
-        defined (name.getId ++ part ++ `entries) (toTypeExpr (List Entry)) (mkApp2 (mkConst ``standing) (toExpr there) (mkConst (name.getId ++ `entries)))
+        let among := all_entries.map fun (_, signature, _) => there.contains signature.place
+        defined (name.getId ++ part ++ `entries) (toTypeExpr (List Entry)) (mkApp2 (mkConst ``standing) (toExpr among) (mkConst (name.getId ++ `entries)))
+        numbers (name.getId ++ part) ((standing among all_entries).map (·.1))
       half `runtime true
       half `program false
     let raising := places.raise.bind fun place => m.funcs[place.toNat - taken]?

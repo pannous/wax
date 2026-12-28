@@ -79,8 +79,9 @@ open Lean Elab Term in
 /-- The key of the shared variable of this name that a function of `exported` reads. -/
 elab "shared% " name:str " ∈ " signature:str : term => do
   let exported ← exportedProgram
-  let some function := (functionKey exported signature.getString).bind exported.function | throwError "no one function {signature}"
-  match (shares function.body).eraseDups.filter (withoutPlaces · == name.getString) with
+  let some function := (functionKey (← exportedTitles) exported signature.getString).bind exported.function | throwError "no one function {signature}"
+  let titles ← exportedTitles
+  match (shares function.body).eraseDups.filter (titled titles · == name.getString) with
   | [key] => return mkStrLit key
   | _ => throwError "no one shared variable {name}"
 /-- The table of the operations on texts, which all share: each row's name and what it does. A map of so few keys has no slots. -/

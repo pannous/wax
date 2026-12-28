@@ -13,8 +13,9 @@ theorem World.empty_counted : World.empty.Counted := by simp [World.Counted, Wor
 open Lean Elab Term in
 /-- `called% "word"`: the call of a function of this name in the statements of `exported`, as it stands there. -/
 elab "called% " word:str : term => do
+  let titles ← exportedTitles
   let rec calls : Form → List Form
-    | .call key forms => (if (withoutPlaces key).startsWith (word.getString ++ " (") then [.call key forms] else []) ++ forms.flatMap calls
+    | .call key forms => (if (titled titles key).startsWith (word.getString ++ " (") then [.call key forms] else []) ++ forms.flatMap calls
     | .share _ form | .set _ form => calls form
     | .block forms => forms.flatMap calls
     | _ => []

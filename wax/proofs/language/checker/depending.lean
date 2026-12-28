@@ -13,7 +13,7 @@ open Lean Elab Term in
 /-- The function of `exported` with this signature that another calls or makes. -/
 elab "function_of% " signature:str " ∈ " caller:str : term => do
   let exported ← exportedProgram
-  match (functionKey exported signature.getString (some caller.getString)).bind exported.function with
+  match (functionKey (← exportedTitles) exported signature.getString (some caller.getString)).bind exported.function with
   | some function => return toExpr function
   | none => throwError "no one function {signature}"
 
