@@ -162,9 +162,9 @@ rests_on named
 def Raising (functions : Array funcinst) (m : moduleinst) (first : store) (x : funcidx) : Prop := ∃ address callee one gives place thrown tag type a b,
   m.FUNCS[x.toNat]? = some address ∧ functions[address]? = some callee ∧ callee.MODULE = m ∧ expanddt callee.TYPE = some (.FUNC [one] gives) ∧
     callee.CODE = .wasm ⟨place, [], [.LOCAL_GET 0, .LOCAL_GET 0, .THROW thrown]⟩ ∧ tag_z (first, ⟨#[], m⟩) thrown = some tag ∧ as_deftype tag.TYPE = some type ∧ expanddt type = some (.FUNC [a, b] [])
-/-- Where a list has no item at a place, the module makes the text that says so and raises it. -/
-def Refusing (places : Places) : Prop := ∀ code, places.refusal = some code → ∃ made x n place,
-  places.spelling = some made ∧ places.literals.lookup noSuchItem = some x ∧ n.toNat = noSuchItem.toUTF8.size ∧ places.raise = some place ∧ code = text_code made x n ++ [.CALL place, .UNREACHABLE]
+/-- Where a list has not the item asked for, the module makes the text that says so and raises it. -/
+def Refusing (places : Places) : Prop := ∀ t code, places.refusals.lookup t = some code → ∃ made x n place,
+  places.spelling = some made ∧ places.literals.lookup t = some x ∧ n.toNat = t.toUTF8.size ∧ places.raise = some place ∧ code = text_code made x n ++ [.CALL place, .UNREACHABLE]
 
 variable {layout : Layout} {mine other : layout.Side} {functions : Array funcinst} {first : Memory} {m : moduleinst} {places : Places}
 theorem Raising.raises (raising : Raising functions m first x) (numbers : layout.Numbers mine other functions first) : (layout.heap numbers).Raises m x := by
@@ -194,8 +194,8 @@ theorem Half.serves {numbers : layout.Numbers mine other functions first} (half 
   raise place is := (half.raising place is).raises numbers
   equal := equal
   join place is := let ⟨_, spelled, joining⟩ := half.joining place is; joins half.shaped (half.named.spelling.symm.trans spelled) joining
-  refuses code is := by
-    obtain ⟨made, x, n, place, spelled, literal, size, raise, rfl⟩ := half.refusing code is
+  refuses t code is := by
+    obtain ⟨made, x, n, place, spelled, literal, size, raise, rfl⟩ := half.refusing t code is
     exact refuses_text ((half.raising place raise).raises numbers) half.shaped half.starts.finds (half.named.spelling.symm.trans spelled) literal size
 /-- What the start leaves does not ask how the numbers are read further on. -/
 theorem Half.alike {one two : layout.Numbers mine other functions first} (same : one.holds = two.holds) (half : layout.Half one m places) : layout.Half two m places where

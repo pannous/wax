@@ -231,6 +231,9 @@ def pastText : String := "a byte past a text's end"
 /-- The 64-bit word of an int is said to hold it where the int needs no more than 63 bits, its sign one of them. -/
 def pastWord : String := "an int past a machine's word, or a word where an int is asked"
 def pastMemory : String := "a place past the end of the memory"
+/-- What the library makes a text with and shares its bytes by. A text of the forms never changes and has no place, so they give these no meaning. -/
+def unmeant : List String := ["array.new_default", "array.set", "array.copy", "text.view", "ref.eq"]
+def noMeaning : String := "an operation the forms give no meaning to"
 def inWord (n : Int) : Bool := -2 ^ 62 ≤ n ∧ n < 2 ^ 62
 /-- What a machine's word says as a number: an int, or a word that is none. -/
 def ofWord (n : Int) : Value := if inWord n then .int n else .bare n
@@ -249,7 +252,7 @@ def worded (name : String) (values : List Value) : Outcome := match wordRows.loo
   | some row, [a, b] => match a.inside, b.inside with
     | some a, some b => .value (ofWord ((row a b).bmod (2 ^ 64)))
     | _, _ => .stuck pastWord
-  | _, values => .stuck (if values.any (· matches .bare _) then pastWord else s!"the operation {name} on these values")
+  | _, values => .stuck (if unmeant.contains name then noMeaning else if values.any (· matches .bare _) then pastWord else s!"the operation {name} on these values")
 /-- What is asked of one word, and the operations on two. -/
 def of_word : String → List Value → Outcome
   | "int.small", [.int a] => .value (.truth (inWord a))
@@ -352,14 +355,14 @@ def leastUnsaidLength : Nat := 2 ^ 30
 def leastUnsaidBytes : Nat := 2 ^ 32
 /-- The least number of bits of an int a machine is not said to compute: 128 MB of digits. -/
 def leastUnsaidBits : Nat := 2 ^ 30
-/-- Whether an operation needs more room than a machine is said to have, or reads where nothing is said to stand. -/
+/-- Whether an operation needs more room than a machine is said to have, reads where nothing is said to stand, or has no meaning. -/
 def State.outgrown (state : State) : String → List Value → Bool
   | "list_set", [_, .bare _, _] => true
   | "list_add", .object address :: _ | "list_set", .object address :: _ => (state.items address).any (leastUnsaidLength ≤ ·.length)
   | "text.join", [.text a, .text b] => leastUnsaidBytes ≤ a.toUTF8.size + b.toUTF8.size
   | name, values => match (state.operate name values).2 with
     | .value (.int n) => leastUnsaidBits ≤ n.natAbs.log2
-    | .stuck why => why = pastText ∨ why = pastWord ∨ why = pastMemory
+    | .stuck why => why = pastText ∨ why = pastWord ∨ why = pastMemory ∨ why = noMeaning
     | _ => false
 /-- Whether the machine's own instruction does this operation on ints: they and the result are small, and a product's factors are smaller yet; a shift is of a small int by less than its bits. -/
 def inside : String → List Value → Bool
