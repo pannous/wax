@@ -215,7 +215,7 @@ family_bound(type: Node, scope: Scope, depth: int) as Node? := {
 	head = type_named_bound(call#1, scope)
 	if not is_type_former(family_type(head)) { return ø }
 	code = call_written(fact_of(type, AS_CODE) ?? type) ?? call
-	arguments = (1 to #call - 1).list().map(at => if (takes_value([head] + call.drop(1), at) and not is_value_letter(code#(at + 1), scope)) then bound(code#(at + 1), scope, depth) else type_bound(with_fact(call#(at + 1), AS_CODE, code#(at + 1)), scope, depth))
+	arguments = (1 to #call - 1).map(at => if (takes_value([head] + call.drop(1), at) and not is_value_letter(code#(at + 1), scope)) then bound(code#(at + 1), scope, depth) else type_bound(with_fact(call#(at + 1), AS_CODE, code#(at + 1)), scope, depth))
 	match type {
 		Call(called, items) => refitted(Call(head, arguments), type)
 		Key(name, op, parts) => match parts {
@@ -532,7 +532,7 @@ letters_filled(parameters: list<Node>, scope: Scope) as list<Node> := {
 }
 letters_named(parameters: list<Node>, scope: Scope) as list<text> := parameters.flat_map(parameter => condition_letters(parameter, scope)).unique
 # the place of the parameter that equates a letter, and the letter's value as the other types read it, `#a`
-letter_place(parameters: list<Node>, letter: text) as int := (1 to #parameters).list().find(each => equated_side(parameters#each, letter) != ø) ?? refused(parameters#1, "no parameter says what ${letter} is: give one the condition `#it == ${letter}`")
+letter_place(parameters: list<Node>, letter: text) as int := (1 to #parameters).find(each => equated_side(parameters#each, letter) != ø) ?? refused(parameters#1, "no parameter says what ${letter} is: give one the condition `#it == ${letter}`")
 letter_value(parameters: list<Node>, letter: text) as Node := {
 	at = letter_place(parameters, letter)
 	parameter_written(equated_side(parameters#at, letter)!, IT_WORD, parameter_name(parameters#at))

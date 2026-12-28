@@ -182,12 +182,12 @@ given_of(statement: Node, x: Entering) as Given? := {
 	}
 	given
 }
-given_locals(given: Given, c: Checker) as list<Local> := (1 to #given.keys).list().map(at => entered(c, given.names#at, given.types#at))
+given_locals(given: Given, c: Checker) as list<Local> := (1 to #given.keys).map(at => entered(c, given.names#at, given.types#at))
 # the current values of the given names
 given_values(given: Given, x: Entering) as list<Term> := given.keys.map(key => x.variables#binder_place(x, key))
 
 # the conditions the names given may keep: each obligation the value after them meets, of each name of its parent type
-candidates(given: Given, flow: Flow, x: Entering) as list<Invariant> := flow.meets.flat_map(meets => (1 to #given.keys).list().filter(at => equal(x.c, given.types#at, kernel_headed(kernel_type(filled(x.s.el, meets.type))!, x.c, x.s))).map(at => Invariant(meets, at)))
+candidates(given: Given, flow: Flow, x: Entering) as list<Invariant> := flow.meets.flat_map(meets => (1 to #given.keys).filter(at => equal(x.c, given.types#at, kernel_headed(kernel_type(filled(x.s.el, meets.type))!, x.c, x.s))).map(at => Invariant(meets, at)))
 # The statement is read with these conditions, then reread without dropped conditions until it keeps them all.
 kept_read(kept: list<Invariant>, read: (list<Invariant>) -> Term?) as Term? := {
 	found = read(kept)
@@ -206,7 +206,7 @@ given_held(given: Given, kept: list<Invariant>, x: Entering) as list<Local>? := 
 }
 /* a reading under the names a statement gives bound again: each new local stands for the one its key's binding was
    entered as before the statement, so a term typing wrote with that name reads the value it holds here */
-regiven(x: Entering, held: list<Local>, keys: list<text>) as Entering := x.under(held, keys, standing: (1 to #held).list().map(at => {
+regiven(x: Entering, held: list<Local>, keys: list<text>) as Entering := x.under(held, keys, standing: (1 to #held).map(at => {
 	place = binder_place(x, keys#at)
 	if place > 0 then x.entered#place else held#at.variable
 }))

@@ -59,7 +59,7 @@ holding_above(file: text, holds: (text) -> bool) as text? := {
 	folders.find(folder => may_read(file, folder) and holds(folder))
 }
 # each path a list of folder names leads through, from the first folder alone to the whole path
-prefixes_joined(parts: list<text>) as list<text> := ((1) .. #parts).list().map(n => parts[.. n].join("/"))
+prefixes_joined(parts: list<text>) as list<text> := ((1) .. #parts).map(n => parts[.. n].join("/"))
 # the names in each folder a compile has listed: its source folders are listed once, as they hold the same files throughout
 listings: map<text, list<text>> = {}
 # List the names in a folder in order, or return none if the folder does not exist.

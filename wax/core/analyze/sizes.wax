@@ -24,7 +24,7 @@ size_of(e: Environment, type: text) as text? := {
 	if not facts.any_motive { return ø }
 	m = making(e, facts)
 	count = constant_of(e, COUNT, [])
-	motives = (1 to #m.block.types).list().map(at => {
+	motives = (1 to #m.block.types).map(at => {
 		indices = indices_entered(m, at)
 		lambdas(indices + [major_local(m, at, indices)], count)
 	})
@@ -46,7 +46,7 @@ size_of(e: Environment, type: text) as text? := {
 /* Returns the sizes counted for a case's fields: each recursive field's hypothesis, unless the field is a function,
    and the size of each other field whose type is an enum. */
 fields_sized(e: Environment, case: CaseMade, hypotheses: list<Local>) as list<Term> := {
-	recursive = (1 to #case.inductions).list().filter(at => case.inductions#at.binders is empty).map(at => hypotheses#at.variable)
+	recursive = (1 to #case.inductions).filter(at => case.inductions#at.binders is empty).map(at => hypotheses#at.variable)
 	others = case.fields.filter(field => not case.inductions.any(induction => induction.field == field.variable))
 	recursive + sizes_known(e, others)
 }

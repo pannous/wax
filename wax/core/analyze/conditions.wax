@@ -156,7 +156,7 @@ subset_found(tested: Node, s: TypingState, f: TypeFrame) as Finding? := {
 	statement = read ?? return ø
 	for subtype in subtypes {
 		subject = condition_subject(statement, subtype.word, reading) ?? continue
-		place = (1 to #reading.variables).list().find(at => variable_id(reading.variables#at) == variable_id(subject)) ?? continue
+		place = (1 to #reading.variables).find(at => variable_id(reading.variables#at) == variable_id(subject)) ?? continue
 		return found_keyed(reading.binders#place, subtype.word)
 	}
 	ø

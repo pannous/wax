@@ -276,7 +276,7 @@ lettered(definition: Signature, s: TypingState) as Lettered := {
    declared is its own type, never a letter of the same name */
 under_letters(names: list<text>, type: Term) as Term := {
 	letter = (body: Term, at: int) => constants_in(type).filter(word => type_text(word) == names#at and declared_by(word) == ø).fold(body, (inner, word) => bound_from(inner, #names - at, constant_id(word), yes))
-	(1 to #names).list().fold(type, letter)
+	(1 to #names).fold(type, letter)
 }
 # A type under the letters' variables, each a loose variable again, the first outermost.
 under(letters: list<Binding>, type: Term) as Term := body_under(pis(letters.map(letter => Local(letter.key, DATA_TERM, letter.type)), type), #letters)

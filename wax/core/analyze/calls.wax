@@ -361,7 +361,7 @@ passed_over(n: Node, called: Node, meant: Signature, candidates: list<Signature>
    `ps.add(3)` of a list<positive> is add's at T = positive, so the 3 is checked; none where the call only reads
    (wiki/subtype.md) */
 letters_kept(call: Node, definition: Signature, given: list, taken: list, s: TypingState) as list<Binding> := {
-	at = (1 to #taken).list().find(at => has_letters(definition.parameters#at) and has_fact(taken#at, SHARED_AS) and text(fact_of(taken#at, SHARED_AS)!) != type_text(parent_type(value_type(given#at)!)) and writes_into(call, at, s)) ?? return []
+	at = (1 to #taken).find(at => has_letters(definition.parameters#at) and has_fact(taken#at, SHARED_AS) and text(fact_of(taken#at, SHARED_AS)!) != type_text(parent_type(value_type(given#at)!)) and writes_into(call, at, s)) ?? return []
 	letters = type_parts(definition.parameters#at) ?? return []
 	held = type_parts(parent_type(value_type(given#at)!)) ?? return []
 	(1 to #letters).filter(place => is_letter(letters#place)).map(place => Binding(type_text(letters#place), held#place))
@@ -536,7 +536,7 @@ statement_at(statement: Term, typed: TypedFunction, given: list, s: TypingState,
 	reading = if f.gamma == ø then frame_reading(f, s, given) else proving_reading(f.gamma!, instances_keyed(s.functions))
 	locals = parameters_locals(typed, s)
 	needed = scope_closed(reading.c, free_variables(statement).map(free))
-	read = (1 to #given).list().filter(at => needed.contains(locals#at.variable))
+	read = (1 to #given).filter(at => needed.contains(locals#at.variable))
 	over = read.map(at => locals#at)
 	fitted = terms_applied(lambdas(over, BOOL_TERM), read.map(at => stated_value(given#at, reading)), reading) ?? return ø
 	restated(TYPES.environment, beta(lambdas(over, statement), arguments(fitted)))
@@ -769,7 +769,7 @@ definition_keyed(key: text, s: TypingState) as Signature? := {
    gives nothing, or the list a compound assignment keeps; ø for any other */
 item_given(definition: Signature, types: list, compound: bool) as Term? := {
 	item = if #definition.parameters == #types and (compound or definition.result == ø) then item_type(definition.parameters#1) else ø
-	at = (2 to #types).list().find(at => is_letter(item) and item in [definition.parameters#at, item_type(definition.parameters#at)]) ?? return ø
+	at = (2 to #types).find(at => is_letter(item) and item in [definition.parameters#at, item_type(definition.parameters#at)]) ?? return ø
 	if definition.parameters#at == item then types#at else item_type(types#at)
 }
 /* The one definition that takes these typed arguments, by their types, then by the type expected; none or several
@@ -780,7 +780,7 @@ chosen_definition(n: Node, called: Node, scopes: list, given: list, expected: Te
 	# a definition wanting a refinement of an argument's type is dropped where another takes it untested (counted_for)
 	counted = unhidden(counted_for(candidates, types, s), scopes, expected, s)
 	# an argument built by a case is of that case's shape where a definition wants the shape: nothing tests it
-	built = (1 to #given).list().map(at => counted.map(definition => parameter_type_at(definition, at)).find(wanted => built_as(given#at, wanted)) ?? types#at)
+	built = (1 to #given).map(at => counted.map(definition => parameter_type_at(definition, at)).find(wanted => built_as(given#at, wanted)) ?? types#at)
 	dispatcher = dispatching(called, counted, given, built, s, f)
 	if dispatcher != ø { return dispatcher }
 	# a definition of the very types given is the most specific there is
@@ -1129,7 +1129,7 @@ implied_types(definition: Signature, s: TypingState) as list<list<Term?>> := {
 	if typed_anew(definition, s) { return [] }
 	names = parameter_names_of(definition, s)
 	# the untyped parameters' keys at their places, "" at a typed one's, which no variable has
-	open = (1 to #names).list().map(place => if definition.parameters#place == ø then place_key(names#place) else "")
+	open = (1 to #names).map(place => if definition.parameters#place == ø then place_key(names#place) else "")
 	body = match define_of(definition, s) { Define(name, parameters, code) => code }
 	found = nodes_in(body).fold([definition.parameters], (held, n) => match n {
 		Call(called, arguments) => held.flat_map(types => passed_types(types, called, arguments, open, s)).unique()
@@ -1160,11 +1160,11 @@ passed_types(types: list<Term?>, called: Node, arguments: list, open: list<text>
 /* the types with a definition's taken at the places given, ø where one is taken anew at each call or differs from the
    one held or from another taken at the same place; an untyped parameter or a letter takes the type held */
 filled(types: list<Term?>, taking: list<Term?>, places: list<int>, s: TypingState) as list<Term?>? := {
-	taken = (1 to #places).list().filter(at => places#at > 0 and taking#at != ø and not is_letter(taking#at!))
+	taken = (1 to #places).filter(at => places#at > 0 and taking#at != ø and not is_letter(taking#at!))
 	if taken.any(at => not once_typed(taking#at, s.records) or types#(places#at) ?? taking#at! != taking#at or taken.any(other => places#other == places#at and taking#other != taking#at)) {
 		return ø
 	}
-	(1 to #types).list().map(place => {
+	(1 to #types).map(place => {
 		at = taken.find(at => places#at == place)
 		if at == ø then types#place else taking#(at!)
 	})
@@ -1340,7 +1340,7 @@ body_typed(typed: TypedFunction, definition: Signature, name: Node, parameters: 
 	if (1 to #typed.arguments).any(at => is_held_place(items, at)) { parameters_locals(typed, s, instances_keyed(s.functions)) }
 	frame.gamma = gamma_opened(typed, s, yes)
 	# a hypothesis that writes a type, `h: a implies b`, is of that type, so its proof is called as a function's value
-	typed.arguments = (1 to #typed.arguments).list().map(at => fact_type(fact_of(statement_typed(letters_marked(declared_type(items#at) ?? Empty, items), s, reading_frame(typed)), DENOTES)) ?? typed.arguments#at)
+	typed.arguments = (1 to #typed.arguments).map(at => fact_type(fact_of(statement_typed(letters_marked(declared_type(items#at) ?? Empty, items), s, reading_frame(typed)), DENOTES)) ?? typed.arguments#at)
 	frame.parameter_reads = (1 to #typed.arguments).map(at => parameter_read(items#at, typed.arguments#at))
 	typed_parameters = (1 to #typed.arguments).map(at => parameter_typed(items#at, typed.arguments#at, frame)).map(parameter => match parameter {
 		Key(label, Colon, type) => refitted(Key(label, Colon, statement_typed(type, s, frame)), parameter)

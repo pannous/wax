@@ -207,7 +207,7 @@ refusal(dispatch: Dispatch, tested: list<Signature>, s: TypingState) as Node := 
 	if #tested != 1 { return said("no definition takes these values' types") }
 	missed = tested_places(tested#1, dispatch.types, s).map(at => said(other_shape(tested#1.parameters#at!, tested#1.definer, s)))
 	tests = tests_of(tested#1, dispatch.reads, dispatch.types, s, dispatch.name)
-	(1 to #missed - 1).list().reverse.fold(missed.last, (later, at) => placed_like(If(tests#at, later, missed#at), dispatch.name))
+	(1 to #missed - 1).reverse.fold(missed.last, (later, at) => placed_like(If(tests#at, later, missed#at), dispatch.name))
 }
 # These definitions take the values once their tests pass.
 taking_of(dispatch: Dispatch, s: TypingState) as list<Signature> := dispatch.order.filter(definition => takes_fitting(definition, tested_reads(definition, dispatch.reads, dispatch.types, s), s))

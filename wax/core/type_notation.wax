@@ -345,7 +345,7 @@ record_header(declared: Node, sort: Term) as Term := {
 	letters = record_letters(declared)
 	ids = letters.map(letter => constant_id(named_word(text(letter))))
 	types = record_parameters(declared).map(parameter_domain)
-	(1 to #letters).list().reverse.fold(words_bound(sort, ids), (body, at) => pi(text(letters#at), words_bound(types#at, ids.take(at - 1)), body))
+	(1 to #letters).reverse.fold(words_bound(sort, ids), (body, at) => pi(text(letters#at), words_bound(types#at, ids.take(at - 1)), body))
 }
 # the type a record's parameter takes, `Prop` of `a: Prop`, data for a bare letter
 parameter_domain(parameter: Node) as Term := match parameter {
@@ -353,7 +353,7 @@ parameter_domain(parameter: Node) as Term := match parameter {
 	_ => DATA_TERM
 }
 # a term with each of these words, named by its id, the variable of the binder standing for it, the last word's innermost
-words_bound(t: Term, ids: list<int>) as Term := (1 to #ids).list().fold(t, (inner, at) => bound_from(inner, #ids - at, ids#at, constant: yes))
+words_bound(t: Term, ids: list<int>) as Term := (1 to #ids).fold(t, (inner, at) => bound_from(inner, #ids - at, ids#at, constant: yes))
 indexed(indices: list<Node>, sort: Term?) as Term? := indices.reverse.fold(sort ?? return ø, (body, index) => pi("_", type_term(index), body))
 /* a header as the kernel holds it: each index of the type its subtype has as a parent, `int` of `nat`, with no mark of
    what a function returns */
@@ -832,7 +832,7 @@ is_any_instance(type: Term) as bool := declared_by(type) != ø and arguments(typ
    terms.wax family_term reads the values under the function's parameters */
 is_family_call(n: Node) as bool := {
 	call = call_written(n) ?? return no
-	is_type_former(family_type(call#1)) and (takes_proposition(call#1) or (1 to #call - 1).list().any(at => takes_value(call, at)) or call.drop(1).all(item => is_type_written(item) or names_kernel_type(item) or item is Call and is_family_call(item)))
+	is_type_former(family_type(call#1)) and (takes_proposition(call#1) or (1 to #call - 1).any(at => takes_value(call, at)) or call.drop(1).all(item => is_type_written(item) or names_kernel_type(item) or item is Call and is_family_call(item)))
 }
 # whether a family is of propositions, `Or(a, not a)`, so a call given to it is a statement; any other class's is a value, `Box(first(xs))`
 takes_proposition(head: Node) as bool := is_of_propositions(family_type(head)!)
@@ -851,14 +851,14 @@ header_takes_value(header: Term, at: int) as bool := {
 family_header(type: Term) as Term? := {
 	if arguments(type) is empty { return ø }
 	header = (declared_at(TYPES.environment, constant_id(head(type))) ?? return ø).type
-	if is_type_former(header) and (is_of_propositions(header) or (1 to #arguments(type)).list().any(at => header_takes_value(header, at))) then header else ø
+	if is_type_former(header) and (is_of_propositions(header) or (1 to #arguments(type)).any(at => header_takes_value(header, at))) then header else ø
 }
 /* a family applied to values or propositions as a program writes it, `Even(4)`, `And(a, b)`: its name, each value as the kernel shows it, a whole
    number computed, each type as a type; the kernel's own family as the kernel shows it, `a == b`; whole, by its key */
 family_text(type: Term, header: Term, whole: bool) as text := {
 	name = if whole then word_key(constant_id(head(type))) else text(declared_by(type) ?? return kernel_text(type))
 	parts = arguments(type)
-	"${name}(${(1 to #parts).list().map(at => if header_takes_value(header, at) then value_shown(parts#at) else type_text(parts#at, whole)).join(", ")})"
+	"${name}(${(1 to #parts).map(at => if header_takes_value(header, at) then value_shown(parts#at) else type_text(parts#at, whole)).join(", ")})"
 }
 value_shown(value: Term) as text := if value.holds_free then kernel_text(out_of_subsets(value)) else int_shown(computed(checker(TYPES.environment, []), value)) ?? kernel_text(value)
 /* the type of a call's head, its word's: the program's type word as declared with its header (word_named declares it
@@ -920,7 +920,7 @@ is_unread_call(n: Node?) as bool := if n != ø and is_family_call(n!) then holds
 holds_written(n: Node, test: (Node) -> bool) as bool := test(n) or (match n { Key(name, Colon, type) => [type]; _ => written_parts(n) ?? [] }).any(part => holds_written(part, test))
 holds_unread_call(n: Node) as bool := holds_written(n, is_unread_call)
 # whether a family call gives a value place more than a word: a number, a function's name or a letter (index_term); a parameter's name is a value; or any place a statement, `Or(a, not a)`
-holds_value_term(call: list<Node>) as bool := (2 to #call).list().any(at => takes_value(call, at - 1) and not (call#at is Number or call#at is symbol and not is_bound(call#at, DefinitionKind.Parameter)) or is_unread_call(call#at) or is_statement_written(call#at))
+holds_value_term(call: list<Node>) as bool := (2 to #call).any(at => takes_value(call, at - 1) and not (call#at is Number or call#at is symbol and not is_bound(call#at, DefinitionKind.Parameter)) or is_unread_call(call#at) or is_statement_written(call#at))
 # a type that is a subtype or holds one among its parts, `list<nat where it > 0>`
 holds_subset(n: Node) as bool := holds_written(n, written => subset_written(written) != ø)
 # a value: an expression, or a name bound as a parameter or a value; any other name is no value, so a misspelt type is unknown as everywhere
@@ -952,11 +952,11 @@ family_read(call: list<Node>, value: (Node) -> Term?, type: (Node) -> Term, valu
 	given = call.drop(1)
 	written = family_parameters(call)
 	letters = left_out(call)
-	typed_at = (letter: text) => (1 to #written).list().find(at => match written#at {
+	typed_at = (letter: text) => (1 to #written).find(at => match written#at {
 		Key(name, Colon, letter_type) => text(letter_type) == letter
 		_ => no
 	})
-	parts = (1 to #given).list().map(at => if takes_value(call, at) then value(given#at) else type(given#at))
+	parts = (1 to #given).map(at => if takes_value(call, at) then value(given#at) else type(given#at))
 	read = parts.compact()
 	if #read < #parts { return ø }
 	filled = letters.map(letter => {

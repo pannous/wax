@@ -454,7 +454,7 @@ stands_for_value(name: text, code: Node, modules: list<Module>) as bool := {
 parameters_met(name: text, code: Node, modules: list<Module>) as list<Node> := {
 	for call in nodes_in(code).flat_map(each => [each] + (if fact_of(each, READINGS_WRITTEN) != ø then nodes_in(other_written(each)) else [])) {
 		words = match call { Call(called, given) => [called] + given; Key(called, Op.None, given) => [called] + items_of(given); List(items, Bracket.None, Space) => items; _ => [] }
-		at = (2 to #words).list().find(at => words#at is symbol and text(words#at) == name) ?? continue
+		at = (2 to #words).find(at => words#at is symbol and text(words#at) == name) ?? continue
 		return modules.reverse.map(module => parameters_at(module, text(words#1), at - 1, #words - 1)).find(met => met is not empty) ?? continue
 	}
 	[]
@@ -590,7 +590,7 @@ proof_verdict(law: TypedLaw, d: Declaration) as TypedVerdict := if not d.kind is
    steps"), a law's name a law's step, over the binders around it */
 by_answer(by: ByHole, split: Split) as Term? := {
 	e = TYPES.environment
-	steps = (1 to #by.laws).list().map(at => {
+	steps = (1 to #by.laws).map(at => {
 		name = cited(by.laws#at)
 		given = if at <= #by.values then by.values#at else ø
 		STEPS.get(name) ?? law_step(lemma(e, name, by.function, split) ?? unproved_refused(name), given)
@@ -616,7 +616,7 @@ lemma(e: Environment, name: text, function: (text) -> Term?, split: Split) as De
 # a law's hypotheses as premises, each the id of its function's declaration as `id` finds it; ø where one has none
 premises(written: list<Given>, id: (text) -> int?) as list<Premise>? := {
 	ids = written.map(each => id(each.function))
-	if ids.any(found => found == ø) then ø else (1 to #written).list().map(at => Premise(written#at.binder, ids#at!))
+	if ids.any(found => found == ø) then ø else (1 to #written).map(at => Premise(written#at.binder, ids#at!))
 }
 # (with its hypotheses' functions as the split wrote them, so it states what its own verdict reads)
 lemma_proved(e: Environment, name: text, function: (text) -> Term?, split: Split) as Declaration? := {

@@ -113,7 +113,7 @@ variable_entries(variables: list<SourceVariable>, number_offsets: list<int>) as 
 }
 
 # The same places as text, for the native wax, which names the line and column of a raise (extensions/native/raised.wax).
-place_rows(m: WasmModule, places: list<SourcePlace>) as list<text> := (1 to #m.functions).list().flat_map(at => {
+place_rows(m: WasmModule, places: list<SourcePlace>) as list<text> := (1 to #m.functions).flat_map(at => {
 	function = m.functions#at
 	marks_of(function, 0).map(mark => {
 		place = places#(mark#2)

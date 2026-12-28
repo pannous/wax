@@ -117,7 +117,7 @@ try {
 	if unran != "" and verdicts.any(shown => shown.said.contains(": ${UNTESTED}")) {
 		eprint "the laws did not run: ${unran}"
 	}
-	proved = (1 to #laws).list().filter(at => verdicts#at.said.starts_with("${laws#at.name}: ${PROVED}")).map(at => laws#at)
+	proved = (1 to #laws).filter(at => verdicts#at.said.starts_with("${laws#at.name}: ${PROVED}")).map(at => laws#at)
 	if arguments.lean != "" {
 		exported = lean_exported(TYPES.environment, QUESTIONS.open)
 		write(arguments.lean, lean_file(exported))

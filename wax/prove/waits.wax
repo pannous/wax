@@ -23,7 +23,7 @@ PENDING_NAME := "·pending"
 postponed(n: Node, x: Entering, s: TypingState, f: TypeFrame) as Node := {
 	params = if f.typed_function == ø then [] else variables(f.typed_function!.locals)
 	# the binders inside the function around the node, a let's and a case's: its term may read each
-	over = (1 to #x.entered).list().filter(at => {
+	over = (1 to #x.entered).filter(at => {
 		v = x.entered#at
 		id = variable_id(v)
 		if id == 0 or binder_place(x, x.binders#at) != at or params.contains(v) { return no }
@@ -31,7 +31,7 @@ postponed(n: Node, x: Entering, s: TypingState, f: TypeFrame) as Node := {
 		if variable_id(x.lets_unfolded(v)) != id { return yes }
 		if name == PENDING_NAME { return no }
 		if name.starts_with("·") { return no }
-		last_at = (1 to #x.entered).list().reverse.find(i => variable_id(x.entered#i) != 0 and hypothesis_of(x.c, variable_id(x.entered#i)).binder == name) ?? at
+		last_at = (1 to #x.entered).reverse.find(i => variable_id(x.entered#i) != 0 and hypothesis_of(x.c, variable_id(x.entered#i)).binder == name) ?? at
 		last_at == at
 	}).map(at => x.entered#at)
 	local = entered(x.c, PENDING_NAME, closed_over(x.c, value_headed(n, x) ?? return n, over, no))
@@ -108,6 +108,6 @@ never_settled(p: Pending) as Node := {
 resumed_in(term: Term, s: TypingState) as Term := free_variables(term).filter(id => fact_type(s.resumed.get(id)) != ø).fold(term, (t, id) => replaced_by(t, id, resumed_in(fact_type(s.resumed[id])!, s)))
 
 scoped_gamma(g: Entering, keep: list<Term>) as Entering := {
-	places = (1 to #g.entered).list().filter(at => keep.contains(g.entered#at))
+	places = (1 to #g.entered).filter(at => keep.contains(g.entered#at))
 	Entering(places.map(at => g.binders#at), places.map(at => g.variables#at), places.map(at => g.entered#at), g.c, g.by_key, g.s, g.lets_unfolded, g.typing, g.whose)
 }

@@ -183,7 +183,7 @@ parameters_locals(typed: TypedFunction, s: TypingState, by_key: map<text, TypedF
 		locals = try parameters_entered(typed, c, s, by_key) catch (e: text) { typed.entering_locals = no; raise e.message }
 		typed.entering_locals = no
 		typed.locals = locals
-		typed.arguments = (1 to #typed.arguments).list().map(at => if typed_held(parameters_of(typed), at) then named_by_letters(locals#at.domain, locals) else typed.arguments#at)
+		typed.arguments = (1 to #typed.arguments).map(at => if typed_held(parameters_of(typed), at) then named_by_letters(locals#at.domain, locals) else typed.arguments#at)
 		typed.checker = c
 	}
 	typed.locals
@@ -259,7 +259,7 @@ is_held_written(written: Node?, earlier: list<Node>) as bool := is_typed_held(wr
 is_typed_held(written: Node?, earlier: list<Node>) as bool := is_statement_written(written) or reads_values(parameters_marked(written ?? return no, earlier))
 /* each value given a family, read as the parameter it fills wants it: a bool function where a proposition-valued one is
    wanted is the truths it states, `same_value` of `quotient(fraction, same_value)` (notes/OLD/coc-q1.md step 1) */
-relations_stated(family: Term, given: list<Term>, c: Checker) as list<Term> := (1 to #given).list().map(at => match after_arguments(family, given.take(at - 1)).shape {
+relations_stated(family: Term, given: list<Term>, c: Checker) as list<Term> := (1 to #given).map(at => match after_arguments(family, given.take(at - 1)).shape {
 	Pi(binder, domain, body) => if #arrow_parts(domain) > 1 and same(arrow_parts(domain).last, PROP) and not arrow_parts(type_of(c, given#at)).last.shape is Sort then truths_of(given#at, domain, c) else given#at
 	_ => given#at
 })
@@ -281,7 +281,7 @@ lettered_parents(family: Term, x: Entering) as Term := {
 	domains = domains_of(type)
 	given = if arguments(family).any(each => each.shape is Lambda) then relations_stated(type, arguments(family), x.c) else arguments(family)
 	place = (at: int) => if binder_index(domains#at) != ø then parent_type(given#(at - 1 - binder_index(domains#at)!)) else domains#at
-	apply_all(head(family), (1 to #given).list().map(at => if at <= #domains and (binder_index(domains#at) != ø or domains#at.loose == 0 and header_takes_value(type, at) and function_word_name(given#at) == ø) then fitted_to(given#at, place(at), x) ?? given#at else given#at))
+	apply_all(head(family), (1 to #given).map(at => if at <= #domains and (binder_index(domains#at) != ø or domains#at.loose == 0 and header_takes_value(type, at) and function_word_name(given#at) == ø) then fitted_to(given#at, place(at), x) ?? given#at else given#at))
 }
 /* a value as a term, its unknowns as settled so far, `Stack.empty` a Stack<nat> in `Stack.item(nat.zero, Stack.empty)`;
    while typing goes on, ø where a function it calls waits to be entered, `map` of the types library, so it is read once
@@ -305,7 +305,7 @@ word_given(item: Node) as Term? := if item is symbol and (names_function(item) o
    of its places that is no word while typing (word_given), or a statement or such a family at another */
 reads_values(n: Node?) as bool := {
 	call = call_written(n ?? return no) ?? return no
-	is_family_call(n!) and (2 to #call).list().any(at => if takes_value(call, at - 1) then word_given(call#at) == ø else is_statement_written(call#at) or reads_values(call#at))
+	is_family_call(n!) and (2 to #call).any(at => if takes_value(call, at - 1) then word_given(call#at) == ø else is_statement_written(call#at) or reads_values(call#at))
 }
 /* A function named at a family's place, as the kernel reads it: the instance of the function of that name at the
    parameters the family's place takes after the arguments before it, typed there when nothing calls it, so naming it
@@ -476,7 +476,7 @@ locals_entered(x: Entering) as list<Local> := x.entered.filter(variable => varia
 	Local(held.binder, held.type, variable)
 })
 # a term with each of these variables read as the one at its place, the innermost first
-renamed(t: Term, from: list<Term>, to: list<Term>) as Term := (1 to #from).list().filter(at => from#at != to#at).reverse.fold(t, (read, at) => replaced_by(read, variable_id(from#at), to#at))
+renamed(t: Term, from: list<Term>, to: list<Term>) as Term := (1 to #from).filter(at => from#at != to#at).reverse.fold(t, (read, at) => replaced_by(read, variable_id(from#at), to#at))
 # the same reading with a free variable taken for a value, in every binder's term
 valued(x: Entering, of: Term, value: Term) as Entering := reread(x, x.binders, x.variables.map(variable => replaced_by(variable, variable_id(of), value)), x.entered)
 # the same reading over other binders, their variables and the ones they were entered as, every other part carried
@@ -553,7 +553,7 @@ lambda_typed_now(n: Node, own: Term?, s: TypingState) as TypedFunction? := match
 # a function value's lambda over its parameters at their types, its body read under them, each standing for the local its own function entered it as
 lambda_over(read: LambdaRead, x: Entering, body: (Entering) -> Term?) as Term? := {
 	own = parameters_locals(read.typed, x.s, x.by_key).drop(1)
-	locals = (1 to #read.names).list().map(at => entered(x.c, text(read.names#at), entered_type(read.typed.arguments#(at + 1), type => type_under(type, x), x.c, x.s)))
+	locals = (1 to #read.names).map(at => entered(x.c, text(read.names#at), entered_type(read.typed.arguments#(at + 1), type => type_under(type, x), x.c, x.s)))
 	lambdas(locals, body(x.under(locals, read.names.map(place_key), standing: variables(own))) ?? return ø)
 }
 # a host operation's term: a value found of its own subtype, or its row's constant applied
@@ -879,13 +879,13 @@ arm_expected(pattern: Node, subject: Node, f: TypeFrame, expected: Term?, s: Typ
 	case = case_of(id, member, facts)
 	# a typed pattern's names hold their variables (with_binder_made), so the type speaks of the `k` the arm does
 	names = match pattern { Call(called, parts) => parts; _ => [] }
-	value = apply_all(case.value, (1 to #case.fields).list().map(at => (if at <= #names then term_written(names#at) else ø) ?? entered(typed.checker!, NO_BINDER, case.fields#at).variable))
+	value = apply_all(case.value, (1 to #case.fields).map(at => (if at <= #names then term_written(names#at) else ø) ?? entered(typed.checker!, NO_BINDER, case.fields#at).variable))
 	# no by_key exists while typing: a result it cannot read without one leaves the arm at the unrefined type
 	result = kernel_result(typed, {}, s) ?? return expected
 	# the subject's indices that are names are the case's in its arm: `b` is `a` under refl
 	here = indices_given(type_of(typed.checker!, value), facts)
 	from = indices_given(member, facts)
-	at_case = (1 to #from).list().fold(replaced_by(result, variable_id(held.variable), value), (type, at) => if variable_id(from#at) == 0 then type else replaced_by(type, variable_id(from#at), here#at))
+	at_case = (1 to #from).fold(replaced_by(result, variable_id(held.variable), value), (type, at) => if variable_id(from#at) == 0 then type else replaced_by(type, variable_id(from#at), here#at))
 	# a result the case changes nothing of, `Or(b, a)` by a match on an `Or(a, b)`, is expected as it is written
 	if at_case == result then expected else named_by_letters(at_case, typed.locals)
 }
@@ -943,7 +943,7 @@ enum_equality(type: Term, x: Entering) as Term? := {
 derived_test(type: Term, a: Term, b: Term, x: Entering) as Term? := {
 	differ = (TYPES.environment.literals!).no_case
 	compared = taken_apart_into(type, lambda("_", type, pi("_", type, BOOL_TERM)), (id, r) => minor_of(id, ø, r, value => ø, x, (inside, value, fields) => {
-		recursive = (1 to #fields).list().filter(at => place_held(fields#at, r.types, inside) > 0)
+		recursive = (1 to #fields).filter(at => place_held(fields#at, r.types, inside) > 0)
 		# a field held in a container the enum nests in has the container as its hypothesis, no test
 		if recursive.any(at => place_held(fields#at, r.types, inside) > 1) { return ø }
 		hypotheses = inside.variables.drop(#inside.variables - #recursive)
@@ -952,7 +952,7 @@ derived_test(type: Term, a: Term, b: Term, x: Entering) as Term? := {
 			if other_id != id { return differ }
 			mine = case_fields(value, #fields)
 			given = case_fields(theirs, #types)
-			equal = (1 to #fields).list().map(k => if recursive.contains(k) then apply(hypotheses#(recursive.index_of(k)), given#k) else equality_at(fields#k, mine#k, given#k, at))
+			equal = (1 to #fields).map(k => if recursive.contains(k) then apply(hypotheses#(recursive.index_of(k)), given#k) else equality_at(fields#k, mine#k, given#k, at))
 			if equal.any(each => each == ø) then ø else equal.reverse.fold((TYPES.environment.literals!).yes_case, (rest, each) => recursor_applied(BOOL_TERM, lambda("_", BOOL_TERM, BOOL_TERM), [differ, rest, each!], at.c))
 		}), other.variable, inside) ?? return ø)
 	}), a, x) ?? return ø
@@ -993,7 +993,7 @@ known_value(type: Term, c: Checker, above: list<Term> = []) as Term? := {
 	}
 	facts = inductive_facts(TYPES.environment, head(found)) ?? return ø
 	unfound: Term? = ø
-	if above.contains(found) then ø else (1 to #facts.cases#(type_place(facts, head(found)))).list().fold(unfound, (kept: Term?, place: int) => kept ?? known_case(apply_all(block_case(facts, head(found), place), arguments(found).take(facts.block.parameters)), found, c, above + [found]))
+	if above.contains(found) then ø else (1 to #facts.cases#(type_place(facts, head(found)))).fold(unfound, (kept: Term?, place: int) => kept ?? known_case(apply_all(block_case(facts, head(found), place), arguments(found).take(facts.block.parameters)), found, c, above + [found]))
 }
 known_case(value: Term, wanted: Term, c: Checker, above: list<Term>) as Term? := {
 	type = computed(c, type_of(c, value))
@@ -1056,7 +1056,7 @@ taken_apart_into(domain: Term, motive: Term, minor_for: (int, Recursed) -> Term?
 		return ø
 	}
 	r = Recursed([member] + facts.nested, [facts] + facts.nested.map(member_facts), [motive] + facts.nested.map(container => lambda("_", container, container)))
-	again = (1 to #facts.nested).list().flat_map(place => r.blocks#(place + 1).cases#1.map(id => minor_of(id, ø, r, value => ø, x, (inside, value, fields) => value, place + 1)))
+	again = (1 to #facts.nested).flat_map(place => r.blocks#(place + 1).cases#1.map(id => minor_of(id, ø, r, value => ø, x, (inside, value, fields) => value, place + 1)))
 	minors = facts.block.types#1.cases.map(case => minor_for(named_id(TYPES.environment, case.name)!, r)) + again
 	if minors.any(minor => minor == ø) then ø else recursor_through(member, facts, r.motives#1, r.motives.drop(1) + minors.map(minor => minor!) + indices_given(member, facts) + [major], x.c)
 }
@@ -1093,19 +1093,19 @@ minor_of(id: int, given_names: list<Node>?, r: Recursed, riding: (Term) -> Term?
 		field_locals += [entered(x.c, text(names#at), field_type)]
 	}
 	# a field of a type of the block, the kernel's sameness deciding, whichever names typing and the kernel give it
-	recursive = (1 to #field_types).list().filter(at => place_held(field_types#at, r.types, x) > 0)
+	recursive = (1 to #field_types).filter(at => place_held(field_types#at, r.types, x) > 0)
 	value = apply_all(case.value, variables(field_locals))
 	hypothesis_locals = recursive.map(at => entered(x.c, NO_BINDER, motive_at(r.motives#place_held(field_types#at, r.types, x), field_locals#at.variable, r.blocks#place_held(field_types#at, r.types, x), x.c)))
 	below = riding(value)
 	below_locals = if below == ø then [] else [entered(x.c, NO_BINDER, below!)]
 	locals = field_locals + hypothesis_locals + below_locals
 	keys = names.map(name => if text(name) in [NO_BINDER, WILDCARD] then NO_BINDER else binding_key(name)) + recursive.map(at => NO_BINDER) + (if below == ø then [] else [BELOW_BINDER])
-	standing = (1 to #fields).list().map(at => made_standing(field_locals#at, names#at)) + variables(hypothesis_locals + below_locals)
+	standing = (1 to #fields).map(at => made_standing(field_locals#at, names#at)) + variables(hypothesis_locals + below_locals)
 	result = body(x.under(locals, keys, standing), value, field_types) ?? return ø
 	lambdas(locals, result)
 }
 # The kernel's equality finds a type's place among the block's types, or 0 if there is none.
-place_held(t: Term, types: list<Term>, x: Entering) as int := (1 to #types).list().find(at => equal(x.c, types#at, t)) ?? 0
+place_held(t: Term, types: list<Term>, x: Entering) as int := (1 to #types).find(at => equal(x.c, types#at, t)) ?? 0
 # a case of a type: its constant at the type's levels and parameters, and its fields' types there
 class TakenCase { value: Term; fields: list<Term> }
 case_of(id: int, type: Term, facts: InductiveFacts) as TakenCase := {
@@ -1284,7 +1284,7 @@ value_type_filled(typed: TypedFunction, s: TypingState, signature: Term? = ø) :
 	captures = if own then (type_parts(closure) ?? []).drop(1) else []
 	c = holes_after(s)
 	locals = captures.map(capture => entered(c, "·capture", DATA_TERM))
-	value = if signature != ø and not own then signature! else kernel_headed(parts_as(filled(s.el, function_type_of(typed.arguments.drop(if own then 1 else 0), typed.result ?? return)), part => locals#((1 to #captures).list().find(at => same(captures#at, part)) ?? return ø).variable), c, s)
+	value = if signature != ø and not own then signature! else kernel_headed(parts_as(filled(s.el, function_type_of(typed.arguments.drop(if own then 1 else 0), typed.result ?? return)), part => locals#((1 to #captures).find(at => same(captures#at, part)) ?? return ø).variable), c, s)
 	# a function between propositions is a proof, no data: its word stays assumed
 	if not is_proposition(c, value) { kept_by(word, lambdas(locals, value)) }
 }

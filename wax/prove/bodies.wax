@@ -235,7 +235,7 @@ anew(x: Entering) as Entering? := {
 /* Γ as a proof reads it where its function changes a value in place or calls what may (effects.wax changes_values),
    the top level too: each name of a value a call can change entered again, so nothing known of the value is known of
    it; a reading that is no function's Γ, a prover's own or one read anew already, is as it is */
-after_changes(x: Entering) as Entering := if x.whose == ø or not changes_values((x.whose!)(), effects_joined(x.s)) then x else again(x, (1 to #x.binders).list().filter(at => changeable(x.c, x.variables#at)).map(at => x.binders#at))
+after_changes(x: Entering) as Entering := if x.whose == ø or not changes_values((x.whose!)(), effects_joined(x.s)) then x else again(x, (1 to #x.binders).filter(at => changeable(x.c, x.variables#at)).map(at => x.binders#at))
 # whether a binder holds a value a call can change in place: any but one no call changes, a type and a proof
 changeable(c: Checker, variable: Term) as bool := {
 	type = if variable_id(variable) == 0 then return no else hypothesis_of(c, variable_id(variable)).type
@@ -292,7 +292,7 @@ carried(term: Term, given: Term, wanted: Term, x: Entering, quiet: bool = no) as
 	# a let's name unfolded to its value, as the provers read it; what is said keeps the name
 	held = x.lets_unfolded(given)
 	goal = x.lets_unfolded(wanted)
-	(1 to #arguments(held)).list().fold(x.lets_unfolded(term), (proof, at) => {
+	(1 to #arguments(held)).fold(x.lets_unfolded(term), (proof, at) => {
 		here = arguments(goal).take(at - 1)
 		after = arguments(held).drop(at)
 		from = arguments(held)#at

@@ -93,7 +93,7 @@ added_for(u: Unnesting, container: Term) as Term := {
 	cases = container_cases(u.c, type)
 	header = at_container(u, type, container)
 	u.containers += [container]
-	added_cases = (1 to #cases).list().map(place => {
+	added_cases = (1 to #cases).map(place => {
 		added_name = "${name}.${cases#place.name}"
 		WrittenCase(added_name, at_container(u, case_constant(u.c, type, place), container))
 	})
