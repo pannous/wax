@@ -218,6 +218,8 @@ check("an item added where a slice still sees the list leaves the slice", [pair,
 walked: list<int> = []
 [1, 2].each(x => walked.add(x * 10))
 check("each runs a function on every item", walked, [10, 20])
+[3, 4].map(x => walked.add(x * 10))
+check("map with a function that gives nothing runs it on every item, as each does", walked, [10, 20, 30, 40])
 class note { pitch: int }
 class file { name: text }
 played(xs: notes) := "${#xs} notes"
