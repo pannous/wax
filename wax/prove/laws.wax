@@ -614,10 +614,7 @@ lemma(e: Environment, name: text, function: (text) -> Term?, split: Split) as De
 	declaration(e, name) ?? lemma_proved(e, name, function, split)
 }
 # a law's hypotheses as premises, each the id of its function's declaration as `id` finds it; ø where one has none
-premises(written: list<Given>, id: (text) -> int?) as list<Premise>? := {
-	ids = written.map(each => id(each.function))
-	if ids.any(found => found == ø) then ø else (1 to #written).map(at => Premise(written#at.binder, ids#at!))
-}
+premises(written: list<Given>, id: (text) -> int?) as list<Premise>? := all_given(written.map(each => Premise(each.binder, id(each.function) ?? return ø)))
 # (with its hypotheses' functions as the split wrote them, so it states what its own verdict reads)
 lemma_proved(e: Environment, name: text, function: (text) -> Term?, split: Split) as Declaration? := {
 	law = declared_at(e, constant_id(function(LAW_FUNCTION + name) ?? return ø))!

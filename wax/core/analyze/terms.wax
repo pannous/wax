@@ -478,9 +478,9 @@ renamed(t: Term, from: list<Term>, to: list<Term>) as Term := (1 to #from).filte
 # the same reading with a free variable taken for a value, in every binder's term
 valued(x: Entering, of: Term, value: Term) as Entering := reread(x, x.binders, x.variables.map(variable => replaced_by(variable, variable_id(of), value)), x.entered)
 # the same reading over other binders, their variables and the ones they were entered as, every other part carried
-reread(x: Entering, binders: list<text>, variables: list<Term>, entered: list<Term>) as Entering := Entering(binders, variables, entered, x.c, x.by_key, x.s, x.lets_unfolded, x.typing, x.whose)
+reread(x: Entering, binders: list<text>, variables: list<Term>, entered: list<Term>, c: Checker = x.c) as Entering := Entering(binders, variables, entered, c, x.by_key, x.s, x.lets_unfolded, x.typing, x.whose)
 # the same reading on a checker of its own over the same hypotheses, so what one read computes is not kept on a function's Γ
-checked_apart(x: Entering) as Entering := Entering(x.binders, x.variables, x.entered, holes_after(x.s), x.by_key, x.s, x.lets_unfolded, x.typing, x.whose)
+checked_apart(x: Entering) as Entering := reread(x, x.binders, x.variables, x.entered, holes_after(x.s))
 # Γ where typing read code, read as the provers read: on a checker of its own, each function it calls entered, so a call unfolds
 proving_reading(gamma: Entering, by_key: map<text, TypedFunction>) as Entering := Entering(gamma.binders, gamma.variables, gamma.entered, holes_after(gamma.s), by_key, gamma.s, gamma.lets_unfolded, no, gamma.whose)
 # the local typing made as a binder's name's TERM (with_binder_made), which a fresh local of the reading stands for, else that local
@@ -735,10 +735,9 @@ item_type(list_type: Term) as Term? := if #arguments(list_type) == 1 and family_
 list_term(n: Node, items: list, x: Entering) as Term? := {
 	held = item_type(value_headed(n, x) ?? return ø) ?? return ø
 	if free_variables(held).any(id => x.s.unknowns.has(id)) { return unknown_yet(x) }
-	terms = items.map(item => part_term(item, held, x))
-	if terms.any(term => term == ø) { return ø }
+	terms = all_given(items.map(item => part_term(item, held, x))) ?? return ø
 	case = (at: int) => constant_of(TYPES.environment, case_constructed(LIST_TYPE, LIST_CASES#at), [])
-	terms.reverse.fold(apply(case(1), held), (rest, item) => apply_all(case(2), [held, item!, rest]))
+	terms.reverse.fold(apply(case(1), held), (rest, item) => apply_all(case(2), [held, item, rest]))
 }
 /* a field read of a class the kernel holds as a one-case block, `p.x` is Get(p, "x"): the projection of the instance,
    which the kernel computes through field_of (kernel/compute.wax) */
@@ -757,11 +756,10 @@ field_term(receiver: Node, field: Node, x: Entering) as Term? := {
 instance_term(n: Node, items: list, x: Entering) as Term? := {
 	record = record_named(x.s.records, value_type(n)) ?? return ø
 	if not is_structure(record) { return ø }
-	values = fields_of(record).map(field => items.find(item => same_name(item, field)))
-	if values.any(value => value == ø) { return ø }
-	case_term(n, TYPES.constructors.get(place_key(record_declared(record))), values.map(value => match value! {
+	values = all_given(fields_of(record).map(field => items.find(item => same_name(item, field)))) ?? return ø
+	case_term(n, TYPES.constructors.get(place_key(record_declared(record))), values.map(value => match value {
 		Key(name, op, held) => held
-		_ => value!
+		_ => value
 	}), x)
 }
 /* `l == r` of a type whose == the kernel does not compute, `f == g` of functions, states Equal at the sides' type and
@@ -805,8 +803,7 @@ kernel_called(n: Node, called: Node, arguments: list, x: Entering, read: (Node) 
 	function = definition_called(called, x) ?? return ø
 	member = declaration(TYPES.environment, dotted_text(annotated(function.define, Kernel) ?? return ø)) ?? return ø
 	result = value_headed(n, x) ?? return ø
-	given = arguments.map(read)
-	if given.any(term => term == ø) { return ø }
+	given = all_given(arguments.map(read)) ?? return ø
 	names = parameter_names(function)
 	# the member's binders as declared: a computed type may show another term's names
 	binders = binder_names(member.type)
@@ -814,10 +811,10 @@ kernel_called(n: Node, called: Node, arguments: list, x: Entering, read: (Node) 
 		instance = instance_at(el, member, (place, domain) => {
 			at = names.index_of(binders#place ?? return ø)
 			if at <= 0 { return ø }
-			if unified(el, domain, type_of(el.c, given#at!)) { return given#at! }
+			if unified(el, domain, type_of(el.c, given#at)) { return given#at }
 			# a function given where another is wanted answers the unknowns of its result, `U` of `Shape -> U` by `Circle -> int`
-			if domain.shape is Pi and type_of(el.c, given#at!).shape is Pi { under = [entered(el.c, "·argument", taken(domain)).variable]; unified(el, after_arguments(domain, under), after_arguments(type_of(el.c, given#at!), under)) }
-			fitted_to(given#at!, filled(el, domain), x) ?? rule_refused(arguments#at, ARGUMENT_TYPE, "${called} takes ${names#at!} as ${shown(filled(el, domain))} here, and this is ${shown(type_of(el.c, given#at!))}")
+			if domain.shape is Pi and type_of(el.c, given#at).shape is Pi { under = [entered(el.c, "·argument", taken(domain)).variable]; unified(el, after_arguments(domain, under), after_arguments(type_of(el.c, given#at), under)) }
+			fitted_to(given#at, filled(el, domain), x) ?? rule_refused(arguments#at, ARGUMENT_TYPE, "${called} takes ${names#at!} as ${shown(filled(el, domain))} here, and this is ${shown(type_of(el.c, given#at))}")
 		})
 		if not unified(el, instance.conclusion, result) { return ø }
 		for value in instance.holes.filter(value => unanswered(el, value) != ø and is_proposition(el.c, type_of(el.c, value))) {
@@ -895,8 +892,7 @@ taken(callee: Term) as Term := match callee.shape { Pi(binder, domain, body) => 
 row_term(n: Node, operation: text, arguments: list, x: Entering) as Term? := {
 	if not INT_MEANINGS.has(operation) and not TEXT_ROWS.has(operation) { return ø }
 	parts = arguments + [n]
-	types = parts.map(part => value_headed(part, x))
-	if types.any(type => type == ø) { return ø }
+	types = all_given(parts.map(part => value_headed(part, x))) ?? return ø
 	terms_applied(row_constant(operation, types, parts.map(value_type)), arguments, x)
 }
 /* `a == b` of an enum, the test wax derives from its parts (wiki/proposition.md): yes where both are one case whose
@@ -1055,8 +1051,8 @@ taken_apart_into(domain: Term, motive: Term, minor_for: (int, Recursed) -> Term?
 	}
 	r = Recursed([member] + facts.nested, [facts] + facts.nested.map(member_facts), [motive] + facts.nested.map(container => lambda("_", container, container)))
 	again = (1 to #facts.nested).flat_map(place => r.blocks#(place + 1).cases#1.map(id => minor_of(id, ø, r, value => ø, x, (inside, value, fields) => value, place + 1)))
-	minors = facts.block.types#1.cases.map(case => minor_for(named_id(TYPES.environment, case.name)!, r)) + again
-	if minors.any(minor => minor == ø) then ø else recursor_through(member, facts, r.motives#1, r.motives.drop(1) + minors.map(minor => minor!) + indices_given(member, facts) + [major], x.c)
+	minors = all_given(facts.block.types#1.cases.map(case => minor_for(named_id(TYPES.environment, case.name)!, r)) + again) ?? return ø
+	recursor_through(member, facts, r.motives#1, r.motives.drop(1) + minors + indices_given(member, facts) + [major], x.c)
 }
 # A pattern names this constructor, or is the case it spells, `yes`; ø for a name or `_`; a list pattern the list case it spells, `[]` or `[a, …]`.
 pattern_constructor(pattern: Node) as int? := if list_pattern_items(pattern) != ø then list_case(list_pattern_items(pattern)!) else block_case(TYPES.constructors.get(place_key(fact_of(case_name(pattern), DEFINED_AT) ?? return literal_case(pattern))) ?? return ø)
@@ -1251,7 +1247,7 @@ value_headed(n: Node, x: Entering) as Term? := if reads_others(value_type(n)) an
 /* Each subtype's condition, a definition of the parent's values named after the subtype, `int where it >= 0 holds`:
    its function typed with the program's functions, then its body read with `it` its last binder */
 class Condition { type: Term; typed: TypedFunction }
-conditions_typed(s: TypingState) as list<Condition> := TYPES.subtypes.values.map(subtype => condition_typed(subtype, s)).filter(condition => condition != ø).map(condition => condition!)
+conditions_typed(s: TypingState) as list<Condition> := TYPES.subtypes.values.map(subtype => condition_typed(subtype, s)).compact()
 # A condition of a generic type, or one that reads parameters of generic types, is typed where it is called, at the types there: ø here.
 condition_typed(subtype: Subtype, s: TypingState) as Condition? := {
 	readings = condition_readings(subtype.condition)
@@ -1357,16 +1353,12 @@ obligation_entered(obligation: Obligation, by_key: map<text, TypedFunction>, s: 
 }
 # the top level's variables these nodes read, one for each assignment reaching them
 globals_read(read: list<Node>) as list<Node> := {
-	keys: list<text> = []
-	globals: list<Node> = []
+	globals: map<text, Node> = {}
 	for n in read.flat_map(nodes_in).filter(n => n is symbol and is_bound(n, DefinitionKind.Global) and definer_of(n) != ø and value_type(n) != ø) {
 		key = place_key(definer_of(n)!)
-		if not keys.contains(key) {
-			keys += [key]
-			globals += [n]
-		}
+		if not globals.has(key) { globals[key] = n }
 	}
-	globals
+	globals.values()
 }
 # a reading that knows a decision's statement as a premise; a test known, an arm's condition, states that it is the case (yes unless said)
 premised(x: Entering, proof: Node, case: Term? = ø) as Entering := {

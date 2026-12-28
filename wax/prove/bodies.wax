@@ -262,12 +262,12 @@ chain_term(called: Node, steps: list<Node>, x: Entering) as Term? := {
 	}
 	later = (2 to #steps).list()
 	parts = steps.map(step_parts)
-	values = parts.map(step => term_of(step#1, x))
-	if values.any(value => value == ø) { return ø }
-	type = type_of(x.c, values#1!)
-	proofs = later.map(at => proof_by(equated(TYPES.environment, TYPE_LEVEL, type, values#(at - 1)!, values#at!), parts#at.drop(1), x))
-	if proofs.any(proof => proof == ø) { return ø }
-	followed(x.c, later.map(at => Identity(type, values#(at - 1)!, values#at!, proofs#(at - 1)!))).proof
+	values = all_given(parts.map(step => term_of(step#1, x))) ?? return ø
+	type = type_of(x.c, values#1)
+	followed(x.c, all_given(later.map(at => {
+		proof = proof_by(equated(TYPES.environment, TYPE_LEVEL, type, values#(at - 1), values#at), parts#at.drop(1), x) ?? return ø
+		Identity(type, values#(at - 1), values#at, proof)
+	})) ?? return ø).proof
 }
 /* a let of a name: its body read with the name a free variable of the type, closed over it again, under the key of
    the binding the name holds, so an assignment to a name bound before binds it again (statements.wax); a statement

@@ -215,8 +215,8 @@ reached_only(program: Node, exports: list<text>) as Node := {
 	reached: map<text, bool> = {}
 	for define in waiting.filter(statement => statement is Define) { reached[function_key(define)] = yes }
 	while waiting is not empty {
-		keys: list<text> = []
-		for key in called_keys(waiting) { if not reached.has(key) { reached[key] = yes; keys.add(key) } }
+		keys = called_keys(waiting).unique.filter(key => not reached.has(key))
+		for key in keys { reached[key] = yes }
 		waiting = keys.flat_map(key => defines.get(key) ?? [])
 	}
 	refitted(Block(statements.filter(statement => not statement is Define or reached.has(function_key(statement)))), program)

@@ -253,10 +253,7 @@ argument_fact(statement: Term, x: Entering) as Term? := {
 	kept = (1 to #x.variables).filter(at => needed.contains(x.variables#at))
 	measure_proved(statement, reread(x, kept.map(at => x.binders#at), kept.map(at => x.variables#at), kept.map(at => x.entered#at)))
 }
-compiled_all(terms: list<Term>, k: Compiling, x: Entering) as list<Term>? := {
-	read = terms.map(t => compiled(t, k, x))
-	if read.any(t => t == ø) then ø else read.map(t => t!)
-}
+compiled_all(terms: list<Term>, k: Compiling, x: Entering) as list<Term>? := all_given(terms.map(t => compiled(t, k, x)))
 # the term known of a value, the innermost first, the values compared by the count's equations too
 known_term(known: list<Known>, value: Term, k: Compiling) as Term? := (known.reverse.find(each => equal(k.course.by_equations, value, each.value)) ?? return ø).term
 # a term's parts compiled, each binder's body under a variable of its domain
@@ -408,8 +405,7 @@ items_compiled(t: Term, m: Measured, k: Compiling, x: Entering) as Term? := {
 	at = #given - #typed.arguments + parameter_names(typed).index_of(text(annotated(typed.define!, OnItems) ?? return ø))
 	if #k.belows != 1 or at <= #given - #typed.arguments { return ø }
 	item = item_type(computed(x.c, type_of(x.c, given#at))) ?? return ø
-	read = given.map(argument => if names_constant(argument, k.course.key) then itemwise(argument, item, m, k, x) else compiled(argument, k, x))
-	if read.any(term => term == ø) then ø else apply_all(head(t), read.map(term => term!))
+	apply_all(head(t), all_given(given.map(argument => if names_constant(argument, k.course.key) then itemwise(argument, item, m, k, x) else compiled(argument, k, x))) ?? return ø)
 }
 # the word a constant is: a typed function's own, or the word written `@kernel(list.map)` for that kernel constant
 word_of(name: text, x: Entering) as TypedFunction? := x.by_key.get(name) ?? instances_of(x.s.kernel_words.get(name) ?? return ø, x.s).find(typed => typed.define is Define)

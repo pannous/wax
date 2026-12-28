@@ -175,7 +175,7 @@ certificate_made(e: Environment, key: int, asked: text, statement: Term, proof: 
 certificate_of_check(c: Checker, key: int, asked: text, axioms: list<int>) as Certificate := {
 	e = c.environment
 	lemmas = lemmas_checked(c)
-	given = lemmas.map(id => CERTIFICATES.taken.get(e.log#id.name)).filter(each => each != ø).map(each => each!)
+	given = lemmas.map(id => CERTIFICATES.taken.get(e.log#id.name)).compact()
 	names = c.named!
 	kept = names.keys().filter(id => not lemmas.contains(id)).sorted()
 	computed = kept.filter(id => names[id] and unfolding(e.log#id) != ø)
