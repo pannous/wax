@@ -3,7 +3,6 @@ The pipe operator chains function calls by passing the last result as argument t
 <!-- planned, card pipe-library-word --> Piping into the library words:  
 ```text
 2|square|sqrt = sqrt(square(2))
-square 2|sqrt = sqrt(square(2))
 ```
 
 It is essentially the same as the dot notation in object oriented languages  
