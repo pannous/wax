@@ -21,7 +21,9 @@ theorem World.Within.shut (within : smaller.Within world) (owned : ∀ id, small
     cases there.symm.trans now
     exact ⟨is, _, here, long⟩
 theorem Single.Stands.narrower (within : smaller.Within world) {id : Int} {single : Single} {level : Level} (stands : single.Stands E M world id level) : single.Stands E M smaller id level where
-  ranks := fun h levels parameters sort level' typed is => stands.ranks h levels parameters sort level' (typed.wider within) (is.wider within)
+  ranks := fun shortcut h levels parameters sort level' typed is =>
+    have within : (smaller.computing shortcut).Within (world.computing shortcut) := ⟨within.declared, within.block, fun is => is, within.counting, within.signs, within.text, within.truths, within.made⟩
+    stands.ranks shortcut h levels parameters sort level' (typed.wider within) (is.wider within)
   proof := stands.proof
   long := stands.long
   case_ := stands.case_

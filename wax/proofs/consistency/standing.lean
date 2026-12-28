@@ -61,10 +61,12 @@ inductive Unfolds (E : Env ζ) {ℓ n : Nat} (Γ : Ctx ζ ℓ 0 n) (part : Nat �
   | here {done : Nat} {domain : Expr ζ ℓ n} {body : Expr ζ ℓ (n + 1)} : (proof → E[Γ] ⊢ domain : .prop) → Unfolds E Γ part proof done 0 (.forallE domain body) domain
   | later {done left : Nat} {domain result : Expr ζ ℓ n} {body : Expr ζ ℓ (n + 1)} : (proof → (∃ still : Expr ζ ℓ n, body = still.wk) ∨ E[Γ] ⊢ domain : .prop) → Unfolds E Γ part proof (done + 1) left (body.inst (part done)) result →
       Unfolds E Γ part proof done (left + 1) (.forallE domain body) result
+/-- The world with these functions computed at once, whatever others were. -/
+def World.computing (world : World) (shortcut : Int → Shortcut → Prop) : World := { world with shortcut }
 /-- How a type of one case and no index stands. -/
 structure Single.Stands (E : Env ζ) (M : Meanings ζ) (world : World) (id : Int) (single : Single) (level : Level) : Prop where
-  /-- the level it lies in, given its own -/
-  ranks : ∀ (h : Hypotheses) levels parameters sort level', Typed world h ((Term.constant id levels).applied parameters) sort → Becomes world h sort (.sort level') → level'.Same (level.given single.levels levels)
+  /-- the level it lies in, given its own, whatever is computed at once -/
+  ranks : ∀ shortcut (h : Hypotheses) levels parameters sort level', Typed (world.computing shortcut) h ((Term.constant id levels).applied parameters) sort → Becomes (world.computing shortcut) h sort (.sort level') → level'.Same (level.given single.levels levels)
   proof : level.Same .zero → ∀ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ levels parameters l, E[Γ] ⊢ M.call id levels parameters : .sort l → l = .zero
   long : ∀ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ levels parameters l, E[Γ] ⊢ M.call id levels parameters : .sort l → parameters.length = single.parameters
   /-- its case makes values of it -/
