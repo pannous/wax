@@ -115,4 +115,6 @@ theorem World.Settled.text_is (settled : world.Settled) {text : Int} {declared :
   have none_ : declared.levels = [] := List.length_eq_zero_iff.mp (settled.whole.literals _ is declared known).symm
   obtain ⟨_, _, _⟩ := declared
   subst type kind none_; exact known
+/-- What such a world is read from: the constants of its types, and the type of the texts. -/
+def World.ground (world : World) (chains : List Links) (patterns : List Pattern) (equalities : List Equating) (id : Int) : Prop := grounds chains patterns equalities id ∨ world.text = some (.constant id [])
 end Language.Kernel

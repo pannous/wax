@@ -152,8 +152,6 @@ theorem World.Linked.zero_apart (linked : world.Linked chains patterns equalitie
   injection same with same
   obtain rfl := linked.once among among' Links.type_among (same ▸ Links.case_among zero)
   exact (linked.stand _ among).1.type_apart.2 zero same
-/-- What such a world is read from: the constants of its types, and the type of the texts. -/
-def World.ground (world : World) (chains : List Links) (patterns : List Pattern) (equalities : List Equating) (id : Int) : Prop := grounds chains patterns equalities id ∨ world.text = some (.constant id [])
 theorem World.Linked.told (linked : world.Linked chains patterns []) (stepped : world.Stepped all (grounds chains patterns [])) : world.Told all (world.ground chains patterns []) where
   toStepped := stepped.wider ⟨fun is => ⟨_, is, .inr rfl⟩, id, id, id, id, id, id, id⟩ rfl fun _ => .inl
   brings := fun one id based brings => by
