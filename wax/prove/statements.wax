@@ -92,7 +92,7 @@ block_term(statements: list, x: Entering, flow: Flow, ending: ((Entering) -> Ter
 			if flow.returns and at_tails(value, tail => tail) != ø and holds_return(value) { return block_term([exit_spliced(written, place, value)] + rest, x, flow, ending) }
 			type = (if assignable(place, x) then value_headed(value, x) else ø) ?? return ø
 			given = term_of(value, x)
-			if given == ø and flow.names_only {
+			if given == ø and flow.names_only and not gives_anew(value, x) {
 				local = entered(x.c, text(place), type)
 				return block_term(rest, x.under([local], [binding_key(place)], standing: [made_standing(local, place)]), flow, ending)
 			}
@@ -182,6 +182,12 @@ given_of(statement: Node, x: Entering) as Given? := {
 	}
 	given
 }
+# whether code gives a name bound around it, defined elsewhere, a new value, or a loop its next round: a term of the code's own value would lose it
+gives_anew(code: Node, x: Entering) as bool := anywhere(code, part => {
+	place = declared_name(place_root(set_place(part) ?? return unwrapped(part) is Continue))
+	definer = definer_of(place) ?? place
+	fact_of(place, DEFINER) != fact_of(definer, DEFINER) and binder_place(x, place_key(definer)) > 0
+})
 given_locals(given: Given, c: Checker) as list<Local> := (1 to #given.keys).list().map(at => entered(c, given.names#at, given.types#at))
 # the current values of the given names
 given_values(given: Given, x: Entering) as list<Term> := given.keys.map(key => x.variables#binder_place(x, key))

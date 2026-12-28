@@ -10,6 +10,8 @@ AWAY := "away(n: nat): nat := if n == 0 then 1 else away(n + 1)\n"
 
 check("a function that only computes is Pure", elaborated("effects_pure", "double(n: nat): nat := n + n\neffects of double"), "Pure")
 check("a recursion that may not end is Div", elaborated("effects_div", AWAY + "effects of away"), "Div")
+check("a while whose value may set its counter back is Div", elaborated("effects_set_back", "waits(n: int): int := { i = 0; while i < n { y = if i == 5 then { i = i - 1; 7 } else 7; i = i + 1 }; i }\neffects of waits"), "Div")
+check("a while whose value may start the next round before the counter rises is Div", elaborated("effects_round_again", "waits(n: int): int := { i = 0; while i < n { y = if i == 5 then { continue } else 7; i = i + 1 }; i }\neffects of waits"), "Div")
 check("a function of False that calls itself is Div, not a proof", elaborated("effects_loop", LOOP + "effects of loop"), "Div")
 check("a law whose proof may not end is refused", refused_by(elaborated("effects_law_loops", "law spin: False := spin")), "refused by effect")
 check("a proof by a function that may not end is refused", refused_by(elaborated("effects_proof_loops", LOOP + "law oops: False := loop()")), "refused by effect")

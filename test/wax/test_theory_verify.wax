@@ -139,6 +139,26 @@ check("a law proved after an axiom over a type parameter", verified("axiom_type_
 # (wiki/effect.md State: a write into a value the function did not make)
 check("a law of a function whose callee grows its list is run, never proved from the list as it was given", lines_with(wax_verified([written("callee_grows", "grown(xs: list<int>): int := { xs.add(1); #xs }\ng(xs: list<int>): int := { k = grown(xs); #xs }\nlaw g_count(xs: list<int>): g(xs) == #xs")]), "g_count: Tested"), 1)
 check("a law of a function calling a function value it is given is run, never proved from the list as it was given", lines_with(wax_verified([written("value_grows", "grows(xs: list<int>): int := { xs.add(1); #xs }\nf(xs: list<int>, g: (list<int>) -> int): int := { k = g(xs); #xs }\nlaw f_count(xs: list<int>): f(xs, grows) == #xs")]), "f_count: Tested"), 1)
+# a value that gives a name bound before it a new value: what follows reads the new one, so no law of the old one is proved
+READ_AFTER := [
+	"y = if n == 123457 then { x = x + 1; 7 } else 7; x + y",
+	"y = if n == 123457 then { x += 1; 7 } else 7; x + y",
+	"y = if n > 0 then { if n == 123457 { x = x + 1 }; 7 } else 7; x + y",
+	"y = match n { 123457 => { x = x + 1; 7 }; _ => 7 }; x + y",
+	"y = n != 123457 or { x = x + 1; yes }; x + 7",
+	"y = (if n == 123457 then { x = x + 1; yes } else yes) and n > 0; x + 7",
+	"(if n == 123457 then { x = x + 1; 7 } else 7) + x",
+	"plus(if n == 123457 then { x = x + 1; 7 } else 7, x)",
+]
+read_after(body: text): text := verified("read_after", "plus(a: int, b: int): int := a + b\nf(n: int): int := { x = n; ${body} }\nlaw kept(n: int): f(n) == n + 7")
+check("a law is never proved of the value a name had before a value gave it a new one", READ_AFTER.filter(body => not unproved(read_after(body), "kept")), [])
+# a value that leaves its loop's round takes the rest of the round with it
+LEFT_ROUND := ["y = half(n) ?? break", "y = half(n) ?? continue", "y = if n == 123457 then { break } else 7", "y = 1 + (if n == 123457 then { break } else 7)"]
+left_round(value: text): text := verified("left_round", "half(n: int): int? := if n == 123457 then ø else 7\nf(n: int): int := { s = 0; for i in 1 to 2 { ${value}; s = s + 1 }; s }\nlaw kept(n: int): f(n) == 2")
+check("a law is never proved of a round a value may leave as if it never did", LEFT_ROUND.filter(value => not unproved(left_round(value), "kept")), [])
+check("a law of a function a let's value may return from is proved", verified("let_returns", "half(n: int): int? := if n == 123457 then ø else 7\nf(n: int): int := { y = half(n) ?? return 5; 3 }\nlaw returned: f(123457) == 5"), "returned: Proved")
+check("a law of a name a value gave a new value holds as the function runs", verified("given_anew", "f(n: int): int := { x = n; y = if n > 2 then { x = x + 1; 7 } else 7; x + y }\nlaw anew: f(4) == 12").contains("FAILED"), no)
+check("a law of a name a choice gives a new value as its statement is proved", verified("choice_anew", "f(n: int): int := { x = n; if n == 123457 { x = x + 1 }; x + 7 }\nlaw anew(n: int): f(n) == (if n == 123457 then n + 8 else n + 7)"), "anew: Proved")
 check("a function whose nat result the provers prove from its nat parameter computes", verified("nat_result_proved", "f(n: nat): nat := n * 2\nlaw r: f(3) == 6 := refl"), "r: Proved")
 check("a nat result the provers prove from a callee's nat result computes", verified("callee_result_proved", "g(n: nat): nat := n * 2\nh(n: nat): nat := n * g(n)\nlaw r: h(3) == 18 := refl"), "r: Proved")
 check("a nat result the provers prove through a let's value computes", verified("let_result_proved", "g(n: nat): nat := n * 2\np(n: nat): nat := {\n\tm = n + 1\n\tm * g(m)\n}\nlaw r: p(2) == 18 := refl"), "r: Proved")

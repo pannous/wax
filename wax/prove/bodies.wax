@@ -170,7 +170,7 @@ body_read(n: Node, x: Entering, whole: bool) as Term? := if whole then body_term
 	Fn(parameters, body) => lambda_term(n, x)
 	Call(called, arguments) => settled_term(n, x) ?? chain_term(called, arguments, x) ?? by_term(n, called, arguments, x)
 	Case(subject, arms) => match_term(n, subject, arms, x)
-	Block(statements) => block_term(statements, x, Flow(value_headed(n, x) ?? return ø, no), ø)
+	Block(statements) => if gives_anew(n, x) then ø else block_term(statements, x, Flow(value_headed(n, x) ?? return ø, no), ø)
 	_ => ø
 }
 /* a function value, `n => n + 1`: a lambda over its parameters, the body of its one typed function read with them at
