@@ -1,0 +1,286 @@
+✓ a one-character text is a character
+✓ # reads a character, safely past wide ones
+✓ # counts characters, byte_size counts bytes
+✓ one-character texts are texts where a definition takes texts
+✓ count bytes of a text counts its UTF-8 bytes
+✓ count chars of a text counts its characters
+✓ a text's bytes are still its bytes beside the counting unit
+✓ int of a character is the number it writes, as for any text
+✓ a character's code point is ord
+✓ a character in quotes compares with a code point
+✓ a code point shows as its character
+— took 1 s
+— ran to its end
+✓ a text of length 1 is a char
+✓ a longer text is no char
+✓ a char place takes a one-character text
+✓ every text word takes a char
+✓ a char joined to a text is a text
+✓ as converts to a subtype, checked when the program runs
+✓ where names the values that meet a condition
+✓ a condition may read a field
+✓ every int word takes a value of an int subtype
+✓ an optional of a subtype holds its value
+✓ every list word takes a value of a list subtype
+✓ a value not meeting a subtype raises the failure its type names, then the condition
+✓ a type of the same condition keeps its own failure
+✓ an int an any holds is no char
+✓ a one-letter text an any holds is a char
+✓ a nat argument the compiler computes, given inside another function: shifted(1)
+✓ a value refused in the types module names its file from the compiler's folder
+✓ a new type of a number may be missing
+✓ and is a map's value, a float, an any
+✓ an any holding a new type of a number is of that type, no plain number is
+✓ an any reaches the function of the type it holds
+✓ anys holding a new type of a number are equal as numbers are
+✓ a list of anys keeps the type of each item
+✓ match asks an any for a new type
+✓ a value made one with as may be missing
+✓ lists and fields of a new type are equal by their values
+✓ a list of a new type is a list of its base
+✓ each value a function gives is of the new type it says
+✓ a failed condition joined by and or or is named as written
+✓ a subtype of a class has the class's fields
+✓ an optional field of a class's subtype may be missing
+✓ ø is given beside a value whose condition is checked
+✓ a list's length is read beside a type named length
+✓ an argument beside a checked one is converted too
+✓ an optional of a subtype takes a plain value
+✓ a place of a type narrowed by a yes/no function takes a value it says yes for
+✓ a value the function says no for is refused
+✓ of a call's values tested when it runs the first its condition refuses is named
+✓ is asks whether a value is of the narrowed type
+✓ a class narrowed by a yes/no function keeps its fields
+✓ a narrowed type has a name of its own
+✓ a condition may call its function without brackets
+✓ where keeps the items a function called without brackets says yes for
+✓ a function that writes no result and gives a bool narrows a type
+✓ is asks whether a value is of a type such a function narrows
+✓ a call without brackets takes a variable named like a type
+✓ a call without brackets takes a number named number
+✓ beside a variable text, the type text is written as ever
+✓ a parameter named int leaves the type of its own function's variables
+✓ a parameter named int in one function leaves even int in another
+✓ a class's text stands beside a variable text
+✓ a variable text beside a class changes like any other
+✓ a yes/no function before a value written with a sign or a word is a call
+✓ a function that changes its list<any> changes the copy given it, and the list of ints stays
+✓ a list copied by `as` stays as it was while the first one changes
+✓ a list of a subtype takes each int its condition holds for
+✓ an int its condition refuses is not added
+✓ reading takes any int and changes nothing
+✓ a value an any holds that meets the condition is the subtype's
+✓ a value an any holds is refused by the condition for a name, an optional, a result, `as` and a class
+✓ a list of anys given as a list of a subtype is refused by an item's condition
+✓ a parameter's own condition may say or and not
+✓ a parameter's own condition with or refuses what neither side takes
+✓ a new type of a named type takes that type's values, and is still their int
+✓ its values meet the condition of the type it is made from
+✓ a condition may name its own parameter
+✓ a list's condition may name its own parameter
+✓ a condition naming its own parameter refuses what does not meet it
+✓ a parameter after one with a condition keeps its default
+✓ defaults after a condition are left out one by one or named
+✓ a condition's own function names its parameter with a letter
+✓ a condition's own function refuses an item it says no to
+✓ a field's condition may name the field
+✓ a field's condition naming the field refuses what does not meet it
+✓ a function type's parameter may be named in its condition
+✓ a new type of int is an index in brackets
+✓ and one of a text
+✓ and names the item that is set
+✓ < with a condition makes a new type of the values that meet it
+✓ a value that does not meet it is refused by as
+✓ a type made with < is chosen for its values alone
+✓ its condition reads a name of the program
+✓ a case's field may be conditioned on an earlier field
+✓ a function type's parameter may be conditioned on an earlier one
+✓ a value not meeting a condition on an earlier field or parameter is refused
+✓ a value a later field's condition reads is computed once
+✓ a list of any item type has a condition at a parameter
+✓ a list of any item type has a condition on an earlier field
+✓ a list of any item type not meeting its condition is refused
+✓ a new type's base value is given where one may be missing
+✓ a value is of a subtype only where it is of the subtype's parent
+✓ a match and an any's test read the parent's condition too
+✓ a tested call runs once, whatever its type
+✓ an int found of a subtype of nat is taken as one
+— took 9 s
+— ran to its end
+✓ remove_prefix takes the start a text begins with
+✓ remove_prefix leaves a text that begins otherwise
+✓ remove_suffix takes the end a text ends with
+✓ repeat gives the text n times over
+✓ format fills each {} with the next value
+✓ pad_left, pad_right and center fill a width with blanks, a longer text stays
+✓ capitalize and title start a text or each word upper case
+✓ truncate keeps a width, the last character an …
+✓ is_palindrome reads letters and digits alone, in either case
+✓ is_upper and is_lower want a letter
+✓ is_numeric takes a whole or decimal number with its sign
+✓ is_blank takes blanks and line breaks alone
+✓ word_count counts the words
+✓ indent moves each line
+✓ between gives what stands inside the first pair of marks
+✓ wrap lays the words in lines of a width
+— took 1 s
+— ran to its end
+✓ a value given where a condition is wanted is checked when the program runs
+✓ inside an if of the condition the value needs no check
+✓ an assignment in the if ends what its condition found
+✓ a parameter's condition holds in its body
+✓ a literal argument that meets the condition is no obligation
+✓ a computed argument that meets the condition is no obligation
+✓ a constant that meets the condition is no obligation
+✓ a decided argument leaves the undecided one of its call listed
+✓ in debug mode an obligation left to the run is a warning quoting its code
+✓ wax check --strict refuses an obligation not proved
+✓ a word's sum leaves no check to the run
+✓ a sum past 64 bits keeps its check
+✓ a value computed to meet its result's condition leaves its function Pure
+✓ wax proved runs a program whose conditions are all proved
+✓ wax proved runs a program that shows texts in a list and a map
+✓ wax proved refuses a program with a condition left to the run
+✓ wax proved hands the program its arguments
+✓ a proved law is a fact: the obligation it implies is no line
+✓ a law over a call whose literal argument meets its parameter's subtype is computed
+✓ a call whose literal argument meets its parameter's subtype leaves its caller Pure
+✓ a result computed to meet its condition needs no check whatever the parameters
+✓ a subtype a used module declares by a call is the type its functions take
+✓ a decision that may fail is checked when the program runs
+✓ the code after a decision knows its condition
+✓ the code after a decision knows its condition, whatever else it does
+✓ a decision is no fact: a condition no decision before it settles is still checked
+✓ a law that rests on a decision is refused by effect
+✓ a law proved by the law its `by` names leaves nothing to the run
+✓ a refused law shows its statement as written
+✓ the top level's code after a decision knows its condition
+✓ an assignment after a decision keeps the check of the variable it sets
+✓ an assignment in a function after a decision keeps the check
+✓ a call of a function that sets the global after a decision keeps the check
+✓ a call of a function that sets another global keeps the decision
+✓ an enum with a text field keeps its == as a check where no condition gives it
+✓ a condition on a body's own name left to the run is listed
+✓ a proof of a parameter's value ends where a part of a choice gives the parameter another
+✓ a proof of a parameter's value ends where an arm of a match gives the parameter another
+✓ a proof of a parameter's value ends where a loop gives the parameter another
+✓ a decision before a loop says nothing of the value a round gives its name
+✓ a decision before a while says nothing of the value a round gives its name
+✓ a fact about a list ends where the list is changed in place
+✓ a fact about a list ends where a function it is given to changes it
+✓ a proof is refused where it is passed after a part of a choice gave the name it speaks of another value
+✓ a proof is refused where it is read after the name it speaks of was given another value
+✓ a proof of the statement a call states of its argument is taken
+✓ a proof of a name's value is refused once the name holds another, the refusal naming the name
+✓ a call is refused where the provers read no value of an argument its proof speaks of
+✓ a call's proof the provers cannot give is refused where the program is verified
+✓ a call's proof the provers give from the caller's condition is taken
+✓ a proof a function's call of itself leaves to the provers is refused where they cannot give it
+✓ wax verify runs no program that states no law
+✓ a call of a list typed by a later line ends what an if found of a global it sets
+✓ a call given a function value ends what an if found of a global that function sets
+✓ a library word given a function value ends what an if found of a global it sets
+✓ a failing decision as the last line is raised
+✓ a condition whose later part changes what the first tested proves nothing of it
+✓ a decision whose later part changes what the first tested proves nothing of it
+✓ a condition whose later part sets another global still proves what the first found
+✓ a program whose condition rests on a theorem left unproven is refused, naming the theorem
+✓ a program whose condition rests on an axiom runs
+✓ a call that empties an optional ends that the if found it present
+✓ a decision on a name given a computed value proves what follows it
+✓ a number of a subtype is matched against a number
+✓ a condition left open in a function whose parameter's condition names an earlier one is refused by name
+✓ an optional emptied in an arm or a loop is no longer known present after it
+✓ an optional is still known present after an arm that leaves or changes nothing
+— took 600 s
+— ran to its end
+✓ a program's own text == decides its conditions
+✓ wax check app.wax out.wasm writes the program without the checks the provers proved
+✓ a proof of another statement is refused where a function's body passes it
+— took 174 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 8 s
+— ran to its end
+✓ a definition's type may be one where a condition holds of its parameters
+✓ a value of a subtype is a value of its parent where the parent is wanted
+✓ a condition whose decision computes to yes proves itself
+✓ a condition whose decision computes to no is refused
+✓ a binder whose type is the condition proves it
+✓ the proof a subtype's value carries proves its condition again
+✓ a condition nothing proves is refused by wax verify --strict
+✓ a condition written with the parameter's own name is refused by wax verify --strict where nothing proves it
+✗ a definition whose condition names it is a type: got "/home/user/wax/data/wax-tests/3799/where_definition.wax line 2:6: refused by unknown name: nothing defines type_of, neither the program nor the library; did you mean eye_of?: type of one_only", expected "Type"
+✓ a value tested against a subtype is a bool, yes where the condition holds and no where it fails
+✓ a value tested against a subtype computes to its condition's truth there
+✓ a law that a negative int is of a subtype of nat is refused
+✓ a law that a function finds a negative int of a subtype of nat is refused
+✓ an int found of a subtype of nat is not negative
+✓ a binder giving a subtype's value is no fact about its argument: wax verify --strict refuses the call
+✗ an overload whose condition computes to no does not fit: got "/home/user/wax/data/wax-tests/3799/overload_condition.wax line 3:14: refused by condition: it == 1: type of pick(2)", expected "nat"
+✗ a condition written with operators: got "/home/user/wax/data/wax-tests/3799/where_operators.wax line 1:23: refused by argument type: no == takes (nat, int); the nearest:\n  ==(a: int, b: int) as bool, line 123 of prelude.wax\n  ==(a: float, b: float) as bool, line 144 of prelude.wax\n  ==(xs: list<T>, ys: any) as bool, line 48 of lists.wax\ndefine ==(a: nat, b: int) to take them: type of (nat where it == 1)", expected "Type"
+✓ a type with parameters
+✓ a text of one character is a char
+✗ a text of two characters is no char: got "", expected "refused by condition"
+✓ a char is a text where a text is wanted
+✓ a list of three is a vector of three
+✓ a list of two is no vector of three
+✓ a place inside a list is a position of it
+✓ a place past a list's end is no position of it
+✓ a value of the program's type is given where it is named, at the top of the program
+✗ a name a function's body sets is no constant, a set inside a branch too: got "", expected "refused by set again"
+✓ a name only the language's own functions set as their variable is the program's constant
+✗ a position proved in range from the loop's bounds leaves no check: got "total_is: Proved, rests on Fail", expected ""
+✗ a position one past the loop's own is proved from its bounds: got "steps_is: Proved, rests on Fail", expected ""
+✓ a position from a count taken before the list shrank is still checked when the program runs
+✗ a position of a list is a number that indexes it: got "/home/user/wax/data/wax-tests/3799/position_first.wax line 2:7: no first takes (list<int>, int); the nearest:\n  first(xs: list, i: where(int, (Call => it (Call >= it 1)))(xs)), line 1 of position_first.wax\n  first(m: map<K, V>) as V, line 88 of maps.wax\ndefine first(a: list<int>, b: int) to take them: print(first([5, 6, 7], 2))", expected "6"
+✓ a list's item at a for's place up to its count is proved in range, no check left
+✓ a list's item at an index below its count is proved in range, no check left
+✓ a subtype parameter read as its parent computes in a law
+✓ a subtype parameter passed on to the same subtype computes
+✓ a subtype parameter passed where its parent is wanted computes
+✓ a subtype of a subtype passed where the middle one is wanted computes
+✓ a subtype result read as its parent computes
+✓ a law over a subtype parameter computes the function at it
+✓ a parameter whose condition reads an earlier one computes
+✓ a list of a subtype's values computes
+✓ a field of a subtype computes
+✓ a constant of a subtype computes
+✗ a match's arms each entering a subtype are proved under their own case: got "r: Proved, rests on Fail", expected "r: Proved"
+✓ an arm entering a subtype is proved from its condition
+✓ the arm at no is proved from its condition's negation
+✓ an arm's computed value is proved from its condition
+✓ an arm's condition joins what a parameter's type knows
+✓ the rest after a return is proved from the return's condition's negation
+✓ an arm's condition proves no more than it says
+✓ laws over a new type of int are proved as over int
+✓ a law true through a new type's condition is proved of its values, not of every int
+— took 248 s
+— ran to its end
+✗ a parameter's condition proves the value made of it: got "function", expected "(name: text where #it > 0) -> char"
+✗ two vectors of one length: got "dot_is: /home/user/wax/data/wax-tests/19772/dot.wax line 3:1: the kernel refuses what typing made of this function: refused by value type: dot_is is declared a projection(·Subset, 1, dot(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), ·Subset.intro(list<nat>, n):(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat))))), list.item(nat, ·Subset.intro(int, int, 4, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 5, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 6, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), Equal.refl[1](bool, bool.yes)))) == 32, its value Equal.refl[1](int, projection(·Subset, 1, dot(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), ·Subset.intro(list<nat>, n):(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat))))), list.item(nat, ·Subset.intro(int, int, 4, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 5, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 6, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), Equal.refl[1](bool, bool.yes))))) is a projection(·Subset, 1, dot(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), ·Subset.intro(list<nat>, n):(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat))))), list.item(nat, ·Subset.intro(int, int, 4, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 5, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 6, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), Equal.refl[1](bool, bool.yes)))) == projection(·Subset, 1, dot(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), ·Subset.intro(list<nat>, n):(list.item(nat, ·Subset.intro(int, int, 1, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 2, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 3, Equal.refl[1](bool, bool.yes)), list.empty(nat))))), list.item(nat, ·Subset.intro(int, int, 4, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 5, Equal.refl[1](bool, bool.yes)), list.item(nat, ·Subset.intro(int, int, 6, Equal.refl[1](bool, bool.yes)), list.empty(nat)))), Equal.refl[1](bool, bool.yes)))): law dot_is: dot([1, 2, 3], [4, 5, 6]) == 32 := refl", expected ""
+✓ two vectors of two lengths are refused
+✓ an append of two vectors is a vector of the two lengths' sum
+✗ an append of two vectors is no vector of another length: got "", expected "refused by condition"
+✓ a vector goes where a list of its items' type is wanted
+✓ a function that is not injective is refused as one
+✓ a function value over a subtype computes
+✓ a value narrowed by an if computes where the subtype is wanted
+✗ an overload chosen by a condition computes: got "r: /home/user/wax/data/wax-tests/19772/strip_overload.wax line 3:1: the kernel refuses what typing made of this function: refused by value type: r is declared a pick(1) == 10, its value Equal.refl[1](int, pick(1)) is a pick(1) == pick(1): law r: pick(1) == 10 := refl", expected "r: Proved"
+✓ a name given a subtype's value in a block computes
+✓ a recursive function over a subtype computes
+✓ a value narrowed by an if statement computes where a return gives it to the subtype
+— took 46 s
+— ran to its end
