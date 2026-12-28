@@ -19,12 +19,8 @@ theorem share_is {a b : Int} (one : 0 ≤ a ∧ a < 2 ^ 61) (two : 0 < b ∧ b �
   have most : a / b ≤ a := Int.ediv_le_self b one.1
   have q : inWord (a.tdiv b) = true := by rw [is]; exact small
   have one_small : inWord 1 = true := small
-  have more : inWord (a.tdiv b + 1) = true := by rw [is]; exact small
-  have less : inWord (a.tdiv b - 1) = true := by rw [is]; exact small
-  have := (euclidean_is (kept := a.tdiv b) (at_positive := a.tdiv b - 1) (at_negative := a.tdiv b + 1) r two.1 b_small)
-  rw [ite_eq_left low] at this
   rw [← is]
-  small_does [↓small_same.calls, show ¬ b = 0 by omega, a_small, b_small, q, Int.natAbs_tmod a b ▸ word_said r, Int.natAbs_tdiv a b ▸ word_said q, ↓(small_sum q one_small more).calls, ↓(small_difference q one_small less).calls, ↓this.calls]
+  small_does [↓small_same.calls, show ¬ b = 0 by omega, a_small, b_small, q, Int.natAbs_tmod a b ▸ word_said r, Int.natAbs_tdiv a b ▸ word_said q, ↓(small_not_below r (small : inWord 0 = true)).calls, low]
 section
 variable {a b : Int} {state : State} {post : Post}
 theorem share_does (h : 0 ≤ a ∧ a < 2 ^ 61 ∧ 0 < b ∧ b ≤ 2 ^ 61) : Calls inWords (key% "÷ (int, int) -> int") [.int a, .int b] state post ↔ post (.value (.int (a / b))) state := (share_is ⟨h.1, h.2.1⟩ h.2.2).calls _ _

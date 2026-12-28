@@ -60,12 +60,11 @@ theorem int_slot_fixed (n size : Int) : ∃ value, Integral value ∧ Fixed (key
   exact (slot_is _).ends_so fun _ _ ⟨is, given⟩ => ⟨by rw [is], given⟩
 /-- What is left of a division is a number, where the division ends at all. -/
 theorem remainder_fixed (a b : Int) : ∃ n, Fixed (key% "% (int, int) -> int") [.int a, .int b] (.int n) := by
-  have euclid (r kept at_positive at_negative : Int) : ∃ n, Gives exported (key% "euclidean (int, int, int, int, int) -> int") [.int r, .int b, .int kept, .int at_positive, .int at_negative] (.int n) := by
-    by_cases low : 0 ≤ r
-    · exact ⟨kept, by word_does [↓(at_least _ _).calls, ↓(above _ _).calls, low]⟩
-    by_cases high : 0 < b
-    · exact ⟨at_positive, by word_does [↓(at_least _ _).calls, ↓(above _ _).calls, low, high]⟩
-    · exact ⟨at_negative, by word_does [↓(at_least _ _).calls, ↓(above _ _).calls, low, high]⟩
+  have turned : Gives exported (key% "- (int) -> int") [.int b] (.int (0 - b)) := by word_does [↓(subtracted _ _).calls]
+  have sized : ∃ n, Gives exported (key% "abs (int) -> int") [.int b] (.int n) := by
+    by_cases low : b < 0
+    · exact ⟨0 - b, by word_does [↓(below _ _).calls, low, ↓turned.calls]⟩
+    · exact ⟨b, by word_does [↓(below _ _).calls, low]⟩
   have zero : Gives exported (key% "ZERO_DIVISION () -> text") [] (.text "divide by zero") := by word_does []
   by_cases none_ : b = 0
   · subst none_
@@ -74,8 +73,12 @@ theorem remainder_fixed (a b : Int) : ∃ n, Fixed (key% "% (int, int) -> int") 
     straight [↓(same_ints _ _).calls, ↓zero.calls]
     ending raises _ _
     exact fun _ _ is => is.elim
-  · obtain ⟨n, is⟩ := euclid (a.tmod b) (a.tmod b) (a.tmod b + b) (a.tmod b - b)
-    have gives : Gives exported (key% "% (int, int) -> int") [.int a, .int b] (.int n) := by word_does [↓(same_ints _ _).calls, none_, ↓(added _ _).calls, ↓(subtracted _ _).calls, ↓is.calls]
+  · obtain ⟨size, is⟩ := sized
+    have gives : ∃ n, Gives exported (key% "% (int, int) -> int") [.int a, .int b] (.int n) := by
+      by_cases low : 0 ≤ a.tmod b
+      · exact ⟨a.tmod b, by word_does [↓(same_ints _ _).calls, none_, ↓(at_least _ _).calls, low]⟩
+      · exact ⟨a.tmod b + size, by word_does [↓(same_ints _ _).calls, none_, ↓(at_least _ _).calls, low, ↓is.calls, ↓(added _ _).calls]⟩
+    obtain ⟨n, gives⟩ := gives
     exact ⟨n, fun state => (gives.calls _ _).mpr ⟨rfl, rfl⟩⟩
 /-- A text's hash after one more byte. -/
 noncomputable def hashStep (size hash : Int) (byte : UInt8) : Int :=

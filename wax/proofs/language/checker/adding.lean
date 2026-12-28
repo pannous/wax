@@ -23,11 +23,9 @@ theorem parted_ints {a b : Int} (low : 0 ≤ a) (some_ : 0 < b) : Gives exported
   have rest : a.tmod b = a % b := Int.tmod_eq_emod_of_nonneg low
   have goes : a.tdiv b = a / b := Int.tdiv_eq_ediv_of_nonneg low
   have rest_low : 0 ≤ a.tmod b := rest ▸ Int.emod_nonneg a (show b ≠ 0 by omega)
-  have euclid (kept at_positive at_negative : Int) : Gives exported (key% "euclidean (int, int, int, int, int) -> int") [.int (a.tmod b), .int b, .int kept, .int at_positive, .int at_negative] (.int kept) := by
-    word_does [↓(at_least _ _).calls]; omega
   have here : ¬ b = 0 := by omega
   rw [← rest, ← goes]
-  constructor <;> word_does [↓(same_ints _ _).calls, here, ↓(added _ _).calls, ↓(subtracted _ _).calls, ↓(euclid _ _ _).calls]
+  constructor <;> word_does [↓(same_ints _ _).calls, here, ↓(at_least _ _).calls, rest_low]
 theorem parted_is (a b : Nat) (some_ : 0 < b) : Gives exported (key% "% (int, int) -> int") [.int a, .int b] (.int (a % b : Nat)) ∧ Gives exported (key% "÷ (int, int) -> int") [.int a, .int b] (.int (a / b : Nat)) := by
   have := parted_ints (a := a) (b := b) (by omega) (by omega)
   simpa only [Int.natCast_emod, Int.natCast_ediv] using this
