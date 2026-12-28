@@ -892,7 +892,7 @@ widened_type(name: Node, s: TypingState) as Term? := (widening_of(name, s) ?? re
 # the name holds the type these and its last widening join in, any where that is a union, or the collection it holds has items of it; no where that is no news, and for a parameter, whose type its function or the call gives
 widened(name: Node, types: list<Term?>, at: Node, s: TypingState, collection: Term? = ø) as bool := {
 	late = widened_type(name, s)
-	joined = filled(s.el, joined_all(types + [if collection == ø or late == ø then late else arguments(late!).last].compact(), s) ?? return no)
+	joined = filled(s.el, joined_all(types + [if collection == ø or late == ø then late else arguments(late!).last].filter(type => type != ø), s) ?? return no)
 	item = if is_union(joined) then ANY_TERM else joined
 	type = if collection == ø then item else apply_all(head(collection!), arguments(collection!).take(#arguments(collection!) - 1) + [item])
 	if is_bound(name, DefinitionKind.Parameter) or place_key(defined_at(name)) in s.fixed or has_unknowns(type, s.el) or late == type then no else { s.widened.add(WiderType(place_key(defined_at(name)), type, at)); yes }
