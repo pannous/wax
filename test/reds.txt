@@ -37,7 +37,6 @@ test_node_wanted.wax: a built list equals the written one: separated
 test_pair_wanted.wax: a group of pairs in round brackets is a named tuple
 test_pair_wanted.wax: named = (a:1 b:2 c:3)
 test_pipe_wanted.wax: (f|g)(x) is g(f(x))
-test_pipe_wanted.wax: piping into the library words: 2|square|root is root(square(2))
 test_proof_wanted.wax: a by in a let proves the statement its name is declared
 test_proof_wanted.wax: a by names a law the program does not define
 test_proof_wanted.wax: a call's proof may name a letter its arguments' types give
