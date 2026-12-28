@@ -145,7 +145,7 @@ partial def accepted (program : Program) (places : Places) (entries : List Entry
 /-- What is found in some code and in the code inside it. -/
 partial def everywhere (found : instr → Option α) (code : List instr) : List α := code.flatMap fun i => (found i).toList ++ match i with
   | .IF _ one other => everywhere found one ++ everywhere found other
-  | .BLOCK _ inside | .LOOP _ inside => everywhere found inside
+  | .BLOCK _ inside | .LOOP _ inside | .TRY_TABLE _ _ inside => everywhere found inside
   | _ => []
 /-- The functions that run where these are called, by name. -/
 partial def reached (body : funcidx → Option func) (there : List funcidx) : List funcidx → List funcidx
@@ -158,7 +158,7 @@ def standing (places : List funcidx) (entries : List Entry) : List Entry := entr
 /-- The first of this in some code or in the code inside it. -/
 partial def seek (found : List instr → Option α) : List instr → Option α
   | [] => none
-  | i :: rest => found (i :: rest) <|> (match i with | .IF _ one other => seek found one <|> seek found other | .BLOCK _ inside | .LOOP _ inside => seek found inside | _ => none) <|> seek found rest
+  | i :: rest => found (i :: rest) <|> (match i with | .IF _ one other => seek found one <|> seek found other | .BLOCK _ inside | .LOOP _ inside | .TRY_TABLE _ _ inside => seek found inside | _ => none) <|> seek found rest
 /-- The global that says where a module's functions start in the table. -/
 def baseOfTable (m : module_) : Option globalidx := m.funcs.findSome? fun f => seek (fun | .GLOBAL_GET x :: .CONST (.I32 _) :: .BINOP (.inn .I32) (.int .ADD) :: _ => some x | _ => none) f.body
 /-- The texts the module's code makes where it reads them, each with the struct a text is, its bytes' array and their data segment. -/
@@ -168,7 +168,7 @@ where made : List instr → List (String × Listing × dataidx)
   | i :: rest => (match i :: rest with
     | .ARRAY_NEW_DATA items data :: .CONST _ :: .CONST _ :: .CONST _ :: .STRUCT_NEW place :: _ => match (m.datas[data.toNat]?).bind fun d => String.fromUTF8? ⟨d.bytes.toArray⟩ with | some t => [(t, ⟨place, items⟩, data)] | none => []
     | .IF _ one other :: _ => made one ++ made other
-    | .BLOCK _ inside :: _ | .LOOP _ inside :: _ => made inside
+    | .BLOCK _ inside :: _ | .LOOP _ inside :: _ | .TRY_TABLE _ _ inside :: _ => made inside
     | _ => []) ++ made rest
 /-- The functions a form makes values of, each with the variables it keeps. -/
 partial def closedIn : Language.Forms.Form → List (String × List String)
@@ -448,7 +448,7 @@ partial def filledIn : Language.Forms.Form → List (String × Language.Forms.Fo
 partial def fillsOf : List instr → List globalidx
   | .GLOBAL_SET x :: .GLOBAL_GET y :: .DROP :: rest => if x = y then x :: fillsOf rest else fillsOf rest
   | .IF _ one other :: rest => fillsOf one ++ fillsOf other ++ fillsOf rest
-  | .BLOCK _ inside :: rest | .LOOP _ inside :: rest => fillsOf inside ++ fillsOf rest
+  | .BLOCK _ inside :: rest | .LOOP _ inside :: rest | .TRY_TABLE _ _ inside :: rest => fillsOf inside ++ fillsOf rest
   | _ :: rest => fillsOf rest
   | [] => []
 /-- The variables no export names, each with its global and type: the program's statements and its functions fill them in the order the emitted code does, two of one word
@@ -523,7 +523,8 @@ elab "compiled_functions " name:ident file:str out:(left_out_names)? : command =
   let lists := lists.filterMap fun (name, made) => (typeNamed (program.functions.map (·.key)) shapes classes name).bind fun | .list item => some (item, made) | _ => none
   let refusals := [(itemRead, noSuchItem), (itemPopped, noItemLeft)].filterMap fun (wanted, said) => (helpers.findSome? fun (operation, _, f) => if operation = wanted then f.body.findSome? fun | .IF _ code _ => some code | _ => none else none).map (said, ·)
   let literals := literalsOf m
-  let places : Places := ⟨slow, texts, builtOf m texts shapes, (literals.head?).map (·.2.1), literals.map fun (t, _, data) => (t, data), (m.imports.filter fun i => match i.externtype_ with | .FUNC _ => true | _ => false).zipIdx.map fun (i, place) => (i.name_, UInt32.ofNat place), (names.lookup "raise_text").map UInt32.ofNat, (names.lookup "equal(text, text) → bool").map UInt32.ofNat, (names.lookup "joined(text, text) → text").map UInt32.ofNat, shapes, classes, lists, refusals, boundsOf program, [], [], [], [], closingOf m, baseOfTable m, tabledOf m, [], boxesOf m, ((rootOf (typesOf m)).map (·.1)).getD 0⟩
+  let catching := m.funcs.findSome? fun f => seek (fun | .BLOCK (._IDX caught) (.TRY_TABLE _ (.CATCH x _ :: _) _ :: _) :: _ => some (x, caught) | _ => none) f.body
+  let places : Places := ⟨slow, texts, builtOf m texts shapes, (literals.head?).map (·.2.1), literals.map fun (t, _, data) => (t, data), (m.imports.filter fun i => match i.externtype_ with | .FUNC _ => true | _ => false).zipIdx.map fun (i, place) => (i.name_, UInt32.ofNat place), (names.lookup "raise_text").map UInt32.ofNat, catching, (names.lookup "equal(text, text) → bool").map UInt32.ofNat, (names.lookup "joined(text, text) → text").map UInt32.ofNat, shapes, classes, lists, refusals, boundsOf program, [], [], [], [], closingOf m, baseOfTable m, tabledOf m, [], boxesOf m, ((rootOf (typesOf m)).map (·.1)).getD 0⟩
   /- the constants computed once: a function of no parameters that asks a global whether another holds its number -/
   let known := moduleOf program places []
   let places : Places := { places with kept := program.functions.flatMap fun f => match numbered known 100 [] f.body with
@@ -639,7 +640,7 @@ elab "compiled_functions " name:ident file:str out:(left_out_names)? : command =
     let row := mkConst ``Row
     let cases := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder, .both, .either, .differing, .shift_left, .shift_right].map fun r => toExpr (slow r)
     let slow := Expr.lam `row row (mkAppN (mkConst ``Row.rec [1]) (#[.lam `row row (mkConst ``funcidx) .default] ++ cases.toArray ++ #[.bvar 0])) .default
-    let write (part : Name) (places : Places) := defined (part ++ `places) (mkConst ``Places) (mkAppN (mkConst ``Places.mk) #[slow, toExpr places.texts, toExpr places.built, toExpr places.spelling, toExpr places.literals, toExpr places.outward, toExpr places.raise, toExpr places.equal, toExpr places.join, toExpr places.cases, toExpr places.classes, toExpr places.lists, toExpr places.refusals, toExpr places.bounds, toExpr places.wants, toExpr places.kept, toExpr places.shared, toExpr places.closures, toExpr places.closing, toExpr places.base, toExpr places.table, toExpr places.kinds, toExpr places.boxes, toExpr places.root])
+    let write (part : Name) (places : Places) := defined (part ++ `places) (mkConst ``Places) (mkAppN (mkConst ``Places.mk) #[slow, toExpr places.texts, toExpr places.built, toExpr places.spelling, toExpr places.literals, toExpr places.outward, toExpr places.raise, toExpr places.catching, toExpr places.equal, toExpr places.join, toExpr places.cases, toExpr places.classes, toExpr places.lists, toExpr places.refusals, toExpr places.bounds, toExpr places.wants, toExpr places.kept, toExpr places.shared, toExpr places.closures, toExpr places.closing, toExpr places.base, toExpr places.table, toExpr places.kinds, toExpr places.boxes, toExpr places.root])
     write name.getId places
     /- the two halves of a module that keeps big ints: the runtime, which is what its slow words call, with the variables and constants that code reads, and the program -/
     let slows := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder].map places.slow
