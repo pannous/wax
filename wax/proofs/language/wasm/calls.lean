@@ -220,6 +220,8 @@ structure Heap (functions : Array funcinst) where
   /-- where the program's memory is, and the data segments of the start -/
   memory : memaddr
   start : Array datainst
+  /-- the tag of the exceptions its raises throw -/
+  tag : tagaddr
   functions_kept : ready s → s.FUNCS = functions
   small : ready s → Small word.toBitVec.toInt → (holds s word n ↔ word.toBitVec.toInt = n)
   /-- A word that stands for a number is not among the lowest: it is a small int or a big one's place above them. -/
@@ -248,7 +250,7 @@ structure Heap (functions : Array funcinst) where
   text_held : text s v t → ∃ address, v = .ref (.REF_STRUCT_ADDR address)
   /-- A text is such a struct, its bytes in the array from its start on. -/
   text_there : spelling = some made → ready s → text s v t → ∃ address type array start size more held, v = .ref (.REF_STRUCT_ADDR address) ∧
-    s.STRUCTS[address]? = some ⟨type, #[.val (.ref (.REF_ARRAY_ADDR array)), .val (number (.I32 start)), .val (number (.I32 size)), more]⟩ ∧ size.toNat = t.toUTF8.size ∧ start.toNat + size.toNat ≤ 2 ^ 32 ∧
+    s.STRUCTS[address]? = some ⟨type, #[.val (.ref (.REF_ARRAY_ADDR array)), .val (number (.I32 start)), .val (number (.I32 size)), more]⟩ ∧ types made.place = some type ∧ size.toNat = t.toUTF8.size ∧ start.toNat + size.toNat ≤ 2 ^ 32 ∧
     s.ARRAYS[array]? = some held ∧ ∀ (i : Nat) (b : byte), t.toUTF8.toList[i]? = some b → held.FIELDS[start.toNat + i]? = some (.pack (.PACK .I8 (UInt64.ofNat b.toNat)))
   /-- What the program does with its own disturbs nothing else. -/
   own : ready s → Own (frozenOf cases closing closures boxes) (holder classes lists) types constants shared holds text s s' → ready s' ∧ (∀ word n, holds s word n → holds s' word n) ∧ ∀ v t, text s v t → text s' v t
@@ -289,7 +291,7 @@ theorem Heap.box_frozen {heap : Heap functions} {item : Ty} (known : heap.boxes.
   List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, lookup_mem known, rfl⟩)))
 
 /-- An exception of this store carries this text, as a raise throws it: the value raised and its text, here one. -/
-def Heap.raised (s : Memory) (exception : exnaddr) (t : String) : Prop := ∃ tag v, s.EXNS[exception]? = some ⟨tag, #[v, v]⟩ ∧ heap.text s v t
+def Heap.raised (s : Memory) (exception : exnaddr) (t : String) : Prop := ∃ v, s.EXNS[exception]? = some ⟨heap.tag, #[v, v]⟩ ∧ heap.text s v t
 
 /-- From a store to a later one, still in order, each word stands for the number it stood for. -/
 def Heap.Later (before after : Memory) : Prop :=
@@ -356,12 +358,13 @@ def Heap.Joins (heap : Heap functions) (m : moduleinst) (x : funcidx) : Prop :=
 /-- A function that throws its text twice, as the value raised and as its text, raises it. -/
 theorem raises_text {heap : Heap functions} (at_address : m.FUNCS[x.toNat]? = some address) (found : functions[address]? = some callee) (typed : expanddt callee.TYPE = some (.FUNC [one] gives))
     (code : callee.CODE = .wasm ⟨place, [], [.LOCAL_GET 0, .LOCAL_GET 0, .THROW x']⟩)
-    (tagged : ∀ (s : Memory) locals, heap.ready s → ∃ tag type a b, tag_z (s, ⟨locals, callee.MODULE⟩) x' = some tag ∧ as_deftype tag.TYPE = some type ∧ expanddt type = some (.FUNC [a, b] [])) : heap.Raises m x := by
+    (carried : callee.MODULE.TAGS[x'.toNat]? = some heap.tag) (tagged : ∀ (s : Memory) locals, heap.ready s → ∃ tag type a b, tag_z (s, ⟨locals, callee.MODULE⟩) x' = some tag ∧ as_deftype tag.TYPE = some type ∧ expanddt type = some (.FUNC [a, b] [])) : heap.Raises m x := by
   refine ⟨address, at_address, fun {d s own under v t type rest after outcome} ready is h => ?_⟩
   obtain ⟨lower, between, inside, _, body, fallen, _, _⟩ := reference_ends (arguments := [v]) (by rw [heap.functions_kept ready]; exact found) typed code rfl h
   have thrown := straight_ends (code := [.LOCAL_GET 0, .LOCAL_GET 0]) (rest := [.THROW x']) (stack := []) (stack' := [v, v]) rfl body
-  obtain ⟨under', held, next, given, shape, ⟨values, tag, tag_type, takes, tag_place, tag_known, is_type, expands, size, rfl, rfl, rfl⟩, thrown⟩ := follows.ends rfl rfl thrown
+  obtain ⟨under', held, next, given, shape, ⟨values, tag, tag_type, takes, tag_place, tag_known, is_type, expands, at_tag, size, rfl, rfl, rfl⟩, thrown⟩ := follows.ends rfl rfl thrown
   obtain ⟨tag', type', a, b, known, is_type', expands'⟩ := tagged s _ ready
+  cases at_tag.symm.trans carried
   cases tag_known.symm.trans known
   cases is_type.symm.trans is_type'
   cases expands.symm.trans expands'
@@ -369,9 +372,9 @@ theorem raises_text {heap : Heap functions} (at_address : m.FUNCS[x.toNat]? = so
   obtain rfl : [v, v] = values := (List.map_inj_right fun _ _ => one_value).mp same
   obtain ⟨rfl, rfl⟩ := ends_thrown thrown
   obtain ⟨rfl, rfl⟩ := fallen (.inr ⟨_, rfl⟩)
-  have apart := heap.own ready (.thrown #[⟨tag_place, #[v, v]⟩])
-  have later : heap.Quiet s { s with EXNS := s.EXNS ++ #[⟨tag_place, #[v, v]⟩] } := ⟨⟨⟨apart.1, apart.2.1, apart.2.2, fun _ _ h _ => h, fun _ _ h => h⟩, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ _ _ => rfl⟩, fun _ is => is.as rfl rfl⟩
-  exact ⟨_, _, later, ⟨tag_place, v, by simp [add_exninst, exninst_z], later.later.2.2.1 _ _ is⟩, rfl, rfl⟩
+  have apart := heap.own ready (.thrown #[⟨heap.tag, #[v, v]⟩])
+  have later : heap.Quiet s { s with EXNS := s.EXNS ++ #[⟨heap.tag, #[v, v]⟩] } := ⟨⟨⟨apart.1, apart.2.1, apart.2.2, fun _ _ h _ => h, fun _ _ h => h⟩, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ _ _ => rfl⟩, fun _ is => is.as rfl rfl⟩
+  exact ⟨_, _, later, ⟨v, by simp [add_exninst, exninst_z], later.later.2.2.1 _ _ is⟩, rfl, rfl⟩
 rests_on raises_text
 
 /-- An operation as emitted: its guard on the stack, the slow word called where it says so, else the machine's result. -/

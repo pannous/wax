@@ -932,7 +932,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
   | @written made t _ n _ _ _ spelled known size_is =>
     intro pins d state s locals stack rest final outcome _ ready good h
     rw [carries.serves.spelling] at spelled
-    obtain ⟨items, place, items_is, place_is, arrays, structs⟩ := carries.serves.spelled _ spelled
+    obtain ⟨items, place, items_is, place_is, arrays, structs, _⟩ := carries.serves.spelled _ spelled
     obtain ⟨segment, at_data, there⟩ := carries.serves.literals _ _ known s ready
     obtain ⟨quiet, is⟩ := written_quiet (t := t) ready spelled items_is place_is size_is
     have h := written_ends (stack := stack) arrays structs at_data there rfl (by rw [size_is, _root_.Wasm.ByteArray.toList_eq_data_toList]; rfl) h
@@ -1562,7 +1562,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     cases none
     cases value with | text is =>
     rw [carries.serves.spelling] at spelled
-    obtain ⟨address, type, array, start, size, more, held, rfl, at_struct, size_is, bound, _, _⟩ := heap.text_there spelled later1.1 is
+    obtain ⟨address, type, array, start, size, more, held, rfl, at_struct, _, size_is, bound, _, _⟩ := heap.text_there spelled later1.1 is
     have wide : size.toUInt64.toBitVec.toInt = (size.toNat : Int) := by
       have := size.toNat_lt
       show (BitVec.toInt _) = _
@@ -1587,7 +1587,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     · exact .unsaid give1 much
     have inside := byte_inside (said_on_machine carries.machine fits)
     rw [carries.serves.spelling] at spelled
-    obtain ⟨address, type, array, start, size, more, held, rfl, at_struct, size_is, bound, at_array, bytes⟩ := heap.text_there spelled later1.1 is
+    obtain ⟨address, type, array, start, size, more, held, rfl, at_struct, _, size_is, bound, at_array, bytes⟩ := heap.text_there spelled later1.1 is
     have places := good1.size_is.symm ▸ sizes
     have length : text.toUTF8.toList.length = text.toUTF8.size := by rw [_root_.Wasm.ByteArray.toList_eq_data_toList]; rfl
     obtain ⟨b, at_byte⟩ : ∃ b, text.toUTF8.toList[at_.toNat]? = some b := ⟨_, List.getElem?_eq_getElem (by omega)⟩

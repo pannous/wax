@@ -119,7 +119,7 @@ theorem started (numbers : layout.Numbers mine other functions first) (named : (
     (none_own : ∀ x ∈ places.started, ¬ mine.has (address m x) ∧ ¬ other.has (address m x)) : layout.Starts numbers m places := by
   have typed_at {x : typeidx} : layout.types x = m.TYPES[x.toNat]? := congrFun types x
   have spells {made : Listing} {t : String} {v : Option val} (spelling : places.spelling = some made) (few : t.toUTF8.size < 2 ^ 32) (same : text_seen first v = text_meant first m made t v) :
-      v = some (.ref (.REF_STRUCT_ADDR (pointed v))) ∧ first.spells (.ref (.REF_STRUCT_ADDR (pointed v))) t := by
+      v = some (.ref (.REF_STRUCT_ADDR (pointed v))) ∧ layout.spells first (.ref (.REF_STRUCT_ADDR (pointed v))) t := by
     simp only [text_seen, text_meant, Prod.mk.injEq] at same
     obtain ⟨is, struct, array⟩ := same
     simp only [shapes_written, Bool.and_eq_true] at shapes
@@ -128,7 +128,7 @@ theorem started (numbers : layout.Numbers mine other functions first) (named : (
     obtain ⟨array_type, array_known, _⟩ := bytes_are loaded bytes
     simp only [struct_of, struct_known, Option.map_some] at struct
     simp only [array_of, array_known, Option.map_some] at array
-    refine ⟨is, _, _, _, 0, _, _, _, rfl, struct, ?_, ?_, array, ?_, ?_, ?_⟩
+    refine ⟨is, _, _, _, 0, _, _, _, rfl, struct, ?_, ?_, array, ?_, ?_, ?_, fun one is => ?_⟩
     · simp only [UInt32.toNat_ofNat']; exact Nat.mod_eq_of_lt few
     · simp only [UInt32.toNat_ofNat', Nat.mod_eq_of_lt few, show (0 : u32).toNat = 0 from rfl, Nat.zero_add]; exact Nat.le_of_lt few
     · intro i b is
@@ -136,6 +136,7 @@ theorem started (numbers : layout.Numbers mine other functions first) (named : (
       simp only [lettered, List.getElem?_toArray, List.getElem?_map, show (0 : u32).toNat = 0 from rfl, Nat.zero_add, is, Option.map_some]
     · rw [nothing.1]; simp
     · rw [nothing.2]; simp
+    · cases (named.spelling.symm.trans spelling).symm.trans is; exact typed_at.trans struct_known
   constructor
   · intro t x known
     have member := lookup_mem known

@@ -12,7 +12,7 @@ set_option linter.unusedSectionVars false
 theorem refuses_text {heap : Heap functions} {m : moduleinst} (raises : heap.Raises m place) (shaped : heap.Shaped m places) (finds : heap.Finds m places) (known : heap.spelling = some made)
     (literal : places.literals.lookup t = some x) (size : n.toNat = t.toUTF8.size) : heap.Refuses m (text_code made x n ++ [.CALL place, .UNREACHABLE]) t := by
   intro d s locals after outcome ready h
-  obtain ⟨items, struct, items_is, struct_is, arrays, structs⟩ := shaped.spelled made known
+  obtain ⟨items, struct, items_is, struct_is, arrays, structs, _⟩ := shaped.spelled made known
   obtain ⟨segment, at_data, there⟩ := finds.literals t x literal s ready
   obtain ⟨quiet, is⟩ := written_quiet (t := t) ready known items_is struct_is size
   have h := written_ends (stack := []) arrays structs at_data there rfl (by rw [size, _root_.Wasm.ByteArray.toList_eq_data_toList]; rfl) h
@@ -77,6 +77,7 @@ def of (m : moduleinst) (places : Places) (base : u32) (start : Array datainst)
   boxes := places.boxes
   memory := (m.MEMS[0]?).getD 0
   start := start
+  tag := (m.TAGS[0]?).getD 0
   frozen := frozenOf places.cases places.closing places.closures places.boxes
   separate := separate
 
