@@ -85,7 +85,7 @@ structure Says : Prop where
   level : ∀ name ∈ pattern.level.parameters, name ∈ pattern.names
 /-- What lets it in: its parameters are types, and each field a type of its level, by the rules alone where nothing is declared; no field lies above it but in a proposition; it is taken apart no further than its cases allow; and where it has one case, that holds no value of it and nothing above it. -/
 structure Right : Prop where
-  says : pattern.Says
+  said : pattern.Says
   distinct : pattern.names.Nodup
   apart : pattern.ids.Nodup
   params : Typed World.empty .none (.gathered true pattern.params pattern.param (.sort .zero)) (.gathered false pattern.params pattern.param (.sort (.successor .zero)))

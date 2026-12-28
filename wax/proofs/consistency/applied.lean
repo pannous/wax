@@ -1,5 +1,5 @@
 /- Closed functions of MetaLean that take what a context holds: what they are given, and what they are then. -/
-import sound
+import chains
 namespace Language.Kernel
 open Metalean
 
@@ -97,4 +97,29 @@ theorem closed_fewer (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) {Δ : Ctx ζ ℓ 0 
       have is := appList_fits (f := f) (xs := fun place : Fin k => args[place.val]'(long ▸ place.isLt)) long fun place => List.getElem?_eq_getElem _
       rw [is] at typed
       exact ⟨_, _, typed.uniqTy sane good (closed_inverted sane good (T := .forallE t T) function_ typed).2⟩
+/-- What a list of parameters is, place by place. -/
+def listed {count : Nat} (args : List (Expr ζ ℓ n)) : Subst ζ ℓ count n := fun place => args[place.val]?.getD .prop
+theorem listed_fits {f : Expr ζ ℓ n} {count : Nat} {args : List (Expr ζ ℓ n)} (long : args.length = count) : f.appList args = f.apps (listed (count := count) args) :=
+  appList_fits long fun place => by rw [listed, List.getElem?_eq_getElem (long ▸ place.isLt)]; rfl
+/-- What a closed function is given, where neither the whole nor what it gives is a function, is all it takes. -/
+theorem closed_given (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) {Δ : Ctx ζ ℓ 0 k} {T : Expr ζ ℓ k} {f A : Expr ζ ℓ n} {args : List (Expr ζ ℓ n)} (function_ : E[Γ] ⊢ f : (Δ.pi T).wkClosed) (never : ∀ domain body, ¬ E[Γ] ⊢ A ≡ .forallE domain body typ) (gives : ∀ xs, E[Γ] ⊢ xs ⊣ Δ → ∀ domain body, ¬ E[Γ] ⊢ T.subst xs ≡ .forallE domain body typ) (typed : E[Γ] ⊢ f.appList args : A) :
+    args.length = k ∧ f.appList args = f.apps (listed (count := k) args) ∧ E[Γ] ⊢ (listed args : Subst ζ ℓ k n) ⊣ Δ ∧ E[Γ] ⊢ f.appList args : T.subst (listed args) := by
+  have enough : ¬ args.length < k := fun low => let ⟨_, _, same⟩ := closed_fewer sane good function_ typed low; never _ _ same
+  have all : args.length = k := by
+    by_contra more
+    have split := (List.take_append_drop k args).symm
+    rw [split, appList_append] at typed
+    obtain ⟨_, first⟩ := appList_head typed
+    rw [listed_fits (count := k) (f := f) (by simp; omega)] at first typed
+    obtain ⟨fit, given_⟩ := closed_inverted sane good function_ first
+    have := congrArg List.length (Chain.stuck sane good (gives _ fit) given_ typed)
+    simp at this; omega
+  rw [listed_fits all] at typed ⊢
+  obtain ⟨fit, given_⟩ := closed_inverted sane good function_ typed
+  exact ⟨all, rfl, fit, given_⟩
+/-- A function given a list, the last apart where there is one more. -/
+theorem listed_held {f : Expr ζ ℓ n} {count : Nat} {more : Bool} {args : List (Expr ζ ℓ n)} (long : args.length = count + more.toNat) : f.appList args = if more then (f.apps (listed (count := count) args)).app (args[count]?.getD .prop) else f.apps (listed (count := count) args) := by
+  cases more with
+  | false => exact listed_fits long
+  | true => rw [listed_fits (count := count + 1) long, Expr.apps_last]; rfl
 end Language.Kernel

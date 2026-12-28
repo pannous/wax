@@ -3,6 +3,7 @@ import applied
 import chains
 namespace Language.Kernel
 open Metalean
+open scoped Metalean.Domain
 
 /-- Such a type by its counts: how many level parameters and parameters it has, its cases, how many fields each holds and which hold a value of the type after them, the level it lies in, and whether it is a proposition that holds what lies above it. -/
 structure Template where
@@ -325,6 +326,10 @@ theorem eta (at_ : (E.get η).block = text.block) (sane : E ⊢ ok) (good : E[Γ
   have type_is := kind_at (η := η) (levels := levels) (ps := ps) lone case
   have := Defeq.etaStruct (E := E) (Γ := Γ) (maj := of) (a := args η levels ps) (is := h.indices) h ((args_same (η := η) at_ params).params) (fun i => i.elim0) (type_is.symm ▸ of_) (by rw [is, type_is]; exact made_)
   rw [is, type_is] at this; exact this.symm
+/-- The type is no function's. -/
+theorem kind_never (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) {domain : Expr ζ ℓ n} {body : Expr ζ ℓ (n + 1)} : ¬ E[Γ] ⊢ kind η levels ps ≡ .forallE domain body typ := fun same => by
+  have e := congrArg unpack (typeValue_eq sane good same)
+  simp [value, kind, IndArgs.ind, eval_eq E Γ (.ind ..), eval_pi, pi, evaluate, inductiveCode] at e
 
 /-! ### Its words as closed functions of all they take -/
 
@@ -400,6 +405,17 @@ theorem cased_is (at_ : (E.get η).block = text.block) (sane : E ⊢ ok) (good :
     rw [called_subst, made_subst] at this
     have := (Defeq.defeqDF is this)
     refine this.trans (made_same at_ sane good fit fun is => absurd is holds)
+
+/-- A value of a type of one case is the case, given its fields. -/
+theorem eta_cased (at_ : (E.get η).block = text.block) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (right : text.Right E) (lone : t.lone = true) (case : Fin t.cases) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (of_ : E[Γ] ⊢ of : kind η levels ps) :
+    E[Γ] ⊢ of ≡ cased text η levels case (Fin.append ps fun place => .proj place of) .prop : kind η levels ps := by
+  have never : t.holds case = false := (of_decide_eq_true lone).2.1 case
+  have eta_ := eta (held := .prop) at_ sane good lone case params of_
+  have lead : leading (Fin.append ps fun place : Fin (t.fields case) => .proj place of) = ps := funext fun p => Fin.append_left _ _ p
+  have cased_ := cased_is (held := .prop) at_ sane good right (made_inverted at_ sane good eta_.right).1 fun is => absurd (never.symm.trans is) nofun
+  rw [lead] at cased_
+  exact eta_.trans cased_.symm
+theorem Text.taken_of_is (case : Fin t.cases) (place : Fin (t.fields case)) : text.taken_of levels ps case place of = ((text.field case place){levels}).subst (Fin.append ps fun before : Fin place => .proj before of) := rfl
 
 /-! ### Its recursor, a function of its parameters, of what is to be shown, of what shows it at each case, and of a value -/
 
@@ -683,6 +699,91 @@ theorem recursor_computes (at_ : (E.get η).block = text.block) (sane : E ⊢ ok
   have join {a b c : Expr ζ ℓ n} {A B : Expr ζ ℓ n} (first : E[Γ] ⊢ a ≡ b : A) (next : E[Γ] ⊢ b ≡ c : B) : E[Γ] ⊢ a ≡ c : A := first.trans ((next.left.uniqTy sane good first.right).conv next)
   exact ⟨_, join same (join two (join three four.symm))⟩
 #print axioms recursor_computes
+/-! ### Its words given lists, as terms are -/
+
+theorem called_never (at_ : (E.get η).block = text.block) (sane : E ⊢ ok) (right : text.Right E) (good : E[Γ] ⊢ ok) (fit : E[Γ] ⊢ ps ⊣ text.params{levels}) (domain body) : ¬ E[Γ] ⊢ called text η levels ps ≡ .forallE domain body typ := fun same =>
+  kind_never sane good ((TypeEq.ofDefEq (called_is at_ right fit).symm).trans same)
+/-- A case given what makes no function of it is given all its parameters and fields and what it holds, and these fit. -/
+theorem case_given (at_ : (E.get η).block = text.block) (sane : E ⊢ ok) (right : text.Right E) (good : E[Γ] ⊢ ok) {arguments : List (Expr ζ ℓ n)} {A : Expr ζ ℓ n} (never : ∀ domain body, ¬ E[Γ] ⊢ A ≡ .forallE domain body typ) (typed : E[Γ] ⊢ (case_word text η levels case).wkClosed.appList arguments : A) :
+    arguments.length = t.params + t.fields case + (t.holds case).toNat ∧
+      let xs : Subst ζ ℓ (t.params + t.fields case) n := listed arguments
+      let held := arguments[t.params + t.fields case]?.getD .prop
+      (case_word text η levels case).wkClosed.appList arguments = cased text η levels case xs held ∧ E[Γ] ⊢ xs ⊣ (text.whole case){levels} ∧ Holds E Γ case held held (kind η levels (leading xs)) := by
+  have function_ := closed_anywhere (Γ := Γ) (case_word_typed (η := η) (levels := levels) at_ sane right case)
+  unfold case_type at function_
+  by_cases holds : t.holds case = true
+  · rw [ite_eq_left holds] at function_
+    have gives : ∀ xs : Subst ζ ℓ (t.params + t.fields case + 1) n, (called text η levels (leading (count := t.fields case) .var)).wk.subst xs = called text η levels (leading (count := t.fields case) (Fin.init xs)) := fun xs => by
+      rw [← Expr.subst_wk, Expr.subst_subst, called_subst]; rfl
+    obtain ⟨all, _, fit, _⟩ := closed_given (Δ := ((text.whole case){levels}).snoc (called text η levels (leading .var))) sane good function_ never (fun xs fit => by rw [gives]; exact called_never at_ sane right good (leading_same (fits_more.mp fit).1)) typed
+    obtain ⟨early, last⟩ := fits_more.mp fit
+    have all' : arguments.length = t.params + t.fields case + (t.holds case).toNat := by rw [holds]; exact all
+    rw [called_subst] at last
+    exact ⟨all', listed_held all', early, fun _ => .defeqDF (called_is at_ right (leading_same early)) last⟩
+  · rw [ite_eq_right holds] at function_
+    obtain ⟨all, _, fit, _⟩ := closed_given sane good function_ never (fun xs fit => by rw [called_subst]; exact called_never at_ sane right good (leading_same fit)) typed
+    have all' : arguments.length = t.params + t.fields case + (t.holds case).toNat := by rw [Bool.eq_false_iff.mpr holds]; exact all
+    exact ⟨all', listed_held all', fit, fun is => absurd is holds⟩
+/-- The recursor given a case computes as its rule does, given the shared and what the case holds. The levels and parameters the case is given are those the recursor is. -/
+theorem recursor_given (at_ : (E.get η).block = text.block) (sane : E ⊢ ok) (right : text.Right E) (good : E[Γ] ⊢ ok) (allowed : text.block.RecAllowed E into) {others : Fin t.levels → Metalean.Level ℓ} {before_ parameters fields : List (Expr ζ ℓ n)} {A : Expr ζ ℓ n} (long : before_.length = t.params + 1 + t.cases) (count : fields.length = t.fields case + (t.holds case).toNat)
+    (typed : E[Γ] ⊢ (recursor text η levels into).wkClosed.appList (before_ ++ [(case_word text η others case).wkClosed.appList (parameters ++ fields)]) : A) :
+    E[Γ] ⊢ (recursor text η levels into).wkClosed.appList (before_ ++ [(case_word text η others case).wkClosed.appList (parameters ++ fields)]) ≡ (rule text η levels into case).wkClosed.appList (before_ ++ fields) : A := by
+  rw [appList_snoc, listed_fits long] at typed ⊢
+  obtain ⟨_, _, f_, major_, _⟩ := Defeq.app_inv typed
+  have function_ := closed_anywhere (Γ := Γ) (recursor_typed (η := η) (levels := levels) at_ sane right allowed)
+  obtain ⟨fit, f_'⟩ := closed_inverted sane good function_ f_
+  rw [Expr.subst, called_subst] at f_'
+  have major := (((f_.uniqTy sane good f_').forallE_inj sane good).1).conv major_
+  let all : Shares t ζ ℓ n := listed before_
+  change E[Γ] ⊢ _ : called text η levels all.leads at major
+  have leads := (shared_fits.mp fit).1
+  obtain ⟨all_long, major_is, fits, each⟩ := case_given (levels := others) at_ sane right good (called_never at_ sane right good leads) major
+  have params_long : parameters.length = t.params := by rw [List.length_append] at all_long; omega
+  revert major_is fits each
+  generalize held_is : (parameters ++ fields)[t.params + t.fields case]?.getD .prop = held
+  generalize xs_is : (listed (parameters ++ fields) : Subst ζ ℓ (t.params + t.fields case) n) = xs
+  intro major_is fits each
+  rw [major_is] at major typed ⊢
+  have cased_ := cased_is at_ sane good right fits each
+  have kinds := (cased_.left.uniqTy sane good major).trans (.ofDefEq (called_is (η := η) at_ right leads))
+  obtain ⟨levels_, same, _⟩ := kinds.ind_inj sane good
+  have levels_ : others = levels := levels_
+  subst levels_
+  have params_ := (params_are at_).mp same
+  have whole := whole_right (levels := others) right case
+  let fds : Subst ζ ℓ (t.fields case) n := fun f => xs (f.natAdd _)
+  have both : E[Γ] ⊢ xs ≡ joined case all fds ⊣ (text.whole case){others} := by
+    have := Ctor.forall_ordinarySubst (I := text.block) (ctor := text.block.ctors 0 case) (Nat.le_refl _) (motive := Defeq E Γ) (ps₁ := leading xs) (ps₂ := all.leads) (fds₁ := fds) (fds₂ := fds) ((Inductive.forall_paramSubst text.block others (Defeq E Γ)).mp params_) fun f => by
+      have := fields_same (η := η) at_ fits f
+      rw [at_] at this; exact this
+    rw [show Fin.append (leading xs) fds = xs from Fin.append_castAdd_natAdd (f := xs)] at this
+    exact this
+  have fits' := (both.symm whole).left
+  have each' : Holds E Γ case held held (kind η others all.leads) := fun is => .defeqDF (kind_same at_ params_) (each is)
+  have cased_' := cased_is (held := held) at_ sane good right fits' (by rw [joined_leading]; exact each')
+  rw [joined_leading] at cased_'
+  have moved := cased_.trans ((made_same at_ sane good both each).trans (.defeqDF (kind_same at_ params_).symm cased_'.symm))
+  -- the rule is given the same
+  have args_long : (before_ ++ fields).length = t.params + 1 + t.cases + t.fields case + (t.holds case).toNat := by rw [List.length_append]; omega
+  let ys : Subst ζ ℓ (t.params + 1 + t.cases + t.fields case) n := listed (before_ ++ fields)
+  have before_is : before ys = all := funext fun p => by
+    change (before_ ++ fields)[p.val]?.getD .prop = before_[p.val]?.getD .prop
+    rw [List.getElem?_append_left (by omega)]
+  have fields_is : fields_of case ys = fds := funext fun f => by
+    change (before_ ++ fields)[t.params + 1 + t.cases + f.val]?.getD .prop = xs (f.natAdd _)
+    rw [← xs_is]
+    change _ = (parameters ++ fields)[t.params + f.val]?.getD .prop
+    rw [List.getElem?_append_right (by omega), List.getElem?_append_right (by omega), long, params_long, Nat.add_sub_cancel_left, Nat.add_sub_cancel_left]
+  have held_is' : (before_ ++ fields)[t.params + 1 + t.cases + t.fields case]?.getD .prop = held := by
+    rw [← held_is, List.getElem?_append_right (by omega), List.getElem?_append_right (by omega), long, params_long, Nat.add_sub_cancel_left, Nat.add_sub_cancel_left]
+  have ruled_ : (rule text η others into case).wkClosed.appList (before_ ++ fields) = ruled text η others into case ys held := (listed_held args_long).trans (by rw [held_is']; rfl)
+  obtain ⟨_, computes⟩ := recursor_computes (held := held) (xs := ys) at_ sane right good allowed (beside_fits.mpr ⟨by rw [before_is]; exact fit, by rw [before_is, fields_is]; exact fits'⟩) (by rw [before_is]; exact each')
+  rw [before_is, fields_is] at computes
+  rw [ruled_]
+  have first := f_'.app (.defeqDF (called_is at_ right leads).symm (.defeqDF (kind_same at_ params_) moved))
+  exact (first.left.uniqTy sane good typed).conv (first.trans ((computes.left.uniqTy sane good first.right).conv computes))
+#print axioms recursor_given
+
 /-! ### The same, type by type -/
 
 theorem Text.fields_is (case : Fin t.cases) : (text.fields case _ (Nat.le_refl _)){levels} = .ofEntries fun place => (text.field case place){levels} := by rw [Text.fields, Ctx.ofEntries_instL]; rfl

@@ -163,6 +163,10 @@ structure Read (pattern : Pattern) (M : Meanings ζ) (η : Head ζ (.inductive p
   type : ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant pattern.type levels = if levels.length = pattern.names.length then Template.type_word (pattern.text ζ) η (by_place _ levels) else untyped
   case_ : ∀ (place : Fin pattern.cases.length) {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant pattern.cases[place].id levels = if levels.length = pattern.names.length then Template.case_word (pattern.text ζ) η (by_place _ levels) place else untyped
   recursor : ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant pattern.recursor levels = if levels.length = pattern.levels.length then Template.recursor (pattern.text ζ) η (by_place _ (pattern.inner_levels levels)) (pattern.inner_into levels) else untyped
+/-- Its fields are read as MetaLean's where it has one case, and each other as nothing. -/
+structure Fielded (pattern : Pattern) (M : Meanings ζ) : Prop where
+  type : ∀ shape, pattern.cases = [shape] → ∀ place, place < shape.fields → ∀ {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection pattern.type (place + 1) e = .proj place e
+  part : ∀ id ∈ pattern.ids, ∀ field, (∀ {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped) ∨ ∀ {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = .proj (field - 1).toNat e
 /-- The levels a constant of its own is read at. -/
 def own_levels (pattern : Pattern) (given_ : String → Metalean.Level ℓ) : List (Metalean.Level ℓ) := (pattern.names.map Level.parameter).map (·.meant given_)
 theorem own_levels_long {given_ : String → Metalean.Level ℓ} : (pattern.own_levels given_).length = pattern.names.length := by simp [own_levels]
