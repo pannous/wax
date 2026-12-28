@@ -1,0 +1,19 @@
+guarded.sh: killed a runaway: it took longer as a whole than its cap of 3600 s, last in: lean -R . -o fresh_environment.olean fresh_environment.lean
+✗ test_checker_proof.sh exited 137
+— took 3601 s
+✗ test_checker_proof.sh ran to its end: got stopped after 60 minutes, guarded.sh: killed a runaway: it took longer as a whole than its cap of 3600 s, last in: lean -R . -o fresh_environment.olean fresh_environment.lean
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 11 s
+— ran to its end
