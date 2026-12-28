@@ -18,7 +18,7 @@ REQUIRED_USES=3
 BALLPARK_LINES=17000
 PLAN_PARTS=(wax/core wax/kernel wax/types wax/sugar wax/compiler.wax wax/nodes.wax)
 # ceiling name, the file holding it, its line's start
-CEILINGS=("census size nodes:test/wax/ratchet_census.sh:SIZE_NODES=" "self-compile instructions:test/wax/test_self.sh:SELF_COMPILE_INSTRUCTIONS=")
+CEILINGS=("census size nodes:test/wax/ratchet_census.sh:SIZE_NODES=" "self-compile operators:test/wax/test_self.sh:SELF_COMPILE_OPERATORS=")
 # files the plan deletes (notes/coc-plan.md, audit R5): each needs a step that removes it
 PLANNED_DELETIONS=(wax/core/analyze/letters.wax wax/core/analyze/fits.wax wax/core/analyze/conditions.wax wax/core/analyze/matching.wax)
 DEFAULT_SINCE="2026-11-27"

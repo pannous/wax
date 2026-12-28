@@ -4,13 +4,11 @@
 # Source: warp-lead's self-build plan, 2026-11-18. Run it with bash test/wax/test_self.sh; its modules run on the native wax on PATH
 source "$(dirname "$0")/compile.sh"
 root="$(cd -P "$(dirname "$0")/../.." && pwd -P)"
-# the instructions wax1 may retire compiling the seed's source, and how many percent more a change may take: lower the
-# ceiling when a landing measures less, raise it only with the user's OK
-SELF_COMPILE_INSTRUCTIONS=610000000000
+# the wasm operators wax1 may run compiling the seed's source (scripts/fuel.sh), one number on every run and under any
+# load, and how many percent more a change may take: lower the ceiling when a landing counts less, raise it only with
+# the user's OK
+SELF_COMPILE_OPERATORS=274200000000
 SLOWER_PERCENT=1
-# the machine's load from which the count is only printed: a busy machine adds up to 6.5% to it, so the ceiling is
-# compared on a quiet machine, at night, and a count read under load gates and blames nothing
-BUSY_LOAD=2
 # the system time's options: on macOS (-l) it counts the instructions retired
 [ "$(uname)" = Darwin ] && TIME_OPTIONS=-lp || TIME_OPTIONS=-p
 # the mark of a line run.sh counts as skipped
@@ -39,28 +37,25 @@ seed_source() {
 	mkdir -p "$folder" && git -C "$tree" archive "$(git -C "$tree" log -1 --format=%H -- wax-seed.lock)" wax lib | tar -x -C "$folder" &&
 		cp "$warm_state" "$folder/$WAX_WARM" && cp "$library_module" "$folder/$WAX_LIBRARY_MODULE" && echo "$folder/wax/compiler.wax"
 }
-# wax1 compiling the seed's source once, measured by the system's time, each stage's cost beside it (wax/core/stage.wax
-# costed), in any job slot: a measure holds up no other run
+# wax1 compiling the seed's source once, its instructions counted by the system's time, each stage's beside them
+# (wax/core/stage.wax costed), in any job slot: they are printed only, as the load and the collector move them
 measured="$stage/self/measured.txt"
 self_compiled() {
 	local source
 	wax1_built && source=$(seed_source) || return
 	"$tree/scripts/job-slot.sh" /usr/bin/time $TIME_OPTIONS $wax "${WAX_COMPILE_HEAP[@]}" "$wax1" "$source" "$stage/self/compiled.wasm" --stage-costs >"$stage/self/compiled.txt" 2>"$measured" || { cat "$stage/self/compiled.txt" "$measured"; return 1; }
 }
-# compared <check> <got> <expected> <measure>: a measure is compared where the machine is quiet, off the Mac always; read
-# under load on the Mac it is a skipped line, neither green nor red
-compared() {
-	local load=$(uptime | sed 's/.*load averages*: *//; s/[.,].*//')
-	[ "$(uname)" != Darwin ] || [ "$load" -lt $BUSY_LOAD ] && check "$1" "$2" "$3" || echo "$SKIPPED busy (load $load): $4, not compared with the ceiling"
-}
 failed=$(self_compiled) || { check "wax1 compiles the seed's source" "$failed" "compiled"; exit 1; }
-# the instructions it retires, at most the ceiling and the slack (a machine whose time counts none says so), the count and each
-# stage's share beside the check, so a landing reads its speed off this run and a rise names its stage
+# the instructions it retires and each stage's share, so a rise names its stage, then the operators, at most the ceiling
+# and the slack; they hold no work of the collector, which the instructions show
 retired=$(awk '$2 == "instructions" && $3 == "retired" { print $1 }' "$measured")
 echo "— wax1 retired ${retired:-no} instructions compiling the seed's source"
 grep -E '^[a-z ]+: [0-9]+$|^stage costs:' "$measured" | sed 's/^/— /'
-within="wax1 compiles the seed's source within $((SELF_COMPILE_INSTRUCTIONS / 1000000000)) G instructions and $SLOWER_PERCENT%"
-if [ -z "$retired" ]; then echo "$SKIPPED this machine's time counts no instructions: $within"; else
-compared "$within" "$([ $((retired * 100)) -le $((SELF_COMPILE_INSTRUCTIONS * (100 + SLOWER_PERCENT))) ] && echo within || echo "$retired instructions")" "within" "$((retired / 1000000000)) G"
+within="wax1 compiles the seed's source within $((SELF_COMPILE_OPERATORS / 1000000000)) G operators and $SLOWER_PERCENT%"
+counted=$("$tree/scripts/fuel.sh" "$(dirname "$wax1")":seed 2>&1)
+operators=$(sed -n 's/^\(.*[^0-9.]\)*\([0-9.]*\) G operators$/\2/p' <<<"$counted" | awk '{ printf "%.0f", $1 * 1000000000 }')
+if [ -z "$operators" ] && [ "$(uname)" != Darwin ]; then echo "$SKIPPED no operators counted on this machine: $within"; else
+check "$within" "$([ -n "$operators" ] && [ $((operators * 100)) -le $((SELF_COMPILE_OPERATORS * (100 + SLOWER_PERCENT))) ] && echo within || echo "${operators:-$counted}")" "within"
+echo "— wax1 ran ${operators:-no} operators compiling the seed's source"
 fi
 exit $((failures > 0))
