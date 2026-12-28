@@ -1,0 +1,15 @@
+p='knot/undone.lean'; t=open(p).read()
+def sub(a,b,n=1):
+    global t
+    assert t.count(a)==n,(a[:70],t.count(a)); t=t.replace(a,b)
+sub("  · trace_state; omega\n","  · obtain ⟨family, among, is⟩ := owned _ _ known\n    obtain ⟨index, at_⟩ := List.getElem?_of_mem among\n    exact absurd is (none_of real index family at_)\n")
+sub("⟨rfl, -⟩ | ⟨index, family, rfl, real,","⟨rfl, none_of⟩ | ⟨index, family, rfl, -,")
+sub("⟨-, block, known, says⟩)⟩","⟨⟨declared, declares⟩, block, known, says⟩)⟩")
+sub("  obtain ⟨address, record, written","  have real : id ≠ 0 := fun none => by rw [show (Term.constant id levels).id = id from rfl, none, whole.unnamed] at declares; cases declares\n  obtain ⟨address, record, written")
+sub("theorem container_cases_goes (depth : Nat)","theorem container_cases_goes (whole : world.Whole) (owned : world.Owned) (depth : Nat)")
+sub("/-- `container_cases`:","/-- A block an id names has a type of that id. -/\ndef World.Owned (world : World) : Prop := ∀ id block, world.block id = some block → ∃ family ∈ block.families, family.id = id\n/-- `container_cases`:")
+open(p,'w').write(t)
+p='knot/enlarged.lean'; t=open(p).read()
+sub("onward container_cases_goes _","onward container_cases_goes whole owned _")
+sub("theorem added_for_goes (whole : world.Whole)","theorem added_for_goes (whole : world.Whole) (owned : world.Owned)")
+open(p,'w').write(t)
