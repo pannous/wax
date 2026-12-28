@@ -1,8 +1,8 @@
 /- Types of MetaLean whose cases hold nothing, or one value of the type itself: the truths, the counts, texts. -/
-import Metalean.SetSemantics.Consistency
-import Metalean.Injectivity.Inversion
+import sound
 namespace Language.Kernel
 open Metalean
+open scoped Metalean.Domain
 
 /-- Such a type: how many level parameters it has, its cases, which of them hold a value, and the level it lies in. -/
 structure Chain where
@@ -182,7 +182,7 @@ theorem taken_typed (at_ : (E.get η).block = chain.block ζ) (takes : Takes E �
   exact Defeq.recr (F₁ := elimination η levels into motive minors) (F₂ := elimination η levels into motive minors) (s := 0) (is₁ := fun i => i.elim0) (is₂ := fun i => i.elim0) args_same rfl (fun i => i.elim0) (fun i => i.elim0) rfl (by rw [show (elimination η levels into motive minors).args.head = η from rfl, at_]; exact takes.allowed)
     (fun _ => by rw [motive_is at_]; exact takes.what) (fun s c => by obtain rfl := Fin.eq_zero s; rw [asks_is at_]; exact takes.minors c) (choices_same at_) (fun i => i.elim0) (by convert of_ using 1; exact congrArg _ none_is)
 /-- It computes at each case to what shows it there, given what the case holds and that taken apart. -/
-theorem taken_computes (at_ : (E.get η).block = chain.block ζ) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (takes : Takes E Γ η levels into motive minors) (large : (chain.block ζ).LargeElim E) {case : Fin chain.cases} {held : Fin (chain.holds case).toNat → Expr ζ ℓ n} (each : ∀ i, E[Γ] ⊢ held i : kind η levels) :
+theorem taken_computes (at_ : (E.get η).block = chain.block ζ) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (takes : Takes E Γ η levels into motive minors) (large : (chain.block ζ).LargeElim E ∨ into = .zero) {case : Fin chain.cases} {held : Fin (chain.holds case).toNat → Expr ζ ℓ n} (each : ∀ i, E[Γ] ⊢ held i : kind η levels) :
     E[Γ] ⊢ taken η levels into motive minors (made η levels case held) ≡ (minors case).apps (Fin.interleave held fun i => taken η levels into motive minors (held i)) : .app motive (made η levels case held) := by
   have head : (elimination η levels into motive minors).args.head = η := rfl
   have a := fun s => (motive_is at_ (s := s) (into := into) (motive := motive) (minors := minors)) ▸ takes.what
@@ -204,8 +204,13 @@ theorem taken_computes (at_ : (E.get η).block = chain.block ζ) (sane : E ⊢ o
     change ((Lifting.value _).subst _).inst _ = _
     rw [value, taken_subst, Expr.inst, taken_subst]
     simp only [Expr.wk_subst_lift, Expr.wk_subst_extend, Expr.wkN_subst_append, Expr.subst_id, Expr.subst, Subst.lift_last, Subst.extend_last]
-  have := Defeq.iota (F := elimination η levels into motive minors) (s := 0) (c := case) (fds := fun i => i.elim0) (posFds := held) (by rw [head, at_]; exact large) (fun i => i.elim0) (fun i => i.elim0) (fun i => i.elim0) (fun i => i.elim0) a b (choices_same at_) (fun i => i.elim0) c (type_is ▸ takes.what.app (made_congruent at_ sane good each)) left right
-  rwa [type_is, left_is, right_is] at this
+  have shown := takes.what.app (made_congruent at_ sane good each)
+  rw [type_is, left_is] at left
+  rw [type_is, right_is] at right
+  rcases large with large | rfl
+  · have := Defeq.iota (F := elimination η levels into motive minors) (s := 0) (c := case) (fds := fun i => i.elim0) (posFds := held) (by rw [head, at_]; exact large) (fun i => i.elim0) (fun i => i.elim0) (fun i => i.elim0) (fun i => i.elim0) a b (choices_same at_) (fun i => i.elim0) c (by rw [type_is]; exact shown) (by rw [type_is, left_is]; exact left) (by rw [type_is, right_is]; exact right)
+    rwa [type_is, left_is, right_is] at this
+  · exact .proofIrrel shown left right
 
 /-! ### Its recursor, a function of what is to be shown, of what shows it at each case, and of a value -/
 
@@ -248,6 +253,7 @@ theorem asks_typed (at_ : (E.get η).block = chain.block ζ) (sane : E ⊢ ok) (
     exact ⟨_, .forallEDF k_ (.forallEDF one two two) (.forallEDF one two two)⟩
   · next holds =>
     exact ⟨_, what.app (made_congruent at_ sane good (case := case) (held := fun _ => .prop) (held' := fun _ => .prop) (levels := levels) fun i => (holds_none holds).elim i)⟩
+theorem word_none {case : Fin chain.cases} (holds : chain.holds case = false) : (word η levels case : Expr ζ ℓ n) = made η levels case fun _ => .prop := ite_eq_right (by rw [holds]; decide)
 @[simp] theorem word_subst {case : Fin chain.cases} {σ : Subst ζ ℓ n m} : (word η levels case).subst σ = word η levels case := by
   unfold word
   split
@@ -256,6 +262,8 @@ theorem asks_typed (at_ : (E.get η).block = chain.block ζ) (sane : E ⊢ ok) (
 theorem asked_subst {motive : Expr ζ ℓ n} {case : Fin chain.cases} {σ : Subst ζ ℓ n m} : (asked η levels motive case).subst σ = asked η levels (motive.subst σ) case := by
   unfold asked
   split <;> simp only [Expr.subst, kind_subst, word_subst, Expr.wk_subst_lift, Subst.lift_last, Subst.lift_castSucc, var_wk]
+theorem asked_wkN {motive : Expr ζ ℓ n} {case : Fin chain.cases} {count : Nat} : (asked η levels motive case).wkN count = asked η levels (motive.wkN count) case := by
+  rw [Expr.wkN_eq_subst, asked_subst, Expr.wkN_eq_subst]
 theorem word_typed (at_ : (E.get η).block = chain.block ζ) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (case : Fin chain.cases) : E[Γ] ⊢ word η levels case : if chain.holds case then .forallE (kind η levels) (kind η levels) else kind η levels := by
   have k_ := kind_typed (E := E) (Γ := Γ) (η := η) (levels := levels) at_
   unfold word
@@ -406,18 +414,163 @@ theorem recursor_applied (at_ : (E.get η).block = chain.block ζ) (sane : E ⊢
   have is := whole.trans last
   exact (is.right.uniqTy sane good (taken_typed at_ takes of_)).conv is
 
+/-! ### What the recursor computes to, as a function of the same -/
+
+/-- The recursor given what is to be shown and what shows it, both taken by the function it stands in, and this. -/
+def again (η : Head ζ (.inductive chain.sig)) (levels : Fin chain.levels → Metalean.Level ℓ) (into : Metalean.Level ℓ) : Expr ζ ℓ (n + 1 + chain.cases + 1) :=
+  (((recursor η levels into).app (.var (motive_in n chain.cases).castSucc)).apps fun case => .var (Fin.natAdd (n + 1) case).castSucc).app (.var (Fin.last _))
+/-- What it computes to at a case. -/
+def rule (η : Head ζ (.inductive chain.sig)) (levels : Fin chain.levels → Metalean.Level ℓ) (into : Metalean.Level ℓ) (case : Fin chain.cases) : Expr ζ ℓ n :=
+  over η levels into (if chain.holds case then .lam (kind η levels) (.app (.app (.var (Fin.natAdd (n + 1) case).castSucc) (.var (Fin.last _))) (again η levels into)) else .var (Fin.natAdd (n + 1) case))
+theorem over_subst {body : Expr ζ ℓ (n + 1 + chain.cases)} {σ : Subst ζ ℓ n m} : (over η levels into body).subst σ = over η levels into (body.subst (σ.lift.liftN chain.cases)) := by
+  have lifts : Ctx.Lifts σ.lift (telescope (n := n) η levels) (telescope (n := m) η levels) (σ.lift.liftN chain.cases) := .substN (by
+    rw [telescope, Ctx.ofTypes, Ctx.ofEntries_substN]
+    exact congrArg Ctx.ofEntries (funext fun case => by
+      rw [Expr.wkN_subst, asked_subst, Expr.subst, Subst.lift_last]))
+  rw [over, Expr.subst, Expr.subst, kind_subst, Expr.subst]
+  exact congrArg (Expr.lam _) (lifts.foldr Expr.lam (fun _ _ _ => rfl) body)
+theorem lifted_motive {σ : Subst ζ ℓ n m} : σ.lift.liftN chain.cases (motive_in n chain.cases) = .var (motive_in m chain.cases) := by
+  rw [motive_in, Subst.liftN_castAdd, Subst.lift_last, Expr.var_wkN]; rfl
+theorem lifted_minor {σ : Subst ζ ℓ n m} {case : Fin chain.cases} : σ.lift.liftN chain.cases (Fin.natAdd (n + 1) case) = .var (Fin.natAdd (m + 1) case) := Subst.liftN_var _ _
+@[simp] theorem recursor_subst {σ : Subst ζ ℓ n m} : (recursor η levels into).subst σ = recursor η levels into := by
+  rw [recursor, over_subst, Expr.subst, kind_subst, taken_subst]
+  simp only [Expr.subst, Subst.lift_castSucc, Subst.lift_last, lifted_motive, lifted_minor, var_wk]
+  rfl
+theorem apps_subst {f : Expr ζ ℓ n} {σ : Subst ζ ℓ n m} : ∀ {count : Nat} {xs : Fin count → Expr ζ ℓ n}, (f.apps xs).subst σ = (f.subst σ).apps fun i => (xs i).subst σ := fun {_} {xs} => Expr.apps_hom (Expr.subst σ) (fun _ _ => rfl) f xs
+@[simp] theorem rule_subst {case : Fin chain.cases} {σ : Subst ζ ℓ n m} : (rule η levels into case).subst σ = rule η levels into case := by
+  rw [rule, over_subst, rule]
+  split
+  · simp only [again, Expr.subst, kind_subst, apps_subst, recursor_subst, Subst.lift_castSucc, Subst.lift_last, lifted_motive, lifted_minor, var_wk]
+  · simp only [Expr.subst, lifted_minor]
+/-- The recursor computes at each case as its rule does, both given what is to be shown and what shows it, and what the case holds. -/
+theorem recursor_computes (at_ : (E.get η).block = chain.block ζ) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (takes : Takes E Γ η levels into motive minors) (large : (chain.block ζ).LargeElim E ∨ into = .zero) {case : Fin chain.cases} {fields : List (Expr ζ ℓ n)} (long : fields.length = (chain.holds case).toNat)
+    (each : ∀ field ∈ fields, E[Γ] ⊢ field : kind η levels) :
+    ∃ A, E[Γ] ⊢ (((recursor η levels into).app motive).apps minors).app ((word η levels case).appList fields) ≡ (((rule η levels into case).app motive).apps minors).appList fields : A := by
+  obtain ⟨what, minors_⟩ := over_binders (into := into) (levels := levels) at_ sane good
+  by_cases holds : chain.holds case = true
+  · obtain ⟨x, rfl⟩ : ∃ x, fields = [x] := List.length_eq_one_iff.mp (by rw [long, holds]; rfl)
+    have x_ := each x (by simp)
+    have good_ := over_context (levels := levels) (into := into) at_ sane good
+    have k_ := kind_typed (Γ := Γ.snoc (.forallE (kind η levels) (.sort into)) ++ telescope (n := n) η levels) (levels := levels) at_
+    have good' := good_.snoc ⟨_, k_⟩
+    have what_ := what.wk (kind η levels)
+    simp only [function_wk, kind_wk, var_wk] at what_
+    have asked_ := fun case => by
+      have := (minors_ case).wk (kind η levels)
+      rwa [var_wk, ← Expr.subst_wk, asked_subst, Expr.subst_wk, var_wk] at this
+    have inner : Takes E _ η levels into (.var (motive_in n chain.cases).castSucc) fun case => .var (Fin.natAdd (n + 1) case).castSucc := ⟨takes.allowed, what_, fun case => .defeqDF (asked_is at_ sane good' what_ case).choose_spec (asked_ case)⟩
+    have last_ := k_.varLast
+    rw [kind_wk] at last_
+    have again_ := (recursor_applied at_ sane good' inner last_).left
+    have minor_ := inner.minors case
+    rw [asks, ite_eq_left holds] at minor_
+    have body_ := minor_.app last_
+    rw [Expr.inst, Expr.subst] at body_
+    have body_ := body_.app (by simp only [Expr.subst, Expr.wk_subst_extend, Subst.extend_last]; exact again_)
+    obtain ⟨_, t_⟩ := body_.regular
+    have applied := over_applied at_ sane good (.lamDF k_ t_ t_ body_ body_) takes.what fun case => .defeqDF (asked_is at_ sane good takes.what case).choose_spec.symm (takes.minors case)
+    simp only [Expr.subst, kind_subst] at applied
+    have whole := applied.app x_
+    have right := whole.trans (lambda_applied sane good whole.right)
+    simp only [Expr.inst, Expr.subst, apps_subst, recursor_subst, Subst.lift_castSucc, Subst.lift_last, both_motive, both_minor, Expr.wk_subst_extend, Expr.subst_id, Subst.extend_last] at right
+    have major := word_applied (levels := levels) at_ sane good holds x_
+    have made_ := made_congruent (levels := levels) at_ sane good (case := case) (held := fun _ => x) (held' := fun _ => x) fun _ => x_
+    have one := recursor_applied at_ sane good takes major.left
+    have two := (recursor_applied at_ sane good takes made_).left
+    obtain ⟨_, _, f_, _, _⟩ := Defeq.app_inv two
+    obtain ⟨_, _, f_', m_', _⟩ := Defeq.app_inv one.left
+    have same := f_'.app ((major.left.uniqTy sane good m_').conv major)
+    have three := recursor_applied at_ sane good takes made_
+    have four := taken_computes at_ sane good takes large (case := case) (held := fun _ => x) fun _ => x_
+    have opened : (minors case).apps (Fin.interleave (fun _ : Fin (chain.holds case).toNat => x) fun _ => taken η levels into motive minors x) = ((minors case).app x).app (taken η levels into motive minors x) := by
+      have : ∀ {count : Nat}, count = 1 → ∀ f y : Expr ζ ℓ n, f.apps (Fin.interleave (fun _ : Fin count => x) fun _ => y) = (f.app x).app y := by rintro _ rfl f y; rfl
+      exact this (by rw [holds]; rfl) _ _
+    rw [opened] at four
+    have five := recursor_applied at_ sane good takes x_
+    obtain ⟨_, _, g_, t_', _⟩ := Defeq.app_inv four.right
+    have six := g_.app ((five.right.uniqTy sane good t_').conv five.symm)
+    rw [rule, ite_eq_left holds]
+    have join {a b c : Expr ζ ℓ n} {A B : Expr ζ ℓ n} (first : E[Γ] ⊢ a ≡ b : A) (next : E[Γ] ⊢ b ≡ c : B) : E[Γ] ⊢ a ≡ c : A := first.trans ((next.left.uniqTy sane good first.right).conv next)
+    have final := join same (join three (join four (join six right.symm)))
+    exact ⟨_, final⟩
+  · obtain rfl : fields = [] := List.length_eq_zero_iff.mp (by rw [long, Bool.eq_false_iff.mpr holds]; rfl)
+    have empty := holds_none holds
+    have one := recursor_applied at_ sane good takes (of := made η levels case fun _ => .prop) (made_congruent at_ sane good fun i => empty.elim i)
+    have two := taken_computes at_ sane good takes large (case := case) (held := fun _ => .prop) fun i => empty.elim i
+    have three := over_applied at_ sane good (minors_ case) takes.what fun case => .defeqDF (asked_is at_ sane good takes.what case).choose_spec.symm (takes.minors case)
+    rw [asked_subst, Expr.subst, Expr.subst, both_minor, both_motive, asked, ite_eq_right holds, word, ite_eq_right holds] at three
+    rw [Expr.apps_eq_self_of_zero (by rw [Bool.eq_false_iff.mpr holds]; rfl)] at two
+    rw [word, ite_eq_right holds, rule, ite_eq_right holds]
+    exact ⟨_, (one.trans two).trans three.symm⟩
+theorem sort_no_function (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) {level : Metalean.Level ℓ} {domain : Expr ζ ℓ n} {body : Expr ζ ℓ (n + 1)} : ¬ E[Γ] ⊢ .sort level ≡ .forallE domain body typ := fun same => by
+  have e := congrArg unpack (typeValue_eq sane good same)
+  simp [value, eval_eq E Γ (.sort _), eval_pi, pi, evaluate] at e
+/-- The type is no function's. -/
+theorem kind_no_function (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) {domain : Expr ζ ℓ n} {body : Expr ζ ℓ (n + 1)} : ¬ E[Γ] ⊢ kind η levels ≡ .forallE domain body typ := fun same => by
+  have e := congrArg unpack (typeValue_eq sane good same)
+  simp [value, kind, IndArgs.ind, eval_eq E Γ (.ind ..), eval_pi, pi, evaluate, inductiveCode] at e
+/-- What has a type that is no function's is given nothing. -/
+theorem stuck (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) {rest : List (Expr ζ ℓ n)} {f T A : Expr ζ ℓ n} (never : ∀ domain body, ¬ E[Γ] ⊢ T ≡ .forallE domain body typ) (f_ : E[Γ] ⊢ f : T) (typed : E[Γ] ⊢ f.appList rest : A) : rest = [] := by
+  cases rest with
+  | nil => rfl
+  | cons one rest =>
+    obtain ⟨_, inner⟩ := appList_head (f := .app f one) typed
+    obtain ⟨_, _, f_', _⟩ := Defeq.app_inv inner
+    exact (never _ _ (f_.uniqTy sane good f_')).elim
+/-- What is given to a case, where the whole has a type, is what it holds, and the whole is of the type. -/
+theorem word_inverted (at_ : (E.get η).block = chain.block ζ) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) {case : Fin chain.cases} {fields : List (Expr ζ ℓ n)} {A : Expr ζ ℓ n} (typed : E[Γ] ⊢ (word η levels case).appList fields : A) :
+    fields.length ≤ (chain.holds case).toNat ∧ (∀ field ∈ fields, E[Γ] ⊢ field : kind η levels) ∧ (fields.length = (chain.holds case).toNat → E[Γ] ⊢ (word η levels case).appList fields : kind η levels) := by
+  have word_ := word_typed (levels := levels) at_ sane good case
+  by_cases holds : chain.holds case = true
+  · rw [ite_eq_left holds] at word_
+    rw [holds]
+    cases fields with
+    | nil => exact ⟨Nat.zero_le _, by simp, by simp⟩
+    | cons one rest =>
+      obtain ⟨_, inner⟩ := appList_head (f := .app _ one) typed
+      obtain ⟨_, _, f_', one_, _⟩ := Defeq.app_inv inner
+      have one_ := (((f_'.uniqTy sane good word_).forallE_inj sane good).1).conv one_
+      have whole := word_.app one_
+      rw [Expr.inst, kind_subst] at whole
+      obtain rfl := stuck sane good (fun _ _ => kind_no_function sane good) whole typed
+      exact ⟨Nat.le_refl _, by simpa using one_, fun _ => whole⟩
+  · rw [ite_eq_right holds] at word_
+    obtain rfl := stuck sane good (fun _ _ => kind_no_function sane good) word_ typed
+    exact ⟨Nat.zero_le _, by simp, fun _ => word_⟩
+
 /-! ### An environment that declares as many as are asked for -/
 
-theorem declared (chains : List Chain) : ∃ (ζ : Sigs) (E : Env ζ) (since : Env.Prefix ClassicalEnv.E E), since.Forall (¬IsAxiom ·) ∧ E ⊢ ok ∧ ∀ chain ∈ chains, ∃ η : Head ζ (.inductive chain.sig), (E.get η).block = chain.block ζ := by
+theorem declared (chains : List Chain) : ∃ (ζ : Sigs) (E : Env ζ) (since : Env.Prefix ClassicalEnv.E E), since.Forall (¬IsAxiom ·) ∧ E ⊢ ok ∧
+    ∃ heads : (place : Fin chains.length) → Head ζ (.inductive chains[place].sig), (∀ place, (E.get (heads place)).block = chains[place].block ζ) ∧ ∀ one other, (heads one).position = (heads other).position → one = other := by
   induction chains with
-  | nil => exact ⟨_, ClassicalEnv.E, .refl, .refl, ClassicalEnv.wf₇, by simp⟩
+  | nil => exact ⟨_, ClassicalEnv.E, .refl, .refl, ClassicalEnv.wf₇, fun place => place.elim0, fun place => place.elim0, fun place => place.elim0⟩
   | cons first rest ih =>
-    obtain ⟨ζ, E, since, axiomless, sane, each⟩ := ih
-    refine ⟨_, E.snoc (.inductive (first.block ζ)), .step since, .step axiomless nofun, .snoc sane (.inductive (first.block_wf E)), fun chain among => ?_⟩
-    rcases List.mem_cons.mp among with rfl | among
-    · exact ⟨.here, by rw [Env.get_here]; exact chain.block_map _⟩
-    · obtain ⟨η, is⟩ := each chain among
-      exact ⟨η.there, by rw [Env.get_there, Entry.block_map, is, chain.block_map]⟩
+    obtain ⟨ζ, E, since, axiomless, sane, heads, each, apart⟩ := ih
+    refine ⟨_, E.snoc (.inductive (first.block ζ)), .step since, .step axiomless nofun, .snoc sane (.inductive (first.block_wf E)), Fin.cases .here fun place => (heads place).there, fun place => ?_, fun one other same => ?_⟩
+    · cases place using Fin.cases with
+      | zero => exact (congrArg Entry.block (Env.get_here E (.inductive (first.block ζ)))).trans (first.block_map _)
+      | succ place => exact (congrArg Entry.block (Env.get_there E (.inductive (first.block ζ)) (heads place))).trans ((Entry.block_map _ _).trans ((congrArg (Inductive.map _) (each place)).trans (Chain.block_map _ _)))
+    · cases one using Fin.cases with
+      | zero => cases other using Fin.cases with
+        | zero => rfl
+        | succ other => exact absurd same.symm (Nat.ne_of_lt (heads other).position_lt)
+      | succ one => cases other using Fin.cases with
+        | zero => exact absurd same (Nat.ne_of_lt (heads one).position_lt)
+        | succ other => exact congrArg Fin.succ (apart one other same)
+/-- A type of one case that holds nothing has no more values than that. -/
+theorem eta (at_ : (E.get η).block = chain.block ζ) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (lone : chain.lone = true) {case : Fin chain.cases} {held : Fin (chain.holds case).toNat → Expr ζ ℓ n} (of_ : E[Γ] ⊢ of : kind η levels) : E[Γ] ⊢ of ≡ made η levels case held : kind η levels := by
+  have structure_ : IsStructure chain.sig 0 case := {
+    ctor_unique := fun d => Fin.ext (by have := (of_decide_eq_true lone).1; have := d.isLt; have := case.isLt; simp only at *; omega)
+    no_indices := Fin.isEmpty
+    enabled := lone
+    no_recursive := fun j => (lone_empty lone case).elim j
+    eta := lone }
+  have empty := lone_empty lone case
+  have is : structure_.rebuildTerm (args η levels) of = made η levels case held := congrArg₂ (fun f g => IndArgs.ctor (args η levels) 0 case f g) none_is (funext fun i => empty.elim i)
+  have type_is : (args η levels : IndArgs ζ ℓ n chain.sig).ind 0 (fun i => i.elim0) = kind η levels := congrArg _ none_is
+  have := Defeq.etaStruct (E := E) (Γ := Γ) (maj := of) (a := args η levels) (is := fun i => i.elim0) structure_ (fun i => i.elim0) (fun i => i.elim0) (type_is ▸ of_) (by rw [is, type_is]; exact made_congruent (levels := levels) (held := held) (held' := held) at_ sane good fun i => empty.elim i)
+  rw [is, type_is] at this
+  exact this.symm
 #print axioms recursor_applied
 #print axioms declared
 end Chain
