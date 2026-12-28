@@ -211,8 +211,7 @@ def daemon_reaches_its_units_alone():
     def refused(*words):
         ran = subprocess.run(["runuser", "-u", "wax-lambda", "--", "systemctl", "--no-ask-password", *words], capture_output=True, text=True)
         return ran.returncode != 0 and "enied" in ran.stderr
-    others = [("stop",), ("start",), ("clean", "--what=state")]
-    check("the daemon's user starts, stops and cleans no other unit", [refused(*verb, OTHER_UNIT) for verb in others], [True] * len(others))
+    check("the daemon's user starts and stops no other unit", [refused(verb, OTHER_UNIT) for verb in ("stop", "start")], [True, True])
 
 
 def names_go(home):

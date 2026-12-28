@@ -63,20 +63,3 @@ jobs:
         [ -f checks.txt ] && { echo '```'; cut -c1-400 checks.txt; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
         sudo journalctl -u 'wax-lambda*' --no-pager | tail -150
         systemctl --version | head -1; sudo systemd-analyze security --no-pager wax-lambda@probe.service | tail -3
-    - name: why a clean fails at times
-      if: ${{ !cancelled() }}
-      run: |
-        U=wax-lambda@loop.service
-        sudo mkdir -p /etc/systemd/system/$U.d
-        printf '[Service]\nExecStart=\nExecStart=/usr/bin/sleep 100\n' | sudo tee /etc/systemd/system/$U.d/loop.conf >/dev/null
-        sudo systemctl daemon-reload
-        for who in wax-lambda root; do
-          failures=0
-          for i in $(seq 60); do
-            sudo systemctl start $U; sudo systemctl stop $U
-            if ! sudo -u $who env SYSTEMD_LOG_LEVEL=debug systemctl clean --what=state $U >clean.txt 2>&1; then
-              failures=$((failures + 1)); [ $failures -le 2 ] && { echo "--- $who, time $i"; cut -c1-500 clean.txt; sudo ls -la /var/lib/private/wax-lambda-data | tail -3; sudo systemctl show $U -p ActiveState,CleanResult,Result,LoadState; }
-            fi
-          done
-          echo "$who: $failures of 60 fail"
-        done

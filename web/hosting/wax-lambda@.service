@@ -6,7 +6,7 @@
 Description=hosted Wax program %i
 PartOf=wax-lambda.service
 StartLimitIntervalSec=0
-# a failed one is forgotten too, so its files can be removed
+# a failed one is forgotten too
 CollectMode=inactive-or-failed
 
 [Service]
