@@ -110,21 +110,26 @@ def shared (word : String) (takes : List String) (gives : String) : String := s!
 /-- What a list's name says of its items: `list<int>` is a list of `int`. -/
 def itemsNamed (name : String) : Option String := if name.startsWith "list<" && name.endsWith ">" then some ((name.drop 5).dropEnd 1).toString else none
 /-- The type whose values a condition picks: `char: text where #it == 1` is a `text`. -/
-def pickedFrom (name : String) : Option String := match parted " where " name with
+def pickedFrom (name : String) : Option String := if name.startsWith "(" then none else match parted " where " name with
   | held :: _ :: _ => (parted ": " held).getLast?
   | _ => none
 /-- The same type as the module's names have it: `list<char>` for `list<char: text where #it == 1>`. -/
-partial def called (name : String) : String := match itemsNamed name with
+partial def called (name : String) : String := if (name.splitOn " where ").length = 1 then name else match itemsNamed name with
   | some item => s!"list<{called item}>"
-  | none => if (pickedFrom name).isSome then (parted ": " name).head! else name
+  | none => if name.startsWith "(" then match headed name with
+      | some (_, takes, gives) => s!"({", ".intercalate (takes.map called)}) -> {called gives}"
+      | none => name
+    else if (pickedFrom name).isSome then (parted ": " name).head! else name
 /-- A function's name with its parameters' types and its result's, as both spellings share it: the forms' `50#1 factorial
     (int) -> int` and the module's `factorial(n: int) → int`. -/
 def inForms (key : String) : String := match headed (withoutPlaces key) with
   | some (word, takes, gives) => shared word (takes.map called) (called gives)
   | none => withoutPlaces key
+/-- A kind of function by the types it takes and gives. -/
+def kindNamed (name : String) : String := called (withoutPlaces name)
 def inModule (name : String) : String := match headed name with
   | some (word, takes, gives) => withoutPlaces (shared word (takes.map fun p => ((parted " = " ((parted ": " p).getLast!)).head!)) gives)
-  | none => match (withoutPlaces name).splitOn ": " with
+  | none => match parted ": " (withoutPlaces name) with
     | [word, gives] => shared word [] gives
     | _ => name
 
@@ -132,7 +137,7 @@ def inModule (name : String) : String := match headed name with
     whose key begins with `56#631 λ`. -/
 partial def typeNamed (functions : List String) (cases : List (String × Shape)) (classes : List (String × Class)) : String → Option Ty
   | "int" => some .int | "bool" => some .truth | "text" => some .text | "ø" => some .nothing | "never" => some .never
-  | name => if let some whole := pickedFrom name then typeNamed functions cases classes whole else if name.startsWith "(" then some (.function (withoutPlaces name)) else if name.endsWith "?" then (typeNamed functions cases classes (name.dropEnd 1).toString).map .optional else match itemsNamed name with
+  | name => if let some whole := pickedFrom name then typeNamed functions cases classes whole else if name.startsWith "(" then some (.function (kindNamed name)) else if name.endsWith "?" then (typeNamed functions cases classes (name.dropEnd 1).toString).map .optional else match itemsNamed name with
     | some item => (typeNamed functions cases classes item).map .list
     | none => match name.dropPrefix? "fn " with
       | some one => (functions.find? (·.startsWith s!"{(one.toString.splitOn "<").head!} (")).map .inner
@@ -312,7 +317,7 @@ partial def heldNamed (m : module_) (cases : List Case) (classes : List (String 
   | "int" => some (.int, .numtype (.inn .I64)) | "bool" => some (.truth, .numtype (.inn .I32))
   | "text" => (textType m).map fun place => (.text, struct place)
   | name => if let some whole := pickedFrom name then heldNamed m cases classes lists whole
-    else if name.startsWith "(" then (closingOf m).map fun place => (.function name, struct place)
+    else if name.startsWith "(" then (closingOf m).map fun place => (.function (kindNamed name), struct place)
     else if name.endsWith "?" then do
       let (item, held) ← heldNamed m cases classes lists (name.dropEnd 1).toString
       return (.optional item, ← match held with | .reftype _ => some held | _ => ((boxesOf m).lookup item).map struct)
@@ -602,14 +607,15 @@ elab "compiled_functions " name:ident file:str out:(left_out_names)? : command =
   let Found := (String × Closure) × Option (String × Kind) × List Entry
   let known (key : String) (names_kept : List String) : List Found := ((do
     let (takes, gives, held) ← closureNamed key
-    let kind := withoutPlaces s!"({", ".intercalate takes}) -> {gives}"
-    let own_name := Language.Wasm.shared "λ" ("function" :: takes.map withoutPlaces) (withoutPlaces gives)
+    let spelled := withoutPlaces s!"({", ".intercalate takes}) -> {gives}"
+    let kind := kindNamed spelled
+    let own_name := Language.Wasm.shared "λ" ("function" :: takes.map kindNamed) (kindNamed gives)
     let takes ← takes.mapM named
     let gives ← named gives
     let held ← held.mapM named
     if held.length ≠ names_kept.length then none
     let made (slot : Option Nat) (inner : Option typeidx) (own : Signature) : String × Closure := (key, ⟨kind, slot, names_kept.zip held, inner, own⟩)
-    let placed := (adapters.filter (·.1 = s!"adapter {withoutPlaces key} {kind}")).filterMap fun (_, slot, x, f) => (do
+    let placed := (adapters.filter (·.1 = s!"adapter {withoutPlaces key} {spelled}")).filterMap fun (_, slot, x, f) => (do
       let inner := f.body.findSome? fun | .REF_CAST ⟨.REF _ (.typeuse (._IDX inner)), _⟩ => some inner | _ => none
       let own ← f.body.findSome? fun | .CALL own => some own | _ => none
       let more : List Entry ← match inner with
@@ -635,7 +641,7 @@ elab "compiled_functions " name:ident file:str out:(left_out_names)? : command =
   let same_type (one other : valtype) : Bool := match one, other with
     | .reftype (.REF _ one), .reftype (.REF _ other) => one == other
     | _, _ => one == other
-  let types_named := (((program.functions.map (·.key) ++ program.functions.flatMap fun f => calledIn f.body).eraseDups.flatMap typesNamed ++ parts_named).map withoutPlaces).filter (·.startsWith "(") |>.eraseDups
+  let types_named := (((program.functions.map (·.key) ++ program.functions.flatMap fun f => calledIn f.body).eraseDups.flatMap typesNamed ++ parts_named).map kindNamed).filter (·.startsWith "(") |>.eraseDups
   let kinds_named : List (String × Kind) := types_named.filterMap fun kind => do
     let (_, takes, gives) ← headed kind
     let held := heldNamed m cases (classes.map fun (word, one) => (word, one.place)) lists_named
