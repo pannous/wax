@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# compiles the drafts in turn up to the first that fails, its errors without the goals' names: f.sh <module>...
+bash "$(dirname "$0")/s.sh" "$@" 2>&1 | grep -v "rests on" | cut -c1-300 | grep -v "^  \|^[a-z_✝0-9A-Z ]* : " | head -60

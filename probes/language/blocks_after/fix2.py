@@ -1,0 +1,15 @@
+p='knot/undone.lean'; t=open(p).read()
+def sub(a,b,n=1):
+    global t
+    assert t.count(a)==n,(a[:70],t.count(a)); t=t.replace(a,b)
+sub("(by nofun)) state name is","(by nofun)) state name rfl |>.trans is")
+sub("exact part_is (sees undoing","exact (part_is (sees undoing"); sub("rfl |>.trans is","rfl).trans is")
+sub("  exact closed_over_goes (function := function) (state := State.mk _ _ _ _) (by exact h) (by exact hx) (by exact undoing.parameters) known\n","  refine (closed_over_goes (function := function) (state := State.mk _ _ _ _) (by exact h) (by exact hx) (by exact undoing.parameters) known).ends_so ?_\n  rintro value _ ⟨types1, objects1, rfl, since1, h1, is⟩\n  exact ⟨types1, objects1, rfl, since1, h1, is⟩\n")
+sub("  ending over_parameters_goes (function := false) (state := State.mk _ _ _ _) (by exact h3) (by exact undoing.seen since.sees) (fun one among => since.extends (known one among)) (by exact body_)\n","  ending (over_parameters_goes (function := false) (state := State.mk _ _ _ _) (by exact h3) (by exact undoing.seen since.sees) (fun one among => since.extends (known one among)) (by exact body_)).followed\n")
+sub("  · straight [↓facts_absent.calls]\n","  · onward (container_facts_taken (State.mk _ _ _ _) (.inl rfl))\n    rintro _ _ ⟨-, rfl, _, no⟩; cases no\n",2)
+sub("⟨rfl, rfl | ⟨-, block, known, says⟩⟩","⟨rfl, (rfl | ⟨-, block, known, says⟩)⟩")
+sub("  straight [↓(facts_there _).calls]\n","  onward (container_facts_taken (State.mk _ _ _ _) (.inr ⟨_, rfl⟩))\n  rintro _ _ ⟨rfl, rfl, -⟩\n  straight []\n",2)
+sub("⟩ := id says\n  obtain ⟨list","⟩ := _root_.id says\n  obtain ⟨list")
+sub("  exact Beside.goes (state := State.mk _ _ _ _) (by exact h) fun places stands sees => block_case_at stands (says.seen sees) at_ is case_at first real (hx.seen sees)\n","  ending Beside.goes (state := State.mk _ _ _ _) (by exact h) fun places stands sees => block_case_at stands (says.seen sees) at_ is case_at first real (hx.seen sees)\n  rintro value _ ⟨types1, objects1, rfl, since1, h1, is⟩\n  exact ⟨types1, objects1, rfl, since1, h1, is⟩\n")
+sub("/-- `container_cases`:","taken_word container_facts \"InductiveFacts\"\n/-- `container_cases`:")
+open(p,'w').write(t)

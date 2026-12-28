@@ -1,0 +1,20 @@
+# The kernel's checker of terms and declarations, whose compiled forms the theorems of checker/ speak of
+use "../../wax/kernel/terms.wax"
+use "../../wax/kernel/environment.wax"
+use "../../wax/kernel/typing.wax"
+use "../../wax/kernel/inductive.wax"
+
+# an axiom, then a definition of its type
+e = Environment()
+declared(e, Declaration("A", [], universe(TYPE_LEVEL), DeclarationKind.Axiom))
+declared(e, Declaration("identity", [], pi("x", constant(1, "A", []), constant(1, "A", [])), DeclarationKind.Defined(lambda("x", constant(1, "A", []), bound(0)))))
+# a name promised its declaration
+promise(e, Declaration("B", [], constant(1, "A", []), DeclarationKind.Axiom))
+print(#e.log)
+print(same(after_arguments(lambda("x", PROP, bound(0)), [free(3)]), free(3)))
+print(same(replaced_by(free(7), 7, PROP), PROP))
+# a block of one type: a leaf, or a function's worth of trees
+tree = InductiveBlock([], 0, [BlockType("Tree", universe(TYPE_LEVEL), [
+	WrittenCase("leaf", pi("Tree", universe(TYPE_LEVEL), bound(0))),
+	WrittenCase("node", pi("Tree", universe(TYPE_LEVEL), pi("inner", pi("x", constant(1, "A", []), bound(1)), bound(1))))])])
+print(#inductive_declared(e, tree).cases#1)
