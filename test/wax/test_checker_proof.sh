@@ -11,6 +11,9 @@ large=(shapes checker_constants equating firing walking occurring matching openi
 
 cp "$language"/checker/*.lean "$modules/"
 [ "$wasm_checked" ] || rm "$modules/checker_in_wasm.lean"
+# what the model of the rules (wax/proofs/consistency) says of the rules themselves
+consistency="$tree/wax/proofs/consistency"
+for module in links parametric equated linked came_promises came_linked; do sed 's/^import rules_taken$/import history/' "$consistency/$module.lean" >"$modules/$module.lean"; done
 # the shared modules these stand on, read against this program's own forms
 imported() { sed -nE 's/^import //p' "$modules"/*.lean | sort -u; }
 added=yes
@@ -55,6 +58,10 @@ check "no declaration keeps a promise that its type or its value rests on" "$(th
 "apart_from_is rests on Classical.choice, Quot.sound, propext"
 check "what a declaration is said to rest on is each axiom reached from its type and its value, and no other" "$(theorems_said depending | /usr/bin/grep "^\(rests_on_is\) ")" \
 "rests_on_is rests on Classical.choice, Quot.sound, propext"
+check "the rules that the model in Lean's own logic speaks of are the checker's" "$(python3 "$consistency/take_rules.py" --check 2>&1)" ""
+check "a settled world that came by the rules is as the proof of its consistency asks" "$(cat "$modules"/came_{promises,linked}.said | /usr/bin/grep "depends on")" \
+"'Language.Kernel.World.Came.quotient_kept' depends on axioms: [propext]
+'Language.Kernel.World.Came.linked' depends on axioms: [propext, Classical.choice, Quot.sound]"
 check "the counts and the ints, with the shortcuts bound to their functions, come in by steps the rules license" "$(theorems_said numbers_made | /usr/bin/grep "^\(count_declared_made\|int_declared_made\) ")" \
 "count_declared_made rests on Classical.choice, Quot.sound, propext
 int_declared_made rests on Classical.choice, Quot.sound, propext"

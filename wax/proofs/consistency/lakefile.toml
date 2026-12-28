@@ -1,0 +1,14 @@
+name = "consistency"
+defaultTargets = ["consistency"]
+
+[leanOptions]
+autoImplicit = true
+
+[[lean_lib]]
+name = "consistency"
+roots = ["rules_taken", "reading", "standing", "sound", "links", "equated", "parametric", "linked", "grounded", "narrower", "promised", "normal_forms", "chains", "applied", "equals", "templates", "texts", "still", "links_stand", "equality_stands", "patterns_read", "patterns_stand", "patterns_name", "patterns_example", "chained", "moved", "world_consistent", "chained_example", "equality_example", "vouched_example"]
+
+[[require]]
+name = "metalean"
+git = "https://github.com/intgrah/metalean"
+rev = "de4f46d81236ec78795c6b1ee953a30e05d3a25b"
