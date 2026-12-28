@@ -706,12 +706,16 @@ law_tried(law: Define, s: TypingState) := {
    imply, every typing tried */
 alone_typed(statement: Define, s: TypingState) as bool := {
 	held = held_function(statement, s)
-	fixed = if written_whole(held, s.records) or is_axiom(statement) then held.parameters else if annotation(statement, Proof) != ø then letters_fixed(held, s) else ø
-	given = if fixed != ø then [fixed!] else if claims_in(statement) then implied_types(held, s) else []
-	# typed at its own parameters, each type parameter denotes its own letter, `a` of `axiom middle(a: Prop): Or(a, not a)`
-	denoted = if fixed != ø then parameters_in(held, s).map(parameter => if is_type_parameter(parameter) then own_letter(parameter) else ø) else []
-	typings = given.map(types => try { function_typed(held, types, s, statement, denoted: denoted); yes } catch (e: text) { no })
+	try { if own_typed(held, s, statement) != ø { return yes } } catch (e: text) { return no }
+	typings = (if claims_in(statement) then implied_types(held, s) else []).map(types => try { function_typed(held, types, s, statement); yes } catch (e: text) { no })
 	typings is not empty and typings.all(typed => typed)
+}
+/* a definition typed at its own parameters or a proof's fixed letters, each type parameter its own letter, `a` of
+   `axiom middle(a: Prop): Or(a, not a)`; ø for one typed only at the types a call gives */
+own_typed(held: Signature, s: TypingState, at: Node) as TypedFunction? := {
+	statement = define_of(held, s)
+	fixed = (if written_whole(held, s.records) or is_axiom(statement) then held.parameters else if annotation(statement, Proof) != ø then letters_fixed(held, s) else ø) ?? return ø
+	function_typed(held, fixed, s, at, denoted: parameters_in(held, s).map(parameter => if is_type_parameter(parameter) then own_letter(parameter) else ø))
 }
 /* A definition's parameter types for every letter at once: each level letter at Type, each type letter a type of its
    own that nothing else is, so what holds of it holds for each (a proof's binders, wiki/proof.md); ø where a parameter
