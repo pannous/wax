@@ -1,0 +1,289 @@
+✓ try … else gives the fallback when the body raises
+✓ an index out of range raises, and try catches it
+✓ a function dividing by zero raises, and try catches it
+✓ a function taking the remainder by zero raises, and try catches it
+✓ a big int divided by zero raises, and try catches it
+✓ rem by zero raises, and try catches it
+✓ a division by zero names itself
+✓ a list's place 0 raises, and try catches it
+✓ a write past a list's end raises, and try catches it
+✓ catch names the Error, which knows its text
+✓ throw is raise
+✓ a catch that names no Error
+✓ the caught Error kept as a value
+✓ ?? replaces a missing value
+✓ or replaces every falsy value
+✓ the code after an assert whose condition holds runs on
+✓ assert raises when its condition fails
+✓ ?? raise raises for a missing value
+✓ ?? raise gives a value that is there
+✓ a try of code giving nothing names its own value
+✓ a failable value holds an Error that failed tests
+✓ a failable value holds its value when it succeeds
+✓ an Error given where a type without Error is wanted stops the program with it
+✓ an Error is empty
+✓ a failable value or a default is the default when it failed
+✓ a failable value, int??, holds an int, ø or an Error
+✓ a failable value or a default is its int when it holds one
+✓ a text's place past its end raises, and try catches it
+✓ a place in a loop whose list an alias shrinks is still checked, and try catches it
+✓ a place in a list an any holds is checked too, and try catches it
+✓ catch names the raised text itself
+✓ raise carries any value: a raised number caught is that number
+✓ the message of a raised value is its text
+✓ a catch of a type takes a raised value of that type
+✓ a catch of a type lets a value of another type go on to the next catch
+✓ a function value in a catch reads the caught Error
+✓ a failable value ?? a default is the default when it failed, as with or (wiki/Error.md)
+✓ finally runs after the catch, the catch's value kept
+✓ a try whose body returns and whose catch raises ends its function either way
+✓ a bare try of a raise holds an Error
+✓ the Error a bare try keeps has the raised text
+✓ a bare try of code that succeeds is its value
+✓ x default y is y when x raises or is missing, else x
+✓ default binds tighter than a call beside it
+✓ otherwise, failing, except and rescue are default
+✓ assert … else raises the text after else
+✓ an operator's word before else is the variable
+✓ an assert ends a function, a try and a function value
+✓ a variable of optional type holds an Error, which knows its text and gives way to or
+✓ a variable of optional type given a value holds the value
+✓ a variable of optional type holds an Error it is given later
+✓ a held value followed by failed is that test
+✓ a value found to be an Error is read as one
+✓ a function for errors and one for any value are chosen between for each kind of argument
+✓ an Error used in a calculation or given to a function that takes none is raised with its own message
+✓ a value that may be an Error calculates as the value it is
+— took 2 s
+— ran to its end
+✗ try X except Y is the same fallback: got line 8:1: no check takes (text, Error or float, int); the nearest:, expected it compiles
+✗ effects of a function that can fail name Fail, try removes it: got line 11:89: effects of divided: nothing calls it and x may be int or float or exact: write their types, `divided(x: int)`: check("effects of a function that can fail name Fail, try removes it", [text(eff …, expected it compiles
+✓ default gives a fallback for a missing key
+✓ default keeps a falsy value
+✓ otherwise, failing, except and rescue are default
+✓ assert … else raises the text after else
+✓ finally runs whatever happens, the try's value stays the result
+✓ finally runs when the try raises, the Error its value
+✓ a bare try keeps the raised Error as its value, failed tests it
+✓ an integer divided by zero raises, as any error
+✓ an Error held in an optional variable is tested by failed
+✓ an Error held in a failable variable is tested by failed
+— took 4 s
+— ran to its end
+✓ escaped, then the entities read once
+✓ numeric references, decimal and hex
+✓ what names no character stays as written
+✓ escape and unescape round-trip
+— took 1 s
+— ran to its end
+✓ elements nest and say their texts
+✓ a key at the page's top is a fact of the page, inside an element its attribute
+✓ a loop makes its items each round
+✓ a condition makes its items when it holds
+✓ a handler is code, not content
+✓ a handler runs when its event comes
+✓ a page's one row may be a loop
+✓ a handler may lead its element's items
+✓ a computed tag is the element its value names
+✓ a tag's name as a key is an element, any other key an attribute
+✓ a style's keys are its rules
+✓ a function typed html makes its element where it is called
+✓ a kebab key is an attribute
+✓ a submit handler gets the form's named fields as event.fields
+✓ an id of the markup names its element in the page's code, $ its value
+✓ a kebab key takes one value of its row, as any key
+✓ if and else make the items of the one that holds
+✓ an if and else alone in an element
+✓ an animation is its name and its length, the rest of its row more items
+✓ an element's transition joins its style, a text or a map
+✓ a page route's :n:int parameter is an int
+✓ a page route's parameter is a name in its block
+✓ a bound field shows its variable and writes it
+✓ a map's entry named as a tag is the entry
+✓ a component keeps its variable, each instance its own
+✓ a component's lower-case plural lists its instances, read and written from outside
+✓ a row's key: keeps its state with the item when the list changes order
+✓ a bound field writes its component's variable
+✓ a component keeps a list a handler adds to, each instance its own
+✓ a one is a value of an attribute, no is none
+✓ mount runs as a component comes to the page, cleanup as it leaves
+✓ a page's route answers a request with its HTML
+✓ a handler on one row calls with a space as any code does
+✓ a component keeps what a handler changes in an item of its list
+✓ a loop alone in a loop and an if alone in one make their markup
+✓ an input's type text leaves the word text
+✓ an input's type from a variable and from a component's parameter
+✓ an id, a for and a type take plain words
+✓ an id written as a plain word is a name in the page's code
+✓ a trait beside markup holds its values
+— took 10 s
+— ran to its end
+✗ attributes are named arguments: got line 13:49: no a has parameters of these names:, expected it compiles
+✗ page = html(title: "Counter") {: got line 25:8: no html has parameters of these names:, expected it compiles
+✗ press(page, "+1"): got line 29:7: nothing defines page, neither the program nor the library; did you mean Page?: press(page, "+1"), expected it compiles
+✗ press(page, "+1"): got line 30:7: nothing defines page, neither the program nor the library; did you mean Page?: press(page, "+1"), expected it compiles
+✗ a handler writes a signal and the page shows it: got line 31:74: nothing defines page, neither the program nor the library; did you mean Page?: check("a handler writes a signal and the page shows it", to_html(element(page, " …, expected it compiles
+✓ a tag's block is its content
+✓ tags nest by their blocks
+✓ a list a block ends in is its content in order
+✓ a loop in a block makes an element each round
+✓ a text is escaped
+0
+— took 22 s
+— ran to its end
+✓ a call picks the definition its argument's type fits
+✓ a call picks the definition whose result is the type wanted
+✓ a parameter without a type takes each type it is called with
+✓ a written result type
+✓ a typed variable
+✓ two typed parameters
+✓ bools compare equal when both are no: no == no
+✓ a one-letter name the program declares is that type, not a generic letter
+✓ === is equal and of one type: 1 === 1
+✓ === is equal and of one type: 0 === no
+✓ === is equal and of one type: "ab" === "ab"
+✓ === is equal and of one type: 1 !== 2
+✓ an optional int takes an int or ø, its value read where a condition found it present, ?? giving a default: plus_one(4) + plus_one(ø)
+✓ an optional int takes an int or ø, its value read where a condition found it present, ?? giving a default: ø ?? 3
+✓ any value fits any
+✓ an int or a float fits a number
+✓ the written result type wins
+✓ a case with an any field shows it
+✓ a name given only ø is an optional of the type its uses give: text(missing(held))
+✓ a name given only ø is an optional of the type its uses give: text(if missing(held) then 3 else held!)
+✓ a name given only ø is an optional of the type its uses give: text(counted + #late)
+✓ a list of any holds values of several types
+✓ a list is a list, a map a map, whatever their item types: [1] is list
+✓ a list is a list, a map a map, whatever their item types: ["a"] is list
+✓ a list is a list, a map a map, whatever their item types: "a" is list
+✓ a list is a list, a map a map, whatever their item types: {"a": 1} is map
+✓ is with a predicate word calls it: nothing_yet is empty
+✓ is with a predicate word calls it: "a" is empty
+✓ is with a predicate word calls it: 4 is even
+✓ is with a predicate word calls it: 3 is int
+✓ a char literal for a letter bound to text: letters.contains("a")
+✓ a char literal for a letter bound to text: {a: 1}.has_key("c")
+✓ a code point is its text where a text is wanted
+✓ a number tested for int is an int where the test holds: narrowed(3)
+✓ a number tested for int is an int where the test holds: narrowed(2.5)
+✓ a value as a type is the type's function of it
+✓ two lists and two instances are equal by their parts: [1, 2] == [1, 2]
+✓ two lists and two instances are equal by their parts: [1, 2] == [1, 3]
+✓ two lists and two instances are equal by their parts: Q(1) == Q(1)
+✓ two lists and two instances are equal by their parts: Q(1) != Q(2)
+✓ an any cast to the type it holds: text(as_int(3) + 1)
+✓ an any cast to the type it holds: as_text("ab")
+✓ a character is read as its text wherever a text is wanted: read_char
+✓ a character is read as its text wherever a text is wanted: char_at(0)
+✓ a character is read as its text wherever a text is wanted: letter_at(1) ?? "none"
+✓ a character is read as its text wherever a text is wanted: letter_at(0) ?? "none"
+✓ a kind word after is on a Node tests its case, beside a maker of that name; on a text it is the type: kind_of(Text("b")) + kind_of(symbol("a")) + kind_of(Empty)
+✓ a kind word after is on a Node tests its case, beside a maker of that name; on a text it is the type: text(is_text("a"))
+✓ a list of optionals is the type of a result, a field or a variable: #optionals(1)
+✓ a list of optionals is the type of a result, a field or a variable: #C().ps
+✓ a list of optionals is the type of a result, a field or a variable: #d
+✓ a number held as any is no yes/no: is_bool(3)
+✓ a map held as any is no yes/no: is_bool({k: "deep"})
+✓ an empty list typed by as, inside a map: #({items: [] as list<text>}["items"])
+✓ a declared class after is tests the type: is_flagged(3)
+✓ a declared class after is tests the type: is_flagged(Flagged(yes))
+✓ is bool tests the type of a value held as any
+✓ two casts in one expression: cast_last([1, cast_item])["a"]
+✓ where both arms of an if give a name another type, it holds what the taken arm gave
+✓ a type's argument named like another of its parameters stays the argument
+✓ a vector's length and item type are found from the argument
+✓ an instance is called through its call methods
+✓ a class or an enum is given as a type
+✓ a result n * int is a list of ints
+— took 3 s
+— ran to its end
+✓ an enum T leaves the types module's list<T> generic: [1, 2].reverse()
+✓ an enum T leaves the types module's list<T> generic: ["x", "y"].join(",")
+✓ an enum T is that type in the program's own code: [T.tea, T.tee].reverse()#1 == T.tee
+— took 1 s
+— ran to its end
+✓ a one-letter type is generic, every T of a signature the same, the more specific overload wins: text(1 === 1)
+✓ a one-letter type is generic, every T of a signature the same, the more specific overload wins: text(0 === false)
+✓ a one-letter type is generic, every T of a signature the same, the more specific overload wins: text("ab" === "ab")
+✓ a one-letter type is generic, every T of a signature the same, the more specific overload wins: text(front([7, 8]) + 1)
+✓ a one-letter type is generic, every T of a signature the same, the more specific overload wins: front(["x", "y"])
+✓ a type's word after is tests the type, even beside a function of that name
+✓ a program's own class shadows the types module's of the same name
+✓ a program's own class shows by its name where the types module has one of that name
+✓ a program's method of a library word for its own type, beside the library's
+— took 1 s
+— ran to its end
+fatal: expected 'acknowledgments', received 'packfile'
+warning: push negotiation failed; proceeding anyway with push
+✓ a branch with uncommitted source is listed for review
+✓ its untracked file is named
+✓ a detached worktree with uncommitted source is listed for review
+✓ the detached worktree's untracked file is named
+✓ a branch with commits not on main is listed for review
+✓ a detached commit not on main is listed
+✓ the branch's uncommitted file is kept
+✓ the detached worktree's uncommitted file is kept
+✓ the local branch is kept
+fatal: expected 'acknowledgments', received 'packfile'
+warning: push negotiation failed; proceeding anyway with push
+fatal: expected 'acknowledgments', received 'packfile'
+warning: push negotiation failed; proceeding anyway with push
+fatal: expected 'acknowledgments', received 'packfile'
+warning: push negotiation failed; proceeding anyway with push
+fatal: expected 'acknowledgments', received 'packfile'
+warning: push negotiation failed; proceeding anyway with push
+✓ a finished cloud run's branch is listed
+✓ and stays without --remove
+fatal: --negotiate-only needs one or more --negotiation-tip=*
+warning: push negotiation failed; proceeding anyway with push
+✓ with --remove a reported run's branch goes
+✓ its claim too
+✓ its new report stays
+✓ a branch pushed on since its report stays
+✓ a run without a report stays
+✓ so does its claim
+✓ a report of 3 days goes
+✓ and is kept as a tag
+✓ a report that stays gets no tag
+✓ but stays while its branch waits to land
+fixtures retained in /home/user/wax/data/branch-review/run.ffzdDn
+— took 1 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 7 s
+— ran to its end
+✓ a value in an any shows itself by its own type's show
+✓ a call deferred till its unknowns settle
+✓ an int given a float holds the float, said nothing
+✓ a map holding a map of its own type holds any
+✓ a word spaced from a map is two items, with a warning
+✓ an any holding a list is shown by its items
+✓ an entry of a map held in an any is read by its key
+✓ an any holding a list is counted as a list
+✓ a value's name nothing defines is refused
+✓ a type's word nothing defines is refused as a value's name is
+✓ a type's head nothing defines is refused as a value's name is
+✓ a misspelt function names the one near it
+✓ a misspelt field names the one near it
+✓ a misspelt field in braces names the one near it
+✓ a misspelt other word for a function names it
+✓ a misspelt class before braces names the one near it
+✓ a misspelt input type names the one near it
+✓ a nearer variable of the program comes before an input type
+✓ an unknown name with none near it gets no suggestion
+✓ a one-letter name nothing defines is refused
+✓ a list's item that gives nothing is refused where it stands
+— took 61 s
+— ran to its end
