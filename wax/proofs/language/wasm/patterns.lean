@@ -65,6 +65,9 @@ structure Places where
   refusal : Option (List instr)
   /-- How many bits the program's variables need at most, where that is known. -/
   bounds : List (String × Nat)
+  /-- the types a function names, for what its code gives by its struct alone, which types may share: something missing, a list of no items;
+      nothing is proven of these, for a wrong one reads as nothing -/
+  wants : List (String × List Ty)
   /-- The constants it computes once. -/
   kept : List Keep
   /-- The variables and the constants every function reads. -/
