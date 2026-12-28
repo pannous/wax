@@ -322,6 +322,8 @@ end Language.Kernel
 
 namespace Language.Kernel
 
+variable {world larger : World} {block : Option Block}
+
 def Bounded (limbs : List Nat) : Prop := ∀ limb ∈ limbs, limb < 1000000000
 
 def Topped (limbs : List Nat) : Prop := ∀ limb, limbs.getLast? = some limb → limb ≠ 0
@@ -435,5 +437,108 @@ inductive Kind.By : Kind → Bool → Option Term → Prop
 def World.empty : World := ⟨fun _ => none, fun _ => none, fun _ _ => False, none, none, none, none, none, 0⟩
 
 def falsehood : Term := .pi (.sort .zero) (.bound 0)
+
+structure World.Within (world larger : World) : Prop where
+  declared : ∀ {id names type kind}, world.declared id = some ⟨names, type, kind⟩ → ∃ now, larger.declared id = some ⟨names, type, now⟩ ∧ (kind = .postulate ∨ now = kind)
+  block : ∀ {id block}, world.block id = some block → larger.block id = some block
+  shortcut : ∀ {id shortcut}, world.shortcut id shortcut → larger.shortcut id shortcut
+  counting : ∀ {counting}, world.counting = some counting → larger.counting = some counting
+  signs : ∀ {signs}, world.signs = some signs → larger.signs = some signs
+  text : ∀ {type}, world.text = some type → larger.text = some type
+  truths : ∀ {truths}, world.truths = some truths → larger.truths = some truths
+  made : ∀ {maker}, world.made = some maker → larger.made = some maker
+
+theorem World.Within.single (within : world.Within larger) {id : Int} {single : Single} (is : world.single id = some single) : larger.single id = some single := by
+  obtain ⟨block, there, is⟩ := Option.bind_eq_some_iff.mp is
+  exact Option.bind_eq_some_iff.mpr ⟨block, within.block there, is⟩
+
+theorem World.Within.known (within : world.Within larger) {id : Int} {names : List String} {type : Term} {kind : Kind} (is : world.declared id = some ⟨names, type, kind⟩) (computes : kind ≠ .postulate) : larger.declared id = some ⟨names, type, kind⟩ := by
+  obtain ⟨now, there, assumed | rfl⟩ := within.declared is
+  · exact absurd assumed computes
+  · exact there
+
+theorem Shortcut.Gives.wider {counting : Counting} {signs signs' : Option (Term × Term)} (within : ∀ {both}, signs = some both → signs' = some both) {shortcut : Shortcut} {a b : Nat} {result : Term} (h : shortcut.Gives counting signs a b result) : shortcut.Gives counting signs' a b result := by
+  cases h <;> (first | exact .whole (within (by assumption)) (by assumption) (by assumption) | exact .below (within (by assumption)) (by assumption) (by assumption) | (constructor <;> assumption))
+
+mutual
+theorem Becomes.wider (within : world.Within larger) {hypotheses : Hypotheses} {one other : Term} : Becomes world hypotheses one other → Becomes larger hypotheses one other
+  | .here term => .here term
+  | .past reached is next => .past reached (is.wider within) (next.wider within)
+  | .apply is next => .apply (is.wider within) (next.wider within)
+  | .projection is => .projection (is.wider within)
+  | .beta => .beta
+  | .zeta => .zeta
+  | .delta known long => .delta (within.known known (by nofun)) long
+  | .iota known long case fields rule => .iota (within.known known (by nofun)) long case fields rule
+  | .field known long count field => .field (within.single known) long count field
+  | .lifted known maker long function => .lifted (within.known known (by nofun)) (within.made maker) long function
+  | .induced known maker long function => .induced (within.known known (by nofun)) (within.made maker) long function
+  | .joined known => .joined (within.known known (by nofun))
+  | .compared known truths => .compared (within.known known (by nofun)) (within.truths truths)
+  | .none known is => .none (within.counting known) is
+  | .next known is smaller => .next (within.counting known) is smaller
+  | .shortcut known counts a b gives => .shortcut (within.shortcut known) (within.counting counts) a b (gives.wider within.signs)
+  | .expanded known plain typed is lies sort level => .expanded (within.single known) plain (typed.wider within) (is.wider within) (lies.wider within) (sort.wider within) level
+  | .only known k case typed is reached made same => .only (within.known known (by nofun)) k case (typed.wider within) (is.wider within) reached (made.wider within) (same.wider within)
+  | .first known is => .first (within.counting known) is
+  | .successor known is smaller => .successor (within.counting known) is smaller
+theorem Equal.wider (within : world.Within larger) {hypotheses : Hypotheses} {one other : Term} : Equal world hypotheses one other → Equal larger hypotheses one other
+  | .here term => .here term
+  | .turned is => .turned (is.wider within)
+  | .computed reached is next => .computed reached (is.wider within) (next.wider within)
+  | .sort is => .sort is
+  | .constant long same => .constant long same
+  | .apply is next => .apply (is.wider within) (next.wider within)
+  | .projection is => .projection (is.wider within)
+  | .lambda is fresh body => .lambda (is.wider within) fresh (body.wider within)
+  | .pi is fresh body => .pi (is.wider within) fresh (body.wider within)
+  | .proofs proposition one other same => .proofs (proposition.wider within) (one.wider within) (other.wider within) (same.wider within)
+  | .function typed is reached domains fresh same => .function (typed.wider within) (is.wider within) reached (domains.wider within) fresh (same.wider within)
+  | .structure known plain long count one other same each => .structure (within.single known) plain long count (one.wider within) (other.wider within) (same.wider within) fun place field is => (each place field is).wider within
+  | .fieldless known plain empty one other same is reached => .fieldless (within.single known) plain empty (one.wider within) (other.wider within) (same.wider within) (is.wider within) reached
+theorem Typed.wider (within : world.Within larger) {hypotheses : Hypotheses} {term type : Term} : Typed world hypotheses term type → Typed larger hypotheses term type
+  | .free is => .free is
+  | .sort => .sort
+  | .constant known long => let ⟨_, is, _⟩ := within.declared known; .constant is long
+  | .apply function is reached argument «given» => .apply (function.wider within) (is.wider within) reached (argument.wider within) (given.wider within)
+  | .lambda domain sort fresh body => .lambda (domain.wider within) (sort.wider within) fresh (body.wider within)
+  | .pi domain sort fresh body sort' level => .pi (domain.wider within) (sort.wider within) fresh (body.wider within) (sort'.wider within) level
+  | .letIn type sort value «given» body => .letIn (type.wider within) (sort.wider within) (value.wider within) (given.wider within) (body.wider within)
+  | .number is known => .number is (within.counting known)
+  | .text known => .text (within.text known)
+  | .field of is reached known long lies sort fielded => .field (of.wider within) (is.wider within) reached (within.single known) long (lies.wider within) (sort.wider within) (fielded.wider within)
+theorem Fielded.wider (within : world.Within larger) {hypotheses : Hypotheses} {owner : Int} {of : Term} {proof : Prop} {done left : Nat} {type result : Term} : Fielded world hypotheses owner of proof done left type result → Fielded larger hypotheses owner of proof done left type result
+  | .here proposition => .here fun is => (proposition is).wider within
+  | .later proposition next => .later (fun is loose => (proposition is loose).wider within) (next.wider within)
+theorem Proposition.wider (within : world.Within larger) {hypotheses : Hypotheses} {type : Term} : Proposition world hypotheses type → Proposition larger hypotheses type
+  | .is typed sort level => .is (typed.wider within) (sort.wider within) level
+end
+
+theorem World.with_here {id : Int} {declared : Declared} : (world.with id declared block).declared id = some declared := by simp [World.with]
+
+theorem World.with_apart {id other : Int} {declared : Declared} (apart : other ≠ id) : (world.with id declared block).declared other = world.declared other := by simp [World.with, apart]
+
+theorem World.with_block_apart {id other : Int} {declared : Declared} (apart : other ≠ id) : (world.with id declared block).block other = world.block other := by cases block <;> simp [World.with, apart]
+
+theorem World.with_within {id : Int} {declared : Declared} (free : world.Free id declared) : world.Within (world.with id declared block) where
+  declared := by
+    intro other names type kind is
+    by_cases same : other = id
+    · subst same
+      have := free.1 _ is
+      injection this with a b c
+      exact ⟨declared.kind, by rw [with_here, a, b], .inl c⟩
+    · exact ⟨kind, by rw [with_apart same, is], .inr rfl⟩
+  block := by
+    intro other held is
+    by_cases same : other = id
+    · subst same; rw [free.2] at is; cases is
+    · rwa [with_block_apart same]
+  shortcut := fun is => is
+  counting := fun is => is
+  signs := fun is => is
+  text := fun is => is
+  truths := fun is => is
+  made := fun is => is
 
 end Language.Kernel

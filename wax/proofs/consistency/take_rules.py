@@ -11,7 +11,7 @@ FOLDER = "probes/language/blocks_after/knot"
 TAKEN = Path(__file__).parent / "rules_taken.lean"
 # a name of the rules that this Lean reads as a word of its own is written in quotes: the name is the same
 RESERVED = re.compile(r"(?<![\w.«])(given)(?![\w.»'])")
-KINDS = ["inductive", "structure", "def", "abbrev"]
+KINDS = ["inductive", "structure", "def", "abbrev", "theorem"]
 # what is taken before the rules, and after them: each row a module and the names of its definitions
 BEFORE = """
 named: Level
@@ -32,7 +32,10 @@ gathering: Term.uses
 dependence: Dependence | Dependences | Dependences.Names | Dependences.Reaches | Dependences.with
 depending: Uses
 history: Kind.By | World.empty | falsehood
+growing: World.Within | World.Within.single | World.Within.known | Shortcut.Gives.wider | mutual Becomes.wider | World.with_here | World.with_apart | World.with_block_apart | World.with_within
 """
+# the variables the theorems taken speak of
+VARIABLES = "variable {world larger : World} {block : Option Block}\n\n"
 
 
 def lines_of(module):
@@ -41,11 +44,16 @@ def lines_of(module):
 
 
 def definition(lines, name):
-    """The definition of this name: its line and every indented line after it."""
+    """The definition or theorem of this name: its line and every indented line after it. One of several stated together, `mutual name`, is taken with them all."""
+    together = name.startswith("mutual ")
+    name = name.removeprefix("mutual ")
     heads = tuple(f"{kind} {name}{after}" for kind in KINDS for after in (" ", ":"))
     starts = [at for at, line in enumerate(lines) if line.startswith(heads)]
     if len(starts) != 1:
         raise SystemExit(f"{name}: {len(starts)} definitions, one expected")
+    if together:
+        first = max(at for at, line in enumerate(lines[:starts[0]]) if line == "mutual")
+        return "\n".join(lines[first:lines.index("end", first) + 1])
     end = starts[0] + 1
     while end < len(lines) and lines[end].startswith(" "):
         end += 1
@@ -65,7 +73,7 @@ def taken():
     rules = "\n".join(line for line in lines_of("rules") if not line.startswith("import "))
     opened = "namespace Language.Kernel\n\n{}\n\nend Language.Kernel\n"
     note = f"/- Taken by take_rules.py from {FOLDER} at {COMMIT}. Not to be edited. -/"
-    text = "\n".join([note, opened.format(definitions(BEFORE)), rules, "", opened.format(definitions(AFTER))])
+    text = "\n".join([note, opened.format(definitions(BEFORE)), rules, "", opened.format(VARIABLES + definitions(AFTER))])
     return RESERVED.sub(r"«\1»", text)
 
 
