@@ -8,7 +8,7 @@ variable {ζ : Sigs} {E : Env ζ} {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} {world : W
 /-! ### What it says is well said in MetaLean -/
 
 /-- What is typed by the rules of a world has its type where every constant of that world stands. -/
-theorem Typed.stood (sane : E ⊢ ok) {before : World} {M : Meanings ζ} (shut : before.Shut) (all : ∀ id, Stands E M before id) {t type : Term} (typed : Typed before .none t type) (given_ : String → Metalean.Level ℓ) :
+theorem Typed.stood (sane : E ⊢ ok) {before : World} {M : Meanings ζ} (shut : before.Shut) (all : ∀ id, Stands ℓ E M before id) {t type : Term} (typed : Typed before .none t type) (given_ : String → Metalean.Level ℓ) :
     E[.nil] ⊢ t.means M given_ (fun _ => .prop) : type.means M given_ fun _ => .prop :=
   (typed.sound shut (fun _ _ _ _ _ _ => all) sane .nil ⟨fun id _ => all id, fun _ _ _ known => by simp [Hypotheses.none] at known⟩).1
 /-- A type an environment declares is well said there. -/
@@ -25,7 +25,7 @@ theorem Level.meant_low {one other : Level} (low : ∀ given, one.value given �
 namespace Pattern
 variable {pattern : Pattern}
 /-- Where it is let in, what it says is well said, once every constant declared before stands. -/
-theorem Fits.right (sane : E ⊢ ok) {before : World} {M : Meanings ζ} (shut : before.Shut) (all : ∀ id, Stands E M before id) (fits : pattern.Fits before) (right : pattern.Right) : (pattern.text M).Right E where
+theorem Fits.right (sane : E ⊢ ok) {before : World} {M : Meanings ζ} (shut : before.Shut) (all : ∀ id, Stands pattern.names.length E M before id) (fits : pattern.Fits before) (right : pattern.Right) : (pattern.text M).Right E where
   params := by
     have typed := fits.params.stood sane shut all (own_level pattern.names)
     rw [Term.means, Term.means, gathered_read, gathered_read] at typed
@@ -177,11 +177,11 @@ theorem type_given (good : E[Γ] ⊢ ok) {levels : List (Metalean.Level ℓ)} {a
   refine this.trans ((Level.meant_given (level := pattern.level) (given_ := own_level pattern.names) (levels := by_place pattern.names.length levels)).trans ?_)
   exact congrArg (Level.meant · pattern.level) (funext fun _ => own_level_is long)
 include right said declared alone in
-theorem case_stands (fielded : pattern.Fielded M) (case : Fin pattern.cases.length) : Stands E M world pattern.cases[case].id :=
+theorem case_stands (fielded : pattern.Fielded M) (case : Fin pattern.cases.length) : Stands ℓ E M world pattern.cases[case].id :=
   have apart := right.type_apart.2 case
   stands_where (facts := pattern.facts) (declared.kinds (case_among case)) (alone.shortcut _ (case_among case)) (alone.text _ (case_among case))
-    (fun _ known _ _ _ good _ _ typed => by cases (declared.case_is case).symm.trans known; exact (reads_long (read.case_ case) sane good typed).1)
-    (fun _ known _ levels long => by
+    (fun _ known _ _ good _ _ typed => by cases (declared.case_is case).symm.trans known; exact (reads_long (read.case_ case) sane good typed).1)
+    (fun _ known levels long => by
       cases (declared.case_is case).symm.trans known
       rw [case_type_read said read right.distinct case long, read.case_, ite_eq_left long]
       exact Template.case_word_typed at_ sane (Template.Text.stood at_ sane) case)
@@ -191,14 +191,14 @@ theorem case_stands (fielded : pattern.Fielded M) (case : Fin pattern.cases.leng
     (fun _ known => by rw [World.single, alone.blocks _ (case_among case) apart] at known; cases known)
     (fielded.part _ (case_among case))
 include right said declared alone in
-theorem recursor_stands (fielded : pattern.Fielded M) : Stands E M world pattern.recursor :=
+theorem recursor_stands (fielded : pattern.Fielded M) : Stands ℓ E M world pattern.recursor :=
   stands_where (facts := pattern.facts) (declared.kinds recursor_among) (alone.shortcut _ recursor_among) (alone.text _ recursor_among)
-    (fun _ known _ _ _ good _ _ typed => by cases declared.recursor_is.symm.trans known; exact (reads_long read.recursor sane good typed).1)
-    (fun _ known _ levels long => by
+    (fun _ known _ _ good _ _ typed => by cases declared.recursor_is.symm.trans known; exact (reads_long read.recursor sane good typed).1)
+    (fun _ known levels long => by
       cases declared.recursor_is.symm.trans known
       rw [recursor_type_read said read, read.recursor, ite_eq_left long]
       exact Template.recursor_typed at_ sane (Template.Text.stood at_ sane) (allowed right levels))
-    (fun _ known _ _ ℓ n Γ good levels others before parameters fields place case rule A long case_is count rule_is typed => by
+    (fun _ known _ _ n Γ good levels others before parameters fields place case rule A long case_is count rule_is typed => by
       cases declared.recursor_is.symm.trans known
       simp only [facts, Nat.add_zero] at long case_is count rule_is ⊢
       rw [List.getElem?_map] at case_is count
@@ -350,7 +350,7 @@ theorem hidden_unfolds {n : Nat} {Γ : Ctx ζ ℓ 0 n} {case : Fin pattern.cases
     · exact first is
 include at_ sane right said read declared fielded
 /-- A type of one case stands with its fields: each is what the case was given, has the type the case gives it, and all of them make up a value. -/
-theorem single_stands (zeroed : world.Zeroed) {single : Single} (known : world.single pattern.type = some single) : single.Stands E M world pattern.type pattern.level := by
+theorem single_stands (zeroed : world.Zeroed) {single : Single} (known : world.single pattern.type = some single) : single.Stands ℓ E M world pattern.type pattern.level := by
   obtain ⟨case, one, rfl⟩ := single_is declared known
   obtain ⟨holds, lone⟩ := lone_of right one
   have spoken := Template.Text.stood at_ sane
@@ -392,10 +392,10 @@ theorem single_stands (zeroed : world.Zeroed) {single : Single} (known : world.s
     exact ⟨levels_, params, .defeqDF is typed, .ofDefEq is⟩
   exact {
     ranks := fun shortcut _ _ _ _ _ typed is => by rw [typed.level_of (world := world.computing shortcut) zeroed declared.type_is gathered_ends is]; exact fun _ => rfl
-    proof := fun zero _ _ _ good levels parameters l typed => by rw [(given_ good typed).2.2.2.2]; exact zero.meant _
+    proof := fun zero _ _ good levels parameters l typed => by rw [(given_ good typed).2.2.2.2]; exact zero.meant _
     long := fun good _ _ _ typed => (given_ good typed).2.1
     case_ := fun good levels parameters fields A long count typed => (cased_ good long (count.trans total) typed).1
-    field := fun {ℓ n Γ} good levels parameters fields place value A long count is typed => by
+    field := fun {n Γ} good levels parameters fields place value A long count is typed => by
       have count : fields.length = pattern.cases[case].fields := count.trans total
       have long : parameters.length = pattern.params := long
       have low : place < pattern.cases[case].fields := by have := (List.getElem?_eq_some_iff.mp is).1; omega
@@ -414,7 +414,7 @@ theorem single_stands (zeroed : world.Zeroed) {single : Single} (known : world.s
         rw [List.getElem?_append_right (by omega), show 0 + pattern.params + place - parameters.length = place by rw [show parameters.length = pattern.params from long]; omega, is]; rfl
       have second := there ▸ second
       exact first.trans ((second.left.uniqTy sane good first.right).conv second)
-    unfolds := fun {ℓ n Γ} good levels parameters e place T long typed unfolds => by
+    unfolds := fun {n Γ} good levels parameters e place T long typed unfolds => by
       obtain ⟨levels_, params, of_, _⟩ := value_ good typed
       have type_is : (pattern.case_type pattern.cases[case]).under pattern.params = Term.rest pattern.cases[case].fields pattern.cases[case].field (pattern.at_type pattern.cases[case].fields) pattern.cases[case].fields := by
         rw [case_type, under_gathered, ite_eq_right (c := pattern.cases[case].holds = true) (fun is => absurd (holds.symm.trans is) nofun), rest_gathered]
@@ -451,7 +451,7 @@ theorem single_stands (zeroed : world.Zeroed) {single : Single} (known : world.s
           refine Eq.trans ?_ (congrArg (Expr.subst _) (Links.deeper_past.trans ((congrArg (Expr.wkN · place) (Links.deeper_at p)).trans (Expr.var_wkN _ _)))).symm
           exact (after_params long place p).trans (Fin.append_left _ _ (Fin.natAdd 0 p)).symm
       rw [same]; exact there.left
-    eta := fun plain _ _ _ _ good levels parameters e long typed => by
+    eta := fun plain _ _ _ good levels parameters e long typed => by
       have apart := (right.plain plain).1
       have lone := lone apart
       have projection := fun place low {ℓ n : Nat} => projection apart place low (ℓ := ℓ) (n := n)
@@ -473,10 +473,10 @@ theorem single_stands (zeroed : world.Zeroed) {single : Single} (known : world.s
         rw [List.getElem?_append_right (by omega), Nat.add_sub_cancel_left, List.getElem?_map, List.getElem?_range (show f.val < pattern.cases[case].fields from f.isLt), Fin.append_right]
         exact congrArg some (projection f f.isLt e) }
 include alone in
-theorem type_stands (zeroed : world.Zeroed) : Stands E M world pattern.type :=
+theorem type_stands (zeroed : world.Zeroed) : Stands ℓ E M world pattern.type :=
   stands_where (facts := pattern.facts) (declared.kinds type_among) (alone.shortcut _ type_among) (alone.text _ type_among)
-    (fun _ known _ _ _ good _ _ typed => by cases declared.type_is.symm.trans known; exact (reads_long read.type sane good typed).1)
-    (fun _ known _ levels long => by
+    (fun _ known _ _ good _ _ typed => by cases declared.type_is.symm.trans known; exact (reads_long read.type sane good typed).1)
+    (fun _ known levels long => by
       cases declared.type_is.symm.trans known
       rw [header_read said long, read.type, ite_eq_left long]
       exact Template.type_typed at_ (Template.Text.stood at_ sane))
@@ -487,7 +487,7 @@ theorem type_stands (zeroed : world.Zeroed) : Stands E M world pattern.type :=
     (fielded.part _ type_among)
 include alone in
 /-- Every constant it declares stands. -/
-theorem all_stand (zeroed : world.Zeroed) : ∀ id ∈ pattern.ids, Stands E M world id := fun id among => by
+theorem all_stand (zeroed : world.Zeroed) : ∀ id ∈ pattern.ids, Stands ℓ E M world id := fun id among => by
   obtain ⟨one, inside, rfl⟩ := List.mem_map.mp among
   simp only [added, List.mem_cons, List.mem_append, List.mem_map, List.not_mem_nil, or_false] at inside
   rcases inside with (rfl | ⟨shape, inside, rfl⟩) | rfl

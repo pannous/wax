@@ -20,7 +20,7 @@ theorem World.Within.shut (within : smaller.Within world) (owned : ∀ id, small
     obtain ⟨_, now, _⟩ := within.declared here
     cases there.symm.trans now
     exact ⟨is, _, here, long⟩
-theorem Single.Stands.narrower (within : smaller.Within world) {id : Int} {single : Single} {level : Level} (stands : single.Stands E M world id level) : single.Stands E M smaller id level where
+theorem Single.Stands.narrower (within : smaller.Within world) {id : Int} {single : Single} {level : Level} (stands : single.Stands ℓ E M world id level) : single.Stands ℓ E M smaller id level where
   ranks := fun shortcut h levels parameters sort level' typed is =>
     have within : (smaller.computing shortcut).Within (world.computing shortcut) := ⟨within.declared, within.block, fun is => is, within.counting, within.signs, within.text, within.truths, within.made⟩
     stands.ranks shortcut h levels parameters sort level' (typed.wider within) (is.wider within)
@@ -30,16 +30,16 @@ theorem Single.Stands.narrower (within : smaller.Within world) {id : Int} {singl
   field := stands.field
   unfolds := stands.unfolds
   eta := stands.eta
-theorem Stands.narrower (within : smaller.Within world) {id : Int} (stands : Stands E M world id) : Stands E M smaller id where
+theorem Stands.narrower (within : smaller.Within world) {id : Int} (stands : Stands ℓ E M world id) : Stands ℓ E M smaller id where
   long := fun ⟨_, _, _⟩ known => let ⟨_, there, _⟩ := within.declared known; stands.long _ there
-  type := fun ⟨_, _, _⟩ known => let ⟨_, there, _⟩ := within.declared known; stands.type _ there
+  type := fun ⟨_, _, _⟩ known => let ⟨_, there, _⟩ := within.declared known; fun levels => stands.type _ there levels
   value := fun ⟨_, _, _⟩ _ known kind => stands.value _ _ (within.known known (by simp only at kind; simp [kind])) kind
   iota := fun ⟨_, _, _⟩ _ known kind => stands.iota _ _ (within.known known (by simp only at kind; simp [kind])) kind
   proofs := fun _ ⟨_, _, _⟩ _ known kind => stands.proofs _ _ _ (within.known known (by simp only at kind; simp [kind])) kind
   quotient := fun ⟨_, _, _⟩ _ _ known kind made => stands.quotient _ _ _ (within.known known (by simp only at kind; simp [kind])) kind (within.made made)
   joined := fun ⟨_, _, _⟩ known kind => stands.joined _ (within.known known (by simp only at kind; simp [kind])) kind
   compared := fun ⟨_, _, _⟩ _ _ known kind truths => stands.compared _ _ _ (within.known known (by simp only at kind; simp [kind])) kind (within.truths truths)
-  shortcut := fun kind counting known counts _ _ _ good levels a b result A gives => stands.shortcut kind counting (within.shortcut known) (within.counting counts) good levels a b result A (gives.wider within.signs)
+  shortcut := fun kind counting known counts _ _ good levels a b result A gives => stands.shortcut kind counting (within.shortcut known) (within.counting counts) good levels a b result A (gives.wider within.signs)
   counts := fun _ known => stands.counts _ (within.counting known)
   texts := fun known => stands.texts (within.text known)
   single := fun _ known => let ⟨level, stands⟩ := stands.single _ (within.single known); ⟨level, stands.narrower within⟩
@@ -76,16 +76,16 @@ theorem World.Within.then {larger : World} (one : smaller.Within world) (other :
   made := fun is => other.made (one.made is)
 /-- A constant of no ground stands once it has its type, computes to its value where it has one, and joins or compares texts where it is said to. -/
 theorem World.Based.stands (based : world.Based ground) {id : Int} (apart : ¬ ground id) (part : ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped)
-    (each : ∀ declared, world.declared id = some declared → (∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), levels.length ≠ declared.levels.length → M.constant id levels = untyped) ∧
-      (∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), levels.length = declared.levels.length → E[#t[]] ⊢ M.constant id levels : declared.type.means M (by_name declared.levels levels) fun _ => .prop) ∧
-      (∀ value, declared.kind = .value value → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), levels.length = declared.levels.length → M.constant id levels = value.means M (by_name declared.levels levels) fun _ => .prop) ∧
-      (∀ facts, declared.kind ≠ .recursor facts) ∧ (∀ part, declared.kind ≠ .quotient part) ∧ ∀ operation, declared.kind = .texts operation → Operated E M world id declared operation) (sane : E ⊢ ok) : Stands E M world id where
-  long := fun _ known _ _ _ good levels _ typed => by
+    (each : ∀ declared, world.declared id = some declared → (∀ (levels : List (Metalean.Level ℓ)), levels.length ≠ declared.levels.length → M.constant id levels = untyped) ∧
+      (∀ (levels : List (Metalean.Level ℓ)), levels.length = declared.levels.length → E[#t[]] ⊢ M.constant id levels : declared.type.means M (by_name declared.levels levels) fun _ => .prop) ∧
+      (∀ value, declared.kind = .value value → ∀ (levels : List (Metalean.Level ℓ)), levels.length = declared.levels.length → M.constant id levels = value.means M (by_name declared.levels levels) fun _ => .prop) ∧
+      (∀ facts, declared.kind ≠ .recursor facts) ∧ (∀ part, declared.kind ≠ .quotient part) ∧ ∀ operation, declared.kind = .texts operation → Operated E M world id declared operation) (sane : E ⊢ ok) : Stands ℓ E M world id where
+  long := fun _ known _ _ good levels _ typed => by
     by_contra short
     rw [(each _ known).1 levels short] at typed
     exact untyped_is sane good (by simpa [untyped] using typed)
-  type := fun _ known _ => (each _ known).2.1
-  value := fun _ value known kind _ levels long => by rw [← (each _ known).2.2.1 value kind levels long]; exact (each _ known).2.1 levels long
+  type := fun _ known => (each _ known).2.1
+  value := fun _ value known kind levels long => by rw [← (each _ known).2.2.1 value kind levels long]; exact (each _ known).2.1 levels long
   iota := fun _ _ known kind => absurd kind ((each _ known).2.2.2.1 _)
   proofs := fun _ _ _ known kind _ same => absurd (same ▸ based.recursors _ _ _ known kind) apart
   quotient := fun _ _ _ known kind => absurd kind ((each _ known).2.2.2.2.1 _)

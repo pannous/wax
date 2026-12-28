@@ -15,7 +15,7 @@ theorem World.unbound_same (none_ : ∀ id kind, ¬ world.shortcut id kind) : wo
   have : (fun _ _ => False) = world.shortcut := funext fun id => funext fun kind => propext ⟨False.elim, none_ id kind⟩
   unfold World.unbound World.computing; rw [this]
 /-- Where every constant stands without what computes at once, every one stands with it. -/
-theorem Stands.bound (computed : world.Computed) (shut : world.unbound.Shut) (sane : E ⊢ ok) (all : ∀ id, Stands E M world.unbound id) (id : Int) : Stands E M world id where
+theorem Stands.bound (computed : world.Computed) (shut : world.unbound.Shut) (sane : E ⊢ ok) (all : ∀ id, Stands ℓ E M world.unbound id) (id : Int) : Stands ℓ E M world id where
   long := (all id).long
   type := (all id).type
   value := (all id).value
@@ -28,7 +28,7 @@ theorem Stands.bound (computed : world.Computed) (shut : world.unbound.Shut) (sa
   texts := (all id).texts
   part := (all id).part
   single := fun single known => let ⟨level, stands⟩ := (all id).single single known; ⟨level, stands.ranks, stands.proof, stands.long, stands.case_, stands.field, stands.unfolds, stands.eta⟩
-  shortcut := fun kind counting known counts {_ _ Γ} good levels a b result A gives typed given_ free => by
+  shortcut := fun kind counting known counts {_ Γ} good levels a b result A gives typed given_ free => by
     obtain ⟨type, value, declared, reaches⟩ := computed id kind counting known counts
     obtain ⟨_, head⟩ := appList_head typed
     obtain rfl := List.length_eq_zero_iff.mp ((all id).long _ declared good levels _ head)

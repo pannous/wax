@@ -4,29 +4,29 @@ import narrower
 namespace Language.Kernel
 open Metalean
 
-variable {ζ : Sigs} {E : Env ζ} {whole world larger : World} {all : Dependences} {ground : Int → Prop} {values : Int → Option Term} {words : Meanings ζ}
+variable {ζ : Sigs} {ℓ : Nat} {E : Env ζ} {whole world larger : World} {all : Dependences} {ground : Int → Prop} {values : Int → Option Term} {words : Meanings ζ}
 /-- Every type has a value. No environment without an axiom for it is so. -/
 def Full (E : Env ζ) : Prop := ∀ {ℓ : Nat} {A : Expr ζ ℓ 0}, E[#t[]] ⊢ A typ → ∃ a, E[#t[]] ⊢ a : A
 /-- How a constant is read: as nothing where it is not given its own levels; as the value it was let in with; or, where it is only supposed, as some value of its type, if that is one; and what joins or compares texts as these words say. -/
-structure ReadAs (E : Env ζ) (words : Meanings ζ) (constant : Int → {ℓ : Nat} → List (Metalean.Level ℓ) → Expr ζ ℓ 0) (id : Int) (declared : Declared) (offered : Option Term) : Prop where
+structure ReadAs (ℓ : Nat) (E : Env ζ) (words : Meanings ζ) (constant : Int → {ℓ : Nat} → List (Metalean.Level ℓ) → Expr ζ ℓ 0) (id : Int) (declared : Declared) (offered : Option Term) : Prop where
   short : (∀ operation, declared.kind ≠ .texts operation) → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), levels.length ≠ declared.levels.length → constant id levels = untyped
   gives : ∀ is, offered = some is → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), levels.length = declared.levels.length → constant id levels = is.means (words.but constant) (by_name declared.levels levels) fun _ => .prop
   operates : ∀ operation, declared.kind = .texts operation → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), constant id levels = words.constant id levels
-  supposed : declared.kind = .postulate → offered = none → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), levels.length = declared.levels.length →
+  supposed : declared.kind = .postulate → offered = none → ∀ (levels : List (Metalean.Level ℓ)), levels.length = declared.levels.length →
     E[#t[]] ⊢ declared.type.means (words.but constant) (by_name declared.levels levels) (fun _ => .prop) typ → E[#t[]] ⊢ constant id levels : declared.type.means (words.but constant) (by_name declared.levels levels) fun _ => .prop
 /-- The ground read as these words say, and each other constant of the world as it is to be. -/
-structure Reads (E : Env ζ) (words : Meanings ζ) (constant : Int → {ℓ : Nat} → List (Metalean.Level ℓ) → Expr ζ ℓ 0) (world : World) (ground : Int → Prop) (values : Int → Option Term) : Prop where
+structure Reads (ℓ : Nat) (E : Env ζ) (words : Meanings ζ) (constant : Int → {ℓ : Nat} → List (Metalean.Level ℓ) → Expr ζ ℓ 0) (world : World) (ground : Int → Prop) (values : Int → Option Term) : Prop where
   grounded : ∀ id, ground id → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), constant id levels = words.constant id levels
-  each : ∀ id declared, ¬ ground id → world.declared id = some declared → ReadAs E words constant id declared (values id)
+  each : ∀ id declared, ¬ ground id → world.declared id = some declared → ReadAs ℓ E words constant id declared (values id)
 /-- What the whole world's ground is, and that it stands however the rest is read. -/
-structure World.Rests (whole : World) (ground : Int → Prop) (E : Env ζ) (words : Meanings ζ) : Prop where
+structure World.Rests (ℓ : Nat) (whole : World) (ground : Int → Prop) (E : Env ζ) (words : Meanings ζ) : Prop where
   based : whole.Based ground
   shut : whole.Shut
   truths : ∀ truth, whole.Truth truth → ∀ id, truth.uses id → ground id
   sane : E ⊢ ok
   part : ∀ id, ¬ ground id → ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), words.projection id field e = untyped
   stands : ∀ constant : Int → {ℓ : Nat} → List (Metalean.Level ℓ) → Expr ζ ℓ 0, (∀ id, ground id → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), constant id levels = words.constant id levels) →
-    (∀ id, ground id → Stands E (words.but constant) whole id) ∧ ∀ id declared operation, whole.declared id = some declared → declared.kind = .texts operation → (∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), constant id levels = words.constant id levels) → Operated E (words.but constant) whole id declared operation
+    (∀ id, ground id → Stands ℓ E (words.but constant) whole id) ∧ ∀ id declared operation, whole.declared id = some declared → declared.kind = .texts operation → (∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), constant id levels = words.constant id levels) → Operated E (words.but constant) whole id declared operation
 
 /-! ### What its history says of a world -/
 
@@ -78,7 +78,7 @@ open Classical in
 /-- Read so, what is kept is as it was, and each other declaration is read as it is to be. -/
 theorem anew_is (founded : WellFounded fun used id => all.Names id used) (told : ∀ id declared, ¬ kept id → world.declared id = some declared → (∀ value operation, values id = some value → declared.kind ≠ .texts operation) ∧ ∀ used, Uses (declared.type :: (values id).toList) used → all.Names id used) :
     (∀ id, kept id → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), anew E words constant world kept values founded id levels = constant id levels) ∧
-    ∀ id declared, ¬ kept id → world.declared id = some declared → Full E → ReadAs E words (anew E words constant world kept values founded) id declared (values id) := by
+    ∀ id declared, ¬ kept id → world.declared id = some declared → Full E → ReadAs ℓ E words (anew E words constant world kept values founded) id declared (values id) := by
   refine ⟨fun id is {_} levels => (anew_step id levels).trans (ite_eq_left is), fun id declared apart known full => ?_⟩
   obtain ⟨by_, names⟩ := told id declared apart known
   have step_ := fun {ℓ : Nat} (levels : List (Metalean.Level ℓ)) => anew_step (E := E) (words := words) (constant := constant) (world := world) (kept := kept) (values := values) (founded := founded) id levels
@@ -95,7 +95,7 @@ theorem anew_is (founded : WellFounded fun used id => all.Names id used) (told :
       rw [step_, ite_eq_right never, ite_eq_left long, is]
       exact read value (by simp [is]) levels
     operates := fun operation is _ levels => by rw [step_]; exact ite_eq_left ⟨operation, is⟩
-    supposed := fun kind is ℓ levels long lies => by
+    supposed := fun kind is levels long lies => by
       have never : ¬ ∃ operation, declared.kind = .texts operation := fun ⟨operation, other⟩ => by rw [kind] at other; cases other
       have some_ := full lies
       rw [← read declared.type List.mem_cons_self levels] at some_ ⊢
@@ -105,8 +105,8 @@ theorem anew_is (founded : WellFounded fun used id => all.Names id used) (told :
 /-! ### Each constant has its type -/
 
 /-- In a world within the whole one, where each constant of no ground has its type, every constant stands. -/
-theorem World.Rests.all_stand (rests : whole.Rests ground E words) (within : world.Within whole) (history : world.History ground all values) (reads : Reads E words constant world ground values)
-    (typed : ∀ id declared, ¬ ground id → world.declared id = some declared → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), levels.length = declared.levels.length → E[#t[]] ⊢ constant id levels : declared.type.means (words.but constant) (by_name declared.levels levels) fun _ => .prop) (id : Int) : Stands E (words.but constant) world id := by
+theorem World.Rests.all_stand (rests : whole.Rests ℓ ground E words) (within : world.Within whole) (history : world.History ground all values) (reads : Reads ℓ E words constant world ground values)
+    (typed : ∀ id declared, ¬ ground id → world.declared id = some declared → ∀ levels : List (Metalean.Level ℓ), levels.length = declared.levels.length → E[#t[]] ⊢ constant id levels : declared.type.means (words.but constant) (by_name declared.levels levels) fun _ => .prop) (id : Int) : Stands ℓ E (words.but constant) world id := by
   obtain ⟨grounded, operated⟩ := rests.stands constant reads.grounded
   by_cases apart : ground id
   · exact (grounded id apart).narrower within
@@ -115,7 +115,7 @@ theorem World.Rests.all_stand (rests : whole.Rests ground E words) (within : wor
   have read := reads.each id declared apart known
   have operated_ : ∀ operation, declared.kind = .texts operation → Operated E (words.but constant) world id declared operation := fun operation kind =>
     (operated id declared operation (within.known (names := declared.levels) (type := declared.type) (kind := declared.kind) known (by rw [kind]; nofun)) kind (read.operates operation kind)).narrower within
-  refine ⟨fun {_} levels short => ?_, fun {_} levels long => typed id declared apart known levels long, fun value kind {_} levels long => read.gives value ?_ levels long, fun facts kind => ?_, fun part kind => ?_, operated_⟩
+  refine ⟨fun levels short => ?_, fun levels long => typed id declared apart known levels long, fun value kind levels long => read.gives value ?_ levels long, fun facts kind => ?_, fun part kind => ?_, operated_⟩
   · by_cases operates : ∃ operation, declared.kind = .texts operation
     · obtain ⟨operation, kind⟩ := operates; exact (operated_ operation kind).none_ levels short
     · exact read.short (fun operation kind => operates ⟨operation, kind⟩) levels short
@@ -125,18 +125,18 @@ theorem World.Rests.all_stand (rests : whole.Rests ground E words) (within : wor
     cases by_
   rfl
 /-- What is read alike, with all it names, is read as it is to be where the other is. -/
-theorem ReadAs.alike {constant now : Int → {ℓ : Nat} → List (Metalean.Level ℓ) → Expr ζ ℓ 0} {id : Int} {declared : Declared} {offered : Option Term} (read : ReadAs E words constant id declared offered) (here : ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), now id levels = constant id levels)
-    (names : ∀ used, Uses (declared.type :: offered.toList) used → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), now used levels = constant used levels) : ReadAs E words now id declared offered := by
+theorem ReadAs.alike {constant now : Int → {ℓ : Nat} → List (Metalean.Level ℓ) → Expr ζ ℓ 0} {id : Int} {declared : Declared} {offered : Option Term} (read : ReadAs ℓ E words constant id declared offered) (here : ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), now id levels = constant id levels)
+    (names : ∀ used, Uses (declared.type :: offered.toList) used → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), now used levels = constant used levels) : ReadAs ℓ E words now id declared offered := by
   have same : ∀ t ∈ declared.type :: offered.toList, ∀ {ℓ : Nat} (given_ : String → Metalean.Level ℓ), t.means (words.but now) given_ (fun _ => .prop) = t.means (words.but constant) given_ fun _ => (.prop : Expr ζ ℓ 0) :=
     fun t among _ _ => Term.meant_named fun part inside _ levels => names _ ⟨t, among, Term.uses_named inside⟩ levels
   exact {
     short := fun never _ levels short => by rw [here]; exact read.short never levels short
     gives := fun value is _ levels long => by rw [here, same value (by simp [is])]; exact read.gives value is levels long
     operates := fun operation kind _ levels => by rw [here]; exact read.operates operation kind levels
-    supposed := fun kind is _ levels long => by rw [here, same _ List.mem_cons_self]; exact read.supposed kind is levels long }
+    supposed := fun kind is levels long => by rw [here, same _ List.mem_cons_self]; exact read.supposed kind is levels long }
 /-- Where every type has a value, each constant of a world that came so has its type, whatever type's value what is only supposed is read as. -/
-theorem World.Grew.typed (full : Full E) (rests : whole.Rests ground E words) (grew : world.Grew ground all values) : world.Within whole → ∀ {constant : Int → {ℓ : Nat} → List (Metalean.Level ℓ) → Expr ζ ℓ 0}, Reads E words constant world ground values →
-    ∀ id declared, ¬ ground id → world.declared id = some declared → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), levels.length = declared.levels.length → E[#t[]] ⊢ constant id levels : declared.type.means (words.but constant) (by_name declared.levels levels) fun _ => .prop := by
+theorem World.Grew.typed (full : Full E) (rests : whole.Rests ℓ ground E words) (grew : world.Grew ground all values) : world.Within whole → ∀ {constant : Int → {ℓ : Nat} → List (Metalean.Level ℓ) → Expr ζ ℓ 0}, Reads ℓ E words constant world ground values →
+    ∀ id declared, ¬ ground id → world.declared id = some declared → ∀ levels : List (Metalean.Level ℓ), levels.length = declared.levels.length → E[#t[]] ⊢ constant id levels : declared.type.means (words.but constant) (by_name declared.levels levels) fun _ => .prop := by
   induction grew with
   | start each => exact fun _ _ _ id declared apart known => absurd (each id declared known) apart
   | @wider world larger all values _ within fewer ih =>
@@ -154,12 +154,12 @@ theorem World.Grew.typed (full : Full E) (rests : whole.Rests ground E words) (g
     have reads_ := reads.each id declared apart World.with_here
     simp only [↓reduceIte] at reads_
     -- what the declaration says, where all there was before it stands
-    have said {constant : Int → {ℓ : Nat} → List (Metalean.Level ℓ) → Expr ζ ℓ 0} (before : Reads E words constant world ground values) (operates : ∀ operation, declared.kind = .texts operation → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), levels.length = declared.levels.length → ∀ text truth, whole.text = some text → whole.Truth truth → E[#t[]] ⊢ words.constant id levels : (operation.type text truth).means (words.but constant) (by_name declared.levels levels) fun _ => .prop)
-        {ℓ : Nat} (levels : List (Metalean.Level ℓ)) (long : levels.length = declared.levels.length) :
+    have said {constant : Int → {ℓ : Nat} → List (Metalean.Level ℓ) → Expr ζ ℓ 0} (before : Reads ℓ E words constant world ground values) (operates : ∀ operation, declared.kind = .texts operation → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), levels.length = declared.levels.length → ∀ text truth, whole.text = some text → whole.Truth truth → E[#t[]] ⊢ words.constant id levels : (operation.type text truth).means (words.but constant) (by_name declared.levels levels) fun _ => .prop)
+        (levels : List (Metalean.Level ℓ)) (long : levels.length = declared.levels.length) :
         E[#t[]] ⊢ declared.type.means (words.but constant) (by_name declared.levels levels) (fun _ => .prop) typ ∧ (∀ value, offered = some value → E[#t[]] ⊢ value.means (words.but constant) (by_name declared.levels levels) (fun _ => .prop) : declared.type.means (words.but constant) (by_name declared.levels levels) fun _ => .prop) ∧
           ∀ operation, declared.kind = .texts operation → E[#t[]] ⊢ words.constant id levels : declared.type.means (words.but constant) (by_name declared.levels levels) fun _ => .prop := by
       have all_ := rests.all_stand inside_ history before (ih inside_ before)
-      have takes : Takes E (words.but constant) world := fun _ _ _ _ _ _ => all_
+      have takes : Takes ℓ E (words.but constant) world := fun _ _ _ _ _ _ => all_
       have holds {given_ : String → Metalean.Level ℓ} {t : Term} : Holds E (words.but constant) world given_ #t[] (fun _ => .prop) .none t := ⟨fun _ _ => all_ _, fun _ _ _ known => by simp [Hypotheses.none] at known⟩
       obtain ⟨sort, level, type_typed, is, _⟩ := licensed.typed
       have type_whole : declared.type.loose = 0 := type_typed.whole
@@ -200,9 +200,9 @@ theorem World.Grew.typed (full : Full E) (rests : whole.Rests ground E words) (g
         cases operation <;> simp only [Texts.type, Term.uses] at uses <;> rcases uses with uses | uses | uses <;> first | exact rests.based.texts _ text_known _ uses | exact rests.truths _ truth_known _ uses)) levels
       rw [← named, ← here]; exact typed
     -- the declaration has its type, whether it is new or in the place of what was only supposed
-    have here : ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), levels.length = declared.levels.length → E[#t[]] ⊢ constant id levels : declared.type.means (words.but constant) (by_name declared.levels levels) fun _ => .prop := by
+    have here : ∀ levels : List (Metalean.Level ℓ), levels.length = declared.levels.length → E[#t[]] ⊢ constant id levels : declared.type.means (words.but constant) (by_name declared.levels levels) fun _ => .prop := by
       -- what it says, where these are read so that all there was before it stands
-      obtain ⟨now, before, agrees⟩ : ∃ now : Int → {ℓ : Nat} → List (Metalean.Level ℓ) → Expr ζ ℓ 0, Reads E words now world ground values ∧ ∀ used, Uses (declared.type :: offered.toList) used → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), now used levels = constant used levels := by
+      obtain ⟨now, before, agrees⟩ : ∃ now : Int → {ℓ : Nat} → List (Metalean.Level ℓ) → Expr ζ ℓ 0, Reads ℓ E words now world ground values ∧ ∀ used, Uses (declared.type :: offered.toList) used → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), now used levels = constant used levels := by
         obtain ⟨as_before, anew_⟩ := anew_is (E := E) (words := words) (constant := constant) (kept := fun other => ground other ∨ ¬ all.Reaches other id) history.founded fun other known stays is => history.told (fun inside => stays (.inl inside)) is
         refine ⟨_, ⟨fun other inside {_} levels => (as_before other (.inl inside) levels).trans (reads.grounded other inside levels), fun other known apart' is => ?_⟩, fun used uses {_} levels => as_before used (.inr (circle used uses)) levels⟩
         by_cases stays : ground other ∨ ¬ all.Reaches other id
@@ -214,7 +214,7 @@ theorem World.Grew.typed (full : Full E) (rests : whole.Rests ground E words) (g
         · exact anew_ other known stays is full
       have same : ∀ t ∈ declared.type :: offered.toList, ∀ {ℓ : Nat} (given_ : String → Metalean.Level ℓ), t.means (words.but now) given_ (fun _ => .prop) = t.means (words.but constant) given_ fun _ => (.prop : Expr ζ ℓ 0) :=
         fun t among _ _ => Term.meant_named fun part inside _ levels => agrees _ ⟨t, among, Term.uses_named inside⟩ levels
-      intro ℓ levels long
+      intro levels long
       obtain ⟨lies, value_, operation_⟩ := said before (operates before.grounded) levels long
       rw [same _ List.mem_cons_self] at lies operation_
       cases is : offered with
@@ -232,7 +232,7 @@ theorem World.Grew.typed (full : Full E) (rests : whole.Rests ground E words) (g
           cases by_ with
           | supposed => rfl
           | texts operation => exact absurd ⟨operation, rfl⟩ operates
-    have before : Reads E words constant world ground values := ⟨reads.grounded, fun other known apart' is => by
+    have before : Reads ℓ E words constant world ground values := ⟨reads.grounded, fun other known apart' is => by
       by_cases same : other = id
       · subst same
         obtain ⟨rfl, _⟩ := free.1 _ is
@@ -248,10 +248,10 @@ theorem World.Grew.typed (full : Full E) (rests : whole.Rests ground E words) (g
             · exact reads_.short (fun operation kind => operates ⟨operation, kind⟩) levels short
           gives := fun value is => by rw [none_] at is; cases is
           operates := nofun
-          supposed := fun _ _ _ levels long _ => here levels long }
+          supposed := fun _ _ levels long _ => here levels long }
       · have := reads.each other known apart' ((World.with_apart same).trans is)
         simpa only [ite_eq_right same] using this⟩
-    intro other known apart' is ℓ levels long
+    intro other known apart' is levels long
     by_cases same : other = id
     · subst same; rw [World.with_here] at is; cases is; exact here levels long
     · rw [World.with_apart same] at is; exact ih inside_ before other known apart' is levels long

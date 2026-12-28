@@ -118,13 +118,13 @@ theorem vouched_told (history : world.History ground all values) {id : Int} {dec
       · exact Dependences.vouched_names.mpr (.inr ⟨term, by simpa using among, uses⟩)
     | _ => exact ⟨fun _ _ is => (by cases is), fun used ⟨term, among, uses⟩ => type_ used (by simp at among; exact among ▸ uses)⟩
 /-- Each constant of the whole world has its type once each that is only supposed is read as the value that vouches for it: that one was judged where the others were whatever they may be. -/
-theorem World.Grew.vouched_typed (full : Full E) (rests : world.Rests ground E words) (grew : world.Grew ground all values) (vouched : world.Vouched all ground vouching) {constant : Int → {ℓ : Nat} → List (Metalean.Level ℓ) → Expr ζ ℓ 0}
-    (grounded : ∀ id, ground id → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), constant id levels = words.constant id levels) (reads : ∀ id declared, ¬ ground id → world.declared id = some declared → ReadAs E words constant id declared (vouched_values world values vouching id)) : Reads E words constant world ground values := by
+theorem World.Grew.vouched_typed (full : Full E) (rests : world.Rests ℓ ground E words) (grew : world.Grew ground all values) (vouched : world.Vouched all ground vouching) {constant : Int → {ℓ : Nat} → List (Metalean.Level ℓ) → Expr ζ ℓ 0}
+    (grounded : ∀ id, ground id → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), constant id levels = words.constant id levels) (reads : ∀ id declared, ¬ ground id → world.declared id = some declared → ReadAs ℓ E words constant id declared (vouched_values world values vouching id)) : Reads ℓ E words constant world ground values := by
   have history := grew.history
   have founded : WellFounded fun used id => (all.vouched vouching).Names id used := by simpa only [Dependences.vouched_names] using vouched.founded
   have self : world.Within world := ⟨fun is => ⟨_, is, .inr rfl⟩, id, id, id, id, id, id, id⟩
   -- each, once all it comes to is read as what vouches for it: the rest is read as some value of its type
-  have supposed : ∀ id last, (all.vouched vouching).Reaches id last → ∀ declared, ¬ ground last → world.declared last = some declared → declared.kind = .postulate → values last = none → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), levels.length = declared.levels.length →
+  have supposed : ∀ id last, (all.vouched vouching).Reaches id last → ∀ declared, ¬ ground last → world.declared last = some declared → declared.kind = .postulate → values last = none → ∀ (levels : List (Metalean.Level ℓ)), levels.length = declared.levels.length →
       E[#t[]] ⊢ constant last levels : declared.type.means (words.but constant) (by_name declared.levels levels) fun _ => .prop := fun id => by
     induction founded.apply id with
     | intro id _ ih =>
@@ -132,7 +132,7 @@ theorem World.Grew.vouched_typed (full : Full E) (rests : world.Rests ground E w
       cases reaches with
       | through names rest => exact ih _ names last rest
       | here =>
-        intro declared apart known kind none_ ℓ levels long
+        intro declared apart known kind none_ levels long
         let kept : Int → Prop := fun other => ground other ∨ ∃ used, (all.vouched vouching).Names id used ∧ (all.vouched vouching).Reaches used other
         have told := fun other declared (stays : ¬ kept other) (is : world.declared other = some declared) => history.told (fun inside => stays (.inl inside)) is
         obtain ⟨as_before, anew_⟩ := anew_is (E := E) (words := words) (constant := constant) (kept := kept) founded fun other declared stays is => ⟨(told other declared stays is).1, fun used uses => Dependences.vouched_names.mpr (.inl ((told other declared stays is).2 used uses))⟩
@@ -141,7 +141,7 @@ theorem World.Grew.vouched_typed (full : Full E) (rests : world.Rests ground E w
           induction reaches with
           | here => exact .through names .here
           | through step _ ih => exact .through step (ih names)
-        have before : Reads E words now world ground values := ⟨fun other inside {_} levels => (as_before other (.inl inside) levels).trans (grounded other inside levels), fun other declared apart' is => by
+        have before : Reads ℓ E words now world ground values := ⟨fun other inside {_} levels => (as_before other (.inl inside) levels).trans (grounded other inside levels), fun other declared apart' is => by
           by_cases stays : kept other
           · obtain ⟨used, names, reaches⟩ := stays.resolve_left apart'
             have named := (vouched_told (vouching := vouching) history apart' is).2
@@ -150,7 +150,7 @@ theorem World.Grew.vouched_typed (full : Full E) (rests : world.Rests ground E w
             cases value : values other with
             | some value_ => rwa [show vouched_values world values vouching other = some value_ by simp only [vouched_values, value]] at read
             | none =>
-              refine ⟨read.short, nofun, read.operates, fun kind' _ _ levels long _ => ?_⟩
+              refine ⟨read.short, nofun, read.operates, fun kind' _ levels long _ => ?_⟩
               rw [as_before other stays, show declared.type.means (words.but now) (by_name declared.levels levels) (fun _ => .prop) = declared.type.means (words.but constant) (by_name declared.levels levels) fun _ => (.prop : Expr ζ _ 0) from
                 Term.meant_named fun part inside _ levels => alike _ ⟨_, List.mem_cons_self, Term.uses_named inside⟩ levels]
               exact ih used names other reaches declared apart' is kind' value levels long
@@ -159,7 +159,7 @@ theorem World.Grew.vouched_typed (full : Full E) (rests : world.Rests ground E w
         have value_is : vouched_values world values vouching id = some value := by
           obtain ⟨_, _, _⟩ := declared; cases kind; simp only [vouched_values, none_, known, is]
         have all_ := rests.all_stand self history before (grew.typed full rests self before)
-        have takes : Takes E (words.but now) world := fun _ _ _ _ _ _ => all_
+        have takes : Takes ℓ E (words.but now) world := fun _ _ _ _ _ _ => all_
         have holds {given_ : String → Metalean.Level ℓ} {t : Term} : Holds E (words.but now) world given_ #t[] (fun _ => .prop) .none t := ⟨fun _ _ => all_ _, fun _ _ _ known => by simp [Hypotheses.none] at known⟩
         obtain ⟨_, _, type_typed, _⟩ := licensed.typed
         obtain ⟨_, value_typed, same⟩ := licensed.valued value rfl
@@ -176,7 +176,7 @@ theorem World.Grew.vouched_typed (full : Full E) (rests : world.Rests ground E w
     have read := reads id declared apart known
     cases value : values id with
     | some value_ => rwa [show vouched_values world values vouching id = some value_ by simp only [vouched_values, value]] at read
-    | none => exact ⟨read.short, nofun, read.operates, fun kind _ _ levels long _ => supposed id id .here declared apart known kind value levels long⟩⟩
+    | none => exact ⟨read.short, nofun, read.operates, fun kind _ levels long _ => supposed id id .here declared apart known kind value levels long⟩⟩
 #print axioms World.Grew.vouched_typed
 theorem World.Grew.lets (grew : world.Grew ground all values) : world.Lets ground := by
   induction grew with
@@ -255,7 +255,7 @@ theorem consistent_world {bound : World} (is : bound.unbound = world) (computed 
   let pre : Env.Prefix E (Full.of E) := .step .refl
   let placed' := placed.moved pre (Full.sane placed.sane)
   obtain ⟨words, formed', alike⟩ := formed.moved pre (placed.moved_alike (equalities := equalities) pre (Full.sane placed.sane)) fun _ among => (linked.patterned _ among).1.said
-  have rests : world.Rests (world.ground chains patterns equalities) (Full.of E) words := {
+  have rests : world.Rests 0 (world.ground chains patterns equalities) (Full.of E) words := {
     based, shut
     truths := fun truth ⟨yes, no, kind, truths, there⟩ id uses => by
       obtain ⟨links, among, one, two, names, holds, _, same, _⟩ := linked.truths _ _ truths

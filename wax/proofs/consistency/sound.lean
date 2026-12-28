@@ -63,22 +63,22 @@ theorem Term.under_rests {t : Term} : ∀ {count : Nat}, (t.under count).rests w
 
 variable {ζ : Sigs} {E : Env ζ} {M : Meanings ζ} {h : Hypotheses}
 /-- Each of these constants stands. -/
-def Backed (E : Env ζ) (M : Meanings ζ) (world : World) (t : Term) : Prop := ∀ id, t.Comes world id → Stands E M world id
-theorem Backed.within {one other : Term} (backed : Backed E M world other) (within : ∀ id, one.rests world id → other.Comes world id) : Backed E M world one := fun id comes => by
+def Backed (ℓ : Nat) (E : Env ζ) (M : Meanings ζ) (world : World) (t : Term) : Prop := ∀ id, t.Comes world id → Stands ℓ E M world id
+theorem Backed.within {one other : Term} (backed : Backed ℓ E M world other) (within : ∀ id, one.rests world id → other.Comes world id) : Backed ℓ E M world one := fun id comes => by
   suffices other.Comes world id from backed id this
   induction comes with
   | named is => exact within _ is
   | brings _ is ih => exact .brings ih is
 /-- One term has no variable and no constant the other has not. -/
 def Term.Part (world : World) (one other : Term) : Prop := (∀ id ∈ one.frees, id ∈ other.frees) ∧ ∀ id, one.rests world id → other.rests world id
-theorem Backed.part {one other : Term} (backed : Backed E M world other) (part : one.Part world other) : Backed E M world one := backed.within fun id is => .named (part.2 id is)
+theorem Backed.part {one other : Term} (backed : Backed ℓ E M world other) (part : one.Part world other) : Backed ℓ E M world one := backed.within fun id is => .named (part.2 id is)
 /-- A term's constants stand where each one it names does, with all that comes from it. -/
-theorem Backed.of {t : Term} (each : ∀ id, t.rests world id → Backed E M world (.constant id [])) : Backed E M world t := fun id comes => by
+theorem Backed.of {t : Term} (each : ∀ id, t.rests world id → Backed ℓ E M world (.constant id [])) : Backed ℓ E M world t := fun id comes => by
   suffices ∃ first, t.rests world first ∧ (Term.constant first []).Comes world id from let ⟨first, uses, comes⟩ := this; each first uses id comes
   induction comes with
   | named is => exact ⟨_, is, .named rfl⟩
   | brings _ is ih => exact ih.imp fun _ => .imp_right (.brings · is)
-theorem Backed.each {t : Term} (backed : Backed E M world t) {id : Int} (uses : t.rests world id) : Backed E M world (.constant id []) := backed.within fun _ is => .named (is ▸ uses)
+theorem Backed.each {t : Term} (backed : Backed ℓ E M world t) {id : Int} (uses : t.rests world id) : Backed ℓ E M world (.constant id []) := backed.within fun _ is => .named (is ▸ uses)
 theorem Part.function {a b : Term} : a.Part world (.apply a b) := ⟨fun _ => List.mem_append_left _, fun _ => .inl⟩
 theorem Part.argument {a b : Term} : b.Part world (.apply a b) := ⟨fun _ => List.mem_append_right _, fun _ => .inr⟩
 theorem Part.lambda_domain {a b : Term} : a.Part world (.lambda a b) := ⟨fun _ => List.mem_append_left _, fun _ => .inl⟩
@@ -90,10 +90,10 @@ theorem Part.let_value {a b c : Term} : b.Part world (.letIn a b c) := ⟨fun _ 
 variable {ℓ n : Nat} {given_ : String → Metalean.Level ℓ} {Γ : Ctx ζ ℓ 0 n} {free : Int → Expr ζ ℓ n}
 /-- Each variable a term reaches is read as an expression of its type, whose constants stand. -/
 def Held (E : Env ζ) (M : Meanings ζ) (world : World) (given_ : String → Metalean.Level ℓ) (Γ : Ctx ζ ℓ 0 n) (free : Int → Expr ζ ℓ n) (h : Hypotheses) (t : Term) : Prop :=
-  ∀ id type, Reached h t id → h id = some type → type.loose = 0 ∧ E[Γ] ⊢ free id : type.means M given_ free ∧ Backed E M world type
+  ∀ id type, Reached h t id → h id = some type → type.loose = 0 ∧ E[Γ] ⊢ free id : type.means M given_ free ∧ Backed ℓ E M world type
 /-- The constants a term comes to stand too. -/
 structure Holds (E : Env ζ) (M : Meanings ζ) (world : World) (given_ : String → Metalean.Level ℓ) (Γ : Ctx ζ ℓ 0 n) (free : Int → Expr ζ ℓ n) (h : Hypotheses) (t : Term) : Prop where
-  backed : Backed E M world t
+  backed : Backed ℓ E M world t
   held : Held E M world given_ Γ free h t
 theorem Held.within {one other : Term} (held : Held E M world given_ Γ free h other) (within : ∀ id ∈ one.frees, Reached h other id) : Held E M world given_ Γ free h one := fun id type reached => held id type (reached.within within)
 theorem Held.fewer {one other : Term} (held : Held E M world given_ Γ free h other) (within : ∀ id ∈ one.frees, id ∈ other.frees) : Held E M world given_ Γ free h one := held.within fun id is => .named (within id is)
@@ -101,7 +101,7 @@ theorem Held.bare {t : Term} (bare : t.frees = []) : Held E M world given_ Γ fr
   exfalso; induction reached with
   | named is => simp [bare] at is
   | typed _ _ _ ih => exact ih
-theorem Holds.within {one other : Term} (holds : Holds E M world given_ Γ free h other) (within : ∀ id ∈ one.frees, Reached h other id) (backed : Backed E M world one) : Holds E M world given_ Γ free h one := ⟨backed, fun id type reached => holds.held id type (reached.within within)⟩
+theorem Holds.within {one other : Term} (holds : Holds E M world given_ Γ free h other) (within : ∀ id ∈ one.frees, Reached h other id) (backed : Backed ℓ E M world one) : Holds E M world given_ Γ free h one := ⟨backed, fun id type reached => holds.held id type (reached.within within)⟩
 theorem Holds.part {one other : Term} (holds : Holds E M world given_ Γ free h other) (part : one.Part world other) : Holds E M world given_ Γ free h one := holds.within (fun id is => .named (part.1 id is)) (holds.backed.part part)
 theorem Fresh.unnamed {key : Int} {domain : Term} {terms : List Term} (fresh : Fresh h key domain terms) {term : Term} (among : term ∈ domain :: terms) : key ∉ term.frees := fun is => (fresh.apart term among key (.named is)).1 rfl
 /-- One binder in, its variable is read as the binder's. -/
@@ -188,13 +188,13 @@ theorem Level.Same.given {level : Level} {names : List String} {levels : List Le
     | imax _ _ ih jh => rw [Level.given, Level.value, ih, jh]; rfl
     | _ => simp_all [Level.given, Level.value]
   rw [is]; exact zero _
-theorem Backed.brought {one id : Int} {t : Term} (backed : Backed E M world t) (is : t.rests world one) (brings : world.Brings one id) : Backed E M world (.constant id []) := backed.within fun _ same => same ▸ .brings (.named is) brings
-theorem Backed.here {id : Int} {t : Term} (backed : Backed E M world t) (is : t.rests world id) : Stands E M world id := backed _ (.named is)
+theorem Backed.brought {one id : Int} {t : Term} (backed : Backed ℓ E M world t) (is : t.rests world one) (brings : world.Brings one id) : Backed ℓ E M world (.constant id []) := backed.within fun _ same => same ▸ .brings (.named is) brings
+theorem Backed.here {id : Int} {t : Term} (backed : Backed ℓ E M world t) (is : t.rests world id) : Stands ℓ E M world id := backed _ (.named is)
 /-- A function on a quotient computes at a value made of one of the type's own. -/
 theorem Backed.quotient {id maker : Int} {declared : Declared} {part : Quotienting} {levels others : List Level} {before : List Term} {function carrier relation value : Term} (known : world.declared id = some declared) (kind : declared.kind = .quotient part) (made : world.made = some maker)
     (long : before.length = part.before) (at_ : before[3]? = some function) (good : E[Γ] ⊢ ok) (whole : ((Term.constant id levels).applied (before ++ [(Term.constant maker others).applied [carrier, relation, value]])).loose = 0)
-    (backed : Backed E M world ((Term.constant id levels).applied (before ++ [(Term.constant maker others).applied [carrier, relation, value]]))) :
-    (Term.apply function value).loose = 0 ∧ Backed E M world (.apply function value) ∧ ∀ {A}, E[Γ] ⊢ ((Term.constant id levels).applied (before ++ [(Term.constant maker others).applied [carrier, relation, value]])).means M given_ free : A →
+    (backed : Backed ℓ E M world ((Term.constant id levels).applied (before ++ [(Term.constant maker others).applied [carrier, relation, value]]))) :
+    (Term.apply function value).loose = 0 ∧ Backed ℓ E M world (.apply function value) ∧ ∀ {A}, E[Γ] ⊢ ((Term.constant id levels).applied (before ++ [(Term.constant maker others).applied [carrier, relation, value]])).means M given_ free : A →
       E[Γ] ⊢ ((Term.constant id levels).applied (before ++ [(Term.constant maker others).applied [carrier, relation, value]])).means M given_ free ≡ (Term.apply function value).means M given_ free : A := by
   have among := List.mem_of_getElem? at_
   simp only [Term.applied_whole, List.mem_append, List.mem_singleton, or_imp, forall_and, forall_eq] at whole
@@ -232,7 +232,7 @@ theorem Shortcut.Gives.is {counting : Counting} {signs : Option (Term × Term)} 
   | sum is | difference is | product is | power is | quotient is | rest is => exact .inl ⟨_, is⟩
 theorem World.Shut.number (shut : world.Shut) {counting : Counting} (known : world.counting = some counting) : ∃ id, counting.number = .constant id [] := let ⟨⟨number, _, _, is, _⟩, _⟩ := shut.counting _ known; ⟨number, is⟩
 /-- A literal's reading and what the counts' cases are read as. -/
-theorem Backed.counted {t : Term} {counting : Counting} (shut : world.Shut) (backed : Backed E M world t) (known : world.counting = some counting) (rests : ∀ id, counting.number.uses id → t.rests world id) (count : Nat) :
+theorem Backed.counted {t : Term} {counting : Counting} (shut : world.Shut) (backed : Backed ℓ E M world t) (known : world.counting = some counting) (rests : ∀ id, counting.number.uses id → t.rests world id) (count : Nat) :
     (M.number 0).wkClosed = counting.zero.means M given_ free ∧ (M.number (count + 1)).wkClosed = .app (counting.successor.means M given_ free) (M.number count).wkClosed ∧ E[Γ] ⊢ (M.number count).wkClosed : counting.number.means M given_ free := by
   obtain ⟨⟨number, zero, successor, is, is_zero, is_successor⟩, _⟩ := shut.counting _ known
   obtain ⟨a, b, c⟩ := (backed.here (rests number (by rw [is]; rfl))).counts _ known is given_ count
@@ -242,11 +242,11 @@ theorem Backed.counted {t : Term} {counting : Counting} (shut : world.Shut) (bac
   exact ⟨rfl, rfl, c.wkClosed⟩
 
 /-- Where a recursor takes each proof for its one case, that case may be given whatever has the right type, constants included that nothing else comes to: they stand all. -/
-def Takes (E : Env ζ) (M : Meanings ζ) (world : World) : Prop := ∀ id declared facts, world.declared id = some declared → declared.kind = .recursor facts → facts.k = true → ∀ other, Stands E M world other
+def Takes (ℓ : Nat) (E : Env ζ) (M : Meanings ζ) (world : World) : Prop := ∀ id declared facts, world.declared id = some declared → declared.kind = .recursor facts → facts.k = true → ∀ other, Stands ℓ E M world other
 
 /-- What lies in a sort that computes to this one lies in it. -/
-theorem lies {t type : Term} {level : Level} (typed : E[Γ] ⊢ t.means M given_ free : type.means M given_ free ∧ type.loose = 0 ∧ (∀ id ∈ type.frees, Reached h t id) ∧ Backed E M world type) (holds : Holds E M world given_ Γ free h t)
-    (is : type.loose = 0 → Holds E M world given_ Γ free h type → Held E M world given_ Γ free h (.sort level) → (Term.sort level).loose = 0 ∧ Backed E M world (.sort level) ∧ ∀ {A}, E[Γ] ⊢ type.means M given_ free : A → E[Γ] ⊢ type.means M given_ free ≡ (Term.sort level).means M given_ free : A) :
+theorem lies {t type : Term} {level : Level} (typed : E[Γ] ⊢ t.means M given_ free : type.means M given_ free ∧ type.loose = 0 ∧ (∀ id ∈ type.frees, Reached h t id) ∧ Backed ℓ E M world type) (holds : Holds E M world given_ Γ free h t)
+    (is : type.loose = 0 → Holds E M world given_ Γ free h type → Held E M world given_ Γ free h (.sort level) → (Term.sort level).loose = 0 ∧ Backed ℓ E M world (.sort level) ∧ ∀ {A}, E[Γ] ⊢ type.means M given_ free : A → E[Γ] ⊢ type.means M given_ free ≡ (Term.sort level).means M given_ free : A) :
     E[Γ] ⊢ t.means M given_ free : .sort (level.meant given_) := by
   obtain ⟨t_, whole, reached, backed⟩ := typed
   obtain ⟨_, s_⟩ := t_.regular
@@ -254,8 +254,8 @@ theorem lies {t type : Term} {level : Level} (typed : E[Γ] ⊢ t.means M given_
 
 mutual
 /-- What a term computes to has no open binder, comes to no constant the term does not, and is equal to it at each type it has. -/
-theorem Becomes.sound (shut : world.Shut) (takes : Takes E M world) (sane : E ⊢ ok) {h : Hypotheses} {ℓ n : Nat} {given_ : String → Metalean.Level ℓ} {Γ : Ctx ζ ℓ 0 n} {free : Int → Expr ζ ℓ n} (good : E[Γ] ⊢ ok) {one other : Term} :
-    Becomes world h one other → one.loose = 0 → Holds E M world given_ Γ free h one → Held E M world given_ Γ free h other → other.loose = 0 ∧ Backed E M world other ∧ ∀ {A}, E[Γ] ⊢ one.means M given_ free : A → E[Γ] ⊢ one.means M given_ free ≡ other.means M given_ free : A
+theorem Becomes.sound (shut : world.Shut) (takes : Takes ℓ E M world) (sane : E ⊢ ok) {h : Hypotheses} {n : Nat} {given_ : String → Metalean.Level ℓ} {Γ : Ctx ζ ℓ 0 n} {free : Int → Expr ζ ℓ n} (good : E[Γ] ⊢ ok) {one other : Term} :
+    Becomes world h one other → one.loose = 0 → Holds E M world given_ Γ free h one → Held E M world given_ Γ free h other → other.loose = 0 ∧ Backed ℓ E M world other ∧ ∀ {A}, E[Γ] ⊢ one.means M given_ free : A → E[Γ] ⊢ one.means M given_ free ≡ other.means M given_ free : A
   | .here _, whole, holds, _ => ⟨whole, holds.backed, id⟩
   | .past reached is rest, whole, holds, held => by
     have middle := holds.held.within reached
@@ -345,20 +345,20 @@ theorem Becomes.sound (shut : world.Shut) (takes : Takes E M world) (sane : E �
     · rw [means_apply, Term.count_means smaller, ← (holds.backed.counted (Γ := Γ) shut known (fun _ among => (Term.count_rests is known).mpr (.inl among)) count).2.1, ← Term.count_means is]; exact typed
   | .first known is, _, holds, _ => by
     obtain ⟨⟨_, zero, _, _, is_zero, _⟩, _⟩ := shut.counting _ known
-    have rests : ∀ id, _ → Backed E M world (.constant id []) := fun id among => holds.backed.brought (one := zero) (id := id) (by rw [is_zero]; rfl) (.counts known (.inr (.inl (by rw [is_zero]; rfl))) among)
-    have backed : Backed E M world _ := .of fun _ among => rests _ ((Term.count_rests is known).mp among)
+    have rests : ∀ id, _ → Backed ℓ E M world (.constant id []) := fun id among => holds.backed.brought (one := zero) (id := id) (by rw [is_zero]; rfl) (.counts known (.inr (.inl (by rw [is_zero]; rfl))) among)
+    have backed : Backed ℓ E M world _ := .of fun _ among => rests _ ((Term.count_rests is known).mp among)
     refine ⟨(Term.count_whole is).1, backed, fun typed => ?_⟩
     rw [Term.count_means is, (backed.counted (Γ := Γ) shut known (fun _ among => (Term.count_rests is known).mpr (.inl among)) 0).1]; exact typed
   | .successor (n := count) known is smaller, _, holds, _ => by
     obtain ⟨⟨_, _, successor, _, _, is_successor⟩, _⟩ := shut.counting _ known
-    have backed : Backed E M world _ := .of fun _ among => holds.backed.each (.inr ((Term.count_rests smaller known).mpr ((Term.count_rests is known).mp among)))
+    have backed : Backed ℓ E M world _ := .of fun _ among => holds.backed.each (.inr ((Term.count_rests smaller known).mpr ((Term.count_rests is known).mp among)))
     refine ⟨(Term.count_whole is).1, backed, fun typed => ?_⟩
     rw [Term.count_means is, (backed.counted (Γ := Γ) shut known (fun _ among => (Term.count_rests is known).mpr (.inl among)) count).2.1, ← Term.count_means smaller]; exact typed
   | .shortcut (result := result) known counts a b gives, _, holds, _ => by
     have rests {term : Term} (among : term ∈ [_, _, _, _, _]) {id : Int} (is : term.rests world id) := holds.backed.brought (.inl (.inl rfl)) (.shortcut known counts among is)
-    have literal {t : Term} {count : Nat} (is : t.count = some count) : Backed E M world t := .of fun _ among => holds.backed.each (.inl (.inr ((Term.count_rests a counts).mpr ((Term.count_rests is counts).mp among))))
+    have literal {t : Term} {count : Nat} (is : t.count = some count) : Backed ℓ E M world t := .of fun _ among => holds.backed.each (.inl (.inr ((Term.count_rests a counts).mpr ((Term.count_rests is counts).mp among))))
     obtain ⟨_, yes_, no_⟩ := shut.counting _ counts
-    have both : result.loose = 0 ∧ Backed E M world result := by
+    have both : result.loose = 0 ∧ Backed ℓ E M world result := by
       rcases gives.is with ⟨_, is⟩ | rfl | rfl | ⟨_, _, _, _, signs, is, same⟩
       · exact ⟨(Term.count_whole is).1, literal is⟩
       · exact ⟨yes_.whole, .of fun _ is => rests (by simp) is⟩
@@ -406,7 +406,7 @@ theorem Becomes.sound (shut : world.Shut) (takes : Takes E M world) (sane : E �
     have types := same.sound shut takes sane good wc wt (hc.within rc bc) ht c_ t_
     exact (one_.uniqTy sane good typed).conv (.proofIrrel t_ one_ (.defeqDF types case_))
 /-- Two terms of types that the rules make equal are equal, at the type of the first. -/
-theorem Equal.sound (shut : world.Shut) (takes : Takes E M world) (sane : E ⊢ ok) {h : Hypotheses} {ℓ n : Nat} {given_ : String → Metalean.Level ℓ} {Γ : Ctx ζ ℓ 0 n} {free : Int → Expr ζ ℓ n} (good : E[Γ] ⊢ ok) {one other : Term} :
+theorem Equal.sound (shut : world.Shut) (takes : Takes ℓ E M world) (sane : E ⊢ ok) {h : Hypotheses} {n : Nat} {given_ : String → Metalean.Level ℓ} {Γ : Ctx ζ ℓ 0 n} {free : Int → Expr ζ ℓ n} (good : E[Γ] ⊢ ok) {one other : Term} :
     Equal world h one other → one.loose = 0 → other.loose = 0 → Holds E M world given_ Γ free h one → Holds E M world given_ Γ free h other → ∀ {A B}, E[Γ] ⊢ one.means M given_ free : A → E[Γ] ⊢ other.means M given_ free : B →
       E[Γ] ⊢ one.means M given_ free ≡ other.means M given_ free : A
   | .here _, _, _, _, _, _, _, typed, _ => typed
@@ -525,7 +525,7 @@ theorem Equal.sound (shut : world.Shut) (takes : Takes E M world) (sane : E ⊢ 
     obtain ⟨_, t_'⟩ := other_.regular
     have types := same.sound shut takes sane good wt wt' (holds.within rt bt) (holds'.within rt' bt') t_ t_'
     have other_ := Defeq.defeqDF types.symm other_
-    have owns : Backed E M world (.constant owner []) := holds.backed.brought (Term.applied_rests.mpr (.inl rfl)) (.owner known rfl)
+    have owns : Backed ℓ E M world (.constant owner []) := holds.backed.brought (Term.applied_rests.mpr (.inl rfl)) (.owner known rfl)
     obtain ⟨level, stands⟩ := (owns.here rfl).single _ known
     simp only [Term.call_means, List.map_append] at typed one_ ⊢
     have made := stands.case_ good _ _ _ _ (by simpa using long) (by simpa using count) one_
@@ -583,9 +583,9 @@ theorem Equal.sound (shut : world.Shut) (takes : Takes E M world) (sane : E ⊢ 
       rw [empty] at a b
       exact a.trans b.symm
 /-- A field's type as its case gives it, read. -/
-theorem Fielded.sound (shut : world.Shut) (takes : Takes E M world) (sane : E ⊢ ok) {h : Hypotheses} {ℓ n : Nat} {given_ : String → Metalean.Level ℓ} {Γ : Ctx ζ ℓ 0 n} {free : Int → Expr ζ ℓ n} (good : E[Γ] ⊢ ok) {owner : Int} {of : Term} {proof proof' : Prop} (less : proof' → proof) {done left : Nat} {type result : Term} :
-    Fielded world h owner of proof done left type result → type.loose = 0 → Holds E M world given_ Γ free h type → of.loose = 0 → Holds E M world given_ Γ free h of → Backed E M world (.constant owner []) →
-      Unfolds E Γ (fun done => M.projection owner (done + 1) (of.means M given_ free)) proof' done left (type.means M given_ free) (result.means M given_ free) ∧ result.loose = 0 ∧ (∀ id ∈ result.frees, id ∈ type.frees ∨ id ∈ of.frees) ∧ Backed E M world result
+theorem Fielded.sound (shut : world.Shut) (takes : Takes ℓ E M world) (sane : E ⊢ ok) {h : Hypotheses} {n : Nat} {given_ : String → Metalean.Level ℓ} {Γ : Ctx ζ ℓ 0 n} {free : Int → Expr ζ ℓ n} (good : E[Γ] ⊢ ok) {owner : Int} {of : Term} {proof proof' : Prop} (less : proof' → proof) {done left : Nat} {type result : Term} :
+    Fielded world h owner of proof done left type result → type.loose = 0 → Holds E M world given_ Γ free h type → of.loose = 0 → Holds E M world given_ Γ free h of → Backed ℓ E M world (.constant owner []) →
+      Unfolds E Γ (fun done => M.projection owner (done + 1) (of.means M given_ free)) proof' done left (type.means M given_ free) (result.means M given_ free) ∧ result.loose = 0 ∧ (∀ id ∈ result.frees, id ∈ type.frees ∨ id ∈ of.frees) ∧ Backed ℓ E M world result
   | .here proposition, whole, holds, _, _, _ => by
     simp only [Term.loose, Nat.max_eq_zero_iff] at whole
     exact ⟨.here fun is => (proposition (less is)).sound shut takes sane good (holds.part Part.pi_domain), whole.1, fun _ is => .inl (List.mem_append_left _ is), holds.backed.part Part.pi_domain⟩
@@ -607,8 +607,8 @@ theorem Fielded.sound (shut : world.Shut) (takes : Takes E M world) (sane : E �
     · exact .inr ((proposition (less is) bound).sound shut takes sane good (holds.part Part.pi_domain))
     · exact .inl ⟨body.means M given_ free, by rw [Term.means, Term.meant_wk]; exact Term.meant_congr (fun _ _ => rfl) (by omega)⟩
 /-- What the rules give a type has it, and the type names no variable the term does not reach. -/
-theorem Typed.sound (shut : world.Shut) (takes : Takes E M world) (sane : E ⊢ ok) {h : Hypotheses} {ℓ n : Nat} {given_ : String → Metalean.Level ℓ} {Γ : Ctx ζ ℓ 0 n} {free : Int → Expr ζ ℓ n} (good : E[Γ] ⊢ ok) {t type : Term} :
-    Typed world h t type → Holds E M world given_ Γ free h t → E[Γ] ⊢ t.means M given_ free : type.means M given_ free ∧ type.loose = 0 ∧ (∀ id ∈ type.frees, Reached h t id) ∧ Backed E M world type
+theorem Typed.sound (shut : world.Shut) (takes : Takes ℓ E M world) (sane : E ⊢ ok) {h : Hypotheses} {n : Nat} {given_ : String → Metalean.Level ℓ} {Γ : Ctx ζ ℓ 0 n} {free : Int → Expr ζ ℓ n} (good : E[Γ] ⊢ ok) {t type : Term} :
+    Typed world h t type → Holds E M world given_ Γ free h t → E[Γ] ⊢ t.means M given_ free : type.means M given_ free ∧ type.loose = 0 ∧ (∀ id ∈ type.frees, Reached h t id) ∧ Backed ℓ E M world type
   | .free known, holds =>
     let ⟨whole, typed, backed⟩ := holds.held _ _ (.named (by simp [Term.frees])) known
     ⟨typed, whole, fun _ is => .typed (.named (by simp [Term.frees])) known is, backed⟩
@@ -690,7 +690,7 @@ theorem Typed.sound (shut : world.Shut) (takes : Takes E M world) (sane : E ⊢ 
     obtain ⟨wp, bp, sp⟩ := is.sound shut takes sane good wt ht held
     obtain ⟨_, t_⟩ := of_.regular
     have type_ := sp t_
-    have own : Backed E M world (.constant owner []) := bp.each (Term.applied_rests.mpr (.inl rfl))
+    have own : Backed ℓ E M world (.constant owner []) := bp.each (Term.applied_rests.mpr (.inl rfl))
     obtain ⟨level, stands⟩ := (own.here rfl).single _ known
     obtain ⟨closed, declared, there, count⟩ := shut.singles _ _ known
     have levels_long : levels.length = single.levels.length := by
@@ -711,7 +711,7 @@ theorem Typed.sound (shut : world.Shut) (takes : Takes E M world) (sane : E ⊢ 
       rw [Term.means, Term.placed_meant whole_parameters, Term.given_under, Term.given_meant (fun name is => closed.own name (Term.under_parameters is)) levels_long]
       exact Term.meant_congr (fun id is => by have := Term.under_frees is; simp [closed.bare] at this) fun _ _ => rfl
     rw [← begins]; exact unfolds
-theorem Proposition.sound (shut : world.Shut) (takes : Takes E M world) (sane : E ⊢ ok) {h : Hypotheses} {ℓ n : Nat} {given_ : String → Metalean.Level ℓ} {Γ : Ctx ζ ℓ 0 n} {free : Int → Expr ζ ℓ n} (good : E[Γ] ⊢ ok) {type : Term} :
+theorem Proposition.sound (shut : world.Shut) (takes : Takes ℓ E M world) (sane : E ⊢ ok) {h : Hypotheses} {n : Nat} {given_ : String → Metalean.Level ℓ} {Γ : Ctx ζ ℓ 0 n} {free : Int → Expr ζ ℓ n} (good : E[Γ] ⊢ ok) {type : Term} :
     Proposition world h type → Holds E M world given_ Γ free h type → E[Γ] ⊢ type.means M given_ free : .prop
   | .is typed is same, holds => by have := lies (typed.sound shut takes sane good holds) holds (is.sound shut takes sane good); rwa [same.meant] at this
 end

@@ -109,7 +109,7 @@ theorem Placed.moved_alike {E : Env ζ} {E' : Env ζ'} (placed : Placed world ch
 
 /-- The world with none but the first of its types is as whole as it is, and each of its constants stands where these do. -/
 theorem World.Linked.only_stands (linked : world.Linked chains patterns equalities) (lets : world.Lets (grounds chains patterns equalities)) (shut : world.Shut) {older : List Pattern} (laid : world.Laid chains equalities older) {E : Env ζ} {M : Meanings ζ} (sane : E ⊢ ok) (still : ∀ id, ¬ world.ground chains older equalities id → ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped)
-    (stands : ∀ id, world.ground chains older equalities id → Stands E M world id) : (world.only (world.ground chains older equalities)).Shut ∧ ∀ id, Stands E M (world.only (world.ground chains older equalities)) id := by
+    (stands : ∀ id, world.ground chains older equalities id → Stands ℓ E M world id) : (world.only (world.ground chains older equalities)).Shut ∧ ∀ id, Stands ℓ E M (world.only (world.ground chains older equalities)) id := by
   let ground := world.ground chains older equalities
   have within : (world.only ground).Within world := World.only_within
   have blocked : ∀ id, (world.only ground).single id ≠ none → ground id := fun id is => by
@@ -158,7 +158,7 @@ theorem World.Linked.placed (linked : world.Linked chains patterns equalities) (
   | @more pattern older laid right declared _ apart fits ih =>
     intro less
     obtain ⟨ζ, E, ⟨since, axiomless⟩, placed, M, formed⟩ := ih fun pattern among => less pattern (List.mem_cons_of_mem _ among)
-    have stands := (linked.grounded lets laid (fun pattern among => less pattern (List.mem_cons_of_mem _ among)) placed (placed.steady linked) formed M.constant fun _ _ _ _ => rfl).1
+    have stands := (linked.grounded (ℓ := pattern.names.length) lets laid (fun pattern among => less pattern (List.mem_cons_of_mem _ among)) placed (placed.steady linked) formed M.constant fun _ _ _ _ => rfl).1
     obtain ⟨shut, all⟩ := linked.only_stands lets shut laid placed.sane (fun id is => formed.only id (fun pattern among same => is (.inl (.inr (.inl ⟨pattern, among, same ▸ Pattern.type_among⟩)))) fun _ {_ _} _ => rfl) stands
     have said := Pattern.Fits.right placed.sane shut all fits right
     have sane : (E.snoc (.inductive (pattern.text M).block)) ⊢ ok := .snoc placed.sane (.inductive (Template.Text.block_right said))

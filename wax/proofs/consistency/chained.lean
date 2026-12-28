@@ -329,18 +329,18 @@ theorem operations_read (linked : world.Linked chains patterns equalities) (η :
     exact ⟨⟨place, low⟩, one, two, names, holds, holds', yes_, no_, rfl⟩
 /-- The type of the texts stands. -/
 theorem text_stands {E : Env ζ} (sane : E ⊢ ok) (linked : world.Linked chains patterns equalities) (lets : world.Lets (grounds chains patterns equalities)) {η : Head ζ (.inductive (Chain.lettered letters).sig)} (at_ : (E.get η).block = (Chain.lettered letters).block ζ) {M : Meanings ζ} {id : Int} (is : world.text = some (.constant id []))
-    (constant : ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant id levels = if levels.length = 0 then Chain.texts η else untyped) (text : ∀ value {ℓ : Nat}, (M.text value : Expr ζ ℓ 0) = Chain.spelled η (letters_of value)) (projection : ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped) : Stands E M world id := by
+    (constant : ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant id levels = if levels.length = 0 then Chain.texts η else untyped) (text : ∀ value {ℓ : Nat}, (M.text value : Expr ζ ℓ 0) = Chain.spelled η (letters_of value)) (projection : ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped) : Stands ℓ E M world id := by
   obtain ⟨_, same, known, blockless⟩ := linked.texts _ is
   cases same
   have apart := linked.text_apart is
   have only {other : Declared} (is : world.declared id = some other) : other = ⟨[], .sort (.successor .zero), .postulate⟩ := Option.some.inj (is.symm.trans known)
   have never {other : Declared} {Any : Prop} (is : world.declared id = some other) (kind : other.kind ≠ .postulate) : Any := absurd (congrArg Declared.kind (only is)) kind
   exact {
-    long := fun other is _ _ _ good levels _ typed => by
+    long := fun other is _ _ good levels _ typed => by
       cases only is
       by_contra short
       rw [constant, ite_eq_right (show ¬ levels.length = 0 from short), Links.untyped_closed] at typed; exact untyped_is sane good typed
-    type := fun other is _ levels long => by
+    type := fun other is levels long => by
       cases only is
       rw [constant, ite_eq_left (show levels.length = 0 from long)]; exact Chain.texts_typed at_
     value := fun _ _ is kind => never is (by simp [kind])
@@ -355,7 +355,7 @@ theorem text_stands {E : Env ζ} (sane : E ⊢ ok) (linked : world.Linked chains
     compared := fun _ _ _ is kind => never is (by simp [kind])
     shortcut := fun _ _ known => absurd known (linked.shortcuts _ _)
     counts := fun _ known is => absurd (linked.counts_ground known (.inl (by rw [is]; rfl))) apart
-    texts := fun _ _ _ value => by
+    texts := fun _ _ value => by
       rw [text, Term.means, Term.meant, List.map_nil, constant]; exact Chain.spelled_typed at_ sane .nil
     single := fun _ known => by simp [World.single, blockless] at known
     part := fun field => .inl (projection field) }
@@ -552,7 +552,7 @@ theorem World.Linked.unfielded (linked : world.Linked chains patterns equalities
 /-- These types stand there, however the constants of no ground are read, and what joins or compares texts does once it is read so. It is so of those declared first, whatever more the world has. -/
 theorem World.Linked.grounded (linked : world.Linked chains patterns equalities) (lets : world.Lets (grounds chains patterns equalities)) {older : List Pattern} (laid : world.Laid chains equalities older) (less : ∀ pattern ∈ older, pattern ∈ patterns) {E : Env ζ} (placed : Placed world chains E) (steady : (placed.words equalities).Steady (world.ground chains [] equalities)) {M : Meanings ζ} (formed : Formed E (placed.words equalities) older M)
     (constant : Int → {ℓ : Nat} → List (Metalean.Level ℓ) → Expr ζ ℓ 0) (reads : ∀ id, world.ground chains older equalities id → ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), constant id levels = M.constant id levels) :
-    (∀ id, world.ground chains older equalities id → Stands E (M.but constant) world id) ∧ ∀ id declared operation, world.declared id = some declared → declared.kind = .texts operation →
+    (∀ id, world.ground chains older equalities id → Stands ℓ E (M.but constant) world id) ∧ ∀ id declared operation, world.declared id = some declared → declared.kind = .texts operation →
       (∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), constant id levels = M.constant id levels) → Operated E (M.but constant) world id declared operation := by
   have steady_ := formed.steady steady
   have each_ := formed.each laid
