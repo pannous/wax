@@ -1,0 +1,62 @@
+/* A file that keeps a value or runs a statement is one module for the program and every compiled module using it
+   (wiki/use.md): it is compiled once, beside its source, and each `use` of it links that module, so all read and change
+   one value and its statements run once. A program compiled whole, from sources alone, needs none of this. */
+use extensions.wasm.modules
+use extensions.wasm.library
+use extensions.wasm.sections
+use extensions.packed
+use core.analyze.declarations
+use core.parse.cascade
+use core.bindings
+use core.emit.wasm
+use core.errors
+use core.language
+use core.paths
+use core.pipeline
+use core.stage
+use kernel.forms
+
+# each shared file's module, by the path of its source
+shared_modules: map<text, text> = {}
+# A use of a shared file uses its module.
+shared_used(language: Language) := language.build.openers.add(code => if shared_modules is empty then code else refitted(List(top_level_statements(code).flat_map(module_used), Bracket.None, Newline), code))
+module_used(statement: Node) as list<Node> := {
+	paths = files_named(statement, ModuleWord.Use)
+	if not paths.any(path => shared_modules.has(path)) { return [statement] }
+	paths.map(path => placed_like(phrase_list([symbol(text(ModuleWord.Use)), Text(shared_modules.get(path) ?? path)]), statement))
+}
+/* A program's modules, each file it shares a module already: those of a program using a compiled module, or of one that
+   only defines, which others use compiled. */
+modules_shared(language: Language, file: text, written: (text) -> list<int>) as list<Module> := {
+	modules = declared_modules(language, file)
+	linked = not runs_statements(modules.last.code) or modules.any(module => module.file.ends_with(MODULE_ENDING))
+	if is_library(program.folder, file) or not linked or not modules.take(#modules - 1).any(is_shared) { return modules }
+	for used in sources_beneath(file) {
+		sources_let_go(language)
+		if is_shared(declared_modules(language, used).last) { shared_written(used, written) }
+	}
+	sources_let_go(language)
+	declared_modules(language, file)
+}
+# The files beside the compiler, its standard library, are no program's to write beside.
+is_shared(module: Module) as bool := is_own_source(module.file) and (runs_statements(module.code) or module.signatures.any(is_value))
+is_own_source(file: text) as bool := file.ends_with(SOURCE_ENDING) and not file.contains(MODULE_ENDING + "/") and not [program.folder, library_of(program.folder)].any(folder => file.starts_with(folder + "/"))
+# The source files a file uses, each once and after those it uses itself.
+sources_beneath(file: text, seen: map<text, bool> = {}) as list<text> := sources_used(written_files(file)).filter(is_own_source).flat_map(used => {
+	known = seen.has(used)
+	seen[used] = yes
+	if known then [] else sources_beneath(used, seen) + [used]
+})
+# A shared file's module is named by what it is compiled from, so every program compiled from the same sources links the same one.
+shared_written(file: text, written: (text) -> list<int>) := {
+	sources = (sources_beneath(file) + [file]).flat_map(written_files).map(read)
+	module = file.replace(SOURCE_ENDING, "-${fingerprint(sources.join("") + held_modules.keys.map(linked_name).join(""))}${MODULE_ENDING}")
+	if not exists(module) { write_bytes(module, written(file)) }
+	shared_modules[file] = module
+}
+# The programs' own files are read again, for a use of a file shared since links its module.
+sources_let_go(language: Language) := for file in language.operated.keys.filter(is_own_source) {
+	language.operated.remove(file)
+	language.grammars.remove(file)
+	language.modules.remove(module_key(file))
+}

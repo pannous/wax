@@ -37,6 +37,7 @@ use core.language
 use extensions.wasm.modules
 use extensions.c.functions
 use extensions.wasm.library
+use extensions.wasm.shared
 use core.stage
 use core.analyze.types
 use core.bindings
@@ -98,8 +99,8 @@ source_file(named: text) as text := {
 	if file.starts_with("/") { RULE_WORDS.source = folder_of(file) + "/" }
 	file
 }
-written_module(file: text) as list := {
-	modules = declared_modules(language, file)
+written_module(file: text) as list<int> := {
+	modules = modules_shared(language, file, written_module)
 	module_written(language, program.folder, warm, modules, typed_modules(language, modules, types, file, only: yes), file)
 }
 # The program in the file becomes a module (extensions/wasm/library.wax module_written).
