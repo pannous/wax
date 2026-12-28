@@ -62,13 +62,13 @@ theorem iota_computes (whole : world.Whole) {names : List String} {type value ma
   have pieces := (Inside.applied.mp (made_is ▸ made_all : ((Term.constant case others).applied made.arguments).Within _ _)).2
   refine ⟨?_, ?_, Inside.applied.mpr ⟨.bare (by rw [frees_given]; exact (whole.rules id _ facts known rfl rule (List.mem_of_getElem? rule_at)).names_none), fun one at_one => ?_⟩⟩
   · rw [show (Term.constant id levels).applied given = _ from congrArg _ cut]
-    refine .past (fun id at_ => .inl (cut ▸ (Inside.applied.mpr ⟨.bare rfl, fun one among => ?_⟩ : ((Term.constant _ levels).applied (given.take taken ++ made :: given.drop (taken + 1))).Within _ _) id at_)) (.argument _ _ computes.1) ?_
+    refine .past (fun id at_ => (cut ▸ (Inside.applied.mpr ⟨.bare rfl, fun one among => ?_⟩ : ((Term.constant _ levels).applied (given.take taken ++ made :: given.drop (taken + 1))).Within _ _) id at_)) (.argument _ _ computes.1) ?_
     · rcases List.mem_append.mp among with among | among
       · exact all _ (List.mem_of_mem_take among)
       · rcases List.mem_cons.mp among with rfl | among
         · exact made_all
         · exact all _ (List.mem_of_mem_drop among)
-    have := (Equal.iota (hypotheses := typedBy types) (levels := levels) (others := others) (parameters := made.arguments.take (made.arguments.length - count)) known length case_at (few.symm ▸ count_at) rule_at).applied (given := given.drop (taken + 1))
+    have := (Becomes.iota (hypotheses := typedBy types) (levels := levels) (others := others) (parameters := made.arguments.take (made.arguments.length - count)) known length case_at (few.symm ▸ count_at) rule_at).applied (given := given.drop (taken + 1))
     rw [split, ← made_is, ← Term.applied_append, List.append_assoc, ← Term.applied_append, List.take_take, show min facts.shared taken = facts.shared by omega] at this
     exact this
   · refine .applied (fun one at_one => ?_) (.given _ _ ((whole.rules id _ facts known rfl rule (List.mem_of_getElem? rule_at)).anywhere _))

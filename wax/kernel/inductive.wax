@@ -22,21 +22,24 @@ class BlockCheck {
 class CaseFacts { fields: int; recursive: list<int>; small: bool }
 
 /* The block checked, then its types and their cases declared, each case naming the types by their constants and
-   resting on the axioms its type names; the recursors are made from the facts. Where a recursor is refused, the block
+   resting on the axioms any of the block names, as none of it stands without the rest; the recursors are made from the facts. Where a recursor is refused, the block
    is too; a block of core's own is declared in core's scope, seen from every scope */
 inductive_declared(e: Environment, written: InductiveBlock, core: bool = no) as InductiveFacts := kept_if_given(e, () => {
 	names = written.types.flat_map(type => [type.name] + type.cases.map(case => case.name))
-	declared = declared_together(e, names, ids => block_declarations(e, written, ids), d => rested(e, d), core)
+	declared = declared_together(e, names, ids => block_declarations(e, written, ids), (_, id) => rests_on(e, id, types_written(written), no), core)
 	facts = match declared#1.kind {
 		Inductive(held) => held
 		_ => raise "a block's first declaration is its first type"
 	}
 	recursor_names = facts.plain.types.map(type => recursor_name(type.name))
-	declared_together(e, recursor_names, ids => recursors_made(e, facts, ids), d => rested(e, d), core)
+	declared_together(e, recursor_names, ids => recursors_made(e, facts, ids), (d, id) => rested(e, d, id), core)
 	facts
 })!
+# the types of a block's types and of their cases
+types_written(written: InductiveBlock) as list<Term> := written.types.flat_map(type => [type.type] + type.cases.map(case => case.type))
 # Given their ids, check the block's types and cases, with each case naming the types by their constants.
 block_declarations(e: Environment, written: InductiveBlock, ids: list<int>) as list<Declaration> := {
+	apart_from(e, ids, types_written(written), written.types#1.name)
 	type_places = (1 to #written.types).list()
 	firsts = type_places.map(at => 1 + written.types.take(at - 1).map(type => 1 + #type.cases).sum())
 	constants = type_places.map(at => {
@@ -76,27 +79,28 @@ over_types(c: Checker, t: Term, variables: list<Term>, block: InductiveBlock) as
 instead_of(t: Term, variables: list<Term>, standing: list<Term>) as Term := {
 	(1 to #variables).list().fold(t, (inner, at) => replaced_by(inner, variable_id(variables#at), standing#at))
 }
-# A declaration of a block or binding statement rests on the axioms its type names.
-rested(e: Environment, d: Declaration) := rests_on(e, place(e, d.name), [d.type], no)
+# A recursor or a part of the quotients rests on the axioms its type names.
+rested(e: Environment, d: Declaration, id: int) := rests_on(e, id, [d.type], no)
 
 /* Checks 1 to 5 on a block made plain (nested.wax), each of its types a variable of the checker; the facts name them
    by their constants */
 inductive_checked(e: Environment, written: InductiveBlock, constants: list<Term>) as InductiveFacts := {
 	levels_distinct(written.levels)
+	c = checker(e, written.levels)
 	for type in written.types {
 		closed(type.type, type.name)
+		level_of(c, type.type)
 		for case in type.cases { closed(case.type, case.name) }
 	}
-	c = checker(e, written.levels)
 	types = written.types.map(type => hypothesis(c, type.name, type.type))
 	block = types_given(written, types)
+	# Each case is typed as it is written, its containers and their arguments included, and checked in plain form below.
+	for type in block.types { for case in type.cases { level_of(c, case.type) } }
 	parameters = parameters_entered(c, block)
 	plain = unnested(c, block, parameters, types)
 	b = BlockCheck(plain.block, c, parameters, plain.types)
 	headers_checked(b)
-	cases = plain.block.types.map(type => type.cases.map(case => case_checked(b, case, type.name)))
-	# Check each case in plain form and type it as written, including its containers and their arguments.
-	for type in block.types { for case in type.cases { level_of(c, case.type) } }
+	cases = (1 to #plain.block.types).list().map(at => plain.block.types#at.cases.map(case => case_checked(b, case, at)))
 	one = #plain.block.types == 1
 	only_case = one and #plain.block.types#1.cases == 1
 	InductiveFacts(
@@ -119,7 +123,6 @@ inductive_checked(e: Environment, written: InductiveBlock, constants: list<Term>
 # Enter the block's parameters from the first type's header; every type and case is entered with these variables.
 parameters_entered(c: Checker, block: InductiveBlock) as list<Term> := {
 	first = block.types#1
-	level_of(c, first.type)
 	entered: list<Term> = []
 	rest = first.type
 	for at in 1 to block.parameters {
@@ -167,9 +170,9 @@ parameters_passed(b: BlockCheck, t: Term, name: text, rule: text) as Term := {
 # --- check 2 to 4: a case
 
 /* One case: its type, after the block's parameters its fields, each in a universe the block's allows (check 3) and
-   holding the block's types only where strict positivity allows (check 4), and at the end its own type applied to
-   the parameters and its indices (check 2) */
-case_checked(b: BlockCheck, case: WrittenCase, of: text) as CaseFacts := {
+   holding the block's types only where strict positivity allows (check 4), and at the end its own type, by its place,
+   applied to the parameters and its indices (check 2) */
+case_checked(b: BlockCheck, case: WrittenCase, of: int) as CaseFacts := {
 	level_of(b.c, case.type)
 	fields = binders_entered(b.c, parameters_passed(b, case.type, case.name, CASE_TYPE))
 	proofs: list<bool> = []
@@ -184,8 +187,8 @@ case_checked(b: BlockCheck, case: WrittenCase, of: text) as CaseFacts := {
 		proofs += [is_zero(level)]
 	}
 	result = computed(b.c, fields.rest)
-	if occurrence(b, result, case.name) != type_names(b.block).index_of(of) {
-		refused(CASE_RESULT, "${key_word(case.name)} makes ${shown_by(b.c, result)}, no ${of}")
+	if occurrence(b, result, case.name) != of {
+		refused(CASE_RESULT, "${key_word(case.name)} makes ${shown_by(b.c, result)}, no ${b.block.types#of.name}")
 	}
 	indices = arguments(result).drop(#b.parameters)
 	small = (1 to #fields.entered).all(at => proofs#at or indices.any(index => same(index, fields.entered#at.variable)))

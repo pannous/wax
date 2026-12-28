@@ -9,20 +9,30 @@ set_option maxRecDepth 100000
 def packed (letters : List Char) : Nat := letters.foldl (fun so_far letter => (so_far.mul 1114112).add letter.toNat) 0
 /-- These numbers are the names, letter by letter. -/
 def Packed (names : List String) (numbers : List Nat) : Prop := ∃ letters : List (List Char), names = letters.map String.ofList ∧ letters.map packed = numbers
-def apart : List Nat → Bool
-  | [] => true
-  | first :: rest => rest.all (fun other => !first.beq other) && apart rest
-theorem Packed.apart {names : List String} {numbers : List Nat} (are : Packed names numbers) (is : apart numbers = true) : names.Nodup := by
+/-- Each number leaves a rest none before it left: the rests left so far are the bits of one number. -/
+def scattered (by_ : Nat) : Nat → List Nat → Bool
+  | _, [] => true
+  | seen, first :: rest => ((seen.shiftRight (first.mod by_)).land 1).beq 0 && scattered by_ (seen.lor (Nat.shiftLeft 1 (first.mod by_))) rest
+theorem scattered_apart {by_ : Nat} : ∀ {numbers : List Nat} {seen : Nat}, scattered by_ seen numbers = true → numbers.Nodup ∧ ∀ number ∈ numbers, seen.testBit (number % by_) = false
+  | [], _, _ => ⟨.nil, by simp⟩
+  | first :: rest, seen, is => by
+    simp only [scattered, Bool.and_eq_true] at is
+    obtain ⟨single, later⟩ := scattered_apart is.2
+    have clear : seen.testBit (first % by_) = false := by
+      have := Nat.eq_of_beq_eq_true is.1
+      simp only [Nat.testBit, bne_eq_false_iff_eq]
+      exact (Nat.and_comm _ _).trans this
+    have both : ∀ number ∈ rest, seen.testBit (number % by_) = false ∧ first % by_ ≠ number % by_ := fun number among => by
+      have := later number among
+      rw [show seen.lor (Nat.shiftLeft 1 (first.mod by_)) = seen ||| 2 ^ (first % by_) from congrArg (seen ||| ·) (Nat.one_shiftLeft _), Nat.testBit_or, Nat.testBit_two_pow, Bool.or_eq_false_iff] at this
+      exact ⟨this.1, by simpa using this.2⟩
+    refine ⟨List.nodup_cons.mpr ⟨fun among => (both first among).2 rfl, single⟩, fun number among => ?_⟩
+    rcases List.mem_cons.mp among with rfl | among
+    · exact clear
+    · exact (both number among).1
+theorem Packed.apart {names : List String} {numbers : List Nat} (are : Packed names numbers) (is : numbers.Nodup) : names.Nodup := by
   obtain ⟨letters, rfl, rfl⟩ := are
-  induction letters with
-  | nil => exact .nil
-  | cons one rest ih =>
-    simp only [List.map_cons, Forms.apart, Bool.and_eq_true, List.all_map, List.all_eq_true] at is
-    refine List.nodup_cons.mpr ⟨fun among => ?_, ih is.2⟩
-    obtain ⟨other, at_, same⟩ := List.mem_map.mp among
-    have := is.1 other at_
-    rw [String.ofList_injective same] at this
-    simp at this
+  refine List.nodup_iff_pairwise_ne.mpr (List.pairwise_map.mpr ((List.pairwise_map.mp (List.nodup_iff_pairwise_ne.mp is)).imp fun differ same => differ (congrArg packed (String.ofList_injective same))))
 /-- A name whose number is not among these is none of the names. -/
 theorem Packed.outside {names : List String} {numbers : List Nat} (are : Packed names numbers) {key : String} (letters : List Char) (is : String.ofList letters = key) (no : numbers.all (fun number => !number.beq (packed letters)) = true) : names.contains key = false := by
   obtain ⟨others, rfl, rfl⟩ := are
@@ -48,10 +58,18 @@ elab "numbers_of% " names:term : term => do
   let nat := Lean.mkConst ``Nat
   return (← namesOf names).foldr (fun name rest => mkApp3 (Lean.mkConst ``List.cons [0]) nat (mkRawNatLit (packed name.toList)) rest) (mkApp (Lean.mkConst ``List.nil [0]) nat)
 
+open Lean Elab Term in
+/-- The least number, from a start that makes the search short, by which the numbers of these names leave rests all apart. -/
+elab "scatter_of% " names:term : term => do
+  let numbers := (← namesOf names).map (packed ·.toList)
+  let mut by_ := numbers.length * numbers.length / 8 + 1
+  while (numbers.foldl (fun (rests : Std.HashSet Nat) number => rests.insert (number % by_)) {}).size < numbers.length do by_ := by_ + 1
+  return mkRawNatLit by_
+
 noncomputable def exported_letters : List (List Char) := letters_of% (exported.functions.map (·.key))
 theorem exported_packed : Packed (exported.functions.map (·.key)) (exported_letters.map packed) := ⟨exported_letters, by computes, rfl⟩
-theorem numbers_apart : apart (exported_letters.map packed) = true := by computes
-theorem exported_apart : (exported.functions.map (·.key)).Nodup := exported_packed.apart numbers_apart
+theorem numbers_apart : scattered (scatter_of% (exported.functions.map (·.key))) 0 (exported_letters.map packed) = true := by computes
+theorem exported_apart : (exported.functions.map (·.key)).Nodup := exported_packed.apart (scattered_apart numbers_apart).1
 theorem found_among {functions : List Function} {function : Function} (single : (functions.map (·.key)).Nodup) : ∀ place : Nat, functions[place]? = some function → functions.find? (·.key == function.key) = some function := by
   induction functions with
   | nil => exact fun _ is => by simp at is

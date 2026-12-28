@@ -2,18 +2,17 @@ The pipe operator chains function calls by passing the last result as argument t
 
 <!-- planned, card pipe-library-word --> Piping into the library words:  
 ```text
-2|square|root = root(square(2))
-square 2|root = root(square(2))
+2|square|sqrt = sqrt(square(2))
 ```
 
 It is essentially the same as the dot notation in object oriented languages  
 ```text
 # sketch: square is no builtin
-2.square().root()
+2.square().sqrt()
 
-2.square.root # if () are optional
+2.square.sqrt # if () are optional
 ```
-The last notation is slightly ambiguous because of ambiguity between `(2.square).root` and `2.(square.root)` and the difference between dangling [[active]] objects and immediate [[evaluation]] `2.square.root()`.  
+The last notation is slightly ambiguous because of ambiguity between `(2.square).sqrt` and `2.(square.sqrt)` and the difference between dangling [[active]] objects and immediate [[evaluation]] `2.square.sqrt()`.  
 
 The big difference to the classical dot '.' operation is that piping is an algebraic operation on the function space. Similar to Sum Types, chained functions are assignable objects  
 ```

@@ -14,6 +14,7 @@ use types.questions
 use kernel.forms
 use kernel.terms
 use kernel.environment
+use kernel.compute
 use kernel.typing
 use kernel.recursors
 use kernel.equality
@@ -298,13 +299,26 @@ carried(term: Term, given: Term, wanted: Term, x: Entering, quiet: bool = no) as
 		to = arguments(goal)#at
 		if equal(x.c, from, to) then proof else {
 			equation = equated(TYPES.environment, TYPE_LEVEL, type_of(x.c, from), from, to)
-			said = (term: Term) => shown_by(x.c, out_of_subsets(term))
-			met = "${said(arguments(given)#at)} == ${said(arguments(wanted)#at)}"
+			said = (term: Term) => shown_by(x.c, checks_left_out(term))
+			sides = [given, wanted].map(type => said(arguments(type)#at))
+			met = sides.join(" == ")
 			same = stated_proof(equation, x) ?? raise rule_text(VALUE_TYPE, "this gives ${said(given)}, ${said(wanted)} is wanted, and nothing proves ${met}")
-			if not quiet { CARRIED.found += [Carried(met, (x.whose ?? (() => ""))())] }
+			if not quiet and sides#1 != sides#2 { CARRIED.found += [Carried(met, (x.whose ?? (() => ""))())] }
 			rewritten(x.c, equation, same, proof, value => apply_all(head(held), here + [value] + after))
 		}
 	})
+}
+/* a term as the program writes it: a value read out of a subtype or put into one the value itself, `k + 1` as a nat,
+   one checked against it (terms.wax fitted_into, a choice with Fail where its condition does not hold) too */
+checks_left_out(t: Term) as Term := parts_as(t, part => {
+	given = arguments(part)
+	made = constant_name(head(part)) == case_constructed(SUBSET_WORD, SUBSET_CASE) and #given == 4
+	checks_left_out(subset_value(part) ?? (if made then given#3 else value_checked(given)) ?? return ø)
+})
+# the value a choice with Fail where its condition does not hold gives where it does; ø for any other call's arguments
+value_checked(given: list<Term>) as Term? := if #given != 5 then ø else match given#2.shape {
+	Lambda(binder, premise, unmet) => if constant_name(head(unmet)) == FAIL_KNOWN then beta(given#3, [given#5]) else ø
+	_ => ø
 }
 # a proof standing as one of another member of its family (fits.wax converted): a block of it alone, of the type wanted
 is_carried(n: Node) as bool := match n { Block([proof]) => in_prop(value_type(n)) and value_type(proof) != value_type(n); _ => no }

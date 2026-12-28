@@ -112,7 +112,7 @@ statement_term(written: Node, frame: TypeFrame, reading: Entering, s: TypingStat
 	/* typed in the frame of its function under its Γ, so the calls it makes hold their terms; while its locals are
 	   being entered, a hypothesis's, under the reading that reads it, the parameters before it */
 	held = typed_form(written, s, frame, ø)
-	found = term_of(held, reading) ?? denoted_held(held, frame.typed_function, reading, s)
+	found = term_of(held, reading) ?? denoted_held(held, reading, s)
 	# a call in it that waits for a proof, `f(n + 1)` of a nat, is decided here, a type being read before the body
 	if found == ø and TYPES.proving and frame.gamma != ø and (frame.gamma!).typing {
 		frame.gamma = proving_reading(frame.gamma!, instances_keyed(s.functions))
@@ -130,7 +130,7 @@ type_computed(written: Node, type: Term, reading: Entering, s: TypingState) as T
 	if unread == "" then computed_type else refused(written, "${code_shown(written)} is a type computed by a function" + unread)
 }
 # a type a statement writes, under the parameters it names; ø for any other statement
-denoted_held(held: Node, typed: TypedFunction?, reading: Entering, s: TypingState) as Term? := kernel_settled(parameters_named(fact_type(fact_of(held, DENOTES)) ?? return ø, if typed == ø then [] else parameters_locals(typed!, s, reading.by_key)), s, reading.c)
+denoted_held(held: Node, reading: Entering, s: TypingState) as Term? := kernel_settled(letters_under(fact_type(fact_of(held, DENOTES)) ?? return ø, reading), s, reading.c)
 /* A call: its arguments typed, each expecting its parameter's written type when only one definition takes that many
    arguments; then the function it means, typed for these argument types */
 call_typed(n: Node, called: Node, arguments: list, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
@@ -368,17 +368,19 @@ letters_kept(call: Node, definition: Signature, given: list, taken: list, s: Typ
 }
 # a typed call of the definition meant, of the arguments taken
 call_typed_of(meant: Signature, called: Node, taken: list, n: Node, s: TypingState, f: TypeFrame?) as Node := {
-	chosen = function_typed(meant, taken.map(value_type), s, n, denoted: denoted_types(taken))
+	# what is proven of every proposition is one proof, typed at its own letters
+	proof = if meant.parameters.any(is_prop) then own_typed(meant, s, n) else ø
+	chosen = proof ?? function_typed(meant, taken.map(value_type), s, n, denoted: denoted_types(taken))
 	if f != ø { called_reads(chosen, n, s, f!) }
 	call = result_of(refitted(Call(calling(called, chosen, s), taken), n), chosen)
 	if has_fact(body_of(chosen), DENOTES) { call = with_fact(call, DENOTES, fact_of(body_of(chosen), DENOTES)!) }
 	# a function a rule reads as a test, `n is even`, gives yes or no
 	if text(hole_type(called)) == PREDICATE_HOLE and not typed_bool(call) { refused(n, "${called} is no test: it gives ${type_text(value_type(call))}, not bool") }
 	# a call of a law is a proof of its statement at the arguments, `easy(n)` of `n * n >= 0`
-	if f == ø or not is_held_written(chosen.written, parameters_of(chosen)) { return call }
+	if f == ø or proof == ø and not is_held_written(chosen.written, parameters_of(chosen)) { return call }
 	result = chosen.result ?? return call
-	stated = statement_at(result, chosen, taken, s, f!) ?? return call
-	with_type_of(call, stated)
+	stated = statement_at(if proof == ø then result else parameters_named(result, parameters_locals(chosen, s)), chosen, taken, s, f!) ?? return call
+	with_type_of(call, if (f!).gamma == ø then stated else named_by_letters(stated, locals_entered((f!).gamma!)))
 }
 /* a dispatcher's call that is its lone definition's call once the obligations its tested arguments make are decided yes
    while compiling: no run check, no Fail (wiki/type.md "Proved or checked"); the dispatcher takes only the arguments
@@ -536,7 +538,7 @@ statement_at(statement: Term, typed: TypedFunction, given: list, s: TypingState,
 	needed = scope_closed(reading.c, free_variables(statement).map(free))
 	read = (1 to #given).list().filter(at => needed.contains(locals#at.variable))
 	over = read.map(at => locals#at)
-	fitted = terms_applied(lambdas(over, BOOL_TERM), read.map(at => given#at), reading) ?? return ø
+	fitted = terms_applied(lambdas(over, BOOL_TERM), read.map(at => stated_value(given#at, reading)), reading) ?? return ø
 	restated(TYPES.environment, beta(lambdas(over, statement), arguments(fitted)))
 }
 /* a value's own word, a function of that name taking one parameter as takes has it: a map's, `m.keys`, beside its
@@ -1337,6 +1339,8 @@ body_typed(typed: TypedFunction, definition: Signature, name: Node, parameters: 
 	for hypothesis in hypotheses { statement_typed(hypothesis, s, reading_frame(typed)) }
 	if (1 to #typed.arguments).any(at => is_held_place(items, at)) { parameters_locals(typed, s, instances_keyed(s.functions)) }
 	frame.gamma = gamma_opened(typed, s, yes)
+	# a hypothesis that writes a type, `h: a implies b`, is of that type, so its proof is called as a function's value
+	typed.arguments = (1 to #typed.arguments).list().map(at => fact_type(fact_of(statement_typed(letters_marked(declared_type(items#at) ?? Empty, items), s, reading_frame(typed)), DENOTES)) ?? typed.arguments#at)
 	frame.parameter_reads = (1 to #typed.arguments).map(at => parameter_read(items#at, typed.arguments#at))
 	typed_parameters = (1 to #typed.arguments).map(at => parameter_typed(items#at, typed.arguments#at, frame)).map(parameter => match parameter {
 		Key(label, Colon, type) => refitted(Key(label, Colon, statement_typed(type, s, frame)), parameter)
@@ -1353,7 +1357,7 @@ body_typed(typed: TypedFunction, definition: Signature, name: Node, parameters: 
 	family = stated == ø and is_held_written(typed.written, items)
 	if family {
 		typed.define = refitted(Define(name, with_items(parameters, typed_parameters), body), define_of(definition, s))
-		typed.result = named_by_letters(kernel_result(typed, instances_keyed(s.functions), s) ?? refused(typed.written!, "a result is read as the kernel reads it, so the functions it calls are typed before it"), typed)
+		typed.result = named_by_letters(kernel_result(typed, instances_keyed(s.functions), s) ?? refused(typed.written!, "a result is read as the kernel reads it, so the functions it calls are typed before it"), typed.locals)
 		frame.result = typed.result
 	}
 	wanted = if family then typed.result else stated ?? written

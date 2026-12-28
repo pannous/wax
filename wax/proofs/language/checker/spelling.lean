@@ -261,7 +261,7 @@ theorem spelled_comes {term : Term} {value : Value} {state : State} (h : Stands 
 /-- A literal is of the number type, and is the one literal of its count. -/
 theorem numeral_rule_comes (whole : world.Whole) (depth : Nat) {term : Term} {x : Value} {state : State} (h : Stands world types s state.objects) (shares : state.globals = s.shared) (hx : Held (s.seen state.objects) term x)
     (literal : (∃ number, term = .numeral number) ∨ ∃ limbs, term = .large limbs) :
-    Calls (checking depth) (key% "numeral_rule (Checker, Term) -> Checked") [.object s.checker, x] state (Comes world types s state (Judgement world term)) := by
+    Calls (checking depth) (key% "numeral_rule (Checker, Term) -> Checked") [.object s.checker, x] state (Comes world types s state (Judgement world s.names term)) := by
   obtain ⟨nought, zero_kept, zero⟩ := h.constants.none
   rw [← shares] at zero_kept
   have spelled : ∀ locals, Calls exported (key% "whole_of (Term) -> Magnitude?") [x] (State.mk locals state.globals state.objects state.world) (Comes world types s (State.mk locals state.globals state.objects state.world) fun _ objects value =>
@@ -283,7 +283,6 @@ theorem numeral_rule_comes (whole : world.Whole) (depth : Nat) {term : Term} {x 
     · obtain ⟨number, list, rfl, record, there⟩ := shaped
       straight [reads]
       exact ⟨⟨types, .here h⟩, .inr ⟨list, record, there⟩⟩
-  have placed (value : Value) : Gives exported (key% "by_method (Numbers) -> Numbers") [value] value := by word_does []
   have kept_ (value : Value) : Gives exported (key% "in_place (Numbers) -> Numbers") [value] value := by word_does []
   refine Calls.right (function := function% "numeral_rule (Checker, Term) -> Checked") (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
@@ -326,19 +325,14 @@ theorem numeral_rule_comes (whole : world.Whole) (depth : Nat) {term : Term} {x 
   have fits := fits world types4
   have hx := hx.seen since.sees
   obtain ⟨steps, budget, depth_, fields⟩ := since4.stands.reads
-  obtain ⟨address, words, log, items, environment_is, environment, -, -, -, ⟨literals, numbers, quotients, literals_is, numbers_is, -, speaks, speaks', -⟩, -⟩ := since4.stands.tells
-  have part := part_is (hide_sees environment (by nofun))
-  have concludes {type : Term} {y : Value} (known : world.number = some type) (hy : Held (s.seen objects4) type y) (locals : List (String × Value)) := concluded_comes (state := State.mk locals state.globals objects4 state.world) since4.stands hx hy (.number count known) fits ((whole.literals _ (.inl known)).anywhere types4)
-  rcases speaks' with rfl | ⟨record, number, _, _, _, _, _, _, _, counting, rfl, there, -, known, held, -⟩
-  · rcases speaks with rfl | ⟨record, number, _, _, _, _, _, _, _, _, rfl, there, held, -, -, -, known, -⟩
-    · straight [↓(inverted _).calls, fields, Site.fields, List.lookup, environment_is, part, literals_is, numbers_is, ↓(counts_missing (.inl ⟨rfl, rfl⟩)).calls, ↓literals_absent.calls]
-      exact ⟨refused_never (by rfl), by easily⟩
-    · straight [↓(inverted _).calls, fields, Site.fields, List.lookup, environment_is, part, literals_is, numbers_is, ↓(counts_missing (.inl ⟨rfl, rfl⟩)).calls, ↓(literals_there _).calls, part_is (hide_sees there (by nofun))]
-      onward concludes (known rfl) held _
-      rintro value _ ⟨types5, objects5, rfl, since5, judged⟩
-      straight []
-      exact ⟨types5, since.then since5, judged⟩
-  · straight [↓(inverted _).calls, fields, Site.fields, List.lookup, environment_is, part, literals_is, numbers_is, ↓(counts_missing (.inr ⟨⟨record, rfl⟩, rfl⟩)).calls, ↓(placed _).calls, ↓(kept_ _).calls, part_is (hide_sees there (by nofun))]
+  obtain ⟨address, words, log, items, environment_is, environment, -, -, -, ⟨literals, numbers, quotients, -, numbers_is, -, -, speaks', -⟩, -⟩ := since4.stands.tells
+  have part := part_is (environment _ since4.stands.shows)
+  have concludes {counting : Counting} {y : Value} (known : world.counting = some counting) (hy : Held (s.seen objects4) counting.number y) (locals : List (String × Value)) := concluded_comes (state := State.mk locals state.globals objects4 state.world) since4.stands hx hy (.number count known) fits ((whole.counting _ known _ (by simp)).anywhere types4)
+    (.none (by cases term <;> simp_all [Term.count, Term.parameters]))
+  rcases speaks' with ⟨rfl, -⟩ | ⟨counting, known, record, _, _, _, _, rfl, there, ⟨number, number_at, held⟩, -⟩
+  · straight [↓(inverted _).calls, fields, Site.fields, List.lookup, environment_is, part, numbers_is, ↓numbers_absent.calls]
+    exact ⟨refused_never (by rfl), by easily⟩
+  · straight [↓(inverted _).calls, fields, Site.fields, List.lookup, environment_is, part, numbers_is, ↓(numbers_there _).calls, part_is (there _ since4.stands.shows), number_at]
     onward concludes known held _
     rintro value _ ⟨types5, objects5, rfl, since5, judged⟩
     straight []

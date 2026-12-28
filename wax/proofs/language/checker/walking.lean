@@ -20,8 +20,8 @@ theorem Term.Known.parts {term : Term} (h : term.Known types) : term.head.Known 
 
 /-- The judgement with one argument more. -/
 theorem applying_one_comes (depth : Nat) (less : Below world depth) (judges : ∀ less, less < depth → JudgesTerms world less) {function argument : Term} {f a : Value} {state : State} (h : Stands world types s state.objects) (shares : state.globals = s.shared)
-    (known : argument.Known types) (ha : Held (s.seen state.objects) argument a) (first : Judgement world function types (s.seen state.objects) f) :
-    Calls (checking depth) (key% "λ (fn λ<Checker>, Checked, Term) -> Checked" ∈ "rules_walked (Checker, Term) -> Checked") [f, a] state (Comes world types s state (Judgement world (.apply function argument)))
+    (known : argument.Known types) (ha : Held (s.seen state.objects) argument a) (first : Judgement world s.names function types (s.seen state.objects) f) :
+    Calls (checking depth) (key% "λ (fn λ<Checker>, Checked, Term) -> Checked" ∈ "rules_walked (Checker, Term) -> Checked") [f, a] state (Comes world types s state (Judgement world s.names (.apply function argument)))
       [(variable% "c" ∈ "rules_walked (Checker, Term) -> Checked", .object s.checker)] := by
   refine Calls.right (function := _) (by known) (by rfl) (by rfl) fun depth _ => ?_
   straight []
@@ -34,9 +34,9 @@ theorem applying_one_comes (depth : Nat) (less : Below world depth) (judges : �
 /-- An application's judgement, its function's and then each argument's. -/
 macro "folded% " name:str : term => `(variable% $name ∈ "fold (list<Term>, Checked, (Checked, Term) -> Checked) -> Checked")
 theorem applying_comes (depth : Nat) (less : Below world depth) (judges : ∀ less, less < depth → JudgesTerms world less) {function : Term} {given : List Term} {f list : Value} {state : State} (h : Stands world types s state.objects) (shares : state.globals = s.shared)
-    (known : ∀ term ∈ given, term.Known types) (all : AllHeld (s.seen state.objects) given list) (first : Judgement world function types (s.seen state.objects) f) :
+    (known : ∀ term ∈ given, term.Known types) (all : AllHeld (s.seen state.objects) given list) (first : Judgement world s.names function types (s.seen state.objects) f) :
     Calls (checking depth) (key% "fold (list<Term>, Checked, (Checked, Term) -> Checked) -> Checked") [list, f, .function (key% "λ (fn λ<Checker>, Checked, Term) -> Checked" ∈ "rules_walked (Checker, Term) -> Checked") [(variable% "c" ∈ "rules_walked (Checker, Term) -> Checked", .object s.checker)]] state
-      (Comes world types s state (Judgement world (function.applied given))) := by
+      (Comes world types s state (Judgement world s.names (function.applied given))) := by
   have walks (value : Value) : Gives exported (key% "walked (list<Term>) -> list<Term>") [value] value := by word_does []
   obtain ⟨address, items, rfl, there, long, each⟩ := _root_.id all
   refine Calls.right (function := function% "fold (list<Term>, Checked, (Checked, Term) -> Checked) -> Checked") (by known) (by known) (by rfl) fun depth _ => ?_
@@ -44,7 +44,7 @@ theorem applying_comes (depth : Nat) (less : Below world depth) (judges : ∀ le
   refine (term_list_count _ (by exact hide_sees there (by nofun)) _).mpr ?_
   refine ⟨_, rfl, Meets.times (fun done now => ∃ types' objects', ∃ value, Since world types s state.objects types' objects' ∧ now.objects = objects' ∧ now.globals = state.globals ∧ now.world = state.world ∧
       now.read (folded% "held·") = some (.object address) ∧ now.read (folded% "combined") = some (.function (key% "λ (fn λ<Checker>, Checked, Term) -> Checked" ∈ "rules_walked (Checker, Term) -> Checked") [(variable% "c" ∈ "rules_walked (Checker, Term) -> Checked", .object s.checker)]) ∧
-      now.read (folded% "value") = some value ∧ Judgement world (function.applied (given.take done)) types' (s.seen objects') value) _ rfl ?_
+      now.read (folded% "value") = some value ∧ Judgement world s.names (function.applied (given.take done)) types' (s.seen objects') value) _ rfl ?_
       ⟨types, _, f, .here h, rfl, rfl, rfl, by reads, by reads, by reads, first⟩ ?_⟩
   · rintro done ⟨locals, _, _, _⟩ within ⟨types1, objects1, value, since1, rfl, rfl, rfl, held_is, combined_is, value_is, judged⟩
     turning [held_is, combined_is, value_is]

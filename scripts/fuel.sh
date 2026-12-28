@@ -2,7 +2,7 @@
 # scripts/fuel.sh <compiler>:<source>…: the wasm operators a compiler runs compiling a source, wasmtime's fuel, the same
 # on every run and under any load (no measure of the collector or of the host's work). Each of the two is a commit or
 # `here`, this tree; a source may be `seed` too, the source at the last change of wax-seed.lock, as test_self.sh compiles.
-# A compiler is taken built from the store (test/wax/test_hello.sh builds a tree's).
+# A compiler is taken built from the store (test/wax/test_hello.sh builds a tree's), or is the folder holding a wax1.wasm.
 #   scripts/fuel.sh here:here here:seed origin/main:origin/main
 cd "$(dirname "$0")/.." || exit 1
 source scripts/lib/wax-beside.sh
@@ -22,8 +22,9 @@ mkdir -p "$folder"
 [ "$folder/fuel" -nt scripts/lib/fuel.c ] || clang -O1 -I"$WASMTIME_HEADERS" scripts/lib/fuel.c -o "$folder/fuel" -L"$WASMTIME_LIBRARY" -lwarp_wasmtime -Wl,-rpath,"$WASMTIME_LIBRARY" || exit 1
 status=0
 for pair in "$@"; do
-	built=$(tree_of "${pair%%:*}") && from=$(tree_of "${pair#*:}") || exit 1
-	store=$WAX_STORE/wax1-$(wax_compiler_key "$built" "$(wax_seed_found)")
+	from=$(tree_of "${pair#*:}") || exit 1
+	store=${pair%%:*}
+	[ -f "$store/wax1.wasm" ] || { built=$(tree_of "$store") && store=$WAX_STORE/wax1-$(wax_compiler_key "$built" "$(wax_seed_found)"); } || exit 1
 	[ -f "$store/wax1.wasm" ] || { echo "$pair: ${pair%%:*} has no built compiler ($store): run its test/wax/test_hello.sh" >&2; status=1; continue; }
 	# the compiler's own warm state and library module stand beside the source it compiles
 	[ "$from" = "$PWD" ] || for file in "$WAX_WARM" "$WAX_LIBRARY_MODULE"; do cp "$store/${file##*/}" "$from/$file" || exit 1; done

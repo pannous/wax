@@ -10,7 +10,10 @@
 #include <sys/stat.h>
 #include <time.h>
 #ifndef _WIN32
+#include <spawn.h>
 #include <sys/file.h>
+#include <sys/wait.h>
+extern char** environ;
 #endif
 #include "program.h"
 #include "native/wasi.c"
@@ -196,13 +199,13 @@ void wax_old_seeds_deleted(const char* cache) {
 	DIR* listed = opendir(cache);
 	if (!listed) return;
 	for (struct dirent* entry; (entry = readdir(listed));) {
-		char folder[PATH_MAX], renamed[PATH_MAX], deleting[PATH_MAX + 16];
+		char folder[PATH_MAX], renamed[PATH_MAX];
 		if (strncmp(entry->d_name, "seed-", strlen("seed-"))) continue;
 		snprintf(folder, sizeof folder, "%s%s", cache, entry->d_name);
 		snprintf(renamed, sizeof renamed, "%s.old-%s", cache, entry->d_name);
 		if (!old_seed_renamed(folder, renamed)) continue;
-		snprintf(deleting, sizeof deleting, "rm -rf '%s'", renamed);
-		(void)!system(deleting);
+		pid_t child;
+		if (!posix_spawnp(&child, "rm", NULL, NULL, (char*[]){"rm", "-rf", renamed, NULL}, environ)) waitpid(child, NULL, 0);
 	}
 	closedir(listed);
 }

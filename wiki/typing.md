@@ -3,7 +3,7 @@
 
 Annotations make code strict, everything else is lax. Unannotated code behaves like Python: values are checked when  
 it runs. Anything annotated (`x: int`, field types, `implements`, a declared parent type) is a promise the compiler  
-enforces. `wax --strict` turns warnings into errors ([[strict]], [[warning]]).  
+enforces ([[strict]]).  
 
 ```wax
 class Shape{name:text}

@@ -292,17 +292,18 @@ theorem Reslotting.there (state : State) {ints : List Value} (more : List Value)
 structure Entered (keys : List κ) (values : List Value) (key : κ) (value : Value) (keys' : List κ) (values' : List Value) : Prop where
   either : ∀ (place : Nat) k v, keys'[place]? = some k → values'[place]? = some v → (keys[place]? = some k ∧ values[place]? = some v) ∨ (k = key ∧ v = value)
   among : ∀ k, k ∈ keys ∨ k = key → k ∈ keys'
+  now : ∃ place : Nat, keys'[place]? = some key ∧ values'[place]? = some value
 instance {keys : List κ} {values : List Value} {key : κ} {value : Value} {keys' : List κ} {values' : List Value} : CoeFun (Entered keys values key value keys' values') fun _ =>
     ∀ (place : Nat) k v, keys'[place]? = some k → values'[place]? = some v → (keys[place]? = some k ∧ values[place]? = some v) ∨ (k = key ∧ v = value) := ⟨Entered.either⟩
 theorem Entered.added {keys : List κ} {values : List Value} {key : κ} {value : Value} (one : keys.length = values.length) : Entered keys values key value (keys ++ [key]) (values ++ [value]) := by
-  refine ⟨?_, fun k is => by simpa using is⟩
+  refine ⟨?_, fun k is => by simpa using is, keys.length, by simp, by rw [one]; simp⟩
   intro place k v at_ gives
   rcases Nat.lt_trichotomy place keys.length with less | rfl | more
   · rw [List.getElem?_append_left less] at at_; rw [List.getElem?_append_left (one ▸ less)] at gives; exact .inl ⟨at_, gives⟩
   · rw [one] at gives; simp at at_ gives; exact .inr ⟨at_.symm, gives.symm⟩
   · rw [List.getElem?_eq_none (by simp; omega)] at at_; cases at_
-theorem Entered.replaced {keys : List κ} {values : List Value} {key : κ} {value : Value} {at_ : Nat} (is : keys[at_]? = some key) : Entered keys values key value keys (values.set at_ value) := by
-  refine ⟨?_, fun k among => among.elim _root_.id fun same => same ▸ List.mem_of_getElem? is⟩
+theorem Entered.replaced {keys : List κ} {values : List Value} {key : κ} {value : Value} {at_ : Nat} (is : keys[at_]? = some key) (one : keys.length = values.length) : Entered keys values key value keys (values.set at_ value) := by
+  refine ⟨?_, fun k among => among.elim _root_.id fun same => same ▸ List.mem_of_getElem? is, at_, is, List.getElem?_set_self (one ▸ (List.getElem?_eq_some_iff.mp is).1)⟩
   intro place k v there gives
   by_cases same : at_ = place
   · subst same; rw [is] at there; cases there
@@ -541,7 +542,7 @@ macro_rules
           rintro _ after ⟨place, where_, rfl⟩
           straight [State.listed]
           obtain rfl := where_ (by omega)
-          refine ⟨⟨rfl, rfl, rfl, by simp, fun other apart => ?_⟩, _, _, is.replaced _ _, .replaced found⟩
+          refine ⟨⟨rfl, rfl, rfl, by simp, fun other apart => ?_⟩, _, _, is.replaced _ _, .replaced found length⟩
           simp at apart
           simp [Ne.symm apart.2.1])
 /-- The value of a key that is there. -/
@@ -571,6 +572,17 @@ macro_rules
         rintro value after ⟨rfl, -, there⟩
         straight []
         exact ⟨_, found, there high⟩)
+/-- What a map gives for a key: what it holds for it, or nothing where it has no such key. -/
+def Got (keys : List κ) (values : List Value) (name : κ) (value : Value) : Prop := value = .nothing ∧ name ∉ keys ∨ Holds keys values name value
+theorem Got.one {keys : List κ} {values : List Value} {name : κ} {one other : Value} (single : keys.Nodup) (h : Got keys values name one) (g : Got keys values name other) : one = other := by
+  rcases h with ⟨rfl, none_⟩ | ⟨place, is, there⟩ <;> rcases g with ⟨rfl, none_'⟩ | ⟨place', is', there'⟩
+  · rfl
+  · exact absurd (List.mem_of_getElem? is') none_
+  · exact absurd (List.mem_of_getElem? is) none_'
+  · obtain ⟨low, is⟩ := List.getElem?_eq_some_iff.mp is
+    obtain ⟨low', is'⟩ := List.getElem?_eq_some_iff.mp is'
+    obtain rfl := (List.getElem_inj single).mp (is.trans is'.symm)
+    exact Option.some.inj (there.symm.trans there')
 /-- The value of a key, or nothing. -/
 syntax "map_get " ident ident str str : command
 set_option hygiene false in  -- rintro takes `rfl` for the equality only by its bare name
@@ -584,20 +596,24 @@ macro_rules
     let keying (part : String) := mkIdent (.mkSimple (k ++ part))
     let kind := Syntax.mkStrLit s!"map<{k}, {v}>"
     let get_key := Syntax.mkStrLit s!"get (map<{k}, {v}>, {k}) -> {v}?"
-    `(theorem $(named "_get") (depth : Nat) {keys : List $type} {values : List Value} {map : Nat} {places : Nat × Nat × Nat} (key : $type) (state : State) (is : MapOf $kind state.objects keys values map places) :
-          Calls (checking depth) (key% $get_key) [.object map, $held key] state (Right fun value after => after = state ∧ (value = .nothing ∨ Holds keys values key value)) := by
+    `(theorem $(named "_got") (depth : Nat) {keys : List $type} {values : List Value} {map : Nat} {places : Nat × Nat × Nat} (key : $type) (state : State) (is : MapOf $kind state.objects keys values map places) :
+          Calls (checking depth) (key% $get_key) [.object map, $held key] state (Right fun value after => after = state ∧ Got keys values key value) := by
         have values_is := fun locals post => $(named "_held_values") (State.mk locals state.globals state.objects state.world) is post
         refine Calls.right (function := function% $get_key) (by known) (by known) (by rfl) fun depth _ => ?_
         straight []
         onward $(named "_place") _ _ _ is
-        rintro _ after ⟨rfl, at_, rfl, found, -⟩
+        rintro _ after ⟨rfl, at_, rfl, found, missing⟩
         straight [↓values_is, ↓(above _ _).calls]
-        intro high
+        refine ⟨fun high => ?_, fun low => .inl ⟨rfl, missing (by omega)⟩⟩
         obtain ⟨-, found⟩ := found (by omega)
         onward $(listing "_item") _ _ (by exact is.2.2.1)
         rintro value after ⟨rfl, -, there⟩
         straight []
-        exact .inr ⟨_, found, there high⟩)
+        exact .inr ⟨_, found, there high⟩
+      theorem $(named "_get") (depth : Nat) {keys : List $type} {values : List Value} {map : Nat} {places : Nat × Nat × Nat} (key : $type) (state : State) (is : MapOf $kind state.objects keys values map places) :
+          Calls (checking depth) (key% $get_key) [.object map, $held key] state (Right fun value after => after = state ∧ (value = .nothing ∨ Holds keys values key value)) :=
+        ($(named "_got") depth key state is).then fun outcome after given => by
+          cases outcome <;> first | exact given.elim | trivial | exact ⟨given.1, given.2.imp_left (·.1)⟩)
 /-- Whether a key is there. -/
 syntax "map_has " ident ident str str : command
 set_option hygiene false in  -- rintro takes `rfl` for the equality only by its bare name

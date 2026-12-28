@@ -132,11 +132,11 @@ theorem Fit.given_all {function : Term} {given : List Term} (h : Fit world types
 
 /-! ### Computing is equal by definition -/
 variable {hypotheses : Hypotheses}
-theorem Equal.applied {given : List Term} : ∀ {one other : Term}, Equal world hypotheses one other → Equal world hypotheses (one.applied given) (other.applied given) := by
+theorem Becomes.applied {given : List Term} : ∀ {one other : Term}, Becomes world hypotheses one other → Becomes world hypotheses (one.applied given) (other.applied given) := by
   induction given with
   | nil => exact fun h => h
   | cons value given ih => exact fun h => ih (.apply h (.here _))
-theorem Term.Steps.equal {one other : Term} (step : one.Steps other) : Equal world hypotheses one other := by
+theorem Term.Steps.becomes {one other : Term} (step : one.Steps other) : Becomes world hypotheses one other := by
   induction step with
   | beta => exact .beta
   | head _ _ ih => exact .apply ih (.here _)
@@ -149,10 +149,10 @@ theorem Term.Steps.frees {one other : Term} (step : one.Steps other) : other.fre
     · exact .inl (.inr at_)
     · exact .inr (List.mem_singleton.mp among ▸ at_)
   | head _ _ ih => exact fun id at_ => by simp only [Term.frees, List.mem_append] at at_ ⊢; exact at_.imp_left (ih ·)
-theorem Term.Reaches.equal {one other : Term} (steps : one.Reaches other) : Equal world hypotheses one other := by
+theorem Term.Reaches.becomes {one other : Term} (steps : one.Reaches other) : Becomes world hypotheses one other := by
   induction steps with
   | here => exact .here _
-  | step first last ih => exact .past (fun id at_ => .inl (.named (first.frees at_))) first.equal ih
+  | step first last ih => exact .past (fun id at_ => .named (first.frees at_)) first.becomes ih
 theorem Term.Reaches.frees {one other : Term} (steps : one.Reaches other) : other.frees ⊆ one.frees := by
   induction steps with
   | here => exact fun _ at_ => at_

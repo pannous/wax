@@ -13,6 +13,8 @@ check("a type's word after is tests the type, even beside a function of that nam
 class Program { m: int }
 p = Program(3)
 check("a program's own class shadows the types module's of the same name", p.m, 3)
+class Sized { width: int }
+check("a program's own class shows by its name where the types module has one of that name", [text(type of Sized(3)), text(type of [Sized(3)])], ["Sized", "list<Sized>"])
 # wiki/function.md: a program adds to a library function for a type it declares, the library's own staying
 count(program: Program) := program.m * 10
 check("a program's method of a library word for its own type, beside the library's", [count(p), count([1, 2])], [30, 2])

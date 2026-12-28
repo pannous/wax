@@ -84,12 +84,14 @@ module_call(n: Node, called: Node, arguments: list, scope: Scope, depth: int) as
 
 # This message refuses an undefined name here and where a proof's `by` names one (prove/laws.wax).
 nothing_defines(name: Node) as text := "nothing defines ${text(name)}, neither the program nor the library"
-undefined_refused(name: Node) := rule_refused(name, UNKNOWN_NAME, nothing_defines(name) + (text_of(fact_of(name, NEAR)) ?? ""))
+# The nearest name in scope is known by now; a word only a rule reads, as `email` in `type: email`, may be nearer.
+undefined_refused(name: Node, ruled: list<text> = []) := rule_refused(name, UNKNOWN_NAME, nothing_defines(name) + near_said(name, [text_of(fact_of(name, NEAR)) ?? ""] + ruled))
 # A refusal of an unknown name ends with the known name nearest to it, if one is near: `pritn` did you mean print?
-near_said(name: Node, known: list<text>) as text := {
+near_said(name: Node, known: list<text>) as text := { word = nearest_known(name, known); if word == "" then "" else "; did you mean ${word}?" }
+nearest_known(name: Node, known: list<text>) as text := {
 	edits = (word: text) => levenshtein(word, text(name), swaps: yes)
 	nearest = (known + word_aliases.map(alias => alias.spelling)).fold("", (best, word) => if edits(word) < edits(best) then word else best)
-	if edits(nearest) <= min(NEAR_EDITS, (#text(name) - 1) ÷ 2) then "; did you mean ${nearest}?" else ""
+	if edits(nearest) <= min(NEAR_EDITS, (#text(name) - 1) ÷ 2) then nearest else ""
 }
 /* A word defined only by standard modules the code does not use binds to those modules' files. The pipeline brings
    them in (pipeline.wax standard_brought) as one word's overloads. A word none of them defines binds to no file: a
@@ -97,7 +99,7 @@ near_said(name: Node, known: list<text>) as text := {
 standard_word_bound(name: Node, scope: Scope) as Node := {
 	modules = scope.standard.get(text(name)) ?? []
 	bound = standard_bound(name, modules)
-	if modules is empty then with_fact(bound, NEAR, Text(near_said(name, every_definition(scope).map(definition => definition.name) + scope.standard.keys))) else bound
+	if modules is empty then with_fact(bound, NEAR, Text(nearest_known(name, every_definition(scope).map(definition => definition.name) + scope.standard.keys))) else bound
 }
 standard_bound(name: Node, modules: list<text>) as Node := with_fact(with_binding(name, Standard), DEFINED_AT, data_list(modules.map(module => Text(own_library_file(module, file_of(name) ?? "")))))
 /* A call of this name is a call of a field's value if nothing defines the name, or only a standard module the code

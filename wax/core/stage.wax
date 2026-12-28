@@ -426,6 +426,8 @@ declaration_place(n: Node) as text := {
 	at = position_of(n) ?? return place_key(n)
 	"${file_number(file_of(n) ?? "")} ${at.line}:${at.column}"
 }
+# the definer id of a function made where a node stands, one word as every id is, then the name it shows
+placed_definer(at: Node, name: text) as Node := Text("${declaration_place(at).replace(" ", "@")} ${name}")
 # whether two nodes are declared at one place (declaration_place), their positions compared without writing them
 same_declaration(a: Node, b: Node) as bool := {
 	at = position_of(a) ?? return declaration_place(a) == declaration_place(b)

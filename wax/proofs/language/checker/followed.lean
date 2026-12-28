@@ -32,11 +32,34 @@ elab "coming_to% " names:str* : term => do
   let starts := names.toList.map (·.getString ++ " (")
   let first := (program.functions.map (·.key)).filter fun key => starts.any fun start => (withoutPlaces key).startsWith start
   return toExpr (comingTo program refusing first)
-/-- The functions that ask another one they are given, most of each item: the kernel gives them its own comparisons, which may go on for ever, so what they come to is followed too. They end where what they ask ends, and other functions call them as before. -/
+/-- The functions that ask another one they are given, most of each item: the kernel gives them its own comparisons, which may go on for ever, so what they come to is followed too. They end where what they ask ends, and other functions call them as before. One more prints a term where it refuses, which need not end. -/
 def asking : List String := [key% "pairwise (list<Term>, list<Term>, (Term, Term) -> bool) -> bool", key% "λ (fn λ<(Term, Term) -> bool, list<Term>, list<Term>>, int) -> bool" ∈ "pairwise (list<Term>, list<Term>, (Term, Term) -> bool) -> bool",
   key% "pairwise (list<Level>, list<Level>, (Level, Level) -> bool) -> bool", key% "λ (fn λ<(Level, Level) -> bool, list<Level>, list<Level>>, int) -> bool" ∈ "pairwise (list<Level>, list<Level>, (Level, Level) -> bool) -> bool",
   key% "all (list<int>, (int) -> bool) -> bool", key% "λ (fn λ<(int) -> bool>, int) -> bool" ∈ "all (list<int>, (int) -> bool) -> bool", key% "index_where (list<int>, (int) -> bool) -> int",
-  key% "both_ways (Checker, Term, Term, Comparer?, (Checker, Term, Term, Comparer?) -> bool) -> bool", key% "fold (list<Term>, Checked, (Checked, Term) -> Checked) -> Checked", key% "flat_map (list<Term>, (Term) -> list<Term>) -> list<Term>"]
+  key% "both_ways (Checker, Term, Term, Comparer?, (Checker, Term, Term, Comparer?) -> bool) -> bool", key% "fold (list<Term>, Checked, (Checked, Term) -> Checked) -> Checked", key% "flat_map (list<Term>, (Term) -> list<Term>) -> list<Term>", key% "flat_map (list<Term>, (Term) -> list<int>) -> list<int>", key% "flat_map (list<int>, (int) -> list<int>) -> list<int>",
+  key% "index_where (list<Term>, (Term) -> bool) -> int",
+  key% "any (list<Term>, (Term) -> bool) -> bool", key% "any (list<int>, (int) -> bool) -> bool",
+  key% "filter (list<int>, (int) -> bool) -> list<int>",
+  key% "parameters_entered (Checker, InductiveBlock) -> list<Term>",
+  key% "declared_together (Environment, list<text>, (list<int>) -> list<Declaration>, (Declaration, int) -> int, bool) -> list<Declaration>",
+  key% "map (list<BlockType>, (BlockType) -> BlockType) -> list<BlockType>",
+  key% "map (list<int>, (int) -> list<CaseFacts>) -> list<list<CaseFacts>>",
+  key% "map (list<CaseMade>, (CaseMade) -> Term) -> list<Term>",
+  key% "map (list<Term>, (Term) -> Term) -> list<Term>",
+  key% "map (list<text>, (text) -> Term) -> list<Term>",
+  key% "map (list<int>, (int) -> text) -> list<text>",
+  key% "map (list<WrittenCase>, (WrittenCase) -> CaseFacts) -> list<CaseFacts>",
+  key% "map (list<WrittenCase>, (WrittenCase) -> WrittenCase) -> list<WrittenCase>",
+  key% "map (list<int>, (int) -> CaseMade) -> list<CaseMade>",
+  key% "map (list<int>, (int) -> Declaration) -> list<Declaration>",
+  key% "map (list<int>, (int) -> Induction) -> list<Induction>",
+  key% "map (list<int>, (int) -> WrittenCase) -> list<WrittenCase>",
+  key% "map (list<int>, (int) -> list<CaseMade>) -> list<list<CaseMade>>",
+  key% "rebuilt (Checker, Term, (Term) -> Term) -> Term",
+  key% "rebuilt (Term, (Term) -> Term, (text, Term, Term) -> Term) -> Term", key% "body_read (Checker, text, Term, Term, (Term) -> Term) -> Term",
+  key% "λ (fn λ<Checker, (Term) -> Term>, text, Term, Term) -> Term" ∈ "rebuilt (Checker, Term, (Term) -> Term) -> Term",
+  key% "kept_if_given (Environment, () -> InductiveFacts?) -> InductiveFacts?",
+  key% "kept_if_given (Environment, () -> list<Declaration>?) -> list<Declaration>?"]
 /-- The functions whose runs may go on for ever, those that look a key up in a map or put it there, those that compute a term and the one that splits a level's parameters, and the ones that may refuse. -/
 def endless : List String := (coming_to% "key_place" "key_slotted" "deeper" "stepped" "declaration_of" "sort_level" "levels_declared" "hypothesis_of" "numeral_rule" "quoted_rule" "level_at_most") ++ asking
 /-- Their names as numbers, so that a call of another function is told from theirs at once. -/

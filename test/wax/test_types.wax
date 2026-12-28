@@ -34,6 +34,8 @@ check("a misspelt field names the one near it", suggested("near_field", "class P
 check("a misspelt field in braces names the one near it", suggested("near_key", "class Person { name: text; age: int }\np = Person{name: \"Ann\", agee: 40}"), "did you mean age")
 check("a misspelt other word for a function names it", suggested("near_alias", "print([1, 2].lenght)"), "did you mean length")
 check("a misspelt class before braces names the one near it", suggested("near_class", "class Point { x: int }\np = Piont{x: 1}\nprint(p.x)"), "did you mean Point")
+check("a misspelt input type names the one near it", suggested("near_input_type", "use markup\nprint html{ input{ type: emial } }"), "did you mean email")
+check("a nearer variable of the program comes before an input type", suggested("near_variable", "use markup\ndates = 3\nprint html{ input{ type: datse } }"), "did you mean dates")
 check("an unknown name with none near it gets no suggestion", suggested("near_nothing", "print(zzyzxqwvk)"), "")
 # a program that never defines its x is told so, whatever library names a function x
 check("a one-letter name nothing defines is refused", unknown_named("unknown_x", "print(x)"), 1)

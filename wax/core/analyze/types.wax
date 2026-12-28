@@ -40,6 +40,7 @@ use kernel.opcodes
 use kernel.terms
 use kernel.numbers
 use kernel.levels
+use kernel.compute
 use kernel.recursors
 use core.rules.typed
 use core.parse.atoms
@@ -376,7 +377,7 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 	if s.refusals { refusals_kept(s) }
 	for retyping in s.retypings { hint(retyping) }
 	if memory_of(s) == ø { exported_dispatchers(kept, s) }
-	dispatches_completed(s)
+	try dispatches_completed(s) catch (e: text) { refused_all(s, [e.message]) }
 	slow_words_typed(defines, typed, s)
 	statements = values_read(library_typed, typed_code(typed, s)) + statements_in(typed)
 	s.typed_all = yes
@@ -394,10 +395,10 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 	for word in TYPES.environment.promised.keys().map(id => TYPES.environment.log#id.name).filter(name => name.starts_with(FUNCTION_VALUE_KEY)) { kept_opaque(word) }
 	promises_kept(TYPES.environment)
 	gammas_released(s)
-	written = s.lambdas.values() + s.dispatchers + s.conditions_made.values().map(made => define_of(made, s))
+	written = functions_typed_from(s.lambdas.values() + s.conditions_made.values().map(made => define_of(made, s)), s) + functions_typed_from(s.dispatchers, s).map(shared_code)
 	# the records stand first, shaped: the program's own leave the statements; its functions follow the library's, before the function values calling them
 	placed = statements_in(instances_placed(refitted(Block(statements), typed), s)).filter(statement => not statement is Record)
-	whole = refitted(Block(s.records.items + functions_typed_from(defines, s) + placed.filter(statement => statement is Define) + functions_typed_from(written, s).map(define => instances_placed(define, s)) + placed.filter(statement => not statement is Define)), typed)
+	whole = refitted(Block(s.records.items + functions_typed_from(defines, s) + placed.filter(statement => statement is Define) + written.map(define => instances_placed(define, s)) + placed.filter(statement => not statement is Define)), typed)
 	uncalled_left(if s.unknowns is not empty then settled_everywhere(whole, s) else whole, s)
 }
 # Γ, an obligation's and a function's, is this typing's, read no more once all have entered, so the typing is let go before emit
@@ -706,12 +707,16 @@ law_tried(law: Define, s: TypingState) := {
    imply, every typing tried */
 alone_typed(statement: Define, s: TypingState) as bool := {
 	held = held_function(statement, s)
-	fixed = if written_whole(held, s.records) or is_axiom(statement) then held.parameters else if annotation(statement, Proof) != ø then letters_fixed(held, s) else ø
-	given = if fixed != ø then [fixed!] else if claims_in(statement) then implied_types(held, s) else []
-	# typed at its own parameters, each type parameter denotes its own letter, `a` of `axiom middle(a: Prop): Or(a, not a)`
-	denoted = if fixed != ø then parameters_in(held, s).map(parameter => if is_type_parameter(parameter) then own_letter(parameter) else ø) else []
-	typings = given.map(types => try { function_typed(held, types, s, statement, denoted: denoted); yes } catch (e: text) { no })
+	try { if own_typed(held, s, statement) != ø { return yes } } catch (e: text) { return no }
+	typings = (if claims_in(statement) then implied_types(held, s) else []).map(types => try { function_typed(held, types, s, statement); yes } catch (e: text) { no })
 	typings is not empty and typings.all(typed => typed)
+}
+/* a definition typed at its own parameters or a proof's fixed letters, each type parameter its own letter, `a` of
+   `axiom middle(a: Prop): Or(a, not a)`; ø for one typed only at the types a call gives */
+own_typed(held: Signature, s: TypingState, at: Node) as TypedFunction? := {
+	statement = define_of(held, s)
+	fixed = (if written_whole(held, s.records) or is_axiom(statement) then held.parameters else if annotation(statement, Proof) != ø then letters_fixed(held, s) else ø) ?? return ø
+	function_typed(held, fixed, s, at, denoted: parameters_in(held, s).map(parameter => if is_type_parameter(parameter) then own_letter(parameter) else ø))
 }
 /* A definition's parameter types for every letter at once: each level letter at Type, each type letter a type of its
    own that nothing else is, so what holds of it holds for each (a proof's binders, wiki/proof.md); ø where a parameter
@@ -803,6 +808,8 @@ settled_value(n: Node, s: TypingState) as Node? := {
 }
 # the Defines each of these definitions became, each definition's in the order typed
 functions_typed_from(definitions: list, s: TypingState) as list := definitions.flat_map(definition => instances_of(function_key(definition), s).map(typed => typed.define))
+# a function typing writes once, a subtype's check or a class's cast, stands at no line: a raise in it is shown at the line that called it
+shared_code(define: Node) as Node := match define { Define(name, parameters, body) => refitted(Define(name, parameters, refitted(Block(statements_in(body).map(statement => positioned(statement, NO_LINE, NO_LINE))), body)), define); _ => define }
 
 /* a Try typed: its body, and its handler in place, in the function around it, its parameter the caught Error, a Node;
    its value the two joined; where no type is wanted, a body that gives nothing beside a handler that gives a value is
@@ -1225,7 +1232,7 @@ case_typed_as(n: Node, called: Node, given: list, s: TypingState, holder: Term? 
 	with_closed_term(with_type_of(typed, holder ?? holder_of(enum_declaring(s.records, called), [], s)), given, s, f)
 }
 /* a primitive's value is of the type its row names where the row gives a 64-bit word, which an int and an i64 hold
-   alike: `i64.rotr` gives an i64 and `int.add` an int; else of the type its built-in's definition writes, or its place expects (`x: int = prim …`, a value
+   alike: `i64.rotr` gives an i64 and `int.add` an int; a text row's of the type it gives; else of the type its built-in's definition writes, or its place expects (`x: int = prim …`, a value
    of another module), none when neither says one */
 prim_typed(n: Node, operation: Node, arguments: list, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 	# A primitive written by the typing stage, a test or a checked cast, keeps its type.
@@ -1234,6 +1241,7 @@ prim_typed(n: Node, operation: Node, arguments: list, s: TypingState, f: TypeFra
 	with_closed_term(typed, given, s, f)
 }
 row_type(operation: text) as Term? := {
+	if TEXT_ROWS.has(operation) { return result_of(text_row(TYPES.environment, operation)!) }
 	row = PRIMITIVES.get(if INT_ROWS.has(operation) then INT_ROWS[operation].machine else operation) ?? return ø
 	word = operation.split(".")#1
 	if row.gives == [I64] and WORD_LAYOUTS.get(word) == I64 then word_term(word) else ø

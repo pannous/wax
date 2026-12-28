@@ -21,13 +21,13 @@ r: int? = f -1
 r.message   # "neg"
 ```
 
-An Error passes through what you do with it. Arithmetic on it gives the same Error back, so a caller further up  
-can still test it:  
+An Error used in a calculation is raised, with its own message.  
 ```wasp
 f(x) := if x < 0 then error "neg" else x
 g(x) := f(x) + 1
-r: int? = g -1
-r failed    # yes
+g(3)              # 4
+try g(-1) else 0  # 0
+g(-1)             # stops here: neg
 ```
 
 `or` gives a fallback, `!` insists on the value and stops the program with the error:  

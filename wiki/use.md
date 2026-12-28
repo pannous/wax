@@ -63,7 +63,8 @@ that another file sets only later is refused, naming both places; the reading fi
 ## which word a name means  
 
 A name means the nearest definition: a local, then a parameter, then the program's own, then a used module's, then the  
-standard language's. Two used modules defining one word with the same parameter types are refused, naming both places,  
+standard language's. Where the library's definition fits the arguments and a nearer one does not, or fits them less  
+exactly, the library's is called and a note names both. Two used modules defining one word with the same parameter types are refused, naming both places,  
 unless both definitions are identical; `a.twice(3)` picks module a's word. A variable named like a module hides it.  
 The same holds for its classes, enums and variables: `one.Term("q")` makes one, and `t: one.Term` takes one.  
 Two used modules may each have a class or enum of the same name: each uses its own, and only a program that writes the  

@@ -58,7 +58,9 @@ together with the emitted code: what the program says, said of its bytes. `wrapp
 that only call or try it, up to the module's `main`.  
 
 The checker's own proof is `wax/proofs/language/checker/`, about the forms of wax/kernel/typing.wax. `rules.lean` says the  
-rules, `growing.lean` that one more declaration keeps every judgement. `followed.lean` follows a program of which only the  
+rules: a term becomes another forwards only (`Becomes`), and two terms are equal where both become one. `growing.lean`  
+says that one more declaration keeps every judgement, `history.lean` how a world comes of the empty one, step by step,  
+and which promises wait at each step: only a promise is ever replaced. `followed.lean` follows a program of which only the  
 runs that give a value count: a refusal or an endless run is let go, and a function that calls itself is assumed right  
 of the calls inside (`whenever.lean`). What the checker keeps between two calls is in `checking.lean`, its environment in  
 `tells.lean` and `stands.lean`: a kept answer was good when it was put in, and what is new makes no old answer wrong. Then  
@@ -66,14 +68,28 @@ one file for each step: a term computed to its head (`unfolding`, `iota`, `makin
 (`definitional`, `shapes`, `equalled`), a term typed (`concluding`, `stating`, `fielding`, `spelling`, `walking`, `judging`). `tying.lean`  
 and `knotted.lean` close the circle of the three by the depth of the calls. `enrolled.lean`, `enrolling.lean` and  
 `admitting.lean` are about the environment itself, which a declaration changes, and `licensing.lean` puts both together: what  
-`declared` lets in is licensed by the rules. A call finds its function among the program's by its place (`found.lean`).  
+`declared` lets in is licensed by the rules.  
+
+Types declared together go in by `inductive_declared` (`inductive_declared.lean`). `blocks.lean` says when a block is  
+licensed, `recursing.lean` when a recursor of it is. The files follow the kernel: a header and a case gone into  
+(`entering_blocks`, `headers`, `cased`, `positive`), a type inside a container added to the block (`unnesting`, `unwinding`,  
+`restating`), the recursors made from what was found (`making_all`, `motives`, `minors`, `rules_told`, `recursors_licensed`), and  
+both sets of declarations let in under the ids they were given (`given_ids`, `together`). `belonging.lean` shows the world  
+with the block in it as whole as before. A call finds its function among the program's by its place (`found.lean`).  
+
+The laws the kernel makes itself are made by hundreds of small functions that only put terms together. `typing.lean` gives  
+forms a type: what a function takes and gives, an environment, a term, a list of names. A typed function that calls only  
+typed ones keeps what is good of a state (`typed_sound.lean`), and `derived.lean` finds and proves the types of all functions a  
+root reaches. A function that touches the checker's own objects is a door: its promise is proven by hand (`doors`,  
+`environment_doors`, `checker_doors`). So `logic_made.lean` has equality and truth, with their laws, let in by licensed steps  
+alone, without following how each law is put together: a wrong law would be refused.  
 
 ## How a theorem is tied to the source  
 
 - **Pure functions**: `wax verify --lean` writes them as Lean definitions, and the theorem is about those. The proof  
   names them by their wax signature (`names.lean`), so moving a line changes nothing, and a changed rule fails the  
   test (`test/wax/test_language_proof.sh`, the checker's `test/wax/test_checker_proof.sh`). Each builds its modules with  
-  every core it gets, so the suite runs the two one at a time (`# one at a time: lean` at their heads).  
+  two compilers at once, so the suite runs the two one at a time (`# one at a time: lean` at their heads).  
 - **Functions with effects**: `type_of`, `equal` and the emitter keep caches, raise and loop, so the export holds  
   their names only. They need `Runs`, the meaning of the forms of wax/kernel/forms.wax as Lean data, and an export of  
   a function's forms. That is the `Means` of theorem 3 too: one meaning serves both. It is an evaluator given a depth,  
@@ -112,8 +128,10 @@ Beside Lean's three axioms:
 | `Fail` stands in no statement and no proof | the kernel holds `Fail : (A : Sort u) → A` as a row that `axioms of` names, so an environment with it is no `Declared` one of theorem 1 |  
 | a signed certificate's proof was checked, effects included | the trust model of wiki/proof.md |  
 
-Preconditions the checker theorem carries until a proof about their makers discharges them: a promise is kept without a  
-circle, and the kernel's constants that are kept once made (`ONE`, `PROP` …) are made before a check begins.  
+The kernel's constants that are kept once made (`ONE`, `PROP` …) need not be made before a check begins: `run_like` in  
+`checker/kept_constants.lean` says of any program that a run which makes such a constant at its first read ends as one that  
+had it from the start, with its objects at other places. The checker's theorems speak of the second run, `checker/program_start.lean`  
+carries them to the first. The same theorem serves every later claim that an object's place does not matter.  
 
 A kept answer of the checker may come from under a binder, beside variables supposed there. A judgement needs none of them  
 but those its terms reach: named in them, or in the type of a reached one (`Typed.alone`, `Equal.alone` in  

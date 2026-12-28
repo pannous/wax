@@ -9,14 +9,14 @@ errors name only the line: `line 1:5: this text is never closed`.
 
 ```sh
 wax app.wax              # run it
-wax build app.wax        # the executable app, with the runtime.wasm and modules/ it loads beside it
+wax build app.wax        # the executable app, one file that runs without wax
 wax build --site page.wax  # the page as a static site, site/ beside it (--site=<folder>), any static host serves it
 wax dev page.wax         # serve a page, reloaded when it changes
 wax serve app.wax        # serve its page and routes
 wax app page.wax         # show its page in a window of its own (macOS web view)
 ```
 
-`wax build` makes a standalone executable (no wax needed to run it), with the modules it loads at run time beside it;  
+`wax build` makes one executable file, which runs without wax and with nothing beside it;  
 `--wasm` makes the WebAssembly modules instead (app.wasm, app.full.wasm, app.mod.wasm). <!-- `wax build` detects the kind of program, so a page program builds into an app  
 that shows its page, and a program with routes builds a server; no option word. -->  
 `--wasm`'s compile gives three modules:  
@@ -24,7 +24,8 @@ that shows its page, and a program with routes builds a server; no option word. 
 - `app.wasm`: that one trimmed: what the program never reaches of the runtime is dropped and the rest optimized, by  
   Binaryen's `wasm-opt` (`brew install binaryen`). `--trim=unused` only drops, `--trim=none` keeps it as compiled  
 - `app.mod.wasm`: the program alone, importing the runtime from `runtime.wasm` (beside wax), which a host instantiates  
-  once and shares between programs; wax runs it so, as the browser playground does  
+  once and shares between programs; wax runs it so, as the browser playground does. `--whole-library` puts the types  
+  library itself into it  
 A plain run (`wax app.wax`, `wax run app.wax`) writes no files.  
 An executable calls C functions as wax does (`use c`, `use sqlite3`): it carries their signatures, which the compiler  
 keeps in the module, and loads the library where it runs.  
@@ -49,8 +50,7 @@ A rule whose hole names a type, `rule $x: int * 2 => $x + $x`, changes only the 
 wax format samples            # rewrite every .wax file below samples/
 wax format check app.wax     # only list what would change: app.wax:3: layout: <rule>, exit 1 if anything would
 wax format check --since origin/main app.wax   # only the lines changed since origin/main: a branch's own
-wax format hash-comments a.wax   # also turn // comments into # comments
-wax fix app.wax              # the layout plus the best-practice rewrites (// comments become #)
+wax fix app.wax              # the layout plus the best-practice rewrites
 wax fix check app.wax        # only list what fix would change: app.wax:2: fix: x = 2 * 3
 wax apply style.wax          # list what style.wax's rules would change in the project, writing nothing
 wax apply style.wax .        # write it
@@ -87,17 +87,12 @@ wax rename area size                   # in every .wax file below the current fo
 
 A word written nowhere is said and fails; a file that does not compile is named, and then nothing is renamed.  
 
-## Warnings  
-
-`--strict[=<level>]` chooses which warnings fail: [[warning]].  
-
 ## Options  
 
 `wax help options` lists them, each before the command or file: `--no-window` (no window: a painting is written as a  
-PNG), `--mute` (no sound), `--heap-mb <n>` (the heap in MB, one size that never grows, 2048 by default; a program  
-collects from its own code: [[library-collector]]), `--no-gc` (no collector: a run stops once it has allocated the heap), `--lib <folder>` (compile with that  
-lib/), `--backtrace`, `--profile`; `wax fuel <steps> app.wax` counts steps. A CI machine runs with `--no-window  
---mute`. Everything else a program chooses is written in the program, never in an environment variable.  
+PNG), `--mute` (no sound), `--heap-mb <n>` (the heap in MB, one size that never grows, 4096 by default; a program  
+collects from its own code: [[library-collector]]), `--no-gc` (no collector: a run stops once it has allocated the heap), `--backtrace` (what was running when the time  
+was up). A CI machine runs with `--no-window --mute`. Everything else a program chooses is written in the program, never in an environment variable.  
 
 ## Build modes  
 
@@ -106,14 +101,15 @@ A word before the program picks the build mode, as C's `-O` levels do: `wax rele
 | mode | errors name their file:line | numbers | built module |  
 |---|---|---|---|  
 | `debug` (the default) | yes, in used files and library modules too | exact | optimized |  
-| `release` | no | exact | optimized |  
+| `release` | yes | exact | optimized |  
 | `fast` | no | ints wrap at 64 bits, no runtime checks | optimized |  
-| `small` | no | exact | smallest (`wasm-opt -Oz`) |  
 | `proved` | yes | exact | optimized, built only once every condition its types leave is proved |  
 
-`wax fails.wax` says `index out of range … at fails.wax:5:2`; `wax release fails.wax` says the same without the  
-place. `wax proved app.wax` refuses a program whose types leave a condition to be checked when it runs,  
-naming the first, as `wax verify --strict` does. `--fast` is an older spelling of `wax fast`.  
+`wax fails.wax` says what went wrong and where: `fails.wax:5:2: print xs[5]`; `wax fast fails.wax` says only  
+what. A program built with `wax build` says what went wrong, but not the line; `wax app.wax` names it.  
+`wax proved app.wax` refuses a program whose types leave a condition to be checked when it runs,  
+naming the first, as `wax verify --strict` does. A program may still raise an error of its own, as `xs[5]` past the  
+end of a list does; a parameter `i: int where it >= 1 and it <= #xs` cannot be past it. `--fast` is an older spelling of `wax fast`.  
 
 ## Exit status  
 
@@ -130,7 +126,8 @@ exit status.
 ## Sandbox  
 
 `wax --sandbox program.wax` runs a program you do not trust, as hosted programs run: it reaches the network  
-(`fetch`), but writes files only inside the state folder (the working directory, `..` and symbolic links refused) and  
+(`fetch`), this computer's own servers and the local network included, but reads and writes files only inside the  
+state folder (the working directory, `..` and symbolic links out of it refused), sees no environment variables and  
 starts no process, sound player, MIDI sender or C library. A refused word is the error "capability denied", naming  
 the flag:  
 

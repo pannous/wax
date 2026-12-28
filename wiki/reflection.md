@@ -9,7 +9,7 @@ dir(p)          # ["x" "y" "length"]
 ```
 
 `p.fields` and `p.methods` split them, `p.class` is `Point`, `type(p)` its type. `dir` of a list or text lists its  
-type's methods, the builtin ones like `count` and `sort` included, as Python's `dir` does; of a map, its keys.  
+type's methods, the builtin ones like `count` and `sorted` included, as Python's `dir` does; of a map, its keys.  
 
 `help(Point)` describes a class in a few lines:  
 

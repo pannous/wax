@@ -14,9 +14,10 @@
 **Wax** is a new formal notation for both data and code.  
 
 ```wax
-axiom contact.age > 0
-contact{ name: James  age: 33 }
-law contact.age + 1 = 34  
+class Contact { name: text; age: int where it > 0 }
+james = Contact("James", 33)
+print james.age + 1   # 34
+law older(age: int where it > 0): age + 1 > 1
 ```
 
 [[axiom]]s and [[law]]s are enforced and verified, theorems are proven or trusted by [certificate](https://github.com/pannous/wax/wiki/certificate).  
@@ -60,16 +61,16 @@ brew install pannous/tap/wax
 **Debian, Ubuntu, Fedora** (glibc 2.39 or newer: Ubuntu 24.04, Debian 13, Fedora 40): the `.deb` or `.rpm` of the  
 [latest release](https://github.com/pannous/wax/releases/latest), e.g.  
 -->  
-**Linux**:  
-`sudo apt install ./wax-lang_*_amd64.deb` or `sudo dnf install ./wax-lang-*.x86_64.rpm`.  
+**Debian, Ubuntu, Fedora** (glibc 2.35 or newer: Ubuntu 22.04, Debian 12, Fedora 36): download the `.deb` or `.rpm` for your processor from the [latest release](https://github.com/pannous/wax/releases/latest), then  
+`sudo apt install ./wax-lang_*.deb` or `sudo dnf install ./wax-lang-*.rpm`.  
 
-**Prebuilt binaries** (macOS arm64 and x86_64, Linux x86_64 and arm64): download the archive for your platform from the  
-[latest release](https://github.com/pannous/wax/releases/latest) and put `wax` on your `PATH`.  
+**Prebuilt binaries** (macOS arm64 and x86_64, Linux x86_64 and arm64): unpack the archive for your platform from the  
+[latest release](https://github.com/pannous/wax/releases/latest) into a folder of its own, keep that folder together, and add it to your `PATH`.  
 
-**From source** (wax builds itself, so it needs an installed `wax` first):  
+**From source** (wax builds itself, so it needs an installed `wax` first, a C compiler, and bash 5: on a Mac `brew install bash`):  
 ```bash
 git clone https://github.com/pannous/wax && cd wax
-wax rebuild                              # wax.wasm, the compiler written in Wax (core/), then the native wax command
+bash test/wax/test_hello.sh   # builds the compiler and the native wax, data/wax-tests/wax1-*/bin/wax, and checks them
 ```
 
 ## Run  
@@ -116,7 +117,7 @@ Texts are GC byte arrays; linear memory is used only to hand bytes to the host o
 
 Untyped data travels as one universal GC type, `$Node {kind: i64, data: anyref, value: (ref null $Node)}`. It mirrors  
 the `Node` enum (`Text`, `Symbol`, `Number`, `Char`, `Key`, `List`, `Type`, `Meta`, `Data`, `Error`) in  
-[core/node.wax](core/node.wax).  
+[wax/nodes.wax](wax/nodes.wax).  
 
 ## Status  
 

@@ -47,7 +47,9 @@ enums_entered(records: list<Node>, s: TypingState) := {
 	}
 	keys = enums.keys
 	# An enum names the enums in its fields and the types in its index domains, whose constructors its indices may use.
-	named = (key: text) => (enums[key].cases.flat_map(case => case.fields).map(field => field ?? DATA_TERM) + domains_of(header_of(enums[key]))).flat_map(type => constants_in(type).map(word => word_key(constant_id(word)))).filter(other => keys.contains(other))
+	# A field still open names them as it is written: `Odd(n)`, of an n its case finds.
+	open = (key: text) => enums[key].cases.flat_map(case => (1 to #case.fields).list().filter(at => case.fields#at == ø).flat_map(at => names_used(declared_type(case_fields(case.node!)#at)!)))
+	named = (key: text) => (enums[key].cases.flat_map(case => case.fields).map(field => field ?? DATA_TERM) + domains_of(header_of(enums[key]))).flat_map(type => constants_in(type).map(word => word_key(constant_id(word)))).filter(other => keys.contains(other)) + open(key).flat_map(name => keys.filter(other => type_text(enums[other].word) == name))
 	for group in groups_of(keys, named) { block_entered(group.map(key => enums[key]), s) }
 }
 # A class is a one-case block whose constructor takes its fields; a protocol is not a structure.

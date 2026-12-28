@@ -194,7 +194,7 @@ applied_bound(n: Node, called: Node, arguments: list, scope: Scope, depth: int) 
 	further ?? with_fact(type_bound(written, scope, depth), APPLIED, refitted(Call(called, arguments_bound(arguments.map(each => if written_as_type(each, scope) then function_giving(Call(each, []), n, shown_written(each)) else each), scope, depth)), n))
 }
 # a function of no arguments whose body is this code, placed where a node stands: `() => int()`
-function_giving(body: Node, at: Node, name: text) as Node := with_fact(placed_like(Fn(List([], Round, Comma), placed_like(body, at)), at), DEFINER, Text("${declaration_place(at)} ${name}"))
+function_giving(body: Node, at: Node, name: text) as Node := with_fact(placed_like(Fn(List([], Round, Comma), placed_like(body, at)), at), DEFINER, placed_definer(at, name))
 # whether a node is written as a type: a type word, a record's name, or a type applied to one, `2 * int`
 written_as_type(n: Node, scope: Scope) as bool := match n {
 	Call(called, arguments) => (record_meant(scope, text(called)) != ø or named_in(scope, text(called)).any(names_applied_type)) and arguments.any(argument => written_as_type(argument, scope))

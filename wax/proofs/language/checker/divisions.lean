@@ -35,8 +35,17 @@ macro "measuring% " name:str : term => `(variable% $name ∈ "magnitude (int) ->
 def Measuring (n : Nat) (base : State) (rest : Nat) (now : State) : Prop :=
   ∃ low : List Nat, worth low + 1000000000 ^ low.length * rest = n ∧ Bounded low ∧ (rest = 0 → Topped low) ∧ now.read (measuring% "limbs") = some (.object base.objects.length) ∧ now.read (measuring% "rest") = some (.int rest) ∧
     now.globals = base.globals ∧ now.world = base.world ∧ now.objects = base.objects ++ [.list (digits low)]
-theorem magnitude_counted (n : Nat) (state : State) : Calls exported (key% "magnitude (int) -> Magnitude") [.int n] state (Sizes state n) := by
-  refine Calls.plainly (function := _) (by known) (by rfl) ?_
+/-- The objects of a size with these limbs. -/
+def sized_objects (limbs : List Nat) (n : Nat) : List Object := [.list (digits limbs), .record "Magnitude" [("limbs", .object n)]]
+theorem ints_added {address : Nat} {items : List Value} {value : Value} {post : Post} (state : State) (there : state.objects[address]? = some (.list items)) (h : post (.value .nothing) { state with objects := state.objects.set address (.list (items ++ [value])) }) :
+    Calls exported (key% "add (list<int>, int) -> ø") [.object address, value] state post := by
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
+  body_does [State.items, there]
+  exact h
+/-- What `magnitude` makes of a number. -/
+theorem magnitude_exact (n : Nat) (state : State) : Calls exported (key% "magnitude (int) -> Magnitude") [.int n] state (fun outcome after => ∃ limbs, worth limbs = n ∧ Bounded limbs ∧ Topped limbs ∧ outcome = .value (.object (state.objects.length + 1)) ∧
+    after = { state with objects := state.objects ++ sized_objects limbs state.objects.length }) := by
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
   straight []
   refine Meets.loop (Measuring n state) ?_ n _ ⟨[], by simp [worth], by simp [Bounded], by simp [Topped], by reads, by reads, rfl, rfl, rfl⟩
   rintro rest ⟨locals, _, _, _⟩ ⟨low, same, bounded, topped, limbs_is, rest_is, rfl, rfl, rfl⟩
@@ -52,8 +61,7 @@ theorem magnitude_counted (n : Nat) (state : State) : Calls exported (key% "magn
     rw [show ((rest : Int) % 1000000000) = ((rest % 1000000000 : Nat) : Int) by simp]
     refine ⟨fun low => by omega, ((size_of _).calls _ _).mpr ?_⟩
     turning [read_made, write_made, locals_read, limbs_is, rest_is]
-    onward int_list_add _ (State.mk _ _ _ _) (by exact (by simp : (state.objects ++ [Object.list (digits low)])[state.objects.length]? = some (.list (digits low))))
-    rintro _ _ rfl
+    refine ints_added (State.mk _ _ _ _) (by simp : (state.objects ++ [Object.list (digits low)])[state.objects.length]? = some (.list (digits low))) ?_
     turning [read_made, write_made, locals_read, State.listed, limbs_still, rest_still, ↓(subtracted _ _).calls, ↓a_billion.calls]
     rw [show (rest : Int) - rest % 1000000000 = ((rest - rest % 1000000000 : Nat) : Int) by omega, show (1000000000 : Int) = ((1000000000 : Nat) : Int) by rfl]
     refine ((parted_is (rest - rest % 1000000000) 1000000000 (by decide)).2.calls _ _).mpr ?_
@@ -70,7 +78,11 @@ theorem magnitude_counted (n : Nat) (state : State) : Calls exported (key% "magn
     turning [limbs_is]
     refine (magnitude_makes _ _ _).mpr ?_
     turning []
-    exact ⟨_, by simp only [List.append_assoc]; rfl, fun before long => ⟨low, ⟨_, state.objects.length, rfl, by simp [← long], by simp [Listed, ← long], trivial⟩, by simpa using same, bounded, topped rfl⟩⟩
+    exact ⟨low, by simpa using same, bounded, topped rfl, by simp [sized_objects]⟩
+theorem magnitude_counted (n : Nat) (state : State) : Calls exported (key% "magnitude (int) -> Magnitude") [.int n] state (Sizes state n) := by
+  refine (magnitude_exact n state).imp id fun ⟨function, after, outcome, known, long, ends, shallow, limbs, same, bounded, topped, is, stands⟩ => ⟨function, after, outcome, known, long, ends, shallow, ?_⟩
+  rw [is, stands]
+  exact ⟨_, rfl, fun before long => ⟨limbs, ⟨_, state.objects.length, rfl, by simp [sized_objects, ← long], by simp [sized_objects, Listed, ← long], trivial⟩, same, bounded, topped⟩⟩
 /-! ### Sizes that stand while one list grows -/
 
 /-- A size that stands whatever the changing list holds. -/

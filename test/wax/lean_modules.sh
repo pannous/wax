@@ -16,8 +16,9 @@ forms_exported() {
 # The Lean modules, one folder of them: the forms, the kernel's own functions, and the emitted wasm, whose semantics is
 # WasmPi's (notes/language-proof.md "What is reused"), built beside this tree's data, or in a cloud box's
 # toolchain (notes/cloud-toolchain.md)
-LEAN_JOBS=2  # modules Lean reads at once: at most one large one (6 GB) beside another (3 GB), within a job slot's memory
+LEAN_JOBS=3  # modules Lean reads at once: at most one large one (7 GB) beside two others (2.6 GB each)
 large=()  # the modules that queue one behind another: those that compute long, and each that reads a program's emitted wasm whole; a test names its own
+alone=()  # the modules that take so much memory that nothing is built beside them; a test names its own
 wasmpi="$tree/data/lean/wasmpi/.lake/build/lib/lean"
 [ -d "$wasmpi" ] || wasmpi=/opt/wax-toolchain/wasmpi
 wasm_checked=$([ -f "$wasmpi/WasmPi/Execution/Modules.olean" ] && echo yes)
@@ -35,21 +36,28 @@ forms_module() {
 modules_built() (
 	cd "$modules" || exit 1
 	local module imported before=
+	# each module after one it imports
+	for module in *.lean; do
+		for imported in $(sed -nE 's/^(public )?import //p' "$module"); do
+			[ ! -f "$imported.lean" ] || echo "$imported ${module%.lean}"
+		done
+	done >imports
 	{
 		echo "all: $(printf '%s ' *.lean | sed 's/\.lean /.olean /g')"
 		printf '%%.olean: %%.lean\n\t@LEAN_PATH="%s:." lean -R . -o $@ $< >$*.said 2>&1\n' "$wasmpi"
-		for module in *.lean; do
-			for imported in $(sed -nE 's/^(public )?import //p' "$module"); do
-				[ ! -f "$imported.lean" ] || echo "${module%.lean}.olean: $imported.olean"
-			done
-		done
-		for module in "${large[@]}"; do
-			[ -f "$module.lean" ] || continue
+		sed -E 's/(.*) (.*)/\2.olean: \1.olean/' imports
+		for module in $(tsort imports | /usr/bin/grep -xF "$(printf '%s\n' "${large[@]}")"); do  # in the order they import each other
 			[ -z "$before" ] || echo "$module.olean: | $before.olean"
 			before=$module
 		done
 	} >Makefile
-	make --keep-going --jobs "$LEAN_JOBS" all >"$folder/make.said" 2>&1
+	made() {
+		for module in "${alone[@]}"; do
+			make --keep-going --jobs "$1" $(sed -nE "s/^$module\.olean: (\| )?//p" Makefile); make "$module.olean"
+		done
+		make --keep-going --jobs "$1" all
+	} >>"$folder/make.said" 2>&1
+	made "$LEAN_JOBS" || made 1  # a module that found too little memory beside another is taken alone
 )
 # what Lean says of these modules' theorems: the axioms each rests on, or its errors
 theorems_said() {

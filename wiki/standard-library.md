@@ -309,7 +309,7 @@ is a value, so it is removed by itself, `unlisten("alarm", h)`, or by its number
 
 ### exact  
 
-The standard module exact (wiki/number.md): `use exact`. An Exact is a number without bounds or rounding, a whole  
+The standard module exact (wiki/number.md): `use exact`. An exact number is a number without bounds or rounding, a whole  
 numerator over a positive whole denominator in lowest terms. exact(n), exact(n, d) and exact("2/3"), exact("-1.25"),  
 exact("0.3̅") make one; + - * / ÷ % and the comparisons take an Exact or an int on either side, ^ a whole power.  
 text(x) is "2/3" or "-5", decimal(x) the decimal with its period overlined, "0.3̅"; numerator, denominator, abs,  

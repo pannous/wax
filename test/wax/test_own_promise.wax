@@ -1,0 +1,67 @@
+# a promise is kept by what does not rest on it, and what was declared on a promise rests on what its declaration came to
+# rest on (wiki/proof.md "What a proof rests on"): the kernel called directly, as no program is known to ask it so
+use test.check
+use test.wax.scripted
+use "../../wax/core/type_notation.wax"
+use "../../wax/kernel/terms.wax"
+use "../../wax/kernel/environment.wax"
+use "../../wax/kernel/typing.wax"
+use "../../wax/kernel/inductive.wax"
+
+e = core_environment()
+ABSURD := pi("A", PROP, bound(0))
+SORT := universe(TYPE_LEVEL)
+# what the kernel answers a refusal with, by the rule that made it
+why(message: text) as text := if message.contains(OWN_PROMISE) then "refused" else message
+promised(name: text, type: Term) := promise(e, Declaration(name, [], type, DeclarationKind.Axiom))
+proved(name: text, by: text) as text := try { declared(e, Declaration(name, [], ABSURD, DeclarationKind.Theorem(constant_of(e, by, [])))); "taken" } catch refusal { why(refusal.message) }
+# a type whose one case takes a function from the type into itself, written as the word given
+taken_with(name: text, field: Term) as text := try {
+	inductive_declared(e, InductiveBlock([], 0, [BlockType(name, SORT, [WrittenCase(name + ".made", pi(name, SORT, pi("no", field, bound(1))))])]))
+	"taken"
+} catch refusal { why(refusal.message) }
+
+promised("alone", ABSURD)
+check("a promise is not kept by itself", proved("alone", "alone"), "refused")
+promised("one", ABSURD)
+proved("two", "one")
+check("nor by a theorem proved from it", proved("one", "two"), "refused")
+
+promised("Seen", SORT)
+declared(e, Declaration("Into", [], SORT, DeclarationKind.Defined(pi("x", constant_of(e, "Seen", []), constant_of(e, "Seen", [])))))
+check("a type's case does not hide the type behind a word of its promise", taken_with("Seen", constant_of(e, "Into", [])), "refused")
+
+promised("later", ABSURD)
+proved("first", "later")
+declared(e, Declaration("given", [], ABSURD, DeclarationKind.Axiom))
+check("a promise is kept by an axiom", proved("later", "given"), "taken")
+check("a theorem proved from a promise rests on what keeps it", axioms_named(e, "first"), ["given"])
+
+# a promise a proof may say it rests on
+waits(name: text, type: Term) := promise(e, Declaration(name, [], type, DeclarationKind.Axiom), no, yes)
+waits("Hidden", SORT)
+taken_with("Hiding", pi("x", constant_of(e, "Hidden", []), ABSURD))
+check("a type rests on what its cases name", axioms_named(e, "Hiding"), ["Hidden"])
+check("so it does not keep a promise one of them names", try { declared(e, Declaration("Hidden", [], SORT, DeclarationKind.Defined(constant_of(e, "Hiding", [])))); "taken" } catch refusal { why(refusal.message) }, "refused")
+
+# a promise whose type names another one, kept by a declaration that is then taken back
+waits("ground", SORT)
+UPON := pi("x", constant_of(e, "ground", []), SORT)
+waits("upon", UPON)
+check("a promise rests on what its type names", axioms_named(e, "upon"), ["upon", "ground"])
+reach = mark(e)
+declared(e, Declaration("upon", [], UPON, DeclarationKind.Defined(lambda("x", constant_of(e, "ground", []), constant_of(e, "ground", [])))))
+check("kept, it rests on what its declaration names", axioms_named(e, "upon"), ["ground"])
+back_to(e, reach)
+check("and as before once that is taken back", axioms_named(e, "upon"), ["upon", "ground"])
+
+# a block in core's scope, declared after the program's own word of the same name
+declared(e, Declaration("Shared", [], ABSURD, DeclarationKind.Axiom))
+inductive_declared(e, InductiveBlock([], 0, [BlockType("Shared", SORT, [])]), yes)
+check("a word of core's leaves what the program's own of that name rests on", axioms_named(e, "Shared"), ["Shared"])
+
+# enums over what their cases find that name each other are one block, so neither may take what it is made from
+liar = "enum Liar: nat -> Prop { lies(o: Truth(n) -> False): Liar(n) }\n"
+truth = "enum Truth: nat -> Prop { tells(e: Liar(n)): Truth(n) }\n"
+check("a liar who says a truth-teller calls him one is refused", refused_by(ran("liar", liar + truth + "print 2")), "refused by strict positivity")
+check("in either order", refused_by(ran("truth", truth + liar + "print 2")), "refused by strict positivity")

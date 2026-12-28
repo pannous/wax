@@ -57,6 +57,9 @@ dispatching(called: Node, definitions: list<Signature>, arguments: list<Node>, t
 	if not counted.any(definition => generic_place(definition, types, s) != ø or tested_taking(definition, types, s)) {
 		return ø
 	}
+	# a law never runs, so nothing tests its arguments: `keeps(3)` of a law over a nat states it at 3, its condition proved
+	lone = lone_narrowing(definitions, types, s)
+	if lone != ø and is_law(lone!, s) { return lone }
 	/* a record's own word taking the values as they are is meant, only the record's shapes tested for beside it:
 	   `m.set(k, v)` of a SortedMap m, k an any, is never a list's set */
 	placed = records_placed(types, s)
@@ -114,7 +117,7 @@ refined_at(definition: Signature, types: list, el: Elaboration) as bool := (1 to
    "Optional values and unions") */
 untaken_part(called: Node, counted: list<Signature>, type: Term, at: int, s: TypingState) := {
 	if not is_union(type) { return }
-	untaken = union_parts(type).find(part => not counted.any(definition => takes_held(part, definition.parameters#at, s)))
+	untaken = union_parts(type).find(part => not is_error(part) and not counted.any(definition => takes_held(part, definition.parameters#at, s)))
 	if untaken != ø {
 		refused(called, "this may be given ${type_text(untaken)}, which no ${called} takes: define ${called} for ${type_text(untaken)}")
 	}
@@ -174,13 +177,15 @@ dispatch_body(dispatch: Dispatch, s: TypingState) as Node := {
 	taking = taking_of(dispatch, s)
 	untested = taking.filter(definition => tested_places(definition, types, s) == [])
 	tested = taking.filter(definition => tested_places(definition, types, s) != [])
-	last = if untested is empty then raised("${dispatch.called}: ${refusal(dispatch, tested, s)}", dispatch.name, s) else named_call(text(dispatch.called), untested, reads, dispatch.name, s)
+	last = if untested is empty then refusal(dispatch, tested, s) else named_call(text(dispatch.called), untested, reads, dispatch.name, s)
 	tried = tested.map(definition => choice_of(definition, reads, dispatch, s))
 	widened = tested.filter(definition => widened_reads(definition, dispatch, s) != reads).map(definition => choice_of(definition, widened_reads(definition, dispatch, s), dispatch, s))
 	# an object of a class that answers for names and is called with as many values gives its member where no definition takes it (wiki/aspect.md)
 	answering = if untested is empty and types#1 == ANY_TERM then s.records.items.filter(record => text_keyed(record, s) and methods_named(CALL_WORD, record, s).any(method => #method.parameters == #types)) else []
 	members = answering.map(record => Choice([test_of(reads#1, record_term(record), dispatch.name, s)], named_call(text(dispatch.called), dispatch.order, reads, dispatch.name, s)))
-	chained(tried + dispatch.order.flat_map(definition => generic_choices(definition, dispatch, s)) + widened + members, last, dispatch.name)
+	# an Error no definition takes is raised, with its own message (wiki/Error.md "Errors are values")
+	errors = (1 to #types).filter(at => error_part(types#at) != ø and not taking.any(definition => takes_held(error_part(types#at), definition.parameters#at, s))).map(at => Choice([test_of(reads#at, error_part(types#at)!, dispatch.name, s)], raising(checked_cast(reads#at, error_part(types#at)!), dispatch.name, s)))
+	chained(tried + dispatch.order.flat_map(definition => generic_choices(definition, dispatch, s)) + widened + members + errors, last, dispatch.name)
 }
 # a definition called with these values once each fits the type it wants there
 choice_of(definition: Signature, reads: list<Node>, dispatch: Dispatch, s: TypingState) as Choice := {
@@ -194,11 +199,15 @@ widened_reads(definition: Signature, dispatch: Dispatch, s: TypingState) as list
 	if not at in tested_places(definition, dispatch.types, s) then held
 	else new_reads(definition.parameters#at ?? ANY_TERM, s.reads).filter(read => is_plain(read.read)).fold(held, (otherwise, read) => placed_like(If(boxed_tested(held, read.given, dispatch.name), named_call(read.word, [definition_keyed(read.key, s)!], [held], dispatch.name, s), otherwise), dispatch.name))
 })
-/* why no definition took the values: the one place tested, `initial("")` refused by its parameter's condition, wanted
-   at the definition (a dispatcher serves every call of its types), else that none takes their types */
-refusal(dispatch: Dispatch, tested: list<Signature>, s: TypingState) as text := {
-	places = if #tested == 1 then tested_places(tested#1, dispatch.types, s) else []
-	if #places == 1 then other_shape(tested#1.parameters#(places#1)!, tested#1.definer, s) else "no definition takes these values' types"
+/* the raise saying why no definition took the values: the first place whose test fails where one definition is tested,
+   `initial("")` refused by its parameter's condition, wanted at the definition (a dispatcher serves every call of its
+   types), else that none takes their types */
+refusal(dispatch: Dispatch, tested: list<Signature>, s: TypingState) as Node := {
+	said = (why: text) => raised("${dispatch.called}: ${why}", dispatch.name, s)
+	if #tested != 1 { return said("no definition takes these values' types") }
+	missed = tested_places(tested#1, dispatch.types, s).map(at => said(other_shape(tested#1.parameters#at!, tested#1.definer, s)))
+	tests = tests_of(tested#1, dispatch.reads, dispatch.types, s, dispatch.name)
+	(1 to #missed - 1).list().reverse.fold(missed.last, (later, at) => placed_like(If(tests#at, later, missed#at), dispatch.name))
 }
 # These definitions take the values once their tests pass.
 taking_of(dispatch: Dispatch, s: TypingState) as list<Signature> := dispatch.order.filter(definition => takes_fitting(definition, tested_reads(definition, dispatch.reads, dispatch.types, s), s))
@@ -442,6 +451,8 @@ settling_obligations(n: Node) as list<Obligation>? := match n {
 	_ => ø
 }
 settled_node(n: Node) as Node? := match n { Call(function, arguments) => fact_of(function, SETTLED_AS); _ => ø }
+# a value with each call checking an argument as the call it settles as, `double(k + 1)`, its terms to be read again
+unchecked(n: Node) as Node := rebuilt(with_term_of(settled_node(n) ?? n), unchecked)
 /* the one definition a dispatcher chooses among where each place it tests wants a subtype of the argument's type,
    `g(n: nat)` given an int: its call is that definition's once the obligations are decided yes (calls.wax settled_directly) */
 lone_narrowing(candidates: list<Signature>, types: list, s: TypingState) as Signature? := {

@@ -49,11 +49,19 @@ theorem stepped_is (depth : Nat) (state : State) (is : Checking world types s st
     rw [other]; simp [List.lookup, Site.fields, beq_eq_false_iff_ne.mpr is]
 rests_on stepped_is
 
-theorem free_made (id : Int) (state : State) : Makes (key% "free (int) -> Term") [.int id] state (.free id) := by
+/-- A free variable as the kernel makes it, its hash that of its id. -/
+def Varies (objects : List Object) (id : Int) (value : Value) : Prop := ∃ address, value = .object address ∧ objects[address]? = some (Term.object (.free id) (.case (case% "Free") [.int id]) (mixed 12 id))
+theorem Varies.held {objects : List Object} {id : Int} {value : Value} (h : Varies objects id value) : Held objects (.free id) value :=
+  let ⟨address, is, there⟩ := h; Held.is.mpr ⟨address, _, _, is, there, rfl⟩
+theorem Varies.seen {objects others : List Object} {id : Int} {value : Value} (sees : Sees objects others) (h : Varies objects id value) : Varies others id value :=
+  let ⟨address, is, there⟩ := h; ⟨address, is, sees there (by nofun)⟩
+theorem free_made (id : Int) (state : State) : Calls exported (key% "free (int) -> Term") [.int id] state (New state (Varies · id)) := by
   have tag : Gives exported (key% "FREE_HASH () -> int") [] (.int 12) := by word_does []
   refine Calls.of_does (function := _) (by known) (by rfl) ?_
   body_does [↓tag.calls, ↓(mixes _ _).calls, ↓(added _ _).calls]
-  makes made (.free id) rfl rfl rfl rfl
+  refine Calls.of_does (function := _) (by known) (by rfl) ?_
+  body_does
+  exact ⟨_, _, rfl, rfl, _, rfl, by simp [Term.object, Term.loose, Term.holdsFree, Term.holdsParameter]⟩
 /-- A new object beside the old. -/
 theorem binder_is (binder type : Value) (state : State) (post : Post) : Calls exported (key% "Hypothesis (text, Term) -> Hypothesis") [binder, type] state post ↔
     post (.value (.object state.objects.length)) { state with objects := state.objects ++ [.record "Hypothesis" [("binder", binder), ("type", type)]] } := by
@@ -91,7 +99,7 @@ theorem Checking.assumed {type : Term} {x : Value} {items : List Value} {state :
     · have end_ : place = items'.length := by have := (List.getElem?_eq_some_iff.mp is_).1; simp at this; omega
       subst end_
       simp only [List.getElem?_concat_length, Option.some.injEq] at is_
-      refine ⟨type, state.objects.length, .text binder, x, by rw [count, List.getElem?_concat_length], is_.symm, ?_, held.seen still.sees⟩
+      refine ⟨type, state.objects.length, binder, x, by rw [count, List.getElem?_concat_length], is_.symm, ?_, held.seen still.sees⟩
       have : s.own state.objects.length = false := by
         by_cases owned : s.own state.objects.length = true
         · exact absurd (is.inside _ (s.own_is.mp owned)) (by omega)
@@ -110,7 +118,7 @@ theorem Checking.assumed {type : Term} {x : Value} {items : List Value} {state :
 
 theorem hypothesis_is {type : Term} {x : Value} (binder : String) (state : State) (is : Checking world types s state.objects) (held : Held (s.seen state.objects) type x) (known : Fit world types 0 type) :
     Calls exported (key% "hypothesis (Checker, text, Term) -> Term") [.object s.checker, .text binder, x] state (Right fun value after =>
-      Grown state after [s.hypotheses] ∧ Checking world (types ++ [type]) s after.objects ∧ Held (s.seen after.objects) (.free (types.length + 1)) value) := by
+      Grown state after [s.hypotheses] ∧ Checking world (types ++ [type]) s after.objects ∧ Varies (s.seen after.objects) (types.length + 1) value) := by
   obtain ⟨steps, budget, depth_, fields, there, is_field⟩ := is.recorded
   obtain ⟨⟨items, items_there, count, all⟩, before⟩ := is.supposed
   refine Calls.plainly (function := _) (by known) (by rfl) ?_
@@ -141,7 +149,7 @@ rests_on hypothesis_is
 /-- A variable's record, with the type the checker knows of it. -/
 theorem hypothesis_of_is (id : Int) (state : State) (is : Checking world types s state.objects) :
     Calls exported (key% "hypothesis_of (Checker, int) -> Hypothesis") [.object s.checker, .int id] state (Right fun value after => after = state ∧ (0 < id →
-      ∃ type address binder x, typedBy types id = some type ∧ value = .object address ∧ (s.seen state.objects)[address]? = some (.record "Hypothesis" [("binder", binder), ("type", x)]) ∧ Held (s.seen state.objects) type x)) := by
+      ∃ type address binder x, typedBy types id = some type ∧ value = .object address ∧ (s.seen state.objects)[address]? = some (.record "Hypothesis" [("binder", .text binder), ("type", x)]) ∧ Held (s.seen state.objects) type x)) := by
   obtain ⟨steps, budget, depth_, fields, there, is_field⟩ := is.recorded
   obtain ⟨⟨items, items_there, count, all⟩, before⟩ := is.supposed
   refine Calls.plainly (function := _) (by known) (by rfl) ?_

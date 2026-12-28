@@ -294,10 +294,10 @@ subset_value(t: Term) as Term? := match t.shape {
 	Projection(structure, field, value) => if field == 1 and is_constant(structure, subset_structure()) then value else ø
 	_ => ø
 }
-# the types a number, a text and a truth literal are of, and the two truths, bool's cases
+# the types a text and a truth literal are of, and the two truths, bool's cases
 literals_declared(e: Environment) := {
 	truths = TRUTH_WORDS.map(word => constant_of(e, case_constructed(BOOL_TYPE, word), []))
-	e.literals = Literals(INT_TERM, TEXT_TERM, BOOL_TERM, truths#2, truths#1)
+	e.literals = Literals(TEXT_TERM, BOOL_TERM, constant_of(e, recursor_name(BOOL_TYPE), [Zero]), truths#2, truths#1)
 }
 # the type of a word of parts that are data, giving data or this sort
 kind_of(parts: int, sort: Term = DATA_TERM) as Term := (1 to parts).fold(sort, (kind, at) => pi("_", DATA_TERM, kind))
@@ -308,12 +308,13 @@ kind_of(parts: int, sort: Term = DATA_TERM) as Term := (1 to parts).fold(sort, (
 axiom_added(e: Environment, name: text, type: Term, core: bool = no, promised: bool = no) as int := {
 	axiom = Declaration(name, term_levels(type), type, DeclarationKind.Axiom)
 	if promised { promise(e, axiom, core) } else if core { declared(e, axiom, yes) } else { added(e, axiom) }
-	rests_on(e, (if core then e.core else e.ids)[name], [type], universe_level(result_of(type)) == ø)
+	rests_on(e, (if core then e.core else e.ids)[name], [type], promised or universe_level(result_of(type)) == ø)
 }
-# a promise kept by the axiom it was promised as: a word nothing declares stays opaque
+# a promise kept by the axiom it was promised as: a word nothing declares stays opaque, a type or a function of data, which states nothing
 kept_opaque(name: text) := {
 	if promise_of(TYPES.environment, name) == ø { return }
-	added(TYPES.environment, declaration(TYPES.environment, name)!)
+	word = declaration(TYPES.environment, name)!
+	rests_on(TYPES.environment, added(TYPES.environment, word), [word.type], no)
 }
 # a promise kept by the value it was promised as, the kernel checking it at the promised type
 kept_by(name: text, value: Term) := declared(TYPES.environment, Declaration(name, [], (declaration(TYPES.environment, name)!).type, Defined(value)))
@@ -384,12 +385,8 @@ declared_word(name: text, declared: Node) as Term := {
 	id = constant_id(own)
 	if not TYPES.declared.has(id) {
 		if core_place(name) != ø and not languages { refused(declared, "${name} is a type of the language's own: give yours another name") }
-		if TYPES.names.has(name) {
-			TYPES.shared[TYPES.names[name]] = yes
-			TYPES.shared[id] = yes
-		} else {
-			TYPES.names[name] = id
-		}
+		# of the types that share a name the first read shows by it, the program's own before the language's; each later one by its key
+		if TYPES.names.has(name) { TYPES.shared[id] = yes } else { TYPES.names[name] = id }
 	}
 	TYPES.declared[id] = declared
 	own
@@ -434,7 +431,7 @@ subset_assumed(parent: Term, key: text, binders: list<Local>, promised: bool) as
 	type = pis(binders, pi("_", held, BOOL_TERM))
 	id = axiom_added(TYPES.environment, condition, type, yes, promised)
 	# a condition answers yes or no, a type with known values, so it states nothing and nothing resting on it names it
-	rests_on(TYPES.environment, id, [type], no)
+	if not promised { rests_on(TYPES.environment, id, [type], no) }
 	lambdas(binders, apply_all(subset_structure(), [held, apply_all(constant(id, condition, []), binders.map(each => each.variable))]))
 }
 /* the values a subtype's condition reads as the kernel's binders, after the letters their types write, each a type,
@@ -839,7 +836,8 @@ is_family_call(n: Node) as bool := {
 	is_type_former(family_type(call#1)) and (takes_proposition(call#1) or (1 to #call - 1).list().any(at => takes_value(call, at)) or call.drop(1).all(item => is_type_written(item) or names_kernel_type(item) or item is Call and is_family_call(item)))
 }
 # whether a family is of propositions, `Or(a, not a)`, so a call given to it is a statement; any other class's is a value, `Box(first(xs))`
-takes_proposition(head: Node) as bool := arrow_parts(family_type(head)!).any(domain => same(domain, PROP))
+takes_proposition(head: Node) as bool := is_of_propositions(family_type(head)!)
+is_of_propositions(header: Term) as bool := arrow_parts(header).any(domain => same(domain, PROP))
 # whether a name is one the kernel declares in a universe, a type as written, `True` a proposition, or a parameter holding a type
 names_kernel_type(item: Node) as bool := has_fact(item, LETTER) or item is symbol and universe_level((declaration(TYPES.environment, text(item)) ?? return no).type) != ø
 /* whether a family's argument place takes a value: its header's domain there is no universe (`nat` of `nat -> Prop`)
@@ -850,13 +848,13 @@ header_takes_value(header: Term, at: int) as bool := {
 	domains = arrow_parts(header)
 	at < #domains and match domains#at.shape { Sort(level) => no; _ => yes }
 }
-# the header of the family a type applies to values, `nat -> Prop` of `Even(4)`; ø for any other type
+# the header of the family a type applies to values or propositions, `nat -> Prop` of `Even(4)`; ø for any other type
 family_header(type: Term) as Term? := {
 	if arguments(type) is empty { return ø }
 	header = (declared_at(TYPES.environment, constant_id(head(type))) ?? return ø).type
-	if is_type_former(header) and (1 to #arguments(type)).list().any(at => header_takes_value(header, at)) then header else ø
+	if is_type_former(header) and (is_of_propositions(header) or (1 to #arguments(type)).list().any(at => header_takes_value(header, at))) then header else ø
 }
-/* a family applied to values as a program writes it, `Even(4)`: its name, each value as the kernel shows it, a whole
+/* a family applied to values or propositions as a program writes it, `Even(4)`, `And(a, b)`: its name, each value as the kernel shows it, a whole
    number computed, each type as a type; the kernel's own family as the kernel shows it, `a == b`; whole, by its key */
 family_text(type: Term, header: Term, whole: bool) as text := {
 	name = if whole then word_key(constant_id(head(type))) else text(declared_by(type) ?? return kernel_text(type))

@@ -160,7 +160,7 @@ code_of(argument: text) as text := if argument == STANDARD_INPUT_PATH then input
 tested(words: list<text>) := {
 	tree = tree_above(realpath(".", 0))
 	if tree == "" { eprint("wax test runs in wax's tree: no ${TESTS_SCRIPT} in this folder or above it"); exit(2) }
-	script_ran(followed("'${tree}/${TESTS_SCRIPT}' ${CommandOption.Wait}", words, 2))
+	script_ran("${quoted("${tree}/${TESTS_SCRIPT}")} ${CommandOption.Wait} ${quoted(words.drop(1))}")
 }
 # Return the folder or its nearest ancestor that holds the tests' script, or "" if none does.
 tree_above(folder: text) as text := if folder == "" then "" else if access(folder + "/" + TESTS_SCRIPT, EXISTS) == 0 then folder else tree_above(folder_of(folder))
@@ -168,7 +168,7 @@ tree_above(folder: text) as text := if folder == "" then "" else if access(folde
 check_status(arguments: list<text>, unsearched: list<text> = []) as int := {
 	named = temporary_made(VERDICTS_TEMPLATE, VERDICTS_SUFFIX)
 	file_written(named, "wb", unsearched.join("\n"))
-	status = system("'${executable_path}' '${seed_part(CHECK_PART)}' <'${named}' ${CommandOption.Seed} '${seed_part("")}' ${CommandOption.Unsearched} ${arguments.map(word => "'${word}'").join(" ")}")
+	status = system("${quoted(executable_path)} ${quoted(seed_part(CHECK_PART))} <${quoted(named)} ${CommandOption.Seed} ${quoted(seed_part(""))} ${CommandOption.Unsearched} ${quoted(arguments)}")
 	unlink(named)
 	status
 }
@@ -198,7 +198,7 @@ verified(words: list<text>) := {
 	module = if #given > 2 and given.last.ends_with(MODULE_SUFFIX) then given.last else ""
 	# `--all`: then each module of source the program uses, in turn, its laws' verdicts named after it, `logic.swapped: Proved`
 	used = if words.contains(All) then temporary_made(VERDICTS_TEMPLATE, VERDICTS_SUFFIX) else ""
-	checked = if #given < 2 then LawsChecked([], [], no) else laws_checked(given#2, forwarded.value, module, certificates_given(words) + answers_given(answers.value) + (if used == "" then "" else " ${CommandOption.Used} '${used}'"))
+	checked = if #given < 2 then LawsChecked([], [], no) else laws_checked(given#2, forwarded.value, module, certificates_given(words) + answers_given(answers.value) + (if used == "" then "" else " ${CommandOption.Used} ${quoted(used)}"))
 	modules = if used == "" then [] else lines_of(file_text(used)).filter(file => file != "")
 	if used != "" { unlink(used) }
 	shown = checked.verdicts + modules.flat_map(file => laws_checked(file, certificates: certificates_given(words)).verdicts.map(verdict => "${file.split("/").last.split(WAX_SUFFIX)#1}.${verdict}"))
@@ -223,7 +223,7 @@ verified(words: list<text>) := {
 # The options among the words, each as the verify tool is handed it, and the words without them.
 forwarded_options(words: list<text>, options: list<CommandOption>) as Taken := options.fold(Taken("", words), (forwarded, option) => {
 	taken = option_taken(forwarded.rest, [option])
-	Taken(if taken.value == "" then forwarded.value else "${forwarded.value} ${option} '${taken.value}'", taken.rest)
+	Taken(if taken.value == "" then forwarded.value else "${forwarded.value} ${option} ${quoted(taken.value)}", taken.rest)
 })
 /* The certificate options for the verify tool: certificates used and written, with the flags among the words, and each
    set of certificate files in the seed folder whose signature is by wax's key; a set missing or whose signature fails
@@ -231,11 +231,11 @@ forwarded_options(words: list<text>, options: list<CommandOption>) as Taken := o
 certificates_given(words: list<text>) as text := {
 	sets = [[TYPES_CERTIFIED + SIGNATURE_SUFFIX, TYPES_CERTIFIED] + seed_listed("ls ${TYPES_DECLARATIONS} 2>/dev/null"), [LIBRARY_SIGNATURE] + seed_listed(LIBRARY_CERTIFIED)]
 	files = sets.filter(signed_files => #signed_files > 1).flat_map(signed_files => certificates_signed(seed_part(signed_files[0]), signed_files[1 ..].map(seed_part)))
-	([text(CommandOption.Certificates)] + TOOL_FLAGS.filter(flag => words.contains(flag)).map(flag => text(flag)) + files.map(file => "${CommandOption.Signed} '${file}'")).join(" ")
+	([text(CommandOption.Certificates)] + TOOL_FLAGS.filter(flag => words.contains(flag)).map(flag => text(flag)) + files.map(file => "${CommandOption.Signed} ${quoted(file)}")).join(" ")
 }
 # A set's files: one missing is said by name, and a failing signature names the set by its one file or by its signature.
 certificates_signed(signature: text, files: list<text>) as list<text> := {
-	missing = files.find(file => system("test -f '${file}'") != 0)
+	missing = files.find(file => system("test -f ${quoted(file)}") != 0)
 	if missing != ø { return certificates_unused("${missing!} is missing") }
 	if system("command -v ${SIGNATURE_CHECKER} >/dev/null 2>&1") != 0 {
 		return certificates_unused("no ${SIGNATURE_CHECKER} checks the signature ${signature}")
@@ -247,13 +247,13 @@ certificates_signed(signature: text, files: list<text>) as list<text> := {
 	files
 }
 # Whether a signature over these files, in their order, is by the key the allowed signers file names for this signer.
-is_signed(files: list<text>, signature: text, signer: text, namespace: text) as bool := system("cat ${files.map(file => "'${file}'").join(" ")} | ${SIGNATURE_CHECKER} -Y verify -f '${seed_part(SIGNERS_PART)}' -I ${signer} -n ${namespace} -s '${signature}' >/dev/null 2>&1") == 0
+is_signed(files: list<text>, signature: text, signer: text, namespace: text) as bool := system("cat ${quoted(files)} | ${SIGNATURE_CHECKER} -Y verify -f ${quoted(seed_part(SIGNERS_PART))} -I ${signer} -n ${namespace} -s ${quoted(signature)} >/dev/null 2>&1") == 0
 /* The verify tool's option for a file of answers, none for one whose signature beside it is not by wean's key: it is
    said in a line, and the questions stay open */
 answers_given(file: text) as text := {
 	if file == "" { return "" }
 	if is_signed([file], file + SIGNATURE_SUFFIX, ANSWERS_SIGNER, ANSWERS_NAMESPACE) {
-		return " ${CommandOption.Answers} '${file}'"
+		return " ${CommandOption.Answers} ${quoted(file)}"
 	}
 	eprint("wax verify: ${file} is not signed by the key ${seed_part(SIGNERS_PART)} names for ${ANSWERS_SIGNER}: its answers are not taken")
 	""
@@ -263,19 +263,19 @@ certificates_unused(why: text) as list<text> := {
 	[]
 }
 # Return the lines a shell command prints in the seed folder (the native code has no folder listing of its own).
-seed_listed(command: text) as list<text> := command_listed("cd '${seed_part("")}' && ${command}")
+seed_listed(command: text) as list<text> := command_listed("cd ${quoted(seed_part(""))} && ${command}")
 command_listed(command: text) as list<text> := {
 	listing = temporary_made(VERDICTS_TEMPLATE, VERDICTS_SUFFIX)
-	system("${command} >'${listing}' 2>/dev/null")
+	system("${command} >${quoted(listing)} 2>/dev/null")
 	lines = lines_of(file_text(listing))
 	unlink(listing)
 	lines
 }
 # whether a place is a folder, asked of the host's shell: the driver runs on its own host words, not the types module's
-names_folder(place: text) as bool := system("test -d '${place}'") == 0
-is_place(name: text) as bool := system("test -e '${name}'") == 0
+names_folder(place: text) as bool := system("test -d ${quoted(place)}") == 0
+is_place(name: text) as bool := system("test -e ${quoted(name)}") == 0
 # the program files of a place, the file itself or the .wax files in a folder, the folders' own order kept
-place_files(place: text) as list<text> := if names_folder(place) then command_listed("find '${place}' -name '*${WAX_SUFFIX}' | sed 's#^[.]/##' | sort") else [place]
+place_files(place: text) as list<text> := if names_folder(place) then command_listed("find ${quoted(place)} -name '*${WAX_SUFFIX}' | sed 's#^[.]/##' | sort") else [place]
 # A command's words refused with its usage, naming the word that is no option of it; exit status 2.
 usage_refused(action: Action, stray: text? = ø) := {
 	written = row_doing(action).written
@@ -304,9 +304,7 @@ usage_ran(action: Action, words: list<text>) := {
 # Run a tool's command with each word quoted; wax exits with 1 on any failure.
 tool_ran(command: list<text>) := exit(if succeeded(command) then 0 else 1)
 # Check whether a command exits 0 when each word is quoted.
-succeeded(command: list<text>) as bool := system(quoted(command).join(" ")) == 0
-# the command's words, each quoted for the shell, a space in it kept
-quoted(command: list<text>) as list<text> := command.map(word => "'${word}'")
+succeeded(command: list<text>) as bool := system(quoted(command)) == 0
 /* `wax fix [check] [--rules <file>] [<file|folder>]`: fix.wasm over the place's files, `check` listing what it would
    change (extensions/usage/fix.wax) */
 fix_ran(words: list<text>) := {
@@ -350,7 +348,7 @@ applied(words: list<text>, laid: bool = no) := {
 # a file written in wax's canonical layout, left as it is where that is its layout already; whether the format took it
 layout_written(file: text) as bool := {
 	canonical = temporary_made(FORMATTED_TEMPLATE, WAX_SUFFIX)
-	took = system("${formatted_into(file, canonical)} && { cmp -s '${canonical}' '${file}' || cat '${canonical}' >'${file}'; }") == 0
+	took = system("${formatted_into(file, canonical)} && { cmp -s ${quoted(canonical)} ${quoted(file)} || cat ${quoted(canonical)} >${quoted(file)}; }") == 0
 	unlink(canonical)
 	took
 }
@@ -395,10 +393,10 @@ laws_checked(program: text, lean: text = "", built: text = "", certificates: tex
 	module = temporary_made(MODULE_TEMPLATE, MODULE_SUFFIX)
 	broken = temporary_made(VERDICTS_TEMPLATE, VERDICTS_SUFFIX)
 	unlink(broken)
-	system("${PIPE_MAKER} '${broken}'")
-	building = if built == "" then "" else "${CommandOption.Built} '${built}'"
+	system("${PIPE_MAKER} ${quoted(broken)}")
+	building = if built == "" then "" else "${CommandOption.Built} ${quoted(built)}"
 	if built != "" { unlink(built) }
-	verifying = popen("'${executable_path}' '${seed_part(VERIFY_PART)}' <'${broken}' ${CommandOption.Seed} '${seed_part("")}' ${CommandOption.Module} '${module}' ${CommandOption.Unsearched} ${building} ${lean} ${certificates} '${program}'", "r")
+	verifying = popen("${quoted(executable_path)} ${quoted(seed_part(VERIFY_PART))} <${quoted(broken)} ${CommandOption.Seed} ${quoted(seed_part(""))} ${CommandOption.Module} ${quoted(module)} ${CommandOption.Unsearched} ${building} ${lean} ${certificates} ${quoted(program)}", "r")
 	# opened once the shell opens it for the tool
 	telling = fopen(broken, "wb")
 	early = lines_said(verifying, MODULE_WRITTEN)
@@ -513,7 +511,7 @@ HUNK_START := "@@ "
 # Return the spans [a, b, c, d] of each hunk of the git diff the arguments ask; git's refusal the run's.
 hunks_of(arguments: text) as list<list<int>> := {
 	diff = temporary_made(DIFF_TEMPLATE, ".txt")
-	refused = system("git diff --no-color -U0 ${arguments} >'${diff}' || test $? = 1") != 0
+	refused = system("git diff --no-color -U0 ${arguments} >${quoted(diff)} || test $? = 1") != 0
 	hunks = lines_of(file_text(diff)).filter(line => line.starts_with(HUNK_START))
 	unlink(diff)
 	if refused { exit(2) }
@@ -525,9 +523,9 @@ span_of(field: text) as list<int> := {
 	[int(parts#1), if #parts > 1 then int(parts#2) else 1]
 }
 # the lines of the file, counted from 1, that git diff shows changed since a ref
-changed_lines(file: text, ref: text) as list<int> := hunks_of("'${ref}' -- '${file}'").flat_map(hunk => (hunk#3 .. hunk#3 + hunk#4).list())
+changed_lines(file: text, ref: text) as list<int> := hunks_of("${quoted(ref)} -- ${quoted(file)}").flat_map(hunk => (hunk#3 .. hunk#3 + hunk#4).list())
 # Return the shell command that writes a file in wax's canonical layout into another file.
-formatted_into(file: text, canonical: text) as text := "'${executable_path}' '${compiler_path}' ${FORMAT_COMMAND} '${file}' >'${canonical}'"
+formatted_into(file: text, canonical: text) as text := "${quoted(executable_path)} ${quoted(compiler_path)} ${FORMAT_COMMAND} ${quoted(file)} >${quoted(canonical)}"
 /* each line of the file the layout would change, of the given lines (counted from 1) where some are, printed with its
    formatted line, "" where the layout drops it; the lines a hunk adds beyond those it replaces go with its last line.
    Whether any would, or the format refused the file */
@@ -535,7 +533,7 @@ layout_listed(file: text, only: list<int>? = ø) as bool := {
 	canonical = temporary_made(FORMATTED_TEMPLATE, WAX_SUFFIX)
 	refused = system(formatted_into(file, canonical)) != 0
 	wanted = file_text(canonical).split("\n")
-	hunks = if refused then [] else hunks_of("--no-index -- '${file}' '${canonical}'")
+	hunks = if refused then [] else hunks_of("--no-index -- ${quoted(file)} ${quoted(canonical)}")
 	unlink(canonical)
 	if refused { return yes }
 	listed = hunks.flat_map(hunk => (0 .. max(hunk#2, hunk#4)).list().filter(at => only == ø or only!.contains(hunk_line(hunk, at))).map(at => "${file}:${hunk_line(hunk, at)}: layout: ${if at < hunk#4 then wanted[hunk#3 + at - 1] else ""}"))
@@ -567,7 +565,7 @@ built(words: list<text>) := {
 		script_ran(quoted([seed_part(BUILD_PART), Wax, executable_path, compiler_path, program, base]))
 	}
 	building = base + BUILDING_ENDING
-	system("mkdir -p '${building}'")
+	system("mkdir -p ${quoted(building)}")
 	linked = "${building}/${PROGRAM_NAME}"
 	wasm_built(program, linked, trim_passes(options), [], certified)
 	script_ran(quoted([seed_part(BUILD_PART), MODULE_OPTION, linked + MODULE_SUFFIX, base]))
@@ -586,16 +584,16 @@ wasm_built(program: text, base: text, passes: text, compiling: list<text>, certi
 	starting = temporary_made(STARTING_TEMPLATE, STARTING_SUFFIX)
 	file_written(starting, "wb", modules_starting(used))
 	# the program first, so its exports (main, warp/start, memory) keep their names; a module's clashing ones are renamed
-	merged = ([Linked(module, PROGRAM_NAME)] + used + [Linked(starting, STARTING_NAME)]).map(linked => "'${linked.path}' '${linked.name}'").join(" ")
+	merged = ([Linked(module, PROGRAM_NAME)] + used + [Linked(starting, STARTING_NAME)]).map(linked => "${quoted(linked.path)} ${quoted(linked.name)}").join(" ")
 	full = base + FULL_ENDING
 	trimmed = base + MODULE_SUFFIX
 	kept = temporary_made(KEPT_TEMPLATE, KEPT_SUFFIX)
 	file_written(kept, "wb", exports_kept(module))
-	linking = "wasm-merge ${BINARYEN_FEATURES} -g ${merged} --rename-export-conflicts -o '${full}'"
-	reached = "wasm-metadce ${BINARYEN_FEATURES} -g '${full}' --graph-file '${kept}' -o '${trimmed}' >/dev/null"
-	optimized = [passes, UNREAD_DROPPED].map(each => "wasm-opt ${BINARYEN_FEATURES} -g ${each} '${trimmed}' -o '${trimmed}'").join(" && ")
-	trimming = if passes == "" then "cp '${full}' '${trimmed}'" else "${reached} && ${optimized}"
-	if system("PATH='${seed_part(BINARYEN_PART)}':\"$PATH\"; ${linking} && ${trimming}") != 0 {
+	linking = "wasm-merge ${BINARYEN_FEATURES} -g ${merged} --rename-export-conflicts -o ${quoted(full)}"
+	reached = "wasm-metadce ${BINARYEN_FEATURES} -g ${quoted(full)} --graph-file ${quoted(kept)} -o ${quoted(trimmed)} >/dev/null"
+	optimized = [passes, UNREAD_DROPPED].map(each => "wasm-opt ${BINARYEN_FEATURES} -g ${each} ${quoted(trimmed)} -o ${quoted(trimmed)}").join(" && ")
+	trimming = if passes == "" then "cp ${quoted(full)} ${quoted(trimmed)}" else "${reached} && ${optimized}"
+	if system("PATH=${quoted(seed_part(BINARYEN_PART))}:\"$PATH\"; ${linking} && ${trimming}") != 0 {
 		eprint(BINARYEN_MISSING)
 		exit(1)
 	}
@@ -620,7 +618,7 @@ trim_passes(options: list<text>) as text := {
 	passes!
 }
 # Run the command and use its exit status for this run.
-script_ran(command: list<text>) := exit(system(command.join(" ")) ÷ STATUS_UNIT)
+script_ran(command: text) := exit(system(command) ÷ STATUS_UNIT)
 
 /* the command line with the run's options taken off it, each before the program: its caps, `--memory-gb <n>`,
    `--seconds <n>`, and its heap, `--heap-mb <n>` (run.wax memory_cap_gb, time_cap_seconds, heap_mb); the options told

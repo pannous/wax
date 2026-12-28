@@ -83,3 +83,8 @@ greeted(name: text) := { print "hi ${name}" }
 stopped(n: int): never := raise "stop"
 check("a function that gives nothing shows its name", [show(greeted), "${stopped}", "${[greeted]}"], ["greeted", "stopped", "[greeted]"])
 check("a function without a name that gives nothing shows its type", show((n: int) => print n), "(int) -> ø")
+# a function of several forms is a value whose form each call chooses, and shows as its name
+quantity(n: int) := n
+quantity(words: text) := #words
+quantities: list<any> = [quantity, 1]
+check("a function of several forms shows as its name", ["${[quantity, 1]}", show(quantity), "${quantity}", "${quantities}"], ["[quantity, 1]", "quantity", "quantity", "[quantity, 1]"])
