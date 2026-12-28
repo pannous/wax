@@ -181,10 +181,10 @@ def Memory.beside (s : Memory) (first second : Span) : Prop := first.stop ≤ se
 theorem Memory.beside.turned {s : Memory} (h : s.beside first second) (same : first.array = second.array) : s.beside second first :=
   ⟨h.2.1, h.1, fun kept is => (h.2.2 kept (same ▸ is)).symm⟩
 
-/-- An object as a struct of its type: an instance's tag and each field's value at its place, or a list's span and its items in the array. -/
+/-- An object as a struct of its type: an instance's fields' values, each at its place, or a list's span and its items in the array. -/
 inductive Shaped (heap : Heap functions) (s : Memory) : Language.Forms.Object → structaddr × Ty → Prop where
   | record {made : Class} {vs : List val} {fields : List (String × Value)} : heap.classes.lookup word = some made → heap.types made.place = some type →
-      s.STRUCTS[address]? = some ⟨type, (.val (number (.I32 made.tag)) :: vs.map .val).toArray⟩ → vs.length = made.parts.length →
+      s.STRUCTS[address]? = some ⟨type, ((made.front ++ vs).map .val).toArray⟩ → vs.length = made.parts.length →
       (∀ (i : Nat) name type, made.fields[i]? = some name → made.parts[i]? = some type → ∃ value v, fields.lookup name = some value ∧ vs[i]? = some v ∧ Stands heap s type value [v]) →
       Shaped heap s (.record word fields) (address, .record word)
   | list {span : Span} {held : arrayinst} {items : List Value} : s.spans address span → span.array ∈ s.arrays → s.ARRAYS[span.array]? = some held →

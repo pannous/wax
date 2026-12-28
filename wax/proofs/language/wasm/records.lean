@@ -60,17 +60,22 @@ theorem struct_ends {s : store} {m : moduleinst} {stack vs : List val} (in_modul
   obtain rfl : vs.reverse = news := (List.map_inj_right fun _ _ => one_value).mp same
   obtain rfl := packs plain news_size pack
   exact one_more (v := .ref (.REF_STRUCT_ADDR _)) h
-/-- The struct a tag and its parts on the stack are made into. -/
-theorem made_ends {made : Shape} {s : Memory} {m : moduleinst} {stack vs : List val} (typed : heap.Typed m) (known : heap.makes word made) (count : vs.length = made.parts.length)
-    (h : Within d (s, ⟨locals, m⟩) (pushed (vs ++ number (.I32 made.tag) :: stack)) (.STRUCT_NEW made.place :: rest) after outcome) :
-    ∃ new : structinst, heap.types made.place = some new.TYPE ∧ new.FIELDS = (.val (number (.I32 made.tag)) :: vs.reverse.map .val).toArray ∧
+/-- One value at most stands before the parts. -/
+theorem front_one (known : heap.makes word made front) : front.reverse = front := by
+  rcases known with ⟨_, rfl⟩ | ⟨one, _, _, rfl⟩
+  · rfl
+  · unfold Class.front; split <;> rfl
+/-- The struct that parts on the stack, and what is before them, are made into. -/
+theorem made_ends {made : Shape} {s : Memory} {m : moduleinst} {stack vs : List val} (typed : heap.Typed m) (known : heap.makes word made front) (count : vs.length = made.parts.length)
+    (h : Within d (s, ⟨locals, m⟩) (pushed (vs ++ (front ++ stack))) (.STRUCT_NEW made.place :: rest) after outcome) :
+    ∃ new : structinst, heap.types made.place = some new.TYPE ∧ new.FIELDS = ((front ++ vs.reverse).map .val).toArray ∧
       Within d ({ s with STRUCTS := s.STRUCTS ++ #[new] }, ⟨locals, m⟩) (pushed (.ref (.REF_STRUCT_ADDR s.STRUCTS.size) :: stack)) rest after outcome := by
-  obtain ⟨type, at_type, in_module, _, few, fields, expands, size, held⟩ := typed _ _ known
-  exact ⟨⟨type, _⟩, at_type, by simp, struct_ends (vs := vs ++ [number (.I32 made.tag)]) in_module expands held (by simp [size, count]) (by simpa using h)⟩
+  obtain ⟨type, at_type, in_module, _, few, fields, expands, size, held⟩ := typed _ _ _ known
+  exact ⟨⟨type, _⟩, at_type, by simp [front_one known], struct_ends (vs := vs ++ front) in_module expands held (by simp [size, count]) (by simpa using h)⟩
 
 /-- A struct's places fit a word. -/
-theorem few_parts {made : Shape} {m : moduleinst} {i : Nat} (typed : heap.Typed m) (known : heap.makes word made) (is : made.parts[i]? = some type) : i + 1 < 2 ^ 32 := by
-  obtain ⟨_, _, _, _, few, _⟩ := typed _ _ known
+theorem few_parts {made : Shape} {m : moduleinst} {i : Nat} (typed : heap.Typed m) (known : heap.makes word made front) (is : made.parts[i]? = some type) : i + front.length < 2 ^ 32 := by
+  obtain ⟨_, _, _, _, few, _⟩ := typed _ _ _ known
   have := (List.getElem?_eq_some_iff.mp is).1
   omega
 
@@ -95,10 +100,10 @@ theorem field_ends {s : store} {m : moduleinst} {stack : List val} {held : Array
   obtain ⟨_, _, same⟩ := wrote
   cases same
   exact h
-theorem put_ends {made : Shape} {s : Memory} {m : moduleinst} {stack : List val} (typed : heap.Typed m) (known : heap.makes word made) (type_is : heap.types made.place = some type) (there : s.STRUCTS[address]? = some ⟨type, held⟩)
+theorem put_ends {made : Shape} {s : Memory} {m : moduleinst} {stack : List val} (typed : heap.Typed m) (known : heap.makes word made front) (type_is : heap.types made.place = some type) (there : s.STRUCTS[address]? = some ⟨type, held⟩)
     (h : Within d (s, ⟨locals, m⟩) (pushed (v :: .ref (.REF_STRUCT_ADDR address) :: stack)) (.STRUCT_SET made.place at_ :: rest) after outcome) :
     Within d ({ s with STRUCTS := s.STRUCTS.set! address ⟨type, held.set! at_.toNat (.val v)⟩ }, ⟨locals, m⟩) (pushed stack) rest after outcome := by
-  obtain ⟨_, at_type, in_module, _, few, fields, expands, size, plain⟩ := typed _ _ known
+  obtain ⟨_, at_type, in_module, _, few, fields, expands, size, plain⟩ := typed _ _ _ known
   cases type_is.symm.trans at_type
   exact field_ends in_module expands plain there h
 
@@ -107,7 +112,7 @@ theorem put_ends {made : Shape} {s : Memory} {m : moduleinst} {stack : List val}
 /-- An instance's object, its class and its struct. -/
 theorem Held.instance_ {objects : List Object} (held : Held heap objects globals world s) (stands : Stands heap s (.record word) value [v]) (known : heap.classes.lookup word = some made) :
     ∃ (place : Nat) (address : structaddr) (type : deftype) (vs : List val) (fields : List (String × Value)), value = .object place ∧ v = .ref (.REF_STRUCT_ADDR address) ∧ heap.types made.place = some type ∧ s.placed[place]? = some (address, .record word) ∧
-      objects[place]? = some (.record word fields) ∧ s.STRUCTS[address]? = some ⟨type, (.val (number (.I32 made.tag)) :: vs.map .val).toArray⟩ ∧ vs.length = made.parts.length ∧
+      objects[place]? = some (.record word fields) ∧ s.STRUCTS[address]? = some ⟨type, ((made.front ++ vs).map .val).toArray⟩ ∧ vs.length = made.parts.length ∧
       ∀ (i : Nat) name type, made.fields[i]? = some name → made.parts[i]? = some type → ∃ value v, fields.lookup name = some value ∧ vs[i]? = some v ∧ Stands heap s type value [v] := by
   cases stands with | @record place address _ there =>
   have inside : place < objects.length := held.size ▸ (List.getElem?_eq_some_iff.mp there).1
@@ -171,17 +176,17 @@ theorem Held.made {objects : List Object} {s s' : Memory} (held : Held heap obje
 
 /-- A field written: the object with its new value, every other thing as it was. -/
 theorem Held.written {objects : List Object} {made : Class} {vs : List val} {fields : List (String × Value)} (held : Held heap objects globals world s) (ready : heap.ready s) (known : heap.classes.lookup word = some made) (typed : heap.types made.place = some type)
-    (there : s.placed[place]? = some (address, .record word)) (at_address : s.STRUCTS[address]? = some ⟨type, (.val (number (.I32 made.tag)) :: vs.map .val).toArray⟩) (size : vs.length = made.parts.length)
+    (there : s.placed[place]? = some (address, .record word)) (at_address : s.STRUCTS[address]? = some ⟨type, ((made.front ++ vs).map .val).toArray⟩) (size : vs.length = made.parts.length)
     (holds : ∀ (i : Nat) name type, made.fields[i]? = some name → made.parts[i]? = some type → ∃ value v, fields.lookup name = some value ∧ vs[i]? = some v ∧ Stands heap s type value [v])
-    (apart : made.fields.Nodup) (field_is : made.fields[i]? = some field) (type_is : made.parts[i]? = some one) (stands : Stands heap s one value [v]) (few : i + 1 < 2 ^ 32) :
-    let after := { s with STRUCTS := s.STRUCTS.set! address ⟨type, (Array.set! (.val (number (.I32 made.tag)) :: vs.map .val).toArray (UInt32.ofNat (i + 1)).toNat (.val v))⟩ }
+    (apart : made.fields.Nodup) (field_is : made.fields[i]? = some field) (type_is : made.parts[i]? = some one) (stands : Stands heap s one value [v]) (few : i + made.front.length < 2 ^ 32) :
+    let after := { s with STRUCTS := s.STRUCTS.set! address ⟨type, (Array.set! ((made.front ++ vs).map .val).toArray (UInt32.ofNat (i + made.front.length)).toNat (.val v))⟩ }
     heap.Later s after ∧ Held heap (objects.set place (.record word (Language.Forms.replaced field value fields))) globals world after := by
   intro after
-  have at_i : (UInt32.ofNat (i + 1)).toNat = i + 1 := by rw [UInt32.toNat_ofNat', Nat.mod_eq_of_lt few]
+  have at_i : (UInt32.ofNat (i + made.front.length)).toNat = i + made.front.length := by rw [UInt32.toNat_ofNat', Nat.mod_eq_of_lt few]
   have inside := (Array.getElem?_eq_some_iff.mp at_address).1
-  have new : after.STRUCTS[address]? = some ⟨type, (.val (number (.I32 made.tag)) :: (vs.set i v).map .val).toArray⟩ := by
+  have new : after.STRUCTS[address]? = some ⟨type, ((made.front ++ vs.set i v).map .val).toArray⟩ := by
     simp only [after, at_i, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self_of_lt inside]
-    simp
+    simp [List.set_append_right]
   have other : ∀ place, place ≠ address → after.STRUCTS[place]? = s.STRUCTS[place]? := fun place no => by
     simp only [after, Array.set!_eq_setIfInBounds]; exact Array.getElem?_setIfInBounds_ne (Ne.symm no)
   have others : ∀ {place' entry}, place' ≠ place → s.placed[place']? = some entry → entry.1 ≠ address := fun {place' entry} no there' same => by
