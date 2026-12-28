@@ -1,0 +1,37 @@
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 8 s
+— ran to its end
+✓ a sum regrouped and reordered is Proved
+✓ a bound widened by one is Proved
+✓ two bounds chained are Proved
+✓ a part of a bounded sum is bounded too, Proved
+✓ a bound read from an equation is Proved
+✗ an index in its range keeps its predecessor in range, Proved: got "predecessor: Untested", expected "predecessor: Proved"
+✓ a name's value is known while the block reads on
+✓ a difference is bounded from a hypothesis
+✓ a loop's number lies between its bounds
+✓ a position proved in range from the loop's bounds leaves no check
+✓ a bound no hypothesis gives is not Proved
+✓ a strict bound is one more: n > 0 gives 1 <= n
+✓ a list whose type says it holds an item has a position in range
+✓ facts no number meets prove any comparison
+✓ facts no number meets prove a statement of other numbers
+✓ a nat that is not 0 is above 0
+✓ an unknown a premise gives the value of is put into the goal: x == y gives x * x == y * y
+✓ a common divisor divides the sum, the values put in and the product spread
+✓ one more than twice a number is odd
+✓ an odd number leaves 1 over 2: a premise a != b splits into a < b and b < a
+— took 429 s
+— ran to its end
