@@ -49,7 +49,8 @@ modules_built() (
 			before=$module
 		done
 	} >Makefile
-	make --keep-going --jobs "$LEAN_JOBS" all >"$folder/make.said" 2>&1
+	made() { make --keep-going --jobs "$1" all >>"$folder/make.said" 2>&1; }
+	made "$LEAN_JOBS" || made 1  # a module that found too little memory beside another is taken alone
 )
 # what Lean says of these modules' theorems: the axioms each rests on, or its errors
 theorems_said() {
