@@ -522,7 +522,7 @@ theorem single_stands (zeroed : world.Zeroed) (s : Fin pattern.kinds.length) {si
     rw [call_is] at typed ⊢
     exact ⟨levels_, is, fit, .defeqDF same typed, .ofDefEq same⟩
   exact {
-    ranks := fun shortcut _ _ _ _ _ typed is => by rw [typed.level_of (world := world.computing shortcut) zeroed (declared.type_is case.1) (gathered_ends (gathered_ends (level := pattern.level) rfl)) is]; exact fun _ => rfl
+    ranks := fun other heads _ _ _ _ _ typed is => by rw [typed.level_of (fun counting is => zeroed counting (heads.counting counting is)) (heads.known (declared.type_is case.1)).choose_spec (gathered_ends (gathered_ends (level := pattern.level) rfl)) is]; exact fun _ => rfl
     proof := fun zero _ _ good levels parameters l typed => by rw [(given_ good typed).2.2.2]; exact zero.meant _
     long := fun good _ _ _ typed => (given_ good typed).2.1.trans (by rw [bare]; rfl)
     case_ := fun good levels parameters fields A long count typed => (cased_ good long count typed).1.left

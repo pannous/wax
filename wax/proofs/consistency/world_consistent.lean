@@ -196,6 +196,22 @@ theorem Built.meant {M : Meanings ζ} {given_ : String → Metalean.Level ℓ} {
   have old {n : Nat} {e : Expr ζ ℓ n} (built : Built E e) : Old (.refl : Env.Prefix E E) e := ⟨e, built, Expr.map_refl e⟩
   obtain ⟨before, built, is⟩ := Term.meant_old (pre := .refl) (given_ := given_) (fun part is levels => old (constants part is levels)) (fun count => old (number count)) (fun value => old (text value)) (fun id field => (part id field).imp (fun is {_} e => is e) fun is => ⟨(field - 1).toNat, fun {_} e => is e⟩) (fun id => old (frees id)) fun index => old (bounds index)
   exact (Expr.map_refl before).symm.trans is ▸ built
+/-- Each value a declaration was let in with is one of no ground, closed, and names no level parameter but its declaration's. -/
+theorem World.Grew.values_shut (grew : world.Grew ground all values) : ∀ id value, values id = some value → ¬ ground id ∧ ∀ declared, world.declared id = some declared → value.Shut declared.levels := by
+  induction grew with
+  | start => exact fun _ _ => nofun
+  | wider _ _ fewer ih => exact fun id value is => ⟨(ih id value is).1, fun declared known => (ih id value is).2 _ ((fewer id declared known).resolve_left (ih id value is).1)⟩
+  | @declares _ _ _ id declared _ _ offered _ apart _ _ _ licensed _ ih =>
+    intro other value is
+    by_cases same : other = id
+    · subst same
+      have is : offered = some value := (ite_eq_left rfl).symm.trans is
+      obtain ⟨_, typed, _⟩ := licensed.valued value is
+      refine ⟨apart, fun declared known => ?_⟩
+      cases World.with_here.symm.trans known
+      exact ⟨typed.whole, List.eq_nil_iff_forall_not_mem.mpr fun id inside => typed.known id inside rfl, licensed.owns _ (by simp [is])⟩
+    · have is := (ite_eq_right same).symm.trans is
+      exact ⟨(ih other value is).1, fun declared known => (ih other value is).2 _ ((World.with_apart same).symm.trans known)⟩
 variable {chains : List Links} {layers : List Layer} {equalities : List Equating}
 theorem Built.of {c C : Expr ζ ℓ 0} (typed : E[#t[]] ⊢ c : C) : Built E c := .closed (n := 0) typed
 /-- Each word of the world is an expression that has a type in its environment, or nothing. -/
@@ -273,8 +289,8 @@ theorem World.Linked.lets (linked : world.Linked chains layers equalities) (divi
       cases same; cases known.symm.trans there
       exact .inr (Declared.lone_by (law := false) (offered := none) .supposed (by simp [Term.Owns, Term.parameters, Level.parameters]))
     · exact .inr ((divided.right one among).2.1.lone inside known)) .inr
-/-- No term is a proof of `∀ A: Prop, A` in a world of definitions, laws, opaque values, types whose cases hold nothing or one value of the type itself, types whose fields name types declared before, equalities, quotients, texts and the counts' literals, whatever was promised first, where a value of its type vouches for whatever else is only supposed; nor in one where functions are computed at once besides, whose own values compute to the same. -/
-theorem consistent_world {bound : World} (is : bound.unbound = world) (computed : bound.Computed) (linked : world.Linked chains layers equalities) (divided : world.Divided chains layers equalities parting) (grew : world.Grew (world.basis chains layers equalities parting) all values)
+/-- No term is a proof of `∀ A: Prop, A` in a world of definitions, laws, opaque values, types whose cases hold nothing or one value of the type itself, types whose fields name types declared before, equalities, quotients, texts and the counts' literals, whatever was promised first, where a value of its type vouches for whatever else is only supposed; nor in one where functions are computed at once besides, whose own values compute to the same once what is opaque is opened. -/
+theorem consistent_world {bound : World} (is : bound.unbound = world) (computed : bound.Computed values) (linked : world.Linked chains layers equalities) (divided : world.Divided chains layers equalities parting) (grew : world.Grew (world.basis chains layers equalities parting) all values)
     (vouched : world.Vouched all (fun id => world.block id ≠ none ∨ world.text = some (.constant id []) ∨ ∃ one ∈ parting, id ∈ one.ids) vouching) : ¬ ∃ proof, Typed bound .none proof falsehood := by
   have lets := linked.lets divided grew
   have shut : world.Shut := linked.settled.shut (linked.owned lets)
@@ -326,7 +342,9 @@ theorem consistent_world {bound : World} (is : bound.unbound = world) (computed 
   have self : world.Within world := ⟨fun is => ⟨_, is, .inr rfl⟩, id, id, id, id, id, id, id⟩
   have all_ := rests.all_stand self history reads (grew.typed (Full.is placed.sane) rests self reads)
   subst is
-  have all_ := Stands.bound computed shut (Full.sane placed.sane) all_
+  have shut_values := grew.values_shut
+  have all_ := Stands.bound computed (shut.opened fun id declared value known _ is => (shut_values id value is).2 declared known) (Full.sane placed.sane) all_
+    (Stands.opened all_ fun id declared value known _ is levels long => (reads.each id declared (shut_values id value is).1 known).gives value is levels long)
   rintro ⟨proof, typed⟩
   have proven := (typed.sound shut.bound (fun _ _ _ _ _ _ => all_) (Full.sane placed.sane) .nil (given_ := fun _ => (.zero : Metalean.Level 0)) (free := fun _ => .prop) ⟨fun id _ => all_ id, fun _ _ _ known => by simp [Hypotheses.none] at known⟩).1
   -- and what is read is of the smaller environment, which proves no falsehood

@@ -50,6 +50,12 @@ structure In (world : World) : Prop where
   split : ∃ type k, world.declared c.split = some ⟨["motive level"], type, .recursor ⟨c.truth, [c.no, c.yes], [0, 0], 3, 0, [c.at_truth 0, c.at_truth 1], k⟩⟩
   values : ∀ one ∈ c.values, ∃ type, world.declared one.1 = some ⟨[], type, .value one.2⟩
 variable {c} {world : World}
+/-- They are so where what is opaque is opened. -/
+theorem In.opened {inside : Int → Option Term} (has : c.In world) : c.In (world.opened inside) where
+  counting := has.counting
+  recursor := let ⟨type, k, known⟩ := has.recursor; ⟨type, k, World.opened_still known nofun⟩
+  split := let ⟨type, k, known⟩ := has.split; ⟨type, k, World.opened_still known nofun⟩
+  values := fun one among => let ⟨type, known⟩ := has.values one among; ⟨type, World.opened_still known nofun⟩
 /-- A term computes to this closed one, with no variable supposed. -/
 def Gets (world : World) (one other : Term) : Prop := Becomes world .none one other ∧ other.frees = []
 /-- What functions as written give on arguments put in. -/
@@ -307,16 +313,17 @@ theorem difference_gets (a b : Nat) : Gets world (call c.difference (.numeral a)
 omit has in
 /-- Where the functions computed at once are these, each with its value, computing them at once adds nothing. -/
 theorem In.computed {world : World} {c : Counts} (has : c.In world.unbound) (signs : world.signs = some (word c.natural, word c.negative)) (only : ∀ id kind, world.shortcut id kind →
-    (kind, id) ∈ [(.add, c.add), (.subtract, c.subtract), (.multiply, c.multiply), (.power, c.power), (.equal, c.equals), (.atMost, c.at_most), (.remainder, c.remainder), (.divide, c.divide), (.difference, c.difference)]) : world.Computed := fun id kind counting known counts => by
+    (kind, id) ∈ [(.add, c.add), (.subtract, c.subtract), (.multiply, c.multiply), (.power, c.power), (.equal, c.equals), (.atMost, c.at_most), (.remainder, c.remainder), (.divide, c.divide), (.difference, c.difference)]) {inside : Int → Option Term} : world.Computed inside := fun id kind counting known counts => by
   have among := only id kind known
   cases (show world.counting = some c.counting from has.counting).symm.trans counts
   have valued : ∃ value, (id, value) ∈ c.values := by
     simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at among
     rcases among with ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> exact ⟨_, by unfold Counts.values; repeat (first | exact .head _ | apply List.Mem.tail)⟩
-  obtain ⟨value, inside⟩ := valued
-  obtain ⟨type, declared⟩ := has.values _ inside
-  refine ⟨type, value, declared, fun a b result gives => ?_⟩
-  suffices Gets world.unbound (Counts.call id (.numeral a) (.numeral b)) result from this.1
+  obtain ⟨value, among_⟩ := valued
+  obtain ⟨type, declared⟩ := has.values _ among_
+  refine ⟨_, declared, rfl, fun a b result gives => ?_⟩
+  have has := has.opened (inside := inside)
+  suffices Gets (world.unbound.opened inside) (Counts.call id (.numeral a) (.numeral b)) result from this.1
   rw [signs] at gives
   cases gives with
   | sum is => simp at among; subst among; exact (add_gets has a b).onward (literal has is)

@@ -63,10 +63,20 @@ inductive Unfolds (E : Env ζ) {ℓ n : Nat} (Γ : Ctx ζ ℓ 0 n) (part : Nat �
       Unfolds E Γ part proof done (left + 1) (.forallE domain body) result
 /-- The world with these functions computed at once, whatever others were. -/
 def World.computing (world : World) (shortcut : Int → Shortcut → Prop) : World := { world with shortcut }
+/-- One world declares this id at the levels and with the type that the other does, and its counts are the other's. -/
+structure World.Heads (other world : World) (id : Int) : Prop where
+  head : (other.declared id).map (fun declared => (declared.levels, declared.type)) = (world.declared id).map fun declared => (declared.levels, declared.type)
+  counting : ∀ counting, other.counting = some counting → world.counting = some counting
+theorem World.Heads.same {world : World} {id : Int} : world.Heads world id := ⟨rfl, fun _ is => is⟩
+theorem World.Heads.known {other world : World} {id : Int} (heads : other.Heads world id) {names : List String} {type : Term} {kind : Kind} (known : world.declared id = some ⟨names, type, kind⟩) : ∃ kind, other.declared id = some ⟨names, type, kind⟩ := by
+  have same := heads.head
+  rw [known, Option.map_some] at same
+  obtain ⟨⟨_, _, kind⟩, is, same⟩ := Option.map_eq_some_iff.mp same
+  cases same; exact ⟨kind, is⟩
 /-- How a type of one case and no index stands. -/
 structure Single.Stands (ℓ : Nat) (E : Env ζ) (M : Meanings ζ) (world : World) (id : Int) (single : Single) (level : Level) : Prop where
-  /-- the level it lies in, given its own, whatever is computed at once -/
-  ranks : ∀ shortcut (h : Hypotheses) levels parameters sort level', Typed (world.computing shortcut) h ((Term.constant id levels).applied parameters) sort → Becomes (world.computing shortcut) h sort (.sort level') → level'.Same (level.given single.levels levels)
+  /-- the level it lies in, given its own, whatever else computes -/
+  ranks : ∀ other : World, other.Heads world id → ∀ (h : Hypotheses) levels parameters sort level', Typed other h ((Term.constant id levels).applied parameters) sort → Becomes other h sort (.sort level') → level'.Same (level.given single.levels levels)
   proof : level.Same .zero → ∀ {n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ levels parameters l, E[Γ] ⊢ M.call id levels parameters : .sort l → l = .zero
   long : ∀ {n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ levels parameters l, E[Γ] ⊢ M.call id levels parameters : .sort l → parameters.length = single.parameters
   /-- its case makes values of it -/

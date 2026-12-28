@@ -210,6 +210,24 @@ theorem Typed.whole {h : Hypotheses} {t type : Term} : Typed world h t type → 
   | .letIn type _ value _ body => by have := Term.loose_placed (by rw [body.whole]); simp [Term.loose, type.whole, value.whole]; omega
   | .number is _ => (Term.count_whole is).1
   | .field of _ _ _ _ _ _ _ => of.whole
+theorem Term.frees_placed {values : List Term} {t : Term} {id : Int} : ∀ {depth : Nat}, id ∈ t.frees → id ∈ (t.placed values depth).frees := by
+  induction t with
+  | free => exact fun is => is
+  | apply _ _ ih jh | lambda _ _ ih jh | pi _ _ ih jh => exact fun is => List.mem_append.mpr ((List.mem_append.mp is).imp ih jh)
+  | letIn _ _ _ ih jh kh => exact fun is => List.mem_append.mpr ((List.mem_append.mp is).imp (fun is => List.mem_append.mpr ((List.mem_append.mp is).imp ih jh)) kh)
+  | projection _ _ _ ih => exact fun is => ih is
+  | _ => exact fun is => nomatch is
+theorem Fresh.bodied {h : Hypotheses} {key : Int} {domain body : Term} (fresh : Fresh h key domain [body]) : ∀ id ∈ body.frees, h id ≠ none := fun id is => by
+  obtain ⟨_, _, known⟩ := fresh.apart body (by simp) id (.named is); rw [known]; nofun
+/-- What is typed names no variable without a type. -/
+theorem Typed.known {h : Hypotheses} {t type : Term} : Typed world h t type → ∀ id ∈ t.frees, h id ≠ none
+  | .free known, _, is => by cases List.mem_singleton.mp is; rw [known]; nofun
+  | .sort, _, is | .constant _ _, _, is | .text _, _, is => nomatch is
+  | .apply f _ _ a _, id, is => (List.mem_append.mp is).elim (f.known id) (a.known id)
+  | .lambda domain _ fresh _, id, is | .pi domain _ fresh _ _ _, id, is => (List.mem_append.mp is).elim (domain.known id) (fresh.bodied id)
+  | .letIn type _ value _ body, id, is => (List.mem_append.mp is).elim (fun is => (List.mem_append.mp is).elim (type.known id) (value.known id)) fun is => body.known id (Term.frees_placed is)
+  | .number (literal := literal) is _, _, inside => by cases literal <;> first | (simp [Term.count] at is; done) | cases inside
+  | .field of _ _ _ _ _ _ _, id, is => of.known id is
 /-- What is given to something has a type only where that does. -/
 theorem Typed.applied_head {h : Hypotheses} {args : List Term} : ∀ {f type : Term}, Typed world h (f.applied args) type → ∃ type', Typed world h f type' := by
   induction args with
@@ -387,7 +405,7 @@ theorem Becomes.sound (shut : world.Shut) (takes : Takes ℓ E M world) (sane : 
     · obtain ⟨_, t_⟩ := one_.regular
       have type_ := sp t_
       rw [Term.call_means] at type_
-      have is := single.eta plain (fun zero => level ((single.ranks world.shortcut _ _ _ _ _ lies sort).then zero.given)) good _ _ _ (single.long good _ _ _ type_.right) (.defeqDF type_ one_)
+      have is := single.eta plain (fun zero => level ((single.ranks world .same _ _ _ _ _ lies sort).then zero.given)) good _ _ _ (single.long good _ _ _ type_.right) (.defeqDF type_ one_)
       rw [Term.call_means, List.map_append, List.map_map]
       exact (is.left.uniqTy sane good typed).conv is
   | .only (facts := facts) (levels := levels) (parameters := parameters) known k case_ typed is reached made same, whole, holds, held => by
@@ -703,7 +721,7 @@ theorem Typed.sound (shut : world.Shut) (takes : Takes ℓ E M world) (sane : E 
     have whole : start.loose = 0 := Nat.le_zero.mp (Term.placed_loose whole_parameters (by have := Term.under_loose (t := single.type.given single.levels levels) (count := single.parameters) (depth := 0) (by rw [Term.given_loose, closed.whole]); omega))
     have frees : ∀ id ∈ start.frees, id ∈ ((Term.constant owner levels).applied parameters).frees := fun id is => (Term.placed_frees is).elim (fun is => by have := Term.under_frees is; simp [Term.given_frees, closed.bare] at this) fun is => Term.applied_frees.mpr (.inr is)
     have hs : Holds E M world given_ Γ free h start := ⟨.of fun _ is => (Term.placed_rests is).elim (fun is => bp.brought (Term.applied_rests.mpr (.inl rfl)) (.fields known (Term.given_rests.mp (Term.under_rests is)))) fun is => bp.each (Term.applied_rests.mpr (.inr is)), held.fewer frees⟩
-    obtain ⟨unfolds, wr, fr, br⟩ := fielded.sound shut takes sane good (proof' := level.Same .zero) (fun zero => (stands.ranks world.shortcut _ _ _ _ _ lies sort).then zero.given) whole hs isof.whole ho own
+    obtain ⟨unfolds, wr, fr, br⟩ := fielded.sound shut takes sane good (proof' := level.Same .zero) (fun zero => (stands.ranks world .same _ _ _ _ _ lies sort).then zero.given) whole hs isof.whole ho own
     refine ⟨?_, wr, fun _ is => (fr _ is).elim (fun is => Reached.part (one := of) (other := .projection owner (place + 1) of) (fun _ among => among) ((reached _ (frees _ is)).within rt)) fun is => .named is, br⟩
     rw [Term.call_means] at type_
     refine stands.unfolds good _ _ _ _ _ (by simpa using long) (.defeqDF type_ of_) ?_

@@ -390,4 +390,20 @@ theorem functions_in : functions.In reckoning where
     rcases among with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩
 /-- So seven by three is two, by the rules that open definitions and take counts apart. -/
 theorem seven_by_three : Becomes reckoning .none (Counts.call functions.divide (.numeral 7) (.numeral 3)) (.numeral 2) := (Counts.divide_gets functions_in 7 3).1
+/-- The quotient function in a pair, beside a count. -/
+def kept : Term := (Term.constant 17 [.zero]).applied [.pi (.constant 5 []) (.pi (.constant 5 []) (.constant 5 [])), .constant 5 [], .constant functions.divide [], .constant 6 []]
+/-- That world with the pair kept opaque, and a function that takes the first out of it. -/
+def keeping : World := { reckoning with declared := fun id => if id = 70 then some ⟨[], .sort .zero, .opaque⟩ else if id = 71 then some ⟨[], .sort .zero, .value (.projection 16 1 (.constant 70 []))⟩ else reckoning.declared id }
+/-- Once the pair is opened it computes as the function in it does, so `World.Computed` holds of such a function too. -/
+theorem kept_seven_by_three : Becomes (keeping.opened fun id => if id = 70 then some kept else none) .none (Counts.call 71 (.numeral 7) (.numeral 3)) (.numeral 2) := by
+  have has : functions.In keeping := {
+    counting := rfl
+    recursor := ⟨_, _, rfl⟩
+    split := ⟨_, _, rfl⟩
+    values := fun one among => by
+      simp only [Counts.values, List.mem_cons, List.not_mem_nil, or_false] at among
+      rcases among with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩ }
+  have bare {next : Term} (none_ : next.frees = []) {one : Term} : ∀ id ∈ next.frees, Reached .none one id := by rw [none_]; exact fun _ => nofun
+  refine .past (bare rfl) (.apply (.apply (.past (bare rfl) (.delta rfl rfl) (.past (bare rfl) (.projection (.delta rfl rfl)) ?_)) (.here _)) (.here _)) (Counts.divide_gets has.opened 7 3).1
+  exact .field (single := ⟨2, 17, 2, ["u"], _, _⟩) (place := 0) (parameters := [.pi (.constant 5 []) (.pi (.constant 5 []) (.constant 5 [])), .constant 5 []]) (fields := [.constant functions.divide [], .constant 6 []]) rfl rfl rfl rfl
 end Language.Kernel

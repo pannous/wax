@@ -319,9 +319,10 @@ theorem single_stands (zeroed : world.Zeroed)
     rw [at_place, ite_eq_left long] at this
     rw [this]; exact word_closed
   exact {
-    ranks := fun shortcut _ _ _ _ _ typed is => by
-      obtain ⟨_, rfl⟩ := typed.level_is (world := world.computing shortcut) zeroed declared.type_is
-      cases is.sort_still (world := world.computing shortcut) zeroed rfl; exact fun _ => rfl
+    ranks := fun other heads _ _ _ _ _ typed is => by
+      have zeroed : other.Zeroed := fun counting is => zeroed counting (heads.counting counting is)
+      obtain ⟨_, rfl⟩ := typed.level_is zeroed (heads.known declared.type_is).choose_spec
+      cases is.sort_still zeroed rfl; exact fun _ => rfl
     proof := fun zero _ _ good levels parameters l typed => type_level at_ sane right declared alone read counted good zero _ _ _ typed
     long := fun good _ _ _ typed => by rw [(alone_ good typed).2]; rfl
     case_ := fun good levels parameters fields A none_ none_' typed => by
