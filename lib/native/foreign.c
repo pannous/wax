@@ -83,15 +83,11 @@ int32_t handle_known(int32_t id) { return id >= 0 && (uint32_t)id <= handle_coun
 void* handle_pointer(int32_t id) { return id > 0 && (uint32_t)id <= handle_count ? handles[id - 1] : NULL; }
 
 // what a host word allocated given back, zeroed: the arena past its top stays as fresh memory is, so an allocate after
-// a host word (warp test's slots after test-list ran) never starts with an earlier word's bytes. What arena_kept
-// kept stays; nothing calls it today
-static uint32_t arena_floor;
-void arena_kept(void) { arena_floor = *w2c_program_arena(running_wasi->program); }
+// a host word (warp test's slots after test-list ran) never starts with an earlier word's bytes
 static void arena_given_back(struct w2c_wasi__snapshot__preview1* wasi, uint32_t before) {
 	uint32_t* top = w2c_program_arena(wasi->program);
-	uint32_t kept = before > arena_floor ? before : arena_floor;
-	if (*top > kept) memset(at(wasi, kept), 0, *top - kept);
-	*top = kept;
+	if (*top > before) memset(at(wasi, before), 0, *top - before);
+	*top = before;
 }
 // A host word a program defines for a module it runs through wasmtime's C API (core/native/driver.warp
 // host_words_defined): a wasmtime_func_callback_t whose data is the word's number. The values (wasmtime_val_t, VALUE_BYTES
