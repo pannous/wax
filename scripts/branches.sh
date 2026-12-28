@@ -28,8 +28,8 @@ now=$(date +%s)
 
 # how many of a branch's commits main lacks, counted by patch, so a commit landed under another hash counts as landed
 unlanded() { git cherry "$MAIN" "$1" 2>/dev/null | grep -c '^+'; }
-# a branch of someone's work: not main, the cloud's runs, nor release-<version>, which stays on a release's commit
-is_work() { case $1 in main|origin|origin/HEAD|"$MAIN"|origin/cloud-*|origin/land-cloud-*|origin/suite-running|release-[0-9]*|origin/release-[0-9]*) return 1 ;; esac; }
+# a branch of someone's work: not main, the cloud's runs, nor a release's own: release-<version> and release-check, its rehearsal
+is_work() { case $1 in main|origin|origin/HEAD|"$MAIN"|origin/cloud-*|origin/land-cloud-*|origin/suite-running|release-[0-9]*|origin/release-[0-9]*|release-check|origin/release-check) return 1 ;; esac; }
 kept() { local tree; for tree in "${KEPT_TREES[@]}"; do [ "$1" = "$tree" ] && return 0; done; return 1; }
 # a branch made from main with no commit of its own yet: a worker's fresh start, never landed work
 FIRST_PARENTS_READ=3000
