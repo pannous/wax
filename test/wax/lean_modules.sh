@@ -35,16 +35,17 @@ forms_module() {
 modules_built() (
 	cd "$modules" || exit 1
 	local module imported before=
+	# each module after one it imports
+	for module in *.lean; do
+		for imported in $(sed -nE 's/^(public )?import //p' "$module"); do
+			[ ! -f "$imported.lean" ] || echo "$imported ${module%.lean}"
+		done
+	done >imports
 	{
 		echo "all: $(printf '%s ' *.lean | sed 's/\.lean /.olean /g')"
 		printf '%%.olean: %%.lean\n\t@LEAN_PATH="%s:." lean -R . -o $@ $< >$*.said 2>&1\n' "$wasmpi"
-		for module in *.lean; do
-			for imported in $(sed -nE 's/^(public )?import //p' "$module"); do
-				[ ! -f "$imported.lean" ] || echo "${module%.lean}.olean: $imported.olean"
-			done
-		done
-		for module in "${large[@]}"; do
-			[ -f "$module.lean" ] || continue
+		sed -E 's/(.*) (.*)/\2.olean: \1.olean/' imports
+		for module in $(tsort imports | /usr/bin/grep -xF "$(printf '%s\n' "${large[@]}")"); do  # in the order they import each other
 			[ -z "$before" ] || echo "$module.olean: | $before.olean"
 			before=$module
 		done
