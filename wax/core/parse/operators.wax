@@ -73,7 +73,7 @@ operated_form(language: Language, n: Node) as Node := match n {
 	List(items, bracket, Space) => in_brackets(phrase_read(language, tokens_of(language, items)), bracket)
 	# a row led by a block rule's word, `for key, value in m: print key`, gives its last item the colon block
 	List(items, Bracket.None, Comma) => {
-		before = items[.. #items - 1].map(item => operated(language, item))
+		before = before_last(items).map(item => operated(language, item))
 		led = rule_led(language, phrase_items(items#1))
 		last = colon_block(language, phrase_items(items.last), led) ?? operated(language, items.last)
 		definition_row(language, before + [last])
@@ -95,7 +95,7 @@ definition_row(language: Language, items: list<Node>) as Node := {
 	groups: list<Node> = []
 	for item in items {
 		joins = groups is not empty and not defines(language, item)
-		groups = if joins then groups[.. #groups - 1] + [joined(language, groups.last, item)] else groups + [item]
+		groups = if joins then before_last(groups) + [joined(language, groups.last, item)] else groups + [item]
 	}
 	if #groups == 1 then groups#1 else comma_row(groups)
 }
@@ -124,7 +124,7 @@ joined(language: Language, definition: Node, item: Node) as Node := match defini
 last_joined(language: Language, n: Node, item: Node) as Node := match n {
 	List(items, Bracket.None, Space) => {
 		last = last_joined(language, items.last, item)
-		phrase_list(items[.. #items - 1] + [last])
+		phrase_list(before_last(items) + [last])
 	}
 	List(items, Bracket.None, Comma) => comma_row(items + [item])
 	# a group that gathers takes the items after it into its right operand: `! IO, FFI` claims IO and FFI, as `! (IO FFI)` does
@@ -428,7 +428,7 @@ separator_of(use: Use) as Separator := if use.group == juxtaposition_group then 
    (wiki/significant-whitespace.md) */
 juxtaposed(left: Node, right: Node, separator: Separator) as Node := match left {
 	List(items, Bracket.None, joined) => {
-		if joined == separator then List(items[.. #items - 1] + followed(items.last, right), Bracket.None, separator)
+		if joined == separator then List(before_last(items) + followed(items.last, right), Bracket.None, separator)
 		else List([left, right], Bracket.None, separator)
 	}
 	_ => { parts = followed(left, right); if #parts == 1 then parts#1 else List(parts, Bracket.None, separator) }

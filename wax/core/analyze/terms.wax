@@ -316,7 +316,7 @@ place_function(family: Declaration, at: int, before: list<Term>, part: Term, s: 
 	definition = nearest_function(name, s) ?? return ø
 	place = match after_arguments(family.type, before).shape { Pi(binder, domain, body) => domain; _ => ø }
 	parameters = arrow_parts(place ?? return ø)
-	instance_entered(function_typed(definition, parameters.take(#parameters - 1), s, definition.definer), instances_keyed(s.functions), s)
+	instance_entered(function_typed(definition, before_last(parameters), s, definition.definer), instances_keyed(s.functions), s)
 }
 # The nearest function of a name is the program's own before the library's (wiki/use.md "which word a name means").
 nearest_function(name: text, s: TypingState) as Signature? := definitions_named(name, s).reverse.find(each => each.kind == DefinitionKind.Function)
@@ -962,7 +962,7 @@ derived_test(type: Term, a: Term, b: Term, x: Entering) as Term? := {
    with: on two ints int's meaning, as every int meaning takes two; on a refinement of int, a machine word, the row
    itself, whose meaning an axiom beside it states (types/words.wax) */
 row_constant(operation: text, types: list<Term?>, written: list<Term?>) as Term := {
-	type = types.take(#types - 1).reverse.fold(types.last!, (body, parameter) => pi("_", parameter!, body))
+	type = before_last(types).reverse.fold(types.last!, (body, parameter) => pi("_", parameter!, body))
 	name = row_name(operation, written)
 	meaning = if #written == 3 and written.take(2).all(part => part == INT_TERM) then int_meaning(TYPES.environment, operation) else ø
 	if named_id(TYPES.environment, name) == ø {

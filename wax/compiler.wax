@@ -135,7 +135,7 @@ uncalled(modules: list<Module>) as list<Signature> := {
 unneeded_uses(modules: list<Module>) as list<Node> := {
 	program = modules.last
 	if not runs_statements(program.code) { return [] }
-	named = typed_names(modules) + nodes_in(program.code).filter(n => n is symbol or n is text).map(n => text(n))
+	named = typed_names(modules) + nodes_in(program.code).filter(n => n is symbol or n is text).map(text)
 	top_level_statements(program.code).filter(statement => is_use(statement) and not files_named(statement, ModuleWord.Use).any(file => is_needed(file, named, modules)))
 }
 # whether code naming these words needs the module of a file: one of its words, what it or a module it uses runs or declares, or what it holds unseen

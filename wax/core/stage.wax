@@ -99,6 +99,9 @@ refitted(built: Node, original: Node) as Node := {
 	with_facts_of(positioned_like(built, original), original)
 }
 
+# a list without its last item
+before_last(xs: list<T>) as list<T> := xs.take(#xs - 1)
+
 /* n with each fact of the original whose name it holds no fact of: what n learned itself wins; Empty carries none, and
    no node its term, which is derived from its own parts */
 with_facts_of(n: Node, original: Node) as Node := {

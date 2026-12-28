@@ -145,7 +145,7 @@ compiled_once(module: Module, typed_code: list<Node>) as list<Signature> := {
    a name the program defines itself is refused */
 library_exports(modules: list<Module>) as list<Signature> := {
 	own = modules.last.signatures.filter(is_function).map(signature => signature.name)
-	exported = modules.take(#modules - 1).flat_map(module => module.signatures.filter(signature => fact_items(module.code, EXPORTS).map(name => text(name)).contains(signature.name)))
+	exported = before_last(modules).flat_map(module => module.signatures.filter(signature => fact_items(module.code, EXPORTS).map(text).contains(signature.name)))
 	for signature in exported.filter(signature => own.contains(signature.name)) {
 		refused(signature.definer, "the program and a module it uses both export ${signature.name}: rename one")
 	}
@@ -292,7 +292,7 @@ library_section(folder: text) as list<int> := if (folder + "/").ends_with("/" + 
 # what the module declares that a later line of the console may use or replace (native/console.wax); its values are exports
 declared_section(module: Module) as list<int> := {
 	declared = module.signatures.filter(signature => not is_value(signature) or has_fact(signature.definer, TYPE_NAMED)).map(declared_line)
-	used = top_level_statements(module.code).filter(is_use).map(statement => text(statement)).filter(line => not line.contains(MODULE_ENDING))
+	used = top_level_statements(module.code).filter(is_use).map(text).filter(line => not line.contains(MODULE_ENDING))
 	custom_section(DECLARED_SECTION, (declared + used).join("\n").bytes)
 }
 declared_line(signature: Signature) as text := if is_function(signature) then "${signature.name}(${signature.parameters.map(type => if type == ø then ANY_TYPE else type_text(type)).join(", ")})" else signature.name

@@ -33,12 +33,12 @@ chained(n: Node) as list<Node> := match n {
 	Call(sign, parts) => if #parts < 2 then [n] else if text(sign) == JOIN_SIGN then parts.flat_map(chained) else if text(sign) == ARM_SIGN then chained(parts#1) + [sign, parts#2] else [n]
 	Key(before, Colon, type) => {
 		parts = chained(before)
-		parts[0 .. #parts - 1] + [Key(parts.last, Colon, chained(type)#1)] + chained(type)[1 ..]
+		before_last(parts) + [Key(parts.last, Colon, chained(type)#1)] + chained(type)[1 ..]
 	}
 	_ => [n]
 }
 # the pieces after `is`, whose last operand holds the words after it too, `"v" + (n then print n)`
-pieces_tested(parts: list<Node>) as Node := match parts.last { List(words, Bracket.None, Space) => List([pieces_of(parts[0 .. #parts - 1] + [words#1])] + words[1 ..], Bracket.None, Space); _ => pieces_of(parts) }
+pieces_tested(parts: list<Node>) as Node := match parts.last { List(words, Bracket.None, Space) => List([pieces_of(before_last(parts) + [words#1])] + words[1 ..], Bracket.None, Space); _ => pieces_of(parts) }
 # A piece stands first and last, "" beside a hole there, and between two holes.
 pieces_of(parts: list<Node>) as Node := {
 	ordered = (if parts#1 is Text then [] else [Text("")]) + parts.map(hole_typed) + (if parts.last is Text then [] else [Text("")])

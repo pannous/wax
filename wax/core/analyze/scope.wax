@@ -538,7 +538,7 @@ letter_value(parameters: list<Node>, letter: text) as Node := {
 	parameter_written(equated_side(parameters#at, letter)!, IT_WORD, parameter_name(parameters#at))
 }
 condition_letters(parameter: Node, scope: Scope) as list<text> := match parameter {
-	Key(name, Colon, type) => nodes_in((subset_written(type) ?? return [])#2).filter(n => n is symbol and #text(n) == 1 and is_name_char(text(n)) and named_in(scope, text(n)) is empty).map(n => text(n)).filter(letter => not function_names(type).contains(letter))
+	Key(name, Colon, type) => nodes_in((subset_written(type) ?? return [])#2).filter(n => n is symbol and #text(n) == 1 and is_name_char(text(n)) and named_in(scope, text(n)) is empty).map(text).filter(letter => not function_names(type).contains(letter))
 	_ => []
 }
 # the names the functions within code declare, `x` of `it.all(x => x > 0)`
@@ -565,9 +565,9 @@ body_bound(parameters: List, body: Node, scope: Scope, depth: int, result: Node?
 body_scope(parameters: List, scope: Scope, depth: int, result: Node? = ø) as Scope := lettered(within(scope, parameter_definitions(parameters, depth + 1) + receiver_fields(parameters, scope, depth + 1)), items_of(parameters).map(p => declared_type(p) ?? Empty) + [result ?? Empty])
 /* a scope that knows the letters its function's types write, its parameters' and its result's: `R` of
    `equals(a: quotient(T, R), …)`, `U` of `list(xs: list<T>): list<U>` */
-lettered(scope: Scope, types: list<Node>) as Scope := Scope(scope.layers, scope.looped, scope.standard, scope.declaring, scope.letters + types.flat_map(type => nodes_in(type).filter(n => n is symbol and is_letter_text(text(n))).map(n => text(n))))
+lettered(scope: Scope, types: list<Node>) as Scope := Scope(scope.layers, scope.looped, scope.standard, scope.declaring, scope.letters + types.flat_map(type => nodes_in(type).filter(n => n is symbol and is_letter_text(text(n))).map(text)))
 # a scope that knows the parameters these records' headers name, `p` of `enum Decidable(p: Prop)`, as its recursor's types write them
-headers_known(scope: Scope, records: list<Node>) as Scope := Scope(scope.layers, scope.looped, scope.standard, scope.declaring, scope.letters + records.flat_map(record_letters).map(letter => text(letter)))
+headers_known(scope: Scope, records: list<Node>) as Scope := Scope(scope.layers, scope.looped, scope.standard, scope.declaring, scope.letters + records.flat_map(record_letters).map(text))
 /* A Try's handler, run in place: its parameter, the caught Error, one more of the function around it, which its body
    reads and returns from as its own */
 handler_bound(handler: Fn, scope: Scope, depth: int) as Node := match handler { Fn(parameters, body) => {

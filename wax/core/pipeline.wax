@@ -218,7 +218,7 @@ lowered_module(language: Language, module: Module, modules: list<Module>, types:
 }
 # the modules a declared module uses, of a standard module it names without its `use` only the words it names, then the words these add to
 modules_of_uses(language: Language, module: Module, modules: list<Module>) as list<Module> := {
-	used = module.uses.map(file => narrowed(module_of(file, modules), module.named.filter(name => file in standard_sources(name)).map(name => text(name))))
+	used = module.uses.map(file => narrowed(module_of(file, modules), module.named.filter(name => file in standard_sources(name)).map(text)))
 	added = words_added_to(language, module, used)
 	used + keys(added).map(file => narrowed(module_of(file, modules), added[file]))
 }
@@ -247,7 +247,7 @@ standard_brought(language: Language, modules: list<Module>, named: list<Node>) a
 # the names code binds to a standard module's word, those of a parameter's default too
 standard_named(n: Node) as list<Node> := if is_kind_word(fact_of(n, BINDING), Standard) then [n] else (direct_parts(n) + if has_fact(n, DEFAULT) then [fact_of(n, DEFAULT)!] else []).flat_map(standard_named)
 # The modules to which a standard word is bound.
-standard_sources(name: Node) as list<text> := fact_items(name, DEFINED_AT).map(file => text(file))
+standard_sources(name: Node) as list<text> := fact_items(name, DEFINED_AT).map(text)
 # a module using the standard modules whose words it names, seeing those words alone
 standard_used(module: Module, named: list<Node>) as Module := if named is empty then module else Module(module.file, module.code, module.uses + named.flat_map(standard_sources).unique, module.signatures, module.named + named)
 /* the library a module is bound inside: the types module's declarations, except in the types module, which declares them
@@ -259,7 +259,7 @@ modules_prepared(language: Language, preparing: list<Module>, modules: list<Modu
 /* a used module's definitions are typed, and so emitted, once something calls them, as the types module's are; the
    program's own and the exports always are */
 called_only(module: Module, statements: list, program: text) as list := {
-	exported = fact_items(module.code, EXPORTS).map(name => text(name))
+	exported = fact_items(module.code, EXPORTS).map(text)
 	statements.map(statement => if statement is Define and module.file != program and not exported.contains(text(defined_name(statement))) then with_fact(statement, TYPED_WHEN_CALLED, True) else statement)
 }
 /* the types module's code after the modules it uses, whose words only the types module sees: its functions bound once
@@ -314,7 +314,7 @@ typed_modules(language: Language, modules: list<Module>, types: Module, program:
 	}
 }
 # This returns the modules' files, the files each uses and the standard words each sees as one text.
-modules_said(modules: list<Module>) as text := modules.map(module => "${module.file} ${(module.uses + module.named.map(name => text(name))).unique.join(" ")}").join("\n")
+modules_said(modules: list<Module>) as text := modules.map(module => "${module.file} ${(module.uses + module.named.map(text)).unique.join(" ")}").join("\n")
 # This maps each module's file to the files it uses.
 files_used(modules: list<Module>) as map<text, list<text>> := {
 	used: map<text, list<text>> = {}

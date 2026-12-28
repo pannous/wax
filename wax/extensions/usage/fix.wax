@@ -188,7 +188,7 @@ dotted_name(module: text, statement: Node, file: text) as text? := {
 	# A name never climbs above the folder where wax fix runs.
 	if normalized_path(module).starts_with("/") { return ø }
 	parts = normalized_path(module).split("/")
-	words = parts.take(#parts - 1) + [parts.last.split(".")#1]
+	words = before_last(parts) + [parts.last.split(".")#1]
 	for count in (1 to #words).reversed() {
 		tried = words.drop(#words - count)
 		named = if tried.all(is_plain_name) and not (tried#1 == WAX_IN_TREE and holds(parts.take(#parts - count + 1), file)) then try {

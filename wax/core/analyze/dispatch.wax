@@ -363,7 +363,7 @@ CHOICES := "choices"
 chained(choices: list<Choice>, last: Node, at: Node) as Node := {
 	if choices is empty { return last }
 	tried = (choice: Choice, code: Node, otherwise: Node) => placed_like(If(all_passing(choice.tests, at), code, otherwise), at)
-	before = choices.take(#choices - 1).map(choice => tried(choice, placed_like(Return(choice.code), at), Empty()))
+	before = before_last(choices).map(choice => tried(choice, placed_like(Return(choice.code), at), Empty()))
 	with_fact(placed_like(Block(before + [tried(choices.last, choices.last.code, last)]), at), CHOICES, True)
 }
 # This test passes once all of these pass, trying each only after the ones before it.

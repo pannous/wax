@@ -19,7 +19,7 @@ use types.effects
 use types.questions
 
 # The effect names follow their defined order.
-EFFECT_NAMES := EFFECT_ORDER.map(effect => text(effect))
+EFFECT_NAMES := EFFECT_ORDER.map(text)
 # A claim may name an effect or Pure, which comes first.
 CLAIM_WORDS := [PURE_WORD] + EFFECT_NAMES
 # A claim may also name an effect by another word, read as that effect with a note.
@@ -117,7 +117,7 @@ effects_written(s: TypingState, statements: list) := {
 	for typed in s.functions.filter(typed => typed.define is Define and fact_of(typed.define, EFFECTS) == ø) {
 		found = shown_of(instance_key(typed), joining)
 		typed.define = with_fact(typed.define, EFFECTS, Text(effects_text(found, failing_claim(own_of(instance_key(typed), joining), typed))))
-		counted = if found is empty then [PURE_WORD] else found.map(effect => text(effect))
+		counted = if found is empty then [PURE_WORD] else found.map(text)
 		for effect in counted { TYPES.effects[effect] = (TYPES.effects.get(effect) ?? 0) + 1 }
 	}
 }
@@ -270,7 +270,7 @@ parameters_of(typed: TypedFunction) as list := match typed.define {
 	Define(name, parameters, body) => items_of(parameters)
 	_ => []
 }
-parameter_names(typed: TypedFunction) as list<text> := parameter_nodes(typed).map(word => text(word))
+parameter_names(typed: TypedFunction) as list<text> := parameter_nodes(typed).map(text)
 # a foreign function's claim taken as its own effects, a `Fail(b)` failing only where its parameter b is 0
 claimed_own(claim: Node, typed: TypedFunction, own: Own) := {
 	own.effects = effects_named(effect_words(claim))
@@ -301,11 +301,11 @@ effects_named(words: list<text>) as list<Effect> := words.flat_map(word => if EF
 effect_words(claim: Node) as list<text> := claim_words(claim).filter(word => not fails_by(claim).contains(word))
 claim_words(claim: Node) as list<text> := match claim {
 	Call(called, arguments) => [text(called)] + arguments.flat_map(claim_words)
-	_ => items_or_one(claim).map(word => text(word))
+	_ => items_or_one(claim).map(text)
 }
 # A claim's `Fail(b, …)` names the parameters that may cause it to fail.
 fails_by(claim: Node) as list<text> := match claim {
-	Call(called, arguments) => if text(called) == text(Effect.Fail) and not arguments.any(word => EFFECT_NAMES.contains(text(word))) then arguments.map(word => text(word)) else arguments.flat_map(fails_by)
+	Call(called, arguments) => if text(called) == text(Effect.Fail) and not arguments.any(word => EFFECT_NAMES.contains(text(word))) then arguments.map(text) else arguments.flat_map(fails_by)
 	_ => []
 }
 # whether a loop is proved to end, the term maker's to prove (types.wax TermMaker ends): with none, no loop is

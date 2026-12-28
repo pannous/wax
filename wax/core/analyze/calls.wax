@@ -157,7 +157,7 @@ call_typed(n: Node, called: Node, arguments: list, s: TypingState, f: TypeFrame,
 	if text(called) == UNITS_OF_WORD { return units_typed(n, typed_form(arguments#1, s, f, ø), text(arguments#2) + PLURAL_ENDING, s, f) }
 	if QUESTION_WORDS.any(word => question_word(called, word)) { return answered(n, text(called), arguments#1, s, f) }
 	# a proof's `by f, g` is of the statement wanted, which its laws make hold (wiki/proof.md); a step's `b by f`, a value before its laws, states nothing outside its chain
-	if question_word(called, BY_WORD) and arguments.any(law => law is Call or VARIABLE_KINDS.any(kind => is_bound(law, kind))) { refused(n, "a by step stands in a chain; state it as a law: law …: … == ${written_span(arguments#1) ?? text(arguments#1)} := by ${arguments.drop(1).map(law => text(law)).join(", ")}") }
+	if question_word(called, BY_WORD) and arguments.any(law => law is Call or VARIABLE_KINDS.any(kind => is_bound(law, kind))) { refused(n, "a by step stands in a chain; state it as a law: law …: … == ${written_span(arguments#1) ?? text(arguments#1)} := by ${arguments.drop(1).map(text).join(", ")}") }
 	# verify reaches each law a `by` names as a call reaches its function: a used module's is typed for it alone
 	if TYPES.proving and question_word(called, BY_WORD) { for law in arguments.flat_map(law => definitions_named(text(match law { Get(_, name) => name; _ => law }), s)).filter(law => instances_of(law.key, s) is empty) { alone_typed(define_of(law, s), s) } }
 	if question_word(called, BY_WORD) { return termed(proof_typed(refitted(Call(called, arguments.map(law => match law { Get(subject, name) => refitted(Get(typed_form(subject, s, f, ø), name), law); _ => law })), n), BY_WORD, expected), s, f) }
@@ -598,7 +598,7 @@ part_typed(n: Node, typed: Node, key: Node, s: TypingState, f: TypeFrame, expect
 		# an any's key named like no word is a map's entry, chosen when the program runs (wiki/map.md): `json.parse(t).name`;
 		# a value whose type a `#` reads by a text key, its entry too: a tag's, `cat.x` (wiki/data.md)
 		if read_as_any or text_keyed(record, s) { return entry_read_typed(n, if holds_map(held) then converted(typed, ANY_TERM, s, typed, ITEM_HOLDS, f) else typed, key_text(key), TEXT_TERM, s, f) }
-		return (if record == ø then ø else self_told(n, definitions_named(record_name(record!), s), key, yes, s, f)) ?? refused_for(n, key, "nothing defines ${key}, neither as a function nor as a field of ${type_text(held)}${near_said(key, cases_listed(typed, s).map(case => text(case)) + (if record == ø then [] else fields_of(record!).map(field => text(declared_name(field)))) + s.definitions.map(definition => definition.name))}", s)
+		return (if record == ø then ø else self_told(n, definitions_named(record_name(record!), s), key, yes, s, f)) ?? refused_for(n, key, "nothing defines ${key}, neither as a function nor as a field of ${type_text(held)}${near_said(key, cases_listed(typed, s).map(text) + (if record == ø then [] else fields_of(record!).map(field => text(declared_name(field)))) + s.definitions.map(definition => definition.name))}", s)
 	}
 	# an any may hold a map: its entry or the word, read two ways
 	if read_as_any { refused(n, "${typed} is any, so .${key} reads two ways: the entry ${typed}[\"${key}\"] or the word ${word}(${typed}): write one, or give ${typed} its type") }
@@ -1142,7 +1142,7 @@ typed_anew(definition: Signature, s: TypingState) as bool := definition.paramete
 # a definition's parameters' names as written
 parameter_names_of(definition: Signature, s: TypingState) as list<Node> := parameters_in(definition, s).map(declared_name)
 # their names as texts
-parameter_texts(definition: Signature, s: TypingState) as list<text> := parameter_names_of(definition, s).map(name => text(name))
+parameter_texts(definition: Signature, s: TypingState) as list<text> := parameter_names_of(definition, s).map(text)
 # the letters a definition's types are written in that no parameter binds, as `T` of `pick(T: Sort(u), x: T)` does
 unnamed_letters(definition: Signature, s: TypingState) as list<text> := {
 	named = parameter_texts(definition, s)
@@ -1402,7 +1402,7 @@ returns_converted(n: Node, result: Term, s: TypingState, f: TypeFrame) as Node :
    names the result as the function writes it, `Equal(nat, 1 + 1, 3)` that the kernel holds as made */
 result_converted(n: Node, result: Term, s: TypingState, at: Node, f: TypeFrame) as Node := converted(n, result, s, at, FUNCTION_GIVES, f, earlier_read(result, f), result_written(f))
 # the parameters before it that a type's condition reads, as the frame reads them
-earlier_read(type: Term, f: TypeFrame?) as list<Node> := if f == ø then [] else earlier(type, f!.parameter_reads.map(each => text(each)), f!.parameter_reads)
+earlier_read(type: Term, f: TypeFrame?) as list<Node> := if f == ø then [] else earlier(type, f!.parameter_reads.map(text), f!.parameter_reads)
 # a body converted to a subtype result keeps the body's term: its function's close fits it into the result, the value and its promise (prove/bodies.wax closed_define)
 body_converted(n: Node, result: Term, s: TypingState, at: Node, f: TypeFrame) as Node := {
 	converted = result_converted(n, result, s, at, f)

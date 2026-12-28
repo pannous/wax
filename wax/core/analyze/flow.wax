@@ -164,7 +164,7 @@ taking_once(given: list<Node>, conditions: list<Term?>, s: TypingState, taking: 
 	if not conditions.any(reads_others) { return taking(given) }
 	kept = given.map(each => if path_key(each) != ø or each is Number then [each] else held_value(each, s))
 	made = taking(kept.map(each => each.last))
-	typed_like(placed_like(Block(kept.flat_map(each => each.take(#each - 1)) + [made]), made), made)
+	typed_like(placed_like(Block(kept.flat_map(before_last) + [made]), made), made)
 }
 HELD_PART := "held_part"
 # A local is placed at the part and defined where it is first set.

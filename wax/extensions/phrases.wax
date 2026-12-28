@@ -78,8 +78,8 @@ worded_of(statement: Node) as Worded? := match statement {
 	Key(head, op, value) => { worded = worded_of(head) ?? return ø; Worded(worded.words, placed_like(Key(worded.body, op, value), statement)) }
 	List(items, Bracket.None, Comma) => worded_of(phrase_list(items.flat_map(item => [symbol(COMMA)] + phrase_items(item)).drop(1)))
 	List(items, Bracket.None, Space) => match items.last {
-		Key(last, op, body) => if op == Op.None then ø else Worded(items[0 .. #items - 1] + [last], body)
-		List(body, Curly, separator) => Worded(items[0 .. #items - 1], items.last)
+		Key(last, op, body) => if op == Op.None then ø else Worded(before_last(items) + [last], body)
+		List(body, Curly, separator) => Worded(before_last(items), items.last)
 		_ => ø
 	}
 	_ => ø
@@ -96,7 +96,7 @@ parts_of(words: list<Node>, written: list<Node>) as list<Part> := {
 parameters_worded(words: list<Node>, types: list<text>) as list<Node> := {
 	named = if #words > 1 and ARTICLES.contains(text(words#1)) then words[1 ..] else words
 	if #named < 2 { return named }
-	type = named[0 .. #named - 1].last
+	type = before_last(named).last
 	[if names_known(text(type), types) then placed_like(Key(named.last, Colon, type), named.last) else named.last]
 }
 # a type's name or its plural, `numbers` a list of number; a big word nothing declares is refused where the type is read
