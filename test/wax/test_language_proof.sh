@@ -202,14 +202,14 @@ Goes.wrapped rests on Classical.choice, Quot.sound, propext
 Goes.tried rests on Classical.choice, Quot.sound, propext
 statements_say rests on Classical.choice, Quot.sound, propext
 main_says rests on Classical.choice, Quot.sound, propext"
-check_compiled "print and what it does with the memory it shares with the host are compiled to what their forms mean" program_read \
+check_compiled "print and what it does with the memory it shares with the host are compiled to what their forms mean" program_code \
 "  bytes_placed(text) → int
   print(text)
   print(bool)
   write(text, int, bool)
   bytes_written(int, int, int)
   write_failed() → never"
-check_compiled "the kernel's level and term functions, the hash of a text among them, are compiled to what their forms mean" program_read \
+check_compiled "the kernel's level and term functions, the hash of a text among them, are compiled to what their forms mean" program_code \
 "  hashed(text, int) → int
   level_hash(Level) → int
   level_with(Level, list<text>, list<Level>) → Level
@@ -217,7 +217,7 @@ check_compiled "the kernel's level and term functions, the hash of a text among 
   after_arguments(Term, list<Term>) → Term
   replaced_by(Term, int, Term) → Term
   with_levels(Term, list<text>, list<Level>) → Term"
-check_compiled "the library's big ints, which do the int operations past the machine's words, are compiled to what their forms mean" program_read \
+check_compiled "the library's big ints, which do the int operations past the machine's words, are compiled to what their forms mean" program_code \
 "  trimmed(list<int>) → Magnitude
   magnitude(int) → Magnitude
   compared(Magnitude, Magnitude) → int
