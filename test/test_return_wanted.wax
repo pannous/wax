@@ -5,6 +5,9 @@ def either(x) as int or text { if x > 0 { return x }; "neg" }
 check("a union result type with or, in a def", either(3), 3)
 either_short(x) as int or text := if x > 0 then x else "neg"
 check("a union result type with or, in a := definition", either_short(-1), "neg")
+with_bar(x: int) as int | text := if x > 0 then x else "neg"
+class Reading { value: int; shown() as int or text := if value > 0 then value else "none" }
+check("and with | or in a class's method", [with_bar(-1), Reading(0).shown()], ["neg", "none"])
 def arrowed(a: int, b: float) -> float { return a + b * 2.0 }
 check("-> keeps working for the result type", arrowed(1, 2.0), 5.0)
 to calculate number a, number b as real:

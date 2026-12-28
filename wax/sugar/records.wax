@@ -53,6 +53,7 @@ rule constructed $name [$members...] => ($name((member_as "field" $members)...) 
 # parameter as written, any other field what member_named writes for that part; a member a part does not take writes
 # nothing
 rule member_as $part... ($method($parameters...) as $type := $body) => member_as $part... ($method($parameters...): $type := $body)
+rule member_as $part... ($method as $type or $other := $body) => member_as $part... ($method: ($type or $other) := $body)
 # a definition without parentheses is a getter, `double := v * 2` read as `box.double` (wiki/class.md)
 rule member_as $part $at... ($getter: Symbol := $body) => @getter($at...) (member_as $part $at... ($getter() := $body))
 rule member_as $part $at... ($getter: $type := $body) => @getter($at...) (member_as $part $at... ($getter(): $type := $body))

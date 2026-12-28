@@ -1,6 +1,9 @@
 # Definitions written other ways (notes/agents/wax-owner.md sugar/): the spellings wax's own source uses
 # A result type after `as`, `f(x) as T := …`, gives the typed head `f(x): T := …`.
 rule ($head as $type := $body) => ($head: $type := $body)
+# a union as the result type runs to the body, `f(x) as int or text := …` (wiki/return.md)
+rule ($head as $type or $other := $body) => ($head: ($type or $other) := $body)
+rule ($head as $type | $other := $body) => ($head: ($type or $other) := $body)
 # the words a module brings in only by its `use`, `USED_ONLY := ["parse"]` (wiki/use.md), are its note to the reader
 # (extensions/warm.wax used_only_words), not a value two modules could both define
 rule (USED_ONLY := $words) => ()
