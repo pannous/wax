@@ -54,7 +54,7 @@ types_declared(language: Language, wax_folder: text, types_file: text = TYPES_FI
 }
 /* the names a program's file defines at its top, its own words: a rule head led by one of them is the program's own
    definition, never a rule (rules/stages.wax programs_own) */
-words_known(language: Language, program: Node) := words_defined(program, language.grammar.words)
+own_words_known(language: Language, program: Node) := words_defined(program, language.grammar.words)
 # a file of the wax folder, its path spelled as a used module's is, so a place names its file one way
 in_folder(folder: text, file: text) as text := normalized_path(folder + "/" + file)
 /* a file's notation, its source read by the reader the language has for its ending (compiler.wax hands them in: a

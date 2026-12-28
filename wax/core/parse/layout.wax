@@ -21,8 +21,11 @@ UNION_GAP := " or "
 # ── brackets, separators, indentation ──
 
 bracket_opened(r: Reader, c: text, width: int) := {
-	token(r, LexemeKind.Open, Empty, width)
+	token(r, LexemeKind.Open, Text(""), width)
 	t = r.tokens.last
+	# the comments and blank lines above a bracket belong to it, not to its first item
+	t.node = commented(t.node, r.comments, COMMENT)
+	r.comments = []
 	t.bracket = bracket_of(c)
 	r.opened.add(t)
 }

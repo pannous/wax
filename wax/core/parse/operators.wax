@@ -390,7 +390,7 @@ two_sided(language: Language, spelling: text) as bool := {
 applied(language: Language, use: Use, operands: list<Node>) := {
 	right = operands.pop()
 	left = if use.fixity == Infix then operands.pop() else right
-	built = if use.fixity != Infix then placed_like(Call(symbol(use.spelling), one_sided(language, use, right)), use.written) else if use.spelling == "" then juxtaposed(left, right, separator_of(use)) else placed_like(chained_call(language, use, left, right) ?? infix_call(language, use.spelling, left, right), use.written)
+	built = if use.fixity != Infix then placed_like(Call(with_facts_of(symbol(use.spelling), use.written), one_sided(language, use, right)), use.written) else if use.spelling == "" then juxtaposed(left, right, separator_of(use)) else placed_like(chained_call(language, use, left, right) ?? infix_call(language, use.spelling, left, right), use.written)
 	operands.add(if use.mixed == "" or rule_word(language, phrase_items(built)#1) then built else with_fact(with_fact(built, if use.spelling == "" and not braceless(language, right) then CALL_EXTENT else IN_NO_ORDER, symbol(use.mixed)), READINGS_WRITTEN, built))
 }
 /* a braceless call's argument that ends in another braceless call, `square 3 + square 3`, reads two ways as operators

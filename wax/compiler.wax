@@ -117,11 +117,8 @@ formatted(file: text, gone: list<Node> = []) as text := {
 	code = read_notation(language, file)
 	# a file of comments alone has no code to lay out
 	if code == List([], Bracket.None, Newline) { return comments_laid(file) }
-	read_in(language, file, () => {
-		words_known(language, code)
-		program = groupings_written(language, read_as_typed(without_statements(operated_program(language, code, aliases_kept: yes), gone)))
-		kept_meaning(language, file, code, program, statements_text(language, [program], Bracket.None) + lines_after(said(code, ENDING), ""), gone is empty)
-	})
+	program = read_afresh(language, file, code, read => read_as_typed(without_statements(read, gone)))
+	read_in(language, file, () => kept_meaning(language, file, code, program, statements_text(language, [program], Bracket.None) + lines_after(said(code, ENDING), ""), gone is empty))
 }
 /* the program's own functions nothing calls: typed only once called, as a used module's are, typing leaves them out.
    A file of definitions only, a library, has no caller to judge by: none of its functions is uncalled */
