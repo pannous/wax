@@ -1,0 +1,15 @@
+/* The routes of a hosted program (`wax deploy`, lib/lambda/command.wax) answered over standard input and output, so the
+   program needs no socket: a request comes as a line `<mark> <bytes>` and those bytes, as an HTTP client sends them, and its
+   answer goes back the same way. The mark is a new one for each request: whatever else is printed is the program's log. */
+use web
+use router
+
+routes_answered() := {
+	if routes is empty { raise "the program has no route to answer: get \"/\" { \"hello\" }" }
+	while yes {
+		asked = read_line().split(" ")
+		if #asked < 2 { return }
+		answer = http_served(standard_input(int(asked#2)))
+		print "${asked#1} ${byte_count(answer)}\n${answer}"
+	}
+}

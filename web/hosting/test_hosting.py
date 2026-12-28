@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+"""web/hosting/test_hosting.py: the installed hosting asked as people ask it (install.sh --domain hosted.test --identity
+http://127.0.0.1:9000/me --no-certificates), as root on a Linux machine of its own (.github/workflows/hosting.yml). Programs
+go there by `wax deploy`; the login and the web server in front are stand-ins here, so the test carries no real login."""
+import concurrent.futures
+import http.client
+import http.server
+import json
+import os
+import pathlib
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.parse
+
+HERE = pathlib.Path(__file__).resolve().parent
+WORKER = HERE.parent.parent / "samples/servers/worker.wax"
+DOMAIN = "hosted.test"
+DAEMON = ("127.0.0.1", 8891)
+FRONT = ("127.0.0.1", 9000)
+SERVICE_PORT = 9555
+UNIT = "wax-lambda@{}.service"
+people = {"warp.alice": {"id": 1, "login": "alice"}, "warp.bob": {"id": 2, "login": "bob"}}
+logging_in = "warp.alice"
+seen_authorizations = []
+failed = []
+
+
+def check(name, got, expected=True):
+    right = expected(got) if callable(expected) else got == expected
+    print(f"{'✓' if right else '✗'} {name}" + ("" if right else f": got {got!r}" + ("" if callable(expected) else f", expected {expected!r}")), flush=True)
+    if not right:
+        failed.append(name)
+
+
+def daemon_asked(method, path, host, body=None, headers=None):
+    connection = http.client.HTTPConnection(*DAEMON, timeout=120)
+    connection.request(method, path, body=body, headers={"Host": host, **(headers or {})})
+    answer = connection.getresponse()
+    return answer.status, answer.read(), dict(answer.getheaders())
+
+
+def asked(name, path, method="GET", body=None, headers=None):
+    status, data, _ = daemon_asked(method, path, f"{name}.{DOMAIN}", body, headers)
+    return status, data.decode()
+
+
+class Front(http.server.BaseHTTPRequestHandler):
+    """the hosting's login, answering as whoever logs in now, and the web server handing /native to the daemon"""
+
+    def log_message(self, form, *arguments):
+        pass
+
+    def answered(self, status, data):
+        self.send_response(status)
+        self.send_header("content-length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_any(self):
+        path = urllib.parse.urlsplit(self.path).path
+        authorization = self.headers.get("authorization", "")
+        if path == "/ticket":
+            fields = {"login": {"warpHosting": {"session": logging_in, "login": people[logging_in]["login"]}}}
+            return self.answered(200, json.dumps(fields).encode())
+        if path == "/me":
+            seen_authorizations.append(authorization)
+            who = people.get(authorization.removeprefix("Bearer "))
+            return self.answered(200 if who else 401, json.dumps(who or {"error": "log in"}).encode())
+        body = self.rfile.read(int(self.headers.get("content-length") or 0))
+        status, data, _ = daemon_asked(self.command, self.path, DOMAIN, body, {"Authorization": authorization})
+        self.answered(status, data)
+
+    do_GET = do_POST = do_DELETE = do_any
+
+
+def deploy(home, *words):
+    ran = subprocess.run(["wax", "deploy", *words, "--address", f"http://{FRONT[0]}:{FRONT[1]}"] if words[0] == "--remove" else
+                         ["wax", "deploy", "--address", f"http://{FRONT[0]}:{FRONT[1]}", *words],
+                         env={**os.environ, "HOME": str(home)}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    return ran.returncode, ran.stdout
+
+
+def sent(name, module, session="warp.alice"):
+    status, data, _ = daemon_asked("POST", f"/native/deploy?name={name}", DOMAIN, module, {"Authorization": f"Bearer {session}"})
+    return status, json.loads(data).get("error", "")
+
+
+def shown(name, *properties):
+    said = subprocess.run(["systemctl", "show", UNIT.format(name), *[f"-p{each}" for each in properties]], capture_output=True, text=True).stdout
+    return dict(line.split("=", 1) for line in said.splitlines())
+
+
+def own_addresses():
+    said = subprocess.run(["ip", "-o", "addr", "show"], capture_output=True, text=True).stdout
+    addresses = [line.split()[3].split("/")[0] for line in said.splitlines()]
+    return [address for address in addresses if not address.startswith("fe80")]
+
+
+def listening():
+    """a service of this machine on every address, as a server's own ones are"""
+    server = socket.create_server(("::", SERVICE_PORT), family=socket.AF_INET6, dualstack_ipv6=True)
+
+    def answers():
+        while True:
+            client, _ = server.accept()
+            client.recv(4096)
+            client.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\nsecret")
+            client.close()
+    threading.Thread(target=answers, daemon=True).start()
+
+
+def written_address(address):
+    return f"[{address}]" if ":" in address else address
+
+
+def programs_answer(home, other):
+    global logging_in
+    status, said = deploy(home, str(WORKER))
+    check("wax deploy logs in and prints the program's address", (status, said.splitlines()[-1]), (0, f"https://worker.{DOMAIN}"))
+    check("the program answers at its address", asked("worker", "/"), lambda got: got[0] == 200 and "hello" in got[1])
+    check("a value is answered as JSON", asked("worker", "/square/7"), (200, '{"n":7,"square":49}'))
+    check("its variables last between requests", [asked("worker", "/visits")[1] for _ in range(3)], ["1", "2", "3"])
+    with concurrent.futures.ThreadPoolExecutor(16) as pool:
+        counts = list(pool.map(lambda _: asked("worker", "/visits")[1], range(32)))
+    check("requests at once are each answered once", sorted(map(int, counts)), list(range(4, 36)))
+    check("no route is 404", asked("worker", "/none")[0], 404)
+    check("the login is kept where only its user reads it", [oct(file.stat().st_mode & 0o777) for file in (home / ".config/wax/logins").iterdir()], ["0o600"])
+    status, said = deploy(home, str(WORKER))
+    check("deployed again without a login, it starts anew", (status, "log in" in said, asked("worker", "/visits")[1]), (0, False, "1"))
+    logging_in = "warp.bob"
+    check("another's name is refused", deploy(other, "--name", "worker", str(WORKER)), lambda got: got[0] != 0 and "belongs to someone else" in got[1])
+    check("nor removed by another", deploy(other, "--remove", "worker"), lambda got: got[0] != 0 and "belongs to someone else" in got[1])
+    check("a certificate is allowed for a program's name alone", [daemon_asked("GET", f"/native/ask?domain={name}.{DOMAIN}", DOMAIN)[0] for name in ("worker", "other")], [200, 404])
+    away = subprocess.run(["wax", "deploy", "--address", "http://example.com", str(WORKER)], env={**os.environ, "HOME": str(home)}, capture_output=True, text=True)
+    check("no login goes over an unencrypted address", away.returncode != 0 and "only over https://" in away.stdout + away.stderr)
+
+
+def uploads_refused():
+    module = pathlib.Path("/usr/lib/wax/wax-seed").glob("*.cwasm")
+    check("a precompiled module is refused", sent("native", next(module).read_bytes()[:4000000]), lambda got: got[0] == 415)
+    check("so is a source", sent("native", b"get \"/\" { 1 }"), lambda got: got[0] == 415)
+    check("a broken module is refused with its reason", sent("broken", b"\0asm\x01\0\0\0broken"), lambda got: got[0] == 400 and "does not answer" in got[1])
+    check("a GitHub token is refused and passed to nobody", (sent("native", b"\0asm\x01\0\0\0", "gho_0123456789")[0], any("gho_" in each for each in seen_authorizations)), (401, False))
+    check("a name that is a path is refused", sent("..%2Fetc", b"\0asm\x01\0\0\0")[0], 400)
+    check("a refused program keeps no name", daemon_asked("GET", f"/native/ask?domain=broken.{DOMAIN}", DOMAIN)[0], 404)
+
+
+def limits_hold(home):
+    status, said = deploy(home, "--name", "probe", str(HERE / "probe.wax"))
+    check("the probe is deployed", (status, said.splitlines()[-1]), (0, f"https://probe.{DOMAIN}"))
+    check("letters of every kind come through, and what it prints does not", asked("probe", "/names"), (200, "Grüße"))
+    body = "ü€\n" * 20000
+    check("a long body comes through whole", asked("probe", "/echo", "POST", body.encode()) == (200, body))
+    check("a body over the limit is refused", asked("probe", "/echo", "POST", b"x" * (2 << 20))[0], 413)
+    check("the program starts no process", asked("probe", "/run")[1] if asked("probe", "/run")[0] == 200 else "refused", lambda got: "refused" in got)
+    fetched = lambda url: asked("probe", "/fetch?url=" + urllib.parse.quote(url, safe=""))[1]
+    check("it reaches the web by name", fetched("https://example.com/"), lambda got: "Example Domain" in got)
+    first = next(address for address in own_addresses() if re.match(r"^10\.|^172\.|^192\.168\.", address))
+    names = [f"127.0.0.1.nip.io:{SERVICE_PORT}", f"{first}.nip.io:{SERVICE_PORT}"]
+    outside = [subprocess.run(["curl", "-s", "-m", "10", f"http://{name}/"], capture_output=True, text=True).stdout for name in names]
+    check("outside the unit the names of private addresses answer", outside, ["secret", "secret"])
+    check("inside it a name of a private address reaches nothing", [fetched(f"http://{name}/") for name in names], lambda got: all("refused" in each for each in got))
+    direct = [f"http://{written_address(address)}:{SERVICE_PORT}/" for address in own_addresses() + ["127.0.0.2", "127.0.0.53", "0.0.0.0", "::ffff:127.0.0.1"]]
+    check("nor does an address of this machine", {url: fetched(url) for url in direct}, lambda got: all("refused" in each for each in got.values()))
+
+    began = time.monotonic()
+    check("a request without an end is given up", asked("probe", "/spin")[0], 504)
+    check("after half a minute", time.monotonic() - began, lambda took: 25 < took < 45)
+    check("and the program answers the next", asked("probe", "/visits"), (200, "1"))
+    check("a program out of memory stops", asked("probe", "/grow")[0], lambda got: got in (500, 502))
+    check("and answers the next", asked("probe", "/visits")[0], 200)
+    status, parts = asked("probe", "/fill")
+    check("its files end at its share of the disk", (status, parts), lambda got: got[0] == 200 and 40 <= int(got[1]) <= 64)
+    check("the other program still answers", asked("worker", "/")[0], 200)
+    check("the unit's limits are set", shown("probe", "MemoryMax", "CPUQuotaPerSecUSec", "TasksMax"), {"MemoryMax": str(192 << 20), "CPUQuotaPerSecUSec": "500ms", "TasksMax": "64"})
+
+
+def unit_alone_holds():
+    """the program's unit with a plain process in wax's place, so nothing but the unit holds it"""
+    addresses = [f"{written_address(address)}:{SERVICE_PORT}" for address in own_addresses() + ["127.0.0.2", "0.0.0.0", "169.254.169.254"]]
+    settings = pathlib.Path(f"/etc/systemd/system/{UNIT.format('probe')}.d")
+    settings.mkdir(exist_ok=True)
+    (settings / "isolation.conf").write_text(f"[Service]\nBindReadOnlyPaths={HERE / 'isolation.py'}:/opt/isolation.py\nExecStart=\nExecStart=/usr/bin/python3 -I /opt/isolation.py {' '.join(addresses)} 1.1.1.1:443\n")
+    subprocess.run(["systemctl", "daemon-reload"], check=True)
+    subprocess.run(["systemctl", "stop", UNIT.format("probe")], check=True)
+    status, said = asked("probe", "/")
+    report = json.loads(said) if status == 200 else {"failed": said}
+    print(json.dumps(report, indent=1))
+    reached = report.get("addresses", {})
+    check("the unit alone reaches the web", reached.pop("1.1.1.1:443", None), "reached")
+    check("and no address of this machine or beside it", reached, lambda got: got and all("refused" in each for each in got.values()))
+    check("no unix socket", report.get("unix"), lambda got: "refused" in str(got))
+    check("it writes in its own folder alone", {path: said.split(":")[0] for path, said in report.get("written", {}).items()}, {"/etc/x": "refused", "/usr/x": "refused", "/var/lib/wax-lambda/x": "refused", "own.txt": "written"})
+    check("it sees no home and no other program", report.get("seen"), lambda got: "worker" not in json.dumps(got) and "runner" not in json.dumps(got))
+    check("it is not root", report.get("root"), False)
+    (settings / "isolation.conf").unlink()
+    subprocess.run(["systemctl", "daemon-reload"], check=True)
+    subprocess.run(["systemctl", "stop", UNIT.format("probe")], check=True)
+
+
+def names_go(home):
+    subprocess.run(["systemctl", "restart", "wax-lambda.service"], check=True)
+    for _ in range(40):
+        try:
+            daemon_asked("GET", "/native/ask", DOMAIN)
+            break
+        except OSError:
+            time.sleep(0.25)
+    check("after a restart the program answers again", asked("worker", "/")[0], 200)
+    files = lambda: subprocess.run("ls /var/lib/private/wax-lambda-data", shell=True, capture_output=True, text=True).stdout.split()
+    check("each program has a folder", {"probe", "worker"} <= set(files()))
+    check("a program is removed", [deploy(home, "--remove", name)[0] for name in ("probe", "worker")], [0, 0])
+    check("with its files", [name for name in files() if name != "lost+found"], [])
+    check("and its address", asked("worker", "/")[0], 404)
+    journal = subprocess.run(["journalctl", "-u", "wax-lambda*", "--no-pager"], capture_output=True, text=True).stdout
+    state = subprocess.run("grep -rl 'warp\\.alice\\|warp\\.bob' /var/lib/wax-lambda /etc/wax-lambda", shell=True, capture_output=True, text=True).stdout
+    check("no login is in the journal or the daemon's files", ("warp.alice" in journal, state), (False, ""))
+
+
+if __name__ == "__main__":
+    front = http.server.ThreadingHTTPServer(FRONT, Front)
+    threading.Thread(target=front.serve_forever, daemon=True).start()
+    listening()
+    with tempfile.TemporaryDirectory() as homes:
+        alice, bob = pathlib.Path(homes, "alice"), pathlib.Path(homes, "bob")
+        alice.mkdir()
+        bob.mkdir()
+        programs_answer(alice, bob)
+        uploads_refused()
+        limits_hold(alice)
+        unit_alone_holds()
+        names_go(alice)
+    print(f"{len(failed)} checks failed" if failed else "every check passed")
+    sys.exit(bool(failed))

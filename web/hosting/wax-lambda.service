@@ -1,0 +1,32 @@
+# The daemon of the hosted Wax programs (wax_lambda.py): takes, removes and asks them. It starts and stops wax-lambda@
+# units by the polkit rule wax-lambda.rules, nothing else, and runs no program itself. The installer writes ExecStart's
+# options into /etc/wax-lambda/options.
+[Unit]
+Description=wax-lambda: hosted Wax programs
+After=network-online.target
+
+[Service]
+User=wax-lambda
+Group=wax-lambda
+EnvironmentFile=/etc/wax-lambda/options
+ExecStart=/usr/bin/python3 -I /opt/wax-lambda/wax_lambda.py $OPTIONS
+Restart=always
+RestartSec=3
+StateDirectory=wax-lambda
+StateDirectoryMode=0755
+UMask=0022
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target
