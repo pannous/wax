@@ -60,7 +60,7 @@ theorem computed_folded_is (depth : Nat) (eliminates : ∀ less, less < depth �
   have ended : ∃ types', Since world types s state.objects types' objects2 ∧ Result world term types' (s.seen objects2) v := ⟨types2, since, result, hv, computes⟩
   have ended_computes := computes
   have computes : Computes world types2 term (leading.applied arguments) := apart ▸ computes
-  have folded : ∀ {other}, Equal world (typedBy types2) leading other → Fit world types2 0 other → other.Within (typedBy types2) leading → Computes world types2 term (other.applied arguments) := fun equal fits within => computes.then ⟨equal.applied, .applied parts.2 fits, within.applied⟩
+  have folded : ∀ {other}, Becomes world (typedBy types2) leading other → Fit world types2 0 other → other.Within (typedBy types2) leading → Computes world types2 term (other.applied arguments) := fun equal fits within => computes.then ⟨equal.applied, .applied parts.2 fits, within.applied⟩
   cases leading
   case bound | free | sort | apply | pi | numeral | large | quoted =>
     simp only [Shaped] at shaped
@@ -96,7 +96,7 @@ theorem computed_folded_is (depth : Nat) (eliminates : ∀ less, less < depth �
     onward beta_comes (by exact since.stands) (Fit.all_closed parts.2) hl all
     rintro next _ ⟨types4, objects4, rfl, since4, held⟩
     have since := since.then since4
-    have computes := (computes.then ⟨(beta_steps (Fit.all_closed parts.2)).equal, .given_all parts.1 parts.2, fun _ at_ => .named ((beta_steps (Fit.all_closed parts.2)).frees at_)⟩).since since4
+    have computes := (computes.then ⟨(beta_steps (Fit.all_closed parts.2)).becomes, .given_all parts.1 parts.2, fun _ at_ => .named ((beta_steps (Fit.all_closed parts.2)).frees at_)⟩).since since4
   case' constant id levels =>
     obtain ⟨name, list, rfl, listed⟩ := shaped
     turning [read_made, write_made, c_is, result_is, reads]

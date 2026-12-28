@@ -86,20 +86,21 @@ rested(e: Environment, d: Declaration, id: int) := rests_on(e, id, [d.type], no)
    by their constants */
 inductive_checked(e: Environment, written: InductiveBlock, constants: list<Term>) as InductiveFacts := {
 	levels_distinct(written.levels)
+	c = checker(e, written.levels)
 	for type in written.types {
 		closed(type.type, type.name)
+		level_of(c, type.type)
 		for case in type.cases { closed(case.type, case.name) }
 	}
-	c = checker(e, written.levels)
 	types = written.types.map(type => hypothesis(c, type.name, type.type))
 	block = types_given(written, types)
+	# Each case is typed as it is written, its containers and their arguments included, and checked in plain form below.
+	for type in block.types { for case in type.cases { level_of(c, case.type) } }
 	parameters = parameters_entered(c, block)
 	plain = unnested(c, block, parameters, types)
 	b = BlockCheck(plain.block, c, parameters, plain.types)
 	headers_checked(b)
-	cases = plain.block.types.map(type => type.cases.map(case => case_checked(b, case, type.name)))
-	# Check each case in plain form and type it as written, including its containers and their arguments.
-	for type in block.types { for case in type.cases { level_of(c, case.type) } }
+	cases = (1 to #plain.block.types).list().map(at => plain.block.types#at.cases.map(case => case_checked(b, case, at)))
 	one = #plain.block.types == 1
 	only_case = one and #plain.block.types#1.cases == 1
 	InductiveFacts(
@@ -122,7 +123,6 @@ inductive_checked(e: Environment, written: InductiveBlock, constants: list<Term>
 # Enter the block's parameters from the first type's header; every type and case is entered with these variables.
 parameters_entered(c: Checker, block: InductiveBlock) as list<Term> := {
 	first = block.types#1
-	level_of(c, first.type)
 	entered: list<Term> = []
 	rest = first.type
 	for at in 1 to block.parameters {
@@ -170,9 +170,9 @@ parameters_passed(b: BlockCheck, t: Term, name: text, rule: text) as Term := {
 # --- check 2 to 4: a case
 
 /* One case: its type, after the block's parameters its fields, each in a universe the block's allows (check 3) and
-   holding the block's types only where strict positivity allows (check 4), and at the end its own type applied to
-   the parameters and its indices (check 2) */
-case_checked(b: BlockCheck, case: WrittenCase, of: text) as CaseFacts := {
+   holding the block's types only where strict positivity allows (check 4), and at the end its own type, by its place,
+   applied to the parameters and its indices (check 2) */
+case_checked(b: BlockCheck, case: WrittenCase, of: int) as CaseFacts := {
 	level_of(b.c, case.type)
 	fields = binders_entered(b.c, parameters_passed(b, case.type, case.name, CASE_TYPE))
 	proofs: list<bool> = []
@@ -187,8 +187,8 @@ case_checked(b: BlockCheck, case: WrittenCase, of: text) as CaseFacts := {
 		proofs += [is_zero(level)]
 	}
 	result = computed(b.c, fields.rest)
-	if occurrence(b, result, case.name) != type_names(b.block).index_of(of) {
-		refused(CASE_RESULT, "${key_word(case.name)} makes ${shown_by(b.c, result)}, no ${of}")
+	if occurrence(b, result, case.name) != of {
+		refused(CASE_RESULT, "${key_word(case.name)} makes ${shown_by(b.c, result)}, no ${b.block.types#of.name}")
 	}
 	indices = arguments(result).drop(#b.parameters)
 	small = (1 to #fields.entered).all(at => proofs#at or indices.any(index => same(index, fields.entered#at.variable)))

@@ -33,6 +33,8 @@ structure Recursor where
   k : Bool
 inductive Quotienting where | lift | induct
 inductive Texts where | joined | equal
+/-- What an operation on two texts is a function of: two texts to a text, or to a truth. -/
+def Texts.type (operation : Texts) (text truth : Term) : Term := .pi text (.pi text (match operation with | .joined => text | .equal => truth))
 inductive Kind where
   /-- a constant that computes by nothing: an assumption, a type -/
   | postulate
@@ -78,49 +80,53 @@ def Block.single (block : Block) (id : Int) : Option Single :=
   match block.families.find? (·.id = id) with
   | some ⟨_, 0, [case]⟩ => some ⟨block.parameters, case.id, case.fields, block.levels, case.type, block.plain⟩
   | _ => none
-/-- The number type and what its literals and the truths are; the int's two cases. -/
+/-- The number type and what its literals and the truths are. -/
 structure Counting where
   number : Term
   zero : Term
   successor : Term
   yes : Term
   no : Term
-  natural : Term
-  negative : Term
 /-- What the rules know of the declarations made so far. -/
 structure World where
   declared : Int → Option Declared
   /-- the block a type is declared in -/
   block : Int → Option Block
-  shortcut : Int → Option Shortcut
+  /-- what a function on counts is computed as, where it is; it may be named as more than one -/
+  shortcut : Int → Shortcut → Prop
   counting : Option Counting
-  /-- the types of a number and of a text, where they have one, and the truths a comparison of texts gives -/
-  number : Option Term
+  /-- the int's two cases -/
+  signs : Option (Term × Term)
+  /-- the type of a text, where it has one, and the truths a comparison of texts gives -/
   text : Option Term
   truths : Option (Term × Term)
   /-- the maker of a quotient's values -/
   made : Option Int
+  /-- how many ids are given so far, those taken back included -/
+  given : Nat
 def World.single (world : World) (id : Int) : Option Single := (world.block id).bind (·.single id)
 
+/-- The type the world's two truths are declared of. -/
+def World.Truth (world : World) (truth : Term) : Prop := ∃ id no kind, world.truths = some (.constant id [], no) ∧ world.declared id = some ⟨[], truth, kind⟩
 /-- The count a literal is. -/
 def Term.count : Term → Option Nat
   | .numeral value => if 0 ≤ value then some value.toNat else none
   | .large limbs => some (worth (limbs.map Int.toNat))
   | _ => none
 /-- What a function on counts gives, `ø` where it does not compute. -/
-inductive Shortcut.Gives (counting : Counting) : Shortcut → Nat → Nat → Term → Prop
-  | sum : result.count = some (a + b) → Gives counting .add a b result
-  | difference : result.count = some (a - b) → Gives counting .subtract a b result
-  | product : result.count = some (a * b) → Gives counting .multiply a b result
-  | power : result.count = some (a ^ b) → Gives counting .power a b result
-  | quotient : result.count = some (a / b) → Gives counting .divide a b result
-  | rest : result.count = some (a % b) → Gives counting .remainder a b result
-  | same : a = b → Gives counting .equal a b counting.yes
-  | unlike : a ≠ b → Gives counting .equal a b counting.no
-  | within : a ≤ b → Gives counting .atMost a b counting.yes
-  | above : b < a → Gives counting .atMost a b counting.no
-  | whole : b ≤ a → result.count = some (a - b) → Gives counting .difference a b (.apply counting.natural result)
-  | below : a < b → result.count = some (b - a - 1) → Gives counting .difference a b (.apply counting.negative result)
+inductive Shortcut.Gives (counting : Counting) (signs : Option (Term × Term)) : Shortcut → Nat → Nat → Term → Prop
+  | sum : result.count = some (a + b) → Gives counting signs .add a b result
+  | difference : result.count = some (a - b) → Gives counting signs .subtract a b result
+  | product : result.count = some (a * b) → Gives counting signs .multiply a b result
+  | power : result.count = some (a ^ b) → Gives counting signs .power a b result
+  | quotient : result.count = some (a / b) → Gives counting signs .divide a b result
+  | rest : result.count = some (a % b) → Gives counting signs .remainder a b result
+  | same : a = b → Gives counting signs .equal a b counting.yes
+  | unlike : a ≠ b → Gives counting signs .equal a b counting.no
+  | within : a ≤ b → Gives counting signs .atMost a b counting.yes
+  | above : b < a → Gives counting signs .atMost a b counting.no
+  | whole : signs = some (natural, negative) → b ≤ a → result.count = some (a - b) → Gives counting signs .difference a b (.apply natural result)
+  | below : signs = some (natural, negative) → a < b → result.count = some (b - a - 1) → Gives counting signs .difference a b (.apply negative result)
 
 /-! ### Free variables, each of one type for good -/
 
@@ -132,6 +138,21 @@ def Term.frees : Term → List Int
   | .letIn a b c => a.frees ++ b.frees ++ c.frees
   | .projection _ _ of => of.frees
   | _ => []
+/-- The names of a level's parameters, and of those of all levels a term names. -/
+def Level.parameters : Level → List String
+  | .zero => []
+  | .successor of => of.parameters
+  | .max a b | .imax a b => a.parameters ++ b.parameters
+  | .parameter name => [name]
+def Term.parameters : Term → List String
+  | .sort level => level.parameters
+  | .constant _ levels => levels.flatMap Level.parameters
+  | .apply a b | .lambda a b | .pi a b => a.parameters ++ b.parameters
+  | .letIn a b c => a.parameters ++ b.parameters ++ c.parameters
+  | .projection _ _ of => of.parameters
+  | _ => []
+/-- It names no level parameter but these. -/
+def Term.Owns (names : List String) (term : Term) : Prop := ∀ name ∈ term.parameters, name ∈ names
 /-- These hypotheses, and this variable's type. -/
 def Hypotheses.with (hypotheses : Hypotheses) (id : Int) (type : Term) : Hypotheses := fun other => if other = id then some type else hypotheses other
 /-- The variables a term names, those their types name, and so on. -/
@@ -140,22 +161,56 @@ inductive Reached (hypotheses : Hypotheses) (term : Term) : Int → Prop
   | typed {id other : Int} {type : Term} : Reached hypotheses term other → hypotheses other = some type → id ∈ type.frees → Reached hypotheses term id
 /-- It names no variable the other does not reach. -/
 def Term.Within (one : Term) (hypotheses : Hypotheses) (other : Term) : Prop := ∀ id ∈ one.frees, Reached hypotheses other id
-/-- A variable of this type that a binder's body may be read with: neither its own type, nor these terms, nor the type of a variable in them names it, and each of those has one. -/
+/-- A variable of this type that a binder's body may be read with: none of what its own type and these terms reach is it, and each variable they reach has a type. -/
 structure Fresh (hypotheses : Hypotheses) (id : Int) (type : Term) (terms : List Term) : Prop where
-  own : id ∉ type.frees
-  unnamed : ∀ term ∈ terms, id ∉ term.frees
-  untyped : ∀ term ∈ terms, ∀ other ∈ term.frees, ∃ held, hypotheses other = some held ∧ id ∉ held.frees
+  apart : ∀ term ∈ type :: terms, ∀ other, Reached hypotheses term other → other ≠ id ∧ ∃ held, hypotheses other = some held
 /-- A binder's body read with this free variable. -/
 abbrev Term.read (body : Term) (id : Int) : Term := body.placed [.free id] 0
 
 /-! ### The rules -/
 
 mutual
+/-- What a term computes to, each step forwards: what has a type becomes only what has that type. -/
+inductive Becomes (world : World) : Hypotheses → Term → Term → Prop
+  | here (term : Term) : Becomes world hypotheses term term
+  | past : (∀ id ∈ next.frees, Reached hypotheses one id) → Becomes world hypotheses one next → Becomes world hypotheses next other → Becomes world hypotheses one other
+  | apply : Becomes world hypotheses function function' → Becomes world hypotheses argument argument' → Becomes world hypotheses (.apply function argument) (.apply function' argument')
+  | projection : Becomes world hypotheses of of' → Becomes world hypotheses (.projection owner field of) (.projection owner field of')
+  | beta : Becomes world hypotheses (.apply (.lambda domain body) argument) (body.placed [argument] 0)
+  | zeta : Becomes world hypotheses (.letIn type value body) (body.placed [value] 0)
+  | delta : world.declared key = some ⟨names, type, .value value⟩ → levels.length = names.length → Becomes world hypotheses (.constant key levels) (value.given names levels)
+  | iota {facts : Recursor} {place : Nat} : world.declared key = some ⟨names, type, .recursor facts⟩ → before.length = facts.shared + facts.indices →
+      facts.cases[place]? = some case → facts.fields[place]? = some fields.length → facts.rules[place]? = some rule →
+      Becomes world hypotheses ((Term.constant key levels).applied (before ++ [(Term.constant case others).applied (parameters ++ fields)])) ((rule.given names levels).applied (before.take facts.shared ++ fields))
+  | field {single : Single} {place : Nat} : world.single owner = some single → parameters.length = single.parameters → fields.length = single.fields → fields[place]? = some value →
+      Becomes world hypotheses (.projection owner (place + 1) ((Term.constant single.case levels).applied (parameters ++ fields))) value
+  | lifted : world.declared key = some ⟨names, type, .quotient .lift⟩ → world.made = some maker → before.length = 5 → before[3]? = some function →
+      Becomes world hypotheses ((Term.constant key levels).applied (before ++ [(Term.constant maker others).applied [carrier, relation, value]])) (.apply function value)
+  | induced : world.declared key = some ⟨names, type, .quotient .induct⟩ → world.made = some maker → before.length = 4 → before[3]? = some function →
+      Becomes world hypotheses ((Term.constant key levels).applied (before ++ [(Term.constant maker others).applied [carrier, relation, value]])) (.apply function value)
+  | joined : world.declared key = some ⟨names, type, .texts .joined⟩ → Becomes world hypotheses (.apply (.apply (.constant key levels) (.quoted one)) (.quoted other)) (.quoted (one ++ other))
+  | compared : world.declared key = some ⟨names, type, .texts .equal⟩ → world.truths = some (yes, no) →
+      Becomes world hypotheses (.apply (.apply (.constant key levels) (.quoted one)) (.quoted other)) (if one = other then yes else no)
+  | none : world.counting = some counting → literal.count = some 0 → Becomes world hypotheses literal counting.zero
+  | next : world.counting = some counting → literal.count = some (n + 1) → smaller.count = some n → Becomes world hypotheses literal (.apply counting.successor smaller)
+  | shortcut : world.shortcut key shortcut → world.counting = some counting → one.count = some a → other.count = some b → shortcut.Gives counting world.signs a b result →
+      Becomes world hypotheses (.apply (.apply (.constant key levels) one) other) result
+  /-- a value that is no proof is its case at the parameters of its type, given its own fields; that these are all the parameters its type takes follows, since it lies in a sort -/
+  | expanded {single : Single} : world.single owner = some single → single.plain = true → Typed world hypotheses one type →
+      Becomes world hypotheses type ((Term.constant owner levels).applied parameters) → Typed world hypotheses ((Term.constant owner levels).applied parameters) sort → Becomes world hypotheses sort (.sort level) → ¬ level.Same .zero →
+      Becomes world hypotheses one ((Term.constant single.case levels).applied (parameters ++ (List.range single.fields).map fun place => .projection owner (place + 1) one))
+  /-- a proof of a proposition whose one case has no field is that case -/
+  | only {facts : Recursor} : world.declared key = some ⟨names, held, .recursor facts⟩ → facts.k = true → facts.cases[0]? = some case → Typed world hypotheses one type →
+      Becomes world hypotheses type ((Term.constant facts.of levels).applied parameters) → ((Term.constant facts.of levels).applied parameters).Within hypotheses type → Typed world hypotheses ((Term.constant case levels).applied shared) type' → Equal world hypotheses type' type →
+      Becomes world hypotheses one ((Term.constant case levels).applied shared)
+  /- a count and the case it stands for, read back -/
+  | first : world.counting = some counting → literal.count = some 0 → Becomes world hypotheses counting.zero literal
+  | successor : world.counting = some counting → literal.count = some (n + 1) → smaller.count = some n → Becomes world hypotheses (.apply counting.successor smaller) literal
 /-- Which terms are equal by definition. -/
 inductive Equal (world : World) : Hypotheses → Term → Term → Prop
   | here (term : Term) : Equal world hypotheses term term
   | turned : Equal world hypotheses one other → Equal world hypotheses other one
-  | past : (∀ id ∈ next.frees, Reached hypotheses one id ∨ Reached hypotheses other id) → Equal world hypotheses one next → Equal world hypotheses next other → Equal world hypotheses one other
+  | computed : (∀ id ∈ next.frees, Reached hypotheses one id) → Becomes world hypotheses one next → Equal world hypotheses next other → Equal world hypotheses one other
   /- a part put for an equal one -/
   | sort : one.Same other → Equal world hypotheses (.sort one) (.sort other)
   | constant : levels.length = others.length → (∀ (place : Nat) one other, levels[place]? = some one → others[place]? = some other → one.Same other) → Equal world hypotheses (.constant key levels) (.constant key others)
@@ -165,62 +220,34 @@ inductive Equal (world : World) : Hypotheses → Term → Term → Prop
       Equal world hypotheses (.lambda domain body) (.lambda domain' body')
   | pi : Equal world hypotheses domain domain' → Fresh hypotheses key domain [body, body'] → Equal world (hypotheses.with key domain) (body.read key) (body'.read key) →
       Equal world hypotheses (.pi domain body) (.pi domain' body')
-  /- computing -/
-  | beta : Equal world hypotheses (.apply (.lambda domain body) argument) (body.placed [argument] 0)
-  | zeta : Equal world hypotheses (.letIn type value body) (body.placed [value] 0)
-  | delta : world.declared key = some ⟨names, type, .value value⟩ → levels.length = names.length → Equal world hypotheses (.constant key levels) (value.given names levels)
-  | iota {facts : Recursor} {place : Nat} : world.declared key = some ⟨names, type, .recursor facts⟩ → before.length = facts.shared + facts.indices →
-      facts.cases[place]? = some case → facts.fields[place]? = some fields.length → facts.rules[place]? = some rule →
-      Equal world hypotheses ((Term.constant key levels).applied (before ++ [(Term.constant case others).applied (parameters ++ fields)])) ((rule.given names levels).applied (before.take facts.shared ++ fields))
-  | field {single : Single} {place : Nat} : world.single owner = some single → parameters.length = single.parameters → fields.length = single.fields → fields[place]? = some value →
-      Equal world hypotheses (.projection owner (place + 1) ((Term.constant single.case levels).applied (parameters ++ fields))) value
-  | lifted : world.declared key = some ⟨names, type, .quotient .lift⟩ → world.made = some maker → before.length = 5 → before[3]? = some function →
-      Equal world hypotheses ((Term.constant key levels).applied (before ++ [(Term.constant maker others).applied [carrier, relation, value]])) (.apply function value)
-  | induced : world.declared key = some ⟨names, type, .quotient .induct⟩ → world.made = some maker → before.length = 4 → before[3]? = some function →
-      Equal world hypotheses ((Term.constant key levels).applied (before ++ [(Term.constant maker others).applied [carrier, relation, value]])) (.apply function value)
-  | joined : world.declared key = some ⟨names, type, .texts .joined⟩ → Equal world hypotheses (.apply (.apply (.constant key levels) (.quoted one)) (.quoted other)) (.quoted (one ++ other))
-  | compared : world.declared key = some ⟨names, type, .texts .equal⟩ → world.truths = some (yes, no) →
-      Equal world hypotheses (.apply (.apply (.constant key levels) (.quoted one)) (.quoted other)) (if one = other then yes else no)
-  /- counts -/
-  | none : world.counting = some counting → literal.count = some 0 → Equal world hypotheses literal counting.zero
-  | next : world.counting = some counting → literal.count = some (n + 1) → smaller.count = some n → Equal world hypotheses literal (.apply counting.successor smaller)
-  | shortcut : world.shortcut key = some shortcut → world.counting = some counting → one.count = some a → other.count = some b → shortcut.Gives counting a b result →
-      Equal world hypotheses (.apply (.apply (.constant key levels) one) other) result
   /- by type -/
   | proofs : Proposition world hypotheses type → Typed world hypotheses one type → Typed world hypotheses other type' → Equal world hypotheses type type' → Equal world hypotheses one other
-  | function : Fresh hypotheses key domain [body, other] → Equal world (hypotheses.with key domain) (body.read key) (.apply other (.free key)) → Equal world hypotheses (.lambda domain body) other
+  | function : Typed world hypotheses other type → Becomes world hypotheses type (.pi domain' result) → (Term.pi domain' result).Within hypotheses type → Equal world hypotheses domain domain' → Fresh hypotheses key domain [body, other] →
+      Equal world (hypotheses.with key domain) (body.read key) (.apply other (.free key)) → Equal world hypotheses (.lambda domain body) other
   | structure {single : Single} : world.single owner = some single → single.plain = true → parameters.length = single.parameters → fields.length = single.fields →
       Typed world hypotheses ((Term.constant single.case levels).applied (parameters ++ fields)) type → Typed world hypotheses other type' → Equal world hypotheses type type' →
       (∀ (place : Nat) field, fields[place]? = some field → Equal world hypotheses field (.projection owner (place + 1) other)) →
       Equal world hypotheses ((Term.constant single.case levels).applied (parameters ++ fields)) other
-  /-- a value that is no proof is its case at the parameters of its type, given its own fields; that these are all the parameters its type takes follows, since it lies in a sort -/
-  | expanded {single : Single} : world.single owner = some single → single.plain = true → Typed world hypotheses one type →
-      Equal world hypotheses type ((Term.constant owner levels).applied parameters) → Typed world hypotheses ((Term.constant owner levels).applied parameters) sort → Equal world hypotheses sort (.sort level) → ¬ level.Same .zero →
-      Equal world hypotheses one ((Term.constant single.case levels).applied (parameters ++ (List.range single.fields).map fun place => .projection owner (place + 1) one))
   | fieldless {single : Single} : world.single owner = some single → single.plain = true → single.fields = 0 → Typed world hypotheses one type → Typed world hypotheses other type' →
-      Equal world hypotheses type type' → Equal world hypotheses type ((Term.constant owner levels).applied parameters) → ((Term.constant owner levels).applied parameters).Within hypotheses type → Equal world hypotheses one other
-  /-- a proof of a proposition whose one case has no field is that case -/
-  | only {facts : Recursor} : world.declared key = some ⟨names, held, .recursor facts⟩ → facts.k = true → facts.cases[0]? = some case → Typed world hypotheses one type →
-      Equal world hypotheses type ((Term.constant facts.of levels).applied parameters) → ((Term.constant facts.of levels).applied parameters).Within hypotheses type → Typed world hypotheses ((Term.constant case levels).applied shared) type' → Equal world hypotheses type' type →
-      Equal world hypotheses one ((Term.constant case levels).applied shared)
+      Equal world hypotheses type type' → Becomes world hypotheses type ((Term.constant owner levels).applied parameters) → ((Term.constant owner levels).applied parameters).Within hypotheses type → Equal world hypotheses one other
 /-- What type a term has. -/
 inductive Typed (world : World) : Hypotheses → Term → Term → Prop
   | free : hypotheses key = some type → Typed world hypotheses (.free key) type
   | sort : Typed world hypotheses (.sort level) (.sort (.successor level))
   | constant : world.declared key = some ⟨names, type, kind⟩ → levels.length = names.length → Typed world hypotheses (.constant key levels) (type.given names levels)
-  | apply : Typed world hypotheses function type → Equal world hypotheses type (.pi domain body) → (Term.pi domain body).Within hypotheses type → Typed world hypotheses argument given → Equal world hypotheses given domain →
+  | apply : Typed world hypotheses function type → Becomes world hypotheses type (.pi domain body) → (Term.pi domain body).Within hypotheses type → Typed world hypotheses argument given → Equal world hypotheses given domain →
       Typed world hypotheses (.apply function argument) (body.placed [argument] 0)
-  | lambda : Typed world hypotheses domain sort → Equal world hypotheses sort (.sort level) → Fresh hypotheses key domain [body] → Typed world (hypotheses.with key domain) (body.read key) type →
+  | lambda : Typed world hypotheses domain sort → Becomes world hypotheses sort (.sort level) → Fresh hypotheses key domain [body] → Typed world (hypotheses.with key domain) (body.read key) type →
       Typed world hypotheses (.lambda domain body) (.pi domain (type.enclosed key false 0))
-  | pi : Typed world hypotheses domain sort → Equal world hypotheses sort (.sort level) → Fresh hypotheses key domain [body] → Typed world (hypotheses.with key domain) (body.read key) sort' →
-      Equal world (hypotheses.with key domain) sort' (.sort level') → level''.Same (.imax level level') → Typed world hypotheses (.pi domain body) (.sort level'')
-  | letIn : Typed world hypotheses type sort → Equal world hypotheses sort (.sort level) → Typed world hypotheses value given → Equal world hypotheses given type →
+  | pi : Typed world hypotheses domain sort → Becomes world hypotheses sort (.sort level) → Fresh hypotheses key domain [body] → Typed world (hypotheses.with key domain) (body.read key) sort' →
+      Becomes world (hypotheses.with key domain) sort' (.sort level') → level''.Same (.imax level level') → Typed world hypotheses (.pi domain body) (.sort level'')
+  | letIn : Typed world hypotheses type sort → Becomes world hypotheses sort (.sort level) → Typed world hypotheses value given → Equal world hypotheses given type →
       Typed world hypotheses (body.placed [value] 0) result → Typed world hypotheses (.letIn type value body) result
-  | number : literal.count = some n → world.number = some type → Typed world hypotheses literal type
+  | number : literal.count = some n → world.counting = some counting → Typed world hypotheses literal counting.number
   | text : world.text = some type → Typed world hypotheses (.quoted value) type
   /-- a field of a value of a type of one case: the type its case gives it, the parameters and the fields before it put in; out of a proof only a proof -/
-  | field {single : Single} {place : Nat} : Typed world hypotheses of type → Equal world hypotheses type ((Term.constant owner levels).applied parameters) → ((Term.constant owner levels).applied parameters).Within hypotheses type → world.single owner = some single → parameters.length = single.parameters →
-      Typed world hypotheses ((Term.constant owner levels).applied parameters) sort → Equal world hypotheses sort (.sort level) →
+  | field {single : Single} {place : Nat} : Typed world hypotheses of type → Becomes world hypotheses type ((Term.constant owner levels).applied parameters) → ((Term.constant owner levels).applied parameters).Within hypotheses type → world.single owner = some single → parameters.length = single.parameters →
+      Typed world hypotheses ((Term.constant owner levels).applied parameters) sort → Becomes world hypotheses sort (.sort level) →
       Fielded world hypotheses owner of (level.Same .zero) 0 place (((single.type.given single.levels levels).under single.parameters).placed parameters 0) result →
       Typed world hypotheses (.projection owner (place + 1) of) result
 /-- The type a case's type gives its field `left` places on, the fields before it each a projection of the value `of`. -/
@@ -230,7 +257,7 @@ inductive Fielded (world : World) : Hypotheses → Int → Term → Prop → Nat
       Fielded world hypotheses owner of proof done (left + 1) (.pi domain body) result
 /-- The type lies in Prop. -/
 inductive Proposition (world : World) : Hypotheses → Term → Prop
-  | is : Typed world hypotheses type sort → Equal world hypotheses sort (.sort level) → level.Same .zero → Proposition world hypotheses type
+  | is : Typed world hypotheses type sort → Becomes world hypotheses sort (.sort level) → level.Same .zero → Proposition world hypotheses type
 end
 
 end Language.Kernel

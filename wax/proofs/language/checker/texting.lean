@@ -50,9 +50,9 @@ theorem truth_is (holds : Bool) (state : State) (h : Stands world types s state.
     Calls exported (key% "truth (Checker, bool) -> Term?") [.object s.checker, .truth holds] state (Right fun value after => after = state ∧ (value = .nothing ∨ ∃ yes no, world.truths = some (yes, no) ∧ Held (s.seen state.objects) (if holds then yes else no) value)) := by
   obtain ⟨steps, budget, depth_, fields⟩ := h.reads
   obtain ⟨address, words, log, items, environment_is, environment, -, -, -, ⟨literals, numbers, quotients, literals_is, -, -, speaks, -, -⟩, -⟩ := h.tells
-  have part := part_is (hide_sees environment (by nofun))
+  have part := part_is (environment _ h.shows)
   refine Calls.plainly (function := _) (by known) (by rfl) ?_
-  rcases speaks with rfl | ⟨record, number, text, truth, yes, no, a, b, y, n, rfl, there, -, -, hy, hn, -, -, known⟩
+  rcases speaks with rfl | ⟨record, text, truth, _, yes, no, b, y, n, _, rfl, there, -, hy, hn, -, known, -⟩
   · straight [fields, Site.fields, List.lookup, environment_is, part, literals_is, ↓literals_absent.calls]
   have part' := part_is (hide_sees there (by nofun))
   cases holds <;> straight [fields, Site.fields, List.lookup, environment_is, part, literals_is, ↓(literals_there _).calls, part'] <;> first | exact .inr ⟨y, ⟨n, known⟩, hy⟩ | exact .inr ⟨n, ⟨y, known⟩, hn⟩ | (right; simp [known]; exact ⟨y, n, ⟨rfl, rfl⟩, hn⟩)
@@ -156,7 +156,7 @@ theorem row_comes (depth : Nat) (whole : world.Whole) (less : Below world depth)
   have has := fun locals globals => row_has depth rows_there operation (State.mk locals globals state.objects state.world) (by exact hide_sees)
   have none : Since world types s state.objects types state.objects := .here h
   have kinds : (operation ≠ "text.equal" ∧ operation ≠ "text.join") ∨ ((operation = "text.equal" ∨ operation = "text.join") ∧ ∀ hypotheses a b yes no, (operation = "text.equal" → world.truths = some (yes, no)) →
-      Equal world hypotheses ((Term.constant id levels).applied [.quoted a, .quoted b]) (folded operation a b yes no)) := by
+      Becomes world hypotheses ((Term.constant id levels).applied [.quoted a, .quoted b]) (folded operation a b yes no)) := by
     rcases kinded.rows rfl with no | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · exact .inl no
     · exact .inr ⟨.inr rfl, fun _ _ _ _ _ _ => .joined known⟩

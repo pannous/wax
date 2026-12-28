@@ -10,11 +10,11 @@ theorem Items.seen {objects others : List Object} {items : List Value} {value : 
 /-- What stands when a function of the checker is asked: the checker keeps to the rules, and its environment tells of the world. -/
 structure Stands (world : World) (types : List Term) (s : Site) (objects : List Object) : Prop where
   checking : Checking world types s objects
-  tells : Tells world (s.seen objects) s.environment
+  tells : Tells world s.outside (s.seen objects) s.environment
   rows : ∃ rows, s.shared.lookup (shared% "TEXT_ROWS" ∈ "row_step (Checker, text, list<Term>) -> Term?") = some rows ∧ TextRows (s.seen objects) rows
   constants : Constants (s.seen objects) s.shared
   /-- the names of the declaration's level parameters -/
-  levels : ∃ names : List String, Items (s.seen objects) (names.map .text) s.levels
+  levels : Items (s.seen objects) (s.names.map .text) s.levels
 /-- Between these objects and those after a check went on: new variables may have been made, what does not change is as it was, and all stands again. -/
 structure Since (world : World) (types : List Term) (s : Site) (objects : List Object) (types' : List Term) (after : List Object) : Prop where
   more : ∃ more, types' = types ++ more
@@ -29,22 +29,25 @@ theorem Since.then {types'' : List Term} {last : List Object} (first : Since wor
 theorem Since.of {state next : State} {places : List Nat} {more : List Term} (h : Stands world types s state.objects) (grown : Grown state next places) (among : ∀ address ∈ places, address ∈ s.owned) (is : types' = types ++ more) (checking : Checking world types' s next.objects) :
     Since world types s state.objects types' next.objects :=
   have sees : Sees (s.seen state.objects) (s.seen next.objects) := grown.sees (own := s.own) fun address at_ => s.own_is.mpr (among _ at_)
-  ⟨⟨more, is⟩, sees, ⟨checking, h.tells.seen sees, let ⟨rows, is, there⟩ := h.rows; ⟨rows, is, there.seen sees⟩, h.constants.seen sees, let ⟨names, is⟩ := h.levels; ⟨names, is.seen sees⟩⟩⟩
+  ⟨⟨more, is⟩, sees, ⟨checking, h.tells.seen sees, let ⟨rows, is, there⟩ := h.rows; ⟨rows, is, there.seen sees⟩, h.constants.seen sees, h.levels.seen sees⟩⟩
+theorem Stands.shows (h : Stands world types s objects) : Shows s.outside (s.seen objects) objects := ⟨hide_sees, h.checking.naming.2⟩
 /-- New objects beside leave all as it stands. -/
 theorem Stands.beside (h : Stands world types s objects) (more : List Object) : Since world types s objects types (objects ++ more) :=
   .of (state := ⟨[], [], objects, {}⟩) (next := ⟨[], [], objects ++ more, {}⟩) (places := []) (more := []) h (.more _ _) (by simp) (by simp) (h.checking.beside (state := ⟨[], [], objects, {}⟩) (after := ⟨[], [], objects ++ more, {}⟩) (.more _ _))
 theorem Since.later (h : Since world types s objects types' after) {of result : Term} (is : Equal world (typedBy types) of result) : Equal world (typedBy types') of result := by
+  obtain ⟨⟨more, rfl⟩, _⟩ := h; exact is.later (typedBy_later _ _)
+theorem Since.onward (h : Since world types s objects types' after) {of result : Term} (is : Becomes world (typedBy types) of result) : Becomes world (typedBy types') of result := by
   obtain ⟨⟨more, rfl⟩, _⟩ := h; exact is.later (typedBy_later _ _)
 theorem Since.extends {types' : List Term} {objects after : List Object} (since : Since world types s objects types' after) : Later (typedBy types) (typedBy types') := by obtain ⟨⟨more, rfl⟩, _⟩ := since; exact typedBy_later _ _
 theorem Since.typed (h : Since world types s objects types' after) {term type : Term} (is : Typed world (typedBy types) term type) : Typed world (typedBy types') term type := by
   obtain ⟨⟨more, rfl⟩, _⟩ := h; exact is.later (typedBy_later _ _)
 theorem Since.fits (h : Since world types s objects types' after) {term : Term} {depth : Nat} (is : Fit world types depth term) : Fit world types' depth term := by
   obtain ⟨⟨more, rfl⟩, _⟩ := h; exact is.later _
-theorem Computes.since {of result : Term} (is : Computes world types of result) (h : Since world types s objects types' after) : Computes world types' of result := ⟨h.later is.1, h.fits is.2, let ⟨⟨_, more⟩, _, _⟩ := h; more ▸ is.3.later (typedBy_later _ _)⟩
-theorem Computes.then {one next other : Term} (first : Computes world types one next) (last : Computes world types next other) : Computes world types one other := ⟨.past (fun id at_ => .inl (first.3 id at_)) first.1 last.1, last.2, last.3.then first.3⟩
+theorem Computes.since {of result : Term} (is : Computes world types of result) (h : Since world types s objects types' after) : Computes world types' of result := ⟨h.onward is.1, h.fits is.2, let ⟨⟨_, more⟩, _, _⟩ := h; more ▸ is.3.later (typedBy_later _ _)⟩
+theorem Computes.then {one next other : Term} (first : Computes world types one next) (last : Computes world types next other) : Computes world types one other := ⟨.past first.3 first.1 last.1, last.2, last.3.then first.3⟩
 /-- What the computed term is equal to, the term is. -/
-theorem Computes.equals {one next other : Term} (first : Computes world types one next) (is : Equal world (typedBy types) next other) : Equal world (typedBy types) one other := .past (fun id at_ => .inl (first.3 id at_)) first.1 is
-theorem Computes.equaled {one next other : Term} (last : Computes world types other next) (is : Equal world (typedBy types) one next) : Equal world (typedBy types) one other := .past (fun id at_ => .inr (last.3 id at_)) is (.turned last.1)
+theorem Computes.equals {one next other : Term} (first : Computes world types one next) (is : Equal world (typedBy types) next other) : Equal world (typedBy types) one other := .computed first.3 first.1 is
+theorem Computes.equaled {one next other : Term} (last : Computes world types other next) (is : Equal world (typedBy types) one next) : Equal world (typedBy types) one other := .turned (.computed last.3 last.1 (.turned is))
 theorem Term.Within.applied {hypotheses : Hypotheses} {one other : Term} {given : List Term} (h : one.Within hypotheses other) : (one.applied given).Within hypotheses (other.applied given) :=
   Inside.applied.mpr ⟨h.of_part fun _ at_ => frees_applied.mpr (.inl at_), fun value among _ at_ => .named (frees_applied.mpr (.inr ⟨value, among, at_⟩))⟩
 /-- All that is made of what the term reaches, the arguments it is applied to among it. -/
@@ -121,17 +124,21 @@ structure World.Whole (world : World) : Prop where
   /-- a type whose values are no more than their fields is alone in its block and has one case and no index -/
   plain : ∀ id block, world.block id = some block → block.plain = true → ∃ family case, block.families = [family] ∧ family.indices = 0 ∧ family.cases = [case]
   truths : ∀ yes no, world.truths = some (yes, no) → Fit world [] 0 yes ∧ Fit world [] 0 no
-  counting : ∀ counting, world.counting = some counting → ∀ term ∈ [counting.number, counting.zero, counting.successor, counting.yes, counting.no, counting.natural, counting.negative], Fit world [] 0 term
+  counting : ∀ counting, world.counting = some counting → ∀ term ∈ [counting.number, counting.zero, counting.successor, counting.yes, counting.no], Fit world [] 0 term
+  signs : ∀ natural negative, world.signs = some (natural, negative) → Fit world [] 0 natural ∧ Fit world [] 0 negative
   /-- a type of one case is declared, and its case's type speaks of as many levels as it -/
   structures : ∀ id single, world.single id = some single → Fit world [] 0 single.type ∧ ∃ declared, world.declared id = some declared ∧ declared.levels.length = single.levels.length
-  /-- the types of a number and of a text -/
-  literals : ∀ type, world.number = some type ∨ world.text = some type → Fit world [] 0 type
+  /-- the type of a text -/
+  literals : ∀ type, world.text = some type → Fit world [] 0 type
   /-- zero and successor are declared, and take no levels -/
   bare : ∀ counting, world.counting = some counting → ∀ term ∈ [counting.zero, counting.successor], ∃ id declared, term = .constant id [] ∧ id ≠ 0 ∧ world.declared id = some declared ∧ declared.levels = []
+  /-- a type of a block and its cases are declared, of as many levels -/
+  families : ∀ id block family case, world.block id = some block → family ∈ block.families → family.id = id → case ∈ family.cases → ∃ owner made, world.declared id = some owner ∧ world.declared case.id = some made ∧ made.levels.length = owner.levels.length
 theorem World.Whole.no_variables (whole : world.Whole) : world.Bare where
   types := fun _ _ is => (whole.types _ _ is).names_none
   structures := fun _ _ is => (whole.structures _ _ is).1.names_none
   literals := fun _ is => (whole.literals _ is).names_none
+  counting := fun _ is => (whole.counting _ is _ (by simp)).names_none
 theorem Fit.anywhere {term : Term} {depth : Nat} (h : Fit world [] depth term) (types : List Term) : Fit world types depth term := h.later types
 
 /-- What `type_of` comes to: the type the rules give the term. -/

@@ -4,6 +4,7 @@
 # one at a time: lean
 proof=checker_proof
 source "$(dirname "$0")/lean_modules.sh"
+large=(shapes checker_constants equating firing walking occurring matching opening same)  # each takes 3 GB and more
 
 cp "$language"/checker/*.lean "$modules/"
 # the shared modules these stand on, read against this program's own forms
@@ -26,4 +27,31 @@ check "a checked declaration takes an id that is free or holds its promise, and 
 check "a declaration checked by itself is let in only where the rules license it: a type for a type, a proposition for a law, a value of that type; a promise lets its axiom in the same way" "$(theorems_said licensing | /usr/bin/grep "_right ")" \
 "declared_right rests on Classical.choice, Quot.sound, propext
 promise_right rests on Classical.choice, Quot.sound, propext"
+check "types declared together, the recursor of each with them, are let in only where the rules license them" "$(theorems_said inductive_declared | /usr/bin/grep "^inductive_declared_goes ")" \
+"inductive_declared_goes rests on Classical.choice, Quot.sound, propext"
+check "the quotients are let in only where the rules license them" "$(theorems_said quotients_told | /usr/bin/grep "^quotients_declared_goes ")" \
+"quotients_declared_goes rests on Classical.choice, Quot.sound, propext"
+check "equality with its laws, and what is true and false with its laws, come in by steps the rules license and leave an environment the next may start from" "$(theorems_said logic_made | /usr/bin/grep "rests on")" \
+"equality_declared_made rests on Classical.choice, Quot.sound, propext
+logic_declared_made rests on Classical.choice, Quot.sound, propext
+fine_first rests on Classical.choice, Quot.sound, propext"
+check "a program that has read none of the checker's constants yet makes an environment of the empty world, and each statement that ends leaves one from which the next may start" "$(theorems_said program_start | /usr/bin/grep "_started ")" \
+"environment_started rests on Classical.choice, Quot.sound, propext
+declared_started rests on Classical.choice, Quot.sound, propext
+promise_started rests on Classical.choice, Quot.sound, propext
+inductive_started rests on Classical.choice, Quot.sound, propext
+quotients_started rests on Classical.choice, Quot.sound, propext"
+check "a run that makes a constant at its first read ends as one that had it from the start" "$(theorems_said program_start | /usr/bin/grep "^runs_like ")" \
+"runs_like rests on Classical.choice, Quot.sound, propext"
+check "this program's first statements, evaluated, end in a state these theorems start from" "$(/usr/bin/grep "opens where" "$modules/first_statements.said")" \
+"the program opens where the theorems start: true"
+check "no declaration keeps a promise that its type or its value rests on" "$(theorems_said depending | /usr/bin/grep "^\(apart_from_is\) ")" \
+"apart_from_is rests on Classical.choice, Quot.sound, propext"
+check "what a declaration is said to rest on is each axiom reached from its type and its value, and no other" "$(theorems_said depending | /usr/bin/grep "^\(rests_on_is\) ")" \
+"rests_on_is rests on Classical.choice, Quot.sound, propext"
+check "the counts and the ints, with the shortcuts bound to their functions, come in by steps the rules license" "$(theorems_said numbers_made | /usr/bin/grep "^\(count_declared_made\|int_declared_made\) ")" \
+"count_declared_made rests on Classical.choice, Quot.sound, propext
+int_declared_made rests on Classical.choice, Quot.sound, propext"
+check "the axioms the kernel lists for a name are each one its declaration comes to, but for a promise that waits, and no other" "$(theorems_said axioms_told | /usr/bin/grep "^axioms_named_shown ")" \
+"axioms_named_shown rests on Classical.choice, Quot.sound, propext"
 exit "$failures"

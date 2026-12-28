@@ -254,6 +254,8 @@ def worded (name : String) (values : List Value) : Outcome := match wordRows.loo
 def of_word : String → List Value → Outcome
   | "int.small", [.int a] => .value (.truth (inWord a))
   | "int.small", [.bare _] => .value (.truth false)
+  /- the library's `text (int)`, taken by its meaning: its own forms write bytes into a text before it is whole -/
+  | "int.text", [.int a] => if inWord a then .value (.text (toString a)) else .stuck pastWord
   | "int.reinterpret_i64", [.int a] => .value (.int a)
   | "int.reinterpret_i64", [.bare a] => .value (.bare a)
   | name, values => worded name values

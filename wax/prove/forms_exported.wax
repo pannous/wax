@@ -50,8 +50,10 @@ match_lean(subject: Node, arms: list<Node>) as text := {
 /* A function value is its function's key and what it captures, by the names its body reads. A λ's function takes the
    value first; here a call of the value gives it the captures instead. */
 is_value_of(n: Node, function: text) as bool := { own = function_value_key(type_of(n)); own != ø and function.starts_with(own!) }
+# the key of the emitted function a value calls: a λ bound to a name has a type that says its place alone
+whole_key(key: text) as text := function_keys.find(function => function.starts_with("${key} (")) ?? key
 function_value(form: Node, captures: list<Node>) as text := {
-	".function ${quoted(if has_fact(form, ADAPTED) then adapted_key(form) else function_value_key(type_of(form)) ?? "")} ${bracketed(captures.map(capture => quoted(place_key(capture))))}"
+	".function ${quoted(whole_key(if has_fact(form, ADAPTED) then adapted_key(form) else function_value_key(type_of(form)) ?? ""))} ${bracketed(captures.map(capture => quoted(place_key(capture))))}"
 }
 call_lean(called: Node, arguments: list<Node>) as text := {
 	if not (called is symbol and names_function(called)) { return ".apply ${part(called)} ${listed(arguments)}" }
@@ -116,11 +118,14 @@ numbered_lean(subject: Node) as text := {
 # whether the emitter keeps what a constant's body gives; a number or a literal text needs
 # no `.kept`: every computing gives the same one
 keeps_object(definition: Node, own: text, body: Node) as bool := not body is Text and computed_once(definition, I32) and not [" -> int", " -> ø"].any(result => own.ends_with(result))
+/* The library's `text(int)` writes digits into a text that is not whole yet, which the forms' meaning has no word for: it is
+   taken by its meaning, the operation `int.text` (wax/proofs/soundness.md names it as open). */
+TEXT_OF_INT := " text (int) -> text"
 function_lean(definition: Node) as text := match definition {
 	Define(name, parameters, body) => {
 		own = function_key(definition)
 		taken = items_of(parameters).map(declared_name).filter(parameter => not is_value_of(parameter, own))
-		value = form_lean(body)
+		value = if own.ends_with(TEXT_OF_INT) then ".prim ${quoted("int.text")} ${bracketed(taken.map(parameter => ".name ${quoted(place_key(parameter))}"))}" else form_lean(body)
 		"⟨${quoted(own)}, ${bracketed(taken.map(parameter => quoted(place_key(parameter))))}, ${if keeps_object(definition, own, body) then ".kept ${quoted(own)} (${value})" else value}⟩"
 	}
 	_ => ""
@@ -151,6 +156,7 @@ typed = typed_modules(language, modules, warm.types, file, only: yes)
 exports = statements_in(typed).filter(statement => statement is Define and file_of(defined_name(statement)) == file).map(statement => export_key(defined_name(statement)))
 emitted_forms = statements_in(reached_only(erased_program(typed), exports))
 records = added_records(Records(), emitted_forms)
+function_keys = emitted_forms.filter(statement => statement is Define).map(function_key)
 print "set_option maxRecDepth 100000\nnamespace Language.Forms\ndef exported : Program := ⟨["
 print emitted_forms.filter(statement => statement is Define).map(function_lean).join(",\n")
 print "], ${listed(emitted_forms.filter(statement => not statement is Define and not statement is Record))}, .endless, none⟩\ndef exported_cases : List Case := ${cases_lean(records)}\ndef exported_classes : List Class := ${bracketed(records.items.filter(record => cases_of(record) is empty).map(class_lean))}\nend Language.Forms"

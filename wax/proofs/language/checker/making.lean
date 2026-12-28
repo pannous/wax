@@ -9,9 +9,9 @@ variable {world : World} {types : List Term} {s : Site}
 
 theorem Term.applied_append (function : Term) (given more : List Term) : function.applied (given ++ more) = (function.applied given).applied more := List.foldl_append
 /-- An argument put for an equal one. -/
-theorem Equal.argument {hypotheses : Hypotheses} {function one other : Term} (before after : List Term) (equal : Equal world hypotheses one other) :
-    Equal world hypotheses (function.applied (before ++ one :: after)) (function.applied (before ++ other :: after)) := by
-  rw [Term.applied_append, Term.applied_append]; exact (Equal.apply (.here _) equal).applied (given := after)
+theorem Becomes.argument {hypotheses : Hypotheses} {function one other : Term} (before after : List Term) (equal : Becomes world hypotheses one other) :
+    Becomes world hypotheses (function.applied (before ++ one :: after)) (function.applied (before ++ other :: after)) := by
+  rw [Term.applied_append, Term.applied_append]; exact (Becomes.apply (.here _) equal).applied (given := after)
 /-- A list with the item at a place, those before it and those after. -/
 theorem cut_at {α : Type} {all : List α} {place : Nat} {one : α} (is : all[place]? = some one) : all = all.take place ++ one :: all.drop (place + 1) := by
   obtain ⟨inside, rfl⟩ := List.getElem?_eq_some_iff.mp is
@@ -54,7 +54,7 @@ theorem Term.is.whole {term : Term} {id : Int} (is : term.head.is id) : ∃ leve
 theorem quotient_made (depth : Nat) (less : Below world depth) {id : Int} {levels : List Level} {given : List Term} {x part : Value} {state : State} {major : Nat} (high : 4 < major)
     (majors : Gives exported (key% "quotient_major (QuotientPart) -> int") [part] (.int major))
     (rule : ∀ hypotheses maker others carrier relation value function (before : List Term), world.made = some maker → before.length + 1 = major → before[3]? = some function →
-      Equal world hypotheses ((Term.constant id levels).applied (before ++ [(Term.constant maker others).applied [carrier, relation, value]])) (.apply function value))
+      Becomes world hypotheses ((Term.constant id levels).applied (before ++ [(Term.constant maker others).applied [carrier, relation, value]])) (.apply function value))
     (h : Stands world types s state.objects) (shares : state.globals = s.shared) (hg : AllHeld (s.seen state.objects) given x) (fits : ∀ value ∈ given, Fit world types 0 value) :
     Calls (checking depth) (key% "quotient_step (Checker, QuotientPart, list<Term>) -> Term?") [.object s.checker, part, x] state (Comes world types s state (Perhaps (Result world ((Term.constant id levels).applied given)))) := by
   have function_at : Gives exported (key% "QUOTIENT_FUNCTION () -> int") [] (.int 4) := by word_does []
@@ -71,8 +71,8 @@ theorem quotient_made (depth : Nat) (less : Below world depth) {id : Int} {level
   rintro y _ ⟨types1, objects1, rfl, since1, made, hy, computes⟩
   obtain ⟨steps, budget, depth_, fields⟩ := since1.stands.reads
   obtain ⟨address, words, log, items, environment_is, environment, -, -, -, ⟨literals, numbers, quotients, -, -, quotients_is, -, -, speaks, -⟩, -⟩ := since1.stands.tells
-  have part := part_is (hide_sees environment (by nofun))
-  rcases speaks with rfl | ⟨record, former, maker, maker_id, rfl, there, named, known⟩
+  have part := part_is (environment _ since1.stands.shows)
+  rcases speaks with ⟨rfl, -⟩ | ⟨record, former, maker, maker_id, rfl, there, named, known⟩
   · straight [fields, Site.fields, List.lookup, environment_is, part, quotients_is]
     onward quotients_taken _ (.inl rfl)
     rintro _ _ ⟨-, -, _, bad⟩; cases bad
@@ -127,7 +127,7 @@ theorem quotient_made (depth : Nat) (less : Below world depth) {id : Int} {level
   have pieces := (Inside.applied.mp (made_is ▸ made_all : ((Term.constant maker_id others).applied made.arguments).Within _ _)).2
   refine Computes.since (types := types1) ⟨?_, ?_, Inside.applied.mpr ⟨all_given _ (List.mem_of_getElem? function_there), fun value at_ => ?_⟩⟩ ((since2.then past).then since7)
   · rw [show (Term.constant id levels).applied given = _ from congrArg _ cut]
-    refine .past (fun id at_ => .inl (cut ▸ (Inside.applied.mpr ⟨.bare rfl, fun one among => ?_⟩ : ((Term.constant _ levels).applied (given.take (major - 1) ++ made :: given.drop major)).Within _ _) id at_)) (.argument _ _ computes.1) ?_
+    refine .past (fun id at_ => (cut ▸ (Inside.applied.mpr ⟨.bare rfl, fun one among => ?_⟩ : ((Term.constant _ levels).applied (given.take (major - 1) ++ made :: given.drop major)).Within _ _) id at_)) (.argument _ _ computes.1) ?_
     · rcases List.mem_append.mp among with among | among
       · exact all_given _ (List.mem_of_mem_take among)
       · rcases List.mem_cons.mp among with rfl | among
