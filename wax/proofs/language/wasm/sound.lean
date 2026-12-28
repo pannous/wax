@@ -233,19 +233,15 @@ theorem outside_inside {world : Language.Host.World} (small : Language.Forms.ins
   split <;> first | rfl | exact nomatch small
 /-- Of an operation without a meaning nothing is said. -/
 theorem unmeant_much (known : operation ∈ Language.Forms.unmeant) (state : State) (values : List Value) : state.outgrown operation values = true := by
-  simp only [Language.Forms.unmeant, Language.Forms.leftOut, List.mem_cons, List.not_mem_nil, or_false] at known
-  rcases known with rfl | rfl | rfl | rfl | rfl <;>
-    simp [State.outgrown, State.operate, Language.Forms.outside, Language.Forms.operation, Language.Forms.of_word, Language.Forms.worded, Language.Forms.wordRows, List.lookup, Language.Forms.unmeant, Language.Forms.leftOut]
+  simp only [Language.Forms.unmeant, List.mem_cons, List.not_mem_nil, or_false] at known
+  rcases known with rfl | rfl | rfl | rfl <;>
+    simp [State.outgrown, State.operate, Language.Forms.outside, Language.Forms.operation, Language.Forms.of_word, Language.Forms.worded, Language.Forms.wordRows, List.lookup, Language.Forms.unmeant]
 /-- What is computed ahead is what the operation gives, in any state. -/
 theorem computed_is (h : computed operation values = some value) (program : Program) (state : State) : program.operate state operation values = (state, .value value) := by
   unfold computed at h
   split at h <;> try cases h
   next numbers =>
   obtain ⟨small, numbers⟩ := Bool.and_eq_true_iff.mp numbers
-  have apart : operation ≠ "int.text" := by
-    rintro rfl
-    unfold Language.Forms.inside at small
-    split at small <;> simp_all
   have means : state.operate operation values = (state, Language.Forms.operation operation values) := by
     unfold State.operate
     split <;> first | (rw [outside_inside small]; done) | simp at numbers
@@ -255,14 +251,14 @@ theorem computed_is (h : computed operation values = some value) (program : Prog
     next few =>
     have fits : state.outgrown operation values = false := by
       unfold State.outgrown
-      split <;> first | (simp at numbers; done) | exact absurd rfl apart | skip
+      split <;> first | (simp at numbers; done) | skip
       · exact absurd is (by show Language.Forms.Outcome.stuck _ ≠ _; nofun)
       · rw [means, is]; simpa using few
     simp [Program.operate, said_of_inside program fits small, means, is]
   · next is =>
     have fits : state.outgrown operation values = false := by
       unfold State.outgrown
-      split <;> first | (simp at numbers; done) | exact absurd rfl apart | skip
+      split <;> first | (simp at numbers; done) | skip
       · exact absurd is (by show Language.Forms.Outcome.stuck _ ≠ _; nofun)
       · rw [means, is]
     simp [Program.operate, said_of_inside program fits small, means, is]
@@ -879,7 +875,7 @@ theorem halved_int {state : State} {value : Value} (is : Worded holds s word val
       rw [much] at fits; cases fits
   case bare n =>
     have much : state.outgrown operation [.bare n] = true := by rcases known with rfl | rfl <;>
-      simp [State.outgrown, State.operate, Language.Forms.outside, Language.Forms.operation, Language.Forms.of_word, Language.Forms.worded, Language.Forms.wordRows, List.lookup, Language.Forms.unmeant, Language.Forms.leftOut]
+      simp [State.outgrown, State.operate, Language.Forms.outside, Language.Forms.operation, Language.Forms.of_word, Language.Forms.worded, Language.Forms.wordRows, List.lookup, Language.Forms.unmeant]
     rw [much] at fits; cases fits
   all_goals exact is.elim
 
@@ -1454,6 +1450,24 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     cases one with
     | int one => exact .inl ⟨_, _, _, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, (Stands.int one).all, later1, good1, straight_ends (code := [.NOP]) rfl h⟩
     | bare is large => exact .inl ⟨_, _, _, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, (Stands.bare is large).all, later1, good1, straight_ends (code := [.NOP]) rfl h⟩
+  | taken _ few a_unused o_unused inside ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    rw [List.append_assoc] at h
+    refine (ih low ready good h).then .prim fun give1 stand1 later1 good1 h => ?_
+    cases stand1 with | cons one none =>
+    cases none
+    cases one with | @small word n _ is bound =>
+    have small : Small n := by
+      have := Nat.lt_of_lt_of_le bound (Nat.pow_le_pow_right (by decide) few)
+      unfold Small; omega
+    rcases operate_cases carries.machine _ _ _ with much | ⟨fits, same⟩
+    · exact .unsaid give1 much
+    have means : ∀ state : State, state.operate "int.of_i64" [.int n] = (state, .value (.int n)) := fun state => by
+      show (state, if Language.Forms.inWord n then _ else _) = _
+      rw [ite_eq_left (by simpa [Language.Forms.inWord, Small] using small)]
+    have size_is := good1.size_is
+    exact .inl ⟨_, _, _, _, [_], .cons (.prim give1 (same.trans (means _)) (by simp)) .nil, .cons (.small is bound) .nil, later1, (good1.scratch a_unused).scratch o_unused,
+      taken_ends (by rw [heap.small_word later1.1 is small]; exact small) (size_is ▸ inside.1) (size_is ▸ inside.2) h⟩
   | halved _ ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
@@ -2130,37 +2144,23 @@ theorem compiled_right {result : result} (carries : Carries program functions m 
 
 rests_on compiled_right
 
-/-- What a program does on a machine, some functions left out, it does where that says something. -/
-theorem runs_whole {program : Program} {before after : State} (whole : program.room = .endless) (machine : room ≠ .endless) (h : Language.Forms.Runs ((program.without keys).within room) before key values after ending) (said : ending ≠ .stuck Language.Forms.unsaid) :
+/-- What a program does on a machine, where it says something, it does. -/
+theorem runs_whole {program : Program} {before after : State} (whole : program.room = .endless) (h : Language.Forms.Runs (program.within room) before key values after ending) (said : ending ≠ .stuck Language.Forms.unsaid) :
     Language.Forms.Runs program before key values after ending := by
   obtain ⟨ended, depth, body, last, out, known, fits, gives, is, rfl⟩ := h
-  cases own : program.function key with
-  | none => rw [show ((program.without keys).within room).function key = _ from Language.Forms.function_without program keys key, own] at known; cases known
-  | some function =>
-    obtain ⟨other, is_other, same, goes⟩ := Language.Forms.called_within program keys room machine depth (Language.Forms.run_within program whole keys room machine depth) own
-    cases is_other.symm.trans known
-    refine ⟨ended, depth, function, last, out, own, same ▸ fits, ?_, is, rfl⟩
-    rw [← same, goes _ (by rw [gives]; rintro rfl; exact said is.symm)]; exact gives
+  refine ⟨ended, depth, body, last, out, known, fits, ?_, is, rfl⟩
+  rw [Language.Forms.run_within program whole _ _ _ _ (by rw [gives]; rintro rfl; exact said is.symm)]; exact gives
 
 /-- The same for a program and what its forms mean, which knows no room: a finished run answers as they say, unless an operation needed
     more room than a machine is said to have. -/
-theorem compiled_whole {result : result} (whole : program.room = .endless) (carries : Carries ((program.without keys).within room) functions m heap signatures) (known : signature ∈ signatures.functions key)
-    (at_address : m.FUNCS[signature.place.toNat]? = some address) {s : Memory} (ready : heap.ready s) {before : State} (objects : Held heap before.objects before.globals before.world s) (arguments : StandAll heap s signature.takes values vs)
-    (invoked : Invoke_ s address vs.reverse start) (run : Takes steps start stop) (short : steps < 2 ^ 62) (final : stop.2 = result_to_instrs result) :
-    (∃ after, Language.Forms.Runs ((program.without keys).within room) before key values after (.stuck Language.Forms.unsaid)) ∨
-    ∃ after ending, Language.Forms.Runs program before key values after ending ∧ ∃ s' : Memory, stop.1.1 = s' ∧ heap.Later s s' ∧ Held heap after.objects after.globals after.world s' ∧ Answered heap s' signature.gives ending result := by
-  obtain ⟨after, ending, runs, answers⟩ := compiled_right carries known at_address ready objects arguments invoked run short final
-  by_cases said : ending = .stuck Language.Forms.unsaid
-  · subst said; exact .inl ⟨_, runs⟩
-  · exact .inr ⟨after, ending, runs_whole whole carries.machine runs said, answers said⟩
-rests_on compiled_whole
-/-- The same of a program that leaves no function out. -/
-theorem compiled_all {result : result} (whole : program.room = .endless) (carries : Carries (program.within room) functions m heap signatures) (known : signature ∈ signatures.functions key)
+theorem compiled_whole {result : result} (whole : program.room = .endless) (carries : Carries (program.within room) functions m heap signatures) (known : signature ∈ signatures.functions key)
     (at_address : m.FUNCS[signature.place.toNat]? = some address) {s : Memory} (ready : heap.ready s) {before : State} (objects : Held heap before.objects before.globals before.world s) (arguments : StandAll heap s signature.takes values vs)
     (invoked : Invoke_ s address vs.reverse start) (run : Takes steps start stop) (short : steps < 2 ^ 62) (final : stop.2 = result_to_instrs result) :
     (∃ after, Language.Forms.Runs (program.within room) before key values after (.stuck Language.Forms.unsaid)) ∨
     ∃ after ending, Language.Forms.Runs program before key values after ending ∧ ∃ s' : Memory, stop.1.1 = s' ∧ heap.Later s s' ∧ Held heap after.objects after.globals after.world s' ∧ Answered heap s' signature.gives ending result := by
-  rw [← Program.without_none program] at carries
-  have found := compiled_whole whole carries known at_address ready objects arguments invoked run short final
-  rwa [Program.without_none] at found
+  obtain ⟨after, ending, runs, answers⟩ := compiled_right carries known at_address ready objects arguments invoked run short final
+  by_cases said : ending = .stuck Language.Forms.unsaid
+  · subst said; exact .inl ⟨_, runs⟩
+  · exact .inr ⟨after, ending, runs_whole whole runs said, answers said⟩
+rests_on compiled_whole
 end Language.Wasm

@@ -522,11 +522,10 @@ def retold (named : String → String) (term : Expr) : Expr := term.replace fun
   | .lit (.strVal text) => if named text == text then none else some (toExpr (named text))
   | _ => none
 
-syntax left_out_names := " without " str,+
 /-- `compiled_functions name "file.wasm"`: `name.entries`, the functions of the module whose code the checker reads as what
     the forms in `Language.Forms.exported` compile to, its cases `exported_cases`, `name.places`, where it has what they share, and `name.raising`,
-    the function that raises a text; `without "a", "b"`: the forms are those of `exported.without name.left_out`, the keys of the functions named. -/
-elab "compiled_functions " name:ident file:str out:(left_out_names)? : command => do
+    the function that raises a text. -/
+elab "compiled_functions " name:ident file:str : command => do
   let bytes ← IO.FS.readBinFile file.getString
   let .ok m := Binary.parseModule bytes | throwError "no module"
   let names := (functionNames bytes).map fun (place, name) => (inModule name, place)
@@ -537,10 +536,6 @@ elab "compiled_functions " name:ident file:str out:(left_out_names)? : command =
   let whole := Std.HashMap.ofList titles
   let short := Std.HashMap.ofList (titles.map Prod.swap)
   let program := rekeyed (fun key => whole.getD key key) program
-  let unproven : List String := match out with | some out => (out.raw[1].getSepArgs.filterMap (·.isStrLit?)).toList | none => []
-  let left_out := (program.functions.map (·.key)).filter fun key => unproven.contains (inForms key)
-  if left_out.length ≠ unproven.length then throwError "{unproven} are not each one function: {left_out}"
-  let program := program.without left_out
   let cases ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr (List Case) (mkApp (mkConst ``List [0]) (mkConst ``Case)) (mkConst `Language.Forms.exported_cases)
   let classes ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr (List Language.Forms.Class) (mkApp (mkConst ``List [0]) (mkConst ``Language.Forms.Class)) (mkConst `Language.Forms.exported_classes)
   let slow (row : Row) : funcidx := UInt32.ofNat ((names.lookup row.word).getD 0)
@@ -677,7 +672,6 @@ elab "compiled_functions " name:ident file:str out:(left_out_names)? : command =
   Elab.Command.liftTermElabM do
     let numbers (part : Name) (keys : List String) := defined (part ++ `numbers) (toTypeExpr (List Nat)) (toExpr (keys.map (key_number ∘ short_of)))
     numbers name.getId (program.functions.map (·.key))
-    defined (name.getId ++ `left_out) (toTypeExpr (List String)) (toExpr left_out)
     defined (name.getId ++ `entries) (toTypeExpr (List Entry)) (toExpr entries)
     let row := mkConst ``Row
     let cases := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder, .both, .either, .differing, .shift_left, .shift_right].map fun r => toExpr (slow r)

@@ -197,9 +197,9 @@ def unmeant_ends : String → Option (Ty × (instr → Bool))
   | "array.copy" => some (.nothing, (· matches .ARRAY_COPY _ _))
   | "ref.eq" => some (.truth, (· matches .REF_EQ))
   | _ => none
-/-- The code after such an operation's; what stands for a function left out is all its code. -/
-def reads_unmeant (gives : Ty) (self : Slots → List Form → List instr → Option Read) (slots : Slots) (operation : String) (forms : List Form) (code : List instr) : Option Read :=
-  if operation = Language.Forms.leftOut ∧ forms = [] then some ([gives], slots, []) else match unmeant_ends operation, reads_halved self slots forms code with
+/-- The code after such an operation's. -/
+def reads_unmeant (self : Slots → List Form → List instr → Option Read) (slots : Slots) (operation : String) (forms : List Form) (code : List instr) : Option Read :=
+  match unmeant_ends operation, reads_halved self slots forms code with
   | some (type, last), some (_, after, rest) => some ([type], after, (rest.dropWhile fun i => !last i).drop 1)
   | _, _ => none
 
@@ -472,6 +472,13 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
     | [.prim "int.reinterpret_i64" [form]], code => match self false labels slots [form] code with
       | some ([type], after, .NOP :: rest) => if type.plain = .int then some ([.int], after, rest) else none
       | _ => none
+    | [.prim "int.of_i64" [form]], code => match own false labels slots [form] code with
+      | some ([.small bits], after, .LOCAL_SET a :: .LOCAL_GET a' :: .NOP :: .LOCAL_SET o :: rest) =>
+        if bits ≤ 62 ∧ after.unused a ∧ after.unused o ∧ a.toNat < size ∧ o.toNat < size then match rest.drop (result_test o).length with
+          | .IF _ [_, .CALL slow] _ :: _ => (after_code (taken_code a o slow) (.LOCAL_SET a :: .LOCAL_GET a' :: .NOP :: .LOCAL_SET o :: rest)).map fun rest => ([.small bits], after, rest)
+          | _ => none
+        else none
+      | _ => none
     | [.prim "i32.wrap_i64" [form]], code => match self false labels slots [form] code with
       | some ([type], after, .CVTOP (.inn .I32) (.inn .I64) .WRAP :: rest) => if type.plain = .int then some ([.narrow], after, rest) else none
       | _ => none
@@ -509,7 +516,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
         | _, _ => none
       | some ([.inner key], _, _) => calling gives last labels (m.signed (.keeping key)) (self false labels slots (function :: arguments) code)
       | _ => none
-    | [.prim operation forms], code => if operation ∈ Language.Forms.unmeant then reads_unmeant gives (own false labels) slots operation forms code else match m.crossing operation forms.length with
+    | [.prim operation forms], code => if operation ∈ Language.Forms.unmeant then reads_unmeant (own false labels) slots operation forms code else match m.crossing operation forms.length with
       | some (type, crossing) => match reads_narrow (own false labels) slots forms code with
         | some (after, rest) => (after_code crossing rest).map fun rest => ([type], after, rest)
         | none => none
@@ -707,12 +714,8 @@ theorem reads_halved_is {self : Bool → List Label → Slots → List Form → 
       obtain ⟨first, rfl, first_is⟩ := ih read
       exact joined first_is more
 theorem reads_unmeant_is {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self) (known : operation ∈ Language.Forms.unmeant)
-    (h : reads_unmeant gives (self false labels) slots operation forms code = some (types, after, rest)) : ∃ used, code = used ++ rest ∧ Compiled m size gives last labels slots [.prim operation forms] types used after := by
+    (h : reads_unmeant (self false labels) slots operation forms code = some (types, after, rest)) : ∃ used, code = used ++ rest ∧ Compiled m size gives last labels slots [.prim operation forms] types used after := by
   unfold reads_unmeant at h
-  split at h
-  · next is =>
-    obtain ⟨rfl, rfl⟩ := is; cases h
-    exact ⟨code, by simp, by simpa using Compiled.unmeant (more := code) .nil known⟩
   split at h <;> cases h
   next type ends _ rest' _ read =>
   obtain ⟨first, rfl, first_is⟩ := reads_halved_is ih read
@@ -1082,6 +1085,18 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       next plain =>
       obtain ⟨first, rfl, first_is⟩ := ih inner
       exact ⟨first ++ [_], by simp, .reread (by have fitted := Compiled.widened Ty.plain Ty.fits_plain first_is; rw [List.map_cons, plain] at fitted; exact fitted)⟩
+    · split at h <;> try cases h
+      next inner =>
+      split at h <;> try cases h
+      next is =>
+      split at h <;> try cases h
+      obtain ⟨few, a_unused, o_unused, inside⟩ := is
+      rw [Option.map_eq_some_iff] at h
+      obtain ⟨rest, tail, same⟩ := h
+      cases same
+      obtain ⟨first, rfl, first_is⟩ := own_ih inner
+      rw [after_code_is tail]
+      exact ⟨first ++ taken_code _ _ _, (List.append_assoc _ _ _).symm, .taken first_is few a_unused o_unused inside⟩
     · split at h <;> try cases h
       next inner =>
       split at h <;> cases h
@@ -1468,16 +1483,15 @@ theorem one_part_more {holds : Nat → Prop} {count : Nat} (before : ∀ part, p
 /-- How many parts a module's functions are read in: the kernel keeps what it has worked out until a theorem's end, so one theorem about them all takes too much room. -/
 def READ_IN_PARTS : Nat := 32
 open Lean in
-syntax "compiled_by_parts " ident " : " ident (" without " ident)? : command
+syntax "compiled_by_parts " ident " : " ident : command
 open Lean in
-/-- `theorem name : compiles exported side.places side.entries`, its functions read part by part, found by the numbers of their keys; `without keys`: of `exported.without keys`, whose functions of these keys are not read. -/
+/-- `theorem name : compiles exported side.places side.entries`, its functions read part by part, found by the numbers of their keys. -/
 macro_rules
-  | `(compiled_by_parts $name : $side $[without $out]?) => do
+  | `(compiled_by_parts $name : $side) => do
   let of_side (part : Name) := mkIdentFrom side (side.getId ++ part)
   let named (part : String) := mkIdentFrom name (name.getId.appendAfter part)
   let (functions, entries, look) := (mkIdentFrom side (side.getId.getPrefix ++ `numbers), of_side `numbers, named "_look")
-  let whole := mkIdentFrom name `exported
-  let program ← match out with | some out => `(Program.without $whole $out) | none => `($whole)
+  let program := mkIdentFrom name `exported
   let parts := Array.range READ_IN_PARTS
   let each ← parts.mapM fun part => `(theorem $(named s!"_{part}") : ($look).compiled_part $(of_side `places) $(of_side `entries) READ_IN_PARTS $(quote part) = true := by decide +kernel)
   let every ← parts.foldlM (init := ← `(fun _ below => absurd below (Nat.not_lt_zero _))) fun before part => `(one_part_more $before $(named s!"_{part}"))
