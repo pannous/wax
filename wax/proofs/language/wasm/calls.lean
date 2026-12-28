@@ -41,7 +41,11 @@ deriving DecidableEq, Repr
 /-- A class as its module holds its instances: as a case's value, but its fields can be written; and their names. -/
 structure Class extends Shape where
   fields : List String
+  /-- whether the struct begins with the tag: a map's begins with its keys -/
+  tagged : Bool := true
 deriving DecidableEq, Repr
+/-- What stands in an instance's struct before its fields. -/
+def Class.front (made : Class) : List val := if made.tagged then [number (.I32 made.tag)] else []
 
 /-- A store and where in it the program's objects are, in the order they were made; the runtime may have made structs of
     the same types for itself. -/
@@ -233,8 +237,9 @@ def Heap.outside (s : Memory) (world : Language.Host.World) : Prop := Outside he
 
 /-- The struct an object of this type is. -/
 def Heap.holder : Ty → Option typeidx := Language.Wasm.holder heap.classes heap.lists
-/-- A struct of a tag and parts: a case's value or an instance of a class. -/
-def Heap.makes (word : String) (made : Shape) : Prop := heap.cases.lookup word = some made ∨ ∃ fields, heap.classes.lookup word = some ⟨made, fields⟩
+/-- A struct of parts and what stands before them: a case's value or an instance of a class. -/
+def Heap.makes (word : String) (made : Shape) (front : List val) : Prop :=
+  (heap.cases.lookup word = some made ∧ front = [number (.I32 made.tag)]) ∨ ∃ one : Class, heap.classes.lookup word = some one ∧ one.toShape = made ∧ front = one.front
 /-- The types whose structs nobody writes. -/
 def Heap.frozen : List typeidx := frozenOf heap.cases heap.closing heap.closures heap.boxes
 /-- Nothing changes a struct of this type. -/

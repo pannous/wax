@@ -139,6 +139,9 @@ def gathered (slots : Slots) : List (String × Ty) → Option (List instr)
 /-- A function's place in the table. -/
 def table_place (start : globalidx) (made : Closure) : List instr := [.GLOBAL_GET start, .CONST (.I32 (UInt32.ofNat made.slot)), .BINOP (.inn .I32) (.int .ADD)]
 
+/-- What puts on the stack what stands before an instance's fields. -/
+def Class.start (made : Class) : List instr := if made.tagged then [.CONST (.I32 made.tag)] else []
+
 /-- This code runs these forms in turn, leaving their values on the stack; with it each form's type and the names known after.
     `gives` is the type of the function around it; in its last place, `last`, a call may take the function's own. -/
 inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → List Label → Slots → List Form → List Ty → List instr → Slots → Prop where
@@ -168,11 +171,11 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       Compiled m size gives last labels slots [.case word forms] [.enum made.enum] (.CONST (.I32 made.tag) :: (code ++ [.STRUCT_NEW made.place])) after
   /-- a new instance, its fields' values in the class's order -/
   | record : m.classes.lookup word = some made → made.fields.Nodup → made.fields.length = made.parts.length → (∀ type ∈ made.parts, type ≠ .nothing) → Compiled m size gives false labels slots forms made.parts code after →
-      Compiled m size gives last labels slots [.record word made.fields forms] [.record word] (.CONST (.I32 made.tag) :: (code ++ [.STRUCT_NEW made.place])) after
+      Compiled m size gives last labels slots [.record word made.fields forms] [.record word] (made.start ++ (code ++ [.STRUCT_NEW made.place])) after
   | get : Compiled m size gives false labels slots [subject] [.record word] code after → m.classes.lookup word = some made → made.fields[i]? = some field → made.parts[i]? = some type →
-      Compiled m size gives last labels slots [.get subject field] [type] (code ++ [.STRUCT_GET none made.place (UInt32.ofNat (i + 1))]) after
+      Compiled m size gives last labels slots [.get subject field] [type] (code ++ [.STRUCT_GET none made.place (UInt32.ofNat (i + made.front.length))]) after
   | put : Compiled m size gives false labels slots [subject, value] [.record word, type] code after → m.classes.lookup word = some made → made.fields.Nodup → made.fields[i]? = some field → made.parts[i]? = some type → type ≠ .nothing →
-      Compiled m size gives last labels slots [.put subject field value] [.nothing] (code ++ [.STRUCT_SET made.place (UInt32.ofNat (i + 1))]) after
+      Compiled m size gives last labels slots [.put subject field value] [.nothing] (code ++ [.STRUCT_SET made.place (UInt32.ofNat (i + made.front.length))]) after
   | truth : Compiled m size gives last labels slots [.truth yes] [.truth] [.CONST (.I32 (boolToU32 yes))] slots
   | nothing : Compiled m size gives last labels slots [.nothing] [.nothing] [] slots
   | name : slots.lookup (.own key) = some (place, type) → Compiled m size gives last labels slots [.name key] [type] [.LOCAL_GET place] slots
@@ -440,6 +443,32 @@ theorem word_ends {name : String} {parameters : List String} {operation : String
       rw [kept] at this
       simpa only [← (Prod.mk.inj own).1] using this
     · next inner => cases run; exact (Language.Forms.Stops.call ⟨ended, d, inner⟩).ends
+
+/-- A call of a function that reads one field of its parameter ends as the read does. -/
+theorem field_read_ends {name parameter field : String} {form : Form} {state after : State} {ending : Language.Forms.Outcome}
+    (known : program.function key = some ⟨name, [parameter], .get (.name parameter) field⟩)
+    (h : Language.Forms.Ends program state (.get form field) after ending) : Language.Forms.Ends program state (.call key [form]) after ending := by
+  obtain ⟨ended, d, run⟩ := h
+  cases d with
+  | zero => simp only [Language.Forms.run, Prod.mk.injEq] at run; exact absurd run.2.symm ended
+  | succ d =>
+    unfold Language.Forms.run at run
+    simp only at run
+    split at run
+    · next between value inner =>
+      have given : Give program state [form] between [value] := .cons ⟨by simp, d, inner⟩ .nil
+      have read : Language.Forms.Ends program { between with locals := [parameter].zip [value] } (.name parameter) { between with locals := [parameter].zip [value] } (.value value) := .name (by simp [State.read])
+      have same : State.part { between with locals := [parameter].zip [value] } field value = between.part field value := by cases value <;> rfl
+      split at run
+      · next part there => cases run; exact .call given known rfl (.get read (same.trans there)) (by simp [Language.Forms.called])
+      · next none =>
+        cases run
+        obtain ⟨_, a, ran⟩ := read
+        exact .call (last' := { after with locals := [parameter].zip [value] }) (outcome := .stuck s!"no field {field}") given known rfl ⟨by simp, a + 1, by simp only [Language.Forms.run, ran, same, none]⟩ (by simp [Language.Forms.called])
+    · next ending' other =>
+      refine (Language.Forms.Stops.call (Language.Forms.Ends.stops ⟨ended, d, run⟩ ?_)).ends
+      rintro value rfl
+      exact other _ _ run
 
 /-- Whether a pattern asks at most for a case, whatever its parts are, and so gives nothing a name. -/
 def nameless : Pattern → Bool

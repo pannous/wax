@@ -82,8 +82,8 @@ structure Places where
 
 /-- The module's own type stands behind each case and each class, and it is a valid one. -/
 def Heap.Typed (heap : Heap functions) (m : moduleinst) : Prop :=
-  ∀ word (made : Shape), heap.makes word made → ∃ type, heap.types made.place = some type ∧ m.TYPES[made.place.toNat]? = some type ∧ Deftype_ok {} type ∧ made.parts.length + 1 < 2 ^ 32 ∧
-    ∃ fields, expanddt type = some (.STRUCT fields) ∧ fields.length = made.parts.length + 1 ∧ ∀ field ∈ fields, ∃ held, field.zt = .valtype held
+  ∀ word (made : Shape) front, heap.makes word made front → ∃ type, heap.types made.place = some type ∧ m.TYPES[made.place.toNat]? = some type ∧ Deftype_ok {} type ∧ made.parts.length + front.length < 2 ^ 32 ∧
+    ∃ fields, expanddt type = some (.STRUCT fields) ∧ fields.length = made.parts.length + front.length ∧ ∀ field ∈ fields, ∃ held, field.zt = .valtype held
 
 /-- The same for a function's value and for what it keeps. -/
 def Heap.Closed (heap : Heap functions) (m : moduleinst) (place : typeidx) (size : Nat) : Prop :=
@@ -401,7 +401,7 @@ theorem fetches_part {made : Shape} {vs : List val} (typed : heap.Typed m) (fetc
     Fetches heap s m subject whole (part_code path made.place i) v := by
   intro s' locals d stack rest after outcome later at_ h
   have there := later.2.2.2.1 _ _ there ⟨_, Heap.case_frozen known, type_is⟩
-  obtain ⟨_, same, its, valid, _⟩ := typed _ _ (.inl known)
+  obtain ⟨_, same, its, valid, _⟩ := typed _ _ _ (.inl ⟨known, rfl⟩)
   cases type_is.symm.trans same
   rw [part_code, List.append_assoc] at h
   refine get_ends there ?_ (cast_ends its valid there (fetch later at_ h))
@@ -453,7 +453,7 @@ theorem tested_ends (serves : heap.Serves m places room) (tagged : heap.Tagged) 
       cases known.symm.trans known'
       refine ⟨parts_count, fun i type part one two => ?_⟩
       have inside : i < asked.parts.length := (List.getElem?_eq_some_iff.mp one).1
-      obtain ⟨_, _, _, _, few⟩ := serves.typed _ _ (.inl known)
+      obtain ⟨_, _, _, _, few⟩ := serves.typed _ _ _ (.inl ⟨known, rfl⟩)
       have three : vs[i]? = some vs[i] := List.getElem?_eq_getElem (by omega)
       exact ⟨_, stand i _ _ _ one two three, by rw [Nat.zero_add]; exact fetches_part serves.typed fetch known type_is there (by omega) three⟩) at_ h
     rw [Pattern.held]
@@ -593,7 +593,7 @@ theorem opened_ends (ready : heap.ready s) (typed : heap.Typed m) : ∀ (pattern
     cases known.symm.trans known'
     refine all_opened_ends ready typed patterns is holds parts_count (fun i type part one two => ?_) at_ good h
     have inside : i < asked.parts.length := (List.getElem?_eq_some_iff.mp one).1
-    obtain ⟨_, _, _, _, few⟩ := typed _ _ (.inl known)
+    obtain ⟨_, _, _, _, few⟩ := typed _ _ _ (.inl ⟨known, rfl⟩)
     have three : vs[i]? = some vs[i] := List.getElem?_eq_getElem (by omega)
     exact ⟨_, stand i _ _ _ one two three, by rw [Nat.zero_add]; exact fetches_part typed fetch known type_is there (by omega) three⟩
   | .name key, type, path, slots, code, slots', code', value, held, v, state, locals, d, stack, rest, after, outcome, is, holds, stands, fetch, at_, good, h => by
