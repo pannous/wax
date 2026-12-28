@@ -23,6 +23,7 @@ use prove.integers.difference
 use prove.integers.monoid
 use prove.integers.proofs
 use prove.integers.bridges
+use core.stage
 use core.type_notation
 use core.analyze.holes
 use core.analyze.unify
