@@ -25,3 +25,7 @@ check("wax format closes a pair of signs", formatted("use math\n\nprint ‖-5‖
 check("wax format keeps the brackets of a condition's choice in a sum", formatted("n = 3\nprint (n == 1 ? \"a\" : \"b\") + \" bottle\""), "n = 3\nprint (n == 1 ? \"a\" : \"b\") + \" bottle\"")
 check("wax format keeps the brackets of a quantity before a call on it", formatted("use units\n\nprint (2500m).to(km)"), "use units\n\nprint (2500m).to(km)")
 check("wax format keeps a block comment that ends its line there", formatted("x = 1 /* why */\ny = 2"), "x = 1 # why\ny = 2")
+check("wax format keeps the brackets of a negative number before a power", formatted("print (-2.0) ^ 2"), "print (-2.0) ^ 2")
+check("wax format keeps an operator that is a letter apart from its list", formatted("prefix operator Ø(xs: list<float>) := xs.sum\nprint Ø [1.0, 2.0]"), "prefix operator Ø(xs: list<float>) := xs.sum\nprint Ø [1.0, 2.0]")
+check("wax format keeps a text over lines with a hole beside its operator", formatted("n = 3\nt = \"\n\${n}\n\""), "n = 3\nt = \"\n\${n}\n\"")
+check("wax format keeps a word and its argument over lines one statement", formatted("use os\nfor args {\n\tprint it.chars.map(c => {\n\t\to = c\n\t\to\n\t}).join(\"\")\n}"), "use os\nfor args {\n\tprint it.chars.map(c => {\n\t\to = c\n\t\to\n\t}).join(\"\")\n}")

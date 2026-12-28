@@ -126,7 +126,7 @@ first_line(n: Node) as int := ([line_of(n) ?? LAST_INT] + (match n {
 	Call(called, arguments) => arguments
 	_ => direct_parts(n)
 }).map(first_line)).min()
-lays_out_lines(n: Node) as bool := match n {
+lays_out_lines(n: Node) as bool := (text_written(n) ?? "").contains("\n") or match n {
 	List(items, bracket, separator) => separator == Newline or has_fact(n, OWN_LINES)
 	_ => no
 }
@@ -160,7 +160,8 @@ needs_brackets(language: Language, operand: Node, call: Node, side: Side) as boo
 	inner = group_written(language, operand)
 	outer = group_written(language, call)
 	# a quantity reads as one word only where it ends, `(40°C).to(°F)`
-	match operand { List(items, Bracket.None, Separator.None) => if side == Side.Left and outer == glue_group { return yes }; _ => ø }
+	# and a negative number before an operator tighter than its sign, `(-2) ^ 2`
+	match operand { List(items, Bracket.None, Separator.None) => if side == Side.Left and outer == glue_group { return yes }; Number(value) => if value < 0 and side == Side.Left and outer != glue_group and not binds_tighter(language, group_of(language, "-", Prefix), outer) { return yes }; _ => ø }
 	/* a key binds looser than every operator, the reader keys before the table applies: `($field: $type)...`; the
 	   typed place an assignment sets is no operand, `x: int = 3` */
 	typed_place = side == Side.Left and outer == compound_assignment_group
@@ -213,7 +214,7 @@ fixity_of(language: Language, spelling: text, count: int) as Fixity := {
 	if count >= 2 then Infix else if group_of(language, spelling, Prefix) != "" then Prefix else Postfix
 }
 
-is_word(spelling: text) as bool := is_alpha(spelling#1)
+is_word(spelling: text) as bool := is_name_char(spelling#1)
 
 /* Items of a space list: one after the first that spacing alone made prefix (`[a -1]`, `print -x`) is spelled out,
    with commas inside brackets, in brackets of its own in a phrase; after a word of a rule's phrase it is that word's
@@ -236,7 +237,7 @@ rows_of(items: list, separator: Separator) as list<Node> := {
 	rows: list<Node> = []
 	row: list<Node> = []
 	for item in items {
-		if row is not empty and line_of(item) != line_of(row.last) and not lays_out_lines(row.last) {
+		if row is not empty and first_line(item) != line_of(row.last) and not lays_out_lines(row.last) {
 			rows.add(phrase_of(row, separator))
 			row = []
 		}
