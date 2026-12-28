@@ -110,18 +110,18 @@ def inModule (name : String) : String := match headed (withoutPlaces name) with
 
 /-- What a list's name says of its items: `list<int>` is a list of `int`. -/
 def itemsNamed (name : String) : Option String := if name.startsWith "list<" && name.endsWith ">" then some ((name.drop 5).dropEnd 1).toString else none
-/-- A type by its name, an enum's or a class's where the module's tables have it. -/
+/-- A type by its name, an enum's or a class's where the module's tables have it: with its place where they do, else without. -/
 partial def typeNamed (cases : List (String × Shape)) (classes : List (String × Class)) : String → Option Ty
   | "int" => some .int | "bool" => some .truth | "text" => some .text | "ø" => some .nothing | "never" => some .never
-  | name => if name.startsWith "(" then some (.function name) else if name.endsWith "?" then (typeNamed cases classes (name.dropEnd 1).toString).map .optional else match itemsNamed name with
+  | name => if name.startsWith "(" then some (.function (withoutPlaces name)) else if name.endsWith "?" then (typeNamed cases classes (name.dropEnd 1).toString).map .optional else match itemsNamed name with
     | some item => (typeNamed cases classes item).map .list
-    | none => if cases.any (·.2.enum = name) then some (.enum name) else (classes.lookup name).map fun _ => .record name
+    | none => [name, withoutPlaces name].findSome? fun name => if cases.any (·.2.enum = name) then some (.enum name) else (classes.lookup name).map fun _ => .record name
 /-- The types in a function's name, its result's last. -/
 def typesNamed (shared : String) : List String := match headed shared with
   | some (_, takes, gives) => takes ++ [gives]
   | none => match shared.splitOn " " with | [_, list] => [list] | _ => []
-def signatureNamed (named : String → Option Ty) (place : Nat) (shared : String) : Option Signature := do
-  let (_, takes, gives) ← headed shared
+def signatureNamed (named : String → Option Ty) (place : Nat) (key : String) : Option Signature := do
+  let (_, takes, gives) ← headed key
   let takes ← takes.mapM named
   let gives ← named gives
   return ⟨UInt32.ofNat place, takes, gives⟩
@@ -241,6 +241,8 @@ def mapNamed (name : String) : Option Language.Forms.Class := if name.startsWith
     | [key, value] => some ⟨name, ["keys", "values", "slots"], 0, [s!"list<{key}>", s!"list<{value}>", "list<int>"]⟩
     | _ => none
   else none
+/-- What a table by the module's names holds for a type as the forms name it: with its place, where two of the program's classes share a name. -/
+def standsFor (table : List (String × α)) (name : String) : Option α := table.lookup name <|> table.lookup (withoutPlaces name)
 /-- The struct each named type stands in: as functions take or give one, and as the structs and arrays these are hold it. -/
 partial def structsOf (m : module_) (named : List (String × func)) (classes : List Language.Forms.Class) : List (String × typeidx) :=
   let types := typesOf m
@@ -252,7 +254,7 @@ partial def structsOf (m : module_) (named : List (String × func)) (classes : L
     | some (.SUB _ _ (.STRUCT (_ :: .mk _ (.valtype (.reftype (.REF _ (.typeuse (._IDX items))))) :: _))), some item => match types[items.toNat]? with
       | some (.SUB _ _ (.ARRAY field)) => paired [item] (values [field])
       | _ => []
-    | some (.SUB _ _ (.STRUCT fields)), none => match mapNamed name, classes.find? (·.word = name) with
+    | some (.SUB _ _ (.STRUCT fields)), none => match mapNamed name, classes.find? fun one => one.word = name ∨ withoutPlaces one.word = name with
       | some map, _ => paired map.parts (values fields)
       | none, some one => paired one.parts (values (fields.drop 1))
       | none, none => []
@@ -292,7 +294,7 @@ partial def heldNamed (m : module_) (cases : List Case) (classes : List (String 
       let (item, held) ← heldNamed m cases classes lists (name.dropEnd 1).toString
       return (.optional item, ← match held with | .reftype _ => some held | _ => ((boxesOf m).lookup item).map struct)
     else match itemsNamed name with
-    | some item => do return (.list (← heldNamed m cases classes lists item).1, struct (← lists.lookup name).place)
+    | some item => do return (.list (← heldNamed m cases classes lists item).1, struct (← standsFor lists name).place)
     | none => if cases.any (·.enum = name) then (rootOf (typesOf m)).map fun (_, base) => (.enum name, struct base) else (classes.lookup name).map fun place => (.record name, struct place)
 /-- Parts as a struct holds them. -/
 def partsHeld (parts : List (Ty × valtype)) : List fieldtype := parts.map fun (_, held) => .mk (some .MUT) (.valtype held)
@@ -300,7 +302,7 @@ def partsHeld (parts : List (Ty × valtype)) : List fieldtype := parts.map fun (
 def fieldsHeld (parts : List (Ty × valtype)) : List fieldtype := .mk none (.valtype (.numtype (.inn .I32))) :: partsHeld parts
 /-- The program's classes as its module holds them, its maps among them: those of a name of their own whose fields are all of types known here. -/
 partial def classesOf (m : module_) (cases : List Case) (structs : List (String × typeidx)) (lists : List (String × Listing)) (classes : List Language.Forms.Class) : List (String × Class) :=
-  let places := classes.filterMap fun one => (structs.lookup one.word).map (one.word, ·)
+  let places := classes.filterMap fun one => (standsFor structs one.word).map (one.word, ·)
   let shaped (one : Language.Forms.Class) : Option (String × Class) := do
     if (classes.filter (·.word = one.word)).length ≠ 1 then none
     let place ← places.lookup one.word
@@ -466,7 +468,7 @@ elab "compiled_functions " name:ident file:str : command => do
   let all := (program.functions.map fun f =>
     let shared := inForms f.key
     (names.filter (·.1 = shared)).filterMap fun (_, place) => do
-      let signature ← signatureNamed named place shared
+      let signature ← signatureNamed named place f.key
       let code ← m.funcs[place - taken]?
       return (f.key, signature, code)).flatten
   /- the functions used as values: what stands in the table for one says in its name for which; of several of one name the first that is right -/
