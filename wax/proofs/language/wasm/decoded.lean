@@ -627,6 +627,7 @@ elab "compiled_functions " name:ident file:str out:(left_out_names)? : command =
           kept := places.kept.filter fun one => reads.contains one.held == runtime
           shared := places.shared.filter fun (_, one) => reads.contains one.held == runtime
           equal := places.equal.filter fun x => !runtime || runs.contains x
+          digits := places.digits.filter fun _ => !runtime
           join := places.join.filter fun x => !runtime || runs.contains x } entries
         write (name.getId ++ part) places
         let there := entries.map fun (_, signature, _) => signature.place

@@ -172,6 +172,24 @@ def Catching (m : moduleinst) (places : Places) : Prop := ∀ x place, places.ca
 def Refusing (places : Places) : Prop := ∀ t code, places.refusals.lookup t = some code → ∃ made x n place,
   places.spelling = some made ∧ places.literals.lookup t = some x ∧ n.toNat = t.toUTF8.size ∧ places.raise = some place ∧ code = text_code made x n ++ [.CALL place, .UNREACHABLE]
 
+/-- Whether each of its texts is made and raised so. -/
+def refusing (places : Places) : Bool := places.refusals.all fun (t, code) => match places.spelling, places.literals.lookup t, places.raise with
+  | some made, some x, some place => decide (t.toUTF8.size < 2 ^ 32) && (after_code (text_code made x (UInt32.ofNat t.toUTF8.size) ++ [.CALL place, .UNREACHABLE]) code).any (·.isEmpty)
+  | _, _, _ => false
+theorem refusing_from (check : refusing places = true) : Refusing places := by
+  intro t code known
+  have is := List.all_eq_true.mp check _ (lookup_mem known)
+  dsimp only at is
+  split at is <;> try cases is
+  next made x place spelled literal raises =>
+  obtain ⟨few, is⟩ := Bool.and_eq_true_iff.mp is
+  obtain ⟨rest, is, none_⟩ : ∃ rest, after_code (text_code made x (UInt32.ofNat t.toUTF8.size) ++ [.CALL place, .UNREACHABLE]) code = some rest ∧ rest.isEmpty = true := by
+    cases read : after_code (text_code made x (UInt32.ofNat t.toUTF8.size) ++ [.CALL place, .UNREACHABLE]) code with
+    | some rest => rw [read] at is; exact ⟨rest, rfl, is⟩
+    | none => rw [read] at is; cases is
+  cases List.isEmpty_iff.mp none_
+  exact ⟨made, x, UInt32.ofNat t.toUTF8.size, place, spelled, literal, by have := of_decide_eq_true few; rw [UInt32.toNat_ofNat']; omega, raises, by simpa using after_code_is is⟩
+
 variable {layout : Layout} {mine other : layout.Side} {functions : Array funcinst} {first : Memory} {m : moduleinst} {places : Places}
 theorem Raising.raises (raising : Raising functions m first x) (is_tag : layout.tag = first_tag m) (numbers : layout.Numbers mine other functions first) : (layout.heap numbers).Raises m x := by
   obtain ⟨address, callee, one, gives, place, thrown, tag, type, a, b, at_address, found, home, typed, code, tagged, is_type, expands, by_first⟩ := raising

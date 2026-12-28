@@ -439,6 +439,8 @@ def Program.within (program : Program) (room : Room) : Program := { program with
 def Program.without (program : Program) (keys : List String) : Program :=
   { program with functions := program.functions.map fun function => if keys.contains function.key then { function with body := .prim leftOut [] } else function }
 
+theorem Program.without_none (program : Program) : program.without [] = program := by simp [Program.without]
+
 /-- What a `try` takes of an ending: a raised text. -/
 def Outcome.caught : Outcome → Option Value
   | .raised (.text said) => some (.text said)
