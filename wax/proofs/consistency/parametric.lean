@@ -1,14 +1,8 @@
-/- Types with parameters as wax declares them: a pair, one of two, a list. Each stands alone in its block; its cases hold values of types over the parameters, which name no constant, and at the end perhaps one value of the type itself. -/
+/- Types whose cases hold values of other types, over parameters or without any, as wax declares them: a pair, one of two, a list, a record of lists. Each stands alone in its block; its fields are of types over the parameters, which may name what was declared before, and at the end of a case there may be one value of the type itself. -/
 import rules_taken
 namespace Language.Kernel
 
-/-- It names no constant and holds no literal and no field taken: it speaks of variables and levels alone. -/
-def Term.Clear : Term → Prop
-  | .bound _ | .free _ | .sort _ => True
-  | .apply a b | .lambda a b | .pi a b => a.Clear ∧ b.Clear
-  | .letIn a b c => a.Clear ∧ b.Clear ∧ c.Clear
-  | _ => False
-/-- It names the binder this far out. -/
+/-- It names the binder this far out, and not only in what a field is taken of. -/
 def Term.Mentions : Nat → Term → Prop
   | depth, .bound index => index = depth
   | depth, .apply a b => a.Mentions depth ∨ b.Mentions depth
@@ -84,26 +78,33 @@ def facts : Recursor := ⟨pattern.type, pattern.cases.map (·.id), pattern.case
 def added : List (Int × Entry) :=
   (pattern.type, ⟨pattern.names, pattern.header, .postulate⟩, some pattern.block) :: (pattern.cases.map fun shape => (shape.id, ⟨pattern.names, pattern.case_type shape, .case pattern.type (shape.fields + shape.holds.toNat)⟩, none)) ++ [(pattern.recursor, ⟨pattern.levels, pattern.recursor_type, .recursor pattern.facts⟩, none)]
 def ids : List Int := pattern.added.map (·.1)
-/-- What it says names no constant, no variable but those it may, and no level parameter but its own. -/
+/-- What it says names no variable but those it may, and no level parameter but its own. -/
 structure Says : Prop where
-  params : ∀ place, place < pattern.params → (pattern.param place).Clear ∧ (pattern.param place).loose ≤ place ∧ (pattern.param place).frees = [] ∧ (pattern.param place).Owns pattern.names
-  fields : ∀ shape ∈ pattern.cases, ∀ place, place < shape.fields → (shape.field place).Clear ∧ (shape.field place).loose ≤ place + pattern.params ∧ (shape.field place).frees = [] ∧ (shape.field place).Owns pattern.names
+  params : ∀ place, place < pattern.params → (pattern.param place).loose ≤ place ∧ (pattern.param place).frees = [] ∧ (pattern.param place).Owns pattern.names
+  fields : ∀ shape ∈ pattern.cases, ∀ place, place < shape.fields → (shape.field place).loose ≤ place + pattern.params ∧ (shape.field place).frees = [] ∧ (shape.field place).Owns pattern.names
   ranks : ∀ shape ∈ pattern.cases, ∀ place, place < shape.fields → ∀ name ∈ (shape.rank place).parameters, name ∈ pattern.names
   level : ∀ name ∈ pattern.level.parameters, name ∈ pattern.names
+/-- What it says names these constants alone, or takes fields of these types alone. -/
+structure Names (among : Int → Prop) : Prop where
+  params : ∀ place, place < pattern.params → ∀ id, (pattern.param place).uses id → among id
+  fields : ∀ shape ∈ pattern.cases, ∀ place, place < shape.fields → ∀ id, (shape.field place).uses id → among id
 /-- No field may be taken out of a case where that is a proof: the first is no proof itself, and the next names it. -/
 def _root_.Language.Kernel.Shape.Hidden (shape : Shape) : Prop := 0 < shape.fields ∧ (∀ given, (shape.rank 0).value given ≠ 0) ∧ (shape.fields = 1 ∨ (shape.field 1).Mentions 0)
-/-- What lets it in: its parameters are types, and each field a type of its level, by the rules alone where nothing is declared; no field lies above it but in a proposition; it is taken apart no further than its cases allow; and where it has one case, that holds no value of it, and nothing above it but what is hidden. -/
+/-- What lets it in, wherever that is: no field lies above it but in a proposition; it is taken apart no further than its cases allow; and where it has one case, that holds no value of it, and nothing above it but what is hidden. -/
 structure Right : Prop where
   said : pattern.Says
   distinct : pattern.names.Nodup
   apart : pattern.ids.Nodup
-  params : Typed World.empty .none (.gathered true pattern.params pattern.param (.sort .zero)) (.gathered false pattern.params pattern.param (.sort (.successor .zero)))
-  fields : ∀ shape ∈ pattern.cases, ∀ place, place < shape.fields → Typed World.empty .none (.gathered true pattern.params pattern.param (.gathered true place shape.field (shape.field place))) (.gathered false pattern.params pattern.param (.gathered false place shape.field (.sort (shape.rank place))))
   below : ∀ shape ∈ pattern.cases, ∀ place, place < shape.fields → (∀ given, (shape.rank place).value given ≤ pattern.level.value given) ∨ pattern.above = true
   above : pattern.above = true → pattern.level.Same .zero
   anywhere : pattern.anywhere = true → pattern.above = false ∧ ((∀ given, pattern.level.value given ≠ 0) ∨ pattern.cases = [] ∨ ∃ shape, pattern.cases = [shape])
   plain : pattern.plain = true → pattern.above = false ∧ ∃ shape, pattern.cases = [shape]
   single : ∀ shape, pattern.cases = [shape] → shape.holds = false ∧ (pattern.above = true → shape.Hidden)
+/-- Where it is let in: by the rules of the world before it its parameters are types, and each field a type of its level; and all these name is declared there. -/
+structure Fits (before : World) : Prop where
+  params : Typed before .none (.gathered true pattern.params pattern.param (.sort .zero)) (.gathered false pattern.params pattern.param (.sort (.successor .zero)))
+  fields : ∀ shape ∈ pattern.cases, ∀ place, place < shape.fields → Typed before .none (.gathered true pattern.params pattern.param (.gathered true place shape.field (shape.field place))) (.gathered false pattern.params pattern.param (.gathered false place shape.field (.sort (shape.rank place))))
+  names : pattern.Names fun id => before.declared id ≠ none
 /-- The world has all that it declares. -/
 structure Declared (pattern : Pattern) (world : World) : Prop where
   each : ∀ one ∈ pattern.added, world.declared one.1 = some one.2.1

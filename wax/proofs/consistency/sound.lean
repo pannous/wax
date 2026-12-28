@@ -387,7 +387,7 @@ theorem Becomes.sound (shut : world.Shut) (takes : Takes E M world) (sane : E �
     · obtain ⟨_, t_⟩ := one_.regular
       have type_ := sp t_
       rw [Term.call_means] at type_
-      have is := single.eta plain (fun zero => level ((single.ranks _ _ _ _ _ lies sort).then zero.given)) good _ _ _ (single.long good _ _ _ type_.right) (.defeqDF type_ one_)
+      have is := single.eta plain (fun zero => level ((single.ranks world.shortcut _ _ _ _ _ lies sort).then zero.given)) good _ _ _ (single.long good _ _ _ type_.right) (.defeqDF type_ one_)
       rw [Term.call_means, List.map_append, List.map_map]
       exact (is.left.uniqTy sane good typed).conv is
   | .only (facts := facts) (levels := levels) (parameters := parameters) known k case_ typed is reached made same, whole, holds, held => by
@@ -703,7 +703,7 @@ theorem Typed.sound (shut : world.Shut) (takes : Takes E M world) (sane : E ⊢ 
     have whole : start.loose = 0 := Nat.le_zero.mp (Term.placed_loose whole_parameters (by have := Term.under_loose (t := single.type.given single.levels levels) (count := single.parameters) (depth := 0) (by rw [Term.given_loose, closed.whole]); omega))
     have frees : ∀ id ∈ start.frees, id ∈ ((Term.constant owner levels).applied parameters).frees := fun id is => (Term.placed_frees is).elim (fun is => by have := Term.under_frees is; simp [Term.given_frees, closed.bare] at this) fun is => Term.applied_frees.mpr (.inr is)
     have hs : Holds E M world given_ Γ free h start := ⟨.of fun _ is => (Term.placed_rests is).elim (fun is => bp.brought (Term.applied_rests.mpr (.inl rfl)) (.fields known (Term.given_rests.mp (Term.under_rests is)))) fun is => bp.each (Term.applied_rests.mpr (.inr is)), held.fewer frees⟩
-    obtain ⟨unfolds, wr, fr, br⟩ := fielded.sound shut takes sane good (proof' := level.Same .zero) (fun zero => (stands.ranks _ _ _ _ _ lies sort).then zero.given) whole hs isof.whole ho own
+    obtain ⟨unfolds, wr, fr, br⟩ := fielded.sound shut takes sane good (proof' := level.Same .zero) (fun zero => (stands.ranks world.shortcut _ _ _ _ _ lies sort).then zero.given) whole hs isof.whole ho own
     refine ⟨?_, wr, fun _ is => (fr _ is).elim (fun is => Reached.part (one := of) (other := .projection owner (place + 1) of) (fun _ among => among) ((reached _ (frees _ is)).within rt)) fun is => .named is, br⟩
     rw [Term.call_means] at type_
     refine stands.unfolds good _ _ _ _ _ (by simpa using long) (.defeqDF type_ of_) ?_

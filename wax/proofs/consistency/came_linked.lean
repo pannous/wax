@@ -24,6 +24,7 @@ theorem Dependences.beside_reaches {based : Int → Prop} {start last : Int} (re
 structure World.Kept (world : World) : Prop where
   counts : ∀ counting, world.counting = some counting → counting.Of world
   truths : ∀ yes no, world.truths = some (yes, no) → world.Truths yes no
+  signs : ∀ natural negative, world.signs = some (natural, negative) → ∃ one two, natural = .constant one [] ∧ negative = .constant two []
   texts : ∀ type, world.text = some type → ∃ id declared, type = .constant id [] ∧ world.declared id = some declared ∧ declared.type = .sort (.successor .zero) ∧ declared.kind = .postulate ∧ world.block id = none
 theorem Counting.Of.wider {counting : Counting} (within : world.Within larger) : counting.Of world → counting.Of larger
   | ⟨a, b, c, d, number, zero, successor, truths, is⟩ => ⟨a, b, c, d, number, zero, successor, within.truths truths, within.block is⟩
@@ -33,6 +34,7 @@ theorem World.Truths.wider {yes no : Term} (within : world.Within larger) : worl
 theorem World.Kept.with (kept : world.Kept) {declared : Declared} (free : world.Free id declared) : (world.with id declared).Kept where
   counts := fun _ is => (kept.counts _ is).wider (World.with_within free)
   truths := fun _ _ is => (kept.truths _ _ is).wider (World.with_within free)
+  signs := kept.signs
   texts := fun type is => by
     obtain ⟨other, known, same, there, rest⟩ := kept.texts type is
     have apart : other ≠ id := fun here => (free.1 _ (here ▸ there)).2 (is.trans (by rw [same, here]))
@@ -46,6 +48,7 @@ theorem World.Kept.grown (kept : world.Kept) {added : List (Int × Entry)} (open
   exact {
     counts := fun _ is => (kept.counts _ (stands.counting.symm.trans is)).wider within
     truths := fun _ _ is => (kept.truths _ _ (stands.truths.symm.trans is)).wider within
+    signs := fun _ _ is => kept.signs _ _ (stands.signs.symm.trans is)
     texts := fun type is => by
       have is := stands.text.symm.trans is
       obtain ⟨id, declared, same, known, type_, kind, blockless⟩ := kept.texts type is
@@ -61,7 +64,7 @@ theorem recursors_firm {recursor_ids : List Int} {told : List (Term × Recursor)
   rw [← is]; exact ⟨nofun, _, rfl⟩
 theorem World.Came.kept {waits : Int → Prop} (came : world.Came all waits) : world.made = none → world.Kept := by
   induction came with
-  | same => exact fun _ => ⟨by simp [World.empty], by simp [World.empty], by simp [World.empty]⟩
+  | same => exact fun _ => ⟨by simp [World.empty], by simp [World.empty], by simp [World.empty], by simp [World.empty]⟩
   | declares _ free _ _ _ _ _ ih | promises _ free _ _ _ _ _ ih => exact fun bare => (ih bare).with free
   | block _ _ blocked _ ih =>
     intro bare
@@ -71,12 +74,12 @@ theorem World.Came.kept {waits : Int → Prop} (came : world.Came all waits) : w
   | literals _ untold untrue known _ type kind blockless _ truths ih =>
     intro bare
     have kept := ih bare
-    refine ⟨fun _ is => ?_, fun _ _ is => by cases is; exact truths, fun _ is => by cases is; exact ⟨_, _, rfl, known, type, kind, blockless⟩⟩
+    refine ⟨fun _ is => ?_, fun _ _ is => by cases is; exact truths, kept.signs, fun _ is => by cases is; exact ⟨_, _, rfl, known, type, kind, blockless⟩⟩
     obtain ⟨_, _, _, _, _, _, _, there, _⟩ := kept.counts _ is
     exact absurd (untrue.symm.trans there) nofun
-  | counts _ uncounted of _ ih => exact fun bare => ⟨fun _ is => by cases is; exact of, (ih bare).truths, (ih bare).texts⟩
-  | signs _ _ _ _ ih => exact fun bare => ⟨(ih bare).counts, (ih bare).truths, (ih bare).texts⟩
-  | binds _ _ _ _ ih => exact fun bare => ⟨(ih bare).counts, (ih bare).truths, (ih bare).texts⟩
+  | counts _ uncounted of _ ih => exact fun bare => ⟨fun _ is => by cases is; exact of, (ih bare).truths, (ih bare).signs, (ih bare).texts⟩
+  | signs _ _ signed _ ih => exact fun bare => ⟨(ih bare).counts, (ih bare).truths, fun _ _ is => by cases is; obtain ⟨_, _, _, _, _, _, one, two, _⟩ := signed; exact ⟨_, _, one, two⟩, (ih bare).texts⟩
+  | binds _ _ _ _ ih => exact fun bare => ⟨(ih bare).counts, (ih bare).truths, (ih bare).signs, (ih bare).texts⟩
 /-- A type of one case is declared. -/
 theorem World.Came.owned {waits : Int → Prop} (came : world.Came all waits) : ∀ id, world.single id ≠ none → world.declared id ≠ none := by
   have settled {world : World} (settled : world.Settled) : ∀ id, world.single id ≠ none → world.declared id ≠ none := fun id is => by
@@ -153,7 +156,7 @@ theorem World.Came.linked {waits : Int → Prop} {chains : List Links} {patterns
     (cased : ∀ id declared, world.declared id = some declared → ((∃ of fields, declared.kind = .case of fields) ∨ ∃ facts, declared.kind = .recursor facts) → grounds chains patterns equalities id) :
     world.Linked chains patterns equalities ∧ (∃ values, world.Grew (world.ground chains patterns equalities) (all.beside (world.ground chains patterns equalities)) values) ∧ (world.Supposes_nothing → ∀ id declared, world.declared id = some declared → declared.kind = .postulate → world.block id ≠ none ∨ world.text = some (.constant id [])) := by
   have kept := came.kept bare
-  refine ⟨{ toListed := listed, settled := settled, counts := fun _ is => listed.counted (kept.counts _ is), truths := fun _ _ is => listed.truthed (kept.truths _ _ is), texts := fun _ is => ?_ }, came.grew bare fun id is => .inl (is.elim (fun is => ?_) fun ⟨_, known, kind⟩ => cased id _ known kind), fun supposes id declared known kind => ?_⟩
+  refine ⟨{ toListed := listed, settled := settled, counts := fun _ is => listed.counted (kept.counts _ is), truths := fun _ _ is => listed.truthed (kept.truths _ _ is), signs := kept.signs, texts := fun _ is => ?_ }, came.grew bare fun id is => .inl (is.elim (fun is => ?_) fun ⟨_, known, kind⟩ => cased id _ known kind), fun supposes id declared known kind => ?_⟩
   · obtain ⟨id, declared, rfl, known, type, kind, blockless⟩ := kept.texts _ is
     exact ⟨id, rfl, settled.text_is is known type kind, blockless⟩
   · exact (listed.blocks id is).imp (fun ⟨links, among, same⟩ => ⟨links, among, same ▸ List.mem_map.mpr ⟨_, List.mem_cons_self, rfl⟩⟩) (Or.imp (fun ⟨pattern, among, same⟩ => ⟨pattern, among, same ▸ List.mem_map.mpr ⟨_, List.mem_cons_self, rfl⟩⟩) fun ⟨equating, among, same⟩ => ⟨equating, among, same ▸ List.mem_cons_self⟩)
