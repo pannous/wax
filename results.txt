@@ -1,0 +1,122 @@
+wax app [check] <page.wax>  the page in a window of the system's web view (check: the text it shows, or its # check: lines checked, no window)
+✓ no program named is a refusal
+wax app [check] <page.wax>  the page in a window of the system's web view (check: the text it shows, or its # check: lines checked, no window)
+✓ two programs named is a refusal too
+✓ a check's steps are one line each, the words by tabs
+✓ a quoted word keeps its commas and spaces
+✓ white space compares as one space
+✓ a page's HTML starts with a tag
+✓ a failure's words are no page
+— took 6 s
+— ran to its end
+✗ a check line's steps are done and the page's text compared: got no C function objc_autoreleasePoolPush in this executable or the libraries it links (objc), expected it runs
+✓ a page is read in the web view
+— took 73 s
+— ran to its end
+✓ short options combined, = values, many, positionals and --
+✓ --no-, a negative number, a choice
+✓ a value not among the choices
+✓ a required option left out
+✓ an unknown option
+✓ the other refusals
+✓ -h gives help and checks nothing
+✓ the help text
+✓ a command with global options
+✓ a command's positional
+✓ an unknown command
+✓ a command without options
+✓ the help of a program with commands
+✓ the help of one command
+✓ a positional missing, one too many
+— took 3 s
+— ran to its end
+✓ the last listener's value is the emit's
+✓ every listener ran, in order
+✓ a once listener is gone after its run
+✓ a removed listener runs no more
+✓ an event nobody listens to gives ø
+✓ cleared, an event has no listeners
+✓ a listener that gives no value runs
+✓ an event is sent by its name with its data, one nobody handles does nothing
+✓ an emit's value is its handler's answer
+✓ trigger sends an event as emit does
+✓ on an event's name runs at each such event, a frame's handler apart
+✓ it is the event's data in its handler
+✓ a click's handler is given where the pointer is
+✓ a name of several words needs no quotes
+✓ a handler's code may follow a colon
+✓ before is given the call's argument, after runs past a return, the value stays
+✓ several arguments are named each, or it is their list
+✓ an event may have the name of a library's function
+— took 13 s
+— ran to its end
+✓ wax runs a file
+✓ wax run runs a file
+✓ wax runs code given in a file's place
+✓ code starting with a command's name as a variable is code
+✓ wax help lists the commands
+✓ a float result exits 0
+✓ a failed run exits 1
+✓ wax format finds the folder of a dotted use above a program named from its own folder
+✓ a module used by its path and by its dotted name is one module
+✓ wax format rewrites every .wax file below a folder in place
+✓ exit alone ends the run, with or without its brackets
+✓ a block kept with := exits when it is called
+✓ wax format refuses a file whose meaning it would change
+✓ the refusal of wax format names the line that would change
+✓ a file wax format refuses stays as it was
+✓ a program ending in a pause prints nothing for it
+✓ a program ending in a pause of milliseconds prints nothing for it
+✓ a program ending in a field set of a stored row prints nothing for it
+✓ wax format and wax format check take a file and a folder with an apostrophe in their names
+— took 211 s
+— ran to its end
+✓ a build mode before the program: wax release
+✓ wax format check lists what would change and exits 0 when nothing would
+✓ wax build makes an executable that runs without wax
+✓ --no-window runs a program
+✓ exec runs a command and gives what it printed
+✓ wax --sandbox refuses a process
+✓ a whole-number result is printed and the run exits 0
+✓ wax format writes a file's canonical layout in place
+✓ a run whose value is a class holding a function ends well
+✗ an error in the debug build mode names its file and line: got no, expected yes
+— took 147 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 7 s
+— ran to its end
+✓ every sample of the playground's menu has a name of its own
+✓ the samples' packages are fetched
+✓ every headless sample compiles
+⊘ acceleration/gpu_f16.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ graphics/meshlet_grid.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ sound/sound_kick_samples.wax: skipped, ./kick.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+✗ samples/web/page_custom_event.wax prints its kept text: got < <!doctype html><html><head></head><body><div><button>Save</button><p>nothing saved yet</p></div></body></html> --- , expected 
+— took 1706 s
+— ran to its end
+✓ wax build --site writes the page, the program and the scripts
+✓ the site's page names the program
+✓ the built page shows itself, and its button works
+✓ a built page hears an event of the program's own
+✓ without a folder named the site is beside the page
+✓ a page that does not compile says why, and fails
+✓ wax dev serves the page with the script that reloads it
+✓ wax dev tells the page the version
+✓ wax dev serves the program
+✓ a failed build keeps the last good one and tells the page why
+
+— took 64 s
+— ran to its end
