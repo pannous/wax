@@ -438,6 +438,9 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
     | [.prim "i64.ne" forms], code => match self false labels slots forms code with
       | some ([.int, .int], after, .RELOP (.inn .I64) (.int .NE) :: rest) => some ([.truth], after, rest)
       | _ => none
+    | [.prim "same_object" forms], code => match self false labels slots forms code with
+      | some ([.record _, .record _], after, .REF_EQ :: rest) => some ([.truth], after, rest)
+      | _ => none
     | [.prim "raise_text" forms], code => match self false labels slots forms code with
       | some ([.text], after, .CALL place :: rest) => if m.raise = some place then some ([.never], after, rest) else none
       | _ => none
@@ -1009,6 +1012,10 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       next inner =>
       obtain ⟨first, rfl, first_is⟩ := ih inner
       exact ⟨first ++ [_], by simp, .equal true first_is⟩
+    · split at h <;> cases h
+      next inner =>
+      obtain ⟨first, rfl, first_is⟩ := ih inner
+      exact ⟨first ++ [_], by simp, .itself first_is⟩
     · split at h <;> try cases h
       next inner =>
       split at h <;> cases h
