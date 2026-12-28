@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """web/hosting/test_hosting.py: the installed hosting asked as people ask it (install.sh --domain hosted.test --identity
-http://127.0.0.1:9000/me --no-certificates), as root on a Linux machine of its own (.github/workflows/hosting.yml). Programs
+http://127.0.0.1:9000/me --users 1,2 --no-certificates), as root on a Linux machine of its own (.github/workflows/hosting.yml). Programs
 go there by `wax deploy`; the login and the web server in front are stand-ins here, so the test carries no real login."""
 import concurrent.futures
 import http.client
@@ -27,7 +27,7 @@ SERVICE_PORT = 9555
 DATA = pathlib.Path("/var/lib/private/wax-lambda-data")
 UNIT = "wax-lambda@{}.service"
 OTHER_UNIT = "cron.service"
-people = {"warp.alice": {"id": 1, "login": "alice"}, "warp.bob": {"id": 2, "login": "bob"}}
+people = {"warp.alice": {"id": 1, "login": "alice"}, "warp.bob": {"id": 2, "login": "bob"}, "warp.carol": {"id": 3, "login": "carol"}}
 logging_in = "warp.alice"
 seen_authorizations = []
 failed = []
@@ -144,6 +144,7 @@ def programs_answer(home, other):
     logging_in = "warp.bob"
     check("another's name is refused", deploy(other, "--name", "worker", str(WORKER)), lambda got: got[0] != 0 and "belongs to someone else" in got[1])
     check("nor removed by another", deploy(other, "--remove", "worker"), lambda got: got[0] != 0 and "belongs to someone else" in got[1])
+    check("an account that is not listed deploys nothing", sent("carols", b"\0asm\x01\0\0\0", "warp.carol"), lambda got: got[0] == 403 and "not among the accounts" in got[1])
     check("a certificate is allowed for a program's name alone", [daemon_asked("GET", f"/native/ask?domain={name}.{DOMAIN}", DOMAIN)[0] for name in ("worker", "other")], [200, 404])
     away = subprocess.run(["wax", "deploy", "--address", "http://example.com", str(WORKER)], env={**os.environ, "HOME": str(home)}, capture_output=True, text=True)
     check("no login goes over an unencrypted address", away.returncode != 0 and "only over https://" in away.stdout + away.stderr)
