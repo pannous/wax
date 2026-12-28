@@ -68,6 +68,7 @@ inductive Stands (heap : Heap functions) (s : Memory) : Ty → Value → List va
   | absent : Stands heap s (.optional item) .nothing [.ref .REF_NULL_ADDR]
   | boxed : heap.boxes.lookup item = some place → heap.types place = some type → s.STRUCTS[address]? = some ⟨type, #[.val v]⟩ → item = .int ∨ item = .truth → Stands heap s item value [v] →
       Stands heap s (.optional item) value [.ref (.REF_STRUCT_ADDR address)]
+  | present : item.refers = true → Stands heap s item value [v] → Stands heap s (.optional item) value [v]
 
 /-- Several values, the last on top. -/
 inductive StandAll (heap : Heap functions) (s : Memory) : List Ty → List Value → List val → Prop where
@@ -90,6 +91,7 @@ theorem Stands.later (h : Stands heap s type value vs) (later : heap.Later s s')
   | nothing => exact .nothing
   | plain known none closing typed there => exact .plain known none closing typed (later.2.2.2.1 _ _ there ⟨_, Heap.closing_frozen closing, typed⟩)
   | absent => exact .absent
+  | present refers _ ih => exact .present refers ih
   | boxed known typed there plain _ ih => exact .boxed known typed (later.2.2.2.1 _ _ there ⟨_, Heap.box_frozen known, typed⟩) plain ih
   | closure known kept closing typed inner_typed there inside names size _ ih =>
     exact .closure known kept closing typed inner_typed (later.2.2.2.1 _ _ there ⟨_, Heap.closing_frozen closing, typed⟩) (later.2.2.2.1 _ _ inside ⟨_, Heap.kept_frozen known kept, inner_typed⟩) names size ih
@@ -97,17 +99,31 @@ theorem StandAll.one (h : StandAll heap s [type] [value] vs) : Stands heap s typ
   cases h with | cons one none => cases none; simpa using one
 theorem Stands.all (h : Stands heap s type value vs) : StandAll heap s [type] [value] vs := by simpa using StandAll.cons h .nil
 
-theorem Stands.fitted {type wider : Ty} (h : Stands heap s type value vs) (fits : type.fits wider) : Stands heap s wider value vs := by
+/-- A reference is one to a struct. -/
+theorem Stands.reference (h : Stands heap s type value vs) (refers : type.refers = true) : ∃ address, vs = [.ref (.REF_STRUCT_ADDR address)] := by
   cases h with
-  | small holds few =>
-    cases wider <;> simp only [Ty.fits, reduceCtorEq] at fits
-    · exact .int holds
-    · exact .small holds (Nat.lt_of_lt_of_le few (Nat.pow_le_pow_right (by decide) fits))
-  | _ => cases fits; constructor <;> assumption
-theorem StandAll.fitted (h : StandAll heap s types values vs) {wider : Ty → Ty} (fits : ∀ type : Ty, type.fits (wider type)) : StandAll heap s (types.map wider) values vs := by
+  | text is => obtain ⟨address, rfl⟩ := heap.text_held is; exact ⟨address, rfl⟩
+  | case | record | list | plain | closure => exact ⟨_, rfl⟩
+  | _ => simp [Ty.refers] at refers
+theorem Ty.fits_cases {type wider : Ty} (fits : type.fits wider) : type = wider ∨ (∃ bits, type = .small bits ∧ (wider = .int ∨ ∃ more, wider = .small more ∧ bits ≤ more)) ∨ (type.refers = true ∧ wider = .optional type) := by
+  unfold Ty.fits at fits
+  split at fits
+  · exact .inr (.inl ⟨_, rfl, .inr ⟨_, rfl, fits⟩⟩)
+  · exact .inr (.inl ⟨_, rfl, .inl rfl⟩)
+  · rcases fits with rfl | ⟨refers, rfl⟩
+    · exact .inl rfl
+    · exact .inr (.inr ⟨refers, rfl⟩)
+  · exact .inl fits
+theorem Stands.fitted {type wider : Ty} (h : Stands heap s type value vs) (fits : type.fits wider) : Stands heap s wider value vs := by
+  rcases Ty.fits_cases fits with rfl | ⟨bits, rfl, rfl | ⟨more, rfl, less⟩⟩ | ⟨refers, rfl⟩
+  · exact h
+  · cases h with | small holds few => exact .int holds
+  · cases h with | small holds few => exact .small holds (Nat.lt_of_lt_of_le few (Nat.pow_le_pow_right (by decide) less))
+  · obtain ⟨_, rfl⟩ := h.reference refers; exact .present refers h
+theorem StandAll.fitted (h : StandAll heap s types values vs) : ∀ {more}, Ty.all_fit types more → StandAll heap s more values vs := by
   induction h with
-  | nil => exact .nil
-  | cons one _ ih => exact .cons (one.fitted (fits _)) ih
+  | nil => intro more fits; cases more with | nil => exact .nil | cons => cases fits
+  | cons one _ ih => intro more fits; cases more with | nil => cases fits | cons => exact .cons (one.fitted fits.1) (ih fits.2)
 /-- A value of a type that has numbers is one of them. -/
 theorem Stands.numbered (h : Stands heap s type value vs) (some_number : type.has 0) : (∃ n word, value = .int n ∧ vs = [int64 word] ∧ heap.holds s word n ∧ type.has n) ∨ ∃ n, value = .bare n := by
   cases h with
@@ -352,7 +368,7 @@ theorem Stands.single (h : Stands heap s type value vs) (some_value : type ≠ .
 theorem Stands.there (h : Stands heap s type value [v]) (always : ∀ item, type ≠ .optional item) : value ≠ .nothing := by
   rintro rfl
   cases h with
-  | absent | boxed => exact always _ rfl
+  | absent | boxed | present => exact always _ rfl
   | narrow is => exact is
 
 theorem Slots.inside.grows {known slots : Slots} (h : known.inside slots) : ∀ {key entry}, known.lookup key = some entry → slots.lookup key = some entry :=
