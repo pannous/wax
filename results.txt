@@ -1,0 +1,44 @@
+✗ Lean takes every module about the checker, no theorem left open: got ./equality_shape.said:equality_shape.lean:2:0: error: unknown module prefix 'new_lists'
+./noting.said:noting.lean:2:0: error: unknown module prefix 'depending'
+./parametered.said:parametered.lean:2:0: error: unknown module prefix 'mapped'
+./tying.said:tying.lean:2:0: error: unknown module prefix 'firing', expected 
+✗ a type the checker gives a term is one its rules give it, and two terms it calls equal are equal by them: got , expected type_of_right rests on Classical.choice, Quot.sound, propext
+equal_right rests on Classical.choice, Quot.sound, propext
+✗ a checked declaration takes an id that is free or holds its promise, and what was declared before stays: got , expected added_is rests on Classical.choice, Quot.sound, propext
+✗ a declaration checked by itself is let in only where the rules license it: a type for a type, a proposition for a law, a value of that type; a promise lets its axiom in the same way: got , expected declared_right rests on Classical.choice, Quot.sound, propext
+promise_right rests on Classical.choice, Quot.sound, propext
+✗ types declared together, the recursor of each with them, are let in only where the rules license them: got , expected inductive_declared_goes rests on Classical.choice, Quot.sound, propext
+✗ the quotients are let in only where the rules license them: got , expected quotients_declared_goes rests on Classical.choice, Quot.sound, propext
+✗ equality with its laws, and what is true and false with its laws, come in by steps the rules license and leave an environment the next may start from: got , expected equality_declared_made rests on Classical.choice, Quot.sound, propext
+logic_declared_made rests on Classical.choice, Quot.sound, propext
+fine_first rests on Classical.choice, Quot.sound, propext
+✗ a program that has read none of the checker's constants yet makes an environment of the empty world, and each statement that ends leaves one from which the next may start: got , expected environment_started rests on Classical.choice, Quot.sound, propext
+declared_started rests on Classical.choice, Quot.sound, propext
+promise_started rests on Classical.choice, Quot.sound, propext
+inductive_started rests on Classical.choice, Quot.sound, propext
+quotients_started rests on Classical.choice, Quot.sound, propext
+✗ a run that makes a constant at its first read ends as one that had it from the start: got , expected runs_like rests on Classical.choice, Quot.sound, propext
+/usr/bin/grep: /home/user/wax/data/wax-tests/checker_proof.10081/modules/first_statements.said: No such file or directory
+✗ this program's first statements, evaluated, end in a state these theorems start from: got , expected the program opens where the theorems start: true
+✗ no declaration keeps a promise that its type or its value rests on: got , expected apart_from_is rests on Classical.choice, Quot.sound, propext
+✗ what a declaration is said to rest on is each axiom reached from its type and its value, and no other: got , expected rests_on_is rests on Classical.choice, Quot.sound, propext
+✗ the counts and the ints, with the shortcuts bound to their functions, come in by steps the rules license: got , expected count_declared_made rests on Classical.choice, Quot.sound, propext
+int_declared_made rests on Classical.choice, Quot.sound, propext
+✗ the axioms the kernel lists for a name are each one its declaration comes to, but for a promise that waits, and no other: got , expected axioms_named_shown rests on Classical.choice, Quot.sound, propext
+— took 1385 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 7 s
+— ran to its end
