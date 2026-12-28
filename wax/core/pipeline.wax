@@ -176,6 +176,7 @@ included(language: Language, file: text, line: Node) as list<Node> := {
 	code = code_named_by(language, line, target)
 	joined(language.grammar, grammar_of(language, target))
 	language.operated[target].includer = file
+	language.operated[file].includes += [target]
 	match code {
 		List(lines, Bracket.None, Newline) => lines
 		_ => [code]

@@ -540,6 +540,11 @@ check "an error in a used module names its full path" "$("$native_wax" "$stage/e
 mkdir -p "$stage/kept" && printf '%s\n' 'use "deep.wax"' 'middle(n: int) as int := deep(n) * 10' >"$stage/kept/middle.wax" && printf '%s\n' 'use "middle.wax"' 'print middle(1)' >"$stage/kept/main.wax"
 kept_said() { printf 'deep(n: int) as int := n + %s\n' "$1" >"$stage/kept/deep.wax" && "$native_wax" "$stage/kept/main.wax" 2>&1; }
 check "a changed module is read anew by the module and the program using it" "$(kept_said 1) $(kept_said 2) $(kept_said 1)" "20 30 20"
+# a file a module includes is a source of it too, and stays refused as a module beside it (wiki/use.md)
+printf '%s\n' 'include "part.wax"' 'whole(n: int) as int := part(n) * 10' >"$stage/kept/whole.wax" && printf '%s\n' 'use "whole.wax"' 'print whole(1)' >"$stage/kept/whole_main.wax" && printf '%s\n' 'use "whole.wax"' 'use "part.wax"' 'print part(1)' >"$stage/kept/part_main.wax"
+whole_said() { printf 'part(n: int) as int := n + %s\n' "$1" >"$stage/kept/part.wax" && "$native_wax" "$stage/kept/whole_main.wax" 2>&1; }
+check "a changed file is read anew by the module including it" "$(whole_said 1) $(whole_said 2) $(whole_said 1)" "20 30 20"
+check "a file a kept module includes is refused as a module beside it" "$("$native_wax" "$stage/kept/part_main.wax" 2>&1 | grep -c 'part is included by whole and used as a module: keep one of the two')" "1"
 # a kept module's operators and aliases reach the program using it, as when it is read
 printf '%s\n' 'infix operator ⊞(a: int, b: int): int := a * 10 + b' 'total(n: int) as int := n + 1' 'alias sum_up => total' >"$stage/kept/signs.wax" && printf '%s\n' 'use "signs.wax"' 'print sum_up(4 ⊞ 2)' >"$stage/kept/signs_main.wax"
 check "a module's operator and alias are known in the first run and the next" "$("$native_wax" "$stage/kept/signs_main.wax" 2>&1) $("$native_wax" "$stage/kept/signs_main.wax" 2>&1)" "43 43"
