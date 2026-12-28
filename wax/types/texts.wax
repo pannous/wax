@@ -4,6 +4,7 @@
 
 use types.host
 use types.big
+use types.text_steps
 
 # a character is a text of one, its length counted in code points (wiki/char.md, wiki/subtype.md)
 type char = text where #it == 1
@@ -137,23 +138,7 @@ encoded(code: int) as text := {
 	else if code < FOUR_BYTES_FROM then byte_text(THREE_BYTES_MARK + code ÷ TWO_CONTINUATIONS) + continuation_byte(code ÷ CONTINUATION_BITS) + continuation_byte(code)
 	else byte_text(FOUR_BYTES_MARK + code ÷ THREE_CONTINUATIONS) + continuation_byte(code ÷ TWO_CONTINUATIONS) + continuation_byte(code ÷ CONTINUATION_BITS) + continuation_byte(code)
 }
-continuation_byte(code: int) as text := byte_text(CONTINUATION_FROM + code rem CONTINUATION_BITS)
 
-is_continuation_byte(b: int) as bool := b >= CONTINUATION_FROM and b < CONTINUATION_UNTIL
-# the byte offset after the character at offset `at`
-character_end(t: text, at: int) as int := {
-	end = at + 1
-	while end < byte_count(t) and is_continuation_byte(byte_at(t, end)) { end += 1 }
-	end
-}
-# whether a character starts at a byte offset: every byte but a continuation byte starts one
-starts_character(t: text, at: int) as bool := not is_continuation_byte(byte_at(t, at))
-# the byte offset before the character that ends at offset `at`
-character_start_before(t: text, at: int) as int := {
-	start = at - 1
-	while start > 0 and is_continuation_byte(byte_at(t, start)) { start -= 1 }
-	start
-}
 /* the long text a character was last found in, its place and its byte offset: the next place asked of the same text is
    counted from there, forward or back, so a walk over a text's places, peeks back included, reads each byte about once
    (held, the text is never freed while kept, so no other text can stand at its place; texts are not changed once made) */
@@ -241,8 +226,6 @@ graphemes(t: text) as list<text> := {
 	if at > start { out.add(bytes_between(t, start, at)) }
 	out
 }
-# a code point within a range's first and last
-in_range(code: int, range: list<int>) as bool := code >= range#1 and code <= range#2
 # a text's code points, decoded from its UTF-8 bytes: `"aé".codepoints` is [97, 233]
 codepoints(t: text) as list<codepoint> := {
 	out: list<codepoint> = []
@@ -274,24 +257,6 @@ empty(t: text) as bool := t == ""
 /* an int's decimal digits, `-` before a negative one's; counted on the int made negative, so the smallest int has its
    digits too */
 text(n: int) as text := if not small(n) then big_text(n) else if n < 0 then "-" + negated_digits(n) else negated_digits(0 - n)
-# the digits of a negative int's size, or of 0: counted, then written into one text from the last
-negated_digits(n: int) as text := {
-	count = 1
-	shorter = n
-	while shorter <= -10 {
-		shorter = tens_of(shorter)
-		count += 1
-	}
-	digits = text_made(count)
-	rest = n
-	for at in 1 to count {
-		set_text_byte(digits, count - at, byte_at(DIGITS, 0 - rest rem 10))
-		rest = tens_of(rest)
-	}
-	digits
-}
-# a negative int without its last digit: `tens_of(-123)` is -12
-tens_of(n: int) as int := (n - n rem 10) ÷ 10
 /* a text and any value's own text joined, `"a" + 3` is "a3" and `"a" + yes` is "ayes", and a number before a text,
    `1 + "x"` is "1x" (wiki/string.md); a text that spells a number joins too, with a hint that it does, since `"5" + 3`
    might have meant 8: once a run, so a loop joining such texts says it once */
@@ -321,21 +286,11 @@ counted = 0
 	}
 	counted
 }
-characters_counted(t: text) as int := {
-	count = 0
-	for at in (0) .. byte_count(t) { if starts_character(t, at) { count += 1 } }
-	count
-}
 # t's character at a place, counted from 1, a negative one from the end: `"abc"#2` is "b"; a place outside t is an error, as a list's is
 #(t: text, place: int) as text := {
 	from_start = if place < 0 then place + #t + 1 else place
 	if from_start < 1 or character_offset(t, from_start) >= byte_count(t) { raise NO_SUCH_CHARACTER }
 	character_at(t, from_start)
-}
-# the character at a place inside t
-character_at(t: text, place: int) as text := {
-	start = character_offset(t, place)
-	bytes_between(t, start, character_end(t, start))
 }
 # what a loop or a comprehension over a text walks, `for c in t`: its characters
 walked(t: text) as list<text> := {
@@ -344,16 +299,6 @@ walked(t: text) as list<text> := {
 	characters
 }
 
-# part's bytes stand in t from byte offset at on
-bytes_match_at(t: text, part: text, at: int) as bool := {
-	if at < 0 or at + byte_count(part) > byte_count(t) { return no }
-	i = 0
-	while i < byte_count(part) {
-		if byte_at(t, at + i) != byte_at(part, i) { return no }
-		i += 1
-	}
-	yes
-}
 starts_with(t: text, start: text) as bool := bytes_match_at(t, start, 0)
 ends_with(t: text, end: text) as bool := bytes_match_at(t, end, byte_count(t) - byte_count(end))
 # the character position of part's first place in t, counted from 1; 0 when t holds no part
@@ -402,7 +347,6 @@ trimmed_where(t: text, cut: (int) -> bool) as text := {
 }
 # texts alike but for case and the blanks and punctuation around them: `"Hello!" ~ "hello"` (wiki/operator.md)
 ~(a: text, b: text) as bool := rough_text(a) == rough_text(b)
-rough_text(t: text) as text := lower(trimmed_where(t, is_no_word_byte))
 # a byte of no letter or digit; a byte of a character past ASCII counts as a letter's
 is_no_word_byte(b: int) as bool := b < 128 and not is_alphanumeric(byte_text(b))
 is_blank_byte(b: int) as bool := b in BLANK_BYTES
@@ -456,13 +400,6 @@ compared(a: text, b: text) as int := {
 /* a text in warp notation, in its quotes, its quote, backslash, line breaks and tabs escaped: `show("a\"b")` is
    "a\"b" */
 show(t: text) as text := "\"" + notation_escaped(t) + "\""
-/* t with a backslash before each quote, backslash and hole opener, its line breaks, tabs, carriage returns, escapes
-   and nuls as \n, \t, \r, \e and \0, its other invisible code points as \u{…}: it reads back as itself */
-notation_escaped(t: text) as text := invisibles_escaped(t.replace("\\", "\\\\").replace("\"", "\\\"").replace("\${", "\\\${").replace("\n", "\\n").replace("\t", "\\t").replace("\r", "\\r").replace("\e", "\\e").replace("\0", "\\0"))
-# t with each invisible code point written \u{…} in hexadecimal: `invisibles_escaped("a\u{200b}")` is "a\\u{200b}"
-invisibles_escaped(t: text) as text := if not t.codepoints.any(invisible) then t else t.codepoints.map(c => if invisible(c) then "\\u{${digits(ord(c), 16)}}" else text(c)).join("")
-# a code point a text shows nothing for
-invisible(c: codepoint) as bool := INVISIBLE.any(range => in_range(ord(c), range))
 # a whole number in the digits of a base up to 16: `digits(8203, 16)` is "200b", `digits(5, 2)` "101"
 digits(n: int, base: int) as text := (if n >= base then digits(n ÷ base, base) else "") + HEX_DIGITS#(n % base + 1)
 # an int shown in hex or in binary, still that int (wiki/hex.md): `255 as hex` shows 0xff, `bin 5` 0b101, and arithmetic

@@ -67,11 +67,8 @@ carried_not_below(a: int, b: int) as bool := order(big(a), big(b)) >= 0
 carried_and(a: int, b: int) as int := by_halves(a, b, (x, y) => x & y)
 carried_or(a: int, b: int) as int := by_halves(a, b, (x, y) => x | y)
 carried_xor(a: int, b: int) as int := by_halves(a, b, (x, y) => x xor y)
-by_halves(a: int, b: int, bits: (int, int) -> int) as int := bits(a >> HALF_BITS, b >> HALF_BITS) * HALF + bits(a % HALF, b % HALF)
 carried_shifted(a: int, count: int) as int := if count < 0 then a >> -count else a * 2 ^ count
 carried_shifted_right(a: int, count: int) as int := if count < 0 then a << -count else if count >= LIMB_BITS * #big(a).magnitude.limbs then sign_bits(a) else a ÷ 2 ^ count
-# what is left of an int all of whose bits but its sign's are shifted out
-sign_bits(a: int) as int := if a < 0 then -1 else 0
 carried_unsigned_shifted(a: int, count: int) as int := (if a < 0 then a % 2 ^ 64 else a) >> count
 # an int written past the small ints, made from its digits when the program runs (core/emit/values.wax)
 int_of_digits(written: text) as int := int_of_text(written)

@@ -66,7 +66,6 @@ float(t: text) as float := {
 	value = if scale < 0 then float(mantissa) / TEN ^ (0 - scale) else float(mantissa) * TEN ^ scale
 	if n > 0 and byte_at(t, 0) == MINUS_BYTE then (-value) else value
 }
-is_digit_byte(b: int) as bool := b >= ZERO_BYTE and b < ZERO_BYTE + 10
 # the number a decimal text writes: an int beyond an int's range as a float until exact numbers
 number(t: text) as number := float(t)
 number(n: number) as number := n

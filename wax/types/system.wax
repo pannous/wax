@@ -19,8 +19,6 @@ gpu(run: () -> T) as T := {
 	global gpu_noticed = yes
 	run()
 }
-# the file at a path, opened to read and seek
-opened_for_reading(path: text) as int := opened(path, 0, READ_AND_SEEK, "cannot read ")
 # the text of the file at a path, relative to the current folder or from the root (/…); `-` standard input, read whole
 read(path: text) as text := {
 	if path == STANDARD_INPUT_PATH { return input_whole() }
@@ -38,11 +36,6 @@ file_length(path: text) as int := {
 	size = bytes_in(file, path)
 	fd_close(file)
 	size
-}
-# an open file's bytes, the place it is left at its end
-bytes_in(file: int, path: text) as int := {
-	host_answered(fd_seek(file, 0, FROM_END, cell(HostCell.Moved)), path)
-	memory_word(cell(HostCell.Moved))
 }
 # whether a file or folder is at the path; "" names none (python's os.path.exists)
 exists(path: text) as bool := {
@@ -174,8 +167,6 @@ rename(from: text, to: text) := {
 	# TODO (card void-function-result) the return goes once a function without a written result type gives nothing
 	return
 }
-# a path's folder the host opened and the path inside it: the current folder's for a relative path
-in_root(path: text) as Rooted? := if path.starts_with("/") then root_of(path) else Rooted(CURRENT_FOLDER, path)
 # a text written to the file at a path, made anew or emptied first
 write(path: text, content: text) := {
 	file = opened(path, CREATED_OR_EMPTIED, WRITE_RIGHT, "write: cannot open ")
