@@ -1,6 +1,28 @@
-/- A world that holds the truths: what `consistent_chained` asks is met. -/
+/- A world that holds the truths: what `consistent_linked` asks is met. -/
 import chained
 namespace Language.Kernel
+/-! ### A world grown by more declarations at once -/
+
+theorem grown_apart : ∀ {added : List (Int × Entry)} {world : World} {id : Int}, id ∉ added.map (·.1) → (world.grown added).declared id = world.declared id ∧ (world.grown added).block id = world.block id
+  | [], _, _, _ => ⟨rfl, rfl⟩
+  | one :: added, world, id, apart => by
+    simp only [List.map_cons, List.mem_cons, not_or] at apart
+    obtain ⟨a, b⟩ := grown_apart (world := world.with one.1 one.2.1 one.2.2) apart.2
+    exact ⟨a.trans (World.with_apart apart.1), b.trans (World.with_block_apart apart.1)⟩
+theorem grown_here : ∀ {added : List (Int × Entry)} {world : World}, (added.map (·.1)).Nodup → ∀ one ∈ added, (world.grown added).declared one.1 = some one.2.1 ∧ (world.grown added).block one.1 = (match one.2.2 with | none => world.block one.1 | some block => some block)
+  | first :: added, world, distinct, one, among => by
+    simp only [List.map_cons, List.nodup_cons] at distinct
+    rcases List.mem_cons.mp among with rfl | among
+    · obtain ⟨a, b⟩ := grown_apart (world := world.with one.1 one.2.1 one.2.2) distinct.1
+      exact ⟨a.trans World.with_here, b.trans (by cases is : one.2.2 <;> simp [World.with])⟩
+    · obtain ⟨a, b⟩ := grown_here (world := world.with first.1 first.2.1 first.2.2) distinct.2 one among
+      have apart : one.1 ≠ first.1 := fun same => distinct.1 (same ▸ List.mem_map_of_mem among)
+      exact ⟨a, b.trans (by rw [World.with_block_apart apart])⟩
+theorem grown_rest : ∀ {added : List (Int × Entry)} {world : World}, (world.grown added).counting = world.counting ∧ (world.grown added).text = world.text ∧ (world.grown added).truths = world.truths ∧ (world.grown added).signs = world.signs ∧ (world.grown added).shortcut = world.shortcut ∧ (world.grown added).made = world.made
+  | [], _ => ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  | one :: added, world => grown_rest (added := added) (world := world.with one.1 one.2.1 one.2.2)
+/-! ### The two truths -/
+
 /-- Two cases that hold nothing, taken apart into every level. -/
 def truth : Links := ⟨[], .successor .zero, 1, [(2, false), (3, false)], 4, true, false, false⟩
 theorem truth_right : truth.Right where
@@ -123,19 +145,24 @@ theorem truthful_settled : truthful.Settled := by
     owners := fun id declared is => ⟨fun facts kind => by obtain rfl := (facts_ is kind).1; exact ⟨_, b1⟩, fun of fields kind => by
       rcases cases_ is with ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> cases kind
       exact ⟨_, b1⟩⟩ }
-/-- It came by the steps `consistent_chained` speaks of, and supposes nothing. -/
-theorem truthful_came : ∃ all, truthful.CameChained all (fun _ => False) [truth] :=
-  let names : Dependences := fun id => if id = 4 then some ⟨fun used => used = 1 ∨ used = 2 ∨ used = 3, False⟩ else none
-  ⟨names, .chain .same truth_right (fun _ _ => ⟨nofun, rfl⟩) (fun _ _ _ => rfl) rfl
-    (fun id apart => by simp only [names]; rw [ite_eq_right]; rintro rfl; exact apart (by decide))
-    (fun id _ used ⟨one, is, uses⟩ => by
-      simp only [names] at is
-      split at is
-      · next same => cases is; subst same; rcases uses with rfl | rfl | rfl <;> exact ⟨rfl, by decide, by decide⟩
-      · cases is) truthful_settled⟩
+/-- It is as `consistent_linked` asks. -/
+theorem truthful_linked : truthful.Linked [truth] where
+  stand := fun links among => by
+    cases List.mem_singleton.mp among
+    exact ⟨truth_right, fun one inside => (grown_here truth_right.apart one inside).1, (grown_here truth_right.apart (1, _, _) List.mem_cons_self).2⟩
+  apart := by simp
+  blocks := fun id known => by obtain ⟨_, known⟩ := Option.ne_none_iff_exists'.mp known; exact ⟨_, List.mem_singleton_self _, (truthful_block known).1⟩
+  signs := grown_rest.2.2.2.1
+  shortcuts := fun _ _ is => by rw [truthful, grown_rest.2.2.2.2.1] at is; exact is
+  settled := truthful_settled
+  counts := fun _ is => by rw [truthful, grown_rest.1] at is; cases is
+  texts := fun _ is => by rw [truthful, grown_rest.2.1] at is; cases is
+  truths := fun _ _ is => by rw [truthful, grown_rest.2.2.1] at is; cases is
+theorem truthful_stepped : truthful.Stepped (fun _ => none) (grounds [truth]) where
+  each := fun id declared is => .inl ⟨truth, List.mem_singleton_self _, by obtain ⟨one, inside, same⟩ := List.mem_map.mp (truthful_declared is); cases same; exact List.mem_map_of_mem inside⟩
+  founded := ⟨fun _ => ⟨_, fun _ ⟨_, is, _⟩ => by cases is⟩⟩
 theorem truthful_proves_no_falsehood : ¬ ∃ proof, Typed truthful .none proof falsehood :=
-  let ⟨_, came⟩ := truthful_came
-  consistent_chained came fun id declared is kind => by
+  consistent_linked_plain truthful_linked truthful_stepped fun id declared is kind => by
     have := truthful_declared is
     simp only [Links.added, truth, List.map_cons, List.map_nil, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at this
     rcases this with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩

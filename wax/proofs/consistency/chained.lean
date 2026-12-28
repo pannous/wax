@@ -1,208 +1,12 @@
 /- Worlds of declarations, promises, types whose cases hold nothing or one value of the type itself, the texts and the counts' literals prove no falsehood. -/
 import links_stand
+import linked
 import texts
 import consistent
 namespace Language.Kernel
 open Metalean
 
-/-- A world with such types, as let in one by one: the steps of declarations alone, that of a type of this kind with its recursor, those of the texts and of the counts, which leave a settled world. The declarations of a type are under ids of their own: a case and the recursor new, the type new or in the place of its promise. What they name is among them. -/
-inductive World.CameChained : World → Dependences → (Int → Prop) → List Links → Prop
-  | same : World.CameChained World.empty (fun _ => none) (fun _ => False) []
-  | declares {world : World} {all : Dependences} {waits : Int → Prop} {chains : List Links} {id : Int} {declared : Declared} {own : Prop} {law : Bool} {offered : Option Term} : World.CameChained world all waits chains → world.Free id declared → (world.declared id ≠ none → waits id) → declared.kind.By law offered → Licensed world .none declared law offered →
-      (∀ used, Uses (declared.type :: offered.toList) used → ¬ all.Reaches used id) → (world.with id declared).Settled → World.CameChained (world.with id declared) (all.with id ⟨Uses (declared.type :: offered.toList), own⟩) (fun other => waits other ∧ other ≠ id) chains
-  | promises {world : World} {all : Dependences} {waits : Int → Prop} {chains : List Links} {id : Int} {declared : Declared} : World.CameChained world all waits chains → world.Free id declared → (world.declared id ≠ none → waits id) → declared.kind = .postulate → Licensed world .none declared false none →
-      (∀ used, declared.type.uses used → ¬ all.Reaches used id) → (world.with id declared).Settled → World.CameChained (world.with id declared) (all.with id ⟨Uses [declared.type], True⟩) (fun other => waits other ∨ other = id) chains
-  | chain {world larger : World} {all more : Dependences} {waits waits' : Int → Prop} {chains : List Links} {links : Links} : World.CameChained world all waits chains → links.Right → (∀ one ∈ links.added, world.Free one.1 one.2.1) → (∀ id ∈ links.ids, id ≠ links.type → world.declared id = none) →
-      larger = world.grown links.added → (∀ id, id ∉ links.ids → more id = all id) → (∀ id ∈ links.ids, ∀ used, more.Names id used → id = links.recursor ∧ used ∈ links.ids ∧ used ≠ links.recursor) → larger.Settled → World.CameChained larger more waits' (links :: chains)
-  | literals {world : World} {all : Dependences} {waits : Int → Prop} {chains : List Links} {yes no : Term} {text : Int} {declared : Declared} : World.CameChained world all waits chains → world.text = none → world.truths = none → world.declared text = some declared → declared.type = .sort (.successor .zero) → declared.kind = .postulate → world.block text = none → ¬ waits text → world.Truths yes no →
-      { world with text := some (.constant text []), truths := some (yes, no) }.Settled → World.CameChained { world with text := some (.constant text []), truths := some (yes, no) } all waits chains
-  | counts {world : World} {all : Dependences} {waits : Int → Prop} {chains : List Links} {counting : Counting} : World.CameChained world all waits chains → world.counting = none → counting.Of world → (world.numbering counting).Settled → World.CameChained (world.numbering counting) all waits chains
-
-/-- What such a world holds: each type it was let in with, no two of them sharing an id, and no other type with cases. The truths are the two cases of one, the counts another, and the texts are of a type without cases. -/
-structure World.Linked (world : World) (chains : List Links) : Prop where
-  settled : world.Settled
-  stand : ∀ links ∈ chains, links.Right ∧ links.Declared world
-  apart : chains.Pairwise fun one other => ∀ id ∈ one.ids, id ∉ other.ids
-  blocks : ∀ id, world.block id ≠ none → ∃ links ∈ chains, id = links.type
-  counts : ∀ counting, world.counting = some counting → ∃ links ∈ chains, ∃ zero successor : Fin links.cases.length, links.names = [] ∧ links.cases[zero].2 = false ∧ links.cases[successor].2 = true ∧
-    counting.number = .constant links.type [] ∧ counting.zero = .constant links.cases[zero].1 [] ∧ counting.successor = .constant links.cases[successor].1 [] ∧ world.truths = some (counting.yes, counting.no)
-  texts : ∀ type, world.text = some type → ∃ id, type = .constant id [] ∧ world.declared id = some ⟨[], .sort (.successor .zero), .postulate⟩ ∧ world.block id = none
-  truths : ∀ yes no, world.truths = some (yes, no) → ∃ links ∈ chains, ∃ one two : Fin links.cases.length, links.names = [] ∧ links.cases[one].2 = false ∧ links.cases[two].2 = false ∧ yes = .constant links.cases[one].1 [] ∧ no = .constant links.cases[two].1 []
-  signs : world.signs = none
-  shortcuts : ∀ id kind, ¬ world.shortcut id kind
-/-- The constants of these types. -/
-def grounds (chains : List Links) (id : Int) : Prop := ∃ links ∈ chains, id ∈ links.ids
-variable {world larger : World} {all more : Dependences} {chains : List Links} {links : Links}
-/-- None of them gives way to another declaration. -/
-theorem World.Linked.kept (linked : world.Linked chains) {id : Int} {declared : Declared} (free : world.Free id declared) : ¬ grounds chains id := fun ⟨links, among, inside⟩ => by
-  have stands := (linked.stand _ among).2
-  obtain ⟨one, inside', rfl⟩ := List.mem_map.mp inside
-  have known := stands.each _ inside'
-  have := (free.1 _ known).1
-  rcases stands.kinds inside _ known with ⟨_, is⟩ | ⟨_, _, is⟩ | ⟨_, is⟩
-  · have := free.2; rw [is, stands.block] at this; cases this
-  · rw [this] at is; cases is
-  · have := (congrArg Declared.kind this).symm.trans (congrArg Declared.kind is); cases this
-theorem World.Linked.with (linked : world.Linked chains) {id : Int} {declared : Declared} (free : world.Free id declared) (settled : (world.with id declared).Settled) : (world.with id declared).Linked chains where
-  settled := settled
-  stand := fun links among => ⟨(linked.stand _ among).1, fun one inside => by
-    rw [World.with_apart fun same => linked.kept free ⟨links, among, by rw [← same]; exact List.mem_map_of_mem inside⟩]; exact (linked.stand _ among).2.each _ inside, (linked.stand _ among).2.block⟩
-  apart := linked.apart
-  blocks := linked.blocks
-  counts := linked.counts
-  texts := fun type is => let ⟨other, same, known, blockless⟩ := linked.texts type is; have apart : other ≠ id := fun here => (free.1 _ (here ▸ known)).2 (is.trans (by rw [same, here])); ⟨other, same, (World.with_apart apart).trans known, blockless⟩
-  truths := linked.truths
-  signs := linked.signs
-  shortcuts := linked.shortcuts
-
-/-! ### A world grown by more declarations at once -/
-
-theorem grown_apart : ∀ {added : List (Int × Entry)} {world : World} {id : Int}, id ∉ added.map (·.1) → (world.grown added).declared id = world.declared id ∧ (world.grown added).block id = world.block id
-  | [], _, _, _ => ⟨rfl, rfl⟩
-  | one :: added, world, id, apart => by
-    simp only [List.map_cons, List.mem_cons, not_or] at apart
-    obtain ⟨a, b⟩ := grown_apart (world := world.with one.1 one.2.1 one.2.2) apart.2
-    exact ⟨a.trans (World.with_apart apart.1), b.trans (World.with_block_apart apart.1)⟩
-theorem grown_here : ∀ {added : List (Int × Entry)} {world : World}, (added.map (·.1)).Nodup → ∀ one ∈ added, (world.grown added).declared one.1 = some one.2.1 ∧ (world.grown added).block one.1 = (match one.2.2 with | none => world.block one.1 | some block => some block)
-  | first :: added, world, distinct, one, among => by
-    simp only [List.map_cons, List.nodup_cons] at distinct
-    rcases List.mem_cons.mp among with rfl | among
-    · obtain ⟨a, b⟩ := grown_apart (world := world.with one.1 one.2.1 one.2.2) distinct.1
-      exact ⟨a.trans World.with_here, b.trans (by cases is : one.2.2 <;> simp [World.with])⟩
-    · obtain ⟨a, b⟩ := grown_here (world := world.with first.1 first.2.1 first.2.2) distinct.2 one among
-      have apart : one.1 ≠ first.1 := fun same => distinct.1 (same ▸ List.mem_map_of_mem among)
-      exact ⟨a, b.trans (by rw [World.with_block_apart apart])⟩
-theorem grown_rest : ∀ {added : List (Int × Entry)} {world : World}, (world.grown added).counting = world.counting ∧ (world.grown added).text = world.text ∧ (world.grown added).truths = world.truths ∧ (world.grown added).signs = world.signs ∧ (world.grown added).shortcut = world.shortcut ∧ (world.grown added).made = world.made
-  | [], _ => ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
-  | one :: added, world => grown_rest (added := added) (world := world.with one.1 one.2.1 one.2.2)
-theorem grown_within {added : List (Int × Entry)} (distinct : (added.map (·.1)).Nodup) (free : ∀ one ∈ added, world.Free one.1 one.2.1) : world.Within (world.grown added) where
-  declared := fun {id names type kind} is => by
-    by_cases among : id ∈ added.map (·.1)
-    · obtain ⟨one, inside, rfl⟩ := List.mem_map.mp among
-      have := ((free _ inside).1 _ is).1
-      injection this with a b c
-      exact ⟨one.2.1.kind, by rw [(grown_here distinct _ inside).1, a, b], .inl c⟩
-    · exact ⟨kind, by rw [(grown_apart among).1, is], .inr rfl⟩
-  block := fun {id block} is => by
-    by_cases among : id ∈ added.map (·.1)
-    · obtain ⟨one, inside, rfl⟩ := List.mem_map.mp among; rw [(free _ inside).2] at is; cases is
-    · rw [(grown_apart among).2, is]
-  shortcut := fun is => by rw [grown_rest.2.2.2.2.1]; exact is
-  counting := fun is => by rw [grown_rest.1]; exact is
-  signs := fun is => by rw [grown_rest.2.2.2.1]; exact is
-  text := fun is => by rw [grown_rest.2.1]; exact is
-  truths := fun is => by rw [grown_rest.2.2.1]; exact is
-  made := fun is => by rw [grown_rest.2.2.2.2.2]; exact is
-
-/-! ### Every such world holds so -/
-
-theorem World.Linked.chain (linked : world.Linked chains) (right : links.Right) (free : ∀ one ∈ links.added, world.Free one.1 one.2.1) (settled : (world.grown links.added).Settled) : (world.grown links.added).Linked (links :: chains) where
-  settled := settled
-  stand := fun other among => by
-    rcases List.mem_cons.mp among with rfl | among
-    · exact ⟨right, fun one inside => (grown_here right.apart _ inside).1, (grown_here right.apart _ List.mem_cons_self).2⟩
-    · have apart : ∀ id ∈ other.ids, id ∉ links.added.map (·.1) := fun id inside inside' => by
-        obtain ⟨one, there, rfl⟩ := List.mem_map.mp inside'; exact linked.kept (free _ there) ⟨other, among, inside⟩
-      exact ⟨(linked.stand _ among).1, fun one inside => (grown_apart (apart _ (List.mem_map_of_mem inside))).1.trans ((linked.stand _ among).2.each _ inside), (grown_apart (apart _ Links.type_among)).2.trans (linked.stand _ among).2.block⟩
-  apart := List.pairwise_cons.mpr ⟨fun other among id inside inside' => by obtain ⟨one, there, rfl⟩ := List.mem_map.mp inside; exact linked.kept (free _ there) ⟨other, among, inside'⟩, linked.apart⟩
-  blocks := fun id known => by
-    by_cases among : id ∈ links.added.map (·.1)
-    · obtain ⟨one, inside, rfl⟩ := List.mem_map.mp among
-      have := (grown_here (world := world) right.apart _ inside).2
-      simp only [Links.added, List.mem_cons, List.mem_append, List.mem_map, List.not_mem_nil, or_false] at inside
-      rcases inside with (rfl | ⟨_, inside, rfl⟩) | rfl
-      · exact ⟨links, List.mem_cons_self, rfl⟩
-      · rw [this] at known; exact absurd (free (_, _, none) (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_map_of_mem inside)))).2 known
-      · rw [this] at known; exact absurd (free (_, _, none) (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_singleton_self _)))).2 known
-    · rw [(grown_apart among).2] at known
-      obtain ⟨other, inside, is⟩ := linked.blocks _ known
-      exact ⟨other, List.mem_cons_of_mem _ inside, is⟩
-  counts := fun counting is => let ⟨other, among, rest⟩ := linked.counts counting (grown_rest.1.symm.trans is); ⟨other, List.mem_cons_of_mem _ among, by rw [grown_rest.2.2.1]; exact rest⟩
-  texts := fun type is => by
-    have is := grown_rest.2.1.symm.trans is
-    obtain ⟨other, same, known, blockless⟩ := linked.texts type is
-    have apart : other ∉ links.added.map (·.1) := fun inside => by
-      obtain ⟨one, there, rfl⟩ := List.mem_map.mp inside; exact ((free _ there).1 _ known).2 (is.trans (by rw [same]))
-    exact ⟨other, same, (grown_apart apart).1.trans known, (grown_apart apart).2.trans blockless⟩
-  truths := fun yes no is => let ⟨other, among, rest⟩ := linked.truths yes no (grown_rest.2.2.1.symm.trans is); ⟨other, List.mem_cons_of_mem _ among, rest⟩
-  signs := grown_rest.2.2.2.1.trans linked.signs
-  shortcuts := by rw [grown_rest.2.2.2.2.1]; exact linked.shortcuts
-/-- A type of two cases without level parameters is one of these types, with these cases. -/
-theorem World.Linked.two (linked : world.Linked chains) {type one two : Int} {fields fields' : Nat} {of of' : Term} {plain : Bool} (is : world.block type = some ⟨[], 0, [⟨type, 0, [⟨one, fields, of⟩, ⟨two, fields', of'⟩]⟩], plain⟩) :
-    ∃ links ∈ chains, type = links.type ∧ links.names = [] ∧ ∃ holds holds', links.cases = [(one, holds), (two, holds')] ∧ fields = holds.toNat ∧ fields' = holds'.toNat := by
-  obtain ⟨links, among, rfl⟩ := linked.blocks _ (by rw [is]; nofun)
-  have same := Option.some.inj (((linked.stand _ among).2.block).symm.trans is)
-  simp only [Links.block, Block.mk.injEq, List.cons.injEq, Family.mk.injEq, true_and, and_true] at same
-  obtain ⟨names, cases_, _⟩ := same
-  refine ⟨links, among, rfl, names, ?_⟩
-  rcases listed : links.cases with _ | ⟨⟨a, b⟩, _ | ⟨⟨c, d⟩, _ | ⟨_, _⟩⟩⟩ <;> simp [listed] at cases_
-  obtain ⟨⟨rfl, rfl, _⟩, rfl, rfl, _⟩ := cases_
-  exact ⟨b, d, rfl, rfl, rfl⟩
-theorem World.Linked.literals (linked : world.Linked chains) {yes no : Term} {text : Int} {declared : Declared} (known : world.declared text = some declared) (type : declared.type = .sort (.successor .zero)) (kind : declared.kind = .postulate) (blockless : world.block text = none) (truths : world.Truths yes no) (uncounted : world.truths = none)
-    (settled : { world with text := some (.constant text []), truths := some (yes, no) }.Settled) : { world with text := some (.constant text []), truths := some (yes, no) }.Linked chains where
-  settled := settled
-  stand := fun links among => ⟨(linked.stand links among).1, (linked.stand links among).2.each, (linked.stand links among).2.block⟩
-  apart := linked.apart
-  blocks := linked.blocks
-  counts := fun _ is => by obtain ⟨_, _, _, _, _, _, _, _, _, _, is⟩ := linked.counts _ is; rw [uncounted] at is; cases is
-  texts := fun _ is => by
-    cases is
-    have none_ : declared.levels = [] := List.length_eq_zero_iff.mp (settled.whole.literals _ rfl declared known).symm
-    obtain ⟨_, _, _⟩ := declared
-    subst type kind none_; exact ⟨_, rfl, known, blockless⟩
-  truths := fun _ _ is => by
-    cases is
-    obtain ⟨_, _, _, _, rfl, rfl, is | is⟩ := truths <;> obtain ⟨links, among, _, names, holds, holds', cases_, a, b⟩ := linked.two is <;> cases holds <;> cases a <;> cases holds' <;> cases b
-    · exact ⟨links, among, ⟨0, by simp [cases_]⟩, ⟨1, by simp [cases_]⟩, names, by simp [cases_], by simp [cases_], by simp [cases_], by simp [cases_]⟩
-    · exact ⟨links, among, ⟨1, by simp [cases_]⟩, ⟨0, by simp [cases_]⟩, names, by simp [cases_], by simp [cases_], by simp [cases_], by simp [cases_]⟩
-  signs := linked.signs
-  shortcuts := linked.shortcuts
-theorem World.Linked.numbering (linked : world.Linked chains) {counting : Counting} (of : counting.Of world) (settled : (world.numbering counting).Settled) : (world.numbering counting).Linked chains where
-  settled := settled
-  stand := fun links among => ⟨(linked.stand links among).1, (linked.stand links among).2.each, (linked.stand links among).2.block⟩
-  apart := linked.apart
-  blocks := linked.blocks
-  counts := fun _ is => by
-    cases is
-    obtain ⟨_, _, _, _, number, zero, successor, truths, is⟩ := of
-    obtain ⟨links, among, rfl, names, holds, holds', cases_, a, b⟩ := linked.two is
-    cases holds <;> cases a
-    cases holds' <;> cases b
-    exact ⟨links, among, ⟨0, by simp [cases_]⟩, ⟨1, by simp [cases_]⟩, names, by simp [cases_], by simp [cases_], number, by simp [cases_, zero], by simp [cases_, successor], truths⟩
-  texts := linked.texts
-  truths := linked.truths
-  signs := linked.signs
-  shortcuts := linked.shortcuts
-theorem World.Stepped.chain (stepped : world.Stepped all (grounds chains)) (right : links.Right) (free : ∀ one ∈ links.added, world.Free one.1 one.2.1) (still : ∀ id, id ∉ links.ids → more id = all id) (names : ∀ id ∈ links.ids, ∀ used, more.Names id used → id = links.recursor ∧ used ∈ links.ids ∧ used ≠ links.recursor) :
-    (world.grown links.added).Stepped more (grounds (links :: chains)) where
-  each := fun id declared known => by
-    by_cases among : id ∈ links.ids
-    · exact .inl ⟨links, List.mem_cons_self, among⟩
-    · rw [(grown_apart among).1] at known
-      rcases stepped.each _ _ known with ⟨other, inside, among⟩ | ⟨law, offered, by_, licensed, all_names⟩
-      · exact .inl ⟨other, List.mem_cons_of_mem _ inside, among⟩
-      · exact .inr ⟨law, offered, by_, licensed.wider (grown_within right.apart free), fun used uses => by rw [Dependences.Names, still _ among]; exact all_names used uses⟩
-  founded := by
-    have leaf : ∀ id ∈ links.ids, id ≠ links.recursor → Acc (fun used id => more.Names id used) id := fun id among not => ⟨_, fun used is => absurd (names _ among _ is).1 not⟩
-    have own : ∀ id ∈ links.ids, Acc (fun used id => more.Names id used) id := fun id among => ⟨_, fun used is => let ⟨_, inside, not⟩ := names _ among _ is; leaf _ inside not⟩
-    refine ⟨fun id => ?_⟩
-    induction stepped.founded.apply id with
-    | intro id _ ih =>
-      by_cases among : id ∈ links.ids
-      · exact own _ among
-      · exact ⟨_, fun used is => ih used (by rwa [Dependences.Names, still _ among] at is)⟩
-theorem World.CameChained.holds {waits : Int → Prop} (came : world.CameChained all waits chains) : world.Linked chains ∧ world.Stepped all (grounds chains) := by
-  induction came with
-  | same =>
-    refine ⟨⟨World.empty_settled, by simp, .nil, by simp [World.empty], by simp [World.empty], by simp [World.empty], by simp [World.empty], rfl, fun _ _ => id⟩, by simp [World.empty], ⟨fun _ => ⟨_, fun _ names => by simp [Dependences.Names] at names⟩⟩⟩
-  | declares _ free _ by_ licensed apart settled ih => exact ⟨ih.1.with free settled, ih.2.with free by_ licensed apart⟩
-  | @promises _ _ _ _ _ declared _ free _ kind licensed apart settled ih =>
-    exact ⟨ih.1.with free settled, ih.2.with (law := false) (offered := none) free (kind ▸ .supposed) licensed fun used ⟨term, among, uses⟩ => apart used (by simp at among; exact among ▸ uses)⟩
-  | chain _ right free _ grown still names settled ih => subst grown; exact ⟨ih.1.chain right free settled, ih.2.chain right free still names⟩
-  | literals _ untold untrue known type kind blockless _ truths settled ih =>
-    exact ⟨ih.1.literals known type kind blockless truths untrue settled, ih.2.wider ⟨fun is => ⟨_, is, .inr rfl⟩, id, id, id, id, fun is => absurd (untold.symm.trans is) nofun, fun is => absurd (untrue.symm.trans is) nofun, id⟩ rfl fun _ => id⟩
-  | counts _ uncounted of settled ih => exact ⟨ih.1.numbering of settled, ih.2.wider ⟨fun is => ⟨_, is, .inr rfl⟩, id, id, fun is => absurd (uncounted.symm.trans is) nofun, id, id, id, id⟩ rfl fun _ => id⟩
-
+variable {world : World} {all : Dependences} {chains : List Links} {links : Links}
 /-! ### What the constants of such a type name -/
 
 theorem Links.over_rests {function : Bool} {body : Term} {id : Int} (is : (links.over function body).rests world id) : links.motive.rests world id ∨ (∃ place, (links.minor place).rests world id) ∨ body.rests world id := by
@@ -650,8 +454,7 @@ theorem World.Linked.alone (linked : world.Linked chains) (stepped : world.Stepp
 theorem positions {ι ι' : IndSig} {one : Head ζ (.inductive ι)} {other : Head ζ (.inductive ι')} (same : ι = ι') (heads : HEq one other) : one.position = other.position := by subst same; cases heads; rfl
 
 /-- No term is a proof of `∀ A: Prop, A` in a world of definitions, laws, opaque values, types whose cases hold nothing or one value of the type itself, texts and the counts' literals, some of them promised first, where a value of its type vouches for whatever else is only supposed. -/
-theorem consistent_chained_vouched {waits : Int → Prop} {vouching : Int → Option Term} (came : world.CameChained all waits chains) (vouched : world.Vouched all (fun id => world.block id ≠ none ∨ world.text = some (.constant id [])) vouching) : ¬ ∃ proof, Typed world .none proof falsehood := by
-  obtain ⟨linked, stepped⟩ := came.holds
+theorem consistent_linked {vouching : Int → Option Term} (linked : world.Linked chains) (stepped : world.Stepped all (grounds chains)) (vouched : world.Vouched all (fun id => world.block id ≠ none ∨ world.text = some (.constant id [])) vouching) : ¬ ∃ proof, Typed world .none proof falsehood := by
   have told := linked.told (vouched.stepped stepped)
   have valued := vouched.valued (ground := world.ground chains) fun id => Or.imp_left fun blocked => let ⟨links, among, is⟩ := linked.blocks id blocked; ⟨links, among, is ▸ Links.type_among⟩
   obtain ⟨_, _, since, axiomless, sane, heads, each, distinct⟩ := Chain.declared Links.chain chains
@@ -701,9 +504,9 @@ theorem consistent_chained_vouched {waits : Int → Prop} {vouching : Int → Op
     split
     · next long => exact readings_operation apart known kind long
     · next short => exact readings_none apart untold known short
-#print axioms consistent_chained_vouched
-/-- No term is a proof of `∀ A: Prop, A` in a world of definitions, laws, opaque values, types whose cases hold nothing or one value of the type itself, texts and the counts' literals, some of them promised first, where nothing else is only supposed. -/
-theorem consistent_chained {waits : Int → Prop} (came : world.CameChained all waits chains) (supposes_nothing : ∀ id declared, world.declared id = some declared → declared.kind = .postulate → world.block id ≠ none ∨ world.text = some (.constant id [])) : ¬ ∃ proof, Typed world .none proof falsehood :=
-  consistent_chained_vouched came (came.holds.2.vouched supposes_nothing)
-#print axioms consistent_chained
+#print axioms consistent_linked
+/-- The same where nothing else is only supposed: what `World.Came.linked` gives. -/
+theorem consistent_linked_plain (linked : world.Linked chains) (stepped : world.Stepped all (grounds chains)) (supposes_nothing : ∀ id declared, world.declared id = some declared → declared.kind = .postulate → world.block id ≠ none ∨ world.text = some (.constant id [])) : ¬ ∃ proof, Typed world .none proof falsehood :=
+  consistent_linked linked stepped (stepped.vouched supposes_nothing)
+#print axioms consistent_linked_plain
 end Language.Kernel
