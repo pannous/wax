@@ -128,10 +128,10 @@ partial def asks : Pattern → Ty → M Unit
 def primOf (name : String) (ts : List Ty) : Option Kind := match name, ts with
   | "ref.is_null", [_] => some (.plain .truth) | "text.equal", [.text, .text] => some (.plain .truth) | "text.join", [.text, .text] => some (.plain .text)
   | "tag_equal", [_, _] => some (.plain .truth) | "optional_value", [.optional t] => some (.plain t) | "box", [t] => some (.plain t) | "raise_text", [_] => some (.plain .never)
-  | "i32.eqz", [.truth] => some (.plain .truth) | "array.len", [.text] => some (.plain .int) | "array.get_u", [.text, .int] => some (.plain .int) | "int.text", [.int] => some (.plain .text)
+  | "i32.eqz", [.truth] => some (.plain .truth) | "array.len", [.text] => some (.plain .int) | "array.get_u", [.text, .int] => some (.plain .int) | "int.text", [.int] => some (.plain .text) | "text.view", [.text, .int, .int] => some (.plain .text)
   | "list_count", [.list _] => some (.plain .int) | "list_item", [.list t, .int] => some (.plain t) | "list_slice", [.list t, .int, .int] => some (.filling t)
   | n, [.int, .int] => if ["int.add", "int.sub", "int.mul", "int.div", "int.rem", "int.and", "int.or", "int.xor", "int.shl", "int.shr"].contains n then some (.plain .int) else if ["int.lt", "int.le", "int.gt", "int.ge", "i64.eq", "i64.ne"].contains n then some (.plain .truth) else none
-  | n, _ => if ["array.new_default", "array.copy", "text.view"].contains n then some (.plain .never) else none
+  | n, _ => if ["array.new_default", "array.copy"].contains n then some (.plain .never) else none
 def plain : Kind → Ty | .plain t => t | .filling t => .list t
 def isOpen : Pattern → Bool | .any | .name _ => true | _ => false
 mutual
