@@ -128,12 +128,14 @@ adapted_name(own: Term, wanted: Term, s: TypingState) as Node? := {
 	adapting = if way == Conversion.Same and typed.arguments[#typed.arguments - #parts.parameters ..] == parts.parameters then typed else shape_taking(typed, parts, s)
 	declared_name(signed_name(adapting, s))
 }
-/* Function values that meet where one type holds them, `[x => x + 1, x => x * 2]` or the arms of an if: their own types
-   held by an unknown until a call through it or a written type settles it to a signature, each value then taking its
-   instance for that signature; two of their own types join as such an unknown, taking each further one; a function type takes in those fitting it */
+/* Function values that meet where one type holds them, in a list or the arms of an if: of the function type both write,
+   else of an unknown holding their own types, one more with each that joins, until a call through it or a written type
+   settles it to a signature, each value then taking its instance for it; a function type takes in those fitting it */
 functions_joined(a: Term, b: Term, s: TypingState) as Term? := {
 	if function_value_parts(b) == ø { return ø }
 	if function_wanted(a) != ø and conversion(b, a, s) == Adapted { return a }
+	signature = signature_written(a, s)
+	if signature != ø and signature == signature_written(b, s) { return signature }
 	if function_value_parts(a) != ø { return member_added(member_added(unknown_type(s), a, s), b, s) }
 	if s.members.has(variable_id(a)) then member_added(a, b, s) else ø
 }
@@ -166,15 +168,15 @@ function_converted(n: Node, wanted: Term, s: TypingState, f: TypeFrame?) as Node
 	termed(with_fact(with_fact(with_type_of(n, type), FUNCTION_VALUE, type_fact(own)), ADAPTED, adapted), s, f)
 }
 /* a function put into an any as a value of the signature it writes, `inc(n: int) := n + 1` as an (int) -> int, which the
-   any gives back to be called; ø for any other value, an untyped parameter's function or one whose result is not known yet */
-in_signature(n: Node, wanted: Term, s: TypingState) as Node? := {
-	own = value_type(n) ?? return ø
+   any gives back to be called; ø for any other value */
+in_signature(n: Node, wanted: Term, s: TypingState) as Node? := if held_boxed(wanted) then function_converted(n, signature_written(value_type(n), s) ?? return ø, s, ø) else ø
+# the function type a function value writes; ø for any other value, an untyped parameter's function or one whose result is not known yet
+signature_written(own: Term?, s: TypingState) as Term? := {
 	key = function_value_key(own) ?? return ø
 	definition = definition_keyed(key, s) ?? return ø
-	parameters = written_parameters(own, #definition.parameters - (if is_lambda_key(key, s) then 1 else 0), s)
-	if not held_boxed(wanted) or parameters.contains(ø) { return ø }
-	result = result_given(value_function_typed(parameters.compact, own, s) ?? return ø) ?? return ø
-	function_converted(n, function_type_of(parameters.compact, result), s, ø)
+	parameters = written_parameters(own!, #definition.parameters - (if is_lambda_key(key, s) then 1 else 0), s)
+	if parameters.contains(ø) { return ø }
+	function_type_of(parameters.compact, result_given(value_function_typed(parameters.compact, own!, s) ?? return ø) ?? return ø)
 }
 /* a function value an unknown held, as the unknown settled: of the signature, naming its instance for it; of its own
    type where the unknown holds any */
