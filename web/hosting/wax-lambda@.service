@@ -6,6 +6,8 @@
 Description=hosted Wax program %i
 PartOf=wax-lambda.service
 StartLimitIntervalSec=0
+# a failed one is forgotten too, so its files can be removed
+CollectMode=inactive-or-failed
 
 [Service]
 ExecStart=/usr/bin/wax --sandbox --no-window --mute --heap-mb 64 --seconds 1000000000 /var/lib/wax-lambda/programs/%i/app.wasm

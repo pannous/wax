@@ -18,16 +18,26 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
     - uses: actions/checkout@v4
+    # built once for a compiler and library, so a change of the hosting alone is asked in minutes
+    - uses: actions/cache@v4
+      id: built
+      with:
+        path: built
+        key: hosting-wax-${{ hashFiles('wax/**', 'lib/**', 'wax-seed.lock') }}
     - name: the toolchain and the seed
+      if: steps.built.outputs.cache-hit != 'true'
       run: sudo -E bash scripts/cloud-toolchain.sh "$PWD"
-    - name: the tree's wax, where the package puts it
+    - name: the tree's wax
+      if: steps.built.outputs.cache-hit != 'true'
       run: |
         . /etc/profile.d/wax-toolchain.sh
         bash test/wax/test_hello.sh
-        source test/wax/compile.sh && built=$(dirname "$(tools_built)")
-        sudo mkdir -p /usr/lib/wax && sudo cp -RL "$built/." /usr/lib/wax/
-        sudo cp -RLn "$(dirname "$(readlink -f "$(command -v wax)")")/lib" /usr/lib/wax/ || true
-        sudo chmod -R a+rX /usr/lib/wax && sudo ln -sfn /usr/lib/wax/wax /usr/bin/wax
+        source test/wax/compile.sh && made=$(dirname "$(tools_built)")
+        cp -RL "$made" built
+        cp -RLn "$(dirname "$(readlink -f "$(command -v wax)")")/lib" built/ || true
+    - name: wax where its package puts it
+      run: |
+        sudo cp -R built /usr/lib/wax && sudo chmod -R a+rX /usr/lib/wax && sudo ln -s /usr/lib/wax/wax /usr/bin/wax
         /usr/bin/wax version && /usr/bin/wax '1 + 1'
     - name: addresses of the machine as a server has them
       run: |
@@ -38,8 +48,7 @@ jobs:
         for time in first again; do sudo web/hosting/install.sh --domain hosted.test --identity http://127.0.0.1:9000/me --no-certificates --data-size 1G; done
     - name: the hosting asked
       run: |
-        . /etc/profile.d/wax-toolchain.sh
-        sudo env "PATH=/usr/bin:$PATH" python3 web/hosting/test_hosting.py | tee checks.txt
+        sudo python3 web/hosting/test_hosting.py | tee checks.txt
         exit "${PIPESTATUS[0]}"
     - name: what the units said
       if: ${{ !cancelled() }}
