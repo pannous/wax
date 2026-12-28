@@ -379,6 +379,9 @@ def heap (numbers : layout.Numbers mine other functions first) : Heap functions 
     obtain ⟨order, spares, is⟩ := ready.1.written size
     obtain ⟨still, numbers'⟩ := numbers.spared ready.2.2 order spares (fun _ is => ⟨_, is.as rfl rfl⟩)
     exact ⟨⟨order, ready.2.1.later (fun _ _ => rfl) numbers' spares.texts, still⟩, numbers', spares.texts, is⟩
+  text_held is := by
+    obtain ⟨address, _, _, _, _, _, _, rfl, _⟩ := is
+    exact ⟨address, rfl⟩
   text_there _ _ is := by
     obtain ⟨address, type, array, start, size, more, held, a, b, c, d, e, f, _⟩ := is
     exact ⟨address, type, array, start, size, more, held, a, b, c, d, e, f⟩

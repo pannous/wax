@@ -17,15 +17,31 @@ inductive Ty where | int | small (bits : Nat) | narrow | truth | text | enum (na
 deriving DecidableEq, Repr
 /-- How many values of the stack one of this type is. -/
 def Ty.size : Ty → Nat | .nothing | .never => 0 | _ => 1
+/-- Whether its values are references to structs, so that no reference may stand for a missing one. -/
+def Ty.refers : Ty → Bool | .text | .enum _ | .record _ | .list _ | .function _ => true | _ => false
 /-- Every value of the one is one of the wider. -/
 def Ty.fits : Ty → Ty → Prop
   | .small bits, .small more => bits ≤ more
   | .small _, .int => True
+  | one, .optional item => one = .optional item ∨ (item.refers = true ∧ one = item)
   | one, wider => one = wider
 /-- The type of ints that hold this one's values. -/
 def Ty.plain : Ty → Ty | .small _ => .int | type => type
 instance {type wider : Ty} : Decidable (type.fits wider) := by unfold Ty.fits; split <;> infer_instance
 theorem Ty.fits_plain (type : Ty) : type.fits type.plain := by cases type <;> simp [fits, plain]
+theorem Ty.fits_self (type : Ty) : type.fits type := by cases type <;> simp [fits]
+/-- Several, each one of its own wider type. -/
+def Ty.all_fit : List Ty → List Ty → Prop
+  | [], [] => True
+  | type :: types, wider :: more => type.fits wider ∧ all_fit types more
+  | _, _ => False
+instance Ty.all_fit_decided : ∀ {types more : List Ty}, Decidable (Ty.all_fit types more)
+  | [], [] => .isTrue trivial
+  | _ :: types, _ :: more => have := @Ty.all_fit_decided types more; inferInstanceAs (Decidable (_ ∧ _))
+  | [], _ :: _ | _ :: _, [] => .isFalse id
+theorem Ty.all_fit_map {wider : Ty → Ty} (fits : ∀ type : Ty, type.fits (wider type)) : ∀ types, all_fit types (types.map wider)
+  | [] => trivial
+  | _ :: types => ⟨fits _, all_fit_map fits types⟩
 /-- A number that is one of this type's values. -/
 def Ty.has : Ty → Int → Prop | .int, _ => True | .small bits, n => n.natAbs < 2 ^ bits | _, _ => False
 instance {type : Ty} : Decidable (type.has n) := by cases type <;> unfold Ty.has <;> infer_instance
@@ -220,6 +236,8 @@ structure Heap (functions : Array funcinst) where
   text_made : spelling = some made → types made.items = some items → types made.place = some place → ready s → size.toNat = t.toUTF8.size →
     ready (s.written items place size t.toUTF8.toList) ∧ (∀ word n, holds s word n → holds (s.written items place size t.toUTF8.toList) word n) ∧
       (∀ v u, text s v u → text (s.written items place size t.toUTF8.toList) v u) ∧ text (s.written items place size t.toUTF8.toList) (.ref (.REF_STRUCT_ADDR s.STRUCTS.size)) t
+  /-- A text is a reference to a struct. -/
+  text_held : text s v t → ∃ address, v = .ref (.REF_STRUCT_ADDR address)
   /-- A text is such a struct, its bytes in the array from its start on. -/
   text_there : spelling = some made → ready s → text s v t → ∃ address type array start size more held, v = .ref (.REF_STRUCT_ADDR address) ∧
     s.STRUCTS[address]? = some ⟨type, #[.val (.ref (.REF_ARRAY_ADDR array)), .val (number (.I32 start)), .val (number (.I32 size)), more]⟩ ∧ size.toNat = t.toUTF8.size ∧ start.toNat + size.toNat ≤ 2 ^ 32 ∧
