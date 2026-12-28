@@ -1,0 +1,60 @@
+# One hosted Wax program: `wax --sandbox` runs the module its owner sent, turning it into machine code here, inside this
+# unit's limits. Requests come in and answers go out through two pipes the daemon made, so the program needs no address of
+# this machine and every one is denied, with no exception; the installer adds the machine's own addresses
+# (wax-lambda@.service.d/addresses.conf). A user of its own, its files in its own folder.
+[Unit]
+Description=hosted Wax program %i
+PartOf=wax-lambda.service
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/wax --sandbox --no-window --mute --heap-mb 64 --seconds 1000000000 /var/lib/wax-lambda/programs/%i/app.wasm
+StandardInput=file:/var/lib/wax-lambda/programs/%i/asked
+StandardOutput=file:/var/lib/wax-lambda/programs/%i/answered
+StandardError=inherit
+Restart=no
+TimeoutStopSec=5
+
+DynamicUser=yes
+StateDirectory=wax-lambda-data/%i
+StateDirectoryQuota=64M
+WorkingDirectory=/var/lib/wax-lambda-data/%i
+TemporaryFileSystem=/var/lib/wax-lambda:ro /tmp:size=16M,mode=1777 /var/tmp:size=1M,mode=1777
+BindReadOnlyPaths=/var/lib/wax-lambda/programs/%i/app.wasm
+# names are looked up at a public resolver: this machine's own listens on a denied address
+BindReadOnlyPaths=/etc/wax-lambda/resolv.conf:/etc/resolv.conf /etc/wax-lambda/nsswitch.conf:/etc/nsswitch.conf
+UMask=0077
+
+MemoryMax=192M
+MemorySwapMax=0
+CPUQuota=50%
+TasksMax=64
+LimitFSIZE=64M
+LimitCORE=0
+LimitNOFILE=256
+
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateUsers=yes
+PrivateIPC=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RemoveIPC=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+# no unix sockets: the machine's services listen on those too
+RestrictAddressFamilies=AF_INET AF_INET6
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+IPAddressDeny=localhost link-local multicast 0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 172.16.0.0/12 192.168.0.0/16 192.0.0.0/24 198.18.0.0/15 240.0.0.0/4 ::/128 fc00::/7 fec0::/10 64:ff9b::/96 2002::/16
