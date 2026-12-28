@@ -336,7 +336,7 @@ def between_worlds (world : World) (first equality : Int) : World := (world.grow
 def quotients_valued (world : World) (first equality : Int) : World := (between_worlds world first equality).with first ⟨["u"], Cantor.former, .value Cantor.value⟩
 
 /-- In every world that has an equality and no quotients yet, the rules let in the quotients and then a value for their type, and what came proves `∀ A: Prop, A`. -/
-theorem quotients_prove_falsehood (ready : world.Ready all first) (none_ : world.made = none) (counted : world.Counted) (is : world.block equality = some block) (equates : block.Equates equality) :
+theorem quotients_prove_falsehood (ready : world.Ready all first) (none_ : world.made = none) (knows : world.Knows equality 1) (is : world.block equality = some block) (equates : block.Equates equality) :
     ∃ larger more, World.Came larger more ∧ larger.Supposes_nothing ∧ ∃ proof, Typed larger .none proof falsehood := by
   have new := ready.new
   have low := ready.positive
@@ -358,7 +358,7 @@ theorem quotients_prove_falsehood (ready : world.Ready all first) (none_ : world
       simp only [more, this]
     · simp only [quotients, Quotients.parts, Quotients.entries, List.zip_cons_cons, List.zip_nil_right, List.mem_cons, List.not_mem_nil, or_false] at among
       rcases among with rfl | rfl | rfl | rfl <;> simp [more, quotients, Quotients.parts, Quotients.entries, List.find?, show first ≠ first + 1 by omega, show first ≠ first + 2 by omega, show first ≠ first + 3 by omega]
-  have settled : (between_worlds world first equality).Settled := (Quotients.settles ready.settled (equates.knows counted ready.settled is) 4 opens).making _
+  have settled : (between_worlds world first equality).Settled := (Quotients.settles ready.settled knows 4 opens).making _
   have came_1 : (between_worlds world first equality).Came more := .quotients ready.came none_ ⟨block, is, equates⟩ opens joined settled
   have held (id : Int) : (between_worlds world first equality).declared id = if id = first + 3 then some ⟨["u"], Quotients.induct first (first + 1), .quotient .induct⟩ else if id = first + 2 then some ⟨["u", "v"], Quotients.lift equality first, .quotient .lift⟩ else
       if id = first + 1 then some ⟨["u"], Quotients.of first, .postulate⟩ else if id = first then some ⟨["u"], Quotients.former, .postulate⟩ else world.declared id := rfl
