@@ -1,0 +1,20 @@
+test/wax/run.sh: line 225: 28777 Killed                  bash "$1" ${2:+--compiler "$2"}
+guarded.sh: killed a runaway: it took 9.1 GB, past the cap of 9 GB. The tree took it together, no process past the cap alone (10 processes; the largest, 4.1 GB: lean -R . -o matching.olean matching.lean)
+✗ test_checker_proof.sh exited 137
+— took 899 s
+✗ test_checker_proof.sh ran to its end: got stopped after 14 minutes, guarded.sh: killed a runaway: it took 9.1 GB, past the cap of 9 GB. The tree took it together, no process past the cap alone (10 processes; the largest, 4.1 GB: lean -R . -o matching.olean matching.lean)
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 7 s
+— ran to its end
