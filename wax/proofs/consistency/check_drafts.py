@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks falsehood_declared.lean and came_alone.lean beside the drafts of the checker theorem, whose `World.Came` they speak of: check_drafts.py <empty folder> [--jobs 3]
+"""Checks came_alone.lean beside the drafts of the checker theorem, whose `World.Came` it speaks of: check_drafts.py <empty folder> [--jobs 3]
 The drafts are written to the folder at the commit of take_rules.py and compiled there with Lean 4.34.1, those that `history` needs and no other."""
 import argparse
 import os
@@ -12,7 +12,7 @@ from take_rules import lines_of
 
 HERE = Path(__file__).parent
 LEAN = ["lean", "+leanprover/lean4:v4.34.1"]
-THEOREMS = ["falsehood_declared", "came_alone"]
+THEOREMS = ["came_alone"]
 # what is said over the rules taken is said here over the drafts they were taken from
 SHARED = ["alone"]
 

@@ -6,7 +6,7 @@ import re
 import subprocess
 from pathlib import Path
 
-COMMIT = "a0447f91ad8f1edeecefd528bde454c43c668860"
+COMMIT = "871320ae701e79578166b9bef73f031c6eb1895d"
 FOLDER = "probes/language/blocks_after/knot"
 TAKEN = Path(__file__).parent / "rules_taken.lean"
 # a name of the rules that this Lean reads as a word of its own is written in quotes: the name is the same
