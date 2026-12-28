@@ -146,7 +146,7 @@ theorem truthful_settled : truthful.Settled := by
       rcases cases_ is with ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> cases kind
       exact ⟨_, b1⟩⟩ }
 /-- It is as `consistent_linked` asks. -/
-theorem truthful_linked : truthful.Linked [truth] [] where
+theorem truthful_linked : truthful.Linked [truth] [] [] where
   stand := fun links among => by
     cases List.mem_singleton.mp among
     exact ⟨truth_right, fun one inside => (grown_here truth_right.apart one inside).1, (grown_here truth_right.apart (1, _, _) List.mem_cons_self).2⟩
@@ -155,13 +155,16 @@ theorem truthful_linked : truthful.Linked [truth] [] where
   patterned := nofun
   distinct := .nil
   between := nofun
+  equated := nofun
+  equalities_apart := .nil
+  beside := nofun
   signs := grown_rest.2.2.2.1
   shortcuts := fun _ _ is => by rw [truthful, grown_rest.2.2.2.2.1] at is; exact is
   settled := truthful_settled
   counts := fun _ is => by rw [truthful, grown_rest.1] at is; cases is
   texts := fun _ is => by rw [truthful, grown_rest.2.1] at is; cases is
   truths := fun _ _ is => by rw [truthful, grown_rest.2.2.1] at is; cases is
-theorem truthful_stepped : truthful.Stepped (fun _ => none) (grounds [truth] []) where
+theorem truthful_stepped : truthful.Stepped (fun _ => none) (grounds [truth] [] []) where
   each := fun id declared is => .inl (.inl ⟨truth, List.mem_singleton_self _, by obtain ⟨one, inside, same⟩ := List.mem_map.mp (truthful_declared is); cases same; exact List.mem_map_of_mem inside⟩)
   founded := ⟨fun _ => ⟨_, fun _ ⟨_, is, _⟩ => by cases is⟩⟩
 theorem truthful_proves_no_falsehood : ¬ ∃ proof, Typed truthful .none proof falsehood :=

@@ -16,7 +16,7 @@ HERE = Path(__file__).parent
 LEAN = ["lean", "+leanprover/lean4:v4.34.1"]
 THEOREMS = ["came_alone", "came_linked"]
 # what is said over the rules taken is said here over the rules they were taken from
-SHARED = ["alone", "links", "patterns", "linked"]
+SHARED = ["alone", "links", "patterns", "equality", "linked"]
 # the forms of the checker's program, and what the modules that import nothing are read after, as test/wax/lean_modules.sh puts them together
 FORMS = "terms_forms"
 FIRST = {"names": "Lean", "words": "names", FORMS: "forms"}

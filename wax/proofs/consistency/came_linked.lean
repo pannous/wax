@@ -135,15 +135,15 @@ theorem World.Came.kept {waits : Int → Prop} (came : world.Came all waits) : w
   | binds _ _ _ _ ih => exact fun bare => (ih bare).telling (World.binding_within _ _) ⟨rfl, rfl⟩ (ih bare).counts (ih bare).truths (ih bare).texts
 
 /-- A settled world that came by the rules, without quotients, whose types with cases are these with their cases and recursors, is as `consistent_linked` asks; and where it supposes nothing, each postulate is one of these types or the type of the texts. -/
-theorem World.Came.linked {waits : Int → Prop} {chains : List Links} {patterns : List Pattern} (came : world.Came all waits) (settled : world.Settled) (bare : world.made = none) (listed : world.Listed chains patterns)
-    (cased : ∀ id declared, world.declared id = some declared → ((∃ of fields, declared.kind = .case of fields) ∨ ∃ facts, declared.kind = .recursor facts) → grounds chains patterns id) :
-    world.Linked chains patterns ∧ world.Stepped (all.beside (grounds chains patterns)) (grounds chains patterns) ∧ (world.Supposes_nothing → ∀ id declared, world.declared id = some declared → declared.kind = .postulate → world.block id ≠ none ∨ world.text = some (.constant id [])) := by
+theorem World.Came.linked {waits : Int → Prop} {chains : List Links} {patterns : List Pattern} {equalities : List Equating} (came : world.Came all waits) (settled : world.Settled) (bare : world.made = none) (listed : world.Listed chains patterns equalities)
+    (cased : ∀ id declared, world.declared id = some declared → ((∃ of fields, declared.kind = .case of fields) ∨ ∃ facts, declared.kind = .recursor facts) → grounds chains patterns equalities id) :
+    world.Linked chains patterns equalities ∧ world.Stepped (all.beside (grounds chains patterns equalities)) (grounds chains patterns equalities) ∧ (world.Supposes_nothing → ∀ id declared, world.declared id = some declared → declared.kind = .postulate → world.block id ≠ none ∨ world.text = some (.constant id [])) := by
   have kept := came.kept bare
-  have covers : ∀ id, world.Cased id → grounds chains patterns id := fun id is => is.elim (fun is => (listed.blocks id is).imp (fun ⟨links, among, same⟩ => ⟨links, among, same ▸ List.mem_map.mpr ⟨_, List.mem_cons_self, rfl⟩⟩) fun ⟨pattern, among, same⟩ => ⟨pattern, among, same ▸ List.mem_map.mpr ⟨_, List.mem_cons_self, rfl⟩⟩) fun ⟨_, known, kind⟩ => cased id _ known kind
+  have covers : ∀ id, world.Cased id → grounds chains patterns equalities id := fun id is => is.elim (fun is => (listed.blocks id is).imp (fun ⟨links, among, same⟩ => ⟨links, among, same ▸ List.mem_map.mpr ⟨_, List.mem_cons_self, rfl⟩⟩) (Or.imp (fun ⟨pattern, among, same⟩ => ⟨pattern, among, same ▸ List.mem_map.mpr ⟨_, List.mem_cons_self, rfl⟩⟩) fun ⟨equating, among, same⟩ => ⟨equating, among, same ▸ List.mem_cons_self⟩)) fun ⟨_, known, kind⟩ => cased id _ known kind
   refine ⟨{ toListed := listed, settled := settled, counts := fun _ is => listed.counted (kept.counts _ is), truths := fun _ _ is => listed.truthed (kept.truths _ _ is), texts := fun _ is => ?_ }, ⟨fun id declared known => ?_, kept.founded _ covers⟩, fun supposes id declared known kind => ?_⟩
   · obtain ⟨id, declared, rfl, known, type, kind, blockless⟩ := kept.texts _ is
     exact ⟨id, rfl, settled.text_is is known type kind, blockless⟩
-  · by_cases based : grounds chains patterns id
+  · by_cases based : grounds chains patterns equalities id
     · exact .inl based
     · exact (kept.each id declared known).imp (covers id) fun ⟨law, offered, by_, licensed, names⟩ => ⟨law, offered, by_, licensed, fun used uses => Dependences.beside_names.mpr ⟨based, names used uses⟩⟩
   · rcases supposes id declared known kind with is | is | ⟨_, is, _⟩
