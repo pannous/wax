@@ -84,7 +84,7 @@ void* handle_pointer(int32_t id) { return id > 0 && (uint32_t)id <= handle_count
 
 // what a host word allocated given back, zeroed: the arena past its top stays as fresh memory is, so an allocate after
 // a host word (warp test's slots after test-list ran) never starts with an earlier word's bytes. What arena_kept
-// kept stays: a module the driver links on a host word's question (driver.warp lazily_linked) keeps its records
+// kept stays; nothing calls it today
 static uint32_t arena_floor;
 void arena_kept(void) { arena_floor = *w2c_program_arena(running_wasi->program); }
 static void arena_given_back(struct w2c_wasi__snapshot__preview1* wasi, uint32_t before) {

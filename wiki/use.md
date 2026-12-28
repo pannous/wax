@@ -19,7 +19,7 @@ Any word works this way: a function, an operator, or a word that starts a rule. 
 that two standard modules offer is refused, naming both, unless the types tell which one is meant.  
 `lib/extra/` holds non-standard modules, used only by path or an explicit `use`, never  
 by their words. After its `use`, a module's qualified words may be called bare: `use json; parse "[1, 2]"` is  
-`json.parse`; a program's own definition of the word wins. `lib/host/` holds the modules the native driver links itself (native_host: window, sound, platform):  
+`json.parse`; a program's own definition of the word wins. `lib/host/` holds what the library's own modules need of the machine (window, sound, GPU):  
 no program uses them, and their words (`width`, `held`) never bring them in, so a program's free `width` opens no  
 window. Why, and how to add a module to each folder: [[standard library|standard-library]] "Library folders".  
 
