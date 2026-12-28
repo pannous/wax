@@ -1,4 +1,4 @@
-/- Taken by take_rules.py from probes/language/blocks_after/knot at ee995ce8fb0407e0cf77608e3705e1022ca7a1d1. Not to be edited. -/
+/- Taken by take_rules.py from probes/language/blocks_after/knot at cdd2602ccb5e3549c3f9d044fbf4a4faa2029f1f. Not to be edited. -/
 namespace Language.Kernel
 
 inductive Level where
@@ -66,7 +66,7 @@ def Term.enclosed (id : Int) (constant : Bool) (depth : Nat) : Term → Term
   | .projection owner field of => .projection owner field (of.enclosed id constant depth)
   | term => term
 
-def Term.applied (function : Term) (given : List Term) : Term := given.foldl .apply function
+def Term.applied (function : Term) («given» : List Term) : Term := given.foldl .apply function
 
 def Term.under : Nat → Term → Term
   | count + 1, .pi _ body => body.under count
@@ -84,14 +84,14 @@ namespace Language.Kernel
 
 /-! ### What a level is worth -/
 
-def Level.value (given : String → Nat) : Level → Nat
+def Level.value («given» : String → Nat) : Level → Nat
   | .zero => 0
-  | .successor of => of.value given + 1
-  | .max left right => Nat.max (left.value given) (right.value given)
-  | .imax left right => if right.value given = 0 then 0 else Nat.max (left.value given) (right.value given)
-  | .parameter name => given name
+  | .successor of => of.value «given» + 1
+  | .max left right => Nat.max (left.value «given») (right.value «given»)
+  | .imax left right => if right.value «given» = 0 then 0 else Nat.max (left.value «given») (right.value «given»)
+  | .parameter name => «given» name
 /-- Two levels worth the same, whatever their parameters are. -/
-def Level.Same (one other : Level) : Prop := ∀ given, one.value given = other.value given
+def Level.Same (one other : Level) : Prop := ∀ «given», one.value «given» = other.value «given»
 
 /-! ### What is declared -/
 
@@ -177,8 +177,8 @@ structure World where
   truths : Option (Term × Term)
   /-- the maker of a quotient's values -/
   made : Option Int
-  /-- how many ids are given so far, those taken back included -/
-  given : Nat
+  /-- how many ids are «given» so far, those taken back included -/
+  «given» : Nat
 def World.single (world : World) (id : Int) : Option Single := (world.block id).bind (·.single id)
 
 /-- The count a literal is. -/
@@ -219,11 +219,9 @@ inductive Reached (hypotheses : Hypotheses) (term : Term) : Int → Prop
   | typed {id other : Int} {type : Term} : Reached hypotheses term other → hypotheses other = some type → id ∈ type.frees → Reached hypotheses term id
 /-- It names no variable the other does not reach. -/
 def Term.Within (one : Term) (hypotheses : Hypotheses) (other : Term) : Prop := ∀ id ∈ one.frees, Reached hypotheses other id
-/-- A variable of this type that a binder's body may be read with: neither its own type, nor these terms, nor the type of a variable in them names it, and each of those has one. -/
+/-- A variable of this type that a binder's body may be read with: none of what its own type and these terms reach is it, and each variable they reach has a type. -/
 structure Fresh (hypotheses : Hypotheses) (id : Int) (type : Term) (terms : List Term) : Prop where
-  own : id ∉ type.frees
-  unnamed : ∀ term ∈ terms, id ∉ term.frees
-  untyped : ∀ term ∈ terms, ∀ other ∈ term.frees, ∃ held, hypotheses other = some held ∧ id ∉ held.frees
+  apart : ∀ term ∈ type :: terms, ∀ other, Reached hypotheses term other → other ≠ id ∧ ∃ held, hypotheses other = some held
 /-- A binder's body read with this free variable. -/
 abbrev Term.read (body : Term) (id : Int) : Term := body.placed [.free id] 0
 
@@ -255,7 +253,7 @@ inductive Becomes (world : World) : Hypotheses → Term → Term → Prop
   | next : world.counting = some counting → literal.count = some (n + 1) → smaller.count = some n → Becomes world hypotheses literal (.apply counting.successor smaller)
   | shortcut : world.shortcut key shortcut → world.counting = some counting → one.count = some a → other.count = some b → shortcut.Gives counting world.signs a b result →
       Becomes world hypotheses (.apply (.apply (.constant key levels) one) other) result
-  /-- a value that is no proof is its case at the parameters of its type, given its own fields; that these are all the parameters its type takes follows, since it lies in a sort -/
+  /-- a value that is no proof is its case at the parameters of its type, «given» its own fields; that these are all the parameters its type takes follows, since it lies in a sort -/
   | expanded {single : Single} : world.single owner = some single → single.plain = true → Typed world hypotheses one type →
       Becomes world hypotheses type ((Term.constant owner levels).applied parameters) → Typed world hypotheses ((Term.constant owner levels).applied parameters) sort → Becomes world hypotheses sort (.sort level) → ¬ level.Same .zero →
       Becomes world hypotheses one ((Term.constant single.case levels).applied (parameters ++ (List.range single.fields).map fun place => .projection owner (place + 1) one))
@@ -295,13 +293,13 @@ inductive Typed (world : World) : Hypotheses → Term → Term → Prop
   | free : hypotheses key = some type → Typed world hypotheses (.free key) type
   | sort : Typed world hypotheses (.sort level) (.sort (.successor level))
   | constant : world.declared key = some ⟨names, type, kind⟩ → levels.length = names.length → Typed world hypotheses (.constant key levels) (type.given names levels)
-  | apply : Typed world hypotheses function type → Becomes world hypotheses type (.pi domain body) → (Term.pi domain body).Within hypotheses type → Typed world hypotheses argument given → Equal world hypotheses given domain →
+  | apply : Typed world hypotheses function type → Becomes world hypotheses type (.pi domain body) → (Term.pi domain body).Within hypotheses type → Typed world hypotheses argument «given» → Equal world hypotheses «given» domain →
       Typed world hypotheses (.apply function argument) (body.placed [argument] 0)
   | lambda : Typed world hypotheses domain sort → Becomes world hypotheses sort (.sort level) → Fresh hypotheses key domain [body] → Typed world (hypotheses.with key domain) (body.read key) type →
       Typed world hypotheses (.lambda domain body) (.pi domain (type.enclosed key false 0))
   | pi : Typed world hypotheses domain sort → Becomes world hypotheses sort (.sort level) → Fresh hypotheses key domain [body] → Typed world (hypotheses.with key domain) (body.read key) sort' →
       Becomes world (hypotheses.with key domain) sort' (.sort level') → level''.Same (.imax level level') → Typed world hypotheses (.pi domain body) (.sort level'')
-  | letIn : Typed world hypotheses type sort → Becomes world hypotheses sort (.sort level) → Typed world hypotheses value given → Equal world hypotheses given type →
+  | letIn : Typed world hypotheses type sort → Becomes world hypotheses sort (.sort level) → Typed world hypotheses value «given» → Equal world hypotheses «given» type →
       Typed world hypotheses (body.placed [value] 0) result → Typed world hypotheses (.letIn type value body) result
   | number : literal.count = some n → world.counting = some counting → Typed world hypotheses literal counting.number
   | text : world.text = some type → Typed world hypotheses (.quoted value) type
@@ -324,9 +322,117 @@ end Language.Kernel
 
 namespace Language.Kernel
 
-def World.empty : World := ⟨fun _ => none, fun _ => none, fun _ _ => False, none, none, none, none, none, 0⟩
+def Bounded (limbs : List Nat) : Prop := ∀ limb ∈ limbs, limb < 1000000000
+
+def Topped (limbs : List Nat) : Prop := ∀ limb, limbs.getLast? = some limb → limb ≠ 0
 
 def Hypotheses.none : Hypotheses := fun _ => Option.none
+
+def typedBy (types : List Term) : Hypotheses := fun id => if 0 < id then types[(id - 1).toNat]? else none
+
+def Fit (world : World) (types : List Term) : Nat → Term → Prop
+  | depth, .bound index => index < depth
+  | _, .free id => ∃ type, typedBy types id = some type
+  | _, .constant id levels => ∀ declared, world.declared id = some declared → levels.length = declared.levels.length
+  | depth, .apply one other => Fit world types depth one ∧ Fit world types depth other
+  | depth, .lambda domain body | depth, .pi domain body => Fit world types depth domain ∧ Fit world types (depth + 1) body
+  | depth, .letIn type value body => Fit world types depth type ∧ Fit world types depth value ∧ Fit world types (depth + 1) body
+  | depth, .projection _ field of => 0 < field ∧ Fit world types depth of
+  | _, .numeral value => 0 ≤ value
+  | _, .large limbs => ∃ parts : List Nat, limbs = parts.map Int.ofNat ∧ Bounded parts ∧ Topped parts ∧ 0 < worth parts
+  | _, _ => True
+
+structure World.Whole (world : World) : Prop where
+  /-- no declaration has the id 0, which a term that is no constant has -/
+  unnamed : world.declared 0 = none
+  types : ∀ id declared, world.declared id = some declared → Fit world [] 0 declared.type
+  values : ∀ id declared value, world.declared id = some declared → declared.kind = .value value → Fit world [] 0 value
+  rules : ∀ id declared facts, world.declared id = some declared → declared.kind = .recursor facts → ∀ rule ∈ facts.rules, Fit world [] 0 rule
+  /-- a recursor's type is declared, and each of its cases takes as many levels as it -/
+  cases : ∀ id declared facts, world.declared id = some declared → declared.kind = .recursor facts → ∃ owner, world.declared facts.of = some owner ∧ ∀ case ∈ facts.cases, case ≠ 0 ∧ ∀ made, world.declared case = some made → made.levels.length = owner.levels.length
+  /-- the recursor of a type of one case has that case -/
+  singles : ∀ id declared facts single, world.declared id = some declared → declared.kind = .recursor facts → world.single facts.of = some single → facts.cases = [single.case] ∧ facts.fields = [single.fields] ∧ facts.indices = 0
+  /-- a case declared of a type of one case is that one -/
+  made : ∀ id declared of fields single, world.declared id = some declared → declared.kind = .case of fields → world.single of = some single → single.case = id ∧ single.fields = fields
+  /-- a type whose values are no more than their fields is alone in its block and has one case and no index -/
+  plain : ∀ id block, world.block id = some block → block.plain = true → ∃ family case, block.families = [family] ∧ family.indices = 0 ∧ family.cases = [case]
+  truths : ∀ yes no, world.truths = some (yes, no) → Fit world [] 0 yes ∧ Fit world [] 0 no
+  counting : ∀ counting, world.counting = some counting → ∀ term ∈ [counting.number, counting.zero, counting.successor, counting.yes, counting.no], Fit world [] 0 term
+  signs : ∀ natural negative, world.signs = some (natural, negative) → Fit world [] 0 natural ∧ Fit world [] 0 negative
+  /-- a type of one case is declared, and its case's type speaks of as many levels as it -/
+  structures : ∀ id single, world.single id = some single → Fit world [] 0 single.type ∧ ∃ declared, world.declared id = some declared ∧ declared.levels.length = single.levels.length
+  /-- the type of a text -/
+  literals : ∀ type, world.text = some type → Fit world [] 0 type
+  /-- zero and successor are declared, and take no levels -/
+  bare : ∀ counting, world.counting = some counting → ∀ term ∈ [counting.zero, counting.successor], ∃ id declared, term = .constant id [] ∧ id ≠ 0 ∧ world.declared id = some declared ∧ declared.levels = []
+  /-- a type of a block and its cases are declared, of as many levels -/
+  families : ∀ id block family case, world.block id = some block → family ∈ block.families → family.id = id → case ∈ family.cases → ∃ owner made, world.declared id = some owner ∧ world.declared case.id = some made ∧ made.levels.length = owner.levels.length
+
+def Term.named : Term → List (Int × Nat)
+  | .constant id levels => [(id, levels.length)]
+  | .apply a b | .lambda a b | .pi a b => a.named ++ b.named
+  | .letIn a b c => a.named ++ b.named ++ c.named
+  | .projection _ _ of => of.named
+  | _ => []
+
+def Term.Founded (world : World) (term : Term) : Prop := ∀ part ∈ term.named, ∃ declared, world.declared part.1 = some declared
+
+def Term.Among (world : World) (ids : List Int) (term : Term) : Prop := ∀ part ∈ term.named, part.1 = 0 ∨ part.1 ∈ ids ∨ ∃ declared, world.declared part.1 = some declared
+
+def World.with (world : World) (id : Int) (declared : Declared) (block : Option Block := none) : World :=
+  { world with «given» := max world.given id.toNat, declared := fun other => if other = id then some declared else world.declared other, block := match block with | none => world.block | some block => fun other => if other = id then some block else world.block other }
+
+structure World.Settled (world : World) : Prop where
+  whole : world.Whole
+  types : ∀ id declared, world.declared id = some declared → declared.type.Founded world
+  values : ∀ id declared value, world.declared id = some declared → declared.kind = .value value → value.Founded world
+  rules : ∀ id declared facts, world.declared id = some declared → declared.kind = .recursor facts → (∀ rule ∈ facts.rules, rule.Among world []) ∧ ∀ case ∈ facts.cases, ∃ made, world.declared case = some made
+  truths : ∀ yes no, world.truths = some (yes, no) → yes.Founded world ∧ no.Founded world
+  counting : ∀ counting, world.counting = some counting → ∀ term ∈ [counting.number, counting.zero, counting.successor, counting.yes, counting.no], term.Founded world
+  signs : ∀ natural negative, world.signs = some (natural, negative) → natural.Founded world ∧ negative.Founded world
+  structures : ∀ id single, world.single id = some single → single.type.Founded world
+  literals : ∀ type, world.text = some type → type.Founded world
+  /-- a block an id names has a type of that id -/
+  owned : ∀ id block, world.block id = some block → ∃ family ∈ block.families, family.id = id
+  /-- the type of a recursor, and of a case, has a block -/
+  owners : ∀ id declared, world.declared id = some declared → (∀ facts, declared.kind = .recursor facts → ∃ block, world.block facts.of = some block) ∧ ∀ of fields, declared.kind = .case of fields → ∃ block, world.block of = some block
+
+def World.Free (world : World) (id : Int) (declared : Declared) : Prop := (∀ before, world.declared id = some before → before = ⟨declared.levels, declared.type, .postulate⟩) ∧ world.block id = none
+
+structure Licensed (world : World) (hypotheses : Hypotheses) (type : Term) (law : Bool) (offered : Option Term) : Prop where
+  typed : ∃ sort level, Typed world hypotheses type sort ∧ Becomes world hypotheses sort (.sort level) ∧ (law = true → level.Same .zero)
+  valued : ∀ value, offered = some value → ∃ «given», Typed world hypotheses value «given» ∧ Equal world hypotheses «given» type
+
+def Term.uses : Term → Int → Prop
+  | .constant id _, used => used = id
+  | .apply a b, used | .lambda a b, used | .pi a b, used => a.uses used ∨ b.uses used
+  | .letIn a b c, used => a.uses used ∨ b.uses used ∨ c.uses used
+  | .projection owner _ of, used => used = owner ∨ of.uses used
+  | _, _ => False
+
+structure Dependence where
+  names : Int → Prop
+  own : Prop
+
+abbrev Dependences := Int → Option Dependence
+
+def Dependences.Names (all : Dependences) (id used : Int) : Prop := ∃ one, all id = some one ∧ one.names used
+
+inductive Dependences.Reaches (all : Dependences) : Int → Int → Prop
+  | here {id} : all.Reaches id id
+  | through {id used last} : all.Names id used → all.Reaches used last → all.Reaches id last
+
+def Dependences.with (all : Dependences) (id : Int) (one : Dependence) : Dependences := fun other => if other = id then some one else all other
+
+def Uses (terms : List Term) (id : Int) : Prop := ∃ term ∈ terms, term.uses id
+
+inductive Kind.By : Kind → Bool → Option Term → Prop
+  | supposed : Kind.By .postulate false none
+  | value (is : Term) (law : Bool) : Kind.By (.value is) law (some is)
+  | opaque (is : Term) : Kind.By .opaque false (some is)
+  | texts (operation : Texts) : Kind.By (.texts operation) false none
+
+def World.empty : World := ⟨fun _ => none, fun _ => none, fun _ _ => False, none, none, none, none, none, 0⟩
 
 def falsehood : Term := .pi (.sort .zero) (.bound 0)
 
