@@ -161,8 +161,8 @@ defined_word(statement: Node) as text := match statement { Call(defines, parts) 
    would, and the question is answered once the proofs are complete */
 ASKING_FUNCTION := "asking_"
 asking(asked: list<text>, modules: list<Module>) as list<text> := {
-	words = asked.flat_map(name => [name, LAW_FUNCTION + name]).unique
-	words.filter(word => modules.any(module => module.signatures.any(definition => definition.name == word))).map(word => "${ASKING_FUNCTION}${word}() := ${AXIOMS_OF_WORD}(${word})")
+	defined = (word: text) => modules.any(module => module.signatures.any(definition => definition.name == word))
+	asked.unique.flat_map(name => [LAW_FUNCTION + name, name].filter(defined).take(1)).map(word => "${ASKING_FUNCTION}${word}() := ${AXIOMS_OF_WORD}(${word})")
 }
 /* each law's trial caller, after the use of the library their words come from; none for a program of no law */
 trial_callers(laws: Split) as list<text> := if laws.trials is empty then [] else [TRIALS_USE] + laws.trials
