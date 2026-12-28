@@ -41,8 +41,11 @@ theorem same_variable {term : Term} {key : Int} {x y : Value} (state : State) (h
       simp only [Term.object, Option.some.injEq, Object.record.injEq, List.cons.injEq, Prod.mk.injEq, Value.case.injEq, Value.int.injEq, true_and, and_true] at at_
       obtain ⟨h1, h2, -⟩ := at_; exact ⟨h1.symm, h1 ▸ h2⟩
     refine .of_does same_there rfl ?_
-    body_does [State.part, there, there', Term.object, Object.fields, List.lookup, ↓(same_ints _ _).calls]
-    refine ⟨fun hashes => ?_, fun hashes => New.same ⟨false, rfl, by simp, fun _ id' varies is => hashes ?_⟩⟩
+    body_does [State.part, there, there', Term.object, Object.fields, List.lookup, ↓(same_ints _ _).calls, ↓(same_object_is _ _).calls]
+    refine ⟨fun hashes => ⟨fun one_object => New.same ⟨_, rfl, fun _ => ?_, by simp [one_object]⟩, fun _ => ?_⟩, fun hashes => New.same ⟨false, rfl, by simp, fun _ id' varies is => hashes ?_⟩⟩
+    · subst one_object; rw [there] at there'
+      simp only [Term.object, Option.some.injEq, Object.record.injEq, List.cons.injEq, Prod.mk.injEq, Value.case.injEq, Value.int.injEq, true_and, and_true] at there'
+      rw [there'.1]
     · refine Calls.new (state := State.mk _ _ _ _) (free_shapes _) ?_
       · rintro value more ⟨yes, rfl, is, no⟩
         body_does
