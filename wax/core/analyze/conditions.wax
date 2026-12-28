@@ -127,16 +127,16 @@ first_argument_type(tested: Node) as Term? := match tested {
    value of its parent (core/analyze/shapes.wax narrowing_test), its subject the value it tests */
 type_tested(tested: Node) as Finding? := {
 	type = fact_type(fact_of(tested, TESTED)) ?? return ø
-	found_of_type(subject_tested(tested) ?? return ø, type)
-}
-subject_tested(tested: Node) as Node? := match tested {
-	Prim(operation, arguments) => arguments#1
-	# a boxed value's test, its holding tested first, and a subtype's of a subtype, its parent's condition first
-	If(holding, then_part, else_part) => subject_tested(holding)
-	Case(value, arms) => value
-	Call(called, arguments) => arguments.last
-	Block(statements) => match statements#1 { Set(place, value) => value; _ => ø }
-	_ => ø
+	# a boxed value's test is read by its holding, tested first, a subtype's of a subtype by its own condition
+	simple = match tested { If(holding, then_part, else_part) => if holding is Prim then holding else then_part; _ => tested }
+	subject = match simple {
+		Prim(operation, arguments) => arguments#1
+		Case(value, arms) => value
+		Call(called, arguments) => arguments.last
+		Block(statements) => match statements#1 { Set(place, value) => value; _ => return ø }
+		_ => return ø
+	}
+	found_of_type(subject, type)
 }
 # a path found of the type a test names, in the then-arm; ø for none
 found_of_type(path: Node, type: Term?) as Finding? := found_keyed(path_key(path) ?? return ø, type)
