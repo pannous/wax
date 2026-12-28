@@ -3,7 +3,7 @@ use kernel.primitives
 
 enum Effect { State; Allocation; IO; FFI; Async; Unsafe; Div; Noncomputable; Eval; Fail }
 # The cases appear in this order.
-EFFECT_ORDER := list(Effect)
+EFFECT_ORDER := [Effect.State, Effect.Allocation, Effect.IO, Effect.FFI, Effect.Async, Effect.Unsafe, Effect.Div, Effect.Noncomputable, Effect.Eval, Effect.Fail]
 # A function that only computes its value claims no effects with `! Pure`.
 PURE_WORD := "Pure"
 
