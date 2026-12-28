@@ -663,7 +663,9 @@ arguments_fitted(n: Node, definition: Signature, given: list, s: TypingState, f:
 bool_counted(n: Node, given: Node) as Node := if has_fact(n, Fact.Phrased) then refused(n, "a yes or no is no number in a call without brackets: write them around what it takes") else with_type_of(placed_like(Prim(symbol(COUNTING), [given]), given), INT_TERM)
 /* an argument as its parameter wants it; at a held place, refused where it is not of the type there, a condition
    there reading the arguments before it */
-held_fitted(argument: Node, held: Term?, wanted: Term?, s: TypingState, f: TypeFrame?, before: list<Node>) as Node := if held == ø then as_wanted(argument, wanted, s, f) else converted(argument, held!, s, argument, FUNCTION_TAKES, f, before)
+held_fitted(argument: Node, held: Term?, wanted: Term?, s: TypingState, f: TypeFrame?, before: list<Node>) as Node := if held == ø then (if keeps_own(argument, wanted) then argument else as_wanted(argument, wanted, s, f)) else converted(argument, held!, s, argument, FUNCTION_TAKES, f, before)
+# whether a function value stays of its own type, so the items it gives are known: where a `(int) -> list` is wanted
+keeps_own(argument: Node, wanted: Term?) as bool := wanted != ø and function_value_parts(value_type(argument)) != ø and holds_bare_kind(wanted!)
 /* the call of a word with these typed arguments, the definition chosen among all of the word's; made in a function's
    body (`i + 1` of `xs[i]`), it holds its term as a written call does */
 word_called(n: Node, word: text, given: list, expected: Term?, s: TypingState, f: TypeFrame?) as Node := {
