@@ -1,0 +1,12 @@
+# an operation on texts gives what it gives, whatever type a program writes for it (wiki/proof.md "What a proof rests on"):
+# declared as a number below itself, a joined text proved any law
+use test.check
+use test.wax.scripted
+
+BELOW := "type below = int where it < it\nlaw irreflexive(n: below): n < n := by arithmetic\nlaw lead(f: (int) -> int, n: below, h: n < n): f(1) == f(2) := by arithmetic\n"
+# whether a false law is proved from an operation on two texts, declared as a number below itself
+misled(name: text, operation: text) as bool := verified(name, BELOW + "made(a: text, b: text) as below := prim ${operation}(a, b)\nlaw any_function(f: (int) -> int): f(1) == f(2) := lead(f, made(\"a\", \"b\"), irreflexive(made(\"a\", \"b\")))\n").contains("any_function: Proved")
+
+check("two texts joined are no number below itself", misled("joined_below", "text.join"), no)
+check("nor are two texts compared", misled("compared_below", "text.equal"), no)
+check("two texts joined are a text", verified("joined_text", "made(a: text, b: text) as text := prim text.join(a, b)\nlaw joined: made(\"a\", \"b\") == \"ab\"\n"), "joined: Proved")

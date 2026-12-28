@@ -40,6 +40,7 @@ use kernel.opcodes
 use kernel.terms
 use kernel.numbers
 use kernel.levels
+use kernel.compute
 use kernel.recursors
 use core.rules.typed
 use core.parse.atoms
@@ -1225,7 +1226,7 @@ case_typed_as(n: Node, called: Node, given: list, s: TypingState, holder: Term? 
 	with_closed_term(with_type_of(typed, holder ?? holder_of(enum_declaring(s.records, called), [], s)), given, s, f)
 }
 /* a primitive's value is of the type its row names where the row gives a 64-bit word, which an int and an i64 hold
-   alike: `i64.rotr` gives an i64 and `int.add` an int; else of the type its built-in's definition writes, or its place expects (`x: int = prim …`, a value
+   alike: `i64.rotr` gives an i64 and `int.add` an int; a text row's of the type it gives; else of the type its built-in's definition writes, or its place expects (`x: int = prim …`, a value
    of another module), none when neither says one */
 prim_typed(n: Node, operation: Node, arguments: list, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 	# A primitive written by the typing stage, a test or a checked cast, keeps its type.
@@ -1234,6 +1235,7 @@ prim_typed(n: Node, operation: Node, arguments: list, s: TypingState, f: TypeFra
 	with_closed_term(typed, given, s, f)
 }
 row_type(operation: text) as Term? := {
+	if TEXT_ROWS.has(operation) { return result_of(text_row(TYPES.environment, operation)!) }
 	row = PRIMITIVES.get(if INT_ROWS.has(operation) then INT_ROWS[operation].machine else operation) ?? return ø
 	word = operation.split(".")#1
 	if row.gives == [I64] and WORD_LAYOUTS.get(word) == I64 then word_term(word) else ø

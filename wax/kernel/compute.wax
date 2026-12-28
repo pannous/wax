@@ -68,6 +68,12 @@ row_step(c: Checker, operation: text, given: list<Term>) as Term? := {
 	if #given != 2 or not TEXT_ROWS.has(operation) { return ø }
 	texts_folded(c, operation, computed(c, given#1), computed(c, given#2))
 }
+# the type of a text row, of what its fold takes and gives; ø for every other row
+text_row(e: Environment, operation: text) as Term? := {
+	word = TEXT_ROWS.get(operation) ?? return ø
+	of = e.literals!
+	pi("a", of.text, pi("b", of.text, if word == TEXT_JOINING then of.text else of.truth))
+}
 # Return yes or no from the literals' binding.
 truth(c: Checker, holds: bool) as Term? := {
 	truths = c.environment.literals ?? return ø

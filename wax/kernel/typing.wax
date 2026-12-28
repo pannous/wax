@@ -231,12 +231,14 @@ promise(e: Environment, d: Declaration, core: bool = no, called: bool = no) := {
 	e.promised[id] = yes
 	if called { e.called[id] = yes }
 }
-# the rule that lets a declaration in: its type is a type, a theorem's a proposition, and its value has its type
+# the rule that lets a declaration in: its type is a type, a theorem's a proposition, a text row's the row's own, and its value has its type
 declaration_rule(c: Checker, d: Declaration, type: Checked, value: Checked?) := {
 	level = sort_level(c, computed(c, type.type))
 	if d.kind is Theorem and not is_zero(simplified(level)) {
 		refused(NOT_A_PROPOSITION, "${key_word(d.name)} is a law of ${shown_by(c, d.type)}, which is a ${shown_by(c, universe(level))}, no proposition")
 	}
+	row = match d.kind { Row(operation) => text_row(c.environment, operation); _ => ø }
+	if row is not ø and not equal(c, row!, d.type) { refused(VALUE_TYPE, "${key_word(d.name)} is declared a ${shown_by(c, d.type)}, its row is a ${shown_by(c, row!)}") }
 	if value is not ø and not equal(c, (value!).type, d.type) {
 		refused(VALUE_TYPE, "${key_word(d.name)} is declared a ${shown_by(c, d.type)}, its value ${shown_by(c, (value!).term)} is a ${shown_by(c, (value!).type)}")
 	}
