@@ -47,7 +47,7 @@ text_operation(name: text, p: Emission, f: Frame) as WasmOperation? := {
 	byte = (local: int, offset: int) => text_field(local, TextField.Bytes, p) + text_place(local, offset, p)
 	match name {
 		"ref.eq" => WasmOperation([text, text], [I32], REF_EQ)
-		"array.len" => WasmOperation([text], [I32], instruction(STRUCT_GET, [text_type(p.m), TextField.Count as index]))
+		"array.len" => WasmOperation([text], [I32], struct_get(text_type(p.m), TextField.Count as index))
 		"array.get_u" => held_operation(f, [text, I32], [I32], at => byte(at#1, at#2) + instruction(ARRAY_GET_U, [bytes]))
 		"array.new_default" => held_operation(f, [I32], [text], at => {
 			local_get(at#1) + instruction(ARRAY_NEW_DEFAULT, [bytes]) + text_of_bytes(p.m, local_get(at#1))
@@ -61,7 +61,7 @@ text_operation(name: text, p: Emission, f: Frame) as WasmOperation? := {
 		"text.view" => held_operation(f, [text, I32, I32], [text], at => {
 			count = local_get(at#3) + local_get(at#2) + I32_SUB
 			fields = byte(at#1, at#2) + count + i32_const(1)
-			shares_by(at#1, 1, p) + fields + instruction(STRUCT_NEW, [text_type(p.m)])
+			shares_by(at#1, 1, p) + fields + struct_new(text_type(p.m))
 		})
 		"text.unshare" => held_operation(f, [text], [], at => {
 			text_field(at#1, TextField.Shares, p) + if_block(shares_by(at#1, -1, p))
@@ -72,13 +72,12 @@ text_operation(name: text, p: Emission, f: Frame) as WasmOperation? := {
 /* An operation in place whose operands are each held in a local of the function, one per place and layout, so
    reused: each is read only right after it is set */
 held_operation(f: Frame, takes: list<list<int>>, gives: list<list<int>>, body: (list<int>) -> list<int>) as WasmOperation := {
-	key = (at: int) => "operand ${at} held as ${takes#at}"
-	held = (1 to #takes).map(at => (placed_by_key(f.slots, key(at)) ?? slotted(f, key(at), takes#at)).index)
+	held = (1 to #takes).map(at => kept_slot(f, "operand ${at} held as ${takes#at}", takes#at))
 	WasmOperation(takes, gives, held.reverse.flat_map(slot => local_set(slot)) + body(held))
 }
 # A field of the text in a local, and the place in its array of the byte at the offset in another local.
 text_field(local: int, field: TextField, p: Emission) as list<int> := {
-	local_get(local) + instruction(STRUCT_GET, [text_type(p.m), field as index])
+	local_get(local) + struct_get(text_type(p.m), field as index)
 }
 text_field_set(local: int, field: TextField, value: list<int>, p: Emission) as list<int> := {
 	local_get(local) + value + instruction(STRUCT_SET, [text_type(p.m), field as index])
@@ -164,7 +163,7 @@ primitive_code(form: Node, operation: Node, given: list<Node>, p: Emission, f: F
 		return ending(local_set(word) + (if p.m.fast then i32_const(1) else not_small([word]) + I32_EQZ))
 	}
 	if MAP_FIELDS.has(name) {
-		return ending(instruction(STRUCT_GET, [map_struct(first_operand_type(form), p), MAP_FIELDS[name]]))
+		return ending(struct_get(map_struct(first_operand_type(form), p), MAP_FIELDS[name]))
 	}
 	if typed_helper_builder(name) != ø { return finished(ending(typed_helper_called(name, if name == LIST_ZEROS then type_of(form) else first_operand_type(form), p))) }
 	if PRIMITIVES.has(name) { return wasm_called(form, arguments, host_performed(name, p), p) }
@@ -182,7 +181,7 @@ primitive_code(form: Node, operation: Node, given: list<Node>, p: Emission, f: F
 # A host operation's row calls the import when the function is imported.
 host_performed(name: text, p: Emission) as WasmOperation := {
 	row = PRIMITIVES[name]
-	if is_imported(row) then WasmOperation(row.takes, row.gives, instruction(CALL, [host(p, name)])) else row
+	if is_imported(row) then WasmOperation(row.takes, row.gives, direct_call(host(p, name))) else row
 }
 # A box holds this plain value.
 boxed_operand(form: Prim) as Node := match form { Prim(operation, given) => given#1 }
@@ -215,7 +214,7 @@ box_made(form: Node, p: Emission) as list<int> := {
 }
 box_opened(word: text, p: Emission) as list<int> := {
 	if p.m.memory != ø then item_loaded(WORD_LAYOUTS[word]).code
-	else instruction(STRUCT_GET, [box_index(p.m, word), 0])
+	else struct_get(box_index(p.m, word), 0)
 }
 # A value of this type comes out of its box; a type whose values are boxed by no word needs nothing.
 box_opened_of(type: Term, p: Emission) as list<int> := box_opened(boxed_word(type, p.records) ?? return [], p)
@@ -250,7 +249,7 @@ passing_test_function(types: list<Term>, at: Node, p: Emission) as int := {
 record_test_function(record: Record, p: Emission) as int := {
 	word = boxed_word(record_term(record), p.records)
 	type = if word == ø then struct_of(record, p.m, p.records) else tagged_box(p.m, word!)
-	tag_read = if word == ø then tagged(p.m) else instruction(STRUCT_GET, [type, 1])
+	tag_read = if word == ø then tagged(p.m) else struct_get(type, 1)
 	tags = kin(record, p.records).map(class_tag)
 	cases = cases_of(record)
 	tag_is = if cases is empty then tags.flat_map(tag => local_get(1) + i32_const(tag) + I32_EQ) + tags.drop(1).flat_map(tag => I32_OR) else local_get(1) + i32_const(declared_tag(cases#1, p)) + I32_SUB + i32_const(#cases) + I32_LT_U
@@ -274,7 +273,7 @@ helper(p: Emission, operation: text, build: (Emission) -> int) as int := made_on
 })
 # This calls the operation's helper function.
 helper_call(p: Emission, operation: text, build: (Emission) -> int) as list<int> := {
-	instruction(CALL, [helper(p, operation, build)])
+	direct_call(helper(p, operation, build))
 }
 # a literal of a big int, made from its digits when the program runs; ø for any other node
 big_literal(n: Node, p: Emission) as Code? := {
@@ -289,10 +288,7 @@ WORD_BITS := 64
 # the scratch locals an int row keeps its operands and result in, each function once per type, keyed apart from any
 # place's key (core/stage.wax place_key), which leads with its definer's id
 enum Scratch { Left, Right, Result }
-scratch(f: Frame, kind: Scratch, type: list<int> = I64) as int := {
-	key = "int row ${kind} ${type}"
-	(f.slots.find(slot => slot.key == key) ?? slotted(f, key, type)).index
-}
+scratch(f: Frame, kind: Scratch, type: list<int> = I64) as int := kept_slot(f, "int row ${kind} ${type}", type)
 # the instructions of a machine row
 machine_row(name: text) as list<int> := PRIMITIVES[name].code
 /* an int row on its operands (kernel/primitives.wax INT_ROWS): its machine instruction where all its guards hold,
@@ -370,7 +366,7 @@ ored(codes: list<list<int>>, or_row: list<int>) as list<int> := codes.drop(1).fo
 # This calls one of the types library's functions that the emitter calls itself (kernel/primitives.wax RUNTIME_WORDS).
 runtime_call(p: Emission, word: text) as list<int> := {
 	function = p.helpers.get(word) ?? refused(Text(word), "the types library defines no such function")
-	instruction(CALL, [function])
+	direct_call(function)
 }
 
 # The body runs for each count from 0 while it stays below the limit, with the count in that local.
@@ -378,7 +374,7 @@ counted(local: int, limit: list<int>, body: list<int>) as list<int> := {
 	count = local_get(local)
 	exit_test = count + limit + I32_GE_U + instruction(BRANCH_IF, [1])
 	step = count + i32_const(1) + I32_ADD + local_set(local)
-	i32_const(0) + local_set(local) + looped(exit_test + body + step + instruction(BRANCH, [0]))
+	i32_const(0) + local_set(local) + looped(exit_test + body + step + branch_out(0))
 }
 
 # An int local is represented as an i32.

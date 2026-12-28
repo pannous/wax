@@ -18,14 +18,11 @@ captures_loaded(form: Define, parameters: list<Node>, p: Emission, f: Frame) as 
 	value = declared_name(parameters#1)
 	parts = function_value_parts(type_of(value)) ?? return []
 	layouts = captured_layouts(parts, p)
-	loads = []
-	for at in 1 to #captures {
+	(1 to #captures).flat_map(at => {
 		slot = slotted(f, place_key(captures#at), layouts#at).index
-		if p.m.memory != ø { loads += field_read(local_get(0), layouts, at) }
-		else { loads += local_get(0) + instruction(STRUCT_GET, [closure_of(value, p), at - 1]) }
-		loads += local_set(slot)
-	}
-	loads
+		read = if p.m.memory != ø then field_read(local_get(0), layouts, at) else local_get(0) + struct_get(closure_of_type(type_of(value), value, p), at - 1)
+		read + local_set(slot)
+	})
 }
 captured_layouts(parts: list<Term>, p: Emission) as list<list<int>> := parts.map(capture => known_layout(capture, p))
 /* A function value of a signature, `(int) -> int`, chosen at run time, holds a reference to its function and what it
@@ -72,7 +69,7 @@ adapting_function(form: Node, own: Term, p: Emission) as int := {
 		cast = if p.m.memory != ø then [] else heap_instruction(REF_CAST_NULL, closure_of_type(own, form, p))
 		captures = local_get(0) + cast
 	}
-	forwarded = captures + (1 to #parameters).flat_map(local_get) + instruction(CALL, [function.index])
+	forwarded = captures + (1 to #parameters).flat_map(local_get) + direct_call(function.index)
 	named_function(added_function(p.m, [captures_layout(p.m)] + parameters, signature_results(parts, p.m, p.records), [], forwarded), text(declared_name(fact_of(form, ADAPTED)!)), p)
 }
 # This function put into the shared table, the slot after its own holding one that gives its name.
@@ -85,14 +82,14 @@ named_function(called: int, name: text, p: Emission) as int := {
 function_boxed(value: Code, type: Term, held: list<int>, p: Emission) as Code := {
 	key = (if held == ANYREF then function_value_key(type) else ø) ?? return value
 	slot = function_reference(p.m, helper(p, "boxed ${key}", q => named_function(added_function(q.m, [], [], [], UNREACHABLE), key.split(" ")#2, q)))
-	Code(held, slot + value.instructions + instruction(STRUCT_NEW, [signature_struct(p.m)]))
+	Code(held, slot + value.instructions + struct_new(signature_struct(p.m)))
 }
 /* A call of a function value of a signature: the value kept in a slot of its own, then its captures, the arguments and
    its function's reference, called by call_ref */
 value_call_code(form: Node, called: Node, arguments: list<Node>, p: Emission, f: Frame) as Code := {
 	parts = value_signature(called)
 	value = code(called, p, f)
-	slot = slotted(f, "value called from slot ${#f.slots}", value.type).index
+	slot = fresh_slot(f, value.type).index
 	held = local_get(slot)
 	taken = signature_parameters(parts, p.m, p.records)
 	if #arguments != #taken { refused(form, "the call gives ${#arguments} arguments, the function value takes ${#taken}") }
@@ -108,7 +105,7 @@ SIGNATURE_MEMORY := [I32, I32]
 # A part of a value of a signature: its function or its captures.
 signature_part(value: list<int>, part: SignaturePart, p: Emission) as list<int> := {
 	if p.m.memory != ø then field_read(value, SIGNATURE_MEMORY, part as position)
-	else value + instruction(STRUCT_GET, [signature_struct(p.m), part as index])
+	else value + struct_get(signature_struct(p.m), part as index)
 }
 # A function value reads its captured values from variables where it is made, including the program's globals.
 captures_code(form: Node, p: Emission, f: Frame) as list<int> := {
@@ -120,7 +117,6 @@ captured_variable(definer: Node, p: Emission, f: Frame) as Placed := {
 	capture_place ?? refused(definer, "this capture reached the emitter before its value")
 }
 # A typed function value has a GC struct.
-closure_of(n: Node, p: Emission) as int := closure_of_type(type_of(n), n, p)
 closure_of_type(type: Term, n: Node, p: Emission) as int := {
 	function_value_index(type, p.m, p.records) ?? refused(n, "this is no function value")
 }

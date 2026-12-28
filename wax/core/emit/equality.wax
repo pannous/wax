@@ -16,7 +16,8 @@ type_equality(type: Term, p: Emission) as list<int> := {
 	by_parts = (key, compared) => parts_compared(p, key, known_layout(type, p), compared)
 	base = base_of_optional(type)
 	if base != ø { return optional_equality(base!, known_layout(type, p), p) }
-	if subtype_base(type, p.records) != ø { return type_equality(subtype_base(type, p.records)!, p) }
+	below = subtype_base(type, p.records)
+	if below != ø { return type_equality(below!, p) }
 	if item_type(type) != ø {
 		return parts_compared(p, "list_equal ${type_text(type, yes)}", list_layout(type, p), lists_compared(type, p))
 	}
@@ -52,12 +53,12 @@ any_identity_function(p: Emission) as int := added_function(p.m, [ANYREF, ANYREF
    takes its place before its code is written, so its code may call it again. */
 class Compared { locals: list<list<int>>; code: list<int> }
 parts_compared(p: Emission, key: text, layout: list<int>, compared: function) as list<int> := {
-	if p.helpers.has(key) { return instruction(CALL, [p.helpers[key]]) }
+	if p.helpers.has(key) { return direct_call(p.helpers[key]) }
 	index = reserved_function(p.m, [layout, layout], [I32])
 	p.helpers[key] = index
 	made = compared()
 	bodied(p.m, index, made.locals, made.code + i32_const(1))
-	instruction(CALL, [index])
+	direct_call(index)
 }
 # Compare the values read from locals 0 and 1, giving no unless they are equal.
 pair_compared(read: function, compare: list<int>) as list<int> := read(0) + read(1) + compare + NO_UNLESS_YES
@@ -108,11 +109,11 @@ lists_compared(type: Term, p: Emission) as function := () => {
    Locals 0 and 1 hold the maps, 2 a key's place, 3 how far the search went, 4 whether it found the key. */
 maps_compared(type: Term, p: Emission) as function := () => {
 	parts = map_lists(type)
-	held = (local, part) => local_get(local) + instruction(STRUCT_GET, [map_struct(type, p), part])
+	held = (local, part) => local_get(local) + struct_get(map_struct(type, p), part)
 	count = local => held(local, MAP_KEYS) + list_field(parts#1, ø, ListField.Count, p)
 	places = [local_get(2), local_get(2) + local_get(3) + I32_ADD + count(1) + I32_REM_U]
 	compared = part => (0 to 1).flat_map(local => item_read(parts[part], held(local, part), places[local], p)) + item_equality(list_item(parts[part]), p)
-	found = compared(MAP_VALUES) + NO_UNLESS_YES + i32_const(1) + local_set(4) + instruction(BRANCH, [2])
+	found = compared(MAP_VALUES) + NO_UNLESS_YES + i32_const(1) + local_set(4) + branch_out(2)
 	searched = i32_const(0) + local_set(4) + counted(3, count(1), compared(MAP_KEYS) + if_block(found)) + local_get(4) + NO_UNLESS_YES
 	Compared([I32, I32, I32], pair_compared(count, I32_EQ) + counted(2, count(0), searched))
 }
