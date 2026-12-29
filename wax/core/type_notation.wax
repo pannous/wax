@@ -689,10 +689,12 @@ types_text(types: list<Term>, whole: bool = no) as text := types.map(type => typ
 read_of(given: Term?, wanted: Term?, declared: list<Read>) as Term? := (read_found(given, wanted, declared) ?? return ø).read
 read_found(given: Term?, wanted: Term?, declared: list<Read>) as Read? := {
 	word = type_word(wanted ?? return ø)
-	toward = if given == ø then [] else declared.filter(read => type_word(read.read) == word)
+	if given == ø { return ø }
+	toward = declared.filter(read => type_word(read.read) == word)
 	/* its own type's read first, then one of a type whose any-test it passes, an int's by Node(n: number), then a generic
-	   one whose letter the wanted type gives, `@read quotient(a: T): quotient(T, R)` of a fraction where a rational is */
-	toward.find(read => same(read.given, given!)) ?? toward.find(read => given! in passing_types(read.given, declared)) ?? toward.map(read => read_lettered(read, given!, wanted!)).find(read => read != ø)
+	   one whose letter the wanted type gives, `@read quotient(a: T): quotient(T, R)` of a fraction where a rational is,
+	   then what it narrows, a nat's by float(n: int) */
+	toward.find(read => same(read.given, given!)) ?? toward.find(read => given! in passing_types(read.given, declared)) ?? toward.map(read => read_lettered(read, given!, wanted!)).find(read => read != ø) ?? read_found(narrowed_type(given), wanted, declared)
 }
 /* Generic letters (wiki/type.md "Foreign type names and generic letters"): a one-letter type name, `f(x: T)`, stands
    for the type its argument gives, every T of one signature the same; `list<T>` takes a list of any one item type. A

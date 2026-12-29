@@ -117,3 +117,8 @@ check("a range as list, in a typed name and as a result", [three as list, listed
 shown_values(xs: list<int or text>) := text(xs)
 fruits = ["fig"]
 check("a list of texts is given where a list of ints or texts is wanted", shown_values(fruits), text(["fig"]))
+# a value under a condition is read as its base type is (wiki/subtype.md, wiki/conversion.md)
+average(total: float, count: int) := if count != 0 then total / count else 0.0
+halved(x: float) := x / 2
+three_held: nat = 3
+check("an int tested not to be 0 and a nat are read as floats where a float is wanted", [average(7.5, 3), halved(three_held), 1.5 * three_held], [2.5, 1.5, 4.5])
