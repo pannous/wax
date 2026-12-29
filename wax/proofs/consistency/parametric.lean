@@ -144,8 +144,8 @@ def added : List (Int × Entry) := (pattern.kinds.mapIdx pattern.own).flatten
 def ids : List Int := pattern.added.map (·.1)
 /-- The ids of the types alone. -/
 def types : List Int := pattern.kinds.map (·.type)
-/-- They are more than one type without parameters and indices whose cases hold one value of it or nothing, as links.lean has those. -/
-def Wider : Prop := 0 < pattern.params ∨ pattern.kinds.length ≠ 1 ∨ ∃ kin ∈ pattern.kinds, 0 < kin.indices ∨ ∃ shape ∈ kin.cases, 0 < shape.fields ∨ 1 < shape.holds ∨ ∃ own, own < shape.holds ∧ 0 < shape.arms own
+/-- They are more than one type without parameters and indices of two cases that hold one value of it or nothing, such as the truths and the counts, which links.lean has. -/
+def Wider : Prop := 0 < pattern.params ∨ pattern.kinds.length ≠ 1 ∨ ∃ kin ∈ pattern.kinds, 0 < kin.indices ∨ kin.cases.length ≠ 2 ∨ ∃ shape ∈ kin.cases, 0 < shape.fields ∨ 1 < shape.holds ∨ ∃ own, own < shape.holds ∧ 0 < shape.arms own
 instance : Decidable pattern.Wider := by unfold Wider; infer_instance
 /-- The one type without indices and of one case, holding no value of it, that it is, if it is. -/
 def Lone (kin : Kin) (shape : Shape) : Prop := pattern.kinds = [kin] ∧ kin.indices = 0 ∧ kin.cases = [shape] ∧ shape.holds = 0

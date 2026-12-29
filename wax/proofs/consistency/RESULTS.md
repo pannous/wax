@@ -32,6 +32,7 @@ Definitions, laws, opaque values, promises kept later, types whose cases hold va
 | `founded_right`, `founded_fits`, `founded_next` (patterns_example.lean) | `Acc`, that all that stands before a value stands so too, is such a type in whatever world it is let in, taken apart into propositions; its recursor asks at its case what is shown of each value before, as a function of that value and of the proof that it is before | the same three |  
 | `spread_right`, `spread_fits` (patterns_example.lean) | So is a tree with a value at each branching and a branch for each value of a type that this value names, taken apart into every level | the same three |  
 | `fan_right`, `fan_fits` (counted_example.lean) | So is a tree with a branch for each count where the counts are declared | the same three |  
+| `endless_right`, `endless_fits` (patterns_example.lean) | So is a type whose only case holds one value of it and nothing else, which has no value | the same three |  
 | `parity_right`, `parity_fits` (counted_example.lean) | `Even` and `Odd: count → Prop`, each case after zero naming the other, are such types where the counts are declared | the same three |  
 | `row_right`, `row_fits` (counted_example.lean) | A list of so many, `Row(T): count → Type` with a case at zero and one at the count after, is such a type where the counts are declared | the same three |  
 | `Written.settled` (written.lean) | A world written out as a list is settled where a computation says so | the same three |  
@@ -52,7 +53,6 @@ It leaves out, and says so in its premises, these blocks of all that `LicensedBl
 
 - one with a case that holds such a value within another type, as a list of trees. `Unwound` makes such a block plain with a type added for each container, and also lets types be added that no case asks for;  
 - one that keeps to its form only once computed. The rules count the binders of a header and of a case as they are written, but let the level of a header, the type a case ends in, and a field that holds a value of the block compute to what they are to be. Here they are written so, and a field's type has a level as its type as that is written;  
-- a type without parameters and indices whose only case holds one value of the type and nothing else. It has no value;  
 - a type without indices of one case that holds a value of its own block's types before one of another type. MetaLean numbers the fields of such a case in another order than wax, and what is taken of a value is read by its number and not by its type (`Pattern.parts_at`);  
 - one that may be a proposition, is taken apart into every level and whose one case holds a value of the type, or a function giving one, or lies at indices. The rules ask that each field is a proof or an index (`CaseFound.determined`). So `Acc` is taken here with a recursor into propositions, and not with the one into every level, which the rules allow too: MetaLean lets no such type be taken apart so (`Inductive.Subsingleton`);  
 - one with a recursor that takes each proof for the one case, where that type has parameters or indices, but for the equality;  

@@ -194,7 +194,7 @@ theorem World.Listed.two {chains : List Links} {layers : List Layer} {equalities
         rcases some_ with some_ | some_ | ⟨other, among, some_⟩
         · omega
         · simp [alone] at some_
-        · cases List.mem_singleton.mp (alone ▸ among); exact some_.resolve_left (by omega)
+        · cases List.mem_singleton.mp (alone ▸ among); exact (some_.resolve_left (by omega)).resolve_left fun more => more (by simpa using congrArg List.length cases_)
       have there : (⟨shape.id, shape.size, pattern.case_type 0 shape⟩ : Case) ∈ [⟨one, fields, of⟩, ⟨two, fields', of'⟩] := cases_ ▸ List.mem_map.mpr ⟨shape, inside, rfl⟩
       have low : ∀ own, (shape.places own).length ≤ shape.size := fun _ => Nat.le_trans (List.length_filter_le _ _) (Nat.le_of_eq List.length_range)
       have low_ : shape.fields ≤ shape.size := low false

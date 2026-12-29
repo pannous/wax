@@ -58,6 +58,23 @@ theorem of_two {level : Level} {inner type : Term} {kind : Term} (typed : Typed 
     · obtain rfl := List.mem_singleton.mp among
       exact (Term.placed_frees is).elim (by simp [bare]) (by simp [Term.frees])) (by simp [Hypotheses.with, Term.frees])) typed rfl) (by rw [← is]; rfl)
 
+/-- A type whose only case holds a value of it, so that it has none. -/
+def endless : Pattern := bare_type [] (.successor .zero) 82 0 (fun _ => .sort .zero) [.bare 83 [some 0] (fun _ => .sort .zero) (fun _ => .zero)] 84 true false false
+theorem endless_wider : endless.Wider := by decide
+theorem endless_alone {motive : Shape → Nat → Prop} : ∀ shape ∈ (endless.kin 0).cases, ∀ place, place < shape.fields → motive shape place :=
+  have none_ : ∀ shape ∈ (endless.kin 0).cases, shape.fields = 0 := by decide
+  fun shape among _ low => absurd (none_ shape among ▸ low) (Nat.not_lt_zero _)
+theorem endless_right : endless.Right where
+  said := .bare (fun _ => nofun) endless_alone (by decide) endless_alone nofun
+  distinct := by decide
+  apart := by decide
+  below := Pattern.only endless_alone
+  arms_below := Pattern.Direct.arms (pattern := endless) (by decide)
+  above := nofun
+  anywhere := fun _ => ⟨rfl, .inl fun _ => Nat.succ_ne_zero _⟩
+  plain := nofun
+  single := Pattern.only fun _ shape one => by cases one; exact ⟨rfl, nofun⟩
+theorem endless_fits : endless.Fits world := .bare (by decide) .sort endless_alone (.bare (by decide) (fun _ => nofun) endless_alone)
 /-- What is in so many functions. -/
 def Term.lambdas : Term → Nat → Term
   | .lambda _ body, count + 1 => body.lambdas count
