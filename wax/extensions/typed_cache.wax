@@ -32,14 +32,14 @@ declaration_added(d: Declaration, named: (text, int) -> text, axioms: list<text>
 }
 /* A declaration as it was written, its constants read by `resolved`; a theorem comes back as an axiom of its statement,
    its proof the one a certificate or the module that wrote it holds */
-declaration_read(key: text, parts: list<Node>, resolved: (text) -> Term) as Declaration := Declaration(key, items_of(parts#1).map(level => text(level)), bytes_term(text(parts#2), resolved), kind_read(parts, resolved))
+declaration_read(key: text, parts: list<Node>, resolved: (text) -> Term) as Declaration := Declaration(key, items_of(parts#1).map(text), bytes_term(text(parts#2), resolved), kind_read(parts, resolved))
 kind_read(parts: list<Node>, resolved: (text) -> Term) as DeclarationKind := {
 	if #parts == 2 or is_theorem(parts) { return DeclarationKind.Axiom }
 	word = node_word(parts#3)
 	if word == ROW_WORD then Row(text(items_of(parts#3)#2)) else if word == OPAQUE_WORD then Opaque(bytes_term(text(items_of(parts#3)#2), resolved)) else Defined(bytes_term(text(parts#3), resolved))
 }
 is_theorem(parts: list<Node>) as bool := #parts == 3 and node_word(parts#3) == THEOREM_WORD
-theorem_axioms(parts: list<Node>) as list<text> := items_of(parts#3).drop(1).map(axiom => text(axiom))
+theorem_axioms(parts: list<Node>) as list<text> := items_of(parts#3).drop(1).map(text)
 
 # The declarations from the log's place `first` on, written by their lasting names.
 declarations_packed(e: Environment, first: int) as text := pack(listed(e.log[first ..].map(d => declaration_written(d, lasting(e), resting(e, place(e, d.name)).map(axiom => lasting_name(e, e.log#axiom.name, axiom)))).compact()))

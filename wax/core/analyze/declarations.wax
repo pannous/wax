@@ -103,7 +103,7 @@ module_named(name: text, statement: Node, file: text) as text := {
    holds no such module never hides one where another holds it; a path no folder above holds is the compiler's
    (paths.wax compilers), which a seed's warm state holds even where its folder holds no source */
 dotted_module(words: list<text>, statement: Node, file: text) as text := {
-	path = words.take(#words - 1).join("/")
+	path = before_last(words).join("/")
 	root = holding_above(file, folder => sources_named(words.last, folder + "/" + path) is not empty) ?? return compilers("${path}/${words.last}${SOURCE_ENDINGS#1}")
 	sources_named(words.last, "${root}/${path}")#1
 }
@@ -148,7 +148,7 @@ phrase_part(phrase: Node, word: text) as Node? := match phrase {
 }
 phrase_text(phrase: Node, word: text) as text? := if phrase_part(phrase, word) is text then text(phrase_part(phrase, word)!) else ø
 # A declared program uses these files in the order written.
-uses_of(program: Node) as list<text> := fact_items(program, USES).map(item => text(item))
+uses_of(program: Node) as list<text> := fact_items(program, USES).map(text)
 
 /* The modules a program uses, each file read once by read_file (text to operated code), the modules they use too,
    every module after the ones it uses, so their rules are loaded before it is shaped. Modules may use each other: a

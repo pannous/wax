@@ -165,7 +165,7 @@ taking_once(given: list<Node>, conditions: list<Term?>, s: TypingState, f: TypeF
 held_once(given: list<Node>, s: TypingState, f: TypeFrame, taking: (list<Node>) -> Node) as Node := scoped(f, () => {
 	kept = given.map(each => if path_key(each) != ø or each is Number then [each] else held_value(each, s, f))
 	made = taking(kept.map(each => each.last))
-	before = kept.flat_map(each => each.take(#each - 1))
+	before = kept.flat_map(before_last)
 	if before is empty then made else typed_like(placed_like(Block(before + [made]), made), made)
 })
 HELD_PART := "held_part"

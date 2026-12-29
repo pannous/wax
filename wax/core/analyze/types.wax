@@ -896,7 +896,7 @@ widened(name: Node, types: list<Term?>, at: Node, s: TypingState, collection: Te
 	late = widened_type(name, s)
 	joined = filled(s.el, joined_all(types + [if collection == ø or late == ø then late else arguments(late!).last].filter(type => type != ø), s) ?? return no)
 	item = if is_union(joined) then ANY_TERM else joined
-	type = if collection == ø then item else apply_all(head(collection!), arguments(collection!).take(#arguments(collection!) - 1) + [item])
+	type = if collection == ø then item else apply_all(head(collection!), before_last(arguments(collection!)) + [item])
 	if is_bound(name, DefinitionKind.Parameter) or place_key(defined_at(name)) in s.fixed or has_unknowns(type, s.el) or late == type then no else { s.widened.add(WiderType(place_key(defined_at(name)), type, at)); yes }
 }
 items_widened(held: Node, given: Term?, at: Node, s: TypingState) := if is_variable(held) and type_word(value_type(held)!) in COLLECTION_WORDS then widened(held, [arguments(value_type(held)!).last, given], at, s, value_type(held))

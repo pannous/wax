@@ -167,7 +167,7 @@ is_in_place(definition: Define) as bool := match definition {
 		Prim(operation, given) => {
 			if not given.all(each => each is symbol) { return no }
 			parameter_words = items_of(parameters).map(parameter => text(declared_name(parameter)))
-			given.map(each => text(each)) == parameter_words
+			given.map(text) == parameter_words
 		}
 		_ => no
 	}

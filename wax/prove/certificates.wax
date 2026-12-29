@@ -95,7 +95,7 @@ certified_or(by: ByHole, answer: (ByHole) -> Term?) as Term? := {
 	# A statement holding a hole or a variable from outside its binders has no certificate.
 	statement = try closed_over(by.c, by.type, by.context, no) catch (e: text) { return answer(by) }
 	asked = try term_bytes(statement, lasting(by.c.environment)) catch (e: text) { return answer(by) }
-	laws = by.laws.map(law => text(law))
+	laws = by.laws.map(text)
 	asked += laws.map(law => " " + law).join("")
 	question = Question(statement, laws)
 	if not by.quiet { asked_openly(asked, question) }
@@ -233,7 +233,9 @@ unproved_given() as map<text, bool> := {
 		given: map<text, bool> = {}
 		file = CERTIFICATES.file + UNPROVED_ENDING
 		held = if CERTIFICATES.again or not exists(file) then [] else items_of(unpack(read(file)))
-		if #held == 3 and text(held#1) == proving_hash(items_of(held#2).map(source => text(source))) { for digest in items_of(held#3) { given[text(digest)] = yes } }
+		if #held == 3 and text(held#1) == proving_hash(items_of(held#2).map(text)) {
+			for digest in items_of(held#3) { given[text(digest)] = yes }
+		}
 		UNPROVED.given = given
 	}
 	UNPROVED.given!
@@ -402,6 +404,6 @@ certificate_of(item: Node) as Certificate := {
 	parts = items_of(item)
 	key = int_in(parts#1)
 	if #parts != CERTIFICATE_PARTS or key == ø or parts#2 is not Text { raise "a certificate written by another wax" }
-	Certificate(key!, text(parts#2), text(parts#3), items_of(parts#4).map(axiom => text(axiom)), items_of(parts#5), items_of(parts#6))
+	Certificate(key!, text(parts#2), text(parts#3), items_of(parts#4).map(text), items_of(parts#5), items_of(parts#6))
 }
 

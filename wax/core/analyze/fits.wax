@@ -232,7 +232,7 @@ letter_field(field: Node, record: Node) as bool := varies_with(written_type(decl
 field_checked(given: Node, field: Node, holder: Term, record: Node, value: Node, s: TypingState, f: TypeFrame?, wanted: Term? = ø, fields: list<Node> = []) as Node := {
 	type = if reads_fields(field) then reading_type_in(field, holder, record) else wanted ?? field_type_in(field, holder, record)
 	before = earlier(type, constructor_fields(record, case_holding(record, field)).map(each => text(declared_name(each))), fields)
-	known = not reads_fields(field) or ([given] + before).all(each => is_bound(each, DefinitionKind.Parameter)) and before.map(each => text(each)) == condition_reads(subset_condition(type)!).map(each => text(each))
+	known = not reads_fields(field) or ([given] + before).all(each => is_bound(each, DefinitionKind.Parameter)) and before.map(text) == condition_reads(subset_condition(type)!).map(text)
 	fitting = converted(if known then given else with_type_of(given, parent_type(value_type(given)!)), type, s, placed_like(Set(declared_name(field), value), value), FIELD_HOLDS, f, before)
 	if letter_field(field, record) then converted(fitting, ANY_TERM, s, value, FIELD_HOLDS, f) else fitting
 }
@@ -382,7 +382,7 @@ prover_decides(wanted: Term) as bool := subtype_of(wanted) != ø
    try's body and catch, the value a box holds; ø for any other node */
 at_tails(n: Node, f: (Node) -> Node) as Node? := match n {
 	Prim(name, arguments) => if name == symbol(text(Primitive.Box)) then f(arguments#1) else ø
-	Block(items) => if items is empty then ø else refitted(Block(items.take(#items - 1) + [f(items.last)]), n)
+	Block(items) => if items is empty then ø else refitted(Block(before_last(items) + [f(items.last)]), n)
 	If(condition, then_part, else_part) => refitted(If(condition, f(then_part), f(else_part)), n)
 	Case(subject, arms) => refitted(Case(subject, arms.map(arm => match arm {
 		Arm(pattern, result) => refitted(Arm(pattern, f(result)), arm)

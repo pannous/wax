@@ -106,7 +106,7 @@ runs_of(parts: list<Lexeme>) as list<list<Lexeme>> := {
 } # todo use  [Lexeme] as soon as syntax works, EVERYWHERE for all generics (via warp fix ?)
 
 # In a row of `{…}` a key's value ends where the next key begins: `{a: 1 b: 2}` (wiki/space.md).
-pairs_of(runs: list<list<Lexeme>>) as list<list<list<Lexeme>>> := runs.fold([runs.take(0)], (pairs, run) => if begins_pair(run) and pairs.last.any(begins_pair) then pairs + [[run]] else pairs.take(#pairs - 1) + [pairs.last + [run]])
+pairs_of(runs: list<list<Lexeme>>) as list<list<list<Lexeme>>> := runs.fold([runs.take(0)], (pairs, run) => if begins_pair(run) and pairs.last.any(begins_pair) then pairs + [[run]] else before_last(pairs) + [pairs.last + [run]])
 # a run beginning an entry: `b:`, `b:2`, `2:`, but no clock time, `9:05`
 begins_pair(run: list<Lexeme>) as bool := first_key(run) > 0 and run[first_key(run)].op == Colon and not is_typed_hole(run) and (run.last.kind == Key or not run[0].node is Number)
 

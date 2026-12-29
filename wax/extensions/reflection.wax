@@ -109,7 +109,7 @@ listed_texts(constructor: Signature, word: text, s: TypingState) as list<Node>? 
 # a class by its constructor: its name, then its lists
 class_lines(constructor: Signature, s: TypingState) as list<text> := {
 	listed = CLASS_LISTS.map(word => {
-		names = (listed_texts(constructor, word, s) ?? []).map(n => text(n))
+		names = (listed_texts(constructor, word, s) ?? []).map(text)
 		if names is empty then "" else "${word}: ${names.join(" ")}"
 	})
 	["class ${constructor.name}"] + listed.filter(line => line != "")

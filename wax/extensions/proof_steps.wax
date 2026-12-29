@@ -130,7 +130,7 @@ law_desugared(claim: Node, body: Node) as list<Node> := {
 	named = if is_colon_key(claim) then claim else claim_named(claim)
 	written = match body { List(items, _, _) => items; Block(items) => items; _ => [] }
 	if not written.any(line => is_step_line(line) or is_qed_line(line)) { return [named, body] }
-	lines = if #written > 1 and is_qed_line(written.last) then written.take(#written - 1) else written
+	lines = if #written > 1 and is_qed_line(written.last) then before_last(written) else written
 	denial_desugared(named, lines) ?? [named, steps_lowered(lines, 1)]
 }
 
@@ -229,7 +229,7 @@ split_by(node: Node) as SplitStep? := match node {
 last_split(items: list<Node>, rebuilt: (list<Node>) -> Node) as SplitStep? := {
 	if items is empty { return ø }
 	last = split_by(items.last) ?? return ø
-	SplitStep(rebuilt(items.take(#items - 1) + [last.statement]), last.reason)
+	SplitStep(rebuilt(before_last(items) + [last.statement]), last.reason)
 }
 
 # A stated line as its law declares it: `false` is False, `x ∈ S` the call of `in`, `=` is `==`.
@@ -281,7 +281,7 @@ quantified(node: Node) as BoundStatement? := match node {
 	List(items, _, Separator.Comma) => {
 		if items is empty { return ø }
 		last = quantified(items.last) ?? return ø
-		BoundStatement(items.take(#items - 1) + last.binders, last.type, last.body)
+		BoundStatement(before_last(items) + last.binders, last.type, last.body)
 	}
 	Key(binder, Op.Colon, typed) => match words_of(typed) { [type, ...body] => BoundStatement([binder], type, body); _ => BoundStatement([binder], typed, []) }
 	_ => match words_of(node) {

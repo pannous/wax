@@ -94,7 +94,7 @@ declared_by(language: Language, statement: Node) as list? := match statement {
 	# a phrase ending in an operator's call, `type Color < int`, declares as that operator of its words and the right side
 	List(items, Bracket.None, Space) => match items.last {
 		Call(called, arguments) => {
-			left_side = phrase_list(items[.. #items - 1] + arguments.take(1))
+			left_side = phrase_list(before_last(items) + arguments.take(1))
 			declaration_taken(language, spelling_written(called), [left_side] + arguments.drop(1))
 		}
 		List(cases, Curly, separator) => { if ENUM_TYPE == spelling_written(items#1) { language.grammar.enums[spelling_written(items#2)] = cases.flat_map(row_items).map(declared_name).flat_map(names_of).map(symbol); language.grammar.declares = yes }; ø }
