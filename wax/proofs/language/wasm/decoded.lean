@@ -691,7 +691,7 @@ elab "compiled_functions " name:ident file:str : command => do
           equal := places.equal.filter fun x => !runtime || runs.contains x
           digits := places.digits.filter fun _ => !runtime
           join := places.join.filter fun x => !runtime || runs.contains x
-          tells := places.tells.filter fun x => !runtime || runs.contains x } entries
+          tells := places.tells.filter fun x => !runtime || runs.contains x } (entries.filter fun (_, signature, _) => !runtime || runs.contains signature.place)
         write (name.getId ++ part) places
         let there := entries.map fun (_, signature, _) => signature.place
         let among := all_entries.map fun (_, signature, _) => there.contains signature.place
