@@ -67,8 +67,8 @@ written_before(earlier: Node, later: Node) as bool := {
 }
 global_reading(outer: Definition, name: text) as text := if outer.kind == Global then ", `global ${name} = …` for the program's" else ""
 /* The program or an enclosing function defines this variable of that name; ø means the name is none.
-   the kinds of name an assignment can change: a function's, a type's or a case's name is none, so a local may be
-   named `fraction` where a class fraction is declared */
+   LEXICAL_KINDS are the kinds of name an assignment can change: a function's, a type's or a case's name is none, so a
+   local may be named `fraction` where a class fraction is declared */
 outer_variable(name: text, scope: Scope, depth: int) as Definition? := {
 	named = named_in(scope, name)
 	if named is empty { return ø }
