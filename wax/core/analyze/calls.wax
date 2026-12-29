@@ -310,10 +310,10 @@ reading_typed(reading: Node, s: TypingState, f: TypeFrame, expected: Term?) as N
 }
 # the readings typing decided, by the word that leads the code they read: `wax format` prints them (format.wax)
 typed_readings: map<text, Node> = {}
-# The call is written with parentheses, as in `sin(cos(0))`.
+# The call is written with parentheses, as in `sin(cos(0))`; code a rule's template built shows as …
 call_shown(n: Node) as text := match n {
 	Call(called, arguments) => "${called}(${arguments.map(call_shown).join(", ")})"
-	_ => "${n}"
+	_ => written_span(n) ?? "…"
 }
 /* A call of the definition chosen among these scopes for typed arguments, each fitted as its parameter takes it, a
    left-out one given its default; a call made without a frame, word_called, types its defaults on their own

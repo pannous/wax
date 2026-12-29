@@ -54,3 +54,6 @@ check("a question word called with two values is a call nothing defines", matche
 check("a function written with = is refused, naming :=", ran("call_assigned", "f(x: int) = x + 1\nprint(f(2))").contains("a function is defined with :=, `f(…) := …`"), yes)
 # the library's unwrap !(x: T?) is for optionals: a program's !(n: int) is its own, `5!` its factorial
 check("a program's postfix ! on int is its own, beside the optional's unwrap", ran("own_bang", "factorial(n: int): int := if n <= 1 then 1 else n * factorial(n - 1)\npostfix operator !(n: int) := factorial(n)\nprint text(5!)"), "120")
+# a phrase the parameter counts read is noted in the program's own words (wiki/call.md)
+check("the note on a nested call shows its arguments as written", lines_with(ran("nested_plain", "x = 9\nprint sqrt abs x"), "the parameter counts read it as print(sqrt(abs(x)))"), 1)
+check("and an argument a rule rewrote as …", lines_with(ran("nested_path", "print basename ./docs/intro.md"), "the parameter counts read it as print(basename(…))"), 1)
