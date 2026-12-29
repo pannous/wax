@@ -11,7 +11,7 @@ theorem World.empty_settled : World.empty.Settled := by
 theorem World.empty_counted : World.empty.Counted := by simp [World.Counted, World.empty]
 
 open Lean Elab Term in
-/-- `called% "word"`: the call of a function of this name in the statements of `exported`, as it stands there. -/
+/-- `called% "word"`: the one call of a function of this name in `exported`, as it stands there. -/
 elab "called% " word:str : term => do
   let titles ← exportedTitles
   let rec calls : Form → List Form
@@ -19,7 +19,8 @@ elab "called% " word:str : term => do
     | .share _ form | .set _ form => calls form
     | .block forms => forms.flatMap calls
     | _ => []
-  match (← exportedProgram).statements.flatMap calls with
+  let program ← exportedProgram
+  match (program.statements ++ program.functions.map (·.body)).flatMap calls with
   | [form] => return toExpr form
   | found => throwError "{found.length} calls of {word}"
 

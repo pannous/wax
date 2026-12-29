@@ -13,16 +13,12 @@ variable {s : Setting} {places : List Nat} {state after : State} {e value : Valu
 def LawsReady (s : Setting) (places : List Nat) (state : State) : Prop := ∃ theirs warm, Forms.Alike checker_constants theirs places state warm ∧ Upright s.world s.r (fun _ => False) s.all warm ∧ Fine environment_ground s [] warm.globals warm.objects
 theorem LawsReady.started (h : LawsReady s places state) : Started s.world s.r (fun _ => False) s.all places state := let ⟨theirs, warm, alike, upright, _⟩ := h; ⟨theirs, warm, alike, upright⟩
 
-/-- A program that keeps no constant but the checker's own yet has such an environment where it has one that stands. -/
-theorem laws_ready_first (h : Started s.world s.r (fun _ => False) s.all places state) (first : ∀ one ∈ state.globals, one.1 ∈ ground_keys) : LawsReady s places state := by
+/-- A program that has made none of the constants these functions keep has such an environment where it has one that stands. -/
+theorem laws_ready_first (h : Started s.world s.r (fun _ => False) s.all places state) (unkept : NoneKept state.globals) : LawsReady s places state := by
   obtain ⟨theirs, warm, alike, upright⟩ := h
   refine ⟨theirs, warm, alike, upright, ⟨upright.settled, upright.counted, upright.enrolled, upright.equipped, upright.kept⟩, fun key of among value is => ?_⟩
   have apart := kept_beside key of among
-  have unset : state.globals.lookup key = none := by
-    cases found : state.globals.lookup key with
-    | none => rfl
-    | some value => obtain ⟨_, _, same, _⟩ := List.lookup_eq_some_iff.mp found; exact absurd rfl (apart key (first (key, value) (same ▸ List.mem_append_right _ (.head _))))
-  rcases alike.missing key unset with none_ | ⟨constant, there, rfl, -⟩
+  rcases alike.missing key (unkept key of among) with none_ | ⟨constant, there, rfl, -⟩
   · rw [none_] at is; cases is
   · have within : checker_constants.all (fun constant => ground_keys.contains constant.key) = true := by decide +kernel
     exact absurd rfl (apart _ (List.contains_iff_mem.mp (List.all_eq_true.mp within constant there)))

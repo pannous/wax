@@ -10,34 +10,42 @@ use "../../kernel/logic.wax"
 use "../../kernel/counting.wax"
 use "../../kernel/numbers.wax"
 
-# an axiom, then a definition of its type
-e = Environment()
-declared(e, Declaration("A", [], universe(TYPE_LEVEL), DeclarationKind.Axiom))
-declared(e, Declaration("identity", [], pi("x", constant(1, "A", []), constant(1, "A", [])), DeclarationKind.Defined(lambda("x", constant(1, "A", []), bound(0)))))
-# a name promised its declaration
-promise(e, Declaration("B", [], constant(1, "A", []), DeclarationKind.Axiom))
-print(#e.log)
-print(same(after_arguments(lambda("x", PROP, bound(0)), [free(3)]), free(3)))
-print(same(replaced_by(free(7), 7, PROP), PROP))
-# a block of one type: a leaf, or a function's worth of trees
-tree = InductiveBlock([], 0, [BlockType("Tree", universe(TYPE_LEVEL), [
-	WrittenCase("leaf", pi("Tree", universe(TYPE_LEVEL), bound(0))),
-	WrittenCase("node", pi("Tree", universe(TYPE_LEVEL), pi("inner", pi("x", constant(1, "A", []), bound(1)), bound(1))))])])
-print(#inductive_declared(e, tree).cases#1)
-# the words the kernel's own declarations rest on: an int and a text by their names, the truths by their two cases
-promise(e, Declaration(INT_WORD, [], universe(TYPE_LEVEL), DeclarationKind.Axiom), yes)
-declared(e, Declaration("text", [], universe(TYPE_LEVEL), DeclarationKind.Axiom), yes)
-truth(name: text) as WrittenCase := WrittenCase(name, pi("bool", universe(TYPE_LEVEL), bound(0)))
-truths = inductive_declared(e, InductiveBlock([], 0, [BlockType("bool", universe(TYPE_LEVEL), [truth("bool.no"), truth("bool.yes")])]), yes)
-word(name: text) as Term := constant_of(e, name, [])
-e.literals = Literals(word(INT_WORD), word("text"), word("bool"), word("bool.yes"), word("bool.no"))
-# equality, the quotients that rest on it, and the numbers
-equality_declared(e)
-logic_declared(e)
-quotients_declared(e, word(EQUAL))
-print(#e.log)
-count_declared(e)
-int_declared(e)
-print(#e.log)
-# what the function above rests on
-print(axioms_named(e, "identity").join(", "))
+# the environment of one who calls the functions below from outside
+environment_made() as Environment := Environment()
+
+# one of the two cases of the truths
+truth_case(name: text) as WrittenCase := WrittenCase(name, pi("bool", universe(TYPE_LEVEL), bound(0)))
+# a declared name without levels
+word(e: Environment, name: text) as Term := constant_of(e, name, [])
+
+# declarations of each kind, one after the other
+trial(e: Environment) := {
+	# an axiom, then a definition of its type
+	declared(e, Declaration("A", [], universe(TYPE_LEVEL), DeclarationKind.Axiom))
+	declared(e, Declaration("identity", [], pi("x", constant(1, "A", []), constant(1, "A", [])), DeclarationKind.Defined(lambda("x", constant(1, "A", []), bound(0)))))
+	# a name promised its declaration
+	promise(e, Declaration("B", [], constant(1, "A", []), DeclarationKind.Axiom))
+	print(#e.log)
+	print(same(after_arguments(lambda("x", PROP, bound(0)), [free(3)]), free(3)))
+	print(same(replaced_by(free(7), 7, PROP), PROP))
+	# a block of one type: a leaf, or a function's worth of trees
+	tree = InductiveBlock([], 0, [BlockType("Tree", universe(TYPE_LEVEL), [
+		WrittenCase("leaf", pi("Tree", universe(TYPE_LEVEL), bound(0))),
+		WrittenCase("node", pi("Tree", universe(TYPE_LEVEL), pi("inner", pi("x", constant(1, "A", []), bound(1)), bound(1))))])])
+	print(#inductive_declared(e, tree).cases#1)
+	# the words the kernel's own declarations rest on: an int and a text by their names, the truths by their two cases
+	promise(e, Declaration(INT_WORD, [], universe(TYPE_LEVEL), DeclarationKind.Axiom), yes)
+	declared(e, Declaration("text", [], universe(TYPE_LEVEL), DeclarationKind.Axiom), yes)
+	truths = inductive_declared(e, InductiveBlock([], 0, [BlockType("bool", universe(TYPE_LEVEL), [truth_case("bool.no"), truth_case("bool.yes")])]), yes)
+	e.literals = Literals(word(e, INT_WORD), word(e, "text"), word(e, "bool"), word(e, "bool.yes"), word(e, "bool.no"))
+	# equality, the quotients that rest on it, and the numbers
+	equality_declared(e)
+	logic_declared(e)
+	quotients_declared(e, word(e, EQUAL))
+	print(#e.log)
+	count_declared(e)
+	int_declared(e)
+	print(#e.log)
+	# what the function above rests on
+	print(axioms_named(e, "identity").join(", "))
+}

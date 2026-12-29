@@ -1,6 +1,6 @@
 /- The first statements of a program that checks. Lean evaluates them, outside its kernel: the state they end in is one the checker's
    theorems start from. That the evaluation is right is not proven. -/
-import program_start
+import sessions
 namespace Language.Kernel
 open Language.Forms
 set_option maxRecDepth 100000
@@ -108,11 +108,24 @@ rests_on Forms.State.primed_is
 
 /-- Where every program starts. -/
 def start : State := ⟨[], [], [], {}⟩
-/-- What the program's statements share before the first environment. -/
-def opening : List Form := exported.statements.takeWhile fun | .share _ (.call key _) => key != (callee% "Environment") | _ => true
-/-- Whether they end, at this depth, in a state the theorems start from. -/
-def opens (depth : Nat) : Bool := match runAll (run exported depth) start opening with
-  | (state, .inl _) => state.primed
+open Lean Elab Term in
+/-- The keys of the constants these functions keep, written out. -/
+elab "kept_keys%" : term => do Meta.reduce (← elabTerm (← `(kept_types.map (·.1))) none)
+def kept_keys : List String := kept_keys%
+theorem kept_keys_are : kept_types.map (·.1) = kept_keys := by decide +kernel
+/-- Whether these forms end, at this depth, in a state the theorems start from, where the constants of these keys are not made. -/
+def leavesOpened (program : Program) (forms : Form) (kept : List String) (depth : Nat) : Bool := match run program depth start forms with
+  | (state, .value _) => state.primed && kept.all fun key => (state.globals.lookup key).isNone
   | _ => false
+/-- Whether the program's statements do. -/
+def opens (depth : Nat) : Bool := leavesOpened exported opening kept_keys depth
+theorem opens_is {depth : Nat} (h : opens depth = true) : ∃ after value, Ends exported start opening after (.value value) ∧ Opened after := by
+  unfold opens leavesOpened at h
+  split at h
+  · next state value is =>
+    simp only [Bool.and_eq_true] at h
+    exact ⟨state, value, ⟨by nofun, depth, is⟩, State.primed_is h.1, fun key of among => by simpa using List.all_eq_true.mp h.2 key (kept_keys_are ▸ List.mem_map_of_mem (f := Prod.fst) among)⟩
+  · cases h
+rests_on opens_is
 #eval IO.println s!"the program opens where the theorems start: {opens 250}"
 end Language.Kernel
