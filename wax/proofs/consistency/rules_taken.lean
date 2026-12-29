@@ -1,4 +1,4 @@
-/- Taken by take_rules.py from probes/language/blocks_after/knot at cdd2602ccb5e3549c3f9d044fbf4a4faa2029f1f. Not to be edited. -/
+/- Taken by take_rules.py from probes/language/blocks_after/knot at a0447f91ad8f1edeecefd528bde454c43c668860. Not to be edited. -/
 namespace Language.Kernel
 
 inductive Level where
@@ -110,6 +110,8 @@ structure Recursor where
   k : Bool
 inductive Quotienting where | lift | induct
 inductive Texts where | joined | equal
+/-- What an operation on two texts is a function of: two texts to a text, or to a truth. -/
+def Texts.type (operation : Texts) (text truth : Term) : Term := .pi text (.pi text (match operation with | .joined => text | .equal => truth))
 inductive Kind where
   /-- a constant that computes by nothing: an assumption, a type -/
   | postulate
@@ -181,6 +183,8 @@ structure World where
   «given» : Nat
 def World.single (world : World) (id : Int) : Option Single := (world.block id).bind (·.single id)
 
+/-- The type the world's two truths are declared of. -/
+def World.Truth (world : World) (truth : Term) : Prop := ∃ id no kind, world.truths = some (.constant id [], no) ∧ world.declared id = some ⟨[], truth, kind⟩
 /-- The count a literal is. -/
 def Term.count : Term → Option Nat
   | .numeral value => if 0 ≤ value then some value.toNat else none
@@ -211,6 +215,21 @@ def Term.frees : Term → List Int
   | .letIn a b c => a.frees ++ b.frees ++ c.frees
   | .projection _ _ of => of.frees
   | _ => []
+/-- The names of a level's parameters, and of those of all levels a term names. -/
+def Level.parameters : Level → List String
+  | .zero => []
+  | .successor of => of.parameters
+  | .max a b | .imax a b => a.parameters ++ b.parameters
+  | .parameter name => [name]
+def Term.parameters : Term → List String
+  | .sort level => level.parameters
+  | .constant _ levels => levels.flatMap Level.parameters
+  | .apply a b | .lambda a b | .pi a b => a.parameters ++ b.parameters
+  | .letIn a b c => a.parameters ++ b.parameters ++ c.parameters
+  | .projection _ _ of => of.parameters
+  | _ => []
+/-- It names no level parameter but these. -/
+def Term.Owns (names : List String) (term : Term) : Prop := ∀ name ∈ term.parameters, name ∈ names
 /-- These hypotheses, and this variable's type. -/
 def Hypotheses.with (hypotheses : Hypotheses) (id : Int) (type : Term) : Hypotheses := fun other => if other = id then some type else hypotheses other
 /-- The variables a term names, those their types name, and so on. -/
@@ -399,11 +418,13 @@ structure World.Settled (world : World) : Prop where
   /-- the type of a recursor, and of a case, has a block -/
   owners : ∀ id declared, world.declared id = some declared → (∀ facts, declared.kind = .recursor facts → ∃ block, world.block facts.of = some block) ∧ ∀ of fields, declared.kind = .case of fields → ∃ block, world.block of = some block
 
-def World.Free (world : World) (id : Int) (declared : Declared) : Prop := (∀ before, world.declared id = some before → before = ⟨declared.levels, declared.type, .postulate⟩) ∧ world.block id = none
+def World.Free (world : World) (id : Int) (declared : Declared) : Prop := (∀ before, world.declared id = some before → before = ⟨declared.levels, declared.type, .postulate⟩ ∧ world.text ≠ some (.constant id [])) ∧ world.block id = none
 
-structure Licensed (world : World) (hypotheses : Hypotheses) (type : Term) (law : Bool) (offered : Option Term) : Prop where
-  typed : ∃ sort level, Typed world hypotheses type sort ∧ Becomes world hypotheses sort (.sort level) ∧ (law = true → level.Same .zero)
-  valued : ∀ value, offered = some value → ∃ «given», Typed world hypotheses value «given» ∧ Equal world hypotheses «given» type
+structure Licensed (world : World) (hypotheses : Hypotheses) (declared : Declared) (law : Bool) (offered : Option Term) : Prop where
+  owns : ∀ term ∈ declared.type :: offered.toList, term.Owns declared.levels
+  typed : ∃ sort level, Typed world hypotheses declared.type sort ∧ Becomes world hypotheses sort (.sort level) ∧ (law = true → level.Same .zero)
+  valued : ∀ value, offered = some value → ∃ «given», Typed world hypotheses value «given» ∧ Equal world hypotheses «given» declared.type
+  row : ∀ operation, declared.kind = .texts operation → ∃ text truth, world.text = some text ∧ world.Truth truth ∧ Equal world hypotheses (operation.type text truth) declared.type
 
 def Term.uses : Term → Int → Prop
   | .constant id _, used => used = id
@@ -525,7 +546,7 @@ theorem World.with_within {id : Int} {declared : Declared} (free : world.Free id
     intro other names type kind is
     by_cases same : other = id
     · subst same
-      have := free.1 _ is
+      have := (free.1 _ is).1
       injection this with a b c
       exact ⟨declared.kind, by rw [with_here, a, b], .inl c⟩
     · exact ⟨kind, by rw [with_apart same, is], .inr rfl⟩
