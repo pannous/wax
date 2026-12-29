@@ -142,6 +142,7 @@ This is a convention, not enforced.
   be: `is_long(value: any)` serves where `(text) -> bool` is wanted, `twice(x: float)` where `(int) -> float` is.  
   `[1.7, 2.2].map(floor)` passes a builtin; *not yet*: `g: (float) -> int = floor`. A bare `g := floor` is refused:  
   nothing says which floor. -->  
+- A function given to another may leave out its parameters with a default, as in a call: `f(x, y = 2) := x * y; [1, 2].map(f)` is [2, 4].  
 - `x | f | g` pipes  `2.0 | square | sqrt` is 2    while `|` and `&` of two whole numbers combine bits (`5 | 3` is 7).  
 <!-- - , as `x |> f |> g` -->  
 <!-- - (`2.0 | square | sqrt` is 2; *not yet* from an int, `2 | square | sqrt`),  -->  
