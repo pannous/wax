@@ -143,7 +143,7 @@ variable_code(name: Node, p: Emission, f: Frame) as Code := {
 variable_of(name: Node, p: Emission, f: Frame) as Placed? := {
 	if FRAME_BINDINGS.any(kind => is_bound(name, kind)) { return placed_for(f.slots, name) }
 	if is_bound(name, Global) { return placed_for(p.globals, name) ?? foreign_placed(name, p) }
-	refused(name, "the emitter reads and sets parameters, locals and globals, not a ${binding_of(name)}")
+	refused(name, "${name} is a ${binding_of(name)}, nothing sets it: written `${name} = …` in place of `${name} := …` it is a variable")
 }
 added_variable(name: Node, type: list<int>, p: Emission, f: Frame) as Placed := {
 	if is_bound(name, Global) {
