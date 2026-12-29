@@ -25,14 +25,14 @@ theorem terms_answered : Layout.Answered module.program.places module.runtime.pl
   | none => rw [is] at known; cases known
   | some key => rw [is] at known; exact ⟨key, slowPlace row, rfl, of_decide_eq_true known, rest⟩
 theorem terms_refusing : Layout.Refusing module.program.places ∧ Layout.Refusing module.runtime.places :=
-  ⟨fun _ is => by cases is; exact ⟨⟨9, 8⟩, _, _, _, rfl, rfl, by decide +kernel, rfl, rfl⟩, fun _ is => by cases is; exact ⟨⟨9, 8⟩, _, _, _, rfl, rfl, by decide +kernel, rfl, rfl⟩⟩
+  ⟨Layout.refusing_from (by decide +kernel), Layout.refusing_from (by decide +kernel)⟩
 /-- So what these functions ask of a heap, the loaded module's own has: the ints past a word are the ones its runtime keeps. -/
 theorem terms_serve {layout : Layout} {mine other : layout.Side} {functions : Array funcinst} {first : Memory} {m : moduleinst} {kept : List Int} (allowed : Layout.Allowed kept) (apart : ∀ address, mine.has address → ¬ other.has address)
     (installed : Installed functions m module.runtime.entries) (runs : layout.Half (Layout.runtime (mine := mine) (other := other) (functions := functions) (first := first)) m module.runtime.places)
     (own : layout.Half (Layout.machine (first := first) (functions := functions) kept apart) m module.program.places)
     (compares : ∀ place, module.program.places.equal = some place → Layout.Compares functions m (moduleOf exported module.runtime.places module.runtime.entries) place) :
     (layout.heap (Layout.machine (first := first) (functions := functions) kept apart)).Serves m module.program.places (.machine kept) :=
-  Layout.program_serves allowed apart runtime_compiles installed rfl terms_answered runs own compares
+  Layout.program_serves allowed apart runtime_compiles installed ⟨rfl, rfl⟩ terms_answered runs own (fun _ is => by cases is) compares
 rests_on terms_answered
 rests_on terms_serve
 rests_on terms_refusing
@@ -75,7 +75,9 @@ theorem new_in_wasm {holds : List Object → Value → Prop} (gives : Calls expo
     Gave heap kept before key given values stop result holds := by
   obtain ⟨installed, serves, _, _, _, _, _, at_address, ready, objects, arguments, invoked, run, short, final⟩ := call
   obtain ⟨known, rfl, rfl⟩ := emitted
-  refine (compiled_whole rfl (compiles_carries terms_compile installed serves) known at_address ready objects arguments invoked run short final).imp id ?_
+  have whole := compiled_whole (program := exported) (keys := []) rfl ((Program.without_none exported).symm ▸ compiles_carries terms_compile installed serves) known at_address ready objects arguments invoked run short final
+  rw [Program.without_none] at whole
+  refine whole.imp id ?_
   intro ⟨_, ending, means, _, is, _, held, answers⟩
   obtain ⟨_, _, _, defined, fits, ends, ended, value, more, is_value, is_after, holds⟩ := gives.ends
   have runs := runs_of_ends defined fits ends ended

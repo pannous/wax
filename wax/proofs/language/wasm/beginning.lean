@@ -111,10 +111,10 @@ theorem program_joined : Layout.Joined (left one other).1.FUNCS (left one other)
 /-- The two halves of the loaded module, whichever way their words are read. -/
 theorem program_half (served : Served one other) (numbers : (begins one other).layout.Numbers (begins one other).mine (begins one other).other (left one other).1.FUNCS (left one other).1.fresh) :
     (begins one other).layout.Half numbers (left one other).2 module.program.places :=
-  (begins one other).half (outward_at one other served rfl) numbers (leaves_typed (left_is one other) types_written) program_shapes (fun _ is => raises_at (.inl is) ▸ raising one other) terms_refusing.1 (program_joined one other)
+  (begins one other).half (outward_at one other served rfl) numbers (leaves_typed (left_is one other) types_written) program_shapes (fun _ is => raises_at (.inl is) ▸ raising one other) (catching_from (left_is one other) types_written (by computed)) terms_refusing.1 (program_joined one other)
 theorem runtime_half (served : Served one other) (numbers : (begins one other).layout.Numbers (begins one other).other (begins one other).mine (left one other).1.FUNCS (left one other).1.fresh.turned) :
     (begins one other).layout.Half numbers (left one other).2 module.runtime.places :=
-  (begins one other).other_half (outward_at one other served rfl) numbers (leaves_typed (left_is one other) types_written) runtime_shapes (fun _ is => raises_at (.inr is) ▸ raising one other) terms_refusing.2 (fun _ is => by cases is)
+  (begins one other).other_half (outward_at one other served rfl) numbers (leaves_typed (left_is one other) types_written) runtime_shapes (fun _ is => raises_at (.inr is) ▸ raising one other) (catching_from (left_is one other) types_written (by computed)) terms_refusing.2 (fun _ is => by cases is)
 
 /-- The heap the program of the loaded module has, on a machine that keeps these ints past a word. -/
 noncomputable abbrev programHeap (kept : List Int) : Heap (left one other).1.FUNCS :=
@@ -140,7 +140,7 @@ noncomputable def statementsPlace : Nat := (terms.whole.exports.findSome? fun
   | _ => none).getD 0
 noncomputable def beginning : func := (terms.whole.funcs[statementsPlace - 2]?).getD ⟨0, [], []⟩
 abbrev firsts : Form := .block (exported.statements.take 3)
-noncomputable def opening : Option Read := reads (moduleOf exported module.runtime.places module.runtime.entries) beginning.locals.length .nothing 1000 false [] [] [firsts] beginning.body
+noncomputable def opening : Option Read := reads (moduleOf exported module.runtime.places module.runtime.entries) [] beginning.locals.length .nothing 1000 false [] [] [firsts] beginning.body
 omit [Hosted] in theorem opening_there : opening.isSome = true := by decide +kernel
 noncomputable def begunRead : Read := opening.get opening_there
 noncomputable def firstType : Ty := begunRead.1.headD .nothing
@@ -160,7 +160,7 @@ theorem beginning_is : terms.whole.funcs[statementsPlace - 2]? = some ⟨beginni
 
 /-- The other statements, and the reading of their code. -/
 abbrev others : Form := .block (exported.statements.drop 3)
-noncomputable def closing : Option Read := reads (moduleOf exported module.program.places module.program.entries) beginning.locals.length .nothing 1000 true [] [] [others] further
+noncomputable def closing : Option Read := reads (moduleOf exported module.program.places module.program.entries) [] beginning.locals.length .nothing 1000 true [] [] [others] further
 omit [Hosted] in theorem closing_there : closing.isSome = true := by decide +kernel
 noncomputable def otherRead : Read := closing.get closing_there
 theorem closing_is : closing = some ([otherRead.1.headD .nothing], otherRead.2.1, []) := by computed
@@ -170,7 +170,7 @@ theorem closing_fits : Ty.nothing.or_never (otherRead.1.headD .nothing) := by de
 theorem statements_run (served : Served one other) {kept : List Int} (allowed : Layout.Allowed kept) {d : Nat} {address : funcaddr} {own : frame} {under rest : List instr} {type : typeuse} {final : _root_.Wasm.state} {outcome : Outcome} (short : d ≤ 2 ^ 62)
     (at_address : (left one other).2.FUNCS[statementsPlace]? = some address) (h : Within d ((left one other).1, own) (under ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) final outcome) :
     ∃ s : Memory, Returned (exported.within (.machine kept)) (programHeap one other kept) .nothing { world := first_world (left one other).1 (left one other).2 } others s own under rest d final outcome :=
-  (begins one other).ran (left_is one other) types_written runtime_compiles (runtime_installed one other) rfl (runtime_half one other served) (x := statementsPlace) (of_decide_eq_true (by computed)) beginning_is (by computed) opening_is firsts_give variables_number
+  (begins one other).ran (left_is one other) types_written runtime_compiles (runtime_installed one other) ⟨rfl, rfl⟩ (runtime_half one other served) (x := statementsPlace) (of_decide_eq_true (by computed)) beginning_is (by computed) opening_is firsts_give variables_number
     (compiles_carries terms_compile (program_installed one other) (loaded_serves one other served allowed)) closing_is closing_fits short at_address h
 rests_on statements_run
 end Language.Wasm
