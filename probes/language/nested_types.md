@@ -4,7 +4,7 @@ Point 1 of `bridge_brief.md`: how the parts that are proven meet it, and what is
 
 ## Why the types as they are declared in MetaLean do not do
 
-A constant is read as one expression wherever it stands, so `List(Tree)` in a field of the tree is MetaLean's list at MetaLean's tree. MetaLean lets a type stand there only where the list's parameter is one it calls nestable (`IndArity.nnestables`, `Inductive.inputs`), and the worlds declare every type with none.
+A constant is read as one expression wherever it stands, so `List(Tree)` in a field of the tree is MetaLean's list at MetaLean's tree. MetaLean lets a type stand there only where the list's parameter is one it calls nestable (`IndArity.nnestables`, `Inductive.inputs`), and the text of a type (`Pattern`) lets a field hold a value of the block itself, and none of a list of such.
 A plain copy of the list beside the tree is no way around it: the recursor would then compute at a list written out, but not at one that is a variable, and the rules ask no more than that the list is of that type.
 
 ## The parts
@@ -16,7 +16,7 @@ A plain copy of the list beside the tree is no way around it: the recursor would
 
 What the instances have to show:
 
-- **A container.** Proven: `itself_stays` (own_types.lean) is of types with an `Opening`, which says which parameters are nestable; `Opening.none` opens none. MetaLean lets fields of a nestable parameter be taken of a value and make it up, so pairs lose nothing. It numbers them after the plain ones: where a pair has one of these before a plain field, `Pattern.Numbered` fails, and that parameter is to stay a plain one. Left is to read an `Opening` off a `Pattern`: `World.Linked.placed` (moved.lean) declares every type with `Opening.none`, and is to open each parameter that the terms of the type name only as the type of a field.
+- **A container.** Proven: `itself_stays` (own_types.lean) is of types with an `Opening`, which says which parameters are nestable. MetaLean lets fields of a nestable parameter be taken of a value and make it up, so pairs lose nothing. It numbers them after the plain ones: so a parameter of a type of one case stays a plain one where a field of it stands before a plain field, as the first of a pair whose second field is of another type. Every world opens each parameter that may be (`Text.opening`, openings.lean; `World.Linked.placed`), and `Pattern.Opens` (opened_patterns.lean) says of the terms of a type which these are.
 - **A nested block.** The plain block's text is `Branching.Text` as it is; the word of an added type is the container's at its arguments, that of its cases the container's cases, and `kind_inj` holds as each argument names the block at its parameters: only for added types a case asks for.
 
 ## Added types no case asks for

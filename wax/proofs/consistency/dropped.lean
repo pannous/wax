@@ -80,24 +80,25 @@ theorem Among.right (sane : E ⊢ ok) (good : E[Δ] ⊢ ok) : ∀ {n : Nat} {Γ 
 /-- What is typed where all stand is typed where these do, if it names only these. -/
 theorem Among.typed {f : Fin n → Fin m} (among : Among f Γ Δ) (sane : E ⊢ ok) (good : E[Δ] ⊢ ok) {one other type : Expr ζ ℓ n} (same : E[Δ] ⊢ one.subst (into f) ≡ other.subst (into f) : type.subst (into f)) : E[Γ] ⊢ one ≡ other : type := dropped sane (among.right sane good) (among.embedding good) same
 theorem Among.kept {f : Fin n → Fin m} (among : Among f Γ Δ) (sane : E ⊢ ok) (good : E[Δ] ⊢ ok) {one other type : Expr ζ ℓ m} (only : Only f one) (only' : Only f other) (only'' : Only f type) (same : E[Δ] ⊢ one ≡ other : type) : E[Γ] ⊢ one.subst (out f) ≡ other.subst (out f) : type.subst (out f) := among.typed sane good (by rw [only, only', only'']; exact same)
+/-- The type of a variable in a row that follows another, as it is given there. -/
+theorem row_get {n k : Nat} {Γ : Ctx ζ ℓ 0 n} {A : (v : Fin k) → Expr ζ ℓ (n + v)} (v : Fin k) : (Γ ++ Ctx.ofEntries A).get (v.natAdd n) = (A v).subst (into (abreast id fun w : Fin v => w.castLE v.isLt.le)) := by
+  have := Ctx.get_subst_append_right Γ (Ctx.ofEntries A) (fun v => .var (v.castAdd k)) (fun v => .var (v.natAdd n)) v
+  rw [show Fin.append (fun v : Fin n => (.var (v.castAdd k) : Expr ζ ℓ (n + k))) (fun v => .var (v.natAdd n)) = Subst.id from Fin.append_castAdd_natAdd (f := Expr.var), Expr.subst_id, Ctx.proj_ofEntries] at this
+  rw [this]; congr 1; funext w
+  induction w using Fin.addCases with
+  | left w => rw [Fin.append_left, into, abreast_left]; rfl
+  | right w => rw [Fin.append_right, into, abreast_right]
 /-- Two rows each followed by more, where each type of the one is its type in the other. -/
 theorem Among.more {f : Fin n → Fin m} (among : Among f Γ Δ) {k count : Nat} {A : (v : Fin k) → Expr ζ ℓ (n + v)} {B : (v : Fin count) → Expr ζ ℓ (m + v)} {g : Fin k → Fin count} (early : ∀ v w : Fin k, v < w → g v < g w)
     (same : ∀ v : Fin k, B (g v) = (A v).subst (into (abreast f fun w : Fin v => (⟨g (w.castLE v.isLt.le), early _ v w.isLt⟩ : Fin (g v))))) : Among (abreast f g) (Γ ++ Ctx.ofEntries A) (Δ ++ Ctx.ofEntries B) where
   apart := abreast_apart among.apart (StrictMono.injective fun v w => early v w)
   get v := by
-    have here {n k : Nat} {Γ : Ctx ζ ℓ 0 n} {A : (v : Fin k) → Expr ζ ℓ (n + v)} (v : Fin k) : (Γ ++ Ctx.ofEntries A).get (v.natAdd n) = (A v).subst (into (abreast id fun w : Fin v => w.castLE v.isLt.le)) := by
-      have := Ctx.get_subst_append_right Γ (Ctx.ofEntries A) (fun v => .var (v.castAdd k)) (fun v => .var (v.natAdd n)) v
-      rw [show Fin.append (fun v : Fin n => (.var (v.castAdd k) : Expr ζ ℓ (n + k))) (fun v => .var (v.natAdd n)) = Subst.id from Fin.append_castAdd_natAdd (f := Expr.var), Expr.subst_id, Ctx.proj_ofEntries] at this
-      rw [this]; congr 1; funext w
-      induction w using Fin.addCases with
-      | left w => rw [Fin.append_left, into, abreast_left]; rfl
-      | right w => rw [Fin.append_right, into, abreast_right]
     induction v using Fin.addCases with
     | left v =>
       rw [abreast_left, Ctx.get_append, Ctx.get_append, among.get, Expr.wkN_eq_subst, Expr.wkN_eq_subst, Expr.subst_subst, Expr.subst_subst]
       exact congrArg (Expr.subst · _) (funext fun w => congrArg Expr.var (abreast_left (f := f) (g := g) w).symm)
     | right v =>
-      rw [abreast_right, here, here, same, Expr.subst_subst, Expr.subst_subst]
+      rw [abreast_right, row_get, row_get, same, Expr.subst_subst, Expr.subst_subst]
       refine congrArg (Expr.subst · _) (funext fun w => congrArg Expr.var ?_)
       induction w using Fin.addCases with
       | left w => rw [abreast_left, abreast_left, abreast_left]; exact (abreast_left (f := f) (g := g) w).symm
