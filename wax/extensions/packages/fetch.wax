@@ -178,7 +178,7 @@ packages_used(file: text, seen: list<text>) as list<text> := {
 	needed.unique
 }
 # the packages a file a `use` line leads to names, none of the library's own or of a compiled module
-packages_within(used: text, seen: list<text>) as list<text> := if used.ends_with(SOURCE_ENDING) and exists(used) and not used.starts_with(library_of(program.folder)) then packages_used(used, seen) else []
+packages_within(used: text, seen: list<text>) as list<text> := if SOURCE_ENDINGS.any(ending => used.ends_with(ending)) and exists(used) and not used.starts_with(library_of(program.folder)) then packages_used(used, seen) else []
 # the packages of a program fetched, then those they use themselves; one the registry has not is refused by the compile, at its line
 program_fetched(file: text) := {
 	project = project_of(file)
