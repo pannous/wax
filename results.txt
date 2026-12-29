@@ -1,0 +1,90 @@
+✓ a function given to a name is that function
+✓ a getter reads a changed variable at each use, no global needed
+✓ a function value after := is called as that function
+✓ braces after = run at once and give their value
+✓ a function made in a loop takes that iteration's loop variable
+✓ a value fires once, a getter at every use, a block when called
+✓ a getter read before a change gives the new value after it
+✓ a getter sees a list changed in place
+✓ a block reads a global variable as it is when called
+✓ a constant built by a call without effects is built once, at its first read, and kept
+— took 1 s
+— ran to its end
+✗ interpret runs a block fully: got line 18:39: nothing defines interpret, neither as a function nor as a field of int: check("interpret runs a block fully", interpret three, 3), expected it compiles
+✗ o = {s1: a+b, s2 := a+b}: got line 20:6: this gives Node, the function says it gives a + b: o = {s1: a+b, s2 := a+b}, expected it compiles
+✗ in braces : gives data and := a getter: got line 21:50: nothing defines o, neither the program nor the library: check("in braces : gives data and := a getter", [o.s1, o.s2], [3, 3]), expected it compiles
+✓ global reads the variable as it is when called
+✓ a variable declared global is shared with every function
+✓ a function made in a loop keeps that iteration's value
+✓ def with a colon defines
+✓ a block runs by a call
+✓ a block parameter takes its argument unevaluated
+— took 2 s
+— ran to its end
+✓ short options combined, = values, many, positionals and --
+✓ --no-, a negative number, a choice
+✓ a value not among the choices
+✓ a required option left out
+✓ an unknown option
+✓ the other refusals
+✓ -h gives help and checks nothing
+✓ the help text
+✓ a command with global options
+✓ a command's positional
+✓ an unknown command
+✓ a command without options
+✓ the help of a program with commands
+✓ the help of one command
+✓ a positional missing, one too many
+— took 3 s
+— ran to its end
+✓ wax runs a file
+✓ wax run runs a file
+✓ wax runs code given in a file's place
+✓ code starting with a command's name as a variable is code
+✓ wax help lists the commands
+✓ a float result exits 0
+✓ a failed run exits 1
+✓ wax format finds the folder of a dotted use above a program named from its own folder
+✓ a module used by its path and by its dotted name is one module
+✓ wax format rewrites every .wax file below a folder in place
+✓ exit alone ends the run, with or without its brackets
+✓ a block kept with := exits when it is called
+✓ wax format refuses a file whose meaning it would change
+✓ the refusal of wax format names the line that would change
+✓ a file wax format refuses stays as it was
+✓ a program ending in a pause prints nothing for it
+✓ a program ending in a pause of milliseconds prints nothing for it
+✓ a program ending in a field set of a stored row prints nothing for it
+✓ wax format and wax format check take a file and a folder with an apostrophe in their names
+✓ wax verify says each hint once
+✓ wax proved says the hint of a program it refuses, once
+— took 451 s
+— ran to its end
+✓ a build mode before the program: wax release
+✓ wax format check lists what would change and exits 0 when nothing would
+✓ wax build makes an executable that runs without wax
+✓ --no-window runs a program
+✓ exec runs a command and gives what it printed
+✓ wax --sandbox refuses a process
+✓ a whole-number result is printed and the run exits 0
+✓ wax format writes a file's canonical layout in place
+✓ a run whose value is a class holding a function ends well
+✓ an error in the debug build mode names its file and line
+— took 176 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 6 s
+— ran to its end
