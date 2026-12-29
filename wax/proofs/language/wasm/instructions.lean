@@ -169,6 +169,10 @@ def does : instr → Rule
   | .LOAD type none x place => fun z held after given => ∃ i kept, held = [.CONST i] ∧ after = z ∧ mem_z z x = some kept ∧
       ((i.toBits.toNat + place.offset.toNat + size_ type / 8 > kept.BYTES.size ∧ given = [.TRAP]) ∨ (i.toBits.toNat + place.offset.toNat + size_ type / 8 ≤ kept.BYTES.size ∧
         given = [.CONST (nbytes_decode type ((kept.BYTES.toList.drop (i.toBits.toNat + place.offset.toNat)).take (size_ type / 8)))]))
+  | .LOAD type (some narrow) x place => fun z held after given => ∃ i kept, held = [.CONST i] ∧ after = z ∧ mem_z z x = some kept ∧
+      ((i.toBits.toNat + place.offset.toNat + narrow.size.toNat / 8 > kept.BYTES.size ∧ given = [.TRAP]) ∨ (
+        ∃ c, ibytes_ narrow.size.toNat c = (kept.BYTES.toList.drop (i.toBits.toNat + place.offset.toNat)).take (narrow.size.toNat / 8) ∧
+          given = [.CONST (numval.ofBits type (UInt64.ofNat (extend__ narrow.size.toNat (size_ type) narrow.sx c)))]))
   | .STORE type none x place => fun z held after given => ∃ i value kept, held = [.CONST i, .CONST value] ∧ mem_z z x = some kept ∧
       ((i.toBits.toNat + place.offset.toNat + size_ type / 8 > kept.BYTES.size ∧ after = z ∧ given = [.TRAP]) ∨ (i.toBits.toNat + place.offset.toNat + size_ type / 8 ≤ kept.BYTES.size ∧
         with_mem z x (i.toBits.toNat + place.offset.toNat) (size_ type / 8) (ByteArray.mk (nbytes_encode value).toArray) = some after ∧ given = []))
@@ -286,6 +290,8 @@ theorem own_follows {start next : config} (step : Step start next) : ¬ Refused 
     case memory_size => exact ⟨_, _, rfl, rfl, by assumption, by assumption, rfl⟩
     case load_num_oob => exact ⟨_, _, rfl, rfl, by assumption, .inl ⟨by assumption, rfl⟩⟩
     case load_num_val => exact ⟨_, _, rfl, rfl, by assumption, .inr ⟨by assumption, by simp_all⟩⟩
+    case load_pack_oob => exact ⟨_, _, rfl, rfl, by assumption, .inl ⟨by assumption, rfl⟩⟩
+    case load_pack_val => exact ⟨_, _, rfl, rfl, by assumption, .inr ⟨_, by assumption, rfl⟩⟩
     case struct_get_struct => exact ⟨rfl, .inr ⟨_, _, _, _, _, rfl, by assumption, by assumption, by assumption, rfl⟩⟩
   | local_set | global_set => intro kept taken known same; root same; exact ⟨_, by assumption, rfl, rfl⟩
   | throw => intro kept taken known same; root same; exact ⟨_, _, _, _, _, by assumption, by assumption, by assumption, by assumption, by omega, rfl, rfl, by simp_all⟩

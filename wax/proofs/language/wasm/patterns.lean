@@ -212,6 +212,7 @@ def alike : instr → instr → Bool
   | .IF (._RESULT (some (.numtype (.inn .I32)))) yes no, .IF (._RESULT (some (.numtype (.inn .I32)))) yes' no' => all_alike yes yes' && all_alike no no'
   | .MEMORY_SIZE a, .MEMORY_SIZE b | .MEMORY_GROW a, .MEMORY_GROW b => a == b
   | .LOAD (.inn .I32) none x a, .LOAD (.inn .I32) none y b => x == y && a == b
+  | .LOAD (.inn .I32) (some kind) x a, .LOAD (.inn .I32) (some other) y b => (kind, x, a) == (other, y, b)
   | .STORE (.inn .I32) kind x a, .STORE (.inn .I32) other y b => (kind, x, a) == (other, y, b)
   | .IF (._RESULT none) yes no, .IF (._RESULT none) yes' no' => all_alike yes yes' && all_alike no no'
   | .BLOCK (._RESULT none) inside, .BLOCK (._RESULT none) inside' | .LOOP (._RESULT none) inside, .LOOP (._RESULT none) inside' => all_alike inside inside'

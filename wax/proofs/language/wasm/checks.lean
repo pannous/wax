@@ -273,6 +273,7 @@ def unmeant_ends : String → Option (Ty × (instr → Bool))
   | "f64.add" | "f64.sub" | "f64.mul" | "f64.div" | "f64.neg" | "f64.floor" | "f64.ceil" | "f64.convert_i64_s" | "f64.promote_f32" | "f64.reinterpret_i64" => some (.other "float", fun _ => true)
   | "f64.eq" | "f64.ne" | "f64.lt" | "f64.gt" | "f64.ge" => some (.truth, fun _ => true)
   | "i64.reinterpret_f64" | "i64.trunc_f64_s" => some (.int, fun _ => true)
+  | "args_sizes_get" | "args_get" | "environ_sizes_get" | "environ_get" | "path_open" | "fd_seek" | "fd_read" | "fd_close" | "fd_readdir" | "clock_time_get" | "random_get" => some (.small 32, (· matches .CVTOP _ _ _))
   | "function_name" => some (.text, (· matches .CALL_INDIRECT _ _))
   | _ => none
 /-- The type an operation names, by the word its values say of themselves. -/
@@ -315,7 +316,7 @@ def reads_named (m : Module) (self : Slots → List Form → List instr → Opti
   match texts_only (forms.drop (operands_before forms)), self slots operands code with
     | some words, some (types, after, rest) =>
       if words = [] then none else
-      if words = ["int"] then match operation, operands, types, rest with
+      if ¬ (operation = "cast" ∨ words ≠ ["int"]) then match operation, operands, types, rest with
         | "boxed_test", [_], [.optional .int], .REF_TEST type :: rest => match m.boxes.lookup .int with
           | some box => if type = ⟨.REF none (.typeuse (._IDX box)), rfl⟩ then some ([.truth], after, rest) else none
           | none => none
@@ -621,6 +622,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
       | _ => none
     | [.prim "int.of_i64" [form]], code => reads_taken size (own false labels) slots false form code
     | [.prim "i64.of_int" [form]], code => reads_taken size (own false labels) slots true form code
+    | [.prim "foreign" (.text _ :: .text _ :: forms)], code => (reads_halved (self false labels) slots forms code).map fun (_, after, rest) => ([.narrow], after, (rest.dropWhile fun i => !(i matches .CALL _)).drop 1)
     | [.prim "i32.wrap_i64" [form]], code => match self false labels slots [form] code with
       | some ([type], after, .CVTOP (.inn .I32) (.inn .I64) .WRAP :: rest) => if type.plain = .int then some ([.narrow], after, rest) else none
       | _ => none
@@ -901,7 +903,7 @@ theorem reads_named_is {self : Bool → List Label → Slots → List Form → L
   obtain ⟨first, rfl, first_is⟩ := ih read
   split at h
   · next ints =>
-    subst ints
+    obtain rfl : words = ["int"] := Decidable.not_not.mp fun other => ints (.inr other)
     split at h <;> try cases h
     · split at h <;> try cases h
       next box =>
@@ -915,7 +917,7 @@ theorem reads_named_is {self : Bool → List Label → Slots → List Form → L
     obtain ⟨⟨type, rest'⟩, ends, same⟩ := Option.map_eq_some_iff.mp h
     cases same
     obtain ⟨more, rfl⟩ := Module.naming_ends_is ends
-    exact ⟨first ++ more, by simp, .named first_is known some_word other⟩
+    exact ⟨first ++ more, by simp, .named first_is known some_word (Decidable.not_not.mp other)⟩
 set_option maxHeartbeats 1000000 in
 theorem tabled_compiled (ih : Reads m size gives self) (h : tabled m (self false labels slots [form]) code = some (types, after, rest)) :
     ∃ used, code = used ++ rest ∧ Compiled m size gives last labels slots [form] types used after := by
@@ -1394,6 +1396,11 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       exact ⟨first ++ [_], by simp, .reread (by have fitted := Compiled.widened Ty.plain Ty.fits_plain first_is; rw [List.map_cons, plain] at fitted; exact fitted)⟩
     · exact reads_taken_is own_ih (by simp) h
     · exact reads_taken_is own_ih (by simp) h
+    · rw [Option.map_eq_some_iff] at h
+      obtain ⟨⟨_, _, _⟩, read, same⟩ := h
+      cases same
+      obtain ⟨first, rfl, first_is⟩ := reads_halved_is ih read
+      exact ⟨first ++ (List.takeWhile _ _ ++ List.take 1 _), by rw [List.append_assoc, List.append_assoc, List.take_append_drop, List.takeWhile_append_dropWhile], .foreign first_is⟩
     · split at h <;> try cases h
       next inner =>
       split at h <;> cases h

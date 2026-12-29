@@ -253,6 +253,7 @@ theorem outside_itself (world : Host.World) (name : String) {values : List Value
   unfold outside
   split
   · exact low_like fun _ => by split <;> first | exact .value (.int _) | exact .stuck _ _
+  · exact low_like fun _ => by split <;> first | exact .value (.int _) | exact .stuck _ _
   · exact low_like fun _ => by split <;> first | exact met_like | exact .stuck _ _
   · exact low_like fun _ => by split <;> first | exact met_like | exact .stuck _ _
   · split <;> first | exact .value .nothing | exact .stuck _ _
