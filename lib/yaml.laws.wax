@@ -1,0 +1,14 @@
+# The laws of the yaml module (yaml.wax), read by `wax verify`.
+use yaml
+
+# a value written as YAML and read back is the value
+law text_read(t: text): parse_yaml(to_yaml(t)) == t
+law int_read(n: int): parse_yaml(to_yaml(n)) == n
+law bool_read(b: bool): parse_yaml(to_yaml(b)) == b
+law ints_read(ns: list<int>): parse_yaml(to_yaml(ns)) == ns
+law texts_read(ts: list<text>): parse_yaml(to_yaml(ts)) == ts
+law field_read(key: text, value: text): parse_yaml(to_yaml({"${key}": value}))[key] == value
+
+# a comment and the lines before a document say nothing
+law comment_skipped(n: int): parse_yaml("# a note\n" + to_yaml(n)) == n
+law documents_read(a: int, b: int): parse_yaml_all(to_yaml(a) + "---\n" + to_yaml(b)) == [a, b]
