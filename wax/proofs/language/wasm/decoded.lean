@@ -474,9 +474,10 @@ def hiddenShares (m : module_) (program : Program) (exported : List (String × g
     | some (.mk (.mk _ (.numtype (.inn .I64))) _) => some .int
     | some (.mk (.mk _ (.numtype (.inn .I32))) _) => some .truth
     | _ => none
-  let agreed (x : globalidx) (value : Language.Forms.Form) : Bool := match made value, kept x with
-    | some made, some kept => made = kept
-    | _, _ => true
+  let agreed (x : globalidx) (value : Language.Forms.Form) : Bool := match value, made value, kept x with
+    | .listed _, _, some kept => (kept matches .list _)
+    | _, some made, some kept => made = kept
+    | _, _, _ => true
   let hidden (forms : List Language.Forms.Form) (codes : List func) : List (String × globalidx × Ty) :=
     let filled := (forms.flatMap filledIn).filter fun (key, _) => (exported.lookup (withoutPlaces key)).isNone
     let words := (filled.map fun (key, _) => withoutPlaces key).eraseDups

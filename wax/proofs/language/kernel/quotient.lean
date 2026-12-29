@@ -12,8 +12,6 @@ elab "shared% " name:str : term => do
   let keys := (← exportedProgram).statements.filterMap fun | .share key _ => if withoutPlaces key == name.getString then some key else none | _ => none
   let [key] := keys | throwError "no one shared variable {name}: {keys}"
   return mkStrLit key
-/-- The size of 0 that every function shares, as the program's start keeps it. -/
-def ZeroKept (state : State) : Prop := ∃ zero, state.globals.lookup (shared% "ZERO") = some zero ∧ Whole state.objects 0 zero
 /-- A Division of wax. -/
 def Parted (objects : List Object) (quotient rest : Nat) (value : Value) (among : Nat → Prop := fun _ => True) : Prop :=
   ∃ address one two, value = .object address ∧ objects[address]? = some (.record "Division" [("quotient", one), ("rest", two)]) ∧ Whole objects quotient one among ∧ Whole objects rest two among
@@ -35,7 +33,7 @@ def Guessing (least : Nat) (key : String) (start : State) (guess : Nat) (now : S
   ∃ more, least ≤ guess ∧ guess < 1000000000 ∧ (∀ other, other ≠ key → now.read other = start.read other) ∧ now.read key = some (.int guess) ∧ now.globals = start.globals ∧ now.world = start.world ∧ now.objects = start.objects ++ more
 set_option maxHeartbeats 4000000 in
 /-- Long division: the quotient and what is left. -/
-theorem divided_is {x y : Nat} {one two : Value} {state : State} (first : Whole state.objects x one) (second : Whole state.objects y two) (some_y : 0 < y) (kept_zero : ZeroKept state)
+theorem divided_is {x y : Nat} {one two : Value} {state : State} (first : Whole state.objects x one) (second : Whole state.objects y two) (some_y : 0 < y)
     (xfits : Fits (x * 1000000000)) (yfits : Fits (y * 1000000000 * 1000000000)) :
     Calls inWords (key% "divided (Magnitude, Magnitude) -> Division") [one, two] state (New state fun objects value => Parted objects (x / y) (x % y) value (state.objects.length ≤ ·)) := by
   obtain ⟨ys, ysized, yworth, ybounded, ytopped⟩ := id second
@@ -47,7 +45,6 @@ theorem divided_is {x y : Nat} {one two : Value} {state : State} (first : Whole 
   have last_is : ys[ys.length - 1]? = some ys[ys.length - 1] := List.getElem?_eq_getElem (by omega)
   have yl := ybounded _ (List.getElem_mem (show ys.length - 1 < ys.length by omega))
   have some_top : ys[ys.length - 1] ≠ 0 := ytopped _ (by rw [List.getLast?_eq_getElem?, last_is])
-  obtain ⟨zero, zero_is, zeroed⟩ := kept_zero
   obtain ⟨scale, scale_is⟩ : ∃ scale : Nat, (1000000000 : Int) / (ys[ys.length - 1] + 1) = scale ∧ 0 < scale ∧ scale ≤ 500000000 :=
     ⟨1000000000 / (ys[ys.length - 1] + 1), by simp, Nat.div_pos (by omega) (by omega), Nat.div_le_div_left (c := 2) (by omega) (by decide)⟩
   obtain ⟨scale_is, some_scale, small_scale⟩ := scale_is
@@ -68,8 +65,8 @@ theorem divided_is {x y : Nat} {one two : Value} {state : State} (first : Whole 
   have dfew := fits_few dtopped (by rw [dworth]; exact dfits.less (by omega))
   unfold Listed at dhere
   simp only [write_objects] at drecord dhere dnew
-  limbs_do [State.part, Object.fields, drecord, dhere, ↓limbs_count ds (by omega), zero_is]
-  refine Calls.new (product_is (x := x) (y := scale) (by exact ((first.later _).later _).later _) (by exact ((scaled.later _).later _).anywhere) (xfits.less (by omega)) scale_fits) ?_
+  limbs_do [State.part, Object.fields, drecord, dhere, ↓limbs_count ds (by omega), ↓sized_in]
+  refine Calls.new (product_is (x := x) (y := scale) (by exact ((((first.later _).later _).later _).later _).later _) (by exact ((((scaled.later _).later _).later _).later _).anywhere) (xfits.less (by omega)) scale_fits) ?_
   rintro _ m3 ⟨zs, ⟨z, zl, rfl, zrecord, zhere, znew⟩, zworth, zbounded, ztopped⟩
   have zfew := fits_few ztopped (by rw [zworth]; exact xfits.less (Nat.mul_le_mul_left _ (Nat.le_trans small_scale (by decide))))
   unfold Listed at zhere
@@ -79,18 +76,21 @@ theorem divided_is {x y : Nat} {one two : Value} {state : State} (first : Whole 
   rintro _ m4 ⟨t, rfl, tnew, there⟩
   simp only at tnew there
   obtain ⟨out, out_is⟩ : ∃ out, out = state.objects.length + m1.length + m2.length := ⟨_, rfl⟩
-  obtain ⟨made, made_is⟩ : ∃ made, made = state.objects ++ m1 ++ m2 ++ [.list []] ++ m3 ++ m4 := ⟨_, rfl⟩
+  obtain ⟨made, made_is⟩ : ∃ made, made = state.objects ++ m1 ++ m2 ++ [.list []] ++ [.list []] ++ [.record "Magnitude" [("limbs", .object (state.objects.length + m1.length + m2.length + 1))]] ++ m3 ++ m4 := ⟨_, rfl⟩
   have since : ∃ added, made = state.objects ++ added := ⟨_, by rw [made_is]; simp only [List.append_assoc]; rfl⟩
   have out_there : made[out]? = some (.list (digits [])) := by
-    rw [made_is, out_is]; exact kept _ (kept _ (by rw [List.getElem?_append_right (by simp; omega)]; simp [digits, Nat.add_assoc]))
+    rw [made_is, out_is]; exact kept _ (kept _ (kept _ (kept _ (by rw [List.getElem?_append_right (by simp; omega)]; simp [digits, Nat.add_assoc]))))
   have old {n : Nat} {value : Value} (h : Whole state.objects n value) : Whole made n value (· ≠ out) := by
     obtain ⟨added, is⟩ := since
     rw [is]; exact (h.among fun list less _ => by omega).later _
   have awhole := old first
   have bwhole := old second
-  have zero_whole := old zeroed
-  have drecord' : made[d]? = some (.record "Magnitude" [("limbs", .object dl)]) := by rw [made_is]; exact kept _ (kept _ (kept _ drecord))
-  have dhere' : made[dl]? = some (.list (digits ds)) := by rw [made_is]; exact kept _ (kept _ (kept _ dhere))
+  have zero_whole : Whole made 0 (.object (out + 1 + 1)) (· ≠ out) := by
+    refine ⟨[], ⟨_, out + 1, rfl, ?_, ?_, by omega⟩, by simp [worth], by simp [Bounded], by simp [Topped]⟩ <;> rw [made_is, out_is]
+    · exact kept _ (kept _ (by rw [List.getElem?_append_right (by simp; omega)]; simp [← Nat.add_assoc]))
+    · exact kept _ (kept _ (kept _ (by unfold digits; rw [List.getElem?_append_right (by simp; omega)]; simp [← Nat.add_assoc])))
+  have drecord' : made[d]? = some (.record "Magnitude" [("limbs", .object dl)]) := by rw [made_is]; exact kept _ (kept _ (kept _ (kept _ (kept _ drecord))))
+  have dhere' : made[dl]? = some (.list (digits ds)) := by rw [made_is]; exact kept _ (kept _ (kept _ (kept _ (kept _ dhere))))
   have dapart : dl ≠ out := by have := (List.getElem?_eq_some_iff.mp dhere).1; simp at this; omega
   have dwhole : Whole made (y * scale) (.object d) (· ≠ out) := ⟨ds, ⟨d, dl, rfl, drecord', dhere', dapart⟩, dworth, dbounded, dtopped⟩
   have tapart : t ≠ out := by simp at tnew; omega
@@ -232,7 +232,7 @@ theorem divided_is {x y : Nat} {one two : Value} {state : State} (first : Whole 
       · exact (reads_on _ _ (by decide) (by decide)).trans (by rw [← mid_is]; reads [held_is])
       · exact (reads_on _ _ (by decide) (by decide)).trans (by rw [← mid_is]; reads)
       · exact (reads_on _ _ (by decide) (by decide)).trans (by rw [← mid_is]; reads)
-  · refine ⟨[], zero, 0, [], by simp [set_same out_there, State.counting, write_objects], rfl, by simp [Bounded], zero_whole, some_divisor, by simp [worth], ?_⟩
+  · refine ⟨[], .object (out + 1 + 1), 0, [], by simp [set_same out_there, State.counting, write_objects], rfl, by simp [Bounded], zero_whole, some_divisor, by simp [worth], ?_⟩
     exact ⟨by reads [State.counting], by reads [State.counting], by reads [State.counting], by reads [State.counting], by reads [State.counting], by reads [State.counting], by reads [State.counting], rfl, rfl⟩
   · rintro now ⟨quotients, rest, r, more, objects, length, bounded, rwhole, less, same, a_is, b_is, d_is, top_is, limbs_is, rest_is, held_is, globals, world⟩
     rw [← zcount, List.take_length, List.reverse_reverse, zworth] at same

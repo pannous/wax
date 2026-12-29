@@ -31,7 +31,7 @@ word_xor(a: int, b: int) as int := prim int.reinterpret_i64(prim i64.xor(a, b))
 # whether an int runs as its own i64
 small(x: int) as bool := prim int.small(x)
 # the size of the smallest int past the small ones
-SMALL_SIZE := sum(magnitude(word_difference(SMALL_WORD, 1)), ONE)
+SMALL_SIZE := sum(magnitude(word_difference(SMALL_WORD, 1)), magnitude(1))
 
 # an int's sign and size
 big(x: int) as Big := if small(x) then Big(x < 0, magnitude(x)) else kept_bigs[word_difference(x, SMALL_WORD)]
@@ -73,7 +73,7 @@ big_text(x: int) as text := {
 # the int its decimal digits spell, `-` before a negative one's
 int_of_text(written: text) as int := {
 	negative = written.starts_with("-")
-	int_of(Big(negative, magnitude_of_digits(if negative then written[1 ..] else written)))
+	int_of(Big(negative, magnitude_of_digits(if negative then bytes_between(written, 1, byte_count(written)) else written)))
 }
 
 by_halves(a: int, b: int, bits: (int, int) -> int) as int := bits(a >> HALF_BITS, b >> HALF_BITS) * HALF + bits(a % HALF, b % HALF)

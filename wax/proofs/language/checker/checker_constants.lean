@@ -42,6 +42,7 @@ def sized (key : String) (form : Form) (limbs : List Nat) : Constant := ⟨key, 
 def sort_object (level : Level) : Object := (Term.sort level).object (.case (case% "Sort") [level.held]) (mixed 13 level.hash)
 /-- The constants the checker's theorems speak of. -/
 def checker_constants : List Constant := [
+  sized (key% "ZERO () -> Magnitude") (kept% "ZERO () -> Magnitude") [],
   sized (key% "ONE () -> Magnitude") (kept% "ONE () -> Magnitude") [1],
   sized (key% "LARGEST_MAGNITUDE () -> Magnitude") (kept% "LARGEST_MAGNITUDE () -> Magnitude") [854775807, 223372036, 9],
   sized (key% "POWER_LARGEST () -> Magnitude") (kept% "POWER_LARGEST () -> Magnitude") [16777216],
@@ -63,11 +64,12 @@ theorem size_ends {n : Nat} {limbs : List Nat} (is : worth limbs = n) (bounded :
   exact (magnitude_of is bounded topped state).imp id fun ⟨function, after, outcome, known, long, ends, shallow, one, two⟩ => ⟨function, after, outcome, known, long, ends, shallow, by rw [one, two]; exact h⟩
 theorem checker_ends : ∀ constant ∈ checker_constants, ∀ state, Ends exported state constant.form { state with objects := state.objects ++ constant.objects state.objects.length } (.value (constant.value state.objects.length)) := by
   simp only [checker_constants, List.forall_mem_cons, sized]
-  refine ⟨fun state => ?_, fun state => ?_, fun state => ?_, fun state => ?_, fun state => ?_, fun state => ?_, fun state => ?_, fun state => ?_, fun state => ?_, by simp⟩ <;> refine ends_as ?_
-  · straight []
-    refine Calls.of_does (function := _) (by known) (by rfl) ?_
-    body_does [sized_objects, digits]
-    simp
+  refine ⟨fun state => ?_, fun state => ?_, fun state => ?_, fun state => ?_, fun state => ?_, fun state => ?_, fun state => ?_, fun state => ?_, fun state => ?_, fun state => ?_, by simp⟩ <;> refine ends_as ?_
+  iterate 2
+    · straight []
+      refine Calls.of_does (function := _) (by known) (by rfl) ?_
+      body_does [sized_objects, digits]
+      simp
   · have whole : Gives exported (key% "WHOLE_LARGEST () -> int") [] (.int 9223372036854775807) := by word_does []
     straight [↓whole.calls]
     exact size_ends (n := 9223372036854775807) (by decide) (by simp [Bounded]) (by simp [Topped]) state _ ⟨rfl, rfl⟩
@@ -137,7 +139,8 @@ theorem checker_constants_made : exported.Makes checker_constants := by
   · clear among
     revert function; revert mine
     simp only [constant_keys, checker_constants, sized, List.map_cons, List.map_nil, List.contains_iff_mem, List.mem_cons, List.not_mem_nil, or_false]
-    rintro (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
+    rintro (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
+    · one_constant "ZERO () -> Magnitude"
     · one_constant "ONE () -> Magnitude"
     · one_constant "LARGEST_MAGNITUDE () -> Magnitude"
     · one_constant "POWER_LARGEST () -> Magnitude"

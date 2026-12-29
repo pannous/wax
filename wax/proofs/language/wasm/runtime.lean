@@ -37,10 +37,10 @@ def Counts (layout : Layout) (mine other : layout.Side) (functions : Array funci
     Held (layout.heap (runtime (mine := mine) (other := other) (functions := functions) (first := first))) state.objects state.globals state.world s.turned ∧
     Kernel.Runtime.Numbering state s.ints ∧ ∀ n ∈ s.ints, n ∈ kept
 theorem Counts.few {kept : List Int} (allowed : Allowed kept) (h : Counts layout mine other functions first kept s) : s.ints.length < 2 ^ 29 := by
-  obtain ⟨_, _, _, ⟨_, _, _, _, _, keeping, _⟩, inside⟩ := h
+  obtain ⟨_, _, _, ⟨_, _, _, _, keeping⟩, inside⟩ := h
   exact Nat.lt_of_le_of_lt (keeping.once.length_le_of_subset inside) allowed.few
 theorem Counts.past {kept : List Int} (h : Counts layout mine other functions first kept s) {place : Nat} (there : s.ints[place]? = some n) : inWord n = false := by
-  obtain ⟨_, _, _, ⟨_, _, _, _, _, keeping, _⟩, _⟩ := h
+  obtain ⟨_, _, _, ⟨_, _, _, _, keeping⟩, _⟩ := h
   obtain ⟨_, _, past, _⟩ := keeping.each _ _ there; exact past
 
 theorem in_word : inWord n = true ↔ Small n := by simp [inWord, Small]
@@ -70,7 +70,7 @@ def machine (kept : List Int) (apart : ∀ address, mine.has address → ¬ othe
         have : place = place' := by omega
         subst this; exact Option.some.inj (there.symm.trans there')
       · rintro rfl
-        obtain ⟨_, _, _, ⟨_, _, _, _, _, keeping, _⟩, _⟩ := ready
+        obtain ⟨_, _, _, ⟨_, _, _, _, keeping⟩, _⟩ := ready
         have := (keeping.once.getElem?_inj (List.getElem?_eq_some_iff.mp there).1).mp (there.trans there'.symm)
         omega
   spared {s s'} counts order spares shared := by
@@ -125,7 +125,7 @@ theorem runtime_returned {gives : Ty} {inner : State} {body : Form} {good : List
     have all : ∀ n ∈ s.ints ++ more, n ∈ kept := fun n member => by
       rcases List.mem_append.mp member with old | added
       · exact inside n old
-      · obtain ⟨_, _, _, _, _, keeping, _⟩ := numbering'
+      · obtain ⟨_, _, _, _, keeping⟩ := numbering'
         obtain ⟨place, there⟩ := List.getElem?_of_mem member
         obtain ⟨_, _, past, _⟩ := keeping.each _ _ there
         exact (new n added).resolve_left (by rw [past]; simp)

@@ -38,34 +38,19 @@ theorem fits_word {n : Nat} (low : n ≤ 4611686018427387904) : Fits n := by
   apply Nat.lt_of_not_le; intro many
   have := Nat.pow_le_pow_right (show 0 < 1000000000 by decide) (show 3 ≤ k by omega)
   omega
-/-- The sizes the program keeps from their first use on, 1 and 2^62, where it has them. -/
+/-- The size the program keeps from its first use on, 2^62, where it has it. -/
 structure Sizes (state : State) (among : Nat → Prop) : Prop where
-  one : ∀ value, state.globals.lookup (key% "ONE () -> Magnitude") = some value → Whole state.objects 1 value among
   past : ∀ value, state.globals.lookup (key% "SMALL_SIZE () -> Magnitude") = some value → Whole state.objects 4611686018427387904 value among
-/-- All that is shared but these sizes is as it was. -/
-def Shares (before after : State) : Prop := ∀ key, key ≠ key% "ONE () -> Magnitude" → key ≠ key% "SMALL_SIZE () -> Magnitude" → after.globals.lookup key = before.globals.lookup key
-theorem Shares.same {before after : State} (same : after.globals = before.globals) : Shares before after := fun _ _ _ => by rw [same]
-theorem Shares.trans {first second third : State} (one : Shares first second) (two : Shares second third) : Shares first third := fun key a b => (two key a b).trans (one key a b)
+/-- All that is shared but this size is as it was. -/
+def Shares (before after : State) : Prop := ∀ key, key ≠ key% "SMALL_SIZE () -> Magnitude" → after.globals.lookup key = before.globals.lookup key
+theorem Shares.same {before after : State} (same : after.globals = before.globals) : Shares before after := fun _ _ => by rw [same]
+theorem Shares.trans {first second third : State} (one : Shares first second) (two : Shares second third) : Shares first third := fun key other => (two key other).trans (one key other)
 theorem Sizes.grown {state now : State} {among : Nat → Prop} (sizes : Sizes state among) (more : state.objects <+: now.objects) (globals : now.globals = state.globals) : Sizes now among := by
   obtain ⟨more, is⟩ := more
-  exact ⟨fun value there => is ▸ (sizes.one value (globals ▸ there)).later more, fun value there => is ▸ (sizes.past value (globals ▸ there)).later more⟩
-/-- What the first use of such a size leaves, and each later one. -/
+  exact ⟨fun value there => is ▸ (sizes.past value (globals ▸ there)).later more⟩
+/-- What the first use of the size leaves, and each later one. -/
 def SizeKept (state : State) (among : Nat → Prop) (n : Nat) : Post := fun outcome after =>
   ∃ value more, outcome = .value value ∧ after.locals = state.locals ∧ after.objects = state.objects ++ more ∧ after.world = state.world ∧ Shares state after ∧ Sizes after among ∧ Whole after.objects n value among
-theorem one_is {state : State} {among : Nat → Prop} (sizes : Sizes state among) (new : ∀ list, state.objects.length ≤ list → among list) : Calls inWords (key% "ONE () -> Magnitude") [] state (SizeKept state among 1) := by
-  refine Calls.of_does (function := _) (by known) (by rfl) ?_
-  cases there : state.globals.lookup (key% "ONE () -> Magnitude") with
-  | some value =>
-    limbs_do [there]
-    exact ⟨value, [], rfl, rfl, by simp, rfl, .same rfl, sizes.grown (List.prefix_refl _) rfl, sizes.one value there⟩
-  | none =>
-    limbs_do [there, ↓sized_in]
-    have made : Whole (state.objects ++ [.list [.int 1]] ++ [.record "Magnitude" [("limbs", .object state.objects.length)]]) 1 (.object (state.objects.length + 1)) among :=
-      ⟨[1], ⟨_, state.objects.length, rfl, by simp, by simp [Listed, digits], new _ (Nat.le_refl _)⟩, by simp [worth], by simp [Bounded], by simp [Topped]⟩
-    refine ⟨_, _, rfl, rfl, List.append_assoc .., rfl, fun key one _ => ?_, ⟨fun value is => ?_, fun value is => ?_⟩, made⟩
-    · simp [State.share, lookup_replaced, one]
-    · simp only [State.share, lookup_replaced, ite_true, Option.some.injEq] at is; exact is ▸ made
-    · simp only [State.share, lookup_replaced] at is; exact ((sizes.past value (by simpa using is)).later _).later _
 /-- The size of the smallest int past the small ones. -/
 theorem small_size_is {state : State} {among : Nat → Prop} (sizes : Sizes state among) (new : ∀ list, state.objects.length ≤ list → among list) :
     Calls inWords (key% "SMALL_SIZE () -> Magnitude") [] state (SizeKept state among 4611686018427387904) := by
@@ -79,18 +64,15 @@ theorem small_size_is {state : State} {among : Nat → Prop} (sizes : Sizes stat
   refine Calls.new (magnitude_is (n := 4611686018427387903) (by decide)) ?_
   rintro _ m1 below
   limbs_do []
-  refine (one_is (among := among) (sizes.grown (by exact ⟨m1, rfl⟩) (by rfl)) (by intro list late; exact new list (by simp at late; omega))).then ?_
-  rintro _ ⟨locals, globals, objects, world⟩ ⟨one, m2, rfl, locals_is, objects_is, output_is, shares, sizes, one_there⟩
-  dsimp only at locals_is objects_is output_is
-  subst locals_is objects_is output_is
+  refine Calls.new (magnitude_is (n := 1) (by decide)) ?_
+  rintro _ m2 single
   limbs_do []
-  refine Calls.new (sum_is (x := 4611686018427387903) (y := 1) (by exact below.anywhere.later _) one_there.anywhere (fits_word (by decide)) (fits_limb (by decide))) ?_
+  refine Calls.new (sum_is (x := 4611686018427387903) (y := 1) (by exact below.anywhere.later _) (by exact single.anywhere) (fits_word (by decide)) (fits_limb (by decide))) ?_
   rintro _ m3 whole
   limbs_do []
   have whole := whole.among (other := among) fun _ _ late => new _ (by simp at late ⊢; omega)
-  refine ⟨_, m1 ++ (m2 ++ m3), rfl, rfl, by simp [State.share], rfl, fun key one two => ?_, ⟨fun value is => ?_, fun value is => ?_⟩, whole⟩
-  · simp [State.share, lookup_replaced, two]; exact shares key one two
-  · simp only [State.share, lookup_replaced] at is; exact (sizes.one value (by simpa using is)).later m3
+  refine ⟨_, m1 ++ (m2 ++ m3), rfl, rfl, by simp [State.share], rfl, fun key other => ?_, ⟨fun value is => ?_⟩, whole⟩
+  · simp [State.share, lookup_replaced, other]
   · simp only [State.share, lookup_replaced, ite_true, Option.some.injEq] at is; exact is ▸ whole
 /-- What the limbs from the top down are worth so far, with a sign. -/
 theorem worth_drop (limbs : List Nat) (place : Nat) : worth (limbs.drop place) ≤ worth limbs := by

@@ -63,7 +63,7 @@ theorem quantified_even (key : String) (form : Form) (id : Int) (binder : String
   | n + 1, low => simp at low
 theorem constants_even : ∀ constant ∈ checker_constants, constant.Even := by
   simp only [checker_constants, List.forall_mem_cons]
-  refine ⟨sized_even _ _ _, sized_even _ _ _, sized_even _ _ _, ⟨fun n => rfl, fun places n => .object (range_at (at_ := 0) (by simp)), fun places n at_ low => ?_⟩, ⟨fun n => rfl, fun places n => Level.held_itself _, fun places n at_ low => absurd low (by simp)⟩,
+  refine ⟨sized_even _ _ _, sized_even _ _ _, sized_even _ _ _, sized_even _ _ _, ⟨fun n => rfl, fun places n => .object (range_at (at_ := 0) (by simp)), fun places n at_ low => ?_⟩, ⟨fun n => rfl, fun places n => Level.held_itself _, fun places n at_ low => absurd low (by simp)⟩,
     ⟨fun n => rfl, fun places n => .object (range_at (at_ := 0) (by simp)), fun places n at_ low => ?_⟩, quantified_even _ _ _ _, quantified_even _ _ _ _, ⟨fun n => rfl, fun places n => .object (range_at (at_ := 0) (by simp)), fun places n at_ low => ?_⟩, by simp⟩
   · match at_, low with
     | 0, _ => exact ⟨_, _, rfl, rfl, .record _ (.cons (.case _ (.cons (Level.held_itself _) .nil)) (.cons (.int _) (.cons (.int _) (.cons (.truth _) (.cons (.truth _) .nil)))))⟩
@@ -79,11 +79,10 @@ rests_on constants_even
 
 /-! ### A program's start -/
 
-/-- What a program has when it makes its first environment: the zero and the table of rows, which its first statements share, and none of
+/-- What a program has when it makes its first environment: the table of rows, which its first statements share, and none of
 the constants yet. -/
 structure Primed (state : State) : Prop where
   bounded : state.bounded
-  none : ∃ value, state.globals.lookup (shared% "ZERO" ∈ "divided (Magnitude, Magnitude) -> Division") = some value ∧ Whole state.objects 0 value
   rows : ∃ rows, state.globals.lookup (shared% "TEXT_ROWS" ∈ "row_step (Checker, text, list<Term>) -> Term?") = some rows ∧ TextRows state.objects rows
   unset : ∀ constant ∈ checker_constants, state.globals.lookup constant.key = .none
 theorem Primed.warm (h : Primed state) : (∃ theirs, Forms.Alike checker_constants theirs (List.range state.objects.length) state (state.warm checker_constants)) ∧
@@ -92,13 +91,12 @@ theorem Primed.warm (h : Primed state) : (∃ theirs, Forms.Alike checker_consta
   obtain ⟨alike, others, ⟨more, grown⟩, each⟩ := (Forms.Alike.itself (constants := checker_constants) h.bounded).warms checker_constants (fun _ is => is) constants_even constants_single fun c is => ⟨h.unset c is, h.unset c is⟩
   have sees : Sees state.objects (state.warm checker_constants).objects := by rw [grown]; exact Sees.more _
   generalize state.warm checker_constants = warm at *
-  obtain ⟨zero, zero_is, zero_⟩ := h.none
   obtain ⟨rows, rows_is, rows_⟩ := h.rows
   have whole : ∀ {n : Nat} {limbs : List Nat} {at_ : Nat}, worth limbs = n → Bounded limbs → Topped limbs → (∀ (place : Nat) object, (sized_objects limbs at_)[place]? = some object → warm.objects[at_ + place]? = some object) → Whole warm.objects n (.object (at_ + 1)) :=
     fun is bounded topped there => ⟨_, ⟨_, _, rfl, there 1 _ rfl, there 0 _ rfl, trivial⟩, is, bounded, topped⟩
   simp only [checker_constants, List.forall_mem_cons, sized] at each
-  obtain ⟨⟨a, a_is, a_⟩, ⟨b, b_is, b_⟩, ⟨c, c_is, c_⟩, ⟨d, d_is, d_⟩, ⟨e, e_is, e_⟩, ⟨f, f_is, f_⟩, ⟨g, g_is, g_⟩, ⟨i, i_is, i_⟩, ⟨j, j_is, j_⟩, -⟩ := each
-  refine ⟨alike, ⟨⟨zero, (others _ (by decide)).trans zero_is, zero_.seen sees⟩, ⟨_, a_is, whole (by decide) (by simp [Bounded]) (by simp [Topped]) a_⟩, ⟨_, b_is, whole (by decide) (by simp [Bounded]) (by simp [Topped]) b_⟩,
+  obtain ⟨⟨z, z_is, z_⟩, ⟨a, a_is, a_⟩, ⟨b, b_is, b_⟩, ⟨c, c_is, c_⟩, ⟨d, d_is, d_⟩, ⟨e, e_is, e_⟩, ⟨f, f_is, f_⟩, ⟨g, g_is, g_⟩, ⟨i, i_is, i_⟩, ⟨j, j_is, j_⟩, -⟩ := each
+  refine ⟨alike, ⟨⟨_, z_is, whole (by decide) (by simp [Bounded]) (by simp [Topped]) z_⟩, ⟨_, a_is, whole (by decide) (by simp [Bounded]) (by simp [Topped]) a_⟩, ⟨_, b_is, whole (by decide) (by simp [Bounded]) (by simp [Topped]) b_⟩,
     ⟨_, c_is, whole (by decide) (by simp [Bounded]) (by simp [Topped]) c_⟩, ⟨_, d_is, ⟨_, _, _, rfl, d_ 0 _ rfl, rfl⟩⟩, e_is, ⟨_, g_is, ⟨_, rfl, g_ 0 _ rfl⟩⟩, ⟨_, i_is, ⟨_, rfl, i_ 0 _ rfl⟩⟩⟩, ⟨⟨_, f_is, f_ 0 _ rfl⟩, _, j_is, j_ 0 _ rfl⟩, rows, (others _ (by decide)).trans rows_is, rows_.seen sees⟩
 rests_on Primed.warm
 

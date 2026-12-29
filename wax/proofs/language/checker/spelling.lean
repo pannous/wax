@@ -262,8 +262,8 @@ theorem spelled_comes {term : Term} {value : Value} {state : State} (h : Stands 
 theorem numeral_rule_comes (whole : world.Whole) (depth : Nat) {term : Term} {x : Value} {state : State} (h : Stands world types s state.objects) (shares : state.globals = s.shared) (hx : Held (s.seen state.objects) term x)
     (literal : (∃ number, term = .numeral number) ∨ ∃ limbs, term = .large limbs) :
     Calls (checking depth) (key% "numeral_rule (Checker, Term) -> Checked") [.object s.checker, x] state (Comes world types s state (Judgement world s.names term)) := by
-  obtain ⟨nought, zero_kept, zero⟩ := h.constants.none
-  rw [← shares] at zero_kept
+  obtain ⟨nought, zero, zero_kept⟩ := h.zero_kept
+  have zero_kept := zero_kept state shares
   have spelled : ∀ locals, Calls exported (key% "whole_of (Term) -> Magnitude?") [x] (State.mk locals state.globals state.objects state.world) (Comes world types s (State.mk locals state.globals state.objects state.world) fun _ objects value =>
       ∃ address, value = .object address ∧ ((∃ n, Whole objects n value) ∨ ∃ limbs list, term = .large limbs ∧ objects[address]? = some (.record "Magnitude" [("limbs", .object list)]) ∧ objects[list]? = some (.list (limbs.map .int)))) := fun locals => by
     obtain ⟨shape, shaped, reads⟩ := hx.sight hide_sees
@@ -288,7 +288,7 @@ theorem numeral_rule_comes (whole : world.Whole) (depth : Nat) {term : Term} {x 
   straight []
   onward spelled _
   rintro _ _ ⟨types1, objects1, rfl, since1, address, rfl, either⟩
-  straight [↓(size_forced _).calls, zero_kept]
+  straight [↓(size_forced _).calls, ↓zero_kept]
   have zero := zero.seen since1.sees
   have summed : ∀ locals, Calls exported (key% "sum (Magnitude, Magnitude) -> Magnitude") [.object address, nought] (State.mk locals state.globals objects1 state.world) (Comes world types1 s (State.mk locals state.globals objects1 state.world) fun _ objects value => Spells term objects value) := fun locals => by
     rcases either with ⟨n, size⟩ | ⟨limbs, list, rfl, record, there⟩

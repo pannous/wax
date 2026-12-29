@@ -19,7 +19,7 @@ variable {state now : State} {bigs : List Int} {list places : Nat} {values bucke
 theorem Keeping.sized (keeping : Keeping state bigs list places values buckets) (more : state.objects <+: now.objects) (shares : Shares state now) (sizes : Sizes now (· ∉ list :: places :: buckets)) : Keeping now bigs list places values buckets := by
   obtain ⟨added, grown⟩ := more
   obtain ⟨list_is, places_is, values_there, buckets_there, length, each, fits, once, spread, apart, _⟩ := keeping
-  refine ⟨(shares _ (by decide) (by decide)).trans list_is, (shares _ (by decide) (by decide)).trans places_is, grown ▸ kept _ values_there, grown ▸ kept _ buckets_there, length, fun place n is => ?_, fits, once, ?_, apart, sizes⟩
+  refine ⟨(shares _ (by decide)).trans list_is, (shares _ (by decide)).trans places_is, grown ▸ kept _ values_there, grown ▸ kept _ buckets_there, length, fun place n is => ?_, fits, once, ?_, apart, sizes⟩
   · obtain ⟨big, here, big_n, signed⟩ := each place n is
     exact ⟨big, here, big_n, grown ▸ signed.later added⟩
   · exact spread.imp id fun ⟨all, held⟩ => ⟨all, fun hash bucket is => grown ▸ kept _ (held hash bucket is)⟩
@@ -36,7 +36,7 @@ theorem Keeping.own (keeping : Keeping state bigs list places values buckets) : 
   · obtain ⟨hash, is⟩ := List.getElem?_of_mem held
     exact ⟨_, lists hash address is⟩
 theorem Sizes.moved {among other : Nat → Prop} (sizes : Sizes state among) (globals : now.globals = state.globals) (moves : ∀ n value, Whole state.objects n value among → Whole now.objects n value other) : Sizes now other :=
-  ⟨fun value there => moves _ _ (sizes.one value (globals ▸ there)), fun value there => moves _ _ (sizes.past value (globals ▸ there))⟩
+  ⟨fun value there => moves _ _ (sizes.past value (globals ▸ there))⟩
 theorem Keeping.grown (keeping : Keeping state bigs list places values buckets) (more : state.objects <+: now.objects) (globals : now.globals = state.globals) : Keeping now bigs list places values buckets := keeping.sized more (.same globals) (keeping.sizes.grown more globals)
 /-- The lists for the places, made when the first big int comes. -/
 theorem Keeping.spread_out (keeping : Keeping state bigs list places values buckets) (none : bigs = []) (globals : now.globals = state.globals)

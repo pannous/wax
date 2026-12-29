@@ -83,11 +83,6 @@ theorem list_is_ {objects : List Object} {texts : List String} {value : Value} (
 /-- Whether a state is one the theorems start from. -/
 def _root_.Language.Forms.State.primed (state : State) : Bool :=
   heldHoused state.objects.length state.locals && state.objects.all (objectHoused state.objects.length) && heldHoused state.objects.length state.globals && checker_constants.all (fun constant => (state.globals.lookup constant.key).isNone) &&
-  (match state.globals.lookup (shared% "ZERO" ∈ "divided (Magnitude, Magnitude) -> Division") with
-    | some (.object address) => match state.objects[address]? with
-      | some (.record "Magnitude" [("limbs", limbs)]) => list_is state.objects [] limbs
-      | _ => false
-    | _ => false) &&
   (match state.globals.lookup (shared% "TEXT_ROWS" ∈ "row_step (Checker, text, list<Term>) -> Term?") with
     | some (.object address) => match state.objects[address]? with
       | some (.record "map<text, text>" [("keys", keys), ("values", values), ("slots", slots)]) =>
@@ -96,13 +91,8 @@ def _root_.Language.Forms.State.primed (state : State) : Bool :=
     | _ => false)
 theorem _root_.Language.Forms.State.primed_is {state : State} (h : state.primed = true) : Primed state := by
   simp only [Forms.State.primed, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨locals, objects⟩, globals⟩, unset⟩, zero⟩, rows⟩ := h
-  refine ⟨⟨heldHoused_like locals, fun object is => objectHoused_like (List.all_eq_true.mp objects object is), fun key value known => housed_like (lookup_among known globals)⟩, ?_, ?_, fun constant is => by simpa using List.all_eq_true.mp unset constant is⟩
-  · split at zero <;> try (cases zero; done)
-    split at zero <;> try (cases zero; done)
-    next known _ _ there =>
-      obtain ⟨list, rfl, limbs⟩ := list_is_ zero
-      exact ⟨_, known, [], ⟨_, _, rfl, there, limbs, trivial⟩, rfl, by simp [Bounded], by simp [Topped]⟩
+  obtain ⟨⟨⟨⟨locals, objects⟩, globals⟩, unset⟩, rows⟩ := h
+  refine ⟨⟨heldHoused_like locals, fun object is => objectHoused_like (List.all_eq_true.mp objects object is), fun key value known => housed_like (lookup_among known globals)⟩, ?_, fun constant is => by simpa using List.all_eq_true.mp unset constant is⟩
   · split at rows <;> try (cases rows; done)
     split at rows <;> try (cases rows; done)
     next known _ _ _ _ there =>

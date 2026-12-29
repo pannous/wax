@@ -5,8 +5,7 @@ open Language.Forms
 set_option maxRecDepth 100000
 set_option maxHeartbeats 8000000
 
-theorem divided_makes {x y : Nat} {one two nought : Value} (state : State) (first : Whole state.objects x one) (second : Whole state.objects y two) (some_divisor : 0 < y)
-    (zero_kept : state.globals.lookup (shared% "ZERO" ∈ "divided (Magnitude, Magnitude) -> Division") = some nought) (is_zero : Whole state.objects 0 nought) :
+theorem divided_makes {x y : Nat} {one two : Value} (state : State) (first : Whole state.objects x one) (second : Whole state.objects y two) (some_divisor : 0 < y) :
     Calls exported (key% "divided (Magnitude, Magnitude) -> Division") [one, two] state (Right fun value after => ∃ more quotient rest address, value = .object address ∧ after = { state with objects := state.objects ++ more } ∧
       ∀ before : List Object, before.length = state.objects.length → (before ++ more)[address]? = some (.record "Division" [("quotient", quotient), ("rest", rest)]) ∧ Whole (before ++ more) (x / y) quotient ∧ Whole (before ++ more) (x % y) rest) := by
   obtain ⟨xs, xsized, rfl, xbounded, xtopped⟩ := id first
@@ -43,10 +42,26 @@ theorem divided_makes {x y : Nat} {one two nought : Value} (state : State) (firs
   obtain ⟨d, dl, rfl, drecord, dhere, _⟩ := id dsized
   straight [part_is drecord, List.lookup]
   refine (int_list_count (State.mk _ _ _ _) (by exact dhere) _).mpr ?_
-  straight [digits_count, zero_kept]
-  onward product_makes (State.mk _ _ _ _) (by exact ((first.later more1).later more2).later _) (by exact (scale_is.later more2).later _)
-  rintro number _ ⟨more3, rfl, number_made⟩
-  obtain ⟨ns, nsized, nworth, nbounded, -⟩ := number_made _ rfl
+  straight [digits_count]
+  refine (magnitude_makes _ _ _).mpr ?_
+  straight []
+  onward product_makes (State.mk _ _ _ _) (by exact ((((first.later more1).later more2).later _).later _).later _) (by exact (((scale_is.later more2).later _).later _).later _)
+  rintro number _ ⟨beyond, rfl, number_made⟩
+  obtain ⟨from_, from_is⟩ : ∃ from_, from_ = state.objects.length + more1.length + more2.length := ⟨_, rfl⟩
+  obtain ⟨more3, more3_is⟩ : ∃ more3, more3 = [Object.list []] ++ [Object.record "Magnitude" [("limbs", .object (from_ + 1))]] ++ beyond := ⟨_, rfl⟩
+  obtain ⟨nought, nought_is⟩ : ∃ nought, nought = Value.object (from_ + 1 + 1) := ⟨_, rfl⟩
+  have is_zero (before : List Object) (long : before.length = (state.objects ++ more1 ++ more2 ++ [Object.list []]).length) : Whole (before ++ more3) 0 nought := by
+    have long : before.length = from_ + 1 := by rw [long, from_is]; simp only [List.length_append, List.length_singleton]
+    refine ⟨[], ⟨_, from_ + 1, nought_is, ?_, ?_, trivial⟩, by simp [worth], by simp [Bounded], by simp [Topped]⟩ <;> rw [more3_is, ← long]
+    · simp
+    · simp [Listed, digits]
+  have together : state.objects ++ more1 ++ more2 ++ [Object.list []] ++ [Object.list []] ++ [Object.record "Magnitude" [("limbs", .object (state.objects.length + more1.length + more2.length + 1))]] ++ beyond =
+      state.objects ++ more1 ++ more2 ++ [Object.list []] ++ more3 := by rw [more3_is, from_is]; simp only [List.append_assoc]
+  have number_made := number_made _ rfl
+  rw [together] at number_made
+  simp only []
+  rw [together, ← from_is, ← nought_is, from_is]
+  obtain ⟨ns, nsized, nworth, nbounded, -⟩ := number_made
   obtain ⟨n, nl, rfl, nrecord, nhere, _⟩ := id nsized
   straight [part_is nrecord, List.lookup]
   onward int_list_reversed (State.mk _ _ _ _) (by exact nhere)
@@ -75,7 +90,9 @@ theorem divided_makes {x y : Nat} {one two nought : Value} (state : State) (firs
   have listed : (state.objects ++ more1 ++ more2 ++ [Object.list []] ++ more3 ++ more4)[changing]? = some (.list []) := by
     simp only [List.append_assoc (state.objects ++ more1 ++ more2)]
     rw [List.getElem?_append_right (by omega), show changing - (state.objects ++ more1 ++ more2).length = 0 by omega]; simp
-  have nought_firm : Firm changing (state.objects ++ more1 ++ more2 ++ [Object.list []] ++ more3 ++ more4) 0 nought := by rw [base]; exact is_zero.firm _ _ (by omega)
+  have nought_firm : Firm changing (state.objects ++ more1 ++ more2 ++ [Object.list []] ++ more3 ++ more4) 0 nought :=
+    (firm_made (List.getElem?_eq_some_iff.mp (show (state.objects ++ more1 ++ more2 ++ [Object.list []])[changing]? = _ by
+      rw [List.getElem?_append_right (by omega), show changing - (state.objects ++ more1 ++ more2).length = 0 by omega]; rfl)).1 is_zero).later _ (by simp only [List.length_append, List.length_singleton]; omega)
   have scaled_some : 0 < worth ys * s := Nat.mul_pos some_divisor scales
   generalize scaled_is : worth ys * s = scaled at *
   have ds_some : 0 < ds.length := by rw [← dworth] at scaled_some; cases ds with | nil => simp [worth] at scaled_some | cons => simp

@@ -192,7 +192,7 @@ noncomputable def statementsPlace : Nat := (emitted.whole.exports.findSome? fun
   | ⟨name, .FUNC x⟩ => if name = "warp/start" then some x.toNat else none
   | _ => none).getD 0
 noncomputable def beginning : func := (emitted.whole.funcs[statementsPlace - 2]?).getD ⟨0, [], []⟩
-abbrev firsts : Form := .block (exported.statements.take 3)
+abbrev firsts : Form := .block (exported.statements.take 2)
 noncomputable def opening : Option Read := reads (moduleOf exported module.runtime.places module.runtime.entries) [] beginning.locals.length .nothing 1000 false [] [] [firsts] beginning.body
 omit [Hosted] in theorem opening_there : opening.isSome = true := by decide +kernel
 noncomputable def begunRead : Read := opening.get opening_there
@@ -200,19 +200,18 @@ noncomputable def firstType : Ty := begunRead.1.headD .nothing
 /-- The code of the function past them. -/
 noncomputable def further : List instr := begunRead.2.2.drop (dropped firstType).length
 theorem opening_is : opening = some ([firstType], begunRead.2.1, dropped firstType ++ further) := by computed
-/-- What they leave: the size of no int's zero, and the lists of the big ints kept and of their places. -/
+/-- What they leave: the lists of the big ints kept and of their places. -/
 def variables (world : Language.Host.World) : State where
   world
-  globals := [(shared% "kept_places", .object 3), (shared% "kept_bigs", .object 2), (shared% "ZERO", .object 1)]
-  objects := [.list [], .record "Magnitude" [("limbs", .object 0)], .list [], .list []]
-theorem firsts_give : Give Kernel.inWords { world } [firsts] (variables world) [.object 3] := ⟨40, by rfl⟩
+  globals := [(shared% "kept_places", .object 1), (shared% "kept_bigs", .object 0)]
+  objects := [.list [], .list []]
+theorem firsts_give : Give Kernel.inWords { world } [firsts] (variables world) [.object 1] := ⟨40, by rfl⟩
 theorem variables_number : Kernel.Runtime.Numbering (variables world) [] :=
-  ⟨2, 3, [], [], .object 1, ⟨rfl, rfl, rfl, rfl, rfl, fun _ _ is => (nomatch is), fun _ is => (nomatch is), .nil, .inl ⟨rfl, rfl⟩, by decide, ⟨fun _ is => (nomatch is), fun _ is => (nomatch is)⟩⟩, rfl,
-    [], ⟨1, 0, rfl, rfl, rfl, by decide⟩, rfl, fun _ is => (nomatch is), fun _ is => (nomatch is)⟩
+  ⟨0, 1, [], [], rfl, rfl, rfl, rfl, rfl, fun _ _ is => (nomatch is), fun _ is => (nomatch is), .nil, .inl ⟨rfl, rfl⟩, by decide, ⟨fun _ is => (nomatch is)⟩⟩
 theorem beginning_is : emitted.whole.funcs[statementsPlace - 2]? = some ⟨beginning.typeidx_, beginning.locals, beginning.body⟩ := by computed
 
 /-- The other statements, and the reading of their code. -/
-abbrev others : Form := .block (exported.statements.drop 3)
+abbrev others : Form := .block (exported.statements.drop 2)
 noncomputable def closing : Option Read := reads (moduleOf exported module.program.places module.program.entries) [] beginning.locals.length .nothing 1000 true [] [] [others] further
 omit [Hosted] in theorem closing_there : closing.isSome = true := by decide +kernel
 noncomputable def otherRead : Read := closing.get closing_there

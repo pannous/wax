@@ -84,7 +84,7 @@ theorem added_is {n m : Int} {one two : Value} {state : State} (first : Counted 
       refine New.grown (by simp) ?_
       simpa using Counted.made (negative := s) whole (by cases s <;> cases t <;> simp [signed] at same ⊢ <;> omega)
 /-- A quotient toward zero and what is left, as a list of the two. -/
-theorem truncated_is {n m : Int} {one two : Value} {state : State} (first : Counted state.objects n one) (second : Counted state.objects m two) (some_m : m ≠ 0) (kept_zero : ZeroKept state)
+theorem truncated_is {n m : Int} {one two : Value} {state : State} (first : Counted state.objects n one) (second : Counted state.objects m two) (some_m : m ≠ 0)
     (nfits : Fits (n.natAbs * 1000000000)) (mfits : Fits (m.natAbs * 1000000000 * 1000000000)) :
     Calls inWords (key% "truncated (Big, Big) -> list<Big>") [one, two] state (New state fun objects value =>
       ∃ list quotient rest, value = .object list ∧ objects[list]? = some (.list [quotient, rest]) ∧ Counted objects (n.tdiv m) quotient (state.objects.length ≤ ·) ∧ Counted objects (n.tmod m) rest (state.objects.length ≤ ·)) := by
@@ -94,7 +94,7 @@ theorem truncated_is {n m : Int} {one two : Value} {state : State} (first : Coun
   have some_y : 0 < y := by apply Nat.pos_of_ne_zero; rintro rfl; cases t <;> simp [signed] at some_m
   refine Calls.of_does (function := _) (by known) (by rfl) ?_
   limbs_do [State.part, Object.fields, arecord, brecord]
-  refine Calls.new (divided_is (x := x) (y := y) (by exact awhole) (by exact bwhole) some_y (by exact kept_zero) nfits mfits) ?_
+  refine Calls.new (divided_is (x := x) (y := y) (by exact awhole) (by exact bwhole) some_y nfits mfits) ?_
   rintro _ more ⟨d, u, v, rfl, drecord, uwhole, vwhole⟩
   have arecord' := kept more arecord
   have brecord' := kept more brecord
