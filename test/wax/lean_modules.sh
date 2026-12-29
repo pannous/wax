@@ -40,22 +40,37 @@ module_emitted() {
 	sed "s|\"\.\./\.\./|\"$(dirname "$wax")/wax-seed/|" "$language/$1.wax" >"$modules/$1.wax"
 	(cd "$modules" && "$wax" build --wasm --whole-library "$1.wax") >"$modules/$1.said" 2>&1
 }
-# the program that program_read.lean reads whole: its forms as terms_forms, its emitted module as program.mod.wasm, its
-# functions read by modules program_part_<n>, one after the other
-PROGRAM_STRETCHES=8  # READ_IN_PARTS over PARTS_AT_ONCE (wasm/checks.lean); one too few and program_read finds a part missing
+# a module's functions read by modules <name>_part_<n>, one after the other, and <name>_parts importing them all: what <name>_code
+# has looked up of the theorem named, for this side of the module
+READ_STRETCHES=8  # READ_IN_PARTS over PARTS_AT_ONCE (wasm/checks.lean); one too few and the last theorem finds a part missing
+parts_read() {
+	local name=$1 theorem=$2 side=$3 at part
+	large+=("${name}_code")
+	for ((at = 0; at < READ_STRETCHES; at++)); do
+		part=${name}_part_$at
+		large+=("$part")
+		printf '%s\n' "import ${name}_code" 'namespace Language.Wasm' 'variable [Hosted]' "compiled_parts $theorem : $side at $at" 'end Language.Wasm' >"$modules/$part.lean"
+	done
+	printf 'import %s\n' "${large[@]}" | /usr/bin/grep "${name}_part_" >"$modules/${name}_parts.lean"
+}
+# the program that program_read.lean reads whole: its forms as terms_forms, its emitted module as program.mod.wasm
 program_read() {
-	local at part
 	forms_module "$1" terms_forms
 	[ "$wasm_checked" ] || return 0
 	module_emitted "$1" && mv "$modules/$1.mod.wasm" "$modules/program.mod.wasm" || return 1
 	cp "$language/wasm/program_code.lean" "$modules/"
-	large+=(program_code)
-	for ((at = 0; at < PROGRAM_STRETCHES; at++)); do
-		part=program_part_$at
-		large+=("$part")
-		printf '%s\n' 'import program_code' 'namespace Language.Wasm' 'variable [Hosted]' "compiled_parts program_compiles : module.program at $at" 'end Language.Wasm' >"$modules/$part.lean"
-	done
-	printf 'import %s\n' "${large[@]}" | /usr/bin/grep program_part_ >"$modules/program_parts.lean"
+	parts_read program program_compiles module.program
+}
+# the tool `wax verify` as it is shipped beside the compiler, joined with the types module it imports and read against terms_forms,
+# with the tags its own program gives the cases and classes
+shipped_read() {
+	local shipped="$(dirname "$wax")/wax-seed" library
+	library=$(cd "$shipped" && ls types-*.wasm) && cp "$shipped/verify.wasm" "$shipped/$library" "$modules/" || return 1
+	forms_exported ../../prove/verify >"$folder/verify.forms.lean" || return 1
+	{ printf '%s\n' 'import forms' 'set_option maxRecDepth 100000' 'namespace Shipped' 'open Language.Forms'; /usr/bin/grep -E '^def exported_(cases|classes) ' "$folder/verify.forms.lean"; echo 'end Shipped'; } >"$modules/shipped_tags.lean"
+	printf '%s\n' 'import decoded' 'import terms_forms' 'import shipped_tags' 'namespace Language.Wasm' 'open Language.Forms' 'variable [Hosted]' \
+		"compiled_functions shipped \"verify.wasm\" with \"$library\" of Shipped" 'compiled_looked shipped_compiles : shipped.program' 'end Language.Wasm' >"$modules/shipped_code.lean"
+	parts_read shipped shipped_compiles shipped.program
 }
 # every module of the folder built after those it imports; what Lean says of one is in <module>.said
 modules_built() (
