@@ -6,7 +6,7 @@ The files of the folder at commit `25709fd`, copied to an empty folder without `
 |---|---|
 | `lake build` (2441 jobs) | 0 |
 | `python3 take_rules.py --check` | 0 |
-| `lean` 4.34.1 on `came_promises.lean`, `came_linked.lean`, `licensed_links.lean` and `licensed_patterns.lean` beside `history.lean` | runs still, no result yet |
+| `lean` 4.34.1 on `came_promises.lean`, `came_linked.lean`, `licensed_links.lean` and `licensed_patterns.lean`, `import history` in the place of `import rules_taken`, and on the modules they stand on, the checker's forms among them (209 in all) | 0 |
 
 ## What a search of the sources finds
 
@@ -444,4 +444,16 @@ info: counted_example.lean:452:0: 'Language.Kernel.counted_proves_no_falsehood' 
  Cardinal.exists_inaccessibles,
  Classical.choice,
  Quot.sound]
+```
+
+## What Lean 4.34.1 prints of the four
+
+No error and no `sorry` in any of the 209. The folder's own files print no warning; 54 of the checker's modules do, which are left out here.
+
+```
+'Language.Kernel.World.Came.quotient_kept' depends on axioms: [propext]
+'Language.Kernel.World.Came.linked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.LicensedBlock.links_right' depends on axioms: [propext, Quot.sound]
+'Language.Kernel.LicensedBlock.pattern_far' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.Pattern.written_writes' depends on axioms: [propext, Classical.choice, Quot.sound]
 ```
