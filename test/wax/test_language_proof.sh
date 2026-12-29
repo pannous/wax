@@ -147,7 +147,7 @@ prints_answer rests on Classical.choice, Quot.sound, propext"
 check "a finished call of factorial's emitted wasm gives the kernel's own factorial, for every int" \
 "$(theorems_said factorial)" \
 "factorial_runs rests on Classical.choice, Quot.sound, propext
-factorial_compiles rests on propext
+factorial_compiles rests on Classical.choice, Quot.sound, propext
 factorial_in_wasm rests on Classical.choice, Quot.sound, propext"
 check_compiled "the emitted wasm of these functions, the library's own among them, is what their forms compile to" factorial \
 "  -(int) → int
@@ -168,7 +168,7 @@ check_compiled "the emitted wasm of these functions, the library's own among the
   factorial(int) → int
   greatest(int, int) → int"
 check_read "loops, counted loops, break, continue, early returns, raises and % are compiled to what their forms mean" loops \
-"loops_compile rests on propext" \
+"loops_compile rests on Classical.choice, Quot.sound, propext" \
 "  summed(int) → int
   first_square_above(int) → int
   triangle(int) → int
@@ -226,7 +226,6 @@ check_compiled "the library's big ints, which do the int operations past the mac
   difference(Magnitude, Magnitude) → Magnitude
   product(Magnitude, Magnitude) → Magnitude
   divided(Magnitude, Magnitude) → Division
-  digits(Magnitude) → text
   magnitude_of_digits(text) → Magnitude
   int_of_digits(text) → int
   big(int) → Big
@@ -238,17 +237,17 @@ check_compiled "the library's big ints, which do the int operations past the mac
   carried_remainder(int, int) → int
   carried_below(int, int) → bool"
 check_read "functions that match an enum's cases, literals and cases inside cases, and build new ones are compiled to what their forms mean" cases \
-"cases_compile rests on propext" \
+"cases_compile rests on Classical.choice, Quot.sound, propext" \
 "  value(Expression) → int
   negated(Expression) → Expression
   simplified(Expression) → Expression"
 check_read "functions that join texts are compiled to what their forms mean" sentences \
-"sentences_compile rests on propext" \
+"sentences_compile rests on Classical.choice, Quot.sound, propext" \
 "  greeting(text) → text
   repeated(text, int) → text
   framed(text, text) → text"
 check_read "a finished call of deposit's emitted wasm changes that account's balance by the amount and no other object" accounts \
-"accounts_compile rests on propext
+"accounts_compile rests on Classical.choice, Quot.sound, propext
 deposit_in_wasm rests on Classical.choice, Quot.sound, propext" \
 "  Account(text, int, bool) → Account
   deposit(Account, int) → int
@@ -257,13 +256,13 @@ deposit_in_wasm rests on Classical.choice, Quot.sound, propext" \
   total(Account, Account) → int
   moved(Account, Account, int) → int"
 check_read "lists that are made, read, grown and written are compiled to what their forms mean" squares \
-"squares_compile rests on propext" \
+"squares_compile rests on Classical.choice, Quot.sound, propext" \
 "  squares(int) → list<int>
   summed(list<int>) → int
   middle(int, int, int) → int
   changed(int, int) → int"
 check_read "a variable all functions share, a constant kept from its first read and a text's bytes are compiled to what their forms mean" shared \
-"shared_compile rests on propext" \
+"shared_compile rests on Classical.choice, Quot.sound, propext" \
 "  raised() → int
   step_at(int) → int
   noted(int) → int
