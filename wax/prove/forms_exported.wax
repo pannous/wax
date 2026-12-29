@@ -52,8 +52,8 @@ pattern_lean(pattern: Node) as text? := match pattern {
 	Symbol(name) => if is_case(pattern) then case_pattern(pattern, []) else if text(pattern) == WILDCARD then ".any" else if names_any(pattern) then ".name ${key(pattern)}" else ø
 	_ => ø
 }
-/* A pattern of a Node's case is tried on the node inside its Meta wrappers (core/emit/patterns.wax seen), which no pattern
-   of the forms says: it is left without a meaning. */
+/* A pattern of a Node's case is tried on the node inside its Meta wrappers (core/emit/patterns.wax seen): a sieve says so,
+   a pattern does not. */
 sees_through(case: Node) as bool := text(case) != META_CASE and record_name(enum_declaring(records, case)) == NODE_TYPE
 case_pattern(case: Node, parts: list<Node>) as text? := {
 	if sees_through(case) { return ø }
@@ -61,12 +61,42 @@ case_pattern(case: Node, parts: list<Node>) as text? := {
 	if read.any(part => part == ø) { return ø }
 	".case ${word(case)} ${bracketed(read.compact())}"
 }
-match_lean(subject: Node, arms: list<Node>) as text := {
-	patterns = all_given(arms.map(arm => match arm {
-		Arm(pattern, result) => pattern_lean(pattern)
+# a pattern that asks for items of a list or looks inside a Node's Meta; ø where it asks for more than that
+sieve_lean(pattern: Node) as text? := {
+	whole = pattern_lean(pattern)
+	if whole != ø { return ".whole (${whole})" }
+	match pattern {
+		Call(called, parts) => if is_case(called) and not has_fact(pattern, INVERSE) and not has_fact(pattern, Fact.UnionPart) then case_sieve(called, parts) else ø
+		Symbol(name) => if is_case(pattern) then case_sieve(pattern, []) else ø
+		List(items, Square, separator) => if has_fact(pattern, Fact.UnionPart) then ø else list_sieve(items)
 		_ => ø
-	})) ?? return other("Case")
-	".fits ${part(subject)} ${bracketed(patterns)} ${listed(arms.map(arm => match arm { Arm(pattern, result) => result; _ => arm }))}"
+	}
+}
+sieves_lean(patterns: list<Node>) as text? := {
+	read = patterns.map(sieve_lean)
+	if read.any(part => part == ø) then ø else bracketed(read.compact())
+}
+case_sieve(case: Node, parts: list<Node>) as text? := {
+	read = sieves_lean(parts) ?? return ø
+	record = enum_declaring(records, case)
+	through = if sees_through(case) then "(some ${quoted(place_key(case_name(node_case(record, META_CASE))))})" else "none"
+	".case ${word(case)} ${through} ${read}"
+}
+# the items before the rest, the name that holds the rest, and the items after it
+list_sieve(items: list<Node>) as text? := {
+	rest_at = (1 to #items).find(at => rest_named(items#at) != ø) ?? return ".list ${sieves_lean(items) ?? return ø} none []"
+	before = sieves_lean(items[0 .. rest_at - 1]) ?? return ø
+	after = sieves_lean(items[rest_at ..]) ?? return ø
+	rest = pattern_lean(rest_named(items#rest_at)!) ?? return ø
+	".list ${before} (some (${rest})) ${after}"
+}
+match_lean(subject: Node, arms: list<Node>) as text := {
+	asked = arms.map(arm => match arm { Arm(pattern, result) => pattern; _ => arm })
+	results = listed(arms.map(arm => match arm { Arm(pattern, result) => result; _ => arm }))
+	patterns = asked.map(pattern_lean)
+	if patterns.all(pattern => pattern != ø) { return ".fits ${part(subject)} ${bracketed(patterns.compact())} ${results}" }
+	sieves = sieves_lean(asked)
+	if sieves == ø then other("Case") else ".sifts ${part(subject)} ${sieves!} ${results}"
 }
 /* A function value is its function's key and what it captures, by the names its body reads. A λ's function takes the
    value first; here a call of the value gives it the captures instead. */

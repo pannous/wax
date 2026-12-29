@@ -42,7 +42,7 @@ functions_exported levels && { echo 'import Lean'; cat "$folder/levels.export.le
 if [ "$wasm_checked" ]; then
 	functions_exported factorial
 	module_read factorial "$folder/factorial.export.lean" "$language/integers.lean" "$language/factorial.lean"
-	for program in loops cases sentences accounts squares shared; do module_read "$program"; done
+	for program in loops cases matched sentences accounts squares shared; do module_read "$program"; done
 fi
 program_read terms
 modules_built
@@ -238,6 +238,10 @@ check_read "functions that match an enum's cases, literals and cases inside case
 "  value(Expression) → int
   negated(Expression) → Expression
   simplified(Expression) → Expression"
+check_read "functions that match lists by their first and last items, with what is between them, and cases by the lists and texts in them are compiled to what their forms mean" matched \
+"matched_compile rests on Classical.choice, Quot.sound, propext" \
+"  total(list<int>) → int
+  ends(Shape) → int"
 check_read "functions that join texts are compiled to what their forms mean" sentences \
 "sentences_compile rests on Classical.choice, Quot.sound, propext" \
 "  greeting(text) → text

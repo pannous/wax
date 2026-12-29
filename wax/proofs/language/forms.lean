@@ -14,6 +14,15 @@ inductive Pattern where
   | case (word : String) (parts : List Pattern)
 deriving Repr, Inhabited
 
+/-- What an arm of a match asks where no pattern says it: a list's first and last items each fit a sieve of their own, and those between
+    them, where a list has any there, are a new list that a name may hold; a value inside one of another case, as a node is inside those that
+    hold its facts, is looked at without that case. -/
+inductive Sieve where
+  | whole (pattern : Pattern)
+  | case (word : String) (inside : Option String) (parts : List Sieve)
+  | list (before : List Sieve) (rest : Option Pattern) (after : List Sieve)
+deriving Repr, Inhabited
+
 /-- A form after typing and erasure. Names are the places of their definitions, as the emitter reads them. -/
 inductive Form where
   | number (value : Int)
@@ -35,6 +44,8 @@ inductive Form where
   | case (word : String) (parts : List Form)
   /-- The result of the first of these patterns that the subject fits, its names holding their parts. -/
   | fits (subject : Form) (patterns : List Pattern) (results : List Form)
+  /-- The same for sieves. -/
+  | sifts (subject : Form) (sieves : List Sieve) (results : List Form)
   /-- A new instance of a class. -/
   | record (word : String) (fields : List String) (parts : List Form)
   | get (subject : Form) (field : String)
@@ -147,6 +158,99 @@ def Object.fields : Object → List (String × Value)
   | .record _ fields => fields
   | _ => []
 
+/-- What a name of a sieve holds: a part of the value, or the items of a new list. -/
+inductive Taken where
+  | value (value : Value)
+  | rest (items : List Value)
+mutual
+/-- The value inside those of this case, each the first part of the one around it. -/
+def Value.unwrapped (word : String) : Value → Value
+  | .case found parts => if found = word then Value.firstUnwrapped word parts else .case found parts
+  | value => value
+def Value.firstUnwrapped (word : String) : List Value → Value
+  | part :: _ => part.unwrapped word
+  | [] => .nothing
+end
+/-- What a pattern of a case looks at. -/
+def Value.within : Option String → Value → Value
+  | some around, value => value.unwrapped around
+  | none, value => value
+/-- The items a name of a list pattern holds. -/
+def Pattern.rests : Option Pattern → List Value → List (String × Taken)
+  | some (.name key), items => [(key, .rest items)]
+  | _, _ => []
+/-- Whether a list of this many items has one for each of these, and no more unless a rest may hold them. -/
+def enough (fixed : Nat) (rest : Option Pattern) (count : Nat) : Bool := if rest.isSome then fixed ≤ count else count == fixed
+/-- Whether a value fits a sieve, and what its names hold then; of a value that is no list a sieve for a list says nothing. -/
+inductive Fitting where
+  | fits (taken : List (String × Taken))
+  | no
+  | unsaid
+/-- Both fit, the second looked at only where the first does. -/
+def Fitting.and : Fitting → Fitting → Fitting
+  | .fits first, .fits more => .fits (first ++ more)
+  | .fits _, other => other
+  | other, _ => other
+/-- The items of the list a value is. -/
+def itemsAt (objects : List Object) : Value → Option (List Value)
+  | .object address => match objects[address]? with
+    | some (.list items) => some items
+    | _ => none
+  | _ => none
+mutual
+/-- How a value fits a sieve among these objects. -/
+def Sieve.held (objects : List Object) : Sieve → Value → Fitting
+  | .whole pattern, value => match pattern.held value with
+    | some held => .fits (held.map fun one => (one.1, .value one.2))
+    | none => .no
+  | .case word inside parts, value => match value.within inside with
+    | .case found values => if found = word then Sieve.allHeld objects parts values else .no
+    | _ => .no
+  | .list before rest after, value => match itemsAt objects value with
+    | some items => if enough (before.length + after.length) rest items.length then
+        (Sieve.allHeld objects before (items.take before.length)).and (.and (.fits (Pattern.rests rest ((items.drop before.length).take (items.length - (before.length + after.length)))))
+          (Sieve.allHeld objects after (items.drop (items.length - after.length))))
+      else .no
+    | none => .unsaid
+def Sieve.allHeld (objects : List Object) : List Sieve → List Value → Fitting
+  | [], [] => .fits []
+  | sieve :: sieves, part :: parts => (sieve.held objects part).and (Sieve.allHeld objects sieves parts)
+  | _, _ => .no
+end
+/-- How the value fits the first of these sieves it fits, and that one's result. -/
+def sifted (objects : List Object) : List Sieve → List Form → Value → Fitting × Form
+  | sieve :: sieves, result :: results, value => match sieve.held objects value with
+    | .no => sifted objects sieves results value
+    | fitting => (fitting, result)
+  | _, _, _ => (.no, .nothing)
+theorem Fitting.and_fits {one two : Fitting} {taken : List (String × Taken)} (h : one.and two = .fits taken) : ∃ first more, one = .fits first ∧ two = .fits more ∧ taken = first ++ more := by
+  cases one <;> cases two <;> cases h; exact ⟨_, _, rfl, rfl, rfl⟩
+theorem Sieve.held_whole {objects : List Object} {pattern : Pattern} {value : Value} {taken : List (String × Taken)} (h : (Sieve.whole pattern).held objects value = .fits taken) :
+    ∃ held, pattern.held value = some held ∧ taken = held.map fun one => (one.1, .value one.2) := by
+  simp only [Sieve.held] at h
+  split at h <;> cases h; exact ⟨_, ‹_›, rfl⟩
+theorem Sieve.held_case {objects : List Object} {inside : Option String} {parts : List Sieve} {value : Value} {taken : List (String × Taken)} (h : (Sieve.case word inside parts).held objects value = .fits taken) :
+    ∃ values, value.within inside = .case word values ∧ Sieve.allHeld objects parts values = .fits taken := by
+  simp only [Sieve.held] at h
+  split at h
+  · next is =>
+    split at h
+    · next same => exact ⟨_, same ▸ is, h⟩
+    · cases h
+  · cases h
+theorem Sieve.held_list {objects : List Object} {before after : List Sieve} {rest : Option Pattern} {value : Value} {taken : List (String × Taken)} (h : (Sieve.list before rest after).held objects value = .fits taken) :
+    ∃ items first last, itemsAt objects value = some items ∧ enough (before.length + after.length) rest items.length = true ∧
+      Sieve.allHeld objects before (items.take before.length) = .fits first ∧ Sieve.allHeld objects after (items.drop (items.length - after.length)) = .fits last ∧
+      taken = first ++ (Pattern.rests rest ((items.drop before.length).take (items.length - (before.length + after.length))) ++ last) := by
+  simp only [Sieve.held] at h
+  split at h <;> try cases h
+  next there =>
+  split at h <;> try cases h
+  next fit =>
+  obtain ⟨_, _, one, more, rfl⟩ := Fitting.and_fits h
+  obtain ⟨_, _, same, two, rfl⟩ := Fitting.and_fits more
+  cases same; exact ⟨_, _, _, there, fit, one, two, rfl⟩
+
 /-- What a run changes: the variables of the function that runs, the program's own, the objects, and what it shares with the host. -/
 structure State where
   locals : List (String × Value) := []
@@ -191,6 +295,11 @@ def State.share (state : State) (key : String) (value : Value) : State := { stat
 def State.hold (state : State) (held : List (String × Value)) : State := held.foldl (fun state (key, value) => state.write key value) state
 def State.made (state : State) (object : Object) : State × Outcome :=
   ({ state with objects := state.objects ++ [object] }, .value (.object state.objects.length))
+/-- One name given what it holds, a rest as a new list. -/
+def State.take (state : State) (key : String) : Taken → State
+  | .value value => state.write key value
+  | .rest items => (state.made (.list items)).1.write key (.object state.objects.length)
+def State.takes (state : State) (taken : List (String × Taken)) : State := taken.foldl (fun state (key, taken) => state.take key taken) state
 /-- What stands in a field of the object a value is. -/
 def State.part (state : State) (field : String) : Value → Option Value
   | .object address => state.objects[address]?.bind (·.fields.lookup field)
@@ -588,6 +697,14 @@ def run (program : Program) : Nat → State → Form → State × Outcome
         | some (held, result) => run program depth (state.hold held) result
         | none => (state, .value .nothing)
       | ending => ending
+    | .sifts subject sieves results =>
+      match run program depth state subject with
+      | (state, .value value) =>
+        match sifted state.objects sieves results value with
+        | (.fits taken, result) => run program depth (state.takes taken) result
+        | (.no, _) => (state, .value .nothing)
+        | (.unsaid, _) => (state, .stuck "a list's pattern for no list")
+      | ending => ending
     | .listed items =>
       match runAll (run program depth) state items with
       | (state, .inl values) => state.made (.list values)
@@ -682,7 +799,7 @@ theorem run_deeper (program : Program) (depth : Nat) : ∀ state form,
       · simp_all
     case get subject field =>
       rw [ih]; intro e; apply h; split <;> simp_all
-    case fits subject patterns results =>
+    case fits subject patterns results | sifts subject patterns results =>
       have c : (run program depth state subject).2 ≠ .deeper := by
         intro e; apply h; split <;> simp_all
       rw [ih _ _ c]
@@ -835,7 +952,7 @@ theorem run_within (program : Program) (whole : program.room = .endless) (room :
       · simp_all
     case get subject field =>
       rw [ih]; intro e; apply h; split <;> simp_all
-    case fits subject patterns results =>
+    case fits subject patterns results | sifts subject patterns results =>
       have c : (run (program.within room) depth state subject).2 ≠ .stuck unsaid := by
         intro e; apply h; split <;> simp_all
       rw [ih _ _ c]
@@ -1041,6 +1158,15 @@ theorem Ends.fits {patterns : List Pattern} {results : List Form} {value : Value
   rw [Nat.add_comm b a] at g
   simp only [run, ends_from h c b, first, g]
 
+theorem Ends.sifts {sieves : List Sieve} {results : List Form} {value : Value} {taken : List (String × Taken)} {result : Form} (h : Ends program state form after (.value value))
+    (first : sifted after.objects sieves results value = (.fits taken, result)) (then_ : Ends program (after.takes taken) result last' outcome) :
+    Ends program state (.sifts form sieves results) last' outcome := by
+  obtain ⟨c, a, h⟩ := h; obtain ⟨ended, b, g⟩ := then_
+  refine ⟨ended, a + b + 1, ?_⟩
+  have g := ends_from g ended a
+  rw [Nat.add_comm b a] at g
+  simp only [run, ends_from h c b, first, g]
+
 theorem Ends.set {key : String} {value : Value} (h : Ends program state form after (.value value)) :
     Ends program state (.set key form) (after.write key value) (.value value) := by
   obtain ⟨_, d, h⟩ := h; exact ⟨by simp, d + 1, by simp only [run, h]⟩
@@ -1201,6 +1327,7 @@ theorem Stops.kept {key : String} (none : state.globals.lookup key = none) (h : 
 theorem Stops.give (h : Stops program state [form] after outcome) : Stops program state [.give form] after outcome := h.under _ (by first_ends)
 theorem Stops.choose {yes no : Form} (h : Stops program state [form] after outcome) : Stops program state [.choose form yes no] after outcome := h.under _ (by first_ends)
 theorem Stops.fits {patterns : List Pattern} {results : List Form} (h : Stops program state [form] after outcome) : Stops program state [.fits form patterns results] after outcome := h.under _ (by first_ends)
+theorem Stops.sifts {sieves : List Sieve} {results : List Form} (h : Stops program state [form] after outcome) : Stops program state [.sifts form sieves results] after outcome := h.under _ (by first_ends)
 theorem Stops.count {key : String} {body : Form} (h : Stops program state [form] after outcome) : Stops program state [.count key form body] after outcome := h.under _ (by first_ends)
 theorem Stops.loop {body : Form} (h : Stops program state [form] after outcome) : Stops program state [.loop form body] after outcome := h.under _ (by first_ends)
 

@@ -73,7 +73,7 @@ partial def _root_.Language.Forms.shares : Form → List String
   | .set _ form | .give form | .get form _ | .share _ form => shares form
   | .kept key form => key :: shares form
   | .choose a b c => shares a ++ shares b ++ shares c
-  | .apply form forms | .fits form _ forms => shares form ++ forms.flatMap shares
+  | .apply form forms | .fits form _ forms | .sifts form _ forms => shares form ++ forms.flatMap shares
   | _ => []
 open Lean Elab Term in
 /-- The key of the shared variable of this name that a function of `exported` reads. -/

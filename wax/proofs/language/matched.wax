@@ -1,0 +1,18 @@
+# Functions that match lists by their items and cases by what is in them, as the module check reads them
+enum Shape {
+	Dot
+	Line(points: list<int>)
+	Named(name: text, of: Shape)
+}
+
+total(numbers: list<int>) as int := match numbers {
+	[] => 0
+	[first, ...rest] => first + total(rest)
+}
+ends(shape: Shape) as int := match shape {
+	Line([first, 0, last]) => first + last
+	Line([first, ...middle, last]) => first + last + #middle
+	Named("deep", Line([only])) => only
+	_ => 0
+}
+print(total([1, 2, 3]) + ends(Line([4, 5, 6, 7])))

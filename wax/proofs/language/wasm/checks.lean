@@ -9,7 +9,7 @@ import tags
 import index
 namespace Language.Wasm
 open _root_.Wasm Language.Words
-open Language.Forms (Form Function Pattern Program limitOf)
+open Language.Forms (Form Function Pattern Program limitOf Sieve)
 variable [Hosted]
 set_option linter.unusedSectionVars false
 
@@ -153,6 +153,62 @@ def reads_arms (m : Places) (size : Nat) (self : Bool → List Label → Slots �
       | _ => none
     | none => none
   | _, _, _, _, _ => none
+
+mutual
+/-- The locals this code writes, in its order; of a choice only those its first arm does, of a block none. -/
+def placed : List instr → List localidx | [] => [] | one :: rest => placed_by one ++ placed rest
+def placed_by : instr → List localidx | .LOCAL_SET x | .LOCAL_TEE x => [x] | .IF _ yes _ => placed yes | _ => []
+end
+/-- An arm that needs no test: its names' code and its result, by `self`. -/
+def reads_bound (m : Sieving) (size : Nat) (self : Bool → List Label → Slots → List Form → List instr → Option Read) (last : Bool) (labels : List Label) (subject : localidx) (of : Ty) (slots : Slots) (sieve : Sieve) (form : Form) (code : List instr) : Option (Ty × List instr) :=
+  match binds m size sieve.apart of [subject] [.LOCAL_GET subject] slots (placed code) with
+  | some (names, inside, _) => match after_code names code with
+    | some code => match chosen (fun last => self last labels inside [form] code) last with
+      | some type => some (type, [])
+      | none => match self last labels inside [form] code with
+        | some ([type], _, rest) => some (type, rest)
+        | _ => none
+    | none => none
+  | none => none
+/-- The arms of a match of sieves read with their code, each result by `self`: their types and the code left. -/
+def reads_sifts (m : Sieving) (size : Nat) (self : Bool → List Label → Slots → List Form → List instr → Option Read) (last : Bool) (subject : localidx) (of : Ty) (result : Option valtype) (slots : Slots) (full : Bool) :
+    List Label → List Sieve → List Form → List instr → Option (List Ty × List instr)
+  | _, [], [], code => if full = true then match code with
+      | .UNREACHABLE :: rest => some ([], rest)
+      | _ => none
+    else if result = none then some ([], code) else none
+  | labels, sieve :: sieves, form :: forms, code => match if full = true ∧ sieves = [] ∧ forms = [] then reads_bound m size self last labels subject of slots sieve form code else none with
+    | some (type, rest) => some ([type], rest)
+    | none => match asks m slots size sieve.apart of [subject] [.LOCAL_GET subject] (placed code) with
+      | some (test, _) => match after_code test code with
+        | some (.IF (._RESULT made) code others :: rest) => match binds m size sieve.apart of [subject] [.LOCAL_GET subject] slots (placed code) with
+          | some (names, inside, _) => match after_code names code with
+            | some code => match chosen (fun last => self last (.arm :: labels) inside [form] code) last, reads_sifts m size self last subject of result slots full (.arm :: labels) sieves forms others with
+              | some type, some (types, []) => if made = result then some (type :: types, rest) else none
+              | _, _ => none
+            | none => none
+          | none => none
+        | _ => none
+      | none => none
+  | _, _, _, _ => none
+/-- What the choices of a match of sieves leave. -/
+def sifts_result (m : Sieving) (slots : Slots) (size : Nat) (of : Ty) (subject : localidx) (code : List instr) : List Sieve → Option valtype
+  | sieve :: _ => match (asks m slots size sieve.apart of [subject] [.LOCAL_GET subject] (placed code)).bind fun (test, _) => after_code test code with
+    | some (.IF (._RESULT result) _ _ :: _) => result
+    | _ => none
+  | [] => none
+/-- A match of sieves read with its code, its subject in its local. -/
+def reads_sifted (m : Module) (size : Nat) (self : Bool → List Label → Slots → List Form → List instr → Option Read) (last : Bool) (labels : List Label) (subject : localidx) (of : Ty) (slots : Slots) (sieves : List Sieve) (results : List Form) (code : List instr) : Option (Ty × List instr) :=
+  let full := complete m.cases (Sieve.allApart sieves) of
+  match (match sieves, results with | [sieve], [form] => if full = true then reads_bound m.toSieving size self last labels subject of slots sieve form code else none | _, _ => none) with
+  | some read => some read
+  | none =>
+    let result := sifts_result m.toSieving slots size of subject code sieves
+    match reads_sifts m.toSieving size self last subject of result slots full labels sieves results code with
+    | some (types, rest) =>
+      let type := if full = true then types.foldr Ty.joined .never else .nothing
+      if (∀ one ∈ types, type.or_never one) ∧ (type = .never ∨ result.toList.length = type.size) then some (type, rest) else none
+    | none => none
 
 /-- The bits a number needs. -/
 def bitsOf (n : Int) : Nat := if n = 0 then 0 else n.natAbs.log2 + 1
@@ -410,6 +466,10 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
         else none
       | some ([.enum enum], between, .STRUCT_GET none _ 0 :: .CONST (.I32 first) :: rest) =>
         if numbers_all m.cases enum first patterns results = true then (after_code [.BINOP (.inn .I32) (.int .SUB), widen] rest).map fun rest => ([.small 32], between, rest) else none
+      | _ => none
+    | [.sifts subject sieves results], code => match self false labels slots [subject] code with
+      | some ([of], between, .LOCAL_SET place :: code) => if of ≠ .nothing ∧ between.unused place ∧ place.toNat < size then
+          (reads_sifted m size self last labels place of between sieves results code).map fun (type, rest) => ([type], between, rest) else none
       | _ => none
     | [.loop condition body], .BLOCK (._RESULT none) [.LOOP (._RESULT none) inside] :: rest => match self false (.arm :: .arm :: labels) slots [condition] inside with
       | some ([.truth], between, .TESTOP (.inn .I32) .EQZ :: .BR_IF out :: inside) =>
@@ -771,6 +831,101 @@ theorem reads_call_compiled {own self : Bool → List Label → Slots → List F
     exact ⟨first, rfl, .word known first_is⟩
   exact calling_compiled ih h
 
+theorem reads_bound_compiled {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self) (h : reads_bound m.toSieving size self last labels subject of slots sieve form code = some (type, rest)) :
+    ∃ names inside left used after, code = names ++ used ++ rest ∧ binds m.toSieving size sieve.apart of [subject] [.LOCAL_GET subject] slots (placed code) = some (names, inside, left) ∧ Compiled m size gives last labels inside [form] [type] used after := by
+  unfold reads_bound at h
+  split at h <;> try cases h
+  next names_is =>
+  split at h <;> try cases h
+  next there =>
+  have code_is := after_code_is there
+  split at h
+  · next inner =>
+    cases h
+    obtain ⟨_, compiled⟩ := chosen_compiled ih inner
+    exact ⟨_, _, _, _, _, by rw [code_is, List.append_nil], names_is, compiled⟩
+  · split at h <;> cases h
+    next inner =>
+    obtain ⟨used, rfl, compiled⟩ := ih inner
+    exact ⟨_, _, _, _, _, by rw [code_is, List.append_assoc], names_is, compiled⟩
+
+theorem reads_sifts_compiled {result : Option valtype} {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self) {full : Bool} :
+    ∀ {sieves forms labels code types rest}, reads_sifts m.toSieving size self last subject of result slots full labels sieves forms code = some (types, rest) →
+      ∃ arms used, code = used ++ rest ∧ arms.map Arm.result = forms ∧ arms.map Arm.type = types ∧ Sifts m.toSieving size subject of result slots full labels sieves arms used ∧
+        ∀ arm ∈ arms, Compiled m size gives last arm.labels arm.slots [arm.result] [arm.type] arm.code arm.after := by
+  intro sieves
+  induction sieves with
+  | nil =>
+    intro forms labels code types rest h
+    cases forms with
+    | cons => simp [reads_sifts] at h
+    | nil =>
+      unfold reads_sifts at h
+      split at h
+      · next yes =>
+        split at h <;> cases h
+        exact ⟨[], [_], rfl, rfl, rfl, .over yes, nofun⟩
+      · next no =>
+        split at h <;> cases h
+        next none => exact ⟨[], [], rfl, rfl, rfl, .nothing (by simpa using no) none, nofun⟩
+  | cons sieve sieves more =>
+    intro forms labels code types rest h
+    cases forms with
+    | nil => simp [reads_sifts] at h
+    | cons form forms =>
+    unfold reads_sifts at h
+    split at h
+    · next bound =>
+      cases h
+      split at bound <;> try cases bound
+      next alone =>
+      obtain ⟨yes, rfl, rfl⟩ := alone
+      obtain ⟨names, inside, left, used, after, code_is, names_is, compiled⟩ := reads_bound_compiled ih bound
+      exact ⟨[⟨_, _, _, _, _, _⟩], names ++ used, code_is, rfl, rfl, .last yes names_is rfl, by simpa using compiled⟩
+    · split at h <;> try cases h
+      next test =>
+      split at h <;> try cases h
+      next head =>
+      split at h <;> try cases h
+      next names_is =>
+      split at h <;> try cases h
+      next there =>
+      split at h <;> try cases h
+      next yes others =>
+      split at h <;> cases h
+      next same =>
+      obtain ⟨after, compiled⟩ := chosen_compiled ih yes
+      obtain ⟨arms, used, others_is, rfl, rfl, stand, all⟩ := more others
+      rw [List.append_nil] at others_is
+      subst others_is; subst same
+      refine ⟨⟨_, _, _, _, _, after⟩ :: arms, _ ++ [_], by rw [after_code_is head, List.append_assoc]; rfl, rfl, rfl, by rw [after_code_is there] at names_is ⊢; exact .arm test names_is rfl stand, ?_⟩
+      intro arm member
+      rcases List.mem_cons.mp member with rfl | member
+      · exact compiled
+      · exact all arm member
+
+theorem reads_sifted_compiled {m : Module} {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self) (h : reads_sifted m size self last labels subject of slots sieves results code = some (type, rest)) :
+    ∃ (result : Option valtype) (arms : List Arm) (full : Bool) (used : List instr), code = used ++ rest ∧ arms.map Arm.result = results ∧ Sifts m.toSieving size subject of result slots full labels sieves arms used ∧ (full = true → complete m.cases (Sieve.allApart sieves) of = true) ∧ (full = false → type = .nothing) ∧
+      (∀ arm ∈ arms, Compiled m size gives last arm.labels arm.slots [arm.result] [arm.type] arm.code arm.after) ∧ (∀ arm ∈ arms, type.or_never arm.type) ∧ (type = .never ∨ result.toList.length = type.size) := by
+  unfold reads_sifted at h
+  dsimp only at h
+  split at h
+  · next bound =>
+    cases h
+    split at bound <;> try cases bound
+    split at bound <;> try cases bound
+    next yes =>
+    obtain ⟨names, inside, left, used, after, code_is, names_is, compiled⟩ := reads_bound_compiled ih bound
+    obtain ⟨result, sized_⟩ := sized type
+    exact ⟨result, [⟨_, _, _, _, _, _⟩], true, names ++ used, code_is, rfl, .last rfl names_is rfl, fun _ => yes, nofun, by simpa using compiled, by simpa using .inl type.fits_self, .inr sized_⟩
+  · split at h <;> try cases h
+    next read =>
+    generalize type_is : (if complete m.cases (Sieve.allApart sieves) of = true then _ else Ty.nothing) = type' at h
+    split at h <;> cases h
+    next fits =>
+    obtain ⟨arms, used, rfl, rfl, rfl, stand, all⟩ := reads_sifts_compiled ih read
+    exact ⟨_, arms, _, used, rfl, rfl, stand, id, fun no => by rw [← type_is, no]; rfl, all, fun arm member => fits.1 _ (List.mem_map_of_mem member), fits.2⟩
+
 set_option maxHeartbeats 1000000 in
 theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size gives self) : Reads m size gives (reads_one m wants size gives own self) := by
     intro last labels slots forms code types after rest h
@@ -966,6 +1121,16 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       · obtain ⟨other, same⟩ := sized type
         exact .fits first_is is.1 is.2.1 is.2.2 (stand.lone one other) all types (.inr same)
       · exact .fits first_is is.1 is.2.1 is.2.2 stand all types (.inr same)
+    · split at h <;> try cases h
+      next inner =>
+      split at h <;> try cases h
+      next is =>
+      simp only [Option.map_eq_some_iff] at h
+      obtain ⟨⟨_, _⟩, read, same⟩ := h
+      cases same
+      obtain ⟨first, rfl, first_is⟩ := ih inner
+      obtain ⟨result, arms, full, used, rfl, rfl, stand, whole, nothing_left, all, types, size_is⟩ := reads_sifted_compiled ih read
+      exact ⟨_, (List.append_assoc first (_ :: used) _).symm, .sifts first_is is.1 is.2.1 is.2.2 stand whole nothing_left all types size_is⟩
     · split at h <;> try cases h
       next inner =>
       dsimp only at h
@@ -1348,8 +1513,10 @@ abbrev itemPopped : String := "list_pop"
 /-- What gives a list an array of its own: no operation of the forms, but what those that write to a list call. -/
 abbrev listOwned : String := "list_owned"
 abbrev tagEqual : String := "tag_equal"
+/-- What takes a value out of those of one case around it, called by the patterns that look through these. -/
+abbrev caseUnwrapped : String := "case_unwrapped"
 /-- The module's own functions, none of the program's. -/
-abbrev helperKeys : List String := [itemRead, itemAdded, itemSet, itemsSliced, itemPopped, listOwned, memoryHeld, tagEqual]
+abbrev helperKeys : List String := [itemRead, itemAdded, itemSet, itemsSliced, itemPopped, listOwned, memoryHeld, tagEqual, caseUnwrapped]
 
 /-- What stands in the table for a function used as a value: no function of the forms, but one that hands its parameters on. -/
 abbrev handing : String := "handing"
@@ -1359,10 +1526,14 @@ def Places.keeping (places : Places) (key : String) : Bool := match places.closu
 /-- The types this function names. -/
 def Places.wanted (places : Places) (key : String) : List Ty := (places.wants.lookup key).getD []
 
+def Looked.unwraps (look : Looked) (places : Places) (word : String) : Option funcidx := (places.cases.lookup word).bind fun made =>
+  ((look.named caseUnwrapped).find? fun (_, signature, f) => signature.takes.length == 1 && signature.gives.size == 1 && f.locals.isEmpty && all_alike (unwrapped_code places.root made) f.body).map (·.2.1.place)
 def Looked.module (look : Looked) (places : Places) : Module where
   toPlaces := places
+  sliced item := ((look.helping itemsSliced [.list item, .int, .int]).find? (·.gives = .list item)).map (·.place)
+  unwraps := look.unwraps places
   functions key := if (look.function key).isSome ∧ places.keeping key = false then (look.named key).map (·.2.1) else []
-  helpers operation takes := if operation ∈ helperKeys ∧ operation ≠ listOwned then look.helping operation takes else []
+  helpers operation takes := if operation ∈ helperKeys ∧ operation ≠ listOwned ∧ operation ≠ caseUnwrapped then look.helping operation takes else []
   operator key := operatorOf (look.function key)
   constant key := constantOf (look.function key)
   defined := look.function
@@ -1404,6 +1575,7 @@ def Looked.helps (look : Looked) (places : Places) (operation : String) (signatu
     | some blocks => places.cases.all fun (_, made) => !(made.enum == one || made.enum == other) || made.parts.isEmpty && blocks.all fun (tag, _) => tag != made.tag
     | none => false
   | [.int] => operation == memoryHeld && signature.gives == .nothing && one_int f.locals && all_alike held_code f.body
+  | [.enum _] => operation == caseUnwrapped
   | _ => false
 
 /-- The locals an inner function puts what it keeps in. -/
@@ -1588,6 +1760,16 @@ theorem tagged_is {heap : Heap functions} (check : compiles program places entri
   simp only [compiles, Bool.and_eq_true] at check
   exact apart_tags check.1.1.2 one other same
 
+theorem unwraps_known {heap : Heap functions} (check : compiles program places entries = true) (installed : Installed functions m entries) (serves : heap.Serves m places room) (word : String) (x : funcidx)
+    (known : (looked program entries).unwraps places word = some x) : heap.Unwraps m word x := by
+  obtain ⟨made, made_is, known⟩ := Option.bind_eq_some_iff.mp known
+  obtain ⟨⟨_, signature, f⟩, found, rfl⟩ := Option.map_eq_some_iff.mp known
+  have right := List.find?_some found
+  simp only [Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at right
+  obtain ⟨⟨⟨one, other⟩, no_locals⟩, same⟩ := right
+  obtain ⟨address, callee, takes, gives, at_address, found, code, home, type, size, count, _⟩ := installed _ _ _ (List.mem_filter.mp (List.mem_of_find?_eq_some found)).1
+  exact unwrapped_unwraps (tagged_is check serves) serves.typed (serves.cases ▸ made_is) at_address found type ⟨count.trans one, size.trans other⟩ (by rw [code, all_alike_is same, ← no_locals]) home
+
 theorem helps_operates {heap : Heap functions} (check : compiles program places entries = true) (installed : Installed functions m entries) (serves : heap.Serves m places room)
     (member : (operation, signature, f) ∈ entries) (one : operation = itemRead ∨ operation = itemsSliced ∨ operation = itemPopped ∨ operation = itemAdded ∨ operation = itemSet ∨ operation = memoryHeld ∨ operation = tagEqual) : heap.Operates m signature.place operation signature.takes signature.gives := by
   obtain ⟨right, address, callee, takes, gives, at_address, found, code, home, type, size, count⟩ := helps_known check installed member (by rcases one with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp)
@@ -1612,6 +1794,9 @@ theorem helps_operates {heap : Heap functions} (check : compiles program places 
     obtain ⟨⟨⟨rfl, rfl⟩, locals⟩, same⟩ := right
     have locals := one_int_is locals
     exact held_operates serves.memory at_address found type ⟨count, size⟩ (by rw [code, all_alike_is same, ← locals]) home
+  · simp only [beq_iff_eq] at right
+    subst right
+    simp [tagEqual, caseUnwrapped, memoryHeld, itemRead, itemsSliced, itemPopped, itemAdded, itemSet] at one
   next item more is =>
   simp only at is size count at_address
   subst is
@@ -1667,6 +1852,13 @@ theorem compiles_carries {heap : Heap functions} (check : compiles program place
   machine := machine
   serves := serves
   tagged := tagged_is check serves
+  unwraps := unwraps_known check installed serves
+  slices item x known := by
+    obtain ⟨signature, found, rfl⟩ := Option.map_eq_some_iff.mp known
+    have gives := List.find?_some found
+    obtain ⟨takes, f, member⟩ := helping_is (List.mem_of_find?_eq_some found)
+    have := helps_operates check installed serves member (by simp)
+    rwa [takes, of_decide_eq_true gives] at this
   operator _ _ _ known _ _ _ ends := operatorOf_is (program := program.within room) known ends
   constant _ _ known := constantOf_is (program := program.within room) known
   defined _ _ known := known

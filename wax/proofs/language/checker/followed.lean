@@ -12,7 +12,7 @@ partial def onward (refusing : List String) : Form → List String
   | .call key forms => if refusing.contains key then [] else key :: forms.flatMap (onward refusing)
   | .function key _ => [key]
   | .block forms | .prim _ forms | .listed forms | .record _ _ forms | .case _ forms => forms.flatMap (onward refusing)
-  | .apply form forms | .fits form _ forms => onward refusing form ++ forms.flatMap (onward refusing)
+  | .apply form forms | .fits form _ forms | .sifts form _ forms => onward refusing form ++ forms.flatMap (onward refusing)
   | .set _ form | .give form | .get form _ | .share _ form | .kept _ form => onward refusing form
   | .put a _ b | .count _ a b | .loop a b | .tried a _ b => onward refusing a ++ onward refusing b
   | .choose a b c => onward refusing a ++ onward refusing b ++ onward refusing c
