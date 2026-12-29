@@ -9,17 +9,24 @@ set_option linter.unusedSectionVars false
 
 /-! ### Types that differ -/
 
-/-- What of a type is looked at to tell it from another, to a depth of types its fields refer to. -/
+/-- How many types its group has, and which of them it is. -/
+def spot : deftype → Nat × Nat | ._DEF (.REC group) place => (group.length, place)
+/-- What of a type's fields is looked at to tell it from another, with what is looked at of the types they refer to. -/
+def field_mark (of : typeuse → List Nat) : fieldtype → List Nat
+  | .mk writes (.valtype (.reftype (.REF null held))) => (if writes.isSome then 1 else 0) :: (if null.isSome then 3 else 2) :: match held with
+    | .typeuse type => of type
+    | _ => []
+  | .mk writes (.valtype (.numtype (.inn .I32))) => [if writes.isSome then 1 else 0, 4]
+  | .mk writes _ => [if writes.isSome then 1 else 0, 5]
+def sub_mark (of : typeuse → List Nat) : subtype → List Nat
+  | .SUB final supers (.STRUCT fields) => (if final.isSome then 1 else 0) :: supers.length :: fields.flatMap (field_mark of)
+  | _ => []
+/-- What of a type is looked at, to a depth of types its fields refer to. -/
 def mark : Nat → deftype → List Nat
   | 0, _ => []
-  | depth + 1, ._DEF (.REC group) place => group.length :: place :: match group[place]? with
-    | some (.SUB _ supers (.STRUCT fields)) => supers.length :: fields.flatMap fun
-      | .mk writes (.valtype (.reftype (.REF null held))) => (if writes.isSome then 1 else 0) :: (if null.isSome then 3 else 2) :: match held with
-        | .typeuse (.deftype type) => mark depth type
-        | _ => []
-      | .mk writes (.valtype (.numtype (.inn .I32))) => [if writes.isSome then 1 else 0, 4]
-      | .mk writes _ => [if writes.isSome then 1 else 0, 5]
-    | _ => []
+  | depth + 1, type => (spot type).1 :: (spot type).2 :: match unrolldt type with
+    | some written => sub_mark (fun | .deftype type => mark depth type | _ => []) written
+    | none => []
 /-- The types of a half's objects and texts are none of the types whose structs nobody writes. -/
 def separated (types : Array deftype) (places : Places) : Bool :=
   (places.classes.map (·.2.place) ++ places.lists.map (·.2.place) ++ places.spelling.toList.map (·.place)).all fun place => (frozenOf places.cases places.closing places.closures places.boxes).all fun other =>
@@ -75,9 +82,9 @@ theorem memory_at {s : store} {m : moduleinst} (there : memory_there s m = true)
 /-- What the start of a module leaves for the two halves of its program. -/
 structure Begins (s : store) (m : moduleinst) (program runtime : Places) : Prop where
   separate : separated m.TYPES program = true
-  globals : decide ((program.globals ++ runtime.globals).map (Layout.address m)).Nodup = true
+  globals : distinct ((program.globals ++ runtime.globals).map (Layout.address m)) = true
   there : (program.globals ++ runtime.globals).all (fun x => (value_at s m x).isSome) = true
-  started : (program.started ++ runtime.started).all (fun x => !((program.globals ++ runtime.globals).map (Layout.address m)).contains (Layout.address m x)) = true
+  started : (program.started ++ runtime.started).all (fun x => !(marked ((program.globals ++ runtime.globals).map (Layout.address m))).testBit (Layout.address m x)) = true
   same : runtime.spelling = program.spelling ∧ runtime.cases = program.cases ∧ runtime.classes = program.classes ∧ runtime.lists = program.lists ∧ runtime.closing = program.closing ∧ runtime.boxes = program.boxes
   known : (frozenOf program.cases program.closing runtime.closures program.boxes).all (frozenOf program.cases program.closing program.closures program.boxes).contains = true
   memory : memory_there s m = true
@@ -91,7 +98,7 @@ namespace Begins
 variable {s : store} {m : moduleinst} {program runtime : Places} (begins : Begins s m program runtime)
 include begins
 theorem nodups : ((program.globals.map (Layout.address m)).Nodup ∧ (runtime.globals.map (Layout.address m)).Nodup) ∧ ∀ a ∈ program.globals.map (Layout.address m), a ∉ runtime.globals.map (Layout.address m) := by
-  have := of_decide_eq_true begins.globals
+  have := distinct_is begins.globals
   rw [List.map_append, List.nodup_append] at this
   exact ⟨⟨this.1, this.2.1⟩, fun a one two => this.2.2 a one a two rfl⟩
 def layout : Layout := Layout.of m program 0 s.DATAS (separate_of begins.separate)
@@ -105,7 +112,7 @@ theorem there_at (member : x ∈ program.globals ++ runtime.globals) : ∃ addre
 theorem inside (member : x ∈ program.globals ++ runtime.globals) : x.toNat < m.GLOBALS.size := let ⟨_, _, is, _⟩ := begins.there_at member; (Array.getElem?_eq_some_iff.mp is).1
 theorem started_apart (member : x ∈ program.started ++ runtime.started) : ¬ begins.mine.has (Layout.address m x) ∧ ¬ begins.other.has (Layout.address m x) := by
   have none_ := List.all_eq_true.mp begins.started x member
-  simp only [Bool.not_eq_true', List.contains_eq_mem, decide_eq_false_iff_not, List.map_append, List.mem_append, not_or] at none_
+  simp only [Bool.not_eq_true', marked_is, decide_eq_false_iff_not, List.map_append, List.mem_append, not_or] at none_
   exact ⟨fun h => none_.1 (Layout.Side.of_has h), fun h => none_.2 (Layout.Side.of_has h)⟩
 
 variable {functions : Array funcinst} {sources : List subtype}
@@ -186,7 +193,7 @@ theorem Began.held {layout : Layout} {known apart} {mine : layout.Side} {functio
 theorem function_there_ {sources : List subtype} {m : moduleinst} (loaded : Loaded sources m.TYPES.toList) (check : function_written sources x takes gives = true) :
     ∃ type a b, m.TYPES[x.toNat]? = some type ∧ expanddt type = some (.FUNC a b) ∧ b.length = gives ∧ a.length = takes := by
   have := check
-  unfold function_written at this
+  unfold function_written function_type at this
   split at this <;> try cases this
   next written =>
   obtain ⟨type, known, _⟩ := loaded.each _ _ written

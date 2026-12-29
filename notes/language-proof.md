@@ -44,7 +44,7 @@ A real module is shown to leave such a store by running its start inside Lean. `
 writes its meaning after loading, `starting.lean` computes what an instantiation and the start leave and proves that  
 every finished run leaves just that, `shaping.lean` and `started.lean` turn equations about that store into what a heap  
 asks, `halves.lean` does it for both halves and takes the run past the statements that make the runtime's variables.  
-`whole.lean` reads a module file whole, and `beginning.lean` has the equations of the kernel's module, each computed by  
+`whole.lean` reads a module file whole, and `program_loaded.lean` has the equations of the kernel's module, each computed by  
 Lean's kernel; every place and type in it is read off the module, none is written down. A case with written parts, `Parameter("u")`,  
 is made once by the start: `started.lean` says of its texts what it says of the module's own.  
 
