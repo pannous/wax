@@ -380,6 +380,18 @@ SWAPPED := "use logic\nlaw swapped(a: Prop, b: Prop, h: And(a, b)): And(b, a) :=
 check("a law about propositions is used by another at its own", lines_with(verified("law_at_propositions", SWAPPED + "law same(a: Prop, b: Prop, h: And(a, b)): And(a, b) := swapped(b, a, swapped(a, b, h))\nlaw twice(c: Prop, h: And(c, c)): And(c, c) := swapped(c, c, h)"), ": Proved"), 3)
 check("a law used at other propositions than wanted is not Proved", unproved(verified("law_at_wrong", SWAPPED + "law wrong(a: Prop, b: Prop, h: And(a, b)): And(a, b) := swapped(a, b, h)"), "wrong"), yes)
 check("a law resting on an axiom about every proposition names it", lines_with(verified("double_negation", "use logic\naxiom middle(a: Prop): Or(a, not a)\nlaw back(b: Prop, h: not (not b)): b := match middle(b) { left(p) => p; right(n) => match h(n) { } }"), "back: Proved, rests on middle"), 1)
+# a proof in a function's body knows the condition of its `if`, the case of its arm and what an early return leaves (wiki/proof.md)
+KNOWN := "known(n: nat, p: n == 0): int := n\n"
+SHADE := "enum Shade { dark; pale(depth: int) }\n==(a: Shade, b: Shade) as bool := no\n"
+check("a law reads through a proof in an arm", lines_with(verified("arm_law", KNOWN + "f(k: nat): int := match k { zero => known(k, by auto); successor(m) => 0 }\nlaw always(k: nat): f(k) == 0 := match k { zero => refl; successor(m) => refl }"), "always: Proved"), 1)
+check("a law reads through a proof in an if", lines_with(verified("if_law", KNOWN + "f(k: nat): int := if k == 0 then known(k, by auto) else 0\nlaw always(k: nat): f(k) == 0 := by auto"), "always: Proved"), 1)
+check("a law computes a function calling itself beside a proof", lines_with(verified("recursive_law", KNOWN + "f(k: nat): int := match k { zero => known(k, by auto); successor(m) => f(m) }\nlaw four: f(4) == 0 := refl"), "four: Proved"), 1)
+check("a proof knows what an early return leaves", lines_with(verified("early_proof", KNOWN + "f(k: nat): int := { if k > 0 { return 7 }; known(k, by auto) }"), "refused"), 0)
+check("a proof an early return speaks against is refused", lines_with(verified("early_wrong", KNOWN + "f(k: nat): int := { if k == 0 { return 7 }; known(k, by auto) }"), "is left to prove"), 1)
+check("a proof is refused in the arm of every other value", lines_with(verified("arm_other", KNOWN + "f(k: nat): int := match k { 3 => 1; _ => known(k, by auto) }"), "is left to prove"), 1)
+check("a proof of another value is refused in its arm", lines_with(verified("arm_wrong", "one(n: nat, p: n == 1): int := n\nf(k: nat): int := match k { zero => one(k, by auto); successor(m) => 0 }"), "is left to prove"), 1)
+check("a proof whose value a loop drops is refused", lines_with(verified("loop_wrong", KNOWN + "f(k: nat): int := { total = 0; for i in 1 to 3 { known(k, by auto); total += i }; total }"), "is left to prove"), 1)
+check("an arm of a type with an equality of its own proves nothing false", lines_with(verified("own_equality", SHADE + "absurd(s: Shade, p: 1 == 2): int := 1\nf(s: Shade): int := match s { dark => absurd(s, by auto); pale(d) => 0 }"), "1 == 2 is left to prove"), 1)
 # wiki/subtype.md: no check runs in a type, so a number a statement takes as a nat is proved one
 SUMS_STATED := TWICE + "law next(k: nat, h: Even(double(k))): Even(double(k + 1)) := Even.step(h)\nlaw below(k: int, big: k > 2, h: Even(double(k))): Even(double(k)) := h"
 stated = verified("stated_sum", SUMS_STATED)

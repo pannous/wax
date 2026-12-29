@@ -141,6 +141,8 @@ class TypingState {
 	open: map<int, bool> = {}
 	# the pending nodes still waiting once typing is done, a proof's, by their local's id, read where the kernel enters what names them (prove/waits.wax entry_resumed)
 	at_entry: map<int, Pending> = {}
+	# the proofs read where they stand in their function's term, by their local's id (prove/bodies.wax unproved)
+	proved: map<int, bool> = {}
 	# the term each pending node's local stands for, or the Error it is refused with, by the local's id, once its function closed (prove/waits.wax pending_resumed)
 	resumed: map<int, Node> = {}
 	# the empty lists' item types a use has to settle, α1, α2 …, holes of the elaboration that answers them, by id
