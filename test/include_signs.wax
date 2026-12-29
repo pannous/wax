@@ -1,0 +1,3 @@
+include "included_signs.wax"
+# the including file's own code reads what the included one declares (test_use_page.wax)
+signs_joined(n: int) as int := (following(n) ⊞ 1) + coming(n) + twofold n

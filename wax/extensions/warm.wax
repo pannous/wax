@@ -48,10 +48,11 @@ TYPE_DECLARERS := ["class", "enum", "trait"]
 warm_state(language: Language, wax_folder: text, types: Module, placed: list<text>) as text := {
 	# Lower the library first: lowering declares the modules the types module uses, which their entries then carry.
 	lowered = lowered_entry(language, types)
-	entry = file => file_entry(file, language.operated[file])
+	# a file others include stands in their code, no module of its own
+	entries = files => files.filter(file => language.operated[file].includer == ø).map(file => file_entry(file, language.operated[file]))
 	written = path => marked(wax_folder, path)
-	unplaced = language.operated.keys.filter(file => not file in placed).map(entry)
-	placed_packed = pack(List(placed.map(entry), Square, Comma), written)
+	unplaced = entries(language.operated.keys.filter(file => not file in placed))
+	placed_packed = pack(List(entries(placed), Square, Comma), written)
 	placed_files = Key(Text(PLACED_ENTRY), Colon, Text(placed_packed))
 	standard = words_entry(STANDARD_ENTRY, standard_words(language, wax_folder))
 	ruled = words_entry(RULED_ENTRY, language.build.ruled)
