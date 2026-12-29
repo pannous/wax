@@ -1,0 +1,1 @@
+✗ test_checker_proof.sh ran to its end: got stopped
