@@ -339,17 +339,20 @@ end
 /-! ### What it does -/
 
 /-- A reference is of the type a place of the module names, where that is its own. -/
-theorem known_ref {r : ref_} {s : store} {m : moduleinst} (typed : m.TYPES[place.toNat]? = some type) (valid : Deftype_ok {} type) (has : Ref_ok s r (.REF none (.typeuse (.deftype type)))) :
-    Ref_ok s r (inst_reftype m (.REF (some .NULL) (.typeuse (._IDX place)))) := by
-  have found : inst_reftype m (.REF (some .NULL) (.typeuse (._IDX place))) = .REF (some .NULL) (.typeuse (.deftype type)) := by
+theorem known_ref {null : Option Null} {r : ref_} {s : store} {m : moduleinst} (typed : m.TYPES[place.toNat]? = some type) (valid : Deftype_ok {} type) (has : Ref_ok s r (.REF none (.typeuse (.deftype type)))) :
+    Ref_ok s r (inst_reftype m (.REF null (.typeuse (._IDX place)))) := by
+  have found : inst_reftype m (.REF null (.typeuse (._IDX place))) = .REF null (.typeuse (.deftype type)) := by
     simp only [inst_reftype, subst_all_reftype, subst_reftype, subst_heaptype, subst_typeuse, typeuse.toTypevar?]
     have inside := (Array.getElem?_eq_some_iff.mp typed).1
     rw [subst_typevar_idxVars_hit place _ _ (by simpa [types_as_typeuses] using inside) (Nat.le_refl _)]
     simp [types_as_typeuses, getElem!_def, typed]
-  rw [found]; exact Ref_ok.sub has (.null .refl) (.mk (.typeuse (.deftype valid)))
+  rw [found]
+  cases null with
+  | none => exact has
+  | some null => cases null; exact Ref_ok.sub has (.null .refl) (.mk (.typeuse (.deftype valid)))
 /-- A cast to the type a reference has gives the reference. -/
-theorem cast_keeps {r : ref_} {s : Memory} {m : moduleinst} {stack : List val} (typed : m.TYPES[place.toNat]? = some type) (valid : Deftype_ok {} type) (plain : instr_is_ref (val_to_instr (.ref r)) = some r)
-    (has : Ref_ok s r (.REF none (.typeuse (.deftype type)))) (h : Within d (s, ⟨locals, m⟩) (pushed (.ref r :: stack)) (.REF_CAST ⟨.REF (some .NULL) (.typeuse (._IDX place)), rfl⟩ :: rest) after outcome) :
+theorem cast_keeps {null : Option Null} {r : ref_} {s : Memory} {m : moduleinst} {stack : List val} (typed : m.TYPES[place.toNat]? = some type) (valid : Deftype_ok {} type) (plain : instr_is_ref (val_to_instr (.ref r)) = some r)
+    (has : Ref_ok s r (.REF none (.typeuse (.deftype type)))) (h : Within d (s, ⟨locals, m⟩) (pushed (.ref r :: stack)) (.REF_CAST ⟨.REF null (.typeuse (._IDX place)), rfl⟩ :: rest) after outcome) :
     Within d (s, ⟨locals, m⟩) (pushed (.ref r :: stack)) rest after outcome := by
   obtain ⟨under, held, between, given, shape, ⟨value, r, rfl, is, rfl, more⟩, h⟩ := follows.ends rfl rfl h
   rw [pushed_cons] at shape
@@ -359,8 +362,8 @@ theorem cast_keeps {r : ref_} {s : Memory} {m : moduleinst} {stack : List val} (
   rcases more with rfl | ⟨no, _⟩
   · rw [pushed_cons]; exact values_within (values_cons (val_to_instr_is_val _) values_nil) h
   · exact absurd (known_ref typed valid has) no
-theorem cast_ends {s : Memory} {m : moduleinst} {stack : List val} (typed : m.TYPES[place.toNat]? = some type) (valid : Deftype_ok {} type) (there : s.STRUCTS[address]? = some ⟨type, fields⟩)
-    (h : Within d (s, ⟨locals, m⟩) (pushed (.ref (.REF_STRUCT_ADDR address) :: stack)) (.REF_CAST ⟨.REF (some .NULL) (.typeuse (._IDX place)), rfl⟩ :: rest) after outcome) :
+theorem cast_ends {null : Option Null} {s : Memory} {m : moduleinst} {stack : List val} (typed : m.TYPES[place.toNat]? = some type) (valid : Deftype_ok {} type) (there : s.STRUCTS[address]? = some ⟨type, fields⟩)
+    (h : Within d (s, ⟨locals, m⟩) (pushed (.ref (.REF_STRUCT_ADDR address) :: stack)) (.REF_CAST ⟨.REF null (.typeuse (._IDX place)), rfl⟩ :: rest) after outcome) :
     Within d (s, ⟨locals, m⟩) (pushed (.ref (.REF_STRUCT_ADDR address) :: stack)) rest after outcome :=
   cast_keeps typed valid rfl (.struct_ (by rw [there]; rfl)) h
 

@@ -115,6 +115,11 @@ def headed (name : String) : Option (String × List String × String) := match (
 def shared (word : String) (takes : List String) (gives : String) : String := s!"{word}({", ".intercalate takes}){if gives = "ø" then "" else s!" → {gives}"}"
 /-- What a list's name says of its items: `list<int>` is a list of `int`. -/
 def itemsNamed (name : String) : Option String := if name.startsWith "list<" && name.endsWith ">" then some ((name.drop 5).dropEnd 1).toString else none
+/-- The type a value of which may be missing: `((Node) -> text)?` is `(Node) -> text`, while `(Node) -> text?` is a function. -/
+def optionalNamed (name : String) : Option String := if name.endsWith "?" && (parted " -> " (name.replace " → " " -> ")).length = 1 then
+    let held := (name.dropEnd 1).toString
+    some (if held.startsWith "(" then ((held.drop 1).dropEnd 1).toString else held)
+  else none
 /-- The type whose values a condition picks: `char: text where #it == 1` is a `text`. -/
 def pickedFrom (name : String) : Option String := if name.startsWith "(" then none else match parted " where " name with
   | held :: _ :: _ => (parted ": " held).getLast?
@@ -146,9 +151,9 @@ def namesPattern (cases : List α) (enum : α → String) (name : String) : Bool
 /-- A type by its name, an enum's or a class's where the module's tables have it: with its place where they do, else without; `fn 56#631 λ<int>` the one of the program's `functions`
     whose key begins with `56#631 λ`. The checker reads every use of what is guessed here. -/
 partial def typeNamed (functions : List String) (cases : List (String × Shape)) (classes : List (String × Class)) : String → Option Ty
-  | "int" | "nat" => some .int | "codepoint" => some .narrow | "bool" => some .truth | "text" | "char" => some .text | "ø" => some .nothing | "never" => some .never
-  | "any" => some (.other "any") | "number" => some (.other "number")
-  | name => if let some whole := pickedFrom name then typeNamed functions cases classes whole else if name.startsWith "(" then some (.function (kindNamed name)) else if name.endsWith "?" then (typeNamed functions cases classes (name.dropEnd 1).toString).map .optional else match itemsNamed name with
+  | "int" | "nat" | "i64" => some .int | "codepoint" | "i32" => some .narrow | "bool" => some .truth | "text" | "char" => some .text | "ø" => some .nothing | "never" => some .never
+  | "any" => some (.other "any") | "number" => some (.optional .int) | "float" => some (.other "float")
+  | name => if let some whole := pickedFrom name then typeNamed functions cases classes whole else if let some held := optionalNamed name then (typeNamed functions cases classes held).map .optional else if name.startsWith "(" then some (.function (kindNamed name)) else match itemsNamed name with
     | some item => (typeNamed functions cases classes item).map .list
     | none => match name.dropPrefix? "fn " with
       | some one => (functions.find? (·.startsWith s!"{(one.toString.splitOn "<").head!} (")).map .inner
@@ -309,7 +314,7 @@ def standsFor (table : List (String × α)) (name : String) : Option α := table
 partial def structsOf (m : module_) (named : List (String × func)) (classes : List Language.Forms.Class) : List (String × typeidx) :=
   let types := typesOf m
   let paired (names : List String) (held : List valtype) : List (String × typeidx) := (names.zip held).filterMap fun
-    | (name, .reftype (.REF _ (.typeuse (._IDX place)))) => some (if name.endsWith "?" then (name.dropEnd 1).toString else name, place)
+    | (name, .reftype (.REF _ (.typeuse (._IDX place)))) => some ((optionalNamed name).getD name, place)
     | _ => none
   let values (fields : List fieldtype) : List valtype := fields.filterMap fun field => match field.zt with | .valtype held => some held | _ => none
   let inside (name : String) (place : typeidx) : List (String × typeidx) := match types[place.toNat]?, itemsNamed name with
@@ -325,7 +330,10 @@ partial def structsOf (m : module_) (named : List (String × func)) (classes : L
     | [] => known
     | (name, place) :: rest => if (known.lookup name).isSome then grown known rest else grown ((name, place) :: known) (inside name place ++ rest)
   grown [] (named.flatMap fun (name, f) => match types[f.typeidx_.toNat]? with
-    | some (.SUB _ _ (.FUNC takes gives)) => paired (typesNamed name) (takes ++ gives)
+    | some (.SUB _ _ (.FUNC takes gives)) =>
+      let names := typesNamed name
+      /- one used as a value is given itself first, of which its name says nothing -/
+      paired names ((if (headed name).isSome then takes.drop (takes.length + 1 - names.length) else takes) ++ gives)
     | _ => [])
 /-- The struct of each type of list and its items' array, by the list's name. -/
 def listsOf (m : module_) (structs : List (String × typeidx)) : List (String × Listing) := structs.filterMap fun (name, place) => match itemsNamed name, (typesOf m)[place.toNat]? with
@@ -333,8 +341,9 @@ def listsOf (m : module_) (structs : List (String × typeidx)) : List (String ×
   | _, _ => none
 /-- The module's own functions for lists of one type, as their names say: `list_item list<int>`. -/
 def helperNamed (named : String → Option Ty) (place : Nat) (name : String) : Option (String × Signature) := do
-  if withoutPlaces name = memoryHeld then return (memoryHeld, ⟨UInt32.ofNat place, [.int], .nothing⟩)
-  let operation :: list := (withoutPlaces name).splitOn " " | none
+  let name := name.replace " → " " -> "
+  if name = memoryHeld then return (memoryHeld, ⟨UInt32.ofNat place, [.int], .nothing⟩)
+  let operation :: list := name.splitOn " " | none
   let .list item ← named (" ".intercalate list) | none
   let signature := Signature.mk (UInt32.ofNat place)
   match operation with
@@ -350,14 +359,15 @@ def helperNamed (named : String → Option Ty) (place : Nat) (name : String) : O
 partial def heldNamed (m : module_) (cases : List Case) (classes : List (String × typeidx)) (lists : List (String × Listing)) (name : String) : Option (Ty × valtype) :=
   let struct (place : typeidx) := valtype.reftype (.REF (some .NULL) (.typeuse (._IDX place)))
   match name with
-  | "int" | "nat" => some (.int, .numtype (.inn .I64)) | "codepoint" => some (.narrow, .numtype (.inn .I32)) | "bool" => some (.truth, .numtype (.inn .I32))
+  | "int" | "nat" | "i64" => some (.int, .numtype (.inn .I64)) | "codepoint" | "i32" => some (.narrow, .numtype (.inn .I32)) | "bool" => some (.truth, .numtype (.inn .I32))
   | "text" | "char" => (textType m).map fun place => (.text, struct place)
-  | "any" | "number" => some (.other name, .reftype (.REF (some .NULL) (.abs .ANY)))
+  | "any" => some (.other name, .reftype (.REF (some .NULL) (.abs .ANY))) | "number" => some (.optional .int, .reftype (.REF (some .NULL) (.abs .ANY)))
+  | "float" => some (.other name, .numtype .F64)
   | name => if let some whole := pickedFrom name then heldNamed m cases classes lists whole
-    else if name.startsWith "(" then (closingOf m).map fun place => (.function (kindNamed name), struct place)
-    else if name.endsWith "?" then do
-      let (item, held) ← heldNamed m cases classes lists (name.dropEnd 1).toString
+    else if let some item := optionalNamed name then do
+      let (item, held) ← heldNamed m cases classes lists item
       return (.optional item, ← match held with | .reftype _ => some held | _ => ((boxesOf m).lookup item).map struct)
+    else if name.startsWith "(" then (closingOf m).map fun place => (.function (kindNamed name), struct place)
     else match itemsNamed name with
     | some item => do return (.list (← heldNamed m cases classes lists item).1, struct (← standsFor lists name).place)
     | none =>
@@ -696,7 +706,10 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let shapes := casesOf m cases lists classes
   let lists_named := lists
   let named := typeNamed (program.functions.map (·.key)) shapes classes
-  let helpers : List Entry := coded.filterMap fun (name, place, f) => (helperNamed named place name).map fun (operation, signature) => (operation, signature, f)
+  let helpers : List Entry := spelled.filterMap fun (place, name) => do
+    guard (taken ≤ place)
+    let (operation, signature) ← helperNamed named place name
+    return (operation, signature, ← funcs[place - taken]?)
   /- what compares two cases has no name: it goes by its code -/
   let helpers := helpers ++ (m.funcs.zipIdx.filter fun (f, _) => ((tags_read (baseOf f.body) f.body).any (!·.isEmpty))).flatMap fun (f, at_) =>
     (((shapes.map (·.2)).filter fun shape => shapes.all fun (_, other) => other.enum ≠ shape.enum ∨ other.parts.isEmpty).map (·.enum)).eraseDups.map fun enum => (tagEqual, ⟨UInt32.ofNat (at_ + taken), [.enum enum, .enum enum], .truth⟩, f)

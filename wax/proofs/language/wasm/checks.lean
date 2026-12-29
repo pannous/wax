@@ -50,6 +50,9 @@ def Module.struct (m : Module) : Ty → Option typeidx
   | .enum _ => (m.cases.find? (·.2.parts = [])).map (·.2.place)
   | .text => m.spelling.map (·.place)
   | item => m.boxes.lookup item
+/-- A value that is always there is one that may be missing. -/
+theorem Ty.fits_missing {type : Ty} (refers : type.refers = true) : type.fits (.optional type) := by
+  cases type <;> first | exact Or.inr ⟨refers, rfl⟩ | cases refers
 /-- The type of what is missing, by the struct its reference names: one that is wanted here, or the first. -/
 def Module.missing (m : Module) (wants : List Ty) (place : typeidx) : Option Ty :=
   (wants.find? (m.struct · = some place)) <|> ((m.boxes.find? (·.2 = place)).map (·.1)) <|> ((m.classes.find? (·.2.place = place)).map (.record ·.1)) <|> ((m.lists.find? (·.2.place = place)).map (.list ·.1)) <|>
@@ -258,7 +261,61 @@ def unmeant_ends : String → Option (Ty × (instr → Bool))
   | "array.set" => some (.nothing, (· matches .ARRAY_SET _))
   | "array.copy" => some (.nothing, (· matches .ARRAY_COPY _ _))
   | "ref.eq" => some (.truth, (· matches .REF_EQ))
+  | "same_parts" => some (.truth, fun _ => true)
+  | "f64.add" | "f64.sub" | "f64.mul" | "f64.div" | "f64.neg" | "f64.floor" | "f64.ceil" | "f64.convert_i64_s" | "f64.promote_f32" | "f64.reinterpret_i64" => some (.other "float", fun _ => true)
+  | "f64.eq" | "f64.ne" | "f64.lt" | "f64.gt" | "f64.ge" => some (.truth, fun _ => true)
+  | "i64.reinterpret_f64" | "i64.trunc_f64_s" | "i64.extend_i32_s" => some (.int, fun _ => true)
   | _ => none
+/-- The type an operation names, by the word its values say of themselves. -/
+def Module.type_said (m : Module) : String → Ty
+  | "int" | "i64" => .int
+  | "i32" => .narrow
+  | "text" => .text
+  | "bool" => .truth
+  | word => match m.cases.lookup word with
+    | some made => .enum made.enum
+    | none => if (m.classes.lookup word).isSome then .record word else .other word
+/-- What an operation that names types gives, and the code after its own. -/
+def Module.naming_ends (m : Module) (operation : String) (words : List String) (code : List instr) : Option (Ty × List instr) := match operation, words, code with
+  | "boxed_test", _, _ :: rest => some (.truth, rest)
+  | "f64.const", _, _ :: rest => some (.other "float", rest)
+  | "held_value", word :: _, _ :: .STRUCT_GET none _ 0 :: rest | "held_value", word :: _, _ :: rest => some (m.type_said word, rest)
+  | "cast", word :: _, code => some (m.type_said word, (code.dropWhile fun i => !(i matches .CALL _)).drop 1)
+  | _, _, _ => none
+theorem Module.naming_ends_is {m : Module} (h : m.naming_ends operation words code = some (type, rest)) : ∃ used, code = used ++ rest := by
+  unfold Module.naming_ends at h
+  split at h <;> cases h
+  · exact ⟨[_], rfl⟩
+  · exact ⟨[_], rfl⟩
+  · exact ⟨[_, _], rfl⟩
+  · exact ⟨[_], rfl⟩
+  · exact ⟨code.takeWhile (fun i => !(i matches .CALL _)) ++ (code.dropWhile fun i => !(i matches .CALL _)).take 1, by rw [List.append_assoc, List.take_append_drop, List.takeWhile_append_dropWhile]⟩
+/-- The words of forms that are texts. -/
+def texts_only : List Form → Option (List String)
+  | [] => some []
+  | .text word :: forms => (texts_only forms).map (word :: ·)
+  | _ => none
+theorem texts_only_is : ∀ {forms words}, texts_only forms = some words → forms = words.map .text
+  | [], _, h => by cases h; rfl
+  | .text word :: forms, _, h => by obtain ⟨_, more, rfl⟩ := Option.map_eq_some_iff.mp h; rw [texts_only_is more]; rfl
+/-- How many operands an operation has before the types it names. -/
+def operands_before (forms : List Form) : Nat := forms.length - (forms.reverse.takeWhile (· matches .text _)).length
+/-- The code of such an operation: an int's own, or, of any other type, code nothing is said of. -/
+def reads_named (m : Module) (self : Slots → List Form → List instr → Option Read) (slots : Slots) (operation : String) (forms : List Form) (code : List instr) : Option Read :=
+  let operands := forms.take (operands_before forms)
+  match texts_only (forms.drop (operands_before forms)), self slots operands code with
+    | some words, some (types, after, rest) =>
+      if words = [] then none else
+      if words = ["int"] then match operation, operands, types, rest with
+        | "boxed_test", [_], [.optional .int], .REF_TEST type :: rest => match m.boxes.lookup .int with
+          | some box => if type = ⟨.REF none (.typeuse (._IDX box)), rfl⟩ then some ([.truth], after, rest) else none
+          | none => none
+        | "held_value", [_], [.optional .int], .REF_CAST type :: .STRUCT_GET none place 0 :: rest => match m.boxes.lookup .int with
+          | some box => if type = ⟨.REF none (.typeuse (._IDX box)), rfl⟩ ∧ place = box then some ([.int], after, rest) else none
+          | none => none
+        | _, _, _, _ => none
+      else (m.naming_ends operation words rest).map fun (type, rest) => ([type], after, rest)
+    | _, _ => none
 /-- The code after such an operation's. -/
 def reads_unmeant (self : Slots → List Form → List instr → Option Read) (slots : Slots) (operation : String) (forms : List Form) (code : List instr) : Option Read :=
   match unmeant_ends operation, reads_halved self slots forms code with
@@ -423,6 +480,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
       | _ => none
     | [.prim "ref.is_null" [form]], code => match self false labels slots [form] code with
       | some ([.optional _], after, .REF_IS_NULL :: rest) => some ([.truth], after, rest)
+      | some ([type], after, .REF_IS_NULL :: rest) => if type.refers then some ([.truth], after, rest) else none
       | _ => none
     | [.prim "optional_value" [form]], code => match own false labels slots [form] code with
       | some ([.optional item], after, .REF_AS_NON_NULL :: .STRUCT_GET none box 0 :: rest) => if m.boxes.lookup item = some box ∧ (item = .int ∨ item = .truth) then some ([item], after, rest) else none
@@ -595,7 +653,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
         | _, _ => none
       | some ([.inner key], _, _) => calling gives last labels (m.signed (.keeping key)) (self false labels slots (function :: arguments) code)
       | _ => none
-    | [.prim operation forms], code => if operation ∈ Language.Forms.unmeant then reads_unmeant (own false labels) slots operation forms code else match m.crossing operation forms.length with
+    | [.prim operation forms], code => if operation ∈ Language.Forms.naming then reads_named m (own false labels) slots operation forms code else if operation ∈ Language.Forms.unmeant then reads_unmeant (own false labels) slots operation forms code else match m.crossing operation forms.length with
       | some (type, crossing) => match reads_narrow (own false labels) slots forms code with
         | some (after, rest) => (after_code crossing rest).map fun rest => ([type], after, rest)
         | none => none
@@ -800,6 +858,41 @@ theorem reads_unmeant_is {self : Bool → List Label → Slots → List Form →
   obtain ⟨first, rfl, first_is⟩ := reads_halved_is ih read
   refine ⟨first ++ (rest'.takeWhile (fun i => !ends i) ++ (rest'.dropWhile fun i => !ends i).take 1), ?_, .unmeant first_is known⟩
   rw [List.append_assoc, List.append_assoc, List.take_append_drop, List.takeWhile_append_dropWhile]
+theorem reads_named_is {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self) (known : operation ∈ Language.Forms.naming)
+    (h : reads_named m (self false labels) slots operation forms code = some (types, after, rest)) : ∃ used, code = used ++ rest ∧ Compiled m size gives last labels slots [.prim operation forms] types used after := by
+  unfold reads_named at h
+  have apart := List.take_append_drop (operands_before forms) forms
+  generalize forms.take (operands_before forms) = operands at h apart
+  dsimp only at h
+  generalize named : texts_only (forms.drop (operands_before forms)) = said at h
+  generalize read : self false labels slots operands code = given at h
+  rcases said with _ | words
+  · cases h
+  rcases given with _ | ⟨found, between, tail⟩
+  · cases h
+  dsimp only at h
+  rw [texts_only_is named] at apart
+  subst apart
+  split at h <;> try cases h
+  next some_word =>
+  obtain ⟨first, rfl, first_is⟩ := ih read
+  split at h
+  · next ints =>
+    subst ints
+    split at h <;> try cases h
+    · split at h <;> try cases h
+      next box =>
+      split at h <;> cases h
+      next is => subst is; exact ⟨first ++ [_], by simp, .whether_int first_is box⟩
+    · split at h <;> try cases h
+      next box =>
+      split at h <;> cases h
+      next is => obtain ⟨rfl, rfl⟩ := is; exact ⟨first ++ [_, _], by simp, .held_int first_is box⟩
+  · next other =>
+    obtain ⟨⟨type, rest'⟩, ends, same⟩ := Option.map_eq_some_iff.mp h
+    cases same
+    obtain ⟨more, rfl⟩ := Module.naming_ends_is ends
+    exact ⟨first ++ more, by simp, .named first_is known some_word other⟩
 set_option maxHeartbeats 1000000 in
 theorem tabled_compiled (ih : Reads m size gives self) (h : tabled m (self false labels slots [form]) code = some (types, after, rest)) :
     ∃ used, code = used ++ rest ∧ Compiled m size gives last labels slots [form] types used after := by
@@ -1033,10 +1126,15 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       next is =>
       obtain ⟨first, rfl, first_is⟩ := ih inner
       exact ⟨first ++ [_], by simp, .boxed first_is is.1 is.2⟩
-    · split at h <;> cases h
-      next inner =>
-      obtain ⟨first, rfl, first_is⟩ := ih inner
-      exact ⟨first ++ [_], by simp, .missing first_is⟩
+    · split at h <;> try cases h
+      · next inner =>
+        obtain ⟨first, rfl, first_is⟩ := ih inner
+        exact ⟨first ++ [_], by simp, .missing first_is⟩
+      · next inner =>
+        split at h <;> cases h
+        next refers =>
+        obtain ⟨first, rfl, first_is⟩ := ih inner
+        exact ⟨first ++ [_], by simp, .missing (.fitted (show Ty.all_fit [_] [_] from ⟨Ty.fits_missing refers, trivial⟩) first_is)⟩
     · split at h <;> try cases h
       · next inner =>
         split at h <;> cases h
@@ -1346,6 +1444,8 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       · obtain ⟨first, rfl, first_is⟩ := ih inner
         exact ⟨first ++ [_], by simp, .hand_own (.fitted fits first_is) member same free⟩
     · split at h
+      · next known => exact reads_named_is own_ih known h
+      split at h
       · next known => exact reads_unmeant_is own_ih known h
       split at h
       · next known =>

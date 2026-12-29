@@ -345,8 +345,14 @@ def pastText : String := "a byte past a text's end"
 /-- The 64-bit word of an int is said to hold it where the int needs no more than 63 bits, its sign one of them. -/
 def pastWord : String := "an int past a machine's word, or a word where an int is asked"
 def pastMemory : String := "a place past the end of the memory"
-/-- What the library makes a text with and shares its bytes by. A text of the forms never changes and has no place, so they give these no meaning. -/
-def unmeant : List String := ["array.new_default", "array.set", "array.copy", "ref.eq"]
+/-- What the library makes a text with and shares its bytes by: a text of the forms never changes and has no place, so they give these no meaning.
+    Nor is there a number with a fraction among their values, or a word of 32 bits with a sign; and what compares two values by their parts is not said here. -/
+def unmeant : List String := ["array.new_default", "array.set", "array.copy", "ref.eq", "same_parts",
+  "f64.add", "f64.sub", "f64.mul", "f64.div", "f64.neg", "f64.floor", "f64.ceil", "f64.eq", "f64.ne", "f64.lt", "f64.gt", "f64.ge",
+  "f64.convert_i64_s", "f64.promote_f32", "f64.reinterpret_i64", "i64.reinterpret_f64", "i64.trunc_f64_s", "i64.extend_i32_s"]
+/-- The operations that also name types, after their operands: whether a value held as any of several is of one of these, that value taken as one,
+    and a value made one; and a number with a fraction, by its digits. They have a meaning where the one type is `int`. -/
+def naming : List String := ["boxed_test", "held_value", "cast", "f64.const"]
 def noMeaning : String := "an operation the forms give no meaning to"
 def inWord (n : Int) : Bool := -2 ^ 62 ≤ n ∧ n < 2 ^ 62
 /-- What a machine's word says as a number: an int, or a word that is none. -/
@@ -366,7 +372,7 @@ def worded (name : String) (values : List Value) : Outcome := match wordRows.loo
   | some row, [a, b] => match a.inside, b.inside with
     | some a, some b => .value (ofWord ((row a b).bmod (2 ^ 64)))
     | _, _ => .stuck pastWord
-  | _, values => .stuck (if unmeant.contains name then noMeaning else if values.any (· matches .bare _) then pastWord else s!"the operation {name} on these values")
+  | _, values => .stuck (if unmeant.contains name || naming.contains name then noMeaning else if values.any (· matches .bare _) then pastWord else s!"the operation {name} on these values")
 /-- The characters that fill the first so many bytes, and the ones after them. -/
 def filling : Nat → List Char → Option (List Char × List Char)
   | 0, chars => some ([], chars)
@@ -411,6 +417,9 @@ def of_word : String → List Value → Outcome
   | "int.reinterpret_i64", [.int a] => .value (.int a)
   | "int.reinterpret_i64", [.bare a] => .value (.bare a)
   | "int.of_i64", [.int a] => if inWord a then .value (.int a) else .stuck pastWord
+  /- a missing value and one of another type are said nothing of -/
+  | "boxed_test", [.int _, .text "int"] => .value (.truth true)
+  | "held_value", [.int a, .text "int"] => .value (.int a)
   /- a code point is the lower half of its int's word -/
   | "i32.wrap_i64", [.int a] | "i64.extend_i32_u", [.int a] => if 0 ≤ a ∧ a < 2 ^ 32 then .value (.int a) else .stuck pastWord
   | "text.view", [.text a, .int start, .int stop] => match viewed a start stop with
@@ -1075,6 +1084,27 @@ theorem Give.cons {forms : List Form} {value : Value} {values : List Value} (fir
   rw [ends_from first ended b, Nat.add_comm a b]
   simp only [give_from rest a]
 
+/-- Forms run after others start where those end. -/
+theorem runAll_after (step : State → Form → State × Outcome) (more : List Form) (forms : List Form) : ∀ state, runAll step state (forms ++ more) = match runAll step state forms with
+    | (now, .inl values) => match runAll step now more with
+      | (last, .inl others) => (last, .inl (values ++ others))
+      | (last, .inr ending) => (last, .inr ending)
+    | (now, .inr ending) => (now, .inr ending) := by
+  induction forms with
+  | nil => intro state; simp only [List.nil_append, runAll]; rcases runAll step state more with ⟨_, _ | _⟩ <;> rfl
+  | cons form forms ih =>
+    intro state
+    simp only [List.cons_append, runAll]
+    rcases step state form with ⟨now, _ | _ | _ | _ | _ | _ | _ | _⟩ <;> try rfl
+    simp only [ih]
+    rcases runAll step now forms with ⟨now', values | _⟩
+    · dsimp only; rcases runAll step now' more with ⟨_, _ | _⟩ <;> rfl
+    · rfl
+theorem Give.append {forms others : List Form} {values more : List Value} (first : Give program state forms after values) (rest : Give program after others last' more) :
+    Give program state (forms ++ others) last' (values ++ more) := by
+  obtain ⟨a, first⟩ := first; obtain ⟨b, rest⟩ := rest
+  exact ⟨a + b, by rw [runAll_after, give_from first b, Nat.add_comm a b]; simp only [give_from rest a]⟩
+
 theorem Ends.number {value : Int} : Ends program state (.number value) state (.value (.int value)) := ⟨by simp, 1, rfl⟩
 theorem Ends.truth {value : Bool} : Ends program state (.truth value) state (.value (.truth value)) := ⟨by simp, 1, rfl⟩
 theorem Ends.text {value : String} : Ends program state (.text value) state (.value (.text value)) := ⟨by simp, 1, rfl⟩
@@ -1298,6 +1328,10 @@ theorem Stops.later {forms : List Form} {value : Value} {between : State} (first
   rw [Nat.add_comm b a] at h
   rw [ends_from first (by simp) b]; simp only [h]
 
+theorem Stops.before {forms : List Form} (others : List Form) (h : Stops program state forms after outcome) : Stops program state (forms ++ others) after outcome := by
+  obtain ⟨ended, d, h⟩ := h
+  exact ⟨ended, d, by rw [runAll_after, h]⟩
+
 /-- A form that runs forms in turn first ends as they do, where one of them ends without a value. -/
 theorem Stops.inside {forms : List Form} (outer : Form) (step : ∀ depth, runAll (run program depth) state forms = (after, .inr outcome) → run program (depth + 1) state outer = (after, outcome))
     (h : Stops program state forms after outcome) : Stops program state [outer] after outcome :=
@@ -1309,6 +1343,7 @@ theorem Stops.record {word : String} {fields : List String} {forms : List Form} 
 theorem Stops.listed {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.listed forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
 theorem Stops.put {field : String} (h : Stops program state [subject, form] after outcome) : Stops program state [.put subject field form] after outcome := h.inside _ fun _ h => by simp only [run, h]
 theorem Stops.prim {name : String} {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.prim name forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
+theorem Stops.named {name : String} {forms : List Form} {words : List String} (h : Stops program state forms after outcome) : Stops program state [.prim name (forms ++ words.map .text)] after outcome := (h.before _).prim
 theorem Stops.call {key : String} {forms : List Form} (h : Stops program state forms after outcome) : Stops program state [.call key forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
 theorem Stops.apply {function : Form} {forms : List Form} (h : Stops program state (function :: forms) after outcome) : Stops program state [.apply function forms] after outcome := h.inside _ fun _ h => by simp only [run, h]
 
