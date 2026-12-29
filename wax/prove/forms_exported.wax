@@ -1,5 +1,7 @@
 /* A program's forms, as the emitter takes them (core/emit/emitter.wax), written as a Lean value of wax/proofs/language/forms.lean's
-   Program: `wax forms_exported.wax <wax folder> <program.wax>` prints it. */
+   Program: `wax forms_exported.wax <wax folder> <program.wax>` prints it; with the compiled types module as a third
+   word it prints the cases and classes alone, by the tags a program linked with that module gives them, which counts
+   the types it holds beside the program's own. */
 use core.pipeline
 use core.paths
 use core.stage
@@ -213,10 +215,11 @@ class_lean(record: Record) as text := {
 }
 
 wax_folder = args#1
+library = if #args > 2 then read(args#3) else ""
 file = normalized_path(absolute_path(args#2))
 language = extended_language()
 shown_by(language)
-warm = warmed(language, wax_folder, "", BUILD_RULES, "", file)
+warm = warmed(language, wax_folder, "", BUILD_RULES, library, file)
 modules = declared_modules(language, file)
 typed = typed_modules(language, modules, warm.types, file, only: yes)
 exports = statements_in(typed).filter(statement => statement is Define and file_of(defined_name(statement)) == file).map(statement => export_key(defined_name(statement)))
@@ -224,6 +227,10 @@ emitted_forms = statements_in(reached_only(erased_program(typed), exports))
 records = added_records(Records(), emitted_forms)
 function_keys = emitted_forms.filter(statement => statement is Define).map(function_key)
 short_keys = short_keys_of(function_keys)
-print "set_option maxRecDepth 100000\nnamespace Language.Forms\ndef exported : Program := ⟨["
-print emitted_forms.filter(statement => statement is Define).map(function_lean).join(",\n")
-print "], ${listed(emitted_forms.filter(statement => not statement is Define and not statement is Record))}, .endless, none⟩\ndef exported_titles : List (String × String) := ${bracketed(function_keys.map(key => "(${quoted(short_key(key))}, ${quoted(key)})"))}\ndef exported_cases : List Case := ${cases_lean(records)}\ndef exported_classes : List Class := ${bracketed(records.items.filter(record => cases_of(record) is empty).map(class_lean))}\nend Language.Forms"
+print "set_option maxRecDepth 100000\nnamespace Language.Forms"
+if library == "" {
+	print "def exported : Program := ⟨["
+	print emitted_forms.filter(statement => statement is Define).map(function_lean).join(",\n")
+	print "], ${listed(emitted_forms.filter(statement => not statement is Define and not statement is Record))}, .endless, none⟩\ndef exported_titles : List (String × String) := ${bracketed(function_keys.map(key => "(${quoted(short_key(key))}, ${quoted(key)})"))}"
+}
+print "def exported_cases : List Case := ${cases_lean(records)}\ndef exported_classes : List Class := ${bracketed(records.items.filter(record => cases_of(record) is empty).map(class_lean))}\nend Language.Forms"

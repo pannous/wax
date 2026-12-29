@@ -24,8 +24,8 @@ structure Carries (program : Program) (functions : Array funcinst) (m : modulein
   machine : program.room ≠ .endless
   serves : heap.Serves m signatures.toPlaces program.room
   tagged : heap.Tagged
-  unwraps : ∀ word x, signatures.unwraps word = some x → heap.Unwraps m word x
-  slices : ∀ item x, signatures.sliced item = some x → heap.Operates m x "list_slice" [.list item, .int, .int] (.list item)
+  unwraps : ∀ word, ∀ x ∈ signatures.unwrapping word, heap.Unwraps m word x
+  slices : ∀ item, ∀ x ∈ signatures.slicing item, heap.Operates m x "list_slice" [.list item, .int, .int] (.list item)
   /-- a call that stands in the code as what the function does ends as that does -/
   operator : ∀ key forms form, signatures.operator key forms = some form → ∀ state after ending, Language.Forms.Ends program state form after ending → Language.Forms.Ends program state (.call key forms) after ending
   constant : ∀ key form, signatures.constant key = some form → (∃ value, ∀ state, Language.Forms.Ends program state form state (.value value)) ∧ ∃ name, program.function key = some ⟨name, [], form⟩
@@ -60,7 +60,7 @@ structure Carries (program : Program) (functions : Array funcinst) (m : modulein
 
 variable {program : Program} {m : moduleinst} {heap : Heap functions} {signatures : Module}
 
-theorem Carries.sieves (carries : Carries program functions m heap signatures) : signatures.toSieving.Serves heap m program.room := ⟨carries.serves, carries.tagged, carries.unwraps, carries.slices⟩
+theorem Carries.sieves (carries : Carries program functions m heap signatures) : Sieving.Serves { signatures.toSieving with called } heap m program.room := ⟨carries.serves, carries.tagged, carries.unwraps, carries.slices⟩
 
 theorem StandAll.length (h : StandAll heap s types values vs) (known : ∀ type ∈ types, type ≠ .nothing) : vs.length = types.length ∧ values.length = types.length := by
   induction h with
