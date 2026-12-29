@@ -257,28 +257,29 @@ theorem prebuilt_compiled (h : prebuilt_read m slots form x code = some (types, 
 def tabled (m : Module) (read : List instr → Option Read) : List instr → Option Read
   | .GLOBAL_GET start :: .CONST (.I32 n) :: .BINOP (.inn .I32) (.int .ADD) :: code => match read code with
     | some ([.inner key], after, .STRUCT_NEW struct :: rest) => match m.closures.lookup key with
-      | some made => match made.slots.find? (n = UInt32.ofNat ·) with
-        | some slot => if m.base = some start ∧ m.closing = some struct then some ([.function made.kind], after, rest) else none
+      | some made => match m.bases.find? fun (x, far) => x = start && made.slots.any fun slot => far ≤ slot && n = UInt32.ofNat (slot - far) with
+        | some _ => if m.closing = some struct then some ([.function made.kind], after, rest) else none
         | none => none
       | none => none
     | _ => none
   | _ => none
-theorem tabled_is {read : List instr → Option Read} (h : tabled m read code = some (types, after, rest)) : ∃ start slot key made inside place, m.base = some start ∧ m.closing = some place ∧ m.closures.lookup key = some made ∧ slot ∈ made.slots ∧
+theorem tabled_is {read : List instr → Option Read} (h : tabled m read code = some (types, after, rest)) : ∃ start far slot key made inside place, (start, far) ∈ m.bases ∧ m.closing = some place ∧ m.closures.lookup key = some made ∧ far + slot ∈ made.slots ∧
     code = table_place start slot ++ inside ∧ read inside = some ([.inner key], after, .STRUCT_NEW place :: rest) ∧ types = [.function made.kind] := by
   unfold tabled at h
   split at h <;> try cases h
   split at h <;> try cases h
-  next inner =>
+  next struct _ inner =>
   split at h <;> try cases h
   next known =>
   split at h <;> try cases h
-  next placed =>
-  split at h <;> cases h
-  next is =>
-  obtain ⟨base, closing⟩ := is
-  obtain rfl := of_decide_eq_true (List.find?_some (p := fun slot => decide (_ = UInt32.ofNat slot)) placed)
-  exact ⟨_, _, _, _, _, _, base, closing, known, List.mem_of_find?_eq_some placed, rfl, inner, rfl⟩
-
+  next one placed =>
+  by_cases closing : m.closing = some struct
+  · rw [if_pos closing] at h; cases h
+    have fits := List.find?_some placed
+    simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at fits
+    obtain ⟨rfl, slot, among, before, rfl⟩ := fits
+    exact ⟨one.1, one.2, slot - one.2, _, _, _, _, List.mem_of_find?_eq_some placed, closing, known, by rw [Nat.add_sub_cancel' before]; exact among, rfl, inner, rfl⟩
+  · rw [if_neg closing] at h; cases h
 /-- A call: a constant's value in its place, a word's meaning in its place, or the function called. -/
 def reads_call (m : Module) (gives : Ty) (own self : Bool → List Label → Slots → List Form → List instr → Option Read) (last : Bool) (labels : List Label) (slots : Slots) (key : String) (forms : List Form) (code : List instr) : Option Read :=
   match m.constant key, forms, (m.operator key forms).bind fun form => own last labels slots [form] code with
@@ -736,7 +737,7 @@ theorem reads_unmeant_is {self : Bool → List Label → Slots → List Form →
 set_option maxHeartbeats 1000000 in
 theorem tabled_compiled (ih : Reads m size gives self) (h : tabled m (self false labels slots [form]) code = some (types, after, rest)) :
     ∃ used, code = used ++ rest ∧ Compiled m size gives last labels slots [form] types used after := by
-  obtain ⟨_, _, _, _, _, _, base, closing, known, placed, rfl, inner, rfl⟩ := tabled_is h
+  obtain ⟨_, _, _, _, _, _, _, base, closing, known, placed, rfl, inner, rfl⟩ := tabled_is h
   obtain ⟨first, rfl, first_is⟩ := ih inner
   exact ⟨table_place _ _ ++ (first ++ [_]), by simp, .closure first_is known placed closing base⟩
 
@@ -1475,14 +1476,29 @@ def compiles (program : Program) (places : Places) (entries : List Entry) : Bool
   helperKeys.all (fun key => (program.function key).isNone && !places.keeping key) && (program.function handing).isNone && apart (·.tag) places.cases && entries.all (Entry.right program places entries) &&
     places.closures.all fun (key, made) => made.right program places entries key
 
-/-- Every so many-th of a list, from this one on. -/
-def every_so_many (count part : Nat) (all : List α) : List α := (all.zipIdx.filter fun (_, at_) => at_ % count == part).map (·.1)
+/-- Every so many-th of a list, from this one on: what is left to pass over is counted down, for a place counted up would stay a sum as long as the list to the kernel. -/
+def every_so_many (count : Nat) : Nat → List α → List α
+  | _, [] => []
+  | 0, one :: rest => one :: every_so_many count (count - 1) rest
+  | left + 1, _ :: rest => every_so_many count left rest
 /-- What holds of each of these parts of a list holds of it all. -/
 theorem all_in_parts {test : α → Bool} {all : List α} (some_ : 0 < count) (parts : ∀ part, part < count → (every_so_many count part all).all test = true) : all.all test = true := by
+  have among : ∀ one ∈ all, ∃ part, part < count ∧ one ∈ every_so_many count part all := by
+    clear parts
+    induction all with
+    | nil => exact fun _ is => nomatch is
+    | cons first rest before =>
+      intro one is
+      cases is with
+      | head => exact ⟨0, some_, .head _⟩
+      | tail _ later =>
+        obtain ⟨part, below, is⟩ := before one later
+        if last : part + 1 < count then exact ⟨part + 1, last, is⟩
+        else exact ⟨0, some_, .tail _ (show count - 1 = part by omega ▸ is)⟩
   rw [List.all_eq_true]
   intro one is
-  obtain ⟨at_, below, rfl⟩ := List.getElem_of_mem is
-  exact List.all_eq_true.mp (parts (at_ % count) (Nat.mod_lt _ some_)) _ (List.mem_map.mpr ⟨(all[at_], at_), List.mem_filter.mpr ⟨by simp [List.mem_zipIdx_iff_getElem?, below], by simp⟩, rfl⟩)
+  obtain ⟨part, below, is⟩ := among one is
+  exact List.all_eq_true.mp (parts part below) one is
 /-- These of the functions, and of those used as values, are compiled so. -/
 def Looked.compiled_part (look : Looked) (places : Places) (entries : List Entry) (count part : Nat) : Bool :=
   (every_so_many count part entries).all (look.entry_right places) && (every_so_many count part places.closures).all fun (key, made) => look.closure_right places key made

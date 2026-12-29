@@ -31,13 +31,13 @@ inductive Arguments (heap : Heap functions) (s : store) (tokens : List Token) : 
 /-- A finished call from outside, in fewer than 2^62 steps, that gave an answer, from one store to another. -/
 def Finishes (s : store) (address : funcaddr) (words answer : List val) (now : store) : Prop :=
   ∃ start stop steps, Invoke_ s address words.reverse start ∧ Takes steps start stop ∧ steps < 2 ^ 62 ∧ stop.2 = result_to_instrs (.VALS answer) ∧ stop.1.1 = now
-/-- Such calls of the module's functions, each from the store the one before left. -/
-inductive CallsServed (own : Places) (entries : List Entry) (heap : Heap functions) (m : moduleinst) (first : store) (tokens : List Token) : store → List Token → Prop
-  | start : CallsServed own entries heap m first tokens first tokens
+/-- Such calls of the module's functions, each from the store the one before left; `seen` is that store as the heap reads it. -/
+inductive CallsServed (seen : store → store) (own : Places) (entries : List Entry) (heap : Heap functions) (m : moduleinst) (first : store) (tokens : List Token) : store → List Token → Prop
+  | start : CallsServed seen own entries heap m first tokens first tokens
   | call {s now : store} {tokens' : List Token} {key : String} {takes : List Typing.Ty} {gives : Typing.Ty} {types : List Ty} {given : Ty} {address : funcaddr} {words answer : List val} :
-      CallsServed own entries heap m first tokens s tokens' → Signed key ⟨[], takes, .plain gives⟩ → EmittedAmong exported own entries key types given →
-      m.FUNCS[(placeAmong entries key).place.toNat]? = some address → Arguments heap s tokens' takes types words →
-      Finishes s address words answer now → CallsServed own entries heap m first tokens now ((gives, given, answer) :: tokens')
+      CallsServed seen own entries heap m first tokens s tokens' → Signed key ⟨[], takes, .plain gives⟩ → EmittedAmong exported own entries key types given →
+      m.FUNCS[(placeAmong entries key).place.toNat]? = some address → Arguments heap (seen s) tokens' takes types words →
+      Finishes s address words answer now → CallsServed seen own entries heap m first tokens now ((gives, given, answer) :: tokens')
 /-- Each word a host holds stands for a value of its type that the forms gave. -/
 def Tokens (heap : Heap functions) (s : Memory) (tokens : List Token) (held : List (Typing.Ty × Value)) : Prop := ∀ of type words, (of, type, words) ∈ tokens → ∃ value, (of, value) ∈ held ∧ Stands heap s type value words
 theorem Tokens.arguments (h : Tokens heap start_ tokens held) (ready : heap.ready start_) {takes : List Typing.Ty} {types : List Ty} {words : List val} (arguments : Arguments heap start_.tostore tokens takes types words) : ∃ values, StandAll heap start_ types values words ∧ Typing.Each (Handed held) takes values := by
@@ -48,7 +48,7 @@ theorem Tokens.arguments (h : Tokens heap start_ tokens held) (ready : heap.read
 /-- Whatever a host calls of the functions the kernel's laws are made with, in whatever order, and hands them of what they gave: the environment in the store came of the first by licensed steps. Or at one of
     these calls the machine had no room. -/
 theorem session_served (check : compiles exported own entries = true) (installed : Installed functions m entries) (served : heap.Serves m own (.machine kept)) (h : Serves s places state held) (ready : heap.ready start_) (stands : Held heap state.objects state.globals state.world start_)
-    (known : Tokens heap start_ tokens held) (calls : CallsServed own entries heap m start_.tostore tokens now tokens') :
+    (known : Tokens heap start_ tokens held) (calls : CallsServed id own entries heap m start_.tostore tokens now tokens') :
     (∃ between held' key values, Session state held between held' ∧ Cramped exported kept between key values) ∨
     ∃ (after : State) (held' : List (Typing.Ty × Value)) (next : Setting) (more : List Nat) (end_ : Memory), end_.tostore = now ∧ Session state held after held' ∧ s.Grows next ∧ Serves next (places ++ more) after held' ∧
       heap.ready end_ ∧ Held heap after.objects after.globals after.world end_ ∧ Tokens heap end_ tokens' held' := by

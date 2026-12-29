@@ -466,7 +466,7 @@ structure Starts (numbers : layout.Numbers mine other functions first) (m : modu
   built : ∀ one x, (one, x) ∈ places.built → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ (¬ mine.has address ∧ ¬ other.has address) ∧ first.GLOBALS[address]? = some kept ∧
     ∀ type, one.type layout.cases mine.closures = some type → Stands (layout.heap numbers) first type one.value [kept.VALUE]
   literals : ∀ t x, (t, x) ∈ places.literals → ∃ segment, m.DATAS[x.toNat]? = some segment ∧ first.DATAS[segment]? = some ⟨t.toUTF8⟩
-  base : ∀ x, places.base = some x → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ (¬ mine.has address ∧ ¬ other.has address) ∧ first.GLOBALS[address]? = some kept ∧ kept.VALUE = number (.I32 layout.base)
+  base : ∀ x far, (x, far) ∈ places.bases → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ (¬ mine.has address ∧ ¬ other.has address) ∧ first.GLOBALS[address]? = some kept ∧ kept.VALUE = number (.I32 (layout.base + UInt32.ofNat far))
   tabled : ∀ (place : Nat) (x : funcidx), places.table[place]? = some x → ∃ at_table table address, m.TABLES[0]? = some at_table ∧ first.TABLES[at_table]? = some table ∧
     m.FUNCS[x.toNat]? = some address ∧ table.REFS[(layout.base + UInt32.ofNat place).toNat]? = some (.REF_FUNC_ADDR address)
   memory : m.MEMS[0]? = some layout.memory
@@ -482,8 +482,8 @@ theorem Starts.finds {numbers : layout.Numbers mine other functions first} (star
   literals t x known s ready :=
     let ⟨segment, a, b⟩ := starts.literals t x known
     ⟨segment, a, by obtain ⟨more, is⟩ := ready.1.since.data; rw [is]; exact grown b⟩
-  base x known s ready :=
-    let ⟨address, kept, a, own, b, c⟩ := starts.base x known
+  base x far known s ready :=
+    let ⟨address, kept, a, own, b, c⟩ := starts.base x far known
     ⟨address, kept, a, (ready.1.since.globals address own.1 own.2).trans b, c⟩
   tabled place x known s ready :=
     let ⟨at_table, table, address, a, b, c, d⟩ := starts.tabled place x known

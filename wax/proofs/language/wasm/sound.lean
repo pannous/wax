@@ -1538,7 +1538,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
       (List.map_fst_zip (by simp [count])) size fun i name type entry v a b c => ?_).all, quiet.later, good.quiet quiet, h⟩
     obtain ⟨_, _, _, is, rfl⟩ := List.getElem?_zip_eq_some.mp b |> fun ⟨x, y⟩ => (⟨entry.1, entry.2, x, y, rfl⟩ : ∃ a b, _ ∧ values[i]? = some b ∧ entry = (a, b))
     exact (stand i name type _ v a is c).later quiet.later
-  | @closure _ _ _ _ _ _ made slot place start _ _ known placed closing base ih =>
+  | @closure _ _ _ _ _ _ made far slot place start _ _ known placed closing base ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [carries.serves.closures] at known; rw [carries.serves.closing] at closing
     rw [List.append_assoc, List.append_assoc] at h
@@ -1546,7 +1546,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     cases stand1 with | cons value none =>
     cases none
     obtain ⟨held, v, rfl, rfl⟩ := value.is_inner
-    obtain ⟨s2, address, type, typed, quiet, there, h⟩ := closed_ends (vs := [v, number (.I32 (heap.base + UInt32.ofNat slot))]) (stack := stack) (carries.serves.closed _ closing) (Heap.closing_frozen closing) later1.1 rfl h
+    obtain ⟨s2, address, type, typed, quiet, there, h⟩ := closed_ends (vs := [v, number (.I32 (heap.base + UInt32.ofNat (far + slot)))]) (stack := stack) (carries.serves.closed _ closing) (Heap.closing_frozen closing) later1.1 rfl h
     exact .inl ⟨state1, s2, locals1, _, [_], give1, (Stands.closure known placed closing typed (by simpa using there) (value.later quiet.later)).all, later1.trans quiet.later, good1.quiet quiet, h⟩
   | @apply labels _ function word code between kind struct place depth arguments rest_code after _ first known closing unused inside fresh compiled ih one =>
     intro pins d state s locals stack rest final outcome low ready good h

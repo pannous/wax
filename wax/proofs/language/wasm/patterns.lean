@@ -90,11 +90,11 @@ structure Places where
   kept : List Keep
   /-- The variables and the constants every function reads. -/
   shared : List (String × Sharing)
-  /-- The program's functions as values, by their keys: the struct such a value is, the global that says where the table starts, what stands in
-      the table from there on, and what each kind of function takes and gives with the type it is called by. -/
+  /-- The program's functions as values, by their keys: the struct such a value is, the globals that say where a part of the table starts, each
+      with how far that is from where the first does, what stands in the table from the first on, and what each kind of function takes and gives with the type it is called by. -/
   closures : List (String × Closure)
   closing : Option typeidx
-  base : Option globalidx
+  bases : List (globalidx × Nat)
   table : List funcidx
   kinds : List (String × Kind)
   /-- The structs that hold an int or a truth where it may be missing, by its type. -/
@@ -119,7 +119,7 @@ structure Heap.Finds (heap : Heap functions) (m : moduleinst) (places : Places) 
   built : ∀ one x, (one, x) ∈ places.built → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧
     ∀ type, one.type heap.cases heap.closures = some type → Stands heap s type one.value [kept.VALUE]
   literals : ∀ t x, (t, x) ∈ places.literals → ∀ s : Memory, heap.ready s → ∃ segment, m.DATAS[x.toNat]? = some segment ∧ s.DATAS[segment]? = some ⟨t.toUTF8⟩
-  base : ∀ x, places.base = some x → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧ kept.VALUE = number (.I32 heap.base)
+  base : ∀ x far, (x, far) ∈ places.bases → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧ kept.VALUE = number (.I32 (heap.base + UInt32.ofNat far))
   tabled : ∀ (place : Nat) (x : funcidx), places.table[place]? = some x → ∀ s : Memory, heap.ready s → ∃ at_table table address, m.TABLES[0]? = some at_table ∧ s.TABLES[at_table]? = some table ∧
     m.FUNCS[x.toNat]? = some address ∧ table.REFS[(heap.base + UInt32.ofNat place).toNat]? = some (.REF_FUNC_ADDR address)
   memory : m.MEMS[0]? = some heap.memory

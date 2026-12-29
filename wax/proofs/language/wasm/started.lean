@@ -73,7 +73,7 @@ def array_of (m : moduleinst) (x : typeidx) (fields : Array fieldval) : Option a
 /-- The globals a half's flags are: whether a constant is there. -/
 def Places.flags (places : Places) : List globalidx := places.kept.map (·.filled) ++ places.shared.filterMap (·.2.filled)
 /-- The globals the start writes once. -/
-def Places.started (places : Places) : List globalidx := places.texts.map (·.2) ++ places.built.map (·.2) ++ places.base.toList
+def Places.started (places : Places) : List globalidx := places.texts.map (·.2) ++ places.built.map (·.2) ++ places.bases.map (·.1)
 /-- The table's function references. -/
 def tabled_at (s : store) (m : moduleinst) (place : Nat) : Option ref_ := ((m.TABLES[0]?).bind (s.TABLES[·]?)).bind fun table : tableinst => (table.REFS[place]? : Option ref_)
 
@@ -116,7 +116,7 @@ structure Began (s : store) (m : moduleinst) (places : Places) : Prop where
   within : places.within.map (fun (_, x, i) => text_seen s (part_at s (value_at s m x) i)) =
     places.within.map fun (t, x, i) => text_meant s m (places.spelling.getD ⟨0, 0⟩) t (part_at s (value_at s m x) i)
   literals : places.literals.map (fun (_, x) => (m.DATAS[x.toNat]?).bind (s.DATAS[·]?)) = places.literals.map fun (t, _) => some ⟨t.toUTF8⟩
-  base : places.base.map (value_at s m) = places.base.map fun _ => some (number (.I32 0))
+  base : places.bases.map (fun (x, _) => value_at s m x) = places.bases.map fun (_, far) => some (number (.I32 (0 + UInt32.ofNat far)))
   tabled : places.table.zipIdx.map (fun (_, place) => tabled_at s m (0 + UInt32.ofNat place).toNat) = places.table.zipIdx.map fun (x, _) => (m.FUNCS[x.toNat]?).map fun address => (.REF_FUNC_ADDR address : ref_)
   listed : places.table.all (fun x => decide (x.toNat < m.FUNCS.size)) = true
   flags : places.flags.map (value_at s m) = places.flags.map fun _ => some (number (.I32 0))
@@ -227,11 +227,10 @@ theorem started (numbers : layout.Numbers mine other functions first) (named : (
   · intro t x known
     have same := List.map_inj_left.mp began.literals _ known
     simpa [Option.bind_eq_some_iff] using same
-  · intro x known
-    have is := began.base
-    simp only [known, Option.map_some, Option.some.injEq] at is
+  · intro x far known
+    have is : value_at first m x = some (number (.I32 (0 + UInt32.ofNat far))) := List.map_inj_left.mp began.base _ known
     obtain ⟨address, kept, at_address, there, value, is_address⟩ := value_at_is is
-    exact ⟨address, kept, at_address, is_address ▸ none_own x (by simp [Places.started, known]), there, by rw [value, no_base]⟩
+    exact ⟨address, kept, at_address, is_address ▸ none_own x (List.mem_append_right _ (List.mem_map_of_mem known)), there, by rw [value, no_base]⟩
   · intro place x known
     have member : (x, place) ∈ places.table.zipIdx := List.mem_zipIdx_iff_getElem?.mpr known
     have same := List.map_inj_left.mp began.tabled _ member

@@ -76,7 +76,7 @@ rests_on int_in_wasm
 variable {now : store} {start_ : Memory} {tokens tokens' : List Token} {held : List (Typing.Ty × Value)}
 /-- Such calls of the loaded checker's functions. -/
 abbrev CallsLoaded (one other : funcinst) (kept : List Int) : store → List Token → store → List Token → Prop :=
-  CallsServed module.program.places module.program.entries (programHeap one other kept) (left one other).2
+  CallsServed id module.program.places module.program.entries (programHeap one other kept) (left one other).2
 /-- Whatever a host calls of the functions the kernel's laws are made with, in whatever order, and hands them of what they gave: the environment in the store came of the first by licensed steps. Or at one of
     these calls the machine had no room. -/
 theorem session_in_wasm (hosting : Hosting one other kept) (h : Serves s places state held) (ready : (programHeap one other kept).ready start_) (stands : Held (programHeap one other kept) state.objects state.globals state.world start_)

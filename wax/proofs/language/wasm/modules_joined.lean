@@ -1,24 +1,11 @@
 /- Two modules as one: a program and the library it imports, each as its file holds it. Nothing is written anew but the numbers: those of types,
-   functions, globals, tables, memories, tags, data and elements, and the places in the one table both fill, the library's first. -/
+   functions, globals, tables, memories, tags, data and elements, the library's first. -/
 import WasmPi.Execution.Modules
+import renumbered
 open Wasm
 
 namespace Language.Wasm
 variable {M : Type → Type}
-
-/-- What a module's numbers become beside another's. -/
-structure Renumbering where
-  type : typeidx → typeidx
-  func : funcidx → funcidx := id
-  global : globalidx → globalidx := id
-  table : tableidx → tableidx := id
-  mem : memidx → memidx := id
-  tag : tagidx → tagidx := id
-  data : dataidx → dataidx := id
-  elem : elemidx → elemidx := id
-  /-- The global that says where the module's part of the table begins, and that part's distance from the library's. -/
-  base : Option globalidx := none
-  slots : Nat := 0
 
 mutual
 /-- A use of a type with its number given by an effect: a new number, or a note of it. -/
@@ -45,90 +32,13 @@ partial def ofReference [Monad M] (f : typeidx → M typeuse) : reftype → M re
 end
 
 namespace Renumbering
-def use (r : Renumbering) (one : typeuse) : typeuse := Id.run (ofUse (fun x => ._IDX (r.type x)) one)
-def value (r : Renumbering) (one : valtype) : valtype := Id.run (ofValue (fun x => ._IDX (r.type x)) one)
-def reference (r : Renumbering) (one : reftype) : reftype := Id.run (ofReference (fun x => ._IDX (r.type x)) one)
-def written (r : Renumbering) (one : synreftype) : synreftype := ((r.reference one.val).toSyn?).getD one
-def writtenUse (r : Renumbering) (one : syntypeuse) : syntypeuse := match one.val with | ._IDX x => .ofIdx (r.type x) | _ => one
-def block (r : Renumbering) : blocktype → blocktype
-  | ._RESULT type => ._RESULT (type.map r.value)
-  | ._IDX x => ._IDX (r.type x)
-def catching (r : Renumbering) : catch_ → catch_
-  | .CATCH x l => .CATCH (r.tag x) l
-  | .CATCH_REF x l => .CATCH_REF (r.tag x) l
-  | all => all
-
-mutual
-/-- Code with the new numbers. A place in the table is read as its distance from where the module's part begins. -/
-partial def code (r : Renumbering) : List instr → List instr
-  | .GLOBAL_GET start :: .CONST (.I32 n) :: .BINOP (.inn .I32) (.int .ADD) :: rest =>
-    .GLOBAL_GET (r.global start) :: .CONST (.I32 (if r.base = some start then n + UInt32.ofNat r.slots else n)) :: .BINOP (.inn .I32) (.int .ADD) :: r.code rest
-  | one :: rest => r.step one :: r.code rest
-  | [] => []
-partial def step (r : Renumbering) : instr → instr
-  | .SELECT types => .SELECT (types.map (·.map r.value))
-  | .BLOCK type inner => .BLOCK (r.block type) (r.code inner)
-  | .LOOP type inner => .LOOP (r.block type) (r.code inner)
-  | .IF type yes no => .IF (r.block type) (r.code yes) (r.code no)
-  | .TRY_TABLE type catches inner => .TRY_TABLE (r.block type) (catches.map r.catching) (r.code inner)
-  | .BR_ON_CAST l one other => .BR_ON_CAST l (r.written one) (r.written other)
-  | .BR_ON_CAST_FAIL l one other => .BR_ON_CAST_FAIL l (r.written one) (r.written other)
-  | .CALL x => .CALL (r.func x)
-  | .RETURN_CALL x => .RETURN_CALL (r.func x)
-  | .REF_FUNC x => .REF_FUNC (r.func x)
-  | .CALL_REF type => .CALL_REF (r.use type)
-  | .RETURN_CALL_REF type => .RETURN_CALL_REF (r.use type)
-  | .CALL_INDIRECT x type => .CALL_INDIRECT (r.table x) (r.writtenUse type)
-  | .RETURN_CALL_INDIRECT x type => .RETURN_CALL_INDIRECT (r.table x) (r.writtenUse type)
-  | .THROW x => .THROW (r.tag x)
-  | .GLOBAL_GET x => .GLOBAL_GET (r.global x)
-  | .GLOBAL_SET x => .GLOBAL_SET (r.global x)
-  | .TABLE_GET x => .TABLE_GET (r.table x)
-  | .TABLE_SET x => .TABLE_SET (r.table x)
-  | .TABLE_SIZE x => .TABLE_SIZE (r.table x)
-  | .TABLE_GROW x => .TABLE_GROW (r.table x)
-  | .TABLE_FILL x => .TABLE_FILL (r.table x)
-  | .TABLE_COPY x y => .TABLE_COPY (r.table x) (r.table y)
-  | .TABLE_INIT x y => .TABLE_INIT (r.table x) (r.elem y)
-  | .ELEM_DROP x => .ELEM_DROP (r.elem x)
-  | .LOAD type how x where_ => .LOAD type how (r.mem x) where_
-  | .STORE type how x where_ => .STORE type how (r.mem x) where_
-  | .VLOAD type how x where_ => .VLOAD type how (r.mem x) where_
-  | .VLOAD_LANE type size x where_ lane => .VLOAD_LANE type size (r.mem x) where_ lane
-  | .VSTORE type x where_ => .VSTORE type (r.mem x) where_
-  | .VSTORE_LANE type size x where_ lane => .VSTORE_LANE type size (r.mem x) where_ lane
-  | .MEMORY_SIZE x => .MEMORY_SIZE (r.mem x)
-  | .MEMORY_GROW x => .MEMORY_GROW (r.mem x)
-  | .MEMORY_FILL x => .MEMORY_FILL (r.mem x)
-  | .MEMORY_COPY x y => .MEMORY_COPY (r.mem x) (r.mem y)
-  | .MEMORY_INIT x y => .MEMORY_INIT (r.mem x) (r.data y)
-  | .DATA_DROP x => .DATA_DROP (r.data x)
-  | .REF_NULL (.typeuse type) => .REF_NULL (.typeuse (r.use type))
-  | .REF_TEST type => .REF_TEST (r.written type)
-  | .REF_CAST type => .REF_CAST (r.written type)
-  | .STRUCT_NEW x => .STRUCT_NEW (r.type x)
-  | .STRUCT_NEW_DEFAULT x => .STRUCT_NEW_DEFAULT (r.type x)
-  | .STRUCT_GET signed x field => .STRUCT_GET signed (r.type x) field
-  | .STRUCT_SET x field => .STRUCT_SET (r.type x) field
-  | .ARRAY_NEW x => .ARRAY_NEW (r.type x)
-  | .ARRAY_NEW_DEFAULT x => .ARRAY_NEW_DEFAULT (r.type x)
-  | .ARRAY_NEW_FIXED x count => .ARRAY_NEW_FIXED (r.type x) count
-  | .ARRAY_NEW_DATA x y => .ARRAY_NEW_DATA (r.type x) (r.data y)
-  | .ARRAY_NEW_ELEM x y => .ARRAY_NEW_ELEM (r.type x) (r.elem y)
-  | .ARRAY_GET signed x => .ARRAY_GET signed (r.type x)
-  | .ARRAY_SET x => .ARRAY_SET (r.type x)
-  | .ARRAY_FILL x => .ARRAY_FILL (r.type x)
-  | .ARRAY_COPY x y => .ARRAY_COPY (r.type x) (r.type y)
-  | .ARRAY_INIT_DATA x y => .ARRAY_INIT_DATA (r.type x) (r.data y)
-  | .ARRAY_INIT_ELEM x y => .ARRAY_INIT_ELEM (r.type x) (r.elem y)
-  | plain => plain
-end
-
-def function (r : Renumbering) (f : Wasm.func) : Wasm.func := ⟨r.type f.typeidx_, f.locals.map fun one => ⟨r.value one.t⟩, r.code f.body⟩
-def variable_ (r : Renumbering) (one : Wasm.global) : Wasm.global := ⟨{ one.globaltype_ with t := r.value one.globaltype_.t }, r.code one.init⟩
-def segment (r : Renumbering) (one : data_) : data_ := { one with datamode_ := match one.datamode_ with | .ACTIVE x start => .ACTIVE (r.mem x) (r.code start) | passive => passive }
+/-- Code as a module holds it, no call running within it. -/
+def written_code (r : Renumbering) : List instr → List instr := code (fun m => ⟨{}, m⟩) r
+def function (r : Renumbering) (f : Wasm.func) : Wasm.func := ⟨r.type f.typeidx_, f.locals.map fun one => ⟨r.value one.t⟩, r.written_code f.body⟩
+def variable_ (r : Renumbering) (one : Wasm.global) : Wasm.global := ⟨{ one.globaltype_ with t := r.value one.globaltype_.t }, r.written_code one.init⟩
+def segment (r : Renumbering) (one : data_) : data_ := { one with datamode_ := match one.datamode_ with | .ACTIVE x start => .ACTIVE (r.mem x) (r.written_code start) | passive => passive }
 def functions (r : Renumbering) (one : Wasm.elem) : Wasm.elem :=
-  ⟨r.reference one.reftype_, one.init.map r.code, match one.elemmode_ with | .ACTIVE x start => .ACTIVE (r.table x) (r.code start) | other => other⟩
+  ⟨r.reference one.reftype_, one.init.map r.written_code, match one.elemmode_ with | .ACTIVE x start => .ACTIVE (r.table x) (r.written_code start) | other => other⟩
 end Renumbering
 
 /-- A module's groups of types, each with its first number. -/
@@ -180,7 +90,7 @@ def isTag : externtype → Bool | .TAG _ => true | _ => false
 
 /-- The program and its library as one module, the library's functions first, with the functions' names. `named` is what the program calls the library, the two last
     say which global holds where each one's part of the table begins. What starts them is left out: the library's start runs, then the program's. -/
-def linked (named : String) (library program : module_) (names more : List (Nat × String)) (base more_base : Option globalidx) : module_ × List (Nat × String) :=
+def linked (named : String) (library program : module_) (names more : List (Nat × String)) (base more_base : Option globalidx) : module_ × List (Nat × String) × List (globalidx × Nat) :=
   let (types, type) := typesJoined library program
   let outer (m : module_) := (importsOf isFunction m).filter (·.module_ ≠ named)
   let host := (outer library).length
@@ -197,18 +107,16 @@ def linked (named : String) (library program : module_) (names more : List (Nat 
   let mems := numbers isMemory fun | .MEM x => some x | _ => none
   let tags := numbers isTag fun | .TAG x => some x | _ => none
   let after (imported : Array UInt32) (there : Nat) (x : UInt32) : UInt32 := imported[x.toNat]?.getD (UInt32.ofNat (there + (x.toNat - imported.size)))
-  let first : Renumbering := { type := id, func := ofLibrary }
+  let first : Renumbering := { func := ofLibrary }
   let own : Renumbering := {
     type
     func := after functions (host + added + library.funcs.length)
-    global := fun x => if more_base = some x then base.getD 0 else after globals library.globals.length x
+    global := after globals library.globals.length
     table := after tables library.tables.length
     mem := after mems library.mems.length
     tag := after tags library.tags.length
     data := (· + UInt32.ofNat library.datas.length)
-    elem := (· + UInt32.ofNat library.elems.length)
-    base := more_base
-    slots := (library.elems.map (·.init.length)).sum }
+    elem := (· + UInt32.ofNat library.elems.length) }
   ({ types
      imports := outer library ++ (outer program).map fun one => { one with externtype_ := match one.externtype_ with | .FUNC type => .FUNC (own.use type) | other => other }
      tags := library.tags ++ program.tags.map fun one => ⟨own.use one.tagtype_⟩
@@ -221,5 +129,6 @@ def linked (named : String) (library program : module_) (names more : List (Nat 
      start_ := none
      exports := [] },
    names.map (fun (place, name) => ((first.func (UInt32.ofNat place)).toNat, name)) ++
-     (more.filter fun (place, _) => functions.size ≤ place).map fun (place, name) => ((own.func (UInt32.ofNat place)).toNat, name))
+     (more.filter fun (place, _) => functions.size ≤ place).map fun (place, name) => ((own.func (UInt32.ofNat place)).toNat, name),
+   (base.map (·, 0)).toList ++ (more_base.map fun x => (own.global x, (library.elems.map (·.init.length)).sum)).toList)
 end Language.Wasm
