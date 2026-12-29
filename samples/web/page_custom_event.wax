@@ -1,0 +1,15 @@
+#!/usr/bin/env wax
+# A button of the page emits an event of the program's own, `saved`, and its handler hears it wherever it stands: the
+# event's data is `it`. The page shows what the handler wrote; run it in the playground and click Save
+saves = 0
+heard = "nothing saved yet"
+on saved { heard = "saved #" + it.count }
+html{
+	div{
+		button{ on click {
+			saves += 1
+			emit saved{count: saves}
+			} "Save" }
+		p{ heard }
+	}
+}
