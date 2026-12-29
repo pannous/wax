@@ -161,6 +161,11 @@ theorem Prim.comes {name : String} {given : List Ty} {kind : Kind} {values : Lis
     cases one with | text a => cases two with | int place =>
     rw [show state.operate "array.get_u" [.text a, .int place] = (state, if place < 0 then .stuck pastText else match a.toUTF8.toList[place.toNat]? with | some one => Outcome.value (.int one.toNat) | none => .stuck pastText) from rfl]
     (repeat' split) <;> first | exact inside.here (.int _) | trivial
+  | part =>
+    obtain _ | ⟨one, _ | ⟨two, _ | ⟨three, _ | _⟩⟩⟩ := each
+    cases one with | text a => cases two with | int start => cases three with | int stop =>
+    rw [show state.operate "text.view" [.text a, .int start, .int stop] = (state, match viewed a start stop with | some part => .value (.text part) | none => .stuck pastText) from rfl]
+    split <;> first | exact inside.here (.text _) | trivial
   | digits =>
     obtain _ | ⟨one, _ | _⟩ := each
     cases one with | int n =>
@@ -191,5 +196,5 @@ theorem Prim.comes {name : String} {given : List Ty} {kind : Kind} {values : Lis
     · trivial
   | stuck among =>
     simp only [List.mem_cons, List.not_mem_nil, or_false] at among
-    rcases among with rfl | rfl | rfl <;> exact trivial
+    rcases among with rfl | rfl <;> exact trivial
 end Language.Forms.Typing

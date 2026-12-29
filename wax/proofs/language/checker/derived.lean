@@ -218,6 +218,7 @@ def primSaid (name : String) (types : List Ty) : MetaM Expr := do match name, ty
   | "i32.eqz", _ => return mkConst ``Prim.opposite
   | "array.len", _ => return mkConst ``Prim.bytes
   | "array.get_u", _ => return mkConst ``Prim.byte
+  | "text.view", _ => return mkConst ``Prim.part
   | "int.text", _ => return mkConst ``Prim.digits
   | "list_count", [.list t] => return mkApp (mkConst ``Prim.count) (toExpr t)
   | "list_item", [.list t, _] => return mkApp (mkConst ``Prim.item) (toExpr t)
@@ -225,7 +226,7 @@ def primSaid (name : String) (types : List Ty) : MetaM Expr := do match name, ty
   | _, _ => do
     if ints.contains name then return mkApp2 (mkConst ``Prim.int) (toExpr name) (← among name ints)
     if tests.contains name then return mkApp2 (mkConst ``Prim.test) (toExpr name) (← among name tests)
-    return mkApp3 (mkConst ``Prim.stuck) (toExpr name) (toExpr types) (← among name ["array.new_default", "array.copy", "text.view"])
+    return mkApp3 (mkConst ``Prim.stuck) (toExpr name) (toExpr types) (← among name ["array.new_default", "array.copy"])
 /-- That a call of the program's function finds it. -/
 def foundIn (key : String) : MetaM (Function × Expr) := do
   let functions := exported.functions
