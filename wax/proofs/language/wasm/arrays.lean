@@ -50,6 +50,12 @@ theorem unpacked (gives : unpackfield_ type none (.val v) = some value) : value 
 theorem one_more (h : Within d z (pushed stack) (val_to_instr v :: rest) after outcome) : Within d z (pushed (v :: stack)) rest after outcome := by
   rw [pushed_cons]; exact values_within (given := [val_to_instr v]) (values_cons (val_to_instr_is_val _) values_nil) h
 
+theorem null_ends {z : state} (h : Within d z stack (.REF_NULL type :: rest) after outcome) : Within d z (stack ++ [.REF_NULL_ADDR]) rest after outcome := by
+  obtain ⟨under, held, between, given, shape, ⟨rfl, rfl, rfl⟩, h⟩ := follows.ends rfl rfl h
+  rw [List.append_nil] at shape
+  subst shape
+  exact values_within (given := [.REF_NULL_ADDR]) (values_cons (by simp [instr_is_val]) values_nil) h
+
 theorem looks_ends {s : store} {m : moduleinst} : ∀ {code : List instr} {locals : Locals} {stack : List val}, looks s locals stack code = some (locals', stack') →
     Within d (s, ⟨locals, m⟩) (pushed stack) (code ++ rest) after outcome → Within d (s, ⟨locals', m⟩) (pushed stack') rest after outcome := by
   intro code

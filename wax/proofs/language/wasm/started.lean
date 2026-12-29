@@ -13,7 +13,7 @@ theorem leaves_from (is : leaves s module eas = some (s', m)) : ∃ between body
   obtain ⟨⟨between, m'⟩, loaded, _, _, f, _, ⟨after, stack⟩, runs, is⟩ := is
   split at is <;> cases is
   exact ⟨between, f.body, stack, loaded, runs⟩
-theorem leaves_typed (is : leaves s module eas = some (s', m)) (types : types_right [] module.types = true) : Loaded (written_types module.types) m.TYPES.toList := by
+theorem leaves_typed (is : leaves s module eas = some (s', m)) (types : types_right module.types = true) : Loaded (written_types module.types) m.TYPES.toList := by
   obtain ⟨_, _, _, loaded, _⟩ := leaves_from is
   obtain ⟨_, _, _, allocates⟩ := loading_allocates loaded
   obtain ⟨_, _, _, _, _, _, is⟩ := allocated allocates; rw [is]; exact types_loaded types
@@ -40,7 +40,7 @@ def entries_written (sources : List subtype) (imported : Nat) (entries : List En
   entries.all fun (_, signature, f) => decide (imported ≤ signature.place.toNat) && function_written sources f.typeidx_ signature.takes.length signature.gives.size
 
 /-- Entries read off a module's file are the functions the loaded module calls. -/
-theorem entries_installed {entries : List Entry} (is : leaves s module eas = some (s', m)) (types : types_right [] module.types = true)
+theorem entries_installed {entries : List Entry} (is : leaves s module eas = some (s', m)) (types : types_right module.types = true)
     (code : entries.map (fun entry => some entry.2.2) = entries.map fun entry => module.funcs[entry.2.1.place.toNat - (funcsxa eas).length]?)
     (check : entries_written (written_types module.types) (funcsxa eas).length entries = true) : Installed s'.FUNCS m entries := by
   intro key signature f member
