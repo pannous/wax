@@ -19,7 +19,8 @@ tree_of() {
 	echo "$folder/$commit"
 }
 mkdir -p "$folder"
-[ "$folder/fuel" -nt scripts/lib/fuel.c ] || clang -O1 -I"$WASMTIME_HEADERS" scripts/lib/fuel.c -o "$folder/fuel" -L"$WASMTIME_LIBRARY" -lwarp_wasmtime -Wl,-rpath,"$WASMTIME_LIBRARY" || exit 1
+# built each time, in under a second: the library an earlier one was linked with goes with its build
+clang -O1 -I"$WASMTIME_HEADERS" scripts/lib/fuel.c -o "$folder/fuel" -L"$WASMTIME_LIBRARY" -lwarp_wasmtime -Wl,-rpath,"$WASMTIME_LIBRARY" || exit 1
 status=0
 for pair in "$@"; do
 	from=$(tree_of "${pair#*:}") || exit 1
