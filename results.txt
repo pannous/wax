@@ -1,0 +1,529 @@
+✓ a implies b is no only when a holds and b does not
+✓ ⇒ is implies
+✓ implies binds looser than or
+✓ a law with written binders leaves the program's value alone
+✓ a law in its short form leaves the program's value alone
+— took 1 s
+— ran to its end
+✓ a named law with a for line per variable leaves the program's value alone
+✓ a law of a recursive function leaves the program's value alone
+✓ a recursive function of an enum may be a subtype's condition
+✓ a law with its proof leaves the program's value alone
+— took 1 s
+— ran to its end
+✓ a match over an enum, the recursion a proof by induction is
+✓ a program with an axiom runs
+— took 0 s
+— ran to its end
+✗ law swapped(a: Prop, b: Prop, h: And(a, b)): And(b, a) := by and_swap: got line 27:46: nothing defines And, neither the program nor the library: law swapped(a: Prop, b: Prop, h: And(a, b)): And(b, a) := by and_swap, expected it compiles
+✗ at_index(xs: vector(int, n), i: int, inside: i < n = by auto): int := xs#i: got line 52:50: nothing defines n, neither the program nor the library: at_index(xs: vector(int, n), i: int, inside: i < n = by auto): int := xs#i, expected it compiles
+✗ law double_even(n: nat): Even(double(n)) :=: got line 9:24: this gives Even(0), the function says it gives Even(double(n)): a build reads no body of double, `wax verify` does: match n { zero => Even.zero; successor(k) => Even.step(double_even(k)) }, expected it compiles
+✗ second_of_three(): int := at_index([5, 6, 7], 2): got line 53:27: nothing defines at_index, neither as a function nor as a field of list<int>: second_of_three(): int := at_index([5, 6, 7], 2), expected it compiles
+✗ a call's proof may name a letter its arguments' types give: got line 54:69: nothing defines second_of_three, neither the program nor the library: check("a call's proof may name a letter its arguments' types give", second_of_th …, expected it compiles
+✗ a law's proof is a function giving a proof for each value: got line 10:76: nothing defines double_even, neither as a function nor as a field of int: check("a law's proof is a function giving a proof for each value", type of doubl …, expected it compiles
+✗ a proved law is used by calling it: got line 19:53: nothing defines add_commutes, neither as a function nor as a field of int: check("a proved law is used by calling it", type of add_commutes(1, 2), (1 + 2 = …, expected it compiles
+✗ a chain of steps proves its statement, each step by its own law: got refused by argument type: a is a T, and Equal(T) takes a T, expected it compiles
+✗ a by in a let proves the statement its name is declared: got refused by argument type: a is a T, and Equal(T) takes a T, expected it compiles
+✗ a by names a law the program does not define: got line 28:63: nothing defines swapped, neither the program nor the library: check("a by names a law the program does not define", type of swapped, type of a …, expected it compiles
+✗ axioms of a law proved without any: got line 30:55: axioms of double_even: double_even names no definition: check("axioms of a law proved without any", axioms of double_even, []), expected it compiles
+✗ a recursor called through its type is that type's, with another enum's in scope: got line 35:95: no recursor takes (list<Light>, int, int, Light); the nearest:, expected it compiles
+✗ an i64 law proved through i64_add_wraps without a `by`: got line 39:75: axioms of added_alike: added_alike names no definition: check("an i64 law proved through i64_add_wraps without a `by`", axioms of added_ …, expected it compiles
+✗ law circle_area: area(Circle(2)) == 4 := refl: got line 69:1: the kernel refuses what typing made of this function: refused by value type: circle_area is declared a area(narrowed(Circle(Figure.Circle(2), "this value is of another shape than the Circle wanted at test_proof_wanted.wax:69:23")) == 4, its value Equal.refl[1](int, area(narrowed(Circle(Figure.Circle(2), "this value is of another shape than the Circle wanted at test_proof_wanted.wax:69:23"))) is a area(narrowed(Circle(Figure.Circle(2), "this value is of another shape than the Circle wanted at test_proof_wanted.wax:69:23")) == area(narrowed(Circle(Figure.Circle(2), "this value is of another shape than the Circle wanted at test_proof_wanted.wax:69:23")): law circle_area: area(Circle(2)) == 4 := refl, expected it compiles
+✗ a law calling a function of a case's shape with a value of that case is proved by refl: got line 70:107: axioms of circle_area: circle_area names no definition: check("a law calling a function of a case's shape with a value of that case is p …, expected it compiles
+✓ axioms of an unproven law
+✓ a recursor computes like the match it makes
+✓ a function by its recursor
+✓ a call leaves a parameter's proof to the provers, at the arguments before it
+✓ a call leaves a parameter's proof to the provers, at the arguments before it
+✓ a call's proof the provers cannot give is checked when the program runs
+✓ a hypothesis is a proof a call of the same statement takes
+✓ a generic function's call leaves its proof to the provers as any call does
+✓ a joined condition the run can compute is checked when the program runs
+✓ axioms of a law over a class
+✓ axioms of a law over a case's shape
+✓ a value of the enum is tested for the case's shape when the program runs
+— took 15 s
+— ran to its end
+✓ wax verify proves a law
+✓ wax verify writes the certificates of the proofs it found beside the program
+✓ a law proved with the certificates of an earlier run is proved
+✓ wax verify --again trusts no certificate and writes them afresh
+✓ a second wax verify of a law found by searching turns no certificate down
+✓ a law by a law of an earlier run turns no certificate down in the next
+✓ a proof by a module's axioms turns no certificate down in the next run
+✓ a changed definition gets the changed program's verdicts
+✓ a missing certificate file is said in a line, the law proved by searching
+✓ a certificate file wax's key did not sign is refused by name
+✓ the types module's certificates leave every verdict as it is without them
+✓ certified runs say what runs without certificates say, the axioms too
+✓ the certificates of a program named with letters beyond ASCII bear its name
+✓ a law proved by an assumed value rests on it, with its certificate too
+✓ wax verify --all checks the laws of the modules the program uses
+✓ only wax build --certificates writes certificates
+✓ every law program has the verdicts of a search whether it reads the certificates its own first run wrote
+✓ the certificate check gives no verdict on a program whose runs end at a limit
+✓ kept declarations the key did not sign turn their certificates off in a line, the law proved by searching
+✓ a run with verify's warm state says what the run without it said
+✓ a program with laws is not certified until wax verify certifies it
+✓ wax verify --stage-costs says each stage's cost
+✓ wax verify without a program says how it is called
+✓ wax verify refuses an option it has not
+✓ a certificate one build signed is taken by another build of the same kernel
+✓ a class's own text keeps the certificates of what calls it
+✓ the first wax verify in a fresh build folder proves a law
+— took 2551 s
+— ran to its end
+✓ Lean takes every module about the checker, no theorem left open
+✓ a type the checker gives a term is one its rules give it, and two terms it calls equal are equal by them
+✓ a checked declaration takes an id that is free or holds its promise, and what was declared before stays
+✓ a declaration checked by itself is let in only where the rules license it: a type for a type, a proposition for a law, a value of that type; a promise lets its axiom in the same way
+✓ types declared together, the recursor of each with them, are let in only where the rules license them
+✓ the quotients are let in only where the rules license them
+✓ equality with its laws, and what is true and false with its laws, come in by steps the rules license and leave an environment the next may start from
+✓ a program that has read none of the checker's constants yet makes an environment of the empty world, and each statement that ends leaves one from which the next may start
+✓ a run that makes a constant at its first read ends as one that had it from the start
+✓ this program's first statements, evaluated, end in a state these theorems start from
+✓ no declaration keeps a promise that its type or its value rests on
+✓ what a declaration is said to rest on is each axiom reached from its type and its value, and no other
+✓ the counts and the ints, with the shortcuts bound to their functions, come in by steps the rules license
+✓ the axioms the kernel lists for a name are each one its declaration comes to, but for a promise that waits, and no other
+— took 2100 s
+— ran to its end
+✓ a law with assume, by, contradiction of assumption and ☑ runs directly
+✓ a theorem with proof steps runs directly
+✓ a lemma with proof steps runs directly
+✓ ∃a,b:int ... ∧ ... proof steps run directly
+✓ 2b² is 2 * b²
+✓ wax/proofs/sqrt2/√2_irrational.wax compiles directly
+✓ wax/proofs/sqrt2/√2_irrational.wax runs directly
+✓ the √2 proof with 2b² and 4k² verifies
+✓ an enum's parameter p is its own, not the p of a library
+✓ a proposition with a witness stands beside a page's markup
+— took 21 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 6 s
+— ran to its end
+✓ the kernel takes a count only as its one literal: none below zero, none with a limb out of range, no Large for a small one
+✓ a name promised twice is one promise: a declaration made between the two is not declared again with another value
+✓ Lean takes every module, no theorem left open
+✓ the kernel's rules of universe levels are right: simplifying, a function type's level, comparing and equating levels
+✓ a Lean file proves the types library's laws itself, none taken from its certificates
+✓ where the guards of an int row hold, the machine's words give the exact int
+✓ the compiled kernel puts values into a term, takes names out of it and compares terms as the calculus says
+✓ the compiled kernel gives a term its levels, a function type its first arguments and a free variable its value as the calculus says
+✓ the compiled kernel makes, adds, subtracts, multiplies and compares numbers of any size exactly, by the machine's own instructions alone
+✓ the compiled kernel divides numbers of any size exactly, and the big ints add, multiply, divide toward zero and compare as ints do
+✓ the compiled kernel keeps each int past the small ones once, at a place that stands for it
+✓ the compiled kernel's functions for ints past the machine's words add, multiply, divide and compare as ints
+✓ a host that takes every byte keeps what the proofs ask of one, and a write changes the program's memory only where its count goes
+✓ a finished call of code that stands for forms ends as the forms mean: a value, a raise or a trap
+✓ code that the checker accepts stands for its forms
+✓ the runtime's own code does the int operations past a word for the program that shares its store, compares its texts and joins them
+✓ print passes a text's bytes and a line's end on to the host, all of them or the first ones and the program ends, whatever the host answers
+✓ a finished call of factorial's emitted wasm gives the kernel's own factorial, for every int
+✓ the emitted wasm of these functions, the library's own among them, is what their forms compile to
+✓ loops, counted loops, break, continue, early returns, raises and % are compiled to what their forms mean
+✓ a finished call of the kernel's emitted level_same answers whether two levels are one, for all levels
+✓ the kernel's emitted module, once loaded and started, has the store those calls begin with
+✓ the kernel program's emitted main, called in the store its loading leaves, passes yes, yes, no, yes, yes and yes on to the host, each on its line, or the first bytes of that and the program ends
+✓ print and what it does with the memory it shares with the host are compiled to what their forms mean
+✓ the kernel's level and term functions, the hash of a text among them, are compiled to what their forms mean
+✓ the library's big ints, which do the int operations past the machine's words, are compiled to what their forms mean
+✓ functions that match an enum's cases, literals and cases inside cases, and build new ones are compiled to what their forms mean
+✓ functions that join texts are compiled to what their forms mean
+✓ a finished call of deposit's emitted wasm changes that account's balance by the amount and no other object
+✓ lists that are made, read, grown and written are compiled to what their forms mean
+✓ a variable all functions share, a constant kept from its first read and a text's bytes are compiled to what their forms mean
+— took 1675 s
+— ran to its end
+✓ a law without binders that holds is Proved by computing it
+✓ a law without binders that breaks is FAILED
+✓ a law over whole numbers is tried on them
+✓ a law the kernel proves of ints holds when run past 64 bits
+✓ a law the kernel proves of two negative factors holds when run
+✓ a law over whole numbers shows the number that breaks it
+✓ a law over truths shows the truth that breaks it by its word
+✓ a law the theory refuses leaves the other laws their verdicts
+✓ a module wax build --wasm made shows its laws' verdicts in a program that uses it
+✓ a module compiled without its laws checked shows them Untested
+✓ a module's proved law shows its verdict alone in a program that uses it
+✓ a law over a compiled module's function is proved by computing its body
+✓ a law of a recursive function of an enum is proved by computing
+✓ a law of a function matching an enum's cases is proved by computing
+✓ a law is tried on the numbers it names and those beside them
+✓ a law with a hypothesis is tried on the numbers the hypothesis names
+✓ a false law over a quotient and its remainder shows the numbers that break it
+✓ a law with a proof is tried as it is written, its brackets kept
+✓ a law with a hypothesis is tried where it holds
+✓ a hypothesis guards the statement it is given for
+✓ a parameter whose condition names an earlier one is tried where it holds
+✓ wax verify exits 1 when a law fails
+✓ a law over natural numbers shows the natural number that breaks it
+✓ a law over floats is tested, its == only assumed by the kernel
+✓ axioms of names the axiom a law rests on, and an axiom itself
+✓ a function resting on no axiom has none
+✓ a law without a proof beside a proved one keeps its verdict
+✓ a law over an interpolated text constant is Proved by computing the join
+✓ a law that raises is FAILED beside a law that holds
+✓ a law that never ends is Untested, past the time cap
+✓ a law after a law that raised keeps its one verdict
+✓ a law whose recursion runs out of stack is Untested, and wax verify ends
+✓ a law typing refuses leaves the other laws to run
+✓ a law past 2^63 is Proved by computing it: numbers and powers have any size
+✓ a plain run prints no verdict, even for a law that breaks
+✓ a law computing past a raise is Proved
+✓ a law reaching a raise is not Proved
+✓ a raise proves nothing
+✓ a law over a record no values are tried of is Untested
+✓ a law over a subtype of whole numbers shows the value that breaks it
+✓ a proof the kernel refuses leaves the other laws their verdicts
+✓ a law over a function changing a global is never proved
+✓ a law over a function reading a global number is proved by computing
+✓ a law over a function reading a global list is not proved
+✓ a law about a name the program sets a second time is tested, never proved
+✓ a law about a name set twice on one line is tested, never proved
+✓ a law written with = fails as the one written with == does
+✓ a law holds beside a function that raises where its result's condition reads a parameter
+✓ a law and a theorem written with = hold as with ==
+✓ laws of a recursion are proved by induction from its smaller calls
+✓ laws proved by induction stay proved in a later run
+✓ a law's call may leave its parentheses out
+✓ a false law whose proof fails shows its counterexample
+✓ a law that raises at a value shows the value
+— took 349 s
+— ran to its end
+✓ wax verify: a law with its proof is Proved
+✓ wax verify: a law nobody proved is Tested
+✓ wax verify: a broken law shows its counterexample
+✓ wax verify: an unproven law shows as Unproven
+✓ wax verify: a law over nat is proved by induction
+✓ a wrong proof is refused
+✓ a match that misses a case proves nothing
+✓ a loop is no proof
+✓ a raise is no proof
+✗ a tested law proves nothing: got "", expected "refused by unproved law"
+✓ an axiom is reported
+✗ wax verify: a by in a recursive proof's arm is answered: got no, expected yes
+✓ a proof for every type that may not end is no proof
+✓ a fold computes in a law as in a run
+✓ a function value written in a law computes
+✓ a theorem proved by a chain of steps is Proved
+✓ a proof apart from its law proves it
+✓ a proof in a module the program uses proves its law
+✓ a law whose proof module is left out is Untested
+✓ reflexivity is another name for refl
+✓ a proof naming no law is refused, naming the law
+✓ two proofs of one law are refused
+✓ a proof in a module the program uses is the proof of its law, an unproven one there Unproven
+✓ a law calling a refused function is one refused verdict, naming that function
+✓ a law whose proof is refused proves no later law
+✓ a law stopped by a refused function it calls names that function's reason
+✓ axioms of a law over a program's enum
+✓ a law over a case's shape reading its field is proved by refl
+— took 156 s
+— ran to its end
+✓ every sample of the playground's menu has a name of its own
+✓ the samples' packages are fetched
+✓ every headless sample compiles
+⊘ acceleration/gpu_f16.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ graphics/meshlet_grid.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ sound/sound_kick_samples.wax: skipped, ./kick.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+✓ every sample with a kept text prints it
+— took 1253 s
+— ran to its end
+✓ conditional soundness schemas check without logical axioms
+— took 0 s
+— ran to its end
+✓ a call proved by the module's law runs
+✓ a call without a proved law runs
+✓ the proved call carries no test
+— took 22 s
+— ran to its end
+✓ unnamed law reports its statement text
+✓ assume, statement by reason, contradiction of assumption, and ☑ prove not P(1)
+✓ law of arg supplies the value parameter in a proof step
+✓ ∃k:int unpacks witness and dependent hypothesis into scope
+✓ ∃a,b:int with ∧ unpacks both witnesses and projects conjuncts
+✓ full √2 irrationality proof verifies in the kernel
+✓ step with a reason that does not prove the statement is refused
+✓ contradiction step whose false is not proved is refused
+✓ a law claiming more than its contradiction proves is not proved
+✓ a contradiction of another assumption than the one assumed is not proved
+— took 27 s
+— ran to its end
+✗ Even and Odd name each other: one block, each recursor taking both motives: got "/home/user/wax/data/wax-tests/14106/even_odd.wax line 2:68: refused by unknown name: nothing defines n, neither the program nor the library: enum Even: nat -> Prop { zero: Even(nat.zero), step(n: nat, h: Odd(n)): Even(nat …", expected ""
+✓ a law over a match on a program's enum computes to Proved
+✓ a law over a class with a list field computes to Proved
+✓ a law over a class with a function field computes to Proved
+— took 11 s
+— ran to its end
+✓ a law with its proof is Proved
+✓ an unproven law shows as Unproven, and so does a law resting on it
+✓ an axiom is taken as true
+✓ axioms of lists the unproven law a law rests on
+✓ a wrong proof is refused
+✓ a law the provers can prove is Proved
+✗ a broken law shows its counterexample: got "wrong_add: Untested", expected "wrong_add: FAILED, counterexample n = nat.successor(nat.zero)"
+✓ a law the values cannot decide is Untested
+✗ a proof that uses an axiom is Proved and names what it rests on: got "fact: Axiom\ngiven: Axiom\nuses_given: Proved, rests on given", expected "fact: Axiom\ngiven: Axiom\nuses_given: Proved, rests on fact, given"
+✗ a law whose two sides compute to the same is Proved without a proof: got "four: Untested", expected "four: Proved"
+✓ a law whose sides compute to the same for every value of its parameters is Proved
+✗ a law the provers proved proves the laws after it: got "add_zero_right: Proved\ntwice_zero: /home/user/wax/data/wax-tests/14647/prover_used.wax line 2:53: nothing defines add_zero_right, neither as a function nor as a field of int: law twice_zero(m: nat): Equal(nat, m + 0 + 0, m) := add_zero_right(m + 0)", expected "add_zero_right: Proved\ntwice_zero: Proved"
+✓ a law that is one of its hypotheses is proved
+✓ a law over a parameter whose condition names an earlier one is proved by that condition
+✓ a law the prelude's symmetry concludes from a hypothesis is proved
+✗ a law is proved by rewriting both sides with earlier laws that shrink them: got "/home/user/wax/data/wax-tests/14647/by_rewriting.wax line 1:110: refused by unknown name: nothing defines equal_congruent, neither the program nor the library: law multiply_one_left(n: nat): Equal(nat, 1 * n, n) := match n { zero => Equal.r …", expected "multiply_one_left: Proved\nboth: Proved"
+✗ a theorem is proved by the law its `by` names: got "turned: refused by proof: by add_commutes: nothing defines add_commutes, neither the program nor the library; a by names a law the program or the library defines: check its spelling", expected "turned: Proved"
+✗ a theorem is proved by the laws its `by` names, one after the other: got "swap: refused by proof: refused by unproved law: add_zero is Tested, so it proves nothing", expected "swap: Proved"
+✗ laws `by` names that rewrite without end are refused: got "refused by proof", expected "refused by endless rewriting"
+✗ a theorem is proved by the laws `by` names in parentheses: got "swap: refused by proof: refused by unproved law: add_zero is Tested, so it proves nothing", expected "swap: Proved"
+✓ a program using a compiled module gets its laws' verdicts
+✓ a law over a subtype is proved through its condition
+✓ a law of negative whole numbers computes to its verdict
+✓ a law of whole numbers that computes to no fails
+✓ a law over a subtype is proved by linear arithmetic over its condition
+✓ a law is proved from a hypothesis parameter
+✓ a law from a hypothesis parameter, as the wiki shows it
+✓ a theorem proved by computing its two sides is Proved
+✓ a function named raised, as the compiler names what it exports for a raise, is a program's like any other
+✓ refl of two sides that compute apart is refused
+✓ by hands the statement to the provers with the laws it names
+✓ a law := unproven is Unproven
+✓ a law proved by an unproven law is Unproven
+✓ a law proved by an unproven law of a module it uses is Unproven
+✓ a law for every type rests on no axiom
+✓ a proof by an axiom of the library, which nothing else calls, rests on it
+✓ a law proved by a law whose proof is refused is refused
+✓ an axiom is reported, and a proof using it rests on it
+✓ a proof by recursion at n - 1 is not Proved
+✓ a function that counts down while its number is above zero computes in a proof
+✓ a function that returns early at zero computes in a proof
+✓ a hypothesis is a proof of its statement
+✓ a law proved by refl is Proved
+✓ a proof by an if proves the statement in each case
+✓ a proof's words leave other unknown names refused, in a function nobody calls too
+✓ a law name by misspells is refused, not assumed
+✓ a by that names no laws proves nothing
+✓ a proposition implies itself by the function giving its proof
+✓ a proof of an implication is called with a proof of its premise
+✓ an implication is given back, or by a function that ignores its premise
+✓ an implication called with another proof is refused
+✓ a law over a program's enum cases computes to Proved
+✓ a law over a class's field computes to Proved
+✓ a law over a class with text and class fields computes to Proved
+✓ a law equating any two values of a subtype is not proved
+✓ a law rebuilding a class that another extends is not proved
+✓ a law whose typing is refused takes its place with the reason and fails the run
+✓ an ill-typed axiom shows its refusal
+✓ an axiom with a level parameter is taken as true
+✓ a law proved after an axiom with a level parameter
+✗ a dividend is its truncated quotient times the divisor plus its remainder: got "rebuilt: /home/user/wax/data/wax-tests/14647/truncated_by.wax line 1:53: truncated_quotient is defined in floats, which this file does not use: add use \"/home/user/wax/wax/types/floats.wax\": theorem rebuilt(a: int, b: int where it != 0): a == truncated_quotient(a, b) * b …", expected "rebuilt: Proved"
+✓ no value is proved of a quotient by zero
+✓ no value is proved of a remainder by zero
+✓ a caught division by zero is not proved to be its quotient
+✓ a quotient is proved where its divisor is not zero
+✓ a quotient by a divisor that is not zero is proved to be the function's value
+✓ a half and its rest are proved to make the whole
+✓ a law over a choice is proved at each of its cases
+✗ a dividend is its Euclidean quotient times the divisor plus its remainder: got "rebuilt: refused by proof: by euclidean_identity: nothing defines euclidean_identity, neither the program nor the library; a by names a law the program or the library defines: check its spelling", expected "rebuilt: Proved"
+✗ the Euclidean remainder is never negative: got "never_negative: refused by proof: by remainder_nonnegative: nothing defines remainder_nonnegative, neither the program nor the library; a by names a law the program or the library defines: check its spelling", expected "never_negative: Proved"
+✗ the Euclidean remainder is below the divisor's distance from zero: got "under_divisor: refused by proof: by remainder_below: nothing defines remainder_below, neither the program nor the library; a by names a law the program or the library defines: check its spelling", expected "under_divisor: Proved"
+✓ a law proved by refl is Proved
+✓ a proof's words leave other unknown names refused, in a function nobody calls too
+✓ refl is no proof of an equation whose sides differ
+✓ a wrong proof fails the run
+✓ a law with a refused hypothesis has one verdict, under its own name
+✓ a refused function is said once a run
+✓ each law resting on a refused function names it
+✓ a program's own Equal is the core's, so the prelude's symmetry proves a law it states
+✓ a program names the library's Equal and Equal.refl
+✓ a law proved after an axiom over a type parameter
+✓ a law of a function whose callee grows its list is run, never proved from the list as it was given
+✓ a law of a function calling a function value it is given is run, never proved from the list as it was given
+✓ a law is never proved of the value a name had before a value gave it a new one
+✓ a law is never proved of a round a value may leave as if it never did
+✓ a law of a function a let's value may return from is proved
+✓ a law of a name a value gave a new value holds as the function runs
+✓ a law of a name a choice gives a new value as its statement is proved
+✓ a function whose nat result the provers prove from its nat parameter computes
+✓ a nat result the provers prove from a callee's nat result computes
+✓ a nat result the provers prove through a let's value computes
+✓ a match on a nat by zero and successor computes, each arm's result a nat
+✓ a law over a function matching a nat by zero and successor is proved at each arm
+✓ a type whose value calls a types-library function computes
+✓ a law handing a function value to a function computes
+✓ a function whose block holds a function over a plain list verifies as it runs
+✓ a proof matches an Equal proof by refl: the equation turned
+✓ a proof matches an Equal proof by refl: two equations chained
+✓ refl given its type and its value proves a law of any value
+✓ a proof by refl of another equation than the one matched is refused, its law named
+✓ refl proves an equation over a parameter whose sides are the same
+✓ a law proved from an assumed function's subtype result rests on that function
+✓ sorry leaves a proof open: Unproven
+✓ pending leaves a proof open: Unproven
+✓ a lemma is a theorem
+✓ a corollary is a theorem
+✓ a postulate is an axiom
+✓ a conjecture is a law
+✓ a claim is a law
+✗ assume a: p, then assume the opposite, proves p implies not not p: got "doubly_negated: /home/user/wax/data/wax-tests/14647/doubly_negated.wax line 1:36: -> writes a function type; a function value is written with =>: `(a, b) => a + b`: theorem doubly_negated(p: Prop): p implies not not p :=", expected "doubly_negated: Proved"
+✓ a constructive proof stands under use constructive
+✗ a bool implies itself by the function giving its proof: got "bool_self_implies: /home/user/wax/data/wax-tests/14647/bool_self_implies.wax line 1:1: refused by value type: this gives function, the function says it gives (Case a (Arm yes a) (Arm no yes)): law bool_self_implies(a: bool): a implies a := h => h", expected "bool_self_implies: Proved"
+✓ a proof of a family at a computed value proves it at the value as written
+✓ a law computes a function that gives its parameter a new value
+✓ a law that an enum's value equals itself is Proved
+✓ a law that two cases of an enum differ is Proved
+✓ a law that two cases of an enum are one is FAILED
+✓ an enum whose cases hold values compares them by their parts
+✓ a law that a recursive enum's value equals itself is Proved
+✓ an Equal over nat of a call of a function taking a nat is proved by computing
+✓ a law that equal values of an enum are equal the other way round is Proved
+✓ a law that equality of an enum's values carries over a third is Proved
+✓ a law that a function gives equal values of equal values of an enum is Proved
+✓ a law of a function matching on an enum's cases is Proved
+✓ a law of a function branching on an enum's test is Proved
+✓ equal values of an enum whose cases hold values are equal the other way round
+✓ a law that ø is missing is Proved
+✓ a law of a value wrapped into an optional is Proved
+✓ a law of an optional's value read with ! is Proved
+✓ a law of ?? on an optional holding a value is Proved
+✓ a law that ø tests as missing through != ø is Proved
+✓ a law over a field of a class that holds its own type computes to Proved
+✓ a law over a field of a class that holds a map of itself computes to Proved
+✓ a refusal shows a family's values by their case names
+✓ a parameter's family type names the parameter before it
+✓ a case finds its letter from a parameter's value
+✓ a parameter's family type at a case's value takes it
+✓ an argument of another member of the family is refused
+✓ a law whose by is refused is no axiom another law rests on
+✓ a by step outside a chain is refused, in a plain build and a verified one
+✓ a by step's fix-it names the step's own value and laws
+✓ a law states equality of lists of a subtype, the list type as it is written
+✓ a law states equality of a function's values of a subtype, proved by refl
+✓ a law states equality of optional values, the optional type written as an argument
+✓ a law states equality of optional values, a plain value given where the optional is wanted
+✓ a law over a text is Proved, resting on no word core declares
+✓ a match on a text by its literals computes
+✓ a match on a node by a text inside its case computes
+✓ a law computes a generic function called at an optional type
+✓ a bool match with a catch-all arm computes at each case
+✓ a nat is matched by zero and successor beside an enum's case named zero
+✓ a by names a law of a module the program uses
+✓ two fallbacks of one raise are not proved equal
+✓ two handlers of one raise are not proved equal
+✓ two fallbacks of a given list's missing item are not proved equal
+✓ two fallbacks of a missing key are not proved equal
+✓ a law about every function is not proved by an item of a list that may be empty
+✓ a law about every function is not proved by a function reading such an item
+✓ a law about every function is not proved by the last item of a list that may be empty
+✓ a law about every function is not proved by what pop takes off an empty list
+✓ a law about a call given an empty list is not refused
+✓ a law about every function is not proved by the value of an optional that may be missing
+✓ a law of a value a condition found present is Proved
+✓ a proof proves the law a used file states
+✓ a used file's proof proves the law of the file using it
+✓ a used file's proof proves the law another used file states
+✓ a proof naming no law of the program or of a used file is refused
+✓ a false law over an exists is said and not Proved
+✓ a law over the values a predicate holds of is Proved by its hypothesis
+✓ a law giving another predicate than its hypothesis is not Proved
+✓ a law over a hypothesis at computed values is Proved by it
+✓ a law giving other values than its hypothesis is not Proved
+✓ a function proves an arrow between propositions
+✓ a function giving another proof than the arrow's end is not Proved
+✓ a refusal writes a proposition as the program does
+✓ a law without a name is said and not Proved
+✓ a law's function typing leaves out is said and not Proved
+✓ a word of a law as a variable states none
+✓ a law without a name holds for every value of its names
+✓ a law of two names says the type of each
+✓ a name has the type of the parameter it is passed to
+✓ a name passed to a nat is a nat
+✓ a false short law is not Proved
+✓ a misspelled word of a law is seen in its verdict
+✓ a value the program defines stands for itself
+✓ a binder without a type is shown with the type it got
+✓ a misspelled word of a law is hinted at
+✓ a value a library defines keeps its meaning in a law
+✓ a tree mirrored twice is the tree
+✓ a tree mirrored once is not every tree
+✓ a proof by a used module's theorem that has a hypothesis is Proved and rests on nothing
+✓ a proof that needs a value of a type without any names Fail
+✓ a law about a remainder rests on nothing
+✓ Fail proves no law by itself
+✓ a parameter's proof that fails is the one thing said
+✓ a proof fits its statement at an equal value
+✓ the equality a proof was fitted by is named
+✓ a premise's equality fits a proof
+✓ a proof at another value is refused naming the equality missing
+✓ a law by induction on a number, its cases zero and successor
+✓ a law resting on one by induction
+✓ a false law by induction is refused
+✓ a proof missing a case is refused
+✓ a law at a number leaves no check to the run
+✓ a call given any int is checked when it runs
+✓ a law at a number below 0 is refused
+✓ a refused law with a proof says its refusal and nothing more
+✓ a recursion ending in returns computes in a law
+✓ a law by induction about a recursion ending in returns
+✓ a false law about a recursion ending in returns is refused
+✓ a choice of nats is split by auto
+✓ a case proves its part of a choice
+✓ a proof is made of its parts' proofs
+✓ a match takes a choice and a pair apart
+✓ a proof of the other part is refused
+✓ a proof read out of an assumed value rests on it
+✓ a proof read out of an axiom's value rests on it
+✓ a proof read out of an assumed function's value rests on it
+✓ a proof read out of an assumed value of any type rests on it
+✓ a proof read out of an assumed enum's case rests on it
+✓ propositions naming each other with other letters are refused
+✓ an assumed function giving an enum the kernel cannot make is named
+✓ an assumed function giving an int states nothing
+✓ a number where a type is asked is refused
+✓ a match takes apart a proposition whose part is an arrow or a not
+✓ a law about propositions is used by another at its own
+✓ a law used at other propositions than wanted is not Proved
+✓ a law resting on an axiom about every proposition names it
+✓ a statement takes a sum of nats as a nat
+✓ an equality names a sum taken as a nat as written
+✓ a statement takes a number a premise makes a nat
+✓ a statement leaves no check to the run
+✓ a statement taking any number as a nat is refused
+✓ a law of a nat is used at a number
+✓ a law of a nat is used at a sum
+✓ a law of a nat is not used at any int
+✓ a program stating a sum as a nat builds
+✓ a law beside a function matching deep patterns gets its verdict
+— took 777 s
+— ran to its end
+✗ an implication in unicode proves a bound widened by one, as the named hypothesis does: got "widened, for every (Call in a ℕ): int, (Call in b ℕ): int: /home/user/wax/data/wax-tests/31540/widened.wax line 1:26: refused by argument type: no < takes (function, function); the nearest:\n  <(a: int, b: int) as bool, line 125 of prelude.wax\n  <(a: float, b: float) as bool, line 146 of prelude.wax\n  <(a: text, b: text) as bool, line 445 of texts.wax\ndefine <(a: function, b: function) to take them: law widened(a∈ℕ, b∈ℕ): a < b ⇒ a < b + 1", expected "widened: Proved"
+✓ a by that names no laws proves nothing
+✓ a parameter of a family over a computed index reads its index with the program's functions
+✓ by runs the laws it names as steps, one after the other
+✓ a law's step rewrites, and what it leaves unproved refuses the proof
+✓ auto tries every step until the statement is proved
+✓ grind is another name of auto
+✓ a step of wax's own is named like a law
+✓ a bare by's fix-it writes by auto
+✓ a case whose result names its enum's value parameter proves that member
+✓ a case whose field is a value proves its enum
+✓ a refused proof shows its statement as written
+✗ a case's field may name the fields before it: got "/home/user/wax/data/wax-tests/31540/field_names_field.wax line 1:49: refused by unknown name: nothing defines n, neither the program nor the library: enum Some: Prop { witness(n: nat, e: Equal(nat, n + n, 4)): Some }", expected "s: Proved"
+✗ a proof that two types are equal casts a value of one to the other: got "this list has no item at this place\nthis list has no item at this place\n/home/user/wax/data/wax-tests/31540/cast_kept.wax line 1:6: this calls cast (line 1 of cast_kept.wax), which wax refuses: cast(e: A == B, x: A): B := match e { refl => x }", expected "kept: Proved"
+✗ a level may be one above a named level: got "/home/user/wax/data/wax-tests/31540/level_above.wax line 1:32: a universe's level is a whole number from 0, `max(u, v)` or a one-letter name: (Call + u 1) is none: raised(T: Type(u + 1)): Type(u + 1) := T", expected "Type(1)"
+— took 80 s
+— ran to its end
