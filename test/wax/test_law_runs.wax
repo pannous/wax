@@ -10,6 +10,7 @@ verdicts(name: text, program: text): text := verdicts_said(run([script.wax, "ver
 POSITIVE := "law positive(x: int): x > 0\n"
 check("a law without binders that holds is Proved by computing it", verdicts("closed", "law both: 1 < 2 and 2 < 3"), "both: Proved")
 check("a law without binders that breaks is FAILED", verdicts("closed_broken", "law two: 2 + 2 == 5"), "two: FAILED")
+check("a law whose name takes no parameters is a law without binders, and the laws beside it run", verdicts("closed_empty", "law two(): 2 + 2 == 5\n" + POSITIVE), "two: FAILED\npositive: FAILED, counterexample x = 0")
 check("a law over whole numbers is tried on them", verdicts("squares", "law squares:\n  for x: int\n  x * x % 4 != 2"), "squares: Tested")
 # a law the kernel proves of ints holds when run: a run computes exact ints as the kernel does (wiki/law.md "Checking a law")
 check("a law the kernel proves of ints holds when run past 64 bits", verdicts("square_positive", "law square_positive(x: int): x * x + 1 > 0"), "square_positive: Proved")
