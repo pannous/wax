@@ -23,7 +23,7 @@ declared_rewritten(language: Language, module: Module, library: list<Signature>)
 	code = with_facts_of(rewritten_by(language, language.grammar.declared_rules, module.code), module.code)
 	rewritten = module_declared(declared_program(code))
 	if #rewritten.signatures > #module.signatures then {
-		module.code = rewritten.code; module.signatures = rewritten.signatures; module.names = rewritten.names
+		module_updated(module, rewritten)
 		declared_rewritten(language, module, library)
 	} else code
 })

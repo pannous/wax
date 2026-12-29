@@ -175,6 +175,8 @@ modules_reached(code: Node, read_file: function, reached: Reached) := {
 class Module { file: text; code: Node; uses: list<text>; signatures: list<Signature> = []; named: list<Node> = []; names: NameIndex = NameIndex() }
 # A declared program is represented as a module.
 module_declared(code: Node) as Module := Module(file_of(code) ?? "", code, uses_of(code), signatures_of(code))
+# A module takes another reading of its file: the code and what it declares together, neither without the other.
+module_updated(module: Module, reading: Module) := { module.code = reading.code; module.signatures = reading.signatures; module.names = reading.names }
 
 /* a written type as a declaration reads it before its names are bound: one holding a subtype is no type yet, its parent
    known only where scope binds it, so the subtype the kernel holds is read once, of that parent */
