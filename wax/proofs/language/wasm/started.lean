@@ -96,6 +96,11 @@ def Places.functionConstants (places : Places) : List (String × globalidx) := p
 /-- The texts that are parts of the cases a start leaves, each with its case's global and its place in it. -/
 def Places.within (places : Places) : List (String × globalidx × Nat) := places.caseConstants.flatMap fun ((_, parts), x) => parts.zipIdx.filterMap fun | (.text t, i) => some (t, x, i) | _ => none
 
+/-- Whether the struct a value points at starts with this place in the table. -/
+def standing_at (s : store) (value : Option val) (slot : Nat) : Bool := match (s.STRUCTS[pointed value]?).bind fun kept => (kept.FIELDS[0]? : Option fieldval) with
+  | some (.val (.num (.CONST (.I32 n)))) => n = UInt32.ofNat slot
+  | _ => false
+
 /-- What the start of a module leaves for one half of its program: its texts, its constants, its texts' bytes, its functions that
     are values, and no constant there yet. -/
 structure Began (s : store) (m : moduleinst) (places : Places) : Prop where
@@ -106,8 +111,8 @@ structure Began (s : store) (m : moduleinst) (places : Places) : Prop where
     places.caseConstants.map fun ((word, parts), x) => ((places.cases.lookup word).map fun _ => parts.map Literal.left, some (.ref (.REF_STRUCT_ADDR (pointed (value_at s m x)))),
       (places.cases.lookup word).bind fun made => struct_of m made.place (.val (number (.I32 made.tag)) :: (parts.zipIdx.map (Literal.inside s (value_at s m x))).map .val).toArray)
   functions : places.functionConstants.map (fun (_, x) => (value_at s m x, s.STRUCTS[pointed (value_at s m x)]?)) = places.functionConstants.map fun (key, x) => (some (.ref (.REF_STRUCT_ADDR (pointed (value_at s m x)))),
-    (do struct_of m (← places.closing) #[.val (number (.I32 (UInt32.ofNat (← (← places.closures.lookup key).slot)))), .val (.ref .REF_NULL_ADDR)]))
-  alone : ((places.functionConstants.isEmpty || places.closing.isSome) && places.functionConstants.all fun (key, _) => (places.closures.lookup key).any fun made => made.kept.isNone && made.slot.isSome) = true
+    (do struct_of m (← places.closing) #[.val (number (.I32 (UInt32.ofNat (← (← places.closures.lookup key).slots.find? (standing_at s (value_at s m x)))))), .val (.ref .REF_NULL_ADDR)]))
+  alone : ((places.functionConstants.isEmpty || places.closing.isSome) && places.functionConstants.all fun (key, x) => (places.closures.lookup key).any fun made => made.kept.isNone && made.slots.any (standing_at s (value_at s m x))) = true
   within : places.within.map (fun (_, x, i) => text_seen s (part_at s (value_at s m x) i)) =
     places.within.map fun (t, x, i) => text_meant s m (places.spelling.getD ⟨0, 0⟩) t (part_at s (value_at s m x) i)
   literals : places.literals.map (fun (_, x) => (m.DATAS[x.toNat]?).bind (s.DATAS[·]?)) = places.literals.map fun (t, _) => some ⟨t.toUTF8⟩
@@ -175,10 +180,15 @@ theorem started (numbers : layout.Numbers mine other functions first) (named : (
       have at_places : places.closures.lookup key = some made := (congrArg (List.lookup key) named.closures).trans at_closure
       have keeps := List.all_eq_true.mp alone.2 _ member
       simp only [at_places, Option.any_some, Bool.and_eq_true, Option.isNone_iff_eq_none] at keeps
-      obtain ⟨slot, placed⟩ := Option.isSome_iff_exists.mp keeps.2
       simp only [shapes_written, Bool.and_eq_true] at shapes
       obtain ⟨type, _, type_known, _⟩ := struct_is loaded (all_in (p := (struct_written sources · 2)) shapes.1.1.1.2 closing)
-      simp only [closing, at_places, placed, struct_of, type_known, Option.bind_eq_bind, Option.bind_some, Option.map_some] at struct
+      cases found : made.slots.find? (standing_at first (value_at first m x)) with
+      | none =>
+        obtain ⟨slot, among, stands⟩ := List.any_eq_true.mp keeps.2
+        exact absurd stands (List.find?_eq_none.mp found slot among)
+      | some slot =>
+      have placed := List.mem_of_find?_eq_some found
+      simp only [closing, at_places, found, struct_of, type_known, Option.bind_eq_bind, Option.bind_some, Option.map_some] at struct
       rw [value]
       exact .closure (beside := .ref .REF_NULL_ADDR) at_closure placed (named.closing.symm.trans closing) (typed_at.trans type_known) (by rw [struct]; simp [heap, no_base]) (.free at_closure keeps.1)
     | case word parts =>

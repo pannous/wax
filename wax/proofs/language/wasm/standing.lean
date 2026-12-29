@@ -63,7 +63,7 @@ inductive Stands (heap : Heap functions) (s : Memory) : Ty → Value → List va
       (∀ (i : Nat) name type entry v, made.captured[i]? = some (name, type) → held[i]? = some entry → vs[i]? = some v → Stands heap s type entry.2 [v]) →
       Stands heap s (.inner key) (.function key held) [.ref (.REF_STRUCT_ADDR address)]
   /-- a function as any of its kind: a struct of its place in the table and of itself without it -/
-  | closure {made : Closure} : heap.closures.lookup key = some made → made.slot = some slot → heap.closing = some place → heap.types place = some type →
+  | closure {made : Closure} : heap.closures.lookup key = some made → slot ∈ made.slots → heap.closing = some place → heap.types place = some type →
       s.STRUCTS[address]? = some ⟨type, #[.val (number (.I32 (heap.base + UInt32.ofNat slot))), .val beside]⟩ → Stands heap s (.inner key) (.function key held) [beside] →
       Stands heap s (.function made.kind) (.function key held) [.ref (.REF_STRUCT_ADDR address)]
   /-- a value that may be missing: no reference, or a box with it -/

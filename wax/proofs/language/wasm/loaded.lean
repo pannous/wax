@@ -187,7 +187,7 @@ theorem refusing_from (check : refusing places = true) : Refusing places := by
   obtain ⟨few, is⟩ := Bool.and_eq_true_iff.mp is
   obtain ⟨⟨said, x⟩, literal, is⟩ := List.any_eq_true.mp is
   obtain ⟨same, is⟩ := Bool.and_eq_true_iff.mp is
-  cases beq_iff_eq.mp same
+  obtain rfl : t = said := (beq_iff_eq.mp same).symm
   obtain ⟨place, raises, is⟩ := List.any_eq_true.mp is
   obtain ⟨rest, is, none_⟩ : ∃ rest, after_code (text_code made x (UInt32.ofNat t.toUTF8.size) ++ [.CALL place, .UNREACHABLE]) code = some rest ∧ rest.isEmpty = true := by
     cases read : after_code (text_code made x (UInt32.ofNat t.toUTF8.size) ++ [.CALL place, .UNREACHABLE]) code with
