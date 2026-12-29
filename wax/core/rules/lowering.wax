@@ -76,6 +76,7 @@ global_named(n: Node) as list<text> := match n { Variable(name, kind) => if is_k
 lowered_block(language: Language, statements: list) as Node := {
 	named = statements.filter(statement => statement is Variable)
 	code = statements.filter(statement => not statement is Variable and not is_use(statement)).flat_map(statement => taken_apart(language, statement) ?? [made_declared(statement)])
+	if code is empty and named is not empty { refused(named#1, "this body only names a variable: write what it does after it in braces, `{ ${if global_named(named#1) is empty then "let" else "global"} ${declared_name(variable_named(named#1))}; … }`") }
 	block = Block(all_lowered(language, code))
 	if named is empty then block else with_fact(block, VARIABLES, data_list(named.map(variable_named)))
 }
