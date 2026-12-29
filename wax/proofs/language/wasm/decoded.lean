@@ -517,6 +517,9 @@ elab "compiled_functions " name:ident file:str out:(left_out_names)? : command =
   let lists_named := lists
   let named := typeNamed (program.functions.map (·.key)) shapes classes
   let helpers : List Entry := coded.filterMap fun (name, place, f) => (helperNamed named place name).map fun (operation, signature) => (operation, signature, f)
+  /- what compares two cases has no name: it goes by its code -/
+  let helpers := helpers ++ (m.funcs.zipIdx.filter fun (f, _) => !(blocksOf f.body).isEmpty && all_alike (tags_code (baseOf f.body) (blocksOf f.body)) f.body).flatMap fun (f, at_) =>
+    (((shapes.map (·.2)).filter fun shape => shapes.all fun (_, other) => other.enum ≠ shape.enum ∨ other.parts.isEmpty).map (·.enum)).eraseDups.map fun enum => (tagEqual, ⟨UInt32.ofNat (at_ + taken), [.enum enum, .enum enum], .truth⟩, f)
   let lists := lists.filterMap fun (name, made) => (typeNamed (program.functions.map (·.key)) shapes classes name).bind fun | .list item => some (item, made) | _ => none
   let refusals := [(itemRead, noSuchItem), (itemPopped, noItemLeft)].filterMap fun (wanted, said) => (helpers.findSome? fun (operation, _, f) => if operation = wanted then f.body.findSome? fun | .IF _ code _ => some code | _ => none else none).map (said, ·)
   let literals := literalsOf m
