@@ -67,12 +67,6 @@ theorem table_place_ends {s : Memory} {m : moduleinst} {stack : List val} (serve
   rw [is] at h
   exact straight_ends (code := [.CONST (.I32 _), .BINOP (.inn .I32) (.int .ADD)]) (stack := number (.I32 heap.base) :: stack) (locals' := locals) rfl h
 
-theorem null_ends {z : state} (h : Within d z stack (.REF_NULL type :: rest) after outcome) : Within d z (stack ++ [.REF_NULL_ADDR]) rest after outcome := by
-  obtain ⟨under, held, between, given, shape, ⟨rfl, rfl, rfl⟩, h⟩ := follows.ends rfl rfl h
-  rw [List.append_nil] at shape
-  subst shape
-  exact values_within (given := [.REF_NULL_ADDR]) (values_cons (by simp [instr_is_val]) values_nil) h
-
 /-- A call through the table: the function that stands there is called. -/
 theorem indirect_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : heap.Serves m places room) (known : places.table[slot]? = some x) (at_address : m.FUNCS[x.toNat]? = some address) (found : functions[address]? = some callee)
     (typed : m.TYPES[place.toNat]? = some callee.TYPE) (valid : Deftype_ok {} callee.TYPE) (ready : heap.ready s)
