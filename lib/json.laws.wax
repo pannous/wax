@@ -1,0 +1,10 @@
+# The laws of the json module (json.wax), read by `wax verify`.
+use json
+
+# a value written as JSON and read back is the value
+law text_read(t: text): parse_json(to_json(t)) == t
+law int_read(n: int): parse_json(to_json(n)) == n
+law bool_read(b: bool): parse_json(to_json(b)) == b
+law ints_read(ns: list<int>): parse_json(to_json(ns)) == ns
+law texts_read(ts: list<text>): parse_json(to_json(ts)) == ts
+law field_read(key: text, value: text): parse_json(to_json({"${key}": value}))[key] == value
