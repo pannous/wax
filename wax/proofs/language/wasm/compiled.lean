@@ -1,6 +1,6 @@
 /- Forms and the code the emitter writes for them: which code stands for which forms, rule by rule, and that every run of
    the code does what the forms mean. -/
-import patterns
+import sieves
 import crossing
 import tried
 import unset
@@ -8,9 +8,9 @@ namespace Language.Wasm
 open _root_.Wasm Language.Words
 variable [Hosted]
 set_option linter.unusedSectionVars false
-open Language.Forms (Form Value State Pattern Program Give limitOf)
+open Language.Forms (Form Value State Pattern Program Give limitOf Sieve Taken sifted)
 
-structure Module extends Places where
+structure Module extends Sieving where
   functions : String → List Signature
   /-- The functions that do an operation on values of these types. -/
   helpers : String → List Ty → List Signature
@@ -92,6 +92,18 @@ inductive Arms (m : Places) (size : Nat) (subject : localidx) (of : Ty) (result 
   | arm : tested m pattern of [.LOCAL_GET subject] = some test → opened m.cases size subject pattern of [.LOCAL_GET subject] slots code = some (arm.slots, arm.code) → arm.labels = .arm :: labels →
       Arms m size subject of result slots (takes_all m.cases pattern ++ taken) (.arm :: labels) patterns arms others →
       Arms m size subject of result slots taken labels (pattern :: patterns) (arm :: arms) (test ++ [.IF (._RESULT result) code others])
+
+/-- The code of the arms of a match whose patterns ask for a list's items or for a case inside others. The last of a match in
+    `full`, one of whose sieves every value fits, binds its names untested, or stops where nothing is left; another match goes on
+    with nothing where none fits. -/
+inductive Sifts (m : Sieving) (size : Nat) (subject : localidx) (of : Ty) (result : Option valtype) (slots : Slots) (full : Bool) : List Label → List Sieve → List Arm → List instr → Prop where
+  | last : full = true → binds m size sieve.apart of [subject] [.LOCAL_GET subject] slots used = some (code, arm.slots, left) → arm.labels = labels →
+      Sifts m size subject of result slots full labels [sieve] [arm] (code ++ arm.code)
+  | over : full = true → Sifts m size subject of result slots full labels [] [] [.UNREACHABLE]
+  | nothing : full = false → result = none → Sifts m size subject of result slots full labels [] [] []
+  | arm : asks m slots size sieve.apart of [subject] [.LOCAL_GET subject] used = some (test, left) → binds m size sieve.apart of [subject] [.LOCAL_GET subject] slots used' = some (code, arm.slots, left') → arm.labels = .arm :: labels →
+      Sifts m size subject of result slots full (.arm :: labels) sieves arms others →
+      Sifts m size subject of result slots full labels (sieve :: sieves) (arm :: arms) (test ++ [.IF (._RESULT result) (code ++ arm.code) others])
 
 /-- A match that gives a case's place among its enum's cases: each pattern asks for a case alone, whose tag is as far after the first one's as its result says. -/
 def numbers_from (cases : List (String × Shape)) (enum : String) (first : u32) : Nat → List Pattern → List Form → Bool
@@ -242,6 +254,10 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       Arms m.toPlaces size place of result between [] labels patterns arms code → (∀ arm ∈ arms, Compiled m size gives last arm.labels arm.slots [arm.result] [arm.type] arm.code arm.after) →
       (∀ arm ∈ arms, type.or_never arm.type) → (type = .never ∨ result.toList.length = type.size) →
       Compiled m size gives last labels slots [.fits subject patterns (arms.map (·.result))] [type] (one ++ .LOCAL_SET place :: code) between
+  | sifts {result : Option valtype} {arms : List Arm} {full : Bool} : Compiled m size gives false labels slots [subject] [of] one between → of ≠ .nothing → between.unused place → place.toNat < size →
+      Sifts m.toSieving size place of result between full labels sieves arms code → (full = true → complete m.cases (Sieve.allApart sieves) of = true) → (full = false → type = .nothing) →
+      (∀ arm ∈ arms, Compiled m size gives last arm.labels arm.slots [arm.result] [arm.type] arm.code arm.after) → (∀ arm ∈ arms, type.or_never arm.type) → (type = .never ∨ result.toList.length = type.size) →
+      Compiled m size gives last labels slots [.sifts subject sieves (arms.map (·.result))] [type] (one ++ .LOCAL_SET place :: code) between
   | numbering : Compiled m size gives false labels slots [subject] [.enum enum] one between → numbers_all m.cases enum lowest patterns results = true →
       Compiled m size gives last labels slots [.fits subject patterns results] [.small 32] (one ++ number_code base lowest) between
   | loop : Compiled m size gives false (.arm :: .arm :: labels) slots [condition] [.truth] one between →
@@ -436,7 +452,7 @@ theorem Compiled.grows (h : Compiled m size gives last labels slots forms types 
   | cons _ _ one two => exact fun h => two (one h)
   | set _ _ _ _ same ih =>
     exact fun h => lookup_grows same (ih h)
-  | fits _ _ _ _ _ _ _ _ ih _ => exact ih
+  | fits _ _ _ _ _ _ _ _ ih _ | sifts _ _ _ _ _ _ _ _ _ _ ih _ => exact ih
   | share _ _ _ _ ih => exact ih
   | only _ ih | give _ _ ih | handed _ ih | dead _ ih | dropped _ ih | hand _ _ _ _ ih => exact ih
   | block _ _ one two => exact fun h => two (one h)
@@ -626,6 +642,20 @@ theorem stops_fits {held : List (String × Value)} {results : List Form} {value 
     (first : Language.Forms.chosen patterns results value = some (held, picked)) (arm : Language.Forms.Stops program (between.hold held) [picked] after ending) :
     Language.Forms.Stops program state [.fits subject patterns results] after ending :=
   (Language.Forms.Ends.fits asked.ends first arm.ends).stops fun value same => Language.Forms.Stops.no_value (value := value) (same ▸ arm)
+/-- How a match of sieves goes on: with the result of the first one that fits, its names taken, or with nothing where none does. -/
+theorem sifts_ends {sieves : List Sieve} {results : List Form} {value : Value} {taken : List (String × Taken)} {ending : Language.Forms.Outcome} {state between after : State} (asked : Give program state [subject] between [value])
+    (first : sifted between.objects sieves results value = (.fits taken, picked) ∨ (sifted between.objects sieves results value = (.no, picked) ∧ taken = [] ∧ picked = .nothing))
+    (arm : Language.Forms.Ends program (between.takes taken) picked after ending) : Language.Forms.Ends program state (.sifts subject sieves results) after ending := by
+  rcases first with first | ⟨first, rfl, rfl⟩
+  · exact asked.ends.sifts first arm
+  · obtain ⟨finished, a, h⟩ := asked.ends
+    obtain ⟨_, b, g⟩ := arm
+    have g' : (after, ending) = (between, .value .nothing) := by
+      cases b with
+      | zero => simp only [Language.Forms.run] at g; cases g; rename_i no; exact absurd rfl no
+      | succ b => exact g.symm
+    cases g'
+    exact ⟨by simp, a + 1, by simp only [Language.Forms.run, h, first]⟩
 theorem stops_choose {truth : Bool} {ending : Language.Forms.Outcome} {state between after : State} (asked : Give program state [condition] between [.truth truth]) (arm : Language.Forms.Stops program between [if truth then yes else no] after ending) :
     Language.Forms.Stops program state [.choose condition yes no] after ending :=
   (Language.Forms.Ends.choose asked.ends arm.ends).stops fun value same => Language.Forms.Stops.no_value (value := value) (same ▸ arm)

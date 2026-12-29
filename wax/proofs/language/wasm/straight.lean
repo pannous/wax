@@ -255,6 +255,12 @@ theorem ends_returned (h : Within d z stack (.RETURN :: rest) after outcome) : a
   | returned => exact ⟨rfl, rfl⟩
   | value yes => exact absurd rfl yes
   | plain no => exact nomatch no
+/-- A jump to a loop's own label is one more round. -/
+theorem leaves_here (h : LeavesLabel 0 continuation (.branch 0 []) given) : given = continuation := by
+  generalize none_ : ([] : List instr) = stack at h
+  cases h with
+  | here none => obtain ⟨_, rfl⟩ := List.append_eq_nil_iff.mp none_.symm; rfl
+  | outer more => exact absurd more (by decide)
 /-- A jump taken where the condition holds. -/
 theorem jump_ends {z : state} {stack : List val} (h : Within d z (pushed (number (.I32 c) :: stack)) (.BR_IF label :: rest) after outcome) :
     if c = 0 then Within d z (pushed stack) rest after outcome else after = z ∧ outcome = .branch label (pushed stack) := by

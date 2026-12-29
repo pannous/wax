@@ -10,7 +10,7 @@ partial def callees : Form → List String
   | .call key forms => key :: forms.flatMap callees
   | .function key _ => [key]
   | .block forms | .prim _ forms | .listed forms | .record _ _ forms | .case _ forms => forms.flatMap callees
-  | .apply form forms | .fits form _ forms => callees form ++ forms.flatMap callees
+  | .apply form forms | .fits form _ forms | .sifts form _ forms => callees form ++ forms.flatMap callees
   | .set _ form | .give form | .get form _ | .share _ form | .kept _ form => callees form
   | .put a _ b | .count _ a b | .loop a b => callees a ++ callees b
   | .tried a _ b => callees a ++ callees b
@@ -34,10 +34,16 @@ partial def words : Form → List String
   | .tried a _ b => words a ++ words b
   | .choose a b c => words a ++ words b ++ words c
   | .fits subject patterns results => words subject ++ patterns.flatMap asked ++ results.flatMap words
+  | .sifts subject sieves results => words subject ++ sieves.flatMap sieved ++ results.flatMap words
   | _ => []
-where asked : Pattern → List String
-  | .case word parts => word :: parts.flatMap asked
-  | _ => []
+where
+  asked : Pattern → List String
+    | .case word parts => word :: parts.flatMap asked
+    | _ => []
+  sieved : Sieve → List String
+    | .whole pattern => asked pattern
+    | .case word _ parts => word :: parts.flatMap sieved
+    | .list before _ after => (before ++ after).flatMap sieved
 /-- The one case of this name the program's forms speak of. -/
 def caseKey (program : Program) (name : String) : Option String :=
   match (program.functions.flatMap (words ·.body)).eraseDups.filter (withoutPlaces · == name) with
@@ -73,7 +79,7 @@ partial def written : Form → List String
   | .loop a b | .put a _ b => written a ++ written b
   | .tried a key b => key :: written a ++ written b
   | .choose a b c => written a ++ written b ++ written c
-  | .apply form forms | .fits form _ forms => written form ++ forms.flatMap written
+  | .apply form forms | .fits form _ forms | .sifts form _ forms => written form ++ forms.flatMap written
   | _ => []
 /-- `variable% "name" ∈ "signature"`: the key of the one variable of this name in a function of `exported`;
     one the compiler made for a loop ends in a dot, `at·`. Of several of this name `variable% "at·" 2` is the second written. -/
@@ -90,6 +96,7 @@ elab_rules : term
   | `(variable% $name $[$place]? ∈ $signature ∈ $caller) => elabVariable name signature place (some caller)
 
 deriving instance Lean.ToExpr for Pattern
+deriving instance Lean.ToExpr for Sieve
 deriving instance Lean.ToExpr for Form
 deriving instance Lean.ToExpr for Function
 open Lean Elab Term in

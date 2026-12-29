@@ -214,7 +214,7 @@ partial def formsIn (form : Language.Forms.Form) : List Language.Forms.Form := L
   | .block forms | .call _ forms | .prim _ forms | .case _ forms | .record _ _ forms | .listed forms => forms
   | .choose condition yes no => [condition, yes, no]
   | .loop condition body | .count _ condition body => [condition, body]
-  | .fits subject _ results => subject :: results
+  | .fits subject _ results | .sifts subject _ results => subject :: results
   | .apply function arguments => function :: arguments
   | .set _ value | .give value | .get value _ | .share _ value | .kept _ value => [value]
   | .put subject _ value => [subject, value]
@@ -439,7 +439,7 @@ partial def wantedIn (program : Program) (places : Places) (named : String → O
     | .block forms | .prim _ forms | .listed forms => forms.flatMap there
     | .choose condition yes no => [condition, yes, no].flatMap there
     | .loop condition body => there condition ++ there body
-    | .fits subject _ results => (subject :: results).flatMap there
+    | .fits subject _ results | .sifts subject _ results => (subject :: results).flatMap there
     | .apply function arguments => (function :: arguments).flatMap there
     | .put subject _ value => there subject ++ there value
     | _ => []
@@ -450,7 +450,7 @@ partial def wantedIn (program : Program) (places : Places) (named : String → O
     | .block forms | .call _ forms | .prim _ forms | .case _ forms | .record _ _ forms => forms.any makes
     | .choose condition yes no => [condition, yes, no].any makes
     | .loop condition body => makes condition || makes body
-    | .fits subject _ results => (subject :: results).any makes
+    | .fits subject _ results | .sifts subject _ results => (subject :: results).any makes
     | .apply function arguments => (function :: arguments).any makes
     | .put subject _ value => makes subject || makes value
     | _ => false
@@ -539,6 +539,7 @@ where form : Language.Forms.Form → Language.Forms.Form
   | .prim operation forms => .prim operation (forms.map form)
   | .case word forms => .case word (forms.map form)
   | .fits subject patterns results => .fits (form subject) patterns (results.map form)
+  | .sifts subject sieves results => .sifts (form subject) sieves (results.map form)
   | .record word fields forms => .record word fields (forms.map form)
   | .get subject field => .get (form subject) field
   | .put subject field value => .put (form subject) field (form value)
@@ -567,8 +568,13 @@ def classed_as (classes others : List Language.Forms.Class) : List Language.Form
 partial def textsIn : Language.Forms.Form → List String
   | .text t => [t]
   | .fits _ patterns _ => patterns.flatMap inside
+  | .sifts _ sieves _ => sieves.flatMap sieved
   | _ => []
 where
+  sieved : Language.Forms.Sieve → List String
+    | .whole pattern => inside pattern
+    | .case _ _ parts => parts.flatMap sieved
+    | .list before _ after => (before ++ after).flatMap sieved
   inside : Language.Forms.Pattern → List String
     | .text t => [t]
     | .case _ parts => parts.flatMap inside
@@ -631,6 +637,9 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   /- what compares two cases has no name: it goes by its code -/
   let helpers := helpers ++ (m.funcs.zipIdx.filter fun (f, _) => ((tags_read (baseOf f.body) f.body).any (!·.isEmpty))).flatMap fun (f, at_) =>
     (((shapes.map (·.2)).filter fun shape => shapes.all fun (_, other) => other.enum ≠ shape.enum ∨ other.parts.isEmpty).map (·.enum)).eraseDups.map fun enum => (tagEqual, ⟨UInt32.ofNat (at_ + taken), [.enum enum, .enum enum], .truth⟩, f)
+  /- what takes a value out of a case around it goes by its code as well -/
+  let helpers := helpers ++ (rootOf (typesOf m)).toList.flatMap fun (root, _) => shapes.flatMap fun (_, made) =>
+    (m.funcs.zipIdx.filter fun (f, _) => all_alike (unwrapped_code root made) f.body).map fun (f, at_) => (caseUnwrapped, ⟨UInt32.ofNat (at_ + taken), [.enum made.enum], .enum made.enum⟩, f)
   let lists := lists.filterMap fun (name, made) => (typeNamed (program.functions.map (·.key)) shapes classes name).bind fun | .list item => some (item, made) | _ => none
   let refusals := [(itemRead, noSuchItem), (itemPopped, noItemLeft)].flatMap fun (wanted, said) => ((helpers.reverse.filterMap fun (operation, _, f) => if operation = wanted then f.body.findSome? fun | .IF _ code _ => some code | _ => none else none).eraseDupsBy all_alike).map (said, ·)
   let literals := (literalsOf m).reverse
