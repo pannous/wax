@@ -16,3 +16,4 @@ check("a set's items stand beside whether it holds an item", "${[b.items, b.has(
 numbers = sorted_set([3, 1, 2])
 check("a sorted set is read as the list of its items", "${[2 in numbers, #numbers, numbers.map(x => x), [x for x in numbers]]}", "[yes, 3, [1, 2, 3], [1, 2, 3]]")
 check("a sorted set without items is empty", [sorted_set([]) is empty, numbers is empty], [yes, no])
+check("a sorted map and a sorted set are counted", [#sorted_map([[2, "b"], [1, "a"]]), count(sorted_set([3, 1, 3]))], [2, 2])

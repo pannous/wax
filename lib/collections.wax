@@ -43,7 +43,7 @@ pop(s: Stack): any := {
 	top
 }
 peek(s: Stack): any := last_of(s.items, "peek")
-size(s: Stack): int := #s.items
+#(s: Stack): int := #s.items
 append(s: Stack, x: any) := push(s, x)
 
 enqueue(q: Queue, x: any) := q.items.add(x)
@@ -53,7 +53,7 @@ dequeue(q: Queue): any := {
 	front
 }
 peek(q: Queue): any := first_of(q.items, "peek")
-size(q: Queue): int := #q.items
+#(q: Queue): int := #q.items
 offer(q: Queue, x: any) := enqueue(q, x)
 poll(q: Queue): any := dequeue(q)
 
@@ -71,7 +71,7 @@ pop_front(d: Deque): any := {
 }
 peek_front(d: Deque): any := first_of(d.items, "peek_front")
 peek_back(d: Deque): any := last_of(d.items, "peek_back")
-size(d: Deque): int := #d.items
+#(d: Deque): int := #d.items
 append(d: Deque, x: any) := push_back(d, x)
 appendleft(d: Deque, x: any) := push_front(d, x)
 popleft(d: Deque): any := pop_front(d)
@@ -80,7 +80,7 @@ members(s: Set): list<any> := distinct(s.items)
 add(s: Set, x: any) := { if not holds(s.items, x) { s.items.add(x) } }
 remove(s: Set, x: any) := { s.items = s.items.filter(y => y != x) }
 contains(s: Set, x: any): bool := holds(s.items, x)
-size(s: Set): int := #members(s)
+#(s: Set): int := #members(s)
 union(a: Set, b: Set): Set := Set(distinct(a.items + b.items))
 intersection(a: Set, b: Set): Set := Set(members(a).filter(x => holds(b.items, x)))
 difference(a: Set, b: Set): Set := Set(members(a).filter(x => not holds(b.items, x)))
@@ -110,7 +110,7 @@ pop(q: PriorityQueue): any := {
 	q.items = q.items.take(at) + q.items.drop(at + 1)
 	smallest
 }
-size(q: PriorityQueue): int := #q.items
+#(q: PriorityQueue): int := #q.items
 
 has(c: LRUCache, key: any): bool := holds(c.keys, key)
 # the key's value, ø for none, the key now the most recently used
@@ -135,7 +135,7 @@ set(c: LRUCache, key: any, value: any) := {
 	c.values.add(value)
 }
 put(c: LRUCache, key: any, value: any) := set(c, key, value)
-size(c: LRUCache): int := #c.keys
+#(c: LRUCache): int := #c.keys
 
 # a push gives the item it drops, ø when the ring had room
 push(r: Ring, x: any): any := {
@@ -152,6 +152,6 @@ pop(r: Ring): any := {
 }
 peek(r: Ring): any := first_of(r.items, "peek")
 latest(r: Ring): any := last_of(r.items, "latest")
-size(r: Ring): int := #r.items
+#(r: Ring): int := #r.items
 is_full(r: Ring): bool := #r.items == r.capacity
 to_list(r: Ring): list<any> := r.items

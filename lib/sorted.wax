@@ -43,7 +43,7 @@ get(m: SortedMap, k: any): any := {
 	if found_at(m.keys, at, k) then m.values[at] else ø
 }
 has(m: SortedMap, k: any): bool := found_at(m.keys, place_of(m.keys, k), k)
-size(m: SortedMap): int := #m.keys
+#(m: SortedMap): int := #m.keys
 min(m: SortedMap): any := smallest(m.keys, "sorted map")
 max(m: SortedMap): any := largest(m.keys, "sorted map")
 rank(m: SortedMap, k: any): int := if m.has(k) then place_of(m.keys, k) + 1 else 0
@@ -56,7 +56,7 @@ as_map(s: SortedSet): SortedMap := SortedMap(s.items, s.items)
 has(s: SortedSet, x: any): bool := as_map(s).has(x)
 add(s: SortedSet, x: any): SortedSet := SortedSet(as_map(s).set(x, x).keys)
 remove(s: SortedSet, x: any): SortedSet := SortedSet(as_map(s).remove(x).keys)
-size(s: SortedSet): int := #s.items
+#(s: SortedSet): int := #s.items
 min(s: SortedSet): any := smallest(s.items, "sorted set")
 max(s: SortedSet): any := largest(s.items, "sorted set")
 at(s: SortedSet, i: int): any := s.items[i - 1]
