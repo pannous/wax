@@ -1,11 +1,12 @@
 # The build of `wax/proofs/consistency`, from a clean folder
 
-The files of the folder, copied to an empty folder without `.lake`; Lean 4.38.0-rc2 from its release; MetaLean at `de4f46d81236ec78795c6b1ee953a30e05d3a25b` and Mathlib at the commit its manifest names. MetaLean is built from source, the 1042 modules of Mathlib and its packages come from Mathlib's cache (`https://cache.mathlib.org`).
+The files of the folder at commit `4e7e50e`, copied to an empty folder without `.lake`; Lean 4.38.0-rc2 from its release; MetaLean at `de4f46d81236ec78795c6b1ee953a30e05d3a25b` and Mathlib at the commit its manifest names. MetaLean is built from source, the 1042 modules of Mathlib and its packages come from Mathlib's cache (`https://cache.mathlib.org`).
 
 | Command | Exit code |
 |---|---|
 | `lake build` (2427 jobs) | 0 |
 | `python3 take_rules.py --check` | 0 |
+| `lean` 4.34.1 on `came_promises.lean` and `came_linked.lean`, `import history` in the place of `import rules_taken`, and on the 204 modules they stand on | 0 each |
 
 ## What a search of the sources finds
 
@@ -431,4 +432,205 @@ info: counted_example.lean:376:0: 'Language.Kernel.counted_proves_no_falsehood' 
  Quot.sound]
 Build completed successfully (2427 jobs).
 exit 0
+```
+
+## What Lean 4.34.1 prints of the two modules of `World.Came`
+
+`history.lean` and all it imports, from `wax/proofs/language`, with the forms of `checker.wax` exported by the compiler of this tree, and `links`, `parametric`, `equated`, `linked` beside them: 206 modules, each compiled, none with an error or a `sorry`. The two themselves, without a warning:
+
+```
+'Language.Kernel.World.Came.linked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.World.Came.quotient_kept' depends on axioms: [propext]
+```
+
+The modules of `wax/proofs/language` give these warnings, which are no part of the folder built here:
+
+```
+adding.lean:79:394: warning: This simp argument is unused:
+admitting.lean:38:143: warning: Variable name `there` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+belonging.lean:91:11: warning: `List.getElem_inj` has been deprecated: Use `List.Nodup.getElem_inj` instead
+big_sizes.lean:151:316: warning: This simp argument is unused:
+big_sizes.lean:156:316: warning: This simp argument is unused:
+block_names.lean:14:0: warning: try 'simp' instead of 'simpa'
+block_ready.lean:152:31: warning: Variable name `h` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+bound_locals.lean:112:161: warning: try 'simp' instead of 'simpa'
+cased.lean:168:6: warning: try 'simp' instead of 'simpa'
+cased.lean:168:6: warning: try 'simp' instead of 'simpa'
+cased.lean:168:6: warning: try 'simp' instead of 'simpa'
+cased.lean:168:6: warning: try 'simp' instead of 'simpa'
+cased.lean:168:6: warning: try 'simp' instead of 'simpa'
+cased.lean:170:6: warning: try 'simp' instead of 'simpa'
+cased.lean:170:6: warning: try 'simp' instead of 'simpa'
+cased.lean:170:6: warning: try 'simp' instead of 'simpa'
+cased.lean:170:6: warning: try 'simp' instead of 'simpa'
+cased.lean:170:6: warning: try 'simp' instead of 'simpa'
+cased.lean:105:5: warning: Variable name `block_is` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+cased.lean:105:49: warning: Variable name `written` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+changing.lean:170:8: warning: Variable name `count` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+concluding.lean:396:8: warning: `List.take_succ` has been deprecated: Use `List.take_add_one` instead
+counted.lean:146:202: warning: try 'simp' instead of 'simpa'
+definitional.lean:427:28: warning: Variable name `whole` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+depending.lean:335:180: warning: `if_true` has been deprecated: Use `ite_true` instead
+enrolled.lean:178:20: warning: `if_true` has been deprecated: Use `ite_true` instead
+enrolled.lean:235:63: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+enrolled.lean:235:117: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+enrolled.lean:235:173: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+enrolled.lean:235:250: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+enrolled.lean:238:69: warning: try 'simp' instead of 'simpa'
+enrolled.lean:240:69: warning: try 'simp' instead of 'simpa'
+entering_blocks.lean:184:6: warning: try 'simp' instead of 'simpa'
+equalled.lean:97:158: warning: try 'simp' instead of 'simpa'
+equalled.lean:97:158: warning: try 'simp' instead of 'simpa'
+equalled.lean:97:158: warning: try 'simp' instead of 'simpa'
+equalled.lean:97:158: warning: try 'simp' instead of 'simpa'
+equalled.lean:101:108: warning: try 'simp' instead of 'simpa'
+equalled.lean:101:108: warning: try 'simp' instead of 'simpa'
+equalled.lean:105:132: warning: try 'simp' instead of 'simpa'
+equalled.lean:105:132: warning: try 'simp' instead of 'simpa'
+expanding.lean:88:79: warning: Variable name `h` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+expanding.lean:378:30: warning: This simp argument is unused:
+expanding.lean:379:75: warning: This simp argument is unused:
+filling.lean:51:111: warning: try 'simp' instead of 'simpa'
+filling.lean:113:96: warning: try 'simp' instead of 'simpa'
+filling.lean:113:112: warning: try 'simp' instead of 'simpa'
+filling.lean:113:128: warning: try 'simp' instead of 'simpa'
+filling.lean:113:144: warning: try 'simp' instead of 'simpa'
+filling.lean:113:160: warning: try 'simp' instead of 'simpa'
+filling.lean:148:260: warning: try 'simp' instead of 'simpa'
+filling.lean:161:88: warning: This simp argument is unused:
+framed.lean:66:60: warning: This simp argument is unused:
+gathering.lean:12:47: warning: Variable name `long` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+gathering.lean:113:0: warning: try 'simp' instead of 'simpa'
+gathering.lean:114:0: warning: try 'simp' instead of 'simpa'
+gathering.lean:233:216: warning: This simp argument is unused:
+gathering.lean:249:243: warning: This simp argument is unused:
+given_ids.lean:70:39: warning: This simp argument is unused:
+given_ids.lean:70:54: warning: This simp argument is unused:
+given_types.lean:135:27: warning: Variable name `types` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+headed_block.lean:44:20: warning: Variable name `easy` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+headed_block.lean:97:18: warning: Variable name `easy` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+heading.lean:207:292: warning: This simp argument is unused:
+held_once.lean:48:99: warning: This simp argument is unused:
+inducting.lean:44:57: warning: Variable name `type` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+inducting.lean:140:82: warning: try 'simp' instead of 'simpa'
+inducting.lean:144:172: warning: try 'simp' instead of 'simpa'
+inducting.lean:144:188: warning: try 'simp' instead of 'simpa'
+inducting.lean:152:168: warning: try 'simp' instead of 'simpa'
+inducting.lean:160:164: warning: try 'simp' instead of 'simpa'
+inducting.lean:160:181: warning: try 'simp' instead of 'simpa'
+inducting.lean:173:260: warning: try 'simp' instead of 'simpa'
+inducting.lean:182:211: warning: try 'simp' instead of 'simpa'
+inducting.lean:182:228: warning: try 'simp' instead of 'simpa'
+inducting.lean:194:97: warning: try 'simp' instead of 'simpa'
+inducting.lean:195:98: warning: try 'simp' instead of 'simpa'
+inducting.lean:195:115: warning: try 'simp' instead of 'simpa'
+inducting.lean:205:128: warning: try 'simp' instead of 'simpa'
+inducting.lean:218:57: warning: try 'simp' instead of 'simpa'
+inducting.lean:225:39: warning: try 'simp' instead of 'simpa'
+inducting.lean:226:39: warning: try 'simp' instead of 'simpa'
+inducting.lean:227:57: warning: try 'simp' instead of 'simpa'
+inducting.lean:228:60: warning: try 'simp' instead of 'simpa'
+inducting.lean:231:45: warning: try 'simp' instead of 'simpa'
+inducting.lean:231:249: warning: try 'simp' instead of 'simpa'
+inducting.lean:232:9: warning: try 'simp' instead of 'simpa'
+inducting.lean:232:25: warning: try 'simp' instead of 'simpa'
+judging.lean:28:94: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+judging.lean:28:192: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+making_all.lean:129:51: warning: Variable name `easy` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+memories.lean:109:15: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+memories.lean:110:15: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+memories.lean:110:27: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+memories.lean:298:0: warning: automatically included section variable(s) unused in theorem `Language.Kernel.Entered.added`:
+memories.lean:305:0: warning: automatically included section variable(s) unused in theorem `Language.Kernel.Entered.replaced`:
+memories.lean:558:8: warning: Variable name `keying` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+memories.lean:584:19: warning: `List.getElem_inj` has been deprecated: Use `List.Nodup.getElem_inj` instead
+memories.lean:577:0: warning: automatically included section variable(s) unused in theorem `Language.Kernel.Got.one`:
+memories.lean:596:8: warning: Variable name `keying` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+memories.lean:626:8: warning: Variable name `keying` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+multiplying.lean:38:144: warning: Variable name `within` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+multiplying.lean:86:18: warning: This simp argument is unused:
+new_lists.lean:252:0: warning: try 'simp' instead of 'simpa'
+new_lists.lean:253:0: warning: try 'simp' instead of 'simpa'
+new_lists.lean:254:0: warning: try 'simp' instead of 'simpa'
+new_lists.lean:255:0: warning: try 'simp' instead of 'simpa'
+parametered.lean:95:175: warning: try 'simp' instead of 'simpa'
+parametered.lean:96:231: warning: This simp argument is unused:
+parametered.lean:96:244: warning: This simp argument is unused:
+parameters.lean:41:10: warning: `List.take_succ` has been deprecated: Use `List.take_add_one` instead
+passing.lean:111:27: warning: This simp argument is unused:
+passing.lean:111:79: warning: This simp argument is unused:
+projecting.lean:62:31: warning: Variable name `objects` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+projecting.lean:62:55: warning: Variable name `value` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+quotient_building.lean:31:15: warning: `List.getElem?_inj` has been deprecated: Use `List.Nodup.getElem?_inj` instead
+quotient_parts.lean:127:29: warning: Variable name `depth` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+readied.lean:42:54: warning: try 'simp' instead of 'simpa'
+readied.lean:67:47: warning: try 'simp' instead of 'simpa'
+readied.lean:67:63: warning: try 'simp' instead of 'simpa'
+readied.lean:67:79: warning: try 'simp' instead of 'simpa'
+readied.lean:83:180: warning: try 'simp' instead of 'simpa'
+recursor_told.lean:176:108: warning: Variable name `shown` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+recursors_all.lean:146:109: warning: This simp argument is unused:
+recursors_told.lean:106:79: warning: try 'simp' instead of 'simpa'
+recursors_told.lean:126:125: warning: try 'simp' instead of 'simpa'
+recursors_told.lean:126:141: warning: try 'simp' instead of 'simpa'
+reducing.lean:27:19: warning: Variable name `low` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+removing.lean:11:103: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+removing.lean:15:11: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+removing.lean:18:56: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+removing.lean:21:10: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+removing.lean:21:25: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+removing.lean:22:10: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+removing.lean:22:25: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+removing.lean:28:8: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+removing.lean:30:10: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+removing.lean:30:25: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+removing.lean:31:10: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+removing.lean:31:25: warning: `if_pos` has been deprecated: Use `ite_eq_left` instead
+removing.lean:32:8: warning: `if_neg` has been deprecated: Use `ite_eq_right` instead
+retyped.lean:46:23: warning: `List.getElem?_inj` has been deprecated: Use `List.Nodup.getElem?_inj` instead
+rooted.lean:169:152: warning: Variable name `id` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+rules_told.lean:11:0: warning: try 'simp' instead of 'simpa'
+spans_kept.lean:102:11: warning: Variable name `rest` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+spans_kept.lean:105:11: warning: Variable name `rest` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+spelling.lean:89:16: warning: Variable name `xs` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+spelling.lean:132:318: warning: This simp argument is unused:
+stands.lean:31:97: warning: Variable name `address` is not explicitly referenced.
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+stating.lean:75:12: warning: `List.take_succ` has been deprecated: Use `List.take_add_one` instead
+stating.lean:75:12: warning: `List.take_succ` has been deprecated: Use `List.take_add_one` instead
+stating.lean:75:12: warning: `List.take_succ` has been deprecated: Use `List.take_add_one` instead
+stepping.lean:37:225: warning: This simp argument is unused:
+supposing.lean:64:54: warning: try 'simp' instead of 'simpa'
+supposing.lean:81:79: warning: try 'simp' instead of 'simpa'
+supposing.lean:81:95: warning: try 'simp' instead of 'simpa'
+supposing.lean:81:111: warning: try 'simp' instead of 'simpa'
+supposing.lean:98:262: warning: try 'simp' instead of 'simpa'
+texting.lean:203:39: warning: This simp argument is unused:
+written_terms.lean:12:0: warning: try 'simp' instead of 'simpa'
 ```

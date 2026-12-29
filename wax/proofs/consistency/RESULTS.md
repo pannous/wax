@@ -38,17 +38,18 @@ Definitions, laws, opaque values, promises kept later, types whose cases hold va
 | `row_right`, `row_fits` (counted_example.lean) | A list of so many, `Row(T): count → Type` with a case at zero and one at the count after, is such a type where the counts are declared | the same three |  
 | `Written.settled` (written.lean) | A world written out as a list is settled where a computation says so | the same three |  
 | `Chain.joining_computes`, `Chain.comparing_computes` (texts.lean) | The texts as a type of MetaLean with a case for each letter: joining and comparing are functions of it that compute, on any two texts written out, as they do on the texts | `propext`, `Classical.choice`, `Quot.sound` |  
+| `LicensedBlock.links_right` (licensed_links.lean) | A type without parameters whose cases hold nothing or one value of it, let in as the rules ask, is taken apart no further than `Links.Right` allows, once its level parameters and its ids are given once each and it names no others, unless its only case holds a value of it | `propext`, `Quot.sound` |  
 | `World.Came.quotient_kept` (came_promises.lean) | What was not declared when the quotients came is no promise, so no step gives it a value later | `propext` |  
 
 `Cardinal.exists_inaccessibles` is MetaLean's one axiom: there are enough inaccessible cardinals to model the levels.  
 
-`lake build` in this folder checks all but the two of `World.Came`, in the cloud; `test/wax/test_checker_proof.sh` checks those beside `World.Came` itself.  
+`lake build` in this folder checks all but the two of `World.Came` and the one of `LicensedBlock`, in the cloud; `test/wax/test_checker_proof.sh` checks those beside the rules themselves.  
 `take_rules.py --check` says whether `rules_taken.lean` is the text of the rules, and that test asks it.  
 
 `World.Came` is stated in the rules, which Lean 4.34.1 compiles, and MetaLean needs Lean 4.38. So `World.Came.linked` and `consistent_world_plain` are never in one file: that the two together say it of `World.Came` is read. They are apart only by the Lean that checks them. What the first gives and the second takes is `linked.lean`, which both compile, over the same text of the rules.  
 
 Of its types with cases a world is asked that they are as links.lean, parametric.lean or equated.lean states them (`World.Listed`), and not that the rules make them so: a type with its recursor's type and rules as terms, and `Links.Right` or `Pattern.Right`, what it says and how far it may be taken apart.  
-`LicensedBlock` gives `Links.Right`, by reading, and of `Pattern.Right` how far; that the types of the fields, and the values these name, are typed where only the types with cases and the values before them are declared (`Layer.Fits`) is asked besides. The recursor's type it cannot give for every block: `Unwound` lets a block be made plain with types added that no case asks for, and then its recursor has more to show. `Making.shared` rules such types out where the recursor has the type stated. The equality's recursor is stated as `Making` makes it, by reading.  
+`LicensedBlock` gives `Links.Right` (`LicensedBlock.links_right`), and of `Pattern.Right` how far, by reading; that the types of the fields, and the values these name, are typed where only the types with cases and the values before them are declared (`Layer.Fits`) is asked besides. The recursor's type it cannot give for every block: `Unwound` lets a block be made plain with types added that no case asks for, and then its recursor has more to show. `Making.shared` rules such types out where the recursor has the type stated. The equality's recursor is stated as `Making` makes it, by reading.  
 
 It leaves out, and says so in its premises, these blocks of all that `LicensedBlock` lets in, by reading:  
 
@@ -156,6 +157,8 @@ It is not enough for a type with cases one of whose fields names a quotient at a
 - `moved.lean`: the environment of MetaLean that declares them all. The types of a field are typed by the rules of the world that has the types before it alone; each constant of that world stands, so they are typed in MetaLean, and the next type may be declared.  
 - `shortcuts.lean`, `counts_computed.lean`: what is computed at once is what the rules reach without that, by opening definitions, taking counts apart and reading them back. This is said of the rules alone, without MetaLean.  
 - `world_consistent.lean`: the theorem.  
+- `levels_still.lean`, `still.lean`: a level, a variable that stands for a type and a type as it is declared compute to nothing but themselves.  
+- `licensed_links.lean`: what the rules find of a block of a type without parameters, and so how far it is taken apart.  
 - `linked.lean`, `came_linked.lean`: what such a world keeps of the steps it came by, and that `World.Came` gives it.  
 
 Not shown to stand: containers or cases that hold anything else, those with fields named above, functions computed at once whose value does not compute.  
