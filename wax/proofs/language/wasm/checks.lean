@@ -195,7 +195,6 @@ def unmeant_ends : String → Option (Ty × (instr → Bool))
   | "array.set" => some (.nothing, (· matches .ARRAY_SET _))
   | "array.copy" => some (.nothing, (· matches .ARRAY_COPY _ _))
   | "ref.eq" => some (.truth, (· matches .REF_EQ))
-  | "int.text" => some (.text, (· matches .CALL _ | .RETURN_CALL _))
   | _ => none
 /-- The code after such an operation's; what stands for a function left out is all its code. -/
 def reads_unmeant (gives : Ty) (self : Slots → List Form → List instr → Option Read) (slots : Slots) (operation : String) (forms : List Form) (code : List instr) : Option Read :=
@@ -447,6 +446,10 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
     | [.prim "text.join" forms], code => match self false labels slots forms code with
       | some ([.text, .text], after, .CALL place :: rest) => if m.join = some place then some ([.text], after, rest) else none
       | _ => none
+    | [.prim "int.text" forms], code => match self false labels slots forms code with
+      | some ([type], after, .CALL place :: rest) => if type.plain = .int ∧ m.tells = some place then some ([.text], after, rest) else none
+      | some ([type], after, .RETURN_CALL place :: rest) => if type.plain = .int ∧ m.tells = some place ∧ last = true ∧ Ty.text.fits gives ∧ catchers labels = [] then some ([.never], after, rest) else none
+      | _ => none
     | [.prim "array.len" [subject]], code => match self false labels slots [subject] code, m.spelling with
       | some ([.text], after, .STRUCT_GET none place 2 :: .CVTOP (.inn .I64) (.inn .I32) (.EXTEND .U) :: rest), some made => if place = made.place then some ([.small 32], after, rest) else none
       | _, _ => none
@@ -499,7 +502,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
         | _, _ => none
       | some ([.inner key], _, _) => calling gives last labels (m.signed (.keeping key)) (self false labels slots (function :: arguments) code)
       | _ => none
-    | [.prim operation forms], code => if operation ∈ Language.Forms.untold then reads_unmeant gives (own false labels) slots operation forms code else match m.crossing operation forms.length with
+    | [.prim operation forms], code => if operation ∈ Language.Forms.unmeant then reads_unmeant gives (own false labels) slots operation forms code else match m.crossing operation forms.length with
       | some (type, crossing) => match reads_narrow (own false labels) slots forms code with
         | some (after, rest) => (after_code crossing rest).map fun rest => ([type], after, rest)
         | none => none
@@ -696,7 +699,7 @@ theorem reads_halved_is {self : Bool → List Label → Slots → List Form → 
       cases same
       obtain ⟨first, rfl, first_is⟩ := ih read
       exact joined first_is more
-theorem reads_unmeant_is {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self) (known : operation ∈ Language.Forms.untold)
+theorem reads_unmeant_is {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self) (known : operation ∈ Language.Forms.unmeant)
     (h : reads_unmeant gives (self false labels) slots operation forms code = some (types, after, rest)) : ∃ used, code = used ++ rest ∧ Compiled m size gives last labels slots [.prim operation forms] types used after := by
   unfold reads_unmeant at h
   split at h
@@ -1014,6 +1017,18 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       next is =>
       obtain ⟨first, rfl, first_is⟩ := ih inner
       exact ⟨first ++ [_], by simp, .joined first_is is⟩
+    · split at h <;> try cases h
+      · next inner =>
+        split at h <;> cases h
+        next is =>
+        obtain ⟨first, rfl, first_is⟩ := ih inner
+        exact ⟨first ++ [_], by simp, .told (by have fitted := Compiled.widened Ty.plain Ty.fits_plain first_is; rw [List.map_cons, is.1] at fitted; exact fitted) is.2⟩
+      · next inner =>
+        split at h <;> cases h
+        next is =>
+        obtain ⟨first, rfl, first_is⟩ := ih inner
+        obtain rfl := is.2.2.1
+        exact ⟨first ++ [_], by simp, .hand_told (by have fitted := Compiled.widened Ty.plain Ty.fits_plain first_is; rw [List.map_cons, is.1] at fitted; exact fitted) is.2.1 is.2.2.2.1 (catchers_none is.2.2.2.2)⟩
     · split at h <;> try cases h
       next inner known =>
       split at h <;> cases h

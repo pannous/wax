@@ -236,8 +236,6 @@ def pastMemory : String := "a place past the end of the memory"
 def leftOut : String := "a function left out"
 /-- What the library makes a text with and shares its bytes by. A text of the forms never changes and has no place, so they give these no meaning. -/
 def unmeant : List String := ["array.new_default", "array.set", "array.copy", "ref.eq", leftOut]
-/-- Operations of which nothing is said on a machine: those without a meaning, and those whose emitted code is not proven. -/
-def untold : List String := "int.text" :: unmeant
 def noMeaning : String := "an operation the forms give no meaning to"
 def inWord (n : Int) : Bool := -2 ^ 62 ≤ n ∧ n < 2 ^ 62
 /-- What a machine's word says as a number: an int, or a word that is none. -/
@@ -400,7 +398,6 @@ def leastUnsaidBits : Nat := 2 ^ 30
 /-- Whether an operation needs more room than a machine is said to have, reads where nothing is said to stand, or has no meaning. -/
 def State.outgrown (state : State) : String → List Value → Bool
   | "list_set", [_, .bare _, _] => true
-  | "int.text", _ => true
   | "list_add", .object address :: _ | "list_set", .object address :: _ => (state.items address).any (leastUnsaidLength ≤ ·.length)
   | "text.join", [.text a, .text b] => leastUnsaidBytes ≤ a.toUTF8.size + b.toUTF8.size
   | name, values => match (state.operate name values).2 with

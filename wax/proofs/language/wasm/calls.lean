@@ -378,6 +378,13 @@ def Heap.Joins (heap : Heap functions) (m : moduleinst) (x : funcidx) : Prop :=
     Within d (s, own) (under ++ pushed [w, v] ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) after outcome →
       ∃ (s' : Memory) (u : val), heap.Quiet s s' ∧ heap.text s' u (a ++ b) ∧ Within d (s', own) (under ++ [val_to_instr u]) rest after outcome
 
+/-- The function at this place spells the numbers of a kind, each as this text, and changes nothing that is there. -/
+def Heap.Tells (heap : Heap functions) (m : moduleinst) (x : funcidx) (kind : Int → Prop) (spelling : Int → String) : Prop :=
+  ∃ address callee takes gives, m.FUNCS[x.toNat]? = some address ∧ functions[address]? = some callee ∧ expanddt callee.TYPE = some (.FUNC takes gives) ∧ takes.length = 1 ∧
+    ∀ {d} {s : Memory} {own under word n type rest after outcome}, kind n → heap.ready s → heap.holds s word n →
+      Within d (s.tostore, own) (under ++ pushed [int64 word] ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) after outcome →
+        ∃ (s' : Memory) (u : val), heap.Quiet s s' ∧ heap.text s' u (spelling n) ∧ Within d (s'.tostore, own) (under ++ [val_to_instr u]) rest after outcome
+
 /-- A function that throws its text twice, as the value raised and as its text, raises it. -/
 theorem raises_text {heap : Heap functions} (at_address : m.FUNCS[x.toNat]? = some address) (found : functions[address]? = some callee) (typed : expanddt callee.TYPE = some (.FUNC [one] gives))
     (code : callee.CODE = .wasm ⟨place, [], [.LOCAL_GET 0, .LOCAL_GET 0, .THROW x']⟩)

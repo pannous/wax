@@ -60,6 +60,8 @@ structure Places where
   equal : Option funcidx
   /-- The function that joins two texts. -/
   join : Option funcidx
+  /-- The function that spells an int as its digits. -/
+  tells : Option funcidx
   /-- The program's cases, by their words, and the type every enum's struct is below. -/
   cases : List (String × Shape)
   /-- The program's classes, by their words. -/
@@ -142,6 +144,7 @@ structure Heap.Serves (heap : Heap functions) (m : moduleinst) (places : Places)
   digits : ∀ place, places.digits = some place → ∃ ints, room = .machine ints ∧ heap.Counts m place ints ∧ ∀ n ∈ places.large, n ∈ ints ∧ Spellable n.natAbs
   equal : ∀ place, places.equal = some place → heap.Equates m place
   join : ∀ place, places.join = some place → heap.Joins m place
+  tells : ∀ place, places.tells = some place → heap.Tells m place Small toString
   refuses : ∀ t code, places.refusals.lookup t = some code → heap.Refuses m code t
 
 /-- A global gives what it holds, and holds what it is given. -/
