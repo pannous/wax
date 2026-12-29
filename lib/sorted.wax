@@ -59,7 +59,9 @@ remove(s: SortedSet, x: any): SortedSet := SortedSet(as_map(s).remove(x).keys)
 #(s: SortedSet): int := #s.items
 min(s: SortedSet): any := smallest(s.items, "sorted set")
 max(s: SortedSet): any := largest(s.items, "sorted set")
+rank(s: SortedSet, x: any): int := as_map(s).rank(x)
 at(s: SortedSet, i: int): any := s.items[i - 1]
+between(s: SortedSet, low: any, high: any): list<any> := as_map(s).between(low, high)
 union(a: SortedSet, b: SortedSet): SortedSet := sorted_set(a.items + b.items)
 intersection(a: SortedSet, b: SortedSet): SortedSet := SortedSet(a.items.filter(x => b.has(x)))
 difference(a: SortedSet, b: SortedSet): SortedSet := SortedSet(a.items.filter(x => not b.has(x)))
