@@ -42,3 +42,5 @@ check("a one-letter name nothing defines is refused", unknown_named("unknown_x",
 # a list says which of its items gives nothing, by its place
 nothing_listed(name: text, items: text): text := ran(name, "bye() := { print \"bye\" }\nprint [${items}]")
 check("a list's item that gives nothing is refused where it stands", [nothing_listed("nothing_alone", "bye").contains("line 2:8: this gives no value to hold in the list"), nothing_listed("nothing_among", "1, bye()").contains("line 2:11: this gives no value to hold in the list")], [yes, yes])
+# as binds looser than arithmetic (wiki/as.md), so an operator after its type is refused with the brackets to write
+check("an operator after the type of as is refused, naming the brackets", ["print s as int + 1", "print s as int * 2 + 1", "print s as text + \"!\""].map(line => matches_of(ran("cast_before", "s = \"5\"\n" + line), "write `.*`").join("\n")), ["write `(s as int) + 1`", "write `(s as int) * 2`", "write `(s as text) + \"!\"`"])

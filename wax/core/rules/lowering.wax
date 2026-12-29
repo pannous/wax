@@ -212,6 +212,8 @@ operator_lowered(language: Language, n: Node, spelling: text, arguments: list) a
 		assigned(language, n, arguments#1, value)
 	}
 	":=" => defined(language, n, arguments#1, body_lowered(language, arguments#2))
+	# `s as int + 1 + 2`: no rule took `int + 1 + 2` as a type; its innermost operator is refused first
+	"as" if regrouped(n, arguments#2) != ø => { all_lowered(language, direct_parts(regrouped(n, arguments#2)!)); refused(n, "as takes everything after it as its type: write `${shown_written(regrouped(n, arguments#2)!)}`") }
 	_ => {
 		if FUNCTION_ARROWS.contains(spelling) then Fn(parameter_list(language, arguments#1), lowered(language, arguments#2))
 		else Call(symbol(spelling), all_lowered(language, arguments))
