@@ -24,6 +24,7 @@ check=
 tree=$(cd "${1:-$(git rev-parse --show-toplevel)}" && pwd) || exit 2
 installed=$(command -v wax) || { echo "refresh-seed: no native wax on PATH: install the wax and wax-seed/ of the release wax-seed.lock names" >&2; exit 2; }
 source "$(dirname "$0")/lib/wax-beside.sh"
+source "$(dirname "$0")/lib/stamp.sh"
 seed=$(wax_seed_found)
 [ -f "$seed" ] || { echo "refresh-seed: no seed at $seed" >&2; exit 2; }
 # the scratch folder by its real path: a module's WASI follows no link, and data/ is often one (test/wax/compile.sh)
@@ -86,23 +87,6 @@ hello=$(wax_ran "$chosen" "$scratch/hello.wax" "$scratch/hello.wasm" 2>&1 && wax
 echo "$hello" | grep -q Hello || { echo "refresh-seed: $(basename "$chosen" .wasm) runs no hello ($(echo "$hello" | tail -1 | cut -c1-200)); the seed stays" >&2; exit 1; }
 echo "refresh-seed: wax's source took $new_cost s CPU with the new compiler, $old_cost s with the seed it replaces"
 awk -v new="$new_cost" -v old="$old_cost" -v most="$SLOWER_PERCENT" 'BEGIN { exit !(new * 100 <= old * most) }' || { echo "refresh-seed: the new compiler is over ${SLOWER_PERCENT}% of the seed's time; the seed stays" >&2; exit 1; }
-# the build stamp appended to a compiler, the custom section wax.build of lines: the tree's commit, when it was built
-# (`wax version` shows it, wax/extensions/native/commands.wax; as warp's stamp, core/native/warp.warp stamped)
-stamped() {
-	python3 - "$1" "$2" "$(date '+%Y-%m-%d %H:%M')" <<'PY'
-import sys
-path, commit, built = sys.argv[1:]
-name = b"wax.build"
-payload = bytes([len(name)]) + name + f"{commit}\n{built}".encode()
-size, leb = len(payload), bytearray()
-while True:
-    byte, size = size & 127, size >> 7
-    leb.append(byte | (128 if size else 0))
-    if not size:
-        break
-open(path, "ab").write(b"\0" + bytes(leb) + payload)
-PY
-}
 source_commit=$(git -C "$tree" rev-parse HEAD)
 # the seed, what it reads beside it and the native wax built by it (wax/extensions/native/driver.wax), staged in the
 # scratch folder as installed: <staged>/wax beside <staged>/wax-seed and the runtime library in <staged>/lib
