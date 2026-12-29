@@ -457,11 +457,11 @@ theorem World.Linked.alone (linked : world.Linked chains layers equalities) (let
   shortcut := fun _ _ => linked.shortcuts _
   text := fun id inside is => linked.text_apart is (.inl ⟨_, List.getElem_mem place.isLt, inside⟩)
   proofs := fun _ _ _ known kind k of => by
-    rcases linked.recursor lets known kind with ⟨other, among, _, rfl⟩ | ⟨_, _, _, _, rfl⟩ | ⟨equating, among, _, rfl⟩
+    rcases linked.recursor lets known kind with ⟨other, among, _, rfl⟩ | ⟨_, among, s, _, rfl⟩ | ⟨equating, among, _, rfl⟩
     · obtain ⟨place', low, rfl⟩ := List.getElem_of_mem among
       have := apart_places linked.apart (one := place) (other := ⟨place', low⟩) of Links.type_among
       subst this; exact ⟨rfl, ((linked.stand _ among).1.k k).1⟩
-    · cases k
+    · exact absurd (Pattern.type_among s) (linked.between _ (List.getElem_mem place.isLt) _ among _ of)
     · exact absurd (.inl ⟨_, List.getElem_mem place.isLt, of⟩) (linked.beside _ among _ Equating.type_among)
 theorem World.Linked.alone_patterned (linked : world.Linked chains layers equalities) (lets : world.Lets (grounds chains layers equalities)) {pattern : Pattern} (among : .types pattern ∈ layers) : pattern.Alone world where
   blocks := fun id inside apart => by
@@ -472,11 +472,12 @@ theorem World.Linked.alone_patterned (linked : world.Linked chains layers equali
     · exact linked.beside _ among' _ (is ▸ Equating.type_among) (.inr ⟨_, among, inside⟩)
   shortcut := fun _ _ => linked.shortcuts _
   text := fun id inside is => linked.text_apart is (.inr (.inl ⟨_, among, inside⟩))
-  proofs := fun _ _ _ known kind k => by
-    rcases linked.recursor lets known kind with ⟨links, among', _, rfl⟩ | ⟨_, _, _, _, rfl⟩ | ⟨equating, among', _, rfl⟩
-    · exact linked.between _ among' _ among _ Links.type_among
-    · cases k
-    · exact fun inside => linked.beside _ among' _ Equating.type_among (.inr ⟨_, among, inside⟩)
+  proofs := fun _ _ _ known kind k inside => by
+    rcases linked.recursor lets known kind with ⟨links, among', _, rfl⟩ | ⟨_, among', s, _, rfl⟩ | ⟨equating, among', _, rfl⟩
+    · exact absurd inside (linked.between _ among' _ among _ Links.type_among)
+    · obtain rfl := linked.once_patterned among' among (Pattern.type_among s) inside
+      exact ⟨Pattern.type_of_types s, ((linked.patterned _ among).1.k k).1⟩
+    · exact absurd (.inr ⟨_, among, inside⟩) (linked.beside _ among' _ Equating.type_among)
   counts := fun _ known id inside is => by
     obtain ⟨links, among', _, _, _, _, _, number_, _⟩ := linked.counts _ known
     rw [number_] at is; injection is with is
@@ -492,9 +493,9 @@ theorem World.Linked.alone_equated (linked : world.Linked chains layers equaliti
   shortcut := fun _ _ => linked.shortcuts _
   text := fun id inside is => linked.text_apart is (.inr (.inr ⟨_, among, inside⟩))
   proofs := fun _ _ _ known kind k of => by
-    rcases linked.recursor lets known kind with ⟨links, among', _, rfl⟩ | ⟨_, _, _, _, rfl⟩ | ⟨other, among', _, rfl⟩
+    rcases linked.recursor lets known kind with ⟨links, among', _, rfl⟩ | ⟨_, among', s, _, rfl⟩ | ⟨other, among', _, rfl⟩
     · exact absurd (.inl ⟨_, among', Links.type_among⟩) (linked.beside _ among _ of)
-    · cases k
+    · exact absurd (.inr ⟨_, among', Pattern.type_among s⟩) (linked.beside _ among _ of)
     · obtain rfl := linked.once_equated among' among Equating.type_among of; rfl
   counts := fun _ known id inside is => by
     obtain ⟨links, among', _, _, _, _, _, number_, _⟩ := linked.counts _ known

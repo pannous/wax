@@ -68,7 +68,7 @@ structure Kin where
   index : Nat → Term
   cases : List Shape
   recursor : Int
-/-- Such types as they are declared together: their level parameters, the level they lie in, their parameters each over those before, and each of them; how far they are taken apart: into every level or into Prop alone, a value no more than its case; and whether they are propositions that hold what lies above them. -/
+/-- Such types as they are declared together: their level parameters, the level they lie in, their parameters each over those before, and each of them; how far they are taken apart: into every level or into Prop alone, a value no more than its case; whether they are propositions that hold what lies above them; and whether each proof is the one case. -/
 structure Pattern where
   names : List String
   level : Level
@@ -78,9 +78,10 @@ structure Pattern where
   anywhere : Bool
   plain : Bool
   above : Bool
+  k : Bool
 namespace Pattern
 /-- One such type, alone in its block. -/
-abbrev alone (names : List String) (level : Level) (type : Int) (params : Nat) (param : Nat → Term) (indices : Nat) (index : Nat → Term) (cases : List Shape) (recursor : Int) (anywhere plain above : Bool) : Pattern := ⟨names, level, params, param, [⟨type, indices, index, cases, recursor⟩], anywhere, plain, above⟩
+abbrev alone (names : List String) (level : Level) (type : Int) (params : Nat) (param : Nat → Term) (indices : Nat) (index : Nat → Term) (cases : List Shape) (recursor : Int) (anywhere plain above : Bool) : Pattern := ⟨names, level, params, param, [⟨type, indices, index, cases, recursor⟩], anywhere, plain, above, false⟩
 variable (pattern : Pattern)
 /-- The type at this place among them. -/
 def kin (place : Nat) : Kin := pattern.kinds.getD place ⟨0, 0, fun _ => .sort .zero, [], 0⟩
@@ -136,7 +137,7 @@ def rule (place : Nat) (shape : Shape) : Term := pattern.over true (.gathered tr
   ((Term.bound (shape.size + (pattern.total - 1 - place))).applied (binders shape.size 0 ++ (List.range shape.holds).map fun own =>
     .gathered true (shape.arms own) (shape.arms_seen own shape.size pattern.gap)
       (.apply ((Term.constant (pattern.kin (shape.kin own)).recursor (pattern.levels.map .parameter)).applied (binders pattern.shared (shape.size + shape.arms own) ++ pattern.aims shape own shape.size pattern.gap)) ((Term.bound (shape.size - 1 - shape.own_at own + shape.arms own)).applied (binders (shape.arms own) 0))))))
-def facts (place : Nat) (kin : Kin) : Recursor := ⟨kin.type, kin.cases.map (·.id), kin.cases.map (·.size), pattern.shared, kin.indices, kin.cases.mapIdx fun at_ => pattern.rule (pattern.first place + at_), false⟩
+def facts (place : Nat) (kin : Kin) : Recursor := ⟨kin.type, kin.cases.map (·.id), kin.cases.map (·.size), pattern.shared, kin.indices, kin.cases.mapIdx fun at_ => pattern.rule (pattern.first place + at_), pattern.k⟩
 /-- A type with its cases and its recursor, each as it is declared. -/
 def own (place : Nat) (kin : Kin) : List (Int × Entry) :=
   (kin.type, ⟨pattern.names, pattern.header kin, .postulate⟩, some pattern.block) :: (kin.cases.map fun shape => (shape.id, ⟨pattern.names, pattern.case_type place shape, .case kin.type shape.size⟩, none)) ++ [(kin.recursor, ⟨pattern.levels, pattern.recursor_type place, .recursor (pattern.facts place kin)⟩, none)]
@@ -149,6 +150,8 @@ def Wider : Prop := 0 < pattern.params ∨ pattern.kinds.length ≠ 1 ∨ ∃ ki
 instance : Decidable pattern.Wider := by unfold Wider; infer_instance
 /-- The one type without indices and of one case, holding no value of it, that it is, if it is. -/
 def Lone (kin : Kin) (shape : Shape) : Prop := pattern.kinds = [kin] ∧ kin.indices = 0 ∧ kin.cases = [shape] ∧ shape.holds = 0
+/-- It is one type, a proposition, of one case that holds nothing. -/
+def Bare : Prop := pattern.level.Same .zero ∧ ∃ kin shape, pattern.kinds = [kin] ∧ kin.cases = [shape] ∧ shape.size = 0
 /-- A term names no variable but the first so many, and no level parameter but the type's own. -/
 def Within (count : Nat) (term : Term) : Prop := term.loose ≤ count ∧ term.frees = [] ∧ term.Owns pattern.names
 /-- What it says names no variable but those it may, no level parameter but its own, and no place among its types where there is none. -/
@@ -183,7 +186,8 @@ structure Right : Prop where
   below : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ place, place < shape.fields → (∀ given, (shape.rank place).value given ≤ pattern.level.value given) ∨ pattern.above = true
   arms_below : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ own, own < shape.holds → ∀ place, place < shape.arms own → (∀ given, (Level.imax (shape.arm_rank own place) pattern.level).value given ≤ pattern.level.value given)
   above : pattern.above = true → pattern.level.Same .zero
-  anywhere : pattern.anywhere = true → pattern.above = false ∧ ((∀ given, pattern.level.value given ≠ 0) ∨ (∃ kin, pattern.kinds = [kin] ∧ kin.cases = []) ∨ ∃ kin shape, pattern.Lone kin shape)
+  anywhere : pattern.anywhere = true → pattern.above = false ∧ ((∀ given, pattern.level.value given ≠ 0) ∨ (∃ kin, pattern.kinds = [kin] ∧ kin.cases = []) ∨ (∃ kin shape, pattern.Lone kin shape) ∨ pattern.Bare)
+  k : pattern.k = true → pattern.Bare
   plain : pattern.plain = true → pattern.above = false ∧ ∃ kin shape, pattern.Lone kin shape
   single : ∀ kin ∈ pattern.kinds, kin.indices = 0 → ∀ shape, kin.cases = [shape] → shape.places false = List.range shape.fields ∧ (pattern.above = true → shape.holds = 0 ∧ shape.Hidden)
 /-- A function of the parameters and of so many of the others a case holds, or the type of one. -/

@@ -39,6 +39,8 @@ def at_field {t : Branching} {case : t.Case} (field : Fin (t.fields case)) : Fin
 def at_own {t : Branching} {case : t.Case} (own : Fin (t.holds case)) : Fin (t.size case) := (t.turn case).symm (.inr own)
 /-- One type without indices, of one case that holds no value of the type. -/
 def lone : Bool := decide (t.sorts = 1 ∧ (∀ s, t.cases s = 1) ∧ (∀ case, t.holds case = 0) ∧ t.above = false ∧ ∀ s, t.indices s = 0)
+/-- One proposition, of one case that holds nothing: each proof of it may be taken for the case. -/
+def bare : Bool := decide (t.sorts = 1 ∧ (∀ s, t.cases s = 1) ∧ (∀ case, t.fields case = 0 ∧ t.holds case = 0) ∧ t.level = .zero)
 /-- A type of one case without indices, which holds nothing above it: what a value holds may be taken of it. -/
 def single (s : Fin t.sorts) : Bool := decide (t.cases s = 1 ∧ t.above = false ∧ t.indices s = 0)
 @[reducible] def sig : IndSig where
@@ -51,10 +53,10 @@ def single (s : Fin t.sorts) : Bool := decide (t.cases s = 1 ∧ t.above = false
   nctors := t.cases
   ctors s case := ⟨t.fields ⟨s, case⟩, t.holds ⟨s, case⟩⟩
   isImpredicative := t.above
-  isK := false
+  isK := t.bare
   hasProjections := .ofFn t.single
   hasEta := .ofFn fun _ => t.lone
-  hasLargeElim := !t.above && (decide (Metalean.Level.one ≤ t.level) || decide (t.sorts = 1 ∧ ∀ s, t.cases s = 0) || t.lone)
+  hasLargeElim := !t.above && (decide (Metalean.Level.one ≤ t.level) || decide (t.sorts = 1 ∧ ∀ s, t.cases s = 0) || t.lone || t.bare)
   fields s case own := shape_after (t.arms ⟨s, case⟩ own) (.leaf (t.of ⟨s, case⟩ own))
 /-- These parameters, and of so many values the first. -/
 def given {ζ : Sigs} {ℓ params k n count : Nat} (ps : Subst ζ ℓ params n) (xs : Subst ζ ℓ k n) (low : count ≤ k) : Subst ζ ℓ (params + count) n := Fin.append ps fun before => xs (before.castLE low)
@@ -200,7 +202,7 @@ theorem lead_fits {E : Env ζ} {n : Nat} {Δ : Ctx ζ t.levels t.params (t.param
 theorem block_right {E : Env ζ} (right : text.Right E) : InductiveWF E text.block where
   flags := {
     impredicative := right.above
-    k := nofun
+    k := fun is => have alone := of_decide_eq_true is; ⟨alone.1, alone.2.2.2, fun s => ⟨alone.2.1 s, fun c => alone.2.2.1 ⟨s, c⟩⟩⟩
     projections := fun s is => by
       have single := of_decide_eq_true (show t.single s = true by simpa using is)
       exact ⟨by simp [single.2.1], single.1, single.2.2⟩
@@ -210,10 +212,11 @@ theorem block_right {E : Env ζ} (right : text.Right E) : InductiveWF E text.blo
     largeElim := fun is => by
       simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at is
       refine ⟨by simp [is.1], ?_⟩
-      rcases is.2 with (is | is) | is
+      rcases is.2 with ((is | is) | is) | is
       · exact .inl is
       · exact .inr ⟨is.1, fun s => .inl (is.2 s)⟩
-      · exact .inr ⟨(of_decide_eq_true is).1, fun s => .inr (.inl (by simpa using is))⟩ }
+      · exact .inr ⟨(of_decide_eq_true is).1, fun s => .inr (.inl (by simpa using is))⟩
+      · exact .inr ⟨(of_decide_eq_true is).1, fun s => .inr (.inr is)⟩ }
   params := right.params.teleWF
   inputs := nofun
   indices := right.indices
@@ -224,15 +227,18 @@ theorem block_right {E : Env ζ} (right : text.Right E) : InductiveWF E text.blo
       exact field_after_right.mpr ⟨arms, .leaf (block_aims (lead := fun p => .var ((p.castAdd _).castAdd _)) aims)⟩
     levelOK := fun own => .inr (by simp only [block, field_after_level]; exact rank_after_low (right.arms_below ⟨s, case⟩ own) (by simp [PosField.level]))
     targetIndices := block_aims (right.targets ⟨s, case⟩) }
-/-- It is taken apart into every level where it lies in no Prop, or is one type that has no case, or one that holds nothing but proofs. -/
-theorem large (E : Env ζ) (apart : t.above = false) (below : ∀ case place, text.rank case place ≤ t.level) (is : Metalean.Level.one ≤ t.level ∨ (t.sorts = 1 ∧ ∀ s, t.cases s = 0) ∨ t.lone = true) : text.block.LargeElim E := by
+/-- It is taken apart into every level where it lies in no Prop, or is one type that has no case, or one that holds nothing but proofs, or is a proposition and holds nothing. -/
+theorem large (E : Env ζ) (apart : t.above = false) (below : ∀ case place, text.rank case place ≤ t.level) (is : Metalean.Level.one ≤ t.level ∨ (t.sorts = 1 ∧ ∀ s, t.cases s = 0) ∨ t.lone = true ∨ t.bare = true) : text.block.LargeElim E := by
   refine ⟨by simp only [apart, Bool.not_false, Bool.true_and, Bool.or_eq_true, decide_eq_true_eq]; tauto, ?_⟩
-  rcases is with is | ⟨one, is⟩ | is
+  rcases is with is | ⟨one, is⟩ | is | is
   · exact .inr is
   · have never : ∀ {s} (c : Fin (t.cases s)) {Any : Prop}, Any := fun {s} c _ => by have := is s; have := c.isLt; omega
     exact .inl ⟨one, fun _ c => never c, fun _ c => never c, fun _ c => never c, fun _ c => never c, fun _ c => never c⟩
   · have alone := of_decide_eq_true is
     exact .inl ⟨alone.1, fun s a b => Fin.ext (by have := alone.2.1 s; have := a.isLt; have := b.isLt; simp only at *; omega), fun s c j => (lone_empty is ⟨s, c⟩).elim j, fun s c => .inl ⟨by simpa [Vector.get] using is, alone.2.2.2.2 s⟩, fun s c => below ⟨s, c⟩, fun s c j => (lone_empty is ⟨s, c⟩).elim j⟩
+  · have alone := of_decide_eq_true is
+    have never : ∀ {s : Fin t.sorts} (c : Fin (t.cases s)) (j : Fin (t.holds ⟨s, c⟩)) {Any : Prop}, Any := fun {s} c j _ => absurd (Nat.lt_of_lt_of_eq j.isLt (alone.2.2.1 ⟨s, c⟩).2) (Nat.not_lt_zero _)
+    exact .inl ⟨alone.1, fun s a b => Fin.ext (by have := alone.2.1 s; have := a.isLt; have := b.isLt; simp only at *; omega), fun s c j => never c j, fun s c => .inr ⟨alone.2.2.2, alone.2.2.1 ⟨s, c⟩⟩, fun s c => below ⟨s, c⟩, fun s c j => never c j⟩
 /-- A type an environment declares is well said there. -/
 theorem stood {E : Env ζ} {η : Head ζ (.inductive t.sig)} (at_ : (E.get η).block = text.block) (sane : E ⊢ ok) : text.Right E := by
   have well : InductiveWF E text.block := at_ ▸ (sane.entryWF η).block

@@ -133,6 +133,13 @@ theorem Lone.is {kin : Kin} {shape : Shape} (apart : pattern.above = false) (lon
   · change (pattern.kin s).cases.length = 1; rw [alone_kin one, case_]; rfl
   · change (pattern.shape case).holds = 0; rw [alone_shape case (by rw [alone_kin one, case_])]; exact none_
   · change (pattern.kin s).indices = 0; rw [alone_kin one]; exact bare
+theorem Bare.is (bare : pattern.Bare) : pattern.template.bare = true := by
+  obtain ⟨zero, kin, shape, one, case_, none_⟩ := bare
+  have all : ∀ case : pattern.Case, (pattern.shape case).fields = 0 ∧ (pattern.shape case).holds = 0 := fun case => by
+    rw [alone_shape case (by rw [alone_kin one, case_])]
+    have : shape.size = shape.fields + shape.holds := by simpa using Fintype.card_congr shape.turn
+    omega
+  exact decide_eq_true ⟨by change pattern.kinds.length = 1; rw [one]; rfl, fun s => by change (pattern.kin s).cases.length = 1; rw [alone_kin one, case_]; rfl, all, zero.meant _⟩
 /-- They may be taken apart as their recursors do. -/
 theorem allowed {M : Meanings ζ} (right : pattern.Right) (levels : List (Metalean.Level ℓ)) : (pattern.text M).block.RecAllowed E (pattern.inner_into levels) := by
   cases anywhere : pattern.anywhere with
@@ -140,11 +147,12 @@ theorem allowed {M : Meanings ζ} (right : pattern.Right) (levels : List (Metale
   | true =>
     obtain ⟨apart, ways⟩ := right.anywhere anywhere
     refine .inl (Branching.Text.large E apart (fun case place => Level.meant_low ((right.below _ (kin_among case.1) _ (shape_among case) place place.isLt).resolve_right (by simp [apart])) _) ?_)
-    rcases ways with never | ⟨kin, one, empty⟩ | ⟨kin, shape, lone⟩
+    rcases ways with never | ⟨kin, one, empty⟩ | ⟨kin, shape, lone⟩ | bare
     · refine .inl fun ν => ?_
       exact Nat.one_le_iff_ne_zero.mpr fun zero => never _ ((Level.meant_value (l := pattern.level) (given_ := own_level pattern.names)).symm.trans zero)
     · exact .inr (.inl ⟨by change pattern.kinds.length = 1; rw [one]; rfl, fun s => by change (pattern.kin s).cases.length = 0; rw [alone_kin one, empty]; rfl⟩)
-    · exact .inr (.inr (lone.is apart))
+    · exact .inr (.inr (.inl (lone.is apart)))
+    · exact .inr (.inr (.inr bare.is))
 end Pattern
 
 /-! ### What a header computes to -/
@@ -221,12 +229,12 @@ theorem Typed.level_of (zeroed : world.Zeroed) {id : Int} {names : List String} 
 
 namespace Pattern
 variable {pattern : Pattern}
-/-- What the rest of the world says of them: no other word is about their constants, nothing takes each proof of one for one case, and none is the counts' type. -/
+/-- What the rest of the world says of them: no other word is about their constants, only of one that is a proposition is each proof taken for one case, and none is the counts' type. -/
 structure Alone (pattern : Pattern) (world : World) : Prop where
   blocks : ∀ id ∈ pattern.ids, id ∉ pattern.types → world.block id = none
   shortcut : ∀ id ∈ pattern.ids, ∀ kind, ¬ world.shortcut id kind
   text : ∀ id ∈ pattern.ids, world.text ≠ some (.constant id [])
-  proofs : ∀ other declared facts, world.declared other = some declared → declared.kind = .recursor facts → facts.k = true → facts.of ∉ pattern.ids
+  proofs : ∀ other declared facts, world.declared other = some declared → declared.kind = .recursor facts → facts.k = true → facts.of ∈ pattern.ids → facts.of ∈ pattern.types ∧ pattern.level.Same .zero
   counts : ∀ counting, world.counting = some counting → ∀ id ∈ pattern.ids, counting.number ≠ .constant id []
 /-- No two of the types have the same id. -/
 theorem Right.types_once (right : pattern.Right) (one other : Fin pattern.kinds.length) (same : (pattern.kin one).type = (pattern.kin other).type) : one = other := by
@@ -277,7 +285,7 @@ theorem case_stands (fielded : pattern.Fielded M) (case : pattern.Case) : Stands
       rw [case_type_read said read right.distinct case long, read.case_, ite_eq_left long]
       exact Branching.case_word_typed at_ sane (Branching.Text.stood at_ sane) case)
     (fun _ known kind => by cases (declared.case_is case).symm.trans known; cases kind)
-    (fun _ _ _ known kind k of => absurd (of ▸ case_among case) (alone.proofs _ _ _ known kind k))
+    (fun _ _ _ known kind k of => absurd (of ▸ (alone.proofs _ _ _ known kind k (of ▸ case_among case)).1) (declared.type_apart (declared.case_is case) nofun))
     (fun _ known is => absurd is (alone.counts _ known _ (case_among case)))
     (fun _ known => by rw [World.single, alone.blocks _ (case_among case) (declared.type_apart (declared.case_is case) nofun)] at known; cases known)
     (fielded.part _ (case_among case))
@@ -311,7 +319,7 @@ theorem recursor_stands (fielded : pattern.Fielded M) (s : Fin pattern.kinds.len
       rw [rule_]
       rw [Meanings.call, Meanings.call, recursor_, case_] at typed ⊢
       exact Branching.recursor_given (t := pattern.template) (case := case) at_ sane (Branching.Text.stood at_ sane) good (allowed right levels) (early_long.trans (by simp only [shared]; omega)) spots_long (Option.some.inj count).symm typed)
-    (fun _ _ _ known kind k of => absurd (of ▸ recursor_among s) (alone.proofs _ _ _ known kind k))
+    (fun _ _ _ known kind k of => absurd (of ▸ (alone.proofs _ _ _ known kind k (of ▸ recursor_among s)).1) (declared.type_apart (declared.recursor_is s) nofun))
     (fun _ known is => absurd is (alone.counts _ known _ (recursor_among s)))
     (fun _ known => by rw [World.single, alone.blocks _ (recursor_among s) (declared.type_apart (declared.recursor_is s) nofun)] at known; cases known)
     (fielded.part _ (recursor_among s))
@@ -609,7 +617,8 @@ theorem type_stands (zeroed : world.Zeroed) (s : Fin pattern.kinds.length) : Sta
       rw [header_read said s long, read.type, ite_eq_left long]
       exact Branching.type_typed at_ (Branching.Text.stood at_ sane))
     (fun _ known kind => by cases (declared.type_is s).symm.trans known; cases kind)
-    (fun _ _ _ known kind k of => absurd (of ▸ type_among s) (alone.proofs _ _ _ known kind k))
+    (fun _ _ _ known kind k of _ _ good _ _ _ typed => by
+      rw [(type_given at_ sane read s good typed).2.2.2]; exact (alone.proofs _ _ _ known kind k (of ▸ type_among s)).2.meant _)
     (fun _ known is => absurd is (alone.counts _ known _ (type_among s)))
     (fun _ known => ⟨_, single_stands at_ sane right said declared read fielded zeroed s known⟩)
     (fielded.part _ (type_among s))
