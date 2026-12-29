@@ -62,11 +62,11 @@ proved_said(law: TypedLaw, unproven: list<text>, names: map<text, text>) as text
 	if resting_on(kernel_name(law)).any(axiom => unproven.contains(axiom)) then UNPROVEN else if resting is empty then PROVED else PROVED + RESTS_ON + resting.join(", ")
 }
 
-# The answer to `axioms of name` lists its axioms; a law that computes to yes rests on none.
-axioms_said(name: text, laws: list<TypedLaw>, names: map<text, text>) as text := {
-	law = laws.find(law => law.name == name)
-	if law == ø and declared_constant(name) == ø { return "axioms of ${name}: ${name} names no law, axiom or definition" }
-	"[${resting_named(if law == ø then name else kernel_name(law!), names, own: law != ø).join(", ")}]"
+# The answer to `axioms of name` lists its axioms, a used module's law's as a `by` finds it; a law that computes to yes rests on none.
+axioms_said(name: text, typed: LawsTyped, names: map<text, text>) as text := {
+	law = typed.laws.find(law => law.name == name)
+	kernel = if law != ø then kernel_name(law!) else (typed.reached(name) ?? return "axioms of ${name}: ${name} names no proved law, axiom or definition").name
+	"[${resting_named(kernel, names, own: law != ø).join(", ")}]"
 }
 
 /* why a stated law is not in the Lean file, ø where it is: as a declaration the kernel accepted, or as the question its
@@ -111,7 +111,7 @@ try {
 	for law in laws { names[kernel_name(law)] = law.name }
 	barred = barred_axioms(typed.front.modules)
 	verdicts = laws.map(law => verdict(law, typed.unproven, names, barred))
-	for answer in typed.answers + typed.asked.map(name => axioms_said(name, laws, names)) { print answer }
+	for answer in typed.answers + typed.asked.map(name => axioms_said(name, typed, names)) { print answer }
 	for shown in verdicts { print shown.said }
 	for carried in CARRIED.found.filter(carried => names.has(carried.whose)).map(carried => "${USES}${carried.equation}, for ${names[carried.whose]}").unique() { print carried }
 	if unran != "" and verdicts.any(shown => shown.said.contains(": ${UNTESTED}")) {
