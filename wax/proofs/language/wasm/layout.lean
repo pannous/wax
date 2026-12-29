@@ -452,8 +452,9 @@ theorem stands_alike (h : Stands (layout.heap one) s type value vs) : Stands (la
   | case known typed there parts size _ ih => exact .case known typed there parts size ih
   | record there => exact .record there
   | list there => exact .list there
-  | plain known none closing typed there => exact .plain known none closing typed there
-  | closure known kept closing typed inner_typed there inside names size _ ih => exact .closure known kept closing typed inner_typed there inside names size ih
+  | free known none => exact .free known none
+  | inner known kept typed there names size _ ih => exact .inner known kept typed there names size ih
+  | closure known slot closing typed there _ ih => exact .closure known slot closing typed there ih
   | absent => exact .absent
   | boxed known typed there plain _ ih => exact .boxed known typed there plain ih
 theorem held_alike (h : Held (layout.heap one) objects globals world s) : Held (layout.heap two) objects globals world s where
