@@ -2039,4 +2039,13 @@ theorem compiled_whole {result : result} (whole : program.room = .endless) (carr
   · subst said; exact .inl ⟨_, runs⟩
   · exact .inr ⟨after, ending, runs_whole whole carries.machine runs said, answers said⟩
 rests_on compiled_whole
+/-- The same of a program that leaves no function out. -/
+theorem compiled_all {result : result} (whole : program.room = .endless) (carries : Carries (program.within room) functions m heap signatures) (known : signature ∈ signatures.functions key)
+    (at_address : m.FUNCS[signature.place.toNat]? = some address) {s : Memory} (ready : heap.ready s) {before : State} (objects : Held heap before.objects before.globals before.world s) (arguments : StandAll heap s signature.takes values vs)
+    (invoked : Invoke_ s address vs.reverse start) (run : Takes steps start stop) (short : steps < 2 ^ 62) (final : stop.2 = result_to_instrs result) :
+    (∃ after, Language.Forms.Runs (program.within room) before key values after (.stuck Language.Forms.unsaid)) ∨
+    ∃ after ending, Language.Forms.Runs program before key values after ending ∧ ∃ s' : Memory, stop.1.1 = s' ∧ heap.Later s s' ∧ Held heap after.objects after.globals after.world s' ∧ Answered heap s' signature.gives ending result := by
+  rw [← Program.without_none program] at carries
+  have found := compiled_whole whole carries known at_address ready objects arguments invoked run short final
+  rwa [Program.without_none] at found
 end Language.Wasm
