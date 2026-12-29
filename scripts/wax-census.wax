@@ -58,12 +58,12 @@ types = types_declared(language, WAX_FOLDER)
 library_code = library_code_of(language, types)
 library = statements_in(library_code.code)
 # the names every file given defines at its top, known before any is read, as the compiler knows its program's
-# (core/pipeline.wax words_known)
+# (core/pipeline.wax own_words_known)
 # --defined: also list the key of every function instance the kernel holds as a definition, one `defined` line each, so
 # two trees' censuses can be diffed
 LIST_DEFINED = "--defined"
 files = args.filter(arg => arg != LIST_DEFINED)
-for file in files { words_known(language, read_notation(language, file)) }
+for file in files { own_words_known(language, read_notation(language, file)) }
 
 # Each module read, declared and prepared once a run, shared by every file and function probe that uses it: a file's
 # modules are the same values whichever file reaches them, as the compiler makes them (core/pipeline.wax
