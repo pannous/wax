@@ -79,7 +79,7 @@ theorem joins {m : moduleinst} {made : Listing} (shaped : (layout.heap numbers).
   obtain ⟨slow, copied, slow', owned, ⟨address, callee, takes, gives, place, declared, at_address, found, home, typed, two, one, code_known, five⟩, copying⟩ := joining
   refine ⟨address, at_address, fun {d s own under v w a b type rest after outcome} few ready is_a is_b h => ?_⟩
   have functions_are := Heap.functions_kept _ ready
-  obtain ⟨items, texts, items_is, place_is, bytes, structs⟩ := shaped.spelled _ spelling
+  obtain ⟨items, texts, items_is, place_is, bytes, structs, _⟩ := shaped.spelled _ spelling
   obtain ⟨lower, between, last, less, ends, _, valued, _⟩ := reference_ends (arguments := [w, v].reverse) (by rw [functions_are]; exact found) typed code_known (by simp [two]) h
   rw [home] at ends
   match declared, five with

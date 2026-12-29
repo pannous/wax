@@ -87,8 +87,8 @@ theorem Layout.shaped {layout : Layout} {mine other : layout.Side} {functions : 
   · intro made is
     obtain ⟨bytes, struct⟩ := Bool.and_eq_true_iff.mp (all_in spelling (named.spelling.trans is) :)
     obtain ⟨items, known, is_bytes⟩ := bytes_are loaded bytes
-    obtain ⟨place, fields, at_place, _, expands, more⟩ := struct_is loaded struct
-    exact ⟨items, place, typed.trans known, typed.trans at_place, is_bytes, at_place, fields, expands, more⟩
+    obtain ⟨place, fields, at_place, valid, expands, more⟩ := struct_is loaded struct
+    exact ⟨items, place, typed.trans known, typed.trans at_place, is_bytes, ⟨at_place, fields, expands, more⟩, valid⟩
   · intro word made front is
     rcases is with ⟨is, rfl⟩ | ⟨one, is, rfl, rfl⟩
     · rw [← named.cases] at is

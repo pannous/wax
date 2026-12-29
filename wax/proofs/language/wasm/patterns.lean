@@ -51,6 +51,8 @@ structure Places where
   outward : List (String × funcidx)
   /-- The function that raises a text. -/
   raise : Option funcidx
+  /-- The tag of what it throws, and the type of a block that ends with it caught: the value raised and its text. -/
+  catching : Option (tagidx × typeidx)
   /-- The function that compares two texts. -/
   equal : Option funcidx
   /-- The function that joins two texts. -/
@@ -121,7 +123,7 @@ structure Heap.Named (heap : Heap functions) (m : moduleinst) (places : Places) 
 
 /-- The types there are what values of the program stand in. -/
 structure Heap.Shaped (heap : Heap functions) (m : moduleinst) (places : Places) : Prop where
-  spelled : ∀ made, heap.spelling = some made → ∃ items place, heap.types made.items = some items ∧ heap.types made.place = some place ∧ Bytes m made.items items ∧ Spelled m made.place place
+  spelled : ∀ made, heap.spelling = some made → ∃ items place, heap.types made.items = some items ∧ heap.types made.place = some place ∧ Bytes m made.items items ∧ Spelled m made.place place ∧ Deftype_ok {} place
   typed : heap.Typed m
   listed : heap.Listed m
   closed : ∀ place, heap.closing = some place → heap.Closed m place 2
@@ -133,6 +135,7 @@ structure Heap.Shaped (heap : Heap functions) (m : moduleinst) (places : Places)
 structure Heap.Serves (heap : Heap functions) (m : moduleinst) (places : Places) (room : Language.Forms.Room) : Prop extends heap.Finds m places, heap.Named m places, heap.Shaped m places where
   slow : ∀ ints, room = .machine ints → ∀ row : Row, row.bitwise = false → heap.Slow ints m row (places.slow row)
   raise : ∀ place, places.raise = some place → heap.Raises m place
+  catching : ∀ x place, places.catching = some (x, place) → m.TAGS[x.toNat]? = some heap.tag ∧ ∃ type a b, m.TYPES[place.toNat]? = some type ∧ expanddt type = some (.FUNC [] [a, b])
   equal : ∀ place, places.equal = some place → heap.Equates m place
   join : ∀ place, places.join = some place → heap.Joins m place
   refuses : ∀ t code, places.refusals.lookup t = some code → heap.Refuses m code t
@@ -312,6 +315,15 @@ end
 
 /-! ### What it does -/
 
+/-- A reference is of the type a place of the module names, where that is its own. -/
+theorem known_ref {r : ref_} {s : store} {m : moduleinst} (typed : m.TYPES[place.toNat]? = some type) (valid : Deftype_ok {} type) (has : Ref_ok s r (.REF none (.typeuse (.deftype type)))) :
+    Ref_ok s r (inst_reftype m (.REF (some .NULL) (.typeuse (._IDX place)))) := by
+  have found : inst_reftype m (.REF (some .NULL) (.typeuse (._IDX place))) = .REF (some .NULL) (.typeuse (.deftype type)) := by
+    simp only [inst_reftype, subst_all_reftype, subst_reftype, subst_heaptype, subst_typeuse, typeuse.toTypevar?]
+    have inside := (Array.getElem?_eq_some_iff.mp typed).1
+    rw [subst_typevar_idxVars_hit place _ _ (by simpa [types_as_typeuses] using inside) (Nat.le_refl _)]
+    simp [types_as_typeuses, getElem!_def, typed]
+  rw [found]; exact Ref_ok.sub has (.null .refl) (.mk (.typeuse (.deftype valid)))
 /-- A cast to the type a reference has gives the reference. -/
 theorem cast_keeps {r : ref_} {s : Memory} {m : moduleinst} {stack : List val} (typed : m.TYPES[place.toNat]? = some type) (valid : Deftype_ok {} type) (plain : instr_is_ref (val_to_instr (.ref r)) = some r)
     (has : Ref_ok s r (.REF none (.typeuse (.deftype type)))) (h : Within d (s, ⟨locals, m⟩) (pushed (.ref r :: stack)) (.REF_CAST ⟨.REF (some .NULL) (.typeuse (._IDX place)), rfl⟩ :: rest) after outcome) :
@@ -323,13 +335,7 @@ theorem cast_keeps {r : ref_} {s : Memory} {m : moduleinst} {stack : List val} (
   cases plain.symm.trans is
   rcases more with rfl | ⟨no, _⟩
   · rw [pushed_cons]; exact values_within (values_cons (val_to_instr_is_val _) values_nil) h
-  · refine absurd (Ref_ok.sub has (.null .refl) (.mk (.typeuse (.deftype valid)))) ?_
-    have found : inst_reftype m (.REF (some .NULL) (.typeuse (._IDX place))) = .REF (some .NULL) (.typeuse (.deftype type)) := by
-      simp only [inst_reftype, subst_all_reftype, subst_reftype, subst_heaptype, subst_typeuse, typeuse.toTypevar?]
-      have inside := (Array.getElem?_eq_some_iff.mp typed).1
-      rw [subst_typevar_idxVars_hit place _ _ (by simpa [types_as_typeuses] using inside) (Nat.le_refl _)]
-      simp [types_as_typeuses, getElem!_def, typed]
-    rw [← found]; exact no
+  · exact absurd (known_ref typed valid has) no
 theorem cast_ends {s : Memory} {m : moduleinst} {stack : List val} (typed : m.TYPES[place.toNat]? = some type) (valid : Deftype_ok {} type) (there : s.STRUCTS[address]? = some ⟨type, fields⟩)
     (h : Within d (s, ⟨locals, m⟩) (pushed (.ref (.REF_STRUCT_ADDR address) :: stack)) (.REF_CAST ⟨.REF (some .NULL) (.typeuse (._IDX place)), rfl⟩ :: rest) after outcome) :
     Within d (s, ⟨locals, m⟩) (pushed (.ref (.REF_STRUCT_ADDR address) :: stack)) rest after outcome :=
