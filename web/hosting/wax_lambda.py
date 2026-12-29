@@ -32,6 +32,7 @@ MAX_PROGRAMS_PER_USER = 5
 MAX_MODULE_BYTES = 4 << 20
 MAX_REQUEST_BYTES = 1 << 20
 MAX_ANSWER_BYTES = 16 << 20
+MAX_REQUESTS = 128  # at once over all programs, so their bodies stay far below the daemon's memory
 MAX_WAITING = 32  # requests of one program at once, the one it answers included
 LOG_BYTES = 8192  # of what a program prints, the last kept
 START_SECONDS = 60
@@ -353,6 +354,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     sys_version = ""
     timeout = ANSWER_SECONDS
     hosting = None
+    requests = threading.BoundedSemaphore(MAX_REQUESTS)
 
     def log_message(self, form, *arguments):
         """no request is logged: its headers and address may hold a login"""
@@ -374,6 +376,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def handle_any(self):
+        if not self.requests.acquire(blocking=False):
+            self.close_connection = True
+            return self.reply(503, {"error": "too many requests at once: try again"})
+        try:
+            self.answered()
+        finally:
+            self.requests.release()
+
+    def answered(self):
         try:
             name = self.hosting.name_of(self.headers.get("host"))
             if name:

@@ -2,9 +2,12 @@
 # that holds the most, never another service of the machine. Shares of the machine's own memory, and one processor.
 [Unit]
 Description=the hosted Wax programs together
+Requires=wax-programs-ports.service
+After=wax-programs-ports.service
 
 [Slice]
 MemoryMax=40%
 MemorySwapMax=0
 CPUQuota=100%
 TasksMax=2048
+NFTSet=cgroup:inet:wax_programs:programs
