@@ -540,16 +540,16 @@ theorem word_inverted (at_ : (E.get η).block = chain.block ζ) (sane : E ⊢ ok
 
 /-! ### An environment that declares as many as are asked for -/
 
-theorem declared (chains : List Chain) : ∃ (ζ : Sigs) (E : Env ζ) (since : Env.Prefix ClassicalEnv.E E), since.Forall (¬IsAxiom ·) ∧ E ⊢ ok ∧
-    ∃ heads : (place : Fin chains.length) → Head ζ (.inductive chains[place].sig), (∀ place, (E.get (heads place)).block = chains[place].block ζ) ∧ ∀ one other, (heads one).position = (heads other).position → one = other := by
+theorem declared {α : Type} (shape : α → Chain) (chains : List α) : ∃ (ζ : Sigs) (E : Env ζ) (since : Env.Prefix ClassicalEnv.E E), since.Forall (¬IsAxiom ·) ∧ E ⊢ ok ∧
+    ∃ heads : (place : Fin chains.length) → Head ζ (.inductive (shape chains[place]).sig), (∀ place, (E.get (heads place)).block = (shape chains[place]).block ζ) ∧ ∀ one other, (heads one).position = (heads other).position → one = other := by
   induction chains with
   | nil => exact ⟨_, ClassicalEnv.E, .refl, .refl, ClassicalEnv.wf₇, fun place => place.elim0, fun place => place.elim0, fun place => place.elim0⟩
   | cons first rest ih =>
     obtain ⟨ζ, E, since, axiomless, sane, heads, each, apart⟩ := ih
-    refine ⟨_, E.snoc (.inductive (first.block ζ)), .step since, .step axiomless nofun, .snoc sane (.inductive (first.block_wf E)), Fin.cases .here fun place => (heads place).there, fun place => ?_, fun one other same => ?_⟩
+    refine ⟨_, E.snoc (.inductive ((shape first).block ζ)), .step since, .step axiomless nofun, .snoc sane (.inductive ((shape first).block_wf E)), Fin.cases .here fun place => (heads place).there, fun place => ?_, fun one other same => ?_⟩
     · cases place using Fin.cases with
-      | zero => exact (congrArg Entry.block (Env.get_here E (.inductive (first.block ζ)))).trans (first.block_map _)
-      | succ place => exact (congrArg Entry.block (Env.get_there E (.inductive (first.block ζ)) (heads place))).trans ((Entry.block_map _ _).trans ((congrArg (Inductive.map _) (each place)).trans (Chain.block_map _ _)))
+      | zero => exact (congrArg Entry.block (Env.get_here E (.inductive ((shape first).block ζ)))).trans ((shape first).block_map _)
+      | succ place => exact (congrArg Entry.block (Env.get_there E (.inductive ((shape first).block ζ)) (heads place))).trans ((Entry.block_map _ _).trans ((congrArg (Inductive.map _) (each place)).trans (Chain.block_map _ _)))
     · cases one using Fin.cases with
       | zero => cases other using Fin.cases with
         | zero => rfl
