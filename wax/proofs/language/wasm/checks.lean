@@ -41,10 +41,23 @@ def Ty.joined (yes no : Ty) : Ty := if yes = .never ∨ yes.fits no then no else
 def taking : List Ty → List Ty
   | .list item :: types => .list item :: types.map fun type => if type.fits item then item else type.plain
   | types => types.map Ty.plain
-/-- The type of what is missing, by the struct its reference names. -/
-def Module.missing (m : Module) (place : typeidx) : Option Ty :=
-  ((m.boxes.find? (·.2 = place)).map (·.1)) <|> ((m.classes.find? (·.2.place = place)).map (.record ·.1)) <|> ((m.lists.find? (·.2.place = place)).map (.list ·.1)) <|>
+/-- The struct a reference to a value of this type names. -/
+def Module.struct (m : Module) : Ty → Option typeidx
+  | .list item => (m.lists.lookup item).map (·.place)
+  | .record word => (m.classes.lookup word).map (·.place)
+  | .enum _ => (m.cases.find? (·.2.parts = [])).map (·.2.place)
+  | .text => m.spelling.map (·.place)
+  | item => m.boxes.lookup item
+/-- The type of what is missing, by the struct its reference names: one that is wanted here, or the first. -/
+def Module.missing (m : Module) (wants : List Ty) (place : typeidx) : Option Ty :=
+  (wants.find? (m.struct · = some place)) <|> ((m.boxes.find? (·.2 = place)).map (·.1)) <|> ((m.classes.find? (·.2.place = place)).map (.record ·.1)) <|> ((m.lists.find? (·.2.place = place)).map (.list ·.1)) <|>
     (m.spelling.filter (·.place = place)).map fun _ => .text
+
+/-- The type of a list's items, by its struct and the items it is made of: one that is wanted here, or the first. -/
+def Module.listing (m : Module) (wants : List Ty) (place : typeidx) (types : List Ty) : Option Ty :=
+  let holds (item : Ty) : Bool := Ty.all_fit types (List.replicate types.length item)
+  (wants.findSome? fun | .list item => if m.struct (.list item) = some place ∧ holds item then some item else none | _ => none) <|>
+    (m.lists.find? fun (item, made) => made.place = place ∧ holds item).map (·.1)
 
 theorem either {one other : Option α} (h : (one.orElse fun _ => other) = some value) : one = some value ∨ other = some value := by
   cases one <;> simp_all [Option.orElse]
@@ -164,7 +177,7 @@ theorem started_is {made : Class} (h : made.started code = some rest) : code = m
   · split at h <;> cases h; next no => simp [no]
 
 /-- One form read with its code, the forms in it by `self`, by `own` where the size of an int counts; none where the code is another. -/
-def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List Label → Slots → List Form → List instr → Option Read)
+def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self : Bool → List Label → Slots → List Form → List instr → Option Read)
     (last : Bool) (labels : List Label) (slots : Slots) (forms : List Form) (code : List instr) : Option Read :=
     match forms, code with
     | [], code => some ([], slots, code)
@@ -225,7 +238,7 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List L
         | none => none
       | _ => none
     | [.truth yes], .CONST (.I32 word) :: rest => if word = boolToU32 yes then some ([.truth], slots, rest) else none
-    | [.nothing], .REF_NULL (.typeuse (._IDX place)) :: rest => match m.missing place with
+    | [.nothing], .REF_NULL (.typeuse (._IDX place)) :: rest => match m.missing wants place with
       | some item => some ([.optional item], slots, rest)
       | none => some ([.nothing], slots, .REF_NULL (.typeuse (._IDX place)) :: rest)
     | [.nothing], code => some ([.nothing], slots, code)
@@ -347,8 +360,8 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List L
       | some ([.list _], after, .STRUCT_GET none _ 0 :: .CVTOP (.inn .I64) (.inn .I32) (.EXTEND .U) :: rest) => some ([.small 32], after, rest)
       | _ => none
     | [.listed forms], .CONST (.I32 n) :: code => match self false labels slots forms code with
-      | some (types, after, .ARRAY_NEW_FIXED x n' :: .CONST (.I32 0) :: .CONST (.I32 0) :: .STRUCT_NEW place :: rest) => match m.lists.find? (·.2.place = place) with
-        | some (item, _) => match m.lists.lookup item with
+      | some (types, after, .ARRAY_NEW_FIXED x n' :: .CONST (.I32 0) :: .CONST (.I32 0) :: .STRUCT_NEW place :: rest) => match m.listing wants place types with
+        | some item => match m.lists.lookup item with
           | some made => if item ≠ .nothing ∧ n.toNat = forms.length ∧ Ty.all_fit types (List.replicate forms.length item) ∧ x = made.items ∧ n' = n ∧ place = made.place then some ([.list item], after, rest) else none
           | none => none
         | none => none
@@ -434,13 +447,13 @@ theorem keeping_is {result : Option valtype} (h : keeping m fuel forms code = so
   split at h <;> cases h
   next is => obtain ⟨rfl, rfl, one, number⟩ := is; exact ⟨rfl, List.mem_of_find?_eq_some found, one, numbers_is number, rfl⟩
 
-def reads (m : Module) (size : Nat) (gives : Ty) : Nat → Bool → List Label → Slots → List Form → List instr → Option Read
+def reads (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) : Nat → Bool → List Label → Slots → List Form → List instr → Option Read
   | 0, _, _, _, _, _ => none
   | fuel + 1, last, labels, slots, forms, code => match keeping m fuel forms code with
-    | some (keep, form, _, inside, rest) => match (reads m size gives fuel false (.arm :: labels) slots [form] inside).map plain with
+    | some (keep, form, _, inside, rest) => match (reads m wants size gives fuel false (.arm :: labels) slots [form] inside).map plain with
       | some ([type], _, [.GLOBAL_SET held, .CONST (.I32 1), .GLOBAL_SET filled, .GLOBAL_GET again]) => if type = kept_type keep.value ∧ held = keep.held ∧ filled = keep.filled ∧ again = keep.held then some ([type], slots, rest) else none
       | _ => none
-    | none => (reads_one m size gives (reads m size gives fuel) (fun last labels slots forms code => (reads m size gives fuel last labels slots forms code).map plain) last labels slots forms code).map past_end
+    | none => (reads_one m wants size gives (reads m wants size gives fuel) (fun last labels slots forms code => (reads m wants size gives fuel last labels slots forms code).map plain) last labels slots forms code).map past_end
 
 /-- What this reads is compiled. -/
 def Reads (m : Module) (size : Nat) (gives : Ty) (self : Bool → List Label → Slots → List Form → List instr → Option Read) : Prop :=
@@ -527,7 +540,7 @@ theorem reads_narrow_is {self : Bool → List Label → Slots → List Form → 
       obtain ⟨used, rfl, compiled⟩ := reads_narrow_is ih h
       exact ⟨(first ++ [narrow]) ++ used, by simp, .cons (.narrowed first_is) compiled⟩
 set_option maxHeartbeats 1000000 in
-theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size gives self) : Reads m size gives (reads_one m size gives own self) := by
+theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size gives self) : Reads m size gives (reads_one m wants size gives own self) := by
     intro last labels slots forms code types after rest h
     unfold reads_one at h
     split at h
@@ -956,7 +969,7 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
         exact ⟨first ++ [_], by simp, .hand (.fitted fits first_is) (List.mem_of_find?_eq_some found) same⟩
     · cases h
 
-theorem reads_compiled : ∀ fuel, Reads m size gives (reads m size gives fuel) := by
+theorem reads_compiled : ∀ fuel, Reads m size gives (reads m wants size gives fuel) := by
   intro fuel
   induction fuel with
   | zero => intro _ _ _ _ _ _ _ _ h; cases h
@@ -1065,6 +1078,9 @@ abbrev handing : String := "handing"
 /-- A function that keeps variables is only ever a value. -/
 def Places.keeping (places : Places) (key : String) : Bool := match places.closures.lookup key with | some made => made.kept.isSome | none => false
 
+/-- The types this function names. -/
+def Places.wanted (places : Places) (key : String) : List Ty := (places.wants.lookup key).getD []
+
 def moduleOf (program : Program) (places : Places) (entries : List Entry) : Module where
   toPlaces := places
   functions key := if (program.function key).isSome ∧ places.keeping key = false then (entries.filter (·.1 == key)).map (·.2.1) else []
@@ -1127,7 +1143,7 @@ def Closure.right (program : Program) (places : Places) (entries : List Entry) (
         decide (own.takes.length = kind.takes.length + 1 ∧ own.gives = kind.gives ∧ body.parameters.length = kind.takes.length ∧ kept.length = made.captured.length ∧ kept.length < 2 ^ 32 ∧ kept.Nodup ∧
           ∀ place ∈ kept, kind.takes.length < place.toNat ∧ place.toNat < own.takes.length + g.locals.length) &&
         match after_code (retrieved inner 0 kept) g.body with
-        | some code => match reads (moduleOf program places entries) (own.takes.length + g.locals.length) kind.gives 1000 true [] (kept_slots made.captured kept ++ entered 1 body.parameters kind.takes) [body.body] code with
+        | some code => match reads (moduleOf program places entries) (places.wanted key) (own.takes.length + g.locals.length) kind.gives 1000 true [] (kept_slots made.captured kept ++ entered 1 body.parameters kind.takes) [body.body] code with
           | some ([type], _, []) => decide (kind.gives.or_never type.plain)
           | _ => false
         | none => false
@@ -1140,7 +1156,7 @@ def Entry.right (program : Program) (places : Places) (entries : List Entry) : E
   | (key, signature, f) => if key = handing ∨ places.keeping key = true then true else match program.function key with
     | none => helps places entries key signature f
     | some body => body.parameters.length == signature.takes.length && signature.takes.length < 2 ^ 32 && signature.takes.all (· != .nothing) &&
-      match reads (moduleOf program places entries) (signature.takes.length + f.locals.length) signature.gives 1000 true [] (entered 0 body.parameters signature.takes) [body.body] f.body with
+      match reads (moduleOf program places entries) (places.wanted key) (signature.takes.length + f.locals.length) signature.gives 1000 true [] (entered 0 body.parameters signature.takes) [body.body] f.body with
       | some ([type], _, []) => decide (signature.gives.or_never type.plain)
       | _ => false
 
