@@ -44,6 +44,7 @@ use core.rules.patterns
 use core.rules.matcher
 use core.rules.termination
 use core.rules.heads
+use core.rules.stages
 use core.rules.templates
 use core.language
 use core.paths
@@ -212,6 +213,8 @@ operator_lowered(language: Language, n: Node, spelling: text, arguments: list) a
 		assigned(language, n, arguments#1, value)
 	}
 	":=" => defined(language, n, arguments#1, body_lowered(language, arguments#2))
+	# `s as int + 1`: no rule took `int + 1` as a type, so the code reads `(s as int) + 1` (wiki/as.md)
+	"as" if regrouped(n, arguments#2) != ø => lowered(language, rewritten_by(language, language.grammar.declared_rules, regrouped(n, arguments#2)!))
 	_ => {
 		if FUNCTION_ARROWS.contains(spelling) then Fn(parameter_list(language, arguments#1), lowered(language, arguments#2))
 		else Call(symbol(spelling), all_lowered(language, arguments))
