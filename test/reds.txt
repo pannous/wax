@@ -74,7 +74,6 @@ wax/test_proof_refusals_wanted.wax: wax verify: a by in a recursive proof's arm 
 wax/test_theory.wax: a proof is never taken apart into data
 wax/test_theory.wax: an enum's case is declared under its type's name
 wax/test_theory.wax: enums that name each other are one block
-wax/test_theory.wax: the axioms a law rests on
 wax/test_theory.wax: two proofs of one proposition are equal
 wax/test_theory_arithmetic.wax: an index in its range keeps its predecessor in range, Proved
 wax/test_theory_connectives.wax: a choice by a comparison is a choice of data
@@ -168,20 +167,14 @@ wax/test_theory_excluded_middle_wanted.wax: excluded middle written a or not a i
 wax/test_theory_effects_wanted.wax: a loop that returns early computes without acting, so a law reads its function's value
 wax/test_effects.wax: ! Pure on an untyped function nothing calls is checked at each type its body takes
 wax/test_theory_verify.wax: a broken law shows its counterexample
-wax/test_theory_verify.wax: a dividend is its Euclidean quotient times the divisor plus its remainder
 wax/test_theory_verify.wax: a dividend is its truncated quotient times the divisor plus its remainder
 wax/test_theory_verify.wax: a law is proved by rewriting both sides with earlier laws that shrink them
 wax/test_theory_verify.wax: a law the provers proved proves the laws after it
 wax/test_theory_verify.wax: a law whose two sides compute to the same is Proved without a proof
 wax/test_theory_verify.wax: a proof that uses an axiom is Proved and names what it rests on
-wax/test_theory_verify.wax: a proposition implies itself by the function giving its proof
-wax/test_theory_verify.wax: a theorem is proved by the law its `by` names
-wax/test_theory_verify.wax: a theorem is proved by the laws `by` names in parentheses
-wax/test_theory_verify.wax: a theorem is proved by the laws its `by` names, one after the other
 wax/test_theory_verify.wax: assume a: p, then assume the opposite, proves p implies not not p
 wax/test_theory_verify.wax: laws `by` names that rewrite without end are refused
 wax/test_theory_verify.wax: the Euclidean remainder is below the divisor's distance from zero
-wax/test_theory_verify.wax: the Euclidean remainder is never negative
 wax/test_theory_verify.wax: a bool implies itself by the function giving its proof
 wax/test_theory_elaborate.wax: a call on a union of a bool takes the bool's declaration
 wax/test_theory_elaborate.wax: a call on a union of a number takes the number's declaration
