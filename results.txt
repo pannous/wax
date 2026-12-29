@@ -1,0 +1,29 @@
+✓ a named color prints as its name
+✓ light adds: red and blue are magenta
+✓ a color less itself is black
+✓ a color times a number scales its channels, capped
+✓ a CSS hex text reads as its color
+✓ the short CSS hex form doubles each digit
+✓ rgb takes channels from 0 to 255
+✓ a color not opaque prints its alpha last
+✓ eight hex digits end in the alpha
+✓ mix goes halfway by default
+✓ hsv gives a hue's color
+✓ a named color is found by its name
+✓ a color as its CSS number, alpha last
+✓ a color from a hex code
+— took 1 s
+— ran to its end
+✓ colors in a list print as their names, by color's own text
+— took 1 s
+— ran to its end
+✓ clear(warm()) paints the canvas in a used module's color
+— took 11 s
+— ran to its end
+✓ a implies b is no only when a holds and b does not
+✓ ⇒ is implies
+✓ implies binds looser than or
+✓ a law with written binders leaves the program's value alone
+✓ a law in its short form leaves the program's value alone
+— took 0 s
+— ran to its end
