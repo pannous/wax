@@ -23,6 +23,30 @@ end
 /-- It fits every value. -/
 def Sieve.fits_any : Sieve → Bool | .whole .any | .whole (.name _) => true | _ => false
 
+/-- Of sieves that each ask a whole pattern the first one a value fits is the first of those patterns. -/
+theorem sifted_whole {objects : List Object} {value : Value} : ∀ (patterns : List Pattern) (results : List Form), sifted objects (patterns.map .whole) results value = match chosen patterns results value with
+    | some (held, result) => (.fits (held.map fun one => (one.1, .value one.2)), result) | none => (.no, .nothing)
+  | [], _ | _ :: _, [] => by simp [sifted, chosen]
+  | pattern :: patterns, _ :: results => by
+    simp only [List.map_cons, sifted, chosen, Sieve.held]
+    cases pattern.held value with
+    | none => exact sifted_whole patterns results
+    | some _ => rfl
+theorem takes_values : ∀ (held : List (String × Value)) (state : State), state.takes (held.map fun one => (one.1, .value one.2)) = state.hold held
+  | [], _ => rfl
+  | one :: held, state => takes_values held (state.write one.1 one.2)
+/-- A match of patterns goes as the one of sieves that each ask a whole pattern. -/
+theorem run_sieved {program : Program} {subject : Form} {patterns : List Pattern} {results : List Form} : ∀ (depth : Nat) (state : State),
+    run program depth state (.fits subject patterns results) = run program depth state (.sifts subject (patterns.map .whole) results)
+  | 0, _ => rfl
+  | depth + 1, state => by
+    simp only [run]
+    split
+    · simp only [sifted_whole]
+      cases chosen patterns results _ with
+      | none => rfl
+      | some one => simp only [takes_values]
+    · rfl
 end Language.Forms
 namespace Language.Wasm
 open _root_.Wasm Language.Words
