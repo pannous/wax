@@ -156,12 +156,12 @@ def reads_arms (m : Places) (size : Nat) (self : Bool → List Label → Slots �
 
 mutual
 /-- The locals this code writes, in its order; of a choice only those its first arm does, of a block none. -/
-def placed : List instr → List localidx | [] => [] | one :: rest => placed_by one ++ placed rest
-def placed_by : instr → List localidx | .LOCAL_SET x | .LOCAL_TEE x => [x] | .IF _ yes _ => placed yes | _ => []
+def locals_set : List instr → List localidx | [] => [] | one :: rest => locals_set_by one ++ locals_set rest
+def locals_set_by : instr → List localidx | .LOCAL_SET x | .LOCAL_TEE x => [x] | .IF _ yes _ => locals_set yes | _ => []
 end
 /-- An arm that needs no test: its names' code and its result, by `self`. -/
 def reads_bound (m : Sieving) (size : Nat) (self : Bool → List Label → Slots → List Form → List instr → Option Read) (last : Bool) (labels : List Label) (subject : localidx) (of : Ty) (slots : Slots) (sieve : Sieve) (form : Form) (code : List instr) : Option (Ty × List instr) :=
-  match binds m size sieve.apart of [subject] [.LOCAL_GET subject] slots (placed code) with
+  match binds m size sieve.apart of [subject] [.LOCAL_GET subject] slots (locals_set code) with
   | some (names, inside, _) => match after_code names code with
     | some code => match chosen (fun last => self last labels inside [form] code) last with
       | some type => some (type, [])
@@ -179,9 +179,9 @@ def reads_sifts (m : Sieving) (size : Nat) (self : Bool → List Label → Slots
     else if result = none then some ([], code) else none
   | labels, sieve :: sieves, form :: forms, code => match if full = true ∧ sieves = [] ∧ forms = [] then reads_bound m size self last labels subject of slots sieve form code else none with
     | some (type, rest) => some ([type], rest)
-    | none => match asks m slots size sieve.apart of [subject] [.LOCAL_GET subject] (placed code) with
+    | none => match asks m slots size sieve.apart of [subject] [.LOCAL_GET subject] (locals_set code) with
       | some (test, _) => match after_code test code with
-        | some (.IF (._RESULT made) code others :: rest) => match binds m size sieve.apart of [subject] [.LOCAL_GET subject] slots (placed code) with
+        | some (.IF (._RESULT made) code others :: rest) => match binds m size sieve.apart of [subject] [.LOCAL_GET subject] slots (locals_set code) with
           | some (names, inside, _) => match after_code names code with
             | some code => match chosen (fun last => self last (.arm :: labels) inside [form] code) last, reads_sifts m size self last subject of result slots full (.arm :: labels) sieves forms others with
               | some type, some (types, []) => if made = result then some (type :: types, rest) else none
@@ -193,7 +193,7 @@ def reads_sifts (m : Sieving) (size : Nat) (self : Bool → List Label → Slots
   | _, _, _, _ => none
 /-- What the choices of a match of sieves leave. -/
 def sifts_result (m : Sieving) (slots : Slots) (size : Nat) (of : Ty) (subject : localidx) (code : List instr) : List Sieve → Option valtype
-  | sieve :: _ => match (asks m slots size sieve.apart of [subject] [.LOCAL_GET subject] (placed code)).bind fun (test, _) => after_code test code with
+  | sieve :: _ => match (asks m slots size sieve.apart of [subject] [.LOCAL_GET subject] (locals_set code)).bind fun (test, _) => after_code test code with
     | some (.IF (._RESULT result) _ _ :: _) => result
     | _ => none
   | [] => none
@@ -422,7 +422,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
       | some ([.optional item], after, .REF_AS_NON_NULL :: .STRUCT_GET none box 0 :: rest) => if m.boxes.lookup item = some box ∧ (item = .int ∨ item = .truth) then some ([item], after, rest) else none
       | some ([.optional item], after, .REF_AS_NON_NULL :: rest) => if item.refers then some ([item], after, rest) else none
       | some ([.optional _], _, _) => none
-      | some ([type], after, rest) => if type ≠ .nothing then some ([type], after, rest) else none
+      | some ([type], after, rest) => if type ≠ .nothing ∧ type.sure = true then some ([type], after, rest) else none
       | _ => none
     | [.name key], .GLOBAL_GET start :: code => tabled m (self false labels slots [.name key]) (.GLOBAL_GET start :: code)
     | [.name key], .LOCAL_GET x :: rest => match slots.lookup (.own key) with
@@ -832,7 +832,7 @@ theorem reads_call_compiled {own self : Bool → List Label → Slots → List F
   exact calling_compiled ih h
 
 theorem reads_bound_compiled {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self) (h : reads_bound m.toSieving size self last labels subject of slots sieve form code = some (type, rest)) :
-    ∃ names inside left used after, code = names ++ used ++ rest ∧ binds m.toSieving size sieve.apart of [subject] [.LOCAL_GET subject] slots (placed code) = some (names, inside, left) ∧ Compiled m size gives last labels inside [form] [type] used after := by
+    ∃ names inside left used after, code = names ++ used ++ rest ∧ binds m.toSieving size sieve.apart of [subject] [.LOCAL_GET subject] slots (locals_set code) = some (names, inside, left) ∧ Compiled m size gives last labels inside [form] [type] used after := by
   unfold reads_bound at h
   split at h <;> try cases h
   next names_is =>
@@ -1044,9 +1044,9 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
         exact ⟨first ++ [_], by simp, .found first_is refers⟩
       · next inner =>
         split at h <;> cases h
-        next some_value _ _ =>
+        next is _ _ =>
         obtain ⟨first, rfl, first_is⟩ := own_ih inner
-        exact ⟨first, rfl, .there first_is some_value fun item same => ‹∀ item : Ty, _ = item.optional → False› item same⟩
+        exact ⟨first, rfl, .there first_is is.1 is.2⟩
     · exact tabled_compiled ih h
     · split at h <;> try cases h
       next known =>

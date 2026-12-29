@@ -396,6 +396,7 @@ def heap (numbers : layout.Numbers mine other functions first) : Heap functions 
   ready s := layout.InOrder mine other functions first s ∧ mine.Kept numbers.holds s ∧ numbers.ready s
   holds := numbers.holds
   text := layout.spells
+  handed _ _ _ := True
   spelling := layout.spelling
   cases := layout.cases
   classes := layout.classes
@@ -505,6 +506,7 @@ theorem stands_alike (h : Stands (layout.heap one) s type value vs) : Stands (la
   | truth => exact .truth
   | nothing => exact .nothing
   | text is => exact .text is
+  | other is => exact .other is
   | case known typed there parts size _ ih => exact .case known typed there parts size ih
   | record there => exact .record there
   | list there => exact .list there

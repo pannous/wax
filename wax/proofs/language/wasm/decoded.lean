@@ -17,6 +17,9 @@ instance : ToExpr ByteArray where
 quotes Inn Fnn Null Mut Final numtype vectype consttype absheaptype packtype lanetype typevar Jnn numval
 deriving instance ToExpr for typeuse, deftype, rectype, subtype, comptype, fieldtype, storagetype, valtype, reftype, heaptype
 quotes sz sx iunop funop unop ibinop fbinop binop itestop irelop frelop relop cvtop zero half memarg blocktype catch_ limits
+/-- The items of a list, each once, where it first stands. -/
+def once_each [BEq α] [Hashable α] (items : List α) : List α :=
+  (items.foldl (init := (({} : Std.HashSet α), [])) fun (seen, kept) one => if seen.contains one then (seen, kept) else (seen.insert one, one :: kept)).2.reverse
 /-- A proof of a decidable fact, for the kernel to decide. -/
 def decided (statement : Expr) (instance_ : Expr) : Expr := mkApp3 (mkConst ``of_decide_eq_true) statement instance_ (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``true))
 def smaller (size : sz) (i : Inn) : Expr :=
@@ -138,6 +141,7 @@ def inModule (name : String) : String := match headed name with
     whose key begins with `56#631 λ`. -/
 partial def typeNamed (functions : List String) (cases : List (String × Shape)) (classes : List (String × Class)) : String → Option Ty
   | "int" => some .int | "codepoint" => some .narrow | "bool" => some .truth | "text" => some .text | "ø" => some .nothing | "never" => some .never
+  | "any" => some (.other "any") | "number" => some (.other "number")
   | name => if let some whole := pickedFrom name then typeNamed functions cases classes whole else if name.startsWith "(" then some (.function (kindNamed name)) else if name.endsWith "?" then (typeNamed functions cases classes (name.dropEnd 1).toString).map .optional else match itemsNamed name with
     | some item => (typeNamed functions cases classes item).map .list
     | none => match name.dropPrefix? "fn " with
@@ -334,6 +338,7 @@ partial def heldNamed (m : module_) (cases : List Case) (classes : List (String 
   match name with
   | "int" => some (.int, .numtype (.inn .I64)) | "codepoint" => some (.narrow, .numtype (.inn .I32)) | "bool" => some (.truth, .numtype (.inn .I32))
   | "text" => (textType m).map fun place => (.text, struct place)
+  | "any" | "number" => some (.other name, .reftype (.REF (some .NULL) (.abs .ANY)))
   | name => if let some whole := pickedFrom name then heldNamed m cases classes lists whole
     else if name.startsWith "(" then (closingOf m).map fun place => (.function (kindNamed name), struct place)
     else if name.endsWith "?" then do
@@ -358,15 +363,24 @@ partial def classesOf (m : module_) (cases : List Case) (structs : List (String 
     if fields = (if tagged then fieldsHeld parts else partsHeld parts) then some (one.word, ⟨⟨one.word, UInt32.ofNat one.tag, place, parts.map (·.1)⟩, one.fields, tagged⟩) else none
   let known := classes.filter fun one => (shaped one).isSome
   if known.length = classes.length then classes.filterMap shaped else classesOf m cases structs lists known
-/-- The program's cases as its module holds them, of each enum whose cases are all of types known here. -/
+/-- The program's cases as its module holds them, of each enum whose cases are all of types known here. A case the module has no struct for is
+    never made there: it is left out, and no value of its stands for one. -/
 def casesOf (m : module_) (cases : List Case) (lists : List (String × Listing)) (classes : List (String × Class)) : List (String × Shape) :=
   let types := typesOf m
+  let held := heldNamed m cases (classes.map fun (word, one) => (word, one.place)) lists
   let shaped (case : Case) : Option (String × Shape) := do
     let (_, base) ← rootOf types
-    let parts ← case.parts.mapM (heldNamed m cases (classes.map fun (word, one) => (word, one.place)) lists)
+    let parts ← case.parts.mapM held
     let place ← if parts.isEmpty then some base else (types.findIdx? (· = .SUB (some .FINAL) [._IDX base] (.STRUCT (fieldsHeld parts)))).map UInt32.ofNat
     return (case.key, ⟨case.enum, UInt32.ofNat case.tag, place, parts.map (·.1)⟩)
-  let whole (enum : String) : Bool := (cases.filter (·.enum = enum)).all fun case => (shaped case).isSome
+  /- a part of no known type may be any but, where it is a list, a case -/
+  let fits (base : typeidx) (part : String) (field : fieldtype) : Bool := match held part with
+    | some one => partsHeld [one] = [field]
+    | none => (itemsNamed part).isNone || field ≠ .mk (some .MUT) (.valtype (.reftype (.REF (some .NULL) (.typeuse (._IDX base)))))
+  let made (case : Case) : Bool := (rootOf types).any fun (_, base) => types.any fun
+    | .SUB _ [._IDX above] (.STRUCT (_ :: fields)) => above = base && fields.length = case.parts.length && (case.parts.zip fields).all fun (part, field) => fits base part field
+    | _ => false
+  let whole (enum : String) : Bool := (cases.filter (·.enum = enum)).all fun case => (shaped case).isSome || !made case
   (cases.filter fun case => whole case.enum).filterMap shaped
 
 /-- The globals a module's start fills with cases of written parts: each a tag, its parts and the struct made of them. A part is a word, a
@@ -643,7 +657,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let lists := lists.filterMap fun (name, made) => (typeNamed (program.functions.map (·.key)) shapes classes name).bind fun | .list item => some (item, made) | _ => none
   let refusals := [(itemRead, noSuchItem), (itemPopped, noItemLeft)].flatMap fun (wanted, said) => ((helpers.reverse.filterMap fun (operation, _, f) => if operation = wanted then f.body.findSome? fun | .IF _ code _ => some code | _ => none else none).eraseDupsBy all_alike).map (said, ·)
   let literals := (literalsOf m).reverse
-  let large := (program.functions.flatMap fun f => (formsIn f.body).filterMap fun | .number n => if Language.Words.Small n then none else some n | _ => none).eraseDups
+  let large := once_each (program.functions.flatMap fun f => (formsIn f.body).filterMap fun | .number n => if Language.Words.Small n then none else some n | _ => none)
   let catching := m.funcs.findSome? fun f => seek (fun | .BLOCK (._IDX caught) (.TRY_TABLE _ (.CATCH x _ :: _) _ :: _) :: _ => some (x, caught) | _ => none) f.body
   let places : Places := ⟨slow, texts, builtOf m texts shapes, (literals.head?).map (·.2.1), literals.map fun (t, _, data) => (t, data), (m.imports.filter fun i => match i.externtype_ with | .FUNC _ => true | _ => false).zipIdx.map fun (i, place) => (i.name_, UInt32.ofNat place), all_of "raise_text", catching, all_of "int_of_digits(text) → int", large, all_of "equal(text, text) → bool", all_of "joined(text, text) → text", all_of "text(int) → text", shapes, classes, lists, refusals, boundsOf program, [], [], [], [], closingOf m, bases, tabledOf m, [], boxesOf m, ((rootOf (typesOf m)).map (·.1)).getD 0⟩
   /- the constants computed once: a function of no parameters that asks a global whether another holds its number -/
@@ -681,7 +695,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
       match (← funcs[place - taken]?).body with
       | [.GLOBAL_GET filled, .IF _ [.GLOBAL_GET held] _] => return (key, ⟨held, some filled, ← named gives⟩)
       | _ => none
-  let places : Places := { places with shared := (program.functions.flatMap fun f => sharedIn f.body).eraseDups.filterMap shared }
+  let places : Places := { places with shared := (once_each (program.functions.flatMap fun f => sharedIn f.body)).filterMap shared }
   /- a function may stand there several times, each copy an entry of its own -/
   let all := (program.functions.map fun f =>
     let shared := inForms f.key
@@ -695,11 +709,11 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let functions_built := functionsBuilt bases m
   let body (x : funcidx) : Option func := funcs[x.toNat - taken]?
   let adapters := tabled.zipIdx.filterMap fun (x, slot) => do return (withoutPlaces (← spelled_at[x.toNat]?), slot, x, ← body x)
-  let used := (program.functions.flatMap fun f => closedIn f.body).eraseDups
+  let used := once_each (program.functions.flatMap fun f => closedIn f.body)
   let handed_on := adapters.filterMap fun (_, _, _, f) => f.body.findSome? fun | .CALL own => some own | _ => none
   let adapters_named : Std.HashMap String (List (Nat × funcidx × func)) := adapters.foldr (init := {}) fun (word, one) there => there.insert word (one :: there.getD word [])
   let alike := program.functions.map fun f => (f.key, withoutPlaces f.key)
-  let keeping : Std.HashMap String (List String) := program.functions.foldr (init := {}) fun f there => ((closedIn f.body).map (·.1)).eraseDups.foldl (init := there) fun there key => there.insert key (inForms f.key :: there.getD key [])
+  let keeping : Std.HashMap String (List String) := program.functions.foldr (init := {}) fun f there => (once_each ((closedIn f.body).map (·.1))).foldl (init := there) fun there key => there.insert key (inForms f.key :: there.getD key [])
   let nothing_kept := (typesOf m).findIdx? (· matches .SUB _ _ (.STRUCT [])) |>.map UInt32.ofNat
   let Found := (String × Closure) × Option (String × Kind) × List Entry
   let first_own (one : Found) : Nat := (one.1.2.owns.head?.map (·.place.toNat)).getD 0
@@ -740,7 +754,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let same_type (one other : valtype) : Bool := match one, other with
     | .reftype (.REF _ one), .reftype (.REF _ other) => one == other
     | _, _ => one == other
-  let types_named := (((program.functions.map (·.key) ++ program.functions.flatMap fun f => calledIn f.body).eraseDups.flatMap typesNamed ++ parts_named).map kindNamed).filter (·.startsWith "(") |>.eraseDups
+  let types_named := once_each ((((once_each (program.functions.map (·.key) ++ program.functions.flatMap fun f => calledIn f.body)).flatMap typesNamed ++ parts_named).map kindNamed).filter (·.startsWith "("))
   let kinds_named : List (String × Kind) := types_named.filterMap fun kind => do
     let (_, takes, gives) ← headed kind
     let held := heldNamed m cases (classes.map fun (word, one) => (word, one.place)) lists_named

@@ -13,13 +13,16 @@ theorem ends_one {v : val} (h : Within d z stack (val_to_instr v :: rest) after 
   values_within (given := [val_to_instr v]) (values_cons (val_to_instr_is_val _) values_nil) h
 
 /-- `small`: an int whose size needs at most this many bits; `narrow`: an int's lower 32 bits, as the memory and the host take them; `inner`: this one function of the program
-    as the struct of what it keeps, without a place in the table; `never`: the type of a form that ends without a value. -/
-inductive Ty where | int | small (bits : Nat) | narrow | truth | text | enum (name : String) | record (name : String) | list (item : Ty) | optional (item : Ty) | function (kind : String) | inner (key : String) | nothing | never
+    as the struct of what it keeps, without a place in the table; `other`: a type whose values are only handed on; `never`: the type of a form that ends without a value. -/
+inductive Ty where | int | small (bits : Nat) | narrow | truth | text | enum (name : String) | record (name : String) | list (item : Ty) | optional (item : Ty) | function (kind : String) | inner (key : String) | other (name : String) | nothing | never
 deriving DecidableEq, Repr
 /-- How many values of the stack one of this type is. -/
 def Ty.size : Ty → Nat | .nothing | .never => 0 | _ => 1
 /-- Whether its values are references to structs, so that no reference may stand for a missing one. -/
 def Ty.refers : Ty → Bool | .text | .enum _ | .record _ | .list _ | .function _ => true | _ => false
+/-- Whether no value of it is a missing one. -/
+def Ty.sure : Ty → Bool | .optional _ | .other _ => false | _ => true
+theorem Ty.refers_sure {type : Ty} (refers : type.refers = true) : type.sure = true := by cases type <;> first | rfl | cases refers
 /-- Every value of the one is one of the wider. -/
 def Ty.fits : Ty → Ty → Prop
   | .small bits, .small more => bits ≤ more
@@ -208,6 +211,8 @@ structure Heap (functions : Array funcinst) where
   holds : Memory → u64 → Int → Prop
   /-- a value is this text -/
   text : Memory → val → String → Prop
+  /-- a value is this one of a type whose values are only handed on: whatever is said of these holds of what is made of them -/
+  handed : String → Language.Forms.Value → val → Prop
   /-- the struct a text is and the array of its bytes -/
   spelling : Option Listing
   /-- the program's cases, by their words, and the module's types -/

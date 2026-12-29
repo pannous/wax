@@ -47,6 +47,7 @@ inductive Stands (heap : Heap functions) (s : Memory) : Ty → Value → List va
   /-- a value nothing asks for: a statement's -/
   | nothing : Stands heap s .nothing value []
   | text : heap.text s v t → Stands heap s .text (.text t) [v]
+  | other {kind : String} : heap.handed kind value v → Stands heap s (.other kind) value [v]
   | case {made : Shape} {vs : List val} {parts : List Value} : heap.cases.lookup word = some made → heap.types made.place = some type →
       s.STRUCTS[address]? = some ⟨type, (.val (number (.I32 made.tag)) :: vs.map .val).toArray⟩ → parts.length = made.parts.length → vs.length = made.parts.length →
       (∀ (i : Nat) type part v, made.parts[i]? = some type → parts[i]? = some part → vs[i]? = some v → Stands heap s type part [v]) →
@@ -86,6 +87,7 @@ theorem Stands.later (h : Stands heap s type value vs) (later : heap.Later s s')
   | small holds few => exact .small (later.2.1 _ _ holds) few
   | narrow is => exact .narrow (is.later later.2.1)
   | text is => exact .text (later.2.2.1 _ _ is)
+  | other is => exact .other is
   | case known typed there parts size _ ih => exact .case known typed (later.2.2.2.1 _ _ there ⟨_, Heap.case_frozen known, typed⟩) parts size ih
   | record there => exact .record (later.2.2.2.2 _ _ there)
   | list there => exact .list (later.2.2.2.2 _ _ there)
@@ -367,10 +369,10 @@ theorem Stands.single (h : Stands heap s type value vs) (some_value : type ≠ .
   | _ => exact ⟨_, rfl⟩
 
 /-- A value of a type that asks for one is not missing. -/
-theorem Stands.there (h : Stands heap s type value [v]) (always : ∀ item, type ≠ .optional item) : value ≠ .nothing := by
+theorem Stands.there (h : Stands heap s type value [v]) (sure : type.sure = true) : value ≠ .nothing := by
   rintro rfl
   cases h with
-  | absent | boxed | present => exact always _ rfl
+  | absent | boxed | present | other => cases sure
   | narrow is => exact is
 
 theorem Slots.inside.grows {known slots : Slots} (h : known.inside slots) : ∀ {key entry}, known.lookup key = some entry → slots.lookup key = some entry :=

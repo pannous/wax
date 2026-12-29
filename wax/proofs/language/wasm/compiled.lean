@@ -326,7 +326,7 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       Compiled m size gives last labels slots [.prim "optional_value" [form]] [item] (code ++ [.REF_AS_NON_NULL, .STRUCT_GET none box 0]) after
   | found : Compiled m size gives false labels slots [form] [.optional item] code after → item.refers = true →
       Compiled m size gives last labels slots [.prim "optional_value" [form]] [item] (code ++ [.REF_AS_NON_NULL]) after
-  | there : Compiled m size gives false labels slots [form] [type] code after → type ≠ .nothing → (∀ item, type ≠ .optional item) → Compiled m size gives last labels slots [.prim "optional_value" [form]] [type] code after
+  | there : Compiled m size gives false labels slots [form] [type] code after → type ≠ .nothing → type.sure = true → Compiled m size gives last labels slots [.prim "optional_value" [form]] [type] code after
   /-- an int's lower half, as the memory and the host take it -/
   | narrowed : Compiled m size gives false labels slots [form] [.int] code after → Compiled m size gives last labels slots [form] [.narrow] (code ++ [narrow]) after
   | crossed : Compiled m size gives false labels slots forms (List.replicate forms.length .narrow) code after → m.crossing operation forms.length = some (type, more) →
