@@ -35,9 +35,9 @@ elab "coming_to% " names:str* : term => do
 /-- The functions that ask another one they are given, most of each item: the kernel gives them its own comparisons, which may go on for ever, so what they come to is followed too. They end where what they ask ends, and other functions call them as before. One more prints a term where it refuses, which need not end. -/
 def asking : List String := [key% "pairwise (list<Term>, list<Term>, (Term, Term) -> bool) -> bool", key% "λ (fn λ<(Term, Term) -> bool, list<Term>, list<Term>>, int) -> bool" ∈ "pairwise (list<Term>, list<Term>, (Term, Term) -> bool) -> bool",
   key% "pairwise (list<Level>, list<Level>, (Level, Level) -> bool) -> bool", key% "λ (fn λ<(Level, Level) -> bool, list<Level>, list<Level>>, int) -> bool" ∈ "pairwise (list<Level>, list<Level>, (Level, Level) -> bool) -> bool",
-  key% "all (list<int>, (int) -> bool) -> bool", key% "λ (fn λ<(int) -> bool>, int) -> bool" ∈ "all (list<int>, (int) -> bool) -> bool", key% "index_where (list<int>, (int) -> bool) -> int",
+  key% "all (list<int>, (int) -> bool) -> bool", key% "λ (fn λ<(int) -> bool>, int) -> bool" ∈ "all (list<int>, (int) -> bool) -> bool", key% "index_where (list<int>, (int) -> bool) -> position",
   key% "both_ways (Checker, Term, Term, Comparer?, (Checker, Term, Term, Comparer?) -> bool) -> bool", key% "fold (list<Term>, Checked, (Checked, Term) -> Checked) -> Checked", key% "flat_map (list<Term>, (Term) -> list<Term>) -> list<Term>", key% "flat_map (list<Term>, (Term) -> list<int>) -> list<int>", key% "flat_map (list<int>, (int) -> list<int>) -> list<int>",
-  key% "index_where (list<Term>, (Term) -> bool) -> int",
+  key% "index_where (list<Term>, (Term) -> bool) -> position",
   key% "any (list<Term>, (Term) -> bool) -> bool", key% "any (list<int>, (int) -> bool) -> bool",
   key% "filter (list<int>, (int) -> bool) -> list<int>",
   key% "parameters_entered (Checker, InductiveBlock) -> list<Term>",

@@ -23,7 +23,7 @@ open Lean in
 macro_rules
   | `(list_seeks $name $item) => do
     let item := item.getString
-    let sought := Syntax.mkStrLit s!"index_where (list<{item}>, ({item}) -> bool) -> int"
+    let sought := Syntax.mkStrLit s!"index_where (list<{item}>, ({item}) -> bool) -> position"
     let named (part : String) := Lean.mkIdentFrom name (name.getId.appendAfter part)
     `(theorem $(named "_seeks") {depth list : Nat} {items : List Value} {key : String} {held : List (String × Value)} (kept passes : Nat → List Object → Prop) {state : State} (there : ∀ done objects, kept done objects → objects[list]? = some (.list items))
           (each : ∀ less, less < depth → ∀ done item (now : State), items[done]? = some item → kept done now.objects → now.globals = state.globals → now.world = state.world → Calls (checking less) key [item] now (Right (Sought kept passes done now)) held)

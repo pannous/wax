@@ -6,11 +6,11 @@ set_option maxRecDepth 100000
 set_option maxHeartbeats 1000000
 /-- A yes or a no, new objects beside the old; the yes means so much. -/
 def Yes (means : Prop) (state : State) (value : Value) (after : State) : Prop := ∃ yes more, value = .truth yes ∧ after = { state with objects := state.objects ++ more } ∧ (yes = true → means)
-macro "searching% " name:str : term => `(variable% $name ∈ "index_where (list<Kept>, (Kept) -> bool) -> int")
+macro "searching% " name:str : term => `(variable% $name ∈ "index_where (list<Kept>, (Kept) -> bool) -> position")
 theorem any_pair {means : Prop} {list : Nat} {items : List Value} {test : String} {held : List (String × Value)} (state : State) (listed : state.objects[list]? = some (.list items))
     (each : ∀ item ∈ items, ∀ (more : List Object) (locals : List (String × Value)), Calls exported test [item] (State.mk locals state.globals (state.objects ++ more) state.world) (Right (Yes means (State.mk locals state.globals (state.objects ++ more) state.world))) held) :
     Calls exported (key% "any (list<Kept>, (Kept) -> bool) -> bool") [.object list, .function test held] state (Right (Yes means state)) := by
-  have searched (locals : List (String × Value)) : Calls exported (key% "index_where (list<Kept>, (Kept) -> bool) -> int") [.object list, .function test held] (State.mk locals state.globals state.objects state.world)
+  have searched (locals : List (String × Value)) : Calls exported (key% "index_where (list<Kept>, (Kept) -> bool) -> position") [.object list, .function test held] (State.mk locals state.globals state.objects state.world)
       (Right fun value after => ∃ (found : Int) (more : List Object), value = .int found ∧ after = State.mk locals state.globals (state.objects ++ more) state.world ∧ (found > 0 → means)) := by
     refine Calls.plainly (function := _) (by known) (by rfl) ?_
     straight []

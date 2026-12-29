@@ -58,23 +58,23 @@ theorem machine_byte {t : String} {place : Nat} {byte : UInt8} (is : t.toUTF8.to
 
 /-- The places of the host's cells in the memory, by the case that names each, and of the words in the first. -/
 macro "a_place" index:term : tactic => `(tactic| (gives_there [↓cell_bytes.calls, ↓($index).calls, ↓machine_sum, ↓machine_product, inWord]))
-theorem iovec_index : Gives (onMachine kept) (key% "index (HostCell) -> index: int where it >=") [.case (case% "Iovec") []] (.int 0) := by gives_there []
-theorem moved_index : Gives (onMachine kept) (key% "index (HostCell) -> index: int where it >=") [.case (case% "Moved") []] (.int 1) := by gives_there []
-theorem bytes_index : Gives (onMachine kept) (key% "index (HostCell) -> index: int where it >=") [.case (case% "Bytes") []] (.int 2) := by gives_there []
-theorem address_index : Gives (onMachine kept) (key% "index (Iovec) -> index: int where it >=") [.case (case% "Address") []] (.int 0) := by gives_there []
-theorem length_index : Gives (onMachine kept) (key% "index (Iovec) -> index: int where it >=") [.case (case% "Length") []] (.int 1) := by gives_there []
-theorem cell_field {cell : Value} {place : Nat} (few : place < 3) (index : Gives (onMachine kept) (key% "index (HostCell) -> index: int where it >=") [cell] (.int place)) :
+theorem iovec_index : Gives (onMachine kept) (key% "index (HostCell) -> index") [.case (case% "Iovec") []] (.int 0) := by gives_there []
+theorem moved_index : Gives (onMachine kept) (key% "index (HostCell) -> index") [.case (case% "Moved") []] (.int 1) := by gives_there []
+theorem bytes_index : Gives (onMachine kept) (key% "index (HostCell) -> index") [.case (case% "Bytes") []] (.int 2) := by gives_there []
+theorem address_index : Gives (onMachine kept) (key% "index (Iovec) -> index") [.case (case% "Address") []] (.int 0) := by gives_there []
+theorem length_index : Gives (onMachine kept) (key% "index (Iovec) -> index") [.case (case% "Length") []] (.int 1) := by gives_there []
+theorem cell_field {cell : Value} {place : Nat} (few : place < 3) (index : Gives (onMachine kept) (key% "index (HostCell) -> index") [cell] (.int place)) :
     Gives (onMachine kept) (key% "field_address (int, HostCell, int) -> int") [.int 0, cell, .int 8] (.int (8 * place)) := by
   have times := machine_product (kept := kept) (a := 8) (b := place) small
   have plus := machine_sum (kept := kept) (a := 0) (b := 8 * place) small
   rw [Int.zero_add] at plus
   gives_there [↓index.calls, ↓times.calls, ↓plus.calls]
-theorem cell_place {cell : Value} {place : Nat} (few : place < 3) (index : Gives (onMachine kept) (key% "index (HostCell) -> index: int where it >=") [cell] (.int place)) :
+theorem cell_place {cell : Value} {place : Nat} (few : place < 3) (index : Gives (onMachine kept) (key% "index (HostCell) -> index") [cell] (.int place)) :
     Gives (onMachine kept) (key% "cell (HostCell) -> int") [cell] (.int (8 * place)) := by gives_there [↓cell_bytes.calls, ↓(cell_field few index).calls]
 theorem iovec_cell : Gives (onMachine kept) (key% "cell (HostCell) -> int") [.case (case% "Iovec") []] (.int 0) := cell_place (place := 0) (by omega) iovec_index
 theorem moved_cell : Gives (onMachine kept) (key% "cell (HostCell) -> int") [.case (case% "Moved") []] (.int 8) := cell_place (place := 1) (by omega) moved_index
 theorem bytes_cell : Gives (onMachine kept) (key% "cell (HostCell) -> int") [.case (case% "Bytes") []] (.int 16) := cell_place (place := 2) (by omega) bytes_index
-theorem word_field {field : Value} {place : Nat} (few : place < 2) (index : Gives (onMachine kept) (key% "index (Iovec) -> index: int where it >=") [field] (.int place)) :
+theorem word_field {field : Value} {place : Nat} (few : place < 2) (index : Gives (onMachine kept) (key% "index (Iovec) -> index") [field] (.int place)) :
     Gives (onMachine kept) (key% "field_address (int, Iovec, int) -> int") [.int 0, field, .int 4] (.int (4 * place)) := by
   have times := machine_product (kept := kept) (a := 4) (b := place) small
   have plus := machine_sum (kept := kept) (a := 0) (b := 4 * place) small

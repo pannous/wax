@@ -199,7 +199,7 @@ theorem lastStep_sound (given : Text → Nat) (a b : Level) (h : plainAtMost (si
 
 abbrev Names := @Wax.«list» Text
 abbrev Levels := @Wax.«list» Level
-noncomputable abbrev indexOf : Names → Text → Count := wax "index_of (list<text>, text) -> int"
+noncomputable abbrev indexOf : Names → Text → Count := wax "index_of (list<text>, text) -> position"
 noncomputable abbrev nameAt : Names → Count → Text := wax "# (list<text>, int) -> text"
 noncomputable abbrev levelAt : Levels → Count → Level := wax "# (list<Level>, int) -> Level"
 noncomputable abbrev levelWith : Level → Names → Levels → Level := wax "level_with (Level, list<text>, list<Level>) -> Level"

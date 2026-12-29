@@ -173,7 +173,7 @@ macro_rules
     let named (part : String) := mkIdent (.mkSimple (k ++ part))
     let listing (part : String) := mkIdent (.mkSimple (k ++ "_list" ++ part))
     let slotted_key := Syntax.mkStrLit s!"key_slotted (list<int>, list<{k}>, int) -> ø"
-    let index_key := Syntax.mkStrLit s!"index_of (list<{k}>, {k}) -> int"
+    let index_key := Syntax.mkStrLit s!"index_of (list<{k}>, {k}) -> position"
     `(theorem $(named "_slotted") (depth : Nat) {slots keys place : Nat} {taken : List Value} {all_keys : List $type} {key : $type} (state : State) (there : state.objects[slots]? = some (.list taken)) (keys_there : state.objects[keys]? = some (.list (all_keys.map $held)))
           (all : AllPlaces taken) (key_is : all_keys[place]? = some key) :
           Calls (checking depth) (key% $slotted_key) [.object slots, .object keys, .int ((place + 1 : Nat) : Int)] state (Right fun _ after => ∃ more, AllPlaces more ∧ more.length = taken.length ∧ Leads more (Keyed.slot key taken.length) (place + 1) ∧
