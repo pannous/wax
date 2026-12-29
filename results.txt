@@ -1,0 +1,100 @@
+/home/user/wax/test/wax/lean_modules.sh: line 79: 31148 Killed                  ( cd "$modules" || exit 1; local module imported before=; for module in *.lean;
+do
+    for imported in $(sed -nE 's/^(public )?import //p' "$module");
+    do
+        [ ! -f "$imported.lean" ] || echo "$imported ${module%.lean}";
+    done;
+done > imports; { echo "all: $(printf '%s ' *.lean | sed 's/\.lean /.olean /g')"; printf '%%.olean: %%.lean\n\t@LEAN_PATH="%s:." lean -R . -o $@ $< >$*.said 2>&1\n' "$wasmpi"; sed -E 's/(.*) (.*)/\2.olean: \1.olean/' imports; for module in $(tsort imports | /usr/bin/grep -xF "$(printf '%s\n' "${large[@]}")");
+do
+    [ -z "$before" ] || echo "$module.olean: | $before.olean"; before=$module;
+done; } > Makefile; function made () 
+{ 
+    for module in "${alone[@]}";
+    do
+        make --keep-going --jobs "$1" $(sed -nE "s/^$module\.olean: (\| )?//p" Makefile);
+        make "$module.olean";
+    done;
+    make --keep-going --jobs "$1" all
+} >> "$folder/make.said" 2>&1; made "$LEAN_JOBS" || made 1 )
+✗ test_checker_proof.sh ran to its end: got stopped
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 7 s
+— ran to its end
+✓ the kernel takes a count only as its one literal: none below zero, none with a limb out of range, no Large for a small one
+✓ a name promised twice is one promise: a declaration made between the two is not declared again with another value
+✗ Lean takes every module, no theorem left open: got ./program_read.said:program_read.lean:21:170: error: Tactic `decide` proved that the proposition, expected 
+✓ the kernel's rules of universe levels are right: simplifying, a function type's level, comparing and equating levels
+✓ a Lean file proves the types library's laws itself, none taken from its certificates
+✓ where the guards of an int row hold, the machine's words give the exact int
+✓ the compiled kernel puts values into a term, takes names out of it and compares terms as the calculus says
+✓ the compiled kernel gives a term its levels, a function type its first arguments and a free variable its value as the calculus says
+✓ the compiled kernel makes, adds, subtracts, multiplies and compares numbers of any size exactly, by the machine's own instructions alone
+✓ the compiled kernel divides numbers of any size exactly, and the big ints add, multiply, divide toward zero and compare as ints do
+✓ the compiled kernel keeps each int past the small ones once, at a place that stands for it
+✓ the compiled kernel's functions for ints past the machine's words add, multiply, divide and compare as ints
+✓ a host that takes every byte keeps what the proofs ask of one, and a write changes the program's memory only where its count goes
+✓ a finished call of code that stands for forms ends as the forms mean: a value, a raise or a trap
+✓ code that the checker accepts stands for its forms
+✓ the runtime's own code does the int operations past a word for the program that shares its store, compares its texts and joins them, and spells its ints
+✓ print passes a text's bytes and a line's end on to the host, all of them or the first ones and the program ends, whatever the host answers
+✓ a finished call of factorial's emitted wasm gives the kernel's own factorial, for every int
+✓ the emitted wasm of these functions, the library's own among them, is what their forms compile to
+✓ loops, counted loops, break, continue, early returns, raises and % are compiled to what their forms mean
+✗ the kernel's emitted module, the runtime in it, is what their forms compile to, and does what is asked of a heap: got program_compiles rests on Classical.choice, Quot.sound, propext
+runtime_compiles rests on Classical.choice, Quot.sound, propext
+program_read.lean:21:170: error: Tactic `decide` proved that the proposition
+program_read.lean:32:121: error: Tactic `decide` proved that the proposition
+program_answered rests on propext, sorryAx
+program_spelled rests on propext, sorryAx
+program_serves rests on Classical.choice, Quot.sound, propext, sorryAx
+program_refusing rests on Quot.sound, propext, expected program_compiles rests on Classical.choice, Quot.sound, propext
+runtime_compiles rests on Classical.choice, Quot.sound, propext
+program_answered rests on propext
+program_spelled rests on propext
+program_serves rests on Classical.choice, Quot.sound, propext
+program_refusing rests on Quot.sound, propext
+✗ a finished call of the kernel's emitted level_same answers whether two levels are one, for all levels: got , expected level_same_in_wasm rests on Classical.choice, Quot.sound, propext
+placed_all_in_wasm rests on Classical.choice, Quot.sound, propext
+bound_from_in_wasm rests on Classical.choice, Quot.sound, propext
+same_in_wasm rests on Classical.choice, Quot.sound, propext
+with_levels_in_wasm rests on Classical.choice, Quot.sound, propext
+after_arguments_in_wasm rests on Classical.choice, Quot.sound, propext
+replaced_by_in_wasm rests on Classical.choice, Quot.sound, propext
+✗ the kernel's emitted module, once loaded and started, has the store those calls begin with: got beginning is not checked: one before it failed, expected program_loaded rests on Classical.choice, Quot.sound, propext
+begins rests on Quot.sound, propext
+program_installed rests on Quot.sound, propext
+joins rests on Quot.sound, propext
+tells rests on Quot.sound, propext
+compares rests on Classical.choice, Quot.sound, propext
+loaded_serves rests on Classical.choice, Quot.sound, propext
+statements_run rests on Classical.choice, Quot.sound, propext
+✗ the kernel program's emitted main, called in the store its loading leaves, passes yes, yes, no, yes, yes and yes on to the host, each on its line, or the first bytes of that and the program ends: got program_says rests on Classical.choice, Quot.sound, propext
+Goes.wrapped rests on Classical.choice, Quot.sound, propext
+Goes.tried rests on Classical.choice, Quot.sound, propext
+program is not checked: one before it failed, expected program_says rests on Classical.choice, Quot.sound, propext
+Goes.wrapped rests on Classical.choice, Quot.sound, propext
+Goes.tried rests on Classical.choice, Quot.sound, propext
+statements_say rests on Classical.choice, Quot.sound, propext
+main_says rests on Classical.choice, Quot.sound, propext
+✓ print and what it does with the memory it shares with the host are compiled to what their forms mean
+✓ the kernel's level and term functions, the hash of a text among them, are compiled to what their forms mean
+✓ the library's big ints, which do the int operations past the machine's words, are compiled to what their forms mean
+✓ functions that match an enum's cases, literals and cases inside cases, and build new ones are compiled to what their forms mean
+✓ functions that join texts are compiled to what their forms mean
+✓ a finished call of deposit's emitted wasm changes that account's balance by the amount and no other object
+✓ lists that are made, read, grown and written are compiled to what their forms mean
+✓ a variable all functions share, a constant kept from its first read and a text's bytes are compiled to what their forms mean
+— took 1297 s
+— ran to its end
