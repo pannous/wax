@@ -5,10 +5,10 @@ Definitions, laws and opaque values alone prove none. With types that have cases
 | Theorem | In plain words | Axioms |  
 |---|---|---|  
 | `consistent_alone` (consistent.lean) | In a world that came by declarations one by one, by the rules' own step `declares` and nothing asked beside it, where no postulate is left, no term is a proof of `∀ A: Prop, A` | `propext`, `Classical.choice`, `Quot.sound`, `Cardinal.exists_inaccessibles` |  
-| `World.Came.alone` (came_alone.lean) | A world that came by the rules and has no type with cases came by that step alone, so `consistent_alone` speaks of it | to be checked beside the drafts: `check_drafts.py` |  
-| `a_text_proves_falsehood` (falsehood_declared.lean) | From every world with the two truths, a type without a case and no type of texts yet, one step of the rules gives a world that supposes nothing and proves `∀ A: Prop, A` | to be checked beside the drafts: `check_drafts.py` |  
-| `quotients_prove_falsehood` (falsehood_declared.lean) | From every world with an equality and no quotients yet, two steps of the rules give a world that supposes nothing and proves `∀ A: Prop, A` | to be checked beside the drafts: `check_drafts.py` |  
-| `promised_laws_prove_yes_is_no` (falsehood_declared.lean) | From every world with the counts, the truths and an equality, eight steps of the rules give a world that supposes nothing and proves `yes = no` | to be checked beside the drafts: `check_drafts.py` |  
+| `World.Came.alone` (came_alone.lean) | A world that came by the rules and has no type with cases came by that step alone, so `consistent_alone` speaks of it | `propext`, `Classical.choice`, `Quot.sound` |  
+| `a_text_proves_falsehood` (falsehood_declared.lean) | From every world with the two truths, a type without a case and no type of texts yet, one step of the rules gives a world that supposes nothing and proves `∀ A: Prop, A` | `propext`, `Classical.choice`, `Quot.sound` |  
+| `quotients_prove_falsehood` (falsehood_declared.lean) | From every world with an equality and no quotients yet, two steps of the rules give a world that supposes nothing and proves `∀ A: Prop, A` | `propext`, `Classical.choice`, `Quot.sound` |  
+| `promised_laws_prove_yes_is_no` (falsehood_declared.lean) | From every world with the counts, the truths and an equality, eight steps of the rules give a world that supposes nothing and proves `yes = no` | `propext`, `Classical.choice`, `Quot.sound` |  
 
 `Cardinal.exists_inaccessibles` is MetaLean's one axiom: there are enough inaccessible cardinals to model the levels.  
 
