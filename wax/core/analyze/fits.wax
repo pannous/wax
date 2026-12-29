@@ -328,9 +328,9 @@ way_of(given: Term, wanted: Term, s: TypingState) as Conversion? := {
 		return Narrowed
 	}
 	if boxed_fit(given, wanted, s.reads) { return Boxed }
-	# a new type takes its base's values and a class's its base reads, a decimal where `type Ratio < float` is wanted, never an int
+	# a new type takes its base's values, an int where `type Port < int where …` is, its condition then checked, and a class's its base reads, a decimal where `type Ratio < float` is wanted, never an int
 	made_of = subtype_base(wanted, s.records)
-	if made_of != ø and (given == made_of or record_named(s.records, given) != ø and reads_as(made_of!, given, s)) { return Subtyped }
+	if made_of != ø and (refined_from(made_of!).contains(given) or record_named(s.records, given) != ø and reads_as(made_of!, given, s)) { return Subtyped }
 	if narrowed_part(given, wanted, s) != ø { return Narrowed }
 	optional = base_of_optional(wanted)
 	if reads_as(wanted, given, s) { return Conversion.Read }

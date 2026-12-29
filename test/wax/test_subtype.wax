@@ -59,3 +59,12 @@ check("a value that breaks a condition reading an earlier field is refused, made
 check("a field a later field's condition reads keeps its value", lines_with(ran("field_read_set", RANGED + "p.low = 0"), "make a new Pair with both values"), 1)
 # a call no definition takes says so by the program's own words, whatever the libraries define by that name
 check("a call of the program's own text that fits no definition is refused in its own words", lines_with(ran("own_text_refused", "class Card { name: text }\ntext(c: Card, short: bool): text := c.name\nprint text(3, yes)"), "no text takes (int, bool)"), 1)
+
+# a new type with a condition takes a plain value of its base where it is declared, the condition checked (wiki/subtype.md, wiki/alias.md)
+PORT = "type Port < int where 0 <= it and it < 65536\n"
+check("a declared name of a new type with a condition takes an int", ran("port_name", PORT + "n = 80\nx: Port = n\nprint x + 1"), "81")
+check("a list and a field of it take ints", ran("port_places", PORT + "class Server { port: Port = 80 }\ns = Server()\ns.port = 443\nps: list<Port> = [80, 443]\nprint s\nprint ps"), "Server{port: 443}\n[80, 443]")
+check("a number outside its condition is refused while compiling", ran("port_literal", PORT + "x: Port = 70000").contains("refused by condition: 0 <= it and it < 65536"), yes)
+check("a value outside its condition is refused when it runs", ran("port_value", PORT + "n = 70000\nx: Port = n\nprint x").contains("refused by condition: 0 <= it and it < 65536"), yes)
+check("a new type of nat takes an int that is one", ran("count_nat", "type Count < nat\nc: Count = 3\nprint c"), "3")
+check("a new type takes no value of another new type", ran("color_hue", "type Color < int\ntype Hue < int\nc = 5 as Color\nh: Hue = c").contains("this gives Color, the name holds Hue"), yes)
