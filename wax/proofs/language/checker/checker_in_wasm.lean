@@ -1,6 +1,7 @@
 /- The kernel's checker in its emitted wasm: what a finished call of `declared`, `promise`, `inductive_declared` or `quotients_declared` lets into the environment, the rules license. -/
 import program_loaded
 import program_start
+import laws_started
 namespace Language.Wasm
 open _root_.Wasm Language.Forms Language.Kernel
 variable [Hosted]
@@ -51,4 +52,31 @@ theorem quotients_in_wasm {others : List Level} {x : Value} (hosting : Hosting o
     Lets one other kept state quotientsKey .nothing [e, x] stop answer fun after _ => QuotientsStart world r waits all places equality after :=
   (called_finished hosting call).leaves rfl program_compiles (by decide +kernel) fun runs => quotients_started h env clear_ hx runs
 rests_on quotients_in_wasm
+
+/-! What the kernel declares by itself, from an environment in which no promise waits. -/
+variable {s : Setting}
+abbrev equalityKey : String := key% "equality_declared (Environment) -> int"
+/-- Equality with its laws. -/
+theorem equality_in_wasm (hosting : Hosting one other kept) (h : LawsReady s places state) (env : Like places e (.object s.r.record)) (call : Checked one other kept state equalityKey [anEnvironment] [e] stop answer) :
+    Lets one other kept state equalityKey .int [e] stop answer fun after _ => LawsStart s s.Grows places after :=
+  (called_finished hosting call).leaves rfl program_compiles (by decide +kernel) fun runs => equality_started h env runs
+rests_on equality_in_wasm
+abbrev logicKey : String := key% "logic_declared (Environment) -> ø"
+/-- What is true and false with its laws. -/
+theorem logic_in_wasm (hosting : Hosting one other kept) (h : LawsReady s places state) (env : Like places e (.object s.r.record)) (call : Checked one other kept state logicKey [anEnvironment] [e] stop answer) :
+    Lets one other kept state logicKey .nothing [e] stop answer fun after _ => LawsStart s s.Grows places after :=
+  (called_finished hosting call).leaves rfl program_compiles (by decide +kernel) fun runs => logic_started h env runs
+rests_on logic_in_wasm
+abbrev countKey : String := key% "count_declared (Environment) -> int"
+/-- The counts, where the environment has none. -/
+theorem count_in_wasm (uncounted : s.world.counting = none) (none_ : s.r.counts = []) (hosting : Hosting one other kept) (h : LawsReady s places state) (env : Like places e (.object s.r.record)) (call : Checked one other kept state countKey [anEnvironment] [e] stop answer) :
+    Lets one other kept state countKey .int [e] stop answer fun after _ => LawsStart s s.Grows places after :=
+  (called_finished hosting call).leaves rfl program_compiles (by decide +kernel) fun runs => count_started uncounted none_ h env runs
+rests_on count_in_wasm
+abbrev intKey : String := key% "int_declared (Environment) -> int"
+/-- The ints, where it has none. -/
+theorem int_in_wasm (unsigned : s.world.signs = none) (hosting : Hosting one other kept) (h : LawsReady s places state) (env : Like places e (.object s.r.record)) (call : Checked one other kept state intKey [anEnvironment] [e] stop answer) :
+    Lets one other kept state intKey .int [e] stop answer fun after _ => LawsStart s s.Follows places after :=
+  (called_finished hosting call).leaves rfl program_compiles (by decide +kernel) fun runs => int_started unsigned h env runs
+rests_on int_in_wasm
 end Language.Wasm

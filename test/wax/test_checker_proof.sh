@@ -50,6 +50,12 @@ declared_started rests on Classical.choice, Quot.sound, propext
 promise_started rests on Classical.choice, Quot.sound, propext
 inductive_started rests on Classical.choice, Quot.sound, propext
 quotients_started rests on Classical.choice, Quot.sound, propext"
+check "so does what the kernel declares by itself, equality, true and false, the counts and the ints, where no promise waits" "$(theorems_said laws_started | /usr/bin/grep "rests on")" \
+"laws_ready_first rests on Classical.choice, Quot.sound, propext
+equality_started rests on Classical.choice, Quot.sound, propext
+logic_started rests on Classical.choice, Quot.sound, propext
+count_started rests on Classical.choice, Quot.sound, propext
+int_started rests on Classical.choice, Quot.sound, propext"
 check "a run that makes a constant at its first read ends as one that had it from the start" "$(theorems_said program_start | /usr/bin/grep "^runs_like ")" \
 "runs_like rests on Classical.choice, Quot.sound, propext"
 check "this program's first statements, evaluated, end in a state these theorems start from" "$(/usr/bin/grep "opens where" "$modules/first_statements.said")" \
@@ -79,5 +85,9 @@ runtime_compiles rests on Classical.choice, Quot.sound, propext
 declared_in_wasm rests on Classical.choice, Quot.sound, propext
 promise_in_wasm rests on Classical.choice, Quot.sound, propext
 inductive_in_wasm rests on Classical.choice, Quot.sound, propext
-quotients_in_wasm rests on Classical.choice, Quot.sound, propext"
+quotients_in_wasm rests on Classical.choice, Quot.sound, propext
+equality_in_wasm rests on Classical.choice, Quot.sound, propext
+logic_in_wasm rests on Classical.choice, Quot.sound, propext
+count_in_wasm rests on Classical.choice, Quot.sound, propext
+int_in_wasm rests on Classical.choice, Quot.sound, propext"
 exit "$failures"
