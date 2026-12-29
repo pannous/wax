@@ -1740,6 +1740,16 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     rcases operate_cases carries.machine _ _ _ with much | ⟨_, same⟩
     · exact .unsaid give1 much
     exact .inl ⟨_, s2, locals1, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, (Stands.boxed known typed (by simpa using there) plain (value.later quiet.later)).all, later1.trans quiet.later, good1.quiet quiet, h⟩
+  | alike _ ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    rw [List.append_assoc] at h
+    exact (ih low ready good h).then .prim fun give1 stand1 _ _ _ => by
+      cases stand1 with | cons one more =>
+      cases more with | cons two none =>
+      cases none
+      cases one
+      cases two
+      exact .unsaid give1 (operate_much carries.machine rfl)
   | itself _ ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
