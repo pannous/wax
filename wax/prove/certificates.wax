@@ -44,6 +44,8 @@ CERTIFIED_PREFIX := CERTIFIED_WORD + " "
 CERTIFICATE_PARTS := 6
 # A module's certificates are in the file beside its source (certified.wax); the types module's in its folder's.
 TYPES_FOLDER := "types/"
+# a module of the language every program gets, whose checks and laws are the language's own
+of_language(file: text, wax_folder: text) as bool := file.starts_with(in_folder(wax_folder, TYPES_FOLDER))
 TYPES_CERTIFICATES := TYPES_FOLDER + "types" + CERTIFICATES_ENDING
 # A declaration's certificate is asked for by its bytes after this mark, a question's never so.
 DECLARATION_MARK := "@declared "

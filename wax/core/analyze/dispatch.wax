@@ -475,12 +475,15 @@ unfailed_call(n: Node, given: Term, wanted: Term, s: TypingState) as Node := {
 }
 error_part(type: Term) as Term? := union_parts(type).find(is_error)
 is_error(type: Term) as bool := narrowed_type(type) == NODE_TERM and type_text(type) == ERROR_CASE
+obligation_said(at: Node, type: Term) as text := {
+	condition = subset_condition(type)
+	warning_of(at, "${if condition == ø then type_text(type) else condition_shown(condition!)} ${OBLIGATION_LEFT}")
+}
 /* a narrowing left to the run at a place, its warning in the obligations once: a subtype's condition as written, a shape
    by its name. Gives its number */
 obliged(at: Node, argument: Node, type: Term, s: TypingState, f: TypeFrame?, before: list<Node> = []) as int := {
-	condition = subset_condition(type)
 	condition_entered(type, s)
-	line = warning_of(at, "${if condition == ø then type_text(type) else condition_shown(condition!)} ${OBLIGATION_LEFT}")
+	line = obligation_said(at, type)
 	made = Obligation(line, argument, type, s.within, before: before, gamma: if f == ø then ø else f!.gamma)
 	# made again by a body typed again, the one listed is read as that typing left it: its argument under its Γ, to be decided again
 	listed = obligations.index_where(kept => same_obligation(kept, made))

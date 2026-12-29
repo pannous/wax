@@ -95,7 +95,7 @@ try {
 	   language's are left out, and the trial callers' library unless the program uses it itself */
 	trials_only = not read(door_program(arguments)).split("\n").contains(TRIALS_USE)
 	used = typed.front.modules.take(#typed.front.modules - 1).map(module => module.file).filter(file => not (trials_only and file_module_name(file) == TRIALS_MODULE))
-	if arguments.used != "" { write(arguments.used, used.filter(file => file.ends_with(SOURCE_ENDING) and not file.starts_with(in_folder(arguments.wax_folder, TYPES_FOLDER))).join("\n")) }
+	if arguments.used != "" { write(arguments.used, used.filter(file => file.ends_with(SOURCE_ENDING) and not of_language(file, arguments.wax_folder)).join("\n")) }
 	/* the library the module links written beside the compiler, as a compile writes it (extensions/wasm/modules.wax), what
 	   typing refused left out, so the other laws run; a program the emitter refuses (an axiom's proposition has no value)
 	   has no module: the run has nothing to judge, and why is said where a law waits for the run */
