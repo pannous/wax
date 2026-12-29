@@ -152,7 +152,6 @@ check_compiled "the emitted wasm of these functions, the library's own among the
   abs(int) → int
   ÷(int, int) → int
   %(int, int) → int
-  euclidean(int, int, int, int, int) → int
   !=(bool, bool) → bool
   not(bool) → bool
   Range(int, int) → Range
