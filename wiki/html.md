@@ -168,7 +168,7 @@ get "/hello/:who" { "hello ${it.who}" }
 get "/square/:n:int" { n * n }
 ```
 
-`wax serve` serves the routes, `wax deploy` makes them a Cloudflare Worker.  
+`wax serve` serves the routes, `wax deploy` gives them an https address of their own.  
 
 A handler inside a tag may follow a comma: `button{ "+1", on click { count += 1 } }`.  
 
