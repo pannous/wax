@@ -28,6 +28,7 @@ check("wax proved runs a program whose conditions are all proved", said([script.
 check("wax proved runs a program that shows texts in a list and a map", said([script.wax, "proved", written("proved_shown_texts", "print [\"a\", \"b\"]\nages = {\"Ann\": 3}\nprint ages")]), "[\"a\", \"b\"]\n{Ann: 3}")
 check("wax proved refuses a program with a condition left to the run", refused_by(said([script.wax, "proved", written("proved_refuses", "n = 3\nx: int where it > 0 = n\nprint x")])), "refused by unproved condition")
 check("wax proved hands the program its arguments", said([script.wax, "proved", written("proved_arguments", "f(x: int where it > 0): int := x * 2\nprint f(3) + #args"), "a", "b"]), "8")
+check("wax proved runs a program that reads a value of the library", said([script.wax, "proved", written("proved_values", "f(d: any) as any := d\nx: any = ø\nprint f(1)\nprint x")]), "1\nø")
 # a proved law is a fact the checks use (wiki/type.md "Proved or checked" 2)
 check("a proved law is a fact: the obligation it implies is no line", checked("check_law", "law square_positive(x: int): x * x + 1 > 0\nf(y: int where it > 0): int := y\ng(x: int): int := f(x * x + 1)\nprint g(2)"), "")
 # a literal argument computed to meet its parameter's subtype is passed as it is (wiki/type.md "Proved or checked" 1): the call is the definition's own, so a law computes it and its caller is Pure

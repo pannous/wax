@@ -180,7 +180,11 @@ check_status(arguments: list<text>, unsearched: list<text> = []) as int := {
 proved_ran(words: list<text>) := {
 	if check_status([Strict, words#2]) != 0 { exit(1) }
 	built = run_begun(words#2)
-	if laws_checked(words#2, built: built).refused { exit(1) }
+	checked = laws_checked(words#2, built: built)
+	if checked.refused {
+		for line in checked.said { eprint(line) }
+		exit(1)
+	}
 	built_ran(module_compiled(built), words, code_of(words#2))
 }
 /* `wax verify [--strict] [--lean <file.lean> [--questions]] [--answers <file>] [<file.wax>]` (wiki/cli.md "Proofs"): each law's verdict (laws_checked),
