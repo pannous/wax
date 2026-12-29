@@ -8,9 +8,6 @@ source "$(dirname "$0")/lean_modules.sh"
 LEAN_JOBS=2  # a large module takes up to 7 GB, any other up to 2.6 GB
 large=(shared program_read printed program_loaded)
 
-# a program's functions as Lean's definitions (`wax verify --lean`)
-functions_exported() { "$wax" verify --lean "$folder/$1.export.lean" "$language/$1.wax" >"$modules/$1.said" 2>&1; }
-
 cp "$language"/kernel/*.lean "$modules/"
 [ -z "$wasm_checked" ] || cp "$language"/wasm/*.lean "$modules/"
 # a program's own emitted module read beside its forms: <program> <Lean file>..., the files put between the two

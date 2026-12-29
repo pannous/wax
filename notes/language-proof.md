@@ -88,7 +88,7 @@ alone, without following how each law is put together: a wrong law would be refu
 
 - **Pure functions**: `wax verify --lean` writes them as Lean definitions, and the theorem is about those. The proof  
   names them by their wax signature (`names.lean`), so moving a line changes nothing, and a changed rule fails the  
-  test (`test/wax/test_language_proof.sh`, the checker's `test/wax/test_checker_proof.sh`). Each builds its modules with  
+  test (`test/wax/test_language_proof.sh`, the checker's `test/wax/test_checker_proof.sh`). Each of the two builds its modules with  
   two compilers at once, so the suite runs the two one at a time (`# one at a time: lean` at their heads).  
 - **Functions with effects**: `type_of`, `equal` and the emitter keep caches, raise and loop, so the export holds  
   their names only. They need `Runs`, the meaning of the forms of wax/kernel/forms.wax as Lean data, and an export of  
@@ -100,6 +100,12 @@ alone, without following how each law is put together: a wrong law would be refu
   `leveled.lean` and `opened.lean` what the functions on terms make of it.  
 - **Both ways at once**: a pure function has a Lean definition and forms. A bridge, `Runs f args v → v = f args`, joins  
   them, so what is proven of the definition holds for the run; it is what `EndingRuns` of `levels.lean` assumes.  
+  `wax/proofs/language/laws/` makes it by itself for functions over ints, truths, texts and enums (`agrees.lean`):  
+  `shows "Tree"` says which value of the running program is which of the kernel's, `agree "mirrored (Tree) -> Tree"` proves  
+  the bridge of one function, those it calls before it. It walks the body, splits where a pattern or a condition waits,  
+  and leaves an equation of two terms that `by_definition` computes to one. The run may fail or go on for ever: only a  
+  value counts. Then a law the program states and the kernel proves is a law of the runs and of the emitted code  
+  (`laws_in_wasm.lean`, `test/wax/test_laws_proof.sh`).  
 - The theorems about emitted wasm are about the module with its library inside (`wax build --wasm --whole-library`),  
   made by the same compiler from the same source as types.wasm. What a program's module and types.wasm do together is  
   not yet proven.  

@@ -34,6 +34,8 @@ forms_module() {
 	forms_exported "$1" >"$folder/$1.forms.lean" || exit 1
 	{ echo 'import forms'; cat "$folder/$1.forms.lean"; } >"$modules/${2:-$1_forms}.lean"
 }
+# a program's functions as Lean's definitions (`wax verify --lean`)
+functions_exported() { "$wax" verify --lean "$folder/$1.export.lean" "$language/$1.wax" >"$modules/$1.said" 2>&1; }
 # a program's emitted module, <program>.mod.wasm; the kernel files it uses are the ones beside the compiler, so the types module and
 # the program share one copy of them, as in the export
 module_emitted() {
@@ -71,6 +73,18 @@ shipped_read() {
 	printf '%s\n' 'import decoded' 'import terms_forms' 'import shipped_tags' 'namespace Language.Wasm' 'open Language.Forms' 'variable [Hosted]' \
 		"compiled_functions shipped \"verify.wasm\" with \"$library\" of Shipped" 'compiled_looked shipped_compiles : shipped.program' 'end Language.Wasm' >"$modules/shipped_code.lean"
 	parts_read shipped shipped_compiles shipped.program
+}
+# the shared modules those of the folder stand on, read against this program's own forms
+shared_modules() {
+	local added=yes module shared
+	while [ "$added" ]; do
+		added=
+		for module in $(sed -nE 's/^import //p' "$modules"/*.lean | sort -u); do
+			for shared in kernel wasm; do
+				[ -f "$modules/$module.lean" ] || [ ! -f "$language/$shared/$module.lean" ] || { cp "$language/$shared/$module.lean" "$modules/"; added=yes; }
+			done
+		done
+	done
 }
 # every module of the folder built after those it imports; what Lean says of one is in <module>.said
 modules_built() (
