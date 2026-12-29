@@ -30,6 +30,10 @@ slotted(f: Frame, key: text, type: list<int>, name: text = "") as Placed := {
 	f.slots += [Placed(key, #f.slots, type, [], yes, name)]
 	f.slots.last
 }
+# a slot of the frame's own, no name's
+fresh_slot(f: Frame, type: list<int>) as Placed := slotted(f, "slot ${#f.slots}", type)
+# the frame's slot of this key, taken the first time
+kept_slot(f: Frame, key: text, type: list<int>) as int := (placed_by_key(f.slots, key) ?? slotted(f, key, type)).index
 # A function is placed by its signature from the typing stage, so calls can find it before its body is emitted.
 function_placed(form: Define, p: Emission) as Placed := match form {
 	Define(name, parameters, body) => {
@@ -39,8 +43,7 @@ function_placed(form: Define, p: Emission) as Placed := match form {
 		if placed_by_key(p.functions, function_place) != ø {
 			refused(name, "the typing stage wrote two definitions of this function for one type")
 		}
-		results = if valued(signed) then [signed] else []
-		placed = filed(p.functions, Placed(function_place, reserved_function(p.m, types, results), signed, types))
+		placed = filed(p.functions, Placed(function_place, reserved_function(p.m, types, results_of(signed)), signed, types))
 		named_function(p.m, placed.index, header_line(form))
 		word = runtime_word(text(declared_name(name)), items_of(parameters).map(parameter => type_given(parameter)))
 		if word != ø { p.helpers[word!] = placed.index }
@@ -82,8 +85,8 @@ only_computes(effects: text) as bool := EFFECT_ORDER.all(effect => effect in COM
 kept_once(value: Code, type: list<int>, p: Emission) as Code := {
 	kept = added_global(p.m, type, MUTABLE, default_of(type))
 	computed = added_global(p.m, I32, MUTABLE, i32_const(0))
-	read = instruction(GLOBAL_GET, [kept])
-	Code(type, instruction(GLOBAL_GET, [computed]) + IF + block_type(type) + read + ELSE + value.instructions + instruction(GLOBAL_SET, [kept]) + i32_const(1) + instruction(GLOBAL_SET, [computed]) + read + END)
+	read = global_get(kept)
+	Code(type, global_get(computed) + IF + block_type(type) + read + ELSE + value.instructions + global_set(kept) + i32_const(1) + global_set(computed) + read + END)
 }
 # A function kept in place is emitted only where it is taken as a value.
 in_place_function(key: text, p: Emission) as Placed? := {
@@ -123,8 +126,7 @@ signature_test_function(parts: FunctionType, p: Emission) as int := {
 held_value(type: Term, at: Node, p: Emission) as list<int> := held_in_any(type, at, p).taken
 # A wasm function takes a frame and body, with the body's value as its result; this returns its index.
 function_of(m: WasmModule, parameters: list<list<int>>, body: Code, f: Frame) as int := {
-	results = if valued(body.type) then [body.type] else []
-	added_function(m, parameters, results, f.slots[f.parameter_count ..].map(slot => slot.type), body.instructions)
+	added_function(m, parameters, results_of(body.type), f.slots[f.parameter_count ..].map(slot => slot.type), body.instructions)
 }
 
 # A parameter's type comes from the typing stage.
@@ -148,13 +150,13 @@ call_code(form: Node, called: Node, arguments: list<Node>, p: Emission, f: Frame
 	passed = arguments.flat_map(argument => code(argument, p, f).instructions)
 	# a call into a compiled module leaves its caller's frame, whose line an error names (wiki/Error.md)
 	if last and function.type == f.signed and (compiled(form, p) or not compiled(definer_of(called) ?? called, p)) { return Code(NEVER, passed + instruction(RETURN_CALL, [function.index])) }
-	finished(Code(function.type, passed + instruction(CALL, [function.index])))
+	finished(Code(function.type, passed + direct_call(function.index)))
 }
 /* a call of a function of no parameters whose body is a constant, `LIMIT := 3`, is that constant, a text built once in a
    global: evaluating a constant again gives the same value (wiki/charged.md), and a text is never changed in place */
 constant_called(body: Node?, p: Emission) as Code? := {
 	given = body ?? return ø
-	constant(given, p.m) ?? constant_global(fixed_text(given, p.m) ?? return ø, p)
+	constant(given, p.m) ?? constant_global(literal(given, p.m) ?? return ø, p)
 }
 /* A function whose body is only a primitive of its parameters in their order, `byte_at(t, at) := prim array.get_u(t,
    at)`: a call compiles to its arguments, then the primitive in place, as a

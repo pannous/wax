@@ -131,6 +131,13 @@ machine_word(n: int) as int := {
 f64_const(x: float) as list<int> := F64_CONST + little_endian(float_bits(x), 8)
 local_get(local: int) as list<int> := instruction(LOCAL_GET, [local])
 local_set(local: int) as list<int> := instruction(LOCAL_SET, [local])
+global_get(index: int) as list<int> := instruction(GLOBAL_GET, [index])
+global_set(index: int) as list<int> := instruction(GLOBAL_SET, [index])
+struct_get(struct: int, field: int) as list<int> := instruction(STRUCT_GET, [struct, field])
+struct_new(struct: int) as list<int> := instruction(STRUCT_NEW, [struct])
+direct_call(function: int) as list<int> := instruction(CALL, [function])
+# A jump to the end or the start of the block so many labels out.
+branch_out(labels: int) as list<int> := instruction(BRANCH, [labels])
 # A null reference of a heap type, `ref.null any`.
 null_of(heap_type: list<int>) as list<int> := REF_NULL + heap_type
 
@@ -330,13 +337,13 @@ added_text(m: WasmModule, bytes: list<int>) as int := made_once(m.text_places, b
    past the slots the modules started before it took (WasmModule.slots_from) */
 function_reference(m: WasmModule, index: int) as list<int> := {
 	if m.slots_from < 0 { m.slots_from = added_global(m, I32, MUTABLE, i32_const(0)) }
-	instruction(GLOBAL_GET, [m.slots_from]) + i32_const(index_where(m.referenced, each => each == index) - 1) + I32_ADD
+	global_get(m.slots_from) + i32_const(index_where(m.referenced, each => each == index) - 1) + I32_ADD
 }
 /* A global of that type holding a constant: built once at start by the instructions, which a constant expression could
    not hold (a text copied from its segment), so it is mutable to wasm alone: its index */
 constant_built(m: WasmModule, type: list<int>, instructions: list<int>) as int := {
 	index = added_global(m, type, MUTABLE, default_of(type))
-	m.constants_built += instructions + instruction(GLOBAL_SET, [index])
+	m.constants_built += instructions + global_set(index)
 	index
 }
 /* the start of a module: for the functions it refers to, the shared table grown by their count, its old size the
@@ -344,8 +351,8 @@ constant_built(m: WasmModule, type: list<int>, instructions: list<int>) as int :
 started(m: WasmModule) := {
 	slots: list<int> = []
 	if m.referenced {
-		slots = REF_NULL + FUNCREF + i32_const(#m.referenced) + TABLE_GROW + [0] + instruction(GLOBAL_SET, [m.slots_from])
-		slots += instruction(GLOBAL_GET, [m.slots_from]) + i32_const(0) + i32_const(#m.referenced) + TABLE_INIT + [0, 0]
+		slots = REF_NULL + FUNCREF + i32_const(#m.referenced) + TABLE_GROW + [0] + global_set(m.slots_from)
+		slots += global_get(m.slots_from) + i32_const(0) + i32_const(#m.referenced) + TABLE_INIT + [0, 0]
 	}
 	if slots or m.constants_built { m.start = added_function(m, [], [], [], slots + m.constants_built) }
 }

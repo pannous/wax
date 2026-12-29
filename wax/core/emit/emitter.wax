@@ -79,7 +79,7 @@ emitted(erased: Block, file: text, exports: list<text> = [], memory: MemoryLayou
 	init = function_of(m, [], Code([], dropped(code(Block(statements.take(#statements - #shown)), p, run))), run)
 	exported(m, INIT_EXPORT, FUNCTION_KIND, init)
 	f = Frame()
-	body = instruction(CALL, [init]) + dropped(code(Block(shown), p, f))
+	body = direct_call(init) + dropped(code(Block(shown), p, f))
 	run_body = function_of(m, [], Code([], body), f)
 	exported(m, MAIN_EXPORT, FUNCTION_KIND, if #m.tags + #m.tag_imports == 0 then run_body else uncaught_ended(run_body, p))
 	functions_exported(statements, exports, p)
@@ -133,7 +133,7 @@ known_layout(type: Term, p: Emission, at: Node? = ø) as list<int> := known_layo
 # A constant value is read from the global built with it at start, with one global for equal instructions.
 constant_global(value: Code, p: Emission) as Code := {
 	slot = made_once(p.constants, "${value.instructions}", () => constant_built(p.m, value.type, value.instructions))
-	Code(value.type, instruction(GLOBAL_GET, [slot]))
+	Code(value.type, global_get(slot))
 }
 # The function being emitted holds its parameters, then its locals, each a Placed numbered as wasm numbers them.
 class Frame {
@@ -181,8 +181,8 @@ code(form: Node, p: Emission, f: Frame, last: bool = no) as Code := {
 		For(place, count, body) => for_code(form, place, count, body, p, f)
 		Case(subject, arms) => case_code(form, code(subject, p, f), arms, p, f)
 		Return(value) => return_code(form, value, p, f)
-		Break() => Code(NEVER, instruction(BRANCH, [jump(form, f, Exit)]))
-		Continue() => Code(NEVER, instruction(BRANCH, [jump(form, f, Next)]))
+		Break() => Code(NEVER, branch_out(jump(form, f, Exit)))
+		Continue() => Code(NEVER, branch_out(jump(form, f, Next)))
 		List(entries, Curly, separator) => map_code(form, entries, p, f)
 		List(items, Square, separator) => Code(layout(form, p), list_made(type_of(form), items.map(each => code(each, p, f)), p))
 		Get(subject, key) => {
@@ -213,8 +213,6 @@ block_code(statements: list<Node>, p: Emission, f: Frame, last: bool = no) as Co
 		if is_in_place(definition) and file_of(defined_name(definition)) != p.source {
 			p.in_place[function_key(definition)] = definition
 		} else { function_placed(definition, p) }
-	}
-	for definition in statements.filter(s => s is Define) {
 		match definition {
 			Define(name, parameters, body) => {
 				if items_of(parameters) is empty { p.bodies_of_none[function_key(definition)] = body }
@@ -264,7 +262,7 @@ try_code(form: Node, body: Node, handler: Node, p: Emission, f: Frame) as Code :
 		type = typed_layout(form, p)
 		result_block = block_type(type)
 		catch_opened = BLOCK + raised_block(p)
-		caught = catch_opened + try_table(result_block, raised_tag(p), 0, kept(tried, type)) + instruction(BRANCH, [1]) + END
+		caught = catch_opened + try_table(result_block, raised_tag(p), 0, kept(tried, type)) + branch_out(1) + END
 		# where neither the body nor the handler finishes, neither does the try
 		finished(Code(if tried.type == NEVER and instead.type == NEVER then NEVER else type, BLOCK + result_block + caught + raised_taken(name, wanted, error.index, p, f) + kept(instead, type) + END))
 	}
@@ -291,8 +289,8 @@ uncaught_ended(run_body: int, p: Emission) as int := {
 	exported(p.m, RUN_EXPORT, FUNCTION_KIND, run_body)
 	ended = helper(p, UNCAUGHT_EXPORT, uncaught)
 	exported(p.m, UNCAUGHT_EXPORT, FUNCTION_KIND, ended)
-	raise_tried = BLOCK + raised_block(p) + try_table(VOID_BLOCK, raised_tag(p), 0, instruction(CALL, [run_body])) + RETURN + END
-	added_function(p.m, [], [], [], raise_tried + extra_dropped(p) + instruction(CALL, [ended]))
+	raise_tried = BLOCK + raised_block(p) + try_table(VOID_BLOCK, raised_tag(p), 0, direct_call(run_body)) + RETURN + END
+	added_function(p.m, [], [], [], raise_tried + extra_dropped(p) + direct_call(ended))
 }
 /* the type of the block a raise is caught into, the values its tag carries; the value on top, dropped where only the
    text beneath is wanted */
@@ -314,6 +312,8 @@ missing_code(form: Node, p: Emission) as Code := {
 	if is_reference(type) then Code(type, null_of(heap_of(type))) else missing_value(p.m)
 }
 valued(type: list<int>) as bool := not type is empty and type != NEVER
+# the results of a wasm function whose value has this layout
+results_of(type: list<int>) as list<list<int>> := if valued(type) then [type] else []
 
 /* A loop: its condition tested before each run of its body, the loop left when it is no. It has no value.
      block (exit)  loop (next)  condition, not, br_if exit; body; br next  end  end */
@@ -324,18 +324,18 @@ while_code(form: Node, condition: Node, body: Node, p: Emission, f: Frame) as Co
 loop_code(form: Node, leaves: () -> list<int>, step: list<int>, body: Node, p: Emission, f: Frame) as list<int> := {
 	looped(labelled(f, [Exit, Next], () => {
 		left = leaves() + instruction(BRANCH_IF, [jump(form, f, Exit)])
-		Code([], left + step + dropped(code(body, p, f)) + instruction(BRANCH, [jump(form, f, Next)]))
+		Code([], left + step + dropped(code(body, p, f)) + branch_out(jump(form, f, Next)))
 	}).instructions)
 }
 
 /* A counted loop: the count held in the frame, the place counted up before the body, so `continue` moves on; it has no
    value */
 for_code(form: Node, place: Node, count: Node, body: Node, p: Emission, f: Frame) as Code := {
-	last = slotted(f, "count in slot ${#f.slots}", I64)
+	last = fresh_slot(f, I64).index
 	at = variable_of(place, p, f) ?? added_variable(place, I64, p, f)
-	count_set = code(count, p, f).instructions + local_set(last.index) + i64_const(0) + kept(at) + DROP
+	count_set = code(count, p, f).instructions + local_set(last) + i64_const(0) + kept(at) + DROP
 	step_code = fetched(at) + i64_const(1) + I64_ADD + kept(at) + DROP
-	Code([], count_set + loop_code(form, () => fetched(at) + local_get(last.index) + I64_GE_S, step_code, body, p, f))
+	Code([], count_set + loop_code(form, () => fetched(at) + local_get(last) + I64_GE_S, step_code, body, p, f))
 }
 
 /* The function left with a value, or with none for a bare return of a function that gives nothing (`return ø` of a

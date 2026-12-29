@@ -47,7 +47,7 @@ text_type(m: WasmModule) as int := {
 bytes_type(m: WasmModule) as int := added_type(m, array_type(field_type(I8, MUTABLE)))
 # A text made of a new array of bytes on the stack, from its start, `count` long, shared by no other text.
 text_of_bytes(m: WasmModule, count: list<int>) as list<int> := {
-	i32_const(0) + count + i32_const(0) + instruction(STRUCT_NEW, [text_type(m)])
+	i32_const(0) + count + i32_const(0) + struct_new(text_type(m))
 }
 /* the wasm type of a text's value: a reference to its bytes, null where it is missing; or the address of its bytes in
    the memory */
@@ -134,7 +134,7 @@ compound_layout(type: Term, at: Node?, m: WasmModule, records: Records) as list<
 		addressed = function_value_parts(type) != ø or function_parts(type) != ø or base_of_optional(type) != ø
 		return if addressed then I32 else layout_refused(type, at, MEMORY_NO_LAYOUT)
 	}
-	index = list_index(type, m, records) ?? function_value_index(type, m, records) ?? signature_value_index(type, m, records) ?? map_index(type, m, records)
+	index = list_index(type, m, records) ?? function_value_index(type, m, records) ?? (if function_parts(type) != ø then signature_struct(m) else map_index(type, m, records))
 	# a generic record's value, `Stack<int>`, is laid out as its record, its letters' fields any values
 	if index != ø then nullable(index)
 	else optional_layout(type, m, records) ?? (if declared_by(type) != ø then word_layout(head(type), m, records) else ø)
@@ -225,10 +225,6 @@ function_value_index(type: Term, m: WasmModule, records: Records) as int? := {
    function and what it captures, ø for a type that is no signature. Every function of one signature has one wasm type,
    its captures first as an anyref, then its parameters, giving its result. */
 enum SignaturePart { Function, Captures }
-signature_value_index(type: Term, m: WasmModule, records: Records) as int? := {
-	parts = function_parts(type)
-	if parts == ø then ø else signature_struct(m)
-}
 # A value of any signature holds a reference to its function beside what it captures.
 signature_struct(m: WasmModule) as int := function_base(m) + 1
 /* the type every function value's extends, so a test of an any tells a function value: declared in one recursion group
@@ -329,10 +325,10 @@ enum_base(m: WasmModule) as int := {
 enum_layout(m: WasmModule) as list<int> := memory_layout(m, ENUM_TYPE) ?? nullable(enum_base(m))
 # An enum's case with no fields is its tag alone.
 plain_enums(m: WasmModule) as bool := memory_layout(m, ENUM_TYPE) != ø
-tagged(m: WasmModule) as list<int> := if plain_enums(m) then [] else instruction(STRUCT_GET, [enum_base(m), 0])
+tagged(m: WasmModule) as list<int> := if plain_enums(m) then [] else struct_get(enum_base(m), 0)
 # the field `at` of a case's own fields, after its record's, of the value on the stack cast to the case's struct
 case_field_read(cast: int, record: Record, at: int) as list<int> := {
-	heap_instruction(REF_CAST_NULL, cast) + instruction(STRUCT_GET, [cast, at + #fields_of(record)])
+	heap_instruction(REF_CAST_NULL, cast) + struct_get(cast, at + #fields_of(record))
 }
 /* a field's type as its record lays it out: a field varying with the record's parameters, `item: T`, `items: list<T>`,
    holds any value, whatever its uses fill the parameter with */
@@ -349,11 +345,6 @@ case_struct_of(record: Record, case: Node, m: WasmModule, records: Records) as i
 	added_type(m, final_type(base, struct_type([TAG_FIELD] + fields)))
 }
 
-# a text literal's code, which a constant built at start may hold; ø for any other node
-fixed_text(n: Node, m: WasmModule) as Code? := match n {
-	Text(t) => text_literal(t, m)
-	_ => ø
-}
 # a text's bytes kept in a passive segment, copied into a new array where the program meets it
 text_literal(t: text, m: WasmModule) as Code := {
 	if m.memory != ø { return memory_text(t, m) }

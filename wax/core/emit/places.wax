@@ -59,7 +59,7 @@ struct_bytes(layouts: list<list<int>>) as int := aligned(fields_end(layouts), ma
    an instance with no fields takes no bytes but has an address past 0, which is ø. Otherwise, GC makes the struct. */
 struct_made(layouts: list<list<int>>, gc_struct: () -> int, p: Emission) as list<int> := {
 	if p.m.memory != ø then memory_struct_made(layouts, p)
-	else instruction(STRUCT_NEW, [gc_struct()])
+	else struct_new(gc_struct())
 }
 memory_struct_made(layouts: list<list<int>>, p: Emission) as list<int> := {
 	if layouts is empty then i32_const(0) + helper_call(p, text(MemoryTaken), memory_taking_function)
@@ -93,7 +93,7 @@ instance_code(form: Node, record: Record, items: list<Node>, p: Emission, f: Fra
 	})
 	if p.m.memory != ø { return Code(layout(form, p), filled + memory_struct_made(record_layouts(record, p), p)) }
 	tag_and_fields = i32_const(class_tag(record)) + filled
-	Code(layout(form, p), tag_and_fields + instruction(STRUCT_NEW, [struct_of(record, p.m, p.records)]))
+	Code(layout(form, p), tag_and_fields + struct_new(struct_of(record, p.m, p.records)))
 }
 given_value(field: Node) as Node := match field {
 	Key(name, Colon, value) => value
@@ -153,12 +153,12 @@ added_variable(name: Node, type: list<int>, p: Emission, f: Frame) as Placed := 
 }
 fetched(held: Placed) as list<int> := {
 	if held.local then local_get(held.index)
-	else instruction(GLOBAL_GET, [held.index])
+	else global_get(held.index)
 }
 # A stored value stays on the stack.
 kept(held: Placed) as list<int> := {
 	if held.local then instruction(LOCAL_TEE, [held.index])
-	else instruction(GLOBAL_SET, [held.index]) + fetched(held)
+	else global_set(held.index) + fetched(held)
 }
 # A bound name refers to a local, parameter, capture, global, function or library.
 binding_of(name: Node) as text := text(fact_of(name, BINDING) ?? refused(name, "this name reached the emitter unbound"))
