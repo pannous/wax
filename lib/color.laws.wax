@@ -2,7 +2,7 @@
 use color
 
 # every color of six hex digits, by its number
-opaque(n: nat): Color := color(n % 0x1000000)
+opaque(n: nat): Color := Color(0xFF000000 + n % 0x1000000)
 
 law opaque_alpha(n: nat): alpha_of(opaque(n)) == 255
 law clear_alpha(n: nat): alpha_of(with_alpha(opaque(n), 0)) == 0

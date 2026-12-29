@@ -9,7 +9,7 @@ law day_in_month(days: int): date_of_day(days).day <= days_in_month(date_of_day(
 # a week later is the same weekday, and 400 years later the same leap year
 law week_repeats(days: int): weekday(date_of_day(days + 7)) == weekday(date_of_day(days))
 law leap_repeats(year: int): is_leap_year(year + 400) == is_leap_year(year)
-law year_length(year: int): Date(year + 1, 1, 1) - Date(year, 1, 1) == (if is_leap_year(year) then 366 else 365)
+law year_length(year: int): day_of_year(Date(year, 12, 31)) == (if is_leap_year(year) then 366 else 365)
 
 # a time moved by a duration and back is the time, and the time between two instants leads from one to the other
 law moved_back(at: int, by: int): Instant(at) + Duration(by) - Duration(by) == Instant(at)
