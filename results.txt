@@ -1,0 +1,65 @@
+✓ verifies samples/laws/basic_laws.wax
+✓ verifies samples/proofs/fibonacci_sums.wax
+✓ verifies samples/proofs/no_largest.wax
+✓ verifies samples/proofs/by_named_laws.wax
+✓ verifies samples/proofs/sum_formula.wax
+✓ verifies samples/world/polymarket_odds.wax
+✓ verifies samples/hello/natural.wax
+✗ verifies samples/graphics/paint_function.wax: got 1 /home/user/wax/data/wax-tests/wax1-8bd49adf9558210c/bin/wax-seed/lib/host/native/gpu.wax line 569:9: this calls member_laid_out (line 589 of gpu.wax), which wax refuses: why = member_laid_out(layout, name, values[name])
+/home/user/wax/data/wax-tests/wax1-8bd49adf9558210c/bin/wax-seed/lib/host/native/gpu.wax line 1044:11: this calls values_laid_out (line 566 of gpu.wax), which wax refuses: layout = values_laid_out(values), expected 0 
+✓ verifies samples/graphics/webgpu.wax
+✓ verifies samples/graphics/gallery/tree.wax
+✓ verifies samples/sound/rhythm.wax
+✓ verifies lib/strsim.wax
+✓ verifies lib/wikipedia.wax
+✓ verifies lib/text.laws.wax
+✓ verifies lib/pga_draw.wax
+✓ verifies lib/classical.wax
+✗ verifies lib/laws.wax: got 1 trial: lib/laws.wax line 38:63: refused by argument type: no LawTrial takes (() -> bool, list<text>); the nearest:, expected 0 
+✓ verifies lib/hash.wax
+✓ verifies lib/symbolic.wax
+✓ verifies lib/toml.wax
+✓ verifies lib/scene.wax
+✓ verifies lib/process.wax
+✓ verifies lib/math.wax
+✓ verifies lib/money.wax
+✓ verifies lib/graphs.wax
+✓ verifies lib/storage.wax
+✓ verifies lib/native/SDL3.wax
+✓ verifies lib/extra/fast_decimals.wax
+✓ verifies wax/proofs/language/factorial.wax
+✓ verifies wax/proofs/sqrt2/helpers.wax
+— took 1566 s
+— ran to its end
+✓ verifies samples/proofs/odd_remainder.wax
+✓ verifies samples/proofs/yes_and_no.wax
+✓ verifies samples/proofs/by_computing.wax
+✓ verifies samples/proofs/double_is_even.wax
+✓ verifies samples/proofs/doubling.wax
+✓ verifies samples/functions/sudoku.wax
+✓ verifies samples/geometry/pga_reflect.wax
+✓ verifies samples/physics/usd_bodies.wax
+✓ verifies samples/graphics/paint_text_gpu.wax
+✓ verifies samples/graphics/gaussian_splats.wax
+✓ verifies samples/apps/site_generator.wax
+✓ verifies lib/map.wax
+✓ verifies lib/polynomials.wax
+✓ verifies lib/math.laws.wax
+✓ verifies lib/slugs.wax
+✓ verifies lib/code.wax
+✓ verifies lib/markdown.wax
+✓ verifies lib/diff.wax
+✓ verifies lib/json.wax
+✓ verifies lib/wgsl.wax
+✓ verifies lib/geometry.wax
+✓ verifies lib/logic.wax
+✓ verifies lib/random.wax
+✓ verifies lib/ordering.wax
+✓ verifies lib/net.wax
+✓ verifies lib/host/native/window.wax
+✓ verifies lib/lsp/lsp.wax
+✓ verifies lib/dev/server.wax
+✓ verifies lib/native/js.wax
+✓ verifies wax/proofs/language/loops.wax
+— took 1866 s
+— ran to its end
