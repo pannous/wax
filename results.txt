@@ -1,0 +1,173 @@
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 9 s
+— ran to its end
+  lib/classical.wax # excluded_middle: Axiom
+  lib/logic.laws.wax # and_swap: Untested
+  lib/logic.proof.wax # and_swap: Proved
+  lib/logic.wax # proposition_extensionality: Axiom
+  lib/math.laws.wax # lcm_zero: Proved
+  lib/math.laws.wax # clamp_above_low: Proved
+  lib/math.laws.wax # clamp_below_high: Proved
+  lib/math.laws.wax # sign_bounded: Proved, rests on *, word_float, float_of_bits, -
+  lib/path.laws.wax # join_nothing: Tested
+  lib/path.laws.wax # join_absolute: Tested
+  lib/path.laws.wax # dirname_joined: Tested
+  lib/path.laws.wax # basename_joined: Tested
+  lib/path.laws.wax # name_parts: Tested
+  lib/path.laws.wax # normalize_twice: Tested
+  lib/path.laws.wax # relative_to_itself: Tested
+  lib/text.laws.wax # repeat_zero: Proved
+  lib/text.laws.wax # repeat_once: Tested
+  lib/text.laws.wax # prefix_removed: Tested
+  lib/text.laws.wax # suffix_removed: Tested
+  lib/text.laws.wax # pad_left_width: Tested
+  lib/text.laws.wax # pad_right_width: Tested
+  lib/text.laws.wax # center_width: Tested
+  lib/text.laws.wax # pad_left_long: Tested
+  lib/text.laws.wax # pad_right_long: Tested
+  lib/text.laws.wax # center_long: Tested
+  lib/text.laws.wax # truncate_width: Tested
+  lib/text.laws.wax # truncate_short: Tested
+  lib/text.laws.wax # mirrored_palindrome: Tested
+  lib/text.laws.wax # never_upper_and_lower: Tested
+  lib/text.laws.wax # joined_split: Tested
+  lib/text.laws.wax # quoted_read: Tested
+  lib/text.laws.wax # cursor_start: Tested
+  lib/text.laws.wax # /home/user/wax/data/wax-tests/wax1-54525339d1d9d3a0/bin/wax-seed/types/texts.wax line 12:26: #it == 1 is checked when the program runs: char(t: text) as char := t
+  lib/text.laws.wax # law quoted_read: typing gave the kernel no term of it, the kernel only assumes unescaped ((State Div Fail)), so a proof cannot compute it
+  samples/laws/basic_laws.wax # square(-x) == square(x), for every x: int: Proved
+  samples/laws/basic_laws.wax # combined(a, b) == combined(b, a), for every a: int, b: int: Proved
+  samples/laws/basic_laws.wax # combined(a, combined(b, c)) == combined(combined(a, b), c), for every a: int, b: int, c: int: Proved
+  samples/laws/basic_laws.wax # twice(x) == 2 * x, for every x: int: Proved
+  samples/laws/project_laws.wax # square_symmetry: Proved
+  samples/proofs/by_computing.wax # four: Proved
+  samples/proofs/by_computing.wax # double_three: Proved
+  samples/proofs/by_named_laws.wax # add_zero: Proved
+  samples/proofs/by_named_laws.wax # add_commutes: Proved
+  samples/proofs/by_named_laws.wax # again: Proved
+  samples/proofs/by_named_laws.wax # swap: Proved
+  samples/proofs/distance.wax # never_negative: Proved
+  samples/proofs/distance.wax # same_for_minus: Proved
+  samples/proofs/distance.wax # at_least_x: Proved
+  samples/proofs/divisor_sum.wax # divisor_sum: Proved
+  samples/proofs/double_is_even.wax # double_even: Proved
+  samples/proofs/doubling.wax # double(n) == n + n, for every n: nat: Proved
+  samples/proofs/fibonacci_sums.wax # sum_of_two: Proved
+  samples/proofs/fibonacci_sums.wax # never_falls: Proved
+  samples/proofs/fibonacci_sums.wax # all_so_far: Proved
+  samples/proofs/helpers.wax # substitution: Proved
+  samples/proofs/helpers.wax # coprime: Axiom
+  samples/proofs/helpers.wax # Real: Axiom
+  samples/proofs/helpers.wax # in: Axiom
+  samples/proofs/helpers.wax # √: Axiom
+  samples/proofs/helpers.wax # /: Axiom
+  samples/proofs/helpers.wax # ==: Axiom
+  samples/proofs/helpers.wax # ==: Axiom
+  samples/proofs/helpers.wax # reduced_fraction: Axiom
+  samples/proofs/helpers.wax # squaring: Axiom
+  samples/proofs/helpers.wax # multiplication: Axiom
+  samples/proofs/helpers.wax # two_x_is_even: Proved
+  samples/proofs/helpers.wax # even_square: Axiom
+  samples/proofs/helpers.wax # definition_of_even: Axiom
+  samples/proofs/helpers.wax # cancellation: Axiom
+  samples/proofs/helpers.wax # even_divisor: Proved
+  samples/proofs/helpers.wax # common_factor: Axiom
+  samples/proofs/implication.wax # itself: Proved
+  samples/proofs/implication.wax # applied: Proved
+  samples/proofs/implication.wax # chained: Proved
+  samples/proofs/joined_chains.wax # nothing_added: Proved
+  samples/proofs/joined_chains.wax # lengths_add: Proved
+  samples/proofs/leaves_and_branches.wax # one_more_leaf: Proved
+  samples/proofs/mirrored_tree.wax # mirrored_twice: Proved
+  samples/proofs/no_largest.wax # no_largest: Proved
+  samples/proofs/odd_numbers.wax # square_of_odds: Proved
+  samples/proofs/odd_remainder.wax # odd_remainder: Proved
+  samples/proofs/odd_remainder.wax # twice_plus_one_is_odd: Proved
+  samples/proofs/order.wax # widened: Proved
+  samples/proofs/order.wax # in_a_row: Proved
+  samples/proofs/order.wax # between: Proved
+  samples/proofs/rock_paper_scissors.wax # around: Proved
+  samples/proofs/rock_paper_scissors.wax # no_draw: Proved
+  samples/proofs/root_two.wax # root_two: Tested
+  samples/proofs/safe_condition.wax # never_negative: Proved
+  samples/proofs/safe_condition.wax # next_is_positive: Proved
+  samples/proofs/safe_optimizer.wax # added_right: Proved
+  samples/proofs/safe_optimizer.wax # same_value: Proved
+  samples/proofs/step_by_step.wax # add_zero: Proved
+  samples/proofs/step_by_step.wax # add_commutes: Proved
+  samples/proofs/step_by_step.wax # swap_steps: Proved
+  samples/proofs/sum_formula.wax # gauss: Proved
+  samples/proofs/traffic_light.wax # round: Proved
+  samples/proofs/traffic_light.wax # always_changes: Proved
+  samples/proofs/traffic_light.wax # warned_first: Proved
+  samples/proofs/yes_and_no.wax # twice_not: Proved
+  samples/proofs/yes_and_no.wax # de_morgan: Proved
+  samples/proofs/yes_and_no.wax # either_way: Proved
+  samples/proofs/√2_irrational.wax # √2 ∉ ℚ: Proved, rests on in, √, ==, /, coprime, reduced_fraction, ==, squaring, multiplication, even_square, definition_of_even, cancellation, common_factor
+  wax/laws/types/algebra.wax # add_commutes: Proved
+  wax/laws/types/algebra.wax # add_associative: Proved
+  wax/laws/types/algebra.wax # add_zero: Proved
+  wax/laws/types/algebra.wax # add_negative: Proved
+  wax/laws/types/algebra.wax # multiply_commutes: Proved
+  wax/laws/types/algebra.wax # multiply_one: Proved
+  wax/laws/types/algebra.wax # multiply_over_add: Proved
+  wax/laws/types/algebra.wax # order_total: Proved
+  wax/laws/types/algebra.wax # order_antisymmetric: Proved
+  wax/laws/types/algebra.wax # abs_nonnegative: Proved
+  wax/laws/types/algebra.wax # abs_negative: Proved
+  wax/laws/types/algebra.wax # min_max_sum: Proved
+  wax/laws/types/prelude.wax # truncated_identity: Proved
+  wax/laws/types/prelude.wax # euclidean_identity: Proved
+  wax/laws/types/prelude.wax # remainder_nonnegative: Proved
+  wax/laws/types/prelude.wax # remainder_below: Tested
+  wax/proofs/language/factorial.wax # one: Proved
+  wax/proofs/language/factorial.wax # same: Tested
+  wax/proofs/language/levels.wax # zero_is_zero: Proved
+  wax/proofs/language/levels.wax # successor_never_zero: Proved
+  wax/proofs/language/levels.wax # function_into_proposition: Proved
+  wax/proofs/language/levels.wax # one_below_two: Proved
+  wax/proofs/language/levels.wax # parameter_decides: Proved
+  wax/proofs/language/levels.wax # zero_at_most_itself: Tested
+  wax/proofs/language/levels.wax # zero_equals_itself: Proved
+  wax/proofs/language/loops.wax # summed_skips_three: Proved
+  wax/proofs/language/loops.wax # first_square: Tested
+  wax/proofs/language/loops.wax # triangle_skips_three: Proved
+  wax/proofs/language/loops.wax # ten_bits: Tested
+  wax/proofs/language/loops.wax # six_divides: Tested
+  wax/proofs/language/squares.wax # four_squares: Tested
+  wax/proofs/language/squares.wax # second_of_three: Tested
+  wax/proofs/language/squares.wax # one_changed: Tested
+  wax/proofs/language/squares.wax # law one_changed: typing gave the kernel no term of it, the kernel only assumes changed ((State Fail)), so a proof cannot compute it
+  wax/proofs/sqrt2/helpers.wax # coprime: Axiom
+  wax/proofs/sqrt2/helpers.wax # Real: Axiom
+  wax/proofs/sqrt2/helpers.wax # in: Axiom
+  wax/proofs/sqrt2/helpers.wax # √: Axiom
+  wax/proofs/sqrt2/helpers.wax # /: Axiom
+  wax/proofs/sqrt2/helpers.wax # ==: Axiom
+  wax/proofs/sqrt2/helpers.wax # ==: Axiom
+  wax/proofs/sqrt2/helpers.wax # reduced_fraction: Axiom
+  wax/proofs/sqrt2/helpers.wax # squaring: Axiom
+  wax/proofs/sqrt2/helpers.wax # multiplication: Axiom
+  wax/proofs/sqrt2/helpers.wax # two_x_is_even: Axiom
+  wax/proofs/sqrt2/helpers.wax # even_square: Axiom
+  wax/proofs/sqrt2/helpers.wax # definition_of_even: Axiom
+  wax/proofs/sqrt2/helpers.wax # substitution: Axiom
+  wax/proofs/sqrt2/helpers.wax # cancellation: Axiom
+  wax/proofs/sqrt2/helpers.wax # even_divisor: Axiom
+  wax/proofs/sqrt2/helpers.wax # common_factor: Axiom
+  wax/proofs/sqrt2/√2_irrational.wax # √2 ∉ ℚ: Proved, rests on in, √, ==, /, coprime, reduced_fraction, ==, squaring, multiplication, two_x_is_even, even_square, definition_of_even, cancellation, even_divisor, common_factor
+✓ 42 programs swept
+— took 1062 s
+— ran to its end
