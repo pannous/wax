@@ -148,6 +148,13 @@ enum Hue { Red, Green }
 given(T: Type, x: T) as T := x
 made(T: Type) as T := T()
 check("a class or an enum is given as a type", [given(Spot, Spot(1, 5)).y, made(Spot).y, if given(Hue, Green) == Green then 1 else 0], [5, 2, 1])
+# the given type is kept beside an argument that is checked at the call
+room(count: nat, T: Type) as list<T> := []
+names = room(3, text)
+names += ["a"]
+counts = room(2, int)
+counts += [4]
+check("a type given beside a checked argument is the result's type", [names == ["a"], counts == [4]], [yes, yes])
 # a result type that reads a parameter keeps its items' type at the call
 zeroed(n: nat): n * int := (n * int)()
 check("a result n * int is a list of ints", [zeroed(3), zeroed(2) + [zeroed(1)#1]], [[0, 0, 0], [0, 0, 0]])

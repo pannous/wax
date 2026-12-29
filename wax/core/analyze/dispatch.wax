@@ -75,10 +75,11 @@ dispatching(called: Node, definitions: list<Signature>, arguments: list<Node>, t
 			}
 		}
 	}
-	name = dispatcher_name(called, counted, types, s)
+	denoted = denoted_types(arguments)
+	name = dispatcher_name(called, counted, types, s, denoted)
 	# a dispatcher's own last choice takes the values as they are, never this dispatch again
 	if f != ø and f!.typed_function != ø and f!.typed_function!.function.key == place_key(name) { return ø }
-	dispatching_named(name, called, counted, types, s)
+	dispatching_named(name, called, counted, types, s, denoted)
 }
 /* a definition whose letter an argument of a known type binds, wanting that type where an any is given, `==(a: T, b: T)`
    given an any and a Light is ==(Light, Light), `#(m: map<K, V>, key: K)` of a map<text, int> and an any takes a text,
@@ -123,17 +124,18 @@ untaken_part(called: Node, counted: list<Signature>, type: Term, at: int, s: Typ
 		refused(called, "this may be given ${type_text(untaken)}, which no ${called} takes: define ${called} for ${type_text(untaken)}")
 	}
 }
-dispatcher_name(called: Node, counted: list<Signature>, types: list, s: TypingState) as Node := name_for("${called}(${types_text(types, yes)})", defined_name(define_of(counted#1, s)), called)
+# (a type given as an argument, the int of `made(3, int)`, is in the name, as each has a dispatcher of its own)
+dispatcher_name(called: Node, counted: list<Signature>, types: list, s: TypingState, denoted: list<Term?> = []) as Node := name_for("${called}(${types_text(types + denoted.compact, yes)})", defined_name(define_of(counted#1, s)), called)
 # The dispatching function of that name covers the definitions that take the number of arguments given; a body typed for its result that calls the word on such values makes it first.
-dispatching_named(name: Node, called: Node, counted: list<Signature>, types: list, s: TypingState) as Signature := {
+dispatching_named(name: Node, called: Node, counted: list<Signature>, types: list, s: TypingState, denoted: list<Term?> = []) as Signature := {
 	known = definition_keyed(place_key(name), s)
 	if known != ø { return known }
-	reads = parameters_of(name, types)
+	reads = parameters_of(name, types, denoted)
 	order = ranked(counted, types, s)
 	dispatch = Dispatch(called, name, order, types, reads)
 	generic = order.filter(definition => generic_place(definition, types, s) != ø)
 	results = dispatch_results(dispatch, s) + answering(dispatch, s).map(record => ANY_TERM as Term?)
-	if definition_keyed(place_key(name), s) != ø { return dispatching_named(name, called, counted, types, s) }
+	if definition_keyed(place_key(name), s) != ø { return dispatching_named(name, called, counted, types, s, denoted) }
 	made = dispatcher_made(if generic is empty then name else with_fact(name, OPEN_CHOICES, True), reads, dispatch_body(dispatch, s), results, s)
 	if generic is not empty { s.dispatches.add(dispatch) }
 	made
@@ -325,10 +327,11 @@ made_once(name: Node, types: list, results: list<Term?>, body: (list<Node>) -> N
 	reads = parameters_of(name, types)
 	dispatcher_made(name, reads, body(reads), results, s)
 }
-# A dispatching function's body reads its parameters, x1 …, one of each type.
-parameters_of(name: Node, types: list) as list<Node> := (1 to #types).map(at => {
+# A dispatching function's body reads its parameters, x1 …, one of each type, one given a type as that type.
+parameters_of(name: Node, types: list, denoted: list<Term?> = []) as list<Node> := (1 to #types).map(at => {
 	parameter = name_for(PARAMETER_WORD + text(at), name)
-	with_type_of(with_fact(with_binding(parameter, DefinitionKind.Parameter), DEFINED_AT, parameter), types#at)
+	read = with_type_of(with_fact(with_binding(parameter, DefinitionKind.Parameter), DEFINED_AT, parameter), types#at)
+	if denoted is empty or denoted#at == ø then read else with_fact(read, DENOTES, type_fact(denoted#at!))
 })
 /* The dispatching function, kept with the typing stage's definitions and placed with the program's functions; its
    result written when every choice writes its own, so a choice calling back through the dispatch finds it */
