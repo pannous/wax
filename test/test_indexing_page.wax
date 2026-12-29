@@ -30,3 +30,4 @@ check("a text's too", ["abc"[-1], "abc"#-2], ["c", "b"])
 ends[-1] = 33
 ends#-3 = 11
 check("and is set from the end", ends, [11, 20, 33])
+check("a text's bare index_of counts as find does", "hello".index_of("l"), 3)
