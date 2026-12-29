@@ -23,6 +23,10 @@ SCRIPTS_AT := "web/playground"
 LIBRARY_AT := "web/playground/wax-lib"
 # C's functions for the browser, libc.wasm, in this folder beside the scripts (host-foreign.js), for a program that calls C
 C_LIBRARY := "lib"
+# the C functions every program names (lib/foreign.wax), which the page answers without libc.wasm (host-foreign.js pointerWords)
+ANSWERED_BY_PAGE := ["strnlen", "memcpy"]
+# a function of C or its mathematics in the list a compiled program keeps of those it calls: library, library, name
+C_FUNCTION := "[cm]\t[cm]\t[A-Za-z0-9_]+"
 # the script that gives a static host's pages shared memory, read from the site's root
 ISOLATION_SCRIPT := "coi-serviceworker.js"
 # the page's own scripts, in the order they need each other; the program's worker takes the others itself
@@ -62,6 +66,9 @@ real_folder(folder: text) as text := command("cd ${quoted_path(folder)} && pwd -
 # the files a site has, at their paths in its folder
 site_files(folder: text) as list<text> := command("cd ${quoted_path(folder)} && find . -type f | sed 's|^\\./||'").trim().split("\n")
 
+# whether a compiled program calls C beyond what the page answers itself
+calls_c(module: text) as bool := command("LC_ALL=C grep -aoE '${C_FUNCTION}' ${quoted_path(module)}").trim().split("\n").map(line => line.split("\t").last).any(name => name != "" and not name in ANSWERED_BY_PAGE)
+
 # the program's site written into the folder; what stops it raises, the compiler's words
 site_built(program: text, folder: text) := {
 	scripts = quoted_path(script_folder())
@@ -72,7 +79,8 @@ site_built(program: text, folder: text) := {
 		command("rm -rf ${quoted_path(compiler)}")
 		raise e
 	}
-	command("cp -L ${quoted_path(compiler)}/types-*.wasm ${at}/${LIBRARY_AT}/ && rm -rf ${quoted_path(compiler)} && cp ${scripts}/*.js ${at}/${SCRIPTS_AT}/ && cp -R ${scripts}/${C_LIBRARY} ${at}/${SCRIPTS_AT}/ && cp ${scripts}/${ISOLATION_SCRIPT} ${at}/")
+	command("cp -L ${quoted_path(compiler)}/types-*.wasm ${at}/${LIBRARY_AT}/ && rm -rf ${quoted_path(compiler)} && cp ${scripts}/*.js ${at}/${SCRIPTS_AT}/ && cp ${scripts}/${ISOLATION_SCRIPT} ${at}/")
+	if calls_c("${folder}/${SITE_MODULE}") { command("cp -R ${scripts}/${C_LIBRARY} ${at}/${SCRIPTS_AT}/") }
 	tags = PAGE_SCRIPTS.map(script => "<script src=\"${SCRIPTS_AT}/${script}\"></script>").join("")
 	write("${folder}/index.html", INDEX_PAGE.replace("TITLE", basename(program).replace(SOURCE_EXTENSION, "")).replace("SCRIPTS", tags))
 	# the files the site has, so its scripts ask for no other (host-files.js)
