@@ -66,7 +66,7 @@ premises_unfolded(at: Entering) as Entering := {
 /* Read the loop of the function of this instance key, or of the top level, under Γ where typing read it, so the terms
    typing wrote are read as they are, as the provers read, so a comparison unfolds to the kernel's. Keep subtypes so the
    provers can read the condition. */
-loop_reading(loop: Node, key: text, by_key: map<text, TypedFunction>, s: TypingState) as Entering := proving_reading(s.gamma_at.get(loop_place(key, loop)) ?? raise "${LOOP_UNREAD} ${loop_place(key, loop)}", by_key)
+loop_reading(loop: Node, key: text, by_key: map<text, TypedFunction>, s: TypingState) as Entering := proving_reading((if by_key.has(key) then by_key[key].loops else s.gamma_at).get(declaration_place(loop)) ?? raise "${LOOP_UNREAD} ${declaration_place(loop)} of ${key}", by_key)
 # These are the loop's variables with types that no call changes in place.
 values_named(loop: Node, x: Entering) as list<Term> := nodes_in(loop).filter(n => unwrapped(n) is Symbol and unchanged_in_place(value_type(n))).map(n => binder_term(n, x)).compact()
 /* Check whether the loop calls a function value, a function that sets a captured variable or a global (State), or a

@@ -133,8 +133,7 @@ class TypingState {
 	around_of: map<text, TypedFunction> = {}
 	lambdas_at: map<text, list<text>> = {}
 	/* Γ where each function value is written, by its function's key: its checker and binders, which its body reads under;
-	   and where each while is, by its function's instance and its place, which the proof that it ends reads under
-	   (prove/loops.wax loop_reading) */
+	   and where each while of the top level is, by its place */
 	gamma_at: map<text, Entering> = {}
 	# the nodes still waiting past their function's close, read once more where every unknown settles (prove/waits.wax pending_resumed)
 	late: list<Pending> = []
@@ -195,8 +194,6 @@ instance_added(typed: TypedFunction, s: TypingState) := {
 	s.functions += [typed]
 	s.instances[typed.function.key] = instances_of(typed.function.key, s) + [typed]
 }
-# a while's key among the places Γ is kept at (gamma_at): its function's instance key and its place in the source
-loop_place(key: text, loop: Node) as text := "${key} ${declaration_place(loop)}"
 /* A name typing writes for a definer, with that definer's id: a λ its Fn's, a dispatcher its first candidate's, a
    dispatcher's parameters its own; the name tells it from the definer and its siblings */
 name_for(word: text, definer: Node, at: Node? = ø) as Node := with_fact(placed_like(symbol(word), at ?? definer), DEFINER, fact_of(definer, DEFINER) ?? refused(definer, VALUE_NAMED))
@@ -261,6 +258,8 @@ class TypedFunction {
 	unopened: text = ""
 	# Γ where its body starts (gamma_opened), opened at each typing of the body
 	gamma: Entering? = ø
+	# and where each while of its body is, by its place, which the proof that it ends reads under (prove/loops.wax loop_reading)
+	loops: map<text, Entering> = {}
 	# the nodes of its body whose terms wait, each read once more where it closes (prove/waits.wax postponed)
 	pending: list<Pending> = []
 }
@@ -404,7 +403,7 @@ typed_program(program: Block, from: Library, rules: KindRules, declared: list<Si
 # Γ, an obligation's and a function's, is this typing's, read no more once all have entered, so the typing is let go before emit
 gammas_released(s: TypingState) := {
 	for obligation in obligations { obligation.gamma = ø; obligation.within = ø }
-	for function in s.functions { function.gamma = ø }
+	for function in s.functions { function.gamma = ø; function.loops = {} }
 }
 # a function the typing stage wrote that no call names, each of its calls settled, is no function of the program; one a module exports stays
 uncalled_left(program: Node, s: TypingState) as Node := {
@@ -494,7 +493,7 @@ form_typed(n: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := ma
 	Prim(operation, arguments) => prim_typed(n, operation, arguments, s, f, expected)
 	While(condition, body) => {
 		given_anew(given_in(n, s), f)
-		if f.gamma != ø { s.gamma_at[loop_place(if f.typed_function == ø then PROGRAM_KEY else instance_key(f.typed_function!), n)] = f.gamma! }
+		if f.gamma != ø { (if f.typed_function == ø then s.gamma_at else f.typed_function!.loops)[declaration_place(n)] = f.gamma! }
 		loop_entered(n, f)
 		tested = condition_typed(condition, s, f)
 		typed = refitted(While(tested, looped(body, found(condition, tested, s, f).filter(finding => finding.arm == 1), s, f)), n)
