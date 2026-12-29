@@ -2,9 +2,33 @@
 use math
 
 law lcm_zero(a: int): lcm(a, 0) == 0
+law lcm_nonnegative(a: int, b: int): lcm(a, b) >= 0
+
+# every whole number is even or odd, never both
+law even_or_odd(n: int): is_even(n) or is_odd(n)
+law never_even_and_odd(n: int): not (is_even(n) and is_odd(n))
+law double_even(n: int): is_even(2 * n)
+law after_double_odd(n: int): is_odd(2 * n + 1)
 
 # clamp keeps a value between its bounds
 law clamp_above_low(x: int, low: int, high: int): low <= high implies low <= clamp(x, low, high)
 law clamp_below_high(x: int, low: int, high: int): low <= high implies clamp(x, low, high) <= high
+law clamp_inside(x: int, low: int, high: int): low <= x and x <= high implies clamp(x, low, high) == x
 
 law sign_bounded(x: float): abs(sign(x)) <= 1
+law sign_negative(x: float): sign(-x) == -sign(x)
+law lerp_start(a: float, b: float): lerp(a, b, 0) == a
+
+# isqrt is the largest whole number whose square is not above n
+law isqrt_low(n: nat): isqrt(n) * isqrt(n) <= n
+law isqrt_high(n: nat): n < (isqrt(n) + 1) * (isqrt(n) + 1)
+law square_is_square(n: int): is_square(n * n)
+
+law choose_none(n: int): choose(n, 0) == 1
+
+# the digits of a number read back are the number
+law digits_read(n: nat): from_base(to_base(n, 10), 10) == n
+
+# the bits both have and the bits either has make up the two numbers
+law bit_and_commutes(a: int, b: int): bit_and(a, b) == bit_and(b, a)
+law bit_and_or_sum(a: int, b: int): bit_and(a, b) + bit_or(a, b) == a + b
