@@ -589,6 +589,19 @@ def tagged_as (cases others : List Case) : List Case := cases.filterMap fun one 
 def classed_as (classes others : List Language.Forms.Class) : List Language.Forms.Class := classes.filterMap fun one =>
   (others.find? fun other => withoutPlaces other.word = withoutPlaces one.word ∧ other.fields = one.fields ∧ other.parts.map withoutPlaces = one.parts.map withoutPlaces).map fun other => { one with tag := other.tag }
 
+/-- The functions' names with their types named as these `types` are. Where a name says which of several types of one name is meant, `Own 374 26:7`, the numbers of the files are those of the program these
+    `types` are named by: the word and the place in the file say which it is. -/
+partial def placed_as (types : List String) (names : List (Nat × String)) : List (Nat × String) :=
+  let word (text : String) : String := ((text.splitOn "(").getLast!.splitOn "<").getLast!
+  let place (text : String) : String := (text.takeWhile fun c => c.isDigit ∨ c = ':').toString
+  let numbers := types.foldr (init := (∅ : Std.HashMap String String)) fun name found => match name.splitOn " " with
+    | [name, file, at_] => found.insert s!"{name} {at_}" file
+    | _ => found
+  let rec told : List String → List String
+    | name :: file :: at_ :: rest => name :: told ((if file.isNat then numbers[s!"{word name} {place at_}"]?.getD file else file) :: at_ :: rest)
+    | rest => rest
+  names.map fun (at_, name) => (at_, " ".intercalate (told (name.splitOn " ")))
+
 /-- The texts a form writes itself, its patterns' among them. -/
 partial def textsIn : Language.Forms.Form → List String
   | .text t => [t]
@@ -622,6 +635,9 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
     | some path => do
       let (library, names) ← read_module path
       pure (linked ((System.FilePath.mk path).fileName.getD path) library m names spelled (baseOfTable library) (baseOfTable m))
+  let cases ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr (List Case) (mkApp (mkConst ``List [0]) (mkConst ``Case)) (mkConst `Language.Forms.exported_cases)
+  let classes ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr (List Language.Forms.Class) (mkApp (mkConst ``List [0]) (mkConst ``Language.Forms.Class)) (mkConst `Language.Forms.exported_classes)
+  let spelled := placed_as (classes.map (·.word) ++ (cases.map (·.enum)).eraseDups) spelled
   let names := spelled.map fun (place, name) => (inModule name, place)
   /- a module may hold thousands of functions: each is found by its name and by its place at once -/
   let spelled_at := Std.HashMap.ofList spelled
@@ -638,8 +654,6 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let whole := Std.HashMap.ofList titles
   let short := Std.HashMap.ofList (titles.map Prod.swap)
   let program := rekeyed (fun key => whole.getD key key) program
-  let cases ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr (List Case) (mkApp (mkConst ``List [0]) (mkConst ``Case)) (mkConst `Language.Forms.exported_cases)
-  let classes ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr (List Language.Forms.Class) (mkApp (mkConst ``List [0]) (mkConst ``Language.Forms.Class)) (mkConst `Language.Forms.exported_classes)
   let (cases, classes) ← match other.map (·.getId) with
     | none => pure (cases, classes)
     | some other => do

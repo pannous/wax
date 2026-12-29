@@ -255,7 +255,7 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       (∀ arm ∈ arms, type.or_never arm.type) → (type = .never ∨ result.toList.length = type.size) →
       Compiled m size gives last labels slots [.fits subject patterns (arms.map (·.result))] [type] (one ++ .LOCAL_SET place :: code) between
   | sifts {result : Option valtype} {arms : List Arm} {full : Bool} : Compiled m size gives false labels slots [subject] [of] one between → of ≠ .nothing → between.unused place → place.toNat < size →
-      Sifts m.toSieving size place of result between full labels sieves arms code → (full = true → complete m.cases (Sieve.allApart sieves) of = true) → (full = false → type = .nothing) →
+      Sifts { m.toSieving with called } size place of result between full labels sieves arms code → (full = true → complete m.cases (Sieve.allApart sieves) of = true) → (full = false → type = .nothing) →
       (∀ arm ∈ arms, Compiled m size gives last arm.labels arm.slots [arm.result] [arm.type] arm.code arm.after) → (∀ arm ∈ arms, type.or_never arm.type) → (type = .never ∨ result.toList.length = type.size) →
       Compiled m size gives last labels slots [.sifts subject sieves (arms.map (·.result))] [type] (one ++ .LOCAL_SET place :: code) between
   | numbering : Compiled m size gives false labels slots [subject] [.enum enum] one between → numbers_all m.cases enum lowest patterns results = true →

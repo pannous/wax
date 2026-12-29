@@ -34,11 +34,15 @@ variable {functions : Array funcinst} {heap : Heap functions} {state state' : St
 
 /-! ### The code -/
 
-/-- Where a module has what its patterns ask, its functions with it: the one that takes a slice of such a list, and the one
-    that takes a value out of those of this case around it. -/
+/-- Where a module has what its patterns ask, its functions with it: those that take a slice of such a list, and those
+    that take a value out of those of this case around it. A module linked with its library has one of its own and the
+    library's; code is read by the one it calls. -/
 structure Sieving extends Places where
-  sliced : Ty → Option funcidx
-  unwraps : String → Option funcidx
+  slicing : Ty → List funcidx
+  unwrapping : String → List funcidx
+  called : List funcidx := []
+def Sieving.sliced (m : Sieving) (item : Ty) : Option funcidx := (m.slicing item).find? (· ∈ m.called)
+def Sieving.unwraps (m : Sieving) (word : String) : Option funcidx := (m.unwrapping word).find? (· ∈ m.called)
 
 /-- The code that reads an item, from the code that reads the list and the code that gives the item's place. -/
 def item_part (path : List instr) (made : Listing) (place : List instr) : List instr :=
@@ -373,7 +377,7 @@ theorem unwrapping_ends {made : Shape} {type : Ty} (ready : heap.ready s) (tagge
     exact ⟨_, by rw [unwrapped_other other]; exact stands, left run⟩
 
 /-- After the code that comes before a sieve for a case, what it looks at is read from where it says. -/
-theorem seen_ends {places : Sieving} {pins : Pins} (cases_is : places.cases = heap.cases) (tagged : heap.Tagged) (opens : ∀ word x, places.unwraps word = some x → heap.Unwraps m word x) (is : seen places slots size enum inside kept path used = some (lead, kept', path', used'))
+theorem seen_ends {places : Sieving} {pins : Pins} (cases_is : places.cases = heap.cases) (tagged : heap.Tagged) (opens : ∀ word, ∀ x ∈ places.unwrapping word, heap.Unwraps m word x) (is : seen places slots size enum inside kept path used = some (lead, kept', path', used'))
     (ready : heap.ready s) (good : Good heap pins size slots state s locals) (its : type.there = .enum enum) (fetch : Fetched heap m kept state s locals path type value) (h : Within d (s, ⟨locals, m⟩) (pushed stack) (lead ++ rest) after outcome) :
     ∃ locals', Good heap pins size slots state s locals' ∧ Unmoved kept locals locals' ∧ (∀ x ∈ kept, x ∈ kept') ∧ Fetched heap m kept' state s locals' path' type (value.within inside) ∧ Within d (s, ⟨locals', m⟩) (pushed stack) rest after outcome := by
   unfold seen at is
@@ -388,7 +392,7 @@ theorem seen_ends {places : Sieving} {pins : Pins} (cases_is : places.cases = he
     rw [List.append_assoc] at h
     obtain ⟨v, stands, h⟩ := fetch.reads .same (.same ready) good.objects (fun _ _ => rfl) h
     have h := straight_ends (code := [.LOCAL_SET slot]) (locals' := locals.set! slot.toNat (some v)) (stack' := stack) (by simp [straight, good.size_is, inside]) h
-    obtain ⟨w, stands', h⟩ := unwrapping_ends ready tagged known (opens _ _ helps) its inner stands (by rw [size_set, good.size_is]; exact inside) (at_same (by rw [good.size_is]; exact inside)) h
+    obtain ⟨w, stands', h⟩ := unwrapping_ends ready tagged known (opens _ _ (List.mem_of_find?_eq_some helps)) its inner stands (by rw [size_set, good.size_is]; exact inside) (at_same (by rw [good.size_is]; exact inside)) h
     refine ⟨_, (good.scratch unused).scratch unused, (Unmoved.set new).trans (.set new), fun _ => List.mem_cons_of_mem _, ?_, h⟩
     exact fetched_local stands' (at_same (by rw [size_set, good.size_is]; exact inside)) List.mem_cons_self
   · cases is
@@ -473,8 +477,8 @@ def Asked (heap : Heap functions) (pins : Pins) (size : Nat) (s : Memory) (m : m
 structure Sieving.Serves (places : Sieving) (heap : Heap functions) (m : moduleinst) (room : Language.Forms.Room) : Prop where
   serves : heap.Serves m places.toPlaces room
   tagged : heap.Tagged
-  unwraps : ∀ word x, places.unwraps word = some x → heap.Unwraps m word x
-  slices : ∀ item x, places.sliced item = some x → heap.Operates m x "list_slice" [.list item, .int, .int] (.list item)
+  unwraps : ∀ word, ∀ x ∈ places.unwrapping word, heap.Unwraps m word x
+  slices : ∀ item, ∀ x ∈ places.slicing item, heap.Operates m x "list_slice" [.list item, .int, .int] (.list item)
 
 theorem case_asked {type : Ty} {asked : Shape} (ready : heap.ready s) (tagged : heap.Tagged) (good : Good heap pins size slots state s locals) (known : heap.cases.lookup word = some asked) (its : type.there = .enum asked.enum)
     (fetch : Fetched heap m kept state s locals path type value) (h : Within d (s, ⟨locals, m⟩) (pushed stack) (case_test root path asked.tag ++ rest) after outcome) :
@@ -751,7 +755,7 @@ theorem binds_rest_ends {places : Sieving} (serves : places.Serves heap m room) 
     have h := straight_ends (code := [.CONST (.I64 _)]) (locals' := locals) (stack' := int64 (UInt64.ofNat first) :: v :: stack) rfl h
     obtain ⟨count, count_is, h⟩ := fetch.from_end items_are few room_ .same (.same ready) good.objects (fun _ _ => rfl) h
     have h := looks_ends (code := [widen]) (locals' := locals) (stack' := int64 count.toUInt64 :: int64 (UInt64.ofNat first) :: v :: stack) (by looking []) h
-    obtain ⟨address, at_address, does⟩ := serves.slices _ _ sliced
+    obtain ⟨address, at_address, does⟩ := serves.slices _ _ (List.mem_of_find?_eq_some sliced)
     have small_word : ∀ {w : u64} {n : Nat}, w.toNat = n → n < 2 ^ 32 → heap.holds s w n := fun {w n} same few => by
       have is : w.toBitVec.toInt = n := by
         rw [BitVec.toInt_eq_toNat_of_lt (by have : w.toBitVec.toNat = w.toNat := rfl; omega)]; exact congrArg _ same

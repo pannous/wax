@@ -3,15 +3,16 @@
 source "$(dirname "${BASH_SOURCE[0]}")/compile.sh"
 language="$tree/wax/proofs/language"
 command -v lean >/dev/null || { skipped "the theorems about wax's own source" "no lean on PATH"; exit "$failures"; }
-wax=$(tools_built) || exit 1
 folder="$data/$proof.$$"
 mkdir -p "$folder"
+ln -s "$tree/lib" "$folder/lib"  # a module that reads programs finds the library's folder beside itself
+wax=$(tools_built) || exit 1
 
 # the program's own forms, as the emitter takes them, written as Lean's Program (wax/prove/forms_exported.wax)
 forms_exported() {
 	local seed_folder="$(dirname "$wax")/wax-seed"
 	[ -f "$folder/forms_exported.wasm" ] || (cd "$seed_folder" && "$wax" --heap-mb 4096 wax.wasm "$tree/wax/prove/forms_exported.wax" "$folder/forms_exported.wasm") >&2 || return 1
-	"$wax" --heap-mb 4096 "$folder/forms_exported.wasm" "$tree/wax/" "$language/$1.wax"
+	"$wax" --heap-mb 4096 "$folder/forms_exported.wasm" "$tree/wax/" "$language/$1.wax" "${@:2}"
 }
 # The Lean modules, one folder of them: the forms, the kernel's own functions, and the emitted wasm, whose semantics is
 # WasmPi's (notes/language-proof.md "What is reused"), built beside this tree's data, or in a cloud box's
@@ -35,7 +36,7 @@ forms_module() {
 	{ echo 'import forms'; cat "$folder/$1.forms.lean"; } >"$modules/${2:-$1_forms}.lean"
 }
 # a program's functions as Lean's definitions (`wax verify --lean`)
-functions_exported() { "$wax" verify --lean "$folder/$1.export.lean" "$language/$1.wax" >"$modules/$1.said" 2>&1; }
+functions_exported() { "$wax" verify --lean "$folder/$1.export.lean" "$language/$1.wax" >"$folder/$1.export.said" 2>&1 || { cat "$folder/$1.export.said" >&2; return 1; }; }
 # a program's emitted module, <program>.mod.wasm; the kernel files it uses are the ones beside the compiler, so the types module and
 # the program share one copy of them, as in the export
 module_emitted() {
@@ -68,7 +69,7 @@ program_read() {
 shipped_read() {
 	local shipped="$(dirname "$wax")/wax-seed" library
 	library=$(cd "$shipped" && ls types-*.wasm) && cp "$shipped/verify.wasm" "$shipped/$library" "$modules/" || return 1
-	forms_exported ../../prove/verify >"$folder/verify.forms.lean" || return 1
+	forms_exported ../../prove/verify "$shipped/$library" >"$folder/verify.forms.lean" || return 1
 	{ printf '%s\n' 'import forms' 'set_option maxRecDepth 100000' 'namespace Shipped' 'open Language.Forms'; /usr/bin/grep -E '^def exported_(cases|classes) ' "$folder/verify.forms.lean"; echo 'end Shipped'; } >"$modules/shipped_tags.lean"
 	printf '%s\n' 'import decoded' 'import terms_forms' 'import shipped_tags' 'namespace Language.Wasm' 'open Language.Forms' 'variable [Hosted]' \
 		"compiled_functions shipped \"verify.wasm\" with \"$library\" of Shipped" 'compiled_looked shipped_compiles : shipped.program' 'end Language.Wasm' >"$modules/shipped_code.lean"
