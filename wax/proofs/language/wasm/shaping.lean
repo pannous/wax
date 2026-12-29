@@ -24,7 +24,7 @@ def items_written (sources : List subtype) (x : typeidx) : Bool := match sources
 def shapes_written (sources : List subtype) (places : Places) : Bool :=
   places.spelling.all (fun made => bytes_written sources made.items && struct_written sources made.place 4) &&
   places.cases.all (fun (_, made) => struct_written sources made.place (made.parts.length + 1) && decide (made.parts.length + 1 < 2 ^ 32)) &&
-  places.classes.all (fun (_, made) => struct_written sources made.place (made.parts.length + 1) && decide (made.parts.length + 1 < 2 ^ 32)) &&
+  places.classes.all (fun (_, made) => struct_written sources made.place (made.parts.length + made.front.length) && decide (made.parts.length + made.front.length < 2 ^ 32)) &&
   places.lists.all (fun (_, made) => struct_written sources made.place 4 && items_written sources made.items) &&
   places.closing.all (struct_written sources · 2) &&
   places.closures.all (fun (_, made) => made.kept.all (struct_written sources · made.captured.length)) &&
@@ -79,8 +79,8 @@ theorem Layout.shaped {layout : Layout} {mine other : layout.Side} {functions : 
   have closed {place size} (h : struct_written sources place size = true) : (layout.heap numbers).Closed m place size := by
     obtain ⟨type, fields, known, valid, is, more⟩ := struct_is loaded h
     exact ⟨type, fields, typed.trans known, known, valid, is, more⟩
-  have shape {made : Shape} (h : struct_written sources made.place (made.parts.length + 1) = true ∧ decide (made.parts.length + 1 < 2 ^ 32) = true) : ∃ type, (layout.heap numbers).types made.place = some type ∧ m.TYPES[made.place.toNat]? = some type ∧ Deftype_ok {} type ∧ made.parts.length + 1 < 2 ^ 32 ∧
-      ∃ fields, expanddt type = some (.STRUCT fields) ∧ fields.length = made.parts.length + 1 ∧ ∀ field ∈ fields, ∃ held, field.zt = .valtype held := by
+  have shape {made : Shape} {before : Nat} (h : struct_written sources made.place (made.parts.length + before) = true ∧ decide (made.parts.length + before < 2 ^ 32) = true) : ∃ type, (layout.heap numbers).types made.place = some type ∧ m.TYPES[made.place.toNat]? = some type ∧ Deftype_ok {} type ∧ made.parts.length + before < 2 ^ 32 ∧
+      ∃ fields, expanddt type = some (.STRUCT fields) ∧ fields.length = made.parts.length + before ∧ ∀ field ∈ fields, ∃ held, field.zt = .valtype held := by
     obtain ⟨type, fields, known, valid, is, more⟩ := struct_is loaded h.1
     exact ⟨type, typed.trans known, known, valid, of_decide_eq_true h.2, fields, is, more⟩
   constructor
@@ -89,8 +89,8 @@ theorem Layout.shaped {layout : Layout} {mine other : layout.Side} {functions : 
     obtain ⟨items, known, is_bytes⟩ := bytes_are loaded bytes
     obtain ⟨place, fields, at_place, _, expands, more⟩ := struct_is loaded struct
     exact ⟨items, place, typed.trans known, typed.trans at_place, is_bytes, at_place, fields, expands, more⟩
-  · intro word made is
-    rcases is with is | ⟨fields, is⟩
+  · intro word made front is
+    rcases is with ⟨is, rfl⟩ | ⟨one, is, rfl, rfl⟩
     · rw [← named.cases] at is
       exact shape (cases _ (lookup_mem is))
     · rw [← named.classes] at is

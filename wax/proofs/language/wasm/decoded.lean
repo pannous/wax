@@ -235,18 +235,38 @@ where stored : List instr → Option typeidx
   | .ARRAY_NEW_DATA .. :: .CONST _ :: .CONST _ :: .CONST _ :: .STRUCT_NEW x :: _ => some x
   | _ :: rest => stored rest
   | [] => none
-/-- A class's struct: what its constructor makes of its tag and the fields. -/
-def instanceType (m : module_) (tag : u32) : Option typeidx := m.funcs.findSome? fun f => match f.body.head?, f.body.getLast? with
-  | some (.CONST (.I32 word)), some (.STRUCT_NEW place) => if word = tag then some place else none
+/-- A map as a class whose instances have no tag: the types of its lists, by its type's name. -/
+def mapNamed (name : String) : Option Language.Forms.Class := if name.startsWith "map<" && name.endsWith ">" then
+    match parted ", " ((name.drop 4).dropEnd 1).toString with
+    | [key, value] => some ⟨name, ["keys", "values", "slots"], 0, [s!"list<{key}>", s!"list<{value}>", "list<int>"]⟩
+    | _ => none
+  else none
+/-- The struct each named type stands in: as functions take or give one, and as the structs and arrays these are hold it. -/
+partial def structsOf (m : module_) (named : List (String × func)) (classes : List Language.Forms.Class) : List (String × typeidx) :=
+  let types := typesOf m
+  let paired (names : List String) (held : List valtype) : List (String × typeidx) := (names.zip held).filterMap fun
+    | (name, .reftype (.REF _ (.typeuse (._IDX place)))) => some (if name.endsWith "?" then (name.dropEnd 1).toString else name, place)
+    | _ => none
+  let values (fields : List fieldtype) : List valtype := fields.filterMap fun field => match field.zt with | .valtype held => some held | _ => none
+  let inside (name : String) (place : typeidx) : List (String × typeidx) := match types[place.toNat]?, itemsNamed name with
+    | some (.SUB _ _ (.STRUCT (_ :: .mk _ (.valtype (.reftype (.REF _ (.typeuse (._IDX items))))) :: _))), some item => match types[items.toNat]? with
+      | some (.SUB _ _ (.ARRAY field)) => paired [item] (values [field])
+      | _ => []
+    | some (.SUB _ _ (.STRUCT fields)), none => match mapNamed name, classes.find? (·.word = name) with
+      | some map, _ => paired map.parts (values fields)
+      | none, some one => paired one.parts (values (fields.drop 1))
+      | none, none => []
+    | _, _ => []
+  let rec grown (known : List (String × typeidx)) (todo : List (String × typeidx)) : List (String × typeidx) := match todo with
+    | [] => known
+    | (name, place) :: rest => if (known.lookup name).isSome then grown known rest else grown ((name, place) :: known) (inside name place ++ rest)
+  grown [] (named.flatMap fun (name, f) => match types[f.typeidx_.toNat]? with
+    | some (.SUB _ _ (.FUNC takes gives)) => paired (typesNamed name) (takes ++ gives)
+    | _ => [])
+/-- The struct of each type of list and its items' array, by the list's name. -/
+def listsOf (m : module_) (structs : List (String × typeidx)) : List (String × Listing) := structs.filterMap fun (name, place) => match itemsNamed name, (typesOf m)[place.toNat]? with
+  | some _, some (.SUB _ _ (.STRUCT (_ :: .mk _ (.valtype (.reftype (.REF _ (.typeuse (._IDX items))))) :: _))) => some (name, ⟨place, items⟩)
   | _, _ => none
-/-- The struct of each type of list and its items' array, as the functions that take or give one have it, by the list's name. -/
-def listsOf (m : module_) (named : List (String × func)) : List (String × Listing) := named.flatMap fun (name, f) => match (typesOf m)[f.typeidx_.toNat]? with
-  | some (.SUB _ _ (.FUNC takes gives)) => ((typesNamed name).zip (takes ++ gives)).filterMap fun (type, held) => match itemsNamed type, held with
-    | some _, .reftype (.REF _ (.typeuse (._IDX place))) => match (typesOf m)[place.toNat]? with
-      | some (.SUB _ _ (.STRUCT (_ :: .mk _ (.valtype (.reftype (.REF _ (.typeuse (._IDX items))))) :: _))) => some (type, ⟨place, items⟩)
-      | _ => none
-    | _, _ => none
-  | _ => []
 /-- The module's own functions for lists of one type, as their names say: `list_item list<int>`. -/
 def helperNamed (named : String → Option Ty) (place : Nat) (name : String) : Option (String × Signature) := do
   if withoutPlaces name = memoryHeld then return (memoryHeld, ⟨UInt32.ofNat place, [.int], .nothing⟩)
@@ -267,22 +287,29 @@ partial def heldNamed (m : module_) (cases : List Case) (classes : List (String 
   match name with
   | "int" => some (.int, .numtype (.inn .I64)) | "bool" => some (.truth, .numtype (.inn .I32))
   | "text" => (textType m).map fun place => (.text, struct place)
-  | name => match itemsNamed name with
+  | name => if name.startsWith "(" then (closingOf m).map fun place => (.function name, struct place)
+    else if name.endsWith "?" then do
+      let (item, held) ← heldNamed m cases classes lists (name.dropEnd 1).toString
+      return (.optional item, ← match held with | .reftype _ => some held | _ => ((boxesOf m).lookup item).map struct)
+    else match itemsNamed name with
     | some item => do return (.list (← heldNamed m cases classes lists item).1, struct (← lists.lookup name).place)
-    | none => if name.startsWith "(" then (closingOf m).map fun place => (.function name, struct place) else if cases.any (·.enum = name) then (rootOf (typesOf m)).map fun (_, base) => (.enum name, struct base) else (classes.lookup name).map fun place => (.record name, struct place)
-/-- A tag and the parts, as a struct holds them. -/
-def fieldsHeld (parts : List (Ty × valtype)) : List fieldtype := .mk none (.valtype (.numtype (.inn .I32))) :: parts.map fun (_, held) => .mk (some .MUT) (.valtype held)
-/-- The program's classes as its module holds them: those of a name of their own whose fields are all of types known here. -/
-partial def classesOf (m : module_) (cases : List Case) (lists : List (String × Listing)) (classes : List Language.Forms.Class) : List (String × Class) :=
-  let places := classes.filterMap fun one => (instanceType m (UInt32.ofNat one.tag)).map (one.word, ·)
+    | none => if cases.any (·.enum = name) then (rootOf (typesOf m)).map fun (_, base) => (.enum name, struct base) else (classes.lookup name).map fun place => (.record name, struct place)
+/-- Parts as a struct holds them. -/
+def partsHeld (parts : List (Ty × valtype)) : List fieldtype := parts.map fun (_, held) => .mk (some .MUT) (.valtype held)
+/-- A tag and the parts. -/
+def fieldsHeld (parts : List (Ty × valtype)) : List fieldtype := .mk none (.valtype (.numtype (.inn .I32))) :: partsHeld parts
+/-- The program's classes as its module holds them, its maps among them: those of a name of their own whose fields are all of types known here. -/
+partial def classesOf (m : module_) (cases : List Case) (structs : List (String × typeidx)) (lists : List (String × Listing)) (classes : List Language.Forms.Class) : List (String × Class) :=
+  let places := classes.filterMap fun one => (structs.lookup one.word).map (one.word, ·)
   let shaped (one : Language.Forms.Class) : Option (String × Class) := do
     if (classes.filter (·.word = one.word)).length ≠ 1 then none
     let place ← places.lookup one.word
     let parts ← one.parts.mapM (heldNamed m cases places lists)
-    let .SUB none _ (.STRUCT fields) ← (typesOf m)[place.toNat]? | none
-    if fields = fieldsHeld parts then some (one.word, ⟨⟨one.word, UInt32.ofNat one.tag, place, parts.map (·.1)⟩, one.fields⟩) else none
+    let .SUB _ _ (.STRUCT fields) ← (typesOf m)[place.toNat]? | none
+    let tagged := (mapNamed one.word).isNone
+    if fields = (if tagged then fieldsHeld parts else partsHeld parts) then some (one.word, ⟨⟨one.word, UInt32.ofNat one.tag, place, parts.map (·.1)⟩, one.fields, tagged⟩) else none
   let known := classes.filter fun one => (shaped one).isSome
-  if known.length = classes.length then classes.filterMap shaped else classesOf m cases lists known
+  if known.length = classes.length then classes.filterMap shaped else classesOf m cases structs lists known
 /-- The program's cases as its module holds them, of each enum whose cases are all of types known here. -/
 def casesOf (m : module_) (cases : List Case) (lists : List (String × Listing)) (classes : List (String × Class)) : List (String × Shape) :=
   let types := typesOf m
@@ -401,8 +428,9 @@ elab "compiled_functions " name:ident file:str : command => do
   let slow (row : Row) : funcidx := UInt32.ofNat ((names.lookup row.word).getD 0)
   let texts := textsOf m
   let coded := names.filterMap fun (name, place) => if place < taken then none else (m.funcs[place - taken]?).map (name, place, ·)
-  let lists := (listsOf m (coded.map fun (name, _, f) => (name, f))).eraseDups
-  let classes := classesOf m cases lists classes
+  let structs := structsOf m (coded.map fun (name, _, f) => (name, f)) classes
+  let lists := listsOf m structs
+  let classes := classesOf m cases structs lists (classes ++ structs.filterMap fun (name, _) => mapNamed name)
   let shapes := casesOf m cases lists classes
   let named := typeNamed shapes classes
   let helpers : List Entry := coded.filterMap fun (name, place, f) => (helperNamed named place name).map fun (operation, signature) => (operation, signature, f)
@@ -467,9 +495,12 @@ elab "compiled_functions " name:ident file:str : command => do
   let chosen := candidates.filterMap fun several => match several with
     | [] | [_] => several.head?
     | _ => several.find? fun one => let (places, entries) := closed (one :: first.filter (·.1.1 ≠ one.1.1)); one.1.2.right program places entries one.1.1
-  let (places, entries) := (fun (places, entries) => accepted program (loosened program places entries) entries) (closed chosen)
+  let (places, entries) := closed chosen
+  /- refused for its own code, not for a function it calls -/
+  let own := (entries.filter fun one => !Entry.right program places entries one).map (·.1) ++ (places.closures.filter fun (key, made) => !made.right program places entries key).map (·.1)
+  let (places, entries) := accepted program (loosened program places entries) entries
   let all := all ++ (chosen.flatMap (·.2.2)).filter fun (key, _) => key ≠ handing ∧ (all.lookup key).isNone
-  logInfo m!"compiled right: {entries.length} of the program's {program.functions.length} functions, {all.length} of them over types known here{"".intercalate (all.map fun (key, _) => if (entries.lookup key).isSome then s!"\n  {inForms key}" else s!"\n  not {inForms key}")}"
+  logInfo m!"compiled right: {entries.length} of the program's {program.functions.length} functions, {all.length} of them over types known here{"".intercalate (all.map fun (key, _) => if (entries.lookup key).isSome then s!"\n  {inForms key}" else s!"\n  not {inForms key}{if own.contains key then ": its own code" else ""}")}"
   let defined (name : Name) (type value : Expr) := addDecl <| .defnDecl { name, levelParams := [], type, value, hints := .abbrev, safety := .safe }
   Elab.Command.liftTermElabM do
     defined (name.getId ++ `entries) (toTypeExpr (List Entry)) (toExpr entries)

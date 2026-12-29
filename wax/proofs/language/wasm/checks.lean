@@ -139,6 +139,18 @@ def reads_narrow (self : Slots → List Form → List instr → Option Read) : S
     | some ([type], between, .CVTOP (.inn .I32) (.inn .I64) .WRAP :: rest) => if type.plain = .int then reads_narrow self between forms rest else none
     | _ => none
 
+/-- The code after what puts on the stack what stands before an instance's fields. -/
+def Class.started (made : Class) : List instr → Option (List instr)
+  | .CONST (.I32 tag) :: code => if made.tagged then if tag = made.tag then some code else none else some (.CONST (.I32 tag) :: code)
+  | code => if made.tagged then none else some code
+theorem started_is {made : Class} (h : made.started code = some rest) : code = made.start ++ rest := by
+  unfold Class.started at h; unfold Class.start
+  split at h
+  · split at h
+    · next is => split at h <;> cases h; next same => simp [is, same]
+    · next no => cases h; simp [no]
+  · split at h <;> cases h; next no => simp [no]
+
 /-- One form read with its code, the forms in it by `self`, by `own` where the size of an int counts; none where the code is another. -/
 def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List Label → Slots → List Form → List instr → Option Read)
     (last : Bool) (labels : List Label) (slots : Slots) (forms : List Form) (code : List instr) : Option Read :=
@@ -173,16 +185,20 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List L
       | some made, some (types, after, .STRUCT_NEW place :: rest) =>
         if tag = made.tag ∧ types = made.parts ∧ place = made.place ∧ ∀ type ∈ made.parts, type ≠ .nothing then some ([.enum made.enum], after, rest) else none
       | _, _ => none
-    | [.record word fields forms], .CONST (.I32 tag) :: code => match m.classes.lookup word, self false labels slots forms code with
-      | some made, some (types, after, .STRUCT_NEW place :: rest) =>
-        if fields = made.fields ∧ made.fields.Nodup ∧ made.fields.length = made.parts.length ∧ tag = made.tag ∧ types = made.parts ∧ place = made.place ∧ ∀ type ∈ made.parts, type ≠ .nothing then
-          some ([.record word], after, rest) else none
-      | _, _ => none
+    | [.record word fields forms], code => match m.classes.lookup word with
+      | some made => match made.started code with
+        | some code => match self false labels slots forms code with
+          | some (types, after, .STRUCT_NEW place :: rest) =>
+            if fields = made.fields ∧ made.fields.Nodup ∧ made.fields.length = made.parts.length ∧ types = made.parts ∧ place = made.place ∧ ∀ type ∈ made.parts, type ≠ .nothing then
+              some ([.record word], after, rest) else none
+          | _ => none
+        | none => none
+      | none => none
     | [.get subject field], code => match self false labels slots [subject] code with
       | some ([.record word], after, .STRUCT_GET none place at_ :: rest) => match m.classes.lookup word with
         | some made => match made.fields.idxOf? field with
           | some i => match made.fields[i]?, made.parts[i]? with
-            | some name, some type => if name = field ∧ place = made.place ∧ at_ = UInt32.ofNat (i + 1) then some ([type], after, rest) else none
+            | some name, some type => if name = field ∧ place = made.place ∧ at_ = UInt32.ofNat (i + made.front.length) then some ([type], after, rest) else none
             | _, _ => none
           | none => none
         | none => none
@@ -191,7 +207,7 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List L
       | some ([.record word, given], after, .STRUCT_SET place at_ :: rest) => match m.classes.lookup word with
         | some made => match made.fields.idxOf? field with
           | some i => match made.fields[i]?, made.parts[i]? with
-            | some name, some type => if name = field ∧ made.fields.Nodup ∧ type = given ∧ type ≠ .nothing ∧ place = made.place ∧ at_ = UInt32.ofNat (i + 1) then some ([.nothing], after, rest) else none
+            | some name, some type => if name = field ∧ made.fields.Nodup ∧ type = given ∧ type ≠ .nothing ∧ place = made.place ∧ at_ = UInt32.ofNat (i + made.front.length) then some ([.nothing], after, rest) else none
             | _, _ => none
           | none => none
         | none => none
@@ -550,12 +566,17 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       obtain ⟨first, rfl, first_is⟩ := ih inner
       exact ⟨_ :: (first ++ [_]), by simp, .made known some_values first_is⟩
     · split at h <;> try cases h
-      next known inner =>
+      next known =>
+      split at h <;> try cases h
+      next begun =>
+      split at h <;> try cases h
+      next inner =>
       split at h <;> cases h
       next is =>
-      obtain ⟨rfl, apart, sizes, rfl, rfl, rfl, some_values⟩ := is
+      obtain ⟨rfl, apart, sizes, rfl, rfl, some_values⟩ := is
       obtain ⟨first, rfl, first_is⟩ := ih inner
-      exact ⟨_ :: (first ++ [_]), by simp, .record known apart sizes some_values first_is⟩
+      obtain rfl := started_is begun
+      exact ⟨_ ++ (first ++ [_]), by simp, .record known apart sizes some_values first_is⟩
     · split at h <;> try cases h
       next inner =>
       split at h <;> try cases h
@@ -948,10 +969,13 @@ theorem reads_compiled : ∀ fuel, Reads m size gives (reads m size gives fuel) 
 
 /-! ### A module's functions at once -/
 
-/-- What a call stands for in the code, of a function that is one operation on its parameters in turn or picks a number by its parameter's case. -/
+/-- What a call stands for in the code, of a function that is one operation on its parameters in turn, reads one field of its parameter or picks a number by its parameter's case. -/
 def operatorOf (program : Program) (key : String) (given : List Form) : Option Form := match program.function key with
   | some ⟨_, parameters, .prim operation forms⟩ =>
     if parameters.Nodup ∧ forms.length = parameters.length ∧ (parameters.zip forms).all (fun (name, form) => named form == some name) ∧ parameters.length = given.length then some (.prim operation given) else none
+  | some ⟨_, [parameter], .get (.name subject) field⟩ => match given with
+    | [form] => if subject = parameter then some (.get form field) else none
+    | _ => none
   | some ⟨_, [parameter], .fits (.name subject) patterns results⟩ => match given with
     | [form] => if subject = parameter ∧ patterns.all nameless = true ∧ results.all (· matches .number _) = true then some (.fits form patterns results) else none
     | _ => none
@@ -972,6 +996,10 @@ theorem operatorOf_is (h : operatorOf program key given = some form) {state afte
   · next found =>
     split at h <;> cases h
     next is => exact word_ends (by rw [found, all_named is.2.1 is.2.2.1]) is.1 is.2.2.2 ends
+  · next found =>
+    split at h <;> try cases h
+    split at h <;> cases h
+    next is => subst is; exact field_read_ends found ends
   · next found =>
     split at h <;> try cases h
     split at h <;> cases h

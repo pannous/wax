@@ -870,24 +870,24 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     refine (ih low ready good h).then .case fun {state1 s1 locals1 values vs} give1 stand1 later1 good1 h => ?_
     rw [carries.serves.cases] at known
     have lengths := stand1.length some_values
-    obtain ⟨new, at_type, holds, h⟩ := made_ends carries.serves.typed (.inl known) lengths.1 h
+    obtain ⟨new, at_type, holds, h⟩ := made_ends (front := [_]) carries.serves.typed (.inl ⟨known, rfl⟩) lengths.1 h
     have at_new : ({ s1 with STRUCTS := s1.STRUCTS ++ #[new] } : Memory).STRUCTS[s1.STRUCTS.size]? = some new := by simp
-    have shape : new = ⟨new.TYPE, (.val (number (.I32 shaped.tag)) :: vs.reverse.map .val).toArray⟩ := by rw [← holds]
+    have shape : new = ⟨new.TYPE, (.val (number (.I32 shaped.tag)) :: vs.reverse.map .val).toArray⟩ := congrArg (structinst.mk new.TYPE) holds
     have quiet := grown_quiet (new := new) later1.1 (Heap.case_frozen known) at_type
     exact .inl ⟨_, _, locals1, _, [.ref (.REF_STRUCT_ADDR s1.STRUCTS.size)], .cons (.case give1) .nil, Stands.all (.case known at_type (at_new.trans (congrArg some shape)) lengths.2 (by simp [lengths.1]) fun i type part v one two three =>
       (stand1.part some_values i type part v one two three).later quiet.later), later1.trans quiet.later, good1.quiet quiet, h⟩
   | @record word shaped labels slots forms code _ last known apart sizes some_values _ ih =>
     intro pins d state s locals stack rest final outcome low ready good h
-    have h := straight_ends (stack := stack) (locals := locals) (code := [.CONST (.I32 _)]) (rest := code ++ [.STRUCT_NEW _] ++ rest) rfl (by simpa using h)
+    have h := straight_ends (stack := stack) (stack' := shaped.front ++ stack) (locals := locals) (code := shaped.start) (rest := code ++ [.STRUCT_NEW _] ++ rest) (by unfold Class.start Class.front; split <;> rfl) (by simpa using h)
     rw [List.append_assoc] at h
     refine (ih low ready good h).then .record fun {state1 s1 locals1 values vs} give1 stand1 later1 good1 h => ?_
     rw [carries.serves.classes] at known
     have lengths := stand1.length some_values
-    have makes : heap.makes word shaped.toShape := .inr ⟨_, known⟩
+    have makes : heap.makes word shaped.toShape shaped.front := .inr ⟨_, known, rfl, rfl⟩
     obtain ⟨new, at_type, holds, h⟩ := made_ends carries.serves.typed makes lengths.1 h
     have later := object_later (new := new) (type := .record word) later1.1 (by simp [Heap.holder, holder, known]) at_type
     have at_new : (s1.STRUCTS ++ #[new])[s1.STRUCTS.size]? = some new := by simp
-    have shape : new = ⟨new.TYPE, (.val (number (.I32 shaped.tag)) :: vs.reverse.map .val).toArray⟩ := by rw [← holds]
+    have shape : new = ⟨new.TYPE, ((shaped.front ++ vs.reverse).map .val).toArray⟩ := by rw [← holds]
     have objects := good1.objects.made (object := .record word (shaped.fields.zip values)) later rfl rfl (fun entry member => let ⟨_, _, _, there, _⟩ := heap.placed later1.1 entry member; kept_grown there) (fun _ member => ⟨member, rfl⟩) (.record known at_type (at_new.trans (congrArg some shape)) (by simp [lengths.1]) fun i name type one two => by
       have inside := (List.getElem?_eq_some_iff.mp two).1
       have value := List.getElem?_eq_getElem (l := values) (i := i) (lengths.2 ▸ inside)
@@ -906,8 +906,8 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     obtain ⟨place, address, kept, vs, fields, rfl, is, typed, there, object, at_address, size, holds⟩ := good1.objects.instance_ value known
     cases is
     obtain ⟨part, v, found, at_i, stands⟩ := holds i field type field_is type_is
-    have few := few_parts carries.serves.typed (.inr ⟨_, known⟩) type_is
-    have h := get_ends (v := v) at_address (by rw [UInt32.toNat_ofNat', Nat.mod_eq_of_lt few]; simp [at_i]) h
+    have few := few_parts carries.serves.typed (.inr ⟨_, known, rfl, rfl⟩) type_is
+    have h := get_ends (v := v) at_address (by rw [UInt32.toNat_ofNat', Nat.mod_eq_of_lt few]; simp [List.getElem?_append_right, at_i]) h
     exact .inl ⟨_, s1, locals1, _, [v], .cons (.get give1.ends (by simp [State.part, object, Language.Forms.Object.fields, found])) .nil, stands.all, later1, good1, h⟩
   | @put _ _ _ _ _ _ _ _ shaped i field _ _ known apart field_is type_is some_value ih =>
     intro pins d state s locals stack rest final outcome low ready good h
@@ -921,7 +921,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     obtain ⟨w, rfl⟩ := value.single some_value
     obtain ⟨place, address, kept, vs, fields, rfl, is, typed, there, object, at_address, size, holds⟩ := good1.objects.instance_ subject known
     cases is
-    have makes : heap.makes _ shaped.toShape := .inr ⟨_, known⟩
+    have makes : heap.makes _ shaped.toShape shaped.front := .inr ⟨_, known, rfl, rfl⟩
     have h := put_ends carries.serves.typed makes typed at_address h
     obtain ⟨later, objects⟩ := good1.objects.written later1.1 known typed there at_address size holds apart field_is type_is value (few_parts carries.serves.typed makes type_is)
     exact .inl ⟨_, _, locals1, _, [], .cons (.put give1 (changed_is object) (by simp)) .nil, .cons .nothing .nil, later1.trans later,
