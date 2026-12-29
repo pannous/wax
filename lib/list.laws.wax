@@ -1,0 +1,20 @@
+# The laws of the list module (list.wax), read by `wax verify`.
+use list
+
+# a list cut into pieces and joined again is the list
+law chunks_joined(xs: list<int>, n: int): n >= 1 implies flatten(xs.chunk(n)) == xs
+law split_joined(xs: list<int>, n: int): n >= 0 implies flatten(xs.split(n)) == xs
+law parted_count(xs: list<int>): (parts = xs.partition(x => x > 0); #parts#1 + #parts#2 == #xs)
+law taken_and_dropped(xs: list<int>): xs.take_while(x => x > 0) + xs.drop_while(x => x > 0) == xs
+
+# two lists zipped are as long as the shorter one, two interleaved as long as both
+law zip_count(a: list<int>, b: list<int>): #zip(a, b) == min(#a, #b)
+law interleave_count(a: list<int>, b: list<int>): #interleave(a, b) == #a + #b
+law pairwise_count(xs: list<int>): xs is not empty implies #xs.pairwise == #xs - 1
+
+# a list turned one way and back is the list
+law turned_back(xs: list<int>, n: int): xs.rotate(n).rotate(-n) == xs
+
+# dedupe leaves nothing for a second time, and the counts of a tally make up the list
+law deduped_once(xs: list<int>): dedupe(dedupe(xs)) == dedupe(xs)
+law tally_total(xs: list<int>): tally(xs).values.sum == #xs
