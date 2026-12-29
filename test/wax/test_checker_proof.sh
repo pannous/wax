@@ -6,11 +6,11 @@
 proof=checker_proof
 source "$(dirname "$0")/lean_modules.sh"
 LEAN_JOBS=2  # a large module takes up to 6.7 GB, any other up to 2.3 GB
-alone=(checker_constants checker_in_wasm)
+alone=(checker_constants program_read)
 large=(shapes checker_constants equating firing walking occurring matching opening same iota fresh_environment fixed_door quotients_told quotient_parts ints_declared found counts_declared licensing)
 
 cp "$language"/checker/*.lean "$modules/"
-[ "$wasm_checked" ] && module_emitted checker || rm "$modules/checker_in_wasm.lean"
+[ "$wasm_checked" ] || rm "$modules/checker_in_wasm.lean"
 # the shared modules these stand on, read against this program's own forms
 imported() { sed -nE 's/^import //p' "$modules"/*.lean | sort -u; }
 added=yes
@@ -22,7 +22,7 @@ while [ "$added" ]; do
 		done
 	done
 done
-forms_module checker terms_forms
+program_read checker
 modules_built
 check "Lean takes every module about the checker, no theorem left open" "$(cd "$modules" && /usr/bin/grep -m1 "error\|sorry" ./*.said)" ""
 check "a type the checker gives a term is one its rules give it, and two terms it calls equal are equal by them" "$(theorems_said knotted | /usr/bin/grep "_right ")" \
@@ -61,8 +61,9 @@ int_declared_made rests on Classical.choice, Quot.sound, propext"
 check "the axioms the kernel lists for a name are each one its declaration comes to, but for a promise that waits, and no other" "$(theorems_said axioms_told | /usr/bin/grep "^axioms_named_shown ")" \
 "axioms_named_shown rests on Classical.choice, Quot.sound, propext"
 wasm_needed
-check "a finished call of the checker's emitted functions lets in only what the rules license, or the machine had no room for it" "$(theorems_said checker_in_wasm | /usr/bin/grep "_in_wasm \|_compile ")" \
-"checker_compile rests on Classical.choice, Quot.sound, propext
+check "a finished call of the checker's emitted functions lets in only what the rules license, or the machine had no room for it" "$(theorems_said program_read checker_in_wasm | /usr/bin/grep "_in_wasm \|_compiles ")" \
+"program_compiles rests on Classical.choice, Quot.sound, propext
+runtime_compiles rests on Classical.choice, Quot.sound, propext
 declared_in_wasm rests on Classical.choice, Quot.sound, propext
 promise_in_wasm rests on Classical.choice, Quot.sound, propext
 inductive_in_wasm rests on Classical.choice, Quot.sound, propext
