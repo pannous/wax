@@ -111,3 +111,8 @@ format_check("f(a: bool, b: bool) := for k in [1] {\n\tif a {\n\t\tprint(1)\n\t}
 format_check("g() := {\n\tfor x in [1] {\n\t\tprint(x)\n\t} # done\n\tx = 1\n}", "g() := {\n\tfor x in [1] {\n\t\tprint(x)\n\t} # done\n\tx = 1\n}")
 # format never drops a comment's words: the comment above an annotated definition stays above it
 format_check("# a value as itself\n@read wrapped(a: int) as int := a\n# the other\n@inline\nother(a: int) as int := a", "# a value as itself\n@read wrapped(a: int) as int := a\n# the other\n@inline other(a: int) as int := a")
+# the shorter reading is found through a chain of operators, brackets kept as written (wiki/precedence.md)
+shape = "class Shape { side: int }\narea(s: Shape) := s.side * s.side\ncircle = Shape(3)\n"
+check("a braceless call takes the reading that fits before any chain of operators", ran("area_chain", shape + "x = area circle * 2 + 1\ny = area circle * 2 + 1 - 4\nprint x\nprint y\nif area circle * 2 + 1 > 5 { print \"big\" }"), "19\n15\nbig")
+check("brackets written in the argument are never split", ran("area_bracketed", shape + "print area (circle * 2) + 1").contains("no * takes (Shape, int)"), yes)
+check("of in no order with a chain of one operator is refused where both readings fit", ran("of_chain", "square(x: int) as int := x * x\nprint(square of 3 + 1 + 2)").contains("reads two ways"), yes)

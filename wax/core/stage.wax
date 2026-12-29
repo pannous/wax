@@ -285,13 +285,14 @@ WHOLE_DIGITS := "whole digits"
 # on a decimal literal the word that makes it, on what it makes the literal
 DECIMAL := "decimal literal"
 DECIMAL_WORD := "decimal"
-/* on code read with an operator's call among its operands that the other reading would take apart, that operator's
-   spelling: one in no order with it, `type of 7 ÷ 2`, or after a braceless call, `area circle * 2`
-   (core/analyze/calls.wax readings_typed) */
-IN_NO_ORDER := "in no order"
-CALL_EXTENT := "call extent"
-# on code read so, that code as the reader wrote it, `square of (3 + 1)`, before the stages rewrite it
+/* on code read with an operator's call among its operands that the other reading would take apart, after a braceless
+   call, `area circle * 2`, or an operator in no order with it, `type of 7 ÷ 2`: that code as the reader wrote it,
+   `square of (3 + 1)`, before the stages rewrite it (core/analyze/calls.wax readings_typed) */
 READINGS_WRITTEN := "readings written"
+# on code read so, whether the two operators are in no order: refused where both readings fit
+IN_NO_ORDER := "in no order"
+# the operators the other reading may split at, the last first, `+` and `*` of `area circle * 2 + 1`; none in brackets
+splitting(n: Node) as list<text> := match n { Call(called, operands) => if #operands == 2 then [text(called)] + splitting(operands#1) else []; _ => [] }
 # The word that begins a phrase or a call.
 reading_head(n: Node) as Node? := match n {
 	Call(called, arguments) => called

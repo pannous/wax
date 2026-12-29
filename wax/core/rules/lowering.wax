@@ -222,7 +222,7 @@ operator_lowered(language: Language, n: Node, spelling: text, arguments: list) a
 # a sign before a function's name and the values it takes, `-sin 0`, is the call's: -(sin 0) (wiki/call.md)
 sign_over_call(language: Language, items: list, n: Node) as Node? := match items#1 { Call(sign, operands) => if #operands == 1 and declared_taking(language, operands#1, #items - 1) is not empty then lowered(language, placed_like(Call(sign, [placed_like(phrase_list(operands + items.drop(1)), n)]), n)) else ø; _ => ø }
 # a phrase a rule's hole took, `count xs > 1` in `if count xs > 1 { … }`, knows its other reading as one the reader joined does (core/analyze/calls.wax readings_typed)
-extent_kept(call: Node, n: Node, last: Node) as Node := match last { Call(operator, operands) => if #operands == 2 then with_facts_of(call, with_fact(with_fact(n, CALL_EXTENT, operator), READINGS_WRITTEN, n)) else call; _ => call }
+extent_kept(call: Node, n: Node, last: Node) as Node := match last { Call(operator, operands) => if #operands == 2 then with_facts_of(call, with_fact(n, READINGS_WRITTEN, n)) else call; _ => call }
 /* a phrase headed by a word, a call of the word; a number glued to what follows multiplies it, `2x` is 2 * x
    (wiki/significant-whitespace.md); spaced, `5 m`, they are a list; `by f, g` is given each law of its row */
 phrase_lowered(language: Language, items: list, n: Node) as Node := {

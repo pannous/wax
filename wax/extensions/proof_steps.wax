@@ -90,7 +90,7 @@ claim_named(claim: Node) as Node := refitted(Key(symbol(unnamed_law_id(claim)), 
    reading that fits, `fibonacci(number) > 0`, or refuses naming both, as in any other place */
 extent_marked(claim: Node) as Node := match claim {
 	List(words, Bracket.None, Separator.Space) => match words.last {
-		Call(operator, operands) if #operands == 2 => with_fact(with_fact(claim, IN_NO_ORDER, operator), READINGS_WRITTEN, claim)
+		Call(operator, operands) if #operands == 2 => with_fact(with_fact(claim, IN_NO_ORDER, True), READINGS_WRITTEN, claim)
 		_ => claim
 	}
 	_ => claim

@@ -277,9 +277,11 @@ nested_read(n: Node, called: Node, placed: list, candidates: list<Signature>, s:
 # operators in no order both fitting are refused, naming both (wiki/operator.md "Operators in no order"); and a
 # braceless call handed a truth value where its other reading fits too, `sq 2 == 4` (wiki/function.md)
 readings_typed(n: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node? := {
-	spelling = text(fact_of(n, IN_NO_ORDER) ?? fact_of(n, CALL_EXTENT) ?? return ø)
-	inner = direct_parts(n).find(part => match part { Call(called, operands) => text(called) == spelling and #operands == 2; _ => no }) ?? return ø
-	other = regrouped(n, inner) ?? return ø
+	operators = splitting(direct_parts(fact_of(n, READINGS_WRITTEN) ?? return ø).last)
+	in_no_order = fact_of(n, IN_NO_ORDER) is True
+	inner = direct_parts(n).find(part => match part { Call(called, operands) => operators.contains(text(called)) and #operands == 2; _ => no }) ?? return ø
+	# what the split leaves inside, `square of 3 + 1` of `square of 3 + 1 + 2`, is refused with the whole, never alone
+	other = regrouped(with_fact(n, IN_NO_ORDER, False), inner) ?? return ø
 	failed: text? = ø
 	held_notes.add([])
 	typed = try form_typed(n, s, f, expected) catch (e: text) { failed = e.message; n }
@@ -290,9 +292,9 @@ readings_typed(n: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node? 
 		typed_readings[place_of(reading_head(fact_of(n, READINGS_WRITTEN)!)!)] = other_written(n)
 		return taken!
 	}
-	if (has_fact(n, IN_NO_ORDER) or direct_parts(typed).any(typed_bool)) and not compares_nothing(reading_typed(other, s, f, expected)) {
+	if (in_no_order or direct_parts(typed).any(typed_bool)) and not compares_nothing(reading_typed(other, s, f, expected)) {
 		readings = "${shown_written(other_written(n))} or ${shown_written(fact_of(n, READINGS_WRITTEN)!)}"
-		refused(n, if has_fact(n, IN_NO_ORDER) then "this reads two ways; fix: ${readings}" else "${written_span(n) ?? "this"} reads two ways: ${readings}")
+		refused(n, if in_no_order then "this reads two ways; fix: ${readings}" else "${written_span(n) ?? "this"} reads two ways: ${readings}")
 	}
 	for note in notes { noted(note) }
 	typed
