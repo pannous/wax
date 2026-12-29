@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """wax-lambda: hosted Wax programs (`wax deploy`, lib/lambda), behind a web server that ends TLS and hands over
 
-- <domain>/native/…: POST /native/deploy?name=x with the program's WebAssembly module, DELETE /native/deploy?name=x, both
+- <domain>/native/…: POST /native/deploy?name=x with the program's WebAssembly module, or &program=<its bytes> with the
+  library's module after it, as the playground sends them; DELETE /native/deploy?name=x, both
   with the session of the hosting's GitHub login (its /me says whose it is), and GET /native/ask?domain=…, whether a
   certificate may be issued: only for a program's name;
 - <name>.<domain>/…: the program's answer.
@@ -30,7 +31,7 @@ import urllib.request
 
 MAX_PROGRAMS = 100  # each one's share of the disk (wax-lambda@.service), 16 MB, fits the installer's 2 GB
 MAX_PROGRAMS_PER_USER = 5
-MAX_MODULE_BYTES = 4 << 20
+MAX_MODULE_BYTES = 4 << 20  # the program and its library together
 MAX_REQUEST_BYTES = 1 << 20
 MAX_ANSWER_BYTES = 16 << 20
 MAX_REQUESTS = 128  # at once over all programs, so their bodies stay far below the daemon's memory
@@ -54,8 +55,13 @@ ANYONE = "anyone"
 ASK = "/native/ask"
 UNIT = "wax-lambda@{}.service"
 REMOVAL = "wax-lambda-removal@{}.service"
-MODULE = "app.wasm"
-PREVIOUS = "previous.wasm"
+MODULES = "modules"  # a deploy's folder, exchanged as one; the program's unit reads it (wax-lambda@.service)
+ARRIVING = "arriving"
+PREVIOUS = "previous"
+PROGRAM = "program.wasm"
+LIBRARY = "library.wasm"  # the name the playground's program imports it by (web/playground/worker.js)
+# a page of any origin may send a program: what it needs is the session, which no browser adds by itself
+FROM_PAGES = {"access-control-allow-origin": "*", "access-control-allow-methods": "POST, DELETE", "access-control-allow-headers": "authorization, content-type"}
 ASKED = "asked"
 ANSWERED = "answered"
 AGENT = "wax-lambda"
@@ -198,6 +204,15 @@ class Program:
                 return body[:int(length)]
 
 
+def modules_sent(body, program_bytes):
+    """the modules of a deploy by the names they are kept under: the program, then its library where the program's bytes are counted"""
+    if program_bytes is None:
+        return {PROGRAM: body}
+    if not re.fullmatch(r"[0-9]{1,9}", program_bytes):
+        raise Refusal(400, "program is the bytes of the program's module, its library after it")
+    return {PROGRAM: body[:int(program_bytes)], LIBRARY: body[int(program_bytes):]}
+
+
 class Hosting:
     """the programs, their names and owners"""
 
@@ -263,7 +278,7 @@ class Hosting:
             if name not in self.programs:
                 self.programs[name] = Program(os.path.join(self.folder, name), name)
             program = self.programs[name]
-        if not os.path.exists(program.path(MODULE)):
+        if not os.path.exists(program.path(MODULES)):
             raise Refusal(404, f"{name} is kept for its owner, who has deployed no program there")
         return program
 
@@ -284,21 +299,25 @@ class Hosting:
             self.save(table)
             return True
 
-    def deploy(self, name, module, who):
+    def deploy(self, name, modules, who):
         if not NAME_PATTERN.match(name or ""):
             raise Refusal(400, "a name is lower-case letters, digits and dashes, at most 27")
-        if not module.startswith(MODULE_START):
+        if not all(module.startswith(MODULE_START) for module in modules.values()):
             raise Refusal(415, "a program is sent as a WebAssembly module, as wax deploy does")
         with self.deploying[name]:
             new = self.claim(name, who)
             folder = os.path.join(self.folder, name)
-            os.makedirs(folder, exist_ok=True)
-            file, previous = os.path.join(folder, MODULE), os.path.join(folder, PREVIOUS)
-            had = os.path.exists(file)
+            current, arriving, previous = (os.path.join(folder, each) for each in (MODULES, ARRIVING, PREVIOUS))
+            shutil.rmtree(arriving, ignore_errors=True)
+            os.makedirs(arriving)
+            for file, module in modules.items():
+                with open(os.path.join(arriving, file), "wb") as out:
+                    out.write(module)
+            had = os.path.exists(current)
             if had:
-                os.replace(file, previous)
-            with open(file, "wb") as out:
-                out.write(module)
+                shutil.rmtree(previous, ignore_errors=True)
+                os.replace(current, previous)
+            os.replace(arriving, current)
             program = self.program(name)
             with program.lock:
                 program.stop()
@@ -308,15 +327,13 @@ class Hosting:
                 message = f"the program does not answer ({refusal}): {program.said()}"
                 with program.lock:
                     program.stop()
+                shutil.rmtree(current)
                 if had:
-                    os.replace(previous, file)
+                    os.replace(previous, current)
                 elif new:
                     self.forget(name)
-                else:
-                    os.unlink(file)
                 raise Refusal(400, message)
-            if had:
-                os.unlink(previous)
+            shutil.rmtree(previous, ignore_errors=True)
         url = f"https://{name}.{self.options.domain}"
         return {"url": url, "name": name, **({} if self.certified(url) else {"certificate": "pending"})}
 
@@ -395,6 +412,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         data = json.dumps(fields).encode()
         self.send_response(status)
         self.send_header("content-type", "application/json")
+        for key, value in FROM_PAGES.items() if urllib.parse.urlsplit(self.path).path == DEPLOY and not self.hosting.name_of(self.headers.get("host")) else ():
+            self.send_header(key, value)
         self.send_header("content-length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
@@ -427,10 +446,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         query = dict(urllib.parse.parse_qsl(url.query))
         if url.path == ASK:
             return self.reply(200 if self.hosting.shown(self.hosting.name_of(query.get("domain"))) else 404, {})
+        if url.path == DEPLOY and self.command == "OPTIONS":
+            return self.reply(200, {})
         if url.path == DEPLOY and self.command in ("POST", "DELETE"):
             who = self.hosting.user(self.headers.get("authorization"))
             if self.command == "POST":
-                return self.reply(200, self.hosting.deploy(query.get("name"), self.body(MAX_MODULE_BYTES), who))
+                return self.reply(200, self.hosting.deploy(query.get("name"), modules_sent(self.body(MAX_MODULE_BYTES), query.get("program")), who))
             return self.reply(200, self.hosting.remove(query.get("name"), who))
         raise Refusal(404, f"no {url.path} here")
 

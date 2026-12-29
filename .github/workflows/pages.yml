@@ -138,11 +138,11 @@ jobs:
     - name: Install agent-browser (headless Chrome)
       run: npm install -g agent-browser && agent-browser install
     # compile.sh puts the tree's own wax first on PATH, tools_built the tools its commands run beside it
-    - name: A built site shows its page and runs its handlers
+    - name: A built site shows its page and runs its handlers, and a deployed program answers
       run: |
         . /etc/profile.d/wax-toolchain.sh
         web/playground/build.sh
-        bash -c 'source test/wax/compile.sh && tools_built && python3 web/playground/test_in_browser.py --examples "(a site wax build --site built shows its page and runs its handlers)"'
+        bash -c 'source test/wax/compile.sh && tools_built && python3 web/playground/test_in_browser.py --examples "(a site wax build --site built shows its page and runs its handlers)" "(a program deployed from the page answers under wax --sandbox)"'
 
   # the same in headless Firefox: the runner's own, driven by firefox_driver.mjs
   tour-firefox:

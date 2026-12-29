@@ -24,6 +24,8 @@ DOMAIN = "hosted.test"
 DAEMON = ("127.0.0.1", 8891)
 FRONT = ("127.0.0.1", 9000)
 SERVICE_PORT = 9555
+SEED = pathlib.Path("/usr/lib/wax/wax-seed")
+PAGE_IMPORTS = HERE.parent / "playground/imports.js"
 WEB = "1.1.1.1:443"
 OTHER_PORT = "1.1.1.1:853"
 MAX_REQUESTS = 128
@@ -164,6 +166,38 @@ def uploads_refused():
     check("a GitHub token is refused and passed to nobody", (sent("native", b"\0asm\x01\0\0\0", "gho_0123456789")[0], any("gho_" in each for each in seen_authorizations)), (401, False))
     check("a name that is a path is refused", sent("..%2Fetc", b"\0asm\x01\0\0\0")[0], 400)
     check("a refused program keeps no name", daemon_asked("GET", f"/native/ask?domain=broken.{DOMAIN}", DOMAIN)[0], 404)
+
+
+def page_modules(folder):
+    """the program and its library as the playground's Deploy sends them (worker.js hostedModules), renamed by the page's own function"""
+    source = folder / "paged.wax"
+    source.write_text(f'use "{SEED}/lib/lambda/answers.wax"\nuse "{WORKER}"\nroutes_answered()\n')
+    subprocess.run(["wax", "build", "--wasm", "--trim=none", str(source)], check=True)
+    renaming = f"""const fs = require("fs"); require("vm").runInThisContext(fs.readFileSync("{PAGE_IMPORTS}", "utf8"));
+        const program = new Uint8Array(fs.readFileSync("{folder}/paged.mod.wasm")), library = importDescriptors(program).find(entry => entry.module.startsWith("types-")).module;
+        fs.writeFileSync("{folder}/program.wasm", importsRenamed(program, name => name === library ? "library.wasm" : name)); console.log(library);"""
+    library = subprocess.run(["node", "-e", renaming], check=True, capture_output=True, text=True).stdout.strip()
+    return (folder / "program.wasm").read_bytes(), (SEED / library).read_bytes()
+
+
+def page_deploys(folder):
+    program, library = page_modules(folder)
+
+    def deployed(modules, name="paged"):
+        status, data, headers = daemon_asked("POST", f"/native/deploy?name={name}&program={len(modules[0])}", DOMAIN, b"".join(modules), {"Authorization": "Bearer warp.alice", "Origin": "https://page.test"})
+        return status, json.loads(data).get("error", ""), headers.get("access-control-allow-origin")
+    status, _, headers = daemon_asked("OPTIONS", "/native/deploy?name=paged", DOMAIN)
+    check("a page may send a program with its login", (status, headers.get("access-control-allow-origin"), "authorization" in headers.get("access-control-allow-headers", "")), (200, "*", True))
+    check("a program comes with its library", deployed([program, library]), (200, "", "*"))
+    check("and answers", asked("paged", "/square/7"), (200, '{"n":7,"square":49}'))
+    peak = int(shown("paged", "MemoryPeak")["MemoryPeak"])
+    print(f"its first start took {peak >> 20} MB of {len(program) >> 10} KB and {len(library) >> 10} KB")
+    check("a new one that does not start is refused", deployed([program, b"\0asm\x01\0\0\0broken"])[0], 400)
+    check("and the program before it answers, with the library it had", asked("paged", "/visits"), (200, "1"))
+    check("a program without the library it needs is told so", sent("alone", program), lambda got: got[0] == 400 and "library.wasm" in got[1])
+    check("a word this machine's wax lacks is named", deployed([program.replace(b"fd_write", b"fd_wrote"), library], "lacking"), lambda got: got[0] == 400 and "fd_wrote" in got[1])
+    check("both count towards the limit", deployed([program, library + bytes((4 << 20) - len(library))])[0], 413)
+    check("the program is removed with its library", deploy(folder.parent / "alice", "--remove", "paged")[0], 0)
 
 
 def limits_hold(home):
@@ -328,6 +362,9 @@ if __name__ == "__main__":
             home.mkdir()
         programs_answer(alice, bob)
         uploads_refused()
+        paged = pathlib.Path(homes, "paged")
+        paged.mkdir()
+        page_deploys(paged)
         limits_hold(alice)
         programs_share_a_limit()
         unit_alone_holds()

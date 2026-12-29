@@ -2,8 +2,8 @@
 // (web/hosting). "Deploy" logs in with GitHub and hosts the program at warp-<name>.pannous.workers.dev; "Deploy to my
 // Cloudflare" logs in with Cloudflare, or takes a pasted API token, and puts it in the visitor's own account. The
 // compiler's worker builds the Worker's module (worker.js workerBundle); sessions and tokens stay in this browser.
-// "Deploy to pannous.com" sends the source itself, with the same GitHub login, to warp-lambda
-// (web/hosting/server/warp_lambda.py): `warp --sandbox serve` natively on pannous.com at <name>.lambda.pannous.com.
+// "Deploy to pannous.com" sends the compiled program and the library it was compiled with, with the same GitHub login, to
+// wax-lambda (web/hosting/wax_lambda.py), which runs them under `wax --sandbox` at <name>.lambda.pannous.com.
 
 const HOSTING = new URL(location.href).searchParams.get("hosting") ?? "https://lambda.pannous.com";
 const NAME_PATTERN = /^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$/; // web/hosting/hosting.mjs NAME_PATTERN
@@ -85,9 +85,9 @@ function bundled(bundle) {
 	bundleWaiting?.(bundle);
 	bundleWaiting = undefined;
 }
-const bundleOf = code => new Promise(resolve => {
+const bundleOf = (code, hosted = false) => new Promise(resolve => {
 	bundleWaiting = resolve;
-	worker.postMessage({ bundle: code });
+	worker.postMessage({ bundle: code, hosted });
 });
 
 async function upload(provider, address, body, ticket) {
@@ -102,12 +102,19 @@ async function upload(provider, address, body, ticket) {
 	return answer.url;
 }
 
-// [login provider, what is sent where]: a Worker module built from the source, or the source itself (native)
+// [login provider, what is sent where]: a Worker module built from the source, or the program's modules (native)
 const TARGETS = {
 	github: ["github", "deploying to warp-hosting…", workerUpload],
 	cloudflare: ["cloudflare", "deploying to your Cloudflare account…", workerUpload],
-	native: ["github", "deploying to pannous.com…", async name => [`${HOSTING}/native/deploy?name=${name}`, editor.getValue()]],
+	native: ["github", "deploying to pannous.com…", hostedUpload],
 };
+
+async function hostedUpload(name) {
+	setStatus("compiling the program…");
+	const { program, library, error } = await bundleOf(editor.getValue(), true);
+	if (error) throw new Error(error);
+	return [`${HOSTING}/native/deploy?name=${name}&program=${program.length}`, new Blob([program, library])];
+}
 
 async function workerUpload(name, ticket) {
 	setStatus("building the Worker…");

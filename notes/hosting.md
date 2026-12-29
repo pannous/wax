@@ -10,6 +10,9 @@ them away. The command is lib/lambda/command.wax, the service is web/hosting.
 2. It sends the module with the session of the hosting's GitHub login. The login asks GitHub for no rights; its session  
    is kept in `~/.config/wax/logins/<service>`, a file for each service, read by curl itself, so no process list shows it.  
    It goes over https alone, and no redirect is followed. A GitHub token is refused by the service without being passed on.  
+   The playground's "Deploy to pannous.com" sends what the page's compiler gives, the program and the library it was compiled  
+   with, one after the other (`&program=<bytes of the program>`). The server keeps both under names of its own, exchanges  
+   them together, and its own library is never used for them, so the page's version always fits itself.  
 3. The daemon (wax_lambda.py) asks the login's `/me` whose session it is, takes a WebAssembly module and nothing else, and  
    starts the program's unit, wax-lambda@.service. `wax --sandbox` turns the module into machine code in there.  
 4. Each request goes through a named pipe into the program's standard input, `<mark> <bytes>` and the bytes; the answer  
@@ -27,7 +30,7 @@ runs, and stops after 15 minutes without a request. A failed deploy leaves the p
 - Ports: 80 and 443 alone, and the resolvers' (wax-programs.nft). systemd puts the programs' slice into the rule's set, and  
   without the rule no program starts. `nft flush ruleset` on the server takes it away: restart wax-programs-ports after it.  
 - 192 MB of memory (a 64 MB heap), half a processor, 64 tasks, 30 s for an answer (60 s for the first, which starts it), 1 MB  
-  asked, 16 MB answered, a module of 4 MB.  
+  asked, 16 MB answered, modules of 4 MB together.  
 - All programs together: 40% of the machine's memory and one processor (wax-programs.slice). Past it the kernel stops the  
   program that holds the most, never another service of the machine; it starts again at its next request.  
 - Disk: 16 MB each, on a filesystem of a fixed size, so the server's own disk never fills. A program whose share is full stops at  

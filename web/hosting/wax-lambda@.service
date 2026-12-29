@@ -11,7 +11,7 @@ CollectMode=inactive-or-failed
 
 [Service]
 Slice=wax-programs.slice
-ExecStart=/usr/bin/wax --sandbox --no-window --mute --heap-mb 64 --seconds 1000000000 /var/lib/wax-lambda/programs/%i/app.wasm
+ExecStart=/usr/bin/wax --sandbox --no-window --mute --heap-mb 64 --seconds 1000000000 /var/lib/wax-lambda/programs/%i/modules/program.wasm
 StandardInput=file:/var/lib/wax-lambda/programs/%i/asked
 StandardOutput=file:/var/lib/wax-lambda/programs/%i/answered
 StandardError=inherit
@@ -26,7 +26,7 @@ StateDirectory=wax-lambda-data/%i
 StateDirectoryQuota=16M
 WorkingDirectory=/var/lib/wax-lambda-data/%i
 TemporaryFileSystem=/var/lib/wax-lambda:ro /tmp:size=16M,mode=1777 /var/tmp:size=1M,mode=1777
-BindReadOnlyPaths=/var/lib/wax-lambda/programs/%i/app.wasm
+BindReadOnlyPaths=/var/lib/wax-lambda/programs/%i/modules
 # names are looked up at a public resolver: this machine's own listens on a denied address
 BindReadOnlyPaths=/etc/wax-lambda/resolv.conf:/etc/resolv.conf /etc/wax-lambda/nsswitch.conf:/etc/nsswitch.conf
 UMask=0077

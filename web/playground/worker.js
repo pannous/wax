@@ -190,6 +190,19 @@ const NOT_SELF_HOSTED = "not in the self-hosted playground yet";
 // composes its Worker of, `{query, module}` or `{error}`
 const workerBundle = () => ({ error: `deploy: ${NOT_SELF_HOSTED}` });
 
+// the page's Deploy to pannous.com (deploy.js): the program with the loop that answers its routes, as `wax deploy`
+// compiles it (lib/lambda/command.wax), and the compiler's library beside it, `{program, library}` or `{error}`
+const HOSTED_FILE = "hosted.wax";
+const HOSTED_LIBRARY = "library.wasm"; // web/hosting/wax_lambda.py LIBRARY
+const COMPILERS_LIBRARY = /^types-[0-9]+\.wasm$/;
+function hostedModules(code) {
+	const answering = `use "${COMPILER_LIBRARY}/lib/lambda/answers.wax"\nuse "${TYPED_FILE}"\nroutes_answered()\n`;
+	const { module, failure } = withSource(code, TYPED_FILE, () => withSource(answering, HOSTED_FILE, () => compiledProgram(HOSTED_FILE, () => {})));
+	if (failure) return { error: failure };
+	const library = importDescriptors(module).find(entry => COMPILERS_LIBRARY.test(entry.module)).module;
+	return { program: importsRenamed(module, name => name === library ? HOSTED_LIBRARY : name), library: getSync(libraryUrl(library), 0, true) };
+}
+
 // the members to offer after the code and a dot (completion.js): the words `dir` gives for its last statement,
 // `xs = [1 2]; dir(xs)` (wax/extensions/reflection.wax), after the mark it prints itself (driver.js ranAsData), none
 // when that fails
@@ -264,7 +277,7 @@ async function handleMessage(data) {
 	if (data.request) return handleRequest(data);
 	if (data.bundle !== undefined) { // the running program keeps running
 		if (!compiler) await loadCompiler();
-		return post({ type: "bundle", bundle: workerBundle(data.bundle) });
+		return post({ type: "bundle", bundle: (data.hosted ? hostedModules : workerBundle)(data.bundle) });
 	}
 	if (data.members !== undefined) { // the running program keeps running
 		if (!compiler) await loadCompiler();
