@@ -1,0 +1,22 @@
+# The laws of the geometry module (geometry.wax), read by `wax verify`.
+use geometry
+
+# the dot product does not mind the order, the cross product turns its sign with it
+law dot_order(a: float, b: float, c: float, d: float): vec_dot([a, b], [c, d]) == vec_dot([c, d], [a, b])
+law cross_order(a: int, b: int, c: int, d: int): vec_cross2([a, b], [c, d]) == -vec_cross2([c, d], [a, b])
+
+# a vector added and taken away again leaves the point, within a million
+law added_back(a: int, b: int): abs(a) <= 1000000 and abs(b) <= 1000000 implies vec_sub(vec_add([a, b], [b, a]), [b, a]) == [float(a), float(b)]
+
+# the distance is the same both ways
+law distance_both_ways(a: float, b: float, c: float, d: float): geo_distance([a, b], [c, d]) == geo_distance([c, d], [a, b])
+
+# a rectangle has the area width times height, and a border of twice both
+law rectangle_area(w: int, h: int): 1 <= w and w <= 1000 and 1 <= h and h <= 1000 implies polygon_area(rectangle([0.0, 0.0], w, h)) == float(w * h)
+law rectangle_border(w: int, h: int): 1 <= w and w <= 1000 and 1 <= h and h <= 1000 implies perimeter(rectangle([0.0, 0.0], w, h)) == float(2 * (w + h))
+
+# a regular polygon has as many corners as asked for, and a polygon as many edges as corners
+law corner_count(xs: list<int>): #edges(regular_polygon([0.0, 0.0], 1.0, #xs)) == #xs
+
+# the corners of a rectangle are its own hull
+law hull_of_rectangle(w: int, h: int): 1 <= w and w <= 1000 and 1 <= h and h <= 1000 implies convex_hull(rectangle([0.0, 0.0], w, h)) == rectangle([0.0, 0.0], w, h)
