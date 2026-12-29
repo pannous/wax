@@ -1,6 +1,6 @@
 /- Each word of a type stays the same word where the environment is larger. -/
 import equality_stands
-import branches
+import realised
 import texts
 import quotients
 namespace Language.Kernel
@@ -42,15 +42,10 @@ variable {letters : Nat} {η : Head ζ (.inductive (lettered letters).sig)}
   rfl
 end Chain
 namespace Branching
-variable {t : Branching} {text : t.Text ζ} {text' : t.Text ζ'} {η : Head ζ (.inductive t.sig)} {levels : Fin t.levels → Metalean.Level ℓ} {ps : Subst ζ ℓ t.params n} {into : Metalean.Level ℓ} {motive : Fin t.sorts → Expr ζ ℓ n} {of one : Expr ζ ℓ n} {shown : t.Case → Expr ζ ℓ n} {s : Fin t.sorts} {case : t.Case} {held : Fin (t.size case) → Expr ζ ℓ n} {is : Subst ζ ℓ (t.indices s) n}
-theorem args_map : (args η levels ps).map within = args (η.map within) levels fun p => (ps p).map within := by simp only [args, IndArgs.map]; congr 1; exact Chain.none_is
-@[simp] theorem kind_map : (kind η levels ps s is).map within = kind (η.map within) levels (fun p => (ps p).map within) s fun i => (is i).map within := by rw [kind, IndArgs.ind_map, args_map]; rfl
-@[simp] theorem made_map : (made η levels ps case held).map within = made (η.map within) levels (fun p => (ps p).map within) case fun place => (held place).map within := by rw [made, IndArgs.ctor_map, args_map]; rfl
-theorem elimination_map : (elimination η levels ps into motive shown).map within = elimination (η.map within) levels (fun p => (ps p).map within) into (fun s => (motive s).map within) fun case => (shown case).map within := by
-  simp only [elimination, Eliminator.map, args_map]; congr 1
-  any_goals exact Chain.none_is
-  exact funext fun s => funext fun c => funext fun own => choice_after_map
-theorem given_held_map (place : Fin (t.size case)) : (given_held n case place : Expr ζ ℓ _).map within = given_held n case place := by unfold given_held; split <;> rfl
+variable {t : Branching} {text : t.Text ζ} {text' : t.Text ζ'} {η : Realised t ζ} {levels : Fin t.levels → Metalean.Level ℓ} {ps : Subst ζ ℓ t.params n} {into : Metalean.Level ℓ} {motive : Fin t.sorts → Expr ζ ℓ n} {of one : Expr ζ ℓ n} {shown : t.Case → Expr ζ ℓ n} {s : Fin t.sorts} {case : t.Case} {held : Fin (t.size case) → Expr ζ ℓ n} {is : Subst ζ ℓ (t.indices s) n}
+@[simp] theorem kind_map : (kind η levels ps s is).map within = kind (η.map within) levels (fun p => (ps p).map within) s fun i => (is i).map within := η.kind_within within
+@[simp] theorem made_map : (made η levels ps case held).map within = made (η.map within) levels (fun p => (ps p).map within) case fun place => (held place).map within := η.made_within within
+@[simp] theorem taken_map : (taken η levels ps into motive shown s is of).map within = taken (η.map within) levels (fun p => (ps p).map within) into (fun s => (motive s).map within) (fun case => (shown case).map within) s (fun i => (is i).map within) (of.map within) := η.taken_within within
 /-- It says the same in both environments. -/
 structure Text.Same (text : t.Text ζ) (text' : t.Text ζ') : Prop where
   params : text.params.map within = text'.params
@@ -59,6 +54,19 @@ structure Text.Same (text : t.Text ζ) (text' : t.Text ζ') : Prop where
   arm : ∀ case own place, (text.arm case own place).map within = text'.arm case own place
   aim : ∀ case own i, (text.aim case own i).map within = text'.aim case own i
   target : ∀ case i, (text.target case i).map within = text'.target case i
+/-- What it says in a larger environment. -/
+def Text.map (text : t.Text ζ) : t.Text ζ' where
+  params := text.params.map within
+  indices s := (text.indices s).map within
+  field case place := (text.field case place).map within
+  rank := text.rank
+  arm case own place := (text.arm case own place).map within
+  arm_rank := text.arm_rank
+  aim case own i := (text.aim case own i).map within
+  target case i := (text.target case i).map within
+theorem Text.map_refl : text.map le_rfl = text := by simp [Text.map]
+theorem Text.map_map {ζ'' : Sigs} (more : ζ' ≤ ζ'') : (text.map within).map more = text.map (within.trans more) := by simp [Text.map]
+theorem Text.map_same : text.Same within (text.map within) := ⟨rfl, fun _ => rfl, fun _ _ => rfl, fun _ _ _ => rfl, fun _ _ _ => rfl, fun _ _ => rfl⟩
 variable {within} (same : text.Same within text')
 include same
 theorem params_map : (text.params{levels}).map within = text'.params{levels} := by rw [← same.params]; simp
@@ -106,30 +114,19 @@ theorem due_map {whole : Expr ζ ℓ n} : (text.due levels ps motive case held w
   rw [Text.due, Expr.map, Expr.map_apps]; exact congrArg (fun is => Expr.app (Expr.apps _ is) _) (targets_map same)
 theorem asked_map : (asked text η levels ps motive case).map within = asked text' (η.map within) levels (fun p => (ps p).map within) (fun s => (motive s).map within) case := by
   simp [asked, held_at_map same, cased_map same, hoped_map same, due_map same, Ctx.ofTypes, Ctx.ofEntries_map]
-theorem lifted_map {own : Fin (t.holds case)} : (text.lifted η levels ps motive case own).map within = text'.lifted (η.map within) levels (fun p => (ps p).map within) (fun s => (motive s).map within) case own := by
-  have far : (fun p => ((ps p).wkN (t.fields case)).map within) = fun p => ((ps p).map within).wkN (t.fields case) := funext fun _ => Expr.map_wkN ..
-  have is := aims_map (ps := fun p => (ps p).wkN (t.fields case)) (xs := fun field => .var (field.natAdd n)) (levels := levels) (own := own) same
-  rw [far] at is
-  rw [Text.lifted, lifting_after_map, Text.lifted]
-  refine congrArg₂ (fun types lifting => lifting_after (t.arms case own) types _ lifting) (funext fun place => ?_) ?_
-  · rw [Expr.map_subst, Subst.map_liftN, Expr.map_instL, same.arm]
-    refine congrArg (fun σ : Subst ζ' ℓ _ _ => Expr.subst (σ.liftN place) _) (funext fun v => ?_)
-    induction v using Fin.addCases <;> simp [given]
-  · refine congrArg₂ (fun type predicate => (⟨type, .zero, predicate, .prop⟩ : Lifting ζ' ℓ _)) ?_ ?_
-    · exact (kind_map _).trans (congrArg₂ (kind (η.map within) levels · _ ·) (funext fun p => (Expr.map_wkN ..).trans (congrArg (Expr.wkN · _) (congrFun far p))) is)
-    · refine congrArg (Expr.app · _) ((Expr.map_apps ..).trans (congrArg₂ Expr.apps ?_ (funext fun i => ?_)))
-      · exact (Expr.map_wk ..).trans (congrArg Expr.wk ((Expr.map_wkN ..).trans (congrArg (Expr.wkN · _) (Expr.map_wkN ..))))
-      · exact (Expr.map_wk ..).trans (congrArg Expr.wk (congrFun is i))
-theorem turned_map : (turned text η levels ps motive case one).map within = turned text' (η.map within) levels (fun p => (ps p).map within) (fun s => (motive s).map within) case (one.map within) := by
-  have fields : (text.fields case _ (Nat.le_refl _)).map within = text'.fields case _ (Nat.le_refl _) := by simp [Text.fields, same.field]
-  simp only [turned, Text.gives, ← fields, Ctx.map_lam, Ctx.map_append, Ctx.map_substN, Ctx.map_instL, Lifting.tele_map, lifted_map same, Expr.map_apps, Expr.map_wkN, given_held_map]; rfl
-theorem taken_map : (taken text η levels ps into motive shown s is of).map within = taken text' (η.map within) levels (fun p => (ps p).map within) into (fun s => (motive s).map within) (fun case => (shown case).map within) s (fun i => (is i).map within) (of.map within) := by
-  rw [taken, Eliminator.apply_map, elimination_map, taken]
-  exact congrArg (fun shown => Eliminator.apply (elimination _ _ _ _ _ shown) _ _ _) (funext fun _ => turned_map same)
 theorem recursor_map : (recursor text η levels into s).map within = recursor text' (η.map within) levels into s := by
   have shared_ : (shared text η levels into).map within = shared text' (η.map within) levels into := by
     simp only [shared, Text.goals, Ctx.map_append, params_map same, claims_map same, Ctx.ofTypes, Ctx.ofEntries_map, Expr.map, Expr.map_wkN, asked_map same]
-  simp only [recursor, taking, Ctx.map_lam, Ctx.map_append, Tele.map_snoc, shared_, spots_map same, called_map same, taken_map same, Shares.within, Shares.leads, Shares.goal, Shares.shows, Expr.map_wk, Expr.map_wkN, Expr.map]; rfl
+  simp only [recursor, taking, Ctx.map_lam, Ctx.map_append, Tele.map_snoc, shared_, spots_map same, called_map same, taken_map, Shares.within, Shares.leads, Shares.goal, Shares.shows, Expr.map_wk, Expr.map_wkN, Expr.map]; rfl
+/-- What stands for these types does so in each larger environment. -/
+structure Realised.Stays {t : Branching} {ζ : Sigs} (η : Realised t ζ) (E : Env ζ) (text : t.Text ζ) : Prop where
+  there {ζ' : Sigs} {E' : Env ζ'} (pre : Env.Prefix E E') : E' ⊢ ok → (η.map pre.sigs).Stands E' (text.map pre.sigs)
+omit same in
+theorem Realised.Stays.here {E : Env ζ} (stays : η.Stays E text) (sane : E ⊢ ok) : η.Stands E text := by
+  have := stays.there .refl sane; rwa [Text.map_refl] at this
+omit same in
+theorem Realised.Stays.moved {E : Env ζ} {E' : Env ζ'} (stays : η.Stays E text) (pre : Env.Prefix E E') : (η.map pre.sigs).Stays E' (text.map pre.sigs) where
+  there more sane := by have := stays.there (pre.trans more) sane; rw [Text.map_map]; exact this
 end Branching
 namespace Equals
 variable {within} {η : Head ζ (.inductive Eq.sig)} {l into : Metalean.Level ℓ} {T a b P m h : Expr ζ ℓ n}

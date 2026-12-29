@@ -2,6 +2,7 @@
 import mapped
 import steady
 import chained
+import own_types
 namespace Language.Kernel
 open Metalean
 
@@ -128,7 +129,7 @@ theorem World.Linked.placed (linked : world.Linked chains layers equalities) (le
     have sane : (E.snoc (.inductive (pattern.text M).block)) ⊢ ok := .snoc placed.sane (.inductive (Branching.Text.block_right said))
     let pre : Env.Prefix E (E.snoc (.inductive (pattern.text M).block)) := .step .refl
     obtain ⟨M', formed', alike⟩ := formed.moved pre (placed.moved_alike (equalities := equalities) pre sane) fun _ among => (linked.patterned _ (less_ _ among)).1.said
-    refine ⟨_, _, ⟨.step since, .step axiomless (by rintro ⟨⟩)⟩, placed.moved pre sane, _, .more .here formed' ?_⟩
+    refine ⟨_, _, ⟨.step since, .step axiomless (by rintro ⟨⟩)⟩, placed.moved pre sane, _, .more (Branching.itself _ .here) formed' (Branching.itself_stays ?_) Pattern.itself_numbered⟩
     refine (congrArg Entry.block (Env.get_here E (.inductive (pattern.text M).block))).trans ?_
     exact (Pattern.text_same right.said (among := fun _ => True) .anything alike).block rfl rfl
 #print axioms World.Linked.placed

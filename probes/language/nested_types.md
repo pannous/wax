@@ -1,6 +1,6 @@
 # What the model needs for a type nested in another, such as a tree with a list of trees
 
-Point 2 of `bridge_brief.md`. Nothing here is proven; it says how the parts that are proven meet it.
+Point 1 of `bridge_brief.md`: how the parts that are proven meet it, and what is left.
 
 ## Why the types as they are declared in MetaLean do not do
 
@@ -12,7 +12,12 @@ A plain copy of the list beside the tree is no way around it: the recursor would
 1. **Containers.** A parameter of a type is nestable where it stands only as the type of a field, or as what a function or an earlier container in a field gives, and where no index, no other parameter and no field's type names it otherwise. `Branching` gets, beside its parameters, which of them are so; such a field is then one of MetaLean's positive ones, for which nothing is shown (`FieldElim.skip`). The words of the type take the parameters in their order, as they do now.
 2. **The nested type.** Its case holds a `PosField.nested`; the plain block of `Unwound` is a `Branching.Text` as it is now, with the added types after the block's own. What differs is what a type of it is: MetaLean's own type, or the container at its arguments.
 3. **The recursors.** What is chosen for a nested field is a `BlockElim`: the motives and premises of the added types. The recursor of an added type is `Eliminator.ofLiftings`, over the container, with the recursor of the block's own types for what is nested. A choice for a container that is nested in another names only containers declared before it, so these are found by the order of declaration.
-4. **What is asked of a realisation.** From `Branching.type_word` on, `branches.lean` uses of MetaLean's type only that `kind`, `made` and `taken` are natural, have their types, keep what is equal, compute at each case, and that two equal types have equal parameters and indices. With these as one structure, the words, the shared binders, the rules and `recursor_given` serve both.
+4. **What is asked of a realisation.** Proven, and the ground for the other three: `Realised` (realised.lean) is what stands for the types of a block, `Realised.Stands` what is asked of it, and the words, the shared binders, the rules and `recursor_given` are of any such. `Pattern.all_stand` and the worlds rest on it alone, so a container and a nested block need only an instance each, beside `itself_stays` (own_types.lean) for MetaLean's own types.
+
+What the instances have to show:
+
+- **A container.** `Branching.itself` for a block with nestable parameters: MetaLean is given the plain parameters and the nestable ones apart, and the fields that are of a nestable one are positive, with nothing shown (`FieldElim.skip`). MetaLean lets such fields be taken of a value and make it up (`FieldSig.Nonrecursive.input`), so pairs lose nothing. It numbers them after the plain ones: where a pair has one of these before a plain field, `Pattern.Numbered` fails, and that parameter is to stay a plain one.
+- **A nested block.** The plain block's text is `Branching.Text` as it is; the word of an added type is the container's at its arguments, that of its cases the container's cases, and `kind_inj` holds as each argument names the block at its parameters: only for added types a case asks for.
 
 ## Added types no case asks for
 

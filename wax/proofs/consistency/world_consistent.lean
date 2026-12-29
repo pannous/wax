@@ -270,15 +270,16 @@ theorem Formed.words_built (linked : world.Linked chains layers equalities) {pla
       · exact .meant (fun part _ => ih part.1) (fun count => by rw [formed.literals.1]; exact number count) (fun value => by rw [formed.literals.2]; exact text value) (formed.part (fun _ _ {_ _} _ => rfl)) (fun _ => .sort _) fun _ => .sort _
       · exact nothing
     · exact ih id levels
-  | @more pattern _ M η formed at_ ih =>
+  | @more pattern _ M η formed stays _ ih =>
     intro within id levels
     have ih := ih fun pattern among => within pattern (List.mem_cons_of_mem _ among)
     simp only [Meanings.adding]
     split
     · have right := (linked.patterned _ (within _ List.mem_cons_self)).1
-      have said := Branching.Text.stood at_ sane
+      have at_ := stays.here sane
+      have said := at_.right
       unfold Pattern.reading; repeat' split
-      all_goals first | exact nothing | exact .of (Branching.type_typed at_ said) | exact .of (Branching.case_word_typed at_ sane said _) | exact .of (Branching.recursor_typed at_ sane said (Pattern.allowed right levels))
+      all_goals first | exact nothing | exact .of (Branching.type_typed at_.toMade said) | exact .of (Branching.case_word_typed at_.toMade said _) | exact .of (Branching.recursor_typed at_ said (Pattern.allowed right levels))
     · exact ih id levels
 variable {parting : Option Parting}
 /-- What is no type with cases stands by itself: the type of the texts, the quotients, and each declaration let in by itself. -/

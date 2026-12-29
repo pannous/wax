@@ -618,7 +618,7 @@ theorem Formed.part {E : Env ζ} {base M : Meanings ζ} (formed : Formed E base 
   induction formed with
   | none => exact .inl fun {_ _} e => none_ id field e
   | value _ ih => exact ih
-  | @more pattern _ M η _ _ ih =>
+  | @more pattern _ M η _ _ _ ih =>
     simp only [Meanings.adding]
     split
     · split
@@ -711,7 +711,7 @@ theorem World.Linked.grounded (linked : world.Linked chains layers equalities) (
             · exact .inl fun {_ _} e => (forms.projection id same field e).trans (ite_eq_right is)
           · refine .inl fun {_ _} e => projection id (fun other among' is => same ?_) field e
             rwa [← linked.once_patterned (less _ among') (less _ among) (Pattern.types_among is) inside] }
-      exact Pattern.all_stand forms.at_ sane right said declared (linked.alone_patterned lets (less _ among)) (Pattern.reading_is right forms.constant) fielded linked.zeroed id inside
+      exact Pattern.all_stand (forms.stays.here sane) sane right said declared (linked.alone_patterned lets (less _ among)) (Pattern.reading_is right forms.constant) fielded forms.numbered linked.zeroed id inside
       | value one =>
       cases List.mem_singleton.mp inside
       obtain ⟨declared, ⟨law, by_, licensed⟩, _⟩ := fits
