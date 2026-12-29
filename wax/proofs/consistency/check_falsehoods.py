@@ -13,6 +13,8 @@ from take_rules import lines_of
 HERE = Path(__file__).parent
 LEAN = ["lean", "+leanprover/lean4:v4.34.1"]
 THEOREMS = "falsehood_declared"
+# what a draft's proof has to be told for Lean to take it: a module, and pairs of its words and those put for them; no definition is touched
+REPAIRS = {"shapes": [("| typed _ there at_ before =>", "| @typed _ at_id _ _ there at_ before =>"), ("typedBy_later (types.take _) (types.drop _) is'", "typedBy_later (types.take (at_id - 1).toNat) (types.drop (at_id - 1).toNat) is'")]}
 
 
 def needed(module, texts):
@@ -20,6 +22,10 @@ def needed(module, texts):
     if module in texts:
         return
     text = (HERE / f"{module}.lean").read_text() if module == THEOREMS else "\n".join(lines_of(module)) + "\n"
+    for old, new in REPAIRS.get(module, []):
+        if text.count(old) != 1:
+            raise SystemExit(f"{module}: {text.count(old)} places to repair, one expected")
+        text = text.replace(old, new)
     imports = [name for name in re.findall(r"^import (\S+)", text, re.M) if name != "Lean"]
     for name in imports:
         needed(name, texts)

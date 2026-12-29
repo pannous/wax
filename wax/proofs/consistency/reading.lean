@@ -258,4 +258,22 @@ theorem Term.enclosed_frees {key id : Int} {t : Term} : ∀ {depth : Nat}, id �
   | letIn _ _ _ ih jh kh => intro depth is; simp only [Term.enclosed, Term.frees, List.mem_append] at is ⊢; exact is.elim (·.elim (fun is => (ih is).imp_left (.inl ∘ .inl)) fun is => (jh is).imp_left (.inl ∘ .inr)) fun is => (kh is).imp_left .inr
   | projection _ _ _ ih => intro depth is; exact ih is
   | _ => intro depth is; simp [Term.enclosed, Term.frees] at is
+theorem Term.placed_uses {v t : Term} {id : Int} : ∀ {depth : Nat}, (t.placed [v] depth).uses id → t.uses id ∨ v.uses id := by
+  induction t with
+  | bound index =>
+    intro depth is; simp only [Term.placed, List.length_singleton] at is
+    split at is
+    · exact is.elim
+    · split at is
+      · next low => rw [show index - depth = 0 by omega] at is; exact .inr is
+      · exact is.elim
+  | lambda _ _ ih jh | pi _ _ ih jh | apply _ _ ih jh => intro depth is; exact is.elim (fun is => (ih is).imp_left .inl) fun is => (jh is).imp_left .inr
+  | letIn _ _ _ ih jh kh => intro depth is; exact is.elim (fun is => (ih is).imp_left .inl) (·.elim (fun is => (jh is).imp_left (.inr ∘ .inl)) fun is => (kh is).imp_left (.inr ∘ .inr))
+  | projection _ _ _ ih => intro depth is; exact is.elim (.inl ∘ .inl) fun is => (ih is).imp_left .inr
+  | _ => intro depth is; exact .inl is
+theorem Term.enclosed_uses {key id : Int} {t : Term} : ∀ {depth : Nat}, (t.enclosed key false depth).uses id ↔ t.uses id := by
+  induction t with
+  | free held => intro depth; simp only [Term.enclosed]; split <;> simp [Term.uses]
+  | _ => intros; simp_all [Term.enclosed, Term.uses]
+theorem Term.given_uses {names : List String} {levels : List Level} {id : Int} {t : Term} : (t.given names levels).uses id ↔ t.uses id := by induction t <;> simp_all [Term.given, Term.uses]
 end Language.Kernel
