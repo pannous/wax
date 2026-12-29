@@ -378,8 +378,13 @@ tested_taking(definition: Signature, types: list, s: TypingState) as bool := {
 	tested = tested_places(definition, types, s)
 	tested != [] and (1 to #types).all(at => tested.contains(at) or takes_held(types#at, definition.parameters#at, s))
 }
+# whether a function gives a value where one giving nothing is wanted, `x => x` for an `f: (T) -> ø`: another definition then takes its values
+gives_unwanted(wanted: Term?, given: Term?, s: TypingState) as bool := {
+	parts = function_parts(wanted) ?? return no
+	parts.result == EMPTY_TERM and valued(result_given(passed(s, () => value_function_typed(parts.parameters.map(type => ANY_TERM), given, s)) ?? return no))
+}
 # whether a place may be given this argument when the program runs: a function is never an int, and only the run knows what an any holds
-may_take(wanted: Term?, given: Term?, argument: Node, s: TypingState) as bool := given == ø or held_boxed(given) or takes_held(given, wanted, s) or tested_fit(wanted!, given!, s) or conversion(given, wanted, s) != ø or conforms(given, wanted, s) or fits(argument, wanted, s)
+may_take(wanted: Term?, given: Term?, argument: Node, s: TypingState) as bool := given == ø or held_boxed(given) or not gives_unwanted(wanted, given, s) and (takes_held(given, wanted, s) or tested_fit(wanted!, given!, s) or conversion(given, wanted, s) != ø or conforms(given, wanted, s) or fits(argument, wanted, s))
 /* whether a place takes a value as it is held, has no type written, binds its letters to it, or is a function type taking a function value:
    `recursor(base: T, step: (nat, T) -> T, …)` takes 0 and a function literal, `pumped(done: () -> bool, …)` a named function */
 takes_held(given: Term?, wanted: Term?, s: TypingState) as bool := wanted == ø or has_letters(wanted) or function_parts(wanted) != ø or converts_freely(given, wanted, s)
