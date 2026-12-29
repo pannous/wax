@@ -182,11 +182,12 @@ mutual
 /-- The same instruction, of those a value's parts are read with and a row is made of. -/
 def alike : instr → instr → Bool
   | .LOCAL_GET a, .LOCAL_GET b | .LOCAL_SET a, .LOCAL_SET b | .LOCAL_TEE a, .LOCAL_TEE b | .BR_IF a, .BR_IF b | .CALL a, .CALL b | .GLOBAL_GET a, .GLOBAL_GET b |
-    .STRUCT_NEW a, .STRUCT_NEW b | .ARRAY_NEW_DEFAULT a, .ARRAY_NEW_DEFAULT b | .ARRAY_GET none a, .ARRAY_GET none b | .ARRAY_GET (some .U) a, .ARRAY_GET (some .U) b | .ARRAY_SET a, .ARRAY_SET b => a == b
+    .STRUCT_NEW a, .STRUCT_NEW b | .ARRAY_NEW_DEFAULT a, .ARRAY_NEW_DEFAULT b | .ARRAY_GET none a, .ARRAY_GET none b | .ARRAY_GET (some .U) a, .ARRAY_GET (some .U) b | .ARRAY_SET a, .ARRAY_SET b | .THROW a, .THROW b => a == b
   | .CONST (.I64 a), .CONST (.I64 b) | .CONST (.I32 a), .CONST (.I32 b) => a == b
   | .BINOP (.inn .I64) (.int a), .BINOP (.inn .I64) (.int b) | .BINOP (.inn .I32) (.int a), .BINOP (.inn .I32) (.int b) => a == b
   | .RELOP (.inn .I64) (.int a), .RELOP (.inn .I64) (.int b) | .RELOP (.inn .I32) (.int a), .RELOP (.inn .I32) (.int b) => a == b
   | .REF_CAST ⟨.REF (some .NULL) (.typeuse (._IDX a)), _⟩, .REF_CAST ⟨.REF (some .NULL) (.typeuse (._IDX b)), _⟩ => a == b
+  | .REF_TEST ⟨.REF (some .NULL) (.typeuse (._IDX a)), _⟩, .REF_TEST ⟨.REF (some .NULL) (.typeuse (._IDX b)), _⟩ => a == b
   | .STRUCT_GET none x a, .STRUCT_GET none y b | .STRUCT_SET x a, .STRUCT_SET y b | .ARRAY_NEW_DATA x a, .ARRAY_NEW_DATA y b | .ARRAY_COPY x a, .ARRAY_COPY y b => x == y && a == b
   | .IF (._RESULT (some (.numtype (.inn .I32)))) yes no, .IF (._RESULT (some (.numtype (.inn .I32)))) yes' no' => all_alike yes yes' && all_alike no no'
   | .MEMORY_SIZE a, .MEMORY_SIZE b | .MEMORY_GROW a, .MEMORY_GROW b => a == b
