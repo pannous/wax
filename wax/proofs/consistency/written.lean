@@ -2,17 +2,18 @@
 import rules_taken
 namespace Language.Kernel
 
-/-- All that a world declares, each with its block where it is a type's; and the counts, the int's cases and the truths it knows. -/
+/-- All that a world declares, each with its block where it is a type's; and the counts, the int's cases, the truths and the maker of a quotient's values it knows. -/
 structure Written where
   added : List (Int × Entry)
   counting : Option Counting
   signs : Option (Term × Term)
   truths : Option (Term × Term)
+  made : Option Int := none
 namespace Written
 variable (written : Written)
 def find (id : Int) : Option Entry := (written.added.find? (·.1 = id)).map (·.2)
 /-- The world that declares just these. -/
-def world : World := { World.empty with declared := fun id => (written.find id).map (·.1), block := fun id => (written.find id).bind (·.2), counting := written.counting, signs := written.signs, truths := written.truths }
+def world : World := { World.empty with declared := fun id => (written.find id).map (·.1), block := fun id => (written.find id).bind (·.2), counting := written.counting, signs := written.signs, truths := written.truths, made := written.made }
 /-- It names what is declared alone, at as many levels, and no binder further out than so many; there are no literals in it. -/
 def Fits : Nat → Term → Prop
   | depth, .bound index => index < depth
@@ -36,7 +37,8 @@ theorem some_of {α : Type} {what : Option α} {good : α → Prop} (is : Some w
 def Alike (one other : Int) : Prop := Some (written.find one) fun a => Some (written.find other) fun b => a.1.levels.length = b.1.levels.length
 /-- What this one computes by speaks of what is declared, and of its type's cases as they are. -/
 def Computes (id : Int) : Kind → Prop
-  | .postulate => True
+  | .postulate | .quotient _ | .opaque => True
+  | .value value => written.Fits 0 value
   | .case of fields => Some (written.world.block of) fun block => ∀ single ∈ block.single of, single.case = id ∧ single.fields = fields
   | .recursor facts => (∀ rule ∈ facts.rules, written.Fits 0 rule) ∧ (∀ case ∈ facts.cases, case ≠ 0 ∧ written.Alike case facts.of) ∧ (written.find facts.of).isSome ∧
       Some (written.world.block facts.of) fun block => ∀ single ∈ block.single facts.of, facts.cases = [single.case] ∧ facts.fields = [single.fields] ∧ facts.indices = 0
@@ -109,6 +111,8 @@ theorem settled (sound : written.Sound) : written.world.Settled := by
     obtain ⟨_, among, same⟩ := find_block is
     exact (each _ among).2.2.2 block same
   have recursor {id : Int} {declared : Declared} {facts : Recursor} (is : written.world.declared id = some declared) (kind : declared.kind = .recursor facts) := kind ▸ (known is).2.2
+  have value {id : Int} {declared : Declared} {value : Term} (is : written.world.declared id = some declared) (kind : declared.kind = .value value) : written.Fits 0 value := by
+    have := (known is).2.2; rw [kind] at this; exact this
   have cased {id : Int} {declared : Declared} {of : Int} {fields : Nat} (is : written.world.declared id = some declared) (kind : declared.kind = .case of fields) : Some (written.world.block of) fun block => ∀ single ∈ block.single of, single.case = id ∧ single.fields = fields := by
     have := (known is).2.2; rw [kind] at this; exact this
   have single {id : Int} {single : Single} (is : written.world.single id = some single) : written.Fits 0 single.type ∧ ((written.find id).map (·.1.levels.length)) = some single.levels.length := by
@@ -121,7 +125,7 @@ theorem settled (sound : written.Sound) : written.world.Settled := by
         | none => rfl
         | some _ => exact absurd rfl (known is).1
       types := fun _ _ is => (known is).2.1.is.1
-      values := fun _ _ _ is kind => by have := (known is).2.2; rw [kind] at this; exact this.elim
+      values := fun _ _ _ is kind => (value is kind).is.1
       rules := fun _ _ _ is kind rule among => ((recursor is kind).1 rule among).is.1
       cases := fun _ _ _ is kind => by
         obtain ⟨_, cases_, some_, _⟩ := recursor is kind
@@ -163,7 +167,7 @@ theorem settled (sound : written.Sound) : written.world.Settled := by
         obtain ⟨a, b, here, there, long⟩ := ((blocked is).2.1 family among same case inside).is
         exact ⟨b, a, there, here, long⟩ }
     types := fun _ _ is => (known is).2.1.is.2
-    values := fun _ _ _ is kind => by have := (known is).2.2; rw [kind] at this; exact this.elim
+    values := fun _ _ _ is kind => (value is kind).is.2
     rules := fun _ _ _ is kind => ⟨fun rule among part inside => .inr (.inr (((recursor is kind).1 rule among).is.2 part inside)), fun case among => let ⟨a, _, here, _⟩ := ((recursor is kind).2.1 case among).2.is; ⟨a, here⟩⟩
     truths := fun yes no is => ⟨(truths _ is).1.is.2, (truths _ is).2.is.2⟩
     counting := fun counting is term among => ((counts counting is).1 term among).is.2
