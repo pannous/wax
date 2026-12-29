@@ -18,3 +18,4 @@ check("a range mapped, each int's result in order", text((0 upto 3).map(at => at
 listed: list<int> = 1 to 3
 base = 10
 check("a range is a list of its numbers wherever a list is wanted", text(listed) + " " + text((1 to 3).flat_map(at => [at + base])) + " " + text((1 to 3).filter(n => n > 1)), "[1, 2, 3] [11, 12, 13] [2, 3]")
+check("a range that holds no number is empty", [(3 upto 3) is empty, (1 to 3) is empty, if 5 upto 5 then yes else no], [yes, no, no])

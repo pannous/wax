@@ -230,6 +230,8 @@ class Range < list<int> { from: int; last: int }
 /* how many ints a range holds, and its int at a place counting from 1, so `for i in r` walks a range a name holds as
    it walks a list */
 #(r: Range) as int := r.last - r.from + 1
+# `5 upto 5` holds no number (wiki/range.md)
+empty(r: Range) as bool := #r == 0
 #(r: Range, at: int) as int := r.from + at - 1
 # a range shows as written, `1..5`, and one left open as `2..` (wiki/range.md)
 text(r: Range) as text := "${r.from}..${if r.last == LAST_INT then "" else "${r.last + 1}"}"
