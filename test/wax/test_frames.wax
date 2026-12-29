@@ -18,6 +18,7 @@ check("exit still ends a run beside on exit", ran_status("exit_status", "use fra
 check("on every needs no use", said_without_use("every", "on every(20ms) { print \"tick\"; exit(0) }\nprint \"main\""), "main\ntick")
 check("a handler of one if runs", ran("one_if", "use frames\non frame { if yes { print \"frame\" } }\nprint \"main\""), "main\nframe")
 check("an error in on exit is said", ran("exit_raises", "use frames\non exit { raise \"late\" }\nprint \"main\"").contains("late"), yes)
+check("so is a raised value that is no text", ran("exit_raises_value", "use frames\nclass Broken { why: text }\non exit { raise Broken(\"late\") }\nprint \"main\""), "main\nBroken{why: \"late\"}")
 check("and ends the run as a failure", ran_status("exit_fails", "use frames\non exit { raise \"late\" }\nprint \"main\""), 1)
 check("the window's size is read and written as a field", ran("window_size", "use window\nwindow.width = 640\nwindow.height += 1\nprint \"\${window.width} \${window.height > 1}\""), "640 yes")
 check("on exit runs beside any module's own events", ["events", "keys", "signals"].map(module => ran("exit_${module}", "use ${module}\non exit { print \"bye\" }\nprint \"main\"")), ["main\nbye", "main\nbye", "main\nbye"])

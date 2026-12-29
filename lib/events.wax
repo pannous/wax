@@ -62,14 +62,15 @@ listeners_cleared(event: text) := listeners[event] = []
 RUN_END := "run_end"
 EXIT_EVENT := "exit"
 RUN_OVER := "run_over"
-# an error of theirs ends the run as the program's own does, its message on stderr
+# an error of theirs ends the run as the program's own does, its message on stderr; a raised value that is no text goes on
+# to the host, which writes the text it carries: read as text here, every class's printing would be in each program
 export finished() := {
 	try {
 		emitted(RUN_END, ø)
 		emitted(EXIT_EVENT, ø)
 		emitted(RUN_OVER, ø)
-	} catch failure {
-		eprint("${failure}")
+	} catch (failure: text) {
+		eprint(failure)
 		exit(1)
 	}
 	return

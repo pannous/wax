@@ -12,6 +12,7 @@ use prove.verdicts
 
 # The run calls the used modules' `finished()` functions at its end, using their context, count and host extern block.
 finishing: int = 0
+finishing_instances: list<int> = []
 finisher_count: int = 0
 FINISHERS := 16
 # The run keeps the program's module in a temporary file until it ends.
@@ -381,6 +382,7 @@ finisher_kept(context: int, instance: int) as int := {
 	item = finishers + EXTERN_BYTES * finisher_count
 	if finisher_count < FINISHERS and export_found(context, instance, FINISHED_NAME, item) {
 		global finishing = context
+		finishing_instances.add(instance)
 		global finisher_count = finisher_count + 1
 	}
 	instance
@@ -394,7 +396,7 @@ each_finished() := {
 	while i < finisher_count {
 		trap_at = host_block(8)
 		error = called(finishing, finishers + EXTERN_BYTES * i, trap_at)
-		if failed(error, trap_at) { ended(run_status()) }
+		if raise_said(finishing, finishing_instances#(i + 1), trap_at) or failed(error, trap_at) { ended(run_status()) }
 		if error == 0 { i += 1 }
 	}
 }
