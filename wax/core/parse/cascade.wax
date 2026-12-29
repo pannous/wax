@@ -19,7 +19,7 @@ body_read(tokens: list<Lexeme>, at: int) as Body := {
 		t = tokens[at]
 		if t.kind == LexemeKind.Open {
 			inner = body_read(tokens, at + 1)
-			node = with_facts_of(bracket_list(inner.parts, t), tokens[inner.at].node)
+			node = with_facts_of(with_facts_of(bracket_list(inner.parts, t), t.node), tokens[inner.at].node)
 			parts.add(Lexeme(LexemeKind.Atom, node, t.bracket, Separator.None, t.glued, t.line, t.column))
 			at = inner.at + 1
 		} else {
