@@ -304,6 +304,12 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   /-- whether two ints are one, or `apart` -/
   | equal (apart : Bool) : Compiled m size gives false labels slots forms [.int, .int] code after →
       Compiled m size gives last labels slots [.prim (if apart then "i64.ne" else "i64.eq") forms] [.truth] (code ++ [.RELOP (.inn .I64) (.int (if apart then .NE else .EQ))]) after
+  /-- whether two instances of classes are one, not only equal -/
+  | itself : Compiled m size gives false labels slots forms [.record word, .record other] code after →
+      Compiled m size gives last labels slots [.prim "same_object" forms] [.truth] (code ++ [.REF_EQ]) after
+  /-- whether two values of an enum are one object: the forms know their value alone, so nothing is said -/
+  | alike : Compiled m size gives false labels slots forms [.enum word, .enum other] code after →
+      Compiled m size gives last labels slots [.prim "same_object" forms] [.truth] (code ++ [.REF_EQ]) after
   | same : Compiled m size gives false labels slots forms [.text, .text] code after → place ∈ m.equal →
       Compiled m size gives last labels slots [.prim "text.equal" forms] [.truth] (code ++ [.CALL place]) after
   | joined : Compiled m size gives false labels slots forms [.text, .text] code after → place ∈ m.join →
@@ -473,7 +479,7 @@ theorem Compiled.grows (h : Compiled m size gives last labels slots forms types 
   | apply _ _ _ _ _ _ _ ih _ => exact ih
   | count _ _ _ _ _ _ ih _ => exact ih
   | row _ _ _ _ _ _ _ _ ih | bare _ _ _ ih | fitted _ _ ih | digits _ _ _ ih => exact ih
-  | numbering _ _ ih | narrowed _ ih | crossed _ _ ih | unmeant _ _ ih | foreign _ ih | named _ _ _ _ ih | whether_int _ _ ih | held_int _ _ ih | helped _ _ ih | counted _ ih | listed _ _ _ _ ih | equal _ _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
+  | numbering _ _ ih | narrowed _ ih | crossed _ _ ih | unmeant _ _ ih | foreign _ ih | itself _ ih | alike _ ih | named _ _ _ _ ih | whether_int _ _ ih | held_int _ _ ih | helped _ _ ih | counted _ ih | listed _ _ _ _ ih | equal _ _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
   | raise _ _ ih | same _ _ ih | joined _ _ ih | told _ _ ih | hand_told _ _ _ _ ih | boxed _ _ _ ih | missing _ ih | opened _ _ _ ih | found _ _ ih | there _ _ _ ih => exact ih
   | word _ _ ih | worded _ _ ih | reread _ ih | halved _ ih | whole _ ih | signed _ ih | taken _ _ _ _ _ _ ih | small _ _ _ ih | letters _ _ ih | letter _ _ _ _ _ _ ih | view _ _ _ _ _ _ _ ih => exact ih
   | call _ _ ih | closure _ _ _ _ _ ih | apply_own _ _ ih | hand_own _ _ _ _ ih => exact ih
