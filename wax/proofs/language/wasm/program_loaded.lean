@@ -142,14 +142,12 @@ noncomputable def withoutLast : funcidx := calledFirst (digitLoops.headD [])
 noncomputable def digitsOwner : funcidx := (writingLoop.findSome? fun | .IF _ [_, .CALL x] _ => some x | _ => none).getD 0
 noncomputable def remaindering : funcidx := calledLast (bodyOf lastDigit).body
 noncomputable def quotienting : funcidx := calledLast (bodyOf withoutLast).body
-noncomputable abbrev quotientChoice : List instr × List instr := ((bodyOf quotienting).body.findSome? fun | .IF _ yes no => some (yes, no) | _ => none).getD ([], [])
 theorem tens_told : Tens (left one other).1.FUNCS (left one other).2 module.program.places.slow lastDigit withoutLast :=
-  ⟨(choiceOf (bodyOf remaindering).body).1, quotientChoice.1, remaindering, quotienting, calledLast quotientChoice.2,
+  ⟨(choiceOf (bodyOf remaindering).body).1, (choiceOf (bodyOf quotienting).body).1, remaindering, quotienting,
    coded_from (left_is one other) types_written (place := (bodyOf lastDigit).typeidx_) (declared := (bodyOf lastDigit).locals) (of_decide_eq_true (by computed)) (by computed) (by computed),
    coded_from (left_is one other) types_written (place := (bodyOf remaindering).typeidx_) (declared := (bodyOf remaindering).locals) (of_decide_eq_true (by computed)) (by computed) (by computed),
    coded_from (left_is one other) types_written (place := (bodyOf withoutLast).typeidx_) (declared := (bodyOf withoutLast).locals) (of_decide_eq_true (by computed)) (by computed) (by computed),
-   coded_from (left_is one other) types_written (place := (bodyOf quotienting).typeidx_) (declared := (bodyOf quotienting).locals) (of_decide_eq_true (by computed)) (by computed) (by computed),
-   coded_from (left_is one other) types_written (place := (bodyOf (calledLast quotientChoice.2)).typeidx_) (declared := (bodyOf (calledLast quotientChoice.2)).locals) (of_decide_eq_true (by computed)) (by computed) (by computed)⟩
+   coded_from (left_is one other) types_written (place := (bodyOf quotienting).typeidx_) (declared := (bodyOf quotienting).locals) (of_decide_eq_true (by computed)) (by computed) (by computed)⟩
 theorem tells : Telling (left one other).1.FUNCS (left one other).2 module.program.places teller :=
   ⟨textStruct, module.program.places.slow, module.program.places.slow, lastDigit, withoutLast, digitsOwner, opposite, calledLast choice.1, digitsWriter, joiner,
    (module.program.places.literals.lookup "-").getD 0, (module.program.places.texts.lookup "0123456789").getD 0, choiceType (bodyOf teller).body, choiceType (bodyOf opposite).body,
