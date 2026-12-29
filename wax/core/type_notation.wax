@@ -210,7 +210,7 @@ class TypeTerms {
 	prove: ((ByHole) -> Term?)? = ø
 	rests: map<text, RefusedAt> = {}
 	reads: list<Read> = []
-	carried: map<text, ((text) -> Term?) -> Declaration> = {}
+	carried: map<text, ((text) -> Term?) -> int> = {}
 	# the proved laws a compile is given, carried by its modules or by wax verify, which close the obligations they state
 	theorems: list<text> = []
 	# the variables and holes typing enters, by the names the program gives them
