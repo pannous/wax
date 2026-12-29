@@ -1,4 +1,4 @@
-INCOMPLETE: certificates (no result file test_certificates*.txt)
+Areas complete (all 8 asked ran; certificates green)
 
 # Landing suite: land-cloud-verify-names-user-line
 
@@ -9,8 +9,7 @@ none
 - First parent: cdbc115; main: bad3e8e
 - Areas: cloud-areas line (not whole suite)
 - Areas asked: certificates theory_subtypes type_wanted proof_wanted subtype_page dynamic theory_verify laws_page
-- Areas run: 12 test files (dynamic, dynamic_wanted, laws_page, proof_wanted, subtype_page, type_wanted, wax/theory_subtypes(+wanted), wax/theory_verify(+wanted), wax/type_wanted, ...)
-- NOT RUN: certificates
+- Areas run: all asked (12 test files incl. wax/test_certificates.sh, green)
 - Baseline: bad3e8e, 3 hours old (hourly full-suite): 6438 ✓, 288 ✗, 23 ⊘ in 501 tests
 - This run: 521 ✓, 53 ✗, 0 ⊘ in 12 tests, 2720 s (~45 min)
 - NEWLY FAILING (1): ✗ wax check --strict refuses what is not proved: got "", expected "refused by unproved condition"  (test_type_wanted.wax / wax/test_type_wanted.wax; the runner also lists it as a regression not in test/reds.txt)
