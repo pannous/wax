@@ -744,14 +744,13 @@ records_added(statements: list, s: TypingState) := {
 		enums_entered(s.records.items, s)
 	}
 }
-UNUSED_ERROR := "nothing uses this Error: `fail` raises it, `failed` tests it"
 # a statement typed under the reads its own file sees, a program's top running the statements of all its modules
 statement_read(statement: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 	reads_entered(file_of(statement) ?? s.reading, s)
 	widened = #s.widened
 	# one that widens a name is left out, so one typing finds every name to widen before the program is typed again
 	typed = try typed_form(statement, s, f, expected) catch (e: text) { if #s.widened == widened then raise e.message else typed_form(Empty, s, f, ø) }
-	if expected == EMPTY_TERM and typed is Call and value_type(typed) != ø and union_parts(value_type(typed)!).any(is_error) { noted(warning_of(statement, UNUSED_ERROR)) }
+	if expected == EMPTY_TERM and typed is Call and value_type(typed) != ø and union_parts(value_type(typed)!).any(is_error) { noted(warning_of(statement, "nothing uses this Error: `fail` raises it, `failed` tests it")) }
 	typed
 }
 # A read applies where its word is seen: in the module declaring it and the files that use that module
