@@ -17,6 +17,8 @@ instance : ToExpr ByteArray where
 quotes Inn Fnn Null Mut Final numtype vectype consttype absheaptype packtype lanetype typevar Jnn numval
 deriving instance ToExpr for typeuse, deftype, rectype, subtype, comptype, fieldtype, storagetype, valtype, reftype, heaptype
 quotes sz sx iunop funop unop ibinop fbinop binop itestop irelop frelop relop cvtop zero half memarg blocktype catch_ limits
+/- a pair with a word goes by the word -/
+instance (priority := low) : Hashable (String × α) := ⟨(hash ·.1)⟩
 /-- The items of a list, each once, where it first stands. -/
 def once_each [BEq α] [Hashable α] (items : List α) : List α :=
   (items.foldl (init := (({} : Std.HashSet α), [])) fun (seen, kept) one => if seen.contains one then (seen, kept) else (seen.insert one, one :: kept)).2.reverse
@@ -164,13 +166,20 @@ def Row.word : Row → String
   | .both => "carried_and(int, int) → int" | .either => "carried_or(int, int) → int" | .differing => "carried_xor(int, int) → int"
   | .shift_left => "carried_shifted(int, int) → int" | .shift_right => "carried_shifted_right(int, int) → int"
 
+/-- A program's functions by their keys, and with some entries what the reader looks up: as `looked`, through tables. -/
+def tables (program : Program) : List Entry → Looked :=
+  let functions : Std.HashMap String Language.Forms.Function := program.functions.foldl (init := {}) fun there f => there.insertIfNew f.key f
+  fun entries =>
+    let named : Std.HashMap String (List Entry) := entries.foldr (init := {}) fun one there => there.insert one.1 (one :: there.getD one.1 [])
+    ⟨(functions[·]?), (named.getD · [])⟩
 /-- The functions the checker accepts, each calling only ones it accepts. -/
-partial def accepted (program : Program) (places : Places) (entries : List Entry) : Places × List Entry :=
-  let kept := entries.filter (Entry.right program places entries)
-  let closures := places.closures.filter fun (key, made) => made.right program places entries key
+partial def accepted (tables : List Entry → Looked) (places : Places) (entries : List Entry) : Places × List Entry :=
+  let look := tables entries
+  let kept := entries.filter (look.entry_right places)
+  let closures := places.closures.filter fun (key, made) => look.closure_right places key made
   if kept.length = entries.length ∧ closures.length = places.closures.length then
     ({ places with built := places.built.filter fun | (.function key, _) => (closures.lookup key).isSome | _ => true }, entries)
-  else accepted program { places with closures } kept
+  else accepted tables { places with closures } kept
 
 /-- What is found from each place on in some code and in the code inside it. -/
 partial def everywhere (found : List instr → Option α) : List instr → List α
@@ -533,10 +542,12 @@ deriving instance ToExpr for Sharing
 
 /-- The variables of a function whose code is not read as its forms' are ints of any size: their bounds were guessed from the forms, and
     the emitter may have known less. -/
-def loosened (program : Program) (places : Places) (entries : List Entry) : Places :=
-  let wrong := (entries.filter fun e => !Entry.right program places entries e).flatMap fun (key, _) => match program.function key with
+def loosened (tables : List Entry → Looked) (places : Places) (entries : List Entry) : Places :=
+  let look := tables entries
+  let wrong := (entries.filter (!look.entry_right places ·)).flatMap fun (key, _) => match look.function key with
     | some f => (writtenIn f.body).map (·.1)
     | none => []
+  let wrong := Std.HashSet.ofList wrong
   { places with bounds := places.bounds.filter fun (key, _) => !wrong.contains key }
 
 /-- The program with other keys for its functions. -/
@@ -661,7 +672,8 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let catching := m.funcs.findSome? fun f => seek (fun | .BLOCK (._IDX caught) (.TRY_TABLE _ (.CATCH x _ :: _) _ :: _) :: _ => some (x, caught) | _ => none) f.body
   let places : Places := ⟨slow, texts, builtOf m texts shapes, (literals.head?).map (·.2.1), literals.map fun (t, _, data) => (t, data), (m.imports.filter fun i => match i.externtype_ with | .FUNC _ => true | _ => false).zipIdx.map fun (i, place) => (i.name_, UInt32.ofNat place), all_of "raise_text", catching, all_of "int_of_digits(text) → int", large, all_of "equal(text, text) → bool", all_of "joined(text, text) → text", all_of "text(int) → text", shapes, classes, lists, refusals, boundsOf program, [], [], [], [], closingOf m, bases, tabledOf m, [], boxesOf m, ((rootOf (typesOf m)).map (·.1)).getD 0⟩
   /- the constants computed once: a function of no parameters that asks a global whether another holds its number -/
-  let known := moduleOf program places []
+  let tables := tables program
+  let known := (tables []).module places
   let places : Places := { places with kept := program.functions.flatMap fun f => match numbered known 100 [] f.body with
     | some value => (named_so (inForms f.key)).filterMap fun place => do
       match (← funcs[place - taken]?).body with
@@ -769,29 +781,44 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let slots := Std.HashSet.ofList (candidates.flatMap fun several => several.flatMap (·.1.2.slots))
   let built_there := functions_built.filter fun (slot, _) => slots.contains slot
   let closed (chosen : List Found) : Places × List Entry :=
-    ({ places with closures := chosen.map (·.1), built := places.built ++ built_there.flatMap fun (slot, x) => (chosen.filter fun one => one.1.2.slots.contains slot ∧ one.1.2.captured.isEmpty).map fun one => (.function one.1.1, x), kinds := (chosen.filterMap (·.2.1) ++ kinds_named).eraseDups }, all ++ helpers ++ chosen.flatMap (·.2.2))
+    let standing : Std.HashMap Nat (List String) := chosen.foldr (init := {}) fun one there => if one.1.2.captured.isEmpty then one.1.2.slots.foldl (init := there) fun there slot => there.insert slot (one.1.1 :: there.getD slot []) else there
+    ({ places with closures := chosen.map (·.1), built := places.built ++ built_there.flatMap fun (slot, x) => (standing.getD slot []).map (.function ·, x), kinds := once_each (chosen.filterMap (·.2.1) ++ kinds_named) }, all ++ helpers ++ chosen.flatMap (·.2.2))
+  let seen (chosen : List Found) : Places × Looked := let (places, entries) := closed chosen; (places, tables entries)
+  let right (there : Places × Looked) (one : Found) : Bool := there.2.closure_right there.1 one.1.1 one.1.2
+  /- the same with one of them in the place of what stands under its key -/
+  let with_one (chosen : List Found) (there : Places × Looked) (one : Found) : Places × Looked :=
+    let gone := (chosen.filter (·.1.1 = one.1.1)).flatMap (·.2.2)
+    ({ there.1 with
+        closures := one.1 :: there.1.closures.filter (·.1 ≠ one.1.1)
+        built := (if one.1.2.captured.isEmpty then (built_there.filter (one.1.2.slots.contains ·.1)).map fun (_, x) => (.function one.1.1, x) else []) ++ there.1.built.filter fun (made, _) => match made with | .function key => key ≠ one.1.1 | _ => true
+        kinds := one.2.1.toList ++ there.1.kinds },
+      { there.2 with named := fun key => (there.2.named key).filter (fun entry => !gone.any fun old => old.1 = entry.1 && old.2.1.place = entry.2.1.place) ++ one.2.2.filter (·.1 = key) })
   /- one that keeps another is right only beside the right one of that: as many rounds as change something -/
   let rec settled (fuel : Nat) (chosen : List Found) : List Found := match fuel with
     | 0 => chosen
     | fuel + 1 =>
-      let right (one : Found) : Bool := let (places, entries) := closed (one :: chosen.filter (·.1.1 ≠ one.1.1)); one.1.2.right program places entries one.1.1
+      let there := seen chosen
+      let right_now := right there
+      let right_there (one : Found) : Bool := right (with_one chosen there one) one
       let (next, changed) := (candidates.zip chosen).foldl (init := ([], false)) fun (next, changed) (several, one) =>
-        if right one then (next.concat one, changed) else match several.find? right with
+        if right_now one then (next.concat one, changed) else match several.find? right_there with
           | some better => (next.concat better, true)
           | none => (next.concat one, changed)
-      if changed then settled fuel next else (candidates.zip next).filterMap fun (several, one) => if several.length = 1 ∨ right one then some one else none
+      if changed then settled fuel next else (candidates.zip next).filterMap fun (several, one) => if several.length = 1 ∨ right_now one then some one else none
   let chosen := settled 10 (candidates.filterMap List.head?)
   /- one may stand in the table again for a copy of its function: every place that is right is one of its -/
+  let there := seen chosen
   let chosen := chosen.map fun one =>
     ((candidates.find? fun several => several.any (·.1.1 = one.1.1)).getD []).foldl (init := one) fun one other =>
       if other.1.2.kept ≠ one.1.2.kept ∨ other.1.2.slots.all one.1.2.slots.contains then one else
         let both : Found := ((one.1.1, { one.1.2 with slots := one.1.2.slots ++ other.1.2.slots, owns := (one.1.2.owns ++ other.1.2.owns).eraseDups }), one.2.1, one.2.2 ++ other.2.2)
-        let (places, entries) := closed (both :: chosen.filter (·.1.1 ≠ one.1.1))
-        if both.1.2.right program places entries both.1.1 ∧ (entries.filter fun (key, own, _) => key = one.1.1 ∧ own ∈ other.1.2.owns).all (Entry.right program places entries) then both else one
+        let (places, look) := with_one chosen there both
+        if look.closure_right places both.1.1 both.1.2 ∧ ((look.named one.1.1).filter fun (_, own, _) => own ∈ other.1.2.owns).all (look.entry_right places) then both else one
   let (places, entries) := closed chosen
   /- refused for its own code, not for a function it calls -/
-  let own := (entries.filter fun one => !Entry.right program places entries one).map (·.1) ++ (places.closures.filter fun (key, made) => !made.right program places entries key).map (·.1)
-  let (places, entries) := accepted program (loosened program places entries) entries
+  let look := tables entries
+  let own := Std.HashSet.ofList ((entries.filter (!look.entry_right places ·)).map (·.1) ++ (places.closures.filter fun (key, made) => !look.closure_right places key made).map (·.1))
+  let (places, entries) := accepted tables (loosened tables places entries) entries
   let all := all ++ (chosen.flatMap (·.2.2)).filter fun (key, _) => key ≠ handing ∧ (all.lookup key).isNone
   logInfo m!"compiled right: {(program.functions.filter fun f => (entries.lookup f.key).isSome).length} of the program's {program.functions.length} functions, {(program.functions.filter fun f => (all.lookup f.key).isSome).length} of them over types known here{"".intercalate (all.map fun (key, _) => if (entries.lookup key).isSome then s!"\n  {inForms key}" else s!"\n  not {inForms key}{if own.contains key then ": its own code" else ""}")}"
   let short_of (key : String) := short.getD key key
@@ -813,7 +840,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
       let reads := (runs.filterMap fun x => funcs[x.toNat - taken]?).flatMap fun f => everywhere (fun | .GLOBAL_GET x :: _ => some x | _ => none) f.body
       let all_entries := entries
       let half (part : Name) (runtime : Bool) := do
-        let (places, entries) := accepted program { places with
+        let (places, entries) := accepted tables { places with
           kept := places.kept.filter fun one => reads.contains one.held == runtime
           shared := places.shared.filter fun (_, one) => reads.contains one.held == runtime
           equal := places.equal.filter fun x => !runtime || runs.contains x
