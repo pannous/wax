@@ -7,7 +7,16 @@ wax=$(tools_built) || exit 1
 seed=$(dirname "$wax")/wax-seed
 folder="$data/certificates.$$"
 mkdir -p "$folder"
+# the program most checks below verify: of ints, as a nat's result asks for a long search that it is at least 0
 cat >"$folder/let_result.wax" <<'EOF'
+g(n: int): int := n * 2
+p(n: int): int := {
+	m = n + 1
+	m * g(m)
+}
+law r: p(2) == 18 := refl
+EOF
+cat >"$folder/nat_result.wax" <<'EOF'
 g(n: nat): nat := n * 2
 p(n: nat): nat := {
 	m = n + 1
@@ -15,7 +24,7 @@ p(n: nat): nat := {
 }
 law r: p(2) == 18 := refl
 EOF
-verified() { "$wax" "$seed/verify.wasm" --seed "$seed" "$@" "$folder/let_result.wax" 2>&1 | head -1; }
+verified() { "$wax" "$seed/verify.wasm" --seed "$seed" "$@" "$folder/nat_result.wax" 2>&1 | head -1; }
 check "wax verify proves a law" "$(verified)" "r: Proved"
 # wax verify uses the certificates beside the program and writes the ones of the proofs it found there (wiki/cli.md)
 own="$folder/let_result.certs"
