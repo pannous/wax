@@ -270,4 +270,65 @@ theorem Declared.type_apart (declared : pattern.Declared world) {id : Int} {know
   obtain ⟨s, rfl⟩ := types_are among
   cases (declared.type_is s).symm.trans is; exact other rfl
 end Pattern
+
+/-! ### Where the values of a case stand -/
+
+namespace Shape
+variable {shape : Shape} {own : Bool}
+theorem places_are {place : Nat} : place ∈ shape.places own ↔ shape.turns[place]?.map Option.isSome = some own := by
+  simp only [places, List.mem_filter, List.mem_range, beq_iff_eq]
+  exact ⟨And.right, fun is => ⟨Decidable.byContradiction (fun late => by rw [List.getElem?_eq_none (by omega)] at is; cases is), is⟩⟩
+theorem places_sorted : (shape.places own).Pairwise (· < ·) := List.pairwise_lt_range.filter _
+theorem places_low (at_ : Fin (shape.places own).length) : (shape.places own)[at_] < shape.size := List.mem_range.mp (List.mem_filter.mp (List.getElem_mem at_.isLt)).1
+theorem sorted_before {numbers : List Nat} (sorted : numbers.Pairwise (· < ·)) (at_ : Nat) (low : at_ < numbers.length) : (numbers.filter (· < numbers[at_])).length = at_ := by
+  have split : ∀ last : Nat, numbers.filter (· < last) = (numbers.take at_).filter (· < last) ++ (numbers.drop at_).filter (· < last) := fun last => by rw [← List.filter_append, List.take_append_drop]
+  rw [split, List.filter_eq_self.mpr, List.filter_eq_nil_iff.mpr, List.append_nil, List.length_take, Nat.min_eq_left (Nat.le_of_lt low)]
+  · intro place among
+    obtain ⟨index, low', rfl⟩ := List.getElem_of_mem among
+    simp only [List.length_drop] at low'
+    rw [List.getElem_drop]
+    simp only [decide_eq_true_eq, Nat.not_lt]
+    rcases Nat.eq_zero_or_pos index with rfl | some_
+    · exact Nat.le_refl _
+    · exact Nat.le_of_lt (List.pairwise_iff_getElem.mp sorted _ _ low (by omega) (by omega))
+  · intro place among
+    obtain ⟨index, low', rfl⟩ := List.getElem_of_mem among
+    simp only [List.length_take] at low'
+    rw [List.getElem_take]
+    exact decide_eq_true (List.pairwise_iff_getElem.mp sorted _ _ (by omega) low (by omega))
+/-- As many of a kind stand before one as its number says. -/
+theorem before_at (at_ : Fin (shape.places own).length) : shape.before own ((shape.places own)[at_]) = at_ := sorted_before places_sorted at_ at_.isLt
+theorem before_low {place : Nat} : shape.before own place ≤ (shape.places own).length := List.length_filter_le _ _
+/-- All of them stand before the end. -/
+theorem before_end : shape.before own shape.size = (shape.places own).length :=
+  congrArg List.length (List.filter_eq_self.mpr fun _ among => decide_eq_true (List.mem_range.mp (List.mem_filter.mp among).1))
+/-- One stands before a place where its number is among those before it. -/
+theorem before_one {place : Nat} (one : Fin (shape.places own).length) (low : one.val < shape.before own place) : (shape.places own)[one] < place := by
+  refine Decidable.byContradiction fun late => ?_
+  have none_ : ((shape.places own).drop one.val).filter (· < place) = [] := List.filter_eq_nil_iff.mpr fun other among => by
+    obtain ⟨index, low', rfl⟩ := List.getElem_of_mem among
+    rw [List.length_drop] at low'
+    rw [List.getElem_drop, decide_eq_true_eq]
+    have : (shape.places own)[one.val] ≤ (shape.places own)[one.val + index] := by
+      rcases Nat.eq_zero_or_pos index with rfl | some_
+      · exact Nat.le_refl _
+      · exact Nat.le_of_lt (List.pairwise_iff_getElem.mp places_sorted _ _ one.isLt (by omega) (by omega))
+    exact fun less => late (Nat.lt_of_le_of_lt this less)
+  have split := congrArg (fun numbers => (numbers.filter (· < place)).length) (List.take_append_drop one.val (shape.places own))
+  simp only [List.filter_append, none_, List.append_nil] at split
+  have := List.length_filter_le (· < place) ((shape.places own).take one.val)
+  rw [split, List.length_take] at this
+  exact absurd low (by rw [before]; omega)
+theorem own_at_is (at_ : Fin shape.holds) : shape.own_at at_ = (shape.places true)[at_] := by rw [own_at, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem at_.isLt]; rfl
+theorem not_own (field : Fin shape.fields) : ¬ shape.turns[(shape.places false)[field]]?.map Option.isSome = some true := fun other => by
+  have := places_are.mp (List.getElem_mem (l := shape.places false) field.isLt)
+  rw [show (shape.places false)[field.val] = (shape.places false)[field] from rfl, other] at this; cases this
+end Shape
+namespace Pattern
+variable {pattern : Pattern}
+theorem lies_field {shape : Shape} {gap : Nat} (field : Fin shape.fields) : pattern.lies shape gap (shape.places false)[field] = shape.seen (shape.places false)[field] (shape.places false)[field] gap (shape.field field) :=
+  (ite_eq_right (Shape.not_own field)).trans (by rw [Shape.before_at])
+theorem lies_own {shape : Shape} {gap : Nat} (own : Fin shape.holds) : pattern.lies shape gap (shape.places true)[own] = pattern.held shape own (shape.places true)[own] gap :=
+  (ite_eq_left (Shape.places_are.mp (List.getElem_mem own.isLt))).trans (by rw [Shape.before_at])
+end Pattern
 end Language.Kernel

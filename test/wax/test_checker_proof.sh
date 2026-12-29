@@ -13,7 +13,7 @@ cp "$language"/checker/*.lean "$modules/"
 [ "$wasm_checked" ] || rm "$modules"/{checker_in_wasm,calls_served,shipped_checker}.lean
 # what the model of the rules (wax/proofs/consistency) says of the rules themselves
 consistency="$tree/wax/proofs/consistency"
-for module in links parametric equated linked came_promises came_linked levels_still licensed_links licensed_patterns; do sed 's/^import rules_taken$/import history/' "$consistency/$module.lean" >"$modules/$module.lean"; done
+for module in links parametric equated linked came_promises came_linked levels_still licensed_links licensed_patterns renamed fresh_variables closed_rows licensed_fields; do sed 's/^import rules_taken$/import history/' "$consistency/$module.lean" >"$modules/$module.lean"; done
 program_read checker
 [ -z "$wasm_checked" ] || shipped_read
 shared_modules
@@ -69,6 +69,10 @@ check "a block the rules let in, of types without parameters whose cases hold no
 check "a block the rules let in, of types with parameters and indices, one or several, is taken apart no further than its cases allow" "$(/usr/bin/grep "depends on" "$modules/licensed_patterns.said")" \
 "'Language.Kernel.LicensedBlock.pattern_far' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Language.Kernel.Pattern.written_writes' depends on axioms: [propext, Classical.choice, Quot.sound]"
+check "the parameters, the indices and the fields of a block the rules let in are of types with nothing supposed, no field of another type above the block" "$(/usr/bin/grep "depends on" "$modules/licensed_fields.said")" \
+"'Language.Kernel.LicensedBlock.headers_fit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.LicensedBlock.fields_fit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.Pattern.levelled_fails' depends on axioms: [propext, Classical.choice, Quot.sound]"
 check "the counts and the ints, with the shortcuts bound to their functions, come in by steps the rules license" "$(theorems_said numbers_made | /usr/bin/grep "^\(count_declared_made\|int_declared_made\) ")" \
 "count_declared_made rests on Classical.choice, Quot.sound, propext
 int_declared_made rests on Classical.choice, Quot.sound, propext"
