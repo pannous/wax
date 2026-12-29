@@ -1,4 +1,4 @@
-/- Taken by take_rules.py from probes/language/blocks_after/knot at a0447f91ad8f1edeecefd528bde454c43c668860. Not to be edited. -/
+/- Taken by take_rules.py from probes/language/blocks_after/knot at 871320ae701e79578166b9bef73f031c6eb1895d. Not to be edited. -/
 namespace Language.Kernel
 
 inductive Level where
