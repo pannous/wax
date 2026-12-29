@@ -1,6 +1,14 @@
 name = "consistency"
 defaultTargets = ["consistency"]
 
+[leanOptions]
+autoImplicit = true
+
 [[lean_lib]]
 name = "consistency"
-roots = ["rules_taken", "falsehood_proven"]
+roots = ["rules_taken", "reading", "sound", "consistent"]
+
+[[require]]
+name = "metalean"
+git = "https://github.com/intgrah/metalean"
+rev = "de4f46d81236ec78795c6b1ee953a30e05d3a25b"

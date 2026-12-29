@@ -1,31 +1,53 @@
 # Do the kernel's rules prove a falsehood?  
 
-They do, as `rules.lean` states them. The question of a model waits for a repaired `Fresh`.  
+As they are stated, yes: two premises are missing. With the one that concerns levels, worlds of definitions, laws and opaque values prove none.  
 
 | Theorem | In plain words | Axioms |  
 |---|---|---|  
-| `falsehood_proven` | In every world, with no variable supposed, a term has the type `∀ A: Prop, A` | `propext`, `Quot.sound` |  
+| `consistent_of_values` (consistent.lean) | In a world of definitions, laws and opaque values, each naming no level parameter but its own, no term is a proof of `∀ A: Prop, A` | `propext`, `Classical.choice`, `Quot.sound`, `Cardinal.exists_inaccessibles` |  
+| `inconsistent` (falsehood_declared.lean) | The goal theorem is false: a world came by the rules, supposes nothing, and holds a proof of `∀ A: Prop, A` | `propext`, `Quot.sound` |  
+| `definitions_prove_falsehood` (falsehood_declared.lean) | Three licensed definitions, with nothing supposed, are enough for a proof of `∀ A: Prop, A` | `propext`, `Quot.sound` |  
 
-`lake build` here checks it with Lean 4.34.1 alone; `take_rules.py --check` says whether `rules_taken.lean` is still the text of the rules.  
+`Cardinal.exists_inaccessibles` is MetaLean's one axiom: there are enough inaccessible cardinals to model the levels.  
 
-## The rule that is wrong  
+`lake build` checks the first. `check_falsehoods.py <folder>` checks the other two against `World.Came` itself: it compiles the drafts that `history.lean` needs.  
+`take_rules.py --check` says whether `rules_taken.lean` is still the text of the rules.  
 
-`Fresh` lets a binder's body be read with a variable that is in use, as long as no variable *named in the body* has a type that names it.  
-It does not look at the types of the variables those types name.  
+## Missing: a declaration's level parameters are its own  
 
-1. Suppose `K: Type`, `x: K`, `y: K`, `P: K → Prop`, `z: P(x)`, `f: P(y) → falsehood`.  
-2. In `λ(q: Prop). f(z)` the body names `f` and `z` only, whose types name `P`, `x` and `y`, not `K`. So `Fresh` allows `K` itself for `q`.  
-3. Under that binder `K` is a proposition, so `x` and `y` are two proofs of it, and `proofs` makes them equal.  
-4. So `P(x)` equals `P(y)`, `f(z)` has the type `falsehood`, and `(λ(q: Prop). f(z))(falsehood)` proves it with `K` a type again.  
-5. With `Prop`, a true and a false proposition, and the identity for `K`, `x`, `y` and `P`, that is a closed proof of `∀ A: Prop, A`.  
+`Licensed` does not ask that every level parameter named in a type or a value is among the declaration's `levels`. With `w` a parameter:  
 
-No declaration is used, so every world has it, the empty one that `World.Came` starts from included.  
+1. `any := Sort(w)`, declared with no level parameter. Its `w` stays `w` at every use.  
+2. `into(A: Sort(w)) := A` of type `Sort(w) → any`, and `out(A: any) := A` of type `any → Sort(w)`, each declared with the parameter `w`. Both are licensed, as `any` computes to `Sort(w)`.  
+3. `props := out.{0}(into.{1}(Prop))` has the type `Prop` and computes to `Prop`. So `Prop` is a proposition.  
+4. `proofs` makes any two values of a proposition equal, so `∀ A: Prop, A → A` equals `∀ A: Prop, A`, and the proof of the one is a proof of the other.  
 
-## What would close it  
+The premise to add to `Licensed`: every level parameter of the type and of the value offered is among the declaration's. A block needs the same of its headers and cases.  
+The kernel's own code asks it, as read: `levels_declared` in `wax/kernel/typing.wax`. `consistent_of_values` has it as its last premise.  
 
-`Fresh` can ask of every variable the body *reaches* (`Reached`) what it asks of those the body names: here `f` reaches `y`, whose type names `K`.  
-Asking that the variable has no type yet closes it too, but such a premise is lost when more variables are supposed (`Fresh.later`).  
-Neither is proven to be enough.  
+## Missing: what an operation on texts is declared as  
 
-The kernel's own code does not take this step, as read, not proven: `hypothesis` in `wax/kernel/environment.wax` adds to a list that only grows  
-and names the variable by its place there.  
+`Kind.By.texts` lets a constant of the kind `texts` have any type at all, and `Supposes_nothing` looks at postulates alone. So `c: ∀ A: Prop, A`, declared as the joining of texts, is a falsehood of one declaration.  
+The premise to add: the joining has the type `text → text → text` and the comparing `text → text → truth`, at the world's own text and truths.  
+The kernel's code does not ask it either, as read: `declared` in `wax/kernel/typing.wax` checks a `Row` as it checks an axiom, but `axioms of` does not name it.  
+Whether a program can reach that, through a `prim` of another result type, is not tried.  
+
+## Suspected, not proven here  
+
+`World.Became.literals` takes any declared constant of type `Type` as the type of the texts. A type without a case, or a definition that computes to one, would then hold `"a"`.  
+The premise to add: that constant is a postulate, and no later declaration keeps it as a promise.  
+
+## The way the model goes  
+
+- `reading.lean`: a term is read as an expression of MetaLean. A free variable is read as whatever is given for it, so the hypotheses need no order; only what a term reaches must have its type there.  
+- `sound.lean`: `Typed` gives a typing, `Becomes` of a typed term gives an equality at its type, `Equal` of two typed terms gives an equality at the type of the first. Pi's injectivity and unique types are MetaLean's.  
+- `consistent.lean`: each constant is read as the reading of its value, opaque or not, so no declaration is added to MetaLean's environment.  
+
+Not modelled: a postulate that a later declaration keeps, types with cases, recursors, projections, counts, quotients, texts. `consistent_of_values` speaks of `World.OfValues`, which repeats the premises of the step `declares` and adds the one on levels.  
+The step for types with cases is not among the rules taken: `Inducted` rests on `familyKind`, which speaks of the objects of emitted code.  
+`Becomes.only` leaves the arguments of the case it gives free to name variables not reached. No falsehood was found by that, but a model of the inductive types meets it.  
+
+## The falsehood of the earlier text  
+
+`Fresh` once let a binder's body be read with a variable that a type further off still named: `K: Type`, `x: K`, `y: K`, `P: K → Prop`, `z: P(x)`, `f: P(y) → falsehood`, and `λ(K: Prop). f(z)`.  
+`Fresh` now asks of all that the body reaches, and refuses that step: `f(z)` reaches `z`, `z` reaches `x`, and `x` names `K`.  

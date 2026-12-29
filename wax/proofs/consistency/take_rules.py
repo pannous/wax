@@ -1,24 +1,38 @@
 #!/usr/bin/env python3
 """Takes the kernel's rules, unchanged, out of the drafts of the checker theorem into rules_taken.lean: take_rules.py [--check]
-rules.lean goes in whole. Of the modules about emitted code it rests on, only the definitions it uses go in, each as it is written there."""
+rules.lean goes in whole. Of every other module only the definitions the statement needs go in, each as it is written there."""
 import argparse
+import re
 import subprocess
 from pathlib import Path
 
-COMMIT = "ee995ce8fb0407e0cf77608e3705e1022ca7a1d1"
+COMMIT = "cdd2602ccb5e3549c3f9d044fbf4a4faa2029f1f"
 FOLDER = "probes/language/blocks_after/knot"
 TAKEN = Path(__file__).parent / "rules_taken.lean"
-# what is taken before the rules, and after them: a module and the first words of each definition
-BEFORE = [
-    ("named", ["inductive Level"]),
-    ("trees", ["inductive Term", "def Term.loose", "def Term.placed"]),
-    ("leveled", ["def Level.given", "def Term.given"]),
-    ("placed", ["def Term.enclosed"]),
-    ("reducing", ["def Term.applied"]),
-    ("opened", ["def Term.under"]),
-    ("limbs", ["def worth"]),
-]
-AFTER = [("fresh_environment", ["def World.empty"]), ("reaching", ["def Hypotheses.none"]), ("history", ["def falsehood"])]
+# a name of the rules that this Lean reads as a word of its own is written in quotes: the name is the same
+RESERVED = re.compile(r"(?<![\w.«])(given)(?![\w.»'])")
+KINDS = ["inductive", "structure", "def", "abbrev"]
+# what is taken before the rules, and after them: each row a module and the names of its definitions
+BEFORE = """
+named: Level
+trees: Term | Term.loose | Term.placed
+leveled: Level.given | Term.given
+placed: Term.enclosed
+reducing: Term.applied
+opened: Term.under
+limbs: worth
+"""
+AFTER = """
+limbs: Bounded | Topped
+reaching: Hypotheses.none
+fitting: typedBy | Fit
+standing: World.Whole
+growing: Term.named | Term.Founded | Term.Among | World.with | World.Settled | World.Free | Licensed
+gathering: Term.uses
+dependence: Dependence | Dependences | Dependences.Names | Dependences.Reaches | Dependences.with
+depending: Uses
+history: Kind.By | World.empty | falsehood
+"""
 
 
 def lines_of(module):
@@ -26,11 +40,12 @@ def lines_of(module):
     return subprocess.run(["git", "show", source], check=True, capture_output=True, text=True, cwd=TAKEN.parent).stdout.splitlines()
 
 
-def definition(lines, head):
-    """The definition that begins with these words: its line and every indented line after it."""
-    starts = [at for at, line in enumerate(lines) if line.startswith((head + " ", head + ":"))]
+def definition(lines, name):
+    """The definition of this name: its line and every indented line after it."""
+    heads = tuple(f"{kind} {name}{after}" for kind in KINDS for after in (" ", ":"))
+    starts = [at for at, line in enumerate(lines) if line.startswith(heads)]
     if len(starts) != 1:
-        raise SystemExit(f"{head}: {len(starts)} definitions, one expected")
+        raise SystemExit(f"{name}: {len(starts)} definitions, one expected")
     end = starts[0] + 1
     while end < len(lines) and lines[end].startswith(" "):
         end += 1
@@ -38,14 +53,20 @@ def definition(lines, head):
 
 
 def definitions(wanted):
-    return "\n\n".join(definition(lines_of(module), head) for module, heads in wanted for head in heads)
+    taken = []
+    for row in wanted.strip().splitlines():
+        module, names = row.split(": ")
+        lines = lines_of(module)
+        taken += [definition(lines, name) for name in names.split(" | ")]
+    return "\n\n".join(taken)
 
 
 def taken():
     rules = "\n".join(line for line in lines_of("rules") if not line.startswith("import "))
     opened = "namespace Language.Kernel\n\n{}\n\nend Language.Kernel\n"
     note = f"/- Taken by take_rules.py from {FOLDER} at {COMMIT}. Not to be edited. -/"
-    return "\n".join([note, opened.format(definitions(BEFORE)), rules, "", opened.format(definitions(AFTER))])
+    text = "\n".join([note, opened.format(definitions(BEFORE)), rules, "", opened.format(definitions(AFTER))])
+    return RESERVED.sub(r"«\1»", text)
 
 
 if __name__ == "__main__":
