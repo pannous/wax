@@ -67,7 +67,7 @@ real_folder(folder: text) as text := command("cd ${quoted_path(folder)} && pwd -
 site_files(folder: text) as list<text> := command("cd ${quoted_path(folder)} && find . -type f | sed 's|^\\./||'").trim().split("\n")
 
 # whether a compiled program calls C beyond what the page answers itself
-calls_c(module: text) as bool := command("LC_ALL=C grep -aoE '${C_FUNCTION}' ${quoted_path(module)}").trim().split("\n").map(line => line.split("\t").last).any(name => name != "" and not name in ANSWERED_BY_PAGE)
+calls_c(module: text) as bool := command("LC_ALL=C grep -aoE '${C_FUNCTION}' ${quoted_path(module)} || true").trim().split("\n").map(line => line.split("\t").last).any(name => name != "" and not name in ANSWERED_BY_PAGE)
 
 # the program's site written into the folder; what stops it raises, the compiler's words
 site_built(program: text, folder: text) := {

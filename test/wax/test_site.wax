@@ -12,8 +12,8 @@ check("the site's page names the program", read(folder + "/index.html").contains
 page_node = command("command -v node26 || echo node").trim()
 shown = said([page_node, path_join(script.tree, "test/wax/page_programs.mjs"), "--site", folder, "click·1"]).split("\n")
 check("the built page shows itself, and its button works", [shown.any(line => line.contains("<p>n = 0</p>")), shown.last.contains("<p>n = 1</p>")], [yes, yes])
-# an event of the program's own, heard in the built page: its handlers bring the timers, which call C
-heard = written("heard", "use markup\nheard = \"nothing yet\"\non saved { heard = \"save \" + it.count }\nhtml{ button{ on click { emit saved{count: 3} } \"Save\" } p{ heard } }")
+# an event of the program's own, heard in the built page beside the timers, whose calendar is C's
+heard = written("heard", "use markup\nuse timers\nheard = \"nothing yet\"\non saved { heard = \"save \" + it.count }\nhtml{ button{ on click { emit saved{count: 3} } \"Save\" } p{ heard } }")
 said(["wax", "build", "--site=" + staged("heard site"), heard])
 check("a built page hears an event of the program's own", said([page_node, path_join(script.tree, "test/wax/page_programs.mjs"), "--site", staged("heard site"), "click·1"]).split("\n").last.contains("<p>save 3</p>"), yes)
 check("only a site whose program calls C carries C's functions", [staged("heard site"), folder].map(site => exists(site + "/web/playground/lib/libc.wasm")), [yes, no])
