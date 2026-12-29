@@ -201,7 +201,7 @@ theorem equal_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : he
 mutual
 /-- The same instruction, of those a value's parts are read with and a row is made of. -/
 def alike : instr → instr → Bool
-  | .LOCAL_GET a, .LOCAL_GET b | .LOCAL_SET a, .LOCAL_SET b | .LOCAL_TEE a, .LOCAL_TEE b | .BR_IF a, .BR_IF b | .CALL a, .CALL b | .GLOBAL_GET a, .GLOBAL_GET b |
+  | .LOCAL_GET a, .LOCAL_GET b | .LOCAL_SET a, .LOCAL_SET b | .LOCAL_TEE a, .LOCAL_TEE b | .BR a, .BR b | .BR_IF a, .BR_IF b | .CALL a, .CALL b | .GLOBAL_GET a, .GLOBAL_GET b |
     .STRUCT_NEW a, .STRUCT_NEW b | .ARRAY_NEW_DEFAULT a, .ARRAY_NEW_DEFAULT b | .ARRAY_GET none a, .ARRAY_GET none b | .ARRAY_GET (some .U) a, .ARRAY_GET (some .U) b | .ARRAY_SET a, .ARRAY_SET b | .THROW a, .THROW b => a == b
   | .CONST (.I64 a), .CONST (.I64 b) | .CONST (.I32 a), .CONST (.I32 b) => a == b
   | .BINOP (.inn .I64) (.int a), .BINOP (.inn .I64) (.int b) | .BINOP (.inn .I32) (.int a), .BINOP (.inn .I32) (.int b) => a == b
@@ -214,6 +214,7 @@ def alike : instr → instr → Bool
   | .LOAD (.inn .I32) none x a, .LOAD (.inn .I32) none y b => x == y && a == b
   | .STORE (.inn .I32) kind x a, .STORE (.inn .I32) other y b => (kind, x, a) == (other, y, b)
   | .IF (._RESULT none) yes no, .IF (._RESULT none) yes' no' => all_alike yes yes' && all_alike no no'
+  | .BLOCK (._RESULT none) inside, .BLOCK (._RESULT none) inside' | .LOOP (._RESULT none) inside, .LOOP (._RESULT none) inside' => all_alike inside inside'
   | .IF (._RESULT (some (.numtype (.inn .I64)))) yes no, .IF (._RESULT (some (.numtype (.inn .I64)))) yes' no' => all_alike yes yes' && all_alike no no'
   | .NOP, .NOP | .REF_IS_NULL, .REF_IS_NULL | .DROP, .DROP | .UNREACHABLE, .UNREACHABLE | .RETURN, .RETURN | .ARRAY_LEN, .ARRAY_LEN | .TESTOP (.inn .I32) .EQZ, .TESTOP (.inn .I32) .EQZ |
     .CVTOP (.inn .I64) (.inn .I32) (.EXTEND .U), .CVTOP (.inn .I64) (.inn .I32) (.EXTEND .U) | .CVTOP (.inn .I32) (.inn .I64) .WRAP, .CVTOP (.inn .I32) (.inn .I64) .WRAP => true
@@ -229,7 +230,7 @@ theorem alike_is : ∀ {a b : instr}, alike a b = true → a = b := by
   unfold alike at h
   split at h <;> first
     | (simp only [Bool.and_eq_true, beq_iff_eq] at h; obtain ⟨rfl, rfl⟩ := h; rfl) | (simp only [beq_iff_eq] at h; subst h; rfl) | (simp only [beq_iff_eq] at h; cases h; rfl) | rfl | cases h; done
-    | (simp only [Bool.and_eq_true] at h; rw [all_alike_is h.1, all_alike_is h.2])
+    | (simp only [Bool.and_eq_true] at h; rw [all_alike_is h.1, all_alike_is h.2]) | rw [all_alike_is h]
 theorem all_alike_is : ∀ {one other : List instr}, all_alike one other = true → one = other
   | [], [], _ => rfl
   | [], _ :: _, h => by simp [all_alike] at h
@@ -767,7 +768,7 @@ theorem all_any_hold : ∀ {patterns : List Pattern} {values : List Value}, patt
     obtain ⟨more, more_is⟩ := Option.isSome_iff_exists.mp (all_any_hold (values := values) any.2 (by simpa using size))
     simp [Pattern.allHeld, one_is, more_is]
 /-- A value of a case the pattern takes whole fits it. -/
-theorem taken_holds {pattern : Pattern} (stands : Stands heap s type (.case word parts) [v]) (h : word ∈ takes_all heap.cases pattern) : (pattern.held (.case word parts)).isSome := by
+theorem taken_holds {pattern : Pattern} (known_type : ∀ kind, type ≠ .other kind) (stands : Stands heap s type (.case word parts) [v]) (h : word ∈ takes_all heap.cases pattern) : (pattern.held (.case word parts)).isSome := by
   unfold takes_all at h
   split at h <;> try simp at h
   split at h <;> try simp at h
@@ -776,10 +777,9 @@ theorem taken_holds {pattern : Pattern} (stands : Stands heap s type (.case word
   cases stands with
   | boxed _ _ _ plain inner => rcases plain with rfl | rfl <;> cases inner
   | narrow is => exact is.elim
+  | other => exact absurd rfl (known_type _)
   | present refers inner => cases inner with
-    | present => cases refers
-    | boxed => cases refers
-    | narrow => cases refers
+    | present | boxed | narrow | other => cases refers
     | case known' _ _ count => exact all_there known known' count ⟨right.1, List.all_eq_true.mpr right.2⟩
   | case known' _ _ count => exact all_there known known' count ⟨right.1, List.all_eq_true.mpr right.2⟩
 where
@@ -798,7 +798,7 @@ theorem covers_holds {pattern : Pattern} (stands : Stands heap s type value [v])
       have := List.all_eq_true.mp all _ (lookup_mem known)
       simp only [bne_self_eq_false, Bool.false_or, List.contains_iff_mem, List.mem_append] at this
       rcases this with here | before
-      · exact taken_holds stands here
+      · exact taken_holds (fun _ is => by cases is) stands here
       · exact absurd rfl (left _ before parts)
   · exact any_holds covered
 

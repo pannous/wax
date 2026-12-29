@@ -806,7 +806,12 @@ theorem arms_meet {state : State} {values : Option valtype} {ty : Ty} (short : t
         (fun word member parts is => by
           subst is
           rcases List.mem_append.mp member with here | before
-          · have := taken_holds stands here; simp [fit] at this
+          · have := taken_holds (fun kind is => by
+              subst is; unfold takes_all at here
+              split at here
+              · unfold tested at tests; split at tests <;> simp [Ty.there] at tests
+              · cases here) stands here
+            simp [fit] at this
           · exact left _ before parts rfl) (by simpa [fit, boolToU32] using body)
       exact ⟨held, picked, by simp [Language.Forms.chosen, fit, first], meets.arm known leaves h id |>.from later1.later id id rfl⟩
 
@@ -1712,7 +1717,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     | present refers inner =>
       obtain ⟨_, is⟩ := inner.reference refers
       cases is
-      exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans (null_there (inner.there (by rintro _ rfl; cases refers)))) (by simp)) .nil, Stands.truth.all, later1, good1, present_ends h⟩
+      exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans (null_there (inner.there (Ty.refers_sure refers)))) (by simp)) .nil, Stands.truth.all, later1, good1, present_ends h⟩
     | boxed _ _ _ plain inner =>
       have h := present_ends h
       rcases plain with rfl | rfl <;> cases inner <;>
@@ -1732,7 +1737,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     | present refers => rcases plain with rfl | rfl <;> cases refers
     | boxed _ _ there plain inner =>
       have h := get_ends there rfl (there_ends h)
-      exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans (optional_there (inner.there (by rcases plain with rfl | rfl <;> nofun)))) (by simp)) .nil, inner.all, later1, good1, h⟩
+      exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans (optional_there (inner.there (by rcases plain with rfl | rfl <;> rfl)))) (by simp)) .nil, inner.all, later1, good1, h⟩
   | found first refers ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
@@ -1749,8 +1754,8 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     | present _ inner =>
       obtain ⟨_, is⟩ := inner.reference refers
       cases is
-      exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans (optional_there (inner.there (by rintro _ rfl; cases refers)))) (by simp)) .nil, inner.all, later1, good1, there_ends h⟩
-  | there _ some_value always ih =>
+      exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans (optional_there (inner.there (Ty.refers_sure refers)))) (by simp)) .nil, inner.all, later1, good1, there_ends h⟩
+  | there _ some_value sure ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     refine (ih low ready good h).then .prim fun {state1 s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
     cases stand1 with | cons value none =>
@@ -1758,7 +1763,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     obtain ⟨v, rfl⟩ := value.single some_value
     rcases operate_cases carries.machine _ _ _ with much | ⟨_, same⟩
     · exact .unsaid give1 much
-    exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans (optional_there (value.there always))) (by simp)) .nil, value.all, later1, good1, h⟩
+    exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans (optional_there (value.there sure))) (by simp)) .nil, value.all, later1, good1, h⟩
   | same _ known ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h

@@ -238,10 +238,11 @@ check_read "functions that match an enum's cases, literals and cases inside case
 "  value(Expression) → int
   negated(Expression) → Expression
   simplified(Expression) → Expression"
-check_read "functions that match lists by their first and last items, with what is between them, and cases by the lists and texts in them are compiled to what their forms mean" matched \
+check_read "functions that match lists by their first and last items, with what is between them, and cases and nodes by the lists, texts and nodes in them are compiled to what their forms mean" matched \
 "matched_compile rests on Classical.choice, Quot.sound, propext" \
 "  total(list<int>) → int
-  ends(Shape) → int"
+  ends(Shape) → int
+  spoken(Node) → text"
 check_read "functions that join texts are compiled to what their forms mean" sentences \
 "sentences_compile rests on Classical.choice, Quot.sound, propext" \
 "  greeting(text) → text

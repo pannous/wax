@@ -1,4 +1,4 @@
-# Functions that match lists by their items and cases by what is in them, as the module check reads them
+# Functions that match lists by their items, and cases and nodes by what is in them, as the module check reads them
 enum Shape {
 	Dot
 	Line(points: list<int>)
@@ -15,5 +15,12 @@ ends(shape: Shape) as int := match shape {
 	Named("deep", Line([only])) => only
 	_ => 0
 }
+spoken(node: Node) as text := match node {
+	Symbol(name) => name
+	Text(letters) => letters
+	Key(Symbol(name), _, Text(letters)) => name + letters
+	_ => ""
+}
 
+print(spoken(Symbol("x")))
 print(total([1, 2, 3]) + ends(Line([4, 5, 6, 7])))
