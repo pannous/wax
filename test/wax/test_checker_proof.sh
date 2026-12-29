@@ -13,7 +13,7 @@ cp "$language"/checker/*.lean "$modules/"
 [ "$wasm_checked" ] || rm "$modules/checker_in_wasm.lean"
 # what the model of the rules (wax/proofs/consistency) says of the rules themselves
 consistency="$tree/wax/proofs/consistency"
-for module in links parametric equated linked came_promises came_linked levels_still licensed_links; do sed 's/^import rules_taken$/import history/' "$consistency/$module.lean" >"$modules/$module.lean"; done
+for module in links parametric equated linked came_promises came_linked levels_still licensed_links licensed_patterns; do sed 's/^import rules_taken$/import history/' "$consistency/$module.lean" >"$modules/$module.lean"; done
 program_read checker
 # the shared modules these stand on, read against this program's own forms
 imported() { sed -nE 's/^import //p' "$modules"/*.lean | sort -u; }
@@ -64,6 +64,9 @@ check "a settled world that came by the rules is as the proof of its consistency
 'Language.Kernel.World.Came.linked' depends on axioms: [propext, Classical.choice, Quot.sound]"
 check "a block the rules let in, of types without parameters whose cases hold nothing or one value of it, is taken apart no further than the proof of its consistency asks" "$(/usr/bin/grep "depends on" "$modules/licensed_links.said")" \
 "'Language.Kernel.LicensedBlock.links_right' depends on axioms: [propext, Quot.sound]"
+check "a block the rules let in, of types with parameters and indices, one or several, is taken apart no further than its cases allow" "$(/usr/bin/grep "depends on" "$modules/licensed_patterns.said")" \
+"'Language.Kernel.LicensedBlock.pattern_far' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.Pattern.written_writes' depends on axioms: [propext, Classical.choice, Quot.sound]"
 check "the counts and the ints, with the shortcuts bound to their functions, come in by steps the rules license" "$(theorems_said numbers_made | /usr/bin/grep "^\(count_declared_made\|int_declared_made\) ")" \
 "count_declared_made rests on Classical.choice, Quot.sound, propext
 int_declared_made rests on Classical.choice, Quot.sound, propext"
