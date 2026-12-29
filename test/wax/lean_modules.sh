@@ -60,24 +60,25 @@ program_read() {
 # every module of the folder built after those it imports; what Lean says of one is in <module>.said
 modules_built() (
 	cd "$modules" || exit 1
-	local module imported before=
+	local module imported in_order before=
 	# each module after one it imports
 	for module in *.lean; do
 		for imported in $(sed -nE 's/^(public )?import //p' "$module"); do
 			[ ! -f "$imported.lean" ] || echo "$imported ${module%.lean}"
 		done
 	done >imports
+	in_order=$(tsort imports | /usr/bin/grep -xF "$(printf '%s\n' "${large[@]}")")  # the large ones as they import each other
 	{
 		echo "all: $(printf '%s ' *.lean | sed 's/\.lean /.olean /g')"
 		printf '%%.olean: %%.lean\n\t@LEAN_PATH="%s:." lean -R . -o $@ $< >$*.said 2>&1\n' "$wasmpi"
 		sed -E 's/(.*) (.*)/\2.olean: \1.olean/' imports
-		for module in $(tsort imports | /usr/bin/grep -xF "$(printf '%s\n' "${large[@]}")"); do  # in the order they import each other
+		for module in $in_order; do
 			[ -z "$before" ] || echo "$module.olean: | $before.olean"
 			before=$module
 		done
 	} >Makefile
 	made() {
-		for module in "${alone[@]}"; do
+		for module in $(/usr/bin/grep -xF "$(printf '%s\n' "${alone[@]}")" <<<"$in_order"); do  # in that order, so none is built as what another waits for
 			make --keep-going --jobs "$1" $(sed -nE "s/^$module\.olean: (\| )?//p" Makefile); make "$module.olean"
 		done
 		make --keep-going --jobs "$1" all
