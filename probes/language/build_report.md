@@ -6,7 +6,7 @@ The files of the folder at commit `c97dd24`, copied to an empty folder without `
 |---|---|
 | `lake build` (2438 jobs) | 0 |
 | `python3 take_rules.py --check` | 0 |
-| `lean` 4.34.1 on `came_promises.lean`, `came_linked.lean` and `licensed_links.lean` beside `history.lean` | not finished |
+| `lean` 4.34.1 on `came_promises.lean`, `came_linked.lean` and `licensed_links.lean`, `import history` in the place of `import rules_taken`, and on the modules they stand on, the checker's forms among them (208 in all) | 0 |
 
 ## What a search of the sources finds
 
@@ -436,4 +436,12 @@ info: counted_example.lean:452:0: 'Language.Kernel.counted_proves_no_falsehood' 
  Cardinal.exists_inaccessibles,
  Classical.choice,
  Quot.sound]
+```
+
+## What Lean 4.34.1 prints of the three
+
+```
+'Language.Kernel.World.Came.quotient_kept' depends on axioms: [propext]
+'Language.Kernel.World.Came.linked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.LicensedBlock.links_right' depends on axioms: [propext, Quot.sound]
 ```
