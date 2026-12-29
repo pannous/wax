@@ -1,6 +1,6 @@
 /- Types whose fields name what is declared before, types, definitions and laws: MetaLean's environment grows by the types one after the other, and what each says is read by the words of what stands before it, a definition or a law as its value. -/
 import patterns_name
-import own_types
+import openings
 import linked
 import narrower
 namespace Language.Kernel
@@ -79,14 +79,15 @@ def Valued.reading (one : Valued) (M : Meanings ζ) {ℓ : Nat} (levels : List (
   if levels.length = one.declared.levels.length then one.value.means M (by_name one.declared.levels levels) fun _ => .prop else untyped
 /-- These words, and one value more. -/
 def Meanings.valuing (M : Meanings ζ) (one : Valued) : Meanings ζ := M.but fun id {_} levels => if id = one.id then one.reading M levels else M.constant id levels
-/-- MetaLean numbers what a case holds as wax does, where no parameter is opened and the values of the block's types come last. -/
-theorem Pattern.itself_numbered {text : pattern.template.Text ζ} {η : Head ζ (.inductive (Branching.Opening.none pattern.template).sig)} : pattern.Numbered (Branching.itself (.none pattern.template) text η) := fun case first =>
-  Branching.places (t := pattern.template) (case := case) (motive := fun place => Branching.taken_at (.none pattern.template) case place = place.val)
-    (fun field => by rw [Branching.taken_at, show (pattern.template.turn case) (Branching.at_field field) = .inl field from (pattern.template.turn case).apply_symm_apply _]; exact (Shape.first_at first field).symm)
+/-- MetaLean numbers what is taken of a value as wax does, whichever parameters are opened, where the values of the block's types come last. -/
+theorem Pattern.itself_numbered {text : pattern.template.Text ζ} {said : pattern.template.Text ζ'} {η : Head ζ' (.inductive text.opening.sig)} : pattern.Numbered (Branching.itself text.opening said η) := fun case single first =>
+  Branching.places (t := pattern.template) (case := case) (motive := fun place => Branching.taken_at text.opening case place = place.val)
+    (fun field => (Branching.Text.opening_numbers single field).trans (Shape.first_at first field).symm)
     fun own => by
       rw [Branching.taken_at, show (pattern.template.turn case) (Branching.at_own own) = .inr own from (pattern.template.turn case).apply_symm_apply _]
       refine Eq.trans ?_ (Shape.own_last first own).symm
-      exact congrArg (_ + ·) (Nat.zero_add _)
+      have all : text.opening.keeps case + text.opening.gives case = pattern.template.fields case := by simpa using (Fintype.card_congr (text.opening.fields case)).symm
+      exact (Nat.add_assoc ..).symm.trans (congrArg (· + own.val) all)
 /-- The environment declares each of these types, the last first, as it is said by the words of those before it; and these are the words of all, over some to start with. -/
 inductive Formed (E : Env ζ) (base : Meanings ζ) : List Layer → Meanings ζ → Prop
   | none : Formed E base [] base

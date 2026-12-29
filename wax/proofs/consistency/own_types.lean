@@ -307,7 +307,7 @@ theorem owned_is (at_ : (E.get η).block = said.block) {xs : Subst ζ ℓ (t.fie
     refine congrArg₂ Ctx.pi ?_ (congrArg Ctx.ofEntries (funext fun place => (kept_seen (said.arm case own place)).trans front_seen))
     change ((args η levels ps).subst (Subst.wkN _)).ind _ _ = _
     rw [args_subst]
-    refine congrArg₂ (kind (itself o text η) levels · _ ·) (funext fun p => (Expr.wkN_eq_subst _ _).symm) (funext fun i => (kept_seen (said.aim case own (i.natAdd _))).trans ?_)
+    refine congrArg₂ (kind (itself o text η) levels · _ ·) (funext fun p => (Expr.wkN_eq_subst _ _).symm) (funext fun i => (kept_seen (said.aim case own i)).trans ?_)
     rw [Text.seen_aim, Fin.append_right]; exact front_seen
 theorem target_is (at_ : (E.get η).block = said.block) {xs : Subst ζ ℓ (t.fields case) n} : ((E.get η).block.ctors case.1 case.2).targetIndex levels (fun p => ps (o.param p)) (fun f => xs (o.field f)) = text.targets levels ps case xs := by
   rw [at_]; exact funext fun i => (said.target case i).given kept_given
@@ -388,7 +388,7 @@ theorem field_is (at_ : (E.get η).block = said.block) : Eliminator.field E (eli
     change PosField.interpret E _ (PosField.subst (Fin.append (fun p => (ps (o.param p)).wkN _) fun f => vars o n case (o.field f)) ((field_after (α := o.sig.toIndArity) (t.arms case own) _ _ (.leaf _)){levels})) (choice_after (t.arms case own) .leaf) = _
     rw [field_after_instL, field_after_subst, interpret_after]
     refine congrArg₂ (fun types lifting => lifting_after (t.arms case own) types _ lifting) (funext fun place => (kept_seen (ps := fun p => (ps p).wkN _) (xs := vars o n case) (said.arm case own place)).trans front_seen) ?_
-    exact congrArg (Lifting.ofEliminator _ _) (funext fun i => (kept_seen (ps := fun p => (ps p).wkN _) (xs := vars o n case) (said.aim case own (i.natAdd _))).trans (by rw [Text.seen_aim, Fin.append_right]; exact front_seen))
+    exact congrArg (Lifting.ofEliminator _ _) (funext fun i => (kept_seen (ps := fun p => (ps p).wkN _) (xs := vars o n case) (said.aim case own i)).trans (by rw [Text.seen_aim, Fin.append_right]; exact front_seen))
 theorem gives_is (at_ : (E.get η).block = said.block) : (elimination η levels ps into motive minors).caseTele E case.1 case.2 = text.gives η levels ps motive case := by
   rw [Eliminator.caseTele, field_is said at_, Text.gives]
   refine congrArg₂ (fun Δ Ξ => Tele.append Δ Ξ) ?_ (tele_alike fun j => ?_)
@@ -466,7 +466,7 @@ theorem own_seat_is {own : Fin (t.holds case)} : o.positive (own_seat o own) = .
 theorem arm_kept {xs ys : Subst ζ ℓ (t.fields case) n} (same : ∀ f, xs (o.field f) = ys (o.field f)) {own : Fin (t.holds case)} (place : Fin (t.arms case own)) : ((text.arm case own place){levels}).subst ((given ps xs (t.ahead_low case own)).liftN place) = ((text.arm case own place){levels}).subst ((given ps ys (t.ahead_low case own)).liftN place) :=
   front_seen.symm.trans ((kept_seen (said.arm case own place)).symm.trans ((congrArg (fun fs => Expr.subst (Subst.liftN (Fin.append (fun p => ps (o.param p)) fs) _) _) (funext same)).trans ((kept_seen (said.arm case own place)).trans front_seen)))
 theorem aims_kept {xs ys : Subst ζ ℓ (t.fields case) n} (same : ∀ f, xs (o.field f) = ys (o.field f)) {own : Fin (t.holds case)} : text.aims levels ps xs own = text.aims levels ps ys own := funext fun i => by
-  have only := said.aim case own (i.natAdd _)
+  have only := said.aim case own i
   rw [Text.seen_aim, Fin.append_right] at only
   exact front_seen.symm.trans ((kept_seen only).symm.trans ((congrArg (fun fs => Expr.subst (Subst.liftN (Fin.append (fun p => ps (o.param p)) fs) _) _) (funext same)).trans ((kept_seen only).trans front_seen)))
 theorem gives_right (at_ : (E.get η).block = said.block) (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (params : E[Γ] ⊢ ps ⊣ text.params{levels}) (what : ∀ s, E[Γ] ⊢ motive s : text.claims levels ps into s (kind (itself o text η) levels)) (case : t.Case) : E[Γ] ⊢ (text.gives η levels ps motive case) ctx := by
@@ -783,40 +783,5 @@ theorem itself_stays (said : o.Said text) (at_ : (E.get η).block = said.block) 
     rwa [is]
 #print axioms itself_stays
 
-/-! ### Types none of whose parameters are opened -/
-
-theorem _root_.Language.Kernel.Only.all {n m : Nat} {f : Fin n → Fin m} (all : Function.Surjective f) {e : Expr ζ ℓ m} : Only f e := by
-  rw [Only, Expr.subst_subst]
-  refine (congrArg (Expr.subst · e) (funext fun v => ?_)).trans (Expr.subst_id e)
-  have is := all v
-  change (out f v : Expr ζ ℓ n).subst (into f) = .var v
-  rw [out, dite_eq_left is]; exact congrArg Expr.var is.choose_spec
-theorem _root_.Language.Kernel.abreast_all {a b c d : Nat} {f : Fin a → Fin c} {g : Fin b → Fin d} (one : Function.Surjective f) (other : Function.Surjective g) : Function.Surjective (abreast f g) := fun v => by
-  induction v using Fin.addCases with
-  | left v => obtain ⟨w, rfl⟩ := one v; exact ⟨w.castAdd b, abreast_left w⟩
-  | right v => obtain ⟨w, rfl⟩ := other v; exact ⟨w.natAdd a, abreast_right w⟩
-def Opening.none (t : Branching) : t.Opening where
-  kept := t.params
-  opened := 0
-  params := (Equiv.sumEmpty _ (Fin 0)).symm
-  keeps := t.fields
-  gives _ := 0
-  fields _ := (Equiv.sumEmpty _ (Fin 0)).symm
-  early _ _ _ less := less
-  of _ := fun j => j.elim0
-  low := fun i => i.elim0
-def Opening.none_said (text : t.Text ζ) : (Opening.none t).Said text :=
-  have params : Function.Surjective (Opening.none t).param := fun p => ⟨p, rfl⟩
-  have fields : ∀ case, Function.Surjective ((Opening.none t).field (case := case)) := fun _ f => ⟨f, rfl⟩
-  { params := text.params
-    param_is := fun _ => (Expr.subst_id _).symm
-    free_is := fun i => i.elim0
-    indices := fun _ _ => .all (abreast_all params fun i => ⟨i, rfl⟩)
-    field := fun _ _ => .all (abreast_all params fun w => ⟨w, rfl⟩)
-    value := fun _ j => j.elim0
-    value_rank := fun _ j => j.elim0
-    arm := fun _ _ _ => .all (abreast_all (abreast_all params (fields _)) fun i => ⟨i, rfl⟩)
-    aim := fun _ _ _ => .all (abreast_all (abreast_all params (fields _)) fun i => ⟨i, rfl⟩)
-    target := fun _ _ => .all (abreast_all params (fields _)) }
 end Branching
 end Language.Kernel

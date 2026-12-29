@@ -65,7 +65,7 @@ structure Said (text : t.Text ζ) where
   value : ∀ case (j : Fin (o.gives case)), text.field case (o.value j) = .var ((o.free (o.of case j)).castAdd _)
   value_rank : ∀ case (j : Fin (o.gives case)), text.rank case (o.value j) = o.low (o.of case j)
   arm : ∀ case own place, Only (abreast (o.held case) id) (Text.seen_arm text case own _ (t.ahead_low case own) place)
-  aim : ∀ case own i, Only (abreast (o.held case) id) (Text.seen_aim text case own _ (t.ahead_low case own) i)
+  aim : ∀ case own (i : Fin (t.indices (t.of case own))), Only (abreast (o.held case) id) (Text.seen_aim text case own _ (t.ahead_low case own) (i.natAdd _))
   target : ∀ case i, Only (o.held case) (text.target case i)
 variable {o} {text : t.Text ζ} (said : o.Said text)
 namespace Said
@@ -164,7 +164,7 @@ theorem block_right (sane : E ⊢ ok) (right : text.Right E) : InductiveWF E sai
           have whole : ∀ count low, E[text.params ++ text.fields ⟨s, case⟩ _ (Nat.le_refl _) ++ Text.seen_reach text ⟨s, case⟩ own _ (t.ahead_low ⟨s, case⟩ own) count low] ⊢ ok := fun count low =>
             TeleWF.appendCtxWF (P := fun _ => True) (.ofEntries fun place => ⟨_, trivial, arms (place.castLE low)⟩) (good _ _ (Nat.le_refl _))
           refine field_after_right.mpr ⟨fun place => (said.reach_among ⟨s, case⟩ own place (Nat.le_of_lt place.isLt)).kept sane (whole _ _) (said.arm _ own place) (said.arm _ own place) .sort (arms place), .leaf (fits ?_)⟩
-          refine said.fit_kept (lead := fun p => .var ((p.castAdd _).castAdd _)) (is := fun i => Text.seen_aim text ⟨s, case⟩ own _ (t.ahead_low ⟨s, case⟩ own) (i.natAdd _)) (said.reach_among ⟨s, case⟩ own _ (Nat.le_refl _)) sane (whole _ _) (fun p => ?_) (fun i => (said.aim ⟨s, case⟩ own (i.natAdd _)).symm) ?_
+          refine said.fit_kept (lead := fun p => .var ((p.castAdd _).castAdd _)) (is := fun i => Text.seen_aim text ⟨s, case⟩ own _ (t.ahead_low ⟨s, case⟩ own) (i.natAdd _)) (said.reach_among ⟨s, case⟩ own _ (Nat.le_refl _)) sane (whole _ _) (fun p => ?_) (fun i => (said.aim ⟨s, case⟩ own i).symm) ?_
           · change _ = Expr.var (abreast (o.held _) id (((p.castAdd _).castAdd _)))
             rw [abreast_left]; exact congrArg (fun v => Expr.var (Fin.castAdd _ v)) (abreast_left (f := o.param) (g := o.field) p).symm
           · refine (congrArg (fun σ : Subst ζ t.levels _ _ => E[_] ⊢ σ ⊣ text.all (t.of ⟨s, case⟩ own)) (funext fun v => ?_)).mp aims
