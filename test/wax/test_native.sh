@@ -117,6 +117,10 @@ check "a release's wasm2c goes beside its native wax" "$("$wabt_script" --bundle
 check "wax runs code given in place of a file" "$("$native_wax" '1+1' 2>&1)" "2"
 # wiki/Footguns.md "Index out of range": the native list's read and write check the place
 check "a native list read and write past the end raise, and try catches them" "$("$native_wax" 'xs = [1, 2, 3]; (try xs#4 else 7) + (try { xs#4 = 0; 0 } else 1)' 2>&1)" "8"
+check "a native list's places run from 1 and from -1, and one outside them is neither read nor written" "$("$native_wax" 'taken(xs: list<int>, at: int) as int := try xs#at else 0
+put(xs: list<int>, at: int) as int := try { xs#at = 9; 1 } else 0
+xs = [1, 2, 3]
+[0, -4, 4, 2 ^ 70, 0 - 2 ^ 70, 1, -1].map(at => [taken(xs, at), put(xs, at)])' 2>&1)" "[[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [1, 1], [3, 1]]"
 # code given runs without a TMPDIR too, as under cron: its files go to the user's temporary folder
 # no window under --no-window: a program calling a C function annotated `@Device` (wiki/c.md) stops at the call
 check "wax --no-window refuses a program that opens a window" "$(cd "$stage" && printf '%s\n' "@Device InitWindow(width: i64, height: i64, title: text): ø from 'no_such_library'" 'InitWindow(8, 8, "shown")' >window.wax && "$native_wax" --no-window window.wax 2>&1; echo $?)" "wax: InitWindow from no_such_library opens a window or a sound device: refused under --no-window
