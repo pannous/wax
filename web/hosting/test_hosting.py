@@ -296,13 +296,14 @@ def flood_is_refused():
             waiting.append(socket.create_connection(DAEMON))
             forwarded = client(number)["X-Forwarded-For"]
             waiting[-1].sendall(f"POST /echo HTTP/1.1\r\nHost: worker.{DOMAIN}\r\nX-Forwarded-For: {forwarded}\r\nContent-Length: 1000000\r\n\r\n".encode())
-        time.sleep(2)
 
     slow_requests(MAX_REQUESTS_PER_CLIENT, 0)
+    time.sleep(2)
     check("a client with its share of requests open is told to wait", asked("worker", "/", headers=client(0))[0], 429)
     check("the other clients are answered", asked("worker", "/", headers=client(1))[0], 200)
     for number in range(1, MAX_REQUESTS // MAX_REQUESTS_PER_CLIENT):
         slow_requests(MAX_REQUESTS_PER_CLIENT, number)
+    time.sleep(2)  # once, as the daemon gives a silent request up after half a minute
     check("past the common limit of requests the next is told to wait", asked("worker", "/", headers=client(99))[0], 503)
     for each in waiting:
         each.close()

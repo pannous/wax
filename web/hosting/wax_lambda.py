@@ -478,6 +478,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
     do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_OPTIONS = do_HEAD = handle_any
 
 
+class Server(http.server.ThreadingHTTPServer):
+    request_queue_size = MAX_REQUESTS  # connections not taken yet: past it the web server in front tries again a second later
+
+
 def users_listed(words):
     """the numbers of the GitHub accounts that may deploy; a login's name can pass to someone else, its number cannot"""
     return ANYONE if words == ANYONE else {int(word) for word in words.split(",")}
@@ -503,6 +507,6 @@ if __name__ == "__main__":
     given = options_given()
     Handler.hosting = Hosting(given)
     threading.Thread(target=Handler.hosting.stop_idle, daemon=True).start()
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", given.port), Handler)
+    server = Server(("127.0.0.1", given.port), Handler)
     print(f"{AGENT} on 127.0.0.1:{given.port}, programs at *.{given.domain}", file=sys.stderr, flush=True)
     server.serve_forever()
