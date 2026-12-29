@@ -474,6 +474,28 @@ def World.grown (world : World) (added : List (Int × Entry)) : World := added.f
 
 def World.Opens (world : World) (added : List (Int × Entry)) : Prop := ∀ (place : Nat) one, added[place]? = some one → one.1 ≠ 0 ∧ (world.grown (added.take place)).Free one.1 one.2.1
 
+def Quotients.u : Level := .parameter "u"
+
+def Quotients.v : Level := .parameter "v"
+
+def Quotients.former : Term := .pi (.sort u) (.pi (.pi (.bound 0) (.pi (.bound 1) (.sort .zero))) (.sort u))
+
+def Quotients.quotiented (quotient : Int) (type relation : Term) : Term := (Term.constant quotient [u]).applied [type, relation]
+
+def Quotients.of (quotient : Int) : Term := .pi (.sort u) (.pi (.pi (.bound 0) (.pi (.bound 1) (.sort .zero))) (.pi (.bound 1) (quotiented quotient (.bound 2) (.bound 1))))
+
+def Quotients.lift (equality quotient : Int) : Term := .pi (.sort u) (.pi (.pi (.bound 0) (.pi (.bound 1) (.sort .zero))) (.pi (.sort v) (.pi (.pi (.bound 2) (.bound 1))
+  (.pi (.pi (.bound 3) (.pi (.bound 4) (.pi ((Term.bound 4).applied [.bound 1, .bound 0]) ((Term.constant equality [v]).applied [.bound 4, .apply (.bound 3) (.bound 2), .apply (.bound 3) (.bound 1)]))))
+    (.pi (quotiented quotient (.bound 4) (.bound 3)) (.bound 3))))))
+
+def Quotients.induct (quotient maker : Int) : Term := .pi (.sort u) (.pi (.pi (.bound 0) (.pi (.bound 1) (.sort .zero))) (.pi (.pi (quotiented quotient (.bound 1) (.bound 0)) (.sort .zero))
+  (.pi (.pi (.bound 2) (.apply (.bound 1) ((Term.constant maker [u]).applied [.bound 3, .bound 2, .bound 0]))) (.pi (quotiented quotient (.bound 3) (.bound 2)) (.apply (.bound 2) (.bound 0))))))
+
+def Quotients.entries (equality quotient maker : Int) : List Entry :=
+  [(⟨["u"], former, .postulate⟩, none), (⟨["u"], of quotient, .postulate⟩, none), (⟨["u", "v"], lift equality quotient, .quotient .lift⟩, none), (⟨["u"], induct quotient maker, .quotient .induct⟩, none)]
+
+def Quotients.parts (equality quotient maker lifter inducter : Int) : List (Int × Entry) := [quotient, maker, lifter, inducter].zip (entries equality quotient maker)
+
 structure World.Within (world larger : World) : Prop where
   declared : ∀ {id names type kind}, world.declared id = some ⟨names, type, kind⟩ → ∃ now, larger.declared id = some ⟨names, type, now⟩ ∧ (kind = .postulate ∨ now = kind)
   block : ∀ {id block}, world.block id = some block → larger.block id = some block
