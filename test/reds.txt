@@ -55,10 +55,8 @@ test_proposition_wanted.wax: a statement over every n is a proposition
 test_reference_wanted.wax: a node refers back to an enclosing node by name with $
 test_reference_wanted.wax: x = a{
 test_return_wanted.wax: a phrase head names its result type after as
-test_return_wanted.wax: a union result type with or, in a := definition
 test_return_wanted.wax: a union result type with or, in a def
 test_return_wanted.wax: def either(x) as int or text { if x > 0 { return x }; "neg" }
-test_return_wanted.wax: either_short(x) as int or text := if x > 0 then x else "neg"
 test_return_wanted.wax: to calculate number a, number b as real:
 test_string_wanted.wax: names.upper is upper names
 test_subtype_lists_wanted.wax: an any's value as an optional subtype is the value

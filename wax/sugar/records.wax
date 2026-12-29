@@ -52,7 +52,6 @@ rule constructed $name [$members...] => ($name((member_as "field" $members)...) 
 # What a class's member writes in each part of the class rule: a method its function, a field with a default its
 # parameter as written, any other field what member_named writes for that part; a member a part does not take writes
 # nothing
-rule member_as $part... ($method($parameters...) as $type := $body) => member_as $part... ($method($parameters...): $type := $body)
 # a definition without parentheses is a getter, `double := v * 2` read as `box.double` (wiki/class.md)
 rule member_as $part $at... ($getter: Symbol := $body) => @getter($at...) (member_as $part $at... ($getter() := $body))
 rule member_as $part $at... ($getter: $type := $body) => @getter($at...) (member_as $part $at... ($getter(): $type := $body))
@@ -152,7 +151,8 @@ rule member_named "copied" $field => $field: copy(self.$field, shallow)
 rule member_named (beside $parameters $member) $field => beside $field $parameters $member
 rule beside $field [$ahead..., $field, $rest...] $member => ()
 rule beside $field [$ahead..., ($field: $type), $rest...] $member => ()
-rule beside $field $parameters $member => (member_as "field" $member)
+rule beside $field $parameters ($member: $type?) => $member: $type? = ø
+rule beside $field $parameters $member => $member
 rule member_named $part $field => ()
 
 # a generic enum or class, `enum list<T> {…}`, `class Pair<A, B> {…}` (wiki/enum.md "Arguments and result types"): its

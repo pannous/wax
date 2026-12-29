@@ -1,11 +1,7 @@
 # Definitions written other ways (notes/agents/wax-owner.md sugar/): the spellings wax's own source uses
-# A result type after `as`, `f(x) as T := …`, gives the typed head `f(x): T := …`.
-rule ($head as $type := $body) => ($head: $type := $body)
 # the words a module brings in only by its `use`, `USED_ONLY := ["parse"]` (wiki/use.md), are its note to the reader
 # (extensions/warm.wax used_only_words), not a value two modules could both define
 rule (USED_ONLY := $words) => ()
-# A variable's type after `as`, `person as text = "Joe"`, gives the typed name `person: text = "Joe"` (wiki/as.md).
-rule ($name as $type = $value) => ($name: $type = $value)
 rule ($head -> $type := $body) => ($head: $type := $body) # ➔ ➙ ➛ ➜ ➝ ➞ ➟ ➠ ➡ via alias?
 
 # a function's effect limit beside its result type, `f(x): int ! IO, FFI := …`, or in place of it, `f(x) ! IO := …`
@@ -41,6 +37,7 @@ enum Modifier { global, public, def, const }
 rule ($word: Modifier $head := $body) => ($head := $body)
 # `def f(x) { x * 2 }` (wiki/keyword.md def) means f(x) := { x * 2 }.
 rule def $head $body: Braces => ($head := $body)
+rule def ($head as $type) $body: Braces => ($head: $type := $body)
 # A result type after `:` or `->` binds looser than the block, so the block comes with it: `def f(x): int or text { … }`.
 pattern Bodied = $type $body
 rule def ($head -> $result) => def $head: $result
