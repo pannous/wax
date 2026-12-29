@@ -242,8 +242,35 @@ theorem outside_inside {world : Language.Host.World} (small : Language.Forms.ins
 /-- Of an operation without a meaning nothing is said. -/
 theorem unmeant_much (known : operation ∈ Language.Forms.unmeant) (state : State) (values : List Value) : state.outgrown operation values = true := by
   simp only [Language.Forms.unmeant, List.mem_cons, List.not_mem_nil, or_false] at known
-  rcases known with rfl | rfl | rfl | rfl <;>
+  rcases known with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     simp [State.outgrown, State.operate, Language.Forms.outside, Language.Forms.operation, Language.Forms.of_word, Language.Forms.worded, Language.Forms.wordRows, List.lookup, Language.Forms.unmeant]
+/-- Nor of one that names types, where the one type is not `int`. -/
+theorem naming_much (known : operation ∈ Language.Forms.naming) {words : List String} (some_word : words ≠ []) (other : words ≠ ["int"]) (state : State) (values : List Value) :
+    state.outgrown operation (values ++ words.map .text) = true := by
+  have apart {one : Value} (ints : ∀ t, one ≠ .text t) : values ++ words.map .text ≠ [one, .text "int"] := fun is => by
+    cases values with
+    | nil => cases words with
+      | nil => exact some_word rfl
+      | cons word _ => simp only [List.nil_append, List.map_cons, List.cons.injEq] at is; exact ints _ is.1.symm
+    | cons _ more => cases more with
+      | nil => cases words with
+        | nil => exact some_word rfl
+        | cons word _ => simp only [List.nil_append, List.cons_append, List.map_cons, List.cons.injEq, Value.text.injEq, List.map_eq_nil_iff] at is; exact other (by rw [is.2.1, is.2.2])
+      | cons _ _ => simp only [List.cons_append, List.cons.injEq, List.append_eq_nil_iff, List.map_eq_nil_iff] at is; exact some_word is.2.2.2
+  have stuck : Language.Forms.of_word operation (values ++ words.map .text) = .stuck Language.Forms.noMeaning ∧ state.operate operation (values ++ words.map .text) = (state, Language.Forms.of_word operation (values ++ words.map .text)) := by
+    generalize values ++ words.map .text = all at apart
+    simp only [Language.Forms.naming, List.mem_cons, List.not_mem_nil, or_false] at known
+    rcases known with rfl | rfl | rfl | rfl <;> refine ⟨?_, by simp [State.operate, Language.Forms.outside, Language.Forms.operation]⟩ <;> unfold Language.Forms.of_word <;> split <;>
+      first | (exfalso; exact apart (fun _ is => by cases is) rfl) | simp_all [Language.Forms.worded, Language.Forms.wordRows, List.lookup, Language.Forms.unmeant, Language.Forms.naming]
+  unfold State.outgrown; split <;> first | (simp [Language.Forms.naming] at known; done) | simp [stuck.2, stuck.1]
+/-- The texts an operation names after its operands. -/
+theorem gives_named {program : Program} {state after : State} {forms : List Form} {values : List Value} (h : Give program state forms after values) (words : List String) :
+    Give program state (forms ++ words.map .text) after (values ++ words.map .text) := by
+  have texts : ∀ words : List String, Give program after (words.map .text) after (words.map .text) := fun words => by
+    induction words with
+    | nil => exact .nil
+    | cons _ _ ih => exact .cons .text ih
+  exact h.append (texts words)
 /-- What is computed ahead is what the operation gives, in any state. -/
 theorem computed_is (h : computed operation values = some value) (program : Program) (state : State) : program.operate state operation values = (state, .value value) := by
   unfold computed at h
@@ -948,7 +975,7 @@ theorem halved_int {state : State} {value : Value} (is : Worded holds s word val
       rw [much] at fits; cases fits
   case bare n =>
     have much : state.outgrown operation [.bare n] = true := by rcases known with rfl | rfl <;>
-      simp [State.outgrown, State.operate, Language.Forms.outside, Language.Forms.operation, Language.Forms.of_word, Language.Forms.worded, Language.Forms.wordRows, List.lookup, Language.Forms.unmeant]
+      simp [State.outgrown, State.operate, Language.Forms.outside, Language.Forms.operation, Language.Forms.of_word, Language.Forms.worded, Language.Forms.wordRows, List.lookup, Language.Forms.unmeant, Language.Forms.naming]
     rw [much] at fits; cases fits
   all_goals exact is.elim
 
@@ -1781,6 +1808,52 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     · exact .unsaid give1 much
     exact .inl ⟨_, s2, locals1, _, [_], .cons (.prim give1 same (by simp)) .nil, .cons .truth .nil, later1.trans later2.later, good1.quiet later2, by
       rw [List.singleton_append, pushed_cons]; exact h⟩
+  | named _ known some_word other ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    rw [List.append_assoc] at h
+    exact (ih low ready good h).then .named fun give1 _ _ _ _ => .unsaid (gives_named give1 _) (operate_much carries.machine (naming_much known some_word other _ _))
+  | whether_int _ known ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    rw [carries.serves.boxes] at known
+    rw [List.append_assoc] at h
+    refine (ih low ready good h).then (.named (words := ["int"])) fun {state1 s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
+    have give2 := gives_named give1 ["int"]
+    cases stand1 with | cons value none =>
+    cases none
+    rcases operate_cases carries.machine _ _ _ with much | ⟨_, same⟩
+    · exact .unsaid give2 much
+    cases value with
+    | absent => exact .unsaid give2 (operate_much carries.machine rfl)
+    | present refers => cases refers
+    | boxed there_box typed there _ inner =>
+      cases inner with
+      | int =>
+        obtain ⟨type, _, found, in_module, valid, _⟩ := carries.serves.boxed _ _ known
+        cases there_box.symm.trans known
+        cases found.symm.trans typed
+        exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give2 (same.trans rfl) (by simp)) .nil, Stands.truth.all, later1, good1, test_ends in_module valid there h⟩
+      | bare => exact .unsaid give2 (operate_much carries.machine rfl)
+  | held_int _ known ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    rw [carries.serves.boxes] at known
+    rw [List.append_assoc] at h
+    refine (ih low ready good h).then (.named (words := ["int"])) fun {state1 s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
+    have give2 := gives_named give1 ["int"]
+    cases stand1 with | cons value none =>
+    cases none
+    rcases operate_cases carries.machine _ _ _ with much | ⟨_, same⟩
+    · exact .unsaid give2 much
+    cases value with
+    | absent => exact .unsaid give2 (operate_much carries.machine rfl)
+    | present refers => cases refers
+    | boxed there_box typed there _ inner =>
+      cases inner with
+      | int holds =>
+        obtain ⟨type, _, found, in_module, valid, _⟩ := carries.serves.boxed _ _ known
+        cases there_box.symm.trans known
+        cases found.symm.trans typed
+        exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give2 (same.trans rfl) (by simp)) .nil, (Stands.int holds).all, later1, good1, get_ends there rfl (cast_ends in_module valid there h)⟩
+      | bare => exact .unsaid give2 (operate_much carries.machine rfl)
   | unmeant _ known ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
