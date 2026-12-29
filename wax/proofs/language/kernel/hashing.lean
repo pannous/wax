@@ -1,6 +1,6 @@
 /- The hash and the search by which a big int is kept once (wax/types/big.wax), in the machine's words alone. -/
 import kept
-namespace Language.Kernel
+namespace Language.Kernel.Runtime
 open Language.Forms
 set_option maxRecDepth 100000
 /-- The limbs of a number, the lowest first. -/
@@ -104,4 +104,4 @@ theorem same_kept {bigs : List Int} {list places : Nat} {values buckets : List N
   refine ⟨fun signs => (sizes_compared (by exact awhole_now) (by exact bwhole_now) (keeping.fits _ (List.getElem_mem within)) fits _).mpr ?_, fun signs same => signs (by rw [same])⟩
   limbs_do []
   unfold standing; split <;> (try split) <;> simp <;> omega
-end Language.Kernel
+end Language.Kernel.Runtime

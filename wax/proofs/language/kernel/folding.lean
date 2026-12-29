@@ -1,6 +1,6 @@
 /- A list of small ints folded, and the first item found (wax's lists), in the machine's words alone. -/
 import keeping
-namespace Language.Kernel
+namespace Language.Kernel.Runtime
 open Language.Forms
 set_option maxRecDepth 100000
 theorem walked_does {address : Nat} {state : State} {post : Post} : Calls inWords (key% "walked (list<int>) -> list<int>") [.object address] state post ↔ post (.value (.object address)) state := by
@@ -103,4 +103,4 @@ theorem found : Calls inWords (key% "find (list<int>, (int) -> bool) -> int?") [
 end
 rests_on folded
 rests_on found
-end Language.Kernel
+end Language.Kernel.Runtime

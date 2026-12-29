@@ -234,7 +234,7 @@ theorem coded_from {s s' : store} {module : module_} {m : moduleinst} {eas : Lis
 rests_on coded_from
 /-- A function written so compares two texts, where the code past its first line reads as the wax there. -/
 def compared (signatures : Module) (declared : List local_) (code : List instr) : Bool :=
-  match reads signatures [] (2 + declared.length) .truth 1000 true [] (entered 0 [Layout.firstText, Layout.secondText] [.text, .text]) [Kernel.comparing] code with
+  match reads signatures [] (2 + declared.length) .truth 1000 true [] (entered 0 [Layout.firstText, Layout.secondText] [.text, .text]) [Kernel.Runtime.comparing] code with
   | some ([type], _, []) => decide (Ty.truth.or_never type.plain)
   | _ => false
 theorem compares_from {s s' : store} {module : module_} {m : moduleinst} {eas : List externaddr} {signatures : Module} (is : leaves s module eas = some (s', m)) (types : types_right [] module.types = true) {x : funcidx} {place : typeidx} {declared : List local_} {code : List instr}
@@ -254,7 +254,7 @@ rests_on Began.held
 /-- Once the runtime has its variables and keeps no big int yet, the program's half is ready, with nothing made. -/
 theorem Begins.numbered {s : store} {m : moduleinst} {program runtime : Places} (begins : Begins s m program runtime) {kept : List Int} {state : Language.Forms.State} {now : Memory}
     (ready : (begins.layout.heap (Layout.runtime_from (mine := begins.mine) (other := begins.other) (functions := s.FUNCS) (first := s.fresh) s.fresh)).ready now)
-    (held : Held (begins.layout.heap (Layout.runtime_from (mine := begins.mine) (other := begins.other) (functions := s.FUNCS) (first := s.fresh) s.fresh)) state.objects state.globals state.world now) (numbering : Kernel.Numbering state []) :
+    (held : Held (begins.layout.heap (Layout.runtime_from (mine := begins.mine) (other := begins.other) (functions := s.FUNCS) (first := s.fresh) s.fresh)) state.objects state.globals state.world now) (numbering : Kernel.Runtime.Numbering state []) :
     (begins.layout.heap (Layout.machine (functions := s.FUNCS) (first := s.fresh) kept begins.apart)).ready now.turned ∧
       Held (begins.layout.heap (Layout.machine (functions := s.FUNCS) (first := s.fresh) kept begins.apart)) [] [] state.world now.turned := by
   obtain ⟨order, keeps, spares⟩ := ready
@@ -267,7 +267,7 @@ theorem Begins.numbered {s : store} {m : moduleinst} {program runtime : Places} 
     refine Layout.held_alike (one := Layout.runtime_from (mine := begins.mine) (other := begins.other) (functions := s.FUNCS) (first := s.fresh) s.fresh) ?_ held
     rfl
   refine ⟨⟨order.turned, begins.one.kept there same, state, ⟨order, keeps, trivial⟩, whole, ?_, ?_⟩, begins.one.held _ same spares.others (held.outside.as rfl rfl)⟩
-  · show Kernel.Numbering state now.ints; rw [none_]; exact numbering
+  · show Kernel.Runtime.Numbering state now.ints; rw [none_]; exact numbering
   · show ∀ n ∈ now.ints, n ∈ kept; rw [none_]; exact fun _ is => nomatch is
 
 section
@@ -339,7 +339,7 @@ theorem Begins.opened {s s' : store} {module : module_} {eas : List externaddr} 
     {x : Nat} {place : typeidx} {locals : List local_} {body further : List instr} (own_ : (funcsxa eas).length ≤ x) (there : module.funcs[x - (funcsxa eas).length]? = some ⟨place, locals, body⟩)
     (takes : function_written (written_types module.types) place 0 0 = true) {form : Form} {read : Ty} {after : Slots} {fuel : Nat}
     (reading : reads (moduleOf exported runtime entries) [] locals.length .nothing fuel false [] [] [form] body = some ([read], after, dropped read ++ further)) {done : State} {values : List Value} (gave : Give Kernel.inWords { world := first_world s' m } [form] done values)
-    (numbering : Kernel.Numbering done []) {kept : List Int} {d : Nat} {address : funcaddr} {own : frame} {under rest : List instr} {type : typeuse} {final : _root_.Wasm.state} {outcome : Outcome}
+    (numbering : Kernel.Runtime.Numbering done []) {kept : List Int} {d : Nat} {address : funcaddr} {own : frame} {under rest : List instr} {type : typeuse} {final : _root_.Wasm.state} {outcome : Outcome}
     (short : d ≤ 2 ^ 62) (at_address : m.FUNCS[x]? = some address) (h : Within d (s', own) (under ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) final outcome) :
     ∃ (lower : Nat) (s : Memory) (locals' : Locals) (between : _root_.Wasm.state) (inside : Outcome), lower < d ∧
       (begins.layout.heap (Layout.machine (first := s'.fresh) (functions := s'.FUNCS) kept begins.apart)).ready s ∧
@@ -371,7 +371,7 @@ theorem Begins.ran {s s' : store} {module : module_} {eas : List externaddr} {pr
     {x : Nat} {place : typeidx} {locals : List local_} {body further : List instr} (own_ : (funcsxa eas).length ≤ x) (there : module.funcs[x - (funcsxa eas).length]? = some ⟨place, locals, body⟩)
     (takes : function_written (written_types module.types) place 0 0 = true) {form others : Form} {read type' : Ty} {after last : Slots} {fuel fuel' : Nat}
     (reading : reads (moduleOf exported runtime entries) [] locals.length .nothing fuel false [] [] [form] body = some ([read], after, dropped read ++ further)) {done : State} {values : List Value}
-    (gave : Give Kernel.inWords { world := first_world s' m } [form] done values) (numbering : Kernel.Numbering done []) {kept : List Int}
+    (gave : Give Kernel.inWords { world := first_world s' m } [form] done values) (numbering : Kernel.Runtime.Numbering done []) {kept : List Int}
     (carries : Carries (exported.within (.machine kept)) s'.FUNCS m (begins.layout.heap (Layout.machine (first := s'.fresh) (functions := s'.FUNCS) kept begins.apart)) (moduleOf exported program mine))
     (reading' : reads (moduleOf exported program mine) [] locals.length .nothing fuel' true [] [] [others] further = some ([type'], last, [])) (fits : Ty.nothing.or_never type')
     {d : Nat} {address : funcaddr} {own : frame} {under rest : List instr} {type : typeuse} {final : _root_.Wasm.state} {outcome : Outcome}

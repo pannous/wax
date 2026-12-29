@@ -1,6 +1,6 @@
 /- The library's big ints (wax/types/big.wax): a sign and a size, added, multiplied, divided and compared, in the machine's words alone. -/
 import quotient
-namespace Language.Kernel
+namespace Language.Kernel.Runtime
 open Language.Forms
 set_option maxRecDepth 100000
 /-- A Big of wax: a sign and a size, its limbs in a list whose address is as `among` says. A zero may have either sign. -/
@@ -28,7 +28,7 @@ theorem truths_differ : Calls inWords (key% "!= (bool, bool) -> bool") [.truth a
 end
 theorem size_of (sign : Bool) (size : Nat) : (signed sign size).natAbs = size := by cases sign <;> simp [signed]
 /-- What a call leaves that only made objects. -/
-theorem New.grown {state : State} {holds : List Object → Value → Prop} {value : Value} {all : List Object} (more : state.objects <+: all) (h : holds all value) : New state holds (.value value) { state with objects := all } := by
+theorem _root_.Language.Kernel.New.grown {state : State} {holds : List Object → Value → Prop} {value : Value} {all : List Object} (more : state.objects <+: all) (h : holds all value) : New state holds (.value value) { state with objects := all } := by
   obtain ⟨more, rfl⟩ := more; exact ⟨value, more, rfl, rfl, h⟩
 /-- What stands after a Big was made of a sign and the size `made` beside the objects. -/
 theorem Counted.made {objects : List Object} {negative : Bool} {size : Nat} {magnitude : Value} {n : Int} {among : Nat → Prop} (whole : Whole objects size magnitude among) (is : signed negative size = n) :
@@ -129,4 +129,4 @@ rests_on added_is
 rests_on multiplied_is
 rests_on truncated_is
 rests_on order_is
-end Language.Kernel
+end Language.Kernel.Runtime

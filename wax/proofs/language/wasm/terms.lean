@@ -3,7 +3,7 @@ import program_read
 import opened
 import same
 namespace Language.Wasm
-open _root_.Wasm Language.Forms Language.Kernel
+open _root_.Wasm Language.Forms Language.Kernel Language.Kernel.Runtime
 variable [Hosted]
 set_option linter.unusedSectionVars false
 

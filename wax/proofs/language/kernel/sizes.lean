@@ -1,6 +1,6 @@
 /- The size of an int as limbs (wax/kernel/magnitude.wax), in the machine's words alone. -/
 import comparing
-namespace Language.Kernel
+namespace Language.Kernel.Runtime
 open Language.Forms
 set_option maxRecDepth 100000
 theorem negated_does {a : Int} {state : State} {post : Post} (h : -2 ^ 62 < a ∧ a < 2 ^ 62) : Calls inWords (key% "- (int) -> int") [.int a] state post ↔ post (.value (.int (-a))) state := by
@@ -61,4 +61,4 @@ theorem magnitude_is {n : Int} {state : State} (word : -2 ^ 62 ≤ n ∧ n < 2 ^
         exact step _ (by omega) (by omega) _ (by reads [limbs_is]) (by reads) globals world rfl
   · exact ⟨[], n, rfl, word.1, word.2, by simp [Bounded], by simp [Topped], by simp [worth], by reads, by reads, rfl, rfl, rfl⟩
 rests_on magnitude_is
-end Language.Kernel
+end Language.Kernel.Runtime

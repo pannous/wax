@@ -4,13 +4,13 @@ import tens
 import told_digits
 namespace Language.Wasm
 open _root_.Wasm Language.Words
-open Language.Kernel (decimals)
+open Language.Kernel.Runtime (decimals)
 variable [Hosted]
 set_option linter.unusedSectionVars false
 set_option linter.unusedSimpArgs false
 variable {functions : Array funcinst} {heap : Heap functions} {m : moduleinst} {s : Memory}
 
-theorem few_digits {k : Nat} (low : Small (-(k : Int))) : (decimals k).length ≤ 19 := Kernel.decimals_length (by decide) (by unfold Small at low; omega)
+theorem few_digits {k : Nat} (low : Small (-(k : Int))) : (decimals k).length ≤ 19 := Kernel.Runtime.decimals_length (by decide) (by unfold Small at low; omega)
 theorem digits_more {k : Nat} (high : ¬ k < 10) : (decimals k).length = (decimals (k / 10)).length + 1 := by rw [decimals, ite_eq_right high]; simp
 theorem digits_one {k : Nat} (low : k < 10) : (decimals k).length = 1 := by rw [decimals, ite_eq_left low]; rfl
 theorem tenth_is {k : Nat} : (-(k : Int)).tdiv 10 = -((k / 10 : Nat) : Int) := by rw [Int.neg_tdiv]; rfl
@@ -66,7 +66,7 @@ theorem counted_ends {slow : Row → funcidx} (ready : heap.ready s) (tens : Ten
     exact ⟨final, r, r1, r2, r3, r4, rfl, rfl, by rw [digits_more high, show c + ((decimals (k / 10)).length + 1) - 1 = c + 1 + (decimals (k / 10)).length - 1 by omega]; exact is⟩
 
 /-- A text that is being written: so many zeros still, then these digits. -/
-def half_written (left : Nat) (digits : List Nat) : String := String.ofList (List.replicate left (Char.ofNat 0)) ++ Kernel.numeral digits
+def half_written (left : Nat) (digits : List Nat) : String := String.ofList (List.replicate left (Char.ofNat 0)) ++ Kernel.Runtime.numeral digits
 abbrev half_bytes (left : Nat) (digits : List Nat) : List byte := List.replicate left 0 ++ digits.map fun digit => UInt8.ofNat (48 + digit)
 theorem zero_bytes : (String.ofList (List.replicate left (Char.ofNat 0))).toUTF8.toList = List.replicate left 0 := by
   show (String.ofList _).toByteArray.toList = _
@@ -74,11 +74,11 @@ theorem zero_bytes : (String.ofList (List.replicate left (Char.ofNat 0))).toUTF8
   induction left with
   | zero => decide +kernel
   | succ left ih =>
-    have joined (a b : ByteArray) : (a ++ b).toList = a.toList ++ b.toList := by simp [Kernel.bytes_are]
+    have joined (a b : ByteArray) : (a ++ b).toList = a.toList ++ b.toList := by simp [Kernel.Runtime.bytes_are]
     rw [List.replicate_succ, List.utf8Encode_cons, joined, ih, show [Char.ofNat 0].utf8Encode.toList = [0] by decide +kernel]; rfl
-theorem half_is (decimal : Kernel.Decimal digits) : (half_written left digits).toUTF8.toList = half_bytes left digits := by
-  rw [half_written, joined_bytes, zero_bytes, Kernel.numeral_bytes decimal]
-theorem half_size (decimal : Kernel.Decimal digits) : (half_written left digits).toUTF8.size = left + digits.length := by
+theorem half_is (decimal : Kernel.Runtime.Decimal digits) : (half_written left digits).toUTF8.toList = half_bytes left digits := by
+  rw [half_written, joined_bytes, zero_bytes, Kernel.Runtime.numeral_bytes decimal]
+theorem half_size (decimal : Kernel.Runtime.Decimal digits) : (half_written left digits).toUTF8.size = left + digits.length := by
   rw [← Kernel.byte_size, half_is decimal]; simp
 
 theorem digit_letter {digit : Nat} (low : digit < 10) : "0123456789".toUTF8.toList[digit]? = some (UInt8.ofNat (48 + digit)) := by
@@ -118,7 +118,7 @@ variable {made : Listing} {items place : deftype} {slow : Row → funcidx} {rem 
 theorem written_loop (ready : heap.ready s) (spelled : heap.spelling = some made) (items_is : heap.types made.items = some items) (place_is : heap.types made.place = some place) (bytes : Bytes m made.items items)
     (tens_ : Tens s.FUNCS m slow rem tens) (finds : ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[numerals.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧ heap.text s kept.VALUE "0123456789")
     {count limit : u64} (count_is : count.toBitVec.toInt = size.toNat) (limit_is : limit.toBitVec.toInt = size.toNat) :
-    ∀ (r k : Nat) {d} {at_ rest : u64} {tail : List Nat} {y2 y3 y4 y5 y6 y7 y13 y14 y15 y16 after outcome}, (r = 0 ∨ r = (decimals k).length) → Small (-(k : Int)) → Kernel.Decimal tail → size.toNat = r + tail.length → at_.toBitVec.toInt = tail.length → rest.toBitVec.toInt = -(k : Int) →
+    ∀ (r k : Nat) {d} {at_ rest : u64} {tail : List Nat} {y2 y3 y4 y5 y6 y7 y13 y14 y15 y16 after outcome}, (r = 0 ∨ r = (decimals k).length) → Small (-(k : Int)) → Kernel.Runtime.Decimal tail → size.toNat = r + tail.length → at_.toBitVec.toInt = tail.length → rest.toBitVec.toInt = -(k : Int) →
       Within d ((s.written items place size (half_bytes r tail)).tostore, ⟨#[n, some (int64 count), y2, y3, y4, y5, y6, y7, some (.ref (.REF_STRUCT_ADDR s.STRUCTS.size)), some (int64 rest), some (int64 1), some (int64 at_), some (int64 limit), y13, y14, y15, y16], m⟩) [] [.LOOP (._RESULT none) (written_round made slow rem tens owned numerals)] after outcome →
         ∃ locals : Locals, locals[8]? = some (some (.ref (.REF_STRUCT_ADDR s.STRUCTS.size))) ∧ after = ((s.written items place size (half_bytes 0 (if r = 0 then tail else decimals k ++ tail))).tostore, ⟨locals, m⟩) ∧ outcome = .branch 0 [] := by
   intro r
@@ -137,7 +137,7 @@ theorem written_loop (ready : heap.ready s) (spelled : heap.spelling = some made
   | succ r ih =>
     intro k d at_ rest tail y2 y3 y4 y5 y6 y7 y13 y14 y15 y16 after outcome long low decimal sized at_is rest_is h
     have few := size.toNat_lt
-    have quiet (left : Nat) (digits : List Nat) (decimal : Kernel.Decimal digits) (same : size.toNat = left + digits.length) := written_quiet (t := half_written left digits) ready spelled items_is place_is (by rw [half_size decimal]; exact same)
+    have quiet (left : Nat) (digits : List Nat) (decimal : Kernel.Runtime.Decimal digits) (same : size.toNat = left + digits.length) := written_quiet (t := half_written left digits) ready spelled items_is place_is (by rw [half_size decimal]; exact same)
     have ready' := (quiet _ _ decimal sized).1.later.1
     rw [half_is decimal] at ready'
     obtain ⟨_, _, _, _, less, body, leaves, h⟩ := loop_ends (stack := []) h
@@ -148,7 +148,7 @@ theorem written_loop (ready : heap.ready s) (spelled : heap.spelling = some made
     have h' : Within _ _ _ _ _ _ := jump_ends (stack := []) h'
     obtain ⟨next, next_word, next_is⟩ : ∃ next, at_ + 1 = next ∧ next.toBitVec.toInt = (tail.length + 1 : Nat) := ⟨_, rfl, one_past at_is (by omega)⟩
     have add : binopTyped (.inn .I64) (.int .ADD) (.I64 at_) (.I64 1) = [.I64 next] := by rw [← next_word]; rfl
-    have decimal2 : Kernel.Decimal (k % 10 :: tail) := fun digit is => by
+    have decimal2 : Kernel.Runtime.Decimal (k % 10 :: tail) := fun digit is => by
       rcases List.mem_cons.mp is with rfl | is
       · omega
       · exact decimal _ is
@@ -210,7 +210,7 @@ theorem written_loop (ready : heap.ready s) (spelled : heap.spelling = some made
     rw [ite_eq_right (Nat.succ_ne_zero r)]
     by_cases one : k < 10
     · rw [digits_one one] at long; rw [ite_eq_left (by omega), decimals, ite_eq_left one, Nat.mod_eq_of_lt one]; rfl
-    · rw [digits_more one] at long; rw [ite_eq_right (by have := Kernel.decimals_some (k / 10); have := List.length_pos_iff.mpr this; omega), decimals.eq_def k, ite_eq_right one, List.append_assoc]; rfl
+    · rw [digits_more one] at long; rw [ite_eq_right (by have := Kernel.Runtime.decimals_some (k / 10); have := List.length_pos_iff.mpr this; omega), decimals.eq_def k, ite_eq_right one, List.append_assoc]; rfl
 end
 /-- What `negated_digits` compiles to: the digits of the number below. -/
 def negated_code (made : Listing) (slow : Row → funcidx) (rem tens owned : funcidx) (numerals : globalidx) : List instr :=
@@ -224,12 +224,12 @@ theorem negated_ends {made : Listing} {items place : deftype} {slow : Row → fu
     (bytes : Bytes m made.items items) (structs : Spelled m made.place place) (tens_ : Tens s.FUNCS m slow rem tens)
     (finds : ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[numerals.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧ heap.text s kept.VALUE "0123456789")
     {k : Nat} (low : Small (-(k : Int))) (rest_held : heap.holds s rest (-(k : Int))) {x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12 x13 x14 x15 x16 after outcome} (h : Within d (s.tostore, ⟨#[some (int64 rest), x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16], m⟩) [] (negated_code made slow rem tens owned numerals) after outcome) :
-    ∃ (s' : Memory) (locals : Locals) (v : val), heap.Quiet s s' ∧ heap.text s' v (Kernel.numeral (decimals k)) ∧ after = (s'.tostore, ⟨locals, m⟩) ∧ outcome = .values (pushed [v]) := by
+    ∃ (s' : Memory) (locals : Locals) (v : val), heap.Quiet s s' ∧ heap.text s' v (Kernel.Runtime.numeral (decimals k)) ∧ after = (s'.tostore, ⟨locals, m⟩) ∧ outcome = .values (pushed [v]) := by
   have h := looks_ends (code := [.CONST (.I64 1), .LOCAL_TEE 1, .DROP, .LOCAL_GET 0, .LOCAL_TEE 2, .DROP]) (stack := []) (locals' := #[some (int64 rest), some (int64 1), some (int64 rest), x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16]) (stack' := []) (by looking []) h
   obtain ⟨_, _, _, _, _, body, leaves, h⟩ := block_ends (stack := []) h
   obtain ⟨count, fin, r1, r2, r3, r4, rfl, rfl, count_held⟩ := counted_ends ready tens_ k (c := 1) low (by have := few_digits low; omega) rest_held (holds_small ready 1) body
   obtain rfl := leaves_here (continuation := []) leaves
-  have some_ := List.length_pos_iff.mpr (Kernel.decimals_some k)
+  have some_ := List.length_pos_iff.mpr (Kernel.Runtime.decimals_some k)
   have few := few_digits low
   rw [show 1 + (decimals k).length - 1 = (decimals k).length by omega] at count_held
   have count_is := low_word ready count_held (by unfold Small; omega)
@@ -242,8 +242,8 @@ theorem negated_ends {made : Listing} {items place : deftype} {slow : Row → fu
   have h := struct_ends (vs := [number (.I32 0), number (.I32 size), number (.I32 0), .ref (.REF_ARRAY_ADDR s.ARRAYS.size)]) (stack := []) in_module expands plain (by simp [four]) h
   have h : Within _ ((s.written items place size (List.replicate size.toNat 0)).tostore, _) _ _ after outcome := h
   rw [show List.replicate size.toNat (0 : byte) = half_bytes size.toNat [] by simp [half_bytes]] at h
-  have quiet (left : Nat) (digits : List Nat) (decimal : Kernel.Decimal digits) (same : size.toNat = left + digits.length) := written_quiet (t := half_written left digits) ready spelled items_is place_is (by rw [half_size decimal]; exact same)
-  have none_ : Kernel.Decimal [] := fun _ is => nomatch is
+  have quiet (left : Nat) (digits : List Nat) (decimal : Kernel.Runtime.Decimal digits) (same : size.toNat = left + digits.length) := written_quiet (t := half_written left digits) ready spelled items_is place_is (by rw [half_size decimal]; exact same)
+  have none_ : Kernel.Runtime.Decimal [] := fun _ is => nomatch is
   have ready' := (quiet size.toNat [] none_ (by simp)).1.later.1
   rw [half_is none_] at ready'
   have low_size : Small (size.toNat : Int) := by unfold Small; omega
@@ -260,7 +260,7 @@ theorem negated_ends {made : Listing} {items place : deftype} {slow : Row → fu
   rw [ite_eq_right (by omega), List.append_nil] at h
   have h := straight_ends (code := [.LOCAL_GET 8]) (rest := []) (stack := []) (stack' := [.ref (.REF_STRUCT_ADDR s.STRUCTS.size)]) (by rw [straight_get there]; rfl) h
   obtain ⟨rfl, rfl⟩ := ends_done h
-  have decimal := Kernel.decimals_decimal k
+  have decimal := Kernel.Runtime.decimals_decimal k
   have done := quiet 0 (decimals k) decimal (by omega)
   rw [half_is decimal] at done
   exact ⟨_, locals, .ref (.REF_STRUCT_ADDR s.STRUCTS.size), done.1, by have := done.2; rwa [half_written, List.replicate_zero, String.ofList_nil, String.empty_append] at this, rfl, rfl⟩

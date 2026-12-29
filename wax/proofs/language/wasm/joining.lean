@@ -8,7 +8,7 @@ variable [Hosted]
 set_option linter.unusedSectionVars false
 
 theorem empty_text {t : String} (none : t.toUTF8.size = 0) : t = "" :=
-  Kernel.same_text (by rw [List.eq_nil_of_length_eq_zero ((Kernel.byte_size t).trans none), List.eq_nil_of_length_eq_zero (Kernel.byte_size "")])
+  Kernel.Runtime.same_text (by rw [List.eq_nil_of_length_eq_zero ((Kernel.byte_size t).trans none), List.eq_nil_of_length_eq_zero (Kernel.byte_size "")])
 
 /-- The last of the arrays written anew. -/
 theorem last_put {xs : Array α} {x y : α} : (xs ++ #[x]).set! xs.size y = xs ++ #[y] := by

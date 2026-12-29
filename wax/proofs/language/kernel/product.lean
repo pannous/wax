@@ -1,11 +1,11 @@
 /- The product of the library's big sizes (wax/kernel/magnitude.wax), limb by limb, in the machine's words alone. -/
 import maps
-namespace Language.Kernel
+namespace Language.Kernel.Runtime
 open Language.Forms
 set_option maxRecDepth 100000
 
 /-! ### A limb written in the middle -/
-theorem Bounded.set {limbs : List Nat} (h : Bounded limbs) (place : Nat) {limb : Nat} (low : limb < 1000000000) : Bounded (limbs.set place limb) := by
+theorem _root_.Language.Kernel.Bounded.set {limbs : List Nat} (h : Bounded limbs) (place : Nat) {limb : Nat} (low : limb < 1000000000) : Bounded (limbs.set place limb) := by
   intro l is; rcases List.mem_or_eq_of_mem_set is with is | rfl
   · exact h l is
   · exact low
@@ -168,4 +168,4 @@ theorem product_is {x y : Nat} {one two : Value} {state : State} (first : Whole 
     obtain ⟨added, now_is⟩ : ∃ added, now.objects = state.objects ++ added := ⟨_, by rw [objects, grown, List.set_append_right _ _ late]⟩
     refine ⟨nofun, _, added ++ last, rfl, by simp only [now_is, List.append_assoc, globals, world], whole.among fun _ _ after => by simp [now_is] at after; omega⟩
 rests_on product_is
-end Language.Kernel
+end Language.Kernel.Runtime

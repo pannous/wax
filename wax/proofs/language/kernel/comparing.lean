@@ -1,6 +1,6 @@
 /- The order of the library's big sizes, and the size of an int (wax/kernel/magnitude.wax), in the machine's words alone. -/
 import addition
-namespace Language.Kernel
+namespace Language.Kernel.Runtime
 open Language.Forms
 set_option maxRecDepth 100000
 theorem worth_split (limbs : List Nat) (place : Nat) (within : place ≤ limbs.length) : worth limbs = worth (limbs.take place) + 1000000000 ^ place * worth (limbs.drop place) := by
@@ -76,4 +76,4 @@ theorem sizes_compared {x y : Nat} {one two : Value} {state : State} (first : Wh
       · exact ⟨place, by omega, by omega, by rw [List.drop_eq_getElem_cons xin, List.drop_eq_getElem_cons yin, above, show xs[place] = ys[place] by omega], by reads, by reads [a_is], by reads [b_is], globals, world, objects⟩
   · exact ⟨Nat.le_refl _, by simp [same], by reads, by reads, by reads, rfl, rfl, rfl⟩
 rests_on sizes_compared
-end Language.Kernel
+end Language.Kernel.Runtime

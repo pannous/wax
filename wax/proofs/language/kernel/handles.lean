@@ -1,6 +1,6 @@
 /- An int past the small ones becomes the place of the one kept big int equal to it (`int_of` of wax/types/big.wax). -/
 import hashing
-namespace Language.Kernel
+namespace Language.Kernel.Runtime
 open Language.Forms
 set_option maxRecDepth 100000
 theorem Signed.later {objects : List Object} {negative : Bool} {size : Nat} {value : Value} {among : Nat → Prop} (more : List Object) (h : Signed objects negative size value among) : Signed (objects ++ more) negative size value among := by
@@ -359,4 +359,4 @@ theorem int_of_is {n : Int} {b size : Nat} {negative : Bool} (keeping : Keeping 
               .inr ⟨place, rfl, by simpa using here⟩, shares, world, stays, old⟩
 end
 rests_on int_of_is
-end Language.Kernel
+end Language.Kernel.Runtime

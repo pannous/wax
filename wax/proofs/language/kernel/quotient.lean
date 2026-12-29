@@ -1,6 +1,6 @@
 /- Long division of the library's big sizes (wax/kernel/magnitude.wax), in the machine's words alone. -/
 import dividing
-namespace Language.Kernel
+namespace Language.Kernel.Runtime
 open Language.Forms
 set_option maxRecDepth 100000
 
@@ -266,4 +266,4 @@ theorem divided_is {x y : Nat} {one two : Value} {state : State} (first : Whole 
     · exact ((((qwhole.among fun list _ late => by simp [now_is] at late ⊢; omega).later _).later _).later _)
     · exact (left.among fun list _ late => by simp [now_is] at late ⊢; omega).later _
 rests_on divided_is
-end Language.Kernel
+end Language.Kernel.Runtime

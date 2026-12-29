@@ -1,6 +1,6 @@
 /- What decimal digits spell, and the text they are. -/
 import forms
-namespace Language.Kernel
+namespace Language.Kernel.Runtime
 open Language.Forms
 /-- The number that digits spell, the highest first. -/
 def spelled (ds : List Nat) : Nat := ds.foldl (fun number digit => number * 10 + digit) 0
@@ -97,4 +97,4 @@ theorem numeral_is (n : Nat) : toString n = numeral (decimals n) := by
   induction n using decimals.induct with
   | case1 n low => unfold decimals; rw [ite_eq_left low, Nat.toDigits_of_lt_base low]; rfl
   | case2 n high ih => unfold decimals; rw [ite_eq_right high, List.map_append, ← ih, Nat.toDigits_of_base_le (by decide) (by omega)]; rfl
-end Language.Kernel
+end Language.Kernel.Runtime

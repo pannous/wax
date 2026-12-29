@@ -1,7 +1,7 @@
 /- The int its decimal digits spell, read by the library's own functions, in the machine's words alone. -/
 import carried
 import numerals
-namespace Language.Kernel
+namespace Language.Kernel.Runtime
 open Language.Forms
 set_option maxRecDepth 100000
 section
@@ -237,4 +237,4 @@ theorem int_of_digits_is {bigs : List Int} (numbering : Numbering state bigs) (c
   all_goals exact ⟨nofun, nofun, value, kept, rfl, rest⟩
 rests_on int_of_digits_is
 end
-end Language.Kernel
+end Language.Kernel.Runtime
