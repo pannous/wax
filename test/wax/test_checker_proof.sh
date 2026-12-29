@@ -15,7 +15,7 @@ cp "$language"/checker/*.lean "$modules/"
 consistency="$tree/wax/proofs/consistency"
 for module in links parametric equated linked came_promises came_linked levels_still licensed_links licensed_patterns renamed fresh_variables closed_rows licensed_fields; do sed 's/^import rules_taken$/import history/' "$consistency/$module.lean" >"$modules/$module.lean"; done
 program_read checker
-[ -z "$wasm_checked" ] || shipped_read
+[ -z "$wasm_checked" ] || shipped_read || check "the shipped tool's module and forms" "missing" "read"
 shared_modules
 modules_built
 check "Lean takes every module about the checker, no theorem left open" "$(cd "$modules" && /usr/bin/grep -m1 "error\|sorry" ./*.said)" ""
