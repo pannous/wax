@@ -1,0 +1,15 @@
+# The laws of the random module (random.wax), read by `wax verify`.
+use random
+
+# a shuffled list keeps its items, and a sample is as long as asked or as the list
+law shuffle_keeps(xs: list<int>): shuffle(xs).sorted() == xs.sorted()
+law sample_count(xs: list<int>, ys: list<int>): #sample(xs, #ys) == min(#xs, #ys)
+
+# a number drawn lies between its bounds
+law below_bound(n: int): n >= 1 implies random_below(n) < n
+law never_negative(n: int): n >= 1 implies random_below(n) >= 0
+law drawn_between(a: int, b: int): a <= b implies (drawn = random(a, b); a <= drawn and drawn <= b)
+law unit_float(seed: int): next_float(Random(seed)) >= 0.0 and next_float(Random(seed)) < 1.0
+
+# one seed gives one number
+law same_seed(seed: int): next(Random(seed)) == next(Random(seed))
