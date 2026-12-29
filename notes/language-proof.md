@@ -180,10 +180,14 @@ lemma of its own on top of the reused rules.
    `wax verify` passes. Whether Lean's kernel can evaluate it there is measured first; compiled evaluation is disclosed.  
    Its forms (`forms_exported.wax` on `wax/prove/verify.wax`) are about 14,600 functions of 7 MB beside 2.7 MB of packed  
    library text, which is no UTF-8 and needs a literal of bytes. No task is in them. Patterns that take a list  
-   apart or look for a `Node`'s case inside its `Meta` wrappers are sieves (`sieves.lean`). Gaps: 74 literals that are no int, 6 tries whose handler takes any value, and 6  
-   tests of a type that is a plain one by another name (`hex`, `binary`).  
-   Of about 100 operations, those without a meaning yet: a box tested for the type of its value (its export names each  
-   sort that passes), casts, the name of a function, `same_object`, the host's files, clock and arguments, and the floats.  
+   apart or look for a `Node`'s case inside its `Meta` wrappers are sieves (`sieves.lean`).  
+   An operation without a meaning in the forms (floats, the host's files and clock, a cast to a type other than `int`,  
+   a function's name) ends every run the theorem speaks of: nothing is said from there on, so `Checks` takes whatever  
+   code follows it (`silent.lean`, `Compiled.fell`). A function that reaches one is read, and its claim ends there.  
+   A value of any type stands as nothing, a boxed int or a reference (`Ty.any`). A list that is only read may be a  
+   `list<T>` where a `list<T?>` is asked for, which share one emitted function (`Ty.seen`); which lists the program  
+   writes, and so own their items' type, is found over the whole program and checked at each use. `same_object` is  
+   answered for objects, by their places; of two values of an enum it says nothing, for the forms know no place of theirs.  
 5. Lowering, the rewrite rules, typing and the reader, stage by stage.  
 
 ## What is hardest  
