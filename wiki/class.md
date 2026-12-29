@@ -39,7 +39,7 @@ The spaced words name the class wherever it is used, also as a parameter type (`
 
 ## Defaults, receivers and inheritance  
 
-- A field given a value declares its default and takes its type from it: `class Animal { name: "?" }` is  
+- A field given a value declares its default and takes its type from it: `class Animal { name = "?" }` is  
   `name: text = "?"`. A plain `pi = 3` in a class body is a per-instance default; shared members need `static`.  
   A name can also be given to a class from outside: after `A.tally := 7`, `A.tally` is 7, and no other class or value  
   has a `tally`.  

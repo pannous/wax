@@ -285,7 +285,7 @@ local, native, atomic, synchronized, transient, volatile, thread_local, constexp
 
 ### Units  
 
-Number words after a literal: `3 m + 20 cm` → `320cm`, `2 hours + 30 minutes` → `2 hours 30 minutes`.  
+Number words after a literal: `3 m + 20 cm` → `320cm`, `2 hours + 30 minutes` → `150min`.  
 Time units: second, minute, hour, day, week, month, year (and plurals); others: m, cm, mm, km, g, kg, mg, ms, s, h,  
 bytes, characters, codepoints (lib/units.wax has the full table).  
 

@@ -91,7 +91,7 @@ itself is `h = square`.
 * **Free variables are read at call time** (Python's late binding), but a free variable that **changes** after the  
   definition must be declared: `y=3; def z(): y*y; y=4; z()` is a compile error at `y=4`: "z reads y (line 1):  
   declare `global y` in z to read its current value, or pass y as a parameter". With  
-  `y=3; def z(): global y; y*y; y=4; z()` → 16. Details:  
+  `y=3; def z() { global y; y*y }; y=4; z()` → 16. Details:  
   * a block reads names as a function does: `x=1; inc := {x+1}; x = inc()` needs `global x` too;  
   * a free variable that is never reassigned needs no declaration (it is a constant, see below);  
   * `global` may stand on either side: in the reading function (`def z(): global y; …`) or on the variable at the  

@@ -18,4 +18,4 @@ check("wax format writes a file's canonical layout in place", read(unformatted),
 # a run's value is shown as it ends (wiki/cli.md), a class value with a function in a field too
 check("a run whose value is a class holding a function ends well", ran_status("function_field", "class Job { act: () -> int }\nJob(() => 1)"), 0)
 # the debug build mode, the default, names an error's file and line, as `wax release` does not (wiki/cli.md "Build modes")
-check("an error in the debug build mode names its file and line", wax_said([written("fails", "xs = [1, 2]\n\n\n\nprint xs[5]")]).contains("fails.wax:5:"), yes)
+check("an error in the debug build mode names its file and line", wax_said([written("fails", "xs = [1, 2]\n\n\n\nprint xs[5]")]).contains("fails.wax line 5:"), yes)

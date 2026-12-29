@@ -2,7 +2,7 @@
 use test.check
 
 squared_global = 3
-def read_global(): global squared_global; squared_global*squared_global
+def read_global() { global squared_global; squared_global*squared_global }
 squared_global = 4
 check("global reads the variable as it is when called", read_global(), 16)
 global limit = 10

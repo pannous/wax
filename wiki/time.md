@@ -13,7 +13,7 @@ is 15.
 `now` is the clock when the program runs. A date, a local time (`10:30`), an instant (`date 2024-06-01T12:00Z`) and a  
 zoned time (`date 2024-01-31T10:00[Europe/Berlin]`) are kinds of time; fields read them: `d.year`, `d.weekday`,  
 `now.hour`. A field a kind lacks is an error: `date has no hour`. An instant's fields are the local wall clock of the  
-machine it runs on. `type` names the kind: `type(now)` is `Instant`, `type(1day)` is `duration`. Each kind is a type under `time`:  
+machine it runs on. `type` names the kind: `type(now)` is `Instant`, `type(1day)` is `Quantity`. Each kind is a type under `time`:  
 `now is instant` and `now is time` are true, `date 2024-06-01 is date` is true, `type(now) == time` is false (`==` is the exact type).  
 
 ## Durations  

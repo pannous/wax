@@ -12,9 +12,9 @@ compares, joins, prints and keys a map as a copy would, and the text it is cut f
 Strings can be queried for their length in bytes, chars, graphemes and codepoints:  
 ```
 text="你好👋"
-print size of text in bytes
-print length of text in chars
-print count codepoints in text
+print(#text.bytes)
+print(#text)
+print(#text.graphemes)
 ```
 
 `size`, `length`, `count` and `#` are identical and count code points (`size "👍🏽"` → 2, a thumb and its skin tone);  

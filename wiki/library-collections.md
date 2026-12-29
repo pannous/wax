@@ -29,7 +29,7 @@ q.enqueue(4)
 c = Counter(["a", "b", "a", "c", "a"])
 [c.get("a"), c.most_common()]
 ```
-→ `[3, 'a']`  
+→ `[3, "a"]`  
 
 ```wax
 pq = PriorityQueue([5, 1, 3])
@@ -61,6 +61,6 @@ use sorted
 board = sorted_map [[980, "Bea"], [1200, "Ada"], [1500, "Cal"], [90, "Fay"]]
 [board.at(4), board.get(1500), board.rank(980), board.between(900, 1300)]
 ```
-→ `[1500, Cal, 2, [980, 1200]]`  
+→ `[1500, "Cal", 2, [980, 1200]]`  
 
 Source: [lib/collections.wax](https://github.com/pannous/wax/blob/main/lib/collections.wax), [lib/sorted.wax](https://github.com/pannous/wax/blob/main/lib/sorted.wax). Back to the [[library reference|library-reference]].  

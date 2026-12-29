@@ -130,8 +130,6 @@ b of a of x    // b of (a of x), the reverse of x.a.b
 possessive reads the other way round, as `.` does: “the people's names' length”. English lets a describing *of* attach  
 further left (“the Prince of Wales of 1900”, “a picture of the president of great value”); in wax such a fixed name is  
 one identifier and a description is a field or filter, and `(a of b) of c` groups from the left explicitly.  
-`in` chains the same way after a selector word (chars, characters, letters, words, lines, keys, values):  
-`length of characters in "hello"` is 5. Elsewhere `x in xs` stays membership.  
 A plural field reads the field of every item of a list: `names of people` and `people.names` give each person's name.  
 
 ## Broadcasting  

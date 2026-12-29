@@ -18,7 +18,7 @@ xml_text(xml_find(parse_xml("<feed><entry><title>Hello</title></entry><entry><ti
 ```wax
 xml_find_all(parse_xml("<feed><entry id='1'/><entry id='2'/></feed>"), "entry").map(e => e.attributes["id"])
 ```
-→ `['1', '2']`  
+→ `["1", "2"]`  
 
 ```wax
 to_xml(parse_xml("<a x=\"1\"><b>t &amp; u</b></a>"))

@@ -250,5 +250,5 @@ enum Type {
 - A range holds only its ends; `1 to 4`  
   includes 4, `1..4` does not (see [[range]]).  
 - `2 in xs` is yes or no; `count(2 in xs)` is refused with the did-you-mean `xs.count(2)`.  
-- `all xs in t`: every item of xs is in t.  
+- `xs.all(x => x in t)`: every item of xs is in t.  
 - `xs.add(2)` appends; round brackets are a plain list too: `a = (1, 2, 3); a#1 = 9` gives [9, 2, 3].  

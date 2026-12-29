@@ -775,16 +775,13 @@ unnamed one, is removed by its place (`remove 2 from listeners of tick`); a remo
 There is no single right answer (bytes, UTF-16 units, codepoints, grapheme clusters), segmentation changes with Unicode versions,  
 and case mapping is locale dependent (Turkish `i` ↔ `İ`).  
 Wax: make the unit explicit (`byte`, `char`, `grapheme`) instead of choosing silently.  
-e.g. `#(byte in text)`  
-e.g. `#(text as bytes)`  
-e.g. `number of chars in text`  
-e.g. `number of graphemes in text`  
+e.g. `#text.bytes`  
+e.g. `#text.graphemes`  
 `"👍🏽"` is 8 bytes (Go `len`), 4 UTF-16 units (JS `.length`), 2 code points (Python `len`), 1 grapheme (Swift `.count`).  
-**Wax (solved):** the unit is named when it matters. `#t`, `count t`, `length t`, `size t`, `number of t` count graphemes,  
-the same unit `t#i` indexes by. Explicit units: `number of bytes in t` / `#(byte in t)` / `#(t as bytes)` /  
-`t.bytes`; `number of chars in t` = `number of codepoints in t` = `t.codepoints` (`t.chars` is the list); `number of graphemes in t` = `t.graphemes`.  
-`number of chars in "héllo"` → 5, `number of bytes in "héllo"` → 6, `number of codepoints in "👍🏽"` → 2,  
-`number of graphemes in "👍🏽"` → 1. A `char` is a text of one code point, its number a `codepoint`; a user-perceived character is a grapheme.  
+**Wax (solved):** the unit is named when it matters. `#t`, `count t`, `length t`, `size t` count code points,  
+the same unit `t#i` indexes by. Explicit units: `#t.bytes`, `#t.graphemes`.  
+`#"héllo"` → 5, `#"héllo".bytes` → 6, `#"👍🏽"` → 2,  
+`#"👍🏽".graphemes` → 1. A `char` is a text of one code point, its number a `codepoint`; a user-perceived character is a grapheme.  
 <!-- Tests: probe_footguns.rs test_number_of_{chars,graphemes,bytes,codepoints}_in_text, test_count_of_text_without_unit. -->  
 Case mapping: `"i".toUpperCase()` in a Turkish locale is "İ" in Java (default locale), breaking identifiers and keyword matching.  
 **Wax (decided):** case mapping is locale-independent Unicode default mapping, as JS `toUpperCase` and Rust  

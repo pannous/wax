@@ -77,7 +77,7 @@ q.in("m")             # 5500m
 
 ## Angles  
 
-`°` is π/180, exact: `30° == π/6`, `sin(30°)` is 0.5, and `sin(x°)` takes a variable in degrees.  
+`°` is π/180, exact: `30° == π/6`, `sin(30°) ≈ 0.5`, and `sin(x°)` takes a variable in degrees.  
 
 ## Sums, lists, values and conversions  
 
