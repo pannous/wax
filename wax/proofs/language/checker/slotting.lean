@@ -60,11 +60,6 @@ theorem int_slot_fixed (n size : Int) : ∃ value, Integral value ∧ Fixed (key
   exact (slot_is _).ends_so fun _ _ ⟨is, given⟩ => ⟨by rw [is], given⟩
 /-- What is left of a division is a number, where the division ends at all. -/
 theorem remainder_fixed (a b : Int) : ∃ n, Fixed (key% "% (int, int) -> int") [.int a, .int b] (.int n) := by
-  have turned : Gives exported (key% "- (int) -> int") [.int b] (.int (0 - b)) := by word_does [↓(subtracted _ _).calls]
-  have sized : ∃ n, Gives exported (key% "abs (int) -> int") [.int b] (.int n) := by
-    by_cases low : b < 0
-    · exact ⟨0 - b, by word_does [↓(below _ _).calls, low, ↓turned.calls]⟩
-    · exact ⟨b, by word_does [↓(below _ _).calls, low]⟩
   have zero : Gives exported (key% "ZERO_DIVISION () -> text") [] (.text "divide by zero") := by word_does []
   by_cases none_ : b = 0
   · subst none_
@@ -73,10 +68,11 @@ theorem remainder_fixed (a b : Int) : ∃ n, Fixed (key% "% (int, int) -> int") 
     straight [↓(same_ints _ _).calls, ↓zero.calls]
     ending raises _ _
     exact fun _ _ is => is.elim
-  · obtain ⟨size, is⟩ := sized
-    have gives : ∃ n, Gives exported (key% "% (int, int) -> int") [.int a, .int b] (.int n) := by
+  · have gives : ∃ n, Gives exported (key% "% (int, int) -> int") [.int a, .int b] (.int n) := by
       by_cases low : a.tmod b < 0
-      · exact ⟨a.tmod b + size, by word_does [↓(same_ints _ _).calls, none_, ↓(below _ _).calls, low, ↓is.calls, ↓(added _ _).calls]⟩
+      · by_cases high : 0 < b
+        · exact ⟨a.tmod b + b, by word_does [↓(same_ints _ _).calls, none_, ↓(below _ _).calls, ↓(above _ _).calls, low, high, ↓(added _ _).calls]⟩
+        · exact ⟨a.tmod b - b, by word_does [↓(same_ints _ _).calls, none_, ↓(below _ _).calls, ↓(above _ _).calls, low, high, ↓(subtracted _ _).calls]⟩
       · exact ⟨a.tmod b, by word_does [↓(same_ints _ _).calls, none_, ↓(below _ _).calls, low]⟩
     obtain ⟨n, gives⟩ := gives
     exact ⟨n, fun state => (gives.calls _ _).mpr ⟨rfl, rfl⟩⟩
