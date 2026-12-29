@@ -4,7 +4,7 @@ name: hosting
 on:
   workflow_dispatch:
   push:
-    branches: [main, wip-linux-hosting]
+    branches: [main]
     paths: [web/hosting/**, lib/lambda/**, .github/workflows/hosting.yml]
 
 permissions:
