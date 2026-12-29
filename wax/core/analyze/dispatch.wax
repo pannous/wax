@@ -57,6 +57,7 @@ dispatching(called: Node, definitions: list<Signature>, arguments: list<Node>, t
 	if not counted.any(definition => generic_place(definition, types, s) != ø or tested_taking(definition, types, s)) {
 		return ø
 	}
+	counted = preferred(counted, definition => (1 to #types).all(at => may_take(definition.parameters#at, types#at, arguments#at, s)))
 	# a law never runs, so nothing tests its arguments: `keeps(3)` of a law over a nat states it at 3, its condition proved
 	lone = lone_narrowing(definitions, types, s)
 	if lone != ø and is_law(lone!, s) { return lone }
@@ -377,6 +378,8 @@ tested_taking(definition: Signature, types: list, s: TypingState) as bool := {
 	tested = tested_places(definition, types, s)
 	tested != [] and (1 to #types).all(at => tested.contains(at) or takes_held(types#at, definition.parameters#at, s))
 }
+# whether a place may be given this argument when the program runs: a function is never an int, and only the run knows what an any holds
+may_take(wanted: Term?, given: Term?, argument: Node, s: TypingState) as bool := given == ø or held_boxed(given) or takes_held(given, wanted, s) or tested_fit(wanted!, given!, s) or conversion(given, wanted, s) != ø or conforms(given, wanted, s) or fits(argument, wanted, s)
 /* whether a place takes a value as it is held, has no type written, binds its letters to it, or is a function type taking a function value:
    `recursor(base: T, step: (nat, T) -> T, …)` takes 0 and a function literal, `pumped(done: () -> bool, …)` a named function */
 takes_held(given: Term?, wanted: Term?, s: TypingState) as bool := wanted == ø or has_letters(wanted) or function_parts(wanted) != ø or converts_freely(given, wanted, s)
