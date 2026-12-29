@@ -26,16 +26,11 @@ theorem equality_declared_made (fine : Fine environment_ground s [] globals obje
 /-- What is true and false, and the laws of them. -/
 theorem logic_declared_made (fine : Fine environment_ground s [] globals objects) (runs : Runs exported ⟨[], globals, objects, world⟩ (key% "logic_declared (Environment) -> ø") [.object s.r.record] after (.value value)) :
     ∃ next : Setting, s.Grows next ∧ s.world.Became s.all (fun _ => False) next.world next.all (fun _ => False) ∧ Upright next.world next.r (fun _ => False) next.all after ∧ Fine environment_ground next [] after.globals after.objects := made_on (gives := .any) (by constructor) fine runs
+/-- None of the constants these functions keep is made yet. -/
+def NoneKept (globals : List (String × Value)) : Prop := ∀ key of, (key, of) ∈ kept_types → globals.lookup key = none
 /-- An environment that stands before any constant of these was asked is one they may be run from. -/
-theorem fine_first (h : Upright s.world s.r (fun _ => False) s.all ⟨[], globals, objects, world⟩) (first : ∀ one ∈ globals, one.1 ∈ ground_keys) : Fine environment_ground s [] globals objects :=
-  ⟨⟨h.settled, h.counted, h.enrolled, h.equipped, h.kept⟩, fun key of among value is => absurd rfl (kept_beside key of among key (by
-    obtain ⟨one, one_in, same⟩ : ∃ one ∈ globals, one.1 = key := by
-      clear h first; induction globals with
-      | nil => cases is
-      | cons one rest ih => by_cases same : key = one.1
-                            · exact ⟨one, .head _, same.symm⟩
-                            · obtain ⟨other, among, is⟩ := ih (by simpa [List.lookup, show (key == one.1) = false by simpa using same] using is); exact ⟨other, .tail _ among, is⟩
-    exact same ▸ first one one_in))⟩
+theorem fine_first (h : Upright s.world s.r (fun _ => False) s.all ⟨[], globals, objects, world⟩) (unkept : NoneKept globals) : Fine environment_ground s [] globals objects :=
+  ⟨⟨h.settled, h.counted, h.enrolled, h.equipped, h.kept⟩, fun key of among value is => by rw [unkept key of among] at is; cases is⟩
 rests_on equality_declared_made
 rests_on logic_declared_made
 rests_on fine_first

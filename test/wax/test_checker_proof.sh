@@ -56,9 +56,14 @@ equality_started rests on Classical.choice, Quot.sound, propext
 logic_started rests on Classical.choice, Quot.sound, propext
 count_started rests on Classical.choice, Quot.sound, propext
 int_started rests on Classical.choice, Quot.sound, propext"
+check "whoever calls these functions one after the other, in any order, and hands on what they were given, holds an environment that came of the empty world by licensed steps" "$(theorems_said sessions | /usr/bin/grep "rests on")" \
+"Serves.call rests on Classical.choice, Quot.sound, propext
+Serves.session rests on Classical.choice, Quot.sound, propext
+session_came rests on Classical.choice, Quot.sound, propext
+session_opened rests on Classical.choice, Quot.sound, propext"
 check "a run that makes a constant at its first read ends as one that had it from the start" "$(theorems_said program_start | /usr/bin/grep "^runs_like ")" \
 "runs_like rests on Classical.choice, Quot.sound, propext"
-check "this program's first statements, evaluated, end in a state these theorems start from" "$(/usr/bin/grep "opens where" "$modules/first_statements.said")" \
+check "this program's statements, evaluated, end in a state these theorems start from" "$(/usr/bin/grep "opens where" "$modules/first_statements.said")" \
 "the program opens where the theorems start: true"
 check "no declaration keeps a promise that its type or its value rests on" "$(theorems_said depending | /usr/bin/grep "^\(apart_from_is\) ")" \
 "apart_from_is rests on Classical.choice, Quot.sound, propext"
@@ -91,5 +96,8 @@ quotients_in_wasm rests on Classical.choice, Quot.sound, propext
 equality_in_wasm rests on Classical.choice, Quot.sound, propext
 logic_in_wasm rests on Classical.choice, Quot.sound, propext
 count_in_wasm rests on Classical.choice, Quot.sound, propext
-int_in_wasm rests on Classical.choice, Quot.sound, propext"
+int_in_wasm rests on Classical.choice, Quot.sound, propext
+session_in_wasm rests on Classical.choice, Quot.sound, propext
+opened_in_wasm rests on Classical.choice, Quot.sound, propext
+host_in_wasm rests on Classical.choice, Quot.sound, propext"
 exit "$failures"
