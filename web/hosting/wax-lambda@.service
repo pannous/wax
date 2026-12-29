@@ -10,6 +10,7 @@ StartLimitIntervalSec=0
 CollectMode=inactive-or-failed
 
 [Service]
+Slice=wax-programs.slice
 ExecStart=/usr/bin/wax --sandbox --no-window --mute --heap-mb 64 --seconds 1000000000 /var/lib/wax-lambda/programs/%i/app.wasm
 StandardInput=file:/var/lib/wax-lambda/programs/%i/asked
 StandardOutput=file:/var/lib/wax-lambda/programs/%i/answered
@@ -22,7 +23,7 @@ DynamicUser=yes
 # name has an underscore, so none is another user's; a user's name ends at 31 letters, so a program's at 27
 User=wax_%i
 StateDirectory=wax-lambda-data/%i
-StateDirectoryQuota=64M
+StateDirectoryQuota=16M
 WorkingDirectory=/var/lib/wax-lambda-data/%i
 TemporaryFileSystem=/var/lib/wax-lambda:ro /tmp:size=16M,mode=1777 /var/tmp:size=1M,mode=1777
 BindReadOnlyPaths=/var/lib/wax-lambda/programs/%i/app.wasm
@@ -34,7 +35,7 @@ MemoryMax=192M
 MemorySwapMax=0
 CPUQuota=50%
 TasksMax=64
-LimitFSIZE=64M
+LimitFSIZE=16M
 LimitCORE=0
 LimitNOFILE=256
 

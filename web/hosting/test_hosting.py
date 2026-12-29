@@ -27,6 +27,8 @@ SERVICE_PORT = 9555
 DATA = pathlib.Path("/var/lib/private/wax-lambda-data")
 UNIT = "wax-lambda@{}.service"
 OTHER_UNIT = "cron.service"
+SLICE = "wax-programs.slice"
+BLOCKED = pathlib.Path("/etc/wax-lambda/blocked")
 people = {"warp.alice": {"id": 1, "login": "alice"}, "warp.bob": {"id": 2, "login": "bob"}, "warp.carol": {"id": 3, "login": "carol"}}
 logging_in = "warp.alice"
 seen_authorizations = []
@@ -186,12 +188,30 @@ def limits_hold(home):
     check("and answers the next", asked("probe", "/visits")[0], 200)
     check("a program whose share of the disk is full stops", asked("probe", "/fill")[0], 502)
     files = sum(file.stat().st_size for file in (DATA / "probe").iterdir())
-    check("its files end at its share", files >> 20, lambda size: 40 <= size <= 64)
+    check("its files end at its share", files >> 20, lambda size: 8 <= size <= 16)
     check("and it answers the next", asked("probe", "/visits")[0], 200)
     check("the other program still answers", asked("worker", "/")[0], 200)
     users = [0, pwd.getpwnam("wax-lambda").pw_uid, user_of("worker"), user_of("probe")]
     check("each program has a user of its own, neither root nor the daemon's", users, lambda got: len(set(got)) == len(got))
     check("the unit's limits are set", shown("probe", "MemoryMax", "CPUQuotaPerSecUSec", "TasksMax"), {"MemoryMax": str(192 << 20), "CPUQuotaPerSecUSec": "500ms", "TasksMax": "64"})
+
+
+def programs_share_a_limit():
+    """the common limit set so low for a moment that one growing program passes it, below its own"""
+    slice_shown = lambda *properties: subprocess.run(["systemctl", "show", SLICE, "--value", *[f"-p{each}" for each in properties]], capture_output=True, text=True).stdout.split()
+    memory = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    check("the programs run in one slice", [shown(name, "Slice")["Slice"] for name in ("worker", "probe")], [SLICE] * 2)
+    check("which takes 40% of the machine's memory", int(slice_shown("MemoryMax")[0]) / memory, lambda share: 0.39 < share < 0.41)
+    asked("worker", "/")
+    asked("probe", "/visits")
+    used = int(slice_shown("MemoryCurrent")[0])
+    subprocess.run(["systemctl", "set-property", "--runtime", SLICE, f"MemoryMax={used + (16 << 20)}"], check=True)
+    check("past the common limit a program stops", asked("probe", "/grow")[0], 502)
+    events = pathlib.Path("/sys/fs/cgroup", slice_shown("ControlGroup")[0].lstrip("/"), "memory.events").read_text()
+    check("stopped by the common limit", int(re.search(r"^oom (\d+)", events, re.M).group(1)), lambda count: count > 0)
+    check("the machine's services and the daemon run on", [subprocess.run(["systemctl", "is-active", "--quiet", unit]).returncode for unit in (OTHER_UNIT, "wax-lambda.service")], [0, 0])
+    subprocess.run(["systemctl", "revert", SLICE], check=True)
+    check("and the programs answer again", [asked("worker", "/")[0], asked("probe", "/visits")[0]], [200, 200])
 
 
 def unit_alone_holds():
@@ -224,6 +244,28 @@ def daemon_reaches_its_units_alone():
     check("the daemon's user starts and stops no other unit", [refused(verb, OTHER_UNIT) for verb in ("stop", "start")], [True, True])
 
 
+def anyone_deploys(home):
+    """the hosting opened to anyone, alice its owner: carol, whom nobody listed, comes, is removed and is blocked"""
+    global logging_in
+    subprocess.run([str(HERE / "install.sh"), "--domain", DOMAIN, "--identity", f"http://{FRONT[0]}:{FRONT[1]}/me", "--users", "anyone", "--owner", "1", "--no-certificates"], check=True, stdout=subprocess.DEVNULL)
+    logging_in = "warp.carol"
+    address = (0, f"https://carols.{DOMAIN}")
+    deployed = lambda: (lambda status, said: (status, said.splitlines()[-1]))(*deploy(home, "--name", "carols", str(WORKER)))
+    check("opened to anyone, a new account logs in and deploys", deployed(), address)
+    logging_in = "warp.alice"
+    check("the server's owner removes anybody's program", (deploy(home.parent / "alice", "--remove", "carols")[0], asked("carols", "/")[0]), (0, 404))
+    check("its author may deploy it again", deployed(), address)
+    BLOCKED.write_text("3\n")
+    check("a blocked account's program is gone at once", asked("carols", "/")[0], 404)
+    time.sleep(12)
+    check("and stopped", shown("carols", "ActiveState")["ActiveState"], "inactive")
+    check("it deploys nothing", deploy(home, "--name", "more", str(WORKER)), lambda got: got[0] != 0 and "carol is blocked" in got[1])
+    check("the others' programs answer", asked("worker", "/")[0], 200)
+    BLOCKED.write_text("")
+    check("no longer blocked, it answers again", asked("carols", "/")[0], 200)
+    check("and its author removes it", deploy(home, "--remove", "carols")[0], 0)
+
+
 def names_go(home):
     subprocess.run(["systemctl", "restart", "wax-lambda.service"], check=True)
     for _ in range(40):
@@ -248,14 +290,16 @@ if __name__ == "__main__":
     threading.Thread(target=front.serve_forever, daemon=True).start()
     listening()
     with tempfile.TemporaryDirectory() as homes:
-        alice, bob = pathlib.Path(homes, "alice"), pathlib.Path(homes, "bob")
-        alice.mkdir()
-        bob.mkdir()
+        alice, bob, carol = homes_made = [pathlib.Path(homes, name) for name in ("alice", "bob", "carol")]
+        for home in homes_made:
+            home.mkdir()
         programs_answer(alice, bob)
         uploads_refused()
         limits_hold(alice)
+        programs_share_a_limit()
         unit_alone_holds()
         daemon_reaches_its_units_alone()
+        anyone_deploys(carol)
         names_go(alice)
     print(f"{len(failed)} checks failed" if failed else "every check passed")
     sys.exit(bool(failed))

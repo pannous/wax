@@ -1,0 +1,10 @@
+# All hosted Wax programs together (each wax-lambda@.service runs in here): past this memory the kernel stops the program
+# that holds the most, never another service of the machine. Shares of the machine's own memory, and one processor.
+[Unit]
+Description=the hosted Wax programs together
+
+[Slice]
+MemoryMax=40%
+MemorySwapMax=0
+CPUQuota=100%
+TasksMax=2048

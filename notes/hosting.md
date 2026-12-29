@@ -26,10 +26,12 @@ runs, and stops after 15 minutes without a request. A failed deploy leaves the p
   packets, so a public name of a private address is refused as well. Names are looked up at a public resolver.  
 - 192 MB of memory (a 64 MB heap), half a processor, 64 tasks, 30 s for an answer (60 s for the first, which starts it), 1 MB  
   asked, 16 MB answered, a module of 4 MB.  
-- Disk: 64 MB each, on a filesystem of a fixed size, so the server's own disk never fills. A program whose share is full stops at  
+- All programs together: 40% of the machine's memory and one processor (wax-programs.slice). Past it the kernel stops the  
+  program that holds the most, never another service of the machine; it starts again at its next request.  
+- Disk: 16 MB each, on a filesystem of a fixed size, so the server's own disk never fills. A program whose share is full stops at  
   its next write and starts again at the next request.  
 - A user of its own, `wax_<name>`, never the daemon's; so a name has at most 27 letters.  
-- 20 programs, 5 for each user.  
+- 100 programs, whose shares of the disk fit the 2 GB together, 5 for each user. Few run at once: one nobody asks stops.  
 - A removed program: wax-lambda-removal@.service stops it and deletes its folder; its name is free only once that succeeded.  
 
 ## The server  
@@ -38,11 +40,17 @@ Linux with systemd 258 or newer, wax's package, python3, curl. As root in a copy
 
     ./install.sh --domain lambda.pannous.com --identity <the login's /me> --users <numbers of GitHub accounts>  
 
-Only the listed accounts deploy; `--users anyone` opens it to all. An account is listed by its number (`gh api users/<login>  
+Only the listed accounts deploy; `--users anyone` opens it to all: whoever has a GitHub account, as the login itself keeps no list. An account is listed by its number (`gh api users/<login>  
 --jq .id`), as a login's name can pass to someone else.  
 
 The web server in front ends TLS and hands `<domain>/native/…` and `*.<domain>` to 127.0.0.1:8891 with the Host header kept; it asks  
 `/native/ask?domain=…` before it gets a certificate for a name.  
+
+## The server's owner  
+
+`--owner <number>` names the account that removes anybody's program: `wax deploy --remove <name>`. An account is blocked by its  
+number on a line of `/etc/wax-lambda/blocked`: it deploys nothing, its programs are gone at once and stop within seconds, and  
+come back when the line goes. `/var/lib/wax-lambda/names.json` says whose each program is. Neither needs a restart.  
 
 ## Tests  
 
