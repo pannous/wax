@@ -19,10 +19,13 @@ declared_rewritten(language: Language, module: Module, library: list<Signature>)
 	classes = in_force.filter(signature => signature.record != ø)
 	language.declarations.cases = (1 to #classes).flat_map(at => cases_of((classes#at).record!).map(case_text).filter(case => not classes.take(at - 1).any(nearer => nearer.name == case)))
 	/* A class the rules write is available to them again, `class C extends B` where B extends A: their output is
-	   declared and rewritten once more. The returned code is the rules' rewrite of a declared program. */
+	   the module's, seen by the files using it, and rewritten once more. The returned code is the rules' rewrite. */
 	code = with_facts_of(rewritten_by(language, language.grammar.declared_rules, module.code), module.code)
 	rewritten = module_declared(declared_program(code))
-	if #rewritten.signatures > #module.signatures then declared_rewritten(language, rewritten, library) else code
+	if #rewritten.signatures > #module.signatures then {
+		module.code = rewritten.code; module.signatures = rewritten.signatures; module.names = rewritten.names
+		declared_rewritten(language, module, library)
+	} else code
 })
 declarations_by_name(signatures: list<Signature>) as map<text, list<Signature>> := {
 	by_name: map<text, list<Signature>> = {}
