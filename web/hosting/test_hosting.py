@@ -24,6 +24,9 @@ DOMAIN = "hosted.test"
 DAEMON = ("127.0.0.1", 8891)
 FRONT = ("127.0.0.1", 9000)
 SERVICE_PORT = 9555
+WEB = "1.1.1.1:443"
+OTHER_PORT = "1.1.1.1:853"
+MAX_REQUESTS = 128
 DATA = pathlib.Path("/var/lib/private/wax-lambda-data")
 UNIT = "wax-lambda@{}.service"
 OTHER_UNIT = "cron.service"
@@ -219,14 +222,16 @@ def unit_alone_holds():
     addresses = [f"{written_address(address)}:{SERVICE_PORT}" for address in own_addresses() + ["127.0.0.2", "0.0.0.0", "169.254.169.254"]]
     settings = pathlib.Path(f"/etc/systemd/system/{UNIT.format('probe')}.d")
     settings.mkdir(exist_ok=True)
-    (settings / "isolation.conf").write_text(f"[Service]\nBindReadOnlyPaths={HERE / 'isolation.py'}:/opt/isolation.py\nExecStart=\nExecStart=/usr/bin/python3 -I /opt/isolation.py {' '.join(addresses)} 1.1.1.1:443\n")
+    (settings / "isolation.conf").write_text(f"[Service]\nBindReadOnlyPaths={HERE / 'isolation.py'}:/opt/isolation.py\nExecStart=\nExecStart=/usr/bin/python3 -I /opt/isolation.py {' '.join(addresses)} {WEB} {OTHER_PORT}\n")
     subprocess.run(["systemctl", "daemon-reload"], check=True)
     subprocess.run(["systemctl", "stop", UNIT.format("probe")], check=True)
     status, said = asked("probe", "/")
     report = json.loads(said) if status == 200 else {"failed": said}
     print(json.dumps(report, indent=1))
     reached = report.get("addresses", {})
-    check("the unit alone reaches the web", reached.pop("1.1.1.1:443", None), "reached")
+    check("the unit alone reaches the web", reached.pop(WEB, None), "reached")
+    socket.create_connection(("1.1.1.1", 853), timeout=10).close()  # which this machine reaches
+    check("on the web's ports alone", reached.pop(OTHER_PORT, None), lambda got: "refused" in str(got))
     check("and no address of this machine or beside it", reached, lambda got: got and all("refused" in each for each in got.values()))
     check("no unix socket", report.get("unix"), lambda got: "refused" in str(got))
     check("it writes in its own folder alone", {path: said.split(":")[0] for path, said in report.get("written", {}).items()}, {"/etc/x": "refused", "/usr/x": "refused", "/var/lib/wax-lambda/x": "refused", "own.txt": "written"})
@@ -242,6 +247,22 @@ def daemon_reaches_its_units_alone():
         ran = subprocess.run(["runuser", "-u", "wax-lambda", "--", "systemctl", "--no-ask-password", *words], capture_output=True, text=True)
         return ran.returncode != 0 and "enied" in ran.stderr
     check("the daemon's user starts and stops no other unit", [refused(verb, OTHER_UNIT) for verb in ("stop", "start")], [True, True])
+
+
+def flood_is_refused():
+    """as many requests at once as the daemon takes, each promising a body that never comes"""
+    daemon = lambda: subprocess.run(["systemctl", "show", "wax-lambda.service", "-pMainPID"], capture_output=True, text=True).stdout
+    before = daemon()
+    waiting = [socket.create_connection(DAEMON) for _ in range(MAX_REQUESTS)]
+    for each in waiting:
+        each.sendall(f"POST /echo HTTP/1.1\r\nHost: worker.{DOMAIN}\r\nContent-Length: 1000000\r\n\r\n".encode())
+    time.sleep(2)
+    check("past the common limit of requests the next is told to wait", asked("worker", "/")[0], 503)
+    for each in waiting:
+        each.close()
+    time.sleep(2)
+    check("the flood over, the program answers", asked("worker", "/")[0], 200)
+    check("and the daemon was never restarted", daemon(), before)
 
 
 def anyone_deploys(home):
@@ -299,6 +320,7 @@ if __name__ == "__main__":
         programs_share_a_limit()
         unit_alone_holds()
         daemon_reaches_its_units_alone()
+        flood_is_refused()
         anyone_deploys(carol)
         names_go(alice)
     print(f"{len(failed)} checks failed" if failed else "every check passed")

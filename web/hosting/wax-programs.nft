@@ -1,0 +1,18 @@
+# The hosted programs reach the web and nothing else: ports 80 and 443, and the resolvers of resolv.conf. systemd puts the
+# programs' slice into the set (wax-programs.slice NFTSet). Loaded again, the rules are written anew and the set stays.
+table inet wax_programs
+flush table inet wax_programs
+table inet wax_programs {
+	set programs {
+		type cgroupsv2
+	}
+	chain out {
+		type filter hook output priority filter; policy accept;
+		socket cgroupv2 level 2 @programs jump web
+	}
+	chain web {
+		tcp dport { 80, 443 } accept
+		ip daddr { 1.1.1.1, 9.9.9.9 } meta l4proto { tcp, udp } th dport 53 accept
+		reject
+	}
+}

@@ -1,0 +1,8 @@
+# The ports hosted programs reach (wax-programs.nft), set before the first program runs: without it none starts.
+[Unit]
+Description=the ports the hosted Wax programs reach
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/env nft -f /opt/wax-lambda/wax-programs.nft

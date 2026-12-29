@@ -24,6 +24,8 @@ runs, and stops after 15 minutes without a request. A failed deploy leaves the p
 - Network: the unit denies all of 127.0.0.0/8, ::1, the private and link-local ranges and each address of the machine,  
   with no exception; the pipes need none. The installer writes the machine's addresses, so none is in the repository. The filter sees  
   packets, so a public name of a private address is refused as well. Names are looked up at a public resolver.  
+- Ports: 80 and 443 alone, and the resolvers' (wax-programs.nft). systemd puts the programs' slice into the rule's set, and  
+  without the rule no program starts. `nft flush ruleset` on the server takes it away: restart wax-programs-ports after it.  
 - 192 MB of memory (a 64 MB heap), half a processor, 64 tasks, 30 s for an answer (60 s for the first, which starts it), 1 MB  
   asked, 16 MB answered, a module of 4 MB.  
 - All programs together: 40% of the machine's memory and one processor (wax-programs.slice). Past it the kernel stops the  
@@ -31,12 +33,13 @@ runs, and stops after 15 minutes without a request. A failed deploy leaves the p
 - Disk: 16 MB each, on a filesystem of a fixed size, so the server's own disk never fills. A program whose share is full stops at  
   its next write and starts again at the next request.  
 - A user of its own, `wax_<name>`, never the daemon's; so a name has at most 27 letters.  
+- 128 requests at once over all programs; the next is answered 503, so a flood never restarts the daemon.  
 - 100 programs, whose shares of the disk fit the 2 GB together, 5 for each user. Few run at once: one nobody asks stops.  
 - A removed program: wax-lambda-removal@.service stops it and deletes its folder; its name is free only once that succeeded.  
 
 ## The server  
 
-Linux with systemd 258 or newer, wax's package, python3, curl. As root in a copy of web/hosting:  
+Linux with systemd 258 or newer, wax's package, python3, curl, nft. As root in a copy of web/hosting:  
 
     ./install.sh --domain lambda.pannous.com --identity <the login's /me> --users <numbers of GitHub accounts>  
 
