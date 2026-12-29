@@ -29,6 +29,8 @@ OPERATION_EFFECT = operation_effects()
 /* what a subtype's condition may do: compute its value, so a type depends on no value read from the world
    (wiki/type.md): building a value is pure, a failure is a value, and a recursion is Div until its ending is known */
 COMPUTING_EFFECTS := [Effect.Allocation, Effect.Div, Effect.Fail]
+# what a hint says of a value computed for nothing
+UNUSED_VALUE := "unused pure function value"
 # The top level's code is keyed as the instance of no function.
 PROGRAM_KEY := ""
 # the one operation writing into a list that keeps how many items it has
@@ -113,6 +115,8 @@ effects_written(s: TypingState, statements: list) := {
 	program = Own()
 	effects_in(Block(statements), no, program, joining)
 	arguments_written(program, joining)
+	bodies = [Block(statements)] + s.functions.filter(typed => file_of(typed.define) == s.program).map(body_of)
+	for note in bodies.flat_map(body => unused_values(body, joining)).map(n => warning_of(n, UNUSED_VALUE + repair_said(n))).unique { hint(note) }
 	for own in joining.own.values() + [program] { for value in own.shared { shared_refused(value, value) } }
 	for typed in s.functions.filter(typed => typed.define is Define and fact_of(typed.define, EFFECTS) == ø) {
 		key = instance_key(typed)
@@ -121,6 +125,31 @@ effects_written(s: TypingState, statements: list) := {
 		counted = if found is empty then [PURE_WORD] else found.map(effect => text(effect))
 		for effect in counted { TYPES.effects[effect] = (TYPES.effects.get(effect) ?? 0) + 1 }
 	}
+}
+# the calls before a block's last statement that only compute a value, which nothing uses (wiki/mutable.md)
+unused_values(body: Node, x: Joining) as list<Node> := nodes_in(body).flat_map(block => match block {
+	Block(statements) => statements.take(#statements - 1).filter(statement => only_computes(statement, x))
+	_ => []
+})
+# whether a statement is a call giving a value and doing nothing else, calling no function value it cannot see into
+only_computes(n: Node, x: Joining) as bool := {
+	type = value_type(n) ?? return no
+	if not unwrapped(n) is Call or type == EMPTY_TERM or in_prop(type) { return no }
+	own = Own()
+	effects_in(n, no, own, x)
+	unseen = nodes_in(n).any(part => is_function_type(value_type(part)) and not part is Fn and instances_named(callee_key(fact_of(part, DEFINED_AT) ?? Empty, x), x) is empty)
+	not unseen and own.effects is empty and own.assigned is empty and own.loops is empty and own.calls.all(call => shown_of(call.key, x).all(effect => call.caught and effect == Effect.Fail))
+}
+# the repair of an unused value in the line's own words: a new value of the variable it is made from, or a comparison
+repair_said(n: Node) as text := match unwrapped(n) {
+	Call(called, arguments) => if arguments is empty then "" else {
+		held = arguments#1
+		line = written_line(n) ?? ""
+		if line.starts_with("${held} == ") { ", did you mean ${line.replace("==", "=")}" }
+		else if not line.starts_with("${held}.") or value_type(held) != value_type(n) { "" }
+		else { ", did you mean ${held} = ${line}" + if #arguments > 1 or line.contains(" ") then "" else " or ${line.replace("()", "")}!" }
+	}
+	_ => ""
 }
 # The effects of typed functions are joined again only when more functions are typed whole, not on each entry.
 effects_joined(s: TypingState) as Joining := {
