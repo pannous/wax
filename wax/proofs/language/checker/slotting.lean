@@ -75,9 +75,9 @@ theorem remainder_fixed (a b : Int) : ∃ n, Fixed (key% "% (int, int) -> int") 
     exact fun _ _ is => is.elim
   · obtain ⟨size, is⟩ := sized
     have gives : ∃ n, Gives exported (key% "% (int, int) -> int") [.int a, .int b] (.int n) := by
-      by_cases low : 0 ≤ a.tmod b
-      · exact ⟨a.tmod b, by word_does [↓(same_ints _ _).calls, none_, ↓(at_least _ _).calls, low]⟩
-      · exact ⟨a.tmod b + size, by word_does [↓(same_ints _ _).calls, none_, ↓(at_least _ _).calls, low, ↓is.calls, ↓(added _ _).calls]⟩
+      by_cases low : a.tmod b < 0
+      · exact ⟨a.tmod b + size, by word_does [↓(same_ints _ _).calls, none_, ↓(below _ _).calls, low, ↓is.calls, ↓(added _ _).calls]⟩
+      · exact ⟨a.tmod b, by word_does [↓(same_ints _ _).calls, none_, ↓(below _ _).calls, low]⟩
     obtain ⟨n, gives⟩ := gives
     exact ⟨n, fun state => (gives.calls _ _).mpr ⟨rfl, rfl⟩⟩
 /-- A text's hash after one more byte. -/
