@@ -1,4 +1,4 @@
-/- One world with the truths, the counts, the equality and the quotients over it, a list, a tree, one with its forests, a list of so many, a pair, even and odd counts, a record of a list of counts and of a list of pairs of them, what all before a value stands before, a tree with a branch for each value of a type and one with a branch for each count, and an int whose two cases hold a count each: what `consistent_world` asks is met. -/
+/- One world with the truths, the counts, the equality and the quotients over it, a list, a tree, one with its forests, a list of so many, a pair, even and odd counts, a record of a list of counts and of a list of pairs of them, what all before a value stands before, a tree with a branch for each value of a type and one with a branch for each count, a type without a value, that two values of whatever types are one, and an int whose two cases hold a count each: what `consistent_world` asks is met. -/
 import world_consistent
 import patterns_example
 import written
@@ -26,7 +26,7 @@ def parity : Pattern :=
   let after (id : Int) (other : Nat) : Shape := .direct id [none, some other] (fun _ => .constant 5 []) (fun _ => .successor .zero) (fun _ _ => .bound 0) (fun _ => .apply (.constant 7 []) (.bound 0))
   ⟨[], .zero, 0, fun _ => .sort .zero,
     [⟨49, 1, fun _ => .constant 5 [], [.direct 50 [] (fun _ => .sort .zero) (fun _ => .zero) (fun _ _ => .sort .zero) (fun _ => .constant 6 []), after 51 1], 52⟩,
-     ⟨53, 1, fun _ => .constant 5 [], [after 54 0], 55⟩], false, false, true⟩
+     ⟨53, 1, fun _ => .constant 5 [], [after 54 0], 55⟩], false, false, true, false⟩
 /-- A tree with a branch for each count: none, or one at each. -/
 def fan : Pattern := bare_type [] (.successor .zero) 78 0 (fun _ => .sort .zero) [.bare 79 [] (fun _ => .sort .zero) (fun _ => .zero), ⟨80, [some 0], fun _ => .sort .zero, fun _ => .zero, fun _ _ => .sort .zero, fun _ => .sort .zero, fun _ => 1, fun _ _ => .constant 5 [], fun _ _ => .successor .zero⟩] 81 true false false
 /-- The lists of counts, under a name of their own. -/
@@ -34,7 +34,7 @@ def tally : Valued := ⟨64, ⟨[], .sort (.successor .zero), .value (.apply (.c
 /-- A tally that is kept: the type of its field is that definition. -/
 def tallied : Pattern := bare_type [] (.successor .zero) 65 0 (fun _ => .sort .zero) [.bare 66 [none] (fun _ => .constant 64 []) (fun _ => .successor .zero)] 67 true true false
 def counted : Written where
-  added := truth.added ++ count.added ++ equality.added ++ list.added ++ pair.added ++ counts_kept.added ++ int.added ++ tree.added ++ row.added ++ rose.added ++ parity.added ++ [(tally.id, tally.declared, none)] ++ tallied.added ++ founded.added ++ spread.added ++ fan.added ++ parting.added
+  added := truth.added ++ count.added ++ equality.added ++ list.added ++ pair.added ++ counts_kept.added ++ int.added ++ tree.added ++ row.added ++ rose.added ++ parity.added ++ [(tally.id, tally.declared, none)] ++ tallied.added ++ founded.added ++ spread.added ++ fan.added ++ endless.added ++ alike.added ++ parting.added
   counting := some ⟨.constant 5 [], .constant 6 [], .constant 7 [], .constant 3 [], .constant 2 []⟩
   signs := some (.constant 23 [], .constant 24 [])
   truths := some (.constant 3 [], .constant 2 [])
@@ -72,6 +72,7 @@ theorem counts_kept_right : counts_kept.Right where
   arms_below := Pattern.Direct.arms (pattern := counts_kept) (by decide)
   above := nofun
   anywhere := fun _ => ⟨rfl, .inl fun _ => Nat.succ_ne_zero _⟩
+  k := nofun
   plain := fun _ => ⟨rfl, _, _, rfl, rfl, rfl, rfl⟩
   single := Pattern.only fun _ _ one => by cases one; exact ⟨rfl, nofun⟩
 theorem int_right : int.Right where
@@ -82,6 +83,7 @@ theorem int_right : int.Right where
   arms_below := Pattern.Direct.arms (pattern := int) (by decide)
   above := nofun
   anywhere := fun _ => ⟨rfl, .inl fun _ => Nat.succ_ne_zero _⟩
+  k := nofun
   plain := nofun
   single := Pattern.only fun _ _ one => by cases one
 /-- A type declared before, where these are. -/
@@ -146,6 +148,7 @@ theorem row_right : row.Right where
   arms_below := Pattern.Direct.arms (pattern := row) (by decide)
   above := nofun
   anywhere := fun _ => ⟨rfl, .inl fun _ => Nat.succ_ne_zero _⟩
+  k := nofun
   plain := nofun
   single := Pattern.only nofun
 /-- As `fresh`, where the types of the binders are over those before. -/
@@ -221,6 +224,7 @@ theorem parity_right : parity.Right where
   arms_below := Pattern.Direct.arms (pattern := parity) (by decide)
   above := fun _ _ => rfl
   anywhere := nofun
+  k := nofun
   plain := nofun
   single := by simp [parity]
 /-- What is declared before these two. -/
@@ -280,6 +284,7 @@ theorem tallied_right : tallied.Right where
   arms_below := Pattern.Direct.arms (pattern := tallied) (by decide)
   above := nofun
   anywhere := fun _ => ⟨rfl, .inl fun _ => Nat.succ_ne_zero _⟩
+  k := nofun
   plain := fun _ => ⟨rfl, _, _, rfl, rfl, rfl, rfl⟩
   single := Pattern.only fun _ _ one => by cases one; exact ⟨rfl, nofun⟩
 /-- The world that lets this type in is told of the definition its field names. -/
@@ -318,6 +323,7 @@ theorem fan_right : fan.Right where
   arms_below := Pattern.only (fan_held (at_first fun _ => Nat.le_refl _))
   above := nofun
   anywhere := fun _ => ⟨rfl, .inl fun _ => Nat.succ_ne_zero _⟩
+  k := nofun
   plain := nofun
   single := Pattern.only fun _ _ => nofun
 theorem fan_fits : fan.Fits (counted.world.only (counted.world.ground [truth, count] [.types spread, .types founded, .types tallied, .value tally, .types parity, .types rose, .types row, .types tree, .types int, .types counts_kept, .types pair, .types list] [equality])) := by
@@ -337,7 +343,7 @@ theorem fan_fits : fan.Fits (counted.world.only (counted.world.ground [truth, co
       aims := Pattern.only (fan_held fun _ => nofun)
       targets := Pattern.only fun _ _ _ => nofun } }
 /-- It is as `consistent_world` asks. -/
-theorem counted_linked : counted.world.Linked [truth, count] [.types fan, .types spread, .types founded, .types tallied, .value tally, .types parity, .types rose, .types row, .types tree, .types int, .types counts_kept, .types pair, .types list] [equality] where
+theorem counted_linked : counted.world.Linked [truth, count] [.types alike, .types endless, .types fan, .types spread, .types founded, .types tallied, .value tally, .types parity, .types rose, .types row, .types tree, .types int, .types counts_kept, .types pair, .types list] [equality] where
   stand := fun links among => by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at among
     rcases among with rfl | rfl
@@ -365,14 +371,14 @@ theorem counted_linked : counted.world.Linked [truth, count] [.types fan, .types
       obtain ⟨s, rfl⟩ := Pattern.types_are among
       exact (counted_has (inside _ (Pattern.own_among Pattern.own_type))).2⟩
     have fits {pattern : Pattern} {before : World} (right : pattern.Right) (inside : ∀ one ∈ pattern.added, one ∈ counted.added) (wider : pattern.Wider) (fits : pattern.Fits before) : (Layer.types pattern).Fits counted.world before := ⟨right, declared inside, wider, fits⟩
-    refine .more (.more (.more (.more (.more (.more (.more (.more (.more (.more (.more (.more (.more .none (away ?_) (fits list_right ?_ ?_ list_fits)) (away ?_) (fits pair_right ?_ ?_ pair_fits)) (away ?_) (fits counts_kept_right ?_ ?_ counts_kept_fits)) (away ?_) (fits int_right ?_ ?_ int_fits))
-      (away ?_) (fits tree_right ?_ ?_ tree_fits)) (away ?_) (fits row_right ?_ ?_ row_fits)) (away ?_) (fits rose_right ?_ ?_ rose_fits)) (away ?_) (fits parity_right ?_ ?_ parity_fits)) (away ?_) tally_fits) (away ?_) (fits tallied_right ?_ ?_ tallied_fits)) (away ?_) (fits founded_right ?_ ?_ founded_fits)) (away ?_) (fits spread_right ?_ ?_ spread_fits)) (away ?_) (fits fan_right ?_ ?_ fan_fits)
+    refine .more (.more (.more (.more (.more (.more (.more (.more (.more (.more (.more (.more (.more (.more (.more .none (away ?_) (fits list_right ?_ ?_ list_fits)) (away ?_) (fits pair_right ?_ ?_ pair_fits)) (away ?_) (fits counts_kept_right ?_ ?_ counts_kept_fits)) (away ?_) (fits int_right ?_ ?_ int_fits))
+      (away ?_) (fits tree_right ?_ ?_ tree_fits)) (away ?_) (fits row_right ?_ ?_ row_fits)) (away ?_) (fits rose_right ?_ ?_ rose_fits)) (away ?_) (fits parity_right ?_ ?_ parity_fits)) (away ?_) tally_fits) (away ?_) (fits tallied_right ?_ ?_ tallied_fits)) (away ?_) (fits founded_right ?_ ?_ founded_fits)) (away ?_) (fits spread_right ?_ ?_ spread_fits)) (away ?_) (fits fan_right ?_ ?_ fan_fits)) (away ?_) (fits endless_right ?_ ?_ endless_fits)) (away ?_) (fits alike_right ?_ ?_ alike_fits)
     all_goals first | decide | exact fun one inside => by simp [counted, inside]
   blocks := fun id known => by
     obtain ⟨block, known⟩ := Option.ne_none_iff_exists'.mp known
     obtain ⟨entry, among, is⟩ := Written.find_block known
-    have all : ∀ one ∈ counted.added, one.2.2.isSome → one.1 = 1 ∨ one.1 = 5 ∨ one.1 = 9 ∨ one.1 = 12 ∨ one.1 = 16 ∨ one.1 = 19 ∨ one.1 = 22 ∨ one.1 = 30 ∨ one.1 = 34 ∨ one.1 = 42 ∨ one.1 = 45 ∨ one.1 = 49 ∨ one.1 = 53 ∨ one.1 = 65 ∨ one.1 = 72 ∨ one.1 = 75 ∨ one.1 = 78 := by decide
-    rcases all _ among (by simp [is]) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    have all : ∀ one ∈ counted.added, one.2.2.isSome → one.1 = 1 ∨ one.1 = 5 ∨ one.1 = 9 ∨ one.1 = 12 ∨ one.1 = 16 ∨ one.1 = 19 ∨ one.1 = 22 ∨ one.1 = 30 ∨ one.1 = 34 ∨ one.1 = 42 ∨ one.1 = 45 ∨ one.1 = 49 ∨ one.1 = 53 ∨ one.1 = 65 ∨ one.1 = 72 ∨ one.1 = 75 ∨ one.1 = 78 ∨ one.1 = 82 ∨ one.1 = 85 := by decide
+    rcases all _ among (by simp [is]) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact .inl ⟨truth, by simp, rfl⟩
     · exact .inl ⟨count, by simp, rfl⟩
     · exact .inr (.inr ⟨equality, by simp, rfl⟩)
@@ -390,19 +396,21 @@ theorem counted_linked : counted.world.Linked [truth, count] [.types fan, .types
     · exact .inr (.inl ⟨founded, by simp, by decide⟩)
     · exact .inr (.inl ⟨spread, by simp, by decide⟩)
     · exact .inr (.inl ⟨fan, by simp, by decide⟩)
+    · exact .inr (.inl ⟨endless, by simp, by decide⟩)
+    · exact .inr (.inl ⟨alike, by simp, by decide⟩)
   shortcuts := fun _ _ => id
   settled := Written.settled counted_sound
   counts := fun _ is => by cases is; exact ⟨count, by simp, ⟨0, by decide⟩, ⟨1, by decide⟩, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   signs := fun _ _ is => by cases is; exact ⟨_, _, rfl, rfl⟩
   texts := nofun
   truths := fun _ _ is => by cases is; exact ⟨truth, by simp, ⟨1, by decide⟩, ⟨0, by decide⟩, rfl, rfl, rfl, rfl, rfl⟩
-theorem counted_divided : counted.world.Divided [truth, count] [.types fan, .types spread, .types founded, .types tallied, .value tally, .types parity, .types rose, .types row, .types tree, .types int, .types counts_kept, .types pair, .types list] [equality] (some parting) where
+theorem counted_divided : counted.world.Divided [truth, count] [.types alike, .types endless, .types fan, .types spread, .types founded, .types tallied, .value tally, .types parity, .types rose, .types row, .types tree, .types int, .types counts_kept, .types pair, .types list] [equality] (some parting) where
   right := fun one among => by
     cases among
     exact ⟨by decide, ⟨fun one inside => (counted_has (by simp [counted, inside])).1, rfl⟩, equality, by simp, rfl⟩
   apart := fun one among id inside is => by
     cases among
-    have apart : ∀ id ∈ parting.ids, id ∉ truth.ids ++ count.ids ++ List.flatMap Layer.ids [.types fan, .types spread, .types founded, .types tallied, .value tally, .types parity, .types rose, .types row, .types tree, .types int, .types counts_kept, .types pair, .types list] ++ equality.ids := by decide
+    have apart : ∀ id ∈ parting.ids, id ∉ truth.ids ++ count.ids ++ List.flatMap Layer.ids [.types alike, .types endless, .types fan, .types spread, .types founded, .types tallied, .value tally, .types parity, .types rose, .types row, .types tree, .types int, .types counts_kept, .types pair, .types list] ++ equality.ids := by decide
     refine apart id inside ?_
     simp only [List.mem_append]
     rcases is with (⟨_, among, is⟩ | ⟨_, among, is⟩ | ⟨_, among, is⟩) | is
@@ -416,7 +424,7 @@ theorem counted_proves_no_falsehood : ¬ ∃ proof, Typed counted.world .none pr
   · obtain ⟨entry, among, _⟩ := Written.find_declared is
     simp only [counted, List.mem_append] at among
     have inside {added : List (Int × Entry)} (is : (id, entry) ∈ added) : id ∈ added.map (·.1) := List.mem_map_of_mem (f := (·.1)) is
-    rcases among with (((((((((((((((is | is) | is) | is) | is) | is) | is) | is) | is) | is) | is) | is) | is) | is) | is) | is) | is
+    rcases among with (((((((((((((((((is | is) | is) | is) | is) | is) | is) | is) | is) | is) | is) | is) | is) | is) | is) | is) | is) | is) | is
     · exact .inl (.inl (.inl ⟨truth, by simp, inside is⟩))
     · exact .inl (.inl (.inl ⟨count, by simp, inside is⟩))
     · exact .inl (.inl (.inr (.inr ⟨equality, by simp, inside is⟩)))
@@ -433,6 +441,8 @@ theorem counted_proves_no_falsehood : ¬ ∃ proof, Typed counted.world .none pr
     · exact .inl (.inl (.inr (.inl ⟨.types founded, by simp, inside is⟩)))
     · exact .inl (.inl (.inr (.inl ⟨.types spread, by simp, inside is⟩)))
     · exact .inl (.inl (.inr (.inl ⟨.types fan, by simp, inside is⟩)))
+    · exact .inl (.inl (.inr (.inl ⟨.types endless, by simp, inside is⟩)))
+    · exact .inl (.inl (.inr (.inl ⟨.types alike, by simp, inside is⟩)))
     · exact .inr ⟨parting, rfl, inside is⟩
   · obtain ⟨entry, among, rfl⟩ := Written.find_declared is
     have all : ∀ one ∈ counted.added, (match one.2.1.kind with | .postulate => true | _ => false) = true → one.2.2.isSome = true ∨ one.1 ∈ parting.ids := by decide
