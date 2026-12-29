@@ -45,9 +45,9 @@ positive_float_text(x: float) as text := {
 	if exponent >= 15 or exponent < -5 {
 		return pointed(digits, count - 1) + "e" + text(exponent)
 	}
-	if exponent >= count - 1 { return text(digits) + zeros(exponent - count + 1) }
+	if exponent >= count - 1 { return text(digits) + "0" * (exponent - count + 1) }
 	if exponent >= 0 { return pointed(digits, count - 1 - exponent) }
-	"0." + zeros(-1 - exponent) + text(digits)
+	"0." + "0" * (-1 - exponent) + text(digits)
 }
 # A point precedes the last `places` digits, or is omitted when there are none: 1234 and 2 give 12.34.
 pointed(digits: int, places: int) as text := {
@@ -173,9 +173,7 @@ digit_count(n: int) as int := {
 	count
 }
 # Pad n's digits with zeros to reach width.
-padded(n: int, width: int) as text := zeros(width - digit_count(n)) + text(n)
-# Make a text of count zero digits.
-zeros(count: int) as text := "0" * count
+padded(n: int, width: int) as text := "0" * (width - digit_count(n)) + text(n)
 # where a float's whole part runs as a small int: kernel/magnitude.wax SMALL_LIMIT
 SMALL_FLOAT := power_of_two(SMALL_BITS)
 # a finite float's whole part, toward zero: its fraction, the hidden bit set, shifted by its exponent past the fraction's

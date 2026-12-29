@@ -93,7 +93,7 @@ repeated(count: int, made: () -> T) as list<T> := ((0) .. count).map(i => made()
 make(count: int, made: () -> T) as list<T> := {
 	if count < 0 or count > LONGEST_LIST { raise "a list holds 0 to ${LONGEST_LIST} items, not ${count}" }
 	first = made()
-	if zero_bits(first) then zeros(first, count) else repeated(count, made)
+	if zero_bits(first) then zeroed(first, count) else repeated(count, made)
 }
 # a list with no items, as `list<int>()` makes it
 list() as list<T> := []
@@ -105,9 +105,9 @@ zero_bits(value: int) as bool := value == 0
 zero_bits(value: float) as bool := bits_of(value) == 0
 zero_bits(value: bool) as bool := not value
 # a list of count items of zero bits, of the type of the value given
-zeros(value: T, count: int) as list<T> := prim list_zeros(value, count)
+zeroed(value: T, count: int) as list<T> := prim list_zeros(value, count)
 # A list of zero bits holds the value that is held as zero bits, in every place.
-law zeros_repeat(value: T, count: int, held: count >= 0, fits: count <= LONGEST_LIST, zero: zero_bits(value)): zeros(value, count) == repeated(count, () => value) := unproven
+law zeroed_repeat(value: T, count: int, held: count >= 0, fits: count <= LONGEST_LIST, zero: zero_bits(value)): zeroed(value, count) == repeated(count, () => value) := unproven
 .+(xs: list<T>, ys: list<U>) := paired(xs, ys, (a, b) => a + b)
 .-(xs: list<T>, ys: list<U>) := paired(xs, ys, (a, b) => a - b)
 .*(xs: list<T>, ys: list<U>) := paired(xs, ys, (a, b) => a * b)
