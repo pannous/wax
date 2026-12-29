@@ -394,3 +394,13 @@ check("a proof of another value is refused in a statement of the program", lines
 check("a function nothing calls is checked where a parameter is a proof of one before it", lines_with(verified("uncalled_proof", TWICE + "g(k: nat, q: Even(k)): int := \"text\""), "this gives text"), 1)
 check("a proof is taken in a function's body where a condition or the provers make the values equal", lines_with(verified("body_equal", HALVED + "same(k: nat, j: nat, q: Even(j)): int := if k == j then halved(k, q) else 7\nsum(k: nat, q: Even(k + 2)): int := halved(2 + k, q)"), "refused"), 0)
 check("a program stating a sum as a nat builds", ran("stated_builds", TWICE + "law next(k: nat, h: Even(double(k))): Even(double(k + 1)) := Even.step(h)\nprint \"ends\""), "ends")
+# a function whose calls the provers do not show falling holds up no law beside it
+WALKED := `enum Tree { value(number: int); name(word: text); group(parts: list<Tree>); marked(inner: Tree, data: Tree); pair(left: Tree, right: Tree) }
+first(e: Tree): int := match e {
+	group([name("add"), x, y]) => first(x)
+	group([name("case"), x, group([name("arm"), value(1), y]), group([name("arm"), value(0), z])]) => first(x)
+	value(number) => number
+	_ => 0
+}
+law same_number(n: int): n == n`
+check("a law beside a function matching deep patterns gets its verdict", lines_with(verified("deep_patterns", WALKED), "same_number: Proved"), 1)

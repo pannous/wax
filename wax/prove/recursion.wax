@@ -192,6 +192,7 @@ class Compiling { course: Course; belows: list<Known>; hypotheses: list<Known>; 
    no value below */
 compiled(t: Term, k: Compiling, x: Entering) as Term? := {
 	if not names_constant(t, k.course.key) { return t }
+	if k.course.measured != ø and k.course.measured!.rises { return ø }
 	if constant_name(head(t)) == k.course.key { return if k.course.measured == ø then own_called(t, k, x) else measured_called(arguments(t), k.course.measured!, k, x) }
 	major = major_of(t, x.c)
 	if major != ø and same(type_of(x.c, major!), BOOL_TERM) {
@@ -354,7 +355,8 @@ waiting_on(c: Checker, t: Term) as Term? := {
    recursion one below, given that the call's measure is below the bound, from the provers' proof that it is below the
    function's. The premise that the function's measure is below the bound rides each value taken apart that it reads,
    so a call in a case proves its measure below the case's: interleave(a, b) on `s(m)` of a */
-class Measured { measure: Term; below: Term; bound: Term; result: Term }
+# (`rises`: a call was found whose measure the provers do not show falling, so the search ends)
+class Measured { measure: Term; below: Term; bound: Term; result: Term; rises: bool = no }
 measured_compiled(typed: TypedFunction, x: Entering) as Term? := {
 	term = recursive_term(typed, x) ?? return ø
 	result = kernel_result(typed, x.by_key, x.s) ?? return ø
@@ -393,8 +395,9 @@ measured_called(given: list<Term>, m: Measured, k: Compiling, x: Entering) as Te
 	read = compiled_all(given, k, x) ?? return ø
 	smaller = successor_of(TYPES.environment, beta(m.measure, read))
 	whole = beta(m.measure, k.belows.map(known => known.value))
-	falls = (if #read == 1 then known_term(k.hypotheses, read#1, k) else ø) ?? measure_proved(at_most_yes(smaller, whole), x) ?? return ø
-	apply_all(m.below, read + [apply_all(named_constant(AT_MOST_TRANS), [smaller, whole, m.bound, falls, k.belows#1.term])])
+	falls = (if #read == 1 then known_term(k.hypotheses, read#1, k) else ø) ?? measure_proved(at_most_yes(smaller, whole), x)
+	m.rises = falls == ø
+	apply_all(m.below, read + [apply_all(named_constant(AT_MOST_TRANS), [smaller, whole, m.bound, falls ?? return ø, k.belows#1.term])])
 }
 /* A call of a word annotated `@on_items(xs)` (core/stage.wax Annotation.OnItems), which calls the functions it is given
    only on the items of its list xs, in a measured recursion of one parameter: each function given that names the
