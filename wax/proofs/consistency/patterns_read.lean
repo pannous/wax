@@ -2,7 +2,7 @@
 import links_stand
 import grounded
 import parametric
-import branches
+import realised
 namespace Language.Kernel
 open Metalean
 
@@ -425,12 +425,12 @@ theorem params_reads {ps : Subst ζ ℓ (0 + pattern.params) n} {depth : Nat} (a
 end
 /-! ### Its words -/
 
-variable {η : Head ζ (.inductive pattern.template.sig)}
+variable {η : Branching.Realised pattern.template ζ}
 /-- The levels of the type as its recursor is given them, and the level it is taken apart into. -/
 def inner_levels (pattern : Pattern) (levels : List (Metalean.Level ℓ)) : List (Metalean.Level ℓ) := pattern.names.map (by_name pattern.levels levels)
 def inner_into (pattern : Pattern) (levels : List (Metalean.Level ℓ)) : Metalean.Level ℓ := pattern.into.meant (by_name pattern.levels levels)
 /-- Its constants are read as MetaLean's type, cases and recursor, and as nothing where they are not given as many levels as they have. A field is taken of a value where the type has one case and no more than its fields. -/
-structure Read (pattern : Pattern) (M : Meanings ζ) (η : Head ζ (.inductive pattern.template.sig)) : Prop where
+structure Read (pattern : Pattern) (M : Meanings ζ) (η : Branching.Realised pattern.template ζ) : Prop where
   type : ∀ (s : Fin pattern.kinds.length) {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant (pattern.kin s).type levels = if levels.length = pattern.names.length then Branching.type_word (pattern.text M) η (by_place _ levels) s else untyped
   case_ : ∀ (case : pattern.Case) {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant (pattern.shape case).id levels = if levels.length = pattern.names.length then Branching.case_word (pattern.text M) η (by_place _ levels) case else untyped
   recursor : ∀ (s : Fin pattern.kinds.length) {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant (pattern.kin s).recursor levels = if levels.length = pattern.levels.length then Branching.recursor (pattern.text M) η (by_place _ (pattern.inner_levels levels)) (pattern.inner_into levels) s else untyped

@@ -1,7 +1,6 @@
 /- Types whose fields name what is declared before, types, definitions and laws: MetaLean's environment grows by the types one after the other, and what each says is read by the words of what stands before it, a definition or a law as its value. -/
 import patterns_name
-import mapped
-import steady
+import own_types
 import linked
 import narrower
 namespace Language.Kernel
@@ -29,21 +28,6 @@ theorem Pattern.text_same (said : pattern.Says) (names : pattern.Names among) (a
     simp only [of_is said] at low
     exact told_in_same (said.aims _ (kin_among case.1) _ (shape_among case) own own.isLt i low).2.1 (names.aims _ (kin_among case.1) _ (shape_among case) own own.isLt i low) alike
   target := fun case i => told_same (said.targets _ (kin_among case.1) _ (shape_among case) i i.isLt).2.1 (names.targets _ (kin_among case.1) _ (shape_among case) i i.isLt) alike
-theorem Branching.Text.Same.block {t : Branching} {text : t.Text ζ} {text' : t.Text ζ'} (same : text.Same within text') (ranks : text.rank = text'.rank) (arm_ranks : text.arm_rank = text'.arm_rank) : text.block.map within = text'.block := by
-  simp only [Branching.Text.block, Inductive.map, Ctor.map, Field.map]
-  rw [same.params, ranks, arm_ranks]
-  congr 1
-  · exact Chain.none_is
-  · exact funext same.indices
-  · funext _ case; congr 1
-    · funext place; exact congrArg (Metalean.Field.mk · _) (same.field ⟨_, case⟩ place)
-    · have front_ : ∀ case (own : Fin (t.holds case)), Subst.map within (front case own (t.ahead_low case own)) = front case own (t.ahead_low case own) := fun case own => funext fun v => by induction v using Fin.addCases <;> simp [front, given]
-      funext own
-      refine (field_after_map (ι := t.sig)).trans ?_
-      refine congrArg₂ (fun types field => field_after _ types _ field) (funext fun place => ?_) (congrArg PosField.leaf (funext fun i => ?_))
-      · rw [Expr.map_subst, Subst.map_liftN, front_, same.arm]
-      · refine (Expr.map_subst ..).trans ?_; rw [Subst.map_liftN, front_, same.aim]
-    · exact funext fun i => same.target ⟨_, case⟩ i
 /-- In one environment it is then the same. -/
 theorem Branching.Text.Same.alike {t : Branching} {text text' : t.Text ζ} (same : text.Same le_rfl text') (ranks : text.rank = text'.rank) (arm_ranks : text.arm_rank = text'.arm_rank) : text = text' := by
   obtain ⟨params, indices, field, arm, aim, target⟩ := same
@@ -55,13 +39,15 @@ theorem Branching.Text.Same.alike {t : Branching} {text text' : t.Text ζ} (same
   cases (funext fun case => funext fun own => funext (aim case own) : _ = _)
   cases (funext fun case => funext (target case) : _ = _)
   rfl
-theorem Pattern.reading_map (said : pattern.Says) (names : pattern.Names among) (alike : M.Alike within M' among) {η : Head ζ (.inductive pattern.template.sig)} {id : Int} {levels : List (Metalean.Level ℓ)} : (pattern.reading M η id levels).map within = pattern.reading M' (η.map within) id levels := by
+theorem Branching.Text.Same.is {t : Branching} {text : t.Text ζ} {text' : t.Text ζ'} (same : text.Same within text') (ranks : text.rank = text'.rank) (arm_ranks : text.arm_rank = text'.arm_rank) : text.map within = text' :=
+  (show (text.map within).Same le_rfl text' from ⟨(Ctx.map_refl _).trans same.params, fun s => (Ctx.map_refl _).trans (same.indices s), fun case place => (Expr.map_refl _).trans (same.field case place), fun case own place => (Expr.map_refl _).trans (same.arm case own place), fun case own i => (Expr.map_refl _).trans (same.aim case own i), fun case i => (Expr.map_refl _).trans (same.target case i)⟩).alike ranks arm_ranks
+theorem Pattern.reading_map (said : pattern.Says) (names : pattern.Names among) (alike : M.Alike within M' among) {η : Branching.Realised pattern.template ζ} {id : Int} {levels : List (Metalean.Level ℓ)} : (pattern.reading M η id levels).map within = pattern.reading M' (η.map within) id levels := by
   have same := Pattern.text_same said names alike
   unfold Pattern.reading; repeat' split
   all_goals first | exact untyped_map _ | exact Branching.type_word_map same | exact Branching.recursor_map same | exact Branching.case_word_map same
 /-- Read by words that are alike it says the same. -/
 theorem Pattern.text_alike {M' : Meanings ζ} (said : pattern.Says) (names : pattern.Names among) (alike : M.Alike le_rfl M' among) : pattern.text M = pattern.text M' := (Pattern.text_same said names alike).alike rfl rfl
-theorem Pattern.reading_instL {η : Head ζ (.inductive pattern.template.sig)} {id : Int} {ℓ' : Nat} (put_ : Param ℓ → Metalean.Level ℓ') {levels : List (Metalean.Level ℓ)} : (pattern.reading M η id levels){put_} = pattern.reading M η id (levels.map (·{put_})) := by
+theorem Pattern.reading_instL {η : Branching.Realised pattern.template ζ} {id : Int} {ℓ' : Nat} (put_ : Param ℓ → Metalean.Level ℓ') {levels : List (Metalean.Level ℓ)} : (pattern.reading M η id levels){put_} = pattern.reading M η id (levels.map (·{put_})) := by
   have inner : (pattern.inner_levels levels).map (·{put_}) = pattern.inner_levels (levels.map (·{put_})) := by
     simp only [Pattern.inner_levels, List.map_map]; exact List.map_congr_left fun name _ => congrFun (named_instL put_) name
   have into_ : (pattern.inner_into levels){put_} = pattern.inner_into (levels.map (·{put_})) := (Level.meant_given).trans (congrArg (Level.meant · _) (named_instL put_))
@@ -82,7 +68,7 @@ theorem Pattern.reading_instL {η : Head ζ (.inductive pattern.template.sig)} {
 def Pattern.Taken (pattern : Pattern) (id field : Int) : Prop := pattern.above = false ∧ ∃ kin ∈ pattern.kinds, kin.type = id ∧ kin.indices = 0 ∧ ∃ shape, kin.cases = [shape] ∧ 0 < field ∧ field ≤ shape.size
 open Classical in
 /-- These words, and those of one type more. -/
-noncomputable def Meanings.adding (M : Meanings ζ) (pattern : Pattern) (η : Head ζ (.inductive pattern.template.sig)) : Meanings ζ where
+noncomputable def Meanings.adding (M : Meanings ζ) (pattern : Pattern) (η : Branching.Realised pattern.template ζ) : Meanings ζ where
   constant id _ levels := if id ∈ pattern.ids then pattern.reading M η id levels else M.constant id levels
   number count _ := M.number count
   text value _ := M.text value
@@ -93,16 +79,24 @@ def Valued.reading (one : Valued) (M : Meanings ζ) {ℓ : Nat} (levels : List (
   if levels.length = one.declared.levels.length then one.value.means M (by_name one.declared.levels levels) fun _ => .prop else untyped
 /-- These words, and one value more. -/
 def Meanings.valuing (M : Meanings ζ) (one : Valued) : Meanings ζ := M.but fun id {_} levels => if id = one.id then one.reading M levels else M.constant id levels
+/-- MetaLean numbers what a case holds as wax does, where no parameter is opened and the values of the block's types come last. -/
+theorem Pattern.itself_numbered {text : pattern.template.Text ζ} {η : Head ζ (.inductive (Branching.Opening.none pattern.template).sig)} : pattern.Numbered (Branching.itself (.none pattern.template) text η) := fun case first =>
+  Branching.places (t := pattern.template) (case := case) (motive := fun place => Branching.taken_at (.none pattern.template) case place = place.val)
+    (fun field => by rw [Branching.taken_at, show (pattern.template.turn case) (Branching.at_field field) = .inl field from (pattern.template.turn case).apply_symm_apply _]; exact (Shape.first_at first field).symm)
+    fun own => by
+      rw [Branching.taken_at, show (pattern.template.turn case) (Branching.at_own own) = .inr own from (pattern.template.turn case).apply_symm_apply _]
+      refine Eq.trans ?_ (Shape.own_last first own).symm
+      exact congrArg (_ + ·) (Nat.zero_add _)
 /-- The environment declares each of these types, the last first, as it is said by the words of those before it; and these are the words of all, over some to start with. -/
 inductive Formed (E : Env ζ) (base : Meanings ζ) : List Layer → Meanings ζ → Prop
   | none : Formed E base [] base
-  | more {pattern : Pattern} {older : List Layer} {M : Meanings ζ} (η : Head ζ (.inductive pattern.template.sig)) : Formed E base older M → (E.get η).block = (pattern.text M).block → Formed E base (.types pattern :: older) (M.adding pattern η)
+  | more {pattern : Pattern} {older : List Layer} {M : Meanings ζ} (η : Branching.Realised pattern.template ζ) : Formed E base older M → η.Stays E (pattern.text M) → pattern.Numbered η → Formed E base (.types pattern :: older) (M.adding pattern η)
   | value {one : Valued} {older : List Layer} {M : Meanings ζ} : Formed E base older M → Formed E base (.value one :: older) (M.valuing one)
 variable {E : Env ζ} {base : Meanings ζ} {world : World} {chains : List Links} {layers : List Layer} {equalities : List Equating}
-theorem Meanings.adding_apart {η : Head ζ (.inductive pattern.template.sig)} {id : Int} (apart : id ∉ pattern.ids) : (∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), (M.adding pattern η).constant id levels = M.constant id levels) ∧ ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), (M.adding pattern η).projection id field e = M.projection id field e :=
+theorem Meanings.adding_apart {η : Branching.Realised pattern.template ζ} {id : Int} (apart : id ∉ pattern.ids) : (∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), (M.adding pattern η).constant id levels = M.constant id levels) ∧ ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), (M.adding pattern η).projection id field e = M.projection id field e :=
   ⟨fun _ => ite_eq_right apart, fun _ {_ _} _ => ite_eq_right fun is => apart (Pattern.types_among is)⟩
 /-- What was named before is read as before. -/
-theorem Meanings.adding_alike {η : Head ζ (.inductive pattern.template.sig)} (apart : ∀ id, among id → id ∉ pattern.ids) : M.Alike le_rfl (M.adding pattern η) among where
+theorem Meanings.adding_alike {η : Branching.Realised pattern.template ζ} (apart : ∀ id, among id → id ∉ pattern.ids) : M.Alike le_rfl (M.adding pattern η) among where
   constant := fun id is _ _ => (Expr.map_refl _).trans ((adding_apart (apart id is)).1 _).symm
   number := fun _ {_} => by simp [Meanings.adding]
   text := fun _ {_} => by simp [Meanings.adding]
@@ -116,7 +110,7 @@ theorem Meanings.valuing_alike {one : Valued} (apart : ∀ id, among id → id �
 theorem Formed.literals (formed : Formed E base layers M) : (∀ count {ℓ : Nat}, (M.number count : Expr ζ ℓ 0) = base.number count) ∧ ∀ value {ℓ : Nat}, (M.text value : Expr ζ ℓ 0) = base.text value := by
   induction formed with
   | none => exact ⟨fun _ {_} => rfl, fun _ {_} => rfl⟩
-  | more _ _ _ ih | value _ ih => exact ih
+  | more _ _ _ _ ih | value _ ih => exact ih
 /-- What is of none of these types is read as at the start. -/
 theorem Formed.apart (formed : Formed E base layers M) {id : Int} (apart : ∀ pattern ∈ layers, id ∉ pattern.ids) : (∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant id levels = base.constant id levels) ∧ ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = base.projection id field e := by
   induction formed with
@@ -124,7 +118,7 @@ theorem Formed.apart (formed : Formed E base layers M) {id : Int} (apart : ∀ p
   | value _ ih =>
     have before := ih fun layer among => apart layer (List.mem_cons_of_mem _ among)
     exact ⟨fun levels => (Meanings.valuing_apart (fun same => apart _ List.mem_cons_self (List.mem_singleton.mpr same)) levels).trans (before.1 levels), before.2⟩
-  | more _ _ _ ih =>
+  | more _ _ _ _ ih =>
     have before := ih fun pattern among => apart pattern (List.mem_cons_of_mem _ among)
     have here := Meanings.adding_apart (M := ‹_›) (η := ‹_›) (apart _ List.mem_cons_self)
     exact ⟨fun levels => (here.1 levels).trans (before.1 levels), fun field {_ _} e => (here.2 field e).trans (before.2 field e)⟩
@@ -133,19 +127,21 @@ theorem Formed.only (formed : Formed E base layers M) (id : Int) (apart : ∀ pa
   induction formed with
   | none => exact untyped_
   | value _ ih => exact ih fun pattern among => apart pattern (List.mem_cons_of_mem _ among)
-  | more _ _ _ ih => exact fun field {_ _} e => (ite_eq_right (apart _ List.mem_cons_self)).trans (ih (fun pattern among => apart pattern (List.mem_cons_of_mem _ among)) field e)
+  | more _ _ _ _ ih => exact fun field {_ _} e => (ite_eq_right (apart _ List.mem_cons_self)).trans (ih (fun pattern among => apart pattern (List.mem_cons_of_mem _ among)) field e)
 open Classical in
 /-- Where each of them is declared, and how its words are read there. -/
-structure Forms (E : Env ζ) (M : Meanings ζ) (pattern : Pattern) (η : Head ζ (.inductive pattern.template.sig)) : Prop where
-  at_ : (E.get η).block = (pattern.text M).block
+structure Forms (E : Env ζ) (M : Meanings ζ) (pattern : Pattern) (η : Branching.Realised pattern.template ζ) : Prop where
+  stays : η.Stays E (pattern.text M)
+  numbered : pattern.Numbered η
   constant : ∀ id ∈ pattern.ids, ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant id levels = pattern.reading M η id levels
   projection : ∀ id ∈ pattern.types, ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = if pattern.Taken id field then .proj (field - 1).toNat e else untyped
 /-- Words that are alike for all it says and for its own constants read it alike. -/
-theorem Forms.alike {M' : Meanings ζ} {η : Head ζ (.inductive pattern.template.sig)} (forms : Forms E M pattern η) (said : pattern.Says) (names : pattern.Names among) (alike : M.Alike le_rfl M' among) (own : M.Alike le_rfl M' (· ∈ pattern.ids)) : Forms E M' pattern η := by
+theorem Forms.alike {M' : Meanings ζ} {η : Branching.Realised pattern.template ζ} (forms : Forms E M pattern η) (said : pattern.Says) (names : pattern.Names among) (alike : M.Alike le_rfl M' among) (own : M.Alike le_rfl M' (· ∈ pattern.ids)) : Forms E M' pattern η := by
   have same := Pattern.text_alike said names alike
   have reading : ∀ {id : Int} {ℓ : Nat} {levels : List (Metalean.Level ℓ)}, pattern.reading M η id levels = pattern.reading M' η id levels := by intros; unfold Pattern.reading; rw [same]
   exact {
-    at_ := by rw [← same]; exact forms.at_
+    stays := by rw [← same]; exact forms.stays
+    numbered := forms.numbered
     constant := fun id inside _ levels => by have := own.constant id inside levels; simp only [Expr.map_refl] at this; rw [← this, ← reading]; exact forms.constant id inside levels
     projection := fun id is field {_ _} e => by have := own.projection id (Pattern.types_among is) field e; simp only [Expr.map_refl] at this; rw [← this]; exact forms.projection id is field e }
 /-- What is said of a value where words are read: it is read as its value by the same words. -/
@@ -189,7 +185,7 @@ theorem Formed.each (formed : Formed E base layers M) : world.Laid chains equali
       exact ⟨fun id inside => alike.constant id (.inl (.inr (.inl ⟨_, among, inside⟩))), alike.number, alike.text, fun id inside => alike.projection id (.inl (.inr (.inl ⟨_, among, inside⟩)))⟩
   induction formed with
   | none => exact fun _ => nofun
-  | @more pattern older M η before at_ ih =>
+  | @more pattern older M η before stays numbered ih =>
     intro laid
     cases laid with
     | more laid apart fits =>
@@ -197,7 +193,7 @@ theorem Formed.each (formed : Formed E base layers M) : world.Laid chains equali
       refine next laid alike ?_ (ih laid)
       have same := Pattern.text_alike (Layer.Fits.names fits).1 (Layer.Fits.names fits).2 alike
       have reading : ∀ {id : Int} {ℓ : Nat} {levels : List (Metalean.Level ℓ)}, pattern.reading M η id levels = pattern.reading (M.adding pattern η) η id levels := by intros; unfold Pattern.reading; rw [same]
-      exact ⟨η, same ▸ at_, fun id inside _ levels => (ite_eq_left inside).trans reading, fun id is field {_ _} e => ite_eq_left is⟩
+      exact ⟨η, same ▸ stays, numbered, fun id inside _ levels => (ite_eq_left inside).trans reading, fun id is field {_ _} e => ite_eq_left is⟩
   | @value one older M before ih =>
     intro laid
     cases laid with
@@ -224,7 +220,7 @@ theorem Formed.steady (formed : Formed E base layers M) (laid : world.Laid chain
         number := ih.number
         text := ih.text
         projection := ih.projection }
-  | @more first older M η _ _ ih =>
+  | @more first older M η _ _ _ ih =>
     have ih := ih (by cases laid with | more laid => exact laid)
     exact {
       constant := fun id is _ _ levels put_ => by
@@ -257,13 +253,13 @@ theorem Formed.moved {E' : Env ζ'} {base' : Meanings ζ'} (pre : Env.Prefix E E
       number := alike.number
       text := alike.text
       projection := alike.projection }⟩
-  | @more first older M η _ at_ ih =>
+  | @more first older M η _ stays numbered ih =>
     intro said
     obtain ⟨M', formed, alike⟩ := ih fun pattern among => said pattern (List.mem_cons_of_mem _ among)
     have here := said first List.mem_cons_self
     have names : first.Names fun _ => True := .anything
-    refine ⟨_, .more (η.map pre.sigs) formed ?_, ?_⟩
-    · rw [Env.get_map pre, Entry.block_map, at_]; exact (Pattern.text_same here names alike).block rfl rfl
+    refine ⟨_, .more (η.map pre.sigs) formed ?_ numbered, ?_⟩
+    · exact (Pattern.text_same here names alike).is rfl rfl ▸ stays.moved pre
     · exact {
         constant := fun id _ _ levels => by
           simp only [Meanings.adding]
