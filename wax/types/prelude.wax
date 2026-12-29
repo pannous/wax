@@ -107,7 +107,7 @@ abs(x: int) as int := if x < 0 then (-x) else x
 }
 %(a: int, b: int) as int := if b == 0 then raise(ZERO_DIVISION) else {
 	r = prim int.rem(a, b)
-	if r >= 0 then r else r + abs(b)
+	if r < 0 then r + abs(b) else r
 }
 # the quotient of two ints, never by 0: `7 / 2` is 3.5, `try 1 / 0 else 7` is 7; a float's is ∞ there
 /(a: int, b: int) as float := if b == 0 then raise(ZERO_DIVISION) else float(a) / float(b)
