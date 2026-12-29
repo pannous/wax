@@ -97,19 +97,41 @@ def choice_of (m : Places) (of : Ty) (place : localidx) (patterns : List Pattern
     | _ => none
   | _ => some none
 
+/-- The type of a choice's arm, whose value is dropped where the choice gives none. -/
+def chosen (read : Bool → Option Read) (last : Bool) : Option Ty := match read last with
+  | some ([type], _, []) => some type
+  | some _ => match read false with
+    | some ([type], _, rest) => match after_code (dropped type) rest with
+      | some [] => some .nothing
+      | _ => none
+    | _ => none
+  | none => none
+theorem chosen_is {read : Bool → Option Read} (h : chosen read last = some type) : (∃ after, read last = some ([type], after, [])) ∨ (type = .nothing ∧ ∃ one after, read false = some ([one], after, dropped one)) := by
+  unfold chosen at h
+  split at h
+  · next is => cases h; exact .inl ⟨_, is⟩
+  · split at h <;> try cases h
+    next is =>
+    split at h <;> cases h
+    next same => exact .inr ⟨rfl, _, _, by rw [is, after_code_is same, List.append_nil]⟩
+  · cases h
+
 /-- A match's arms read with their code, each result by `self`: their types and the code left. -/
-def reads_arms (m : Places) (size : Nat) (self : List Label → Slots → List Form → List instr → Option Read) (subject : localidx) (of : Ty) (result : Option valtype) (slots : Slots) :
+def reads_arms (m : Places) (size : Nat) (self : Bool → List Label → Slots → List Form → List instr → Option Read) (last : Bool) (subject : localidx) (of : Ty) (result : Option valtype) (slots : Slots) :
     List String → List Label → List Pattern → List Form → List instr → Option (List Ty × List instr)
   | taken, labels, [pattern], [form], code => match opened m.cases size subject pattern of [.LOCAL_GET subject] slots code with
-    | some (inside, code) => match self labels inside [form] code with
-      | some ([type], _, rest) => if covers m.cases taken pattern of = true then some ([type], rest) else none
-      | _ => none
+    | some (inside, code) => if covers m.cases taken pattern of = true then match chosen (fun last => self last labels inside [form] code) last with
+        | some type => some ([type], [])
+        | none => match self last labels inside [form] code with
+          | some ([type], _, rest) => some ([type], rest)
+          | _ => none
+      else none
     | none => none
   | taken, labels, pattern :: patterns, form :: forms, code => match tested m pattern of [.LOCAL_GET subject] with
     | some test => match after_code test code with
       | some (.IF (._RESULT made) code others :: rest) => match opened m.cases size subject pattern of [.LOCAL_GET subject] slots code with
-        | some (inside, code) => match self (.arm :: labels) inside [form] code, reads_arms m size self subject of result slots (takes_all m.cases pattern ++ taken) (.arm :: labels) patterns forms others with
-          | some ([type], _, []), some (types, []) => if made = result then some (type :: types, rest) else none
+        | some (inside, code) => match chosen (fun last => self last (.arm :: labels) inside [form] code) last, reads_arms m size self last subject of result slots (takes_all m.cases pattern ++ taken) (.arm :: labels) patterns forms others with
+          | some type, some (types, []) => if made = result then some (type :: types, rest) else none
           | _, _ => none
         | none => none
       | _ => none
@@ -137,25 +159,6 @@ def Module.settled (m : Module) (slots : Slots) (key : String) (one : Ty) : Ty :
   | none => m.sized key one
 /-- Read as ints of any size. -/
 def plain (read : Read) : Read := (read.1.map Ty.plain, read.2)
-
-/-- The type of a choice's arm, whose value is dropped where the choice gives none. -/
-def chosen (read : Bool → Option Read) (last : Bool) : Option Ty := match read last with
-  | some ([type], _, []) => some type
-  | some _ => match read false with
-    | some ([type], _, rest) => match after_code (dropped type) rest with
-      | some [] => some .nothing
-      | _ => none
-    | _ => none
-  | none => none
-theorem chosen_is {read : Bool → Option Read} (h : chosen read last = some type) : (∃ after, read last = some ([type], after, [])) ∨ (type = .nothing ∧ ∃ one after, read false = some ([one], after, dropped one)) := by
-  unfold chosen at h
-  split at h
-  · next is => cases h; exact .inl ⟨_, is⟩
-  · split at h <;> try cases h
-    next is =>
-    split at h <;> cases h
-    next same => exact .inr ⟨rfl, _, _, by rw [is, after_code_is same, List.append_nil]⟩
-  · cases h
 
 /-- Ints read with their code, of each the lower half. -/
 def reads_narrow (self : Slots → List Form → List instr → Option Read) : Slots → List Form → List instr → Option (Slots × List instr)
@@ -339,7 +342,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
       | some ([of], between, .LOCAL_SET place :: code) =>
         if of ≠ .nothing ∧ between.unused place ∧ place.toNat < size then
           match choice_of m.toPlaces of place patterns code with
-          | some result => match reads_arms m.toPlaces size (self last) place of result between [] labels patterns results code with
+          | some result => match reads_arms m.toPlaces size self last place of result between [] labels patterns results code with
             | some (types, rest) =>
               let type := types.foldr Ty.joined .never
               if (∀ one ∈ types, type.or_never one) ∧ (type = .never ∨ patterns.length = 1 ∨ result.toList.length = type.size) then some ([type], between, rest) else none
@@ -525,8 +528,14 @@ theorem Arms.lone {result : Option valtype} (h : Arms m size subject of result s
   | last opens all same => exact .last opens all same
   | arm _ _ _ more => cases more <;> simp at one
 
+theorem chosen_compiled {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self) (h : chosen (fun last => self last labels slots [form] code) last = some type) :
+    ∃ after, Compiled m size gives last labels slots [form] [type] code after := by
+  rcases chosen_is h with ⟨_, read⟩ | ⟨rfl, _, _, read⟩
+  · obtain ⟨_, same, is⟩ := ih read; rw [List.append_nil] at same; subst same; exact ⟨_, is⟩
+  · obtain ⟨_, same, is⟩ := ih read; subst same; exact ⟨_, .dropped is⟩
+
 theorem reads_arms_compiled {result : Option valtype} {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self) :
-    ∀ {patterns forms taken labels code types rest}, reads_arms m.toPlaces size (self last) subject of result slots taken labels patterns forms code = some (types, rest) →
+    ∀ {patterns forms taken labels code types rest}, reads_arms m.toPlaces size self last subject of result slots taken labels patterns forms code = some (types, rest) →
       ∃ arms used, code = used ++ rest ∧ arms.map Arm.result = forms ∧ arms.map Arm.type = types ∧ Arms m.toPlaces size subject of result slots taken labels patterns arms used ∧
         ∀ arm ∈ arms, Compiled m size gives last arm.labels arm.slots [arm.result] [arm.type] arm.code arm.after := by
   intro patterns
@@ -541,12 +550,17 @@ theorem reads_arms_compiled {result : Option valtype} {self : Bool → List Labe
       split at h <;> try cases h
       next opens =>
       split at h <;> try cases h
-      next inner =>
-      split at h <;> cases h
       next all =>
-      obtain ⟨used, rfl, compiled⟩ := ih inner
       obtain ⟨binds, rfl, again⟩ := opened_splits _ opens
-      exact ⟨[⟨_, _, _, _, _, _⟩], binds ++ used, by simp, rfl, rfl, .last (again used) all rfl, by simpa using compiled⟩
+      split at h
+      · next inner =>
+        cases h
+        obtain ⟨_, compiled⟩ := chosen_compiled ih inner
+        exact ⟨[⟨_, _, _, _, _, _⟩], _, (List.append_nil _).symm, rfl, rfl, .last opens all rfl, by simpa using compiled⟩
+      · split at h <;> cases h
+        next inner =>
+        obtain ⟨used, rfl, compiled⟩ := ih inner
+        exact ⟨[⟨_, _, _, _, _, _⟩], binds ++ used, by simp, rfl, rfl, .last (again used) all rfl, by simpa using compiled⟩
     · next is =>
       cases is
       split at h <;> try cases h
@@ -560,9 +574,9 @@ theorem reads_arms_compiled {result : Option valtype} {self : Bool → List Labe
       split at h <;> cases h
       next same =>
       subst same
-      obtain ⟨used, same, compiled⟩ := ih inner
+      obtain ⟨_, compiled⟩ := chosen_compiled ih inner
       obtain ⟨arms, used', same', rfl, rfl, stand, all⟩ := more others
-      rw [List.append_nil] at same same'; subst same same'
+      rw [List.append_nil] at same'; subst same'
       exact ⟨⟨_, _, _, _, _, _⟩ :: arms, _, by rw [after_code_is head, List.append_assoc]; rfl, rfl, rfl, .arm test opens rfl stand, by simpa using ⟨compiled, all⟩⟩
     · cases h
 
@@ -747,12 +761,8 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       split at h <;> cases h
       next is =>
       obtain ⟨first, rfl, first_is⟩ := ih inner
-      have arm {last labels slots form code type} (h : chosen (fun last => self last labels slots [form] code) last = some type) : ∃ after, Compiled m size gives last labels slots [form] [type] code after := by
-        rcases chosen_is h with ⟨_, read⟩ | ⟨rfl, _, _, read⟩
-        · obtain ⟨_, same, is⟩ := ih read; rw [List.append_nil] at same; subst same; exact ⟨_, is⟩
-        · obtain ⟨_, same, is⟩ := ih read; subst same; exact ⟨_, .dropped is⟩
-      obtain ⟨_, one_is⟩ := arm yes
-      obtain ⟨_, other_is⟩ := arm no
+      obtain ⟨_, one_is⟩ := chosen_compiled ih yes
+      obtain ⟨_, other_is⟩ := chosen_compiled ih no
       exact ⟨first ++ [_], by simp, .choose first_is one_is other_is is.1 is.2.1 is.2.2⟩
     · split at h <;> try cases h
       rotate_left
