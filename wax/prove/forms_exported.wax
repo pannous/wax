@@ -26,7 +26,20 @@ bracketed(parts: list<text>) as text := "[${parts.join(", ")}]"
 listed(forms: list<Node>) as text := bracketed(forms.map(form_lean))
 word(case: Node) as text := quoted(place_key(definer_of(case)!))
 other(what: text) as text := ".other ${quoted(what)}"
-key(name: Node) as text := quoted(place_key(definer_of(name)!))
+key(name: Node) as text := quoted(short_key(place_key(definer_of(name)!)))
+/* A function's key is its place, with a number where several stand at one, each made for other types: Lean's kernel compares
+   keys, and takes as long as the square of their length. `exported_titles` says each one's whole name. */
+short_keys_of(keys: list<text>) as map<text, text> := {
+	short: map<text, text> = {}
+	alike: map<text, int> = {}
+	for key in keys {
+		place = key.split(" ")#1
+		alike[place] = (if alike.has(place) then alike[place] else 0) + 1
+		short[key] = if alike[place] == 1 then place else "${place}.${alike[place]}"
+	}
+	short
+}
+short_key(key: text) as text := if short_keys.has(key) then short_keys[key] else key
 # a match's pattern; ø where it asks for more than a case, a literal or a name
 pattern_lean(pattern: Node) as text? := match pattern {
 	Call(called, parts) => if is_case(called) and not has_fact(pattern, INVERSE) and not has_fact(pattern, Fact.UnionPart) then case_pattern(called, parts) else ø
@@ -53,7 +66,7 @@ is_value_of(n: Node, function: text) as bool := { own = function_value_key(type_
 # the key of the emitted function a value calls: a λ bound to a name has a type that says its place alone
 whole_key(key: text) as text := function_keys.find(function => function.starts_with("${key} (")) ?? key
 function_value(form: Node, captures: list<Node>) as text := {
-	".function ${quoted(whole_key(if has_fact(form, ADAPTED) then adapted_key(form) else function_value_key(type_of(form)) ?? ""))} ${bracketed(captures.map(capture => quoted(place_key(capture))))}"
+	".function ${quoted(short_key(whole_key(if has_fact(form, ADAPTED) then adapted_key(form) else function_value_key(type_of(form)) ?? "")))} ${bracketed(captures.map(capture => quoted(place_key(capture))))}"
 }
 call_lean(called: Node, arguments: list<Node>) as text := {
 	if not (called is symbol and names_function(called)) { return ".apply ${part(called)} ${listed(arguments)}" }
@@ -126,7 +139,7 @@ function_lean(definition: Node) as text := match definition {
 		own = function_key(definition)
 		taken = items_of(parameters).map(declared_name).filter(parameter => not is_value_of(parameter, own))
 		value = if own.ends_with(TEXT_OF_INT) then ".prim ${quoted("int.text")} ${bracketed(taken.map(parameter => ".name ${quoted(place_key(parameter))}"))}" else form_lean(body)
-		"⟨${quoted(own)}, ${bracketed(taken.map(parameter => quoted(place_key(parameter))))}, ${if keeps_object(definition, own, body) then ".kept ${quoted(own)} (${value})" else value}⟩"
+		"⟨${quoted(short_key(own))}, ${bracketed(taken.map(parameter => quoted(place_key(parameter))))}, ${if keeps_object(definition, own, body) then ".kept ${quoted(short_key(own))} (${value})" else value}⟩"
 	}
 	_ => ""
 }
@@ -157,6 +170,7 @@ exports = statements_in(typed).filter(statement => statement is Define and file_
 emitted_forms = statements_in(reached_only(erased_program(typed), exports))
 records = added_records(Records(), emitted_forms)
 function_keys = emitted_forms.filter(statement => statement is Define).map(function_key)
+short_keys = short_keys_of(function_keys)
 print "set_option maxRecDepth 100000\nnamespace Language.Forms\ndef exported : Program := ⟨["
 print emitted_forms.filter(statement => statement is Define).map(function_lean).join(",\n")
-print "], ${listed(emitted_forms.filter(statement => not statement is Define and not statement is Record))}, .endless, none⟩\ndef exported_cases : List Case := ${cases_lean(records)}\ndef exported_classes : List Class := ${bracketed(records.items.filter(record => cases_of(record) is empty).map(class_lean))}\nend Language.Forms"
+print "], ${listed(emitted_forms.filter(statement => not statement is Define and not statement is Record))}, .endless, none⟩\ndef exported_titles : List (String × String) := ${bracketed(function_keys.map(key => "(${quoted(short_key(key))}, ${quoted(key)})"))}\ndef exported_cases : List Case := ${cases_lean(records)}\ndef exported_classes : List Class := ${bracketed(records.items.filter(record => cases_of(record) is empty).map(class_lean))}\nend Language.Forms"

@@ -5,7 +5,8 @@ open Lean Elab Term in
 /-- `key_at% 2 "λ (…) -> …" ∈ "caller"`: the second function of this signature that the caller calls or holds, in the order they are written. -/
 elab "key_at% " place:num signature:str " ∈ " caller:str : term => do
   let exported ← exportedProgram
-  let some function := (functionKey exported caller.getString).bind exported.function | throwError "no one function {caller}"
-  let some key := ((callees function.body).eraseDups.filter (withoutPlaces · == signature.getString))[place.getNat - 1]? | throwError "no such function {signature}"
+  let titles ← exportedTitles
+  let some function := (functionKey titles exported caller.getString).bind exported.function | throwError "no one function {caller}"
+  let some key := ((callees function.body).eraseDups.filter (titled titles · == signature.getString))[place.getNat - 1]? | throwError "no such function {signature}"
   return mkStrLit key
 end Language.Forms

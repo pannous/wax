@@ -384,12 +384,7 @@ syntax "yields" : tactic
 open Lean Elab Tactic Meta in
 partial def follow : TacticM Unit := withMainContext do
   let answers (key : String) : MacroM (TSyntax `tactic) := do
-    let name := match key.splitOn "#" with
-      | _ :: rest => ((String.intercalate "#" rest).splitOn " ")
-      | _ => []
-    let known := match name with
-      | _ :: word :: _ => Name.mkSimple (word ++ "_replies")
-      | _ => `unknown
+    let known := Name.mkSimple (((titled exported_titles key).takeWhile (· ≠ ' ')).toString ++ "_replies")
     `(tactic| first | exact $(mkIdent known) | exact $(mkIdent known) true | exact $(mkIdent known) false | exact $(mkIdent known) (by simp [Shortcut.needs]))
   let split (goals : TacticM Unit) : TacticM Unit := do
     goals
@@ -431,25 +426,27 @@ elab_rules : tactic
 theorem ints_told.type {s : State} (of : Telling x bound own e n l i .difference true s) : State.Shows s own i "type" x.int := (of.integers rfl).2.1
 theorem ints_told.natural {s : State} (of : Telling x bound own e n l i .difference true s) : State.Shows s own i "natural" x.natural := (of.integers rfl).2.2.1
 theorem ints_told.negative {s : State} (of : Telling x bound own e n l i .difference true s) : State.Shows s own i "negative" x.negative := (of.integers rfl).2.2.2
-theorem successor_not_zero_replies {f : Term} : Replies own Known_ "62#276 λ (fn 62#276 λ<Numbers 62 17:7, Term 52 109:7, Term 52 109:7, Term 52 109:7>) -> Term 52 109:7" [] (.term (x.truths (Wording.call f (x.next Wording.m) x.counting.zero) x.counting.no))
-    [("62#270 n", numbered), ("62#274 f", .term f), ("62#271 m", .term Wording.m), ("62#273 z", .term x.counting.zero)] := by
+/-- A variable of `shortcut_statements`, which the functions it makes hold. -/
+local macro "in_statements% " name:str : term => `(variable% $name ∈ "shortcut_statements (Environment, Shortcut, list<Term>) -> list<Term>")
+theorem successor_not_zero_replies {f : Term} : Replies own Known_ (key_at% 1 "λ (fn λ<Numbers, Term, Term, Term>) -> Term" ∈ "shortcut_statements (Environment, Shortcut, list<Term>) -> list<Term>") [] (.term (x.truths (Wording.call f (x.next Wording.m) x.counting.zero) x.counting.no))
+    [(in_statements% "n", numbered), (in_statements% "f", .term f), (in_statements% "m", .term Wording.m), (in_statements% "z", .term x.counting.zero)] := by
   refine Replies.answers (function := _) (by known) (by rfl) (.of ?_) Telling.endures
   yields
-theorem successors_step_replies {f : Term} : Replies own Known_ "62#278 λ (fn 62#278 λ<Numbers 62 17:7, Term 52 109:7, Term 52 109:7, Term 52 109:7>) -> Term 52 109:7" [] (.term (x.truths (Wording.call f (x.next Wording.m) (x.next Wording.n)) (Wording.call f Wording.m Wording.n)))
-    [("62#270 n", numbered), ("62#274 f", .term f), ("62#271 m", .term Wording.m), ("62#272 k", .term Wording.n)] := by
+theorem successors_step_replies {f : Term} : Replies own Known_ (key_at% 2 "λ (fn λ<Numbers, Term, Term, Term>) -> Term" ∈ "shortcut_statements (Environment, Shortcut, list<Term>) -> list<Term>") [] (.term (x.truths (Wording.call f (x.next Wording.m) (x.next Wording.n)) (Wording.call f Wording.m Wording.n)))
+    [(in_statements% "n", numbered), (in_statements% "f", .term f), (in_statements% "m", .term Wording.m), (in_statements% "k", .term Wording.n)] := by
   refine Replies.answers (function := _) (by known) (by rfl) (.of ?_) Telling.endures
   yields
-theorem at_zero_replies {g : Term} : Replies own Known_ "62#290 λ (fn 62#290 λ<Numbers 62 17:7, Term 52 109:7, Term 52 109:7>, Term 52 109:7) -> Term 52 109:7" [.term g] (.term (x.counts (Wording.call g x.counting.zero Wording.n) x.counting.zero))
-    [("62#270 n", numbered), ("62#273 z", .term x.counting.zero), ("62#272 k", .term Wording.n)] := by
+theorem at_zero_replies {g : Term} : Replies own Known_ (key_at% 1 "λ (fn λ<Numbers, Term, Term>, Term) -> Term" ∈ "shortcut_statements (Environment, Shortcut, list<Term>) -> list<Term>") [.term g] (.term (x.counts (Wording.call g x.counting.zero Wording.n) x.counting.zero))
+    [(in_statements% "n", numbered), (in_statements% "z", .term x.counting.zero), (in_statements% "k", .term Wording.n)] := by
   refine Replies.answers (function := _) (by known) (by rfl) (.of ?_) Telling.endures
   yields
-theorem by_returns_replies {g at_yes at_no returns : Term} : Replies own Known_ "62#296 λ (fn 62#296 λ<Numbers 62 17:7, Term 52 109:7, Term 52 109:7, Environment 53 182:7, Term 52 109:7>, Term 52 109:7, Term 52 109:7, Term 52 109:7) -> Term 52 109:7" [.term g, .term at_yes, .term at_no]
+theorem by_returns_replies {g at_yes at_no returns : Term} : Replies own Known_ (key_at% 1 "λ (fn λ<Numbers, Term, Term, Environment, Term>, Term, Term, Term) -> Term" ∈ "shortcut_statements (Environment, Shortcut, list<Term>) -> list<Term>") [.term g, .term at_yes, .term at_no]
     (.term (x.counts (Wording.call g (x.next Wording.m) Wording.n) (x.choice at_no at_yes returns)))
-    [("62#270 n", numbered), ("62#271 m", .term Wording.m), ("62#272 k", .term Wording.n), ("62#267 e", .same (Value.object e)), ("62#287 returns", .term returns)] := by
+    [(in_statements% "n", numbered), (in_statements% "m", .term Wording.m), (in_statements% "k", .term Wording.n), (in_statements% "e", .same (Value.object e)), (in_statements% "returns", .term returns)] := by
   refine Replies.answers (function := _) (by known) (by rfl) ?_ Telling.endures
   refine .sets (one := .term (Wording.call g (x.next Wording.m) Wording.n)) ?_ (.last (.of ?_)) Telling.endures <;> yields
-theorem ints_equal_replies {left right : Term} : Replies own (Telling x bound own e n l i .difference true) "62#303 λ (fn 62#303 λ<Numbers 62 17:7, Integers 62 29:7>, Term 52 109:7, Term 52 109:7) -> Term 52 109:7" [.term left, .term right] (.term (x.ints left right))
-    [("62#270 n", numbered), ("62#299 i", .same (Value.object i))] := by
+theorem ints_equal_replies {left right : Term} : Replies own (Telling x bound own e n l i .difference true) (key_at% 1 "λ (fn λ<Numbers, Integers>, Term, Term) -> Term" ∈ "shortcut_statements (Environment, Shortcut, list<Term>) -> list<Term>") [.term left, .term right] (.term (x.ints left right))
+    [(in_statements% "n", numbered), (in_statements% "i", .same (Value.object i))] := by
   refine Replies.answers (function := _) (by known) (by rfl) (.of ?_) Telling.endures
   yields
 /-- For the shortcuts of one function, and the divisions by both. A difference is written only where there are ints. -/

@@ -69,12 +69,12 @@ rests_on statements_say
 /-! ### The function a host calls -/
 
 /-- The module's `main`, the function it tries and the one that runs the statements. -/
-noncomputable def mainPlace : funcidx := (terms.whole.exports.findSome? fun
+noncomputable def mainPlace : funcidx := (emitted.whole.exports.findSome? fun
   | ⟨name, .FUNC x⟩ => if name = "main" then some x else none
   | _ => none).getD 0
-noncomputable def mainFunction : func := (terms.whole.funcs[mainPlace.toNat - 2]?).getD ⟨0, [], []⟩
+noncomputable def mainFunction : func := (emitted.whole.funcs[mainPlace.toNat - 2]?).getD ⟨0, [], []⟩
 noncomputable def triedPlace : funcidx := (mainFunction.body.findSome? fun | .BLOCK _ (.TRY_TABLE _ _ [.CALL x] :: _) => some x | _ => none).getD 0
-noncomputable def triedFunction : func := (terms.whole.funcs[triedPlace.toNat - 2]?).getD ⟨0, [], []⟩
+noncomputable def triedFunction : func := (emitted.whole.funcs[triedPlace.toNat - 2]?).getD ⟨0, [], []⟩
 noncomputable def startPlace : funcidx := UInt32.ofNat statementsPlace
 noncomputable def mainType : blocktype := (mainFunction.body.findSome? fun | .BLOCK type _ => some type | _ => none).getD (._RESULT none)
 noncomputable def tryRead : blocktype × List catch_ := (mainFunction.body.findSome? fun | .BLOCK _ (.TRY_TABLE type catches _ :: _) => some (type, catches) | _ => none).getD (._RESULT none, [])

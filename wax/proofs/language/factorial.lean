@@ -5,7 +5,7 @@ open Language.Forms Wax
 
 /-- A function's key among the program's forms, from its signature without its places. -/
 def key (signature : String) : String :=
-  ((exported.functions.find? (withoutPlaces ·.key == signature)).map (·.key)).getD ""
+  ((exported_titles.find? (withoutPlaces ·.2 == signature)).map (·.1)).getD ""
 
 abbrev factorialKey : String := by_elab do return Lean.mkStrLit (key "factorial (int) -> int")
 abbrev timesKey : String := by_elab do return Lean.mkStrLit (key "* (int, int) -> int")

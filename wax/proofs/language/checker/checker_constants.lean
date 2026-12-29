@@ -31,7 +31,7 @@ open Lean Elab Term in
 /-- The form of a constant that is kept from its first read on. -/
 elab "kept% " signature:str : term => do
   let exported ← exportedProgram
-  match (functionKey exported signature.getString).bind exported.function with
+  match (functionKey (← exportedTitles) exported signature.getString).bind exported.function with
   | some ⟨_, _, .kept _ form⟩ => return toExpr form
   | _ => throwError "no one constant {signature}"
 

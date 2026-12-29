@@ -262,7 +262,7 @@ theorem program_serves {kept : List Int} {program run : Places} {entries : List 
   have carries := fun start => compiles_carries (room := .words) check installed ((half.alike (one := runtime) (two := runtime_from start) rfl).serves (fun _ is => by cases is) (fun _ is => by rw [alone.2] at is; cases is) fun _ is => by rw [alone.1] at is; cases is)
   have stands : ∀ {key signature}, signature ∈ (moduleOf Language.Forms.exported run entries).functions key → ∃ address, m.FUNCS[signature.place.toNat]? = some address := by
     intro key signature known
-    simp only [moduleOf] at known
+    simp only [moduleOf, Looked.module, looked] at known
     split at known <;> try cases known
     obtain ⟨⟨_, _, f⟩, member, rfl⟩ := List.mem_map.mp known
     obtain ⟨address, _, _, _, at_address, _⟩ := installed _ _ _ (List.mem_filter.mp member).1
