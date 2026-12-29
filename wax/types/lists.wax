@@ -26,8 +26,8 @@ has(xs: list<T>, item: T) as bool := xs.contains(item)
 <<(xs: list<T>, item: T) as list<T> := { xs.add(item); xs }
 # The `in` operator checks whether a list holds an item: `x in xs` is xs.contains(x).
 in(x: T, xs: list<T>) as bool := xs.contains(x)
-# A missing value is in no list: `ø in [1, 2]` is no, and an optional's value is looked for as itself.
-in(x: T?, xs: list<T>) as bool := x != ø and xs.contains(x)
+# A missing value is in a list that holds one, so in no list of plain values: `ø in [1, 2]` is no.
+in(x: T?, xs: list<T>) as bool := xs.any(item => item == x)
 # An int is in a range that spans it, one left open too: `70 in 65..` is yes; no other value is.
 in(x: any, r: Range) as bool := x is int and (x as int) >= r.from and (x as int) <= r.last
 contains(xs: list<T>, item: T?) as bool := item in xs

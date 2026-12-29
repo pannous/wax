@@ -288,3 +288,8 @@ filling = []
 walked_later: list<text> = []
 for i in 1 to 3 { walked_later.add(filling.map(x => x * 2).map(x => "n${x}").join("-")); filling.add(i) }
 check("a list filled in a loop is mapped with what it holds then", walked_later, ["", "n2", "n2-n4"])
+class Leaf { size: int }
+fallen: Leaf? = ø
+branch: list<Leaf?> = [Leaf(3), ø]
+bare_leaves = [Leaf(3)]
+check("a missing value is in a list that holds one, by every spelling, and in no list of plain values", [fallen in branch, branch.contains(fallen), branch.has(fallen), fallen in bare_leaves, bare_leaves.contains(fallen)], [yes, yes, yes, no, no])
