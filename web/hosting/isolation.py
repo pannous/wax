@@ -33,7 +33,7 @@ def report():
         "unix": tried(lambda: socket.socket(socket.AF_UNIX) and "opened"),
         "written": {path: tried(lambda: written(path)) for path in ("/etc/x", "/usr/x", "/var/lib/wax-lambda/x", "own.txt")},
         "seen": {path: tried(lambda: sorted(os.listdir(path))) for path in ("/home", "/root", "/var/lib/wax-lambda/programs/worker", "/var/lib/wax-lambda-data/worker", "/var/lib/private/wax-lambda-data/worker")},
-        "root": os.getuid() == 0,
+        "user": os.getuid(),
     }
 
 
