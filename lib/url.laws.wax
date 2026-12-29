@@ -1,0 +1,16 @@
+# The laws of the url module (url.wax), read by `wax verify`.
+use url
+
+# a text written into a URL is read back as it was, its marks that mean something there escaped
+law encoded_read(t: text): url_decode(url_encode(t)) == t
+law encoded_plain(t: text): not url_encode(t).contains("&") and not url_encode(t).contains("=") and not url_encode(t).contains(" ")
+law query_plus(t: text): query_decode(url_encode(t).replace("%20", "+")) == t
+
+# a question written as a query is read back
+law query_read(key: text, value: text): query_map(query_text({"${key}": value}))[key] == value
+law query_mark(key: text, value: text): query_map("?" + query_text({"${key}": value})) == query_map(query_text({"${key}": value}))
+
+# the parts of an address
+law path_read(name: text): parse_url("https://example.com/" + url_encode(name)).path == "/" + url_encode(name)
+law host_read(name: text): parse_url("https://example.com/" + url_encode(name)).host == "example.com"
+law fragment_read(t: text): parse_url("https://example.com/#" + t).fragment == t
