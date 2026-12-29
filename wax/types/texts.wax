@@ -359,7 +359,7 @@ count(t: text, part: text) as int := {
 	found
 }
 # a text says what it counts, find or byte_index_of; its bare index_of counts as find does (wiki/indexing.md)
-index_of(t: text, part: text) as int := {
+index_of(t: text, part: text) as position := {
 	hint("index_of on a text counts as find does, characters from 1: write find, or byte_index_of for bytes from 0")
 	find(t, part)
 }
