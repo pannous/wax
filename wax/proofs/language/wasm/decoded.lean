@@ -421,20 +421,43 @@ partial def wantedIn (program : Program) (places : Places) (named : String → O
     | _ => false
   if makes f.body then ((signed f.key ++ there f.body).flatMap parts).eraseDups else []
 
-/-- The variables no export names, each with its global and type: the program's statements fill them in the order the module's start does.
-    A wrong guess compiles nothing, for the checker reads every use of them. -/
-def hiddenShares (m : module_) (program : Program) (exported : List (String × globalidx)) (struct : typeidx → Option Ty) : List (String × globalidx × Ty) :=
-  let keys := program.statements.filterMap fun | .share key _ => if (exported.lookup (withoutPlaces key)).isSome then none else some key | _ => none
-  let rec filled : List instr → List globalidx
-    | .GLOBAL_SET x :: .GLOBAL_GET y :: .DROP :: rest => if x = y ∧ !exported.any (·.2 = x) then x :: filled rest else filled rest
-    | _ :: rest => filled rest
-    | [] => []
-  let starts := m.funcs.map fun f => filled f.body
-  match starts.find? (keys.length ≤ ·.length) with
-  | some places => (keys.zip places).filterMap fun (key, x) => match m.globals[x.toNat]? with
-    | some (.mk (.mk _ (.reftype (.REF _ (.typeuse (._IDX place))))) _) => (struct place).map (key, x, ·)
+/-- The variables a form fills that every function shares, in order, each with what fills it. -/
+partial def filledIn : Language.Forms.Form → List (String × Language.Forms.Form)
+  | .share key value => filledIn value ++ [(key, value)]
+  | .block forms | .call _ forms | .prim _ forms | .case _ forms | .record _ _ forms | .listed forms => forms.flatMap filledIn
+  | .choose condition yes no => [condition, yes, no].flatMap filledIn
+  | .loop condition body | .count _ condition body => filledIn condition ++ filledIn body
+  | .fits subject _ results => (subject :: results).flatMap filledIn
+  | .apply function arguments => (function :: arguments).flatMap filledIn
+  | .set _ value | .give value | .get value _ | .kept _ value => filledIn value
+  | .put subject _ value => filledIn subject ++ filledIn value
+  | _ => []
+/-- The globals code fills with a program's variables, in order: each is read back at once and left. -/
+partial def fillsOf : List instr → List globalidx
+  | .GLOBAL_SET x :: .GLOBAL_GET y :: .DROP :: rest => if x = y then x :: fillsOf rest else fillsOf rest
+  | .IF _ one other :: rest => fillsOf one ++ fillsOf other ++ fillsOf rest
+  | .BLOCK _ inside :: rest | .LOOP _ inside :: rest => fillsOf inside ++ fillsOf rest
+  | _ :: rest => fillsOf rest
+  | [] => []
+/-- The variables no export names, each with its global and type: the program's statements and its functions fill them in the order the emitted code does, two of one word
+    in the same global. A wrong guess compiles nothing, for the checker reads every use of them. -/
+def hiddenShares (m : module_) (program : Program) (exported : List (String × globalidx)) (codes : String → List func) (named : String → Option Ty) (struct : typeidx → Option Ty) : List (String × globalidx × Ty) :=
+  let typed (x : globalidx) : Language.Forms.Form → Option Ty := fun value => (match value with
+    | .call key _ => (headed key).bind fun (_, _, gives) => named gives
+    | .record word _ _ => some (.record word)
+    | _ => none) <|> match m.globals[x.toNat]? with
+    | some (.mk (.mk _ (.reftype (.REF _ (.typeuse (._IDX place))))) _) => struct place
+    | some (.mk (.mk _ (.numtype (.inn .I64))) _) => some .int
+    | some (.mk (.mk _ (.numtype (.inn .I32))) _) => some .truth
     | _ => none
-  | none => []
+  let hidden (forms : List Language.Forms.Form) (codes : List func) : List (String × globalidx × Ty) :=
+    let filled := (forms.flatMap filledIn).filter fun (key, _) => (exported.lookup (withoutPlaces key)).isNone
+    let words := (filled.map fun (key, _) => withoutPlaces key).eraseDups
+    let places := (codes.map fun f => (fillsOf f.body).filter fun x => !exported.any (·.2 = x)).filter fun places => places.length ≥ words.length ∧ !words.isEmpty
+    match places.head? with
+    | some places => filled.filterMap fun (key, value) => ((words.zip places).lookup (withoutPlaces key)).bind fun x => (typed x value).map (key, x, ·)
+    | none => []
+  hidden program.statements m.funcs ++ program.functions.flatMap fun f => hidden [f.body] (codes (inForms f.key))
 
 /-- A constant's value as a term: only words and texts are kept so. -/
 instance : ToExpr Language.Forms.Value where
@@ -492,8 +515,9 @@ elab "compiled_functions " name:ident file:str : command => do
   let exported : List (String × globalidx × String) := m.exports.filterMap fun e => match e.externidx_, e.name_.splitOn ": " with
     | .GLOBAL x, word :: type => some (word, x, ": ".intercalate type)
     | _, _ => none
-  let hidden := hiddenShares m program (exported.map fun (word, x, _) => (word, x)) fun place =>
-    ((classes.find? (·.2.place = place)).map fun (word, _) => Ty.record word) <|> (lists.find? (·.2.place = place)).map fun (item, _) => Ty.list item
+  let a_text := texts.head?.bind fun (_, x) => match m.globals[x.toNat]? with | some (.mk (.mk _ (.reftype (.REF _ (.typeuse (._IDX place))))) _) => some place | _ => none
+  let hidden := hiddenShares m program (exported.map fun (word, x, _) => (word, x)) (fun shared => (names.filter (·.1 = shared)).filterMap fun (_, place) => m.funcs[place - taken]?) named fun place =>
+    if a_text = some place then some .text else ((classes.find? (·.2.place = place)).map fun (word, _) => Ty.record word) <|> (lists.find? (·.2.place = place)).map fun (item, _) => Ty.list item
   let shared (key : String) : Option (String × Sharing) := match exported.lookup (withoutPlaces key) with
     | some (held, type) => (named type).map fun type => (key, ⟨held, none, type⟩)
     | none => (hidden.lookup key).map (fun (held, type) => (key, ⟨held, none, type⟩)) <|> do
