@@ -196,7 +196,7 @@ def page_deploys(folder):
     check("and the program before it answers, with the library it had", asked("paged", "/visits"), (200, "1"))
     check("a program without the library it needs is told so", sent("alone", program), lambda got: got[0] == 400 and "library.wasm" in got[1])
     check("a word this machine's wax lacks is named", deployed([program.replace(b"fd_write", b"fd_wrote"), library], "lacking"), lambda got: got[0] == 400 and "fd_wrote" in got[1])
-    check("both count towards the limit", deployed([program, library + bytes((4 << 20) - len(library))])[0], 413)
+    check("both count towards the limit", daemon_asked("POST", f"/native/deploy?name=paged&program={len(program)}", DOMAIN, headers={"Authorization": "Bearer warp.alice", "Content-Length": str((4 << 20) + 1)})[0], 413)
     check("the program is removed with its library", deploy(folder.parent / "alice", "--remove", "paged")[0], 0)
 
 
