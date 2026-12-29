@@ -2146,6 +2146,11 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     intro pins d state s locals stack rest final outcome low ready good h
     have same := carries.operator _ _ _ known
     exact (ih low ready good h).from (.same ready) (fun give => .cons (same _ _ _ give.ends) .nil) (fun stop => (same _ _ _ stop.ends).stops fun value same => Stops.no_value (value := value) (same ▸ stop)) rfl
+  | sieved _ ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    have same {program state subject patterns results after ending} (goes : Language.Forms.Ends program state (.sifts subject (patterns.map .whole) results) after ending) : Language.Forms.Ends program state (.fits subject patterns results) after ending :=
+      ⟨goes.1, goes.2.imp fun depth is => (Language.Forms.run_sieved depth state).trans is⟩
+    exact (ih low ready good h).from (.same ready) (fun give => .cons (same give.ends) .nil) (fun stop => (same stop.ends).stops fun value same => Stops.no_value (value := value) (same ▸ stop)) rfl
   | call first known ih => exact ih.calling carries calls .call known first.grows
   | hand _ known same free ih => exact ih.handing carries .call known same free
   | apply_own first known ih => exact ih.calling carries calls .apply known first.grows

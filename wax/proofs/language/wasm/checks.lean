@@ -418,6 +418,12 @@ def aimed (wanting : List Ty → Bool → List Label → Slots → List Form →
     | _ => none
   | types, last, labels, slots, forms, code => wanting types last labels slots forms code
 
+/-- A match of sieves whose subject is read: its local is set and the arms follow. -/
+def reads_sifting (m : Module) (size : Nat) (self : Bool → List Label → Slots → List Form → List instr → Option Read) (last : Bool) (labels : List Label) (sieves : List Sieve) (results : List Form) : Option Read → Option Read
+  | some ([of], between, .LOCAL_SET place :: code) => if of ≠ .nothing ∧ between.unused place ∧ place.toNat < size then
+      (reads_sifted m size self last labels place of between sieves results code).map fun (type, rest) => ([type], between, rest) else none
+  | _ => none
+
 /-- What the functions of one name take: the copies of one function take the same. -/
 def takenBy (signatures : List Signature) : List Ty := (signatures.head?.map (·.takes)).getD []
 /-- A call: a constant's value in its place, a word's meaning in its place, or the function called. -/
@@ -540,23 +546,10 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
       | _ => none
     | [.tried body key handler], code => (reads_tried m size self last labels slots body key handler code).map fun (type, rest) => ([type], slots, rest)
     | [.fits subject patterns results], code => match self false labels slots [subject] code with
-      | some ([of], between, .LOCAL_SET place :: code) =>
-        if of ≠ .nothing ∧ between.unused place ∧ place.toNat < size then
-          match choice_of m.toPlaces of place patterns code with
-          | some result => match reads_arms m.toPlaces size self last place of result between [] labels patterns results code with
-            | some (types, rest) =>
-              let type := types.foldr Ty.joined .never
-              if (∀ one ∈ types, type.or_never one) ∧ (type = .never ∨ patterns.length = 1 ∨ result.toList.length = type.size) then some ([type], between, rest) else none
-            | none => none
-          | none => none
-        else none
       | some ([.enum enum], between, .STRUCT_GET none _ 0 :: .CONST (.I32 first) :: rest) =>
         if numbers_all m.cases enum first patterns results = true then (after_code [.BINOP (.inn .I32) (.int .SUB), widen] rest).map fun rest => ([.small 32], between, rest) else none
-      | _ => none
-    | [.sifts subject sieves results], code => match self false labels slots [subject] code with
-      | some ([of], between, .LOCAL_SET place :: code) => if of ≠ .nothing ∧ between.unused place ∧ place.toNat < size then
-          (reads_sifted m size self last labels place of between sieves results code).map fun (type, rest) => ([type], between, rest) else none
-      | _ => none
+      | read => reads_sifting m size self last labels (patterns.map .whole) results read
+    | [.sifts subject sieves results], code => reads_sifting m size self last labels sieves results (self false labels slots [subject] code)
     | [.loop condition body], .BLOCK (._RESULT none) [.LOOP (._RESULT none) inside] :: rest => match self false (.arm :: .arm :: labels) slots [condition] inside with
       | some ([.truth], between, .TESTOP (.inn .I32) .EQZ :: .BR_IF out :: inside) =>
         /- a loop its body never leaves is read as such, and the code after it is never reached -/
@@ -1096,6 +1089,20 @@ theorem reads_sifted_compiled {m : Module} {self : Bool → List Label → Slots
     obtain ⟨arms, used, rfl, rfl, rfl, stand, all⟩ := reads_sifts_compiled ih read
     exact ⟨_, arms, _, used, _, rfl, rfl, stand, id, fun no => by rw [← type_is, no]; rfl, all, fun arm member => fits.1 _ (List.mem_map_of_mem member), fits.2⟩
 
+theorem reads_sifting_compiled {m : Module} {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self) (h : reads_sifting m size self last labels sieves results (self false labels slots [subject] code) = some (types, after, rest)) :
+    ∃ type used, types = [type] ∧ code = used ++ rest ∧ Compiled m size gives last labels slots [.sifts subject sieves results] [type] used after := by
+  unfold reads_sifting at h
+  split at h <;> try cases h
+  next inner =>
+  split at h <;> try cases h
+  next is =>
+  simp only [Option.map_eq_some_iff] at h
+  obtain ⟨⟨_, _⟩, read, same⟩ := h
+  cases same
+  obtain ⟨first, rfl, first_is⟩ := ih inner
+  obtain ⟨result, arms, full, used, _, rfl, rfl, stand, whole, nothing_left, all, types, size_is⟩ := reads_sifted_compiled ih read
+  exact ⟨_, _, rfl, (List.append_assoc first (_ :: used) _).symm, .sifts first_is is.1 is.2.1 is.2.2 stand whole nothing_left all types size_is⟩
+
 set_option maxHeartbeats 1000000 in
 theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size gives self) (each : ∀ types, Reads m size gives (wanting types)) : Reads m size gives (reads_one m wants size gives own self wanting) := by
     intro last labels slots forms code types after rest h
@@ -1267,8 +1274,7 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       cases is
       obtain ⟨used, same, compiled⟩ := reads_tried_compiled ih read
       exact ⟨used, same, compiled⟩
-    · split at h <;> try cases h
-      rotate_left
+    · split at h
       · next inner =>
         split at h <;> try cases h
         next all =>
@@ -1278,35 +1284,10 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
         obtain ⟨first, rfl, first_is⟩ := ih inner
         rw [after_code_is tail]
         exact ⟨first ++ number_code _ _, by rw [List.append_assoc]; rfl, .numbering first_is all⟩
-      next inner =>
-      split at h <;> try cases h
-      next is =>
-      split at h <;> try cases h
-      split at h <;> try cases h
-      next read =>
-      dsimp only at h
-      generalize List.foldr _ _ _ = type at h
-      split at h <;> cases h
-      next fits =>
-      obtain ⟨first, rfl, first_is⟩ := ih inner
-      obtain ⟨arms, used, rfl, rfl, rfl, stand, all⟩ := reads_arms_compiled ih read
-      have types : ∀ arm ∈ arms, type.or_never arm.type := fun arm member => fits.1 _ (List.mem_map_of_mem member)
-      refine ⟨_, (List.append_assoc first (_ :: used) _).symm, ?_⟩
-      rcases fits.2 with never | one | same
-      · exact .fits first_is is.1 is.2.1 is.2.2 stand all types (.inl never)
-      · obtain ⟨other, same⟩ := sized type
-        exact .fits first_is is.1 is.2.1 is.2.2 (stand.lone one other) all types (.inr same)
-      · exact .fits first_is is.1 is.2.1 is.2.2 stand all types (.inr same)
-    · split at h <;> try cases h
-      next inner =>
-      split at h <;> try cases h
-      next is =>
-      simp only [Option.map_eq_some_iff] at h
-      obtain ⟨⟨_, _⟩, read, same⟩ := h
-      cases same
-      obtain ⟨first, rfl, first_is⟩ := ih inner
-      obtain ⟨result, arms, full, used, _, rfl, rfl, stand, whole, nothing_left, all, types, size_is⟩ := reads_sifted_compiled ih read
-      exact ⟨_, (List.append_assoc first (_ :: used) _).symm, .sifts first_is is.1 is.2.1 is.2.2 stand whole nothing_left all types size_is⟩
+      obtain ⟨_, used, rfl, same, compiled⟩ := reads_sifting_compiled ih h
+      exact ⟨used, same, .sieved compiled⟩
+    · obtain ⟨_, used, rfl, same, compiled⟩ := reads_sifting_compiled ih h
+      exact ⟨used, same, compiled⟩
     · split at h <;> try cases h
       next inner =>
       dsimp only at h

@@ -259,6 +259,8 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       Sifts { m.toSieving with called } size place of result between full labels sieves arms code → (full = true → complete m.cases (Sieve.allApart sieves) of = true) → (full = false → type = .nothing) →
       (∀ arm ∈ arms, Compiled m size gives last arm.labels arm.slots [arm.result] [arm.type] arm.code arm.after) → (∀ arm ∈ arms, type.or_never arm.type) → (type = .never ∨ result.toList.length = type.size) →
       Compiled m size gives last labels slots [.sifts subject sieves (arms.map (·.result))] [type] (one ++ .LOCAL_SET place :: code) between
+  /-- a match of patterns alone is one of sieves that each ask a whole pattern -/
+  | sieved : Compiled m size gives last labels slots [.sifts subject (patterns.map .whole) results] [type] code after → Compiled m size gives last labels slots [.fits subject patterns results] [type] code after
   | numbering : Compiled m size gives false labels slots [subject] [.enum enum] one between → numbers_all m.cases enum lowest patterns results = true →
       Compiled m size gives last labels slots [.fits subject patterns results] [.small 32] (one ++ number_code base lowest) between
   | loop : Compiled m size gives false (.arm :: .arm :: labels) slots [condition] [.truth] one between →
@@ -479,7 +481,7 @@ theorem Compiled.grows (h : Compiled m size gives last labels slots forms types 
   | apply _ _ _ _ _ _ _ ih _ => exact ih
   | count _ _ _ _ _ _ ih _ => exact ih
   | row _ _ _ _ _ _ _ _ ih | bare _ _ _ ih | fitted _ _ ih | digits _ _ _ ih => exact ih
-  | numbering _ _ ih | narrowed _ ih | crossed _ _ ih | unmeant _ _ ih | foreign _ ih | itself _ ih | alike _ ih | named _ _ _ _ ih | whether_int _ _ ih | held_int _ _ ih | helped _ _ ih | counted _ ih | listed _ _ _ _ ih | equal _ _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
+  | sieved _ ih | numbering _ _ ih | narrowed _ ih | crossed _ _ ih | unmeant _ _ ih | foreign _ ih | itself _ ih | alike _ ih | named _ _ _ _ ih | whether_int _ _ ih | held_int _ _ ih | helped _ _ ih | counted _ ih | listed _ _ _ _ ih | equal _ _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
   | raise _ _ ih | same _ _ ih | joined _ _ ih | told _ _ ih | hand_told _ _ _ _ ih | boxed _ _ _ ih | missing _ ih | opened _ _ _ ih | found _ _ ih | there _ _ _ ih => exact ih
   | word _ _ ih | worded _ _ ih | reread _ ih | halved _ ih | whole _ ih | signed _ ih | taken _ _ _ _ _ _ ih | small _ _ _ ih | letters _ _ ih | letter _ _ _ _ _ _ ih | view _ _ _ _ _ _ _ ih => exact ih
   | call _ _ ih | closure _ _ _ _ _ ih | apply_own _ _ ih | hand_own _ _ _ _ ih => exact ih
