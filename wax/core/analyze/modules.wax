@@ -47,7 +47,10 @@ clashes_refused(modules: list<Module>) := for later in 2 to #modules {
 }
 /* The definitions a name stands for where code writes it: a class two used modules each declare is refused there,
    unless a nearer definition hides both. */
-named_once(name: Node, named: list<Definition>) as list<Definition> := if #declaring_modules(named) < 2 then named else refused(name, "${declaring_modules(named).join(" and ")} both define ${name}: rename one")
+named_once(name: Node, named: list<Definition>) as list<Definition> := {
+	modules = declaring_modules(named)
+	if #modules < 2 then named else refused(name, "${modules.join(" and ")} both define ${name}: write ${modules.map(module => "${module}.${name}").join(" or ")}")
+}
 # The used modules declaring a class of this name, where no nearer definition has it.
 declaring_modules(named: list<Definition>) as list<text> := named.filter(definition => definition.kind == DefinitionKind.Record and definition.depth == MODULE_DEPTH and named#1.depth == MODULE_DEPTH).map(definition => file_module_name(file_of(definition.definer) ?? ""))
 # An earlier module defines a word identically if the definitions are alike and their code reads alike.
