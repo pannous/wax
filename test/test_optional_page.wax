@@ -97,3 +97,6 @@ check("a bool the name was just given is read by its value", if off then "on" el
 check("a loop that empties the name ends, the name then missing", emptied(4), ø)
 last_long(words: list<text>) as text := { found: text? = ø; for word in words { if #word > 1 { found = word } }; found ?? "none" }
 check("a name given a value in a loop's round may still be missing after it", [last_long(["a", "bb"]), last_long(["a"])], ["bb", "none"])
+letter_given: codepoint? = codepoint("a")
+letter_missing: codepoint? = ø
+check("an optional codepoint is shown, given or missing", [show(letter_given), show(letter_missing)], ["\"a\"", "ø"])
