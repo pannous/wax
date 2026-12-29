@@ -1435,15 +1435,18 @@ theorem one_part_more {holds : Nat → Prop} {count : Nat} (before : ∀ part, p
 /-- How many parts a module's functions are read in: the kernel keeps what it has worked out until a theorem's end, so one theorem about them all takes too much room. -/
 def READ_IN_PARTS : Nat := 8
 open Lean in
-/-- `theorem name : compiles exported side.places side.entries`, its functions read part by part. -/
-macro "compiled_by_parts " name:ident " : " side:ident : command => do
+syntax "compiled_by_parts " ident " : " ident (" without " ident)? : command
+/-- `theorem name : compiles exported side.places side.entries`, its functions read part by part; `without keys`: of `exported.without keys`, whose functions of these keys are not read. -/
+macro_rules
+  | `(compiled_by_parts $name : $side $[without $out]?) => do
   let of_side (part : Name) := mkIdentFrom side (side.getId ++ part)
-  let exported := mkIdentFrom name `exported
+  let whole := mkIdentFrom name `exported
+  let program ← match out with | some out => `(Program.without $whole $out) | none => `($whole)
   let part_name (part : Nat) := mkIdentFrom name (name.getId.appendAfter s!"_{part}")
   let parts := Array.range READ_IN_PARTS
-  let each ← parts.mapM fun part => `(theorem $(part_name part) : compiled_part $exported $(of_side `places) $(of_side `entries) READ_IN_PARTS $(quote part) = true := by decide +kernel)
-  let whole ← parts.foldlM (init := ← `(fun _ below => absurd below (Nat.not_lt_zero _))) fun before part => `(one_part_more $before $(part_name part))
-  return ⟨mkNullNode (each.push (← `(theorem $name : compiles $exported $(of_side `places) $(of_side `entries) = true := compiles_in_parts READ_IN_PARTS (by decide) (by decide +kernel) $whole)))⟩
+  let each ← parts.mapM fun part => `(theorem $(part_name part) : compiled_part $program $(of_side `places) $(of_side `entries) READ_IN_PARTS $(quote part) = true := by decide +kernel)
+  let every ← parts.foldlM (init := ← `(fun _ below => absurd below (Nat.not_lt_zero _))) fun before part => `(one_part_more $before $(part_name part))
+  return ⟨mkNullNode (each.push (← `(theorem $name : compiles $program $(of_side `places) $(of_side `entries) = true := compiles_in_parts READ_IN_PARTS (by decide) (by decide +kernel) $every)))⟩
 
 /-- The functions stand in a store as the module declares them. -/
 def Installed (functions : Array funcinst) (m : moduleinst) (entries : List Entry) : Prop :=

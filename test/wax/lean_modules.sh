@@ -22,6 +22,8 @@ alone=()  # the modules that take so much memory that nothing is built beside th
 wasmpi="$tree/data/lean/wasmpi/.lake/build/lib/lean"
 [ -d "$wasmpi" ] || wasmpi=/opt/wax-toolchain/wasmpi
 wasm_checked=$([ -f "$wasmpi/WasmPi/Execution/Modules.olean" ] && echo yes)
+# the rest of a test speaks of emitted wasm: without its semantics it ends here, red
+wasm_needed() { [ "$wasm_checked" ] || { check "the theorems about the emitted wasm" "NOT CHECKED: no built WasmPi at $wasmpi" "checked"; exit "$failures"; }; }
 modules="$folder/modules"
 mkdir -p "$modules"
 cp "$language"/{host,forms,forms_apart,unset,forms_meet,keys}.lean "$modules/"
@@ -31,6 +33,12 @@ cp "$language"/{host,forms,forms_apart,unset,forms_meet,keys}.lean "$modules/"
 forms_module() {
 	forms_exported "$1" >"$folder/$1.forms.lean" || exit 1
 	{ echo 'import forms'; cat "$folder/$1.forms.lean"; } >"$modules/${2:-$1_forms}.lean"
+}
+# a program's emitted module, <program>.mod.wasm; the kernel files it uses are the ones beside the compiler, so the types module and
+# the program share one copy of them, as in the export
+module_emitted() {
+	sed "s|\"\.\./\.\./|\"$(dirname "$wax")/wax-seed/|" "$language/$1.wax" >"$modules/$1.wax"
+	(cd "$modules" && "$wax" build --wasm --whole-library "$1.wax") >"$modules/$1.said" 2>&1
 }
 # every module of the folder built after those it imports; what Lean says of one is in <module>.said
 modules_built() (
