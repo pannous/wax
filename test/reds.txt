@@ -3,11 +3,9 @@ test_agnostic_wanted.wax: example:
 test_ampersand_wanted.wax: & between two functions composes them in reading order
 test_char_wanted.wax: # sets a character safely
 test_char_wanted.wax: replaced#2 = 'β'
-test_charged_wanted.wax: global reads the variable as it is when called
 test_charged_wanted.wax: in braces : gives data and := a getter
 test_charged_wanted.wax: interpret runs a block fully
 test_charged_wanted.wax: o = {s1: a+b, s2 := a+b}
-test_charged_wanted.wax: def read_global(): global squared_global; squared_global*squared_global
 test_class_wanted.wax: a field given a value declares its default
 test_class_wanted.wax: an instance built by position reads by position
 test_class_wanted.wax: class Animal { name: "?" }
@@ -61,7 +59,6 @@ test_return_wanted.wax: to calculate number a, number b as real:
 test_string_wanted.wax: names.upper is upper names
 test_subtype_lists_wanted.wax: an any's value as an optional subtype is the value
 test_universe_wanted.wax: the type of a proposition is Prop
-wax/test_cli_wanted.wax: an error in the debug build mode names its file and line
 wax/test_effects.wax: a function whose effects are asked early is still computed by a law
 wax/test_kernel_pitfalls_wanted.wax: a host operation does not unfold in a proof
 wax/test_kernel_pitfalls_wanted.wax: a proof is not taken out of an any
