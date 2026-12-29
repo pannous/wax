@@ -216,8 +216,9 @@ theorem _root_.Language.Kernel.LicensedBlock.checked (settled : world.Settled) (
   refine ⟨h, frame.parameters ++ shape.others entered_, keys_are, ?_, ?_⟩
   · refine ⟨?_, fun at_ key is => ?_, fun at_ low => (bares at_ (keys_are ▸ low)).1, fun at_ low => (bares at_ (keys_are ▸ low)).2⟩
     · obtain ⟨one, two, apart⟩ := List.nodup_append.mp distinct
-      have at_place : ∀ (at_ : Nat) (low : at_ < (shape.others entered_).length), ∃ inside : (shape.places false)[at_]'(List.length_map (as := shape.places false) _ ▸ low) < entered_.length, (shape.others entered_)[at_] = entered_[(shape.places false)[at_]'(List.length_map (as := shape.places false) _ ▸ low)] := fun at_ low => by
-        have low_ : at_ < (shape.places false).length := List.length_map (as := shape.places false) _ ▸ low
+      have there_are : (shape.others entered_).length = (shape.places false).length := List.length_map _
+      have at_place : ∀ (at_ : Nat) (low : at_ < (shape.others entered_).length), ∃ inside : (shape.places false)[at_]'(there_are ▸ low) < entered_.length, (shape.others entered_)[at_] = entered_[(shape.places false)[at_]'(there_are ▸ low)] := fun at_ low => by
+        have low_ : at_ < (shape.places false).length := there_are ▸ low
         have inside_ : (shape.places false)[at_] < entered_.length := by have := Shape.places_low (own := false) ⟨at_, low_⟩; simp only [Fin.getElem_fin] at this; simp only [entered_, List.length_map]; omega
         exact ⟨inside_, by simp only [Shape.others, List.getElem_map]; rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem inside_]; rfl⟩
       refine List.nodup_append.mpr ⟨one, List.nodup_iff_pairwise_ne.mpr (List.pairwise_iff_getElem.mpr fun i j low low' less => ?_), fun key among other among' => ?_⟩
