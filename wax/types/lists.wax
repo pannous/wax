@@ -160,6 +160,7 @@ unique(xs: list<T>) as list<T> := {
 	for x in xs { out.add(f(x)) }
 	out
 }
+@on_items(xs) map(xs: list<T>, f: (T) -> ø) := each(xs, f)
 # a function run on each item in turn: `xs.each(x => acc.add(x))`, giving its results where it has them (wiki/each.md)
 @on_items(xs) each(xs: list<T>, f: (T) -> ø) := { for x in xs { f(x) } }
 @on_items(xs) each(xs: list<T>, f: (T) -> U) as list<U> := xs.map(f)
