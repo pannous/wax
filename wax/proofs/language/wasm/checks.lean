@@ -61,7 +61,7 @@ def Module.missing (m : Module) (wants : List Ty) (place : typeidx) : Option Ty 
 /-- The type of a list's items, by its struct and the items it is made of: one that is wanted here, or the first. -/
 def Module.listing (m : Module) (wants : List Ty) (place : typeidx) (types : List Ty) : Option Ty :=
   let holds (item : Ty) : Bool := Ty.all_fit types (List.replicate types.length item)
-  (wants.findSome? fun | .list item => if m.struct (.list item) = some place ∧ holds item then some item else none | _ => none) <|>
+  (wants.findSome? fun | .list item | .optional (.list item) => if m.struct (.list item) = some place ∧ holds item then some item else none | _ => none) <|>
     (m.lists.find? fun (item, made) => made.place = place ∧ holds item).map (·.1)
 
 theorem either {one other : Option α} (h : (one.orElse fun _ => other) = some value) : one = some value ∨ other = some value := by
@@ -409,17 +409,28 @@ theorem tabled_is {read : List instr → Option Read} (h : tabled m read code = 
     obtain ⟨rfl, slot, among, before, rfl⟩ := fits
     exact ⟨one.1, one.2, slot - one.2, _, _, _, _, List.mem_of_find?_eq_some placed, closing, known, by rw [Nat.add_sub_cancel' before]; exact among, rfl, inner, rfl⟩
   · rw [if_neg closing] at h; cases h
+/-- Forms read one after the other, each for the type that is wanted of it where it stands: a list written there is one of that type. -/
+def aimed (wanting : List Ty → Bool → List Label → Slots → List Form → List instr → Option Read) : List Ty → Bool → List Label → Slots → List Form → List instr → Option Read
+  | types, _, labels, slots, form :: next :: forms, code => match wanting (types.take 1) false labels slots [form] code with
+    | some ([type], between, code) => match aimed wanting (types.drop 1) false labels between (next :: forms) code with
+      | some (types, after, code) => some (type :: types, after, code)
+      | none => none
+    | _ => none
+  | types, last, labels, slots, forms, code => wanting types last labels slots forms code
+
+/-- What the functions of one name take: the copies of one function take the same. -/
+def takenBy (signatures : List Signature) : List Ty := (signatures.head?.map (·.takes)).getD []
 /-- A call: a constant's value in its place, a word's meaning in its place, or the function called. -/
-def reads_call (m : Module) (gives : Ty) (own self : Bool → List Label → Slots → List Form → List instr → Option Read) (last : Bool) (labels : List Label) (slots : Slots) (key : String) (forms : List Form) (code : List instr) : Option Read :=
+def reads_call (m : Module) (gives : Ty) (own self : Bool → List Label → Slots → List Form → List instr → Option Read) (wanting : List Ty → Bool → List Label → Slots → List Form → List instr → Option Read) (last : Bool) (labels : List Label) (slots : Slots) (key : String) (forms : List Form) (code : List instr) : Option Read :=
   match m.constant key, forms, (m.operator key forms).bind fun form => own last labels slots [form] code with
   | some form, [], _ => match own false labels slots [form] code with
     | some ([type], after, rest) => if after = slots then some ([type], slots, rest) else none
     | _ => calling gives last labels (m.functions key) (self false labels slots [] code)
   | _, _, some ([type], after, rest) => some ([type], after, rest)
-  | _, forms, _ => calling gives last labels (m.functions key) (self false labels slots forms code)
+  | _, forms, _ => calling gives last labels (m.functions key) (aimed wanting (takenBy (m.functions key)) false labels slots forms code)
 
-/-- One form read with its code, the forms in it by `self`, by `own` where the size of an int counts; none where the code is another. -/
-def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self : Bool → List Label → Slots → List Form → List instr → Option Read)
+/-- One form read with its code, the forms in it by `self`, by `own` where the size of an int counts, by `wanting` where types are wanted of them; none where the code is another. -/
+def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self : Bool → List Label → Slots → List Form → List instr → Option Read) (wanting : List Ty → Bool → List Label → Slots → List Form → List instr → Option Read)
     (last : Bool) (labels : List Label) (slots : Slots) (forms : List Form) (code : List instr) : Option Read :=
     match forms, code with
     | [], code => some ([], slots, code)
@@ -455,7 +466,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
       | _, _ => none
     | [.record word fields forms], code => match m.classes.lookup word with
       | some made => match made.started code with
-        | some code => match self false labels slots forms code with
+        | some code => match aimed wanting made.parts false labels slots forms code with
           | some (types, after, .STRUCT_NEW place :: rest) =>
             if fields = made.fields ∧ made.fields.Nodup ∧ made.fields.length = made.parts.length ∧ Ty.all_fit types made.parts ∧ place = made.place ∧ ∀ type ∈ made.parts, type ≠ .nothing then
               some ([.record word], after, rest) else none
@@ -661,7 +672,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
             | _ => none
           else none
         | _, _ => none
-      | some ([.inner key], _, _) => calling gives last labels (m.signed (.keeping key)) (self false labels slots (function :: arguments) code)
+      | some ([.inner key], _, _) => calling gives last labels (m.signed (.keeping key)) (aimed wanting (takenBy (m.signed (.keeping key))) false labels slots (function :: arguments) code)
       | _ => none
     | [.prim operation forms], code => if operation ∈ Language.Forms.naming then reads_named m (own false labels) slots operation forms code else if operation ∈ Language.Forms.unmeant then reads_unmeant (own false labels) slots operation forms code else match m.crossing operation forms.length with
       | some (type, crossing) => match reads_narrow (own false labels) slots forms code with
@@ -684,7 +695,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
         | some type => (after_code [row.machine] (machine :: rest)).map fun rest => ([type], after, rest)
         | none => none
       | _, _ => none
-    | [.call key forms], code => reads_call m gives own self last labels slots key forms code
+    | [.call key forms], code => reads_call m gives own self wanting last labels slots key forms code
     | _, _ => none
 
 /-- Whether this is the number the other value is. -/
@@ -723,15 +734,17 @@ theorem reads_silent_is (h : reads_silent m slots forms = some (types, after, re
   split at h <;> cases h
   next quiet => exact ⟨rfl, .silent quiet⟩
 
-def reads (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) : Nat → Bool → List Label → Slots → List Form → List instr → Option Read
-  | 0, _, _, _, _, _ => none
-  | fuel + 1, last, labels, slots, forms, code => match keeping m fuel forms code with
-    | some (keep, form, _, inside, rest) => match (reads m wants size gives fuel false (.arm :: labels) slots [form] inside).map plain with
+def reads_for (m : Module) (size : Nat) (gives : Ty) : Nat → List Ty → Bool → List Label → Slots → List Form → List instr → Option Read
+  | 0, _, _, _, _, _, _ => none
+  | fuel + 1, wants, last, labels, slots, forms, code => match keeping m fuel forms code with
+    | some (keep, form, _, inside, rest) => match (reads_for m size gives fuel wants false (.arm :: labels) slots [form] inside).map plain with
       | some ([type], _, [.GLOBAL_SET held, .CONST (.I32 1), .GLOBAL_SET filled, .GLOBAL_GET again]) => if type = kept_type keep.value ∧ held = keep.held ∧ filled = keep.filled ∧ again = keep.held then some ([type], slots, rest) else none
       | _ => none
-    | none => match reads_one m wants size gives (reads m wants size gives fuel) (fun last labels slots forms code => (reads m wants size gives fuel last labels slots forms code).map plain) last labels slots forms code with
+    | none => match reads_one m wants size gives (reads_for m size gives fuel wants) (fun last labels slots forms code => (reads_for m size gives fuel wants last labels slots forms code).map plain)
+        (fun wanted last labels slots forms code => (reads_for m size gives fuel (wanted ++ wants) last labels slots forms code).map plain) last labels slots forms code with
       | some read => some (past_end read)
       | none => reads_silent m slots forms
+abbrev reads (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (fuel : Nat) : Bool → List Label → Slots → List Form → List instr → Option Read := reads_for m size gives fuel wants
 
 /-- What this reads is compiled. -/
 def Reads (m : Module) (size : Nat) (gives : Ty) (self : Bool → List Label → Slots → List Form → List instr → Option Read) : Prop :=
@@ -948,8 +961,27 @@ theorem calling_compiled {self : Bool → List Label → Slots → List Form →
   · obtain ⟨first, rfl, first_is⟩ := ih inner
     exact ⟨first ++ [_], by simp, .hand (.fitted fits first_is) member same free⟩
 
-theorem reads_call_compiled {own self : Bool → List Label → Slots → List Form → List instr → Option Read} (own_ih : Reads m size gives own) (ih : Reads m size gives self)
-    (h : reads_call m gives own self last labels slots key forms code = some (types, after, rest)) :
+theorem aimed_reads {wanting : List Ty → Bool → List Label → Slots → List Form → List instr → Option Read} (each : ∀ types, Reads m size gives (wanting types)) : ∀ types, Reads m size gives (aimed wanting types) := by
+  intro types last labels slots forms
+  induction forms generalizing types last slots with
+  | nil => intro _ _ _ _ h; unfold aimed at h; exact each _ h
+  | cons form forms ih =>
+    intro _ _ _ _ h
+    unfold aimed at h
+    split at h
+    · next is =>
+      cases is
+      split at h <;> try cases h
+      next one =>
+      split at h <;> cases h
+      next two =>
+      obtain ⟨first, rfl, first_is⟩ := each _ one
+      obtain ⟨next, rfl, next_is⟩ := ih _ two
+      exact ⟨_, (List.append_assoc ..).symm, .cons first_is next_is⟩
+    · exact each _ h
+
+theorem reads_call_compiled {own self : Bool → List Label → Slots → List Form → List instr → Option Read} {wanting : List Ty → Bool → List Label → Slots → List Form → List instr → Option Read} (own_ih : Reads m size gives own) (ih : Reads m size gives self) (each : ∀ types, Reads m size gives (wanting types))
+    (h : reads_call m gives own self wanting last labels slots key forms code = some (types, after, rest)) :
     ∃ used, code = used ++ rest ∧ Compiled m size gives last labels slots [.call key forms] types used after := by
   unfold reads_call at h
   split at h
@@ -967,7 +999,7 @@ theorem reads_call_compiled {own self : Bool → List Label → Slots → List F
     obtain ⟨form, known, inner⟩ := Option.bind_eq_some_iff.mp found
     obtain ⟨first, rfl, first_is⟩ := own_ih inner
     exact ⟨first, rfl, .word known first_is⟩
-  exact calling_compiled ih h
+  exact calling_compiled (aimed_reads each _) h
 
 theorem reads_bound_compiled {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self) (h : reads_bound { m.toSieving with called } size self last labels subject of slots sieve form code = some (type, rest)) :
     ∃ names inside left used after, code = names ++ used ++ rest ∧ binds { m.toSieving with called } size sieve.apart of [subject] [.LOCAL_GET subject] slots (locals_set code) = some (names, inside, left) ∧ Compiled m size gives last labels inside [form] [type] used after := by
@@ -1065,7 +1097,7 @@ theorem reads_sifted_compiled {m : Module} {self : Bool → List Label → Slots
     exact ⟨_, arms, _, used, _, rfl, rfl, stand, id, fun no => by rw [← type_is, no]; rfl, all, fun arm member => fits.1 _ (List.mem_map_of_mem member), fits.2⟩
 
 set_option maxHeartbeats 1000000 in
-theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size gives self) : Reads m size gives (reads_one m wants size gives own self) := by
+theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size gives self) (each : ∀ types, Reads m size gives (wanting types)) : Reads m size gives (reads_one m wants size gives own self wanting) := by
     intro last labels slots forms code types after rest h
     unfold reads_one at h
     split at h
@@ -1126,7 +1158,7 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       split at h <;> cases h
       next is =>
       obtain ⟨rfl, apart, sizes, fits, rfl, some_values⟩ := is
-      obtain ⟨first, rfl, first_is⟩ := ih inner
+      obtain ⟨first, rfl, first_is⟩ := aimed_reads each _ inner
       obtain rfl := started_is begun
       exact ⟨_ ++ (first ++ [_]), by simp, .record known apart sizes some_values (.fitted fits first_is)⟩
     · split at h <;> try cases h
@@ -1477,9 +1509,9 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
         obtain ⟨used, rfl, compiled⟩ := ih given
         exact ⟨first ++ .LOCAL_SET _ :: .LOCAL_GET _ :: .STRUCT_GET none _ 1 :: (used ++ [_, _, _]), by simp, .apply first_is known closing unused inside fresh (.fitted fits compiled)⟩
       obtain ⟨given, signature, tail, inner, member, fits, ⟨rfl, rfl⟩ | ⟨rfl, same, free, rfl, rfl⟩⟩ := calling_is h
-      · obtain ⟨first, rfl, first_is⟩ := ih inner
+      · obtain ⟨first, rfl, first_is⟩ := aimed_reads each _ inner
         exact ⟨first ++ [_], by simp, .apply_own (.fitted fits first_is) member⟩
-      · obtain ⟨first, rfl, first_is⟩ := ih inner
+      · obtain ⟨first, rfl, first_is⟩ := aimed_reads each _ inner
         exact ⟨first ++ [_], by simp, .hand_own (.fitted fits first_is) member same free⟩
     · split at h
       · next known => exact reads_named_is own_ih known h
@@ -1536,16 +1568,16 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       obtain ⟨first, rfl, first_is⟩ := own_ih inner
       rw [after_code_is head]
       exact ⟨first ++ [_], by simp, .bare first_is known none_fails⟩
-    · exact reads_call_compiled own_ih ih h
+    · exact reads_call_compiled own_ih ih each h
     · cases h
 
 theorem reads_compiled : ∀ fuel, Reads m size gives (reads m wants size gives fuel) := by
   intro fuel
-  induction fuel with
+  induction fuel generalizing wants with
   | zero => intro _ _ _ _ _ _ _ _ h; cases h
   | succ fuel ih =>
     intro last labels slots forms code types after rest h
-    unfold reads at h
+    unfold reads reads_for at h
     split at h
     · next keeps =>
       obtain ⟨rfl, member, one, number, rfl⟩ := keeping_is keeps
@@ -1564,12 +1596,12 @@ theorem reads_compiled : ∀ fuel, Reads m size gives (reads m wants size gives 
     unfold past_end at is
     split at is
     · cases is
-      obtain ⟨used, rfl, compiled⟩ := reads_one_compiled ih ih.plain one
+      obtain ⟨used, rfl, compiled⟩ := reads_one_compiled ih ih.plain (fun _ => ih.plain) one
       exact ⟨used ++ [.UNREACHABLE], by simp, .dead compiled⟩
     · cases is
-      obtain ⟨used, rfl, compiled⟩ := reads_one_compiled ih ih.plain one
+      obtain ⟨used, rfl, compiled⟩ := reads_one_compiled ih ih.plain (fun _ => ih.plain) one
       exact ⟨used ++ [.RETURN], by simp, .dead compiled⟩
-    · subst is; exact reads_one_compiled ih ih.plain one
+    · subst is; exact reads_one_compiled ih ih.plain (fun _ => ih.plain) one
 
 /-! ### A module's functions at once -/
 

@@ -778,7 +778,9 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let adapters_named : Std.HashMap String (List (Nat × funcidx × func)) := adapters.foldr (init := {}) fun (word, one) there => there.insert word (one :: there.getD word [])
   let alike := program.functions.map fun f => (f.key, withoutPlaces f.key)
   let keeping : Std.HashMap String (List String) := program.functions.foldr (init := {}) fun f there => (once_each ((closedIn f.body).map (·.1))).foldl (init := there) fun there key => there.insert key (inForms f.key :: there.getD key [])
-  let nothing_kept := (typesOf m).findIdx? (· matches .SUB _ _ (.STRUCT [])) |>.map UInt32.ofNat
+  let types_there := (typesOf m).toArray
+  /- the struct of a function that keeps nothing: of the empty ones the one the code makes -/
+  let nothing_kept := m.funcs.findSome? fun f => seek (fun | .STRUCT_NEW x :: _ => if types_there[x.toNat]? matches some (.SUB _ _ (.STRUCT [])) then some x else none | _ => none) f.body
   let Found := (String × Closure) × Option (String × Kind) × List Entry
   let first_own (one : Found) : Nat := (one.1.2.owns.head?.map (·.place.toNat)).getD 0
   let known (key : String) (names_kept : List String) : List Found := ((do
