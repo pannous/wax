@@ -16,7 +16,7 @@ A plain copy of the list beside the tree is no way around it: the recursor would
 
 What the instances have to show:
 
-- **A container.** `Branching.itself` for a block with nestable parameters: MetaLean is given the plain parameters and the nestable ones apart, and the fields that are of a nestable one are positive, with nothing shown (`FieldElim.skip`). MetaLean lets such fields be taken of a value and make it up (`FieldSig.Nonrecursive.input`), so pairs lose nothing. It numbers them after the plain ones: where a pair has one of these before a plain field, `Pattern.Numbered` fails, and that parameter is to stay a plain one.
+- **A container.** Which of its parameters are nestable is an `Opening` (opened_types.lean), and that MetaLean may declare it so is proven (`Said.block_right`). Left is `Branching.itself` for it: MetaLean is given the plain parameters and the nestable ones apart, and the fields that are of a nestable one are positive, with nothing shown (`FieldElim.skip`). MetaLean lets such fields be taken of a value and make it up (`FieldSig.Nonrecursive.input`), so pairs lose nothing. It numbers them after the plain ones: where a pair has one of these before a plain field, `Pattern.Numbered` fails, and that parameter is to stay a plain one.
 - **A nested block.** The plain block's text is `Branching.Text` as it is; the word of an added type is the container's at its arguments, that of its cases the container's cases, and `kind_inj` holds as each argument names the block at its parameters: only for added types a case asks for.
 
 ## Added types no case asks for
