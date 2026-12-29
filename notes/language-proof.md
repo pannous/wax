@@ -28,6 +28,7 @@ A finished run is taken apart instruction by instruction (`runs.lean`, `instruct
 code is computed (`straight.lean`), the rows of int arithmetic follow (`guards.lean`, `calls.lean`, `rows.lean`).  
 `standing.lean` says which wasm value stands for which value of the forms: an instance is an object by its place, the  
 forms' k-th object being the store's k-th struct of a class's type. `patterns.lean` tests and opens a match's patterns,  
+`sieves.lean` those that ask for a list's items or look inside wrappers,  
 `records.lean` makes structs and writes their fields, `arrays.lean`, `spans.lean` and `helpers.lean` do the lists (a list  
 is a span of a shared array), `slices.lean` cuts them, `closures.lean` makes and opens function values, `texts.lean`  
 makes texts and reads their bytes, `bits.lean` the shifts and bit operations, and `compiled.lean` says which code stands for which form. A proof by the height of the run closes the circle of calls  
@@ -178,10 +179,8 @@ lemma of its own on top of the reused rules.
 4. `Checks` form by form: records and lists, `match`, `try`, loops, function values, then tasks, until the module of  
    `wax verify` passes. Whether Lean's kernel can evaluate it there is measured first; compiled evaluation is disclosed.  
    Its forms (`forms_exported.wax` on `wax/prove/verify.wax`) are about 14,600 functions of 7 MB beside 2.7 MB of packed  
-   library text, which is no UTF-8 and needs a literal of bytes. No task is in them. About 1,000 matches have no  
-   form: some 530 with a pattern that takes a list apart, most a case holding a list of three, which reads the heap as no  
-   pattern of the forms does; the others with a pattern of a `Node`'s case, which the emitter tries on the node inside its  
-   `Meta` wrappers. Smaller gaps: 74 literals that are no int, 6 tries whose handler takes any value, and 6  
+   library text, which is no UTF-8 and needs a literal of bytes. No task is in them. Patterns that take a list  
+   apart or look for a `Node`'s case inside its `Meta` wrappers are sieves (`sieves.lean`). Gaps: 74 literals that are no int, 6 tries whose handler takes any value, and 6  
    tests of a type that is a plain one by another name (`hex`, `binary`).  
    Of about 100 operations, those without a meaning yet: a box tested for the type of its value (its export names each  
    sort that passes), casts, the name of a function, `same_object`, the host's files, clock and arguments, and the floats.  
