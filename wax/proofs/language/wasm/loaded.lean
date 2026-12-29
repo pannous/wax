@@ -212,7 +212,7 @@ structure Half (numbers : layout.Numbers mine other functions first) (m : module
   joining : Joined functions m places
 theorem Half.serves {numbers : layout.Numbers mine other functions first} (half : layout.Half numbers m places)
     (slow : ∀ ints, room = .machine ints → ∀ row : Row, row.bitwise = false → (layout.heap numbers).Slow ints m row (places.slow row))
-    (digits : ∀ place, places.digits = some place → ∃ ints, room = .machine ints ∧ (layout.heap numbers).Counts m place ints ∧ ∀ n ∈ places.large, n ∈ ints)
+    (digits : ∀ place, places.digits = some place → ∃ ints, room = .machine ints ∧ (layout.heap numbers).Counts m place ints ∧ ∀ n ∈ places.large, n ∈ ints ∧ Spellable n.natAbs)
     (equal : ∀ place, places.equal = some place → (layout.heap numbers).Equates m place) : (layout.heap numbers).Serves m places room where
   toFinds := half.starts.finds
   toNamed := half.named
@@ -242,27 +242,34 @@ theorem Half.alike {one two : layout.Numbers mine other functions first} (same :
 /-- A slow word of the program is the runtime's function for its row. -/
 def Answered (program runtime : Places) (entries : List Entry) : Prop := ∀ row : Row, row.bitwise = false → ∃ key signature, carried row = some key ∧
   signature ∈ (moduleOf Language.Forms.exported runtime entries).functions key ∧ signature.place = program.slow row ∧ signature.takes = [.int, .int] ∧ signature.gives = if row.compares then .truth else .int
+/-- The function at this place is the runtime's reading of a number's digits. -/
+def DigitsRead (runtime : Places) (entries : List Entry) (place : funcidx) : Prop := ∃ signature ∈ (moduleOf Language.Forms.exported runtime entries).functions (key% "int_of_digits (text) -> int"),
+  signature.place = place ∧ signature.takes = [.text] ∧ signature.gives = .int
 /-- The program's half has all that is asked of a heap: its slow words are the runtime's functions, which do the operations of ints. -/
 theorem program_serves {kept : List Int} {program run : Places} {entries : List Entry} (allowed : Allowed kept) (apart : ∀ address, mine.has address → ¬ other.has address)
     (check : compiles Language.Forms.exported run entries = true) (installed : Installed functions m entries) (alone : run.equal = none ∧ run.digits = none) (answered : Answered program run entries)
     (half : layout.Half (runtime (mine := mine) (other := other) (functions := functions) (first := first)) m run)
     (own : layout.Half (machine (first := first) (functions := functions) kept apart) m program)
-    (digits : ∀ place, program.digits = some place → (layout.heap (machine (first := first) (functions := functions) kept apart)).Counts m place kept ∧ ∀ n ∈ program.large, n ∈ kept)
+    (digits : ∀ place, program.digits = some place → DigitsRead run entries place ∧ ∀ n ∈ program.large, n ∈ kept ∧ Spellable n.natAbs)
     (compares : ∀ place, program.equal = some place → Compares functions m (moduleOf Language.Forms.exported run entries) place) :
     (layout.heap (machine (first := first) (functions := functions) kept apart)).Serves m program (.machine kept) := by
   have carries := fun start => compiles_carries (room := .words) check installed ((half.alike (one := runtime) (two := runtime_from start) rfl).serves (fun _ is => by cases is) (fun _ is => by rw [alone.2] at is; cases is) fun _ is => by rw [alone.1] at is; cases is)
+  have stands : ∀ {key signature}, signature ∈ (moduleOf Language.Forms.exported run entries).functions key → ∃ address, m.FUNCS[signature.place.toNat]? = some address := by
+    intro key signature known
+    simp only [moduleOf] at known
+    split at known <;> try cases known
+    obtain ⟨⟨_, _, f⟩, member, rfl⟩ := List.mem_map.mp known
+    obtain ⟨address, _, _, _, at_address, _⟩ := installed _ _ _ (List.mem_filter.mp member).1
+    exact ⟨address, at_address⟩
   exact own.serves (fun ints is row plain => by
     cases is
     obtain ⟨key, signature, is, known, place, takes, gives⟩ := answered row plain
-    have there : ∃ address, m.FUNCS[signature.place.toNat]? = some address := by
-      simp only [moduleOf] at known
-      split at known <;> try cases known
-      obtain ⟨⟨_, _, f⟩, member, rfl⟩ := List.mem_map.mp known
-      obtain ⟨address, _, _, _, at_address, _⟩ := installed _ _ _ (List.mem_filter.mp member).1
-      exact ⟨address, at_address⟩
-    obtain ⟨address, at_address⟩ := there
+    obtain ⟨address, at_address⟩ := stands known
     rw [← place]
-    exact slow_is allowed carries is at_address known takes gives) (fun place is => ⟨kept, rfl, digits place is⟩) fun place is => equates carries (compares place is)
+    exact slow_is allowed carries is at_address known takes gives) (fun place is => by
+    obtain ⟨⟨signature, known, rfl, takes, gives⟩, all⟩ := digits place is
+    obtain ⟨address, at_address⟩ := stands known
+    exact ⟨kept, rfl, digits_are allowed carries at_address known takes gives, all⟩) fun place is => equates carries (compares place is)
 rests_on program_serves
 end Layout
 end Language.Wasm

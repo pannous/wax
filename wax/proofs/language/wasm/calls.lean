@@ -351,9 +351,12 @@ def Heap.Computes (m : moduleinst) (x : funcidx) (asked : Int → Int → Prop) 
     Within d (s, own) (under ++ pushed [int64 two, int64 one] ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) after outcome →
       ∃ (s' : Memory) (v : val), heap.Quiet s s' ∧ right a b s' v ∧ Within d (s', own) (under ++ [val_to_instr v]) rest after outcome
 
+/-- What the digits of a number may be at most for the runtime's own reading of them to be proven: 63 of them. -/
+def Spellable (n : Nat) : Prop := n < 10 ^ 63
+instance {n : Nat} : Decidable (Spellable n) := inferInstanceAs (Decidable (_ < _))
 /-- The function at this place gives the number whose digits it is called with, where it is one of these ints. -/
 def Heap.Counts (m : moduleinst) (x : funcidx) (ints : List Int) : Prop :=
-  ∃ address, m.FUNCS[x.toNat]? = some address ∧ ∀ {d} {s : Memory} {own under v type rest after outcome} {n : Nat}, d ≤ 2 ^ 62 → (n : Int) ∈ ints → heap.ready s → heap.text s v (toString n) →
+  ∃ address, m.FUNCS[x.toNat]? = some address ∧ ∀ {d} {s : Memory} {own under v type rest after outcome} {n : Nat}, d ≤ 2 ^ 62 → (n : Int) ∈ ints → Spellable n → heap.ready s → heap.text s v (toString n) →
     Within d (s, own) (under ++ pushed [v] ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) after outcome →
       ∃ (s' : Memory) (word : u64), heap.Quiet s s' ∧ heap.holds s' word n ∧ Within d (s', own) (under ++ pushed [int64 word]) rest after outcome
 

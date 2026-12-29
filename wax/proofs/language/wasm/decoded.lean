@@ -428,20 +428,24 @@ partial def fillsOf : List instr → List globalidx
 /-- The variables no export names, each with its global and type: the program's statements and its functions fill them in the order the emitted code does, two of one word
     in the same global. A wrong guess compiles nothing, for the checker reads every use of them. -/
 def hiddenShares (m : module_) (program : Program) (exported : List (String × globalidx)) (codes : String → List func) (named : String → Option Ty) (struct : typeidx → Option Ty) : List (String × globalidx × Ty) :=
-  let typed (x : globalidx) : Language.Forms.Form → Option Ty := fun value => (match value with
+  let made : Language.Forms.Form → Option Ty := fun
     | .call key _ => (headed key).bind fun (_, _, gives) => named gives
     | .record word _ _ => some (.record word)
-    | _ => none) <|> match m.globals[x.toNat]? with
+    | _ => none
+  let kept (x : globalidx) : Option Ty := match m.globals[x.toNat]? with
     | some (.mk (.mk _ (.reftype (.REF _ (.typeuse (._IDX place))))) _) => struct place
     | some (.mk (.mk _ (.numtype (.inn .I64))) _) => some .int
     | some (.mk (.mk _ (.numtype (.inn .I32))) _) => some .truth
     | _ => none
+  let agreed (x : globalidx) (value : Language.Forms.Form) : Bool := match made value, kept x with
+    | some made, some kept => made = kept
+    | _, _ => true
   let hidden (forms : List Language.Forms.Form) (codes : List func) : List (String × globalidx × Ty) :=
     let filled := (forms.flatMap filledIn).filter fun (key, _) => (exported.lookup (withoutPlaces key)).isNone
     let words := (filled.map fun (key, _) => withoutPlaces key).eraseDups
-    let places := (codes.map fun f => (fillsOf f.body).filter fun x => !exported.any (·.2 = x)).filter fun places => places.length ≥ words.length ∧ !words.isEmpty
+    let places := (codes.map fun f => (fillsOf f.body).filter fun x => !exported.any (·.2 = x)).filter fun places => places.length ≥ words.length ∧ !words.isEmpty ∧ filled.all fun (key, value) => ((words.zip places).lookup (withoutPlaces key)).all (agreed · value)
     match places.head? with
-    | some places => filled.filterMap fun (key, value) => ((words.zip places).lookup (withoutPlaces key)).bind fun x => (typed x value).map (key, x, ·)
+    | some places => filled.filterMap fun (key, value) => ((words.zip places).lookup (withoutPlaces key)).bind fun x => (made value <|> kept x).map (key, x, ·)
     | none => []
   hidden program.statements m.funcs ++ program.functions.flatMap fun f => hidden [f.body] (codes (inForms f.key))
 
@@ -617,8 +621,8 @@ elab "compiled_functions " name:ident file:str out:(left_out_names)? : command =
     let slow := Expr.lam `row row (mkAppN (mkConst ``Row.rec [1]) (#[.lam `row row (mkConst ``funcidx) .default] ++ cases.toArray ++ #[.bvar 0])) .default
     let write (part : Name) (places : Places) := defined (part ++ `places) (mkConst ``Places) (mkAppN (mkConst ``Places.mk) #[slow, toExpr places.texts, toExpr places.built, toExpr places.spelling, toExpr places.literals, toExpr places.outward, toExpr places.raise, toExpr places.catching, toExpr places.digits, toExpr places.large, toExpr places.equal, toExpr places.join, toExpr places.cases, toExpr places.classes, toExpr places.lists, toExpr places.refusals, toExpr places.bounds, toExpr places.wants, toExpr places.kept, toExpr places.shared, toExpr places.closures, toExpr places.closing, toExpr places.base, toExpr places.table, toExpr places.kinds, toExpr places.boxes, toExpr places.root])
     write name.getId places
-    /- the two halves of a module that keeps big ints: the runtime, which is what its slow words call, with the variables and constants that code reads, and the program -/
-    let slows := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder].map places.slow
+    /- the two halves of a module that keeps big ints: the runtime, which is what its slow words and the reading of a number's digits call, with the variables and constants that code reads, and the program -/
+    let slows := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder].map places.slow ++ places.digits.toList
     if slows.all fun x => entries.any fun (_, signature, _) => signature.place = x then
       let runs := reached (fun x => m.funcs[x.toNat - taken]?) [] slows
       let reads := (runs.filterMap fun x => m.funcs[x.toNat - taken]?).flatMap fun f => everywhere (fun | .GLOBAL_GET x => some x | _ => none) f.body
