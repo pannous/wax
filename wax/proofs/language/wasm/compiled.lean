@@ -191,8 +191,7 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | written : m.spelling = some made → m.literals.lookup t = some x → n.toNat = t.toUTF8.size → Compiled m size gives last labels slots [.text t] [.text] (text_code made x n) slots
   | raise : Compiled m size gives false labels slots forms [.text] code after → m.raise = some place →
       Compiled m size gives last labels slots [.prim "raise_text" forms] [.never] (code ++ [.CALL place]) after
-  | built : m.cases.lookup word = some made → forms.mapM literal = some parts → m.built.lookup (word, parts) = some x →
-      Compiled m size gives last labels slots [.case word forms] [.enum made.enum] [.GLOBAL_GET x] slots
+  | built : prebuilt form = some one → one.type m.cases m.closures = some type → m.built.lookup one = some x → Compiled m size gives last labels slots [form] [type] [.GLOBAL_GET x] slots
   | made : m.cases.lookup word = some made → (∀ type ∈ made.parts, type ≠ .nothing) → Compiled m size gives false labels slots forms made.parts code after →
       Compiled m size gives last labels slots [.case word forms] [.enum made.enum] (.CONST (.I32 made.tag) :: (code ++ [.STRUCT_NEW made.place])) after
   /-- a new instance, its fields' values in the class's order -/
@@ -473,6 +472,13 @@ theorem literals_give {forms : List Form} : ∀ {parts}, forms.mapM literal = so
     · exact .number
     · exact .truth
     · exact .text
+theorem prebuilt_gives (is : prebuilt form = some one) {state : State} : Give program state [form] state [one.value] := by
+  unfold prebuilt at is
+  split at is <;> try cases is
+  · simp only [Option.map_eq_some_iff] at is
+    obtain ⟨parts, are, rfl⟩ := is
+    exact .cons (.case (literals_give are)) .nil
+  · exact .cons (.function (values := []) rfl) .nil
 
 /-- A statement's value leaves the stack. -/
 theorem drops (stands : Stands heap s type value vs) (h : Within d (s', ⟨locals, m⟩) (pushed (([] ++ vs) ++ stack)) (dropped type ++ rest) after outcome) :

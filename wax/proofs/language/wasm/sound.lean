@@ -1036,14 +1036,14 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     obtain ⟨quiet, is⟩ := written_quiet (t := t) ready spelled items_is place_is size_is
     have h := written_ends (stack := stack) arrays structs at_data there rfl (by rw [size_is, _root_.Wasm.ByteArray.toList_eq_data_toList]; rfl) h
     exact .inl ⟨state, _, locals, _, [_], .cons .text .nil, .cons (.text is) .nil, quiet.later, good.quiet quiet, h⟩
-  | built known parts fixed =>
+  | built is typed fixed =>
     intro pins d state s locals stack rest final outcome _ ready good h
-    obtain ⟨address, kept, at_address, at_kept, stands⟩ := carries.serves.built _ _ _ fixed s ready
+    obtain ⟨address, kept, at_address, at_kept, stands⟩ := carries.serves.built _ _ fixed s ready
     obtain ⟨under, held, between, given, shape, ⟨got, found, rfl, rfl, rfl⟩, h⟩ := follows.ends rfl rfl h
     simp only [global_z, at_address, Option.bind_eq_bind, Option.bind_some, at_kept, Option.some.injEq] at found
     subst found
     rw [List.append_nil] at shape
-    exact .inl ⟨state, s, locals, _, [kept.VALUE], .cons (.case (literals_give parts)) .nil, (stands _ (carries.serves.cases ▸ known)).all, .same ready, good, by
+    exact .inl ⟨state, s, locals, _, [kept.VALUE], prebuilt_gives is, (stands _ (carries.serves.cases ▸ carries.serves.closures ▸ typed)).all, .same ready, good, by
       rw [List.singleton_append, pushed_cons, shape]; exact values_within (values_cons (val_to_instr_is_val _) values_nil) h⟩
   | @made word shaped labels slots forms code _ last known some_values _ ih =>
     intro pins d state s locals stack rest final outcome low ready good h
