@@ -677,6 +677,7 @@ elab "compiled_functions " name:ident file:str : command => do
   /- refused for its own code, not for a function it calls -/
   let own := (entries.filter fun one => !Entry.right program places entries one).map (·.1) ++ (places.closures.filter fun (key, made) => !made.right program places entries key).map (·.1)
   let (places, entries) := accepted program (loosened program places entries) entries
+  let places := { places with built := places.built.filter fun | (.function key, _) => (places.closures.lookup key).isSome | _ => true }
   let all := all ++ (chosen.flatMap (·.2.2)).filter fun (key, _) => key ≠ handing ∧ (all.lookup key).isNone
   logInfo m!"compiled right: {(program.functions.filter fun f => (entries.lookup f.key).isSome).length} of the program's {program.functions.length} functions, {(program.functions.filter fun f => (all.lookup f.key).isSome).length} of them over types known here{"".intercalate (all.map fun (key, _) => if (entries.lookup key).isSome then s!"\n  {inForms key}" else s!"\n  not {inForms key}{if own.contains key then ": its own code" else ""}")}"
   let short_of (key : String) := short.getD key key

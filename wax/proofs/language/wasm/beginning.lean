@@ -3,18 +3,17 @@
 import program_read
 import whole
 import halves
+import leaving
 namespace Language.Wasm
 open _root_.Wasm Language.Forms
 variable [Hosted]
 set_option linter.unusedSectionVars false
 set_option maxRecDepth 100000
 whole_module emitted "program.mod.wasm"
+module_remains remains "program.mod.wasm"
 
 /-! ### What its start leaves -/
 
-/-- A store of the two functions the module takes from its host and nothing else. -/
-def host_store (one other : funcinst) : store := { FUNCS := #[one, other], TAGS := #[], GLOBALS := #[], MEMS := #[], TABLES := #[], DATAS := #[], ELEMS := #[], STRUCTS := #[], ARRAYS := #[], EXNS := #[] }
-abbrev host_functions : List externaddr := [.FUNC 0, .FUNC 1]
 variable (one other : funcinst)
 /-- The host's two functions, at the addresses the module is given them from. -/
 structure Served (one other : funcinst) : Prop where
@@ -22,18 +21,24 @@ structure Served (one other : funcinst) : Prop where
   exits : other.CODE = .host ()
   first : Hosted.function 0 = some "fd_write"
   second : Hosted.function 1 = some "proc_exit"
-theorem leaves_some : (leaves (host_store one other) emitted.whole host_functions).isSome = true := by computed
+theorem types_written : types_right emitted.whole.types = true := by computed
+noncomputable def beginner : func := ((emitted.whole.start_.bind fun start => emitted.whole.funcs[start.funcidx_.toNat - 2]?)).getD ⟨0, [], []⟩
+noncomputable abbrev store_with (unseen : Unseen) (leavings : Leavings) : store := unseen.store (host_store one other) emitted.whole leavings
+noncomputable abbrev begun_module (unseen : Unseen) : moduleinst := unseen.module (host_store one other) emitted.whole host_functions
+theorem start_halfway (unseen : Unseen) : begin_ (written_types emitted.whole.types) (begun_module one other unseen) (store_with one other unseen (remains.before emitted.whole)) (beginner.body.take remains.half) = some (store_with one other unseen remains.halfway, []) := by computed
+theorem start_ends (unseen : Unseen) : begin_ (written_types emitted.whole.types) (begun_module one other unseen) (store_with one other unseen (remains.before emitted.whole)) beginner.body = some (store_with one other unseen remains, []) :=
+  begin_parts (n := remains.half) (of_decide_eq_true (by computed)) (start_halfway one other unseen) (by computed)
 /-- The store after the start, and the module in it. -/
-noncomputable abbrev left : store × moduleinst := (leaves (host_store one other) emitted.whole host_functions).get (leaves_some one other)
-theorem got {o : Option (α × β)} (h : o.isSome = true) : o = some ((o.get h).1, (o.get h).2) := (Option.some_get h).symm
-theorem left_is : leaves (host_store one other) emitted.whole host_functions = some ((left one other).1, (left one other).2) := got _
+noncomputable abbrev left : store × moduleinst :=
+  ((unseen_of (host_store one other) emitted.whole host_functions).store (host_store one other) emitted.whole remains, (unseen_of (host_store one other) emitted.whole host_functions).module (host_store one other) emitted.whole host_functions)
+theorem left_is : leaves (host_store one other) emitted.whole host_functions = some ((left one other).1, (left one other).2) :=
+  leaves_written (f := beginner) types_written (by computed) (by computed) (by computed) (by computed) (fun _ => by computed) (by computed) fun unseen => start_ends one other unseen
 theorem program_startable : startable emitted.whole 2 = true := by computed
 /-- Each finished run of the module's instantiation leaves it, or traps as the table did not grow. -/
 theorem program_loaded {steps : Nat} {start stop : config} {result : result} (loads : Instantiate (host_store one other) emitted.whole host_functions start) (run : Takes steps start stop) (final : stop.2 = result_to_instrs result) :
-    result = .TRAP ∨ (stop.1 = ((left one other).1, ⟨#[], (left one other).2⟩) ∧ result = .VALS []) := leaves_is loads (left_is one other) program_startable run final
+    result = .TRAP ∨ (stop.1 = ((left one other).1, ⟨#[], (left one other).2⟩) ∧ result = .VALS []) := leaves_is loads (left_is one other) types_written program_startable run final
 rests_on program_loaded
 
-theorem types_written : types_right [] emitted.whole.types = true := by computed
 theorem program_shapes : shapes_written (written_types emitted.whole.types) module.program.places = true := by computed
 theorem runtime_shapes : shapes_written (written_types emitted.whole.types) module.runtime.places = true := by computed
 /-- Where the module has a text's struct and the array of its bytes. -/

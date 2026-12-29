@@ -319,38 +319,55 @@ theorem Loaded.expands {sources : List subtype} {all : List deftype} {x : Nat} {
 def members : type_ → List subtype | ⟨.REC sts⟩ => sts
 /-- The types a module writes, one after the other. -/
 def written_types (types : List type_) : List subtype := types.flatMap members
-/-- All of them are written rightly: each group is checked among those up to its end. -/
-def types_right (sources : List subtype) : List type_ → Bool
-  | [] => decide (sources.length < 2 ^ 32)
-  | t :: rest => (members t).zipIdx.all (fun (st, j) => well_written (sources ++ members t) (sources.length + (members t).length) (sources.length + j) st) && types_right (sources ++ members t) rest
+/-- These types, which stand from a place on among all that are written, are written rightly: each group names types up to its end. -/
+def right_from (sources : List subtype) (place : Nat) : List type_ → Bool
+  | [] => decide (place < 2 ^ 32)
+  | t :: rest => (members t).zipIdx.all (fun (st, j) => well_written sources (place + (members t).length) (place + j) st) && right_from sources (place + (members t).length) rest
+/-- All of a module's types are written rightly. -/
+def types_right (types : List type_) : Bool := right_from (written_types types) 0 types
 
-theorem types_right_few : ∀ {types : List type_} {sources : List subtype}, types_right sources types = true → sources.length < 2 ^ 32 := by
+theorem right_few : ∀ {types : List type_} {place : Nat}, right_from sources place types = true → place < 2 ^ 32 := by
   intro types
   induction types with
-  | nil => intro sources check; exact of_decide_eq_true check
+  | nil => intro place check; exact of_decide_eq_true check
   | cons t rest ih =>
-    intro sources check
-    simp only [types_right, Bool.and_eq_true] at check
-    have := ih check.2
-    simp at this; omega
+    intro place check
+    simp only [right_from, Bool.and_eq_true] at check
+    have := ih check.2; omega
+/-- What comes after a type says nothing of it. -/
+theorem written_among (check : well_written (sources ++ later) count place st = true) (before : place ≤ sources.length) : well_written sources count place st = true := by
+  obtain ⟨final, supers, ct⟩ := st
+  simp only [well_written, Bool.and_eq_true] at check ⊢
+  refine ⟨check.1, List.all_eq_true.mpr fun tu member => ?_⟩
+  have := List.all_eq_true.mp check.2 tu member
+  unfold extends_ at this ⊢
+  split at this
+  · next y =>
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at this ⊢
+    rw [List.getElem?_append_left (by omega)] at this
+    exact this
+  · cases this
 /-- The types a module is loaded with are the ones it writes. -/
-theorem types_loaded {types : List type_} (check : types_right [] types = true) : Loaded (written_types types) (alloctypes types) := by
-  suffices all : ∀ {types : List type_} {sources : List subtype} {earlier : List deftype}, types_right sources types = true → Loaded sources earlier → Loaded (sources ++ written_types types) (alloctypes.go earlier types) by
-    have := all check (earlier := []) ⟨rfl, by simp, by simp⟩
+theorem types_loaded {types : List type_} (check : types_right types = true) : Loaded (written_types types) (alloctypes types) := by
+  suffices all : ∀ {types : List type_} {sources : List subtype} {earlier : List deftype}, right_from (sources ++ written_types types) sources.length types = true → Loaded sources earlier → Loaded (sources ++ written_types types) (alloctypes.go earlier types) by
+    have := all (sources := []) check (earlier := []) ⟨rfl, by simp, by simp⟩
     cases types <;> simpa [alloctypes, written_types, alloctypes.go] using this
   intro types
   induction types with
   | nil => intro sources earlier _ loaded; simpa [written_types, alloctypes.go] using loaded
   | cons t rest ih =>
     intro sources earlier check loaded
-    simp only [types_right, Bool.and_eq_true] at check
+    simp only [right_from, Bool.and_eq_true] at check
     obtain ⟨⟨sts⟩⟩ := t
-    have more := loaded.more (sts := sts) fun j st at_ => List.all_eq_true.mp check.1 (st, j) (List.mem_zipIdx_iff_getElem?.mpr at_)
-    have few := types_right_few check.2
-    have := ih check.2 more
+    have whole : sources ++ written_types (⟨.REC sts⟩ :: rest) = (sources ++ sts) ++ written_types rest := by simp [written_types, members]
+    rw [whole] at check ⊢
+    have more := loaded.more (sts := sts) fun j st at_ => written_among (List.all_eq_true.mp check.1 (st, j) (List.mem_zipIdx_iff_getElem?.mpr at_)) (by
+      have := (List.getElem?_eq_some_iff.mp at_).1; simp; omega)
+    have few := right_few check.2
+    have := ih (by simpa [members] using check.2) more
     simp only [alloctypes.go]
     rw [group_is (by rw [loaded.size]; simpa [members] using few) fun st member => by
       have := more.inside st (List.mem_append_right _ member); rwa [List.length_append, ← loaded.size] at this]
-    simpa [written_types, members, List.append_assoc] using this
+    exact this
 rests_on types_loaded
 end Language.Wasm

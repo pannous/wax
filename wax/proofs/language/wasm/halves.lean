@@ -193,7 +193,7 @@ theorem function_there_ {sources : List subtype} {m : moduleinst} (loaded : Load
   have known : m.TYPES[x.toNat]? = some type := by simpa using known
   exact ⟨type, _, _, known, (function_is loaded check known).choose_spec.choose_spec⟩
 /-- A function written so raises the text it is given. -/
-theorem raising_from {s s' : store} {module : module_} {m : moduleinst} {eas : List externaddr} (is : leaves s module eas = some (s', m)) (types : types_right [] module.types = true) {x : funcidx} {place q : typeidx} {thrown : tagidx}
+theorem raising_from {s s' : store} {module : module_} {m : moduleinst} {eas : List externaddr} (is : leaves s module eas = some (s', m)) (types : types_right module.types = true) {x : funcidx} {place q : typeidx} {thrown : tagidx}
     (own : (funcsxa eas).length ≤ x.toNat) (written : module.funcs[x.toNat - (funcsxa eas).length]? = some ⟨place, [], [.LOCAL_GET 0, .LOCAL_GET 0, .THROW thrown]⟩)
     (takes : function_written (written_types module.types) place 1 gives = true) (tag : (tag_z (s', ⟨#[], m⟩) thrown).bind (as_deftype ·.TYPE) = m.TYPES[q.toNat]?)
     (tagged : function_written (written_types module.types) q 2 0 = true) (by_first : thrown = 0 := by rfl) : Layout.Raising s'.FUNCS m s' x := by
@@ -212,7 +212,7 @@ theorem raising_from {s s' : store} {module : module_} {m : moduleinst} {eas : L
   exact ⟨address, _, a, _, place, 0, tag, tag_type, b, c, at_address, found, rfl, expands, rfl, at_tag, is_type, tag_expands, at_own.trans (by simp [Layout.first_tag, show m.TAGS[0]? = some own_tag from at_own])⟩
 rests_on raising_from
 /-- A module that catches by its first tag, in blocks of a type written so, catches what is raised. -/
-theorem catching_from {s s' : store} {module : module_} {m : moduleinst} {eas : List externaddr} {places : Places} (is : leaves s module eas = some (s', m)) (types : types_right [] module.types = true)
+theorem catching_from {s s' : store} {module : module_} {m : moduleinst} {eas : List externaddr} {places : Places} (is : leaves s module eas = some (s', m)) (types : types_right module.types = true)
     (check : (match places.catching with | some (x, place) => x == 0 && (m.TAGS[0]?).isSome && function_written (written_types module.types) place 0 2 | none => true) = true) : Layout.Catching m places := by
   intro x place known
   simp only [known, Bool.and_eq_true, beq_iff_eq] at check
@@ -225,7 +225,7 @@ theorem catching_from {s s' : store} {module : module_} {m : moduleinst} {eas : 
     | [a, b], _ => exact ⟨a, b, rfl⟩
   exact ⟨by simp [Layout.first_tag, at_own], type, a, b, at_type, expands⟩
 /-- A function of the module is there with the code written for it. -/
-theorem coded_from {s s' : store} {module : module_} {m : moduleinst} {eas : List externaddr} (is : leaves s module eas = some (s', m)) (types : types_right [] module.types = true) {x : funcidx} {place : typeidx} {declared : List local_} {code : List instr}
+theorem coded_from {s s' : store} {module : module_} {m : moduleinst} {eas : List externaddr} (is : leaves s module eas = some (s', m)) (types : types_right module.types = true) {x : funcidx} {place : typeidx} {declared : List local_} {code : List instr}
     (own : (funcsxa eas).length ≤ x.toNat) (written : module.funcs[x.toNat - (funcsxa eas).length]? = some ⟨place, declared, code⟩)
     (takes : function_written (written_types module.types) place taken given = true) : Coded s'.FUNCS m x taken given declared.length code := by
   obtain ⟨address, type, at_address, found, known⟩ := left_function is own written
@@ -237,7 +237,7 @@ def compared (signatures : Module) (declared : List local_) (code : List instr) 
   match reads signatures [] (2 + declared.length) .truth 1000 true [] (entered 0 [Layout.firstText, Layout.secondText] [.text, .text]) [Kernel.Runtime.comparing] code with
   | some ([type], _, []) => decide (Ty.truth.or_never type.plain)
   | _ => false
-theorem compares_from {s s' : store} {module : module_} {m : moduleinst} {eas : List externaddr} {signatures : Module} (is : leaves s module eas = some (s', m)) (types : types_right [] module.types = true) {x : funcidx} {place : typeidx} {declared : List local_} {code : List instr}
+theorem compares_from {s s' : store} {module : module_} {m : moduleinst} {eas : List externaddr} {signatures : Module} (is : leaves s module eas = some (s', m)) (types : types_right module.types = true) {x : funcidx} {place : typeidx} {declared : List local_} {code : List instr}
     (own : (funcsxa eas).length ≤ x.toNat) (written : module.funcs[x.toNat - (funcsxa eas).length]? = some ⟨place, declared, oneText ++ code⟩)
     (takes : function_written (written_types module.types) place 2 1 = true) (check : compared signatures declared code = true) : Layout.Compares s'.FUNCS m signatures x := by
   obtain ⟨address, type, at_address, found, known⟩ := left_function is own written
@@ -334,7 +334,7 @@ structure Comes (own : frame) (under rest : List instr) (d : Nat) (final : _root
 /-- Each call of the function that runs a program's statements comes past the first of them, which make the runtime's variables, to a store in which the
     program's heap is ready, with nothing made and no big int kept. -/
 theorem Begins.opened {s s' : store} {module : module_} {eas : List externaddr} {program runtime : Places} {entries : List Entry} (begins : Begins s' m program runtime) (is : leaves s module eas = some (s', m))
-    (types : types_right [] module.types = true) (check : compiles exported runtime entries = true) (installed : Installed s'.FUNCS m entries) (alone : runtime.equal = none ∧ runtime.digits = none)
+    (types : types_right module.types = true) (check : compiles exported runtime entries = true) (installed : Installed s'.FUNCS m entries) (alone : runtime.equal = none ∧ runtime.digits = none)
     (half : ∀ numbers : begins.layout.Numbers begins.other begins.mine s'.FUNCS s'.fresh.turned, begins.layout.Half numbers m runtime)
     {x : Nat} {place : typeidx} {locals : List local_} {body further : List instr} (own_ : (funcsxa eas).length ≤ x) (there : module.funcs[x - (funcsxa eas).length]? = some ⟨place, locals, body⟩)
     (takes : function_written (written_types module.types) place 0 0 = true) {form : Form} {read : Ty} {after : Slots} {fuel : Nat}
@@ -366,7 +366,7 @@ theorem Begins.opened {s s' : store} {module : module_} {eas : List externaddr} 
 /-- And so the run of the whole program comes to what its other statements do, begun with nothing made: they give their value and the run goes on after the
     call, or they stop or raise and so does the run. -/
 theorem Begins.ran {s s' : store} {module : module_} {eas : List externaddr} {program runtime : Places} {entries mine : List Entry} (begins : Begins s' m program runtime) (is : leaves s module eas = some (s', m))
-    (types : types_right [] module.types = true) (check : compiles exported runtime entries = true) (installed : Installed s'.FUNCS m entries) (alone : runtime.equal = none ∧ runtime.digits = none)
+    (types : types_right module.types = true) (check : compiles exported runtime entries = true) (installed : Installed s'.FUNCS m entries) (alone : runtime.equal = none ∧ runtime.digits = none)
     (half : ∀ numbers : begins.layout.Numbers begins.other begins.mine s'.FUNCS s'.fresh.turned, begins.layout.Half numbers m runtime)
     {x : Nat} {place : typeidx} {locals : List local_} {body further : List instr} (own_ : (funcsxa eas).length ≤ x) (there : module.funcs[x - (funcsxa eas).length]? = some ⟨place, locals, body⟩)
     (takes : function_written (written_types module.types) place 0 0 = true) {form others : Form} {read type' : Ty} {after last : Slots} {fuel fuel' : Nat}

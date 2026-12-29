@@ -178,10 +178,7 @@ theorem initial_is {z z' : state} (is : initial e = some v) (h : Eval_expr z e z
   unfold initial at is
   split at is
   · cases is; exact one_left (one_more (stack := []) h)
-  · cases is
-    obtain ⟨under, held, between, given, shape, ⟨rfl, rfl, rfl⟩, h⟩ := follows.ends rfl rfl h
-    obtain rfl : under = [] := by simpa using shape.symm
-    exact one_left (one_more (v := .ref .REF_NULL_ADDR) (stack := []) h)
+  · cases is; exact one_left (null_ends h)
   · cases is
 theorem referred_is {z z' : state} (is : referred z.2.MODULE e = some r) (h : Eval_expr z e z' [.ref r']) : z' = z ∧ r' = r := by
   obtain ⟨d, h⟩ := evaluated (referred_modest is) h
@@ -195,9 +192,7 @@ theorem referred_is {z z' : state} (is : referred z.2.MODULE e = some r) (h : Ev
     obtain ⟨a, b⟩ := one_left (v := .ref (.REF_FUNC_ADDR address)) (one_more (stack := []) h)
     exact ⟨a, by cases b; rfl⟩
   · cases is
-    obtain ⟨under, held, between, given, shape, ⟨rfl, rfl, rfl⟩, h⟩ := follows.ends rfl rfl h
-    obtain rfl : under = [] := by simpa using shape.symm
-    obtain ⟨a, b⟩ := one_left (v := .ref .REF_NULL_ADDR) (one_more (stack := []) h)
+    obtain ⟨a, b⟩ := one_left (v := .ref .REF_NULL_ADDR) (null_ends h)
     exact ⟨a, by cases b; rfl⟩
   · cases is
 
@@ -299,6 +294,10 @@ theorem tabling_ends {s : store} {m : moduleinst} {segment : eleminst} {stack : 
 /-- One instruction of a start's other code: constants, globals, structs and texts' bytes. The types are looked up as the module writes them. -/
 def begun (sources : List subtype) (m : moduleinst) : store × List val → instr → Option (store × List val)
   | (s, stack), .CONST n => some (s, number n :: stack)
+  | (s, stack), .REF_NULL _ => some (s, .ref .REF_NULL_ADDR :: stack)
+  | (s, .num (.CONST b) :: .num (.CONST a) :: stack), .BINOP type operation => match binopTyped type operation a b with
+    | [result] => some (s, number result :: stack)
+    | _ => none
   | (s, stack), .GLOBAL_GET x => do
     let address ← m.GLOBALS[x.toNat]?
     let kept ← s.GLOBALS[address]?
@@ -327,6 +326,9 @@ theorem begun_ends {m : moduleinst} {sources : List subtype} (typed : Loaded sou
   unfold begun at is
   split at is
   · cases is; exact one_more (v := number _) h
+  · cases is; rw [pushed_cons]; exact null_ends h
+  · split at is <;> cases is
+    next only => exact straight_ends (code := [.BINOP _ _]) (locals' := locals) (by simp [straight, only]) h
   · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq] at is
     obtain ⟨address, a, kept, b, rfl⟩ := is
     exact global_ends a b h
@@ -500,6 +502,8 @@ theorem begun_functions {m : moduleinst} {sources : List subtype} : ∀ {code : 
     unfold begun at one
     split at one
     · cases one; rfl
+    · cases one; rfl
+    · split at one <;> cases one; rfl
     all_goals try simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at one
     · obtain ⟨_, _, _, _, one⟩ := one; cases one; rfl
     · obtain ⟨_, _, _, _, one⟩ := one; cases one; rfl
@@ -562,15 +566,15 @@ def leaves (s : store) (module : module_) (eas : List externaddr) : Option (stor
   let f ← module.funcs[start.funcidx_.toNat - (funcsxa eas).length]?
   let (after, stack) ← begin_ (written_types module.types) m between f.body
   if stack = [] then some (after, m) else none
-/-- What a module has to be for that to be so: its types written rightly, its segments waiting to be used, its start a function of its own that takes and gives nothing. -/
+/-- What a module has to be for that to be so: its segments waiting to be used, its start a function of its own that takes and gives nothing. -/
 def startable (module : module_) (imported : Nat) : Bool :=
-  types_right [] module.types && module.elems.all (fun segment => segment.elemmode_ matches .PASSIVE) && module.datas.all (fun segment => segment.datamode_ matches .PASSIVE) &&
+  module.elems.all (fun segment => segment.elemmode_ matches .PASSIVE) && module.datas.all (fun segment => segment.datamode_ matches .PASSIVE) &&
     module.start_.any fun start => decide (imported ≤ start.funcidx_.toNat) && (module.funcs[start.funcidx_.toNat - imported]?).any fun f => (written_types module.types)[f.typeidx_.toNat]? matches some (.SUB _ _ (.FUNC [] []))
 /-- Every finished run of an instantiation leaves just that, or it traps as the table did not grow. -/
-theorem leaves_is {s : store} {module : module_} (loads : Instantiate s module eas start) (is : leaves s module eas = some (s', m)) (fit : startable module (funcsxa eas).length = true)
+theorem leaves_is {s : store} {module : module_} (loads : Instantiate s module eas start) (is : leaves s module eas = some (s', m)) (types : types_right module.types = true) (fit : startable module (funcsxa eas).length = true)
     {result : _root_.Wasm.result} (run : Takes steps start stop) (final : stop.2 = result_to_instrs result) : result = .TRAP ∨ (stop.1 = (s', ⟨#[], m⟩) ∧ result = .VALS []) := by
   simp only [startable, Bool.and_eq_true] at fit
-  obtain ⟨⟨⟨types, waits⟩, rests⟩, starts⟩ := fit
+  obtain ⟨⟨waits, rests⟩, starts⟩ := fit
   simp only [leaves, Option.bind_eq_bind, Option.bind_eq_some_iff] at is
   obtain ⟨⟨between, m'⟩, loaded, ⟨x⟩, begins, f, there, ⟨after, stack⟩, runs, is⟩ := is
   split at is <;> cases is
