@@ -33,7 +33,7 @@ unemitted_said(handlers: list<Node>, language: Language) := {
 	unheard = handlers.filter(handler => not names_of(event_heard(handler)).any(name => name in known))
 	if unheard is empty { return ø }
 	# the modules the program's words come from, the page's of `html{ … on submit { … } }`, read once for all handlers
-	brought = ([ON_WORD] + own.flat_map(file => nodes_in(file.code)).filter(n => n is symbol).map(n => text(n))).unique.flat_map(word => standard.get(word) ?? []).unique
+	brought = ([ON_WORD] + own.flat_map(file => nodes_in(file.code)).filter(n => n is symbol).map(text)).unique.flat_map(word => standard.get(word) ?? []).unique
 	reading = base_language()
 	cases = brought.flat_map(file => enum_words(read_notation(reading, file)))
 	for handler in unheard {
@@ -47,7 +47,7 @@ unemitted_said(handlers: list<Node>, language: Language) := {
 enum_words(code: Node) as list<text> := top_level_statements(code).filter(statement => match statement {
 	List(items, Bracket.None, Space) => text(items#1) == ENUM_TYPE
 	_ => no
-}).flat_map(nodes_in).filter(n => n is symbol).map(n => text(n))
+}).flat_map(nodes_in).filter(n => n is symbol).map(text)
 # the event's name after this word, `stop the machine` of `emit stop the machine{ … }`, "" for no plain words
 events_after(word: text, n: Node) as list<text> := match n {
 	List(items, bracket, Space) => if text(items#1) == word then [items[1 ..].map(name_word).filter(name => name != "").join(" ")] else []

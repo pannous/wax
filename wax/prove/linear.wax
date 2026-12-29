@@ -23,6 +23,7 @@ use prove.integers.difference
 use prove.integers.monoid
 use prove.integers.proofs
 use prove.integers.bridges
+use core.stage
 use core.type_notation
 use core.analyze.holes
 use core.analyze.unify
@@ -852,7 +853,7 @@ negated_sum(s: Sums, xs: list<Term>) as Ordered := {
 	if xs is empty {
 		return Ordered([], int_identity(s, minus_of(s, zero_of(s)), zero_of(s), same_int(s, zero_of(s)).proof))
 	}
-	rest = xs.take(#xs - 1)
+	rest = before_last(xs)
 	top = xs.last()
 	spread = law_equated(s, MINUS_ADD, [summed(s, rest), top])
 	further = appended(int_sums(s), negated_sum(s, rest), minus_of(s, top))

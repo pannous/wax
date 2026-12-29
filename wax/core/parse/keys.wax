@@ -22,7 +22,7 @@ colon_read(language: Language, left: Node, right: Node) as Node := {
 colon_block(language: Language, items: list, led: bool) as Node? := match items.last {
 	Key(last, Colon, body) => {
 		takes_block = led and not is_hole_word(last) and not ends_in_block(language, body)
-		if takes_block then operated(language, with_block(items[.. #items - 1] + [last], body)) else ø
+		if takes_block then operated(language, with_block(before_last(items) + [last], body)) else ø
 	}
 	_ => ø
 }
@@ -42,7 +42,7 @@ chosen(left: Node, right: Node) as Node := match left {
 	Call(called, arguments) => if open_choice(left) then Call(called, arguments + [right]) else keyed(left, Colon, right)
 	List(items, Bracket.None, Space) => {
 		if not open_choice(items.last) then keyed(left, Colon, right)
-		else phrase_list(items[.. #items - 1] + [chosen(items.last, right)])
+		else phrase_list(before_last(items) + [chosen(items.last, right)])
 	}
 	_ => keyed(left, Colon, right)
 }
@@ -90,13 +90,13 @@ phrase_assigned(language: Language, spelling: text, words: list, value: Node) as
 	while cut < #after and not continuation_item(language, after#(cut + 1), words) and not (cut > 0 and is_block(after#(cut + 1))) { cut += 1 }
 	given = if cut == 1 then after#1 else phrase_list(after[.. cut])
 	assigned = assigned_last(language, spelling, words.last, given)
-	phrase_list(words[.. #words - 1] + [assigned] + after[cut ..])
+	phrase_list(before_last(words) + [assigned] + after[cut ..])
 }
 # A phrase's assignment goes to the last statement of a block: `for x in xs: total = total + x`.
 assigned_last(language: Language, spelling: text, place: Node, value: Node) as Node := match place {
 	List(items, Curly, separator) => {
 		assigned = assigned_last(language, spelling, items.last, value)
-		List(items[.. #items - 1] + [assigned], Curly, separator)
+		List(before_last(items) + [assigned], Curly, separator)
 	}
 	_ => infix_call(language, spelling, place, value)
 }

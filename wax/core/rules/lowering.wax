@@ -236,7 +236,7 @@ phrase_lowered(language: Language, items: list, n: Node) as Node := {
 
 # `once the download finishes: print "done!"`: the code after the colon is the block the word takes last (wiki/async.md)
 colon_body(language: Language, head: Node, arguments: list) as list := match arguments.last {
-	Key(last, Colon, body) => if declared_taking(language, head, 2).any(signature => wants_code(signature.parameters.last, 0)) then arguments.take(#arguments - 1) + [last, if is_block(body) then body else List([body], Curly, Separator.None)] else arguments
+	Key(last, Colon, body) => if declared_taking(language, head, 2).any(signature => wants_code(signature.parameters.last, 0)) then before_last(arguments) + [last, if is_block(body) then body else List([body], Curly, Separator.None)] else arguments
 	_ => arguments
 }
 # a call given a block after its arguments, `g(2) { … }`: the block is its last argument (wiki/block.md)
@@ -470,7 +470,7 @@ linked(language: Language, n: Node) as Node? := {
 	used = leaves.flat_map(names_used).filter(name => named(name) is not empty).unique()
 	if used is empty { return ø }
 	# a name of several nodes is the list of them, `li#2`, `li where it.n == 2`; alone it reads as any of them
-	for name in leaves.filter(leaf => leaf is symbol).map(leaf => text(leaf)) {
+	for name in leaves.filter(leaf => leaf is symbol).map(text) {
 		twins = named(name)
 		if #twins > 1 { refused(n, "${name} names ${#twins} nodes of this data, ${twins.map(at => chains#at.map(tag => text(tag_head(tag))).join(".")).join(" and ")}: write ${name}#1 … ${name}#${#twins}, or pick one by a field, ${name} where it.name == …") }
 	}

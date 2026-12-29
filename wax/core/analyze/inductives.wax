@@ -35,7 +35,7 @@ enums_entered(records: list<Node>, s: TypingState) := {
 	/* a class another extends holds the extending ones' values too, and one that extends a class holds that class's
 	   fields: neither is made only by its constructor, so neither is closed (fits.wax extends_class); one that extends
 	   a type that is no class, `class Range < list<int>`, is its own fields, read as that type by a function */
-	bases = records.map(class_extended).compact().map(base => text(base))
+	bases = records.map(class_extended).compact().map(text)
 	closed = (record: Node) => not bases.contains(record_name(record)) and record_named(s.records, type_term(class_extended(record) ?? return yes)) == ø
 	for record in records {
 		enum = enum_read(record)

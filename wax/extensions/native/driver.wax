@@ -237,7 +237,7 @@ forwarded_options(words: list<text>, options: list<CommandOption>) as Taken := o
 certificates_given(words: list<text>) as text := {
 	sets = [[TYPES_CERTIFIED + SIGNATURE_SUFFIX, TYPES_CERTIFIED] + seed_listed("ls ${TYPES_DECLARATIONS} 2>/dev/null"), [LIBRARY_SIGNATURE] + seed_listed(LIBRARY_CERTIFIED)]
 	files = sets.filter(signed_files => #signed_files > 1).flat_map(signed_files => certificates_signed(seed_part(signed_files[0]), signed_files[1 ..].map(seed_part)))
-	([text(CommandOption.Certificates)] + TOOL_FLAGS.filter(flag => words.contains(flag)).map(flag => text(flag)) + files.map(file => "${CommandOption.Signed} ${quoted(file)}")).join(" ")
+	([text(CommandOption.Certificates)] + TOOL_FLAGS.filter(flag => words.contains(flag)).map(text) + files.map(file => "${CommandOption.Signed} ${quoted(file)}")).join(" ")
 }
 # A set's files: one missing is said by name, and a failing signature names the set by its one file or by its signature.
 certificates_signed(signature: text, files: list<text>) as list<text> := {

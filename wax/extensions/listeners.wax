@@ -54,7 +54,7 @@ listener_in(n: Node, words_heard: list<text> = LISTENING) as Listener? := match 
 	}
 	_ => ø
 }
-spelled(items: list<Node>, count: int) as text := items.take(count).map(item => text(item)).join(" ")
+spelled(items: list<Node>, count: int) as text := items.take(count).map(text).join(" ")
 single_phrase(words: list<Node>) as Node := if #words == 1 then words#1 else phrase_list(words)
 
 listening(written: Node) as Node := {

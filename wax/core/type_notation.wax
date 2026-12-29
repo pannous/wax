@@ -473,7 +473,7 @@ condition_of(condition: Node) as Node := match condition {
    parameters_marked), and the type a word's parameter declares */
 condition_reads(condition: Node) as list<Node> := {
 	words = nodes_in(condition).filter(each => has_fact(each, PARAMETER_TYPE))
-	unique(words.map(each => text(each))).map(name => words.find(each => text(each) == name)!)
+	unique(words.map(text)).map(name => words.find(each => text(each) == name)!)
 }
 # the words of a written subtype's condition naming earlier parameters, `n` of `m: int where it < n`
 written_reads(written: Node) as list<Node> := condition_reads((subset_written(written) ?? return [])#2)
@@ -568,7 +568,7 @@ type_built(word: Term, parts: list<Term>) as Term := {
 	if spelled == FAILABLE_MARK and #parts == 1 {
 		return union_type([parts#1, EMPTY_TERM, word_named(symbol(ERROR_CASE))])
 	}
-	if spelled == FUNCTION_ARROW and not parts is empty { return function_type_of(parts.take(#parts - 1), parts.last) }
+	if spelled == FUNCTION_ARROW and not parts is empty { return function_type_of(before_last(parts), parts.last) }
 	apply_all(word, parts)
 }
 # the name a type's word has, `list` of list<int>, `text` of text; ø for a type headed by no word
@@ -895,7 +895,7 @@ any_items(type: Term) as Term := {
 	family = if is_word(type) then declared_at(TYPES.environment, constant_id(type)) else ø
 	if family != ø and is_type_former((family!).type) {
 		places = arrow_parts((family!).type)
-		return apply_all(type, places.take(#places - 1).map(place => ANY_TERM))
+		return apply_all(type, before_last(places).map(place => ANY_TERM))
 	}
 	match type.shape {
 		Pi(binder, domain, body) => pi(binder, any_items(domain), any_items(body))

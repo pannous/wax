@@ -31,7 +31,7 @@ own_line(language: Language, statement: Node) as Node := match statement {
 	List(items, Bracket.None, Space) => match items.last {
 		Call(called, parts) => {
 			owned = continuation_word(language, spelling_written(items#1)) and Op.Assign == spelling_written(called)
-			place = phrase_list(items[.. #items - 1] + parts.take(1))
+			place = phrase_list(before_last(items) + parts.take(1))
 			if owned then replaced(statement, Call(called, [place, parts#2])) else statement
 		}
 		_ => statement
@@ -39,7 +39,7 @@ own_line(language: Language, statement: Node) as Node := match statement {
 	_ => statement
 }
 continued(language: Language, before: Node, statement: Node) as Node? := match before {
-	Call(called, parts) => if is_operator(called) then replaced(before, Call(called, parts[.. #parts - 1] + [continued(language, parts.last, statement) ?? return ø])) else ø
+	Call(called, parts) => if is_operator(called) then replaced(before, Call(called, before_last(parts) + [continued(language, parts.last, statement) ?? return ø])) else ø
 	_ => {
 		items = indented_apart(phrase_items(before))
 		more = indented_apart(phrase_items(statement))
@@ -59,21 +59,21 @@ unglued(language: Language, n: Node) as Node? := match n {
 	List(items, Bracket.None, Space) => {
 		split = block_split(items.last) ?? return ø
 		taken = block_taken(language, split#2, items) ?? return ø
-		replaced(n, phrase_list(items[.. #items - 1] + [split#1] + taken))
+		replaced(n, phrase_list(before_last(items) + [split#1] + taken))
 	}
 	_ => ø
 }
 /* A phrase and the block glued on its line come apart when no rule fits them together: `class Point{x: int}` is
    `class Point {x: int}`. The result is ø when no block ends the phrase. */
 apart(n: Node) as Node? := match n { List(items, Bracket.None, Space) => replaced(n, phrase_list(split_off(items) ?? return ø)); _ => ø }
-split_off(items: list) as list? := if items is empty then ø else items[.. #items - 1] + (block_split(items.last) ?? return ø)
+split_off(items: list) as list? := if items is empty then ø else before_last(items) + (block_split(items.last) ?? return ø)
 /* the code a block is glued to at its end, and that block: `1{else 2}`, `i in xs{…}` the operator's right side; ø when
    no block ends it */
 block_split(n: Node) as list<Node>? := match n {
 	Key(word, Op.None, block) => if is_block(block) then [word, block] else ø
 	Call(called, arguments) => {
 		inner = if arguments is empty then ø else block_split(arguments.last)
-		if inner == ø then ø else [replaced(n, Call(called, arguments[.. #arguments - 1] + [inner#1])), inner#2]
+		if inner == ø then ø else [replaced(n, Call(called, before_last(arguments) + [inner#1])), inner#2]
 	}
 	_ => ø
 }
