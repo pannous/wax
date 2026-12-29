@@ -135,9 +135,9 @@ inflate_dynamic(r: BitReader) := {
 		} else {
 			if symbol == 16 and #lengths == 0 { raise "inflate: a repeat code with no length before it" }
 			value = if symbol == 16 then lengths[#lengths - 1] else 0
-			times = if symbol == 16 then 3 + take_bits(r, 2) else if symbol == 17 then 3 + take_bits(r, 3) else 11 + take_bits(r, 7)
-			if #lengths + times > total { raise "inflate: code lengths run past the declared count" }
-			for i in 0 upto times { lengths.add(value) }
+			repeats = if symbol == 16 then 3 + take_bits(r, 2) else if symbol == 17 then 3 + take_bits(r, 3) else 11 + take_bits(r, 7)
+			if #lengths + repeats > total { raise "inflate: code lengths run past the declared count" }
+			for i in 0 upto repeats { lengths.add(value) }
 		}
 	}
 	if lengths[END_OF_BLOCK] == 0 { raise "inflate: a dynamic block without an end-of-block code" }
