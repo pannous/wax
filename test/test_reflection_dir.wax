@@ -10,3 +10,7 @@ check("dir of a text lists its type's words, the program's own too", listed(dir(
 check("dir of an int lists its type's words, no class made of one", listed(dir(5), ["abs", "even", "upper", "Crate"]), ["abs", "even"])
 check("a word no use of the program reaches is left out", listed(dir(5), ["abs", "fd_read"]), ["abs"])
 check("each word once, sorted", dir("hi"), dir("hi").unique.sorted())
+# a step only the library's own functions call is no word of the type, and its name is the program's to define
+in_range(t: text) as text := "in range: " + t
+check("the library's own steps are left out", listed(dir("hi"), ["upper", "character_at", "notation_escaped"]), ["upper"])
+check("a program defines a word named as one", in_range("a"), "in range: a")

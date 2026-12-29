@@ -75,3 +75,8 @@ int_of_text(written: text) as int := {
 	negative = written.starts_with("-")
 	int_of(Big(negative, magnitude_of_digits(if negative then written[1 ..] else written)))
 }
+
+by_halves(a: int, b: int, bits: (int, int) -> int) as int := bits(a >> HALF_BITS, b >> HALF_BITS) * HALF + bits(a % HALF, b % HALF)
+# what is left of an int all of whose bits but its sign's are shifted out
+sign_bits(a: int) as int := if a < 0 then -1 else 0
+divisor_of_both(a: int, b: int) as int := if b == 0 then a else divisor_of_both(b, a % b)

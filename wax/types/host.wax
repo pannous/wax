@@ -243,3 +243,12 @@ bytes_read(file: int, at: int, total: int, path: text) as int := {
 	done
 }
 
+# the file at a path, opened to read and seek
+opened_for_reading(path: text) as int := opened(path, 0, READ_AND_SEEK, "cannot read ")
+# an open file's bytes, the place it is left at its end
+bytes_in(file: int, path: text) as int := {
+	host_answered(fd_seek(file, 0, FROM_END, cell(HostCell.Moved)), path)
+	memory_word(cell(HostCell.Moved))
+}
+# a path's folder the host opened and the path inside it: the current folder's for a relative path
+in_root(path: text) as Rooted? := if path.starts_with("/") then root_of(path) else Rooted(CURRENT_FOLDER, path)

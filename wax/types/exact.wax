@@ -13,7 +13,6 @@ OVERLINE := "̅"
 FLOAT_WHOLES := 9007199254740992
 QUOTIENT_BITS := 100
 
-divisor_of_both(a: int, b: int) as int := if b == 0 then a else divisor_of_both(b, a % b)
 # top over bottom in lowest terms, shown as a decimal or as a fraction
 exact_of(top: int, bottom: int, decimal: bool) as exact := {
 	if bottom == 0 { raise(ZERO_DIVISION) }

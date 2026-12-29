@@ -1,0 +1,83 @@
+/* The steps of the types module's text words (texts.wax, characters.wax), over a text's UTF-8 bytes: only library
+   functions call them, so the module `use`s this file and programs do not see them. A word the compiler calls itself,
+   one a generic function calls and one keeping a value stay in the module: a program would get a copy of its own. */
+
+continuation_byte(code: int) as text := byte_text(CONTINUATION_FROM + code rem CONTINUATION_BITS)
+is_continuation_byte(b: int) as bool := b >= CONTINUATION_FROM and b < CONTINUATION_UNTIL
+# the byte offset after the character at offset `at`
+character_end(t: text, at: int) as int := {
+	end = at + 1
+	while end < byte_count(t) and is_continuation_byte(byte_at(t, end)) { end += 1 }
+	end
+}
+# whether a character starts at a byte offset: every byte but a continuation byte starts one
+starts_character(t: text, at: int) as bool := not is_continuation_byte(byte_at(t, at))
+# the byte offset before the character that ends at offset `at`
+character_start_before(t: text, at: int) as int := {
+	start = at - 1
+	while start > 0 and is_continuation_byte(byte_at(t, start)) { start -= 1 }
+	start
+}
+characters_counted(t: text) as int := {
+	count = 0
+	for at in (0) .. byte_count(t) { if starts_character(t, at) { count += 1 } }
+	count
+}
+# the character at a place inside t
+character_at(t: text, place: int) as text := {
+	start = character_offset(t, place)
+	bytes_between(t, start, character_end(t, start))
+}
+# part's bytes stand in t from byte offset at on
+bytes_match_at(t: text, part: text, at: int) as bool := {
+	if at < 0 or at + byte_count(part) > byte_count(t) { return no }
+	i = 0
+	while i < byte_count(part) {
+		if byte_at(t, at + i) != byte_at(part, i) { return no }
+		i += 1
+	}
+	yes
+}
+# the digits of a negative int's size, or of 0: counted, then written into one text from the last
+negated_digits(n: int) as text := {
+	count = 1
+	shorter = n
+	while shorter <= -10 {
+		shorter = tens_of(shorter)
+		count += 1
+	}
+	digits = text_made(count)
+	rest = n
+	for at in 1 to count {
+		set_text_byte(digits, count - at, byte_at(DIGITS, 0 - rest rem 10))
+		rest = tens_of(rest)
+	}
+	digits
+}
+# a negative int without its last digit: `tens_of(-123)` is -12
+tens_of(n: int) as int := (n - n rem 10) ÷ 10
+rough_text(t: text) as text := lower(trimmed_where(t, is_no_word_byte))
+/* t with a backslash before each quote, backslash and hole opener, its line breaks, tabs, carriage returns, escapes
+   and nuls as \n, \t, \r, \e and \0, its other invisible code points as \u{…}: it reads back as itself */
+notation_escaped(t: text) as text := invisibles_escaped(t.replace("\\", "\\\\").replace("\"", "\\\"").replace("\${", "\\\${").replace("\n", "\\n").replace("\t", "\\t").replace("\r", "\\r").replace("\e", "\\e").replace("\0", "\\0"))
+# t with each invisible code point written \u{…} in hexadecimal: `invisibles_escaped("a\u{200b}")` is "a\\u{200b}"
+invisibles_escaped(t: text) as text := if not t.codepoints.any(invisible) then t else t.codepoints.map(c => if invisible(c) then "\\u{${digits(ord(c), 16)}}" else text(c)).join("")
+# a code point a text shows nothing for
+invisible(c: codepoint) as bool := INVISIBLE.any(range => in_range(ord(c), range))
+# a code point within a range's first and last
+in_range(code: int, range: list<int>) as bool := code >= range#1 and code <= range#2
+is_digit_byte(b: int) as bool := b >= ZERO_BYTE and b < ZERO_BYTE + 10
+is_ascii_text(t: text) as bool := {
+	for at in (0) .. byte_count(t) { if byte_at(t, at) >= CONTINUATION_FROM { return no } }
+	yes
+}
+# The mapping writes each byte of t into a new text, or returns t itself when it keeps every byte.
+bytes_mapped(t: text, mapped: (int) -> int) as text := {
+	first = 0
+	while first < byte_count(t) and mapped(byte_at(t, first)) == byte_at(t, first) { first += 1 }
+	if first == byte_count(t) { return t }
+	result = text_made(byte_count(t))
+	bytes_copied(t, 0, first, result, 0)
+	for at in (first) .. byte_count(t) { set_text_byte(result, at, mapped(byte_at(t, at))) }
+	result
+}

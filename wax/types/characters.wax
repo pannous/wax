@@ -23,24 +23,10 @@ is_space(c: text) as bool := c == " "
    For example, ascii_upper("straße") is "STRAßE". */
 ascii_lower(t: text) as text := bytes_mapped(t, b => if b >= UPPER_A_BYTE and b <= UPPER_Z_BYTE then b + CASE_DISTANCE else b)
 ascii_upper(t: text) as text := bytes_mapped(t, b => if b >= LOWER_A_BYTE and b <= LOWER_Z_BYTE then b - CASE_DISTANCE else b)
-# The mapping writes each byte of t into a new text, or returns t itself when it keeps every byte.
-bytes_mapped(t: text, mapped: (int) -> int) as text := {
-	first = 0
-	while first < byte_count(t) and mapped(byte_at(t, first)) == byte_at(t, first) { first += 1 }
-	if first == byte_count(t) { return t }
-	result = text_made(byte_count(t))
-	bytes_copied(t, 0, first, result, 0)
-	for at in (first) .. byte_count(t) { set_text_byte(result, at, mapped(byte_at(t, at))) }
-	result
-}
 /* The full Unicode mapping, the same in every language (wiki/Footguns.md "Case mapping"): `upper("straße")` is
    "STRASSE". A text of ASCII letters needs no table (types/case_data.wax). */
 lower(t: text) as text := if is_ascii_text(t) then ascii_lower(t) else mapped_by_case(t, lower_case_rows(), lower_case_several())
 upper(t: text) as text := if is_ascii_text(t) then ascii_upper(t) else mapped_by_case(t, upper_case_rows(), upper_case_several())
-is_ascii_text(t: text) as bool := {
-	for at in (0) .. byte_count(t) { if byte_at(t, at) >= CONTINUATION_FROM { return no } }
-	yes
-}
 /* A case table is a text of rows of digits, one for each run of characters changed alike, in order, so a character's
    row is found in it by halves and no table is built: the run's first and last code point, its stride and what its first
    becomes. A row of stride 0 is one character that becomes several, bytes of the second text: where they start, then how many. */
