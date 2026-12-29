@@ -86,15 +86,15 @@ theorem runtime_installed : Installed (left one other).1.FUNCS (left one other).
 rests_on program_installed
 
 /-- The function that raises a text, its type and the type of the tag it throws with. -/
-noncomputable def raiser : funcidx := module.program.places.raise.getD 0
+noncomputable def raiser : funcidx := module.program.places.raise.headD 0
 noncomputable def raiserType : typeidx := ((emitted.whole.funcs[raiser.toNat - 2]?).map (·.typeidx_)).getD 0
 noncomputable def thrownType : typeidx := match emitted.whole.tags with | ⟨._IDX x⟩ :: _ => x | _ => 0
 theorem raising : Layout.Raising (left one other).1.FUNCS (left one other).2 (left one other).1 raiser :=
   raising_from (left_is one other) types_written (place := raiserType) (q := thrownType) (thrown := 0) (gives := 0) (of_decide_eq_true (by computed)) (by computed) (by computed) (tag_left types_written rfl rfl (by computed) (of_decide_eq_true (by computed))) (by computed)
-theorem raises_at {place : funcidx} : module.program.places.raise = some place ∨ module.runtime.places.raise = some place → place = raiser := by
+theorem raises_at {place : funcidx} : place ∈ module.program.places.raise ∨ place ∈ module.runtime.places.raise → place = raiser := by
   rintro (is | is)
-  · exact Option.some.inj (is.symm.trans (by rfl : module.program.places.raise = some raiser))
-  · exact Option.some.inj (is.symm.trans (by rfl : module.runtime.places.raise = some raiser))
+  · exact (List.mem_singleton.mp ((by rfl : module.program.places.raise = [raiser]) ▸ is))
+  · exact (List.mem_singleton.mp ((by rfl : module.runtime.places.raise = [raiser]) ▸ is))
 theorem outward_at (served : Served one other) {places : Places} (is : places.outward = [("fd_write", 0), ("proc_exit", 1)]) : Layout.Outward (left one other).1.FUNCS (left one other).2 places := by
   intro name x known
   have there := lookup_mem known
@@ -104,7 +104,7 @@ theorem outward_at (served : Served one other) {places : Places} (is : places.ou
   · exact ⟨0, one, by computed, served.first, host_left rfl, served.writes⟩
   · exact ⟨1, other, by computed, served.second, host_left rfl, served.exits⟩
 /-- The function that joins two texts, and the one it copies their bytes with. -/
-noncomputable def joiner : funcidx := module.program.places.join.getD 0
+noncomputable def joiner : funcidx := module.program.places.join.headD 0
 noncomputable def joining : func := (emitted.whole.funcs[joiner.toNat - 2]?).getD ⟨0, [], []⟩
 noncomputable def copier : funcidx := (joining.body.findSome? fun | .CALL x => some x | _ => none).getD 0
 noncomputable def copying : func := (emitted.whole.funcs[copier.toNat - 2]?).getD ⟨0, [], []⟩
@@ -112,14 +112,14 @@ noncomputable def copying : func := (emitted.whole.funcs[copier.toNat - 2]?).get
 noncomputable def owner : funcidx := (copying.body.findSome? fun | .IF _ [_, .CALL x] _ => some x | _ => none).getD 0
 noncomputable abbrev textStruct : Listing := module.program.places.spelling.getD ⟨0, 0⟩
 theorem joins : Joining (left one other).1.FUNCS (left one other).2 textStruct joiner :=
-  ⟨module.program.places.slow .sum, copier, module.program.places.slow .difference, owner,
+  ⟨module.program.places.carrier .sum, copier, module.program.places.carrier .difference, owner,
    coded_from (left_is one other) types_written (place := joining.typeidx_) (declared := joining.locals) (of_decide_eq_true (by computed)) (by computed) (by computed),
    coded_from (left_is one other) types_written (place := copying.typeidx_) (declared := copying.locals) (of_decide_eq_true (by computed)) (by computed) (by computed)⟩
 rests_on joins
 theorem program_joined : Layout.Joined (left one other).1.FUNCS (left one other).2 module.program.places :=
-  fun _ is => ⟨textStruct, by rfl, Option.some.inj (is.symm.trans (by rfl : module.program.places.join = some joiner)) ▸ joins one other⟩
+  fun _ is => ⟨textStruct, by rfl, (List.mem_singleton.mp ((by rfl : module.program.places.join = [joiner]) ▸ is)) ▸ joins one other⟩
 theorem runtime_joined : Layout.Joined (left one other).1.FUNCS (left one other).2 module.runtime.places :=
-  fun _ is => ⟨textStruct, by rfl, Option.some.inj (is.symm.trans (by rfl : module.runtime.places.join = some joiner)) ▸ joins one other⟩
+  fun _ is => ⟨textStruct, by rfl, (List.mem_singleton.mp ((by rfl : module.runtime.places.join = [joiner]) ▸ is)) ▸ joins one other⟩
 /-- The first function a code calls, and the one it ends in a call of, outside of its blocks. -/
 def calledFirst (code : List instr) : funcidx := (code.findSome? fun | .CALL x => some x | _ => none).getD 0
 def calledLast (code : List instr) : funcidx := (code.findSome? fun | .RETURN_CALL x => some x | _ => none).getD 0
@@ -130,7 +130,7 @@ def choiceOf (code : List instr) : List instr × List instr := match code.getLas
   | _ => ([], [])
 def choiceType (code : List instr) : valtype := (code.findSome? fun | .IF (._RESULT (some gives)) _ _ => some gives | _ => none).getD (.numtype (.inn .I64))
 /-- The function that spells an int, and those it does so by. -/
-noncomputable def teller : funcidx := module.program.places.tells.getD 0
+noncomputable def teller : funcidx := module.program.places.tells.headD 0
 noncomputable abbrev choice : List instr × List instr := choiceOf (bodyOf teller).body
 noncomputable def opposite : funcidx := calledFirst (bodyOf teller).body
 noncomputable def digitsWriter : funcidx := calledFirst (choiceOf choice.2).1
@@ -142,22 +142,22 @@ noncomputable def withoutLast : funcidx := calledFirst (digitLoops.headD [])
 noncomputable def digitsOwner : funcidx := (writingLoop.findSome? fun | .IF _ [_, .CALL x] _ => some x | _ => none).getD 0
 noncomputable def remaindering : funcidx := calledLast (bodyOf lastDigit).body
 noncomputable def quotienting : funcidx := calledLast (bodyOf withoutLast).body
-theorem tens_told : Tens (left one other).1.FUNCS (left one other).2 module.program.places.slow lastDigit withoutLast :=
+theorem tens_told : Tens (left one other).1.FUNCS (left one other).2 module.program.places.carrier lastDigit withoutLast :=
   ⟨(choiceOf (bodyOf remaindering).body).1, (choiceOf (bodyOf quotienting).body).1, remaindering, quotienting,
    coded_from (left_is one other) types_written (place := (bodyOf lastDigit).typeidx_) (declared := (bodyOf lastDigit).locals) (of_decide_eq_true (by computed)) (by computed) (by computed),
    coded_from (left_is one other) types_written (place := (bodyOf remaindering).typeidx_) (declared := (bodyOf remaindering).locals) (of_decide_eq_true (by computed)) (by computed) (by computed),
    coded_from (left_is one other) types_written (place := (bodyOf withoutLast).typeidx_) (declared := (bodyOf withoutLast).locals) (of_decide_eq_true (by computed)) (by computed) (by computed),
    coded_from (left_is one other) types_written (place := (bodyOf quotienting).typeidx_) (declared := (bodyOf quotienting).locals) (of_decide_eq_true (by computed)) (by computed) (by computed)⟩
 theorem tells : Telling (left one other).1.FUNCS (left one other).2 module.program.places teller :=
-  ⟨textStruct, module.program.places.slow, module.program.places.slow, lastDigit, withoutLast, digitsOwner, opposite, calledLast choice.1, digitsWriter, joiner,
+  ⟨textStruct, module.program.places.carrier, module.program.places.carrier, lastDigit, withoutLast, digitsOwner, opposite, calledLast choice.1, digitsWriter, joiner,
    (module.program.places.literals.lookup "-").getD 0, (module.program.places.texts.lookup "0123456789").getD 0, choiceType (bodyOf teller).body, choiceType (bodyOf opposite).body,
    by rfl, by rfl, by rfl, by rfl, tens_told one other,
    coded_from (left_is one other) types_written (place := (bodyOf opposite).typeidx_) (declared := (bodyOf opposite).locals) (of_decide_eq_true (by computed)) (by computed) (by computed),
    coded_from (left_is one other) types_written (place := (bodyOf digitsWriter).typeidx_) (declared := (bodyOf digitsWriter).locals) (of_decide_eq_true (by computed)) (by computed) (by computed),
    coded_from (left_is one other) types_written (place := (bodyOf teller).typeidx_) (declared := (bodyOf teller).locals) (of_decide_eq_true (by computed)) (by computed) (by computed)⟩
 rests_on tells
-theorem program_told : ∀ place, module.program.places.tells = some place → Telling (left one other).1.FUNCS (left one other).2 module.program.places place :=
-  fun _ is => Option.some.inj (is.symm.trans (by rfl : module.program.places.tells = some teller)) ▸ tells one other
+theorem program_told : ∀ place ∈ module.program.places.tells, Telling (left one other).1.FUNCS (left one other).2 module.program.places place :=
+  fun _ is => (List.mem_singleton.mp ((by rfl : module.program.places.tells = [teller]) ▸ is)) ▸ tells one other
 /-- The two halves of the loaded module, whichever way their words are read. -/
 theorem program_half (served : Served one other) (numbers : (begins one other).layout.Numbers (begins one other).mine (begins one other).other (left one other).1.FUNCS (left one other).1.fresh) :
     (begins one other).layout.Half numbers (left one other).2 module.program.places :=
@@ -170,7 +170,7 @@ theorem runtime_half (served : Served one other) (numbers : (begins one other).l
 noncomputable abbrev programHeap (kept : List Int) : Heap (left one other).1.FUNCS :=
   (begins one other).layout.heap (Layout.machine (first := (left one other).1.fresh) (functions := (left one other).1.FUNCS) kept (begins one other).apart)
 /-- The function that compares two texts. -/
-noncomputable def comparer : funcidx := module.program.places.equal.getD 0
+noncomputable def comparer : funcidx := module.program.places.equal.headD 0
 noncomputable def comparison : func := (emitted.whole.funcs[comparer.toNat - 2]?).getD ⟨0, [], []⟩
 theorem comparison_is : emitted.whole.funcs[comparer.toNat - 2]? = some ⟨comparison.typeidx_, comparison.locals, oneText ++ comparison.body.drop 4⟩ := by computed
 theorem compares : Layout.Compares (left one other).1.FUNCS (left one other).2 (moduleOf exported module.runtime.places module.runtime.entries) comparer :=
@@ -179,7 +179,7 @@ rests_on compares
 /-- It has all that the program's functions ask of a heap. -/
 theorem loaded_serves (served : Served one other) {kept : List Int} (allowed : Layout.Allowed kept) (large : ∀ n ∈ module.program.places.large, n ∈ kept) :
     (programHeap one other kept).Serves (left one other).2 module.program.places (.machine kept) :=
-  program_serves allowed (begins one other).apart (runtime_installed one other) (runtime_half one other served _) (program_half one other served _) large fun _ is => Option.some.inj (is.symm.trans (by rfl : module.program.places.equal = some comparer)) ▸ compares one other
+  program_serves allowed (begins one other).apart (runtime_installed one other) (runtime_half one other served _) (program_half one other served _) large fun _ is => (List.mem_singleton.mp ((by rfl : module.program.places.equal = [comparer]) ▸ is)) ▸ compares one other
 rests_on loaded_serves
 
 /-- The module is given its two host functions, and its runtime keeps at most these ints past a word, those the program writes among them. -/

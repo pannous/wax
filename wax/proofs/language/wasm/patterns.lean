@@ -49,7 +49,8 @@ deriving DecidableEq, Repr
 
 /-- Where a module has what its functions share. -/
 structure Places where
-  slow : Row → funcidx
+  /-- What does an operation on ints past a word: a function of the module, or one that hands on to it; as for each of the functions below. -/
+  slow : Row → List funcidx
   /-- The globals that hold the program's texts. -/
   texts : List (String × globalidx)
   /-- The globals that hold the program's constants, each built once. -/
@@ -60,18 +61,18 @@ structure Places where
   /-- The host's functions, by their names. -/
   outward : List (String × funcidx)
   /-- The function that raises a text. -/
-  raise : Option funcidx
+  raise : List funcidx
   /-- The tag of what it throws, and the type of a block that ends with it caught: the value raised and its text. -/
   catching : Option (tagidx × typeidx)
   /-- The function that gives the number some digits spell, and the numbers past a word that the program writes, which are computed so. -/
-  digits : Option funcidx
+  digits : List funcidx
   large : List Int
   /-- The function that compares two texts. -/
-  equal : Option funcidx
+  equal : List funcidx
   /-- The function that joins two texts. -/
-  join : Option funcidx
+  join : List funcidx
   /-- The function that spells an int as its digits. -/
-  tells : Option funcidx
+  tells : List funcidx
   /-- The program's cases, by their words, and the type every enum's struct is below. -/
   cases : List (String × Shape)
   /-- The program's classes, by their words. -/
@@ -99,6 +100,8 @@ structure Places where
   /-- The structs that hold an int or a truth where it may be missing, by its type. -/
   boxes : List (Ty × typeidx)
   root : typeidx
+/-- The first of the functions that do an operation on ints past a word. -/
+def Places.carrier (places : Places) (row : Row) : funcidx := (places.slow row).headD 0
 
 /-- The module's own type stands behind each case and each class, and it is a valid one. -/
 def Heap.Typed (heap : Heap functions) (m : moduleinst) : Prop :=
@@ -115,7 +118,7 @@ structure Heap.Finds (heap : Heap functions) (m : moduleinst) (places : Places) 
   texts : ∀ t x, (t, x) ∈ places.texts → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧ heap.text s kept.VALUE t
   built : ∀ one x, (one, x) ∈ places.built → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧
     ∀ type, one.type heap.cases heap.closures = some type → Stands heap s type one.value [kept.VALUE]
-  literals : ∀ t x, places.literals.lookup t = some x → ∀ s : Memory, heap.ready s → ∃ segment, m.DATAS[x.toNat]? = some segment ∧ s.DATAS[segment]? = some ⟨t.toUTF8⟩
+  literals : ∀ t x, (t, x) ∈ places.literals → ∀ s : Memory, heap.ready s → ∃ segment, m.DATAS[x.toNat]? = some segment ∧ s.DATAS[segment]? = some ⟨t.toUTF8⟩
   base : ∀ x, places.base = some x → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧ kept.VALUE = number (.I32 heap.base)
   tabled : ∀ (place : Nat) (x : funcidx), places.table[place]? = some x → ∀ s : Memory, heap.ready s → ∃ at_table table address, m.TABLES[0]? = some at_table ∧ s.TABLES[at_table]? = some table ∧
     m.FUNCS[x.toNat]? = some address ∧ table.REFS[(heap.base + UInt32.ofNat place).toNat]? = some (.REF_FUNC_ADDR address)
@@ -148,14 +151,14 @@ structure Heap.Shaped (heap : Heap functions) (m : moduleinst) (places : Places)
 
 /-- What stands at these places does what is asked of it. -/
 structure Heap.Serves (heap : Heap functions) (m : moduleinst) (places : Places) (room : Language.Forms.Room) : Prop extends heap.Finds m places, heap.Named m places, heap.Shaped m places where
-  slow : ∀ ints, room = .machine ints → ∀ row : Row, row.bitwise = false → heap.Slow ints m row (places.slow row)
-  raise : ∀ place, places.raise = some place → heap.Raises m place
+  slow : ∀ ints, room = .machine ints → ∀ row : Row, row.bitwise = false → ∀ x ∈ places.slow row, heap.Slow ints m row x
+  raise : ∀ place ∈ places.raise, heap.Raises m place
   catching : ∀ x place, places.catching = some (x, place) → m.TAGS[x.toNat]? = some heap.tag ∧ ∃ type a b, m.TYPES[place.toNat]? = some type ∧ expanddt type = some (.FUNC [] [a, b])
-  digits : ∀ place, places.digits = some place → ∃ ints, room = .machine ints ∧ heap.Counts m place ints ∧ ∀ n ∈ places.large, n ∈ ints ∧ Spellable n.natAbs
-  equal : ∀ place, places.equal = some place → heap.Equates m place
-  join : ∀ place, places.join = some place → heap.Joins m place
-  tells : ∀ place, places.tells = some place → heap.Tells m place Small toString
-  refuses : ∀ t code, places.refusals.lookup t = some code → heap.Refuses m code t
+  digits : ∀ place ∈ places.digits, ∃ ints, room = .machine ints ∧ heap.Counts m place ints ∧ ∀ n ∈ places.large, n ∈ ints ∧ Spellable n.natAbs
+  equal : ∀ place ∈ places.equal, heap.Equates m place
+  join : ∀ place ∈ places.join, heap.Joins m place
+  tells : ∀ place ∈ places.tells, heap.Tells m place Small toString
+  refuses : ∀ t code, (t, code) ∈ places.refusals → heap.Refuses m code t
 
 /-- A global gives what it holds, and holds what it is given. -/
 theorem global_ends {s : store} {m : moduleinst} {stack : List val} (at_address : m.GLOBALS[x.toNat]? = some address) (at_kept : s.GLOBALS[address]? = some kept)
@@ -186,7 +189,7 @@ theorem text_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : hea
   rw [List.append_nil] at shape
   exact ⟨_, is, by rw [pushed_cons, shape]; exact values_within (values_cons (val_to_instr_is_val _) values_nil) h⟩
 /-- Two texts are compared by a call. -/
-theorem equal_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : heap.Serves m places room) (known : places.equal = some place) (short : d ≤ 2 ^ 62) (ready : heap.ready s) (one : heap.text s v a) (two : heap.text s w b)
+theorem equal_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : heap.Serves m places room) (known : place ∈ places.equal) (short : d ≤ 2 ^ 62) (ready : heap.ready s) (one : heap.text s v a) (two : heap.text s w b)
     (h : Within d (s, ⟨locals, m⟩) (pushed (w :: v :: stack)) (.CALL place :: rest) after outcome) :
     ∃ s' : Memory, heap.Quiet s s' ∧ Within d (s', ⟨locals, m⟩) (pushed (number (.I32 (boolToU32 (a = b))) :: stack)) rest after outcome := by
   obtain ⟨address, at_address, equates⟩ := serves.equal _ known
@@ -299,7 +302,7 @@ def tested (m : Places) : Pattern → Ty → List instr → Option (List instr)
     if word.toBitVec.toInt = n ∧ Small n then some (path ++ [.CONST (.I64 word), .RELOP (.inn .I64) (.int .EQ)]) else none
   | .truth yes, .truth, path => some (path ++ [.CONST (.I32 (boolToU32 yes)), .RELOP (.inn .I32) (.int .EQ)])
   | .text t, .text, path => match m.texts.lookup t, m.equal with
-    | some x, some place => some (path ++ [.GLOBAL_GET x, .CALL place])
+    | some x, place :: _ => some (path ++ [.GLOBAL_GET x, .CALL place])
     | _, _ => none
   | _, _, _ => none
 /-- After a test, the tests of the parts, each run where all before it fit. -/
@@ -561,7 +564,7 @@ theorem tested_ends (serves : heap.Serves m places room) (tagged : heap.Tagged) 
     rw [List.append_assoc] at h
     cases stands with | @text _ a holds =>
     obtain ⟨w, there, h⟩ := text_ends serves (Language.Forms.lookup_there text_is) ready (fetch (.same ready) at_ h)
-    obtain ⟨s', later, h⟩ := equal_ends serves equal_is short ready holds there h
+    obtain ⟨s', later, h⟩ := equal_ends serves (equal_is ▸ List.mem_cons_self) short ready holds there h
     refine ⟨s', later, ?_⟩
     rw [Pattern.held]; by_cases yes : a = t <;> simpa [yes] using h
   | .any, _, _, _, _, _, _, _, _, _, _, _, is, _, _, _, _, _, _ | .name _, _, _, _, _, _, _, _, _, _, _, _, is, _, _, _, _, _, _ => by simp [tested] at is

@@ -29,12 +29,16 @@ structure Carries (program : Program) (functions : Array funcinst) (m : modulein
   constant : ∀ key form, signatures.constant key = some form → (∃ value, ∀ state, Language.Forms.Ends program state form state (.value value)) ∧ ∃ name, program.function key = some ⟨name, [], form⟩
   defined : ∀ key body, signatures.defined key = some body → program.function key = some body
   helpers : ∀ operation takes, ∀ signature ∈ signatures.helpers operation takes, heap.Operates m signature.place operation takes signature.gives
-  function : ∀ key signature, signature ∈ signatures.functions key → ∃ address callee body place declared code takes gives,
+  /-- a function does what its forms say, or hands its parameters on to another that has them -/
+  function : ∀ key signature, signature ∈ signatures.functions key → (∃ address callee body place declared code takes gives,
     m.FUNCS[signature.place.toNat]? = some address ∧ functions[address]? = some callee ∧ callee.CODE = .wasm ⟨place, declared, code⟩ ∧ callee.MODULE = m ∧
     expanddt callee.TYPE = some (.FUNC takes gives) ∧ gives.length = signature.gives.size ∧ takes.length = signature.takes.length ∧ (∀ type ∈ signature.takes, type ≠ .nothing) ∧
     program.function key = some body ∧ body.parameters.length = signature.takes.length ∧ signature.takes.length < 2 ^ 32 ∧
     ∃ type after, signature.gives.or_never type ∧
-      Compiled signatures (takes.length + declared.length) signature.gives true [] (entered 0 body.parameters signature.takes) [body.body] [type] code after
+      Compiled signatures (takes.length + declared.length) signature.gives true [] (entered 0 body.parameters signature.takes) [body.body] [type] code after) ∨
+    ∃ other ∈ signatures.functions key, other.takes = signature.takes ∧ other.gives = signature.gives ∧ ∃ address callee place takes gives,
+      m.FUNCS[signature.place.toNat]? = some address ∧ functions[address]? = some callee ∧ callee.CODE = .wasm ⟨place, [], passed 0 signature.takes.length ++ [.CALL other.place]⟩ ∧ callee.MODULE = m ∧
+      expanddt callee.TYPE = some (.FUNC takes gives) ∧ gives.length = signature.gives.size ∧ takes.length = signature.takes.length ∧ (∀ type ∈ signature.takes, type ≠ .nothing) ∧ signature.takes.length < 2 ^ 32
   /-- a function that keeps some variables is given the struct of these and takes them out of it first -/
   keeping : ∀ key made inner, signatures.closures.lookup key = some made → made.kept = some inner → ∃ taken address callee body place declared code takes gives places,
     made.own.takes = .inner key :: taken ∧ (∀ type ∈ taken, type ≠ .nothing) ∧ taken.length + 1 < 2 ^ 32 ∧ m.FUNCS[made.own.place.toNat]? = some address ∧ functions[address]? = some callee ∧ callee.MODULE = m ∧
@@ -76,7 +80,7 @@ theorem Carries.signed (carries : Carries program functions m heap signatures) {
       ∀ type ∈ signature.takes, type ≠ .nothing := by
   cases called with
   | named key =>
-    obtain ⟨address, callee, _, _, _, _, takes, gives, at_address, found, _, _, type, _, count, some_values, _⟩ := carries.function _ _ known
+    obtain ⟨address, callee, _, _, _, _, takes, gives, at_address, found, _, _, type, _, count, some_values, _⟩ | ⟨_, _, _, _, address, callee, _, takes, gives, at_address, found, _, _, type, _, count, some_values, _⟩ := carries.function _ _ known <;>
     exact ⟨address, callee, takes, gives, at_address, found, type, count, some_values⟩
   | keeping key =>
     obtain ⟨made, inner, is_made, kept, rfl⟩ := Module.signed_keeping known
@@ -203,9 +207,9 @@ theorem row_operates (known : rowOf operation = some row) (some_divisor : row.di
   subst named
   cases row <;> first | rfl | simp [Row.name, State.operate, Language.Forms.outside, Language.Forms.operation, Row.gives, some_divisor rfl]
 /-- Where the machine's own instruction does not do a row, a machine keeps its result. -/
-theorem Carries.slow (carries : Carries program functions m heap signatures) (known : rowOf operation = some row) (some_divisor : row.divides = true → b ≠ 0) {state : State}
+theorem Carries.slow {slow : funcidx} (carries : Carries program functions m heap signatures) (known : rowOf operation = some row) (among : slow ∈ signatures.slow row) (some_divisor : row.divides = true → b ≠ 0) {state : State}
     (fits : program.outgrown state operation [.int a, .int b] = false) :
-    Language.Forms.inside row.name [.int a, .int b] = true ∨ ∃ ints, heap.Slow ints m row (signatures.slow row) ∧ row.kept ints a b := by
+    Language.Forms.inside row.name [.int a, .int b] = true ∨ ∃ ints, heap.Slow ints m row slow ∧ row.kept ints a b := by
   have named : row.name = operation := by simpa using List.find?_some known
   have means := row_operates (a := a) known some_divisor state
   subst named
@@ -216,7 +220,7 @@ theorem Carries.slow (carries : Carries program functions m heap signatures) (kn
     simp only [Bool.or_eq_false_iff, Bool.not_eq_eq_eq_not, Bool.not_false, Bool.or_eq_true, means] at fits
     refine fits.2.imp id fun kept => ?_
     simp only [Language.Forms.keeps, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at kept
-    exact ⟨ints, carries.serves.slow ints is row kept.1, fun n gives => by simpa [gives] using kept.2⟩
+    exact ⟨ints, carries.serves.slow ints is row kept.1 _ among, fun n gives => by simpa [gives] using kept.2⟩
   · simp only [Bool.or_eq_false_iff, Bool.not_eq_eq_eq_not, Bool.not_false] at fits
     exact .inl fits.2
 theorem outgrown_is (known : rowOf operation = some row) (state : State) : state.outgrown operation [.int a, .int b] = match (state.operate operation [.int a, .int b]).2 with | .value (.int n) => decide (Language.Forms.leastUnsaidBits ≤ n.natAbs.log2) | _ => false := by
@@ -1372,7 +1376,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     exact (ih low ready good h).never
-  | @row _ _ _ _ _ _ row _ _ _ _ first known l_unused r_unused o_unused sizes apart ih =>
+  | @row _ _ _ _ _ _ row _ _ _ _ _ first known l_unused r_unused o_unused sizes apart among ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     refine (ih low ready good h).then .prim fun give1 stand1 later1 good1 h => ?_
@@ -1392,7 +1396,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     have some_divisor := fun divides zero => stops ⟨divides, zero⟩
     rcases operate_cases carries.machine _ _ _ with much | ⟨fits, same⟩
     · exact .unsaid give1 much
-    obtain ⟨s2, value, fast, later2, right, h⟩ := row_runs _ (carries.slow known some_divisor fits) (by omega) (row_asked known some_divisor (said_on_machine carries.machine fits)) later1.1 one two places apart h
+    obtain ⟨s2, value, fast, later2, right, h⟩ := row_runs _ (carries.slow known among some_divisor fits) (by omega) (row_asked known some_divisor (said_on_machine carries.machine fits)) later1.1 one two places apart h
     exact .inl ⟨_, s2, _, _, [value], .cons (.prim give1 (same.trans (row_operates known some_divisor _)) (by simp)) .nil, (row_means right).all, later1.trans later2.later,
       (good1.scratches l_unused r_unused o_unused).quiet later2, h⟩
   | bare first known none_fails ih =>
@@ -2036,7 +2040,25 @@ theorem calls_meet (carries : Carries program functions m heap signatures) : ∀
   · intro called signature address s own under values vs type rest final outcome state known at_address ready objects stand h
     cases called with
     | named key =>
-    obtain ⟨address', callee, body, place, declared, code, takes, gives', at_address', found, code_known, home, type_known, gives_size, count, some_values, defined, parameters, few, one, names, fits_type, compiled⟩ := carries.function _ _ known
+    obtain ⟨address', callee, body, place, declared, code, takes, gives', at_address', found, code_known, home, type_known, gives_size, count, some_values, defined, parameters, few, one, names, fits_type, compiled⟩ |
+      ⟨other, among, same_takes, same_gives, address', callee, place, takes, gives', at_address', found, code_known, home, type_known, gives_size, count, some_values, few⟩ := carries.function _ _ known
+    rotate_left
+    · cases at_address.symm.trans at_address'
+      obtain ⟨vs_size, values_size⟩ := stand.length some_values
+      have callee_known : s.FUNCS[address]? = some callee := by rw [heap.functions_kept ready]; exact found
+      obtain ⟨height, between, inside, less, ends, fallen, valued, _⟩ := reference_ends (arguments := vs.reverse) callee_known type_known code_known (by simp [vs_size, count]) h
+      rw [home] at ends
+      have passes : straight ((vs.reverse.map some ++ ([] : List local_).map fun l => default_val l.t).toArray) [] (passed 0 signature.takes.length) = some ((vs.reverse.map some ++ ([] : List local_).map fun l => default_val l.t).toArray, vs) := by
+        have := passed_runs (stack := []) (vs := vs.reverse) (i := 0) (locals := (vs.reverse.map some ++ ([] : List local_).map fun l => default_val l.t).toArray) fun j v is => by
+          have inside := (List.getElem?_eq_some_iff.mp is).1
+          rw [List.length_reverse] at inside
+          rw [At, UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
+          simp [-List.map_reverse, is]
+        simpa only [List.length_reverse, vs_size, List.reverse_reverse, List.append_nil] using this
+      obtain ⟨address2, _, _, _, at_address2, _⟩ := carries.signed (called := .named key) among
+      obtain ⟨_, ends⟩ := call_reference at_address2 (straight_ends (stack := []) passes ends)
+      obtain ⟨body, locals, defined, starts, returned⟩ := calls less _ (Nat.le_refl _) (called := .named key) among at_address2 ready (state := state) objects (same_takes ▸ stand) (under := []) (by simpa using ends)
+      exact ⟨body, locals, defined, starts, (same_gives ▸ returned).through gives_size (Nat.le_of_lt less) fallen valued⟩
     cases at_address.symm.trans at_address'
     obtain ⟨vs_size, values_size⟩ := stand.length some_values
     have callee_known : s.FUNCS[address]? = some callee := by rw [heap.functions_kept ready]; exact found
