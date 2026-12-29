@@ -2,6 +2,7 @@ The `as` keyword connects a [[value]] to a [type](type).
 
 In ordinary expressions it acts as conversion operator ([[conversion]]):  
 `π as int == 3`  
+Arithmetic before `as` belongs to the value, arithmetic after the type to the result: `1 + 2.5 as int` is `(1 + 2.5) as int`, and `s as int + 1` is `(s as int) + 1`.  
 
 After a call written without parentheses it converts the argument, as `f 2 + 1` adds inside it:  
 `f 2.2 as int` is `f(2.2 as int)`; to convert the result write `(f 2.2) as int`.  
