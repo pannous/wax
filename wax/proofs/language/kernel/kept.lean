@@ -1,6 +1,6 @@
 /- The int of a sign and a size, a big one kept once (wax/types/big.wax), in the machine's words alone. -/
 import folding
-namespace Language.Kernel
+namespace Language.Kernel.Runtime
 open Language.Forms
 set_option maxRecDepth 100000
 section
@@ -133,4 +133,4 @@ theorem small_int_is {negative : Bool} {limbs : List Nat} {b m turned : Nat} {st
   all_goals omega
 rests_on small_int_is
 rests_on small_size_is
-end Language.Kernel
+end Language.Kernel.Runtime

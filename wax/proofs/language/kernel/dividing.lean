@@ -2,7 +2,7 @@
 import product
 import sizes
 import comparing
-namespace Language.Kernel
+namespace Language.Kernel.Runtime
 open Language.Forms
 set_option maxRecDepth 100000
 
@@ -127,4 +127,4 @@ theorem guessed {ds ls : List Nat} {next r u v w : Nat} (next_low : next < 10000
   rw [cast]
   generalize (u * 1000000000 + v) / w = share at *
   exact ⟨share, min share 999999999, rfl, by omega, by omega, by omega, by omega⟩
-end Language.Kernel
+end Language.Kernel.Runtime

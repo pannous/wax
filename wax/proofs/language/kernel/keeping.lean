@@ -1,6 +1,6 @@
 /- The ints past the small ones, each kept once (wax/types/big.wax): what a kept int's word stands for, in the machine's words alone. -/
 import bigs
-namespace Language.Kernel
+namespace Language.Kernel.Runtime
 open Language.Forms
 set_option maxRecDepth 100000
 /-- Computes an operation on words, the numbers in them left as they are. -/
@@ -77,4 +77,4 @@ theorem big_is {n : Int} {value : Value} {state : State} (held : Holds state n v
     refine (big_there (by exact there) here few).mpr ⟨nofun, ?_⟩
     exact New.same (state := state) (holds := fun objects => Signed objects (n < 0) n.natAbs) signed
 rests_on big_is
-end Language.Kernel
+end Language.Kernel.Runtime

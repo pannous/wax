@@ -197,7 +197,7 @@ def variables (world : Language.Host.World) : State where
   globals := [(shared% "kept_places", .object 3), (shared% "kept_bigs", .object 2), (shared% "ZERO", .object 1)]
   objects := [.list [], .record "Magnitude" [("limbs", .object 0)], .list [], .list []]
 theorem firsts_give : Give Kernel.inWords { world } [firsts] (variables world) [.object 3] := ⟨40, by rfl⟩
-theorem variables_number : Kernel.Numbering (variables world) [] :=
+theorem variables_number : Kernel.Runtime.Numbering (variables world) [] :=
   ⟨2, 3, [], [], .object 1, ⟨rfl, rfl, rfl, rfl, rfl, fun _ _ is => (nomatch is), fun _ is => (nomatch is), .nil, .inl ⟨rfl, rfl⟩, by decide, ⟨fun _ is => (nomatch is), fun _ is => (nomatch is)⟩⟩, rfl,
     [], ⟨1, 0, rfl, rfl, rfl, by decide⟩, rfl, fun _ is => (nomatch is), fun _ is => (nomatch is)⟩
 theorem beginning_is : emitted.whole.funcs[statementsPlace - 2]? = some ⟨beginning.typeidx_, beginning.locals, beginning.body⟩ := by computed

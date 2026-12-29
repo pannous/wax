@@ -2,7 +2,7 @@
 import written_digits
 namespace Language.Wasm
 open _root_.Wasm Language.Words
-open Language.Kernel (decimals)
+open Language.Kernel.Runtime (decimals)
 variable [Hosted]
 set_option linter.unusedSectionVars false
 set_option linter.unusedSimpArgs false
@@ -31,7 +31,7 @@ theorem tells_from (coded : Coded functions m x 1 1 extra code)
     exact ⟨s', u, quiet, is_same ▸ is, h.higher (Nat.le_of_lt less)⟩
 
 /-- The digits of a number that is not above 0. -/
-def digits_below (n : Int) : String := Kernel.numeral (decimals n.natAbs)
+def digits_below (n : Int) : String := Kernel.Runtime.numeral (decimals n.natAbs)
 def low_number (n : Int) : Prop := Small n ∧ n ≤ 0
 
 theorem negated_tells {made : Listing} {items place : deftype} {slow : Row → funcidx} {rem tens owned : funcidx} {numerals : globalidx} (spelled : heap.spelling = some made) (items_is : heap.types made.items = some items) (place_is : heap.types made.place = some place)
@@ -63,10 +63,10 @@ theorem not_passes {result : valtype} {s : store} (coded : Coded s.FUNCS m x 1 1
 
 theorem spelled_above {n : Int} (above : ¬ n < 0) : digits_below (0 - n) = toString n := by
   obtain ⟨k, rfl⟩ := Int.eq_ofNat_of_zero_le (Int.not_lt.mp above)
-  rw [digits_below, show (0 - (k : Int)).natAbs = k by omega, ← Kernel.numeral_is]; rfl
+  rw [digits_below, show (0 - (k : Int)).natAbs = k by omega, ← Kernel.Runtime.numeral_is]; rfl
 theorem spelled_below {n : Int} (below : n < 0) : "-" ++ digits_below n = toString n := by
   obtain ⟨k, rfl⟩ := Int.eq_negSucc_of_lt_zero below
-  rw [digits_below, ← Kernel.numeral_is]; rfl
+  rw [digits_below, ← Kernel.Runtime.numeral_is]; rfl
 
 /-- A choice that ends the body ends it as the side taken does. -/
 theorem choice_spelled {store : store} {c : u32} (h : Within d (store, ⟨locals, m⟩) (pushed [number (.I32 c)]) [.IF (._RESULT (some type)) yes no] after outcome)
@@ -111,7 +111,7 @@ theorem told_tells {made : Listing} {items place : deftype} {slow : Row → func
     obtain ⟨s3, u3, quiet3, whole, side⟩ := does (under := []) (v := .ref (.REF_STRUCT_ADDR s.STRUCTS.size)) (w := u) (by
       have few : n = -(n.natAbs : Int) := by omega
       have := few_digits (few ▸ low)
-      rw [digits_below, ← Kernel.byte_size, ← Kernel.byte_size, Kernel.numeral_bytes (Kernel.decimals_decimal _), List.length_map, show "-".toUTF8.toList.length = 1 by decide +kernel]; omega) quiet2.later.1 (quiet2.later.2.2.1 _ _ text) digits side
+      rw [digits_below, ← Kernel.byte_size, ← Kernel.byte_size, Kernel.Runtime.numeral_bytes (Kernel.Runtime.decimals_decimal _), List.length_map, show "-".toUTF8.toList.length = 1 by decide +kernel]; omega) quiet2.later.1 (quiet2.later.2.2.1 _ _ text) digits side
     obtain ⟨rfl, rfl⟩ := ends_done side
     exact .inl ⟨s3, u3, rfl, (quiet.trans quiet2).trans quiet3, spelled_below below ▸ whole, rfl⟩
   · rw [decide_eq_false below, ite_eq_left (by decide)] at side

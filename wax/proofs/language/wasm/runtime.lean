@@ -29,13 +29,13 @@ def runtime_from (start : Memory) : layout.Numbers other mine functions first.tu
 /-- What a machine is said to keep of ints past a word: fewer than 2^29, each small enough for the runtime's own work on it. -/
 structure Allowed (kept : List Int) : Prop where
   few : kept.length < 2 ^ 29
-  fits : ∀ n ∈ kept, Kernel.Fits (n.natAbs * 1000000000 * 1000000000)
+  fits : ∀ n ∈ kept, Kernel.Runtime.Fits (n.natAbs * 1000000000 * 1000000000)
 
 /-- The runtime's store stands for forms in which it keeps these big ints. -/
 def Counts (layout : Layout) (mine other : layout.Side) (functions : Array funcinst) (first : Memory) (kept : List Int) (s : Memory) : Prop :=
   ∃ state : State, (layout.heap (runtime (mine := mine) (other := other) (functions := functions) (first := first))).ready s.turned ∧
     Held (layout.heap (runtime (mine := mine) (other := other) (functions := functions) (first := first))) state.objects state.globals state.world s.turned ∧
-    Kernel.Numbering state s.ints ∧ ∀ n ∈ s.ints, n ∈ kept
+    Kernel.Runtime.Numbering state s.ints ∧ ∀ n ∈ s.ints, n ∈ kept
 theorem Counts.few {kept : List Int} (allowed : Allowed kept) (h : Counts layout mine other functions first kept s) : s.ints.length < 2 ^ 29 := by
   obtain ⟨_, _, _, ⟨_, _, _, _, _, keeping, _⟩, inside⟩ := h
   exact Nat.lt_of_le_of_lt (keeping.once.length_le_of_subset inside) allowed.few
@@ -90,7 +90,7 @@ variable {m : moduleinst} {signatures : Module} {kept : List Int} {apart : ∀ a
 
 /-- A word of the program is a word of the runtime's forms. -/
 theorem word_read {numbers : layout.Numbers other mine functions first.turned} (is : ∀ word n, Small n ∧ word.toBitVec.toInt = n → numbers.holds s.turned word n)
-    (holds : (machine (layout := layout) (functions := functions) (first := first) kept apart).holds s word n) : ∃ value, Kernel.Stands s.ints n value ∧ Stands (layout.heap numbers) s.turned .int value [int64 word] := by
+    (holds : (machine (layout := layout) (functions := functions) (first := first) kept apart).holds s word n) : ∃ value, Kernel.Runtime.Stands s.ints n value ∧ Stands (layout.heap numbers) s.turned .int value [int64 word] := by
   rcases holds with ⟨low, same⟩ | ⟨place, at_, there⟩
   · exact ⟨_, .inl ⟨in_word.mpr low, rfl⟩, .int (by exact is _ _ ⟨low, same⟩)⟩
   · exact ⟨_, .inr ⟨place, rfl, there⟩, .bare at_ fun low => by have := low.2; omega⟩
@@ -98,7 +98,7 @@ theorem word_read {numbers : layout.Numbers other mine functions first.turned} (
 /-- Where a body of the runtime's, run on the program's store, comes to what its forms do: the program's own things stay as they are, and of the big
     ints it keeps there are at most those the forms made more. -/
 theorem runtime_returned {gives : Ty} {inner : State} {body : Form} {good : List Int → Value → Prop} (sees : layout.outside s inner.world) (ready : (layout.heap (machine (functions := functions) (first := first) kept apart)).ready s)
-    (does : ∃ last out value more, Ends Kernel.inWords inner body last out ∧ called out = .value value ∧ Kernel.Numbering last (s.ints ++ more) ∧ (∀ n ∈ more, inWord n = true ∨ n ∈ kept) ∧ good (s.ints ++ more) value)
+    (does : ∃ last out value more, Ends Kernel.inWords inner body last out ∧ called out = .value value ∧ Kernel.Runtime.Numbering last (s.ints ++ more) ∧ (∀ n ∈ more, inWord n = true ∨ n ∈ kept) ∧ good (s.ints ++ more) value)
     (returned : Returned Kernel.inWords (layout.heap (runtime_from (mine := mine) (other := other) (functions := functions) (first := first) s.turned)) gives inner body s.turned own under rest d after outcome) :
     ∃ (s' : Memory) (vs : List val) (value : Value), (layout.heap (machine (functions := functions) (first := first) kept apart)).Quiet s s' ∧ good s'.ints value ∧
       Stands (layout.heap (runtime (mine := mine) (other := other) (functions := functions) (first := first))) s'.turned gives value vs ∧ Within d (s', own) (under ++ pushed vs) rest after outcome := by
@@ -142,8 +142,8 @@ theorem runtime_returned {gives : Ty} {inner : State} {body : Form} {good : List
     they are, and of the big ints it keeps there are at most those the forms made more. -/
 theorem runtime_called {address : funcaddr} {signature : Signature} {values : List Value} {vs : List val} (allowed : Allowed kept) (carries : ∀ start, Carries Kernel.inWords functions m (layout.heap (runtime_from (mine := mine) (other := other) (functions := functions) (first := first) start)) signatures)
     (known : signature ∈ signatures.functions key) (at_address : m.FUNCS[signature.place.toNat]? = some address) {good : List Int → Value → Prop}
-    (does : ∀ {state}, Kernel.Numbering state s.ints → s.ints.length < 2 ^ 29 →
-      Calls Kernel.inWords key values state fun outcome after => ∃ value more, outcome = .value value ∧ Kernel.Numbering after (s.ints ++ more) ∧ (∀ n ∈ more, inWord n = true ∨ n ∈ kept) ∧ good (s.ints ++ more) value)
+    (does : ∀ {state}, Kernel.Runtime.Numbering state s.ints → s.ints.length < 2 ^ 29 →
+      Calls Kernel.inWords key values state fun outcome after => ∃ value more, outcome = .value value ∧ Kernel.Runtime.Numbering after (s.ints ++ more) ∧ (∀ n ∈ more, inWord n = true ∨ n ∈ kept) ∧ good (s.ints ++ more) value)
     (short : d ≤ 2 ^ 62) (ready : (layout.heap (machine (functions := functions) (first := first) kept apart)).ready s)
     (stand : StandAll (layout.heap (runtime_from (mine := mine) (other := other) (functions := functions) (first := first) s.turned)) s.turned signature.takes values vs)
     (h : Within d (s, own) (under ++ pushed vs ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) after outcome) :
@@ -158,7 +158,7 @@ theorem runtime_called {address : funcaddr} {signature : Signature} {values : Li
   refine runtime_returned ?_ ready ⟨last, out, value, more, ends, is_value, numbering'.grown ⟨[], by simp⟩ rfl, new, right⟩ returned
   exact held.outside.as rfl rfl
 /-- An int the machine is said to have leaves the runtime room for its work on it. -/
-theorem Allowed.room (allowed : Allowed kept) (is : inWord n = true ∨ n ∈ kept) : Kernel.Fits (n.natAbs * 1000000000 * 1000000000) := by
+theorem Allowed.room (allowed : Allowed kept) (is : inWord n = true ∨ n ∈ kept) : Kernel.Runtime.Fits (n.natAbs * 1000000000 * 1000000000) := by
   rcases is with low | member
   · intro k less
     rcases Nat.lt_or_ge k 268435456 with few | many
@@ -171,7 +171,7 @@ theorem machine_has (ready : (layout.heap (machine (functions := functions) (fir
   obtain ⟨_, _, _, _, _, _, inside⟩ := ready
   exact holds.imp (fun h => in_word.mpr h.1) fun ⟨_, _, there⟩ => inside n (List.mem_of_getElem? there)
 /-- The runtime's word for a value is the program's. -/
-theorem word_answered (is : Kernel.Stands s.ints n value) (stands : Stands (layout.heap (runtime (mine := mine) (other := other) (functions := functions) (first := first))) s.turned .int value vs) :
+theorem word_answered (is : Kernel.Runtime.Stands s.ints n value) (stands : Stands (layout.heap (runtime (mine := mine) (other := other) (functions := functions) (first := first))) s.turned .int value vs) :
     ∃ v, vs = [v] ∧ (layout.heap (machine (functions := functions) (first := first) kept apart)).whole n s v := by
   rcases is with ⟨low, rfl⟩ | ⟨place, rfl, there⟩
   · cases stands with | int holds => exact ⟨_, rfl, _, rfl, .inl holds⟩
@@ -186,37 +186,37 @@ def carried : Row → Option String
   | _ => none
 /-- What its forms leave: the row's result, as the runtime's words say it. -/
 def Answers (ints : List Int) (value : Value) : Value → Prop
-  | .int n => Kernel.Stands ints n value
+  | .int n => Kernel.Runtime.Stands ints n value
   | result => value = result
 theorem carried_does {row : Row} {state : State} {bigs : List Int} {va vb : Value} (is : carried row = some key) (allowed : Allowed kept) (asked : row.asked a b) (room : row.kept kept a b) (one : inWord a = true ∨ a ∈ kept) (two : inWord b = true ∨ b ∈ kept)
-    (numbering : Kernel.Numbering state bigs) (few : bigs.length < 2 ^ 29) (is_a : Kernel.Stands bigs a va) (is_b : Kernel.Stands bigs b vb) :
-    Calls Kernel.inWords key [va, vb] state fun outcome after => ∃ value more, outcome = .value value ∧ Kernel.Numbering after (bigs ++ more) ∧ (∀ n ∈ more, inWord n = true ∨ n ∈ kept) ∧ Answers (bigs ++ more) value (row.gives a b) := by
+    (numbering : Kernel.Runtime.Numbering state bigs) (few : bigs.length < 2 ^ 29) (is_a : Kernel.Runtime.Stands bigs a va) (is_b : Kernel.Runtime.Stands bigs b vb) :
+    Calls Kernel.inWords key [va, vb] state fun outcome after => ∃ value more, outcome = .value value ∧ Kernel.Runtime.Numbering after (bigs ++ more) ∧ (∀ n ∈ more, inWord n = true ∨ n ∈ kept) ∧ Answers (bigs ++ more) value (row.gives a b) := by
   have big_a := allowed.room one
   have big_b := allowed.room two
-  have mid_a : Kernel.Fits (a.natAbs * 1000000000) := big_a.less (by omega)
-  have low_a : Kernel.Fits a.natAbs := big_a.less (by omega)
-  have low_b : Kernel.Fits b.natAbs := big_b.less (by omega)
-  have result {n : Int} (same : row.gives a b = .int n) : Kernel.Fits n.natAbs := (allowed.room (room n same)).less (by omega)
-  have int {n : Int} (same : row.gives a b = .int n) (h : Calls Kernel.inWords key [va, vb] state (Kernel.Computed state bigs n)) :
-      Calls Kernel.inWords key [va, vb] state fun outcome after => ∃ value more, outcome = .value value ∧ Kernel.Numbering after (bigs ++ more) ∧ (∀ n ∈ more, inWord n = true ∨ n ∈ kept) ∧ Answers (bigs ++ more) value (row.gives a b) := by
+  have mid_a : Kernel.Runtime.Fits (a.natAbs * 1000000000) := big_a.less (by omega)
+  have low_a : Kernel.Runtime.Fits a.natAbs := big_a.less (by omega)
+  have low_b : Kernel.Runtime.Fits b.natAbs := big_b.less (by omega)
+  have result {n : Int} (same : row.gives a b = .int n) : Kernel.Runtime.Fits n.natAbs := (allowed.room (room n same)).less (by omega)
+  have int {n : Int} (same : row.gives a b = .int n) (h : Calls Kernel.inWords key [va, vb] state (Kernel.Runtime.Computed state bigs n)) :
+      Calls Kernel.inWords key [va, vb] state fun outcome after => ∃ value more, outcome = .value value ∧ Kernel.Runtime.Numbering after (bigs ++ more) ∧ (∀ n ∈ more, inWord n = true ∨ n ∈ kept) ∧ Answers (bigs ++ more) value (row.gives a b) := by
     refine h.then ?_
     rintro _ _ ⟨value, more, rfl, numbering', new, stands, _⟩
     exact ⟨value, more, rfl, numbering', fun m member => new m member ▸ room n same, by rw [same]; exact stands⟩
   have order {yes : Bool} (same : row.gives a b = .truth yes) (h : Calls Kernel.inWords key [va, vb] state (Kernel.New state fun _ value => value = .truth yes)) :
-      Calls Kernel.inWords key [va, vb] state fun outcome after => ∃ value more, outcome = .value value ∧ Kernel.Numbering after (bigs ++ more) ∧ (∀ n ∈ more, inWord n = true ∨ n ∈ kept) ∧ Answers (bigs ++ more) value (row.gives a b) := by
+      Calls Kernel.inWords key [va, vb] state fun outcome after => ∃ value more, outcome = .value value ∧ Kernel.Runtime.Numbering after (bigs ++ more) ∧ (∀ n ∈ more, inWord n = true ∨ n ∈ kept) ∧ Answers (bigs ++ more) value (row.gives a b) := by
     refine h.then ?_
     rintro _ _ ⟨value, more, rfl, rfl, is⟩
     exact ⟨value, [], rfl, by rw [List.append_nil]; exact numbering.grown ⟨more, rfl⟩ rfl, nofun, by rw [same]; exact is⟩
   cases row <;> simp only [carried, Option.some.injEq, reduceCtorEq] at is <;> subst is
-  · exact order rfl (Kernel.carried_below_is numbering few is_a is_b low_a low_b)
-  · exact order rfl (Kernel.carried_not_above_is numbering few is_a is_b low_a low_b)
-  · exact order rfl (Kernel.carried_above_is numbering few is_a is_b low_a low_b)
-  · exact order rfl (Kernel.carried_not_below_is numbering few is_a is_b low_a low_b)
-  · exact int rfl (Kernel.carried_sum_is numbering few is_a is_b low_a low_b (result rfl))
-  · exact int rfl (Kernel.carried_difference_is numbering few is_a is_b low_a low_b (result rfl))
-  · exact int rfl (Kernel.carried_product_is numbering few is_a is_b low_a low_b (result rfl))
-  · exact int rfl (Kernel.carried_quotient_is numbering few is_a is_b (asked.1 rfl) mid_a big_b)
-  · exact int rfl (Kernel.carried_remainder_is numbering few is_a is_b (asked.1 rfl) mid_a big_b)
+  · exact order rfl (Kernel.Runtime.carried_below_is numbering few is_a is_b low_a low_b)
+  · exact order rfl (Kernel.Runtime.carried_not_above_is numbering few is_a is_b low_a low_b)
+  · exact order rfl (Kernel.Runtime.carried_above_is numbering few is_a is_b low_a low_b)
+  · exact order rfl (Kernel.Runtime.carried_not_below_is numbering few is_a is_b low_a low_b)
+  · exact int rfl (Kernel.Runtime.carried_sum_is numbering few is_a is_b low_a low_b (result rfl))
+  · exact int rfl (Kernel.Runtime.carried_difference_is numbering few is_a is_b low_a low_b (result rfl))
+  · exact int rfl (Kernel.Runtime.carried_product_is numbering few is_a is_b low_a low_b (result rfl))
+  · exact int rfl (Kernel.Runtime.carried_quotient_is numbering few is_a is_b (asked.1 rfl) mid_a big_b)
+  · exact int rfl (Kernel.Runtime.carried_remainder_is numbering few is_a is_b (asked.1 rfl) mid_a big_b)
 
 /-- So each slow word that is one of them does its row. -/
 theorem slow_is {row : Row} {signature : Signature} (allowed : Allowed kept) (carries : ∀ start, Carries Kernel.inWords functions m (layout.heap (runtime_from (mine := mine) (other := other) (functions := functions) (first := first) start)) signatures)
@@ -240,13 +240,13 @@ theorem digits_are {signature : Signature} (allowed : Allowed kept) (carries : �
     {address : funcaddr} (at_address : m.FUNCS[signature.place.toNat]? = some address) (known : signature ∈ signatures.functions (key% "int_of_digits (text) -> int")) (takes : signature.takes = [.text]) (gives : signature.gives = .int) :
     (layout.heap (machine (functions := functions) (first := first) kept apart)).Counts m signature.place kept := by
   refine ⟨address, at_address, fun {_ _ _ _ v _ _ _ _ n} short member few ready is h => ?_⟩
-  obtain ⟨s', vs, value, quiet, right, stands, h⟩ := runtime_called allowed carries known at_address (good := fun ints value => Kernel.Stands ints n value) (values := [.text (toString n)]) (vs := [v])
+  obtain ⟨s', vs, value, quiet, right, stands, h⟩ := runtime_called allowed carries known at_address (good := fun ints value => Kernel.Runtime.Stands ints n value) (values := [.text (toString n)]) (vs := [v])
     (fun numbering few' => by
-      have length := Kernel.decimals_length (by decide) few
-      rw [Kernel.numeral_is]
-      refine (Kernel.int_of_digits_is numbering few' (Kernel.decimals_decimal n) (by omega) (List.length_pos_iff.mpr (Kernel.decimals_some n))).then ?_
+      have length := Kernel.Runtime.decimals_length (by decide) few
+      rw [Kernel.Runtime.numeral_is]
+      refine (Kernel.Runtime.int_of_digits_is numbering few' (Kernel.Runtime.decimals_decimal n) (by omega) (List.length_pos_iff.mpr (Kernel.Runtime.decimals_some n))).then ?_
       rintro _ _ ⟨value, more, rfl, numbering', new, stands, _⟩
-      rw [Kernel.decimals_spell] at new stands
+      rw [Kernel.Runtime.decimals_spell] at new stands
       exact ⟨value, more, rfl, numbering', fun m member' => .inr (new m member' ▸ member), stands⟩) short ready
     (takes ▸ .cons (one := [v]) (more := []) (.text is.turned) .nil) h
   rw [gives] at stands

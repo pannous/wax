@@ -1,6 +1,6 @@
 /- The ints of any size, added, subtracted, multiplied and divided by the words that carry them past one machine word (wax/types/numbers.wax). -/
 import handles
-namespace Language.Kernel
+namespace Language.Kernel.Runtime
 open Language.Forms
 set_option maxRecDepth 100000
 /-- The ints the program keeps, and the 0 its functions share. -/
@@ -157,4 +157,4 @@ rests_on carried_below_is
 rests_on carried_not_above_is
 rests_on carried_above_is
 rests_on carried_not_below_is
-end Language.Kernel
+end Language.Kernel.Runtime

@@ -2,7 +2,7 @@
    exactly where their bytes are the same. -/
 import addition
 import texts
-namespace Language.Kernel
+namespace Language.Kernel.Runtime
 open Language.Forms
 set_option maxRecDepth 100000
 
@@ -66,4 +66,4 @@ theorem comparing_is {x y : String} {state : State} (few : x.toUTF8.size < 2 ^ 3
       · rw [List.getElem?_eq_none high, List.getElem?_eq_none (sizes' ▸ high)])
     limbs_do [this, objects, globals]
 rests_on comparing_is
-end Language.Kernel
+end Language.Kernel.Runtime

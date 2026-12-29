@@ -1,6 +1,6 @@
 /- Sums, differences and comparisons of the library's big sizes (wax/kernel/magnitude.wax), in the machine's words alone. -/
 import limbs
-namespace Language.Kernel
+namespace Language.Kernel.Runtime
 open Language.Forms
 set_option maxRecDepth 100000
 
@@ -112,4 +112,4 @@ theorem fits_few {limbs : List Nat} (topped : Topped limbs) (fits : Fits (worth 
       rw [List.concat_eq_append, worth_more]; simp only [worth, Nat.mul_zero, Nat.add_zero]
       exact Nat.le_trans (Nat.le_mul_of_pos_right _ (by omega)) (Nat.le_add_left _ _))
     simp; omega
-end Language.Kernel
+end Language.Kernel.Runtime

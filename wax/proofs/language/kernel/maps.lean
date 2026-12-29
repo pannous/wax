@@ -1,6 +1,6 @@
 /- Lists made of ranges and of other lists by a function, in the machine's words alone. -/
 import addition
-namespace Language.Kernel
+namespace Language.Kernel.Runtime
 open Language.Forms
 set_option maxRecDepth 100000
 def numbers (all : List Int) : List Value := all.map .int
@@ -80,4 +80,4 @@ theorem mapped {items : List Int} {address : Nat} {state : State} {key : String}
     simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true] at reads
     limbs_do [reads.2.2]
     exact ⟨_, [_], rfl, by rw [globals, world, objects], _, rfl, Nat.le_refl _, by rw [objects]; simp⟩
-end Language.Kernel
+end Language.Kernel.Runtime

@@ -17,7 +17,7 @@ theorem Layout.spells.one {layout : Layout} {s : Memory} {v : val} {t t' : Strin
   cases same
   cases at_struct.symm.trans at_struct'
   cases at_array.symm.trans at_array'
-  refine Kernel.same_text (List.ext_getElem ?_ fun i one other => ?_)
+  refine Kernel.Runtime.same_text (List.ext_getElem ?_ fun i one other => ?_)
   · rw [Kernel.byte_size, Kernel.byte_size, ← count, ← count']
   · have same := (bytes i _ (List.getElem?_eq_getElem one)).symm.trans (bytes' i _ (List.getElem?_eq_getElem other))
     simp only [Option.some.injEq, fieldval.pack.injEq, packval.PACK.injEq, true_and] at same
@@ -40,7 +40,7 @@ abbrev secondText : String := variable% "b" ∈ "equal (text, text) -> bool"
 def Compares (functions : Array funcinst) (m : moduleinst) (signatures : Module) (x : funcidx) : Prop := ∃ address callee takes gives place declared code type after,
   m.FUNCS[x.toNat]? = some address ∧ functions[address]? = some callee ∧ callee.MODULE = m ∧ expanddt callee.TYPE = some (.FUNC takes gives) ∧ takes.length = 2 ∧ gives.length = 1 ∧
   callee.CODE = .wasm ⟨place, declared, oneText ++ code⟩ ∧ Ty.truth.or_never type ∧
-  Compiled signatures (2 + declared.length) .truth true [] (entered 0 [firstText, secondText] [.text, .text]) [Kernel.comparing] [type] code after
+  Compiled signatures (2 + declared.length) .truth true [] (entered 0 [firstText, secondText] [.text, .text]) [Kernel.Runtime.comparing] [type] code after
 /-- So it answers whether their bytes are the same. -/
 theorem equates (carries : ∀ start, Carries Kernel.inWords functions m (layout.heap (runtime_from (mine := mine) (other := other) (functions := functions) (first := first) start)) signatures)
     (compares : Compares functions m signatures x) : (layout.heap (machine (functions := functions) (first := first) kept apart)).Equates m x := by
@@ -76,7 +76,7 @@ theorem equates (carries : ∀ start, Carries Kernel.inWords functions m (layout
     have start := stand.entered (declared := declared) (names := [firstText, secondText]) (state := state) (by simp) rfl rfl (by decide) (held_alike (one := runtime) (two := runtime_from s.turned) rfl held)
     have returned := body_meets (d := d) (under := under) (rest := rest) (own := own) (final := final) (outcome := outcome) (gives := .truth) (carries s.turned) (by omega) (fun e low => (calls_meet (carries s.turned) e (by omega)).1) (fun e low => (calls_meet (carries s.turned) e (by omega)).2)
       one fits compiled ready2 start (by exact ends) (Nat.le_of_lt less) fallen valued called
-    obtain ⟨last, out, ends, is, objects, globals⟩ := (Kernel.comparing_is (state := { state with locals := [(firstText, .text a), (secondText, .text b)] }) is_a.few is_b.few rfl (by simp [State.read, List.lookup, firstText, secondText])).ends
+    obtain ⟨last, out, ends, is, objects, globals⟩ := (Kernel.Runtime.comparing_is (state := { state with locals := [(firstText, .text a), (secondText, .text b)] }) is_a.few is_b.few rfl (by simp [State.read, List.lookup, firstText, secondText])).ends
     obtain ⟨s', vs, value, quiet, rfl, stands, h⟩ := runtime_returned (s := s) (good := fun _ value => value = .truth (a = b)) (inner := { state with locals := [(firstText, .text a), (secondText, .text b)] }) (held.outside.as rfl rfl) ready ⟨last, out, _, [], ends, is, by simpa using numbering.grown ⟨[], by simp [objects]⟩ globals, nofun, rfl⟩ returned
     cases stands
     exact ⟨s', quiet, h⟩

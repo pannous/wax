@@ -1,6 +1,6 @@
 /- Sums and differences of the library's big sizes (wax/kernel/magnitude.wax), in the machine's words alone. -/
 import counts
-namespace Language.Kernel
+namespace Language.Kernel.Runtime
 open Language.Forms
 set_option maxRecDepth 100000
 /-- What stands before each round of a sum: the limbs made so far and the carry are the sum of the limbs read. -/
@@ -146,4 +146,4 @@ theorem difference_is {x y : Nat} {one two : Value} {state : State} (first : Who
     simpa [last] using whole.among (other := (state.objects.length ≤ ·)) fun _ _ after => by simp [objects] at after; omega
 rests_on sum_is
 rests_on difference_is
-end Language.Kernel
+end Language.Kernel.Runtime
