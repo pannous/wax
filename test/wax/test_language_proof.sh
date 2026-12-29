@@ -6,7 +6,7 @@
 proof=language_proof
 source "$(dirname "$0")/lean_modules.sh"
 LEAN_JOBS=2  # a large module takes up to 7 GB, any other up to 2.6 GB
-large=(shared program_read printed beginning)
+large=(shared program_read printed program_loaded)
 
 # a program's functions as Lean's definitions (`wax verify --lean`)
 functions_exported() { "$wax" verify --lean "$folder/$1.export.lean" "$language/$1.wax" >"$modules/$1.said" 2>&1; }
@@ -187,14 +187,16 @@ same_in_wasm rests on Classical.choice, Quot.sound, propext
 with_levels_in_wasm rests on Classical.choice, Quot.sound, propext
 after_arguments_in_wasm rests on Classical.choice, Quot.sound, propext
 replaced_by_in_wasm rests on Classical.choice, Quot.sound, propext"
-check "the kernel's emitted module, once loaded and started, has the store those calls begin with" "$(theorems_said beginning)" \
+check "the kernel's emitted module, once loaded and started, has the store those calls begin with" "$(theorems_said program_loaded beginning)" \
 "program_loaded rests on Classical.choice, Quot.sound, propext
-begins rests on Quot.sound, propext
+begins rests on Classical.choice, Quot.sound, propext
 program_installed rests on Classical.choice, Quot.sound, propext
 joins rests on Classical.choice, Quot.sound, propext
 tells rests on Classical.choice, Quot.sound, propext
 compares rests on Classical.choice, Quot.sound, propext
 loaded_serves rests on Classical.choice, Quot.sound, propext
+hosting_own rests on Classical.choice, Quot.sound, propext
+called_finished rests on Classical.choice, Quot.sound, propext
 statements_run rests on Classical.choice, Quot.sound, propext"
 check "the kernel program's emitted main, called in the store its loading leaves, passes yes, yes, no, yes, yes and yes on to the host, each on its line, or the first bytes of that and the program ends" "$(theorems_said printed wrapped program)" \
 "program_says rests on Classical.choice, Quot.sound, propext

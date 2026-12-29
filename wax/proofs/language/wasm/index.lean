@@ -1,5 +1,6 @@
 /- What stands under a key, found by a tree over numbers that the keys give: the kernel takes as long to compare two texts as
-   for a thousand steps on numbers, so a program of many functions is read through this tree, which finds what a search through them all does. -/
+   for a thousand steps on numbers, so a program of many functions is read through this tree, which finds what a search through them all does. What stands at a place of
+   a long list is found by the same tree, and whether numbers stand in a list by the bits of one number. -/
 namespace Language.Wasm
 
 /-- A text as a number below `KEY_NUMBERS`: a prime, so that keys that begin or end alike stand far apart. -/
@@ -47,4 +48,44 @@ theorem Index.under_is {items : List α} {key_of : α → String} {numbers : Lis
   · rw [paired] at member
     obtain ⟨item, _, rfl⟩ := List.mem_map.mp member
     rw [← beq_iff_eq.mp is]
+
+/-! ### Items by their places, and which numbers a list has -/
+
+/-- Items with their places, by_places from one on. -/
+def by_places : Nat → List α → List (Nat × α)
+  | _, [] => []
+  | place, one :: rest => (place, one) :: by_places (place + 1) rest
+/-- The item at a place, found in the tree of the by_places items. -/
+def Index.at_ (index : Index α) (place : Nat) : Option α := ((index.near place).filter (·.1 == place)).head?.map (·.2)
+theorem by_places_at (place : Nat) : ∀ (items : List α) (first : Nat), ((by_places first items).filter (·.1 == first + place)).head?.map (·.2) = items[place]? := by
+  induction place with
+  | zero => intro items first; cases items <;> simp [by_places]
+  | succ place ih =>
+    intro items first
+    cases items with
+    | nil => rfl
+    | cons one rest => simpa [by_places, Nat.add_assoc, Nat.add_comm 1] using ih rest (first + 1)
+theorem Index.at_is (items : List α) (bits : Nat) : (Index.among (by_places 0 items) bits).at_ = (items[·]?) := by
+  funext place
+  rw [Index.at_, Index.near_among _ fun one _ is => beq_iff_eq.mp is]
+  simpa using by_places_at place items 0
+
+/-- The numbers of a list as the bits of one. -/
+def marked : List Nat → Nat
+  | [] => 0
+  | one :: rest => marked rest ||| 1 <<< one
+theorem marked_is (one : Nat) : ∀ numbers, (marked numbers).testBit one = decide (one ∈ numbers)
+  | [] => by simp [marked]
+  | first :: rest => by
+    rw [marked, Nat.testBit_or, marked_is one rest, Nat.one_shiftLeft, Nat.testBit_two_pow]
+    simp only [List.mem_cons, Bool.decide_or, Bool.or_comm, eq_comm]
+/-- No number stands twice. -/
+def distinct : List Nat → Bool
+  | [] => true
+  | one :: rest => !(marked rest).testBit one && distinct rest
+theorem distinct_is : ∀ {numbers}, distinct numbers = true → numbers.Nodup
+  | [], _ => .nil
+  | one :: rest, is => by
+    simp only [distinct, Bool.and_eq_true, marked_is, Bool.not_eq_true', decide_eq_false_iff_not] at is
+    exact List.nodup_cons.mpr ⟨is.1, distinct_is is.2⟩
 end Language.Wasm
