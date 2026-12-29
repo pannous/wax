@@ -50,7 +50,7 @@ theorem Answered.said {state : State} {questions : List (Form × Bool)} (h : Ans
 
 /-- The program's statements past the variables it makes. -/
 abbrev says : Form := .block (exported.statements.drop 3)
-def answers : List Bool := [true, true, false, true, true, true, true]
+def answers : List Bool := [true, true, false, true, true, true]
 /-- What the statement at this place asks. -/
 def question (place : Nat) : Form := match exported.statements[place]? with
   | some (.call _ [q]) => q
@@ -70,9 +70,8 @@ theorem third_answered : AnswerIs kept 2 false := fun world => by computed
 theorem fourth_answered : AnswerIs kept 3 true := fun world => by computed
 theorem fifth_answered : AnswerIs kept 4 true := fun world => by computed
 theorem sixth_answered : AnswerIs kept 5 true := fun world => by computed
-theorem seventh_answered : AnswerIs kept 6 true := fun world => by computed
 theorem asks_answered : Answered kept (asked kept 0) asks :=
-  .next first_answered (.next second_answered (.next third_answered (.next fourth_answered (.next fifth_answered (.next sixth_answered (.next seventh_answered .none))))))
+  .next first_answered (.next second_answered (.next third_answered (.next fourth_answered (.next fifth_answered (.next sixth_answered .none)))))
 /-- The whole of what the program says: the answers, each on its line, or the first bytes of that and it ends. -/
 theorem program_says (world : World) : ∃ last events outcome, Ends (onMachine kept) (fresh world) says last outcome ∧ last.world.seen = world.seen ++ events ∧ Said (answers.flatMap line) outcome events := by
   have : answers.flatMap line = lines asks := by computed
