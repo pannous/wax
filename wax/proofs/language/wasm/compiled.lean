@@ -168,6 +168,8 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | cons : Compiled m size gives false labels slots [form] [type] one between → Compiled m size gives false labels between (next :: forms) types rest after →
       Compiled m size gives last labels slots (form :: next :: forms) (type :: types) (one ++ rest) after
   | number : word.toBitVec.toInt = n → Small n → n.natAbs < 2 ^ bits → Compiled m size gives last labels slots [.number n] [.small bits] [.CONST (.I64 word)] slots
+  /-- a number past a word: what its digits spell -/
+  | digits {n : Nat} : m.digits = some x → (n : Int) ∈ m.large → Compiled m size gives false labels slots [.text (toString n)] [.text] code after → Compiled m size gives last labels slots [.number n] [.int] (code ++ [.CALL x]) after
   /-- its values are also of any wider type -/
   | fitted : Ty.all_fit types more → Compiled m size gives last labels slots forms types code after → Compiled m size gives last labels slots forms more code after
   | constant : m.constant key = some form → Compiled m size gives false labels slots [form] [type] code slots → Compiled m size gives last labels slots [.call key []] [type] code slots
@@ -425,7 +427,7 @@ theorem Compiled.grows (h : Compiled m size gives last labels slots forms types 
   | choose _ _ _ _ _ _ ih _ _ => exact ih
   | apply _ _ _ _ _ _ _ ih _ => exact ih
   | count _ _ _ _ _ _ ih _ => exact ih
-  | row _ _ _ _ _ _ _ ih | bare _ _ _ ih | fitted _ _ ih => exact ih
+  | row _ _ _ _ _ _ _ ih | bare _ _ _ ih | fitted _ _ ih | digits _ _ _ ih => exact ih
   | numbering _ _ ih | narrowed _ ih | crossed _ _ ih | unmeant _ _ ih | helped _ _ ih | counted _ ih | listed _ _ _ _ ih | equal _ _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
   | raise _ _ ih | same _ _ ih | joined _ _ ih | boxed _ _ _ ih | missing _ ih | opened _ _ _ ih | found _ _ ih | there _ _ _ ih => exact ih
   | word _ _ ih | worded _ _ ih | reread _ ih | small _ _ _ ih | letters _ _ ih | letter _ _ _ _ _ _ ih => exact ih

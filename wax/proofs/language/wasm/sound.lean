@@ -854,6 +854,22 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     intro pins d state s locals stack rest final outcome _ ready good h
     have h := straight_ends (stack := stack) (locals := locals) (code := [.CONST (.I64 _)]) rfl h
     exact .inl ⟨state, s, locals, _, [_], .cons .number .nil, .cons (.small ((heap.small ready (is ▸ small)).mpr is) few) .nil, .same ready, good, h⟩
+  | @digits _ _ _ _ _ _ n at_place written _ ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    obtain ⟨ints, _, ⟨address, at_address, counts⟩, all⟩ := carries.serves.digits _ at_place
+    have means : Language.Forms.Ends program state (.text (toString n)) state (.value (.text (toString n))) := .text
+    rw [List.append_assoc] at h
+    refine (ih low ready good h).then (fun stop => absurd ((means.same stop.ends).2 ▸ stop) Stops.no_value) fun {state1 s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
+    cases stand1 with | cons stands none =>
+    cases none
+    obtain ⟨rfl, same⟩ := give1.ends.same means
+    cases same
+    cases stands with | text is =>
+    rw [pushed_append] at h
+    obtain ⟨_, h⟩ := call_reference at_address h
+    obtain ⟨s2, word, quiet, holds, h⟩ := counts (Nat.le_trans low short) (all _ written) later1.1 is h
+    rw [← pushed_append] at h
+    exact .inl ⟨state1, s2, locals1, _, [int64 word], .cons .number .nil, .cons (.int holds) .nil, later1.trans quiet.later, good1.quiet quiet, h⟩
   | fitted fits _ ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rcases ih low ready good h with ⟨state', s', locals', values, vs, give, stand, done⟩ | meets
