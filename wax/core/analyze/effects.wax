@@ -391,8 +391,10 @@ effects_in(n: Node, caught: bool, own: Own, x: Joining) := match n {
 			own.assigned += [parameter_at(place, own)]
 			match place {
 				Get(subject, key) => written_into(subject, caught, own, x, no)
-				_ => if is_bound(place, Capture) then effect_added(Effect.State, caught, own) else {
-					local_set(place, value, own, x)
+				_ => {
+					# a block given to a function writes the program's variable with no `global` declared in it
+					if is_bound(place, Global) { added_once(own.globals, local_key(declared_name(place))) }
+					if is_bound(place, Capture) then effect_added(Effect.State, caught, own) else local_set(place, value, own, x)
 				}
 			}
 		}; _ => ø }
