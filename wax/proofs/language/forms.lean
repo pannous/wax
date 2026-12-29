@@ -349,7 +349,8 @@ def pastMemory : String := "a place past the end of the memory"
     Nor is there a number with a fraction among their values, or a word of 32 bits with a sign; and what compares two values by their parts is not said here. -/
 def unmeant : List String := ["array.new_default", "array.set", "array.copy", "ref.eq", "same_parts",
   "f64.add", "f64.sub", "f64.mul", "f64.div", "f64.neg", "f64.floor", "f64.ceil", "f64.eq", "f64.ne", "f64.lt", "f64.gt", "f64.ge",
-  "f64.convert_i64_s", "f64.promote_f32", "f64.reinterpret_i64", "i64.reinterpret_f64", "i64.trunc_f64_s", "function_name"]
+  "f64.convert_i64_s", "f64.promote_f32", "f64.reinterpret_i64", "i64.reinterpret_f64", "i64.trunc_f64_s", "function_name",
+  "args_sizes_get", "args_get", "environ_sizes_get", "environ_get", "path_open", "fd_seek", "fd_read", "fd_close", "fd_readdir", "clock_time_get", "random_get", "foreign"]
 /-- The operations that also name types, after their operands: whether a value held as any of several is of one of these, that value taken as one,
     and a value made one; and a number with a fraction, by its digits. They have a meaning where the one type is `int`. -/
 def naming : List String := ["boxed_test", "held_value", "cast", "f64.const"]
@@ -478,6 +479,9 @@ def outside (world : World) : String → List Value → World × Outcome
   | "i32.load", [.int place] => low world place fun place => match world.word place.toNat with
     | some word => (world, .value (.int word))
     | none => (world, .stuck pastMemory)
+  | "i32.load8_u", [.int place] => low world place fun place => match world.bytes place.toNat 1 with
+    | some bytes => (world, .value (.int (number bytes)))
+    | none => (world, .stuck pastMemory)
   | "i32.store", [.int place, .int word] => low world place fun place =>
     if inWord word then met world (world.put place.toNat (letters (UInt32.ofNat (word % 2 ^ 32).toNat))) else (world, .stuck pastWord)
   | "i32.store8", [.int place, .int byte] => low world place fun place =>
@@ -540,7 +544,7 @@ def inside : String → List Value → Bool
   | "int.rem", [.int a, .int b] | "int.lt", [.int a, .int b] | "int.le", [.int a, .int b] | "int.gt", [.int a, .int b] | "int.ge", [.int a, .int b]
   | "int.and", [.int a, .int b] | "int.or", [.int a, .int b] | "int.xor", [.int a, .int b] => inWord a ∧ inWord b
   /- of what the program shares with the host nothing is said in words alone -/
-  | "i32.load", _ | "i32.store", _ | "i32.store8", _ | "memory_held", _ | "fd_write", _ | "proc_exit", _ => false
+  | "i32.load", _ | "i32.load8_u", _ | "i32.store", _ | "i32.store8", _ | "memory_held", _ | "fd_write", _ | "proc_exit", _ => false
   | _, _ => true
 /-- The operations bit by bit: of them nothing is said past the machine's own instruction. -/
 def bitwise : List String := ["int.and", "int.or", "int.xor", "int.shl", "int.shr"]
@@ -1133,7 +1137,7 @@ theorem low_called {world : World} {n : Int} {go : UInt32 → World × Outcome} 
   · rfl
 theorem outside_called {world : World} {name : String} {values : List Value} : called (outside world name values).2 = (outside world name values).2 := by
   unfold outside; split
-  case h_7 => unfold operation; repeat' split
+  case h_8 => unfold operation; repeat' split
               all_goals first | rfl | exact of_word_called
   all_goals repeat' first | rfl | (refine low_called fun _ => ?_) | (unfold met) | split
 /-- An operation ends with a value, a raise or a stop, as a call does. -/

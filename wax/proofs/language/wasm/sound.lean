@@ -239,14 +239,17 @@ theorem row_asked (known : rowOf operation = some row) (some_divisor : row.divid
 theorem outside_inside {world : Language.Host.World} (small : Language.Forms.inside operation values = true) : Language.Forms.outside world operation values = (world, Language.Forms.operation operation values) := by
   unfold Language.Forms.outside
   split <;> first | rfl | exact nomatch small
+set_option maxHeartbeats 1000000 in
 /-- Of an operation without a meaning nothing is said. -/
 theorem unmeant_much (known : operation ∈ Language.Forms.unmeant) (state : State) (values : List Value) : state.outgrown operation values = true := by
   simp only [Language.Forms.unmeant, List.mem_cons, List.not_mem_nil, or_false] at known
-  rcases known with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+  rcases known with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     simp [State.outgrown, State.operate, Language.Forms.outside, Language.Forms.operation, Language.Forms.of_word, Language.Forms.worded, Language.Forms.wordRows, List.lookup, Language.Forms.unmeant]
 /-- Nor of one that names types, where the one type is not `int`. -/
-theorem naming_much (known : operation ∈ Language.Forms.naming) {words : List String} (some_word : words ≠ []) (other : words ≠ ["int"]) (state : State) (values : List Value) :
+theorem naming_much (known : operation ∈ Language.Forms.naming) {words : List String} (some_word : words ≠ []) (other : operation = "cast" ∨ words ≠ ["int"]) (state : State) (values : List Value) :
     state.outgrown operation (values ++ words.map .text) = true := by
+  rcases other with rfl | other
+  · simp [State.outgrown, State.operate, Language.Forms.outside, Language.Forms.operation, Language.Forms.of_word, Language.Forms.worded, Language.Forms.wordRows, List.lookup, Language.Forms.unmeant, Language.Forms.naming]
   have apart {one : Value} (ints : ∀ t, one ≠ .text t) : values ++ words.map .text ≠ [one, .text "int"] := fun is => by
     cases values with
     | nil => cases words with
@@ -1861,6 +1864,11 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     · exact .unsaid give1 much
     exact .inl ⟨_, s2, locals1, _, [_], .cons (.prim give1 same (by simp)) .nil, .cons .truth .nil, later1.trans later2.later, good1.quiet later2, by
       rw [List.singleton_append, pushed_cons]; exact h⟩
+  | foreign _ ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    rw [List.append_assoc] at h
+    exact (ih low ready good h).then (fun stop => ((stop.later (.cons .text .nil)).later (.cons .text .nil)).prim) fun give1 _ _ _ _ =>
+      .unsaid (.cons .text (.cons .text give1)) (operate_much carries.machine (unmeant_much (by decide) _ _))
   | named _ known some_word other ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
