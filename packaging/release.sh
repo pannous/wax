@@ -19,6 +19,7 @@ fail() { echo "release: $*" >&2; exit 1; }
 target=$(cd "$1" && pwd -P)
 root=$(cd "$(dirname "$0")/.." && pwd -P)
 source "$root/wax/extensions/native/wabt.sh"
+source "$root/scripts/lib/stamp.sh"
 system=$(wabt_system)
 [ -n "$system" ] || fail "no release is made for $(uname -sm)"
 case $(uname -s) in Darwin) kernel=apple-darwin ;; *) kernel=unknown-linux-gnu ;; esac
@@ -33,6 +34,8 @@ built=$(dirname "$wax")
 packed=$target/wax-v$version
 [ ! -e "$packed" ] || fail "$packed is there already"
 mkdir -p "$packed/lib" && cp "$built/wax" LICENSE "$packed/" && cp -R "$built/wax-seed" "$packed/" || fail "the native wax was not copied"
+# stamped before any machine code is made of it, which is named by its bytes
+stamped "$packed/wax-seed/wax.wasm" "$(git -C "$root" rev-parse HEAD)" || fail "the compiler was not stamped"
 find "$built/lib" "$licences" -maxdepth 1 \( -name '*.so' -o -name '*.dylib' -o -name 'LICENSE*' \) -exec cp -L {} "$packed/lib/" \;
 # this machine's own machine code, the builds' locks and what wasmtime started (scripts/lib/wax-host.sh) stay here
 find "$packed/wax-seed" \( -name '*.cwasm' -o -name '.tools.lock*' -o -name '*.started.wasm' \) -delete
