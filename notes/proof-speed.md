@@ -79,20 +79,20 @@ Step 1 makes the wiki true. Steps 2 and 3 belong together, as only both reach a 
 **Three other costs count**, each paid for the rare case in every round:  
 
 - **A. `%` and `÷`** compute both corrections, `r + b` and `r - b`, each with its int checks, before they ask whether the remainder is negative. Better: ask first, and correct only a negative one. Plain wax in types/prelude.wax, 0 core lines.  
-- **B. `xs[i]`** tests the sign, steps to the position, steps back and compares the count. Better: one unsigned comparison with the count, which a negative index and a big int both fail, then the slow path. About 12 core lines and 2 in types (estimate).  
-- **C. The loop of a tail call.** wasm2c gives a function that ends in a tail call a stack buffer of 1 KB, a stack guard and a loop running the calls. The slow path of an int check is such a function; where C inlines it, the fast path pays for its frame on every call. Better: every function that holds such a loop is `noinline` in the C written. No tail call changes, so the stack stays as bounded as it is. A few lines in wasm2c-gc (estimate), 0 core lines.  
+- **B. `xs[i]`** tests the sign, steps to the position, steps back and compares the count. Better: one unsigned comparison with the count, which a negative index and a big int both fail, then the slow path. About 12 core lines and 2 in types (estimate). It holds only for lists shorter than 2^62, so Lean's statements about lists would need that limit; that price is why it waits.  
+- **C. The loop of a tail call.** wasm2c gives a function that ends in a tail call a stack buffer of 1 KB, a stack guard and a loop running the calls. The slow path of an int check is such a function; where C inlines it, the fast path pays for its frame on every call. Better: every function that holds such a loop is `noinline` in the C written, marked where wasm2c writes the loop, not by names. No tail call changes, so the stack stays as bounded as it is. 16 lines in wasm2c-gc, 0 core lines.  
 
 Native programs, in G instructions; the output is the same in every variant:  
 
 | Built with | sum | reads | sieve | levenshtein | image |  
 |---|---|---|---|---|---|  
 | today (`-O2`; `-O3` gives the same) | 7.62 | 9.91 | 1.20 | 1.86 | 1.62 |  
-| A | 6.42 | 9.91 | 1.20 | 1.86 | 1.57 |  
+| A | 6.53 | 9.92 | 1.20 | 1.86 | 1.57 |  
 | C | 8.12 | 6.11 | 0.82 | 1.86 | 1.35 |  
-| A and C | 3.52 | 6.11 | 0.81 | 1.86 | 1.19 |  
-| saved by A and C | 54 % | 38 % | 32 % | 0 % | 27 % |  
+| A and C | 3.72 | 6.13 | 0.83 | 1.87 | 1.19 |  
+| saved by A and C | 51 % | 38 % | 31 % | 0 % | 27 % |  
 
-A is built from wax's source. C is a mark set in the written C by a script, before the C compiler reads it, not yet by wasm2c-gc. The three samples run on larger input: a sieve to 3 000 000, two texts of about 300 characters, a picture of 800 × 500 made but not saved.  
+A is built from wax's source, C by wasm2c with the rule in it. A asks for the divisor's sign itself in place of `abs(b)`, which costs sum 0.1 and keeps the law that a remainder is never negative proved. The three samples run on larger input: a sieve to 3 000 000, two texts of about 300 characters, a picture of 800 × 500 made but not saved.  
 
 **B beside step 1.** Both changed by hand in the built module, with A by hand and C:  
 
@@ -108,7 +108,7 @@ The last row is a bound: the sign test, both steps and the count check are gone 
 
 **levenshtein** spends about 97 % of its time looking for a character by its place. The library remembers the last place found, but of one text only, and the program reads two in turn, so every read starts at the front (`character_offset`, types/texts.wax). With the last two texts remembered, by hand in the program: 1.86 → 0.126, and 220 → 2.6 for texts five times as long.  
 
-**Order:** A, then C, then B, and the two remembered texts beside them. After B, step 1 saves 3 % on reads, so the promise of the wiki speaks for it, not speed.  
+**Order:** A, then C, as C alone makes sum slower, and the two remembered texts beside them. With B, step 1 saves 3 % on reads, so the promise of the wiki speaks for it, not speed.  
 
 ## Proven laws as rewrites  
 

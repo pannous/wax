@@ -184,40 +184,31 @@ Becomes one of, in order of preference:
 
 ## 3. Duplicate-mechanism audit  
 
-This is the tracking table for this audit. **Done on main** requires a landed implementation and evidence; branch work stays **in progress**. **Shared already** and **intentional distinction** mean no new abstraction is required. **Unverified** is not a finding of duplication. Update the row when evidence, a branch result or a landing changes its verdict. A wrapper, fewer names or a moved file alone does not resolve a row.  
+One job done in two ways. A solved row leaves the table. A row that is meant to differ says why, so nobody merges it.  
 
-| Remaining audit item | Current verdict | Evidence / next check | Owner |  
+Still double:  
+
+| one job | two ways | net lines | where |  
 |---|---|---|---|  
-| a subtype's condition | **shared already** | The typing audit finds one cached `condition_function`, shared by runtime checks and kernel `holds_filled`. `written_bound` lowers syntax; `conditions_typed` instantiates the function. Their existence alone is not a second predicate authority. | wax-audit-typing |  
-| discharge an obligation | **consolidation done; intentional import trust; provenance check open** | `one-discharge-channel` landed in `862f5967c`. Certificates deliberately avoid proof rechecking under the benevolent trust model. Theorem markers become axioms through `typed_cache`; kernel declaration entry records axiom dependencies. No false acceptance demonstrated. Check ordinary imported theorem/axiom provenance and disclose the trust assumption; omitted rechecking alone is not a defect. | wax-audit-packing |  
-| a packed unit | **shared already; distinct containers retained** | `warm.wax` and `wasm/modules.wax` both use `file_entry` and `file_brought`. Warm-only standard/lowered/placed state differs from a library's stubs and checked declarations; simplify-plan B9 agrees. | wax-audit-packing |  
-| the types module's source | **intentional distinction; no consolidation justified** | Held `types.wasm` supplies GC runtime exports; native compilation uses operated source with `NATIVE_MEMORY.files` placements. Both use the shared file codec. Packing branch `680d9e19e`, `notes/audit/packed-state.md`, traces these consumers; merging embedded artifacts alone would not eliminate the distinct inputs. | wax-audit-packing |  
-| compile-wide state | **under inspection** | Distinguish shared mutable authority from scoped state; inspect `Language`, `TYPES` and module globals. The separate typing-mode probe made no source changes. | wax-audit-typing |  
-| inject an extension | **reset cleanup in progress; broader scope under inspection** | `TYPES.prove` and `TermMaker.proves` have different roles (written `by` versus open obligations). `codex/term-maker-reset` checks replacing nine repeated reset defaults with `TermMaker()` while preserving cross-module callback lifetimes. No hook unification claimed. | wax-audit-typing |  
-| a not-yet-known type | **shared hole store; redundant fields removed on main** | `letter_holes` and `unknown_type` allocate in `s.el`; membership and deferred scheduling have distinct roles. `4636e5fbb` removes `Deferred.definition` / `types`, already in `given.function` / `arguments`. Exact-source hello 9/9 and types+letters 93/93 passed. This focused cleanup does not establish that all remaining type-state policies should merge. | wax-audit-typing |  
-| show a term | **shared traversal cleanup landed; syntax policies intentionally distinct** | `type_text` delegates through `kernel_text` to `shown`, and `universe_text` to `sort_shown`. `48cb32d41` reuses kernel `head` / `arguments` for Lean applications; exact-source hello + Lean export 15/15 passed. Diagnostic and Lean naming/precedence policies intentionally differ; no common syntax renderer is required. | wax-audit-presentation |  
-| kernel naming / boundary | **open; rewrite parked on dependency cycle** | `HOST_FUNCTIONS` derives from `PRIMITIVES`; `WORD_LAYOUTS`, `PLAIN_VALUES` and `BOXED_WORDS` depend on opcode types. Moving only encoding into `opcodes` while retaining `EqualRow` in `primitives` creates a cycle. Moving all runtime vocabulary merely relocates the mixed responsibilities. No new schema or module justified for this slice; representation redesign requires a separate concrete benefit. | wax-audit-presentation |  
+| a value's type | `valued_type` (core/type_notation.wax:552) / its body written again in `value_type` and `with_type_of` (core/analyze/types.wax:555, :557) | 0, about 10 nodes | core |  
+| a packed unit's list of files | `numbers` in `warm_state` (extensions/warm.wax:60) / in `verify_warm_kept` (prove/verify_warm.wax:59) | about -1 | not core |  
+| a theorem written with its axioms | kept declarations write them (extensions/typed_cache.wax:45) / a module's kernel entry writes none (extensions/wasm/modules.wax:221), so a program using the module sees the theorem as an axiom of its own name and not what it rests on | 0 | not core |  
 
-The table below identifies the broader mechanisms to inspect; its paths and line numbers are search leads, not proof that each pair remains duplicated.  
+Meant to differ:  
 
-| one job | two ways | paths |  
-|---|---|---|  
-| unify types | Answer-list walk / holes | analyze/letters.wax:206; analyze/unify.wax |  
-| a type's meaning | typing's words / "as the kernel reads it" | type_notation.wax:311; terms.wax:230, :823-829; fits.wax:137 |  
-| does it fit | typing's conversion / emitter's layouts | analyze/fits.wax; emit/emitter.wax:295 |  
-| a value's type | TYPE fact / inferred while emitting | analyze/types.wax:361; emit/emitter.wax:22 |  
-| a subtype's condition | Node lambda per use / kernel declaration | type_notation.wax:292; terms.wax:854 |  
-| discharge an obligation | kernel, proved lines, law pattern, carried | terms.wax:883; compiler.wax:62; analyze/laws.wax:36; modules.wax:94 |  
-| a packed unit | warm state / wax section | extensions/warm.wax; extensions/wasm/modules.wax |  
-| the types module's source | types.wasm held / operated in warm state | compiler.wax:52-55, :86 |  
-| compile-wide state | `Language` parameter / `TYPES` and module globals | language.wax:46; type_notation.wax:159; dispatch.wax:37 |  
-| inject an extension | `build.bringers` / `TYPES.prove` / `RULE_WORDS.shown` | language.wax:43; compiler.wax:79-80 |  
-| a not-yet-known type | unknowns, letter holes, deferred calls, boxed any | types.wax TypingState; letters.wax:18, :57 |  
-| show a term | `type_text` / kernel `show` / lean export | type_notation.wax:422; kernel/show.wax; prove/lean.wax |  
-| "kernel" | the emitter's forms and opcodes / the trusted theory | kernel/forms.wax, opcodes.wax, primitives.wax; the rest |  
+| one job | why both stay |  
+|---|---|  
+| the types module's source | `types.wasm` holds the values in wasm's own memory; a native or fast build needs them compiled another way, from source |  
+| compile-wide state | `Language` is what a stage is handed; `TYPES` is the symbol table every type fact is read through |  
+| where the prover is plugged in | `TERMS` holds the hooks core calls; `TYPES.prove` is what answers a written `by`, and moving it saves nothing |  
+| a not-yet-known type | one store of holes; an unknown, a letter's hole and a deferred call say who may fill it and when |  
+| show a term | a message is written as the program writes it, the Lean export as Lean reads it |  
+| a type's meaning | one term; `kernel_type` reads a parent only where a condition's values are out of scope, `erased` always, as the run holds it |  
+| does it fit | typing decides how a value converts; the emitter only gives a type its wasm layout and tests nothing |  
+| a packed unit's container | a warm pack and a library's module hold different entries and share `file_entry` and `file_brought` |  
 
-The last row is a naming matter with a cost: the trusted base reads as 3,634 lines but about 350 of them (forms,  
-surface, opcodes, primitives) are the emitter's input and wasm's codes, not theory.  
+`kernel/forms`, `surface`, `opcodes` and `primitives` are the emitter's input, the rest of kernel/ the trusted theory. The  
+name covers both; a folder of its own saves no line, as `primitives` and `opcodes` read each other's types.  
 
 ## 4. What to leave alone  
 
