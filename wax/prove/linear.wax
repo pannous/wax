@@ -99,7 +99,7 @@ arithmetic(goal: Goal, s: Sums, premises: list<Stated>, rounds: list<Stated>, wa
 	facts = bounded(rounds)
 	# the bounds linked to the goal alone: the others cannot help, and each one more multiplies the laws met and rows made
 	compared = compared_sides(s, wanted)
-	atoms = (compared + relevant(s, given, compared).flat_map(bound_sides)).flat_map(side => atoms_of(s, side)).distinct()
+	atoms = (compared + relevant(s, given, compared).flat_map(bound_sides)).flat_map(side => atoms_of(s, side)).distinct_terms()
 	# the instances of the laws atoms meet, each law's at the atoms its trigger heads
 	met = (found: list<Term>) => (goal.named + laws_meeting(goal, s, found)).unique().flat_map(law => found.filter(atom => goal.named.contains(law) or triggered(goal, law, atom)).flat_map(atom => law_instance(goal, s, law, atom)))
 	# Try the bounds first: instances of laws widen the search, which may then give up where the bounds suffice.
@@ -168,7 +168,7 @@ equality_stated(s: Sums, equation: Equation, proof: Term) as Identity? := {
    the rows may refute (omega's tightening, the cases split by bool_cases) */
 whole_cases(s: Sums, wanted: Term, attempt: (list<Bound>) -> Term?, depth: int) as Term? := {
 	if depth == 0 { return ø }
-	s.cuts.distinct().take(CUT_TRIES).first_given(cut => by_cases(s, apply_all(s.i.not_above, [zero_of(s), cut]), chosen => wanted, (case, given, known) => {
+	s.cuts.distinct_terms().take(CUT_TRIES).first_given(cut => by_cases(s, apply_all(s.i.not_above, [zero_of(s), cut]), chosen => wanted, (case, given, known) => {
 		s.cuts.clear()
 		attempt(given) ?? whole_cases(s, wanted, (extra: list<Bound>) => attempt(given + extra), depth - 1)
 	}))
@@ -405,7 +405,7 @@ equal_bounds(s: Sums, e: Identity) as list<Bound> := [exact_bound(s, e), exact_b
 exact_bound(s: Sums, e: Identity) as Bound := Bound(e.left, zero_of(s), e.right, followed(s.c, [added_zero(s, e.left), e]).proof, truth_computed(s))
 # the bounds `x + -x == 0` for each unknown's minus among the sides' unknowns
 minus_bounds(s: Sums, sides: list<Term>) as list<Bound> := {
-	negated = sides.flat_map(side => normal(s, side).unknowns).filter(atom => negated_of(s, atom) is not ø).distinct()
+	negated = sides.flat_map(side => normal(s, side).unknowns).filter(atom => negated_of(s, atom) is not ø).distinct_terms()
 	negated.flat_map(atom => equal_bounds(s, minus_cancelled(s, negated_of(s, atom)!)))
 }
 bound_sides(bound: Bound) as list<Term> := [bound.left, bound.difference, bound.right]
@@ -418,8 +418,8 @@ gap_proof(s: Sums, bounds: list<Bound>, t: Term, u: Term) as Gap? := generalized
 /* The bounds linked to the terms: those sharing an unknown with them or with a bound linked already, and those of no
    unknown, which can refute alone; the others cannot help, and every bound more multiplies the rows eliminated */
 relevant(s: Sums, bounds: list<Bound>, terms: list<Term>) as list<Bound> := {
-	linking = bounds.map(bound => Linking(bound, bound_sides(bound).flat_map(side => atoms_of(s, side)).distinct()))
-	reached = terms.flat_map(term => atoms_of(s, term)).distinct()
+	linking = bounds.map(bound => Linking(bound, bound_sides(bound).flat_map(side => atoms_of(s, side)).distinct_terms()))
+	reached = terms.flat_map(term => atoms_of(s, term)).distinct_terms()
 	linked_to(linking, reached).map(found => found.bound)
 }
 class Linking { bound: Bound; unknowns: list<Term> }
@@ -438,7 +438,7 @@ atoms_of(s: Sums, t: Term) as list<Term> := {
 			atom
 		})
 	}
-	found.distinct()
+	found.distinct_terms()
 }
 /* `t + gap == u` and `0 <= gap` from the hypotheses alone, eliminated over variables standing for the unknowns and the
    hypotheses: the proofs, closed over them, are given each unknown and each hypothesis's proofs once, however often
@@ -530,7 +530,7 @@ eliminated(s: Sums, hypotheses: list<Bound>, t: Term, u: Term) as Gap? := {
 	rights = bounds.map(bound => normal(s, bound.right))
 	lower = normal(s, t)
 	upper = normal(s, u)
-	unknowns = (lefts + rights + [lower, upper]).flat_map(found => found.unknowns).distinct()
+	unknowns = (lefts + rights + [lower, upper]).flat_map(found => found.unknowns).distinct_terms()
 	goal_row = difference_row(unknowns, lower, upper)
 	unsourced = (0 .. #bounds).map(at => difference_row(unknowns, rights[at], lefts[at])) + [Row(goal_row.coefficients, goal_row.number - 1, [])]
 	total = #unsourced
@@ -566,7 +566,7 @@ summed_parts(s: Sums, parts: list<Part>) as Part := {
 # Add the term to the unknowns if none is the same.
 with_new(unknowns: list<Term>, term: Term) as list<Term> := if unknowns.any(known => same(known, term)) then unknowns else unknowns + [term]
 # the terms, each once
-distinct(terms: list<Term>) as list<Term> := terms.fold(NO_TERMS, with_new)
+distinct_terms(terms: list<Term>) as list<Term> := terms.fold(NO_TERMS, with_new)
 # The row `a - b` over the unknowns found.
 difference_row(unknowns: list<Term>, a: Normal, b: Normal) as Row := Row(unknowns.map(atom => counted(a, atom) - counted(b, atom)), a.number - b.number, [])
 counted(found: Normal, atom: Term) as int := found.unknowns.filter(x => same(x, atom)).fold(0, (count, x) => count + 1)
