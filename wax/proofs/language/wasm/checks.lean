@@ -452,8 +452,8 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
       | some (types, after, .CALL place :: rest), none => match (if Ty.all_fit types (taking types) then m.helpers operation (taking types) else none) with
         | some signature => if place = signature.place then some ([signature.gives], after, rest) else none
         | none => none
-      | some (types, after, machine :: rest), none => match wordRow operation with
-        | some row => if types.map Ty.plain = [.int, .int] then (after_code [row.machine] (machine :: rest)).map fun rest => ([.int], after, rest) else none
+      | some (types, after, machine :: rest), none => match wordMachine operation with
+        | some own => if types.map Ty.plain = [.int, .int] then (after_code [own] (machine :: rest)).map fun rest => ([.int], after, rest) else none
         | none => none
       | some (types, after, .LOCAL_SET r :: .LOCAL_SET l :: a :: b :: c :: .LOCAL_SET o :: rest), some row =>
         if types.map Ty.plain = [.int, .int] ∧ after.unused l ∧ after.unused r ∧ after.unused o ∧ (l.toNat < size ∧ r.toNat < size ∧ o.toNat < size) ∧ (l ≠ r ∧ l ≠ o ∧ r ≠ o) then

@@ -247,8 +247,8 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | bare : Compiled m size gives false labels slots forms [.small one, .small other] code after → rowOf operation = some row → row.bare one other = some type →
       Compiled m size gives last labels slots [.prim operation forms] [type] (code ++ [row.machine]) after
   /-- a machine word's own operation, and the whole number its word is -/
-  | worded : Compiled m size gives false labels slots forms [.int, .int] code after → wordRow operation = some row →
-      Compiled m size gives last labels slots [.prim operation forms] [.int] (code ++ [row.machine]) after
+  | worded : Compiled m size gives false labels slots forms [.int, .int] code after → wordMachine operation = some machine →
+      Compiled m size gives last labels slots [.prim operation forms] [.int] (code ++ [machine]) after
   /-- whether a word is the word of a small int -/
   | small : Compiled m size gives false labels slots [form] [.int] code after → after.unused o → o.toNat < size →
       Compiled m size gives last labels slots [.prim "int.small" [form]] [.truth] (code ++ .LOCAL_SET o :: (result_test o ++ [.TESTOP (.inn .I32) .EQZ])) after

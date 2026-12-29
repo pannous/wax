@@ -154,6 +154,12 @@ theorem machine_left (u v : u64) (less : v.toBitVec.toNat < 64) : (WasmIntOps.is
   generalize v.toBitVec.toNat.toUInt32.toNat.toUInt64 % 64 = k at *
   rw [UInt64.toBitVec_shiftLeft, BitVec.shiftLeft_eq', BitVec.toNat_umod, count]
   congr 1; exact Nat.mod_eq_of_lt less
+theorem machine_right_unsigned (u v : u64) (less : v.toBitVec.toNat < 64) : (WasmIntOps.ishr_u (N := 64) u v.toBitVec.toNat.toUInt32).toBitVec = u.toBitVec >>> v.toBitVec.toNat := by
+  show (u >>> (v.toBitVec.toNat.toUInt32.toNat.toUInt64 % 64)).toBitVec = _
+  have count := machine_count less
+  generalize v.toBitVec.toNat.toUInt32.toNat.toUInt64 % 64 = k at *
+  rw [UInt64.toBitVec_shiftRight, BitVec.ushiftRight_eq', BitVec.toNat_umod, count]
+  congr 1; exact Nat.mod_eq_of_lt less
 theorem machine_right (u v : u64) (less : v.toBitVec.toNat < 64) : (WasmIntOps.ishr_s (N := 64) u v.toBitVec.toNat.toUInt32).toBitVec = u.toBitVec.sshiftRight v.toBitVec.toNat := by
   simp only [WasmIntOps.ishr_s]
   have count := machine_count less
@@ -461,10 +467,10 @@ theorem row_runs {m : moduleinst} {locals : Locals} {stack : List val} (row : Ro
 
 /-! ### A word's own operations, which ask for no room -/
 
-/-- The row whose machine instruction a word's own operation is. -/
-def wordRow : String → Option Row
-  | "i64.add" => some .sum | "i64.sub" => some .difference | "i64.mul" => some .product | "i64.and" => some .both | "i64.or" => some .either | "i64.xor" => some .differing
-  | "i64.shl" => some .shift_left | "i64.shr_s" => some .shift_right | _ => none
+/-- The machine's instruction that a word's own operation is. -/
+def wordMachine : String → Option instr
+  | "i64.add" => some Row.sum.machine | "i64.sub" => some Row.difference.machine | "i64.mul" => some Row.product.machine | "i64.and" => some Row.both.machine | "i64.or" => some Row.either.machine | "i64.xor" => some Row.differing.machine
+  | "i64.shl" => some Row.shift_left.machine | "i64.shr_s" => some Row.shift_right.machine | "i64.shr_u" => some (.BINOP (.inn .I64) (.int (.SHR .U))) | _ => none
 
 theorem Heap.small_iff (ready : heap.ready s) (holds : heap.holds s word n) : decide (Small word.toBitVec.toInt) = Language.Forms.inWord n := by
   rw [Bool.eq_iff_iff, decide_eq_true_iff]
@@ -504,8 +510,8 @@ theorem count_left (v : u64) : v.toBitVec.toInt % 64 = ((v % 64).toBitVec.toNat 
   split at is <;> omega
 
 /-- A word's own operation is the machine's. -/
-theorem worded_runs {name : String} (known : wordRow name = some row) (said : Language.Forms.worded name [x, y] = .value value) (ready : heap.ready s) (one : Worded heap.holds s u x) (two : Worded heap.holds s v y) :
-    ∃ w, Worded heap.holds s w value ∧ ∀ (locals : Locals) stack rest, straight locals (int64 v :: int64 u :: stack) (row.machine :: rest) = straight locals (int64 w :: stack) rest := by
+theorem worded_runs {name : String} (known : wordMachine name = some machine) (said : Language.Forms.worded name [x, y] = .value value) (ready : heap.ready s) (one : Worded heap.holds s u x) (two : Worded heap.holds s v y) :
+    ∃ w, Worded heap.holds s w value ∧ ∀ (locals : Locals) stack rest, straight locals (int64 v :: int64 u :: stack) (machine :: rest) = straight locals (int64 w :: stack) rest := by
   have given : ∀ {operation}, Language.Forms.wordRows.lookup name = some operation → value = Language.Forms.ofWord ((operation u.toBitVec.toInt v.toBitVec.toInt).bmod (2 ^ 64)) := by
     intro operation is
     simp only [Language.Forms.worded, is] at said
@@ -513,7 +519,7 @@ theorem worded_runs {name : String} (known : wordRow name = some row) (said : La
     next a b => rw [heap.word_inside ready one a, heap.word_inside ready two b]
   have right (w : u64) (n : Int) (is : value = Language.Forms.ofWord n) (same : w.toBitVec.toInt = n) : Worded heap.holds s w value := is ▸ heap.of_word ready same
   have ⟨left, less⟩ := count_left v
-  unfold wordRow at known
+  unfold wordMachine at known
   split at known <;> cases known
   all_goals have is := given rfl
   · exact ⟨u + v, right _ _ is (by rw [UInt64.toBitVec_add, BitVec.toInt_add]), fun _ _ _ => rfl⟩
@@ -531,4 +537,10 @@ theorem worded_runs {name : String} (known : wordRow name = some row) (said : La
     have same : WasmIntOps.ishr_s (N := 64) u v.toBitVec.toNat.toUInt32 = WasmIntOps.ishr_s (N := 64) u (v % 64).toBitVec.toNat.toUInt32 := by
       simp only [WasmIntOps.ishr_s]; rw [place_cut]
     rw [same, machine_right u _ less, left, Language.Forms.shifted_right, ← right_exact, word_kept]
+  · refine ⟨WasmIntOps.ishr_u (N := 64) u v.toBitVec.toNat.toUInt32, right _ _ is ?_, fun _ _ _ => rfl⟩
+    have same : WasmIntOps.ishr_u (N := 64) u v.toBitVec.toNat.toUInt32 = WasmIntOps.ishr_u (N := 64) u (v % 64).toBitVec.toNat.toUInt32 := by
+      show u >>> _ = u >>> _
+      rw [place_cut]
+    have whole : u.toBitVec.toInt % 2 ^ 64 = (u.toBitVec.toNat : Int) := by have := u.toBitVec.isLt; rw [BitVec.toInt_eq_toNat_cond]; split <;> omega
+    rw [same, machine_right_unsigned u _ less, left, Language.Forms.shifted_right, whole, BitVec.toInt_eq_toNat_bmod, BitVec.toNat_ushiftRight]; rfl
 end Language.Wasm
