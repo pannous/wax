@@ -30,6 +30,9 @@ class Wax < Formula
     end
   end
 
+  # the libraries stay named by @rpath: their headers have no room for the path of a Homebrew in a deep folder
+  preserve_rpath
+
   def install
     # the native wax finds its compiler, library and tools beside its real path
     libexec.install Dir["*"]
