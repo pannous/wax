@@ -1,0 +1,80 @@
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 9 s
+— ran to its end
+✓ verifies samples/proofs/odd_numbers.wax
+✓ verifies samples/proofs/divisor_sum.wax
+✓ verifies samples/proofs/step_by_step.wax
+✓ verifies samples/proofs/mirrored_tree.wax
+✓ verifies samples/proofs/helpers.wax
+✓ verifies samples/storage/todo_app.wax
+✓ verifies samples/loops/game_of_life.wax
+✗ verifies samples/graphics/julia_sliders.wax: got 1 /home/user/wax/data/wax-tests/wax1-8bd49adf9558210c/bin/wax-seed/lib/host/native/gpu.wax line 569:9: this calls member_laid_out (line 589 of gpu.wax), which wax refuses: why = member_laid_out(layout, name, values[name])
+/home/user/wax/data/wax-tests/wax1-8bd49adf9558210c/bin/wax-seed/lib/host/native/gpu.wax line 1044:11: this calls values_laid_out (line 566 of gpu.wax), which wax refuses: layout = values_laid_out(values), expected 0 
+✗ verifies samples/errors/errors.wax: got 1 , expected 0 
+✓ verifies samples/graphics/shader_brush.wax
+✓ verifies samples/sound/music.wax
+✓ verifies samples/apps/config_validator.wax
+✓ verifies lib/markup.wax
+✓ verifies lib/wgsl_translation.wax
+✓ verifies lib/matrix.wax
+✓ verifies lib/reals.wax
+✓ verifies lib/powershell.wax
+✓ verifies lib/shell.wax
+✓ verifies lib/json_tools.wax
+✓ verifies lib/units.wax
+✓ verifies lib/template.wax
+✓ verifies lib/jpeg.wax
+✓ verifies lib/version.wax
+✓ verifies lib/i18n.wax
+✓ verifies lib/unicode_data.wax
+✓ verifies lib/host/native/platform.wax
+✓ verifies lib/app/command.wax
+✓ verifies lib/host/native/webview.wax
+✓ verifies lib/native/raylib.wax
+✓ verifies lib/site/command.wax
+— took 2141 s
+— ran to its end
+✓ verifies samples/proofs/joined_chains.wax
+✓ verifies samples/proofs/implication.wax
+✓ verifies samples/proofs/order.wax
+✓ verifies samples/objects/sorted_leaderboard.wax
+✓ verifies samples/proofs/leaves_and_branches.wax
+✓ verifies samples/functions/list_overloads.wax
+✓ verifies samples/functions/y_combinator.wax
+✗ verifies samples/graphics/fluid_25d.wax: got 1 , expected 0 
+✓ verifies samples/graphics/meshlet_grid.wax
+✗ verifies samples/graphics/fluid_flame_mouse.wax: got 1 , expected 0 
+✓ verifies samples/sound/harmony.wax
+✓ verifies samples/apps/comment_board.wax
+✓ verifies lib/complex.wax
+✓ verifies lib/clustering.wax
+✓ verifies lib/cli.wax
+✓ verifies lib/draw.wax
+✓ verifies lib/signals.wax
+✓ verifies lib/unicode.wax
+✓ verifies lib/memory.wax
+✓ verifies lib/intervals.wax
+✓ verifies lib/image.wax
+✓ verifies lib/text.wax
+✓ verifies lib/cron.wax
+✓ verifies lib/yaml.wax
+✓ verifies lib/color.wax
+✓ verifies lib/web.wax
+✓ verifies lib/host/native.wax
+✓ verifies lib/host/native/requests.wax
+✓ verifies wax/proofs/language/checker.wax
+✓ verifies lib/extra/real_field.wax
+— took 2115 s
+— ran to its end
