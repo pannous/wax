@@ -1,0 +1,43 @@
+✓ a program calls C functions written as C has them, texts going in and coming back
+✓ a C function of libm takes and gives a double
+✓ a C function of the library its module names, loaded by that name
+✓ a C function takes and gives C's float
+✓ a C struct given back by value, packed in its register
+✓ a C truth value given back as a bool
+✓ an out-pointer is no argument, a slot C fills
+✓ a handle result is the pointer C put in the first out-pointer
+✓ a list of texts crosses as C's NULL-ended array of strings
+✓ a list of bytes crosses as a pointer to their copy, NULs and all, its count the length after it
+✓ a closure reads a program global beside a C function that takes a length
+✓ sqlite3 runs a query: a row, its int and its text
+✓ a number that is no handle of this run is an error
+✓ qsort calls back a lambda through c_callback
+✓ an unsigned int and an owned text cross
+✓ a C struct given by value
+✓ the native wax tells its programs the library's folder
+✓ a list<float32> crosses as C's floats, and C's writes are seen
+✓ two declarations of one C function with the same types share its import
+— took 409 s
+— ran to its end
+✓ a callback's C calls leave the list its C sorts intact
+✓ a function that gives nothing is called back through c_callback
+— took 244 s
+— ran to its end
+✓ a function reads the library's value of the C calls' out-pointers
+— took 5 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 9 s
+— ran to its end
