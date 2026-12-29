@@ -276,6 +276,7 @@ check("a write past a list's end changes none of its items", three, [10, 20, 30]
 # a list whose items a later use settles is mapped by a function that writes no result type
 unfilled = []
 check("an empty list is mapped as it is", #(unfilled.map(x => x)), 0)
+check("each on an empty list gives an empty list", #(unfilled.each(x => x)), 0)
 counted_later: list<int> = [].map(x => 1)
 counted_later.add(4)
 check("an empty list mapped to ints is a list of ints", counted_later, [4])

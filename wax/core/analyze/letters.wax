@@ -397,7 +397,7 @@ reads_as(held: Term, given: Term, s: TypingState) as bool := {
 	held == read or held == word_term(type_word(read))
 }
 /* whether a function value binds against a function type, [parameter types, result type]: its function typed for the
-   parameter types, its result the type's result; no when it takes others or gives another */
+   parameter types, its result the type's result; no when it takes others, gives another or a value where none is wanted */
 function_value_bound(wanted: FunctionType, value: Term, s: TypingState) as bool := {
 	/* a letter only the value's written parameter types bind, `f: (A) -> B` given double_it(x: int), bound so first; a
 	   letter bound already stays, `(value: any)` where `(T)` of a list<text> is takes texts */
@@ -410,7 +410,7 @@ function_value_bound(wanted: FunctionType, value: Term, s: TypingState) as bool 
 	parameters = wanted.parameters.map(type => filled(s.el, type))
 	if parameters.any(type => has_letter_holes(type, s)) { return no }
 	result = result_given(value_function_typed(parameters, value, s) ?? return no) ?? return no
-	kept_if(s.el, () => bound_into(wanted.result, result, s)) or converts_freely(result, wanted.result, s)
+	(wanted.result != EMPTY_TERM or not valued(result)) and (kept_if(s.el, () => bound_into(wanted.result, result, s)) or converts_freely(result, wanted.result, s))
 }
 /* the parameter types a function value's definition writes, the last count of them (a function value's own takes its
    value first), ø where one is untyped or holds a letter; none for a value taking fewer, which takes others */
