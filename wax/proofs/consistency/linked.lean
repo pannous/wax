@@ -190,20 +190,21 @@ theorem World.Listed.two {chains : List Links} {layers : List Layer} {equalities
       simp only [Pattern.block, alone, List.mapIdx_cons, List.mapIdx_nil, Pattern.family, List.cons.injEq, Family.mk.injEq, and_true] at families
       obtain ⟨kin_type, bare, cases_⟩ := families
       have own_kin : pattern.kin 0 = kin := by simp [Pattern.kin, alone]
-      obtain ⟨shape, inside, more⟩ : ∃ shape ∈ kin.cases, 0 < shape.fields ∨ 1 < shape.holds := by
+      obtain ⟨shape, inside, more⟩ : ∃ shape ∈ kin.cases, 0 < shape.fields ∨ 1 < shape.holds ∨ ∃ own, own < shape.holds ∧ 0 < shape.arms own := by
         rcases some_ with some_ | some_ | ⟨other, among, some_⟩
         · omega
         · simp [alone] at some_
-        · cases List.mem_singleton.mp (alone ▸ among); exact some_.resolve_left (by omega)
+        · cases List.mem_singleton.mp (alone ▸ among); exact (some_.resolve_left (by omega)).resolve_left fun more => more (by simpa using congrArg List.length cases_)
       have there : (⟨shape.id, shape.size, pattern.case_type 0 shape⟩ : Case) ∈ [⟨one, fields, of⟩, ⟨two, fields', of'⟩] := cases_ ▸ List.mem_map.mpr ⟨shape, inside, rfl⟩
       have low : ∀ own, (shape.places own).length ≤ shape.size := fun _ => Nat.le_trans (List.length_filter_le _ _) (Nat.le_of_eq List.length_range)
       have low_ : shape.fields ≤ shape.size := low false
       have low' : shape.holds ≤ shape.size := low true
+      have some_more : 0 < shape.size := by rcases more with _ | _ | ⟨_, _, _⟩ <;> omega
       have made : pattern.case_type 0 shape = .pi (.constant type []) (.constant type []) := by
         simp only [List.mem_cons, List.not_mem_nil, or_false, Case.mk.injEq] at there
         rcases there with ⟨_, count, rfl⟩ | ⟨_, count, rfl⟩
-        · exact own.resolve_left (by omega)
-        · exact own'.resolve_left (by omega)
+        · exact own.resolve_left (by have := some_more; omega)
+        · exact own'.resolve_left (by have := some_more; omega)
       -- the one place it has is another value's, whose type is over nothing
       rw [Pattern.case_type, params, Term.gathered, Term.gathered, List.range_zero, List.foldr_nil] at made
       obtain ⟨count, is⟩ : ∃ count, shape.size = count + 1 := ⟨shape.size - 1, by omega⟩
@@ -214,7 +215,19 @@ theorem World.Listed.two {chains : List Links} {layers : List Layer} {equalities
         | zero => rfl
         | succ count => rw [List.range_succ_eq_map] at made; cases made
       subst one_
-      have more := more.resolve_right (by omega)
+      -- nor is it a function to a value of the type
+      have more := more.resolve_right fun more => by
+        obtain ⟨own_, inside_, arms_⟩ := more.resolve_left (by omega)
+        obtain rfl : own_ = 0 := by omega
+        have at_ : (shape.places true)[0] = 0 := by have := List.mem_range.mp (List.mem_filter.mp (List.getElem_mem inside_)).1; change _ < shape.size at this; omega
+        have other : shape.turns[0]?.map Option.isSome = some true := by
+          have := (List.mem_filter.mp (List.getElem_mem inside_)).2; rw [at_] at this; exact beq_iff_eq.mp this
+        have none_ : shape.before true 0 = 0 := by simp [Shape.before]
+        rw [is, List.range_succ_eq_map, List.foldr_cons] at made
+        injection made with made
+        obtain ⟨arms, is_⟩ : ∃ arms, shape.arms 0 = arms + 1 := ⟨shape.arms 0 - 1, by omega⟩
+        rw [Pattern.lies, other, ite_eq_left rfl, none_, Pattern.held, is_, Term.gathered, List.range_succ_eq_map] at made
+        cases made
       have other : shape.turns[0]?.map Option.isSome = some false := by
         obtain ⟨low, is_⟩ : (shape.places false)[0]'more ∈ List.range shape.turns.length ∧ (shape.turns[(shape.places false)[0]'more]?.map Option.isSome == some false) = true := List.mem_filter.mp (List.getElem_mem more)
         have low := List.mem_range.mp low
@@ -225,7 +238,7 @@ theorem World.Listed.two {chains : List Links} {layers : List Layer} {equalities
         injection made with made
         rwa [Pattern.lies, other, ite_eq_right (by nofun)] at made
       have none_ : shape.before false 0 = 0 := by simp [Shape.before]
-      rw [none_, Shape.seen] at first
+      rw [none_, Shape.seen, Shape.seen_in] at first
       have first : shape.field 0 = .constant type [] := by
         generalize shape.field 0 = t at first
         cases t <;> simp [Term.renumbered] at first; obtain ⟨rfl, rfl⟩ := first; rfl
