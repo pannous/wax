@@ -58,12 +58,14 @@ theorem Begins.seen {s : store} {m : moduleinst} {program runtime : Places} (beg
 
 /-- What the program has to say: its answers, each on its line. -/
 def answers : List UInt8 := Kernel.answers.flatMap Kernel.line
+/-- The program writes no number past a word. -/
+theorem large_none : module.program.places.large = [] := by decide +kernel
 /-- Each finished call of the function that runs the program's statements, in the module as its loading leaves it, passes the answers on, or the first bytes of them and traps. -/
 theorem statements_say {one other : funcinst} (served : Served one other) {address : funcaddr} (at_address : (left one other).2.FUNCS[statementsPlace]? = some address) :
     Goes (left one other).1 address (Shown (left one other).1 answers) (Broken (left one other).1 answers) := by
   have seen : ∀ {s' : Memory} {world'}, (programHeap one other []).outside s' world' → s'.DATAS = (left one other).1.DATAS ++ (world'.seen.map noted).toArray := (begins one other).seen
   have allowed : Layout.Allowed [] := ⟨by simp, nofun⟩
-  exact goes_saying seen (Kernel.program_says (kept := []) (first_world (left one other).1 (left one other).2)) fun short h => statements_run one other served allowed (under := []) (rest := []) short at_address h
+  exact goes_saying seen (Kernel.program_says (kept := []) (first_world (left one other).1 (left one other).2)) fun short h => statements_run one other served allowed (by rw [large_none]; nofun) (under := []) (rest := []) short at_address h
 rests_on statements_say
 
 /-! ### The function a host calls -/

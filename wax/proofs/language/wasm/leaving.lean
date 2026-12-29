@@ -107,6 +107,13 @@ def unseen_of (s : store) (module : module_) (eas : List externaddr) : Unseen :=
       memories := (s.MEMS.toList ++ module.mems.map fun mem => memory_made mem.memtype_).toArray, functions := #[] }
   { unseen with functions := s.FUNCS ++ (((module.funcs.map fun f => type_left module f.typeidx_.toNat).zip (module.funcs.map funccode.wasm)).map fun (type, code) => (⟨type, unseen.module s module eas, code⟩ : funcinst)).toArray }
 
+theorem types_all {module : module_} (types : types_right module.types = true) : (List.range (written_types module.types).length).map (type_left module) = alloctypes module.types := by
+  have size : (alloctypes module.types).length = (written_types module.types).length := (types_loaded types).size
+  apply List.ext_getElem?; intro i
+  simp only [List.getElem?_map]
+  by_cases inside : i < (alloctypes module.types).length
+  · simp [type_left, List.getElem?_range (size ▸ inside), List.getElem?_eq_getElem inside]
+  · simp [List.getElem?_eq_none_iff.mpr (Nat.le_of_not_lt inside), size ▸ Nat.le_of_not_lt inside]
 theorem tables_before (put : reftype → reftype) : ∀ {tables : List table} {nulls : List ref_},
     ((tables.map fun table => (⟨table.tabletype_.at_, table.tabletype_.lim, put table.tabletype_.rt⟩ : tabletype)).zip nulls).map (fun x => tableinst.mk x.1 (.replicate x.1.lim.min.toNat x.2)) =
       (tables.zip ((tables.zip nulls).map fun (table, one) => (table.tabletype_.lim.min, List.replicate table.tabletype_.lim.min.toNat one))).map fun (table, size, refs) =>
@@ -125,12 +132,7 @@ theorem loading_written {s : store} {module : module_} {eas : List externaddr} {
     (exports : (allocexports ((unseen_of s module eas).bare s module eas) module.exports).isSome = true) :
     loading s module eas = some ((unseen_of s module eas).store s module (left.before module), (unseen_of s module eas).module s module eas) := by
   have size : (alloctypes module.types).length = (written_types module.types).length := (types_loaded types).size
-  have all_types : (List.range (written_types module.types).length).map (type_left module) = alloctypes module.types := by
-    apply List.ext_getElem?; intro i
-    simp only [List.getElem?_map]
-    by_cases inside : i < (alloctypes module.types).length
-    · simp [type_left, List.getElem?_range (size ▸ inside), List.getElem?_eq_getElem inside]
-    · simp [List.getElem?_eq_none_iff.mpr (Nat.le_of_not_lt inside), size ▸ Nat.le_of_not_lt inside]
+  have all_types := types_all types
   have first_size := read_size first
   have null_size := read_size nulls
   have segment_size := read_size segments

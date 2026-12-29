@@ -16,13 +16,16 @@ def EmittedAmong (program : Program) (places : Places) (entries : List Entry) (k
   placeAmong entries key ∈ (moduleOf program places entries).functions key ∧ (placeAmong entries key).takes = takes ∧ (placeAmong entries key).gives = gives
 instance {gives : Ty} : Decidable (EmittedAmong program places entries key takes gives) := inferInstanceAs (Decidable (_ ∧ _ ∧ _))
 
-/-- A call of the module's function of this key, from outside, on words that stand for these values, that came to its end in fewer than 2^62 steps, in whatever order they came:
-    the module's functions stand in the store, whose objects and globals are the state's, and the heap serves them. -/
+/-- A call of the module's function of this key, from outside, on words that stand for these values, that came to its end in fewer than 2^62 steps, in whatever order they came;
+    the store's objects and globals are the state's. -/
+def Came (entries : List Entry) (heap : Heap functions) (m : moduleinst) (before : State) (key : String) (takes : List Ty) (values : List Value) (stop : config) (result : _root_.Wasm.result) : Prop :=
+  ∃ (s : Memory) (address : funcaddr) (words : List val) (start : config) (steps : Nat), m.FUNCS[(placeAmong entries key).place.toNat]? = some address ∧ heap.ready s ∧ Held heap before.objects before.globals before.world s ∧
+    StandAll heap s takes values words ∧ Invoke_ s address words.reverse start ∧ Takes steps start stop ∧ steps < 2 ^ 62 ∧ stop.2 = result_to_instrs result
+/-- Such a call in a store where the module's functions stand, with a heap that serves them. -/
 structure FinishedAmong (places : Places) (entries : List Entry) (heap : Heap functions) (m : moduleinst) (kept : List Int) (before : State) (key : String) (takes : List Ty) (values : List Value) (stop : config) (result : _root_.Wasm.result) : Prop where
   installed : Installed functions m entries
   serves : heap.Serves m places (.machine kept)
-  came : ∃ (s : Memory) (address : funcaddr) (words : List val) (start : config) (steps : Nat), m.FUNCS[(placeAmong entries key).place.toNat]? = some address ∧ heap.ready s ∧ Held heap before.objects before.globals before.world s ∧
-    StandAll heap s takes values words ∧ Invoke_ s address words.reverse start ∧ Takes steps start stop ∧ steps < 2 ^ 62 ∧ stop.2 = result_to_instrs result
+  came : Came entries heap m before key takes values stop result
 
 /-- The run of these forms needs more room than a machine has: an int of 2 ^ 30 bits, a list as long. -/
 def Cramped (program : Program) (kept : List Int) (before : State) (key : String) (values : List Value) : Prop := ∃ after, Runs (program.within (.machine kept)) before key values after (.stuck unsaid)

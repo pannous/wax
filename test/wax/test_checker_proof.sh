@@ -7,7 +7,7 @@ proof=checker_proof
 source "$(dirname "$0")/lean_modules.sh"
 LEAN_JOBS=2  # a large module takes up to 6.7 GB, any other up to 2.3 GB
 alone=(checker_constants program_read)  # these take 7 GB and more
-large=(shapes checker_constants equating firing walking occurring matching opening same iota fresh_environment fixed_door quotients_told quotient_parts ints_declared found counts_declared licensing program_read)
+large=(shapes checker_constants equating firing walking occurring matching opening same iota fresh_environment fixed_door quotients_told quotient_parts ints_declared found counts_declared licensing program_read program_loaded)
 
 cp "$language"/checker/*.lean "$modules/"
 [ "$wasm_checked" ] || rm "$modules/checker_in_wasm.lean"
@@ -68,6 +68,11 @@ int_declared_made rests on Classical.choice, Quot.sound, propext"
 check "the axioms the kernel lists for a name are each one its declaration comes to, but for a promise that waits, and no other" "$(theorems_said axioms_told | /usr/bin/grep "^axioms_named_shown ")" \
 "axioms_named_shown rests on Classical.choice, Quot.sound, propext"
 wasm_needed
+check "the checker's emitted module, once loaded and started, has the store its calls begin with" "$(theorems_said program_loaded | /usr/bin/grep "^program_loaded \|^loaded_serves \|^hosting_own \|^called_finished ")" \
+"program_loaded rests on Classical.choice, Quot.sound, propext
+loaded_serves rests on Classical.choice, Quot.sound, propext
+hosting_own rests on Classical.choice, Quot.sound, propext
+called_finished rests on Classical.choice, Quot.sound, propext"
 check "a finished call of the checker's emitted functions lets in only what the rules license, or the machine had no room for it" "$(theorems_said program_read checker_in_wasm | /usr/bin/grep "_in_wasm \|_compiles ")" \
 "program_compiles rests on Classical.choice, Quot.sound, propext
 runtime_compiles rests on Classical.choice, Quot.sound, propext
