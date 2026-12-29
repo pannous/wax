@@ -30,8 +30,8 @@ MINUTE_MS := 60000
 LEAN_SECONDS := 10800
 # Lean's exit status where it refuses the file; any other but 0 is a Lean that was stopped, no verdict
 LEAN_REFUSED := 1
-# some proofs are deeper than Lean walks by default, in the depth it counts and the stack of its threads (KB)
-LEAN_DEPTH := ["-DmaxRecDepth=10000", "--tstack=1000000"]
+# some proofs are deeper and longer than Lean walks by default, in the depth and the steps (0: no limit) it counts and the stack of its threads (KB)
+LEAN_DEPTH := ["-DmaxRecDepth=1000000", "-DmaxHeartbeats=0", "--tstack=8000000"]
 # where the changed programs are written
 FOLDER := "data/mutants"
 REDS := "test/reds.txt"
@@ -128,7 +128,8 @@ word_replaced(t: text, word: text, by: text) as text := {
 }
 # the name a line declares, `twice` of `law twice(n: int): …`, "" where it declares none
 LAW_WORDS := ["law", "theorem", "lemma"]
-DECLARING := LAW_WORDS + ["enum", "class", "type", "axiom", "proof", "global"]
+TYPE_WORDS := ["enum", "class", "type"]
+DECLARING := LAW_WORDS + TYPE_WORDS + ["axiom", "proof", "global"]
 declared_by(line: text) as text := {
 	word = word_first(line)
 	if word in DECLARING then word_first(line[#word:].trim()) else word
@@ -369,20 +370,28 @@ answered(name: text, levels: list<text>, statement: Term, proof: Term) as text :
 	declared(TYPES.environment, Declaration(name, levels, statement, Theorem(proof)))
 	ACCEPTED
 } catch (refusal: text) { refusal.message.split("\n")#1 }
-# programs of proven laws in one, picked by the dice, none naming a word another names
+# programs of proven laws in one, picked by the dice, none naming a word another names, nor a type another speaks of
 LAWS_FILE := "${FOLDER}/kernel.wax"
 LEAN_FILE := "${FOLDER}/kernel.lean"
+# the words a program is written with, `nat` of `law up(a: nat): a + 1 > 0` among them
+spoken_in(program: text) as list<text> := words(program.codepoints.map(c => text(c)).map(letter => if WORD_LETTERS.contains(letter) then letter else " ").join(""))
 share_a_word(some: list<text>, others: list<text>) as bool := some.any(word => others.contains(word))
 program_packed(count: int, dice: Dice) as text := {
 	proven = laws_proven()
 	kept: list<text> = []
 	names: list<text> = []
+	types: list<text> = []
+	spoken: list<text> = []
 	for attempt in 1 to count {
 		program = picked(dice, proven).program
 		own = program.split("\n").map(declared_by).filter(name => name != "")
-		if not own.contains("use") and not share_a_word(own, names) {
+		own_types = program.split("\n").filter(line => word_first(line) in TYPE_WORDS).map(declared_by)
+		own_spoken = spoken_in(program)
+		if not own.contains("use") and not share_a_word(own, names) and not share_a_word(own_types, spoken) and not share_a_word(types, own_spoken) {
 			kept += [program]
 			names += own
+			types += own_types
+			spoken += own_spoken
 		}
 	}
 	kept.join("\n") + "\n"
