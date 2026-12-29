@@ -77,7 +77,6 @@ async function startSite() {
 	worker.onmessage = ({ data }) => {
 		show(data.html);
 		if (data.served !== undefined) served(data);
-		if (data.dispatch) dispatchToPage(data.dispatch); // card page-custom-event
 		if (data.stored) keepValue(data.stored.name, data.stored.value, data.stored.file);
 		if (data.keep) keepInDatabase(data.keep);
 		if (data.clipboard !== undefined) copyText(data.clipboard);

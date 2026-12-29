@@ -25,7 +25,6 @@ self.askPageDecode = (shared, url, bytes) => post({ soundDecode: { shared, url, 
 self.askPageCall = (shared, request) => post({ pageCall: { shared, request } }); // host-foreign.js callOnPage
 const hooks = {
 	print: (text, stream) => post({ print: { text, stream } }),
-	dispatch: event => post({ dispatch: event }), // site.js: markup.js dispatchToPage
 	paint: (frame, width, height, canvas, shaded, scale) => post({ paint: { frame, width, height, shaded, scale } }, frame && [frame.words.buffer]), // shown by the page (site.js)
 	listen: holder => startTimers(holder, id => timerShown(holder, id)), // host-timers.js
 };
