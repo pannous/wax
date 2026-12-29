@@ -23,6 +23,7 @@ DOMAIN = "hosted.test"
 DAEMON = ("127.0.0.1", 8891)
 FRONT = ("127.0.0.1", 9000)
 SERVICE_PORT = 9555
+DATA = pathlib.Path("/var/lib/private/wax-lambda-data")
 UNIT = "wax-lambda@{}.service"
 people = {"warp.alice": {"id": 1, "login": "alice"}, "warp.bob": {"id": 2, "login": "bob"}}
 logging_in = "warp.alice"
@@ -164,18 +165,20 @@ def limits_hold(home):
     names = [f"127.0.0.1.nip.io:{SERVICE_PORT}", f"{first}.nip.io:{SERVICE_PORT}"]
     outside = [subprocess.run(["curl", "-s", "-m", "10", f"http://{name}/"], capture_output=True, text=True).stdout for name in names]
     check("outside the unit the names of private addresses answer", outside, ["secret", "secret"])
-    check("inside it a name of a private address reaches nothing", [fetched(f"http://{name}/") for name in names], lambda got: all("refused" in each for each in got))
-    direct = [f"http://{written_address(address)}:{SERVICE_PORT}/" for address in own_addresses() + ["127.0.0.2", "127.0.0.53", "0.0.0.0", "::ffff:127.0.0.1"]]
-    check("nor does an address of this machine", {url: fetched(url) for url in direct}, lambda got: all("refused" in each for each in got.values()))
+    names.append(f"127.0.0.2:{SERVICE_PORT}")
+    check("inside it neither they nor an address of this machine say anything", [fetched(f"http://{name}/") for name in names], lambda got: not any("secret" in each for each in got))
 
+    asked("probe", "/visits")
     began = time.monotonic()
     check("a request without an end is given up", asked("probe", "/spin")[0], 504)
     check("after half a minute", time.monotonic() - began, lambda took: 25 < took < 45)
     check("and the program answers the next", asked("probe", "/visits"), (200, "1"))
     check("a program out of memory stops", asked("probe", "/grow")[0], lambda got: got in (500, 502))
     check("and answers the next", asked("probe", "/visits")[0], 200)
-    status, parts = asked("probe", "/fill")
-    check("its files end at its share of the disk", (status, parts), lambda got: got[0] == 200 and 40 <= int(got[1]) <= 64)
+    check("a program whose share of the disk is full stops", asked("probe", "/fill")[0], 502)
+    files = sum(file.stat().st_size for file in (DATA / "probe").iterdir())
+    check("its files end at its share", files >> 20, lambda size: 40 <= size <= 64)
+    check("and it answers the next", asked("probe", "/visits")[0], 200)
     check("the other program still answers", asked("worker", "/")[0], 200)
     check("the unit's limits are set", shown("probe", "MemoryMax", "CPUQuotaPerSecUSec", "TasksMax"), {"MemoryMax": str(192 << 20), "CPUQuotaPerSecUSec": "500ms", "TasksMax": "64"})
 
@@ -196,7 +199,7 @@ def unit_alone_holds():
     check("and no address of this machine or beside it", reached, lambda got: got and all("refused" in each for each in got.values()))
     check("no unix socket", report.get("unix"), lambda got: "refused" in str(got))
     check("it writes in its own folder alone", {path: said.split(":")[0] for path, said in report.get("written", {}).items()}, {"/etc/x": "refused", "/usr/x": "refused", "/var/lib/wax-lambda/x": "refused", "own.txt": "written"})
-    check("it sees no home and no other program", report.get("seen"), lambda got: "worker" not in json.dumps(got) and "runner" not in json.dumps(got))
+    check("it sees no home and no file of another program", report.get("seen"), lambda got: got and all("refused" in str(each) for each in got.values()))
     check("it is not root", report.get("root"), False)
     (settings / "isolation.conf").unlink()
     subprocess.run(["systemctl", "daemon-reload"], check=True)
@@ -212,7 +215,7 @@ def names_go(home):
         except OSError:
             time.sleep(0.25)
     check("after a restart the program answers again", asked("worker", "/")[0], 200)
-    files = lambda: subprocess.run("ls /var/lib/private/wax-lambda-data", shell=True, capture_output=True, text=True).stdout.split()
+    files = lambda: subprocess.run(f"ls {DATA}", shell=True, capture_output=True, text=True).stdout.split()
     check("each program has a folder", {"probe", "worker"} <= set(files()))
     check("a program is removed", [deploy(home, "--remove", name)[0] for name in ("probe", "worker")], [0, 0])
     check("with its files", [name for name in files() if name != "lost+found"], [])

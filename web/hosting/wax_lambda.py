@@ -64,7 +64,10 @@ class Refusal(Exception):
 
 def systemctl(verb, name):
     what = ["--what=state"] if verb == "clean" else []
-    return subprocess.run(["systemctl", verb, *what, UNIT.format(name)], capture_output=True, text=True)
+    ran = subprocess.run(["systemctl", verb, *what, UNIT.format(name)], capture_output=True, text=True)
+    if ran.returncode and verb != "is-active":
+        print(f"systemctl {verb} {name}: {ran.stderr.strip()}", file=sys.stderr, flush=True)
+    return ran
 
 
 class Program:
