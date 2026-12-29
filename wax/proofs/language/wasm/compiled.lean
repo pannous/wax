@@ -2,6 +2,7 @@
    the code does what the forms mean. -/
 import patterns
 import crossing
+import tried
 import unset
 namespace Language.Wasm
 open _root_.Wasm Language.Words
@@ -49,11 +50,13 @@ def dropped : Ty → List instr
   | .nothing | .never => []
   | _ => [.DROP]
 
-/-- What a jump out of code can aim at, the innermost first: an arm of a choice, a loop's exit and its next round, each with
+/-- What a jump out of code can aim at, the innermost first: an arm of a choice, code whose raises are caught, a loop's exit and its next round, each with
     the names a loop started with. An exit that is not `open` is one the loop's body never takes. -/
-inductive Label where | arm | exit (known : Slots) (isOpen : Bool) | round (known : Slots)
+inductive Label where | arm | exit (known : Slots) (isOpen : Bool) | round (known : Slots) | tried
 def Label.exits : Label → Option (Slots × Bool) | .exit known isOpen => some (known, isOpen) | _ => none
 def Label.rounds : Label → Option Slots | .round known => some known | _ => none
+/-- Of all labels only that raises are caught, for code that jumps nowhere outside of it. -/
+def catchers : List Label → List Label | [] => [] | .tried :: _ => [.tried] | _ :: labels => catchers labels
 /-- The first label of a kind, by how many stand before it. -/
 def first (kind : Label → Option α) : List Label → Option (Nat × α)
   | [] => none
@@ -63,6 +66,13 @@ def first (kind : Label → Option α) : List Label → Option (Nat × α)
 
 /-- A type whose values are all of this one, or none where the code never gets there. -/
 def Ty.or_never (type one : Ty) : Prop := one.fits type ∨ one = .never
+
+theorem catchers_tried : ∀ {labels : List Label}, Label.tried ∈ catchers labels ↔ .tried ∈ labels
+  | [] => .rfl
+  | label :: labels => by cases label <;> simp [catchers, catchers_tried (labels := labels)]
+theorem catchers_first : ∀ labels : List Label, first Label.exits (catchers labels) = none ∧ first Label.rounds (catchers labels) = none
+  | [] => ⟨rfl, rfl⟩
+  | label :: labels => by cases label <;> first | exact ⟨rfl, rfl⟩ | exact catchers_first labels
 
 /-- An arm of a match: the jumps and the names its result is compiled with, and that. -/
 structure Arm where
@@ -196,14 +206,21 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   /-- a call of a function's value, which waits in a local while the arguments are computed; none of these leaves a loop around the call -/
   | apply : Compiled m size gives false labels slots [function] [.function word] code between → m.kinds.lookup word = some kind → m.closing = some struct →
       between.unused place → place.toNat < size → between.lookup (.asked depth) = none →
-      Compiled m size gives false [] ((.asked depth, place, .function word) :: between) arguments kind.takes rest after →
+      Compiled m size gives false (catchers labels) ((.asked depth, place, .function word) :: between) arguments kind.takes rest after →
       Compiled m size gives last labels slots [.apply function arguments] [kind.gives]
         (code ++ .LOCAL_SET place :: .LOCAL_GET place :: .STRUCT_GET none struct 1 :: (rest ++ [.LOCAL_GET place, .STRUCT_GET none struct 0, .CALL_INDIRECT 0 (.ofIdx kind.place)])) between
   /-- a call of a known function's value: of the function itself, which is given what it keeps first; and one in place of the running function -/
   | apply_own : Compiled m size gives false labels slots (function :: arguments) signature.takes code after → signature ∈ m.signed (.keeping key) →
       Compiled m size gives last labels slots [.apply function arguments] [signature.gives] (code ++ [.CALL signature.place]) after
-  | hand_own : Compiled m size gives false labels slots (function :: arguments) signature.takes code after → signature ∈ m.signed (.keeping key) → signature.gives.fits gives →
+  | hand_own : Compiled m size gives false labels slots (function :: arguments) signature.takes code after → signature ∈ m.signed (.keeping key) → signature.gives.fits gives → .tried ∉ labels →
       Compiled m size gives true labels slots [.apply function arguments] [.never] (code ++ [.RETURN_CALL signature.place]) after
+  /-- a form whose raised text is caught: the handler's variable holds it, and what was known before is known in the handler; no function is handed over
+      in the form, for the call would leave the `try` -/
+  | tried {key : String} {result kept : Option valtype} : Compiled m size gives false (.tried :: .arm :: .arm :: labels) slots [body] [one] body_code after_body → m.spelling = some made → m.catching = some (x, caught) →
+      slots.unused value ∧ value.toNat < size → slots.unused said ∧ said.toNat < size → slots.takes key place size .text →
+      Compiled m size gives last (.arm :: labels) ((.own key, place, .text) :: slots) [handler] [other] handler_code after_handler → type.or_never one → type.or_never other → (type = .never ∨ result.toList.length = type.size) →
+      Compiled m size gives last labels slots [.tried body key handler] [type]
+        [.BLOCK (._RESULT result) (.BLOCK (._IDX caught) [.TRY_TABLE (._RESULT kept) [.CATCH x 0] body_code, .BR 1] :: (caught_code made.place x value said place ++ handler_code))] slots
   | set : Compiled m size gives false labels slots [value] [type] code after → type ≠ .nothing → after.free place (.own key) → place.toNat < size →
       (after.lookup (.own key) = none ∨ after.lookup (.own key) = some (place, type)) →
       Compiled m size gives last labels slots [.set key value] [type] (code ++ [.LOCAL_TEE place]) ((key, place, type) :: after)
@@ -293,7 +310,7 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       Compiled m size gives last labels slots [.call key forms] [type] code after
   | call : Compiled m size gives false labels slots forms signature.takes code after → signature ∈ m.functions key →
       Compiled m size gives last labels slots [.call key forms] [signature.gives] (code ++ [.CALL signature.place]) after
-  | hand : Compiled m size gives false labels slots forms signature.takes code after → signature ∈ m.functions key → signature.gives.fits gives →
+  | hand : Compiled m size gives false labels slots forms signature.takes code after → signature ∈ m.functions key → signature.gives.fits gives → .tried ∉ labels →
       Compiled m size gives true labels slots [.call key forms] [.never] (code ++ [.RETURN_CALL signature.place]) after
 
 variable {functions : Array funcinst} {heap : Heap functions}
@@ -402,7 +419,7 @@ theorem Compiled.grows (h : Compiled m size gives last labels slots forms types 
     exact fun h => lookup_grows same (ih h)
   | fits _ _ _ _ _ _ _ _ ih _ => exact ih
   | share _ _ _ _ ih => exact ih
-  | only _ ih | give _ _ ih | handed _ ih | dead _ ih | dropped _ ih | hand _ _ _ ih => exact ih
+  | only _ ih | give _ _ ih | handed _ ih | dead _ ih | dropped _ ih | hand _ _ _ _ ih => exact ih
   | block _ _ one two => exact fun h => two (one h)
   | choose _ _ _ _ _ _ ih _ _ => exact ih
   | apply _ _ _ _ _ _ _ ih _ => exact ih
@@ -411,7 +428,7 @@ theorem Compiled.grows (h : Compiled m size gives last labels slots forms types 
   | numbering _ _ ih | narrowed _ ih | crossed _ _ ih | unmeant _ _ ih | helped _ _ ih | counted _ ih | listed _ _ _ _ ih | equal _ _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
   | raise _ _ ih | same _ _ ih | joined _ _ ih | boxed _ _ _ ih | missing _ ih | opened _ _ _ ih | found _ _ ih | there _ _ _ ih => exact ih
   | word _ _ ih | worded _ _ ih | reread _ ih | small _ _ _ ih | letters _ _ ih | letter _ _ _ _ _ _ ih => exact ih
-  | call _ _ ih | closure _ _ _ _ _ ih | apply_own _ _ ih | hand_own _ _ _ ih => exact ih
+  | call _ _ ih | closure _ _ _ _ _ ih | apply_own _ _ ih | hand_own _ _ _ _ ih => exact ih
   | _ => exact id
 
 /-- Each value seen as one of the wider type. -/
