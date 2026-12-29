@@ -395,9 +395,9 @@ theorem lone_case_type {s : Nat} (bare : (pattern.kin s).indices = 0) {shape : S
   split
   · rw [List.getD_eq_getElem?_getD, first, List.getElem?_range (show place - 1 - index < shape.fields by omega), Option.getD_some]; omega
   · omega
-/-- What stands for these types numbers what a case holds as wax does, where the values of the block's types come last. -/
-def Numbered (pattern : Pattern) (η : Branching.Realised pattern.template ζ) : Prop := ∀ case : pattern.Case, (pattern.shape case).places false = List.range (pattern.shape case).fields → ∀ place : Fin (pattern.shape case).size, η.place case place = place
-theorem Numbered.parts_at (numbered : pattern.Numbered η) {case : pattern.Case} (first : (pattern.shape case).places false = List.range (pattern.shape case).fields) (of : Expr ζ ℓ n) (place : Fin (pattern.shape case).size) : Branching.parts η case of place = .proj place of := congrArg (Expr.proj · of) (numbered case first place)
+/-- What stands for these types numbers what a case holds as wax does, where it may be taken of a value and the values of the block's types come last. -/
+def Numbered (pattern : Pattern) (η : Branching.Realised pattern.template ζ) : Prop := ∀ case : pattern.Case, pattern.template.single case.1 = true → (pattern.shape case).places false = List.range (pattern.shape case).fields → ∀ place : Fin (pattern.shape case).size, η.place case place = place
+theorem Numbered.parts_at (numbered : pattern.Numbered η) {case : pattern.Case} (single : pattern.template.single case.1 = true) (first : (pattern.shape case).places false = List.range (pattern.shape case).fields) (of : Expr ζ ℓ n) (place : Fin (pattern.shape case).size) : Branching.parts η case of place = .proj place of := congrArg (Expr.proj · of) (numbered case single first place)
 variable (at_ : η.Stands E (pattern.text M)) (sane : E ⊢ ok) (right : pattern.Right) (said : pattern.Spoken M) (declared : pattern.Declared world) (alone : pattern.Alone world) (read : pattern.Read M η) (fielded : pattern.Fielded M)
 include at_ sane said in
 /-- Nothing is taken out of a proof of what holds a value that is no proof, where the next field is of this value. -/
@@ -487,7 +487,7 @@ theorem single_stands (zeroed : world.Zeroed) (s : Fin pattern.kinds.length) {si
       obtain ⟨made_, params, fits⟩ := cased_ good long count of_
       have first := field_same sane good (e' := Branching.made η (by_place pattern.template.levels levels) (listed parameters) case (listed fields)) (fun other => (made_.left.uniqTy sane good other).conv made_) typed
       obtain ⟨_, second⟩ := at_.parts_compute good (single_ apart) params fits ⟨place, low⟩
-      rw [numbered.parts_at first_] at second
+      rw [numbered.parts_at (single_ apart) first_] at second
       have there : (listed fields : Subst ζ ℓ (pattern.shape case).size n) ⟨place, low⟩ = value := by change fields[place]?.getD .prop = value; rw [is]; rfl
       have second := there ▸ second
       exact first.trans ((second.left.uniqTy sane good first.right).conv second)
@@ -514,7 +514,7 @@ theorem single_stands (zeroed : world.Zeroed) (s : Fin pattern.kinds.length) {si
       rw [projection apart place low]
       have there := (at_.parts_fit (case := case) good (single_ apart) params of_).called at_.toMade spoken good params
       have there := there.lying ⟨place, low⟩
-      rw [numbered.parts_at first_, show Branching.others (Branching.parts η case e) = fun before : Fin (pattern.shape case).fields => .proj before e from funext fun before => (numbered.parts_at first_ e _).trans (congrArg (Expr.proj · e) (Shape.first_at first_ before))] at there
+      rw [numbered.parts_at (single_ apart) first_, show Branching.others (Branching.parts η case e) = fun before : Fin (pattern.shape case).fields => .proj before e from funext fun before => (numbered.parts_at (single_ apart) first_ e _).trans (congrArg (Expr.proj · e) (Shape.first_at first_ before))] at there
       have same : T = (pattern.text M).lying η (by_place pattern.template.levels levels) (listed parameters) (case := case) (fun before => .proj before e) ⟨place, low⟩ := by
         rw [is, Nat.zero_add]
         refine lies_read (gap := 0) said read levels_ (own_levels_is right.distinct levels_) case (fun _ _ => rfl) ⟨place, low⟩ (fun one before => ?_) (after_params long place)
@@ -534,7 +534,7 @@ theorem single_stands (zeroed : world.Zeroed) (s : Fin pattern.kinds.length) {si
       rw [Meanings.call, read.case_, ite_eq_left levels_]
       have long : parameters.length = pattern.params := long
       refine (listed_fits (count := 0 + pattern.params + (pattern.shape case).size) (by rw [List.length_append, List.length_map, List.length_range]; omega)).trans (congrArg _ ((Branching.listed_append (by omega)).trans (congrArg (Fin.append _) (funext fun place => ?_)))) |>.symm
-      rw [numbered.parts_at first_, listed]
+      rw [numbered.parts_at (single_ apart) first_, listed]
       refine Eq.trans (b := M.projection (pattern.kin case.1).type (place.val + 1) e) (congrArg (Option.getD · Expr.prop) (a₂ := some _) ?_) (projection apart place place.isLt e)
       rw [List.getElem?_map, List.getElem?_range place.isLt]; rfl }
 include alone in
