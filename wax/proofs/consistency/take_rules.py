@@ -35,6 +35,8 @@ history: Kind.By | World.empty | falsehood | World.Truths
 bound_shortcuts: Counting.Of
 shortcut_noted: World.numbering
 grown: Entry | World.grown | World.Opens
+quotient_types: Quotients.u | Quotients.v | Quotients.former | Quotients.quotiented | Quotients.of | Quotients.lift | Quotients.induct | Quotients.entries
+quotient_settled: Quotients.parts
 growing: World.Within | World.Within.single | World.Within.known | Shortcut.Gives.wider | mutual Becomes.wider | World.with_here | World.with_apart | World.with_block_apart | World.with_within
 """
 # the variables the theorems taken speak of
@@ -50,10 +52,13 @@ def lines_of(module):
 
 
 def definition(lines, name):
-    """The definition or theorem of this name: its line and every indented line after it. One of several stated together, `mutual name`, is taken with them all."""
+    """The definition or theorem of this name: its line and every indented line after it. One of several stated together, `mutual name`, is taken with them all; one that its module states inside a namespace, `Space.name`, is taken with its full name."""
     together = name.startswith("mutual ")
     name = name.removeprefix("mutual ")
-    heads = tuple(f"{kind} {name}{after}" for kind in KINDS for after in (" ", ":"))
+    space, _, own = name.rpartition(".")
+    inside = f"namespace {space}" in lines
+    stated = own if inside else name
+    heads = tuple(f"{kind} {stated}{after}" for kind in KINDS for after in (" ", ":"))
     starts = [at for at, line in enumerate(lines) if line.startswith(heads)]
     if len(starts) != 1:
         raise SystemExit(f"{name}: {len(starts)} definitions, one expected")
@@ -63,7 +68,8 @@ def definition(lines, name):
     end = starts[0] + 1
     while end < len(lines) and lines[end].startswith(" "):
         end += 1
-    return "\n".join(lines[starts[0]:end])
+    whole = "\n".join(lines[starts[0]:end])
+    return whole.replace(f" {stated}", f" {name}", 1) if inside else whole
 
 
 def definitions(wanted):

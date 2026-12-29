@@ -59,29 +59,29 @@ theorem reads_long {id : Int} {count : Nat} {what : {ℓ : Nat} → List (Metale
   have long : levels.length = count := by by_contra short; rw [reads, ite_eq_right short, Links.untyped_closed] at typed; exact untyped_is sane good typed
   exact ⟨long, by rw [reads, ite_eq_left long]⟩
 /-- Every constant of the equality stands. -/
-theorem all_stand (at_ : (E.get η).block = Eq.block) (sane : E ⊢ ok) (right : equating.Right) (declared : equating.Declared world) (alone : equating.Alone world) (read : equating.Read M η) (untyped_ : ∀ id ∈ equating.ids, ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped) : ∀ id ∈ equating.ids, Stands E M world id := fun id among => by
+theorem all_stand (at_ : (E.get η).block = Eq.block) (sane : E ⊢ ok) (right : equating.Right) (declared : equating.Declared world) (alone : equating.Alone world) (read : equating.Read M η) (untyped_ : ∀ id ∈ equating.ids, ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped) : ∀ id ∈ equating.ids, Stands ℓ E M world id := fun id among => by
   obtain ⟨case_apart, recursor_apart, both_apart⟩ := right.apart
-  have single : ∀ single, world.single id = some single → ∃ level, single.Stands E M world id level := fun single known => by
+  have single : ∀ single, world.single id = some single → ∃ level, single.Stands ℓ E M world id level := fun single known => by
     by_cases is : id = equating.type
     · subst is; simp [World.single, declared.block, block, Block.single] at known
     · simp [World.single, alone.blocks id among is] at known
-  have common := stands_where (E := E) (M := M) (facts := equating.facts) (declared.kinds among) (alone.shortcut id among) (alone.text id among)
+  have common := stands_where (ℓ := ℓ) (E := E) (M := M) (facts := equating.facts) (declared.kinds among) (alone.shortcut id among) (alone.text id among)
   simp only [ids, List.mem_cons, List.not_mem_nil, or_false] at among
   rcases among with rfl | rfl | rfl
-  · refine common (fun _ known _ _ _ good _ _ typed => by cases declared.type_is.symm.trans known; exact (reads_long read.type sane good typed).1) (fun _ known _ levels long => ?_) (fun _ _ _ is => absurd is.symm recursor_apart)
-      (fun _ _ _ _ _ _ _ _ _ _ good levels parameters u typed => ?_) (fun _ known is => absurd is (alone.counts _ known _ type_among)) single (fun field => .inl (untyped_ _ type_among field))
+  · refine common (fun _ known _ _ good _ _ typed => by cases declared.type_is.symm.trans known; exact (reads_long read.type sane good typed).1) (fun _ known levels long => ?_) (fun _ _ _ is => absurd is.symm recursor_apart)
+      (fun _ _ _ _ _ _ _ _ _ good levels parameters u typed => ?_) (fun _ known is => absurd is (alone.counts _ known _ type_among)) single (fun field => .inl (untyped_ _ type_among field))
     · cases declared.type_is.symm.trans known
       rw [header_read, read.type, ite_eq_left (show levels.length = 1 from long)]; exact Equals.type_word_typed at_
     · obtain ⟨_, head⟩ := appList_head typed
       obtain ⟨_, is⟩ := reads_long read.type sane good head
       rw [Meanings.call, is] at typed
       exact Equals.type_given at_ sane good typed
-  · refine common (fun _ known _ _ _ good _ _ typed => by cases declared.case_is.symm.trans known; exact (reads_long read.case_ sane good typed).1) (fun _ known _ levels long => ?_) (fun _ _ _ is => absurd is.symm both_apart)
+  · refine common (fun _ known _ _ good _ _ typed => by cases declared.case_is.symm.trans known; exact (reads_long read.case_ sane good typed).1) (fun _ known levels long => ?_) (fun _ _ _ is => absurd is.symm both_apart)
       (fun _ _ _ known kind k of => absurd (of.symm.trans (alone.proofs _ _ _ known kind k (of ▸ case_among))) case_apart) (fun _ known is => absurd is (alone.counts _ known _ case_among)) single (fun field => .inl (untyped_ _ case_among field))
     cases declared.case_is.symm.trans known
     rw [case_type_read read, read.case_, ite_eq_left (show levels.length = 1 from long)]
     exact Equals.case_word_typed' at_ sane
-  · refine common (fun _ known _ _ _ good _ _ typed => by cases declared.recursor_is.symm.trans known; exact (reads_long read.recursor sane good typed).1) (fun _ known _ levels long => ?_) (fun _ known _ _ ℓ n Γ good levels others before parameters fields place case rule A long case_is count rule_is typed => ?_)
+  · refine common (fun _ known _ _ good _ _ typed => by cases declared.recursor_is.symm.trans known; exact (reads_long read.recursor sane good typed).1) (fun _ known levels long => ?_) (fun _ known _ _ n Γ good levels others before parameters fields place case rule A long case_is count rule_is typed => ?_)
       (fun _ _ _ known kind k of => absurd (of.symm.trans (alone.proofs _ _ _ known kind k (of ▸ recursor_among))) recursor_apart) (fun _ known is => absurd is (alone.counts _ known _ recursor_among)) single (fun field => .inl (untyped_ _ recursor_among field))
     · cases declared.recursor_is.symm.trans known
       rw [recursor_type_read read, read.recursor, ite_eq_left (show levels.length = 2 from long)]
