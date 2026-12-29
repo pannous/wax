@@ -46,11 +46,7 @@ MODULE_OPTION := "--module"
 BUILDING_ENDING := ".build"
 # the environment's OS there
 WINDOWS := "Windows_NT"
-/* spelled the same in build.sh, which reads it
-   `wax verify <program.wax>`: the verify tool in the seed folder, run by this wax on the program, told the seed folder,
-   whose wax folder it reads (wax/prove/options.wax) */
-VERIFY_PART := "verify.wasm"
-# The check tool runs the same way and lists the conditions left to the run.
+# The check tool runs as the verify tool does (run.wax VERIFY_PART) and lists the conditions left to the run.
 CHECK_PART := "check.wasm"
 # the line of what the verdicts rest on: the axioms, the kernel claims, the compiled library and the kernel files, each after the one before
 REST_HEADING := "rests on:"
@@ -163,12 +159,18 @@ told_once(file: text) := for line in lines_of(file_text(file)).filter(line => no
 	eprint(line)
 	lines_told.add(line)
 }
+# the command that starts a tool of the seed folder, under this run's caps of memory and heap and told the seed folder
+tool_command(part: text) as list<text> := {
+	global memory_cap_gb
+	global heap_mb
+	[executable_path, MemoryGb, "${memory_cap_gb}", HeapMb, "${heap_mb}", seed_part(part), Seed, seed_part("")]
+}
 # the check tool run on these arguments, its lines and refusal the run's, no proof searched of the laws named: its exit status
 check_status(arguments: list<text>, unsearched: list<text> = []) as int := {
 	named = temporary_made(VERDICTS_TEMPLATE)
 	file_written(named, "wb", unsearched.join("\n"))
 	said = temporary_made(VERDICTS_TEMPLATE)
-	status = system("${quoted(executable_path)} ${quoted(seed_part(CHECK_PART))} <${quoted(named)} ${CommandOption.Seed} ${quoted(seed_part(""))} ${CommandOption.Unsearched} ${quoted(arguments)} 2>${quoted(said)}")
+	status = system("${quoted(tool_command(CHECK_PART))} <${quoted(named)} ${CommandOption.Unsearched} ${quoted(arguments)} 2>${quoted(said)}")
 	told_once(said)
 	unlink(said)
 	unlink(named)
@@ -310,7 +312,7 @@ usage_ran(action: Action, words: list<text>) := {
 	if stray != ø or #given < taken or #given > taken + 1 { usage_refused(action, stray) }
 	files = files_named(given, taken + 1)
 	renamed: list<text> = if action == Action.Rename then [CommandOption.Rename, given#2] else []
-	command: list<text> = [executable_path, seed_part(USAGE_PART), Seed, seed_part("")] + told + renamed + [given#1] + files
+	command = tool_command(USAGE_PART) + told + renamed + [given#1] + files
 	tool_ran(command)
 }
 # Run a tool's command with each word quoted; wax exits with 1 on any failure.
@@ -331,7 +333,7 @@ fix_ran(words: list<text>) := {
 	exit(if fixed and laid then 0 else 1)
 }
 # Build fix.wasm's command line with the rule file's option, check's option, then the files.
-fix_command(rules: list<text>, checking: bool, files: list<text>) as list<text> := [executable_path, seed_part(FIX_PART), Seed, seed_part("")] + rules + (if checking then [text(Check)] else []) + files
+fix_command(rules: list<text>, checking: bool, files: list<text>) as list<text> := tool_command(FIX_PART) + rules + (if checking then [text(Check)] else []) + files
 # `wax fix rules …` is `wax apply …`, said with a got-it note; `wax format rules …` is apply and then the layout
 rules_aliased(command: text, words: list<text>, checking: bool) := {
 	laid = command == FORMAT_COMMAND
@@ -408,7 +410,7 @@ laws_checked(program: text, lean: text = "", built: text = "", certificates: tex
 	system("${PIPE_MAKER} ${quoted(broken)}")
 	building = if built == "" then "" else "${CommandOption.Built} ${quoted(built)}"
 	if built != "" { unlink(built) }
-	verifying = popen("${quoted(executable_path)} ${quoted(seed_part(VERIFY_PART))} <${quoted(broken)} ${CommandOption.Seed} ${quoted(seed_part(""))} ${CommandOption.Module} ${quoted(module)} ${CommandOption.Unsearched} ${building} ${lean} ${certificates} ${quoted(program)} 2>${quoted(said_beside)}", "r")
+	verifying = popen("${quoted(tool_command(VERIFY_PART))} <${quoted(broken)} ${CommandOption.Module} ${quoted(module)} ${CommandOption.Unsearched} ${building} ${lean} ${certificates} ${quoted(program)} 2>${quoted(said_beside)}", "r")
 	# opened once the shell opens it for the tool
 	telling = fopen(broken, "wb")
 	early = lines_said(verifying, MODULE_WRITTEN)

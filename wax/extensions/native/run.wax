@@ -107,6 +107,9 @@ ALLOCATION_REFUSED := "allocation size too large"
 MEMORY_CAP_PASSED := "out of memory"
 # The run names its input program or module when it passes a cap (driver.wax).
 run_input: text = ""
+/* `wax verify <program.wax>`: the verify tool in the seed folder, run by this wax on the program, told the seed folder,
+   whose wax folder it reads (wax/prove/options.wax) */
+VERIFY_PART := "verify.wasm"
 /* a C bool's byte, a path's modes that ask whether it is there and whether it can be read, the mode of a file the driver
    writes (rw-r--r--); C's whence for fseek is WASI's (types/host.wax FROM_START, FROM_END) */
 BOOL_BYTE := 256
@@ -137,8 +140,12 @@ ended(status: int) as never := {
 	unlink(module_file)
 	exit(status)
 }
+# (`--seconds` of `wax verify` caps its laws' trials, never its proof search)
 time_cap_said() as text := {
 	global interruption
+	global run_input
+	global time_cap_seconds
+	if run_input == seed_part(VERIFY_PART) { return "wax: the proof search ended after ${time_cap_seconds} s: a law it had not decided is not proved" }
 	"wax: ${run_input} ran past the time cap of ${time_cap_seconds} s (--seconds <n> before the program changes it${if interruption == UNINTERRUPTED then ", --backtrace shows where it was" else ""})"
 }
 # Write a text to the file.

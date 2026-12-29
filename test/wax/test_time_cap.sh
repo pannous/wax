@@ -20,4 +20,7 @@ printf '%s\n' 'down(n: int): int := if n == 0 then 0 else down(n - 2)' 'law down
 check "a top level past the cap runs no law, and wax verify says so" "$("$native_wax" --seconds 1 verify down.wax 2>&1 | grep -oE 'the laws did not run: down.wax ran past the time cap of 1 s|down\(4\) == 0: Untested')" "the laws did not run: down.wax ran past the time cap of 1 s
 down(4) == 0: Untested"
 check "--seconds after the command is told its place" "$("$native_wax" verify --seconds 1 down.wax 2>&1 | grep -o '^wax: --seconds stands before the command: wax --seconds <n> verify')" "wax: --seconds stands before the command: wax --seconds <n> verify"
+seed_folder=$(dirname "$native_wax")/wax-seed/
+check "the proof search past its cap says so and names no option" "$("$native_wax" --seconds 1 "${seed_folder}verify.wasm" --seed "$seed_folder" laws.wax 2>&1 </dev/null | grep '^wax: ')" "wax: the proof search ended after 1 s: a law it had not decided is not proved"
+check "--heap-mb reaches the proof search of wax verify" "$("$native_wax" --heap-mb 64 verify laws.wax 2>&1 | grep -o -m1 'verify.wasm.s live data outgrew half its GC heap of 64 MB')" "verify.wasm's live data outgrew half its GC heap of 64 MB"
 exit $failures
