@@ -129,8 +129,8 @@ spaced(written: list<list<Lexeme>>) as list<Node> := {
    `person as text = "Joe"` (wiki/return.md, wiki/as.md) */
 head_typed(runs: list<list<Lexeme>>) as list<list<Lexeme>> := {
 	place = runs.index_where(run => #run == 1 and run[0].node == Symbol(RESULT_WORD))
-	if place > 1 and runs.drop(place).any(run => run.any(token => token.op != Colon)) { (runs#place#1).kind = LexemeKind.Key }
-	runs
+	if place > 1 and runs.drop(place).any(run => run.any(token => token.op != Colon)) { (runs#place#1).kind = LexemeKind.Key } else { return runs }
+	runs.take(place - 2) + [runs#(place - 1) + runs#place] + runs.drop(place)
 }
 /* An operator never takes a key as its operand: a run beside an operator's run has its key cut out to stand between
    blanks, keying the whole phrase before it with the rest: `xs[start - 1: end - 1]`, `xs[0:end - 1]` */
