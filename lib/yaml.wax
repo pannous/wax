@@ -201,7 +201,7 @@ plain_value(t: text): any := {
 
 # --- writing
 
-to_yaml(value: any): text := if is_map(value) then map_block(value, "") else if is_list(value) then list_block(value, "") else scalar_text(value) + "\n"
+to_yaml(value: any): text := if is_nested(value) then block_text(value, "") else scalar_text(value) + "\n"
 # each level of a written block is indented this much more
 BLOCK_INDENT := "  "
 # whether a value is written on rows of its own: a map or list with something in it
