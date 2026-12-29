@@ -164,10 +164,10 @@ call_typed(n: Node, called: Node, arguments: list, s: TypingState, f: TypeFrame,
 	}
 	# verify reaches each law a `by` names as a call reaches its function: a used module's is typed for it alone
 	if TYPES.proving and question_word(called, BY_WORD) {
-		for law in arguments.flat_map(law => definitions_named(text(match law {
+		for law in arguments.map(law => text(match law {
 			Get(_, name) => name
 			_ => law
-		}), s)).filter(law => instances_of(law.key, s) is empty) {
+		})).flat_map(name => definitions_named(name, s) + definitions_named(LAW_FUNCTION + name, s).reverse.take(1)).filter(law => instances_of(law.key, s) is empty) {
 			alone_typed(define_of(law, s), s)
 		}
 	}

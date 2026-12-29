@@ -486,6 +486,8 @@ APPLIED := "applied"
 /* a chain of equal steps, each by its laws (sugar/definitions.wax writes `chain` as it)
    TODO (card seed-refresh) into types/questions.wax beside BY_WORD, after the seed refresh that carries it */
 EQUAL_CHAIN_WORD := "equal_chain"
+# the start of the name each law's function takes (extensions/law_statements.wax)
+LAW_FUNCTION := "law_"
 # every proof word, which scope lets through: the proofs written as one word (types/questions.wax), `by` and a chain
 PROOF_SPELLINGS := PROOF_WORDS + [BY_WORD, EQUAL_CHAIN_WORD]
 # a word the language reads itself where no program defines it (types/questions.wax): `is`, `type_of`, `by`, `refl`
