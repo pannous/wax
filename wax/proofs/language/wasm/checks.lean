@@ -1467,24 +1467,26 @@ def compiles (program : Program) (places : Places) (entries : List Entry) : Bool
   helperKeys.all (fun key => (program.function key).isNone && !places.keeping key) && (program.function handing).isNone && apart (·.tag) places.cases && entries.all (Entry.right program places entries) &&
     places.closures.all fun (key, made) => made.right program places entries key
 
-/-- These of the functions are compiled so: every so many-th from this one on. -/
+/-- Every so many-th of a list, from this one on. -/
+def every_so_many (count part : Nat) (all : List α) : List α := (all.zipIdx.filter fun (_, at_) => at_ % count == part).map (·.1)
+/-- What holds of each of these parts of a list holds of it all. -/
+theorem all_in_parts {test : α → Bool} {all : List α} (some_ : 0 < count) (parts : ∀ part, part < count → (every_so_many count part all).all test = true) : all.all test = true := by
+  rw [List.all_eq_true]
+  intro one is
+  obtain ⟨at_, below, rfl⟩ := List.getElem_of_mem is
+  exact List.all_eq_true.mp (parts (at_ % count) (Nat.mod_lt _ some_)) _ (List.mem_map.mpr ⟨(all[at_], at_), List.mem_filter.mpr ⟨by simp [List.mem_zipIdx_iff_getElem?, below], by simp⟩, rfl⟩)
+/-- These of the functions, and of those used as values, are compiled so. -/
 def Looked.compiled_part (look : Looked) (places : Places) (entries : List Entry) (count part : Nat) : Bool :=
-  (entries.zipIdx.filter fun (_, at_) => at_ % count == part).all fun (entry, _) => look.entry_right places entry
+  (every_so_many count part entries).all (look.entry_right places) && (every_so_many count part places.closures).all fun (key, made) => look.closure_right places key made
 /-- All that a module is asked but its functions' code. -/
 def Looked.compiled_apart (look : Looked) (places : Places) : Bool :=
-  helperKeys.all (fun key => (look.function key).isNone && !places.keeping key) && (look.function handing).isNone && apart (·.tag) places.cases &&
-    places.closures.all fun (key, made) => look.closure_right places key made
+  helperKeys.all (fun key => (look.function key).isNone && !places.keeping key) && (look.function handing).isNone && apart (·.tag) places.cases
 theorem compiles_in_parts {program : Program} {places : Places} {entries : List Entry} (count : Nat) (some_ : 0 < count) {look : Looked} (is : look = looked program entries) (rest : look.compiled_apart places = true)
     (parts : ∀ part, part < count → look.compiled_part places entries count part = true) : compiles program places entries = true := by
   subst is
-  have all : entries.all (Entry.right program places entries) = true := by
-    rw [List.all_eq_true]
-    intro entry is
-    obtain ⟨at_, below, rfl⟩ := List.getElem_of_mem is
-    have := List.all_eq_true.mp (parts (at_ % count) (Nat.mod_lt _ some_)) (entries[at_], at_) (List.mem_filter.mpr ⟨by simp [List.mem_zipIdx_iff_getElem?, below], by simp⟩)
-    exact this
+  have both := fun part below => Bool.and_eq_true_iff.mp (parts part below)
   simp only [compiles, Looked.compiled_apart, Bool.and_eq_true] at rest ⊢
-  exact ⟨⟨rest.1, all⟩, rest.2⟩
+  exact ⟨⟨rest, all_in_parts some_ fun part below => (both part below).1⟩, all_in_parts some_ fun part below => (both part below).2⟩
 theorem one_part_more {holds : Nat → Prop} {count : Nat} (before : ∀ part, part < count → holds part) (last : holds count) : ∀ part, part < count + 1 → holds part := fun part below =>
   if same : part = count then same ▸ last else before part (by omega)
 /-- How many parts a module's functions are read in: the kernel keeps what it has worked out until a theorem's end, so one theorem about them all takes too much room. -/
