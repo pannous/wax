@@ -136,12 +136,12 @@ def inModule (name : String) : String := match headed name with
 /-- A type by its name, an enum's or a class's where the module's tables have it: with its place where they do, else without; `fn 56#631 λ<int>` the one of the program's `functions`
     whose key begins with `56#631 λ`. -/
 partial def typeNamed (functions : List String) (cases : List (String × Shape)) (classes : List (String × Class)) : String → Option Ty
-  | "int" | "index" | "position" => some .int | "codepoint" => some .narrow | "bool" => some .truth | "text" => some .text | "ø" => some .nothing | "never" => some .never
+  | "int" => some .int | "codepoint" => some .narrow | "bool" => some .truth | "text" => some .text | "ø" => some .nothing | "never" => some .never
   | name => if let some whole := pickedFrom name then typeNamed functions cases classes whole else if name.startsWith "(" then some (.function (kindNamed name)) else if name.endsWith "?" then (typeNamed functions cases classes (name.dropEnd 1).toString).map .optional else match itemsNamed name with
     | some item => (typeNamed functions cases classes item).map .list
     | none => match name.dropPrefix? "fn " with
       | some one => (functions.find? (·.startsWith s!"{(one.toString.splitOn "<").head!} (")).map .inner
-      | none => [name, withoutPlaces name].findSome? fun name => if cases.any (·.2.enum = name) then some (.enum name) else (classes.lookup name).map fun _ => .record name
+      | none => [name, withoutPlaces name].findSome? fun name => if name = "index" ∨ name = "position" then some .int else if cases.any (·.2.enum = name) then some (.enum name) else (classes.lookup name).map fun _ => .record name
 /-- The types in a function's name, its result's last. -/
 def typesNamed (shared : String) : List String := match headed shared with
   | some (_, takes, gives) => takes ++ [gives]
