@@ -1,0 +1,65 @@
+✗ verifies samples/laws/kitchensink.wax: got 137 , expected 0 
+✓ verifies samples/wasm/shapes.wax
+✓ verifies samples/proofs/distance.wax
+✓ verifies samples/proofs/safe_optimizer.wax
+✓ verifies samples/proofs/safe_condition.wax
+✓ verifies samples/world/wikipedia_edits.wax
+✓ verifies samples/storage/orm.wax
+✓ verifies samples/graphics/raylib_mouse_circle.wax
+✓ verifies samples/graphics/raylib_sleep.wax
+✓ verifies samples/modules/config_patch.wax
+✓ verifies samples/graphics/gallery/hyperboloid.wax
+✓ verifies samples/apps/dependency_resolver.wax
+✓ verifies lib/tasks.wax
+✓ verifies lib/file.wax
+✓ verifies lib/sorted.wax
+✓ verifies lib/meshlets.wax
+✓ verifies lib/events.wax
+✓ verifies lib/functions.wax
+✓ verifies lib/exact.wax
+✓ verifies lib/foreign.wax
+✓ verifies lib/c.wax
+✓ verifies lib/hyperreal.wax
+✓ verifies lib/machine_math.wax
+✓ verifies lib/png.wax
+✓ verifies lib/shaders.wax
+✓ verifies lib/exact_reals.wax
+✓ verifies lib/numeric.wax
+✓ verifies lib/app/steps.wax
+✓ verifies lib/native/python.wax
+✓ verifies wax/proofs/language/levels.wax
+✓ verifies wax/proofs/sqrt2/√2_irrational.wax
+— took 3158 s
+— ran to its end
+✓ verifies samples/proofs/rock_paper_scissors.wax
+✓ verifies samples/proofs/√2_irrational.wax
+✓ verifies samples/proofs/traffic_light.wax
+✓ verifies samples/proofs/root_two.wax
+✗ verifies samples/storage/store.wax: got 1 , expected 0 
+✓ verifies samples/clustering/emeans.wax
+✓ verifies samples/hello/phrases.wax
+✓ verifies samples/errors/try_catch.wax
+✓ verifies samples/graphics/tree_study.wax
+✓ verifies samples/graphics/gallery/bubbles.wax
+✓ verifies samples/graphics/gallery/flower.wax
+✓ verifies samples/apps/url_report.wax
+✓ verifies lib/forest.wax
+✓ verifies lib/list.wax
+✓ verifies lib/sound.wax
+✓ verifies lib/timers.wax
+✓ verifies lib/pga.wax
+✓ verifies lib/logic.laws.wax
+✓ verifies lib/regex.wax
+✓ verifies lib/time.wax
+✓ verifies lib/gpu_passes.wax
+✓ verifies lib/feeds.wax
+✓ verifies lib/semver.wax
+✓ verifies lib/router.wax
+✓ verifies lib/polymarket.wax
+✓ verifies lib/host/native/sound.wax
+✓ verifies lib/host/native/gpu.wax
+✓ verifies lib/math/group.wax
+✓ verifies wax/proofs/language/squares.wax
+✓ verifies lib/native/wasm.wax
+— took 2437 s
+— ran to its end
