@@ -173,6 +173,13 @@ theorem appList_congruent (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) (each : List.F
     obtain ⟨_, same⟩ := same
     exact ih (((functions.left.uniqTy sane good f_).conv functions).app ((same.left.uniqTy sane good a_).conv same)) typed
 theorem Part.of {owner field : Int} {a : Term} : a.Part world (.projection owner field a) := ⟨fun _ is => is, fun _ => .inr⟩
+/-- A field that has a type is taken of what has one. -/
+theorem field_of (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) {place : Nat} {e A : Expr ζ ℓ n} (typed : E[Γ] ⊢ .proj place e : A) : ∃ T, E[Γ] ⊢ e : T := by
+  obtain ⟨_, _, _, _, _, _, _, _, _, of_, _⟩ := Defeq.proj_typed sane good typed; exact ⟨_, of_⟩
+/-- And it is the same field of what is equal. -/
+theorem field_same (sane : E ⊢ ok) (good : E[Γ] ⊢ ok) {place : Nat} {e e' A : Expr ζ ℓ n} (same : ∀ {T}, E[Γ] ⊢ e : T → E[Γ] ⊢ e ≡ e' : T) (typed : E[Γ] ⊢ .proj place e : A) : E[Γ] ⊢ .proj place e ≡ .proj place e' : A := by
+  obtain ⟨_, _, _, _, h, f, rfl, params, inputs, of_, type⟩ := Defeq.proj_typed sane good typed
+  exact type.symm.conv (h.projection_congr sane (.id good) f ⟨rfl, rfl, params, inputs⟩ (same of_))
 theorem means_projection {owner field : Int} {a : Term} : (Term.projection owner field a).means M given_ free = M.projection owner field (a.means M given_ free) := rfl
 theorem Level.Same.then {one two three : Level} (first : one.Same two) (next : two.Same three) : one.Same three := fun values => (first values).trans (next values)
 theorem Level.Same.given {level : Level} {names : List String} {levels : List Level} (zero : level.Same .zero) : (level.given names levels).Same .zero := fun values => by
@@ -234,9 +241,8 @@ theorem Backed.counted {t : Term} {counting : Counting} (shut : world.Shut) (bac
   rw [is, is_zero, is_successor, closed, closed, closed, ← a, b, Expr.wkClosed_app]
   exact ⟨rfl, rfl, c.wkClosed⟩
 
-/-- Where a recursor takes each proof for its one case, that case may be given whatever has the right type, constants included that nothing else comes to: they stand all, or the case is given nothing. -/
-def Takes (E : Env ζ) (M : Meanings ζ) (world : World) : Prop := ∀ id declared facts, world.declared id = some declared → declared.kind = .recursor facts → facts.k = true →
-  (∀ other, Stands E M world other) ∨ ∀ case (h : Hypotheses) levels given type, facts.cases[0]? = some case → Typed world h ((Term.constant case levels).applied given) type → given = []
+/-- Where a recursor takes each proof for its one case, that case may be given whatever has the right type, constants included that nothing else comes to: they stand all. -/
+def Takes (E : Env ζ) (M : Meanings ζ) (world : World) : Prop := ∀ id declared facts, world.declared id = some declared → declared.kind = .recursor facts → facts.k = true → ∀ other, Stands E M world other
 
 /-- What lies in a sort that computes to this one lies in it. -/
 theorem lies {t type : Term} {level : Level} (typed : E[Γ] ⊢ t.means M given_ free : type.means M given_ free ∧ type.loose = 0 ∧ (∀ id ∈ type.frees, Reached h t id) ∧ Backed E M world type) (holds : Holds E M world given_ Γ free h t)
@@ -263,14 +269,16 @@ theorem Becomes.sound (shut : world.Shut) (takes : Takes E M world) (sane : E �
     refine ⟨by simp [Term.loose, wf, wa], .of fun _ is => is.elim bf.each ba.each, fun typed => ?_⟩
     obtain ⟨_, _, f_, a_, result⟩ := Defeq.app_inv typed
     exact result.symm.conv ((sf f_).app (sa a_))
-  | .projection (owner := owner) is, whole, holds, held => by
+  | .projection (owner := owner) (field := field) is, whole, holds, held => by
     obtain ⟨wo, bo, so⟩ := is.sound shut takes sane good whole (holds.part Part.of) (held.fewer fun _ => id)
     refine ⟨wo, .of fun _ is => is.elim (fun is => holds.backed.each (.inl is)) bo.each, fun typed => ?_⟩
     have stands := holds.backed.here (id := owner) (.inl rfl)
-    obtain ⟨known, _, _, of_⟩ := stands.part good _ _ _ typed
-    obtain ⟨single, known⟩ := Option.ne_none_iff_exists'.mp known
-    obtain ⟨_, single⟩ := stands.single _ known
-    exact single.congruent good _ _ _ _ _ _ (so of_) typed
+    rw [means_projection] at typed ⊢
+    rw [means_projection]
+    rcases stands.part field with none_ | reads
+    · exact (untyped_is sane good (none_ _ ▸ typed)).elim
+    · rw [reads] at typed ⊢
+      rw [reads]; exact field_same sane good so typed
   | .beta, whole, holds, _ => by
     simp only [Term.loose, Nat.max_eq_zero_iff] at whole
     refine ⟨Nat.le_zero.mp (Term.placed_loose (by simpa using whole.2) (by simp; omega)), .of fun _ is => (Term.placed_rests is).elim (fun is => holds.backed.each (.inl (.inr is))) fun ⟨_, among, is⟩ => holds.backed.each (.inr (List.mem_singleton.mp among ▸ is)), fun typed => ?_⟩
@@ -387,9 +395,7 @@ theorem Becomes.sound (shut : world.Shut) (takes : Takes E M world) (sane : E �
     have ht := holds.within rt bt
     obtain ⟨_, bp, sp⟩ := is.sound shut takes sane good wt ht (ht.held.within reached)
     have owns : ((Term.constant facts.of levels).applied parameters).rests world facts.of := Term.applied_rests.mpr (.inl rfl)
-    have hc : Holds E M world given_ Γ free h _ := ⟨(takes _ _ _ known rfl k).elim (fun all id _ => all id) fun alone => by
-      obtain rfl := alone _ _ _ _ _ case_ made
-      exact (bp.brought owns (.proof known rfl k rfl case_)).within fun _ is => .named is, held⟩
+    have hc : Holds E M world given_ Γ free h _ := ⟨fun id _ => takes _ _ _ known rfl k id, held⟩
     obtain ⟨case_, wc, rc, bc⟩ := made.sound shut takes sane good hc
     refine ⟨made.whole, hc.backed, fun typed => ?_⟩
     obtain ⟨_, t_⟩ := one_.regular
@@ -425,15 +431,18 @@ theorem Equal.sound (shut : world.Shut) (takes : Takes E M world) (sane : E ⊢ 
     have sf := isf.sound shut takes sane good whole.1 whole'.1 (holds.part Part.function) (holds'.part Part.function) f_ f_'
     have sa := isa.sound shut takes sane good whole.2 whole'.2 (holds.part Part.argument) (holds'.part Part.argument) a_ a_'
     exact result.symm.conv (sf.app sa)
-  | .projection (owner := owner) (owner' := owner') is, whole, whole', holds, holds', _, _, typed, typed' => by
+  | .projection (owner := owner) (owner' := owner') (field := field) is, whole, whole', holds, holds', _, _, typed, typed' => by
     have stands := holds.backed.here (id := owner) (.inl rfl)
-    obtain ⟨known, _, _, of_⟩ := stands.part good _ _ _ typed
-    obtain ⟨known', _, _, of_'⟩ := (holds'.backed.here (id := owner') (.inl rfl)).part good _ _ _ typed'
-    have same := is.sound shut takes sane good whole whole' (holds.part Part.of) (holds'.part Part.of) of_ of_'
-    obtain ⟨single, known⟩ := Option.ne_none_iff_exists'.mp known
-    obtain ⟨_, single⟩ := stands.single _ known
-    obtain rfl := single.apart good _ _ _ _ _ known' (same.right.uniqTy sane good of_')
-    exact single.congruent good _ _ _ _ _ _ same typed
+    have stands' := holds'.backed.here (id := owner') (.inl rfl)
+    rw [means_projection] at typed typed'
+    rcases stands.part field with none_ | reads
+    · exact (untyped_is sane good (none_ _ ▸ typed)).elim
+    rcases stands'.part field with none_ | reads'
+    · exact (untyped_is sane good (none_ _ ▸ typed')).elim
+    rw [means_projection, means_projection, reads, reads']
+    rw [reads] at typed; rw [reads'] at typed'
+    obtain ⟨_, of_'⟩ := field_of sane good typed'
+    exact field_same sane good (fun of_ => is.sound shut takes sane good whole whole' (holds.part Part.of) (holds'.part Part.of) of_ of_') typed
   | .lambda (domain := domain) (domain' := domain') (body := body) (body' := body') (key := key) isd fresh isb, whole, whole', holds, holds', _, _, typed, typed' => by
     simp only [Term.loose, Nat.max_eq_zero_iff] at whole whole'
     have apart : key ∉ body.frees := fresh.unnamed (by simp)

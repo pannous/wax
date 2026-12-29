@@ -6,7 +6,7 @@ autoImplicit = true
 
 [[lean_lib]]
 name = "consistency"
-roots = ["rules_taken", "alone", "reading", "standing", "sound", "links", "linked", "grounded", "consistent", "vouched_example", "chains", "texts", "still", "links_stand", "chained", "chained_example"]
+roots = ["rules_taken", "reading", "standing", "sound", "links", "equated", "parametric", "linked", "grounded", "narrower", "promised", "normal_forms", "chains", "applied", "equals", "templates", "texts", "still", "links_stand", "equality_stands", "patterns_read", "patterns_stand", "patterns_name", "patterns_example", "chained", "moved", "world_consistent", "chained_example", "equality_example", "vouched_example"]
 
 [[require]]
 name = "metalean"

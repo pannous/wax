@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Takes the kernel's rules, unchanged, out of the drafts of the checker theorem into rules_taken.lean: take_rules.py [--check]
+"""Takes the kernel's rules, unchanged, out of the checker's modules beside this folder into rules_taken.lean: take_rules.py [--check]
 rules.lean goes in whole. Of every other module only the definitions the statement needs go in, each as it is written there."""
 import argparse
 import re
-import subprocess
 from pathlib import Path
 
-COMMIT = "871320ae701e79578166b9bef73f031c6eb1895d"
-FOLDER = "probes/language/blocks_after/knot"
+LANGUAGE = Path(__file__).parent.parent / "language"
+# where a module of the rules may lie
+FOLDERS = [LANGUAGE / "checker", LANGUAGE / "kernel", LANGUAGE]
 TAKEN = Path(__file__).parent / "rules_taken.lean"
 # a name of the rules that this Lean reads as a word of its own is written in quotes: the name is the same
 RESERVED = re.compile(r"(?<![\w.«])(given)(?![\w.»'])")
@@ -26,7 +26,7 @@ AFTER = """
 limbs: Bounded | Topped
 reaching: Hypotheses.none
 fitting: typedBy | Fit
-standing: World.Whole
+stands: World.Whole
 growing: Term.named | Term.Founded | Term.Among | World.with | World.Settled | World.Free | Licensed
 gathering: Term.uses
 dependence: Dependence | Dependences | Dependences.Names | Dependences.Reaches | Dependences.with
@@ -42,8 +42,11 @@ VARIABLES = "variable {world larger : World} {block : Option Block}\n\n"
 
 
 def lines_of(module):
-    source = f"{COMMIT}:{FOLDER}/{module}.lean"
-    return subprocess.run(["git", "show", source], check=True, capture_output=True, text=True, cwd=TAKEN.parent).stdout.splitlines()
+    for folder in FOLDERS:
+        source = folder / f"{module}.lean"
+        if source.exists():
+            return source.read_text().splitlines()
+    raise SystemExit(f"{module}.lean lies in none of {', '.join(map(str, FOLDERS))}")
 
 
 def definition(lines, name):
@@ -75,7 +78,7 @@ def definitions(wanted):
 def taken():
     rules = "\n".join(line for line in lines_of("rules") if not line.startswith("import "))
     opened = "namespace Language.Kernel\n\n{}\n\nend Language.Kernel\n"
-    note = f"/- Taken by take_rules.py from {FOLDER} at {COMMIT}. Not to be edited. -/"
+    note = "/- Taken by take_rules.py from wax/proofs/language. Not to be edited. -/"
     text = "\n".join([note, opened.format(definitions(BEFORE)), rules, "", opened.format(VARIABLES + definitions(AFTER))])
     return RESERVED.sub(r"«\1»", text)
 
@@ -86,4 +89,4 @@ if __name__ == "__main__":
     if not options.parse_args().check:
         TAKEN.write_text(taken())
     elif TAKEN.read_text() != taken():
-        raise SystemExit(f"{TAKEN} differs from the rules at {COMMIT}")
+        raise SystemExit(f"{TAKEN} differs from the rules: take_rules.py takes them anew")

@@ -1,5 +1,5 @@
-/- A world that holds the truths: what `consistent_linked` asks is met. -/
-import chained
+/- A world that holds the truths: what `consistent_world` asks is met. -/
+import world_consistent
 namespace Language.Kernel
 /-! ### A world grown by more declarations at once -/
 
@@ -145,24 +145,28 @@ theorem truthful_settled : truthful.Settled := by
     owners := fun id declared is => ⟨fun facts kind => by obtain rfl := (facts_ is kind).1; exact ⟨_, b1⟩, fun of fields kind => by
       rcases cases_ is with ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> cases kind
       exact ⟨_, b1⟩⟩ }
-/-- It is as `consistent_linked` asks. -/
-theorem truthful_linked : truthful.Linked [truth] where
+/-- It is as `consistent_world` asks. -/
+theorem truthful_linked : truthful.Linked [truth] [] [] where
   stand := fun links among => by
     cases List.mem_singleton.mp among
     exact ⟨truth_right, fun one inside => (grown_here truth_right.apart one inside).1, (grown_here truth_right.apart (1, _, _) List.mem_cons_self).2⟩
   apart := by simp
-  blocks := fun id known => by obtain ⟨_, known⟩ := Option.ne_none_iff_exists'.mp known; exact ⟨_, List.mem_singleton_self _, (truthful_block known).1⟩
+  blocks := fun id known => by obtain ⟨_, known⟩ := Option.ne_none_iff_exists'.mp known; exact .inl ⟨_, List.mem_singleton_self _, (truthful_block known).1⟩
+  patterned := nofun
+  distinct := .nil
+  between := nofun
+  equated := nofun
+  equalities_apart := .nil
+  beside := nofun
   signs := grown_rest.2.2.2.1
   shortcuts := fun _ _ is => by rw [truthful, grown_rest.2.2.2.2.1] at is; exact is
   settled := truthful_settled
   counts := fun _ is => by rw [truthful, grown_rest.1] at is; cases is
   texts := fun _ is => by rw [truthful, grown_rest.2.1] at is; cases is
   truths := fun _ _ is => by rw [truthful, grown_rest.2.2.1] at is; cases is
-theorem truthful_stepped : truthful.Stepped (fun _ => none) (grounds [truth]) where
-  each := fun id declared is => .inl ⟨truth, List.mem_singleton_self _, by obtain ⟨one, inside, same⟩ := List.mem_map.mp (truthful_declared is); cases same; exact List.mem_map_of_mem inside⟩
-  founded := ⟨fun _ => ⟨_, fun _ ⟨_, is, _⟩ => by cases is⟩⟩
+theorem truthful_grew : truthful.Grew (truthful.ground [truth] [] []) (fun _ => none) (fun _ => none) := .start fun id declared is => .inl (.inl ⟨truth, List.mem_singleton_self _, by obtain ⟨one, inside, same⟩ := List.mem_map.mp (truthful_declared is); cases same; exact List.mem_map_of_mem inside⟩)
 theorem truthful_proves_no_falsehood : ¬ ∃ proof, Typed truthful .none proof falsehood :=
-  consistent_linked_plain truthful_linked truthful_stepped fun id declared is kind => by
+  consistent_world_plain truthful_linked truthful_grew fun id declared is kind => by
     have := truthful_declared is
     simp only [Links.added, truth, List.map_cons, List.map_nil, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at this
     rcases this with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
