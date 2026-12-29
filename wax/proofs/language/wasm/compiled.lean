@@ -331,7 +331,7 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | absent : Compiled m size gives last labels slots [.nothing] [.optional item] [.REF_NULL none_type] slots
   | boxed : Compiled m size gives false labels slots [form] [item] code after → m.boxes.lookup item = some box → item = .int ∨ item = .truth →
       Compiled m size gives last labels slots [.prim "box" [form]] [.optional item] (code ++ [.STRUCT_NEW box]) after
-  | missing : Compiled m size gives false labels slots [form] [.optional item] code after → Compiled m size gives last labels slots [.prim "ref.is_null" [form]] [.truth] (code ++ [.REF_IS_NULL]) after
+  | missing : Compiled m size gives false labels slots [form] [type] code after → (∃ item, type = .optional item) ∨ type = .any → Compiled m size gives last labels slots [.prim "ref.is_null" [form]] [.truth] (code ++ [.REF_IS_NULL]) after
   | opened : Compiled m size gives false labels slots [form] [.optional item] code after → m.boxes.lookup item = some box → item = .int ∨ item = .truth →
       Compiled m size gives last labels slots [.prim "optional_value" [form]] [item] (code ++ [.REF_AS_NON_NULL, .STRUCT_GET none box 0]) after
   | found : Compiled m size gives false labels slots [form] [.optional item] code after → item.refers = true →
@@ -342,9 +342,9 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | crossed : Compiled m size gives false labels slots forms (List.replicate forms.length .narrow) code after → m.crossing operation forms.length = some (type, more) →
       Compiled m size gives last labels slots [.prim operation forms] [type] (code ++ more) after
   /-- of a value held as any of several types, whether it is an int, and that int -/
-  | whether_int : Compiled m size gives false labels slots [form] [.optional .int] code after → m.boxes.lookup .int = some box →
+  | whether_int : Compiled m size gives false labels slots [form] [type] code after → type = .optional .int ∨ type = .any → m.boxes.lookup .int = some box →
       Compiled m size gives last labels slots [.prim "boxed_test" [form, .text "int"]] [.truth] (code ++ [.REF_TEST ⟨.REF none (.typeuse (._IDX box)), rfl⟩]) after
-  | held_int : Compiled m size gives false labels slots [form] [.optional .int] code after → m.boxes.lookup .int = some box →
+  | held_int : Compiled m size gives false labels slots [form] [type] code after → type = .optional .int ∨ type = .any → m.boxes.lookup .int = some box →
       Compiled m size gives last labels slots [.prim "held_value" [form, .text "int"]] [.int] (code ++ [.REF_CAST ⟨.REF none (.typeuse (._IDX box)), rfl⟩, .STRUCT_GET none box 0]) after
   /-- an operation without a meaning in the forms, the types it names beside its arguments or not: of what comes after its arguments nothing is said -/
   | named : Compiled m size gives false labels slots forms types code after → operation ∈ Language.Forms.naming → words ≠ [] → operation = "cast" ∨ words ≠ ["int"] →
@@ -352,6 +352,8 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | unmeant : Compiled m size gives false labels slots forms types code after → operation ∈ Language.Forms.unmeant → Compiled m size gives last labels slots [.prim operation forms] [type] (code ++ more) after
   /-- whatever its code: nothing is said of the form -/
   | silent : Language.Forms.silent m.defined fuel (fun key => (slots.lookup (.own key)).isSome) form = true → Compiled m size gives last labels slots [form] [.never] code slots
+  /-- what a form asks for first never gives its value: the rest of its code is not reached -/
+  | fell {asked others : List Form} : Compiled m size gives false labels slots asked types code between → types.any Ty.empty = true → form.operands = asked ++ others → Compiled m size gives last labels slots [form] [.never] (code ++ more) slots
   /-- a function of the host's the program names itself: nothing is said of what it does -/
   | foreign : Compiled m size gives false labels slots forms types code after → Compiled m size gives last labels slots [.prim "foreign" (.text library :: .text word :: forms)] [.narrow] (code ++ more) after
   /-- an operation a function of the module does -/
@@ -481,8 +483,8 @@ theorem Compiled.grows (h : Compiled m size gives last labels slots forms types 
   | apply _ _ _ _ _ _ _ ih _ => exact ih
   | count _ _ _ _ _ _ ih _ => exact ih
   | row _ _ _ _ _ _ _ _ ih | bare _ _ _ ih | fitted _ _ ih | digits _ _ _ ih => exact ih
-  | sieved _ ih | numbering _ _ ih | narrowed _ ih | crossed _ _ ih | unmeant _ _ ih | foreign _ ih | itself _ ih | alike _ ih | named _ _ _ _ ih | whether_int _ _ ih | held_int _ _ ih | helped _ _ ih | counted _ ih | listed _ _ _ _ ih | equal _ _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
-  | raise _ _ ih | same _ _ ih | joined _ _ ih | told _ _ ih | hand_told _ _ _ _ ih | boxed _ _ _ ih | missing _ ih | opened _ _ _ ih | found _ _ ih | there _ _ _ ih => exact ih
+  | sieved _ ih | numbering _ _ ih | narrowed _ ih | crossed _ _ ih | unmeant _ _ ih | foreign _ ih | itself _ ih | alike _ ih | named _ _ _ _ ih | whether_int _ _ _ ih | held_int _ _ _ ih | helped _ _ ih | counted _ ih | listed _ _ _ _ ih | equal _ _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
+  | raise _ _ ih | same _ _ ih | joined _ _ ih | told _ _ ih | hand_told _ _ _ _ ih | boxed _ _ _ ih | missing _ _ ih | opened _ _ _ ih | found _ _ ih | there _ _ _ ih => exact ih
   | word _ _ ih | worded _ _ ih | reread _ ih | halved _ ih | whole _ ih | signed _ ih | taken _ _ _ _ _ _ ih | small _ _ _ ih | letters _ _ ih | letter _ _ _ _ _ _ ih | view _ _ _ _ _ _ _ ih => exact ih
   | call _ _ ih | closure _ _ _ _ _ ih | apply_own _ _ ih | hand_own _ _ _ _ ih => exact ih
   | _ => exact id

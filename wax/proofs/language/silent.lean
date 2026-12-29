@@ -61,6 +61,20 @@ def silent (function : String → Option Function) : Nat → (String → Bool) �
     | .choose first _ _ | .give first | .get first _ | .set _ first | .share _ first | .fits first _ _ | .sifts first _ _ => silent function fuel held first
     | _ => false
 
+/-- What a form asks for first, one after the other, before anything of its own. -/
+def Form.operands : Form → List Form
+  | .prim _ forms | .call _ forms | .case _ forms | .record _ _ forms | .listed forms => forms
+  | .apply what forms => what :: forms
+  | .put subject _ form => [subject, form]
+  | .get form _ | .set _ form | .share _ form | .give form | .choose form _ _ | .fits form _ _ | .sifts form _ _ => [form]
+  | _ => []
+/-- Where one of these ends without a value, so does the form. -/
+theorem Stops.operands {outcome : Outcome} {state after : State} (h : Stops program state form.operands after outcome) : Stops program state [form] after outcome := by
+  cases form <;> first
+    | exact h.prim | exact h.call | exact h.case | exact h.record | exact h.listed | exact h.apply | exact h.put
+    | exact h.get | exact h.set | exact h.share | exact h.give | exact h.choose | exact h.fits | exact h.sifts
+    | exact absurd h.2.choose_spec (by simp [Form.operands, runAll])
+
 theorem atomic_gives {state : State} (known : ∀ key, held key = true → ∃ value, state.read key = some value) (h : atomic held form = true) : ∃ value, Ends program state form state (.value value) := by
   unfold atomic at h
   split at h

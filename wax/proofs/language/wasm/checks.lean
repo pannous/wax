@@ -49,6 +49,7 @@ def Module.struct (m : Module) : Ty → Option typeidx
   | .record word => (m.classes.lookup word).map (·.place)
   | .enum _ => (m.cases.find? (·.2.parts = [])).map (·.2.place)
   | .text => m.spelling.map (·.place)
+  | .function _ => m.closing
   | item => m.boxes.lookup item
 /-- A value that is always there is one that may be missing. -/
 theorem Ty.fits_missing {type : Ty} (refers : type.refers = true) : type.fits (.optional type) := by
@@ -163,10 +164,15 @@ def locals_set : List instr → List localidx | [] => [] | one :: rest => locals
 def locals_set_by : instr → List localidx | .LOCAL_SET x | .LOCAL_TEE x => [x] | .IF _ yes _ => locals_set yes | _ => []
 end
 mutual
-/-- The functions this code calls by their places. -/
-def called_in : List instr → List funcidx | [] => [] | one :: rest => called_by one ++ called_in rest
-def called_by : instr → List funcidx | .CALL x => [x] | .IF _ yes no => called_in yes ++ called_in no | .BLOCK _ code | .LOOP _ code => called_in code | _ => []
+/-- Each instruction of this code, those inside others too. -/
+def all_in : List instr → List instr | [] => [] | one :: rest => one :: (all_within one ++ all_in rest)
+def all_within : instr → List instr | .IF _ yes no => all_in yes ++ all_in no | .BLOCK _ code | .LOOP _ code => all_in code | _ => []
 end
+def used_in (code : List instr) : Used :=
+  let all := all_in code
+  { functions := all.filterMap fun | .CALL x => some x | _ => none
+    globals := all.filterMap fun | .GLOBAL_GET x => some x | _ => none
+    data := all.filterMap fun | .ARRAY_NEW_DATA _ x => some x | _ => none }
 /-- An arm that needs no test: its names' code and its result, by `self`. -/
 def reads_bound (m : Sieving) (size : Nat) (self : Bool → List Label → Slots → List Form → List instr → Option Read) (last : Bool) (labels : List Label) (subject : localidx) (of : Ty) (slots : Slots) (sieve : Sieve) (form : Form) (code : List instr) : Option (Ty × List instr) :=
   match binds m size sieve.apart of [subject] [.LOCAL_GET subject] slots (locals_set code) with
@@ -208,7 +214,7 @@ def sifts_result (m : Sieving) (slots : Slots) (size : Nat) (of : Ty) (subject :
 /-- A match of sieves read with its code, its subject in its local. -/
 def reads_sifted (m : Module) (size : Nat) (self : Bool → List Label → Slots → List Form → List instr → Option Read) (last : Bool) (labels : List Label) (subject : localidx) (of : Ty) (slots : Slots) (sieves : List Sieve) (results : List Form) (code : List instr) : Option (Ty × List instr) :=
   let full := complete m.cases (Sieve.allApart sieves) of
-  let sieving : Sieving := { m.toSieving with called := called_in code }
+  let sieving : Sieving := { m.toSieving with called := used_in code }
   match (match sieves, results with | [sieve], [form] => if full = true then reads_bound sieving size self last labels subject of slots sieve form code else none | _, _ => none) with
   | some read => some read
   | none =>
@@ -270,7 +276,7 @@ def unmeant_ends : String → Option (Ty × (instr → Bool))
   | "array.copy" => some (.nothing, (· matches .ARRAY_COPY _ _))
   | "ref.eq" => some (.truth, (· matches .REF_EQ))
   | "same_parts" => some (.truth, fun _ => true)
-  | "f64.add" | "f64.sub" | "f64.mul" | "f64.div" | "f64.neg" | "f64.floor" | "f64.ceil" | "f64.convert_i64_s" | "f64.promote_f32" | "f64.reinterpret_i64" => some (.other "float", fun _ => true)
+  | "f64.add" | "f64.sub" | "f64.mul" | "f64.div" | "f64.neg" | "f64.floor" | "f64.ceil" | "f64.convert_i64_s" | "f64.promote_f32" | "f64.reinterpret_i64" => some (.unsaid, fun _ => true)
   | "f64.eq" | "f64.ne" | "f64.lt" | "f64.gt" | "f64.ge" => some (.truth, fun _ => true)
   | "i64.reinterpret_f64" | "i64.trunc_f64_s" => some (.int, fun _ => true)
   | "args_sizes_get" | "args_get" | "environ_sizes_get" | "environ_get" | "path_open" | "fd_seek" | "fd_read" | "fd_close" | "fd_readdir" | "clock_time_get" | "random_get" => some (.small 32, (· matches .CVTOP _ _ _))
@@ -284,11 +290,11 @@ def Module.type_said (m : Module) : String → Ty
   | "bool" => .truth
   | word => match m.cases.lookup word with
     | some made => .enum made.enum
-    | none => if (m.classes.lookup word).isSome then .record word else .other word
+    | none => if (m.classes.lookup word).isSome then .record word else .unsaid
 /-- What an operation that names types gives, and the code after its own. -/
 def Module.naming_ends (m : Module) (operation : String) (words : List String) (code : List instr) : Option (Ty × List instr) := match operation, words, code with
   | "boxed_test", _, _ :: rest => some (.truth, rest)
-  | "f64.const", _, _ :: rest => some (.other "float", rest)
+  | "f64.const", _, _ :: rest => some (.unsaid, rest)
   | "held_value", word :: _, _ :: .STRUCT_GET none _ 0 :: rest | "held_value", word :: _, _ :: rest => some (m.type_said word, rest)
   | "cast", word :: _, code => some (m.type_said word, (code.dropWhile fun i => !(i matches .CALL _)).drop 1)
   | _, _, _ => none
@@ -317,11 +323,11 @@ def reads_named (m : Module) (self : Slots → List Form → List instr → Opti
     | some words, some (types, after, rest) =>
       if words = [] then none else
       if ¬ (operation = "cast" ∨ words ≠ ["int"]) then match operation, operands, types, rest with
-        | "boxed_test", [_], [.optional .int], .REF_TEST type :: rest => match m.boxes.lookup .int with
-          | some box => if type = ⟨.REF none (.typeuse (._IDX box)), rfl⟩ then some ([.truth], after, rest) else none
+        | "boxed_test", [_], [held], .REF_TEST type :: rest => match m.boxes.lookup .int with
+          | some box => if (held = .optional .int ∨ held = .any) ∧ type = ⟨.REF none (.typeuse (._IDX box)), rfl⟩ then some ([.truth], after, rest) else none
           | none => none
-        | "held_value", [_], [.optional .int], .REF_CAST type :: .STRUCT_GET none place 0 :: rest => match m.boxes.lookup .int with
-          | some box => if type = ⟨.REF none (.typeuse (._IDX box)), rfl⟩ ∧ place = box then some ([.int], after, rest) else none
+        | "held_value", [_], [held], .REF_CAST type :: .STRUCT_GET none place 0 :: rest => match m.boxes.lookup .int with
+          | some box => if (held = .optional .int ∨ held = .any) ∧ type = ⟨.REF none (.typeuse (._IDX box)), rfl⟩ ∧ place = box then some ([.int], after, rest) else none
           | none => none
         | _, _, _, _ => none
       else (m.naming_ends operation words rest).map fun (type, rest) => ([type], after, rest)
@@ -506,7 +512,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
       | some ([item], after, .STRUCT_NEW box :: rest) => if m.boxes.lookup item = some box ∧ (item = .int ∨ item = .truth) then some ([.optional item], after, rest) else none
       | _ => none
     | [.prim "ref.is_null" [form]], code => match self false labels slots [form] code with
-      | some ([.optional _], after, .REF_IS_NULL :: rest) => some ([.truth], after, rest)
+      | some ([.optional _], after, .REF_IS_NULL :: rest) | some ([.any], after, .REF_IS_NULL :: rest) => some ([.truth], after, rest)
       | some ([type], after, .REF_IS_NULL :: rest) => if type.refers then some ([.truth], after, rest) else none
       | _ => none
     | [.prim "optional_value" [form]], code => match own false labels slots [form] code with
@@ -727,6 +733,24 @@ theorem reads_silent_is (h : reads_silent m slots forms = some (types, after, re
   split at h <;> cases h
   next quiet => exact ⟨rfl, .silent quiet⟩
 
+/-- Whether a form seems to give no value: nothing is said of it, or of something it asks for first, or of both its ways. -/
+def falls (m : Module) (slots : Slots) : Nat → Form → Bool
+  | 0, _ => false
+  | fuel + 1, form => (reads_silent m slots [form]).isSome || gives_none form || form.operands.any (falls m slots fuel) || match form with
+    | .choose _ yes no => falls m slots fuel yes && falls m slots fuel no
+    | _ => false
+where gives_none : Form → Bool
+  | .call key _ => ((m.functions key).head?.map (·.gives.empty)).getD false
+  | _ => false
+/-- Whether one of these forms, each read with its code, never gives a value. -/
+def reads_fallen (own : Slots → List Form → List instr → Option Read) : Slots → List Form → List instr → Bool
+  | slots, form :: forms, code => match own slots [form] code with
+    | some ([type], between, code) => type.empty || reads_fallen own between forms code
+    | _ => false
+  | _, [], _ => false
+def reads_fell (m : Module) (own : Bool → List Label → Slots → List Form → List instr → Option Read) (labels : List Label) (slots : Slots) : List Form → List instr → Option Read
+  | [form], code => if form.operands.any (falls m slots silentDepth) && reads_fallen (own false labels) slots form.operands code then some ([.never], slots, []) else none
+  | _, _ => none
 def reads_for (m : Module) (size : Nat) (gives : Ty) : Nat → List Ty → Bool → List Label → Slots → List Form → List instr → Option Read
   | 0, _, _, _, _, _, _ => none
   | fuel + 1, wants, last, labels, slots, forms, code => match keeping m fuel forms code with
@@ -736,13 +760,40 @@ def reads_for (m : Module) (size : Nat) (gives : Ty) : Nat → List Ty → Bool 
     | none => match reads_one m wants size gives (reads_for m size gives fuel wants) (fun last labels slots forms code => (reads_for m size gives fuel wants last labels slots forms code).map plain)
         (fun wanted last labels slots forms code => (reads_for m size gives fuel (wanted ++ wants) last labels slots forms code).map plain) last labels slots forms code with
       | some read => some (past_end read)
-      | none => reads_silent m slots forms
+      | none => (reads_silent m slots forms).orElse fun _ => reads_fell m (reads_for m size gives fuel wants) labels slots forms code
 abbrev reads (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (fuel : Nat) : Bool → List Label → Slots → List Form → List instr → Option Read := reads_for m size gives fuel wants
 
 /-- What this reads is compiled. -/
 def Reads (m : Module) (size : Nat) (gives : Ty) (self : Bool → List Label → Slots → List Form → List instr → Option Read) : Prop :=
   ∀ {last labels slots forms code types after rest}, self last labels slots forms code = some (types, after, rest) →
     ∃ used, code = used ++ rest ∧ Compiled m size gives last labels slots forms types used after
+
+theorem reads_fallen_is {own : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives own) : ∀ {forms : List Form} {slots : Slots} {code : List instr}, reads_fallen (own false labels) slots forms code = true →
+    ∃ first others types used rest after, first ≠ [] ∧ forms = first ++ others ∧ code = used ++ rest ∧ types.any Ty.empty = true ∧ Compiled m size gives false labels slots first types used after
+  | [], _, _, h => by simp [reads_fallen] at h
+  | form :: forms, slots, code, h => by
+    unfold reads_fallen at h
+    split at h
+    · next read =>
+      rw [Bool.or_eq_true] at h
+      rcases h with none | h
+      · obtain ⟨used, same, compiled⟩ := ih read
+        exact ⟨[form], forms, _, used, _, _, by simp, rfl, same, by simp [none], compiled⟩
+      obtain ⟨used, rfl, compiled⟩ := ih read
+      obtain ⟨first, others, types, used', rest, after, some_, rfl, rfl, never, more⟩ := reads_fallen_is ih h
+      cases first with
+      | nil => cases some_ rfl
+      | cons one first => exact ⟨form :: one :: first, others, _, used ++ used', rest, after, by simp, rfl, by simp, by simp [never], .cons compiled more⟩
+    · cases h
+theorem reads_fell_is {own : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives own) (h : reads_fell m own labels slots forms code = some (types, after, rest)) :
+    rest = [] ∧ Compiled m size gives last labels slots forms types code after := by
+  unfold reads_fell at h
+  split at h <;> try cases h
+  split at h <;> cases h
+  next is =>
+  simp only [Bool.and_eq_true] at is
+  obtain ⟨_, _, _, _, _, _, _, asks, rfl, never, compiled⟩ := reads_fallen_is ih is.2
+  exact ⟨rfl, .fell compiled never asks⟩
 
 theorem Reads.plain (h : Reads m size gives own) : Reads m size gives fun last labels slots forms code => (own last labels slots forms code).map Wasm.plain := by
   intro _ _ _ _ _ _ _ _ read
@@ -928,11 +979,11 @@ theorem reads_named_is {self : Bool → List Label → Slots → List Form → L
     · split at h <;> try cases h
       next box =>
       split at h <;> cases h
-      next is => subst is; exact ⟨first ++ [_], by simp, .whether_int first_is box⟩
+      next is => obtain ⟨held, rfl⟩ := is; exact ⟨first ++ [_], by simp, .whether_int first_is held box⟩
     · split at h <;> try cases h
       next box =>
       split at h <;> cases h
-      next is => obtain ⟨rfl, rfl⟩ := is; exact ⟨first ++ [_, _], by simp, .held_int first_is box⟩
+      next is => obtain ⟨held, rfl, rfl⟩ := is; exact ⟨first ++ [_, _], by simp, .held_int first_is held box⟩
   · next other =>
     obtain ⟨⟨type, rest'⟩, ends, same⟩ := Option.map_eq_some_iff.mp h
     cases same
@@ -1068,7 +1119,7 @@ theorem reads_sifts_compiled {result : Option valtype} {self : Bool → List Lab
       · exact all arm member
 
 theorem reads_sifted_compiled {m : Module} {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self) (h : reads_sifted m size self last labels subject of slots sieves results code = some (type, rest)) :
-    ∃ (result : Option valtype) (arms : List Arm) (full : Bool) (used : List instr) (called : List funcidx), code = used ++ rest ∧ arms.map Arm.result = results ∧ Sifts { m.toSieving with called } size subject of result slots full labels sieves arms used ∧ (full = true → complete m.cases (Sieve.allApart sieves) of = true) ∧ (full = false → type = .nothing) ∧
+    ∃ (result : Option valtype) (arms : List Arm) (full : Bool) (used : List instr) (called : Used), code = used ++ rest ∧ arms.map Arm.result = results ∧ Sifts { m.toSieving with called } size subject of result slots full labels sieves arms used ∧ (full = true → complete m.cases (Sieve.allApart sieves) of = true) ∧ (full = false → type = .nothing) ∧
       (∀ arm ∈ arms, Compiled m size gives last arm.labels arm.slots [arm.result] [arm.type] arm.code arm.after) ∧ (∀ arm ∈ arms, type.or_never arm.type) ∧ (type = .never ∨ result.toList.length = type.size) := by
   unfold reads_sifted at h
   dsimp only at h
@@ -1207,12 +1258,15 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
     · split at h <;> try cases h
       · next inner =>
         obtain ⟨first, rfl, first_is⟩ := ih inner
-        exact ⟨first ++ [_], by simp, .missing first_is⟩
+        exact ⟨first ++ [_], by simp, .missing first_is (.inl ⟨_, rfl⟩)⟩
+      · next inner =>
+        obtain ⟨first, rfl, first_is⟩ := ih inner
+        exact ⟨first ++ [_], by simp, .missing first_is (.inr rfl)⟩
       · next inner =>
         split at h <;> cases h
         next refers =>
         obtain ⟨first, rfl, first_is⟩ := ih inner
-        exact ⟨first ++ [_], by simp, .missing (.fitted (show Ty.all_fit [_] [_] from ⟨Ty.fits_missing refers, trivial⟩) first_is)⟩
+        exact ⟨first ++ [_], by simp, .missing (.fitted (show Ty.all_fit [_] [_] from ⟨Ty.fits_missing refers, trivial⟩) first_is) (.inl ⟨_, rfl⟩)⟩
     · split at h <;> try cases h
       · next inner =>
         obtain ⟨first, rfl, first_is⟩ := own_ih inner
@@ -1570,8 +1624,12 @@ theorem reads_compiled : ∀ fuel, Reads m size gives (reads m wants size gives 
       obtain ⟨used, rfl, compiled⟩ := ih.plain read
       exact ⟨_, rfl, .kept member number one compiled⟩
     split at h; rotate_left
-    · obtain ⟨rfl, compiled⟩ := reads_silent_is h
-      exact ⟨code, by simp, compiled⟩
+    · rcases quiet : reads_silent m slots _ with _ | read <;> rw [quiet] at h
+      · obtain ⟨rfl, compiled⟩ := reads_fell_is ih h
+        exact ⟨code, by simp, compiled⟩
+      · cases h
+        obtain ⟨rfl, compiled⟩ := reads_silent_is quiet
+        exact ⟨code, by simp, compiled⟩
     next read one =>
     have is := Option.some.inj h
     unfold past_end at is

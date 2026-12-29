@@ -208,7 +208,7 @@ sorts_of(type: Term) as list<text>? := {
 }
 # whether the emitter keeps what a constant's body gives; a number or a literal text needs
 # no `.kept`: every computing gives the same one
-keeps_object(definition: Node, own: text, body: Node) as bool := not body is Text and computed_once(definition, I32) and not [" -> int", " -> ø"].any(result => own.ends_with(result))
+keeps_object(definition: Node, own: text, body: Node) as bool := not body is Text and computed_once(definition, I32) and not [" -> int", " -> float", " -> ø"].any(result => own.ends_with(result))
 /* The library's `text(int)` writes digits into a text that is not whole yet, which the forms' meaning has no word for: it is
    taken by its meaning, the operation `int.text` (wax/proofs/soundness.md names it as open). */
 TEXT_OF_INT := " text (int) -> text"
