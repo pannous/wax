@@ -300,11 +300,11 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
       | _ => none
     | [.number n], .CONST (.I64 word) :: rest => if word.toBitVec.toInt = n ∧ Small n ∧ n.natAbs < 2 ^ bitsOf n then some ([.small (bitsOf n)], slots, rest) else none
     | [.number (.ofNat n)], code => match self false labels slots [.text (toString n)] code with
-      | some ([.text], after, .CALL x :: rest) => if m.digits = some x ∧ (n : Int) ∈ m.large then some ([.int], after, rest) else none
+      | some ([.text], after, .CALL x :: rest) => if x ∈ m.digits ∧ (n : Int) ∈ m.large then some ([.int], after, rest) else none
       | _ => none
     | [.text t], .GLOBAL_GET x :: rest => if (t, x) ∈ m.texts then some ([.text], slots, rest) else none
     | [.text t], .CONST (.I32 0) :: .CONST (.I32 n) :: .ARRAY_NEW_DATA items x :: .CONST (.I32 0) :: .CONST (.I32 n') :: .CONST (.I32 0) :: .STRUCT_NEW place :: rest => match m.spelling with
-      | some made => if m.literals.lookup t = some x ∧ n.toNat = t.toUTF8.size ∧ n' = n ∧ items = made.items ∧ place = made.place then some ([.text], slots, rest) else none
+      | some made => if (t, x) ∈ m.literals ∧ n.toNat = t.toUTF8.size ∧ n' = n ∧ items = made.items ∧ place = made.place then some ([.text], slots, rest) else none
       | none => none
     | [.shared key], .GLOBAL_GET x :: rest => match m.shared.lookup key with
       | some sharing => if x = sharing.held then some ([sharing.type], slots, rest) else none
@@ -450,17 +450,17 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
       | some ([.record _, .record _], after, .REF_EQ :: rest) => some ([.truth], after, rest)
       | _ => none
     | [.prim "raise_text" forms], code => match self false labels slots forms code with
-      | some ([.text], after, .CALL place :: rest) => if m.raise = some place then some ([.never], after, rest) else none
+      | some ([.text], after, .CALL place :: rest) => if place ∈ m.raise then some ([.never], after, rest) else none
       | _ => none
     | [.prim "text.equal" forms], code => match self false labels slots forms code with
-      | some ([.text, .text], after, .CALL place :: rest) => if m.equal = some place then some ([.truth], after, rest) else none
+      | some ([.text, .text], after, .CALL place :: rest) => if place ∈ m.equal then some ([.truth], after, rest) else none
       | _ => none
     | [.prim "text.join" forms], code => match self false labels slots forms code with
-      | some ([.text, .text], after, .CALL place :: rest) => if m.join = some place then some ([.text], after, rest) else none
+      | some ([.text, .text], after, .CALL place :: rest) => if place ∈ m.join then some ([.text], after, rest) else none
       | _ => none
     | [.prim "int.text" forms], code => match self false labels slots forms code with
-      | some ([type], after, .CALL place :: rest) => if type.plain = .int ∧ m.tells = some place then some ([.text], after, rest) else none
-      | some ([type], after, .RETURN_CALL place :: rest) => if type.plain = .int ∧ m.tells = some place ∧ last = true ∧ Ty.text.fits gives ∧ catchers labels = [] then some ([.never], after, rest) else none
+      | some ([type], after, .CALL place :: rest) => if type.plain = .int ∧ place ∈ m.tells then some ([.text], after, rest) else none
+      | some ([type], after, .RETURN_CALL place :: rest) => if type.plain = .int ∧ place ∈ m.tells ∧ last = true ∧ Ty.text.fits gives ∧ catchers labels = [] then some ([.never], after, rest) else none
       | _ => none
     | [.prim "array.len" [subject]], code => match self false labels slots [subject] code, m.spelling with
       | some ([.text], after, .STRUCT_GET none place 2 :: .CVTOP (.inn .I64) (.inn .I32) (.EXTEND .U) :: rest), some made => if place = made.place then some ([.small 32], after, rest) else none
@@ -540,7 +540,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
         | none => none
       | some (types, after, .LOCAL_SET r :: .LOCAL_SET l :: a :: b :: c :: .LOCAL_SET o :: rest), some row =>
         if types.map Ty.plain = [.int, .int] ∧ after.unused l ∧ after.unused r ∧ after.unused o ∧ (l.toNat < size ∧ r.toNat < size ∧ o.toNat < size) ∧ (l ≠ r ∧ l ≠ o ∧ r ≠ o) then
-          match after_row row l r o (m.slow row) (.LOCAL_SET r :: .LOCAL_SET l :: a :: b :: c :: .LOCAL_SET o :: rest) with
+          match (m.slow row).findSome? fun slow => after_row row l r o slow (.LOCAL_SET r :: .LOCAL_SET l :: a :: b :: c :: .LOCAL_SET o :: rest) with
           | some rest => some ([row.ty], after, rest)
           | none => none
         else none
@@ -1213,8 +1213,9 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
         next left =>
         obtain ⟨types, l_unused, r_unused, o_unused, sizes, apart⟩ := is
         obtain ⟨first, rfl, first_is⟩ := own_ih inner
+        obtain ⟨slow, among, left⟩ := List.exists_of_findSome?_eq_some left
         rw [after_row_is left]
-        exact ⟨first ++ row_code _ _ _ _ _, by simp, .row (types ▸ .widened _ Ty.fits_plain first_is) known l_unused r_unused o_unused sizes apart⟩
+        exact ⟨first ++ row_code _ _ _ _ _, by simp, .row (types ▸ .widened _ Ty.fits_plain first_is) known l_unused r_unused o_unused sizes apart among⟩
       next inner known =>
       split at h <;> try cases h
       next none_fails =>
@@ -1380,24 +1381,22 @@ theorem one_int_is {locals : List local_} (h : one_int locals = true) : locals =
 
 /-- The type of the place's check: the struct every list is one of. -/
 def baseOf (code : List instr) : typeidx := (code.findSome? fun | .STRUCT_GET none base _ => some base | _ => none).getD 0
+/-- One of the codes that raise this text passes. -/
+def Places.refused (places : Places) (t : String) (test : List instr → Bool) : Bool := places.refusals.any fun (said, code) => said == t && test code
+theorem refused_is {places : Places} {t : String} {test : List instr → Bool} (h : places.refused t test = true) : ∃ code, (t, code) ∈ places.refusals ∧ test code = true := by
+  obtain ⟨⟨said, code⟩, member, fits⟩ := List.any_eq_true.mp h
+  obtain ⟨same, passes⟩ := Bool.and_eq_true_iff.mp fits
+  exact ⟨code, beq_iff_eq.mp same ▸ member, passes⟩
 /-- A function that does an operation has the code that does it. -/
 def Looked.helps (look : Looked) (places : Places) (operation : String) (signature : Signature) (f : func) : Bool := match signature.takes with
   | .list item :: more => match places.lists.lookup item with
     | some made => item != .nothing && item != .never &&
       if operation = listOwned then more == [] && signature.gives == .nothing && scratch f.locals && all_alike (owned_code made) f.body
-      else if operation = itemRead then more == [.int] && signature.gives == item && f.locals.isEmpty && match places.refusals.lookup noSuchItem with
-        | some refusal => all_alike (item_code made (baseOf f.body) refusal) f.body
-        | none => false
-      else if operation = itemsSliced then more == [.int, .int] && signature.gives == .list item && f.locals.isEmpty && match places.refusals.lookup noSuchItem with
-        | some refusal => all_alike (slice_code made (baseOf f.body) refusal) f.body
-        | none => false
-      else if operation = itemPopped then more == [] && signature.gives == item && f.locals.isEmpty && match places.refusals.lookup noItemLeft with
-        | some refusal => all_alike (pop_code made refusal) f.body
-        | none => false
+      else if operation = itemRead then more == [.int] && signature.gives == item && f.locals.isEmpty && places.refused noSuchItem fun refusal => all_alike (item_code made (baseOf f.body) refusal) f.body
+      else if operation = itemsSliced then more == [.int, .int] && signature.gives == .list item && f.locals.isEmpty && places.refused noSuchItem fun refusal => all_alike (slice_code made (baseOf f.body) refusal) f.body
+      else if operation = itemPopped then more == [] && signature.gives == item && f.locals.isEmpty && places.refused noItemLeft fun refusal => all_alike (pop_code made refusal) f.body
       else (look.helping listOwned [.list item]).any fun owned => if operation = itemAdded then more == [item] && signature.gives == .nothing && scratch f.locals && all_alike (add_code made owned.place) f.body
-        else operation == itemSet && more == [.int, item] && signature.gives == .nothing && f.locals.isEmpty && match places.refusals.lookup noSuchItem with
-          | some refusal => all_alike (set_code made (baseOf f.body) owned.place refusal) f.body
-          | none => false
+        else operation == itemSet && more == [.int, item] && signature.gives == .nothing && f.locals.isEmpty && places.refused noSuchItem fun refusal => all_alike (set_code made (baseOf f.body) owned.place refusal) f.body
     | none => false
   | [.enum one, .enum other] => operation == tagEqual && signature.gives == .truth && f.locals.isEmpty && match tags_read (baseOf f.body) f.body with
     | some blocks => places.cases.all fun (_, made) => !(made.enum == one || made.enum == other) || made.parts.isEmpty && blocks.all fun (tag, _) => tag != made.tag
@@ -1441,14 +1440,20 @@ def Looked.closure_right (look : Looked) (places : Places) (key : String) (made 
       | none => false
     | _, _ => false
 
+/-- A function hands its parameters on to another of the same forms. -/
+def Looked.hands_on (look : Looked) (places : Places) (key : String) (signature : Signature) (f : func) : Bool := match f.body.getLast? with
+  | some (.CALL x) => f.locals.isEmpty && ((look.module places).functions key).any fun other =>
+      other.place = x && other.takes = signature.takes && other.gives = signature.gives && all_alike (passed 0 signature.takes.length ++ [.CALL x]) f.body
+  | _ => false
+
 /-- One function's forms and its code read together to their ends. -/
 def Looked.entry_right (look : Looked) (places : Places) : Entry → Bool
   | (key, signature, f) => if key = handing ∨ places.keeping key = true then true else match look.function key with
     | none => look.helps places key signature f
     | some body => body.parameters.length == signature.takes.length && signature.takes.length < 2 ^ 32 && signature.takes.all (· != .nothing) &&
-      match reads (look.module places) (places.wanted key) (signature.takes.length + f.locals.length) signature.gives 1000 true [] (entered 0 body.parameters signature.takes) [body.body] f.body with
+      (look.hands_on places key signature f || match reads (look.module places) (places.wanted key) (signature.takes.length + f.locals.length) signature.gives 1000 true [] (entered 0 body.parameters signature.takes) [body.body] f.body with
       | some ([type], _, []) => decide (signature.gives.or_never type.plain)
-      | _ => false
+      | _ => false)
 
 abbrev Entry.right (program : Program) (places : Places) (entries : List Entry) : Entry → Bool := (looked program entries).entry_right places
 abbrev Closure.right (program : Program) (places : Places) (entries : List Entry) (key : String) (made : Closure) : Bool := (looked program entries).closure_right places key made
@@ -1609,18 +1614,15 @@ theorem helps_operates {heap : Heap functions} (check : compiles program places 
     · simp [tagEqual, memoryHeld, listOwned, itemRead, itemsSliced, itemPopped, itemAdded, itemSet] at right
   · simp only [show (itemRead = listOwned) = False from eq_false (by decide), ite_false, ite_true, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at right
     obtain ⟨⟨⟨rfl, rfl⟩, no_locals⟩, right⟩ := right
-    split at right <;> try cases right
-    next refusal refuses =>
+    obtain ⟨refusal, refuses, right⟩ := refused_is right
     exact item_operates (refusal := refusal) known at_address found type ⟨count, by rw [size]; cases given <;> simp_all [Ty.size]⟩ (by rw [code, all_alike_is right, ← no_locals]) home (serves.refuses _ _ refuses)
   · simp only [show (itemsSliced = listOwned) = False from eq_false (by decide), show (itemsSliced = itemRead) = False from eq_false (by decide), ite_false, ite_true, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at right
     obtain ⟨⟨⟨rfl, rfl⟩, no_locals⟩, right⟩ := right
-    split at right <;> try cases right
-    next refusal refuses =>
+    obtain ⟨refusal, refuses, right⟩ := refused_is right
     exact slice_operates (refusal := refusal) known serves.listed at_address found type ⟨count, size⟩ (by rw [code, all_alike_is right, ← no_locals]) home (serves.refuses _ _ refuses)
   · simp only [show (itemPopped = listOwned) = False from eq_false (by decide), show (itemPopped = itemRead) = False from eq_false (by decide), show (itemPopped = itemsSliced) = False from eq_false (by decide), ite_false, ite_true, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at right
     obtain ⟨⟨⟨rfl, rfl⟩, no_locals⟩, right⟩ := right
-    split at right <;> try cases right
-    next refusal refuses =>
+    obtain ⟨refusal, refuses, right⟩ := refused_is right
     exact pop_operates (refusal := refusal) known serves.listed at_address found type ⟨count, by rw [size]; cases given <;> simp_all [Ty.size]⟩ (by rw [code, all_alike_is right, ← no_locals]) home (serves.refuses _ _ refuses)
   all_goals
     simp only [show (itemAdded = itemPopped) = False from eq_false (by decide), show (itemSet = itemPopped) = False from eq_false (by decide), show (itemAdded = itemsSliced) = False from eq_false (by decide), show (itemSet = itemsSliced) = False from eq_false (by decide), show (itemAdded = listOwned) = False from eq_false (by decide), show (itemAdded = itemRead) = False from eq_false (by decide), show (itemSet = listOwned) = False from eq_false (by decide), show (itemSet = itemRead) = False from eq_false (by decide), show (itemSet = itemAdded) = False from eq_false (by decide), ite_false, ite_true] at right
@@ -1632,10 +1634,19 @@ theorem helps_operates {heap : Heap functions} (check : compiles program places 
     obtain ⟨l, empty, locals, blank⟩ := scratch_is locals
     exact add_operates known serves.listed some_item at_address found type ⟨count, size⟩ (by rw [code, all_alike_is right, ← locals]) blank home owns
   · obtain ⟨⟨⟨⟨_, rfl⟩, rfl⟩, no_locals⟩, right⟩ := right
-    split at right <;> try cases right
-    next refusal refuses =>
+    obtain ⟨refusal, refuses, right⟩ := refused_is right
     exact set_operates (refusal := refusal) known serves.listed some_item at_address found type ⟨count, size⟩ (by rw [code, all_alike_is right, ← no_locals]) home (serves.refuses _ _ refuses) owns
 
+theorem hands_on_is {look : Looked} (h : look.hands_on places key signature f = true) : ∃ x, f.locals = [] ∧ ∃ other ∈ (look.module places).functions key,
+    other.place = x ∧ other.takes = signature.takes ∧ other.gives = signature.gives ∧ f.body = passed 0 signature.takes.length ++ [.CALL x] := by
+  unfold Looked.hands_on at h
+  split at h <;> try cases h
+  next x _ =>
+  obtain ⟨no_locals, h⟩ := Bool.and_eq_true_iff.mp h
+  obtain ⟨other, among, h⟩ := List.any_eq_true.mp h
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨⟨place, takes⟩, gives⟩, is⟩ := h
+  exact ⟨x, List.isEmpty_iff.mp no_locals, other, among, place, takes, gives, (all_alike_is is).symm⟩
 theorem closure_right (check : compiles program places entries = true) (known : places.closures.lookup key = some made) : made.right program places entries key = true := by
   simp only [compiles, Bool.and_eq_true] at check
   exact List.all_eq_true.mp check.2 _ (lookup_mem known)
@@ -1676,11 +1687,14 @@ theorem compiles_carries {heap : Heap functions} (check : compiles program place
     next body defined =>
     simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.all_eq_true, bne_iff_ne] at right
     obtain ⟨⟨⟨parameters, few⟩, some_values⟩, right⟩ := right
+    rcases Bool.or_eq_true_iff.mp right with right | right
+    · obtain ⟨x, no_locals, other, among, place_is, takes_is, gives_is, is⟩ := hands_on_is right
+      exact .inr ⟨other, among, takes_is, gives_is, address, callee, f.typeidx_, takes, given, at_address, found, code.trans (by rw [place_is, ← no_locals]; exact is ▸ rfl), home, type, size, count, some_values, few⟩
     split at right <;> try simp at right
     next one after read =>
     obtain ⟨used, same, compiled⟩ := reads_compiled _ read
     rw [List.append_nil] at same; subst same
-    exact ⟨address, callee, body, f.typeidx_, f.locals, f.body, takes, given, at_address, found, code, home, type, size, count, some_values, defined, parameters, few, one.plain, after, right, by rw [count]; exact .widened _ Ty.fits_plain compiled⟩
+    exact .inl ⟨address, callee, body, f.typeidx_, f.locals, f.body, takes, given, at_address, found, code, home, type, size, count, some_values, defined, parameters, few, one.plain, after, right, by rw [count]; exact .widened _ Ty.fits_plain compiled⟩
   keeping key made inner known kept := by
     rw [show (moduleOf program places entries).closures = places.closures from rfl] at known
     have right := closure_right check known

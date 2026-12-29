@@ -465,7 +465,7 @@ structure Starts (numbers : layout.Numbers mine other functions first) (m : modu
   texts : ∀ t x, (t, x) ∈ places.texts → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ (¬ mine.has address ∧ ¬ other.has address) ∧ first.GLOBALS[address]? = some kept ∧ layout.spells first kept.VALUE t
   built : ∀ one x, (one, x) ∈ places.built → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ (¬ mine.has address ∧ ¬ other.has address) ∧ first.GLOBALS[address]? = some kept ∧
     ∀ type, one.type layout.cases mine.closures = some type → Stands (layout.heap numbers) first type one.value [kept.VALUE]
-  literals : ∀ t x, places.literals.lookup t = some x → ∃ segment, m.DATAS[x.toNat]? = some segment ∧ first.DATAS[segment]? = some ⟨t.toUTF8⟩
+  literals : ∀ t x, (t, x) ∈ places.literals → ∃ segment, m.DATAS[x.toNat]? = some segment ∧ first.DATAS[segment]? = some ⟨t.toUTF8⟩
   base : ∀ x, places.base = some x → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ (¬ mine.has address ∧ ¬ other.has address) ∧ first.GLOBALS[address]? = some kept ∧ kept.VALUE = number (.I32 layout.base)
   tabled : ∀ (place : Nat) (x : funcidx), places.table[place]? = some x → ∃ at_table table address, m.TABLES[0]? = some at_table ∧ first.TABLES[at_table]? = some table ∧
     m.FUNCS[x.toNat]? = some address ∧ table.REFS[(layout.base + UInt32.ofNat place).toNat]? = some (.REF_FUNC_ADDR address)

@@ -174,7 +174,7 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       Compiled m size gives last labels slots (form :: next :: forms) (type :: types) (one ++ rest) after
   | number : word.toBitVec.toInt = n → Small n → n.natAbs < 2 ^ bits → Compiled m size gives last labels slots [.number n] [.small bits] [.CONST (.I64 word)] slots
   /-- a number past a word: what its digits spell -/
-  | digits {n : Nat} : m.digits = some x → (n : Int) ∈ m.large → Compiled m size gives false labels slots [.text (toString n)] [.text] code after → Compiled m size gives last labels slots [.number n] [.int] (code ++ [.CALL x]) after
+  | digits {n : Nat} : x ∈ m.digits → (n : Int) ∈ m.large → Compiled m size gives false labels slots [.text (toString n)] [.text] code after → Compiled m size gives last labels slots [.number n] [.int] (code ++ [.CALL x]) after
   /-- its values are also of any wider type -/
   | fitted : Ty.all_fit types more → Compiled m size gives last labels slots forms types code after → Compiled m size gives last labels slots forms more code after
   | constant : m.constant key = some form → Compiled m size gives false labels slots [form] [type] code slots → Compiled m size gives last labels slots [.call key []] [type] code slots
@@ -188,8 +188,8 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | keeping {result : Option valtype} : m.shared.lookup key = some sharing → sharing.filled = some filled → sharing.type ≠ .nothing → result.toList.length = 1 → Compiled m size gives false (.arm :: labels) slots [value] [sharing.type] code after →
       Compiled m size gives last labels slots [.kept key value] [sharing.type] (kept_code sharing.held filled result code) slots
   | text : (t, x) ∈ m.texts → Compiled m size gives last labels slots [.text t] [.text] [.GLOBAL_GET x] slots
-  | written : m.spelling = some made → m.literals.lookup t = some x → n.toNat = t.toUTF8.size → Compiled m size gives last labels slots [.text t] [.text] (text_code made x n) slots
-  | raise : Compiled m size gives false labels slots forms [.text] code after → m.raise = some place →
+  | written : m.spelling = some made → (t, x) ∈ m.literals → n.toNat = t.toUTF8.size → Compiled m size gives last labels slots [.text t] [.text] (text_code made x n) slots
+  | raise : Compiled m size gives false labels slots forms [.text] code after → place ∈ m.raise →
       Compiled m size gives last labels slots [.prim "raise_text" forms] [.never] (code ++ [.CALL place]) after
   | built : prebuilt form = some one → one.type m.cases m.closures = some type → (one, x) ∈ m.built → Compiled m size gives last labels slots [form] [type] [.GLOBAL_GET x] slots
   | made : m.cases.lookup word = some made → (∀ type ∈ made.parts, type ≠ .nothing) → Compiled m size gives false labels slots forms made.parts code after →
@@ -265,8 +265,8 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   /-- a form whose value nothing asks for -/
   | dropped : Compiled m size gives false labels slots [form] [type] code after → Compiled m size gives last labels slots [form] [.nothing] (code ++ dropped type) after
   | row : Compiled m size gives false labels slots forms [.int, .int] code after → rowOf operation = some row →
-      after.unused l → after.unused r → after.unused o → l.toNat < size ∧ r.toNat < size ∧ o.toNat < size → l ≠ r ∧ l ≠ o ∧ r ≠ o →
-      Compiled m size gives last labels slots [.prim operation forms] [row.ty] (code ++ row_code row l r o (m.slow row)) after
+      after.unused l → after.unused r → after.unused o → l.toNat < size ∧ r.toNat < size ∧ o.toNat < size → l ≠ r ∧ l ≠ o ∧ r ≠ o → slow ∈ m.slow row →
+      Compiled m size gives last labels slots [.prim operation forms] [row.ty] (code ++ row_code row l r o slow) after
   /-- a row whose operands are too small for a guard to fail -/
   | bare : Compiled m size gives false labels slots forms [.small one, .small other] code after → rowOf operation = some row → row.bare one other = some type →
       Compiled m size gives last labels slots [.prim operation forms] [type] (code ++ [row.machine]) after
@@ -286,16 +286,13 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   /-- whether two ints are one, or `apart` -/
   | equal (apart : Bool) : Compiled m size gives false labels slots forms [.int, .int] code after →
       Compiled m size gives last labels slots [.prim (if apart then "i64.ne" else "i64.eq") forms] [.truth] (code ++ [.RELOP (.inn .I64) (.int (if apart then .NE else .EQ))]) after
-  /-- whether two instances of classes are one, not only equal -/
-  | itself : Compiled m size gives false labels slots forms [.record word, .record other] code after →
-      Compiled m size gives last labels slots [.prim "same_object" forms] [.truth] (code ++ [.REF_EQ]) after
-  | same : Compiled m size gives false labels slots forms [.text, .text] code after → m.equal = some place →
+  | same : Compiled m size gives false labels slots forms [.text, .text] code after → place ∈ m.equal →
       Compiled m size gives last labels slots [.prim "text.equal" forms] [.truth] (code ++ [.CALL place]) after
-  | joined : Compiled m size gives false labels slots forms [.text, .text] code after → m.join = some place →
+  | joined : Compiled m size gives false labels slots forms [.text, .text] code after → place ∈ m.join →
       Compiled m size gives last labels slots [.prim "text.join" forms] [.text] (code ++ [.CALL place]) after
-  | told : Compiled m size gives false labels slots forms [.int] code after → m.tells = some place →
+  | told : Compiled m size gives false labels slots forms [.int] code after → place ∈ m.tells →
       Compiled m size gives last labels slots [.prim "int.text" forms] [.text] (code ++ [.CALL place]) after
-  | hand_told : Compiled m size gives false labels slots forms [.int] code after → m.tells = some place → Ty.text.fits gives → .tried ∉ labels →
+  | hand_told : Compiled m size gives false labels slots forms [.int] code after → place ∈ m.tells → Ty.text.fits gives → .tried ∉ labels →
       Compiled m size gives true labels slots [.prim "int.text" forms] [.never] (code ++ [.RETURN_CALL place]) after
   /-- how many bytes a text has, and one of them -/
   | letters : Compiled m size gives false labels slots [subject] [.text] code after → m.spelling = some made →
@@ -446,7 +443,7 @@ theorem Compiled.grows (h : Compiled m size gives last labels slots forms types 
   | choose _ _ _ _ _ _ ih _ _ => exact ih
   | apply _ _ _ _ _ _ _ ih _ => exact ih
   | count _ _ _ _ _ _ ih _ => exact ih
-  | row _ _ _ _ _ _ _ ih | bare _ _ _ ih | fitted _ _ ih | digits _ _ _ ih => exact ih
+  | row _ _ _ _ _ _ _ _ ih | bare _ _ _ ih | fitted _ _ ih | digits _ _ _ ih => exact ih
   | numbering _ _ ih | narrowed _ ih | crossed _ _ ih | unmeant _ _ ih | helped _ _ ih | counted _ ih | listed _ _ _ _ ih | equal _ _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
   | raise _ _ ih | same _ _ ih | joined _ _ ih | told _ _ ih | hand_told _ _ _ _ ih | boxed _ _ _ ih | missing _ ih | itself _ ih | opened _ _ _ ih | found _ _ ih | there _ _ _ ih => exact ih
   | word _ _ ih | worded _ _ ih | reread _ ih | halved _ ih | whole _ ih | taken _ _ _ _ _ ih | small _ _ _ ih | letters _ _ ih | letter _ _ _ _ _ _ ih | view _ _ _ _ _ _ _ ih => exact ih

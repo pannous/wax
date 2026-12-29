@@ -118,8 +118,8 @@ theorem started_apart (member : x ∈ program.started ++ runtime.started) : ¬ b
 variable {functions : Array funcinst} {sources : List subtype}
 /-- The program's half finds what it asks for. -/
 theorem half (outward : Layout.Outward functions m program) (numbers : begins.layout.Numbers begins.mine begins.other functions s.fresh) (loaded : Loaded sources m.TYPES.toList) (shapes : shapes_written sources program = true)
-    (raising : ∀ place, program.raise = some place → Layout.Raising functions m s place) (catching : Layout.Catching m program) (refusing : Layout.Refusing program) (joining : Layout.Joined functions m program)
-    (telling : ∀ place, program.tells = some place → Telling functions m program place) : begins.layout.Half numbers m program where
+    (raising : ∀ place ∈ program.raise, Layout.Raising functions m s place) (catching : Layout.Catching m program) (refusing : Layout.Refusing program) (joining : Layout.Joined functions m program)
+    (telling : ∀ place ∈ program.tells, Telling functions m program place) : begins.layout.Half numbers m program where
   named := Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_left _ is)) ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   shaped := Layout.shaped numbers (Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_left _ is)) ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩) rfl loaded shapes
   starts := Layout.started numbers (Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_left _ is)) ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩) rfl loaded shapes rfl (memory_at begins.memory) outward begins.one ⟨rfl, rfl⟩
@@ -132,8 +132,8 @@ theorem half (outward : Layout.Outward functions m program) (numbers : begins.la
   telling := telling
 /-- And the runtime's half. -/
 theorem other_half (outward : Layout.Outward functions m runtime) (numbers : begins.layout.Numbers begins.other begins.mine functions s.fresh.turned) (loaded : Loaded sources m.TYPES.toList) (shapes : shapes_written sources runtime = true)
-    (raising : ∀ place, runtime.raise = some place → Layout.Raising functions m s place) (catching : Layout.Catching m runtime) (refusing : Layout.Refusing runtime) (joining : Layout.Joined functions m runtime)
-    (telling : ∀ place, runtime.tells = some place → Telling functions m runtime place) : begins.layout.Half numbers m runtime where
+    (raising : ∀ place ∈ runtime.raise, Layout.Raising functions m s place) (catching : Layout.Catching m runtime) (refusing : Layout.Refusing runtime) (joining : Layout.Joined functions m runtime)
+    (telling : ∀ place ∈ runtime.tells, Telling functions m runtime place) : begins.layout.Half numbers m runtime where
   named := Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_right _ is)) begins.same
   shaped := Layout.shaped numbers (Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_right _ is)) begins.same) rfl loaded shapes
   starts := Layout.started numbers (Layout.named _ numbers (fun _ is => begins.inside (List.mem_append_right _ is)) begins.same) rfl loaded shapes rfl (memory_at begins.memory) outward begins.two ⟨rfl, rfl⟩
@@ -341,7 +341,7 @@ structure Comes (own : frame) (under rest : List instr) (d : Nat) (final : _root
 /-- Each call of the function that runs a program's statements comes past the first of them, which make the runtime's variables, to a store in which the
     program's heap is ready, with nothing made and no big int kept. -/
 theorem Begins.opened {s s' : store} {module : module_} {eas : List externaddr} {program runtime : Places} {entries : List Entry} (begins : Begins s' m program runtime) (is : leaves s module eas = some (s', m))
-    (types : types_right module.types = true) (check : compiles exported runtime entries = true) (installed : Installed s'.FUNCS m entries) (alone : runtime.equal = none ∧ runtime.digits = none)
+    (types : types_right module.types = true) (check : compiles exported runtime entries = true) (installed : Installed s'.FUNCS m entries) (alone : runtime.equal = [] ∧ runtime.digits = [])
     (half : ∀ numbers : begins.layout.Numbers begins.other begins.mine s'.FUNCS s'.fresh.turned, begins.layout.Half numbers m runtime)
     {x : Nat} {place : typeidx} {locals : List local_} {body further : List instr} (own_ : (funcsxa eas).length ≤ x) (there : module.funcs[x - (funcsxa eas).length]? = some ⟨place, locals, body⟩)
     (takes : function_written (written_types module.types) place 0 0 = true) {form : Form} {read : Ty} {after : Slots} {fuel : Nat}
@@ -373,7 +373,7 @@ theorem Begins.opened {s s' : store} {module : module_} {eas : List externaddr} 
 /-- And so the run of the whole program comes to what its other statements do, begun with nothing made: they give their value and the run goes on after the
     call, or they stop or raise and so does the run. -/
 theorem Begins.ran {s s' : store} {module : module_} {eas : List externaddr} {program runtime : Places} {entries mine : List Entry} (begins : Begins s' m program runtime) (is : leaves s module eas = some (s', m))
-    (types : types_right module.types = true) (check : compiles exported runtime entries = true) (installed : Installed s'.FUNCS m entries) (alone : runtime.equal = none ∧ runtime.digits = none)
+    (types : types_right module.types = true) (check : compiles exported runtime entries = true) (installed : Installed s'.FUNCS m entries) (alone : runtime.equal = [] ∧ runtime.digits = [])
     (half : ∀ numbers : begins.layout.Numbers begins.other begins.mine s'.FUNCS s'.fresh.turned, begins.layout.Half numbers m runtime)
     {x : Nat} {place : typeidx} {locals : List local_} {body further : List instr} (own_ : (funcsxa eas).length ≤ x) (there : module.funcs[x - (funcsxa eas).length]? = some ⟨place, locals, body⟩)
     (takes : function_written (written_types module.types) place 0 0 = true) {form others : Form} {read type' : Ty} {after last : Slots} {fuel fuel' : Nat}

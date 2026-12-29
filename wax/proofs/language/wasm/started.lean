@@ -215,7 +215,7 @@ theorem started (numbers : layout.Numbers mine other functions first) (named : (
       simp only [Function.comp, Literal.inside, Nat.zero_add]
       exact .text (spells spelling (of_decide_eq_true (List.all_eq_true.mp began.few t (List.mem_append_right _ (List.mem_map_of_mem inside)))) (by have is := List.map_inj_left.mp began.within _ inside; rw [spelling] at is; exact is)).2
   · intro t x known
-    have same := List.map_inj_left.mp began.literals _ (lookup_mem known)
+    have same := List.map_inj_left.mp began.literals _ known
     simpa [Option.bind_eq_some_iff] using same
   · intro x known
     have is := began.base

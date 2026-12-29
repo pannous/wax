@@ -463,6 +463,21 @@ partial def fillsOf : List instr → List globalidx
   | .BLOCK _ inside :: rest | .LOOP _ inside :: rest | .TRY_TABLE _ _ inside :: rest => fillsOf inside ++ fillsOf rest
   | _ :: rest => fillsOf rest
   | [] => []
+/-- What a global holds, by its type. -/
+def globalHolds (m : module_) (struct : typeidx → Option Ty) (x : globalidx) : Option Ty := match m.globals[x.toNat]? with
+  | some (.mk (.mk _ (.reftype (.REF _ (.typeuse (._IDX place))))) _) => struct place
+  | some (.mk (.mk _ (.numtype (.inn .I64))) _) => some .int
+  | some (.mk (.mk _ (.numtype (.inn .I32))) _) => some .truth
+  | _ => none
+/-- The global of a variable, by a function that reads it: its code reads as many globals of no other use as its forms read variables, in their order. -/
+def readShare (functions : List Language.Forms.Function) (codes : String → List func) (used : globalidx → Bool) (key : String) : Option globalidx :=
+  functions.findSome? fun f => do
+    let wanted := (formsIn f.body).filterMap fun | .shared key => some key | _ => none
+    guard (wanted.contains key)
+    (codes (inForms f.key)).findSome? fun code => do
+      let reads := (everywhere (fun | .GLOBAL_GET x :: _ => some x | _ => none) code.body).filter fun x => !used x
+      guard (reads.length = wanted.length)
+      (wanted.zip reads).lookup key
 /-- The variables no export names, each with its global and type: the program's statements and its functions fill them in the order the emitted code does, two of one word
     in the same global. A wrong guess compiles nothing, for the checker reads every use of them. -/
 def hiddenShares (m : module_) (program : Program) (exported : List (String × globalidx)) (codes : String → List func) (named : String → Option Ty) (struct : typeidx → Option Ty) : List (String × globalidx × Ty) :=
@@ -470,11 +485,7 @@ def hiddenShares (m : module_) (program : Program) (exported : List (String × g
     | .call key _ => (headed key).bind fun (_, _, gives) => named gives
     | .record word _ _ => some (.record word)
     | _ => none
-  let kept (x : globalidx) : Option Ty := match m.globals[x.toNat]? with
-    | some (.mk (.mk _ (.reftype (.REF _ (.typeuse (._IDX place))))) _) => struct place
-    | some (.mk (.mk _ (.numtype (.inn .I64))) _) => some .int
-    | some (.mk (.mk _ (.numtype (.inn .I32))) _) => some .truth
-    | _ => none
+  let kept := globalHolds m struct
   let agreed (x : globalidx) (value : Language.Forms.Form) : Bool := match value, made value, kept x with
     | .listed _, _, some kept => (kept matches .list _)
     | _, some made, some kept => made = kept
@@ -579,7 +590,8 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let placed_at := names.foldr (init := (∅ : Std.HashMap String (List Nat))) fun (name, place) found => found.insert name (place :: found.getD name [])
   let named_so (name : String) : List Nat := placed_at.getD name []
   /- of several of one name the program's own, which stands after the library's -/
-  let latest (name : String) : Option Nat := (named_so name).getLast?
+  /- the functions of this name, the program's own first -/
+  let all_of (name : String) : List funcidx := (named_so name).reverse.map UInt32.ofNat
   let funcs := m.funcs.toArray
   let taken := m.imports.countP fun i => match i.externtype_ with | .FUNC _ => true | _ => false
   let program ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr Program (mkConst ``Program) (mkConst `Language.Forms.exported)
@@ -596,7 +608,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
       let others ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr (List Case) (mkApp (mkConst ``List [0]) (mkConst ``Case)) (mkConst (other ++ `exported_cases))
       let other_classes ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr (List Language.Forms.Class) (mkApp (mkConst ``List [0]) (mkConst ``Language.Forms.Class)) (mkConst (other ++ `exported_classes))
       pure (tagged_as cases others, classed_as classes other_classes)
-  let slow (row : Row) : funcidx := UInt32.ofNat ((latest row.word).getD 0)
+  let slow (row : Row) : List funcidx := all_of row.word
   /- of the module's texts those the program writes -/
   let written := Std.HashSet.ofList (program.functions.flatMap fun f => (formsIn f.body).flatMap textsIn)
   let texts := (textsOf m).reverse.filter fun (t, _) => other.isNone || written.contains t
@@ -613,11 +625,11 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let helpers := helpers ++ (m.funcs.zipIdx.filter fun (f, _) => ((tags_read (baseOf f.body) f.body).any (!·.isEmpty))).flatMap fun (f, at_) =>
     (((shapes.map (·.2)).filter fun shape => shapes.all fun (_, other) => other.enum ≠ shape.enum ∨ other.parts.isEmpty).map (·.enum)).eraseDups.map fun enum => (tagEqual, ⟨UInt32.ofNat (at_ + taken), [.enum enum, .enum enum], .truth⟩, f)
   let lists := lists.filterMap fun (name, made) => (typeNamed (program.functions.map (·.key)) shapes classes name).bind fun | .list item => some (item, made) | _ => none
-  let refusals := [(itemRead, noSuchItem), (itemPopped, noItemLeft)].filterMap fun (wanted, said) => (helpers.reverse.findSome? fun (operation, _, f) => if operation = wanted then f.body.findSome? fun | .IF _ code _ => some code | _ => none else none).map (said, ·)
+  let refusals := [(itemRead, noSuchItem), (itemPopped, noItemLeft)].flatMap fun (wanted, said) => ((helpers.reverse.filterMap fun (operation, _, f) => if operation = wanted then f.body.findSome? fun | .IF _ code _ => some code | _ => none else none).eraseDupsBy all_alike).map (said, ·)
   let literals := (literalsOf m).reverse
   let large := (program.functions.flatMap fun f => (formsIn f.body).filterMap fun | .number n => if Language.Words.Small n then none else some n | _ => none).eraseDups
   let catching := m.funcs.findSome? fun f => seek (fun | .BLOCK (._IDX caught) (.TRY_TABLE _ (.CATCH x _ :: _) _ :: _) :: _ => some (x, caught) | _ => none) f.body
-  let places : Places := ⟨slow, texts, builtOf m texts shapes, (literals.head?).map (·.2.1), literals.map fun (t, _, data) => (t, data), (m.imports.filter fun i => match i.externtype_ with | .FUNC _ => true | _ => false).zipIdx.map fun (i, place) => (i.name_, UInt32.ofNat place), (latest "raise_text").map UInt32.ofNat, catching, (latest "int_of_digits(text) → int").map UInt32.ofNat, large, (latest "equal(text, text) → bool").map UInt32.ofNat, (latest "joined(text, text) → text").map UInt32.ofNat, (latest "text(int) → text").map UInt32.ofNat, shapes, classes, lists, refusals, boundsOf program, [], [], [], [], closingOf m, baseOfTable m, tabledOf m, [], boxesOf m, ((rootOf (typesOf m)).map (·.1)).getD 0⟩
+  let places : Places := ⟨slow, texts, builtOf m texts shapes, (literals.head?).map (·.2.1), literals.map fun (t, _, data) => (t, data), (m.imports.filter fun i => match i.externtype_ with | .FUNC _ => true | _ => false).zipIdx.map fun (i, place) => (i.name_, UInt32.ofNat place), all_of "raise_text", catching, all_of "int_of_digits(text) → int", large, all_of "equal(text, text) → bool", all_of "joined(text, text) → text", all_of "text(int) → text", shapes, classes, lists, refusals, boundsOf program, [], [], [], [], closingOf m, baseOfTable m, tabledOf m, [], boxesOf m, ((rootOf (typesOf m)).map (·.1)).getD 0⟩
   /- the constants computed once: a function of no parameters that asks a global whether another holds its number -/
   let known := moduleOf program places []
   let places : Places := { places with kept := program.functions.flatMap fun f => match numbered known 100 [] f.body with
@@ -632,11 +644,14 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
     | .GLOBAL x, word :: type => some (word, x, ": ".intercalate type)
     | _, _ => none
   let a_text := texts.head?.bind fun (_, x) => match m.globals[x.toNat]? with | some (.mk (.mk _ (.reftype (.REF _ (.typeuse (._IDX place))))) _) => some place | _ => none
-  let hidden := hiddenShares m program (exported.map fun (word, x, _) => (word, x)) (fun shared => (named_so shared).filterMap fun place => funcs[place - taken]?) named fun place =>
+  let codes (shared : String) := (named_so shared).filterMap fun place => funcs[place - taken]?
+  let struct_of (place : typeidx) : Option Ty :=
     if a_text = some place then some .text else ((classes.find? (·.2.place = place)).map fun (word, _) => Ty.record word) <|> (lists.find? (·.2.place = place)).map fun (item, _) => Ty.list item
+  let hidden := hiddenShares m program (exported.map fun (word, x, _) => (word, x)) codes named struct_of
+  let otherwise := Std.HashSet.ofList (places.texts.map (·.2) ++ places.built.map (·.2) ++ exported.map (·.2.1) ++ places.base.toList)
   let shared (key : String) : Option (String × Sharing) := match exported.lookup (withoutPlaces key) with
     | some (held, type) => (named type).map fun type => (key, ⟨held, none, type⟩)
-    | none => (hidden.lookup key).map (fun (held, type) => (key, ⟨held, none, type⟩)) <|> do
+    | none => ((readShare program.functions codes otherwise.contains key).bind fun held => (globalHolds m struct_of held).map fun type => (key, ⟨held, none, type⟩)) <|> (hidden.lookup key).map (fun (held, type) => (key, ⟨held, none, type⟩)) <|> do
       let place ← (named_so (inForms key)).head?
       let (_, _, gives) ← headed key
       match (← funcs[place - taken]?).body with
@@ -741,12 +756,13 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
     defined (name.getId ++ `entries) (toTypeExpr (List Entry)) (toExpr entries)
     let row := mkConst ``Row
     let cases := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder, .both, .either, .differing, .shift_left, .shift_right].map fun r => toExpr (slow r)
-    let slow := Expr.lam `row row (mkAppN (mkConst ``Row.rec [1]) (#[.lam `row row (mkConst ``funcidx) .default] ++ cases.toArray ++ #[.bvar 0])) .default
+    let slow := Expr.lam `row row (mkAppN (mkConst ``Row.rec [1]) (#[.lam `row row (toTypeExpr (List funcidx)) .default] ++ cases.toArray ++ #[.bvar 0])) .default
     let write (part : Name) (places : Places) := defined (part ++ `places) (mkConst ``Places) (mkAppN (mkConst ``Places.mk) #[slow, toExpr places.texts, toExpr places.built, toExpr places.spelling, toExpr places.literals, toExpr places.outward, toExpr places.raise, toExpr places.catching, toExpr places.digits, toExpr places.large, toExpr places.equal, toExpr places.join, toExpr places.tells, toExpr places.cases, toExpr places.classes, toExpr places.lists, toExpr places.refusals, toExpr places.bounds, toExpr places.wants, toExpr places.kept, toExpr places.shared, toExpr places.closures, toExpr places.closing, toExpr places.base, toExpr places.table, toExpr places.kinds, toExpr places.boxes, toExpr places.root])
     write name.getId places
     /- the two halves of a module that keeps big ints: the runtime, which is what its slow words and the reading of a number's digits call, with the variables and constants that code reads, and the program -/
-    let slows := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder].map places.slow ++ places.digits.toList
-    if slows.all fun x => entries.any fun (_, signature, _) => signature.place = x then
+    let by_row := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder].map places.slow
+    let slows := by_row.flatten ++ places.digits
+    if by_row.all (!·.isEmpty) && slows.all fun x => entries.any fun (_, signature, _) => signature.place = x then
       let runs := reached (fun x => funcs[x.toNat - taken]?) (slotMade functions_built) tabled [] slows
       let reads := (runs.filterMap fun x => funcs[x.toNat - taken]?).flatMap fun f => everywhere (fun | .GLOBAL_GET x :: _ => some x | _ => none) f.body
       let all_entries := entries
@@ -765,6 +781,6 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
         numbers (name.getId ++ part) ((standing among all_entries).map (·.1))
       half `runtime true
       half `program false
-    let raising := places.raise.bind fun place => funcs[place.toNat - taken]?
+    let raising := places.raise.head?.bind fun place => funcs[place.toNat - taken]?
     defined (name.getId ++ `raising) (toTypeExpr (Option func)) (toExpr raising)
 end Language.Wasm
