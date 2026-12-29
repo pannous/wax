@@ -41,10 +41,10 @@ theorem word_licensed {world : World} {offered : Option Term} (is : offered = no
   row := nofun
 theorem worded_proves_no_falsehood : ¬ ∃ proof, Typed worded .none proof falsehood := by
   have linked : worded.Linked [] [] [] := {
-    stand := nofun, apart := .nil, patterned := nofun, distinct := .nil, between := nofun, equated := nofun, equalities_apart := .nil, beside := nofun, blocks := fun _ known => absurd rfl known
-    signs := rfl, shortcuts := fun _ _ => id, settled := worded_settled, counts := nofun, texts := nofun, truths := nofun }
+    stand := nofun, apart := .nil, equated := nofun, equalities_apart := .nil, unlike := nofun, laid := .none, blocks := fun _ known => absurd rfl known
+    signs := nofun, shortcuts := fun _ _ => id, settled := worded_settled, counts := nofun, texts := nofun, truths := nofun }
   have grew : worded.Grew (worded.ground [] [] []) _ _ := .declares (own := False) (.start nofun) (fun is => by simp [World.ground, grounds, worded, World.with, World.empty] at is) ⟨nofun, rfl⟩ (fun _ is => absurd rfl is) .supposed (word_licensed (.inl rfl)) fun _ ⟨_, among, uses⟩ => by cases List.mem_singleton.mp among; cases uses
-  refine consistent_world (vouching := fun _ => some (.sort .zero)) linked grew ⟨fun _ _ is _ => ?_, ?_⟩
+  refine consistent_world (vouching := fun _ => some (.sort .zero)) (World.unbound_same fun _ _ => id) (fun _ _ _ => False.elim) linked grew ⟨fun _ _ is _ => ?_, ?_⟩
   · obtain ⟨_, rfl⟩ := worded_declared is; exact .inr ⟨_, rfl, word_licensed (.inr rfl)⟩
   · have none_ : ∀ used id, ¬ ((Dependences.with (fun _ => none) 1 ⟨Uses (word.type :: (none : Option Term).toList), False⟩).Names id used ∨ ∃ value, some (Term.sort .zero) = some value ∧ value.uses used) := by
       rintro used id (⟨_, is, names⟩ | ⟨_, is, uses⟩)

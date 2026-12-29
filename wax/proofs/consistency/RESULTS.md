@@ -1,23 +1,27 @@
 # Do the kernel's rules prove a falsehood?  
 
-Definitions, laws, opaque values, promises kept later, types whose cases hold nothing or one value of the type itself, types with parameters such as `And`, `Or`, `Exists`, a pair or a list, the equality all laws are stated with, texts and the counts' literals prove none. No derivation of a falsehood is known for the rest, and no proof that there is none.  
+Definitions, laws, opaque values, promises kept later, types whose cases hold nothing or one value of the type itself, types with fields such as `And`, `Or`, `Exists`, a pair, a list, a record of lists or an int of two counts, the equality all laws are stated with, texts, the counts' literals and wax's own functions on counts computed at once prove none. No derivation of a falsehood is known for the rest, and no proof that there is none.  
 
 | Theorem | In plain words | Axioms |  
 |---|---|---|  
-| `consistent_world` (world_consistent.lean) | In a world of declarations let in one after the other, some in the place of a promise, with types without parameters or indices whose cases hold nothing or one value of the type itself, types with parameters as `Pattern.all_stand` says them, equalities, the texts with what joins and compares them, and the counts with their literals, no term is a proof of `∀ A: Prop, A`, once a value of its type vouches for whatever is only supposed, and nothing comes back to itself by what declarations and these values name | `propext`, `Classical.choice`, `Quot.sound`, `Cardinal.exists_inaccessibles` |  
+| `consistent_world` (world_consistent.lean) | In a world of declarations let in one after the other, some in the place of a promise, with types without parameters or indices whose cases hold nothing or one value of the type itself, types whose fields may name the types with cases declared before, as `World.Laid` lists them, equalities, the texts with what joins and compares them, and the counts with their literals, no term is a proof of `∀ A: Prop, A`, once a value of its type vouches for whatever is only supposed, and nothing comes back to itself by what declarations and these values name; nor is one where functions are computed at once besides, each a definition whose value computes to the same (`World.Computed`) | `propext`, `Classical.choice`, `Quot.sound`, `Cardinal.exists_inaccessibles` |  
 | `consistent_world_plain` (world_consistent.lean) | The same where nothing is only supposed | the same four |  
-| `World.Came.linked` (came_linked.lean) | A settled world that came by the rules, without quotients, shortcuts and the int's cases, is as `consistent_world_plain` asks, where its types with cases are such types, as links.lean, parametric.lean and equated.lean state them with their recursors. So such a world that supposes nothing proves no falsehood | `propext`, `Classical.choice`, `Quot.sound`, and `consistent_world_plain` the same four |  
+| `World.Came.linked` (came_linked.lean) | A settled world that came by the rules, without quotients and shortcuts, is as `consistent_world_plain` asks, where its types with cases are such types, as links.lean, parametric.lean and equated.lean state them with their recursors. So such a world that supposes nothing proves no falsehood | `propext`, `Classical.choice`, `Quot.sound`, and `consistent_world_plain` the same four |  
 | `World.Grew.typed` (promised.lean) | Where every type has a value, each constant of a world that came so has its type, whatever promises were kept later, and whatever was given to the case that a recursor takes each proof for | `propext`, `Classical.choice`, `Quot.sound` |  
 | `Built.lowers` (normal_forms.lean) | What terms of wax are read as has a type in its own environment of MetaLean once it has one in a larger one, whatever more is supposed there | the same three |  
 | `Equating.all_stand` (equality_stands.lean) | The equality as wax declares it, with one index, its recursor into every level and each proof taken for the one case, stands in every environment of MetaLean that declares `Eq` | the same three |  
-| `equal_proves_no_falsehood` (equality_example.lean) | One world with the equality | the same four |  
+| `counted_proves_no_falsehood` (counted_example.lean) | One world with the truths, the counts and their literals, the equality, a list, a pair, a record of a list of counts and a list of pairs of counts, and an int whose two cases hold a count each | the same four |  
 | `worded_proves_no_falsehood` (vouched_example.lean) | One such world: `T: Type`, for which `Prop` vouches | the same four |  
-| `truthful_proves_no_falsehood` (chained_example.lean) | One world with types: the two truths and their recursor into every level | the same four |  
 | `Typed.sound`, with `Becomes.sound` and `Equal.sound` (sound.lean) | Every rule of the kernel, those of recursors, projections, eta, K, counts, shortcuts, quotients and texts too, holds in MetaLean in each world whose constants stand there: a typing is a typing, what computes to something is equal to it, what is equal is equal | `propext`, `Classical.choice`, `Quot.sound` |  
 | `Template.recursor_computes`, `Template.eta`, `Template.field_computes` (templates.lean) | In MetaLean, a type with parameters, whose cases hold values of types over these and at the end perhaps one value of the type itself, is declared; its type, its cases and its recursor as functions of all they take have the types wax gives such words, and the recursor computes at each case as its rule does; where it has one case that holds no value of the type, a value is no more than its fields | `propext`, `Classical.choice`, `Quot.sound` |  
 | `Links.all_stand` (links_stand.lean) | Such a type, its cases and its recursor stand in every environment of MetaLean that declares it; so does the count type with its numbers | `propext`, `Classical.choice`, `Quot.sound` |  
-| `Pattern.all_stand` (patterns_stand.lean) | A type with parameters, alone in its block and without indices, whose cases hold values of types that name nothing but the parameters and the fields before, and at the end perhaps one value of the type itself, stands with its cases, its recursor and its fields in every environment of MetaLean that declares it | `propext`, `Classical.choice`, `Quot.sound` |  
-| `both_right`, `either_right`, `some_of_right`, `list_right` (patterns_example.lean) | `And`, `Or`, `Exists` as `lib/logic.wax` has it and a list are such types; the recursor of `And` and what a list's computes to are written out | the same three |  
+| `Stands.bound` (shortcuts.lean) | Where each function computed at once is a definition from whose value the other rules reach what it gives, a world stands in MetaLean once it does without computing at once | the same three |  
+| `Counts.In.computed` (counts_computed.lean) | So it is for the functions wax computes at once, defined as `wax/kernel/counting.wax` defines them: sum, difference, product, power, whether two counts are equal or one at most the other, quotient, remainder and the int between two counts, on any two counts | the same three |  
+| `functions_in` (counted_example.lean) | The recursors those functions are defined by are the ones of that world's counts and truths | the same three |  
+| `World.Linked.placed` (moved.lean) | An environment of MetaLean without axioms of its own declares all these types one after the other, the fields of each read by the words of those before it | the same three |  
+| `Pattern.all_stand` (patterns_stand.lean) | A type, with parameters or without, alone in its block and without indices, whose cases hold values of types over the parameters and the fields before, which may name what is declared before it, and at the end perhaps one value of the type itself, stands with its cases, its recursor and its fields in every environment of MetaLean that declares it | `propext`, `Classical.choice`, `Quot.sound` |  
+| `both_right`, `either_right`, `some_of_right`, `list_right`, `pair_right`, each with its `_fits` (patterns_example.lean) | `And`, `Or`, `Exists` as `lib/logic.wax` has it, a list and a pair are such types, in whatever world they are let in; the recursor of `And` and what a list's computes to are written out | the same three |  
+| `Written.settled` (written.lean) | A world written out as a list is settled where a computation says so | the same three |  
 | `Chain.joining_computes`, `Chain.comparing_computes` (texts.lean) | The texts as a type of MetaLean with a case for each letter: joining and comparing are functions of it that compute, on any two texts written out, as they do on the texts | `propext`, `Classical.choice`, `Quot.sound` |  
 | `World.Came.quotient_kept` (came_promises.lean) | What was not declared when the quotients came is no promise, so no step gives it a value later | `propext` |  
 
@@ -29,14 +33,16 @@ Definitions, laws, opaque values, promises kept later, types whose cases hold no
 `World.Came` is stated in the rules, which Lean 4.34.1 compiles, and MetaLean needs Lean 4.38. So `World.Came.linked` and `consistent_world_plain` are never in one file: that the two together say it of `World.Came` is read. They are apart only by the Lean that checks them. What the first gives and the second takes is `linked.lean`, which both compile, over the same text of the rules.  
 
 Of its types with cases a world is asked that they are as links.lean, parametric.lean or equated.lean states them (`World.Listed`), and not that the rules make them so: a type with its recursor's type and rules as terms, and `Links.Right` or `Pattern.Right`, what it says and how far it may be taken apart.  
-`LicensedBlock` gives `Links.Right`, by reading, and of `Pattern.Right` how far; that the types of fields are typed where nothing is declared is asked besides. The recursor's type it cannot give for every block: `Unwound` lets a block be made plain with types added that no case asks for, and then its recursor has more to show. `Making.shared` rules such types out where the recursor has the type stated. The equality's recursor is stated as `Making` makes it, by reading.  
+`LicensedBlock` gives `Links.Right`, by reading, and of `Pattern.Right` how far; that the types of the fields are typed where only the types with cases before it are declared (`Pattern.Fits`) is asked besides. The recursor's type it cannot give for every block: `Unwound` lets a block be made plain with types added that no case asks for, and then its recursor has more to show. `Making.shared` rules such types out where the recursor has the type stated. The equality's recursor is stated as `Making` makes it, by reading.  
 
 It leaves out, and says so in its premises:  
 
 - a type of one case that holds a value of the type itself. It has no value, and MetaLean does not take it apart into every level where it is a proposition;  
 - a header that only computes to a level: it must be written as one;  
-- of the types with parameters those whose fields name other types, those of one case that hold what lies above them, where a field may be taken out of a proof, those with a recursor that takes each proof for the one case, and those whose value of the type itself is not the last field, or not the only one;  
-- the int's cases, the shortcuts and the quotients.  
+- of the types with fields those whose fields name a definition, a law, a promise or anything else that is no type with cases, none of its cases and no recursor of one; those of one case that hold what lies above them, where a field may be taken out of a proof, those with a recursor that takes each proof for the one case, and those whose value of the type itself is not the last field, or not the only one;  
+- the quotients, and of the shortcuts what `World.Came.linked` would have to say: it speaks of worlds without any. `consistent_world` takes them, and asks that the world without them came so. The rule binds any function whose laws are proven, `World.Computed` only one whose value computes; wax binds no other. That the definitions in `counts_computed.lean` are those of `counting.wax` is by reading, and that they are typed is not proven here: a world that has them is asked for that;  
+
+The int's two cases it takes: they are a type like the others, and that the world is told of them changes nothing but what a difference gives.  
 
 ## The three derivations of a falsehood are refused  
 
@@ -64,7 +70,7 @@ That it finds only values the rules type, and that each unnamed assumption passe
 - the functions on texts, quotients and counts compute as the rules say;  
 - a field is read as MetaLean's of its place, or as nothing. MetaLean's names no type, and need not: what is equal has the same fields, whatever type they are said to be of.  
 
-The worlds of the three examples are instances, so the conditions are not void: every constant of such a world stands.  
+The worlds of the two examples are instances, so the conditions are not void: every constant of such a world stands.  
 
 Two conditions of `sound.lean` are about the rules themselves:  
 
@@ -86,7 +92,7 @@ Two conditions of `sound.lean` are about the rules themselves:
 
 ## Where MetaLean may not be enough  
 
-- Shortcuts. The laws of a function are proven, so they hold as propositions; the rule makes `f(3, 4)` and `7` one by definition. For a function whose value gets stuck on a proof, nothing says that MetaLean's `≡` has that equation. `Stands.shortcut` asks for it. A model in sets, where what is proven equal is one, would have it; MetaLean's syntax may not.  
+- Shortcuts bound to a function whose value gets stuck on a proof. The laws of a function are proven, so they hold as propositions; the rule makes `f(3, 4)` and `7` one by definition. For wax's own functions the other rules do so already (`Counts.In.computed`). For one that recurs on a proof nothing says that MetaLean's `≡` has the equation. A model in sets, where what is proven equal is one, would have it; MetaLean's syntax may not.  
 - Quotients. MetaLean's quotient of a type in `Sort u` lies in `Sort (max 1 u)`, wax's in `Sort u`. The two differ at Prop, so wax's cannot be read as MetaLean's for a level that may be either.  
 - `Exists`. MetaLean takes no field out of a value of a proposition that holds what lies above it, whatever the field. Wax lets a field be taken where it is a proof, so for `Exists: (A: Sort u) → (A → Prop) → Prop` the first one at `A: Prop`, by reading. An expression of MetaLean for that field would need `A`, which the value alone does not name. The `Exists` of `lib/logic.wax` is over `Type` alone and stands: its first field is no proof, and the type of the second names the first, so the rules take neither (`Shape.Hidden`).  
 - Recursive or indexed propositions of one case with fields: MetaLean has no elimination of them into every level, wax does.  
@@ -103,14 +109,18 @@ Two conditions of `sound.lean` are about the rules themselves:
 - `chains.lean`: the types of MetaLean whose cases hold nothing or one value of the type, their recursor as a function, and an environment that declares as many as are asked for, each under a head of its own.  
 - `applied.lean`: closed functions of MetaLean, and what they are once given what they take.  
 - `templates.lean`: the types of MetaLean with parameters, as `And`, `Or`, `Exists`, a pair or a list.  
-- `parametric.lean`, `patterns_read.lean`, `patterns_stand.lean`: the same types as wax declares them, and that each of their constants stands.  
+- `parametric.lean`, `patterns_read.lean`, `patterns_stand.lean`: the same types as wax declares them, and that each of their constants stands, whatever words what they say is read by.  
+- `mapped.lean`, `steady.lean`: each word is the same word in a larger environment, and at other levels what the levels become.  
+- `patterns_laid.lean`: words with one type more, and with as many as there are, the fields of each read by those before it.  
 - `texts.lean`: the type of the texts among them, with a case for the empty text and one for each letter before a text, and what joins and compares two as folds of the first.  
 - `links.lean`, `links_stand.lean`: the types without parameters as wax declares them, and that they stand.  
-- `chained.lean`, `moved.lean`: worlds with all these types as ground, the environment of MetaLean that declares them all, and that their words are the same in a larger one.  
+- `chained.lean`: worlds with all these types as ground, and that each constant of the first so many types stands once these are declared.  
+- `moved.lean`: the environment of MetaLean that declares them all. The types of a field are typed by the rules of the world that has the types before it alone; each constant of that world stands, so they are typed in MetaLean, and the next type may be declared.  
+- `shortcuts.lean`, `counts_computed.lean`: what is computed at once is what the rules reach without that, by opening definitions, taking counts apart and reading them back. This is said of the rules alone, without MetaLean.  
 - `world_consistent.lean`: the theorem.  
 - `linked.lean`, `came_linked.lean`: what such a world keeps of the steps it came by, and that `World.Came` gives it.  
 
-Not shown to stand: types with indices but the equality, containers or cases that hold anything else, those with parameters named above, the int's cases, the shortcuts, the quotients.  
-`World.Grew` takes the types with cases as there from the start, which is sound while they name nothing but themselves. Where a type names others declared before, it has to tell of the blocks too, and MetaLean's environment has to grow with each; one that names a promise can be declared there only once that promise is read. And MetaLean wants the recursive fields of a case last, where wax takes them in any order.  
+Not shown to stand: types with indices but the equality, types declared together, containers or cases that hold anything else, those with fields named above, functions computed at once whose value does not compute, the quotients.  
+`World.Grew` takes the types with cases as there from the start, which is sound while they name nothing but each other: their own order is that of `World.Laid`. Where a type names a definition, `World.Grew` has to tell of the blocks as it tells of declarations; one that names a promise can be declared in MetaLean only once that promise is read. And MetaLean wants the recursive fields of a case last, where wax takes them in any order.  
 The step for types with cases is not among the rules taken: `Inducted` rests on `familyKind`, which speaks of the objects of emitted code. A twin of the rules alone needs only what `familyKind` calls `fits`, as read: that a type and each of its cases is `Solid`.  
 It is needed only to have `World.Listed` from the rules. `World.Came.linked` does without, as nothing it says rests on how a block was let in.  
