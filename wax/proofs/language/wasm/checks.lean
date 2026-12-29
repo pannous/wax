@@ -35,8 +35,16 @@ theorem after_row_is (h : after_row row l r o slow code = some rest) : code = ro
 
 /-- What reading forms and code gives: the types the forms' values have, the names known after them, and the code left. -/
 abbrev Read := List Ty × Slots × List instr
-/-- The type of a choice between two arms: one that never ends takes the other's. -/
-def Ty.joined (yes no : Ty) : Ty := if yes = .never then no else yes
+/-- The type of a choice between two arms: one that never ends takes the other's, and of two the wider. -/
+def Ty.joined (yes no : Ty) : Ty := if yes = .never ∨ yes.fits no then no else yes
+/-- What an operation on a list takes with it: its item may be of a type that fits. -/
+def taking : List Ty → List Ty
+  | .list item :: types => .list item :: types.map fun type => if type.fits item then item else type.plain
+  | types => types.map Ty.plain
+/-- The type of what is missing, by the struct its reference names. -/
+def Module.missing (m : Module) (place : typeidx) : Option Ty :=
+  ((m.boxes.find? (·.2 = place)).map (·.1)) <|> ((m.classes.find? (·.2.place = place)).map (.record ·.1)) <|> ((m.lists.find? (·.2.place = place)).map (.list ·.1)) <|>
+    (m.spelling.filter (·.place = place)).map fun _ => .text
 
 theorem either {one other : Option α} (h : (one.orElse fun _ => other) = some value) : one = some value ∨ other = some value := by
   cases one <;> simp_all [Option.orElse]
@@ -110,6 +118,10 @@ theorem Module.sized_fits {m : Module} (type : Ty) : type.fits (m.sized key type
     · assumption
     · trivial
   · trivial
+/-- The type of a variable set to a value of this one: its own, where it has one the value fits. -/
+def Module.settled (m : Module) (slots : Slots) (key : String) (one : Ty) : Ty := match slots.lookup (.own key) with
+  | some (_, known) => if one.fits known then known else m.sized key one
+  | none => m.sized key one
 /-- Read as ints of any size. -/
 def plain (read : Read) : Read := (read.1.map Ty.plain, read.2)
 
@@ -172,24 +184,24 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List L
       | none => none
     | [.share key value], code => match m.shared.lookup key, self false labels slots [value] code with
       | some sharing, some ([type], after, .GLOBAL_SET put :: .GLOBAL_GET again :: rest) =>
-        if type = sharing.type ∧ put = sharing.held ∧ again = sharing.held ∧ sharing.filled = none ∧ sharing.type ≠ .nothing then some ([sharing.type], after, rest) else none
+        if type.fits sharing.type ∧ put = sharing.held ∧ again = sharing.held ∧ sharing.filled = none ∧ sharing.type ≠ .nothing then some ([sharing.type], after, rest) else none
       | _, _ => none
     | [.kept key value], .GLOBAL_GET filled :: .IF (._RESULT result) [.GLOBAL_GET held] inside :: rest => match m.shared.lookup key, self false (.arm :: labels) slots [value] inside with
       | some sharing, some ([type], _, [.GLOBAL_SET put, .CONST (.I32 1), .GLOBAL_SET full, .GLOBAL_GET again]) =>
-        if type = sharing.type ∧ held = sharing.held ∧ put = sharing.held ∧ again = sharing.held ∧ full = filled ∧ sharing.filled = some filled ∧ sharing.type ≠ .nothing ∧ result.toList.length = 1 then some ([sharing.type], slots, rest) else none
+        if type.fits sharing.type ∧ held = sharing.held ∧ put = sharing.held ∧ again = sharing.held ∧ full = filled ∧ sharing.filled = some filled ∧ sharing.type ≠ .nothing ∧ result.toList.length = 1 then some ([sharing.type], slots, rest) else none
       | _, _ => none
     | [.case word forms], .GLOBAL_GET x :: rest => match m.cases.lookup word, forms.mapM literal with
       | some made, some parts => if m.built.lookup (word, parts) = some x then some ([.enum made.enum], slots, rest) else none
       | _, _ => none
     | [.case word forms], .CONST (.I32 tag) :: code => match m.cases.lookup word, self false labels slots forms code with
       | some made, some (types, after, .STRUCT_NEW place :: rest) =>
-        if tag = made.tag ∧ types = made.parts ∧ place = made.place ∧ ∀ type ∈ made.parts, type ≠ .nothing then some ([.enum made.enum], after, rest) else none
+        if tag = made.tag ∧ Ty.all_fit types made.parts ∧ place = made.place ∧ ∀ type ∈ made.parts, type ≠ .nothing then some ([.enum made.enum], after, rest) else none
       | _, _ => none
     | [.record word fields forms], code => match m.classes.lookup word with
       | some made => match made.started code with
         | some code => match self false labels slots forms code with
           | some (types, after, .STRUCT_NEW place :: rest) =>
-            if fields = made.fields ∧ made.fields.Nodup ∧ made.fields.length = made.parts.length ∧ types = made.parts ∧ place = made.place ∧ ∀ type ∈ made.parts, type ≠ .nothing then
+            if fields = made.fields ∧ made.fields.Nodup ∧ made.fields.length = made.parts.length ∧ Ty.all_fit types made.parts ∧ place = made.place ∧ ∀ type ∈ made.parts, type ≠ .nothing then
               some ([.record word], after, rest) else none
           | _ => none
         | none => none
@@ -207,17 +219,15 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List L
       | some ([.record word, given], after, .STRUCT_SET place at_ :: rest) => match m.classes.lookup word with
         | some made => match made.fields.idxOf? field with
           | some i => match made.fields[i]?, made.parts[i]? with
-            | some name, some type => if name = field ∧ made.fields.Nodup ∧ type = given ∧ type ≠ .nothing ∧ place = made.place ∧ at_ = UInt32.ofNat (i + made.front.length) then some ([.nothing], after, rest) else none
+            | some name, some type => if name = field ∧ made.fields.Nodup ∧ given.fits type ∧ type ≠ .nothing ∧ place = made.place ∧ at_ = UInt32.ofNat (i + made.front.length) then some ([.nothing], after, rest) else none
             | _, _ => none
           | none => none
         | none => none
       | _ => none
     | [.truth yes], .CONST (.I32 word) :: rest => if word = boolToU32 yes then some ([.truth], slots, rest) else none
-    | [.nothing], .REF_NULL null :: rest => match m.boxes.find? (fun (_, box) => null = .typeuse (._IDX box)) with
-      | some (item, _) => match m.boxes.lookup item with
-        | some _ => some ([.optional item], slots, rest)
-        | none => none
-      | none => some ([.nothing], slots, .REF_NULL null :: rest)
+    | [.nothing], .REF_NULL (.typeuse (._IDX place)) :: rest => match m.missing place with
+      | some item => some ([.optional item], slots, rest)
+      | none => some ([.nothing], slots, .REF_NULL (.typeuse (._IDX place)) :: rest)
     | [.nothing], code => some ([.nothing], slots, code)
     | [.prim "box" [form]], code => match self false labels slots [form] code with
       | some ([item], after, .STRUCT_NEW box :: rest) => if m.boxes.lookup item = some box ∧ (item = .int ∨ item = .truth) then some ([.optional item], after, rest) else none
@@ -226,7 +236,8 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List L
       | some ([.optional _], after, .REF_IS_NULL :: rest) => some ([.truth], after, rest)
       | _ => none
     | [.prim "optional_value" [form]], code => match own false labels slots [form] code with
-      | some ([.optional item], after, .REF_AS_NON_NULL :: .STRUCT_GET none box 0 :: rest) => if m.boxes.lookup item = some box then some ([item], after, rest) else none
+      | some ([.optional item], after, .REF_AS_NON_NULL :: .STRUCT_GET none box 0 :: rest) => if m.boxes.lookup item = some box ∧ (item = .int ∨ item = .truth) then some ([item], after, rest) else none
+      | some ([.optional item], after, .REF_AS_NON_NULL :: rest) => if item.refers then some ([item], after, rest) else none
       | some ([.optional _], _, _) => none
       | some ([type], after, rest) => if type ≠ .nothing then some ([type], after, rest) else none
       | _ => none
@@ -235,8 +246,8 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List L
       | none => none
     | [.set key value], code => match own false labels slots [value] code with
       | some ([one], after, .LOCAL_TEE place :: rest) =>
-        let type := m.sized key one
-        if type ≠ .nothing ∧ after.free place key ∧ place.toNat < size ∧ (after.lookup (.own key) = none ∨ after.lookup (.own key) = some (place, type)) then
+        let type := m.settled after key one
+        if one.fits type ∧ type ≠ .nothing ∧ after.free place key ∧ place.toNat < size ∧ (after.lookup (.own key) = none ∨ after.lookup (.own key) = some (place, type)) then
           some ([type], (key, place, type) :: after, rest) else none
       | _ => none
     | [.block [form]], code => match self last labels slots [form] code with
@@ -300,7 +311,7 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List L
       | none => none
     | [.give value], code => match self true labels slots [value] code with
       | some ([.never], after, rest) => some ([.never], after, rest)
-      | some ([type], after, .RETURN :: rest) => if gives = type then some ([.never], after, rest) else none
+      | some ([type], after, .RETURN :: rest) => if gives.or_never type then some ([.never], after, rest) else none
       | _ => none
     | [.prim "i64.eq" forms], code => match self false labels slots forms code with
       | some ([.int, .int], after, .RELOP (.inn .I64) (.int .EQ) :: rest) => some ([.truth], after, rest)
@@ -338,7 +349,7 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List L
     | [.listed forms], .CONST (.I32 n) :: code => match self false labels slots forms code with
       | some (types, after, .ARRAY_NEW_FIXED x n' :: .CONST (.I32 0) :: .CONST (.I32 0) :: .STRUCT_NEW place :: rest) => match m.lists.find? (·.2.place = place) with
         | some (item, _) => match m.lists.lookup item with
-          | some made => if item ≠ .nothing ∧ n.toNat = forms.length ∧ types = List.replicate forms.length item ∧ x = made.items ∧ n' = n ∧ place = made.place then some ([.list item], after, rest) else none
+          | some made => if item ≠ .nothing ∧ n.toNat = forms.length ∧ Ty.all_fit types (List.replicate forms.length item) ∧ x = made.items ∧ n' = n ∧ place = made.place then some ([.list item], after, rest) else none
           | none => none
         | none => none
       | _ => none
@@ -358,7 +369,7 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List L
           if again = place ∧ struct = closing ∧ between.unused place ∧ place.toNat < size ∧ between.lookup (.asked between.length) = none then
             match self false [] ((.asked between.length, place, .function word) :: between) arguments code with
             | some (types, _, .LOCAL_GET last :: .STRUCT_GET none struct' 0 :: .CALL_INDIRECT table type :: rest) =>
-              if types = kind.takes ∧ last = place ∧ struct' = closing ∧ table = 0 ∧ type = .ofIdx kind.place then some ([kind.gives], between, rest) else none
+              if Ty.all_fit types kind.takes ∧ last = place ∧ struct' = closing ∧ table = 0 ∧ type = .ofIdx kind.place then some ([kind.gives], between, rest) else none
             | _ => none
           else none
         | _, _ => none
@@ -368,7 +379,7 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List L
         | some (after, rest) => (after_code crossing rest).map fun rest => ([type], after, rest)
         | none => none
       | none => match own false labels slots forms code, rowOf operation with
-      | some (types, after, .CALL place :: rest), none => match m.helpers operation (types.map Ty.plain) with
+      | some (types, after, .CALL place :: rest), none => match (if Ty.all_fit types (taking types) then m.helpers operation (taking types) else none) with
         | some signature => if place = signature.place then some ([signature.gives], after, rest) else none
         | none => none
       | some (types, after, machine :: rest), none => match wordRow operation with
@@ -390,11 +401,11 @@ def reads_one (m : Module) (size : Nat) (gives : Ty) (own self : Bool → List L
         | _ => none
       | _, _, some ([type], after, rest) => some ([type], after, rest)
       | _, forms, _ => match self false labels slots forms code with
-        | some (types, after, .CALL place :: rest) => match (m.functions key).find? fun signature => types = signature.takes ∧ place = signature.place with
+        | some (types, after, .CALL place :: rest) => match (m.functions key).find? fun signature => Ty.all_fit types signature.takes ∧ place = signature.place with
           | some signature => some ([signature.gives], after, rest)
           | none => none
-        | some (types, after, .RETURN_CALL place :: rest) => match (m.functions key).find? fun signature => types = signature.takes ∧ place = signature.place with
-          | some signature => if last = true ∧ signature.gives = gives then some ([.never], after, rest) else none
+        | some (types, after, .RETURN_CALL place :: rest) => match (m.functions key).find? fun signature => Ty.all_fit types signature.takes ∧ place = signature.place with
+          | some signature => if last = true ∧ signature.gives.fits gives then some ([.never], after, rest) else none
           | none => none
         | _ => none
     | _, _ => none
@@ -442,7 +453,7 @@ theorem Reads.plain (h : Reads m size gives own) : Reads m size gives fun last l
   obtain ⟨⟨types, after, rest⟩, read, is⟩ := read
   cases is
   obtain ⟨used, same, compiled⟩ := h read
-  exact ⟨used, same, .fitted _ Ty.fits_plain compiled⟩
+  exact ⟨used, same, .widened _ Ty.fits_plain compiled⟩
 
 theorem sized (type : Ty) : ∃ result : Option valtype, result.toList.length = type.size := by
   cases type <;> first | exact ⟨none, rfl⟩ | exact ⟨some (.numtype (.inn .I32)), rfl⟩
@@ -505,7 +516,7 @@ theorem reads_narrow_is {self : Bool → List Label → Slots → List Form → 
     split at h <;> try cases h
     next plain =>
     obtain ⟨first, rfl, first_is⟩ := ih read
-    have first_is := first_is.fitted Ty.plain Ty.fits_plain
+    have first_is := first_is.widened Ty.plain Ty.fits_plain
     rw [List.map_cons, plain] at first_is
     cases forms with
     | nil =>
@@ -544,16 +555,16 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       next known inner =>
       split at h <;> cases h
       next is =>
-      obtain ⟨rfl, rfl, rfl, unfilled, some_type⟩ := is
+      obtain ⟨fits, rfl, rfl, unfilled, some_type⟩ := is
       obtain ⟨first, rfl, first_is⟩ := ih inner
-      exact ⟨first ++ [_, _], by simp, .share known unfilled some_type first_is⟩
+      exact ⟨first ++ [_, _], by simp, .share known unfilled some_type (first_is.one_fits fits)⟩
     · split at h <;> try cases h
       next known inner =>
       split at h <;> cases h
       next is =>
-      obtain ⟨rfl, rfl, rfl, rfl, rfl, has, some_type, one⟩ := is
+      obtain ⟨fits, rfl, rfl, rfl, rfl, has, some_type, one⟩ := is
       obtain ⟨first, rfl, first_is⟩ := ih inner
-      exact ⟨kept_code _ _ _ first, by simp [kept_code], .keeping known has some_type one first_is⟩
+      exact ⟨kept_code _ _ _ first, by simp [kept_code], .keeping known has some_type one (first_is.one_fits fits)⟩
     · split at h <;> try cases h
       next known parts =>
       split at h <;> cases h
@@ -562,9 +573,9 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       next known inner =>
       split at h <;> cases h
       next is =>
-      obtain ⟨rfl, rfl, rfl, some_values⟩ := is
+      obtain ⟨rfl, fits, rfl, some_values⟩ := is
       obtain ⟨first, rfl, first_is⟩ := ih inner
-      exact ⟨_ :: (first ++ [_]), by simp, .made known some_values first_is⟩
+      exact ⟨_ :: (first ++ [_]), by simp, .made known some_values (.fitted fits first_is)⟩
     · split at h <;> try cases h
       next known =>
       split at h <;> try cases h
@@ -573,10 +584,10 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       next inner =>
       split at h <;> cases h
       next is =>
-      obtain ⟨rfl, apart, sizes, rfl, rfl, some_values⟩ := is
+      obtain ⟨rfl, apart, sizes, fits, rfl, some_values⟩ := is
       obtain ⟨first, rfl, first_is⟩ := ih inner
       obtain rfl := started_is begun
-      exact ⟨_ ++ (first ++ [_]), by simp, .record known apart sizes some_values first_is⟩
+      exact ⟨_ ++ (first ++ [_]), by simp, .record known apart sizes some_values (.fitted fits first_is)⟩
     · split at h <;> try cases h
       next inner =>
       split at h <;> try cases h
@@ -598,14 +609,13 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       next field_is type_is =>
       split at h <;> cases h
       next is =>
-      obtain ⟨rfl, apart, rfl, some_value, rfl, rfl⟩ := is
+      obtain ⟨rfl, apart, fits, some_value, rfl, rfl⟩ := is
       obtain ⟨first, rfl, first_is⟩ := ih inner
-      exact ⟨first ++ [_], by simp, .put first_is known apart field_is type_is some_value⟩
+      exact ⟨first ++ [_], by simp, .put (.fitted (show Ty.all_fit [_, _] [_, _] from ⟨Ty.fits_self _, fits, trivial⟩) first_is) known apart field_is type_is some_value⟩
     · split at h <;> cases h
       next is => subst is; exact ⟨[_], rfl, .truth⟩
     · split at h
-      · split at h <;> cases h
-        next known => exact ⟨[_], rfl, .absent known⟩
+      · cases h; exact ⟨[_], rfl, .absent⟩
       · cases h; exact ⟨[], rfl, .nothing⟩
     · cases h; exact ⟨[], rfl, .nothing⟩
     · split at h <;> try cases h
@@ -621,12 +631,17 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
     · split at h <;> try cases h
       · next inner =>
         split at h <;> cases h
-        next known =>
+        next is =>
         obtain ⟨first, rfl, first_is⟩ := own_ih inner
-        exact ⟨first ++ [_, _], by simp, .opened first_is known⟩
+        exact ⟨first ++ [_, _], by simp, .opened first_is is.1 is.2⟩
       · next inner =>
         split at h <;> cases h
-        next some_value _ =>
+        next refers _ =>
+        obtain ⟨first, rfl, first_is⟩ := own_ih inner
+        exact ⟨first ++ [_], by simp, .found first_is refers⟩
+      · next inner =>
+        split at h <;> cases h
+        next some_value _ _ =>
         obtain ⟨first, rfl, first_is⟩ := own_ih inner
         exact ⟨first, rfl, .there first_is some_value fun item same => ‹∀ item : Ty, _ = item.optional → False› item same⟩
     · split at h <;> try cases h
@@ -636,10 +651,11 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
     · split at h <;> try cases h
       next inner =>
       dsimp only at h
+      generalize Module.settled _ _ _ _ = type at h
       split at h <;> cases h
       next is =>
       obtain ⟨first, rfl, first_is⟩ := own_ih inner
-      exact ⟨first ++ [_], by simp, .set (.fitted _ Module.sized_fits first_is) is.1 is.2.1 is.2.2.1 is.2.2.2⟩
+      exact ⟨first ++ [_], by simp, .set (first_is.one_fits is.1) is.2.1 is.2.2.1 is.2.2.2.1 is.2.2.2.2⟩
     · split at h <;> cases h
       next inner =>
       obtain ⟨first, rfl, first_is⟩ := ih inner
@@ -727,7 +743,7 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       obtain ⟨one, rfl, one_is⟩ := own_ih inner
       obtain ⟨other, same, other_is⟩ := ih round
       rw [after_code_is head, same]
-      exact ⟨one ++ count_code _ _ (other ++ (dropped _ ++ [.BR 0])), by simp [count_code], .count (.fitted _ Module.sized_fits one_is) some_number limit_takes place_takes other_is alone⟩
+      exact ⟨one ++ count_code _ _ (other ++ (dropped _ ++ [.BR 0])), by simp [count_code], .count (.widened _ Module.sized_fits one_is) some_number limit_takes place_takes other_is alone⟩
     · split at h <;> try cases h
       next known =>
       split at h <;> cases h
@@ -744,7 +760,7 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
         split at h <;> cases h
         next is =>
         obtain ⟨first, rfl, first_is⟩ := ih inner
-        exact ⟨first ++ [_], by simp, .give first_is (.inl is.symm)⟩
+        exact ⟨first ++ [_], by simp, .give first_is is⟩
     · split at h <;> cases h
       next inner =>
       obtain ⟨first, rfl, first_is⟩ := ih inner
@@ -788,7 +804,7 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       cases same
       obtain ⟨first, rfl, first_is⟩ := ih inner
       rw [after_code_is tail]
-      exact ⟨first ++ letter_code _ _ _, by simp, .letter (by have fitted := Compiled.fitted Ty.plain Ty.fits_plain first_is; rw [List.map_cons, List.map_cons, plain] at fitted; exact fitted) known t_unused i_unused sizes apart⟩
+      exact ⟨first ++ letter_code _ _ _, by simp, .letter (by have fitted := Compiled.widened Ty.plain Ty.fits_plain first_is; rw [List.map_cons, List.map_cons, plain] at fitted; exact fitted) known t_unused i_unused sizes apart⟩
     · split at h <;> try cases h
       next inner =>
       split at h <;> try cases h
@@ -799,13 +815,13 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       cases same
       obtain ⟨first, rfl, first_is⟩ := ih inner
       rw [after_code_is tail]
-      exact ⟨first ++ .LOCAL_SET _ :: (result_test _ ++ [_]), by simp, .small (by have fitted := Compiled.fitted Ty.plain Ty.fits_plain first_is; rw [List.map_cons, plain] at fitted; exact fitted) unused inside⟩
+      exact ⟨first ++ .LOCAL_SET _ :: (result_test _ ++ [_]), by simp, .small (by have fitted := Compiled.widened Ty.plain Ty.fits_plain first_is; rw [List.map_cons, plain] at fitted; exact fitted) unused inside⟩
     · split at h <;> try cases h
       next inner =>
       split at h <;> cases h
       next plain =>
       obtain ⟨first, rfl, first_is⟩ := ih inner
-      exact ⟨first ++ [_], by simp, .reread (by have fitted := Compiled.fitted Ty.plain Ty.fits_plain first_is; rw [List.map_cons, plain] at fitted; exact fitted)⟩
+      exact ⟨first ++ [_], by simp, .reread (by have fitted := Compiled.widened Ty.plain Ty.fits_plain first_is; rw [List.map_cons, plain] at fitted; exact fitted)⟩
     · split at h <;> cases h
       next inner =>
       obtain ⟨first, rfl, first_is⟩ := ih inner
@@ -817,9 +833,9 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       next known =>
       split at h <;> cases h
       next is =>
-      obtain ⟨some_item, size, rfl, rfl, rfl, rfl⟩ := is
+      obtain ⟨some_item, size, fits, rfl, rfl, rfl⟩ := is
       obtain ⟨first, rfl, first_is⟩ := ih inner
-      exact ⟨_ :: (first ++ [_, _, _, _]), by simp, .listed known some_item size first_is⟩
+      exact ⟨_ :: (first ++ [_, _, _, _]), by simp, .listed known some_item size (.fitted fits first_is)⟩
     · split at h <;> try cases h
       next known closing based =>
       split at h <;> try cases h
@@ -850,10 +866,10 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       next given =>
       split at h <;> cases h
       next is =>
-      obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := is
+      obtain ⟨fits, rfl, rfl, rfl, rfl⟩ := is
       obtain ⟨first, rfl, first_is⟩ := ih inner
       obtain ⟨used, rfl, compiled⟩ := ih given
-      exact ⟨first ++ .LOCAL_SET _ :: .LOCAL_GET _ :: .STRUCT_GET none _ 1 :: (used ++ [_, _, _]), by simp, .apply first_is known closing unused inside fresh compiled⟩
+      exact ⟨first ++ .LOCAL_SET _ :: .LOCAL_GET _ :: .STRUCT_GET none _ 1 :: (used ++ [_, _, _]), by simp, .apply first_is known closing unused inside fresh (.fitted fits compiled)⟩
     · split at h
       · next known =>
         split at h <;> try cases h
@@ -871,8 +887,10 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
         split at h <;> cases h
         next is =>
         subst is
+        split at known <;> try cases known
+        next fits =>
         obtain ⟨first, rfl, first_is⟩ := own_ih inner
-        exact ⟨first ++ [_], by simp, .helped (.fitted _ Ty.fits_plain first_is) known⟩
+        exact ⟨first ++ [_], by simp, .helped (.fitted fits first_is) known⟩
       · next inner _ =>
         split at h <;> try cases h
         next known =>
@@ -883,7 +901,7 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
         cases is
         obtain ⟨first, rfl, first_is⟩ := own_ih inner
         rw [after_code_is head]
-        exact ⟨first ++ [_], by simp, .worded (types ▸ .fitted _ Ty.fits_plain first_is) known⟩
+        exact ⟨first ++ [_], by simp, .worded (types ▸ .widened _ Ty.fits_plain first_is) known⟩
       · next inner known =>
         split at h <;> try cases h
         next is =>
@@ -892,7 +910,7 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
         obtain ⟨types, l_unused, r_unused, o_unused, sizes, apart⟩ := is
         obtain ⟨first, rfl, first_is⟩ := own_ih inner
         rw [after_row_is left]
-        exact ⟨first ++ row_code _ _ _ _ _, by simp, .row (types ▸ .fitted _ Ty.fits_plain first_is) known l_unused r_unused o_unused sizes apart⟩
+        exact ⟨first ++ row_code _ _ _ _ _, by simp, .row (types ▸ .widened _ Ty.fits_plain first_is) known l_unused r_unused o_unused sizes apart⟩
       next inner known =>
       split at h <;> try cases h
       next none_fails =>
@@ -922,9 +940,9 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
         next found =>
         have is := List.find?_some found
         simp only [decide_eq_true_eq] at is
-        obtain ⟨rfl, rfl⟩ := is
+        obtain ⟨fits, rfl⟩ := is
         obtain ⟨first, rfl, first_is⟩ := ih inner
-        exact ⟨first ++ [_], by simp, .call first_is (List.mem_of_find?_eq_some found)⟩
+        exact ⟨first ++ [_], by simp, .call (.fitted fits first_is) (List.mem_of_find?_eq_some found)⟩
       · next inner =>
         split at h <;> try cases h
         next found =>
@@ -933,9 +951,9 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
         obtain ⟨rfl, same⟩ := hands
         have is := List.find?_some found
         simp only [decide_eq_true_eq] at is
-        obtain ⟨rfl, rfl⟩ := is
+        obtain ⟨fits, rfl⟩ := is
         obtain ⟨first, rfl, first_is⟩ := ih inner
-        exact ⟨first ++ [_], by simp, .hand first_is (List.mem_of_find?_eq_some found) same⟩
+        exact ⟨first ++ [_], by simp, .hand (.fitted fits first_is) (List.mem_of_find?_eq_some found) same⟩
     · cases h
 
 theorem reads_compiled : ∀ fuel, Reads m size gives (reads m size gives fuel) := by
@@ -1313,7 +1331,7 @@ theorem compiles_carries {heap : Heap functions} (check : compiles program place
     next one after read =>
     obtain ⟨used, same, compiled⟩ := reads_compiled _ read
     rw [List.append_nil] at same; subst same
-    exact ⟨address, callee, body, f.typeidx_, f.locals, f.body, takes, given, at_address, found, code, home, type, size, count, some_values, defined, parameters, few, one.plain, after, right, by rw [count]; exact .fitted _ Ty.fits_plain compiled⟩
+    exact ⟨address, callee, body, f.typeidx_, f.locals, f.body, takes, given, at_address, found, code, home, type, size, count, some_values, defined, parameters, few, one.plain, after, right, by rw [count]; exact .widened _ Ty.fits_plain compiled⟩
   applied key made known := by
     rw [show (moduleOf program places entries).closures = places.closures from rfl] at known
     have right := check
@@ -1354,7 +1372,7 @@ theorem compiles_carries {heap : Heap functions} (check : compiles program place
       obtain ⟨address', callee', takes', given', at_address', found', code', home', type', size', count', _⟩ := installed _ _ _ (found_in is_own)
       rw [kept]
       exact ⟨own.place, address', callee', body, g.typeidx_, takes', given', _, g.locals, _, by rw [code, all_alike_is same, ← no_locals], at_address', found', home', type', by omega, by rw [size', own_gives],
-        by rw [code', ← after_code_is left], defined, parameters, sizes, small, apart, by rw [count']; exact inside, _, _, right, by rw [count']; exact .fitted _ Ty.fits_plain compiled⟩
+        by rw [code', ← after_code_is left], defined, parameters, sizes, small, apart, by rw [count']; exact inside, _, _, right, by rw [count']; exact .widened _ Ty.fits_plain compiled⟩
 
 rests_on compiles_carries
 end Language.Wasm

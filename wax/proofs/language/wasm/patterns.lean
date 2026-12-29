@@ -703,10 +703,18 @@ theorem taken_holds {pattern : Pattern} (stands : Stands heap s type (.case word
   cases stands with
   | boxed _ _ _ plain inner => rcases plain with rfl | rfl <;> cases inner
   | narrow is => exact is.elim
-  | case known' _ _ count =>
+  | present refers inner => cases inner with
+    | present => cases refers
+    | boxed => cases refers
+    | narrow => cases refers
+    | case known' _ _ count => exact all_there known known' count ⟨right.1, List.all_eq_true.mpr right.2⟩
+  | case known' _ _ count => exact all_there known known' count ⟨right.1, List.all_eq_true.mpr right.2⟩
+where
+  all_there {made made' : Shape} {parts : List Value} {patterns : List Pattern} {word : String} (known : heap.cases.lookup word = some made) (known' : heap.cases.lookup word = some made') (count : parts.length = made'.parts.length)
+      (right : patterns.length = made.parts.length ∧ patterns.all Pattern.fits_any = true) : ((Pattern.case word patterns).held (.case word parts)).isSome := by
     cases known.symm.trans known'
     simp only [Pattern.held, ite_true]
-    exact all_any_hold (List.all_eq_true.mpr right.2) (right.1.trans count.symm)
+    exact all_any_hold right.2 (right.1.trans count.symm)
 theorem covers_holds {pattern : Pattern} (stands : Stands heap s type value [v]) (covered : covers heap.cases taken pattern type = true) (left : ∀ word ∈ taken, ∀ parts, value ≠ .case word parts) :
     (pattern.held value).isSome := by
   unfold covers at covered

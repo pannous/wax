@@ -53,8 +53,8 @@ def first (kind : Label → Option α) : List Label → Option (Nat × α)
     | some known => some (0, known)
     | none => (first kind labels).map fun (place, known) => (place + 1, known)
 
-/-- A type, or none where the code never gets there. -/
-def Ty.or_never (type one : Ty) : Prop := one = type ∨ one = .never
+/-- A type whose values are all of this one, or none where the code never gets there. -/
+def Ty.or_never (type one : Ty) : Prop := one.fits type ∨ one = .never
 
 /-- An arm of a match: the jumps and the names its result is compiled with, and that. -/
 structure Arm where
@@ -150,7 +150,7 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       Compiled m size gives last labels slots (form :: next :: forms) (type :: types) (one ++ rest) after
   | number : word.toBitVec.toInt = n → Small n → n.natAbs < 2 ^ bits → Compiled m size gives last labels slots [.number n] [.small bits] [.CONST (.I64 word)] slots
   /-- its values are also of any wider type -/
-  | fitted (wider : Ty → Ty) : (∀ type : Ty, type.fits (wider type)) → Compiled m size gives last labels slots forms types code after → Compiled m size gives last labels slots forms (types.map wider) code after
+  | fitted : Ty.all_fit types more → Compiled m size gives last labels slots forms types code after → Compiled m size gives last labels slots forms more code after
   | constant : m.constant key = some form → Compiled m size gives false labels slots [form] [type] code slots → Compiled m size gives last labels slots [.call key []] [type] code slots
   /-- a constant kept where it was computed first -/
   | kept {result : Option valtype} : keep ∈ m.kept → numbered m fuel [] form = some keep.value → result.toList.length = 1 → Compiled m size gives false (.arm :: labels) slots [form] [kept_type keep.value] code after →
@@ -252,12 +252,14 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | letter : Compiled m size gives false labels slots forms [.text, .int] code after → m.spelling = some made → after.unused t → after.unused i → t.toNat < size ∧ i.toNat < size → t ≠ i →
       Compiled m size gives last labels slots [.prim "array.get_u" forms] [.small 8] (code ++ letter_code made t i) after
   /-- a value that may be missing: missing, there, whether it is there, and the value there; a type whose values are always there asks nothing -/
-  | absent : m.boxes.lookup item = some box → Compiled m size gives last labels slots [.nothing] [.optional item] [.REF_NULL none_type] slots
+  | absent : Compiled m size gives last labels slots [.nothing] [.optional item] [.REF_NULL none_type] slots
   | boxed : Compiled m size gives false labels slots [form] [item] code after → m.boxes.lookup item = some box → item = .int ∨ item = .truth →
       Compiled m size gives last labels slots [.prim "box" [form]] [.optional item] (code ++ [.STRUCT_NEW box]) after
   | missing : Compiled m size gives false labels slots [form] [.optional item] code after → Compiled m size gives last labels slots [.prim "ref.is_null" [form]] [.truth] (code ++ [.REF_IS_NULL]) after
-  | opened : Compiled m size gives false labels slots [form] [.optional item] code after → m.boxes.lookup item = some box →
+  | opened : Compiled m size gives false labels slots [form] [.optional item] code after → m.boxes.lookup item = some box → item = .int ∨ item = .truth →
       Compiled m size gives last labels slots [.prim "optional_value" [form]] [item] (code ++ [.REF_AS_NON_NULL, .STRUCT_GET none box 0]) after
+  | found : Compiled m size gives false labels slots [form] [.optional item] code after → item.refers = true →
+      Compiled m size gives last labels slots [.prim "optional_value" [form]] [item] (code ++ [.REF_AS_NON_NULL]) after
   | there : Compiled m size gives false labels slots [form] [type] code after → type ≠ .nothing → (∀ item, type ≠ .optional item) → Compiled m size gives last labels slots [.prim "optional_value" [form]] [type] code after
   /-- an int's lower half, as the memory and the host take it -/
   | narrowed : Compiled m size gives false labels slots [form] [.int] code after → Compiled m size gives last labels slots [form] [.narrow] (code ++ [narrow]) after
@@ -275,7 +277,7 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       Compiled m size gives last labels slots [.call key forms] [type] code after
   | call : Compiled m size gives false labels slots forms signature.takes code after → signature ∈ m.functions key →
       Compiled m size gives last labels slots [.call key forms] [signature.gives] (code ++ [.CALL signature.place]) after
-  | hand : Compiled m size gives false labels slots forms signature.takes code after → signature ∈ m.functions key → signature.gives = gives →
+  | hand : Compiled m size gives false labels slots forms signature.takes code after → signature ∈ m.functions key → signature.gives.fits gives →
       Compiled m size gives true labels slots [.call key forms] [.never] (code ++ [.RETURN_CALL signature.place]) after
 
 variable {functions : Array funcinst} {heap : Heap functions}
@@ -389,12 +391,18 @@ theorem Compiled.grows (h : Compiled m size gives last labels slots forms types 
   | choose _ _ _ _ _ _ ih _ _ => exact ih
   | apply _ _ _ _ _ _ _ ih _ => exact ih
   | count _ _ _ _ _ _ ih _ => exact ih
-  | row _ _ _ _ _ _ _ ih | bare _ _ _ ih | fitted _ _ _ ih => exact ih
+  | row _ _ _ _ _ _ _ ih | bare _ _ _ ih | fitted _ _ ih => exact ih
   | numbering _ _ ih | narrowed _ ih | crossed _ _ ih | helped _ _ ih | counted _ ih | listed _ _ _ _ ih | equal _ _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
-  | raise _ _ ih | same _ _ ih | joined _ _ ih | boxed _ _ _ ih | missing _ ih | opened _ _ ih | there _ _ _ ih => exact ih
+  | raise _ _ ih | same _ _ ih | joined _ _ ih | boxed _ _ _ ih | missing _ ih | opened _ _ _ ih | found _ _ ih | there _ _ _ ih => exact ih
   | word _ _ ih | worded _ _ ih | reread _ ih | small _ _ _ ih | letters _ _ ih | letter _ _ _ _ _ _ ih => exact ih
   | call _ _ ih => exact ih
   | _ => exact id
+
+/-- Each value seen as one of the wider type. -/
+theorem Compiled.widened (wider : Ty → Ty) (fits : ∀ type : Ty, type.fits (wider type)) (h : Compiled m size gives last labels slots forms types code after) : Compiled m size gives last labels slots forms (types.map wider) code after :=
+  .fitted (Ty.all_fit_map fits types) h
+theorem Compiled.one_fits (h : Compiled m size gives last labels slots forms [type] code after) (fits : type.fits wider) : Compiled m size gives last labels slots forms [wider] code after :=
+  .fitted (show Ty.all_fit [type] [wider] from ⟨fits, trivial⟩) h
 
 variable {program : Program}
 
