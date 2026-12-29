@@ -20,11 +20,11 @@ def withoutPlaces (name : String) : String :=
 open Lean Elab Term Meta in
 elab "wax " wanted:str : term => do
   let environment ← getEnv
-  let fitting := environment.constants.map₂.toList.filterMap fun (name, _) =>
+  let fitting := environment.constants.fold (init := ([] : List (Name × Bool))) fun found name _ =>
     match name with
     | .str (.str .anonymous "Wax") own =>
-      if withoutPlaces own == wanted.getString then some (name, own != wanted.getString) else none
-    | _ => none
+      if withoutPlaces own == wanted.getString then (name, own != wanted.getString) :: found else found
+    | _ => found
   -- a declaration carries its place; the bare word beside it, `axiom «Level» : Sort 1`, only names it
   let placed := fitting.filter (·.2)
   match (if placed.isEmpty then fitting else placed).map (·.1) with
