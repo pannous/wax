@@ -321,7 +321,7 @@ instance_ran(linker: int, context: int, module: int, importer: text, main: bool)
 	item = host_block(EXTERN_BYTES)
 	names = if main then [RUN_NAME, MAIN_NAME] else [INIT_NAME]
 	if not names.any(name => export_found(context, instance, name, item)) { return instance }
-	error = wasmtime_func_call(context, item + EXTERN_VALUE_OFFSET, 0, 0, 0, 0, trap_at)
+	error = called(context, item, trap_at)
 	if raise_said(context, instance, trap_at) or failed(error, trap_at) then 0 else instance
 }
 /* Whether the call that ended with the trap raised: the raise's text is written by the program, which ends with its
@@ -338,12 +338,14 @@ raise_said(context: int, instance: int, trap_at: int) as bool := {
 	ending = host_block(EXTERN_BYTES)
 	if not export_found(context, instance, UNCAUGHT_NAME, ending) { return no }
 	set_long_at(trap_at, 0)
-	failed(wasmtime_func_call(context, ending + EXTERN_VALUE_OFFSET, said, 1, 0, 0, trap_at), trap_at)
+	failed(called(context, ending, trap_at, said, 1), trap_at)
 }
 raised_call(frame: int) as RaisedCall := {
 	name = wasmtime_frame_func_name(frame)
 	RaisedCall(wasm_frame_func_index(frame) % INDEX_RANGE, if name == 0 then "" else vector_text(name), wasm_frame_func_offset(frame))
 }
+# the function in the extern at `item` called with the `count` values at `given`, giving none: wasmtime's error, a trap at trap_at
+called(context: int, item: int, trap_at: int, given: int = 0, count: int = 0) as int := wasmtime_func_call(context, item + EXTERN_VALUE_OFFSET, given, count, 0, 0, trap_at)
 # whether the instance exports that name, its item written at `item`
 export_found(context: int, instance: int, name: text, item: int) as bool := wasmtime_instance_export_get(context, instance, name, byte_count(name), item) % BOOL_BYTE != 0
 /* each module the module imports by a .wasm name (`use "m.wasm"`) the linker holds no instance of yet run and kept in
@@ -377,7 +379,7 @@ imported_modules(module: int) as list<text> := {
 finisher_kept(context: int, instance: int) as int := {
 	global finisher_count
 	item = finishers + EXTERN_BYTES * finisher_count
-	if finisher_count < FINISHERS and wasmtime_instance_export_get(context, instance, FINISHED_NAME, byte_count(FINISHED_NAME), item) % BOOL_BYTE != 0 {
+	if finisher_count < FINISHERS and export_found(context, instance, FINISHED_NAME, item) {
 		global finishing = context
 		global finisher_count = finisher_count + 1
 	}
@@ -391,7 +393,7 @@ each_finished() := {
 	i = 0
 	while i < finisher_count {
 		trap_at = host_block(8)
-		error = wasmtime_func_call(finishing, finishers + EXTERN_BYTES * i + EXTERN_VALUE_OFFSET, 0, 0, 0, 0, trap_at)
+		error = called(finishing, finishers + EXTERN_BYTES * i, trap_at)
 		if failed(error, trap_at) { ended(run_status()) }
 		if error == 0 { i += 1 }
 	}
@@ -515,7 +517,7 @@ laws_ran(module: int, path: text, output: text) as list<text> := {
 	trap_at = host_block(8)
 	trapped: list<text> = []
 	for name in names {
-		if wasmtime_instance_export_get(context, instance, name, byte_count(name), item) % BOOL_BYTE == 0 {
+		if not export_found(context, instance, name, item) {
 			raise "law export ${name} is listed by the module but not found in its instance"
 		}
 		if law_trapped(context, item, trap_at) { trapped += [trap_verdict(long_at(trap_at))] }
@@ -549,7 +551,7 @@ law_trapped(context: int, item: int, trap_at: int) as bool := {
 	time_cap_begun(context)
 	set_long_at(trap_at, 0)
 	# the law's verdict says it, trap_verdict
-	failed(wasmtime_func_call(context, item + EXTERN_VALUE_OFFSET, 0, 0, 0, 0, trap_at), trap_at, quiet: yes)
+	failed(called(context, item, trap_at), trap_at, quiet: yes)
 }
 # Return a new path in the temporary folder from the template.
 temporary_path(template: text) as text := temporary_folder() + template

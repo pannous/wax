@@ -161,12 +161,10 @@ packages_used(file: text, seen: list<text>) as list<text> := {
 		written = COMMENT_MARKS.fold(line[#USE_HEAD ..], (rest, mark) => rest.split(" " + mark)#1).trim()
 		words = written.split(" ")
 		if written.starts_with("\"") {
-			used = used_path(file, written.replace("\"", ""))
-			if used.ends_with(SOURCE_ENDING) and exists(used) { needed += packages_used(used, seen) }
+			needed += packages_within(used_path(file, written.replace("\"", "")), seen)
 		}
 		else if words#1.contains(".") {
-			used = dotted_module(words#1.split("."), Empty, file)
-			if exists(used) and not used.starts_with(library_of(program.folder)) { needed += packages_used(used, seen) }
+			needed += packages_within(dotted_module(words#1.split("."), Empty, file), seen)
 		}
 		else if words#1 matches PACKAGE_NAME and not (UNBUILT_SCOPES + [text(Folder)]).contains(words#1) {
 			found = modules_found(words#1, file)
@@ -174,11 +172,13 @@ packages_used(file: text, seen: list<text>) as list<text> := {
 				if #words == 1 { needed += [words#1] }
 				else if VERSION_WORDS.contains(words#2) { raise "${file}: `${line.trim()}` names a version, which wax does not read here yet: write `use ${words#1}` and pin it in ${PINS_FILE}, `${words#1}: 1.0.0`" }
 			}
-			else if found#1.ends_with(SOURCE_ENDING) and not found#1.starts_with(library_of(program.folder)) { needed += packages_used(found#1, seen) }
+			else { needed += packages_within(found#1, seen) }
 		}
 	}
 	needed.unique
 }
+# the packages a file a `use` line leads to names, none of the library's own or of a compiled module
+packages_within(used: text, seen: list<text>) as list<text> := if used.ends_with(SOURCE_ENDING) and exists(used) and not used.starts_with(library_of(program.folder)) then packages_used(used, seen) else []
 # the packages of a program fetched, then those they use themselves; one the registry has not is refused by the compile, at its line
 program_fetched(file: text) := {
 	project = project_of(file)
