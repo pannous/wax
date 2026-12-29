@@ -46,6 +46,7 @@ MODULE_START = b"\0asm\x01\0\0\0"
 SESSION = re.compile(r"^Bearer warp\.[A-Za-z0-9_.-]+$")  # the hosting's own session: a GitHub token is refused unread
 NAME_PATTERN = re.compile(r"^[a-z0-9]([a-z0-9-]{0,25}[a-z0-9])?$")
 DEPLOY = "/native/deploy"
+ANYONE = "anyone"
 ASK = "/native/ask"
 UNIT = "wax-lambda@{}.service"
 REMOVAL = "wax-lambda-removal@{}.service"
@@ -206,11 +207,14 @@ class Hosting:
         try:
             with urllib.request.urlopen(request, timeout=10) as reply:
                 who = json.load(reply)
-                return {"id": who["id"], "login": who["login"]}
+                who = {"id": who["id"], "login": who["login"]}
         except urllib.error.HTTPError:
             raise Refusal(401, "log in with GitHub again")
         except (OSError, ValueError, KeyError):
             raise Refusal(502, "the login cannot be checked now")
+        if self.options.users != ANYONE and who["id"] not in self.options.users:
+            raise Refusal(403, f"{who['login']} is not among the accounts that may deploy here")
+        return who
 
     def program(self, name):
         with self.lock:
@@ -394,11 +398,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
     do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_OPTIONS = do_HEAD = handle_any
 
 
+def users_listed(words):
+    """the numbers of the GitHub accounts that may deploy; a login's name can pass to someone else, its number cannot"""
+    return ANYONE if words == ANYONE else {int(word) for word in words.split(",")}
+
+
 def options_given():
     options = argparse.ArgumentParser(description="hosted Wax programs")
     options.add_argument("--port", type=int, default=8891, help="the port on 127.0.0.1 the web server hands requests to")
     options.add_argument("--domain", required=True, help="programs answer at <name>.<domain>")
     options.add_argument("--identity", required=True, help="the login's /me, which says whose session it is")
+    options.add_argument("--users", required=True, type=users_listed, help=f"who may deploy: numbers of GitHub accounts, 1,2,3, or {ANYONE}")
     options.add_argument("--state", default="/var/lib/wax-lambda", help="where names and modules are kept")
     options.add_argument("--no-certificates", dest="certificates", action="store_false", help="ask for no page over TLS after a deploy")
     given = options.parse_args()
