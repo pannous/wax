@@ -1,0 +1,128 @@
+/* `wax deploy [--name <name>] [--address <https address>] app.wax`: the program compiled here into one module and sent to the
+   hosting service (web/hosting), which runs it under `wax --sandbox` at an address of its own; `wax deploy --remove <name>`
+   takes it away. The service knows people by the hosting's own GitHub login, which asks GitHub for no rights: its session,
+   never a GitHub token, is kept in a file only the user reads, one for each service, and goes to that service alone. */
+use os
+use file
+use path
+use process
+use json
+use regex
+use lib.host.native.platform
+
+DEPLOY_FILE := "lambda/command.wax"
+DEPLOY_USAGE := "wax deploy [--name <name>] [--address <https address>] <app.wax>  the program at an address of its own\nwax deploy --remove <name>  the program taken away"
+ANSWERS_MODULE := "/lambda/answers.wax"
+SERVICE := "https://lambda.pannous.com"
+NAME_OPTION := "--name"
+ADDRESS_OPTION := "--address"
+REMOVE_OPTION := "--remove"
+DEPLOY_PATH := "/native/deploy"
+# where the login page hands its session over: under a ticket this command made (the hosting's /auth/github and /ticket)
+LOGIN_ORIGIN := "https://warp.pannous.com"
+LOGINS_FOLDER := "~/.config/wax/logins"
+TICKET_BYTES := 16
+LOGIN_PAUSE_MS := 2000
+LOGIN_TRIES := 150
+# the web's encrypted scheme alone, and this machine itself, whose answers cross no network
+ENCRYPTED := "https://"
+OWN_MACHINE := "^http://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?$"
+# curl with no settings of the user's and no redirect followed, so a session reaches no other address
+CURL_ASKED := ["curl", "-q", "-sS", "--globoff", "--proto", "=http,https", "--max-time", "240", "-w", "\n%{http_code}"]
+OK_STATUS := 200
+LOGIN_NEEDED := 401
+PROGRAM_EXTENSION := ".wax"
+
+# what the service answered: its status and its JSON's fields
+class Said { status: int, fields: map<text, any> }
+asked(words: list<text>) as Said := {
+	lines = exec(CURL_ASKED + words).trim().split("\n")
+	Said(int(lines.last), try parse_json(lines[0 .. #lines - 2].join("\n")) catch { {} })
+}
+
+# the address without a slash at its end; one the session would cross a network to unencrypted is refused
+service_checked(address: text) as text := {
+	service = if address.ends_with("/") then address[0 .. #address - 2] else address
+	if not service.starts_with(ENCRYPTED) and not matches(service, OWN_MACHINE) { raise "wax deploy sends your login only over ${ENCRYPTED}, not to ${address}" }
+	service
+}
+# the file holding the login at the service, as the header line curl reads from it
+login_file(service: text) as text := home_expanded("${LOGINS_FOLDER}/${service.split("//").last.replace(":", "_")}")
+
+# the login by GitHub's page in the browser, waited for and kept
+logged_in(service: text) := {
+	ticket = random_bytes(TICKET_BYTES).map(byte => hex_pair(byte)).join("")
+	page = "${service}/auth/github?origin=${LOGIN_ORIGIN}&ticket=${ticket}"
+	print "log in with GitHub in your browser: ${page}"
+	run([if on_mac() then "open" else "xdg-open", page], merged: yes)
+	for turn in 1 to LOGIN_TRIES {
+		told = asked(["${service}/ticket?ticket=${ticket}"]).fields.get("login")
+		if told != ø {
+			login = told!["warpHosting"]
+			file = login_file(service)
+			command("umask 077 && mkdir -p ${quoted_path(dirname(file))} && : > ${quoted_path(file)}")
+			write(file, "Authorization: Bearer ${login["session"]}\n")
+			print "logged in as ${login["login"]}"
+			return
+		}
+		sleep_ms(LOGIN_PAUSE_MS)
+	}
+	raise "nobody logged in"
+}
+HEX := "0123456789abcdef"
+hex_pair(byte: int) as text := HEX[byte ÷ 16] + HEX[byte % 16]
+
+# a request the service answers to a user it knows, logging in where it knows none; its refusal raises
+asked_as_user(service: text, words: list<text>) as Said := {
+	file = login_file(service)
+	if not exists(file) { logged_in(service) }
+	said = asked(["-H", "@${file}"] + words)
+	if said.status == LOGIN_NEEDED {
+		logged_in(service)
+		said = asked(["-H", "@${file}"] + words)
+	}
+	if said.status != OK_STATUS { raise "${service} says: ${said.fields.get("error") ?? "status ${said.status}"}" }
+	said
+}
+
+# the program and the loop that answers its routes, one module at the path given
+hosted_module(program: text, folder: text) as text := {
+	source = "${folder}/app.wax"
+	write(source, "use ${show(library_folder() + ANSWERS_MODULE)}\nuse ${show(absolute_path(program))}\nroutes_answered()\n")
+	built = run([WAX_COMMAND, "build", "--wasm", source], merged: yes)
+	if built.status != 0 { raise built.out }
+	"${folder}/app.wasm"
+}
+deployed(service: text, name: text, program: text) := {
+	folder = temp_dir()
+	try {
+		module = hosted_module(program, folder)
+		said = asked_as_user(service, ["-H", "Content-Type: application/wasm", "--data-binary", "@${module}", "${service}${DEPLOY_PATH}?name=${name}"])
+		print "${said.fields["url"]}"
+	} finally command("rm -rf ${quoted_path(folder)}")
+}
+
+# the word after the option, ø where the option is not given
+word_after(arguments: list<text>, option: text) as text? := {
+	at = arguments.index_of(option)
+	if at == 0 or at == #arguments then ø else arguments#(at + 1)
+}
+deploy_command(arguments: list<text>) as int := {
+	service = service_checked(word_after(arguments, ADDRESS_OPTION) ?? SERVICE)
+	removed = word_after(arguments, REMOVE_OPTION)
+	if removed != ø {
+		asked_as_user(service, ["-X", "DELETE", "${service}${DEPLOY_PATH}?name=${removed!}"])
+		print "removed ${removed!}"
+		return 0
+	}
+	program = arguments.last ?? ""
+	if not program.ends_with(PROGRAM_EXTENSION) or not exists(program) {
+		print DEPLOY_USAGE
+		return 1
+	}
+	name = word_after(arguments, NAME_OPTION) ?? basename(program).replace(PROGRAM_EXTENSION, "").replace("_", "-")
+	deployed(service, name, program)
+	0
+}
+
+if program.file.ends_with(DEPLOY_FILE) { exit(deploy_command(args[1 ..])) }
