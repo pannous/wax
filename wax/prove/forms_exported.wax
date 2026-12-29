@@ -21,6 +21,8 @@ use extensions.extended
 use extensions.wasm.library
 use extensions.wasm.modules
 
+# the operation that gives a case's name
+CASE_NAME := "case_name"
 quoted(value: text) as text := "\"${value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")}\""
 bracketed(parts: list<text>) as text := "[${parts.join(", ")}]"
 listed(forms: list<Node>) as text := bracketed(forms.map(form_lean))
@@ -113,7 +115,7 @@ form_lean(form: Node) as text := match form {
 	Return(value) => ".give ${part(value)}"
 	Break() => ".leave"
 	Continue() => ".again"
-	Prim(operation, arguments) => if CaseNumber == text(operation) then numbered_lean(arguments#1) else if MAP_FIELDS.has(text(operation)) then ".get ${part(arguments#1)} ${quoted(MAP_LISTS#(MAP_FIELDS#text(operation) + 1))}" else ".prim ${quoted(text(operation))} ${listed(arguments)}"
+	Prim(operation, arguments) => if CaseNumber == text(operation) then by_case_lean(arguments#1, (case, place) => ".number ${place}") else if text(operation) == CASE_NAME then by_case_lean(arguments#1, (case, place) => ".text ${quoted(text(case_name(case)))}") else if BoxedTest == text(operation) then tested_lean(form, arguments#1) else if Cast == text(operation) then ".prim ${quoted(text(operation))} ${bracketed([form_lean(arguments#1), ".text ${quoted(type_text(type_of(form)))}"])}" else if MAP_FIELDS.has(text(operation)) then ".get ${part(arguments#1)} ${quoted(MAP_LISTS#(MAP_FIELDS#text(operation) + 1))}" else ".prim ${quoted(text(operation))} ${listed(arguments)}"
 	Text(value) => ".text ${quoted(value)}"
 	Number(value) => if value is int then ".number (${value})" else other("Number")
 	True => ".truth true"
@@ -122,11 +124,26 @@ form_lean(form: Node) as text := match form {
 	Symbol(name) => if is_case(form) then ".case ${word(form)} []" else if names_function(form) then function_value(form, []) else if definer_of(form) == ø then other("Symbol") else variable(form, ".name", ".shared")
 	_ => other("Node")
 }
-# A case's place among its enum's cases, as the match that gives it.
-numbered_lean(subject: Node) as text := {
-	cases = cases_of(record_named(records, type_of(subject)) ?? raise("a case number of no enum"))
+# What each of its enum's cases gives, by the case and its place among them, as the match that gives it.
+by_case_lean(subject: Node, given: (Node, int) -> text) as text := {
+	cases = cases_of(record_named(records, type_of(subject)) ?? raise("a case asked of no enum"))
 	patterns = cases.map(case => ".case ${quoted(place_key(case_name(case)))} ${bracketed(case_fields(case).map(field => ".any"))}")
-	".fits ${part(subject)} ${bracketed(patterns)} ${bracketed(((0) .. #cases).map(place => ".number ${place}"))}"
+	".fits ${part(subject)} ${bracketed(patterns)} ${bracketed(((0) .. #cases).map(place => given(cases[place], place)))}"
+}
+/* A test of the type a value any holds has: the value, then the sorts that pass, each by the word a value of it says of
+   itself: a class by its instances' word, an enum by its cases' words, any other type by its own. */
+tested_lean(form: Node, held: Node) as text := {
+	types = passing_types(fact_type(fact_of(form, TESTED))!, records.reads)
+	sorts = types.map(sorts_of)
+	if sorts.any(sort => sort == ø) { return other("Test of ${types.map(type => type_text(type)).join(" or ")}") }
+	".prim ${quoted(text(BoxedTest))} ${bracketed([form_lean(held)] + sorts.compact().flat_map(sort => sort.map(word => ".text ${quoted(word)}")))}"
+}
+# the words the values of a type say of themselves; ø where a value does not tell: a signature, a type of its own over a plain one
+sorts_of(type: Term) as list<text>? := {
+	record = record_named(records, type)
+	if record == ø { return if function_parts(type) == ø then [type_text(type)] else ø }
+	if boxed_word(type, records) != ø { return ø }
+	if cases_of(record!) is not empty then cases_of(record!).map(case => place_key(case_name(case))) else kin(record!, records).map(each => type_text(record_term(each)))
 }
 # whether the emitter keeps what a constant's body gives; a number or a literal text needs
 # no `.kept`: every computing gives the same one
