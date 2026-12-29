@@ -56,7 +56,7 @@ GRAPHEME_EXTENDING := [[0x300, 0x36F], [0x483, 0x489], [0x591, 0x5BD], [0x5BF, 0
    separators, the embeddings, the word joiner and invisible operators, and the byte order mark, each range its first
    and last code point */
 INVISIBLE := [[0x1, 0x1F], [0x7F, 0xA0], [0xAD, 0xAD], [0x1680, 0x1680], [0x2000, 0x200F], [0x2028, 0x202F], [0x205F, 0x2064], [0x3000, 0x3000], [0xFEFF, 0xFEFF]]
-HEX_DIGITS := chars("0123456789abcdef")
+HEX_DIGITS := walked("0123456789abcdef")
 /* the joiner after which the next character belongs to the grapheme too (👩‍💻), and the regional indicators two of
    which make one flag (🇩🇪) */
 ZERO_WIDTH_JOINER := 0x200D
@@ -189,7 +189,7 @@ slice(t: text, r: Range) as text := {
 # a text's parts before and after a piece's first place, none where it holds none: `cut_once("a, b", ", ")` is ["a", "b"]
 cut_once(t: text, piece: text) as list<text> := if piece == "" then [t, ""] else if not t.contains(piece) then [] else [t.split(piece)#1, t.split(piece)[1 ..].join(piece)]
 # a text whose characters all pass a test, ø where one fails or there is none
-made_of(t: text, test: (text) -> bool) as text? := if t != "" and chars(t).all(test) then t else ø
+made_of(t: text, test: (text) -> bool) as text? := if t != "" and walked(t).all(test) then t else ø
 # what counting a text counts (wiki/char.md): `count bytes of: "aβc"` is 4, `count chars of: "aβc"` is 3
 enum CountUnit { bytes, chars }
 count(unit: CountUnit, of: text) as int := match unit { CountUnit.bytes: byte_count(of); CountUnit.chars: #of }

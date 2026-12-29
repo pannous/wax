@@ -25,6 +25,7 @@ check("a sum past 64 bits keeps its check", lines_with(checked("check_past_word"
 check("a value computed to meet its result's condition leaves its function Pure", ran("check_pure", "type positive = int where it > 0\ng(): positive ! Pure := 3\nprint g()"), "3")
 # the proved build mode runs a program only once every condition its types leave is proved (wiki/cli.md "Build modes")
 check("wax proved runs a program whose conditions are all proved", said([script.wax, "proved", written("proved_runs", "f(x: int where it > 0): int := x * 2\nprint f(3)")]), "6")
+check("wax proved runs a program that shows texts in a list and a map", said([script.wax, "proved", written("proved_shown_texts", "print [\"a\", \"b\"]\nages = {\"Ann\": 3}\nprint ages")]), "[\"a\", \"b\"]\n{Ann: 3}")
 check("wax proved refuses a program with a condition left to the run", refused_by(said([script.wax, "proved", written("proved_refuses", "n = 3\nx: int where it > 0 = n\nprint x")])), "refused by unproved condition")
 check("wax proved hands the program its arguments", said([script.wax, "proved", written("proved_arguments", "f(x: int where it > 0): int := x * 2\nprint f(3) + #args"), "a", "b"]), "8")
 # a proved law is a fact the checks use (wiki/type.md "Proved or checked" 2)
