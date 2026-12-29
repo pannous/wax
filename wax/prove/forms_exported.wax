@@ -25,7 +25,7 @@ use extensions.wasm.modules
 
 # the operation that gives a case's name
 CASE_NAME := "case_name"
-quoted(value: text) as text := "\"${value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")}\""
+quoted(value: text) as text := "\"${value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")}\""
 bracketed(parts: list<text>) as text := "[${parts.join(", ")}]"
 listed(forms: list<Node>) as text := bracketed(forms.map(form_lean))
 word(case: Node) as text := quoted(place_key(definer_of(case)!))
