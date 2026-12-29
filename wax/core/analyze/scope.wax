@@ -294,10 +294,10 @@ word_known(type: Node, scope: Scope) as Node := {
 	if names_type_word(name, type, scope) or scope.standard.has(name) { return type }
 	undefined_refused(standard_word_bound(word, scope))
 }
-/* a type only one standard module defines, `u32`, or among a type's parts, `list<u32>`, brings that module, as its
-   functions do (wiki/use.md) */
+/* a type a standard module defines, `u32`, or among a type's parts, `list<u32>`, brings the modules that have its word,
+   as a call does (wiki/use.md) */
 type_brought(type: Node, scope: Scope) as Node := match type {
-	Symbol(name) => if #(scope.standard.get(name) ?? []) == 1 and not names_type_word(name, type, scope) then standard_word_bound(type, scope) else type
+	Symbol(name) => if scope.standard.has(name) and not names_type_word(name, type, scope) then standard_word_bound(type, scope) else type
 	List(items, bracket, separator) => with_items(type, items.map(item => type_brought(item, scope)))
 	Key(head, Op.None, parts) => refitted(Key(head, Op.None, type_brought(parts, scope)), type)
 	_ => type

@@ -10,3 +10,7 @@ many: list<u32> = [1, 2]
 check("so does a list's items'", #many, 2)
 through: uu = 5
 check("so does a type a used file's rule writes", through + 1, 6)
+doubled(d: Duration) := Duration(d.ms * 2)
+check("so does a class whose name another module gives a function too", doubled(Duration("3h")) as text, "6h")
+counted(ds: list<Duration>) := #ds
+check("and a list of that class nothing else names", counted([]), 0)
