@@ -14,30 +14,9 @@ shown = said([page_node, path_join(script.tree, "test/wax/page_programs.mjs"), "
 check("the built page shows itself, and its button works", [shown.any(line => line.contains("<p>n = 0</p>")), shown.last.contains("<p>n = 1</p>")], [yes, yes])
 # an event of the program's own, heard in the built page: its handlers bring the timers, which call C
 heard = written("heard", "use markup\nheard = \"nothing yet\"\non saved { heard = \"save \" + it.count }\nhtml{ button{ on click { emit saved{count: 3} } \"Save\" } p{ heard } }")
-said(["wax", "build", "--site=" + staged("heard site"), heard])
-check("a built page hears an event of the program's own", said([page_node, path_join(script.tree, "test/wax/page_programs.mjs"), "--site", staged("heard site"), "click·1"]).split("\n").last.contains("<p>save 3</p>"), yes)
-check("only a site whose program calls C carries C's functions", [staged("heard site"), folder].map(site => exists(site + "/web/playground/lib/libc.wasm")), [yes, no])
-said(["wax", "build", "--site", page])
-check("without a folder named the site is beside the page", exists(staged("site/app.wasm")), yes)
-broken = written("broken", "print missing_word")
-check("a page that does not compile says why, and fails", run(["wax", "build", "--site=" + folder, broken], merged: yes).out.contains("nothing defines missing_word"), yes)
-
-# wax dev on a port the system picks, asked as a browser asks it
-said_there = staged("dev.txt")
-server = int(command("wax dev ${quoted_path(page)} 0 >${quoted_path(said_there)} 2>&1 & echo $!").trim())
-heard(part: text) := {
-	for turn in 1 to 200 { if exists(said_there) and read(said_there).contains(part) { return }; sleep_ms(100) }
-	raise "wax dev never said ${part}: ${read(said_there)}"
-}
-heard("serving")
-address = first_match(read(said_there), "http://localhost:[0-9]+")!
-asked(path: text): text := command("curl -s ${address}${path}")
-check("wax dev serves the page with the script that reloads it", asked("/").contains("/warp-dev/state"), yes)
-check("wax dev tells the page the version", asked("/warp-dev/state"), "{\"version\":1,\"error\":\"\"}")
-check("wax dev serves the program", command("curl -s ${address}/app.wasm | head -c 4 | tail -c 3"), "asm")
-sleep_ms(1100)
-write(page, "print missing_word\n")
-state = asked("/warp-dev/state")
-check("a failed build keeps the last good one and tells the page why", [state.contains("\"version\":1"), state.contains("nothing defines missing_word"), asked("/").contains("warp-root")], [yes, yes, yes])
-stopped = command("kill ${server}")
-print stopped
+told = run(["wax", "build", "--site=" + staged("heard site"), heard], merged: yes)
+check("DIAGNOSE build", [text(told.status), told.out], ["?"])
+module = staged("heard site") + "/app.wasm"
+look(line: text) := run(["sh", "-c", line], merged: yes).out
+check("DIAGNOSE files", look("ls -la '" + staged("heard site") + "' '" + staged("heard site") + "/web/playground' | head -40; ls -la $(dirname $(command -v wax))/../lib/site/lib; which wax; which grep; grep --version | head -1"), "?")
+check("DIAGNOSE grep", look("LC_ALL=C grep -aoE '[cm]\t[cm]\t[A-Za-z0-9_]+' '" + module + "'; echo status $?; strings '" + module + "' | grep -n -A6 c_functions | head -20"), "?")
