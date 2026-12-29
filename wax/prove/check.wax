@@ -10,6 +10,7 @@ use core.analyze.dispatch
 use core.analyze.terms
 use core.emit.erasure
 use kernel.forms
+use core.bindings
 use core.stage
 use core.errors
 use types.questions
@@ -26,6 +27,17 @@ obligation_proved(obligation: Obligation, at: int) as bool := {
 	type = obligation.function_type ?? return no
 	value = obligation.value ?? return no
 	statement_proved(TYPES.environment, "${OBLIGATION_LAW}${at}", law_statement(TYPES.environment, type, value, []))
+}
+
+/* An obligation is listed at the lines of the program that leave it: one inside a function of the language, `char(t)`, at
+   each call of it the program writes, `line as char`; at its own line where the program writes none. */
+left_lines(obligation: Obligation, program: Block, wax_folder: text) as list<text> := {
+	inside = (n: Node) => of_language(file_of(n) ?? "", wax_folder)
+	if not inside(obligation.argument) { return [obligation.line] }
+	# a narrowing's function, which typing writes once for all who share it, has a name of no file
+	holding = statements_in(program).filter(statement => statement is Define and inside(defined_name(statement)) and nodes_in(statement).any(n => same_declaration(obligation.argument, n))).map(function_key)
+	calls = nodes_in(program).filter(n => n is Call and not inside(n) and fails(n, holding))
+	if calls is empty then [obligation.line] else calls.map(call => obligation_said(call, obligation.type))
 }
 
 /* A proof whose code may fail, `assert(c)`, proves c only by running: the call, as written, is a condition left to
@@ -51,7 +63,7 @@ try {
 		}
 	}
 	proved = (1 to #obligations).map(at => obligations#at.settled or obligation_proved(obligations#at, at))
-	left = ((1 to #obligations).filter(at => not proved#at).map(at => obligations#at.line) + proofs_run(typed.front.typed)).unique
+	left = ((1 to #obligations).filter(at => not proved#at).flat_map(at => left_lines(obligations#at, typed.front.typed, arguments.wax_folder)) + proofs_run(typed.front.typed)).unique
 	# a theorem the program leaves open proves none of the conditions it is built without
 	unmet = left + laws.filter(law => is_unproven(law.proof)).map(law => "the theorem ${law.name} is ${UNPROVEN_WORD}")
 	if arguments.strict and unmet is not empty { raise UNPROVED_CONDITION + unmet#1 }
