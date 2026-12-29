@@ -119,7 +119,7 @@ theorem runtime_returned {gives : Ty} {inner : State} {body : Form} {good : List
       ⟨⟨⟨ready'', fun _ _ h => h, fun _ _ h => h, fun _ _ h _ => h, fun _ _ h => h⟩, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ _ _ => rfl⟩, fun _ is => is.as rfl rfl⟩
     have numbers : ∀ word n, (machine (layout := layout) (functions := functions) (first := first) kept apart).holds s word n → (machine (layout := layout) (functions := functions) (first := first) kept apart).holds t'.turned word n :=
       fun word n holds => holds.imp id fun ⟨place, at_, there⟩ => ⟨place, at_, (List.getElem?_append_left (List.getElem?_eq_some_iff.mp there).1).trans there⟩
-    have texts : ∀ v x, s.spells v x → t'.turned.spells v x := fun v x is => (spares.texts v x is.turned).turned
+    have texts : ∀ v x, layout.spells s v x → layout.spells t'.turned v x := fun v x is => (spares.texts v x is.turned).turned
     have globals' : ∀ address, mine.has address → t'.turned.GLOBALS[address]? = s.GLOBALS[address]? := fun address own => spares.globals address (apart address own)
     have all : ∀ n ∈ s.ints ++ more, n ∈ kept := fun n member => by
       rcases List.mem_append.mp member with old | added
@@ -137,23 +137,22 @@ theorem runtime_returned {gives : Ty} {inner : State} {body : Form} {good : List
         rw [seen, ← same] at now
         exact now.as rfl rfl⟩, right, (stands_alike (one := runtime_from s.turned) (two := runtime) rfl stands).later quiet.later, h⟩
   · exact absurd (is_value) (fell.no_value _)
-/-- A call of one of the runtime's words with two of the program's ints comes to what its forms do with them; the program's own things stay as they
-    are, and of the big ints it keeps there is at most the result more. -/
-theorem runtime_called {address : funcaddr} {signature : Signature} (allowed : Allowed kept) (carries : ∀ start, Carries Kernel.inWords functions m (layout.heap (runtime_from (mine := mine) (other := other) (functions := functions) (first := first) start)) signatures)
-    (known : signature ∈ signatures.functions key) (takes : signature.takes = [.int, .int]) (at_address : m.FUNCS[signature.place.toNat]? = some address) {good : List Int → Value → Prop}
-    (does : ∀ {state bigs va vb}, Kernel.Numbering state bigs → bigs.length < 2 ^ 29 → Kernel.Stands bigs a va → Kernel.Stands bigs b vb →
-      Calls Kernel.inWords key [va, vb] state fun outcome after => ∃ value more, outcome = .value value ∧ Kernel.Numbering after (bigs ++ more) ∧ (∀ n ∈ more, inWord n = true ∨ n ∈ kept) ∧ good (bigs ++ more) value)
-    (short : d ≤ 2 ^ 62) (ready : (layout.heap (machine (functions := functions) (first := first) kept apart)).ready s) (one : (machine (layout := layout) (functions := functions) (first := first) kept apart).holds s u a) (two : (machine (layout := layout) (functions := functions) (first := first) kept apart).holds s v b)
-    (h : Within d (s, own) (under ++ pushed [int64 v, int64 u] ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) after outcome) :
+/-- A call of one of the runtime's functions with what stands for its forms' values comes to what its forms do with them; the program's own things stay as
+    they are, and of the big ints it keeps there are at most those the forms made more. -/
+theorem runtime_called {address : funcaddr} {signature : Signature} {values : List Value} {vs : List val} (allowed : Allowed kept) (carries : ∀ start, Carries Kernel.inWords functions m (layout.heap (runtime_from (mine := mine) (other := other) (functions := functions) (first := first) start)) signatures)
+    (known : signature ∈ signatures.functions key) (at_address : m.FUNCS[signature.place.toNat]? = some address) {good : List Int → Value → Prop}
+    (does : ∀ {state}, Kernel.Numbering state s.ints → s.ints.length < 2 ^ 29 →
+      Calls Kernel.inWords key values state fun outcome after => ∃ value more, outcome = .value value ∧ Kernel.Numbering after (s.ints ++ more) ∧ (∀ n ∈ more, inWord n = true ∨ n ∈ kept) ∧ good (s.ints ++ more) value)
+    (short : d ≤ 2 ^ 62) (ready : (layout.heap (machine (functions := functions) (first := first) kept apart)).ready s)
+    (stand : StandAll (layout.heap (runtime_from (mine := mine) (other := other) (functions := functions) (first := first) s.turned)) s.turned signature.takes values vs)
+    (h : Within d (s, own) (under ++ pushed vs ++ [.REF_FUNC_ADDR address]) (.CALL_REF type :: rest) after outcome) :
     ∃ (s' : Memory) (vs : List val) (value : Value), (layout.heap (machine (functions := functions) (first := first) kept apart)).Quiet s s' ∧ good s'.ints value ∧
       Stands (layout.heap (runtime (mine := mine) (other := other) (functions := functions) (first := first))) s'.turned signature.gives value vs ∧ Within d (s', own) (under ++ pushed vs) rest after outcome := by
   have few := Counts.few allowed ready.2.2
   obtain ⟨_, _, state, ready', held, numbering, _⟩ := id ready
-  obtain ⟨va, is_a, stands_a⟩ := word_read (numbers := runtime_from s.turned) (fun _ _ h => h) one
-  obtain ⟨vb, is_b, stands_b⟩ := word_read (numbers := runtime_from s.turned) (fun _ _ h => h) two
-  obtain ⟨function, last, out, defined, fits, ends, _, value, more, is_value, numbering', new, right⟩ := (does numbering few is_a is_b).ends
-  obtain ⟨body, defined', _, returned⟩ := (calls_meet (carries s.turned) d short).1 (state := state) (s := s.turned) (values := [va, vb]) (vs := [int64 v, int64 u]) known at_address
-    ⟨ready'.1, ready'.2.1, Spares.same⟩ (held_alike (one := runtime) (two := runtime_from s.turned) rfl held) (takes ▸ .cons (one := [int64 u]) (more := [int64 v]) stands_a (.cons (more := []) stands_b .nil)) h
+  obtain ⟨function, last, out, defined, fits, ends, _, value, more, is_value, numbering', new, right⟩ := (does numbering few).ends
+  obtain ⟨body, _, defined', ⟨_, _, rfl⟩, returned⟩ := (calls_meet (carries s.turned) d short).1 (called := .named key) (state := state) (s := s.turned) known at_address
+    ⟨ready'.1, ready'.2.1, Spares.same⟩ (held_alike (one := runtime) (two := runtime_from s.turned) rfl held) stand h
   cases defined.symm.trans defined'
   refine runtime_returned ?_ ready ⟨last, out, value, more, ends, is_value, numbering'.grown ⟨[], by simp⟩ rfl, new, right⟩ returned
   exact held.outside.as rfl rfl
@@ -223,8 +222,11 @@ theorem slow_is {row : Row} {signature : Signature} (allowed : Allowed kept) (ca
     (is : carried row = some key) {address : funcaddr} (at_address : m.FUNCS[signature.place.toNat]? = some address) (known : signature ∈ signatures.functions key) (takes : signature.takes = [.int, .int]) (gives : signature.gives = if row.compares then .truth else .int) :
     (layout.heap (machine (functions := functions) (first := first) kept apart)).Slow kept m row signature.place := by
   refine ⟨address, at_address, fun short ⟨asked, room⟩ ready one two h => ?_⟩
-  obtain ⟨s', vs, value, quiet, right, stands, h⟩ := runtime_called allowed carries known takes at_address (good := fun ints value => Answers ints value (row.gives _ _))
-    (fun numbering few is_a is_b => carried_does is allowed asked room (machine_has ready one) (machine_has ready two) numbering few is_a is_b) short ready one two h
+  obtain ⟨va, is_a, stands_a⟩ := word_read (kept := kept) (apart := apart) (numbers := runtime_from (Memory.turned _)) (fun _ _ h => h) one
+  obtain ⟨vb, is_b, stands_b⟩ := word_read (kept := kept) (apart := apart) (numbers := runtime_from (Memory.turned _)) (fun _ _ h => h) two
+  obtain ⟨s', vs, value, quiet, right, stands, h⟩ := runtime_called allowed carries known at_address (good := fun ints value => Answers ints value (row.gives _ _))
+    (fun numbering few => carried_does is allowed asked room (machine_has ready one) (machine_has ready two) numbering few is_a is_b) short ready
+    (takes ▸ .cons (one := [int64 _]) (more := [int64 _]) stands_a (.cons (more := []) stands_b .nil)) h
   rw [gives] at stands
   cases row <;> simp only [carried, reduceCtorEq] at is
   case below | not_above | above | not_below => cases right; cases stands; exact ⟨s', _, quiet, rfl, h⟩
