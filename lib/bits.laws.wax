@@ -1,0 +1,21 @@
+# The laws of the bits module (bits.wax), read by `wax verify`.
+use bits
+
+# a number's bytes, in either order, are the number again
+law big_read(n: int): bytes_int(int_bytes(n, 32), signed_number: yes) == signed(n, 32)
+law little_read(n: int): from_little_endian(little_endian(n, 4)) == low_bits(n, 32)
+law orders_mirrored(n: int): little_endian(n, 4) == big_endian(n, 4).reverse()
+law bytes_counted(n: int): #int_bytes(n, 16) == 2
+
+# a word turned one way and back is the word
+law turned_back(n: int): rotate_right(rotate_left(signed(n, 32), 5), 5) == signed(n, 32)
+law byte_turned_back(n: int): rotate_right(rotate_left(n, 3, 8), 3, 8) == low_bits(n, 8)
+
+# turning a word keeps its ones, and its other bits are the ones of its complement
+law turn_keeps_ones(n: int): popcount(rotate_left(n, 7)) == popcount(n)
+law ones_and_zeros(n: int): popcount(n) + popcount(-1 - n) == WORD_BITS
+
+# the low bits taken twice are taken once, and a signed byte keeps them
+law low_once(n: int): low_bits(low_bits(n, 8), 8) == low_bits(n, 8)
+law signed_keeps_bits(n: int): low_bits(signed(n, 8), 8) == low_bits(n, 8)
+law length_from_zeros(n: int): bit_length(n) + leading_zeros(n) == WORD_BITS
