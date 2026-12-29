@@ -164,7 +164,7 @@ theorem Prim.comes {name : String} {given : List Ty} {kind : Kind} {values : Lis
   | part =>
     obtain _ | ⟨one, _ | ⟨two, _ | ⟨three, _ | _⟩⟩⟩ := each
     cases one with | text a => cases two with | int start => cases three with | int stop =>
-    rw [show state.operate "text.view" [.text a, .int start, .int stop] = (state, match viewed a start stop with | some part => .value (.text part) | none => .stuck pastText) from rfl]
+    rw [show state.operate "text.view" [.text a, .int start, .int stop] = (state, match viewed a start stop with | some between => .value (.text between) | none => .stuck pastText) from rfl]
     split <;> first | exact inside.here (.text _) | trivial
   | digits =>
     obtain _ | ⟨one, _ | _⟩ := each

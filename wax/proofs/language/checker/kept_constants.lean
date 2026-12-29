@@ -195,7 +195,7 @@ theorem worded_like (name : String) (values : List Value) : EndsLike places (wor
 theorem of_word_itself (name : String) {values : List Value} (all : values.all Value.plain = true) : EndsLike places (of_word name values) (of_word name values) := by
   unfold of_word
   split
-  case h_6 => exact worded_like _ _
+  case h_7 => exact worded_like _ _
   all_goals first
     | exact .value (Like.itself rfl)
     | (split <;> first | exact .value (Like.itself rfl) | exact .stuck _ _)
