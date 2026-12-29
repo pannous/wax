@@ -68,7 +68,7 @@ theorem borders {state : State} (is : Language.Forms.outside state.world operati
 theorem past {state : State} (is : (Language.Forms.outside state.world operation values).2 = .stuck why) (which : why = pastWord ∨ why = pastMemory)
     (same : state.outgrown operation values = (match (Language.Forms.outside state.world operation values).2 with
       | .value (.int n) => decide (Language.Forms.leastUnsaidBits ≤ n.natAbs.log2)
-      | .stuck why => decide (why = Language.Forms.pastText ∨ why = pastWord ∨ why = pastMemory)
+      | .stuck why => decide (why = Language.Forms.pastText ∨ why = pastWord ∨ why = pastMemory ∨ why = Language.Forms.noMeaning)
       | _ => false) := by rfl) : state.outgrown operation values = true := by
   rw [same, is]; rcases which with rfl | rfl <;> simp
 

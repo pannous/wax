@@ -190,6 +190,33 @@ theorem Held.stored {objects : List Object} {s : Memory} {address : structaddr} 
     · have same : second.array = span.array := same
       rw [same, new_array] at is
       cases is; simpa using z
+
+/-- The last item of a list taken off: its place in the array stays as it was. -/
+theorem Held.popped {objects : List Object} {s : Memory} {address : structaddr} {place : Nat} {item : Ty} {items : List Value} {span : Span} {count : u32}
+    (held : Held heap objects globals world s) (ready : heap.ready s) (there : s.placed[place]? = some (address, .list item)) (object : objects[place]? = some (.list items)) (at_ : s.STRUCTS[address]? = some ⟨type, span.fields⟩)
+    (counted : count.toNat = items.length - 1) :
+    let after : Memory := { s with STRUCTS := s.STRUCTS.set! address ⟨type, { span with count }.fields⟩ }
+    heap.Later s after ∧ Held heap (objects.set place (.list items.dropLast)) globals world after := by
+  intro after
+  have spans : s.spans address span := ⟨type, at_⟩
+  have later : heap.Later s after := struct_later (kept := ⟨type, span.fields⟩) ready (List.mem_of_getElem? there) at_ _
+  have new : after.spans address { span with count } := ⟨type, set_there (Array.getElem?_eq_some_iff.mp at_).1⟩
+  refine ⟨later, held.relisted ready later rfl rfl (fun _ is => is.as rfl rfl) there (fun other no => set_else (Ne.symm no)) (fun array own => ⟨own, fun kept is => ⟨kept, is, rfl, id, fun _ _ _ _ _ _ _ _ _ _ _ => rfl⟩⟩) new ?_ ?_⟩
+  · cases held.shaped _ _ _ object there with | list spans' own kept few plain count' room shares start holds =>
+    cases spans.one spans'
+    refine .list new own kept few plain (by simpa using counted) (by simp only [Span.stop] at room ⊢; omega) (by simpa using shares) (by simpa using start) fun i one found => ?_
+    rw [List.getElem?_dropLast] at found
+    split at found <;> try cases found
+    obtain ⟨w, at_w, good⟩ := holds i one found
+    exact ⟨w, at_w, good.later later⟩
+  · intro other b t second no at_other is_second same
+    have ⟨x, y, z⟩ := held.apart _ _ _ _ _ _ _ _ no at_other there is_second spans same
+    have fewer : count.toNat ≤ span.count.toNat := by
+      cases held.shaped _ _ _ object there with | list spans' _ _ _ _ count' =>
+      cases spans.one spans'
+      omega
+    exact ⟨x, by simp only [Span.stop] at y ⊢; omega, z⟩
+rests_on Held.popped
 rests_on Held.moved
 rests_on Held.stored
 

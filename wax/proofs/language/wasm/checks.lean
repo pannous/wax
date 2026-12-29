@@ -167,6 +167,26 @@ def reads_narrow (self : Slots → List Form → List instr → Option Read) : S
     | some ([type], between, .CVTOP (.inn .I32) (.inn .I64) .WRAP :: rest) => if type.plain = .int then reads_narrow self between forms rest else none
     | _ => none
 
+/-- Values read with their code, of each int the lower half. -/
+def reads_halved (self : Slots → List Form → List instr → Option Read) : Slots → List Form → List instr → Option (List Ty × Slots × List instr)
+  | slots, [], code => some ([], slots, code)
+  | slots, form :: forms, code => match self slots [form] code with
+    | some ([type], between, .CVTOP (.inn .I32) (.inn .I64) .WRAP :: rest) => if type.plain = .int then (reads_halved self between forms rest).map fun (types, read) => (.narrow :: types, read) else none
+    | some ([type], between, rest) => (reads_halved self between forms rest).map fun (types, read) => (type :: types, read)
+    | _ => none
+/-- What an operation without a meaning gives, and the instruction its code ends with. -/
+def unmeant_ends : String → Option (Ty × (instr → Bool))
+  | "array.new_default" | "text.view" => some (.text, (· matches .STRUCT_NEW _))
+  | "array.set" => some (.nothing, (· matches .ARRAY_SET _))
+  | "array.copy" => some (.nothing, (· matches .ARRAY_COPY _ _))
+  | "ref.eq" => some (.truth, (· matches .REF_EQ))
+  | _ => none
+/-- The code after such an operation's. -/
+def reads_unmeant (self : Slots → List Form → List instr → Option Read) (slots : Slots) (operation : String) (forms : List Form) (code : List instr) : Option Read :=
+  match unmeant_ends operation, reads_halved self slots forms code with
+  | some (type, last), some (_, after, rest) => some ([type], after, (rest.dropWhile fun i => !last i).drop 1)
+  | _, _ => none
+
 /-- The code after what puts on the stack what stands before an instance's fields. -/
 def Class.started (made : Class) : List instr → Option (List instr)
   | .CONST (.I32 tag) :: code => if made.tagged then if tag = made.tag then some code else none else some (.CONST (.I32 tag) :: code)
@@ -444,7 +464,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
         | _, _ => none
       | some ([.inner key], _, _) => calling gives last (m.signed (.keeping key)) (self false labels slots (function :: arguments) code)
       | _ => none
-    | [.prim operation forms], code => match m.crossing operation forms.length with
+    | [.prim operation forms], code => if operation ∈ Language.Forms.unmeant then reads_unmeant (own false labels) slots operation forms code else match m.crossing operation forms.length with
       | some (type, crossing) => match reads_narrow (own false labels) slots forms code with
         | some (after, rest) => (after_code crossing rest).map fun rest => ([type], after, rest)
         | none => none
@@ -600,6 +620,41 @@ theorem reads_narrow_is {self : Bool → List Label → Slots → List Form → 
     | cons next forms =>
       obtain ⟨used, rfl, compiled⟩ := reads_narrow_is ih h
       exact ⟨(first ++ [narrow]) ++ used, by simp, .cons (.narrowed first_is) compiled⟩
+theorem reads_halved_is {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self) : ∀ {forms slots code types after rest}, reads_halved (self false labels) slots forms code = some (types, after, rest) →
+    ∃ used, code = used ++ rest ∧ Compiled m size gives false labels slots forms types used after
+  | [], _, _, _, _, _, h => by cases h; exact ⟨[], rfl, .nil⟩
+  | form :: forms, _, _, _, _, _, h => by
+    have joined {slots type one between rest types after rest'} (first : Compiled m size gives false labels slots [form] [type] one between)
+        (h : reads_halved (self false labels) between forms rest = some (types, after, rest')) : ∃ used, one ++ rest = used ++ rest' ∧ Compiled m size gives false labels slots (form :: forms) (type :: types) used after := by
+      cases forms with
+      | nil => cases h; exact ⟨one, rfl, first⟩
+      | cons next forms =>
+        obtain ⟨used, rfl, compiled⟩ := reads_halved_is ih h
+        exact ⟨one ++ used, by simp, .cons first compiled⟩
+    unfold reads_halved at h
+    split at h <;> try cases h
+    · next read =>
+      split at h <;> try cases h
+      next plain =>
+      obtain ⟨⟨types, after', rest'⟩, more, same⟩ := Option.map_eq_some_iff.mp h
+      cases same
+      obtain ⟨first, rfl, first_is⟩ := ih read
+      have first_is := first_is.widened Ty.plain Ty.fits_plain
+      rw [List.map_cons, plain] at first_is
+      simpa using joined (.narrowed first_is) more
+    · next read =>
+      obtain ⟨⟨types, after', rest'⟩, more, same⟩ := Option.map_eq_some_iff.mp h
+      cases same
+      obtain ⟨first, rfl, first_is⟩ := ih read
+      exact joined first_is more
+theorem reads_unmeant_is {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self) (known : operation ∈ Language.Forms.unmeant)
+    (h : reads_unmeant (self false labels) slots operation forms code = some (types, after, rest)) : ∃ used, code = used ++ rest ∧ Compiled m size gives last labels slots [.prim operation forms] types used after := by
+  unfold reads_unmeant at h
+  split at h <;> cases h
+  next type ends _ rest' _ read =>
+  obtain ⟨first, rfl, first_is⟩ := reads_halved_is ih read
+  refine ⟨first ++ (rest'.takeWhile (fun i => !ends i) ++ (rest'.dropWhile fun i => !ends i).take 1), ?_, .unmeant first_is known⟩
+  rw [List.append_assoc, List.append_assoc, List.take_append_drop, List.takeWhile_append_dropWhile]
 set_option maxHeartbeats 1000000 in
 theorem tabled_compiled (ih : Reads m size gives self) (h : tabled m (self false labels slots [form]) code = some (types, after, rest)) :
     ∃ used, code = used ++ rest ∧ Compiled m size gives last labels slots [form] types used after := by
@@ -952,6 +1007,8 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       · obtain ⟨first, rfl, first_is⟩ := ih inner
         exact ⟨first ++ [_], by simp, .hand_own (.fitted fits first_is) member same⟩
     · split at h
+      · next known => exact reads_unmeant_is own_ih known h
+      split at h
       · next known =>
         split at h <;> try cases h
         next inner =>
@@ -1123,8 +1180,11 @@ abbrev memoryHeld : String := "memory_held"
 abbrev itemAdded : String := "list_add"
 abbrev itemSet : String := "list_set"
 abbrev itemsSliced : String := "list_slice"
+abbrev itemPopped : String := "list_pop"
 /-- What gives a list an array of its own: no operation of the forms, but what those that write to a list call. -/
 abbrev listOwned : String := "list_owned"
+/-- The module's own functions, none of the program's. -/
+abbrev helperKeys : List String := [itemRead, itemAdded, itemSet, itemsSliced, itemPopped, listOwned, memoryHeld]
 
 /-- What stands in the table for a function used as a value: no function of the forms, but one that hands its parameters on. -/
 abbrev handing : String := "handing"
@@ -1137,7 +1197,7 @@ def Places.wanted (places : Places) (key : String) : List Ty := (places.wants.lo
 def moduleOf (program : Program) (places : Places) (entries : List Entry) : Module where
   toPlaces := places
   functions key := if (program.function key).isSome ∧ places.keeping key = false then (entries.filter (·.1 == key)).map (·.2.1) else []
-  helpers operation takes := if operation ∈ [itemRead, itemAdded, itemSet, itemsSliced, memoryHeld] then helping entries operation takes else none
+  helpers operation takes := if operation ∈ helperKeys ∧ operation ≠ listOwned then helping entries operation takes else none
   operator := operatorOf program
   constant := constantOf program
   defined := program.function
@@ -1162,16 +1222,19 @@ def helps (places : Places) (entries : List Entry) (operation : String) (signatu
   | .list item :: more => match places.lists.lookup item with
     | some made => item != .nothing && item != .never &&
       if operation = listOwned then more == [] && signature.gives == .nothing && scratch f.locals && all_alike (owned_code made) f.body
-      else if operation = itemRead then more == [.int] && signature.gives == item && f.locals.isEmpty && match places.refusal with
+      else if operation = itemRead then more == [.int] && signature.gives == item && f.locals.isEmpty && match places.refusals.lookup noSuchItem with
         | some refusal => all_alike (item_code made (baseOf f.body) refusal) f.body
         | none => false
-      else if operation = itemsSliced then more == [.int, .int] && signature.gives == .list item && f.locals.isEmpty && match places.refusal with
+      else if operation = itemsSliced then more == [.int, .int] && signature.gives == .list item && f.locals.isEmpty && match places.refusals.lookup noSuchItem with
         | some refusal => all_alike (slice_code made (baseOf f.body) refusal) f.body
+        | none => false
+      else if operation = itemPopped then more == [] && signature.gives == item && f.locals.isEmpty && match places.refusals.lookup noItemLeft with
+        | some refusal => all_alike (pop_code made refusal) f.body
         | none => false
       else match helping entries listOwned [.list item] with
       | none => false
       | some owned => if operation = itemAdded then more == [item] && signature.gives == .nothing && scratch f.locals && all_alike (add_code made owned.place) f.body
-        else operation == itemSet && more == [.int, item] && signature.gives == .nothing && f.locals.isEmpty && match places.refusal with
+        else operation == itemSet && more == [.int, item] && signature.gives == .nothing && f.locals.isEmpty && match places.refusals.lookup noSuchItem with
           | some refusal => all_alike (set_code made (baseOf f.body) owned.place refusal) f.body
           | none => false
     | none => false
@@ -1241,7 +1304,7 @@ theorem apart_tags {tag : α → u32} {cases : List (String × α)} (h : apart t
 
 /-- Each function's code is what its forms compile to. The kernel computes it on a real module. -/
 def compiles (program : Program) (places : Places) (entries : List Entry) : Bool :=
-  [itemRead, itemAdded, itemSet, itemsSliced, listOwned, memoryHeld].all (fun key => (program.function key).isNone && !places.keeping key) && (program.function handing).isNone && apart (·.tag) places.cases && entries.all (Entry.right program places entries) &&
+  helperKeys.all (fun key => (program.function key).isNone && !places.keeping key) && (program.function handing).isNone && apart (·.tag) places.cases && entries.all (Entry.right program places entries) &&
     places.closures.all fun (key, made) => made.right program places entries key
 
 /-- These of the functions are compiled so: every so many-th from this one on. -/
@@ -1249,7 +1312,7 @@ def compiled_part (program : Program) (places : Places) (entries : List Entry) (
   (entries.zipIdx.filter fun (_, at_) => at_ % count == part).all fun (entry, _) => entry.right program places entries
 /-- All that a module is asked but its functions' code. -/
 def compiled_apart (program : Program) (places : Places) (entries : List Entry) : Bool :=
-  [itemRead, itemAdded, itemSet, itemsSliced, listOwned, memoryHeld].all (fun key => (program.function key).isNone && !places.keeping key) && (program.function handing).isNone && apart (·.tag) places.cases &&
+  helperKeys.all (fun key => (program.function key).isNone && !places.keeping key) && (program.function handing).isNone && apart (·.tag) places.cases &&
     places.closures.all fun (key, made) => made.right program places entries key
 theorem compiles_in_parts {program : Program} {places : Places} {entries : List Entry} (count : Nat) (some_ : 0 < count) (rest : compiled_apart program places entries = true)
     (parts : ∀ part, part < count → compiled_part program places entries count part = true) : compiles program places entries = true := by
@@ -1292,11 +1355,11 @@ theorem found_in {entries : List (String × α)} (h : entries.lookup key = some 
     · next same => simp_all
     · exact List.mem_cons_of_mem _ (ih h)
 
-theorem undefined_helpers (check : compiles program places entries = true) : ∀ key ∈ [itemRead, itemAdded, itemSet, itemsSliced, listOwned, memoryHeld], program.function key = none ∧ places.keeping key = false := fun key member => by
+theorem undefined_helpers (check : compiles program places entries = true) : ∀ key ∈ helperKeys, program.function key = none ∧ places.keeping key = false := fun key member => by
   simp only [compiles, Bool.and_eq_true] at check
   simpa using List.all_eq_true.mp check.1.1.1.1 key member
 /-- What an entry that is no function of the program is checked for. -/
-theorem helps_known (check : compiles program places entries = true) (installed : Installed functions m entries) (member : (key, signature, f) ∈ entries) (one : key ∈ [itemRead, itemAdded, itemSet, itemsSliced, listOwned, memoryHeld]) :
+theorem helps_known (check : compiles program places entries = true) (installed : Installed functions m entries) (member : (key, signature, f) ∈ entries) (one : key ∈ helperKeys) :
     helps places entries key signature f = true ∧ ∃ address callee takes gives, m.FUNCS[signature.place.toNat]? = some address ∧ functions[address]? = some callee ∧
       callee.CODE = .wasm f ∧ callee.MODULE = m ∧ expanddt callee.TYPE = some (.FUNC takes gives) ∧ gives.length = signature.gives.size ∧ takes.length = signature.takes.length := by
   obtain ⟨undefined, unkept⟩ := undefined_helpers check _ one
@@ -1320,8 +1383,8 @@ theorem owns_known {heap : Heap functions} (check : compiles program places entr
   | [one], [], _, _ => exact owned_owns known serves.listed at_address found type (by rw [code, all_alike_is same, ← locals]) blank home
 
 theorem helps_operates {heap : Heap functions} (check : compiles program places entries = true) (installed : Installed functions m entries) (serves : heap.Serves m places room)
-    (member : (operation, signature, f) ∈ entries) (one : operation = itemRead ∨ operation = itemsSliced ∨ operation = itemAdded ∨ operation = itemSet ∨ operation = memoryHeld) : heap.Operates m signature.place operation signature.takes signature.gives := by
-  obtain ⟨right, address, callee, takes, gives, at_address, found, code, home, type, size, count⟩ := helps_known check installed member (by rcases one with rfl | rfl | rfl | rfl | rfl <;> simp)
+    (member : (operation, signature, f) ∈ entries) (one : operation = itemRead ∨ operation = itemsSliced ∨ operation = itemPopped ∨ operation = itemAdded ∨ operation = itemSet ∨ operation = memoryHeld) : heap.Operates m signature.place operation signature.takes signature.gives := by
+  obtain ⟨right, address, callee, takes, gives, at_address, found, code, home, type, size, count⟩ := helps_known check installed member (by rcases one with rfl | rfl | rfl | rfl | rfl | rfl <;> simp)
   obtain ⟨place, takes_are, given⟩ := signature
   unfold helps at right
   split at right <;> try cases right
@@ -1341,22 +1404,27 @@ theorem helps_operates {heap : Heap functions} (check : compiles program places 
   simp only [Bool.and_eq_true, bne_iff_ne] at right
   obtain ⟨⟨some_item, real⟩, right⟩ := right
   rw [serves.lists] at known
-  rcases one with rfl | rfl | rfl | rfl | rfl
+  rcases one with rfl | rfl | rfl | rfl | rfl | rfl
   rotate_right
-  · simp [memoryHeld, listOwned, itemRead, itemsSliced, itemAdded, itemSet] at right
+  · simp [memoryHeld, listOwned, itemRead, itemsSliced, itemPopped, itemAdded, itemSet] at right
     split at right <;> cases right
   · simp only [show (itemRead = listOwned) = False from eq_false (by decide), ite_false, ite_true, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at right
     obtain ⟨⟨⟨rfl, rfl⟩, no_locals⟩, right⟩ := right
     split at right <;> try cases right
     next refusal refuses =>
-    exact item_operates (refusal := refusal) known at_address found type ⟨count, by rw [size]; cases given <;> simp_all [Ty.size]⟩ (by rw [code, all_alike_is right, ← no_locals]) home (serves.refuses _ refuses)
+    exact item_operates (refusal := refusal) known at_address found type ⟨count, by rw [size]; cases given <;> simp_all [Ty.size]⟩ (by rw [code, all_alike_is right, ← no_locals]) home (serves.refuses _ _ refuses)
   · simp only [show (itemsSliced = listOwned) = False from eq_false (by decide), show (itemsSliced = itemRead) = False from eq_false (by decide), ite_false, ite_true, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at right
     obtain ⟨⟨⟨rfl, rfl⟩, no_locals⟩, right⟩ := right
     split at right <;> try cases right
     next refusal refuses =>
-    exact slice_operates (refusal := refusal) known serves.listed at_address found type ⟨count, size⟩ (by rw [code, all_alike_is right, ← no_locals]) home (serves.refuses _ refuses)
+    exact slice_operates (refusal := refusal) known serves.listed at_address found type ⟨count, size⟩ (by rw [code, all_alike_is right, ← no_locals]) home (serves.refuses _ _ refuses)
+  · simp only [show (itemPopped = listOwned) = False from eq_false (by decide), show (itemPopped = itemRead) = False from eq_false (by decide), show (itemPopped = itemsSliced) = False from eq_false (by decide), ite_false, ite_true, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at right
+    obtain ⟨⟨⟨rfl, rfl⟩, no_locals⟩, right⟩ := right
+    split at right <;> try cases right
+    next refusal refuses =>
+    exact pop_operates (refusal := refusal) known serves.listed at_address found type ⟨count, by rw [size]; cases given <;> simp_all [Ty.size]⟩ (by rw [code, all_alike_is right, ← no_locals]) home (serves.refuses _ _ refuses)
   all_goals
-    simp only [show (itemAdded = itemsSliced) = False from eq_false (by decide), show (itemSet = itemsSliced) = False from eq_false (by decide), show (itemAdded = listOwned) = False from eq_false (by decide), show (itemAdded = itemRead) = False from eq_false (by decide), show (itemSet = listOwned) = False from eq_false (by decide), show (itemSet = itemRead) = False from eq_false (by decide), show (itemSet = itemAdded) = False from eq_false (by decide), ite_false, ite_true] at right
+    simp only [show (itemAdded = itemPopped) = False from eq_false (by decide), show (itemSet = itemPopped) = False from eq_false (by decide), show (itemAdded = itemsSliced) = False from eq_false (by decide), show (itemSet = itemsSliced) = False from eq_false (by decide), show (itemAdded = listOwned) = False from eq_false (by decide), show (itemAdded = itemRead) = False from eq_false (by decide), show (itemSet = listOwned) = False from eq_false (by decide), show (itemSet = itemRead) = False from eq_false (by decide), show (itemSet = itemAdded) = False from eq_false (by decide), ite_false, ite_true] at right
     split at right <;> try cases right
     rename_i owned owner
     have owns := owns_known check installed serves known owner
@@ -1367,7 +1435,7 @@ theorem helps_operates {heap : Heap functions} (check : compiles program places 
   · obtain ⟨⟨⟨⟨_, rfl⟩, rfl⟩, no_locals⟩, right⟩ := right
     split at right <;> try cases right
     next refusal refuses =>
-    exact set_operates (refusal := refusal) known serves.listed some_item at_address found type ⟨count, size⟩ (by rw [code, all_alike_is right, ← no_locals]) home (serves.refuses _ refuses) owns
+    exact set_operates (refusal := refusal) known serves.listed some_item at_address found type ⟨count, size⟩ (by rw [code, all_alike_is right, ← no_locals]) home (serves.refuses _ _ refuses) owns
 
 theorem closure_right (check : compiles program places entries = true) (known : places.closures.lookup key = some made) : made.right program places entries key = true := by
   simp only [compiles, Bool.and_eq_true] at check
@@ -1388,7 +1456,7 @@ theorem compiles_carries {heap : Heap functions} (check : compiles program place
     split at known <;> try cases known
     next one =>
     obtain ⟨rfl, f, member⟩ := helping_is known
-    exact helps_operates check installed serves member (by simp only [List.mem_cons, List.not_mem_nil, or_false] at one; rcases one with one | one | one | one | one <;> simp [one])
+    exact helps_operates check installed serves member (by simp only [List.mem_cons, List.not_mem_nil, or_false] at one; obtain ⟨one, other⟩ := one; rcases one with one | one | one | one | one | one | one <;> simp_all)
   function key signature known := by
     simp only [moduleOf] at known
     split at known <;> try cases known

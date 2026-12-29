@@ -398,4 +398,5 @@ def Heap.Listed (heap : Heap functions) (m : moduleinst) : Prop := ∀ item (mad
     ∃ array blank, Holds m made.items array blank
 
 abbrev noSuchItem : String := "this list has no item at this place"
+abbrev noItemLeft : String := "pop of an empty list"
 end Language.Wasm
