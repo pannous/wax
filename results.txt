@@ -1,0 +1,1176 @@
+✓ gzip and back
+✓ zlib and back
+✓ raw deflate and back
+✓ bytes back as bytes
+✓ Adler-32
+✓ CRC-32
+✓ zlib's own bytes for hello
+✓ repeats shrink and come back
+✓ corrupt input raises
+— took 3 s
+— ran to its end
+✗ doubled_purely(x): int ! Pure := x * 2: got line 17:1: this gives float, the function says it gives int: doubled_purely(x): int ! Pure := x * 2, expected it compiles
+✗ ! Pure stands in the signature after the result type: got line 18:63: nothing defines doubled_purely, neither as a function nor as a field of int: check("! Pure stands in the signature after the result type", doubled_purely(3), …, expected it compiles
+✓ an emit gets the value of the program's handler, however deep the call
+✓ a function limited to IO in its signature prints, and its effects are IO
+✓ a function that changes a list it is given has the effect State
+— took 52 s
+— ran to its end
+✓ a hole shows a variable's value
+✓ a hole of code with texts inside: "<${if c then "a" else ""}>"
+✓ a hole of code with texts inside: "<${if no then "a" else ""}>"
+✓ holes written the Swift way, several in a text
+✓ the texts of ints, characters, yes and no
+✓ a hole shows its value beside a parameter named text
+✓ a dollar without braces and an escaped hole stay text
+— took 1 s
+— ran to its end
+✓ an object written
+✓ a list written
+✓ JSON read
+✓ JSON5 read
+✓ a slash read from \/ and written as itself
+✓ parse after use json
+✓ a text of one character written
+✓ ∞ has no JSON form
+✓ x.json writes x
+✓ a map written by .json
+✓ a map's .json is the function, not an entry
+✓ a parsed map's field read by key in a function
+✓ a parsed map's field read by key in a function value
+✓ json.parse reads with the json module's parse
+✓ json and signals are used side by side
+✓ json reads a text and writes any other value
+✓ an instance of a class is written by its fields
+✓ an instance's lists, instances and missing values are written too
+✓ instances in a list and a map are written by their fields
+— took 5 s
+— ran to its end
+✓ JSON read into a class
+✓ a class in a class
+✓ a field left out takes its default
+✓ an optional field left out is ø
+✓ a list in a class
+✓ a list of classes
+✓ a missing field is named
+✓ an unknown field is named
+✓ a value of another type is named by its path
+✓ an item of another type is named by its place
+✓ a value is made into the field's type
+✓ a value that is no list is named
+✓ a value that is no map is named
+✓ a list where a class is wanted is refused
+✓ a null where a value is wanted is named
+✓ an optional number read from a whole one
+✓ lists of lists in a class
+✓ a class that holds a list of itself
+✓ a field of a subtype is read
+✓ a value its condition refuses is named
+✓ an item its condition refuses is named by its place
+✓ a list in JSON is converted to a list of ints
+✓ cast drops the unknown fields of a class and of the classes in it
+✓ cast drops the unknown fields of every item of a list
+✓ a list of maps given as a list of a class stops the call, naming the cast that makes them
+✓ a field cast does not find is still required
+✓ a value of another type is named under cast too
+— took 5 s
+— ran to its end
+✓ a pointer read
+✓ a patch
+✓ a merge patch
+✓ a schema's errors
+✓ pointer escapes and the fragment form
+✓ a missing member is refused
+✓ remove, move, copy, test
+✓ the patched input is unchanged
+✓ a failing test operation fails the patch
+✓ numbers, texts, arrays and combinators
+✓ $ref, oneOf, additionalProperties
+✓ a valid document has no errors
+— took 10 s
+— ran to its end
+✓ a implies b is no only when a holds and b does not
+✓ ⇒ is implies
+✓ implies binds looser than or
+✓ a law with written binders leaves the program's value alone
+✓ a law in its short form leaves the program's value alone
+— took 1 s
+— ran to its end
+✓ a case named number leaves the library's number its type
+— took 1 s
+— ran to its end
+✓ every item fits a test
+✓ an item fits a test
+✓ a list holds an item
+✓ texts joined by a separator
+✓ an item's position, 0 for none: [10, 20].index_of(20)
+✓ an item's position, 0 for none: [10, 20].index_of(5)
+✓ the first item that fits a test
+✓ two lists joined: #joined
+✓ two lists joined: joined#3
+✓ each item's result
+✓ the items that fit a test
+✓ the items of optionals that hold a value
+✓ each item's list of results, joined
+✓ an item in a list: 2 in [1, 2]
+✓ an item in a list: 5 in [1, 2]
+✓ the items combined from a first value
+✓ a row in brackets is a list: [1, 2 / 3, 4] holds two rows: #rows
+✓ a row in brackets is a list: [1, 2 / 3, 4] holds two rows: rows#2#1
+✓ rows of keys in braces are one map
+✓ a slice takes the items at a range's places, counting from 0, up to the list's end: #sliced
+✓ a slice takes the items at a range's places, counting from 0, up to the list's end: sliced#1
+✓ an empty list takes its item type from what is added: doubles#3
+✓ an empty list takes its item type from what is added: #squares(4)
+✓ an empty list takes its item type from what is added: counted([])
+✓ an empty list nothing adds to counts no items: #[]
+✓ an empty list nothing adds to counts no items: count_before
+✓ an empty list nothing adds to counts no items: #nothing_added
+✓ a one-letter text beside texts is a text
+✓ the first items of a list, and the rest after them
+✓ a list's items summed
+✓ a list sorted by a key, equal keys in their order
+✓ an empty list typed by its later use: added_later.sum()
+✓ an empty list typed by its later use: #never_added
+✓ a list sorted by a key named by
+✓ a list's items spread into another list: #spread
+✓ a list's items spread into another list: spread#5
+✓ a list's last item
+✓ a list of lists shown and searched, each word typed for its item type
+✓ an empty list beside lists of ints is one too
+✓ a list's text is its items' texts in brackets: text([1, 2, 3])
+✓ a list's text is its items' texts in brackets: text([[1], [2, 3]])
+✓ a list's count, also written length or size: counting.count
+✓ a list's count, also written length or size: counting.length
+✓ a list's count, also written length or size: [1].size
+✓ two lists are equal when their items are, in order: [1, 2] == [1, 2]
+✓ two lists are equal when their items are, in order: [1, 2] == [2, 1]
+✓ two lists are equal when their items are, in order: ["a"] != ["a", "b"]
+✓ a list's items joined by their texts
+✓ a copied list grows apart from the first: #original
+✓ a copied list grows apart from the first: #copied
+✓ += grows a list in place: grown += [5, 6] and grown += 7
+✓ + makes a new list: [#grown, #appended]
+✓ += on an empty list is + on it: started += [5 6]
+✓ += on a list of anything is + on it: anything += [5 6]
+✓ a field's [] is each instance's own list: second_bag.items after first_bag.items += [1]
+✓ a list's items without their repeats, each where it first appears
+✓ an optional value is in a list when it is there, a missing one in none: found(2) in [1, 2]
+✓ an optional value is in a list when it is there, a missing one in none: found(3) in [1, 2]
+✓ an optional value is in a list when it is there, a missing one in none: found(0) in [1, 2]
+✓ an optional value is in a list when it is there, a missing one in none: [1, 2].contains(found(1))
+✓ a missing value is in a list that holds a missing value: found(0) in [found(1), found(0)]
+✓ a missing value is in a list that holds a missing value: found(0) in [found(1)]
+✓ a list finds its first item that fits a test, none when no item does
+✓ a list of optional ints takes an int, which it holds as an int?: #optionals
+✓ a list of optional ints takes an int, which it holds as an int?: optionals#3 ?? 0
+✓ an empty list where an optional list is the result is a list of the item type it holds
+✓ a function of any list called on a list before its item type settles and on one of that type is one function: emptiness_before#1
+✓ a function of any list called on a list before its item type settles and on one of that type is one function: emptiness_before#2
+✓ a function of any list called on a list before its item type settles and on one of that type is one function: empty(unsettled)
+✓ a list of a shape's values joins a list of the type it narrows
+✓ a program's own length and count are two names; size still reads as count
+✓ a list of items that have an order sorts by itself
+✓ a list sorted by a comparison
+✓ a slice by indexes, xs[1:3]
+✓ a slice by expressions, xs[start - 1: end - 1] and xs[0:end - 3]
+✓ a key's value takes the rest of its phrase, glued or not
+✓ a slice open at its end, xs[1:] and xs[end - 2:]
+✓ reverse gives the items in the other order, a new list
+✓ min and max of a list: its least and greatest item
+✓ the library's # read through an item
+✓ product of a list, of ints and of floats
+✓ ø added to a list of optionals
+✓ a list's text quotes its texts, as show does
+✓ items chained after a call with a named block argument
+✓ a list started empty is the list of what is added, for a generic too
+✓ a list<any> parameter takes a list<int>
+✓ a slice is the list of its items
+✓ a slice of a slice
+✓ an item set in a slice changes the slice
+✓ an item set in a slice leaves the list it is cut from
+✓ an item added to a slice ends the slice
+✓ an item added to a slice leaves the list it is cut from
+✓ an item set in the list leaves a slice cut from it
+✓ an item added to the list leaves a slice cut from it
+✓ a slice's item popped is its last
+✓ an item popped from a slice leaves the list it is cut from
+✓ a bare list parameter given an empty list nothing settles: vacant([])
+✓ an empty list filled from a bare list parameter, its function's result the body's: #gathered([1, 2])
+✓ an if's arms join before a letter takes them: a list<Node> through an arm narrowed to a Symbol
+✓ a slice and the list it is cut from each add after the list grew
+✓ an item added where a slice still sees the list leaves the slice
+✓ each runs a function on every item
+✓ map with a function that gives nothing runs it on every item, as each does
+✓ a plural type word is a list of its singular
+✓ a plural type word is a list also where a function has the word
+✓ a declared type is itself before the plural of another
+✓ a plain number is written into a list of a subtype
+✓ a number known when the program runs is checked at the write
+✓ slice(from, end) stops before its end
+✓ a parenthesized filter is closed: its slice is the filtered list's
+✓ xs#(2 to 3) is positions 2 through 3
+✓ xs#(2…3) is a range too
+✓ Todo list is a list of Todo
+✓ and as a field's type
+✓ a class the program names `Shop list` is that class
+✓ a list's items join in a type each fits, whichever comes first
+✓ a list of three has no item at place 4
+✓ a list of three takes no item at place 4
+✓ a list of three has no slice from 4
+✓ a list of three has no item at place 4294967297
+✓ a list of three takes no item at place 4294967297
+✓ a list of three has no slice from 4294967297
+✓ a list of three has no item at place 1180591620717411303424
+✓ a list of three takes no item at place 1180591620717411303424
+✓ a list of three has no slice from 1180591620717411303424
+✓ a list of three has no item at place -4294967295
+✓ a list of three takes no item at place -4294967295
+✓ a list of three has no slice from -4294967295
+✓ a list of three has no item at place -1180591620717411303424
+✓ a list of three takes no item at place -1180591620717411303424
+✓ a list of three has no slice from -1180591620717411303424
+✓ a write past a list's end changes none of its items
+✓ a list of three has no item at place 0
+✓ a list of three takes no item at place 0
+✓ a list of three has no item at place -4
+✓ a list of three takes no item at place -4
+✓ an empty list is mapped as it is
+✓ each on an empty list gives an empty list
+✓ an empty list mapped to ints is a list of ints
+✓ an empty list mapped to texts is a list of texts
+✓ a list is mapped before its first item settles its type
+✓ a list filled in a loop is mapped with what it holds then
+✓ a missing value is in a list that holds one, by every spelling, and in no list of plain values
+— took 6 s
+— ran to its end
+✓ space, comma and semicolon in brackets form the same list
+✓ a block's items run in order, the last one its value
+✓ a function's block yields its last item
+✓ a map written on two lines keeps both keys: keys_on_lines.a
+✓ a map written on two lines keeps both keys: keys_on_lines.b
+✓ a space before a glued sign starts a new item; spaced or glued minus subtracts: [a -1]
+✓ a space before a glued sign starts a new item; spaced or glued minus subtracts: [a - 1]
+✓ a space before a glued sign starts a new item; spaced or glued minus subtracts: [a-1]
+✓ outside brackets too, a value before a glued sign starts a list: a -1
+✓ += with a list joins it
+✓ the list words work as a method or as a function: [3 1 1 2].unique()
+✓ the list words work as a method or as a function: unique([3 1 1 2])
+✓ a spread splices a list into a list literal
+✓ pop gives the last item
+✓ a map is shared by the names holding it
+✓ copy gives a list that grows apart
+✓ 1 to 4 includes 4, 1..4 does not: #(1 to 4)
+✓ 1 to 4 includes 4, 1..4 does not: #(1..4)
+✓ in is yes or no: 2 in held
+✓ in is yes or no: 5 in held
+✓ add appends
+✓ round brackets with commas are a plain list
+✓ + appends an item that is no list
+✓ an empty list started with [] takes an item
+✓ Python's pop takes out the item at a place counting from 0: popped.pop(1)
+✓ Python's pop takes out the item at a place counting from 0: #popped
+✓ Python's clear takes every item out
+✓ Python's extend adds a list's items in place
+✓ Python's reversed and tuple: reversed([1 2 3])
+✓ Python's reversed and tuple: tuple([1 2])
+✓ Python's pop of a map gives a key's value and takes the key out: popped_map.pop("a")
+✓ Python's pop of a map gives a key's value and takes the key out: #popped_map
+✓ Python's update gives a map another map's keys
+✓ Python's setdefault gives a missing key its default: defaulted.setdefault("b", 3)
+✓ Python's setdefault gives a missing key its default: defaulted.setdefault("a", 9)
+✓ Python's setdefault gives a missing key its default: #defaulted
+✓ size, count and # count items, len too: size(counted)
+✓ size, count and # count items, len too: count(counted)
+✓ size, count and # count items, len too: #counted
+✓ size, count and # count items, len too: counted.size
+✓ size, count and # count items, len too: len(counted)
+✓ norm is a list's Euclidean length, length stays the count: norm([3, 4])
+✓ norm is a list's Euclidean length, length stays the count: norm([3.0, 4.0])
+✓ a map is shown in wax notation
+✓ a spread written *xs as in Python, beside a product
+✓ values parted by blanks in round brackets are a list
+✓ a round list of spaced values counts its items
+✓ values parted by blanks are a list without brackets too
+✓ round lists of spaced values join as lists do
+✓ Python's index counts from 0, wax's index_of from 1: [10 20 30].index(20)
+✓ Python's index counts from 0, wax's index_of from 1: [10 20 30].index_of(20)
+✓ spaced values given to a name are a list
+✓ a definition naming it takes it as its parameter
+✓ a block naming it is a function of it
+✓ where keeps the items that fit a condition on it
+✓ a function value's own it stays its own
+✓ a space before a glued sign starts a new item outside brackets too
+✓ values parted by blanks in braces are a list
+✓ list of a type declares a typed list
+✓ a number times a type with a middle dot is a list of that many items: 3·int
+✓ xs.count(2) is how often 2 is in xs
+✓ max and min of a list and a bound hold each item to it
+✓ a slice from one place up to another
+✓ a list of any shows each value as its own type shows it
+✓ so does a list whose items' types are found
+✓ and a value of one type or another
+— took 2 s
+— ran to its end
+✓ a map's entries need no commas
+✓ a semicolon parts the rows of a matrix
+✓ a function of a number given a list maps over it
+✓ Python's items gives a map's entries
+✓ a plural type name is a list of it
+✓ the first item of a split text
+✓ 10·byte is ten initialized bytes
+✓ int list is [int] in English order
+✓ copy is deep
+✓ clone is deep
+✓ a list on the right of + concatenates onto a list of any
+— took 3 s
+— ran to its end
+✓ a = {} starts an empty map
+✓ a map's first value
+✓ a key named like no map word is the map's field
+✓ a word that takes a map wins over a key of its name, read in brackets: entries({count: 5, b: 2})
+✓ a word that takes a map wins over a key of its name, read in brackets: {count: 5, b: 2}["count"]
+✓ a word that takes a map wins over a key of its name, read in brackets: {a: 1}.count
+✓ a map in a list reads its key
+✓ a map's text is its entries in braces
+✓ a map of a thousand keys set one by one
+✓ a map's text quotes its texts, as show does
+✓ a:map = {} holds what its uses give: declared_map["key"]
+✓ xs: list = [] is a list its uses settle
+✓ for walks a map by its keys (wiki/inventions.md)
+✓ a map without commas reads its keys
+✓ an empty {} after ?? is a map of the left's type
+✓ a map written through a name that held it, then another map inside it, keeps both
+✓ a map's key may be an interpolated text
+✓ count(m) counts a map's entries, even one named count
+✓ an empty {} beside a map of lists is that map, its lists of ints
+✓ a key named like no word reads an any's map entry
+✓ a value of a union is a map where it holds one
+✓ a missing key's error names the key
+— took 4 s
+— ran to its end
+✓ a match over an enum, the recursion a proof by induction is
+✓ a program with an axiom runs
+— took 1 s
+— ran to its end
+✓ each letter's vowel point is one more code point
+✓ count counts code points
+✓ an emoji with a skin tone is two code points
+✓ a number joins a text in front of it
+✓ a text times a number repeats it
+✓ reverse reverses a text
+✓ a backslash hole interpolates
+✓ a dollar-brace hole interpolates
+✓ a bare $ is text
+✓ a text inside a container shows double-quoted
+✓ graphemes lists the characters as a reader sees them
+✓ an emoji with a skin tone is one grapheme
+✓ characters is another name for chars
+✓ for each names the unit of a text it walks
+✓ the lines of a text
+✓ upper and lower know all of Unicode
+✓ upper is Pure, and its helpers' names are free
+— took 2 s
+— ran to its end
+✓ levenshtein counts the fewest single-character edits
+✓ levenshtein counts characters, not bytes
+✓ levenshtein counts two swapped letters as one edit where asked
+✓ jaro_winkler is 1 for equal texts and 0 for nothing alike
+✓ jaro_winkler weighs a shared prefix
+— took 2 s
+— ran to its end
+✓ remove_prefix takes the start a text begins with
+✓ remove_prefix leaves a text that begins otherwise
+✓ remove_suffix takes the end a text ends with
+✓ repeat gives the text n times over
+✓ format fills each {} with the next value
+✓ pad_left, pad_right and center fill a width with blanks, a longer text stays
+✓ capitalize and title start a text or each word upper case
+✓ truncate keeps a width, the last character an …
+✓ is_palindrome reads letters and digits alone, in either case
+✓ is_upper and is_lower want a letter
+✓ is_numeric takes a whole or decimal number with its sign
+✓ is_blank takes blanks and line breaks alone
+✓ word_count counts the words
+✓ indent moves each line
+✓ between gives what stands inside the first pair of marks
+✓ wrap lays the words in lines of a width
+— took 1 s
+— ran to its end
+✓ texts are equal by their characters
+✓ texts of other characters or lengths differ: "warp" != "wasp"
+✓ texts of other characters or lengths differ: "warp" == "war"
+✓ two texts joined
+✓ a character given where a text is wanted: greet()
+✓ a character given where a text is wanted: "a" + greet()
+✓ a text's bytes and characters' codes by primitives
+✓ int of a text of decimal digits, a leading - its sign: int("-42") + 1
+✓ int of a text of decimal digits, a leading - its sign: int("7")
+✓ a text or a char in a text: "ell" in "hello"
+✓ a text or a char in a text: "x" in "hello"
+✓ a text or a char in a text: 'e' in "hello"
+✓ a file embedded when the program is compiled
+✓ a text and an int join in either order: 1 + "xy"
+✓ a text and an int join in either order: "a" + 3
+hint: "2" spells a number and is joined as a text: int("2") for its number
+✓ a text that spells a number joins as a text: 1 + "2"
+✓ a text that spells a number joins as a text: "3" + 3
+✓ a text joins any value's own text: a truth, a list, a map, an instance
+✓ a list's texts joined with a separator
+✓ a list's numbers joined as their texts
+✓ characters by their places, read out of order and from two texts
+✓ a long text's characters by their places, read forward, back and forward again
+✓ a long text's count, asked twice
+✓ two long texts read in turn, forward and back, give each its own characters
+✓ three long texts read in turn too
+✓ the counts of long texts asked in turn
+✓ a text constant interpolated in another: "·False"
+✓ a slice is the text of its characters
+✓ a slice equals a fresh text of the same characters
+✓ a slice of a slice
+✓ a character of a slice by place
+✓ slices joined
+✓ a slice is found as a map's key
+✓ the text a slice is cut from is unchanged
+✓ a slice's count
+✓ a part split from a text
+✓ a text trimmed
+✓ a slice interpolated in a text
+✓ a slice of a text of multi-byte characters
+✓ a text unshared from a slice of it reads the same, as does the slice
+✓ code points read again are the text's
+✓ the list a caller changed has its own items
+✓ a numeral beside a code point joins its text, as a name of an int does
+✓ the characters of a text read twice
+✓ a text reversed after its code points were read
+✓ a character by place after its code points were read
+✓ a text and a float join in either order
+— took 2 s
+— ran to its end
+✓ a text's characters counted
+✓ where a part stands
+✓ a text holds a part
+✓ a text starts and ends with parts
+✓ texts in order
+✓ the kinds of characters
+✓ a text's character at a place
+✓ each place of a part replaced: "a-b--c".replace("-", "+")
+✓ each place of a part replaced: "x".replace("y", "z")
+✓ a text trimmed of blanks at both ends: "  a b\t\n".trim()
+✓ a text trimmed of blanks at both ends: "   ".trim()
+✓ a text in lower case
+✓ a text split at each separator: "a/bb//c".split("/")
+✓ a text split at each separator: "abc".split(", ")
+✓ is_letter is another name of is_alpha
+✓ a text's characters from one place to another, counted from 0: "warp"[1 .. 3]
+✓ a text's characters from one place to another, counted from 0: "warp"[1 ..]
+✓ a text's characters from one place to another, counted from 0: "aé€x"[1 to 2]
+✓ a text's characters as codes, decoded from UTF-8
+✓ a text's UTF-8 bytes
+✓ a text repeated: "ab" * 3
+✓ a text repeated: "xy" * 0
+✓ a text's count, also written length or size, counts its characters: "abé".length
+✓ a text's count, also written length or size, counts its characters: "".count
+✓ a text's count, also written length or size, counts its characters: (1 to 4).size
+✓ a character's text, its 2, 3 or 4 UTF-8 bytes
+✓ a letter or a digit is alphanumeric
+✓ is_digits: decimal digits only, and at least one: "123".is_digits
+✓ is_digits: decimal digits only, and at least one: "".is_digits
+✓ is_digits: decimal digits only, and at least one: "1a".is_digits
+✓ a text's size in bytes: "aé".byte_size
+✓ a text's size in bytes: byte_size("aé")
+✓ an index after a method call indexes its result: "a b".split(" ")[1]
+✓ items and a slice chained after a method call: "@@ -13,24 +13,25 @@".split(" ")[1][1:].split(",")
+✓ 'a' to 'e' are the letters from a to e
+✓ a named letter starts a range
+✓ 'a' through 'z' is the alphabet
+✓ a range of positions takes a text's characters
+— took 2 s
+— ran to its end
+✓ Lean takes every module about the checker, no theorem left open
+✓ a type the checker gives a term is one its rules give it, and two terms it calls equal are equal by them
+✓ a checked declaration takes an id that is free or holds its promise, and what was declared before stays
+✓ a declaration checked by itself is let in only where the rules license it: a type for a type, a proposition for a law, a value of that type; a promise lets its axiom in the same way
+✓ types declared together, the recursor of each with them, are let in only where the rules license them
+✓ the quotients are let in only where the rules license them
+✓ equality with its laws, and what is true and false with its laws, come in by steps the rules license and leave an environment the next may start from
+✓ a program that has read none of the checker's constants yet makes an environment of the empty world, and each statement that ends leaves one from which the next may start
+✓ a run that makes a constant at its first read ends as one that had it from the start
+✓ this program's first statements, evaluated, end in a state these theorems start from
+✓ no declaration keeps a promise that its type or its value rests on
+✓ what a declaration is said to rest on is each axiom reached from its type and its value, and no other
+✓ the rules that the model in Lean's own logic speaks of are the checker's
+✓ a settled world that came by the rules is as the proof of its consistency asks
+✓ the counts and the ints, with the shortcuts bound to their functions, come in by steps the rules license
+✓ the axioms the kernel lists for a name are each one its declaration comes to, but for a promise that waits, and no other
+— took 4113 s
+— ran to its end
+✓ a law with assume, by, contradiction of assumption and ☑ runs directly
+✓ a theorem with proof steps runs directly
+✓ a lemma with proof steps runs directly
+✓ ∃a,b:int ... ∧ ... proof steps run directly
+✓ 2b² is 2 * b²
+✓ wax/proofs/sqrt2/√2_irrational.wax compiles directly
+✓ wax/proofs/sqrt2/√2_irrational.wax runs directly
+✓ the √2 proof with 2b² and 4k² verifies
+✓ an enum's parameter p is its own, not the p of a library
+✓ a proposition with a witness stands beside a page's markup
+— took 54 s
+— ran to its end
+✓ a function reading a main-level global has the effect State
+✓ a function naming global y in its body has the effect State
+✓ a function reading a constant free variable is Pure
+✓ a parameter that shadows a global is no State read
+✓ a whole number divided by a parameter may fail, a try removes the Fail
+✓ a while that may run and a mutual recursion may not end: Div
+✓ a build proves no loop's ending: a counted while is Div there and runs
+✓ a while counting a variable up toward a bound it does not change ends, as wax verify finds: no Div
+✓ a while counting a variable down to a bound ends, as wax verify finds: no Div
+✓ a while whose variable steps by nothing may run on, as wax verify finds: Div
+✓ printing a text does input and output and ends
+✓ a while whose bound a call changes in place may run on: Div
+✓ a while whose bound a call reads from a global another call changes may run on: Div
+✓ a function that changes a list it is given has the effect State
+✓ a function that changes a field of what it is given has the effect State
+✓ a function giving a list it is given to one that changes it has the effect State
+✗ a function changing a list it made itself stays pure: got "Pure\n3", expected "Allocation\n3"
+✓ a function changing a list through a name holding what it is given has the effect State
+✓ a function giving a global list to one that changes it has the effect State
+✓ a function changing what a function gave back of what it is given has the effect State
+✓ a function changing a list held in a list made of what it is given has the effect State
+✓ a function whose lambda changes a list it is given has the effect State
+✓ a function changing what it is given through a part of a local it stored it in has the effect State
+✓ a function changing a list the program made has the effect State
+✓ a function has the effects of the functions it gives as values
+✓ a function has the effects of the function values written in it
+✓ ! Pure claims a function only computes
+✓ a function past its claim is refused naming the chain
+✓ a function given is unknown inside a lambda too, a function its own code writes is not
+✓ a function a field holds is unknown
+✓ ! on a value that is no function is a misplaced effect constraint
+✓ a division by a whole number other than 0 written in place cannot fail
+✓ a division by a parameter may fail, ÷ and % alike
+✓ several effects claimed are written with commas
+✓ a compiled module's function fails only where its divisor is 0
+✓ a reassigned parameter divides as whatever it holds then
+✓ a parameter changed in place divides as whatever it holds then
+✓ a function calling a function value it is given is Pure: the caller giving it takes its effects
+✓ a function writing a field of what it is given has the effect State
+✓ a whole number divided by -1 written in place cannot fail: ints are exact, so none is the smallest
+✓ ! Pure on a function for every type is checked where it is called
+✓ a function adding to the list it is given has the effect State
+✓ a function setting an item of the list it is given has the effect State
+✓ a function changing only a list it made itself is Pure
+✓ a function changing what it is given through a name of its own has the effect State
+✓ a function giving a function value that writes into its own parameter has the effect State
+✓ a write into what a list it made holds lands in that value: State
+✓ functions that call each other write what either writes, in either order
+✓ functions that call each other write what either writes, the other first
+✓ a function value adding to a list the function giving it made keeps the write inside: Pure
+✓ a function giving as a value a function that writes through a call has the effect State
+✓ raise is Fail
+✓ changing a list it made itself stays Pure
+✓ arguments that may grow may not end
+✓ a function calling a function value it is given is Pure: the caller giving it takes its effects
+✓ a compiled module's function fails only where its divisor may be 0 or -1
+✓ a function changing only a list it made itself is Pure
+✓ a proof for every type that may not end is refused naming the chain
+✗ ! Pure on an untyped function nothing calls is checked at each type its body takes: got "/home/user/wax/data/wax-tests/21374/untyped_claim.wax line 2:18: effects of double: nothing calls it and x may be int or float or text or exact or i64 or i32: write their types, `double(x: int)`: print(effects of double)", expected "Pure"
+✓ a self-recursion that shrinks toward a guarded base case is Pure
+✓ a self-recursion on a field of the case it took apart is Pure
+✓ a self-recursion that moves away from its base case is Div and still runs
+✓ printing is IO
+✓ joining, showing, mapping, sorting and reading an int as a float are Pure
+✓ a self-recursion shrinking a float toward its base case is Div
+✓ an int given as an i64 may fail
+✓ an i64's own arithmetic, with a number written in too, is Pure
+✓ an enum whose case holds a proof of not p compiles
+✗ a function whose effects are asked early is still computed by a law: got "Fail\n3", expected "Pure\n3"
+✓ a function filling a map it made itself is no State
+✓ a function filling the lists of a record it made of new lists is Pure
+✓ a function changing what it is given through a call that gives it back has the effect State
+✓ a law over a function changing what it is given through a name of its own is refused
+✓ a law over functions that call each other and change what they are given is refused
+✓ a function resting on an axiom is Noncomputable
+✓ a run of a Noncomputable function is refused, naming what it rests on
+✓ an if on a Noncomputable bool is refused, naming what it rests on
+✓ a while on a Noncomputable bool is refused, naming what it rests on
+✓ a function claiming Pure that rests on an axiom is refused
+✓ a function claiming Noncomputable may choose by a Noncomputable bool
+✓ Classical claims Noncomputable, with a note
+✓ a proof speaks of a Noncomputable function
+✓ a proof resting on an axiom is a proof
+✓ effects of a function whose call waits for its types names what the call does
+✓ a program comparing effects of reads the settled answer
+✓ effects of an untyped function nothing calls is refused naming its parameter's types
+✓ a program's global named as a library function's changes no library function's effects, as wax verify finds: a text's count is Pure, char a type
+✓ a function past its claim by a global's State is refused naming the chain
+✓ a while counting up to a text's count ends whatever is typed before it, as wax verify finds: no Div
+✓ a program's function counting into a global only it uses has the effect State
+✓ a Tree counted through its children's map ends, as wax verify finds: no Div
+✓ a while counting toward a bound under a second condition ends, whichever part counts, as wax verify finds: no Div
+✓ a while under a joined condition computes as it runs, so a law over it is proved by refl
+✓ reading a text's character may fail and ends, as wax verify finds: no Div
+✓ a function's effects are printed and then shown as the script's last value
+✓ a function's effects are asked after a statement reading a top-level variable, as wax verify finds
+✓ a function raising where its parameter is 0 cannot fail by a number other than 0, nor in braces
+✓ a division of ints can fail, by a number written out other than 0 it cannot
+✓ a law of a loop whose function's result type is not written is proved
+— took 175 s
+— ran to its end
+✓ a write into a field of a given record is State
+✓ a write into an index of a given list is State
+✓ a write through another name is State
+✗ a recursion on a number divided by 2 under a guard ends: got "Div", expected "Pure"
+✗ a list written in a function is Allocation: got "Pure", expected "Allocation"
+✓ a head with no result type takes the limit alone
+✓ a function value it is given is called with effects nothing knows: no Pure is claimed past it
+✓ a function writing a field of what it is given has the effect State
+✓ a function adding to the list it is given has the effect State
+✓ a function setting an item of the list it is given has the effect State
+✓ a function changing what it is given through a name of its own has the effect State
+✗ a block parameter's condition reads the list before it: got "/home/user/wax/data/wax-tests/28432/each_in_xs.wax line 1:1: each is a function every program has, line 165 of lists.wax, which takes these types already: give this one another name, or its parameters types no each takes yet, `each(s: Ship) := …`: each(xs: list<T>, f: (x: T where x in xs) -> U): list<U> := xs.map(f)", expected "[2, 4, 6]"
+✗ gcd falls in the measure @decreasing names, so it ends: got "4\n(Div Fail)", expected "4\nPure"
+✗ exec runs a process: IO: got "(State IO FFI Div Fail)", expected "IO"
+✗ a function of a C library brought in with use is FFI: got "(State FFI Fail)", expected "FFI"
+✗ the math library is Pure: got "Fail", expected "Pure"
+✗ running code given at run time is Eval: got "/home/user/wax/data/wax-tests/28432/evaluating.wax line 1:26: nothing defines interpret, neither as a function nor as a field of text: run_given(code: text) := interpret(code)\n/home/user/wax/data/wax-tests/28432/evaluating.wax line 2:18: this calls run_given (line 1 of evaluating.wax), which wax refuses: print(effects of run_given)", expected "Eval"
+✗ starting and awaiting a task is Async: got "(State IO Div Fail)", expected "Async"
+✗ a function names the events it emits: got "/home/user/wax/data/wax-tests/28432/asking.wax line 3:18: effects of price: nothing calls it and net may be int or float or text or exact or i64 or i32 or Duration or Color or Quantity or Months: write their types, `price(x: int)`: print(effects of price)", expected "tax_rate"
+✗ an emit used as a value without a handler is refused: got [], expected ["no handler for event tax_rate"]
+✗ an emit nobody handles does nothing and warns: got 0, expected 1
+✗ a limit that names the event allows its emit: got "/home/user/wax/data/wax-tests/28432/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/28432/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/28432/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/28432/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/28432/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/28432/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/28432/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/28432/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/28432/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/28432/emit_allowed.wax line 1:14: ! tax_rate names no effect: a claim names Pure, State, Allocation, IO, FFI, Async, Unsafe, Div, Noncomputable, Eval, Fail: price(net) ! IO, tax_rate := net * (1 + emit tax_rate)\n/home/user/wax/data/wax-tests/28432/emit_allowed.wax line 3:7: this calls price (line 1 of emit_allowed.wax), which wax refuses: print(price(100) == 120.0)", expected "yes"
+✗ a while stepping a machine word may wrap and run on: Div: got "(Div Fail)", expected "Div"
+— took 79 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 8 s
+— ran to its end
+✓ print "n is ${n + 1}, \(m)" → print "n is ${n + 1}, \(m)"
+— took 6 s
+— ran to its end
+✓ the kernel takes a count only as its one literal: none below zero, none with a limb out of range, no Large for a small one
+✓ a name promised twice is one promise: a declaration made between the two is not declared again with another value
+✓ Lean takes every module, no theorem left open
+✓ the kernel's rules of universe levels are right: simplifying, a function type's level, comparing and equating levels
+✓ a Lean file proves the types library's laws itself, none taken from its certificates
+✓ where the guards of an int row hold, the machine's words give the exact int
+✓ the compiled kernel puts values into a term, takes names out of it and compares terms as the calculus says
+✓ the compiled kernel gives a term its levels, a function type its first arguments and a free variable its value as the calculus says
+✓ the compiled kernel makes, adds, subtracts, multiplies and compares numbers of any size exactly, by the machine's own instructions alone
+✓ the compiled kernel divides numbers of any size exactly, and the big ints add, multiply, divide toward zero and compare as ints do
+✓ the compiled kernel keeps each int past the small ones once, at a place that stands for it
+✓ the compiled kernel's functions for ints past the machine's words add, multiply, divide and compare as ints
+✓ a host that takes every byte keeps what the proofs ask of one, and a write changes the program's memory only where its count goes
+✓ a finished call of code that stands for forms ends as the forms mean: a value, a raise or a trap
+✓ code that the checker accepts stands for its forms
+✓ the runtime's own code does the int operations past a word for the program that shares its store, compares its texts and joins them, and spells its ints
+✓ print passes a text's bytes and a line's end on to the host, all of them or the first ones and the program ends, whatever the host answers
+✓ a finished call of factorial's emitted wasm gives the kernel's own factorial, for every int
+✓ the emitted wasm of these functions, the library's own among them, is what their forms compile to
+✓ loops, counted loops, break, continue, early returns, raises and % are compiled to what their forms mean
+✓ the kernel's emitted module, the runtime in it, is what their forms compile to, and does what is asked of a heap
+✓ a finished call of the kernel's emitted level_same answers whether two levels are one, for all levels
+✓ the kernel's emitted module, once loaded and started, has the store those calls begin with
+✓ the kernel program's emitted main, called in the store its loading leaves, passes yes, yes, no, yes, yes and yes on to the host, each on its line, or the first bytes of that and the program ends
+✓ print and what it does with the memory it shares with the host are compiled to what their forms mean
+✓ the kernel's level and term functions, the hash of a text among them, are compiled to what their forms mean
+✓ the library's big ints, which do the int operations past the machine's words, are compiled to what their forms mean
+✓ functions that match an enum's cases, literals and cases inside cases, and build new ones are compiled to what their forms mean
+✓ functions that join texts are compiled to what their forms mean
+✓ a finished call of deposit's emitted wasm changes that account's balance by the amount and no other object
+✓ lists that are made, read, grown and written are compiled to what their forms mean
+✓ a variable all functions share, a constant kept from its first read and a text's bytes are compiled to what their forms mean
+— took 2220 s
+— ran to its end
+✓ lib/PHP.wax compiles alone
+✓ lib/R.wax compiles alone
+✓ lib/agent.wax compiles alone
+✓ lib/app/command.wax compiles alone
+✓ lib/app/serve.wax compiles alone
+✓ lib/app/steps.wax compiles alone
+✓ lib/app/window.wax compiles alone
+✓ lib/audio.wax compiles alone
+✓ lib/bits.wax compiles alone
+✓ lib/c.wax compiles alone
+✓ lib/callbacks.wax compiles alone
+✓ lib/channels.wax compiles alone
+✓ lib/cli.wax compiles alone
+✓ lib/clustering.wax compiles alone
+✓ lib/code.wax compiles alone
+✓ lib/collections.wax compiles alone
+✓ lib/collector.wax compiles alone
+✓ lib/color.wax compiles alone
+✓ lib/complex.wax compiles alone
+✓ lib/compress.wax compiles alone
+✓ lib/constructive.wax compiles alone
+✓ lib/cron.wax compiles alone
+✓ lib/crypto.wax compiles alone
+✓ lib/csv.wax compiles alone
+✓ lib/dev/server.wax compiles alone
+✓ lib/diff.wax compiles alone
+✓ lib/display.wax compiles alone
+✓ lib/draw.wax compiles alone
+✓ lib/earthquakes.wax compiles alone
+✓ lib/encoding.wax compiles alone
+✓ lib/english.wax compiles alone
+✓ lib/events.wax compiles alone
+✓ lib/exact.wax compiles alone
+✓ lib/exact_reals.wax compiles alone
+✓ lib/extra/cpp.wax compiles alone
+✓ lib/extra/fast_decimals.wax compiles alone
+✓ lib/extra/haskell.wax compiles alone
+✓ lib/extra/julia.wax compiles alone
+✓ lib/extra/kotlin.wax compiles alone
+✓ lib/extra/netbase.wax compiles alone
+✓ lib/extra/real_field.wax compiles alone
+✓ lib/extra/ruby.wax compiles alone
+✓ lib/extra/spoken.wax compiles alone
+✓ lib/extra/tex.wax compiles alone
+✓ lib/fast.wax compiles alone
+✓ lib/fast_math.wax compiles alone
+✓ lib/feeds.wax compiles alone
+✓ lib/file.wax compiles alone
+✓ lib/foreign.wax compiles alone
+✓ lib/forest.wax compiles alone
+✓ lib/fractions.wax compiles alone
+✓ lib/frames.wax compiles alone
+✓ lib/functions.wax compiles alone
+✓ lib/geometry.wax compiles alone
+✓ lib/gpu_passes.wax compiles alone
+✓ lib/graphs.wax compiles alone
+✓ lib/hash.wax compiles alone
+✓ lib/host/native.wax compiles alone
+✓ lib/host/native/curl.wax compiles alone
+✓ lib/host/native/gpu.wax compiles alone
+✓ lib/host/native/javascript.wax compiles alone
+✓ lib/host/native/page.wax compiles alone
+✓ lib/host/native/paint.wax compiles alone
+✓ lib/host/native/platform.wax compiles alone
+✓ lib/host/native/requests.wax compiles alone
+✓ lib/host/native/sound.wax compiles alone
+✓ lib/host/native/webview.wax compiles alone
+✓ lib/host/native/window.wax compiles alone
+✓ lib/host/window_state.wax compiles alone
+✓ lib/html.wax compiles alone
+✓ lib/hyperreal.wax compiles alone
+✓ lib/i18n.wax compiles alone
+✓ lib/idna.wax compiles alone
+✓ lib/image.wax compiles alone
+✓ lib/ini.wax compiles alone
+✓ lib/intervals.wax compiles alone
+✓ lib/jpeg.wax compiles alone
+✓ lib/json.wax compiles alone
+✓ lib/json_tools.wax compiles alone
+✓ lib/keys.wax compiles alone
+✓ lib/lambda/answers.wax compiles alone
+✓ lib/lambda/command.wax compiles alone
+✓ lib/laws.wax compiles alone
+✓ lib/list.wax compiles alone
+✓ lib/lsp/lsp.wax compiles alone
+✓ lib/machine_math.wax compiles alone
+✓ lib/map.wax compiles alone
+✓ lib/markdown.wax compiles alone
+✓ lib/markup.wax compiles alone
+✓ lib/math.wax compiles alone
+✓ lib/math/group.wax compiles alone
+✓ lib/matrix.wax compiles alone
+✓ lib/memory.wax compiles alone
+✓ lib/meshlets.wax compiles alone
+✓ lib/money.wax compiles alone
+✓ lib/mouse.wax compiles alone
+✓ lib/music.wax compiles alone
+✓ lib/native/SDL2.wax compiles alone
+✓ lib/native/SDL3.wax compiles alone
+✓ lib/native/js.wax compiles alone
+✓ lib/native/m.wax compiles alone
+✓ lib/native/python.wax compiles alone
+✓ lib/native/raylib.wax compiles alone
+✓ lib/native/sqlite3.wax compiles alone
+✓ lib/native/uniscript_c.wax compiles alone
+✓ lib/native/wasm.wax compiles alone
+✓ lib/native/z.wax compiles alone
+✓ lib/net.wax compiles alone
+✓ lib/numerals.wax compiles alone
+✓ lib/numeric.wax compiles alone
+✓ lib/ordering.wax compiles alone
+✓ lib/os.wax compiles alone
+✓ lib/path.wax compiles alone
+✓ lib/pga.wax compiles alone
+✓ lib/pga_draw.wax compiles alone
+✓ lib/png.wax compiles alone
+✓ lib/polymarket.wax compiles alone
+✓ lib/polynomials.wax compiles alone
+✓ lib/powershell.wax compiles alone
+✓ lib/primitive.wax compiles alone
+✓ lib/process.wax compiles alone
+✓ lib/random.wax compiles alone
+✓ lib/reals.wax compiles alone
+✓ lib/regex.wax compiles alone
+✓ lib/router.wax compiles alone
+✓ lib/scene.wax compiles alone
+✓ lib/script.wax compiles alone
+✓ lib/semver.wax compiles alone
+✓ lib/shaders.wax compiles alone
+✓ lib/shell.wax compiles alone
+✓ lib/shown_frames.wax compiles alone
+✓ lib/signals.wax compiles alone
+✓ lib/site/command.wax compiles alone
+✓ lib/site/native/gpu.wax compiles alone
+✓ lib/site/native/javascript.wax compiles alone
+✓ lib/site/native/page.wax compiles alone
+✓ lib/site/native/requests.wax compiles alone
+✓ lib/site/native/sound.wax compiles alone
+✓ lib/site/native/window.wax compiles alone
+✓ lib/slugs.wax compiles alone
+✓ lib/sorted.wax compiles alone
+✓ lib/sound.wax compiles alone
+✓ lib/splats.wax compiles alone
+✓ lib/storage.wax compiles alone
+✓ lib/strsim.wax compiles alone
+✓ lib/symbolic.wax compiles alone
+✓ lib/tables.wax compiles alone
+✓ lib/tasks.wax compiles alone
+✓ lib/template.wax compiles alone
+✓ lib/terminal.wax compiles alone
+✓ lib/tests.wax compiles alone
+✓ lib/text.wax compiles alone
+✓ lib/time.wax compiles alone
+✓ lib/timers.wax compiles alone
+✓ lib/toml.wax compiles alone
+✓ lib/ui.wax compiles alone
+✓ lib/uncertain.wax compiles alone
+✓ lib/unicode.wax compiles alone
+✓ lib/unicode_data.wax compiles alone
+✓ lib/uniscript.wax compiles alone
+✓ lib/units.wax compiles alone
+✓ lib/url.wax compiles alone
+✓ lib/uuid.wax compiles alone
+✓ lib/version.wax compiles alone
+✓ lib/wagi.wax compiles alone
+✓ lib/web.wax compiles alone
+✓ lib/wgsl.wax compiles alone
+✓ lib/wgsl_translation.wax compiles alone
+✓ lib/wikipedia.wax compiles alone
+✓ lib/window.wax compiles alone
+✓ lib/xml.wax compiles alone
+✓ lib/yaml.wax compiles alone
+✓ lib/classical.wax verifies
+✓ lib/color.laws.wax verifies
+✓ lib/logic.laws.wax verifies
+✓ lib/logic.proof.wax verifies
+✓ lib/logic.wax verifies
+✓ lib/math.laws.wax verifies
+✓ lib/path.laws.wax verifies
+✓ lib/text.laws.wax verifies
+✓ lib/url.laws.wax verifies
+— took 885 s
+— ran to its end
+✓ a package reads only its own files while it is compiled
+✓ a project's own folders in packages/ use each other
+✓ a run fetches its packages and theirs, the highest version
+✓ a run again fetches nothing
+✓ the record is the fetch's own, with the commit
+✓ a pin of another version than the one there is refused
+✓ a pinned version is fetched
+✓ a version in the use line is refused
+✓ a name the registry has not is refused at its line
+✓ a library module wins over a package of its name
+✓ links, submodules, compiled modules and proxies are refused
+✓ what is refused leaves nothing behind
+✓ a repository of another protocol is refused
+— took 14 s
+— ran to its end
+✓ every sample of the playground's menu has a name of its own
+✓ the samples' packages are fetched
+✓ every headless sample compiles
+⊘ acceleration/gpu_f16.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ graphics/meshlet_grid.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ sound/sound_kick_samples.wax: skipped, ./kick.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+✓ every sample with a kept text prints it
+— took 1973 s
+— ran to its end
+✓ two texts joined are no number below itself
+✓ nor are two texts compared
+✓ two texts joined are a text
+— took 16 s
+— ran to its end
+✓ a law with its proof is Proved
+✓ an unproven law shows as Unproven, and so does a law resting on it
+✓ an axiom is taken as true
+✓ axioms of lists the unproven law a law rests on
+✓ a wrong proof is refused
+✓ a law the provers can prove is Proved
+✗ a broken law shows its counterexample: got "wrong_add: Untested", expected "wrong_add: FAILED, counterexample n = nat.successor(nat.zero)"
+✓ a law the values cannot decide is Untested
+✗ a proof that uses an axiom is Proved and names what it rests on: got "fact: Axiom\ngiven: Axiom\nuses_given: Proved, rests on given", expected "fact: Axiom\ngiven: Axiom\nuses_given: Proved, rests on fact, given"
+✗ a law whose two sides compute to the same is Proved without a proof: got "four: Untested", expected "four: Proved"
+✓ a law whose sides compute to the same for every value of its parameters is Proved
+✗ a law the provers proved proves the laws after it: got "add_zero_right: Proved\ntwice_zero: /home/user/wax/data/wax-tests/27934/prover_used.wax line 2:53: nothing defines add_zero_right, neither as a function nor as a field of int: law twice_zero(m: nat): Equal(nat, m + 0 + 0, m) := add_zero_right(m + 0)", expected "add_zero_right: Proved\ntwice_zero: Proved"
+✓ a law that is one of its hypotheses is proved
+✓ a law over a parameter whose condition names an earlier one is proved by that condition
+✓ a law the prelude's symmetry concludes from a hypothesis is proved
+✗ a law is proved by rewriting both sides with earlier laws that shrink them: got "/home/user/wax/data/wax-tests/27934/by_rewriting.wax line 1:110: refused by unknown name: nothing defines equal_congruent, neither the program nor the library: law multiply_one_left(n: nat): Equal(nat, 1 * n, n) := match n { zero => Equal.r …", expected "multiply_one_left: Proved\nboth: Proved"
+✗ a theorem is proved by the law its `by` names: got "turned: refused by proof: by add_commutes: nothing defines add_commutes, neither the program nor the library; a by names a law the program or the library defines: check its spelling", expected "turned: Proved"
+✗ a theorem is proved by the laws its `by` names, one after the other: got "swap: refused by proof: refused by unproved law: add_zero is Tested, so it proves nothing", expected "swap: Proved"
+✗ laws `by` names that rewrite without end are refused: got "refused by proof", expected "refused by endless rewriting"
+✗ a theorem is proved by the laws `by` names in parentheses: got "swap: refused by proof: refused by unproved law: add_zero is Tested, so it proves nothing", expected "swap: Proved"
+✓ a program using a compiled module gets its laws' verdicts
+✓ a law over a subtype is proved through its condition
+✓ a law of negative whole numbers computes to its verdict
+✓ a law of whole numbers that computes to no fails
+✓ a law over a subtype is proved by linear arithmetic over its condition
+✓ a law is proved from a hypothesis parameter
+✓ a law from a hypothesis parameter, as the wiki shows it
+✓ a theorem proved by computing its two sides is Proved
+✓ a function named raised, as the compiler names what it exports for a raise, is a program's like any other
+✓ refl of two sides that compute apart is refused
+✓ by hands the statement to the provers with the laws it names
+✓ a law := unproven is Unproven
+✓ a law proved by an unproven law is Unproven
+✓ a law proved by an unproven law of a module it uses is Unproven
+✓ a law for every type rests on no axiom
+✓ a proof by an axiom of the library, which nothing else calls, rests on it
+✓ a law proved by a law whose proof is refused is refused
+✓ an axiom is reported, and a proof using it rests on it
+✓ a proof by recursion at n - 1 is not Proved
+✓ a function that counts down while its number is above zero computes in a proof
+✓ a function that returns early at zero computes in a proof
+✓ a hypothesis is a proof of its statement
+✓ a law proved by refl is Proved
+✓ a proof by an if proves the statement in each case
+✓ a proof's words leave other unknown names refused, in a function nobody calls too
+✓ a law name by misspells is refused, not assumed
+✓ a by that names no laws proves nothing
+✓ a proposition implies itself by the function giving its proof
+✓ a proof of an implication is called with a proof of its premise
+✓ an implication is given back, or by a function that ignores its premise
+✓ an implication called with another proof is refused
+✓ a law over a program's enum cases computes to Proved
+✓ a law over a class's field computes to Proved
+✓ a law over a class with text and class fields computes to Proved
+✓ a law equating any two values of a subtype is not proved
+✓ a law rebuilding a class that another extends is not proved
+✓ a law whose typing is refused takes its place with the reason and fails the run
+✓ an ill-typed axiom shows its refusal
+✓ an axiom with a level parameter is taken as true
+✓ a law proved after an axiom with a level parameter
+✗ a dividend is its truncated quotient times the divisor plus its remainder: got "rebuilt: /home/user/wax/data/wax-tests/27934/truncated_by.wax line 1:53: truncated_quotient is defined in floats, which this file does not use: add use \"/home/user/wax/wax/types/floats.wax\": theorem rebuilt(a: int, b: int where it != 0): a == truncated_quotient(a, b) * b …", expected "rebuilt: Proved"
+✓ no value is proved of a quotient by zero
+✓ no value is proved of a remainder by zero
+✓ a caught division by zero is not proved to be its quotient
+✓ a quotient is proved where its divisor is not zero
+✓ a quotient by a divisor that is not zero is proved to be the function's value
+✓ a half and its rest are proved to make the whole
+✓ a law over a choice is proved at each of its cases
+✗ a dividend is its Euclidean quotient times the divisor plus its remainder: got "rebuilt: refused by proof: by euclidean_identity: nothing defines euclidean_identity, neither the program nor the library; a by names a law the program or the library defines: check its spelling", expected "rebuilt: Proved"
+✗ the Euclidean remainder is never negative: got "never_negative: refused by proof: by remainder_nonnegative: nothing defines remainder_nonnegative, neither the program nor the library; a by names a law the program or the library defines: check its spelling", expected "never_negative: Proved"
+✗ the Euclidean remainder is below the divisor's distance from zero: got "under_divisor: refused by proof: by remainder_below: nothing defines remainder_below, neither the program nor the library; a by names a law the program or the library defines: check its spelling", expected "under_divisor: Proved"
+✓ a law proved by refl is Proved
+✓ a proof's words leave other unknown names refused, in a function nobody calls too
+✓ refl is no proof of an equation whose sides differ
+✓ a wrong proof fails the run
+✓ a law with a refused hypothesis has one verdict, under its own name
+✓ a refused function is said once a run
+✓ each law resting on a refused function names it
+✓ a program's own Equal is the core's, so the prelude's symmetry proves a law it states
+✓ a program names the library's Equal and Equal.refl
+✓ a law proved after an axiom over a type parameter
+✓ a law of a function whose callee grows its list is run, never proved from the list as it was given
+✓ a law of a function calling a function value it is given is run, never proved from the list as it was given
+✓ a law is never proved of the value a name had before a value gave it a new one
+✓ a law is never proved of a round a value may leave as if it never did
+✓ a law is never proved of the value a name had before a held value gave it a new one
+✓ a law is never proved of a round a held value may leave as if it never did
+✓ a law of a function whose held value acts on nothing is proved
+✓ a law of a function a let's value may return from is proved
+✓ a law of a name a value gave a new value holds as the function runs
+✓ a law of a name a choice gives a new value as its statement is proved
+✓ a function whose nat result the provers prove from its nat parameter computes
+✓ a nat result the provers prove from a callee's nat result computes
+✓ a nat result the provers prove through a let's value computes
+✓ a match on a nat by zero and successor computes, each arm's result a nat
+✓ a law over a function matching a nat by zero and successor is proved at each arm
+✓ a type whose value calls a types-library function computes
+✓ a law handing a function value to a function computes
+✓ a function whose block holds a function over a plain list verifies as it runs
+✓ a proof matches an Equal proof by refl: the equation turned
+✓ a proof matches an Equal proof by refl: two equations chained
+✓ refl given its type and its value proves a law of any value
+✓ a proof by refl of another equation than the one matched is refused, its law named
+✓ refl proves an equation over a parameter whose sides are the same
+✓ a law proved from an assumed function's subtype result rests on that function
+✓ sorry leaves a proof open: Unproven
+✓ pending leaves a proof open: Unproven
+✓ a lemma is a theorem
+✓ a corollary is a theorem
+✓ a postulate is an axiom
+✓ a conjecture is a law
+✓ a claim is a law
+✗ assume a: p, then assume the opposite, proves p implies not not p: got "doubly_negated: /home/user/wax/data/wax-tests/27934/doubly_negated.wax line 1:36: -> writes a function type; a function value is written with =>: `(a, b) => a + b`: theorem doubly_negated(p: Prop): p implies not not p :=", expected "doubly_negated: Proved"
+✓ a constructive proof stands under use constructive
+✗ a bool implies itself by the function giving its proof: got "bool_self_implies: /home/user/wax/data/wax-tests/27934/bool_self_implies.wax line 1:1: refused by value type: this gives function, the function says it gives (Case a (Arm yes a) (Arm no yes)): law bool_self_implies(a: bool): a implies a := h => h", expected "bool_self_implies: Proved"
+✓ a proof of a family at a computed value proves it at the value as written
+✓ a law computes a function that gives its parameter a new value
+✓ a law that an enum's value equals itself is Proved
+✓ a law that two cases of an enum differ is Proved
+✓ a law that two cases of an enum are one is FAILED
+✓ an enum whose cases hold values compares them by their parts
+✓ a law that a recursive enum's value equals itself is Proved
+✓ an Equal over nat of a call of a function taking a nat is proved by computing
+✓ a law that equal values of an enum are equal the other way round is Proved
+✓ a law that equality of an enum's values carries over a third is Proved
+✓ a law that a function gives equal values of equal values of an enum is Proved
+✓ a law of a function matching on an enum's cases is Proved
+✓ a law of a function branching on an enum's test is Proved
+✓ equal values of an enum whose cases hold values are equal the other way round
+✓ a law that ø is missing is Proved
+✓ a law of a value wrapped into an optional is Proved
+✓ a law of an optional's value read with ! is Proved
+✓ a law of ?? on an optional holding a value is Proved
+✓ a law that ø tests as missing through != ø is Proved
+✓ a law over a field of a class that holds its own type computes to Proved
+✓ a law over a field of a class that holds a map of itself computes to Proved
+✓ a refusal shows a family's values by their case names
+✓ a parameter's family type names the parameter before it
+✓ a case finds its letter from a parameter's value
+✓ a parameter's family type at a case's value takes it
+✓ an argument of another member of the family is refused
+✓ a law whose by is refused is no axiom another law rests on
+✓ a by step outside a chain is refused, in a plain build and a verified one
+✓ a by step's fix-it names the step's own value and laws
+✓ a law states equality of lists of a subtype, the list type as it is written
+✓ a law states equality of a function's values of a subtype, proved by refl
+✓ a law states equality of optional values, the optional type written as an argument
+✓ a law states equality of optional values, a plain value given where the optional is wanted
+✓ a law over a text is Proved, resting on no word core declares
+✓ a match on a text by its literals computes
+✓ a match on a node by a text inside its case computes
+✓ a law computes a generic function called at an optional type
+✓ a bool match with a catch-all arm computes at each case
+✓ a nat is matched by zero and successor beside an enum's case named zero
+✓ a by names a law of a module the program uses
+✓ two fallbacks of one raise are not proved equal
+✓ two handlers of one raise are not proved equal
+✓ two fallbacks of a given list's missing item are not proved equal
+✓ two fallbacks of a missing key are not proved equal
+✓ a law about every function is not proved by an item of a list that may be empty
+✓ a law about every function is not proved by a function reading such an item
+✓ a law about every function is not proved by the last item of a list that may be empty
+✓ a law about every function is not proved by what pop takes off an empty list
+✓ a law about a call given an empty list is not refused
+✓ a law about every function is not proved by the value of an optional that may be missing
+✓ a law of a value a condition found present is Proved
+✓ a proof proves the law a used file states
+✓ a used file's proof proves the law of the file using it
+✓ a used file's proof proves the law another used file states
+✓ a proof naming no law of the program or of a used file is refused
+✓ a false law over an exists is said and not Proved
+✓ a law over the values a predicate holds of is Proved by its hypothesis
+✓ a law giving another predicate than its hypothesis is not Proved
+✓ a law over a hypothesis at computed values is Proved by it
+✓ a law giving other values than its hypothesis is not Proved
+✓ a function proves an arrow between propositions
+✓ a function giving another proof than the arrow's end is not Proved
+✓ a refusal writes a proposition as the program does
+✓ a law without a name is said and not Proved
+✓ a law's function typing leaves out is said and not Proved
+✓ a word of a law as a variable states none
+✓ a law without a name holds for every value of its names
+✓ a law of two names says the type of each
+✓ a name has the type of the parameter it is passed to
+✓ a name passed to a nat is a nat
+✓ a false short law is not Proved
+✓ a misspelled word of a law is seen in its verdict
+✓ a value the program defines stands for itself
+✓ a binder without a type is shown with the type it got
+✓ a misspelled word of a law is hinted at
+✓ a value a library defines keeps its meaning in a law
+✓ a tree mirrored twice is the tree
+✓ a tree mirrored once is not every tree
+✓ a proof by a used module's theorem that has a hypothesis is Proved and rests on nothing
+✓ a proof that needs a value of a type without any names Fail
+✓ a law about a remainder rests on nothing
+✓ a law is proved with its remainder and its quotient in either order
+✓ Fail proves no law by itself
+✓ a parameter's proof that fails is the one thing said
+✓ a proof fits its statement at an equal value
+✓ the equality a proof was fitted by is named
+✓ a premise's equality fits a proof
+✓ a proof at another value is refused naming the equality missing
+✓ a law by induction on a number, its cases zero and successor
+✓ a law resting on one by induction
+✓ a false law by induction is refused
+✓ a proof missing a case is refused
+✓ a law at a number leaves no check to the run
+✓ a call given any int is checked when it runs
+✓ a law at a number below 0 is refused
+✓ a refused law with a proof says its refusal and nothing more
+✓ a recursion ending in returns computes in a law
+✓ a law by induction about a recursion ending in returns
+✓ a false law about a recursion ending in returns is refused
+✓ a choice of nats is split by auto
+✓ a case proves its part of a choice
+✓ a proof is made of its parts' proofs
+✓ a match takes a choice and a pair apart
+✓ a proof of the other part is refused
+✓ a proof read out of an assumed value rests on it
+✓ a proof read out of an axiom's value rests on it
+✓ a proof read out of an assumed function's value rests on it
+✓ a proof read out of an assumed value of any type rests on it
+✓ a proof read out of an assumed enum's case rests on it
+✓ propositions naming each other with other letters are refused
+✓ an assumed function giving an enum the kernel cannot make is named
+✓ an assumed function giving an int states nothing
+✓ a number where a type is asked is refused
+✓ a match takes apart a proposition whose part is an arrow or a not
+✓ a law about propositions is used by another at its own
+✓ a law used at other propositions than wanted is not Proved
+✓ a law resting on an axiom about every proposition names it
+✓ a statement takes a sum of nats as a nat
+✓ an equality names a sum taken as a nat as written
+✓ a statement takes a number a premise makes a nat
+✓ a statement leaves no check to the run
+✓ a statement taking any number as a nat is refused
+✓ a law of a nat is used at a number
+✓ a law of a nat is used at a sum
+✓ a product of two nats is at least 0
+✓ a law of a nat is not used at any int
+✓ a proof of another value is refused in a function's body
+✓ a proof of another value is refused as a function's result
+✓ a proof of another value is refused in a statement of the program
+✓ a function nothing calls is checked where a parameter is a proof of one before it
+✓ a proof is taken in a function's body where a condition or the provers make the values equal
+✓ a program stating a sum as a nat builds
+✓ a law beside a function matching deep patterns gets its verdict
+— took 1345 s
+— ran to its end
+✗ an implication in unicode proves a bound widened by one, as the named hypothesis does: got "widened, for every (Call in a ℕ): int, (Call in b ℕ): int: /home/user/wax/data/wax-tests/26478/widened.wax line 1:26: refused by argument type: no < takes (function, function); the nearest:\n  <(a: int, b: int) as bool, line 122 of prelude.wax\n  <(a: float, b: float) as bool, line 143 of prelude.wax\n  <(a: text, b: text) as bool, line 427 of texts.wax\ndefine <(a: function, b: function) to take them: law widened(a∈ℕ, b∈ℕ): a < b ⇒ a < b + 1", expected "widened: Proved"
+✓ a by that names no laws proves nothing
+✓ a parameter of a family over a computed index reads its index with the program's functions
+✓ by runs the laws it names as steps, one after the other
+✓ a law's step rewrites, and what it leaves unproved refuses the proof
+✓ auto tries every step until the statement is proved
+✓ grind is another name of auto
+✓ a step of wax's own is named like a law
+✓ a bare by's fix-it writes by auto
+✓ a case whose result names its enum's value parameter proves that member
+✓ a case whose field is a value proves its enum
+✓ a refused proof shows its statement as written
+✗ a case's field may name the fields before it: got "/home/user/wax/data/wax-tests/26478/field_names_field.wax line 1:49: refused by unknown name: nothing defines n, neither the program nor the library: enum Some: Prop { witness(n: nat, e: Equal(nat, n + n, 4)): Some }", expected "s: Proved"
+✗ a proof that two types are equal casts a value of one to the other: got "this list has no item at this place\nthis list has no item at this place\n/home/user/wax/data/wax-tests/26478/cast_kept.wax line 1:6: this calls cast (line 1 of cast_kept.wax), which wax refuses: cast(e: A == B, x: A): B := match e { refl => x }", expected "kept: Proved"
+✗ a level may be one above a named level: got "/home/user/wax/data/wax-tests/26478/level_above.wax line 1:32: a universe's level is a whole number from 0, `max(u, v)` or a one-letter name: (Call + u 1) is none: raised(T: Type(u + 1)): Type(u + 1) := T", expected "Type(1)"
+— took 98 s
+— ran to its end
