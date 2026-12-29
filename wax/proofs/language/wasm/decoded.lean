@@ -165,16 +165,23 @@ partial def accepted (program : Program) (places : Places) (entries : List Entry
   let closures := places.closures.filter fun (key, made) => made.right program places entries key
   if kept.length = entries.length ∧ closures.length = places.closures.length then (places, entries) else accepted program { places with closures } kept
 
-/-- What is found in some code and in the code inside it. -/
-partial def everywhere (found : instr → Option α) (code : List instr) : List α := code.flatMap fun i => (found i).toList ++ match i with
-  | .IF _ one other => everywhere found one ++ everywhere found other
-  | .BLOCK _ inside | .LOOP _ inside | .TRY_TABLE _ _ inside => everywhere found inside
-  | _ => []
-/-- The functions that run where these are called, by name. -/
-partial def reached (body : funcidx → Option func) (there : List funcidx) : List funcidx → List funcidx
+/-- What is found from each place on in some code and in the code inside it. -/
+partial def everywhere (found : List instr → Option α) : List instr → List α
+  | [] => []
+  | i :: rest => (found (i :: rest)).toList ++ (match i with
+    | .IF _ one other => everywhere found one ++ everywhere found other
+    | .BLOCK _ inside | .LOOP _ inside | .TRY_TABLE _ _ inside => everywhere found inside
+    | _ => []) ++ everywhere found rest
+/-- The place in the table that a function's value is made of. -/
+def slotMade : List instr → Option Nat
+  | .GLOBAL_GET _ :: .CONST (.I32 n) :: .BINOP (.inn .I32) (.int .ADD) :: _ => some n.toBitVec.toNat
+  | _ => none
+/-- The functions that may run where these are called: those their code calls by name, and those it makes a value of, by what stands in the table. -/
+partial def reached (body : funcidx → Option func) (tabled : List funcidx) (there : List funcidx) : List funcidx → List funcidx
   | [] => there
-  | x :: rest => if there.contains x then reached body there rest else
-    reached body (x :: there) (((body x).map fun f => everywhere (fun | .CALL x | .RETURN_CALL x => some x | _ => none) f.body).getD [] ++ rest)
+  | x :: rest => if there.contains x then reached body tabled there rest else
+    let code := ((body x).map (·.body)).getD []
+    reached body tabled (x :: there) (everywhere (fun | .CALL x :: _ | .RETURN_CALL x :: _ => some x | code => (slotMade code).bind (tabled[·]?)) code ++ rest)
 /-- The entries among all that are marked so. -/
 def standing (among : List Bool) (entries : List Entry) : List Entry := (among.zip entries).filterMap fun (stands, entry) => if stands then some entry else none
 
@@ -630,7 +637,7 @@ elab "compiled_functions " name:ident file:str : command => do
     let placed := placed.drop before ++ placed.take before
     /- and the code around it, where that has a name of its own, says its place in the table -/
     let around := (program.functions.filter fun f => (closedIn f.body).any (·.1 = key)).flatMap fun f => (names.filter (·.1 = inForms f.key)).filterMap fun (_, place) => m.funcs[place - taken]?
-    let placing (slot : Option Nat) : Bool := around.any fun f => (seek (fun | .GLOBAL_GET _ :: .CONST (.I32 n) :: .BINOP (.inn .I32) (.int .ADD) :: _ => if slot = some n.toBitVec.toNat then some () else none | _ => none) f.body).isSome
+    let placing (slot : Option Nat) : Bool := around.any fun f => (everywhere slotMade f.body).any (slot = some ·)
     return placed.filter (placing ·.1.2.slot) ++ placed.filter (!placing ·.1.2.slot) ++ near) : Option (List Found)).getD []
   /- the kinds only a parameter or a field names: their function's type is the one that takes and gives the same after the function itself -/
   let same_type (one other : valtype) : Bool := match one, other with
@@ -681,8 +688,8 @@ elab "compiled_functions " name:ident file:str : command => do
     /- the two halves of a module that keeps big ints: the runtime, which is what its slow words and the reading of a number's digits call, with the variables and constants that code reads, and the program -/
     let slows := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder].map places.slow ++ places.digits.toList
     if slows.all fun x => entries.any fun (_, signature, _) => signature.place = x then
-      let runs := reached (fun x => m.funcs[x.toNat - taken]?) [] slows
-      let reads := (runs.filterMap fun x => m.funcs[x.toNat - taken]?).flatMap fun f => everywhere (fun | .GLOBAL_GET x => some x | _ => none) f.body
+      let runs := reached (fun x => m.funcs[x.toNat - taken]?) (tabledOf m) [] slows
+      let reads := (runs.filterMap fun x => m.funcs[x.toNat - taken]?).flatMap fun f => everywhere (fun | .GLOBAL_GET x :: _ => some x | _ => none) f.body
       let all_entries := entries
       let half (part : Name) (runtime : Bool) := do
         let (places, entries) := accepted program { places with
