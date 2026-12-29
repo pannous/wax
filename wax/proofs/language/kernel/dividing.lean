@@ -20,7 +20,7 @@ theorem share_is {a b : Int} (one : 0 ≤ a ∧ a < 2 ^ 61) (two : 0 < b ∧ b �
   have q : inWord (a.tdiv b) = true := by rw [is]; exact small
   have one_small : inWord 1 = true := small
   rw [← is]
-  small_does [↓small_same.calls, show ¬ b = 0 by omega, a_small, b_small, q, Int.natAbs_tmod a b ▸ word_said r, Int.natAbs_tdiv a b ▸ word_said q, ↓(small_not_below r (small : inWord 0 = true)).calls, low]
+  small_does [↓small_same.calls, show ¬ b = 0 by omega, a_small, b_small, q, Int.natAbs_tmod a b ▸ word_said r, Int.natAbs_tdiv a b ▸ word_said q, ↓(small_below r (small : inWord 0 = true)).calls, show ¬ a.tmod b < 0 by omega]
 section
 variable {a b : Int} {state : State} {post : Post}
 theorem share_does (h : 0 ≤ a ∧ a < 2 ^ 61 ∧ 0 < b ∧ b ≤ 2 ^ 61) : Calls inWords (key% "÷ (int, int) -> int") [.int a, .int b] state post ↔ post (.value (.int (a / b))) state := (share_is ⟨h.1, h.2.1⟩ h.2.2).calls _ _

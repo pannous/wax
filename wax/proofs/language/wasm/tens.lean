@@ -89,9 +89,9 @@ def divided_code (refuse : List instr) (code : List instr) : List instr :=
 def remainder_code (refuse : List instr) (slow : funcidx) : List instr := divided_code refuse ([.LOCAL_GET 0, .LOCAL_GET 1] ++ row_code .remainder 2 3 4 slow)
 def quotient_code (refuse : List instr) (slow : Row → funcidx) : List instr :=
   divided_code refuse ([.LOCAL_GET 0, .LOCAL_GET 1] ++ (row_code .quotient 2 3 4 (slow .quotient) ++ ([.LOCAL_TEE 5, .DROP, .LOCAL_GET 0, .LOCAL_GET 1] ++ (row_code .remainder 2 3 4 (slow .remainder) ++
-    ([.LOCAL_TEE 6, .DROP, .LOCAL_GET 6, .CONST (.I64 0)] ++ (row_code .not_below 2 3 7 (slow .not_below) ++ [.IF (._RESULT (some (.numtype (.inn .I64)))) [.LOCAL_GET 5]
+    ([.LOCAL_TEE 6, .DROP, .LOCAL_GET 6, .CONST (.I64 0)] ++ (row_code .below 2 3 7 (slow .below) ++ [.IF (._RESULT (some (.numtype (.inn .I64))))
       ([.LOCAL_GET 1, .CONST (.I64 0)] ++ (row_code .above 2 3 7 (slow .above) ++ [.IF (._RESULT (some (.numtype (.inn .I64)))) ([.LOCAL_GET 5, .CONST (.I64 1)] ++ row_code .difference 2 3 4 (slow .difference))
-        ([.LOCAL_GET 5, .CONST (.I64 1)] ++ row_code .sum 2 3 4 (slow .sum))]))]))))))
+        ([.LOCAL_GET 5, .CONST (.I64 1)] ++ row_code .sum 2 3 4 (slow .sum))])) [.LOCAL_GET 5]]))))))
 def tens_code (slow rem quotient : funcidx) : List instr := [.LOCAL_GET 0, .LOCAL_GET 0, .CONST (.I64 10), .CALL rem] ++ (row_code .difference 1 2 3 slow ++ [.CONST (.I64 10), .RETURN_CALL quotient])
 /-- The functions at these places give a number's last digit and the number without it. -/
 def Tens (functions : Array funcinst) (m : moduleinst) (slow : Row → funcidx) (rem tens : funcidx) : Prop := ∃ refuse refuse' remainder quotient,
@@ -145,10 +145,10 @@ theorem quotient_passes (ready : heap.ready s) (coded : Coded s.FUNCS m x 2 1 6 
   obtain ⟨_, f2, ⟨r, rfl, r_is⟩, h⟩ := row_still .remainder (by simp [Row.name, Language.Forms.inside, in_words low]; decide) (fun _ => by decide) (fun n is => by cases is; rw [whole]; unfold Small; decide) ready one ten (by simp) (by decide) h
   rw [whole] at r_is
   have h := looks_ends (code := [.LOCAL_TEE 6, .DROP, .LOCAL_GET 6, .CONST (.I64 0)]) (stack := [int64 r]) (locals' := #[some (int64 u), some (int64 10), some (int64 u), some (int64 10), some f2, some (int64 q), some (int64 r), e6]) (stack' := [int64 0, int64 r]) (by looking []) h
-  obtain ⟨_, fast, right, h⟩ := row_still .not_below (by decide) nofun nofun ready r_is (holds_small (n := 0) ready 0) (by simp) (by decide) h
-  have right : _ = number (.I32 1) := right
+  obtain ⟨_, fast, right, h⟩ := row_still .below (by decide) nofun nofun ready r_is (holds_small (n := 0) ready 0) (by simp) (by decide) h
+  have right : _ = number (.I32 0) := right
   subst right
-  refine choice_yes h fun h => ?_
+  refine choice_no h fun h => ?_
   have h := looks_ends (code := [.LOCAL_GET 5]) (rest := []) (stack := []) (locals' := #[some (int64 u), some (int64 10), some (int64 r), some (int64 0), some f2, some (int64 q), some (int64 r), some fast]) (stack' := [int64 q]) (by looking []) h
   obtain ⟨rfl, rfl⟩ := ends_done h
   exact ⟨rfl, .inl ⟨_, ⟨q, rfl, q_is⟩, rfl⟩⟩
