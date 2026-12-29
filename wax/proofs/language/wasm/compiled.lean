@@ -280,7 +280,7 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | crossed : Compiled m size gives false labels slots forms (List.replicate forms.length .narrow) code after → m.crossing operation forms.length = some (type, more) →
       Compiled m size gives last labels slots [.prim operation forms] [type] (code ++ more) after
   /-- an operation without a meaning in the forms: of what comes after its arguments nothing is said -/
-  | unmeant : Compiled m size gives false labels slots forms types code after → operation ∈ Language.Forms.unmeant → Compiled m size gives last labels slots [.prim operation forms] [type] (code ++ more) after
+  | unmeant : Compiled m size gives false labels slots forms types code after → operation ∈ Language.Forms.untold → Compiled m size gives last labels slots [.prim operation forms] [type] (code ++ more) after
   /-- an operation a function of the module does -/
   | helped : Compiled m size gives false labels slots forms takes code after → m.helpers operation takes = some signature →
       Compiled m size gives last labels slots [.prim operation forms] [signature.gives] (code ++ [.CALL signature.place]) after

@@ -180,10 +180,11 @@ def unmeant_ends : String → Option (Ty × (instr → Bool))
   | "array.set" => some (.nothing, (· matches .ARRAY_SET _))
   | "array.copy" => some (.nothing, (· matches .ARRAY_COPY _ _))
   | "ref.eq" => some (.truth, (· matches .REF_EQ))
+  | "int.text" => some (.text, (· matches .CALL _ | .RETURN_CALL _))
   | _ => none
-/-- The code after such an operation's. -/
-def reads_unmeant (self : Slots → List Form → List instr → Option Read) (slots : Slots) (operation : String) (forms : List Form) (code : List instr) : Option Read :=
-  match unmeant_ends operation, reads_halved self slots forms code with
+/-- The code after such an operation's; what stands for a function left out is all its code. -/
+def reads_unmeant (gives : Ty) (self : Slots → List Form → List instr → Option Read) (slots : Slots) (operation : String) (forms : List Form) (code : List instr) : Option Read :=
+  if operation = Language.Forms.leftOut ∧ forms = [] then some ([gives], slots, []) else match unmeant_ends operation, reads_halved self slots forms code with
   | some (type, last), some (_, after, rest) => some ([type], after, (rest.dropWhile fun i => !last i).drop 1)
   | _, _ => none
 
@@ -464,7 +465,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
         | _, _ => none
       | some ([.inner key], _, _) => calling gives last (m.signed (.keeping key)) (self false labels slots (function :: arguments) code)
       | _ => none
-    | [.prim operation forms], code => if operation ∈ Language.Forms.unmeant then reads_unmeant (own false labels) slots operation forms code else match m.crossing operation forms.length with
+    | [.prim operation forms], code => if operation ∈ Language.Forms.untold then reads_unmeant gives (own false labels) slots operation forms code else match m.crossing operation forms.length with
       | some (type, crossing) => match reads_narrow (own false labels) slots forms code with
         | some (after, rest) => (after_code crossing rest).map fun rest => ([type], after, rest)
         | none => none
@@ -647,9 +648,13 @@ theorem reads_halved_is {self : Bool → List Label → Slots → List Form → 
       cases same
       obtain ⟨first, rfl, first_is⟩ := ih read
       exact joined first_is more
-theorem reads_unmeant_is {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self) (known : operation ∈ Language.Forms.unmeant)
-    (h : reads_unmeant (self false labels) slots operation forms code = some (types, after, rest)) : ∃ used, code = used ++ rest ∧ Compiled m size gives last labels slots [.prim operation forms] types used after := by
+theorem reads_unmeant_is {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self) (known : operation ∈ Language.Forms.untold)
+    (h : reads_unmeant gives (self false labels) slots operation forms code = some (types, after, rest)) : ∃ used, code = used ++ rest ∧ Compiled m size gives last labels slots [.prim operation forms] types used after := by
   unfold reads_unmeant at h
+  split at h
+  · next is =>
+    obtain ⟨rfl, rfl⟩ := is; cases h
+    exact ⟨code, by simp, by simpa using Compiled.unmeant (more := code) .nil known⟩
   split at h <;> cases h
   next type ends _ rest' _ read =>
   obtain ⟨first, rfl, first_is⟩ := reads_halved_is ih read
