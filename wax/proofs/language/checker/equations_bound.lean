@@ -15,7 +15,7 @@ theorem World.Became.within {one two : World} {a b : Dependences} {before after 
   | declares _ free _ _ _ _ _ ih | promises _ free _ _ _ _ _ ih => exact ih.then (World.with_within free)
   | block _ _ blocked _ ih => obtain ⟨_, _, -, rfl, ⟨_, _, _, _, _, _, _, _, _, _, -, -, -, opens, -, -, -, -, opens', -⟩, -⟩ := blocked; exact ih.then (opens.within.then opens'.within)
   | quotients _ none_ _ opens _ _ _ ih => exact ih.then (opens.within.then (World.making_within ((World.grown_made).trans none_) _))
-  | literals _ none_ bare _ _ _ _ _ _ ih => exact ih.then ⟨fun is => ⟨_, is, .inr rfl⟩, (·), (·), (·), (·), fun is => absurd (none_.symm.trans is) nofun, fun is => absurd (bare.symm.trans is) nofun, (·)⟩
+  | literals _ none_ bare _ _ _ _ _ _ _ ih => exact ih.then ⟨fun is => ⟨_, is, .inr rfl⟩, (·), (·), (·), (·), fun is => absurd (none_.symm.trans is) nofun, fun is => absurd (bare.symm.trans is) nofun, (·)⟩
   | counts _ none_ _ _ ih => exact ih.then ⟨fun is => ⟨_, is, .inr rfl⟩, (·), (·), fun is => absurd (none_.symm.trans is) nofun, (·), (·), (·), (·)⟩
   | signs _ none_ _ _ ih => exact ih.then ⟨fun is => ⟨_, is, .inr rfl⟩, (·), (·), (·), fun is => absurd (none_.symm.trans is) nofun, (·), (·), (·)⟩
   | binds _ _ _ _ ih => exact ih.then (World.binding_within _ _)

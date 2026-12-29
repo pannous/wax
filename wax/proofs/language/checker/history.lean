@@ -46,8 +46,8 @@ inductive World.Became (first : World) (before : Dependences) (promised : Int �
   | quotients {world : World} {all more : Dependences} {waits : Int → Prop} {equality quotient maker lifter inducter : Int} : first.Became before promised world all waits → world.made = none → (∃ block, world.block equality = some block ∧ block.Equates equality) →
       world.Opens (Quotients.parts equality quotient maker lifter inducter) → world.Fresh (Quotients.parts equality quotient maker lifter inducter) → all.Joined world Entry.Rests (Quotients.parts equality quotient maker lifter inducter) more →
       ((world.grown (Quotients.parts equality quotient maker lifter inducter)).making maker).Settled → first.Became before promised ((world.grown (Quotients.parts equality quotient maker lifter inducter)).making maker) more waits
-  /-- the type of the texts, which has no cases of its own, and the truths a comparison of texts gives -/
-  | literals {world : World} {all : Dependences} {waits : Int → Prop} {yes no : Term} {text : Int} {declared : Declared} : first.Became before promised world all waits → world.text = none → world.truths = none → world.declared text = some declared → declared.type = .sort (.successor .zero) → declared.kind = .postulate → world.block text = none → ¬ waits text → world.Truths yes no →
+  /-- the type of the texts, which has no cases and no levels of its own, and the truths a comparison of texts gives -/
+  | literals {world : World} {all : Dependences} {waits : Int → Prop} {yes no : Term} {text : Int} {declared : Declared} : first.Became before promised world all waits → world.text = none → world.truths = none → world.declared text = some declared → declared.levels = [] → declared.type = .sort (.successor .zero) → declared.kind = .postulate → world.block text = none → ¬ waits text → world.Truths yes no →
       first.Became before promised { world with text := some (.constant text []), truths := some (yes, no) } all waits
   /-- the counts, whose type and cases are declared so -/
   | counts {world : World} {all : Dependences} {waits : Int → Prop} {counting : Counting} : first.Became before promised world all waits → world.counting = none → counting.Of world → (world.numbering counting).Settled → first.Became before promised (world.numbering counting) all waits
@@ -62,7 +62,7 @@ theorem World.Became.then {one two three : World} {a b c : Dependences} {before 
   | promises _ free kept kind licensed apart settled ih => exact .promises ih free kept kind licensed apart settled
   | block _ vacant blocked settled ih => exact .block ih vacant blocked settled
   | quotients _ none_ equates opens fresh joined settled ih => exact .quotients ih none_ equates opens fresh joined settled
-  | literals _ none_ bare known type kind plain waits truths ih => exact .literals ih none_ bare known type kind plain waits truths
+  | literals _ none_ bare known one type kind plain waits truths ih => exact .literals ih none_ bare known one type kind plain waits truths
   | counts _ none_ are settled ih => exact .counts ih none_ are settled
   | signs _ none_ are settled ih => exact .signs ih none_ are settled
   | binds _ calm apart binds ih => exact .binds ih calm apart binds
