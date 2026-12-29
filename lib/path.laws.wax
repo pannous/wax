@@ -1,0 +1,13 @@
+# The laws of the path module (path.wax), read by `wax verify`.
+use path
+
+law join_nothing(p: text): path_join("", p) == p
+law join_absolute(p: text, name: text): path_join(p, "/" + name) == "/" + name
+
+# a path's folder and its last name make up the path
+law dirname_joined(name: text): name != "" and not name.contains("/") implies dirname(path_join("folder", name)) == "folder"
+law basename_joined(name: text): not name.contains("/") implies basename(path_join("folder/", name + "x")) == name + "x"
+law name_parts(p: text): stem(p) + extension(p) == basename(p)
+
+law normalize_twice(p: text): normalize_path(normalize_path(p)) == normalize_path(p)
+law relative_to_itself(p: text): relative_path(p, p) == "."
