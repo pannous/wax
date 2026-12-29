@@ -40,9 +40,6 @@ end
 macro "small" : term => `(term| in_word_is.mpr (by omega))
 
 /-! ### Division by a positive number: the quotient rounded down, the remainder never negative -/
-theorem size_is {b : Int} (positive : 0 < b) (two : inWord b = true) : Gives inWords (key% "abs (int) -> int") [.int b] (.int b) := by
-  small_does [↓(small_below two (in_word_is.mpr (by omega) : inWord 0 = true)).calls]
-  omega
 section
 variable {a b : Int}
 theorem remainder_is (one : inWord a = true) (positive : 0 < b) (two : b ≤ 2 ^ 61) : Gives inWords (key% "% (int, int) -> int") [.int a, .int b] (.int (a % b)) := by
@@ -57,7 +54,7 @@ theorem remainder_is (one : inWord a = true) (positive : 0 < b) (two : b ≤ 2 ^
     · rw [show a % b = (a.tmod b + b * a.tdiv b) % b by rw [whole], Int.add_mul_emod_self_left]; exact (Int.emod_eq_of_lt (by assumption) low).symm
     · rw [show a % b = (a.tmod b + b * a.tdiv b) % b by rw [whole], Int.add_mul_emod_self_left, ← Int.add_emod_right]; exact (Int.emod_eq_of_lt (by omega) (by omega)).symm
   rw [← is]
-  small_does [↓small_same.calls, show ¬ b = 0 by omega, one, b_small, Int.natAbs_tmod a b ▸ word_said r, ↓(small_below r (small : inWord 0 = true)).calls, ↓(size_is positive b_small).calls]
+  small_does [↓small_same.calls, show ¬ b = 0 by omega, one, b_small, Int.natAbs_tmod a b ▸ word_said r, ↓(small_below r (small : inWord 0 = true)).calls, ↓(small_above b_small (small : inWord 0 = true)).calls, positive]
   constructor <;> intro sign
   · refine ((small_sum r b_small small).calls _ _).mpr ?_
     exact ⟨by rw [if_neg (by omega)], rfl⟩
