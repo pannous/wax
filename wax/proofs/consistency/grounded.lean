@@ -1,6 +1,7 @@
 /- A world stands in MetaLean once some constants of its own do, its types with cases for one, and each other one has a value: read as that value,
    in the order of what names what. -/
 import sound
+import linked
 namespace Language.Kernel
 open Metalean
 open scoped Metalean.Domain
@@ -72,11 +73,6 @@ theorem World.Settled.shut {world : World} (settled : world.Settled) (owned : wo
   text := owned.text
   singles := fun _ _ known => ⟨(settled.whole.structures _ _ known).1.shut (owned.singles _ _ known), (settled.whole.structures _ _ known).2⟩
 
-/-- What a world keeps of each declaration, whatever steps it came by: some constants are its ground, and each other one was let in by itself, licensed as the world is now. -/
-structure World.Stepped (world : World) (all : Dependences) (ground : Int → Prop) : Prop where
-  each : ∀ id declared, world.declared id = some declared → ground id ∨ ∃ law offered, declared.kind.By law offered ∧ Licensed world .none declared law offered ∧ ∀ used, Uses (declared.type :: offered.toList) used → all.Names id used
-  /-- no declaration comes back to itself -/
-  founded : WellFounded fun used id => all.Names id used
 /-- A constant that joins or compares texts. -/
 def World.Operates (world : World) (id : Int) : Prop := ∃ declared operation, world.declared id = some declared ∧ declared.kind = .texts operation
 /-- The ground is whole. -/
@@ -91,27 +87,6 @@ structure World.Told (world : World) (all : Dependences) (ground : Int → Prop)
   shortcuts : ∀ id kind, world.shortcut id kind → ground id
   /-- the truths a comparison of texts gives are ground -/
   truths : ∀ yes no, world.truths = some (yes, no) → ∀ id, yes.rests world id ∨ no.rests world id → ground id
-theorem Licensed.wider {larger : World} (within : world.Within larger) {declared : Declared} {law : Bool} {offered : Option Term} (h : Licensed world .none declared law offered) : Licensed larger .none declared law offered where
-  owns := h.owns
-  typed := let ⟨sort, level, typed, is, zero⟩ := h.typed; ⟨sort, level, typed.wider within, is.wider within, zero⟩
-  valued := fun value is => let ⟨given', typed, same⟩ := h.valued value is; ⟨given', typed.wider within, same.wider within⟩
-  row := fun operation is => let ⟨text, truth, known, ⟨id, no, _, truths, there⟩, same⟩ := h.row operation is; let ⟨now, there, _⟩ := within.declared there; ⟨text, truth, within.text known, ⟨id, no, now, within.truths truths, there⟩, same.wider within⟩
-/-- A declaration none of whose names comes to it leaves no circle. -/
-theorem Dependences.founded_with {all : Dependences} {id : Int} {one : Dependence} (founded : WellFounded fun used id => all.Names id used) (apart : ∀ used, one.names used → ¬ all.Reaches used id) : WellFounded fun used other => (all.with id one).Names other used := by
-  have still {other used : Int} (not : other ≠ id) (names : (all.with id one).Names other used) : all.Names other used := by simpa [Dependences.Names, Dependences.with, not] using names
-  have away : ∀ other, ¬ all.Reaches other id → Acc (fun used other => (all.with id one).Names other used) other := fun other => by
-    induction founded.apply other with
-    | intro other _ ih =>
-      intro never
-      have not : other ≠ id := fun same => never (same ▸ .here)
-      exact ⟨_, fun used names => ih used (still not names) fun reaches => never (.through (still not names) reaches)⟩
-  have here : Acc (fun used other => (all.with id one).Names other used) id := ⟨_, fun used names => away used (apart used (by simpa [Dependences.Names, Dependences.with] using names))⟩
-  refine ⟨fun other => ?_⟩
-  induction founded.apply other with
-  | intro other _ ih =>
-    by_cases same : other = id
-    · exact same ▸ here
-    · exact ⟨_, fun used names => ih used (still same names)⟩
 /-- One more declaration, supposed or not, is told of as those before it are. -/
 theorem World.Stepped.with {world : World} {all : Dependences} {ground : Int → Prop} (told : world.Stepped all ground) {id : Int} {declared : Declared} {own : Prop} {law : Bool} {offered : Option Term} (free : world.Free id declared) (by_ : declared.kind.By law offered) (licensed : Licensed world .none declared law offered)
     (apart : ∀ used, Uses (declared.type :: offered.toList) used → ¬ all.Reaches used id) : (world.with id declared).Stepped (all.with id ⟨Uses (declared.type :: offered.toList), own⟩) ground where
@@ -127,10 +102,6 @@ theorem World.Stepped.with {world : World} {all : Dependences} {ground : Int →
 theorem World.Stepped.value_own {world : World} {all : Dependences} {ground : Int → Prop} (stepped : world.Stepped all ground) {id : Int} {declared : Declared} {value : Term} (known : world.declared id = some declared) (apart : ¬ ground id) (kind : declared.kind = .value value) : ∀ name ∈ value.parameters, name ∈ declared.levels := by
   obtain ⟨_, _, by_, licensed, _⟩ := (stepped.each _ _ known).resolve_left apart
   rw [kind] at by_; cases by_; exact licensed.owns _ (by simp)
-/-- The same declarations with more told of them, and more ground. -/
-theorem World.Stepped.wider {world larger : World} {all : Dependences} {ground more : Int → Prop} (stepped : world.Stepped all ground) (within : world.Within larger) (still : larger.declared = world.declared) (grown : ∀ id, ground id → more id) : larger.Stepped all more where
-  each := fun id declared known => (stepped.each id declared (still ▸ known)).imp (grown id) fun ⟨law, offered, by_, licensed, names⟩ => ⟨law, offered, by_, licensed.wider within, names⟩
-  founded := stepped.founded
 /-- The declaration of this id, and the value it was let in with, or one that vouches for it where it is only supposed. -/
 structure World.Offers (world : World) (all : Dependences) (id : Int) (declared : Declared) (value : Term) : Prop where
   known : world.declared id = some declared

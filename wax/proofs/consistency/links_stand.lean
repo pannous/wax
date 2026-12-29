@@ -43,10 +43,6 @@ structure Read (links : Links) (M : Meanings ζ) (η : Head ζ (.inductive links
   case_ : ∀ (place : Fin links.cases.length) {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant links.cases[place].1 levels = if levels.length = links.names.length then Chain.word η (by_place _ levels) place else untyped
   recursor : ∀ {ℓ : Nat} (levels : List (Metalean.Level ℓ)), M.constant links.recursor levels = if levels.length = links.levels.length then Chain.recursor η (by_place _ (links.inner_levels levels)) (links.inner_into levels) else untyped
   projection : ∀ id ∈ links.ids, ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), M.projection id field e = untyped
-/-- The world has all that it declares. -/
-structure Declared (links : Links) (world : World) : Prop where
-  each : ∀ one ∈ links.added, world.declared one.1 = some one.2.1
-  block : world.block links.type = some links.block
 
 variable {n : Nat} {M : Meanings ζ} {η : Head ζ (.inductive links.chain.sig)}
 theorem kind_closed {levels : Fin links.chain.levels → Metalean.Level ℓ} : (Chain.kind η levels : Expr ζ ℓ 0).wkClosed = (Chain.kind η levels : Expr ζ ℓ n) := by

@@ -52,5 +52,9 @@ structure Right : Prop where
   plain : links.plain = true → ∃ id, links.cases = [(id, false)]
   k : links.k = true → links.level.Same .zero ∧ ∃ id, links.cases = [(id, false)]
   single : ∀ id, links.cases ≠ [(id, true)]
+/-- The world has all that it declares. -/
+structure Declared (links : Links) (world : World) : Prop where
+  each : ∀ one ∈ links.added, world.declared one.1 = some one.2.1
+  block : world.block links.type = some links.block
 end Links
 end Language.Kernel
