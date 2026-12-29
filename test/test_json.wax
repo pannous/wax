@@ -31,4 +31,8 @@ class Pet { name: text }
 class Owner { name: text; age: int?; pets: list<Pet>; hello() := "hi ${name}" }
 check("an instance of a class is written by its fields", to_json(Pet("Rex")), "{\"name\":\"Rex\"}")
 check("an instance's lists, instances and missing values are written too", Owner("Ann", ø, [Pet("Rex")]).json, "{\"name\":\"Ann\",\"age\":null,\"pets\":[{\"name\":\"Rex\"}]}")
+# quoted code is written in the operator-as-key form, and a function has no JSON (wiki/string.md)
+check("quoted code is written as its operators' keys", [(data a * (b + 1)).json, (data {k: 3 + x, on: yes}).json], ["{\"*\":[\"a\",{\"+\":[\"b\",1]}]}", "{\"k\":{\"+\":[3,\"x\"]},\"on\":true}"])
+greeted(name: text): text := "hi ${name}"
+check("a function has no JSON form", try to_json(greeted) else "refused", "refused")
 check("instances in a list and a map are written by their fields", [[Pet("Rex")].json, {pet: Pet("Rex")}.json], ["[{\"name\":\"Rex\"}]", "{\"pet\":{\"name\":\"Rex\"}}"])

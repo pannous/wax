@@ -17,7 +17,9 @@ parse_json(source: text): any := {
 }
 # an instance of a class is written as the map of its fields: `User("Ann")` is {"name":"Ann"}
 to_json(value: any): text := {
-	if value is text then double_quoted("${value}")
+	if value is Node then to_json(quoted_data(value))
+	else if value is text then double_quoted("${value}")
+	else if value is function then raise "a function has no JSON form: ${value}"
 	else if is_map(value) then json_object(value)
 	else if is_list(value) then json_array(value)
 	else if value is number then scalar_word(value)
@@ -26,9 +28,37 @@ to_json(value: any): text := {
 		if held == ø then scalar_word(value) else json_object(held!)
 	}
 }
+/* the data quoted code is written as, an operation or a call as its word with what it is given: `data a * (b + 1)` is
+   {"*":["a",{"+":["b",1]}]} (wiki/string.md) */
+quoted_data(code: Node): any := match code {
+	Number(value) => value
+	Text(value) => value
+	Data(value) => value
+	True => yes
+	False => no
+	Empty => ø
+	Symbol("yes") => yes
+	Symbol("no") => no
+	Symbol("ø") => ø
+	Symbol(name) => name
+	Key(name, op, value) => {text(name): quoted_data(value)}
+	List([Symbol("Call"), called, ...arguments], bracket, separator) => {text(called): arguments.map(quoted_data)}
+	List([only], Bracket.Round, separator) => quoted_data(only)
+	List(items, Bracket.Curly, separator) => {
+		fields: map<text, any> = {}
+		for item in items { match item {
+			Key(name, op, value) => (fields[text(name)] = quoted_data(value))
+			_ => raise "${item} has no JSON form"
+		} }
+		fields
+	}
+	List(items, bracket, separator) => items.map(quoted_data)
+	_ => raise "${code} has no JSON form"
+}
 # json goes both ways by what it is given: a text is read, any other value written. to_json always writes, a text held in
 # an any too, and parse_json always reads
 json(source: text): any := parse_json(source)
+json(code: Node): text := to_json(quoted_data(code))
 json(value: any): text := to_json(value)
 # a map's .json is this function, never an entry named json: `{json: 5}.json` is the JSON text
 json(m: map<K, V>): text := json_object(m)
