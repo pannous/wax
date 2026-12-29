@@ -14,12 +14,12 @@ theorem ends_one {v : val} (h : Within d z stack (val_to_instr v :: rest) after 
 
 /-- `small`: an int whose size needs at most this many bits; `narrow`: an int's lower 32 bits, as the memory and the host take them; `inner`: this one function of the program
     as the struct of what it keeps, without a place in the table; `any`: a value of any type, as a reference, an int in a box; `unsaid`: a type of whose values nothing is said, so that none stands as one; `never`: the type of a form that ends without a value. -/
-inductive Ty where | int | small (bits : Nat) | narrow | truth | text | enum (name : String) | record (name : String) | list (item : Ty) | optional (item : Ty) | function (kind : String) | inner (key : String) | any | unsaid | nothing | never
+inductive Ty where | int | small (bits : Nat) | narrow | truth | text | enum (name : String) | record (name : String) | list (item : Ty) | seen (item : Ty) | optional (item : Ty) | function (kind : String) | inner (key : String) | any | unsaid | nothing | never
 deriving DecidableEq, Repr
 /-- How many values of the stack one of this type is. -/
 def Ty.size : Ty → Nat | .nothing | .never => 0 | _ => 1
 /-- Whether its values are references to structs, so that no reference may stand for a missing one. -/
-def Ty.refers : Ty → Bool | .text | .enum _ | .record _ | .list _ | .function _ => true | _ => false
+def Ty.refers : Ty → Bool | .text | .enum _ | .record _ | .list _ | .seen _ | .function _ => true | _ => false
 /-- This type's values and none: any value may be nothing already. -/
 def Ty.maybe : Ty → Ty | .any => .any | type => .optional type
 /-- Whether no value stands as one of it. -/
@@ -27,10 +27,16 @@ def Ty.empty : Ty → Bool | .never | .unsaid => true | _ => false
 /-- Whether no value of it is a missing one. -/
 def Ty.sure : Ty → Bool | .optional _ | .any => false | _ => true
 theorem Ty.refers_sure {type : Ty} (refers : type.refers = true) : type.sure = true := by cases type <;> first | rfl | cases refers
+/-- Whether a list of these items may be read as one of items that may be missing. -/
+def Ty.seen_as (inner item : Ty) : Prop := inner = .optional item ∨ item.refers = true ∧ inner = item
+instance {inner item : Ty} : Decidable (inner.seen_as item) := by unfold Ty.seen_as; infer_instance
+/-- Whether its values are lists. -/
+def Ty.lists : Ty → Bool | .list _ | .seen _ => true | _ => false
 /-- Every value of the one is one of the wider. -/
 def Ty.fits : Ty → Ty → Prop
   | .small bits, .small more => bits ≤ more
   | .small _, .int => True
+  | .list one, .seen item | .list one, .optional (.seen item) | .optional (.list one), .optional (.seen item) => one.seen_as item
   | one, .optional item => one = .optional item ∨ (item.refers = true ∧ one = item)
   | .optional item, .any => item = .int ∨ item = .truth ∨ item.refers = true
   | one, .any => one = .any ∨ one.refers = true
