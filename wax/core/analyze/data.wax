@@ -30,7 +30,9 @@ instance_typed(n: Node, head: Node, items: list, separator: Separator, s: Typing
 	/* a class with an init is made by its maker, `Person{name: "Joe"}` as Person(name: "Joe") (wiki/constructor.md), and so
 	   is one with a field whose type reads others, each value computed once */
 	makers = definitions_named(record_name(record), s)
-	if annotation(n, Made) == ø and (fields_of(record).any(reads_fields) or makers.any(maker => annotation(s.defines.get(maker.key) ?? maker.definer, Made) != ø)) { return typed_form(named_call(record_name(record), makers, items, n, s), s, f, ø) }
+	if annotation(n, Made) == ø and (fields_of(record).any(reads_fields) or makers.any(maker => annotation(s.defines.get(maker.key) ?? maker.definer, Made) != ø)) {
+		return typed_form(named_call(record_name(record), makers, items, n, s), s, f)
+	}
 	/* a field left out is given the default its constructor's parameter gives it, `indented: bool = no` (kernel/forms.wax
 	   Record: the constructor is a Define); one without is refused */
 	left = fields_of(record).filter(field => not items.any(item => same_name(item, field)))
@@ -47,12 +49,12 @@ tag_typed(n: Node, head: Node, items: list, s: TypingState, f: TypeFrame) as Nod
 	if not head is symbol { refused(head, "no class has this name") }
 	if LETTERS.contains(text(head)#1) { refused(head, "no class ${head}; data with a free name is written small: ${ascii_lower(text(head))}{…}${near_said(head, s.records.items.map(record_name))}") }
 	parts = [placed_like(Text(text(head)), head), List(items.filter(is_named), Curly, Comma), List(items.filter(item => not is_named(item)), Square, Comma)]
-	typed_form(named_call(TAG_WORD, definitions_named(TAG_WORD, s), parts.map(part => placed_like(part, n)), n, s), s, f, ø)
+	typed_form(named_call(TAG_WORD, definitions_named(TAG_WORD, s), parts.map(part => placed_like(part, n)), n, s), s, f)
 }
 /* A list literal in memory (wax/types/memory_lists.wax) calls the reserving word with room for its items, then calls
    the step word for each item in turn with its arguments. Each call has the list's type. */
 built_in_memory(n: Node, words: list<text>, steps: list<list<Node>>, type: Term, s: TypingState, f: TypeFrame) as Node := steps.fold(with_type_of(word_called(n, words#1, [counted(#steps, n, s, f)], ø, s, f), type), (made, arguments) => with_type_of(word_called(n, words#2, [made] + arguments, ø, s, f), type))
-counted(count: int, at: Node, s: TypingState, f: TypeFrame) as Node := typed_form(placed_like(Number(count), at), s, f, ø)
+counted(count: int, at: Node, s: TypingState, f: TypeFrame) as Node := typed_form(placed_like(Number(count), at), s, f)
 # The memory layout describes how the program's texts, lists and records live in memory, or is ø for GC values.
 memory_of(s: TypingState) as MemoryLayout? := (s.kind_rules ?? return ø).language.build.memory
 fast_of(s: TypingState) as bool := (s.kind_rules ?? return no).language.build.fast
@@ -73,7 +75,7 @@ instance_from_map(n: Node, record: Node, source: Node, casting: bool, s: TypingS
 		})
 		placed_like(Key(record_type(record), Op.None, List(fields, Curly, Comma)), n)
 	}, s)
-	names = typed_form(placed_like(List(fields_of(record).map(field => Text(text(declared_name(field)))), Square, Comma), n), s, TypeFrame(), ø)
+	names = typed_form(placed_like(List(fields_of(record).map(field => Text(text(declared_name(field)))), Square, Comma), n), s, TypeFrame())
 	word_called(n, text(name), [word_called(n, if casting then "fields_known" else "fields_held", [source, names], ø, s, ø)], record_term(record), s, ø)
 }
 types_call(word: text, given: list, at: Node, s: TypingState) as Node := named_call(word, definitions_named(word, s), given, at, s)
@@ -91,7 +93,7 @@ made_into(type: Term, at: Node, casting: bool, s: TypingState) as Node := made_n
 # A function of an any giving a type, written once under this word and the type, as its name read as a value.
 made_named(word: text, type: Term, at: Node, s: TypingState, body: (Node) -> Node) as Node := {
 	made = made_once(name_once("${word}(${type_text(type)}) of any", at, s), [ANY_TERM], [type], reads => body(reads#1), s)
-	with_fact(with_binding(placed_like(symbol(made.name), at), DefinitionKind.Function), DEFINED_AT, defined_name(define_of(made, s)))
+	with_definer(placed_like(symbol(made.name), at), DefinitionKind.Function, defined_name(define_of(made, s)))
 }
 # The constructor's parameter gives the field its default, or is ø when no parameter does.
 defaulting(record: Node, field: Node, s: TypingState) as Node? := {
@@ -151,7 +153,7 @@ spread_typed(n: Node, items: list, separator: Separator, s: TypingState, f: Type
 	}
 	parts += listed(run)
 	typed = parts.map(part => typed_form(part, s, f, expected))
-	typed[1 ..].fold(typed#1, (joined, part) => word_called(n, PLUS, [joined, part], ø, s, f))
+	joined_by(typed, (joined, part) => word_called(n, PLUS, [joined, part], ø, s, f))
 }
 /* Typed values share the wanted type when each fits it, or the first of their types that each fits untested. A char reads
    as its text beside texts, `["ab", "c"]` a list<text>. A settled type is tried before one holding an unknown, so
@@ -164,7 +166,7 @@ common_type(values: list, wanted: Term?, s: TypingState) as Term? := {
 	}
 	if types is empty { return ø }
 	# joined_type gives ø only when a type is missing, and none of these types is missing.
-	joined = types.drop(1).fold(types#1, (a, b) => joined_type(a, b, s) ?? a)
+	joined = joined_by(types, (a, b) => joined_type(a, b, s) ?? a)
 	# an int widened to the float beside it fits no union of float: `[1, 0.5, "x"]` keeps each value's own type
 	if all_fit(values, joined, s) then joined else union_type(types)
 }
@@ -215,10 +217,10 @@ item_got(n: Node, held: Node, place: Node, s: TypingState, f: TypeFrame) as Node
 /* `x[k]` by the subject's type: a map's entry of that key, else the item counted from 0, at place k + 1 (a list's or a
    text's, or what the type's own `#` gives); an any's by its key's type, a key an any holds read when the program runs */
 item_typed(n: Node, subject: Node, key: Node, s: TypingState, f: TypeFrame) as Node := {
-	held = typed_form(subject, s, f, ø)
+	held = typed_form(subject, s, f)
 	map_key = key_type(value_type(held))
 	if map_key != ø { return entry_read_typed(n, held, key, map_key, s, f) }
-	range = typed_form(key, s, f, ø)
+	range = typed_form(key, s, f)
 	if fits_type(range, RANGE_TERM) { return word_called(n, SLICE, [held, range], ø, s, f) }
 	if value_type(held) == ANY_TERM and (fits_type(range, INT_TERM) or value_type(range) == ANY_TERM) { return word_called(n, ITEM_AT_INDEX, [held, range], ø, s, f) }
 	/* A key that is no number reaches the subject's own # as written: `store["a"]` is #(store, "a"). An any's entry for

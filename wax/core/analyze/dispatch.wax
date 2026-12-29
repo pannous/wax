@@ -330,7 +330,7 @@ made_once(name: Node, types: list, results: list<Term?>, body: (list<Node>) -> N
 # A dispatching function's body reads its parameters, x1 …, one of each type, one given a type as that type.
 parameters_of(name: Node, types: list, denoted: list<Term?> = []) as list<Node> := (1 to #types).map(at => {
 	parameter = name_for(PARAMETER_WORD + text(at), name)
-	read = with_type_of(with_fact(with_binding(parameter, DefinitionKind.Parameter), DEFINED_AT, parameter), types#at)
+	read = with_type_of(with_definer(parameter, DefinitionKind.Parameter, parameter), types#at)
 	if denoted is empty or denoted#at == ø then read else with_fact(read, DENOTES, type_fact(denoted#at!))
 })
 /* The dispatching function, kept with the typing stage's definitions and placed with the program's functions; its
@@ -345,7 +345,7 @@ dispatcher_made(name: Node, reads: list, body: Node, results: list<Term?>, s: Ty
    type it takes is boxed yet: its result stays as written while later boxed types add choices */
 dispatcher_written(name: Node, reads: list, results: list<Term?>, s: TypingState) as Node := {
 	reads_any = reads.any(read => value_type(read) == ANY_TERM)
-	joined = if results is empty then (if reads_any then ANY_TERM else ø) else results.drop(1).fold(results#1, (a, b) => held_joined(a, b, s))
+	joined = if results is empty then (if reads_any then ANY_TERM else ø) else joined_by(results, (a, b) => held_joined(a, b, s))
 	result = if is_union(joined) and (reads_any or occurs(ANY_TERM, joined!)) then ANY_TERM else joined
 	if result == ø then name else Key(name, Op.Colon, written_of(result!))
 }
@@ -365,7 +365,7 @@ chained(choices: list<Choice>, last: Node, at: Node) as Node := {
 	with_fact(placed_like(Block(before + [tried(choices.last, choices.last.code, last)]), at), CHOICES, True)
 }
 # This test passes once all of these pass, trying each only after the ones before it.
-all_passing(tests: list<Node>, at: Node) as Node := tests.drop(1).fold(tests#1, (both, test) => placed_like(If(both, test, False), at))
+all_passing(tests: list<Node>, at: Node) as Node := joined_by(tests, (both, test) => placed_like(If(both, test, False), at))
 /* the places where a definition wants a type the any or number its argument gives may box, or a shape of its
    argument's type: an `is` test there chooses it
    a parameter's type a test chooses by: written, no any, no generic letter, none that takes its argument's own type,
@@ -420,7 +420,7 @@ raising(raised: Node, at: Node, s: TypingState) as Node := named_call(RAISE_WORD
    the narrowing, else a raise naming the place that wanted it */
 narrowed_call(n: Node, wanted: Term, at: Node, s: TypingState, f: TypeFrame?, before: list<Node> = []) as Node := {
 	# one for each subtype given its letters, `int where it < n` wherever n is, the values its condition reads passed
-	shared = reads_left_out(wanted, before.map(read => term_written(read)))
+	shared = reads_left_out(wanted, before.map(term_written))
 	name = name_once("${NARROWING_WORD}(${type_text(shared, yes)}${before.map(read => ", " + type_text(value_type(read), yes)).join("")})", n, s)
 	# Each shape and the types of the values its condition reads before it share one function wherever it is wanted.
 	made_once(name, [narrowed_type(wanted) ?? NODE_TERM, TEXT_TERM] + before.map(read => value_type(read)!), [shared], reads => placed_like(If(narrowing_test(reads#1, shared, name, s, reads.drop(2)), reads#1, raising(reads#2, name, s)), name), s)
@@ -437,7 +437,7 @@ condition_function(type: Term, s: TypingState) as Signature := {
 	if known != ø { return known! }
 	condition = subset_condition(type)!
 	made = match written_bound(condition, s) {
-		Fn(parameters, body) => function_added(placed_like(Define(Key(name_once(condition_name(TYPES.environment, word)!, condition, s), Colon, written_of(BOOL_TERM)), parameters, body), condition), s)
+		Fn(parameters, body) => function_added(placed_like(Define(Key(name_once(condition_name(word)!, condition, s), Colon, written_of(BOOL_TERM)), parameters, body), condition), s)
 		_ => raise "a subtype's condition is a function value"
 	}
 	s.conditions_made[constant_id(word)] = made

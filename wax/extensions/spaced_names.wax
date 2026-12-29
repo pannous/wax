@@ -21,7 +21,7 @@ names_joined(language: Language) := language.build.shapers.add(program => top_le
    not guessed. A function `full` alone leaves them the class's: `full(name)` says nothing where no `name` is given. */
 name_joined(language: Language, program: Node, words: list<Node>) as Node := {
 	joined = (2 to #words).fold(program, (joined, at) => words_joined(joined, symbol(words[0 .. at - 1].join(NAME_JOINER)), words#at))
-	shared = modules_seen(language, joined).flat_map(module => top_level_statements(module)).flat_map(statement => names_given(statement, side => [argument_dropped(type_dropped(side))]))
+	shared = modules_seen(language, joined).flat_map(top_level_statements).flat_map(statement => names_given(statement, side => [argument_dropped(type_dropped(side))]))
 	both = top_level_statements(joined).find(statement => nodes_in(statement).contains(symbol(words.join(NAME_JOINER))) and (shared + nodes_in(statement).flat_map(part => names_given(part, nodes_in))).contains(words#2))
 	if both == ø or not language.operated.values.flat_map(file => top_level_statements(file.code)).any(statement => (clause_of(statement) ?? return no).name == words#1) { return joined }
 	refused(both!, "`${words.join(" ")}` reads two ways: the class ${words.join(NAME_JOINER)}, or ${words#1}(${words[1 ..].join(" ")}): give one of them another name")

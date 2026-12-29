@@ -135,7 +135,7 @@ by_equation(goal: Goal, proof_of: (Term) -> Term?) as Term? := {
 	truth_proved(bridged, proof_of(equal_stated(goal.el, bridged)) ?? return ø)
 }
 # What a goal's parameter states, as an instance: an equation by its type's bridge.
-parameter_instance(el: Elaboration, parameter: Term) as LawInstance := bridged_instance(el, LawInstance(parameter, [], filled(el, type_of(el.c, parameter))))
+parameter_instance(el: Elaboration, parameter: Term) as LawInstance := bridged_instance(el, LawInstance(parameter, [], filled_type(el, parameter)))
 
 /* Apply a law whose conclusion is the goal: first use `fitted` on its instance (give a hole a value before matching the
    conclusion), then use `answered` on each premise the conclusion leaves open; return ø if any fails and take its holes

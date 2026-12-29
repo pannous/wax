@@ -455,7 +455,7 @@ parts_rebuilt(type: Term, read: (Term) -> Term) as Term := {
 }
 letters_in(type: Term?) as list<text> := if type == ø then [] else constants_in(type!).filter(is_letter).map(letter => type_text(letter))
 # A subtype's condition is named by its word's name and "holds".
-condition_name(e: Environment, type: Term) as text? := (declared_at(e, constant_id(head(type))) ?? return ø).name + CONDITION_HOLDS
+condition_name(type: Term) as text? := (declared_at(TYPES.environment, constant_id(head(type))) ?? return ø).name + CONDITION_HOLDS
 # a subtype as typing holds it: its word, the condition it holds and the failure it names
 class Subtype { word: Term; condition: Node; failure: text?; letters: list<text> }
 subtype_of(type: Term?) as Subtype? := if type != ø and is_word(head(type!)) then TYPES.subtypes.get(constant_id(head(type!))) else ø
@@ -627,7 +627,7 @@ union_type(types: list<Term>) as Term := {
 	present = parts.filter(part => part != EMPTY_TERM)
 	if present is empty { return EMPTY_TERM }
 	if #present < #parts { return optional_type(union_type(present)) }
-	present.reverse().drop(1).fold(present.last, (rest, part) => apply_all(UNION_TERM, [part, rest]))
+	joined_by(present.reverse(), (rest, part) => apply_all(UNION_TERM, [part, rest]))
 }
 # the parts of a union, an optional's value type and ø, any other type itself
 union_parts(type: Term) as list<Term> := {

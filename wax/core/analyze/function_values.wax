@@ -66,7 +66,7 @@ captured_by(definition: Node, types: list) as list<Binding> := {
 value_call_typed(n: Node, called: Node, arguments: list, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 	offered = word_call_offered(n, called, arguments, s, f, expected)
 	if offered != ø { return offered }
-	typed_called = typed_form(called, s, f, ø)
+	typed_called = typed_form(called, s, f)
 	type = filled(s.el, value_type(typed_called) ?? refused(called, "this gives no value to call"))
 	if arguments is empty and universe_level(type) != ø { return type_made(n, called, s, f, expected) }
 	if s.members.has(variable_id(type)) { return members_called(n, typed_called, arguments, type, s, f) }
@@ -86,7 +86,7 @@ value_call_typed(n: Node, called: Node, arguments: list, s: TypingState, f: Type
 	definition = definition_keyed(key, s) ?? refused(called, "the typing stage found no function of this value")
 	name = defined_name(define_of(definition, s))
 	given = if is_lambda_key(key, s) then [called] + arguments else arguments
-	call_typed(n, with_fact(with_binding(name, DefinitionKind.Function), DEFINED_AT, name), given, s, f, expected)
+	call_typed(n, with_definer(name, DefinitionKind.Function, name), given, s, f, expected)
 }
 # whether a name means a yes/no function of one value, `failed`, `empty`, or one of one value that writes no result, `large(n) := n > 10`
 names_test(name: Node, s: TypingState) as bool := name is symbol and names_function(name) and scoped_definitions(name, s).any(scope => scope.any(each => #each.parameters == 1 and (each.result ?? BOOL_TERM) == BOOL_TERM))
@@ -94,7 +94,7 @@ names_test(name: Node, s: TypingState) as bool := name is symbol and names_funct
    value and arguments typed once, offered to the typed rules first (`rule twice $x: int => $x + $x`), else the field's */
 word_call_offered(n: Node, called: Node, arguments: list, s: TypingState, f: TypeFrame, expected: Term?) as Node? := match called {
 	Get(subject, key) => if not key is text or typed_already(subject) or not definitions_named(text(key), s) is empty then ø else {
-		held = ([subject] + arguments).map(part => marked_typed(typed_form(part, s, f, ø)))
+		held = ([subject] + arguments).map(part => marked_typed(typed_form(part, s, f)))
 		offered = refitted(Call(refitted(symbol(text(key)), called), held), n)
 		fired = kind_rewritten(offered, s, f, expected)
 		if fired != offered then fired else value_call_typed(n, refitted(Get(held#1, key), called), held.drop(1), s, f, expected)
@@ -187,7 +187,7 @@ member_settled(n: Node, s: TypingState, f: TypeFrame?) as Node := {
 /* A call of a value an unknown holding function values types, `fs[0](3)`: the unknown settled to the signature of the
    arguments' types and the result the values give for them, then called through it */
 members_called(n: Node, called: Node, arguments: list, member: Term, s: TypingState, f: TypeFrame) as Node := {
-	given = arguments.map(argument => marked_typed(typed_form(argument, s, f, ø)))
+	given = arguments.map(argument => marked_typed(typed_form(argument, s, f)))
 	types = given.map(argument => value_of(argument, "to pass"))
 	results = s.members[variable_id(member)].map(own => (value_function_typed(types, own, s) ?? refused(n, "a function value of ${type_text(own)} takes no (${types_text(types)})")).result)
 	unknown_settled(member, function_type_of(types, joined_all(results, s) ?? refused(n, "this function value's result is not known here: write its result type")), s)
@@ -210,14 +210,14 @@ shape_taking(typed: TypedFunction, parts: FunctionType, s: TypingState) as Typed
 type_made(n: Node, called: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 	applied = fact_of(called, APPLIED)
 	if applied != ø { return typed_form(named_call(MAKE_WORD, definitions_named(MAKE_WORD, s), (call_written(applied!)!).drop(1), n, s), s, f, expected) }
-	made = filled(s.el, type_keyed(text(called), f.letters) ?? fact_type(fact_of(typed_form(called, s, f, ø), DENOTES)) ?? refused(called, "this type is not known where it is called"))
+	made = filled(s.el, type_keyed(text(called), f.letters) ?? fact_type(fact_of(typed_form(called, s, f), DENOTES)) ?? refused(called, "this type is not known where it is called"))
 	word = word_of(made) ?? refused(called, "${type_text(made)} has no maker")
 	settled_for(typed_form(named_call(word, definitions_named(word, s).filter(definition => computes(definition) and word_of(reached(definition, s).result ?? made) == word), [], n, s), s, f, expected), made, s)
 }
 /* a value that is no function leaves its call to the member of that name where its first argument answers members,
    `crypto.randomUUID()`, else to the functions of its name further out, said in a note */
 called_beyond(n: Node, called: Node, type: Term, arguments: list, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
-	owner = if arguments is empty then ø else typed_form(arguments#1, s, f, ø)
+	owner = if arguments is empty then ø else typed_form(arguments#1, s, f)
 	if owner != ø and text_keyed(record_named(s.records, value_type(owner!)), s) { return value_call_typed(n, entry_read_typed(n, owner!, key_text(called), TEXT_TERM, s, f), arguments.drop(1), s, f, expected) }
 	if has_fact(called, WRITTEN_CALL) { match called { Get(_, key) => refused_for(n, key, nothing_defines(key) + near_said(key, s.definitions.map(definition => definition.name)), s); _ => ø } }
 	beyond = fact_of(called, FUNCTIONS_BEYOND) ?? refused(called, "${written_span(called) ?? text(called)} calls a value of type ${type_text(type)}, no function")
@@ -238,20 +238,20 @@ function_named_typed(n: Node, expected: Term?, s: TypingState, f: TypeFrame) as 
 		return overload_set(n, if parts == ø then meant.map(definition => #definition.parameters).filter(count => count > 0).min else #parts!.parameters, s, f)
 	}
 	chosen = if open then meant#1 else chosen_definition(n, n, scopes, parts!.parameters.map(type => with_type_of(placed_like(symbol(PARAMETER_WORD), n), type)), parts!.result, s, ø)
-	name_as_value(with_fact(with_binding(placed_like(symbol(text(n)), n), DefinitionKind.Function), DEFINED_AT, defined_name(define_of(chosen, s))))
+	name_as_value(with_definer(placed_like(symbol(text(n)), n), DefinitionKind.Function, defined_name(define_of(chosen, s))))
 }
-name_as_value(n: Node) as Node := with_type_of(n, function_value_type(place_key(defined_at(n)), []))
+name_as_value(n: Node) as Node := with_type_of(n, function_value_type(variable_key(n), []))
 # A name's functions as one value, each call of it choosing among them: `each => area(each)`, of as many arguments as are wanted, else as the shortest takes.
 overload_set(n: Node, count: int, s: TypingState, f: TypeFrame) as Node := {
 	untyped: Term? = ø
 	keyed = with_fact(n, DEFINER, placed_definer(n, "${n}"))
 	reads = parameters_of(keyed, (1 to count).map(at => untyped))
-	typed_form(with_fact(placed_like(Fn(List(reads, Round, Comma), Call(n, reads)), n), DEFINER, fact_of(keyed, DEFINER)!), s, f, ø)
+	typed_form(with_fact(placed_like(Fn(List(reads, Round, Comma), Call(n, reads)), n), DEFINER, fact_of(keyed, DEFINER)!), s, f)
 }
 /* whether what a call calls is a value, a name holding one or any other code giving one, `make(1)(2)`, rather than a
    function's name */
 holds_value(called: Node) as bool := not called is symbol or has_fact(called, BINDING) and not names_function(called)
 # This checks whether a value given to a name changes a variable that a function value has captured.
 changes_capture(name: Node, s: TypingState) as bool := {
-	place_key(defined_at(name)) in s.captured and not is_definer(name)
+	variable_key(name) in s.captured and not is_definer(name)
 }

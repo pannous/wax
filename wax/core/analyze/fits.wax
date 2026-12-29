@@ -46,7 +46,7 @@ parts_fitted(parts: list, s: TypingState, f: TypeFrame?, expected: Term? = ø) a
    them that holds every other, whatever their order: `"one"`, `2` and a Symbol meet in Node */
 joined_all(types: list, s: TypingState) as Term? := {
 	if types is empty { return ø }
-	folded = types.drop(1).fold(types#1, (a, b) => joined_settling(a, b, s))
+	folded = joined_by(types, (a, b) => joined_settling(a, b, s))
 	if folded != ANY_TERM and not is_union(folded) { return folded }
 	types.find(holder => types.all(type => converts_freely(type, holder, s))) ?? folded
 }
@@ -92,7 +92,7 @@ shape_base(type: Term) as Term? := narrowed_type(base_of_optional(type) ?? type)
    optional. */
 fits_type(n: Node, wanted: Term) as bool := held_fits(type_held(n), wanted)
 # The kernel unifies the two, each letter the hole writes answered by one type wherever it stands, so `((T) -> T)` fits a function giving what it takes; a subtype fits where the type it narrows fits: a nat where an int is wanted.
-held_fits(held: Term?, wanted: Term) as bool := held != ø and not (held!).holds_free and (letters_unified(elaboration(TYPES.environment, []), held!, wanted) or held_fits(narrowed_type(held), wanted))
+held_fits(held: Term?, wanted: Term) as bool := held != ø and not held!.holds_free and (letters_unified(elaboration(TYPES.environment), held!, wanted) or held_fits(narrowed_type(held), wanted))
 # asked in the elaboration holding the held type's unknowns, its answers taken back
 letters_unified(el: Elaboration, held: Term, wanted: Term) as bool := {
 	lettered = letters_given(wanted, letters_in(wanted).map(letter => Binding(letter, hole(el, letter, universe(level_hole(el))))))
@@ -134,7 +134,7 @@ letters_filled(record: Node, holder: Term) as list<Binding> := {
 		parts = arguments(holder)
 		return (1 to #letters).filter(at => at <= #parts).map(at => Binding(letters#at.key, parts#at))
 	}
-	el = elaboration(TYPES.environment, [])
+	el = elaboration(TYPES.environment)
 	holes = letters.map(letter => hole(el, letter.key, letter.type))
 	if not unified(el, apply_all(head(record_term(record)), holes), holder) { return [] }
 	(1 to #letters).filter(at => holes_in(el, holes#at) is empty).map(at => Binding(letters#at.key, filled(el, holes#at)))

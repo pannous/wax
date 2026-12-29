@@ -290,7 +290,7 @@ value_term(item: Node, frame: TypeFrame, reading: () -> Entering, s: TypingState
 	waited = s.waiting
 	s.waiting = no
 	# typed first: the reading knows the functions typing found
-	typed = settled_everywhere(typed_form(item, s, frame, ø), s, frame)
+	typed = settled_everywhere(typed_form(item, s, frame), s, frame)
 	x = reading()
 	term = term_of(stated_value(typed, x), x)
 	if term == ø and not tried and (s.typed_all or not s.waiting) { refused(item, ACTING_TYPE) }
@@ -542,7 +542,7 @@ lambda_read(n: Node, x: Entering) as LambdaRead? := {
 # a function value whose written parameter types are the same for every call, `(k: int) => …`, typed when a type's term reads it before any call does
 lambda_typed_now(n: Node, own: Term?, s: TypingState) as TypedFunction? := match n {
 	Fn(parameters, body) => {
-		types = items_of(parameters).map(parameter => declared_type(parameter))
+		types = items_of(parameters).map(declared_type)
 		if not types.all(type => type != ø and once_typed(type_term(type!), s.records)) { return ø }
 		typed = value_function_typed(types.map(type => type_term(type!)), own, s) ?? return ø
 		if typed.define is Define { TYPE_ONLY_LAMBDAS[function_key(typed.define)] = yes }
@@ -823,7 +823,7 @@ kernel_called(n: Node, called: Node, arguments: list, x: Entering, read: (Node) 
 		})
 		if not unified(el, instance.conclusion, result) { return ø }
 		for value in instance.holes.filter(value => unanswered(el, value) != ø and is_proposition(el.c, type_of(el.c, value))) {
-			if not unified(el, value, hole_proved(filled(el, type_of(el.c, value)), n, called, x) ?? return ø) { return ø }
+			if not unified(el, value, hole_proved(filled_type(el, value), n, called, x) ?? return ø) { return ø }
 		}
 		filled(el, instance.proof)
 	})
@@ -869,7 +869,7 @@ arm_expected(pattern: Node, subject: Node, f: TypeFrame, expected: Term?, s: Typ
 	# Only a family result names the parameters; a subtype result keeps its parent.
 	if typed.written == ø or not is_family_call(typed.written!) { return expected }
 	if typed.result == ø or expected != typed.result or not is_variable(subject) { return expected }
-	place = parameter_nodes(typed).map(place_key).index_of(place_key(defined_at(subject)))
+	place = parameter_nodes(typed).map(place_key).index_of(variable_key(subject))
 	id = pattern_constructor(pattern) ?? return expected
 	if place <= 0 { return expected }
 	held = parameters_locals(typed, s)#place
@@ -1036,7 +1036,7 @@ parameters_given(type: Term, facts: InductiveFacts) as list<Term> := arguments(t
 indices_given(type: Term, facts: InductiveFacts) as list<Term> := arguments(type).drop(facts.block.parameters)
 # whether both are settled propositions of one enum with the same parameters, `Even(a)` and `Even(b)`; an equation is itself what the provers would be asked
 proofs_at_indices(given: Term, wanted: Term, s: TypingState) as bool := {
-	members = [given, wanted].map(type => enum_member(type)).compact()
+	members = [given, wanted].map(enum_member).compact()
 	#members == 2 and in_prop(wanted) and head(members#1) == head(members#2) and not is_equality(environment_checker(), head(members#1)) and not members.any(type => has_unknowns(type, s.el)) and parameters_given(members#1, member_facts(members#1)) == parameters_given(members#2, member_facts(members#1))
 }
 # a motive at a value of its family: at the value's indices, then the value
@@ -1263,7 +1263,7 @@ condition_typed(subtype: Subtype, s: TypingState) as Condition? := {
 	if subtype.letters is not empty { return ø }
 	function = condition_function(subtype.word, s)
 	typed = shaped_typed(function, readings + [narrowed_type(subtype.word)!], s, defined_name(define_of(function, s)))
-	s.holds_of[instance_key(typed)] = condition_name(TYPES.environment, subtype.word)!
+	s.holds_of[instance_key(typed)] = condition_name(subtype.word)!
 	Condition(subtype.word, typed)
 }
 # a condition the kernel cannot hold, one calling what it only assumes, stays assumed: no proof of it is made
@@ -1273,7 +1273,7 @@ conditions_entered(conditions: list<Condition>, by_key: map<text, TypedFunction>
 /* a subtype's condition the kernel only assumes yet, one a function's parameter declares or one the program declares
    as it is typed, enters as it is asked for, read with the functions typed so far */
 condition_entered(type: Term, s: TypingState, by_key: map<text, TypedFunction>? = ø) as Term? := {
-	if subset_condition(type) == ø or assumed_id(TYPES.environment, condition_name(TYPES.environment, type)!) == ø { return ø }
+	if subset_condition(type) == ø or assumed_id(TYPES.environment, condition_name(type)!) == ø { return ø }
 	instance_entered((condition_typed(subtype_of(type) ?? return ø, s) ?? return ø).typed, by_key ?? instances_keyed(s.functions), s)
 }
 /* a function's own value type, the word typing promised it (type_notation.wax function_value_type), is its signature:
@@ -1300,7 +1300,7 @@ holds_filled(name: text, s: TypingState) := {
 }
 # a subtype's condition nothing asked the kernel to judge, or one calling what it only assumes, stays assumed once typing is done
 conditions_assumed() := for word in TYPES.subtypes.values().map(subtype => subtype.word) + TYPES.case_shapes.values() {
-	kept_opaque(condition_name(TYPES.environment, word)!)
+	kept_opaque(condition_name(word)!)
 }
 /* the constructor a case's shape names, once the kernel holds its enum, its condition from then on its pattern test:
    the enum taken apart, yes at the case and no at every other; ø for another type */
@@ -1308,7 +1308,7 @@ shape_case(word: Term, s: TypingState) as int? := {
 	enum = narrowed_type(word) ?? return ø
 	if not TYPES.case_shapes.has(constant_id(head(word))) or TYPES.enums.get(constant_id(head(enum))) != ENUM_DEFINED { return ø }
 	case = named_id(TYPES.environment, case_constructed(word_key(constant_id(head(enum))), type_text(word))) ?? return ø
-	holds = condition_name(TYPES.environment, word)!
+	holds = condition_name(word)!
 	if promise_of(TYPES.environment, holds) == ø { return case }
 	parent = kernel_type(enum)!
 	x = fresh_reading(environment_checker(), {}, s)
@@ -1398,7 +1398,7 @@ entered_only(s: TypingState, read: () -> Term?) as Term? := {
 	s.holds_only = no
 	term
 }
-condition_declared(type: Term) as Declaration? := declared_at(TYPES.environment, named_id(TYPES.environment, condition_name(TYPES.environment, type) ?? return ø) ?? return ø)
+condition_declared(type: Term) as Declaration? := declared_at(TYPES.environment, named_id(TYPES.environment, condition_name(type) ?? return ø) ?? return ø)
 # the type of the value a subtype's condition tests, after the values of the parameters it reads
 condition_parent(type: Term, before: list<Term> = []) as Term? := taken(after_arguments((condition_declared(type) ?? return ø).type, before))
 # a subtype's condition at these values, where the kernel defines it

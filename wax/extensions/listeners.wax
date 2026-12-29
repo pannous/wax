@@ -69,7 +69,7 @@ listening(written: Node) as Node := {
 	telling(program, told)
 }
 noticed(n: Node, told: Told) := {
-	match n { Record(name, fields, variants) => { told.records[text(name)] = items_of(fields).map(field => head_word(field)) }; _ => ø }
+	match n { Record(name, fields, variants) => { told.records[text(name)] = items_of(fields).map(head_word) }; _ => ø }
 	defined = operands(n, Op.Define)
 	if defined is not empty { told.bodies[head_word(defined#1)] = (told.bodies.get(head_word(defined#1)) ?? []) + [defined#2] }
 	told.written = told.written + places_written(n).flat_map(place => [place_word(place), field_word(place_word(place))])

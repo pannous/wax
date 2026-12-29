@@ -80,10 +80,10 @@ by_linear_arithmetic(goal: Goal) as Term? := {
 	wanted = filled(el, goal.statement)
 	if open(el, wanted) { return ø }
 	s = sums_of(el.c) ?? return ø
-	stated = (facts: list<Term>) => facts.map(fact => Stated(filled(el, type_of(el.c, fact)), fact))
+	stated = (facts: list<Term>) => facts.map(fact => Stated(filled_type(el, fact), fact))
 	/* what a counting loop's round premise says of its place (bridges.wax round_facts): bounds only, its atoms no law's
 	   trigger, so a round's goals meet the laws they meet outside a loop */
-	rounds = goal.parameters.flat_map(parameter => round_facts(el.c, parameter, filled(el, type_of(el.c, parameter))))
+	rounds = goal.parameters.flat_map(parameter => round_facts(el.c, parameter, filled_type(el, parameter)))
 	arithmetic(goal, s, stated(goal.parameters), stated(rounds), wanted)
 }
 # A hypothesis: its statement and its proof.
@@ -272,7 +272,7 @@ trigger_heads(goal: Goal, s: Sums, law: Declaration) as list<int> := attempt(goa
 /* The atoms of an instance's conclusion that contain every value the instance takes: `truncated_quotient(a, b) * b`
    and `truncated_remainder(a, b)` both meet the truncated identity */
 law_triggers(el: Elaboration, s: Sums, instance: LawInstance) as list<Term> := {
-	values = instance.holes.filter(hole => not is_proposition(el.c, filled(el, type_of(el.c, hole))))
+	values = instance.holes.filter(hole => not is_proposition(el.c, filled_type(el, hole)))
 	compared_sides(s, filled(el, instance.conclusion)).flat_map(side => atoms_of(s, side)).filter(part => not is_hole_applied(el, part) and values.all(hole => occurrences(part, hole_id(hole)) > 0))
 }
 # the int sides a statement compares: an equation of ints, or a truth made yes comparing two; none for another
@@ -558,7 +558,7 @@ eliminated(s: Sums, hypotheses: list<Bound>, t: Term, u: Term) as Gap? := {
 	times = without_opposites(rows, sources.map(source => source ÷ common))
 	# the goal's row once, or not at all where the hypotheses refute themselves and the goal's row says nothing
 	if times[#bounds] > 1 or summands(times) > COPIES_LIMIT { return ø }
-	refuting = (0 .. total).map(at => times[at] * rows[at].number).fold(0, (sum, part) => sum + part)
+	refuting = (0 .. total).map(at => times[at] * rows[at].number).sum()
 	used = (0 .. #bounds).flat_map(at => copies(bounds[at], times[at]))
 	kept = Part(int_term(s, -refuting - 1), truth_computed(s))
 	gap = summed_parts(s, used.map(bound => Part(bound.difference, bound.nonnegative)) + [kept])
@@ -582,7 +582,7 @@ with_new(unknowns: list<Term>, term: Term) as list<Term> := if unknowns.any(know
 distinct_terms(terms: list<Term>) as list<Term> := terms.fold(NO_TERMS, with_new)
 # The row `a - b` over the unknowns found.
 difference_row(unknowns: list<Term>, a: Normal, b: Normal) as Row := Row(unknowns.map(atom => counted(a, atom) - counted(b, atom)), a.number - b.number, [])
-counted(found: Normal, atom: Term) as int := found.unknowns.filter(x => same(x, atom)).fold(0, (count, x) => count + 1)
+counted(found: Normal, atom: Term) as int := #found.unknowns.filter(x => same(x, atom))
 unit(at: int, size: int) as list<int> := (0 .. size).map(place => if place == at then 1 else 0)
 copies(item: T, times: int) as list<T> := (0 .. times).map(place => item)
 divisor(a: int, b: int) as int := if b == 0 then a else divisor(b, a % b)
@@ -627,7 +627,7 @@ without_opposites(rows: list<Row>, times: list<int>) as list<int> := {
 	left
 }
 # how many terms a sum by these numbers has, each copied as often as its number says
-summands(times: list<int>) as int := times.fold(0, (sum, count) => sum + abs(count))
+summands(times: list<int>) as int := times.map(abs).sum()
 # whether two rows sum to `0 >= 0`, an equation read both ways
 opposite_rows(p: Row, q: Row) as bool := p.number == -q.number and paired(p.coefficients, q.coefficients, (a, b) => a + b).all(sum => sum == 0)
 # a row `g·x + n >= 0` whose coefficients' divisor g divides no n: over the rationals x may lie between two whole numbers
@@ -705,7 +705,7 @@ with_call(t: Term, call: Term) as Term := match t.shape {
 in_order(s: Sums, t: Term) as Identity? := {
 	found = normal(s, t)
 	parts = found.unknowns + (if found.number == 0 and found.unknowns is not empty then [] else [int_term(s, found.number)])
-	ordered = parts.drop(1).fold(parts#1, (sum, part) => added(s, sum, part))
+	ordered = joined_by(parts, (sum, part) => added(s, sum, part))
 	if equal(s.c, t, ordered) then ø else same_sum(s, t, ordered)
 }
 # how many terms a sum adds up, 3 of `a + b - 1`, 1 of a term that is no sum

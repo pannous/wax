@@ -41,7 +41,9 @@ functions_reflected(language: Language) := { REFLECTION.first = [PRINT_WORD]; RE
 answer(language: Language, definition: Signature, word: text, s: TypingState) as Node? := {
 	if word == KERNEL_WORD { return Text(lines_of(functions_reached(definition, s).map(reached => code(names_quoted(define_of(reached, s)))))) }
 	if word == READS_WORD { return List(values_read(functions_reached(definition, s), s).map(name => Key(symbol(text(name)), Colon, name)), Curly, Comma) }
-	if word == EFFECTS_WORD { return Call(symbol(EFFECTS_OF_WORD), [with_fact(with_binding(symbol(definition.name), DefinitionKind.Function), DEFINED_AT, definition.definer)]) }
+	if word == EFFECTS_WORD {
+		return Call(symbol(EFFECTS_OF_WORD), [with_definer(symbol(definition.name), DefinitionKind.Function, definition.definer)])
+	}
 	if CLASS_LISTS.contains(word) { return marked_typed(with_type_of(data_list((listed_texts(definition, word, s) ?? return ø).map(name => with_type_of(name, TEXT_TERM))), list_type(TEXT_TERM))) }
 	told = signature_answers(definition, s).get(word)
 	if told != ø { return (told!)() }
@@ -143,7 +145,7 @@ statement_end(r: Reader, statement: Node) as int := {
 	}
 	end
 }
-places_in(code: Node) as list<Position> := nodes_in(code).map(n => position_of(n)).compact()
+places_in(code: Node) as list<Position> := nodes_in(code).map(position_of).compact()
 start_of(r: Reader, code: Node) as int := places_in(code).map(at => offset_of(r, at)).min
 offset_of(r: Reader, at: Position) as int := r.lines.take(at.line - 1).map(line => #line + 1).sum() + at.column - 1
 # a part of the definition up to its end, as written

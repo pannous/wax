@@ -583,6 +583,8 @@ DENOTES := "denotes"
 # on a function's name called at a level, `identity[1](…)`: the level written (core/analyze/calls.wax level_written_call)
 LEVEL_WRITTEN := "level"
 SIGNATURE := "signature"
+# the items joined into one, left to right from the first
+joined_by(xs: list<T>, both: (T, T) -> T) as T := xs.drop(1).fold(xs#1, both)
 # one more item under a key of a map of lists
 filed_under(lists: map<K, list<T>>, key: K, item: T) := { lists[key] = (lists.get(key) ?? []) + [item] }
 /* A list's places by name, for a list that only grows or is changed in place, as the typing state's definitions and a

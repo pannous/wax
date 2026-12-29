@@ -12,6 +12,7 @@ use kernel.equality
 use kernel.logic
 use kernel.counting
 use folder
+use core.stage
 
 # The laws of count support the laws of int.
 SUCCESSOR_ADD := "·count_successor_add"
@@ -47,7 +48,7 @@ count_sums(b: Building) as Monoid := {
 }
 # `from == to` through known equations: from regrouped to their left sides' sum, then to their right sides'
 through(b: Building, from: Term, knowns: list<Identity>, to: Term) as Identity := {
-	known = knowns.drop(1).fold(knowns#1, (sum, i) => both_added(count_sums(b), sum, i))
+	known = joined_by(knowns, (sum, i) => both_added(count_sums(b), sum, i))
 	followed(b.c, [distributed(b, from, known.left), known, distributed(b, known.right, to)])
 }
 

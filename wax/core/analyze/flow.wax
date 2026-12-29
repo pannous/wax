@@ -22,12 +22,12 @@ HOLDS_ANY := "so it holds any from here on: write `let` for a name that keeps it
 definer_in(name: Node, bindings: list<Bound>) as Node := rebound_definer(name, bindings) ?? defined_at(name)
 rebound_definer(name: Node, bindings: list<Bound>) as Node? := {
 	if bindings is empty { return ø }
-	key = place_key(defined_at(name))
+	key = variable_key(name)
 	for bound in bindings { if bound.key == key { return bound.definer } }
 	ø
 }
 # A name holds its first definer's binding without a mark.
-first_held(name: Node, definer: Node) as bool := place_key(definer) == place_key(defined_at(name))
+first_held(name: Node, definer: Node) as bool := place_key(definer) == variable_key(name)
 # A read or set of a name is marked with its binding's definer when that definer is not its first.
 bound_named(name: Node, definer: Node) as Node := if first_held(name, definer) then name else with_fact(name, REBOUND, definer)
 read_bound(name: Node, f: TypeFrame) as Node := bound_named(name, rebound_definer(name, f.bound) ?? return name)
@@ -38,7 +38,7 @@ bound_place(place: Node, name: Node, f: TypeFrame) as Node := {
 }
 # A name on this path holds the binding of this definer from this point on.
 bound_to(name: Node, definer: Node, f: TypeFrame) := {
-	key = place_key(defined_at(name))
+	key = variable_key(name)
 	others = f.bound.filter(bound => bound.key != key)
 	f.bound = if first_held(name, definer) then others else others + [Bound(key, name, definer)]
 }
@@ -59,7 +59,7 @@ rebound(name: Node, s: TypingState, f: TypeFrame) := {
    since the typing began are typed anew. */
 global_reads_checked(noted: int, s: TypingState) := {
 	for name in s.rebound_globals {
-		read = s.function_globals.find(each => place_key(defined_at(each)) == place_key(defined_at(name))) ?? continue
+		read = s.function_globals.find(each => variable_key(each) == variable_key(name)) ?? continue
 		types = [defined_at(name), name].map(definer => definer_type(name, definer, s, TypeFrame()))
 		if joined_type(types#1, types#2, s) in [ø, ANY_TERM, union_type(types)] or not widened(name, types, name, s) and #s.widened == noted {
 			refused(read, "a function reads ${name}, which the program gives values of other types: write `${name}: any` where the program first gives it one")
