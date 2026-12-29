@@ -130,10 +130,9 @@ foreign_value(path: text, header: text) as text := "${header} = prim foreign(\"$
    share; the rest of its code travels as packed code in its wax section, every statement of a phrase (a class, its
    constructor, its show) together. The library's functions run on the one memory every program calling it imports (core/emit/wasm.wax), so a
    text placed for a C call is where that call reads it */
-compiled_once(module: Module, typed_code: list<Node>) as list<Signature> := {
+compiled_once(module: Module, typed_code: list<Node>, open: list<text>) as list<Signature> := {
 	records = added_records(Records(), typed_code)
 	statements = top_level_statements(module.code)
-	open = open_functions(typed_code)
 	defining: map<text, Node> = {}
 	for statement in statements.filter(statement => declaration_of(statement) != ø) { defining[place_key(declaration_name(declaration_of(statement)!))] = statement }
 	typed = module.signatures.filter(signature => is_function(signature) and all_typed(signature, records) and compiled_body(defining[signature.key]) and not definition_key(signature.definer) in open)
@@ -144,14 +143,13 @@ compiled_once(module: Module, typed_code: list<Node>) as list<Signature> := {
 /* the functions the modules a program uses write with `export`, which the program exports too under their plain names;
    a name the program defines itself is refused; with them the program's own that each module using it compiles anew,
    which a host still calls */
-library_exports(modules: list<Module>, typed_code: list<Node>) as list<Signature> := {
+library_exports(modules: list<Module>, open: list<text>) as list<Signature> := {
 	own = modules.last.signatures.filter(is_function).map(signature => signature.name)
 	marked = (module: Module) => module.signatures.filter(signature => fact_items(module.code, EXPORTS).map(name => text(name)).contains(signature.name))
 	exported = modules.take(#modules - 1).flat_map(marked)
 	for signature in exported.filter(signature => own.contains(signature.name)) {
 		refused(signature.definer, "the program and a module it uses both export ${signature.name}: rename one")
 	}
-	open = open_functions(typed_code)
 	exported + marked(modules.last).filter(signature => open.contains(definition_key(signature.definer)))
 }
 /* The functions that test an any for each list and map type a program boxes, themselves or by what they call: each program
@@ -176,12 +174,11 @@ defined_by(statement: Node, ids: list<text>) as bool := declaration_of(statement
    header line, so the statements keep their order and their ids; then each file it carries, and the kernel's
    declarations of the functions compiled once. Each path in them, a place's or a use's, and each id is written
    inside the module, so a use reads no file beside it and keys each definition as the module did */
-module_section(language: Language, file: text, module: Module, exports: list<ModuleExport>, carried: list<text>, typed: list) as text := {
+module_section(language: Language, file: text, module: Module, exports: list<ModuleExport>, carried: list<text>, typed: list, open: list<text>) as text := {
 	claims = claims_by_header(typed)
 	placed = (statement: Node) => line_place(statement_place(statement))
 	values = exports.filter(item => item.kind == GLOBAL_KIND)
 	defines = typed.filter(statement => statement is Define)
-	open = open_functions(typed)
 	compiled_anew = defines.filter(define => open.contains(definition_key(defined_name(define)))).map(header_line)
 	items = exports.filter(item => item.kind != GLOBAL_KIND and not compiled_anew.contains(item.header))
 	compiled = items.map(item => defines.find(define => header_line(define) == item.header) ?? raise "${item.header}: a module exports no typed function of this header")
