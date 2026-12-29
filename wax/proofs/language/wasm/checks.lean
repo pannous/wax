@@ -508,8 +508,8 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
         | some (after, rest) => (after_code crossing rest).map fun rest => ([type], after, rest)
         | none => none
       | none => match own false labels slots forms code, rowOf operation with
-      | some (types, after, .CALL place :: rest), none => match (if Ty.all_fit types (taking types) then m.helpers operation (taking types) else none) with
-        | some signature => if place = signature.place then some ([signature.gives], after, rest) else none
+      | some (types, after, .CALL place :: rest), none => match (if Ty.all_fit types (taking types) then (m.helpers operation (taking types)).find? (·.place = place) else none) with
+        | some signature => some ([signature.gives], after, rest)
         | none => none
       | some (types, after, machine :: rest), none => match wordMachine operation with
         | some own => if types.map Ty.plain = [.int, .int] then (after_code [own] (machine :: rest)).map fun rest => ([.int], after, rest) else none
@@ -1143,13 +1143,13 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       · next inner _ =>
         split at h <;> try cases h
         next known =>
-        split at h <;> cases h
-        next is =>
-        subst is
         split at known <;> try cases known
         next fits =>
+        have is := List.find?_some known
+        simp only [decide_eq_true_eq] at is
+        subst is
         obtain ⟨first, rfl, first_is⟩ := own_ih inner
-        exact ⟨first ++ [_], by simp, .helped (.fitted fits first_is) known⟩
+        exact ⟨first ++ [_], by simp, .helped (.fitted fits first_is) (List.mem_of_find?_eq_some known)⟩
       · next inner _ =>
         split at h <;> try cases h
         next known =>
@@ -1283,15 +1283,11 @@ theorem looked_by_is {program : Program} {all : List Entry} (functions_right : p
   simp only [looked_by, looked, Index.under_is functions_right, Index.under_is entries_right, Looked.mk.injEq, and_true]
   funext key; exact List.head?_filter
 
-/-- The module's function that does something with values of these types. -/
-def Looked.helping (look : Looked) (operation : String) (takes : List Ty) : Option Signature := ((look.named operation).find? fun (_, signature, _) => signature.takes = takes).map (·.2.1)
-theorem helping_is {entries : List Entry} (h : (looked program entries).helping operation takes = some signature) : signature.takes = takes ∧ ∃ f, (operation, signature, f) ∈ entries := by
-  simp only [Looked.helping, looked, Option.map_eq_some_iff] at h
-  obtain ⟨⟨name, _, f⟩, found, rfl⟩ := h
-  have is := List.find?_some found
-  have member := List.mem_filter.mp (List.mem_of_find?_eq_some found)
-  simp only [decide_eq_true_eq] at is
-  obtain ⟨member, same⟩ := member
+/-- The module's functions that do something with values of these types: one for each name a type has, `list<char>` and `list<text>`. -/
+def Looked.helping (look : Looked) (operation : String) (takes : List Ty) : List Signature := ((look.named operation).filter fun (_, signature, _) => signature.takes = takes).map (·.2.1)
+theorem helping_is {entries : List Entry} (h : signature ∈ (looked program entries).helping operation takes) : signature.takes = takes ∧ ∃ f, (operation, signature, f) ∈ entries := by
+  simp only [Looked.helping, looked, List.mem_map, List.mem_filter, decide_eq_true_eq] at h
+  obtain ⟨⟨name, _, f⟩, ⟨⟨member, same⟩, is⟩, rfl⟩ := h
   cases beq_iff_eq.mp same
   exact ⟨is, f, member⟩
 
@@ -1318,7 +1314,7 @@ def Places.wanted (places : Places) (key : String) : List Ty := (places.wants.lo
 def Looked.module (look : Looked) (places : Places) : Module where
   toPlaces := places
   functions key := if (look.function key).isSome ∧ places.keeping key = false then (look.named key).map (·.2.1) else []
-  helpers operation takes := if operation ∈ helperKeys ∧ operation ≠ listOwned then look.helping operation takes else none
+  helpers operation takes := if operation ∈ helperKeys ∧ operation ≠ listOwned then look.helping operation takes else []
   operator key := operatorOf (look.function key)
   constant key := constantOf (look.function key)
   defined := look.function
@@ -1353,9 +1349,7 @@ def Looked.helps (look : Looked) (places : Places) (operation : String) (signatu
       else if operation = itemPopped then more == [] && signature.gives == item && f.locals.isEmpty && match places.refusals.lookup noItemLeft with
         | some refusal => all_alike (pop_code made refusal) f.body
         | none => false
-      else match look.helping listOwned [.list item] with
-      | none => false
-      | some owned => if operation = itemAdded then more == [item] && signature.gives == .nothing && scratch f.locals && all_alike (add_code made owned.place) f.body
+      else (look.helping listOwned [.list item]).any fun owned => if operation = itemAdded then more == [item] && signature.gives == .nothing && scratch f.locals && all_alike (add_code made owned.place) f.body
         else operation == itemSet && more == [.int, item] && signature.gives == .nothing && f.locals.isEmpty && match places.refusals.lookup noSuchItem with
           | some refusal => all_alike (set_code made (baseOf f.body) owned.place refusal) f.body
           | none => false
@@ -1502,7 +1496,7 @@ theorem helps_known (check : compiles program places entries = true) (installed 
   exact ⟨right, address, callee, takes, gives, a, b, c, d, e, f, g⟩
 
 theorem owns_known {heap : Heap functions} (check : compiles program places entries = true) (installed : Installed functions m entries) (serves : heap.Serves m places room)
-    (known : heap.lists.lookup item = some made) (owned : (looked program entries).helping listOwned [.list item] = some signature) : heap.Owns m signature.place item := by
+    (known : heap.lists.lookup item = some made) (owned : signature ∈ (looked program entries).helping listOwned [.list item]) : heap.Owns m signature.place item := by
   obtain ⟨takes_is, f, member⟩ := helping_is owned
   obtain ⟨right, address, callee, takes, gives, at_address, found, code, home, type, size, count⟩ := helps_known check installed member (by simp)
   simp only [Looked.helps, takes_is, serves.lists, known, ite_true, Bool.and_eq_true, beq_iff_eq] at right
@@ -1555,7 +1549,6 @@ theorem helps_operates {heap : Heap functions} (check : compiles program places 
   rotate_right 2
   iterate 2
     · simp [tagEqual, memoryHeld, listOwned, itemRead, itemsSliced, itemPopped, itemAdded, itemSet] at right
-      split at right <;> cases right
   · simp only [show (itemRead = listOwned) = False from eq_false (by decide), ite_false, ite_true, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at right
     obtain ⟨⟨⟨rfl, rfl⟩, no_locals⟩, right⟩ := right
     split at right <;> try cases right
@@ -1573,8 +1566,8 @@ theorem helps_operates {heap : Heap functions} (check : compiles program places 
     exact pop_operates (refusal := refusal) known serves.listed at_address found type ⟨count, by rw [size]; cases given <;> simp_all [Ty.size]⟩ (by rw [code, all_alike_is right, ← no_locals]) home (serves.refuses _ _ refuses)
   all_goals
     simp only [show (itemAdded = itemPopped) = False from eq_false (by decide), show (itemSet = itemPopped) = False from eq_false (by decide), show (itemAdded = itemsSliced) = False from eq_false (by decide), show (itemSet = itemsSliced) = False from eq_false (by decide), show (itemAdded = listOwned) = False from eq_false (by decide), show (itemAdded = itemRead) = False from eq_false (by decide), show (itemSet = listOwned) = False from eq_false (by decide), show (itemSet = itemRead) = False from eq_false (by decide), show (itemSet = itemAdded) = False from eq_false (by decide), ite_false, ite_true] at right
-    split at right <;> try cases right
-    rename_i owned owner
+    replace right := List.any_eq_true.mp right
+    obtain ⟨owned, owner, right⟩ := right
     have owns := owns_known check installed serves known owner
     simp only [Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at right
   · obtain ⟨⟨⟨rfl, rfl⟩, locals⟩, right⟩ := right
@@ -1598,7 +1591,9 @@ theorem compiles_carries {heap : Heap functions} (check : compiles program place
   defined _ _ known := known
   helpers operation takes signature known := by
     simp only [moduleOf, Looked.module, looked] at known
-    split at known <;> try cases known
+    split at known
+    rotate_left
+    · cases known
     next one =>
     obtain ⟨rfl, f, member⟩ := helping_is known
     exact helps_operates check installed serves member (by simp only [List.mem_cons, List.not_mem_nil, or_false] at one; obtain ⟨one, other⟩ := one; rcases one with one | one | one | one | one | one | one | one <;> simp_all)

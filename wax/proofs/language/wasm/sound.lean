@@ -28,7 +28,7 @@ structure Carries (program : Program) (functions : Array funcinst) (m : modulein
   operator : ∀ key forms form, signatures.operator key forms = some form → ∀ state after ending, Language.Forms.Ends program state form after ending → Language.Forms.Ends program state (.call key forms) after ending
   constant : ∀ key form, signatures.constant key = some form → (∃ value, ∀ state, Language.Forms.Ends program state form state (.value value)) ∧ ∃ name, program.function key = some ⟨name, [], form⟩
   defined : ∀ key body, signatures.defined key = some body → program.function key = some body
-  helpers : ∀ operation takes signature, signatures.helpers operation takes = some signature → heap.Operates m signature.place operation takes signature.gives
+  helpers : ∀ operation takes, ∀ signature ∈ signatures.helpers operation takes, heap.Operates m signature.place operation takes signature.gives
   function : ∀ key signature, signature ∈ signatures.functions key → ∃ address callee body place declared code takes gives,
     m.FUNCS[signature.place.toNat]? = some address ∧ functions[address]? = some callee ∧ callee.CODE = .wasm ⟨place, declared, code⟩ ∧ callee.MODULE = m ∧
     expanddt callee.TYPE = some (.FUNC takes gives) ∧ gives.length = signature.gives.size ∧ takes.length = signature.takes.length ∧ (∀ type ∈ signature.takes, type ≠ .nothing) ∧

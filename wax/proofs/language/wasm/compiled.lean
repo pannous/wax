@@ -13,7 +13,7 @@ open Language.Forms (Form Value State Pattern Program Give limitOf)
 structure Module extends Places where
   functions : String → List Signature
   /-- The functions that do an operation on values of these types. -/
-  helpers : String → List Ty → Option Signature
+  helpers : String → List Ty → List Signature
   /-- A function that is one operation on its parameters, and their number; the emitter writes the operation for its call. -/
   operator : String → List Form → Option Form
   /-- A function of no parameters that is one literal; the emitter writes the literal for its call. -/
@@ -313,7 +313,7 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   /-- an operation without a meaning in the forms: of what comes after its arguments nothing is said -/
   | unmeant : Compiled m size gives false labels slots forms types code after → operation ∈ Language.Forms.unmeant → Compiled m size gives last labels slots [.prim operation forms] [type] (code ++ more) after
   /-- an operation a function of the module does -/
-  | helped : Compiled m size gives false labels slots forms takes code after → m.helpers operation takes = some signature →
+  | helped : Compiled m size gives false labels slots forms takes code after → signature ∈ m.helpers operation takes →
       Compiled m size gives last labels slots [.prim operation forms] [signature.gives] (code ++ [.CALL signature.place]) after
   | counted : Compiled m size gives false labels slots [subject] [.list item] code after →
       Compiled m size gives last labels slots [.prim "list_count" [subject]] [.small 32] (code ++ [.STRUCT_GET none x 0, widen]) after
