@@ -6,13 +6,13 @@
 # puts both there for that system (WABT_PACKAGES); packaging/release.sh calls it so for the system it packs.
 WABT_REPOSITORY=https://github.com/pannous/wabt
 # the release, built by its repository's workflow wasm2c-release.yml from this commit; a folder holding it has its name
-WABT_RELEASE=wasm2c-gc-5
-WABT_COMMIT=552c226aefb1caf4d761353e17bc89d9f3a5f4d0
+WABT_RELEASE=wasm2c-gc-6
+WABT_COMMIT=ac0f6429bad2ca34fcac382d5b31933e53ccdd31
 # each system's package and its SHA-256
 WABT_PACKAGES="
-macos-universal b834f62fc308edc807ae7375852425704255f393b7a3c8ad269ed5dcda41a0a7
-linux-x86_64 85db7528e2de43405c7c8c899583b0aa6f9d4e21304f21bd428b32ee0bfab7a9
-linux-aarch64 b108856eb46b666742f1287fe64597c97ecf7db8d74b93d34b208790d58d73c9
+macos-universal dde630922f804f51749fa9f10570d0f142aca19244a1085ed660adda8e6b8ad1
+linux-x86_64 f306074fd44d6bb7e138bfcda7a8bcd796cc7a77dcc3cbe39cfffc4cb258ba3c
+linux-aarch64 043c8b3b60eb7136b1a639a2c191222ecd2ae7eb9a00a1c64d769e354ec44c26
 "
 # Binaryen's release a release of wax carries: other versions know other options (linking.wax BINARYEN_FEATURES)
 BINARYEN_REPOSITORY=WebAssembly/binaryen
