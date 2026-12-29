@@ -1455,8 +1455,9 @@ all_typed(definition: Signature, records: Records) as bool := definition.paramet
 # a written type that types its parameter once for every call: none missing, no generic letter, none typed anew
 once_typed(type: Term?, records: Records) as bool := type != ø and not has_letters(type) and not takes_own_type(type, records)
 /* whether a definition's parameters all have their types written whole, no letter and no kind among them, a function
-   type allowed: typed at them alone, so its errors show, though each call types it anew */
-written_whole(definition: Signature, records: Records) as bool := definition.parameters.all(type => type != ø and not has_letters(type) and not own_kind(type!, records)) and not has_letters(definition.result)
+   type and one naming the parameters before it (typed_held) allowed: typed at them alone, so its errors show, though each call types it anew */
+written_whole(definition: Signature, s: TypingState) as bool := (1 to #definition.parameters).all(at => typed_held(parameters_in(definition, s), at) or once_whole(definition.parameters#at, s.records)) and not has_letters(definition.result)
+once_whole(type: Term?, records: Records) as bool := type != ø and not has_letters(type) and not own_kind(type!, records)
 /* `type of x`: x's static type as a value, x itself never run; a type's type is its universe; a function at a
    written level, `type of identity[1]`, is its definition's type at that level */
 type_of_typed(n: Node, of: Node, s: TypingState, f: TypeFrame) as Node := {
