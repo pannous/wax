@@ -90,23 +90,6 @@ theorem refused_never {arguments : List Form} (inner : allInner arguments = true
   .of_body (function := function% "refused (text, text) -> never") (by known) inner fun state after outcome ends => raises_never (by rfl) state after outcome ends
 end
 
-/-- What a function of the checker does where it comes to a value; that it may fail, or go on for ever, is allowed. -/
-def Right (gives : Value → State → Prop) : Post := fun outcome after => match outcome with
-  | .value value => gives value after
-  | .raised _ | .stopped _ | .stuck _ => True
-  | _ => False
-/-- The same said of its body, which may also return. -/
-def Ending (gives : Value → State → Prop) (locals : List (String × Value)) : Post := fun outcome after => match outcome with
-  | .value value | .given value => gives value { after with locals }
-  | .deeper => False
-  | _ => True
-theorem Right.easy (gives : Value → State → Prop) : (Right gives).easy := by intro outcome state; cases outcome <;> simp [Outcome.fails, Right]
-theorem Ending.easy (gives : Value → State → Prop) (locals : List (String × Value)) : (Ending gives locals).easy := by intro outcome state; cases outcome <;> simp [Outcome.fails, Ending]
-theorem _root_.Language.Forms.Post.onValue_easy {next : Value → State → Prop} {post : Post} (h : post.easy) : (Post.onValue next post).easy := by
-  intro outcome state fails; cases outcome <;> first | exact h _ _ fails | exact fails.elim
-theorem Rounds.easy {more : State → Prop} {post : Post} (h : post.easy) : (Rounds more post).easy := by
-  intro outcome state fails; cases outcome <;> first | exact h _ _ fails | exact fails.elim
-
 /-- A function of the followed checker, from its body with every call inside followed one less deep. -/
 theorem Calls.right {depth : Nat} {key : String} {function : Function} {values : List Value} {state : State} {gives : Value → State → Prop} {held : List (String × Value)}
     (inside : endless.contains key = true) (known : exported.function key = some function) (fits : function.parameters.length = values.length)

@@ -16,17 +16,7 @@ consistency="$tree/wax/proofs/consistency"
 for module in links parametric equated linked came_promises came_linked levels_still licensed_links licensed_patterns; do sed 's/^import rules_taken$/import history/' "$consistency/$module.lean" >"$modules/$module.lean"; done
 program_read checker
 [ -z "$wasm_checked" ] || shipped_read
-# the shared modules these stand on, read against this program's own forms
-imported() { sed -nE 's/^import //p' "$modules"/*.lean | sort -u; }
-added=yes
-while [ "$added" ]; do
-	added=
-	for module in $(imported); do
-		for shared in kernel wasm; do
-			[ -f "$modules/$module.lean" ] || [ ! -f "$language/$shared/$module.lean" ] || { cp "$language/$shared/$module.lean" "$modules/"; added=yes; }
-		done
-	done
-done
+shared_modules
 modules_built
 check "Lean takes every module about the checker, no theorem left open" "$(cd "$modules" && /usr/bin/grep -m1 "error\|sorry" ./*.said)" ""
 check "a type the checker gives a term is one its rules give it, and two terms it calls equal are equal by them" "$(theorems_said knotted | /usr/bin/grep "_right ")" \

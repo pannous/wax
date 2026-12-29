@@ -100,4 +100,20 @@ theorem Meets.whenever {condition body : Form} {post : Post} (kept : State → P
   · exact .inr is
 rests_on Calls.finished
 rests_on Meets.whenever
+/-- What a function does where it comes to a value; that it may fail, or go on for ever, is allowed. -/
+def Right (gives : Value → State → Prop) : Post := fun outcome after => match outcome with
+  | .value value => gives value after
+  | .raised _ | .stopped _ | .stuck _ => True
+  | _ => False
+/-- The same said of its body, which may also return. -/
+def Ending (gives : Value → State → Prop) (locals : List (String × Value)) : Post := fun outcome after => match outcome with
+  | .value value | .given value => gives value { after with locals }
+  | .deeper => False
+  | _ => True
+theorem Right.easy (gives : Value → State → Prop) : (Right gives).easy := by intro outcome state; cases outcome <;> simp [Outcome.fails, Right]
+theorem Ending.easy (gives : Value → State → Prop) (locals : List (String × Value)) : (Ending gives locals).easy := by intro outcome state; cases outcome <;> simp [Outcome.fails, Ending]
+theorem Post.onValue_easy {next : Value → State → Prop} {post : Post} (h : post.easy) : (Post.onValue next post).easy := by
+  intro outcome state fails; cases outcome <;> first | exact h _ _ fails | exact fails.elim
+theorem Rounds.easy {more : State → Prop} {post : Post} (h : post.easy) : (Rounds more post).easy := by
+  intro outcome state fails; cases outcome <;> first | exact h _ _ fails | exact fails.elim
 end Language.Forms
