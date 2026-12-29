@@ -4,6 +4,7 @@
 # parameters (part two: test_functions_returns.wax)
 # Source: wiki/function.md
 use test.check
+use slugs
 
 check("a value given to a global is the program's value", (assigned = 3), 3)
 x = 3
@@ -74,6 +75,14 @@ check("a function calls itself", recursive(3), 6)
 defaulted(x: int, y: int = 2) := x + y
 class P { x: int; tag: text = "?" }
 check("a parameter's default", "${defaulted(1) + defaulted(1, 5)} ${P(3).tag + P(3, "a").tag}", "9 ?a")
+# a function given as a value fits where a call with that place's arguments would be allowed
+check("a library's function with a default is given to map", ["Foo Bar", "Baz"].map(slug), ["foo-bar", "baz"])
+check("and the program's own, its default taken", [1, 2].map(defaulted), [3, 4])
+lined(xs: list<text>, line: (text) -> text): list<text> := xs.map(x => line(x))
+lined(xs: list<text>, line: (text, int) -> text): list<text> := (1 to #xs).map(at => line(xs#at, at))
+marked(t: text, times: int = 3): text := t * times
+check("where a place may hand over a number too, the default stays", lined(["a", "b"], marked), ["aaa", "bbb"])
+check("and a function that takes both is handed both", lined(["a", "b"], (t, at) => "${t}${at}"), ["a1", "b2"])
 # a function of a bare list parameter is typed when called, for the list given, so one nothing calls is not refused
 front(xs: list) := xs#1
 check("an uncalled function of a bare list", "ok", "ok")

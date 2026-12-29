@@ -413,21 +413,22 @@ function_value_bound(wanted: FunctionType, value: Term, s: TypingState) as bool 
 	result = result_given(value_function_typed(parameters, value, s) ?? return no) ?? return conversion(value, filled(s.el, function_type_of(parameters, wanted.result)), s) == Adapted
 	(wanted.result != EMPTY_TERM or not valued(result)) and (kept_if(s.el, () => bound_into(wanted.result, result, s)) or converts_freely(result, wanted.result, s))
 }
-/* the parameter types a function value's definition writes, the last count of them (a function value's own takes its
-   value first), ø where one is untyped or holds a letter; none for a value taking fewer, which takes others */
+/* the parameter types a function value's definition writes, the first count of them (a function value's own takes its
+   value before them), ø where one is untyped or holds a letter; none for a value taking fewer, which takes others */
 written_parameters(value: Term, count: int, s: TypingState) as list<Term?> := {
 	definition = definition_keyed(function_value_key(value) ?? return [], s) ?? return []
 	if #definition.parameters < count { return [] }
-	definition.parameters.drop(#definition.parameters - count).map(type => if has_letters(type) then ø else type)
+	definition.parameters.drop(if is_lambda_key(definition.key, s) then 1 else 0).take(count).map(type => if has_letters(type) then ø else type)
 }
 /* the function of a value of this type, typed for these parameter types, a function value's own one taking the value
    first; ø when its parameters take others */
 value_function_typed(parameters: list<Term>, type: Term?, s: TypingState, result: Term? = ø) as TypedFunction? := {
 	given = type ?? return ø
 	key = function_value_key(given) ?? return ø
-	definition = definition_keyed(key, s) ?? return ø
+	found = definition_keyed(key, s) ?? return ø
 	closure = if is_lambda_key(key, s) then [given] else []
-	if #definition.parameters != #closure + #parameters { return ø }
+	if not takes_count(found, #closure + #parameters, s) { return ø }
+	definition = if #found.parameters == #closure + #parameters then found else handed(found, closure + parameters, ø, s)
 	typed = function_typed(definition, closure + parameters, s, define_of(definition, s), result: result)
 	/* its parameters take the wanted ones as a call would: converted, `(x: float)` where `(int)` is, `(value: any)` where
 	   `(text)` is, or a shape of it, `(pair: Pair)` where `(Node)` is; the adapter (adapted_name) makes the call */

@@ -198,12 +198,14 @@ members_called(n: Node, called: Node, arguments: list, member: Term, s: TypingSt
    writes once, taking the function value's closure if it has one and those types, calling it and giving the type's
    result, so each shape is checked where the value is called, as a direct call checks it */
 shape_taking(typed: TypedFunction, parts: FunctionType, s: TypingState) as TypedFunction := {
-	definition = typed.function
-	word = definition.name
 	taken = typed.arguments[.. #typed.arguments - #parts.parameters] + parts.parameters
-	name = name_once("${word}(${types_text(taken, yes)}) ${type_text(parts.result, yes)}", definition.definer, s)
-	taking = made_once(name, taken, [parts.result], reads => named_call(word, [definition], reads, name, s), s)
+	taking = handed(typed.function, taken, parts.result, s)
 	function_typed(taking, taken, s, taking.definer)
+}
+# the function of these parameter types that calls a definition with them, its defaults for the parameters left out
+handed(definition: Signature, taken: list, result: Term?, s: TypingState) as Signature := {
+	name = name_once("${definition.name}(${types_text(taken, yes)}) ${if result == ø then "" else type_text(result, yes)}", definition.definer, s)
+	made_once(name, taken, [result], reads => named_call(definition.name, [definition], reads, name, s), s)
 }
 /* a type called with no arguments, `int()`, `T()` of a letter: its word's maker that gives it, or writes no
    result, as a class's; a type applied, `(3 * int)()`, is made by make given its arguments (wiki/array.md) */

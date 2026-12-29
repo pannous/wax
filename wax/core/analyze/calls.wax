@@ -931,8 +931,11 @@ candidates_of(definitions: list<Signature>, types: list, s: TypingState, written
 converted_at(written: Term?, bound: Term?, given: Term?, s: TypingState) as bool := {
 	if wraps(written, given) { return yes }
 	wanted = bound ?? return no
-	# a function value is typed for a function type, a value for a protocol its type does: neither is converted
-	if function_parts(wanted) != ø or protocol_named(s.records, wanted) != ø { return no }
+	# a function value is typed for a function type, converted where the last value it is handed takes a default's place
+	parts = function_parts(wanted)
+	if parts != ø { return #parts.parameters > 0 and takes_count(definition_keyed(function_value_key(given ?? return no) ?? return no, s) ?? return no, #parts.parameters - 1, s) }
+	# a value is typed for a protocol its type does, never converted
+	if protocol_named(s.records, wanted) != ø { return no }
 	if is_unsettled(wanted, s) then wraps(wanted, given) else conversion(given, wanted, s) != Conversion.Same
 }
 more_specific(one: Candidate, other: Candidate, s: TypingState) as bool := {
