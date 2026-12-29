@@ -131,16 +131,19 @@ unused_values(body: Node, x: Joining) as list<Node> := nodes_in(body).flat_map(b
 	Block(statements) => statements.take(max(#statements - 1, 0)).filter(statement => only_computes(statement, x))
 	_ => []
 })
-# whether a statement is a call giving a value and doing nothing else, calling no function value it cannot see into
+# whether a statement is a call the program wrote giving a value and doing nothing else, calling no function value it cannot see into
 only_computes(n: Node, x: Joining) as bool := {
 	type = value_type(n) ?? return no
-	if not unwrapped(n) is Call or type == EMPTY_TERM or in_prop(type) { return no }
+	written = match unwrapped(n) { Call(called, arguments) => not (has_fact(n, DERIVED) or has_fact(called, DERIVED)); _ => no }
+	if not written or type == EMPTY_TERM or in_prop(type) { return no }
 	own = Own()
 	effects_in(n, no, own, x)
-	unseen = nodes_in(n).any(part => is_function_type(value_type(part)) and not part is Fn and (fact_of(part, DEFINED_AT) == ø or instances_named(callee_key(fact_of(part, DEFINED_AT)!, x), x) is empty))
+	unseen = nodes_in(n).any(part => (part is Fn or is_function_type(value_type(part))) and functions_meant(part, x) is empty)
 	effects = own.effects + own.calls.flat_map(call => shown_of(call.key, x).filter(effect => not (call.caught and effect == Effect.Fail)))
 	not unseen and own.assigned is empty and own.loops is empty and effects.all(effect => effect == Effect.Allocation)
 }
+# the typed functions a function value is, none where only the running program knows
+functions_meant(n: Node, x: Joining) as list<text> := (if n is Fn then lambda_keys(n, x.s) else [callee_key(fact_of(n, DEFINED_AT) ?? return [], x)]).flat_map(key => instances_named(key, x))
 # the repair of an unused value in the line's own words: a new value of the variable it is made from, or a comparison
 repair_said(n: Node) as text := match unwrapped(n) {
 	Call(called, arguments) => if arguments is empty then "" else {
@@ -356,7 +359,7 @@ settled_of(key: text, x: Joining) as Own := {
    node brings itself: its operation's, a loop's, a global variable's, a block's sharing the program's variables,
    `global y` */
 effects_in(n: Node, caught: bool, own: Own, x: Joining) := match n {
-	Fn(parameters, body) => for key in lambda_keys(n, x.s).flat_map(lambda => instances_named(lambda, x)) {
+	Fn(parameters, body) => for key in functions_meant(n, x) {
 		value_given(key, caught, own, x)
 	}
 	Define(name, parameters, body) => ø
@@ -421,8 +424,10 @@ effects_in(n: Node, caught: bool, own: Own, x: Joining) := match n {
 			own.assigned += [parameter_at(place, own)]
 			match place {
 				Get(subject, key) => written_into(subject, caught, own, x, no)
-				_ => if is_bound(place, Capture) then effect_added(Effect.State, caught, own) else {
-					local_set(place, value, own, x)
+				_ => {
+					# a block given to a function writes the program's variable with no `global` declared
+					if is_bound(place, Global) { added_once(own.globals, place_key(defined_at(place))) }
+					if is_bound(place, Capture) then effect_added(Effect.State, caught, own) else local_set(place, value, own, x)
 				}
 			}
 		}; _ => ø }
