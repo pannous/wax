@@ -759,8 +759,9 @@ sum_unfolded(s: Sums, t: Term, fits: (Term) -> bool = part => no) as Term? := {
 }
 # the count n of a natural int of n's successor, ø for another term
 count_before(s: Sums, t: Term) as Term? := if made_by(t, s.i.natural, 1) and made_by(arguments(t)#1, s.n.successor, 1) then arguments(arguments(t)#1)#1 else ø
-# an unknown's rank, read as its computed spine, so one unknown written two ways ranks once
-rank_of(s: Sums, t: Term) as int := hash_rank(unknown_of(s, t))
+/* an unknown's rank, read as its computed spine, so one unknown written two ways ranks once; one a truth value chooses,
+   the `a ÷ b` of `a ÷ b * b`, ranks before the others: a product is taken apart at its first factor */
+rank_of(s: Sums, t: Term) as int := hash_rank(unknown_of(s, t)) - (if int_choice(s, t) == ø then 0 else HASH_MASK + 1)
 multiplied_term(s: Sums, a: Term, b: Term) as Term := apply_all(s.times, [a, b])
 minus_mapped(s: Sums, i: Identity) as Identity := int_mapped(s, place => minus_of(s, place), i)
 same_int(s: Sums, t: Term) as Identity := itself(s.c, s.i.type, t)
