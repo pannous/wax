@@ -2,3 +2,29 @@
 use text
 
 law repeat_zero(t: text): repeat(t, 0) == ""
+law repeat_once(t: text): repeat(t, 1) == t
+
+# a prefix or a suffix put on is taken off again
+law prefix_removed(t: text, prefix: text): remove_prefix(prefix + t, prefix) == t
+law suffix_removed(t: text, suffix: text): remove_suffix(t + suffix, suffix) == t
+
+# a text padded to another's width is as wide as the wider of the two
+law pad_left_width(t: text, other: text): #pad_left(t, #other) == max(#t, #other)
+law pad_right_width(t: text, other: text): #pad_right(t, #other) == max(#t, #other)
+law center_width(t: text, other: text): #center(t, #other) == max(#t, #other)
+# a text as long as the width, or longer, stays as it is
+law pad_left_long(t: text, width: int): width <= #t implies pad_left(t, width) == t
+law pad_right_long(t: text, width: int): width <= #t implies pad_right(t, width) == t
+law center_long(t: text, width: int): width <= #t implies center(t, width) == t
+
+law truncate_width(t: text, width: int): width >= 1 implies #truncate(t, width) <= width
+law truncate_short(t: text, width: int): width >= #t implies truncate(t, width) == t
+
+law mirrored_palindrome(t: text): is_palindrome(t + t.reverse)
+law never_upper_and_lower(t: text): not (is_upper(t) and is_lower(t))
+
+# what is split and joined again, or quoted and read again, is the same text
+law joined_split(t: text): t.split(" ").join(" ") == t
+law quoted_read(t: text): unescaped(double_quoted(t)) == "\"" + t + "\""
+
+law cursor_start(t: text): Cursor(t).rest == t
