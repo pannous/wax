@@ -1,0 +1,20 @@
+# The laws of the map module (map.wax), read by `wax verify`.
+use map
+
+# the map of each number to its double, the example of the laws
+doubles(xs: list<int>): map<int, int> := map_of(xs, x => x, x => x + x)
+
+# a map merged with itself or with an empty one is the map, and the later map wins a key both have
+law merge_itself(xs: list<int>): doubles(xs).merge(doubles(xs)) == doubles(xs)
+law merge_empty(xs: list<int>): doubles(xs).merge({}) == doubles(xs)
+law later_wins(xs: list<int>, n: int): doubles(xs + [n]).merge(map_of([n], x => x, x => 0)).get(n) == 0
+
+# the entries picked and those omitted make up the map
+law picked_and_omitted(xs: list<int>, some: list<int>): #doubles(xs).pick(some) + #doubles(xs).omit(some) == #doubles(xs)
+
+# changing every value leaves the keys
+law keys_stay(xs: list<int>): keys(doubles(xs).map_values(x => x + 1)) == keys(doubles(xs))
+
+# a map has an entry for each distinct key, and a copy is equal to it
+law entry_count(xs: list<int>): #entries(doubles(xs)) == #xs.unique
+law copy_equal(xs: list<int>): copy(doubles(xs)) == doubles(xs)
