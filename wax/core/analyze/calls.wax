@@ -807,6 +807,8 @@ chosen_definition(n: Node, called: Node, scopes: list, given: list, expected: Te
 		if given is not empty { items_widened(given#1, candidates.map(definition => item_given(definition, types, has_fact(n, COMPOUND))).find(item => item != ø) ?? ø, n, s) }
 		said = rule_text(ARGUMENT_TYPE, why)
 		s.lacked = Lacked(warning_of(n, said), lacking)
+		hollow = given.find(argument => is_variable(argument) and is_unknown(base_of_optional(value_type(argument))))
+		if hollow != ø { refused(defined_at(hollow), "this gives no value, and ${called} wants one") }
 		refused_for(n, called, said, s)
 	}
 	if #fitting > 1 {
