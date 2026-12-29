@@ -1,0 +1,77 @@
+/home/user/wax/wax/core/analyze/modules.wax line 14:1: no standard library: no folder lib beside /home/user/wax/data/wax-tests/checker_proof.9666 or above it: use strsim
+✗ test_checker_proof.sh ran to its end: got stopped
+✓ the kernel takes a count only as its one literal: none below zero, none with a limb out of range, no Large for a small one
+✓ a name promised twice is one promise: a declaration made between the two is not declared again with another value
+✓ Lean takes every module, no theorem left open
+✓ the kernel's rules of universe levels are right: simplifying, a function type's level, comparing and equating levels
+✓ a Lean file proves the types library's laws itself, none taken from its certificates
+✓ where the guards of an int row hold, the machine's words give the exact int
+✓ the compiled kernel puts values into a term, takes names out of it and compares terms as the calculus says
+✓ the compiled kernel gives a term its levels, a function type its first arguments and a free variable its value as the calculus says
+✓ the compiled kernel makes, adds, subtracts, multiplies and compares numbers of any size exactly, by the machine's own instructions alone
+✓ the compiled kernel divides numbers of any size exactly, and the big ints add, multiply, divide toward zero and compare as ints do
+✓ the compiled kernel keeps each int past the small ones once, at a place that stands for it
+✓ the compiled kernel's functions for ints past the machine's words add, multiply, divide and compare as ints
+✓ a host that takes every byte keeps what the proofs ask of one, and a write changes the program's memory only where its count goes
+✓ a finished call of code that stands for forms ends as the forms mean: a value, a raise or a trap
+✓ code that the checker accepts stands for its forms
+✓ the runtime's own code does the int operations past a word for the program that shares its store, compares its texts and joins them, and spells its ints
+✓ print passes a text's bytes and a line's end on to the host, all of them or the first ones and the program ends, whatever the host answers
+✓ a finished call of factorial's emitted wasm gives the kernel's own factorial, for every int
+✓ the emitted wasm of these functions, the library's own among them, is what their forms compile to
+✓ loops, counted loops, break, continue, early returns, raises and % are compiled to what their forms mean
+✓ the kernel's emitted module, the runtime in it, is what their forms compile to, and does what is asked of a heap
+✓ a finished call of the kernel's emitted level_same answers whether two levels are one, for all levels
+✓ the kernel's emitted module, once loaded and started, has the store those calls begin with
+✓ the kernel program's emitted main, called in the store its loading leaves, passes yes, yes, no, yes, yes and yes on to the host, each on its line, or the first bytes of that and the program ends
+✓ print and what it does with the memory it shares with the host are compiled to what their forms mean
+✓ the kernel's level and term functions, the hash of a text among them, are compiled to what their forms mean
+✓ the library's big ints, which do the int operations past the machine's words, are compiled to what their forms mean
+✓ functions that match an enum's cases, literals and cases inside cases, and build new ones are compiled to what their forms mean
+✓ functions that join texts are compiled to what their forms mean
+✓ a finished call of deposit's emitted wasm changes that account's balance by the amount and no other object
+✓ lists that are made, read, grown and written are compiled to what their forms mean
+✓ a variable all functions share, a constant kept from its first read and a text's bytes are compiled to what their forms mean
+— took 1484 s
+— ran to its end
+✗ Lean takes every module, no theorem left open: got ./laws.said:laws.lean:9:0: error: the export holds no "+ (int, int) -> int", expected 
+✗ each run that ends gives the value of the kernel's own function, so a proven law holds of any two runs: got laws.lean:9:0: error: the export holds no "+ (int, int) -> int"
+laws.lean:9:0: error: No goals to be solved
+laws.lean:10:0: error: the export holds no "- (int, int) -> int"
+laws.lean:10:0: error: No goals to be solved
+laws.lean:11:0: error: the export holds no "* (int, int) -> int"
+laws.lean:11:0: error: No goals to be solved
+laws.lean:12:0: error: the export holds no "< (int, int) -> bool"
+laws.lean:12:0: error: No goals to be solved
+laws.lean:13:0: error: the export holds no "== (int, int) -> bool"
+laws.lean:13:0: error: No goals to be solved
+laws.lean:14:0: error: the export holds no "Tree"
+laws.lean:14:0: error: the export holds no "Tree"
+laws.lean:14:0: error: no type
+laws.lean:14:0: error: the export holds no "Tree"
+laws.lean:14:0: error: no type
+laws.lean:15:0: error: the export holds no "mirrored (Tree) -> Tree"
+laws.lean:15:0: error: No goals to be solved
+laws.lean:16:0: error: the export holds no "sum (Tree) -> int"
+laws.lean:16:0: error: No goals to be solved
+laws.lean:17:0: error: the export holds no "grown (Tree, int) -> Tree"
+laws.lean:17:0: error: No goals to be solved
+laws.lean:20:30: error: the export holds no "Tree"
+laws.lean:26:26: error: the export holds no "mirrored_twice"
+mirrored_back rests on Classical.choice, Quot.sound, propext, sorryAx
+laws.lean:28:0: error: the export holds no "Expression"
+laws.lean:28:0: error: the export holds no "Expression"
+laws.lean:28:0: error: no type
+laws.lean:28:0: error: the export holds no "Expression"
+laws.lean:28:0: error: no type
+laws.lean:29:0: error: the export holds no "value (Expression) -> int"
+laws.lean:29:0: error: No goals to be solved
+laws.lean:30:0: error: the export holds no "negated (Expression) -> Expression"
+laws.lean:30:0: error: No goals to be solved
+laws.lean:31:0: error: the export holds no "simplified (Expression) -> Expression"
+laws.lean:31:0: error: No goals to be solved, expected mirrored_back rests on Classical.choice, Quot.sound, propext
+✗ so do the finished calls of the emitted wasm: mirrored twice, a tree is the one it was: got laws_in_wasm is not checked: one before it failed, expected Agrees.answers rests on Classical.choice, Quot.sound, propext
+laws_compile rests on Classical.choice, Quot.sound, propext
+mirrored_back_in_wasm rests on Classical.choice, Quot.sound, propext
+— took 395 s
+— ran to its end
