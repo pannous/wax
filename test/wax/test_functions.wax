@@ -52,6 +52,7 @@ check("a call no definition takes names its arguments' types and the three neare
 # the same refusal where the words every program has for the type include one over a universe at a level, text(type: Sort(u))
 check("text redefined for bool, which it takes already, is refused at the definition", matches_of(ran("own_text", "text(self: bool): text := \"b\"\nprint \"ok\""), "line 1:1: text is a function every program has").join("\n"), "line 1:1: text is a function every program has")
 check("a refusal of a name nothing defines names it", matches_of(ran("unknown_name", "print zork"), "nothing defines [a-z]*").join("\n"), "nothing defines zork")
+check("a call of an unknown name with a map names it too, and the near word", matches_of(ran("unknown_on_map", "g = {a: 1}\nprint fliter(g, 2)"), "nothing defines fliter|did you mean filter").join("\n"), "nothing defines fliter\ndid you mean filter")
 # a node's name is its own, in data (wiki/data.md) and as an id in markup (wiki/html.md "Elements by id")
 check("an id of the markup that is a variable too is refused naming it, one that is not makes its page", [ran("id_clash", "email = \"a\"\nprint to_html(html{ input{ id: \"email\" } })"), ran("id_free", "email = \"a\"\nprint to_html(html{ input{ id: \"mail\" } p{ email } })")].map(said => matches_of(said, "email names a node|<p>a</p>").join("")), ["email names a node", "<p>a</p>"])
 # a question word takes one value: called with more it is a call nothing defines (wiki/type.md "The type of a value")

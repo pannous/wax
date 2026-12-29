@@ -219,7 +219,8 @@ type_made(n: Node, called: Node, s: TypingState, f: TypeFrame, expected: Term?) 
 called_beyond(n: Node, called: Node, type: Term, arguments: list, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 	owner = if arguments is empty then ø else typed_form(arguments#1, s, f, ø)
 	if owner != ø and text_keyed(record_named(s.records, value_type(owner!)), s) { return value_call_typed(n, entry_read_typed(n, owner!, key_text(called), TEXT_TERM, s, f), arguments.drop(1), s, f, expected) }
-	beyond = fact_of(called, FUNCTIONS_BEYOND) ?? refused(called, "${called}: ${type_text(type)} is no function to call")
+	if has_fact(called, WRITTEN_CALL) { match called { Get(_, key) => refused_for(n, key, nothing_defines(key) + near_said(key, s.definitions.map(definition => definition.name)), s); _ => ø } }
+	beyond = fact_of(called, FUNCTIONS_BEYOND) ?? refused(called, "${written_span(called) ?? text(called)} calls a value of type ${type_text(type)}, no function")
 	hint(warning_of(n, "${called} here calls the function: the nearer ${called} is a ${type_text(type)}"))
 	call_typed(n, with_fact(with_binding(placed_like(symbol(text(called)), called), DefinitionKind.Function), CANDIDATES, data_list([beyond])), arguments, s, f, expected)
 }
