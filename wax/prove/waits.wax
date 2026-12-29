@@ -29,7 +29,6 @@ postponed(n: Node, x: Entering, s: TypingState, f: TypeFrame) as Node := {
 		if id == 0 or binder_place(x, x.binders#at) != at or params.contains(v) { return no }
 		name = hypothesis_of(x.c, id).binder
 		if variable_id(x.lets_unfolded(v)) != id { return yes }
-		if name == PENDING_NAME { return no }
 		if name.starts_with("·") { return no }
 		last_at = (1 to #x.entered).list().reverse.find(i => variable_id(x.entered#i) != 0 and hypothesis_of(x.c, variable_id(x.entered#i)).binder == name) ?? at
 		last_at == at
