@@ -1,0 +1,17 @@
+# The laws of the router module (router.wax), read by `wax verify`.
+use router
+
+# a parameter stands for the part of the path in its place, a number as well as a word
+law number_read(n: int): n >= 0 implies route_segment("/users/:id", "/users/${n}", "id") == "${n}"
+law number_fits(n: int): n >= 0 implies route_matches("/users/:id:int", "/users/${n}")
+
+# a path without parameters matches itself, and "*" every path
+law itself(n: int): route_matches("/page/${n}", "/page/${n}")
+law any_path(path: text): route_matches("*", path)
+
+# an optional last part may be missing or there, a repeated one takes the rest of the path
+law optional_part(n: int): route_matches("/users/:tab?", "/users") and route_matches("/users/:tab?", "/users/${n}")
+law rest_taken(a: int, b: int): route_segment("/files/:path*", "/files/${a}/${b}", "path") == "${a}/${b}"
+
+# slashes at the ends of a path do not count
+law outer_slashes(path: text): route_segments("/" + path + "/") == route_segments(path)
