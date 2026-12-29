@@ -842,7 +842,7 @@ try_typed(n: Node, written: Node, handler: Fn, s: TypingState, f: TypeFrame, exp
 return_typed(n: Node, value: Node, s: TypingState, f: TypeFrame) as Node := {
 	typed = typed_form(value, s, f, f.result)
 	# a value returned is of the written result, as the body's is: `return ø` a P? of a function giving P?
-	given = if f.result == ø then typed else result_converted(typed, f.result!, s, value, f)
+	given = if f.result == ø then typed else result_converted(typed, f.result!, s, n, f)
 	# A value that never finishes, `return refused(n, …)`, gives nothing back.
 	if not jumps(given) { f.returns += [value_type(given)] }
 	jumping(refitted(Return(given), n))

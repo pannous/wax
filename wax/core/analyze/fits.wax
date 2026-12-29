@@ -415,7 +415,7 @@ converted(n: Node, wanted: Term, s: TypingState, at: Node, place: text, f: TypeF
 	# the provers carry a proof over equal indices once every function is typed (TermMaker carries)
 	if fit == ø and TERMS.carries != ø and proofs_at_indices(given, wanted, s) { return termed(with_type_of(placed_like(Block([n]), n), wanted), s, f) }
 	if fit == ø and function_value_parts(given) != ø { adapted_name(given, base_of_optional(wanted) ?? wanted, s) }
-	way = fit ?? rule_refused(at, VALUE_TYPE, "this gives ${type_text(given)}, ${place} ${said ?? type_text(wanted)}" + (if counted(given, wanted) then ": a bool counts as 1 or 0 only in a call, write it `as int`" else changed_said(given, wanted, at, s) + widened_said(at, s) + unread_said([given, wanted], s) + wider_said(given, wanted, at, s)))
+	way = fit ?? rule_refused(at, VALUE_TYPE, "this gives ${type_text(given)}, ${place} ${said ?? type_text(wanted)}" + (if counted(given, wanted) then ": a bool counts as 1 or 0 only in a call, write it `as int`" else maybe_empty_said(given, wanted, place) + changed_said(given, wanted, at, s) + widened_said(at, s) + unread_said([given, wanted], s) + wider_said(given, wanted, at, s)))
 	# a value that settles an optional's type is held by it as any other, `x = ø; x = 3`
 	if way == Settled and settles(given, wanted, s) and wraps(wanted, given) or way == Subtyped and base_of_optional(wanted) != ø { way = Wrapped }
 	# a choice is of a narrowing where each of its arms is: `match n { zero => 1; successor(k) => k }` a nat where 1 and k are
@@ -450,6 +450,8 @@ one_family(given: Term, wanted: Term, s: TypingState) as bool := family_header(g
 closed_member(type: Term, s: TypingState) as bool := #arguments(type) > 0 and not has_letters(type) and not has_unknowns(type, s.el) and is_type_former((declared_at(TYPES.environment, constant_id(head(type))) ?? return no).type)
 # whether two types are one family applied to indices the kernel's conversion finds equal
 same_family_member(given: Term, wanted: Term, s: TypingState) as bool := given != wanted and head(given) == head(wanted) and subset_condition(given) == ø and #arguments(given) == #arguments(wanted) and closed_member(given, s) and closed_member(wanted, s) and equal(holes_after(s), kernel_settled(given, s), kernel_settled(wanted, s))
+# said where a function that may give ø is declared to give a value
+maybe_empty_said(given: Term, wanted: Term, place: text) as text := if place == FUNCTION_GIVES and [EMPTY_TERM, optional_type(wanted)].contains(given) then ": declare `${type_text(optional_type(wanted))}`" else ""
 # said where a type given and the one wanted read alike, each of the value a name held where it was read: the names given another value in between
 changed_said(given: Term, wanted: Term, at: Node, s: TypingState) as text := {
 	changed = free_variables(given).filter(id => not free_variables(wanted).contains(id)).map(id => hypothesis_of(s.el.c, id).binder).unique()
