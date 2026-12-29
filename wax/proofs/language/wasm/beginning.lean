@@ -33,7 +33,7 @@ theorem variables_number : Kernel.Runtime.Numbering (variables world) [] :=
 theorem beginning_is : emitted.whole.funcs[statementsPlace - 2]? = some ⟨beginning.typeidx_, beginning.locals, beginning.body⟩ := by computed
 
 /-- The other statements, and the reading of their code. -/
-abbrev others : Form := .block (exported.statements.drop 2)
+abbrev others : Form := exported.past 2
 noncomputable def closing : Option Read := reads (moduleOf exported module.program.places module.program.entries) [] beginning.locals.length .nothing 1000 true [] [] [others] further
 omit [Hosted] in theorem closing_there : closing.isSome = true := by decide +kernel
 noncomputable def otherRead : Read := closing.get closing_there

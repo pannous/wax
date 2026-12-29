@@ -152,14 +152,14 @@ theorem started (numbers : layout.Numbers mine other functions first) (named : (
     · cases (named.spelling.symm.trans spelling).symm.trans is; exact typed_at.trans struct_known
   constructor
   · intro t x known
-    have member := lookup_mem known
+    have member := known
     obtain ⟨made, spelling⟩ := Option.isSome_iff_exists.mp ((Bool.or_eq_true _ _ ▸ began.spelled).resolve_right fun none => by
       rw [List.isEmpty_iff.mp (Bool.and_eq_true_iff.mp none).1] at member; cases member)
     obtain ⟨is, there_spelled⟩ := spells spelling (of_decide_eq_true (List.all_eq_true.mp began.few t (List.mem_append_left _ (List.mem_map_of_mem member)))) (by have is := List.map_inj_left.mp began.texts _ member; rw [spelling] at is; exact is)
     obtain ⟨address, kept, at_address, there, value, is_address⟩ := value_at_is is
     exact ⟨address, kept, at_address, is_address ▸ none_own x (by simp only [Places.started, List.mem_append, List.mem_map]; exact .inl (.inl ⟨_, member, rfl⟩)), there, value ▸ there_spelled⟩
   · intro one x known
-    have listed := lookup_mem known
+    have listed := known
     have mine_not {address : globaladdr} (is : Layout.address m x = address) := is ▸ none_own x (by simp only [Places.started, List.mem_append, List.mem_map]; exact .inl (.inr ⟨_, listed, rfl⟩))
     cases one with
     | function key =>

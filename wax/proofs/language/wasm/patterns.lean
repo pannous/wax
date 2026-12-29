@@ -112,8 +112,8 @@ def Heap.Closed (heap : Heap functions) (m : moduleinst) (place : typeidx) (size
 /-- What the module's start puts at its places is there from then on: its texts, its constants, the bytes of its texts, and
     where its functions are kept. -/
 structure Heap.Finds (heap : Heap functions) (m : moduleinst) (places : Places) : Prop where
-  texts : ∀ t x, places.texts.lookup t = some x → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧ heap.text s kept.VALUE t
-  built : ∀ one x, places.built.lookup one = some x → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧
+  texts : ∀ t x, (t, x) ∈ places.texts → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧ heap.text s kept.VALUE t
+  built : ∀ one x, (one, x) ∈ places.built → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧
     ∀ type, one.type heap.cases heap.closures = some type → Stands heap s type one.value [kept.VALUE]
   literals : ∀ t x, places.literals.lookup t = some x → ∀ s : Memory, heap.ready s → ∃ segment, m.DATAS[x.toNat]? = some segment ∧ s.DATAS[segment]? = some ⟨t.toUTF8⟩
   base : ∀ x, places.base = some x → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧ kept.VALUE = number (.I32 heap.base)
@@ -177,7 +177,7 @@ theorem global_put {s : store} {m : moduleinst} {stack : List val} (at_address :
   simpa using h
 
 /-- A text's global gives it. -/
-theorem text_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : heap.Serves m places room) (known : places.texts.lookup t = some x) (ready : heap.ready s)
+theorem text_ends {s : Memory} {m : moduleinst} {stack : List val} (serves : heap.Serves m places room) (known : (t, x) ∈ places.texts) (ready : heap.ready s)
     (h : Within d (s, ⟨locals, m⟩) (pushed stack) (.GLOBAL_GET x :: rest) after outcome) : ∃ v, heap.text s v t ∧ Within d (s, ⟨locals, m⟩) (pushed (v :: stack)) rest after outcome := by
   obtain ⟨address, kept, at_address, at_kept, is⟩ := serves.texts _ _ known s ready
   obtain ⟨under, held, between, given, shape, ⟨got, found, rfl, rfl, rfl⟩, h⟩ := follows.ends rfl rfl h
@@ -560,7 +560,7 @@ theorem tested_ends (serves : heap.Serves m places room) (tagged : heap.Tagged) 
     next text_is equal_is =>
     rw [List.append_assoc] at h
     cases stands with | @text _ a holds =>
-    obtain ⟨w, there, h⟩ := text_ends serves text_is ready (fetch (.same ready) at_ h)
+    obtain ⟨w, there, h⟩ := text_ends serves (Language.Forms.lookup_there text_is) ready (fetch (.same ready) at_ h)
     obtain ⟨s', later, h⟩ := equal_ends serves equal_is short ready holds there h
     refine ⟨s', later, ?_⟩
     rw [Pattern.held]; by_cases yes : a = t <;> simpa [yes] using h
