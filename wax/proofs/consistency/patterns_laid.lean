@@ -12,37 +12,46 @@ variable {ζ ζ' : Sigs} {ℓ n : Nat} {within : ζ ≤ ζ'}
 
 variable {M : Meanings ζ} {M' : Meanings ζ'} {among : Int → Prop} {pattern : Pattern}
 /-- Whatever it names is something. -/
-theorem Pattern.Names.anything : pattern.Names fun _ => True := ⟨by intros; trivial, by intros; trivial, by intros; trivial, by intros; trivial, by intros; trivial⟩
+theorem Pattern.Names.anything : pattern.Names fun _ => True := ⟨by intros; trivial, by intros; trivial, by intros; trivial, by intros; trivial, by intros; trivial, by intros; trivial⟩
 theorem Pattern.told_same {count : Nat} {t : Term} (bare : t.frees = []) (names : ∀ id, t.uses id → among id) (alike : M.Alike within M' among) : (pattern.told M count t).map within = pattern.told M' count t :=
   (Term.meant_map alike names).trans (Term.meant_congr (by simp [bare]) fun index _ => (congrFun deeper_map index).trans (congrArg (fun bound => Links.deeper bound count index) deeper_map))
+theorem Pattern.told_in_same {count more : Nat} {t : Term} (bare : t.frees = []) (names : ∀ id, t.uses id → among id) (alike : M.Alike within M' among) : (pattern.told_in M count more t).map within = pattern.told_in M' count more t :=
+  (Term.meant_map alike names).trans (Term.meant_congr (by simp [bare]) fun index _ => (congrFun deeper_map index).trans (congrArg (fun bound => Links.deeper bound more index) (deeper_map.trans (congrArg (fun bound => Links.deeper bound count) deeper_map))))
 theorem Pattern.text_same (said : pattern.Says) (names : pattern.Names among) (alike : M.Alike within M' among) : (pattern.text M).Same within (pattern.text M') where
   params := by
     refine (Ctx.ofEntries_map _ within).trans (congrArg Ctx.ofEntries (funext fun place => ?_))
     exact (Term.meant_map alike (names.params place place.isLt)).trans (Term.meant_congr (by simp [(said.params place place.isLt).2.1]) fun index _ => congrFun deeper_map index)
   indices := fun s => (Ctx.ofEntries_map _ within).trans (congrArg Ctx.ofEntries (funext fun place => told_same (said.indices _ (kin_among s) place place.isLt).2.1 (names.indices _ (kin_among s) place place.isLt) alike))
   field := fun case place => told_same (said.fields _ (kin_among case.1) _ (shape_among case) place place.isLt).2.1 (names.fields _ (kin_among case.1) _ (shape_among case) place place.isLt) alike
+  arm := fun case own place => told_in_same (said.arms _ (kin_among case.1) _ (shape_among case) own own.isLt place place.isLt).2.1 (names.arms _ (kin_among case.1) _ (shape_among case) own own.isLt place place.isLt) alike
   aim := fun case own i => by
     have low := i.isLt
     simp only [of_is said] at low
-    exact told_same (said.aims _ (kin_among case.1) _ (shape_among case) own own.isLt i low).2.1 (names.aims _ (kin_among case.1) _ (shape_among case) own own.isLt i low) alike
+    exact told_in_same (said.aims _ (kin_among case.1) _ (shape_among case) own own.isLt i low).2.1 (names.aims _ (kin_among case.1) _ (shape_among case) own own.isLt i low) alike
   target := fun case i => told_same (said.targets _ (kin_among case.1) _ (shape_among case) i i.isLt).2.1 (names.targets _ (kin_among case.1) _ (shape_among case) i i.isLt) alike
-theorem Branching.Text.Same.block {t : Branching} {text : t.Text ζ} {text' : t.Text ζ'} (same : text.Same within text') (ranks : text.rank = text'.rank) : text.block.map within = text'.block := by
+theorem Branching.Text.Same.block {t : Branching} {text : t.Text ζ} {text' : t.Text ζ'} (same : text.Same within text') (ranks : text.rank = text'.rank) (arm_ranks : text.arm_rank = text'.arm_rank) : text.block.map within = text'.block := by
   simp only [Branching.Text.block, Inductive.map, Ctor.map, Field.map]
-  rw [same.params, ranks]
+  rw [same.params, ranks, arm_ranks]
   congr 1
   · exact Chain.none_is
   · exact funext same.indices
   · funext _ case; congr 1
     · funext place; exact congrArg (Metalean.Field.mk · _) (same.field ⟨_, case⟩ place)
-    · exact funext fun own => congrArg PosField.leaf (funext fun i => (Expr.map_subst ..).trans (congrArg₂ Expr.subst (funext fun v => by induction v using Fin.addCases <;> simp [given]) (same.aim ⟨_, case⟩ own i)))
+    · have front_ : ∀ case (own : Fin (t.holds case)), Subst.map within (front case own (t.ahead_low case own)) = front case own (t.ahead_low case own) := fun case own => funext fun v => by induction v using Fin.addCases <;> simp [front, given]
+      funext own
+      refine (field_after_map (ι := t.sig)).trans ?_
+      refine congrArg₂ (fun types field => field_after _ types _ field) (funext fun place => ?_) (congrArg PosField.leaf (funext fun i => ?_))
+      · rw [Expr.map_subst, Subst.map_liftN, front_, same.arm]
+      · refine (Expr.map_subst ..).trans ?_; rw [Subst.map_liftN, front_, same.aim]
     · exact funext fun i => same.target ⟨_, case⟩ i
 /-- In one environment it is then the same. -/
-theorem Branching.Text.Same.alike {t : Branching} {text text' : t.Text ζ} (same : text.Same le_rfl text') (ranks : text.rank = text'.rank) : text = text' := by
-  obtain ⟨params, indices, field, aim, target⟩ := same
-  obtain ⟨_, _, _, _, _, _⟩ := text; obtain ⟨_, _, _, _, _, _⟩ := text'
-  simp only [Ctx.map_refl, Expr.map_refl] at params indices field aim target
-  cases ranks; cases params; cases (funext indices : _ = _)
+theorem Branching.Text.Same.alike {t : Branching} {text text' : t.Text ζ} (same : text.Same le_rfl text') (ranks : text.rank = text'.rank) (arm_ranks : text.arm_rank = text'.arm_rank) : text = text' := by
+  obtain ⟨params, indices, field, arm, aim, target⟩ := same
+  obtain ⟨_, _, _, _, _, _, _, _⟩ := text; obtain ⟨_, _, _, _, _, _, _, _⟩ := text'
+  simp only [Ctx.map_refl, Expr.map_refl] at params indices field arm aim target
+  cases ranks; cases arm_ranks; cases params; cases (funext indices : _ = _)
   cases (funext fun case => funext (field case) : _ = _)
+  cases (funext fun case => funext fun own => funext (arm case own) : _ = _)
   cases (funext fun case => funext fun own => funext (aim case own) : _ = _)
   cases (funext fun case => funext (target case) : _ = _)
   rfl
@@ -51,7 +60,7 @@ theorem Pattern.reading_map (said : pattern.Says) (names : pattern.Names among) 
   unfold Pattern.reading; repeat' split
   all_goals first | exact untyped_map _ | exact Branching.type_word_map same | exact Branching.recursor_map same | exact Branching.case_word_map same
 /-- Read by words that are alike it says the same. -/
-theorem Pattern.text_alike {M' : Meanings ζ} (said : pattern.Says) (names : pattern.Names among) (alike : M.Alike le_rfl M' among) : pattern.text M = pattern.text M' := (Pattern.text_same said names alike).alike rfl
+theorem Pattern.text_alike {M' : Meanings ζ} (said : pattern.Says) (names : pattern.Names among) (alike : M.Alike le_rfl M' among) : pattern.text M = pattern.text M' := (Pattern.text_same said names alike).alike rfl rfl
 theorem Pattern.reading_instL {η : Head ζ (.inductive pattern.template.sig)} {id : Int} {ℓ' : Nat} (put_ : Param ℓ → Metalean.Level ℓ') {levels : List (Metalean.Level ℓ)} : (pattern.reading M η id levels){put_} = pattern.reading M η id (levels.map (·{put_})) := by
   have inner : (pattern.inner_levels levels).map (·{put_}) = pattern.inner_levels (levels.map (·{put_})) := by
     simp only [Pattern.inner_levels, List.map_map]; exact List.map_congr_left fun name _ => congrFun (named_instL put_) name
@@ -254,7 +263,7 @@ theorem Formed.moved {E' : Env ζ'} {base' : Meanings ζ'} (pre : Env.Prefix E E
     have here := said first List.mem_cons_self
     have names : first.Names fun _ => True := .anything
     refine ⟨_, .more (η.map pre.sigs) formed ?_, ?_⟩
-    · rw [Env.get_map pre, Entry.block_map, at_]; exact (Pattern.text_same here names alike).block rfl
+    · rw [Env.get_map pre, Entry.block_map, at_]; exact (Pattern.text_same here names alike).block rfl rfl
     · exact {
         constant := fun id _ _ levels => by
           simp only [Meanings.adding]

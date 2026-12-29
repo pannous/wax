@@ -4,6 +4,16 @@ import derivations
 namespace Language.Kernel
 
 variable {world : World}
+namespace Pattern
+variable {pattern : Pattern}
+/-- None of their cases holds a function to one of them. -/
+def Direct (pattern : Pattern) : Prop := ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ own, own < shape.holds → shape.arms own = 0
+instance : Decidable pattern.Direct := by unfold Direct; infer_instance
+/-- Then whatever is asked of what such functions take is so. -/
+theorem Direct.arms {motive : Kin → Shape → Nat → Nat → Prop} (direct : pattern.Direct) : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ own, own < shape.holds → ∀ place, place < shape.arms own → motive kin shape own place :=
+  fun kin one shape among own low _ few => absurd (direct kin one shape among own low ▸ few) (Nat.not_lt_zero _)
+end Pattern
+
 /-! ### One type without indices, alone -/
 
 /-- What is asked of it is asked of its parameters and of the values of other types its cases hold. -/
@@ -12,14 +22,16 @@ namespace Pattern
 variable {names : List String} {level : Level} {type recursor : Int} {params : Nat} {param : Nat → Term} {cases : List Shape} {anywhere plain above : Bool}
 local notation "it" => bare_type names level type params param cases recursor anywhere plain above
 theorem only {motive : Kin → Prop} {kin : Kin} (one : motive kin) : ∀ other ∈ [kin], motive other := fun _ among => List.mem_singleton.mp among ▸ one
-theorem Says.bare (params_ : ∀ place, place < params → (it).Within place (param place)) (fields : ∀ shape ∈ cases, ∀ place, place < shape.fields → (it).Within (place + params) (shape.field place)) (own : ∀ shape ∈ cases, ∀ own, own < shape.holds → shape.kin own = 0)
+theorem only_case {motive : Shape → Prop} {shape : Shape} (one : motive shape) : ∀ other ∈ [shape], motive other := fun _ among => List.mem_singleton.mp among ▸ one
+theorem Direct.bare (own : ∀ shape ∈ cases, ∀ own, own < shape.holds → shape.kin own = 0 ∧ shape.arms own = 0) : (it).Direct := only fun shape among one low => (own shape among one low).2
+theorem Says.bare (params_ : ∀ place, place < params → (it).Within place (param place)) (fields : ∀ shape ∈ cases, ∀ place, place < shape.fields → (it).Within (place + params) (shape.field place)) (own : ∀ shape ∈ cases, ∀ own, own < shape.holds → shape.kin own = 0 ∧ shape.arms own = 0)
     (ranks : ∀ shape ∈ cases, ∀ place, place < shape.fields → ∀ name ∈ (shape.rank place).parameters, name ∈ names) (level_ : ∀ name ∈ level.parameters, name ∈ names) : (it).Says :=
-  ⟨params_, only fun _ => nofun, only fields, only fun shape among one low => own shape among one low ▸ Nat.one_pos, only fun shape among one low => by rw [own shape among one low]; exact fun _ => nofun, only fun _ _ _ => nofun, only ranks, level_⟩
-theorem Names.bare {among : Int → Prop} (own : ∀ shape ∈ cases, ∀ own, own < shape.holds → shape.kin own = 0) (params_ : ∀ place, place < params → ∀ id, (param place).uses id → among id) (fields : ∀ shape ∈ cases, ∀ place, place < shape.fields → ∀ id, (shape.field place).uses id → among id) : (it).Names among :=
-  ⟨params_, only fun _ => nofun, only fields, only fun shape among one low => by rw [own shape among one low]; exact fun _ => nofun, only fun _ _ _ => nofun⟩
-theorem Fits.bare {before : World} (own : ∀ shape ∈ cases, ∀ own, own < shape.holds → shape.kin own = 0) (params_ : Typed before .none (.gathered true params param (.sort .zero)) (.gathered false params param (.sort (.successor .zero))))
+  ⟨params_, only fun _ => nofun, only fields, only fun shape among one low => (own shape among one low).1 ▸ Nat.one_pos, (Direct.bare own).arms, only fun shape among one low => by rw [(own shape among one low).1]; exact fun _ => nofun, only fun _ _ _ => nofun, only ranks, (Direct.bare own).arms, level_⟩
+theorem Names.bare {among : Int → Prop} (own : ∀ shape ∈ cases, ∀ own, own < shape.holds → shape.kin own = 0 ∧ shape.arms own = 0) (params_ : ∀ place, place < params → ∀ id, (param place).uses id → among id) (fields : ∀ shape ∈ cases, ∀ place, place < shape.fields → ∀ id, (shape.field place).uses id → among id) : (it).Names among :=
+  ⟨params_, only fun _ => nofun, only fields, (Direct.bare own).arms, only fun shape among one low => by rw [(own shape among one low).1]; exact fun _ => nofun, only fun _ _ _ => nofun⟩
+theorem Fits.bare {before : World} (own : ∀ shape ∈ cases, ∀ own, own < shape.holds → shape.kin own = 0 ∧ shape.arms own = 0) (params_ : Typed before .none (.gathered true params param (.sort .zero)) (.gathered false params param (.sort (.successor .zero))))
     (fields : ∀ shape ∈ cases, ∀ place, place < shape.fields → Typed before .none ((it).among true shape place (shape.field place)) ((it).among false shape place (.sort (shape.rank place)))) (names_ : (it).Names fun id => before.declared id ≠ none) : (it).Fits before :=
-  ⟨params_, only nofun, only fields, only fun shape among one low => by rw [own shape among one low]; exact nofun, only nofun, names_⟩
+  ⟨params_, only nofun, only fields, (Direct.bare own).arms, only fun shape among one low => by rw [(own shape among one low).1]; exact nofun, only nofun, names_⟩
 end Pattern
 
 /-! ### The types -/
@@ -55,6 +67,7 @@ theorem both_right : both.Right where
   distinct := by decide
   apart := by decide
   below := by simp [both, Level.value]
+  arms_below := Pattern.Direct.arms (pattern := both) (by decide)
   above := nofun
   anywhere := fun _ => ⟨rfl, .inr (.inr ⟨_, _, rfl, rfl, rfl, rfl⟩)⟩
   plain := fun _ => ⟨rfl, _, _, rfl, rfl, rfl, rfl⟩
@@ -72,6 +85,7 @@ theorem either_right : either.Right where
   distinct := by decide
   apart := by decide
   below := by simp [either, Level.value]
+  arms_below := Pattern.Direct.arms (pattern := either) (by decide)
   above := nofun
   anywhere := nofun
   plain := nofun
@@ -106,6 +120,7 @@ theorem some_of_right : some_of.Right where
   distinct := by decide
   apart := by decide
   below := Pattern.only fun _ _ _ _ => .inr rfl
+  arms_below := Pattern.Direct.arms (pattern := some_of) (by decide)
   above := fun _ _ => rfl
   anywhere := nofun
   plain := nofun
@@ -128,6 +143,7 @@ theorem list_right : list.Right where
   distinct := by decide
   apart := by decide
   below := by simp [list, Level.value]
+  arms_below := Pattern.Direct.arms (pattern := list) (by decide)
   above := nofun
   anywhere := fun _ => ⟨rfl, .inl fun _ => Nat.succ_ne_zero _⟩
   plain := nofun
@@ -146,6 +162,7 @@ theorem tree_right : tree.Right where
   distinct := by decide
   apart := by decide
   below := by simp [tree, Level.value]
+  arms_below := Pattern.Direct.arms (pattern := tree) (by decide)
   above := nofun
   anywhere := fun _ => ⟨rfl, .inl fun _ => Nat.succ_ne_zero _⟩
   plain := nofun
@@ -164,6 +181,7 @@ theorem pair_right : pair.Right where
   distinct := by decide
   apart := by decide
   below := by simp [pair, Level.value]
+  arms_below := Pattern.Direct.arms (pattern := pair) (by decide)
   above := nofun
   anywhere := fun _ => ⟨rfl, .inl fun _ => Nat.succ_ne_zero _⟩
   plain := fun _ => ⟨rfl, _, _, rfl, rfl, rfl, rfl⟩
@@ -197,6 +215,7 @@ theorem twigs_right : twigs.Right where
   distinct := by decide
   apart := by decide
   below := Pattern.only twigs_alone
+  arms_below := Pattern.Direct.arms (pattern := twigs) (by decide)
   above := nofun
   anywhere := fun _ => ⟨rfl, .inl fun _ => Nat.succ_ne_zero _⟩
   plain := nofun
@@ -212,7 +231,7 @@ def rose : Pattern := ⟨["u"], .successor (.parameter "u"), 1, fun _ => .sort (
 theorem rose_bare : ∀ kin ∈ rose.kinds, ∀ shape ∈ kin.cases, ∀ own, own < shape.holds → (rose.kin (shape.kin own)).indices = 0 := by decide
 theorem rose_right : rose.Right where
   said := by
-    refine ⟨?_, ?_, ?_, by decide, ?_, ?_, ?_, ?_⟩
+    refine ⟨?_, ?_, ?_, by decide, Pattern.Direct.arms (by decide), ?_, ?_, ?_, Pattern.Direct.arms (by decide), ?_⟩
     · simp [rose, Pattern.Within, Term.loose, Term.frees, Term.Owns, Term.parameters, Level.parameters]
     · simp [rose]
     · simp [rose, Pattern.Within, Term.loose, Term.frees, Term.Owns, Term.parameters]
@@ -224,6 +243,7 @@ theorem rose_right : rose.Right where
   distinct := by decide
   apart := by decide
   below := by simp [rose, Level.value]
+  arms_below := Pattern.Direct.arms (pattern := rose) (by decide)
   above := nofun
   anywhere := fun _ => ⟨rfl, .inl fun _ => Nat.succ_ne_zero _⟩
   plain := nofun
@@ -243,12 +263,13 @@ theorem rose_fits : rose.Fits world where
     · cases List.mem_singleton.mp among; obtain rfl := Nat.lt_one_iff.mp low; exact value
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at among
       rcases among with rfl | rfl <;> exact absurd low (Nat.not_lt_zero _)
+  arms := Pattern.Direct.arms (pattern := rose) (by decide)
   aims := by
     intro kin one shape among own low
     rw [rose_bare kin one shape among own low]; exact nofun
   targets := by simp [rose]
   names := by
-    refine ⟨?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨?_, ?_, ?_, Pattern.Direct.arms (by decide), ?_, ?_⟩
     · simp [rose, Term.uses]
     · simp [rose]
     · simp [rose, Term.uses]
@@ -258,4 +279,139 @@ theorem rose_fits : rose.Fits world where
 #print axioms rose_right
 /-- What the recursor of the trees computes to at a branching asks that of the forests: `(T, motive, motives, branch, none, more, value, forest) ↦ branch(value, forest, recursor'(T, motive, motives, branch, none, more, forest))`. -/
 theorem rose_next : ((rose.facts 0 (rose.kin 0)).rules[0]?.map fun rule => rule.lambdas 8) = some ((Term.bound 4).applied ([1, 0].map .bound ++ [.apply ((Term.constant 48 [.parameter "motive level", .parameter "u"]).applied ([7, 6, 5, 4, 3, 2].map .bound)) (.bound 0)])) := rfl
+
+/-! ### Types whose cases hold functions giving values of them -/
+
+/-- That whatever stands before a value stands so too, `Acc`: `(A: Sort u) → (R: A → A → Prop) → A → Prop` with the case `(x: A) → ((y: A) → R(y, x) → Acc(A, R, y)) → Acc(A, R, x)`. -/
+def founded : Pattern := .alone ["u"] .zero 72 2 (fun | 0 => .sort (.parameter "u") | _ => .pi (.bound 0) (.pi (.bound 1) (.sort .zero))) 1 (fun _ => .bound 1)
+  [⟨73, [none, some 0], fun _ => .bound 1, fun _ => .parameter "u", fun _ _ => .bound 1, fun _ => .bound 0, fun _ => 2, fun _ => fun | 0 => .bound 2 | _ => .apply (.apply (.bound 2) (.bound 0)) (.bound 1), fun _ => fun | 0 => .parameter "u" | _ => .zero⟩] 74 false false true
+/-- A tree with a value at each branching and a branch for each value of the type that one names: `(A: Type u) → (B: A → Type u) → Type u` with the case `(a: A) → (B(a) → W(A, B)) → W(A, B)`. -/
+def spread : Pattern := bare_type ["u"] (.successor (.parameter "u")) 75 2 (fun | 0 => .sort (.successor (.parameter "u")) | _ => .pi (.bound 0) (.sort (.successor (.parameter "u"))))
+  [⟨76, [none, some 0], fun _ => .bound 1, fun _ => .successor (.parameter "u"), fun _ _ => .sort .zero, fun _ => .sort .zero, fun _ => 1, fun _ _ => .apply (.bound 1) (.bound 0), fun _ _ => .successor (.parameter "u")⟩] 77 true false false
+theorem at_first {motive : Nat → Prop} (first : motive 0) : ∀ own, own < 1 → motive own := fun _ low => Nat.lt_one_iff.mp low ▸ first
+theorem at_both {motive : Nat → Prop} (first : motive 0) (next : motive 1) : ∀ own, own < 2 → motive own := fun own low => match own, low with | 0, _ => first | 1, _ => next
+theorem founded_right : founded.Right where
+  said := {
+    params := at_both (by simp [founded, Pattern.Within, Term.loose, Term.frees, Term.Owns, Term.parameters, Level.parameters]) (by simp [founded, Pattern.Within, Term.loose, Term.frees, Term.Owns, Term.parameters, Level.parameters])
+    indices := Pattern.only (at_first ⟨Nat.le_refl _, rfl, nofun⟩)
+    fields := Pattern.only (Pattern.only_case (at_first ⟨Nat.le_of_ble_eq_true rfl, rfl, nofun⟩))
+    own := by decide
+    arms := Pattern.only (Pattern.only_case (at_first (at_both ⟨Nat.le_of_ble_eq_true rfl, rfl, nofun⟩ ⟨Nat.le_of_ble_eq_true rfl, rfl, nofun⟩)))
+    aims := Pattern.only (Pattern.only_case (at_first (at_first ⟨Nat.le_of_ble_eq_true rfl, rfl, nofun⟩)))
+    targets := Pattern.only (Pattern.only_case (at_first ⟨Nat.le_of_ble_eq_true rfl, rfl, nofun⟩))
+    ranks := Pattern.only (Pattern.only_case (at_first (by simp [founded, Level.parameters])))
+    arm_ranks := Pattern.only (Pattern.only_case (at_first (at_both (by simp [founded, Level.parameters]) (by simp [Level.parameters]))))
+    level := nofun }
+  distinct := by decide
+  apart := by decide
+  below := fun _ _ _ _ _ _ => .inr rfl
+  arms_below := fun _ _ _ _ _ _ _ _ _ => by simp [founded, Level.value]
+  above := fun _ _ => rfl
+  anywhere := nofun
+  plain := nofun
+  single := Pattern.only nofun
+theorem spread_right : spread.Right where
+  said := {
+    params := at_both (by simp [spread, Pattern.Within, Term.loose, Term.frees, Term.Owns, Term.parameters, Level.parameters]) (by simp [spread, Pattern.Within, Term.loose, Term.frees, Term.Owns, Term.parameters, Level.parameters])
+    indices := Pattern.only fun _ => nofun
+    fields := Pattern.only (Pattern.only_case (at_first ⟨Nat.le_of_ble_eq_true rfl, rfl, nofun⟩))
+    own := by decide
+    arms := Pattern.only (Pattern.only_case (at_first (at_first ⟨Nat.le_of_ble_eq_true rfl, rfl, nofun⟩)))
+    aims := Pattern.only (Pattern.only_case (at_first fun _ => nofun))
+    targets := Pattern.only (Pattern.only_case fun _ => nofun)
+    ranks := Pattern.only (Pattern.only_case (at_first (by simp [spread, Level.parameters])))
+    arm_ranks := Pattern.only (Pattern.only_case (at_first (at_first (by simp [spread, Level.parameters]))))
+    level := by simp [spread, Level.parameters] }
+  distinct := by decide
+  apart := by decide
+  below := by simp [spread, Level.value]
+  arms_below := by simp [spread, Level.value]
+  above := nofun
+  anywhere := fun _ => ⟨rfl, .inl fun _ => Nat.succ_ne_zero _⟩
+  plain := nofun
+  single := Pattern.only fun _ shape one => by cases one; exact ⟨rfl, nofun⟩
+/-- As `fresh`, where the types of the binders are over those before. -/
+macro "fresh_in" pattern:ident listed:term : tactic => `(tactic| exact .listed $listed (by decide) (by decide) (by simp [$pattern:ident, Hypotheses.with, Hypotheses.none, Term.placed, Term.frees]))
+/-- What two functions have, one after the other, is given to the first. -/
+theorem Typed.given {h : Hypotheses} {function argument domain body : Term} (one : Typed world h function (.pi domain body)) (other : Typed world h argument domain) : Typed world h (.apply function argument) (body.placed [argument] 0) := .apply one (.here _) (fun _ is => .named is) other (.here _)
+/-- The rules let it in wherever it is. -/
+theorem founded_fits : founded.Fits world := by
+  -- a relation of the first variable's values
+  have relation {h : Hypotheses} (known : h 1 = some (.sort (.parameter "u"))) : Typed world h (.pi (.free 1) (.pi (.free 1) (.sort .zero))) (.sort (.imax (.parameter "u") (.imax (.parameter "u") (.successor .zero)))) :=
+    .function_type (key := 20) (.free known) (.listed [1] (by decide) (by decide) (by simp [known, Term.frees])) (.function_type (key := 21) (.free (by simp [Hypotheses.with, known])) (.listed [1] (by decide) (by decide) (by simp [Hypotheses.with, known, Term.frees])) .sort)
+  have over {inner type kind : Term} (typed : Typed world ((Hypotheses.none.with 1 (.sort (.parameter "u"))).with 2 (.pi (.free 1) (.pi (.free 1) (.sort .zero)))) (inner.placed [.free 1] 1 |>.read 2) type) (bare : inner.frees = []) (is : (type.enclosed 2 false 0).enclosed 1 false 1 = kind) :
+      Typed world .none (.lambda (.sort (.parameter "u")) (.lambda (.pi (.bound 0) (.pi (.bound 1) (.sort .zero))) inner)) (.pi (.sort (.parameter "u")) (.pi (.pi (.bound 0) (.pi (.bound 1) (.sort .zero))) kind)) :=
+    .function .sort (key := 1) (.listed [] (by decide) (by simp [Term.frees, bare]) (by simp)) (.function (relation rfl) (key := 2) (.listed [1] (by decide) (by
+      intro term among id is
+      rcases List.mem_cons.mp among with rfl | among
+      · simpa [Term.frees, Term.placed] using is
+      · obtain rfl := List.mem_singleton.mp among
+        exact (Term.placed_frees is).elim (by simp [bare]) (by simp [Term.frees])) (by simp [Hypotheses.with, Term.frees])) typed rfl) (by rw [← is]; rfl)
+  have header {h : Hypotheses} : Typed world h (founded.header (founded.kin 0)) (.sort (.imax (.successor (.parameter "u")) (.imax (.imax (.parameter "u") (.imax (.parameter "u") (.successor .zero))) (.imax (.parameter "u") (.successor .zero))))) :=
+    .function_type .sort (key := 1) (.listed [] (by decide) (by decide) (by simp)) (.function_type (relation (by simp [founded, Hypotheses.with])) (key := 2) (.listed [1] (by decide) (by decide) (by simp [founded, Hypotheses.with, Term.frees])) (.function_type (.free (key := 1) (by simp [founded, Hypotheses.with])) (key := 3) (.listed [1] (by decide) (by decide) (by simp [founded, Hypotheses.with, Term.frees])) .sort))
+  have related {h : Hypotheses} {a b : Int} (type : h 2 = some (.pi (.free 1) (.pi (.free 1) (.sort .zero)))) (one : h a = some (.free 1)) (other : h b = some (.free 1)) : Typed world h (.apply (.apply (.free 2) (.free a)) (.free b)) (.sort .zero) :=
+    have first : Typed world h (.apply (.free 2) (.free a)) (.pi (.free 1) (.sort .zero)) := .given (.free type) (.free one)
+    .given first (.free other)
+  -- whatever takes what it takes, given these
+  have called {h : Hypotheses} {value : Int} (type : h 6 = some (founded.header (founded.kin 0))) (one : h 1 = some (.sort (.parameter "u"))) (two : h 2 = some (.pi (.free 1) (.pi (.free 1) (.sort .zero)))) (last : h value = some (.free 1)) : Typed world h ((Term.free 6).applied [.free 1, .free 2, .free value]) (.sort .zero) :=
+    have first : Typed world h (.apply (.free 6) (.free 1)) (.pi (.pi (.free 1) (.pi (.free 1) (.sort .zero))) (.pi (.free 1) (.sort .zero))) := .given (.free type) (.free one)
+    have next : Typed world h (.apply (.apply (.free 6) (.free 1)) (.free 2)) (.pi (.free 1) (.sort .zero)) := .given first (.free two)
+    .given next (.free last)
+  exact {
+    params := over (inner := .sort .zero) .sort rfl rfl
+    indices := Pattern.only fun _ => over (inner := .lambda (.bound 1) (.sort .zero)) (.function (.free (key := 1) rfl) (key := 3) (by fresh [1, 2]) .sort rfl) rfl rfl
+    fields := Pattern.only (Pattern.only_case (at_first (over (inner := .bound 1) (.free (key := 1) rfl) rfl rfl)))
+    arms := Pattern.only (Pattern.only_case (at_first (at_both
+      (over (inner := .lambda (.bound 1) (.bound 2)) (.function (.free (key := 1) rfl) (key := 3) (by fresh [1, 2]) (.free (key := 1) rfl) rfl) rfl rfl)
+      (over (inner := .lambda (.bound 1) (.lambda (.bound 2) (.apply (.apply (.bound 2) (.bound 0)) (.bound 1)))) (.function (.free (key := 1) rfl) (key := 3) (by fresh_in founded [1, 2]) (.function (.free (key := 1) rfl) (key := 4) (by fresh_in founded [1, 2, 3])
+        (related (a := 4) (b := 3) rfl rfl rfl) rfl) rfl) rfl rfl))))
+    aims := Pattern.only (Pattern.only_case (at_first fun _ => over (inner := .lambda (.bound 1) (.lambda (.bound 2) (.lambda (.apply (.apply (.bound 2) (.bound 0)) (.bound 1)) (.lambda (founded.header (founded.kin 0)) ((Term.bound 0).applied [.bound 5, .bound 4, .bound 2])))))
+      (.function (.free (key := 1) rfl) (key := 3) (by fresh_in founded [1, 2]) (.function (.free (key := 1) rfl) (key := 4) (by fresh_in founded [1, 2, 3])
+        (.function (related (a := 4) (b := 3) rfl rfl rfl) (key := 5) (by fresh_in founded [1, 2, 3, 4]) (.function header (key := 6) (by fresh_in founded [1, 2, 3, 4, 5])
+          (called (value := 4) rfl rfl rfl rfl) rfl) rfl) rfl) rfl) rfl rfl))
+    targets := Pattern.only fun _ shape among => by
+      cases List.mem_singleton.mp among
+      exact over (inner := .lambda (.bound 1) (.lambda (founded.header (founded.kin 0)) ((Term.bound 0).applied [.bound 3, .bound 2, .bound 1])))
+        (.function (.free (key := 1) rfl) (key := 3) (by fresh_in founded [1, 2]) (.function header (key := 6) (by fresh_in founded [1, 2, 3])
+          (called (value := 3) rfl rfl rfl rfl) rfl) rfl) rfl rfl
+    names := {
+      params := at_both (by simp [founded, Term.uses]) (by simp [founded, Term.uses])
+      indices := Pattern.only (at_first (by simp [Term.uses]))
+      fields := Pattern.only (Pattern.only_case (at_first (by simp [Term.uses])))
+      arms := Pattern.only (Pattern.only_case (at_first (at_both (by simp [Term.uses]) (by simp [Term.uses]))))
+      aims := Pattern.only (Pattern.only_case (at_first (at_first (by simp [Term.uses]))))
+      targets := Pattern.only (Pattern.only_case (at_first (by simp [Term.uses]))) } }
+theorem spread_fits : spread.Fits world := by
+  have over {inner type kind : Term} (typed : Typed world ((Hypotheses.none.with 1 (.sort (.successor (.parameter "u")))).with 2 (.pi (.free 1) (.sort (.successor (.parameter "u"))))) (inner.placed [.free 1] 1 |>.read 2) type) (bare : inner.frees = []) (is : (type.enclosed 2 false 0).enclosed 1 false 1 = kind) :
+      Typed world .none (.lambda (.sort (.successor (.parameter "u"))) (.lambda (.pi (.bound 0) (.sort (.successor (.parameter "u")))) inner)) (.pi (.sort (.successor (.parameter "u"))) (.pi (.pi (.bound 0) (.sort (.successor (.parameter "u")))) kind)) :=
+    .function .sort (key := 1) (.listed [] (by decide) (by simp [Term.frees, bare]) (by simp)) (.function (.function_type (.free (key := 1) rfl) (key := 3) (by fresh [1]) .sort) (key := 2) (.listed [1] (by decide) (by
+      intro term among id is
+      rcases List.mem_cons.mp among with rfl | among
+      · simpa [Term.frees, Term.placed] using is
+      · obtain rfl := List.mem_singleton.mp among
+        exact (Term.placed_frees is).elim (by simp [bare]) (by simp [Term.frees])) (by simp [Hypotheses.with, Term.frees])) typed rfl) (by rw [← is]; rfl)
+  exact {
+    params := over (inner := .sort .zero) .sort rfl rfl
+    indices := Pattern.only nofun
+    fields := Pattern.only (Pattern.only_case (at_first (over (inner := .bound 1) (.free (key := 1) rfl) rfl rfl)))
+    arms := Pattern.only (Pattern.only_case (at_first (at_first (over (inner := .lambda (.bound 1) (.apply (.bound 1) (.bound 0))) (.function (.free (key := 1) rfl) (key := 3) (by fresh [1, 2]) (.given (.free (key := 2) rfl) (.free (key := 3) rfl)) rfl) rfl rfl))))
+    aims := Pattern.only (Pattern.only_case (at_first nofun))
+    targets := Pattern.only nofun
+    names := {
+      params := at_both (by simp [spread, Term.uses]) (by simp [spread, Term.uses])
+      indices := Pattern.only fun _ => nofun
+      fields := Pattern.only (Pattern.only_case (at_first (by simp [Term.uses])))
+      arms := Pattern.only (Pattern.only_case (at_first (at_first (by simp [Term.uses]))))
+      aims := Pattern.only (Pattern.only_case (at_first fun _ => nofun))
+      targets := Pattern.only (Pattern.only_case fun _ => nofun) } }
+#print axioms founded_right
+#print axioms founded_fits
+#print axioms spread_right
+#print axioms spread_fits
+/-- What is shown of a value that all before it stand before is shown with what is shown of each of these: `(A, R, motive, next, x, before) ↦ next(x, before, (y, less) ↦ recursor(A, R, motive, next, y, before(y, less)))`. -/
+theorem founded_next : ((founded.facts 0 (founded.kin 0)).rules[0]?.map fun rule => rule.lambdas 6) = some ((Term.bound 2).applied [.bound 1, .bound 0, .lambda (.bound 5) (.lambda (.apply (.apply (.bound 5) (.bound 0)) (.bound 2))
+  ((Term.constant 74 [.parameter "u"]).applied ([7, 6, 5, 4, 1].map .bound ++ [.apply (.apply (.bound 2) (.bound 1)) (.bound 0)])))]) := rfl
+/-- And its case is as it is written. -/
+theorem founded_case : founded.case_type 0 ((founded.kin 0).cases[0]'(by decide)) = .pi (.sort (.parameter "u")) (.pi (.pi (.bound 0) (.pi (.bound 1) (.sort .zero))) (.pi (.bound 1)
+  (.pi (.pi (.bound 2) (.pi (.apply (.apply (.bound 2) (.bound 0)) (.bound 1)) ((Term.constant 72 [.parameter "u"]).applied [.bound 4, .bound 3, .bound 1]))) ((Term.constant 72 [.parameter "u"]).applied [.bound 3, .bound 2, .bound 1])))) := rfl
 end Language.Kernel

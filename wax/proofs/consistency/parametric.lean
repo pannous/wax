@@ -1,4 +1,4 @@
-/- Types whose cases hold values of other types and of the type itself, over parameters and at indices or without any, as wax declares them: a pair, one of two, a list, a tree, a record of lists, a list of so many, even and odd counts. They may be declared together with others such; the types of the others are over the parameters and the others before, and may name what was declared before. -/
+/- Types whose cases hold values of other types and of the type itself, over parameters and at indices or without any, as wax declares them: a pair, one of two, a list, a tree, a record of lists, a list of so many, even and odd counts. A value of the type itself may stand as the result of a function, as in a tree with a branch for each count. They may be declared together with others such; the types of the others are over the parameters and the others before, and may name what was declared before. -/
 import rules_taken
 namespace Language.Kernel
 
@@ -25,7 +25,7 @@ def Term.gathered (function : Bool) (count : Nat) (types : Nat → Term) (body :
 /-- So many binders one after the other, the first first, seen from so far within them. -/
 def binders (count depth : Nat) : List Term := (List.range count).map fun place => .bound (depth + (count - 1 - place))
 
-/-- A case of such a type: its id, which of its places hold a value of one of the types of its block, and of which, by its place among them, and of the values of other types the type of each, over the parameters and the others before, and its level; the indices of each value of the block's types, over the parameters and the others before it, and those of the case, over all the others. -/
+/-- A case of such a type: its id, which of its places hold a value of one of the types of its block, and of which, by its place among them, and of the values of other types the type of each, over the parameters and the others before, and its level; the indices of each value of the block's types, over the parameters, the others before it and all that it is a function of, and those of the case, over all the others; and how many values each of the block's types is a function of, with the type of each, over the parameters, the others before it and those before, and its level. -/
 structure Shape where
   id : Int
   turns : List (Option Nat)
@@ -33,9 +33,14 @@ structure Shape where
   rank : Nat → Level
   aim : Nat → Nat → Term
   target : Nat → Term
+  arms : Nat → Nat
+  arm : Nat → Nat → Term
+  arm_rank : Nat → Nat → Level
 namespace Shape
-/-- A case of a type without indices. -/
-abbrev bare (id : Int) (turns : List (Option Nat)) (field : Nat → Term) (rank : Nat → Level) : Shape := ⟨id, turns, field, rank, fun _ _ => .sort .zero, fun _ => .sort .zero⟩
+/-- A case that holds no function to one of the block's types. -/
+abbrev direct (id : Int) (turns : List (Option Nat)) (field : Nat → Term) (rank : Nat → Level) (aim : Nat → Nat → Term) (target : Nat → Term) : Shape := ⟨id, turns, field, rank, aim, target, fun _ => 0, fun _ _ => .sort .zero, fun _ _ => .zero⟩
+/-- And of a type without indices. -/
+abbrev bare (id : Int) (turns : List (Option Nat)) (field : Nat → Term) (rank : Nat → Level) : Shape := .direct id turns field rank (fun _ _ => .sort .zero) fun _ => .sort .zero
 variable (shape : Shape)
 /-- How many values the case holds. -/
 abbrev size : Nat := shape.turns.length
@@ -49,9 +54,12 @@ def before (own : Bool) (place : Nat) : Nat := ((shape.places own).filter (· < 
 /-- Where the value of the block's types of this number stands, and of which of them it is. -/
 def own_at (own : Nat) : Nat := (shape.places true).getD own 0
 def kin (own : Nat) : Nat := (shape.turns[shape.own_at own]?).join.getD 0
-/-- What is said over the parameters and the others before a place, seen from past so many values the case holds, with so many binders more between these and the parameters. -/
-def seen (place depth gap : Nat) (term : Term) : Term :=
-  term.renumbered (fun index => if index < shape.before false place then depth - 1 - (shape.places false).getD (shape.before false place - 1 - index) 0 else index - shape.before false place + (depth + gap)) 0
+/-- What is said over the parameters, the others before a place and so many binders of its own, seen from past so many values the case holds, with so many binders more between these and the parameters. -/
+def seen_in (inner place depth gap : Nat) (term : Term) : Term :=
+  term.renumbered (fun index => if index < shape.before false place then depth - 1 - (shape.places false).getD (shape.before false place - 1 - index) 0 else index - shape.before false place + (depth + gap)) inner
+abbrev seen : (place depth gap : Nat) → Term → Term := shape.seen_in 0
+/-- What a value of the block's types is a function of, so seen. -/
+def arms_seen (own depth gap place : Nat) : Term := shape.seen_in place (shape.own_at own) depth gap (shape.arm own place)
 end Shape
 /-- One of the types declared together: its id, its indices, each over the parameters and those before, its cases and its recursor. -/
 structure Kin where
@@ -88,12 +96,14 @@ def at_type (place depth : Nat) (indices : List Term) : Term := (pattern.word (p
 /-- The case at the block's parameters, these far out, and at all it holds, these far out. -/
 def at_case (shape : Shape) (params held : Nat) : Term := (pattern.word shape.id).applied (binders pattern.params params ++ binders shape.size held)
 def header (kin : Kin) : Term := .gathered false pattern.params pattern.param (.gathered false kin.indices kin.index (.sort pattern.level))
-/-- The indices of a value of the block's types and those of the case, seen as `Shape.seen` says. -/
-def aims (shape : Shape) (own depth gap : Nat) : List Term := (List.range (pattern.kin (shape.kin own)).indices).map fun i => shape.seen (shape.own_at own) depth gap (shape.aim own i)
+/-- The indices of a value of the block's types and those of the case, seen as `Shape.seen_in` says. -/
+def aims (shape : Shape) (own depth gap : Nat) : List Term := (List.range (pattern.kin (shape.kin own)).indices).map fun i => shape.seen_in (shape.arms own) (shape.own_at own) depth gap (shape.aim own i)
 def targets (count : Nat) (shape : Shape) (depth gap : Nat) : List Term := (List.range count).map fun i => shape.seen shape.size depth gap (shape.target i)
+/-- The type of a value of the block's types: a function of what it takes to that type at the indices of each, seen so. -/
+def held (shape : Shape) (own depth gap : Nat) : Term := .gathered false (shape.arms own) (shape.arms_seen own depth gap) (pattern.at_type (shape.kin own) (depth + gap + shape.arms own) (pattern.aims shape own depth gap))
 /-- The type of what stands at a place of a case, with so many binders more between what the case holds and the parameters. -/
 def lies (shape : Shape) (gap place : Nat) : Term :=
-  if shape.turns[place]?.map Option.isSome = some true then pattern.at_type (shape.kin (shape.before true place)) (place + gap) (pattern.aims shape (shape.before true place) place gap) else shape.seen place place gap (shape.field (shape.before false place))
+  if shape.turns[place]?.map Option.isSome = some true then pattern.held shape (shape.before true place) place gap else shape.seen place place gap (shape.field (shape.before false place))
 def case_type (place : Nat) (shape : Shape) : Term := .gathered false pattern.params pattern.param (.gathered false shape.size (pattern.lies shape 0) (pattern.at_type place shape.size (targets (pattern.kin place).indices shape shape.size 0)))
 def family (place : Nat) (kin : Kin) : Family := ⟨kin.type, kin.indices, kin.cases.map fun shape => ⟨shape.id, shape.size, pattern.case_type place shape⟩⟩
 def block : Block := ⟨pattern.names, pattern.params, pattern.kinds.mapIdx pattern.family, pattern.plain⟩
@@ -103,12 +113,13 @@ def levels : List String := if pattern.anywhere then "motive level" :: pattern.n
 /-- What is to be shown of a value of the type at this place, at its indices, after what is to be shown of those before it. -/
 def motive (place : Nat) : Term := let kin := pattern.kin place
   .gathered false kin.indices (fun i => (kin.index i).raised place i) (.pi (pattern.at_type place (kin.indices + place) (binders kin.indices 0)) (.sort pattern.into))
-/-- What the recursors ask for at the case of this place, after what is to be shown and what shows it at the cases before: for all the case holds, and what is shown of each value of the block's types, what is to be shown of the case. -/
+/-- What the recursors ask for at the case of this place, after what is to be shown and what shows it at the cases before: for all the case holds, and what is shown of each value of the block's types for all it is a function of, what is to be shown of the case. -/
 def minor (place : Nat) : Term := match pattern.shapes[place]? with
   | some (kind, shape) =>
     let goal := fun depth kind => Term.bound (depth + place + (pattern.kinds.length - 1 - kind))
     .gathered false shape.size (pattern.lies shape (place + pattern.kinds.length))
-      (.gathered false shape.holds (fun own => .apply ((goal (shape.size + own) (shape.kin own)).applied (pattern.aims shape own (shape.size + own) (place + pattern.kinds.length))) (.bound (shape.size + own - 1 - shape.own_at own)))
+      (.gathered false shape.holds (fun own => .gathered false (shape.arms own) (shape.arms_seen own (shape.size + own) (place + pattern.kinds.length))
+          (.apply ((goal (shape.size + own + shape.arms own) (shape.kin own)).applied (pattern.aims shape own (shape.size + own) (place + pattern.kinds.length))) ((Term.bound (shape.size + own - 1 - shape.own_at own + shape.arms own)).applied (binders (shape.arms own) 0))))
         (.apply ((goal (shape.size + shape.holds) kind).applied (targets (pattern.kin kind).indices shape (shape.size + shape.holds) (place + pattern.kinds.length))) (pattern.at_case shape (shape.size + shape.holds + (place + pattern.kinds.length)) shape.holds)))
   | none => .sort .zero
 /-- A function of the parameters, of what is to be shown and of what shows it at each case, or the type of one. -/
@@ -120,10 +131,11 @@ def recursor_type (place : Nat) : Term := let kin := pattern.kin place
     (.pi (pattern.at_type place (kin.indices + pattern.gap) (binders kin.indices 0)) (.apply ((Term.bound (kin.indices + (pattern.total + (pattern.kinds.length - 1 - place)) + 1)).applied (binders kin.indices 1)) (.bound 0))))
 /-- How much the recursors' rules share. -/
 def shared : Nat := pattern.params + pattern.kinds.length + pattern.total
-/-- What the recursor of its type computes to at the case of this place: what shows it there, given all the case holds and the recursors at each value of the block's types. -/
+/-- What the recursor of its type computes to at the case of this place: what shows it there, given all the case holds and, for all it is a function of, the recursors at each value of the block's types. -/
 def rule (place : Nat) (shape : Shape) : Term := pattern.over true (.gathered true shape.size (pattern.lies shape pattern.gap)
   ((Term.bound (shape.size + (pattern.total - 1 - place))).applied (binders shape.size 0 ++ (List.range shape.holds).map fun own =>
-    .apply ((Term.constant (pattern.kin (shape.kin own)).recursor (pattern.levels.map .parameter)).applied (binders pattern.shared shape.size ++ pattern.aims shape own shape.size pattern.gap)) (.bound (shape.size - 1 - shape.own_at own)))))
+    .gathered true (shape.arms own) (shape.arms_seen own shape.size pattern.gap)
+      (.apply ((Term.constant (pattern.kin (shape.kin own)).recursor (pattern.levels.map .parameter)).applied (binders pattern.shared (shape.size + shape.arms own) ++ pattern.aims shape own shape.size pattern.gap)) ((Term.bound (shape.size - 1 - shape.own_at own + shape.arms own)).applied (binders (shape.arms own) 0))))))
 def facts (place : Nat) (kin : Kin) : Recursor := ⟨kin.type, kin.cases.map (·.id), kin.cases.map (·.size), pattern.shared, kin.indices, kin.cases.mapIdx fun at_ => pattern.rule (pattern.first place + at_), false⟩
 /-- A type with its cases and its recursor, each as it is declared. -/
 def own (place : Nat) (kin : Kin) : List (Int × Entry) :=
@@ -133,7 +145,7 @@ def ids : List Int := pattern.added.map (·.1)
 /-- The ids of the types alone. -/
 def types : List Int := pattern.kinds.map (·.type)
 /-- They are more than one type without parameters and indices whose cases hold one value of it or nothing, as links.lean has those. -/
-def Wider : Prop := 0 < pattern.params ∨ pattern.kinds.length ≠ 1 ∨ ∃ kin ∈ pattern.kinds, 0 < kin.indices ∨ ∃ shape ∈ kin.cases, 0 < shape.fields ∨ 1 < shape.holds
+def Wider : Prop := 0 < pattern.params ∨ pattern.kinds.length ≠ 1 ∨ ∃ kin ∈ pattern.kinds, 0 < kin.indices ∨ ∃ shape ∈ kin.cases, 0 < shape.fields ∨ 1 < shape.holds ∨ ∃ own, own < shape.holds ∧ 0 < shape.arms own
 instance : Decidable pattern.Wider := by unfold Wider; infer_instance
 /-- The one type without indices and of one case, holding no value of it, that it is, if it is. -/
 def Lone (kin : Kin) (shape : Shape) : Prop := pattern.kinds = [kin] ∧ kin.indices = 0 ∧ kin.cases = [shape] ∧ shape.holds = 0
@@ -145,44 +157,50 @@ structure Says : Prop where
   indices : ∀ kin ∈ pattern.kinds, ∀ place, place < kin.indices → pattern.Within (place + pattern.params) (kin.index place)
   fields : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ place, place < shape.fields → pattern.Within (place + pattern.params) (shape.field place)
   own : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ own, own < shape.holds → shape.kin own < pattern.kinds.length
-  aims : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ own, own < shape.holds → ∀ i, i < (pattern.kin (shape.kin own)).indices → pattern.Within (shape.before false (shape.own_at own) + pattern.params) (shape.aim own i)
+  arms : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ own, own < shape.holds → ∀ place, place < shape.arms own → pattern.Within (shape.before false (shape.own_at own) + pattern.params + place) (shape.arm own place)
+  aims : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ own, own < shape.holds → ∀ i, i < (pattern.kin (shape.kin own)).indices → pattern.Within (shape.before false (shape.own_at own) + pattern.params + shape.arms own) (shape.aim own i)
   targets : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ i, i < kin.indices → pattern.Within (shape.fields + pattern.params) (shape.target i)
   ranks : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ place, place < shape.fields → ∀ name ∈ (shape.rank place).parameters, name ∈ pattern.names
+  arm_ranks : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ own, own < shape.holds → ∀ place, place < shape.arms own → ∀ name ∈ (shape.arm_rank own place).parameters, name ∈ pattern.names
   level : ∀ name ∈ pattern.level.parameters, name ∈ pattern.names
 /-- What it says names these constants alone, or takes fields of these types alone. -/
 structure Names (among : Int → Prop) : Prop where
   params : ∀ place, place < pattern.params → ∀ id, (pattern.param place).uses id → among id
   indices : ∀ kin ∈ pattern.kinds, ∀ place, place < kin.indices → ∀ id, (kin.index place).uses id → among id
   fields : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ place, place < shape.fields → ∀ id, (shape.field place).uses id → among id
+  arms : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ own, own < shape.holds → ∀ place, place < shape.arms own → ∀ id, (shape.arm own place).uses id → among id
   aims : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ own, own < shape.holds → ∀ i, i < (pattern.kin (shape.kin own)).indices → ∀ id, (shape.aim own i).uses id → among id
   targets : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ i, i < kin.indices → ∀ id, (shape.target i).uses id → among id
 theorem Names.wider {pattern : Pattern} {among more : Int → Prop} (names : pattern.Names among) (within : ∀ id, among id → more id) : pattern.Names more :=
-  ⟨fun place low id is => within id (names.params place low id is), fun kin one place low id is => within id (names.indices kin one place low id is), fun kin one shape inside place low id is => within id (names.fields kin one shape inside place low id is), fun kin one shape inside own low i few id is => within id (names.aims kin one shape inside own low i few id is), fun kin one shape inside i few id is => within id (names.targets kin one shape inside i few id is)⟩
+  ⟨fun place low id is => within id (names.params place low id is), fun kin one place low id is => within id (names.indices kin one place low id is), fun kin one shape inside place low id is => within id (names.fields kin one shape inside place low id is), fun kin one shape inside own low place few id is => within id (names.arms kin one shape inside own low place few id is), fun kin one shape inside own low i few id is => within id (names.aims kin one shape inside own low i few id is), fun kin one shape inside i few id is => within id (names.targets kin one shape inside i few id is)⟩
 /-- No field may be taken out of a case where that is a proof: the first is no proof itself, and the next names it. -/
 def _root_.Language.Kernel.Shape.Hidden (shape : Shape) : Prop := 0 < shape.fields ∧ (∀ given, (shape.rank 0).value given ≠ 0) ∧ (shape.fields = 1 ∨ (shape.field 1).Mentions 0)
-/-- What lets them in, wherever that is: no field lies above them but in a proposition; they are taken apart no further than their cases allow; and a type of one case without indices has the values of the block's types after the others, and holds nothing above it but what is hidden, and then none of these. -/
+/-- What lets them in, wherever that is: no field lies above them but in a proposition, and no function to them; they are taken apart no further than their cases allow; and a type of one case without indices has the values of the block's types after the others, and holds nothing above it but what is hidden, and then none of these. -/
 structure Right : Prop where
   said : pattern.Says
   distinct : pattern.names.Nodup
   apart : pattern.ids.Nodup
   below : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ place, place < shape.fields → (∀ given, (shape.rank place).value given ≤ pattern.level.value given) ∨ pattern.above = true
+  arms_below : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ own, own < shape.holds → ∀ place, place < shape.arms own → (∀ given, (Level.imax (shape.arm_rank own place) pattern.level).value given ≤ pattern.level.value given)
   above : pattern.above = true → pattern.level.Same .zero
   anywhere : pattern.anywhere = true → pattern.above = false ∧ ((∀ given, pattern.level.value given ≠ 0) ∨ (∃ kin, pattern.kinds = [kin] ∧ kin.cases = []) ∨ ∃ kin shape, pattern.Lone kin shape)
   plain : pattern.plain = true → pattern.above = false ∧ ∃ kin shape, pattern.Lone kin shape
   single : ∀ kin ∈ pattern.kinds, kin.indices = 0 → ∀ shape, kin.cases = [shape] → shape.places false = List.range shape.fields ∧ (pattern.above = true → shape.holds = 0 ∧ shape.Hidden)
 /-- A function of the parameters and of so many of the others a case holds, or the type of one. -/
 def among (function : Bool) (shape : Shape) (count : Nat) (body : Term) : Term := .gathered function pattern.params pattern.param (.gathered function count shape.field body)
-/-- Whatever takes what this type takes takes these indices, over the parameters and so many of the others. -/
-def Aimed (before : World) (kin : Kin) (shape : Shape) (count : Nat) (indices : Nat → Term) : Prop := Typed before .none
-  (pattern.among true shape count (.lambda (pattern.header kin) ((Term.bound 0).applied (binders pattern.params (count + 1) ++ (List.range kin.indices).map fun i => (indices i).raised 1 0))))
-  (pattern.among false shape count (.pi (pattern.header kin) (.sort pattern.level)))
-/-- Where they are let in: by the rules of the world before them their parameters and indices are types, and that of each value of another type is one of its level; each value of a type of theirs that has indices, and each case of one, lies at such as the type takes; and all these name is declared there. -/
+/-- Whatever takes what this type takes takes these indices, over the parameters, so many of the others and so many values more. -/
+def Aimed (before : World) (kin : Kin) (shape : Shape) (count arms : Nat) (arm indices : Nat → Term) : Prop := Typed before .none
+  (pattern.among true shape count (.gathered true arms arm (.lambda (pattern.header kin) ((Term.bound 0).applied (binders pattern.params (count + arms + 1) ++ (List.range kin.indices).map fun i => (indices i).raised 1 0)))))
+  (pattern.among false shape count (.gathered false arms arm (.pi (pattern.header kin) (.sort pattern.level))))
+/-- Where they are let in: by the rules of the world before them their parameters and indices are types, and that of each value of another type is one of its level, as is each that a value of a type of theirs is a function of; each value of a type of theirs that has indices, and each case of one, lies at such as the type takes; and all these name is declared there. -/
 structure Fits (before : World) : Prop where
   params : Typed before .none (.gathered true pattern.params pattern.param (.sort .zero)) (.gathered false pattern.params pattern.param (.sort (.successor .zero)))
   indices : ∀ kin ∈ pattern.kinds, 0 < kin.indices → Typed before .none (.gathered true pattern.params pattern.param (.gathered true kin.indices kin.index (.sort .zero))) (.gathered false pattern.params pattern.param (.gathered false kin.indices kin.index (.sort (.successor .zero))))
   fields : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ place, place < shape.fields → Typed before .none (pattern.among true shape place (shape.field place)) (pattern.among false shape place (.sort (shape.rank place)))
-  aims : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ own, own < shape.holds → 0 < (pattern.kin (shape.kin own)).indices → pattern.Aimed before (pattern.kin (shape.kin own)) shape (shape.before false (shape.own_at own)) (shape.aim own)
-  targets : ∀ kin ∈ pattern.kinds, 0 < kin.indices → ∀ shape ∈ kin.cases, pattern.Aimed before kin shape shape.fields shape.target
+  arms : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ own, own < shape.holds → ∀ place, place < shape.arms own →
+    Typed before .none (pattern.among true shape (shape.before false (shape.own_at own)) (.gathered true place (shape.arm own) (shape.arm own place))) (pattern.among false shape (shape.before false (shape.own_at own)) (.gathered false place (shape.arm own) (.sort (shape.arm_rank own place))))
+  aims : ∀ kin ∈ pattern.kinds, ∀ shape ∈ kin.cases, ∀ own, own < shape.holds → 0 < (pattern.kin (shape.kin own)).indices → pattern.Aimed before (pattern.kin (shape.kin own)) shape (shape.before false (shape.own_at own)) (shape.arms own) (shape.arm own) (shape.aim own)
+  targets : ∀ kin ∈ pattern.kinds, 0 < kin.indices → ∀ shape ∈ kin.cases, pattern.Aimed before kin shape shape.fields 0 (fun _ => .sort .zero) shape.target
   names : pattern.Names fun id => before.declared id ≠ none
 /-- The world has all that they declare. -/
 structure Declared (pattern : Pattern) (world : World) : Prop where

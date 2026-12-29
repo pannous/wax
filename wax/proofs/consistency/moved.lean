@@ -130,7 +130,7 @@ theorem World.Linked.placed (linked : world.Linked chains layers equalities) (le
     obtain ⟨M', formed', alike⟩ := formed.moved pre (placed.moved_alike (equalities := equalities) pre sane) fun _ among => (linked.patterned _ (less_ _ among)).1.said
     refine ⟨_, _, ⟨.step since, .step axiomless (by rintro ⟨⟩)⟩, placed.moved pre sane, _, .more .here formed' ?_⟩
     refine (congrArg Entry.block (Env.get_here E (.inductive (pattern.text M).block))).trans ?_
-    exact (Pattern.text_same right.said (among := fun _ => True) .anything alike).block rfl
+    exact (Pattern.text_same right.said (among := fun _ => True) .anything alike).block rfl rfl
 #print axioms World.Linked.placed
 /-- And one that has the quotients over the equality of these types besides. -/
 theorem World.Linked.placed_divided (linked : world.Linked chains layers equalities) (lets : world.Lets (grounds chains layers equalities)) (shut : world.Shut) : ∃ (ζ : Sigs) (E : Env ζ), (∃ since : Env.Prefix ClassicalEnv.E E, since.Forall (¬IsAxiom ·)) ∧ ∃ (placed : Placed world chains E) (M : Meanings ζ) (η : Head ζ .init_quot), (E.get η).eqHead = placed.same ∧ Formed E (placed.words equalities) layers M := by
