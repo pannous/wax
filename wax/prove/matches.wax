@@ -200,7 +200,7 @@ inverse_at(pattern: Node, major: Term, x: Entering) as Inverse? := {
 	}
 }
 # an arm by inverse read with its field, `k` of `successor(k)`, given the inverse's value
-field_taken(arm: Node, inverse: Inverse, value: Term, type: Term, x: Entering) as Term? := match arm_pattern(arm) {
-	Call(called, parts) => if #parts > 0 and parts#1 is Symbol and parts#1 != symbol(WILDCARD) then let_read(x, parts#1, inverse.type, value, inside => part_term(arm_result(arm), type, inside)) else part_term(arm_result(arm), type, x)
-	_ => part_term(arm_result(arm), type, x)
+field_taken(arm: Node, inverse: Inverse, value: Term, type: Term, x: Entering) as Term? := {
+	parts = match arm_pattern(arm) { Call(called, parts) => parts; _ => [] }
+	if parts is not empty and parts#1 is Symbol and parts#1 != symbol(WILDCARD) then let_read(x, parts#1, inverse.type, value, inside => part_term(arm_result(arm), type, inside)) else part_term(arm_result(arm), type, x)
 }

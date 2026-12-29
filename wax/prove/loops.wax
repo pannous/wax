@@ -35,7 +35,7 @@ COUNTED_BY := [BELOW, NOT_ABOVE]
 # This binder names a fact known during a round.
 ROUND_FACT := "·round"
 # A loop's variables may have these bindings.
-LOOP_VARIABLES := [DefinitionKind.Local, DefinitionKind.Parameter, Capture]
+LOOP_VARIABLES := FRAME_BINDINGS
 # Typing keeps Γ at every while it reads; a while without one was never typed.
 LOOP_UNREAD := "typing kept no Γ for the while at"
 

@@ -93,7 +93,7 @@ functions_named(name: text, scope: Scope) as list<Definition> := named_in(scope,
 with_functions_beyond(bound: Node, given: int?, nearest: Definition, scope: Scope) as Node := if given == ø or is_function(nearest) or functions_named(text(bound), scope) is empty then bound else with_fact(bound, FUNCTIONS_BEYOND, data_list(functions_named(text(bound), scope).map(definition => definition.definer)))
 is_function(definition: Definition) as bool := definition.kind == DefinitionKind.Function or definition.kind == DefinitionKind.Library
 # the bindings of a variable, whose function value a call of its name calls, never a module's word
-LEXICAL_KINDS := [DefinitionKind.Local, DefinitionKind.Parameter, Capture, Global]
+LEXICAL_KINDS := FRAME_BINDINGS + [Global]
 # a value right of `is`, `3 is 3`, or a variable's name, `x is y`, asks equality; a type's name or notation tests the type
 VALUE_KINDS := LEXICAL_KINDS + [DefinitionKind.Field]
 # (a definition of the program that takes nothing and gives no type is a value too, `four_is_even: Even(4) := …`)
