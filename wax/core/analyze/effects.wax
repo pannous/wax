@@ -128,7 +128,7 @@ effects_written(s: TypingState, statements: list) := {
 }
 # the calls before a block's last statement that only compute a value, which nothing uses (wiki/mutable.md)
 unused_values(body: Node, x: Joining) as list<Node> := nodes_in(body).flat_map(block => match block {
-	Block(statements) => statements.take(#statements - 1).filter(statement => only_computes(statement, x))
+	Block(statements) => statements.take(max(#statements - 1, 0)).filter(statement => only_computes(statement, x))
 	_ => []
 })
 # whether a statement is a call giving a value and doing nothing else, calling no function value it cannot see into
@@ -137,8 +137,9 @@ only_computes(n: Node, x: Joining) as bool := {
 	if not unwrapped(n) is Call or type == EMPTY_TERM or in_prop(type) { return no }
 	own = Own()
 	effects_in(n, no, own, x)
-	unseen = nodes_in(n).any(part => is_function_type(value_type(part)) and not part is Fn and instances_named(callee_key(fact_of(part, DEFINED_AT) ?? Empty, x), x) is empty)
-	not unseen and own.effects is empty and own.assigned is empty and own.loops is empty and own.calls.all(call => shown_of(call.key, x).all(effect => call.caught and effect == Effect.Fail))
+	unseen = nodes_in(n).any(part => is_function_type(value_type(part)) and not part is Fn and (fact_of(part, DEFINED_AT) == ø or instances_named(callee_key(fact_of(part, DEFINED_AT)!, x), x) is empty))
+	effects = own.effects + own.calls.flat_map(call => shown_of(call.key, x).filter(effect => not (call.caught and effect == Effect.Fail)))
+	not unseen and own.assigned is empty and own.loops is empty and effects.all(effect => effect == Effect.Allocation)
 }
 # the repair of an unused value in the line's own words: a new value of the variable it is made from, or a comparison
 repair_said(n: Node) as text := match unwrapped(n) {
