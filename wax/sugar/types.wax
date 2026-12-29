@@ -20,8 +20,8 @@ rule [] as list<$item> => { converted: list<$item> = []; converted }
 rule $value as list<$item> => { converted: list<$item> = list($value, yes); copy(converted) }
 rule $value as $name<$parts...> => { converted: $name<$parts...> = $value; converted }
 # An optional conversion gives a missing value if it raises: `"x" as int?` is a missing int (wiki/optional.md);
-# what the value itself raises is raised on, only the conversion is tried.
-rule $value as $type? => { given = $value; converted: $type? = try (given as $type) else ø; converted }
+# what the value itself raises is raised on, only the conversion is tried. A missing value stays missing.
+rule $value as $type? => { given = $value; converted: $type? = if given is ø then ø else try (given as $type) else ø; converted }
 # `int[]` and `[int]` are other spellings of `list of int`
 rule $value as $item[] => $value as list<$item>
 rule $value as [$item] => $value as list<$item>

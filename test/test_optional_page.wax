@@ -26,6 +26,8 @@ check("a value found or returned is the list a recursion through its items reads
 # only the conversion is tried: what the value itself raises is raised on
 raising_text() as text := raise "no text"
 check("an optional conversion raises what its value raises", try { raising_text() as int?; "converted" } catch e { e.message }, "no text")
+kept(count: int?) := count as int?
+check("an optional value as an optional of its own type stays as it is, missing or not", [kept(3), kept(ø)], [3, ø])
 or_none(n: number?) := if n is missing then "none" else "${n!}"
 check("an optional number takes an int, a float and none", [or_none(3), or_none(2.5), or_none(ø)], ["3", "2.5", "none"])
 halved(x: float?) := (x ?? 1.0) / 2
