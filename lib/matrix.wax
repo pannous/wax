@@ -7,10 +7,32 @@
 # map_matrix(m, f), dot(u, v), matmul(a, b).
 
 use math
+use random
 
 # how near 0 a pivot counts as 0, the matrix singular
 SINGULAR := 0.000000000001
 
+# --- making and reading matrices
+# r rows of c columns, each element f(row, column), counted from 0
+matrix(r: int, c: int, f: (int, int) -> float) as list<list<float>> := (0 upto r).map(i => (0 upto c).map(j => f(i, j)))
+filled_matrix(r: int, c: int, value: float) as list<list<float>> := matrix(r, c, (i, j) => value)
+zeros(r: int, c: int) as list<list<float>> := filled_matrix(r, c, 0)
+ones(r: int, c: int) as list<list<float>> := filled_matrix(r, c, 1)
+# each element a random float from 0 up to 1, as random() gives it
+random_matrix(r: int, c: int) as list<list<float>> := matrix(r, c, (i, j) => random())
+identity(n: int) as list<list<float>> := matrix(n, n, (i, j) => if i == j then 1.0 else 0.0)
+rows(m: list<list<float>>) as int := #m
+cols(m: list<list<float>>) as int := if m is empty then 0 else #m[0]
+# [rows, columns]
+shape(m: list<list<float>>) as list<int> := [rows(m), cols(m)]
+
+# --- calculating with them
+map_matrix(m: list<list<float>>, f: (float) -> float) as list<list<float>> := m.map(row => row.map(f))
+scale(m: list<list<float>>, k: float) as list<list<float>> := map_matrix(m, x => x * k)
+matrix_add(a: list<list<float>>, b: list<list<float>>) as list<list<float>> := {
+	if shape(a) != shape(b) { raise "matrix_add: a matrix of shape ${shape(a)} and one of ${shape(b)} have no sum" }
+	matrix(rows(a), cols(a), (i, j) => a[i][j] + b[i][j])
+}
 transpose(m: list<list<float>>): list<list<float>> := (0 upto #m[0]).map(j => m.map(row => row[j]))
 # the dot product of two vectors, the sum of the products of their places
 dot(u: list<float>, v: list<float>): float := (u .* v).sum
@@ -21,7 +43,6 @@ matmul(a: list<list<float>>, b: list<list<float>>): list<list<float>> := {
 	columns = transpose(b)
 	a.map(row => columns.map(column => dot(row, column)))
 }
-identity(n: int): list<list<float>> := (0 upto n).map(i => (0 upto n).map(j => if i == j then 1.0 else 0.0))
 
 # a square matrix reduced to the identity beside the columns of extra: the matrix's determinant and extra turned into
 # a⁻¹·extra; a singular matrix has determinant 0 and no solved columns (ø)
