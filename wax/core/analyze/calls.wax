@@ -793,11 +793,11 @@ chosen_definition(n: Node, called: Node, scopes: list, given: list, expected: Te
 	if dispatcher != ø { return dispatcher }
 	# a definition of the very types given is the most specific there is
 	fitting = (if refines_int(expected) or types.any(has_letters) then counted else preferred(counted, definition => definition.parameters.take(#types) == types)).filter(definition => takes_fitting(definition, given, s, written) and not reads_all_nodes(definition, given, s))
+	# a machine word expected picks the operation: `x: i64 = a + b` adds words (wiki/number.md)
+	if #fitting > 1 and refines_int(expected) { fitting = preferred(fitting, definition => definition.result == expected) }
 	# a new type is made of an argument only where no definition takes it without
 	making = fitting.filter(definition => made_places(definition, types, s) is not empty)
 	fitting = preferred(fitting, definition => made_places(definition, types, s) is empty)
-	# a machine word expected picks the operation: `x: i64 = a + b` adds words (wiki/number.md)
-	if #fitting > 1 and refines_int(expected) { fitting = preferred(fitting, definition => definition.result == expected) }
 	if #fitting > 1 { fitting = innermost(most_specific(fitting, types, s, written), scopes) }
 	if #fitting > 1 and wants_value(expected) {
 		fitting = fitting.filter(definition => definition.result != ø and definition.result == expected!)
