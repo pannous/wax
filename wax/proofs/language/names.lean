@@ -2,13 +2,14 @@
    The export numbers each name by its place in the source; the numbers are left out here, so a proof outlives an edit
    elsewhere in the file. A name that fits no constant, or two, is an error. -/
 open Lean Elab Term in
-/-- A constant's name without the source places: `210#4 ` before a function, `typed#4 ` before one the typer made, ` 208 47:6` after a type. -/
+/-- A constant's name without the source places: `210#4 ` before a function, `typed#4 ` before one the typer made, `210@4:7 ` before a function used as a value there, ` 208 47:6` after a type. -/
 def withoutPlaces (name : String) : String :=
+  let ofPlace (c : Char) : Bool := c.isDigit || c == '#' || c == ':' || c == '@'
   let isPlace (word : String) : Bool :=
     let word := if word.startsWith "typed#" then (word.drop 5).toString else word
-    word.length > 0 && word.any Char.isDigit && word.all fun c => c.isDigit || c == '#' || c == ':'
+    word.length > 0 && word.any Char.isDigit && word.all ofPlace
   let kept := (name.split (· == ' ')).toList.map (·.toString) |>.foldl (init := ([] : List String)) fun words word =>
-    let core := word.takeWhile (fun c => c.isDigit || c == '#' || c == ':') |>.toString
+    let core := word.takeWhile ofPlace |>.toString
     if isPlace word then words
     else if isPlace core && words.length > 0 then
       match words with
