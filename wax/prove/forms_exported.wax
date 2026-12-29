@@ -52,8 +52,14 @@ pattern_lean(pattern: Node) as text? := match pattern {
 	Symbol(name) => if is_case(pattern) then case_pattern(pattern, []) else if text(pattern) == WILDCARD then ".any" else if names_any(pattern) then ".name ${key(pattern)}" else ø
 	_ => ø
 }
+/* A pattern of a Node's case is tried on the node inside its Meta wrappers (core/emit/patterns.wax seen), which no pattern
+   of the forms says: it is left without a meaning. */
+sees_through(case: Node) as bool := text(case) != META_CASE and record_name(enum_declaring(records, case)) == NODE_TYPE
 case_pattern(case: Node, parts: list<Node>) as text? := {
-	".case ${word(case)} ${bracketed(all_given(parts.map(pattern_lean)) ?? return ø)}"
+	if sees_through(case) { return ø }
+	read = parts.map(pattern_lean)
+	if read.any(part => part == ø) { return ø }
+	".case ${word(case)} ${bracketed(read.compact())}"
 }
 match_lean(subject: Node, arms: list<Node>) as text := {
 	patterns = all_given(arms.map(arm => match arm {
