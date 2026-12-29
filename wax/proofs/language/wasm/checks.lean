@@ -247,7 +247,7 @@ theorem calling_is {given : Option Read} (h : calling gives last labels signatur
 def prebuilt_read (m : Module) (slots : Slots) (form : Form) (x : globalidx) (rest : List instr) : Option Read := do
   let one ← prebuilt form
   let type ← one.type m.cases m.closures
-  if m.built.lookup one = some x then some ([type], slots, rest) else none
+  if (one, x) ∈ m.built then some ([type], slots, rest) else none
 theorem prebuilt_compiled (h : prebuilt_read m slots form x code = some (types, after, rest)) : ∃ used, .GLOBAL_GET x :: code = used ++ rest ∧ Compiled m size gives last labels slots [form] types used after := by
   simp only [prebuilt_read, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
   obtain ⟨one, is, type, typed, h⟩ := h
@@ -302,7 +302,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
     | [.number (.ofNat n)], code => match self false labels slots [.text (toString n)] code with
       | some ([.text], after, .CALL x :: rest) => if m.digits = some x ∧ (n : Int) ∈ m.large then some ([.int], after, rest) else none
       | _ => none
-    | [.text t], .GLOBAL_GET x :: rest => if m.texts.lookup t = some x then some ([.text], slots, rest) else none
+    | [.text t], .GLOBAL_GET x :: rest => if (t, x) ∈ m.texts then some ([.text], slots, rest) else none
     | [.text t], .CONST (.I32 0) :: .CONST (.I32 n) :: .ARRAY_NEW_DATA items x :: .CONST (.I32 0) :: .CONST (.I32 n') :: .CONST (.I32 0) :: .STRUCT_NEW place :: rest => match m.spelling with
       | some made => if m.literals.lookup t = some x ∧ n.toNat = t.toUTF8.size ∧ n' = n ∧ items = made.items ∧ place = made.place then some ([.text], slots, rest) else none
       | none => none

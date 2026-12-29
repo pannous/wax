@@ -94,7 +94,7 @@ structure Opened (state : State) : Prop where
   primed : Primed state
   unkept : NoneKept state.globals
 /-- The statements past the runtime's own two. -/
-abbrev opening : Form := .block (exported.statements.drop 2)
+abbrev opening : Form := exported.past 2
 abbrev environmentKey : String := key% "environment_made () -> Environment"
 /-- A new environment makes none of these constants. -/
 theorem environment_called {made : State} {e : Value} (bare : state.locals = []) (runs : Runs exported state environmentKey [] made (.value e)) : Ends exported state (called% "Environment") made (.value e) ∧ made.globals = state.globals := by

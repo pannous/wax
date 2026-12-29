@@ -187,11 +187,11 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
       Compiled m size gives last labels slots [.share key value] [sharing.type] (code ++ [.GLOBAL_SET sharing.held, .GLOBAL_GET sharing.held]) after
   | keeping {result : Option valtype} : m.shared.lookup key = some sharing → sharing.filled = some filled → sharing.type ≠ .nothing → result.toList.length = 1 → Compiled m size gives false (.arm :: labels) slots [value] [sharing.type] code after →
       Compiled m size gives last labels slots [.kept key value] [sharing.type] (kept_code sharing.held filled result code) slots
-  | text : m.texts.lookup t = some x → Compiled m size gives last labels slots [.text t] [.text] [.GLOBAL_GET x] slots
+  | text : (t, x) ∈ m.texts → Compiled m size gives last labels slots [.text t] [.text] [.GLOBAL_GET x] slots
   | written : m.spelling = some made → m.literals.lookup t = some x → n.toNat = t.toUTF8.size → Compiled m size gives last labels slots [.text t] [.text] (text_code made x n) slots
   | raise : Compiled m size gives false labels slots forms [.text] code after → m.raise = some place →
       Compiled m size gives last labels slots [.prim "raise_text" forms] [.never] (code ++ [.CALL place]) after
-  | built : prebuilt form = some one → one.type m.cases m.closures = some type → m.built.lookup one = some x → Compiled m size gives last labels slots [form] [type] [.GLOBAL_GET x] slots
+  | built : prebuilt form = some one → one.type m.cases m.closures = some type → (one, x) ∈ m.built → Compiled m size gives last labels slots [form] [type] [.GLOBAL_GET x] slots
   | made : m.cases.lookup word = some made → (∀ type ∈ made.parts, type ≠ .nothing) → Compiled m size gives false labels slots forms made.parts code after →
       Compiled m size gives last labels slots [.case word forms] [.enum made.enum] (.CONST (.I32 made.tag) :: (code ++ [.STRUCT_NEW made.place])) after
   /-- a new instance, its fields' values in the class's order -/

@@ -51,7 +51,7 @@ theorem Answered.said {state : State} {questions : List (Form × Bool)} (h : Ans
 /-- The variables the program makes before its first question. -/
 abbrev variables_made : Nat := 2
 /-- The program's statements past the variables it makes. -/
-abbrev says : Form := .block (exported.statements.drop variables_made)
+abbrev says : Form := exported.past variables_made
 def answers : List Bool := [true, true, false, true, true, true]
 /-- What the statement at this place asks. -/
 def question (place : Nat) : Form := match exported.statements[place]? with

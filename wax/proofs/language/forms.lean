@@ -93,6 +93,10 @@ structure Program where
   /-- Read by proofs alone, never by a run: without one, a proof about a form says that it ends. -/
   reach : Option Reach := none
 deriving Repr, Inhabited
+/-- The statements of a program past its first ones. They give nothing: where the last keeps a constant, its value is dropped. -/
+def Program.past (program : Program) (first : Nat) : Form := .block (program.statements.drop first ++ match program.statements.getLast? with
+  | some (.share ..) => [.nothing]
+  | _ => [])
 
 inductive Value where
   | int (value : Int)
