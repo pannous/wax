@@ -1,6 +1,8 @@
 /data
 *.wasm
 *.cwasm
+# used modules a compiler keeps shaped beside itself (wax/extensions/shaped.wax)
+*.shaped
 # the compiler's warm state, written by each build before it compiles wax/compiler.wax (test/wax/compile.sh)
 wax/warm.packed
 # wax verify's warm state, written beside the compiler it verifies with
