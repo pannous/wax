@@ -8,3 +8,6 @@ check("a section repeats for each item of a list", mustache("{{#items}}- {{.}}\n
 check("{{x}} is escaped, {{{x}}} is not", mustache("{{x}} vs {{{x}}}", {x: "<b>"}), "&lt;b&gt; vs <b>")
 items: list<text> = []
 check("an inverted section shows for an empty list", mustache("{{^items}}nothing to buy{{/items}}", {items: items}), "nothing to buy")
+class Guest { name: text, age: int }
+check("a value of a class fills in by its fields", mustache("Hello {{name}}, {{age}}!", Guest("Ada", 36)), "Hello Ada, 36!")
+check("a list of a class's values repeats, each by its fields", mustache("{{#guests}}{{name}};{{/guests}}", {guests: [Guest("Ada", 36), Guest("Bob", 3)]}), "Ada;Bob;")

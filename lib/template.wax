@@ -5,6 +5,7 @@
 # {{^x}}…{{/x}} shows only for those; {{! …}} is a comment, {{> name}} the partial of that name, {{=<% %>=}} changes the delimiters.
 # A section, comment, partial or delimiter tag alone on its line takes the line with it (the spec's standalone rule).
 use html
+use json
 use text
 use map
 
@@ -112,10 +113,12 @@ closing_of(tokens: list<Token>, start: int): int := {
 lookup(stack: list<any>, name: text): any := {
 	if name == "." { return stack.last }
 	parts = name.split(".")
-	holders = stack.filter(context => holds(context, parts[0]))
+	holders = stack.map(fields_named).filter(context => holds(context, parts[0]))
 	if holders is empty { return ø }
-	parts.drop(1).fold(holders.last[parts[0]], (value, part) => if holds(value, part) then value[part] else ø)
+	parts.drop(1).fold(holders.last[parts[0]], (value, part) => { inside = fields_named(value); if holds(inside, part) then inside[part] else ø })
 }
+# a value with its fields by name: a map as it is, a value of a class as the map its JSON is
+fields_named(value: any): any := if is_map(value) then value else parse_json(to_json(value))
 # whether a value is a map that has the key (TODO (card any-values): written in place as `value is map and
 # value.has(key)` once `is map` narrows to the map the value holds, not a bare map that has and indexing refuse)
 holds(value: any, key: text): bool := is_map(value) and value.has(key)
