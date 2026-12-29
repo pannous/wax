@@ -107,12 +107,8 @@ before_last(xs: list<T>) as list<T> := xs.take(#xs - 1)
 with_facts_of(n: Node, original: Node) as Node := {
 	if n is Empty { return n }
 	held = attributes_of(n)
-	carried: list<Node> = []
-	for fact in attributes_of(original) {
-		name = attribute_name(fact)
-		if not fact_named(fact, TERM) and not held.any(other => fact_named(other, name)) { carried = carried.filter(other => not fact_named(other, name)) + [fact] }
-	}
-	carried.fold(n, with_attribute)
+	carried = attributes_of(original).filter(fact => not fact_named(fact, TERM) and not held.any(other => fact_named(other, attribute_name(fact))))
+	if carried is empty then n else Meta(unwrapped(n), Metadata(line_of(n) ?? NO_LINE, column_of(n) ?? NO_LINE, held + carried))
 }
 
 # Change each direct part of n with f, keeping its position and facts (refitted).
