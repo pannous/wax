@@ -6,6 +6,9 @@ open _root_.Wasm Language.Words
 variable [Hosted]
 set_option linter.unusedSectionVars false
 
+/-- The type here is one whose structs are written: an object's or a text's. -/
+def Changing (classes : List (String × Class)) (lists : List (Ty × Listing)) (spelling : Option Listing) (place : typeidx) : Prop :=
+  (∃ object, holder classes lists object = some place) ∨ ∃ made, spelling = some made ∧ made.place = place
 /-- What a module's types are for: the structs of its cases, classes, lists, texts, functions as values and boxes; `Heap` says each. -/
 structure Layout where
   spelling : Option Listing
@@ -22,11 +25,11 @@ structure Layout where
   tag : tagaddr
   /-- The types whose structs nobody writes: those of cases, functions as values and boxes. -/
   frozen : List typeidx
-  separate {object : Ty} {place other : typeidx} {type : deftype} : holder classes lists object = some place → types place = some type → other ∈ frozen → types other ≠ some type
+  separate {place other : typeidx} {type : deftype} : Changing classes lists spelling place → types place = some type → other ∈ frozen → types other ≠ some type
 
 /-- A text: its struct, of the type the module's texts have, and the array of its bytes, neither an object's. -/
 def Layout.spells (layout : Layout) (s : Memory) (v : val) (t : String) : Prop := ∃ address type array start size more held, v = .ref (.REF_STRUCT_ADDR address) ∧
-  s.STRUCTS[address]? = some ⟨type, #[.val (.ref (.REF_ARRAY_ADDR array)), .val (number (.I32 start)), .val (number (.I32 size)), more]⟩ ∧ size.toNat = t.toUTF8.size ∧ start.toNat + size.toNat ≤ 2 ^ 32 ∧
+  s.STRUCTS[address]? = some ⟨type, text_fields array start size more⟩ ∧ size.toNat = t.toUTF8.size ∧ start.toNat + size.toNat ≤ 2 ^ 32 ∧
   s.ARRAYS[array]? = some held ∧ (∀ (i : Nat) (b : byte), t.toUTF8.toList[i]? = some b → held.FIELDS[start.toNat + i]? = some (.pack (.PACK .I8 (UInt64.ofNat b.toNat)))) ∧
   (∀ entry ∈ s.placed ++ s.others, entry.1 ≠ address) ∧ (∀ other ∈ s.arrays ++ s.otherArrays, other ≠ array) ∧
   ∀ made, layout.spelling = some made → layout.types made.place = some type
@@ -52,8 +55,8 @@ def Layout.Side.Kept {layout : Layout} (mine : layout.Side) (holds : Memory → 
 namespace Layout
 variable (layout : Layout)
 def holder : Ty → Option typeidx := Language.Wasm.holder layout.classes layout.lists
-/-- An object of the program has structs of this type. -/
-def Written (type : deftype) : Prop := ∃ object place, layout.holder object = some place ∧ layout.types place = some type
+/-- An object of the program or a text has structs of this type. -/
+def Written (type : deftype) : Prop := ∃ place, Changing layout.classes layout.lists layout.spelling place ∧ layout.types place = some type
 
 /-- A step of one half's own. -/
 abbrev Steps (mine : layout.Side) (holds : Memory → u64 → Int → Prop) (s s' : Memory) : Prop := Own (frozenOf layout.cases layout.closing mine.closures layout.boxes) layout.holder layout.types mine.constants mine.shared holds layout.spells s s'
@@ -102,7 +105,7 @@ def outside (s : Memory) (world : Language.Host.World) : Prop := Outside layout.
 
 variable {layout : Layout} {mine other : layout.Side} {holds : Memory → u64 → Int → Prop} {functions : Array funcinst} {first : Memory} {s s' s'' : Memory}
 
-theorem frozen_kept (is : place ∈ layout.frozen) (typed : layout.types place = some type) : ¬ layout.Written type := fun ⟨_, _, held, same⟩ => layout.separate held same is typed
+theorem frozen_kept (is : place ∈ layout.frozen) (typed : layout.types place = some type) : ¬ layout.Written type := fun ⟨_, held, same⟩ => layout.separate held same is typed
 
 theorem Spares.same : layout.Spares mine s s := ⟨rfl, ⟨#[], Array.append_empty.symm⟩, rfl, List.prefix_refl _, rfl, rfl, rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ h _ => h, fun _ _ h => h⟩
 theorem Spares.trans (one : layout.Spares mine s s') (two : layout.Spares mine s' s'') : layout.Spares mine s s'' where
@@ -257,7 +260,7 @@ theorem InOrder.own (h : layout.InOrder mine other functions first s) (step : la
     have inside := (Array.getElem?_eq_some_iff.mp there).1
     have written : layout.Written kept.TYPE := by
       obtain ⟨place, kept', a, b, c⟩ := h.placed _ (List.mem_append_left _ own)
-      cases there.symm.trans b; exact ⟨_, _, a, c⟩
+      cases there.symm.trans b; exact ⟨_, .inl ⟨_, a⟩, c⟩
     have apart : ∀ place, address ≠ place → (s.STRUCTS.set! address ⟨kept.TYPE, fields⟩)[place]? = s.STRUCTS[place]? := fun place other => by simp [other]
     suffices spares : layout.Spares mine s { s with STRUCTS := s.STRUCTS.set! address ⟨kept.TYPE, fields⟩ } by
       refine ⟨⟨h.functions, h.since.step spares, h.there, ?_, h.apart, h.arrays, h.arrays_apart⟩, spares⟩
@@ -335,6 +338,48 @@ theorem InOrder.written (h : layout.InOrder mine other functions first s) (typed
     obtain ⟨_, there⟩ := h.arrays array member
     have less := (Array.getElem?_eq_some_iff.mp there).1; rw [same] at less; exact Nat.lt_irrefl _ less
 
+/-- One more text that shares the bytes of another, a part of it. -/
+theorem InOrder.viewed (h : layout.InOrder mine other functions first s) (known : layout.spelling = some made) (typed : layout.types made.place = some type) (is : layout.spells s (.ref (.REF_STRUCT_ADDR address)) t)
+    (there : s.STRUCTS[address]? = some ⟨type, text_fields array began size shares⟩) (cut : t = front ++ part ++ rest) (skips : skipped.toNat = front.toUTF8.size) (counts : count.toNat = part.toUTF8.size) :
+    layout.InOrder mine other functions first (s.viewed address type array began size shares skipped count) ∧ layout.Spares mine s (s.viewed address type array began size shares skipped count) ∧
+      layout.spells (s.viewed address type array began size shares skipped count) (.ref (.REF_STRUCT_ADDR s.STRUCTS.size)) part := by
+  have inside := (Array.getElem?_eq_some_iff.mp there).1
+  have written : layout.Written type := ⟨_, .inr ⟨_, known, rfl⟩, typed⟩
+  obtain ⟨_, _, _, _, _, _, held, same, there', size_is, bound, at_array, bytes, alone, lists_apart, types_is⟩ := is
+  cases same
+  cases there.symm.trans there'
+  have apart : ∀ place, address ≠ place → (s.STRUCTS.set! address ⟨type, text_fields array began size (shares + 1)⟩)[place]? = s.STRUCTS[place]? := fun place other => by simp [other]
+  have spares : layout.Spares mine s { s with STRUCTS := s.STRUCTS.set! address ⟨type, text_fields array began size (shares + 1)⟩ } := by
+    refine ⟨rfl, ⟨#[], Array.append_empty.symm⟩, rfl, List.prefix_refl _, rfl, rfl, rfl, fun entry member => apart _ (alone entry (List.mem_append_right _ member)).symm, fun _ _ => rfl, fun _ _ => rfl, ?_, ?_⟩
+    · intro place kept is still
+      refine (apart _ ?_).trans is
+      rintro rfl; cases there.symm.trans is; exact still written
+    · rintro v t ⟨address', type', array', began', size', more, held', a, b, c, d, e, f, g, i, is⟩
+      by_cases same : address = address'
+      · subst same; cases there.symm.trans b
+        exact ⟨address, _, _, _, _, _, held', a, by show (s.STRUCTS.set! address _)[address]? = _; rw [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self_of_lt inside], c, d, e, f, g, i, is⟩
+      · exact ⟨address', type', array', began', size', more, held', a, (apart _ same).trans b, c, d, e, f, g, i, is⟩
+  have order : layout.InOrder mine other functions first { s with STRUCTS := s.STRUCTS.set! address ⟨type, text_fields array began size (shares + 1)⟩ } :=
+    ⟨h.functions, h.since.step spares, h.there, fun entry member => let ⟨place, kept, a, b, c⟩ := h.placed entry member; ⟨place, kept, a, (apart _ (alone entry member).symm).trans b, c⟩, h.apart, h.arrays, h.arrays_apart⟩
+  have grows := order.grows #[⟨type, text_fields array (began + skipped) count 1⟩] #[] #[] [] [] (by simp) (by simp) (by simp)
+  simp only [Array.append_empty, List.append_nil] at grows
+  have total : t.toUTF8.size = front.toUTF8.size + part.toUTF8.size + rest.toUTF8.size := by subst cut; simp [String.toUTF8, String.toByteArray_append, ByteArray.size_append]
+  have few := size.toNat_lt
+  have low := began.toNat_lt
+  refine ⟨grows.1, spares.trans grows.2, s.STRUCTS.size, type, array, began + skipped, count, 1, held, rfl, by show (_ ++ #[_])[_]? = _; rw [Array.getElem?_append_right (by simp)]; simp, counts, ?_, at_array, ?_, ?_, lists_apart, types_is⟩
+  · rw [UInt32.toNat_add]; omega
+  · intro i b is
+    have less : i < part.toUTF8.size := by rw [← Kernel.byte_size]; exact (List.getElem?_eq_some_iff.mp is).1
+    have at_ : (began + skipped).toNat + i = began.toNat + (front.toUTF8.size + i) := by rw [UInt32.toNat_add]; omega
+    rw [at_]
+    refine bytes _ _ ?_
+    subst cut
+    rw [joined_bytes, joined_bytes, List.append_assoc, List.getElem?_append_right (by rw [Kernel.byte_size]; omega), Kernel.byte_size, Nat.add_sub_cancel_left, List.getElem?_append_left (by rw [Kernel.byte_size]; exact less)]
+    exact is
+  · intro entry member same
+    obtain ⟨_, _, _, there, _⟩ := h.placed entry member
+    have less := (Array.getElem?_eq_some_iff.mp there).1; rw [same] at less; exact Nat.lt_irrefl _ less
+
 /-- Which numbers the words of one half stand for, while its store is in order: what each half's own proof says, and that nothing the half does
     makes a word stand for another number. -/
 structure Numbers (layout : Layout) (mine other : layout.Side) (functions : Array funcinst) (first : Memory) where
@@ -369,7 +414,15 @@ def heap (numbers : layout.Numbers mine other functions first) : Heap functions 
   small ready := numbers.small ready.2.2
   range ready := numbers.range ready.2.2
   one_word ready := numbers.one_word ready.2.2
-  separate held typed member := layout.separate held typed (mine.known _ member)
+  separate held typed member := layout.separate (.inl ⟨_, held⟩) typed (mine.known _ member)
+  text_free known typed member := layout.separate (.inr ⟨_, known, rfl⟩) typed (mine.known _ member)
+  text_apart _ is entry member := by
+    obtain ⟨_, _, _, _, _, _, _, same, _, _, _, _, _, alone, _⟩ := is
+    cases same; exact alone entry (List.mem_append_left _ member)
+  text_viewed known typed ready is there cut skips counts := by
+    obtain ⟨order, spares, is⟩ := ready.1.viewed known typed is there cut skips counts
+    obtain ⟨still, numbers'⟩ := numbers.spared ready.2.2 order spares (fun _ is => ⟨_, is.as rfl rfl⟩)
+    exact ⟨⟨order, ready.2.1.later (fun _ _ => rfl) numbers' spares.texts, still⟩, numbers', spares.texts, is⟩
   placed ready entry member := ready.1.placed entry (List.mem_append_left _ member)
   placed_apart ready := by have := ready.1.apart; rw [List.map_append, List.nodup_append] at this; exact this.1
   arrays_there ready array member := ready.1.arrays array (List.mem_append_left _ member)

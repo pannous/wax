@@ -154,6 +154,15 @@ theorem byte_inside {state : State} {text : String} {place : Int} (fits : state.
     rw [List.getElem?_eq_none (by omega)] at fits
     split at fits <;> simp_all
   all_goals nofun
+/-- A part a machine is said to take of a text stands in it. -/
+theorem view_inside {state : State} {text : String} {start stop : Int} (fits : state.outgrown "text.view" [.text text, .int start, .int stop] = false) :
+    ∃ part, Language.Forms.viewed text start stop = some part ∧ state.operate "text.view" [.text text, .int start, .int stop] = (state, .value (.text part)) := by
+  have means : state.operate "text.view" [.text text, .int start, .int stop] = (state, match Language.Forms.viewed text start stop with | some part => .value (.text part) | none => .stuck Language.Forms.pastText) := rfl
+  rw [State.outgrown, means] at fits
+  · cases is : Language.Forms.viewed text start stop with
+    | some part => exact ⟨part, rfl, by rw [means, is]⟩
+    | none => simp [is] at fits
+  all_goals nofun
 /-- What a machine word's own operation is said to give is a value. -/
 theorem worded_said (known : wordMachine operation = some machine) {state : State} (fits : state.outgrown operation [x, y] = false) :
     ∃ value, state.operate operation [x, y] = (state, .value value) ∧ Language.Forms.worded operation [x, y] = .value value := by
@@ -1680,7 +1689,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
       have := size.toNat_lt
       show (BitVec.toInt _) = _
       rw [BitVec.toInt_eq_toNat_of_lt (by simp; omega)]; simp
-    have h := looks_ends (s := s1.tostore) (locals := locals1) (locals' := locals1) (stack' := int64 size.toUInt64 :: stack) (by simp [looks, at_struct, widens, kind32, wide_word]) h
+    have h := looks_ends (s := s1.tostore) (locals := locals1) (locals' := locals1) (stack' := int64 size.toUInt64 :: stack) (by simp [looks, at_struct, text_fields, widens, kind32, wide_word]) h
     have few : Small (size.toUInt64.toBitVec.toInt) := by rw [wide]; have := size.toNat_lt; unfold Small; omega
     rcases operate_cases carries.machine _ _ _ with much | ⟨_, same⟩
     · exact .unsaid give1 much
@@ -1705,7 +1714,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     have length : text.toUTF8.toList.length = text.toUTF8.size := by rw [_root_.Wasm.ByteArray.toList_eq_data_toList]; rfl
     obtain ⟨b, at_byte⟩ : ∃ b, text.toUTF8.toList[at_.toNat]? = some b := ⟨_, List.getElem?_eq_getElem (by omega)⟩
     have few := size.toNat_lt
-    obtain ⟨within, is_word⟩ := place_word (count := size.toNat) later1.1 holds few
+    obtain ⟨within, is_word⟩ := place_word (count := size.toNat) later1.1 holds (Nat.le_of_lt few)
     have word_is := is_word (within.mpr (by omega))
     have cut : word.toUInt32.toNat = at_.toNat := by
       have := within.mpr (by omega)
@@ -1714,7 +1723,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     have h := looks_ends (s := s1.tostore) (locals := locals1) (locals' := (locals1.set! i.toNat (some (number (.I32 word.toUInt32)))).set! t.toNat (some (.ref (.REF_STRUCT_ADDR address))))
       (stack := int64 word :: .ref (.REF_STRUCT_ADDR address) :: stack) (stack' := number (.I32 (start + word.toUInt32)) :: .ref (.REF_ARRAY_ADDR array) :: stack) (code := (letter_code made t i).take 9) (rest := .ARRAY_GET (some .U) made.items :: widen :: rest) (by
         have other : t.toNat ≠ i.toNat := fun same => apart (UInt32.toNat_inj.mp same)
-        simp [letter_code, looks, straight, narrows, kind64, narrow_cut, at_struct, places.1, places.2, other, added32]) h
+        simp [letter_code, looks, straight, narrows, kind64, narrow_cut, at_struct, text_fields, places.1, places.2, other, added32]) h
     have h := byte_ends at_array (b := b) (by rw [sum]; exact bytes _ _ at_byte) h
     have h := looks_ends (code := [widen]) (s := s1.tostore) (locals' := _) (stack' := int64 (UInt32.ofNat b.toNat).toUInt64 :: stack) (by simp [looks, widens, kind32, wide_word]; rfl) h
     have less := b.toNat_lt
@@ -1724,6 +1733,61 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     have few : Small ((UInt32.ofNat b.toNat).toUInt64.toBitVec.toInt) := by rw [wide]; unfold Small; omega
     exact .inl ⟨_, s1, _, _, [_], .cons (.prim give1 (same.trans (byte_said inside.1 at_byte)) (by simp)) .nil,
       (Stands.small ((heap.small later1.1 few).mpr wide) (by omega)).all, later1, (good1.scratch i_unused).scratch t_unused, h⟩
+  | @view _ _ _ _ _ made t i j _ _ spelled t_unused i_unused j_unused sizes apart ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    rw [List.append_assoc] at h
+    refine (ih low ready good h).then .prim fun {state1 s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
+    cases stand1 with | cons value more =>
+    cases more with | cons one more =>
+    cases more with | cons two none =>
+    cases none
+    cases value with | text is =>
+    cases one with | @narrow start _ one_is =>
+    cases two with | @narrow stop _ two_is =>
+    rename_i start_value stop_value _ text
+    cases start_value with
+    | int start_at => ?_
+    | bare => exact .unsaid give1 (operate_much carries.machine rfl)
+    | _ => exact one_is.elim
+    cases stop_value with
+    | int stop_at => ?_
+    | bare => exact .unsaid give1 (operate_much carries.machine rfl)
+    | _ => exact two_is.elim
+    rcases operate_cases carries.machine _ _ _ with much | ⟨fits, same⟩
+    · exact .unsaid give1 much
+    obtain ⟨part, cut, means⟩ := view_inside (said_on_machine carries.machine fits)
+    obtain ⟨front, back, cut, start_is, stop_is⟩ := Language.Forms.viewed_is cut
+    rw [carries.serves.spelling] at spelled
+    obtain ⟨address, type, array, first, size, shares, held, rfl, at_struct, typed, size_is, bound, at_array, bytes⟩ := heap.text_there spelled later1.1 is
+    have places := good1.size_is.symm ▸ sizes
+    have total : text.toUTF8.size = front.toUTF8.size + part.toUTF8.size + back.toUTF8.size := by subst cut; simp [String.toUTF8, String.toByteArray_append, ByteArray.size_append]
+    have few := size.toNat_lt
+    have half {word : u64} {at_ : Int} (holds : heap.holds s1 word at_) (low : 0 ≤ at_) (high : at_ ≤ size.toNat) : (word.toUInt32.toNat : Int) = at_ := by
+      obtain ⟨within, is_word⟩ := place_word (count := size.toNat + 1) later1.1 holds few
+      have := within.mpr (by omega)
+      rw [UInt64.toNat_toUInt32, is_word this]; omega
+    have start_word := half one_is (by omega) (by omega)
+    have stop_word := half two_is (by omega) (by omega)
+    have counts : (stop.toUInt32 - start.toUInt32).toNat = part.toUTF8.size := by rw [UInt32.toNat_sub_of_le _ _ (UInt32.le_iff_toNat_le.mpr (by omega))]; omega
+    obtain ⟨items, place, _, place_is, _, ⟨in_module, fields, expands, four, plain⟩, _⟩ := carries.serves.spelled _ spelled
+    cases typed.symm.trans place_is
+    have others : i.toNat ≠ j.toNat ∧ t.toNat ≠ j.toNat ∧ t.toNat ≠ i.toNat := ⟨fun same => apart.2.2 (UInt32.toNat_inj.mp same), fun same => apart.2.1 (UInt32.toNat_inj.mp same), fun same => apart.1 (UInt32.toNat_inj.mp same)⟩
+    have h := looks_ends (s := s1.tostore) (locals := locals1) (locals' := ((locals1.set! j.toNat (some (number (.I32 stop.toUInt32)))).set! i.toNat (some (number (.I32 start.toUInt32)))).set! t.toNat (some (.ref (.REF_STRUCT_ADDR address))))
+      (stack := number (.I32 stop.toUInt32) :: number (.I32 start.toUInt32) :: .ref (.REF_STRUCT_ADDR address) :: stack) (stack' := number (.I32 (shares + 1)) :: .ref (.REF_STRUCT_ADDR address) :: stack)
+      (code := (view_code made t i j).take 8) (rest := (view_code made t i j).drop 8 ++ rest) (by
+        simp [view_code, looks, straight, text_fields, at_struct, places.1, places.2.1, places.2.2, others.1, others.2.1, others.2.2, added32]) h
+    have h := field_ends (x := made.place) (at_ := 3) in_module expands plain at_struct h
+    have inside := (Array.getElem?_eq_some_iff.mp at_struct).1
+    have h := looks_ends (locals' := _) (stack' := number (.I32 1) :: number (.I32 (stop.toUInt32 - start.toUInt32)) :: number (.I32 (first + start.toUInt32)) :: .ref (.REF_ARRAY_ADDR array) :: stack)
+      (code := ((view_code made t i j).drop 9).take 10) (rest := .STRUCT_NEW made.place :: rest) (by
+        simp [view_code, looks, straight, text_fields, inside, places.1, places.2.1, places.2.2, others.1, others.2.1, others.2.2, added32, taken32]; rfl) h
+    have h := struct_ends (vs := [number (.I32 1), number (.I32 (stop.toUInt32 - start.toUInt32)), number (.I32 (first + start.toUInt32)), .ref (.REF_ARRAY_ADDR array)]) in_module expands plain (by simp [four]) h
+    have size_kept : (s1.STRUCTS.set! address ⟨type, text_fields array first size (shares + 1)⟩).size = s1.STRUCTS.size := by simp
+    have h : Within d ((s1.viewed address type array first size shares start.toUInt32 (stop.toUInt32 - start.toUInt32)).tostore, ⟨((locals1.set! j.toNat (some (number (.I32 stop.toUInt32)))).set! i.toNat (some (number (.I32 start.toUInt32)))).set! t.toNat (some (.ref (.REF_STRUCT_ADDR address))), m⟩) (pushed (.ref (.REF_STRUCT_ADDR s1.STRUCTS.size) :: stack)) rest final outcome := by
+      rw [← size_kept]; exact h
+    have quiet := viewed_quiet (skipped := start.toUInt32) later1.1 spelled typed is at_struct cut (by omega) counts
+    exact .inl ⟨_, _, _, _, [_], .cons (.prim give1 (same.trans means) (by simp)) .nil, (Stands.text quiet.2).all, later1.trans quiet.1.later,
+      (good1.scratches i_unused j_unused t_unused).quiet quiet.1, h⟩
   | @listed item made _ _ _ code _ _ n known some_item size _ ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     have h := straight_ends (stack := stack) (locals := locals) (code := [.CONST (.I32 n)]) (rest := code ++ [.ARRAY_NEW_FIXED made.items n, .CONST (.I32 0), .CONST (.I32 0), .STRUCT_NEW made.place] ++ rest) rfl (by simpa using h)

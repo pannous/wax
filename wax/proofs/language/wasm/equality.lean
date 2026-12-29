@@ -19,7 +19,6 @@ theorem same_text {x y : String} (same : x.toUTF8.toList = y.toUTF8.toList) : x 
     rw [_root_.Wasm.ByteArray.toList_eq_data_toList, _root_.Wasm.ByteArray.toList_eq_data_toList] at same
     exact ByteArray.ext (Array.toList_inj.mp same)
   exact String.toByteArray_inj.mp this
-theorem byte_size (x : String) : x.toUTF8.toList.length = x.toUTF8.size := by rw [_root_.Wasm.ByteArray.toList_eq_data_toList]; exact Array.length_toList
 
 theorem bytes_counted {x : String} (few : x.toUTF8.size < 2 ^ 32) : Gives inWords (key% "byte_count (text) -> int") [.text x] (.int x.toUTF8.size) := by
   have said : ¬ leastUnsaidBits ≤ x.utf8ByteSize.log2 := by simpa using word_said (n := (x.toUTF8.size : Int)) small

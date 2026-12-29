@@ -57,9 +57,9 @@ theorem range_word (ready : heap.ready s) (from_holds : heap.holds s one p) (cou
     (¬ (count < one.toNat ∨ (count - one.toNat) < two.toNat) ↔ 0 ≤ p ∧ 0 ≤ q ∧ p + q ≤ count) ∧ (¬ (count < one.toNat ∨ (count - one.toNat) < two.toNat) → p = one.toNat ∧ q = two.toNat) := by
   have key : ∀ {w : u64} {n : Int}, heap.holds s w n → (w.toNat ≤ count ↔ 0 ≤ n ∧ n ≤ count) ∧ (w.toNat ≤ count → n = w.toNat) := fun {w n} holds => by
     by_cases edge : count + 1 < 2 ^ 32
-    · have ⟨a, b⟩ := place_word ready holds edge
+    · have ⟨a, b⟩ := place_word ready holds (Nat.le_of_lt edge)
       exact ⟨⟨fun h => by have := a.mp (by omega); omega, fun h => by have := a.mpr (by omega); omega⟩, fun h => b (by omega)⟩
-    · have ⟨a, b⟩ := place_word ready holds few
+    · have ⟨a, b⟩ := place_word ready holds (Nat.le_of_lt few)
       have small : ∀ {v : u64}, v.toNat = count → v.toBitVec.toInt = count ∧ Small v.toBitVec.toInt := fun {v} is => by
         have is : v.toBitVec.toInt = v.toNat := by rw [BitVec.toInt_eq_toNat_of_lt (by have : v.toBitVec.toNat = v.toNat := rfl; omega)]; rfl
         exact ⟨by omega, by rw [is]; constructor <;> omega⟩
