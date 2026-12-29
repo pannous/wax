@@ -1,0 +1,21 @@
+# The laws of the time module (time.wax), read by `wax verify`.
+use time
+
+# the days counted from 1970 and the dates are one to one, in one order
+law day_read(days: int): day_number(date_of_day(days)) == days
+law dates_ordered(a: int, b: int): (date_of_day(a) < date_of_day(b)) == (a < b)
+law day_in_month(days: int): date_of_day(days).day <= days_in_month(date_of_day(days).year, date_of_day(days).month)
+
+# a week later is the same weekday, and 400 years later the same leap year
+law week_repeats(days: int): weekday(date_of_day(days + 7)) == weekday(date_of_day(days))
+law leap_repeats(year: int): is_leap_year(year + 400) == is_leap_year(year)
+law year_length(year: int): Date(year + 1, 1, 1) - Date(year, 1, 1) == (if is_leap_year(year) then 366 else 365)
+
+# a time moved by a duration and back is the time, and the time between two instants leads from one to the other
+law moved_back(at: int, by: int): Instant(at) + Duration(by) - Duration(by) == Instant(at)
+law time_between(a: int, b: int): Instant(a) + (Instant(b) - Instant(a)) == Instant(b)
+
+# a date and a duration, a negative one too, written as text are read back
+law date_read(days: int): abs(days) <= 100000 implies Instant(text(date_of_day(days))) == Instant(days * DAY_MS)
+law duration_read(ms: int): Duration(text(Duration(ms))) == Duration(ms)
+law iso_duration_read(ms: int): Duration(format(Duration(ms), iso: yes)) == Duration(ms)
