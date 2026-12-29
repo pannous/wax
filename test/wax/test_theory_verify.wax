@@ -385,5 +385,6 @@ check("a statement taking any number as a nat is refused", lines_with(verified("
 used = verified("nat_law_used", "law keeps(n: nat): n + 0 == n := by arithmetic\nlaw three: 3 + 0 == 3 := keeps(3)\nlaw next(k: nat): (k + 1) + 0 == k + 1 := keeps(k + 1)")
 check("a law of a nat is used at a number", lines_with(used, "three: Proved"), 1)
 check("a law of a nat is used at a sum", lines_with(used, "next: Proved"), 1)
+check("a product of two nats is at least 0", lines_with(verified("nat_product", "law product(a: nat, b: nat): 0 <= a * b"), "product: Proved"), 1)
 check("a law of a nat is not used at any int", lines_with(verified("nat_law_misused", "law keeps(n: nat): n + 0 == n := by arithmetic\nlaw wrong(k: int): k + 0 == k := keeps(k)"), "wrong: Proved"), 0)
 check("a program stating a sum as a nat builds", ran("stated_builds", TWICE + "law next(k: nat, h: Even(double(k))): Even(double(k + 1)) := Even.step(h)\nprint \"ends\""), "ends")

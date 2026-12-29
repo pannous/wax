@@ -29,6 +29,7 @@ ADD_CANCEL := "·add_cancel"
 ADD_DIFFERENCE := "·add_difference"
 DIFFERENCE_NONNEGATIVE := "·difference_nonnegative"
 NONNEGATIVE_ADD := "·nonnegative_add"
+NONNEGATIVE_TIMES := "·nonnegative_times"
 GAP_BOUND := "·gap_bound"
 BEYOND_NOT_ABOVE := "·beyond_not_above"
 ZERO_TIMES := "·zero_times"
@@ -155,6 +156,7 @@ order_laws_declared(b: Building) := {
 	c = an_int(b, "b")
 	difference_nonnegative_declared(b, a, c)
 	nonnegative_add_declared(b, a, c)
+	nonnegative_times_declared(b, a, c)
 	gap_bound_declared(b)
 	sized_below_declared(b)
 	beyond_not_above_declared(b, a, c)
@@ -197,6 +199,16 @@ nonnegative_add_declared(b: Building, a: Local, c: Local) := {
 	below = (x: Term, proof: Term) => moved(b, counts_known(b, zero_of(b), x, proof), downs(b, x), ups(b, x))
 	both = sum(b, a.variable, c.variable)
 	theorem(b, NONNEGATIVE_ADD, [a, c, first, second], nonnegative(b, both), () => comparison_from(b, zero_of(b), both, at_most_summed(b, below(a.variable, first.variable), below(c.variable, second.variable))).proof)
+}
+# 0 <= a -> 0 <= b -> 0 <= a * b by both ints' cases: two naturals' product is a natural, and no int below zero is given.
+nonnegative_times_declared(b: Building, a: Local, c: Local) := {
+	given = (x: Term, y: Term) => [nonnegative(b, x), nonnegative(b, y)]
+	product = (x: Term, y: Term) => nonnegative(b, called(b, TIMES, [x, y]))
+	both_cases(b, NONNEGATIVE_TIMES, a, c, (x, y) => pis(premise_locals(b, given(x, y)), product(x, y)), (i, p, j, q) => {
+		x = valued(b, i, p)
+		y = valued(b, j, q)
+		assuming_all(b, given(x, y), known => if i == NEGATIVE_CASE then refuted(b, product(x, y), known#1) else if j == NEGATIVE_CASE then refuted(b, product(x, y), known#2) else yes_holds(b))
+	})
 }
 # 0 <= g -> t + g == u -> t <= u: u is t + g, and t <= t + g compares g's counts shifted by t's.
 gap_bound_declared(b: Building) := {
