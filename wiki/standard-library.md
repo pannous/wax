@@ -920,7 +920,7 @@ once, the os, file and net words with the shell's Unix words, whose results are 
 
 The standard module semver (wiki/library-semver.md, semver.org 2.0.0): `use semver`. semver("1.2.3-rc.1+b5") reads a  
 Version: its major, minor and patch, its prerelease ["rc", "1"] and its build ["b5"]. Versions compare by the  
-precedence of section 11, the build ignored: semver_compare(a, b) is -1, 0 or 1, and `<`, semver_sort follow it.  
+precedence of section 11, the build ignored: semver_compare(a, b) is -1, 0 or 1, and `<`, sort, max and semver_sort follow it.  
 satisfies(version, range) with npm's ranges: ^ ~ >= > <= < =, the wildcards x X *, comparators joined by spaces (and)  
 and || (or); a prerelease satisfies only a range naming a prerelease of its own major.minor.patch.  
 
