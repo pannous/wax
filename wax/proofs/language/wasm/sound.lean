@@ -9,7 +9,7 @@ namespace Language.Wasm
 open _root_.Wasm Language.Words
 variable [Hosted]
 set_option linter.unusedSectionVars false
-open Language.Forms (limitOf Form Value State Pattern Program Give Stops Sieve Taken)
+open Language.Forms (limitOf Form Value State Pattern Program Give Stops Sieve Taken unmeant_much naming_much operate_much)
 
 variable {functions : Array funcinst}
 
@@ -199,9 +199,6 @@ theorem equal_much (apart : Bool) (one : Stands heap s .int x vs) (two : Stands 
   rcases one.whole with ⟨a, u, rfl, rfl, is_a⟩ | ⟨a, rfl⟩ <;> rcases two.whole with ⟨b, v, rfl, rfl, is_b⟩ | ⟨b, rfl⟩
   · exact .inr ⟨a, b, u, v, rfl, rfl, rfl, rfl, is_a, is_b⟩
   all_goals exact .inl (by cases apart <;> rfl)
-theorem operate_much {state : State} (machine : program.room ≠ .endless) (much : state.outgrown operation values = true) : program.operate state operation values = (state, .stuck Language.Forms.unsaid) := by
-  have much : program.outgrown state operation values = true := by unfold Program.outgrown; split <;> simp_all
-  simp [Program.operate, much]
 /-- What a machine has room for and its words hold, any program is said to do. -/
 theorem said_of_inside (program : Program) {state : State} (fits : state.outgrown operation values = false) (small : Language.Forms.inside operation values = true) : program.outgrown state operation values = false := by
   unfold Program.outgrown; split <;> simp_all
@@ -239,33 +236,6 @@ theorem row_asked (known : rowOf operation = some row) (some_divisor : row.divid
 theorem outside_inside {world : Language.Host.World} (small : Language.Forms.inside operation values = true) : Language.Forms.outside world operation values = (world, Language.Forms.operation operation values) := by
   unfold Language.Forms.outside
   split <;> first | rfl | exact nomatch small
-set_option maxHeartbeats 1000000 in
-/-- Of an operation without a meaning nothing is said. -/
-theorem unmeant_much (known : operation ∈ Language.Forms.unmeant) (state : State) (values : List Value) : state.outgrown operation values = true := by
-  simp only [Language.Forms.unmeant, List.mem_cons, List.not_mem_nil, or_false] at known
-  rcases known with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    simp [State.outgrown, State.operate, Language.Forms.outside, Language.Forms.operation, Language.Forms.of_word, Language.Forms.worded, Language.Forms.wordRows, List.lookup, Language.Forms.unmeant]
-/-- Nor of one that names types, where the one type is not `int`. -/
-theorem naming_much (known : operation ∈ Language.Forms.naming) {words : List String} (some_word : words ≠ []) (other : operation = "cast" ∨ words ≠ ["int"]) (state : State) (values : List Value) :
-    state.outgrown operation (values ++ words.map .text) = true := by
-  rcases other with rfl | other
-  · simp [State.outgrown, State.operate, Language.Forms.outside, Language.Forms.operation, Language.Forms.of_word, Language.Forms.worded, Language.Forms.wordRows, List.lookup, Language.Forms.unmeant, Language.Forms.naming]
-  have apart {one : Value} (ints : ∀ t, one ≠ .text t) : values ++ words.map .text ≠ [one, .text "int"] := fun is => by
-    cases values with
-    | nil => cases words with
-      | nil => exact some_word rfl
-      | cons word _ => simp only [List.nil_append, List.map_cons, List.cons.injEq] at is; exact ints _ is.1.symm
-    | cons _ more => cases more with
-      | nil => cases words with
-        | nil => exact some_word rfl
-        | cons word _ => simp only [List.nil_append, List.cons_append, List.map_cons, List.cons.injEq, Value.text.injEq, List.map_eq_nil_iff] at is; exact other (by rw [is.2.1, is.2.2])
-      | cons _ _ => simp only [List.cons_append, List.cons.injEq, List.append_eq_nil_iff, List.map_eq_nil_iff] at is; exact some_word is.2.2.2
-  have stuck : Language.Forms.of_word operation (values ++ words.map .text) = .stuck Language.Forms.noMeaning ∧ state.operate operation (values ++ words.map .text) = (state, Language.Forms.of_word operation (values ++ words.map .text)) := by
-    generalize values ++ words.map .text = all at apart
-    simp only [Language.Forms.naming, List.mem_cons, List.not_mem_nil, or_false] at known
-    rcases known with rfl | rfl | rfl | rfl <;> refine ⟨?_, by simp [State.operate, Language.Forms.outside, Language.Forms.operation]⟩ <;> unfold Language.Forms.of_word <;> split <;>
-      first | (exfalso; exact apart (fun _ is => by cases is) rfl) | simp_all [Language.Forms.worded, Language.Forms.wordRows, List.lookup, Language.Forms.unmeant, Language.Forms.naming]
-  unfold State.outgrown; split <;> first | (simp [Language.Forms.naming] at known; done) | simp [stuck.2, stuck.1]
 /-- The texts an operation names after its operands. -/
 theorem gives_named {program : Program} {state after : State} {forms : List Form} {values : List Value} (h : Give program state forms after values) (words : List String) :
     Give program state (forms ++ words.map .text) after (values ++ words.map .text) := by
@@ -1864,6 +1834,13 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     · exact .unsaid give1 much
     exact .inl ⟨_, s2, locals1, _, [_], .cons (.prim give1 same (by simp)) .nil, .cons .truth .nil, later1.trans later2.later, good1.quiet later2, by
       rw [List.singleton_append, pushed_cons]; exact h⟩
+  | silent quiet =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    obtain ⟨_, ends⟩ := Language.Forms.silent_ends carries.machine carries.defined _ quiet fun key held => by
+      obtain ⟨⟨place, type⟩, there⟩ := Option.isSome_iff_exists.mp held
+      obtain ⟨value, _, is, _⟩ := good.holds _ _ _ there
+      exact ⟨value, is⟩
+    exact .inr (.inr (.inr ⟨_, .inl ⟨_, ends.stops (by simp), rfl, .unsaid rfl⟩⟩))
   | foreign _ ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
