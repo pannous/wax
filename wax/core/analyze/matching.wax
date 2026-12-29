@@ -58,11 +58,18 @@ arm_typed(arm: Arm, subject: Node, type: Term, s: TypingState, f: TypeFrame, exp
 		f.casts = []
 		tested = pattern_typed(pattern, type, s, f)
 		casts = f.casts
+		# as an if knows its condition, a proof in the arm knows what its subject is, `k == successor(m)`; a pattern that is no value, `_`, tells nothing
+		if TYPES.proving and is_variable(subject) { knowing(passed(s, () => word_called(pattern, EQUALITY_WORD, [subject, pattern_value(pattern, type, s, f)], BOOL_TERM, s, f)) ?? Empty, f.gamma, f) }
 		shape = shape_named(pattern, s)
 		known = if shape != ø and is_variable(subject) and narrowed_type(shape) != ø then [Finding(place_key(defined_at(subject)), 1, shape)] else []
 		given = cast_led(casts, () => present_typed(result, known, s, f, expected), result, s, f)
 		typed_like(refitted(Arm(tested, given), arm), given)
 	}
+}
+# the value a pattern writes, `successor(m)` by the function whose inverse it takes, whatever case has that name too
+pattern_value(pattern: Node, type: Term, s: TypingState, f: TypeFrame) as Node := match pattern {
+	Call(called, fields) if has_fact(pattern, INVERSE) => word_called(pattern, text(called), fields.map(field => typed_form(field, s, f, ø)), type, s, f)
+	_ => typed_form(pattern, s, f, type)
 }
 /* an arm's result led by the casts its pattern's names take their values by, a block's lets: each name bound in a
    scope of their own, `v` of `full(v)` on a box<nat>, and the block's term read once the scope closes, as a block's is */
