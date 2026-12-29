@@ -249,8 +249,8 @@ SPAN_UNITS = TIME_UNITS.filter(u => u.ms >= SECOND_MS)
 -(a: Instant, b: Instant): Duration := Duration(a.ms - b.ms)
 ==(a: Duration, b: Duration): bool := a.ms == b.ms
 ==(a: Instant, b: Instant): bool := a.ms == b.ms
-<(a: Instant, b: Instant): bool := a.ms < b.ms
-<(a: Duration, b: Duration): bool := a.ms < b.ms
+compare(a: Instant, b: Instant): int := compare(a.ms, b.ms)
+compare(a: Duration, b: Duration): int := compare(a.ms, b.ms)
 abs(d: Duration): Duration := Duration(abs(d.ms))
 
 # "1h30m", "2d 4h", "500ms", or ISO 8601's "PT1H30M", as a Duration

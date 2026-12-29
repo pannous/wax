@@ -23,3 +23,5 @@ check("two dates subtract to their days apart", date(2024-03-10) - date(2024-03-
 check("a date's fields", [leap.year, leap.weekday, leap.day_of_year], [2024, 4, 60])
 check("dates compare in time's order", [leap > date 2024-01-01, leap < date 2024-01-01, leap is date], [yes, no, yes])
 check("today is the date now", [today() == date_of(now()), text(today()) == date(now())], [yes, yes])
+later_first = [Instant(2000), Instant(1000)]
+check("instants and durations sort", [later_first.sort()#1 == Instant(1000), [Duration(3000), Duration(1000)].sort()#1 == Duration(1000), max(Instant(1000), Instant(2000)) == Instant(2000)], [yes, yes, yes])

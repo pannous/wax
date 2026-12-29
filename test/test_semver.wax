@@ -9,3 +9,4 @@ check("caret ranges", [satisfies("1.4.0", "^1.2.3"), satisfies("2.0.0", "^1.2.3"
 check("tilde ranges and wildcards", [satisfies("1.2.9", "~1.2.3"), satisfies("1.3.0", "~1.2.3"), satisfies("1.5.0", "1.x"), satisfies("3.0.0", "*")], [yes, no, yes, yes])
 check("a range of sets", satisfies("2.5.0", "1.2.7 || >=2.0.0 <3.0.0"), yes)
 check("a prerelease only in a range naming its version", [satisfies("1.2.3-beta.2", ">=1.2.3-beta.1"), satisfies("1.2.4-beta.2", ">=1.2.3-beta.1")], [yes, no])
+check("versions sort, and max gives the newest", [text([semver("2.0.0"), semver("1.10.0"), semver("1.9.0")].sort()#1), text(max(semver("1.9.0"), semver("1.10.0")))], ["1.9.0", "1.10.0"])
