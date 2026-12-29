@@ -7,4 +7,5 @@ open Language.Forms
 variable [Hosted]
 compiled_functions module "program.mod.wasm"
 compiled_looked program_compiles : module.program
+compiled_looked runtime_compiles : module.runtime
 end Language.Wasm

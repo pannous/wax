@@ -10,7 +10,8 @@ set_option linter.unusedSectionVars false
 compiled_by_parts program_compiles : module.program
 rests_on program_compiles
 /-- The functions that keep and compute the ints past a word, which are wax too, compiled into the same module. -/
-theorem runtime_compiles : compiles exported module.runtime.places module.runtime.entries = true := by decide +kernel
+theorem runtime_compiles : compiles exported module.runtime.places module.runtime.entries = true :=
+  compiles_in_parts 1 (by decide) runtime_compiles_looks (by decide +kernel) (one_part_more (fun _ below => absurd below (Nat.not_lt_zero _)) (by decide +kernel))
 rests_on runtime_compiles
 /-- Where the module puts the runtime's function for a row. -/
 noncomputable abbrev slowPlace (row : Row) : Signature := (((Layout.carried row).bind (module.runtime.entries.lookup ·)).map (·.1)).getD ⟨0, [], .nothing⟩
