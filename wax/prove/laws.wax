@@ -145,17 +145,25 @@ program_typed(wax_folder: text, program: text, tried: bool = no, rules: text = "
 	TYPES.proving = no
 	ProgramTyped(split, typed, refusals, front, wax_folder, warm, modules, program)
 }
+# the word that a law's trial caller defines
+trial_word(law: TypedLaw) as text := TRIAL_FUNCTION + law_word(key_word(law.key))
 /* the program as typed, as a module's bytes (extensions/wasm/library.wax module_written), so the laws typing kept run:
    all its statements, a statement that gives no value (`print`) too, but the trial of a law typing refused, which that
    law's verdict judges; one whose proof alone is refused is tried, so a false law names its counterexample */
 program_module(typed: LawsTyped, tried: bool = yes, whole: bool = no) as list<int> := {
 	front = typed.front
-	trials = typed.laws.filter(law => not tried or law.refused != ø and not law.refused!.contains(REFUSED + PROOF_REFUSED)).map(law => TRIAL_FUNCTION + key_word(law.key))
+	trials = typed.laws.filter(law => not tried or law.refused != ø and not law.refused!.contains(REFUSED + PROOF_REFUSED)).map(trial_word)
 	# the library the module's raises share their tag with, typing having read its source (extensions/wasm/library.wax raise_module)
 	library_held(front.folder, LIBRARY)
 	kept = statements_in(front.typed).filter(statement => not statement is Define or not trials.contains(text(defined_name(statement))))
-	program = refitted(Block(kept), front.typed)
+	tried_words = typed.laws.map(trial_word)
+	program = refitted(Block(kept.map(statement => trial_exported(statement, tried_words))), front.typed)
 	module_written(front.language, front.folder, front.warm, front.modules, if whole then program else library_linked(program, front.warm.types, front.folder), front.program)
+}
+# a law's trial caller exported by a name of its own (verdicts.wax TRIAL_EXPORT), any other statement as it is
+trial_exported(statement: Node, words: list<text>) as Node := match statement {
+	Define(name, parameters, body) => if words.contains(text(defined_name(statement))) then refitted(Define(with_name_fact(name, EXPORTED_AS, Text(TRIAL_EXPORT + text(defined_name(statement)))), parameters, body), statement) else statement
+	_ => statement
 }
 # A top-level statement defines a word, `f` of `f(n: int) := …`; any other statement gives "".
 defined_word(statement: Node) as text := match statement { Call(defines, parts) => text(head_word(parts#1)); _ => "" }

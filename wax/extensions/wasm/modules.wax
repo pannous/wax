@@ -142,14 +142,17 @@ compiled_once(module: Module, typed_code: list<Node>) as list<Signature> := {
 	typed.filter(signature => not kept.contains(line_place(defining[signature.key]))) + module.signatures.filter(is_value)
 }
 /* the functions the modules a program uses write with `export`, which the program exports too under their plain names;
-   a name the program defines itself is refused */
-library_exports(modules: list<Module>) as list<Signature> := {
+   a name the program defines itself is refused; with them the program's own that each module using it compiles anew,
+   which a host still calls */
+library_exports(modules: list<Module>, typed_code: list<Node>) as list<Signature> := {
 	own = modules.last.signatures.filter(is_function).map(signature => signature.name)
-	exported = modules.take(#modules - 1).flat_map(module => module.signatures.filter(signature => fact_items(module.code, EXPORTS).map(name => text(name)).contains(signature.name)))
+	marked = (module: Module) => module.signatures.filter(signature => fact_items(module.code, EXPORTS).map(name => text(name)).contains(signature.name))
+	exported = modules.take(#modules - 1).flat_map(marked)
 	for signature in exported.filter(signature => own.contains(signature.name)) {
 		refused(signature.definer, "the program and a module it uses both export ${signature.name}: rename one")
 	}
-	exported
+	open = open_functions(typed_code)
+	exported + marked(modules.last).filter(signature => open.contains(definition_key(signature.definer)))
 }
 /* The functions that test an any for each list and map type a program boxes, themselves or by what they call: each program
    compiles its own, for a module knows none of the program's types */
@@ -178,7 +181,9 @@ module_section(language: Language, file: text, module: Module, exports: list<Mod
 	placed = (statement: Node) => line_place(statement_place(statement))
 	values = exports.filter(item => item.kind == GLOBAL_KIND)
 	defines = typed.filter(statement => statement is Define)
-	items = exports.filter(item => item.kind != GLOBAL_KIND)
+	open = open_functions(typed)
+	compiled_anew = defines.filter(define => open.contains(definition_key(defined_name(define)))).map(header_line)
+	items = exports.filter(item => item.kind != GLOBAL_KIND and not compiled_anew.contains(item.header))
 	compiled = items.map(item => defines.find(define => header_line(define) == item.header) ?? raise "${item.header}: a module exports no typed function of this header")
 	reads = reads_by_header(typed)
 	function_lines = items.map(item => (reads.get(item.header) ?? "") + foreign_definition(LINKED_MARK, item.header, claims.get(item.header) ?? raise "an export's effects are not found: ${item.header}"))

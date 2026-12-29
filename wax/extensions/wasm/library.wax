@@ -80,7 +80,7 @@ module_written(language: Language, folder: text, warm: Warmed, modules: list<Mod
 	own = modules.last
 	exported = compiled_once(own, statements_in(typed))
 	erased = erased_program(typed)
-	m = emitted(erased, file, (exported + library_exports(language.modules.values.filter(module => module.file != file) + [modules.last])).map(signature => export_key(signature.definer)), language.build.memory, raise_module(folder, warm.library, typed), is_library(folder, file), language.build.debug, language.build.fast)
+	m = emitted(erased, file, (exported + library_exports(language.modules.values.filter(module => module.file != file) + [modules.last], statements_in(typed))).map(signature => export_key(signature.definer)), language.build.memory, raise_module(folder, warm.library, typed), is_library(folder, file), language.build.debug, language.build.fast)
 	m.header = module_section(language, file, own, module_exports(m), library_carried(folder, file), statements_in(erased))
 	costed(Stage.Encode, () => c_described(m, module_bytes(m)) + (if shares_library(m) then library_section(folder) + declared_section(own) else []) + debug_sections(m, file))
 }
