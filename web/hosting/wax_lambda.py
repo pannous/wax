@@ -27,7 +27,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-MAX_PROGRAMS = 20
+MAX_PROGRAMS = 100  # each one's share of the disk (wax-lambda@.service), 16 MB, fits the installer's 2 GB
 MAX_PROGRAMS_PER_USER = 5
 MAX_MODULE_BYTES = 4 << 20
 MAX_REQUEST_BYTES = 1 << 20
@@ -214,12 +214,26 @@ class Hosting:
             raise Refusal(502, "the login cannot be checked now")
         if self.options.users != ANYONE and who["id"] not in self.options.users:
             raise Refusal(403, f"{who['login']} is not among the accounts that may deploy here")
+        if who["id"] in self.blocked():
+            raise Refusal(403, f"{who['login']} is blocked here")
         return who
+
+    def blocked(self):
+        """the numbers of the accounts the server's owner blocked, one on a line, read anew each time"""
+        try:
+            with open(self.options.blocked) as file:
+                return {int(line) for line in file.read().split() if line.isdigit()}
+        except FileNotFoundError:
+            return set()
+
+    def shown(self, name):
+        """whether the name has a program people may see: one of an account that is not blocked"""
+        entry = self.names().get(name)
+        return entry is not None and entry["owner"] not in self.blocked()
 
     def program(self, name):
         with self.lock:
-            entry = self.names().get(name)
-            if not entry:
+            if not self.shown(name):
                 raise Refusal(404, f"no program {name}")
             if name not in self.programs:
                 self.programs[name] = Program(os.path.join(self.folder, name), name)
@@ -276,6 +290,8 @@ class Hosting:
                 else:
                     os.unlink(file)
                 raise Refusal(400, message)
+            if had:
+                os.unlink(previous)
         url = f"https://{name}.{self.options.domain}"
         return {"url": url, "name": name, **({} if self.certified(url) else {"certificate": "pending"})}
 
@@ -296,7 +312,7 @@ class Hosting:
             entry = self.names().get(name)
             if not entry:
                 raise Refusal(404, f"no program {name}")
-            if entry["owner"] != who["id"]:
+            if who["id"] not in (entry["owner"], self.options.owner):
                 raise Refusal(403, f"{name} belongs to someone else")
             self.forget(name)
         return {"removed": name}
@@ -318,7 +334,8 @@ class Hosting:
         while True:
             time.sleep(IDLE_LOOKS_SECONDS)
             for program in list(self.programs.values()):
-                if program.pipes and time.monotonic() - program.asked_at > IDLE_SECONDS and program.lock.acquire(blocking=False):
+                unwanted = time.monotonic() - program.asked_at > IDLE_SECONDS or not self.shown(program.name)
+                if program.pipes and unwanted and program.lock.acquire(blocking=False):
                     try:
                         program.stop()
                     finally:
@@ -364,7 +381,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             url = urllib.parse.urlsplit(self.path)
             query = dict(urllib.parse.parse_qsl(url.query))
             if url.path == ASK:
-                return self.reply(200 if self.hosting.name_of(query.get("domain")) in self.hosting.names() else 404, {})
+                return self.reply(200 if self.hosting.shown(self.hosting.name_of(query.get("domain"))) else 404, {})
             if url.path == DEPLOY and self.command in ("POST", "DELETE"):
                 who = self.hosting.user(self.headers.get("authorization"))
                 if self.command == "POST":
@@ -409,6 +426,8 @@ def options_given():
     options.add_argument("--domain", required=True, help="programs answer at <name>.<domain>")
     options.add_argument("--identity", required=True, help="the login's /me, which says whose session it is")
     options.add_argument("--users", required=True, type=users_listed, help=f"who may deploy: numbers of GitHub accounts, 1,2,3, or {ANYONE}")
+    options.add_argument("--owner", type=int, help="the number of the GitHub account that may remove anybody's program")
+    options.add_argument("--blocked", default="/etc/wax-lambda/blocked", help="a file of numbers of GitHub accounts, one on a line, that deploy nothing and whose programs stop")
     options.add_argument("--state", default="/var/lib/wax-lambda", help="where names and modules are kept")
     options.add_argument("--no-certificates", dest="certificates", action="store_false", help="ask for no page over TLS after a deploy")
     given = options.parse_args()
