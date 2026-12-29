@@ -396,7 +396,8 @@ effects_in(n: Node, caught: bool, own: Own, x: Joining) := match n {
 				}
 			}
 		}; _ => ø }
-		effects_in_each(direct_parts(unwrapped(n)), caught, own, x)
+		# a name's written type never runs
+		effects_in_each(match unwrapped(n) { Set(place, value) => [declared_name(place), value]; _ => direct_parts(unwrapped(n)) }, caught, own, x)
 	}
 }
 # whether a build takes the function's own indexes and divisors as sound, as it takes its loops as ending: the library's
