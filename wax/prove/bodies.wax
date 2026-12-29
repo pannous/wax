@@ -72,10 +72,11 @@ terms_unmade() := { global TERMS = TermMaker() }
    by effect */
 written_read(n: Node, x: Entering) as Term? := {
 	fact = term_fact(n)
-	# what holds a proof is read where it stands, so the proof has the premise of its `if` and its arm's value
-	if not x.typing and holds_proof(fact_type(fact), x.s) {
+	# a proof, and what holds one, is read where it stands, so the proof has the premise of its `if` and its arm's value
+	waits = holds_proof(fact_type(fact), x.s)
+	if not x.typing and (waits or asks_proof(n)) {
 		read = typing_formed(settled_everywhere(n, x.s), x)
-		if asks_proof(n) and read != ø { x.s.proved[variable_id(head(fact_type(fact)!))] = yes }
+		if waits and asks_proof(n) and read != ø { x.s.proved[variable_id(head(fact_type(fact)!))] = yes }
 		return read
 	}
 	if fact == ø { stage_costs.walked += 1 }
