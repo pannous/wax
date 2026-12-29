@@ -149,8 +149,8 @@ uncaught(p: Emission) as int := {
 }
 # A helper raises the text on the stack.
 raise_called(p: Emission) as list<int> := helper_call(p, "raise_text", raising_function) + UNREACHABLE
-# A helper raises a message.
-raised(message: text, p: Emission) as list<int> := text_literal(message, p.m).instructions + raise_called(p)
+# A helper raises a message: one for each message, so what may raise it stays small enough for a compiler to inline.
+raised(message: text, p: Emission) as list<int> := helper_call(p, "raise ${message}", q => added_function(q.m, [], [], [], text_literal(message, q.m).instructions + raise_called(q))) + UNREACHABLE
 # A raise joins a message and the text given by the code `ending`.
 raised_with(message: text, ending: list<int>, p: Emission) as list<int> := {
 	full_message = text_literal(message, p.m).instructions + ending + runtime_call(p, TEXT_JOINING)
