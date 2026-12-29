@@ -1018,7 +1018,7 @@ overloads_checked(running: list<Signature>, declared: list<Signature>, library: 
 		if signature.kind == DefinitionKind.Function and words.has(signature.name) and not (own.contains(signature.name) or has_fact(signature.definer, DERIVED) or (signature.parameters + [signature.result]).any(type => mentions_type(type, own))) {
 			kept = TYPE_WORDS.contains(signature.name) or running.any(each => each.key == signature.key)
 			word = words[signature.name].map(word => reached(word, s)).find(word => if kept then taken_alike(word, reached(signature, s), s) else loses_to(word, reached(signature, s), s)) ?? continue
-			refused(signature.definer, "${signature.name} is a function every program has, ${written_at(word, s)}, which takes these types already: give this one another name, or take a type the program declares, `${signature.name}(s: Ship) := …`")
+			refused(signature.definer, "${signature.name} is a function every program has, ${written_at(word, s)}, which takes these types already: give this one another name, or its parameters types no ${signature.name} takes yet, `${signature.name}(s: Ship) := …`")
 		}
 	}
 }

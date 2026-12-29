@@ -32,6 +32,11 @@ check("a block given to a block parameter runs by its call", ran("block_paramete
 # a program adds to a function every program has only where none of its definitions takes the types already
 # (wiki/function.md; own-type-overloads B, user 2026-11-23): missing(x: T?) takes an int? already
 check("a function every program has, redefined for types it takes already, is refused at the definition", matches_of(ran("own_missing", "missing(x: int?) := no\nmissing(3)"), "line 1:1: missing is a function every program has").join("\n"), "line 1:1: missing is a function every program has")
+check("and the refusal says that other parameter types do", matches_of(ran("own_add", "add(a, b) := a + b\nprint(add(1, 2))"), "or its parameters types no add takes yet").join("\n"), "or its parameters types no add takes yet")
+check("which they do", ran("own_add_typed", "add(a: int, b: int): int := a + b\nprint(add(1, 2))"), "3")
+# any before a value is the type any (wiki/list.md "all xs in t" asks of the items)
+check("any xs in t is refused naming both readings", matches_of(ran("any_in", "xs = [1, 2]\nprint(any xs in [2, 3])"), "write xs.any\\(x => x in t\\) for one of the items, any\\(xs\\) in t for the whole value").join("\n"), "write xs.any(x => x in t) for one of the items, any(xs) in t for the whole value")
+check("and each of them works", ran("any_in_written", "xs = [1, 2]\nprint(xs.any(x => x in [2, 3]))\nprint(any(xs) in [[1, 2], [3]])"), "yes\nyes")
 # nat is the library's type and an int: a call of odd(2) would be the library's
 check("a function every program has, redefined for a library type of its parameter's kind, is refused at the definition", matches_of(ran("own_odd", "odd(n: nat) as bool := yes\nprint odd(2)"), "line 1:1: odd is a function every program has").join("\n"), "line 1:1: odd is a function every program has")
 # a function every program has, defined anew giving the program's own type, is its own overload, chosen by the type expected
