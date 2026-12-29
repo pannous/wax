@@ -100,7 +100,7 @@ theorem Quantifies.seen {objects others : List Object} {id : Int} {binder : Stri
   let ⟨address, is, there⟩ := h; ⟨address, is, sees there (by nofun)⟩
 /-- What each constant the checker keeps once is; a check begins when all of them are kept. -/
 structure Constants (objects : List Object) (shared : List (String × Value)) : Prop where
-  none : ∃ value, shared.lookup (shared% "ZERO" ∈ "divided (Magnitude, Magnitude) -> Division") = some value ∧ Whole objects 0 value
+  none : ∃ value, shared.lookup (shared% "ZERO () -> Magnitude" ∈ "ZERO () -> Magnitude") = some value ∧ Whole objects 0 value
   one : ∃ value, shared.lookup (shared% "ONE () -> Magnitude" ∈ "ONE () -> Magnitude") = some value ∧ Whole objects 1 value
   largest : ∃ value, shared.lookup (shared% "LARGEST_MAGNITUDE () -> Magnitude" ∈ "LARGEST_MAGNITUDE () -> Magnitude") = some value ∧ Whole objects 9223372036854775807 value
   power : ∃ value, shared.lookup (shared% "POWER_LARGEST () -> Magnitude" ∈ "POWER_LARGEST () -> Magnitude") = some value ∧ Whole objects 16777216 value

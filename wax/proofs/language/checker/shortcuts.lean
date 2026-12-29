@@ -25,6 +25,12 @@ theorem Stands.one_kept {objects : List Object} (h : Stands world types s object
   refine ⟨one, single, fun state shares locals others post => ?_⟩
   refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
   straight [shares, kept_there]
+theorem Stands.zero_kept {objects : List Object} (h : Stands world types s objects) : ∃ nought, Whole (s.seen objects) 0 nought ∧ ∀ (state : State), state.globals = s.shared → ∀ (locals : List (String × Value)) (others : List Object) post,
+    Calls exported (key% "ZERO () -> Magnitude") [] (State.mk locals state.globals others state.world) post ↔ post (.value nought) (State.mk locals state.globals others state.world) := by
+  obtain ⟨nought, kept_there, zero⟩ := h.constants.none
+  refine ⟨nought, zero, fun state shares locals others post => ?_⟩
+  refine Calls.gives (Calls.of_does (function := _) (by known) (by rfl) ?_) post
+  straight [shares, kept_there]
 theorem raised_comes {x k : Nat} {one : Value} {state : State} (h : Stands world types s state.objects) (shares : state.globals = s.shared) (first : Whole (s.seen state.objects) x one) :
     Calls exported (key% "raised (Magnitude, int) -> Magnitude") [one, .int k] state (Comes world types s state (SizeOf (x ^ k))) := by
   obtain ⟨unit, single, kept_⟩ := h.one_kept
@@ -35,10 +41,9 @@ theorem raised_comes {x k : Nat} {one : Value} {state : State} (h : Stands world
 /-- What a division gives: a record of the quotient and the rest. -/
 def Parts (x y : Nat) (_ : List Term) (objects : List Object) (value : Value) : Prop := ∃ address quotient rest, value = .object address ∧ objects[address]? = some (.record "Division" [("quotient", quotient), ("rest", rest)]) ∧
   Whole objects (x / y) quotient ∧ Whole objects (x % y) rest
-theorem divided_comes {x y : Nat} {one two : Value} {state : State} (h : Stands world types s state.objects) (shares : state.globals = s.shared) (first : Whole (s.seen state.objects) x one) (second : Whole (s.seen state.objects) y two) (some_divisor : 0 < y) :
+theorem divided_comes {x y : Nat} {one two : Value} {state : State} (h : Stands world types s state.objects) (first : Whole (s.seen state.objects) x one) (second : Whole (s.seen state.objects) y two) (some_divisor : 0 < y) :
     Calls exported (key% "divided (Magnitude, Magnitude) -> Division") [one, two] state (Comes world types s state (Parts x y)) := by
-  obtain ⟨nought, kept_there, zero⟩ := h.constants.none
-  refine (divided_makes state (first.seen hide_sees) (second.seen hide_sees) some_divisor (by rw [shares]; exact kept_there) (zero.seen hide_sees)).then ?_
+  refine (divided_makes state (first.seen hide_sees) (second.seen hide_sees) some_divisor).then ?_
   rintro (_ | _ | _ | _ | _ | _ | _ | _) _ given <;> first | exact given.elim | trivial | skip
   obtain ⟨more, quotient, rest, address, rfl, rfl, is⟩ := given
   obtain ⟨record, a, b⟩ := is (s.seen state.objects) (by simp [Site.seen, hide])
@@ -152,8 +157,8 @@ theorem shortcut_comes {counting : Counting} {shortcut : Shortcut} {a b : Nat} {
   have hy : Whole (s.seen objects2) b (.object right) := held2
   have ha : Whole objects2 a (.object left) := hx.seen hide_sees
   have hb : Whole objects2 b (.object right) := hy.seen hide_sees
-  obtain ⟨nought, zero_kept, zero⟩ := h.constants.none
-  rw [← shares] at zero_kept
+  obtain ⟨nought, zero, zero_kept⟩ := h.zero_kept
+  have zero_kept := zero_kept state shares
   have tells := tells.seen since.sees
   clear held1 held2 since1 since2
   have finish : ∀ {n : Nat} {value : Value} {now : State} {types' : List Term}, now.globals = s.shared → Since world types2 s objects2 types' now.objects → Whole (s.seen now.objects) n value → (∀ result : Term, result.count = some n → shortcut.Gives counting world.signs a b result) →
@@ -187,7 +192,7 @@ theorem shortcut_comes {counting : Counting} {shortcut : Shortcut} {a b : Nat} {
     rintro _ _ ⟨rfl, rfl⟩
     straight [↓(at_most _ _).calls, (standing_least a b).1]
     refine ⟨fun low => ?_, fun high => ?_⟩
-    · straight [zero_kept]
+    · straight [↓zero_kept]
       ending finish (n := 0) (now := State.mk _ _ _ _) (by exact shares) (by exact here) (by exact zero) fun _ is => .difference (by rw [is]; congr 1; omega)
       rintro value _ ⟨types4, objects4, rfl, done⟩
       exact ⟨types4, _, rfl, done⟩
@@ -223,11 +228,11 @@ theorem shortcut_comes {counting : Counting} {shortcut : Shortcut} {a b : Nat} {
     rintro _ _ ⟨rfl, rfl⟩
     straight []
     refine ⟨fun none => ?_, fun some_ => ?_⟩
-    · straight [zero_kept]
+    · straight [↓zero_kept]
       ending finish (n := 0) (now := State.mk _ _ _ _) (by exact shares) (by exact here) (by exact zero) fun _ is => .quotient (by rw [is, none, Nat.div_zero])
       rintro value _ ⟨types4, objects4, rfl, done⟩
       exact ⟨types4, _, rfl, done⟩
-    · onward divided_comes (state := State.mk _ _ _ _) (by exact h) (by exact shares) (by exact hx) (by exact hy) (by omega)
+    · onward divided_comes (state := State.mk _ _ _ _) (by exact h) (by exact hx) (by exact hy) (by omega)
       rintro value _ ⟨types3, objects3, rfl, since3, address, quotient, rest, rfl, record, held3, held4⟩
       straight [part_is (hide_sees record (by nofun)), List.lookup]
       ending finish (now := State.mk _ _ _ _) (by exact shares) (by exact since3) (by exact held3) fun _ is => .quotient is
@@ -242,7 +247,7 @@ theorem shortcut_comes {counting : Counting} {shortcut : Shortcut} {a b : Nat} {
     · ending finish (n := a) (now := State.mk _ _ _ _) (by exact shares) (by exact here) (by exact hx) fun _ is => .rest (by rw [is, none, Nat.mod_zero])
       rintro value _ ⟨types4, objects4, rfl, done⟩
       exact ⟨types4, _, rfl, done⟩
-    · onward divided_comes (state := State.mk _ _ _ _) (by exact h) (by exact shares) (by exact hx) (by exact hy) (by omega)
+    · onward divided_comes (state := State.mk _ _ _ _) (by exact h) (by exact hx) (by exact hy) (by omega)
       rintro value _ ⟨types3, objects3, rfl, since3, address, quotient, rest, rfl, record, held3, held4⟩
       straight [part_is (hide_sees record (by nofun)), List.lookup]
       ending finish (now := State.mk _ _ _ _) (by exact shares) (by exact since3) (by exact held4) fun _ is => .rest is

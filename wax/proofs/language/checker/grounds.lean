@@ -222,7 +222,7 @@ theorem Setting.Good.fewer {between : List (Nat × Object)} (h : s.Good (between
   · simp only [Setting.own, List.any_append, Bool.or_eq_true] at own ⊢; exact own.elim .inl fun is => .inr (.inr is)
   · have := h.listing.1; rw [List.append_assoc, List.map_append] at this; exact (List.nodup_append.mp this).2.1
 /-- The constants an environment asks for. -/
-def ground_keys : List String := [shared% "TEXT_ROWS" ∈ "row_step (Checker, text, list<Term>) -> Term?", shared% "ZERO" ∈ "divided (Magnitude, Magnitude) -> Division", shared% "ONE () -> Magnitude" ∈ "ONE () -> Magnitude", shared% "LARGEST_MAGNITUDE () -> Magnitude" ∈ "LARGEST_MAGNITUDE () -> Magnitude",
+def ground_keys : List String := [shared% "TEXT_ROWS" ∈ "row_step (Checker, text, list<Term>) -> Term?", shared% "ZERO () -> Magnitude" ∈ "ZERO () -> Magnitude", shared% "ONE () -> Magnitude" ∈ "ONE () -> Magnitude", shared% "LARGEST_MAGNITUDE () -> Magnitude" ∈ "LARGEST_MAGNITUDE () -> Magnitude",
   shared% "POWER_LARGEST () -> Magnitude" ∈ "POWER_LARGEST () -> Magnitude", shared% "PROP () -> Term" ∈ "PROP () -> Term", shared% "TYPE_LEVEL () -> Level" ∈ "TYPE_LEVEL () -> Level", shared% "QUOTIENT_LEVELS () -> list<text>" ∈ "QUOTIENT_LEVELS () -> list<text>", shared% "FOR_M () -> Quantified" ∈ "FOR_M () -> Quantified", shared% "FOR_N () -> Quantified" ∈ "FOR_N () -> Quantified",
   shared% "INT_CASES () -> list<text>" ∈ "INT_CASES () -> list<text>"]
 theorem Setting.Good.shares {key : String} {value : Value} (apart : ∀ other ∈ ground_keys, other ≠ key) (h : s.Good beside globals objects) : s.Good beside (replaced key value globals) objects := by

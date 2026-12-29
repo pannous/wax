@@ -3,24 +3,18 @@ import handles
 namespace Language.Kernel.Runtime
 open Language.Forms
 set_option maxRecDepth 100000
-/-- The ints the program keeps, and the 0 its functions share. -/
-def Numbering (state : State) (bigs : List Int) : Prop := ∃ list places values buckets zero, Keeping state bigs list places values buckets ∧
-  state.globals.lookup (shared% "ZERO") = some zero ∧ Whole state.objects 0 zero (· ∉ list :: places :: buckets)
+/-- The ints the program keeps. -/
+def Numbering (state : State) (bigs : List Int) : Prop := ∃ list places values buckets, Keeping state bigs list places values buckets
 /-- What a word on ints of any size leaves: the result, every int kept before in its place, at most one more. -/
 def Computed (state : State) (bigs : List Int) (n : Int) : Post := fun outcome after => ∃ value more, outcome = .value value ∧ Numbering after (bigs ++ more) ∧ (∀ m ∈ more, m = n) ∧ Stands (bigs ++ more) n value ∧
   Shares state after ∧ after.world = state.world
 section
 variable {state now : State} {bigs : List Int} {n a b : Int} {va vb : Value}
 theorem Numbering.grown (h : Numbering state bigs) (more : state.objects <+: now.objects) (globals : now.globals = state.globals) : Numbering now bigs := by
-  obtain ⟨list, places, values, buckets, zero, keeping, zero_is, whole⟩ := h
-  refine ⟨list, places, values, buckets, zero, keeping.grown more globals, globals ▸ zero_is, ?_⟩
-  obtain ⟨added, is⟩ := more
-  exact is ▸ whole.later added
-theorem Numbering.zero_kept (h : Numbering state bigs) : ZeroKept state := by
-  obtain ⟨_, _, _, _, zero, _, zero_is, whole⟩ := h
-  exact ⟨zero, zero_is, whole.anywhere⟩
+  obtain ⟨list, places, values, buckets, keeping⟩ := h
+  exact ⟨list, places, values, buckets, keeping.grown more globals⟩
 theorem Numbering.holds (h : Numbering state bigs) (few : bigs.length < 2 ^ 29) (stands : Stands bigs n va) : Holds state n va := by
-  obtain ⟨list, _, values, _, _, keeping, _⟩ := h
+  obtain ⟨list, _, values, _, keeping⟩ := h
   refine stands.imp id fun ⟨place, is, there⟩ => ?_
   obtain ⟨big, here, _, signed⟩ := keeping.each place n there
   have count_is := keeping.length
@@ -29,30 +23,14 @@ theorem Numbering.holds (h : Numbering state bigs) (few : bigs.length < 2 ^ 29) 
 theorem computed {value : Value} (numbering : Numbering state bigs) (few : bigs.length < 2 ^ 29) (more : state.objects <+: now.objects) (globals : now.globals = state.globals) (world : now.world = state.world)
     {fresh : Nat} (later : state.objects.length ≤ fresh) (is : Counted now.objects n value (fresh ≤ ·)) (fits : Fits n.natAbs) (locals : List (String × Value)) :
     Calls inWords (key% "int_of (Big) -> int") [value] now fun outcome after => called outcome ≠ .deeper ∧ Computed state bigs n (called outcome) { after with locals := locals } := by
-  obtain ⟨list, places, values, buckets, zero, keeping, zero_is, whole⟩ := numbering
+  obtain ⟨list, places, values, buckets, keeping⟩ := numbering
   obtain ⟨negative, size, signed, size_is⟩ := is
   obtain ⟨b, _, rfl, _, _⟩ := id signed
   have own := keeping.own
   have grown := keeping.grown more globals
   refine (int_of_is grown few (signed.among fun list _ late held => by have := (own _ held).1; omega) size_is (by rw [← size_is, size_of] at fits; exact fits)).then ?_
   rintro outcome after ⟨word, extra, values', buckets', rfl, keeping', few', stands, globals', world', stays, old⟩
-  refine ⟨nofun, word, extra, rfl, ⟨list, places, values', buckets', zero, keeping'.grown (List.prefix_refl _) rfl, (globals' _ (by decide) (by decide)).trans (globals ▸ zero_is), ?_⟩, few', stands, (Shares.same globals).trans globals', world'.trans world⟩
-  obtain ⟨limbs, ⟨address, inner, rfl, record, there, apart⟩, rest⟩ := whole
-  obtain ⟨added, grown_is⟩ := more
-  have record' : now.objects[address]? = _ := grown_is ▸ kept added record
-  have there' : now.objects[inner]? = _ := grown_is ▸ kept added there
-  refine ⟨limbs, ⟨address, inner, rfl, stays _ _ record' fun held => ?_, stays _ _ there' apart, fun held => ?_⟩, rest⟩
-  · obtain ⟨_, items, is⟩ := own _ held
-    rw [is] at record; cases record
-  · have low := (List.getElem?_eq_some_iff.mp there).1
-    have : state.objects.length ≤ now.objects.length := by rw [← grown_is]; simp
-    simp only [List.mem_cons, not_or] at held apart
-    rcases held with is | is | held
-    · exact apart.1 is
-    · exact apart.2.1 is
-    · rcases old _ held with held | late
-      · exact apart.2.2 held
-      · omega
+  exact ⟨nofun, word, extra, rfl, ⟨list, places, values', buckets', keeping'.grown (List.prefix_refl _) rfl⟩, few', stands, (Shares.same globals).trans globals', world'.trans world⟩
 theorem Signed.counted {objects : List Object} {value : Value} (h : Signed objects (n < 0) n.natAbs value) : Counted objects n value := ⟨_, _, h, by simp only [signed, decide_eq_true_eq]; split <;> omega⟩
 set_option hygiene false in
 /-- Reads both operands of a word on two ints: their signs and sizes, `xs` and `ys`, beside the new objects `m1` and `m2`. -/
@@ -127,7 +105,7 @@ variable (some_b : b ≠ 0) (afits : Fits (a.natAbs * 1000000000)) (bfits : Fits
 include some_b afits bfits
 theorem carried_quotient_is : Calls inWords (key% "carried_quotient (int, int) -> int") [va, vb] state (Computed state bigs (a.tdiv b)) := by
   reads_both
-  refine Calls.new (truncated_is (n := a) (m := b) (by exact (xs.later m2).counted) (by exact ys.counted) some_b (Numbering.zero_kept (numbering.grown (by exact ⟨m1 ++ m2, by simp⟩) (by rfl))) afits bfits) ?_
+  refine Calls.new (truncated_is (n := a) (m := b) (by exact (xs.later m2).counted) (by exact ys.counted) some_b afits bfits) ?_
   rintro _ m3 ⟨pair, quotient, rest, rfl, there, is, _⟩
   obtain ⟨_, _, ⟨_, _, rfl, _⟩, _⟩ := id is
   limbs_do []
@@ -138,7 +116,7 @@ theorem carried_quotient_is : Calls inWords (key% "carried_quotient (int, int) -
   · simp
 theorem carried_remainder_is : Calls inWords (key% "carried_remainder (int, int) -> int") [va, vb] state (Computed state bigs (a.tmod b)) := by
   reads_both
-  refine Calls.new (truncated_is (n := a) (m := b) (by exact (xs.later m2).counted) (by exact ys.counted) some_b (Numbering.zero_kept (numbering.grown (by exact ⟨m1 ++ m2, by simp⟩) (by rfl))) afits bfits) ?_
+  refine Calls.new (truncated_is (n := a) (m := b) (by exact (xs.later m2).counted) (by exact ys.counted) some_b afits bfits) ?_
   rintro _ m3 ⟨pair, quotient, rest, rfl, there, _, is⟩
   obtain ⟨_, _, ⟨_, _, rfl, _⟩, _⟩ := id is
   limbs_do []

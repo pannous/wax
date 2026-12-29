@@ -14,7 +14,7 @@ SMALL_LIMIT := 1 << SMALL_BITS
 # A magnitude stores its lowest limb first and has no leading zero limb; zero has no limbs.
 class Magnitude { limbs: list<int> }
 
-ZERO: Magnitude = Magnitude([])
+ZERO: Magnitude := Magnitude([])
 ONE: Magnitude := Magnitude([1])
 is_zero(m: Magnitude) as bool := m.limbs is empty
 trimmed(limbs: list<int>) as Magnitude := {
@@ -97,7 +97,7 @@ divided(a: Magnitude, b: Magnitude) as Division := {
 	divisor = product(b, scale)
 	top = #divisor.limbs
 	limbs: list<int> = []
-	rest = ZERO
+	rest = Magnitude([])
 	for next in product(a, scale).limbs.reverse() {
 		rest = trimmed([next] + rest.limbs)
 		guess = min((limb(rest, top) * LIMB + limb(rest, top - 1)) ÷ divisor.limbs.last, LIMB - 1)
@@ -121,10 +121,10 @@ padded_limb(part: int) as text := {
 # magnitude_of_digits returns the magnitude spelled by decimal digits, with nine digits per limb from the right.
 magnitude_of_digits(written: text) as Magnitude := {
 	limbs: list<int> = []
-	stop = #written
+	stop = byte_count(written)
 	while stop > 0 {
 		start = max(0, stop - LIMB_DIGITS)
-		limbs.add(int(written[start: stop]))
+		limbs.add(int(bytes_between(written, start, stop)))
 		stop = start
 	}
 	trimmed(limbs)

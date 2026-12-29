@@ -48,22 +48,24 @@ theorem Answered.said {state : State} {questions : List (Form × Bool)} (h : Ans
       · exact .inr ⟨.later (.cons ends .nil) stops, ended.next passed⟩
     · exact ⟨_, events, seen, .inr ⟨(ends.stops nofun).here, ended.of_more⟩⟩
 
+/-- The variables the program makes before its first question. -/
+abbrev variables_made : Nat := 2
 /-- The program's statements past the variables it makes. -/
-abbrev says : Form := .block (exported.statements.drop 3)
+abbrev says : Form := .block (exported.statements.drop variables_made)
 def answers : List Bool := [true, true, false, true, true, true]
 /-- What the statement at this place asks. -/
 def question (place : Nat) : Form := match exported.statements[place]? with
   | some (.call _ [q]) => q
   | _ => .nothing
 /-- What the program asks, and the answers. -/
-def asks : List (Form × Bool) := answers.zipIdx.map fun (b, done) => (question (done + 3), b)
+def asks : List (Form × Bool) := answers.zipIdx.map fun (b, done) => (question (done + variables_made), b)
 /-- What working out so many questions leaves. -/
 def asked (kept : List Int) : Nat → State
   | 0 => fresh {}
-  | done + 1 => (run (onMachine kept) 400 (asked kept done) (question (done + 3))).1
+  | done + 1 => (run (onMachine kept) 400 (asked kept done) (question (done + variables_made))).1
 theorem says_is : says = .block (prints_all asks) := by computed
 /-- A question answered as its forms run. -/
-abbrev AnswerIs (kept : List Int) (done : Nat) (b : Bool) : Prop := ∀ world, run (onMachine kept) 400 ((asked kept done).on world) (question (done + 3)) = ((asked kept (done + 1)).on world, .value (.truth b))
+abbrev AnswerIs (kept : List Int) (done : Nat) (b : Bool) : Prop := ∀ world, run (onMachine kept) 400 ((asked kept done).on world) (question (done + variables_made)) = ((asked kept (done + 1)).on world, .value (.truth b))
 theorem first_answered : AnswerIs kept 0 true := fun world => by computed
 theorem second_answered : AnswerIs kept 1 true := fun world => by computed
 theorem third_answered : AnswerIs kept 2 false := fun world => by computed
