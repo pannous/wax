@@ -286,6 +286,7 @@ text(n: int) as text := if not small(n) then big_text(n) else if n < 0 then "-" 
    `1 + "x"` is "1x" (wiki/string.md); a text that spells a number joins too, with a hint that it does, since `"5" + 3`
    might have meant 8: once a run, so a loop joining such texts says it once */
 +(t: text, x: T) as text := number_spelled_noted(t) + text(x)
++(t: text, f: function) as text := raise("a function is no text: call it to join what it gives")
 +(n: int, t: text) as text := text(n) + number_spelled_noted(t)
 +(x: float, t: text) as text := text(x) + number_spelled_noted(t)
 number_spelled_hinted = no
