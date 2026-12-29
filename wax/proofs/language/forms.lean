@@ -232,10 +232,8 @@ def pastText : String := "a byte past a text's end"
 /-- The 64-bit word of an int is said to hold it where the int needs no more than 63 bits, its sign one of them. -/
 def pastWord : String := "an int past a machine's word, or a word where an int is asked"
 def pastMemory : String := "a place past the end of the memory"
-/-- The operation that stands for the body of a function left out: nothing is said of a run that comes to it. -/
-def leftOut : String := "a function left out"
 /-- What the library makes a text with and shares its bytes by. A text of the forms never changes and has no place, so they give these no meaning. -/
-def unmeant : List String := ["array.new_default", "array.set", "array.copy", "ref.eq", leftOut]
+def unmeant : List String := ["array.new_default", "array.set", "array.copy", "ref.eq"]
 def noMeaning : String := "an operation the forms give no meaning to"
 def inWord (n : Int) : Bool := -2 ^ 62 ≤ n ∧ n < 2 ^ 62
 /-- What a machine's word says as a number: an int, or a word that is none. -/
@@ -298,6 +296,7 @@ def of_word : String → List Value → Outcome
   | "int.text", [.int a] => if inWord a then .value (.text (toString a)) else .stuck pastWord
   | "int.reinterpret_i64", [.int a] => .value (.int a)
   | "int.reinterpret_i64", [.bare a] => .value (.bare a)
+  | "int.of_i64", [.int a] => if inWord a then .value (.int a) else .stuck pastWord
   /- a code point is the lower half of its int's word -/
   | "i32.wrap_i64", [.int a] | "i64.extend_i32_u", [.int a] => if 0 ≤ a ∧ a < 2 ^ 32 then .value (.int a) else .stuck pastWord
   | "text.view", [.text a, .int start, .int stop] => match viewed a start stop with
@@ -416,8 +415,8 @@ def inside : String → List Value → Bool
   | "int.div", [.int a, .int b] => inWord a ∧ inWord b ∧ inWord (a.tdiv b)
   | "int.rem", [.int a, .int b] | "int.lt", [.int a, .int b] | "int.le", [.int a, .int b] | "int.gt", [.int a, .int b] | "int.ge", [.int a, .int b]
   | "int.and", [.int a, .int b] | "int.or", [.int a, .int b] | "int.xor", [.int a, .int b] => inWord a ∧ inWord b
-  /- of what the program shares with the host nothing is said in words alone, nor of an int as a text -/
-  | "int.text", _ | "i32.load", _ | "i32.store", _ | "i32.store8", _ | "memory_held", _ | "fd_write", _ | "proc_exit", _ => false
+  /- of what the program shares with the host nothing is said in words alone -/
+  | "i32.load", _ | "i32.store", _ | "i32.store8", _ | "memory_held", _ | "fd_write", _ | "proc_exit", _ => false
   | _, _ => true
 /-- The operations bit by bit: of them nothing is said past the machine's own instruction. -/
 def bitwise : List String := ["int.and", "int.or", "int.xor", "int.shl", "int.shr"]
@@ -434,11 +433,6 @@ def Program.operate (program : Program) (state : State) (name : String) (values 
   if program.outgrown state name values then (state, .stuck unsaid) else state.operate name values
 /-- The program on a machine, or in its words alone. -/
 def Program.within (program : Program) (room : Room) : Program := { program with room }
-/-- The program with these functions left out. -/
-def Program.without (program : Program) (keys : List String) : Program :=
-  { program with functions := program.functions.map fun function => if keys.contains function.key then { function with body := .prim leftOut [] } else function }
-
-theorem Program.without_none (program : Program) : program.without [] = program := by simp [Program.without]
 
 /-- What a `try` takes of an ending: a raised text. -/
 def Outcome.caught : Outcome → Option Value
@@ -774,46 +768,17 @@ theorem runAll_within (whole part : State → Form → State × Outcome)
       rw [ih state' this]
     · rfl
 
-theorem function_without (program : Program) (keys : List String) (key : String) :
-    (program.without keys).function key = (program.function key).map fun function => if keys.contains function.key then { function with body := .prim leftOut [] } else function := by
-  show List.find? _ (List.map _ _) = _
-  rw [List.find?_map]
-  congr 2
-  funext function
-  show ((if _ then _ else _ : Function).key == key) = _
-  split <;> rfl
-/-- A function's run is that of its body with some functions left out, where that says something, if every form's is so. -/
-theorem called_within (program : Program) (keys : List String) (room : Room) (machine : room ≠ .endless) (depth : Nat)
-    (same : ∀ state form, (run ((program.without keys).within room) depth state form).2 ≠ .stuck unsaid → run program depth state form = run ((program.without keys).within room) depth state form)
-    {key : String} {function : Function} (known : program.function key = some function) :
-    ∃ other, ((program.without keys).within room).function key = some other ∧ other.parameters = function.parameters ∧
-      ∀ state, (run ((program.without keys).within room) depth state other.body).2 ≠ .stuck unsaid → run program depth state function.body = run ((program.without keys).within room) depth state other.body := by
-  refine ⟨_, (function_without program keys key).trans (by rw [known]; rfl), ?_⟩
-  dsimp only
-  split
-  · refine ⟨rfl, fun state said => ?_⟩
-    cases depth with
-    | zero => rfl
-    | succ depth => exact absurd (by
-        show (run _ (depth + 1) state (.prim leftOut [])).2 = _
-        have much : ((program.without keys).within room).outgrown state leftOut [] = true := by
-          cases room with
-          | endless => exact absurd rfl machine
-          | _ => rfl
-        simp only [run, runAll, Program.operate, much, ite_true]) said
-  · exact ⟨rfl, fun state => same state _⟩
-/-- What the program does in little room, some functions left out, it does in any, but where nothing is said of the run. -/
-theorem run_within (program : Program) (whole : program.room = .endless) (keys : List String) (room : Room) (machine : room ≠ .endless) (depth : Nat) : ∀ state form,
-    (run ((program.without keys).within room) depth state form).2 ≠ .stuck unsaid → run program depth state form = run ((program.without keys).within room) depth state form := by
+/-- What the program does in little room it does in any, but where nothing is said of the run. -/
+theorem run_within (program : Program) (whole : program.room = .endless) (room : Room) (depth : Nat) : ∀ state form,
+    (run (program.within room) depth state form).2 ≠ .stuck unsaid → run program depth state form = run (program.within room) depth state form := by
   induction depth with
   | zero => intro state form _; rfl
   | succ depth ih =>
-    have all := fun state forms => runAll_within (run program depth) (run ((program.without keys).within room) depth) ih forms state
-    have none_found : ∀ {key}, program.function key = none → ((program.without keys).within room).function key = none := fun {key} none => (function_without program keys key).trans (by rw [none]; rfl)
-    have found := fun {key function} => called_within program keys room machine depth ih (key := key) (function := function)
+    have all := fun state forms => runAll_within (run program depth) (run (program.within room) depth) ih forms state
+    have found : ∀ key, (program.within room).function key = program.function key := fun _ => rfl
     intro state form h
-    rw [run.eq_def program (depth + 1), run.eq_def ((program.without keys).within room) (depth + 1)]
-    rw [run.eq_def ((program.without keys).within room) (depth + 1)] at h
+    rw [run.eq_def program (depth + 1), run.eq_def (program.within room) (depth + 1)]
+    rw [run.eq_def (program.within room) (depth + 1)] at h
     cases form <;> dsimp only at h ⊢
     case shared key => 
       cases there : state.globals.lookup key with
@@ -849,34 +814,31 @@ theorem run_within (program : Program) (whole : program.room = .endless) (keys :
       cases there : state.globals.lookup key <;> simp only [there] at h ⊢
       rw [ih]; intro e; apply h; split <;> simp_all
     case apply function arguments =>
-      have a : (runAll (run ((program.without keys).within room) depth) state (function :: arguments)).2 ≠ .inr (.stuck unsaid) := by
+      have a : (runAll (run (program.within room) depth) state (function :: arguments)).2 ≠ .inr (.stuck unsaid) := by
         intro e; apply h; split <;> simp_all
       rw [all _ _ a]
+      simp only [found] at h ⊢
       split at h
       · simp_all
-      · next key _ _ _ =>
-        cases known : program.function key with
-        | none => simp only [none_found known]
-        | some function =>
-          obtain ⟨other, is_other, same, goes⟩ := found known
-          simp only [is_other, same] at h ⊢
-          split at h
+      · split at h
+        · simp_all
+        · split at h
           · next fits =>
             simp only [ite_eq_left fits]
-            rw [goes _ fun e => h (by simp only [e, called])]
+            rw [ih _ _ fun e => h (by simp only [e, called])]
           · next unfit => simp only [ite_eq_right unfit]
       · simp_all
     case get subject field =>
       rw [ih]; intro e; apply h; split <;> simp_all
     case fits subject patterns results =>
-      have c : (run ((program.without keys).within room) depth state subject).2 ≠ .stuck unsaid := by
+      have c : (run (program.within room) depth state subject).2 ≠ .stuck unsaid := by
         intro e; apply h; split <;> simp_all
       rw [ih _ _ c]
       split at h
       · split at h <;> simp_all
       · simp_all
     case tried body key handler =>
-      have b : (run ((program.without keys).within room) depth state body).2 ≠ .stuck unsaid := by
+      have b : (run (program.within room) depth state body).2 ≠ .stuck unsaid := by
         intro e; apply h; rw [e]; dsimp only [Outcome.caught]; exact e
       rw [ih _ _ b]
       split at h
@@ -887,17 +849,17 @@ theorem run_within (program : Program) (whole : program.room = .endless) (keys :
     case give value =>
       rw [ih]; intro e; apply h; split <;> simp_all
     case choose condition yes no =>
-      have c : (run ((program.without keys).within room) depth state condition).2 ≠ .stuck unsaid := by
+      have c : (run (program.within room) depth state condition).2 ≠ .stuck unsaid := by
         intro e; apply h; split <;> simp_all
       rw [ih _ _ c]
       split at h <;> simp_all
     case count key limit body =>
-      have c : (run ((program.without keys).within room) depth state limit).2 ≠ .stuck unsaid := by
+      have c : (run (program.within room) depth state limit).2 ≠ .stuck unsaid := by
         intro e; apply h; split <;> simp_all
       rw [ih _ _ c]
       split at h
       · next limit is =>
-        by_cases enough : ((program.without keys).within room).counts limit
+        by_cases enough : (program.within room).counts limit
         · simp only [ite_eq_left enough] at h
           simp only [ite_eq_left (show program.counts limit from ⟨enough.1, by rw [whole]; nofun⟩), ite_eq_left enough]
           exact ih _ _ h
@@ -906,33 +868,31 @@ theorem run_within (program : Program) (whole : program.room = .endless) (keys :
       · simp_all
       · simp_all
     case loop condition body =>
-      have c : (run ((program.without keys).within room) depth state condition).2 ≠ .stuck unsaid := by
+      have c : (run (program.within room) depth state condition).2 ≠ .stuck unsaid := by
         intro e; apply h; split <;> simp_all
       rw [ih _ _ c]
       split at h
       · simp_all
       · next state' found =>
-        have b : (run ((program.without keys).within room) depth state' body).2 ≠ .stuck unsaid := by
+        have b : (run (program.within room) depth state' body).2 ≠ .stuck unsaid := by
           intro e; apply h; simp only [e, roundEnds]
         simp only [ih _ _ b]
         split at h <;> simp_all
       · simp_all
       · simp_all
     case call key arguments =>
-      have a : (runAll (run ((program.without keys).within room) depth) state arguments).2 ≠ .inr (.stuck unsaid) := by
+      have a : (runAll (run (program.within room) depth) state arguments).2 ≠ .inr (.stuck unsaid) := by
         intro e; apply h; split <;> simp_all
       rw [all _ _ a]
+      simp only [found] at h ⊢
       split at h
       · simp_all
-      · cases known : program.function key with
-        | none => simp only [none_found known]
-        | some function =>
-          obtain ⟨other, is_other, same, goes⟩ := found known
-          simp only [is_other, same] at h ⊢
-          split at h
+      · split at h
+        · simp_all
+        · split at h
           · next fits =>
             simp only [ite_eq_left fits]
-            rw [goes _ fun e => h (by simp only [e, called])]
+            rw [ih _ _ fun e => h (by simp only [e, called])]
           · next unfit => simp only [ite_eq_right unfit]
 
 /-- What a function called with these values in this state does: at some depth its call ends so, leaving that state. -/
