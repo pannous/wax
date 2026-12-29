@@ -68,10 +68,12 @@ pending_resumed(waits: list<Pending>, s: TypingState, late: bool = no) := {
 	waits.extend(asked)
 	s.waiting = waited
 }
-# a proof asked of the provers: a `by` or a chain of equal steps
+# a proof standing as one of another member of its family (fits.wax converted): a block of it alone, of the type wanted
+is_carried(n: Node) as bool := match n { Block([proof]) => in_prop(value_type(n)) and value_type(proof) != value_type(n); _ => no }
+# a proof asked of the provers: a `by`, a chain of equal steps or a proof fitted to another value
 asks_proof(n: Node) as bool := match n {
 	Call(called, parts) => PROOF_SPELLINGS.any(word => question_word(called, word))
-	_ => no
+	_ => is_carried(n)
 }
 /* a waiting node read once more under the answers typing found since it waited: its parts' types and its Γ's locals'
    alike, so `marks = []` read in a loop is the list of the item type its `+=` answered (M6); a whole body that

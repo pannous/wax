@@ -320,8 +320,6 @@ value_checked(given: list<Term>) as Term? := if #given != 5 then ø else match g
 	Lambda(binder, premise, unmet) => if constant_name(head(unmet)) == FAIL_KNOWN then beta(given#3, [given#5]) else ø
 	_ => ø
 }
-# a proof standing as one of another member of its family (fits.wax converted): a block of it alone, of the type wanted
-is_carried(n: Node) as bool := match n { Block([proof]) => in_prop(value_type(n)) and value_type(proof) != value_type(n); _ => no }
 # the equations proofs were carried along, each with the key of the function it stands in
 class Carried { equation: text; whose: text }
 class CarriedProofs { found: list<Carried> = [] }
@@ -344,7 +342,7 @@ typing_settled(conditions: list<Condition>, own: list<TypedFunction>, s: TypingS
 	if TYPES.proving or TYPES.judged_all { conditions_entered(conditions, by_key, s) }
 	# the obligations next, so a function enters with the checks they settle gone: `Box.one(3)` of a field `b: nat` is Pure
 	obligations_entered(by_key, s)
-	/* a proof asked outside every law, a call's `by` or chain, is judged here, whoever read it first: its refusal, or
+	/* a proof asked outside every law, a call's `by`, a chain or a proof at another value, is judged here, whoever read it first: its refusal, or
 	   that it stays open, ends the compile, as a function it stands in would only be assumed; a law's is its law's verdict,
 	   a refused function's its refusal */
 	for asked in (s.functions.filter(typed => typed.define is Define).flat_map(typed => typed.pending) + s.late).filter(waits => asks_proof(waits.node) and not proves_law(waits.gamma.whose, by_key)) {
