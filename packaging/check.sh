@@ -24,6 +24,7 @@ printf 'double(n) := n + n\nlaw double(n) == 2 * n\n' >law.wax
 printf 'print   1+1\n' >layout.wax
 
 check "wax version names the version" "$("$wax" version 2>&1 | head -1 | grep -c '^🕯 Wax [0-9]')" 1
+check "wax version names its compiler's commit and time" "$("$wax" version 2>&1 | grep -cE '^wax.wasm of [0-9a-f]{10} · built [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}$')" 1
 check "wax runs code" "$("$wax" '1+1' 2>&1)" 2
 check "wax runs a program" "$("$wax" people.wax 2>&1)" "$PEOPLE"
 for sample in "${SAMPLES[@]}"; do
