@@ -1,0 +1,126 @@
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 6 s
+— ran to its end
+✗ HINTFAIL test/test_evaluation_wanted.wax: test/test_evaluation_wanted.wax line 4:88: the typing stage reads only kernel forms: check("eval runs its text as a separate program, values given explicitly", eval( …
+✗ HINTFAIL test/test_optional_wanted.wax: this gives ø, the function says it gives int: ()
+✗ HINTFAIL test/test_proposition_page.wax: test/test_proposition_page.wax line 7:1: no check takes (text, Prop, text); the nearest:
+✗ HINTFAIL test/test_reflection_wanted.wax: test/test_reflection_wanted.wax line 26:18: nothing defines name, neither as a function nor as a field of function: check("f.name", f.name, "gcd")
+✗ HINTFAIL test/wax/native_resting.wax: test/wax/native_resting.wax line 3:5: the emitter has no value layout for the type fact: law uses_given: fact := given
+✗ HINTFAIL wax/types/exact.wax: wax/types/exact.wax line 19:25: nothing defines ZERO_DIVISION, neither the program nor the library: if bottom == 0 { raise(ZERO_DIVISION) }
+✗ HINTFAIL wax/types/memory_lists.wax: wax/types/memory_lists.wax line 42:1: # is a function every program has, line 78 of types.wasm, which takes these types already: give this one another name, or take a type the program declares, `#(s: 
+✗ HINTFAIL wax/types/traits.wax: wax/types/traits.wax line 22:1: equals is a function every program has, line 371 of types.wasm, which takes these types already: give this one another name, or take a type the program declares, `equal
+✗ HINTDONE shard 0: 171 files, 8 not compiled
+— took 525 s
+— ran to its end
+✗ HINT samples/modules/main.wax: hint: samples/modules/lib.wax line 6:1: unused pure function value: ok()
+✗ HINT samples/modules/test_ffi_extended.wax: hint: samples/modules/test_ffi_extended.wax line 114:1: unused pure function value: floor(actual_distance)  # Should be close to 10
+✗ HINTFAIL test/test_ampersand_wanted.wax: test/test_ampersand_wanted.wax line 6:73: no & takes (function, function); the nearest:
+✗ HINTFAIL test/test_charged_wanted.wax: test/test_charged_wanted.wax line 18:39: nothing defines interpret, neither as a function nor as a field of int: check("interpret runs a block fully", interpret three, 3)
+✗ HINTFAIL test/test_dsl_wanted.wax: hint: test/test_dsl_wanted.wax line 12:9: a blank parts query from the map after it, so these are two items: write query{…} for the call: asked = query {select: [name age], from: people}
+✗ HINTFAIL test/test_effects_wanted.wax: test/test_effects_wanted.wax line 17:1: this gives float, the function says it gives int: doubled_purely(x): int ! Pure := x * 2
+✗ HINTFAIL test/test_iteration_wanted.wax: test/test_iteration_wanted.wax line 7:66: nothing defines are, neither the program nor the library; did you mean pre?: check("all are puts the item left of an operator", all [1, 2, 3] are > 1, no)
+✗ HINTFAIL test/test_pipe_wanted.wax: test/test_pipe_wanted.wax line 7:30: this gives int, the type made is plus_one or squared: check("(f|g)(x) is g(f(x))", (squared|plus_one)(3), 10)
+✗ HINTFAIL test/test_proposition_wanted.wax: data/wax-tests/wax1-05c499c2fe52ecf9/bin/wax-seed/lib/logic.wax line 20:36: b comes from markup, which logic cannot use: name it otherwise: Prop(b: bool): Prop := Equal(bool, b, yes)
+✗ HINTFAIL test/test_string_wanted.wax: test/test_string_wanted.wax line 13:60: nothing defines letters, neither as a function nor as a field of text: check("letters of a text are its Unicode letters", letters of "a1 b!", ['a', 'b' …
+✗ HINTFAIL wax/types/memory_texts.wax: wax/types/memory_texts.wax line 19:31: operand 1 of this primitive is not of the wasm type it takes: address_of(t: text) as int := prim i64.extend_i32_u(t)
+✗ HINTFAIL wax/types/types.wax: wax/types/list_items.wax line 8:1: # is a function every program has, line 78 of types.wasm, which takes these types already: give this one another name, or take a type the program declares, `#(s: Shi
+✗ HINTDONE shard 1: 172 files, 10 not compiled
+— took 553 s
+— ran to its end
+✗ HINT samples/modules/modules.wax: hint: samples/modules/lib.wax line 6:1: unused pure function value: ok()
+✗ HINTFAIL samples/modules/use_package.wax: samples/modules/use_package.wax line 5:1: no module colors: neither colors.wax nor colors.warp beside the program or in /home/user/wax/data/wax-tests/wax1-05c499c2fe52ecf9/bin/wax-seed/lib and its fol
+✗ HINT test/test_dynamic.wax: hint: test/test_dynamic.wax line 113:1: unused pure function value: held_any([1, 2])
+✗ HINT test/test_equality_wanted.wax: hint: test/test_equality_wanted.wax line 10:47: unused pure function value: check("is between types is the subtype test", type(0) is number, yes)
+✗ HINTFAIL test/test_julia_wanted.wax: test/test_julia_wanted.wax line 5:48: no count takes (function, list<text>); the nearest:
+✗ HINTFAIL test/test_pattern_matching_wanted.wax: test/test_pattern_matching_wanted.wax line 42:75: nothing defines x, neither the program nor the library: check("[[1, 2], [3, [1, 5]]] find [1, x]", [[1, 2], [3, [1, 5]]] find [1, x], [2 …
+✗ HINT test/test_protocols.wax: hint: test/test_protocols.wax line 49:64: unused pure function value: check("a class without a trait's field does not do the trait", Bag([]) is summed …
+✗ HINT test/test_protocols.wax: hint: test/test_protocols.wax line 50:54: unused pure function value: check("a class with a trait's field does the trait", Sum([]) is summed, yes)
+✗ HINT test/test_signal_wanted.wax: hint: test/test_signal_wanted.wax line 47:1: unused pure function value: watched = signal(1)
+✗ HINT test/test_signal_wanted.wax: hint: test/test_signal_wanted.wax line 50:1: unused pure function value: watched = 4
+✗ HINT test/test_signal_wanted.wax: hint: test/test_signal_wanted.wax line 52:1: unused pure function value: also_watched = signal(1)
+✗ HINT test/test_signal_wanted.wax: hint: test/test_signal_wanted.wax line 55:1: unused pure function value: also_watched = 6
+✗ HINT test/test_trait_wanted.wax: hint: test/test_trait_wanted.wax line 17:59: unused pure function value: check("a class defining a trait's words is of the trait", square(1) is shape, ye …
+✗ HINT test/test_trait_wanted.wax: hint: test/test_trait_wanted.wax line 65:83: unused pure function value: check("a generic word does a trait's word for a type whose instance of it types" …
+✗ HINT test/test_trait_wanted.wax: hint: test/test_trait_wanted.wax line 66:79: unused pure function value: check("a type the generic word's instance cannot type does not do the trait", st …
+✗ HINT test/test_trait_wanted.wax: hint: test/test_trait_wanted.wax line 75:100: unused pure function value: check("a type one of whose words fails elsewhere is no trait, though a trial ask …
+✗ HINT test/test_type_page.wax: hint: test/test_type_page.wax line 26:47: unused pure function value: check("an enum may nest itself under a list", branch([leaf(1)]) is Tree, yes)
+✗ HINTFAIL wax/types/numbers.wax: wax/types/numbers.wax line 66:46: nothing defines TEN, neither the program nor the library: value = if scale < 0 then float(mantissa) / TEN ^ (0 - scale) else float(mantiss …
+✗ HINTFAIL wax/types/system.wax: wax/types/system.wax line 216:1: shown_answer is a function every program has, line 218 of system.wax, which takes these types already: give this one another name, or take a type the program declares,
+✗ HINTFAIL wax/types/words.wax: wax/types/words.wax line 30:7: int is a function every program has, line 66 of types.wasm, which takes these types already: give this one another name, or take a type the program declares, `int(s: Shi
+✗ HINTDONE shard 2: 172 files, 6 not compiled
+— took 488 s
+— ran to its end
+✗ HINTFAIL samples/todo/crates/regex_and_sha2.wax: samples/todo/crates/regex_and_sha2.wax line 5:1: no module crate: neither crate.wax nor crate.warp beside the program or in /home/user/wax/data/wax-tests/wax1-05c499c2fe52ecf9/bin/wax-seed/lib and its
+✗ HINTFAIL test/test_R_wanted.wax: test/test_R_wanted.wax line 6:46: no c takes (int, int, int); the nearest:
+✗ HINTFAIL test/test_block_wanted.wax: test/test_block_wanted.wax line 21:66: (Get code_items 2): text is no function to call: check("code before an expression keeps it as a block", code_items#2(), 4)
+✗ HINTFAIL test/test_interpret_wanted.wax: test/test_interpret_wanted.wax line 3:1: no module interpret: neither interpret.wax nor interpret.warp beside the program or in /home/user/wax/data/wax-tests/wax1-05c499c2fe52ecf9/bin/wax-seed/lib and
+✗ HINTFAIL test/test_operator_wanted.wax: test/test_operator_wanted.wax line 20:36: a parameter is a name, or a name and its type: check("a binder a∈ℕ is a: nat", ((a∈ℕ) => a + 1)(2), ((a: nat) => a + 1)(2))
+✗ HINTFAIL test/test_proof_wanted.wax: test/test_proof_wanted.wax line 27:46: nothing defines And, neither the program nor the library: law swapped(a: Prop, b: Prop, h: And(a, b)): And(b, a) := by and_swap
+✗ HINTFAIL test/test_reference_wanted.wax: test/test_reference_wanted.wax line 6:5: nothing defines parent, neither the program nor the library; did you mean print?: c{ parent=$a }
+✗ HINT test/test_signals.wax: hint: test/test_signals.wax line 6:1: unused pure function value: edged = signal(0)
+✗ HINT test/test_signals.wax: hint: test/test_signals.wax line 9:1: unused pure function value: edged = 6
+✗ HINT test/test_signals.wax: hint: test/test_signals.wax line 10:1: unused pure function value: edged = 7
+✗ HINT test/test_signals.wax: hint: test/test_signals.wax line 11:1: unused pure function value: edged = 3
+✗ HINT test/test_signals.wax: hint: test/test_signals.wax line 12:1: unused pure function value: edged = 8
+✗ HINT test/test_signals.wax: hint: test/test_signals.wax line 14:1: unused pure function value: changed = signal(0)
+✗ HINT test/test_signals.wax: hint: test/test_signals.wax line 17:1: unused pure function value: changed = 6
+✗ HINT test/test_signals.wax: hint: test/test_signals.wax line 18:1: unused pure function value: changed = 6
+✗ HINT test/test_signals.wax: hint: test/test_signals.wax line 19:1: unused pure function value: changed = 3
+✗ HINT test/test_signals.wax: hint: test/test_signals.wax line 21:1: unused pure function value: written = signal(1)
+✗ HINT test/test_signals.wax: hint: test/test_signals.wax line 24:1: unused pure function value: written = 1
+✗ HINT test/test_signals.wax: hint: test/test_signals.wax line 25:1: unused pure function value: written = 2
+✗ HINT test/test_signals.wax: hint: test/test_signals.wax line 27:1: unused pure function value: halfway = signal(10)
+✗ HINT test/test_signals.wax: hint: test/test_signals.wax line 32:1: unused pure function value: looped = signal(0)
+✗ HINT test/test_signals.wax: hint: test/test_signals.wax line 34:1: unused pure function value: looped = 5
+✗ HINT test/test_signals.wax: hint: test/test_signals.wax line 60:1: unused pure function value: doubled(4)
+✗ HINT test/test_time_wanted.wax: hint: test/test_time_wanted.wax line 15:35: unused pure function value: check("a date literal is a date", date 2024-06-01 is date, yes)
+✗ HINTFAIL test/test_type_wanted.wax: refused by argument type: Type is a Type(1), and list takes a Type
+✗ HINT test/test_variable_page.wax: hint: test/test_variable_page.wax line 14:1: unused pure function value: hide()
+✗ HINTFAIL wax/types/list_items.wax: wax/types/list_items.wax line 8:1: # is a function every program has, line 78 of types.wasm, which takes these types already: give this one another name, or take a type the program declares, `#(s: Shi
+✗ HINTDONE shard 3: 171 files, 9 not compiled
+— took 518 s
+— ran to its end
+✗ HINTFAIL samples/errors/errors.wax: samples/errors/errors.wax line 5:13: this bracket closes no open bracket: dasf }{SFd][sdaf][]{}{sdfa][fds]a[]as[f][asdf][dasf][fsda][fsda][}{}{]asd[f][asd …
+✗ HINTFAIL samples/todo/modules/rust_crates.wax: samples/todo/modules/rust_crates.wax line 6:1: no module cargo: neither cargo.wax nor cargo.warp beside the program or in /home/user/wax/data/wax-tests/wax1-05c499c2fe52ecf9/bin/wax-seed/lib and its f
+✗ HINTFAIL test/test_agnostic_wanted.wax: test/test_agnostic_wanted.wax line 4:1: nothing defines example, neither the program nor the library; did you mean sample?: example:
+✗ HINTFAIL test/test_crystal_wanted.wax: test/test_crystal_wanted.wax line 4:13: no local_time takes (int, int, LocalTime); the nearest:
+✗ HINTFAIL test/test_errors_wanted.wax: test/test_errors_wanted.wax line 8:1: no check takes (text, Error or float, int); the nearest:
+✗ HINTFAIL test/test_fields_wanted.wax: test/test_fields_wanted.wax line 4:18: a class member is a field, `name: type` (`addresses: list<text>`) or `name = default`, or a method `name(…) := …`: class aged { age as int }
+✗ HINTFAIL test/test_functions_wanted.wax: test/test_functions_wanted.wax line 22:4: nothing defines square_english, neither the program nor the library: To square_english a number: return it times it
+✗ HINTFAIL test/test_indexing_wanted.wax: test/test_indexing_wanted.wax line 15:14: no find has parameters of these names:
+✗ HINTFAIL test/test_node_wanted.wax: test/test_node_wanted.wax line 10:57: nothing defines bracketed, neither as a function nor as a field of list<int>; did you mean bracket?: check("a built list equals the written one: bracketed", brack
+✗ HINTFAIL test/test_number_wanted.wax: test/test_number_wanted.wax line 6:22: nothing defines ̅, neither the program nor the library: check("0.3̅ * 3", 0.3̅ * 3, 1)
+✗ HINTFAIL test/test_return_wanted.wax: test/test_return_wanted.wax line 4:1: wax does not lower this form: def either(x) as int or text { if x > 0 { return x }; "neg" }
+✗ HINTFAIL test/test_subtype_lists_wanted.wax: test/test_subtype_lists_wanted.wax line 48:1: no check takes (text, positive?, int); the nearest:
+✗ HINT test/test_variable_wanted.wax: hint: test/test_variable_wanted.wax line 15:1: unused pure function value: repeat_twice { written += 1 }
+✗ HINTFAIL test/wax/test_words_wanted.wax: test/wax/test_words_wanted.wax line 6:52: no % takes (Type, int); the nearest:
+✗ HINTFAIL wax/types/lists.wax: wax/types/lists.wax line 198:45: *'s T is a type, and this is a value: sum(r: Range) as int := (r.from + r.last) * #r ÷ 2
+✗ HINTFAIL wax/types/prelude.wax: wax/types/prelude.wax line 23:1: print is a function every program has, line 17 of types.wasm, which takes these types already: give this one another name, or take a type the program declares, `print(
+✗ HINTDONE shard 4: 171 files, 15 not compiled
+— took 503 s
+— ran to its end
+✗ HINTFAIL samples/todo/sound/sound_features.wax: samples/todo/sound/sound_features.wax line 8:14: nothing defines reflection_words, neither as a function nor as a field of Recording: for trick in dir(sound):
+✗ HINT test/test_binding.wax: hint: test/test_binding.wax line 16:1: unused pure function value: shadow()
+✗ HINTFAIL test/test_char_wanted.wax: test/test_char_wanted.wax line 6:1: no set takes (text, text, int); the nearest:
+✗ HINTFAIL test/test_class_wanted.wax: test/test_class_wanted.wax line 5:68: no # takes (Spot, int); the nearest:
+✗ HINTFAIL test/test_keyword_wanted.wax: hint: test/test_keyword_wanted.wax line 19:1: nothing emits ring: on ring {1}
+✗ HINTFAIL test/test_markup_wanted.wax: test/test_markup_wanted.wax line 13:49: no a has parameters of these names:
+✗ HINTFAIL test/test_pair_wanted.wax: test/test_pair_wanted.wax line 4:10: the typing stage reads only kernel forms: named = (a:1 b:2 c:3)
+✗ HINTFAIL test/test_quotient_wanted.wax: test/test_quotient_wanted.wax line 13:99: set's T is a type, and this is a value: check("quotient.of finds each relation from the type wanted", [made_half == half …
+✗ HINTFAIL wax/types/maps.wax: wax/types/maps.wax line 44:1: hashed is a function every program has, line 160 of types.wasm, which takes these types already: give this one another name, or take a type the program declares, `hashed(
+✗ HINTFAIL wax/types/texts.wax: wax/types/texts.wax line 218:1: list is a function every program has, line 249 of prelude.wax, which takes these types already: give this one another name, or take a type the program declares, `list(s
+✗ HINTDONE shard 5: 171 files, 9 not compiled
+— took 558 s
+— ran to its end
