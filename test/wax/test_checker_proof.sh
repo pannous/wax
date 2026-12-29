@@ -10,11 +10,12 @@ alone=(checker_constants program_part_{0..7} program_read)  # these take 7 GB an
 large=(shapes checker_constants equating firing walking occurring matching opening same iota fresh_environment fixed_door quotients_told quotient_parts ints_declared found counts_declared licensing program_read program_loaded)
 
 cp "$language"/checker/*.lean "$modules/"
-[ "$wasm_checked" ] || rm "$modules/checker_in_wasm.lean"
+[ "$wasm_checked" ] || rm "$modules"/{checker_in_wasm,calls_served,shipped_checker}.lean
 # what the model of the rules (wax/proofs/consistency) says of the rules themselves
 consistency="$tree/wax/proofs/consistency"
 for module in links parametric equated linked came_promises came_linked levels_still licensed_links; do sed 's/^import rules_taken$/import history/' "$consistency/$module.lean" >"$modules/$module.lean"; done
 program_read checker
+[ -z "$wasm_checked" ] || shipped_read
 # the shared modules these stand on, read against this program's own forms
 imported() { sed -nE 's/^import //p' "$modules"/*.lean | sort -u; }
 added=yes
@@ -100,4 +101,8 @@ int_in_wasm rests on Classical.choice, Quot.sound, propext
 session_in_wasm rests on Classical.choice, Quot.sound, propext
 opened_in_wasm rests on Classical.choice, Quot.sound, propext
 host_in_wasm rests on Classical.choice, Quot.sound, propext"
+check "the kernel inside the shipped wax verify is the kernel of these theorems: each of its functions there is what its forms compile to, and whoever calls them in any order holds only what the rules license" "$(theorems_said shipped_checker | /usr/bin/grep "^shipped_")" \
+"shipped_compiles rests on Classical.choice, Quot.sound, propext
+shipped_session rests on Classical.choice, Quot.sound, propext
+shipped_doors rests on propext"
 exit "$failures"
