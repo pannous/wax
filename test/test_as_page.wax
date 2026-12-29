@@ -11,3 +11,9 @@ check("as gives a function its result type", fib(5), 8)
 hi() as int := 42
 hi() as text := "fourtytwo"
 check("as after a call picks the variant of that result", hi() as int, 42)
+five = "5"
+check("arithmetic after the type of as belongs to the result", five as int + 1, 6)
+seven = 7
+check("a text joined after as text joins the converted text", seven as text + "!", "7!")
+check("arithmetic before as belongs to the value", 1 + 2.5 as int, 3)
+check("the largest i64 is computed before as takes it", text(2^63 - 1 as i64), "9223372036854775807")
