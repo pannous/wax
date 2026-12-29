@@ -28,7 +28,7 @@ def Called.key : Called → String | .named key | .keeping key => key
 def Module.signed (m : Module) : Called → List Signature
   | .named key => m.functions key
   | .keeping key => match m.closures.lookup key with
-    | some made => if made.kept.isSome then [made.own] else []
+    | some made => if made.kept.isSome then made.owns else []
     | none => []
 /-- The variables its body starts with, given these values. -/
 def Called.starts (called : Called) (parameters : List String) (values : List Value) (locals : List (String × Value)) : Prop := match called, values with
@@ -208,7 +208,7 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | free : m.closures.lookup key = some made → made.kept = none → Compiled m size gives last labels slots [.function key []] [.inner key] [.REF_NULL none_type] slots
   | inner : m.closures.lookup key = some made → made.kept = some inner → gathered slots made.captured = some code →
       Compiled m size gives last labels slots [.function key (made.captured.map (·.1))] [.inner key] (code ++ [.STRUCT_NEW inner]) slots
-  | closure : Compiled m size gives false labels slots [form] [.inner key] code after → m.closures.lookup key = some made → made.slot = some slot → m.closing = some place → m.base = some start →
+  | closure : Compiled m size gives false labels slots [form] [.inner key] code after → m.closures.lookup key = some made → slot ∈ made.slots → m.closing = some place → m.base = some start →
       Compiled m size gives last labels slots [form] [.function made.kind] (table_place start slot ++ (code ++ [.STRUCT_NEW place])) after
   /-- a call of a function's value, which waits in a local while the arguments are computed; none of these leaves a loop around the call -/
   | apply : Compiled m size gives false labels slots [function] [.function word] code between → m.kinds.lookup word = some kind → m.closing = some struct →

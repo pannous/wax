@@ -92,14 +92,14 @@ structure Signature where
   takes : List Ty
   gives : Ty
 deriving DecidableEq, Repr
-/-- How a module holds a function used as a value: a struct of its place in the table, where it has one, and, where it keeps some of the variables
-    around it, a struct of them; `kind` names what it takes and gives. `own` is the function itself, which is given the second struct first. -/
+/-- How a module holds a function used as a value: a struct of its place in the table, or one of its places, where it has any, and, where it keeps some of the variables
+    around it, a struct of them; `kind` names what it takes and gives. `owns` are the function itself and its copies, each given the second struct first. -/
 structure Closure where
   kind : String
-  slot : Option Nat
+  slots : List Nat
   captured : List (String × Ty)
   kept : Option typeidx
-  own : Signature
+  owns : List Signature
 deriving DecidableEq, Repr
 
 /-- The types whose structs nobody writes: those of the cases, of the functions as values, of what these keep and of the boxes. -/

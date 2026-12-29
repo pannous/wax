@@ -576,7 +576,7 @@ def read_module (path : String) : Elab.Command.CommandElabM (module_ × List (Na
     the forms in `Language.Forms.exported` compile to, its cases `exported_cases`, `name.places`, where it has what they share, and `name.raising`,
     the function that raises a text. With `with "library.wasm"` the module is read beside the library it imports, both as one (`linked`). With `of Other`, the module is that of another program holding the same functions, whose own tags are
     `Other.exported_cases` and `Other.exported_classes`. -/
-syntax "compiled_functions " ident str (" with " str)? (" of " ident)? : command
+syntax "compiled_functions " ident str (" with " str)? (&" of " ident)? : command
 elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $other]?) => do
   let (m, spelled) ← read_module file.getString
   let (m, spelled) ← match library.map (·.getString) with
@@ -678,6 +678,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let keeping : Std.HashMap String (List String) := program.functions.foldr (init := {}) fun f there => ((closedIn f.body).map (·.1)).eraseDups.foldl (init := there) fun there key => there.insert key (inForms f.key :: there.getD key [])
   let nothing_kept := (typesOf m).findIdx? (· matches .SUB _ _ (.STRUCT [])) |>.map UInt32.ofNat
   let Found := (String × Closure) × Option (String × Kind) × List Entry
+  let first_own (one : Found) : Nat := (one.1.2.owns.head?.map (·.place.toNat)).getD 0
   let known (key : String) (names_kept : List String) : List Found := ((do
     let (takes, gives, held) ← closureNamed key
     let spelled := withoutPlaces s!"({", ".intercalate takes}) -> {gives}"
@@ -687,30 +688,30 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
     let gives ← named gives
     let held ← held.mapM named
     if held.length ≠ names_kept.length then none
-    let made (slot : Option Nat) (inner : Option typeidx) (own : Signature) : String × Closure := (key, ⟨kind, slot, names_kept.zip held, inner, own⟩)
+    let made (slots : List Nat) (inner : Option typeidx) (own : Signature) : String × Closure := (key, ⟨kind, slots, names_kept.zip held, inner, [own]⟩)
     let placed := (adapters_named.getD s!"adapter {withoutPlaces key} {spelled}" []).filterMap fun (slot, x, f) => (do
       let inner := f.body.findSome? fun | .REF_CAST ⟨.REF _ (.typeuse (._IDX inner)), _⟩ => some inner | _ => none
       let own ← f.body.findSome? fun | .CALL own => some own | _ => none
       let more : List Entry ← match inner with
         | none => some []
         | some _ => (body own).map fun g => [(key, ⟨own, .inner key :: takes, gives⟩, g)]
-      return (made (some slot) inner ⟨own, if inner.isSome then .inner key :: takes else takes, gives⟩, some (kind, ⟨takes, gives, f.typeidx_⟩), (handing, ⟨x, .function kind :: takes, gives⟩, f) :: more) : Option Found)
+      return (made [slot] inner ⟨own, if inner.isSome then .inner key :: takes else takes, gives⟩, some (kind, ⟨takes, gives, f.typeidx_⟩), (handing, ⟨x, .function kind :: takes, gives⟩, f) :: more) : Option Found)
     /- one that is only called by its own name has no place in the table -/
     let near := (named_so own_name).filterMap fun place => (do
       let own := UInt32.ofNat place
       if handed_on.contains own then none
       let g ← body own
       let inner ← if held.isEmpty then nothing_kept else g.body.findSome? fun | .STRUCT_GET none x _ => some x | _ => none
-      return (made none (some inner) ⟨own, .inner key :: takes, gives⟩, none, [(key, ⟨own, .inner key :: takes, gives⟩, g)]) : Option Found)
+      return (made [] (some inner) ⟨own, .inner key :: takes, gives⟩, none, [(key, ⟨own, .inner key :: takes, gives⟩, g)]) : Option Found)
     /- of several of one name the emitted code has them in the program's order -/
     let word := withoutPlaces key
     let before := (alike.takeWhile (·.1 ≠ key)).countP (·.2 = word)
-    let placed := placed.mergeSort fun one other => one.1.2.own.place.toNat ≤ other.1.2.own.place.toNat
+    let placed := placed.mergeSort fun one other => first_own one ≤ first_own other
     let placed := placed.drop before ++ placed.take before
     /- and the code around it, where that has a name of its own, says its place in the table -/
     let around := (keeping.getD key []).flatMap fun word => (named_so word).filterMap fun place => funcs[place - taken]?
-    let placing (slot : Option Nat) : Bool := around.any fun f => (everywhere (slotMade functions_built) f.body).any (slot = some ·)
-    return placed.filter (placing ·.1.2.slot) ++ placed.filter (!placing ·.1.2.slot) ++ near) : Option (List Found)).getD []
+    let placing (one : Found) : Bool := around.any fun f => (everywhere (slotMade functions_built) f.body).any (one.1.2.slots.contains ·)
+    return placed.filter placing ++ placed.filter (!placing ·) ++ near) : Option (List Found)).getD []
   /- the kinds only a parameter or a field names: their function's type is the one that takes and gives the same after the function itself -/
   let same_type (one other : valtype) : Bool := match one, other with
     | .reftype (.REF _ one), .reftype (.REF _ other) => one == other
@@ -727,10 +728,10 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
       | _ => false
     return (kind, ⟨takes.map (·.1), gives.1, UInt32.ofNat place⟩)
   let candidates := (used.map fun (key, names) => known key names).filter (!·.isEmpty)
-  let slots := Std.HashSet.ofList (candidates.flatMap fun several => several.filterMap (·.1.2.slot))
+  let slots := Std.HashSet.ofList (candidates.flatMap fun several => several.flatMap (·.1.2.slots))
   let built_there := functions_built.filter fun (slot, _) => slots.contains slot
   let closed (chosen : List Found) : Places × List Entry :=
-    ({ places with closures := chosen.map (·.1), built := places.built ++ built_there.flatMap fun (slot, x) => (chosen.filter fun one => one.1.2.slot = some slot ∧ one.1.2.captured.isEmpty).map fun one => (.function one.1.1, x), kinds := (chosen.filterMap (·.2.1) ++ kinds_named).eraseDups }, all ++ helpers ++ chosen.flatMap (·.2.2))
+    ({ places with closures := chosen.map (·.1), built := places.built ++ built_there.flatMap fun (slot, x) => (chosen.filter fun one => one.1.2.slots.contains slot ∧ one.1.2.captured.isEmpty).map fun one => (.function one.1.1, x), kinds := (chosen.filterMap (·.2.1) ++ kinds_named).eraseDups }, all ++ helpers ++ chosen.flatMap (·.2.2))
   /- one that keeps another is right only beside the right one of that: as many rounds as change something -/
   let rec settled (fuel : Nat) (chosen : List Found) : List Found := match fuel with
     | 0 => chosen
@@ -742,6 +743,13 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
           | none => (next.concat one, changed)
       if changed then settled fuel next else (candidates.zip next).filterMap fun (several, one) => if several.length = 1 ∨ right one then some one else none
   let chosen := settled 10 (candidates.filterMap List.head?)
+  /- one may stand in the table again for a copy of its function: every place that is right is one of its -/
+  let chosen := chosen.map fun one =>
+    ((candidates.find? fun several => several.any (·.1.1 = one.1.1)).getD []).foldl (init := one) fun one other =>
+      if other.1.2.kept ≠ one.1.2.kept ∨ other.1.2.slots.all one.1.2.slots.contains then one else
+        let both : Found := ((one.1.1, { one.1.2 with slots := one.1.2.slots ++ other.1.2.slots, owns := (one.1.2.owns ++ other.1.2.owns).eraseDups }), one.2.1, one.2.2 ++ other.2.2)
+        let (places, entries) := closed (both :: chosen.filter (·.1.1 ≠ one.1.1))
+        if both.1.2.right program places entries both.1.1 ∧ (entries.filter fun (key, own, _) => key = one.1.1 ∧ own ∈ other.1.2.owns).all (Entry.right program places entries) then both else one
   let (places, entries) := closed chosen
   /- refused for its own code, not for a function it calls -/
   let own := (entries.filter fun one => !Entry.right program places entries one).map (·.1) ++ (places.closures.filter fun (key, made) => !made.right program places entries key).map (·.1)
