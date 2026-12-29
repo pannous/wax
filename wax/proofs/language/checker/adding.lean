@@ -25,7 +25,7 @@ theorem parted_ints {a b : Int} (low : 0 ≤ a) (some_ : 0 < b) : Gives exported
   have rest_low : 0 ≤ a.tmod b := rest ▸ Int.emod_nonneg a (show b ≠ 0 by omega)
   have here : ¬ b = 0 := by omega
   rw [← rest, ← goes]
-  constructor <;> word_does [↓(same_ints _ _).calls, here, ↓(at_least _ _).calls, ↓(below _ _).calls, rest_low, show ¬ a.tmod b < 0 by omega]
+  constructor <;> word_does [↓(same_ints _ _).calls, here, ↓(below _ _).calls, show ¬ a.tmod b < 0 by omega]
 theorem parted_is (a b : Nat) (some_ : 0 < b) : Gives exported (key% "% (int, int) -> int") [.int a, .int b] (.int (a % b : Nat)) ∧ Gives exported (key% "÷ (int, int) -> int") [.int a, .int b] (.int (a / b : Nat)) := by
   have := parted_ints (a := a) (b := b) (by omega) (by omega)
   simpa only [Int.natCast_emod, Int.natCast_ediv] using this

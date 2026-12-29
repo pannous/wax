@@ -74,11 +74,11 @@ theorem quotient_is (one : inWord a = true) (positive : 2 ≤ b) (two : b ≤ 2 
     · exact (Int.ediv_eq_iff_of_pos (by omega)).mpr ⟨by rw [Int.sub_mul, Int.mul_comm]; omega, by rw [Int.sub_mul, Int.mul_comm]; omega⟩ |>.symm
   have one_small : inWord 1 = true := small
   rw [← is]
-  small_does [↓small_same.calls, show ¬ b = 0 by omega, one, b_small, q, Int.natAbs_tmod a b ▸ word_said r, Int.natAbs_tdiv a b ▸ word_said q, ↓(small_not_below r (small : inWord 0 = true)).calls, ↓(small_above b_small (small : inWord 0 = true)).calls, show 0 < b by omega]
+  small_does [↓small_same.calls, show ¬ b = 0 by omega, one, b_small, q, Int.natAbs_tmod a b ▸ word_said r, Int.natAbs_tdiv a b ▸ word_said q, ↓(small_below r (small : inWord 0 = true)).calls, ↓(small_above b_small (small : inWord 0 = true)).calls, show 0 < b by omega]
   constructor <;> intro sign
-  · omega
   · refine ((small_difference q one_small small).calls _ _).mpr ?_
     exact ⟨by rw [if_neg (by omega)], rfl⟩
+  · omega
 end
 
 /-! ### Lists of small ints -/
