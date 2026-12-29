@@ -16,6 +16,10 @@ check("a module's function is called as its member", math.sqrt(16), 4.0)
 check("a module's attribute is read as its member", math.pi, 3.141592653589793)
 use python fractions
 check("a function of a Python object is called without arguments", fractions.Fraction("3/4").conjugate().numerator, 3)
+three_quarters = fractions.Fraction(3, 4)
+check("a Python object in a text shows as Python prints it", ["${three_quarters}", "sum: " + three_quarters], ["3/4", "sum: 3/4"])
+python_exec("import numbers\nclass Count:\n  def __index__(self): return 10\nnumbers.Integral.register(Count)")
+check("a whole number of a type of its own, as numpy's, is an int", python_eval("Count()"), 10)
 check("Python's fromkeys gives each key one value", dict.fromkeys(["a", "b"], 0).b, 0)
 # a list Python changed holds its new items, lists among them as well
 use python heapq

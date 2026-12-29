@@ -11,7 +11,7 @@
 #   python_eval("2 ** 100")                                            1267650600228229401496703205376
 #   python_exec("import sys")                                          runs statements in __main__
 # Values cross by value: ø None, yes/no True/False, an int int, a float float, a text str, a list list, a map dict, and
-# back (a tuple, a set and a frozenset become a list, a subclass of int, float or str its value). Any other Python object
+# back (a tuple, a set and a frozenset become a list, any whole number an int, a subclass of float or str its value). Any other Python object
 # comes back as a PythonObject, which python_call and python_get take as a target or an argument; python_release lets
 # it go. A Python exception is an error, `python ZeroDivisionError: division by zero`, caught with try.
 # Needs Python 3.13 or newer (Py_GetConstant). The program's thread starts Python and holds its lock: calls from other
@@ -141,9 +141,9 @@ python_object(value: any): int := {
 	raise "python: no Python value for " + text(value)
 }
 
-# the wax value of a Python object, which stays the caller's: None ø, bool, a sequence a list, dict a map, an int,
-# float or str (or an object of a subclass of theirs: numpy.float64, an IntEnum) its value; any other object a
-# PythonObject
+# the wax value of a Python object, which stays the caller's: None ø, bool, a sequence a list, dict a map, a whole
+# number (numpy's too, any numbers.Integral), a float or a str (or an object of a subclass of theirs: numpy.float64) its
+# value; any other object a PythonObject
 python_value(target: int): any := {
 	kind = python_type(target)
 	if kind == "NoneType" { return ø }
@@ -153,7 +153,7 @@ python_value(target: int): any := {
 		listed = python_builtin_call("list", [PythonObject(target, kind)])
 		return python_released(listed, python_values(listed))
 	}
-	if python_instance(target, "int") { return python_int(target) }
+	if python_instance(target, "Integral", "numbers") { return python_int(target) }
 	if python_instance(target, "float") { return PyFloat_AsDouble(target) }
 	if python_instance(target, "str") { return PyUnicode_AsUTF8(target) }
 	Py_IncRef(target)
@@ -185,21 +185,19 @@ python_released(target: int, result: T): T := {
 	result
 }
 
-# Python's builtins module, a new reference
-python_builtins(): int := python_checked(PyImport_ImportModule("builtins"))
 # the builtin function `name` called with the arguments: a new object
 python_builtin_call(name: text, arguments: list): int := {
-	builtins = python_builtins()
+	builtins = python_checked(PyImport_ImportModule("builtins"))
 	python_released(builtins, python_method_call(builtins, name, arguments, {}))
 }
 
-# whether the target is an instance of the builtin type `name`
-python_instance(target: int, name: text): bool := {
-	builtins = python_builtins()
-	kind = python_checked(PyObject_GetAttrString(builtins, name))
+# whether the target is an instance of the module's type `name`
+python_instance(target: int, name: text, module: text = "builtins"): bool := {
+	holder = python_checked(PyImport_ImportModule(module))
+	kind = python_checked(PyObject_GetAttrString(holder, name))
 	found = PyObject_IsInstance(target, kind) == 1
 	Py_DecRef(kind)
-	python_released(builtins, found)
+	python_released(holder, found)
 }
 
 # the wax value of a new Python object, which is released; an error for NULL
@@ -284,6 +282,8 @@ python_run(word: text, source: text): any := {
 
 # the target's str(): python_text(python_call(python_import("fractions"), "Fraction", [3, 4])) is "3/4"
 python_text(target: any): text := text(python_on(target, held => PyObject_Str(held)))
+# a Python object printed or in a text shows as Python prints it: `print fractions.Fraction(3, 4)` is 3/4
+text(of: PythonObject): text := python_text(of)
 
 # lets a PythonObject's object go
 python_release(target: any) := {

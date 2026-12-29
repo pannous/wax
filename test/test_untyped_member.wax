@@ -21,3 +21,11 @@ check("and their results keep their type", #entries.keys(), 1)
 scaled(u: list<float>, v: list<float>): float := (u .* v).sum
 scaled_twice(x: any): text := "${x.scaled(x)}"
 check("a member named like a word that gives a number gives its own value", scaled_twice(Remote("r")), "r.scaled(remote r)")
+# where a library's word of the name gives a number, `sum`, the member's value keeps its own type
+class Host { path: text }
+#(of: Host, name: text): any := Host(of.path + "." + name)
+call(of: Host): any := of
+text(of: Host): text := "host " + of.path
+given(n: int): any := if n > 1 then Host("h") else [1, 2]
+check("a member named like a library's word that gives a number gives its own value", "${given(2).sum()}", "host h.sum")
+check("and a list's sum stays a number", given(1).sum() + 1, 4)
