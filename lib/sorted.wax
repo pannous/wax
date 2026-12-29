@@ -6,6 +6,9 @@
 
 class SortedMap { keys: list<any>, values: list<any> }
 class SortedSet { items: list<any> }
+# read as the list of its items, the smallest first: `x in s`, `#s`, `for x in s`
+@read list(s: SortedSet): list<any> := s.items
+empty(s: SortedSet): bool := s.items is empty
 
 as_number(x: any): float := if x is int then float(x as int) else x as float
 # whether a goes before b: texts by their characters, numbers by value

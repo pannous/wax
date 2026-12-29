@@ -30,3 +30,9 @@ check("an LRU cache forgets its least recently used key", "${[cache.has("a"), ca
 ring = Ring(3)
 for x in [10, 20, 30] { ring.push(x) }
 check("a push into a full ring drops its oldest item", "${[ring.push(40), ring.to_list()]}", "[10, [20, 30, 40]]")
+known = Set([1, 2, 2])
+check("a set is read as the list of its values", "${[2 in known, 5 in known, #known, [x for x in known]]}", "[yes, no, 2, [1, 2]]")
+line = Queue(["a", "b"])
+line.enqueue("c")
+check("a queue is read as the list of its items", "${[line.join("-"), #line, "b" in line]}", "[\"a-b-c\", 3, yes]")
+check("a collection without items is empty", [Set() is empty, Queue() is empty, known is empty, if Stack() then yes else no], [yes, yes, no, no])

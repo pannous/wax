@@ -16,6 +16,19 @@ class PriorityQueue { items: list<any> = [] }
 class LRUCache { capacity: int, keys: list<any> = [], values: list<any> = [] }
 class Ring { capacity: int, items: list<any> = [] }
 
+/* each read as the list of its items in order, so `x in s`, `#s`, `for x in s` and every list word take it; a
+   PriorityQueue and a Counter hold theirs in no order of their own */
+@read list(s: Stack): list<any> := s.items
+@read list(q: Queue): list<any> := q.items
+@read list(d: Deque): list<any> := d.items
+@read list(s: Set): list<any> := members(s)
+@read list(r: Ring): list<any> := r.items
+empty(s: Stack): bool := s.items is empty
+empty(q: Queue): bool := q.items is empty
+empty(d: Deque): bool := d.items is empty
+empty(s: Set): bool := s.items is empty
+empty(r: Ring): bool := r.items is empty
+
 holds(xs: list<any>, x: any): bool := xs.any(y => y == x)
 # each value once, in the order it first comes
 distinct(xs: list<any>): list<any> := (0 upto #xs).filter(i => not holds(xs.take(i), xs[i])).map(i => xs[i])
