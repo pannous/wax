@@ -148,6 +148,10 @@ type Port < int where 0 <= it and it < 65536
 p = 8080 as Port
 ```
 
+An int given where a Port is wanted becomes one, in a call as at a name or a field, and its condition is checked:  
+`open(80)` of `open(p: Port)`. A definition that takes the int as it is comes first, and a call that could make it a  
+Port or a float is refused.  
+
 # Types that take values  
 
 A subtype may depend on values, which makes types like these:  

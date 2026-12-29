@@ -42,7 +42,7 @@ x is Long       // yes
 
 a Color is an int (every int word, operator and int parameter takes it), an  
 int becomes a Color by `as`: `0xFF0000 as Color ≈ red`  
-or where a Color is declared: `a:Color = 0xFF0000`  
+or where a Color is wanted: `a:Color = 0xFF0000`, `paint(0xFF0000)` of `paint(c: Color)`  
 and Color may add or override words. A Color with its own text prints by it, in a template and after a text too:  
 
 <!-- planned: `3 years is Age` (card age-type-duration) -->  
