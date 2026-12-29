@@ -1,0 +1,24 @@
+# The laws of the color module (color.wax), read by `wax verify`.
+use color
+
+# every color of six hex digits, by its number
+opaque(n: nat): Color := color(n % 0x1000000)
+
+law opaque_alpha(n: nat): alpha_of(opaque(n)) == 255
+law clear_alpha(n: nat): alpha_of(with_alpha(opaque(n), 0)) == 0
+
+# a color's hex text and hex numbers read back are the color
+law css_read(n: nat): color(hex_text(opaque(n))) == opaque(n)
+law rgba_read(n: nat): from_rgba_hex(rgba_hex(opaque(n))) == opaque(n)
+law argb_read(c: Color): from_argb_hex(argb_hex(c)) == c
+
+# light adds up: black adds nothing, white stays white, and the order does not matter
+law black_adds_nothing(n: nat): opaque(n) + black == opaque(n)
+law white_stays(n: nat): opaque(n) + white == white
+law light_commutes(m: nat, n: nat): opaque(m) + opaque(n) == opaque(n) + opaque(m)
+law less_itself(n: nat): opaque(n) - opaque(n) == black
+
+# a mix goes from its first color to its second
+law mix_start(n: nat): mix(opaque(n), white, 0) == opaque(n)
+law mix_end(n: nat): mix(white, opaque(n), 1) == opaque(n)
+law mix_itself(n: nat): mix(opaque(n), opaque(n)) == opaque(n)
