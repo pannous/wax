@@ -1,0 +1,14 @@
+# The laws of the units module (units.wax), read by `wax verify`.
+use units
+
+# lengths add in any order, whatever unit each is written in
+law order_free(a: int, b: int): a * m + b * km == b * km + a * m
+
+# a quantity shown in another unit is the same quantity
+law shown_same(n: int): (n * m).to(km) == n * m
+
+# the larger number of a unit is never the smaller quantity
+law compared(a: int, b: int): a <= b implies not (b * km < a * km)
+
+# a whole number of a unit written as text is read back
+law text_read(n: int): abs(n) <= 1000000 implies quantity(text(n * km)) == n * km
