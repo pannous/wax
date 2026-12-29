@@ -52,8 +52,6 @@ WINDOWS := "Windows_NT"
 VERIFY_PART := "verify.wasm"
 # The check tool runs the same way and lists the conditions left to the run.
 CHECK_PART := "check.wasm"
-# how a hint begins (types/prelude.wax hint)
-HINT_START := "hint: "
 # the line of what the verdicts rest on: the axioms, the kernel claims, the compiled library and the kernel files, each after the one before
 REST_HEADING := "rests on:"
 # the types library as the compiler made it: the provers, the trials and every module verify writes run it, unverified
@@ -159,13 +157,19 @@ tested(words: list<text>) := {
 }
 # Return the folder or its nearest ancestor that holds the tests' script, or "" if none does.
 tree_above(folder: text) as text := if folder == "" then "" else if access(folder + "/" + TESTS_SCRIPT, EXISTS) == 0 then folder else tree_above(folder_of(folder))
+# what the tools of this run said on standard error, kept in files: a line two of them say is told once
+lines_told: list<text> = []
+told_once(file: text) := for line in lines_of(file_text(file)).filter(line => not line in lines_told) {
+	eprint(line)
+	lines_told.add(line)
+}
 # the check tool run on these arguments, its lines and refusal the run's, no proof searched of the laws named: its exit status
 check_status(arguments: list<text>, unsearched: list<text> = []) as int := {
 	named = temporary_made(VERDICTS_TEMPLATE)
 	file_written(named, "wb", unsearched.join("\n"))
-	said = temporary_made(VERDICTS_TEMPLATE, VERDICTS_SUFFIX)
+	said = temporary_made(VERDICTS_TEMPLATE)
 	status = system("${quoted(executable_path)} ${quoted(seed_part(CHECK_PART))} <${quoted(named)} ${CommandOption.Seed} ${quoted(seed_part(""))} ${CommandOption.Unsearched} ${quoted(arguments)} 2>${quoted(said)}")
-	for line in lines_of(file_text(said)).filter(line => not line.starts_with(HINT_START)) { eprint line }
+	told_once(said)
 	unlink(said)
 	unlink(named)
 	status
@@ -395,14 +399,16 @@ laws_checked(program: text, lean: text = "", built: text = "", certificates: tex
 	ran = temporary_made(VERDICTS_TEMPLATE)
 	module = temporary_made(MODULE_TEMPLATE)
 	broken = temporary_made(VERDICTS_TEMPLATE)
+	said_beside = temporary_made(VERDICTS_TEMPLATE)
 	unlink(broken)
 	system("${PIPE_MAKER} ${quoted(broken)}")
 	building = if built == "" then "" else "${CommandOption.Built} ${quoted(built)}"
 	if built != "" { unlink(built) }
-	verifying = popen("${quoted(executable_path)} ${quoted(seed_part(VERIFY_PART))} <${quoted(broken)} ${CommandOption.Seed} ${quoted(seed_part(""))} ${CommandOption.Module} ${quoted(module)} ${CommandOption.Unsearched} ${building} ${lean} ${certificates} ${quoted(program)}", "r")
+	verifying = popen("${quoted(executable_path)} ${quoted(seed_part(VERIFY_PART))} <${quoted(broken)} ${CommandOption.Seed} ${quoted(seed_part(""))} ${CommandOption.Module} ${quoted(module)} ${CommandOption.Unsearched} ${building} ${lean} ${certificates} ${quoted(program)} 2>${quoted(said_beside)}", "r")
 	# opened once the shell opens it for the tool
 	telling = fopen(broken, "wb")
 	early = lines_said(verifying, MODULE_WRITTEN)
+	told_once(said_beside)
 	run_engine = engine_changed(collector, INTERRUPTED)
 	laws = if file_text(module) is empty then 0 else module_compiled(module)
 	run_named = run_input
@@ -418,6 +424,7 @@ laws_checked(program: text, lean: text = "", built: text = "", certificates: tex
 	fclose(telling)
 	kernel = lines_of((early + lines_said(verifying, "")).join("\n"))
 	refused = pclose(verifying) != 0
+	told_once(said_beside)
 	refusals = kernel.filter(line => verdict_read(line) == ø)
 	# a law whose proof is refused was tried too: its counterexample says more than the refusal, a value that holds less
 	refusal_of = (trial: Verdict) => refusals.filter(line => line.starts_with(trial.law + LAW_SEPARATOR))
@@ -426,7 +433,7 @@ laws_checked(program: text, lean: text = "", built: text = "", certificates: tex
 	said = refusals.filter(line => not tried.any(trial => line in refusal_of(trial)))
 	used = if laws == 0 then [] else imported_modules(laws).map(name => module_path(name, program))
 	stamped = used.filter(path => not path.starts_with(seed_part(""))).flat_map(stamps_of)
-	for path in [broken, ran, module] { unlink(path) }
+	for path in [broken, ran, module, said_beside] { unlink(path) }
 	LawsChecked(shown + stamped, said, refused)
 }
 /* the run's verdicts: a law prints its start (prove/verdicts.wax STARTED) before its verdict, so a start no verdict
