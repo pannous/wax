@@ -52,6 +52,8 @@ WINDOWS := "Windows_NT"
 VERIFY_PART := "verify.wasm"
 # The check tool runs the same way and lists the conditions left to the run.
 CHECK_PART := "check.wasm"
+# how a hint begins (types/prelude.wax hint)
+HINT_START := "hint: "
 # the line of what the verdicts rest on: the axioms, the kernel claims, the compiled library and the kernel files, each after the one before
 REST_HEADING := "rests on:"
 # the types library as the compiler made it: the provers, the trials and every module verify writes run it, unverified
@@ -161,7 +163,10 @@ tree_above(folder: text) as text := if folder == "" then "" else if access(folde
 check_status(arguments: list<text>, unsearched: list<text> = []) as int := {
 	named = temporary_made(VERDICTS_TEMPLATE)
 	file_written(named, "wb", unsearched.join("\n"))
-	status = system("${quoted(executable_path)} ${quoted(seed_part(CHECK_PART))} <${quoted(named)} ${CommandOption.Seed} ${quoted(seed_part(""))} ${CommandOption.Unsearched} ${quoted(arguments)}")
+	said = temporary_made(VERDICTS_TEMPLATE, VERDICTS_SUFFIX)
+	status = system("${quoted(executable_path)} ${quoted(seed_part(CHECK_PART))} <${quoted(named)} ${CommandOption.Seed} ${quoted(seed_part(""))} ${CommandOption.Unsearched} ${quoted(arguments)} 2>${quoted(said)}")
+	for line in lines_of(file_text(said)).filter(line => not line.starts_with(HINT_START)) { eprint line }
+	unlink(said)
 	unlink(named)
 	status
 }
