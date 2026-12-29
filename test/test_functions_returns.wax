@@ -37,10 +37,13 @@ listed(n: Node) as list? := match n {
 	_ => ø
 }
 check("a result written bare list takes the body's own list type", "${#items_of(symbol("a"))} ${listed(symbol("a")) == ø}", "1 yes")
-# a function of a bare list result given to one that calls it back: its result is the type its place wants
+# a function of a bare list result, or of none written, given to one that calls it back: its result is the type its place wants
 rest_length(n: int, rest: (int) -> list<int>) as int := if n > 3 then 0 else #rest(n + 1)
 nested_lengths(n: int) as list := [rest_length(n, nested_lengths)]
 check("a function of a bare list result given to one that calls it back", nested_lengths(1), [1])
+applied(n: int, rest: (int) -> int) as int := if n > 3 then n else rest(n + 1)
+climbed(n: int) := applied(n, climbed)
+check("a function with no result written given to one that calls it back", climbed(1), 4)
 named(n: text): text := n + "!"
 letters: list<text> = ["a", "b"]
 outer(n: text): text := shown(n, part => named(part))
