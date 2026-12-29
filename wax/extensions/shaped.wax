@@ -10,7 +10,7 @@ use extensions.warm
 use core.analyze.declarations
 use core.language
 use core.parse.cascade
-use types.operators
+use core.parse.operator_table
 use core.parse.operators
 use core.pipeline
 use core.stage
@@ -55,7 +55,7 @@ shaped_brought(language: Language, file: text, path: text) as Node? := {
 	source_of(language, file)
 	entry = items_of(unpack(text(kept#1), restored))
 	file_brought(language, file, entry.take(2))
-	# its operators and aliases join its grammar, as they do when its lines are read
+	# what its lines declare as they are read joins its grammar
 	declaring = items_of(entry#5)
 	if declaring is not empty {
 		code = language.operated[file].code
@@ -87,8 +87,24 @@ shaped_written(language: Language, file: text, shaped: Node, path: text) as bool
 	rename(part, path)
 	yes
 }
-# the lines of a file that declare its operators and aliases, as they are written: reading them is what declares them
-declaring_lines(language: Language, file: text) as list<Node> := top_level_statements(read_notation(language, file)).filter(line => nodes_in(line).any(part => part == symbol(operator_word) or part == symbol(text(AliasDeclaration))))
+/* the lines of a file whose reading declares something, whatever it is, `infix operator ⋎(a, b) := …` or `alias mirror =>
+   mirrored`: each is read again, in a copy of the file's grammar, and kept where that grammar says so. What a file's
+   operated code declares, its rules, patterns and enums, is taken from that code as ever (core/pipeline.wax rules_taken) */
+declaring_lines(language: Language, file: text) as list<Node> := {
+	held = language.grammar
+	again = Grammar([], [])
+	again.file = file
+	joined(again, language.grammars[file])
+	language.grammar = again
+	related_groups(language)
+	lines = top_level_statements(language.build.readers.fold(read_notation(language, file), (code, reader) => reader(code))).filter(line => {
+		again.declares = no
+		operated_program(language, List([line], Bracket.None, Newline))
+		again.declares
+	})
+	language.grammar = held
+	lines
+}
 # the files a file uses, itself first or through others, each once, in the order they are read
 sources_used(language: Language, file: text, met: list<text>) as list<text> := {
 	found: list<text> = []
