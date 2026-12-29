@@ -68,6 +68,7 @@ program_read() {
 # with the tags its own program gives the cases and classes
 shipped_read() {
 	local shipped="$(dirname "$wax")/wax-seed" library
+	[ -f "$shipped/verify.wasm" ] || "$wax" verify "$language/squares.wax" >"$folder/verify.said" 2>&1  # the tool is compiled at its first run
 	library=$(cd "$shipped" && ls types-*.wasm) && cp "$shipped/verify.wasm" "$shipped/$library" "$modules/" || return 1
 	forms_exported ../../prove/verify "$shipped/$library" >"$folder/verify.forms.lean" || return 1
 	{ printf '%s\n' 'import forms' 'set_option maxRecDepth 100000' 'namespace Shipped' 'open Language.Forms'; /usr/bin/grep -E '^def exported_(cases|classes) ' "$folder/verify.forms.lean"; echo 'end Shipped'; } >"$modules/shipped_tags.lean"
