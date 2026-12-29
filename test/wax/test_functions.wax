@@ -64,6 +64,7 @@ check("a program's postfix ! on int is its own, beside the optional's unwrap", r
 # a phrase the parameter counts read is noted in the program's own words (wiki/call.md)
 check("the note on a nested call shows its arguments as written", lines_with(ran("nested_plain", "x = 9\nprint sqrt abs x"), "the parameter counts read it as print(sqrt(abs(x)))"), 1)
 check("and an argument a rule rewrote as …", lines_with(ran("nested_path", "print basename ./docs/intro.md"), "the parameter counts read it as print(basename(…))"), 1)
+check("and a range as written", lines_with(ran("nested_range", "print max 1..6"), "the parameter counts read it as print(max(1..6))"), 1)
 # a variable's name alone gives a body nothing to do (wiki/keyword.md global, let)
 check("a body that only names a variable is refused, naming it as declared", ["y = 3\ndef z(): global y; y * y\nprint z()", "y = 3\nif yes { global y }", "z() := { let q }"].map(program => matches_of(ran("only_named", program), "{ (global|let) [a-z]; … }").join("\n")), ["{ global y; … }", "{ global y; … }", "{ let q; … }"])
 check("a body in braces goes on after the variable it names", ran("named_first", "y = 3\ndef z() { global y; y * y }\ny = 4\nprint z()"), "16")
