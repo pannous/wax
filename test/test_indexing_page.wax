@@ -41,3 +41,4 @@ check("a slice starts at a position's item", [tens[from ..], tens[from .. #tens]
 check("a slice ends before a position's item", [tens[.. end], tens[0 .. end], tens[from .. end]], [[10, 20, 30], [10, 20, 30], [20, 30]])
 check("a text's slice too", "warp"["warp".find("a") ..], "arp")
 check("a range of positions walks its numbers", (from to end).map(p => p), [2, 3, 4])
+check("a position a text gives reads its character", "hello"["hello".index_of("e")], "e")
