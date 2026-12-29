@@ -34,12 +34,15 @@ theorem _root_.Language.Kernel.gathered_shut {function : Bool} {types : Nat → 
 /-- At its own levels its header is read as the type of a function of all it takes. -/
 theorem own_header {M : Meanings ζ} (s : Fin pattern.kinds.length) : (pattern.header (pattern.kin s)).means M (own_level pattern.names) (fun _ => (.prop : Expr ζ _ 0)) = ((pattern.text M).all s).pi (.sort pattern.template.level) := by
   rw [Term.means, header, gathered_read, gathered_read]; exact (Tele.foldr_append Expr.forallE _ _ _).symm
+/-- So many values more, over the parameters and so many of the others. -/
+noncomputable def further (pattern : Pattern) (M : Meanings ζ) (count arms : Nat) (arm : Nat → Term) : Ctx ζ pattern.names.length (0 + pattern.params + count) (0 + pattern.params + count + arms) := .ofEntries fun place : Fin arms => pattern.told_in M count place (arm place)
 /-- Indices that whatever takes what the type takes takes are such in MetaLean. -/
-theorem Fits.aimed (sane : E ⊢ ok) {before : World} {M : Meanings ζ} (shut : before.Shut) (all : ∀ id, Stands pattern.names.length E M before id) (said : pattern.Says) (s : Fin pattern.kinds.length) {case : pattern.Case} {count : Nat} (low : count ≤ (pattern.shape case).fields) {indices : Nat → Term} (aimed : pattern.Aimed before (pattern.kin s) (pattern.shape case) count indices) :
-    E[(pattern.text M).params ++ (pattern.text M).fields case count low] ⊢ Fin.append (fun p => .var (p.castAdd _)) (fun i : Fin (pattern.kin s).indices => pattern.told M count (indices i)) ⊣ (pattern.text M).all s := by
+theorem Fits.aimed (sane : E ⊢ ok) {before : World} {M : Meanings ζ} (shut : before.Shut) (all : ∀ id, Stands pattern.names.length E M before id) (said : pattern.Says) (s : Fin pattern.kinds.length) {case : pattern.Case} {count arms : Nat} (low : count ≤ (pattern.shape case).fields) {arm indices : Nat → Term} (aimed : pattern.Aimed before (pattern.kin s) (pattern.shape case) count arms arm indices) :
+    E[(pattern.text M).params ++ (pattern.text M).fields case count low ++ pattern.further M count arms arm] ⊢ Fin.append (fun p => .var ((p.castAdd _).castAdd _)) (fun i : Fin (pattern.kin s).indices => pattern.told_in M count arms (indices i)) ⊣ (pattern.text M).all s := by
   have typed := aimed.stood sane shut all (own_level pattern.names)
-  rw [Term.means, Term.means, among, among, gathered_read, gathered_read, gathered_read, gathered_read] at typed
+  rw [Term.means, Term.means, among, among, gathered_read, gathered_read, gathered_read, gathered_read, gathered_read, gathered_read] at typed
   obtain ⟨good, inner⟩ := lam_inverted sane .nil typed
+  obtain ⟨good, inner⟩ := lam_inverted sane good inner
   obtain ⟨good, inner⟩ := lam_inverted sane good inner
   rw [Tele.nil_append] at good inner
   obtain ⟨_, _, body, same⟩ := Defeq.lam_inv (show E[_] ⊢ .lam _ _ : .forallE _ _ from inner)
@@ -51,15 +54,16 @@ theorem Fits.aimed (sane : E ⊢ ok) {before : World} {M : Meanings ζ} (shut : 
       (gathered_shut (fun place low => ⟨(said.indices _ (kin_among s) place low).1, (said.indices _ (kin_among s) place low).2.1⟩) ⟨Nat.zero_le _, rfl⟩)
     exact ⟨Nat.le_zero.mp this.1, this.2⟩
   -- the function, a variable, has the type its header says
-  have header_ : ((pattern.header (pattern.kin s)).meant M (own_level pattern.names) (fun _ => ((.prop : Expr ζ _ 0).wkN pattern.params).wkN count) (Links.deeper (Links.deeper (fun _ => .prop) pattern.params) count)) = (((pattern.text M).all s).pi (.sort pattern.template.level)).wkClosed := by
+  have header_ : ((pattern.header (pattern.kin s)).meant M (own_level pattern.names) (fun _ => (((.prop : Expr ζ _ 0).wkN pattern.params).wkN count).wkN arms) (Links.deeper (Links.deeper (Links.deeper (fun _ => .prop) pattern.params) count) arms)) = (((pattern.text M).all s).pi (.sort pattern.template.level)).wkClosed := by
     rw [← own_header]; exact Term.meant_closed closed.2 closed.1
-  let spots : Subst ζ pattern.names.length (0 + pattern.params + (pattern.kin s).indices) (0 + pattern.params + count) := Fin.append (fun p => .var (p.castAdd _)) fun i => pattern.told M count (indices i)
-  have wk_ : ∀ v, (Fin.append (fun p : Fin (0 + pattern.params) => ((.var (p.castAdd count) : Expr ζ pattern.names.length _).wk)) (fun i : Fin (pattern.kin s).indices => (pattern.told M count (indices i)).wk) v) = (spots v).wk := fun v => by
+  let spots : Subst ζ pattern.names.length (0 + pattern.params + (pattern.kin s).indices) (0 + pattern.params + count + arms) := Fin.append (fun p => .var ((p.castAdd _).castAdd _)) fun i => pattern.told_in M count arms (indices i)
+  have wk_ : ∀ v, (Fin.append (fun p : Fin (0 + pattern.params) => ((.var ((p.castAdd count).castAdd arms) : Expr ζ pattern.names.length _).wk)) (fun i : Fin (pattern.kin s).indices => (pattern.told_in M count arms (indices i)).wk) v) = (spots v).wk := fun v => by
     induction v using Fin.addCases <;> simp only [spots, Fin.append_left, Fin.append_right]
-  have given_ : (Term.applied (.bound 0) (binders pattern.params (count + 1) ++ (List.range (pattern.kin s).indices).map fun i => (indices i).raised 1 0)).meant M (own_level pattern.names) (fun _ => (((.prop : Expr ζ _ 0).wkN pattern.params).wkN count).wk) (inward (Links.deeper (inside ζ _ pattern.params) count)) = (Expr.var (Fin.last _)).apps fun v => (spots v).wk := by
-    refine ((params_reads (ps := fun p => (.var (p.castAdd count) : Expr ζ _ _).wk) fun p => ?_).append (.range (xs := fun i => (pattern.told M count (indices i)).wk) fun i => ?_)).applied.trans (congrArg _ (funext wk_))
-    · rw [show count + 1 + (pattern.params - 1 - p) = count + (pattern.params - 1 - p) + 1 by omega]
-      exact congrArg Expr.wk (Links.deeper_past.trans ((congrArg (Expr.wkN · count) ((congrArg (inside ζ _ pattern.params) (Nat.zero_add _).symm).trans (inside_is p))).trans (Expr.var_wkN _ _)))
+  have given_ : (Term.applied (.bound 0) (binders pattern.params (count + arms + 1) ++ (List.range (pattern.kin s).indices).map fun i => (indices i).raised 1 0)).meant M (own_level pattern.names) (fun _ => ((((.prop : Expr ζ _ 0).wkN pattern.params).wkN count).wkN arms).wk) (inward (Links.deeper (Links.deeper (inside ζ _ pattern.params) count) arms)) = (Expr.var (Fin.last _)).apps fun v => (spots v).wk := by
+    refine ((params_reads (ps := fun p => (.var ((p.castAdd count).castAdd arms) : Expr ζ _ _).wk) fun p => ?_).append (.range (xs := fun i => (pattern.told_in M count arms (indices i)).wk) fun i => ?_)).applied.trans (congrArg _ (funext wk_))
+    · rw [show count + arms + 1 + (pattern.params - 1 - p) = arms + (count + (pattern.params - 1 - p)) + 1 by omega]
+      refine congrArg Expr.wk (Links.deeper_past.trans ((congrArg (Expr.wkN · arms) ?_).trans (Expr.var_wkN _ _)))
+      exact (Links.deeper_past.trans ((congrArg (Expr.wkN · count) ((congrArg (inside ζ _ pattern.params) (Nat.zero_add _).symm).trans (inside_is p))).trans (Expr.var_wkN _ _)))
     · refine Term.raised_meant.trans (Eq.trans ?_ ((Expr.subst_wk _).symm.trans Term.meant_subst).symm)
       exact congrArg₂ (Term.meant M _ _) (funext fun _ => (Expr.subst_wk _).symm) (funext fun _ => (Expr.subst_wk _).symm)
   have last := (congrArg (Defeq E _ _ _) (congrArg Expr.wk header_)).mp (CtxWF.varLast good)
@@ -81,16 +85,22 @@ theorem Fits.right (sane : E ⊢ ok) {before : World} {M : Meanings ζ} (shut : 
     obtain ⟨good, inner⟩ := lam_inverted sane .nil typed
     have := (lam_inverted sane good inner).2
     rwa [Tele.nil_append] at this
+  have reach : ∀ (case : pattern.Case) (own : Fin (pattern.shape case).holds) (place : Fin ((pattern.shape case).arms own)), E[(pattern.text M).params ++ (pattern.text M).fields case _ Shape.before_low ++ (pattern.text M).reach case own place (Nat.le_of_lt place.isLt)] ⊢ (pattern.text M).arm case own place : .sort ((pattern.text M).arm_rank case own place) := fun case own place => by
+    have typed := (fits.arms _ (kin_among case.1) _ (shape_among case) own own.isLt place place.isLt).stood sane shut all (own_level pattern.names)
+    rw [Term.means, Term.means, among, among, gathered_read, gathered_read, gathered_read, gathered_read, gathered_read, gathered_read] at typed
+    obtain ⟨good, inner⟩ := lam_inverted sane .nil typed
+    obtain ⟨good, inner⟩ := lam_inverted sane good inner
+    have := (lam_inverted sane good inner).2
+    rwa [Tele.nil_append] at this
   -- where a type has no indices, none are to fit
-  have aimed : ∀ (s : Fin pattern.kinds.length) {case : pattern.Case} {count : Nat} (low : count ≤ (pattern.shape case).fields) {indices : Nat → Term}, (0 < (pattern.kin s).indices → pattern.Aimed before (pattern.kin s) (pattern.shape case) count indices) →
-      E[(pattern.text M).params ++ (pattern.text M).fields case count low] ⊢ Fin.append (fun p => .var (p.castAdd _)) (fun i : Fin (pattern.kin s).indices => pattern.told M count (indices i)) ⊣ (pattern.text M).all s := fun s {case count} low {indices} aimed => by
+  have aimed : ∀ (s : Fin pattern.kinds.length) {case : pattern.Case} {count arms : Nat} (low : count ≤ (pattern.shape case).fields) {arm indices : Nat → Term}, E[(pattern.text M).params ++ (pattern.text M).fields case count low ++ pattern.further M count arms arm] ⊢ ok → (0 < (pattern.kin s).indices → pattern.Aimed before (pattern.kin s) (pattern.shape case) count arms arm indices) →
+      E[(pattern.text M).params ++ (pattern.text M).fields case count low ++ pattern.further M count arms arm] ⊢ Fin.append (fun p => .var ((p.castAdd _).castAdd _)) (fun i : Fin (pattern.kin s).indices => pattern.told_in M count arms (indices i)) ⊣ (pattern.text M).all s := fun s {case count arms} low {arm indices} good aimed => by
     rcases Nat.eq_zero_or_pos (pattern.kin s).indices with none_ | some_
-    · have good := Branching.Text.fields_right params (field case) count low
-      intro v
+    · intro v
       induction v using Fin.addCases with
       | left p =>
-        have := good.var (p.castAdd count)
-        rw [Ctx.get_append, Expr.wkN_eq_subst] at this
+        have := ((Branching.Text.lead_fits (Branching.Text.fields_right params (field case) count low)) p).wkN (Δ := pattern.further M count arms arm)
+        rw [Expr.wkN_eq_subst ((Ctx.get _ _).subst _), Expr.subst_subst, Expr.var_wkN] at this
         rw [Fin.append_left, Branching.Text.all, Ctx.get_append, Branching.wkN_append]; exact this
       | right i => exact absurd (Nat.lt_of_lt_of_eq i.isLt none_) (Nat.not_lt_zero _)
     · exact Fits.aimed sane shut all right.said s low (aimed some_)
@@ -106,10 +116,12 @@ theorem Fits.right (sane : E ⊢ ok) {before : World} {M : Meanings ζ} (shut : 
       rw [Tele.nil_append] at this
       have := this.teleWF.of_append.2
       rwa [Tele.nil_append] at this
-    aims := fun case own => aimed (pattern.of case own) Shape.before_low fun some_ => by
+    arms := reach
+    arms_below := fun case own place => Level.meant_low (one := .imax _ _) (right.arms_below _ (kin_among case.1) _ (shape_among case) own own.isLt place place.isLt) _
+    aims := fun case own => aimed (pattern.of case own) Shape.before_low (TeleWF.appendCtxWF (Branching.Text.reach_right (reach case own) _ (Nat.le_refl _)) (Branching.Text.fields_right params (field case) _ _)) fun some_ => by
       have := fits.aims _ (kin_among case.1) _ (shape_among case) own own.isLt
       rw [← of_is right.said] at this; exact this some_
-    targets := fun case => aimed case.1 (Nat.le_refl _) fun some_ => fits.targets _ (kin_among case.1) some_ _ (shape_among case)
+    targets := fun case => aimed case.1 (case := case) (arms := 0) (arm := fun _ => .sort .zero) (Nat.le_refl _) (Branching.Text.fields_right params (field case) _ _) fun some_ => fits.targets _ (kin_among case.1) some_ _ (shape_among case)
     below := fun case place => (right.below _ (kin_among case.1) _ (shape_among case) place place.isLt).imp_left fun low => Level.meant_low low _
     above := fun is => (right.above is).meant _ }
 /-- Where they are one type, that is the only one, and where it has one case that is the only one. -/
@@ -440,7 +452,7 @@ theorem lone_case_type {s : Nat} (bare : (pattern.kin s).indices = 0) {shape : S
   have before_ : shape.before false place = place := by have := Shape.before_at (shape := shape) (own := false) ⟨place, low⟩; rwa [at__] at this
   have lies_ := lies_field (pattern := pattern) (shape := shape) (gap := 0) ⟨place, low⟩
   rw [at__] at lies_
-  rw [lies_, Shape.seen, before_]
+  rw [lies_]; unfold Shape.seen Shape.seen_in; rw [before_]
   refine Term.renumbered_still fun index => ?_
   split
   · rw [List.getD_eq_getElem?_getD, first, List.getElem?_range (show place - 1 - index < shape.fields by omega), Option.getD_some]; omega
@@ -497,7 +509,7 @@ theorem single_stands (zeroed : world.Zeroed) (s : Fin pattern.kinds.length) {si
   -- a case given as many as it takes, where that has a type
   have cased_ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} (good : E[Γ] ⊢ ok) {levels : List (Metalean.Level ℓ)} {parameters fields : List (Expr ζ ℓ n)} {A : Expr ζ ℓ n} (long : parameters.length = pattern.params) (count : fields.length = (pattern.shape case).size) (typed : E[Γ] ⊢ M.call (pattern.shape case).id levels (parameters ++ fields) : A) :
       E[Γ] ⊢ M.call (pattern.shape case).id levels (parameters ++ fields) ≡ Branching.made η (by_place _ levels) (listed parameters) case (listed fields) : M.call (pattern.kin case.1).type levels parameters ∧ E[Γ] ⊢ (listed parameters : Subst ζ ℓ (0 + pattern.params) n) ⊣ (pattern.text M).params{by_place pattern.template.levels levels} ∧
-        Branching.Fits (t := pattern.template) E Γ (pattern.text M) (Branching.kind η (by_place _ levels) (listed parameters)) (by_place _ levels) (listed parameters) case (listed fields) (listed fields) := by
+        Branching.Fits (t := pattern.template) E Γ (pattern.text M) (Branching.kinds η (by_place _ levels)) (by_place _ levels) (listed parameters) case (listed fields) (listed fields) := by
     obtain ⟨_, head⟩ := appList_head typed
     obtain ⟨levels_, is⟩ := reads_long (read.case_ case) sane good head
     have type_ : M.constant (pattern.kin case.1).type levels = Branching.type_word (pattern.text M) η (by_place _ levels) case.1 := by rw [read.type, ite_eq_left levels_]
@@ -506,11 +518,11 @@ theorem single_stands (zeroed : world.Zeroed) (s : Fin pattern.kinds.length) {si
       rw [Meanings.call, is, listed_fits (count := 0 + pattern.params + (pattern.shape case).size) (by rw [List.length_append]; omega), Branching.listed_append (by omega)]; rfl
     rw [call_is] at typed ⊢
     obtain ⟨params, fits⟩ := Branching.whole_fits.mp (closed_inverted sane good function_ typed).1
-    have fits := fits.kind at_ spoken params
+    have fits := fits.kind at_ spoken good params
     have is := Branching.called_is (η := η) at_ spoken (Branching.targets_fit spoken params fits.others)
     have call_type : M.call (pattern.kin case.1).type levels parameters = Branching.called (pattern.text M) η (by_place _ levels) (listed parameters) case.1 ((pattern.text M).targets (by_place pattern.template.levels levels) (listed parameters) case (Branching.others (t := pattern.template) (case := case) (listed fields))) := by
       rw [Meanings.call, type_, listed_fits (count := 0 + pattern.params + (pattern.kin case.1).indices) (by omega), whole_]; rfl
-    exact ⟨call_type ▸ .defeqDF is.symm (Branching.cased_is at_ sane spoken params fits), params, fits⟩
+    exact ⟨call_type ▸ .defeqDF is.symm (Branching.cased_is at_ sane spoken good params fits), params, fits⟩
   have projection := fun apart place low {ℓ n : Nat} => fielded.type apart case.1 bare _ one place low (ℓ := ℓ) (n := n)
   -- a value of the type at these parameters
   have value_ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n} (good : E[Γ] ⊢ ok) {levels : List (Metalean.Level ℓ)} {parameters : List (Expr ζ ℓ n)} {e : Expr ζ ℓ n} (typed : E[Γ] ⊢ e : M.call (pattern.kin case.1).type levels parameters) :
@@ -563,7 +575,7 @@ theorem single_stands (zeroed : world.Zeroed) (s : Fin pattern.kinds.length) {si
       rw [case_type, under_gathered, rest_gathered, targets, bare] at unfolds
       obtain ⟨low, is⟩ := Unfolds.is (done := 0) ends (Nat.zero_add _) unfolds
       rw [projection apart place low]
-      have there := (Branching.parts_fit (t := pattern.template) (case := case) at_ sane good (single_ apart) params of_).called at_ spoken params
+      have there := (Branching.parts_fit (t := pattern.template) (case := case) at_ sane good (single_ apart) params of_).called at_ spoken good params
       have there := there.lying ⟨place, low⟩
       rw [parts_at first_, Branching.parts_others] at there
       have same : T = (pattern.text M).lying η (by_place pattern.template.levels levels) (listed parameters) (case := case) (fun before => .proj before e) ⟨place, low⟩ := by
