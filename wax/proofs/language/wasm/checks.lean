@@ -711,13 +711,27 @@ theorem keeping_is {result : Option valtype} (h : keeping m fuel forms code = so
   split at h <;> cases h
   next is => obtain ⟨rfl, rfl, one, number⟩ := is; exact ⟨rfl, List.mem_of_find?_eq_some found, one, numbers_is number, rfl⟩
 
+/-- How deep an operation without a meaning is looked for in a form and the functions it calls. -/
+def silentDepth : Nat := 24
+/-- Where nothing is said of a form its code is not looked at: all that is left here is taken for it. -/
+def reads_silent (m : Module) (slots : Slots) : List Form → Option Read
+  | [form] => if Language.Forms.silent m.defined silentDepth (fun key => (slots.lookup (.own key)).isSome) form then some ([.never], slots, []) else none
+  | _ => none
+theorem reads_silent_is (h : reads_silent m slots forms = some (types, after, rest)) : rest = [] ∧ Compiled m size gives last labels slots forms types code after := by
+  unfold reads_silent at h
+  split at h <;> try cases h
+  split at h <;> cases h
+  next quiet => exact ⟨rfl, .silent quiet⟩
+
 def reads (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) : Nat → Bool → List Label → Slots → List Form → List instr → Option Read
   | 0, _, _, _, _, _ => none
   | fuel + 1, last, labels, slots, forms, code => match keeping m fuel forms code with
     | some (keep, form, _, inside, rest) => match (reads m wants size gives fuel false (.arm :: labels) slots [form] inside).map plain with
       | some ([type], _, [.GLOBAL_SET held, .CONST (.I32 1), .GLOBAL_SET filled, .GLOBAL_GET again]) => if type = kept_type keep.value ∧ held = keep.held ∧ filled = keep.filled ∧ again = keep.held then some ([type], slots, rest) else none
       | _ => none
-    | none => (reads_one m wants size gives (reads m wants size gives fuel) (fun last labels slots forms code => (reads m wants size gives fuel last labels slots forms code).map plain) last labels slots forms code).map past_end
+    | none => match reads_one m wants size gives (reads m wants size gives fuel) (fun last labels slots forms code => (reads m wants size gives fuel last labels slots forms code).map plain) last labels slots forms code with
+      | some read => some (past_end read)
+      | none => reads_silent m slots forms
 
 /-- What this reads is compiled. -/
 def Reads (m : Module) (size : Nat) (gives : Ty) (self : Bool → List Label → Slots → List Form → List instr → Option Read) : Prop :=
@@ -1543,8 +1557,11 @@ theorem reads_compiled : ∀ fuel, Reads m size gives (reads m wants size gives 
       obtain ⟨rfl, rfl, rfl, rfl⟩ := is
       obtain ⟨used, rfl, compiled⟩ := ih.plain read
       exact ⟨_, rfl, .kept member number one compiled⟩
-    simp only [Option.map_eq_some_iff] at h
-    obtain ⟨read, one, is⟩ := h
+    split at h; rotate_left
+    · obtain ⟨rfl, compiled⟩ := reads_silent_is h
+      exact ⟨code, by simp, compiled⟩
+    next read one =>
+    have is := Option.some.inj h
     unfold past_end at is
     split at is
     · cases is

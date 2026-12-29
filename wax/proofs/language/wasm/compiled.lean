@@ -1,5 +1,6 @@
 /- Forms and the code the emitter writes for them: which code stands for which forms, rule by rule, and that every run of
    the code does what the forms mean. -/
+import silent
 import sieves
 import crossing
 import tried
@@ -341,6 +342,8 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | named : Compiled m size gives false labels slots forms types code after → operation ∈ Language.Forms.naming → words ≠ [] → operation = "cast" ∨ words ≠ ["int"] →
       Compiled m size gives last labels slots [.prim operation (forms ++ words.map .text)] [type] (code ++ more) after
   | unmeant : Compiled m size gives false labels slots forms types code after → operation ∈ Language.Forms.unmeant → Compiled m size gives last labels slots [.prim operation forms] [type] (code ++ more) after
+  /-- whatever its code: nothing is said of the form -/
+  | silent : Language.Forms.silent m.defined fuel (fun key => (slots.lookup (.own key)).isSome) form = true → Compiled m size gives last labels slots [form] [.never] code slots
   /-- a function of the host's the program names itself: nothing is said of what it does -/
   | foreign : Compiled m size gives false labels slots forms types code after → Compiled m size gives last labels slots [.prim "foreign" (.text library :: .text word :: forms)] [.narrow] (code ++ more) after
   /-- an operation a function of the module does -/
