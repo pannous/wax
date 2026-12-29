@@ -73,10 +73,9 @@ terms_unmade() := { global TERMS = TermMaker() }
 written_read(n: Node, x: Entering) as Term? := {
 	fact = term_fact(n)
 	# a proof, and what holds one, is read where it stands, so the proof has the premise of its `if` and its arm's value
-	waits = holds_proof(fact_type(fact), x.s)
-	if not x.typing and (waits or asks_proof(n)) {
+	if not x.typing and holds_proof(n) {
 		read = typing_formed(settled_everywhere(n, x.s), x)
-		if waits and asks_proof(n) and read != ø { x.s.proved[variable_id(head(fact_type(fact)!))] = yes }
+		if asks_proof(n) and read != ø { x.s.proved[variable_id(head(fact_type(fact) ?? return read))] = yes }
 		return read
 	}
 	if fact == ø { stage_costs.walked += 1 }
@@ -150,8 +149,7 @@ define_closed(typed: TypedFunction, s: TypingState) as Node := {
 }
 # the term a function's close wrote of it (closed_define), its locals still waiting filled where the kernel enters it, the fills read under its Γ, then closed over its locals; ø while it holds none or a local stays unfilled
 closed_term(typed: TypedFunction, x: Entering) as Term? := {
-	written = term_written(typed.define) ?? return ø
-	read = if holds_proof(written, x.s) then body_term(settled_everywhere(body_of(typed), x.s), proving_reading(typed.gamma ?? return ø, x.by_key), kernel_result(typed, x.by_key, x.s) ?? return ø) else entry_resumed(written, x)
+	read = if holds_proof(body_of(typed)) then body_term(settled_everywhere(body_of(typed), x.s), proving_reading(typed.gamma ?? return ø, x.by_key), kernel_result(typed, x.by_key, x.s) ?? return ø) else entry_resumed(term_written(typed.define) ?? return ø, x)
 	term = lambdas(typed.locals, read ?? return ø)
 	if free_variables(term) is empty then term else ø
 }
@@ -355,6 +353,8 @@ typing_settled(conditions: list<Condition>, own: list<TypedFunction>, s: TypingS
 	for asked in (s.functions.filter(typed => typed.define is Define).flat_map(typed => typed.pending) + s.late).filter(waits => asks_proof(waits.node) and not proves_law(waits.gamma.whose, by_key)) {
 		refusal = unproved(asked, by_key) ?? continue
 		proof = try answered_read(asked.node, proving_reading(asked.gamma, by_key), s) catch (e: text) {
+			# this refusal says the line, so the function's own, kept as its verdict, is not said beside it
+			if asked.gamma.whose != ø and TYPES.refused != ø { TYPES.refused!.remove((asked.gamma.whose!)()) }
 			raise warning_of(asked.node, e.message)
 		}
 		if proof == ø {

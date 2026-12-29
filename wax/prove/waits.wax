@@ -75,8 +75,8 @@ asks_proof(n: Node) as bool := match n {
 	Call(called, parts) => PROOF_SPELLINGS.any(word => question_word(called, word))
 	_ => is_carried(n)
 }
-# whether a term typing wrote holds the local of a proof, or of a node with a proof in it: it is read where it stands
-holds_proof(term: Term?, s: TypingState) as bool := term != ø and free_variables(resumed_in(term!, s)).any(id => s.at_entry.has(id) and nodes_in(s.at_entry[id].node).any(asks_proof))
+# whether code asks for a proof: it is read where it stands
+holds_proof(n: Node) as bool := anywhere(n, asks_proof)
 /* a waiting node read once more under the answers typing found since it waited: its parts' types and its Γ's locals'
    alike, so `marks = []` read in a loop is the list of the item type its `+=` answered (M6); a whole body that
    leaves by its returns has no value of its own and gives its function's result */

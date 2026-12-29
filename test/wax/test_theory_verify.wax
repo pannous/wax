@@ -388,6 +388,10 @@ check("a law reads through a proof in an if", lines_with(verified("if_law", KNOW
 check("a law computes a function calling itself beside a proof", lines_with(verified("recursive_law", KNOWN + "f(k: nat): int := match k { zero => known(k, by auto); successor(m) => f(m) }\nlaw four: f(4) == 0 := refl"), "four: Proved"), 1)
 check("a proof knows what an early return leaves", lines_with(verified("early_proof", KNOWN + "f(k: nat): int := { if k > 0 { return 7 }; known(k, by auto) }"), "refused"), 0)
 check("a proof an early return speaks against is refused", lines_with(verified("early_wrong", KNOWN + "f(k: nat): int := { if k == 0 { return 7 }; known(k, by auto) }"), "is left to prove"), 1)
+WANTS := "enum Color { red; green; blue }\nwants(c: Color, p: c == green): int := 1\n"
+check("a proof knows the case of its arm", lines_with(verified("case_arm", WANTS + "f(c: Color): int := match c { red => 1; green => wants(c, by auto); blue => 1 }"), "refused"), 0)
+check("a proof is refused in the arm of all other cases", lines_with(verified("case_others", WANTS + "f(c: Color): int := match c { red => 1; _ => wants(c, by auto) }"), "is left to prove"), 1)
+check("a proof of a name given a new value after its condition is refused", lines_with(verified("renamed", KNOWN + "f(n: nat): int := { k = n; if k == 0 { k = 5; known(k, by auto) } else { 0 } }"), "is left to prove"), 1)
 check("a proof is refused in the arm of every other value", lines_with(verified("arm_other", KNOWN + "f(k: nat): int := match k { 3 => 1; _ => known(k, by auto) }"), "is left to prove"), 1)
 check("a proof of another value is refused in its arm", lines_with(verified("arm_wrong", "one(n: nat, p: n == 1): int := n\nf(k: nat): int := match k { zero => one(k, by auto); successor(m) => 0 }"), "is left to prove"), 1)
 check("a proof whose value a loop drops is refused", lines_with(verified("loop_wrong", KNOWN + "f(k: nat): int := { total = 0; for i in 1 to 3 { known(k, by auto); total += i }; total }"), "is left to prove"), 1)
