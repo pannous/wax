@@ -181,6 +181,17 @@ partial def closedIn : Language.Forms.Form → List (String × List String)
   | .set _ value | .give value | .get value _ | .share _ value | .kept _ value => closedIn value
   | .put subject _ value => closedIn subject ++ closedIn value
   | _ => []
+/-- The functions a form calls, by their keys. -/
+partial def calledIn : Language.Forms.Form → List String
+  | .call key forms => key :: forms.flatMap calledIn
+  | .block forms | .prim _ forms | .case _ forms | .record _ _ forms | .listed forms => forms.flatMap calledIn
+  | .choose condition yes no => [condition, yes, no].flatMap calledIn
+  | .loop condition body | .count _ condition body => calledIn condition ++ calledIn body
+  | .fits subject _ results => (subject :: results).flatMap calledIn
+  | .apply function arguments => (function :: arguments).flatMap calledIn
+  | .set _ value | .give value | .get value _ | .share _ value | .kept _ value => calledIn value
+  | .put subject _ value => calledIn subject ++ calledIn value
+  | _ => []
 /-- The variables and constants a form reads or writes that every function shares. -/
 partial def sharedIn : Language.Forms.Form → List String
   | .shared key => [key]
@@ -492,10 +503,12 @@ elab "compiled_functions " name:ident file:str : command => do
   let slow (row : Row) : funcidx := UInt32.ofNat ((names.lookup row.word).getD 0)
   let texts := textsOf m
   let coded := names.filterMap fun (name, place) => if place < taken then none else (m.funcs[place - taken]?).map (name, place, ·)
+  let parts_named := classes.flatMap (·.parts)
   let structs := structsOf m (coded.map fun (name, _, f) => (name, f)) classes
   let lists := listsOf m structs
   let classes := classesOf m cases structs lists (classes ++ structs.filterMap fun (name, _) => mapNamed name)
   let shapes := casesOf m cases lists classes
+  let lists_named := lists
   let named := typeNamed (program.functions.map (·.key)) shapes classes
   let helpers : List Entry := coded.filterMap fun (name, place, f) => (helperNamed named place name).map fun (operation, signature) => (operation, signature, f)
   let lists := lists.filterMap fun (name, made) => (typeNamed (program.functions.map (·.key)) shapes classes name).bind fun | .list item => some (item, made) | _ => none
@@ -570,10 +583,29 @@ elab "compiled_functions " name:ident file:str : command => do
     /- of several of one name the emitted code has them in the program's order -/
     let before := (alike.takeWhile (· ≠ key)).countP (withoutPlaces · = withoutPlaces key)
     let placed := placed.mergeSort fun one other => one.1.2.own.place.toNat ≤ other.1.2.own.place.toNat
-    return placed.drop before ++ placed.take before ++ near) : Option (List Found)).getD []
+    let placed := placed.drop before ++ placed.take before
+    /- and the code around it, where that has a name of its own, says its place in the table -/
+    let around := (program.functions.filter fun f => (closedIn f.body).any (·.1 = key)).flatMap fun f => (names.filter (·.1 = inForms f.key)).filterMap fun (_, place) => m.funcs[place - taken]?
+    let placing (slot : Option Nat) : Bool := around.any fun f => (seek (fun | .GLOBAL_GET _ :: .CONST (.I32 n) :: .BINOP (.inn .I32) (.int .ADD) :: _ => if slot = some n.toBitVec.toNat then some () else none | _ => none) f.body).isSome
+    return placed.filter (placing ·.1.2.slot) ++ placed.filter (!placing ·.1.2.slot) ++ near) : Option (List Found)).getD []
+  /- the kinds only a parameter or a field names: their function's type is the one that takes and gives the same after the function itself -/
+  let same_type (one other : valtype) : Bool := match one, other with
+    | .reftype (.REF _ one), .reftype (.REF _ other) => one == other
+    | _, _ => one == other
+  let types_named := (((program.functions.map (·.key) ++ program.functions.flatMap fun f => calledIn f.body).eraseDups.flatMap typesNamed ++ parts_named).map withoutPlaces).filter (·.startsWith "(") |>.eraseDups
+  let kinds_named : List (String × Kind) := types_named.filterMap fun kind => do
+    let (_, takes, gives) ← headed kind
+    let held := heldNamed m cases (classes.map fun (word, one) => (word, one.place)) lists_named
+    let takes ← takes.mapM held
+    let gives ← if gives = "ø" then some (Ty.nothing, []) else (held gives).map fun (type, one) => (type, [one])
+    let place ← (typesOf m).findIdx? fun
+      | .SUB _ _ (.FUNC (own :: given) given_back) => own matches .reftype (.REF _ (.abs .ANY)) && given.length = takes.length && (given.zip takes).all (fun (one, other) => same_type one other.2) &&
+          given_back.length = gives.2.length && (given_back.zip gives.2).all fun (one, other) => same_type one other
+      | _ => false
+    return (kind, ⟨takes.map (·.1), gives.1, UInt32.ofNat place⟩)
   let candidates := (used.map fun (key, names) => known key names).filter (!·.isEmpty)
   let closed (chosen : List Found) : Places × List Entry :=
-    ({ places with closures := chosen.map (·.1), kinds := (chosen.filterMap (·.2.1)).eraseDups }, all ++ helpers ++ chosen.flatMap (·.2.2))
+    ({ places with closures := chosen.map (·.1), kinds := (chosen.filterMap (·.2.1) ++ kinds_named).eraseDups }, all ++ helpers ++ chosen.flatMap (·.2.2))
   /- one that keeps another is right only beside the right one of that: as many rounds as change something -/
   let rec settled (fuel : Nat) (chosen : List Found) : List Found := match fuel with
     | 0 => chosen
