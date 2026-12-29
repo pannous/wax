@@ -210,6 +210,8 @@ theorem Frees.rank (frees : text.Frees these) {case : t.Case} {f : Fin (t.fields
   · rw [Spares, at_] at spares
     have := (ite_eq_left (show text.Held these case f f.isLt.le (p.castAdd f) from (Fin.addCases_left (motive := fun _ => Prop) p).mpr is)).symm.trans spares
     cases this
+/-- Which of these parameters a field is of. -/
+noncomputable def freed_of (text : t.Text ζ) (case : t.Case) (j : Fin (Parted.others (text.OfOne text.Freed case))ᶜ.card) : Fin (Parted.others text.Freed)ᶜ.card := (Parted.is_right (Parted.right j).choose_spec.1).choose
 /-- The type with all opened that may be. -/
 noncomputable def opening (text : t.Text ζ) : t.Opening where
   kept := (Parted.others text.Freed).card
@@ -219,8 +221,13 @@ noncomputable def opening (text : t.Text ζ) : t.Opening where
   gives case := (Parted.others (text.OfOne text.Freed case))ᶜ.card
   fields _ := Parted.parts _
   early _ _ _ := Parted.early
-  of _ j := (Parted.is_right (Parted.right j).choose_spec.1).choose
+  shapes case j := .input (text.freed_of case j)
+  apart _ _ := .input
   low i := (freed_frees.type _ (Parted.right i)).choose
+theorem opening_value (text : t.Text ζ) (case : t.Case) (j : Fin (text.opening.gives case)) : text.field case (text.opening.value j) = .var ((text.opening.free (text.freed_of case j)).castAdd _) := by
+  rw [show text.opening.free (text.freed_of case j) = (Parted.right (these := text.OfOne text.Freed case) j).choose from (Parted.is_right (Parted.right (these := text.OfOne text.Freed case) j).choose_spec.1).choose_spec]
+  exact (Parted.right (these := text.OfOne text.Freed case) j).choose_spec.2
+theorem opening_free (text : t.Text ζ) (i : Fin text.opening.opened) : text.params.get (text.opening.free i) = .sort (text.opening.low i) := (freed_frees.type _ (Parted.right i)).choose_spec
 /-- So opened it is well said. -/
 noncomputable def opening_said (text : t.Text ζ) : text.opening.Said text :=
   have frees := freed_frees (text := text)
@@ -231,12 +238,9 @@ noncomputable def opening_said (text : t.Text ζ) : text.opening.Said text :=
   have no_more : ∀ {n : Nat} (v : Fin n), (¬ ∃ w, id w = v) → False := fun v none_ => none_ ⟨v, rfl⟩
   have held : ∀ case v, (¬ ∃ w, text.opening.held case w = v) → text.Held text.Freed case _ (Nat.le_refl _) v := fun case => outside_abreast params (fields case)
   have row := row_kept text.params (f := text.opening.param) (fun _ _ less => Parted.early less) fun v => (frees.param _).fewer params
-  have of_ : ∀ case (j : Fin (text.opening.gives case)), text.opening.free (text.opening.of case j) = (Parted.right (these := text.OfOne text.Freed case) j).choose := fun case j => (Parted.is_right (Parted.right (these := text.OfOne text.Freed case) j).choose_spec.1).choose_spec
-  have value : ∀ case (j : Fin (text.opening.gives case)), text.field case (text.opening.value j) = .var ((text.opening.free (text.opening.of case j)).castAdd _) := fun case j => by rw [of_]; exact (Parted.right (these := text.OfOne text.Freed case) j).choose_spec.2
-  have free_is : ∀ i, text.params.get (text.opening.free i) = .sort (text.opening.low i) := fun i => (frees.type _ (Parted.right i)).choose_spec
   { params := row.choose
     param_is := row.choose_spec
-    free_is := free_is
+    free_is := text.opening_free
     indices := fun s i => ((frees.index s i).fewer (outside_abreast params no_more)).only
     field := fun case f => (((frees.field case (text.opening.field f)).resolve_left fun ⟨p, is, at_, _⟩ => Parted.left f ⟨p, is, at_⟩).fewer (outside_abreast params fun w none_ => fields case _ fun ⟨u, same⟩ => by
       have there : (text.opening.field u).val = w.val := congrArg Fin.val same
@@ -247,14 +251,24 @@ noncomputable def opening_said (text : t.Text ζ) : text.opening.Said text :=
         · have later : (text.opening.field f).val < (text.opening.field u).val := text.opening.early case _ _ is
           exact absurd w.isLt (by omega)
       exact none_ ⟨⟨u, less⟩, Fin.ext there⟩)).only
-    value := value
-    value_rank := fun case j => by
-      have := (free_is (text.opening.of case j)).symm.trans (frees.rank (Parted.right _) (value case j))
-      injection this with _ this; exact this.symm
+    given := fun _ _ => .input fun j => j.elim0
+    value := fun case j => by
+      rw [text.opening_value case j]
+      have one : (given (fun p => .var (p.castAdd (t.fields case))) (fun f => .var (f.natAdd t.params)) (text.opening.value j).isLt.le ((text.opening.free (text.freed_of case j)).castAdd _) : Expr ζ t.levels _) = .var ((text.opening.free (text.freed_of case j)).castAdd _) := Fin.append_left _ _ _
+      have two := given_over_input (ζ := ζ) (ℓ := t.levels) (n := t.params + t.fields case) (α := text.opening.arity) (i := text.freed_of case j) (spots := fun j => j.elim0) (frees := fun i => .var ((text.opening.free i).castAdd (t.fields case))) (σ := into (text.opening.held case))
+      exact one.trans (Eq.trans (Fin.append_left (Subst.id : Subst ζ t.levels _ _) _ ((text.opening.free (text.freed_of case j)).castAdd (t.fields case))).symm two.symm)
     arm := fun case own place => ((frees.arm case own place).fewer (outside_abreast (held case) no_more)).only
     aim := fun case own i => ((frees.aim case own i).fewer (outside_abreast (held case) no_more)).only
     target := fun case i => ((frees.target case i).fewer (held case)).only }
 #print axioms opening_said
+/-- And its fields of opened parameters are too. -/
+theorem opening_placed {E : Env ζ} (right : text.Right E) : text.opening_said.Placed E where
+  right _ _ := .input fun j => j.elim0
+  below case j := by
+    have rank := (text.opening_free _).symm.trans (freed_frees.rank (Parted.right _) (text.opening_value case j))
+    injection rank with _ rank
+    change (text.opening.low _){Metalean.Level.param} ≤ t.level ∨ _
+    rw [rank]; simpa using right.below case (text.opening.value j)
 /-- Where values are taken of the one case, what it holds is numbered as it stands: the fields that are kept, those that are opened, and the values of the type itself. -/
 theorem opening_numbers (single : t.single case.1 = true) (f : Fin (t.fields case)) : taken_at text.opening case (at_field f) = f.val := by
   have ⟨left, right⟩ := Parted.last (these := text.OfOne text.Freed case) (freed_frees.last case single)
