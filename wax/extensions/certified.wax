@@ -19,6 +19,9 @@ LAW_WORDS := ["law", "theorem"]
 
 # the file of a source's certificates, beside it
 certificates_beside(source: text) as text := source.remove_suffix(SOURCE_ENDING) + CERTIFICATES_ENDING
+# whether a file, named from the current folder or the root, lies in the wax folder, whose certificates are wax's own, signed together
+in_wax(file: text, wax_folder: text) as bool := full_path(file).starts_with(full_path(wax_folder) + "/")
+full_path(path: text) as text := normalized_path(absolute_path(path))
 # The sha256 of the sources a compile read outside the wax folder, the program's among them, in the order read.
 sources_digest(wax_folder: text) as text := read_digest(file => not file.starts_with(wax_folder))
 # The sha256 of the sources a compile read that the filter keeps, in the order read.
@@ -36,5 +39,5 @@ leading_word(n: Node) as text := match n {
 	Symbol(name) => text(n)
 	_ => ""
 }
-# What a run of the program says where it states laws and is not certified, "" where it says nothing.
-uncertified_said(code: Node, program: text, wax_folder: text) as text := if states_laws(code) and not certified(program, sources_digest(wax_folder)) then "${program} is not certified: wax verify ${program}" else ""
+# What a run of the program says where it states laws and is not certified, "" where it says nothing; a file of wax's own needs no certificate.
+uncertified_said(code: Node, program: text, wax_folder: text) as text := if states_laws(code) and not in_wax(program, wax_folder) and not certified(program, sources_digest(wax_folder)) then "${program} is not certified: wax verify ${program}" else ""
