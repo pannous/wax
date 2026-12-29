@@ -30,9 +30,8 @@ use prove.bodies
 use prove.recursion
 use prove.loops
 
-# These binders name the join, the rounds left and the walk after a round; no program writes them.
+# These binders name the join and the walk after a round; no program writes them.
 JOIN_BINDER := "·join"
-ROUNDS_BINDER := "·rounds"
 WALK_BINDER := "·walk"
 
 /* where a block's paths go: the type of the value it gives, whether a return gives it (the function's own body), what
@@ -266,9 +265,7 @@ walked_keeping(loop: Node, x: Entering, flow: Flow, ending: ((Entering) -> Term?
 	place_value = apply((e.integers!).natural, apply_all(named_constant(SUBTRACT), [total, left.variable]))
 	ran = round_read(loop, round, place_value, counted, Flow(flow.result, flow.returns, after, next, flow.meets, flow.names_only)) ?? return ø
 	finished = lambdas(held + [at_most_total(named_constant(COUNT_ZERO))], after(regiven(x, held, given)) ?? return ø)
-	k = entered(c, ROUNDS_BINDER, named_constant(COUNT))
-	recursor = named_constant(recursor_name(COUNT), [level_of(c, walk(k.variable))])
-	apply(kept_given(apply_all(recursor, [lambdas([k], walk(k.variable)), finished, lambdas([left, below] + held + [premise], ran), total]), kept, given, x) ?? return ø, apply(named_constant(AT_MOST_SAME), total))
+	apply(kept_given(counted_down(total, walk, finished, lambdas([left, below] + held + [premise], ran), c), kept, given, x) ?? return ø, apply(named_constant(AT_MOST_SAME), total))
 }
 # the rounds a loop runs at most: a for's count, a while's measure; ø for a while with none
 rounds_counted(loop: Node, x: Entering) as Term? := match unwrapped(loop) {
@@ -310,5 +307,5 @@ at_most_successor(n: Term, c: Checker) as Term := {
 	k = entered(c, ROUNDS_BINDER, named_constant(COUNT))
 	stated = (m: Term) => at_most_yes(m, successor_of(e, m))
 	before = entered(c, MEASURE_PREMISE, stated(k.variable))
-	recursor_applied(named_constant(COUNT), lambdas([k], stated(k.variable)), [reflexive(e, TYPE_LEVEL, BOOL_TERM, (e.literals!).yes_case), lambdas([k, before], before.variable), n], c)
+	counted_down(n, stated, reflexive(e, TYPE_LEVEL, BOOL_TERM, (e.literals!).yes_case), lambdas([k, before], before.variable), c)
 }
