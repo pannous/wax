@@ -1293,7 +1293,9 @@ shaped_typed(definition: Signature, argument_types: list, s: TypingState, at: No
 		if (1 to #types).any(place => has_unknowns(types#place, s.el) and not takes_any_item(definition.parameters#place)) or waits {
 			return deferred_typed(definition, types, letters, s, at, if waits then letters else [])
 		}
-		written = opened_result(definition, letters, s) ?? result
+		# a bare `list` written takes the result its place wants, as one not written does, so its body typed for that result finds itself
+		said = opened_result(definition, letters, s)
+		written = if names_bare_kind(said) then result ?? said else said ?? result
 		named = denoted.filter(type => type != ø)
 		for typed in instances_of(key, s) {
 			if same_instance(typed, key, types, s) and typed.denoted == named and (settled is empty and result == ø or written in [typed.result, result_given(typed)]) {
