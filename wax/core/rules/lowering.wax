@@ -104,7 +104,7 @@ taken_apart(language: Language, statement: Node) as list<Node>? := match stateme
 # `q, r, s = divmod(17, 5)` raises "divmod(17, 5) gives 2 values, not 3" where it runs
 counted_as(language: Language, held: Node, names: int, given: Node) as Node := {
 	counted = Call(symbol(COUNT_WORD), [held])
-	raised = Call(symbol(RAISE_WORD), [Call(symbol(JOIN_SIGN), [Call(symbol(JOIN_SIGN), [Text("${given} gives "), counted]), Text(" values, not ${names}")])])
+	raised = Call(symbol(RAISE_WORD), [Call(symbol(JOIN_SIGN), [Call(symbol(JOIN_SIGN), [Text("${code_shown(given)} gives "), counted]), Text(" values, not ${names}")])])
 	forms_built(language, Call(symbol(CHOICE_FORM), [Call(symbol(UNEQUAL_SIGN), [counted, Number(names)]), raised, Empty]))
 }
 variable_named(statement: Node) as Node := match statement {
