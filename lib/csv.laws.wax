@@ -1,0 +1,13 @@
+# The laws of the csv module (csv.wax), read by `wax verify`.
+use csv
+
+# rows written as CSV are read back, whatever commas, quotes and line breaks their fields hold
+law row_read(a: text, b: text): csv_rows(csv_text([[a, b]])) == [[a, b]]
+law rows_read(a: text, b: text): csv_rows(csv_text([[a], [b]])) == [[a], [b]]
+law special_read(a: text, b: text): csv_rows(csv_text([[a + "," + b, "\"" + a + "\n"]])) == [[a + "," + b, "\"" + a + "\n"]]
+
+# maps written under a header are read back
+law maps_read(a: text, b: text): csv_maps(csv_text([{name: a, city: b}], ["name", "city"])) == [{name: a, city: b}]
+
+# a number needs no quotes
+law number_plain(n: int): csv_field("${n}") == "${n}"
