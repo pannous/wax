@@ -4,7 +4,7 @@
 <!-- TODO:  This file might be outdated out of sync etc -->  
 
 
-Made by `wax help --markdown` from lib/*.wax: each module with its words, a word with the comment above it. A module comes with `use <module>`; the prelude needs none.  
+The part below "Module headers" is made by `scripts/library-page.sh`: each module of `lib/` with the comment its file begins with.  
 
 Guides with example calls and their results: [[library reference|library-reference]].  
 
@@ -14,20 +14,18 @@ Where a library file lies says who may use it and how it is found:
 
 | folder | what lives there | how a program gets it |  
 |---|---|---|  
-| `lib/<name>.wax` | the standard modules | `use <name>`, or no `use` at all: naming one of its words (`sha256(t)`) brings the module in by itself (implicit words) |  
-| `lib/extra/` | non-standard modules, kept in wax's tree for now (netbase) | only by path or an explicit `use`; never brought in by their words |  
-| `lib/host/` | modules the native driver links itself (native_host: the window, the sound, the platform) | never by a program: no `use`, and their words (`width`, `height`, `held`) never bring them in |  
+| `lib/<name>.wax` | the standard modules | `use <name>`, or no `use` at all: one of its words (`sha256(t)`) brings the module in by itself |  
+| `lib/native/`, `lib/math/` and the other folders | modules sorted by topic, C libraries in `native/` | the same |  
+| `lib/extra/` | non-standard modules, kept in wax's tree for now (netbase) | only by `use <name>`, never by their words |  
+| `lib/host/` | what the library's own modules need of the machine: the window, the sound, the GPU | not meant for programs; their words (`width`, `height`, `held`) never bring them in |  
 
-Why lib/host/: a host module answers the native driver (window, mouse, audio). Its internal names are common words; in  
-`lib/` a program naming `width` without defining it would implicitly link the window module and open an SDL window.  
-In `lib/host/` the library word index skips it, and the driver still links its prebuilt `wax/<name>` as before.  
+Why `lib/host/`: its names are common words. In `lib/`, a program naming `width` without defining it would bring in the window module.  
 
-To add a module:  
-- standard: write `lib/<name>.wax` and add the name to `std_module_names` (core/passes/rewrites.wax); `wax rebuild`  
-  prebuilds it and indexes its words  
-- non-standard: put it in `lib/extra/`  
-- host: put `lib/host/<name>.wax` (its parts in `lib/host/<name>/`, used by relative path, `use "<name>/window.wax"`),  
-  list it in `std_module_names` so it is prebuilt, and link it from the driver (core/native/driver.wax `lazily_linked`)  
+To add a module, put its file `<name>.wax` in the folder that fits; no list names it.  
+- `use <name>` finds it at once.  
+- Its words work without a `use` once the compiler is built anew: `bash test/wax/test_hello.sh` builds this tree's; the installed wax knows them from its next release on. This is so for every folder but `extra/` and `host/`.  
+- `USED_ONLY := ["parse"]` in a module names words that only its `use` brings in.  
+- Begin the file with a comment saying what the module does, then run `scripts/library-page.sh`, which puts it on this page.  
 
 <!-- TODO move ALL these (back) into their /lib/ folder !! -->  
 library-xml.md  
@@ -63,81 +61,24 @@ library-uuid.md
 
 ## prelude  
 
-The prelude <!-- notes/stdlib.md §8 -->: words every program has without `use`; only those it calls come along. Each is `name(parameters) := body` <!-- modules::prelude_word_arity reads the parameters -->; library_words maps other spellings and method forms onto them (`isdigit(c)`, `xs.first()`, `round(x, 2)` → round_to)  
+The words every program has without `use`; only those it calls come along. Among them:  
 
-- `first(xs)`  
-- `last(xs)`  
-<!-- - `first_items(xs, n)`: the first or last n items (fewer when xs has fewer): `xs.first(3)`, `first 3 of xs`  
-- `last_items(xs, n)`  
-- `round_to(x, places)`: x rounded to that many digits after the point  
-- `mean(xs)`: the arithmetic mean, also spelled average  
+- `first(xs)`, `last(xs)`: also written `xs.first()`, `xs.last()`  
+- `mean(xs)`: the arithmetic mean  
+- `round_to(x, places)`: x rounded to that many digits after the point, also `round(x, places)`  
 - `replace(t, old, new)`  
-- `is_digit(c)`: ASCII character tests; a character compares by its code point  
-- `is_alpha(c)`  
-- `is_alphanumeric(c)`  
-- `is_space(c)`  
-- `nearest(x, kind, limit = 0, within = 0)`: x as a fraction, by its continued fraction <!-- src/real.rs computes it exactly for √2, π, … written in the program -->: `within: 1e-6` the first convergent that close, a limit the closest fraction whose denominator is at most that (Python's limit_denominator), neither the first convergent that is the same float; 0 means not given  
-- `x as rational` of a float is the exact fraction of its printed digits: `sqrt(2.0) as rational` is 14142135623730951/10000000000000000; nearest gives a short fraction close to it  
-- `dict(pairs)`: Python's dict(pairs) <!-- card python-stdlib -->: a map of [key value] pairs  
-- `fromkeys(ks, value)`: Python's dict.fromkeys(ks, value) after `use python` <!-- card python-aliases -->: a map of each key with the one value  
-- `popped_position(xs, i)`: Python's xs.pop(i) and m.pop(k) <!-- card python-aliases, declaration_lowering removed_key -->: the element at the 0-based position i (-1 the last) or the value of the key k, and the list or map without it  
-- `popped_item(x, k)`  
-- `popped_rest(x, k)`  
-- `cleared(x)`: Python's xs.clear() and m.clear() <!-- card python-aliases, declaration_lowering cleared_collection -->: the empty list or map  
- -->  
-## markup  
-
-The standard library module markup <!-- card web-ssr, notes/web_framework.md "Built sites" -->: `use markup` (not `html`, which samples/web/html.wax would shadow). to_html(value) is the HTML of a markup value, `div{ class:"box" h1{"Hi"} }` → <div class="box"><h1>Hi</h1></div>, any other value as escaped text. Written in wax, so a page renders itself: the same function makes a built site's index.html at build time and its updates in the browser (page·html). A key named after an HTML element is an element; inside it a key named after an attribute with a plain value is an attribute (`style: { fontSize: 12 }` inline CSS), anything else a child in order.  
-
-- `html_elements`  
-- `html_raw_text_elements`: elements whose content is their own language as written (JavaScript, CSS), not escaped text  
-- `html_void_elements`: elements without content or closing tag  
-- `html_attributes`  
-- `html_boolean_attributes`: attributes that are present or absent: `checked: done`  
-- `html_meta_attributes`: a meta element's own attributes: `meta{ charset: "utf-8" }` stays the element, `meta: { author: "Ann" }` names metas  
-- `html_unitless_properties`  
-- `to_html(value:any)`  
-- `html_render(value:any, scope:any, chosen:any)`: `scope`: the component whose elements a style sheet styles <!-- data-wax-scope, card web-scoped -->; `chosen`: the value of the select around, whose option is selected (`select{ bind: fruit }`)  <!-- card web-bind-select -->  
-- `html_is_element(value:any)`  
-- `html_element(tag:any, content:any, scope:any, chosen:any)`  
-- `html_is_page_fact(item:any)`: `html{ title: "Shop" description: "…" meta: { author: "Ann" } }`: facts about the page, for its head <!-- card html-meta -->  
-- `html_page_fact(name:any, value:any)`  
-- `html_names_any(value:any, names:any)`: does a block of pairs name any of `names`  
-- `html_items(content:any)`: the items of an element's block, or its one item; a line of pairs (`form{ method:"post" action:"/t"` before more lines) is its pairs, attributes among them  
-- `html_is_group(value:any)`: a block `{…}` or a list `[…]`: at run time a block is a map, no list <!-- card inside-function -->  
-- `html_is_attribute(item:any, tag:any)`: `class:"box"` inside an element: an attribute when its name is one and its value plain (or inline CSS for style)  
-- `html_holds_pairs(value:any)`: `class:["btn" "btn-info"]` is an attribute, `style{ ".card": {…} }` an element: its items are rules  
-- `html_attribute(item:any)`  
-- `html_attribute_name(name:any)`: `li{ key: todo.id … }` names a list item: the attribute data-wax-key, by which the page moves its element  
-- `html_is_declarations(value:any)`: `{ color: theme padding: 8 }`: a block of CSS properties with plain values  
-- `html_css(value:any)`: `color: red; padding: 8px`: camelCase names in kebab-case, numbers in pixels unless the property has no unit  
-- `html_declaration(item:any)`  
-- `html_css_value(property:any, value:any)`: a number in pixels unless the property has no unit  
-- `html_style_rule(rule:any, scope:any)`: `style{ ".card": { padding: 8 } }`: a rule `selector { declarations }`; a text is CSS as written  
-- `html_scoped(selectors:any, scope:any)`: `h2, p` in the component Card: `[data-wax-scope="Card"] h2, [data-wax-scope="Card"] p`  
-- `html_kebab(name:any)`: CSS names are ASCII: lowered by hand, so a page carries no Unicode case table <!-- card web-bundle-growth -->  
-- `html_attribute_value(value:any)`: `class:['btn' 'btn-info']` is the attribute `btn btn-info`  
-- `html_plain(value:any)`: a value as the text it shows: a text without quotes, anything else as wax writes it  
-- `html_is_true(value:any)`  
-- `html_escaped(text:any)`  
-- `html_tag(name:any)`: `js{…}` is the element script  
-- `html_element_at(value:any, path:any)`: The playground reads a component's holes from the page's rendering <!-- card web-fine-components, lowering/component_state.rs -->: the element at `path`, its element indices from the root down as the page's `children` count them, and the text after `after` of its child elements  
-- `html_text_at(value:any, path:any, after:any)`  
-- `html_child_elements(element:any)`  
-- `html_child_items(element:any)`: an element's items that are no attributes  
-- `html_elements_in(item:any)`: the elements an item shows: itself, or those of a group  
-
-## agent  
-
-The standard library module agent <!-- card g_X_F0 -->: `agent "summarize this text"` sends the prompt as given to Claude (the Anthropic Messages API) and gives its answer as text; `agent(prompt, "claude-opus-5-5")` names another model; with an expected type (`x:int = agent "33/3"`, `agent "…" as bool`) it answers a value of that type (agent_as). The key is ANTHROPIC_API_KEY: natively the environment's (a terminal's `export ANTHROPIC_API_KEY=sk-ant-…`, in ~/.zshrc to keep it), in the browser the API key field of the playground's ⋯ menu (kept in that browser only). Loaded when a program calls agent, like units  
-
-- `agent(prompt:text)`  
-- `agent(prompt:text, model:text)`  
-- `agent_as(prompt:text, type:text)`: <!-- card int-let --> a call with an expected type calls this companion <!-- lowering/overloads.rs -->: `x:int = agent "33/3"` asks for a value of that type written as JSON and gives it as that value; text asks as agent does  
+- `is_digit(c)`, `is_alpha(c)`, `is_alphanumeric(c)`, `is_space(c)`  
 
 <!-- generated below by scripts/library-page.sh -->  
 
 ## Module headers  
+
+### agent  
+
+The standard module agent: `use agent`. `agent("summarize this text")` sends the prompt as given to Claude (the  
+Anthropic Messages API) and gives its answer as text; `agent(prompt, model: "claude-opus-5-5")` names another model;  
+`agent("33/3", int)` asks for a value of that type, written as JSON, and gives it: `x: int = agent("33/3", int) as int`.  
+The key is the run option or the variable ANTHROPIC_API_KEY (console.anthropic.com).  
 
 ### audio  
 
@@ -180,8 +121,13 @@ CALLBACK_ARGUMENTS; its number or yes/no result goes back to C
 The standard module channels (wiki/async.md "Channels"): `ch = channel()` hands values from one task to another  
 within one run. A task runs to its end once started (lib/tasks.wax), so `ch.send(v)` leaves the value waiting in the  
 channel; `ch.receive()` takes the oldest, running the tasks until one sent a value; `for v in ch {…}` receives until  
-the channel is closed and empty. Sending on a closed channel is an error, and so is waiting when no task is left to  
-send.  
+the channel is closed and empty. `channel "chat"` is the machine-wide channel of that name: every program that has it  
+receives what is sent from then on, as JSON carries it, and a receive waits for another program. Sending on  
+a closed channel is an error, and so is waiting when no task is left to send.  
+
+### classical  
+
+`use classical`: every proposition holds or does not (wiki/proposition.md), the axiom a proof of it rests on  
 
 ### cli  
 
@@ -204,6 +150,12 @@ squared distance of a point to its centroid). emeans(points, k) at equal epochs 
 kmeans_steps(points, k, iterations) and emeans_steps(points, k, epochs) give the centroids after each step, for  
 animations. seed(n) of random first makes a run repeat.  
 
+### code  
+
+The standard module code: `parse "1 + 2 * x"` reads a text as code, the data `data (1 + 2 * x)` quotes  
+(wiki/reflection.md), and a node prints as the code it stands for (wiki/node.md), both by wax's own reader and  
+formatter, parse.wasm beside the compiler (wax/extensions/reading/parse.wax)  
+
 ### collections  
 
 The standard module collections (wiki/library-collections.md): Stack, Queue, Deque, Set, Counter, PriorityQueue,  
@@ -213,6 +165,12 @@ tie; an LRUCache of a capacity forgets its least recently used key when a new on
 of a capacity drops its oldest item and gives it. Python's and Java's method  
 names work as aliases (append, offer, poll, appendleft, popleft, put). OrderedMap(): wax maps keep insertion order, an  
 ordered map is of protocol [[map]].  
+
+### collector  
+
+The standard module collector: the garbage collector of the program's own run on the native wax (wiki/library-collector.md).  
+`collect()` collects the heap now; `collecting(no)` pauses collecting, so a heap that fills stops the run loudly, and  
+`collecting(yes)` resumes it  
 
 ### color  
 
@@ -236,6 +194,11 @@ fixed Huffman block of LZ77 matches (hash chains over a 32 KB window), or stored
 gzip and zlib read it; compress and decompress are zlib's. Every word takes a text (its UTF-8) or a list of bytes and  
 gives a list of bytes, which from_utf8 reads as text: from_utf8(gunzip(gzip("hello"))) is "hello". Corrupt input  
 raises, saying what is wrong.  
+
+### constructive  
+
+`use constructive`: the program's proofs are constructive (wiki/proposition.md "Logic with excluded middle"); wax  
+verify refuses a proof resting on an axiom of lib/classical.wax, naming it, and its other proofs stand  
 
 ### cron  
 
@@ -300,6 +263,12 @@ X_decode gives the text the bytes spell as UTF-8, X_decode_bytes the bytes; a ch
 naming its place. base64, base32 and hex regroup the bytes' bits into digits of 6, 5 or 4 bits; base58 changes the  
 radix of the whole number; ascii85 and z85 write each 4 bytes as 5 digits of base 85.  
 
+### english  
+
+The standard module english: `use english`. English phrases as plain functions, called with their preposition as a  
+label (wiki/argument.md "Named arguments"): `add 4 to: pixels` is `pixels.add(4)`. A list is shared, so the call  
+changes the caller's.  
+
 ### events  
 
 Named events (wiki/signal.md, wiki/keyword.md emit, listeners): each event's listeners in the order they listen,  
@@ -307,20 +276,45 @@ Named events (wiki/signal.md, wiki/keyword.md emit, listeners): each event's lis
 gives the last one's value (ø when none listens), a listener that listens once gone after its first run. A listener  
 is a value, so it is removed by itself, `unlisten("alarm", h)`, or by its number within the event, counted from 1.  
 
+### exact_reals  
+
+The standard module exact_reals: `use exact_reals`, every equality decided: exact reals as a field closed under  
+roots and powers of ℯ, the decided core of lib/reals.wax, which adds every function value pragmatically (Lean twin:  
+Hyper/RealClosure.lean; why == is right: notes/exact-reals-proof.md). A Real is a fraction of two sums of terms  
+c·√r·π^a·ℯ^x·α^k…: c a rational of lib/exact.wax, r a whole radicand without square factors, a a rational power of  
+π, x any Real, and α a root: a real root of a polynomial over the reals made before it, the one its polynomial has  
+between two rational bounds. exact_pi, exact_tau and exact_e are π, τ and ℯ, real(n) and real(x) make one of an int  
+or an exact number. + - * / and whole powers ^ stay exact: √3 * √3 is 3, π/2 stays π/2, (√2 + √3)² is 5 + 2√6,  
+1 / (1 + π) stays 1/(1 + π). √x and root(x, k) take any root of any real: √(1 + √2) is a root of y² - (1 + √2), and  
+its square is 1 + √2 again; x ^ (p/k) is root(x, k) ^ p. exp(x) and exact_e ^ x are ℯ^x for every real x: ℯ^√2,  
+ℯ^π, ℯ^(ℯ^√2).  
+== is decided, never guessed: by Schanuel's theorem π and the ℯ^x of different x satisfy no equation, so  
+sums of different terms differ, and a root is zero in a sum exactly where the greatest common divisor of the sum and  
+the root's polynomial has the root (notes/exact-reals-proof.md). < and > compare by rational bounds, refined until  
+they tell. text(x) writes it as read: 2π, 3√2, √π, 3/π, 2 + 2π, ℯ², 3π/4, √(1 + √2), ℯ^√2. float(x) is the nearest  
+float, digits(x, count) its first count significant digits, exact. sin(x) and cos(x) of a whole number of π/2 are  
+exact. The number sets ℕ ℤ ℚ ℝ hold what they hold: √2 ∈ ℚ is no, 2/3 ∈ ℚ yes.  
+
 ### exact  
 
-The standard module exact (wiki/number.md): `use exact`. An exact number is a number without bounds or rounding, a whole  
-numerator over a positive whole denominator in lowest terms. exact(n), exact(n, d) and exact("2/3"), exact("-1.25"),  
-exact("0.3̅") make one; + - * / ÷ % and the comparisons take an Exact or an int on either side, ^ a whole power.  
-text(x) is "2/3" or "-5", decimal(x) the decimal with its period overlined, "0.3̅"; numerator, denominator, abs,  
-floor, ceil and round (halves away from zero) stay exact; float(x) is the nearest float, int(x) truncates toward  
-zero and wraps as ints do.  
+The standard module exact (wiki/number.md): `use exact`. An exact number is one without bounds or rounding, a whole  
+numerator over a positive whole denominator in lowest terms (types/exact.wax). exact(n), exact(n, d) and exact("2/3"),  
+exact("-1.25"), exact("0.3̅") make one; + - * / ÷ % and the comparisons take an exact number or an int on either side, ^ a  
+whole power, and a whole number over another is exact. text(x) is "2/3" or "-5", decimal(x) the decimal with its period  
+overlined, "0.3̅"; numerator, denominator, abs, floor, ceil and round (halves away from zero) stay exact; float(x) is  
+the nearest float, int(x) truncates toward zero.  
 
 ### fast_math  
 
 The standard module fast_math: `use fast_math` rebinds sin, cos, exp, pow and atan2, in the files using it, to  
 lib/machine_math.wax's polynomials, for hot loops such as shaders run on the CPU. Their precision is machine_math's,  
 said there.  
+
+### fast  
+
+The standard module fast (wiki/fast.md): `use fast`. Decimals are floats, `0.1` the float nearest it, as graphics and  
+sound take them: `x = 0.5` holds what `sin` gives. The graphics and sound modules include the same line, so a program  
+that uses one is fast too, while the other modules it uses, money's, stay exact.  
 
 ### feeds  
 
@@ -345,12 +339,12 @@ program also works.
 
 The standard module foreign: the program's side of a C function it calls, a foreign line `getenv(name: text): text from 'c'` (its rule:  
 extensions/c/foreign.wax; the section that describes it for the native warp: extensions/c/functions.wax). A text goes to C  
-as the address of its bytes and a NUL, the texts of one call one after another in the memory from BYTES_AT, after those  
+as the address of its bytes and a NUL, the texts of one call one after another in the memory from the Bytes cell, after those  
 of the calls it runs within; a text C gives back is copied from where its pointer points, an empty one for NULL. An  
 int32 crossing to C is an address of the module's memory, which the native warp gives C as its pointer. A module whose  
 foreign lines call C uses it; outside the types module, so only a program that calls C imports C's memmove, free,  
 strnlen and memcpy, which a host without C (wasmtime) lacks.  
-(the types module's host machinery, beside this library wherever wax is: in the compiler's folder)  
+(the types module's host machinery, in the compiler's folder: core/paths.wax used_path)  
 
 ### forest  
 
@@ -377,8 +371,9 @@ bounds.
 ### frames  
 
 The standard module frames (wiki/graphics.md "Input and frames"): `on frame {…}` runs each frame of the window until  
-it closes, its paintings shown in it; `on exit {…}` runs once the program and its frames are done. The frames start  
-at the run's end (finished), after the program  
+it closes, its paintings shown in it, once where none opens (--no-window); `on click {…}` runs as the mouse button goes  
+down; `on exit {…}` runs once the program and its frames are done. The frames start at the run's end (finished), after  
+the program  
 
 ### functions  
 
@@ -516,18 +511,17 @@ first copies what it is given into fresh maps and lists.
 
 The standard module json (wiki/json.md): `use json`. parse_json(t) reads JSON, and JSON5's freedoms too: // and /* */  
 comments, 'single' quotes, trailing commas, bare keys and numbers such as +1 and .5. JSON is YAML's flow style, so  
-the reading is yaml's flow reader on a scan of C comments. An object reads as a map<text, any>, an array as a  
-list<any>. to_json(x), also `x.json`, writes ø, bools, numbers, texts, lists and maps compactly: `{a: 1}.json` is  
-{"a":1}, a key written as text; ∞ and NaN have no JSON form.  
-parse_json(t) is also written `json.parse t`. `json` goes both ways, by what it is given: `json(text)` reads the text,  
-and `json(value)` of any other value writes it as JSON.  
+the reading is yaml's flow reader on a cursor of C comments. An object reads as a map<text, any>, an array as a  
+list<any>. to_json(x), also `x.json`, writes ø, bools, numbers, texts, lists, maps and instances of a class  
+compactly: `{a: 1}.json` is {"a":1}, a key written as text; ∞ and NaN have no JSON form.  
+parse_json(t) is also written `json.parse t`.  
 
 ### keys  
 
 The standard module keys (wiki/graphics.md, Input and frames): the keys are one enum Key, each case spelled as a  
 window or the playground's canvas names the key (`Key.up == "ArrowUp"`), Key.none for no key; `held_key() == Key.left`  
 while the arrow is held, `on(Key.escape, { … })` runs as the key goes down. A key's code is its character's, the arrows  
-and modifiers above them (lib/host/native_host/window.wax key_code)  
+and modifiers above them (lib/host/native/window.wax key_code)  
 
 ### laws  
 
@@ -551,7 +545,6 @@ repeated here.
 - tally(xs): {element: how often}  
 - rotate(xs, n): the elements moved n places to the left  
 - dedupe(xs): without runs of equal neighbours  
-- compact(xs): without the missing items: `[1, ø, 3].compact` is [1, 3]  
 - scan(xs, start, f): the running results of f: scan([1, 2, 3], 0, (a, b) => a + b) is [1 3 6]  
 - argmax(xs): the index (from 0, like xs[i]) of the greatest element, the first of equal ones  
 - pairwise(xs): the neighbours: pairwise([1, 2, 3]) is [[1 2] [2 3]]  
@@ -564,6 +557,12 @@ repeated here.
 - minmax(xs): [smallest, greatest]  
 - extend(xs, ys): Python's list methods: extend appends each of ys in place, index is the position from 0  
 - concat(xs, ys): JavaScript's concat: a new list of xs then ys  
+
+### logic  
+
+The logic a program gets by `use logic` (wiki/proposition.md, notes/OLD/coc-t6a6.md): the connectives as propositions of  
+their own, and the one door the theory leaves open. True and False are the kernel's own words (kernel/logic.wax  
+logic_declared), not declared again here: false_elim and negated speak of the same False programs write.  
 
 ### machine_math  
 
@@ -601,6 +600,20 @@ Inline: *em* and _em_, **strong** and __strong__, ~~strike~~, `code`, [links](ur
 and the entities written as such. Not covered: setext headings, reference links, lazy continuation lines and  
 CommonMark's finer delimiter rules.  
 
+### markup  
+
+The standard module markup (wiki/html.md): a web page built by plain calls. A tag is a function whose block holds  
+what stands in the element, `div { h1 { "Fruit" }; p { "hello" } }`; its attributes are named arguments,  
+`a(href: "/about") { "About" }`, `input(name: "age", type: "number")`. The block is code: a loop or an if in it makes  
+the elements it runs, `ul { for fruit in fruits { li { fruit } } }`, a text or number it ends in is the element's  
+text, and a list it ends in is its content in that order, `p { ["Fresh ", b { "pears" }, " today"] }`.  
+`on click { … }` in an element's block is its handler, the event's data its `it`.  
+`html { … }` is the page; its named arguments are the page's facts, `html(lang: "en", title: "Shop") { … }`.  
+The page is drawn by running its blocks, and drawn anew after each handler, so it shows the program's values as  
+they are then. `state(0)` in a component is a value the component keeps from one drawing to the next, by its place  
+in the page, or by its key under `keyed(item) { … }`. `to_html(page)` is the page's HTML, which a page shown as  
+text is too. `press(page, "+1")`, `fill(page, "name", "Ann")` and `submit(page)` act on the page as a visitor does.  
+
 ### math  
 
 The standard module math (wiki/math.md, wiki/standard-library.md "math"), in plain wax: whole numbers (gcd, digits,  
@@ -612,7 +625,12 @@ It is used with `use math`, together with the C library libm.
   divisors(n), prime_factors(n), to_radians(degrees), to_degrees(radians), bit_or(a, b), from_base(t, base)  
 - round(x, decimals: n): x rounded to n decimal places, `round(x, n)` too: round(3.14159, 2) is 3.14  
 - round_even(x): the nearest whole number, a half to the even one: round_even(2.5) is 2, round_even(3.5) is 4  
-- lerp(a, b, t): the value a fraction t of the way from a to b  
+- lerp(a, b, t): the value a fraction t of the way from a to b, mix(a, b, t) too, which also takes two vectors  
+- smoothstep(low, high, x): 0 up to low, 1 from high on, a smooth rise between: smoothstep(0, 2, 1) is 0.5  
+- normalize(v): the vector of length 1 along v: normalize([3, 4]) is [0.6, 0.8]  
+- floor, sine and the like, clamp and smoothstep take a vector too, each of its numbers: floor([1.5, 2.5]) is  
+  [1, 2]; cross(u, v) is the vector at right angles to both, reflect(v, n) is v mirrored at the plane whose  
+  direction n has length 1: reflect([1, -1], [0, 1]) is [1, 1]  
 - digits(n): the decimal digits of a whole number: digits(1234) is [1 2 3 4]  
 - choose(n, k): the number of ways to choose k of n (the binomial coefficient)  
 - mod_pow(base, exponent, modulus): base^exponent % modulus without the huge power  
@@ -667,6 +685,12 @@ money_allocate(m, ratios) and money_split(m, n) share an amount by largest remai
 (100 cents by [1, 1, 1] are 34, 33, 33). money_parse reads "€1.234,56" or "$1,234.56", money_format writes the "en"  
 style €1,234.56 or the "de" style 1.234,56 €. No exchange rates.  
 
+### mouse  
+
+The standard module mouse (wiki/graphics.md, Input and frames): the pointer over the window's painting, in its pixels,  
+whether its button is down and the wheel steps turned since the start. The window's events are taken in as a frame is  
+painted or window_open is read  
+
 ### music  
 
 The standard module music: another name of sound, `use music` is `use sound` (wiki/sound.md)  
@@ -674,9 +698,14 @@ The standard module music: another name of sound, `use music` is `use sound` (wi
 ### net  
 
 The standard module net (wiki/standard-library.md net, part of `use script`): fetch(url) gets what a URL answers,  
-post(url, body) sends a text there, both by curl, run by its argument vector, so no shell sees the URL. An answer of  
-status 400 or more raises, naming what curl and the answer said. post(url, body, headers) takes the headers as a map,  
+post(url, body) sends a text there, natively by curl (lib/host/native/requests.wax), in a page by the browser. An answer of  
+status 400 or more raises, naming what it said. post(url, body, headers) takes the headers as a map,  
 post(url, body, {"x-api-key": key}): the map's pairs are the request's headers.  
+
+### numerals  
+
+The standard module numerals (wiki/number.md): the English number words, `one plus two` is 3. A program's own name of  
+one of these words is the program's.  
 
 ### numeric  
 
@@ -708,7 +737,7 @@ parts are split at "/", a leading "/" makes it absolute.
 
 The standard module pga_draw: the objects of pga drawn in perspective on draw's canvas. sketch(x, color) draws a  
 point, a line or a plane of space (a Multivector of grade 3, 2 or 1), a Sphere, a Circle, or each one of a list;  
-show() then paints the canvas as draw's words do.  
+draw's own words, canvas(width, height), clear and show(), come with `use draw` beside it.  
 Spheres and circles are not PGA objects (pga is R(3,0,1), which has no round ones): a Sphere is a center point and a  
 radius, a Circle a center point, the plane it lies in and a radius. meet gives the intersections PGA has (line ⋏ plane  
 a point, plane ⋏ plane a line) and the round ones as lists, empty where nothing meets: sphere ⋏ plane [the circle],  
@@ -753,9 +782,30 @@ Gamma API (no key). `markets(5)` the five busiest by the day's volume, `price("s
 the crowd's probability), `prices("slug").take(3)` the price now, then each change of it. A market is a map:  
 question, slug, outcomes, volume24hr, endDate …  
 
+### polynomials  
+
+The standard module polynomials: `use polynomials`, polynomials over any field. A polynomial is the list of its  
+coefficients from the constant up, [c0, c1, c2] is c0 + c1·x + c2·x², each of one type T with + - * / and ==: exact,  
+Real or a class of your own. The zero polynomial is []. trimmed(p) drops zero leading coefficients, evaluate(p, x) is  
+p's value at x, derivative(p) its derivative, remainder(p, q) what is left of p divided by q, gcd(p, q) their monic  
+greatest common divisor, resultant(p, q) the product of p's leading coefficient to the power of q's degree and of q at  
+each root of p.  
+A field's zero is any of its elements minus itself, so no function needs it given.  
+
+### powershell  
+
+PowerShell's object pipeline over lists of records (maps): `use powershell`. A cmdlet Verb-Noun is the word  
+verb_noun, its parameters the arguments, and the pipe | a dot, as wax chains a list's words:  
+  Get-Process | Where-Object CPU -gt 5 | Sort-Object CPU -Descending | Select-Object Name, CPU -First 3 | Format-Table  
+  processes.where_object(p => p["cpu"] > 5).sort_object_descending("cpu").select_object(["name", "cpu"]).select_first(3).format_table()  
+A property is named by its key; PowerShell's case-insensitive names are wax's exact keys.  
+
+### primitive  
+
+The standard module primitive: the words of a `@primitive` file (wiki/primitive.md) beside print, write and exit  
+
 ### process  
 
-`eprint "a note"` prints a line to stderr, so it stays out of what the program prints.  
 The standard module process: a program started by its argument vector, without a shell, natively. run(["ls", "-l"])  
 waits for it and gives its exit status, what it printed and what it said on stderr; folder: names the folder it  
 starts in, seconds: a cap after which it and the processes it started are stopped and run raises, merged: yes puts  
@@ -775,7 +825,7 @@ then its `{status out err}`. waited(child, seconds: ø) waits for the started pr
 ### R  
 
 R's words, for programs ported from R: `use R`. sapply, lapply and vapply are map; c(1, 2, 3) gathers its arguments  
-into a list, as R's c combines values into a vector  
+into a list (wiki/argument.md), as R's c combines values into a vector  
 
 ### random  
 
@@ -783,33 +833,33 @@ The standard module random (wiki/random.md, wiki/standard-library.md "random"): 
 in plain wax, not for secrets. A Random is one generator, `rng = Random(seed: 42)`, giving the same numbers after  
 the same seed; the words without a generator (random, random_below, choice, shuffle, sample, normal …) share one,  
 seeded from the clock until seed(n) makes a run repeat. `random()` is a float from 0 up to 1, random(a, b) one from  
-a up to b, of two whole numbers a whole number from a to b, both ends included (a die: random(1, 6)).  
+a up to b, of two whole numbers a whole number from a to b, both ends included (a die: random(1, 6)), of a range  
+one of its numbers (random 1..6), of a list one of its items (random of xs), of an enum one of its cases (random Suit).  
 choice(xs) picks one element of xs, shuffle(xs) is a new list in random order while xs keeps its order, sample(xs, k)  
 draws k elements; seed(n) gives the same numbers after the same seed: seed(42); [random_below(100), random()].  
 
 ### reals  
 
-The standard module reals (wiki/Footguns.md "Exact real numbers"): `use reals`. A Real is a number kept exact beyond  
-the fractions. The Reals form a field closed under roots and powers of ℯ: + - * / and whole powers ^ stay exact, and  
-so do the roots of any real and ℯ to any real power. exact_pi, exact_tau and exact_e are π, τ and ℯ; real(n) and  
-real(x) make a Real from an int or an Exact. √3 * √3 is 3, π/2 stays π/2, √2 + √3 stays √2 + √3, (√2 + √3)² is  
-5 + 2√6, 1 / (1 + π) stays 1/(1 + π).  
-`√x` of a perfect square is whole, and any other root is kept: √real(8) is 2√2, √exact_pi is √π. A root of a sum is  
-kept too: √(1 + √2) squared is 1 + √2. root(x, k) is the k-th root, root(2, 3) prints ∛2 and its cube is 2, and  
-x ^ (p/k) is root(x, k) ^ p. An even root of a negative real is refused. exp(x) and exact_e ^ x are ℯ^x for every real  
-x: ℯ^√2 * ℯ^-√2 is 1, exp(exp(√2)) prints ℯ^(ℯ^√2), and ℯ^(1/2) prints √ℯ. Any other positive real to any power  
-is ℯ^(y·log(x)), written x^y: 2 ^ √2 prints 2^√2, digits(exact_pi ^ exact_e, 20) is 22.459157718361045473.  
-== is exact for reals without function values: √(3 + 2√2) == 1 + √2 is yes, and √(1 + √2) == 1 + √2 is no.  
-Function values satisfy equations their terms do not show, so reals holding one are equal where their digits agree  
-to 64 places: sin(1)² + cos(1)² == 1 is yes. That reading is pragmatic, not proven: `use exact_reals` keeps only  
-the reals where every == is decided. < and > compare by rational bounds that  
-narrow until they decide: exp(π·√163) < 640320³ + 744 is yes. digits(x, count) gives the first count significant  
-digits, exact: digits(exact_pi, 30) is 3.14159265358979323846264338328, and digits(√(1 + √2), 20) is  
-1.5537739740300373073. float(x) is the nearest float. text(x) writes x as read: 2π, 3√2, √π, 3/π, √2/π, 2 + 2π,  
-3π/4, √(1 + √2), ℯ^√2. exp(π) ∈ ℚ is no; ∈ ℚ for a real holding a root of a sum is refused. sin, cos and tan of a  
-whole number of π/2 are exact: cos(exact_pi) is -1. Of any other real they are function values that print as  
-written, with exact digits: sin(π^ℯ/7) is -0.066808650038444061408 to 20 digits. log(ℯ^x) is x, log(2) prints log(2),  
-and exp(log(2)) is 2 again.  
+The standard module reals: `use reals`, every real number a program names, kept exact as far as it goes (lib/  
+exact_reals.wax holds the part where every equality is decided; Lean twin Hyper/RealClosure.lean; why == is right:  
+notes/exact-reals-proof.md). A Real is a fraction of two sums of terms c·√r·π^a·ℯ^x·α^k…: c a rational of  
+lib/exact.wax, r a whole radicand without square factors, a a rational power of π, x any Real, and α a root: a real  
+root of a polynomial over the reals made before it, the one its polynomial has between two rational bounds, or a  
+function value, sin(x), cos(x) or log(x) of a real x. exact_pi, exact_tau and exact_e are π, τ and ℯ, real(n) and  
+real(x) make one of an int or an exact number. + - * / and whole powers ^ stay exact: √3 * √3 is 3, π/2 stays π/2,  
+(√2 + √3)² is 5 + 2√6, 1 / (1 + π) stays 1/(1 + π). √x and root(x, k) take any root of any real: √(1 + √2) is a root  
+of y² - (1 + √2), and its square is 1 + √2 again; x ^ (p/k) is root(x, k) ^ p. exp(x) and exact_e ^ x are ℯ^x for  
+every real x: ℯ^√2, ℯ^π, ℯ^(ℯ^√2); any other positive real to any power is ℯ^(y·log(x)), written x^y: 2^√2, π^ℯ.  
+sin, cos and tan of a whole number of π/2 are exact, of any other real a function value: sin(π^ℯ/7); log(ℯ^x) is x,  
+log(2) a function value, and ℯ^log(2) is 2 again.  
+== is decided, never guessed, for reals without function values: by Schanuel's theorem π and the ℯ^x of different x  
+satisfy no equation, so sums of different terms differ, and a root is zero in a sum exactly where the greatest  
+common divisor of the sum and the root's polynomial has the root. Function values satisfy equations their terms do  
+not show, sin(1)² + cos(1)² is 1: a sum holding one is zero where it is formally zero, else where its bounds agree  
+with 0 to MOST_DIGITS digits, which is not proven. < and > compare by rational bounds, refined until they tell.  
+text(x) writes it as read: 2π, 3√2, √π, 3/π, 2 + 2π, ℯ², 3π/4, √(1 + √2), ℯ^√2, sin(1). float(x) is the nearest  
+float, digits(x, count) its first count significant digits, exact. The number sets ℕ ℤ ℚ ℝ hold what they hold:  
+√2 ∈ ℚ is no, 2/3 ∈ ℚ yes.  
 
 ### regex  
 
@@ -874,6 +924,20 @@ precedence of section 11, the build ignored: semver_compare(a, b) is -1, 0 or 1,
 satisfies(version, range) with npm's ranges: ^ ~ >= > <= < =, the wildcards x X *, comparators joined by spaces (and)  
 and || (or); a prerelease satisfies only a range naming a prerelease of its own major.minor.patch.  
 
+### shaders  
+
+The standard module shaders (wiki/graphics.md "Pixels and shaders", wiki/dsl.md "Raw block"): `glow = shader { … }`  
+makes a Shader of a braced block of WGSL, kept as written. A block that defines no `fn` of its own is the body of a  
+fragment shader, `at` its pixel. `paint(glow)` renders it at the window's size and shows it, `paint(glow, width,  
+height)` at that size, each call a frame. Inside the block `$name` is a hole: `$time`, `$frame`, `$size`, `$width`,  
+`$height`, `$mouse`, `$mouse_down`, `$mouse_wheel`, `$key` and `$previous(at)` are always there; any other name reads  
+the program's value of that name as it is at each paint, unless the map given to paint, `paint(glow, width, height,  
+{speed: 2})`, or kept with the shader, `fast = glow.with({speed: 2})`, has one; a name none of them has is an error. A picture among the values is a texture the shader samples.  
+Fields: `paint({ink: stroke, blur: spread}, show)` draws each field with its shader in the order written, then shows  
+the last shader; a shader reads a field as `$ink(at)`, the latest drawn this frame, else last frame's.  
+`hash(cell)` in any shader is a number from 0 to below 1 that stays the same for a cell, unless the block defines its own.  
+`computed(kernel, arrays, workgroups)` runs a compute shader over lists of numbers and gives them back.  
+
 ### shell  
 
 The standard module shell (wiki/script.md, part of `use script`), in plain wax: the basic Unix commands as words with  
@@ -889,9 +953,14 @@ frame event is emitted (lib/events.wax): `listen(FRAME_EVENT, …)` runs once a 
 
 ### signals  
 
-The standard module signals (wiki/signal.md): listeners on plain variables, fields and `:=` values. `on set x {…}`  
-runs after each write of x, `on change x {…}` after a write that changed its value, `whenever c {…}` each time the  
-condition c comes to hold after a write, `once c {…}` the first time only. `it` is the new value.  
+The standard module signals (wiki/signal.md): listeners on plain variables, fields and `:=` values. `on set x {…}` runs  
+after each write of x, `on change x {…}` after a write that changed its value, `whenever c {…}` each time the condition c  
+comes to hold after a write, `once c {…}` the first time only. `it` is the new value. `alarm = whenever c {…}` keeps  
+the listener, `remove alarm` ends it.  
+
+The compiler gives each listener the names its expression reads and calls `announced` after each write of one  
+(extensions/listeners.wax). A signal, `x = signal(0)`, is a value that tells its writes itself, wherever it is kept:  
+`x = 6` is its set, and a plain copy of it shares it.  
 
 ### slugs  
 
@@ -1007,8 +1076,20 @@ every database write of its block or, when the block fails, none.
 The standard module strsim: how alike two texts are, by their characters, as Rust's strsim crate measures it.  
 levenshtein("kitten", "sitting") is 3, the fewest single-character insertions, deletions and substitutions that turn  
 one into the other; jaro_winkler("martha", "marhta") is about 0.961, from 0 (nothing alike) to 1 (equal), a shared beginning  
-counting extra.  
-`levenshtein("form", "from", swaps: yes)` is 1: two letters swapped count as one edit.  
+counting extra. levenshtein("form", "from", swaps: yes) is 1: two letters swapped are one edit.  
+
+### symbolic  
+
+Symbolic evaluation (wiki/shell.md "Symbolic mode", wiki/evaluation.md): an assignment stays its expression until its  
+value is asked for, and symbolic_steps gives the evaluation step by step:  
+  z = y*y; y = x+x; x = 3; then z shows  y*y  (x+x)*(x+x)  (3+3)*(3+3)  6*6  36  
+- a table maps each symbolic name to its expression, as written; a step replaces every name of the table at once, its  
+  expression grouped in ( ) unless atomic (a number, a name, a quoted text)  
+- once no name is left, a step evaluates every innermost group at once, a call `f(…)` with its name; the last step  
+  evaluates what is left; the evaluator is the caller's, a function from a text to its value  
+- an assignment that names itself, `x = x+1`, takes the old expression in at once, so no name ever stands for itself;  
+  one that would still (`a = b` after `b = a`) is refused  
+- quoted texts are left alone: no name and no group inside quotes  
 
 ### tables  
 
@@ -1027,8 +1108,8 @@ runs when it is awaited, its value kept, so a second await gives the same value 
 `pause job` (or `stop job`, which says so) holds it (an await resumes it), `cancel job` ends it without a result:  
 awaiting it raises "job was cancelled", while a task already done keeps its value. `once_finished(job, act)` runs act  
 when it is done.  
-Not yet (they need the host's threads): tasks that overlap, a task giving the others their turn at its sleep, a task  
-nobody awaits finishing at the program's end; and `go f(x)` without the braces.  
+A task nobody awaits runs at the program's end, unless it is paused or cancelled.  
+Not yet (they need the host's threads): tasks that overlap, a task giving the others their turn at its sleep.  
 
 ### template  
 
@@ -1044,9 +1125,15 @@ A section, comment, partial or delimiter tag alone on its line takes the line wi
 The standard module terminal: `use terminal`. clear_screen() wipes the terminal and puts the cursor at the top left,  
 so a program redraws a frame in place (ANSI's erase-display and cursor-home sequences, then print's line end)  
 
+### tests  
+
+The standard module tests (wiki/keyword.md "test"), its word working without its `use`: `test 1 + 1 == 2` is a soft  
+check, which every run checks, counts and goes on from. Its value is the summary so far, "✓ 2 tests passed" or  
+"1 of 2 failed", so a program that ends in test lines ends with the summary.  
+
 ### text  
 
-The text words beyond the types module's (wiki/string.md): a spelled number, quotes and escapes, and a Scan that  
+The text words beyond the types module's (wiki/string.md): a spelled number, quotes and escapes, and a Cursor that  
 reads a text piece by piece.  
 Standard functions of every program, `repeat(t, 2)` or `t.repeat(2)`, no `use` needed (`use text` only for the  
 qualified `text.repeat(t, 2)`).  
@@ -1065,8 +1152,9 @@ qualified `text.repeat(t, 2)`).
 - between(t, opening, closing): the text between the first opening and the next closing after it, "" when either is  
   missing  
 - wrap(t, width): the words in lines of at most width characters  
-- class Scan { source, at, c_comments }: a reading position in a text; rest_of(s) is the text from `at` on, next_of(s)  
-  the character at the scan, "" at the end  
+- class Cursor { source, at, c_comments }: a reading position in a text: peek(), advance(), rest(), at_end(),  
+  looking_at(mark), skip(mark), take_while(test), skip_while(test): `Cursor("ab12").take_while(is_letter)` is "ab";  
+  a cursor of C comments (JSON5's) skips // and /* */ comments with its blanks  
 
 ### time  
 
@@ -1078,9 +1166,10 @@ parse(t, Pattern(…)) reads one: a run of one letter is a field (yyyy year, yy 
 MMM its first three letters, MM month 01-12, M 1-12, dd day 01-31, d 1-31, EEEE weekday name, EEE its first three  
 letters, HH hour 00-23, H 0-23, mm minute, ss second, SSS millisecond); any other character, and text in 'single  
 quotes', is itself. relative_time(t, now) says "3 minutes ago", "in 2 days" or "just now".  
-The calendar is in UTC. today() is the date now, date_of(i) the date of an instant, Date(2026, 10, 7) a date written  
-out. weekday(d) is 1 for Monday to 7 for Sunday, day_of_year(d) counts from 1, and `a - b` is the number of days between  
-two dates. weekday takes an instant too. is_leap_year(year) and days_in_month(year, month) answer for any year.  
+The calendar runs over clock() (milliseconds since 1970, UTC): day_number(ms), date_of(ms) (Howard Hinnant's  
+civil_from_days: the proleptic Gregorian date of a day number), weekday(ms) (ISO weekday: Monday 1 … Sunday 7), today(),  
+add_days(ms, n), days_between(from, to), two_digits(n), days_from_date(year, month, day) (Howard Hinnant's  
+days_from_civil: the day number of a proleptic Gregorian date), is_leap_year(year), days_in_month(year, month).  
 A text as Instant is midnight UTC for a date, an RFC 3339 date-time is read too. format(time: Instant, pattern: Pattern)  
 and parse(t: text, pattern: Pattern) write and read a time in a pattern, Pattern("dd.MM.yyyy"); format(d: Duration,  
 long = no, iso = no) styles a duration: format(d, long: yes) "1 hour 30 minutes", format(d, iso: yes) "PT1H30M".  
@@ -1118,11 +1207,9 @@ digits of the ± part. < and > answer yes only when certain; possibly_less and p
 Written by scripts/gen-unicode-tables.py (Unicode 17.0.0), do not edit: the tables of lib/unicode.wax, texts of  
 decimal numbers it reads when it loads. ccc: runs (gap from the last run's end, length, class). decompositions:  
 entries (gap from the last code point, 1 when compatibility, its code points) split by ;, a run of keys each one  
-code point at one distance written "gap flag *count distance". exclusions: CompositionExclusions.txt. folding: runs  
-(gap from the last run's last code point, count, stride, delta) of CaseFolding.txt's one-to-one C+F mappings, then  
-its F mappings to several code points (code point, those). upper and lower: the full case mappings the same way,  
-UnicodeData.txt's simple ones and SpecialCasing.txt's unconditional ones. letters: runs (gap from the last run's  
-end, length) of the code points of categories L*  
+code point at one distance written "gap flag *count distance". exclusions: CompositionExclusions.txt. folding:  
+CaseFolding.txt's C and F mappings as the rows types/characters.wax searches (CASE_ROW_DIGITS), then the characters  
+of those to several. letters: runs (gap from the last run's end, length) of the code points of categories L*  
 
 ### unicode  
 
@@ -1133,24 +1220,24 @@ order by their combining class, then canonical composition with its blocking rul
 exclusions (CompositionExclusions.txt, the singletons and the non-starter decompositions, derived from the tables).  
 Hangul syllables decompose and compose by arithmetic (UAX #15, Unicode 3.12), not by tables. casefold(t) is the full  
 case folding of CaseFolding.txt's statuses C and F ("Straße" to "strasse", "İ" to "i̇"); the Turkic mappings (status  
-T) are not applied. is_unicode_letter(c) tells a letter of any script. codepoint_numbers(t) and  
-text_of_codepoints(ns) go between texts and code point numbers.  
+T) are not applied. is_unicode_letter(c) tells a letter of any script, letters(t) lists those  
+of a text. codepoint_numbers(t) and text_of_codepoints(ns) go between texts and code point numbers.  
 The tables are built when the module loads, from lib/unicode_data.wax (scripts/gen-unicode-tables.py writes it).  
 
 ### uniscript  
 
 The standard module uniscript: `use uniscript`, linked only into the programs that use it. unicode_upper(t) and  
 unicode_lower(t) are the full default case mappings, locale-independent (UnicodeData.txt and SpecialCasing.txt's  
-unconditional mappings): "straße" is "STRASSE" in upper case, "İ" is "i̇" in lower case. The tables are  
-lib/unicode_data.wax's, shared with unicode's case folding.  
+unconditional mappings): "straße" is "STRASSE" in upper case, "İ" is "i̇" in lower case, as `upper` and  
+`lower` give them.  
 
 ### units  
 
 The standard module units (wiki/unit.md): `use units`. A unit is a value, the quantity of one of it, so `5km` is  
 5 * km, and `90km/h` or `9.81m/s²` are a quotient and a power of units. A quantity keeps its amount in SI base units  
 and shows in the unit it was written in: `3km + 500m == 3500m`, `print 120min` prints 120min. Quantities of different  
-dimensions neither add nor compare (a DimensionError). `q in h` and `q.to(h)` are the quantity  
-shown in hours, `90minutes in hours` is 1.5h. `quantity("5 km")` and `quantity(5, "km")` read a unit given as data, by its symbol or its long name  
+dimensions neither add nor compare (a DimensionError). `q in h` and `q.to(h)` are the quantity shown in  
+hours, `q / 1h` the plain number of them. `quantity("5 km")` and `quantity(5, "km")` read a unit given as data, by its symbol or its long name  
 (meter, meters). Temperatures count from a zero of their own (°C, °F, K): they convert and compare, and add only in  
 one unit. `°` is π/180, so `sin(30°)` takes degrees.  
 A quantity carries its unit as data: the amount in SI base units (exact where the text is), its dimension and the unit  
@@ -1204,15 +1291,35 @@ wagi_failed(message): page·submitted throws "no route answers ..." for a reques
 
 The standard module web (wiki/html.md "Routes"): a program's routes (lib/router) served over HTTP/1.1 through C's  
 sockets. serve() serves them on the port a built server is started with, `--port <n>`, else 8080; serve(0) on one the  
-system chooses, printed as it serves. One request at a time, each connection closed after its answer; a route answers  
+system chooses, printed as it serves; on every address of the machine, or the one given, `--address 127.0.0.1`. One request at a time, each connection closed after its answer; a route answers  
 as router says, a text as text, anything else as JSON, with the status and headers it set; after a form's POST the  
 browser is sent back to the form's page.  
+
+### wgsl_translation  
+
+The standard module wgsl_translation (wiki/graphics.md "Shaders written in wax"): the fragment shader a wax function f(x, y) giving  
+a color [r, g, b] translates to, with the functions of the program it calls and the values it reads. On the GPU every  
+number is an f32; a list of 2 to 4 numbers is a vecNf, `.+ .- .* ./ .^` its element-wise math, `p.x` and `p.xz` its  
+components; a Complex is a vec2f whose + - * / ^ are the complex ones. The translator reads the code as the compiler  
+lowers it, `f.kernel` (wiki/reflection.md), so every spelling a program writes reaches it as one of the forms of  
+Code. A form WGSL has none of is an error naming the function and the form.  
+
+### wgsl  
+
+The standard module wgsl (wiki/graphics.md "Shaders written in wax"): a function `f(x, y)` of the program giving a color,  
+three numbers [r, g, b] from 0 to 1 or a Color, is a fragment shader. `paint(f, width, height)` paints it, on the CPU where no graphics card can, and  
+`shader_of(f)` is its WGSL.  
 
 ### wikipedia  
 
 The standard module wikipedia (wiki/world.md): the edits of every Wikimedia wiki as they happen, from Wikimedia's  
 public event stream (server-sent events, no key). `for edit in changes("enwiki").take(5) { print edit.title }`; an  
 edit is a map: title, user, wiki, type (edit, new, log, categorize), bot, comment, timestamp, server_name …  
+
+### window  
+
+The standard module window (wiki/graphics.md "Sizes"): `window` is the window the paintings show in, `window.width`  
+and `window.height` its size in points, `window.width = 800` resizes it; the size follows one its user drags  
 
 ### xml  
 
