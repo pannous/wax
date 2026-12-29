@@ -30,11 +30,8 @@ theorem parted_any (a : Int) {b : Int} (some_ : 0 < b) : Gives exported (key% "%
         rw [Int.add_mul_emod_self_left]; exact Int.emod_eq_of_lt (by omega) (by omega)
       · conv => lhs; rw [this]
         rw [Int.add_mul_ediv_left _ _ here, Int.ediv_eq_zero_of_lt (by omega) (by omega)]; omega
-  have euclid (kept at_positive at_negative : Int) : Gives exported (key% "euclidean (int, int, int, int, int) -> int") [.int (a.tmod b), .int b, .int kept, .int at_positive, .int at_negative] (.int (if a.tmod b = 0 then kept else at_positive)) := by
-    generalize a.tmod b = r at *
-    word_does [↓(at_least _ _).calls, ↓(above _ _).calls, some_]
-    omega
-  constructor <;> word_does [↓(same_ints _ _).calls, here, ↓(added _ _).calls, ↓(subtracted _ _).calls, ↓(euclid _ _ _).calls] <;> split at goes <;> simp_all
+  have sized : Gives exported (key% "abs (int) -> int") [.int b] (.int b) := by word_does [↓(below _ _).calls]; omega
+  constructor <;> word_does [↓(same_ints _ _).calls, here, ↓(at_least _ _).calls, ↓(above _ _).calls, some_, ↓sized.calls, ↓(added _ _).calls, ↓(subtracted _ _).calls] <;> split at goes <;> simp_all <;> omega
 theorem negated (a : Int) : Gives exported (key% "- (int) -> int") [.int a] (.int (-a)) := by word_does [↓(subtracted _ _).calls]
 /-- The size of a number, whichever sign it has. -/
 def Shrinking (sign : Int) (n : Nat) (base : State) (rest : Nat) (now : State) : Prop :=

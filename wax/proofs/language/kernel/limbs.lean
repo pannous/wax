@@ -40,10 +40,9 @@ end
 macro "small" : term => `(term| in_word_is.mpr (by omega))
 
 /-! ### Division by a positive number: the quotient rounded down, the remainder never negative -/
-theorem euclidean_is {r b kept at_positive at_negative : Int} (one : inWord r = true) (positive : 0 < b) (two : inWord b = true) :
-    Gives inWords (key% "euclidean (int, int, int, int, int) -> int") [.int r, .int b, .int kept, .int at_positive, .int at_negative] (.int (if 0 ≤ r then kept else at_positive)) := by
-  small_does [↓(small_not_below one (in_word_is.mpr (by omega) : inWord 0 = true)).calls, ↓(small_above two (in_word_is.mpr (by omega) : inWord 0 = true)).calls, positive]
-  exact ⟨by omega, by omega⟩
+theorem size_is {b : Int} (positive : 0 < b) (two : inWord b = true) : Gives inWords (key% "abs (int) -> int") [.int b] (.int b) := by
+  small_does [↓(small_below two (in_word_is.mpr (by omega) : inWord 0 = true)).calls]
+  omega
 section
 variable {a b : Int}
 theorem remainder_is (one : inWord a = true) (positive : 0 < b) (two : b ≤ 2 ^ 61) : Gives inWords (key% "% (int, int) -> int") [.int a, .int b] (.int (a % b)) := by
@@ -58,7 +57,11 @@ theorem remainder_is (one : inWord a = true) (positive : 0 < b) (two : b ≤ 2 ^
     · rw [show a % b = (a.tmod b + b * a.tdiv b) % b by rw [whole], Int.add_mul_emod_self_left]; exact (Int.emod_eq_of_lt (by assumption) low).symm
     · rw [show a % b = (a.tmod b + b * a.tdiv b) % b by rw [whole], Int.add_mul_emod_self_left, ← Int.add_emod_right]; exact (Int.emod_eq_of_lt (by omega) (by omega)).symm
   rw [← is]
-  small_does [↓small_same.calls, show ¬ b = 0 by omega, one, b_small, Int.natAbs_tmod a b ▸ word_said r, ↓(small_sum r b_small small).calls, ↓(small_difference r b_small small).calls, ↓(euclidean_is r positive b_small).calls]
+  small_does [↓small_same.calls, show ¬ b = 0 by omega, one, b_small, Int.natAbs_tmod a b ▸ word_said r, ↓(small_not_below r (small : inWord 0 = true)).calls, ↓(size_is positive b_small).calls]
+  constructor <;> intro sign
+  · omega
+  · refine ((small_sum r b_small small).calls _ _).mpr ?_
+    exact ⟨by rw [if_neg (by omega)], rfl⟩
 theorem quotient_is (one : inWord a = true) (positive : 2 ≤ b) (two : b ≤ 2 ^ 61) : Gives inWords (key% "÷ (int, int) -> int") [.int a, .int b] (.int (a / b)) := by
   have low := Int.tmod_lt_of_pos a (show 0 < b by omega)
   have high := Int.lt_tmod_of_pos a (show 0 < b by omega)
@@ -74,7 +77,11 @@ theorem quotient_is (one : inWord a = true) (positive : 2 ≤ b) (two : b ≤ 2 
     · exact (Int.ediv_eq_iff_of_pos (by omega)).mpr ⟨by rw [Int.sub_mul, Int.mul_comm]; omega, by rw [Int.sub_mul, Int.mul_comm]; omega⟩ |>.symm
   have one_small : inWord 1 = true := small
   rw [← is]
-  small_does [↓small_same.calls, show ¬ b = 0 by omega, one, b_small, q, Int.natAbs_tmod a b ▸ word_said r, Int.natAbs_tdiv a b ▸ word_said q, ↓(small_sum q one_small small).calls, ↓(small_difference q one_small small).calls, ↓(euclidean_is r (by omega) b_small).calls]
+  small_does [↓small_same.calls, show ¬ b = 0 by omega, one, b_small, q, Int.natAbs_tmod a b ▸ word_said r, Int.natAbs_tdiv a b ▸ word_said q, ↓(small_not_below r (small : inWord 0 = true)).calls, ↓(small_above b_small (small : inWord 0 = true)).calls, show 0 < b by omega]
+  constructor <;> intro sign
+  · omega
+  · refine ((small_difference q one_small small).calls _ _).mpr ?_
+    exact ⟨by rw [if_neg (by omega)], rfl⟩
 end
 
 /-! ### Lists of small ints -/
