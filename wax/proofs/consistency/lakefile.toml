@@ -6,7 +6,7 @@ autoImplicit = true
 
 [[lean_lib]]
 name = "consistency"
-roots = ["rules_taken", "reading", "standing", "sound", "links", "equated", "parametric", "linked", "grounded", "derivations", "narrower", "promised", "normal_forms", "chains", "applied", "functions", "equals", "dropped", "branches", "opened_types", "realised", "own_types", "openings", "texts", "levels_still", "still", "links_stand", "equality_stands", "quotients", "quotients_stand", "patterns_read", "patterns_stand", "patterns_name", "steady", "mapped", "patterns_laid", "patterns_example", "opened_patterns", "written", "shortcuts", "counts_computed", "chained", "moved", "world_consistent", "counted_example", "vouched_example"]
+roots = ["rules_taken", "reading", "standing", "sound", "links", "equated", "parametric", "linked", "grounded", "derivations", "narrower", "promised", "normal_forms", "chains", "applied", "functions", "equals", "dropped", "branches", "opened_types", "realised", "own_types", "openings", "texts", "levels_still", "still", "links_stand", "equality_stands", "nested_recursors", "nested_example", "quotients", "quotients_stand", "patterns_read", "patterns_stand", "patterns_name", "steady", "mapped", "patterns_laid", "patterns_example", "opened_patterns", "written", "shortcuts", "counts_computed", "chained", "moved", "world_consistent", "counted_example", "vouched_example"]
 
 [[require]]
 name = "metalean"
