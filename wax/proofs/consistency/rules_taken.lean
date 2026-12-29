@@ -459,6 +459,12 @@ def World.empty : World := ⟨fun _ => none, fun _ => none, fun _ _ => False, no
 
 def falsehood : Term := .pi (.sort .zero) (.bound 0)
 
+abbrev Entry := Declared × Option Block
+
+def World.grown (world : World) (added : List (Int × Entry)) : World := added.foldl (fun world one => world.with one.1 one.2.1 one.2.2) world
+
+def World.Opens (world : World) (added : List (Int × Entry)) : Prop := ∀ (place : Nat) one, added[place]? = some one → one.1 ≠ 0 ∧ (world.grown (added.take place)).Free one.1 one.2.1
+
 structure World.Within (world larger : World) : Prop where
   declared : ∀ {id names type kind}, world.declared id = some ⟨names, type, kind⟩ → ∃ now, larger.declared id = some ⟨names, type, now⟩ ∧ (kind = .postulate ∨ now = kind)
   block : ∀ {id block}, world.block id = some block → larger.block id = some block

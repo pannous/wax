@@ -21,6 +21,7 @@ inductive World.Brings (world : World) (one : Int) : Int → Prop
   | type {declared : Declared} {id : Int} : world.declared one = some declared → declared.type.rests world id → world.Brings one id
   | value {declared : Declared} {value : Term} {id : Int} : world.declared one = some declared → declared.kind = .value value → value.rests world id → world.Brings one id
   | rule {declared : Declared} {facts : Recursor} {rule : Term} {id : Int} : world.declared one = some declared → declared.kind = .recursor facts → rule ∈ facts.rules → rule.rests world id → world.Brings one id
+  | proof {id case : Int} {declared : Declared} {facts : Recursor} : world.declared id = some declared → declared.kind = .recursor facts → facts.k = true → one = facts.of → facts.cases[0]? = some case → world.Brings one case
   | case {single : Single} : world.single one = some single → world.Brings one single.case
   | owner {single : Single} {id : Int} : world.single id = some single → one = single.case → world.Brings one id
   | fields {single : Single} {id : Int} : world.single one = some single → single.type.rests world id → world.Brings one id
@@ -94,8 +95,8 @@ structure Stands (E : Env ζ) (M : Meanings ζ) (world : World) (id : Int) : Pro
   iota : ∀ declared facts, world.declared id = some declared → declared.kind = .recursor facts → ∀ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ levels others (before parameters fields : List (Expr ζ ℓ n)) (place : Nat) case rule A,
     before.length = facts.shared + facts.indices → facts.cases[place]? = some case → facts.fields[place]? = some fields.length → facts.rules[place]? = some rule → E[Γ] ⊢ M.call id levels (before ++ [M.call case others (parameters ++ fields)]) : A →
     E[Γ] ⊢ M.call id levels (before ++ [M.call case others (parameters ++ fields)]) ≡ (rule.means M (by_name declared.levels levels) fun _ => (.prop : Expr ζ ℓ 0)).wkClosed.appList (before.take facts.shared ++ fields) : A
-  /-- where each proof is taken for the one case, the type lies in Prop -/
-  proofs : ∀ declared facts, world.declared id = some declared → declared.kind = .recursor facts → facts.k = true → ∀ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ levels parameters l, E[Γ] ⊢ M.call facts.of levels parameters : .sort l → l = .zero
+  /-- where a recursor of it takes each proof for the one case, it lies in Prop -/
+  proofs : ∀ other declared facts, world.declared other = some declared → declared.kind = .recursor facts → facts.k = true → facts.of = id → ∀ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ levels parameters l, E[Γ] ⊢ M.call id levels parameters : .sort l → l = .zero
   quotient : ∀ declared part maker, world.declared id = some declared → declared.kind = .quotient part → world.made = some maker → ∀ {ℓ n : Nat} {Γ : Ctx ζ ℓ 0 n}, E[Γ] ⊢ ok → ∀ levels others (before : List (Expr ζ ℓ n)) function carrier relation value A,
     before.length = part.before → before[3]? = some function → E[Γ] ⊢ M.call id levels (before ++ [M.call maker others [carrier, relation, value]]) : A →
     E[Γ] ⊢ M.call id levels (before ++ [M.call maker others [carrier, relation, value]]) ≡ .app function value : A
