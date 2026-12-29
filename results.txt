@@ -1,0 +1,478 @@
+✓ a implies b is no only when a holds and b does not
+✓ ⇒ is implies
+✓ implies binds looser than or
+✓ a law with written binders leaves the program's value alone
+✓ a law in its short form leaves the program's value alone
+— took 0 s
+— ran to its end
+✓ the meet of two planes is their line
+✓ a point reflected in a plane twice is the point again
+✓ a rotor by a right angle around the z-axis turns (1, 0, 0) into (0, 1, 0)
+✓ a point is written as it is built from the origin and the directions
+✓ ⋏ is meet
+✓ a blade's coefficient is written apart from its name, never as a power of ten
+— took 1 s
+— ran to its end
+✓ a point's place is its coordinates
+✓ a sphere and a line through its center meet at two points
+✓ a sphere and a plane through its center meet in one circle
+✓ a sphere and a plane past it meet nowhere
+✓ two lines through one point are coplanar
+✓ skew lines are not coplanar
+✓ a point's distance from a line
+✓ a point's distance from a plane
+✓ the closest points of two skew lines
+✓ a line turned by a rotor of space is still a line
+— took 8 s
+— ran to its end
+✓ the meet of two planes is their line
+✓ a point reflected in a plane twice is the point again
+✓ a right turn around z turns x into y
+✓ a point is written as it is built
+✓ e1 meets e2 in e12
+— took 1 s
+— ran to its end
+✓ each letter's vowel point is one more code point
+✓ count counts code points
+✓ an emoji with a skin tone is two code points
+✓ a number joins a text in front of it
+✓ a text times a number repeats it
+✓ reverse reverses a text
+✓ a backslash hole interpolates
+✓ a dollar-brace hole interpolates
+✓ a bare $ is text
+✓ a text inside a container shows double-quoted
+✓ graphemes lists the characters as a reader sees them
+✓ an emoji with a skin tone is one grapheme
+✓ characters is another name for chars
+✓ for each names the unit of a text it walks
+✓ the lines of a text
+✓ upper and lower know all of Unicode
+✓ upper is Pure, and its helpers' names are free
+— took 1 s
+— ran to its end
+✓ levenshtein counts the fewest single-character edits
+✓ levenshtein counts characters, not bytes
+✓ levenshtein counts two swapped letters as one edit where asked
+✓ jaro_winkler is 1 for equal texts and 0 for nothing alike
+✓ jaro_winkler weighs a shared prefix
+— took 1 s
+— ran to its end
+✓ wide characters take two columns
+✓ a combining mark takes none
+✓ a plain table under headers, numbers right
+✓ a box table of maps
+✓ a markdown table
+✓ one alignment for every column
+✓ a long text cut with an ellipsis
+✓ a wide character never splits
+✓ a table of maps whose values are all numbers
+— took 2 s
+— ran to its end
+✓ remove_prefix takes the start a text begins with
+✓ remove_prefix leaves a text that begins otherwise
+✓ remove_suffix takes the end a text ends with
+✓ repeat gives the text n times over
+✓ format fills each {} with the next value
+✓ pad_left, pad_right and center fill a width with blanks, a longer text stays
+✓ capitalize and title start a text or each word upper case
+✓ truncate keeps a width, the last character an …
+✓ is_palindrome reads letters and digits alone, in either case
+✓ is_upper and is_lower want a letter
+✓ is_numeric takes a whole or decimal number with its sign
+✓ is_blank takes blanks and line breaks alone
+✓ word_count counts the words
+✓ indent moves each line
+✓ between gives what stands inside the first pair of marks
+✓ wrap lays the words in lines of a width
+— took 1 s
+— ran to its end
+✓ texts are equal by their characters
+✓ texts of other characters or lengths differ: "warp" != "wasp"
+✓ texts of other characters or lengths differ: "warp" == "war"
+✓ two texts joined
+✓ a character given where a text is wanted: greet()
+✓ a character given where a text is wanted: "a" + greet()
+✓ a text's bytes and characters' codes by primitives
+✓ int of a text of decimal digits, a leading - its sign: int("-42") + 1
+✓ int of a text of decimal digits, a leading - its sign: int("7")
+✓ a text or a char in a text: "ell" in "hello"
+✓ a text or a char in a text: "x" in "hello"
+✓ a text or a char in a text: 'e' in "hello"
+✓ a file embedded when the program is compiled
+✓ a text and an int join in either order: 1 + "xy"
+✓ a text and an int join in either order: "a" + 3
+hint: "2" spells a number and is joined as a text: int("2") for its number
+✓ a text that spells a number joins as a text: 1 + "2"
+✓ a text that spells a number joins as a text: "3" + 3
+✓ a text joins any value's own text: a truth, a list, a map, an instance
+✓ a list's texts joined with a separator
+✓ a list's numbers joined as their texts
+✓ characters by their places, read out of order and from two texts
+✓ a long text's characters by their places, read forward, back and forward again
+✓ a long text's count, asked twice
+✓ two long texts read in turn, forward and back, give each its own characters
+✓ three long texts read in turn too
+✓ the counts of long texts asked in turn
+✓ a text constant interpolated in another: "·False"
+✓ a slice is the text of its characters
+✓ a slice equals a fresh text of the same characters
+✓ a slice of a slice
+✓ a character of a slice by place
+✓ slices joined
+✓ a slice is found as a map's key
+✓ the text a slice is cut from is unchanged
+✓ a slice's count
+✓ a part split from a text
+✓ a text trimmed
+✓ a slice interpolated in a text
+✓ a slice of a text of multi-byte characters
+✓ a text unshared from a slice of it reads the same, as does the slice
+✓ code points read again are the text's
+✓ the list a caller changed has its own items
+✓ a numeral beside a code point joins its text, as a name of an int does
+✓ the characters of a text read twice
+✓ a text reversed after its code points were read
+✓ a character by place after its code points were read
+✓ a text and a float join in either order
+— took 1 s
+— ran to its end
+✓ a text's characters counted
+✓ where a part stands
+✓ a text holds a part
+✓ a text starts and ends with parts
+✓ texts in order
+✓ the kinds of characters
+✓ a text's character at a place
+✓ each place of a part replaced: "a-b--c".replace("-", "+")
+✓ each place of a part replaced: "x".replace("y", "z")
+✓ a text trimmed of blanks at both ends: "  a b\t\n".trim()
+✓ a text trimmed of blanks at both ends: "   ".trim()
+✓ a text in lower case
+✓ a text split at each separator: "a/bb//c".split("/")
+✓ a text split at each separator: "abc".split(", ")
+✓ is_letter is another name of is_alpha
+✓ a text's characters from one place to another, counted from 0: "warp"[1 .. 3]
+✓ a text's characters from one place to another, counted from 0: "warp"[1 ..]
+✓ a text's characters from one place to another, counted from 0: "aé€x"[1 to 2]
+✓ a text's characters as codes, decoded from UTF-8
+✓ a text's UTF-8 bytes
+✓ a text repeated: "ab" * 3
+✓ a text repeated: "xy" * 0
+✓ a text's count, also written length or size, counts its characters: "abé".length
+✓ a text's count, also written length or size, counts its characters: "".count
+✓ a text's count, also written length or size, counts its characters: (1 to 4).size
+✓ a character's text, its 2, 3 or 4 UTF-8 bytes
+✓ a letter or a digit is alphanumeric
+✓ is_digits: decimal digits only, and at least one: "123".is_digits
+✓ is_digits: decimal digits only, and at least one: "".is_digits
+✓ is_digits: decimal digits only, and at least one: "1a".is_digits
+✓ a text's size in bytes: "aé".byte_size
+✓ a text's size in bytes: byte_size("aé")
+✓ an index after a method call indexes its result: "a b".split(" ")[1]
+✓ items and a slice chained after a method call: "@@ -13,24 +13,25 @@".split(" ")[1][1:].split(",")
+✓ 'a' to 'e' are the letters from a to e
+✓ a named letter starts a range
+✓ 'a' through 'z' is the alphabet
+✓ a range of positions takes a text's characters
+— took 1 s
+— ran to its end
+✓ an instant in a pattern with names
+✓ a text read by a pattern
+✓ a duration's plain text
+✓ a duration in words
+✓ a duration in ISO 8601
+✓ a relative time
+✓ times of day, short names, quoted text and two-digit years
+✓ ISO durations read
+✓ a negative duration is read as it is written
+✓ the future and just now
+✓ dates before 1970 and leap days
+✓ a text off the pattern is refused
+✓ an unknown unit is refused
+✓ before 1970 and a day back: dates and whole days count down from the epoch
+✓ a duration times a whole number, either side
+✓ a day written as its date
+✓ a day moved by days
+✓ two dates subtract to their days apart
+✓ a date's fields
+✓ dates compare in time's order
+✓ today is the date now
+✓ instants and durations sort
+— took 3 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 7 s
+— ran to its end
+✓ a law without binders that holds is Proved by computing it
+✓ a law without binders that breaks is FAILED
+✓ a law whose name takes no parameters is a law without binders, and the laws beside it run
+✓ a law over whole numbers is tried on them
+✓ a law the kernel proves of ints holds when run past 64 bits
+✓ a law the kernel proves of two negative factors holds when run
+✓ a law over whole numbers shows the number that breaks it
+✓ a false law of a nat a function chooses shows the number that breaks it
+✓ a law over truths shows the truth that breaks it by its word
+✓ a law the theory refuses leaves the other laws their verdicts
+✓ a module wax build --wasm made shows its laws' verdicts in a program that uses it
+✓ a module compiled without its laws checked shows them Untested
+✓ a module's proved law shows its verdict alone in a program that uses it
+✓ a law over a compiled module's function is proved by computing its body
+✓ a law of a recursive function of an enum is proved by computing
+✓ a law of a function matching an enum's cases is proved by computing
+✓ a law is tried on the numbers it names and those beside them
+✓ a law with a hypothesis is tried on the numbers the hypothesis names
+✓ a false law over a quotient and its remainder shows the numbers that break it
+✓ a law with a proof is tried as it is written, its brackets kept
+✓ a law with a hypothesis is tried where it holds
+✓ a hypothesis guards the statement it is given for
+✓ a parameter whose condition names an earlier one is tried where it holds
+✓ wax verify exits 1 when a law fails
+✓ a law over natural numbers shows the natural number that breaks it
+✓ a law over floats is tested, its == only assumed by the kernel
+✓ axioms of names the axiom a law rests on, and an axiom itself
+✓ a function resting on no axiom has none
+✓ a law without a proof beside a proved one keeps its verdict
+✓ a law over an interpolated text constant is Proved by computing the join
+✓ a law that raises is FAILED beside a law that holds
+✓ a law that never ends is Untested, past the time cap
+✓ a law after a law that raised keeps its one verdict
+✓ a law whose recursion runs out of stack is Untested, and wax verify ends
+✓ a law typing refuses leaves the other laws to run
+✓ a law past 2^63 is Proved by computing it: numbers and powers have any size
+✓ a plain run prints no verdict, even for a law that breaks
+✓ a law computing past a raise is Proved
+✓ a law reaching a raise is not Proved
+✓ a raise proves nothing
+✓ a law over a record no values are tried of is Untested
+✓ a law over a subtype of whole numbers shows the value that breaks it
+✓ a proof the kernel refuses leaves the other laws their verdicts
+✓ a law over a function changing a global is never proved
+✓ a law over a function reading a global number is proved by computing
+✓ a law over a function reading a global list is not proved
+✓ a law about a name the program sets a second time is tested, never proved
+✓ a law about a name set twice on one line is tested, never proved
+✓ a law written with = fails as the one written with == does
+✓ a law holds beside a function that raises where its result's condition reads a parameter
+✓ a law and a theorem written with = hold as with ==
+✓ laws of a recursion are proved by induction from its smaller calls
+✓ laws proved by induction stay proved in a later run
+✓ a law's call may leave its parentheses out
+✓ a false law whose proof fails shows its counterexample
+✓ a law that raises at a value shows the value
+✓ laws over an any's value and its text are tried
+✓ a program's own function named as a law's trial is no trial
+— took 497 s
+— ran to its end
+✓ a native hello
+✓ a native program calls C
+✓ a native program with an if and a match as statements
+✓ a native program with an if as a while body's last statement
+✓ a native program compares two instances
+✓ a native program's finished() runs after its main
+✓ a native program's finished() runs after exit(0)
+✓ a native program's finished() stays out of a failed run
+✓ wax hello.wax prints Hello
+✓ wax help lists the commands and the options
+✓ wax --help and wax -h are wax help
+✓ wax version shows wax's version, when the native wax was built and the compiler's stamp, as warp version does
+✓ wax help starts with the version line
+✓ a stored variable is kept across runs
+✓ a program given as code keeps its values for the run
+✓ stored values lie beside the program that keeps them
+✓ wax run runs a program
+✓ wax repl is the console
+✓ an unknown option is refused with the options, never run as code
+✓ a native wax run shows the program's value
+✓ a native wax run of a program through a link
+✓ wax test runs the areas' tests
+✓ wax test runs the tree's tests from a folder below it
+✓ wax build makes a program a native executable named as it
+✓ wax build builds a program of a map
+✓ a built program catches a raise
+✓ a built program's on exit runs at its end
+✓ a built program collects its garbage
+✓ a built program leaves no build folder
+✓ wax build downloads its wasm2c the first time
+✓ a wasm2c of another checksum is refused
+✓ a release's wasm2c goes beside its native wax
+✓ wax runs code given in place of a file
+✓ a native list read and write past the end raise, and try catches them
+✓ a native list's places run from 1 and from -1, and one outside them is neither read nor written
+✓ wax --no-window refuses a program that opens a window
+✓ wax runs code given in place of a file without a TMPDIR
+✓ a program file stays after its run
+✓ the console keeps a definition and runs each line once
+✓ the console runs a line that only prints once, after a value
+✓ a native wax run links a module the program uses
+✓ a missing module is said once
+✓ the console keeps a value for the lines after it
+✓ the native wax keeps the compiler's machine code beside it, one for each heap size
+✓ a program runs again from its kept machine code, compiled anew when a file it uses changes
+✓ a copy of a program names its own file in an error
+✓ wax runs a compiled module with its arguments
+✓ a run names the word its module no longer exports
+✓ a used module's finished runs at the run's end
+✓ a link to the native wax runs a program
+✓ the native wax runs wax's compiler from its source
+✓ wax's compiler run from its source uses a library module
+✓ C calls back a function of the program the native wax runs
+✓ a native program's texts
+✓ a native program matches a text it built against a literal
+✓ a native program's lists
+✓ a native program's lists joined and copied
+✓ a native program's records
+✓ a native program's maps
+✓ a native program's slices
+✓ a native slice and its list each keep their items when the other is written
+✓ C calls back the export of a module the program uses
+✓ a run past its time cap stops, naming the cap and the program
+✓ the console edits its line: arrows, Home/End, Ctrl+A/E, deletes, word moves, the lines before
+✓ a native program picks and compares an enum's cases
+✓ a native program's uncaught raise says its text and exits with 1
+✓ a native list<float32> crosses as C's floats, and C's writes are seen
+✓ C's doubles cross both ways, whatever their bits
+✓ wax names the line of code given in place of a file
+✓ a misspelled event is named
+✓ a program run again says its compile's hints again
+✓ wax fast runs a program's file, its ints wrapping
+✓ a plain run after a fast one is exact
+✓ an event of the page is known
+✓ the console names the line of an error
+✓ code given uses a file of the current folder
+✓ wax - runs the program standard input gives
+✓ a compiler with no library beside it compiles hello
+✓ a compiler with no library beside it nor above it says so where a program uses it
+✓ a compiler in wax's tree, the library beside its folder, compiles hello
+✓ wax --no-window runs the program windowless
+✓ wax verify gives each axiom and law its verdict, from any folder
+✓ a module two others use starts once in a direct run
+✓ a law whose trial runs out of stack is Untested, saying why
+✓ a law without a name whose trial stops is shown once, by its statement
+✓ a counterexample is found before a larger trial runs out of stack
+✓ a law whose trial raises is FAILED
+✓ wax verify lists the kernel's files on its rests-on line
+✓ wax check and wax trust are wax verify, with a note
+✓ wax verify of a program names the axioms its laws rest on first
+✓ wax verify of a file it cannot read says so and nothing more
+✓ a standalone wax runs a program and verifies a file with no seed folder beside it
+✓ a standalone wax keeps its seed in the system's cache folder
+✓ a standalone wax follows XDG_CACHE_HOME
+✓ a new standalone wax deletes the old seeds no run holds
+✓ a run marks its seed as used
+⊘ a standalone wax needs no library but the system's: skipped, no static libwarp_wasmtime.a beside this machine's wax
+✓ wax format prints the program in canonical spelling
+✓ a native record crosses to C as the struct its fields make
+✓ a native function value runs, its captures kept and a function given by name
+✓ a native optional holds a number, a record or ø
+✓ a native optional holds an enum's first case
+✓ a native record after a text reads its float
+✓ a native program's C calls back a function value
+✓ a record crosses to C as its struct and comes back as C wrote it
+✓ wax runs a class extending another
+✓ a native program calls C from a library named by its path
+✓ wax format keeps an else-if chain over lines
+✓ wax format writes a result type after as
+✓ wax format keeps an atom before .. unbracketed
+✓ a program compiled by a compiler named by a relative path runs from any folder
+✓ a native program shows a class without fields
+✓ a native program with an enum beside a class
+✓ an error in a used module names its full path
+✓ runs at the same moment get 48 temporary files of their own
+✓ wax format check exits 0 when nothing would change
+✓ wax format check lists each line that would change and exits 1
+✓ wax release runs the program
+✓ wax format spaces an operator of a used module
+✓ wax format spaces an operator of a used module that refuses a form
+✓ a file both included and used is refused, naming both
+✓ wax build --wasm links a program and its modules into app.full.wasm, which runs alone
+✓ wax build --wasm links a program and its modules into app.wasm, which runs alone
+✓ a module linked by wax build --wasm is started, its raise caught by the program
+✓ a linked module starts after the one it uses, its top-level values made
+✓ wax build --wasm --trim=none keeps the linked module whole, the default trims it
+✓ a program compiles to the same bytes in any folder
+✓ wax build --wasm drops what a program never reaches
+✓ a trimmed module keeps the functions it exports, which another program calls
+✓ a linked module names no folder to find modules in
+✓ wax verify file.wax out.wasm compiles the program, its prints too
+✓ a seed folder holding no wax source compiles hello and a program using a library module
+✓ a seed folder holding no wax source builds a native executable
+✓ wax build works from a folder outside the tree
+✓ a native build refuses raising a number, naming the fix
+✓ the console sets a value an earlier line gave
+✓ the console replaces a function a later line defines again
+✓ the console keeps an overload of other parameter types
+✓ the console keeps a class
+✓ the console keeps a function without parameter types, and its replacement
+✓ the console keeps an enum
+✓ the console keeps a library a line uses
+✓ the console takes a use after a value, and keeps both
+✓ the console reads a class of several lines
+✓ the console reads an entry of several lines
+✓ wax format check --since lists only the lines changed since the ref
+✓ a program is compiled anew when a module it uses by name changes
+✓ wax format keeps \e and \0 written as escapes
+✓ wax format check lists the lines format drops and rewrites, not the unchanged ones after them
+✓ a run holds 64 MB in the default heap
+✓ a run whose live data outgrows half its heap stops
+✓ a run makes many times its heap of garbage, collected
+✓ a run without a collector stops once it has allocated its heap
+✓ a program that paused collecting stops when its heap is full
+✓ a program that resumed collecting runs on
+✓ a program collecting itself while paused runs on
+✓ wax format keeps #ys!.last as it reads
+✓ a script a test run starts tests the run's compiler
+✓ a run past its GC heap names the heap and its option
+✓ wax --stage-costs says what each stage of the program's compile cost
+✓ a program uses a plain wasm module's exported function
+✓ a wasm module is used by its file's name, and takes a program's ints
+✓ a program may be named types/types.wax
+✓ parse reads a text as code, and raises where it cannot
+✓ print shows parsed code as code
+✓ a list shows the code it holds as code
+✓ a text shows the code in its hole as code
+✓ a program's last line shows its code as code
+✓ parsed code is the same code however it is spaced
+✓ data quotes code and takes it apart
+✓ a node's parts are read by their names
+✓ a program that is a function takes the result piped into it
+✓ a function of a text takes the piped text as it is
+✓ a function named in the console is shown as its type, the lines after it left alone
+✓ every user reads the machine code kept
+⊘ machine code that cannot be read is said to be so: skipped, root reads every file
+⊘ a program ending in a sound of 3 s runs until it is heard: skipped, SDL3 is not part of this system's setup
+✓ wax --portable runs a program
+✓ wax debug runs a program
+✓ wax lint is wax format, with a note
+✓ wax format help shows its usage
+✓ wax format and wax optimize without a file say how they are used
+✓ an option wax build does not have is refused, and nothing is built
+✓ wax build --help shows each form of it
+— took 1115 s
+— ran to its end
+✓ every sample of the playground's menu has a name of its own
+✓ the samples' packages are fetched
+✓ every headless sample compiles
+⊘ acceleration/gpu_f16.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ graphics/meshlet_grid.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ sound/sound_kick_samples.wax: skipped, ./kick.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+✓ every sample with a kept text prints it
+— took 1453 s
+— ran to its end
+✓ two texts joined are no number below itself
+✓ nor are two texts compared
+✓ two texts joined are a text
+— took 16 s
+— ran to its end
