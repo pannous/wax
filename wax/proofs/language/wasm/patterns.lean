@@ -16,6 +16,16 @@ deriving DecidableEq, Repr
 def Literal.value : Literal → Value | .int n => .int n | .truth yes => .truth yes | .text t => .text t
 def literal : Form → Option Literal | .number n => some (.int n) | .truth yes => some (.truth yes) | .text t => some (.text t) | _ => none
 
+/-- A closed value a module's start builds once and nothing writes again: a case of written parts, or a function that keeps nothing. -/
+inductive Prebuilt where | case (word : String) (parts : List Literal) | function (key : String)
+deriving DecidableEq, Repr
+def Prebuilt.value : Prebuilt → Value | .case word parts => .case word (parts.map Literal.value) | .function key => .function key []
+/-- The type it stands as, by the module's cases and functions. -/
+def Prebuilt.type (cases : List (String × Shape)) (closures : List (String × Closure)) : Prebuilt → Option Ty
+  | .case word _ => (cases.lookup word).map (.enum ·.enum)
+  | .function key => (closures.lookup key).map (.function ·.kind)
+def prebuilt : Form → Option Prebuilt | .case word forms => (forms.mapM literal).map (.case word) | .function key [] => some (.function key) | _ => none
+
 /-- A number a module computes once: the globals of its word and of whether it is there. -/
 structure Keep where
   held : globalidx
@@ -42,8 +52,8 @@ structure Places where
   slow : Row → funcidx
   /-- The globals that hold the program's texts. -/
   texts : List (String × globalidx)
-  /-- The globals that hold the program's cases of written parts, each built once. -/
-  built : List ((String × List Literal) × globalidx)
+  /-- The globals that hold the program's constants, each built once. -/
+  built : List (Prebuilt × globalidx)
   /-- The struct a text is with the array of its bytes, and the data segments of those made where they are read. -/
   spelling : Option Listing
   literals : List (String × dataidx)
@@ -99,12 +109,12 @@ def Heap.Typed (heap : Heap functions) (m : moduleinst) : Prop :=
 def Heap.Closed (heap : Heap functions) (m : moduleinst) (place : typeidx) (size : Nat) : Prop :=
   ∃ type fields, heap.types place = some type ∧ m.TYPES[place.toNat]? = some type ∧ Deftype_ok {} type ∧ expanddt type = some (.STRUCT fields) ∧ fields.length = size ∧ ∀ field ∈ fields, ∃ held, field.zt = .valtype held
 
-/-- What the module's start puts at its places is there from then on: its texts, its cases of written parts, the bytes of its texts, and
+/-- What the module's start puts at its places is there from then on: its texts, its constants, the bytes of its texts, and
     where its functions are kept. -/
 structure Heap.Finds (heap : Heap functions) (m : moduleinst) (places : Places) : Prop where
   texts : ∀ t x, places.texts.lookup t = some x → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧ heap.text s kept.VALUE t
-  built : ∀ word parts x, places.built.lookup (word, parts) = some x → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧
-    ∀ made, heap.cases.lookup word = some made → Stands heap s (.enum made.enum) (.case word (parts.map Literal.value)) [kept.VALUE]
+  built : ∀ one x, places.built.lookup one = some x → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧
+    ∀ type, one.type heap.cases heap.closures = some type → Stands heap s type one.value [kept.VALUE]
   literals : ∀ t x, places.literals.lookup t = some x → ∀ s : Memory, heap.ready s → ∃ segment, m.DATAS[x.toNat]? = some segment ∧ s.DATAS[segment]? = some ⟨t.toUTF8⟩
   base : ∀ x, places.base = some x → ∀ s, heap.ready s → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ s.GLOBALS[address]? = some kept ∧ kept.VALUE = number (.I32 heap.base)
   tabled : ∀ (place : Nat) (x : funcidx), places.table[place]? = some x → ∀ s : Memory, heap.ready s → ∃ at_table table address, m.TABLES[0]? = some at_table ∧ s.TABLES[at_table]? = some table ∧

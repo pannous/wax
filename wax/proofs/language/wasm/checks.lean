@@ -243,6 +243,16 @@ theorem calling_is {given : Option Read} (h : calling gives last labels signatur
     exact ⟨_, signature, _, rfl, List.mem_of_find?_eq_some found, fits, .inr ⟨hands.1, hands.2.1, catchers_none hands.2.2, rfl, rfl⟩⟩
   · cases h
 
+/-- A constant, read from its global. -/
+def prebuilt_read (m : Module) (slots : Slots) (form : Form) (x : globalidx) (rest : List instr) : Option Read := do
+  let one ← prebuilt form
+  let type ← one.type m.cases m.closures
+  if m.built.lookup one = some x then some ([type], slots, rest) else none
+theorem prebuilt_compiled (h : prebuilt_read m slots form x code = some (types, after, rest)) : ∃ used, .GLOBAL_GET x :: code = used ++ rest ∧ Compiled m size gives last labels slots [form] types used after := by
+  simp only [prebuilt_read, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨one, is, type, typed, h⟩ := h
+  split at h <;> cases h
+  next fixed => exact ⟨[_], rfl, .built is typed fixed⟩
 /-- A function's place in the table, the function read without it, and the struct of both. -/
 def tabled (m : Module) (read : List instr → Option Read) : List instr → Option Read
   | .GLOBAL_GET start :: .CONST (.I32 n) :: .BINOP (.inn .I32) (.int .ADD) :: code => match read code with
@@ -307,9 +317,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
       | some sharing, some ([type], _, [.GLOBAL_SET put, .CONST (.I32 1), .GLOBAL_SET full, .GLOBAL_GET again]) =>
         if type.fits sharing.type ∧ held = sharing.held ∧ put = sharing.held ∧ again = sharing.held ∧ full = filled ∧ sharing.filled = some filled ∧ sharing.type ≠ .nothing ∧ result.toList.length = 1 then some ([sharing.type], slots, rest) else none
       | _, _ => none
-    | [.case word forms], .GLOBAL_GET x :: rest => match m.cases.lookup word, forms.mapM literal with
-      | some made, some parts => if m.built.lookup (word, parts) = some x then some ([.enum made.enum], slots, rest) else none
-      | _, _ => none
+    | [.case word forms], .GLOBAL_GET x :: rest => prebuilt_read m slots (.case word forms) x rest
     | [.case word forms], .CONST (.I32 tag) :: code => match m.cases.lookup word, self false labels slots forms code with
       | some made, some (types, after, .STRUCT_NEW place :: rest) =>
         if tag = made.tag ∧ Ty.all_fit types made.parts ∧ place = made.place ∧ ∀ type ∈ made.parts, type ≠ .nothing then some ([.enum made.enum], after, rest) else none
@@ -495,7 +503,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
           | none => none
         | none => none
       | _ => none
-    | [.function key names], .GLOBAL_GET start :: code => tabled m (self false labels slots [.function key names]) (.GLOBAL_GET start :: code)
+    | [.function key names], .GLOBAL_GET start :: code => prebuilt_read m slots (.function key names) start code <|> tabled m (self false labels slots [.function key names]) (.GLOBAL_GET start :: code)
     | [.function key names], code => match m.closures.lookup key with
       | some made => match code, made.kept with
         | .REF_NULL _ :: rest, none => if names = [] then some ([.inner key], slots, rest) else none
@@ -803,10 +811,7 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       obtain ⟨fits, rfl, rfl, rfl, rfl, has, some_type, one⟩ := is
       obtain ⟨first, rfl, first_is⟩ := ih inner
       exact ⟨kept_code _ _ _ first, by simp [kept_code], .keeping known has some_type one (first_is.one_fits fits)⟩
-    · split at h <;> try cases h
-      next known parts =>
-      split at h <;> cases h
-      next is => exact ⟨[_], rfl, .built known parts is⟩
+    · exact prebuilt_compiled h
     · split at h <;> try cases h
       next known inner =>
       split at h <;> cases h
@@ -1121,7 +1126,9 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       obtain ⟨some_item, size, fits, rfl, rfl, rfl⟩ := is
       obtain ⟨first, rfl, first_is⟩ := ih inner
       exact ⟨_ :: (first ++ [_, _, _, _]), by simp, .listed known some_item size (.fitted fits first_is)⟩
-    · exact tabled_compiled ih h
+    · cases read : prebuilt_read m slots _ _ _ with
+      | some found => rw [read] at h; exact prebuilt_compiled (read.trans h)
+      | none => rw [read] at h; exact tabled_compiled ih h
     · split at h <;> try cases h
       next known =>
       split at h <;> try cases h
