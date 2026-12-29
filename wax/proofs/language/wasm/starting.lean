@@ -117,17 +117,17 @@ def referred (m : moduleinst) : expr → Option ref_
 
 /-- One instruction that asks the machine for no memory. -/
 def Modest (code : expr) : Prop := ∃ e, code = [e] ∧ (instr_is_val e ≠ none ∨ (∃ type, e = .REF_NULL type) ∨ ∃ x, e = .REF_FUNC x)
-theorem not_refused {start next : config} (refused : Amid Refusal start next) : ¬ Modest start.2 := by
+theorem not_refused {start next : List instr} (refused : Refused start next) : ¬ Modest start := by
   induction refused with
-  | here refused => rintro ⟨e, same, _⟩; cases refused; simp at same
-  | @among _ inner _ _ under rest inside _ ih =>
+  | grow => rintro ⟨e, same, _⟩; simp at same
+  | @among inner _ under _ _ inside _ ih =>
     rintro ⟨e, same, which⟩
     have some_inside : inner ≠ [] := by
       intro none
-      have more : ∀ {start next : config}, Amid Refusal start next → start.2 ≠ [] := by
+      have more : ∀ {start next : List instr}, Refused start next → start ≠ [] := by
         intro _ _ refused
         induction refused with
-        | here refused => cases refused; simp
+        | grow => simp
         | among _ _ ih => simpa using fun _ no => absurd no ih
         | _ => simp
       exact more inside none
@@ -139,7 +139,7 @@ theorem modest_steps {start stop : config} (steps : Steps start stop) : Modest s
   | refl => exact fun _ => ⟨0, .none⟩
   | @trans now next _ step _ ih =>
     intro modest
-    have kept : ¬ Amid Refusal now next := fun refused => not_refused refused modest
+    have kept : ¬ Refused now.2 next.2 := fun refused => not_refused refused modest
     obtain ⟨e, same, which⟩ := modest
     have after : Modest next.2 := by
       rcases which with value | ⟨type, rfl⟩ | ⟨x, rfl⟩

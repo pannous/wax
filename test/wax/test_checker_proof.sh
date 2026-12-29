@@ -104,6 +104,7 @@ int_in_wasm rests on Classical.choice, Quot.sound, propext
 session_in_wasm rests on Classical.choice, Quot.sound, propext
 opened_in_wasm rests on Classical.choice, Quot.sound, propext
 host_in_wasm rests on Classical.choice, Quot.sound, propext"
+check "linked instances run as the one instance they are joined to" "$(theorems_said joined_runs | /usr/bin/grep "^call_moved ")" "call_moved rests on Classical.choice, Quot.sound, propext"
 check "the kernel inside the shipped wax verify is the kernel of these theorems: each of its functions there is what its forms compile to, and whoever calls them in any order holds only what the rules license" "$(theorems_said shipped_checker | /usr/bin/grep "^shipped_")" \
 "shipped_compiles rests on Classical.choice, Quot.sound, propext
 shipped_session rests on Classical.choice, Quot.sound, propext

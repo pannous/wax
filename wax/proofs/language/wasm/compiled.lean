@@ -161,7 +161,7 @@ def gathered (slots : Slots) : List (String × Ty) → Option (List instr)
     | some (place, held), some code => if held.fits type ∧ type ≠ .nothing then some (.LOCAL_GET place :: code) else none
     | _, _ => none
 /-- A function's place in the table. -/
-def table_place (start : globalidx) (slot : Nat) : List instr := [.GLOBAL_GET start, .CONST (.I32 (UInt32.ofNat slot)), .BINOP (.inn .I32) (.int .ADD)]
+def table_place (start : globalidx) (place : Nat) : List instr := [.GLOBAL_GET start, .CONST (.I32 (UInt32.ofNat place)), .BINOP (.inn .I32) (.int .ADD)]
 
 /-- What puts on the stack what stands before an instance's fields. -/
 def Class.start (made : Class) : List instr := if made.tagged then [.CONST (.I32 made.tag)] else []
@@ -208,7 +208,7 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | free : m.closures.lookup key = some made → made.kept = none → Compiled m size gives last labels slots [.function key []] [.inner key] [.REF_NULL none_type] slots
   | inner : m.closures.lookup key = some made → made.kept = some inner → gathered slots made.captured = some code →
       Compiled m size gives last labels slots [.function key (made.captured.map (·.1))] [.inner key] (code ++ [.STRUCT_NEW inner]) slots
-  | closure : Compiled m size gives false labels slots [form] [.inner key] code after → m.closures.lookup key = some made → slot ∈ made.slots → m.closing = some place → m.base = some start →
+  | closure : Compiled m size gives false labels slots [form] [.inner key] code after → m.closures.lookup key = some made → far + slot ∈ made.slots → m.closing = some place → (start, far) ∈ m.bases →
       Compiled m size gives last labels slots [form] [.function made.kind] (table_place start slot ++ (code ++ [.STRUCT_NEW place])) after
   /-- a call of a function's value, which waits in a local while the arguments are computed; none of these leaves a loop around the call -/
   | apply : Compiled m size gives false labels slots [function] [.function word] code between → m.kinds.lookup word = some kind → m.closing = some struct →

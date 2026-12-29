@@ -205,7 +205,7 @@ theorem amid (known : Values taken) (stuck : ¬ Values inner) (same : under ++ i
   have := last_of shape
   simp_all
 
-theorem own_follows {start next : config} (step : Step start next) : ¬ Amid Refusal start next → ∀ {taken}, Values taken → start.2 = taken ++ [instruction] →
+theorem own_follows {start next : config} (step : Step start next) : ¬ Refused start.2 next.2 → ∀ {taken}, Values taken → start.2 = taken ++ [instruction] →
     ∃ under held given, taken = under ++ held ∧ next.2 = under ++ given ∧ does instruction start.1 held next.1 given := by
   induction step with
   | ctxt_instrs step _ among ih =>
@@ -301,7 +301,7 @@ theorem own_follows {start next : config} (step : Step start next) : ¬ Amid Ref
   | table_grow_succeed => intro kept taken known same; root same; exact ⟨_, _, _, _, rfl, by assumption, by assumption, .inl ⟨_, _, by assumption, by assumption, by assumption, rfl⟩⟩
   | table_grow_fail => intro kept taken known same; root same; exact ⟨_, _, _, _, rfl, by assumption, by assumption, .inr ⟨rfl, rfl⟩⟩
   | memory_grow_succeed => intro kept taken known same; root same; exact ⟨_, _, _, _, rfl, by assumption, by assumption, by assumption, by assumption, rfl⟩
-  | memory_grow_fail is => intro kept; exact absurd (is ▸ .here .grow) kept
+  | memory_grow_fail is => intro kept; exact absurd (is ▸ .grow) kept
   | store_num_oob => intro kept taken known same; root same; exact ⟨_, _, _, rfl, by assumption, .inl ⟨by assumption, rfl, rfl⟩⟩
   | store_num_val => intro kept taken known same; root same; exact ⟨_, _, _, rfl, by assumption, .inr ⟨by assumption, by assumption, rfl⟩⟩
   | store_pack_oob => intro kept taken known same; root same; exact ⟨_, _, _, rfl, by assumption, .inl ⟨by assumption, rfl, rfl⟩⟩
