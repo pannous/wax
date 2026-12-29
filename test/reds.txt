@@ -19,7 +19,6 @@ test_dsl_wanted.wax: asked = query {select: [name age], from: people}
 test_dsl_wanted.wax: query(q: data) := q
 test_equality_wanted.wax: functions are equal when they give equal results for every argument
 test_errors_wanted.wax: effects of a function that can fail name Fail, try removes it
-test_errors_wanted.wax: try X except Y is the same fallback
 test_evaluation_wanted.wax: eval runs its text as a separate program, values given explicitly
 test_fast_ints_wanted.wax: a law over i64 is violated where the square wraps: square_word(3037000500)
 test_fields_wanted.wax: class aged { age as int }
