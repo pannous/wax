@@ -44,6 +44,8 @@ rule ($x is an $type: type) => $x is $type
 # `are` is the plural of `is` (wiki/all.md): `all xs are even` asks it of every item, `xs that are even` keeps the
 # items it holds for
 rule all $items... are $property... => all($items, item => item is $property...)
+# `any` before a value is the type any, so `any xs in t` would ask for the whole list as one item of t
+rule any $xs in $t => refuse "any before in reads two ways: write xs.any(x => x in t) for one of the items, any(xs) in t for the whole value"
 rule $items... that are $property... => filter($items, item => item is $property...)
 # A type before a name declares its type (wiki/type.md): `int j = 7` is j: int = 7, `Point p = Point(1, 2)` too, and
 # `int j := 7` is j: int := 7; a word that names no type stays as written.
