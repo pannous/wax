@@ -275,6 +275,11 @@ for place in [4, 2 ^ 32 + 1, 2 ^ 70, 1 - 2 ^ 32, 0 - 2 ^ 70] {
 	check("a list of three has no slice from ${place}", try one_from(three, place) else [], [])
 }
 check("a write past a list's end changes none of its items", three, [10, 20, 30])
+# wiki/Footguns.md "Index out of range": place 0 and a place before the first are outside too, also where a variable holds them
+for place in [0, -4] {
+	check("a list of three has no item at place ${place}", try item_at(three, place) else 0, 0)
+	check("a list of three takes no item at place ${place}", item_put(three, place), "raised")
+}
 # a list whose items a later use settles is mapped by a function that writes no result type
 unfilled = []
 check("an empty list is mapped as it is", #(unfilled.map(x => x)), 0)
