@@ -192,12 +192,12 @@ choice_cases(s: Sums, wanted: Term, atoms: list<Term>, met: (list<Term>) -> list
 	if depth == 0 { return ø }
 	for at in 0 .. #atoms {
 		atom = atoms[at]
-		choice = int_choice(s, atom) ?? continue
+		branch = int_choice(s, atom) ?? continue
+		choice = branch.choice
 		taking = (case: Term, given: list<Bound>, known: Term) => {
-			part = part_at(s, choice, case)
-			chosen = int_mapped(s, v => apply(choice.chooser, v), Identity(s.truths.truth, choice.decided, case, known))
+			part = branch.around(beta(part_at(s, choice, case), choice.given.map(premise => known)))
 			fresh = atoms_of(s, part)
-			taken = given + equal_bounds(s, int_identity(s, atom, part, chosen.proof)) + met(fresh)
+			taken = given + equal_bounds(s, int_identity(s, atom, part, part_equated(s, atom, branch, case, known))) + met(fresh)
 			searched(taken) ?? choice_cases(s, wanted, atoms.drop(at + 1) + fresh, met, (extra: list<Bound>) => searched(taken + extra), depth - 1, decisions + [Decision(choice.decided, case, known)])
 		}
 		earlier = decisions.find(decision => same(decision.decided, choice.decided))
@@ -214,10 +214,22 @@ choice_cases(s: Sums, wanted: Term, atoms: list<Term>, met: (list<Term>) -> list
 part_at(s: Sums, choice: TruthChoice, case: Term) as Term := if same(case, s.truths.yes_case) then choice.at_yes else choice.at_no
 # a truth a case split has decided: the case it is, and the proof that it is
 class Decision { decided: Term; case: Term; known: Term }
-# an int chosen by a truth value, its parts values rather than functions
-int_choice(s: Sums, t: Term) as TruthChoice? := {
-	choice = choice_of(s, t) ?? return ø
-	if choice.given is empty then choice else ø
+/* the proof that an atom is the part its choice takes at a case, carried along the proof that the truth is the case from
+   the choice as written; an arm that is given its premise is stated of every premise */
+part_equated(s: Sums, atom: Term, branch: Branch, case: Term, known: Term) as Term := {
+	stated = Branch(branch.choice, part => int_stated(s, atom, branch.around(part)))
+	premises = branch.choice.given.map(premise => hypothesis(s.c, FACT, type_of(s.c, premise)))
+	as_written = closed_over(s.c, same_int(s, atom).proof, premises, yes)
+	apply_all(rewritten(s.c, Identity(s.truths.truth, branch.choice.decided, case, known), as_written, truth => chosen(s.c, stated, truth)), premises.map(premise => known))
+}
+/* an int chosen by a truth value, unfolded until it is, or a field read of such a value, the int of a nat a function
+   chooses; around gives the int of a part */
+int_choice(s: Sums, t: Term, around: (Term) -> Term = part => part) as Branch? := {
+	found = unfolded_until(s.c, t, part => any_choice(s.c, part) is not ø or part.shape is Projection) ?? return ø
+	match found.shape {
+		Projection(structure, field, of) => int_choice(s, of, part => around(projection(structure, field, part)))
+		_ => Branch(any_choice(s.c, found)!, around)
+	}
 }
 # whether an atom is headed by the constant that heads a law's trigger, the only atoms its instance may match
 triggered(goal: Goal, law: Declaration, atom: Term) as bool := {

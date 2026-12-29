@@ -6,6 +6,7 @@ use core.stage
 use core.type_notation
 use kernel.forms
 use kernel.terms
+use kernel.environment
 use kernel.typing
 use kernel.compute
 use kernel.recursors
@@ -159,6 +160,28 @@ truth_choice(c: Checker, t: Term, applied: int = 0) as TruthChoice? := {
 	part = case => given#(facts.parameters + facts.motives + case_place(facts, case))
 	TruthChoice(apply_all(head(choice), given.take(major - 1)), part(truths.no_case), part(truths.yes_case), given#major, given.drop(major))
 }
+# t as a choice by a truth value, its parts values or functions of the premise that the truth is their case
+any_choice(c: Checker, t: Term) as TruthChoice? := truth_choice(c, t) ?? truth_choice(c, t, 1)
+# a choice in a term: around gives the whole term of a part
+class Branch { choice: TruthChoice; around: (Term) -> Term; given: Given? = ø }
+# A branch's yes case gives this fact besides its truth, with its type and a proof from the case's fact.
+class Given { type: Term; proof: Term }
+/* the statement with the choice made by a truth
+   (a choice of functions given an argument, a match's arms given their premise, is stated of every argument the function
+   at that truth takes: the premise's type reads the truth) */
+chosen(c: Checker, branch: Branch, truth: Term) as Term := {
+	applied = apply(branch.choice.chooser, truth)
+	if branch.choice.given is empty { return branch.around(applied) }
+	premise = hypothesis(c, CASE_FACT, taken_type(c, applied))
+	closed_over(c, branch.around(apply(applied, premise)), [premise], no)
+}
+# This returns the type of the argument a function takes.
+taken_type(c: Checker, function: Term) as Term := match computed(c, type_of(c, function)).shape {
+	Pi(binder, domain, body) => domain
+	_ => raise "a choice given an argument chooses functions"
+}
+# This hidden name cannot be found by a lookup using a program's name.
+CASE_FACT := "·case"
 # t as `a and b`, the choice of b at a's yes whose part at no is no; ø for any other term
 joined_choice(c: Checker, t: Term) as TruthChoice? := {
 	choice = truth_choice(c, t) ?? return ø

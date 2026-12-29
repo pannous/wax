@@ -38,7 +38,6 @@ BRANCH_UNFOLDS := 4
 # These names identify the truth bound by a choice's motive and the fact that it is a case.
 CHOSEN_TRUTH := "t"
 # These hidden names cannot be found by a lookup using a program's name.
-CASE_FACT := "·case"
 NEGATION_FACT := "·negation"
 GIVEN_FACT := "·given"
 
@@ -126,9 +125,6 @@ uses(t: Term, variable: Term) as bool := abstracted(t, variable_id(variable)).lo
    `0 <= abs(x)` is `0 <= x` where `x < 0` is no and `0 <= -x` where it is yes. A truth a fact already settles is not
    taken apart again: the goal at the fact's case is carried back along the fact. A fact x != y of ints takes the goal
    apart by x <= y, so each case has a strict order: at yes x < y is given too, at no not (x <= y) is y < x */
-class Branch { choice: TruthChoice; around: (Term) -> Term; given: Given? = ø }
-# A branch's yes case gives this fact besides its truth, with its type and a proof from the case's fact.
-class Given { type: Term; proof: Term }
 
 by_branching(goal: Goal) as Term? := {
 	el = goal.el
@@ -176,26 +172,12 @@ decided_by_fact(goal: Goal, truth: Term) as bool := goal.parameters.any(fact => 
 })
 # This checks whether a term is yes or no as written.
 is_truth_case(c: Checker, t: Term) as bool := is_constant(t, (c.environment.literals!).yes_case) or is_constant(t, (c.environment.literals!).no_case)
-/* the statement with the choice made by a truth
-   (a choice of functions given an argument, a match's arms given their premise, is stated of every argument the function
-   at that truth takes: the premise's type reads the truth) */
-chosen(c: Checker, branch: Branch, truth: Term) as Term := {
-	applied = apply(branch.choice.chooser, truth)
-	if branch.choice.given is empty { return branch.around(applied) }
-	premise = hypothesis(c, CASE_FACT, taken_type(c, applied))
-	closed_over(c, branch.around(apply(applied, premise)), [premise], no)
-}
-# This returns the type of the argument a function takes.
-taken_type(c: Checker, function: Term) as Term := match computed(c, type_of(c, function)).shape {
-	Pi(binder, domain, body) => domain
-	_ => raise "a choice given an argument chooses functions"
-}
 /* the first choice by a truth that a closed term makes: in the term itself, in the value it reads a field of, an int of
    a nat, then in its arguments as written, then in what its head's definition unfolds to; around gives the whole
    statement of a part, the definitions above unfolded; a proof chooses nothing: its type reads the choice as written */
 branch_in(c: Checker, t: Term, around: (Term) -> Term, unfolds: int) as Branch? := {
 	if t.loose > 0 or is_proposition(c, type_of(c, t)) { return ø }
-	choice = truth_choice(c, t) ?? truth_choice(c, t, 1)
+	choice = any_choice(c, t)
 	if choice is not ø { return Branch(choice!, around) }
 	match t.shape {
 		Projection(structure, field, of) => { return branch_in(c, of, part => around(projection(structure, field, part)), unfolds) }
