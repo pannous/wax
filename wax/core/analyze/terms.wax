@@ -1185,11 +1185,11 @@ typed_read(value: Term, n: Node, x: Entering) as Term? := if value_type(n) == AN
 # a term fitted, from the type the kernel gives it, its head computed (a choice's is its motive applied), into the type wanted
 fitted_to(value: Term, wanted: Term, x: Entering) as Term? := fitted_into(value, computed_folded(x.c, type_of(x.c, value)), wanted, x)
 # whether code may go on elsewhere than after itself: it returns from its function, or breaks or continues a loop
-leaves(code: Node) as bool := anywhere(code, part => match unwrapped(part) { Return(value) => yes; Break() => yes; Continue() => yes; _ => no })
+goes_elsewhere(code: Node) as bool := anywhere(code, part => match unwrapped(part) { Return(value) => yes; Break() => yes; Continue() => yes; _ => no })
 /* a part's term fitted into the type its whole gives it: a list's item, or an arm's result where its case is known, so an
    arm entering a subtype is proved under its own case (wiki/subtype.md); one that raises is
    Fail there, one that leaves for the code around it has no term */
-part_term(result: Node, wanted: Term, x: Entering) as Term? := if jumps(result) then (if leaves(result) then ø else failed(wanted, x.c)) else fitted_to(term_of(result, x) ?? return ø, wanted, x)
+part_term(result: Node, wanted: Term, x: Entering) as Term? := if jumps(result) then (if goes_elsewhere(result) then ø else failed(wanted, x.c)) else fitted_to(term_of(result, x) ?? return ø, wanted, x)
 /* a term of the type given as the place wanting another type takes it: as it is where the two are one, where a subtype
    is wanted fitted into its parent and put into the subset with the proof that it meets the condition, a value read out
    of that subtype given back as it was; a subtype's value where its parent is wanted read out of the subset (wiki/subtype.md);
