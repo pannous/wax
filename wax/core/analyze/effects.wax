@@ -143,7 +143,10 @@ only_computes(n: Node, x: Joining) as bool := {
 	not unseen and own.assigned is empty and own.loops is empty and effects.all(effect => effect == Effect.Allocation)
 }
 # the typed functions a function value is, none where only the running program knows
-functions_meant(n: Node, x: Joining) as list<text> := (if n is Fn then lambda_keys(n, x.s) else [callee_key(fact_of(n, DEFINED_AT) ?? return [], x)]).flat_map(key => instances_named(key, x))
+functions_meant(n: Node, x: Joining) as list<text> := {
+	if n is Fn { return lambda_keys(n, x.s).flat_map(key => instances_named(key, x)) }
+	instances_named(callee_key(fact_of(n, DEFINED_AT) ?? (return []), x), x)
+}
 # the repair of an unused value in the line's own words: a new value of the variable it is made from, or a comparison
 repair_said(n: Node) as text := match unwrapped(n) {
 	Call(called, arguments) => if arguments is empty then "" else {
