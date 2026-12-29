@@ -21,6 +21,8 @@ SCRIPT_FOLDER := "/site"
 # where the site has them, as the playground's repository does (site-worker.js), the types module beside them
 SCRIPTS_AT := "web/playground"
 LIBRARY_AT := "web/playground/wax-lib"
+# C's functions for the browser, libc.wasm, in this folder beside the scripts (host-foreign.js), for a program that calls C
+C_LIBRARY := "lib"
 # the script that gives a static host's pages shared memory, read from the site's root
 ISOLATION_SCRIPT := "coi-serviceworker.js"
 # the page's own scripts, in the order they need each other; the program's worker takes the others itself
@@ -70,7 +72,7 @@ site_built(program: text, folder: text) := {
 		command("rm -rf ${quoted_path(compiler)}")
 		raise e
 	}
-	command("cp -L ${quoted_path(compiler)}/types-*.wasm ${at}/${LIBRARY_AT}/ && rm -rf ${quoted_path(compiler)} && cp ${scripts}/*.js ${at}/${SCRIPTS_AT}/ && cp ${scripts}/${ISOLATION_SCRIPT} ${at}/")
+	command("cp -L ${quoted_path(compiler)}/types-*.wasm ${at}/${LIBRARY_AT}/ && rm -rf ${quoted_path(compiler)} && cp ${scripts}/*.js ${at}/${SCRIPTS_AT}/ && cp -R ${scripts}/${C_LIBRARY} ${at}/${SCRIPTS_AT}/ && cp ${scripts}/${ISOLATION_SCRIPT} ${at}/")
 	tags = PAGE_SCRIPTS.map(script => "<script src=\"${SCRIPTS_AT}/${script}\"></script>").join("")
 	write("${folder}/index.html", INDEX_PAGE.replace("TITLE", basename(program).replace(SOURCE_EXTENSION, "")).replace("SCRIPTS", tags))
 	# the files the site has, so its scripts ask for no other (host-files.js)
