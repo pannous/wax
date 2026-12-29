@@ -199,9 +199,10 @@ call_typed(n: Node, called: Node, arguments: list, s: TypingState, f: TypeFrame,
 	   (a call writing a level gives its arguments as written, the types of letters among them: implicit_typed) */
 	reading = if fact_of(called, LEVEL_WRITTEN) == ø then nested_read(n, called, placed, candidates, s) else ø
 	if reading != ø {
-		noted(warning_of(n, "the parameter counts read it as ${call_shown(reading!)}"))
 		typed_readings[place_of(called)] = reading!
-		return typed_form(reading!, s, f, expected)
+		typed = typed_form(reading!, s, f, expected)
+		noted(warning_of(n, "the parameter counts read it as ${call_shown(reading!)}"))
+		return typed
 	}
 	receiver = fact_of(called, RECEIVER)
 	held = if by_count is empty and receiver != ø then value_type(typed_form(receiver, s, f)) else ø
@@ -284,7 +285,8 @@ letters_written(definition: Signature) as list<text> := definition.parameters.fl
    is print(sin(cos(0))) (wiki/call.md), said whole in one note */
 nested_read(n: Node, called: Node, placed: list, candidates: list<Signature>, s: TypingState) as Node? := {
 	at = (1 to #placed - 1).find(at => names_function(placed#at) and candidates.any(definition => takes_count(definition, at, s))) ?? return ø
-	rest = with_facts_of(refitted(Call(placed#at, placed[at ..]), placed#at), n)
+	# read as code of its own, what it was written as being its part of the line, `area circle * 2` of `print area circle * 2`
+	rest = with_facts_of(refitted(Call(placed#at, placed[at ..]), placed#at), if fact_of(n, READINGS_WRITTEN) == ø then n else with_fact(n, READINGS_WRITTEN, phrase_list(direct_parts(fact_of(n, READINGS_WRITTEN)!).drop(at))))
 	if candidates.any(definition => takes_count(definition, #placed, s)) then ø else refitted(Call(called, placed.take(at - 1) + [nested_read(rest, placed#at, placed[at ..], scoped_definitions(placed#at, s).flat_map(scope => scope), s) ?? rest]), n)
 }
 # Code read with an operator's call inside it that the other reading takes apart, `type of 7 ÷ 2` and `area circle * 2`
@@ -329,9 +331,11 @@ reading_typed(reading: Node, s: TypingState, f: TypeFrame, expected: Term?) as N
 typed_readings: map<text, Node> = {}
 # The call is written with parentheses, as in `sin(cos(0))`, an operator as the program wrote it, `half(3 + 4)`; code a rule's template built shows as …
 call_shown(n: Node) as text := match n {
-	Call(called, arguments) if not is_operator(called) => "${called}(${arguments.map(call_shown).join(", ")})"
+	Call(called, arguments) if not is_operator(called) => "${called}(${arguments.map(argument_shown).join(", ")})"
 	_ => written_span(n) ?? "…"
 }
+# an argument whose types took the shorter reading shows that one, `area(circle) * 2` of `print area circle * 2`
+argument_shown(n: Node) as text := if typed_readings.get(place_of(reading_head(n) ?? Empty)) != ø then shown_written(typed_readings[place_of(reading_head(n)!)]) else call_shown(n)
 /* A call of the definition chosen among these scopes for typed arguments, each fitted as its parameter takes it, a
    left-out one given its default; a call made without a frame, word_called, types its defaults on their own
    (the levels the call writes and the types it gives its letters, `identity[1](text, "a")`, are its definitions' only
