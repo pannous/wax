@@ -39,7 +39,7 @@ skip_blanks(r: Reader) := {
 read_until(r: Reader, ending: text): text := {
 	found = find(r.source, ending, r.at + 1)
 	if found == 0 { failed(r, "no ${ending} after this") }
-	read = r.source[r.at:found - 1]
+	read = r.source[r.at:found]
 	r.at = found - 1 + #ending
 	read
 }
@@ -86,7 +86,7 @@ decoded(r: Reader, raw: text): text := {
 	parts.drop(1).fold(parts[0], (out, part) => {
 		semi = find(part, ";")
 		if semi == 0 { failed(r, "an & without ; (write &amp;)") }
-		out + entity(r, part[0:semi - 1]) + part[semi:]
+		out + entity(r, part[0:semi]) + part[semi + 1:]
 	})
 }
 

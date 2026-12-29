@@ -323,7 +323,7 @@ filled_in(replacement: text, matched: text, groups: list<text>): text := {
 		c = replacement[at:at + 1]
 		after = replacement[at + 1:at + 2]
 		braced = after == "{" and find(replacement[at:], "}") > 0
-		number_text = if braced then replacement[at + 2:at + find(replacement[at:], "}") - 1] else after
+		number_text = if braced then replacement[at + 2:at + find(replacement[at:], "}")] else after
 		if c == "$" and after == "$" {
 			out += "$"
 			at += 2
