@@ -41,26 +41,22 @@ class Rewritten { terms: list<Term>; steps: list<Rewrite> }
 
 /* A truth `(a == b) == yes` of a type with a bridge is rewritten as `Equal(T, a, b)`, its hypotheses alike, and the
    bridge carries the proof back; a law rewrites as it is stated. */
-by_rewriting(goal: Goal) as Term? := {
-	el = goal.el
-	bridged = bridged_equation(el, goal.statement) ?? return rewritten_proof(goal, goal.statement)
-	truth_proved(bridged, rewritten_proof(goal, equal_stated(el, bridged)) ?? return ø)
-}
+by_rewriting(goal: Goal) as Term? := by_equation(goal, statement => rewritten_proof(goal, statement))
 rewritten_proof(goal: Goal, statement: Term) as Term? := {
 	el = goal.el
 	equation = equation_of(el.c, statement) ?? return ø
 	laws = laws_of(goal).map(law => rewriter_of(goal, law.name, () => instance_of(el, law), goal.named.any(named => named.name == law.name)))
 	/* A hypothesis rewrites like a law `by` names, even where it does not orient: a goal concerns what it assumes,
 	   often an equation of two variables, which no order turns down. It rewrites once at each place. */
-	given = goal.parameters.map(parameter => rewriter_of(goal, GIVEN + "${variable_id(parameter)}", () => bridged_instance(el, LawInstance(parameter, [], filled(el, type_of(el.c, parameter)))), yes))
+	given = goal.parameters.map(parameter => rewriter_of(goal, GIVEN + "${variable_id(parameter)}", () => parameter_instance(el, parameter), yes))
 	rules = (laws + given).compact()
 	if rules is empty { return ø }
 	left = rewritten(goal, rules, equation.left)
 	right = rewritten(goal, rules, equation.right)
 	# Find the first term of the right side that the left side reaches, and the steps each side takes to it.
-	back = right.terms.index_where(t => left.terms.any(u => equal(goal.el.c, u, t)))
+	back = right.terms.index_where(t => left.terms.any(u => equal(el.c, u, t)))
 	if back == 0 { return ø }
-	ahead = left.terms.index_where(u => equal(goal.el.c, u, right.terms#back))
+	ahead = left.terms.index_where(u => equal(el.c, u, right.terms#back))
 	if ahead + back == 2 { return ø }
 	joined(goal, equation, left.steps.take(ahead - 1), right.steps.take(back - 1))
 }
@@ -99,11 +95,8 @@ rewriter_of(goal: Goal, name: text, made: () -> LawInstance, named: bool) as Rew
 	Rewriter(name, made, head(equation.left), #arguments(equation.left), not orients)
 }
 # A function is defined above another if its definition names it or a function defined above it.
-above(c: Checker, function: Term, other: Term) as bool := match function.shape {
-	Constant(name, levels, _) => match other.shape {
-		Constant(other_name, other_levels, _) => defined_above(c, name, other_name)
-		_ => no
-	}
+above(c: Checker, function: Term, other: Term) as bool := match [function.shape, other.shape] {
+	[Constant(name, _, _), Constant(other_name, _, _)] => defined_above(c, name, other_name)
 	_ => no
 }
 defined_above(c: Checker, name: text, other: text) as bool := match (declaration(c.environment, name) ?? return no).kind {
@@ -185,19 +178,10 @@ matched(el: Elaboration, pattern: Term, t: Term) as bool := {
 	p = filled(el, pattern)
 	if not open(el, p) { return equal(el.c, p, t) }
 	if is_hole_applied(el, p) { return unified(el, p, t) }
-	match p.shape {
-		Apply(function, argument) => match t.shape {
-			Apply(other_function, other_argument) => matched(el, function, other_function) and matched(el, argument, other_argument)
-			_ => no
-		}
-		Projection(structure, field, of) => match t.shape {
-			Projection(other_structure, other_field, other_of) => field == other_field and same(structure, other_structure) and matched(el, of, other_of)
-			_ => no
-		}
-		Constant(name, levels, _) => match t.shape {
-			Constant(other, other_levels, _) => name == other and #levels == #other_levels and paired(levels, other_levels, (a, b) => levels_unified(el, a, b)).all(fits => fits)
-			_ => no
-		}
+	match [p.shape, t.shape] {
+		[Apply(function, argument), Apply(other_function, other_argument)] => matched(el, function, other_function) and matched(el, argument, other_argument)
+		[Projection(structure, field, of), Projection(other_structure, other_field, other_of)] => field == other_field and same(structure, other_structure) and matched(el, of, other_of)
+		[Constant(name, levels, _), Constant(other, other_levels, _)] => name == other and #levels == #other_levels and paired(levels, other_levels, (a, b) => levels_unified(el, a, b)).all(fits => fits)
 		_ => no
 	}
 }

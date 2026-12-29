@@ -129,6 +129,13 @@ bridged_instance(el: Elaboration, instance: LawInstance) as LawInstance := {
 }
 # The bridge carries a proof of `Equal(T, a, b)` back to `(a == b) == yes`.
 truth_proved(equation: BridgedEquation, proof: Term) as Term := apply_all(equation.bridge.complete!, [equation.left, equation.right, proof])
+# A prover of equations proves a truth `(a == b) == yes` of a type with a bridge as `Equal(T, a, b)`, any other statement as it stands.
+by_equation(goal: Goal, proof_of: (Term) -> Term?) as Term? := {
+	bridged = bridged_equation(goal.el, goal.statement) ?? return proof_of(goal.statement)
+	truth_proved(bridged, proof_of(equal_stated(goal.el, bridged)) ?? return ø)
+}
+# What a goal's parameter states, as an instance: an equation by its type's bridge.
+parameter_instance(el: Elaboration, parameter: Term) as LawInstance := bridged_instance(el, LawInstance(parameter, [], filled(el, type_of(el.c, parameter))))
 
 /* Apply a law whose conclusion is the goal: first use `fitted` on its instance (give a hole a value before matching the
    conclusion), then use `answered` on each premise the conclusion leaves open; return ø if any fails and take its holes
