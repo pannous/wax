@@ -1,6 +1,6 @@
 /* A used module's code kept once it is shaped, so the next program using it reads, operates and shapes it no more: a
    file for each module beside the compiler, packed as the warm state packs its entries (warm.wax). It holds the hash of
-   the module's source and of every source it uses, itself or through others, and is taken only where all of them are
+   the module's source and of every source it uses or includes, itself or through others, and is taken only where all of them are
    as they were; the compiler's own hash is in the files' stem. Any module is kept, the library's and a program's own;
    what the warm state brought in is not. The stem comes from who runs the compiler (`--shaped <stem>`): without it
    nothing is kept or taken. */
@@ -61,8 +61,17 @@ shaped_brought(language: Language, file: text, path: text) as Node? := {
 		code = language.operated[file].code
 		read_in_own(language, file, used_files(code), () => { operated_program(language, List(declaring, Bracket.None, Newline)); code })
 	}
-	# a use back to this file finds it taken
-	for used in kept.drop(2) { operated_file(language, source_path(used)) }
+	# an included file stands in this one's code, no module of its own; a use back to this file finds it taken
+	includes = items_of(entry#6).map(included => text(included))
+	for included in includes {
+		if not language.operated.has(included) {
+			language.operated[included] = Operated(Empty, [])
+			language.operated[included].code = notation_included(language, included)
+		}
+		language.operated[included].includer = file
+	}
+	language.operated[file].includes = includes
+	for used in kept.drop(2).map(source => source_path(source)).filter(used => not used in includes) { operated_file(language, used) }
 	language.unparsed[file] = {}
 	for word in items_of(entry#4) { match word { Key(Text(name), op, Text(kind)) => (language.unparsed[file][name] = kind); _ => ø } }
 	entry#3
@@ -83,7 +92,7 @@ shaped_written(language: Language, file: text, shaped: Node, path: text) as bool
 	unparsed = language.unparsed.get(file) ?? {}
 	words = List(unparsed.keys.map(word => Key(Text(word), Colon, Text(unparsed[word]))), Square, Comma)
 	written = name => marked(program.folder, name)
-	write(part, pack(List([Text(pack(List(entry + [words, List(declaring_lines(language, file), Square, Comma)], Square, Comma), written))] + sources.map(source => Key(Text(source), Colon, Text(source_hash(source)))), Square, Comma), written))
+	write(part, pack(List([Text(pack(List(entry + [words, List(declaring_lines(language, file), Square, Comma), List(operated.includes.unique.map(included => Text(included)), Square, Comma)], Square, Comma), written))] + sources.map(source => Key(Text(source), Colon, Text(source_hash(source)))), Square, Comma), written))
 	rename(part, path)
 	yes
 }
@@ -97,7 +106,7 @@ declaring_lines(language: Language, file: text) as list<Node> := {
 	joined(again, language.grammars[file])
 	language.grammar = again
 	related_groups(language)
-	lines = top_level_statements(language.build.readers.fold(read_notation(language, file), (code, reader) => reader(code))).filter(line => {
+	lines = top_level_statements(language.build.readers.fold(notation_included(language, file), (code, reader) => reader(code))).filter(line => {
 		again.declares = no
 		operated_program(language, List([line], Bracket.None, Newline))
 		again.declares
@@ -105,10 +114,11 @@ declaring_lines(language: Language, file: text) as list<Node> := {
 	language.grammar = held
 	lines
 }
-# the files a file uses, itself first or through others, each once, in the order they are read
+# the files a file uses or includes, itself first or through others, each once, in the order they are read
 sources_used(language: Language, file: text, met: list<text>) as list<text> := {
 	found: list<text> = []
-	for used in used_files(language.operated[file].code) {
+	operated = language.operated[file]
+	for used in used_files(operated.code) + operated.includes {
 		if not (met + found).contains(used) {
 			found += [used]
 			if language.operated.has(used) { found += sources_used(language, used, met + found) }

@@ -77,6 +77,7 @@ included(language: Language, file: text, line: Node) as list<Node> := {
 		language.operated[target].code = code_named_by(line, target, () => notation_included(language, target))
 	}
 	language.operated[target].includer = file
+	language.operated[file].includes += [target] + language.operated[target].includes
 	top_level_statements(language.operated[target].code)
 }
 # The pipeline reads a file's notation in one scan and receives each line before it is read.
@@ -136,7 +137,7 @@ operated_once(language: Language, file: text, program: bool) as Node := {
 		language.operated[file] = Operated(Empty, [])
 		notation = language.build.openers.fold(notation_included(language, file), (code, opener) => opener(code))
 		# the files it uses first, so their operators read in it too, `use math` before ‖x‖; a use back finds it read
-		language.operated[file] = Operated(notation, words_named(notation))
+		language.operated[file] = Operated(notation, words_named(notation), includes: language.operated[file].includes)
 		read_in_own(language, file, used_files(notation), () => operated_program(language, language.build.readers.fold(notation, (code, reader) => reader(code))))
 	}
 	if program { for word in language.operated[file].words { grammar_of(language, file).words[word] = yes } }

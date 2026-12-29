@@ -101,8 +101,8 @@ class Language {
 	missed: list<Node> = []
 }
 /* a file's code operated once a compile, the names a program's file defines at its top, its code once its rules and
-   patterns are taken in (core/rules/stages.wax rules_loaded), once it is declared, and the file including it */
-class Operated { code: Node, words: list<text>, rest: Node? = ø, declared: Node? = ø, includer: text? = ø }
+   patterns are taken in (core/rules/stages.wax rules_loaded), once it is declared, the file including it and those it includes */
+class Operated { code: Node, words: list<text>, rest: Node? = ø, declared: Node? = ø, includer: text? = ø, includes: list<text> = [] }
 
 # the code of every file but the program's own is let go, its facts kept, the words a module exports: once lowered, nothing reads it again
 modules_let_go(language: Language, program: text) := {
