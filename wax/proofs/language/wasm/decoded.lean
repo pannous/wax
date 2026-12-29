@@ -114,19 +114,19 @@ def pickedFrom (name : String) : Option String := if name.startsWith "(" then no
   | held :: _ :: _ => (parted ": " held).getLast?
   | _ => none
 /-- The same type as the module's names have it: `list<char>` for `list<char: text where #it == 1>`. -/
-partial def called (name : String) : String := if (name.splitOn " where ").length = 1 then name else match itemsNamed name with
-  | some item => s!"list<{called item}>"
+partial def classNamed (name : String) : String := if (name.splitOn " where ").length = 1 then name else match itemsNamed name with
+  | some item => s!"list<{classNamed item}>"
   | none => if name.startsWith "(" then match headed name with
-      | some (_, takes, gives) => s!"({", ".intercalate (takes.map called)}) -> {called gives}"
+      | some (_, takes, gives) => s!"({", ".intercalate (takes.map classNamed)}) -> {classNamed gives}"
       | none => name
     else if (pickedFrom name).isSome then (parted ": " name).head! else name
 /-- A function's name with its parameters' types and its result's, as both spellings share it: the forms' `50#1 factorial
     (int) -> int` and the module's `factorial(n: int) → int`. -/
 def inForms (key : String) : String := match headed (withoutPlaces key) with
-  | some (word, takes, gives) => shared word (takes.map called) (called gives)
+  | some (word, takes, gives) => shared word (takes.map classNamed) (classNamed gives)
   | none => withoutPlaces key
 /-- A kind of function by the types it takes and gives. -/
-def kindNamed (name : String) : String := called (withoutPlaces name)
+def kindNamed (name : String) : String := classNamed (withoutPlaces name)
 def inModule (name : String) : String := match headed name with
   | some (word, takes, gives) => withoutPlaces (shared word (takes.map fun p => ((parted " = " ((parted ": " p).getLast!)).head!)) gives)
   | none => match parted ": " (withoutPlaces name) with
@@ -268,7 +268,7 @@ def mapNamed (name : String) : Option Language.Forms.Class := if name.startsWith
     | _ => none
   else none
 /-- What a table by the module's names holds for a type as the forms name it: with its place, where two of the program's classes share a name. -/
-def standsFor (table : List (String × α)) (name : String) : Option α := table.lookup name <|> table.lookup (withoutPlaces name) <|> table.lookup (called name)
+def standsFor (table : List (String × α)) (name : String) : Option α := table.lookup name <|> table.lookup (withoutPlaces name) <|> table.lookup (classNamed name)
 /-- The struct each named type stands in: as functions take or give one, and as the structs and arrays these are hold it. -/
 partial def structsOf (m : module_) (named : List (String × func)) (classes : List Language.Forms.Class) : List (String × typeidx) :=
   let types := typesOf m
