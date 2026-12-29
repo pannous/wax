@@ -644,7 +644,7 @@ runtime_word(name: text, types: list<Term?>) as text? := if runtime_named(name) 
 runtime_named(name: text) as bool := RUNTIME_WORDS.any(word => word.starts_with(name + "("))
 /* a type as a message writes it, as a program writes it: `int?`, `list<(int) -> int>`; whole, a function value's own
    type spelled with its key and captures, `fn f.wax 3:5<int>`, and a record's word sharing its name with another by
-   its declaration, as a key tells instances apart by them, and so does any record that shares its name with another */
+   its declaration, as a key tells instances apart by them; else such a record by its place, `Set (line 1 of bag.wax)` */
 type_text(type: Term?, whole: bool = no) as text := {
 	if type == ø { return "no type" }
 	hole = variable_id(type!)
@@ -652,7 +652,8 @@ type_text(type: Term?, whole: bool = no) as text := {
 	sort = universe_text(type!)
 	if sort != ø { return sort! }
 	if is_word(type) {
-		return if whole or TYPES.shared.has(constant_id(type!)) then word_key(constant_id(type!)) else if function_value_key(type) != ø then FUNCTION_WORD else word_of(type)!
+		if whole { return word_key(constant_id(type!)) }
+		return if function_value_key(type) != ø then FUNCTION_WORD else if TYPES.shared.has(constant_id(type!)) then "${word_of(type)!} (${place_said(declared_by(type)!, file_of(declared_by(type)!) ?? "")})" else word_of(type)!
 	}
 	if function_value_key(type) != ø and not whole { return FUNCTION_WORD }
 	base = base_of_optional(type)

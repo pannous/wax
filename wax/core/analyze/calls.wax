@@ -1224,8 +1224,7 @@ candidates_text(definitions: list<Signature>, s: TypingState) as text := definit
    the most of its arguments by their types. */
 nearest(candidates: list<Signature>, given: list, s: TypingState) as list<Signature> := candidates.sorted(by: definition => -nearness(definition, given, s)).take(NEAREST_NAMED)
 nearness(definition: Signature, given: list, s: TypingState) as int := if takes_count(definition, #given, s) then 1 + #plain_places(definition, given, s.el).filter(at => argument_taken(given#at, parameters_in(definition, s), at, ø, type_given(parameters_in(definition, s)#at), s, (argument, wanted) => fits(argument, wanted, s))) else 0
-# A message names where a function is written, as in `line 18 of equality.wax`.
-written_at(definition: Signature, s: TypingState) as text := "line ${line_of(define_of(definition, s))} of ${definition.module.split("/").last}"
+written_at(definition: Signature, s: TypingState) as text := place_said(define_of(definition, s), definition.module)
 # a function as a refusal names it, its place telling apart the functions of one name and the function values, each a λ
 called_name(definition: Signature, s: TypingState) as text := "${definition.name} (${written_at(definition, s)})"
 

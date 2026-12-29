@@ -427,6 +427,8 @@ declaration_place(n: Node) as text := {
 	at = position_of(n) ?? return place_key(n)
 	"${file_number(file_of(n) ?? "")} ${at.line}:${at.column}"
 }
+# a place as a message names it, `line 18 of equality.wax`
+place_said(n: Node, file: text) as text := "line ${line_of(n)} of ${file.split("/").last}"
 # the definer id of a function made where a node stands, one word as every id is, then the name it shows
 placed_definer(at: Node, name: text) as Node := Text("${declaration_place(at).replace(" ", "@")} ${name}")
 # whether two nodes are declared at one place (declaration_place), their positions compared without writing them

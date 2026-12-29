@@ -15,6 +15,8 @@ check("a module uses its own modules and variables", ran("use_nested", "use \"gr
 check("a module used twice runs once", ran("use_twice", "use \"greet.wax\"\nuse \"speak.wax\"\nwelcome()\nsay(\"both\")"), "loaded\nhi\nboth")
 write(staged("family.wax"), "class Base { n: int }\nclass Kid < Base { m: int }\nclass Grandkid extends Kid { o: int }\ntwice(k: Kid) := k.m * 2\n")
 check("a used module's class that extends another is made, named as a type and extended", ran("use_extending", "use \"family.wax\"\nk: Kid = Kid(1, 2)\nprint k\nprint family.Kid(3, 4).n\nclass Own < Grandkid { p: int }\nprint twice(Own(1, 5, 3, 4))"), "Kid{n: 1, m: 2}\n3\n10")
+write(staged("boxes.wax"), "class Crate { size: int }\nmade_crate() := Crate(3)\n")
+check("a class sharing its name with another module's is named by its place", ran("use_same_name", "use \"boxes.wax\"\nclass Crate { items: list<int> }\nheld: Crate = made_crate()").contains("(line 2 of use_same_name.wax)"), yes)
 write(staged("own_odd.wax"), "odd(n: nat) as bool := yes\n")
 check("a call passing over a used module's function names both and how to call it", matches_of(ran("module_passed", "use \"own_odd.wax\"\nprint odd(2)\nprint own_odd.odd(2)"), "own_odd\\.odd\\(…\\) calls the nearer|line 1 of own_odd.wax|^(yes|no)$").join("\n"), "own_odd.odd(…) calls the nearer\nline 1 of own_odd.wax\nno\nyes")
 check("a used module's function for other types is passed over silently", ran("module_beside", "use math\nprint abs(-3)"), "3")
