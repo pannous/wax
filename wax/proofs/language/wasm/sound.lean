@@ -865,6 +865,24 @@ theorem Stands.to_tell {state : State} (one : Stands heap s .int value vs) (fits
     · simp at fits
     all_goals nofun
 
+/-- An int that is the lower half of its word, where a machine is said to halve or to widen it. -/
+theorem halved_int {state : State} {value : Value} (is : Worded holds s word value) (known : operation = "i32.wrap_i64" ∨ operation = "i64.extend_i32_u") (fits : state.outgrown operation [value] = false) :
+    ∃ n : Int, value = .int n ∧ 0 ≤ n ∧ n < 2 ^ 32 ∧ state.operate operation [value] = (state, .value (.int n)) := by
+  cases value
+  case int n =>
+    have means : state.operate operation [.int n] = (state, if 0 ≤ n ∧ n < 2 ^ 32 then .value (.int n) else .stuck Language.Forms.pastWord) := by rcases known with rfl | rfl <;> rfl
+    by_cases low : 0 ≤ n ∧ n < 2 ^ 32
+    · exact ⟨n, rfl, low.1, low.2, by rw [means, ite_eq_left low]⟩
+    · have much : state.outgrown operation [.int n] = true := by
+        rw [ite_eq_right low] at means
+        rcases known with rfl | rfl <;> (rw [State.outgrown, means]; · simp) <;> nofun
+      rw [much] at fits; cases fits
+  case bare n =>
+    have much : state.outgrown operation [.bare n] = true := by rcases known with rfl | rfl <;>
+      simp [State.outgrown, State.operate, Language.Forms.outside, Language.Forms.operation, Language.Forms.of_word, Language.Forms.worded, Language.Forms.wordRows, List.lookup, Language.Forms.unmeant, Language.Forms.leftOut]
+    rw [much] at fits; cases fits
+  all_goals exact is.elim
+
 theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap signatures) (short : top ≤ 2 ^ 62) (calls : ∀ d ≤ top, CallsMeet program heap m signatures d) (applies : ∀ d ≤ top, AppliesMeet program heap m signatures d) :
     ∀ {last labels slots forms types code after}, Compiled signatures size gives last labels slots forms types code after →
     Does program heap m signatures size gives top last labels slots forms types code after := by
@@ -1436,6 +1454,39 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     cases one with
     | int one => exact .inl ⟨_, _, _, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, (Stands.int one).all, later1, good1, straight_ends (code := [.NOP]) rfl h⟩
     | bare is large => exact .inl ⟨_, _, _, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, (Stands.bare is large).all, later1, good1, straight_ends (code := [.NOP]) rfl h⟩
+  | halved _ ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    rw [List.append_assoc] at h
+    refine (ih low ready good h).then .prim fun {_ _ locals1 _ _} give1 stand1 later1 good1 h => ?_
+    cases stand1 with | cons one none =>
+    cases none
+    rcases operate_cases carries.machine _ _ _ with much | ⟨fits, same⟩
+    · exact .unsaid give1 much
+    obtain ⟨word, rfl, is⟩ := one.is_word
+    obtain ⟨n, rfl, _, _, means⟩ := halved_int is (.inl rfl) (said_on_machine carries.machine fits)
+    exact .inl ⟨_, _, _, _, [_], .cons (.prim give1 (same.trans means) (by simp)) .nil, .cons (.narrow is) .nil, later1, good1,
+      looks_ends (code := [narrow]) (locals' := locals1) (stack' := number (.I32 word.toUInt32) :: stack) (by simp [looks, narrows, kind64, narrow_cut]) h⟩
+  | whole _ ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    rw [List.append_assoc] at h
+    refine (ih low ready good h).then .prim fun {_ _ locals1 _ _} give1 stand1 later1 good1 h => ?_
+    cases stand1 with | cons one none =>
+    cases none
+    rcases operate_cases carries.machine _ _ _ with much | ⟨fits, same⟩
+    · exact .unsaid give1 much
+    cases one with | @narrow word _ is =>
+    obtain ⟨n, rfl, least, most, means⟩ := halved_int is (.inr rfl) (said_on_machine carries.machine fits)
+    have whole : word.toBitVec.toInt = n := heap.small_word later1.1 is (by unfold Small; omega)
+    have number_is : (word.toUInt32.toNat : Int) = n := by
+      have few := word.toNat_lt
+      have cut : word.toUInt32.toNat = word.toNat % 2 ^ 32 := by simp
+      rw [BitVec.toInt_eq_toNat_cond] at whole
+      have same_nat : word.toBitVec.toNat = word.toNat := rfl
+      rw [cut]; split at whole <;> omega
+    have stands := widened later1.1 word.toUInt32
+    rw [number_is] at stands
+    exact .inl ⟨_, _, _, _, [_], .cons (.prim give1 (same.trans means) (by simp)) .nil, .cons stands .nil, later1, good1,
+      looks_ends (code := [widen]) (locals' := locals1) (stack' := number (.I64 word.toUInt32.toUInt64) :: stack) (by simp [looks, widens, kind32, wide_word]) h⟩
   | equal apart _ ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h

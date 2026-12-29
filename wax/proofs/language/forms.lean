@@ -298,6 +298,8 @@ def of_word : String → List Value → Outcome
   | "int.text", [.int a] => if inWord a then .value (.text (toString a)) else .stuck pastWord
   | "int.reinterpret_i64", [.int a] => .value (.int a)
   | "int.reinterpret_i64", [.bare a] => .value (.bare a)
+  /- a code point is the lower half of its int's word -/
+  | "i32.wrap_i64", [.int a] | "i64.extend_i32_u", [.int a] => if 0 ≤ a ∧ a < 2 ^ 32 then .value (.int a) else .stuck pastWord
   | "text.view", [.text a, .int start, .int stop] => match viewed a start stop with
     | some part => .value (.text part)
     | none => .stuck pastText

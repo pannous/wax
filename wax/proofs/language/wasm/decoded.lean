@@ -136,7 +136,7 @@ def inModule (name : String) : String := match headed name with
 /-- A type by its name, an enum's or a class's where the module's tables have it: with its place where they do, else without; `fn 56#631 λ<int>` the one of the program's `functions`
     whose key begins with `56#631 λ`. -/
 partial def typeNamed (functions : List String) (cases : List (String × Shape)) (classes : List (String × Class)) : String → Option Ty
-  | "int" => some .int | "bool" => some .truth | "text" => some .text | "ø" => some .nothing | "never" => some .never
+  | "int" => some .int | "codepoint" => some .narrow | "bool" => some .truth | "text" => some .text | "ø" => some .nothing | "never" => some .never
   | name => if let some whole := pickedFrom name then typeNamed functions cases classes whole else if name.startsWith "(" then some (.function (kindNamed name)) else if name.endsWith "?" then (typeNamed functions cases classes (name.dropEnd 1).toString).map .optional else match itemsNamed name with
     | some item => (typeNamed functions cases classes item).map .list
     | none => match name.dropPrefix? "fn " with
@@ -314,7 +314,7 @@ def helperNamed (named : String → Option Ty) (place : Nat) (name : String) : O
 partial def heldNamed (m : module_) (cases : List Case) (classes : List (String × typeidx)) (lists : List (String × Listing)) (name : String) : Option (Ty × valtype) :=
   let struct (place : typeidx) := valtype.reftype (.REF (some .NULL) (.typeuse (._IDX place)))
   match name with
-  | "int" => some (.int, .numtype (.inn .I64)) | "bool" => some (.truth, .numtype (.inn .I32))
+  | "int" => some (.int, .numtype (.inn .I64)) | "codepoint" => some (.narrow, .numtype (.inn .I32)) | "bool" => some (.truth, .numtype (.inn .I32))
   | "text" => (textType m).map fun place => (.text, struct place)
   | name => if let some whole := pickedFrom name then heldNamed m cases classes lists whole
     else if name.startsWith "(" then (closingOf m).map fun place => (.function (kindNamed name), struct place)
