@@ -37,6 +37,8 @@ jobs:
         cp -RLn "$(dirname "$(readlink -f "$(command -v wax)")")/lib" built/ || true
     - name: wax where its package puts it
       run: |
+        # what wax build runs, which the package holds beside it
+        command -v wasm-merge >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q binaryen; }
         sudo cp -R built /usr/lib/wax && sudo chmod -R a+rX /usr/lib/wax && sudo ln -s /usr/lib/wax/wax /usr/bin/wax
         /usr/bin/wax version && /usr/bin/wax '1 + 1'
     - name: addresses of the machine as a server has them
