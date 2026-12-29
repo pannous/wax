@@ -21,14 +21,13 @@ Write the exit codes, every `#print axioms` line and every warning to `probes/la
 Look for `sorry`, axioms and `native_decide` in the sources with a search, and say what it finds. Where something fails, say so and repair it first.
 
 ## What to prove, in this order, each its own theorem, commit and push
-1. Types with a case that holds a function giving a value of the block's types, as `Frame.Positive.function` allows: `Acc`, and a tree with a branch for each count.
-   `Pattern` takes such a field as it takes a value of the block; the recursor gets, for it, a function giving what is shown.
-2. Types with a case that holds a value of the block within another type, as a list of trees: `Unwound` makes such a block plain with a type added for each
-   container. Say which added types no case asks for, and leave exactly those out.
-3. That the rules make a block what `World.Listed` asks of it, instead of asking it: `LicensedBlock` and `Making.Licenses` give `Links.Right` and `Pattern.Right`,
-   and `Layer.Fits`. What then remains left out is named by a premise a reader can judge.
-4. The smaller blocks left out in `RESULTS.md`, only where one falls out of a general step.
-5. Where a premise turns out to be needed that the rules do not have: say which, and show by a derivation or a model whether it can fail.
+1. Types with a case that holds a value of the block within another type, as a list of trees, by the plan in `probes/language/nested_types.md`: containers
+   first, then the realisation as one structure that serves both sorts, then the recursors of the added types. Leave out exactly the added types no case asks for.
+   Each part is its own theorem, committed and pushed before the next; correct the plan where it turns out wrong.
+2. That the rules make a block what `World.Listed` asks of it: `LicensedBlock.links_right` does it for types without parameters. The same for
+   `Pattern.Right`, then `Layer.Fits`, then the recursor's type and rules from `Making.Licenses`.
+3. The smaller blocks left out in `RESULTS.md`, only where one falls out of a general step.
+4. Where a premise turns out to be needed that the rules do not have: say which, and show by a derivation or a model whether it can fail.
 
 ## Rules
 - No `sorry`, no new axiom beyond MetaLean's `exists_inaccessibles`. `#print axioms` after each result, and a row in `RESULTS.md` with the statement in one
