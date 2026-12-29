@@ -1,0 +1,15 @@
+# The laws of the tables module (tables.wax), read by `wax verify`.
+use tables
+
+# a terminal shows two texts beside each other as wide as both
+law widths_add(a: text, b: text): display_width(a + b) == display_width(a) + display_width(b)
+
+# a text padded to a width, whatever its alignment, is as wide as asked, or as wide as it was where it is wider
+law padded_width(t: text, other: text): display_width(pad_display(t, #other)) == max(display_width(t), #other)
+law padded_right_width(t: text, other: text): display_width(pad_display(t, #other, right)) == max(display_width(t), #other)
+law padded_center_width(t: text, other: text): display_width(pad_display(t, #other, center)) == max(display_width(t), #other)
+law padding_follows(t: text, other: text): pad_display(t, #other).starts_with(t)
+
+# a text cut to a width fits it, and one that fits is not cut
+law cut_fits(t: text, width: int): width >= 1 implies display_width(truncate_display(t, width)) <= width
+law fitting_uncut(t: text, width: int): display_width(t) <= width implies truncate_display(t, width) == t
