@@ -649,11 +649,11 @@ theorem World.Linked.alone (linked : world.Linked chains) (stepped : world.Stepp
     subst this; exact ⟨rfl, ((linked.stand _ among).1.k k).1⟩
 theorem positions {ι ι' : IndSig} {one : Head ζ (.inductive ι)} {other : Head ζ (.inductive ι')} (same : ι = ι') (heads : HEq one other) : one.position = other.position := by subst same; cases heads; rfl
 
-/-- No term is a proof of `∀ A: Prop, A` in a world of definitions, laws, opaque values, types whose cases hold nothing or one value of the type itself, texts and the counts' literals, some of them promised first, where nothing else is only supposed. -/
-theorem consistent_chained {waits : Int → Prop} (came : world.CameChained all waits chains) (supposes_nothing : ∀ id declared, world.declared id = some declared → declared.kind = .postulate → world.block id ≠ none ∨ world.text = some (.constant id [])) : ¬ ∃ proof, Typed world .none proof falsehood := by
+/-- No term is a proof of `∀ A: Prop, A` in a world of definitions, laws, opaque values, types whose cases hold nothing or one value of the type itself, texts and the counts' literals, some of them promised first, where a value of its type vouches for whatever else is only supposed. -/
+theorem consistent_chained_vouched {waits : Int → Prop} {vouching : Int → Option Term} (came : world.CameChained all waits chains) (vouched : world.Vouched all (fun id => world.block id ≠ none ∨ world.text = some (.constant id [])) vouching) : ¬ ∃ proof, Typed world .none proof falsehood := by
   obtain ⟨linked, stepped⟩ := came.holds
-  have told := linked.told stepped
-  have valued : world.Valued (world.ground chains) := fun id declared known kind => (supposes_nothing _ _ known kind).imp_left fun blocked => let ⟨links, among, is⟩ := linked.blocks id blocked; ⟨links, among, is ▸ Links.type_among⟩
+  have told := linked.told (vouched.stepped stepped)
+  have valued := vouched.valued (ground := world.ground chains) fun id => Or.imp_left fun blocked => let ⟨links, among, is⟩ := linked.blocks id blocked; ⟨links, among, is ▸ Links.type_among⟩
   obtain ⟨_, _, since, axiomless, sane, heads, each, distinct⟩ := Chain.declared Links.chain chains
   obtain ⟨ζ, E, since, axiomless, sane, text, there, text_at, there_, places⟩ := Chain.declared_after (Chain.lettered letters) since axiomless sane
   obtain ⟨heads, each, distinct⟩ : ∃ heads : (place : Fin chains.length) → Head ζ (.inductive chains[place].chain.sig), (∀ place, (E.get (heads place)).block = chains[place].chain.block ζ) ∧ ∀ one other, (heads one).position = (heads other).position → one = other :=
@@ -701,5 +701,9 @@ theorem consistent_chained {waits : Int → Prop} (came : world.CameChained all 
     split
     · next long => exact readings_operation apart known kind long
     · next short => exact readings_none apart untold known short
+#print axioms consistent_chained_vouched
+/-- No term is a proof of `∀ A: Prop, A` in a world of definitions, laws, opaque values, types whose cases hold nothing or one value of the type itself, texts and the counts' literals, some of them promised first, where nothing else is only supposed. -/
+theorem consistent_chained {waits : Int → Prop} (came : world.CameChained all waits chains) (supposes_nothing : ∀ id declared, world.declared id = some declared → declared.kind = .postulate → world.block id ≠ none ∨ world.text = some (.constant id [])) : ¬ ∃ proof, Typed world .none proof falsehood :=
+  consistent_chained_vouched came (came.holds.2.vouched supposes_nothing)
 #print axioms consistent_chained
 end Language.Kernel

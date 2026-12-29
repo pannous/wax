@@ -131,21 +131,43 @@ theorem World.Stepped.value_own {world : World} {all : Dependences} {ground : In
 theorem World.Stepped.wider {world larger : World} {all : Dependences} {ground more : Int → Prop} (stepped : world.Stepped all ground) (within : world.Within larger) (still : larger.declared = world.declared) (grown : ∀ id, ground id → more id) : larger.Stepped all more where
   each := fun id declared known => (stepped.each id declared (still ▸ known)).imp (grown id) fun ⟨law, offered, by_, licensed, names⟩ => ⟨law, offered, by_, licensed.wider within, names⟩
   founded := stepped.founded
-/-- The declaration of this id, and the value it was let in with. -/
+/-- The declaration of this id, and the value it was let in with, or one that vouches for it where it is only supposed. -/
 structure World.Offers (world : World) (all : Dependences) (id : Int) (declared : Declared) (value : Term) : Prop where
   known : world.declared id = some declared
-  by_ : ∃ law, declared.kind.By law (some value) ∧ Licensed world .none declared law (some value)
+  by_ : ∃ law, (declared.kind.By law (some value) ∨ declared.kind = .postulate) ∧ Licensed world .none declared law (some value)
   own : ∀ term ∈ [declared.type, value], ∀ name ∈ term.parameters, name ∈ declared.levels
   names : ∀ used, Uses [declared.type, value] used → all.Names id used
-/-- Every constant but the ground has a value. -/
-def World.Valued (world : World) (ground : Int → Prop) : Prop := ∀ id declared, world.declared id = some declared → declared.kind = .postulate → ground id
+/-- Each constant that is only supposed is ground, or has a value of its type that vouches for it, of whose names is told. -/
+def World.Valued (world : World) (all : Dependences) (ground : Int → Prop) : Prop := ∀ id declared, world.declared id = some declared → declared.kind = .postulate → ground id ∨ ∃ value, Licensed world .none declared false (some value) ∧ ∀ used, value.uses used → all.Names id used
+/-- What is only supposed supposes nothing: but for these ids, a value of its type vouches for each such declaration, and nothing comes back to itself by what declarations and these values name. So a value may name what is supposed too, once that has one itself. -/
+structure World.Vouched (world : World) (all : Dependences) (apart : Int → Prop) (vouching : Int → Option Term) : Prop where
+  each : ∀ id declared, world.declared id = some declared → declared.kind = .postulate → apart id ∨ ∃ value, vouching id = some value ∧ Licensed world .none declared false (some value)
+  founded : WellFounded fun used id => all.Names id used ∨ ∃ value, vouching id = some value ∧ value.uses used
+/-- What each declaration names, in the value that vouches for it too. -/
+def Dependences.vouched (all : Dependences) (vouching : Int → Option Term) : Dependences := fun id => some ⟨fun used => all.Names id used ∨ ∃ value, vouching id = some value ∧ value.uses used, True⟩
 variable {world : World} {all : Dependences} {ground : Int → Prop}
-theorem World.Told.offers (told : world.Told all ground) (valued : world.Valued ground) {id : Int} {declared : Declared} (known : world.declared id = some declared) (apart : ¬ (ground id ∨ world.Operates id)) : ∃ value, world.Offers all id declared value := by
+theorem Dependences.vouched_names {vouching : Int → Option Term} {id used : Int} : (all.vouched vouching).Names id used ↔ all.Names id used ∨ ∃ value, vouching id = some value ∧ value.uses used := by simp [Dependences.Names, Dependences.vouched]
+theorem World.Vouched.stepped {apart : Int → Prop} {vouching : Int → Option Term} (vouched : world.Vouched all apart vouching) (stepped : world.Stepped all ground) : world.Stepped (all.vouched vouching) ground where
+  each := fun id declared known => (stepped.each id declared known).imp_right fun ⟨law, offered, by_, licensed, names⟩ => ⟨law, offered, by_, licensed, fun used uses => Dependences.vouched_names.mpr (.inl (names used uses))⟩
+  founded := by simpa only [Dependences.vouched_names] using vouched.founded
+theorem World.Vouched.valued {apart : Int → Prop} {vouching : Int → Option Term} (vouched : world.Vouched all apart vouching) (based : ∀ id, apart id → ground id) : world.Valued (all.vouched vouching) ground := fun id declared known kind =>
+  (vouched.each id declared known kind).imp (based id) fun ⟨value, is, licensed⟩ => ⟨value, licensed, fun _ uses => Dependences.vouched_names.mpr (.inr ⟨value, is, uses⟩)⟩
+/-- Where nothing is only supposed, nothing needs a value to vouch for it. -/
+theorem World.Stepped.vouched {apart : Int → Prop} (stepped : world.Stepped all ground) (supposes_nothing : ∀ id declared, world.declared id = some declared → declared.kind = .postulate → apart id) : world.Vouched all apart fun _ => none where
+  each := fun id declared known kind => .inl (supposes_nothing id declared known kind)
+  founded := by simpa using stepped.founded
+theorem World.Told.offers (told : world.Told all ground) (valued : world.Valued all ground) {id : Int} {declared : Declared} (known : world.declared id = some declared) (apart : ¬ (ground id ∨ world.Operates id)) : ∃ value, world.Offers all id declared value := by
   obtain ⟨law, offered, by_, licensed, names⟩ := (told.each _ _ known).resolve_left fun is => apart (.inl is)
   cases offered with
-  | some value => exact ⟨value, known, ⟨law, by_, licensed⟩, licensed.owns, names⟩
+  | some value => exact ⟨value, known, ⟨law, .inl by_, licensed⟩, licensed.owns, names⟩
   | none =>
-    have never := fun is => apart (.inl (valued _ _ known is))
+    by_cases supposed : declared.kind = .postulate
+    · obtain ⟨value, vouched, own⟩ := (valued _ _ known supposed).resolve_left fun is => apart (.inl is)
+      refine ⟨value, known, ⟨false, .inr supposed, vouched⟩, vouched.owns, fun used ⟨term, among, uses⟩ => ?_⟩
+      rcases List.mem_cons.mp among with rfl | among
+      · exact names _ ⟨_, List.mem_cons_self, uses⟩
+      · exact own _ (List.mem_singleton.mp among ▸ uses)
+    have never := fun is => supposed is
     have never' := fun operation is => apart (.inr ⟨_, operation, known, is⟩)
     generalize declared.kind = kind at by_ never never'
     cases by_ with
@@ -153,7 +175,7 @@ theorem World.Told.offers (told : world.Told all ground) (valued : world.Valued 
     | texts operation => exact absurd rfl (never' operation)
 /-- A value the declaration computes to is the one it was let in with. -/
 theorem World.Offers.value_is {world : World} {all : Dependences} {id : Int} {declared : Declared} {value other : Term} (offers : world.Offers all id declared value) (kind : declared.kind = .value other) : other = value := by
-  obtain ⟨law, by_, _⟩ := offers.by_; rw [kind] at by_; cases by_; rfl
+  obtain ⟨law, by_ | by_, _⟩ := offers.by_ <;> rw [kind] at by_ <;> cases by_; rfl
 
 open Classical in
 /-- Each constant read as the value it was let in with, whose own constants are read so before it; the ground, what joins or compares texts, and all other words, as these say. -/
@@ -271,7 +293,7 @@ theorem World.Told.operation_stands (sane : E ⊢ ok) (shut : world.Shut) (told 
       · exact (untyped_is sane good ((none_ id single _ _) ▸ typed)).elim
       · exact absurd (told.singles _ single) apart }
 /-- Every constant stands in MetaLean, once the ground does, and what joins and compares texts is read so. -/
-theorem World.Told.stands (sane : E ⊢ ok) (shut : world.Shut) (told : world.Told all ground) (valued : world.Valued ground) (none_ : ∀ id, world.single id = none → ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), words.projection id field e = untyped)
+theorem World.Told.stands (sane : E ⊢ ok) (shut : world.Shut) (told : world.Told all ground) (valued : world.Valued all ground) (none_ : ∀ id, world.single id = none → ∀ field {ℓ n : Nat} (e : Expr ζ ℓ n), words.projection id field e = untyped)
     (based : ∀ id, ground id → Stands E (told.meanings words) world id) (operated : ∀ id declared operation, world.declared id = some declared → declared.kind = .texts operation → Operated E (told.meanings words) world id declared operation) (id : Int) : Stands E (told.meanings words) world id := by
   have takes : Takes E (told.meanings words) world := fun _ _ _ known kind k => .inr (told.recursors _ _ _ known kind k).2
   suffices ∀ last, all.Reaches id last → Stands E (told.meanings words) world last from this id .here
@@ -303,9 +325,12 @@ theorem World.Told.stands (sane : E ⊢ ok) (shut : world.Shut) (told : world.To
         have t_ := (type_typed.sound shut takes sane .nil (holds (by simp))).1
         refine ⟨value, offers, is, is ▸ ?_⟩
         exact .defeqDF (same.sound shut takes sane .nil whole type_typed.whole ⟨backed, fun _ _ _ known => by simp [Hypotheses.none] at known⟩ (holds (by simp)) g_ t_) v_
-      have never {declared : Declared} (known : world.declared id = some declared) : (∃ value, declared.kind = .value value) ∨ declared.kind = .opaque := by
+      have never {declared : Declared} (known : world.declared id = some declared) : (∃ value, declared.kind = .value value) ∨ declared.kind = .opaque ∨ declared.kind = .postulate := by
         obtain ⟨_, _, ⟨_, by_, _⟩, _⟩ := told.offers valued known apart'
-        generalize declared.kind = kind at by_; cases by_ <;> simp
+        generalize declared.kind = kind at by_
+        rcases by_ with by_ | rfl
+        · cases by_ <;> simp
+        · simp
       exact {
         long := fun declared known _ _ _ good levels _ typed => by
           by_contra short
