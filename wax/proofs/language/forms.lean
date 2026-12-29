@@ -349,7 +349,7 @@ def pastMemory : String := "a place past the end of the memory"
     Nor is there a number with a fraction among their values, or a word of 32 bits with a sign; and what compares two values by their parts is not said here. -/
 def unmeant : List String := ["array.new_default", "array.set", "array.copy", "ref.eq", "same_parts",
   "f64.add", "f64.sub", "f64.mul", "f64.div", "f64.neg", "f64.floor", "f64.ceil", "f64.eq", "f64.ne", "f64.lt", "f64.gt", "f64.ge",
-  "f64.convert_i64_s", "f64.promote_f32", "f64.reinterpret_i64", "i64.reinterpret_f64", "i64.trunc_f64_s", "i64.extend_i32_s"]
+  "f64.convert_i64_s", "f64.promote_f32", "f64.reinterpret_i64", "i64.reinterpret_f64", "i64.trunc_f64_s", "function_name"]
 /-- The operations that also name types, after their operands: whether a value held as any of several is of one of these, that value taken as one,
     and a value made one; and a number with a fraction, by its digits. They have a meaning where the one type is `int`. -/
 def naming : List String := ["boxed_test", "held_value", "cast", "f64.const"]
@@ -416,12 +416,13 @@ def of_word : String → List Value → Outcome
   | "int.text", [.int a] => if inWord a then .value (.text (toString a)) else .stuck pastWord
   | "int.reinterpret_i64", [.int a] => .value (.int a)
   | "int.reinterpret_i64", [.bare a] => .value (.bare a)
-  | "int.of_i64", [.int a] => if inWord a then .value (.int a) else .stuck pastWord
+  | "int.of_i64", [.int a] | "i64.of_int", [.int a] => if inWord a then .value (.int a) else .stuck pastWord
   /- a missing value and one of another type are said nothing of -/
   | "boxed_test", [.int _, .text "int"] => .value (.truth true)
   | "held_value", [.int a, .text "int"] => .value (.int a)
   /- a code point is the lower half of its int's word -/
   | "i32.wrap_i64", [.int a] | "i64.extend_i32_u", [.int a] => if 0 ≤ a ∧ a < 2 ^ 32 then .value (.int a) else .stuck pastWord
+  | "i64.extend_i32_s", [.int a] => if -2 ^ 31 ≤ a ∧ a < 2 ^ 32 then .value (.int (a.bmod (2 ^ 32))) else .stuck pastWord
   | "text.view", [.text a, .int start, .int stop] => match viewed a start stop with
     | some part => .value (.text part)
     | none => .stuck pastText

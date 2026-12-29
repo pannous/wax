@@ -64,20 +64,26 @@ theorem straight_operands (one : At locals l (int64 a)) (two : At locals r (int6
 theorem straight_result (is : At locals o (int64 a)) :
     straight locals stack (result_test o ++ rest) = straight locals (number (.I32 (result_word a)) :: stack) rest := by
   rw [result_test, List.append_assoc, straight_doubled is]; rfl
-/-- The code that takes a word for an int: the word itself where it is a small int's, else what the slow word makes of it. -/
-def taken_code (a o : localidx) (slow : funcidx) : List instr :=
-  ([.LOCAL_SET a, .LOCAL_GET a, .NOP, .LOCAL_SET o] ++ result_test o) ++ [.IF (._RESULT (some (.numtype (.inn .I64)))) [.LOCAL_GET a, .CALL slow] [.LOCAL_GET o]]
-theorem taken_ends {s : store} {m : moduleinst} {locals : Locals} (small : Small word.toBitVec.toInt) (a_inside : a.toNat < locals.size) (o_inside : o.toNat < locals.size)
-    (h : Within d (s, ⟨locals, m⟩) (pushed (int64 word :: stack)) (taken_code a o slow ++ rest) after outcome) :
+/-- The code that takes a word for an int, or an int for a word: the word itself where it is a small int's, else what the slow word makes of it. -/
+def taken_code (a o tested : localidx) (slow : funcidx) : List instr :=
+  ([.LOCAL_SET a, .LOCAL_GET a, .NOP, .LOCAL_SET o] ++ result_test tested) ++ [.IF (._RESULT (some (.numtype (.inn .I64)))) [.LOCAL_GET a, .CALL slow] [.LOCAL_GET o]]
+theorem taken_ends {s : store} {m : moduleinst} {locals : Locals} (either : tested = a ∨ tested = o) (small : Small word.toBitVec.toInt) (a_inside : a.toNat < locals.size) (o_inside : o.toNat < locals.size)
+    (h : Within d (s, ⟨locals, m⟩) (pushed (int64 word :: stack)) (taken_code a o tested slow ++ rest) after outcome) :
     Within d (s, ⟨(locals.set! a.toNat (some (int64 word))).set! o.toNat (some (int64 word)), m⟩) (pushed (int64 word :: stack)) rest after outcome := by
   have o_inside' : o.toNat < (locals.set! a.toNat (some (int64 word))).size := by rw [size_set]; exact o_inside
   have at_o := at_same (value := int64 word) o_inside'
-  have runs : straight locals (int64 word :: stack) ([.LOCAL_SET a, .LOCAL_GET a, .NOP, .LOCAL_SET o] ++ result_test o) =
+  have at_tested : At ((locals.set! a.toNat (some (int64 word))).set! o.toNat (some (int64 word))) tested (int64 word) := by
+    rcases either with rfl | rfl
+    · by_cases same : tested = o
+      · exact same ▸ at_o
+      · exact at_other same (at_same a_inside)
+    · exact at_o
+  have runs : straight locals (int64 word :: stack) ([.LOCAL_SET a, .LOCAL_GET a, .NOP, .LOCAL_SET o] ++ result_test tested) =
       some ((locals.set! a.toNat (some (int64 word))).set! o.toNat (some (int64 word)), number (.I32 0) :: stack) := by
     simp only [List.cons_append, List.nil_append]
     rw [straight_set a_inside, straight_get (at_same a_inside)]
     show straight _ (int64 word :: stack) (.LOCAL_SET o :: _) = _
-    rw [straight_set o_inside', ← List.append_nil (result_test o), straight_result at_o, result_passes.mpr small]; rfl
+    rw [straight_set o_inside', ← List.append_nil (result_test tested), straight_result at_tested, result_passes.mpr small]; rfl
   rw [taken_code, List.append_assoc] at h
   obtain ⟨_, _, _, body, leaves, h⟩ := choice_ends (straight_ends runs h)
   have body := straight_ends (code := [.LOCAL_GET o]) (rest := []) (stack := []) (stack' := [int64 word]) (by rw [straight_get at_o]; rfl) (by simpa using body)
