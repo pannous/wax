@@ -1,0 +1,10 @@
+name: Firefox memory probe
+on: { push: { branches: [wip-firefox-memory] } }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: web/firefox-memory } }
+    steps:
+    - uses: actions/checkout@v7
+    - run: mkdir "$RUNNER_TEMP/profile" && node run.mjs firefox --headless --no-remote --profile "$RUNNER_TEMP/profile"
