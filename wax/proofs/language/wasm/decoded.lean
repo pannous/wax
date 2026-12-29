@@ -250,10 +250,12 @@ def tabledOf (m : module_) : List funcidx := (m.elems.flatMap (·.init)).filterM
 def closingOf (m : module_) : Option typeidx := (m.types.flatMap fun ⟨.REC members⟩ => members).findIdx? (fun
   | .SUB _ _ (.STRUCT [.mk _ (.valtype (.numtype (.inn .I32))), .mk _ (.valtype (.reftype (.REF _ (.abs .ANY))))]) => true | _ => false) |>.map UInt32.ofNat
 
-/-- The globals a module's start fills with its texts: each a stretch of a data segment put into an array and that into a text. -/
+/-- The globals a module's start fills with its texts: each a stretch of a data segment put into an array and that into a text. One written
+    again somewhere is a variable, which only starts as that text. -/
 def textsOf (m : module_) : List (String × globalidx) :=
   let datas := (m.datas.map fun data => ByteArray.mk data.bytes.toArray).toArray
-  (m.funcs.map fun f => stored datas f.body).flatten
+  let written := (m.funcs.flatMap fun f => everywhere (fun | .GLOBAL_SET x :: _ => some x | _ => none) f.body).foldl (init := (∅ : Std.HashMap globalidx Nat)) fun counts x => counts.insert x (counts.getD x 0 + 1)
+  (m.funcs.flatMap fun f => stored datas f.body).filter fun (_, x) => written.getD x 0 = 1
 where stored (datas : Array ByteArray) : List instr → List (String × globalidx)
   | .CONST (.I32 start) :: .CONST (.I32 size) :: .ARRAY_NEW_DATA _ data :: .CONST _ :: .CONST _ :: .CONST _ :: .STRUCT_NEW _ :: .GLOBAL_SET x :: rest =>
     match datas[data.toNat]?.bind fun bytes => String.fromUTF8? (bytes.extract start.toNat (start.toNat + size.toNat)) with
@@ -476,7 +478,7 @@ def readShare (functions : List Language.Forms.Function) (codes : String → Lis
     guard (wanted.contains key)
     (codes (inForms f.key)).findSome? fun code => do
       let reads := (everywhere (fun | .GLOBAL_GET x :: _ => some x | _ => none) code.body).filter fun x => !used x
-      guard (reads.length = wanted.length)
+      guard (reads.length = wanted.length ∧ reads.eraseDups.length = wanted.eraseDups.length)
       (wanted.zip reads).lookup key
 /-- The variables no export names, each with its global and type: the program's statements and its functions fill them in the order the emitted code does, two of one word
     in the same global. A wrong guess compiles nothing, for the checker reads every use of them. -/
@@ -484,6 +486,9 @@ def hiddenShares (m : module_) (program : Program) (exported : List (String × g
   let made : Language.Forms.Form → Option Ty := fun
     | .call key _ => (headed key).bind fun (_, _, gives) => named gives
     | .record word _ _ => some (.record word)
+    | .number _ => some .int
+    | .truth _ => some .truth
+    | .text _ => some .text
     | _ => none
   let kept := globalHolds m struct
   let agreed (x : globalidx) (value : Language.Forms.Form) : Bool := match value, made value, kept x with
@@ -649,9 +654,17 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
     if a_text = some place then some .text else ((classes.find? (·.2.place = place)).map fun (word, _) => Ty.record word) <|> (lists.find? (·.2.place = place)).map fun (item, _) => Ty.list item
   let hidden := hiddenShares m program (exported.map fun (word, x, _) => (word, x)) codes named struct_of
   let otherwise := Std.HashSet.ofList (places.texts.map (·.2) ++ places.built.map (·.2) ++ exported.map (·.2.1) ++ places.base.toList)
+  /- two types may have one struct: what a variable is given to says which it is -/
+  let given : Std.HashMap String Ty := (program.functions.flatMap fun f => formsIn f.body).foldl (init := ∅) fun there form => match form with
+    | .call word forms => match headed word with
+      | some (_, takes, _) => (takes.zip forms).foldl (init := there) fun there (type, form) => match form with
+        | .shared key => if there.contains key then there else match named type with | some type => there.insert key type | none => there
+        | _ => there
+      | none => there
+    | _ => there
   let shared (key : String) : Option (String × Sharing) := match exported.lookup (withoutPlaces key) with
     | some (held, type) => (named type).map fun type => (key, ⟨held, none, type⟩)
-    | none => ((readShare program.functions codes otherwise.contains key).bind fun held => (globalHolds m struct_of held).map fun type => (key, ⟨held, none, type⟩)) <|> (hidden.lookup key).map (fun (held, type) => (key, ⟨held, none, type⟩)) <|> do
+    | none => ((readShare program.functions codes otherwise.contains key).bind fun held => (globalHolds m struct_of held).map fun type => (key, ⟨held, none, given.getD key type⟩)) <|> (hidden.lookup key).map (fun (held, type) => (key, ⟨held, none, given.getD key type⟩)) <|> do
       let place ← (named_so (inForms key)).head?
       let (_, _, gives) ← headed key
       match (← funcs[place - taken]?).body with

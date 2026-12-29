@@ -1,6 +1,6 @@
 /- Two modules as one: a program and the library it imports, each as its file holds it. Nothing is written anew but the numbers: those of types,
    functions, globals, tables, memories, tags, data and elements, and the places in the one table both fill, the library's first. -/
-import WasmPi
+import WasmPi.Execution.Modules
 open Wasm
 
 namespace Language.Wasm
