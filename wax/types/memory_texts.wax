@@ -3,7 +3,7 @@
    memory, so C takes its bytes at the address + 4 as a C string. The emitter places a literal in the module's data
    (core/emit/values.wax memory_text); a new text is taken past the memory the module started with, which grows.
    DEBT: a text's memory is never freed, which a long-running program cannot afford.
-     Fix: free a text once nothing refers to it, and forget it in texts.wax's found_text and counted_text too.
+     Fix: free a text once nothing refers to it, and forget it in texts.wax's found_text, far_text, counted_text and far_counted_text too.
    (copied over text_bytes.wax in a native build, so beside host.wax) */
 use types.host
 

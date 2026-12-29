@@ -141,19 +141,39 @@ encoded(code: int) as text := {
 
 /* the long text a character was last found in, its place and its byte offset: the next place asked of the same text is
    counted from there, forward or back, so a walk over a text's places, peeks back included, reads each byte about once
-   (held, the text is never freed while kept, so no other text can stand at its place; texts are not changed once made) */
+   (held, the text is never freed while kept, so no other text can stand at its place; texts are not changed once made)
+   The far text is the one found in before it, so two texts read in turn are each walked once; three in turn are not. */
 found_text = ""
 found_place = 1
 found_at = 0
+far_text = ""
+far_place = 1
+far_at = 0
 # the byte offset of t's index-th character, counted from 1; past the last, the byte count
 character_offset(t: text, index: int) as int := {
 	global found_text
 	global found_place
 	global found_at
+	global far_text
+	global far_place
+	global far_at
 	long = byte_count(t) >= LONG_TEXT_BYTES
-	resumed = long and one_text(t, found_text) and index * 2 >= found_place
-	place = if resumed then found_place else 1
-	at = if resumed then found_at else 0
+	place = 1
+	at = 0
+	if long {
+		if one_text(t, found_text) {
+			place = found_place
+			at = found_at
+		} else if one_text(t, far_text) {
+			place = far_place
+			at = far_at
+		}
+		# a place nearer to the start is counted from there
+		if index * 2 < place {
+			place = 1
+			at = 0
+		}
+	}
 	while place > index and at > 0 {
 		at = character_start_before(t, at)
 		place -= 1
@@ -163,6 +183,11 @@ character_offset(t: text, index: int) as int := {
 		place += 1
 	}
 	if long {
+		if not one_text(t, found_text) {
+			far_text = found_text
+			far_place = found_place
+			far_at = found_at
+		}
 		found_text = t
 		found_place = place
 		found_at = at
@@ -273,16 +298,24 @@ number_spelled_noted(t: text) as text := {
 	t
 }
 /* how many characters t holds: `#"héllo"` is 5
-   the long text counted last and its count, so a loop that asks a text's count at every step counts it once */
+   the long text counted last and its count, so a loop that asks a text's count at every step counts it once;
+   the one counted before it is kept too, for a loop over two */
 counted_text = ""
 counted = 0
+far_counted_text = ""
+far_counted = 0
 #(t: text) as int := {
 	global counted_text
 	global counted
+	global far_counted_text
+	global far_counted
 	if byte_count(t) < LONG_TEXT_BYTES { return characters_counted(t) }
 	if not one_text(t, counted_text) {
+		count = if one_text(t, far_counted_text) then far_counted else characters_counted(t)
+		far_counted_text = counted_text
+		far_counted = counted
 		counted_text = t
-		counted = characters_counted(t)
+		counted = count
 	}
 	counted
 }

@@ -42,6 +42,11 @@ check("characters by their places, read out of order and from two texts", "héll
 long = "é" + "abcdefghij" * 10 + "ö"
 check("a long text's characters by their places, read forward, back and forward again", long#102 + long#101 + long#2 + long#1 + long#102, "öjaéö")
 check("a long text's count, asked twice", "${#long} ${#long}", "102 102")
+second = "klmnopqrst" * 9 + "ü"
+third = "uv" * 50 + "ñé"
+check("two long texts read in turn, forward and back, give each its own characters", long#1 + second#91 + long#102 + second#2 + long#2 + second#90, "éüölat")
+check("three long texts read in turn too", long#102 + second#91 + third#101 + long#1 + second#1 + third#102, "öüñéké")
+check("the counts of long texts asked in turn", [#long, #second, #third, #long, #second], [102, 91, 102, 102, 91])
 # a constant interpolated in another text (wiki/String.md): the two texts joined
 MARK := "·"
 check("a text constant interpolated in another: \"${MARK}False\"", "${MARK}False", "·False")
