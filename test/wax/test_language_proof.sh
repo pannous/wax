@@ -190,9 +190,9 @@ replaced_by_in_wasm rests on Classical.choice, Quot.sound, propext"
 check "the kernel's emitted module, once loaded and started, has the store those calls begin with" "$(theorems_said beginning)" \
 "program_loaded rests on Classical.choice, Quot.sound, propext
 begins rests on Quot.sound, propext
-program_installed rests on Quot.sound, propext
-joins rests on Quot.sound, propext
-tells rests on Quot.sound, propext
+program_installed rests on Classical.choice, Quot.sound, propext
+joins rests on Classical.choice, Quot.sound, propext
+tells rests on Classical.choice, Quot.sound, propext
 compares rests on Classical.choice, Quot.sound, propext
 loaded_serves rests on Classical.choice, Quot.sound, propext
 statements_run rests on Classical.choice, Quot.sound, propext"
