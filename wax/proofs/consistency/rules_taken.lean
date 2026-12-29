@@ -459,6 +459,15 @@ def World.empty : World := ⟨fun _ => none, fun _ => none, fun _ _ => False, no
 
 def falsehood : Term := .pi (.sort .zero) (.bound 0)
 
+def World.Truths (world : World) (yes no : Term) : Prop := ∃ truth one two plain, yes = .constant one [] ∧ no = .constant two [] ∧
+  (world.block truth = some ⟨[], 0, [⟨truth, 0, [⟨one, 0, .constant truth []⟩, ⟨two, 0, .constant truth []⟩]⟩], plain⟩ ∨ world.block truth = some ⟨[], 0, [⟨truth, 0, [⟨two, 0, .constant truth []⟩, ⟨one, 0, .constant truth []⟩]⟩], plain⟩)
+
+def Counting.Of (counting : Counting) (world : World) : Prop := ∃ number zero successor plain,
+  counting.number = .constant number [] ∧ counting.zero = .constant zero [] ∧ counting.successor = .constant successor [] ∧ world.truths = some (counting.yes, counting.no) ∧
+  world.block number = some ⟨[], 0, [⟨number, 0, [⟨zero, 0, counting.number⟩, ⟨successor, 1, .pi counting.number counting.number⟩]⟩], plain⟩
+
+def World.numbering (world : World) (counting : Counting) : World := { world with counting := some counting }
+
 abbrev Entry := Declared × Option Block
 
 def World.grown (world : World) (added : List (Int × Entry)) : World := added.foldl (fun world one => world.with one.1 one.2.1 one.2.2) world

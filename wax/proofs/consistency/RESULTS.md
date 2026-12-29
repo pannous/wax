@@ -1,15 +1,16 @@
 # Do the kernel's rules prove a falsehood?  
 
-Definitions, laws, opaque values, promises kept later and types whose cases hold nothing or one value of the type itself prove none. No derivation of a falsehood is known for the rest, and no proof that there is none.  
+Definitions, laws, opaque values, promises kept later, types whose cases hold nothing or one value of the type itself, texts and the counts' literals prove none. No derivation of a falsehood is known for the rest, and no proof that there is none.  
 
 | Theorem | In plain words | Axioms |  
 |---|---|---|  
 | `consistent_alone` (consistent.lean) | In a world that came by declarations one by one, some of them promised first, by the rules' own steps `declares` and `promises`, where nothing is only supposed, no term is a proof of `∀ A: Prop, A` | `propext`, `Classical.choice`, `Quot.sound`, `Cardinal.exists_inaccessibles` |  
-| `consistent_chained` (chained.lean) | The same of a world that may also hold types without parameters or indices, each alone in its block, whose cases hold nothing or one value of the type itself, as a truth, a unit, an empty type and a count do, with their recursors into every level where their cases allow it | the same four |  
+| `consistent_chained` (chained.lean) | The same of a world that may also hold types without parameters or indices, each alone in its block, whose cases hold nothing or one value of the type itself, as a truth, a unit, an empty type and a count do, with their recursors into every level where their cases allow it; and the texts, with what joins and compares them, and the counts with their literals | the same four |  
 | `truthful_proves_no_falsehood` (chained_example.lean) | One such world, built step by step: the two truths and their recursor into every level | the same four |  
 | `Typed.sound`, with `Becomes.sound` and `Equal.sound` (sound.lean) | Every rule of the kernel, those of recursors, projections, eta, K, counts, shortcuts, quotients and texts too, holds in MetaLean in each world whose constants stand there: a typing is a typing, what computes to something is equal to it, what is equal is equal | `propext`, `Classical.choice`, `Quot.sound` |  
 | `consistent_standing` (consistent.lean) | A world whose constants all stand in an environment of MetaLean without axioms of its own proves no `∀ A: Prop, A` | the same and `Cardinal.exists_inaccessibles` |  
 | `Links.all_stand` (links_stand.lean) | Such a type, its cases and its recursor stand in every environment of MetaLean that declares it; so does the count type with its numbers | `propext`, `Classical.choice`, `Quot.sound` |  
+| `Chain.joining_computes`, `Chain.comparing_computes` (texts.lean) | The texts as a type of MetaLean with a case for each letter: joining and comparing are functions of it that compute, on any two texts written out, as they do on the texts | `propext`, `Classical.choice`, `Quot.sound` |  
 | `World.Came.alone` (came_alone.lean) | A world that came by the rules and has no type with cases came by `declares` and `promises` alone, so `consistent_alone` speaks of it | `propext`, `Classical.choice`, `Quot.sound` |  
 | `World.Came.quotient_kept` (came_alone.lean) | What was not declared when the quotients came is no promise, so no step gives it a value later | `propext` |  
 
@@ -18,7 +19,7 @@ Definitions, laws, opaque values, promises kept later and types whose cases hold
 `lake build` checks all but the last two. `check_drafts.py <folder>` checks those against `World.Came` itself: it compiles the drafts that `history.lean` needs, in about half an hour on four cores.  
 `take_rules.py --check` says whether `rules_taken.lean` is still the text of the rules.  
 
-`consistent_chained` speaks of `World.CameChained`, a relation of its own, not of `World.Came` yet. Its steps `declares` and `promises` are the rules' word for word. Its step `chain` states the type, the cases, the recursor and its rules as terms (links.lean),  
+`consistent_chained` speaks of `World.CameChained`, a relation of its own, not of `World.Came` yet. Its steps `declares` and `promises` are the rules' word for word, and so are `literals` and `counts`, but that `literals` leaves a settled world. Its step `chain` states the type, the cases, the recursor and its rules as terms (links.lean),  
 where the rules have them from `Inducted` and `Making.Licenses`. That the two agree is read, not proven: the counterpart of `World.Came.alone` for it is missing.  
 It cannot say that every such block has this recursor: `Unwound` lets a block be made plain with types added that no case asks for, and then it has a recursor with more to show. So it should ask of the world that each recursor in it has the type stated in links.lean; `Making.shared` then rules such types out, and `LicensedBlock` gives `Links.Right`.
 
@@ -26,7 +27,12 @@ It leaves out, and says so in its premises:
 
 - a type of one case that holds a value of the type itself. It has no value, and MetaLean does not take it apart into every level where it is a proposition;  
 - a header that only computes to a level: it must be written as one;  
-- the texts, and with them the counts' literals: `counts` asks for the truths of the world, which only `literals` gives.  
+- the int's cases, the shortcuts and the quotients.  
+
+## A premise that is missing  
+
+`World.Became.literals` does not ask that the world it leaves is settled, as `declares`, `promises`, `block`, `quotients`, `counts` and `signs` do of theirs. It asks of the type of the texts that it is a postulate in `Sort 1`, and not that it has no level parameters.  
+With one, a text has the type `Text` given no levels, which itself has no type. No falsehood is known to follow: every step after it but `binds` asks for a settled world and so refuses. `consistent_chained` asks for it at `literals`; `declared.levels = []` would do as well.  
 
 ## The three derivations of a falsehood are refused  
 
@@ -77,12 +83,13 @@ Two conditions of `sound.lean` are about the rules themselves:
 - `reading.lean`: a term is read as an expression of MetaLean. A free variable is read as whatever is given for it, so the hypotheses need no order; only what a term reaches must have its type there.  
 - `standing.lean`: what a constant brings with it, and what it means that it stands.  
 - `sound.lean`: `Typed` gives a typing, `Becomes` of a typed term an equality at its type, `Equal` of two typed terms an equality at the type of the first. Pi's injectivity and unique types are MetaLean's.  
-- `grounded.lean`: some constants are the ground, and each other one is read as the reading of its value, opaque or not. The order is that of what names what, which has no circle, not the order of the declarations:  
+- `grounded.lean`: some constants are the ground, and each other one is read as the reading of its value, opaque or not. What joins or compares texts is read as a function of MetaLean given for it. The order is that of what names what, which has no circle, not the order of the declarations:  
   so a name may be promised first and get its value later, and what is only supposed meanwhile is of no concern. A world stands once its ground does.  
 - `consistent.lean`: declarations alone, where the ground is empty and nothing is added to MetaLean's environment.  
 - `chains.lean`: the types of MetaLean whose cases hold nothing or one value of the type, their recursor as a function, and an environment that declares as many as are asked for, each under a head of its own.  
+- `texts.lean`: the type of the texts among them, with a case for the empty text and one for each letter before a text, and what joins and compares two as folds of the first.  
 - `links.lean`, `links_stand.lean`, `chained.lean`: the same types as wax declares them, that they stand, and worlds with them as ground.  
 
-Not shown to stand: types with parameters, indices, containers or cases that hold anything else, the int's cases, the quotients, the texts. The texts are the next step: their type can be read as one more of the types of `chains.lean`, with a case for each letter.  
+Not shown to stand: types with parameters, indices, containers or cases that hold anything else, the int's cases, the shortcuts, the quotients.  
 Where a type names others declared before, MetaLean's environment has to grow with each block, and MetaLean wants the recursive fields of a case last, where wax takes them in any order.  
 The step for types with cases is not among the rules taken: `Inducted` rests on `familyKind`, which speaks of the objects of emitted code. A twin of the rules alone needs only what `familyKind` calls `fits`, as read: that a type and each of its cases is `Solid`.  

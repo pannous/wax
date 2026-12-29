@@ -31,7 +31,9 @@ growing: Term.named | Term.Founded | Term.Among | World.with | World.Settled | W
 gathering: Term.uses
 dependence: Dependence | Dependences | Dependences.Names | Dependences.Reaches | Dependences.with
 depending: Uses
-history: Kind.By | World.empty | falsehood
+history: Kind.By | World.empty | falsehood | World.Truths
+bound_shortcuts: Counting.Of
+shortcut_noted: World.numbering
 grown: Entry | World.grown | World.Opens
 growing: World.Within | World.Within.single | World.Within.known | Shortcut.Gives.wider | mutual Becomes.wider | World.with_here | World.with_apart | World.with_block_apart | World.with_within
 """
