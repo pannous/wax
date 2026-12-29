@@ -511,6 +511,7 @@ theorem stands_alike (h : Stands (layout.heap one) s type value vs) : Stands (la
   | case known typed there parts size _ ih => exact .case known typed there parts size ih
   | record there => exact .record there
   | list there => exact .list there
+  | seen there as_ => exact .seen there as_
   | free known none => exact .free known none
   | inner known kept typed there names size _ ih => exact .inner known kept typed there names size ih
   | closure known slot closing typed there _ ih => exact .closure known slot closing typed there ih

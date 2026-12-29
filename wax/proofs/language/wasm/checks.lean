@@ -46,6 +46,7 @@ def taking : List Ty → List Ty
 /-- The struct a reference to a value of this type names. -/
 def Module.struct (m : Module) : Ty → Option typeidx
   | .list item => (m.lists.lookup item).map (·.place)
+  | .seen item => (m.lists.lookup (.optional item)).map (·.place)
   | .record word => (m.classes.lookup word).map (·.place)
   | .enum _ => (m.cases.find? (·.2.parts = [])).map (·.2.place)
   | .text => m.spelling.map (·.place)
@@ -56,13 +57,14 @@ theorem Ty.fits_missing {type : Ty} (refers : type.refers = true) : type.fits (.
   cases type <;> first | exact Or.inr ⟨refers, rfl⟩ | cases refers
 /-- The type of what is missing, by the struct its reference names: one that is wanted here, or the first. -/
 def Module.missing (m : Module) (wants : List Ty) (place : typeidx) : Option Ty :=
-  (wants.find? (m.struct · = some place)) <|> ((m.boxes.find? (·.2 = place)).map (·.1)) <|> ((m.classes.find? (·.2.place = place)).map (.record ·.1)) <|> ((m.lists.find? (·.2.place = place)).map (.list ·.1)) <|>
+  ((wants.map fun | .optional item => item | type => type).find? (m.struct · = some place)) <|> ((m.boxes.find? (·.2 = place)).map (·.1)) <|> ((m.classes.find? (·.2.place = place)).map (.record ·.1)) <|> ((m.lists.find? (·.2.place = place)).map (.list ·.1)) <|>
     (m.spelling.filter (·.place = place)).map fun _ => .text
 
 /-- The type of a list's items, by its struct and the items it is made of: one that is wanted here, or the first. -/
 def Module.listing (m : Module) (wants : List Ty) (place : typeidx) (types : List Ty) : Option Ty :=
   let holds (item : Ty) : Bool := Ty.all_fit types (List.replicate types.length item)
-  (wants.findSome? fun | .list item | .optional (.list item) => if m.struct (.list item) = some place ∧ holds item then some item else none | _ => none) <|>
+  let wanted (item : Ty) : Option Ty := if m.struct (.list item) = some place ∧ holds item then some item else none
+  (wants.findSome? fun | .list item | .optional (.list item) => wanted item | .seen item | .optional (.seen item) => wanted (.optional item) | _ => none) <|>
     (m.lists.find? fun (item, made) => made.place = place ∧ holds item).map (·.1)
 
 theorem either {one other : Option α} (h : (one.orElse fun _ => other) = some value) : one = some value ∨ other = some value := by
@@ -294,7 +296,7 @@ def Module.type_said (m : Module) : String → Ty
 /-- What an operation that names types gives, and the code after its own. -/
 def Module.naming_ends (m : Module) (operation : String) (words : List String) (code : List instr) : Option (Ty × List instr) := match operation, words, code with
   | "boxed_test", _, _ :: rest => some (.truth, rest)
-  | "f64.const", _, _ :: rest => some (.unsaid, rest)
+  | "f64.const", _, _ => some (.never, [])
   | "held_value", word :: _, _ :: .STRUCT_GET none _ 0 :: rest | "held_value", word :: _, _ :: rest => some (m.type_said word, rest)
   | "cast", word :: _, code => some (m.type_said word, (code.dropWhile fun i => !(i matches .CALL _)).drop 1)
   | _, _, _ => none
@@ -302,7 +304,7 @@ theorem Module.naming_ends_is {m : Module} (h : m.naming_ends operation words co
   unfold Module.naming_ends at h
   split at h <;> cases h
   · exact ⟨[_], rfl⟩
-  · exact ⟨[_], rfl⟩
+  · exact ⟨code, by simp⟩
   · exact ⟨[_, _], rfl⟩
   · exact ⟨[_], rfl⟩
   · exact ⟨code.takeWhile (fun i => !(i matches .CALL _)) ++ (code.dropWhile fun i => !(i matches .CALL _)).take 1, by rw [List.append_assoc, List.take_append_drop, List.takeWhile_append_dropWhile]⟩
@@ -643,7 +645,7 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
       | some ([.narrow], after, .CVTOP (.inn .I64) (.inn .I32) (.EXTEND .S) :: rest) => some ([.small 32], after, rest)
       | _ => none
     | [.prim "list_count" [subject]], code => match self false labels slots [subject] code with
-      | some ([.list _], after, .STRUCT_GET none _ 0 :: .CVTOP (.inn .I64) (.inn .I32) (.EXTEND .U) :: rest) => some ([.small 32], after, rest)
+      | some ([type], after, .STRUCT_GET none _ 0 :: .CVTOP (.inn .I64) (.inn .I32) (.EXTEND .U) :: rest) => if type.lists then some ([.small 32], after, rest) else none
       | _ => none
     | [.listed forms], .CONST (.I32 n) :: code => match self false labels slots forms code with
       | some (types, after, .ARRAY_NEW_FIXED x n' :: .CONST (.I32 0) :: .CONST (.I32 0) :: .STRUCT_NEW place :: rest) => match m.listing wants place types with
@@ -1495,10 +1497,12 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       next inner =>
       obtain ⟨first, rfl, first_is⟩ := ih inner
       exact ⟨first ++ [_], by simp, .signed first_is⟩
-    · split at h <;> cases h
+    · split at h <;> try cases h
       next inner =>
+      split at h <;> cases h
+      next lists =>
       obtain ⟨first, rfl, first_is⟩ := ih inner
-      exact ⟨first ++ [_, _], by rw [List.append_assoc]; rfl, .counted first_is⟩
+      exact ⟨first ++ [_, _], by rw [List.append_assoc]; rfl, .counted first_is lists⟩
     · split at h <;> try cases h
       next inner =>
       split at h <;> try cases h
@@ -1722,6 +1726,14 @@ theorem helping_is {entries : List Entry} (h : signature ∈ (looked program ent
   cases beq_iff_eq.mp same
   exact ⟨is, f, member⟩
 
+/-- This type where its values are only read. -/
+def Ty.viewed : Ty → Ty | .list (.optional item) => if item.refers then .seen item else .list (.optional item) | type => type
+/-- What reads a list whose items may be missing reads it whether they may or not: one function that does both. -/
+def Looked.reading (look : Looked) (operation : String) : List Ty → List Signature
+  | .seen item :: more => (look.helping operation (.list (.optional item) :: more)).filterMap fun one =>
+    if one.gives.fits one.gives.viewed ∧ (look.helping operation (.list item :: more)).any fun two => two.place = one.place ∧ two.gives.fits one.gives.viewed then some ⟨one.place, .seen item :: more, one.gives.viewed⟩ else none
+  | _ => []
+
 abbrev itemRead : String := "list_item"
 abbrev memoryHeld : String := "memory_held"
 abbrev itemAdded : String := "list_add"
@@ -1751,7 +1763,7 @@ def Looked.module (look : Looked) (places : Places) : Module where
   slicing item := ((look.helping itemsSliced [.list item, .int, .int]).filter (·.gives = .list item)).map (·.place)
   unwrapping := look.unwrapping places
   functions key := if (look.function key).isSome ∧ places.keeping key = false then (look.named key).map (·.2.1) else []
-  helpers operation takes := if operation ∈ helperKeys ∧ operation ≠ listOwned ∧ operation ≠ caseUnwrapped then look.helping operation takes else []
+  helpers operation takes := if operation ∈ helperKeys ∧ operation ≠ listOwned ∧ operation ≠ caseUnwrapped then look.helping operation takes ++ look.reading operation takes else []
   operator key := operatorOf (look.function key)
   constant key := constantOf (look.function key)
   defined := look.function
@@ -2090,8 +2102,24 @@ theorem compiles_carries {heap : Heap functions} (check : compiles program place
     rotate_left
     · cases known
     next one =>
-    obtain ⟨rfl, f, member⟩ := helping_is known
-    exact helps_operates check installed serves member (by simp only [List.mem_cons, List.not_mem_nil, or_false] at one; obtain ⟨one, other⟩ := one; rcases one with one | one | one | one | one | one | one | one <;> simp_all)
+    have helps {takes : List Ty} {signature : Signature} (known : signature ∈ (looked program entries).helping operation takes) : heap.Operates m signature.place operation takes signature.gives := by
+      obtain ⟨rfl, f, member⟩ := helping_is known
+      exact helps_operates check installed serves member (by simp only [List.mem_cons, List.not_mem_nil, or_false] at one; obtain ⟨one, other⟩ := one; rcases one with one | one | one | one | one | one | one | one <;> simp_all)
+    rcases List.mem_append.mp known with known | known
+    · exact helps known
+    unfold Looked.reading at known
+    split at known
+    rotate_left
+    · cases known
+    obtain ⟨one, member, is⟩ := List.mem_filterMap.mp known
+    split at is
+    rotate_left
+    · cases is
+    next both =>
+    cases is
+    obtain ⟨two, other, same⟩ := List.any_eq_true.mp both.2
+    simp only [decide_eq_true_eq] at same
+    exact (helps member).seen both.1 (same.1 ▸ helps other) same.2
   function key signature known := by
     simp only [moduleOf, Looked.module, looked] at known
     change signature ∈ if (program.function key).isSome ∧ places.keeping key = false then (entries.filter (·.1 == key)).map (·.2.1) else [] at known

@@ -2030,13 +2030,14 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     · rw [← pushed_append] at h
       exact .inl ⟨_, s2, locals1, _, vs2, .cons (.prim (outcome := .value value) give1 (same.trans (Prod.ext rfl is)) (by simp)) .nil, stands.all, later1.trans later2, good2 later2 held2, h⟩
     · exact .inr (.inl ⟨_, s2, locals1, _, (Language.Forms.Ends.prim (outcome := .raised (.text t)) give1 (same.trans (Prod.ext rfl is)) (by simp)).stops (by simp), later1.trans later2, rfl, .falls (.raised raised) (Good.fewer (good2 later2 held2) first.grows)⟩)
-  | counted _ ih =>
+  | counted _ lists ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     refine (ih low ready good h).then .prim fun {state1 s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
     cases stand1 with | cons value none =>
     cases none
-    obtain ⟨v, rfl⟩ := value.single nofun
+    obtain ⟨v, rfl⟩ := value.single (by rintro rfl; cases lists)
+    obtain ⟨_, value⟩ := value.of_list lists
     obtain ⟨place, address, type, span, kept, items, rfl, rfl, there, object, at_struct, _, _, _, _, count, _⟩ := good1.objects.list_ value
     have wide : span.count.toUInt64.toBitVec.toInt = (items.length : Int) := by
       rw [← count]; have := span.count.toNat_lt

@@ -359,7 +359,7 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   /-- an operation a function of the module does -/
   | helped : Compiled m size gives false labels slots forms takes code after → signature ∈ m.helpers operation takes →
       Compiled m size gives last labels slots [.prim operation forms] [signature.gives] (code ++ [.CALL signature.place]) after
-  | counted : Compiled m size gives false labels slots [subject] [.list item] code after →
+  | counted : Compiled m size gives false labels slots [subject] [type] code after → type.lists = true →
       Compiled m size gives last labels slots [.prim "list_count" [subject]] [.small 32] (code ++ [.STRUCT_GET none x 0, widen]) after
   /-- a new list, its items' array holding just them -/
   | listed : m.lists.lookup item = some made → item ≠ .nothing → n.toNat = forms.length → Compiled m size gives false labels slots forms (List.replicate forms.length item) code after →
@@ -483,7 +483,7 @@ theorem Compiled.grows (h : Compiled m size gives last labels slots forms types 
   | apply _ _ _ _ _ _ _ ih _ => exact ih
   | count _ _ _ _ _ _ ih _ => exact ih
   | row _ _ _ _ _ _ _ _ ih | bare _ _ _ ih | fitted _ _ ih | digits _ _ _ ih => exact ih
-  | sieved _ ih | numbering _ _ ih | narrowed _ ih | crossed _ _ ih | unmeant _ _ ih | foreign _ ih | itself _ ih | alike _ ih | named _ _ _ _ ih | whether_int _ _ _ ih | held_int _ _ _ ih | helped _ _ ih | counted _ ih | listed _ _ _ _ ih | equal _ _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
+  | sieved _ ih | numbering _ _ ih | narrowed _ ih | crossed _ _ ih | unmeant _ _ ih | foreign _ ih | itself _ ih | alike _ ih | named _ _ _ _ ih | whether_int _ _ _ ih | held_int _ _ _ ih | helped _ _ ih | counted _ _ ih | listed _ _ _ _ ih | equal _ _ ih | made _ _ _ ih | record _ _ _ _ _ ih | get _ _ _ _ ih | put _ _ _ _ _ _ ih => exact ih
   | raise _ _ ih | same _ _ ih | joined _ _ ih | told _ _ ih | hand_told _ _ _ _ ih | boxed _ _ _ ih | missing _ _ ih | opened _ _ _ ih | found _ _ ih | there _ _ _ ih => exact ih
   | word _ _ ih | worded _ _ ih | reread _ ih | halved _ ih | whole _ ih | signed _ ih | taken _ _ _ _ _ _ ih | small _ _ _ ih | letters _ _ ih | letter _ _ _ _ _ _ ih | view _ _ _ _ _ _ _ ih => exact ih
   | call _ _ ih | closure _ _ _ _ _ ih | apply_own _ _ ih | hand_own _ _ _ _ ih => exact ih
