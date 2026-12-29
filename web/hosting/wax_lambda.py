@@ -48,6 +48,7 @@ NAME_PATTERN = re.compile(r"^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$")
 DEPLOY = "/native/deploy"
 ASK = "/native/ask"
 UNIT = "wax-lambda@{}.service"
+REMOVAL = "wax-lambda-removal@{}.service"
 MODULE = "app.wasm"
 PREVIOUS = "previous.wasm"
 ASKED = "asked"
@@ -62,9 +63,8 @@ class Refusal(Exception):
         self.status = status
 
 
-def systemctl(verb, name):
-    what = ["--what=state"] if verb == "clean" else []
-    ran = subprocess.run(["systemctl", verb, *what, UNIT.format(name)], capture_output=True, text=True)
+def systemctl(verb, name, unit=UNIT):
+    ran = subprocess.run(["systemctl", verb, unit.format(name)], capture_output=True, text=True)
     if ran.returncode and verb != "is-active":
         print(f"systemctl {verb} {name}: {ran.stderr.strip()}", file=sys.stderr, flush=True)
     return ran
@@ -303,8 +303,7 @@ class Hosting:
             program = self.programs.pop(name, None) or Program(os.path.join(self.folder, name), name)
             with program.lock:
                 program.stop()
-            cleaned = systemctl("clean", name)
-            if cleaned.returncode:
+            if systemctl("start", name, REMOVAL).returncode:
                 raise Refusal(500, f"the files of {name} are not removed, so its name stays")
             shutil.rmtree(program.folder, ignore_errors=True)
             table = self.names()

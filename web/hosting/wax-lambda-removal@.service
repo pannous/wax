@@ -1,0 +1,26 @@
+# The files of a removed program deleted: its unit is stopped first, then its folder goes. The daemon starts it, and it
+# succeeds only when nothing is left, so the name's next owner starts empty. Root, for the files belong to the program's
+# own user, but it writes nowhere but in the programs' folders. (`systemctl clean` needs wider rights, and its answer is
+# a failure whenever the folder of a unit with a StateDirectoryQuota is gone already.)
+[Unit]
+Description=removal of the hosted Wax program %i
+Conflicts=wax-lambda@%i.service
+After=wax-lambda@%i.service
+RequiresMountsFor=/var/lib/private/wax-lambda-data
+CollectMode=inactive-or-failed
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/rm -rf /var/lib/private/wax-lambda-data/%i /var/lib/wax-lambda-data/%i
+CapabilityBoundingSet=CAP_DAC_OVERRIDE
+ProtectSystem=strict
+ReadWritePaths=/var/lib/private/wax-lambda-data -/var/lib/wax-lambda-data
+ProtectHome=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=none
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

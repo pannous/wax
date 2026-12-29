@@ -1,5 +1,5 @@
 # The daemon of the hosted Wax programs (wax_lambda.py): takes, removes and asks them. It starts and stops wax-lambda@
-# units by the polkit rule wax-lambda.rules, nothing else, and runs no program itself. The installer writes ExecStart's
+# units and starts wax-lambda-removal@ ones by the polkit rule wax-lambda.rules, nothing else, and runs no program itself. The installer writes ExecStart's
 # options into /etc/wax-lambda/options.
 [Unit]
 Description=wax-lambda: hosted Wax programs
