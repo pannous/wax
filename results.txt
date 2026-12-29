@@ -1,0 +1,231 @@
+✓ a implies b is no only when a holds and b does not
+✓ ⇒ is implies
+✓ implies binds looser than or
+✓ a law with written binders leaves the program's value alone
+✓ a law in its short form leaves the program's value alone
+— took 1 s
+— ran to its end
+✓ each letter's vowel point is one more code point
+✓ count counts code points
+✓ an emoji with a skin tone is two code points
+✓ a number joins a text in front of it
+✓ a text times a number repeats it
+✓ reverse reverses a text
+✓ a backslash hole interpolates
+✓ a dollar-brace hole interpolates
+✓ a bare $ is text
+✓ a text inside a container shows double-quoted
+✓ graphemes lists the characters as a reader sees them
+✓ an emoji with a skin tone is one grapheme
+✓ characters is another name for chars
+✓ for each names the unit of a text it walks
+✓ the lines of a text
+✓ upper and lower know all of Unicode
+✓ upper is Pure, and its helpers' names are free
+— took 1 s
+— ran to its end
+✓ remove_prefix takes the start a text begins with
+✓ remove_prefix leaves a text that begins otherwise
+✓ remove_suffix takes the end a text ends with
+✓ repeat gives the text n times over
+✓ format fills each {} with the next value
+✓ pad_left, pad_right and center fill a width with blanks, a longer text stays
+✓ capitalize and title start a text or each word upper case
+✓ truncate keeps a width, the last character an …
+✓ is_palindrome reads letters and digits alone, in either case
+✓ is_upper and is_lower want a letter
+✓ is_numeric takes a whole or decimal number with its sign
+✓ is_blank takes blanks and line breaks alone
+✓ word_count counts the words
+✓ indent moves each line
+✓ between gives what stands inside the first pair of marks
+✓ wrap lays the words in lines of a width
+— took 1 s
+— ran to its end
+✓ texts are equal by their characters
+✓ texts of other characters or lengths differ: "warp" != "wasp"
+✓ texts of other characters or lengths differ: "warp" == "war"
+✓ two texts joined
+✓ a character given where a text is wanted: greet()
+✓ a character given where a text is wanted: "a" + greet()
+✓ a text's bytes and characters' codes by primitives
+✓ int of a text of decimal digits, a leading - its sign: int("-42") + 1
+✓ int of a text of decimal digits, a leading - its sign: int("7")
+✓ a text or a char in a text: "ell" in "hello"
+✓ a text or a char in a text: "x" in "hello"
+✓ a text or a char in a text: 'e' in "hello"
+✓ a file embedded when the program is compiled
+✓ a text and an int join in either order: 1 + "xy"
+✓ a text and an int join in either order: "a" + 3
+hint: "2" spells a number and is joined as a text: int("2") for its number
+✓ a text that spells a number joins as a text: 1 + "2"
+✓ a text that spells a number joins as a text: "3" + 3
+✓ a text joins any value's own text: a truth, a list, a map, an instance
+✓ a list's texts joined with a separator
+✓ a list's numbers joined as their texts
+✓ characters by their places, read out of order and from two texts
+✓ a long text's characters by their places, read forward, back and forward again
+✓ a long text's count, asked twice
+✓ a text constant interpolated in another: "·False"
+✓ a slice is the text of its characters
+✓ a slice equals a fresh text of the same characters
+✓ a slice of a slice
+✓ a character of a slice by place
+✓ slices joined
+✓ a slice is found as a map's key
+✓ the text a slice is cut from is unchanged
+✓ a slice's count
+✓ a part split from a text
+✓ a text trimmed
+✓ a slice interpolated in a text
+✓ a slice of a text of multi-byte characters
+✓ a text unshared from a slice of it reads the same, as does the slice
+✓ code points read again are the text's
+✓ the list a caller changed has its own items
+✓ a numeral beside a code point joins its text, as a name of an int does
+✓ the characters of a text read twice
+✓ a text reversed after its code points were read
+✓ a character by place after its code points were read
+✓ a text and a float join in either order
+— took 1 s
+— ran to its end
+✓ a text's characters counted
+✓ where a part stands
+✓ a text holds a part
+✓ a text starts and ends with parts
+✓ texts in order
+✓ the kinds of characters
+✓ a text's character at a place
+✓ each place of a part replaced: "a-b--c".replace("-", "+")
+✓ each place of a part replaced: "x".replace("y", "z")
+✓ a text trimmed of blanks at both ends: "  a b\t\n".trim()
+✓ a text trimmed of blanks at both ends: "   ".trim()
+✓ a text in lower case
+✓ a text split at each separator: "a/bb//c".split("/")
+✓ a text split at each separator: "abc".split(", ")
+✓ is_letter is another name of is_alpha
+✓ a text's characters from one place to another, counted from 0: "warp"[1 .. 3]
+✓ a text's characters from one place to another, counted from 0: "warp"[1 ..]
+✓ a text's characters from one place to another, counted from 0: "aé€x"[1 to 2]
+✓ a text's characters as codes, decoded from UTF-8
+✓ a text's UTF-8 bytes
+✓ a text repeated: "ab" * 3
+✓ a text repeated: "xy" * 0
+✓ a text's count, also written length or size, counts its characters: "abé".length
+✓ a text's count, also written length or size, counts its characters: "".count
+✓ a text's count, also written length or size, counts its characters: (1 to 4).size
+✓ a character's text, its 2, 3 or 4 UTF-8 bytes
+✓ a letter or a digit is alphanumeric
+✓ is_digits: decimal digits only, and at least one: "123".is_digits
+✓ is_digits: decimal digits only, and at least one: "".is_digits
+✓ is_digits: decimal digits only, and at least one: "1a".is_digits
+✓ a text's size in bytes: "aé".byte_size
+✓ a text's size in bytes: byte_size("aé")
+✓ an index after a method call indexes its result: "a b".split(" ")[1]
+✓ items and a slice chained after a method call: "@@ -13,24 +13,25 @@".split(" ")[1][1:].split(",")
+✓ 'a' to 'e' are the letters from a to e
+✓ a named letter starts a range
+✓ 'a' through 'z' is the alphabet
+✓ a range of positions takes a text's characters
+— took 1 s
+— ran to its end
+✓ wax verify proves a law
+✓ wax verify writes the certificates of the proofs it found beside the program
+✓ a law proved with the certificates of an earlier run is proved
+✓ wax verify --again trusts no certificate and writes them afresh
+✓ a second wax verify of a law found by searching turns no certificate down
+✓ a law by a law of an earlier run turns no certificate down in the next
+✓ a proof by a module's axioms turns no certificate down in the next run
+✓ a changed definition gets the changed program's verdicts
+✓ a missing certificate file is said in a line, the law proved by searching
+✓ a certificate file wax's key did not sign is refused by name
+✓ the types module's certificates leave every verdict as it is without them
+✓ certified runs say what runs without certificates say, the axioms too
+✓ the certificates of a program named with letters beyond ASCII bear its name
+✓ a law proved by an assumed value rests on it, with its certificate too
+✓ wax verify --all checks the laws of the modules the program uses
+✓ only wax build --certificates writes certificates
+✓ every law program has the verdicts of a search whether it reads the certificates its own first run wrote
+✓ the certificate check gives no verdict on a program whose runs end at a limit
+✓ kept declarations the key did not sign turn their certificates off in a line, the law proved by searching
+✓ a run with verify's warm state says what the run without it said
+✓ a program with laws is not certified until wax verify certifies it
+✓ wax verify --stage-costs says each stage's cost
+✓ wax verify without a program says how it is called
+✓ wax verify refuses an option it has not
+✓ a certificate one build signed is taken by another build of the same kernel
+✓ a class's own text keeps the certificates of what calls it
+✓ the first wax verify in a fresh build folder proves a law
+— took 2268 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 5 s
+— ran to its end
+✓ a law without binders that holds is Proved by computing it
+✓ a law without binders that breaks is FAILED
+✓ a law over whole numbers is tried on them
+✓ a law the kernel proves of ints holds when run past 64 bits
+✓ a law the kernel proves of two negative factors holds when run
+✓ a law over whole numbers shows the number that breaks it
+✓ a law over truths shows the truth that breaks it by its word
+✓ a law the theory refuses leaves the other laws their verdicts
+✓ a module wax build --wasm made shows its laws' verdicts in a program that uses it
+✓ a module compiled without its laws checked shows them Untested
+✓ a module's proved law shows its verdict alone in a program that uses it
+✓ a law over a compiled module's function is proved by computing its body
+✓ a law of a recursive function of an enum is proved by computing
+✓ a law of a function matching an enum's cases is proved by computing
+✓ a law is tried on the numbers it names and those beside them
+✓ a law with a hypothesis is tried on the numbers the hypothesis names
+✓ a false law over a quotient and its remainder shows the numbers that break it
+✓ a law with a proof is tried as it is written, its brackets kept
+✓ a law with a hypothesis is tried where it holds
+✓ a hypothesis guards the statement it is given for
+✓ a parameter whose condition names an earlier one is tried where it holds
+✓ wax verify exits 1 when a law fails
+✓ a law over natural numbers shows the natural number that breaks it
+✓ a law over floats is tested, its == only assumed by the kernel
+✓ axioms of names the axiom a law rests on, and an axiom itself
+✓ a function resting on no axiom has none
+✓ a law without a proof beside a proved one keeps its verdict
+✓ a law over an interpolated text constant is Proved by computing the join
+✓ a law that raises is FAILED beside a law that holds
+✓ a law that never ends is Untested, past the time cap
+✓ a law after a law that raised keeps its one verdict
+✓ a law whose recursion runs out of stack is Untested, and wax verify ends
+✓ a law typing refuses leaves the other laws to run
+✓ a law past 2^63 is Proved by computing it: numbers and powers have any size
+✓ a plain run prints no verdict, even for a law that breaks
+✓ a law computing past a raise is Proved
+✓ a law reaching a raise is not Proved
+✓ a raise proves nothing
+✓ a law over a record no values are tried of is Untested
+✓ a law over a subtype of whole numbers shows the value that breaks it
+✓ a proof the kernel refuses leaves the other laws their verdicts
+✓ a law over a function changing a global is never proved
+✓ a law over a function reading a global number is proved by computing
+✓ a law over a function reading a global list is not proved
+✓ a law about a name the program sets a second time is tested, never proved
+✓ a law about a name set twice on one line is tested, never proved
+✓ a law written with = fails as the one written with == does
+✓ a law holds beside a function that raises where its result's condition reads a parameter
+✓ a law and a theorem written with = hold as with ==
+✓ laws of a recursion are proved by induction from its smaller calls
+✓ laws proved by induction stay proved in a later run
+✓ a law's call may leave its parentheses out
+✓ a false law whose proof fails shows its counterexample
+✓ a law that raises at a value shows the value
+— took 314 s
+— ran to its end
