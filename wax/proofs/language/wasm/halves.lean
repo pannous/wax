@@ -302,7 +302,7 @@ theorem first_meets {forms : List Form} {types : List Ty} {code more : List inst
   have applies : ∀ e ≤ height, AppliesMeet program heap m signatures e := fun e low => (calls_meet carries e (Nat.le_trans low short)).2
   rcases compiled_meets carries short calls applies compiled (stack := []) (Nat.le_refl _) ready start ends with
     ⟨state', s', locals', values', vs', give, stand', later, good, go⟩ | ⟨_, _, _, _, stop, _⟩ |
-    ⟨_, state', s', at_final, key', signature', address', values', vs', kind, below, known', same_type, at_address', stand', held', later, same, go⟩ | ⟨done, said⟩
+    (⟨_, state', s', at_final, key', signature', address', values', vs', kind, below, known', same_type, at_address', stand', held', later, same, go⟩ | ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, said⟩) | ⟨done, said⟩
   · obtain ⟨rfl, rfl⟩ := gives_same gave give
     exact ⟨s', locals', vs', later, good, stand', by simpa using go⟩
   · exact (gives_alone gave stop).elim
@@ -319,7 +319,8 @@ theorem first_meets {forms : List Form} {types : List Ty} {code more : List inst
     obtain ⟨_, _, ⟨_, stop, _⟩ | ⟨no, _⟩⟩ := go _ _ _ _ _ defined' fits ends rfl coming
     · exact (gives_alone gave stop).elim
     · cases no
-  · rcases said with ⟨_, stop, _⟩ | ⟨no, _⟩
+  all_goals
+    rcases said with ⟨_, stop, _⟩ | ⟨no, _⟩
     · exact (gives_alone gave stop).elim
     · cases no
 rests_on first_meets
