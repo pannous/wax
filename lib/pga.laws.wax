@@ -1,0 +1,17 @@
+# The laws of the pga module (pga.wax), read by `wax verify`.
+use pga
+
+# a point's coordinates read back are the ones it was made of
+law plane_point_read(x: float, y: float): coordinates(point(x, y)) == [x, y]
+law space_point_read(x: float, y: float, z: float): coordinates(point(x, y, z)) == [x, y, z]
+
+# a translator moves a point by its distances
+law translated(x: int, y: int, dx: int, dy: int): max(abs(x), abs(y)) <= 1000 and max(abs(dx), abs(dy)) <= 1000 implies coordinates(translator(dx, dy).apply(point(x, y))) == [float(x + dx), float(y + dy)]
+
+# what a dual or a reverse did is undone by undual or a second reverse
+law dual_undone(a: float, b: float, c: float): undual(dual(line(a, b, c))) == line(a, b, c)
+law reverse_undone(a: float, b: float, c: float): reverse(reverse(line(a, b, c))) == line(a, b, c)
+
+# the line through two points and the one through them the other way round differ in sign alone
+law joined_either_way(a: int, b: int, c: int, d: int): join(point(a, b), point(c, d)) == join(point(c, d), point(a, b)) * -1.0
+law joined_with_itself(x: float, y: float): join(point(x, y), point(x, y)) == line(0.0, 0.0, 0.0)
