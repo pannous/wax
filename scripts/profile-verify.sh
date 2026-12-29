@@ -25,8 +25,10 @@ seed=$(dirname "$wax")/wax-seed
 # the types module the tool imports by name: beside it, else one store folder up
 types=$(wasm-tools print "$seed/verify.wasm" | grep -o '(import "types-[0-9]*\.wasm"' | head -1 | cut -d'"' -f2)
 types_file=$seed/$types; [[ -f $types_file ]] || types_file=$(dirname "$(dirname "$seed")")/$types
-# the tool's main is the second one the merge names, the types module's own being first
-wasm-merge "$types_file" "$types" "$seed/verify.wasm" verify -g "${FEATURES[@]}" -o "$out/merged.wasm" || exit 1
+# the tool's main is the second one the merge names, the types module's own being first; the library's values are set
+# before the tool starts, as the native wax does (linking.wax modules_starting)
+echo "(module (import \"$types\" \"warp/start\" (func)) (func (call 0)) (start 1))" >"$out/starting.wat"
+wasm-merge "$types_file" "$types" "$out/starting.wat" starting "$seed/verify.wasm" verify -g "${FEATURES[@]}" -o "$out/merged.wasm" || exit 1
 tool_main=$(wasm-tools print "$out/merged.wasm" | grep -o '(export "main_[0-9]*"' | head -1 | cut -d'"' -f2)
 run=(wasmtime run -W "$WASMTIME_FEATURES" -C collector=copying -O gc-heap-initial-size=$HEAP --profile perfmap
 	--dir=".::$seed" --dir=/ --argv0 "$seed/verify.wasm" --invoke "$tool_main" "$out/merged.wasm"
