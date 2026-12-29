@@ -9,6 +9,28 @@ set_option linter.unusedSectionVars false
 
 variable {functions : Array funcinst} {m : moduleinst} {stop : config} {result : result} {kept : List Int} {heap : Heap functions} {before : State}
 
+section
+variable {key : String} {takes : List Ty} {given : Ty} {values : List Value}
+/-- The call gave a value that holds so, in a store whose objects are the ones before and new ones; or its run needs more room than a machine has: an int of 2 ^ 30 bits, a list as long. -/
+def Gave (heap : Heap functions) (kept : List Int) (before : State) (key : String) (given : Ty) (values : List Value) (stop : config) (result : _root_.Wasm.result) (holds : List Object → Value → Prop) : Prop :=
+  Cramped exported kept before key values ∨
+  ∃ (after : Memory) (more : List Object) (value : Value) (answer : List val), stop.1.1 = after ∧ Held heap (before.objects ++ more) before.globals before.world after ∧ result = .VALS answer ∧
+    holds (before.objects ++ more) value ∧ Stands heap after given value answer
+/-- A finished call of emitted code gives what its forms give. -/
+theorem new_in_wasm {holds : List Object → Value → Prop} (gives : Calls exported key values before (New before holds)) (emitted : Emitted key takes given) (call : Finished heap m kept before key takes values stop result) :
+    Gave heap kept before key given values stop result holds := by
+  obtain ⟨installed, serves, _, _, _, _, _, at_address, ready, objects, arguments, invoked, run, short, final⟩ := call
+  obtain ⟨known, rfl, rfl⟩ := emitted
+  have whole := compiled_whole (program := exported) rfl (compiles_carries program_compiles installed serves) known at_address ready objects arguments invoked run short final
+  refine whole.imp id ?_
+  intro ⟨_, ending, means, _, is, _, held, answers⟩
+  obtain ⟨_, _, _, defined, fits, ends, ended, value, more, is_value, is_after, holds⟩ := gives.ends
+  have runs := runs_of_ends defined fits ends ended
+  rw [is_after] at holds; rw [is_value, is_after] at runs
+  obtain ⟨rfl, rfl⟩ := runs_once means runs
+  cases answers with | value stands => exact ⟨_, more, value, _, is, held, rfl, holds, stands⟩
+end
+
 /-- A finished call of `level_same`'s emitted code answers whether the two levels are one, for all levels. -/
 theorem level_same_in_wasm (a b : Level) (call : Finished heap m kept before (key% "level_same (Level, Level) -> bool") [.enum "Level", .enum "Level"] [a.held, b.held] stop result) :
     ∃ (after : Memory) (answer : List val), stop.1.1 = after ∧ result = .VALS answer ∧ Stands heap after .truth (.truth (a = b)) answer := by
