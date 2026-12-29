@@ -64,7 +64,7 @@ NATIVE_COMMAND := "native"
 from_sources = #args > 0 and CommandOption.Sources == args#1
 optioned = if from_sources then args[1 ..] else args
 # the stem the used modules are kept shaped at, after its option
-shaped_at = optioned.index_of(text(CommandOption.Shaped))
+shaped_at = int(optioned.index_of(text(CommandOption.Shaped)))
 sourced = if shaped_at == 0 then optioned else optioned[.. shaped_at - 1] + optioned[shaped_at + 1 ..]
 # the switches a compile takes among its words: -g, --stage-costs, --fast
 SWITCHES: list<text> = [Debug, StageCosts, Certified, Fast]
