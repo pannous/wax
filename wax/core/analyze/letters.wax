@@ -164,7 +164,7 @@ facts_settled(n: Node, s: TypingState) as Node := {
 
 /* What a definition's parameters bind for these argument types, its letters by name, the unknowns the argument types
    hold answered in the typing state's elaboration; ø when the arguments don't fit them (a T bound to two types).
-   Signature types come last: a function value's function is typed for parameter types the other parameters bound,
+   Signature types and function values come last: a function value's function is typed for parameter types the other parameters bound,
    `map(xs: list<T>, f: (T) -> U)` binds U by typing f for T. A call that only tries a definition takes its answers back
    (taken_back); one that keeps them settles the unknowns (settled_if) */
 letters_bound(definition: Signature, types: list, s: TypingState, denoted: list<Term?> = [], written: Written = UNWRITTEN) as list<Binding>? := {
@@ -192,7 +192,8 @@ letters_unbounded(definition: Signature, types: list, s: TypingState, denoted: l
 		if not bound_into(type_keyed(given.key, letters)!, given.type, s) { return ø }
 	}
 	written = opened(definition, letters, s)
-	in_order = (1 to #types).filter(at => function_parts(written#at) == ø) + (1 to #types).filter(at => function_parts(written#at) != ø)
+	last = at => function_parts(written#at) != ø or function_value_parts(types#at) != ø
+	in_order = (1 to #types).filter(at => not last(at)) + (1 to #types).filter(last)
 	for at in in_order {
 		wanted = written#at
 		/* a letter an earlier argument bound, wanted of a value that wraps into it or of a list whose items are read as its
