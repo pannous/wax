@@ -30,7 +30,6 @@ structure Branching where
 abbrev Branching.Case (t : Branching) := (s : Fin t.sorts) × Fin (t.cases s)
 namespace Branching
 theorem var_fits {ζ : Sigs} {E : Env ζ} {ℓ k : Nat} {Δ : Ctx ζ ℓ 0 k} (whole : E[Δ] ⊢ ok) : E[Δ] ⊢ Expr.var ⊣ Δ := .id whole
-theorem comp_wk {ζ : Sigs} {ℓ count n : Nat} {ps : Subst ζ ℓ count n} : ps.comp Subst.wk = fun p => (ps p).wk := funext fun _ => Expr.subst_wk _
 theorem wkN_twice {ζ : Sigs} {ℓ n : Nat} {e : Expr ζ ℓ n} {one two : Nat} : e.subst ((Subst.wkN one).comp (Subst.wkN two)) = (e.wkN one).wkN two := by rw [← Expr.subst_subst, Expr.wkN_eq_subst _ two, Expr.wkN_eq_subst _ one]; rfl
 open Chain (none_is function_wk)
 variable (t : Branching)
@@ -136,11 +135,6 @@ def seen_reach (text : t.Text ζ) (case : t.Case) (own : Fin (t.holds case)) (co
 def seen_aim (text : t.Text ζ) (case : t.Case) (own : Fin (t.holds case)) (count : Nat) (low : t.ahead case own ≤ count) : Subst ζ t.levels (t.params + t.indices (t.of case own)) (t.params + count + t.arms case own) :=
   Fin.append (fun p => .var ((p.castAdd _).castAdd _)) fun i => (text.aim case own i).subst ((front case own low).liftN _)
 theorem seen_reach_is {case : t.Case} {own : Fin (t.holds case)} {count : Nat} {low : t.ahead case own ≤ count} {arms : Nat} {few : arms ≤ t.arms case own} : seen_reach text case own count low arms few = Ctx.substN (front case own low) _ (text.reach case own arms few) := (Ctx.ofEntries_substN ..).symm
-theorem front_here {case : t.Case} {own : Fin (t.holds case)} : (front case own (Nat.le_refl _) : Subst ζ _ _ _) = Subst.id := Fin.append_castAdd_natAdd (f := Expr.var)
-theorem front_next {case : t.Case} {own : Fin (t.holds case)} {count : Nat} {low : t.ahead case own ≤ count} : (front case own (Nat.le_succ_of_le low) : Subst ζ _ _ _) = (front case own low).comp Subst.wk := funext fun v => by
-  induction v using Fin.addCases with
-  | left p => simp only [front, given, Subst.comp, Fin.append_left]; rfl
-  | right f => simp only [front, given, Subst.comp, Fin.append_right]; rfl
 /-- Whatever is well said of it where only those before it are is so where more are, and back, as it names none of these. -/
 def Placed (E : Env ζ) (text : t.Text ζ) (case : t.Case) (own : Fin (t.holds case)) (count : Nat) (low : t.ahead case own ≤ count) (all : count ≤ t.fields case) : Prop :=
   (∀ place : Fin (t.arms case own), E[text.params ++ text.fields case count all ++ seen_reach text case own count low place (Nat.le_of_lt place.isLt)] ⊢ seen_arm text case own count low place : .sort (text.arm_rank case own place)) ∧
@@ -157,113 +151,9 @@ theorem Right.placed_all {E : Env ζ} (right : text.Right E) (case : t.Case) (ow
       rw [seen_aim, Fin.append_left]; simp only [Subst.comp, Fin.append_left, Expr.subst]
       exact (Subst.liftN_castAdd _ _ _).trans ((congrArg (Expr.wkN · _) (Fin.append_left _ _ p)).trans (Expr.var_wkN _ _))
     | right i => rw [seen_aim, Fin.append_right]; simp only [Subst.comp, Fin.append_right]; rfl
-theorem placed_down {E : Env ζ} (sane : E ⊢ ok) {case : t.Case} {own : Fin (t.holds case)} (fields : ∀ count (low : count ≤ t.fields case), E[text.params ++ text.fields case count low] ⊢ ok) (placed : Placed E text case own _ (t.ahead_low case own) (Nat.le_refl _)) : Placed E text case own _ (Nat.le_refl _) (t.ahead_low case own) := by
-  have down : ∀ more count (is : count + more = t.fields case) (low : t.ahead case own ≤ count), Placed E text case own count low (by omega) := by
-    intro more
-    induction more with
-    | zero => intro count is low; obtain rfl : count = t.fields case := is; exact placed
-    | succ more ih =>
-      intro count is low
-      obtain ⟨arms, aims⟩ := ih (count + 1) (by omega) (by omega)
-      have next : count < t.fields case := by omega
-      have good : E[(text.params ++ text.fields case count next.le).snoc (text.field case ⟨count, next⟩)] ⊢ ok := fields (count + 1) next
-      have wk_reach : ∀ k few, seen_reach text case own (count + 1) (by omega) k few = Ctx.substN Subst.wk k (seen_reach text case own count low k few) := fun k few => by
-        rw [seen_reach_is, seen_reach_is, Ctx.substN_substN, ← front_next]
-      have wk_ : ∀ {k : Nat} (e : Expr ζ t.levels (t.params + t.ahead case own + k)), e.subst ((front case own (Nat.le_succ_of_le low)).liftN k) = (e.subst ((front case own low).liftN k)).subst (Subst.wk.liftN k) := fun e => by rw [front_next, ← Subst.liftN_comp, ← Expr.subst_subst]
-      have whole : ∀ k few, E[(text.params ++ text.fields case count next.le).snoc (text.field case ⟨count, next⟩) ++ Ctx.substN Subst.wk k (seen_reach text case own count low k few)] ⊢ ok := fun k few => by
-        rw [← wk_reach]; exact TeleWF.appendCtxWF (P := fun _ => True) (.ofEntries fun place => ⟨_, trivial, arms (place.castLE few)⟩) good
-      refine ⟨fun place => under_strengthen sane (whole _ (Nat.le_of_lt place.isLt)) good ?_, fun v => under_strengthen sane (whole _ (Nat.le_refl _)) good ?_⟩
-      · have := arms place
-        rw [wk_reach, seen_arm, wk_] at this; exact this
-      · have := aims v
-        have is_ : ∀ v, seen_aim text case own (count + 1) (by omega) v = (seen_aim text case own count low v).subst (Subst.wk.liftN _) := fun v => by
-          induction v using Fin.addCases with
-          | left p => rw [seen_aim, seen_aim, Fin.append_left, Fin.append_left]; exact ((Subst.liftN_castAdd (Subst.wk : Subst ζ t.levels _ _) (p.castAdd count) _).trans (Expr.var_wkN _ _)).symm
-          | right i => rw [seen_aim, seen_aim, Fin.append_right, Fin.append_right]; exact wk_ _
-        rw [wk_reach, is_, show seen_aim text case own (count + 1) (by omega) = (seen_aim text case own count low).comp (Subst.wk.liftN _) from funext is_, ← Expr.subst_subst] at this; exact this
-  exact down _ (t.ahead case own) (Nat.add_sub_cancel' (t.ahead_low case own)) (Nat.le_refl _)
-theorem placed_here {E : Env ζ} {case : t.Case} {own : Fin (t.holds case)} (placed : Placed E text case own _ (Nat.le_refl _) (t.ahead_low case own)) : (∀ place : Fin (t.arms case own), E[text.params ++ text.fields case _ (t.ahead_low case own) ++ text.reach case own place (Nat.le_of_lt place.isLt)] ⊢ text.arm case own place : .sort (text.arm_rank case own place)) ∧
-    E[text.params ++ text.fields case _ (t.ahead_low case own) ++ text.reach case own _ (Nat.le_refl _)] ⊢ Fin.append (fun p => .var ((p.castAdd _).castAdd _)) (text.aim case own) ⊣ text.all (t.of case own) := by
-  have here : ∀ {k : Nat} (e : Expr ζ t.levels (t.params + t.ahead case own + k)), e.subst ((front case own (Nat.le_refl _)).liftN k) = e := fun e => by rw [front_here, Subst.liftN_id, Expr.subst_id]
-  have reach_ : ∀ k few, seen_reach text case own _ (Nat.le_refl _) k few = text.reach case own k few := fun k few => congrArg Ctx.ofEntries (funext fun place => here _)
-  obtain ⟨arms, aims⟩ := placed
-  refine ⟨fun place => ?_, ?_⟩
-  · have := arms place; rw [reach_, seen_arm, here] at this; exact this
-  · rw [reach_, seen_aim, funext fun i => here (text.aim case own i)] at aims; exact aims
-/-- Parameters and indices fit as MetaLean asks where they fit in a row. -/
-theorem block_aims {E : Env ζ} {n : Nat} {Γ : Ctx ζ t.levels 0 n} {lead : Subst ζ t.levels t.params n} {s : Fin t.sorts} {is : Subst ζ t.levels (t.indices s) n} (fit : E[Γ] ⊢ Fin.append lead is ⊣ text.all s) : text.block.IdxWF E Γ s Metalean.Level.param lead is :=
-  ((@Inductive.forall_argSubst ζ _ _ t.sig s text.block Metalean.Level.param _ _ is is (Defeq E _)).mp (by rw [Ctx.instL_param]; exact fit)).2
-theorem aims_block {E : Env ζ} {n : Nat} {Γ : Ctx ζ t.levels 0 n} {lead : Subst ζ t.levels t.params n} {s : Fin t.sorts} {is : Subst ζ t.levels (t.indices s) n} (params : E[Γ] ⊢ lead ⊣ text.params) (fit : text.block.IdxWF E Γ s Metalean.Level.param lead is) : E[Γ] ⊢ Fin.append lead is ⊣ text.all s := by
-  have := (@Inductive.forall_argSubst ζ _ _ t.sig s text.block Metalean.Level.param _ _ is is (Defeq E _)).mpr ⟨(Inductive.forall_paramSubst text.block Metalean.Level.param (Defeq E _)).mp (by rw [Ctx.instL_param]; exact params), fit⟩
-  rw [Ctx.instL_param] at this; exact this
 theorem lead_fits {E : Env ζ} {n : Nat} {Δ : Ctx ζ t.levels t.params (t.params + n)} (good : E[text.params ++ Δ] ⊢ ok) : E[text.params ++ Δ] ⊢ (fun p => .var (p.castAdd n)) ⊣ text.params := fun p => by
   have := good.var (p.castAdd n)
   rw [Ctx.get_append, Expr.wkN_eq_subst] at this; exact this
-theorem block_right {E : Env ζ} (right : text.Right E) : InductiveWF E text.block where
-  flags := {
-    impredicative := right.above
-    k := fun is => have alone := of_decide_eq_true is; ⟨alone.1, alone.2.2.2, fun s => ⟨alone.2.1 s, fun c => alone.2.2.1 ⟨s, c⟩⟩⟩
-    projections := fun s is => by
-      have single := of_decide_eq_true (show t.single s = true by simpa using is)
-      exact ⟨by simp [single.2.1], single.1, single.2.2⟩
-    eta := fun s is => by
-      have lone : t.lone = true := by simpa using is
-      exact ⟨by simpa using lone_single lone s, fun s c j => (lone_empty lone ⟨s, c⟩).elim j⟩
-    largeElim := fun is => by
-      simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at is
-      refine ⟨by simp [is.1], ?_⟩
-      rcases is.2 with ((is | is) | is) | is
-      · exact .inl is
-      · exact .inr ⟨is.1, fun s => .inl (is.2 s)⟩
-      · exact .inr ⟨(of_decide_eq_true is).1, fun s => .inr (.inl (by simpa using is))⟩
-      · exact .inr ⟨(of_decide_eq_true is).1, fun s => .inr (.inr is)⟩ }
-  params := right.params.teleWF
-  inputs := nofun
-  indices := right.indices
-  ctors s case := {
-    ordinary := fun place => ⟨right.field ⟨s, case⟩ place, (right.below ⟨s, case⟩ place).symm.imp_left fun is => ⟨right.above is, is⟩⟩
-    positive := fun own => by
-      obtain ⟨arms, aims⟩ := right.placed_all ⟨s, case⟩ own
-      exact field_after_right.mpr ⟨arms, .leaf (block_aims (lead := fun p => .var ((p.castAdd _).castAdd _)) aims)⟩
-    levelOK := fun own => .inr (by simp only [block, field_after_level]; exact rank_after_low (right.arms_below ⟨s, case⟩ own) (by simp [PosField.level]))
-    targetIndices := block_aims (right.targets ⟨s, case⟩) }
-/-- It is taken apart into every level where it lies in no Prop, or is one type that has no case, or one that holds nothing but proofs, or is a proposition and holds nothing. -/
-theorem large (E : Env ζ) (apart : t.above = false) (below : ∀ case place, text.rank case place ≤ t.level) (is : Metalean.Level.one ≤ t.level ∨ (t.sorts = 1 ∧ ∀ s, t.cases s = 0) ∨ t.lone = true ∨ t.bare = true) : text.block.LargeElim E := by
-  refine ⟨by simp only [apart, Bool.not_false, Bool.true_and, Bool.or_eq_true, decide_eq_true_eq]; tauto, ?_⟩
-  rcases is with is | ⟨one, is⟩ | is | is
-  · exact .inr is
-  · have never : ∀ {s} (c : Fin (t.cases s)) {Any : Prop}, Any := fun {s} c _ => by have := is s; have := c.isLt; omega
-    exact .inl ⟨one, fun _ c => never c, fun _ c => never c, fun _ c => never c, fun _ c => never c, fun _ c => never c⟩
-  · have alone := of_decide_eq_true is
-    exact .inl ⟨alone.1, fun s a b => Fin.ext (by have := alone.2.1 s; have := a.isLt; have := b.isLt; simp only at *; omega), fun s c j => (lone_empty is ⟨s, c⟩).elim j, fun s c => .inl ⟨by simpa [Vector.get] using is, alone.2.2.2.2 s⟩, fun s c => below ⟨s, c⟩, fun s c j => (lone_empty is ⟨s, c⟩).elim j⟩
-  · have alone := of_decide_eq_true is
-    have never : ∀ {s : Fin t.sorts} (c : Fin (t.cases s)) (j : Fin (t.holds ⟨s, c⟩)) {Any : Prop}, Any := fun {s} c j _ => absurd (Nat.lt_of_lt_of_eq j.isLt (alone.2.2.1 ⟨s, c⟩).2) (Nat.not_lt_zero _)
-    exact .inl ⟨alone.1, fun s a b => Fin.ext (by have := alone.2.1 s; have := a.isLt; have := b.isLt; simp only at *; omega), fun s c j => never c j, fun s c => .inr ⟨alone.2.2.2, alone.2.2.1 ⟨s, c⟩⟩, fun s c => below ⟨s, c⟩, fun s c j => never c j⟩
-/-- A type an environment declares is well said there. -/
-theorem stood {E : Env ζ} {η : Head ζ (.inductive t.sig)} (at_ : (E.get η).block = text.block) (sane : E ⊢ ok) : text.Right E := by
-  have well : InductiveWF E text.block := at_ ▸ (sane.entryWF η).block
-  have fields : ∀ case count (low : count ≤ t.fields case), E[text.params ++ text.fields case count low] ⊢ ok := fun case => fields_right well.params.ctxWF fun place => ((well.ctors case.1 case.2).ordinary place).typeExact
-  have placed : ∀ case own, Placed E text case own _ (Nat.le_refl _) (t.ahead_low case own) := fun case own => by
-    obtain ⟨arms, leaf⟩ := field_after_right.mp ((well.ctors case.1 case.2).positive own)
-    have good : E[text.params ++ text.fields case _ (Nat.le_refl _) ++ seen_reach text case own _ (t.ahead_low case own) _ (Nat.le_refl _)] ⊢ ok := TeleWF.appendCtxWF (P := fun _ => True) (.ofEntries (ts := seen_arm text case own _ (t.ahead_low case own)) fun place => ⟨_, trivial, arms place⟩) (fields case _ (Nat.le_refl _))
-    cases leaf with
-    | leaf fit => exact placed_down sane (fields case) ⟨arms, aims_block (fun p => by
-        have := (lead_fits (fields case _ (Nat.le_refl _)) p).wkN (Δ := seen_reach text case own _ (t.ahead_low case own) _ (Nat.le_refl _))
-        rw [Expr.var_wkN, Expr.wkN_eq_subst ((Ctx.get _ _).subst _), Expr.subst_subst] at this; exact this) fit⟩
-  exact {
-    params := well.params.ctxWF
-    indices := well.indices
-    arms := fun case own => (placed_here (placed case own)).1
-    aims := fun case own => (placed_here (placed case own)).2
-    arms_below := fun case own place => by
-      rcases (well.ctors case.1 case.2).levelOK own with ⟨zero, _⟩ | low
-      · have zero : t.level = .zero := zero
-        rw [zero]; exact fun ν => by simp [Nat.imax]
-      · exact rank_after_each (by simpa [Text.block, field_after_level, PosField.level] using low) place
-    targets := fun case => aims_block (lead_fits (fields case _ _)) (well.ctors case.1 case.2).targetIndices
-    field := fun case place => ((well.ctors case.1 case.2).ordinary place).typeExact
-    below := fun case place => ((well.ctors case.1 case.2).ordinary place).levelOK.symm.imp_right And.right
-    above := well.flags.impredicative }
 end Text
 
 /-! ### What it says, given parameters and what a case holds -/

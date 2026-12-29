@@ -359,7 +359,7 @@ theorem asked_wkN {k : Nat} : (asked text η levels ps motive case).wkN k = aske
   rw [Expr.wkN_eq_subst, asked_subst]; exact congrArg₂ (asked text η levels · · case) (funext fun p => (Expr.wkN_eq_subst _ _).symm) (funext fun s => (Expr.wkN_eq_subst _ _).symm)
 theorem goal_wkN {k : Nat} : (text.claims levels ps into s (kind η levels)).wkN k = text.claims levels (fun p => (ps p).wkN k) into s (kind η levels) := by
   rw [Expr.wkN_eq_subst, claims_subst (type := fun {_} => kind η levels) kind_subst]; exact congrArg (text.claims levels · into s _) (funext fun p => (Expr.wkN_eq_subst _ _).symm)
-theorem liftN_append {k : Nat} : ps.liftN k = Fin.append (fun p => (ps p).wkN k) fun place => .var (place.natAdd n) := funext fun v => by
+theorem liftN_append {k count : Nat} {ps : Subst ζ ℓ count n} : ps.liftN k = Fin.append (fun p => (ps p).wkN k) fun place => .var (place.natAdd n) := funext fun v => by
   induction v using Fin.addCases with
   | left p => rw [Fin.append_left]; exact Subst.liftN_castAdd ..
   | right i => rw [Fin.append_right]; exact Subst.liftN_var ..

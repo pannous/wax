@@ -31,6 +31,7 @@ theorem into_out {f : Fin n → Fin m} (apart : Function.Injective f) : (into f 
   have is : ∃ w, f w = f v := ⟨v, rfl⟩
   change out f (f v) = .var v
   rw [out, dite_eq_left is, apart is.choose_spec]
+theorem out_map {ζ' : Sigs} {within : ζ ≤ ζ'} {f : Fin n → Fin m} : Subst.map within (out f : Subst ζ ℓ m n) = out f := funext fun v => by simp only [Subst.map, out]; split <;> rfl
 /-- It names none but these. -/
 def Only (f : Fin n → Fin m) (e : Expr ζ ℓ m) : Prop := (e.subst (out f)).subst (into f) = e
 theorem Only.of {f : Fin n → Fin m} (apart : Function.Injective f) {e : Expr ζ ℓ n} : Only f (e.subst (into f)) := by
@@ -40,12 +41,12 @@ theorem Only.given {f : Fin n → Fin m} {k ℓ' : Nat} {e : Expr ζ ℓ m} (onl
   have whole : (e{levels}).subst all = (((e.subst (out f)).subst (into f)){levels}).subst all := by rw [only]
   exact ((whole.trans (congrArg (Expr.subst all) (Expr.instL_subst ..))).trans ((Expr.subst_subst ..).trans (congrArg (Expr.subst · _) (funext fun v => (same v).symm)))).symm
 /-- One row and another after it. -/
-def beside {a b c d : Nat} (f : Fin a → Fin c) (g : Fin b → Fin d) : Fin (a + b) → Fin (c + d) := Fin.addCases (fun v => (f v).castAdd d) fun v => (g v).natAdd c
-theorem beside_left {a b c d : Nat} {f : Fin a → Fin c} {g : Fin b → Fin d} (v : Fin a) : beside f g (v.castAdd b) = (f v).castAdd d := Fin.addCases_left v
-theorem beside_right {a b c d : Nat} {f : Fin a → Fin c} {g : Fin b → Fin d} (v : Fin b) : beside f g (v.natAdd a) = (g v).natAdd c := Fin.addCases_right v
-theorem beside_apart {a b c d : Nat} {f : Fin a → Fin c} {g : Fin b → Fin d} (one : Function.Injective f) (other : Function.Injective g) : Function.Injective (beside f g) := fun v w same => by
+def abreast {a b c d : Nat} (f : Fin a → Fin c) (g : Fin b → Fin d) : Fin (a + b) → Fin (c + d) := Fin.addCases (fun v => (f v).castAdd d) fun v => (g v).natAdd c
+theorem abreast_left {a b c d : Nat} {f : Fin a → Fin c} {g : Fin b → Fin d} (v : Fin a) : abreast f g (v.castAdd b) = (f v).castAdd d := Fin.addCases_left v
+theorem abreast_right {a b c d : Nat} {f : Fin a → Fin c} {g : Fin b → Fin d} (v : Fin b) : abreast f g (v.natAdd a) = (g v).natAdd c := Fin.addCases_right v
+theorem abreast_apart {a b c d : Nat} {f : Fin a → Fin c} {g : Fin b → Fin d} (one : Function.Injective f) (other : Function.Injective g) : Function.Injective (abreast f g) := fun v w same => by
   have sides : ∀ (x : Fin c) (y : Fin d), x.castAdd d ≠ y.natAdd c := fun x y is => by have := congrArg Fin.val is; simp only [Fin.val_castAdd, Fin.val_natAdd] at this; have := x.isLt; omega
-  induction v using Fin.addCases <;> induction w using Fin.addCases <;> simp only [beside_left, beside_right] at same
+  induction v using Fin.addCases <;> induction w using Fin.addCases <;> simp only [abreast_left, abreast_right] at same
   · exact congrArg _ (one (Fin.castAdd_injective _ _ same))
   · exact absurd same (sides _ _)
   · exact absurd same.symm (sides _ _)
@@ -81,26 +82,26 @@ theorem Among.typed {f : Fin n → Fin m} (among : Among f Γ Δ) (sane : E ⊢ 
 theorem Among.kept {f : Fin n → Fin m} (among : Among f Γ Δ) (sane : E ⊢ ok) (good : E[Δ] ⊢ ok) {one other type : Expr ζ ℓ m} (only : Only f one) (only' : Only f other) (only'' : Only f type) (same : E[Δ] ⊢ one ≡ other : type) : E[Γ] ⊢ one.subst (out f) ≡ other.subst (out f) : type.subst (out f) := among.typed sane good (by rw [only, only', only'']; exact same)
 /-- Two rows each followed by more, where each type of the one is its type in the other. -/
 theorem Among.more {f : Fin n → Fin m} (among : Among f Γ Δ) {k count : Nat} {A : (v : Fin k) → Expr ζ ℓ (n + v)} {B : (v : Fin count) → Expr ζ ℓ (m + v)} {g : Fin k → Fin count} (early : ∀ v w : Fin k, v < w → g v < g w)
-    (same : ∀ v : Fin k, B (g v) = (A v).subst (into (beside f fun w : Fin v => (⟨g (w.castLE v.isLt.le), early _ v w.isLt⟩ : Fin (g v))))) : Among (beside f g) (Γ ++ Ctx.ofEntries A) (Δ ++ Ctx.ofEntries B) where
-  apart := beside_apart among.apart (StrictMono.injective fun v w => early v w)
+    (same : ∀ v : Fin k, B (g v) = (A v).subst (into (abreast f fun w : Fin v => (⟨g (w.castLE v.isLt.le), early _ v w.isLt⟩ : Fin (g v))))) : Among (abreast f g) (Γ ++ Ctx.ofEntries A) (Δ ++ Ctx.ofEntries B) where
+  apart := abreast_apart among.apart (StrictMono.injective fun v w => early v w)
   get v := by
-    have here {n k : Nat} {Γ : Ctx ζ ℓ 0 n} {A : (v : Fin k) → Expr ζ ℓ (n + v)} (v : Fin k) : (Γ ++ Ctx.ofEntries A).get (v.natAdd n) = (A v).subst (into (beside id fun w : Fin v => w.castLE v.isLt.le)) := by
+    have here {n k : Nat} {Γ : Ctx ζ ℓ 0 n} {A : (v : Fin k) → Expr ζ ℓ (n + v)} (v : Fin k) : (Γ ++ Ctx.ofEntries A).get (v.natAdd n) = (A v).subst (into (abreast id fun w : Fin v => w.castLE v.isLt.le)) := by
       have := Ctx.get_subst_append_right Γ (Ctx.ofEntries A) (fun v => .var (v.castAdd k)) (fun v => .var (v.natAdd n)) v
       rw [show Fin.append (fun v : Fin n => (.var (v.castAdd k) : Expr ζ ℓ (n + k))) (fun v => .var (v.natAdd n)) = Subst.id from Fin.append_castAdd_natAdd (f := Expr.var), Expr.subst_id, Ctx.proj_ofEntries] at this
       rw [this]; congr 1; funext w
       induction w using Fin.addCases with
-      | left w => rw [Fin.append_left, into, beside_left]; rfl
-      | right w => rw [Fin.append_right, into, beside_right]
+      | left w => rw [Fin.append_left, into, abreast_left]; rfl
+      | right w => rw [Fin.append_right, into, abreast_right]
     induction v using Fin.addCases with
     | left v =>
-      rw [beside_left, Ctx.get_append, Ctx.get_append, among.get, Expr.wkN_eq_subst, Expr.wkN_eq_subst, Expr.subst_subst, Expr.subst_subst]
-      exact congrArg (Expr.subst · _) (funext fun w => congrArg Expr.var (beside_left (f := f) (g := g) w).symm)
+      rw [abreast_left, Ctx.get_append, Ctx.get_append, among.get, Expr.wkN_eq_subst, Expr.wkN_eq_subst, Expr.subst_subst, Expr.subst_subst]
+      exact congrArg (Expr.subst · _) (funext fun w => congrArg Expr.var (abreast_left (f := f) (g := g) w).symm)
     | right v =>
-      rw [beside_right, here, here, same, Expr.subst_subst, Expr.subst_subst]
+      rw [abreast_right, here, here, same, Expr.subst_subst, Expr.subst_subst]
       refine congrArg (Expr.subst · _) (funext fun w => congrArg Expr.var ?_)
       induction w using Fin.addCases with
-      | left w => rw [beside_left, beside_left, beside_left]; exact (beside_left (f := f) (g := g) w).symm
-      | right w => rw [beside_right, beside_right, beside_right]; exact (beside_right (f := f) (g := g) _).symm
+      | left w => rw [abreast_left, abreast_left, abreast_left]; exact (abreast_left (f := f) (g := g) w).symm
+      | right w => rw [abreast_right, abreast_right, abreast_right]; exact (abreast_right (f := f) (g := g) _).symm
 #print axioms Among.more
 #print axioms dropped
 end Language.Kernel
