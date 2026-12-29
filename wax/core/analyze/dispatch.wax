@@ -132,7 +132,7 @@ dispatching_named(name: Node, called: Node, counted: list<Signature>, types: lis
 	order = ranked(counted, types, s)
 	dispatch = Dispatch(called, name, order, types, reads)
 	generic = order.filter(definition => generic_place(definition, types, s) != ø)
-	results = dispatch_results(dispatch, s)
+	results = dispatch_results(dispatch, s) + answering(dispatch, s).map(record => ANY_TERM as Term?)
 	if definition_keyed(place_key(name), s) != ø { return dispatching_named(name, called, counted, types, s) }
 	made = dispatcher_made(if generic is empty then name else with_fact(name, OPEN_CHOICES, True), reads, dispatch_body(dispatch, s), results, s)
 	if generic is not empty { s.dispatches.add(dispatch) }
@@ -181,13 +181,13 @@ dispatch_body(dispatch: Dispatch, s: TypingState) as Node := {
 	last = if untested is empty then refusal(dispatch, tested, s) else named_call(text(dispatch.called), untested, reads, dispatch.name, s)
 	tried = tested.map(definition => choice_of(definition, reads, dispatch, s))
 	widened = tested.filter(definition => widened_reads(definition, dispatch, s) != reads).map(definition => choice_of(definition, widened_reads(definition, dispatch, s), dispatch, s))
-	# an object of a class that answers for names and is called with as many values gives its member where no definition takes it (wiki/aspect.md)
-	answering = if untested is empty and types#1 == ANY_TERM then s.records.items.filter(record => text_keyed(record, s) and methods_named(CALL_WORD, record, s).any(method => #method.parameters == #types)) else []
-	members = answering.map(record => Choice([test_of(reads#1, record_term(record), dispatch.name, s)], named_call(text(dispatch.called), dispatch.order, reads, dispatch.name, s)))
+	members = answering(dispatch, s).map(record => Choice([test_of(reads#1, record_term(record), dispatch.name, s)], named_call(text(dispatch.called), dispatch.order, reads, dispatch.name, s)))
 	# an Error no definition takes is raised, with its own message (wiki/Error.md "Errors are values")
 	errors = (1 to #types).filter(at => error_part(types#at) != ø and not taking.any(definition => takes_held(error_part(types#at), definition.parameters#at, s))).map(at => Choice([test_of(reads#at, error_part(types#at)!, dispatch.name, s)], raising(checked_cast(reads#at, error_part(types#at)!), dispatch.name, s)))
 	chained(tried + dispatch.order.flat_map(definition => generic_choices(definition, dispatch, s)) + widened + members + errors, last, dispatch.name)
 }
+# the classes that answer for names and are called with as many values: an object of one gives its member where no definition takes it (wiki/aspect.md)
+answering(dispatch: Dispatch, s: TypingState) as list<Node> := if dispatch.types#1 != ANY_TERM then [] else s.records.items.filter(record => text_keyed(record, s) and methods_named(CALL_WORD, record, s).any(method => #method.parameters == #dispatch.types) and not taking_of(dispatch, s).any(definition => tested_places(definition, dispatch.types, s) == []))
 # a definition called with these values once each fits the type it wants there
 choice_of(definition: Signature, reads: list<Node>, dispatch: Dispatch, s: TypingState) as Choice := {
 	given = (1 to #reads).map(at => if reads#at is If then checked_cast(reads#at, definition.parameters#at!) else reads#at)

@@ -17,3 +17,7 @@ check("a word taking the object comes first", text(held), "remote r")
 entries: any = {k: 1}
 check("a map's own words stay the library's", entries.keys(), ["k"])
 check("and their results keep their type", #entries.keys(), 1)
+# the call has the member's own result, whatever a word of its name gives
+scaled(u: list<float>, v: list<float>): float := (u .* v).sum
+scaled_twice(x: any): text := "${x.scaled(x)}"
+check("a member named like a word that gives a number gives its own value", scaled_twice(Remote("r")), "r.scaled(remote r)")
