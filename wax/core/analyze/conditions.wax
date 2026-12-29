@@ -53,7 +53,8 @@ if_typed(n: Node, condition: Node, then_part: Node, else_part: Node, s: TypingSt
 operand_kept(n: Node, condition: Node, second: Node, s: TypingState, f: TypeFrame) as Node? := {
 	first = typed_form(condition, s, f, ø)
 	if value_type(first) == ø or typed_bool(first) or is_prop(value_type(first)) { return ø }
-	kept = if path_key(first) != ø then [first] else held_value(first, s)
+	# typed with the block it is in, which binds it
+	kept = if path_key(first) != ø then [first] else held_value(first, s, ø)
 	refitted(Block(kept.take(#kept - 1) + [refitted(If(kept.last, second, kept.last), n)]), n)
 }
 known_arm(tested: Node) as int? := match tested {
@@ -209,7 +210,7 @@ type_test_typed(n: Node, arguments: list, s: TypingState, f: TypeFrame) as Node 
 		# A subtype's condition tests only a value its parent takes: `65 is char` is no because an int is not a text.
 		if subset_condition(written) != ø and conversion(base_or_self(value_type(given)), narrowed_type(written), s) == ø { return known_tested(given, no, n, s, f) }
 		tested_as = (reads: list<Node>) => typed_form(narrowing_test(with_fact(reads#1, Fact.TypedHole, True), written, n, s), s, f, ø)
-		return if tested_twice(given, written) then held_once([given], s, tested_as) else tested_as([given])
+		return if tested_twice(given, written) then held_once([given], s, f, tested_as) else tested_as([given])
 	}
 	if is_bound(tested, DefinitionKind.Case) {
 		return typed_form(placed_like(Case(subject, [Arm(tested, True), Arm(symbol(WILDCARD), False)]), n), s, f, ø)
@@ -247,7 +248,7 @@ asked_when_run(wanted: Term, type: Term, records: Records) as bool := type != wa
 /* whether a value made another type's by a word is itself again, read back by its own type's word, `int(float(x)) == x`;
    no where the read back raises, `int(float(2^63 - 1))` (wiki/subtype.md), the value tested computed once, outside the catch */
 read_back(typed: Node, word: text, given: Term, at: Node, s: TypingState, f: TypeFrame) as Node := {
-	kept = held_value(typed, s)
+	kept = held_value(typed, s, f)
 	back = word_called(at, EQUALITY_WORD, [word_called(at, type_word(given), [word_called(at, word, [kept#2], ø, s, f)], ø, s, f), kept#2], ø, s, f)
 	ignored = identified(with_binding(placed_like(symbol(WILDCARD), at), DefinitionKind.Parameter), s.ids)
 	tested = typed_form(placed_like(Try(with_fact(back, Fact.TypedHole, True), placed_like(Fn(List([with_fact(ignored, DEFINED_AT, ignored)], Round, Comma), False), at)), at), s, f, BOOL_TERM)

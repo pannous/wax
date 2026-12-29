@@ -156,6 +156,17 @@ check("a law is never proved of the value a name had before a value gave it a ne
 LEFT_ROUND := ["y = half(n) ?? break", "y = half(n) ?? continue", "y = if n == 123457 then { break } else 7", "y = 1 + (if n == 123457 then { break } else 7)"]
 left_round(value: text): text := verified("left_round", "half(n: int): int? := if n == 123457 then ø else 7\nf(n: int): int := { s = 0; for i in 1 to 2 { ${value}; s = s + 1 }; s }\nlaw kept(n: int): f(n) == 2")
 check("a law is never proved of a round a value may leave as if it never did", LEFT_ROUND.filter(value => not unproved(left_round(value), "kept")), [])
+# the same where the value is held once for a test that reads it twice
+UNDER_TEN := "type under_ten = nat where it < 10\nnext(n: int): int := n + 1\n"
+held_kept(function: text, kept: text): text := verified("held_acts", UNDER_TEN + "f(n: int): int := ${function}\nlaw kept(n: int): f(n) == ${kept}")
+HELD_ACTS := [
+	"y = next(if n == 123457 then { x = x + 1; 6 } else 6) is under_ten; x + 7",
+	"y = (if n == 123457 then { x = x + 1; next(6) } else 7) is under_ten and n > 0; x + 7",
+	"(if next(if n == 123457 then { x = x + 1; 6 } else 6) is under_ten then 7 else 0) + x",
+]
+check("a law is never proved of the value a name had before a held value gave it a new one", HELD_ACTS.filter(body => not unproved(held_kept("{ x = n; ${body} }", "n + 7"), "kept")), [])
+check("a law is never proved of a round a held value may leave as if it never did", ["break", "continue"].filter(left => not unproved(held_kept("{ s = 0; for i in 1 to 2 { y = (if n == 123457 then { ${left} } else next(6)) is under_ten; s = s + 1 }; s }", "2"), "kept")), [])
+check("a law of a function whose held value acts on nothing is proved", held_kept("{ x = n; y = next(6) is under_ten; x + 7 }", "n + 7"), "kept: Proved")
 check("a law of a function a let's value may return from is proved", verified("let_returns", "half(n: int): int? := if n == 123457 then ø else 7\nf(n: int): int := { y = half(n) ?? return 5; 3 }\nlaw returned: f(123457) == 5"), "returned: Proved")
 check("a law of a name a value gave a new value holds as the function runs", verified("given_anew", "f(n: int): int := { x = n; y = if n > 2 then { x = x + 1; 7 } else 7; x + y }\nlaw anew: f(4) == 12").contains("FAILED"), no)
 check("a law of a name a choice gives a new value as its statement is proved", verified("choice_anew", "f(n: int): int := { x = n; if n == 123457 { x = x + 1 }; x + 7 }\nlaw anew(n: int): f(n) == (if n == 123457 then n + 8 else n + 7)"), "anew: Proved")

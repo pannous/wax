@@ -111,7 +111,7 @@ met(n: Node, typed: list, ends: list<list<Bound>>, entry: list<Bound>, s: Typing
 			joined = joined_all(types, s) ?? any_joined(name, types, n, s)
 			target = definers.find(definer => definer_type(name, definer, s, f) == joined) ?? met_definer(name, n, joined, s, f)
 			for at in finishing.filter(at => place_key(definer_in(name, ends#at)) != place_key(target)) {
-				typed#at = ended(typed#at, copied(name, definer_in(name, ends#at), target, joined, s, f, n), s, expected)
+				typed#at = ended(typed#at, copied(name, definer_in(name, ends#at), target, joined, s, f, n), s, f, expected)
 			}
 			bound_to(name, target, f)
 		}
@@ -141,32 +141,33 @@ copied(name: Node, from: Node, to: Node, type: Term, s: TypingState, f: TypeFram
 }
 /* A statement ends a part while keeping its value: an Arm keeps its result, and a part whose value may be wanted holds
    it while the statement runs. */
-ended(part: Node, statement: Node, s: TypingState, expected: Term?) as Node := match part {
-	Arm(pattern, result) => refitted(Arm(pattern, ended(result, statement, s, expected)), part)
+ended(part: Node, statement: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := match part {
+	Arm(pattern, result) => refitted(Arm(pattern, ended(result, statement, s, f, expected)), part)
 	_ => {
 		if expected == EMPTY_TERM or not gives_value(part) {
 			return with_type_of(placed_like(Block([part, statement]), part), EMPTY_TERM)
 		}
-		kept = held_value(part, s)
+		kept = held_value(part, s, f)
 		typed_like(placed_like(Block([kept#1, statement, kept#2]), part), kept#2)
 	}
 }
 /* A value held in its own local is computed once even if code reads it more than once: the statement gives the
    local the value, then the local is read. */
-held_value(part: Node, s: TypingState) as list<Node> := {
-	held = held_name(part, s)
+held_value(part: Node, s: TypingState, f: TypeFrame?) as list<Node> := {
 	type = value_type(part)!
-	[with_type_of(placed_like(Set(with_name_fact(held, TYPE, type_fact(type)), part), part), type), with_type_of(held, type)]
+	named = with_name_fact(held_name(part, s), TYPE, type_fact(type))
+	held = if f == ø then named else with_binder_made(named, part, s, f!)
+	[with_type_of(placed_like(Set(held, part), part), type), with_type_of(held, type)]
 }
 # code taking these values where a condition reads one again, `span(first(), 3)` of `high: int where it > low`
-taking_once(given: list<Node>, conditions: list<Term?>, s: TypingState, taking: (list<Node>) -> Node) as Node := if conditions.any(reads_others) then held_once(given, s, taking) else taking(given)
+taking_once(given: list<Node>, conditions: list<Term?>, s: TypingState, f: TypeFrame, taking: (list<Node>) -> Node) as Node := if conditions.any(reads_others) then held_once(given, s, f, taking) else taking(given)
 # code that may read these values more than once, `first() is index`: each but a path or a number held before it
-held_once(given: list<Node>, s: TypingState, taking: (list<Node>) -> Node) as Node := {
-	kept = given.map(each => if path_key(each) != ø or each is Number then [each] else held_value(each, s))
+held_once(given: list<Node>, s: TypingState, f: TypeFrame, taking: (list<Node>) -> Node) as Node := scoped(f, () => {
+	kept = given.map(each => if path_key(each) != ø or each is Number then [each] else held_value(each, s, f))
 	made = taking(kept.map(each => each.last))
 	before = kept.flat_map(each => each.take(#each - 1))
 	if before is empty then made else typed_like(placed_like(Block(before + [made]), made), made)
-}
+})
 HELD_PART := "held_part"
 # A local is placed at the part and defined where it is first set.
 held_name(part: Node, s: TypingState) as Node := {
@@ -192,7 +193,7 @@ looped(body: Node, known: list<Finding>, s: TypingState, f: TypeFrame) as Node :
 		before = definer_in(bound.name, entry)
 		type = definer_type(bound.name, before, s, f)
 		late = definer_type(bound.name, bound.definer, s, f)
-		if late == type { typed = ended(typed, copied(bound.name, bound.definer, before, type, s, f, bound.definer), s, EMPTY_TERM) } else if not widened(bound.name, [type, late], bound.definer, s) { refused(bound.definer, "${bound.name} is given a value of another type in this loop than it holds before it: give it that type before the loop, or use another name") }
+		if late == type { typed = ended(typed, copied(bound.name, bound.definer, before, type, s, f, bound.definer), s, f, EMPTY_TERM) } else if not widened(bound.name, [type, late], bound.definer, s) { refused(bound.definer, "${bound.name} is given a value of another type in this loop than it holds before it: give it that type before the loop, or use another name") }
 	}
 	typed
 }

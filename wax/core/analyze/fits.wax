@@ -435,7 +435,7 @@ converted(n: Node, wanted: Term, s: TypingState, at: Node, place: text, f: TypeF
 	# a base's value held enters a subtype by the steps any other takes, so its condition is checked: the parent, the subtype, an optional of it
 	cast = held => if subset_condition(inner) == ø then checked_cast(held, wanted) else with_type_of(placed_like(If(termed(boxed_tested(held, parent_type(inner), held), s, f), [narrowed_type(inner)!, inner, wanted].fold(held, (value, type) => converted(value, type, s, at, place, f, before)), termed(checked_cast(held, wanted), s, f)), held), wanted)
 	if path_key(n) != ø or subset_condition(inner) == ø and readers_of(wanted, s) is empty { return tested_reads(n, wanted, cast(n), n, s, f) }
-	kept = held_value(n, s)
+	kept = held_value(n, s, f)
 	with_type_of(placed_like(Block([kept#1, tested_reads(kept#2, wanted, cast(kept#2), n, s, f)]), n), wanted)
 }
 /* whether a value is built by the case whose shape is wanted, `Circle(2)` where a Circle is: of that shape as it is

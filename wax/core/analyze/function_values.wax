@@ -109,7 +109,7 @@ typed_call_through(n: Node, called: Node, arguments: list, parts: FunctionType, 
 	}
 	typed = (1 to #arguments).map(at => typed_form(arguments#at, s, f, parts.parameters#at))
 	globals_set([ANY_GLOBAL], s, f)
-	taking_once(typed, parts.parameters, s, given => {
+	taking_once(typed, parts.parameters, s, f, given => {
 		taken = (1 to #given).map(at => converted(given#at, parts.parameters#at, s, arguments#at, FUNCTION_TAKES, f, earlier(parts.parameters#at, parts.names, given)))
 		with_type_of(refitted(Call(called, taken), n), parts.result)
 	})
@@ -154,7 +154,7 @@ function_converted(n: Node, wanted: Term, s: TypingState, f: TypeFrame?) as Node
 	if tails != ø { return with_type_of(tails!, filled(s.el, wanted)) }
 	# only a name or a lambda is emitted of a function type: what any other code gives, `add(2)`, is held first
 	if not (n is symbol or n is Fn) {
-		kept = held_value(n, s)
+		kept = held_value(n, s, f)
 		return with_type_of(placed_like(Block([kept#1, function_converted(kept#2, wanted, s, f)]), n), filled(s.el, wanted))
 	}
 	own = value_type(n)!
