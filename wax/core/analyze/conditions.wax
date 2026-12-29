@@ -260,7 +260,7 @@ conformers(class: Term, s: TypingState) as list<Term> := s.records.items.filter(
 # A test answered at compile time still runs the tested value for its effects.
 known_tested(typed: Node, holds: bool, n: Node, s: TypingState, f: TypeFrame) as Node := {
 	known = typed_form(if holds then True else False, s, f, ø)
-	with_type_of(placed_like(Block([with_fact(typed, DERIVED, True), known]), n), value_type(known))
+	with_type_of(placed_like(Block([typed, known]), n), value_type(known))
 }
 # The test checks the type of a value held by an any when the program runs.
 boxed_tested(held: Node, type: Term, at: Node) as Node := with_fact(with_type_of(placed_like(Prim(symbol(text(BoxedTest)), [held]), at), BOOL_TERM), TESTED, type_fact(type))

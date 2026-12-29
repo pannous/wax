@@ -128,32 +128,37 @@ effects_written(s: TypingState, statements: list) := {
 }
 # the calls before a block's last statement that only compute a value, which nothing uses (wiki/mutable.md)
 unused_values(body: Node, x: Joining) as list<Node> := nodes_in(body).flat_map(block => match block {
+	# a type test decided while typing runs the tested value first (conditions.wax known_tested)
+	Block([tested, True]) => []
+	Block([tested, False]) => []
 	Block(statements) => statements.take(max(#statements - 1, 0)).filter(statement => only_computes(statement, x))
 	_ => []
 })
 # whether a statement is a call the program wrote giving a value and doing nothing else, calling no function value it cannot see into
 only_computes(n: Node, x: Joining) as bool := {
 	type = value_type(n) ?? return no
-	written = match unwrapped(n) { Call(called, arguments) => not (has_fact(n, DERIVED) or has_fact(called, DERIVED)); _ => no }
+	written = match unwrapped(n) { Call(called, arguments) => not has_fact(called, DERIVED); _ => no }
 	if not written or type == EMPTY_TERM or in_prop(type) { return no }
 	own = Own()
 	effects_in(n, no, own, x)
-	unseen = nodes_in(n).any(part => (part is Fn or is_function_type(value_type(part))) and functions_meant(part, x) is empty)
+	unseen = nodes_in(n).any(part => is_function_type(value_type(part)) and not is_seen(part, x))
 	effects = own.effects + own.calls.flat_map(call => shown_of(call.key, x).filter(effect => not (call.caught and effect == Effect.Fail)))
 	not unseen and own.assigned is empty and own.loops is empty and effects.all(effect => effect == Effect.Allocation)
 }
-# the typed functions a function value is, none where only the running program knows
-functions_meant(n: Node, x: Joining) as list<text> := {
-	if n is Fn { return lambda_keys(n, x.s).flat_map(key => instances_named(key, x)) }
-	instances_named(callee_key(fact_of(n, DEFINED_AT) ?? (return []), x), x)
+# whether a function value is one written in place or a name of functions typed here, whose effects are known
+is_seen(n: Node, x: Joining) as bool := match n {
+	Fn(parameters, body) => yes
+	Symbol(name) => instances_named(callee_key(fact_of(n, DEFINED_AT) ?? (return no), x), x) is not empty
+	_ => no
 }
 # the repair of an unused value in the line's own words: a new value of the variable it is made from, or a comparison
 repair_said(n: Node) as text := match unwrapped(n) {
-	Call(called, arguments) => if arguments is empty then "" else {
-		held = arguments#1
+	Call(called, arguments) => {
+		if arguments is empty or not arguments#1 is Symbol { return "" }
+		held = text(arguments#1)
 		line = written_line(n) ?? ""
 		if line.starts_with("${held} == ") { ", did you mean ${line.replace("==", "=")}" }
-		else if not line.starts_with("${held}.") or value_type(held) != value_type(n) { "" }
+		else if not line.starts_with("${held}.") or value_type(arguments#1) != value_type(n) { "" }
 		else { ", did you mean ${held} = ${line}" + if #arguments > 1 or line.contains(" ") then "" else " or ${line.replace("()", "")}!" }
 	}
 	_ => ""
@@ -362,7 +367,7 @@ settled_of(key: text, x: Joining) as Own := {
    node brings itself: its operation's, a loop's, a global variable's, a block's sharing the program's variables,
    `global y` */
 effects_in(n: Node, caught: bool, own: Own, x: Joining) := match n {
-	Fn(parameters, body) => for key in functions_meant(n, x) {
+	Fn(parameters, body) => for key in lambda_keys(n, x.s).flat_map(lambda => instances_named(lambda, x)) {
 		value_given(key, caught, own, x)
 	}
 	Define(name, parameters, body) => ø
@@ -429,7 +434,7 @@ effects_in(n: Node, caught: bool, own: Own, x: Joining) := match n {
 				Get(subject, key) => written_into(subject, caught, own, x, no)
 				_ => {
 					# a block given to a function writes the program's variable with no `global` declared
-					if is_bound(place, Global) { added_once(own.globals, place_key(defined_at(place))) }
+					if is_bound(place, Global) { added_once(own.globals, local_key(declared_name(place))) }
 					if is_bound(place, Capture) then effect_added(Effect.State, caught, own) else local_set(place, value, own, x)
 				}
 			}
