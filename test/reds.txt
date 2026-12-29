@@ -137,15 +137,10 @@ wax/test_theory_verify_wanted.wax: a level may be one above a named level
 wax/test_effects.wax: a function changing a list it made itself stays pure
 test_effects_wanted.wax: ! Pure stands in the signature after the result type
 test_effects_wanted.wax: doubled_purely(x): int ! Pure := x * 2
-test_indexing_wanted.wax: a declared index holds the value counted its way
-test_indexing_wanted.wax: a position meeting brackets is converted to an index
-[Darwin] test_indexing_wanted.wax: a range of positions takes a slice
 test_indexing_wanted.wax: a wanted index makes find count from 0
 test_indexing_wanted.wax: a wanted position makes find count from 1
-test_indexing_wanted.wax: arithmetic keeps a position a position
 test_indexing_wanted.wax: index i = find "b" in: "abc"
 test_indexing_wanted.wax: position p = find "b" in: "abc"
-[Darwin] test_indexing_wanted.wax: … is a range too
 wax/test_indexing_wanted.wax: an untyped find is an ambiguity error naming both readings
 wax/test_operators_wanted.wax: format brackets the reading taken inside a call's brackets once
 test_R_wanted.wax: c gathers its arguments into a list
