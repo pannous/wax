@@ -183,7 +183,8 @@ cases_missing(rows: list<list<Node>>, types: list<Term>, member: Term, s: Typing
 		fields = case_of(id, member, facts).fields
 		inner = unmatched(rows.filter(row => fits_any(row#1) or pattern_constructor(row#1) == id).map(row => case_opened(row, #fields)), fields + types[1 ..], s)
 		if inner != ø {
-			return [if fields is empty then symbol(case.name) else Call(symbol(case.name), inner[.. #fields])] + inner[#fields ..]
+			word = symbol(key_word(case.name).split(".").last)
+			return [if fields is empty then word else Call(word, inner[.. #fields])] + inner[#fields ..]
 		}
 	}
 	ø
