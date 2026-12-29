@@ -27,10 +27,10 @@ captures_loaded(form: Define, parameters: list<Node>, p: Emission, f: Frame) as 
 captured_layouts(parts: list<Term>, p: Emission) as list<list<int>> := parts.map(capture => known_layout(capture, p))
 /* A function value of a signature, `(int) -> int`, chosen at run time, holds a reference to its function and what it
    captures. A value of its own type holds its captures in a struct and calls its function directly. A function's name
-   captures nothing when used as a value. */
+   captures nothing when used as a value, so every place naming it reads the one value built at the start. */
 function_value_code(form: Node, p: Emission, f: Frame) as Code := {
-	if function_parts(type_of(form)) != ø { return signature_value_code(form, p, f) }
-	Code(layout(form, p), captures_made(form, type_of(form), p, f))
+	value = if function_parts(type_of(form)) != ø then signature_value_code(form, p, f) else Code(layout(form, p), captures_made(form, type_of(form), p, f))
+	if names_function(form) and p.m.memory == ø then constant_global(value, p) else value
 }
 # what a function value captures, in a new struct of its own type's, in the memory at a new address
 captures_made(form: Node, own: Term, p: Emission, f: Frame) as list<int> := {
