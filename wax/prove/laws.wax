@@ -278,13 +278,7 @@ refused_over(why: text, assumed: text?) as text := why + (if assumed == ø then 
 /* the first function a body calls, typed or as written where typing refused it (found by its name), whose instance
    the kernel only assumes, by its written name and its effects, `pure_looking (State)`: why the kernel leaves a law over it to the run; a pure one is assumed for what it calls,
    which is named instead */
-assumed_callee(e: Environment, body: Node, effects: map<text, text>, bodies: map<text, Node>, seen: list<text> = [], written: bool = no) as text? := {
-	for n in nodes_in(body) {
-		found = callee_assumed(e, n, effects, bodies, seen, written)
-		if found != ø { return found }
-	}
-	ø
-}
+assumed_callee(e: Environment, body: Node, effects: map<text, text>, bodies: map<text, Node>, seen: list<text> = [], written: bool = no) as text? := nodes_in(body).first_given(n => callee_assumed(e, n, effects, bodies, seen, written))
 callee_assumed(e: Environment, n: Node, effects: map<text, text>, bodies: map<text, Node>, seen: list<text>, written: bool) as text? := {
 	# a call's function, or in a statement as written, before typing (one typing refused), a word naming a function
 	called = match n { Call(called, arguments) => called; _ => if written and unwrapped(n) is Symbol then n else return ø }

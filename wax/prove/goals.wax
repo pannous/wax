@@ -28,6 +28,14 @@ class Goal {
 	depth: int = 0
 	proof: Term? = ø
 }
+# what the function gives for the first item it gives a value for, the items after it not tried; ø when for none
+first_given(xs: list<T>, found: (T) -> U?) as U? := {
+	for x in xs {
+		value = found(x)
+		if value is not ø { return value }
+	}
+	ø
+}
 # Return the proofs carried by values a term reads from subsets, `proj2 n` of `proj1 n`: each meets its condition.
 carried_proofs(t: Term) as list<Term> := {
 	read = subset_value(t)
