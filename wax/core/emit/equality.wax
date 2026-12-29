@@ -81,17 +81,13 @@ fields_compared(record: Record, case: Node, p: Emission) as list<int> := {
 	compared = (1 to #fields).flat_map(field_pair)
 	tag_in(0, p) + i32_const(declared_tag(case, p)) + I32_EQ + if_block(compared)
 }
-# Two instances of a class are equal when each field is equal. Locals 0 and 1 hold the instances.
+/* Two instances of a class are equal when each field is equal. Locals 0 and 1 hold the instances: structs, whose field 0
+   is the class's tag, as two classes of one shape share a struct type, or addresses in the memory, of no tag. */
 records_compared(record: Record, p: Emission) as function := () => {
-	at = [struct_of(record, p.m, p.records)]
-	# Field 0 holds the class's tag: two classes of one shape share a struct type.
-	field_value = (local, field) => local_get(local) + instruction(STRUCT_GET, at + [field])
-	field_equality = field => {
-		if field == 0 then I32_EQ
-		else type_equality(field_declared(fields_of(record)#field, record), p)
-	}
-	field_compared = field => pair_compared(local => field_value(local, field), field_equality(field))
-	Compared([], (0 to #fields_of(record)).flat_map(field_compared))
+	compared = (field, read) => pair_compared(read, type_equality(field_declared(fields_of(record)#field, record), p))
+	if p.m.memory != ø { return Compared([], (1 to #fields_of(record)).flat_map(field => compared(field, local => field_read(local_get(local), record_layouts(record, p), field)))) }
+	field_value = field => local => local_get(local) + instruction(STRUCT_GET, [struct_of(record, p.m, p.records), field])
+	Compared([], pair_compared(field_value(0), I32_EQ) + (1 to #fields_of(record)).flat_map(field => compared(field, field_value(field))))
 }
 # a list's items compared; a reference may be ø, as list<text> and list<text?> have one layout, all that an any tells
 item_equality(item: Term, p: Emission) as list<int> := {

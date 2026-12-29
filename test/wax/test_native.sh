@@ -30,6 +30,12 @@ while n < 5 {
 	if n > 2 { k = k + 1 }
 }
 exit(k)' >/dev/null; echo $?)" "3"
+# two instances compare field by field (wiki/equality.md)
+check "a native program compares two instances" "$(native_ran instances 'class Point { x: int; name: text; next: Point? }
+print Point(1, "a", ø) == Point(1, "a", ø)
+print Point(1, "a", ø) == Point(1, "b", ø)
+print Point(1, "a", Point(2, "b", ø)) == Point(1, "a", Point(2, "b", ø))
+print Point(1, "a", Point(2, "b", ø)) == Point(1, "a", Point(3, "b", ø))')" $'yes\nno\nyes\nno'
 # the run's end, the program's `finished()`, which `on exit`, events and timers export (lib/events.wax): after a run that
 # went well, its exit(0) too, never after a failure
 finished_ran() {
