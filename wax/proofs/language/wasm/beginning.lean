@@ -42,7 +42,9 @@ theorem program_began : Began (left one other).1 (left one other).2 module.progr
   texts made is := by cases (is.symm.trans (by rfl : module.program.places.spelling = some spelling)); computed
   few := by computed
   spelled := by computed
-  built := by computed
+  cases := by computed
+  functions := by computed
+  alone := by computed
   within made is := by cases (is.symm.trans (by rfl : module.program.places.spelling = some spelling)); computed
   literals := by computed
   base := by computed
@@ -53,7 +55,9 @@ theorem runtime_began : Began (left one other).1 (left one other).2 module.runti
   texts made is := by cases (is.symm.trans (by rfl : module.runtime.places.spelling = some spelling)); computed
   few := by computed
   spelled := by computed
-  built := by computed
+  cases := by computed
+  functions := by computed
+  alone := by computed
   within made is := by cases (is.symm.trans (by rfl : module.runtime.places.spelling = some spelling)); computed
   literals := by computed
   base := by computed

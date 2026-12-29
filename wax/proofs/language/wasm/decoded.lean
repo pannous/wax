@@ -55,7 +55,7 @@ instance : ToExpr instr := { toTypeExpr := mkConst ``instr, toExpr := quoted }
 quotes local_ func
 
 
-quotes Language.Wasm.Ty Language.Wasm.Signature Language.Wasm.Shape Language.Wasm.Class Language.Wasm.Literal Language.Wasm.Listing Language.Wasm.Closure Language.Wasm.Kind
+quotes Language.Wasm.Ty Language.Wasm.Signature Language.Wasm.Shape Language.Wasm.Class Language.Wasm.Literal Language.Wasm.Prebuilt Language.Wasm.Listing Language.Wasm.Closure Language.Wasm.Kind
 
 namespace Language.Wasm
 open Language.Forms (Program Case)
@@ -172,16 +172,20 @@ partial def everywhere (found : List instr → Option α) : List instr → List 
     | .IF _ one other => everywhere found one ++ everywhere found other
     | .BLOCK _ inside | .LOOP _ inside | .TRY_TABLE _ _ inside => everywhere found inside
     | _ => []) ++ everywhere found rest
-/-- The place in the table that a function's value is made of. -/
-def slotMade : List instr → Option Nat
+/-- The globals a module's start fills with functions that keep nothing, each with its place in the table. -/
+def functionsBuilt (m : module_) : List (Nat × globalidx) := m.funcs.flatMap fun f => everywhere
+  (fun | .GLOBAL_GET _ :: .CONST (.I32 n) :: .BINOP (.inn .I32) (.int .ADD) :: .REF_NULL _ :: .STRUCT_NEW _ :: .GLOBAL_SET x :: _ => some (n.toBitVec.toNat, x) | _ => none) f.body
+/-- The place in the table that a function's value is made of, here or by the start. -/
+def slotMade (built : List (Nat × globalidx)) : List instr → Option Nat
   | .GLOBAL_GET _ :: .CONST (.I32 n) :: .BINOP (.inn .I32) (.int .ADD) :: _ => some n.toBitVec.toNat
+  | .GLOBAL_GET x :: _ => (built.find? (·.2 = x)).map (·.1)
   | _ => none
 /-- The functions that may run where these are called: those their code calls by name, and those it makes a value of, by what stands in the table. -/
-partial def reached (body : funcidx → Option func) (tabled : List funcidx) (there : List funcidx) : List funcidx → List funcidx
+partial def reached (body : funcidx → Option func) (slot : List instr → Option Nat) (tabled : List funcidx) (there : List funcidx) : List funcidx → List funcidx
   | [] => there
-  | x :: rest => if there.contains x then reached body tabled there rest else
+  | x :: rest => if there.contains x then reached body slot tabled there rest else
     let code := ((body x).map (·.body)).getD []
-    reached body tabled (x :: there) (everywhere (fun | .CALL x :: _ | .RETURN_CALL x :: _ => some x | code => (slotMade code).bind (tabled[·]?)) code ++ rest)
+    reached body slot tabled (x :: there) (everywhere (fun | .CALL x :: _ | .RETURN_CALL x :: _ => some x | code => (slot code).bind (tabled[·]?)) code ++ rest)
 /-- The entries among all that are marked so. -/
 def standing (among : List Bool) (entries : List Entry) : List Entry := (among.zip entries).filterMap fun (stands, entry) => if stands then some entry else none
 
@@ -360,7 +364,7 @@ def casesOf (m : module_) (cases : List Case) (lists : List (String × Listing))
 
 /-- The globals a module's start fills with cases of written parts: each a tag, its parts and the struct made of them. A part is a word, a
     text of its own or a text made in place. -/
-def builtOf (m : module_) (texts : List (String × globalidx)) (cases : List (String × Shape)) : List ((String × List Literal) × globalidx) := (m.funcs.map fun f => stored f.body).flatten
+def builtOf (m : module_) (texts : List (String × globalidx)) (cases : List (String × Shape)) : List (Prebuilt × globalidx) := (m.funcs.map fun f => stored f.body).flatten
 where
   written : List Ty → List instr → Option (List Literal × List instr)
     | [], rest => some ([], rest)
@@ -372,10 +376,10 @@ where
       let t ← String.fromUTF8? ⟨(← m.datas[data.toNat]?).bytes.toArray⟩
       (written types rest).map fun (parts, rest) => (.text t :: parts, rest)
     | _, _ => none
-  stored : List instr → List ((String × List Literal) × globalidx)
+  stored : List instr → List (Prebuilt × globalidx)
     | .CONST (.I32 tag) :: rest => (match cases.find? (·.2.tag = tag) with
       | some (word, made) => match written made.parts rest with
-        | some (parts, .STRUCT_NEW place :: .GLOBAL_SET x :: _) => if place = made.place then [((word, parts), x)] else []
+        | some (parts, .STRUCT_NEW place :: .GLOBAL_SET x :: _) => if place = made.place then [(.case word parts, x)] else []
         | _ => []
       | none => []) ++ stored rest
     | _ :: rest => stored rest
@@ -600,6 +604,7 @@ elab "compiled_functions " name:ident file:str : command => do
   let places : Places := { places with wants := program.functions.filterMap fun f => match wantedIn program places named f with | [] => none | types => some (f.key, types) }
   /- the functions used as values: what stands in the table for one says in its name for which; of several of one name the first that is right -/
   let tabled := tabledOf m
+  let functions_built := functionsBuilt m
   let body (x : funcidx) : Option func := m.funcs[x.toNat - taken]?
   let adapters := tabled.zipIdx.filterMap fun (x, slot) => do return (withoutPlaces (← (functionNames bytes).lookup x.toNat), slot, x, ← body x)
   let used := (program.functions.flatMap fun f => closedIn f.body).eraseDups
@@ -637,7 +642,7 @@ elab "compiled_functions " name:ident file:str : command => do
     let placed := placed.drop before ++ placed.take before
     /- and the code around it, where that has a name of its own, says its place in the table -/
     let around := (program.functions.filter fun f => (closedIn f.body).any (·.1 = key)).flatMap fun f => (names.filter (·.1 = inForms f.key)).filterMap fun (_, place) => m.funcs[place - taken]?
-    let placing (slot : Option Nat) : Bool := around.any fun f => (everywhere slotMade f.body).any (slot = some ·)
+    let placing (slot : Option Nat) : Bool := around.any fun f => (everywhere (slotMade functions_built) f.body).any (slot = some ·)
     return placed.filter (placing ·.1.2.slot) ++ placed.filter (!placing ·.1.2.slot) ++ near) : Option (List Found)).getD []
   /- the kinds only a parameter or a field names: their function's type is the one that takes and gives the same after the function itself -/
   let same_type (one other : valtype) : Bool := match one, other with
@@ -656,7 +661,7 @@ elab "compiled_functions " name:ident file:str : command => do
     return (kind, ⟨takes.map (·.1), gives.1, UInt32.ofNat place⟩)
   let candidates := (used.map fun (key, names) => known key names).filter (!·.isEmpty)
   let closed (chosen : List Found) : Places × List Entry :=
-    ({ places with closures := chosen.map (·.1), kinds := (chosen.filterMap (·.2.1) ++ kinds_named).eraseDups }, all ++ helpers ++ chosen.flatMap (·.2.2))
+    ({ places with closures := chosen.map (·.1), built := places.built ++ functions_built.flatMap fun (slot, x) => (chosen.filter fun one => one.1.2.slot = some slot ∧ one.1.2.captured.isEmpty).map fun one => (.function one.1.1, x), kinds := (chosen.filterMap (·.2.1) ++ kinds_named).eraseDups }, all ++ helpers ++ chosen.flatMap (·.2.2))
   /- one that keeps another is right only beside the right one of that: as many rounds as change something -/
   let rec settled (fuel : Nat) (chosen : List Found) : List Found := match fuel with
     | 0 => chosen
@@ -688,7 +693,7 @@ elab "compiled_functions " name:ident file:str : command => do
     /- the two halves of a module that keeps big ints: the runtime, which is what its slow words and the reading of a number's digits call, with the variables and constants that code reads, and the program -/
     let slows := [Row.below, .not_above, .above, .not_below, .sum, .difference, .product, .quotient, .remainder].map places.slow ++ places.digits.toList
     if slows.all fun x => entries.any fun (_, signature, _) => signature.place = x then
-      let runs := reached (fun x => m.funcs[x.toNat - taken]?) (tabledOf m) [] slows
+      let runs := reached (fun x => m.funcs[x.toNat - taken]?) (slotMade functions_built) tabled [] slows
       let reads := (runs.filterMap fun x => m.funcs[x.toNat - taken]?).flatMap fun f => everywhere (fun | .GLOBAL_GET x :: _ => some x | _ => none) f.body
       let all_entries := entries
       let half (part : Name) (runtime : Bool) := do

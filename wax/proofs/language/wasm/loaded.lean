@@ -235,9 +235,9 @@ theorem Half.serves {numbers : layout.Numbers mine other functions first} (half 
 theorem Half.alike {one two : layout.Numbers mine other functions first} (same : one.holds = two.holds) (half : layout.Half one m places) : layout.Half two m places where
   named := ⟨half.named.kept, half.named.shared, half.named.spelling, half.named.unfilled, half.named.cases, half.named.classes, half.named.lists, half.named.closures, half.named.closing, half.named.boxes⟩
   shaped := ⟨half.shaped.spelled, half.shaped.typed, half.shaped.listed, half.shaped.closed, half.shaped.keeps, half.shaped.kinds, half.shaped.boxed⟩
-  starts := { half.starts with built := fun word parts x known =>
-    let ⟨address, kept, a, b, c, d⟩ := half.starts.built word parts x known
-    ⟨address, kept, a, b, c, fun made is => stands_alike same (d made is)⟩ }
+  starts := { half.starts with built := fun one x known =>
+    let ⟨address, kept, a, b, c, d⟩ := half.starts.built one x known
+    ⟨address, kept, a, b, c, fun type is => stands_alike same (d type is)⟩ }
   tag := half.tag
   raising := half.raising
   catching := half.catching

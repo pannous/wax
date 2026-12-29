@@ -463,8 +463,8 @@ def Outward (functions : Array funcinst) (m : moduleinst) (places : Places) : Pr
 /-- What the module's start puts at its places, in globals neither half writes. -/
 structure Starts (numbers : layout.Numbers mine other functions first) (m : moduleinst) (places : Places) : Prop where
   texts : ∀ t x, places.texts.lookup t = some x → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ (¬ mine.has address ∧ ¬ other.has address) ∧ first.GLOBALS[address]? = some kept ∧ layout.spells first kept.VALUE t
-  built : ∀ word parts x, places.built.lookup (word, parts) = some x → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ (¬ mine.has address ∧ ¬ other.has address) ∧ first.GLOBALS[address]? = some kept ∧
-    ∀ made, layout.cases.lookup word = some made → Stands (layout.heap numbers) first (.enum made.enum) (.case word (parts.map Literal.value)) [kept.VALUE]
+  built : ∀ one x, places.built.lookup one = some x → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ (¬ mine.has address ∧ ¬ other.has address) ∧ first.GLOBALS[address]? = some kept ∧
+    ∀ type, one.type layout.cases mine.closures = some type → Stands (layout.heap numbers) first type one.value [kept.VALUE]
   literals : ∀ t x, places.literals.lookup t = some x → ∃ segment, m.DATAS[x.toNat]? = some segment ∧ first.DATAS[segment]? = some ⟨t.toUTF8⟩
   base : ∀ x, places.base = some x → ∃ address kept, m.GLOBALS[x.toNat]? = some address ∧ (¬ mine.has address ∧ ¬ other.has address) ∧ first.GLOBALS[address]? = some kept ∧ kept.VALUE = number (.I32 layout.base)
   tabled : ∀ (place : Nat) (x : funcidx), places.table[place]? = some x → ∃ at_table table address, m.TABLES[0]? = some at_table ∧ first.TABLES[at_table]? = some table ∧
@@ -476,8 +476,8 @@ theorem Starts.finds {numbers : layout.Numbers mine other functions first} (star
   texts t x known s ready :=
     let ⟨address, kept, a, own, b, c⟩ := starts.texts t x known
     ⟨address, kept, a, (ready.1.since.globals address own.1 own.2).trans b, ready.1.since.texts _ _ c⟩
-  built word parts x known s ready :=
-    let ⟨address, kept, a, own, b, c⟩ := starts.built word parts x known
+  built one x known s ready :=
+    let ⟨address, kept, a, own, b, c⟩ := starts.built one x known
     ⟨address, kept, a, (ready.1.since.globals address own.1 own.2).trans b, fun made is => (c made is).later (since_start ready)⟩
   literals t x known s ready :=
     let ⟨segment, a, b⟩ := starts.literals t x known
