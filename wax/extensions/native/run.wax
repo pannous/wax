@@ -500,12 +500,9 @@ module_ran(module: int, arguments: list<text>, importer: text, input: text = "",
 /* the laws of a module wax verify compiled (prove/laws.wax trial_caller) run, its verdicts written to the file at `output`:
    its top level started, never its main, then each export whose name starts so, in the module's order, each printing
    its law's start and then its verdict, each with its own trap and its own time cap (in one instance, so laws are assumed pure), so a law that raises or never ends is the only
-   one without a verdict. Returns the verdicts of the laws that trapped, in order. A function is
-   exported by its name and by its signature, a law's `tried_positive()`, which names it once */
-LAW_PREFIX := "tried_"
-LAW_SIGNATURE_END := "()"
+   one without a verdict. Returns the verdicts of the laws that trapped, in order */
 laws_ran(module: int, path: text, output: text) as list<text> := {
-	names = export_names_of(module).filter(name => name.starts_with(LAW_PREFIX) and name.ends_with(LAW_SIGNATURE_END))
+	names = export_names_of(module).filter(name => name.starts_with(TRIAL_EXPORT))
 	# a module of no law is not started: its top level is the program's own run, which only a law needs
 	if names is empty { return [] }
 	context = wasmtime_store_context(store_made([path], output: output))

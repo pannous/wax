@@ -66,10 +66,10 @@ library_linked(typed: Block, types: Module, folder: text) as Block := {
 	for signature in compiled_once(types, statements_in(typed)) { exported[export_key(signature.definer)] = yes }
 	library = Text(linked_name(in_folder(folder, LIBRARY_MODULE)))
 	held = (name: Node) => has_fact(declared_name(name), DEFINER) and exported.has(export_key(declared_name(name)))
-	given = (name: Node, header: text, parameters: list<Node>) => with_fact(Prim(Symbol(text(Primitive.Foreign)), [library, Text(header)] + parameters), TYPE, type_fact(signed_parts(declared_name(name)).result))
+	given = (result: Term, header: text, parameters: list<Node>) => with_fact(Prim(Symbol(text(Primitive.Foreign)), [library, Text(header)] + parameters), TYPE, type_fact(result))
 	refitted(Block(statements_in(typed).map(statement => match statement {
-		Define(name, parameters, body) => if held(name) then refitted(Define(name, parameters, given(name, header_line(statement), items_of(parameters).map(declared_name))), statement) else statement
-		Set(name, value) => if held(name) then refitted(Set(name, given(name, value_header(declared_name(name)), [])), statement) else statement
+		Define(name, parameters, body) => if held(name) then refitted(Define(name, parameters, given(signed_parts(declared_name(name)).result, header_line(statement), items_of(parameters).map(declared_name))), statement) else statement
+		Set(name, value) => if held(name) then refitted(Set(name, given(valued_type(declared_name(name))!, value_header(declared_name(name)), [])), statement) else statement
 		_ => statement
 	})), typed)
 }
@@ -79,7 +79,7 @@ module_written(language: Language, folder: text, warm: Warmed, modules: list<Mod
 	own = modules.last
 	exported = compiled_once(own, statements_in(typed))
 	erased = erased_program(typed)
-	m = emitted(erased, file, (exported + library_exports(language.modules.values.filter(module => module.file != file) + [modules.last])).map(signature => export_key(signature.definer)), language.build.memory, raise_module(folder, warm.library, typed), is_library(folder, file), language.build.debug, language.build.fast)
+	m = emitted(erased, file, (exported + library_exports(language.modules.values.filter(module => module.file != file) + [modules.last], statements_in(typed))).map(signature => export_key(signature.definer)), language.build.memory, raise_module(folder, warm.library, typed), is_library(folder, file), language.build.debug, language.build.fast)
 	m.header = module_section(language, file, own, module_exports(m), library_carried(folder, file), statements_in(erased))
 	costed(Stage.Encode, () => c_described(m, module_bytes(m)) + (if shares_library(m) then library_section(folder) + declared_section(own) else []) + debug_sections(m, file))
 }

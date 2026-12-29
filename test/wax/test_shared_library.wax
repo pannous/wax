@@ -23,3 +23,13 @@ check("a node a built module shows is written as code, as use code says", ran("c
 verified_twice = said([script.wax, "verify", written("law_user", "use \"linked_numbers.wasm\"\nlaw twice(n: int): doubled(n) == n + n")])
 check("wax verify proves a law of a function of a built module", lines_with(verified_twice, "twice: Proved"), 1)
 check("wax verify names the compiled library its verdicts trust", lines_with(verified_twice, "types.wasm (compiled and trusted)"), 1)
+# a function that shows an any is compiled anew by each program using it, and a host still calls it where it is marked `export`
+built_by(["build", "--wasm"], "shown_any", "shown(a: any) as text := \"<\${a}>\"\nexport five() := { print shown(5) }\n")
+check("an exported function that shows an any is the host's to call", said(["wasmtime", "-W", "gc,exceptions,function-references", "--invoke", "five", module_of("shown_any")]), "<5>")
+check("a program using such a module shows its own types' values", ran("any_user", "use \"shown_any.wasm\"\nclass Point {x: int, y: int}\nprint shown(Point(1, 2))\nprint shown([1.5, 2.5])\nfive()"), "<Point{x: 1, y: 2}>\n<[1.5, 2.5]>\n<5>")
+built_by(["build", "--wasm"], "shown_twice", "export show_it(a: any) := { print \"<\${a}>\" }\nexport show_it(a: any, b: int) := { print \"<\${a}> \${b}\" }\nexport show_it(a: any, b: text) := { print b }\nexport alone() := { show_it(5); show_it(5, 6) }\n")
+check("exported overloads that show an any are each the module's", ran("twice_user", "use \"shown_twice.wasm\"\nshow_it([1, 2])\nshow_it(yes, 3)\nshow_it(1, \"b\")\nalone()"), "<[1, 2]>\n<yes> 3\nb\n<5>\n<5> 6")
+# a law's trial is verify's own: the module it writes gives a host the program's exports alone
+built_by(["verify"], "verified_law", "export six() := { print 6 }\nlaw small(n: float): n * 0.0 == 0.0\n", [module_of("verified_law")])
+invoked(export: text): text := said(["wasmtime", "-W", "gc,exceptions,function-references", "--preload", preloaded(types_module()), "--invoke", export, module_of("verified_law")])
+check("the module wax verify writes holds what the program exports, and no trial of its laws", [invoked("six"), "small: " in invoked("tried_small")], ["6", no])
