@@ -27,6 +27,8 @@ unknown_named(name: text, program: text): int := lines_with(ran(name, program), 
 check("a value's name nothing defines is refused", unknown_named("unknown_value", "bad: int := Z\nprint(bad)"), 1)
 check("a type's word nothing defines is refused as a value's name is", unknown_named("unknown_type", "k: foo := 3\nprint(k)"), 1)
 check("a type's head nothing defines is refused as a value's name is", unknown_named("unknown_head", "k: optional(int) := 3\nprint(k)"), 1)
+# a list written out and added to a list of a subtype has its items checked while compiling, as one item added has (wiki/subtype.md)
+check("an item the subtype refuses, added in a list, stops the program before it runs", lines_with(ran("added_items", "type positive = int where it > 0\nps: list<positive> = [1]\nprint \"started\"\nps += [3]\nps += [-3]"), "started"), 0)
 # an unknown name is refused with the known name near it, if one is
 suggested(name: text, program: text): text := matches_of(ran(name, program), "did you mean [a-z_A-Z]*").join("\n")
 check("a misspelt function names the one near it", suggested("near_function", "doubled(x: int) := x * 2\nprint(doubeld(3))"), "did you mean doubled")

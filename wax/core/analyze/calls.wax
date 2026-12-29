@@ -203,7 +203,7 @@ call_typed(n: Node, called: Node, arguments: list, s: TypingState, f: TypeFrame,
 	hints = (1 to #placed).map(at => if #by_count == 1 and not has_letters(parameter_type_at(by_count#1, at)) then parameter_type_at(by_count#1, at) else result_wanted(placed#at, at, by_count, s))
 	given: list<Node> = []
 	for at in 1 to #placed {
-		given.add(empty_given(typed_form(placed#at, s, f, (if #by_count == 1 then held_at(by_count#1, at, given, s, f) else ø) ?? hints#at ?? shared_hint(by_count, at, given, s) ?? functions_beside(placed#at, at, by_count, given))))
+		given.add(empty_given(typed_form(placed#at, s, f, (if #by_count == 1 then held_at(by_count#1, at, given, s, f) else ø) ?? hints#at ?? shared_hint(by_count, at, given, s) ?? list_beside(placed#at, at, by_count, given, has_fact(n, COMPOUND)))))
 	}
 	/* an argument that never finishes ends the call there, the code after it never runs: `pick(a, return 7)` is
 	   `{ a; return 7 }` */
@@ -465,8 +465,8 @@ shared_hint(definitions: list<Signature>, at: int, given: list<Node>, s: TypingS
 	earlier = (1 to #given).find(place => shares_place(definitions.filter(definition => takes_as_given(definition, place, value_type(given#place), s)), at, place)) ?? return ø
 	value_type(given#earlier)
 }
-# a list written beside a list of a function type is one where a definition takes two alike: `steps + [square]` (wiki/list.md)
-functions_beside(argument: Node, at: int, definitions: list<Signature>, given: list<Node>) as Term? := if list_pattern_items(argument) == ø then ø else value_type(given#((1 to #given).find(place => function_parts(item_type(value_type(given#place))) != ø and shares_place(definitions.filter(each => item_type(parameter_type_at(each, at)) != ø), at, place)) ?? return ø))
+# a list written beside a list of a function type is one where a definition takes two alike: `steps + [square]` (wiki/list.md), and one added to a list of a subtype, `ps += [3]`, has its items (wiki/subtype.md)
+list_beside(argument: Node, at: int, definitions: list<Signature>, given: list<Node>, added: bool) as Term? := if list_pattern_items(argument) == ø then ø else value_type(given#((1 to #given).find(place => (function_parts(item_type(value_type(given#place))) != ø or added and subset_condition(item_type(value_type(given#place))) != ø) and shares_place(definitions.filter(each => item_type(parameter_type_at(each, at)) != ø), at, place)) ?? return ø))
 shares_place(definitions: list<Signature>, at: int, place: int) as bool := definitions and definitions.all(definition => parameter_type_at(definition, at) == parameter_type_at(definition, place))
 takes_as_given(definition: Signature, place: int, type: Term?, s: TypingState) as bool := {
 	wanted = parameter_type_at(definition, place) ?? return no
