@@ -1,12 +1,13 @@
 # The build of `wax/proofs/consistency`, from a clean folder
 
-The files of the folder at commit `25709fd`, copied to an empty folder without `.lake`; Lean 4.38.0-rc2 from its release; MetaLean at `de4f46d81236ec78795c6b1ee953a30e05d3a25b` and Mathlib at the commit its manifest names. MetaLean is built from source, the 1042 modules of Mathlib and its packages come from Mathlib's cache (`https://cache.mathlib.org`).
+The files of the folder at commit `8c531d1`, copied to an empty folder without `.lake`; Lean 4.38.0-rc2 from its release; MetaLean at `de4f46d81236ec78795c6b1ee953a30e05d3a25b` and Mathlib at the commit its manifest names. MetaLean is built from source, the 1042 modules of Mathlib and its packages come from Mathlib's cache (`https://cache.mathlib.org`).
 
 | Command | Exit code |
 |---|---|
-| `lake build` (2441 jobs) | 0 |
+| `lake build` (2451 jobs) | 0 |
 | `python3 take_rules.py --check` | 0 |
-| `lean` 4.34.1 on `came_promises.lean`, `came_linked.lean`, `licensed_links.lean` and `licensed_patterns.lean`, `import history` in the place of `import rules_taken`, and on the modules they stand on, the checker's forms among them (209 in all) | 0 |
+
+The modules that Lean 4.34.1 checks beside `history.lean` are built apart from this, and told once they are.
 
 ## What a search of the sources finds
 
@@ -18,14 +19,21 @@ In MetaLean outside `Checker/`: one `axiom` of Lean's, `exists_inaccessibles` (`
 Every `#print axioms` line and every warning, as printed; lines of modules built without a word are left out.
 
 ```
-ℹ [2347/2441] Built sound (8.2s)
+ℹ [2343/2451] Built nested_recursors (4.8s)
+info: nested_recursors.lean:74:0: 'Language.Kernel.Eliminates.added' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: nested_recursors.lean:75:0: 'Language.Kernel.Eliminates.computes' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [2349/2451] Built nested_example (6.8s)
+info: nested_example.lean:270:0: 'Language.Kernel.Forest.tree_computes' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: nested_example.lean:271:0: 'Language.Kernel.Forest.row_computes_more' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: nested_example.lean:272:0: 'Language.Kernel.Forest.declared' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [2353/2451] Built sound (9.5s)
 info: sound.lean:736:0: 'Language.Kernel.Typed.sound' depends on axioms: [propext, Classical.choice, Quot.sound]
-ℹ [2351/2441] Built shortcuts (2.0s)
+ℹ [2359/2451] Built shortcuts (3.1s)
 info: shortcuts.lean:110:0: 'Language.Kernel.Stands.bound' depends on axioms: [propext, Classical.choice, Quot.sound]
-ℹ [2356/2441] Built chains (6.5s)
+ℹ [2360/2451] Built chains (5.1s)
 info: chains.lean:563:0: 'Language.Kernel.Chain.recursor_applied' depends on axioms: [propext, Classical.choice, Quot.sound]
 info: chains.lean:592:0: 'Language.Kernel.Declarable.declared' depends on axioms: [propext, Classical.choice, Quot.sound]
-⚠ [2359/2441] Built counts_computed (5.8s)
+⚠ [2369/2451] Built counts_computed (7.4s)
 warning: counts_computed.lean:149:0: automatically included section variable(s) unused in theorem `Language.Kernel.Counts.given_counts`:
   has
 consider restructuring your `variable` declarations so that the variables are not in scope or explicitly omit them:
@@ -33,12 +41,14 @@ consider restructuring your `variable` declarations so that the variables are no
 
 Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
 info: counts_computed.lean:341:0: 'Language.Kernel.Counts.In.computed' depends on axioms: [propext, Classical.choice, Quot.sound]
-ℹ [2365/2441] Built promised (3.7s)
-info: promised.lean:250:0: 'Language.Kernel.World.Grew.typed' depends on axioms: [propext, Classical.choice, Quot.sound]
-ℹ [2366/2441] Built texts (5.4s)
+ℹ [2370/2451] Built texts (7.9s)
 info: texts.lean:326:0: 'Language.Kernel.Chain.joining_computes' depends on axioms: [propext, Classical.choice, Quot.sound]
 info: texts.lean:327:0: 'Language.Kernel.Chain.comparing_computes' depends on axioms: [propext, Classical.choice, Quot.sound]
-⚠ [2369/2441] Built links_stand (5.1s)
+ℹ [2372/2451] Built promised (5.5s)
+info: promised.lean:250:0: 'Language.Kernel.World.Grew.typed' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [2375/2451] Built equals (4.6s)
+info: equals.lean:253:0: 'Language.Kernel.Equals.recursor_given' depends on axioms: [propext, Classical.choice, Quot.sound]
+⚠ [2377/2451] Built links_stand (5.2s)
 warning: links_stand.lean:250:0: automatically included section variable(s) unused in theorem `Language.Kernel.Links.case_typed`:
   declared
   alone
@@ -78,14 +88,12 @@ consider restructuring your `variable` declarations so that the variables are no
 
 Note: This linter can be disabled with `set_option linter.unusedSectionVars false`
 info: links_stand.lean:485:0: 'Language.Kernel.Links.all_stand' depends on axioms: [propext, Classical.choice, Quot.sound]
-ℹ [2373/2441] Built equals (3.0s)
-info: equals.lean:253:0: 'Language.Kernel.Equals.recursor_given' depends on axioms: [propext, Classical.choice, Quot.sound]
-ℹ [2375/2441] Built equality_stands (3.0s)
+ℹ [2381/2451] Built equality_stands (3.9s)
 info: equality_stands.lean:103:0: 'Language.Kernel.Equating.all_stand' depends on axioms: [propext, Classical.choice, Quot.sound]
-ℹ [2379/2441] Built quotients (5.2s)
+ℹ [2385/2451] Built quotients (5.0s)
 info: quotients.lean:272:0: 'Language.Kernel.Quotiented.lifted_given' depends on axioms: [propext, Classical.choice, Quot.sound]
 info: quotients.lean:273:0: 'Language.Kernel.Quotiented.induced_given' depends on axioms: [propext, Classical.choice, Quot.sound]
-⚠ [2399/2441] Built normal_forms (7.4s)
+⚠ [2405/2451] Built normal_forms (7.9s)
 warning: normal_forms.lean:80:73: Tactic `constructor` applied constructor `WHNF.sort`, but `WHNF.ne` also matches the goal.
 
 Hint: Use `constructor!` to apply the first matching constructor without this warning:
@@ -123,21 +131,24 @@ warning: normal_forms.lean:82:97: Unused tactic linter: `<;>` can be replaced wi
 Note: This linter can be disabled with `set_option linter.unusedTactic false`
 info: normal_forms.lean:116:0: 'Language.Kernel.Normalises_grown' depends on axioms: [propext, Classical.choice, Quot.sound]
 info: normal_forms.lean:224:0: 'Language.Kernel.Built.lowers' depends on axioms: [propext, Classical.choice, Quot.sound]
-ℹ [2407/2441] Built dropped (3.3s)
-info: dropped.lean:105:0: 'Language.Kernel.Among.more' depends on axioms: [propext, Classical.choice, Quot.sound]
-info: dropped.lean:106:0: 'Language.Kernel.dropped' depends on axioms: [propext, Classical.choice, Quot.sound]
-ℹ [2409/2441] Built realised (4.2s)
+ℹ [2413/2451] Built dropped (3.3s)
+info: dropped.lean:106:0: 'Language.Kernel.Among.more' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: dropped.lean:107:0: 'Language.Kernel.dropped' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [2415/2451] Built realised (4.1s)
 info: realised.lean:686:0: 'Language.Kernel.Branching.recursor_given' depends on axioms: [propext, Classical.choice, Quot.sound]
-⚠ [2411/2441] Built opened_types (4.8s)
+⚠ [2417/2451] Built opened_types (3.6s)
 warning: opened_types.lean: imports `Mathlib.Logic.Equiv.Fin.Basic` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
 info: opened_types.lean:186:0: 'Language.Kernel.Branching.Opening.Said.block_right' depends on axioms: [propext, Classical.choice, Quot.sound]
-ℹ [2417/2441] Built quotients_stand (5.6s)
+ℹ [2423/2451] Built quotients_stand (3.8s)
 info: quotients_stand.lean:117:0: 'Language.Kernel.Parting.all_stand' depends on axioms: [propext, Classical.choice, Quot.sound]
-ℹ [2421/2441] Built own_types (7.8s)
+ℹ [2427/2451] Built own_types (7.9s)
 info: own_types.lean:784:0: 'Language.Kernel.Branching.itself_stays' depends on axioms: [propext, Classical.choice, Quot.sound]
-ℹ [2423/2441] Built patterns_stand (4.3s)
+⚠ [2429/2451] Built openings (2.1s)
+warning: openings.lean: imports `Mathlib.Data.Fintype.Sort` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+info: openings.lean:257:0: 'Language.Kernel.Branching.Text.opening_said' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [2431/2451] Built patterns_stand (5.2s)
 info: patterns_stand.lean:564:0: 'Language.Kernel.Pattern.all_stand' depends on axioms: [propext, Classical.choice, Quot.sound]
-⚠ [2429/2441] Built patterns_example (8.4s)
+⚠ [2437/2451] Built patterns_example (8.9s)
 warning: patterns_example.lean:84:60: This simp argument is unused:
   both
 
@@ -288,11 +299,14 @@ info: patterns_example.lean:437:0: 'Language.Kernel.spread_right' depends on axi
 info: patterns_example.lean:438:0: 'Language.Kernel.spread_fits' depends on axioms: [propext, Classical.choice, Quot.sound]
 info: patterns_example.lean:511:0: 'Language.Kernel.alike_right' depends on axioms: [propext, Classical.choice, Quot.sound]
 info: patterns_example.lean:512:0: 'Language.Kernel.alike_fits' depends on axioms: [propext, Classical.choice, Quot.sound]
-ℹ [2431/2441] Built chained (7.8s)
+ℹ [2439/2451] Built chained (8.4s)
 info: chained.lean:745:0: 'Language.Kernel.World.Linked.grounded' depends on axioms: [propext, Classical.choice, Quot.sound]
-ℹ [2433/2441] Built moved (3.0s)
+ℹ [2441/2451] Built opened_patterns (2.7s)
+info: opened_patterns.lean:170:0: 'Language.Kernel.Pattern.Opens.freed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: opened_patterns.lean:199:0: 'Language.Kernel.list_opens' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [2443/2451] Built moved (3.4s)
 info: moved.lean:137:0: 'Language.Kernel.World.Linked.placed' depends on axioms: [propext, Classical.choice, Quot.sound]
-⚠ [2435/2441] Built world_consistent (6.9s)
+⚠ [2445/2451] Built world_consistent (7.0s)
 warning: world_consistent.lean:19:29: Variable name `sane` is not explicitly referenced.
 
 Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
@@ -308,12 +322,12 @@ info: world_consistent.lean:433:0: 'Language.Kernel.consistent_world_plain' depe
  Cardinal.exists_inaccessibles,
  Classical.choice,
  Quot.sound]
-ℹ [2437/2441] Built vouched_example (2.0s)
+ℹ [2447/2451] Built vouched_example (3.4s)
 info: vouched_example.lean:57:0: 'Language.Kernel.worded_proves_no_falsehood' depends on axioms: [propext,
  Cardinal.exists_inaccessibles,
  Classical.choice,
  Quot.sound]
-⚠ [2439/2441] Built counted_example (10s)
+⚠ [2449/2451] Built counted_example (12s)
 warning: counted_example.lean:67:12: This simp argument is unused:
   counts_kept
 
@@ -444,16 +458,4 @@ info: counted_example.lean:452:0: 'Language.Kernel.counted_proves_no_falsehood' 
  Cardinal.exists_inaccessibles,
  Classical.choice,
  Quot.sound]
-```
-
-## What Lean 4.34.1 prints of the four
-
-No error and no `sorry` in any of the 209. The folder's own files print no warning; 54 of the checker's modules do, which are left out here.
-
-```
-'Language.Kernel.World.Came.quotient_kept' depends on axioms: [propext]
-'Language.Kernel.World.Came.linked' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Language.Kernel.LicensedBlock.links_right' depends on axioms: [propext, Quot.sound]
-'Language.Kernel.LicensedBlock.pattern_far' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Language.Kernel.Pattern.written_writes' depends on axioms: [propext, Classical.choice, Quot.sound]
 ```
