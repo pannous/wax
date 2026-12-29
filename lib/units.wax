@@ -35,7 +35,7 @@ DENSITY := PIXELS - LENGTH
 # a quantity's dimension and the name its errors give it
 DIMENSION_NAMES := {"1": "length", "256": "mass", "65536": "duration", "16777216": "temperature", "4294967296": "pixels"}
 # shown amounts are rounded to this many digits after the point, so 0.1 + 0.2 shows 0.3
-SHOWN_DIGITS := 1e12
+SHOWN_DIGITS := 12
 
 # a unit: its symbol, its long name (whose plural adds s), its size in SI base units and where its scale starts
 class Unit { symbol: text, name: text, size: float, dimension: int, zero: float }
@@ -118,7 +118,7 @@ hours = h
 days = day
 
 # the quantity's amount counted in its own unit
-shown(q: Quantity): float := round((q.si - q.unit.zero) / q.unit.size * SHOWN_DIGITS) / SHOWN_DIGITS
+shown(q: Quantity): float := round((q.si - q.unit.zero) / q.unit.size, SHOWN_DIGITS)
 text(q: Quantity): text := "${shown(q)}${q.unit.symbol}"
 dimension_name(dimension: int): text := DIMENSION_NAMES.get("${dimension}") ?? "quantity"
 # the amount of b when it has a's dimension, else a DimensionError naming both
