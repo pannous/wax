@@ -13,6 +13,7 @@ loads or runs a module, and never writes a login down.
 import argparse
 import collections
 import http.server
+import ipaddress
 import json
 import os
 import re
@@ -33,6 +34,8 @@ MAX_MODULE_BYTES = 4 << 20
 MAX_REQUEST_BYTES = 1 << 20
 MAX_ANSWER_BYTES = 16 << 20
 MAX_REQUESTS = 128  # at once over all programs, so their bodies stay far below the daemon's memory
+MAX_REQUESTS_PER_CLIENT = 16  # of those, so one client never takes them all
+NETWORK_BITS = {4: 32, 6: 64}  # of an address, one client's: a whole IPv6 network belongs to one
 MAX_WAITING = 32  # requests of one program at once, the one it answers included
 LOG_BYTES = 8192  # of what a program prints, the last kept
 START_SECONDS = 60
@@ -70,6 +73,27 @@ def systemctl(verb, name, unit=UNIT):
     if ran.returncode and verb != "is-active":
         print(f"systemctl {verb} {name}: {ran.stderr.strip()}", file=sys.stderr, flush=True)
     return ran
+
+
+class Guests:
+    """the clients whose requests are being answered, each with a share of the whole"""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.requests = collections.Counter()
+
+    def enter(self, client):
+        with self.lock:
+            if self.requests[client] >= MAX_REQUESTS_PER_CLIENT:
+                raise Refusal(429, "too many requests at once from your address: try again")
+            if self.requests.total() >= MAX_REQUESTS:
+                raise Refusal(503, "too many requests at once: try again")
+            self.requests[client] += 1
+
+    def leave(self, client):
+        with self.lock:
+            self.requests[client] -= 1
+            self.requests += collections.Counter()  # a client without requests is forgotten
 
 
 class Program:
@@ -354,7 +378,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     sys_version = ""
     timeout = ANSWER_SECONDS
     hosting = None
-    requests = threading.BoundedSemaphore(MAX_REQUESTS)
+    guests = Guests()
 
     def log_message(self, form, *arguments):
         """no request is logged: its headers and address may hold a login"""
@@ -376,32 +400,39 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def handle_any(self):
-        if not self.requests.acquire(blocking=False):
-            self.close_connection = True
-            return self.reply(503, {"error": "too many requests at once: try again"})
         try:
-            self.answered()
-        finally:
-            self.requests.release()
-
-    def answered(self):
-        try:
-            name = self.hosting.name_of(self.headers.get("host"))
-            if name:
-                return self.program_answer(name)
-            url = urllib.parse.urlsplit(self.path)
-            query = dict(urllib.parse.parse_qsl(url.query))
-            if url.path == ASK:
-                return self.reply(200 if self.hosting.shown(self.hosting.name_of(query.get("domain"))) else 404, {})
-            if url.path == DEPLOY and self.command in ("POST", "DELETE"):
-                who = self.hosting.user(self.headers.get("authorization"))
-                if self.command == "POST":
-                    return self.reply(200, self.hosting.deploy(query.get("name"), self.body(MAX_MODULE_BYTES), who))
-                return self.reply(200, self.hosting.remove(query.get("name"), who))
-            raise Refusal(404, f"no {url.path} here")
+            client = self.client()
+            self.guests.enter(client)
+            try:
+                self.answered()
+            finally:
+                self.guests.leave(client)
         except Refusal as refusal:
             self.close_connection = True  # a body left unread would be read as the next request
             self.reply(refusal.status, {"error": str(refusal)})
+
+    def client(self):
+        """the network the request comes from: the web server in front names its address last, before it only what the client says"""
+        address = ",".join(self.headers.get_all("x-forwarded-for") or [self.client_address[0]]).split(",")[-1].strip()
+        try:
+            return ipaddress.ip_network((address, NETWORK_BITS[ipaddress.ip_address(address).version]), strict=False)
+        except ValueError:
+            raise Refusal(400, "the web server in front names no address in X-Forwarded-For")
+
+    def answered(self):
+        name = self.hosting.name_of(self.headers.get("host"))
+        if name:
+            return self.program_answer(name)
+        url = urllib.parse.urlsplit(self.path)
+        query = dict(urllib.parse.parse_qsl(url.query))
+        if url.path == ASK:
+            return self.reply(200 if self.hosting.shown(self.hosting.name_of(query.get("domain"))) else 404, {})
+        if url.path == DEPLOY and self.command in ("POST", "DELETE"):
+            who = self.hosting.user(self.headers.get("authorization"))
+            if self.command == "POST":
+                return self.reply(200, self.hosting.deploy(query.get("name"), self.body(MAX_MODULE_BYTES), who))
+            return self.reply(200, self.hosting.remove(query.get("name"), who))
+        raise Refusal(404, f"no {url.path} here")
 
     def program_answer(self, name):
         body = self.body(MAX_REQUEST_BYTES)

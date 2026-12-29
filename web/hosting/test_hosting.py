@@ -27,6 +27,7 @@ SERVICE_PORT = 9555
 WEB = "1.1.1.1:443"
 OTHER_PORT = "1.1.1.1:853"
 MAX_REQUESTS = 128
+MAX_REQUESTS_PER_CLIENT = 16
 DATA = pathlib.Path("/var/lib/private/wax-lambda-data")
 UNIT = "wax-lambda@{}.service"
 OTHER_UNIT = "cron.service"
@@ -250,14 +251,25 @@ def daemon_reaches_its_units_alone():
 
 
 def flood_is_refused():
-    """as many requests at once as the daemon takes, each promising a body that never comes"""
+    """as many requests at once as one client may have, then as the daemon takes, each promising a body that never comes"""
+    client = lambda number: {"X-Forwarded-For": f"10.9.9.9, 203.0.113.{number}"}  # what the client says itself, then the web server
     daemon = lambda: subprocess.run(["systemctl", "show", "wax-lambda.service", "-pMainPID"], capture_output=True, text=True).stdout
     before = daemon()
-    waiting = [socket.create_connection(DAEMON) for _ in range(MAX_REQUESTS)]
-    for each in waiting:
-        each.sendall(f"POST /echo HTTP/1.1\r\nHost: worker.{DOMAIN}\r\nContent-Length: 1000000\r\n\r\n".encode())
-    time.sleep(2)
-    check("past the common limit of requests the next is told to wait", asked("worker", "/")[0], 503)
+    waiting = []
+
+    def slow_requests(count, number):
+        for _ in range(count):
+            waiting.append(socket.create_connection(DAEMON))
+            forwarded = client(number)["X-Forwarded-For"]
+            waiting[-1].sendall(f"POST /echo HTTP/1.1\r\nHost: worker.{DOMAIN}\r\nX-Forwarded-For: {forwarded}\r\nContent-Length: 1000000\r\n\r\n".encode())
+        time.sleep(2)
+
+    slow_requests(MAX_REQUESTS_PER_CLIENT, 0)
+    check("a client with its share of requests open is told to wait", asked("worker", "/", headers=client(0))[0], 429)
+    check("the other clients are answered", asked("worker", "/", headers=client(1))[0], 200)
+    for number in range(1, MAX_REQUESTS // MAX_REQUESTS_PER_CLIENT):
+        slow_requests(MAX_REQUESTS_PER_CLIENT, number)
+    check("past the common limit of requests the next is told to wait", asked("worker", "/", headers=client(99))[0], 503)
     for each in waiting:
         each.close()
     time.sleep(2)
