@@ -253,8 +253,8 @@ compare(a: Instant, b: Instant): int := compare(a.ms, b.ms)
 compare(a: Duration, b: Duration): int := compare(a.ms, b.ms)
 abs(d: Duration): Duration := Duration(abs(d.ms))
 
-# "1h30m", "2d 4h", "500ms", or ISO 8601's "PT1H30M", as a Duration
-Duration(t: text): Duration := Duration(if t.starts_with("P") then iso_ms(t) else short_ms(t))
+# "1h30m", "2d 4h", "500ms", or ISO 8601's "PT1H30M", as a Duration, "-1h 30m" the whole of it back
+Duration(t: text): Duration := if t.starts_with("-") then -1 * Duration(t[1:]) else Duration(if t.starts_with("P") then iso_ms(t) else short_ms(t))
 refused_duration(t: text, why: text): never := raise "\"${t}\" as Duration: ${why}"
 # whole numbers each with its unit (d h m s ms), blanks between them allowed
 short_ms(t: text): int := {
