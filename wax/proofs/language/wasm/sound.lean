@@ -236,6 +236,10 @@ theorem row_asked (known : rowOf operation = some row) (some_divisor : row.divid
 theorem outside_inside {world : Language.Host.World} (small : Language.Forms.inside operation values = true) : Language.Forms.outside world operation values = (world, Language.Forms.operation operation values) := by
   unfold Language.Forms.outside
   split <;> first | rfl | exact nomatch small
+/-- Of a value that is no int, neither whether its box is an int's nor what that box holds has a meaning. -/
+theorem no_int_much {state : State} {value : Value} (none : ∀ n, value ≠ .int n) :
+    state.outgrown "boxed_test" [value, .text "int"] = true ∧ state.outgrown "held_value" [value, .text "int"] = true := by
+  cases value <;> first | exact ⟨rfl, rfl⟩ | exact (none _ rfl).elim
 /-- The texts an operation names after its operands. -/
 theorem gives_named {program : Program} {state after : State} {forms : List Form} {values : List Value} (h : Give program state forms after values) (words : List String) :
     Give program state (forms ++ words.map .text) after (values ++ words.map .text) := by
@@ -486,6 +490,10 @@ theorem Leaves.anywhere {state : State} (leaves : Leaves program heap pins' m si
   | next no => rw [(catchers_first _).2] at no; cases no
 
 /-- Forms that run others first: where those leave, so do they; where those give values, the run is followed on from there. -/
+theorem StandAll.some_value (stand : StandAll heap s types values vs) : types.any Ty.empty = false := by
+  induction stand with
+  | nil => rfl
+  | cons one _ ih => rw [List.any_cons, ih, Bool.or_false]; cases one <;> rfl
 theorem Meets.then {state : State} (meets : Meets program heap pins m signatures size gives start false labels inner types between state s d stack rest final outcome)
     (stops : ∀ {done ending}, Stops program state inner done ending → Stops program state outer done ending)
     (goes : ∀ {state' s' locals' values vs}, Give program state inner state' values → StandAll heap s' types values vs → heap.Later s s' → Good heap pins size between state' s' locals' →
@@ -806,7 +814,7 @@ theorem arms_meet {state : State} {values : Option valtype} {ty : Ty} (short : t
         (fun word member parts is => by
           subst is
           rcases List.mem_append.mp member with here | before
-          · have := taken_holds (fun kind is => by
+          · have := taken_holds (fun is => by
               subst is; unfold takes_all at here
               split at here
               · unfold tested at tests; split at tests <;> simp [Ty.there] at tests
@@ -1767,7 +1775,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
       exact ⟨fun is => one_place later1.1 there (is ▸ there'), fun is => by subst is; rw [there] at there'; cases there'; rfl⟩
     rw [equals] at h
     exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, .cons .truth .nil, later1, good1, h⟩
-  | missing _ ih =>
+  | missing _ held ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     refine (ih low ready good h).then .prim fun {state1 s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
@@ -1775,6 +1783,14 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     cases none
     rcases operate_cases carries.machine _ _ _ with much | ⟨_, same⟩
     · exact .unsaid give1 much
+    rcases held with ⟨_, rfl⟩ | rfl
+    rotate_left
+    · cases value with
+      | any_none => exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, Stands.truth.all, later1, good1, absent_ends h⟩
+      | any_int inner => cases inner with
+        | present refers => cases refers
+        | boxed => exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, Stands.truth.all, later1, good1, present_ends h⟩
+      | any_there _ there => exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans (null_there there)) (by simp)) .nil, Stands.truth.all, later1, good1, present_ends h⟩
     cases value with
     | absent => exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give1 (same.trans rfl) (by simp)) .nil, Stands.truth.all, later1, good1, absent_ends h⟩
     | present refers inner =>
@@ -1851,6 +1867,10 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
       obtain ⟨value, _, is, _⟩ := good.holds _ _ _ there
       exact ⟨value, is⟩
     exact .inr (.inr (.inr ⟨_, .inl ⟨_, ends.stops (by simp), rfl, .unsaid rfl⟩⟩))
+  | fell _ never asks ih =>
+    intro pins d state s locals stack rest final outcome low ready good h
+    rw [List.append_assoc] at h
+    exact (ih low ready good h).then (fun stop => (asks ▸ stop.before _ : Stops _ _ _ _ _).operands) fun _ stand _ _ _ => absurd never (by simp [stand.some_value])
   | foreign _ ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
@@ -1860,7 +1880,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     exact (ih low ready good h).then .named fun give1 _ _ _ _ => .unsaid (gives_named give1 _) (operate_much carries.machine (naming_much known some_word other _ _))
-  | whether_int _ known ih =>
+  | whether_int _ held known ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [carries.serves.boxes] at known
     rw [List.append_assoc] at h
@@ -1870,6 +1890,9 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     cases none
     rcases operate_cases carries.machine _ _ _ with much | ⟨_, same⟩
     · exact .unsaid give2 much
+    rcases value.maybe_int held with value | none
+    rotate_left
+    · exact .unsaid give2 (operate_much carries.machine (no_int_much none).1)
     cases value with
     | absent => exact .unsaid give2 (operate_much carries.machine rfl)
     | present refers => cases refers
@@ -1881,7 +1904,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
         cases found.symm.trans typed
         exact .inl ⟨_, s1, locals1, _, [_], .cons (.prim give2 (same.trans rfl) (by simp)) .nil, Stands.truth.all, later1, good1, test_ends in_module valid there h⟩
       | bare => exact .unsaid give2 (operate_much carries.machine rfl)
-  | held_int _ known ih =>
+  | held_int _ held known ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [carries.serves.boxes] at known
     rw [List.append_assoc] at h
@@ -1891,6 +1914,9 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     cases none
     rcases operate_cases carries.machine _ _ _ with much | ⟨_, same⟩
     · exact .unsaid give2 much
+    rcases value.maybe_int held with value | none
+    rotate_left
+    · exact .unsaid give2 (operate_much carries.machine (no_int_much none).2)
     cases value with
     | absent => exact .unsaid give2 (operate_much carries.machine rfl)
     | present refers => cases refers

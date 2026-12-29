@@ -47,7 +47,6 @@ inductive Stands (heap : Heap functions) (s : Memory) : Ty → Value → List va
   /-- a value nothing asks for: a statement's -/
   | nothing : Stands heap s .nothing value []
   | text : heap.text s v t → Stands heap s .text (.text t) [v]
-  | other {kind : String} : heap.handed kind value v → Stands heap s (.other kind) value [v]
   | case {made : Shape} {vs : List val} {parts : List Value} : heap.cases.lookup word = some made → heap.types made.place = some type →
       s.STRUCTS[address]? = some ⟨type, (.val (number (.I32 made.tag)) :: vs.map .val).toArray⟩ → parts.length = made.parts.length → vs.length = made.parts.length →
       (∀ (i : Nat) type part v, made.parts[i]? = some type → parts[i]? = some part → vs[i]? = some v → Stands heap s type part [v]) →
@@ -72,6 +71,10 @@ inductive Stands (heap : Heap functions) (s : Memory) : Ty → Value → List va
   | boxed : heap.boxes.lookup item = some place → heap.types place = some type → s.STRUCTS[address]? = some ⟨type, #[.val v]⟩ → item = .int ∨ item = .truth → Stands heap s item value [v] →
       Stands heap s (.optional item) value [.ref (.REF_STRUCT_ADDR address)]
   | present : item.refers = true → Stands heap s item value [v] → Stands heap s (.optional item) value [v]
+  /-- a value of any type: nothing, an int in its box, or another as the reference it is -/
+  | any_none : Stands heap s .any .nothing [.ref .REF_NULL_ADDR]
+  | any_int : Stands heap s (.optional .int) (.int n) [v] → Stands heap s .any (.int n) [v]
+  | any_there : (∀ n, value ≠ .int n) → value ≠ .nothing → Stands heap s .any value [.ref (.REF_STRUCT_ADDR address)]
 
 /-- Several values, the last on top. -/
 inductive StandAll (heap : Heap functions) (s : Memory) : List Ty → List Value → List val → Prop where
@@ -87,7 +90,9 @@ theorem Stands.later (h : Stands heap s type value vs) (later : heap.Later s s')
   | small holds few => exact .small (later.2.1 _ _ holds) few
   | narrow is => exact .narrow (is.later later.2.1)
   | text is => exact .text (later.2.2.1 _ _ is)
-  | other is => exact .other is
+  | any_none => exact .any_none
+  | any_int _ ih => exact .any_int ih
+  | any_there other there => exact .any_there other there
   | case known typed there parts size _ ih => exact .case known typed (later.2.2.2.1 _ _ there ⟨_, Heap.case_frozen known, typed⟩) parts size ih
   | record there => exact .record (later.2.2.2.2 _ _ there)
   | list there => exact .list (later.2.2.2.2 _ _ there)
@@ -109,21 +114,36 @@ theorem Stands.reference (h : Stands heap s type value vs) (refers : type.refers
   | text is => obtain ⟨address, rfl⟩ := heap.text_held is; exact ⟨address, rfl⟩
   | case | record | list | closure => exact ⟨_, rfl⟩
   | _ => simp [Ty.refers] at refers
-theorem Ty.fits_cases {type wider : Ty} (fits : type.fits wider) : type = wider ∨ (∃ bits, type = .small bits ∧ (wider = .int ∨ ∃ more, wider = .small more ∧ bits ≤ more)) ∨ (type.refers = true ∧ wider = .optional type) := by
+theorem Ty.fits_cases {type wider : Ty} (fits : type.fits wider) : type = wider ∨ (∃ bits, type = .small bits ∧ (wider = .int ∨ ∃ more, wider = .small more ∧ bits ≤ more)) ∨ (type.refers = true ∧ wider = .optional type) ∨
+    (wider = .any ∧ (type.refers = true ∨ ∃ item, type = .optional item ∧ (item = .int ∨ item = .truth ∨ item.refers = true))) := by
   unfold Ty.fits at fits
   split at fits
   · exact .inr (.inl ⟨_, rfl, .inr ⟨_, rfl, fits⟩⟩)
   · exact .inr (.inl ⟨_, rfl, .inl rfl⟩)
   · rcases fits with rfl | ⟨refers, rfl⟩
     · exact .inl rfl
-    · exact .inr (.inr ⟨refers, rfl⟩)
+    · exact .inr (.inr (.inl ⟨refers, rfl⟩))
+  · exact .inr (.inr (.inr ⟨rfl, .inr ⟨_, rfl, fits⟩⟩))
+  · rcases fits with rfl | refers
+    · exact .inl rfl
+    · exact .inr (.inr (.inr ⟨rfl, .inl refers⟩))
   · exact .inl fits
+/-- A reference to a value of a known type is one to a value of any. -/
+theorem Stands.any_of (h : Stands heap s type value vs) (refers : type.refers = true) : Stands heap s .any value vs := by
+  obtain ⟨_, rfl⟩ := h.reference refers
+  cases h <;> first | cases refers; done | exact .any_there (fun _ is => by cases is) (fun is => by cases is)
 theorem Stands.fitted {type wider : Ty} (h : Stands heap s type value vs) (fits : type.fits wider) : Stands heap s wider value vs := by
-  rcases Ty.fits_cases fits with rfl | ⟨bits, rfl, rfl | ⟨more, rfl, less⟩⟩ | ⟨refers, rfl⟩
+  rcases Ty.fits_cases fits with rfl | ⟨bits, rfl, rfl | ⟨more, rfl, less⟩⟩ | ⟨refers, rfl⟩ | ⟨rfl, refers | ⟨_, rfl, held⟩⟩
   · exact h
   · cases h with | small holds few => exact .int holds
   · cases h with | small holds few => exact .small holds (Nat.lt_of_lt_of_le few (Nat.pow_le_pow_right (by decide) less))
   · obtain ⟨_, rfl⟩ := h.reference refers; exact .present refers h
+  · exact h.any_of refers
+  · cases h with
+    | absent => exact .any_none
+    | present refers inner => exact inner.any_of refers
+    | boxed known typed there plain inner =>
+      cases inner <;> first | exact .any_int (.boxed known typed there plain (.int ‹_›)) | (rcases plain with h | h <;> cases h; done) | exact .any_there (fun _ is => by cases is) (fun is => by cases is)
 theorem StandAll.fitted (h : StandAll heap s types values vs) : ∀ {more}, Ty.all_fit types more → StandAll heap s more values vs := by
   induction h with
   | nil => intro more fits; cases more with | nil => exact .nil | cons => cases fits
@@ -368,11 +388,19 @@ theorem Stands.single (h : Stands heap s type value vs) (some_value : type ≠ .
   | nothing => exact absurd rfl some_value
   | _ => exact ⟨_, rfl⟩
 
+/-- What stands as any value is an int in its box or no int. -/
+theorem Stands.maybe_int (h : Stands heap s type value vs) (held : type = .optional .int ∨ type = .any) : Stands heap s (.optional .int) value vs ∨ ∀ n, value ≠ .int n := by
+  rcases held with rfl | rfl
+  · exact .inl h
+  · cases h with
+    | any_none => exact .inl .absent
+    | any_int is => exact .inl is
+    | any_there other => exact .inr other
 /-- A value of a type that asks for one is not missing. -/
 theorem Stands.there (h : Stands heap s type value [v]) (sure : type.sure = true) : value ≠ .nothing := by
   rintro rfl
   cases h with
-  | absent | boxed | present | other => cases sure
+  | absent | boxed | present | any_none | any_there => cases sure
   | narrow is => exact is
 
 theorem Slots.inside.grows {known slots : Slots} (h : known.inside slots) : ∀ {key entry}, known.lookup key = some entry → slots.lookup key = some entry :=

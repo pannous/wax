@@ -772,7 +772,7 @@ theorem all_any_hold : ∀ {patterns : List Pattern} {values : List Value}, patt
     obtain ⟨more, more_is⟩ := Option.isSome_iff_exists.mp (all_any_hold (values := values) any.2 (by simpa using size))
     simp [Pattern.allHeld, one_is, more_is]
 /-- A value of a case the pattern takes whole fits it. -/
-theorem taken_holds {pattern : Pattern} (known_type : ∀ kind, type ≠ .other kind) (stands : Stands heap s type (.case word parts) [v]) (h : word ∈ takes_all heap.cases pattern) : (pattern.held (.case word parts)).isSome := by
+theorem taken_holds {pattern : Pattern} (known_type : type ≠ .any) (stands : Stands heap s type (.case word parts) [v]) (h : word ∈ takes_all heap.cases pattern) : (pattern.held (.case word parts)).isSome := by
   unfold takes_all at h
   split at h <;> try simp at h
   split at h <;> try simp at h
@@ -781,9 +781,9 @@ theorem taken_holds {pattern : Pattern} (known_type : ∀ kind, type ≠ .other 
   cases stands with
   | boxed _ _ _ plain inner => rcases plain with rfl | rfl <;> cases inner
   | narrow is => exact is.elim
-  | other => exact absurd rfl (known_type _)
+  | any_there => exact absurd rfl known_type
   | present refers inner => cases inner with
-    | present | boxed | narrow | other => cases refers
+    | present | boxed | narrow | any_there => cases refers
     | case known' _ _ count => exact all_there known known' count ⟨right.1, List.all_eq_true.mpr right.2⟩
   | case known' _ _ count => exact all_there known known' count ⟨right.1, List.all_eq_true.mpr right.2⟩
 where
@@ -802,7 +802,7 @@ theorem covers_holds {pattern : Pattern} (stands : Stands heap s type value [v])
       have := List.all_eq_true.mp all _ (lookup_mem known)
       simp only [bne_self_eq_false, Bool.false_or, List.contains_iff_mem, List.mem_append] at this
       rcases this with here | before
-      · exact taken_holds (fun _ is => by cases is) stands here
+      · exact taken_holds (fun is => by cases is) stands here
       · exact absurd rfl (left _ before parts)
   · exact any_holds covered
 

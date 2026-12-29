@@ -152,8 +152,8 @@ def namesPattern (cases : List α) (enum : α → String) (name : String) : Bool
     whose key begins with `56#631 λ`. The checker reads every use of what is guessed here. -/
 partial def typeNamed (functions : List String) (cases : List (String × Shape)) (classes : List (String × Class)) : String → Option Ty
   | "int" | "nat" | "i64" => some .int | "codepoint" | "i32" => some .narrow | "bool" => some .truth | "text" | "char" => some .text | "ø" => some .nothing | "never" => some .never
-  | "any" => some (.other "any") | "number" => some (.optional .int) | "float" => some (.other "float")
-  | name => if let some whole := pickedFrom name then typeNamed functions cases classes whole else if let some held := optionalNamed name then (typeNamed functions cases classes held).map .optional else if name.startsWith "(" then some (.function (kindNamed name)) else match itemsNamed name with
+  | "any" => some .any | "number" => some (.optional .int) | "float" => some .unsaid
+  | name => if let some whole := pickedFrom name then typeNamed functions cases classes whole else if let some held := optionalNamed name then (typeNamed functions cases classes held).map Ty.maybe else if name.startsWith "(" then some (.function (kindNamed name)) else match itemsNamed name with
     | some item => (typeNamed functions cases classes item).map .list
     | none => match name.dropPrefix? "fn " with
       | some one => (functions.find? (·.startsWith s!"{(one.toString.splitOn "<").head!} (")).map .inner
@@ -361,12 +361,12 @@ partial def heldNamed (m : module_) (cases : List Case) (classes : List (String 
   match name with
   | "int" | "nat" | "i64" => some (.int, .numtype (.inn .I64)) | "codepoint" | "i32" => some (.narrow, .numtype (.inn .I32)) | "bool" => some (.truth, .numtype (.inn .I32))
   | "text" | "char" => (textType m).map fun place => (.text, struct place)
-  | "any" => some (.other name, .reftype (.REF (some .NULL) (.abs .ANY))) | "number" => some (.optional .int, .reftype (.REF (some .NULL) (.abs .ANY)))
-  | "float" => some (.other name, .numtype .F64)
+  | "any" => some (.any, .reftype (.REF (some .NULL) (.abs .ANY))) | "number" => some (.optional .int, .reftype (.REF (some .NULL) (.abs .ANY)))
+  | "float" => some (.unsaid, .numtype .F64)
   | name => if let some whole := pickedFrom name then heldNamed m cases classes lists whole
     else if let some item := optionalNamed name then do
       let (item, held) ← heldNamed m cases classes lists item
-      return (.optional item, ← match held with | .reftype _ => some held | _ => ((boxesOf m).lookup item).map struct)
+      return (item.maybe, ← match held with | .reftype _ => some held | _ => ((boxesOf m).lookup item).map struct)
     else if name.startsWith "(" then (closingOf m).map fun place => (.function (kindNamed name), struct place)
     else match itemsNamed name with
     | some item => do return (.list (← heldNamed m cases classes lists item).1, struct (← standsFor lists name).place)
@@ -534,16 +534,18 @@ def readShare (functions : List Language.Forms.Function) (codes : String → Lis
       let reads := (everywhere (fun | .GLOBAL_GET x :: _ => some x | _ => none) code.body).filter fun x => !used x
       guard (reads.length = wanted.length ∧ reads.eraseDups.length = wanted.eraseDups.length)
       (wanted.zip reads).lookup key
+/-- The type of what a form gives, where the form says it itself. -/
+def madeBy (named : String → Option Ty) : Language.Forms.Form → Option Ty
+  | .call key _ => (headed key).bind fun (_, _, gives) => named gives
+  | .record word _ _ => some (.record word)
+  | .number _ => some .int
+  | .truth _ => some .truth
+  | .text _ => some .text
+  | _ => none
 /-- The variables no export names, each with its global and type: the program's statements and its functions fill them in the order the emitted code does, but for those the code
     keeps elsewhere, and a value a function gives comes from that function. A wrong guess compiles nothing, for the checker reads every use of them. -/
 def hiddenShares (m : module_) (program : Program) (exported : List (String × globalidx)) (codes : String → List func) (called : String → List funcidx) (named : String → Option Ty) (struct : typeidx → Option Ty) : List (String × globalidx × Ty) :=
-  let made : Language.Forms.Form → Option Ty := fun
-    | .call key _ => (headed key).bind fun (_, _, gives) => named gives
-    | .record word _ _ => some (.record word)
-    | .number _ => some .int
-    | .truth _ => some .truth
-    | .text _ => some .text
-    | _ => none
+  let made := madeBy named
   let kept := globalHolds m struct
   let agreed (filled : String × Language.Forms.Form) (place : globalidx × Option funcidx) : Nat :=
     let by_type := match filled.2, made filled.2, kept place.1 with
@@ -743,8 +745,9 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
     if a_text = some place then some .text else ((classes.find? (·.2.place = place)).map fun (word, _) => Ty.record word) <|> (lists.find? (·.2.place = place)).map fun (item, _) => Ty.list item
   let hidden := hiddenShares m program (exported.map fun (word, x, _) => (word, x)) codes (all_of ∘ inForms) named struct_of
   let otherwise := Std.HashSet.ofList (places.texts.map (·.2) ++ places.built.map (·.2) ++ exported.map (·.2.1) ++ bases.map (·.1))
-  /- two types may have one struct: what a variable is given to says which it is; one given where nothing may be missing is always there -/
-  let given : Std.HashMap String Ty := (program.functions.flatMap fun f => formsIn f.body).foldl (init := ∅) fun there form => match form with
+  /- two types may have one struct: what fills a variable and what it is given to say which it is; one given where nothing may be missing is always there -/
+  let filled : Std.HashMap String Ty := .ofList <| (program.statements ++ program.functions.map (·.body)).flatMap fun form => (filledIn form).filterMap fun (key, value) => (madeBy named value).map (key, ·)
+  let given : Std.HashMap String Ty := (program.functions.flatMap fun f => formsIn f.body).foldl (init := filled) fun there form => match form with
     | .call word forms => match headed word with
       | some (_, takes, _) => (takes.zip forms).foldl (init := there) fun there (type, form) => match form with
         | .shared key => if (there[key]?.map Ty.sure).getD false then there else match named type with | some type => if type.sure || !there.contains key then there.insert key type else there | none => there

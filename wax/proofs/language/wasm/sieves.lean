@@ -58,15 +58,20 @@ variable {functions : Array funcinst} {heap : Heap functions} {state state' : St
 
 /-! ### The code -/
 
+/-- What a stretch of code uses of its module, by its places. -/
+structure Used where
+  functions : List funcidx := []
+  globals : List globalidx := []
+  data : List dataidx := []
 /-- Where a module has what its patterns ask, its functions with it: those that take a slice of such a list, and those
     that take a value out of those of this case around it. A module linked with its library has one of its own and the
-    library's; code is read by the one it calls. -/
+    library's, and a text may stand in it twice; code is read by the one it uses. -/
 structure Sieving extends Places where
   slicing : Ty → List funcidx
   unwrapping : String → List funcidx
-  called : List funcidx := []
-def Sieving.sliced (m : Sieving) (item : Ty) : Option funcidx := (m.slicing item).find? (· ∈ m.called)
-def Sieving.unwraps (m : Sieving) (word : String) : Option funcidx := (m.unwrapping word).find? (· ∈ m.called)
+  called : Used := {}
+def Sieving.sliced (m : Sieving) (item : Ty) : Option funcidx := (m.slicing item).find? (· ∈ m.called.functions)
+def Sieving.unwraps (m : Sieving) (word : String) : Option funcidx := (m.unwrapping word).find? (· ∈ m.called.functions)
 
 /-- The code that reads an item, from the code that reads the list and the code that gives the item's place. -/
 def item_part (path : List instr) (made : Listing) (place : List instr) : List instr :=
@@ -104,10 +109,10 @@ def enough_test (path : List instr) (made : Listing) (fixed : Nat) (open_ : Bool
   count_part path made ++ [.CONST (.I32 (UInt32.ofNat fixed)), .RELOP (.inn .I32) (.int (if open_ then .GE .U else .EQ))]
 
 /-- The code of a text the program writes: a constant's, or that which makes it of its bytes. -/
-def letters (m : Sieving) (t : String) : Option (List instr) := match m.texts.lookup t with
-  | some x => some [.GLOBAL_GET x]
-  | none => match m.spelling, m.literals.lookup t with
-    | some made, some x => if (UInt32.ofNat t.toUTF8.size).toNat = t.toUTF8.size then some (text_code made x (UInt32.ofNat t.toUTF8.size)) else none
+def letters (m : Sieving) (t : String) : Option (List instr) := match m.texts.find? fun one => one.1 = t ∧ one.2 ∈ m.called.globals with
+  | some (_, x) => some [.GLOBAL_GET x]
+  | none => match m.spelling, m.literals.find? fun one => one.1 = t ∧ one.2 ∈ m.called.data with
+    | some made, some (_, x) => if (UInt32.ofNat t.toUTF8.size).toNat = t.toUTF8.size then some (text_code made x (UInt32.ofNat t.toUTF8.size)) else none
     | _, _ => none
 
 mutual
@@ -116,8 +121,8 @@ def asks (m : Sieving) (slots : Slots) (size : Nat) : Sieve → Ty → List loca
   | .whole (.number n), .int, _, path, used => let word := UInt64.ofInt n
     if word.toBitVec.toInt = n ∧ Small n then some (path ++ [.CONST (.I64 word), .RELOP (.inn .I64) (.int .EQ)], used) else none
   | .whole (.truth yes), .truth, _, path, used => some (path ++ [.CONST (.I32 (boolToU32 yes)), .RELOP (.inn .I32) (.int .EQ)], used)
-  | .whole (.text t), .text, _, path, used => match letters m t, m.equal with
-    | some made, place :: _ => some (path ++ (made ++ [.CALL place]), used)
+  | .whole (.text t), .text, _, path, used => match letters m t, m.equal.find? (· ∈ m.called.functions) with
+    | some made, some place => some (path ++ (made ++ [.CALL place]), used)
     | _, _ => none
   | .case word inside parts, type, kept, path, used => match m.cases.lookup word with
     | some made => if type.there = .enum made.enum ∧ parts.length = made.parts.length then match seen m slots size made.enum inside kept path used with
@@ -568,7 +573,9 @@ theorem letters_end {m : Sieving} {instance_ : moduleinst} {s : Memory} (serves 
   split at is
   · next known =>
     cases is
-    obtain ⟨v, there, h⟩ := text_ends serves (Language.Forms.lookup_there known) ready h
+    have one := List.find?_some known
+    simp only [decide_eq_true_eq] at one
+    obtain ⟨v, there, h⟩ := text_ends serves (one.1 ▸ List.mem_of_find?_eq_some known) ready h
     exact ⟨s, v, .same ready, there, h⟩
   · split at is <;> try cases is
     next spelled known =>
@@ -576,7 +583,9 @@ theorem letters_end {m : Sieving} {instance_ : moduleinst} {s : Memory} (serves 
     next size_is =>
     rw [serves.spelling] at spelled
     obtain ⟨items, place, items_is, place_is, arrays, structs, _⟩ := serves.spelled _ spelled
-    obtain ⟨segment, at_data, there⟩ := serves.literals _ _ (Language.Forms.lookup_there known) s ready
+    have one := List.find?_some known
+    simp only [decide_eq_true_eq] at one
+    obtain ⟨segment, at_data, there⟩ := serves.literals _ _ (one.1 ▸ List.mem_of_find?_eq_some known) s ready
     obtain ⟨quiet, is⟩ := written_quiet (t := t) ready spelled items_is place_is size_is
     exact ⟨_, _, quiet, is, written_ends arrays structs at_data there rfl (by rw [size_is, _root_.Wasm.ByteArray.toList_eq_data_toList]; rfl) h⟩
 
@@ -621,7 +630,7 @@ theorem asks_ends {places : Sieving} (serves : places.Serves heap m room) : ∀ 
     obtain ⟨v, stands, h⟩ := fetch.reads .same (.same ready) good.objects (fun _ _ => rfl) h
     cases stands with | @text _ a holds =>
     obtain ⟨s1, w, made, there, h⟩ := letters_end serves.serves text_is ready h
-    obtain ⟨s', later, h⟩ := equal_ends serves.serves (equal_is ▸ List.mem_cons_self) short made.later.1 (made.later.2.2.1 _ _ holds) there h
+    obtain ⟨s', later, h⟩ := equal_ends serves.serves (List.mem_of_find?_eq_some equal_is) short made.later.1 (made.later.2.2.1 _ _ holds) there h
     have later := made.trans later
     refine ⟨s', locals, (Pattern.text t |>.held (.text a)).isSome, later, good.quiet later, fun _ _ => rfl, says_whole, ?_⟩
     rw [Pattern.held]; by_cases yes : a = t <;> simpa [yes] using h
