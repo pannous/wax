@@ -151,7 +151,7 @@ theorem tens_told : Tens (left one other).1.FUNCS (left one other).2 module.prog
 theorem tells : Telling (left one other).1.FUNCS (left one other).2 module.program.places teller :=
   ⟨textStruct, module.program.places.carrier, module.program.places.carrier, lastDigit, withoutLast, digitsOwner, opposite, calledLast choice.1, digitsWriter, joiner,
    (module.program.places.literals.lookup "-").getD 0, (module.program.places.texts.lookup "0123456789").getD 0, choiceType (bodyOf teller).body, choiceType (bodyOf opposite).body,
-   by rfl, by rfl, by rfl, by rfl, tens_told one other,
+   by rfl, (by rfl : module.program.places.join = [joiner]) ▸ List.mem_singleton_self joiner, lookup_mem (by rfl), by rfl, tens_told one other,
    coded_from (left_is one other) types_written (place := (bodyOf opposite).typeidx_) (declared := (bodyOf opposite).locals) (of_decide_eq_true (by computed)) (by computed) (by computed),
    coded_from (left_is one other) types_written (place := (bodyOf digitsWriter).typeidx_) (declared := (bodyOf digitsWriter).locals) (of_decide_eq_true (by computed)) (by computed) (by computed),
    coded_from (left_is one other) types_written (place := (bodyOf teller).typeidx_) (declared := (bodyOf teller).locals) (of_decide_eq_true (by computed)) (by computed) (by computed)⟩
