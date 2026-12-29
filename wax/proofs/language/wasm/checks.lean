@@ -255,6 +255,14 @@ def reads_halved (self : Slots → List Form → List instr → Option Read) : S
     | some ([type], between, .CVTOP (.inn .I32) (.inn .I64) .WRAP :: rest) => if type.plain = .int then (reads_halved self between forms rest).map fun (types, read) => (.narrow :: types, read) else none
     | some ([type], between, rest) => (reads_halved self between forms rest).map fun (types, read) => (type :: types, read)
     | _ => none
+/-- A word taken for an int, or an int for a word, with its code: what is tested is the given one or the result. -/
+def reads_taken (size : Nat) (self : Slots → List Form → List instr → Option Read) (slots : Slots) (given : Bool) (form : Form) (code : List instr) : Option Read := match self slots [form] code with
+  | some ([type], after, .LOCAL_SET a :: .LOCAL_GET a' :: .NOP :: .LOCAL_SET o :: rest) =>
+    if type.plain = .int ∧ after.unused a ∧ after.unused o ∧ a.toNat < size ∧ o.toNat < size then match rest.drop (result_test o).length with
+      | .IF _ [_, .CALL slow] _ :: _ => (after_code (taken_code a o (if given then a else o) slow) (.LOCAL_SET a :: .LOCAL_GET a' :: .NOP :: .LOCAL_SET o :: rest)).map fun rest => ([type], after, rest)
+      | _ => none
+    else none
+  | _ => none
 /-- What an operation without a meaning gives, and the instruction its code ends with. -/
 def unmeant_ends : String → Option (Ty × (instr → Bool))
   | "array.new_default" => some (.text, (· matches .STRUCT_NEW _))
@@ -264,12 +272,13 @@ def unmeant_ends : String → Option (Ty × (instr → Bool))
   | "same_parts" => some (.truth, fun _ => true)
   | "f64.add" | "f64.sub" | "f64.mul" | "f64.div" | "f64.neg" | "f64.floor" | "f64.ceil" | "f64.convert_i64_s" | "f64.promote_f32" | "f64.reinterpret_i64" => some (.other "float", fun _ => true)
   | "f64.eq" | "f64.ne" | "f64.lt" | "f64.gt" | "f64.ge" => some (.truth, fun _ => true)
-  | "i64.reinterpret_f64" | "i64.trunc_f64_s" | "i64.extend_i32_s" => some (.int, fun _ => true)
+  | "i64.reinterpret_f64" | "i64.trunc_f64_s" => some (.int, fun _ => true)
+  | "function_name" => some (.text, (· matches .CALL_INDIRECT _ _))
   | _ => none
 /-- The type an operation names, by the word its values say of themselves. -/
 def Module.type_said (m : Module) : String → Ty
   | "int" | "i64" => .int
-  | "i32" => .narrow
+  | "i32" | "codepoint" => .narrow
   | "text" => .text
   | "bool" => .truth
   | word => match m.cases.lookup word with
@@ -483,7 +492,8 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
       | some ([type], after, .REF_IS_NULL :: rest) => if type.refers then some ([.truth], after, rest) else none
       | _ => none
     | [.prim "optional_value" [form]], code => match own false labels slots [form] code with
-      | some ([.optional item], after, .REF_AS_NON_NULL :: .STRUCT_GET none box 0 :: rest) => if m.boxes.lookup item = some box ∧ (item = .int ∨ item = .truth) then some ([item], after, rest) else none
+      | some ([.optional item], after, .REF_AS_NON_NULL :: .STRUCT_GET none box 0 :: rest) => if m.boxes.lookup item = some box ∧ (item = .int ∨ item = .truth) then some ([item], after, rest)
+        else if item.refers then some ([item], after, .STRUCT_GET none box 0 :: rest) else none
       | some ([.optional item], after, .REF_AS_NON_NULL :: rest) => if item.refers then some ([item], after, rest) else none
       | some ([.optional _], _, _) => none
       | some ([type], after, rest) => if type ≠ .nothing ∧ type.sure = true then some ([type], after, rest) else none
@@ -609,18 +619,16 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
     | [.prim "int.reinterpret_i64" [form]], code => match self false labels slots [form] code with
       | some ([type], after, .NOP :: rest) => if type.plain = .int then some ([.int], after, rest) else none
       | _ => none
-    | [.prim "int.of_i64" [form]], code => match own false labels slots [form] code with
-      | some ([.small bits], after, .LOCAL_SET a :: .LOCAL_GET a' :: .NOP :: .LOCAL_SET o :: rest) =>
-        if bits ≤ 62 ∧ after.unused a ∧ after.unused o ∧ a.toNat < size ∧ o.toNat < size then match rest.drop (result_test o).length with
-          | .IF _ [_, .CALL slow] _ :: _ => (after_code (taken_code a o slow) (.LOCAL_SET a :: .LOCAL_GET a' :: .NOP :: .LOCAL_SET o :: rest)).map fun rest => ([.small bits], after, rest)
-          | _ => none
-        else none
-      | _ => none
+    | [.prim "int.of_i64" [form]], code => reads_taken size (own false labels) slots false form code
+    | [.prim "i64.of_int" [form]], code => reads_taken size (own false labels) slots true form code
     | [.prim "i32.wrap_i64" [form]], code => match self false labels slots [form] code with
       | some ([type], after, .CVTOP (.inn .I32) (.inn .I64) .WRAP :: rest) => if type.plain = .int then some ([.narrow], after, rest) else none
       | _ => none
     | [.prim "i64.extend_i32_u" [form]], code => match self false labels slots [form] code with
       | some ([.narrow], after, .CVTOP (.inn .I64) (.inn .I32) (.EXTEND .U) :: rest) => some ([.small 32], after, rest)
+      | _ => none
+    | [.prim "i64.extend_i32_s" [form]], code => match self false labels slots [form] code with
+      | some ([.narrow], after, .CVTOP (.inn .I64) (.inn .I32) (.EXTEND .S) :: rest) => some ([.small 32], after, rest)
       | _ => none
     | [.prim "list_count" [subject]], code => match self false labels slots [subject] code with
       | some ([.list _], after, .STRUCT_GET none _ 0 :: .CVTOP (.inn .I64) (.inn .I32) (.EXTEND .U) :: rest) => some ([.small 32], after, rest)
@@ -850,6 +858,21 @@ theorem reads_halved_is {self : Bool → List Label → Slots → List Form → 
       cases same
       obtain ⟨first, rfl, first_is⟩ := ih read
       exact joined first_is more
+theorem reads_taken_is {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self) (known : ∀ a o : localidx, (operation, if given then a else o) ∈ [("int.of_i64", o), ("i64.of_int", a)])
+    (h : reads_taken size (self false labels) slots given form code = some (types, after, rest)) : ∃ used, code = used ++ rest ∧ Compiled m size gives last labels slots [.prim operation [form]] types used after := by
+  unfold reads_taken at h
+  split at h <;> try cases h
+  next inner =>
+  split at h <;> try cases h
+  next is =>
+  split at h <;> try cases h
+  obtain ⟨plain, a_unused, o_unused, inside⟩ := is
+  rw [Option.map_eq_some_iff] at h
+  obtain ⟨rest, tail, same⟩ := h
+  cases same
+  obtain ⟨first, rfl, first_is⟩ := ih inner
+  rw [after_code_is tail]
+  exact ⟨first ++ taken_code _ _ _ _, (List.append_assoc _ _ _).symm, .taken first_is plain (known _ _) a_unused o_unused inside⟩
 theorem reads_unmeant_is {self : Bool → List Label → Slots → List Form → List instr → Option Read} (ih : Reads m size gives self) (known : operation ∈ Language.Forms.unmeant)
     (h : reads_unmeant (self false labels) slots operation forms code = some (types, after, rest)) : ∃ used, code = used ++ rest ∧ Compiled m size gives last labels slots [.prim operation forms] types used after := by
   unfold reads_unmeant at h
@@ -1137,10 +1160,11 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
         exact ⟨first ++ [_], by simp, .missing (.fitted (show Ty.all_fit [_] [_] from ⟨Ty.fits_missing refers, trivial⟩) first_is)⟩
     · split at h <;> try cases h
       · next inner =>
-        split at h <;> cases h
-        next is =>
         obtain ⟨first, rfl, first_is⟩ := own_ih inner
-        exact ⟨first ++ [_, _], by simp, .opened first_is is.1 is.2⟩
+        split at h
+        · next is => cases h; exact ⟨first ++ [_, _], by simp, .opened first_is is.1 is.2⟩
+        · split at h <;> cases h
+          next refers => exact ⟨first ++ [_], by simp, .found first_is refers⟩
       · next inner =>
         split at h <;> cases h
         next refers _ =>
@@ -1368,18 +1392,8 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       next plain =>
       obtain ⟨first, rfl, first_is⟩ := ih inner
       exact ⟨first ++ [_], by simp, .reread (by have fitted := Compiled.widened Ty.plain Ty.fits_plain first_is; rw [List.map_cons, plain] at fitted; exact fitted)⟩
-    · split at h <;> try cases h
-      next inner =>
-      split at h <;> try cases h
-      next is =>
-      split at h <;> try cases h
-      obtain ⟨few, a_unused, o_unused, inside⟩ := is
-      rw [Option.map_eq_some_iff] at h
-      obtain ⟨rest, tail, same⟩ := h
-      cases same
-      obtain ⟨first, rfl, first_is⟩ := own_ih inner
-      rw [after_code_is tail]
-      exact ⟨first ++ taken_code _ _ _, (List.append_assoc _ _ _).symm, .taken first_is few a_unused o_unused inside⟩
+    · exact reads_taken_is own_ih (by simp) h
+    · exact reads_taken_is own_ih (by simp) h
     · split at h <;> try cases h
       next inner =>
       split at h <;> cases h
@@ -1390,6 +1404,10 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       next inner =>
       obtain ⟨first, rfl, first_is⟩ := ih inner
       exact ⟨first ++ [_], by simp, .whole first_is⟩
+    · split at h <;> cases h
+      next inner =>
+      obtain ⟨first, rfl, first_is⟩ := ih inner
+      exact ⟨first ++ [_], by simp, .signed first_is⟩
     · split at h <;> cases h
       next inner =>
       obtain ⟨first, rfl, first_is⟩ := ih inner

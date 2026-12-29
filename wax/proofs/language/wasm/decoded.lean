@@ -716,7 +716,8 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   /- what takes a value out of a case around it goes by its code as well -/
   let helpers := helpers ++ (rootOf (typesOf m)).toList.flatMap fun (root, _) => shapes.flatMap fun (_, made) =>
     (m.funcs.zipIdx.filter fun (f, _) => all_alike (unwrapped_code root made) f.body).map fun (f, at_) => (caseUnwrapped, ⟨UInt32.ofNat (at_ + taken), [.enum made.enum], .enum made.enum⟩, f)
-  let lists := lists.filterMap fun (name, made) => (typeNamed (program.functions.map (·.key)) shapes classes name).bind fun | .list item => some (item, made) | _ => none
+  /- a list of numbers of any kind is read as one of ints that may be missing, and has a struct of its own -/
+  let lists := (lists.filter fun (name, _) => itemsNamed name ≠ some "number").filterMap fun (name, made) => (named name).bind fun | .list item => some (item, made) | _ => none
   let refusals := [(itemRead, noSuchItem), (itemPopped, noItemLeft)].flatMap fun (wanted, said) => ((helpers.reverse.filterMap fun (operation, _, f) => if operation = wanted then f.body.findSome? fun | .IF _ code _ => some code | _ => none else none).eraseDupsBy all_alike).map (said, ·)
   let literals := (literalsOf m).reverse
   let large := once_each (program.functions.flatMap fun f => (formsIn f.body).filterMap fun | .number n => if Language.Words.Small n then none else some n | _ => none)
@@ -742,11 +743,11 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
     if a_text = some place then some .text else ((classes.find? (·.2.place = place)).map fun (word, _) => Ty.record word) <|> (lists.find? (·.2.place = place)).map fun (item, _) => Ty.list item
   let hidden := hiddenShares m program (exported.map fun (word, x, _) => (word, x)) codes (all_of ∘ inForms) named struct_of
   let otherwise := Std.HashSet.ofList (places.texts.map (·.2) ++ places.built.map (·.2) ++ exported.map (·.2.1) ++ bases.map (·.1))
-  /- two types may have one struct: what a variable is given to says which it is -/
+  /- two types may have one struct: what a variable is given to says which it is; one given where nothing may be missing is always there -/
   let given : Std.HashMap String Ty := (program.functions.flatMap fun f => formsIn f.body).foldl (init := ∅) fun there form => match form with
     | .call word forms => match headed word with
       | some (_, takes, _) => (takes.zip forms).foldl (init := there) fun there (type, form) => match form with
-        | .shared key => if there.contains key then there else match named type with | some type => there.insert key type | none => there
+        | .shared key => if (there[key]?.map Ty.sure).getD false then there else match named type with | some type => if type.sure || !there.contains key then there.insert key type else there | none => there
         | _ => there
       | none => there
     | _ => there
