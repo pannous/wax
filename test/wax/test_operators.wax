@@ -111,3 +111,5 @@ format_check("f(a: bool, b: bool) := for k in [1] {\n\tif a {\n\t\tprint(1)\n\t}
 format_check("g() := {\n\tfor x in [1] {\n\t\tprint(x)\n\t} # done\n\tx = 1\n}", "g() := {\n\tfor x in [1] {\n\t\tprint(x)\n\t} # done\n\tx = 1\n}")
 # format never drops a comment's words: the comment above an annotated definition stays above it
 format_check("# a value as itself\n@read wrapped(a: int) as int := a\n# the other\n@inline\nother(a: int) as int := a", "# a value as itself\n@read wrapped(a: int) as int := a\n# the other\n@inline other(a: int) as int := a")
+# the hint that a word takes the rest shows the program's own code, never the compiler's (wiki/call.md)
+check("the hint of a nested braceless call shows its operators as written", ["half 3 + 4", "sin cos 0", "half 3 as float"].map(call => matches_of(ran("nested_hint", "half(x: float) := x / 2\nprint " + call), "read it as [^:]*:").join("\n")), ["read it as print(half 3 + 4):", "read it as print(sin(cos(0))):", "read it as print(half 3 as float):"])
