@@ -805,7 +805,7 @@ chosen_definition(n: Node, called: Node, scopes: list, given: list, expected: Te
 	candidates = candidates_of(called, scopes, s)
 	types = passed_types(given)
 	# a definition wanting a refinement of an argument's type is dropped where another takes it untested (counted_for)
-	counted = unhidden(counted_for(candidates, types, s), scopes, expected, s)
+	counted = unhidden(counted_for(candidates, types, s), scopes, expected, s, given)
 	# an argument built by a case is of that case's shape where a definition wants the shape: nothing tests it
 	built = (1 to #given).map(at => counted.map(definition => parameter_type_at(definition, at)).find(wanted => built_as(given#at, wanted)) ?? types#at)
 	dispatcher = dispatching(called, counted, given, built, s, f)
@@ -971,7 +971,9 @@ ranked(definitions: list<Signature>, types: list, s: TypingState) as list<Signat
 	(1 to #candidates).sorted(by: at => above#at).map(at => definitions#at)
 }
 derived(definition: Signature, s: TypingState) as int := if has_fact(defined_name(define_of(definition, s)), DERIVED) then 1 else 0
-written_types(definition: Signature) as list<text> := definition.parameters.map(type => type_text(type))
+written_types(definition: Signature, given: list = []) as list<text> := (1 to #definition.parameters).map(at => type_text(if at <= #given and condition_found(given#at) and definition.parameters#at != ø then parent_type(definition.parameters#at!) else definition.parameters#at))
+# whether only a test found the condition of a value's type, `x` after `if x != 0`: it makes no farther definition fit better
+condition_found(n: Node) as bool := match n { Prim(operation, given) => OptionalValue == text(operation) and subset_condition(value_type(n)) != ø and value_type(given#1) == parent_type(value_type(n)!); _ => no }
 # a definition a rule wrote that the program writes itself, alike: a class's own text in place of the one it is given
 replaced(definition: Signature, definitions: list<Signature>) as bool := has_fact(definition.definer, DERIVED) and definitions.any(own => own.name == definition.name and not has_fact(own.definer, DERIVED) and written_types(own) == written_types(definition))
 # a definition that one of an inner scope takes alike is hidden by it (wiki/use.md "which word a name means"): a
@@ -979,7 +981,7 @@ replaced(definition: Signature, definitions: list<Signature>) as bool := has_fac
 /* Of definitions taking the same written types, one whose result converts to the type expected hides those whose does
    not (wiki/polymorphism.md), one writing no result fitting any; else, unless only the hiding one is derived, a nearer
    scope's hides those farther out, and in one scope the one giving that very type the others */
-unhidden(definitions: list<Signature>, scopes: list, expected: Term?, s: TypingState) as list<Signature> := {
+unhidden(definitions: list<Signature>, scopes: list, expected: Term?, s: TypingState, given: list = []) as list<Signature> := {
 	if #definitions < 2 { return definitions }
 	depths = definitions.map(definition => depth(definition, scopes))
 	outermost = depths.fold(0, (most, each) => max(most, each))
@@ -987,8 +989,9 @@ unhidden(definitions: list<Signature>, scopes: list, expected: Term?, s: TypingS
 	hiding = (1 to #definitions).filter(by => depths#by < outermost or fits#by)
 	if hiding is empty { return definitions }
 	derivations = definitions.map(definition => derived(definition, s))
-	written = definitions.map(written_types)
-	(1 to #definitions).filter(at => not hiding.any(by => written#by == written#at and (if fits#by != fits#at then fits#by else derivations#by <= derivations#at and (depths#by < depths#at or depths#by == depths#at and (definitions#by).result == expected and (definitions#at).result != expected)))).map(at => definitions#at)
+	written = definitions.map(definition => written_types(definition))
+	declared = definitions.map(definition => written_types(definition, given))
+	(1 to #definitions).filter(at => not hiding.any(by => (written#by == written#at or depths#by < depths#at and declared#by == declared#at) and (if fits#by != fits#at then fits#by else derivations#by <= derivations#at and (depths#by < depths#at or depths#by == depths#at and (definitions#by).result == expected and (definitions#at).result != expected)))).map(at => definitions#at)
 }
 depth(definition: Signature, scopes: list) as int := (1 to #scopes).find(at => scopes#at.any(candidate => candidate.key == definition.key)) ?? #scopes + 1
 # of equally specific definitions, those of the innermost scope: a program's `===(a: T, b: T)` hides the library's
