@@ -26,7 +26,7 @@ query_map(t: text): map<text, text> := {
 	}
 	m
 }
-query_text(m: map<text, text>): text := m.keys().map(key => "${url_encode(key)}=${url_encode(m[key])}").join("&")
+query_text(m: map<K, V>): text := m.keys().map(key => "${url_encode("${key}")}=${url_encode("${m[key]}")}").join("&")
 
 # the 0-based place of the first of the characters in t, ø when none is there
 first_of(t: text, characters: text): int? := {

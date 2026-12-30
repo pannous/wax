@@ -14,19 +14,17 @@ SCHEMELESS := "://"
 # fetch(url): what a GET of the url answers: a JSON array or object as wax data (lists, maps), any other answer its text
 fetch(url: text): any := fetch(url, {})
 # fetch(url, {"Accept": "application/json"}): the map's pairs are the request's headers
-fetch(url: text, headers: map<text, text>): any := fetched_value(got(full_url(url), header_lines(headers)))
+fetch(url: text, headers: map<K, V>): any := fetched_value(got(full_url(url), header_lines(headers)))
 post(url: text, body: text): text := post(url, body, {})
 # post(url, body, {"x-api-key": key}): the body sent as it is, the map's pairs the request's headers; the answer's text
-post(url: text, body: text, headers: map<text, text>): text := posted(full_url(url), header_lines(typed_headers(headers)), body)
+post(url: text, body: text, headers: map<K, V>): text := posted(full_url(url), typed_header_lines(headers), body)
 
 # a request's headers as the lines sent, `Accept: application/json`
-header_lines(headers: map<text, text>): list<text> := headers.keys().map(name => "${name}: ${headers[name]}")
+header_lines(headers: map<K, V>): list<text> := headers.keys().map(name => "${name}: ${headers[name]}")
 full_url(url: text): text := if url.starts_with(SCHEMELESS) then "https" + url else url
-typed_headers(headers: map<text, text>): map<text, text> := {
-	if headers.keys().any(name => lower(name) == "content-type") { return headers }
-	typed = {"Content-Type": POST_CONTENT_TYPE}
-	for name in headers.keys() { typed[name] = headers[name] }
-	typed
+typed_header_lines(headers: map<K, V>): list<text> := {
+	lines = header_lines(headers)
+	if headers.keys().any(name => lower("${name}") == "content-type") then lines else ["Content-Type: ${POST_CONTENT_TYPE}"] + lines
 }
 fetched_value(answer: text): any := if is_json_shaped(answer) then parse_json(answer) else answer
 is_json_shaped(answer: text): bool := trim(answer).starts_with("[") or trim(answer).starts_with("{")
