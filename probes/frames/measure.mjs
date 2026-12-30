@@ -1,0 +1,167 @@
+// The time between painted frames of the same programs on the Warp page and on Wax's, in Chromium, Firefox and WebKit, with
+// each suspect switched off in turn: `node measure.mjs chromium|firefox|webkit`. Both live sites are read through a server
+// here, which isolates them by headers and patches their scripts. Needs Playwright
+import { createServer } from "node:http";
+import * as playwright from "playwright";
+
+const SITES = { warp: "https://warp.pannous.com", wax: "https://wax.pannous.com" };
+const FIRST_PORT = 8100;
+const WARM_UP_MS = 4000;
+const MEASURED_MS = Number(process.env.MEASURED_MS ?? 25_000);
+const START_MS = 90_000;
+const SOFTWARE_GPU = ["--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-webgpu-adapter=swiftshader", "--enable-features=Vulkan", "--use-vulkan=swiftshader", "--use-angle=swiftshader", "--disable-vulkan-surface"];
+const LAUNCH = {
+	chromium: { channel: "chromium", args: process.platform === "linux" ? SOFTWARE_GPU : ["--enable-unsafe-webgpu"] },
+	firefox: { firefoxUserPrefs: { "dom.webgpu.enabled": true, "dom.webgpu.workers.enabled": true, "gfx.webgpu.ignore-blocklist": true } },
+	webkit: {},
+};
+
+const CHEAP_SHADER = `use shaders
+cheap = shader {
+	@fragment fn main(@builtin(position) at: vec4f) -> @location(0) vec4f { return vec4f(fract($time), at.x / 320.0, 0.2, 1.0); }
+}
+`;
+// a program's code, or the name of a sample of the page
+const PROGRAMS = {
+	cheap_on_frame: CHEAP_SHADER + "on frame { paint(cheap, 320, 240) }\n",
+	cheap_unpaced: CHEAP_SHADER + "for i in 1..1000000 { paint(cheap, 320, 240) }\n",
+	pixels_on_frame: "step = 0\non frame {\n\tglobal step\n\tstep += 1\n\tpaint([1..64 .* step, 1..64 .* 3])\n}\n",
+	trails: { sample: "shader_trails" },
+	lava_lamp: { sample: "lava_lamp" },
+	function_fields: { sample: "function_fields" },
+	ocean: { sample: "ocean" },
+};
+const NO_MEMORY_WATCH = [[/const measuresMemory = [^;]*;/, "const measuresMemory = false;"]];
+const NO_FRAME_PAUSE = [[/holder\.framePainted = \(\) => \{/, "$& return;"]];
+const NO_SUSPENDING = [[/const JSPI = [^;]*;/, "const JSPI = false;"]];
+const VARIANTS = {
+	"warp": { site: "warp" },
+	"wax": { site: "wax" },
+	"wax, no memory watch": { site: "wax", patches: NO_MEMORY_WATCH },
+	"wax, no pause after a frame": { site: "wax", patches: NO_FRAME_PAUSE },
+	"wax, no suspending (busy wait)": { site: "wax", patches: NO_SUSPENDING },
+	"wax, busy wait and no memory watch": { site: "wax", patches: [...NO_SUSPENDING, ...NO_MEMORY_WATCH] },
+};
+const EVERY_VARIANT = new Set(["cheap_on_frame", "lava_lamp"]);
+
+// each GPU job and each painting told to the page: when it ended, how long it took, the shader's text
+const JOB_TOLD = `
+const jobsTold = new BroadcastChannel("measured frames");
+const shaderTexts = new Map();
+function gpuJob(word, job, ...rest) {
+	const started = performance.now();
+	try { return measuredGpuJob(word, job, ...rest); }
+	finally {
+		const text = job?.shader ?? "";
+		if (!shaderTexts.has(text)) shaderTexts.set(text, shaderTexts.size);
+		jobsTold.postMessage({ word, at: performance.timeOrigin + performance.now(), took: performance.now() - started, shader: shaderTexts.get(text), length: text.length });
+	}
+}
+`;
+const PATCHED_ALWAYS = [[/function gpuJob\(/, JOB_TOLD + "function measuredGpuJob("]];
+
+const fetched = new Map();
+const original = url => {
+	if (!fetched.has(url)) fetched.set(url, fetch(url).then(async answer => ({ status: answer.status, type: answer.headers.get("content-type"), body: Buffer.from(await answer.arrayBuffer()) })));
+	return fetched.get(url);
+};
+const applied = new Set();
+function serve(site, patches, port) {
+	return createServer(async (request, response) => {
+		const { status, type, body } = await original(SITES[site] + request.url);
+		let sent = body;
+		if (/\.js(\?|$)/.test(request.url)) {
+			const text = body.toString();
+			sent = [...PATCHED_ALWAYS, ...patches].reduce((code, [pattern, changed]) => {
+				if (pattern.test(code)) applied.add(`${port} ${pattern}`);
+				return code.replace(pattern, changed);
+			}, text);
+		}
+		response.writeHead(status, { "content-type": type ?? "application/octet-stream", "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "require-corp", "cross-origin-resource-policy": "cross-origin" });
+		response.end(sent);
+	}).listen(port);
+}
+
+// in the page, before its scripts: the times of the jobs, of the paintings, of its own frames and of the memory questions
+const PAGE_WATCH = () => {
+	self.PLAYGROUND_NO_STALE_RELOAD = true;
+	const seen = self.seen = { jobs: [], paintings: [], page: [], memory: [] };
+	new BroadcastChannel("measured frames").onmessage = ({ data }) => seen.jobs.push(data);
+	const PageWorker = self.Worker;
+	self.Worker = class extends PageWorker {
+		constructor(...values) {
+			super(...values);
+			this.addEventListener("message", ({ data }) => data?.type === "paint" && seen.paintings.push({ at: performance.timeOrigin + performance.now(), canvas: data.canvas !== undefined }));
+		}
+	};
+	const ticked = () => { seen.page.push(performance.timeOrigin + performance.now()); requestAnimationFrame(ticked); };
+	requestAnimationFrame(ticked);
+	const measure = performance.measureUserAgentSpecificMemory?.bind(performance);
+	if (measure) performance.measureUserAgentSpecificMemory = async () => {
+		const asked = performance.timeOrigin + performance.now();
+		try { return await measure(); } finally { seen.memory.push([asked, performance.timeOrigin + performance.now()]); }
+	};
+};
+
+const rounded = value => value === undefined || Number.isNaN(value) ? "-" : Math.round(value * 10) / 10;
+function gaps(times) {
+	const between = times.slice(1).map((at, index) => at - times[index]).sort((a, b) => a - b);
+	const part = share => rounded(between[Math.min(between.length - 1, Math.floor(between.length * share))]);
+	return { frames: times.length, perSecond: rounded(1000 * between.length / (times.at(-1) - times[0])), median: part(0.5), p95: part(0.95), p99: part(0.99), slowest: rounded(between.at(-1)) };
+}
+
+const engine = process.argv[2];
+const browser = await playwright[engine].launch(LAUNCH[engine]);
+console.log(`${engine} ${browser.version()} on ${process.platform}`);
+const rows = [];
+const only = process.env.PROGRAMS?.split(" ");
+let port = FIRST_PORT;
+const ports = Object.fromEntries(Object.entries(VARIANTS).map(([variant, { site, patches = [] }]) => (serve(site, patches, ++port), [variant, port])));
+
+async function measured(program, variant) {
+	const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+	const page = await context.newPage();
+	const said = [];
+	page.on("console", message => said.push(message.text()));
+	page.on("pageerror", error => said.push(error.message));
+	try {
+		await page.addInitScript(PAGE_WATCH);
+		await page.goto(`http://localhost:${ports[variant]}/?no_stale_reload`);
+		await page.waitForFunction(() => self.playground?.state().ready, undefined, { timeout: START_MS });
+		await page.mouse.click(5, 5); // a page nobody touched shows no window
+		await page.evaluate(given => {
+			const code = given.sample ? playground.exampleSource(given.sample) : given;
+			if (code === undefined) throw new Error(`no sample ${given.sample}`);
+			seen.jobs.length = seen.paintings.length = 0;
+			playground.runCode(code);
+		}, PROGRAMS[program]);
+		await page.waitForFunction(() => seen.paintings.length > 2, undefined, { timeout: START_MS });
+		await page.waitForTimeout(WARM_UP_MS);
+		await page.evaluate(() => { for (const times of Object.values(seen)) times.length = 0; });
+		await page.waitForTimeout(MEASURED_MS);
+		const { seen, shown, isolated, gpu } = await page.evaluate(async () => ({ seen: self.seen, shown: document.querySelector("#output")?.innerText.slice(0, 300), isolated: crossOriginIsolated, gpu: navigator.gpu ? String((await navigator.gpu.requestAdapter())?.info?.description ?? "no adapter") : "none" }));
+		const paints = seen.jobs.filter(({ word }) => /paint|render/.test(word));
+		const waits = paints.map(({ took }) => took).sort((a, b) => a - b);
+		const row = { program, variant, ...gaps(seen.paintings.map(({ at }) => at)), gpuMedian: rounded(waits[waits.length >> 1]), gpuSlowest: rounded(waits.at(-1)),
+			toCanvas: seen.paintings.filter(({ canvas }) => canvas).length, pixels: seen.paintings.filter(({ canvas }) => !canvas).length,
+			words: [...new Set(seen.jobs.map(({ word }) => word))].join(" "), shaders: new Set(paints.map(({ shader }) => shader)).size, shaderLength: Math.max(0, ...paints.map(({ length }) => length)),
+			pageSlowest: gaps(seen.page).slowest, pagePerSecond: gaps(seen.page).perSecond, memoryAsked: seen.memory.map(([from, to]) => Math.round(to - from)).join(" ") };
+		rows.push(row);
+		console.log(JSON.stringify(row));
+		if (process.env.SAY) console.log(`   isolated ${isolated}, gpu ${gpu}; shown: ${shown}`);
+	} catch (failure) {
+		const shown = await page.evaluate(() => document.querySelector("#output")?.innerText.slice(0, 500)).catch(() => "");
+		console.log(`✗ ${program}, ${variant}: ${failure.message.split("\n")[0]}; shown: ${shown}; said: ${said.slice(-5).join(" | ").slice(0, 600)}`);
+	}
+	await context.close();
+}
+
+for (const program of Object.keys(PROGRAMS)) {
+	if (only && !only.includes(program)) continue;
+	for (const variant of Object.keys(VARIANTS)) if (EVERY_VARIANT.has(program) || ["warp", "wax", "wax, no suspending (busy wait)"].includes(variant)) await measured(program, variant);
+}
+const COLUMNS = ["program", "variant", "perSecond", "median", "p95", "p99", "slowest", "gpuMedian", "gpuSlowest", "toCanvas", "pixels", "shaders", "shaderLength", "pageSlowest", "memoryAsked"];
+const table = [COLUMNS, COLUMNS.map(() => "---"), ...rows.map(row => COLUMNS.map(name => row[name]))].map(cells => `| ${cells.join(" | ")} |`).join("\n");
+console.log(`patches applied:\n${[...applied].sort().join("\n")}\n${table}`);
+if (process.env.GITHUB_STEP_SUMMARY) (await import("node:fs")).appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## ${engine} ${process.platform}\n\n${table}\n`);
+process.exit(0);

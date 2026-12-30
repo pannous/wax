@@ -1,0 +1,33 @@
+# The frame times of the shader samples on both playgrounds (probes/frames/measure.mjs), on a trial branch only
+name: frames
+on:
+  push:
+    branches: [trial-frames]
+permissions:
+  contents: read
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - { engine: chromium, os: ubuntu-latest }
+        - { engine: firefox, os: ubuntu-latest }
+        - { engine: webkit, os: ubuntu-latest }
+        - { engine: chromium, os: macos-26 }
+        - { engine: webkit, os: macos-26 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      SAY: 1
+    steps:
+    - uses: actions/checkout@v7
+    - name: Vulkan in software, for Firefox
+      if: matrix.engine == 'firefox'
+      run: sudo apt-get update -q && sudo apt-get install -y -q mesa-vulkan-drivers
+    - name: Playwright
+      working-directory: probes/frames
+      run: npm install --no-save playwright@1.66.0 && npx playwright install --with-deps ${{ matrix.engine }}
+    - name: The frame times
+      working-directory: probes/frames
+      run: node measure.mjs ${{ matrix.engine }}
