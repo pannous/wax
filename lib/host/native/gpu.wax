@@ -13,6 +13,7 @@ use c
 use bits
 use callbacks
 use color
+use events
 use lib.host.native.platform
 use lib.host.native.window
 use lib.mouse
@@ -1625,8 +1626,13 @@ shown_kept(picture: int, layer: int, width: int, height: int) := {
 	gpu.shown_width = width
 	gpu.shown_height = height
 }
-# the window's layer for a painting of width × height, the window opened by the first; 0 where none shows it
-painting_layer(width: int, height: int): int := if device_ready() then window_layer(width, height) else 0
+/* the window's layer for a painting of width × height, the window opened by the first; 0 where none shows it
+   (from the first on, the window uncovered shows the last painting again) */
+painting_layer(width: int, height: int) as int := {
+	if not device_ready() { return 0 }
+	if listening(WINDOW_UNCOVERED) is empty { listen(WINDOW_UNCOVERED, uncovered => shown_again(), no) }
+	window_layer(width, height)
+}
 
 # what a failed painting in the window says it was
 WINDOW_PAINT := "paint into the window"

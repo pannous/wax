@@ -15,7 +15,6 @@ use c
 use file
 use events
 use lib.host.native.platform
-use lib.host.native.gpu
 use lib.host.window_state
 WINDOW_TITLE := "wax"
 # the most of the screen a window sized by its painting opens to
@@ -283,6 +282,8 @@ window_pixels(): list<int> := {
 	SDL_GetWindowSizeInPixels(on_screen.sdl_window, on_screen.wide_cell, on_screen.high_cell)
 	[field_i32(on_screen.wide_cell, 0), field_i32(on_screen.high_cell, 0)]
 }
+# the window comes into sight or changes size: what painted its picture hears it and shows it again (gpu.wax painting_layer)
+WINDOW_UNCOVERED := "window_uncovered"
 # a run that painted one picture leaves it in the window until the window is closed (or Escape), shown again as the
 # window comes into sight (it opens behind the app in front) or changes size; an animation's window closes with its run
 window_run_ended() := { while window.open_now and on_screen.frames == 1 and SDL_WaitEvent(on_screen.event) { still_event_taken() } }
@@ -295,7 +296,9 @@ still_event_taken() := {
 	type = field_u32(on_screen.event, SDL_EVENT_TYPE_AT)
 	escaped = type == SDL_EVENT_KEY_DOWN and field_u32(on_screen.event, SDL_KEY_AT) == SDLK_ESCAPE
 	if type == SDL_EVENT_QUIT or type == SDL_EVENT_WINDOW_CLOSE_REQUESTED or escaped { window_closed() }
-	else if type == SDL_EVENT_WINDOW_EXPOSED or type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED { shown_again() }
+	else if type == SDL_EVENT_WINDOW_EXPOSED or type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED {
+		emitted(WINDOW_UNCOVERED, ø)
+	}
 }
 
 # text_coverage(words, size) (label of use draw): the words set `size` pixels per em on one line in the system's
