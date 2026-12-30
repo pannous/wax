@@ -2,7 +2,6 @@
 # (web/playground/canvas.js, host.js system_value), which build.sh lays over it. The canvas is the window, open from the
 # start. Each painting and each reading of window_open takes the pointer and the keys in as they are now
 use foreign
-use units
 use lib.host.window_state
 
 # a value of the page by its name (host.js system_value), and one the program sets
