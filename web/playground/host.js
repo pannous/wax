@@ -114,8 +114,8 @@ function programImports(holder, hooks) {
 	};
 	// a run the browser can suspend (driver.js) gives the Worker's thread back in its long sleeps and, now and then, in a
 	// short one or after a painted frame: only then does the browser measure the memory the program holds (playground.js
-	// watchMemory). While it measures, the thread comes back late, by 20 to 90 ms in Chrome: a pause each frame made
-	// 22 frames a second of 60
+	// watchMemory). In Chrome on macOS a thread given back comes back 20 to 90 ms late: a pause each frame made 22 frames
+	// a second of 60
 	holder.pausing ??= word => word; // driver.js: a host word that may pause the run
 	let nextPause = 0;
 	holder.pausesFor = milliseconds => holder.suspendable && (milliseconds > FRAME_SLEEP_MILLISECONDS || Date.now() >= nextPause);
