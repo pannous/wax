@@ -1,0 +1,19 @@
+# The laws of the complex module (complex.wax), read by `wax verify`.
+use complex
+
+# the order of a sum and of a product does not matter
+law sum_order(a: float, b: float, c: float, d: float): Complex(a, b) + Complex(c, d) == Complex(c, d) + Complex(a, b)
+law product_order(a: float, b: float, c: float, d: float): Complex(a, b) * Complex(c, d) == Complex(c, d) * Complex(a, b)
+
+# mirrored twice is unchanged, and mirroring keeps the length
+law mirrored_twice(a: float, b: float): conj(conj(Complex(a, b))) == Complex(a, b)
+law mirrored_length(a: float, b: float): abs(conj(Complex(a, b))) == abs(Complex(a, b))
+
+# the product is mirrored as its factors are
+law mirrored_product(a: float, b: float, c: float, d: float): conj(Complex(a, b) * Complex(c, d)) == conj(Complex(a, b)) * conj(Complex(c, d))
+
+# a number times its mirror image is the square of its length
+law length_squared(a: float, b: float): Complex(a, b) * conj(Complex(a, b)) == a * a + b * b
+
+# four quarter turns lead back
+law quarter_turns(a: float, b: float): Complex(a, b) * ⅈ * ⅈ * ⅈ * ⅈ == Complex(a, b)
