@@ -135,7 +135,7 @@ check("a match takes apart one of two enums that name each other", elaborated("m
 check("a list literal is the prelude's list of its items", elaborated("list_literal", "law counted: #[1, 2, 3] == 3 := refl"), "")
 # Source: wiki/optional.md (`T?` is a type wherever a type is written, an argument included)
 check("an optional type as a call's last argument", elaborated("optional_argument", "law same: (nat or ø) == (nat?) := refl"), "")
-check("a host's operation giving a type that may be a proposition proves nothing", refused_by(elaborated("hosted_letter", "cheat(n: nat): T := prim anything(n)\nlaw wrong: 1 == 2 := cheat(1)")), "refused by proof")
+check("a host's operation giving a type that may be a proposition proves nothing", refused_by(elaborated("hosted_letter", "cheat(n: nat): T := prim anything(n)\nlaw wrong: 1 == 2 := cheat(1)")), "refused by proof\nrefused by proof")
 check("only the language every program gets names the host's operations: a program's would be believed unproved", refused_by(elaborated("hosted_program", "greeting(t: text): text := prim anything(t)")), "refused by host's operation")
 check("an item of a list is read by its place, the place proved in range from the list's type", elaborated("list_item_read", "first_of(xs: list<nat> where #it > 0): nat := xs#1\nlaw second: [5, 6]#2 == 6 := refl"), "")
 check("a list's item at a place nothing proves in range is refused", refused_by(elaborated("list_item_unproved", "first_of(xs: list<nat>): nat := xs#1")), "refused by unproved condition")
