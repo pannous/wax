@@ -8,8 +8,6 @@ objects = {}
 counts = {}
 handles = iter(range(1, 2**62))
 raised = None
-# Py_GetConstant's constants, by number (Python 3.13 Py_CONSTANT_NONE …)
-CONSTANTS = [None, False, True, Ellipsis, NotImplemented, 0, 1, "", b"", ()]
 
 
 def held(value):
@@ -61,7 +59,6 @@ capi = {
     "Py_InitializeEx": lambda signals: None,
     "Py_IsInitialized": lambda: 1,
     "dlopen": lambda file, flags: 1,
-    "Py_GetConstant": lambda constant: held(CONSTANTS[constant]),
     "PyImport_ImportModule": guarded(0)(lambda name: held(importlib.import_module(name))),
     "PyObject_GetAttrString": guarded(0)(lambda target, name: held(getattr(objects[target], name))),
     "PyObject_Call": guarded(0)(lambda function, arguments, keywords: held(objects[function](*objects[arguments], **(objects[keywords] if keywords else {})))),

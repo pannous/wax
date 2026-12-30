@@ -1,6 +1,6 @@
 # Python through its C library libpython: `use python` declares these functions of the Python C API and brings the wax
-# words below them. The native wax loads libpython (Linux: the newest libpython3.X.so.1.0 of the library folders, found
-# by plain then version-named sonames; macOS's framework Python is not found by the name python) and calls them; nothing
+# words below them. The native wax loads libpython (Linux: libpython3.so, else the newest libpython3.X.so
+# of the library folders; macOS's framework Python is not found by the name python) and calls them; nothing
 # of Python is in the host. The types are lib/c.wax's: a PyObject * is a handle, a C pointer held as an id.
 #   math = python_import("math")
 #   python_call(math, "sqrt", [16])                                    4.0
@@ -14,11 +14,10 @@
 # back (a tuple, a set and a frozenset become a list, any whole number an int, a subclass of float or str its value). Any other Python object
 # comes back as a PythonObject, which python_call and python_get take as a target or an argument; python_release lets
 # it go. A Python exception is an error, `python ZeroDivisionError: division by zero`, caught with try.
-# Needs Python 3.13 or newer (Py_GetConstant). The program's thread starts Python and holds its lock: calls from other
+# Needs Python 3.12 or newer (PyErr_GetRaisedException). The program's thread starts Python and holds its lock: calls from other
 # threads and calls from Python back into wax are not handled.
 Py_InitializeEx(signals: i32): void from 'python'
 Py_IsInitialized(): i32 from 'python'
-Py_GetConstant(constant: i32): handle from 'python'
 PyImport_ImportModule(name: text): handle from 'python'
 PyObject_GetAttrString(target: handle, name: text): handle from 'python'
 PyObject_Call(callable: handle, arguments: handle, keywords: handle): handle from 'python'
@@ -49,8 +48,6 @@ Py_DecRef(target: handle): void from 'python'
 # libc's dlopen, found through libpython's own dependencies
 dlopen(file: text, flags: i32): handle from 'python'
 
-# Py_GetConstant's None
-PY_CONSTANT_NONE := 0
 # a C long long's ints, which cross as one; any other int crosses by its digits, builtins.int(text)
 LONG_LONG_MAX := 9223372036854775807
 LONG_LONG_MIN := -LONG_LONG_MAX - 1
@@ -109,7 +106,7 @@ python_type(target: int): text := {
 
 # a new Python object of the wax value: ø None, yes/no, an int, a float, a text, a list, a map; a PythonObject its own
 python_object(value: any): int := {
-	if value == ø { return Py_GetConstant(PY_CONSTANT_NONE) }
+	if value == ø { return python_named("None") }
 	if value is PythonObject {
 		Py_IncRef(value.handle)
 		return value.handle
@@ -185,6 +182,12 @@ python_released(target: int, result: T): T := {
 	result
 }
 
+# what the module names so, None among the builtins: a new reference
+python_named(name: text, module: text = "builtins"): int := {
+	holder = python_checked(PyImport_ImportModule(module))
+	python_released(holder, python_checked(PyObject_GetAttrString(holder, name)))
+}
+
 # the builtin function `name` called with the arguments: a new object
 python_builtin_call(name: text, arguments: list): int := {
 	builtins = python_checked(PyImport_ImportModule("builtins"))
@@ -193,11 +196,8 @@ python_builtin_call(name: text, arguments: list): int := {
 
 # whether the target is an instance of the module's type `name`
 python_instance(target: int, name: text, module: text = "builtins"): bool := {
-	holder = python_checked(PyImport_ImportModule(module))
-	kind = python_checked(PyObject_GetAttrString(holder, name))
-	found = PyObject_IsInstance(target, kind) == 1
-	Py_DecRef(kind)
-	python_released(holder, found)
+	kind = python_named(name, module)
+	python_released(kind, PyObject_IsInstance(target, kind) == 1)
 }
 
 # the wax value of a new Python object, which is released; an error for NULL
