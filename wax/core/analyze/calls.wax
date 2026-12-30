@@ -1342,9 +1342,9 @@ shaped_typed(definition: Signature, argument_types: list, s: TypingState, at: No
 		/* typed again where its calls of itself took no result, each such call then taking the result its other arms give;
 		   the pass that read no result is a trial, so a function typed inside it, calling back, is typed anew too */
 		retyping = yes
+		unsettled = s.unsettled
 		while retyping {
 			trial = trial_taken(s)
-			unsettled = s.unsettled
 			typed.called_unknown = no
 			typed.stopped = ø
 			body_typed(typed, definition, name, parameters, body, letters, written, s)
