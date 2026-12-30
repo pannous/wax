@@ -1,0 +1,19 @@
+# The laws of the fractions module (fractions.wax), read by `wax verify`.
+use fractions
+use exact
+
+# a fraction written as a mixed number is read back
+law mixed_read(a: int, b: int): b != 0 implies parse_fraction(mixed_text(exact(a, b))) == exact(a, b)
+
+# the terms of a continued fraction make the fraction again
+law terms_back(a: int, b: int): b != 0 implies from_continued_fraction(continued_fraction(exact(a, b))) == exact(a, b)
+
+# a float is a fraction exactly
+law float_kept(x: float): float(from_float(x)) == x
+
+# powers of one fraction multiply by adding their exponents
+law powers_added(a: int, b: int, m: int, n: int): a != 0 and b != 0 and 0 <= m and m <= 10 and 0 <= n and n <= 10 implies fraction_pow(exact(a, b), m + n) == fraction_pow(exact(a, b), m) * fraction_pow(exact(a, b), n)
+
+# the closest fraction keeps the bound on its denominator, and a fraction within the bound stays
+law bound_kept(a: int, b: int, most: int): b != 0 and most >= 1 implies denominator(limit_denominator(exact(a, b), most)) <= most
+law within_bound(a: int, b: int): b != 0 implies limit_denominator(exact(a, b), abs(b)) == exact(a, b)
