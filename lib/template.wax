@@ -5,7 +5,6 @@
 # {{^x}}…{{/x}} shows only for those; {{! …}} is a comment, {{> name}} the partial of that name, {{=<% %>=}} changes the delimiters.
 # A section, comment, partial or delimiter tag alone on its line takes the line with it (the spec's standalone rule).
 use html
-use json
 use text
 use map
 
@@ -117,8 +116,8 @@ lookup(stack: list<any>, name: text): any := {
 	if holders is empty { return ø }
 	parts.drop(1).fold(holders.last[parts[0]], (value, part) => { inside = fields_named(value); if holds(inside, part) then inside[part] else ø })
 }
-# a value with its fields by name: a map as it is, a value of a class as the map its JSON is
-fields_named(value: any): any := if is_map(value) then value else parse_json(to_json(value))
+# a value with its fields by name: a map as it is, a value of a class as the map of its fields
+fields_named(value: any): any := if is_map(value) then value else fields_of(value)
 # whether a value is a map that has the key (TODO (card any-values): written in place as `value is map and
 # value.has(key)` once `is map` narrows to the map the value holds, not a bare map that has and indexing refuse)
 holds(value: any, key: text): bool := is_map(value) and value.has(key)
@@ -126,15 +125,15 @@ holds(value: any, key: text): bool := is_map(value) and value.has(key)
 # `value == no` without the bool test once comparing an any holding a text with a bool gives no instead of crashing)
 hides(value: any): bool := value == ø or (is_bool(value) and value == no) or (is_list(value) and #value == 0)
 is_bool(value: any): bool := value is bool
-value_text(value: any): text := if value == ø then "" else text(value)
+shown(value: any): text := if value == ø then "" else text(value)
 # a partial's lines each after the indentation of its standalone tag
 indented(t: text, indent: text): text := if indent == "" then t else t.split(LINE_BREAK).map(line => if line == "" then "" else indent + line).join(LINE_BREAK)
 
 # what one tag that is no section gives
 tag_text(token: Token, stack: list<any>, partials: map<text, text>): text := match token.kind {
 	Literal => token.content
-	Escaped => html_escape(value_text(lookup(stack, token.content)))
-	Raw => value_text(lookup(stack, token.content))
+	Escaped => html_escape(shown(lookup(stack, token.content)))
+	Raw => shown(lookup(stack, token.content))
 	Partial => if partials.has(token.content) then filled(indented(partials[token.content], token.indent), stack, partials) else ""
 	_ => ""
 }

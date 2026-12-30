@@ -22,10 +22,10 @@ to_json(value: any): text := {
 	else if value is function then raise "a function has no JSON form: ${value}"
 	else if is_map(value) then json_object(value)
 	else if is_list(value) then json_array(value)
-	else if value is number then scalar_word(value)
+	else if is_scalar(value) then scalar_word(value)
 	else {
-		held = try field_values(value, held => held) else ø
-		if held == ø then scalar_word(value) else json_object(held!)
+		fields = fields_of(value)
+		if fields == ø then double_quoted("${value}") else json_object(fields!)
 	}
 }
 /* the data quoted code is written as, an operation or a call as its word with what it is given: `data a * (b + 1)` is

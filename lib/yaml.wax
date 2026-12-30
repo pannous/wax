@@ -201,7 +201,8 @@ plain_value(t: text): any := {
 
 # --- writing
 
-to_yaml(value: any): text := if is_nested(value) then block_text(value, "") else scalar_text(value) + "\n"
+to_yaml(value: any): text := block_or_scalar(plain_data(value))
+block_or_scalar(value: any): text := if is_nested(value) then block_text(value, "") else scalar_text(value) + "\n"
 # each level of a written block is indented this much more
 BLOCK_INDENT := "  "
 # whether a value is written on rows of its own: a map or list with something in it
@@ -223,8 +224,11 @@ scalar_text(value: any): text := {
 	if value is text then text_scalar("${value}")
 	else if is_map(value) then "{}"
 	else if is_list(value) then "[]"
-	else scalar_word(value)
+	else if is_scalar(value) then scalar_word(value)
+	else text_scalar("${value}")
 }
+# whether a value has a word of its own in YAML and JSON; any other is written as its text
+is_scalar(value: any): bool := value == ø or value is bool or value is number
 # ø, a bool or a number as YAML and JSON write them; ∞ and NaN have no form
 scalar_word(value: any): text := {
 	if value == ø then "null"

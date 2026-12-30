@@ -1,0 +1,33 @@
+# values of classes and enums written as data: YAML, TOML and templates by their fields, but by its own text where the
+# class says one; JSON always by its fields (wiki/library-config-formats.md)
+use yaml
+use toml
+use json
+use template
+use time
+use semver
+use test.check
+
+class Person { name: text; age: int }
+class Team { lead: Person; members: list<Person>; empty: list<int> }
+class Ratio { part: int; whole: int; text() := "${part}.${whole}" }
+class Event { name: text; at: Date; under: semver.Version }
+enum Colour { Red; Mixed(share: int) }
+
+ann = Person("Ann", 1)
+team = Team(ann, [ann, Person("Bob", 2)], [])
+event = Event("start", Date(2026, 12, 29), semver.Version(1, 2, 3, [], []))
+
+check("YAML writes a class by its fields", to_yaml([ann]), "- name: Ann\n  age: 1\n")
+check("YAML writes classes in classes", to_yaml(team), "lead:\n  name: Ann\n  age: 1\nmembers:\n  - name: Ann\n    age: 1\n  - name: Bob\n    age: 2\nempty: []\n")
+check("YAML written from a class reads back as its data", parse_yaml(to_yaml(team))["members"][1]["name"], "Bob")
+check("YAML writes a class with its own text as that text, a date bare", to_yaml(event), "name: start\nat: 2026-12-29\nunder: 1.2.3\n")
+check("YAML quotes an own text that reads as a number", to_yaml({ratio: Ratio(1, 2)}), "ratio: \"1.2\"\n")
+check("YAML writes an enum's value as its text", to_yaml({c: Red, d: Mixed(3)}), "c: Red\nd: Mixed(3)\n")
+check("TOML writes a class as a table", to_toml({lead: ann}), "\n[lead]\nname = \"Ann\"\nage = 1\n")
+check("TOML writes a list of a class as tables", to_toml({all: [ann, Person("Bob", 2)]}), "\n[[all]]\nname = \"Ann\"\nage = 1\n\n[[all]]\nname = \"Bob\"\nage = 2\n")
+check("TOML writes a date bare and any other own text quoted", to_toml({at: event.at, under: event.under, c: Red}), "at = 2026-12-29\nunder = \"1.2.3\"\nc = \"Red\"\n")
+check("JSON writes an enum's value as a text", to_json({c: Red, d: Mixed(3)}), "{\"c\":\"Red\",\"d\":\"Mixed(3)\"}")
+check("JSON writes a class by its fields, one with its own text too", to_json(Ratio(1, 2)), "{\"part\":1,\"whole\":2}")
+check("a template shows a class with its own text as that text", mustache("{{name}} {{at}} {{under}}", event), "start 2026-12-29 1.2.3")
+check("a template reaches into a class's fields", mustache("{{lead.name}} {{at.year}}", {lead: ann, at: event.at}), "Ann 2026")

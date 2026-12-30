@@ -95,8 +95,16 @@ with_item(xs: list<T>, at: int, value: any): list<any> := {
 
 # --- data: maps with text keys and lists, of any values, as json_tools and cli read them
 
-# the value with every map and list in it a fresh map<text, any> and list<any>, a char a text
-plain_data(x: any): any := if is_map(x) then data_map(x) else if is_list(x) then data_list(x) else if x is char then "${x}" else x
+# the value with every map and list in it a fresh map<text, any> and list<any>, a char a text, a class's value the map of
+# its fields; one whose class says its own text, `2026-12-29`, stays, to be written as that
+plain_data(x: any): any := if is_map(x) then data_map(x) else if is_list(x) then data_list(x) else if x is char then "${x}" else {
+	fields = fields_of(x)
+	if fields == ø or says_own_text(x, fields!) then x else data_map(fields!)
+}
+# the fields of a class's value by name, ø for a value of no class
+fields_of(value: any): map<text, any>? := if value is text or value is number or value is bool then ø else try field_values(value, held => held) else ø
+# whether a class's value has a text other than the one every class has, `P{name: "a", age: 1}`
+says_own_text(value: any, fields: map<text, any>): bool := not "${value}".ends_with("{" + fields.keys().map(key => "${key}: ${show(fields[key])}").join(", ") + "}")
 data_map(m: map<K, V>): map<text, any> := map_of(keys(m), key => "${key}", key => plain_data(m[key]))
 data_list(xs: list<T>): list<any> := {
 	out: list<any> = []

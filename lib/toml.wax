@@ -157,13 +157,16 @@ value_text(value: any): text := {
 	else if value is number and not value is int then float_text(value as float)
 	else if is_list(value) then list_text(value)
 	else if is_map(value) then inline_text(value)
-	else "${value}"
+	else if value is number then "${value}"
+	else own_text("${value}")
 }
+# the text of a class or an enum: a date or time as it stands, unless a zone's name follows it, any other quoted
+own_text(t: text): text := if is_date(t) and not t.contains("[") then t else double_quoted(t)
 float_text(x: float): text := if "${x}".contains(".") or "${x}".contains("e") then "${x}" else "${x}.0"
 list_text(xs: list<T>): text := "[" + xs.map(x => value_text(x)).join(", ") + "]"
 inline_text(m: map<text, V>): text := "{" + m.keys().map(key => "${key_text(key)} = ${value_text(m[key])}").join(", ") + "}"
 
-to_toml(m: map<text, V>): text := table_text(m, "")
+to_toml(m: map<text, V>): text := table_text(data_map(m), "")
 # a table's plain values, then its tables and lists of tables under their dotted names
 table_text(m: map<text, V>, prefix: text): text := {
 	plain = m.keys().filter(key => not is_section(m[key])).map(key => "${key_text(key)} = ${value_text(m[key])}\n").join("")
