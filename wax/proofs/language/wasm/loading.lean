@@ -79,11 +79,10 @@ noncomputable def separated_written (types : List type_) (places : Places) : Boo
   let outlines := marked (frozen.map fun other => outline (mark other))
   (places.classes.items.map (·.2.place) ++ places.lists.map (·.2.place) ++ places.spelling.toList.map (·.place)).all fun place =>
     !outlines.testBit (outline (mark place)) || frozen.all fun other => mark place != mark other
-theorem separated_left {places : Places} (types : types_right module.types = true) (check : separated_written module.types places = true) : separated ((unseen_of s module eas).module s module eas).TYPES places = true := by
-  rw [types_left types]
+theorem separated_types {written : List type_} {places : Places} (types : types_right written = true) (check : separated_written written places = true) : separated (alloctypes written).toArray places = true := by
   refine List.all_eq_true.mpr fun place inside => List.all_eq_true.mpr fun other member => ?_
   have differ := List.all_eq_true.mp check place inside
-  have marks {x : Nat} {type : deftype} := marks_written (types_loaded types) (spots_loaded module.types) 2 (x := x) (type := type)
+  have marks {x : Nat} {type : deftype} := marks_written (types_loaded types) (spots_loaded written) 2 (x := x) (type := type)
   simp only [List.getElem?_toArray]
   split
   · next one two at_one at_two =>
@@ -93,6 +92,8 @@ theorem separated_left {places : Places} (types : types_right module.types = tru
     · exact bne_iff_ne.mpr fun same => differ (List.mem_map.mpr ⟨other, member, by rw [same]⟩)
     · exact differ other member
   · rfl
+theorem separated_left {places : Places} (types : types_right module.types = true) (check : separated_written module.types places = true) : separated ((unseen_of s module eas).module s module eas).TYPES places = true := by
+  rw [types_left types]; exact separated_types types check
 rests_on separated_left
 
 /-! ### What its host gave it, its first tag and its memory -/
