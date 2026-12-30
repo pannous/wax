@@ -1,16 +1,16 @@
 # The standard module collections (wiki/library-collections.md): Stack, Queue, Deque, Set, Counter, PriorityQueue,
-# LRUCache and Ring, each a class over a list built from its items, `Queue([1, 2, 3])`, or empty, `Stack()`. A Set and a Counter
-# keep the items as given and count each value once, a PriorityQueue gives its smallest item first, the earlier on a
-# tie; an LRUCache of a capacity forgets its least recently used key when a new one comes, and a push into a full Ring
-# of a capacity drops its oldest item and gives it. Python's and Java's method
-# names work as aliases (append, offer, poll, appendleft, popleft, put). OrderedMap(): wax maps keep insertion order, an
-# ordered map is of protocol [[map]].
+# LRUCache and Ring, each a class over a list built from its items, `Queue([1, 2, 3])`, or empty, `Stack()`. A Set
+# keeps each value once, in the order it first comes, a Counter the items as given, to count each value once; a
+# PriorityQueue gives its smallest item first, the earlier on a tie; an LRUCache of a capacity forgets its least
+# recently used key when a new one comes, and a push into a full Ring of a capacity drops its oldest item and gives
+# it. Python's and Java's method names work as aliases (append, offer, poll, appendleft, popleft, put). OrderedMap():
+# wax maps keep insertion order, an ordered map is of protocol [[map]].
 # TODO (card any-char-equality) `xs.contains(x)` in place of holds once contains of an any item stops recursing
 
 class Stack { items: list<any> = [] }
 class Queue { items: list<any> = [] }
 class Deque { items: list<any> = [] }
-class Set { items: list<any> = [] }
+class Set { items: list<any> = []; init() := { items = distinct(items) } }
 class Counter { items: list<any> = [] }
 class PriorityQueue { items: list<any> = [] }
 class LRUCache { capacity: int, keys: list<any> = [], values: list<any> = [] }
@@ -21,7 +21,7 @@ class Ring { capacity: int, items: list<any> = [] }
 @read list(s: Stack): list<any> := s.items
 @read list(q: Queue): list<any> := q.items
 @read list(d: Deque): list<any> := d.items
-@read list(s: Set): list<any> := members(s)
+@read list(s: Set): list<any> := s.items
 @read list(r: Ring): list<any> := r.items
 empty(s: Stack): bool := s.items is empty
 empty(q: Queue): bool := q.items is empty
@@ -76,12 +76,12 @@ append(d: Deque, x: any) := push_back(d, x)
 appendleft(d: Deque, x: any) := push_front(d, x)
 popleft(d: Deque): any := pop_front(d)
 
-members(s: Set): list<any> := distinct(s.items)
+members(s: Set): list<any> := s.items
 add(s: Set, x: any) := { if not holds(s.items, x) { s.items.add(x) } }
 remove(s: Set, x: any) := { s.items = s.items.filter(y => y != x) }
 contains(s: Set, x: any): bool := holds(s.items, x)
-#(s: Set): int := #members(s)
-union(a: Set, b: Set): Set := Set(distinct(a.items + b.items))
+#(s: Set): int := #s.items
+union(a: Set, b: Set): Set := Set(a.items + b.items)
 intersection(a: Set, b: Set): Set := Set(members(a).filter(x => holds(b.items, x)))
 difference(a: Set, b: Set): Set := Set(members(a).filter(x => not holds(b.items, x)))
 symmetric_difference(a: Set, b: Set): Set := union(difference(a, b), difference(b, a))
