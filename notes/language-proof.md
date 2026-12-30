@@ -188,6 +188,14 @@ lemma of its own on top of the reused rules.
    `list<T>` where a `list<T?>` is asked for, which share one emitted function (`Ty.seen`); which lists the program  
    writes, and so own their items' type, is found over the whole program and checked at each use. `same_object` is  
    answered for objects, by their places; of two values of an enum it says nothing, for the forms know no place of theirs.  
+   A form the exporter has no word for (`Form.other`: an array of bytes, a class as a value) and a text whose bytes are no  
+   characters are exported as such, by name, and end what is said in the same way.  
+   Two linked modules bring twins: two enums, two maps, two copies of one function or one lambda, and a host's function taken  
+   in twice. Each use is read with the twin that its code names: a table's place says for which kind of function it is,  
+   and a constant's place which of the types it has there. The tables of places are guessed by compiled code  
+   (`decoded.lean`) and checked at each use, so a wrong guess refuses a function and never lets one in.  
+   A function whose code only calls another copy of itself is what that copy is. A constant's function may return early,  
+   and a small constant stands in the code as what it computes to.  
 5. Lowering, the rewrite rules, typing and the reader, stage by stage.  
 
 ## What is hardest  
