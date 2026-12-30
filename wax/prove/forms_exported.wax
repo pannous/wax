@@ -32,6 +32,9 @@ SAME_PARTS := "same_parts"
 NUMBER_LITERAL := "f64.const"
 # the types whose values are of any of several types
 HOLDING_TYPES := ["any", "number"]
+# Lean reads a large program's functions each by a name of its own, and in lists of so many
+FUNCTIONS_IN_LIST := 300
+
 quoted(value: text) as text := "\"${value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")}\""
 bracketed(parts: list<text>) as text := "[${parts.join(", ")}]"
 listed(forms: list<Node>) as text := bracketed(forms.map(form_lean))
@@ -272,8 +275,14 @@ function_keys = emitted_forms.filter(statement => statement is Define).map(funct
 short_keys = short_keys_of(function_keys)
 print "set_option maxRecDepth 100000\nnamespace Language.Forms"
 if library == "" {
-	print "def exported : Program := ⟨["
-	print emitted_forms.filter(statement => statement is Define).map(function_lean).join(",\n")
-	print "], ${listed(emitted_forms.filter(statement => not statement is Define and not statement is Record))}, .endless, none⟩\ndef exported_titles : List (String × String) := ${bracketed(function_keys.map(key => "(${quoted(short_key(key))}, ${quoted(key)})"))}"
+	functions = emitted_forms.filter(statement => statement is Define).map(function_lean)
+	for at in 0 upto #functions {
+		print "def exported_f${at} : Function := ${functions[at]}"
+	}
+	lists = (0 upto (#functions + FUNCTIONS_IN_LIST - 1) ÷ FUNCTIONS_IN_LIST).map(at => at * FUNCTIONS_IN_LIST)
+	for start in lists {
+		print "def exported_from_${start} : List Function := ${bracketed((start upto min(start + FUNCTIONS_IN_LIST, #functions)).map(at => "exported_f${at}"))}"
+	}
+	print "def exported : Program := ⟨${bracketed(lists.map(start => "exported_from_${start}"))}.flatten, ${listed(emitted_forms.filter(statement => not statement is Define and not statement is Record))}, .endless, none⟩\ndef exported_titles : List (String × String) := ${bracketed(function_keys.map(key => "(${quoted(short_key(key))}, ${quoted(key)})"))}"
 }
 print "def exported_cases : List Case := ${cases_lean(records)}\ndef exported_classes : List Class := ${bracketed(records.items.filter(record => cases_of(record) is empty).map(class_lean))}\nend Language.Forms"
