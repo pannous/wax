@@ -1,0 +1,13 @@
+# The laws of the hash module (hash.wax), read by `wax verify`.
+use hash
+
+# each digest has its own length, whatever the text
+law md5_size(t: text): #md5(t) == 32
+law sha1_size(t: text): #sha1(t) == 40
+law sha256_size(t: text): #sha256(t) == 64
+law sha512_size(t: text): #sha512(t) == 128
+law hmac_size(key: text, t: text): #hmac(key, t) == 64
+law crc32_range(t: text): 0 <= crc32(t) and crc32(t) < 4294967296
+
+# a text's digest is that of its bytes
+law text_as_bytes(t: text): sha256(t) == sha256(t.bytes)
