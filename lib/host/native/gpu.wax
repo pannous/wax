@@ -646,8 +646,9 @@ member_laid_out(layout: Layout, name: text, value: any): text := {
 		return uniform_member(layout, name, numbers)
 	}
 	if name == COMPUTE_NAME {
-		layout.compute = text(value)
-		if layout.compute == "" { return "is empty" }
+		if not value is text { return "is the text of a compute shader" }
+		if value == "" { return "is empty" }
+		layout.compute = value
 		return ""
 	}
 	if not (value is number) { return "is a number or a list of numbers" }
@@ -1110,7 +1111,7 @@ drawing_made(written: text, values: map<text, any>, width: int, height: int): Dr
 		entries.add(Binding(PICTURE_BINDING + i, view: picture_view))
 	}
 	for j in 0 .. #samplers { entries.add(Binding(SAMPLER_BINDING + j, sampler: sampler_made(samplers[j]))) }
-	stored = {}
+	stored: map<text, StoredBuffer> = {}
 	for array in layout.arrays {
 		made = stored_array(array)
 		if made == ø {
