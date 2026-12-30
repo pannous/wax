@@ -269,9 +269,9 @@ laws_typed(wax_folder: text, program: text, tried: bool = no) as LawsTyped := {
 	laws += own.filter(is_axiom).map(axiom => axiom_law(axiom, refusals))
 	judged = laws.map(law => law.key)
 	laws += silent_laws(split, own.filter(statement => judged.contains(function_key(statement))) + top_level_statements(split.code).filter(statement => left_names.contains(defined_word(statement))))
-	# A law refused on its own or through a hypothesis gets one verdict under its own name, with its own refusal first.
+	# A law refused on its own or through a hypothesis gets one verdict under its own name, with its own refusal first; a function's a law rests on is said already.
 	firsts = left.sorted(by: key => if key_word(key) == law_of(key) then 0 else 1)
-	laws += firsts.filter(key => firsts.find(other => law_of(other) == law_of(key)) == key).map(key => TypedLaw(shown_law_name(law_of(key)), key, ø, refused: refused_over(refusals[key], assumed_callee(TYPES.environment, top_level_statements(split.code).find(statement => defined_word(statement) == law_of(key)) ?? symbol(key), effects, bodies, written: yes))))
+	laws += firsts.filter(key => not said.has(key) and firsts.find(other => law_of(other) == law_of(key)) == key).map(key => TypedLaw(shown_law_name(law_of(key)), key, ø, refused: refused_over(refusals[key], assumed_callee(TYPES.environment, top_level_statements(split.code).find(statement => defined_word(statement) == law_of(key)) ?? symbol(key), effects, bodies, written: yes))))
 	# a law resting on a statement whose proof the compile refused has no proof itself: the refused one's name
 	refused = laws.filter(law => law.refused != ø).map(kernel_name) + refusals.keys
 	for law in laws { law.unproved = resting_on(kernel_name(law)).find(axiom => refused.contains(axiom)) }

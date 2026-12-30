@@ -403,7 +403,8 @@ measured_called(given: list<Term>, m: Measured, k: Compiling, x: Entering) as Te
    only on the items of its list xs, in a measured recursion of one parameter: each function given that names the
    recursion, itself or a function value calling it, is at each item y `if size(y) + 1 <= the measure then its value at
    y else a value of its result`, its value compiled where that premise holds. The other arm is never taken where xs is
-   a field of the value taken apart, as its items count in the size of the value holding them; ø for any other call */
+   a field of the value taken apart, as its items count in the size of the value holding them; ø for any other call,
+   and where the items are no values the recursion takes: it has no size of them */
 items_compiled(t: Term, m: Measured, k: Compiling, x: Entering) as Term? := {
 	typed = word_of(constant_name(head(t)), x) ?? return ø
 	given = arguments(t)
@@ -411,6 +412,7 @@ items_compiled(t: Term, m: Measured, k: Compiling, x: Entering) as Term? := {
 	at = #given - #typed.arguments + parameter_names(typed).index_of(text(annotated(typed.define!, OnItems) ?? return ø))
 	if #k.belows != 1 or at <= #given - #typed.arguments { return ø }
 	item = item_type(computed(x.c, type_of(x.c, given#at))) ?? return ø
+	if not equal(x.c, item, type_of(x.c, k.belows#1.value)) { return ø }
 	apply_all(head(t), all_given(given.map(argument => if names_constant(argument, k.course.key) then itemwise(argument, item, m, k, x) else compiled(argument, k, x))) ?? return ø)
 }
 # the word a constant is: a typed function's own, or the word written `@kernel(list.map)` for that kernel constant
