@@ -122,3 +122,9 @@ average(total: float, count: int) := if count != 0 then total / count else 0.0
 halved(x: float) := x / 2
 three_held: nat = 3
 check("an int tested not to be 0 and a nat are read as floats where a float is wanted", [average(7.5, 3), halved(three_held), 1.5 * three_held], [2.5, 1.5, 4.5])
+# a missing value is no map: only an optional type takes it (wiki/conversion.md)
+settings: map<text, any> = {theme: ø, size: {width: 3, unit: "cm"}}
+check("a missing value taken as a map raises where it is taken", try text(settings["theme"] as map<text, any>) else "refused", "refused")
+check("a missing value taken as an optional map is missing", (settings["theme"] as map<text, any>?) is ø, yes)
+size_held = settings["size"] as map<text, any>?
+check("a map held as any is taken as an optional map", text(size_held), "{width: 3, unit: \"cm\"}")

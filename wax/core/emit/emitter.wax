@@ -349,11 +349,12 @@ return_code(form: Node, value: Node, p: Emission, f: Frame) as Code := {
 }
 
 /* The helper casting an `any` to a type: the value when it holds one of that type, a plain value taken out of its box,
-   a reference type taking ø too; else a raise naming the type and the place that wanted it. `form` is the code
+   an optional type taking ø too; else a raise naming the type and the place that wanted it. `form` is the code
    wanting it, whose type names a plain value's box; `name` the type's name. Its locals: 0 the value, 1 the place. */
 ANY_OF_ANOTHER_TYPE := "this any holds a value of another type than the"
 checked_cast(p: Emission, wanted: list<int>, name: text, form: Node) as int := {
-	held = any_held(wanted, form, p)
+	type = valued_type(form)
+	held = if type != ø and base_of_optional(type) == ø and wanted != ANYREF then held_in_any(type!, form, p) else any_held(wanted, form, p)
 	fits = local_get(0) + held.test + if_block(local_get(0) + held.taken + RETURN)
 	signature = [ANYREF, text_layout(p.m)]
 	wrong_type = raised_with("${ANY_OF_ANOTHER_TYPE} ${wanted_said(name)} at ", local_get(1), p)
