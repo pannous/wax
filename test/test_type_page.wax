@@ -142,3 +142,8 @@ parts_first = any_shown({a: {b: 1}, c: [2]})
 settings: map<text, any> = {}
 settings["port"] = 80
 check("any shows a map whose values differ, then a map of any", [parts_first, any_shown(settings)], ["{a: {b: 1}, c: [2]}", "{port: 80}"])
+
+# wiki/equality.md: `is` between types is the subtype test, the type a call gives back among them
+type_seen(v) := { seen = v; type(seen) }
+check("the type a function's block ends in is a number's", type_seen(3) is number, yes)
+check("a text's type is no number's", type_seen("x") is number, no)

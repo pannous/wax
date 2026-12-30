@@ -478,6 +478,8 @@ valued(type: Term?) as bool := value_bearing(type) != ø
 value_bearing(type: Term?) as Term? := if type == EMPTY_TERM then ø else type
 jumps(n: Node) as bool := has_fact(n, JUMPS)
 jumping(n: Node) as Node := with_fact(n, JUMPS, True)
+# n denoting the type its value's code denotes, `{ log(v); type(v) }`, itself where that denotes none
+denoting_like(n: Node, source: Node) as Node := if has_fact(source, DENOTES) then with_fact(n, DENOTES, fact_of(source, DENOTES)!) else n
 /* n typed as the code it gives the value of: of its type, or jumping with it, `{ x = 1; return x }`, or a call of a
    function whose result is not known yet with it */
 typed_like(n: Node, source: Node) as Node := if jumps(source) then jumping(n) else if has_fact(source, RESULT_UNKNOWN) then with_fact(n, RESULT_UNKNOWN, fact_of(source, RESULT_UNKNOWN)!) else with_type_of(n, value_type(source))
@@ -654,7 +656,7 @@ block_typed(n: Node, written: list, s: TypingState, f: TypeFrame, expected: Term
 		typed.add(typed_form(Empty, s, f))
 	}
 	block = refitted(Block(typed), n)
-	if typed is empty then block else typed_like(block, typed.last)
+	if typed is empty then block else denoting_like(typed_like(block, typed.last), typed.last)
 }
 /* an `it` that no block or loop binds is the value of the nearest statement above that gives one (wiki/it.md), held
    from there on by a name of its own */
