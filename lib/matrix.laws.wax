@@ -1,0 +1,23 @@
+# The laws of the matrix module (matrix.wax), read by `wax verify`.
+use matrix
+
+# a matrix of some rows and columns, from one number
+numbered(r: int, c: int, k: int) as list<list<float>> := matrix(r, c, (i, j) => k * i - j)
+
+# turned over twice a matrix is unchanged, and its rows are the other's columns
+law turned_twice(r: int, c: int, k: int): 1 <= r and r <= 6 and 1 <= c and c <= 6 and abs(k) <= 1000 implies transpose(transpose(numbered(r, c, k))) == numbered(r, c, k)
+law turned_shape(r: int, c: int): 1 <= r and r <= 6 and 1 <= c and c <= 6 implies shape(transpose(zeros(r, c))) == [c, r]
+
+# the identity changes no matrix, on either side
+law identity_left(r: int, c: int, k: int): 1 <= r and r <= 6 and 1 <= c and c <= 6 and abs(k) <= 1000 implies matmul(identity(r), numbered(r, c, k)) == numbered(r, c, k)
+law identity_right(r: int, c: int, k: int): 1 <= r and r <= 6 and 1 <= c and c <= 6 and abs(k) <= 1000 implies matmul(numbered(r, c, k), identity(c)) == numbered(r, c, k)
+
+# a product turned over is the product of the turned ones in the other order
+law turned_product(r: int, c: int, k: int): 1 <= r and r <= 6 and 1 <= c and c <= 6 and abs(k) <= 1000 implies transpose(matmul(numbered(r, c, k), numbered(c, r, k))) == matmul(transpose(numbered(c, r, k)), transpose(numbered(r, c, k)))
+
+# the order of a sum does not matter, and a matrix added to itself is its double
+law sum_order(r: int, c: int, k: int): 1 <= r and r <= 6 and 1 <= c and c <= 6 and abs(k) <= 1000 implies matrix_add(numbered(r, c, k), ones(r, c)) == matrix_add(ones(r, c), numbered(r, c, k))
+law doubled(r: int, c: int, k: int): 1 <= r and r <= 6 and 1 <= c and c <= 6 and abs(k) <= 1000 implies matrix_add(numbered(r, c, k), numbered(r, c, k)) == scale(numbered(r, c, k), 2)
+
+# the identity has determinant 1
+law identity_determinant(n: int): 1 <= n and n <= 6 implies determinant(identity(n)) == 1
