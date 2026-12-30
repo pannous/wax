@@ -1,6 +1,7 @@
 /- Two linked instances as the one instance they are joined to: where each number of theirs has its place in it, their functions stand there as the
    functions of one module, and all that is told of a loaded module is told of it. -/
 import started
+import leaving
 import joined_runs
 import joined_types
 namespace Language.Wasm
@@ -29,6 +30,34 @@ theorem new_number_leads {β : Type} {all home : Array β} {given : Nat → Opti
       have below := Nat.lt_trans (Nat.lt_of_lt_of_le there_ few) little
       rw [UInt32.toNat_ofNat', Nat.mod_eq_of_lt below]; exact same
     · rw [Array.getElem?_eq_none_iff.mpr few, Array.getElem?_eq_none_iff.mpr (by omega)]
+/-- An instance's own stand in a row, wherever it begins. -/
+theorem row_stands {taken front back : List Nat} {from_ own n there : Nat} (count : n = taken.length) (stands : there = front.length) (i : Nat) (inside : i < own) : (front ++ places_after from_ own ++ back).toArray[there + i]? = (taken ++ places_after from_ own).toArray[n + i]? := by
+  subst count stands
+  simp only [List.getElem?_toArray]
+  rw [List.append_assoc, List.getElem?_append_right (Nat.le_add_right _ _), List.getElem?_append_right (Nat.le_add_right _ _), Nat.add_sub_cancel_left, Nat.add_sub_cancel_left, List.getElem?_append_left (by simpa [places_after] using inside)]
+/-- What an instance names of one sort: what it was given, and its own in a row. Where the joined instance has its own in a row as well, with others before and behind them, the new numbers stand for the same. -/
+theorem row_leads {taken front back : List Nat} {given : Nat → Option UInt32} {from_ own there : Nat} (stands : there = front.length) (few : (front ++ places_after from_ own ++ back).length ≤ NOWHERE.toNat)
+    (brought : ((List.range taken.length).all fun x => match given x with | some y => decide ((front ++ places_after from_ own ++ back)[y.toNat]? = taken[x]?) | none => false) = true) (x : UInt32) :
+    (front ++ places_after from_ own ++ back).toArray[(new_number given taken.length own there x).toNat]? = (taken ++ places_after from_ own).toArray[x.toNat]? := by
+  subst stands
+  refine new_number_leads (by simp [places_after]) (by simpa using few) (fun x inside => ?_) (row_stands rfl rfl) x
+  have := List.all_eq_true.mp brought x (List.mem_range.mpr inside)
+  split at this
+  · next y is => exact ⟨y, is, by simpa [List.getElem?_append_left inside] using this⟩
+  · cases this
+open Classical in
+/-- Two instances are read in the one they are joined to, any other where it is. -/
+noncomputable def two_ways (one other home : moduleinst) (r₁ r₂ : Renumbering) (m : moduleinst) : Way := if m = one then ⟨r₁, home⟩ else if m = other then ⟨r₂, home⟩ else ⟨{}, m⟩
+theorem two_ways_first {one other home : moduleinst} {r₁ r₂ : Renumbering} : two_ways one other home r₁ r₂ one = ⟨r₁, home⟩ := ite_eq_left rfl
+theorem two_ways_second {one other home : moduleinst} {r₁ r₂ : Renumbering} (apart : other ≠ one) : two_ways one other home r₁ r₂ other = ⟨r₂, home⟩ := (ite_eq_right apart).trans (ite_eq_left rfl)
+theorem two_ways_else {one other home m : moduleinst} {r₁ r₂ : Renumbering} (first : m ≠ one) (second : m ≠ other) : two_ways one other home r₁ r₂ m = ⟨{}, m⟩ := (ite_eq_right first).trans (ite_eq_right second)
+theorem two_ways_lead {one other home : moduleinst} {r₁ r₂ : Renumbering} (first : Way.Leads ⟨r₁, home⟩ one) (second : Way.Leads ⟨r₂, home⟩ other) (m : moduleinst) : (two_ways one other home r₁ r₂ m).Leads m := by
+  unfold two_ways
+  split
+  · next is => exact is ▸ first
+  · split
+    · next is => exact is ▸ second
+    · exact Way.stays m
 /-- A function with an instance's new numbers, as it stands where that instance is moved to. -/
 def renumbered (ways : moduleinst → Way) (r : Renumbering) (f : func) : func := ⟨r.type f.typeidx_, f.locals.map fun one => ⟨r.value one.t⟩, Renumbering.code ways r f.body⟩
 

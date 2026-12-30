@@ -71,18 +71,22 @@ theorem group_at {types : List type_} (check : types_right types = true) {x coun
   simp only [List.length_nil, Nat.zero_add, ← goes] at is
   exact ⟨inside, after, others, is⟩
 
-/-- A type is written at another place of a second module as it is at this one of the first, but for the numbers, and its group is there. -/
-def written_alike (place : typeidx → typeidx) (sources sources' : Nat → Option subtype) (spots spots' : Nat → Option (Nat × Nat)) (x : Nat) : Bool := match spots x, sources x with
+/-- The group of a type is at another place of a second module as it is at this one of the first, and what the type names is in it or before it in both. -/
+def grouped_alike (place : typeidx → typeidx) (sources : Nat → Option subtype) (spots spots' : Nat → Option (Nat × Nat)) (x : Nat) : Bool := match spots x, sources x with
   | some (count, i), some written =>
     let start := (place (UInt32.ofNat (x - i))).toNat
-    decide ((place (UInt32.ofNat x)).toNat = start + i) && decide (spots' (start + i) = some (count, i)) && decide (sources' (start + i) = some (sub_put (Renumbering.use { type := place }) written)) &&
+    decide ((place (UInt32.ofNat x)).toNat = start + i) && decide (spots' (start + i) = some (count, i)) &&
       (sub_names written).all fun
         | ._IDX y => if x - i ≤ y.toNat then decide ((place y).toNat = start + (y.toNat - (x - i))) else decide ((place y).toNat < start)
         | _ => false
   | _, _ => false
-/-- So the types of both are the same once they are loaded. -/
+/-- The types a second module has at the places given, and those of the first with the numbers it has there. -/
+def written_there (place : typeidx → typeidx) (sources' : Nat → Option subtype) (count : Nat) : List (Option subtype) := (List.range count).map fun x => sources' (place (UInt32.ofNat x)).toNat
+def written_anew (place : typeidx → typeidx) (sources : Nat → Option subtype) (count : Nat) : List (Option subtype) := (List.range count).map fun x => (sources x).map (sub_put (Renumbering.use { type := place }))
+/-- Where the second module writes all types of the first so, those of both are the same once they are loaded. -/
 theorem types_alike {types types' : List type_} {place : typeidx → typeidx} (check : types_right types = true) (check' : types_right types' = true)
-    (alike : (List.range (written_types types).length).all (written_alike place ((written_types types)[·]?) ((written_types types')[·]?) ((written_spots types)[·]?) ((written_spots types')[·]?)) = true) :
+    (alike : (List.range (written_types types).length).all (grouped_alike place ((written_types types)[·]?) ((written_spots types)[·]?) ((written_spots types')[·]?)) = true)
+    (same : written_there place ((written_types types')[·]?) (written_types types).length = written_anew place ((written_types types)[·]?) (written_types types).length) :
     ∀ x : typeidx, x.toNat < (written_types types).length → (alloctypes types')[(place x).toNat]? = (alloctypes types)[x.toNat]? := by
   have loaded := types_loaded check
   suffices all : ∀ (n : Nat), n < (written_types types).length → (alloctypes types')[(place (UInt32.ofNat n)).toNat]? = (alloctypes types)[n]? from fun x few => by simpa using all x.toNat few
@@ -91,13 +95,14 @@ theorem types_alike {types types' : List type_} {place : typeidx → typeidx} (c
   | ind n ih =>
     intro few
     have each {k : Nat} (less : k < (written_types types).length) := List.all_eq_true.mp alike k (List.mem_range.mpr less)
+    have written_at {k : Nat} (less : k < (written_types types).length) := List.map_inj_left.mp same k (List.mem_range.mpr less)
     have here := each few
-    unfold written_alike at here
+    unfold grouped_alike at here
     split at here
     case h_2 => cases here
     next count i written spot source =>
     simp only [Bool.and_eq_true, decide_eq_true_eq] at here
-    obtain ⟨⟨⟨stands, spot'⟩, _⟩, _⟩ := here
+    obtain ⟨⟨stands, spot'⟩, _⟩ := here
     have one := group_at check spot
     have other := group_at check' spot'
     rw [stands, other.is, one.is]
@@ -114,15 +119,18 @@ theorem types_alike {types types' : List type_} {place : typeidx → typeidx} (c
         have size : (written_spots types).length = (written_types types).length := by rw [← spots_loaded, List.length_map, loaded.size]
         rw [← size]; exact (List.getElem?_eq_some_iff.mp spot_j).1
       have right := each there
-      unfold written_alike at right
+      unfold grouped_alike at right
       dsimp only at right
       rw [spot_j] at right
       split at right
       case h_2 => cases right
-      next count' j' written' same source' =>
-      cases same
+      next count' j' written' alike_ source' =>
+      cases alike_
       simp only [Nat.add_sub_cancel, begins, Bool.and_eq_true, decide_eq_true_eq] at right
-      obtain ⟨⟨⟨_, _⟩, written_there⟩, names⟩ := right
+      obtain ⟨⟨at_, _⟩, names⟩ := right
+      have written_there := written_at there
+      dsimp only at written_there
+      rw [at_, source', Option.map_some] at written_there
       rw [written_there, source']
       simp only [Option.map_some, Option.some.injEq, sub_put_put]
       refine sub_put_same fun tu named => ?_
