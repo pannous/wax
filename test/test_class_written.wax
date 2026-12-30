@@ -27,6 +27,7 @@ check("YAML writes an enum's value as its text", to_yaml({c: Red, d: Mixed(3)}),
 check("TOML writes a class as a table", to_toml({lead: ann}), "\n[lead]\nname = \"Ann\"\nage = 1\n")
 check("TOML writes a list of a class as tables", to_toml({all: [ann, Person("Bob", 2)]}), "\n[[all]]\nname = \"Ann\"\nage = 1\n\n[[all]]\nname = \"Bob\"\nage = 2\n")
 check("TOML writes a date bare and any other own text quoted", to_toml({at: event.at, under: event.under, c: Red}), "at = 2026-12-29\nunder = \"1.2.3\"\nc = \"Red\"\n")
+check("a date written by YAML and TOML reads back as that date", [parse_yaml(to_yaml(event)), parse_toml(to_toml({at: event.at}))].map(read => date_of("${read["at"]}" as Instant) == event.at), [yes, yes])
 check("JSON writes an enum's value as a text", to_json({c: Red, d: Mixed(3)}), "{\"c\":\"Red\",\"d\":\"Mixed(3)\"}")
 check("JSON writes a class by its fields, one with its own text too", to_json(Ratio(1, 2)), "{\"part\":1,\"whole\":2}")
 check("a template shows a class with its own text as that text", mustache("{{name}} {{at}} {{under}}", event), "start 2026-12-29 1.2.3")
