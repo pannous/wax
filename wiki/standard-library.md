@@ -145,7 +145,7 @@ numbers. kmeans is Lloyd's algorithm. emeans is e-means (Bessa, Mazaré, Szilvas
 centroids are exponential moving averages of counts and sums, with a cosine-annealed step, dead clusters revived by  
 splitting a donor, the last epoch's means as the final centroids, and batch size and step from the paper's scaling  
 laws. Both start from k points drawn at random; seed(n) makes a run repeat.  
-kmeans(points, k) gives a Clustering: `centroids`, `labels` (each point's cluster, 1 to k) and `error` (the mean  
+kmeans(points, k) gives a Clustering: `centroids`, `labels` (each point's cluster, 0 to k - 1) and `error` (the mean  
 squared distance of a point to its centroid). emeans(points, k) at equal epochs has a lower error than Lloyd's.  
 kmeans_steps(points, k, iterations) and emeans_steps(points, k, epochs) give the centroids after each step, for  
 animations. seed(n) of random first makes a run repeat.  
