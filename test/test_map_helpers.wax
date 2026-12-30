@@ -42,3 +42,4 @@ wider_widths = widths as map<text, float>
 wider_widths.a = 2.5
 check("a map of ints as a map of floats is a copy", [show(widths), show(wider_widths)], ["{a: 1}", "{a: 2.5}"])
 check("a record of texts alone beside one with a number", total_keys([{name: "a", cpu: 1}, {name: "b"}]), 3)
+check("code of it is given to a list's map as to its filter", [1, 2, 3].map(it * 10), [10, 20, 30])
