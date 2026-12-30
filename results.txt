@@ -1,0 +1,155 @@
+✓ a stack gives its last item first
+✓ a queue gives its first item first
+✓ a priority queue gives its smallest first
+✓ the items of an intersection
+✓ a deque takes and gives at both ends
+✓ an empty stack refuses pop
+✓ a counter counts each value
+✓ an LRU cache forgets its least recently used key
+✓ a push into a full ring drops its oldest item
+✓ a set is read as the list of its values
+✓ a queue is read as the list of its items
+✓ a collection without items is empty
+✓ #, count, size and length count a collection's items, a Set's once each
+— took 3 s
+— ran to its end
+✓ md5
+✓ sha1
+✓ sha256
+✓ sha256 over several blocks
+✓ sha512
+✓ sha224 and sha384, SHA-2 kept shorter from their own start
+✓ a digest as its bytes
+✓ crc32
+✓ hmac, sha256 by default
+✓ hmac with sha1
+✓ hmac with a key longer than sha512's block
+— took 3 s
+— ran to its end
+✓ a implies b is no only when a holds and b does not
+✓ ⇒ is implies
+✓ implies binds looser than or
+✓ a law with written binders leaves the program's value alone
+✓ a law in its short form leaves the program's value alone
+— took 1 s
+— ran to its end
+✓ wax verify proves a law
+✓ wax verify writes the certificates of the proofs it found beside the program
+✓ a law proved with the certificates of an earlier run is proved
+✓ wax verify --again trusts no certificate and writes them afresh
+✗ a second wax verify of a law found by searching turns no certificate down: got certificates: 0 hit, 100 unasked, 649 kernel changed, 0 axiom gone, 0 type changed, 0 value changed, 0 other question
+grows: Proved
+certificates: 678 hit, 14 unasked, 0 kernel changed, 0 axiom gone, 0 type changed, 1 value changed, 0 other question
+grows: Proved, expected grows: Proved
+grows: Proved
+✗ a law by a law of an earlier run turns no certificate down in the next: got certificates: 670 hit, 26 unasked, 4 kernel changed, 0 axiom gone, 0 type changed, 0 value changed, 0 other question
+grows: Proved
+again: Proved
+grows: Proved
+again: Proved, expected grows: Proved
+again: Proved
+grows: Proved
+again: Proved
+✗ a proof by a module's axioms turns no certificate down in the next run: got 2
+2, expected 1
+1
+✓ a changed definition gets the changed program's verdicts
+✓ a missing certificate file is said in a line, the law proved by searching
+✓ a certificate file wax's key did not sign is refused by name
+✓ the types module's certificates leave every verdict as it is without them
+✓ wax verify of a library file leaves wax's own certificates as they are
+✓ certified runs say what runs without certificates say, the axioms too
+✓ the certificates of a program named with letters beyond ASCII bear its name
+✓ a law proved by an assumed value rests on it, with its certificate too
+✓ wax verify --all checks the laws of the modules the program uses
+✓ only wax build --certificates writes certificates
+✓ every law program has the verdicts of a search whether it reads the certificates its own first run wrote
+✓ the certificate check gives no verdict on a program whose runs end at a limit
+✓ kept declarations the key did not sign turn their certificates off in a line, the law proved by searching
+✓ a run with verify's warm state says what the run without it said
+✓ a program with laws is not certified until wax verify certifies it
+✓ wax verify --stage-costs says each stage's cost
+✓ wax verify without a program says how it is called
+✓ wax verify refuses an option it has not
+✓ a certificate one build signed is taken by another build of the same kernel
+✓ a class's own text keeps the certificates of what calls it
+✓ the first wax verify in a fresh build folder proves a law
+— took 2091 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 6 s
+— ran to its end
+✓ a law without binders that holds is Proved by computing it
+✓ a law without binders that breaks is FAILED
+✓ a law whose name takes no parameters is a law without binders, and the laws beside it run
+✓ a law over whole numbers is tried on them
+✓ a law the kernel proves of ints holds when run past 64 bits
+✓ a law the kernel proves of two negative factors holds when run
+✓ a law over whole numbers shows the number that breaks it
+✓ a false law of a nat a function chooses shows the number that breaks it
+✓ a law over truths shows the truth that breaks it by its word
+✓ a law the theory refuses leaves the other laws their verdicts
+✓ a module wax build --wasm made shows its laws' verdicts in a program that uses it
+✓ a module compiled without its laws checked shows them Untested
+✓ a module's proved law shows its verdict alone in a program that uses it
+✓ a law over a compiled module's function is proved by computing its body
+✓ a law of a recursive function of an enum is proved by computing
+✓ a law of a function matching an enum's cases is proved by computing
+✓ a law is tried on the numbers it names and those beside them
+✓ a law with a hypothesis is tried on the numbers the hypothesis names
+✓ a false law over a quotient and its remainder shows the numbers that break it
+✓ a law with a proof is tried as it is written, its brackets kept
+✓ a law with a hypothesis is tried where it holds
+✓ a hypothesis guards the statement it is given for
+✓ a parameter whose condition names an earlier one is tried where it holds
+✓ wax verify exits 1 when a law fails
+✓ a law over natural numbers shows the natural number that breaks it
+✓ a law over floats is tested, its == only assumed by the kernel
+✓ axioms of names the axiom a law rests on, and an axiom itself
+✓ a function resting on no axiom has none
+✓ axioms of a law over any proposition
+✓ a function resting on a value the program computes names it
+✓ a law without a proof beside a proved one keeps its verdict
+✓ a law over an interpolated text constant is Proved by computing the join
+✓ a law that raises is FAILED beside a law that holds
+✓ a law that never ends is Untested, past the time cap
+✓ a law after a law that raised keeps its one verdict
+✓ a law whose recursion runs out of stack is Untested, and wax verify ends
+✓ a law typing refuses leaves the other laws to run
+✓ a law past 2^63 is Proved by computing it: numbers and powers have any size
+✓ a plain run prints no verdict, even for a law that breaks
+✓ a law computing past a raise is Proved
+✓ a law reaching a raise is not Proved
+✓ a raise proves nothing
+✓ a law over a record no values are tried of is Untested
+✓ a law over a subtype of whole numbers shows the value that breaks it
+✓ a proof the kernel refuses leaves the other laws their verdicts
+✓ a law over a function changing a global is never proved
+✓ a law over a function reading a global number is proved by computing
+✓ a law over a function reading a global list is not proved
+✓ a law about a name the program sets a second time is tested, never proved
+✓ a law about a name set twice on one line is tested, never proved
+✓ a law written with = fails as the one written with == does
+✓ a law holds beside a function that raises where its result's condition reads a parameter
+✓ a law and a theorem written with = hold as with ==
+✓ laws of a recursion are proved by induction from its smaller calls
+✓ laws proved by induction stay proved in a later run
+✓ a law's call may leave its parentheses out
+✓ a false law whose proof fails shows its counterexample
+✓ a law that raises at a value shows the value
+✓ laws over an any's value and its text are tried
+✓ a program's own function named as a law's trial is no trial
+— took 382 s
+— ran to its end
