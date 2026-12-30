@@ -1,0 +1,89 @@
+✓ a quoted field keeps its comma
+✓ the rows under the header as maps
+✓ written back, a field with quotes or a comma is quoted, each line ends in CRLF
+✓ numbers are written as they print
+✓ maps of texts and numbers under their header
+— took 2 s
+— ran to its end
+✓ fetch gives a JSON answer as data
+✓ fetch gives any other answer as its text
+✓ fetch with headers gives the answer too
+✓ a failed request raises curl's complaint
+✓ the headers are sent
+✓ a body that starts with @ arrives as written
+✓ a header names no file
+✓ nor does it bring another
+✓ an address is one of the web
+✓ a feed's too
+✓ a scheme's letter case is free
+""
+— took 7 s
+— ran to its end
+✓ Where-Object keeps the records the condition holds for
+✓ Sort-Object -Descending reverses the order
+✓ Select-Object keeps the named properties only
+✓ a missing property is ø
+✓ Select-Object -Last takes from the end
+✓ Select-Object -Skip drops from the start
+✓ Group-Object gives name, count and group in order of appearance
+✓ Measure-Object counts, sums and averages
+✓ Measure-Object gives the extremes
+✓ Measure-Object of no records only counts
+✓ Format-List writes name : value, the names padded
+✓ records of numbers alone
+— took 2 s
+— ran to its end
+✓ wide characters take two columns
+✓ a combining mark takes none
+✓ a plain table under headers, numbers right
+✓ a box table of maps
+✓ a markdown table
+✓ one alignment for every column
+✓ a long text cut with an ellipsis
+✓ a wide character never splits
+✓ a table of maps whose values are all numbers
+— took 2 s
+— ran to its end
+✓ percent-encoding of UTF-8 bytes
+✓ percent-decoding, a stray % kept
+✓ a query read as a map
+✓ a map as a query
+✓ a URL's parts
+✓ a URL's port
+✓ a URL written back
+✓ references resolved
+✓ canonical IP texts
+✓ strict IPv4
+✓ networks
+✓ e-mail addresses
+✓ a map of numbers or of mixed values as a query
+— took 1 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 6 s
+— ran to its end
+✓ the page holds the header of each module, in either comment form, and no laws or proofs
+✓ the page written again stays the same
+— took 0 s
+— ran to its end
+✓ every sample of the playground's menu has a name of its own
+✓ the samples' packages are fetched
+✓ every headless sample compiles
+⊘ acceleration/gpu_f16.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ graphics/meshlet_grid.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ sound/sound_kick_samples.wax: skipped, ./kick.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+✓ every sample with a kept text prints it
+— took 1326 s
+— ran to its end
