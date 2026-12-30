@@ -110,6 +110,22 @@ memory_free_bytes() {
 # start again is stopped (scripts/job-slot.sh --restartable)
 MEMORY_TO_START=$((MEMORY_RESERVED + JOB_PEAK_MEMORY))
 MEMORY_TO_STOP=$JOB_PEAK_MEMORY
+# memory_held <pids>: the kilobytes these processes hold in all, those of the largest one and its command line. What a
+# process holds is not what is resident (ps rss): a full machine compresses and swaps its pages, and a runaway of 2 GB
+# showed less than 1 (2026-12-30). A Mac tells it as the footprint, Linux as resident and swapped; a process neither
+# reads, another user's or one just ended, counts as resident
+memory_held() {
+	[ $# -gt 0 ] || return 0
+	{
+		ps -o pid=,rss=,command= -p "$(IFS=,; echo "$*")"
+		if [ "$(uname)" = Darwin ]; then footprint -f bytes --noCategories "${@/#/--pid=}" 2>/dev/null | sed -nE 's/^.* \[([0-9]+)\]: .*Footprint: ([0-9]+) B .*/held \1 \2/p'
+		else local paths=("${@/#//proc/}"); awk '/^VmSwap:/ { split(FILENAME, part, "/"); print "swapped", part[3], $2 }' "${paths[@]/%//status}" 2>/dev/null; fi
+	} | awk '
+		$1 == "held" { held[$2] = $3 / 1024; next }
+		$1 == "swapped" { held[$2] += $3; next }
+		{ pid = $1; held[pid] = $2; sub(/^ *[0-9]+ +[0-9]+ /, ""); line[pid] = $0 }
+		END { for (pid in line) { total += held[pid]; if (held[pid] >= most) { most = held[pid]; largest = line[pid] } }; printf "%d %d %s\n", total, most, largest }'
+}
 memory_below() { [ "$(memory_free_bytes)" -lt "$1" ]; }
 # at least one: a run alone starts whatever the memory (scripts/job-slot.sh memory_to_start)
 job_slots() {

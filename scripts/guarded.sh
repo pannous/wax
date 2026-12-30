@@ -35,11 +35,10 @@ while [ $# -gt 0 ]; do
 done
 [ $# -gt 0 ] || { echo "usage: guarded.sh [--memory-gb <n>] [--seconds <n>] [--whole-seconds <n>] [--restartable <mark>] <command…>" >&2; exit 2; }
 
-# the process tree under <root>, four lines: its resident kilobytes in all, the CPU seconds of its busiest process that
-# waits on none of the others, the seconds alive of its oldest such process, its pids; the largest one's command line;
-# the busiest one's; the oldest one's
+# the process tree under <root>, three lines: the CPU seconds of its busiest process that waits on none of the others,
+# the seconds alive of its oldest such process, its pids; the busiest one's command line; the oldest one's
 tree_of() {
-	ps -A -o pid=,ppid=,rss=,time=,etime=,command= | awk -v root="$1" '
+	ps -A -o pid=,ppid=,time=,etime=,command= | awk -v root="$1" '
 		# ps writes a CPU or an elapsed time as [[days-]hours:]minutes:seconds[.hundredths]
 		function seconds_of(elapsed,   parts, count, days) {
 			days = 0
@@ -47,8 +46,8 @@ tree_of() {
 			count = split(elapsed, parts, ":")
 			return days * 86400 + (count == 3 ? parts[1] * 3600 + parts[2] * 60 + parts[3] : parts[1] * 60 + parts[2])
 		}
-		{ pid = $1; parent[pid] = $2; resident[pid] = $3; cpu[pid] = seconds_of($4); age[pid] = seconds_of($5)
-		  sub(/^ *[0-9]+ +[0-9]+ +[0-9]+ +[0-9:.-]+ +[0-9:.-]+ /, ""); line[pid] = $0 }
+		{ pid = $1; parent[pid] = $2; cpu[pid] = seconds_of($3); age[pid] = seconds_of($4)
+		  sub(/^ *[0-9]+ +[0-9]+ +[0-9:.-]+ +[0-9:.-]+ /, ""); line[pid] = $0 }
 		END {
 			if (!(root in parent)) exit
 			inside[root] = 1
@@ -57,23 +56,23 @@ tree_of() {
 			for (p in inside) {
 				# none is older than the command it came from: a process born as ps reads the clock can show a wrapped age
 				if (age[p] > age[root]) age[p] = age[root]
-				total += resident[p]; pids = pids " " p
-				if (resident[p] >= most) { most = resident[p]; largest = line[p] }
+				pids = pids " " p
 				if (p in waiting) continue
 				if (cpu[p] >= busiest_cpu) { busiest_cpu = cpu[p]; busiest = line[p] }
 				if (age[p] >= oldest_age) { oldest_age = age[p]; oldest = line[p] }
 			}
-			print total, most, int(busiest_cpu), int(oldest_age), pids; print largest; print busiest; print oldest
+			print int(busiest_cpu), int(oldest_age), pids; print busiest; print oldest
 		}'
 }
 
 gigabytes() { awk "BEGIN { printf \"%.1f\", $1 / 1024 / 1024 }"; }
 # who holds the memory: one process past the cap alone, a runaway, or the tree's processes together, none past it
 memory_holder() {
-	[ "$most_kilobytes" -gt $((MEMORY_CAP_GB * 1024 * 1024)) ] && echo "Its runaway process: $largest" ||
+	[ "$most_kilobytes" -gt "$memory_cap_kilobytes" ] && echo "Its runaway process: $largest" ||
 		echo "The tree took it together, no process past the cap alone (${#pids[@]} processes; the largest, $(gigabytes "$most_kilobytes") GB: $largest)"
 }
 
+memory_cap_kilobytes=$(awk "BEGIN { printf \"%d\", $MEMORY_CAP_GB * 1024 * 1024 }")
 "$@" &
 command_pid=$!
 SECONDS=0
@@ -82,10 +81,11 @@ while :; do
 	wait -n -p ended "$command_pid" "$sleeper"
 	status=$?
 	[ "$ended" = "$command_pid" ] && { kill "$sleeper" 2>/dev/null; exit $status; }
-	{ read -r kilobytes most_kilobytes busiest_seconds oldest_seconds pids_line; read -r largest; read -r busiest; read -r oldest; } < <(tree_of "$command_pid")
+	{ read -r busiest_seconds oldest_seconds pids_line; read -r busiest; read -r oldest; } < <(tree_of "$command_pid")
 	read -r -a pids <<<"${pids_line:-}"
+	read -r kilobytes most_kilobytes largest < <(memory_held "${pids[@]}")
 	runaway=
-	[ "${kilobytes:-0}" -gt $((MEMORY_CAP_GB * 1024 * 1024)) ] && runaway="took $(gigabytes "$kilobytes") GB, past the cap of $MEMORY_CAP_GB GB. $(memory_holder)"
+	[ "${kilobytes:-0}" -gt "$memory_cap_kilobytes" ] && runaway="took $(gigabytes "$kilobytes") GB, past the cap of $MEMORY_CAP_GB GB. $(memory_holder)"
 	[ "${busiest_seconds:-0}" -gt "$TIME_CAP_SECONDS" ] && runaway="ran a process's CPU time past the cap of $TIME_CAP_SECONDS s: $busiest"
 	[ "${oldest_seconds:-0}" -gt $((WALL_FACTOR * TIME_CAP_SECONDS)) ] && runaway="kept a process alive $WALL_FACTOR times past the cap of $TIME_CAP_SECONDS s: $oldest"
 	[ -n "$WHOLE_CAP_SECONDS" ] && [ "$SECONDS" -gt "$WHOLE_CAP_SECONDS" ] && runaway="took longer as a whole than its cap of $WHOLE_CAP_SECONDS s, last in: $busiest"

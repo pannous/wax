@@ -20,6 +20,24 @@ check "a command whose processes pass the memory cap only together is killed, th
 	"past the cap of 1 GB
 took it together
 status 137"
+# memory a process holds though none of it is resident, as swapped or compressed pages are: macOS keeps a named memory
+# object on its maker's account after it is unmapped (300 MB of it, against a cap of 200)
+HELD_UNMAPPED='
+import ctypes, time
+size, NAMED, ON_ACCOUNT, READ_WRITE, ANYWHERE, COPY = 300 << 20, 0x020000, 0x002000, 3, 1, 1
+kernel, long = ctypes.CDLL(None), ctypes.c_uint64
+task = ctypes.c_uint.in_dll(kernel, "mach_task_self_").value
+held, length, at = ctypes.c_uint(0), long(size), long(0)
+assert kernel.mach_make_memory_entry_64(task, ctypes.byref(length), long(0), NAMED | ON_ACCOUNT | READ_WRITE, ctypes.byref(held), 0) == 0
+assert kernel.mach_vm_map(task, ctypes.byref(at), long(size), long(0), ANYWHERE, held, long(0), 0, READ_WRITE, READ_WRITE, COPY) == 0
+ctypes.memset(at.value, 1, size)
+kernel.mach_vm_deallocate(task, at, long(size))
+time.sleep(8)
+'
+[ "$(uname)" != Darwin ] || check "memory a command holds counts though it is not resident" \
+	"$("$guarded" --memory-gb 0.2 python3 -c "$HELD_UNMAPPED" 2>&1 | grep -o 'took 0.3 GB, past the cap of 0.2 GB'; echo "status ${PIPESTATUS[0]}")" \
+	"took 0.3 GB, past the cap of 0.2 GB
+status 137"
 check "a command past the time cap is killed, its children too" \
 	"$(guarded_run --seconds 1 bash -c 'sleep 30 & sleep 30')" \
 	"past the cap of 1 s: sleep 30
