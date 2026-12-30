@@ -409,7 +409,7 @@ theorem counted_divided : counted.world.Divided [truth, count] [.types alike, .t
     · cases List.mem_singleton.mp among; exact .inr is
     · cases is
 theorem counted_proves_no_falsehood : ¬ ∃ proof, Typed counted.world .none proof falsehood := by
-  refine consistent_world_plain counted_linked counted_divided (.start fun id declared is => ?_) fun id declared is kind => ?_
+  refine World.Covered.consistent ⟨_, _, _, _, _, _, counted_linked, counted_divided, .start fun id declared is => ?_, fun id declared is kind => ?_⟩
   · obtain ⟨entry, among, _⟩ := Written.find_declared is
     simp only [counted, List.mem_append] at among
     have inside {added : List (Int × Entry)} (is : (id, entry) ∈ added) : id ∈ added.map (·.1) := List.mem_map_of_mem (f := (·.1)) is

@@ -1,6 +1,6 @@
 # What is left between the rules and `World.Stated`
 
-Point 2 of `bridge_brief.md`. Proven: `World.Came.stated_linked` (came_listed.lean) gives all that `consistent_world_plain` asks of a world that came by the rules but for the functions computed at once, from `World.Stated`, `Pattern.Plain` and `World.Timely`. What each asks is in `RESULTS.md`.
+Point 2 of `bridge_brief.md`. Proven: `World.Came.covered` (came_listed.lean) gives all that `World.Covered.consistent` asks of a world that came by the rules and supposes nothing, but for the functions computed at once, from `World.Stated`, `Pattern.Plain` and `World.Timely`. What each asks is in `RESULTS.md`.
 
 ## A world before that has less
 

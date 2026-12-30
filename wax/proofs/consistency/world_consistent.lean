@@ -1,4 +1,5 @@
 /- A world that came by the rules' steps proves no falsehood: with equalities, whatever promises were kept later, and where a value of its type vouches for whatever is only supposed. -/
+import covered
 import placed
 import shortcuts
 import quotients_stand
@@ -219,9 +220,9 @@ theorem consistent_world {bound : World} (is : bound.unbound = world) (computed 
   have m := ClassicalEnv.model.{0}.extend since axiomless placed.sane
   simpa using (m.soundness (m.separates placed.sane) (t := .falseTy) lower ![] .nil).mem
 #print axioms consistent_world
-/-- The same where nothing else is only supposed: what `World.Came.linked` gives. What has the type of the quotients is vouched for by the type itself. -/
-theorem consistent_world_plain (linked : world.Linked chains layers equalities) (divided : world.Divided chains layers equalities parting) (grew : world.Grew (world.basis chains layers equalities parting) all values)
-    (supposes_nothing : ∀ id declared, world.declared id = some declared → declared.kind = .postulate → world.block id ≠ none ∨ world.text = some (.constant id []) ∨ (∃ one ∈ parting, id ∈ one.ids) ∨ declared.type = Quotients.former) : ¬ ∃ proof, Typed world .none proof falsehood := by
+/-- A world that is covered (covered.lean) proves no falsehood: every one that `World.Came.covered` says so of. What has the type of the quotients is vouched for by the type itself. -/
+theorem World.Covered.consistent (covered : world.Covered) : ¬ ∃ proof, Typed world .none proof falsehood := by
+  obtain ⟨chains, layers, equalities, parting, all, values, linked, divided, grew, supposes_nothing⟩ := covered
   refine consistent_world (vouching := fun _ => some Quotients.carrier) (World.unbound_same linked.shortcuts) (fun id kind _ known => absurd known (linked.shortcuts id kind)) linked divided grew ⟨fun id declared known kind => ?_, ?_⟩
   · rcases supposes_nothing id declared known kind with is | is | is | is
     · exact .inl (.inl is)
@@ -233,5 +234,5 @@ theorem consistent_world_plain (linked : world.Linked chains layers equalities) 
       exact .inr ⟨_, rfl, Quotients.carrier_vouches own⟩
   · have none_ : ∀ used, ¬ ∃ value, some Quotients.carrier = some value ∧ value.uses used := fun used ⟨_, is, uses⟩ => by cases is; exact Quotients.carrier_bare used uses
     simpa only [none_, or_false] using grew.history.founded
-#print axioms consistent_world_plain
+#print axioms World.Covered.consistent
 end Language.Kernel

@@ -13,7 +13,7 @@ cp "$language"/checker/*.lean "$modules/"
 [ "$wasm_checked" ] || rm "$modules/checker_in_wasm.lean"
 # what the model of the rules (wax/proofs/consistency) says of the rules themselves
 consistency="$tree/wax/proofs/consistency"
-for module in whole links parametric equated linked came_promises came_settled came_linked came_listed levels_still licensed_links licensed_patterns renamed closed_rows licensed_fields licensed_held licensed_fits licensed_recursors licensed_makings licensed_declared; do sed 's/^import rules_taken$/import history/' "$consistency/$module.lean" >"$modules/$module.lean"; done
+for module in whole links parametric equated linked covered came_promises came_settled came_linked came_listed levels_still licensed_links licensed_patterns renamed closed_rows licensed_fields licensed_held licensed_fits licensed_recursors licensed_makings licensed_declared; do sed 's/^import rules_taken$/import history/' "$consistency/$module.lean" >"$modules/$module.lean"; done
 program_read checker
 # the shared modules these stand on, read against this program's own forms
 imported() { sed -nE 's/^import //p' "$modules"/*.lean | sort -u; }
@@ -65,7 +65,8 @@ check "a world that came by the rules is as the proof of its consistency asks" "
 check "a world that came by the rules is settled, and its types with cases are listed in the order they came, each judged by the world it came into" "$(cat "$modules"/came_{settled,listed}.said | /usr/bin/grep "depends on")" \
 "'Language.Kernel.World.Came.settled_counted' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Language.Kernel.World.Came.listed' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Language.Kernel.World.Came.stated_linked' depends on axioms: [propext, Classical.choice, Quot.sound]"
+'Language.Kernel.World.Came.stated_linked' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Language.Kernel.World.Came.covered' depends on axioms: [propext, Classical.choice, Quot.sound]"
 check "a block the rules let in, of types without parameters whose cases hold nothing or one value of it, is taken apart no further than the proof of its consistency asks" "$(/usr/bin/grep "depends on" "$modules/licensed_links.said")" \
 "'Language.Kernel.LicensedBlock.links_right' depends on axioms: [propext, Quot.sound]"
 check "a block the rules let in, of types with parameters and indices, one or several, is taken apart no further than its cases allow" "$(/usr/bin/grep "depends on" "$modules/licensed_patterns.said")" \
