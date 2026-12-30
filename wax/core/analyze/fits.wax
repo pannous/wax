@@ -351,10 +351,10 @@ way_of(given: Term, wanted: Term, s: TypingState) as Conversion? := {
 	/* where a trait's held class is wanted, `@holds(shape)` on its name, a value is boxed by the class's maker, which
 	   refuses a type lacking a word of the trait (wax/sugar/records.wax) */
 	if given != ANY_TERM and held_trait(wanted, s) != ø { return Conversion.Held }
-	/* a list whose items go into an any or come out of one is made by its type's word, each item converted: a
+	/* a list or a map whose items go into an any or come out of one is made by its type's word, each item converted: a
 	   list<number> or a list<text> where a list<any> is (wiki/subtype.md), and a list<any> where a list<number> is,
 	   each item checked, and a list<int> where a list<positive> is, each item narrowed, level by level for lists of lists */
-	if given_item != ø and wanted_item != ø and type_word(given) == type_word(wanted) and conversion(given_item, wanted_item, s) in [Conversion.Same, Boxed, Conversion.Read, Conversion.Checked, Narrowed, Conversion.Held] {
+	if content_type(given) != ø and content_type(wanted) != ø and type_word(given) == type_word(wanted) and key_type(given) == key_type(wanted) and conversion(content_type(given), content_type(wanted), s) in [Conversion.Same, Boxed, Conversion.Read, Conversion.Checked, Narrowed, Conversion.Held] {
 		return Conversion.Held
 	}
 	ø
@@ -484,7 +484,7 @@ repacked(n: Node, way: Conversion, wanted: Term, s: TypingState, f: TypeFrame?) 
 	Boxed => boxed(boxing_noted(n, wanted, s), wanted, s)
 	Wrapped => if value_type(n) == EMPTY_TERM then empty_as(n, wanted) else boxed(repacked(n, conversion(value_type(n), base_of_optional(wanted), s)!, base_of_optional(wanted)!, s, f), wanted, s)
 	Adapted => function_converted(n, wanted, s, f)
-	Conversion.Held => copy_shared(settled_for(word_called(n, type_word(wanted), if type_word(wanted) == LIST_TYPE then [n, with_type_of(placed_like(True, n), BOOL_TERM)] else [n], wanted, s, f), wanted, s), n, wanted)
+	Conversion.Held => copy_shared(settled_for(word_called(n, type_word(wanted), if type_word(wanted) in COLLECTION_WORDS then [n, with_type_of(placed_like(True, n), BOOL_TERM)] else [n], wanted, s, f), wanted, s), n, wanted)
 	# its term kept by the conversion rule (terms.wax term_converted), its type the kernel's equal
 	Conversion.Same => shared(n, wanted, s)
 	Narrowed => if narrows(value_type(n)!, wanted, s) then narrowing_converted(n, value_type(n)!, wanted, s, n, PLACE_HOLDS, f, earlier_read(wanted, f)) else n
@@ -523,7 +523,7 @@ holders(n: Node, wanted: Term, s: TypingState) as list<Holder> := match n {
 	_ => []
 }
 # a list copied to be read as one of wider items, a list<int> where a list<any> is: a write into the copy is refused as one into a shared list is, unless the list was made for it (effects.wax is_new)
-copy_shared(copy: Node, n: Node, wanted: Term) as Node := if type_word(value_type(n)!) == LIST_TYPE and type_word(wanted) == LIST_TYPE then with_fact(copy, SHARED_AS, Text(type_text(wanted))) else copy
+copy_shared(copy: Node, n: Node, wanted: Term) as Node := if type_word(wanted) in COLLECTION_WORDS and type_word(value_type(n)!) == type_word(wanted) then with_fact(copy, SHARED_AS, Text(type_text(wanted))) else copy
 # whether each condition of a list's type reads the list only by its count
 holds_by_count(type: Term) as bool := {
 	condition = subset_condition(type) ?? return yes
