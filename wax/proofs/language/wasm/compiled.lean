@@ -164,6 +164,10 @@ def numbered (m : Module) : (own : Bool) → Nat → List (String × Value) → 
   | true, fuel + 1, known, .block (.set key form :: next :: forms) => match numbered m false fuel known form with
     | some value => numbered m true fuel ((key, value) :: known) (.block (next :: forms))
     | none => none
+  | true, fuel + 1, known, .block (.choose condition (.block [.give form]) .nothing :: next :: forms) => match numbered m false fuel known condition with
+    | some (.truth true) => numbered m false fuel known form
+    | some (.truth false) => numbered m true fuel known (.block (next :: forms))
+    | _ => none
   | _, _, _, _ => none
 
 /-- What a constant is: a text, or a number. -/
@@ -202,6 +206,8 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | cons : Compiled m size gives false labels slots [form] [type] one between → Compiled m size gives false labels between (next :: forms) types rest after →
       Compiled m size gives last labels slots (form :: next :: forms) (type :: types) (one ++ rest) after
   | number : word.toBitVec.toInt = n → Small n → n.natAbs < 2 ^ bits → Compiled m size gives last labels slots [.number n] [.small bits] [.CONST (.I64 word)] slots
+  /-- a form whose number is known before the program runs, a constant's name: the number itself -/
+  | folded : numbered m false fuel [] form = some (.int n) → word.toBitVec.toInt = n → Small n → n.natAbs < 2 ^ bits → Compiled m size gives last labels slots [form] [.small bits] [.CONST (.I64 word)] slots
   /-- a number where half a word is wanted -/
   | half_number {word : u64} : word.toBitVec.toInt = n → Small n → Compiled m size gives last labels slots [.number n] [.narrow] [.CONST (.I32 word.toUInt32)] slots
   /-- a number past a word: what its digits spell -/

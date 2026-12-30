@@ -276,12 +276,13 @@ theorem Stands.filled (h : Fills heap.holds heap.text s v value) : Stands heap s
   all_goals obtain ⟨word, rfl, holds⟩ := h; exact .of_word holds
 /-- A form of numbers alone gives its number, a text itself, where anything is said of it; only a function's body gives names values. -/
 theorem numbered_ends (carries : Carries program functions m heap signatures) : ∀ fuel {own known form value}, numbered signatures own fuel known form = some value → ∀ state : State, (∀ key value, known.lookup key = some value → state.read key = some value) →
-    ∃ after, { after with locals := state.locals } = state ∧ (own = false → after = state) ∧ (Language.Forms.Ends program state form after (.value value) ∨ Language.Forms.Ends program state form after (.stuck Language.Forms.unsaid)) := by
+    ∃ after ending, { after with locals := state.locals } = state ∧ (own = false → after = state ∧ ending = .value value) ∧ (ending = .value value ∨ ending = .given value) ∧
+      (Language.Forms.Ends program state form after ending ∨ Language.Forms.Ends program state form after (.stuck Language.Forms.unsaid)) := by
   intro fuel
   induction fuel with
   | zero =>
     intro own known form value h state reads
-    refine ⟨state, rfl, fun _ => rfl, ?_⟩
+    refine ⟨state, _, rfl, fun _ => ⟨rfl, rfl⟩, .inl rfl, ?_⟩
     cases form <;> simp only [numbered, Option.some.injEq, reduceCtorEq] at h
     · subst h; exact .inl .number
     · subst h; exact .inl .text
@@ -290,8 +291,8 @@ theorem numbered_ends (carries : Carries program functions m heap signatures) : 
     intro own known form value h state reads
     have still : ∀ {form value}, numbered signatures false fuel known form = some value → Language.Forms.Ends program state form state (.value value) ∨ Language.Forms.Ends program state form state (.stuck Language.Forms.unsaid) := by
       intro form value is
-      obtain ⟨after, _, same, ends⟩ := ih is state reads
-      cases same rfl; exact ends
+      obtain ⟨after, ending, _, same, _, ends⟩ := ih is state reads
+      obtain ⟨rfl, rfl⟩ := same rfl; exact ends
     have all : ∀ {forms values}, forms.mapM (numbered signatures false fuel known) = some values → Give program state forms state values ∨ Stops program state forms state (.stuck Language.Forms.unsaid) := by
       intro forms
       induction forms with
@@ -305,14 +306,14 @@ theorem numbered_ends (carries : Carries program functions m heap signatures) : 
         · exact .inr (much.stops (by simp)).here
     unfold numbered at h
     split at h
-    · cases h; exact ⟨state, rfl, fun _ => rfl, .inl .number⟩
-    · cases h; exact ⟨state, rfl, fun _ => rfl, .inl .text⟩
-    · exact ⟨state, rfl, fun _ => rfl, .inl (.name (reads _ _ h))⟩
+    · cases h; exact ⟨state, _, rfl, fun _ => ⟨rfl, rfl⟩, .inl rfl, .inl .number⟩
+    · cases h; exact ⟨state, _, rfl, fun _ => ⟨rfl, rfl⟩, .inl rfl, .inl .text⟩
+    · exact ⟨state, _, rfl, fun _ => ⟨rfl, rfl⟩, .inl rfl, .inl (.name (reads _ _ h))⟩
     · next same =>
       cases same
       split at h <;> try cases h
       next are =>
-      refine ⟨state, rfl, fun _ => rfl, ?_⟩
+      refine ⟨state, _, rfl, fun _ => ⟨rfl, rfl⟩, .inl rfl, ?_⟩
       rcases all are with are | much
       · exact (computed_is h carries.machine state).imp (.prim are · (by simp)) (.prim are · (by simp))
       · exact .inr much.prim.ends
@@ -322,9 +323,9 @@ theorem numbered_ends (carries : Carries program functions m heap signatures) : 
       all_goals
         next is =>
         rcases still is with chosen | much
-        · obtain ⟨after, back, same, ends⟩ := ih h state reads
-          exact ⟨after, back, same, ends.imp (.choose chosen) (.choose chosen)⟩
-        · exact ⟨state, rfl, fun _ => rfl, .inr (much.stops (by simp)).choose.ends⟩
+        · obtain ⟨after, ending, back, same, called, ends⟩ := ih h state reads
+          exact ⟨after, ending, back, same, called, ends.imp (.choose chosen) (.choose chosen)⟩
+        · exact ⟨state, _, rfl, fun _ => ⟨rfl, rfl⟩, .inl rfl, .inr (much.stops (by simp)).choose.ends⟩
     · next same =>
       cases same
       split at h <;> try cases h
@@ -332,34 +333,59 @@ theorem numbered_ends (carries : Carries program functions m heap signatures) : 
       split at h <;> try cases h
       next sizes =>
       rcases all are with are | much
-      · obtain ⟨after, back, _, ends⟩ := ih h { state with locals := _ } fun _ _ is => is
+      · obtain ⟨after, ending, back, _, gives_it, ends⟩ := ih h { state with locals := _ } fun _ _ is => is
         have back : { after with locals := state.locals } = state := congrArg (fun now : State => { now with locals := state.locals }) back
-        exact ⟨state, rfl, fun _ => rfl, ends.imp (fun gives => by
-            have := Language.Forms.Ends.call are (carries.defined _ _ defined) sizes gives (by simp [Language.Forms.called])
-            rw [back] at this; exact this) fun much => by
+        exact ⟨state, _, rfl, fun _ => ⟨rfl, rfl⟩, .inl rfl, ends.imp (fun gives => by
+            have is : Language.Forms.called ending = .value value := by rcases gives_it with rfl | rfl <;> rfl
+            have := Language.Forms.Ends.call are (carries.defined _ _ defined) sizes gives (by simp [is])
+            rw [back, is] at this; exact this) fun much => by
             have := Language.Forms.Ends.call are (carries.defined _ _ defined) sizes much (by simp [Language.Forms.called])
             rw [back] at this; exact this⟩
-      · exact ⟨state, rfl, fun _ => rfl, .inr much.call.ends⟩
+      · exact ⟨state, _, rfl, fun _ => ⟨rfl, rfl⟩, .inl rfl, .inr much.call.ends⟩
     · cases ‹fuel + 1 = _›
-      obtain ⟨after, back, _, ends⟩ := ih h state reads
-      exact ⟨after, back, nofun, ends.imp (fun gives => .block (.cons gives .nil)) fun much => (much.stops (by simp)).block.ends⟩
+      obtain ⟨after, ending, back, _, gives_it, ends⟩ := ih h state reads
+      refine ⟨after, ending, back, nofun, gives_it, ends.imp (fun gives => ?_) fun much => (much.stops (by simp)).block.ends⟩
+      rcases gives_it with rfl | rfl
+      · exact .block (.cons gives .nil)
+      · exact (gives.stops (by simp)).block.ends
     · cases ‹fuel + 1 = _›
       split at h <;> try cases h
       next is =>
       rcases still is with gives_first | much
-      · obtain ⟨after, back, _, ends⟩ := ih h (state.write _ _) fun key value there => by
+      · obtain ⟨after, ending, back, _, gives_it, ends⟩ := ih h (state.write _ _) fun key value there => by
           rw [Language.Forms.read_write]
           simp only [List.lookup] at there
           split at there
           · next same => rw [ite_eq_left (by simpa using same)]; exact there
           · next other => rw [ite_eq_right (by simpa using other)]; exact reads _ _ there
-        exact ⟨after, congrArg (fun now : State => { now with locals := state.locals }) back, nofun, ends.imp (fun gives => (give_block (.cons gives_first.set .nil) (.cons gives .nil)).ends) fun much => (stops_block (.cons gives_first.set .nil) (much.stops (by simp))).ends⟩
-      · exact ⟨state, rfl, nofun, .inr (much.stops (by simp)).set.here.block.ends⟩
+        refine ⟨after, ending, congrArg (fun now : State => { now with locals := state.locals }) back, nofun, gives_it, ends.imp (fun gives => ?_) fun much => (stops_block (.cons gives_first.set .nil) (much.stops (by simp))).ends⟩
+        rcases gives_it with rfl | rfl
+        · exact (give_block (.cons gives_first.set .nil) (.cons gives .nil)).ends
+        · exact (stops_block (.cons gives_first.set .nil) (gives.stops (by simp))).ends
+      · exact ⟨state, _, rfl, nofun, .inl rfl, .inr (much.stops (by simp)).set.here.block.ends⟩
+    · cases ‹fuel + 1 = _›
+      split at h <;> try cases h
+      · next is =>
+        rcases still is with yes | much
+        · rcases still h with gives | much
+          · have leaves : Language.Forms.Ends program state _ state (.given value) := ((gives.give.stops (by simp)).block).ends
+            exact ⟨state, _, rfl, nofun, .inr rfl, .inl ((yes.choose (no := .nothing) leaves).stops (by simp)).here.block.ends⟩
+          · have leaves : Language.Forms.Ends program state _ state (.stuck Language.Forms.unsaid) := ((much.stops (by simp)).give.block).ends
+            exact ⟨state, _, rfl, nofun, .inl rfl, .inr ((yes.choose (no := .nothing) leaves).stops (by simp)).here.block.ends⟩
+        · exact ⟨state, _, rfl, nofun, .inl rfl, .inr (much.stops (by simp)).choose.here.block.ends⟩
+      · next is =>
+        rcases still is with no | much
+        · obtain ⟨after, ending, back, _, gives_it, ends⟩ := ih h state reads
+          refine ⟨after, ending, back, nofun, gives_it, ends.imp (fun gives => ?_) fun much => (stops_block (.cons (no.choose Language.Forms.Ends.nothing) .nil) (much.stops (by simp))).ends⟩
+          rcases gives_it with rfl | rfl
+          · exact (give_block (.cons (no.choose Language.Forms.Ends.nothing) .nil) (.cons gives .nil)).ends
+          · exact (stops_block (.cons (no.choose Language.Forms.Ends.nothing) .nil) (gives.stops (by simp))).ends
+        · exact ⟨state, _, rfl, nofun, .inl rfl, .inr (much.stops (by simp)).choose.here.block.ends⟩
     · cases h
 theorem numbered_is (carries : Carries program functions m heap signatures) (fuel : Nat) (h : numbered signatures false fuel known form = some value) (state : State) (reads : ∀ key value, known.lookup key = some value → state.read key = some value) :
     Language.Forms.Ends program state form state (.value value) ∨ Language.Forms.Ends program state form state (.stuck Language.Forms.unsaid) := by
-  obtain ⟨after, _, same, ends⟩ := numbered_ends carries fuel h state reads
-  cases same rfl; exact ends
+  obtain ⟨after, ending, _, same, _, ends⟩ := numbered_ends carries fuel h state reads
+  obtain ⟨rfl, rfl⟩ := same rfl; exact ends
 theorem row_means {row : Row} (right : row.right heap a b s value) : Stands heap s row.ty (row.gives a b) [value] := by
   cases row
   case below | not_above | above | not_below => rw [show value = _ from right]; exact .truth
@@ -1078,6 +1104,12 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     intro pins d state s locals stack rest final outcome _ ready good h
     have h := straight_ends (stack := stack) (locals := locals) (code := [.CONST (.I64 _)]) rfl h
     exact .inl ⟨state, s, locals, _, [_], .cons .number .nil, .cons (.small ((heap.small ready (is ▸ small)).mpr is) few) .nil, .same ready, good, h⟩
+  | folded number_is is small few =>
+    intro pins d state s locals stack rest final outcome _ ready good h
+    rcases numbered_is carries _ number_is state (fun _ _ none => by cases none) with means | much
+    rotate_left; · exact .inr (.inr (.inr ⟨state, .inl ⟨_, much.stops (by simp), rfl, .unsaid rfl⟩⟩))
+    have h := straight_ends (stack := stack) (locals := locals) (code := [.CONST (.I64 _)]) rfl h
+    exact .inl ⟨state, s, locals, _, [_], .cons means .nil, .cons (.small ((heap.small ready (is ▸ small)).mpr is) few) .nil, .same ready, good, h⟩
   | half_number is small =>
     intro pins d state s locals stack rest final outcome _ ready good h
     have h := straight_ends (stack := stack) (locals := locals) (code := [.CONST (.I32 _)]) rfl h

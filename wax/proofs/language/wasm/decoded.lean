@@ -191,6 +191,10 @@ def lined (name : String) : String :=
       | _ => file :: told (place :: rest)
     | rest => rest
   " ".intercalate (told (name.splitOn " "))
+/-- The cases and classes with their parts' types named so. -/
+def parts_worded (cases : List Case) (classes : List Language.Forms.Class) : List Case × List Language.Forms.Class :=
+  let worded := asWorded (cases.map (·.enum) ++ classes.map (·.word))
+  (cases.map fun one => { one with parts := one.parts.map worded }, classes.map fun one => { one with parts := one.parts.map worded })
 /-- Whether several types have this word. -/
 def severalOf (words : List String) (word : String) : Bool := words.any (·.startsWith s!"{word} (line ")
 /-- The enum or the class of this name, by the cases' names and enums and the classes' own words: with its place where the tables have it so; else, of an
@@ -841,6 +845,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
       let others ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr (List Case) (mkApp (mkConst ``List [0]) (mkConst ``Case)) (mkConst (other ++ `exported_cases))
       let other_classes ← Elab.Command.liftTermElabM do unsafe Meta.evalExpr (List Language.Forms.Class) (mkApp (mkConst ``List [0]) (mkConst ``Language.Forms.Class)) (mkConst (other ++ `exported_classes))
       pure (tagged_as cases others, classed_as classes other_classes)
+  let (cases, classes) := parts_worded cases classes
   let slow (row : Row) : List funcidx := all_of row.word
   /- of the module's texts those the program writes -/
   let written := Std.HashSet.ofList (program.functions.flatMap fun f => (formsIn f.body).flatMap textsIn)
@@ -980,7 +985,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
       let inner := f.body.findSome? fun | .REF_CAST ⟨.REF _ (.typeuse (._IDX inner)), _⟩ => some inner | _ => none
       let own ← f.body.findSome? fun | .CALL own => some own | _ => none
       let more : List Entry ← match inner with
-        | none => some []
+        | none => if (named_so (inForms key)).contains own.toNat then some [] else (body own).map fun g => [(key, ⟨own, takes, gives⟩, g)]
         | some _ => (body own).map fun g => [(key, ⟨own, .inner key :: takes, gives⟩, g)]
       return (made [slot] inner ⟨own, if inner.isSome then .inner key :: takes else takes, gives⟩, some (kind, ⟨takes, gives, f.typeidx_⟩), (handing, ⟨x, .function kind :: takes, gives⟩, f) :: more) : Option Found)
     /- one that is only called by its own name has no place in the table -/
