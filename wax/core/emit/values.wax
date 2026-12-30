@@ -313,9 +313,11 @@ struct_of(record: Record, m: WasmModule, records: Records) as int := {
 names_record(type: Term?, records: Records) as bool := {
 	record_named(records, type) != ø or (type_parts(type) ?? []).any(part => names_record(part, records))
 }
-# A class's tag is its name's hash, the same in every module declaring the class.
+/* A class's tag is the hash of its name as shown, by its place too where two classes share it; a compiled module's has
+   its name's, as the module built alone tags it */
 class_tag(record: Record) as int := {
-	text(record_declared(record)).bytes.fold(0, (hash, byte) => (hash * TAG_BASE + byte) % TAG_RANGE)
+	name = record_declared(record)
+	(if (file_of(name) ?? "").contains(MODULE_ENDING) then text(name) else type_text(record_term(record))).bytes.fold(0, (hash, byte) => (hash * TAG_BASE + byte) % TAG_RANGE)
 }
 /* the GC type every enum's extends: its case's tag, which the instructions of `tagged` read. In the memory (a native
    build) a case of no fields is its tag alone, an i32, as a class's instance is its address */

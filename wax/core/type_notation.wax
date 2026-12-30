@@ -695,14 +695,15 @@ types_text(types: list<Term>, whole: bool = no) as text := types.map(type => typ
    passes as, an int's of a number, where none of its own is declared */
 read_of(given: Term?, wanted: Term?, declared: list<Read>) as Term? := (read_found(given, wanted, declared) ?? return ø).read
 read_found(given: Term?, wanted: Term?, declared: list<Read>) as Read? := {
-	word = type_word(wanted ?? return ø)
-	if given == ø { return ø }
-	toward = declared.filter(read => type_word(read.read) == word)
+	if given == ø or wanted == ø { return ø }
+	toward = declared.filter(read => reads_toward(read, wanted!))
 	/* its own type's read first, then one of a type whose any-test it passes, an int's by Node(n: number), then a generic
 	   one whose letter the wanted type gives, `@read quotient(a: T): quotient(T, R)` of a fraction where a rational is,
 	   then what it narrows, a nat's by float(n: int) */
 	toward.find(read => same(read.given, given!)) ?? toward.find(read => given! in passing_types(read.given, declared)) ?? toward.map(read => read_lettered(read, given!, wanted!)).find(read => read != ø) ?? read_found(narrowed_type(given), wanted, declared)
 }
+# whether a read gives a type of this one's word, of two classes sharing a name the one meant
+reads_toward(read: Read, type: Term) as bool := constant_id(head(read.read)) == constant_id(head(type)) and type_word(read.read) == type_word(type)
 /* Generic letters (wiki/type.md "Foreign type names and generic letters"): a one-letter type name, `f(x: T)`, stands
    for the type its argument gives, every T of one signature the same; `list<T>` takes a list of any one item type. A
    letter the program declares as a class or an enum is that type, and so is a letter a proof's binders fixed as a type
@@ -727,7 +728,7 @@ read_lettered(read: Read, given: Term, wanted: Term) as Read? := {
 passing_types(type: Term, declared: list<Read>) as list<Term> := if is_union(type) then union_parts(type).flat_map(part => passing_types(part, declared)) else (if same(type, NUMBER_TERM) then [INT_TERM, FLOAT_TERM] else [type]) + declared.filter(read => read.passes and same(read.read, type)).map(read => read.given)
 /* the declared reads toward a type that make a new value, `float(n: int)`: a value of their given types can be one, read
    so, where it reads back as itself (core/analyze/conditions.wax read_back) */
-new_reads(type: Term, declared: list<Read>) as list<Read> := declared.filter(read => not read.passes and type_word(read.read) == type_word(type))
+new_reads(type: Term, declared: list<Read>) as list<Read> := declared.filter(read => not read.passes and reads_toward(read, type))
 list_type(item: Term) as Term := apply_all(LIST_TERM, [item])
 # a list of anys, which a function reading one takes a list of any items as
 ANY_LIST := list_type(ANY_TERM)
