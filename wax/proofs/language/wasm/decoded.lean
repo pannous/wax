@@ -789,6 +789,9 @@ partial def placed_as (types : List String) (names : List (Nat × String)) : Lis
     | rest => rest
   names.map fun (at_, name) => (at_, " ".intercalate (told (name.splitOn " ")))
 
+/-- The texts an int is spelled by. -/
+def intDigits : String := "0123456789"
+def intMinus : String := "-"
 /-- The texts a form writes itself, its patterns' among them, and the digits of an int past a word. -/
 partial def textsIn : Language.Forms.Form → List String
   | .text t => [t]
@@ -851,8 +854,8 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
       pure (tagged_as cases others, classed_as classes other_classes)
   let (cases, classes) := parts_worded cases classes
   let slow (row : Row) : List funcidx := all_of row.word
-  /- of the module's texts those the program writes and the two its helpers refuse with: the library has tables of thousands of characters, which the kernel would number for nothing -/
-  let written := Std.HashSet.ofList (noSuchItem :: noItemLeft :: program.functions.flatMap fun f => (formsIn f.body).flatMap textsIn)
+  /- of the module's texts those the program writes, the two its helpers refuse with and the two an int is spelled by: the library has tables of thousands of characters, which the kernel would number for nothing -/
+  let written := Std.HashSet.ofList (noSuchItem :: noItemLeft :: intDigits :: intMinus :: program.functions.flatMap fun f => (formsIn f.body).flatMap textsIn)
   let own {α : Type} (among : List (String × α)) := among.filter fun (t, _) => written.contains t
   let texts := own (textsOf m).reverse
   let coded := names.filterMap fun (name, place) => if place < taken then none else (funcs[place - taken]?).map (name, place, ·)

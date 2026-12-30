@@ -287,6 +287,77 @@ theorem leaves_traced {left tabled : Leavings} {f : func} {sources : Nat → Opt
     begin_parts long (made unseen) (trace_leaves sources_are lengths_are given_is own_is none_yet else_same first_long values_long is)
 rests_on leaves_traced
 
+/-- A reference as a module writes it, where its own functions stand in a row from this address on: no list of them is looked through. -/
+def pointed_at (given : List Nat) (count first : Nat) : expr → Option ref_
+  | [.REF_FUNC x] => if x.toNat < given.length then (given[x.toNat]?).map .REF_FUNC_ADDR else if x.toNat < given.length + count then some (.REF_FUNC_ADDR (first + (x.toNat - given.length))) else none
+  | [.REF_NULL _] => some .REF_NULL_ADDR
+  | _ => none
+theorem pointed_at_is {count first : Nat} (count_is : count = module.funcs.length) (first_is : first = s.FUNCS.size) : pointed_at (funcsxa eas) count first = referred (functions_known s module eas) := by
+  subst count_is first_is
+  funext e
+  unfold pointed_at referred
+  split
+  · next x =>
+    simp only [functions_known, List.getElem?_toArray, List.getElem?_append]
+    split
+    · rfl
+    · split
+      · next few => rw [List.getElem?_map, List.getElem?_range (by omega)]; simp [Nat.add_comm]
+      · next many => rw [List.getElem?_eq_none_iff.mpr (by simp; omega)]; rfl
+  · rfl
+  · next no none_ =>
+    split
+    · exact absurd rfl (no _)
+    · exact absurd rfl (none_ _)
+    · rfl
+
+/-- The table's part of a start, where the module is given the table: what the module brings stands behind what was there. -/
+theorem table_begun {left : Leavings} {r : heaptype} {n : UInt32} {x b y : UInt32} {address : Nat} {type : tabletype} {refs : Array ref_} {brings : List ref_}
+    (brought_ : (tablesxa eas)[x.toNat]? = some address) (there : s.TABLES[address]? = some ⟨type, refs⟩) (segment : left.segments[y.toNat]? = some brings) (declared : left.segments.length = module.elems.length)
+    (ours : (globalsxa eas).length ≤ b.toNat ∧ b.toNat < (globalsxa eas).length + module.globals.length) (many : refs.size + brings.length < 2 ^ 32 - 1) (count : n.toNat = brings.length)
+    (first_long : left.first.length = module.globals.length) (long : left.values.length = module.globals.length) :
+    begin_ (written_types module.types) (unseen.module s module eas) (unseen.store s module left) [.REF_NULL r, .CONST (.I32 n), .TABLE_GROW x, .GLOBAL_SET b, .GLOBAL_GET b, .CONST (.I32 0), .CONST (.I32 n), .TABLE_INIT x y] =
+      some (unseen.store { s with TABLES := s.TABLES.set! address ⟨{ type with lim := { type.lim with min := UInt64.ofNat (refs.size + brings.length) } }, refs ++ brings.toArray⟩ } module
+        { left with values := left.values.set (b.toNat - (globalsxa eas).length) (number (.I32 (UInt32.ofNat refs.size))) }, []) := by
+  have few : y.toNat < module.elems.length := declared ▸ (List.getElem?_eq_some_iff.mp segment).1
+  have at_table : (unseen.module s module eas).TABLES[x.toNat]? = some address := by
+    simp only [Unseen.module, Unseen.bare, List.getElem?_toArray]
+    rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp brought_).1]; exact brought_
+  have at_segment : (unseen.module s module eas).ELEMS[y.toNat]? = some (s.ELEMS.size + y.toNat) := by
+    simp [Unseen.module, Unseen.bare, places_after, List.getElem?_range few, Nat.add_comm]
+  have at_held : (unseen.store s module left).ELEMS[s.ELEMS.size + y.toNat]? = some ⟨unseen.segment (module.elems[y.toNat]).reftype_, brings.toArray⟩ := by
+    simp only [Unseen.store, List.getElem?_toArray]
+    rw [List.getElem?_append_right (by simp)]
+    simp only [Array.length_toList, Nat.add_sub_cancel_left, Unseen.elems, List.getElem?_map]
+    rw [show (((module.elems.map (unseen.segment ·.reftype_)).zip left.segments)[y.toNat]?) = some (unseen.segment (module.elems[y.toNat]).reftype_, brings) from List.getElem?_zip_eq_some.mpr ⟨by simp [List.getElem?_eq_getElem few], segment⟩]
+    rfl
+  have in_store : address < s.TABLES.size := (Array.getElem?_eq_some_iff.mp there).1
+  have there' : (unseen.store s module left).TABLES[address]? = some ⟨type, refs⟩ := by
+    simp only [Unseen.store, List.getElem?_toArray]
+    rw [List.getElem?_append_left (by simpa using in_store)]; simpa using there
+  let start : Trace := { made := (unseen.store s module left).STRUCTS.size, lettered := (unseen.store s module left).ARRAYS.size, stack := [number (.I32 (UInt32.ofNat refs.size))] }
+  have following : Following s (unseen.store s module left) module eas (s.GLOBALS.toList ++ held_by (module.globals.map (·.globaltype_)) left.first) left.values start :=
+    ⟨rfl, by simp [held_by, first_long], long, rfl, rfl⟩
+  have next := (next_begun (unseen := unseen) (instruction := .GLOBAL_SET b) following (t' := { start with writes := [(b.toNat - (globalsxa eas).length, number (.I32 (UInt32.ofNat refs.size)))], stack := [] })
+    (by simp only [Trace.next, start]; rw [ite_eq_left ours])).1
+  have begins : start.store unseen (unseen.store s module left) module (s.GLOBALS.toList ++ held_by (module.globals.map (·.globaltype_)) left.first) left.values = unseen.store s module left := by
+    simp [Trace.store, start, written_over, Unseen.store]
+  rw [begins] at next
+  simp only [begun, start, Option.bind_eq_bind, Option.bind_eq_some_iff] at next
+  obtain ⟨at_, at_global, held, there_held, next⟩ := next
+  simp only [Option.some.injEq, Prod.mk.injEq, and_true] at next
+  simp only [begin_, at_table, at_segment, at_global, at_held, there_held, there', Option.bind_eq_bind, Option.bind_some, List.foldlM_nil]
+  rw [ite_eq_left ⟨trivial, trivial, trivial, trivial, by simpa using many, by simpa using count⟩]
+  have globals := congrArg store.GLOBALS next
+  simp only [Trace.store, written_over, List.foldr_cons, List.foldr_nil] at globals
+  refine congrArg (fun one => some (one, [])) ?_
+  rw [globals]
+  simp only [Unseen.store, List.size_toArray]
+  congr 1
+  · simp only [Array.set!_eq_setIfInBounds]
+    apply Array.ext'; simp [List.set_append_left, in_store, Unseen.tables]
+rests_on table_begun
+
 /-! ### Found by compiled code -/
 
 /-- What a module is loaded beside: what it is given, and how much of each sort the store has by then. The first table it is given has so many functions. -/
