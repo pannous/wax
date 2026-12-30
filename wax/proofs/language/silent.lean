@@ -58,7 +58,7 @@ def silent (function : String → Option Function) : Nat → (String → Bool) �
       | some ⟨_, parameters, body⟩ => parameters.length = forms.length && silent function fuel parameters.contains body
       | none => false
     | .block forms | .record _ _ forms | .case _ forms | .listed forms => hushed (silent function fuel held) held forms
-    | .choose first _ _ | .give first | .get first _ | .set _ first | .share _ first | .fits first _ _ | .sifts first _ _ => silent function fuel held first
+    | .choose first _ _ | .give first | .get first _ | .set _ first | .share _ first | .fits first _ _ | .sifts first _ _ | .loop first _ => silent function fuel held first
     | _ => false
 
 /-- What a form asks for first, one after the other, before anything of its own. -/
@@ -165,4 +165,5 @@ theorem silent_ends (machine : program.room ≠ .endless) {function : String →
     · exact ⟨after, (ends.stops (by simp)).share.ends⟩
     · exact ⟨after, (ends.stops (by simp)).fits.ends⟩
     · exact ⟨after, (ends.stops (by simp)).sifts.ends⟩
+    · exact ⟨after, (ends.stops (by simp)).loop.ends⟩
 end Language.Forms

@@ -32,6 +32,8 @@ def Ty.seen_as (inner item : Ty) : Prop := inner = .optional item ∨ item.refer
 instance {inner item : Ty} : Decidable (inner.seen_as item) := by unfold Ty.seen_as; infer_instance
 /-- Whether its values are lists. -/
 def Ty.lists : Ty → Bool | .list _ | .seen _ => true | _ => false
+/-- Whether its values are objects, which have a place. -/
+def Ty.object : Ty → Bool | .record _ | .list _ | .seen _ => true | _ => false
 /-- Every value of the one is one of the wider. -/
 def Ty.fits : Ty → Ty → Prop
   | .small bits, .small more => bits ≤ more

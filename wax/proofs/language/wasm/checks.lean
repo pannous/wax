@@ -55,10 +55,13 @@ def Module.struct (m : Module) : Ty → Option typeidx
 /-- A value that is always there is one that may be missing. -/
 theorem Ty.fits_missing {type : Ty} (refers : type.refers = true) : type.fits (.optional type) := by
   cases type <;> first | exact Or.inr ⟨refers, rfl⟩ | cases refers
-/-- The type of what is missing, by the struct its reference names: one that is wanted here, or the first. -/
-def Module.missing (m : Module) (wants : List Ty) (place : typeidx) : Option Ty :=
-  ((wants.map fun | .optional item => item | type => type).find? (m.struct · = some place)) <|> ((m.boxes.find? (·.2 = place)).map (·.1)) <|> ((m.classes.find? (·.2.place = place)).map (.record ·.1)) <|> ((m.lists.find? (·.2.place = place)).map (.list ·.1)) <|>
-    (m.spelling.filter (·.place = place)).map fun _ => .text
+/-- The type of what is missing, by the struct its reference names: one that is wanted here, or the first. Where it names a case's struct it is what is wanted,
+    and where it names none that, or any, as what is given and dropped. -/
+def Module.missing (m : Module) (wants : List Ty) : heaptype → Option Ty
+  | .typeuse (._IDX place) => ((wants.map fun | .optional item => item | type => type).find? (m.struct · = some place)) <|> ((m.boxes.find? (·.2 = place)).map (·.1)) <|>
+      ((m.classes.find? (·.2.place = place)).map (.record ·.1)) <|> ((m.lists.find? (·.2.place = place)).map (.list ·.1)) <|> ((m.spelling.filter (·.place = place)).map fun _ => .text) <|> wanted
+  | _ => wanted <|> some .text
+where wanted : Option Ty := wants.findSome? fun | .optional item => some item | _ => none
 
 /-- The type of a list's items, by its struct and the items it is made of: one that is wanted here, or the first. -/
 def Module.listing (m : Module) (wants : List Ty) (place : typeidx) (types : List Ty) : Option Ty :=
@@ -506,9 +509,9 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
         | none => none
       | _ => none
     | [.truth yes], .CONST (.I32 word) :: rest => if word = boolToU32 yes then some ([.truth], slots, rest) else none
-    | [.nothing], .REF_NULL (.typeuse (._IDX place)) :: rest => match m.missing wants place with
+    | [.nothing], .REF_NULL named :: rest => match m.missing wants named with
       | some item => some ([.optional item], slots, rest)
-      | none => some ([.nothing], slots, .REF_NULL (.typeuse (._IDX place)) :: rest)
+      | none => some ([.nothing], slots, .REF_NULL named :: rest)
     | [.nothing], code => some ([.nothing], slots, code)
     | [.prim "box" [form]], code => match self false labels slots [form] code with
       | some ([item], after, .STRUCT_NEW box :: rest) => if m.boxes.lookup item = some box ∧ (item = .int ∨ item = .truth) then some ([.optional item], after, rest) else none
@@ -596,7 +599,8 @@ def reads_one (m : Module) (wants : List Ty) (size : Nat) (gives : Ty) (own self
       | some ([.int, .int], after, .RELOP (.inn .I64) (.int .NE) :: rest) => some ([.truth], after, rest)
       | _ => none
     | [.prim "same_object" forms], code => match self false labels slots forms code with
-      | some ([.record _, .record _], after, .REF_EQ :: rest) | some ([.enum _, .enum _], after, .REF_EQ :: rest) => some ([.truth], after, rest)
+      | some ([.enum _, .enum _], after, .REF_EQ :: rest) => some ([.truth], after, rest)
+      | some ([one, other], after, .REF_EQ :: rest) => if one.object = true ∧ other.object = true then some ([.truth], after, rest) else none
       | _ => none
     | [.prim "raise_text" forms], code => match self false labels slots forms code with
       | some ([.text], after, .CALL place :: rest) => if place ∈ m.raise then some ([.never], after, rest) else none
@@ -1397,9 +1401,12 @@ theorem reads_one_compiled (own_ih : Reads m size gives own) (ih : Reads m size 
       next inner =>
       obtain ⟨first, rfl, first_is⟩ := ih inner
       exact ⟨first ++ [_], by simp, .equal true first_is⟩
-    · split at h <;> cases h
-      · next inner => obtain ⟨first, rfl, first_is⟩ := ih inner; exact ⟨first ++ [_], by simp, .itself first_is⟩
-      · next inner => obtain ⟨first, rfl, first_is⟩ := ih inner; exact ⟨first ++ [_], by simp, .alike first_is⟩
+    · split at h
+      · next inner => cases h; obtain ⟨first, rfl, first_is⟩ := ih inner; exact ⟨first ++ [_], by simp, .alike first_is⟩
+      · next inner =>
+        split at h <;> cases h
+        next are => obtain ⟨first, rfl, first_is⟩ := ih inner; exact ⟨first ++ [_], by simp, .itself first_is are.1 are.2⟩
+      · cases h
     · split at h <;> try cases h
       next inner =>
       split at h <;> cases h

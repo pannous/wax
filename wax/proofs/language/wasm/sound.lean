@@ -1758,7 +1758,7 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
       cases one
       cases two
       exact .unsaid give1 (operate_much carries.machine rfl)
-  | itself _ ih =>
+  | itself _ object object' ih =>
     intro pins d state s locals stack rest final outcome low ready good h
     rw [List.append_assoc] at h
     refine (ih low ready good h).then .prim fun {_ s1 locals1 _ _} give1 stand1 later1 good1 h => ?_
@@ -1767,8 +1767,10 @@ theorem compiled_meets {gives : Ty} (carries : Carries program functions m heap 
     cases none
     rcases operate_cases carries.machine _ _ _ with much | ⟨_, same⟩
     · exact .unsaid give1 much
-    cases one with | @record place address _ there =>
-    cases two with | @record place' address' _ there' =>
+    obtain ⟨_, rfl⟩ := one.one_of_object object
+    obtain ⟨_, rfl⟩ := two.one_of_object object'
+    obtain ⟨place, address, _, rfl, rfl, there⟩ := one.placed object
+    obtain ⟨place', address', _, rfl, rfl, there'⟩ := two.placed object'
     have h := identity_ends h
     have equals : decide (address = address') = decide (place = place') := by
       rw [decide_eq_decide]
