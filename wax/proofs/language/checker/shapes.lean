@@ -161,7 +161,7 @@ theorem alike_comes (depth : Nat) : Below world depth → Compares (key% "alike 
       straight [reads, reads', ↓(same_ints _ _).calls]
       refine ⟨fun same => ?_, fun _ => mismatch⟩
       onward levels_paired before (as := levels) (bs := levels') (State.mk _ _ _ _) ⟨_, rfl, by exact hide_sees there (by nofun)⟩ ⟨_, rfl, by exact hide_sees there' (by nofun)⟩ (fun less a b now => by
-        refine Calls.right (function := _) (by known) (by rfl) (by rfl) fun last _ => ?_
+        refine Calls.right (function := _) (by known) (by known) (by rfl) fun last _ => ?_
         straight []
         ending levels_matched_is _ _ _ _
         rintro _ _ ⟨yes, more, rfl, rfl, means⟩
@@ -209,7 +209,7 @@ theorem alike_comes (depth : Nat) : Below world depth → Compares (key% "alike 
       onward pairwise_terms before (state := State.mk _ _ _ _) (by exact since.stands) (by exact all.seen since3.sees) (by exact all') (by
         intro less_ under types' now a b u v now_since same at_ at_' hu hv
         obtain ⟨locals, _, _, _⟩ := now
-        refine Calls.right (function := _) (by known) (by rfl) (by rfl) fun last _ => ?_
+        refine Calls.right (function := _) (by known) (by known) (by rfl) fun last _ => ?_
         straight []
         refine Calls.ends_so (terms_equal_comes last (less.under (by omega)) (state := State.mk _ _ _ _) (by exact now_since.stands) (by exact same.trans shares) (by exact hu) (by exact hv)
           (now_since.fits (since.fits ((one.heads fits).2 a at_))) (now_since.fits (since.fits ((other.heads fits').2 b at_')))) ?_

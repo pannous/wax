@@ -23,7 +23,7 @@ theorem applying_one_comes (depth : Nat) (less : Below world depth) (judges : �
     (known : argument.Known types) (ha : Held (s.seen state.objects) argument a) (first : Judgement world s.names function types (s.seen state.objects) f) :
     Calls (checking depth) (key% "λ (fn λ<Checker>, Checked, Term) -> Checked" ∈ "rules_walked (Checker, Term) -> Checked") [f, a] state (Comes world types s state (Judgement world s.names (.apply function argument)))
       [(variable% "c" ∈ "rules_walked (Checker, Term) -> Checked", .object s.checker)] := by
-  refine Calls.right (function := _) (by known) (by rfl) (by rfl) fun depth _ => ?_
+  refine Calls.right (function := _) (by known) (by known) (by rfl) fun depth _ => ?_
   straight []
   onward judges depth (by omega) (state := State.mk _ _ _ _) (by exact h) (by exact shares) (by exact ha) known
   rintro second _ ⟨types1, objects1, rfl, since1, judged⟩

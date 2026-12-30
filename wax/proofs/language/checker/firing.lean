@@ -55,7 +55,7 @@ theorem number_computed_comes (whole : world.Whole) {counting : Counting} (known
   refine ⟨fun _ => ⟨types, .here h, .inl rfl⟩, fun _ => ?_⟩
   onward deeper_comes depth (state := State.mk _ _ _ _) (gives := Result world term) (by exact h) (fun sees is => let ⟨result, held, computes⟩ := is; ⟨result, held.seen sees, computes⟩) (by
     intro less_ under now same since
-    refine Calls.right (function := _) (by known) (by rfl) (by rfl) fun inner is => ?_
+    refine Calls.right (function := _) (by known) (by known) (by rfl) fun inner is => ?_
     straight []
     ending (less inner (by omega)).computed (state := State.mk _ _ _ _) (by exact since.stands) (by exact same.trans shares) (by exact hx.seen since.sees) (since.fits fits)
     rintro value _ ⟨types2, objects2, rfl, since2, held⟩
