@@ -38,7 +38,9 @@ kept() { local tree; for tree in "${KEPT_TREES[@]}"; do [ "$1" = "$tree" ] && re
 # a branch made from main with no commit of its own yet: a worker's fresh start, never landed work
 FIRST_PARENTS_READ=3000
 fresh() { [ "$(git rev-list --first-parent --max-count=$FIRST_PARENTS_READ "$MAIN" | grep -cx "$(git rev-parse "$1")")" != 0 ]; }
-untouched() { [ -z "$(git -C "$1" status --short -uall)" ] && [ -z "$(find "$1" -type f -mmin -$UNTOUCHED_MINUTES -not -path '*/.git*' -not -path '*/data/*' -print -quit 2>/dev/null)" ]; }
+# whether a process works in this tree: a running test writes to data/ alone
+occupied() { lsof -w -d cwd -Fn | grep -E "^n$1(/|\$)" >/dev/null; }
+untouched() { ! occupied "$1" && [ -z "$(git -C "$1" status --short -uall)" ] && [ -z "$(find "$1" -type f -mmin -$UNTOUCHED_MINUTES -not -path '*/.git*' -not -path '*/data/*' -print -quit 2>/dev/null)" ]; }
 
 worktree_report() {
 	local tree=$1 branch=$2 tip=$3 changes count
@@ -81,6 +83,7 @@ while read -r tree branch; do
 	kept "$tree" && continue
 	[ "$(unlanded "$branch")" = 0 ] && ! fresh "$branch" || continue
 	if [ -z "$remove" ]; then echo "  $branch  $tree"
+	elif occupied "$tree"; then echo "  kept $branch  $tree: a process works in it, ask its session to leave it"
 	elif untouched "$tree"; then
 		git worktree remove "$tree" && git branch -D "$branch" >/dev/null && echo "  removed $branch  $tree"
 		git ls-remote --exit-code --heads origin "$branch" >/dev/null && git push -q origin --delete "$branch"
