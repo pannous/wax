@@ -18,41 +18,23 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
     - uses: actions/checkout@v4
-    # built once for a compiler and library, so a change of the hosting alone is asked in minutes
-    - uses: actions/cache/restore@v4
-      id: built
       with:
-        path: built
-        key: hosting-wax-${{ hashFiles('wax/**', 'lib/**', 'wax-seed.lock') }}
-    - name: the toolchain and the seed
-      if: steps.built.outputs.cache-hit != 'true'
-      run: sudo -E bash scripts/cloud-toolchain.sh "$PWD"
-    - name: the tree's wax
-      if: steps.built.outputs.cache-hit != 'true'
+        fetch-depth: 0
+    - name: the released package, as the server has it
       run: |
-        . /etc/profile.d/wax-toolchain.sh
-        bash test/wax/test_hello.sh
-        source test/wax/compile.sh && made=$(dirname "$(tools_built)")
-        cp -RL "$made" built
-        cp -RLn "$(dirname "$(readlink -f "$(command -v wax)")")/lib" built/ || true
-        # what wax build runs, as a release carries it
-        wax/extensions/native/wabt.sh --bundle linux-x86_64 built
-    - uses: actions/cache/save@v4
-      if: steps.built.outputs.cache-hit != 'true'
-      with:
-        path: built
-        key: ${{ steps.built.outputs.cache-primary-key }}
-    - name: wax where its package puts it
-      run: |
-        sudo cp -R built /usr/lib/wax && sudo chmod -R a+rX /usr/lib/wax && sudo ln -s /usr/lib/wax/wax /usr/bin/wax
+        gh release download v0.1.0 -R ${{ github.repository }} -p 'wax-lang_0.1.0_amd64.deb'
+        sudo apt-get install -y ./wax-lang_0.1.0_amd64.deb
         /usr/bin/wax version && /usr/bin/wax '1 + 1'
     - name: addresses of the machine as a server has them
       run: |
         sudo ip link add public type dummy && sudo ip link set public up
         sudo ip addr add 198.51.100.7/32 dev public && sudo ip addr add 2001:db8::7/128 dev public nodad
-    - name: the hosting installed, and again
+    - name: the installed state, then the update
       run: |
-        for time in first again; do sudo web/hosting/install.sh --domain hosted.test --identity http://127.0.0.1:9000/me --users 1,2 --no-certificates --data-size 1G; done
+        options="--domain hosted.test --identity http://127.0.0.1:9000/me --users 1,2 --no-certificates --data-size 1G"
+        mkdir installed && git archive 6fb54f55 web/hosting | tar -x -C installed
+        sudo installed/web/hosting/install.sh $options
+        sudo web/hosting/install.sh $options
     - name: the hosting asked
       run: |
         sudo python3 web/hosting/test_hosting.py | tee checks.txt
