@@ -64,9 +64,11 @@ pattern_lean(pattern: Node) as text? := match pattern {
 /* A pattern of a Node's case is tried on the node inside its Meta wrappers (core/emit/patterns.wax seen): a sieve says so,
    a pattern does not. */
 sees_through(case: Node) as bool := text(case) != META_CASE and record_name(enum_declaring(records, case)) == NODE_TYPE
+# what a pattern asks of each part of its case: `x is Bound` writes none, and any value fits a part it does not write
+parts_asked(case: Node, parts: list<Node>) as list<Node> := parts + case_fields(case_declaring(records, case))[#parts ..].map(field => Symbol(WILDCARD))
 case_pattern(case: Node, parts: list<Node>) as text? := {
 	if sees_through(case) { return ø }
-	read = parts.map(pattern_lean)
+	read = parts_asked(case, parts).map(pattern_lean)
 	if read.any(part => part == ø) { return ø }
 	".case ${word(case)} ${bracketed(read.compact())}"
 }
@@ -86,7 +88,7 @@ sieves_lean(patterns: list<Node>) as text? := {
 	if read.any(part => part == ø) then ø else bracketed(read.compact())
 }
 case_sieve(case: Node, parts: list<Node>) as text? := {
-	read = sieves_lean(parts) ?? return ø
+	read = sieves_lean(parts_asked(case, parts)) ?? return ø
 	record = enum_declaring(records, case)
 	through = if sees_through(case) then "(some ${quoted(place_key(case_name(node_case(record, META_CASE))))})" else "none"
 	".case ${word(case)} ${through} ${read}"

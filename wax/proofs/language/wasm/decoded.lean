@@ -556,10 +556,13 @@ where
       | _ => none
 
 /-- The types a function's forms name, each with those inside it: what its parameters are and what it gives, then what the functions, classes and cases it
-    names take and give; a function that makes no list and nothing missing wants none. -/
+    names take, keep and give; a function that makes no list and nothing missing wants none. -/
 partial def wantedIn (program : Program) (places : Places) (named : String → Option Ty) (f : Language.Forms.Function) : List Ty :=
   let signed (key : String) : List Ty := match headed key with
     | some (_, takes, gives) => (gives :: takes).filterMap named
+    | none => []
+  let kept (key : String) : List Ty := match closureNamed key with
+    | some (takes, gives, held) => (gives :: takes ++ held).filterMap named
     | none => []
   let rec parts : Ty → List Ty
     | .list item => .list item :: parts item
@@ -578,6 +581,7 @@ partial def wantedIn (program : Program) (places : Places) (named : String → O
     | .fits subject _ results | .sifts subject _ results => (subject :: results).flatMap there
     | .apply function arguments => (function :: arguments).flatMap there
     | .put subject _ value => there subject ++ there value
+    | .function key _ => kept key
     | _ => []
   let rec makes : Language.Forms.Form → Bool
     | .nothing | .listed _ => true
@@ -984,9 +988,11 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
         let (places, look) := with_one chosen there both
         if look.closure_right places both.1.1 both.1.2 ∧ ((look.named one.1.1).filter fun (_, own, _) => own ∈ other.1.2.owns).all (look.entry_right places) then both else one
   let (places, entries) := closed chosen
-  /- refused for its own code, not for a function it calls -/
+  /- refused for its own code, not for a function it calls: no copy of it in the module is what its forms say -/
   let look := tables entries
-  let own := Std.HashSet.ofList ((entries.filter (!look.entry_right places ·)).map (·.1) ++ (places.closures.filter fun (key, made) => !look.closure_right places key made).map (·.1))
+  let (right, other) := entries.partition (look.entry_right places)
+  let right := Std.HashSet.ofList (right.map (·.1))
+  let own := Std.HashSet.ofList ((other.map (·.1)).filter (!right.contains ·) ++ (places.closures.filter fun (key, made) => !look.closure_right places key made).map (·.1))
   let (places, entries) := accepted tables (loosened tables places entries) entries
   let all := all ++ (chosen.flatMap (·.2.2)).filter fun (key, _) => key ≠ handing ∧ (all.lookup key).isNone
   logInfo m!"compiled right: {(program.functions.filter fun f => (entries.lookup f.key).isSome).length} of the program's {program.functions.length} functions, {(program.functions.filter fun f => (all.lookup f.key).isSome).length} of them over types known here{"".intercalate (all.map fun (key, _) => if (entries.lookup key).isSome then s!"\n  {inForms key}" else s!"\n  not {inForms key}{if own.contains key then ": its own code" else ""}")}"
