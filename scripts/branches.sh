@@ -7,6 +7,7 @@
 # as the tag archive/<branch> on origin and the tag noted on the branch's cards, then the branch goes, remote and local
 # (its worktree too when untouched; a worktree in use is reported overdue for its owner to land now). The branches
 # archived so are one list at the end, for the supervisor's review. Branches due within WARN_HOURS are listed as due.
+# A working base, wip-<name>, is no handoff and stays however old: listed once it has had no commit for WIP_DAYS.
 # A cloud run's branch land-cloud-<name> and its claim are finished once cloud-results/<name> reports their very commit,
 # a report REPORT_HOURS after it was made, unless its branch still waits to land: listed, and with --remove they go,
 # a report kept as the tag archive/cloud-results/<name>.
@@ -14,6 +15,7 @@ set -uo pipefail
 STALE_HOURS=12
 WARN_HOURS=4
 REPORT_HOURS=48
+WIP_DAYS=3
 STATUS_LINES=20
 # a tree changed this recently is someone's work in progress, never removed
 UNTOUCHED_MINUTES=120
@@ -31,6 +33,7 @@ now=$(date +%s)
 unlanded() { git cherry "$MAIN" "$1" 2>/dev/null | grep -c '^+'; }
 # a branch of someone's work: not main, the cloud's runs, nor a release's own: release-<version> and release-check, its rehearsal
 is_work() { case $1 in main|origin|origin/HEAD|"$MAIN"|origin/cloud-*|origin/land-cloud-*|origin/suite-running|release-[0-9]*|origin/release-[0-9]*|release-check|origin/release-check) return 1 ;; esac; }
+is_working_base() { case ${1#origin/} in wip-*|wip/*) return 0 ;; esac; return 1; }
 kept() { local tree; for tree in "${KEPT_TREES[@]}"; do [ "$1" = "$tree" ] && return 0; done; return 1; }
 # a branch made from main with no commit of its own yet: a worker's fresh start, never landed work
 FIRST_PARENTS_READ=3000
@@ -103,7 +106,7 @@ cards_of() { jq -r --arg branch "$1" '.[] | select(.handoff_branch == $branch or
 noted() { local card cards; cards=$(cards_of "$1") || return 1; for card in $cards; do todo note "$card" "Branch $1 was archived with $3 commits not on main: tag $2" >&2 </dev/null || return 1; done; echo $cards; }
 board='' archived_unlanded=''
 while read -r ref; do
-	is_work "$ref" || continue
+	is_work "$ref" && ! is_working_base "$ref" || continue
 	hours=$(waited "$ref") || continue
 	[ $hours -ge $(( STALE_HOURS - WARN_HOURS )) ] || continue
 	count=$(unlanded "$ref")
@@ -122,6 +125,14 @@ while read -r ref; do
 		*) [ -n "$tree" ] && git worktree remove "$tree"; git branch -D "$ref" >/dev/null ;;
 	esac && echo "  removed $ref  +$count  ${hours} h, tip kept as $tag"
 done < <(git for-each-ref --format='%(refname:short)' refs/heads refs/remotes/origin)
+
+echo "working bases without a commit for $WIP_DAYS days (review: go on, hand off or drop):"
+while read -r ref made; do
+	days=$(( (now - made) / 86400 ))
+	is_working_base "$ref" && [ $days -ge $WIP_DAYS ] || continue
+	count=$(unlanded "$ref")
+	[ "$count" = 0 ] || echo "  $ref  +$count  $days days"
+done < <(git for-each-ref --format='%(refname:short) %(committerdate:unix)' refs/heads refs/remotes/origin)
 
 echo "finished cloud runs:"
 # the commit a report says it tested, as short as it is written there

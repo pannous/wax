@@ -78,4 +78,20 @@ holds "a branch unmerged for a day goes" gone forgotten
 holds "its commit is kept as a tag" git -C "$RUN/origin.git" show refs/tags/archive/forgotten:forgotten.wax
 holds "one tag for its local and its remote copy" test "$(git -C "$RUN/origin.git" tag | grep -c forgotten)" = 1
 holds "the list at the end names it once, with its tag" test "$(sed -n '/^archived with commits/,$p' "$RUN/archived.txt" | grep -c '^  forgotten  +1  archive/forgotten  ')" = 1
+# a working base stays however old, and is listed once nobody has committed to it for days
+base_made() {
+	local tip
+	tip=$(GIT_COMMITTER_DATE="$(($(date +%s) - $2 * 86400)) +0000" git -C "$RUN/main" commit-tree "forgotten^{tree}" -p main -m "test: $1")
+	git -C "$RUN/main" branch "$1" "$tip"
+	pushed "$1" "$1"
+}
+git -C "$RUN/main" branch forgotten "$(git -C "$RUN/origin.git" rev-parse archive/forgotten)"
+base_made wip-resting 4
+base_made wip-moving 1
+(cd "$RUN/main" && bash "$SCANNER" --remove) > "$RUN/bases.txt"
+holds "a working base of days stays on origin" on_origin wip-resting
+holds "and locally" git -C "$RUN/main" show-ref --verify --quiet refs/heads/wip-resting
+holds "it is listed for review" grep -Fx "  origin/wip-resting  +1  4 days" "$RUN/bases.txt"
+holds "one of yesterday is not" test "$(sed -n '/^working bases/,/^finished/p' "$RUN/bases.txt" | grep -c wip-moving)" = 0
+holds "and stays too" on_origin wip-moving
 printf 'fixtures retained in %s\n' "$RUN"
