@@ -269,12 +269,14 @@ abs(x: float) as float := if x < 0.0 then (-x) else x
 floor(x: float) as float := prim f64.floor(x)
 ceil(x: float) as float := prim f64.ceil(x)
 sqrt(x: float) as float := prim f64.sqrt(x)
-/* `√x`, the square root: a float's as sqrt gives it; an int's when it is a whole number, `√16` 4, else refused, as wax
-   has no exact roots yet (warp keeps `√2` exact) and gives no float in their place */
+# `√x`, the square root of a float; an int's and a decimal's is exact (lib/roots.wax)
 √(x: float) as float := sqrt(x)
-√(n: int) as int := {
-	root = round(sqrt(float(n)))
-	if root * root == n then root else raise("√${n} is no whole number, and wax has no exact roots yet: write √${n}.0 for the float")
+# `∛x`, the cube root of a float, a negative one's negative; one step of Newton's method makes it exact where the root is whole
+∛(x: float) as float := {
+	if x == 0.0 { return x }
+	if x < 0.0 { return -∛(-x) }
+	near = x ^ (1.0 / 3.0)
+	near - (near * near * near - x) / (3.0 * near * near)
 }
 trunc(x: float) as int := prim i64.trunc_f64_s(x)
 # x's nearest whole number, a half away from zero: `round(2.5)` is 3, `round(-2.5)` is -3

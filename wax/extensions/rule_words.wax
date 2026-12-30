@@ -1,7 +1,8 @@
 /* A standard module's word works without its `use` (wiki/use.md): one leading a rule, `shared n = 0`, an operator,
    `2 beat`, and a unit after a number and a space or after `as`, `5 m`, `1day as h`, bring their module as if its `use`
    were written, so its grammar is there when the file's operators are read. A word the file binds itself, or a file it
-   uses defines, is that one. A word of two modules is refused, naming both. The library's own files write their uses. */
+   uses defines, is that one, a module's too where the module only includes it, `√` of fast. A word of two modules is
+   refused, naming both. The library's own files and the types module's write their uses. */
 use kernel.forms
 use core.stage
 use core.language
@@ -20,10 +21,11 @@ ARROW := "=>"
 
 uses_led(language: Language) := language.build.openers.add(code => with_led_uses(language, code))
 with_led_uses(language: Language, code: Node) as Node := {
-	library = library_of(program.folder) + "/"
-	if file_of(code)!.starts_with(library) { return code }
+	library = library_of(language.build.folder) + "/"
+	if [library, in_folder(language.build.folder, folder_of(TYPES_FILE)) + "/"].any(folder => file_of(code)!.starts_with(folder)) { return code }
 	uses = used_files(code)
-	brings = word => language.build.ruled.has(word) and not (language.build.ruled[word] + (language.build.standard.get(word) ?? [])).any(source => source in uses)
+	defined = word => uses.any(file => used_module(language, operated_file(language, file)).signatures.any(own => own.name == word))
+	brings = word => language.build.ruled.has(word) and not language.build.ruled[word].any(source => source in uses) and not defined(word)
 	ruled = words_in_phrases(code).filter(brings).unique
 	units = words_measured(code).filter(word => brings(measured(word))).unique
 	if ruled is empty and units is empty { return code }

@@ -48,6 +48,8 @@ sin(0.5)               // a float: sin takes and gives floats
 speeds: list<float> = [0.5, 1.5]   // floats
 ```
 
+A root is exact too: `√2 * √2 == 2` is yes and `print √2` shows √2. It becomes a float where one is asked for or met.  
+
 The compiler turns such a decimal into its float once, so a loop over pixels or samples is as fast as with floats alone.  
 
 Floats come from `sin` and the other transcendental functions, `sqrt`, fractional powers, π and ℯ, host values (mouse,  
@@ -59,7 +61,7 @@ that multiplies for long starts from a float: `x: float = 1.0`.
 A decimal literal is a call of `decimal(digits, places)`: `0.301` is `decimal(301, 3)`. A module that defines `decimal`  
 decides what decimals are in the files that use it.  
 
-`use exact` also makes `/` of two ints exact, `1/3 + 1/3` is `2/3`; `use reals` keeps π, ℯ and roots exact as well.  
+`use exact` also makes `/` of two ints exact, `1/3 + 1/3` is `2/3`; `use reals` keeps π and ℯ exact as well.  
 
 `1.0 / 0.0` raises `divide by zero`; with floats, `(1.0 as float) / 0.0`, it is ∞.  
 A name that starts at a decimal and is given a float later holds floats from the start: `sum = 0.0`, then `sum += mouse_x`.  

@@ -1,0 +1,22 @@
+# exact roots without a use (wiki/Footguns.md "Exact real numbers"): √2 is the root itself, a float where one is wanted or met
+use test.check
+use test.fast_roots
+check("a root is shown as written", ["${√2}", "${√8}", "${√2 + √3}", "${2√2}"], ["√2", "2√2", "√2 + √3", "2√2"])
+check("a root times itself is the number", √2 * √2 == 2, yes)
+check("a whole root is whole", ["${√16}", √16 + 1 == 5], ["4", yes])
+check("a cube root", [∛27 == 3, "${∛2}"], [yes, "∛2"])
+check("a root of a decimal", [√0.25 == 0.5, √2 < 1.5, √2 > 1.4], [yes, yes, yes])
+root_of(n: int) := √n
+check("a root of a name's number", ["${root_of(9)}", "${root_of(2)}"], ["3", "√2"])
+half: float = 0.5
+wanted: float = √2
+check("a float where one is wanted or met", [wanted, √2 * half], [1.4142135623730951, 0.7071067811865476])
+check("other numbers keep their meaning beside a root", ["${7/2}", .1 + .2 == .3], ["3.5", yes])
+check("a file of floats has float roots", float_root(), 1.4142135623730951)
+check("a root beside the infinitesimal, which is built on reals too", [√16 == 4, ε * ω == 1], [yes, yes])
+check("the larger of a root and a number", max(√2, 1) == √2, yes)
+check("a root made from a decimal is shown as one", "${√2.25} ${√0.25}", "1.5 0.5")
+root_float(n: int): float := √n
+check("a root given as a float", [root_float(2), root_float(16)], [1.4142135623730951, 4.0])
+check("a cube root as a float", [∛27 * half, float(∛-8)], [1.5, -2.0])
+check("a cube root in a file of floats", round_to(float_cube_root(), 6), 1.259921)

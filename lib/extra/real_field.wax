@@ -219,8 +219,6 @@ rational(x: Real): exact? := {
 }
 -(a: Real, b: Real): Real := a + -b
 *(a: Real, b: Real): Real := fraction(multiplied(a.terms, b.terms), below_product(a, b))
-# (its result written, as a root's bounds multiply by a whole number inside this very product)
-*(a: Real, n: int): Real := a * real(n)
 /(a: Real, b: Real): Real := fraction(multiplied(a.terms, lines(b)), multiplied(lines(a), b.terms))
 # a whole power by squaring: √3² is 3, π² is π², (√2 + √3)² is 5 + 2√6; a negative one the reciprocal's
 ^(x: Real, k: int): Real := if k < 0 then real(1) / x ^ (0 - k) else if k == 0 then real(1) else power(x, k)
@@ -238,6 +236,9 @@ is_exponential(x: Real): bool := x.below is empty and #x.terms == 1 and x.terms[
 √(x: Real): Real := root(x, 2)
 # a whole number's root: √16 is 4, √8 is 2√2, √2 stays √2, so √2 * √2 is 2
 √(n: int): Real := √real(n)
+√(x: exact): Real := √real(x)
+∛(n: int): Real := root(real(n), 3)
+∛(x: exact): Real := root(real(x), 3)
 # the real k-th root: of a negative number only for an odd k, -root(-x, k)
 root(x: Real, k: int): Real := {
 	if k < 1 { raise "reals: no ${k}th root" }
@@ -257,7 +258,8 @@ root(n: int, k: int): Real := root(real(n), k)
 monomial_root(t: Term, k: int): Real := {
 	outside = Real([Term(exact(1), t.pi_power / k, t.e_power / real(k), 1, [])], [])
 	n = numerator(t.coefficient)
-	d = denominator(t.coefficient)
+	# the bottom keeps how the number is written, so √2.25 is 1.5 and √(9/4) 3/2
+	d = exact(t.coefficient.bottom, 1, t.coefficient.decimal)
 	algebraic = t.radicand == 1 and t.powers is empty
 	if algebraic and whole_root(n * d ^ (k - 1), k) ^ k == n * d ^ (k - 1) { return outside * real(whole_root(n * d ^ (k - 1), k) / d) }
 	if algebraic and k == 2 and n * d <= exact(LARGEST_EXACT_RADICAND) { return Real([term_of(exact(1) / d, t.pi_power / 2, t.e_power / real(2), int(n * d), [])], []) }
@@ -299,8 +301,9 @@ in(x: exact, set: NumberSet): bool := real(x) in set
 in(n: int, set: NumberSet): bool := real(n) in set
 
 # DONE (card library-widening) one widening instead of these pairs
-# an int or a decimal on either side is the real it is
-widen(like: Real, x: exact): Real := real(x)
+# an int or a decimal beside a real is the real it is, and a real beside a float the float nearest it
+@read Real(n: int): Real := real(n)
+@read Real(x: exact): Real := real(x)
 
 # --- comparing
 
@@ -496,6 +499,8 @@ halved(root: Root, polynomial: list<Real>) := {
 	at = side(root, polynomial, middle)
 	if at == 0 { root.low = middle; root.high = middle } else if at > 0 { root.high = middle } else { root.low = middle }
 }
+# p′ of a polynomial over the reals, each place read as a real here, where a number reads as one
+derivative(p: list<Real>): list<Real> := (1 upto #p).map(i => p[i] * i)
 # x - p(x)/p'(x) from the middle, its error about the square of the bounds' width: the bounds that close around it
 # kept, if the polynomial's sign says the root is inside
 newton_narrowed(root: Root, polynomial: list<Real>, c: Constants): bool := {
@@ -583,7 +588,7 @@ float(t: Term): float := float(t.coefficient) * sqrt(float(t.radicand)) * float_
 float_power(base: float, power: exact): float := base ^ int(floor(power)) * (if is_whole(power) then 1.0 else base ^ float(power - floor(power)))
 float_power(base: float, power: Real): float := if has_roots(power) or rational(power) == ø then base ^ float(power) else float_power(base, rational(power)!)
 float(terms: list<Term>): float := terms.map(term => float(term)).sum
-float(x: Real): float := if x.below is empty then float(x.terms) else float(x.terms) / float(x.below)
+@read float(x: Real): float := if x.below is empty then float(x.terms) else float(x.terms) / float(x.below)
 # the middle of the root's bounds, narrowed to a float's precision; a function value's the function's of its argument
 float(root: Root): float := {
 	if root.function == Function.sine { return sin(float(root.argument)) }

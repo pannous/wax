@@ -48,6 +48,7 @@ is_library(folder: text, program: text) as bool := library_place(program) == lib
    declared from the file the library is read from */
 class Warmed { types: Module; library: text }
 warmed(language: Language, folder: text, state: text, rules: text, held: text, program: text) as Warmed := {
+	language.build.folder = folder
 	if state != "" {
 		warm_brought(language, folder, state)
 	} else {

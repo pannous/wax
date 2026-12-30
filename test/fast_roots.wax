@@ -1,0 +1,12 @@
+# a file test_roots.wax uses, whose decimals and roots are floats
+use fast
+float_root() := {
+	x = √2
+	x = sin(0.0) + x
+	x
+}
+float_cube_root() := {
+	x = ∛2
+	x = sin(0.0) + x
+	x
+}

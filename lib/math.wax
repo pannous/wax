@@ -179,12 +179,7 @@ whole_part(x: float): int := trunc(x)
 # what remains of a after taking out b as often as it fits, with the sign of a (C's fmod)
 remainder(a: float, b: float): float := a - b * trunc(a / b)
 tanh(x: float): float := sinh(x) / cosh(x)
-cbrt(x: float): float := {
-	if x == 0 { return 0.0 }
-	near = sign(x) * exp(log(abs(x)) / 3)
-	# one step of Newton's method, exact where the root is whole
-	near - (near * near * near - x) / (3 * near * near)
-}
+cbrt(x: float): float := ∛x
 hypotenuse(a: float, b: float): float := sqrt(a * a + b * b)
 # the angle of the point (x, y) from the x axis, in radians
 angle(x: float, y: float): float := atan2(y, x)

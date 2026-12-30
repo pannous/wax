@@ -1,2 +1,4 @@
-# What makes a decimal a float (lib/fast.wax), included by each module whose users are fast.
+# What makes decimals and roots floats (lib/fast.wax), included by each module whose users are fast.
 decimal(digits: int, places: int): float := float(digits) / float(10 ^ places)
+√(n: int): float := √float(n)
+∛(n: int): float := ∛float(n)
