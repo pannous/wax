@@ -400,13 +400,14 @@ file_number(file: text) as int := {
 }
 # Give a program the count its stage left.
 with_definers(program: Node, ids: Definers) as Node := with_fact(program, DEFINERS, Number(ids.count))
-# A definer's id is its file's number, this mark and its count in the file, `151#56`.
+# A definer's id is its file's number, this mark and its count in the file, `151#56`; a name typing writes has this word for the file, `typed#3`.
 DEFINER_MARK := "#"
+TYPED_FILE := "typed"
 /* a key without its definer's id, `> (int, int) -> bool`: the name and signature, one definition however each tool
    numbers the files it reads and their definitions; a name that is no key is itself */
 unplaced(key: text) as text := if definer_keyed(key) and #key.split(" ") > 1 then key.split(" ").drop(1).join(" ") else key
 # whether a key is a definition's, led by its definer's id (place_key), not a declaration's, led by its name
-definer_keyed(key: text) as bool := is_digits(key.split(DEFINER_MARK)#1)
+definer_keyed(key: text) as bool := is_digits(key.split(DEFINER_MARK)#1) or key.starts_with(TYPED_FILE + DEFINER_MARK)
 # the key among keys of the definition a key names, whatever id its tool gave it; none where several have its name and signature
 numbered_in(key: text, keys: list<text>) as text? := {
 	if keys.contains(key) { return key }

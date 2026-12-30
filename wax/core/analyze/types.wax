@@ -201,7 +201,7 @@ instance_added(typed: TypedFunction, s: TypingState) := {
 name_for(word: text, definer: Node, at: Node? = ø) as Node := with_fact(placed_like(symbol(word), at ?? definer), DEFINER, fact_of(definer, DEFINER) ?? refused(definer, VALUE_NAMED))
 /* the names typing writes, counted once for the whole compile: each module's typing and the program's goes on
    counting, so no two of them write one id, as a program block joining modules has no file or count of its own */
-TYPED_NAMES = Definers("typed")
+TYPED_NAMES = Definers(TYPED_FILE)
 # a name typing writes once for the whole program, wherever it is wanted, with an id of its own
 name_once(word: text, at: Node, s: TypingState) as Node := identified(placed_like(symbol(word), at), s.ids)
 /* a function wax refuses: its key, the argument types it is refused for, why, the first reason of its chain, a function it calls refused first, the
