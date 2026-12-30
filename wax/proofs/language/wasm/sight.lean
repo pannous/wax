@@ -173,6 +173,8 @@ theorem placed_after {from_ count x : Nat} : (places_after from_ count)[x]? = if
   · next outside => rw [List.getElem?_eq_none (by simpa using outside)]; rfl
 theorem held_values {types : List globaltype} {values : List val} (same : types.length = values.length) : (held_by types values).map (·.VALUE) = values := by
   rw [held_by, List.map_map]; exact List.map_snd_zip (Nat.le_of_eq same.symm)
+/-- Two rows are the same where each half is: said by itself, so that no half is looked into. -/
+theorem both_rows {one one' two two' : List α} (is : one = one') (is' : two = two') : one ++ two = one' ++ two' := by rw [is, is']
 rests_on shown_row
 rests_on placed_row
 end Language.Wasm
