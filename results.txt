@@ -1,0 +1,165 @@
+✗ Lean takes every module about the checker, no theorem left open: got ./traced.said:traced.lean:406:0: error: unexpected identifier; expected command, expected 
+✓ a type the checker gives a term is one its rules give it, and two terms it calls equal are equal by them
+✓ a checked declaration takes an id that is free or holds its promise, and what was declared before stays
+✓ a declaration checked by itself is let in only where the rules license it: a type for a type, a proposition for a law, a value of that type; a promise lets its axiom in the same way
+✓ types declared together, the recursor of each with them, are let in only where the rules license them
+✓ the quotients are let in only where the rules license them
+✗ equality with its laws, and what is true and false with its laws, come in by steps the rules license and leave an environment the next may start from: got , expected equality_declared_made rests on Classical.choice, Quot.sound, propext
+logic_declared_made rests on Classical.choice, Quot.sound, propext
+fine_first rests on Classical.choice, Quot.sound, propext
+✗ a program that has read none of the checker's constants yet makes an environment of the empty world, and each statement that ends leaves one from which the next may start: got , expected environment_started rests on Classical.choice, Quot.sound, propext
+declared_started rests on Classical.choice, Quot.sound, propext
+promise_started rests on Classical.choice, Quot.sound, propext
+inductive_started rests on Classical.choice, Quot.sound, propext
+quotients_started rests on Classical.choice, Quot.sound, propext
+✗ so does what the kernel declares by itself, equality, true and false, the counts and the ints, where no promise waits: got , expected laws_ready_first rests on Classical.choice, Quot.sound, propext
+equality_started rests on Classical.choice, Quot.sound, propext
+logic_started rests on Classical.choice, Quot.sound, propext
+count_started rests on Classical.choice, Quot.sound, propext
+int_started rests on Classical.choice, Quot.sound, propext
+✗ whoever calls these functions one after the other, in any order, and hands on what they were given, holds an environment that came of the empty world by licensed steps: got , expected Serves.call rests on Classical.choice, Quot.sound, propext
+Serves.session rests on Classical.choice, Quot.sound, propext
+session_came rests on Classical.choice, Quot.sound, propext
+session_opened rests on Classical.choice, Quot.sound, propext
+✗ a run that makes a constant at its first read ends as one that had it from the start: got , expected runs_like rests on Classical.choice, Quot.sound, propext
+/usr/bin/grep: /home/user/wax/data/wax-tests/checker_proof.2393/modules/first_statements.said: No such file or directory
+✗ this program's statements, evaluated, end in a state these theorems start from: got , expected the program opens where the theorems start: true
+✓ no declaration keeps a promise that its type or its value rests on
+✓ what a declaration is said to rest on is each axiom reached from its type and its value, and no other
+✓ the rules that the model in Lean's own logic speaks of are the checker's
+✓ a settled world that came by the rules is as the proof of its consistency asks
+✓ a block the rules let in, of types without parameters whose cases hold nothing or one value of it, is taken apart no further than the proof of its consistency asks
+✓ a block the rules let in, of types with parameters and indices, one or several, is taken apart no further than its cases allow
+✓ a block the rules let in is typed with nothing supposed, all that it holds, at levels no higher than the block, and names only what is declared
+✓ a recursor the rules license for such types is the one they are stated with, its type and what it computes to at each case
+✗ the counts and the ints, with the shortcuts bound to their functions, come in by steps the rules license: got , expected count_declared_made rests on Classical.choice, Quot.sound, propext
+int_declared_made rests on Classical.choice, Quot.sound, propext
+✓ the axioms the kernel lists for a name are each one its declaration comes to, but for a promise that waits, and no other
+✗ the checker's emitted module, once loaded and started, has the store its calls begin with: got program_loaded is not checked: one before it failed, expected program_loaded rests on Classical.choice, Quot.sound, propext
+loaded_serves rests on Classical.choice, Quot.sound, propext
+hosting_own rests on Classical.choice, Quot.sound, propext
+called_finished rests on Classical.choice, Quot.sound, propext
+✗ a finished call of the checker's emitted functions lets in only what the rules license, or the machine had no room for it: got program_compiles rests on Classical.choice, Quot.sound, propext
+runtime_compiles rests on Classical.choice, Quot.sound, propext
+checker_in_wasm is not checked: one before it failed, expected program_compiles rests on Classical.choice, Quot.sound, propext
+runtime_compiles rests on Classical.choice, Quot.sound, propext
+declared_in_wasm rests on Classical.choice, Quot.sound, propext
+promise_in_wasm rests on Classical.choice, Quot.sound, propext
+inductive_in_wasm rests on Classical.choice, Quot.sound, propext
+quotients_in_wasm rests on Classical.choice, Quot.sound, propext
+equality_in_wasm rests on Classical.choice, Quot.sound, propext
+logic_in_wasm rests on Classical.choice, Quot.sound, propext
+count_in_wasm rests on Classical.choice, Quot.sound, propext
+int_in_wasm rests on Classical.choice, Quot.sound, propext
+session_in_wasm rests on Classical.choice, Quot.sound, propext
+opened_in_wasm rests on Classical.choice, Quot.sound, propext
+host_in_wasm rests on Classical.choice, Quot.sound, propext
+✓ linked instances run as the one instance they are joined to
+✗ the kernel inside the shipped wax verify is the kernel of these theorems: each of its functions there is what its forms compile to, and whoever calls them in any order holds only what the rules license: got shipped_checker is not checked: one before it failed, expected shipped_compiles rests on Classical.choice, Quot.sound, propext
+shipped_session rests on Classical.choice, Quot.sound, propext
+shipped_doors rests on propext
+— took 3995 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 7 s
+— ran to its end
+✓ the kernel takes a count only as its one literal: none below zero, none with a limb out of range, no Large for a small one
+✓ a name promised twice is one promise: a declaration made between the two is not declared again with another value
+✗ Lean takes every module, no theorem left open: got ./beginning.said:beginning.lean:38:69: error: Tactic `decide` proved that the proposition
+./library_loaded.said:library_loaded.lean:16:0: error: no such file or directory (error code: 2)
+./terms.said:terms.lean:18:5: error: unexpected token 'after'; expected '_' or identifier
+./tool_read.said:tool_read.lean:2:0: error: unknown module prefix 'shipped_parts', expected 
+✓ the kernel's rules of universe levels are right: simplifying, a function type's level, comparing and equating levels
+✓ a Lean file proves the types library's laws itself, none taken from its certificates
+✓ where the guards of an int row hold, the machine's words give the exact int
+✓ the compiled kernel puts values into a term, takes names out of it and compares terms as the calculus says
+✓ the compiled kernel gives a term its levels, a function type its first arguments and a free variable its value as the calculus says
+✓ the compiled kernel makes, adds, subtracts, multiplies and compares numbers of any size exactly, by the machine's own instructions alone
+✓ the compiled kernel divides numbers of any size exactly, and the big ints add, multiply, divide toward zero and compare as ints do
+✓ the compiled kernel keeps each int past the small ones once, at a place that stands for it
+✓ the compiled kernel's functions for ints past the machine's words add, multiply, divide and compare as ints
+✓ a host that takes every byte keeps what the proofs ask of one, and a write changes the program's memory only where its count goes
+✓ a finished call of code that stands for forms ends as the forms mean: a value, a raise or a trap
+✓ code that the checker accepts stands for its forms
+✓ the runtime's own code does the int operations past a word for the program that shares its store, compares its texts and joins them, and spells its ints
+✓ print passes a text's bytes and a line's end on to the host, all of them or the first ones and the program ends, whatever the host answers
+✓ a finished call of factorial's emitted wasm gives the kernel's own factorial, for every int
+✓ the emitted wasm of these functions, the library's own among them, is what their forms compile to
+✓ loops, counted loops, break, continue, early returns, raises and % are compiled to what their forms mean
+✓ the kernel's emitted module, the runtime in it, is what their forms compile to, and does what is asked of a heap
+✗ a finished call of the kernel's emitted level_same answers whether two levels are one, for all levels: got terms.lean:18:5: error: unexpected token 'after'; expected '_' or identifier
+terms.lean:32:46: error: don't know how to synthesize placeholder for argument `w`
+terms.lean:37:7: error: unexpected token 'after'; expected '_' or identifier
+level_same_in_wasm rests on Classical.choice, Quot.sound, propext, sorryAx
+terms.lean:69:104: error: unexpected token 'after'; expected '⟩'
+placed_all_in_wasm rests on Classical.choice, Quot.sound, propext, sorryAx
+bound_from_in_wasm rests on Classical.choice, Quot.sound, propext, sorryAx
+same_in_wasm rests on Classical.choice, Quot.sound, propext, sorryAx
+with_levels_in_wasm rests on Classical.choice, Quot.sound, propext, sorryAx
+after_arguments_in_wasm rests on Classical.choice, Quot.sound, propext, sorryAx
+replaced_by_in_wasm rests on Classical.choice, Quot.sound, propext, sorryAx, expected level_same_in_wasm rests on Classical.choice, Quot.sound, propext
+placed_all_in_wasm rests on Classical.choice, Quot.sound, propext
+bound_from_in_wasm rests on Classical.choice, Quot.sound, propext
+same_in_wasm rests on Classical.choice, Quot.sound, propext
+with_levels_in_wasm rests on Classical.choice, Quot.sound, propext
+after_arguments_in_wasm rests on Classical.choice, Quot.sound, propext
+replaced_by_in_wasm rests on Classical.choice, Quot.sound, propext
+✗ the kernel's emitted module, once loaded and started, has the store those calls begin with: got program_loaded rests on Classical.choice, Quot.sound, propext
+begins rests on Classical.choice, Quot.sound, propext
+program_installed rests on Classical.choice, Quot.sound, propext
+joins rests on Classical.choice, Quot.sound, propext
+tells rests on Classical.choice, Quot.sound, propext
+compares rests on Classical.choice, Quot.sound, propext
+loaded_serves rests on Classical.choice, Quot.sound, propext
+hosting_own rests on Classical.choice, Quot.sound, propext
+called_finished rests on Classical.choice, Quot.sound, propext
+beginning.lean:38:69: error: Tactic `decide` proved that the proposition
+beginning.lean:40:92: error: (kernel) declaration type mismatch, 'Language.Wasm.closing_is._proof_1_1' has type
+beginning.lean:41:78: error: Tactic `decide` failed for proposition
+statements_run rests on Classical.choice, Language.Wasm.closing_is._proof_1_1, Quot.sound, propext, sorryAx, expected program_loaded rests on Classical.choice, Quot.sound, propext
+begins rests on Classical.choice, Quot.sound, propext
+program_installed rests on Classical.choice, Quot.sound, propext
+joins rests on Classical.choice, Quot.sound, propext
+tells rests on Classical.choice, Quot.sound, propext
+compares rests on Classical.choice, Quot.sound, propext
+loaded_serves rests on Classical.choice, Quot.sound, propext
+hosting_own rests on Classical.choice, Quot.sound, propext
+called_finished rests on Classical.choice, Quot.sound, propext
+statements_run rests on Classical.choice, Quot.sound, propext
+✗ the kernel program's emitted main, called in the store its loading leaves, passes yes, yes, no, yes, yes and yes on to the host, each on its line, or the first bytes of that and the program ends: got program_says rests on Classical.choice, Quot.sound, propext
+Goes.wrapped rests on Classical.choice, Quot.sound, propext
+Goes.tried rests on Classical.choice, Quot.sound, propext
+program is not checked: one before it failed, expected program_says rests on Classical.choice, Quot.sound, propext
+Goes.wrapped rests on Classical.choice, Quot.sound, propext
+Goes.tried rests on Classical.choice, Quot.sound, propext
+statements_say rests on Classical.choice, Quot.sound, propext
+main_says rests on Classical.choice, Quot.sound, propext
+✓ print and what it does with the memory it shares with the host are compiled to what their forms mean
+✓ the kernel's level and term functions, the hash of a text among them, are compiled to what their forms mean
+✓ the library's big ints, which do the int operations past the machine's words, are compiled to what their forms mean
+✓ functions that match an enum's cases, literals and cases inside cases, and build new ones are compiled to what their forms mean
+✓ functions that match lists by their first and last items, with what is between them, and cases and nodes by the lists, texts and nodes in them are compiled to what their forms mean
+✓ functions that join texts are compiled to what their forms mean
+✓ a finished call of deposit's emitted wasm changes that account's balance by the amount and no other object
+✓ lists that are made, read, grown and written are compiled to what their forms mean
+✓ a variable all functions share, a constant kept from its first read and a text's bytes are compiled to what their forms mean
+— took 1377 s
+— ran to its end
+✓ Lean takes every module, no theorem left open
+✓ each run that ends gives the value of the kernel's own function, so a proven law holds of any two runs
+✓ so do the finished calls of the emitted wasm: mirrored twice, a tree is the one it was
+— took 460 s
+— ran to its end
+✗ test_tool_proof.sh ran to its end: got stopped
