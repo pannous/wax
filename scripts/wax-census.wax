@@ -36,6 +36,7 @@ use "../wax/core/analyze/inductives.wax"
 use "../wax/core/analyze/variables.wax"
 use "../wax/core/emit/emitter.wax"
 use "../wax/extensions/c/functions.wax"
+use "../wax/extensions/wasm/library.wax"
 use "../wax/prove/bodies.wax"
 
 # wax's folder and its types module's, from the tree's root, where the census runs and as its files are given and their
@@ -51,10 +52,8 @@ language.build.fast = yes
 # the kernel judges every function typed, so the census counts what it holds defined and what it refuses
 TYPES.judged_all = yes
 terms_made()
-# read as the compiler reads, its C functions' rules beside the language's (compiler.wax)
-rules_files_loaded(language, WAX_FOLDER)
-rules_files_loaded(language, WAX_FOLDER, BUILD_RULES)
-types = types_declared(language, WAX_FOLDER)
+# read from sources as the compiler reads, its C functions' rules beside the language's (compiler.wax)
+types = warmed(language, WAX_FOLDER, "", BUILD_RULES, "", "").types
 library_code = library_code_of(language, types)
 library = statements_in(library_code.code)
 # the names every file given defines at its top, known before any is read, as the compiler knows its program's

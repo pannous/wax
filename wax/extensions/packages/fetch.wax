@@ -6,6 +6,7 @@
 use core.paths
 use core.analyze.declarations
 use process
+use text
 use os
 use regex
 use semver
