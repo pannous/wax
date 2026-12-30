@@ -93,6 +93,8 @@ class TypingState {
 	functions: list<TypedFunction> = []
 	# how many of them are typed whole: the effects are joined again only when more are (effects.wax effects_joined)
 	finished: int = 0
+	# how many calls met a function whose typing may still change (settled), so what they are in may change too
+	unsettled: int = 0
 	# the function whose body is being typed, ø at the top level: where an obligation sits (dispatch.wax)
 	within: TypedFunction? = ø
 	# the top level's variables as values the kernel holds no more of, one for each assignment, by its place (terms.wax top_reading)
@@ -243,6 +245,8 @@ class TypedFunction {
 	called_unknown: bool = no
 	# its body typed again: a call of it whose result is still not known then gives nothing
 	retyped: bool = no
+	# done, and every function its body calls but itself is settled: a retyping around it keeps it
+	settled: bool = no
 	unknown_result: text = ""
 	# the refusal of a value wanted of such a call, said where nothing settles the result
 	stopped: text? = ø

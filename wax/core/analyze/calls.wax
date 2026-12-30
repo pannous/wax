@@ -1327,6 +1327,7 @@ shaped_typed(definition: Signature, argument_types: list, s: TypingState, at: No
 				/* a call of itself before its result is known gives no value; a function giving one, or never returning, is typed
 				   again below */
 				if is_result_open(typed) { typed.called_unknown = yes }
+				if not (typed.settled or s.within != ø and same_object(typed, s.within!)) { s.unsettled += 1 }
 				return typed
 			}
 		}
@@ -1343,16 +1344,23 @@ shaped_typed(definition: Signature, argument_types: list, s: TypingState, at: No
 		retyping = yes
 		while retyping {
 			trial = trial_taken(s)
+			unsettled = s.unsettled
 			typed.called_unknown = no
 			typed.stopped = ø
 			body_typed(typed, definition, name, parameters, body, letters, written, s)
 			retyping = typed.called_unknown and (valued(typed.result) or typed.jumps or typed.stopped == ø and s.awaited.has(typed.unknown_result))
 			typed.retyped = retyping
-			if retyping { trial_undone(trial, s) }
+			if retyping {
+				kept = s.functions.drop(trial.functions).filter(each => each.settled)
+				trial_undone(trial, s)
+				for each in kept { instance_added(each, s) }
+				s.unsettled = unsettled
+			}
 		}
 		if typed.stopped != ø { raise(typed.stopped!) }
 		typed.define = try function_closed(typed, s) catch (refusal: text) { typed.done = yes; raise refusal.message }
 		typed.done = yes
+		typed.settled = s.unsettled == unsettled
 		s.finished += 1
 		typed
 	}
