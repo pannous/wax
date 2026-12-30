@@ -244,6 +244,27 @@ const char* wax_seed_name(void) { return ""; }
 // when this executable was built (commands.wax version)
 const char* wax_built(void) { return __DATE__ " " __TIME__; }
 void epoch_ticker_started(int64_t engine) { thread_started(epoch_ticking, (void*)(intptr_t)engine); }
+// Ctrl+C while a console line compiles or runs (console.wax) ends the line, never the console: its engine's epoch moves the
+// ticks its store has left, past the deadline. The handler looks nothing up, as dlsym is not safe there. A second Ctrl+C
+// ends the console, for a line that waits in a C function; so does the first once no line runs, the engine then 0
+#include <signal.h>
+static void (*epoch_moved)(void*);
+static void* line_engine;
+static int64_t line_ticks;
+static volatile sig_atomic_t line_stopped;
+static void line_interrupted(int signal_number) {
+	signal(signal_number, SIG_DFL);
+	line_stopped = 1;
+	for (int64_t i = 0; i < line_ticks; i++) epoch_moved(line_engine);
+}
+void wax_line_running(int64_t engine, int64_t ticks) {
+	epoch_moved = (void (*)(void*))c_function("wasmtime_engine_increment_epoch");
+	line_engine = (void*)(intptr_t)engine;
+	line_ticks = ticks;
+	line_stopped = 0;
+	signal(SIGINT, engine ? line_interrupted : SIG_DFL);
+}
+int64_t wax_line_stopped(void) { return line_stopped; }
 // the second (run.wax time_cap_set) ends the whole process once the seconds set are over, wherever the program is, in a C
 // function too: what is said goes to stderr, the file is removed and what C still buffers is written out
 enum { NO_TIME_CAP = 0, TIME_CAP_STATUS = 1 };

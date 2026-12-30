@@ -22,6 +22,7 @@ USE_LINE := "use "
 
 console(compiler: int) := {
 	global module_file
+	global engine
 	# Use the real path: WASI follows no link out of the root, and the temporary folder is often a link.
 	session = realpath(mkdtemp(temporary_path("/wax-console-XXXXXX")), 0)
 	linker = linker_made()
@@ -35,9 +36,11 @@ console(compiler: int) := {
 	line = entry_read(history)
 	while line != "" {
 		global module_file = line_path(session, lines + 1)
+		wax_line_running(engine, time_cap_ticks())
 		written = compiled(compiler, STANDARD_INPUT_PATH, module_file, line_code(line, session, kept, words_of))
 		time_cap_begun(context)
 		defined: list<text> = if written then instance_words(linker, context, module_file, module_file, yes) else []
+		wax_line_running(0, 0)
 		if defined is not empty {
 			lines += 1
 			kept = still_kept(kept, words_of, defined) + [lines]

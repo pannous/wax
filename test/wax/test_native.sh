@@ -299,6 +299,21 @@ check "C calls back the export of a module the program uses" "$(cd "$stage" && "
 # its time cap stops and names the cap and the program
 printf 'n = 0\nwhile yes { n = n + 1 }\n' >"$stage/spinning.wax"
 check "a run past its time cap stops, naming the cap and the program" "$(cd "$stage" && "$native_wax" --seconds 1 spinning.wax 2>&1 | grep -o 'wax: spinning.wax ran past the time cap of 1 s')" "wax: spinning.wax ran past the time cap of 1 s"
+# Ctrl+C ends the console's running line, a loop here, and the next line is answered
+console_interrupted() {
+	python3 - "$native_wax" <<'EOF'
+import signal, subprocess, sys
+console = subprocess.Popen([sys.argv[1]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+console.stdin.write('print "looping"; n = 0; while yes { n += 1 }\n')
+console.stdin.flush()
+print(console.stdout.readline(), end="")
+console.send_signal(signal.SIGINT)
+print(console.communicate("1000 + 234\n", timeout=300)[0], end="")
+EOF
+}
+check "Ctrl+C ends the running line and the console stays" "$(console_interrupted)" "looping
+stopped by Ctrl+C
+1234"
 # the console on a terminal edits its line (wax/extensions/native/editing.wax): each line typed with the keys' escape
 # sequences as macOS Terminal, iTerm and xterm send them, on a pseudo terminal, HOME the stage so the history is the
 # session's; what the console shows for each line, one a line

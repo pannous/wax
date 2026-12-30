@@ -109,6 +109,9 @@ wasmtime_store_limiter(store: i64, memory_bytes: i64, table_elements: i64, insta
 # a clock for the engine's stores: epoch deadlines on, ticked once a second (main.c), a store's deadline in ticks
 wasmtime_config_epoch_interruption_set(config: i64, enabled: i64): ø from "c"
 epoch_ticker_started(engine: i64): ø from "c"
+# Ctrl+C ends what runs on the engine within these ticks, not the process; 0 gives Ctrl+C back. And whether it ended it (main.c).
+wax_line_running(engine: i64, ticks: i64): ø from "c"
+wax_line_stopped(): i64 from "c"
 # The process ends once these seconds are over, saying the text and removing the file, unless the cap is lifted (main.c).
 time_cap_set(seconds: i64, said: text, file: text): ø from "c"
 time_cap_lifted(): ø from "c"

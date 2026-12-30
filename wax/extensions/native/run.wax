@@ -101,6 +101,7 @@ GB := 1073741824
 NO_CAP := -1
 # wasmtime reports these messages when a store passes its time cap, its GC heap or its memory cap.
 TIME_CAP_PASSED := "wasm trap: interrupt"
+STOPPED_BY_CTRL_C := "stopped by Ctrl+C"
 GC_HEAP_PASSED := "GC heap out of memory"
 # Without a collector a full heap traps so, as does one value of 64 MB or more, whose size wasmtime cannot write down.
 ALLOCATION_REFUSED := "allocation size too large"
@@ -155,6 +156,10 @@ written(file: int, t: text) := c_write(file, host_of(c_text(t)), byte_count(t))
 said_vector(vector: int) as bool := {
 	global collector
 	message = c_text_from(long_at(vector + 8))
+	if wax_line_stopped() != 0 {
+		eprint(STOPPED_BY_CTRL_C)
+		return yes
+	}
 	eprint(message)
 	if message.contains(TIME_CAP_PASSED) {
 		eprint(time_cap_said())
@@ -550,7 +555,8 @@ trap_verdict(trap: int) as text := {
 }
 /* the time cap of what runs next in the context, a law or a console line, counted from now (one tick more, the epoch tick
    that is running may be nearly over, so the cap is at least its seconds) */
-time_cap_begun(context: int) := wasmtime_context_set_epoch_deadline(context, time_cap_seconds + 1)
+time_cap_begun(context: int) := wasmtime_context_set_epoch_deadline(context, time_cap_ticks())
+time_cap_ticks() as int := time_cap_seconds + 1
 /* whether the law function at `item` trapped or ran past the time cap, the cap counted from its own start; a call that returns leaves
    the trap place as it was, so it is cleared of the last law's trap first */
 law_trapped(context: int, item: int, trap_at: int) as bool := {
