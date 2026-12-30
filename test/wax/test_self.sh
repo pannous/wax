@@ -7,7 +7,7 @@ root="$(cd -P "$(dirname "$0")/../.." && pwd -P)"
 # the wasm operators wax1 may run compiling the seed's source (scripts/fuel.sh), one number on every run and under any
 # load, and how many percent more a change may take: lower the ceiling when a landing counts less, raise it only with
 # the user's OK
-SELF_COMPILE_OPERATORS=270540000000
+SELF_COMPILE_OPERATORS=268640000000
 SLOWER_PERCENT=1
 # the system time's options: on macOS (-l) it counts the instructions retired
 [ "$(uname)" = Darwin ] && TIME_OPTIONS=-lp || TIME_OPTIONS=-p
