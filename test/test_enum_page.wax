@@ -115,3 +115,8 @@ heard(x: Wheel or Voice) := match x {
 	other: "nothing"
 }
 check("a pattern naming its enum means that enum's case, where another enum has a case of the name", [heard(Wheel.Round(8)), heard(Voice.Round("alto")), heard(Voice.Silent)], ["wheel 8", "voice alto", "nothing"])
+# a case with fields is passed by its name, the function making it of them, as a class is (wiki/function.md)
+enum Slab { Tile(width: int, height: int), Gap }
+laid(make: (int, int) -> Slab) := make(2, 3)
+check("a case is mapped by its name, alone or named by its enum", [[1, 2].map(Ring), [3].map(Mark.Ring)], [[Ring(1), Ring(2)], [Ring(3)]])
+check("a case of two fields is given where a function of two is wanted", laid(Tile), Tile(2, 3))

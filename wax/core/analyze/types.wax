@@ -1074,7 +1074,10 @@ name_typed(n: Node, s: TypingState, f: TypeFrame, expected: Term?) as Node := {
 	case = expected_case(n, expected, s)
 	if case == ø and fact_of(n, SHARED_CASE) != ø { refused(n, text(fact_of(n, SHARED_CASE)!)) }
 	if is_bound(n, DefinitionKind.Case) and (case != ø or not kernel_meant(n, expected)) {
-		return case_call_typed(case ?? n, case ?? n, [], s, f, expected)
+		# a case whose fields wait for their values is the function making it of them, `radii.map(Circle)`, as a class's name is
+		wanted = if case == ø then function_wanted(expected) else ø
+		fields = if case == ø and expected == ø then case_fields(case_declaring(s.records, n)) else []
+		return if wanted != ø or fields.any(field => not defaulted(field)) then overload_set(n, if wanted == ø then #fields else #wanted!.parameters, s, f) else case_call_typed(case ?? n, case ?? n, [], s, f, expected)
 	}
 	if is_bound(n, DefinitionKind.Field) { return typed_form(receiver_field(n), s, f) }
 	letter = letter_function(n, s, f)
