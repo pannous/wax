@@ -1,5 +1,5 @@
 // C functions a program's function is handed to C as (lib/callbacks.wax c_callback): included behind lib/native/wasi.c
-// (running_wasi) and libraries.h, by foreign.c and the native wax (wax/extensions/native/main.c), whose own
+// (running_wasi) and libraries.h, by the native wax (wax/extensions/native/main.c), whose own
 // c_callback_fired each trampoline calls
 #include <stdint.h>
 #include <stdio.h>

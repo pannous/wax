@@ -1,5 +1,5 @@
 // The POSIX calls of a native build on Windows, answered over Win32 and the C runtime (included by lib/native/system.h):
-// lib/native/wasi.c, foreign.c and the programs' imports read the same as on macOS and Linux. A POSIX call Windows
+// lib/native/wasi.c and the programs' imports read the same as on macOS and Linux. A POSIX call Windows
 // has no answer for is missing here on purpose: a program calling it stops loudly ("no C function fork …")
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -38,33 +38,6 @@ static char* posix_strndup(const char* text, size_t most) {
 	memcpy(copy, text, length);
 	copy[length] = 0;
 	return copy;
-}
-
-// the terminal's size (foreign.c terminal_size): the console window's rows and columns
-struct winsize { unsigned short ws_row, ws_col, ws_xpixel, ws_ypixel; };
-enum { TIOCGWINSZ = 0x5413 };
-static int ioctl(int fd, unsigned long request, struct winsize* size) {
-	CONSOLE_SCREEN_BUFFER_INFO info;
-	if (request != TIOCGWINSZ || !GetConsoleScreenBufferInfo((HANDLE)_get_osfhandle(fd), &info)) {
-		errno = ENOTTY;
-		return -1;
-	}
-	size->ws_row = (unsigned short)(info.srWindow.Bottom - info.srWindow.Top + 1);
-	size->ws_col = (unsigned short)(info.srWindow.Right - info.srWindow.Left + 1);
-	return 0;
-}
-
-// sigaction as signal(): a handler and nothing else (Ctrl+C in the console, foreign.c interrupts_engine)
-typedef int signal_set;
-struct sigaction { void (*sa_handler)(int); int sa_flags; signal_set sa_mask; };
-enum { SA_RESTART = 0x10000000 };
-static int sigemptyset(signal_set* set) {
-	*set = 0;
-	return 0;
-}
-static int sigaction(int number, const struct sigaction* action, struct sigaction* old) {
-	(void)old;
-	return signal(number, action->sa_handler) == SIG_ERR ? -1 : 0;
 }
 
 // files and the standard streams in bytes, as POSIX has them: the C runtime's text mode would write "\r\n" for "\n"

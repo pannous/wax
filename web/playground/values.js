@@ -71,7 +71,7 @@ function guestEntries(program, value) {
 
 // the value as plain JavaScript (a text a string, a list an array, a map an object, yes/no booleans, ø null, numbers,
 // a ratio its quotient), read from the text warp shows it as: the one reading of any value, as the native warp hands
-// shown values to its C libraries (lib/native/foreign.c); a list too long to show (a million numbers for the GPU) is
+// shown values to its C libraries (wax/extensions/native/host_words.wax); a list too long to show (a million numbers for the GPU) is
 // read item by item
 function guestPlain(program, value) {
 	if (isGuestText(program, value)) return guestText(program, value);

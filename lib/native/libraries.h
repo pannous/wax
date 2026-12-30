@@ -1,5 +1,5 @@
 // Where a C function a program imports lies: the process (libc, libm, the executable's), else the library of the name
-// it is imported from (`sqlite3`), loaded now. Shared by foreign.c and the native wax (wax/extensions/native/main.c)
+// it is imported from (`sqlite3`), loaded now. Included by the native wax (wax/extensions/native/main.c)
 #include "system.h"
 #include <stdio.h>
 #include <stdlib.h>

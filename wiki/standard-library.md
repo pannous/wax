@@ -110,7 +110,7 @@ lib/native/m.wax's lines (`use m`). Any other C function is one line in the prog
 ### callbacks  
 
 The standard module callbacks (wiki/c.md): a wax function C calls back, `qsort(base, n, 8, c_callback(compare,  
-["handle", "handle"]))`. c_callback hands C one of a fixed set of C functions (lib/native/foreign.c trampolines); C  
+["handle", "handle"]))`. c_callback hands C one of a fixed set of C functions (lib/native/callbacks.h trampolines); C  
 calling it calls this module's c_callback_fired(slot, arguments…) during the C call that called back: directly in a  
 program built natively, else through the native host (wax/extensions/native/host_words.wax callback_answered). Its  
 arguments' C types, each "i32", "i64" or "handle" (a pointer, held as a handle as every C pointer is), at most  

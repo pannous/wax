@@ -1,7 +1,7 @@
 // A C function called with up to 8 integers and pointers and up to 8 floats in their registers (the ARM64 and x86-64
 // conventions keep the two apart, `ldexp(double, int)` takes d0 and x0): it reads only the ones its parameters name.
-// Its result is the integer register, or the bits of the float register. Shared by foreign.c and the native wax's
-// host words (wax/extensions/native/main.c)
+// Its result is the integer register, or the bits of the float register. Included by
+// the native wax's host words (wax/extensions/native/main.c)
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

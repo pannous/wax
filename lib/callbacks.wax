@@ -1,5 +1,5 @@
 # The standard module callbacks (wiki/c.md): a wax function C calls back, `qsort(base, n, 8, c_callback(compare,
-# ["handle", "handle"]))`. c_callback hands C one of a fixed set of C functions (lib/native/foreign.c trampolines); C
+# ["handle", "handle"]))`. c_callback hands C one of a fixed set of C functions (lib/native/callbacks.h trampolines); C
 # calling it calls this module's c_callback_fired(slot, arguments…) during the C call that called back: directly in a
 # program built natively, else through the native host (wax/extensions/native/host_words.wax callback_answered). Its
 # arguments' C types, each "i32", "i64" or "handle" (a pointer, held as a handle as every C pointer is), at most
@@ -32,7 +32,7 @@ registered(called: (list<int>) -> int, types: list<text>): int := {
 	callback_types.add(types)
 	c_callback_pointer(#callbacks - 1)
 }
-# the C function of a slot, which calls c_callback_fired(slot, …); ø past the trampolines foreign.c has
+# the C function of a slot, which calls c_callback_fired(slot, …); ø past the trampolines callbacks.h has
 c_callback_pointer(slot: i64): handle from 'c'
 
 # the call C made, its arguments as the C types said

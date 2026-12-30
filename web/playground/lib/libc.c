@@ -66,7 +66,7 @@ EXPORT(unsetenv) int warp_unsetenv(const char *name) {
 }
 
 // memory a program hands C to fill and its fields by offset and C type (lib/c.warp calloc, field_*, set_field_*;
-// natively lib/native/foreign.c), counts and offsets 64 bits as there
+// natively lib/native/fields.h), counts and offsets 64 bits as there
 #include <stdint.h>
 EXPORT(calloc) void *warp_calloc(long long count, long long size) { return calloc(count, size); }
 EXPORT(memcpy) void *warp_memcpy(void *into, const void *from, long long size) { return memcpy(into, from, size); }
