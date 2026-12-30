@@ -86,7 +86,7 @@ is_operation(word: text) as bool := word.codepoints.all(is_glyph) or infix_spell
 # whether code is one quoted text: its quote stands at its start, its end and nowhere between
 is_quoted(written: text) as bool := #written > 1 and QUOTES.contains(written#1) and written.ends_with(written#1) and #written.split(written#1) == 3
 # whether a definition's result type follows here, `: text`, or `as text` on a line that defines: a call goes on `as text` too
-heads_definition(r: Reader, at: int) as bool := peek_at(r, at) == ":" or slice_of(r, at, min(at + #RESULT_WORD, r.n)) == RESULT_WORD and (r.lines#(r.line)).contains(text(Op.Define))
+heads_definition(r: Reader, at: int) as bool := peek_at(r, at) == ":" or slice_of(r, at, min(at + #RESULT_WORD, r.n)) == RESULT_WORD and (r.lines#(r.line)).contains(Op.Define)
 phrase_ends(r: Reader, at: int, blank_ends: bool) as bool := {
 	c = r.code[at]
 	SEPARATOR_CHARS.contains(c) or PHRASE_STOPS.contains(c) or CLOSERS.contains(c) or blank_ends and BLANKS.contains(c) or hash_comment_at(r, at, BLANKS.contains(r.code[at - 1]))

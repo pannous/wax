@@ -89,7 +89,7 @@ call_told(n: Node, definitions: list<list<Node>>, events: list<text>) as Node :=
 	event = word => Text("${word} ${head_word(defined#1)}")
 	body = if text(event(AFTER_WORD)) in events then library_call(ENDED_WORD, [event(AFTER_WORD), given, read_later(defined#2)], n) else defined#2
 	if text(event(BEFORE_WORD)) in events { body = refitted(List([library_call(EMITTED_WORD, [event(BEFORE_WORD), given], n)] + (if is_block(body) then items_of(body) else [body]), Curly, Newline), body) }
-	refitted(Call(symbol(text(Op.Define)), [defined#1, body]), n)
+	refitted(Call(Op.Define, [defined#1, body]), n)
 }
 # `before save(row) { … }` of a function the program defines with as many parameters
 heard_calls(n: Node, definitions: list<list<Node>>) as HeardCalls? := {
@@ -110,7 +110,7 @@ call_listener(calls: HeardCalls, act: Node, n: Node) as Node := {
 	named = (1 to #calls.names).map(at => {
 		argument = if #calls.names == 1 then symbol(IT_WORD) else Call(symbol("#"), [symbol(IT_WORD), Number(at)])
 		typed = match parameters#at { Key(name, Colon, type) => Call(symbol(RESULT_WORD), [argument, type]); _ => argument }
-		placed_like(Call(symbol(text(Op.Assign)), [Variable(calls.names#at, symbol(kind_word(DefinitionKind.Local))), typed]), n)
+		placed_like(Call(Op.Assign, [Variable(calls.names#at, symbol(kind_word(DefinitionKind.Local))), typed]), n)
 	})
 	library_call(ON_WORD, [Text(calls.event), refitted(List(named + items_of(act), Curly, Newline), act)], n)
 }
@@ -148,12 +148,12 @@ places_in(place: Node) as list<Node> := match place {
 	Key(head, op, rest) => places_in(head)
 	List(items, Bracket.None, Space) => places_in(items.last)
 	List(items, Round, Comma) => items.flat_map(places_in)
-	Call(called, parts) => if text(called) == text(Op.Dot) then [place] else places_in(parts#1)
+	Call(called, parts) => if text(called) == Op.Dot then [place] else places_in(parts#1)
 	_ => if place is symbol then [place] else []
 }
 place_word(place: Node) as text := match place { Get(subject, key) => field_word(text(key)); Call(dot, parts) => field_word(text(parts#2)); _ => text(place) }
 # the object whose field a place names, `[ann]` of ann.age, `[]` of any other
-owner_of(place: Node) as Node := data_list(match place { Get(subject, Text(field)) => [subject]; Call(dot, parts) => if text(dot) == text(Op.Dot) then [parts#1] else []; _ => [] })
+owner_of(place: Node) as Node := data_list(match place { Get(subject, Text(field)) => [subject]; Call(dot, parts) => if text(dot) == Op.Dot then [parts#1] else []; _ => [] })
 
 # a program's code with its listeners made and each heard write followed by the word telling them
 telling(n: Node, told: Told) as Node := {
@@ -185,7 +185,7 @@ statement_telling(n: Node, told: Told) as list<Node> := {
 	if grown == ø or not place_word(places_written(n)#1) in told.grown { return [within(n, told)] + after }
 	held = fresh_symbol(GROWN_WORD)
 	place = operands(n, Op.Assign)#1
-	[refitted(Call(symbol(text(Op.Assign)), [held, within(grown!, told)]), grown!), rebuilt(n, part => rebuilt(part, each => if each === grown! then held else each)), library_call(GROWN_WORD, [place, held], n)] + after
+	[refitted(Call(Op.Assign, [held, within(grown!, told)]), grown!), rebuilt(n, part => rebuilt(part, each => if each === grown! then held else each)), library_call(GROWN_WORD, [place, held], n)] + after
 }
 # what `xs += 3`, read as `xs = xs + 3`, adds; ø of any other code
 grown_by(n: Node) as Node? := if text(fact_of(n, COMPOUND) ?? Empty) == GROWING then (match operands(n, Op.Assign)#2 { Call(plus, parts) => parts#2; _ => ø }) else ø

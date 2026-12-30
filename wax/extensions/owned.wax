@@ -21,7 +21,7 @@ words_owned(language: Language) := language.build.shapers.add(program => {
 })
 # the words a statement defines for a class: `Point.names` of `Point.names: list := …` or of `static names = …` in its body
 words_defined(statement: Node) as list<text> := match statement {
-	Call(called, parts) => if text(called) == text(Op.Define) and type_dropped(parts#1) is not symbol then [word_read(type_dropped(parts#1), no)] else []
+	Call(called, parts) => if text(called) == Op.Define and type_dropped(parts#1) is not symbol then [word_read(type_dropped(parts#1), no)] else []
 	List(items, Bracket.None, Space) => if TYPE_DECLARERS.contains(text(items#1)) then type_headed(items).flat_map(owner => nodes_in(statement).flat_map(part => static_word(part, owner))) else []
 	_ => []
 }
@@ -29,7 +29,7 @@ words_defined(statement: Node) as list<text> := match statement {
 static_word(part: Node, owner: text) as list<text> := match part { List([kept, place], Bracket.None, Space) => if text(kept) == STATIC_WORD then ["${owner}.${text(argument_dropped(type_dropped(place)))}"] else []; _ => [] }
 # the class's word that `Point.origin`, `Point.origin(3)` or, not in a definition's head, `origin(Point)` reads
 word_read(n: Node, called: bool = yes) as text := match n {
-	Call(sign, parts) => if text(sign) == text(Op.Dot) then "${parts#1}.${text(argument_dropped(parts#2))}" else ""
+	Call(sign, parts) => if text(sign) == Op.Dot then "${parts#1}.${text(argument_dropped(parts#2))}" else ""
 	Key(name, Op.None, List(given, Round, separator)) => if called and #given == 1 then "${given#1}.${name}" else ""
 	_ => ""
 }

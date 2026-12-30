@@ -195,7 +195,7 @@ inverses_term(arms: list, major: Term, type: Term, x: Entering) as Term? := {
 	arm = arms#1
 	inverse = inverse_at(arm_pattern(arm), major, x) ?? return ø
 	taken = (inside: Entering, holds: Term) => field_taken(arm, inverse, apply(inverse.value, holds), type, inside)
-	proved = proof_by(truth_stated(TYPES.environment, inverse.condition), [symbol(text(Auto))], x, quiet: yes)
+	proved = proof_by(truth_stated(TYPES.environment, inverse.condition), [Auto], x, quiet: yes)
 	if proved != ø { return taken(x, proved!) }
 	if #arms == 1 { return if x.typing or not is_proposition(x.c, type) then ø else raise rule_text(COVERING, "nothing proves that ${pattern_text(arm_pattern(arm))} is the only case left: add the missing arm") }
 	truths = TYPES.environment.literals!

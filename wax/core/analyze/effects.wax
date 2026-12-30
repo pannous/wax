@@ -278,16 +278,16 @@ claimed_own(claim: Node, typed: TypedFunction, own: Own) := {
 	names = parameter_names(typed)
 	strays = fails_by(claim).filter(name => not names.contains(name))
 	if strays is not empty {
-		refused(claim, "${text(Effect.Fail)}(${strays#1}) names no parameter of ${text(defined_name(typed.define))}, whose parameters are ${names.join(", ")}")
+		refused(claim, "${Effect.Fail}(${strays#1}) names no parameter of ${text(defined_name(typed.define))}, whose parameters are ${names.join(", ")}")
 	}
 	divisors = fails_by(claim).map(name => names.index_of(name))
 	own.divisors = if not own.effects.contains(Effect.Fail) then [] else if divisors is empty then ø else divisors
 }
 # how a claim writes a function's Fail: `Fail(b)` where it fails only where its parameter b is 0
 failing_claim(own: Own, typed: TypedFunction) as text := {
-	if own.divisors == ø or own.divisors! is empty { return text(Effect.Fail) }
+	if own.divisors == ø or own.divisors! is empty { return Effect.Fail }
 	names = parameter_names(typed)
-	"${text(Effect.Fail)}(${own.divisors!.unique.map(at => names#at).join(", ")})"
+	"${Effect.Fail}(${own.divisors!.unique.map(at => names#at).join(", ")})"
 }
 is_foreign(n: Node) as bool := match n { Prim(operation, arguments) => Primitive.Foreign == text(operation); _ => no }
 # Read the effects of each part in order.
@@ -306,7 +306,7 @@ claim_words(claim: Node) as list<text> := match claim {
 }
 # A claim's `Fail(b, …)` names the parameters that may cause it to fail.
 fails_by(claim: Node) as list<text> := match claim {
-	Call(called, arguments) => if text(called) == text(Effect.Fail) and not arguments.any(word => EFFECT_NAMES.contains(text(word))) then arguments.map(text) else arguments.flat_map(fails_by)
+	Call(called, arguments) => if text(called) == Effect.Fail and not arguments.any(word => EFFECT_NAMES.contains(text(word))) then arguments.map(text) else arguments.flat_map(fails_by)
 	_ => []
 }
 # whether a loop is proved to end, the term maker's to prove (types.wax TermMaker ends): with none, no loop is
@@ -636,7 +636,7 @@ claims_in(definition: Node) as bool := match definition {
 	_ => no
 }
 # The text is Pure, one effect, or several effects in parentheses, with Fail written as given.
-effects_text(found: list<Effect>, failing: text = text(Effect.Fail)) as text := {
+effects_text(found: list<Effect>, failing: text = Effect.Fail) as text := {
 	named = EFFECT_ORDER.filter(effect => found.contains(effect)).map(effect => if effect == Effect.Fail then failing else text(effect))
 	if named is empty then PURE_WORD else only(named) ?? "(${named.join(" ")})"
 }

@@ -221,7 +221,7 @@ hole_declaration(m: Matcher, n: Node) as Signature? := {
 # A matcher's rule runs in the latest stage any of its holes asks for: stage 3 on typed code.
 matcher_stage(m: Matcher) as int := {
 	if m.test == Test.Hole then m.stage
-	else m.parts.map(matcher_stage).fold(SHAPE_STAGE, (a, b) => max(a, b))
+	else m.parts.map(matcher_stage).fold(SHAPE_STAGE, max)
 }
 
 /* A pattern's literal part and each annotation it asks for count twice a typed hole, as each fits one

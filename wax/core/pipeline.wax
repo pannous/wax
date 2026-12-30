@@ -67,11 +67,11 @@ read_notation(language: Language, file: text) as Node := {
 notation_included(language: Language, file: text) as Node := {
 	notation = read_notation(language, file)
 	lines = top_level_statements(notation)
-	if lines.all(line => phrase_text(line, text(Include)) == ø) then notation else refitted(List(lines.flat_map(line => included(language, file, line)), Bracket.None, Newline), notation)
+	if lines.all(line => phrase_text(line, Include) == ø) then notation else refitted(List(lines.flat_map(line => included(language, file, line)), Bracket.None, Newline), notation)
 }
 # a line of a file, or the statements of the file it includes, which is read once and gives nothing to itself
 included(language: Language, file: text, line: Node) as list<Node> := {
-	target = beside(file, phrase_text(line, text(Include)) ?? return [line])
+	target = beside(file, phrase_text(line, Include) ?? return [line])
 	if not language.operated.has(target) {
 		language.operated[target] = Operated(Empty, [])
 		language.operated[target].code = code_named_by(line, target, () => notation_included(language, target))

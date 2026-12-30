@@ -161,19 +161,15 @@ call_typed(n: Node, called: Node, arguments: list, s: TypingState, f: TypeFrame,
 	}
 	if QUESTION_WORDS.any(word => question_word(called, word)) { return answered(n, text(called), arguments#1, s, f) }
 	# a proof's `by f, g` is of the statement wanted, which its laws make hold (wiki/proof.md); a step's `b by f`, a value before its laws, states nothing outside its chain
-	if question_word(called, BY_WORD) and arguments.any(law => law is Call or LEXICAL_KINDS.any(kind => is_bound(law, kind))) {
-		refused(n, "a by step stands in a chain; state it as a law: law …: … == ${written_span(arguments#1) ?? text(arguments#1)} := by ${arguments.drop(1).map(text).join(", ")}")
-	}
-	# verify reaches each law a `by` names as a call reaches its function: a used module's is typed for it alone
-	if TYPES.proving and question_word(called, BY_WORD) {
-		for law in arguments.map(law => text(match law {
+	if question_word(called, BY_WORD) {
+		if arguments.any(law => law is Call or LEXICAL_KINDS.any(kind => is_bound(law, kind))) { refused(n, "a by step stands in a chain; state it as a law: law …: … == ${written_span(arguments#1) ?? text(arguments#1)} := by ${arguments.drop(1).map(text).join(", ")}") }
+		# verify reaches each law a `by` names as a call reaches its function: a used module's is typed for it alone
+		if TYPES.proving { for law in arguments.map(law => text(match law {
 			Get(_, name) => name
 			_ => law
 		})).flat_map(name => definitions_named(name, s) + definitions_named(LAW_FUNCTION + name, s).reverse.take(1)).filter(law => instances_of(law.key, s) is empty) {
 			alone_typed(define_of(law, s), s)
-		}
-	}
-	if question_word(called, BY_WORD) {
+		} }
 		return termed(proof_typed(refitted(Call(called, arguments.map(law => match law {
 			Get(subject, name) => refitted(Get(typed_form(subject, s, f), name), law)
 			_ => law
@@ -191,8 +187,9 @@ call_typed(n: Node, called: Node, arguments: list, s: TypingState, f: TypeFrame,
 	told = if #arguments == 1 then reflected(n, arguments#1, Text(text(called)), s, f) ?? type_told(n, text(called), arguments#1, s, f) else ø
 	if told != ø { return told! }
 	scopes = scoped_definitions(called, s)
-	candidates = owned(scopes.flat_map(scope => scope), called, s)
-	if not owners(scopes.flat_map(scope => scope), called, s) is empty { arguments = arguments.drop(1) }
+	meant = scopes.flat_map(scope => scope)
+	candidates = owned(meant, called, s)
+	if not owners(meant, called, s) is empty { arguments = arguments.drop(1) }
 	placed = spread_alone(if arguments.any(is_named) then arranged_arguments(n, called, arguments, candidates, s) else arguments, candidates, s)
 	# where a machine word is wanted, the arguments are wanted as the operation's working in words takes them (wiki/number.md)
 	by_count = preferred(candidates.filter(definition => takes_count(definition, #placed, s)), definition => refines_int(expected) and definition.result == expected)
@@ -990,7 +987,7 @@ replaced(definition: Signature, definitions: list<Signature>) as bool := has_fac
 unhidden(definitions: list<Signature>, scopes: list, expected: Term?, s: TypingState) as list<Signature> := {
 	if #definitions < 2 { return definitions }
 	depths = definitions.map(definition => depth(definition, scopes))
-	outermost = depths.fold(0, (most, each) => max(most, each))
+	outermost = depths.max
 	fits = definitions.map(definition => wants_value(expected) and (definition.result == ø or conversion(definition.result, expected, s) != ø))
 	hiding = (1 to #definitions).filter(by => depths#by < outermost or fits#by)
 	if hiding is empty { return definitions }
@@ -1001,11 +998,8 @@ unhidden(definitions: list<Signature>, scopes: list, expected: Term?, s: TypingS
 depth(definition: Signature, scopes: list) as int := (1 to #scopes).find(at => scopes#at.any(candidate => candidate.key == definition.key)) ?? #scopes + 1
 # of equally specific definitions, those of the innermost scope: a program's `===(a: T, b: T)` hides the library's
 innermost(definitions: list<Signature>, scopes: list) as list<Signature> := {
-	for scope in scopes {
-		inner = definitions.filter(definition => scope.any(candidate => candidate.key == definition.key))
-		if inner { return inner }
-	}
-	definitions
+	nearest = definitions.map(definition => depth(definition, scopes)).min
+	definitions.filter(definition => depth(definition, scopes) == nearest)
 }
 
 /* Protocols (wiki/trait.md): a class of required words, members without a body, `class shape { area() }`, its record
@@ -1210,7 +1204,7 @@ filled(types: list<Term?>, taking: list<Term?>, places: list<int>, s: TypingStat
 	})
 }
 # a type and the types it refines, nearest first: `nat` and `int`
-refined_from(type: Term) as list<Term> := [type] + (if narrowed_type(type) == ø then [] else refined_from(narrowed_type(type)!))
+refined_from(type: Term) as list<Term> := [type] + refined_from(narrowed_type(type) ?? return [type])
 
 /* whether the Nodes a definition takes, two or more, are all values read as one: values that are no Nodes never meet as
    Nodes, `Side.Left == Grouping.Left` is refused; `n == TypeWord.int` of a Node n compares Nodes, `graded(Grade.pass)`
@@ -1332,7 +1326,7 @@ shaped_typed(definition: Signature, argument_types: list, s: TypingState, at: No
 		# a bare `list` written takes the result its place wants, as one not written does, so its body typed for that result finds itself
 		said = opened_result(definition, letters, s)
 		written = if names_bare_kind(said) then result ?? said else said ?? result
-		named = denoted.filter(type => type != ø)
+		named = denoted.compact()
 		for typed in instances_of(key, s) {
 			if same_instance(typed, key, types, s) and typed.denoted == named and (settled is empty and result == ø or written in [typed.result, result_given(typed)]) {
 				/* a call of itself before its result is known gives no value; a function giving one, or never returning, is typed

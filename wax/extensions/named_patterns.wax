@@ -52,7 +52,7 @@ instance_arm(sign: Node, pattern: Node, body: Node) as Node := match pattern {
 		whole = fresh_symbol("whole")
 		reads = fields.filter(field => not is_part_open(field)).map(field => {
 			names = renamed_field(field) ?? [field, field]
-			placed_like(Call(symbol(text(Op.Assign)), [names#2, Call(symbol(text(Op.Dot)), [whole, names#1])]), field)
+			placed_like(Call(Op.Assign, [names#2, Call(Op.Dot, [whole, names#1])]), field)
 		})
 		statements = match body { List(items, Curly, Newline) => items; List(items, Curly, Semicolon) => items; _ => [body] }
 		Key(whole, Colon, placed_like(Call(sign, [name, placed_like(List(reads + statements, Curly, Newline), body)]), pattern))

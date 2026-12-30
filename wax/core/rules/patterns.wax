@@ -266,7 +266,7 @@ pattern_builder(pattern: Declared) as Node := {
 	head = called_with(pattern.name, hole_nodes(pattern.shape).map(hole_parameter))
 	typed = match pattern.shape { List(items, Square, separator) => head; _ => Key(head, Colon, symbol(pattern.name)) }
 	variable = hole => symbol(hole_variable(hole))
-	definition = Call(symbol(text(Op.Define)), [typed, body_code(pattern.shape, variable)])
+	definition = Call(Op.Define, [typed, body_code(pattern.shape, variable)])
 	builder = positioned(definition, BUILDER_LINE, BUILDER_LINE)
 	holes = data_list(pattern.holes.map(variable))
 	leftmost_marked(leftmost_marked(builder, PATTERN_HOLES, holes), PATTERN_TAKEN, pattern.taken)

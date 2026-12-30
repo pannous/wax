@@ -682,7 +682,7 @@ enum_sort(name: Node) as Node? := annotated(name, EnumSort)
    `T` of `enum Same(a: T)`, is a type in front of them, which a use leaves out and its values fill (implicit_letters) */
 record_parameters(name: Node) as list<Node> := {
 	written = annotated_all(name, Parameters)
-	implicit_letters(written).map(letter => Key(symbol(letter), Colon, symbol(text(Types)))) + written
+	implicit_letters(written).map(letter => Key(symbol(letter), Colon, Types)) + written
 }
 # the letters written parameters' types write that none of them names, each once, in the order written
 implicit_letters(written: list<Node>) as list<text> := {

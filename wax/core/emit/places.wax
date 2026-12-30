@@ -62,7 +62,7 @@ struct_made(layouts: list<list<int>>, gc_struct: () -> int, p: Emission) as list
 	else struct_new(gc_struct())
 }
 memory_struct_made(layouts: list<list<int>>, p: Emission) as list<int> := {
-	if layouts is empty then i32_const(0) + helper_call(p, text(MemoryTaken), memory_taking_function)
+	if layouts is empty then i32_const(0) + helper_call(p, MemoryTaken, memory_taking_function)
 	else helper_call(p, "memory struct ${layouts}", q => memory_struct_function(layouts, q))
 }
 memory_struct_function(layouts: list<list<int>>, p: Emission) as int := {
@@ -70,7 +70,7 @@ memory_struct_function(layouts: list<list<int>>, p: Emission) as int := {
 	stored = (1 to #layouts).flat_map(at => {
 		written_code(field_place(local_get(address), layouts, at), Code(layouts#at, local_get(at - 1))).instructions
 	})
-	allocated = i32_const(struct_bytes(layouts)) + helper_call(p, text(MemoryTaken), memory_taking_function)
+	allocated = i32_const(struct_bytes(layouts)) + helper_call(p, MemoryTaken, memory_taking_function)
 	added_function(p.m, layouts, [I32], [I32], allocated + local_set(address) + stored + local_get(address))
 }
 read_code(type: list<int>, place: Place) as Code := Code(type, place.reached + place.read)

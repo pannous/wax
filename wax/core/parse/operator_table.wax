@@ -215,7 +215,7 @@ discouraged_alias(spelling: text) as Alias? := aliases_spelled(spelling).find(al
 
 # `+=` of the infix `+`: an infix operator's spelling followed by `=`, unless the table knows the spelling itself
 compound_assignment(language: Language, spelling: text) as text := {
-	if not spelling.ends_with(text(Op.Assign)) or #spelling < 2 or operator_spelled(language, spelling) != ø { return "" }
+	if not spelling.ends_with(Op.Assign) or #spelling < 2 or operator_spelled(language, spelling) != ø { return "" }
 	inner = canonical(language, spelling[(0) .. #spelling - 1], Infix)
 	operator = operator_spelled(language, inner)
 	if operator == ø or operator.infix == "" { return "" }
@@ -253,7 +253,7 @@ reading_as(language: Language, item: Node, fixity: Fixity) as Use? := match item
    joins the aliases the file's lines below it are read by, and those of the files using it. Kept, for format, it is
    written back as its row reads. Its two sides are taken as written, never through the aliases read before it */
 alias_line_taken(language: Language, line: Node, kept: bool) as list := {
-	if phrase_items(line)#1 != symbol(text(AliasDeclaration)) { return [line] }
+	if phrase_items(line)#1 != AliasDeclaration { return [line] }
 	reading = language.grammar.reading
 	language.grammar.reading = []
 	row = alias_read(operated(language, line))
@@ -284,7 +284,7 @@ arrow_row(line: Node, arrow: Node) as Alias? := match arrow {
 }
 is_alias_phrase(n: Node) as bool := {
 	items = items_of(n)
-	#items == 2 and items#1 == symbol(text(Keyword.AliasDeclaration))
+	#items == 2 and items#1 == Keyword.AliasDeclaration
 }
 alias_row(line: Node, arrow: text, left: Node, right: Node) as Alias := {
 	if not ALIAS_ARROWS.contains(arrow) {

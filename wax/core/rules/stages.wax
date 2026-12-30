@@ -115,16 +115,16 @@ declaration_taken(language: Language, called: text, arguments: list) as list<Nod
 	/* a type named for another, a condition on it or not (wiki/alias.md): `type nat = int where it >= 0` is the definition
 	   nat: Type := int where it >= 0, `type vector(T, n: nat) = list<T> where #it == n` one with parameters */
 	if Op.Assign == called and TypeDeclaration == keyword and one_name {
-		types_word = placed_like(symbol(text(UniverseWord.Types)), words#2)
+		types_word = placed_like(UniverseWord.Types, words#2)
 		typed_name = placed_like(Key(words#2, Colon, types_word), words#2)
-		return [placed_like(Call(symbol(text(Op.Define)), [typed_name, arguments#2]), words#1)]
+		return [placed_like(Call(Op.Define, [typed_name, arguments#2]), words#1)]
 	}
 	if called == SUBTYPE_MARK and TypeDeclaration == keyword and one_name {
 		# the base with its condition read, `int where it > 0`, the one the record extends and its word takes
 		base = rewritten_by(language, language.grammar.shape_rules, arguments#2)
-		extends = Key(symbol(text(Annotation.Extends)), Op.None, data_list([base]))
+		extends = Key(Annotation.Extends, Op.None, data_list([base]))
 		# its word makes a subtype's value of the base's, checking its condition, as int(x) reads: `Color(5)`, `5 as Color` (wiki/subtype.md)
-		made = Call(symbol(text(Op.Define)), [Key(called_with(text(words#2), [Key(symbol(MADE_WORD), Colon, base)]), Colon, words#2), symbol(MADE_WORD)])
+		made = Call(Op.Define, [Key(called_with(text(words#2), [Key(symbol(MADE_WORD), Colon, base)]), Colon, words#2), symbol(MADE_WORD)])
 		return [placed_like(Record(with_fact(words#2, ANNOTATIONS, extends), data_list([]), data_list([])), words#1), placed_like(made, words#1)]
 	}
 	if called == RULE_ARROW and Keyword.Rule == keyword {
@@ -197,7 +197,7 @@ SAMPLE_BLOCK = List([symbol("x")], Curly, Newline)
 
 /* A rule may refuse a spelling with a fix-it, `rule … => refuse "put the inner if in braces"`: the message, ø for a
    template that writes code */
-refusal_of(template: Node) as text? := phrase_text(template, text(Refuse))
+refusal_of(template: Node) as text? := phrase_text(template, Refuse)
 
 # ---- the stage
 
@@ -252,14 +252,14 @@ unproved(statements: list<Node>, stated: list<text>) as list<Node> := {
 # Give a law its separately written proof, `law k: … := refl`; leave any other statement as it is.
 law_proved(statement: Node, proofs: map<text, Node>) as Node := {
 	proof = proofs.get(stated_name(statement) ?? return statement) ?? return statement
-	refitted(Call(symbol(text(Op.Define)), [statement, proof_body(proof)]), statement)
+	refitted(Call(Op.Define, [statement, proof_body(proof)]), statement)
 }
 # the law a statement proves, `k` of `proof k: refl`, and its proof; ø for any other statement
-proved_name(statement: Node) as text? := match phrase_after(statement, text(ProofApart)) {
+proved_name(statement: Node) as text? := match phrase_after(statement, ProofApart) {
 	Key(name, Colon, body) => text(name)
 	_ => ø
 }
-proof_body(statement: Node) as Node := match phrase_after(statement, text(ProofApart)) {
+proof_body(statement: Node) as Node := match phrase_after(statement, ProofApart) {
 	Key(name, Colon, body) => alone(body)
 	_ => statement
 }
@@ -269,7 +269,7 @@ alone(body: Node) as Node := match body {
 	_ => body
 }
 # the law a statement states without a proof, `k` of `law k: 2 + 2 == 4` and of `law k(n: nat): n + 0 == n`
-stated_name(statement: Node) as text? := match phrase_after(statement, text(Law)) {
+stated_name(statement: Node) as text? := match phrase_after(statement, Law) {
 	Key(head, Colon, claim) => match head {
 		Key(name, applied, parameters) => text(name)
 		_ => text(head)

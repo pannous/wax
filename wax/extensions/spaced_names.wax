@@ -30,7 +30,7 @@ name_joined(language: Language, program: Node, words: list<Node>) as Node := {
 names_given(n: Node, read: (Node) -> list<Node>) as list<Node> := match n { Call(sign, parts) => if [text(Op.Define), text(Op.Assign), ARM_SIGN].contains(text(sign)) then read(parts#1) else []; _ => [] }
 # the words naming a class, `full` and `name` of `class full name { … }`, up to its body or what it extends
 name_words(statement: Node) as list<Node> := match statement {
-	List(items, Bracket.None, Space) => if TYPE_DECLARERS.contains(text(items#1)) then items[1 .. ((2 to #items).find(at => items#at is not symbol or canonical_word(text(items#at)) == text(Annotation.Extends)) ?? 2) - 1] else []
+	List(items, Bracket.None, Space) => if TYPE_DECLARERS.contains(text(items#1)) then items[1 .. ((2 to #items).find(at => items#at is not symbol or canonical_word(text(items#at)) == Annotation.Extends) ?? 2) - 1] else []
 	_ => []
 }
 words_joined(n: Node, first: Node, second: Node) as Node := {
