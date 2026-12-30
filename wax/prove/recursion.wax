@@ -244,7 +244,7 @@ own_called(call: Term, k: Compiling, x: Entering) as Term? := {
 	made = apply_all(hypothesis, facts + others)
 	# a proof of the count below n stands where one of `n - 1` is wanted
 	wanted = type_of(x.c, call)
-	if not is_proposition(x.c, wanted) or equal(x.c, type_of(x.c, made), wanted) then made else carried(made, type_of(x.c, made), wanted, x, quiet: yes)
+	if is_proposition(x.c, wanted) then proof_fitted(made, wanted, x) else made
 }
 /* the proof of what a call's argument is known by, asked under the values it speaks of and what is known of them alone:
    a proof a certificate gives is closed over every binder it is asked under, the recursion below its value among them */

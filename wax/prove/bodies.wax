@@ -313,6 +313,11 @@ carried(term: Term, given: Term, wanted: Term, x: Entering, quiet: bool = no) as
 		}
 	})
 }
+# a proof as one of the statement wanted: itself where it proves that, else carried there
+proof_fitted(made: Term, wanted: Term, x: Entering) as Term? := {
+	given = type_of(x.c, made)
+	if equal(x.c, given, wanted) then made else carried(made, given, wanted, x, quiet: yes)
+}
 /* a term as the program writes it: a value read out of a subtype or put into one the value itself, `k + 1` as a nat,
    one checked against it (terms.wax fitted_into, a choice with Fail where its condition does not hold) too */
 checks_left_out(t: Term) as Term := parts_as(t, part => {
@@ -366,12 +371,10 @@ typing_settled(conditions: list<Condition>, own: list<TypedFunction>, s: TypingS
 	for typed in own.filter(typed => TYPES.proving or annotation(typed.define, Proof) == ø) { instance_entered(typed, by_key, s) }
 	if RUN_STEPS.kept { for typed in by_key.values().filter(calls_itself) { step_entered(typed, by_key) } }
 }
-# a proof read by itself, of the statement wanted where it stands: `refl` for `a == b` is one of `a == a` alone
+# a proof read by itself, of the statement wanted where it stands
 judged_read(n: Node, x: Entering, s: TypingState) as Term? := {
 	proof = answered_read(n, x, s) ?? return ø
-	given = type_of(x.c, proof)
-	wanted = kernel_value(n, x) ?? return proof
-	if equal(x.c, given, wanted) then proof else raise rule_text(VALUE_TYPE, "this gives ${shown_by(x.c, given)}, ${shown_by(x.c, wanted)} is wanted")
+	proof_fitted(proof, kernel_value(n, x) ?? return proof, x)
 }
 /* ø for a proof read where it stands in a function whose closed term the kernel took, else the function's refusal, ""
    for a function that is only assumed or refused later: such a proof is judged alone, which says its line */
