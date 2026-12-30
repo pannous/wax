@@ -1755,7 +1755,7 @@ def wait_for_isolation():
 
 
 class MemoryWatch:
-	"""the resident memory of the browser's whole process tree, read by ps, on macOS too, every MEMORY_POLL_SECONDS and after
+	"""the memory of the browser's whole process tree, read by ps, on macOS too, every MEMORY_POLL_SECONDS and after
 	each example, so a tour that grows it names its biggest steps. Past MEMORY_LIMIT the browser is killed at once: `over`
 	then says so, until another one is opened"""
 
@@ -1783,12 +1783,24 @@ class MemoryWatch:
 		kind = lambda words: next((word.split("=", 1)[1] for word in words if word.startswith("--type=")), os.path.basename(words[0]))
 		return sorted(((int(rows[pid][2]) << 10, kind(rows[pid][3:]), pid) for pid in tree), reverse=True)
 
+	def held(self, found):
+		"""the bytes all these processes hold together. The pages of the browser's own files (RssFile), which they share, count
+		once where the system tells them apart, as Linux does: counted for each process they were 1.3 GB of an empty page's 2"""
+		files = [0]
+		for _, _, pid in found:
+			try:
+				with open(f"/proc/{pid}/status") as status:
+					files += [int(line.split()[1]) << 10 for line in status if line.startswith("RssFile:")]
+			except (FileNotFoundError, ProcessLookupError):
+				pass  # macOS, or a process that just ended
+		return sum(resident for resident, _, _ in found) - sum(files) + max(files)
+
 	def read(self):
 		with self.reading:
 			if self.over or not self.root:
 				return
 			found = self.processes()
-			self.last = sum(resident for resident, _, _ in found)
+			self.last = self.held(found)
 			self.peak = max(self.peak, (self.last, found))
 			if self.last > MEMORY_LIMIT:
 				self.over = f"memory: the browser took {self.last / 2 ** 30:.1f} GB, over {MEMORY_LIMIT / 2 ** 30:.0f} GB, and was closed: {self.shown(found)}"
