@@ -303,6 +303,8 @@ partial def formsIn (form : Language.Forms.Form) : List Language.Forms.Form := L
   | .put subject _ value => [subject, value]
   | .tried body _ handler => [body, handler]
   | _ => []) ++ [form]
+/-- All a program writes, its own statements and in its functions. -/
+def writtenOf (program : Program) : List Language.Forms.Form := (program.statements ++ program.functions.map (·.body)).flatMap formsIn
 /-- What names say of types, as the program spells them: of parameters, of fields by their class, and what is first written to each variable. -/
 structure TypesTold where
   given : Std.HashMap String String
@@ -855,7 +857,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let (cases, classes) := parts_worded cases classes
   let slow (row : Row) : List funcidx := all_of row.word
   /- of the module's texts those the program writes, the two its helpers refuse with and the two an int is spelled by: the library has tables of thousands of characters, which the kernel would number for nothing -/
-  let written := Std.HashSet.ofList (noSuchItem :: noItemLeft :: intDigits :: intMinus :: program.functions.flatMap fun f => (formsIn f.body).flatMap textsIn)
+  let written := Std.HashSet.ofList (noSuchItem :: noItemLeft :: intDigits :: intMinus :: (writtenOf program).flatMap textsIn)
   let own {α : Type} (among : List (String × α)) := among.filter fun (t, _) => written.contains t
   let texts := own (textsOf m).reverse
   let coded := names.filterMap fun (name, place) => if place < taken then none else (funcs[place - taken]?).map (name, place, ·)
@@ -892,7 +894,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let lists := lists ++ (lists.find? (·.1 matches .enum _)).toList.flatMap fun (_, made) => (enums.filter fun enum => lists.all (·.1 ≠ .enum enum)).map (.enum ·, made)
   let refusals := [(itemRead, noSuchItem), (itemPopped, noItemLeft)].flatMap fun (wanted, said) => ((helpers.reverse.filterMap fun (operation, _, f) => if operation = wanted then f.body.findSome? fun | .IF _ code _ => some code | _ => none else none).eraseDupsBy all_alike).map (said, ·)
   let literals := own (literalsOf m).reverse
-  let large := once_each (program.functions.flatMap fun f => (formsIn f.body).filterMap fun | .number n => if Language.Words.Small n then none else some n | _ => none)
+  let large := once_each ((writtenOf program).filterMap fun | .number n => if Language.Words.Small n then none else some n | _ => none)
   let catching := m.funcs.findSome? fun f => seek (fun | .BLOCK (._IDX caught) (.TRY_TABLE _ (.CATCH x _ :: _) _ :: _) :: _ => some (x, caught) | _ => none) f.body
   let places : Places := ⟨slow, .of texts, builtOf m texts shapes, (literals.head?).map (·.2.1), .of (literals.map fun (t, _, data) => (t, data)), (m.imports.filter fun i => match i.externtype_ with | .FUNC _ => true | _ => false).zipIdx.map fun (i, place) => (i.name_, UInt32.ofNat place), all_of "raise_text", catching, all_of "int_of_digits(text) → int", large, all_of "equal(text, text) → bool", all_of "joined(text, text) → text", all_of "text(int) → text", .of shapes, .of classes, lists, refusals, .of (boundsOf program), default, [], default, default, closingOf m, bases, .of (tabledOf m), default, boxesOf m, ((rootOf (typesOf m)).map (·.1)).getD 0⟩
   /- the constants computed once: a function of no parameters that asks a global whether another holds its number -/
@@ -920,7 +922,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let otherwise := Std.HashSet.ofList (places.texts.items.map (·.2) ++ places.built.map (·.2) ++ exported.map (·.2.1) ++ bases.map (·.1))
   /- two types may have one struct: what fills a variable and what it is given to say which it is; one given where nothing may be missing is always there -/
   let filled : Std.HashMap String Ty := .ofList <| (program.statements ++ program.functions.map (·.body)).flatMap fun form => (filledIn form).filterMap fun (key, value) => (made value).map (key, ·)
-  let given : Std.HashMap String Ty := (program.functions.flatMap fun f => formsIn f.body).foldl (init := filled) fun there form => match form with
+  let given : Std.HashMap String Ty := (writtenOf program).foldl (init := filled) fun there form => match form with
     | .call word forms => match headed word with
       | some (_, takes, _) => (takes.zip forms).foldl (init := there) fun there (type, form) => match form with
         | .shared key => if (there[key]?.map Ty.sure).getD false then there else match named type with | some type => if type.sure || !there.contains key then there.insert key type else there | none => there
