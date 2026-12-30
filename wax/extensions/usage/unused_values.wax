@@ -1,0 +1,62 @@
+/* A call written as a statement whose value nothing uses, `xs.sort()` before another statement, computes it for
+   nothing, so compiling says it and names the repair (wiki/mutable.md). Read from the typed program, whose functions
+   carry their effects: a statement that may do anything else is told nothing. */
+use kernel.forms
+use kernel.primitives
+use types.effects
+use core.stage
+use core.bindings
+use core.errors
+use core.type_notation
+use core.analyze.types
+use core.analyze.effects
+
+UNUSED_VALUE := "unused pure function value"
+# what a call may do whose value nothing uses, so it does nothing anyone sees
+SILENT_EFFECTS := [PURE_WORD, text(Effect.Allocation)]
+
+unused_said(program: Node, file: text) := {
+	effects: map<text, text> = {}
+	defines = statements_in(program).filter(statement => statement is Define)
+	for define in defines { effects[function_key(define)] = text_of(fact_of(define, EFFECTS)) ?? "" }
+	bodies = [Block(statements_in(program).filter(statement => not statement is Define))] + defines.map(define => match define { Define(name, parameters, body) => body; _ => Empty })
+	unused = bodies.flat_map(nodes_in).flat_map(before_last_in).filter(n => file_of(n) == file and only_computes(n, effects))
+	for note in unused.map(n => warning_of(n, UNUSED_VALUE + repair_said(n))).unique { hint(note) }
+}
+# the statements of a block whose value nothing uses
+before_last_in(n: Node) as list<Node> := match n {
+	# a type test decided while typing runs the tested value first (conditions.wax known_tested)
+	Block([tested, True]) => []
+	Block([tested, False]) => []
+	Block(statements) => statements.take(max(#statements - 1, 0))
+	_ => []
+}
+# whether a statement is a call the program wrote that gives a value and calls only functions known to do nothing else
+only_computes(n: Node, effects: map<text, text>) as bool := {
+	type = value_type(n) ?? return no
+	written = match unwrapped(n) { Call(called, arguments) => not has_fact(called, DERIVED); _ => no }
+	written and type != EMPTY_TERM and not in_prop(type) and is_silent(n, effects)
+}
+# whether running this code does nothing anyone sees; a function written in place is judged by its own effects
+is_silent(n: Node, effects: map<text, text>) as bool := match n {
+	Fn(parameters, body) => runs_silent(fact_of(n, ADAPTED), effects)
+	Call(called, arguments) => runs_silent(fact_of(called, DEFINED_AT), effects) and arguments.all(part => is_silent(part, effects))
+	Prim(operation, arguments) => OPERATION_EFFECT.get(text(operation)) in [ø, Effect.Allocation] and not DIVIDING.contains(text(operation)) and Primitive.Foreign != text(operation) and arguments.all(part => is_silent(part, effects))
+	Set(place, value) => no
+	While(condition, body) => no
+	_ => called_keys([n]).all(key => (effects.get(key) ?? PURE_WORD) in SILENT_EFFECTS) and direct_parts(n).all(part => is_silent(part, effects))
+}
+# whether the function defined there is known to do nothing anyone sees
+runs_silent(definer: Node?, effects: map<text, text>) as bool := effects.get(place_key(definer ?? return no)) in SILENT_EFFECTS
+# the repair of an unused value in the line's own words: a new value of the variable it is made from, or a comparison
+repair_said(n: Node) as text := match unwrapped(n) {
+	Call(called, arguments) => {
+		if arguments is empty or not arguments#1 is Symbol { return "" }
+		held = text(arguments#1)
+		line = written_line(n) ?? ""
+		if line.starts_with("${held} == ") { ", did you mean ${line.replace("==", "=")}" }
+		else if not line.starts_with("${held}.") or value_type(arguments#1) != value_type(n) { "" }
+		else { ", did you mean ${held} = ${line}" + if #arguments > 1 or line.contains(" ") then "" else " or ${line.replace("()", "")}!" }
+	}
+	_ => ""
+}

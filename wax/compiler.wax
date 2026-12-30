@@ -49,6 +49,7 @@ use extensions.native.memory
 use extensions.options
 use extensions.extended
 use extensions.reread
+use extensions.usage.unused_values
 use core.type_notation
 use core.errors
 
@@ -105,7 +106,9 @@ source_file(named: text) as text := {
 }
 written_module(file: text) as list := {
 	modules = declared_modules(language, file)
-	module_written(language, program.folder, warm, modules, typed_modules(language, modules, types, file, only: yes), file)
+	typed = typed_modules(language, modules, types, file, only: yes)
+	unused_said(typed, file)
+	module_written(language, program.folder, warm, modules, typed, file)
 }
 # The program in the file becomes a module (extensions/wasm/library.wax module_written).
 compiled(file: text) as list := {

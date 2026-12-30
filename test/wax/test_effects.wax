@@ -145,3 +145,12 @@ check("a division of ints can fail, by a number written out other than 0 it cann
 check("a law of a loop whose function's result type is not written is proved", verified("unwritten_loop", "count_up(n: int) := { i = 0; while i < n { i += 1 }; i }\nlaw three: count_up(3) == 3 := refl"), "three: Proved")
 # wiki/effect.md State: a block given to a function writes the program's variable as the function around it would
 check("a function whose block sets the program's variable has State", ran("block_state", "written = 0\ntwice(action: block) := { action(); action() }\nbump() := { global written; twice { written += 1 } }\nbump()\nprint written\nprint(effects of bump)"), "2\nState")
+
+# a pure value nothing uses gets a hint naming its repair, one that may do more or that is shown none (wiki/mutable.md)
+check("a sorted list nothing uses names both repairs", matches_of(ran("unused_sort", "xs = [3, 1]\nxs.sort()\nprint xs"), "did you mean xs = xs.sort\\(\\) or xs.sort!:"), ["did you mean xs = xs.sort() or xs.sort!:"])
+check("a comparison alone names the assignment", matches_of(ran("unused_comparison", "x = 3\nx == 4\nprint x"), "did you mean x = 4:"), ["did you mean x = 4:"])
+check("a sum nothing uses gets a hint", matches_of(ran("unused_sum", "x = 3\nx + 1\nprint x"), "unused pure function value: x \\+ 1"), ["unused pure function value: x + 1"])
+check("a call that prints, changes or calls what it is given gets no hint, nor does the value shown", ran("used_calls", "class B { h: (int) -> int }\nloud(x: int) := { print x; x }\nb = B(loud)\nb.h(3)\nloud(4)\nxs = [2]\nxs.add(1)\nxs.map(loud)\nxs.sort!\nxs.reverse()"), "3\n4\n2\n1\n[2, 1]")
+check("a call whose block sets the program's variable, and a test decided while compiling, get no hint", ran("block_writes", "repeat_twice(action: block) := { action(); action() }\nwritten = 0\nrepeat_twice { written += 1 }\nid(x: int) := x\nprint(id(3) is int)\nprint written"), "yes\n2")
+check("a call given a converted value, whose value nothing uses, compiles", ran("unused_converted", "half(x: float) := x / 2\nhalf(2 as float)\nprint 1"), "1")
+check("a list mapped by a function that only computes gets a hint, by one that prints none", matches_of(ran("unused_map", "xs = [3, 1]\nxs.map(x => x + 1)\nxs.map(x => { print x; x })\nprint xs"), "did you mean [^:]*:"), ["did you mean xs = xs.map(x => x + 1):"])
