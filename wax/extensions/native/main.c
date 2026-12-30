@@ -275,7 +275,7 @@ static void* cap_watching(void* given) {
 	// (a cap lifted between the two reads counts on below zero: none)
 	do sleep(1); while (cap_seconds_left == NO_TIME_CAP || --cap_seconds_left != 0);
 	fflush(stdout);
-	dprintf(STDERR_FILENO, "%s\n", cap_said);
+	fprintf(stderr, "%s\n", cap_said);
 	unlink(cap_file);
 	_exit(TIME_CAP_STATUS);
 	return given;
