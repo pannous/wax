@@ -952,45 +952,52 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   let candidates := (used.map fun (key, names) => known key names).filter (!·.isEmpty)
   let slots := Std.HashSet.ofList (candidates.flatMap fun several => several.flatMap (·.1.2.slots))
   let built_there := functions_built.filter fun (slot, _) => slots.contains slot
-  let closed (chosen : List Found) : Places × List Entry :=
-    let standing : Std.HashMap Nat (List String) := chosen.foldr (init := {}) fun one there => if one.1.2.captured.isEmpty then one.1.2.slots.foldl (init := there) fun there slot => there.insert slot (one.1.1 :: there.getD slot []) else there
-    ({ places with closures := chosen.map (·.1), built := places.built ++ built_there.flatMap fun (slot, x) => (standing.getD slot []).map (.function ·, x), kinds := once_each (chosen.filterMap (·.2.1) ++ kinds_named) }, all ++ helpers ++ chosen.flatMap (·.2.2))
-  let seen (chosen : List Found) : Places × Looked := let (places, entries) := closed chosen; (places, tables entries)
-  let right (there : Places × Looked) (one : Found) : Bool := there.2.closure_right there.1 one.1.1 one.1.2
-  /- the same with one of them in the place of what stands under its key -/
-  let with_one (chosen : List Found) (there : Places × Looked) (one : Found) : Places × Looked :=
-    let gone := (chosen.filter (·.1.1 = one.1.1)).flatMap (·.2.2)
-    ({ there.1 with
-        closures := one.1 :: there.1.closures.filter (·.1 ≠ one.1.1)
-        built := (if one.1.2.captured.isEmpty then (built_there.filter (one.1.2.slots.contains ·.1)).map fun (_, x) => (.function one.1.1, x) else []) ++ there.1.built.filter fun (made, _) => match made with | .function key => key ≠ one.1.1 | _ => true
-        kinds := one.2.1.toList ++ there.1.kinds },
-      { there.2 with named := fun key => (there.2.named key).filter (fun entry => !gone.any fun old => old.1 = entry.1 && old.2.1.place = entry.2.1.place) ++ one.2.2.filter (·.1 = key) })
-  /- one that keeps another is right only beside the right one of that: as many rounds as change something -/
-  let rec settled (fuel : Nat) (chosen : List Found) : List Found := match fuel with
-    | 0 => chosen
-    | fuel + 1 =>
-      let there := seen chosen
-      let right_now := right there
-      let right_there (one : Found) : Bool := right (with_one chosen there one) one
-      let (next, changed) := (candidates.zip chosen).foldl (init := ([], false)) fun (next, changed) (several, one) =>
-        if right_now one then (next.concat one, changed) else match several.find? right_there with
-          | some better => (next.concat better, true)
-          | none => (next.concat one, changed)
-      if changed then settled fuel next else (candidates.zip next).filterMap fun (several, one) => if several.length = 1 ∨ right_now one then some one else none
-  let chosen := settled 10 (candidates.filterMap List.head?)
-  /- one may stand in the table again for a copy of its function, and be there once for each of several types: every place that is right is one of its -/
-  let made_word (key : String) : String := (key.splitOn " (").headD key
-  let made_for : Std.HashMap String (List String) := program.functions.foldr (init := {}) fun f there => let word := made_word f.key; if word.endsWith "λ" then there.insert word (f.key :: there.getD word []) else there
-  let there := seen chosen
-  let chosen := chosen.map fun (one : Found) =>
-    let others : List Found := (made_for.getD (made_word one.1.1) []).filter (· ≠ one.1.1) |>.flatMap fun other => (known one.1.1 (one.1.2.captured.map (·.1)) other).map fun (other : Found) =>
-      ((other.1.1, { other.1.2 with slots := [] }), none, other.2.2.filter (·.1 = one.1.1))
-    ((candidates.find? fun (several : List Found) => several.any (·.1.1 = one.1.1)).getD [] ++ others).foldl (init := one) fun (one other : Found) =>
-      if other.1.2.kept ≠ one.1.2.kept ∨ other.1.2.slots.all one.1.2.slots.contains ∧ other.1.2.owns.all one.1.2.owns.contains then one else
-        let both : Found := ((one.1.1, { one.1.2 with slots := one.1.2.slots ++ other.1.2.slots, owns := (one.1.2.owns ++ other.1.2.owns).eraseDups }), one.2.1, one.2.2 ++ other.2.2)
-        let (places, look) := with_one chosen there both
-        if look.closure_right places both.1.1 both.1.2 ∧ ((look.named one.1.1).filter fun (_, own, _) => own ∈ other.1.2.owns).all (look.entry_right places) then both else one
-  let (places, entries) := closed chosen
+  /- the functions as values, each with the code and the places that are right for it beside these entries -/
+  let chosen_among (all : List Entry) : List Found × Places × List Entry :=
+    let closed (chosen : List Found) : Places × List Entry :=
+      let standing : Std.HashMap Nat (List String) := chosen.foldr (init := {}) fun one there => if one.1.2.captured.isEmpty then one.1.2.slots.foldl (init := there) fun there slot => there.insert slot (one.1.1 :: there.getD slot []) else there
+      ({ places with closures := chosen.map (·.1), built := places.built ++ built_there.flatMap fun (slot, x) => (standing.getD slot []).map (.function ·, x), kinds := once_each (chosen.filterMap (·.2.1) ++ kinds_named) }, all ++ helpers ++ chosen.flatMap (·.2.2))
+    let seen (chosen : List Found) : Places × Looked := let (places, entries) := closed chosen; (places, tables entries)
+    let right (there : Places × Looked) (one : Found) : Bool := there.2.closure_right there.1 one.1.1 one.1.2
+    /- the same with one of them in the place of what stands under its key -/
+    let with_one (chosen : List Found) (there : Places × Looked) (one : Found) : Places × Looked :=
+      let gone := (chosen.filter (·.1.1 = one.1.1)).flatMap (·.2.2)
+      ({ there.1 with
+          closures := one.1 :: there.1.closures.filter (·.1 ≠ one.1.1)
+          built := (if one.1.2.captured.isEmpty then (built_there.filter (one.1.2.slots.contains ·.1)).map fun (_, x) => (.function one.1.1, x) else []) ++ there.1.built.filter fun (made, _) => match made with | .function key => key ≠ one.1.1 | _ => true
+          kinds := one.2.1.toList ++ there.1.kinds },
+        { there.2 with named := fun key => (there.2.named key).filter (fun entry => !gone.any fun old => old.1 = entry.1 && old.2.1.place = entry.2.1.place) ++ one.2.2.filter (·.1 = key) })
+    /- one that keeps another is right only beside the right one of that: as many rounds as change something -/
+    let rec settled (fuel : Nat) (chosen : List Found) : List Found := match fuel with
+      | 0 => chosen
+      | fuel + 1 =>
+        let there := seen chosen
+        let right_now := right there
+        let right_there (one : Found) : Bool := right (with_one chosen there one) one
+        let (next, changed) := (candidates.zip chosen).foldl (init := ([], false)) fun (next, changed) (several, one) =>
+          if right_now one then (next.concat one, changed) else match several.find? right_there with
+            | some better => (next.concat better, true)
+            | none => (next.concat one, changed)
+        if changed then settled fuel next else (candidates.zip next).filterMap fun (several, one) => if several.length = 1 ∨ right_now one then some one else none
+    let chosen := settled 10 (candidates.filterMap List.head?)
+    /- one may stand in the table again for a copy of its function, and be there once for each of several types: every place that is right is one of its -/
+    let made_word (key : String) : String := (key.splitOn " (").headD key
+    let made_for : Std.HashMap String (List String) := program.functions.foldr (init := {}) fun f there => let word := made_word f.key; if word.endsWith "λ" then there.insert word (f.key :: there.getD word []) else there
+    let there := seen chosen
+    let chosen := chosen.map fun (one : Found) =>
+      let others : List Found := (made_for.getD (made_word one.1.1) []).filter (· ≠ one.1.1) |>.flatMap fun other => (known one.1.1 (one.1.2.captured.map (·.1)) other).map fun (other : Found) =>
+        ((other.1.1, { other.1.2 with slots := [] }), none, other.2.2.filter (·.1 = one.1.1))
+      ((candidates.find? fun (several : List Found) => several.any (·.1.1 = one.1.1)).getD [] ++ others).foldl (init := one) fun (one other : Found) =>
+        if other.1.2.kept ≠ one.1.2.kept ∨ other.1.2.slots.all one.1.2.slots.contains ∧ other.1.2.owns.all one.1.2.owns.contains then one else
+          let both : Found := ((one.1.1, { one.1.2 with slots := one.1.2.slots ++ other.1.2.slots, owns := (one.1.2.owns ++ other.1.2.owns).eraseDups }), one.2.1, one.2.2 ++ other.2.2)
+          let (places, look) := with_one chosen there both
+          if look.closure_right places both.1.1 both.1.2 ∧ ((look.named one.1.1).filter fun (_, own, _) => own ∈ other.1.2.owns).all (look.entry_right places) then both else one
+    (chosen, closed chosen)
+  /- of several of one name one is another's: chosen again without the copies refused beside a right one -/
+  let (_, places_first, first) := chosen_among all
+  let look := tables first
+  let right := Std.HashSet.ofList ((first.filter (look.entry_right places_first)).map (·.1))
+  let (chosen, places, entries) := chosen_among (all.filter fun entry => !right.contains entry.1 || look.entry_right places_first entry)
   /- refused for its own code, not for a function it calls: no copy of it in the module is what its forms say -/
   let look := tables entries
   let (right, other) := entries.partition (look.entry_right places)
