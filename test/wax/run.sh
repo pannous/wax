@@ -250,6 +250,8 @@ in_turn() {
 	[ -z "$turn" ] || [ -z "${QUEUE_LOCK:-}" ] || run=("${QUEUE_LOCK[@]}" "$results/$turn.turn" "${run[@]}")
 	exec "${run[@]}"
 }
+# the names asked for that have no test file, TESTS_ABSENT: the other tests run and the run is red
+absent_named() { echo "no test of $TESTS_ABSENT, not run"; }
 # every test run in a job slot, niced (all_run <module or ""> <all: yes or no> <known: yes or no> <tests>), then the
 # summary written, compared with the baseline; a test waiting for its slot says so in its output
 all_run() {
@@ -260,10 +262,11 @@ all_run() {
 	for test in "$@"; do ended "$test"; done
 	summed "$@" >"$SUMMARY"
 	compared "$@" >>"$SUMMARY"; status=$?
+	[ -z "${TESTS_ABSENT:-}" ] || { absent_named >>"$SUMMARY"; status=1; }
 	cat "$SUMMARY"
 	[ "$all" = no ] || cp "$SUMMARY" "$FULL_SUMMARY"
 	[ "$record" = no ] || { known "$@"; return; }
-	# the run's exit status: 0 only when no check outside the baseline failed
+	# the run's exit status: 0 only when no check outside the baseline failed and every test asked for exists
 	return $status
 }
 
@@ -318,19 +321,24 @@ while [ $# -gt 0 ]; do
 	esac
 done
 # the tests named: each a path, or an area, its test programs test/test_<area>.wax and test_<area>_<part>.wax and
-# its scripts test/wax/test_<area>.wax, test_<area>_<part>.wax and test_<area>.sh; default all of them
+# its scripts test/wax/test_<area>.wax, test_<area>_<part>.wax and test_<area>.sh; default all of them. A name without a test
+# file stops none of the others (absent_named)
 programs="$(cd -P "$here/.." && pwd -P)"
 shopt -s nullglob
 tests=()
+absent=()
 named=" $* "
 for test in "$@"; do
 	case $test in
-		*/*) tests+=("$test") ;;
+		*/*) if [ -f "$test" ]; then tests+=("$test"); else absent+=("$test"); fi ;;
 		*) found=${#tests[@]}
 			for file in {"$programs","$here"}/test_"$test"{,_*}.wax "$here/test_$test.sh"; do [ -f "$file" ] && tests+=("$file"); done
-			[ ${#tests[@]} -gt "$found" ] || { echo "no test of $test" >&2; exit 2; } ;;
+			[ ${#tests[@]} -gt "$found" ] || absent+=("$test") ;;
 	esac
 done
+export TESTS_ABSENT="${absent[*]}"
+[ -z "$TESTS_ABSENT" ] || absent_named >&2
+[ $# = 0 ] || [ ${#tests[@]} -gt 0 ] || exit 2
 # each test once, though two areas name it, `subtype_lists subtype_lists_wanted`: two runs would write one output
 [ ${#tests[@]} -gt 0 ] && mapfile -t tests < <(printf '%s\n' "${tests[@]}" | awk '!seen[$0]++')
 if [ $# -gt 0 ]; then all=no; set -- "${tests[@]}"; else all=yes; set -- "$programs"/test_*.wax "$here"/test_*.wax "$here"/test_*.sh; fi
@@ -338,10 +346,9 @@ if [ $# -gt 0 ]; then all=no; set -- "${tests[@]}"; else all=yes; set -- "$progr
 if [ $all = no ] && [[ " $* " == *" $NATIVE_TEST "* && $named != *" $NATIVE_TEST "* ]] && native_unseen; then
 	echo "test_native.sh not run: nothing under ${NATIVE_SEEN[*]} changed since origin/main (a run of all tests runs it)"
 	mapfile -t tests < <(printf '%s\n' "$@" | grep -vxF "$NATIVE_TEST")
-	[ ${#tests[@]} -gt 0 ] || exit 0
+	[ ${#tests[@]} -gt 0 ] || exit $((${#absent[@]} > 0))
 	set -- "${tests[@]}"
 fi
-for test in "$@"; do [ -f "$test" ] || { echo "no test $test" >&2; exit 2; }; done
 mapfile -t ordered < <(longest_first "$@") && set -- "${ordered[@]}"
 mkdir -p "$results/wax"
 running=$(cat "$RUNNING" 2>/dev/null)

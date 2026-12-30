@@ -38,4 +38,20 @@ printf '%s\n' 'echo "✓ a check before the kill"' 'exit 137' >"$cut_short"
 check "a test the guard killed says after how long" "$(bash "$runner" all_run "" no no "$cut_short" >/dev/null; grep -ho 'ran to its end: got stopped after [0-9]* minutes' "$(dirname "$cut_short")/../test_cut_short.sh.txt")" "ran to its end: got stopped after 0 minutes"
 # the trial's output is no test's: left beside the tests' outputs, its red checks would count as the suite's
 rm -f "$(dirname "$cut_short")/../test_cut_short.sh.txt"
+# names without a test file among those asked for: the others run, the missing are named and the run is red; the runner in
+# a tree of its own beside a stand-in compiler, as a suite runs in this one
+stand_in="$(dirname "$cut_short")/tree"
+mkdir -p "$stand_in/test/wax" && cp "$runner" "$stand_in/test/wax/" && ln -sfn "$(cd "$(dirname "$guarded")" && pwd)" "$stand_in/scripts"
+echo 'wax=true; ran() { :; }; tools_built() { :; }' >"$stand_in/test/wax/compile.sh"
+echo 'echo "✓ a check of a test that exists"' >"$stand_in/test/wax/test_present.sh"
+# asked_for <names>: what a run of them says of its tests, and its status
+asked_for() { bash "$stand_in/test/wax/run.sh" --wait "$@" 2>/dev/null | grep -o '^wax tests: .* tests\|^no test of .*'; echo "status ${PIPESTATUS[0]}"; }
+check "a run asked for tests that do not exist runs the others, names the missing and is red" "$(asked_for absent present test/wax/test_gone.sh)" "wax tests: 1 ✓, 0 ✗, 0 ⊘ skipped in 1 tests
+no test of absent test/wax/test_gone.sh, not run
+status 1"
+check "a run of tests that all exist is green" "$(asked_for present)" "wax tests: 1 ✓, 0 ✗, 0 ⊘ skipped in 1 tests
+status 0"
+check "a run asked only for tests that do not exist runs none" "$(asked_for absent)" "status 2"
+touch "$stand_in/test/wax/test_native.sh"
+check "a run whose only test that exists is not needed is red for the missing one" "$(asked_for absent native)" "status 1"
 exit $((failures > 0))
