@@ -4,8 +4,9 @@
 # listed, and with --remove its worktree and its branch, local and remote, go, when the tree is clean and untouched for
 # a while; a fresh branch with no commit of its own is left alone. A branch whose oldest commit main lacks is older than
 # STALE_HOURS is stale: no branch stays unmerged longer. Listed with its count and age; with --remove its tip is kept
-# as the tag archive/<branch> on origin, then the branch goes, remote and local (its worktree too when untouched; a
-# worktree in use is reported overdue for its owner to land now). Branches due within WARN_HOURS are listed as due.
+# as the tag archive/<branch> on origin and the tag noted on the branch's cards, then the branch goes, remote and local
+# (its worktree too when untouched; a worktree in use is reported overdue for its owner to land now). The branches
+# archived so are one list at the end, for the supervisor's review. Branches due within WARN_HOURS are listed as due.
 # A cloud run's branch land-cloud-<name> and its claim are finished once cloud-results/<name> reports their very commit,
 # a report REPORT_HOURS after it was made, unless its branch still waits to land: listed, and with --remove they go,
 # a report kept as the tag archive/cloud-results/<name>.
@@ -94,9 +95,13 @@ done
 echo "stale (unmerged for $STALE_HOURS h or more, due within $WARN_HOURS h):"
 # the age of a branch's oldest commit main lacks, in hours: how long its work has waited unmerged
 waited() { local oldest; oldest=$(git cherry "$MAIN" "$1" 2>/dev/null | awk '/^\+/{print $2; exit}'); [ -n "$oldest" ] && echo $(( (now - $(git log -1 --format=%ct "$oldest")) / 3600 )); }
-# the tip kept on origin before the branch goes, under a name no earlier archive holds
-archived() { local tag="archive/${1#origin/}"; git rev-parse -q --verify "refs/tags/$tag" >/dev/null && tag="$tag-$(date +%m%d%H%M)"; git tag "$tag" "$1" && git push -q origin "refs/tags/$tag" >&2 && echo "$tag"; }
-git for-each-ref --format='%(refname:short)' refs/heads refs/remotes/origin |
+# the tip kept on origin before the branch goes, under a name no earlier archive of another tip holds
+archived() { local tag="archive/${1#origin/}"; [ "$(git rev-parse -q --verify "refs/tags/$tag^{commit}")" = "$(git rev-parse "$1")" ] && git push -q origin "refs/tags/$tag" >&2 && echo "$tag" && return; git rev-parse -q --verify "refs/tags/$tag" >/dev/null && tag="$tag-$(date +%m%d%H%M)"; git tag "$tag" "$1" && git push -q origin "refs/tags/$tag" >&2 && echo "$tag"; }
+# the keys of a branch's cards: those taken or handed off with it, or named like it
+cards_of() { jq -r --arg branch "$1" '.[] | select(.handoff_branch == $branch or .key == $branch) | .key' <<<"$board"; }
+# noted <branch> <tag> <count>: the tag written on each card of the branch, whose keys it prints; fails where a card takes no note
+noted() { local card cards; cards=$(cards_of "$1") || return 1; for card in $cards; do todo note "$card" "Branch $1 was archived with $3 commits not on main: tag $2" >&2 </dev/null || return 1; done; echo $cards; }
+board='' archived_unlanded=''
 while read -r ref; do
 	is_work "$ref" || continue
 	hours=$(waited "$ref") || continue
@@ -107,11 +112,16 @@ while read -r ref; do
 	tree=$(git worktree list --porcelain | awk -v b="refs/heads/$ref" '/^worktree /{t=$2} $0=="branch "b{print t}')
 	if [ -n "$tree" ] && { kept "$tree" || ! untouched "$tree"; }; then echo "  OVERDUE $ref  +$count  ${hours} h: worktree $tree in use, land it now"; continue; fi
 	tag=$(archived "$ref") || { echo "  kept $ref: archiving failed"; continue; }
+	if [[ $archived_unlanded != *" $tag "* ]]; then
+		[ -n "$board" ] || board=$(todo list --json </dev/null) || { board=''; echo "  the board cannot be read: no card names the archived branches"; }
+		cards=$(noted "${ref#origin/}" "$tag" "$count") || { echo "  kept $ref: $tag could not be noted on its card"; continue; }
+		archived_unlanded+="  ${ref#origin/}  +$count  $tag  ${cards:-no card}"$'\n'
+	fi
 	case $ref in
 		origin/*) git push -q origin --delete "${ref#origin/}" ;;
 		*) [ -n "$tree" ] && git worktree remove "$tree"; git branch -D "$ref" >/dev/null ;;
 	esac && echo "  removed $ref  +$count  ${hours} h, tip kept as $tag"
-done
+done < <(git for-each-ref --format='%(refname:short)' refs/heads refs/remotes/origin)
 
 echo "finished cloud runs:"
 # the commit a report says it tested, as short as it is written there
@@ -134,3 +144,6 @@ if [ ${#finished[@]} != 0 ]; then
 	[ -n "$remove" ] && { git push -q origin --delete "${finished[@]}" && did="removed " || did="NOT REMOVED "; }
 	printf "  $did%s\n" "${finished[@]}"
 fi
+
+echo "archived with commits not on main (review: land, hand on or drop):"
+printf '%s' "$archived_unlanded"

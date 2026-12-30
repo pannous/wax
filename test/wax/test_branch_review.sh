@@ -66,4 +66,16 @@ holds "a report of 3 days goes" gone cloud-results/land-cloud-landed
 holds "and is kept as a tag" git -C "$RUN/origin.git" show refs/tags/archive/cloud-results/land-cloud-landed:report.md
 holds "a report that stays gets no tag" test "$(git -C "$RUN/origin.git" tag | grep -c cloud-results)" = 1
 holds "but stays while its branch waits to land" on_origin cloud-results/land-cloud-local-only-2
+# a branch of a day, local and on origin, is archived once and listed with its tag
+printf 'forgotten example\n' > "$RUN/main/forgotten.wax"
+git -C "$RUN/main" switch -q -c forgotten
+git -C "$RUN/main" add forgotten.wax
+GIT_COMMITTER_DATE="$(($(date +%s) - 86400)) +0000" git -C "$RUN/main" commit -qm 'test: a forgotten example'
+git -C "$RUN/main" push -q origin forgotten
+git -C "$RUN/main" switch -q main
+(cd "$RUN/main" && bash "$SCANNER" --remove) > "$RUN/archived.txt"
+holds "a branch unmerged for a day goes" gone forgotten
+holds "its commit is kept as a tag" git -C "$RUN/origin.git" show refs/tags/archive/forgotten:forgotten.wax
+holds "one tag for its local and its remote copy" test "$(git -C "$RUN/origin.git" tag | grep -c forgotten)" = 1
+holds "the list at the end names it once, with its tag" test "$(sed -n '/^archived with commits/,$p' "$RUN/archived.txt" | grep -c '^  forgotten  +1  archive/forgotten  ')" = 1
 printf 'fixtures retained in %s\n' "$RUN"
