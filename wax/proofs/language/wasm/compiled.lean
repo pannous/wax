@@ -144,22 +144,27 @@ def computed (operation : String) (values : List Value) : Option Value :=
     | .value (.truth yes) => some (.truth yes)
     | _ => none
   else none
-/-- The number of a form made of numbers alone, or its text, its names' values and the functions it calls known. -/
-def numbered (m : Module) : Nat → List (String × Value) → Form → Option Value
-  | _, _, .number n => some (.int n)
-  | _, _, .text t => some (.text t)
-  | _, known, .name key => known.lookup key
-  | fuel + 1, known, .prim operation forms => match forms.mapM (numbered m fuel known) with
+/-- The number of a form made of numbers alone, or its text, its names' values and the functions it calls known; the body of such a function may give its `own`
+    names values. -/
+def numbered (m : Module) : (own : Bool) → Nat → List (String × Value) → Form → Option Value
+  | _, _, _, .number n => some (.int n)
+  | _, _, _, .text t => some (.text t)
+  | _, _, known, .name key => known.lookup key
+  | _, fuel + 1, known, .prim operation forms => match forms.mapM (numbered m false fuel known) with
     | some values => computed operation values
     | none => none
-  | fuel + 1, known, .choose condition yes no => match numbered m fuel known condition with
-    | some (.truth true) => numbered m fuel known yes
-    | some (.truth false) => numbered m fuel known no
+  | own, fuel + 1, known, .choose condition yes no => match numbered m false fuel known condition with
+    | some (.truth true) => numbered m own fuel known yes
+    | some (.truth false) => numbered m own fuel known no
     | _ => none
-  | fuel + 1, known, .call key forms => match m.defined key, forms.mapM (numbered m fuel known) with
-    | some ⟨_, parameters, body⟩, some values => if parameters.length = values.length then numbered m fuel (parameters.zip values) body else none
+  | _, fuel + 1, known, .call key forms => match m.defined key, forms.mapM (numbered m false fuel known) with
+    | some ⟨_, parameters, body⟩, some values => if parameters.length = values.length then numbered m true fuel (parameters.zip values) body else none
     | _, _ => none
-  | _, _, _ => none
+  | true, fuel + 1, known, .block [form] => numbered m true fuel known form
+  | true, fuel + 1, known, .block (.set key form :: next :: forms) => match numbered m false fuel known form with
+    | some value => numbered m true fuel ((key, value) :: known) (.block (next :: forms))
+    | none => none
+  | _, _, _, _ => none
 
 /-- What a constant is: a text, or a number. -/
 def kept_type : Value → Ty
@@ -205,7 +210,7 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | fitted : Ty.all_fit types more → Compiled m size gives last labels slots forms types code after → Compiled m size gives last labels slots forms more code after
   | constant : m.constant key = some form → Compiled m size gives false labels slots [form] [type] code slots → Compiled m size gives last labels slots [.call key []] [type] code slots
   /-- a constant kept where it was computed first -/
-  | kept {result : Option valtype} : keep ∈ m.kept → numbered m fuel [] form = some keep.value → result.toList.length = 1 → Compiled m size gives false (.arm :: labels) slots [form] [kept_type keep.value] code after →
+  | kept {result : Option valtype} : keep ∈ m.kept → numbered m false fuel [] form = some keep.value → result.toList.length = 1 → Compiled m size gives false (.arm :: labels) slots [form] [kept_type keep.value] code after →
       Compiled m size gives last labels slots [form] [kept_type keep.value] (kept_code keep.held keep.filled result code) slots
   /-- a variable every function reads and writes, and a constant that holds more than a number -/
   | shared : m.shared.lookup key = some sharing → Compiled m size gives last labels slots [.shared key] [sharing.type] [.GLOBAL_GET sharing.held] slots
@@ -368,8 +373,8 @@ inductive Compiled (m : Module) (size : Nat) (gives : Ty) : (last : Bool) → Li
   | unmeant : Compiled m size gives false labels slots forms types code after → operation ∈ Language.Forms.unmeant → Compiled m size gives last labels slots [.prim operation forms] [type] (code ++ more) after
   /-- whatever its code: nothing is said of the form -/
   | silent : Language.Forms.silent m.defined fuel (fun key => (slots.lookup (.own key)).isSome) form = true → Compiled m size gives last labels slots [form] [.never] code slots
-  /-- what a form asks for first never gives its value: the rest of its code is not reached -/
-  | fell {asked others : List Form} : Compiled m size gives false labels slots asked types code between → types.any Ty.empty = true → form.operands = asked ++ others → Compiled m size gives last labels slots [form] [.never] (code ++ more) slots
+  /-- what a form asks for first, a tag or a count pushed before or not, never gives its value: the rest of its code is not reached -/
+  | fell {asked others : List Form} (front : Option u32) : Compiled m size gives false labels slots asked types code between → types.any Ty.empty = true → form.operands = asked ++ others → Compiled m size gives last labels slots [form] [.never] (front.toList.map (.CONST ∘ .I32) ++ (code ++ more)) slots
   /-- a function of the host's the program names itself: nothing is said of what it does -/
   | foreign : Compiled m size gives false labels slots forms types code after → Compiled m size gives last labels slots [.prim "foreign" (.text library :: .text word :: forms)] [.narrow] (code ++ more) after
   /-- an operation a function of the module does -/

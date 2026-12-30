@@ -577,8 +577,10 @@ where
         | _, _, _ => none
       | _ => none
 
-/-- The type of what a form gives, where the form says it itself; `cased` is the enum of a case. -/
-def madeBy (named cased : String → Option Ty) : Language.Forms.Form → Option Ty
+/-- The type of what a form gives, where the form says it itself; `cased` is the enum of a case, `shared` the type of a variable every function shares. -/
+partial def madeBy (named cased : String → Option Ty) (shared : String → Option Ty := fun _ => none) : Language.Forms.Form → Option Ty
+  | .shared key => shared key
+  | .listed forms => (forms.findSome? (madeBy named cased shared)).map .list
   | .call key _ => (headed key).bind fun (_, _, gives) => named gives
   | .record word _ _ => some (.record word)
   | .case word _ => cased word
@@ -599,11 +601,7 @@ partial def wantedIn (program : Program) (places : Places) (named : String → O
     | .list item => .list item :: parts item
     | .optional item => .optional item :: parts item
     | type => [type]
-  /- what a list is made of, where an item says it -/
-  let rec made : Language.Forms.Form → Option Ty
-    | .shared key => (places.shared.lookup key).map (·.type)
-    | .listed forms => (forms.findSome? made).map .list
-    | form => madeBy named (fun word => (places.cases.lookup word).map fun made => .enum made.enum) form
+  let made := madeBy named (fun word => (places.cases.lookup word).map fun made => .enum made.enum) fun key => (places.shared.lookup key).map (·.type)
   let rec there : Language.Forms.Form → List Ty
     | .set _ value | .give value | .get value _ | .share _ value | .kept _ value => there value
     | .count _ limit body => there limit ++ there body
@@ -863,6 +861,8 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
     (m.funcs.zipIdx.filter fun (f, _) => all_alike (unwrapped_code root made) f.body).map fun (f, at_) => (caseUnwrapped, ⟨UInt32.ofNat (at_ + taken), [.enum made.enum], .enum made.enum⟩, f)
   /- a list of numbers of any kind is read as one of ints that may be missing, and has a struct of its own -/
   let lists := (lists.filter fun (name, _) => itemsNamed name ≠ some "number").filterMap fun (name, made) => (named name).bind fun type => match type.owned with | .list item => some (item, made) | _ => none
+  /- the cases of all enums stand in lists of one struct, one no name says as well -/
+  let lists := lists ++ (lists.find? (·.1 matches .enum _)).toList.flatMap fun (_, made) => (enums.filter fun enum => lists.all (·.1 ≠ .enum enum)).map (.enum ·, made)
   let refusals := [(itemRead, noSuchItem), (itemPopped, noItemLeft)].flatMap fun (wanted, said) => ((helpers.reverse.filterMap fun (operation, _, f) => if operation = wanted then f.body.findSome? fun | .IF _ code _ => some code | _ => none else none).eraseDupsBy all_alike).map (said, ·)
   let literals := (literalsOf m).reverse
   let large := once_each (program.functions.flatMap fun f => (formsIn f.body).filterMap fun | .number n => if Language.Words.Small n then none else some n | _ => none)
@@ -871,7 +871,7 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
   /- the constants computed once: a function of no parameters that asks a global whether another holds its number -/
   let tables := tables program
   let known := (tables []).module places
-  let places : Places := { places with kept := program.functions.flatMap fun f => match numbered known 100 [] f.body with
+  let places : Places := { places with kept := program.functions.flatMap fun f => match numbered known true 100 [] f.body with
     | some (.truth _) => []
     | some value => (named_so (inForms f.key)).filterMap fun place => do
       match (← funcs[place - taken]?).body with
@@ -1016,20 +1016,24 @@ elab_rules : command | `(compiled_functions $name $file $[with $library]? $[of $
           if right_now one then (next.concat one, changed) else match several.find? right_there with
             | some better => (next.concat better, true)
             | none => (next.concat one, changed)
-        if changed then settled fuel next else (candidates.zip next).filterMap fun (several, one) => if several.length = 1 ∨ right_now one then some one else none
-    let chosen := settled 10 (candidates.filterMap List.head?)
+        if changed then settled fuel next else next
     /- one may stand in the table again for a copy of its function, and be there once for each of several types: every place that is right is one of its -/
     let made_word (key : String) : String := (key.splitOn " (").headD key
     let made_for : Std.HashMap String (List String) := program.functions.foldr (init := {}) fun f there => let word := made_word f.key; if word.endsWith "λ" then there.insert word (f.key :: there.getD word []) else there
+    let widened (chosen : List Found) : List Found :=
+      let there := seen chosen
+      chosen.map fun (one : Found) =>
+        let others : List Found := (made_for.getD (made_word one.1.1) []).filter (· ≠ one.1.1) |>.flatMap fun other => (known one.1.1 (one.1.2.captured.map (·.1)) other).map fun (other : Found) =>
+          ((other.1.1, { other.1.2 with slots := [] }), none, other.2.2.filter (·.1 = one.1.1))
+        ((candidates.find? fun (several : List Found) => several.any (·.1.1 = one.1.1)).getD [] ++ others).foldl (init := one) fun (one other : Found) =>
+          if other.1.2.kept ≠ one.1.2.kept ∨ other.1.2.slots.all one.1.2.slots.contains ∧ other.1.2.owns.all one.1.2.owns.contains then one else
+            let both : Found := ((one.1.1, { one.1.2 with slots := one.1.2.slots ++ other.1.2.slots, owns := (one.1.2.owns ++ other.1.2.owns).eraseDups }), one.2.1, one.2.2 ++ other.2.2)
+            let (places, look) := with_one chosen there both
+            if look.closure_right places both.1.1 both.1.2 ∧ ((look.named one.1.1).filter fun (_, own, _) => own ∈ other.1.2.owns).all (look.entry_right places) then both else one
+    /- one that keeps another in a place of its copy is right only beside all places of that; what is right in none goes -/
+    let chosen := (widened ∘ settled 10 ∘ widened ∘ settled 10) (candidates.filterMap List.head?)
     let there := seen chosen
-    let chosen := chosen.map fun (one : Found) =>
-      let others : List Found := (made_for.getD (made_word one.1.1) []).filter (· ≠ one.1.1) |>.flatMap fun other => (known one.1.1 (one.1.2.captured.map (·.1)) other).map fun (other : Found) =>
-        ((other.1.1, { other.1.2 with slots := [] }), none, other.2.2.filter (·.1 = one.1.1))
-      ((candidates.find? fun (several : List Found) => several.any (·.1.1 = one.1.1)).getD [] ++ others).foldl (init := one) fun (one other : Found) =>
-        if other.1.2.kept ≠ one.1.2.kept ∨ other.1.2.slots.all one.1.2.slots.contains ∧ other.1.2.owns.all one.1.2.owns.contains then one else
-          let both : Found := ((one.1.1, { one.1.2 with slots := one.1.2.slots ++ other.1.2.slots, owns := (one.1.2.owns ++ other.1.2.owns).eraseDups }), one.2.1, one.2.2 ++ other.2.2)
-          let (places, look) := with_one chosen there both
-          if look.closure_right places both.1.1 both.1.2 ∧ ((look.named one.1.1).filter fun (_, own, _) => own ∈ other.1.2.owns).all (look.entry_right places) then both else one
+    let chosen := (candidates.zip chosen).filterMap fun (several, one) => if several.length = 1 ∨ right there one then some one else none
     (chosen, closed chosen)
   /- of several of one name one is another's: chosen again without the copies refused beside a right one -/
   let (_, places_first, first) := chosen_among all
