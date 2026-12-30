@@ -35,9 +35,12 @@ library_carried(folder: text, program: text) as list<text> := if is_library(fold
 # The wax folder's folders the files the library carries come from
 CARRIED_FOLDERS := ["types", "kernel"]
 /* A program whose library is the held module uses a file that module carries, `use "types/host.wax"`, as the module
-   carries it, never a second time from its source: one class of its classes, and nothing of it compiled again. */
-library_files_placed(language: Language, folder: text, types: Module) := for held in used_modules(language, types.code) {
-	for source in CARRIED_FOLDERS { placed_files[in_folder(folder, "${source}/${file_name(held.file)}")] = held.file }
+   carries it, never a second time from its source: one class of its classes, and nothing of it compiled again. The
+   folder is named from the root: by a shorter name it would stand for each folder of that name. */
+library_files_placed(language: Language, folder: text, types: Module) := if folder.starts_with("/") {
+	for held in used_modules(language, types.code) {
+		for source in CARRIED_FOLDERS { placed_files[in_folder(folder, "${source}/${file_name(held.file)}")] = held.file }
+	}
 }
 /* A program shares its raise tag with the compiled library, which defines its tag even when it raises nothing, when it
    reads that library or, carrying the library's source itself, calls a compiled module. The program can then catch a
