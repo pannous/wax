@@ -68,9 +68,7 @@ sees_through(case: Node) as bool := text(case) != META_CASE and record_name(enum
 parts_asked(case: Node, parts: list<Node>) as list<Node> := parts + case_fields(case_declaring(records, case))[#parts ..].map(field => Symbol(WILDCARD))
 case_pattern(case: Node, parts: list<Node>) as text? := {
 	if sees_through(case) { return ø }
-	read = parts_asked(case, parts).map(pattern_lean)
-	if read.any(part => part == ø) { return ø }
-	".case ${word(case)} ${bracketed(read.compact())}"
+	".case ${word(case)} ${bracketed(all_given(parts_asked(case, parts).map(pattern_lean)) ?? return ø)}"
 }
 # a pattern that asks for items of a list or looks inside a Node's Meta; ø where it asks for more than that
 sieve_lean(pattern: Node) as text? := {
@@ -158,10 +156,10 @@ form_lean(form: Node) as text := match form {
 	Key(head, Op.None, List(items, Curly, separator)) => {
 		/* the parts are found in the order the class declares them, however the program writes them */
 		record = record_built(type_term(head))
-		order = fields_of(record).map(field => text(declared_name(field)))
-		parts = order.flat_map(name => items.filter(item => text(declared_name(item)) == name))
+		order = fields_of(record).map(field => name_text(field))
+		parts = order.flat_map(name => items.filter(item => name_text(item) == name))
 		if #parts != #items { raise("${class_word(record)} is built with a field it does not declare") }
-		".record ${quoted(class_word(record))} ${bracketed(parts.map(part => quoted(text(declared_name(part)))))} ${listed(parts.map(part => match part { Key(name, Op.Colon, value) => value; _ => part }))}"
+		".record ${quoted(class_word(record))} ${bracketed(parts.map(part => quoted(name_text(part))))} ${listed(parts.map(part => match part { Key(name, Op.Colon, value) => value; _ => part }))}"
 	}
 	Call(called, arguments) => if called is symbol and is_case(called) then ".case ${word(called)} ${listed(arguments)}" else call_lean(called, arguments)
 	If(condition, then_part, else_part) => ".choose ${part(condition)} ${part(then_part)} ${part(else_part)}"
@@ -256,7 +254,7 @@ map_word(type: Term) as text := {
 # A class as its `.record` forms name it: its fields, its instances' tag and the fields' types.
 class_lean(record: Record) as text := {
 	fields = fields_of(record)
-	"⟨${quoted(class_word(record))}, ${bracketed(fields.map(field => quoted(text(declared_name(field)))))}, ${class_tag(record)}, ${bracketed(fields.map(field => quoted(type_text(field_declared(field, record), yes))))}⟩"
+	"⟨${quoted(class_word(record))}, ${bracketed(fields.map(field => quoted(name_text(field))))}, ${class_tag(record)}, ${bracketed(fields.map(field => quoted(type_text(field_declared(field, record), yes))))}⟩"
 }
 
 wax_folder = args#1
