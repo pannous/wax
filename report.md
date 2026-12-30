@@ -1,3 +1,5 @@
+INCOMPLETE: native (asked, skipped by run.sh as unchanged since origin/main)
+
 # Cloud landing suite: land-cloud-retyped-hint
 
 ## Setup warnings
