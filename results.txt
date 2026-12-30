@@ -1,0 +1,976 @@
+✓ the texts of any values are texts where a class gives its own without a result type
+✓ each any value is shown by its own text
+✓ a function beside an any value leaves out the definition that takes a number
+✓ a number beside an any value leaves out the definition that takes a function
+✓ each on an any value gives the function's results
+✓ each on an any value runs a function that gives nothing
+— took 1 s
+— ran to its end
+✓ a float made into an int is cut, written either way: int(2.7)
+✓ a float made into an int is cut, written either way: 2.7 as int
+✓ a bool made from a text is read from it: bool("no")
+✓ a bool made from a text is read from it: bool("0")
+✓ a bool made from a text is read from it: bool("yes")
+✓ a bool made from any other value is its test: bool([])
+✓ a bool made from any other value is its test: bool(3)
+✓ a condition tests a text, it does not read it
+✓ a copy is a list of its own: #a
+✓ a copy is a list of its own: #b
+✓ an instance whose class says nothing counts as yes
+✓ a range where a list is wanted
+✓ a text and a number join: "a" + 3
+✓ a text and a number join: "x·" + 12
+✓ an atom where a Node is wanted is its case, in assignments, arguments and arms
+✓ a text of one character is that character
+✓ an instance made from a map, each field made into its type
+✓ a word with several results gives the one that is wanted
+✓ a class says when it is empty, and every test follows: if empty_bag then "full" else "empty"
+✓ a class says when it is empty, and every test follows: if full_bag then "full" else "empty"
+✓ a class says when it is empty, and every test follows: if empty_bag is empty then "empty" else "full"
+✓ a class says when it is empty, and every test follows: if not full_bag then "empty" else "full"
+✓ an any holding a character is a text
+✓ a constant list of one-letter texts is a list of texts inside a function
+✓ an any holding an instance is that instance with as
+✓ a number holding an int is that int with as
+✓ a bool counts as 1 or 0 in arithmetic
+✓ a bool is still a bool
+✓ an any holding a range is a list of its numbers
+✓ a computed any holding a range reads as its list
+✓ a written character is a subtype of text where one is wanted
+✓ a written character is a subtype of a subtype of text where one is wanted
+✓ an i32 is read as an int where an int is wanted
+✓ an int is made an i32 by its maker
+✓ an int too big for an i32 raises as it is made one
+✓ an int is made an i32 in a choice on a bound as large as the word's
+✓ an int is made an i32 in a choice on its equality with a number as large as the word's
+✓ an int is read as a float where a float is wanted
+✓ a list of chars as a list of texts is each char's text
+✓ a list of ints as a list of floats is each int's float
+✓ a list of ints as a list of a subtype is checked and copied
+✓ an empty list as a list of texts is an empty list
+✓ an any holding ints as a list of a subtype fits
+✓ an empty list as a list of anys is an empty list
+✓ a list of numbers is a list of anys where one is wanted
+✓ an any's items made numbers are the list of numbers a function gives
+✓ as takes the other spellings of list of int, int[] and [int]
+✓ a range as list, in a typed name and as a result
+✓ a list of texts is given where a list of ints or texts is wanted
+✓ an int tested not to be 0 and a nat are read as floats where a float is wanted
+✓ a missing value taken as a map raises where it is taken
+✓ a missing value taken as an optional map is missing
+✓ a map held as any is taken as an optional map
+— took 2 s
+— ran to its end
+hint: /home/user/wax/test/test_conversion_page.wax line 51:46: write cast for as!
+hint: /home/user/wax/test/test_conversion_page.wax line 26:32: text here calls the function: the nearer text is a text: number_shown(text: text) := (3 as text) + text
+hint: /home/user/wax/test/test_conversion_page.wax line 49:14: the nearer cast does not take (int) as it is, so this calls the other:
+  cast(n: int) as Channel, line 47 of test_conversion_page.wax
+  cast(n: int) as byte, line 400 of types.wasm: kept: byte = cast(300)
+✓ an int fits where a number is wanted
+✓ a T fits where a T? is wanted
+✓ everything fits where an any is wanted
+✓ an empty list is a list of what is wanted
+✓ an item of a bare list is checked, then plain again
+✓ a list<int> is repacked where a list is wanted
+✓ a range is a list of its numbers
+✓ text made from a number
+✓ a list made from a range
+✓ an int read from a text
+✓ a float read from a text
+✓ a class adds its own making
+✓ as reads the type, beside a variable of its name
+✓ is beside that variable compares with it
+✓ a machine word is a type to convert to, too
+✓ a type written with a condition or as a union converts too
+✓ as takes an enum whose name is another enum's case
+✓ a | between numbers is no type
+✓ an int that is an i32 keeps its own arithmetic
+✓ cast forces a value by the wanted type's lossy rule: an int wraps into a byte
+✓ cast wraps an int into an i32: 2^40
+✓ cast wraps an int into an i32: 2^31
+✓ cast wraps 2^63 into an i64
+✓ cast wraps a negative int into a byte
+✓ cast forces each item of a list
+✓ a type declares its own lossy rule: a channel stops at its limit
+✓ the wanted type chooses the rule cast calls
+✓ as! is another spelling of cast
+✓ a variable may be named cast, before a block too
+— took 1 s
+— ran to its end
+✓ a list of ints is repacked as bytes, the same items
+✓ an int is made an i32 as written
+✓ an int too big for an i32 raises under as, as its maker does
+✓ 2^63 as an i64 raises, an error that can be caught
+✓ an any as a list of anys keeps the checked cast
+— took 0 s
+— ran to its end
+✓ a list's item by its place
+✓ a list's size
+✓ a list of texts
+✓ an item set anew
+✓ a list given to a function
+✓ a list's type in words
+✓ an item by its index, from 0
+✓ an item set by its index
+✓ a list of any items counted
+✓ for over a list of texts
+✓ a compound assignment to a list position
+✓ two lists joined: #joined
+✓ two lists joined: joined#3
+✓ a map written as data, read by its key
+✓ a map's value set by its key, a new key added
+✓ an item counted from 0 is a place
+✓ a text's character counted from 0
+✓ a map with text keys, one letter long too
+✓ a list grows in place, every name holding it sees the items
+✓ the last item taken off a list: popping.pop()
+✓ the last item taken off a list: #popping
+✓ a slice of a list, a new list of its items
+✓ a map's keys, a new list that leaves the map as it was
+✓ a map's keys in the order set, and whether it has a key
+✓ a map's entry removed, the others kept in their order
+✓ remove takes a key out of a map
+✓ an entry set by a key a call gives
+✓ an empty map takes entries of any type
+✓ an empty map of the type its place wants
+✓ an instance written without a field takes the field's default
+✓ a field whose default is ø may be left out
+✓ a map's own word read as its part is that word, any other name its entry: M.keys#2 + "z"
+✓ a map's own word read as its part is that word, any other name its entry: worded.name + worded.title
+✓ an instance made from a map, each field made into its type
+✓ an item's own index takes the item first, as a part's does
+✓ a map's values, a new list in the order their keys were set
+✓ a bare map takes any map: key_count({"a": 1})
+✓ a bare map takes any map: key_count({"b": "x", "c": "y"})
+✓ a map of any values holds a map and a list
+✓ get gives a key's value, ø for a missing key
+✓ a key in a map
+✓ a map shown as text
+✓ maps with the same entries are equal: {"k": 1} == {"k": 1}
+✓ maps with the same entries are equal: {a: 1, b: 2} == {b: 2, a: 1}
+✓ maps with the same entries are equal: {a: 1} == {a: 2}
+✓ maps with the same entries are equal: {a: 1} != {a: 1, b: 2}
+✓ a map of thousands of int keys reads each back: squares[2999]
+✓ a map of int keys reads a negative key: squares[-7]
+✓ a map of int keys after a removal: squares.has(-7)
+✓ a map of int keys after a removal keeps the others: squares[-6]
+✓ a word in data is a symbol: data [red green blue]
+✓ data keeps a call as a list
+✓ an item of a list written as data: colors#1
+✓ a loop goes through a list written as data
+✓ a word as data is counted by its characters: #(data cube)
+— took 154 s
+— ran to its end
+✓ braces, brackets and round brackets of spaced values denote the same list
+✓ a tag no class names is data: its entries read by key
+✓ a tag shows as written
+✓ a tag written inside a tag is read by its name
+✓ a map inside a map is read by its keys
+✓ data names its own node sideways
+✓ data naming a node it stands in holds a cycle
+✓ data holding a cycle shows its back reference by name
+✓ a name of several nodes of the data is the list of them
+✓ that list holds the very nodes
+✓ nodes separated by spaces name each other as nodes with commas do
+✓ nodes separated by spaces are the list of them
+— took 1 s
+— ran to its end
+✓ parse gives the node data gives
+✓ the node words read parsed data
+✓ a text that does not parse is an error try catches
+✓ quoted code remembers its line
+✓ quoted code remembers its column
+— took 129 s
+— ran to its end
+hint: /home/user/wax/test/test_dynamic.wax line 113:1: unused pure function value: held_any([1, 2])
+✓ items of two types make a list of anything
+✓ a known and an unknown value choose the same definition: describe(3)
+✓ a known and an unknown value choose the same definition: describe(xs#2)
+✓ an unknown value chooses by what it is
+✓ an operator of two unknown values
+✓ a list of anything fits a parameter typed list
+✓ a field read on an unknown value
+✓ an unknown value given to a typed name is checked there
+✓ an unknown value beside a known one chooses by both: e == 2.5
+✓ an unknown value beside a known one chooses by both: e == 3.5
+✓ an any tells a map, a list and a text apart, whatever their item types: kinds({"a": 1})
+✓ an any tells a map, a list and a text apart, whatever their item types: kinds({"a": "b"})
+✓ an any tells a map, a list and a text apart, whatever their item types: kinds([1])
+✓ an any tells a map, a list and a text apart, whatever their item types: kinds("st")
+✓ an any tells a map, a list and a text apart, whatever their item types: kinds(2)
+✓ a one-character text an any holds is a text
+✓ a value read from maps held as any, a yes/no's map and a character's
+✓ two anys holding one character are equal
+✓ two lists anys hold are equal by their items
+✓ two instances anys hold are equal by their fields
+✓ two instances of classes of one shape anys hold differ
+✓ lists holding lists compare item by item
+✓ an any read from a map compared with no
+✓ an any found a list by is reaches the list's words: any
+✓ an any found a list by is has a count
+✓ a value read from maps held as any, whatever the maps' value types
+✓ a block giving a class value or an item where any is wanted, through functions calling each other
+✓ an item an any holds is added to the list an any holds
+✓ a list and a map anys hold are read by a place or key an any holds
+✓ an entry anys hold is written to the map an any holds
+✓ a map an any holds is read by its whole-number key
+✓ a map an any holds is written by its whole-number key
+✓ two unknown values, lists or texts, given to a generic definition
+✓ a map of texts is written and read by a key an any holds
+✓ an int is written into a map of ints by a key an any holds
+✓ a list of ints is changed by an item and a place an any holds
+✓ a function is mapped over a list of maps an any holds
+✓ a list of maps an any holds is filtered
+✓ the keys of an any found a map
+✓ the count of an any found a list
+✓ an any is a text after a guard against every other type
+✓ two anys are ints after one guard
+✓ an any is of the enum or class its value was made of
+✓ an any gives its value only as the class it was made of
+✓ a list of ints takes the ints an any holds, however they are put in
+✓ a text an any holds is put in no list of ints
+✓ an int an any holds is a float where one is wanted, a text never
+✓ a list added to a list of ints gives it the ints its anys hold, never a text read as one
+✓ a list of anys is given as a list of ints where each holds one
+✓ a list of anys as a list of floats takes the ints they hold as floats, and no text
+✓ a list of floats takes the int an any holds as a float
+✓ an any holding a case shows the case of its own enum
+✓ a list of anys shows the cases it holds
+✓ a map of anys shows the cases it holds
+✓ an any holding a case takes the function for enums
+✓ an any holding a list is converted to a list of ints
+✓ a list converted from an any grows apart from it
+✓ a list an any holds is converted to a subtype's by its condition
+✓ a list of ints as a list of floats holds floats
+— took 6 s
+— ran to its end
+✓ texts held as any sort
+✓ an any found a map by is reaches the map's words: keys
+— took 2 s
+— ran to its end
+✓ a value given to a global is the program's value
+✓ a global read back
+✓ a function gives back its parameter
+✓ a function's local
+✓ a function sees a global set before its call
+✓ round brackets group one value
+✓ round brackets around statements run them in order
+✓ a function value passed and called twice
+✓ a function value reads its function's parameter
+✓ a function value made by a function value keeps what both read
+✓ one function value called with an int and a text
+✓ a function value of two parameters
+✓ the list words take function values: [1, 2].all(x => x < limit)
+✓ the list words take function values: [1, 5].any(x => x > limit)
+✓ the list words take function values: ["a", "b"].contains("c")
+✓ the list words take function values: [4, 5].contains(5)
+✓ a call before its function's definition line
+✓ a function's name passed as a value: apply(inc, 2)
+✓ a function's name passed as a value: named_inc(named_inc(5))
+✓ the list words take a function's name: [1, 2].all(is_small)
+✓ the list words take a function's name: [4, 5].any(is_small)
+✓ a call of the value another call gives: adder(2)(40)
+✓ a call of the value another call gives: (x => x * 3)(5)
+✓ a parameter of a function type takes a function value, its letters bound by typing the value's function
+✓ a constant's name is its value: n + 1
+✓ a constant's name is its value: doubled(n)
+✓ a return given as an argument
+✓ a function calls itself
+✓ a parameter's default
+✓ a library's function with a default is given to map
+✓ and the program's own, its default taken
+✓ where a place may hand over a number too, the default stays
+✓ and a function that takes both is handed both
+✓ an uncalled function of a bare list
+✓ named arguments
+✓ a parameter's default names a value of the program
+✓ a field's default is a case of an enum
+✓ a generic function's instance chooses the overload its types make most specific: map<text, V> over map<K, V>: keys_named(text_key, text_keyed)
+✓ a generic function's instance chooses the overload its types make most specific: map<text, V> over map<K, V>: keys_named(1, int_keyed)
+✓ a function giving an int or a text fits a function giving any: text(run_any(x => 1, 3))
+✓ a function giving an int or a text fits a function giving any: text(run_any(x => "a ${x}", 3))
+✓ a function giving an int or a text fits a function giving any: text(apply_any(inc_one, 3))
+✓ a named function given to a map entry or a variable of a function type: shouts["a"]("x")
+✓ a named function given to a map entry or a variable of a function type: shout_held("y")
+✓ a lambda held in a class's field, called through the field: Acting(x => x + 1).act(2)
+✓ a lambda held in a class's field, called through the field: Acting(x => x + step).act(2)
+✓ a lambda giving an int, passed on into a field of a function giving any
+✓ a function value read from a map, called twice through a parameter: twice_typed(steps["one"], 3)
+✓ a function value read from a map, called twice through a parameter: twice_typed(steps["ten"], 3)
+✓ a list of function values, each called through the list: growing[0](3)
+✓ a list of function values, each called through the list: growing[1](3)
+✓ a function value chosen by if
+✓ function values capturing a variable, called through their list
+✓ a value of the list given to a written function type
+✓ an overloaded name as a value takes the definition its function type wants
+✓ a function taking any is a value where a narrower parameter is wanted
+✓ a function value's parameter takes the wanted one widened
+✓ a variable given a second function value
+✓ function values called through a loop over their list
+✓ Function arguments don't need commas
+✓ Function arguments spread if no list overload defined
+✓ a method read without parentheses takes its receiver as a call does
+✓ a lambda added to a list of functions takes the list's function type
+✓ letters only function values bind are bound by their signatures
+✓ a function whose bare return stands beside an assignment at its end runs
+✓ a lambda goes to the overload taking as many parameters as it does
+✓ a map written out goes to the overload taking a map of any values
+hi
+hi
+✓ a function written to give ø drops its last value, its bare return beside it
+✓ a function that gives nothing fits a function type's result letter
+✓ a program's own type hides the library's of its name, in library code too
+✓ one-character literals read as texts beside the texts a letter is bound to
+✓ a held list of characters reads as texts where texts are wanted
+✓ a lambda adding to a list fits an any-result parameter
+✓ a lambda added to a list of a function type, then called
+✓ lambdas giving nothing joined to a list of () -> any, then called
+✓ a closure that gives nothing fits a list of functions giving ø
+ring
+bell
+✓ a lambda or a function that gives nothing is held by a name of a function type giving ø
+✓ a function calling itself in last place runs a million deep
+✓ two functions calling each other in last place run a million deep
+✓ a parameter named like its type is its value, the word in a type's place its type
+✓ a list settled as texts earlier meets one-character literals beside it
+✓ a map of any settled earlier takes a value of another type at a key
+✓ a function value calling a function that gives number fits a function giving any
+✓ a capturing function value of no parameters fits a parameter of the bare function type
+✓ a type's name is a function's too
+✓ a field holding a function is called though the library has a word of its name
+✓ a melody on an any is measured beside a list of songs
+✓ a melody holding a chord on an any is measured, its length asked for inside itself
+✓ a list of any is no list of functions or ints where another function takes any
+✓ a parameter's default calls a library's word
+✓ a function may have the name of a type that takes a value, word(64)
+✓ a function that calls itself gives what its other arms give
+✓ its result may be a float
+✓ its result may be a text
+✓ a value followed by a test's name is that test
+✓ not before a test or a call denies it
+✓ a function kept as a value reads a list given after it
+✓ a function kept as a value reads a list made of one filled after it
+✓ a name of several functions as a value chooses for each call
+✓ a function a call gives is passed on
+✓ a name given a function with := is that function
+✓ a value chosen at run time keeps its result beside a definition that gives nothing
+✓ a function beside an enum's case of its name leaves a map its remove
+✓ a word given values is the library's function, though an enum has a case of its name
+✓ an enum's case beside a function of its name is the case
+✓ two functions given to one overloaded word are told apart
+✓ a word with several results given an any gives the one wanted
+✓ an item of a list of functions is a function
+✓ a parameter typed any takes an empty list as one value
+✓ an empty list given to an any beside another argument
+✓ a function reading a list<any> takes a list of any items held by an any
+✓ and a list of the program's own class
+✓ a function changing its list<any> changes the one an any holds
+✓ a list of other items it would change stops the call, naming the copy
+✓ a list an any holds is itself beside a list<any>, never a copy
+— took 6 s
+— ran to its end
+✓ a memoized function runs once per argument
+✓ retry until it succeeds
+✓ the last failure is raised again
+✓ a throttled function runs once in its time
+✓ a memoized function of declared types runs once per argument
+✓ throttled and debounced it answers its last result
+— took 1 s
+— ran to its end
+✓ a function defined with def and a brace body
+✓ an argument reaches right while it fits the parameter
+✓ an untyped parameter fits a number
+✓ an untyped parameter fits a text
+✓ a function of a class is its method
+✓ a method called with a dot is the same call
+✓ a method in the class body reads the fields
+✓ a method named like a field keeps both: b.size
+✓ a method named like a field keeps both: b.size()
+✓ a method named like a field keeps both: size(b)
+✓ a function value called where it is written
+✓ a library function passed to map
+✓ an infix operator declared
+✓ minus binds weaker than a call
+✓ a phrase is a call with named arguments
+✓ a result type written with as or a colon: three_as()
+✓ a result type written with as or a colon: three_colon()
+✓ a bare overloaded name calls its nullary variant
+✓ a function-type parameter is more specific than function
+✓ a declared type picks the variant of that result
+✓ the standard words of lists and texts need no use: unique([1, 1, 2])
+✓ the standard words of lists and texts need no use: take([1, 2, 3], 2)
+✓ one untyped function called with two kinds gets a version for each
+✓ | and & of two whole numbers combine bits
+✓ the exponent bits of a float
+✓ a value piped through functions, with | or |>
+✓ a text's words
+✓ a number rounded to places, a half away from zero
+✓ round takes the places too, without `use math`
+✓ a text backwards, by its characters
+✓ an argument reaches right while it fits the parameter: sqrt 4 + 5 is sqrt(9)
+✓ the most specific method is decided at run time
+✓ a class's value is tested for its extension when the program runs
+✓ a place typed by a class holds its extension, whose method answers
+✓ a function type's named part is its type
+✓ an int takes the int definition, never a refinement's chosen by its value
+✓ a function whose result is a letter gives the type its caller wants
+✓ arguments by name written tight need no commas
+✓ arguments on their own lines need no commas
+✓ a function's bare name as a statement calls it, its defaults taken
+✓ a definition after to needs no brackets: its last word names the parameter, the word before it the type
+✓ prepositions and commas part a head's parameters and stand in its calls; a word its body never reads is the function's
+✓ a type before the last word is the parameter's type, any other word only describes it
+✓ after to a class's name alone is the parameter's type, its small name the variable
+✓ an exported function is called by its own name
+✓ a _ leaves an argument open and makes a new function
+✓ each _ is a parameter, in order
+✓ a function with an argument left open maps a list
+✓ a _ in a pattern is any value there, never an open argument
+✓ a function before all maps
+✓ a function before all maps a named list, its result a list like any other
+✓ a text word needs no `use text`
+✓ an exported function writes its result type in every way a function does
+✓ a type's word where a function is wanted is its conversion
+✓ so it is where the word called has several definitions, as each has
+— took 2 s
+— ran to its end
+✓ a bare function parameter takes any function value
+✓ functions of one signature in one list, called as chosen: chosen_results#1
+✓ functions of one signature in one list, called as chosen: chosen_results#2
+✓ functions of one signature in one list, called as chosen: chosen_results#3
+✓ functions of one signature in one list, called as chosen: (chosen#2)(7)
+✓ function values of a signature keep what they capture: (captured#1)(1)
+✓ function values of a signature keep what they capture: (captured#2)(2)
+✓ a map of functions by name
+✓ an early return of an int in a function giving int?
+✓ a result written bare list takes the body's own list type
+✓ a function of a bare list result given to one that calls it back
+✓ a function with no result written given to one that calls it back
+✓ a function value given to map over a list is typed by the list's items: letters.map(item => named(item)).join(" ")
+✓ a function value given to map over a list is typed by the list's items: outer("c")
+✓ an early return of ø in a function giving an optional
+✓ a function taken as a value reads a global set after it when it is called
+✓ a function reading a global set before the program calls it
+✓ a λ of a signature called where it is written
+✓ a λ of a signature taking nothing
+✓ a λ of a signature keeps what the λ around it captured
+✓ a function with no written result joins its returns as an if joins its arms: return ø beside a Node gives a Node?, in one giving nothing it just returns: if found(1) then "some" else "none"
+✓ a function with no written result joins its returns as an if joins its arms: return ø beside a Node gives a Node?, in one giving nothing it just returns: if found(5) then "some" else "none"
+✓ a function with no written result joins its returns as an if joins its arms: return ø beside a Node gives a Node?, in one giving nothing it just returns: r.error
+✓ try gives its body's value, or its else part's where the body raises: try raise("x") else 7
+✓ try gives its body's value, or its else part's where the body raises: try non_negative(-1) else 0
+✓ try gives its body's value, or its else part's where the body raises: try non_negative(5) else 0
+✓ try's handler takes the caught Error, its message the raised text, and runs in the function around it: its return returns from that function
+✓ an empty catch inside a block drops the error and goes on, as an empty then part does
+✓ a function that calls itself and gives no value needs no written result type
+✓ a function that calls itself, its types unwritten, gives its other arm's value
+✓ a function taking a shape is a value where one taking the shape's type is wanted, the shape checked when called
+✓ a return of a call that never finishes gives nothing back, beside the function's own values
+✓ a function value giving a shape fits where one giving its type is wanted
+✓ a bare function parameter takes a function of a written type
+✓ an if giving only ø beside an early return of an int, in a function giving int?
+✓ a block's last lambda takes the written result type
+✓ a primitive as a statement in a function giving a value, in a loop and an if's arms
+✓ a function calling itself that never returns compiles with no result written
+✓ a function ends in an if or a match returning in each part
+✓ two functions calling each other, no result written, give their other arms' values
+✓ three functions calling in a round, no result written, give their other arms' values
+✓ an if keeps the value of the arm that gives one
+✓ a match keeps the value of the arm that gives one
+nothing given
+✓ an arm that gives nothing gives ø where a value is wanted
+✓ return gives a list where the result is list?
+✓ return gives a map where the result is map?
+— took 3 s
+— ran to its end
+✗ To square_english a number: return it times it: got line 22:4: nothing defines square_english, neither the program nor the library: To square_english a number: return it times it, expected it compiles
+✗ after to a definition head needs no parentheses: got line 18:72: no add_to takes (int, int); the nearest:, expected it compiles
+✗ an English To definition, as to defines: got line 23:50: nothing defines square_english, neither as a function nor as a field of int: check("an English To definition, as to defines", square_english 3, 9), expected it compiles
+✓ type(x) is a value's type
+✓ a _ leaves an argument open and makes a new function
+✓ a method call needs no parentheses
+✓ a declared scalar parameter broadcasts over a list
+✓ a name with several definitions used as a value is its overload set
+✓ | pipes a value through functions
+✓ | and & of two whole numbers combine bits
+✓ the parameter type groups: count xs > 3 is count(xs) > 3
+✓ the most specific method is decided at run time
+✓ a name ending in ! glued to its ( names a function that changes its argument
+— took 18 s
+— ran to its end
+✓ an object written
+✓ a list written
+✓ JSON read
+✓ JSON5 read
+✓ a slash read from \/ and written as itself
+✓ parse after use json
+✓ a text of one character written
+✓ ∞ has no JSON form
+✓ x.json writes x
+✓ a map written by .json
+✓ a map's .json is the function, not an entry
+✓ a parsed map's field read by key in a function
+✓ a parsed map's field read by key in a function value
+✓ json.parse reads with the json module's parse
+✓ json and signals are used side by side
+✓ json reads a text and writes any other value
+✓ an instance of a class is written by its fields
+✓ an instance's lists, instances and missing values are written too
+✓ quoted code is written as its operators' keys
+✓ a function has no JSON form
+✓ instances in a list and a map are written by their fields
+— took 4 s
+— ran to its end
+✓ JSON read into a class
+✓ a class in a class
+✓ a field left out takes its default
+✓ an optional field left out is ø
+✓ a list in a class
+✓ a list of classes
+✓ a missing field is named
+✓ an unknown field is named
+✓ a value of another type is named by its path
+✓ an item of another type is named by its place
+✓ a value is made into the field's type
+✓ a value that is no list is named
+✓ a value that is no map is named
+✓ a list where a class is wanted is refused
+✓ a null where a value is wanted is named
+✓ an optional number read from a whole one
+✓ lists of lists in a class
+✓ a class that holds a list of itself
+✓ a field of a subtype is read
+✓ a value its condition refuses is named
+✓ an item its condition refuses is named by its place
+✓ a list in JSON is converted to a list of ints
+✓ cast drops the unknown fields of a class and of the classes in it
+✓ cast drops the unknown fields of every item of a list
+✓ a list of maps given as a list of a class stops the call, naming the cast that makes them
+✓ a field cast does not find is still required
+✓ a value of another type is named under cast too
+✓ a class with a letter made from a map takes the letter of the type wanted
+✓ cast makes a class with a letter from a map
+— took 4 s
+— ran to its end
+✓ a pointer read
+✓ a patch
+✓ a merge patch
+✓ a schema's errors
+✓ pointer escapes and the fragment form
+✓ a missing member is refused
+✓ remove, move, copy, test
+✓ the patched input is unchanged
+✓ a failing test operation fails the patch
+✓ numbers, texts, arrays and combinators
+✓ $ref, oneOf, additionalProperties
+✓ a valid document has no errors
+— took 6 s
+— ran to its end
+✓ a = {} starts an empty map
+✓ a map's first value
+✓ a key named like no map word is the map's field
+✓ a word that takes a map wins over a key of its name, read in brackets: entries({count: 5, b: 2})
+✓ a word that takes a map wins over a key of its name, read in brackets: {count: 5, b: 2}["count"]
+✓ a word that takes a map wins over a key of its name, read in brackets: {a: 1}.count
+✓ a map in a list reads its key
+✓ a map's text is its entries in braces
+✓ a map of a thousand keys set one by one
+✓ a map's text quotes its texts, as show does
+✓ a:map = {} holds what its uses give: declared_map["key"]
+✓ xs: list = [] is a list its uses settle
+✓ for walks a map by its keys (wiki/inventions.md)
+✓ a map without commas reads its keys
+✓ an empty {} after ?? is a map of the left's type
+✓ a map written through a name that held it, then another map inside it, keeps both
+✓ a map's key may be an interpolated text
+✓ count(m) counts a map's entries, even one named count
+✓ an empty {} beside a map of lists is that map, its lists of ints
+✓ a key named like no word reads an any's map entry
+✓ a value of a union is a map where it holds one
+✓ a missing key's error names the key
+— took 2 s
+— ran to its end
+✓ the first literal arm that fits
+✓ a match gives its arm's value: size(0)
+✓ a match gives its arm's value: size(5)
+✓ a name arm holds the subject
+✓ texts are matched by their characters: greet("wax")
+✓ texts are matched by their characters: greet("warp")
+✓ no arm fits: nothing runs
+✓ a match later in a phrase is the earlier word's argument
+✓ an arm assigns in its result, not to the arrow
+✓ a match with a value in one arm and ø in another gives an optional: k(3, yes) == 3
+✓ a match with a value in one arm and ø in another gives an optional: k(3, no) == ø
+✓ a list pattern takes the first item and the rest
+✓ list patterns fit by count: second(["x", "y"])
+✓ list patterns fit by count: second(["x", "y", "z"])
+✓ list patterns fit by count: second(["x"])
+✓ a match on an optional tests its value's cases: f(Circle(3))
+✓ a match on an optional tests its value's cases: f(Dot)
+✓ a match on an optional tests its value's cases: f(ø)
+✓ a declared pattern is a type: a match naming its shape fits every value of it, its holes of their types
+✓ a Node where a shape is wanted is told apart at run time: kind(empty_duo)
+✓ a Node where a shape is wanted is told apart at run time: kind(symbol("b"))
+✓ a Node where a shape is wanted is told apart at run time: text(match held { Duo(name, items) => name })
+✓ a declared pattern's name after is tests the shape, and the then-arm holds a value of it: said(Duo(symbol("a"), List([], Bracket.Square, Separator.Comma)))
+✓ a declared pattern's name after is tests the shape, and the then-arm holds a value of it: said(symbol("b"))
+✓ an arm naming a declared pattern on a Node holds its holes of their types: a match inside it on one is whole
+✓ a named pattern's parts read by name
+✓ a node case with brackets in a pattern is built as that case
+✓ a node case with brackets in a pattern takes apart only that case
+✓ a match's arms written as keys
+✓ a rest anywhere in a list pattern: the items before it from the start, those after it from the end
+✓ a bracketed match adds to the rest
+✓ a declared pattern's bare name matches only its shape, so the next arm takes the rest
+✓ a declared pattern's bare name names its holes
+✓ a pattern inside a pattern
+✓ a case inside a case of a recursive function gives its value
+— took 1 s
+— ran to its end
+✓ a named list pattern takes a list apart
+✓ a named list pattern builds a list of its parts
+— took 1 s
+— ran to its end
+✓ a phrase head's type words name its parameters: assign a photo to a contact
+✓ in each part of a head the last word names the parameter, the words before it its type
+✓ an unknown noun after an article is an untyped name
+✓ a name of several words is typed by its last word
+✓ a phrase head of a type name matches an enum's cases
+— took 1 s
+— ran to its end
+✓ an optional field may be missing
+✓ parsing as an optional gives the number when it parses
+✓ parsing as an optional gives a missing number when it does not
+✓ a value as an optional type converts as plain as does: 3 as float?
+✓ ! throws where the value is missing, and a try catches it
+✓ ! gives the value where there is one
+✓ a lambda assigned straight to an optional function field is that function
+✓ a value found or returned is the list a recursion through its items reads
+✓ an optional conversion raises what its value raises
+✓ an optional value as an optional of its own type stays as it is, missing or not
+✓ an optional number takes an int, a float and none
+✓ an optional float takes an int
+✓ an optional number field takes an int
+✓ a function found present in a map is called, a missing one gives ø
+✓ or gives an optional's value unless it is missing
+✓ an optional function takes a function, a function's name or none
+✓ an optional function's default is a function
+✓ a field holds a function or none
+✓ a number picks the definition taking a number beside an optional function's
+✓ a name that starts as ø holds the number or bool it is given
+✓ a while tests that a name holds a value and its body reads it
+✓ a number that may be missing counts down in a while
+✓ after a while its condition's finding is not taken as known
+✓ or keeps a 0 or an empty text found present before
+✓ a bool found present before is no where it holds no
+✓ and reads a bool found present before by its value
+✓ as takes a value the first part of an or found present
+✓ a declared optional given a number is that number
+✓ a name that starts as ø and is given a number is that number
+✓ or keeps a 0 the name was just given
+✓ a bool the name was just given is read by its value
+✓ a loop that empties the name ends, the name then missing
+✓ a name given a value in a loop's round may still be missing after it
+✓ an optional codepoint is shown, given or missing
+— took 2 s
+— ran to its end
+✓ an instance's fields
+✓ an instance written as data
+✓ a field set anew
+✓ a text field
+✓ an instance given to a function
+✓ a method reads its instance through self
+✓ a method's parameters follow self
+✓ a method without parentheses is called too
+✓ a method reads and sets its receiver's fields by their bare names, a parameter hiding one: fresh
+✓ a method reads and sets its receiver's fields by their bare names, a parameter hiding one: k.c
+✓ a method reads and sets its receiver's fields by their bare names, a parameter hiding one: bare.area()
+✓ a method reads and sets its receiver's fields by their bare names, a parameter hiding one: bare.scaled(10)
+✓ a class of one field
+✓ an instance shows itself in its constructor form
+✓ a field's item read and set through the dot: g.names["a"] + g.names["b"]
+✓ a field's item read and set through the dot: h.xs[0] + h.xs[1]
+✓ a field of a class type takes ø
+✓ records that refer to each other
+✓ a record holding a list of itself, the list given to a function
+✓ a record holding a function value equals itself
+✓ records holding two function values differ
+✓ a property's getter and setter
+✓ a property set by assignment calls its setter
+✓ a field of a pattern's type
+✓ this in a method
+✓ methods with result types
+✓ a sibling method called bare
+✓ a record built by position holds a named function: Act(stepped).f(1)
+✓ a record built by position holds a named function: Act{f: stepped}.f(2)
+✓ an instance's text is its show: text(Point(1, 2))
+✓ a class's own text shows its instances, in a list too
+✓ a block field runs with a call: Route("/", { "B" }).answer()
+✓ a function field runs with a call: Job("x", () => 7).work()
+✓ a bare field name inside a method's lambda reads the field
+✓ an int given a class's float field is widened
+✓ an int given a case's float field is widened
+✓ a subtype's value given its base's field is held as it is
+— took 2 s
+— ran to its end
+hint: /home/user/wax/test/test_records_used.wax line 14:12: the nearer marked does not take (int) as it is, so this calls the other:
+  marked(n: int) as text, line 13 of test_records_used.wax
+  marked(n: int) as int, line 6 of points_elsewhere.wax: far: int = marked(3)
+✓ a used module's class and the program's own of one name stay two types
+✓ the program's own word is called where its result fits the wanted type
+✓ a used module's word is called where only its result fits
+— took 1 s
+— ran to its end
+✓ a value given where a condition is wanted is checked when the program runs
+✓ inside an if of the condition the value needs no check
+✓ an assignment in the if ends what its condition found
+✓ a parameter's condition holds in its body
+✓ a literal argument that meets the condition is no obligation
+✓ a computed argument that meets the condition is no obligation
+✓ a constant that meets the condition is no obligation
+✓ a decided argument leaves the undecided one of its call listed
+✓ in debug mode an obligation left to the run is a warning quoting its code
+✓ wax check --strict refuses an obligation not proved
+✓ a word's sum leaves no check to the run
+✓ a sum past 64 bits keeps its check
+✓ a value computed to meet its result's condition leaves its function Pure
+✓ wax proved runs a program whose conditions are all proved
+✓ wax proved runs a program that shows texts in a list and a map
+✓ wax proved refuses a program with a condition left to the run
+✓ wax proved hands the program its arguments
+✓ wax proved runs a program that reads a value of the library
+✓ a proved law is a fact: the obligation it implies is no line
+✓ a law over a call whose literal argument meets its parameter's subtype is computed
+✓ a call whose literal argument meets its parameter's subtype leaves its caller Pure
+✓ a result computed to meet its condition needs no check whatever the parameters
+✓ a subtype a used module declares by a call is the type its functions take
+✓ a decision that may fail is checked when the program runs
+✓ the code after a decision knows its condition
+✓ the code after a decision knows its condition, whatever else it does
+✓ a decision is no fact: a condition no decision before it settles is still checked
+✓ a law that rests on a decision is refused by effect
+✓ a law proved by the law its `by` names leaves nothing to the run
+✓ a refused law shows its statement as written
+✓ the top level's code after a decision knows its condition
+✓ an assignment after a decision keeps the check of the variable it sets
+✓ an assignment in a function after a decision keeps the check
+✓ a call of a function that sets the global after a decision keeps the check
+✓ a call of a function that sets another global keeps the decision
+✓ an enum with a text field keeps its == as a check where no condition gives it
+✓ a condition on a body's own name left to the run is listed
+✓ a proof of a parameter's value ends where a part of a choice gives the parameter another
+✓ a proof of a parameter's value ends where an arm of a match gives the parameter another
+✓ a proof of a parameter's value ends where a loop gives the parameter another
+✓ a decision before a loop says nothing of the value a round gives its name
+✓ a decision before a while says nothing of the value a round gives its name
+✓ a fact about a list ends where the list is changed in place
+✓ a fact about a list ends where a function it is given to changes it
+✓ a proof is refused where it is passed after a part of a choice gave the name it speaks of another value
+✓ a proof is refused where it is read after the name it speaks of was given another value
+✓ a proof of the statement a call states of its argument is taken
+✓ a proof of a name's value is refused once the name holds another, the refusal naming the name
+✓ a call is refused where the provers read no value of an argument its proof speaks of
+✓ a call's proof the provers cannot give is refused where the program is verified
+✓ a call's proof the provers give from the caller's condition is taken
+✓ a proof a function's call of itself leaves to the provers is refused where they cannot give it
+✓ wax verify runs no program that states no law
+✓ a call of a list typed by a later line ends what an if found of a global it sets
+✓ a call given a function value ends what an if found of a global that function sets
+✓ a library word given a function value ends what an if found of a global it sets
+✓ a failing decision as the last line is raised
+✓ a condition whose later part changes what the first tested proves nothing of it
+✓ a decision whose later part changes what the first tested proves nothing of it
+✓ a condition whose later part sets another global still proves what the first found
+✓ a program whose condition rests on a theorem left unproven is refused, naming the theorem
+✓ a program whose condition rests on an axiom runs
+✓ a call that empties an optional ends that the if found it present
+✓ a decision on a name given a computed value proves what follows it
+✓ a number of a subtype is matched against a number
+✓ a condition left open in a function whose parameter's condition names an earlier one is refused by name
+✓ an optional emptied in an arm or a loop is no longer known present after it
+✓ an optional is still known present after an arm that leaves or changes nothing
+✓ a check inside a function of the language is listed at the program's call of it
+— took 565 s
+— ran to its end
+✓ a program's own text == decides its conditions
+✓ wax check app.wax out.wasm writes the program without the checks the provers proved
+✓ a proof of another statement is refused where a function's body passes it
+— took 31 s
+— ran to its end
+✗ Lean takes every module about the checker, no theorem left open: got ./checker_in_wasm.said:checker_in_wasm.lean:28:65: error: Tactic `decide` proved that the proposition, expected 
+✓ a type the checker gives a term is one its rules give it, and two terms it calls equal are equal by them
+✓ a checked declaration takes an id that is free or holds its promise, and what was declared before stays
+✓ a declaration checked by itself is let in only where the rules license it: a type for a type, a proposition for a law, a value of that type; a promise lets its axiom in the same way
+✓ types declared together, the recursor of each with them, are let in only where the rules license them
+✓ the quotients are let in only where the rules license them
+✓ equality with its laws, and what is true and false with its laws, come in by steps the rules license and leave an environment the next may start from
+✓ a program that has read none of the checker's constants yet makes an environment of the empty world, and each statement that ends leaves one from which the next may start
+✓ so does what the kernel declares by itself, equality, true and false, the counts and the ints, where no promise waits
+✓ a run that makes a constant at its first read ends as one that had it from the start
+✓ this program's first statements, evaluated, end in a state these theorems start from
+✓ no declaration keeps a promise that its type or its value rests on
+✓ what a declaration is said to rest on is each axiom reached from its type and its value, and no other
+✓ the rules that the model in Lean's own logic speaks of are the checker's
+✓ a settled world that came by the rules is as the proof of its consistency asks
+✓ the counts and the ints, with the shortcuts bound to their functions, come in by steps the rules license
+✓ the axioms the kernel lists for a name are each one its declaration comes to, but for a promise that waits, and no other
+✓ the checker's emitted module, once loaded and started, has the store its calls begin with
+✗ a finished call of the checker's emitted functions lets in only what the rules license, or the machine had no room for it: got program_compiles rests on Classical.choice, Quot.sound, propext
+runtime_compiles rests on Classical.choice, Quot.sound, propext
+declared_in_wasm rests on Classical.choice, Quot.sound, propext, sorryAx
+promise_in_wasm rests on Classical.choice, Quot.sound, propext, sorryAx
+inductive_in_wasm rests on Classical.choice, Quot.sound, propext, sorryAx
+quotients_in_wasm rests on Classical.choice, Quot.sound, propext, sorryAx
+equality_in_wasm rests on Classical.choice, Quot.sound, propext, sorryAx
+logic_in_wasm rests on Classical.choice, Quot.sound, propext, sorryAx
+count_in_wasm rests on Classical.choice, Quot.sound, propext, sorryAx
+int_in_wasm rests on Classical.choice, Quot.sound, propext, sorryAx, expected program_compiles rests on Classical.choice, Quot.sound, propext
+runtime_compiles rests on Classical.choice, Quot.sound, propext
+declared_in_wasm rests on Classical.choice, Quot.sound, propext
+promise_in_wasm rests on Classical.choice, Quot.sound, propext
+inductive_in_wasm rests on Classical.choice, Quot.sound, propext
+quotients_in_wasm rests on Classical.choice, Quot.sound, propext
+equality_in_wasm rests on Classical.choice, Quot.sound, propext
+logic_in_wasm rests on Classical.choice, Quot.sound, propext
+count_in_wasm rests on Classical.choice, Quot.sound, propext
+int_in_wasm rests on Classical.choice, Quot.sound, propext
+— took 3736 s
+— ran to its end
+✓ a law with assume, by, contradiction of assumption and ☑ runs directly
+✓ a theorem with proof steps runs directly
+✓ a lemma with proof steps runs directly
+✓ ∃a,b:int ... ∧ ... proof steps run directly
+✓ 2b² is 2 * b²
+✓ wax/proofs/sqrt2/√2_irrational.wax compiles directly
+✓ wax/proofs/sqrt2/√2_irrational.wax runs directly
+✓ the √2 proof with 2b² and 4k² verifies
+✓ an enum's parameter p is its own, not the p of a library
+✓ a proposition with a witness stands beside a page's markup
+— took 27 s
+— ran to its end
+✓ code that never finishes adds nothing to a join: an arm that returns, raises or calls a function that always raises
+✓ a refused function ends only itself: its siblings are typed anyway, each caller is refused naming it, all said together
+✓ a program statement wax refuses still lets the functions beside it be typed: all refusals said together
+✓ a function nothing calls is typed though a parameter is a function: its errors show
+✓ a list whose items are not known yet, mapped to another type than its place holds, is refused at the user's line with the reason
+✓ a function that gives nothing is no map's, at the user's line
+✓ a name given what gives nothing is refused where it is given it, not where it is used
+✓ a library function wax refuses for the user's types: the user's line says the first reason
+✓ a crash's backtrace names the function it happened in
+✓ public and global before a definition change nothing
+✓ a const is a constant
+✓ a global given at the top is the program's variable
+✓ a program's operator is the function of its name
+✓ functions written as wasm's bit instructions
+✓ a host operation given fewer operands than it takes is refused
+✓ a block given to a function parameter runs by its call
+✓ a block given to a block parameter runs by its call
+✓ a function every program has, redefined for types it takes already, is refused at the definition
+✓ and the refusal says that other parameter types do
+✓ which they do
+✓ any xs in t is refused naming both readings
+✓ and each of them works
+✓ a function every program has, redefined for a library type of its parameter's kind, is refused at the definition
+✓ a function every program has, giving a type the program defines, is its own overload
+✓ a function's count = count + 1 of the program's count is refused, naming let and global
+✓ a function value written with -> is refused saying => writes it
+✓ a call no definition takes names its arguments' types and the three nearest definitions, one on a line
+✓ text redefined for bool, which it takes already, is refused at the definition
+✓ a refusal of a name nothing defines names it
+✓ a call of an unknown name with a map names it too, and the near word
+✓ an id of the markup that is a variable too is refused naming it, one that is not makes its page
+✓ a question word called with two values is a call nothing defines
+✓ a function written with = is refused, naming :=
+✓ a program's postfix ! on int is its own, beside the optional's unwrap
+✓ the note on a nested call shows its arguments as written
+✓ and an argument a rule rewrote as …
+✓ and a range as written
+✓ a body that only names a variable is refused, naming it as declared
+✓ a body in braces goes on after the variable it names
+✓ functions of a float in a list take an int first and a fraction then
+✓ functions of an any in a map take a number and a text
+— took 32 s
+— ran to its end
+✓ print a text
+✓ statements run in order
+✓ a refusal names the user's line
+✓ a class's words that are a call too are refused
+✓ a program's int value is shown
+✓ a negative int
+✓ the value is the last statement's
+✓ a list set as another item type is the last statement's value
+✓ literals of every kind run
+✓ statements separated by ;
+✓ print takes any value
+✓ a script may end with an assert
+✓ a list nothing was put in and a call that gives nothing are printed and shown
+— took 6 s
+— ran to its end
+✓ the kernel takes a count only as its one literal: none below zero, none with a limb out of range, no Large for a small one
+✓ a name promised twice is one promise: a declaration made between the two is not declared again with another value
+✓ Lean takes every module, no theorem left open
+✓ the kernel's rules of universe levels are right: simplifying, a function type's level, comparing and equating levels
+✓ a Lean file proves the types library's laws itself, none taken from its certificates
+✓ where the guards of an int row hold, the machine's words give the exact int
+✓ the compiled kernel puts values into a term, takes names out of it and compares terms as the calculus says
+✓ the compiled kernel gives a term its levels, a function type its first arguments and a free variable its value as the calculus says
+✓ the compiled kernel makes, adds, subtracts, multiplies and compares numbers of any size exactly, by the machine's own instructions alone
+✓ the compiled kernel divides numbers of any size exactly, and the big ints add, multiply, divide toward zero and compare as ints do
+✓ the compiled kernel keeps each int past the small ones once, at a place that stands for it
+✓ the compiled kernel's functions for ints past the machine's words add, multiply, divide and compare as ints
+✓ a host that takes every byte keeps what the proofs ask of one, and a write changes the program's memory only where its count goes
+✓ a finished call of code that stands for forms ends as the forms mean: a value, a raise or a trap
+✓ code that the checker accepts stands for its forms
+✓ the runtime's own code does the int operations past a word for the program that shares its store, compares its texts and joins them, and spells its ints
+✓ print passes a text's bytes and a line's end on to the host, all of them or the first ones and the program ends, whatever the host answers
+✓ a finished call of factorial's emitted wasm gives the kernel's own factorial, for every int
+✓ the emitted wasm of these functions, the library's own among them, is what their forms compile to
+✓ loops, counted loops, break, continue, early returns, raises and % are compiled to what their forms mean
+✓ the kernel's emitted module, the runtime in it, is what their forms compile to, and does what is asked of a heap
+✓ a finished call of the kernel's emitted level_same answers whether two levels are one, for all levels
+✓ the kernel's emitted module, once loaded and started, has the store those calls begin with
+✓ the kernel program's emitted main, called in the store its loading leaves, passes yes, yes, no, yes, yes and yes on to the host, each on its line, or the first bytes of that and the program ends
+✓ print and what it does with the memory it shares with the host are compiled to what their forms mean
+✓ the kernel's level and term functions, the hash of a text among them, are compiled to what their forms mean
+✓ the library's big ints, which do the int operations past the machine's words, are compiled to what their forms mean
+✓ functions that match an enum's cases, literals and cases inside cases, and build new ones are compiled to what their forms mean
+✓ functions that join texts are compiled to what their forms mean
+✓ a finished call of deposit's emitted wasm changes that account's balance by the amount and no other object
+✓ lists that are made, read, grown and written are compiled to what their forms mean
+✓ a variable all functions share, a constant kept from its first read and a text's bytes are compiled to what their forms mean
+— took 960 s
+— ran to its end
+✓ a bare name of a variable in a pattern is refused, naming compare and take
+✓ a case as a pattern on a value of another type is refused
+✓ a case of another enum as a pattern is refused
+✓ names taking a written row apart are as many as its values
+✓ a call giving fewer values than the names taking them apart fails naming both counts
+✓ a call without arguments is named as it is written when it gives fewer values than names
+✓ a name twice in one pattern is refused, naming compare and take
+✓ a match with a type as key is printed
+✓ a match's missing case is named as an arm writes it
+✓ a missing case of fields too
+— took 7 s
+— ran to its end
+✓ a used module's class
+✓ an any holding a class of another's shape shows its own class
+✓ a first record holding a list of itself
+✓ a field given only its default
+✓ a field ends where the next one's name begins
+✓ a program's enum named as a language one has its own cases
+✓ a case only the language's enum of that name has is refused for the program's own
+✓ a word after the dot of an any is refused, naming the entry and the word
+✓ what is no case of an enum is refused at its line
+✓ a field of a value that may be missing is not read before a test
+✓ a field of a value known to be there is read
+— took 10 s
+— ran to its end
+✓ every sample of the playground's menu has a name of its own
+✓ the samples' packages are fetched
+✓ every headless sample compiles
+⊘ acceleration/gpu_f16.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ graphics/meshlet_grid.wax: skipped, no libwgpu_native beside wax or this program's own executable: get it from github.com/gfx-rs/wgpu-native/releases and put it there
+⊘ sound/sound_kick_samples.wax: skipped, ./kick.wav: decoding a WAV needs SDL3 (apt install libsdl3-0)
+✓ every sample with a kept text prints it
+— took 1233 s
+— ran to its end
