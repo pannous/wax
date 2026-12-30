@@ -81,10 +81,10 @@ noncomputable def startPlace : funcidx := UInt32.ofNat statementsPlace
 noncomputable def mainType : blocktype := (mainFunction.body.findSome? fun | .BLOCK type _ => some type | _ => none).getD (._RESULT none)
 noncomputable def tryRead : blocktype × List catch_ := (mainFunction.body.findSome? fun | .BLOCK _ (.TRY_TABLE type catches _ :: _) => some (type, catches) | _ => none).getD (._RESULT none, [])
 theorem tried_is (one other : funcinst) : Coded (left one other).1.FUNCS (left one other).2 triedPlace 0 0 triedFunction.locals.length [.CALL startPlace] :=
-  coded_from (left_is one other) types_written (place := triedFunction.typeidx_) (of_decide_eq_true (by computed)) (by computed) (by computed)
+  coded_from (installs one other) (place := triedFunction.typeidx_) (of_decide_eq_true (by computed)) (by computed) (by computed)
 theorem main_is (one other : funcinst) : Coded (left one other).1.FUNCS (left one other).2 mainPlace 0 0 mainFunction.locals.length
     (.BLOCK mainType [.TRY_TABLE tryRead.1 tryRead.2 [.CALL triedPlace], .RETURN] :: mainFunction.body.drop 1) :=
-  coded_from (left_is one other) types_written (place := mainFunction.typeidx_) (of_decide_eq_true (by computed)) (by computed) (by computed)
+  coded_from (installs one other) (place := mainFunction.typeidx_) (of_decide_eq_true (by computed)) (by computed) (by computed)
 /-- Each finished call of the module's `main` from outside, the module as its loading leaves it: all answers passed on and no value, or the first bytes of them and a trap. -/
 theorem main_says {one other : funcinst} (served : Served one other) {address : funcaddr} {steps : Nat} {start stop : config} {result : result} (at_address : (left one other).2.FUNCS[mainPlace.toNat]? = some address)
     (invoked : Invoke_ (left one other).1 address [] start) (run : Takes steps start stop) (short : steps < 2 ^ 62) (final : stop.2 = result_to_instrs result) :

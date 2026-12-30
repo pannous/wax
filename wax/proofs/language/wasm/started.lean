@@ -25,6 +25,12 @@ theorem left_function (is : leaves s module eas = some (s', m)) {x : Nat} {f : f
   obtain ⟨_, _, _, allocates⟩ := loading_allocates loaded
   rw [begin_functions runs]; exact function_there allocates own there
 
+/-- The store holds this module, given so many functions: its types are those it writes, and each function of its own stands there as it is written. -/
+structure Installation (s : store) (m : moduleinst) (module : module_) (imported : Nat) : Prop where
+  typed : Loaded (written_types module.types) m.TYPES.toList
+  function : ∀ {x : Nat} {f : func}, imported ≤ x → module.funcs[x - imported]? = some f → ∃ address type, m.FUNCS[x]? = some address ∧ s.FUNCS[address]? = some ⟨type, m, .wasm f⟩ ∧ m.TYPES[f.typeidx_.toNat]? = some type
+theorem leaves_installs (is : leaves s module eas = some (s', m)) (types : types_right module.types = true) : Installation s' m module (funcsxa eas).length := ⟨leaves_typed is types, left_function is⟩
+
 /-- The function type written at this place takes and gives so many values. -/
 def function_type (written : Option subtype) (takes gives : Nat) : Bool := match written with
   | some (.SUB _ _ (.FUNC a b)) => decide (a.length = takes) && decide (b.length = gives)
@@ -46,16 +52,16 @@ noncomputable def entries_written (sources : List subtype) (imported : Nat) (ent
   entries.all fun (_, signature, f) => decide (imported ≤ signature.place.toNat) && function_type (placed sources f.typeidx_.toNat) signature.takes.length signature.gives.size
 
 /-- Entries read off a module's file are the functions the loaded module calls. -/
-theorem entries_installed {entries : List Entry} (is : leaves s module eas = some (s', m)) (types : types_right module.types = true)
-    (code : entries.map (fun entry => some entry.2.2) = entries.map fun entry => placed module.funcs (entry.2.1.place.toNat - (funcsxa eas).length))
-    (check : entries_written (written_types module.types) (funcsxa eas).length entries = true) : Installed s'.FUNCS m entries := by
+theorem entries_installed {entries : List Entry} {imported : Nat} (is : Installation s' m module imported)
+    (code : entries.map (fun entry => some entry.2.2) = entries.map fun entry => placed module.funcs (entry.2.1.place.toNat - imported))
+    (check : entries_written (written_types module.types) imported entries = true) : Installed s'.FUNCS m entries := by
   intro key signature f member
   have same := List.map_inj_left.mp code _ member
   simp only [entries_written, placed, Index.at_is] at same check
   have written := List.all_eq_true.mp check _ member
   simp only [Bool.and_eq_true, decide_eq_true_eq] at written
-  obtain ⟨address, type, at_address, found, known⟩ := left_function is written.1 same.symm
-  obtain ⟨takes, gives, expands, b, a⟩ := function_is (leaves_typed is types) written.2 known
+  obtain ⟨address, type, at_address, found, known⟩ := is.function written.1 same.symm
+  obtain ⟨takes, gives, expands, b, a⟩ := function_is (is.typed) written.2 known
   exact ⟨address, _, takes, gives, at_address, found, rfl, rfl, expands, b, a, known⟩
 rests_on entries_installed
 
