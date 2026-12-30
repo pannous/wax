@@ -196,6 +196,12 @@ lemma of its own on top of the reused rules.
    (`decoded.lean`) and checked at each use, so a wrong guess refuses a function and never lets one in.  
    A function whose code only calls another copy of itself is what that copy is. A constant's function may return early,  
    and a small constant stands in the code as what it computes to.  
+   Lean's kernel reads the tool in 384 parts of about ten seconds and 3.3 GB each (`tool_read.lean`). What keeps it so:  
+   - it computes directly only a closed `X =?= true` with `X` on the left, so a proof is `Eq.refl X` with its wanted  
+     type given as a hint (`computed.lean`);  
+   - whatever is looked up in a module's tables goes through a tree by number, never along the list (`index.lean`);  
+   - a text is a number whose cost grows with the square of its length: only the texts that the forms write are read;  
+   - the parts stand in modules of their own, elaborated one after the other (`Elab.async false`).  
 5. Lowering, the rewrite rules, typing and the reader, stage by stage.  
 
 ## What is hardest  
