@@ -381,7 +381,7 @@ prover_decides(wanted: Term) as bool := subtype_of(wanted) != ø
 /* a form whose value is a part's, each such part changed by f: a block's last, an if's two parts, a case's arms, a
    try's body and catch, the value a box holds; ø for any other node */
 at_tails(n: Node, f: (Node) -> Node) as Node? := match n {
-	Prim(name, arguments) => if name == symbol(text(Primitive.Box)) then f(arguments#1) else ø
+	Prim(name, arguments) => if text(name) == Primitive.Box then f(arguments#1) else ø
 	Block(items) => if items is empty then ø else refitted(Block(before_last(items) + [f(items.last)]), n)
 	If(condition, then_part, else_part) => refitted(If(condition, f(then_part), f(else_part)), n)
 	Case(subject, arms) => refitted(Case(subject, arms.map(arm => match arm {
@@ -568,7 +568,7 @@ boxing_noted(n: Node, wanted: Term, s: TypingState) as Node := {
 boxed(n: Node, wanted: Term, s: TypingState) as Node := if is_plain(value_type(n)) or is_unknown(value_type(n)) or held_boxed(wanted) and function_value_key(value_type(n)) != ø or is_plain(subtype_base(value_type(n) ?? return n, s.records)) then in_signature(n, wanted, s) ?? with_type_of(placed_like(Prim(symbol(text(Primitive.Box)), [n]), n), wanted) else n
 # A box gives the value it holds; any other value remains as it is.
 unboxed(n: Node) as Node := match n {
-	Prim(name, arguments) => if name == symbol(text(Primitive.Box)) then arguments#1 else n
+	Prim(name, arguments) => if text(name) == Primitive.Box then arguments#1 else n
 	_ => n
 }
 /* a value as the type wanted has it, where it needs no check: a character where a text is wanted read as its text,

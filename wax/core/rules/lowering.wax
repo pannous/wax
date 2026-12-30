@@ -496,7 +496,7 @@ linked(language: Language, n: Node) as Node? := {
 	made = (1 to #tags).map(at => {
 		head = tag_head(tags#at)
 		making = placed_like(Set(fresh#at, Key(head, Op.None, List([], Curly, Comma))), n)
-		if used.contains(text(head)) then with_fact(making, ANNOTATIONS, Key(symbol(text(Annotation.NamedNode)), Op.None, List([head], Round, Comma))) else making
+		if used.contains(text(head)) then with_fact(making, ANNOTATIONS, Key(Annotation.NamedNode, Op.None, List([head], Round, Comma))) else making
 	})
 	filled = (1 to #tags).map(at => {
 		items = tag_items(tags#at)!

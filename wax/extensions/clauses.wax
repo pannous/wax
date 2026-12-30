@@ -44,7 +44,7 @@ is_pattern(parameter: Node) as bool := match parameter {
 }
 # a definition with parameters, `f(0): int := body`; ø for any other statement
 clause_of(statement: Node) as Clause? := match statement {
-	Call(called, parts) => if text(called) == text(Op.Define) and #parts == 2 then clause_headed(statement, parts#1, ø, parts#2) else ø
+	Call(called, parts) => if text(called) == Op.Define and #parts == 2 then clause_headed(statement, parts#1, ø, parts#2) else ø
 	_ => ø
 }
 clause_headed(statement: Node, head: Node, result: Node?, body: Node) as Clause? := match head {
@@ -65,7 +65,7 @@ function_joined(clauses: list<Clause>) as Node := {
 	definition(first.statement, first.name, parameters, if result == ø then ø else (result!).result, placed_like(matched, first.statement))
 }
 # `name(parameters): result := body` in place of the statement
-definition(statement: Node, name: Node, parameters: list<Node>, result: Node?, body: Node) as Node := refitted(Call(symbol(text(Op.Define)), [typed_as(Key(name, Op.None, List(parameters, Round, Comma)), result), body]), statement)
+definition(statement: Node, name: Node, parameters: list<Node>, result: Node?, body: Node) as Node := refitted(Call(Op.Define, [typed_as(Key(name, Op.None, List(parameters, Round, Comma)), result), body]), statement)
 # a definition, an assignment or a phrase with one of its parts another
 replaced(n: Node, side: Node, other: Node) as Node := rebuilt(n, part => if part === side then other else part)
 # the type the clauses write for a parameter, one for all of them

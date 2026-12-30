@@ -170,7 +170,7 @@ primitive_code(form: Node, operation: Node, given: list<Node>, p: Emission, f: F
 	if ItemLoad == name { return wasm_called(form, arguments, item_loaded(typed_layout(form, p)), p) }
 	if ItemStore == name { return wasm_called(form, arguments, item_stored(arguments#2.type), p) }
 	if MemoryTaken == name {
-		taking = WasmOperation([I32], [I32], helper_call(p, text(MemoryTaken), memory_taking_function))
+		taking = WasmOperation([I32], [I32], helper_call(p, MemoryTaken, memory_taking_function))
 		return wasm_called(form, arguments, taking, p)
 	}
 	if ItemBytes == name { return ending(DROP + i64_const(layout_bytes(item_layout(first_operand_type(form), p)))) }
@@ -222,7 +222,7 @@ box_opened_of(type: Term, p: Emission) as list<int> := box_opened(boxed_word(typ
    its address, which a helper tests. */
 present(p: Emission) as list<int> := {
 	if p.m.memory == ø { return REF_AS_NON_NULL }
-	helper_call(p, text(Missing), q => {
+	helper_call(p, Missing, q => {
 		trapping = local_get(0) + I32_EQZ + if_block(UNREACHABLE)
 		added_function(q.m, [I32], [I32], [], trapping + local_get(0))
 	})

@@ -69,7 +69,7 @@ phrase_parted(statement: Node) as list<Node> := {
 	name = symbol(([words#1] + parts.filter(part => part.hole == ø).flat_map(part => part.words)).join(NAME_JOINER))
 	head = [worded.words#1, Key(name, Op.None, List(taking.map(part => phrase_list(part.words)), Round, Comma))] + worded.words[end - 1 ..]
 	said = parts.flat_map(part => part.parting + (if part.hole == ø then part.words else [part.hole!]))
-	rule = phrase_list([symbol(text(Keyword.Rule)), phrase_list([words#1] + said), symbol(ARM_SIGN), Key(name, Op.None, List(taking.map(part => part.hole!), Round, Comma))])
+	rule = phrase_list([Keyword.Rule, phrase_list([words#1] + said), symbol(ARM_SIGN), Key(name, Op.None, List(taking.map(part => part.hole!), Round, Comma))])
 	(if #said < 2 or said.contains(symbol(COMMA)) then [] else [placed_like(rule, statement)]) + [placed_like(Key(phrase_list(head), Op.Define, worded.body), statement)]
 }
 # the body follows `:=`, a colon after the last word or nothing

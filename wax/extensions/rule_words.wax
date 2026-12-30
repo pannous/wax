@@ -44,7 +44,7 @@ with_led_uses(language: Language, code: Node) as Node := {
 	}
 	brought = (led + units.filter(free).map(measured)).flat_map(word => language.build.ruled[word]).unique
 	if brought is empty { return code }
-	refitted(List(brought.map(source => placed_like(phrase_list([symbol(text(ModuleWord.Use)), Text(source)]), code)) + top_level_statements(code), Bracket.None, Newline), code)
+	refitted(List(brought.map(source => placed_like(phrase_list([ModuleWord.Use, Text(source)]), code)) + top_level_statements(code), Bracket.None, Newline), code)
 }
 # the words a file defines, those leading its rules and operators too
 words_known(language: Language, code: Node) as list<text> := words_named(code) + ruled_words(language, code)
@@ -59,7 +59,7 @@ words_measured(n: Node) as list<text> := match n {
 # the words standing in the code's phrases, those after a dot left out: a field's name leads nothing
 words_in_phrases(n: Node) as list<text> := match n {
 	List(items, bracket, separator) => {
-		words = if #items < 2 or not separator in [Space, Separator.None] then [] else (1 to #items).filter(at => at == 1 or items#(at - 1) != symbol(text(Op.Dot))).map(at => spelling_written(items#at)).filter(word => word != "")
+		words = if #items < 2 or not separator in [Space, Separator.None] then [] else (1 to #items).filter(at => at == 1 or items#(at - 1) != Op.Dot).map(at => spelling_written(items#at)).filter(word => word != "")
 		words + items.flat_map(words_in_phrases)
 	}
 	_ => direct_parts(n).flat_map(words_in_phrases)

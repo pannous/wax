@@ -18,12 +18,12 @@ language_modules_shaped(language: Language) := {
 }
 use_split(statement: Node) as list<Node> := {
 	words = phrase_items(statement)
-	if #words != 3 or not words.all(is_name) or text(words#1) != text(ModuleWord.Use) { return [statement] }
+	if #words != 3 or not words.all(is_name) or text(words#1) != ModuleWord.Use { return [statement] }
 	[placed_like(phrase_list(words.take(2)), statement), placed_like(phrase_list(words.drop(1)), statement)]
 }
 is_versioned(statement: Node) as bool := {
 	words = phrase_items(statement)
-	#words == 4 and text(words#1) == text(ModuleWord.Use) and VERSION_WORDS.contains(text(words#3))
+	#words == 4 and text(words#1) == ModuleWord.Use and VERSION_WORDS.contains(text(words#3))
 }
 # `use colors` alone of a line that goes on with a version, read before `>=` is an operator; any other statement as it is
 version_dropped(statement: Node) as Node := {

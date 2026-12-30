@@ -268,7 +268,7 @@ lettered(definition: Signature, s: TypingState) as Lettered := {
 			names += [letter.key]
 		}
 	}
-	opening = (type: Term?) => if type == ø then ø else under_letters(names, type!)
+	opening = (type: Term?) => under_letters(names, type ?? return ø)
 	definition.lettered = Lettered(names, domains, definition.parameters.map(opening), opening(definition.result))
 	definition.lettered!
 }
@@ -294,7 +294,7 @@ named_letters(definition: Signature, s: TypingState) as list<Binding> := (if def
 parameters_holed(definition: Signature, s: TypingState) as list<Term?> := {
 	names = level_names(definition)
 	levels = names.map(name => level_hole(s.el))
-	opened(definition, letter_holes(definition, s), s).map(type => if type == ø then ø else with_levels(type!, names, levels))
+	opened(definition, letter_holes(definition, s), s).map(type => with_levels(type ?? return ø, names, levels))
 }
 # a record's parameter as a letter and what it holds: a value of its type, `a: nat`, or a type, `T: Type`, `T`
 parameter_letter(parameter: Node) as Binding := match parameter {

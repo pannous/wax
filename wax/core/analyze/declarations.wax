@@ -112,8 +112,8 @@ dotted_module(words: list<text>, statement: Node, file: text) as text := {
 /* the words of a name written with dots, wax, kernel and terms of `wax.kernel.terms`, read as the reader writes it, a
    phrase of words and dots, and as lowered to field reads; a plain name's one word; ø for other code */
 dotted_words(n: Node) as list<text>? := match n {
-	List(items, Bracket.None, separator) => if #items % 2 == 1 and (1 to #items).all(at => items#at is symbol and (text(items#at) == text(Op.Dot)) == (at % 2 == 0)) then (1 to #items).filter(at => at % 2 == 1).map(at => text(items#at)) else ø
-	Call(called, items) => if text(called) == text(Op.Dot) and #items == 2 then (dotted_words(items#1) ?? return ø) + (dotted_words(items#2) ?? return ø) else ø
+	List(items, Bracket.None, separator) => if #items % 2 == 1 and (1 to #items).all(at => items#at is symbol and (text(items#at) == Op.Dot) == (at % 2 == 0)) then (1 to #items).filter(at => at % 2 == 1).map(at => text(items#at)) else ø
+	Call(called, items) => if text(called) == Op.Dot and #items == 2 then (dotted_words(items#1) ?? return ø) + (dotted_words(items#2) ?? return ø) else ø
 	Get(subject, key) => if key is text then (dotted_words(subject) ?? return ø) + [text(key)] else ø
 	_ => if n is symbol then [text(n)] else ø
 }
@@ -138,7 +138,7 @@ sources_named(name: text, folder: text) as list<text> := named_in(name, folder, 
 named_in(name: text, folder: text, listed: list<text>) as list<text> := MODULE_ENDINGS.filter(ending => listed.contains(name + ending)).map(ending => normalized_path(folder + "/" + name + ending)).take(1)
 
 # `use "path"`: a statement that brings in a module, no code
-is_use(statement: Node) as bool := phrase_part(statement, text(ModuleWord.Use)) != ø
+is_use(statement: Node) as bool := phrase_part(statement, ModuleWord.Use) != ø
 # whether code runs a statement of its own, beside its declarations and uses: a file that runs none is a library
 # (a group of one, as an enum's rule writes `(f(x) := …)`, read as its item)
 runs_statements(code: Node) as bool := top_level_statements(code).any(statement => declaration_of(ungrouped(statement)) == ø and not is_use(statement))

@@ -228,7 +228,7 @@ class TypedFunction {
 	function: Signature
 	arguments: list<Term>
 	# the types its arguments name, `float` of `zero(float)`: as much its key as its argument types
-	denoted: list<Term?> = []
+	denoted: list<Term> = []
 	result: Term? = ø
 	define: Node = Empty
 	done: bool = no
@@ -1015,7 +1015,7 @@ item_set_typed(n: Node, read: Node, value: Node, s: TypingState, f: TypeFrame) a
    field_read), its place the field itself, which holds any value, so a value given it is boxed; a field its class's get
    reads is that get's call */
 field_held(read: Node) as Node := match read {
-	Prim(name, arguments) => if name == symbol(text(Cast)) and (arguments#1 is Get or arguments#1 is Call) then arguments#1 else read
+	Prim(name, arguments) => if text(name) == Cast and (arguments#1 is Get or arguments#1 is Call) then arguments#1 else read
 	_ => read
 }
 

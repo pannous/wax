@@ -94,7 +94,7 @@ known_instance(definition: Signature, types: list, s: TypingState) as list<Signa
 	known = (1 to #types).map(at => if held_boxed(types#at) or not valued(types#at) or function_value_key(types#at) != ø then unknown_type(s) else types#at)
 	bound = (taken_back(s.el, () => letters_unbounded(definition, known, s)) ?? []).filter(letter => not letter.type.holds_free)
 	if not narrowing and boxed.all(at => held_boxed(type_keyed(type_text(parameters#at), bound) ?? ANY_TERM)) { return [definition] }
-	given = (type: Term?) => if type == ø then ø else letters_given(type!, bound)
+	given = (type: Term?) => letters_given(type ?? return ø, bound)
 	[Signature(definition.name, definition.key, definition.kind, definition.definer, parameters.map(given), given(definition.result), definition.module, definition.record, definition.shaped, definition.member)] + (if boxed is empty then [] else [definition])
 }
 /* the definitions taking as many arguments as given; where one takes them without a test when the program runs, none
