@@ -427,7 +427,7 @@ elab "module_remains " name:ident file:str " of " hosts:num : command => do
   let module ← module_in file
   remains_defined name.getId module { given := (List.range module.imports.length).map .FUNC, functions := hosts.getNat }
 /-- `module_remains name "file.wasm" after "library.wasm" of n`: the same of a program linked with this library, the first of the host's functions being the library's. -/
-elab "module_remains " name:ident file:str " after " library:str " of " hosts:num : command => do
+elab "module_remains " name:ident file:str &" after " library:str &" of " hosts:num : command => do
   let module ← module_in file
   let some beside := Language.Wasm.Beside.after (← module_in library) module hosts.getNat | throwError "the library's start is not read"
   remains_defined name.getId module beside
