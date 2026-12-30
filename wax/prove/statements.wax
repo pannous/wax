@@ -4,9 +4,11 @@
    block reads the rest once, as the join, a function of the names bound before it that it assigns, and each path ends
    by calling it; a return gives the function's value instead. A `for` is the count's recursor walking down the rounds
    left, each round ending by calling the walk of the rounds after it with the names it gives, a continue there and
-   then, a break the join. A write into a part of a value, a capture's or a global's write, a while and a statement that
-   gives nothing the rest reads give no term, and so does a function that changes a value in place or calls one that
-   may (changes_in_place): the function is then no definition the kernel holds. */
+   then, a break the join; a `for` over a list's items is the list's recursor, each round given its item. An item added to
+   a list the function made and nothing else holds (own_lists) gives the list's name the list with the item at its end.
+   Any other write into a part of a value, a capture's or a global's write, a while and a statement that gives nothing
+   the rest reads give no term, and so does a function that changes a value in place or calls one that may
+   (changes_in_place): the function is then no definition the kernel holds. */
 
 use core.stage
 use core.bindings
@@ -33,6 +35,13 @@ use prove.loops
 # These binders name the join and the walk after a round; no program writes them.
 JOIN_BINDER := "·join"
 WALK_BINDER := "·walk"
+# This binder names the items after a round's own.
+REST_BINDER := "·rest"
+# the value an own list's name is given by an item added to it: the list and the item; no program writes it
+ADDED_ITEM := symbol("·added")
+# the host operations that add an item to a list and read the one at a place
+ADDING := "list_add"
+READING := "list_item"
 
 /* where a block's paths go: the type of the value it gives, whether a return gives it (the function's own body), what
    a break and a continue call, ø outside a loop, and the obligations its value meets, each where a path ends with it;
@@ -58,7 +67,75 @@ class Invariant { meets: Obligation; at: int; dropped: bool = no }
    result's type: a body narrowed into a subtype result is read as the value narrowed, entering the subtype where each
    path ends, with the proof made there; meets are the conditions its loops keep */
 body_term(body: Node, x: Entering, result: Term, meets: list<Obligation> = []) as Term? := {
-	ended_with(settled_node(body) ?? body, x, Flow(result, yes, ø, ø, meets))
+	settled = settled_node(body) ?? body
+	own = own_lists(settled, x)
+	ended_with(if own is empty then settled else additions_given(settled, own, x), x, Flow(result, yes, ø, ø, meets))
+}
+/* the lists a function's body made that nothing else can hold: each value the name is given is a list literal, and the
+   name stands nowhere else but where an item is added to it and where the function gives it back. A name that is an
+   argument, an item, a field's value, a second name's value or read in a function value is no such list's */
+own_lists(body: Node, x: Entering) as list<text> := {
+	parts = nodes_in(body)
+	places = parts.filter(part => item_added(part, x) != ø).map(part => text(added_list(part)))
+	given_back = tails(body) + parts.flat_map(part => match unwrapped(part) { Return(value) => tails(value); _ => [] })
+	places.unique.filter(name => {
+		sets = parts.filter(part => set_place(part) != ø and text(declared_name(set_place(part)!)) == name)
+		stands = #parts.filter(part => part is Symbol and text(part) == name)
+		held = #places.filter(place => place == name) + #sets + #given_back.filter(value => value is Symbol and text(value) == name)
+		sets is not empty and stands == held and sets.all(set => makes_list(set, x))
+	})
+}
+# whether an assignment gives a new local a list literal
+makes_list(set: Node, x: Entering) as bool := match unwrapped(set) {
+	Set(place, value) => assignable(declared_name(place), x) and binder_place(x, binding_key(declared_name(place))) == 0 and is_list_literal(value)
+	_ => no
+}
+is_list_literal(n: Node) as bool := match unwrapped(n) { List(items, Square, separator) => yes; _ => no }
+# the values a body may end with
+tails(n: Node) as list<Node> := match unwrapped(n) {
+	Block(statements) => if statements is empty then [] else tails(statements.last)
+	If(condition, then_part, else_part) => tails(then_part) + tails(else_part)
+	Case(subject, arms) => arms.map(arm_result).compact.flat_map(tails)
+	_ => [unwrapped(n)]
+}
+# the item a call adds to a name's list, `x` of `out.add(x)`
+item_added(n: Node, x: Entering) as Node? := match unwrapped(n) {
+	Call(called, arguments) => if #arguments == 2 and arguments#1 is Symbol and runs_operation(called, ADDING, x) then arguments#2 else ø
+	_ => ø
+}
+added_list(n: Node) as Node := match unwrapped(n) { Call(called, arguments) => arguments#1; _ => n }
+# whether a function called is one host operation
+runs_operation(called: Node, wanted: text, x: Entering) as bool := match single_value(body_of(definition_called(called, x) ?? return no)) ?? return no {
+	Prim(operation, arguments) => text(operation) == wanted
+	_ => no
+}
+# a body with each item added to its own lists written as the name given its list with the item
+additions_given(n: Node, own: list<text>, x: Entering) as Node := {
+	item = item_added(n, x)
+	if item == ø or text(added_list(n)) not in own { return rebuilt(n, part => additions_given(part, own, x)) }
+	list = added_list(n)
+	without_attribute(refitted(Set(list, with_type_of(Call(ADDED_ITEM, [list, item!]), value_type(list))), n), TERM)
+}
+# an own list with an item added, its recursor putting the item where the list ends
+added_term(value: Node, x: Entering) as Term? := match value {
+	Call(called, arguments) => {
+		if called != ADDED_ITEM { return ø }
+		list = term_of(arguments#1, x) ?? return ø
+		held = item_type(type_of(x.c, list)) ?? return ø
+		case = (at: int) => apply(named_constant(case_constructed(LIST_TYPE, LIST_CASES#at)), held)
+		last = apply_all(case(2), [part_term(arguments#2, held, x) ?? return ø, case(1)])
+		list_taken(list, held, items => type_of(x.c, list), last, (first, rest, below) => apply_all(case(2), [first.variable, below.variable]), x.c)
+	}
+	_ => ø
+}
+# a list's recursor into what `made` gives of it: the empty list's value, and an item's from it, the items after it and their value
+list_taken(list: Term, held: Term, made: (Term) -> Term, at_empty: Term, at_item: (Local, Local, Local) -> Term?, c: Checker) as Term? := {
+	type = type_of(c, list)
+	items = entered(c, REST_BINDER, type)
+	first = entered(c, "first", held)
+	rest = entered(c, REST_BINDER, type)
+	below = entered(c, WALK_BINDER, made(rest.variable))
+	recursor_applied(type, lambdas([items], made(items.variable)), [at_empty, lambdas([first, rest, below], at_item(first, rest, below) ?? return ø), list], c)
 }
 # the value a path ends with: a block's statements read in order, `return { held = a ?? return 0; twice(held) }` too, a choice's each part where typing wrote no term of the whole
 ended_with(value: Node, x: Entering, flow: Flow) as Term? := match unwrapped(value) {
@@ -90,7 +167,7 @@ block_term(statements: list, x: Entering, flow: Flow, ending: TermUnder?) as Ter
 			# a value that may return is read as the statements it is, `x = (f() ?? return ø)` its tails each giving x or exiting
 			if flow.returns and at_tails(value, tail => tail) != ø and holds_return(value) { return block_term([exit_spliced(written, place, value)] + rest, x, flow, ending) }
 			type = (if assignable(place, x) then value_headed(value, x) else ø) ?? return ø
-			given = term_of(value, x)
+			given = added_term(value, x) ?? term_of(value, x)
 			if given == ø and flow.names_only and not gives_anew(value, x) {
 				local = entered(x.c, text(place), type)
 				return block_term(rest, x.under([local], [binding_key(place)], standing: [made_standing(local, place)]), flow, ending)
@@ -244,8 +321,49 @@ chosen(condition: Node, then_part: Node, else_part: Node, x: Entering, flow: Flo
    l <= l + 1; a break ends as the loop does. A while with no measure has no term: it may not end (Div). */
 looped(loop: Node, rest: list, x: Entering, flow: Flow, ending: TermUnder?) as Term? := joined(loop, rest, x, flow, ending, (inside, after) => {
 	given = given_of(loop, inside) ?? return ø
-	kept_read(candidates(given, flow, inside), keeping => walked_keeping(loop, inside, flow, after, given, keeping))
+	items = items_walked(loop, inside)
+	kept_read(candidates(given, flow, inside), keeping => if items == ø then walked_keeping(loop, inside, flow, after, given, keeping) else items_keeping(items!, inside, flow, after, given, keeping))
 })
+/* a `for` over a list's items (sugar/loops.wax), `for x in xs { body }`: the list, the item's name and the body; ø for one
+   that reads a round's place for more than its item, or gives the list's name another value */
+class ItemWalk { list: Node; item: Node; body: Node }
+items_walked(loop: Node, x: Entering) as ItemWalk? := match unwrapped(loop) {
+	For(place, count, body) => match unwrapped(body) {
+		Block(statements) => match unwrapped(statements#1) {
+			Set(item, read) => {
+				list = item_read(read, place, x) ?? return ø
+				stands = nodes_in(body).filter(part => part is Symbol)
+				if not item is Symbol or #stands.filter(part => text(part) == text(place)) != 1 or #stands.filter(part => text(part) == text(list)) != 1 or not counts_list(count, list) { return ø }
+				ItemWalk(list, item, Block(statements.drop(1)))
+			}
+			_ => ø
+		}
+		_ => ø
+	}
+	_ => ø
+}
+# the named list whose item at a loop's place a value reads, `held` of `held#at`
+item_read(read: Node, place: Node, x: Entering) as Node? := match unwrapped(read) {
+	Call(called, arguments) => if #arguments == 2 and arguments#1 is Symbol and text(arguments#2) == text(place) and runs_operation(called, READING, x) then arguments#1 else ø
+	_ => ø
+}
+# whether a loop's count is that of this list, `#held`
+counts_list(count: Node, list: Node) as bool := match unwrapped(count) { Call(called, arguments) => #arguments == 1 and text(called) == PLACE_WORD and text(arguments#1) == text(list); _ => no }
+/* the walk of a list's items, a function of the names the body gives: with no item left it ends as the block goes on,
+   and a round, given its item, ends by calling the walk of the items after it; a break ends as the loop does */
+items_keeping(walk: ItemWalk, x: Entering, flow: Flow, ending: TermUnder?, given: Given, kept: list<Invariant>) as Term? := {
+	after = ending ?? return ø
+	held = given_held(given, kept, x) ?? return ø
+	list = term_of(walk.list, x) ?? return ø
+	item = item_type(computed(x.c, type_of(x.c, list))) ?? return ø
+	finished = lambdas(held, after(regiven(x, held, given)) ?? return ø)
+	walked = list_taken(list, item, items => pis(held, flow.result), finished, (first, rest, below) => {
+		round = regiven(x.under([rest, below], [REST_BINDER, WALK_BINDER]), held, given).under([first], [binding_key(walk.item)], standing: [made_standing(first, walk.item)])
+		next: TermUnder = (at: Entering) => kept_given(below.variable, kept, given, at)
+		lambdas(held, block_term([walk.body], round, Flow(flow.result, flow.returns, after, next, flow.meets, flow.names_only), next) ?? return ø)
+	}, x.c) ?? return ø
+	kept_given(walked, kept, given, x)
+}
 walked_keeping(loop: Node, x: Entering, flow: Flow, ending: TermUnder?, given: Given, kept: list<Invariant>) as Term? := {
 	after = ending ?? return ø
 	held = given_held(given, kept, x) ?? return ø
