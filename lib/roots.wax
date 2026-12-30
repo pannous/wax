@@ -1,7 +1,5 @@
-# The standard module roots: the exact roots a program writes, √2 and ∛2, brought in by the sign itself (wiki/number.md).
-# √n and ∛n of an int or a decimal are Reals (lib/reals.wax): √2 * √2 is 2, √8 is 2√2, √2 + √3 stays as
-# written; each is a float where one is wanted or met. In a file whose decimals are floats a root is one from the
-# start (lib/extra/fast_decimals.wax).
+# The standard module roots (wiki/number.md): √ and ∛ of an int or a decimal are exact: √2 * √2 is 2, √8 is 2√2, and
+# √2 + √3 stays as written. Where a float is wanted, the root is a float.
 use reals
 prefix operator √(n: int): Real := √real(n)
 prefix operator √(x: exact): Real := √real(x)

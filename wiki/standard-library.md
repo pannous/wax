@@ -865,6 +865,11 @@ alternatives in their order (as Perl and JavaScript do). No look-around, no back
 matches(subject, pattern), first_match(subject, pattern), find_all(subject, pattern) and  
 replace_all(subject, pattern, replacement).  
 
+### roots  
+
+The standard module roots (wiki/number.md): √ and ∛ of an int or a decimal are exact: √2 * √2 is 2, √8 is 2√2, and  
+√2 + √3 stays as written. Where a float is wanted, the root is a float.  
+
 ### router  
 
 The standard module router (wiki/html.md "Routes"): a program's routes, `get "/users/:id" { … }`, and the request  
